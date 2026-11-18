@@ -399,6 +399,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Faisceau de la charnière (M4) | **les câbles restent à l'intérieur du torse** (David, 19/11) | M4 réglé : rien n'empiète sur l'ouverture de 318 mm, la plaque de 311,8 sort |
 | Bout des bras | **rien d'électrique pour le moment** (David, 19/11) | bras à 360° sans contrainte de câble ; si un jour on y met quelque chose, bague collectrice obligatoire |
 | Routeur RUT955 | **105 × 45 × 100 mm** mesurés par David le 19/11 | proche de la fiche v1.1 (109 × 50 × 103) : c'est la révision récente, pas l'ancienne (80 × 106 × 46) |
+| Tambour de la bouche (cou) | **même ASME que les bras, capable de 360°, mais en jeu il tourne d'environ 180°** (David, 19/11) | M10 réglé : **boucle de service** pour les câbles des LED de la bouche, dimensionnée pour ~180° avec marge. Comme le moteur peut faire 360°, une **butée d'angle logicielle** sur le cou devient obligatoire : sans elle, une consigne fausse arrache les câbles (point ③ de l'étude actionneurs) |
 | Moteurs de roues | **250 W chacun** (David : choisis pour limiter la vitesse) | ≈ 10,4 A nominal par moteur sous 24 V, ≈ 21 A pour les deux ; usage courant du pack ≈ 31 A, pire cumul ≈ 51 A. Le fusible général de 40 A (temporisé) et 25 A par SmartDrive restent cohérents ; la mesure roues hors sol reste à faire pour les pointes de démarrage et le blocage |
 
 Géométrie calculée (intérieur, bois à bois) : **313,8 mm entre pans latéraux**, 339,7 mm entre
@@ -543,7 +544,7 @@ SmartDrive, tiroir du pack, support du VoiceTone, boîtes de distribution (dessi
 | D5 | Échange des broches 7 et 8 de la nappe | après M8 ; à faire si > 25 cm |
 | D6 | Point de masse en étoile | **proposé §6**, relecture indépendante avant câblage |
 | D11 | Rails sur les pans ou sur les montants | après M1 ; le modèle ne change pas |
-| D12 | Boucle de service ou bague collectrice au cou | après M10 ; avis : **limite d'angle logicielle + boucle**, c'est aussi le point ③ de l'étude actionneurs |
+| D12 | Boucle de service ou bague collectrice au cou | **Réglé le 19/11** : course réelle ~180° → **boucle de service + butée d'angle logicielle obligatoire** sur le cou (le moteur peut faire 360°) ; bague collectrice inutile |
 | D13 | Emplacement du coup-de-poing, du bouton d'armement, du lidar | **ouverts** — à placer avec David sur le robot, pas sur le papier |
 
 Les décisions de David du 06/11 (§1) et celles du plan (D1, D4, D7, D8, D10) ne sont pas
