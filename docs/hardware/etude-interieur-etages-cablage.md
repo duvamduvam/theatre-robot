@@ -396,6 +396,9 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Pack | **au fond de la caisse, fixé par une patte métallique** (David, 19/11) | M12 réglé : pas de tiroir, la dépose se fait en dévissant la patte ; le cahier garde un connecteur de puissance au pack pour le sortir sans outil électrique |
 | Relais 40 A | **n'existe pas encore** : il fait partie de la chaîne de sécurité à acheter (bobine pilotée par J43 de la carte Sécurité) | M13 « référence du relais » retirée : rien à mesurer, le courant de bobine se lira sur la fiche du modèle choisi |
 | Jack d'alimentation du VoiceTone | **+ à l'extérieur**, donc **centre négatif** (David, 19/11) | cahier P30 : fiche centre −, comme une pédale d'effet ; une fiche centre + l'abîmerait |
+| Faisceau de la charnière (M4) | **les câbles restent à l'intérieur du torse** (David, 19/11) | M4 réglé : rien n'empiète sur l'ouverture de 318 mm, la plaque de 311,8 sort |
+| Bout des bras | **rien d'électrique pour le moment** (David, 19/11) | bras à 360° sans contrainte de câble ; si un jour on y met quelque chose, bague collectrice obligatoire |
+| Routeur RUT955 | **105 × 45 × 100 mm** mesurés par David le 19/11 | proche de la fiche v1.1 (109 × 50 × 103) : c'est la révision récente, pas l'ancienne (80 × 106 × 46) |
 | Moteurs de roues | **250 W chacun** (David : choisis pour limiter la vitesse) | ≈ 10,4 A nominal par moteur sous 24 V, ≈ 21 A pour les deux ; usage courant du pack ≈ 31 A, pire cumul ≈ 51 A. Le fusible général de 40 A (temporisé) et 25 A par SmartDrive restent cohérents ; la mesure roues hors sol reste à faire pour les pointes de démarrage et le blocage |
 
 Géométrie calculée (intérieur, bois à bois) : **313,8 mm entre pans latéraux**, 339,7 mm entre
