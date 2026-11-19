@@ -191,7 +191,12 @@ cartes et Gerber identiques à la table, aucune régression de connexité, aucun
 - Fusibles contournables par un pont (F1.2, F3.2 à 0,44 mm du +5V ; F8.1 à 0,39 mm) ;
   `check_nappe_retournee` ne couvre pas le décalage d'une colonne (J1.6 GND → 5 V du Pi) ni les
   masses sur GPIO ; J21 (entrée) au même format que les sorties, sans polarité sérigraphiée.
-- Restent ouverts : I5 (tirage d'OE du HW-170 à mesurer, potentiellement bloquant), I7, cas
+- **I5 MESURÉ le 20/11 par David : 9,9 kΩ entre OE et GND, module HW-170 nu et débranché, calibre 200 k.**
+  Avec R10 = 10 kΩ, OE resterait à ~2,5 V → **R10 à passer à 1 kΩ** (OE ≈ 4,54 V > 3,5 V), valeur seule ;
+  règle : tout module de rechange doit avoir un tirage d'OE ≥ 9,9 kΩ, sinon recalculer R10.
+  ⚠️ Le second lot de corrections a été INTERROMPU le 20/11 vers 0 h 40, non commité (fichiers modifiés
+  dans `pcb/kicad`), suspendu à la demande de David.
+- Restent ouverts : I7, cas
   « 12 V sécurité présent, 5 V absent » à passer au protocole caméra, thermiques de soudure.
 
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
