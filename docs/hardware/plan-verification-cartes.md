@@ -168,6 +168,32 @@ indépendante du 2026-11-06 ».
 Décisions attendues de David avant le lot : entrée 12 V séparée pour la sécurité sur la
 carte Puissance (recommandé) ; calibre de F5.
 
+## 2 quater. Relecture du lot de corrections (19-20/11) — toujours NON commandables
+
+Lot appliqué le 19/11 (dépôt `didier` : 9b2f86c Sécurité, dbf3dc5 + 3e4769f Puissance), tous
+contrôles à 0, relu par un agent Fable indépendant. Corrections bien présentes dans le cuivre,
+cartes et Gerber identiques à la table, aucune régression de connexité, aucun test assoupli.
+**Mais verdict : pas commandable.** À faire au prochain lot :
+
+- **BLOQUANT — R22 100 kΩ ne fait pas retomber SAFE** (diviseur avec R14 47 kΩ : 3,45 V, lu
+  « haut » par le 74HC74) → R22 à 4,7 kΩ (SAFE 0,61 V), valeur seule ; corriger le commentaire
+  « D20 coupée = SAFE retombe » de la table (faux).
+- **BLOQUANT — isolement de la Puissance tenu seulement parce que les signaux sont exclus** :
+  J50.4 (+12V_NAP) à 0,25 mm de LED_DATA_5V, M8.6 (VSERVO) à 0,31 mm de SCL_5V, M7.1 (+3V3) à
+  0,64 mm de VSERVO_IN. Compter les signaux dans `check_isolement` et dégager.
+- Sécurité sans contrôle d'isolement : SDA_PI à 0,24 mm des bornes 12 V J42/J43, +5V à 0,29 mm
+  des pastilles 12 V → porter `check_isolement` sur la carte Sécurité.
+- Moteurs : la piste OE passe à 0,27 mm de J53.7 (GND) depuis l'échange 7/8 ; un pont colle OE à
+  0 = PWM roues validés en permanence → dégager.
+- Aucun repère de révision alors que l'échange 7/8 rend les révisions incompatibles : date ou
+  « rév. B » en sérigraphie sur les trois cartes, et un contrôle « même net aux deux bouts ».
+- Nappe P↔L : +5V_NAP et +12V_NAP voisins (J50.2/J50.4, idem J51) → intercaler une masse.
+- Fusibles contournables par un pont (F1.2, F3.2 à 0,44 mm du +5V ; F8.1 à 0,39 mm) ;
+  `check_nappe_retournee` ne couvre pas le décalage d'une colonne (J1.6 GND → 5 V du Pi) ni les
+  masses sur GPIO ; J21 (entrée) au même format que les sorties, sans polarité sérigraphiée.
+- Restent ouverts : I5 (tirage d'OE du HW-170 à mesurer, potentiellement bloquant), I7, cas
+  « 12 V sécurité présent, 5 V absent » à passer au protocole caméra, thermiques de soudure.
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
