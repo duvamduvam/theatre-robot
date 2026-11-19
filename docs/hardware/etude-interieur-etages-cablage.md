@@ -532,6 +532,12 @@ Cette étude est l'étape 2 du plan. Ce qui suit la referme :
 4. **Longueurs M14** sur le gabarit, cahier complété, étiquettes imprimées. Puis étape 4
    (commande des cartes, une seule) et étape 6 (montage à blanc sur table).
 
+5. **Réglage des servos après remontage** (demandé par David le 19/11), roues hors sol, à
+   vitesse réduite d'abord : mesurer la course réelle du cou (~180° annoncés) et des bras ;
+   graver une **butée d'angle par servo** (cou en premier : les câbles des LED de la bouche en
+   dépendent) ; revalider `RAMP_SPEED` et le réglage du regard (amorti 0,15 / 1,5, validé en
+   12 V le 12/07) — **en 24 V un ASME va deux fois plus vite** (plan de refonte §5 ter).
+
 Les **supports imprimés** à dessiner, dans l'ordre d'utilité : joues de la SD-150B-12 (copie
 du support SD-50B-5 avec les cotes de la fiche), platine fusible + relais 40 A, platine des
 SmartDrive, tiroir du pack, support du VoiceTone, boîtes de distribution (dessinées le 07/11 dans
