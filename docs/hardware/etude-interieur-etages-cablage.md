@@ -225,7 +225,9 @@ plus lourd et du plus bruyant au plus fragile.
 
 ### 3.6 Porte audio
 
-Inchangée. Le faisceau de la porte (12 V audio, RCA mixette, USB Pi 5 → mixette, HP) passe la
+Inchangée : mixette, ampli, isolateur et HP sont fixés **à l'intérieur de la porte** (David, 19/11).
+Rien ne passe *à travers* la charnière. Mais les quelques câbles qui vont du torse à la porte
+(12 V de l'ampli, USB Pi 5 → mixette) se plient à chaque ouverture : ils longent la
 charnière **dans une seule gaine**, boucle de service et serre-câble de chaque côté. Il doit
 **laisser passer une plaque qui sort** : la gaine se fixe en haut ou en bas de la charnière,
 pas à hauteur des étages.
