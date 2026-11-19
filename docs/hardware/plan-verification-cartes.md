@@ -199,6 +199,12 @@ l'odométrie (U6, U7, J7), seuls hors du contrôle plaque ↔ PCB.
 
 ## 5. Commander
 
+> **DÉCIDÉ par David le 19/11 : la commande des cartes passe EN DERNIER**, une fois tout le
+> reste de la refonte bouclé (gabarit carton, cahier de câblage complet, emplacements des
+> boutons d'arrêt, masse en étoile relue), pour ne jamais commander deux fois. Le lot de
+> corrections et les relectures peuvent avancer en parallèle : ils ne coûtent rien.
+
+
 Quand 2, 3 et 4 sont soldés. Les réserves du 27/09 non couvertes par les gabarits restent
 à lever : choix des deux PTC de nappe (maintien ≥ 0,5 A, ≤ 0,4 Ω sur le +5V) et courant
 de la bobine du relais 40 A — elles ne changent pas le cuivre, donc ne bloquent pas la
