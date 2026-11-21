@@ -152,9 +152,12 @@ plus lourd et du plus bruyant au plus fragile.
 
 ### 3.1 Caisse basse — 24 V et moteurs, rien d'autre
 
-- **Pack et BMS extractibles** sans toucher au reste : tiroir ou berceau à poignée, sortie
-  par l'ouverture de la caisse (laquelle : mesure M12). Le BMS reste accessible (Bluetooth
-  pour l'indicateur de batterie, branche A0 de l'étude odométrie).
+- **Pack au fond de la caisse, fixé par sa patte métallique** (fait sur mesure, bas = équilibre ;
+  David, 21/11) : il ne remonte pas par le torse. Le BMS reste accessible (Bluetooth pour
+  l'indicateur de batterie, branche A0 de l'étude odométrie).
+- **La caisse n'a pas de dessus : elle s'ouvre directement sur l'octogone du torse** (David,
+  21/11). Les câbles montent sans passe-fil ni traversée de tôle ; la chaleur des convertisseurs
+  monte dans le bas du torse (rails et supports en PETG, pas en PLA).
 - **Fusible général** sur le + du pack, puis **relais 40 A** au plus près, sur une platine
   imprimée : le chemin pack → fusible → relais → barre « 24 V moteurs » fait quelques
   centimètres de câble de 6 mm².
@@ -405,7 +408,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Routeur RUT955 | **105 × 45 × 100 mm** mesurés par David le 19/11 | proche de la fiche v1.1 (109 × 50 × 103) : c'est la révision récente, pas l'ancienne (80 × 106 × 46) |
 | Tambour de la bouche (cou) | **même ASME que les bras, capable de 360°, mais en jeu il tourne d'environ 180°** (David, 19/11) — **course exacte à MESURER par l'agent quand le matériel sera en main** (retour de position de l'ASME ou rapporteur filmé), avant de couper la boucle de service et de graver la butée logicielle | M10 réglé : **boucle de service** pour les câbles des LED de la bouche, dimensionnée pour ~180° avec marge. Comme le moteur peut faire 360°, une **butée d'angle logicielle** sur le cou devient obligatoire : sans elle, une consigne fausse arrache les câbles (point ③ de l'étude actionneurs) |
 | Plaque quadrillée de la vidéo du 20/11 | **304 × 208 mm** (David, 20/11) | plus petite que la plaque calculée (311,8 × 218,9) : 7,8 mm de moins en largeur, 10,9 en profondeur. Bonne pour présenter les cartes, mais elle ne valide ni la largeur bois à bois ni l'appui des rails |
-| Ouverture de la caisse (passage du pack) | **≈ 300 mm en largeur** (David, 20/11 ; profondeur non donnée) | le pack (280 de long) passe avec ~20 mm ; l'autre cote de l'ouverture est supposée ≥ 100 mm (largeur du pack), à confirmer au premier essai |
+| Ouverture de la caisse sur le torse | **pas de dessus : la caisse s'ouvre sur l'octogone, ≈ 300 mm en largeur** (David, 20 et 21/11) | passage vertical libre pour les câbles caisse → torse (aucun passe-fil) ; le pack ne passe pas par là, il reste au fond |
 | Convertisseur debout dans la caisse | **160 mm de haut, dépasse de 10 mm** au-dessus de la caisse (David, 20/11) | acceptable : la boîte de distribution du bas du torse est surélevée d'autant |
 | Obstacles sur les pans latéraux | **des tasseaux, à 30, 300 et 430 mm depuis le haut du cadre** (David, 20/11) | 300 tombe 20 mm sous l'étage 1 (320) et 430 = l'étage 2 lui-même (support actuel) : les rails de l'étage 1 doivent passer au-dessus de l'obstacle à 300 ; à vérifier au gabarit |
 | Coup-de-poing | **proposé sur le flanc, en haut, à 520 mm depuis le cadre**, juste sous la tablette (vidéo du 20/11) | à 90 mm au-dessus de l'étage 2 (430) : boucle courte jusqu'à la carte Sécurité de l'étage haut ; D13 en partie réglé (reste armement et lidar) |
