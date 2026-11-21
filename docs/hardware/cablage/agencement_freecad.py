@@ -12,7 +12,8 @@ Deux temps, pour que FreeCAD ne lise jamais le dépôt lui-même :
 Dans FreeCAD : arbre à gauche, sélectionner un groupe puis ESPACE pour l'afficher / le masquer.
 Les fils sont rangés par famille, un objet par repère du cahier (« P05 … 70 cm »).
 
-Usage : python3 agencement_freecad.py
+Usage : python3 agencement_freecad.py              → construit puis (re)lance FreeCAD dessus
+        python3 agencement_freecad.py --sans-ouvrir
 """
 from __future__ import annotations
 
@@ -164,7 +165,31 @@ def main() -> int:
         print(r.stdout[-2000:], r.stderr[-2000:])
         return 1
     print(f"{cible} écrit ({cible.stat().st_size // 1024} Ko)")
+    if "--sans-ouvrir" not in sys.argv[1:]:
+        rouvrir(cible)
     return 0
+
+
+def rouvrir(cible: Path) -> None:
+    """Consigne de David (21/11) : FreeCAD redémarré à chaque mise à jour. Ferme la fenêtre qui
+    montre ce fichier (repérée dans /proc par son exécutable ET le nom du fichier : jamais un
+    autre FreeCAD ni le shell qui lance ceci), puis rouvre."""
+    import signal
+    import time
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit() or int(d.name) == os.getpid():
+            continue
+        try:
+            args = (d / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if args and args[0].endswith(b"/freecad") and any(a.endswith(b"agencement.FCStd") for a in args):
+            os.kill(int(d.name), signal.SIGTERM)
+    time.sleep(2)
+    env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "QT_QPA_PLATFORM")}
+    subprocess.Popen([str(FREECAD), "freecad", str(cible)], env=env, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    print("FreeCAD rouvert sur le plan à jour")
 
 
 if __name__ == "__main__":
