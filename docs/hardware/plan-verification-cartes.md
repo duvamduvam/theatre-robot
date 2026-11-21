@@ -194,10 +194,33 @@ cartes et Gerber identiques à la table, aucune régression de connexité, aucun
 - **I5 MESURÉ le 20/11 par David : 9,9 kΩ entre OE et GND, module HW-170 nu et débranché, calibre 200 k.**
   Avec R10 = 10 kΩ, OE resterait à ~2,5 V → **R10 à passer à 1 kΩ** (OE ≈ 4,54 V > 3,5 V), valeur seule ;
   règle : tout module de rechange doit avoir un tirage d'OE ≥ 9,9 kΩ, sinon recalculer R10.
-  ⚠️ Le second lot de corrections a été INTERROMPU le 20/11 vers 0 h 40, non commité (fichiers modifiés
-  dans `pcb/kicad`), suspendu à la demande de David.
 - Restent ouverts : I7, cas
   « 12 V sécurité présent, 5 V absent » à passer au protocole caméra, thermiques de soudure.
+
+**Second lot appliqué le 21/11 (rév. B)** — dépôt `didier` : `a12ab15` (Moteurs + moteur commun
+d'isolement), `9969ee3` (Sécurité + Puissance + pile). Détail par carte dans les `DESIGN.md`,
+section « Relecture du lot de corrections ».
+
+| Point | État |
+|---|---|
+| R22 → 4,7 kΩ, commentaire D20 corrigé | ✅ |
+| Isolement Puissance : signaux comptés, les trois constats dégagés | ✅ moteur commun `pcb/kicad/isolement.py` |
+| Isolement Sécurité (SDA_PI/J42-J43, +5V/12 V) et Moteurs | ✅ ; trouvé en plus : +12V à 0,19 mm de J43.1 (aval du coup-de-poing), dégagé |
+| Moteurs : OE à 0,27 mm de J53.7 | ✅ contourne J53 par le sud (idem J52 côté Sécurité) |
+| « REV. B 2026-11 » sur les trois cartes + même net aux deux bouts | ✅ contrôlés par `check_stack.py` |
+| Nappe P↔L : masse entre +5V et +12V | ✅ 1/2 +5V, 3/4 GND, 5/6 +12V, 7/8 GND |
+| Fusibles contournables (F1.2, F3.2, F8.1) | ✅ deux côtés d'un fusible = deux domaines ; F8 descend de 1 mm pour garder 10 A au 12V_BRAS |
+| `check_nappe_retournee` : décalage d'une colonne, masses sur GPIO | ✅ J1.6 non connectée ; masses sur GPIO listées sans échouer |
+| J21 : polarité sérigraphiée | ✅ « ENTRÉE 12V SECU », + / − |
+| J21 : format distinct des sorties | ⬜ **à trancher par David** (quel bornier : pas, pôles, série — un achat de fiches) |
+| R10 → 1 kΩ, règle du module de rechange | ✅ dans la table et le `DESIGN.md` de Moteurs |
+
+Contrôles des trois cartes à 0 (ERC, DRC, sérigraphie, parité, pile, isolement, ISO1540, nappe
+retournée, `check_power` 36/36) ; contrôle par mutation : les cartes d'avant rougissent sur chaque
+constat de la relecture. Gerber et gabarits régénérés ; **panier JLCPCB non touché**. Restent
+visibles sans être des défauts du contrôle : broches voisines GND/OE d'un même connecteur
+(J52/J53.7-8 à 0,83 mm, pas de l'IDC). **Toujours non commandables** avant une nouvelle
+relecture indépendante de la rév. B et le choix pour J21. Gabarits papier à reposer (F8, C6).
 
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
