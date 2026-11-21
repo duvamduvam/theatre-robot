@@ -63,8 +63,8 @@ L22;Carte Puissance M7/M8 INA226;—;logique;;;;sur carte;—;;—;sur_carte;mes
 A01;Récepteur Shure BLX4 sortie;Carte Audio J3 MICRO-IN;audio;;coax;;jack 6,35 / XLR → RCA;étage milieu → dos (traversée du pan arrière, passe-fil);50;noir coax;a_cabler;blindage = GND_A, jamais relié ailleurs
 A02;Carte Audio J4 DEPART-EFFET;VoiceTone C1 entrée MIC;audio;;coax;;RCA → XLR/jack;étage milieu;40;noir coax;a_cabler;
 A03;VoiceTone C1 sortie;Carte Audio J5 RETOUR-EFFET;audio;;coax;;XLR/jack → RCA;étage milieu;40;noir coax;a_cabler;
-A04;Carte Audio J6 SORTIE-MIXETTE;Mixette t.mix MicroMix 2USB, entrée ligne;audio;;coax;;RCA → jack 6,35;étage milieu → porte audio (charnière);65;noir coax;a_cabler;transfo 600:600 T1 en option sur la carte (cavaliers JP1/JP2)
-A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;30;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
+A04;Carte Audio J6 SORTIE-MIXETTE;Mixette t.mix MicroMix 2USB, entrée ligne;audio;;coax;;RCA → jack 6,35;étage milieu → porte audio (charnière);70;noir coax;a_cabler;transfo 600:600 T1 en option sur la carte (cavaliers JP1/JP2)
+A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;35;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
 A06;Mixette sortie;Isolateur rouge (Car Audio / HIFI);audio;;coax;;jack 3,5 / RCA;porte audio;;noir coax;existant;isolateur à transformateurs vissé sur la porte
 A07;Isolateur rouge;Ampli Focal entrées RCA;audio;;coax;;RCA;porte audio;;noir coax;existant;
 A08;Ampli Focal sorties HP;Haut-parleurs Focal ICU 570 ×2 + HP central;audio;;1.5;;cosses faston;porte audio;;HP (RR/RL/RF);existant;étiquetage autoradio RR+/RR−/RL−/RF− (robot-embarque §1.8)

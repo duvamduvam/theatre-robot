@@ -53,8 +53,8 @@ TAILLES = {
     "odometrie": (15, 70, 50),          # ≈ debout contre la paroi avant
     "voicetone": (60, 70, 45),          # ≈
     "blx4": (60, 100, 40),              # ≈
-    "ampli": (70, 180, 40),             # David 21/11 : 70 × 180, en travers de la porte ; hauteur ≈
-    "mixette": (100, 140, 40),          # David 21/11 : 100 × 140 ; hauteur ≈
+    "ampli": (40, 70, 180),             # David 21/11 : 70 de large × 180 de long, debout sur le pan ; épaisseur ≈
+    "mixette": (40, 100, 140),          # David 21/11 : 100 × 140, debout sur le pan ; épaisseur ≈
     "isolateur": (20, 50, 25),
     "lidar": (60, 60, 45),              # ≈
     "armement": (30, 25, 25),

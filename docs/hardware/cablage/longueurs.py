@@ -104,8 +104,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos : à l'intérieur la réception
                                                      # était mauvaise (David 21/11) ; hauteur H
     # porte audio (intérieur de la porte)
-    "ampli": (120, 0, 200),       # en travers de la porte (180 de long, ne tient pas sur un pan)
-    "mixette": (110, 0, 440),     # idem (140 × 100)
+    # plaqués DEBOUT contre l'intérieur du pan avant de la porte : la largeur (70 / 100) sur la
+    # largeur du pan (145), la longueur (180 / 140) à la verticale (David 21/11)
+    "ampli": (140, 0, 200),
+    "mixette": (140, 0, 440),
     "isolateur": (150, 0, 320),
     "hp": (150, 0, 300),
     # hors torse (cotes de David depuis le haut du cadre)
