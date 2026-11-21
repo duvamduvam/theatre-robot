@@ -94,10 +94,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     # converti ici en x = y_scad − 160 ; x_scad lu comme notre y, H sur le sens gauche/droite)
     "securite": (-65, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
     "puissance": (-65, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
-    # Pi 4 et Pi 5 CÔTE À CÔTE sur le support à traîneaux vissé SOUS l'étage haut (plaque
-    # 109 × 172 d'etage.scad) ; empilés, le Pi 5 touchait la carte Audio de l'étage 320
-    "pi4": (-112, 40, Z_PI),
-    "pi5": (-26, 40, Z_PI),
+    # Pi 4 et Pi 5 CÔTE À CÔTE en largeur, VISIBLES DE DEVANT porte ouverte (David 21/11),
+    # suspendus sous l'étage haut, prises USB/Ethernet vers la porte
+    "pi4": (15, 35, Z_PI),
+    "pi5": (15, -35, Z_PI),
     "moteurs": (-65, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
     "audio": (-65, 53, Z_ETAGE_MILIEU),
     "voicetone": (20, -40, 320 - 5 - 25),           # SOUS l'étage 320, côté porte (David 21/11)

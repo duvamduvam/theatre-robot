@@ -19,8 +19,8 @@ P17;SD-50B-12 OUT;Fusible amont 12 V (15 A);puissance;12V;2.5;15;porte-fusible;c
 P18;Fusible amont 12 V;Carte Puissance J20 +12V (×2);puissance;12V;2.5;15;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;jaune;a_cabler;2 broches +12V sur J20 : deux conducteurs
 P19;SD-50B-5 n°2 OUT;Fusible amont 5 V (10 A);puissance;5V;1.5;10;porte-fusible;coffre;65;bleu;a_cabler;D8 du plan
 P20;Fusible amont 5 V;Carte Puissance J20 +5V;puissance;5V;1.5;10;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;bleu;a_cabler;une seule broche +5V sur J20 (relevé §4.4)
-P21;SD-50B-5 n°1 OUT;Pi 5 (USB-C);puissance;5V;1.5;10;USB-C (piège PD : viser 5,1 V au Pi);coffre → étage haut;75;bleu;a_cabler;"alim-5v-pi.md ; domaine vision/audio"
-P22;Carte Puissance J26 5V-RPI;Pi 4 (GPIO 5 V ou USB-C);puissance;5V;0.75;3;2EDG 5,08 2 pôles (J26);étage haut (câble court);35;bleu;a_cabler;"F1 3 A sur carte ; pas par la nappe"
+P21;SD-50B-5 n°1 OUT;Pi 5 (USB-C);puissance;5V;1.5;10;USB-C (piège PD : viser 5,1 V au Pi);coffre → étage haut;90;bleu;a_cabler;"alim-5v-pi.md ; domaine vision/audio"
+P22;Carte Puissance J26 5V-RPI;Pi 4 (GPIO 5 V ou USB-C);puissance;5V;0.75;3;2EDG 5,08 2 pôles (J26);étage haut (câble court);40;bleu;a_cabler;"F1 3 A sur carte ; pas par la nappe"
 P23;Carte Puissance J27 LEDSTRIP1;Ruban LED visage bas;puissance;5V;0.75;5;2EDG 5,08 3 pôles (J27);colonne puissance → tête;90;bleu;a_cabler;"5V_LED + LED_DATA_5V + GND ; data = signal, torsadé avec GND"
 P24;Carte Puissance J33 LEDSTRIP2;Ruban LED visage haut (yeux);puissance;5V;0.75;5;2EDG 5,08 3 pôles (J33);colonne puissance → tête;90;bleu;a_cabler;idem P23
 P25;SD-50B-12 OUT;Carte Puissance J28 VSERVO-IN-EXT;puissance;12V;1.5;10;2EDG 5,08 2 pôles (J28);colonne puissance → étage haut;130;jaune;a_cabler;"JP1 OUVERT (cavalier 3 A max) ; V+ des yeux par J28 (06/11)"
@@ -50,12 +50,12 @@ L09;Carte Moteurs, PCA9685 0x41 canal 8;Servo œil droit signal;logique;5V;0.25;
 L10;Carte Moteurs, PCA9685 0x41 canal 4;ASME cou, signal;logique;5V;0.25;;fiche 3 points ASME (signal + GND, rouge NON raccordé);colonne logique → cou;110;gris;a_cabler;retour de position ASME (capteur magnétique) : 2e connecteur à identifier (étude actionneurs)
 L11;Carte Moteurs, PCA9685 0x41 canal 5;ASME bras gauche, signal;logique;5V;0.25;;fiche 3 points ASME;colonne logique → épaule G;75;gris;a_cabler;idem L10
 L12;Carte Moteurs, PCA9685 0x41 canal 15;ASME bras droit, signal;logique;5V;0.25;;fiche 3 points ASME;colonne logique → épaule D;105;gris;a_cabler;idem L10
-L13;Pi 4 USB;Carte Odométrie (RP2040-Zero USB-C);logique;5V;câble USB;;USB-A → USB-C;étage haut → coffre;105;noir;a_cabler;barrière GND/GNDPWR de la carte : seul lien entre les deux masses = l'étoile (étude §6)
+L13;Pi 4 USB;Carte Odométrie (RP2040-Zero USB-C);logique;5V;câble USB;;USB-A → USB-C;étage haut → coffre;90;noir;a_cabler;barrière GND/GNDPWR de la carte : seul lien entre les deux masses = l'étoile (étude §6)
 L14;Carte Odométrie JG ROUE-G;Capteur inductif roue gauche (LJ18A3 ×2);logique;12V;0.5;PTC;JST XH 4 pts;coffre → caisse basse → roue G;50;gris;a_cabler;"4 fils : SENS_A, +12V, GNDPWR, SENS_B ; capteurs NPN 12 V ; passe-fil au plancher du coffre"
 L15;Carte Odométrie JD ROUE-D;Capteur inductif roue droite;logique;12V;0.5;PTC;JST XH 4 pts;coffre → caisse basse → roue D;50;gris;a_cabler;idem L14
 L16;Pi 4 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;70;jaune (réseau);a_cabler;support routeur neuf : 2 RJ45 branchables (plans/supports/support-teltonika-rut955)
-L17;Pi 5 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;65;jaune (réseau);a_cabler;"idem L16 ; aujourd'hui un seul RJ45 branchable"
-L18;Pi 5 USB;Webcam USB (buste, devant la bouche);logique;5V;câble USB;;USB-A;étage haut → buste;55;noir;a_cabler;caméra FIXE sur le buste, pas sur la tête (14/09)
+L17;Pi 5 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;80;jaune (réseau);a_cabler;"idem L16 ; aujourd'hui un seul RJ45 branchable"
+L18;Pi 5 USB;Webcam USB (buste, devant la bouche);logique;5V;câble USB;;USB-A;étage haut → buste;50;noir;a_cabler;caméra FIXE sur le buste, pas sur la tête (14/09)
 L19;Pi 5 USB;ReSpeaker XVF3800 (arceau de tête);logique;5V;câble USB;;USB-A → USB-C;étage haut → arceau de tête;65;noir;a_cabler;support sur l'arceau 30×21 (plans/supports/support-respeaker-xvf3800)
 L20;Pi 5 CSI;Caméra OV5647 (plaque sous la tête, essai);logique;3.3V;nappe CSI;;FPC 15/22 broches;étage haut → sous la tête;;—;optionnel;"essai ouvert le 30/08 ; nappe CSI longue = sensible au bruit : à l'écart de la colonne puissance"
 L21;Pi 4 USB;Lidar 2D (à acheter, décision 02/11);logique;5V;câble USB;;USB;étage haut → emplacement lidar;;noir;a_venir;emplacement du lidar à fixer dans l'implantation (support-lidar-c1 existe)
@@ -64,7 +64,7 @@ A01;Récepteur Shure BLX4 sortie;Carte Audio J3 MICRO-IN;audio;;coax;;jack 6,35 
 A02;Carte Audio J4 DEPART-EFFET;VoiceTone C1 entrée MIC;audio;;coax;;RCA → XLR/jack;étage milieu;40;noir coax;a_cabler;
 A03;VoiceTone C1 sortie;Carte Audio J5 RETOUR-EFFET;audio;;coax;;XLR/jack → RCA;étage milieu;40;noir coax;a_cabler;
 A04;Carte Audio J6 SORTIE-MIXETTE;Mixette t.mix MicroMix 2USB, entrée ligne;audio;;coax;;RCA → jack 6,35;étage milieu → porte audio (charnière);65;noir coax;a_cabler;transfo 600:600 T1 en option sur la carte (cavaliers JP1/JP2)
-A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;35;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
+A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;30;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
 A06;Mixette sortie;Isolateur rouge (Car Audio / HIFI);audio;;coax;;jack 3,5 / RCA;porte audio;;noir coax;existant;isolateur à transformateurs vissé sur la porte
 A07;Isolateur rouge;Ampli Focal entrées RCA;audio;;coax;;RCA;porte audio;;noir coax;existant;
 A08;Ampli Focal sorties HP;Haut-parleurs Focal ICU 570 ×2 + HP central;audio;;1.5;;cosses faston;porte audio;;HP (RR/RL/RF);existant;étiquetage autoradio RR+/RR−/RL−/RF− (robot-embarque §1.8)
