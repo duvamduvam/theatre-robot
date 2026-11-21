@@ -8,16 +8,16 @@ P06;Barre 24 V moteurs;SmartDrive40 droit B+;puissance;24V_MOT;4;25;bornier vert
 P07;Barre 24 V moteurs;ASME bras gauche;puissance;24V_MOT;1.5;7.5;2EDG 5,08 2 pôles;colonne puissance → épaule G;145;orange;a_cabler;"notice ASME-02 : 5 A max par servo ; fil rouge du connecteur 3 points NON raccordé (sortie 5 V, incident 03/11)"
 P08;Barre 24 V moteurs;ASME bras droit;puissance;24V_MOT;1.5;7.5;2EDG 5,08 2 pôles;colonne puissance → épaule D;120;orange;a_cabler;idem P07
 P09;Barre 24 V moteurs;ASME cou (tambour bouche);puissance;24V_MOT;1.5;7.5;2EDG 5,08 2 pôles;colonne puissance → cou;155;orange;a_cabler;"idem P07 ; « bouche » et « cou » = le même ASME (06/11)"
-P10;Barre 24 V permanente;SD-50B-5 n°2 (contrôle) IN;puissance;24V;1.5;5;bornier Mean Well;coffre;60;rouge;a_cabler;"fusible au bloc 24 V permanent ; SD-50 : 3 A d'entrée"
-P11;Barre 24 V permanente;SD-50B-5 n°1 (vision) IN;puissance;24V;1.5;5;bornier Mean Well;coffre;65;rouge;a_cabler;idem P10
-P12;Barre 24 V permanente;SD-50B-12 IN;puissance;24V;1.5;5;bornier Mean Well;coffre;70;rouge;a_cabler;ne garde que yeux + boucle d'arrêt + bobine relais (06/11)
-P13;Barre 24 V permanente;SD-150B-12 (audio) IN;puissance;24V;2.5;10;bornier Mean Well;coffre;70;rouge;a_commander;"convertisseur audio à acheter (06/11) ; entrée ≈ 7,5 A à pleine charge"
+P10;Barre 24 V permanente;SD-50B-5 n°2 (contrôle) IN;puissance;24V;1.5;5;bornier Mean Well;coffre;55;rouge;a_cabler;"fusible au bloc 24 V permanent ; SD-50 : 3 A d'entrée"
+P11;Barre 24 V permanente;SD-50B-5 n°1 (vision) IN;puissance;24V;1.5;5;bornier Mean Well;coffre;60;rouge;a_cabler;idem P10
+P12;Barre 24 V permanente;SD-50B-12 IN;puissance;24V;1.5;5;bornier Mean Well;coffre;65;rouge;a_cabler;ne garde que yeux + boucle d'arrêt + bobine relais (06/11)
+P13;Barre 24 V permanente;SD-150B-12 (audio) IN;puissance;24V;2.5;10;bornier Mean Well;coffre;75;rouge;a_commander;"convertisseur audio à acheter (06/11) ; entrée ≈ 7,5 A à pleine charge"
 P14;Barre 24 V permanente;Routeur RUT955 (9-30 VDC);puissance;24V;0.75;3;fiche verte 2 pôles du routeur;coffre;50;rouge;a_cabler;
 P15;Fusible amont 24 V (P37);Carte Puissance J20 24V_IN;puissance;24V;0.75;1;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;rouge;a_cabler;ne sert qu'au voltmètre et à sa LED (F5 sur carte)
 P16;Chargeur Victron OUT;Pack (entrée BMS);puissance;24V;2.5;10;prise de charge en panneau;caisse basse;;rouge;a_cabler;"chargeur FIXÉ, prise de charge en panneau (relevé §5.2) ; 5 A max"
 P17;SD-50B-12 OUT;Fusible amont 12 V (15 A);puissance;12V;2.5;15;porte-fusible;coffre;75;jaune;a_cabler;D8 du plan : les troncs de la carte Puissance ne portent pas la somme de leurs fusibles
 P18;Fusible amont 12 V;Carte Puissance J20 +12V (×2);puissance;12V;2.5;15;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;jaune;a_cabler;2 broches +12V sur J20 : deux conducteurs
-P19;SD-50B-5 n°2 OUT;Fusible amont 5 V (10 A);puissance;5V;1.5;10;porte-fusible;coffre;65;bleu;a_cabler;D8 du plan
+P19;SD-50B-5 n°2 OUT;Fusible amont 5 V (10 A);puissance;5V;1.5;10;porte-fusible;coffre;60;bleu;a_cabler;D8 du plan
 P20;Fusible amont 5 V;Carte Puissance J20 +5V;puissance;5V;1.5;10;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;bleu;a_cabler;une seule broche +5V sur J20 (relevé §4.4)
 P21;SD-50B-5 n°1 OUT;Pi 5 (USB-C);puissance;5V;1.5;10;USB-C (piège PD : viser 5,1 V au Pi);coffre → étage haut;90;bleu;a_cabler;"alim-5v-pi.md ; domaine vision/audio"
 P22;Carte Puissance J26 5V-RPI;Pi 4 (GPIO 5 V ou USB-C);puissance;5V;0.75;3;2EDG 5,08 2 pôles (J26);étage haut (câble court);40;bleu;a_cabler;"F1 3 A sur carte ; pas par la nappe"
@@ -26,9 +26,9 @@ P24;Carte Puissance J33 LEDSTRIP2;Ruban LED visage haut (yeux);puissance;5V;0.75
 P25;SD-50B-12 OUT;Carte Puissance J28 VSERVO-IN-EXT;puissance;12V;1.5;10;2EDG 5,08 2 pôles (J28);colonne puissance → étage haut;130;jaune;a_cabler;"JP1 OUVERT (cavalier 3 A max) ; V+ des yeux par J28 (06/11)"
 P26;Carte Puissance J29 VSERVO-M1;Carte Moteurs, bornier V+ du PCA9685 0x41;puissance;12V;1.5;10;2EDG 5,08 2 pôles (J29);étage haut → étage milieu;30;jaune;a_cabler;"F2 10 A ; par fil, hors nappe ; sert aux servos des yeux seulement si les ASME sont en 24 V"
 P27;Carte Puissance J25 12V-AUX;Carte Odométrie J5 ENTREE-12V;puissance;12V;0.75;5;JST XH 2 pts (J5);étage haut → coffre;110;jaune;a_cabler;"F4 5 A ; la carte Odométrie a son PTC RXEF050"
-P28;SD-150B-12 OUT;Ampli Focal Impulse 4.320 (+12 V / REM);puissance;12V_AUDIO;4;25;porte-fusible à lame en ligne existant;coffre → porte audio (charnière);85;violet;a_commander;"notice Focal : fusible 25 A, câble 12 AWG (3,3 mm²) ; SD-150 = 12,5 A : gain réglé pour ne jamais saturer (06/11) ; REM à raccorder"
+P28;SD-150B-12 OUT;Ampli Focal Impulse 4.320 (+12 V / REM);puissance;12V_AUDIO;4;25;porte-fusible à lame en ligne existant;coffre → porte audio (charnière);90;violet;a_commander;"notice Focal : fusible 25 A, câble 12 AWG (3,3 mm²) ; SD-150 = 12,5 A : gain réglé pour ne jamais saturer (06/11) ; REM à raccorder"
 P29;SD-150B-12 OUT;Carte Audio J1 12V-IN;puissance;12V_AUDIO;0.75;2;2EDG 5,08 2 pôles (J1);coffre → étage milieu (côté charnière);115;violet;a_cabler;"F1 T2A sur carte ; courant du klaxon inconnu"
-P30;SD-150B-12 OUT;TC Helicon VoiceTone C1 (alim 12 V);puissance;12V_AUDIO;0.75;2;"jack DC du VoiceTone, CENTRE NÉGATIF (+ à l'extérieur, David 19/11  ;  Ø à lire)";coffre → étage milieu;85;violet;a_cabler;"audio-relays/DESIGN.md : alim hors carte → départ fusiblé au bloc 12 V audio ; polarité du jack à lire"
+P30;SD-150B-12 OUT;TC Helicon VoiceTone C1 (alim 12 V);puissance;12V_AUDIO;0.75;2;"jack DC du VoiceTone, CENTRE NÉGATIF (+ à l'extérieur, David 19/11  ;  Ø à lire)";coffre → étage milieu;90;violet;a_cabler;"audio-relays/DESIGN.md : alim hors carte → départ fusiblé au bloc 12 V audio ; polarité du jack à lire"
 P31;Carte Audio J7 KLAXON-12V;Klaxon;puissance;12V_AUDIO;1.5;10;2EDG 5,08 2 pôles (J7);étage milieu → klaxon;40;violet;a_cabler;"relais K3 10 A ; courant du klaxon à mesurer"
 P32;Carte Audio J8 HF-12V;Récepteur Shure BLX4;puissance;12V_AUDIO;0.75;2;2EDG 5,08 2 pôles (J8) → alim du BLX4;étage milieu → dos (traversée du pan arrière, passe-fil);50;violet;a_cabler;BLX4 alimenté en 12 V (David, 08/11)
 P36;SD-50B-12 OUT (départ dédié);Carte Puissance J21 12V-SECU;puissance;12V_SECU;0.75;3;2EDG 5,08 2 pôles (J21);colonne puissance → étage haut;130;jaune;a_cabler;"entrée 12 V SÉPARÉE de la sécurité (décision 19/11) : alimente la bobine du relais 40 A et la boucle du coup-de-poing via F10 ; jamais reliée au +12V des départs ; fusible dédié au coffre"
@@ -74,6 +74,6 @@ G01;Pack − (sortie BMS);Barre de masse (ÉTOILE);masse;;6;;cosse œillet M6;ca
 G02;SD-50B-5 n°2 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;cosse œillet;coffre;55;noir;a_cabler;domaine contrôle
 G03;SD-50B-12 OUT −;Barre de masse (ÉTOILE);masse;;2.5;;cosse œillet;coffre;65;noir;a_cabler;domaine contrôle (12 V)
 G04;SD-50B-5 n°1 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;cosse œillet;coffre;60;noir;a_cabler;domaine vision/audio
-G05;SD-150B-12 OUT −;Barre de masse (ÉTOILE);masse;;4;;cosse œillet;coffre;70;noir;a_cabler;"domaine vision/audio ; le − de l'ampli revient ICI, pas par un blindage RCA"
+G05;SD-150B-12 OUT −;Barre de masse (ÉTOILE);masse;;4;;cosse œillet;coffre;75;noir;a_cabler;"domaine vision/audio ; le − de l'ampli revient ICI, pas par un blindage RCA"
 G06;SmartDrive40 ×2 B−;Barre 24 V moteurs −;masse;;4;;bornier;caisse basse;55;noir;a_cabler;"retour puissance moteurs, même barre que le + (paire serrée) ; la barre − moteurs rejoint l'étoile par UN câble"
 G07;Carte Puissance J20 GND (×2);Barre de masse (ÉTOILE);masse;;2.5;;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;80;noir;a_cabler;"retour du tronc 12 V / 5 V de la pile ; 2 broches = 2 conducteurs"

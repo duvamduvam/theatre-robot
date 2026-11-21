@@ -73,10 +73,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "roue_g": (150, 190, -112),
     "roue_d": (150, -190, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
-    "conv_150": (-30, 165, -70),         # 160 de haut posée au fond : dépasse de 10 (David 20/11)
-    "conv_12v": (-30, 110, Z_CAISSE),
-    "conv_5v_vision": (-30, 65, Z_CAISSE),
-    "conv_5v_ctrl": (-30, 20, Z_CAISSE),
+    "conv_150": (-30, 165, -95),         # SD-150B-12 à acheter, sur la tranche ; place à décider avec David
+    "conv_12v": (-30, 110, -70.5),        # SD-50 debout sur un bout : 159 de haut posé au fond
+    "conv_5v_vision": (-30, 65, -70.5),
+    "conv_5v_ctrl": (-30, 20, -70.5),
     "fusible_general": (-30, -40, Z_CAISSE),
     "relais": (-30, -90, Z_CAISSE),
     "barre_moteurs": (-30, -150, Z_CAISSE),

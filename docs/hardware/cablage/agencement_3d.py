@@ -36,10 +36,10 @@ TAILLES = {
     "moteur_d": (100, 151, 110),
     "smartdrive_g": (85, 25, 60),       # ≈ debout
     "smartdrive_d": (85, 25, 60),       # ≈ debout
-    "conv_5v_ctrl": (97, 36, 99),       # ≈ SD-50B debout sur la tranche
-    "conv_5v_vision": (97, 36, 99),     # ≈
-    "conv_12v": (97, 36, 99),           # ≈
-    "conv_150": (110, 50, 160),         # SD-150B-12 debout : 160 de haut, dépasse de 10 (David 20/11)
+    "conv_5v_ctrl": (97, 38, 159),      # SD-50B : 159 × 97 × 38 (fiche), DEBOUT sur un bout : 159 de haut, dépasse de 9 (« remonte de 160 », David 20/11)
+    "conv_5v_vision": (97, 38, 159),
+    "conv_12v": (97, 38, 159),
+    "conv_150": (199, 50, 110),         # SD-150B-12 À ACHETER : 199 × 110 × 50 (fiche), sur la tranche ; place NON décidée
     "barre_24v": (90, 40, 60),          # boîte de distribution, face à la porte (≈)
     "etoile": (60, 30, 30),
     "fusibles_amont": (90, 40, 40),
