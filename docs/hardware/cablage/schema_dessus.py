@@ -37,7 +37,7 @@ PAS, BORNE1, GOUJON = 13.46, 32.3, 9.5   # lus à l'échelle du dessin de la fic
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COUL = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
-        "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "5V": "#1f5fd0", "": "#000000"}
+        "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
 LARG, HAUT = 2060, 1660
 svg, dessines = [], set()
 
@@ -245,6 +245,8 @@ texte(P3.px(0), by3 + 26, "barre moins moteurs", 11, "middle", True, "#fff", "#3
 boite(30, Y3 + 62, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
 boite(30, Y3 + 160, 110, 40, ["Chargeur"])
 cable("P16", [(85, Y3 + 160), (85, Y3 + 124)], (92, Y3 + 146))
+boite(30, Y3 + 222, 110, 36, ["Prise 230 V + inter"])
+cable("S01", [(85, Y3 + 222), (85, Y3 + 200)], (92, Y3 + 216))
 rect(250, Y3 + 82, 42, 22, "#fff", R)
 texte(271, Y3 + 98, "40 A", 12, "middle", True)
 cable("P01", [(140, Y3 + 93), (250, Y3 + 93)], (146, Y3 + 86))
@@ -263,6 +265,9 @@ for i, (rep, n, b) in enumerate(MOT):
     xv = 1030 + (4 - b) * 13
     cable(rep, [t3[b], (t3[b][0], yl), (xv, yl), (xv, yb), (1220, yb)], (1096, yb - 5))
     boite(1220, yb - 19, 220, 38, [n])
+    if rep in ("P05", "P06"):              # sorties M+/M− vers les moteurs de roue (P38/P39)
+        cable("P38" if rep == "P05" else "P39", [(1440, yb), (1480, yb)])
+        boite(1480, yb - 19, 160, 38, ["Moteur roue " + ("G" if rep == "P05" else "D")])
 texte(t3[7][0] + 12, t3[7][1] + 4, "3 libres", 11, couleur=M)
 
 # ---------------------------------------------------------------- masses

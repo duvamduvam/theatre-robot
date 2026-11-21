@@ -19,7 +19,7 @@ ICI = Path(__file__).parent
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COULEUR = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
-           "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "5V": "#1f5fd0", "": "#000000"}
+           "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
 LARGEUR, HAUTEUR = 1770, 1590
 svg, dessines = [], set()
 
@@ -89,6 +89,8 @@ zone(20, 130, 1060, 310, "CAISSE BASSE")
 boite(40, 225, 120, 70, ["Pack 24 V", "+ BMS"], "#ffe9e9")
 boite(40, 345, 120, 56, ["Chargeur", "Victron"])
 cable("P16", [(100, 345), (100, 295)], 108)
+boite(185, 345, 120, 56, ["Prise 230 V", "+ interrupteur"])   # arrière de la caisse (David 22/11)
+cable("S01", [(185, 373), (160, 373)], 170, 418)
 BP = 470                                          # barre 24 V permanente (caisse basse)
 fusible(310, 260, 40, COULEUR["24V"])
 cable("P01", [(160, 260), (289, 260)])
@@ -110,6 +112,10 @@ for i, (rep, nom) in enumerate(CHARGES_M):
     trait([(BM, y), (BM + 29, y)], COULEUR["24V_MOT"])
     cable(rep, [(BM + 71, y), (1100, y)], BM + 78)
     boite(1100, y - 21, 230, 42, [nom])
+    if rep in ("P05", "P06"):              # sorties M+/M− vers les moteurs de roue (P38/P39)
+        sortie = "P38" if rep == "P05" else "P39"
+        cable(sortie, [(1330, y), (1420, y)], 1336, y - 26)
+        boite(1420, y - 21, 190, 42, ["Moteur roue " + ("G" if rep == "P05" else "D")])
 
 # Bloc permanent du coffre : sa liaison avec la barre de la caisse basse manque au cahier.
 zone(20, 455, 1060, 780, "COFFRE")

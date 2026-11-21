@@ -46,7 +46,7 @@ CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
-    "barre_24v": 4, "etoile": 4, "fusibles_amont": 4, "chargeur": 4,
+    "barre_24v": 4, "etoile": 4, "fusibles_amont": 4, "chargeur": 4, "prise_230": 4,
     "ampli": 6, "mixette": 6, "isolateur": 6,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
@@ -64,7 +64,7 @@ NOMS_LONGS = {
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
-    "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
+    "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
     "klaxon": "Klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }

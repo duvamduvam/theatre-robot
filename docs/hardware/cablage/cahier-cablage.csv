@@ -15,6 +15,7 @@ P13;Barre 24 V permanente;SD-150B-12 (audio) IN;puissance;24V;2.5;10;bornier Mea
 P14;Barre 24 V permanente;Routeur RUT955 (9-30 VDC);puissance;24V;0.75;3;fiche verte 2 pôles du routeur;coffre;50;rouge;a_cabler;
 P15;Fusible amont 24 V (P37);Carte Puissance J20 24V_IN;puissance;24V;0.75;1;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;rouge;a_cabler;ne sert qu'au voltmètre et à sa LED (F5 sur carte)
 P16;Chargeur Victron OUT;Pack (entrée BMS);puissance;24V;2.5;10;prise de charge en panneau;bas du torse → caisse basse;40;rouge;a_cabler;"chargeur FIXÉ, prise de charge en panneau (relevé §5.2) ; 5 A max"
+S01;Prise 230 V + interrupteur (arrière de la caisse);Chargeur Victron entrée 230 V;puissance;230V;0.75;2;cordon secteur du chargeur ou câble H05VV-F 3G0,75;caisse basse → bas du torse;45;marron/bleu/vert-jaune;a_cabler;"existant chez David (22/11) ; chargeur 1,4 A max en entrée ; VÉRIFIER qu'un fusible protège ce départ (embase à porte-fusible ?) ; 230 V : chemin séparé des signaux et de l'audio, gaine, serre-câble aux deux bouts"
 P17;SD-50B-12 OUT;Fusible amont 12 V (15 A);puissance;12V;2.5;15;porte-fusible;coffre;75;jaune;a_cabler;D8 du plan : les troncs de la carte Puissance ne portent pas la somme de leurs fusibles
 P18;Fusible amont 12 V;Carte Puissance J20 +12V (×2);puissance;12V;2.5;15;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;jaune;a_cabler;2 broches +12V sur J20 : deux conducteurs
 P19;SD-50B-5 n°2 OUT;Fusible amont 5 V (10 A);puissance;5V;1.5;10;porte-fusible;coffre;60;bleu;a_cabler;D8 du plan
