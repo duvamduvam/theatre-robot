@@ -29,18 +29,20 @@ SORTIE = ICI.parent / "agencement-3d"
 # Dimensions des boîtes (x profondeur vers la porte, y largeur, z hauteur), en mm.
 TAILLES = {
     "pack": (100, 280, 75),             # mesuré (280 × 100 × ≈75), couché en travers
-    "fusible_general": (30, 60, 30),    # ≈
+    "fusible_general": (60, 30, 60),    # ≈
     "relais": (40, 40, 40),             # ≈ (relais 40 A pas encore choisi)
-    "barre_moteurs": (120, 20, 20),     # ≈
-    "smartdrive_g": (60, 85, 25),       # ≈
-    "smartdrive_d": (60, 85, 25),       # ≈
+    "barre_moteurs": (100, 20, 40),     # ≈
+    "moteur_g": (100, 151, 110),        # MY1016Z2 SANS pattes (David 21/11) : 133 + arbre 18, Ø ≈ 100, réducteur ≈ 110
+    "moteur_d": (100, 151, 110),
+    "smartdrive_g": (85, 25, 60),       # ≈ debout
+    "smartdrive_d": (85, 25, 60),       # ≈ debout
     "conv_5v_ctrl": (97, 36, 99),       # ≈ SD-50B debout sur la tranche
     "conv_5v_vision": (97, 36, 99),     # ≈
     "conv_12v": (97, 36, 99),           # ≈
     "conv_150": (110, 50, 160),         # SD-150B-12 debout : 160 de haut, dépasse de 10 (David 20/11)
-    "barre_24v": (60, 120, 40),         # boîte de distribution du bas du torse (≈)
-    "etoile": (20, 80, 15),
-    "fusibles_amont": (20, 60, 25),
+    "barre_24v": (90, 40, 60),          # boîte de distribution, face à la porte (≈)
+    "etoile": (60, 30, 30),
+    "fusibles_amont": (90, 40, 40),
     "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
     "securite": (100, 100, 20),
     "puissance": (100, 100, 20),
@@ -48,11 +50,11 @@ TAILLES = {
     "pi5": (56, 85, 20),
     "moteurs": (100, 100, 20),
     "audio": (100, 100, 20),
-    "odometrie": (50, 70, 15),          # ≈
+    "odometrie": (15, 70, 50),          # ≈ debout contre la paroi avant
     "voicetone": (60, 70, 45),          # ≈
     "blx4": (60, 100, 40),              # ≈
-    "ampli": (20, 140, 50),             # ≈, plaqué dans la porte
-    "mixette": (25, 120, 60),           # ≈
+    "ampli": (70, 180, 40),             # David 21/11 : 70 × 180, en travers de la porte ; hauteur ≈
+    "mixette": (100, 140, 40),          # David 21/11 : 100 × 140 ; hauteur ≈
     "isolateur": (20, 50, 25),
     "lidar": (60, 60, 45),              # ≈
     "armement": (30, 25, 25),
@@ -62,17 +64,18 @@ TAILLES = {
 }
 
 NOMS = {
-    "pack": "Pack", "smartdrive_g": "SmartDrive G", "smartdrive_d": "SmartDrive D",
+    "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_24v": "Distribution",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_24v": "Distribution 24V", "etoile": "Masse",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4/5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
     "ampli": "Ampli", "mixette": "Mixette", "lidar": "Lidar", "armement": "Armement",
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
+    "fusible_general": "Fus. 40A",
 }
 
 COULEURS_BOITE = {
-    "pack": "#c0392b", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
+    "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
     "audio": "#8e44ad", "secu": "#e67e22", "autre": "#95a5a6",
 }
 COULEURS_FIL = {"puissance": "#d62728", "logique": "#1f77b4", "audio": "#9467bd", "masse": "#222222"}
@@ -81,6 +84,8 @@ COULEURS_FIL = {"puissance": "#d62728", "logique": "#1f77b4", "audio": "#9467bd"
 def famille_boite(nom: str) -> str:
     if nom == "pack":
         return "pack"
+    if nom.startswith("moteur_"):
+        return "moteur"
     if nom.startswith("conv") or nom.startswith("smartdrive") or nom in ("relais", "fusible_general",
                                                                           "barre_moteurs", "barre_24v"):
         return "conv"
@@ -124,7 +129,7 @@ def scad() -> str:
           " for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }"]
     # roues motrices à l'avant, roue folle à l'arrière (schématiques)
     o += ["// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques",
-          f"for (s = [-1, 1]) color(\"#333\") translate([150, s * 225, -150]) rotate([90, 0, 0])"
+          f"for (s = [-1, 1]) color(\"#333\") translate([150, s * 225, -112]) rotate([90, 0, 0])"
           f" cylinder(r = 130, h = 50, center = true);",
           "color(\"#555\") translate([-170, 0, -190]) sphere(35);"]
     # torse octogonal : 8 pans de sapin 18 mm posés un par un (pas de difference(), voir la
@@ -191,7 +196,7 @@ VUES = {
     "porte-ouverte": ("70,0,55", []),
     "arriere-sans-pans": ("70,0,235", ["MONTRER_TORSE=false", "ETIQ_ROT=[90,0,-90]"]),
     "cote-droit-sans-pans": ("90,0,0", ["MONTRER_TORSE=false", "ETIQ_ROT=[90,0,0]"]),
-    "caisse-vue-de-dessus": ("0,0,0", ["MONTRER_TORSE=false", "ZMAX=40", "ETIQ_ROT=[0,0,0]"]),
+    "caisse-vue-de-dessus": ("0,0,0", ["MONTRER_TORSE=false", "ZMAX=15", "ETIQ_ROT=[0,0,0]"]),
 }
 
 
@@ -204,7 +209,7 @@ def main() -> int:
         return 0
     for nom, (rot, defs) in VUES.items():
         # caméra « tournante » : translation 0, rotation, distance ; --viewall cadre le tout
-        cadrage = (["--camera=0,0,-60,0,0,0,1300"] if "ZMAX=40" in defs
+        cadrage = (["--camera=0,0,-60,0,0,0,1300"] if "ZMAX=15" in defs
                    else [f"--camera=0,0,250,{rot},3000", "--viewall", "--autocenter"])
         cmd = ["openscad", "-o", str(SORTIE / f"agencement-{nom}.png"), *cadrage, "--imgsize=1400,1400", "--colorscheme=Tomorrow",
                "--projection=o"]

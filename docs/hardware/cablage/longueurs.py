@@ -58,26 +58,37 @@ P = {
     "CHARN": (+COIN, +COIN),     # charnière de la porte, avant gauche
 }
 PTS: dict[str, tuple[float, float, float]] = {
-    # caisse (H) — rangée de convertisseurs debout contre la paroi arrière, chaîne 24 V moteurs
-    # dans le coin arrière droit, pack couché au milieu, SmartDrive à l'avant près des roues.
-    # Vérifié sans recouvrement sur la vue « caisse-vue-de-dessus » d'agencement_3d.py.
-    "pack": (-20, 0, Z_FOND),
-    "fusible_general": (-150, -100, Z_CAISSE),
-    "relais": (-150, -160, Z_CAISSE),
-    "barre_moteurs": (-60, -170, Z_CAISSE),
-    "smartdrive_g": (110, 110, -137),
-    "smartdrive_d": (110, -110, -137),
-    "roue_g": (150, 190, Z_FOND),
-    "roue_d": (150, -190, Z_FOND),
+    # caisse — principe de David (21/11) : ce qu'on entretient est DEVANT, face à la porte ;
+    # le pack, qu'on ne touche jamais, au FOND. Trois bandes d'avant en arrière :
+    #   avant  (x  85…195) : moteurs de roue MY1016Z2 (fiche : 133 + arbre 18, Ø ≈ 100,
+    #                        version SANS pattes, ≈ 110 de haut), SmartDrive et Odométrie entre eux ;
+    #   milieu (x −80…20)  : convertisseurs debout en rangée, fusible général, relais 40 A,
+    #                        barre moteurs — atteints d'en haut par la porte ouverte ;
+    #   fond   (x −195…−95): le pack couché en travers (280 × 100 × 75).
+    "moteur_g": (140, 120, -85),
+    "moteur_d": (140, -120, -85),
+    "smartdrive_g": (140, 20, -100),     # debout entre les moteurs, câbles moteur courts
+    "smartdrive_d": (140, -20, -100),
+    "odometrie": (185, 0, -30),          # contre la paroi avant, entre les roues (David 21/11)
+    "roue_g": (150, 190, -112),
+    "roue_d": (150, -190, -112),
     "lidar": (200, 0, -75),
-    "conv_5v_ctrl": (-145, -30, Z_CAISSE),
-    "conv_5v_vision": (-145, 15, Z_CAISSE),
-    "conv_12v": (-145, 60, Z_CAISSE),
-    "conv_150": (-138, 125, -70),           # 160 de haut posée au fond : dépasse de 10 (David 20/11)     # SD-150B-12, coin opposé aux SmartDrive (étude)
+    "conv_150": (-30, 165, -70),         # 160 de haut posée au fond : dépasse de 10 (David 20/11)
+    "conv_12v": (-30, 110, Z_CAISSE),
+    "conv_5v_vision": (-30, 65, Z_CAISSE),
+    "conv_5v_ctrl": (-30, 20, Z_CAISSE),
+    "fusible_general": (-30, -40, Z_CAISSE),
+    "relais": (-30, -90, Z_CAISSE),
+    "barre_moteurs": (-30, -150, Z_CAISSE),
+    "pack": (-145, 0, Z_FOND),
     # bas du torse : boîte de distribution, routeur
-    "barre_24v": (-100, -100, Z_BOITE),
-    "etoile": (-100, -60, Z_BOITE),
-    "fusibles_amont": (-100, -80, Z_BOITE),
+    # boîte de distribution (remplace le bornier gris) : DEVANT, face à la porte, à hauteur
+    # de main porte ouverte (décision du 08/11)
+    # → contre le pan DROIT, côté porte : le centre reste libre pour descendre la main dans
+    # la caisse (convertisseurs, fusible, relais).
+    "barre_24v": (20, -130, Z_BOITE),
+    "fusibles_amont": (20, -130, Z_BOITE + 60),
+    "etoile": (-50, -135, Z_BOITE),
     "routeur": (-60, 100, 60),
     # étages — implantation de plans/elec/etages/etage.scad (repère scad : y depuis le pan arrière,
     # converti ici en x = y_scad − 160 ; x_scad lu comme notre y, H sur le sens gauche/droite)
@@ -87,12 +98,11 @@ PTS: dict[str, tuple[float, float, float]] = {
     "pi5": (-75, 40, Z_PI - 30),
     "moteurs": (-65, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
     "audio": (-65, 53, Z_ETAGE_MILIEU),
-    "odometrie": (-80, 0, Z_BOITE + 60),
     "voicetone": (25, -60, Z_ETAGE_MILIEU),          # H : bande libre devant les cartes
     "blx4": (25, 60, Z_ETAGE_MILIEU),
     # porte audio (intérieur de la porte)
-    "ampli": (150, 0, 200),
-    "mixette": (150, 0, 440),
+    "ampli": (120, 0, 200),       # en travers de la porte (180 de long, ne tient pas sur un pan)
+    "mixette": (110, 0, 440),     # idem (140 × 100)
     "isolateur": (150, 0, 320),
     "hp": (150, 0, 300),
     # hors torse (cotes de David depuis le haut du cadre)
@@ -134,6 +144,7 @@ EXTREMITES = [
     ("Ampli Focal", "ampli"), ("Haut-parleurs", "hp"), ("Isolateur", "isolateur"),
     ("Mixette", "mixette"), ("VoiceTone", "voicetone"), ("TC Helicon VoiceTone", "voicetone"),
     ("Récepteur Shure", "blx4"), ("Récepteur BLX4", "blx4"), ("Antenne BLX4", "blx4"),
+    ("Moteur de roue gauche", "moteur_g"), ("Moteur de roue droite", "moteur_d"),
     ("Capteur inductif roue gauche", "roue_g"), ("Capteur inductif roue droite", "roue_d"),
     ("Webcam", "webcam"), ("ReSpeaker", "arceau"), ("Caméra OV5647", "camera_csi"),
     ("Lidar", "lidar"), ("Bouton coup-de-poing", "coup_de_poing"),
