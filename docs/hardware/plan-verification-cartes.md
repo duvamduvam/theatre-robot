@@ -222,6 +222,42 @@ visibles sans être des défauts du contrôle : broches voisines GND/OE d'un mê
 (J52/J53.7-8 à 0,83 mm, pas de l'IDC). **Toujours non commandables** avant une nouvelle
 relecture indépendante de la rév. B et le choix pour J21. Gabarits papier à reposer (F8, C6).
 
+## 2 quinquies. Relecture Fable de la rév. B (21-22/11) — toujours NON commandables
+
+Rév. B = `didier` a12ab15 (Moteurs) + 9969ee3 (Sécurité, Puissance). Relecteur Fable indépendant :
+toutes les corrections annoncées sont dans le cuivre (R22 4k7 → SAFE 0,67 V ; R10 1 k → OE 4,54 V ;
+nappe +5V/GND/+12V/GND ; fusibles dégagés ; J1.6 libre ; repère « REV. B 2026-11 »), table ↔ cuivre
+0 écart sur 347 pastilles, Gerber identiques, contrôles mutés qui rougissent bien sur l'ancienne carte.
+**Mais :**
+
+- **B1 (Sécurité)** — la règle d'isolement (`isolement.py`, `SANS_DANGER = {5V, masse}`) ne compte pas
+  les ponts vers +5V de RUN, GATE, SAFE, WD_OK (0,29 mm du plan +5V) : un pont valide les PWM roues,
+  ou rend le verrou impossible à faire retomber, ou contourne le chien de garde. Il faut l'équivalent de
+  `SURETE_MASSE` côté +5V pour ces nets.
+- **B2 (Sécurité, Puissance)** — +3V3 et GPIO du Pi traités comme « signaux » : J51.13 (+3V3), SDA_PI,
+  SCL_PI, LED_DATA_33… à 0,29 mm du plan +5V ; HEARTBEAT (GPIO26 direct) à 0,93 mm du +5V. Créer un
+  domaine 3,3 V distinct.
+- **B3 (Puissance)** — J21 (12 V sécurité) et J26 (5 V du Pi) même format 2 pôles 5,08, broche 1 au + :
+  fiche croisée = 12 V sur le Pi. Préalable à la commande : format différent (choix de pièce, David).
+- **B4 (Puissance)** — `check_power.py:94-97` : exigence 24V_IN abaissée de 5 A à 1 A en même temps que
+  la piste passe à 0,8 mm (tient 2,9 A, charge < 0,1 A, protégée par le fusible amont P37 1 A du
+  cahier). Assumé et documenté, mais c'est un contrôle assoupli : à accepter EXPLICITEMENT par David
+  ou à revenir à une piste de 2 mm.
+- **Importants** : I1 Q1 en TO-92 inline, GATE↔OE à 0,21 mm (pont → OE ≤ 2,4 V, PWM non coupés) ;
+  I2 GND↔OE voisines J52/J53.7-8 (0,83 mm) alors que les broches 9-16 sont libres ; I3 ARM à 0,48 mm de
+  SCL_5V (chaque front de SCL réarmerait) ; I4 nappe P↔L sertie à l'envers d'un bout = 12 V sur SCL_PI
+  et SDA_5V (aucun contrôle, ajouter un test de continuité de nappe au §6) ; I5 « nappe L↔M débranchée
+  = OE haut » FAUX (le +5V de Moteurs vient par la nappe ; corriger carrier_design.py, DESIGN.md,
+  sérigraphie et l'étape 3 du §6) ; I6 piste +12V à 2,0 mm du centre de H2, sous l'entretoise.
+- **Mineurs** : trous M2,5 de Moteurs à 0,25 mm des plans (entretoises nylon) ; LED_DATA_5V sous H3 ;
+  SCL/SDA_5V à 0,31 mm de SCL/SDA_PI sur M7 ; GATE↔RUN_SENSE 0,21 mm ; C4 du 74HCT123 sans diode.
+- Marge : SAFE haut ≈ 4,05 V pour 3,5 V ; si le 12 V sécurité tombe vers 10 V, coupure intempestive
+  (côté sûr).
+
+Mesures brutes du relecteur : `/tmp/revB.Mw2I/` (hors dépôt, volatiles). Suite : troisième lot (règle
+d'isolement de la Sécurité réécrite, domaine 3,3 V, Q1 et brochage OE, ARM, nappe, H2), puis nouvelle
+relecture.
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
