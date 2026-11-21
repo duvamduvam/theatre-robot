@@ -417,6 +417,9 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | **Largeur intérieure entre les pans latéraux** | **320 mm MESURÉS** (David, 21/11 — « donné plein de fois ») | **fait foi** et remplace les 313,8 mm calculés le 08/11 depuis la largeur d'un pan : le torse n'est pas un octogone parfaitement régulier. Plaque = 320 − 2 × 1 mm de jeu = **318 mm** de large. Question close : ne plus la reposer |
 | Pack batterie : il RESTE au fond de la caisse | **fait sur mesure pour s'y caser, bas = bon pour l'équilibre** (David, 21/11) | la ligne « le pack sort par le haut, à travers le bas du torse » (19/11) était une sur-interprétation : **retirée**. Aucune contrainte de passage du pack sur l'implantation du torse |
 | Cartes Audio et Moteurs | **dans le torse, à l'étage de 320 mm**, jamais dans la caisse | la caisse (moteurs, SmartDrive, convertisseurs) est la pire zone pour le bruit : rien d'audio n'y descend. Seuls les convertisseurs y sont, dont la SD-150B-12 isolée, dans le coin opposé aux SmartDrive |
+| Bouton d'armement | **en haut du pan latéral DROIT, entre le pan arrière et le bras** (vidéo du 20/11, David 21/11) | même zone que la carte Sécurité de l'étage haut : boucle courte ; D13 armement réglé |
+| Lidar 2D | **sur le devant de la caisse** (décidé avec David, rappelé le 21/11) | câble USB du lidar → Pi 4 par l'ouverture caisse/torse ; D13 réglé |
+| Longueurs des câbles (M14) | **calculées sur le modèle, plus de gabarit carton** (David, 21/11) | chaque longueur = chemin du modèle + 20 % + 10 cm de boucle ; le gabarit carton n'est plus une étape |
 | Moteurs de roues | **250 W chacun** (David : choisis pour limiter la vitesse) | ≈ 10,4 A nominal par moteur sous 24 V, ≈ 21 A pour les deux ; usage courant du pack ≈ 31 A, pire cumul ≈ 51 A. Le fusible général de 40 A (temporisé) et 25 A par SmartDrive restent cohérents ; la mesure roues hors sol reste à faire pour les pointes de démarrage et le blocage |
 
 Géométrie calculée (intérieur, bois à bois) : **313,8 mm entre pans latéraux**, 339,7 mm entre
@@ -500,7 +503,7 @@ joues `support-sd50b5` existent, à décliner pour la SD-150.
 > (charnière à gauche vue de l'intérieur), M12 (le pack reste au fond), routeur, VoiceTone ;
 > ✅ M11 sans objet. **Restent** : M10 tambour (~180° annoncé, course exacte mesurée par l'agent
 > au remontage) ; M13 relais 40 A (pas encore acheté : la réf. sortira du choix) ; M14 les
-> longueurs, après le gabarit carton ; D13 armement et lidar (séance sur le robot) ; relevé §6 :
+> longueurs, calculées sur le modèle (plus de gabarit carton) ; D13 réglé ; relevé §6 :
 > nombre de cellules + réf. du BMS, calibre des fusibles en place, second PCA9685 noir, boîtier
 > perforé sombre. M6 et M8 se calculent sur le modèle, pas sur le robot.
 >
@@ -570,7 +573,7 @@ SmartDrive, tiroir du pack, support du VoiceTone, boîtes de distribution (dessi
 | D6 | Point de masse en étoile | **proposé §6**, relecture indépendante avant câblage |
 | D11 | Rails sur les pans ou sur les montants | après M1 ; le modèle ne change pas |
 | D12 | Boucle de service ou bague collectrice au cou | **Réglé le 19/11** : course réelle ~180° → **boucle de service + butée d'angle logicielle obligatoire** sur le cou (le moteur peut faire 360°) ; bague collectrice inutile |
-| D13 | Emplacement du coup-de-poing, du bouton d'armement, du lidar | **ouverts** — à placer avec David sur le robot, pas sur le papier |
+| D13 | Emplacement du coup-de-poing, du bouton d'armement, du lidar | **réglé 21/11** : coup-de-poing flanc à 520, armement haut du pan droit entre arrière et bras, lidar devant la caisse |
 
 Les décisions de David du 06/11 (§1) et celles du plan (D1, D4, D7, D8, D10) ne sont pas
 rouvertes ici.
