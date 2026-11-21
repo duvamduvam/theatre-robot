@@ -46,8 +46,8 @@ TAILLES = {
     "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
     "securite": (100, 100, 20),
     "puissance": (100, 100, 20),
-    "pi4": (56, 85, 20),
-    "pi5": (56, 85, 20),
+    "pi4": (85, 56, 20),
+    "pi5": (85, 56, 20),
     "moteurs": (100, 100, 20),
     "audio": (100, 100, 20),
     "odometrie": (15, 70, 50),          # ≈ debout contre la paroi avant
@@ -68,7 +68,7 @@ NOMS = {
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
     "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_24v": "Distribution 24V", "etoile": "Masse",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
-    "pi4": "Pi 4/5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
+    "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
     "ampli": "Ampli", "mixette": "Mixette", "lidar": "Lidar", "armement": "Armement",
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
@@ -164,7 +164,7 @@ def scad() -> str:
             continue
         col = COULEURS_BOITE[famille_boite(nom)]
         o.append(f"boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\");")
-        if nom in NOMS and nom != "pi5":
+        if nom in NOMS:
             o.append(f"etiquette([{p[0] + t[0]/2 + 2}, {p[1]}, {p[2] + t[2]/2 + 4}], \"{NOMS[nom]}\");")
     # tête, bras, cou : repères schématiques
     o += ["// hors torse : épaules (480), cou (720), arceau de tête (780) — repères",
@@ -200,7 +200,34 @@ VUES = {
 }
 
 
+# Paires qui se touchent VOLONTAIREMENT (pile de cartes, borniers d'une même boîte…)
+CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"), ("barre_24v", "fusibles_amont"))}
+
+
+def chevauchements() -> list[str]:
+    """Deux appareils ne peuvent pas occuper le même volume : le plan 3D a déjà caché ainsi un
+    Pi dans une carte (21/11). Renvoie les paires en collision (boîtes englobantes)."""
+    boites = {}
+    for nom, p in L.PTS.items():
+        t = TAILLES.get(nom)
+        if t:
+            boites[nom] = [(p[i] - t[i] / 2, p[i] + t[i] / 2) for i in range(3)]
+    noms, conflits = sorted(boites), []
+    for i, a in enumerate(noms):
+        for b in noms[i + 1:]:
+            if frozenset((a, b)) in CONTACTS_PREVUS:
+                continue
+            if all(boites[a][k][0] < boites[b][k][1] - 0.5 and boites[b][k][0] < boites[a][k][1] - 0.5
+                   for k in range(3)):
+                conflits.append(f"{a} ↔ {b}")
+    return conflits
+
+
 def main() -> int:
+    conflits = chevauchements()
+    if conflits:
+        print("CHEVAUCHEMENTS dans le modèle :\n  " + "\n  ".join(conflits))
+        return 1
     SORTIE.mkdir(exist_ok=True)
     fichier = SORTIE / "agencement.scad"
     fichier.write_text(scad(), encoding="utf-8")

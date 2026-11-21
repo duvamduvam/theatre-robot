@@ -38,7 +38,7 @@ P39;SmartDrive40 droit sorties M+/M−;Moteur de roue droite (MY1016Z2 24 V 250 
 P33;Carte Sécurité J43 RELAIS-PUISSANCE;Bobine du relais 40 A;logique;12V;0.75;3;2EDG 5,08 2 pôles (J43);colonne logique → caisse basse;140;jaune;a_cabler;"paire torsadée, toute la hauteur ; débranchement = protocole caméra ; courant bobine à mesurer"
 P34;Carte Sécurité J42 COUP-DE-POING;Bouton coup-de-poing (NF);logique;12V;0.75;3;2EDG 5,08 2 pôles (J42);colonne logique → emplacement du bouton (à trouver);65;jaune;a_cabler;"boucle 12 V électromécanique ; emplacement accessible encore à choisir (relevé §4.7)"
 P35;Carte Sécurité J41 ARM-DEPORTE;Bouton d'armement déporté;logique;3.3V;0.5;;2EDG 5,08 2 pôles (J41);colonne logique → emplacement du bouton;80;blanc;a_cabler;
-L01;Pi 4 GPIO;Carte Sécurité J1 GPIO-RPI;logique;3.3V/5V;nappe;;IDC 2×20 (nappe 40 fils);étage haut (passage dans la plaque);30;arc-en-ciel;a_cabler;"⚠️ incident 04/11 : le détrompeur ne protège que côté carte ; repère rouge = broche 1 des deux côtés"
+L01;Pi 4 GPIO;Carte Sécurité J1 GPIO-RPI;logique;3.3V/5V;nappe;;IDC 2×20 (nappe 40 fils);étage haut (passage dans la plaque);35;arc-en-ciel;a_cabler;"⚠️ incident 04/11 : le détrompeur ne protège que côté carte ; repère rouge = broche 1 des deux côtés"
 L02;Carte Sécurité J51 NAPPE-P;Carte Puissance J50;logique;5V/12V;nappe;PTC;IDC 2×8;dans la pile;5;arc-en-ciel;a_cabler;"P tournée de 180° ; check_stack.py"
 L03;Carte Sécurité J52 NAPPE-M;Carte Moteurs J53;logique;5V;nappe;PTC;IDC 2×8;étage haut → étage milieu, bord côté porte;25;arc-en-ciel;a_cabler;"< 30 cm (décision 05/11) ; porte OE_WHEELS : nappe absente = PWM coupés (R10) ; D5 : échange broches 7/8 si la nappe s'allonge"
 L04;Carte Moteurs J11 I2C-5V;Carte Audio J2 I2C-5V-IN;logique;5V;0.25;;Dupont 1×4 → 2EDG 4 pôles;étage milieu;25;blanc;a_cabler;"broche +5V NC côté Audio ; bus 5 V isolé"
@@ -50,13 +50,13 @@ L09;Carte Moteurs, PCA9685 0x41 canal 8;Servo œil droit signal;logique;5V;0.25;
 L10;Carte Moteurs, PCA9685 0x41 canal 4;ASME cou, signal;logique;5V;0.25;;fiche 3 points ASME (signal + GND, rouge NON raccordé);colonne logique → cou;110;gris;a_cabler;retour de position ASME (capteur magnétique) : 2e connecteur à identifier (étude actionneurs)
 L11;Carte Moteurs, PCA9685 0x41 canal 5;ASME bras gauche, signal;logique;5V;0.25;;fiche 3 points ASME;colonne logique → épaule G;75;gris;a_cabler;idem L10
 L12;Carte Moteurs, PCA9685 0x41 canal 15;ASME bras droit, signal;logique;5V;0.25;;fiche 3 points ASME;colonne logique → épaule D;105;gris;a_cabler;idem L10
-L13;Pi 4 USB;Carte Odométrie (RP2040-Zero USB-C);logique;5V;câble USB;;USB-A → USB-C;étage haut → coffre;100;noir;a_cabler;barrière GND/GNDPWR de la carte : seul lien entre les deux masses = l'étoile (étude §6)
+L13;Pi 4 USB;Carte Odométrie (RP2040-Zero USB-C);logique;5V;câble USB;;USB-A → USB-C;étage haut → coffre;105;noir;a_cabler;barrière GND/GNDPWR de la carte : seul lien entre les deux masses = l'étoile (étude §6)
 L14;Carte Odométrie JG ROUE-G;Capteur inductif roue gauche (LJ18A3 ×2);logique;12V;0.5;PTC;JST XH 4 pts;coffre → caisse basse → roue G;50;gris;a_cabler;"4 fils : SENS_A, +12V, GNDPWR, SENS_B ; capteurs NPN 12 V ; passe-fil au plancher du coffre"
 L15;Carte Odométrie JD ROUE-D;Capteur inductif roue droite;logique;12V;0.5;PTC;JST XH 4 pts;coffre → caisse basse → roue D;50;gris;a_cabler;idem L14
-L16;Pi 4 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;60;jaune (réseau);a_cabler;support routeur neuf : 2 RJ45 branchables (plans/supports/support-teltonika-rut955)
-L17;Pi 5 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;55;jaune (réseau);a_cabler;"idem L16 ; aujourd'hui un seul RJ45 branchable"
-L18;Pi 5 USB;Webcam USB (buste, devant la bouche);logique;5V;câble USB;;USB-A;étage haut → buste;70;noir;a_cabler;caméra FIXE sur le buste, pas sur la tête (14/09)
-L19;Pi 5 USB;ReSpeaker XVF3800 (arceau de tête);logique;5V;câble USB;;USB-A → USB-C;étage haut → arceau de tête;75;noir;a_cabler;support sur l'arceau 30×21 (plans/supports/support-respeaker-xvf3800)
+L16;Pi 4 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;70;jaune (réseau);a_cabler;support routeur neuf : 2 RJ45 branchables (plans/supports/support-teltonika-rut955)
+L17;Pi 5 RJ45;Routeur RUT955 LAN;logique;;Cat5e;;RJ45;étage haut → coffre;65;jaune (réseau);a_cabler;"idem L16 ; aujourd'hui un seul RJ45 branchable"
+L18;Pi 5 USB;Webcam USB (buste, devant la bouche);logique;5V;câble USB;;USB-A;étage haut → buste;55;noir;a_cabler;caméra FIXE sur le buste, pas sur la tête (14/09)
+L19;Pi 5 USB;ReSpeaker XVF3800 (arceau de tête);logique;5V;câble USB;;USB-A → USB-C;étage haut → arceau de tête;65;noir;a_cabler;support sur l'arceau 30×21 (plans/supports/support-respeaker-xvf3800)
 L20;Pi 5 CSI;Caméra OV5647 (plaque sous la tête, essai);logique;3.3V;nappe CSI;;FPC 15/22 broches;étage haut → sous la tête;;—;optionnel;"essai ouvert le 30/08 ; nappe CSI longue = sensible au bruit : à l'écart de la colonne puissance"
 L21;Pi 4 USB;Lidar 2D (à acheter, décision 02/11);logique;5V;câble USB;;USB;étage haut → emplacement lidar;;noir;a_venir;emplacement du lidar à fixer dans l'implantation (support-lidar-c1 existe)
 L22;Carte Puissance M7/M8 INA226;—;logique;;;;sur carte;—;;—;sur_carte;mesure 5 V Pi et V+ servos : pas de fil, sur la nappe
@@ -64,16 +64,16 @@ A01;Récepteur Shure BLX4 sortie;Carte Audio J3 MICRO-IN;audio;;coax;;jack 6,35 
 A02;Carte Audio J4 DEPART-EFFET;VoiceTone C1 entrée MIC;audio;;coax;;RCA → XLR/jack;étage milieu;40;noir coax;a_cabler;
 A03;VoiceTone C1 sortie;Carte Audio J5 RETOUR-EFFET;audio;;coax;;XLR/jack → RCA;étage milieu;40;noir coax;a_cabler;
 A04;Carte Audio J6 SORTIE-MIXETTE;Mixette t.mix MicroMix 2USB, entrée ligne;audio;;coax;;RCA → jack 6,35;étage milieu → porte audio (charnière);65;noir coax;a_cabler;transfo 600:600 T1 en option sur la carte (cavaliers JP1/JP2)
-A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;50;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
+A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;35;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
 A06;Mixette sortie;Isolateur rouge (Car Audio / HIFI);audio;;coax;;jack 3,5 / RCA;porte audio;;noir coax;existant;isolateur à transformateurs vissé sur la porte
 A07;Isolateur rouge;Ampli Focal entrées RCA;audio;;coax;;RCA;porte audio;;noir coax;existant;
 A08;Ampli Focal sorties HP;Haut-parleurs Focal ICU 570 ×2 + HP central;audio;;1.5;;cosses faston;porte audio;;HP (RR/RL/RF);existant;étiquetage autoradio RR+/RR−/RL−/RF− (robot-embarque §1.8)
 A09;Antenne BLX4 ×2;Récepteur BLX4;audio;;coax 50 Ω;;BNC/SMA;sur le récepteur, dehors au dos;;cuivre;existant;BLX4 monté DEHORS au dos (réception mauvaise à l'intérieur, David 21/11) : antennes directement sur le récepteur, rien à tirer
 A10;Antennes 4G/Wi-Fi;Routeur RUT955;logique;;coax 50 Ω;;SMA;coffre;;noir;existant;
-G01;Pack − (sortie BMS);Barre de masse (ÉTOILE);masse;;6;;cosse œillet M6;caisse basse → coffre;65;noir;a_cabler;"point unique de masse, D6 ; une seule cosse par domaine"
+G01;Pack − (sortie BMS);Barre de masse (ÉTOILE);masse;;6;;cosse œillet M6;caisse basse → coffre;60;noir;a_cabler;"point unique de masse, D6 ; une seule cosse par domaine"
 G02;SD-50B-5 n°2 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;cosse œillet;coffre;55;noir;a_cabler;domaine contrôle
 G03;SD-50B-12 OUT −;Barre de masse (ÉTOILE);masse;;2.5;;cosse œillet;coffre;65;noir;a_cabler;domaine contrôle (12 V)
 G04;SD-50B-5 n°1 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;cosse œillet;coffre;60;noir;a_cabler;domaine vision/audio
 G05;SD-150B-12 OUT −;Barre de masse (ÉTOILE);masse;;4;;cosse œillet;coffre;70;noir;a_cabler;"domaine vision/audio ; le − de l'ampli revient ICI, pas par un blindage RCA"
 G06;SmartDrive40 ×2 B−;Barre 24 V moteurs −;masse;;4;;bornier;caisse basse;55;noir;a_cabler;"retour puissance moteurs, même barre que le + (paire serrée) ; la barre − moteurs rejoint l'étoile par UN câble"
-G07;Carte Puissance J20 GND (×2);Barre de masse (ÉTOILE);masse;;2.5;;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;85;noir;a_cabler;"retour du tronc 12 V / 5 V de la pile ; 2 broches = 2 conducteurs"
+G07;Carte Puissance J20 GND (×2);Barre de masse (ÉTOILE);masse;;2.5;;2EDG 5,08 6 pôles (J20);colonne puissance → étage haut;80;noir;a_cabler;"retour du tronc 12 V / 5 V de la pile ; 2 broches = 2 conducteurs"

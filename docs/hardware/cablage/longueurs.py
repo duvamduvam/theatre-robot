@@ -46,7 +46,7 @@ DEMI = 160                       # demi-largeur intérieure du torse (320 mesur�
 COIN = DEMI - 46                 # milieu d'un pan diagonal (PROF_DIAG 91,9 / 2)
 Z_ETAGE_MILIEU = 320 + 20        # dessus des cartes posées sur l'étage 320
 Z_ETAGE_HAUT = 430 + 20
-Z_PI = 430 - 40                  # Pi sous l'étage haut (support à traîneaux)
+Z_PI = 430 - 5 - 4 - 10           # Pi suspendus sous l'étage haut (plaque 5 + support 4 + demi-Pi)
 Z_BOITE = 80                     # H : boîte de distribution du bas du torse (barres, fusibles amont)
 Z_CAISSE = -100                  # H : centre des SD-50 debout (99 de haut) posés au fond
 Z_FOND = -112                    # centre du pack (75 de haut) posé au fond (−150)
@@ -72,7 +72,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     "odometrie": (185, 0, -30),          # contre la paroi avant, entre les roues (David 21/11)
     "roue_g": (150, 190, -112),
     "roue_d": (150, -190, -112),
-    "lidar": (200, 0, -75),
+    "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
     "conv_150": (-30, 165, -70),         # 160 de haut posée au fond : dépasse de 10 (David 20/11)
     "conv_12v": (-30, 110, Z_CAISSE),
     "conv_5v_vision": (-30, 65, Z_CAISSE),
@@ -88,14 +88,16 @@ PTS: dict[str, tuple[float, float, float]] = {
     # la caisse (convertisseurs, fusible, relais).
     "barre_24v": (20, -130, Z_BOITE),
     "fusibles_amont": (20, -130, Z_BOITE + 60),
-    "etoile": (-50, -135, Z_BOITE),
+    "etoile": (-60, -135, Z_BOITE),
     "routeur": (-60, 100, 60),
     # étages — implantation de plans/elec/etages/etage.scad (repère scad : y depuis le pan arrière,
     # converti ici en x = y_scad − 160 ; x_scad lu comme notre y, H sur le sens gauche/droite)
     "securite": (-65, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
     "puissance": (-65, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
-    "pi4": (-75, 40, Z_PI),                          # support Pi sous l'étage haut
-    "pi5": (-75, 40, Z_PI - 30),
+    # Pi 4 et Pi 5 CÔTE À CÔTE sur le support à traîneaux vissé SOUS l'étage haut (plaque
+    # 109 × 172 d'etage.scad) ; empilés, le Pi 5 touchait la carte Audio de l'étage 320
+    "pi4": (-112, 40, Z_PI),
+    "pi5": (-26, 40, Z_PI),
     "moteurs": (-65, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
     "audio": (-65, 53, Z_ETAGE_MILIEU),
     "voicetone": (20, -40, 320 - 5 - 25),           # SOUS l'étage 320, côté porte (David 21/11)
