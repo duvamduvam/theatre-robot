@@ -26,3 +26,11 @@ Couleurs des fils : rouge puissance, bleu logique, violet audio, noir masse.
 **Hypothèses** (≈ dans `TAILLES`, H dans `longueurs.py`) : place des appareils dans la caisse
 et dans la boîte de distribution, tailles des SD-50, SmartDrive, VoiceTone, BLX4, ampli,
 mixette ; côté gauche/droite du coup-de-poing et du klaxon ; roues et tête schématiques.
+
+## Version FreeCAD, par calques (21/11)
+
+`agencement.FCStd` — généré par [`../cablage/agencement_freecad.py`](../cablage/agencement_freecad.py)
+(FreeCAD 1.1.4 sans fenêtre, via [`../cablage/fc_construire.py`](../cablage/fc_construire.py)).
+Dans l'arbre : un groupe par calque (01 Caisse … 14 Colonnes, 20-23 Fils par famille) ;
+sélectionner un groupe puis **Espace** pour l'afficher ou le masquer. Chaque fil porte son repère
+du cahier et sa longueur de coupe. Ne pas modifier le fichier à la main : relancer le script.

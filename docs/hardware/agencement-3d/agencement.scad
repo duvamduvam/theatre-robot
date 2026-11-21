@@ -20,7 +20,7 @@ color("#b03a2e", 0.25) {
 }
 color("#222") for (z = [-150, -3]) { for (s = [-1, 1]) translate([-203, s > 0 ? 197 : -203, z]) cube([406, 6, 3]); for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }
 // roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques
-for (s = [-1, 1]) color("#333") translate([150, s * 225, -112]) rotate([90, 0, 0]) cylinder(r = 130, h = 50, center = true);
+for (s = [-1, 1]) color("#333") translate([150, s * 225, -112]) rotate([90, 0, 0]) cylinder(r = 115, h = 50, center = true);  // roues Ø 230 (David 21/11)
 color("#555") translate([-170, 0, -190]) sphere(35);
 // torse octogonal en sapin 18 mm (320 entre pans, 560 de haut) ; porte = les 3 pans avant
 module pan(a) rotate([0, 0, a]) translate([160, -73.7, 0]) cube([18, 147.5, 560]);
