@@ -43,7 +43,8 @@ TAILLES = {
     "barre_24v": (90, 40, 60),          # boîte de distribution, face à la porte (≈)
     "etoile": (60, 30, 30),
     "fusibles_amont": (90, 40, 40),
-    "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
+    "routeur": (45, 105, 100),
+    "chargeur": (47, 190, 95),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 mm, 0,9 kg (fiche Victron)          # mesuré 105 × 45 × 100
     "securite": (100, 100, 20),
     "puissance": (100, 100, 20),
     "pi4": (85, 56, 20),
@@ -66,7 +67,7 @@ TAILLES = {
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_24v": "Distribution 24V", "etoile": "Masse",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "chargeur": "Chargeur 230V", "barre_24v": "Distribution 24V", "etoile": "Masse",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
     "ampli": "Ampli", "mixette": "Mixette", "lidar": "Lidar", "armement": "Armement",

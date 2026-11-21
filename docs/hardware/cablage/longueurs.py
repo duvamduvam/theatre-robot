@@ -90,6 +90,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     "fusibles_amont": (20, -130, Z_BOITE + 60),
     "etoile": (-60, -135, Z_BOITE),
     "routeur": (-60, 100, 60),
+    # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47, fiche Victron) : contre le pan arrière,
+    # en bas du torse (la caisse est pleine) — PROPOSITION du 22/11, à valider par David
+    "chargeur": (-136, 0, 110),
     # étages — implantation de plans/elec/etages/etage.scad (repère scad : y depuis le pan arrière,
     # converti ici en x = y_scad − 160 ; x_scad lu comme notre y, H sur le sens gauche/droite)
     "securite": (-65, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
@@ -154,7 +157,7 @@ EXTREMITES = [
     ("Webcam", "webcam"), ("ReSpeaker", "arceau"), ("Caméra OV5647", "camera_csi"),
     ("Lidar", "lidar"), ("Bouton coup-de-poing", "coup_de_poing"),
     ("Bouton d'armement", "armement"), ("Dos", "dos"),
-    ("Chargeur Victron", None), ("Klaxon", "klaxon"), ("—", None),
+    ("Chargeur Victron", "chargeur"), ("Klaxon", "klaxon"), ("—", None),
 ]
 
 
