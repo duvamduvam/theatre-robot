@@ -183,11 +183,14 @@ def rouvrir(cible: Path) -> None:
             args = (d / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
-        if args and args[0].endswith(b"/freecad") and any(a.endswith(b"agencement.FCStd") for a in args):
+        if args and args[0].endswith(b"/freecad") and any(
+                a.endswith((b"agencement.FCStd", b"fc_ouvrir.py")) for a in args):
             os.kill(int(d.name), signal.SIGTERM)
     time.sleep(2)
     env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "QT_QPA_PLATFORM")}
-    subprocess.Popen([str(FREECAD), "freecad", str(cible)], env=env, stdin=subprocess.DEVNULL,
+    env["AGENCEMENT_FICHIER"] = str(cible)
+    # fc_ouvrir.py : vue isométrique + « tout voir » → on tourne autour du milieu du robot
+    subprocess.Popen([str(FREECAD), "freecad", str(ICI / "fc_ouvrir.py")], env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     print("FreeCAD rouvert sur le plan à jour")
 
