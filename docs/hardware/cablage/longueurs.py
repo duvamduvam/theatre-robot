@@ -98,8 +98,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     "pi5": (-75, 40, Z_PI - 30),
     "moteurs": (-65, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
     "audio": (-65, 53, Z_ETAGE_MILIEU),
-    "voicetone": (25, -60, Z_ETAGE_MILIEU),          # H : bande libre devant les cartes
-    "blx4": (25, 60, Z_ETAGE_MILIEU),
+    "voicetone": (20, -40, 320 - 5 - 25),           # SOUS l'étage 320, côté porte (David 21/11)
+    "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos : à l'intérieur la réception
+                                                     # était mauvaise (David 21/11) ; hauteur H
     # porte audio (intérieur de la porte)
     "ampli": (120, 0, 200),       # en travers de la porte (180 de long, ne tient pas sur un pan)
     "mixette": (110, 0, 440),     # idem (140 × 100)

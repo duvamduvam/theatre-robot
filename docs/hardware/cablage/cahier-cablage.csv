@@ -28,9 +28,9 @@ P26;Carte Puissance J29 VSERVO-M1;Carte Moteurs, bornier V+ du PCA9685 0x41;puis
 P27;Carte Puissance J25 12V-AUX;Carte Odométrie J5 ENTREE-12V;puissance;12V;0.75;5;JST XH 2 pts (J5);étage haut → coffre;110;jaune;a_cabler;"F4 5 A ; la carte Odométrie a son PTC RXEF050"
 P28;SD-150B-12 OUT;Ampli Focal Impulse 4.320 (+12 V / REM);puissance;12V_AUDIO;4;25;porte-fusible à lame en ligne existant;coffre → porte audio (charnière);85;violet;a_commander;"notice Focal : fusible 25 A, câble 12 AWG (3,3 mm²) ; SD-150 = 12,5 A : gain réglé pour ne jamais saturer (06/11) ; REM à raccorder"
 P29;SD-150B-12 OUT;Carte Audio J1 12V-IN;puissance;12V_AUDIO;0.75;2;2EDG 5,08 2 pôles (J1);coffre → étage milieu (côté charnière);115;violet;a_cabler;"F1 T2A sur carte ; courant du klaxon inconnu"
-P30;SD-150B-12 OUT;TC Helicon VoiceTone C1 (alim 12 V);puissance;12V_AUDIO;0.75;2;"jack DC du VoiceTone, CENTRE NÉGATIF (+ à l'extérieur, David 19/11  ;  Ø à lire)";coffre → étage milieu;95;violet;a_cabler;"audio-relays/DESIGN.md : alim hors carte → départ fusiblé au bloc 12 V audio ; polarité du jack à lire"
+P30;SD-150B-12 OUT;TC Helicon VoiceTone C1 (alim 12 V);puissance;12V_AUDIO;0.75;2;"jack DC du VoiceTone, CENTRE NÉGATIF (+ à l'extérieur, David 19/11  ;  Ø à lire)";coffre → étage milieu;85;violet;a_cabler;"audio-relays/DESIGN.md : alim hors carte → départ fusiblé au bloc 12 V audio ; polarité du jack à lire"
 P31;Carte Audio J7 KLAXON-12V;Klaxon;puissance;12V_AUDIO;1.5;10;2EDG 5,08 2 pôles (J7);étage milieu → klaxon;40;violet;a_cabler;"relais K3 10 A ; courant du klaxon à mesurer"
-P32;Carte Audio J8 HF-12V;Récepteur Shure BLX4;puissance;12V_AUDIO;0.75;2;2EDG 5,08 2 pôles (J8) → alim du BLX4;étage milieu;25;violet;a_cabler;BLX4 alimenté en 12 V (David, 08/11)
+P32;Carte Audio J8 HF-12V;Récepteur Shure BLX4;puissance;12V_AUDIO;0.75;2;2EDG 5,08 2 pôles (J8) → alim du BLX4;étage milieu → dos (traversée du pan arrière, passe-fil);50;violet;a_cabler;BLX4 alimenté en 12 V (David, 08/11)
 P36;SD-50B-12 OUT (départ dédié);Carte Puissance J21 12V-SECU;puissance;12V_SECU;0.75;3;2EDG 5,08 2 pôles (J21);colonne puissance → étage haut;130;jaune;a_cabler;"entrée 12 V SÉPARÉE de la sécurité (décision 19/11) : alimente la bobine du relais 40 A et la boucle du coup-de-poing via F10 ; jamais reliée au +12V des départs ; fusible dédié au coffre"
 P37;Barre 24 V permanente;Fusible amont 24 V de la carte Puissance;puissance;24V;0.75;1;porte-fusible;coffre;20;rouge;a_cabler;"OBLIGATOIRE (relecture 06/11) : 75 mm de piste 24 V sans fusible sur la carte avant F5 (1 A) ; remplace le 3 A de P15"
 P38;SmartDrive40 gauche sorties M+/M−;Moteur de roue gauche (MY1016Z2 24 V 250 W);puissance;24V_MOT;4;25;bullets jaunes 2 pts (faisceau existant) ou cosses;caisse basse;25;orange;a_cabler;"manquait au cahier (vu sur le plan 3D, 21/11) ; protégé par le 25 A de P05 ; réutiliser le faisceau existant s'il est assez long ; paire torsadée"
@@ -60,15 +60,15 @@ L19;Pi 5 USB;ReSpeaker XVF3800 (arceau de tête);logique;5V;câble USB;;USB-A �
 L20;Pi 5 CSI;Caméra OV5647 (plaque sous la tête, essai);logique;3.3V;nappe CSI;;FPC 15/22 broches;étage haut → sous la tête;;—;optionnel;"essai ouvert le 30/08 ; nappe CSI longue = sensible au bruit : à l'écart de la colonne puissance"
 L21;Pi 4 USB;Lidar 2D (à acheter, décision 02/11);logique;5V;câble USB;;USB;étage haut → emplacement lidar;;noir;a_venir;emplacement du lidar à fixer dans l'implantation (support-lidar-c1 existe)
 L22;Carte Puissance M7/M8 INA226;—;logique;;;;sur carte;—;;—;sur_carte;mesure 5 V Pi et V+ servos : pas de fil, sur la nappe
-A01;Récepteur Shure BLX4 sortie;Carte Audio J3 MICRO-IN;audio;;coax;;jack 6,35 / XLR → RCA;étage milieu;25;noir coax;a_cabler;blindage = GND_A, jamais relié ailleurs
-A02;Carte Audio J4 DEPART-EFFET;VoiceTone C1 entrée MIC;audio;;coax;;RCA → XLR/jack;étage milieu;35;noir coax;a_cabler;
-A03;VoiceTone C1 sortie;Carte Audio J5 RETOUR-EFFET;audio;;coax;;XLR/jack → RCA;étage milieu;35;noir coax;a_cabler;
+A01;Récepteur Shure BLX4 sortie;Carte Audio J3 MICRO-IN;audio;;coax;;jack 6,35 / XLR → RCA;étage milieu → dos (traversée du pan arrière, passe-fil);50;noir coax;a_cabler;blindage = GND_A, jamais relié ailleurs
+A02;Carte Audio J4 DEPART-EFFET;VoiceTone C1 entrée MIC;audio;;coax;;RCA → XLR/jack;étage milieu;40;noir coax;a_cabler;
+A03;VoiceTone C1 sortie;Carte Audio J5 RETOUR-EFFET;audio;;coax;;XLR/jack → RCA;étage milieu;40;noir coax;a_cabler;
 A04;Carte Audio J6 SORTIE-MIXETTE;Mixette t.mix MicroMix 2USB, entrée ligne;audio;;coax;;RCA → jack 6,35;étage milieu → porte audio (charnière);65;noir coax;a_cabler;transfo 600:600 T1 en option sur la carte (cavaliers JP1/JP2)
 A05;Mixette t.mix USB;Pi 5 USB;audio;5V;câble USB;;USB-B → USB-A;porte audio → étage haut;50;noir;a_cabler;"c'est par ce câble que la masse du Pi 5 entre dans l'audio (étude §6) ; isolateur USB seulement si une mesure le justifie"
 A06;Mixette sortie;Isolateur rouge (Car Audio / HIFI);audio;;coax;;jack 3,5 / RCA;porte audio;;noir coax;existant;isolateur à transformateurs vissé sur la porte
 A07;Isolateur rouge;Ampli Focal entrées RCA;audio;;coax;;RCA;porte audio;;noir coax;existant;
 A08;Ampli Focal sorties HP;Haut-parleurs Focal ICU 570 ×2 + HP central;audio;;1.5;;cosses faston;porte audio;;HP (RR/RL/RF);existant;étiquetage autoradio RR+/RR−/RL−/RF− (robot-embarque §1.8)
-A09;Antenne BLX4 ×2;Récepteur BLX4;audio;;coax 50 Ω;;BNC/SMA;coffre → étage milieu, sous clips le long de la paroi;10;cuivre;a_cabler;coaxiaux seuls sur leur paroi, loin des convertisseurs (anomalie 6)
+A09;Antenne BLX4 ×2;Récepteur BLX4;audio;;coax 50 Ω;;BNC/SMA;sur le récepteur, dehors au dos;;cuivre;existant;BLX4 monté DEHORS au dos (réception mauvaise à l'intérieur, David 21/11) : antennes directement sur le récepteur, rien à tirer
 A10;Antennes 4G/Wi-Fi;Routeur RUT955;logique;;coax 50 Ω;;SMA;coffre;;noir;existant;
 G01;Pack − (sortie BMS);Barre de masse (ÉTOILE);masse;;6;;cosse œillet M6;caisse basse → coffre;65;noir;a_cabler;"point unique de masse, D6 ; une seule cosse par domaine"
 G02;SD-50B-5 n°2 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;cosse œillet;coffre;55;noir;a_cabler;domaine contrôle
