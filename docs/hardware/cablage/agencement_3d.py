@@ -101,7 +101,7 @@ def scad() -> str:
          "// y vers la gauche du robot, z vers le haut. Mesures de David du 08 au 21/11.",
          "$fn = 32;",
          "MONTRER_TORSE = true;   // false pour voir l'intérieur sans les pans",
-         "MONTRER_PORTE = true;   // false = porte audio ouverte (enlevée)",
+         "MONTRER_PORTE = false;  // true = porte audio fermée (bleutée) ; false = ouverte",
          "MONTRER_FILS = true;",
          "ZMAX = 2000;            // ne montre que ce qui est sous cette hauteur (vue de la caisse)",
          "ETIQ_ROT = [90, 0, 90]; // orientation des étiquettes (face à la porte par défaut)",
@@ -111,30 +111,33 @@ def scad() -> str:
          "module etiquette(p, t) if (p[2] <= ZMAX + 20) color(\"#000\") translate(p) rotate(ETIQ_ROT) linear_extrude(1)"
          " text(t, size = 16, halign = \"center\");",
          ""]
-    # caisse métallique 400 × 400 × 150, ouverte sur le torse
-    o += ["// caisse métallique (tôle larmée), ouverte dessus",
-          "color(\"#b03a2e\", 0.25) difference() { translate([-200, -200, -150]) cube([400, 400, 150]);"
-          " translate([-195, -195, -145]) cube([390, 390, 160]); }",
-          "color(\"#222\") for (z = [-150, -3]) translate([-203, -203, z]) difference() {"
-          " cube([406, 406, 3]); translate([8, 8, -1]) cube([390, 390, 5]); }"]
+    # caisse métallique 400 × 400 × 150, ouverte sur le torse. PAS de difference() : dans la
+    # fenêtre d'OpenSCAD, les faces creusées perdent couleur et transparence et cachent tout
+    # (vu par David le 21/11). Chaque paroi est une pièce à part.
+    o += ["// caisse métallique (tôle larmée), ouverte dessus : fond + 4 parois séparées",
+          "color(\"#b03a2e\", 0.25) {",
+          "  translate([-200, -200, -150]) cube([400, 400, 3]);",
+          "  for (s = [-1, 1]) translate([-200, s > 0 ? 197 : -200, -150]) cube([400, 3, 150]);",
+          "  for (s = [-1, 1]) translate([s > 0 ? 197 : -200, -197, -150]) cube([3, 394, 150]);",
+          "}",
+          "color(\"#222\") for (z = [-150, -3]) { for (s = [-1, 1]) translate([-203, s > 0 ? 197 : -203, z]) cube([406, 6, 3]);"
+          " for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }"]
     # roues motrices à l'avant, roue folle à l'arrière (schématiques)
     o += ["// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques",
           f"for (s = [-1, 1]) color(\"#333\") translate([150, s * 225, -150]) rotate([90, 0, 0])"
           f" cylinder(r = 130, h = 50, center = true);",
           "color(\"#555\") translate([-170, 0, -190]) sphere(35);"]
-    # torse octogonal : pans 18 mm, intérieur 320 entre pans, 560 de haut ; porte = 3 pans avant
-    ra_i, ra_e = 160, 178
-    k = 1 / math.cos(math.radians(22.5))
+    # torse octogonal : 8 pans de sapin 18 mm posés un par un (pas de difference(), voir la
+    # caisse) ; intérieur 320 entre pans, 560 de haut ; porte = les 3 pans avant (0°, ±45°)
+    larg_pan = 2 * 178 * math.tan(math.radians(22.5))      # 147,5 ≈ 145 mesurés à l'extérieur
     o += ["// torse octogonal en sapin 18 mm (320 entre pans, 560 de haut) ; porte = les 3 pans avant",
+          "module pan(a) rotate([0, 0, a]) translate([160, -" + f"{larg_pan/2:.1f}" + ", 0]) cube([18, " + f"{larg_pan:.1f}" + ", 560]);",
           "if (MONTRER_TORSE) {",
-          f"  color(\"#d4a373\", 0.22) difference() {{ rotate([0,0,22.5]) cylinder(r={ra_e*k:.1f}, h=560, $fn=8);"
-          f" translate([0,0,-1]) rotate([0,0,22.5]) cylinder(r={ra_i*k:.1f}, h=562, $fn=8);"
-          f" translate([66, -300, -1]) cube([300, 600, 562]); }}",
-          f"  if (MONTRER_PORTE) color(\"#5dade2\", 0.18) intersection() {{ difference() {{ rotate([0,0,22.5]) cylinder(r={ra_e*k:.1f}, h=560, $fn=8);"
-          f" translate([0,0,-1]) rotate([0,0,22.5]) cylinder(r={ra_i*k:.1f}, h=562, $fn=8); }}"
-          f" translate([66, -300, -1]) cube([300, 600, 562]); }}",
-          f"  if (ZMAX > 560) color(\"#d4a373\", 0.5) translate([0,0,560]) rotate([0,0,22.5]) cylinder(r={ra_e*k:.1f}, h=18, $fn=8);  // tablette",
-          "}"]
+          "  for (a = [90, 135, 180, 225, 270]) color(\"#d4a373\", 0.25) pan(a);",
+          "  if (MONTRER_PORTE) for (a = [-45, 0, 45]) color(\"#5dade2\", 0.2) pan(a);",
+          "}",
+          "if (ZMAX > 560) color(\"#d4a373\", 0.35) translate([0, 0, 560]) rotate([0, 0, 22.5])"
+          f" cylinder(r = {178 / math.cos(math.radians(22.5)):.1f}, h = 18, $fn = 8);  // tablette"]
     # étages plexi coulissants à 320 et 430 : 5 pans, 318 de large, 5 mm
     contour = "[[-160+46,-159],[-160,-113],[-160,113],[-160+46,159],[62,159],[62,-159]]"
     o += ["// étages en PMMA 5 mm à 320 et 430, coulissants vers la porte (5 pans, 318 de large)",
@@ -185,7 +188,7 @@ def scad() -> str:
 
 VUES = {
     # nom : (rotation caméra [rx, ry, rz] pour --camera tournante, options -D)
-    "porte-ouverte": ("70,0,55", ["MONTRER_PORTE=false"]),
+    "porte-ouverte": ("70,0,55", []),
     "arriere-sans-pans": ("70,0,235", ["MONTRER_TORSE=false", "ETIQ_ROT=[90,0,-90]"]),
     "cote-droit-sans-pans": ("90,0,0", ["MONTRER_TORSE=false", "ETIQ_ROT=[90,0,0]"]),
     "caisse-vue-de-dessus": ("0,0,0", ["MONTRER_TORSE=false", "ZMAX=40", "ETIQ_ROT=[0,0,0]"]),

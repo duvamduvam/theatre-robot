@@ -6,7 +6,9 @@
 à calculer les longueurs du cahier de câblage.
 
 Ouvrir `agencement.scad` dans OpenSCAD pour tourner autour. En tête de fichier :
-`MONTRER_TORSE`, `MONTRER_PORTE` (false = porte audio ouverte), `MONTRER_FILS`, `ZMAX`.
+`MONTRER_TORSE`, `MONTRER_PORTE` (false par défaut = porte audio ouverte), `MONTRER_FILS`, `ZMAX`.
+Pas de `difference()` dans le générateur : dans la fenêtre d'OpenSCAD 2021, les faces creusées
+perdent couleur et transparence et cachent l'intérieur (vu le 21/11).
 
 | Vue | Ce qu'elle montre |
 |---|---|

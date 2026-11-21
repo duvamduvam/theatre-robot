@@ -3,7 +3,7 @@
 // y vers la gauche du robot, z vers le haut. Mesures de David du 08 au 21/11.
 $fn = 32;
 MONTRER_TORSE = true;   // false pour voir l'intérieur sans les pans
-MONTRER_PORTE = true;   // false = porte audio ouverte (enlevée)
+MONTRER_PORTE = false;  // true = porte audio fermée (bleutée) ; false = ouverte
 MONTRER_FILS = true;
 ZMAX = 2000;            // ne montre que ce qui est sous cette hauteur (vue de la caisse)
 ETIQ_ROT = [90, 0, 90]; // orientation des étiquettes (face à la porte par défaut)
@@ -12,18 +12,23 @@ module boite(c, t, col, a=1) if (c[2] <= ZMAX) color(col, a) translate([c[0]-t[0
 module fil(a, b, r, col) if (max(a[2], b[2]) <= ZMAX) color(col) hull() { translate(a) sphere(r); translate(b) sphere(r); }
 module etiquette(p, t) if (p[2] <= ZMAX + 20) color("#000") translate(p) rotate(ETIQ_ROT) linear_extrude(1) text(t, size = 16, halign = "center");
 
-// caisse métallique (tôle larmée), ouverte dessus
-color("#b03a2e", 0.25) difference() { translate([-200, -200, -150]) cube([400, 400, 150]); translate([-195, -195, -145]) cube([390, 390, 160]); }
-color("#222") for (z = [-150, -3]) translate([-203, -203, z]) difference() { cube([406, 406, 3]); translate([8, 8, -1]) cube([390, 390, 5]); }
+// caisse métallique (tôle larmée), ouverte dessus : fond + 4 parois séparées
+color("#b03a2e", 0.25) {
+  translate([-200, -200, -150]) cube([400, 400, 3]);
+  for (s = [-1, 1]) translate([-200, s > 0 ? 197 : -200, -150]) cube([400, 3, 150]);
+  for (s = [-1, 1]) translate([s > 0 ? 197 : -200, -197, -150]) cube([3, 394, 150]);
+}
+color("#222") for (z = [-150, -3]) { for (s = [-1, 1]) translate([-203, s > 0 ? 197 : -203, z]) cube([406, 6, 3]); for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }
 // roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques
 for (s = [-1, 1]) color("#333") translate([150, s * 225, -150]) rotate([90, 0, 0]) cylinder(r = 130, h = 50, center = true);
 color("#555") translate([-170, 0, -190]) sphere(35);
 // torse octogonal en sapin 18 mm (320 entre pans, 560 de haut) ; porte = les 3 pans avant
+module pan(a) rotate([0, 0, a]) translate([160, -73.7, 0]) cube([18, 147.5, 560]);
 if (MONTRER_TORSE) {
-  color("#d4a373", 0.22) difference() { rotate([0,0,22.5]) cylinder(r=192.7, h=560, $fn=8); translate([0,0,-1]) rotate([0,0,22.5]) cylinder(r=173.2, h=562, $fn=8); translate([66, -300, -1]) cube([300, 600, 562]); }
-  if (MONTRER_PORTE) color("#5dade2", 0.18) intersection() { difference() { rotate([0,0,22.5]) cylinder(r=192.7, h=560, $fn=8); translate([0,0,-1]) rotate([0,0,22.5]) cylinder(r=173.2, h=562, $fn=8); } translate([66, -300, -1]) cube([300, 600, 562]); }
-  if (ZMAX > 560) color("#d4a373", 0.5) translate([0,0,560]) rotate([0,0,22.5]) cylinder(r=192.7, h=18, $fn=8);  // tablette
+  for (a = [90, 135, 180, 225, 270]) color("#d4a373", 0.25) pan(a);
+  if (MONTRER_PORTE) for (a = [-45, 0, 45]) color("#5dade2", 0.2) pan(a);
 }
+if (ZMAX > 560) color("#d4a373", 0.35) translate([0, 0, 560]) rotate([0, 0, 22.5]) cylinder(r = 192.7, h = 18, $fn = 8);  // tablette
 // étages en PMMA 5 mm à 320 et 430, coulissants vers la porte (5 pans, 318 de large)
 for (z = [320, 430]) if (z <= ZMAX) color("#aee6ff", 0.45) translate([0,0,z-5]) linear_extrude(5) polygon([[-160+46,-159],[-160,-113],[-160,113],[-160+46,159],[62,159],[62,-159]]);
 // rails PETG sur les pans latéraux (remplacent les tasseaux 300 et 430) ; tasseau à 30 gardé
