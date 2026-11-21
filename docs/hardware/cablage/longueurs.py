@@ -23,7 +23,7 @@ des appareils dans la caisse et la boîte de distribution. Une erreur d'hypothè
 couverte par la marge sur un fil de plus de 50 cm.
 
 Usage : python3 longueurs.py           → affiche le tableau
-        python3 longueurs.py --ecrire  → remplit la colonne longueur_cm des fils sans longueur
+        python3 longueurs.py --ecrire  → (ré)écrit longueur_cm de tous les fils à couper, sauf MESUREES
 """
 from __future__ import annotations
 
@@ -38,6 +38,8 @@ MARGE_CM = 10
 PAS_CM = 5
 # seuls les fils à fabriquer reçoivent une longueur ; les câbles existants (antennes, HP…) restent
 A_COUPER = {"a_cabler", "a_commander"}
+# longueurs relevées sur un objet réel : jamais écrasées par le calcul
+MESUREES = {"L02"}   # nappe de la pile, 5 cm
 
 # --- Points du modèle (mm) -------------------------------------------------------------
 DEMI = 160                       # demi-largeur intérieure du torse (320 mesurés)
@@ -46,8 +48,8 @@ Z_ETAGE_MILIEU = 320 + 20        # dessus des cartes posées sur l'étage 320
 Z_ETAGE_HAUT = 430 + 20
 Z_PI = 430 - 40                  # Pi sous l'étage haut (support à traîneaux)
 Z_BOITE = 80                     # H : boîte de distribution du bas du torse (barres, fusibles amont)
-Z_CAISSE = -90                   # H : appareils debout dans la caisse
-Z_FOND = -130                    # H : fond de caisse (pack, roues)
+Z_CAISSE = -100                  # H : centre des SD-50 debout (99 de haut) posés au fond
+Z_FOND = -112                    # centre du pack (75 de haut) posé au fond (−150)
 
 P = {
     # colonnes et passages
@@ -56,35 +58,38 @@ P = {
     "CHARN": (+COIN, +COIN),     # charnière de la porte, avant gauche
 }
 PTS: dict[str, tuple[float, float, float]] = {
-    # caisse (H : pack au centre, chaîne 24 V à l'arrière droit, SmartDrive à l'avant)
-    "pack": (-40, 0, Z_FOND),
-    "fusible_general": (-120, -120, Z_CAISSE),
-    "relais": (-120, -150, Z_CAISSE),
-    "barre_moteurs": (-80, -150, Z_CAISSE),
-    "smartdrive_g": (110, 110, Z_CAISSE),
-    "smartdrive_d": (110, -110, Z_CAISSE),
+    # caisse (H) — rangée de convertisseurs debout contre la paroi arrière, chaîne 24 V moteurs
+    # dans le coin arrière droit, pack couché au milieu, SmartDrive à l'avant près des roues.
+    # Vérifié sans recouvrement sur la vue « caisse-vue-de-dessus » d'agencement_3d.py.
+    "pack": (-20, 0, Z_FOND),
+    "fusible_general": (-150, -100, Z_CAISSE),
+    "relais": (-150, -160, Z_CAISSE),
+    "barre_moteurs": (-60, -170, Z_CAISSE),
+    "smartdrive_g": (110, 110, -137),
+    "smartdrive_d": (110, -110, -137),
     "roue_g": (150, 190, Z_FOND),
     "roue_d": (150, -190, Z_FOND),
     "lidar": (200, 0, -75),
-    "conv_5v_ctrl": (-150, -60, Z_CAISSE),
-    "conv_5v_vision": (-150, -20, Z_CAISSE),
-    "conv_12v": (-150, 20, Z_CAISSE),
-    "conv_150": (-150, 100, Z_CAISSE),     # SD-150B-12, coin opposé aux SmartDrive (étude)
+    "conv_5v_ctrl": (-145, -30, Z_CAISSE),
+    "conv_5v_vision": (-145, 15, Z_CAISSE),
+    "conv_12v": (-145, 60, Z_CAISSE),
+    "conv_150": (-138, 125, -70),           # 160 de haut posée au fond : dépasse de 10 (David 20/11)     # SD-150B-12, coin opposé aux SmartDrive (étude)
     # bas du torse : boîte de distribution, routeur
     "barre_24v": (-100, -100, Z_BOITE),
     "etoile": (-100, -60, Z_BOITE),
     "fusibles_amont": (-100, -80, Z_BOITE),
     "routeur": (-60, 100, 60),
-    # étages
-    "puissance": (-40, -50, Z_ETAGE_HAUT),
-    "securite": (-40, 50, Z_ETAGE_HAUT),
-    "pi4": (-40, 50, Z_PI),
-    "pi5": (-40, -50, Z_PI),
-    "moteurs": (-50, 50, Z_ETAGE_MILIEU),
-    "audio": (-50, -50, Z_ETAGE_MILIEU),
+    # étages — implantation de plans/elec/etages/etage.scad (repère scad : y depuis le pan arrière,
+    # converti ici en x = y_scad − 160 ; x_scad lu comme notre y, H sur le sens gauche/droite)
+    "securite": (-65, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
+    "puissance": (-65, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
+    "pi4": (-75, 40, Z_PI),                          # support Pi sous l'étage haut
+    "pi5": (-75, 40, Z_PI - 30),
+    "moteurs": (-65, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
+    "audio": (-65, 53, Z_ETAGE_MILIEU),
     "odometrie": (-80, 0, Z_BOITE + 60),
-    "voicetone": (40, -60, Z_ETAGE_MILIEU),
-    "blx4": (40, 40, Z_ETAGE_MILIEU),
+    "voicetone": (25, -60, Z_ETAGE_MILIEU),          # H : bande libre devant les cartes
+    "blx4": (25, 60, Z_ETAGE_MILIEU),
     # porte audio (intérieur de la porte)
     "ampli": (150, 0, 200),
     "mixette": (150, 0, 440),
@@ -148,8 +153,10 @@ def manhattan(a, b) -> float:
     return sum(abs(p - q) for p, q in zip(a, b))
 
 
-def chemin_mm(a: tuple, b: tuple, chemin: str) -> float:
-    """Distance le long des parois, en passant par la colonne ou la charnière du chemin."""
+def trace(a: tuple, b: tuple, chemin: str) -> list[tuple]:
+    """Trajet du fil le long des parois : horizontal à la hauteur de A jusqu'à la colonne (ou la
+    charnière) du chemin, vertical dedans, puis horizontal jusqu'à B. Sans passage : x, puis y,
+    puis z. Sert au calcul des longueurs ET au dessin 3D (agencement_3d.py)."""
     passage = None
     if "colonne puissance" in chemin:
         passage = P["COL_P"]
@@ -158,11 +165,14 @@ def chemin_mm(a: tuple, b: tuple, chemin: str) -> float:
     elif "charnière" in chemin:
         passage = P["CHARN"]
     if passage is None:
-        return manhattan(a, b)
-    # horizontal jusqu'à la colonne à la hauteur de A, vertical dans la colonne, puis vers B
-    pa = (*passage, a[2])
-    pb = (*passage, b[2])
-    return manhattan(a, pa) + abs(a[2] - b[2]) + manhattan(pb, b)
+        return [a, (b[0], a[1], a[2]), (b[0], b[1], a[2]), b]
+    return [a, (passage[0], a[1], a[2]), (*passage, a[2]), (*passage, b[2]),
+            (b[0], passage[1], b[2]), b]
+
+
+def chemin_mm(a: tuple, b: tuple, chemin: str) -> float:
+    pts = trace(a, b, chemin)
+    return sum(manhattan(p, q) for p, q in zip(pts, pts[1:]))
 
 
 def longueur_coupe_cm(mm: float) -> int:
@@ -187,9 +197,10 @@ def main() -> int:
         deja = ligne["longueur_cm"].strip()
         if ligne["statut"] not in A_COUPER:
             continue
+        garde = ligne["repere"] in MESUREES
         print(f"{ligne['repere']:4} {mm/10:6.0f} cm de chemin → coupe {cm:4d} cm"
-              f"{'   (déjà ' + deja + ' cm, gardé)' if deja else ''}   {ligne['de'][:30]} → {ligne['a'][:30]}")
-        if not deja and ligne["statut"] in A_COUPER:
+              f"{'   (mesuré ' + deja + ' cm, gardé)' if garde else ''}   {ligne['de'][:30]} → {ligne['a'][:30]}")
+        if not garde:
             total += cm
             if ecrire:
                 ligne["longueur_cm"] = str(cm)
