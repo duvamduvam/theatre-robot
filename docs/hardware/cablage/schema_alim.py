@@ -19,7 +19,7 @@ ICI = Path(__file__).parent
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COULEUR = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
-           "12V_AUDIO": "#7a2fb0", "5V": "#1f5fd0", "": "#000000"}
+           "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "5V": "#1f5fd0", "": "#000000"}
 LARGEUR, HAUTEUR = 1770, 1590
 svg, dessines = [], set()
 
@@ -154,8 +154,9 @@ boite(CONV_X, 765, CONV_L, 100, ["SD-50B-12", "contrôle, 4,2 A"], "#fff7d6")
 fusible(880, 790, 15, COULEUR["12V"])
 cable("P17", [(CONV_X + CONV_L, 790), (859, 790)], 696)
 cable("P18", [(901, 790), (N2_X, 790)], 908)
+cable("P36", [(CONV_X + CONV_L, 818), (N2_X, 818)], 700)   # départ dédié de la boucle d'arrêt
 cable("P25", [(CONV_X + CONV_L, 845), (N2_X, 845)], 700)
-boite(N2_X, 765, N2_L, 100, ["Carte Puissance", "J20 +12V ×2, J28", "J29, J25"], "#e7f5e7")
+boite(N2_X, 765, N2_L, 100, ["Carte Puissance", "J20 +12V ×2, J21, J28", "J29, J25"], "#e7f5e7")
 for rep, nom, y in (("P26", "Carte Moteurs V+ (yeux)", 785), ("P27", "Carte Odométrie J5", 845)):
     cable(rep, [(N2_X + N2_L, y), (N3_X, y)], N2_X + N2_L + 4)
     boite(N3_X, y - 20, 240, 40, [nom])
@@ -182,7 +183,9 @@ boite(CONV_X, 1140, CONV_L, 40, ["Carte Puissance", "J20 24V_IN"], "#e7f5e7")
 trait([(CONV_X + CONV_L, 1160), (N2_X, 1160)], COULEUR["24V"])
 texte(700, 1154, "F5 sur la carte, sortie J32", 12, couleur=COULEUR["24V"])
 boite(N2_X, 1140, N2_L, 40, ["Mini-voltmètre"])
-texte(BC + 20, 1192, "+ 2 voies libres (proposition)", 12, couleur=COULEUR["24V"])
+# P37 = le bout de fil barre → porte-fusible 1 A ; P15 part du porte-fusible vers la carte
+cable("P37", [(BC, 1160), (BC + 29, 1160)], BC + 10, 1180)
+texte(BC + 150, 1192, "+ 2 voies libres (proposition)", 12, couleur=COULEUR["24V"])
 
 # --- Partie 2 : les retours de masse
 Y0 = 1265

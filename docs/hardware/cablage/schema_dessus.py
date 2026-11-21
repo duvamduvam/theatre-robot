@@ -19,7 +19,7 @@ from pathlib import Path
 
 ICI = Path(__file__).parent
 SCAD = Path(sys.argv[1]) if len(sys.argv) > 1 else \
-    ICI.parents[5].parent / "plans/elec/bloc-24v/bloc-24v.scad"
+    ICI.parents[4] / "plans/elec/bloc-24v/bloc-24v.scad"   # cablage → … → didier/plans
 TXT = SCAD.read_text(encoding="utf-8")
 
 
@@ -37,7 +37,7 @@ PAS, BORNE1, GOUJON = 13.46, 32.3, 9.5   # lus à l'échelle du dessin de la fic
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COUL = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
-        "12V_AUDIO": "#7a2fb0", "5V": "#1f5fd0", "": "#000000"}
+        "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "5V": "#1f5fd0", "": "#000000"}
 LARG, HAUT = 2060, 1660
 svg, dessines = [], set()
 
@@ -167,6 +167,10 @@ def descend(rep, b, y, xc, lab):
 descend("P10", t1[0], 415, 280, (290, 410))
 descend("P12", t1[1], 450, 510, (520, 445))
 cable("P15", [t1[2], (t1[2][0], 490), (604, 490), (604, 1000), (400, 1000), (400, 1060)], (612, 485))
+# P37 n'est pas un fil à part sur la platine : c'est le fusible 1 A de cette voie (le goujon
+# alimente toute la rangée depuis la barre) ; P15 en part vers la carte Puissance.
+texte(612, 468, "P37 : fusible 1 A de cette voie", 11, couleur=R)
+dessines.add("P37")
 descend("P11", t1[3], 490, 1100, (900, 485))
 descend("P13", t1[4], 455, 1320, (1240, 450))
 cable("P14", [t1[5], (t1[5][0], 417), (1040, 417)], (t1[5][0] + 10, 412))
@@ -213,10 +217,12 @@ cable("P17", [(445, 624), (445, 640), (590, 640), (590, 1006), (gb[0], 1006), (g
 cable("P20", [(P2.px(-30), P2.py(-28) + 14), (P2.px(-30), 1034), (452, 1034), (452, 1090), (430, 1090)], (620, 1046))
 cable("P18", [tb[0], (tb[0][0], 1048), (466, 1048), (466, 1120), (430, 1120)], (624, 1060))
 cable("P25", [tb[1], (tb[1][0], 1062), (480, 1062), (480, 1150), (430, 1150)], (640, 1074))
-texte(tb[3][0] + 10, tb[3][1] + 26, "2 voies libres", 11, couleur=J)
+# P36 : départ dédié 12 V de la boucle d'arrêt (J21 12V-SECU), sa propre voie fusiblée
+cable("P36", [tb[2], (tb[2][0], 1076), (494, 1076), (494, 1170), (430, 1170)], (656, 1088))
+texte(tb[3][0] + 10, tb[3][1] + 26, "1 voie libre", 11, couleur=J)
 
 boite(130, 1060, 300, 120, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V, GND ×2",
-                            "J28, J25, J26, J27, J29, J33, J32"], "#e7f5e7")
+                            "J21, J28, J25, J26, J27, J29, J33, J32"], "#e7f5e7")
 ORIG = (("P22", "Pi 4", 150, B), ("P23", "Ruban LED bas", 280, B), ("P24", "Ruban LED yeux", 410, B),
         ("P26", "Moteurs V+ (yeux)", 540, J), ("P27", "Odométrie J5", 670, J))
 for i, (rep, n, xb, c) in enumerate(ORIG):

@@ -419,7 +419,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Cartes Audio et Moteurs | **dans le torse, à l'étage de 320 mm**, jamais dans la caisse | la caisse (moteurs, SmartDrive, convertisseurs) est la pire zone pour le bruit : rien d'audio n'y descend. Seuls les convertisseurs y sont, dont la SD-150B-12 isolée, dans le coin opposé aux SmartDrive |
 | Bouton d'armement | **en haut du pan latéral DROIT, entre le pan arrière et le bras** (vidéo du 20/11, David 21/11) | même zone que la carte Sécurité de l'étage haut : boucle courte ; D13 armement réglé |
 | Lidar 2D | **sur le devant de la caisse** (décidé avec David, rappelé le 21/11) | câble USB du lidar → Pi 4 par l'ouverture caisse/torse ; D13 réglé |
-| Longueurs des câbles (M14) | **calculées sur le modèle, plus de gabarit carton** (David, 21/11) | chaque longueur = chemin du modèle + 20 % + 10 cm de boucle ; le gabarit carton n'est plus une étape |
+| Longueurs des câbles (M14) | **calculées sur le modèle, plus de gabarit carton** (David, 21/11) | **FAIT 21/11** : `cablage/longueurs.py` remplit le cahier (66 fils, ≈ 45 m à couper) ; coupe = chemin le long des parois × 1,2 + 10 cm, arrondi aux 5 cm supérieurs ; couper puis raccourcir sur place. Restent sans longueur : P16 (chargeur, hors robot) et P31 (klaxon, place inconnue) |
 | Hauteurs depuis le HAUT DU CADRE (David, 21/11 ; le cadre n'est pas de niveau, les cotes « au sol » ne se convertissent pas) | **épaules (axe des bras) 480 ; cou (moteur du tambour) 720 ; arceau de tête (ReSpeaker) 780 ; ampli (porte) 200 ; mixette (porte) 440 ; bouton d'armement 510** | même référence que les étages (320/430) et la tablette (560) : cou et arceau sont au-dessus de la tablette, dans la tête ; armement à 10 mm du coup-de-poing (520) |
 | Roues motrices | **à l'AVANT de la caisse** (moteurs compris), roue folle à l'arrière pour la stabilité (David, 21/11) | câbles moteurs, capteurs inductifs (L14/L15) et lidar partent tous vers l'avant de la caisse ; le pack au fond reste loin d'eux |
 | Moteurs de roues | **250 W chacun** (David : choisis pour limiter la vitesse) | ≈ 10,4 A nominal par moteur sous 24 V, ≈ 21 A pour les deux ; usage courant du pack ≈ 31 A, pire cumul ≈ 51 A. Le fusible général de 40 A (temporisé) et 25 A par SmartDrive restent cohérents ; la mesure roues hors sol reste à faire pour les pointes de démarrage et le blocage |
@@ -504,8 +504,8 @@ joues `support-sd50b5` existent, à décliner pour la SD-150.
 > 30/300/430, torse 560, caisse ouverte sur le torse) ; ✅ M4 (les câbles restent dedans), M7
 > (charnière à gauche vue de l'intérieur), M12 (le pack reste au fond), routeur, VoiceTone ;
 > ✅ M11 sans objet. **Restent** : M10 tambour (~180° annoncé, course exacte mesurée par l'agent
-> au remontage) ; M13 relais 40 A (pas encore acheté : la réf. sortira du choix) ; M14 les
-> longueurs, calculées sur le modèle (plus de gabarit carton) ; D13 réglé ; relevé §6 :
+> au remontage) ; M13 relais 40 A (pas encore acheté : la réf. sortira du choix) ; M14 ✅ longueurs
+> calculées sur le modèle (`cablage/longueurs.py`, reste P16 chargeur et P31 klaxon) ; D13 réglé ; relevé §6 :
 > nombre de cellules + réf. du BMS, calibre des fusibles en place, second PCA9685 noir, boîtier
 > perforé sombre. M6 et M8 se calculent sur le modèle, pas sur le robot.
 >
