@@ -254,6 +254,8 @@ nappe +5V/GND/+12V/GND ; fusibles dégagés ; J1.6 libre ; repère « REV. B 202
 - Marge : SAFE haut ≈ 4,05 V pour 3,5 V ; si le 12 V sécurité tombe vers 10 V, coupure intempestive
   (côté sûr).
 
+**Décision David (22/11) sur B4 : revenir à la piste LARGE** (exigence 5 A rétablie dans `check_power`) ; si elle ne passe pas sans réduire l'isolement, on revient vers David (repli : piste fine + étiquette « 1 A max » sur P37). **B3 (J21)** : bornier 2 pôles au pas de 3,81 conseillé, en attente de David.
+
 Mesures brutes du relecteur : `/tmp/revB.Mw2I/` (hors dépôt, volatiles). Suite : troisième lot (règle
 d'isolement de la Sécurité réécrite, domaine 3,3 V, Q1 et brochage OE, ARM, nappe, H2), puis nouvelle
 relecture.
