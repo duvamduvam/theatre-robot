@@ -260,6 +260,48 @@ Mesures brutes du relecteur : `/tmp/revB.Mw2I/` (hors dépôt, volatiles). Suite
 d'isolement de la Sécurité réécrite, domaine 3,3 V, Q1 et brochage OE, ARM, nappe, H2), puis nouvelle
 relecture.
 
+## 2 sexies. Troisième lot (rév. C, 22/11) — appliqué, toujours NON commandables
+
+Dépôt `didier` : `daf2be9` (les trois cartes, un seul commit : moteur d'isolement commun et nappe
+L↔M changée des deux côtés). Détail par carte dans les `DESIGN.md`, section « Relecture Fable de
+la rév. B ». Les contrôles n'ont fait que se durcir.
+
+| Point | État |
+|---|---|
+| B1 RUN/GATE/SAFE/WD_OK comptés contre le +5V | ✅ règle 4 de `isolement.py` ; **ESTOP_OK ajouté** (collé haut : verrou armé après le coup-de-poing). +5V de la Sécurité tracé à la main (le plan partait en îlots) |
+| B2 domaine 3,3 V (Sécurité, Puissance) | ✅ +3V3 = rail, broches du Pi = signaux 3V3 ; J51.9/11/13 dégagés ; **U6.2 : R24 10 kΩ série** (HEARTBEAT → WD_IN), R23 côté U6 ; M7 dégagé |
+| B3 J21 | ✅ bornier gardé (David) ; « 12V SÉCU » et « 5V PI » en 1,5 mm |
+| B4 24V_IN | ✅ piste 2,2 mm, `check_power` 5 A (36/36) ; plans de masse à 0,6 mm du bord pour garder le retour total (16,8 mm), **aucun écart d'isolement réduit** |
+| I1 Q1 | ✅ TO-92 au pas de 2,54 (pattes à plier) : 1,04 mm ; règle 6 limitée aux pièces gravées dans `BROCHAGE` |
+| I2 OE sur la nappe L↔M | ✅ broche **13** des deux côtés (voisines NC ; nappe mal sertie : ni masse ni alimentation) |
+| I3 sûreté ↔ signal | ✅ comptés ; bus I²C 5 V par le sud, LED2_DATA_5V par le nord, relectures, GATE, RUN, SAFE, ARM re-tracés |
+| I4 nappe sertie à l'envers | ✅ §6 étape 2 bis + `pcb/kicad/check_nappes_serties.py` (échoue si OE rencontre masse/alim, liste les dangers connus) |
+| I5 « nappe L↔M débranchée = OE haut » | ✅ phrase fausse corrigée (table, DESIGN.md, docstring ; la sérigraphie ne la portait pas) et §6 étape 3 |
+| I6 cuivre sous les entretoises | ✅ +12V contourne H2 ; contrôle « rien d'autre que la masse à 3,5 mm (M3) / 3,0 mm (M2,5) » sur les trois cartes |
+| Mineurs : trous M2,5, H3, M7, GATE↔RUN_SENSE | ✅ |
+| Repère « REV. C 2026-11 » | ✅ (`check_stack.py`) |
+
+**Contrôles, trois cartes** : ERC 0, DRC 0/0, sérigraphie 0, parité 0, `check_isolement` 0,
+`check_iso1540` 0, `check_nappe_retournee` 0, `check_power` 0/36, `check_stack` 0,
+`check_nappes_serties` 0. **Mutation sur les cartes rév. B** : `check_isolement` Sécurité 131,
+Moteurs 9, Puissance 9 (chaque constat de la relecture présent), `check_power 24V_IN` 1,
+`check_stack` 3, `check_nappes_serties` 2. Gerber, zips et gabarits régénérés ; **panier JLCPCB
+non touché**.
+
+**Reste ouvert** :
+- Listés hors exigence, brochage imposé, 0,93 mm, sans parade sur la carte : **U7.1 SAFE ↔ U7.2
+  +5V** et **U7.4 +5V ↔ U7.5 RUN** (74HC74 ; un pont garde le verrou armé — contrôle visuel des
+  soudures), U6.13 WD_OK ↔ U6.14 WD_C ; J1.37 HEARTBEAT ↔ J1.38 RESTART (GPIO fixés par
+  `robot_config.py` ; un pont fait redémarrer le Pi, côté sûr). À trancher en relecture.
+- Nappe P↔L sertie à l'envers d'un bout : 12 V sur SCL_PI et SDA_5V, +3V3 à la masse — seule
+  parade, le test de continuité (étape 2 bis) ; réordonner la nappe est possible mais non demandé.
+- WD_RC / WD_C non classés « sûreté » (un pont raccourcit ou annule la constante du chien de
+  garde : à analyser).
+- Mineurs de la rév. B non traités : C4 du 74HCT123 sans diode ; marge de SAFE si le 12 V
+  sécurité tombe vers 10 V.
+- Gabarits papier à reposer (Q1, R13, C4, R22, R24 sur la Sécurité). Nouvelle relecture
+  indépendante de la rév. C avant commande.
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
@@ -309,8 +351,24 @@ de port est bien DDP.
    +12V/GND) ; odométrie : **circuit ouvert entre GND et GNDPWR**.
 2. **Soudée, hors robot, alim de labo limitée à 100 mA** : chaque carte seule ; tensions
    aux bornes des supports **avant** d'enficher un module ou un circuit.
-3. **Pile M + L + P sur table**, sans moteurs : débrancher chaque nappe, constater OE haut
-   et la retombée de la sortie relais.
+2 bis. **Chaque nappe, avant son premier branchement** (relecture Fable de la rév. B, I4) :
+   continuité au multimètre (bip), les deux connecteurs en main — fil k sur la broche k aux deux
+   bouts, pour les 16 broches, et aucune continuité entre deux broches voisines. Une nappe sertie
+   à l'envers d'un bout (connecteur retourné : n ↔ 17 − n ; ou rangées inversées : 1 ↔ 2…) ne se
+   voit pas autrement ; sur la nappe Puissance↔Sécurité, retournée, elle met le 12 V sur SCL_PI
+   (une broche du Pi) et sur SDA_5V, et le +3V3 du Pi à la masse (liste complète :
+   `pcb/kicad/check_nappes_serties.py`). Marquer ensuite la broche 1 aux deux bouts.
+3. **Pile M + L + P sur table**, sans moteurs, chaîne armée : débrancher chaque nappe et
+   constater ce qui est VRAIMENT attendu (corrigé le 22/11, I5 : « OE haut » était faux pour la
+   nappe Sécurité↔Moteurs) :
+   - nappe Puissance↔Sécurité : la sortie relais (J43) retombe ; Moteurs perd aussi son +5V ;
+   - nappe Sécurité↔Moteurs : Moteurs n'a plus de +5V, **OE est à 0 V, pas haut** (R10 n'est
+     plus alimentée), les PCA9685 sont éteints. Constater : aucune impulsion sur les sorties PWM
+     du PCA9685 des roues (oscilloscope) ; côté Pi, écritures I²C en échec, battement arrêté,
+     **RUN_SENSE retombe** en moins de 250 ms ; nappe rebranchée, RUN reste bas jusqu'au
+     réarmement. À refaire à l'étape 4 avec les SmartDrive40 branchés : leurs entrées peuvent
+     alimenter le PCA9685 « à rebours » — si ses sorties battent, défaut à traiter avant le sol ;
+   - fil OE seul coupé, ou verrou tombé (Q1 ouvert), Moteurs alimentée : OE haut (≈ 4,5 V).
 4. **Sur le robot, roues hors sol, protocole caméra** (règle du projet, non négociable) :
    forward, e-stop, kill de la chaîne, **et débrancher chaque nappe en plein mouvement**.
 5. Sol : seulement après 4, et après le test scénique (priorité 1 de `chantiers.md`).
