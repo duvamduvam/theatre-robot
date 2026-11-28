@@ -29,6 +29,7 @@ from didier_web.web_protocol import (
     build_err, build_feed, build_hb_ack, build_hello, build_state,
     drive_to_twist, effective_whitelist, mode_from_domain_id,
     TOPICS_MASQUES, parse_client_message, rehearsal_allowed, snapshot_visible,
+    scene_stop_commands,
     stop_all_commands,
     stop_appareils_commands,
 )
@@ -212,6 +213,10 @@ def test_parse_stop_all():
     assert parse_client_message('{"type":"stop_all"}') == {"type": "stop_all"}
 
 
+def test_parse_scene_stop():
+    assert parse_client_message('{"type":"scene_stop"}') == {"type": "scene_stop"}
+
+
 def test_parse_json_casse_leve():
     with pytest.raises(ProtocolError):
         parse_client_message('{"type": "cmd", ')
@@ -233,32 +238,49 @@ def test_parse_type_inconnu_leve():
 
 
 # --- stop_all_commands : liste et ordre exacts ------------------------------
+# Décision de David du 28/11 : arrêt général, roues d'abord. Le Twist nul (hors liste) part
+# avant tout, cf. les tests du pont `test_pont_stop_*`.
+
+ORGANES_AVANT_L3A = [
+    ("animation", False),
+    ("audio", "stop"),
+    ("face", "stop"),
+    ("neck", "stop"),
+    ("left_eye", "stop"),
+    ("right_eye", "stop"),
+    ("left_arm", "stop"),
+    ("right_arm", "stop"),
+]
+
 
 def test_stop_all_commands_liste_et_ordre_exacts():
-    assert stop_all_commands() == [
-        ("animation", False),
-        ("audio", "stop"),
-        ("face", "stop"),
-        ("neck", "stop"),
-        ("left_eye", "stop"),
-        ("right_eye", "stop"),
-        ("left_arm", "stop"),
-        ("right_arm", "stop"),
-    ]
+    assert stop_all_commands() == ORGANES_AVANT_L3A + [("sono/audio", "stop"), ("sono/relais", "stop")]
+    assert stop_all_commands(False) == stop_all_commands()
 
 
-def test_stop_all_commands_repetition_coupe_la_route_et_la_seance():
-    """SIM-ONLY : avec la répétition activée, STOP ajoute EXACTEMENT, à la fin,
-    `route off` puis `rehearsal/cmd stop` (ordre : la route d'abord, la séance
-    ensuite). Sans répétition, rien de plus (liste gravée ci-dessus)."""
-    base = stop_all_commands()
-    assert stop_all_commands(False) == base
-    # Lot A1 (revue du 02/11) : le sélecteur de jeu reçoit un stop de David, en premier.
-    assert stop_all_commands(True) == base + [("jeu/console", {"cmd": "stop"}), ("route", "off"),
-                                              ("rehearsal/cmd", "stop")]
-    assert {t for t, _ in stop_all_commands(True)} - {t for t, _ in base} == {"jeu/console", "route",
-                                                                               "rehearsal/cmd"}
+def test_stop_all_commands_repetition_route_console_seance_avant_animation():
+    """SIM-ONLY : répétition activée, `route off`, `jeu/console stop` puis `rehearsal/cmd stop`
+    (l'abort vide la file de la panne `retard`) AVANT `animation=false` : tout ce qui empêche
+    les roues de repartir passe avant le reste."""
+    assert stop_all_commands(True) == (
+        [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
+        + ORGANES_AVANT_L3A
+        + [("sono/audio", "stop"), ("sono/relais", "stop")])
     assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
+
+
+def test_scene_stop_commands_animation_puis_console_rien_d_autre():
+    # Gros STOP du panneau « Jeu » : ni route ni séance (un GO console relance, règle S1).
+    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"})]
+    assert scene_stop_commands(False) == [("animation", False)]
+    assert scene_stop_commands() == scene_stop_commands(False)
+
+
+def test_stop_all_commands_ne_publie_que_des_topics_de_la_whitelist_effective():
+    # Un topic hors whitelist n'a pas de publisher : le pont lèverait KeyError.
+    for repetition in (False, True):
+        assert {t for t, _ in stop_all_commands(repetition)} <= effective_whitelist(repetition)
+        assert {t for t, _ in scene_stop_commands(repetition)} <= effective_whitelist(repetition)
 
 
 def test_topics_masques_graves_et_filtres_du_state():
@@ -326,6 +348,9 @@ def test_build_hb_ack_echo_t():
 
 def test_build_ack():
     assert build_ack("face") == {"type": "ack", "topic": "face"}
+    # Boutons STOP : les envois ratés, liste vide comprise (« tout est parti » est dit).
+    assert build_ack("stop_all", []) == {"type": "ack", "topic": "stop_all", "rates": []}
+    assert build_ack("stop_all", ("route",)) == {"type": "ack", "topic": "stop_all", "rates": ["route"]}
 
 
 def test_build_err():
@@ -1250,9 +1275,15 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
     La boucle tourne en mode DEBUG d'asyncio : il lève RuntimeError sur toute
     opération non thread-safe venue d'un autre thread (ex. queue.put_nowait
     direct depuis le callback) -- sans lui, le réveil de la boucle par ses
-    minuteurs masquerait la faute."""
+    minuteurs masquerait la faute.
+    `_lumieres_loop` diffuse aussi ses aperçus (`lumieres`) à tous les clients pendant le
+    scénario : course sans rapport avec le flux, qui faisait rougir la suite complète. On
+    compare donc les seuls `feed` ; rien d'autre que ces deux types ne doit arriver."""
     noeud = _creer_noeud(pont, monkeypatch)
     _qos, callback = noeud.abonnements["chat_transcript"]
+
+    def feeds(client):
+        return [m for m in client.recus if m.get("type") == "feed"]
     clients = {"c1": _ClientFactice(), "c2": _ClientFactice()}
     total = 200
 
@@ -1277,7 +1308,7 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
         fil = threading.Thread(target=depuis_rclpy)
         fil.start()
         for _ in range(200):               # 2 s max
-            if all(len(c.recus) == total for c in clients.values()):
+            if all(len(feeds(c)) == total for c in clients.values()):
                 break
             await asyncio.sleep(0.01)
         fil.join()
@@ -1288,8 +1319,9 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
     asyncio.run(scenario(), debug=True)
     attendu = [build_feed("chat_transcript", {"role": "didier", "text": str(i), "t_ms": i})
                for i in range(total)]
-    assert clients["c1"].recus == attendu
-    assert clients["c2"].recus == attendu
+    for client in clients.values():
+        assert feeds(client) == attendu
+        assert {m.get("type") for m in client.recus} <= {"feed", "lumieres"}
 
 
 def test_flux_charge_non_json_transmise_brute(pont, monkeypatch):
@@ -1921,6 +1953,63 @@ def test_scene_texte_audio_avance_calculee_par_la_page():
         "silence", "♪ bugs-joues/begaiement.wav — 1,2 / 2,2 s", "♪ a.wav — 2,2 / 2,2 s", "♪ a.wav"]
 
 
+def _fonctions_js(js, *noms):
+    return "".join(re.search(r"^function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0) for nom in noms)
+
+
+def _jouer_js(script):
+    import subprocess
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    return json.loads(sortie.stdout)
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : commun.js non joué")
+def test_page_ack_de_stop_avec_rates_flashe_en_echec():
+    """28/11 : un ack de STOP qui liste des envois ratés flashe le bouton en ÉCHEC et nomme les
+    topics au journal d'erreurs ; sans raté (ou ack ordinaire), flash vert."""
+    script = _fonctions_js(_lire("commun.js"), "envoisRates", "traiterMessageServeur") + """
+const traces = [];
+const bouton = "btn";
+const state = { attenteAck: {} };
+const liaison = {};
+function $(id) { return id; }
+function flash(el, ok) { traces.push(["flash", el, ok]); }
+function logErreur(m) { traces.push(["err", m]); }
+for (const msg of [{ type: "ack", topic: "scene_stop", rates: ["animation", "jeu/console"] },
+                   { type: "ack", topic: "scene_stop", rates: [] },
+                   { type: "ack", topic: "face" }]) {
+  state.attenteAck[msg.topic] = bouton;
+  traiterMessageServeur(msg);
+}
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == [
+        ["err", "STOP incomplet, envois ratés : animation, jeu/console"], ["flash", "btn", False],
+        ["flash", "btn", True],
+        ["flash", "btn", True]]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene.js non joué")
+def test_page_scene_gros_stop_envoie_un_seul_scene_stop():
+    """Le gros STOP du panneau « Jeu » envoie UN message `scene_stop` (la liste est côté
+    serveur), jamais `jeu/console` composé par la page ; les autres boutons du jeu, si."""
+    script = _fonctions_js(_lire("scene.js"), "envoyerJeu") + """
+const traces = [];
+const state = { isWriter: true, attenteAck: {} };
+const jeu = { intention: null };
+function envoyer(o) { traces.push(["ws", o]); }
+function envoyerSaisie(t, v, b) { traces.push(["saisie", t, v]); }
+envoyerJeu("stop", "btn-stop");
+envoyerJeu("go", "btn-go");
+traces.push(["attente", state.attenteAck.scene_stop]);
+state.isWriter = false;
+envoyerJeu("stop", "btn-stop");
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == [
+        ["ws", {"type": "scene_stop"}],
+        ["saisie", "jeu/console", {"cmd": "go", "presence": True}],
+        ["attente", "btn-stop"]]
+
+
 # ------------------------------------------------- lot L3a (28/11) : STOP et appareils (relecture adverse)
 def test_stop_appareils_seulement_types_connus_et_whitelistes(monkeypatch):
     from theatre_contrats import appareils
@@ -1942,33 +2031,119 @@ def _stop(pont, monkeypatch, **params):
     return noeud, ws
 
 
-def _publies(noeud):
-    return [(t, m.msg) for t, p in noeud.publishers.items() if t != "cmd_vel_web" for m in p.messages]
+# Listes EXACTES, dans l'ordre, de tout ce que publient les vrais handlers (Twist nul compris) :
+# décision de David du 28/11, « on stop tout mais on commence bien par les roues ».
+STOP_REPETITION = [
+    ("cmd_vel_web", (0.0, 0.0)),
+    ("route", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
+    ("animation", "false"), ("audio", '"stop"'), ("face", '"stop"'), ("neck", '"stop"'),
+    ("left_eye", '"stop"'), ("right_eye", '"stop"'), ("left_arm", '"stop"'), ("right_arm", '"stop"'),
+    ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
+]
+STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
+SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
+                         ("jeu/console", '{"cmd": "stop"}')]
+BOUTONS_STOP = [("stop_all", STOP_REPETITION), ("scene_stop", SCENE_STOP_REPETITION)]
 
 
-def test_pont_stop_ordre_contenus_seance_appareils_puis_twist_et_ack(pont, monkeypatch):
-    noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
+def _espionner(noeud, monkeypatch, ws=None, casse=None):
+    """Remplace le publish de CHAQUE publisher du nœud : l'ordre global de tout ce qui part
+    (rien d'autre ne peut sortir sans passer par là). `ws` : ses envois entrent dans la même
+    liste (l'ordre envois / ack). `casse` : topic dont le publish lève."""
     ordre = []
     for topic, pub in noeud.publishers.items():
-        monkeypatch.setattr(pub, "publish", lambda m, t=topic: ordre.append(t))
-    asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
-    assert ordre == ["animation", "audio", "face", "neck", "left_eye", "right_eye", "left_arm", "right_arm",
-                     "jeu/console", "route", "rehearsal/cmd", "sono/audio", "sono/relais", "cmd_vel_web"]
-    assert ws.envoyes == [{"type": "ack", "topic": "stop_all"}]
+        def publier(m, t=topic):
+            if t == casse:
+                raise RuntimeError("publish cassé")
+            ordre.append((t, (m.linear.x, m.angular.z) if t == "cmd_vel_web" else m.msg))
+        monkeypatch.setattr(pub, "publish", publier)
+    if ws is not None:
+        async def envoyer(payload):
+            ordre.append(("ws", payload))
+        monkeypatch.setattr(ws, "send_json", envoyer)
+    return ordre
 
 
-def test_pont_stop_un_appareil_qui_leve_n_empeche_ni_le_reste_ni_le_twist_ni_l_ack(pont, monkeypatch):
+def _appuyer(pont, noeud, ws, bouton, client="c1"):
+    asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, client, ws, '{"type":"%s"}' % bouton))
+
+
+def _erreurs(noeud):
+    return [t for n, t in noeud.journal.lignes if n == "error"]
+
+
+@pytest.mark.parametrize("bouton, attendu", BOUTONS_STOP)
+def test_pont_stop_twist_nul_d_abord_puis_liste_exacte_et_ack_en_dernier(pont, monkeypatch, bouton, attendu):
     noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
+    ordre = _espionner(noeud, monkeypatch, ws=ws)
+    _appuyer(pont, noeud, ws, bouton)
+    # L'ack APRÈS tous les envois : il dit ce qui est parti.
+    assert ordre == attendu + [("ws", {"type": "ack", "topic": bouton, "rates": []})]
+    assert _erreurs(noeud) == []
 
-    def casse(_msg):
-        raise RuntimeError("publish cassé")
-    monkeypatch.setattr(noeud.publishers["sono/audio"], "publish", casse)
-    asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
-    assert ("route", '"off"') in _publies(noeud) and ("sono/relais", '"stop"') in _publies(noeud)
-    assert len(noeud.publishers["cmd_vel_web"].messages) == 1          # le Twist nul est parti
-    assert ws.envoyes == [{"type": "ack", "topic": "stop_all"}]
-    erreurs = [t for n, t in noeud.journal.lignes if n == "error"]
-    assert erreurs == ["STOP : arrêt de l'appareil sono/audio impossible : RuntimeError('publish cassé')"]
+
+@pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION),
+                                             ("scene_stop", SCENE_STOP_REPETITION[:2])])
+def test_pont_stop_sans_repetition_ni_route_ni_console_et_aucune_erreur(pont, monkeypatch, bouton, attendu):
+    noeud, ws = _stop(pont, monkeypatch)
+    ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton)
+    assert ordre == attendu
+    assert ws.envoyes == [{"type": "ack", "topic": bouton, "rates": []}]
+    assert _erreurs(noeud) == []
+
+
+@pytest.mark.parametrize("bouton, casse", [(b, t) for b, liste in BOUTONS_STOP for t, _ in liste])
+def test_pont_stop_un_envoi_qui_leve_n_empeche_ni_les_suivants_ni_l_ack(pont, monkeypatch, bouton, casse):
+    noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
+    ordre = _espionner(noeud, monkeypatch, casse=casse)
+    _appuyer(pont, noeud, ws, bouton)
+    assert ordre == [e for e in dict(BOUTONS_STOP)[bouton] if e[0] != casse]
+    assert ws.envoyes == [{"type": "ack", "topic": bouton, "rates": [casse]}]
+    attendu = ("STOP : Twist nul impossible : RuntimeError('publish cassé')" if casse == "cmd_vel_web"
+               else "STOP : arrêt de {} impossible : RuntimeError('publish cassé')".format(casse))
+    assert _erreurs(noeud) == [attendu]
+
+
+@pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
+def test_pont_stop_refuse_en_lecture_seule_rien_ne_part(pont, monkeypatch, bouton):
+    noeud, ws = _stop(pont, monkeypatch, rehearsal_enabled=True)
+    noeud.sessions.authenticate("c2", token=None, now_s=0.0)   # c1 garde la main
+    ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton, client="c2")
+    assert ordre == []
+    assert ws.envoyes == [pont.build_err(pont.ERR_LECTURE_SEULE)]
+
+
+@pytest.mark.parametrize("bouton", ["stop_all", "scene_stop"])
+def test_pont_stop_clot_la_salve_de_pilotage(pont, monkeypatch, bouton):
+    """publish_drive_zero remet drive_flow à zéro : après le STOP, la boucle 20 Hz n'a plus de
+    zéro en attente (la salve est close) et le pilotage n'est plus « actif »."""
+    noeud, ws = _stop(pont, monkeypatch)
+    noeud.on_drive_received(1.0, 0.0, now_s=10.0)
+    assert noeud._drive_active is True       # témoin : la salve est ouverte (should_zero consomme)
+    _appuyer(pont, noeud, ws, bouton)
+    assert noeud.drive_flow.should_zero(100.0) is False
+    assert noeud._drive_active is False
+
+
+@pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION[1:]),
+                                             ("scene_stop", SCENE_STOP_REPETITION[1:2])])
+def test_pont_stop_sans_pilotage_configuration_du_vrai_robot(pont, monkeypatch, bouton, attendu):
+    """drive_enabled=False (vrai robot) : pas de publisher cmd_vel_web, le Twist nul est un
+    no-op (trou connu : le STOP de la page n'y arrête pas les roues) ; tout le reste part, aucun
+    raté, aucune erreur."""
+    monkeypatch.setattr(pont, "Twist", lambda: types.SimpleNamespace(
+        linear=types.SimpleNamespace(x=None), angular=types.SimpleNamespace(z=None)))
+    noeud = _creer_noeud(pont, monkeypatch, domaine="42")
+    noeud.sessions.authenticate("c1", token=None, now_s=0.0)
+    ws = _WsFactice()
+    assert "cmd_vel_web" not in noeud.publishers
+    ordre = _espionner(noeud, monkeypatch)
+    _appuyer(pont, noeud, ws, bouton)
+    assert ordre == attendu
+    assert ws.envoyes == [{"type": "ack", "topic": bouton, "rates": []}]
+    assert _erreurs(noeud) == []
 
 
 def test_pont_stop_organe_inconnu_au_registre(pont, monkeypatch):
@@ -1979,4 +2154,4 @@ def test_pont_stop_organe_inconnu_au_registre(pont, monkeypatch):
     asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
     assert "lumieres/dmx" not in noeud.publishers
     assert len(noeud.publishers["cmd_vel_web"].messages) == 1
-    assert ws.envoyes == [{"type": "ack", "topic": "stop_all"}]
+    assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]

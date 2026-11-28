@@ -71,7 +71,7 @@ from didier_web.web_protocol import (
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
     build_hb_ack, build_hello, build_lumieres, build_state, drive_to_twist,
     effective_whitelist, mode_from_domain_id, parse_client_message,
-    rehearsal_allowed, snapshot_visible, stop_all_commands, stop_appareils_commands,
+    rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands,
 )
 from didier_web.tickets import PareRafale, construire_ticket, nom_fichier
 
@@ -684,27 +684,47 @@ async def _handle_take_control(node, app, client_id, ws, msg):
         await _send_json_safe(app["clients"][previous_writer], node.hello_readonly())
 
 
+def _envoyer_stop(node, commands) -> list:
+    """Roues d'abord (décision de David du 28/11) : le Twist nul en tout premier, puis
+    `commands` dans leur ordre. Chaque envoi isolé : un envoi qui lève est journalisé et
+    n'empêche pas les suivants. Rend les topics ratés (le Twist nul : `cmd_vel_web`), que l'ack
+    porte à la page."""
+    rates = []
+    try:
+        node.publish_drive_zero()
+    except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
+        node.get_logger().error("STOP : Twist nul impossible : {!r}".format(erreur))
+        rates.append("cmd_vel_web")
+    for topic, value in commands:
+        try:
+            node.publish_cmd(topic, value)
+        except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
+            node.get_logger().error("STOP : arrêt de {} impossible : {!r}".format(topic, erreur))
+            rates.append(topic)
+    return rates
+
+
 async def _handle_stop_all(node, app, client_id, ws, msg):
+    """STOP général de la régie (page `/`) : stop_all_commands, cf. sa docstring."""
     if not node.sessions.is_writer(client_id):
         node.get_logger().warning("stop_all refusé (lecture seule) id={}".format(client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
-    # Répétition activée : STOP coupe aussi la route et termine la séance
-    # (cf. stop_all_commands) -- les topics existent alors dans la whitelist.
-    for topic, value in stop_all_commands(node.rehearsal_enabled):
-        node.publish_cmd(topic, value)
-    # Lot L3a : les appareils APRÈS les arrêts d'avant L3a, chacun isolé — un envoi qui lève
-    # est journalisé et n'empêche ni les suivants, ni le Twist nul, ni l'ack (relecture 28/11).
-    for topic, value in stop_appareils_commands(node.whitelist):
-        try:
-            node.publish_cmd(topic, value)
-        except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
-            node.get_logger().error("STOP : arrêt de l'appareil {} impossible : {!r}".format(topic, erreur))
-    # STOP CONTENUS coupe aussi le mouvement web (le Twist nul, en plus des
-    # StringTime de stop_all_commands qui ne touchent QUE les contenus).
-    node.publish_drive_zero()
-    node.get_logger().info("STOP CONTENUS déclenché id={}".format(client_id))
-    await _send_json_safe(ws, build_ack("stop_all"))
+    rates = _envoyer_stop(node, stop_all_commands(node.rehearsal_enabled, node.whitelist))
+    node.get_logger().info("STOP déclenché id={} ratés={}".format(client_id, rates))
+    await _send_json_safe(ws, build_ack("stop_all", rates))
+
+
+async def _handle_scene_stop(node, app, client_id, ws, msg):
+    """Gros STOP du panneau « Jeu » de la page scène : scene_stop_commands, cf. sa docstring
+    (pas un arrêt général : un GO console fait repartir Didier, règle S1)."""
+    if not node.sessions.is_writer(client_id):
+        node.get_logger().warning("scene_stop refusé (lecture seule) id={}".format(client_id))
+        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
+        return
+    rates = _envoyer_stop(node, scene_stop_commands(node.rehearsal_enabled))
+    node.get_logger().info("STOP de la scène déclenché id={} ratés={}".format(client_id, rates))
+    await _send_json_safe(ws, build_ack("scene_stop", rates))
 
 
 async def _handle_cmd(node, app, client_id, ws, msg):
@@ -900,6 +920,7 @@ _HANDLERS = {
     "hb": _handle_hb,
     "take_control": _handle_take_control,
     "stop_all": _handle_stop_all,
+    "scene_stop": _handle_scene_stop,
     "cmd": _handle_cmd,
     "drive": _handle_drive,
     "ticket": _handle_ticket,

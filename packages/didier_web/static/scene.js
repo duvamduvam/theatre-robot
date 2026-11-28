@@ -1252,6 +1252,14 @@ function envoyerJeu(cmd, bouton) {
   if (!state.isWriter) {
     return;
   }
+  if (cmd === "stop") {
+    // Gros STOP (28/11) : roues d'abord, côté serveur (Twist nul, animation=false, puis
+    // jeu/console stop) — un seul message, jamais trois composés ici. Un GO console relance.
+    envoyer({ type: "scene_stop" });
+    state.attenteAck.scene_stop = bouton;
+    state.dernierBouton = bouton;
+    return;
+  }
   const ordre = { cmd: cmd, presence: true };
   if (cmd === "va_la") {
     ordre.cible = $("jeu-cible-va-la").value;
