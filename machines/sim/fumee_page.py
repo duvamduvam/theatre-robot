@@ -102,6 +102,8 @@ EPREUVES = [
     ("sono", "validate-sono.sh (la sono de la sim, pilote simulé, tuile « Appareils », L3b)"),
     ("audio", "validate-audio.sh (onglet « Audio » de la page scène, fausse veille, 22/11)"),
     ("corps_sur", "Sim relancée (monde stage), validate-corps-sur.sh (CS : corps sûr, lot A0-4)"),
+    ("pannes", "Sim relancée (monde chantiers, scénario de pannes « demo »), validate-rehearsal-faults.sh "
+               "(V-R2 : régisseur de pannes, relance retenue sous un STOP)"),
     ("chantiers", "Sim relancée (monde chantiers), régisseur + regard (chaîne roues du bringup), puis "
                   "validate-rehearsal-chantiers.sh (V-R3)"),
     ("a1", "Sim relancée, validate-jeu-a1.sh (A1)"),

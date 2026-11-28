@@ -91,7 +91,7 @@ sim (comme `namespace` → `audio` aujourd'hui). Une `sim` différente arrête e
 
 Précision F1 : `neuve = true` dans `sim` (pour `objets`, qui ne doit pas hériter de l'état d'`a1`)
 relance la sim si elle a déjà servi à une épreuve ; c'est ce qui donne les 6 démarrages du plan
-actuel. Le démarrage et la sonde d'une sélection prennent la sim de sa première épreuve.
+actuel (7 depuis F2, 28/11 : `pannes`, V-R2, a sa sim au scénario `demo`). Le démarrage et la sonde d'une sélection prennent la sim de sa première épreuve.
 
 **Bloquants.** `image`, `demarrage`, `rtf` et `corps_sur` bloquent tout ce qui suit (règle actuelle,
 `bloque = ["*"]`), qu'ils soient rouges ou invalides.
@@ -152,7 +152,7 @@ Valeurs gravées, jamais recalculées par le code testé :
 5. Rejeu : avec un faux exécuteur et un faux thermomètre, une épreuve invalidée est rejouée
    seule, deux fois au plus ; une épreuve rouge banc sain n'est **jamais** rejouée.
 6. Bloquants : rouge de `corps_sur` → suivantes `non_lance` ; rouge de `a1` → `objets` lancée.
-7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim.
+7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim (7 depuis F2 : V-R2).
 8. Empreinte d'image : stable, change si un fichier de `CHEMINS_IMAGES` change.
 9. Hors ligne : aucune commande `docker compose build`, conversation `non_lance`.
 10. Profil d'énergie « auto » (28/11) : faux `powerprofilesctl` seul dans le PATH.

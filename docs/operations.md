@@ -1279,6 +1279,9 @@ animation `parle` (`animation_state` `""` → `"parle"` → `""`, jouée en rclp
 contrat de `/api/audio`, page, Tester / Re-détecter devant une FAUSSE veille sur 127.0.0.1:8767 —
 aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → **sim relancée sur le monde `stage`,
 `validate-corps-sur.sh` (CS, A0-4, 25 verdicts, rouge BLOQUANT, ≈ 15 min ; section « Corps sûr »)**
+→ **sim relancée sur `chantiers`, régisseur de pannes (scénario `demo`) puis `validate-rehearsal-faults.sh`
+(V-R2, au plan depuis F2 le 28/11, 12 verdicts ≈ 3 min : chien de garde, reboot sous un STOP de David
+— relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus

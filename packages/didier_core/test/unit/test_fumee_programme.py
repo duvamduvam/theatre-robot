@@ -21,8 +21,9 @@ from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 fp = rapport.fp
 PLAN = plans.lire()
 # L3b (28/11) : + sono, après machines, sur la même sim (spec L3 §4).
+# F2 (28/11) : + pannes (V-R2), après corps_sur, sur sa propre sim (scénario de pannes « demo »).
 IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-       "corps_sur", "chantiers", "a1", "objets", "conversation"]
+       "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation"]
 
 
 # --- Le faux système ---------------------------------------------------------------------
@@ -243,7 +244,7 @@ def test_plan_dans_l_ordre_de_fumee_sh_et_de_la_page():
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
     assert [e.id for e in PLAN if e.type == "interne"] == ["image", "demarrage", "rtf", "parle"]
     assert [e.id for e in PLAN if "*" in e.bloque] == ["image", "demarrage", "rtf", "corps_sur"]
-    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "chantiers", "a1", "objets", "conversation"]
+    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "objets", "conversation"]
     assert [e.id for e in PLAN if e.facultative] == ["conversation"]
     assert [e.id for e in PLAN if e.famille == "logique"] == ["namespace", "catalogue", "parle", "machines", "audio"]
 
@@ -295,7 +296,8 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
     with pytest.raises(plans.PlanInvalide) as erreur:
         plans.choisir(PLAN, ["a1", "a2"])
     assert str(erreur.value) == ("épreuve(s) inconnue(s) : a2 ; ids valides : image, demarrage, rtf, namespace, "
-                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, chantiers, a1, objets, conversation")
+                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, pannes, chantiers, a1, objets, "
+                                 "conversation")
 
 
 # --- 2. Mêmes valeurs que fumee.sh tant que les deux existent --------------------------------
@@ -304,16 +306,33 @@ def test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh():
     texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
     sh = {m[0].lower(): int(m[1]) for m in re.findall(r"^ATTENDU_([A-Z0-9_]+)=([0-9]+)", texte, re.M)}
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
-    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12).
+    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "chantiers": 21, "a1": 18, "objets": 13, "conversation": 19}
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "objets": 13,
+                       "conversation": 19}
     assert du_plan == sh
     # Script, motif et délai de chaque lancer_validation de fumee.sh.
     appels = re.findall(r"lancer_validation (\w+) (\S+) \"\$ATTENDU_\w+\" '([^']+)' ([0-9]+)", texte)
-    assert len(appels) == 11
+    assert len(appels) == 12
     for ident, script, motif, delai in appels:
         ep = next(e for e in PLAN if e.id == ident)
         assert (ep.script, ep.motif, ep.delai_s) == (script, motif, int(delai))
+
+
+def test_fumee_sh_deroule_ses_phases_dans_l_ordre_du_plan():
+    """F2 (28/11) : une épreuve ajoutée au plan l'est aussi au DÉROULÉ de fumee.sh (« et dodo »),
+    au même rang ; une phase écrite mais jamais appelée ne passe plus."""
+    texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
+    corps = re.search(r"^deroule\(\) \{\n(.*?)^\}", texte, re.M | re.S).group(1)
+    phases = re.findall(r"^  (phase_\w+) \|\| return 0$", corps, re.M)
+    assert phases == ["phase_image", "phase_demarrage", "phase_rtf", "phase_simples", "phase_machines",
+                      "phase_corps_sur", "phase_pannes", "phase_chantiers", "phase_a1", "phase_objets",
+                      "phase_conversation"]
+    joues = []
+    for phase in phases:
+        bloc = re.search(r"^{}\(\) \{{\n(.*?)^\}}".format(phase), texte, re.M | re.S).group(1)
+        joues += re.findall(r"^ +lancer_validation (\w+) ", bloc, re.M)
+    assert joues == [e.id for e in PLAN if e.type == "script"]
 
 
 def test_chemins_images_egaux_a_ceux_de_fumee_sh():
@@ -470,7 +489,7 @@ def test_rouge_de_corps_sur_bloque_les_suivantes(tmp_path, secrets):
     r = epreuve.derouler(contexte(tmp_path, sy), PLAN)
     s = statuts(r)
     assert s["corps_sur"] == "rouge"
-    assert [s[i] for i in ("chantiers", "a1", "objets", "conversation")] == ["non_lance"] * 4
+    assert [s[i] for i in ("pannes", "chantiers", "a1", "objets", "conversation")] == ["non_lance"] * 5
     assert r[-1]["detail"] == "non lancée : « corps_sur » n'est pas verte"
     assert sy.lances[-1] == "validate-corps-sur.sh"
 
@@ -486,21 +505,23 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
-def test_le_plan_actuel_donne_six_demarrages_de_sim(tmp_path, secrets):
+def test_le_plan_actuel_donne_sept_demarrages_de_sim(tmp_path, secrets):
     sy = Faux()
     f = contexte(tmp_path, sy)
     r = epreuve.derouler(f, PLAN)
     assert set(statuts(r).values()) == {"vert"}
-    assert len(sy.ups()) == 6 and f.sim.demarrages == 6
+    # F2 (28/11) : 7 depuis V-R2 (pannes), qui a sa sim (scénario « demo ») entre corps_sur et chantiers.
+    assert len(sy.ups()) == 7 and f.sim.demarrages == 7
     # Seule la dernière (conversation) porte la surcouche de la tête.
-    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 5 + [True]
+    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 6 + [True]
     assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
                          "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
-                         "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh", "validate-objets.sh",
-                         "validate-conversation.sh"]
+                         "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
+                         "validate-objets.sh", "validate-conversation.sh"]
     regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
     assert [re.search(r"scenario:=\S+( jeu:=true)?", x).group(0) for x in regies] == [
-        "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true"]
+        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true",
+        "scenario:=jeu-a1 jeu:=true"]
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -561,7 +582,7 @@ def test_hors_ligne_aucun_build_et_conversation_non_lancee(tmp_path, secrets):
                      "detail": "non lancée (hors ligne)", "duree_s": 0}
     assert "validate-conversation.sh" not in sy.lances
     assert fp.verdict_global(r) == ("vert", None)
-    assert len(sy.ups()) == 5
+    assert len(sy.ups()) == 6   # 7 démarrages du plan, moins celui de la conversation (F2 : + pannes)
 
 
 # --- --reprendre (ajout du 25/11, demandé par David) --------------------------------------------
