@@ -351,12 +351,28 @@ def fader_moved(value: float, reference: float) -> bool:
     return round(abs(value - reference), 6) > EXTERNAL_SPEED_DELTA
 
 
+def vitesse_tenue(*, arret_vocal: bool, lubie_stop: bool, panne_speed: float | None,
+                  en_vigueur: float | None) -> float | None:
+    """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,
+    28/11) : 0 sous un arrêt vocal (quelle que soit son origine) ou une lubie stop active ;
+    sinon la valeur d'une panne `speed` active ; sinon la vitesse en vigueur (fader, sinon
+    vitesse du launch) ; None si elle est inconnue (jamais de vitesse inventée).
+    Un route_driver qui renaît repart à la vitesse de SON launch, pas à celle-ci : le
+    régisseur la rétablit, et ne rallume jamais la route tant qu'elle vaut 0."""
+    if arret_vocal or lubie_stop:
+        return 0
+    if panne_speed is not None:
+        return panne_speed
+    return en_vigueur
+
+
 @dataclass
 class Reenable:
     fault_id: str
     not_before_s: float
     deadline_s: float
     last_sent_s: float | None = None
+    held: bool = False   # déjà retenue par un arrêt (journalisé une fois)
 
 
 class ReenablePolicy:
@@ -374,6 +390,12 @@ class ReenablePolicy:
        `not_before` (note_state) — c'est seulement là qu'on journalise
        route_reenable ; passé `max_delay_s` sans confirmation, elle EXPIRE et
        le journal le dit ;
+     - SOUS UN ARRÊT (relecture adverse du 28/11 : STOP de David, reboot, la
+       relance rallumait la route et route_driver renaissait à la vitesse de
+       son launch — Didier roulait sous le verrou de David) : tant que le node
+       appelle hold() (vitesse tenue nulle), rien ne part et rien n'expire ;
+       l'échéance glisse et la relance part à la LEVÉE de l'arrêt (le « go »
+       de David pour un arrêt de David) ;
      - abort() vide tout.
     """
 
@@ -473,6 +495,19 @@ class ReenablePolicy:
 
     def pending(self) -> List[str]:
         return [r.fault_id for r in self._pending]
+
+    def hold(self, now_s: float) -> List[str]:
+        """Appelé À LA PLACE de due() tant que la vitesse tenue est nulle : aucun envoi,
+        aucune expiration ; chaque échéance est repoussée à au moins
+        now + (max_delay_s - min_delay_s), le temps de confirmer une fois l'arrêt levé.
+        -> ids retenus pour la PREMIÈRE fois (le journal le dit une fois)."""
+        fresh = []
+        for r in self._pending:
+            r.deadline_s = max(r.deadline_s, now_s + self.max_delay_s - self.min_delay_s)
+            if not r.held:
+                r.held = True
+                fresh.append(r.fault_id)
+        return fresh
 
     def due(self, now_s: float, ready: bool) -> tuple:
         """-> (envoyer « on » maintenant ?, ids expirés). Envoi au plus tous
@@ -721,14 +756,19 @@ class VoiceMove:
         self._cancel_relaunch()
         return True
 
-    def relaunch_due(self, now_s: float) -> Tuple[bool, bool]:
+    def relaunch_due(self, now_s: float, held: bool = False) -> Tuple[bool, bool]:
         """-> (envoyer « on » maintenant ?, relance expirée ?). Au plus
-        VOICE_RELAUNCH_SENDS envois, espacés de VOICE_RELAUNCH_PERIOD_S."""
+        VOICE_RELAUNCH_SENDS envois, espacés de VOICE_RELAUNCH_PERIOD_S.
+        `held` (vitesse tenue nulle, 28/11 : fader à 0, panne `speed` à 0) : aucun
+        envoi — route_driver renaît à la vitesse de son launch, un « on » le ferait
+        rouler au-dessus de la vitesse tenue ; la salve expire comme d'habitude."""
         if self._relaunch_since is None:
             return False, False
         if now_s - self._relaunch_since >= VOICE_RELAUNCH_CONFIRM_S:
             self._cancel_relaunch()
             return False, True
+        if held:
+            return False, False
         if self._relaunch_sent < VOICE_RELAUNCH_SENDS and (
                 self._relaunch_last is None or now_s - self._relaunch_last >= VOICE_RELAUNCH_PERIOD_S):
             self._relaunch_sent += 1

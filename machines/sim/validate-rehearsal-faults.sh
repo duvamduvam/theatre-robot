@@ -7,9 +7,14 @@
 # T2 chien de garde    : pendant la panne zero1 (t=50..58), on GÈLE le régisseur
 #                        (SIGSTOP) -> le relais doit retomber en passant < 1 s
 #                        -> Didier repart (cmd_vel_follow non nul) ; puis SIGCONT
-# T3 reboot            : après « reboot » (kill route_driver), le launch le
-#                        respawne et le régisseur renvoie route on -> journal
-#                        route_reenable, et un route_driver vivant
+# T3 reboot            : STOP de David AVANT « reboot » (kill route_driver ; si le
+#                        STOP arrive après le kill, c'est la variante « STOP pendant
+#                        la mort », même attendu). Relecture adverse du 28/11 :
+#                        route_driver renaît à la vitesse de son launch ; sous l'arrêt,
+#                        le régisseur ne renvoie PAS route on (route_reenable_held,
+#                        aucun route_reenable) et Didier ne bouge pas (< 5 cm en 10 s,
+#                        vérité terrain). Puis le GO de David -> route_reenable, un
+#                        route_driver vivant, Didier repart (cmd_vel_follow non nul)
 # T4 couverture        : chaque id du scénario a fault_start ET fault_stop au
 #                        journal (aucun fault_error), et scenario_end présent
 source /opt/ros/${ROS_DISTRO}/setup.sh
@@ -39,7 +44,8 @@ for proc in face_sim route_driver fault_relay director twist_deadman; do
 done
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_demo.jsonl 2>/dev/null | head -1; }
-capture_demarrer vr2 --dernier $NS/cmd_vel_follow=geometry_msgs/msg/Twist
+capture_demarrer vr2 --dernier $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
+  --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry
 has() { grep -q "\"type\": \"$1\"" "$(J)" 2>/dev/null; }
 hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\""; }
 
@@ -59,10 +65,28 @@ pkill -CONT -f "[d]irector$|[d]irector "
 verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0)")" "zero1 : cmd_vel_follow nul pendant la panne"
 verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "régisseur gelé -> relais passant -> Didier repart"
 
-echo "=== T3 reboot (t≈70 s) $(date +%T) ==="
+echo "=== T3 reboot sous un STOP de David (t≈70 s) $(date +%T) ==="
+# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume).
+voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep -q "\"effect\": \"$1\""; }
+# Forme brute « stop » / « go » = origine david (contracts.lire_chat_move). Un message `-1` peut
+# se perdre à la découverte : renvoyé jusqu'à ce que le journal l'ait vu (stop idempotent ;
+# go espacé de plus que l'anti-rebond de 2 s).
+for i in 1 2 3; do P rehearsal/chat_move stop; sleep 1; voice hold && break; done
+verdict "$(voice hold && echo 1 || echo 0)" "STOP de David reçu (voice_move hold)"
+hasid fault_start reboot && echo "  STOP arrivé APRÈS le kill (variante « STOP pendant la mort »)"
+for i in $(seq 1 30); do hasid fault_start reboot && break; sleep 1; done
+for i in $(seq 1 15); do pgrep -f '/route_driver$|/route_driver ' >/dev/null && break; sleep 1; done
+sleep 8   # au-delà de reenable_min_delay_s (6 s) : la relance serait partie
+x0=$(num $NS/ground_truth/odom pose.pose.position.x); sleep 10; x1=$(num $NS/ground_truth/odom pose.pose.position.x)
+echo "  x sous le STOP : $x0 -> $x1"
+verdict "$(has route_reenable_held && ! has route_reenable && echo 1 || echo 0)" "sous le STOP : relance retenue (route_reenable_held, aucun route_reenable)"
+verdict "$(python3 -c "print(1 if 'NaN' not in ('$x0','$x1') and abs(float('$x1')-float('$x0'))<0.05 else 0)")" "sous le STOP : Didier immobile après le reboot (< 5 cm en 10 s)"
+for i in 1 2 3; do P rehearsal/chat_move go; sleep 3; voice resume && break; done
 for i in $(seq 1 40); do has route_reenable && break; sleep 1; done
-verdict "$(has route_reenable && echo 1 || echo 0)" "journal : route_reenable après kill"
+verdict "$(has route_reenable && echo 1 || echo 0)" "journal : route_reenable après le GO de David"
 verdict "$(pgrep -f '/route_driver$|/route_driver ' >/dev/null && echo 1 || echo 0)" "route_driver respawné et vivant"
+sleep 2; c2=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow après le GO : $c2"
+verdict "$(python3 -c "print(1 if '$c2'!='NaN' and abs(float('$c2'))>1e-3 else 0)")" "GO de David -> Didier repart"
 
 echo "=== T4 couverture (fin du scénario, t=170 s) $(date +%T) ==="
 for i in $(seq 1 150); do has scenario_end && break; sleep 1; done
