@@ -92,6 +92,13 @@ def charger(chemin):
     return valider(_yaml(chemin))
 
 
+def charger_config(chemin):
+    """La configuration de la sono, `(réglages, manifeste)` : ce que theatre_gabarit.noeud lit
+    AVANT de construire le pilote, et que reçoivent la fabrique et la logique. Lève ReglagesError."""
+    reglages = charger(chemin)
+    return reglages, charger_manifeste(reglages["audio"]["manifeste"])
+
+
 def charger_manifeste(chemin):
     """{chemin relatif: durée en ms, ou None si inconnue} du manifeste des audios privés ; lève
     ReglagesError. Fait du 28/11 : 236 des 257 entrées (des mp3) ont `duree_s: null`."""

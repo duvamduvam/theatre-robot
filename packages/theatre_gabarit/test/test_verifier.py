@@ -213,3 +213,20 @@ def test_squelette_genere_tests_rouges_pour_les_bonnes_raisons(racine_essai):
                       "FAILED test/test_reglages.py::test_a_ecrire"]
     for g in ("G3 à faire", "G4 à faire", "G5 à faire", "G6 à faire", "G10 fumée : aucune épreuve"):
         assert g in sortie.stdout
+
+
+def test_squelette_genere_s_importe_et_ses_fabriques_recoivent_la_config(racine_essai):
+    """Bilan L3d (G4, G5 de L3b) : fabrique(config) -> Familles préparées ; nœud sans try ni if."""
+    code = ("import sys; sys.path[:0] = ['packages/essai_core', 'packages/theatre_gabarit', 'packages/theatre_contrats']\n"
+            "from essai_core.pilotes import sim, materiel\n"
+            "from essai_core import logique\n"
+            "from theatre_gabarit.pilotes import Familles\n"
+            "p, m = sim.fabrique({'k': 1}), materiel.fabrique({'k': 1})\n"
+            "assert isinstance(p, Familles) and isinstance(m, Familles)\n"
+            "print(p.organe.sante(), m.organe.sante(), logique.Logique(p, {'k': 1}).etat(0))\n")
+    sortie = subprocess.run([sys.executable, "-c", code], cwd=racine_essai, capture_output=True, text=True, timeout=60)
+    assert sortie.returncode == 0, sortie.stderr
+    assert sortie.stdout == "ok absent ([], None)\n"
+    noeud = (racine_essai / "packages/essai_core/essai_core/noeud.py").read_text(encoding="utf-8")
+    assert ('{"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)' in noeud
+            and "logique.Logique(app.pilote, app.config)" in noeud and "try:" not in noeud)

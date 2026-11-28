@@ -126,3 +126,17 @@ def test_duree_arrondie_a_la_ms(tmp_path):
     f = tmp_path / "m.json"
     f.write_text(json.dumps({"version": 1, "audios": {"a.wav": {"duree_s": 1.9996}}}), encoding="utf-8")
     assert reglages.charger_manifeste(f) == {"a.wav": 2000}
+
+
+def test_charger_config_rend_reglages_puis_manifeste(tmp_path):
+    """Bilan L3d : ce que theatre_gabarit.noeud lit AVANT le pilote, passé à la fabrique."""
+    m = tmp_path / "m.json"
+    m.write_text(json.dumps({"version": 1, "audios": {"a.wav": {"duree_s": 2.0}}}), encoding="utf-8")
+    f = tmp_path / "sono.yaml"
+    f.write_text(f"audio: {{audios_dir: /a, manifeste: {m}}}\nrelais: {{pcf8574_adresse: 0x20}}\n",
+                 encoding="utf-8")
+    assert reglages.charger_config(f) == ({"audio": {"audios_dir": "/a", "manifeste": str(m)},
+                                           "relais": {"pcf8574_adresse": 32}}, {"a.wav": 2000})
+    m.unlink()
+    with pytest.raises(reglages.ReglagesError, match="manifeste illisible"):
+        reglages.charger_config(f)

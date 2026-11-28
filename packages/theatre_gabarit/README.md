@@ -16,8 +16,8 @@ Deux moitiés, pour ne copier ni code ni JSON :
 
 | Module | Rôle |
 |---|---|
-| `noeud.py` | `NoeudAppareil` (tient un nœud rclpy, pas d'héritage) : paramètres `pilote`, `config`, `sha_fichier` ; état latché `<appareil>/etat` publié à chaque changement et au plus tard toutes les 2 s (`Battement`) ; `diagnostics` à 1 Hz (`niveau_diagnostic` : ERROR si un organe `absent`/`erreur`, WARN si un ordre refusé depuis < 10 s, sinon OK) ; sha lu dans `conf/DEPLOY_SHA` (`dev` si absent) ; `abonner(topic, rappel)` (StringTime `volatile(10)`, valeur décodée par `decode_or_raw`) ; `tourner()` : SIGINT/SIGTERM -> pilotes au repos, sortie 0 ; exception d'un rappel -> pilotes au repos, sortie 1 |
-| `pilotes.py` | `choisir(nom, fabriques, ros_domain_id)` : `sim` ou `materiel` ; **`sim` hors domaine 43 = `PiloteRefuse`, sortie code 2** ; santé `ok` / `absent` / `erreur` |
+| `noeud.py` | `NoeudAppareil(nom_noeud, appareil, fabriques, charger)` (tient un nœud rclpy, pas d'héritage) : paramètres `pilote`, `config`, `sha_fichier` ; **la configuration est lue AVANT le pilote** (`self.config = charger(chemin)`, refus = `ValueError` -> sortie code 2, aucun pilote construit) ; état latché `<appareil>/etat` publié à chaque changement et au plus tard toutes les 2 s (`Battement`) ; `diagnostics` à 1 Hz (`niveau_diagnostic` : ERROR si un organe `absent`/`erreur`, WARN si un ordre refusé depuis < 10 s, sinon OK) ; sha lu dans `conf/DEPLOY_SHA` (`dev` si absent) ; `abonner(topic, rappel)` (StringTime `volatile(10)`, valeur décodée par `decode_or_raw`) ; `tourner()` : SIGINT/SIGTERM -> pilotes au repos, sortie 0 ; exception d'un rappel -> pilotes au repos, sortie 1 |
+| `pilotes.py` | `choisir(nom, fabriques, ros_domain_id, config)` : `sim` ou `materiel`, construit par `fabrique(config)` ; **`sim` hors domaine 43 = `PiloteRefuse`, sortie code 2** ; `Familles(audio=…, relais=…)` : un attribut par famille de matériel, `preparer(*args)` transmis à chacune ; santé `ok` / `absent` / `erreur` |
 | `lancement.py` | `groupe_appareil(paquet, executable, nom_noeud, config)` : arguments `robot_name`, `pilote` (défaut `materiel`), `config` ; UN `PushRosNamespace` absolu ; jamais `use_sim_time` |
 | `essais.py` | `Enregistreur` (faux pilote qui note ses appels) ; `verifier_appareil(dossier)` : la liste des gestes restants (9 causes, docstring du module) |
 
@@ -44,10 +44,14 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    (défauts sûrs), `machines/sono/sono.yaml` (câblage de CETTE machine, lu aussi par la sim),
    `test_reglages.py` (fichier chargé = dictionnaire gravé ; bornes refusées).
 4. **G4 — logique** : `logique.py` PUR (stdlib, horloge en argument, pilotes injectés —
-   `essais.Enregistreur` pour les tests) ; `etat(t_ms)` rend `(organes, refus)` construits par
+   `essais.Enregistreur` pour les tests), construite par le nœud avec `(app.pilote, app.config)` ;
+   si la logique a besoin d'autre chose que les réglages (la sono : le manifeste des audios),
+   `reglages.charger` le joint à la configuration (`sono_core.reglages.charger_config`) ; `etat(t_ms)` rend `(organes, refus)` construits par
    `theatre_contrats.appareils.organe_*` / `refus` ; `test_logique.py` gravé, bornes à leur limite.
-5. **G5 — pilotes** : `pilotes/base.py` (un `Protocol` par famille), `sim.py` (mémoire),
-   `materiel.py` (libs importées à l'appel ; matériel absent = `absent`, jamais d'exception) ;
+5. **G5 — pilotes** : `pilotes/base.py` (un `Protocol` par FAMILLE de matériel, et `Pilotes`,
+   une `Familles` qui en porte une par attribut), `sim.py` (mémoire), `materiel.py` (libs importées
+   à l'appel ; matériel absent = `absent`, jamais d'exception) ; chaque `fabrique(config)` reçoit
+   la configuration lue par le nœud et prépare ses familles (`pilotes.preparer(config)`) ;
    `test_pilotes.py` (faux exécutable en tête du PATH pour la commande exacte).
 6. **G6 — nœud, launch** : `noeud.py` mince — un `app.abonner(...)` par ordre, **aucun `if`**
    (hors `__main__`) ; `launch/sono.launch.py` tient en `groupe_appareil(...)` ;

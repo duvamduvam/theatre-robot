@@ -26,7 +26,7 @@ class Horloge:
 
 
 def test_fabrique_sim_composite():
-    p = sim.fabrique()
+    p = sim.fabrique((REGLAGES, {}))
     assert isinstance(p, base.Pilotes)
     assert (type(p.audio).__name__, type(p.relais).__name__) == ("AudioSim", "RelaisSim")
     assert p.audio.sante() == "ok" and p.relais.sante() == "ok"
@@ -34,8 +34,8 @@ def test_fabrique_sim_composite():
 
 def test_sim_fin_de_lecture_a_la_duree_du_manifeste():
     h = Horloge()
-    p = sim.fabrique(h)
-    p.preparer(REGLAGES, {"bugs-joues/begaiement.wav": 2160, "x.mp3": None})
+    # Bilan L3d : la fabrique reçoit la configuration (réglages, manifeste) et prépare les familles.
+    p = sim.fabrique((REGLAGES, {"bugs-joues/begaiement.wav": 2160, "x.mp3": None}), h)
     assert p.audio.disponible("nimporte/quoi.wav") is True
     h.t = 1000
     p.audio.jouer("bugs-joues/begaiement.wav")
@@ -47,8 +47,7 @@ def test_sim_fin_de_lecture_a_la_duree_du_manifeste():
 
 def test_sim_duree_inconnue_jusqu_a_l_arret():
     h = Horloge()
-    p = sim.fabrique(h)
-    p.preparer(REGLAGES, {"x.mp3": None})
+    p = sim.fabrique((REGLAGES, {"x.mp3": None}), h)
     p.audio.jouer("x.mp3")
     h.t = 10 ** 9
     assert p.audio.en_cours() is True
@@ -57,8 +56,7 @@ def test_sim_duree_inconnue_jusqu_a_l_arret():
 
 
 def test_sim_relais_en_memoire():
-    p = sim.fabrique()
-    p.preparer(REGLAGES, {})
+    p = sim.fabrique((REGLAGES, {}))
     p.relais.ecrire(0, True)
     p.relais.ecrire(3, False)
     assert p.relais.canaux == {0: True, 3: False}
@@ -238,5 +236,8 @@ def test_pcf8574_ecriture_en_echec_erreur():
 
 
 def test_fabrique_materiel_s_importe_sur_le_pc():
-    p = materiel.fabrique()
+    p = materiel.fabrique((REGLAGES, {}))
     assert (type(p.audio).__name__, type(p.relais).__name__) == ("AudioMateriel", "RelaisMateriel")
+    # Bilan L3d : préparé par la fabrique avec la configuration reçue ; PCF8574 introuvable sur le PC.
+    assert p.audio.audios_dir == "/a" and p.relais.actif_haut == {0: True, 3: False}
+    assert p.relais.sante() == "absent"

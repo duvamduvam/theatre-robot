@@ -60,5 +60,8 @@ class RelaisSim:
         return OK
 
 
-def fabrique(horloge=horloge_ms):
-    return Pilotes(AudioSim(horloge), RelaisSim())
+def fabrique(config, horloge=horloge_ms):
+    """`config` = (réglages, manifeste), lue par theatre_gabarit.noeud avant le pilote."""
+    pilotes = Pilotes(AudioSim(horloge), RelaisSim())
+    pilotes.preparer(*config)
+    return pilotes
