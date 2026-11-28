@@ -17,7 +17,7 @@ SIM = Path(__file__).resolve().parents[4] / "machines" / "sim"
 sys.path.insert(0, str(SIM))
 
 from fumee import __main__ as programme  # noqa: E402
-from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport  # noqa: E402
+from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport, statut  # noqa: E402
 from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 
 fp = rapport.fp
@@ -54,6 +54,9 @@ class Faux:
         self.comptes = comptes or {}        # script -> liste de (texte, rc), une par lancement
         self.etiquettes = etiquettes or {}  # image -> étiquette didier.empreinte
         self.sha = sha
+        # F2 (28/11) : branche du checkout, sha de origin/main, fichiers touchés (git diff), origin.
+        self.branche, self.sha_main, self.touches = "main", None, []
+        self.origine = "git@github.com:proprio/theatre-robot.git"
 
     def sortie(self, cmd, entree=None, cwd=None, env=None, delai=None):
         self.cmds.append(list(cmd))
@@ -64,6 +67,17 @@ class Faux:
             if "FAUX_PPC_ETAT" not in self.env:
                 return 127, "powerprofilesctl absent (faux système)"
             return Systeme(self.env).sortie(cmd)
+        if cmd[0] == "gh":
+            # Le faux gh de la fixture `gh`, en tête du PATH ; sans elle : absent (jamais le vrai).
+            if "FAUX_GH_APPELS" not in self.env:
+                return 127, "gh absent (faux système)"
+            return Systeme(self.env).sortie(cmd)
+        if cmd[:1] == ["git"] and "diff" in cmd and "--name-only" in cmd:
+            return 0, "".join(f + "\n" for f in self.touches)
+        if cmd[:1] == ["git"] and "get-url" in cmd:
+            return 0, self.origine + "\n"
+        if cmd[:1] == ["git"] and "origin/main^{commit}" in cmd:
+            return 0, (self.sha_main or self.sha) + "\n"
         if cmd[:2] == ["docker", "compose"]:
             if " up " in j + " ":
                 self.sim_up = True
@@ -86,7 +100,7 @@ class Faux:
         if "corps_sur_bringup.py" in j:
             return 0, "CORPS_SUR_BRINGUP arme rearmements=0 ok etat={}\n"
         if cmd[:1] == ["git"] and "rev-parse" in cmd:
-            return 0, ("main" if "--abbrev-ref" in cmd else self.sha) + "\n"
+            return 0, (self.branche if "--abbrev-ref" in cmd else self.sha) + "\n"
         return 0, ""
 
     def lancer(self, cmd, journal):
@@ -1176,3 +1190,280 @@ def test_unite_de_nuit_installee_lance_le_programme_et_n_eteint_jamais(tmp_path)
     assert not [l for l in actives if re.search(r"fumee\.sh|poweroff|suspend|dodo|@SIM@", l)]
     assert (tmp_path / "appels").read_text().splitlines()[:2] == [
         "--user daemon-reload", "--user enable --now didier-fumee.timer"]
+
+
+# --- 13. Fin de F2 (29/11) : choix par chemins, référence, page, statut, file d'attente ----------
+# Décision : une fumée partielle est TOUJOURS un essai ; seule une fumée COMPLÈTE de origin/main fait
+# référence (spec F1 §2). Le statut `fumee-locale` est public : verdict, comptes, durée, rien d'autre.
+
+def test_choix_par_chemins_du_plan_actuel_grave():
+    neutres, tout = plans.selection()
+    cas = [
+        (["docs/chantiers.md", "README.md"], []),                                # neutres : aucune épreuve
+        (["packages/didier_jeu/lubie.py", "docs/a.md"], ["a1", "objets"]),
+        (["machines/sim/validate-objets.sh"], ["objets"]),                       # le script, pas « machines/ »
+        (["packages/didier_web/app.py"], ["edition", "sono", "audio"]),
+        (["machines/sim/fumee/plan.py"], None),                                  # le banc : tout le plan
+        (["machines/sim/docker-compose.yml", "docs/a.md"], None),
+        (["deploy/hosts"], None),                                                # hors du plan : tout
+        (["packages/didier_jeu/a.py", "packages/nouveau/b.py"], None),
+        ([], None),                                                              # rien touché : tout
+    ]
+    for fichiers, attendu in cas:
+        assert plans.par_chemins(PLAN, fichiers, neutres, tout)[0] == attendu, fichiers
+
+
+def test_choix_par_chemins_notes_gravees():
+    neutres, tout = plans.selection()
+    assert plans.par_chemins(PLAN, ["deploy/hosts"], neutres, tout)[1] == "chemin hors du plan (deploy/hosts) : tout le plan"
+    assert plans.par_chemins(PLAN, ["machines/sim/fumee/plan.py"], neutres, tout)[1] == \
+        "banc touché (machines/sim/fumee/plan.py) : tout le plan"
+    assert plans.par_chemins(PLAN, ["packages/didier_jeu/a.py"], neutres, tout)[1] == \
+        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : a1, objets"
+
+
+def test_selection_sans_table_ni_neutres_ni_tout_et_table_invalide_refusee(tmp_path):
+    (tmp_path / "ancien.toml").write_text(PETIT_PLAN)
+    assert plans.selection(tmp_path / "ancien.toml") == ((), ())
+    assert plans.par_chemins(PLAN, ["docs/a.md"], *plans.selection(tmp_path / "ancien.toml"))[0] is None
+    (tmp_path / "faux.toml").write_text(PETIT_PLAN + '\n[selection]\nneutres = "docs/"\n')
+    with pytest.raises(plans.PlanInvalide, match=r"\[selection\] : neutres et tout"):
+        plans.selection(tmp_path / "faux.toml")
+
+
+CHEMINS_PETIT = {"namespace": '["packages/didier_bringup/", "packages/didier_core/", "machines/robot/"]',
+                 "catalogue": '["packages/theatre_contrats/", "data/"]',
+                 "edition": '["packages/didier_web/", "packages/didier_core/", "data/"]',
+                 "machines": '["machines/"]', "audio": '["packages/didier_web/"]'}
+
+
+@pytest.fixture
+def branche(banc):
+    """main() sur une BRANCHE (sha ≠ origin/main), plan réduit avec chemins et [selection]."""
+    sy, tmp_path = banc
+    texte = PETIT_PLAN
+    for i, chemins in CHEMINS_PETIT.items():
+        texte = texte.replace('id = "{}"\n'.format(i), 'id = "{}"\nchemins = {}\n'.format(i, chemins))
+    (tmp_path / "plan.toml").write_text(texte + '[selection]\nneutres = ["docs/"]\ntout = ["machines/sim/"]\n')
+    sy.sha_main = "a" * 40
+    return sy, tmp_path
+
+
+def _resultat(tmp_path):
+    return json.loads(next((tmp_path / "brut").glob("*/resultat.json")).read_text())
+
+
+def test_branche_ne_joue_que_ses_chemins_et_reste_un_essai(branche):
+    sy, tmp_path = branche
+    sy.touches = ["packages/didier_web/app.py", "docs/chantiers.md"]
+    assert programme.main(["--rev", "f2-fin"], sy=sy) == 0
+    assert sy.lances == ["validate-data-edit.sh", "validate-audio.sh"]
+    diff = next(c for c in sy.cmds if "diff" in c)
+    assert diff == ["git", "-C", str(tmp_path / "depot"), "diff", "--name-only", "--no-renames", "origin/main..." + sy.sha]
+    res = _resultat(tmp_path)
+    assert res["essai"] is True
+    assert "choix par chemins (2 fichier(s) touché(s) depuis origin/main) : edition, audio" in res["notes"]
+    assert fp.dernier_vert(fp.lire_resultats(tmp_path / "pages")) is None
+
+
+@pytest.mark.parametrize("touches, note", [
+    (["deploy/hosts"], "chemin hors du plan (deploy/hosts) : tout le plan"),
+    (["machines/sim/docker-compose.yml"], "banc touché (machines/sim/docker-compose.yml) : tout le plan"),
+])
+def test_branche_chemin_inconnu_ou_banc_touche_joue_tout_le_plan(branche, touches, note):
+    sy, tmp_path = branche
+    sy.touches = touches
+    assert programme.main(["--rev", "f2-fin"], sy=sy) == 0
+    assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
+                         "validate-machines.sh", "validate-audio.sh"]
+    res = _resultat(tmp_path)
+    assert note in res["notes"]
+    assert res["essai"] is True                          # complète, mais pas origin/main
+    assert "révision hors origin/main : marquée essai, jamais référence" in res["notes"]
+
+
+def test_branche_qui_ne_touche_que_des_neutres_refusee_sans_sim(branche, capsys):
+    sy, _ = branche
+    sy.touches = ["docs/chantiers.md"]
+    assert programme.main(["--rev", "f2-fin"], sy=sy) == 2
+    assert "aucune épreuve concernée : la branche ne touche que des chemins neutres ; --tout pour tout jouer" \
+        in capsys.readouterr().err
+    assert sy.ups() == [] and sy.lances == []
+
+
+def test_branche_tout_joue_tout_sans_diff_et_reste_un_essai(branche):
+    sy, tmp_path = branche
+    sy.touches = ["docs/chantiers.md"]
+    assert programme.main(["--rev", "f2-fin", "--tout"], sy=sy) == 0
+    assert len(sy.lances) == 5 and not [c for c in sy.cmds if "diff" in c]
+    assert _resultat(tmp_path)["essai"] is True
+
+
+def test_fumee_complete_de_origin_main_fait_reference(banc):
+    sy, tmp_path = banc
+    assert programme.main([], sy=sy) == 0
+    assert not [c for c in sy.cmds if "diff" in c]       # origin/main : jamais de choix par chemins
+    assert _resultat(tmp_path)["essai"] is False
+    assert fp.dernier_vert(fp.lire_resultats(tmp_path / "pages"))["sha"] == "c0ffee0"
+    assert list((tmp_path / "etat" / "file").iterdir()) == []   # son ticket de file retiré, verrou rendu
+
+
+@pytest.mark.parametrize("branche_depot, dans_le_depot", [("etude-visage", False), ("HEAD", False), ("main", True)])
+def test_page_jamais_dans_docs_fumee_d_un_checkout_hors_main(banc, monkeypatch, branche_depot, dans_le_depot):
+    # 28/11 : la fumée de nuit avait écrit ses pages dans docs/fumee du checkout de David, sur
+    # etude-visage. Une référence n'écrit dans docs/fumee que si ce checkout est sur la branche main.
+    sy, tmp_path = banc
+    del sy.env["FUMEE_SORTIE"]
+    sy.branche = branche_depot
+    monkeypatch.setenv("HOME", str(tmp_path / "maison"))
+    assert programme.main([], sy=sy) == 0
+    assert (tmp_path / "depot" / "docs" / "fumee").exists() is dans_le_depot
+    assert bool(list((tmp_path / "maison" / "tmp" / "didier" / "fumee-essais").glob("*.html"))) is not dans_le_depot
+
+
+# Le faux gh : en tête du PATH, il note ses arguments (un par ligne, appel séparé par « -- ») et
+# rend le code lu dans FAUX_GH_RC (0 par défaut). Jamais le vrai gh.
+@pytest.fixture
+def gh(branche):
+    sy, tmp_path = branche
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "gh").write_text('#!/bin/sh\nfor a in "$@"; do echo "$a"; done >>"$FAUX_GH_APPELS"\n'
+                             'echo -- >>"$FAUX_GH_APPELS"\nexit "$(cat "$FAUX_GH_RC" 2>/dev/null || echo 0)"\n')
+    (bin_ / "gh").chmod(0o755)
+    sy.env.update(PATH="{}:/usr/bin:/bin".format(bin_), FAUX_GH_APPELS=str(tmp_path / "gh-appels"),
+                  FAUX_GH_RC=str(tmp_path / "gh-rc"))
+    sy.touches = ["packages/didier_web/app.py"]
+    return sy, tmp_path
+
+
+def _appels_gh(tmp_path):
+    f = tmp_path / "gh-appels"
+    return [a.strip("\n").split("\n") for a in f.read_text().split("--\n") if a] if f.exists() else []
+
+
+def test_statut_pose_sur_le_sha_de_la_branche_verdict_comptes_duree_seulement(gh):
+    sy, tmp_path = gh
+    assert programme.main(["--rev", "f2-fin"], sy=sy) == 0
+    assert _appels_gh(tmp_path) == [[
+        "api", "--silent", "-X", "POST", "repos/proprio/theatre-robot/statuses/" + sy.sha,
+        "-f", "state=success", "-f", "context=fumee-locale",
+        "-f", "description=vert : 5 vertes, 0 rouges, 0 invalides, 0 non lancées (5 sur 8 du plan), 0 min"]]
+    assert not (tmp_path / "etat" / "statuts").exists()
+
+
+def test_statut_hors_ligne_mis_en_file_puis_envoye_au_passage_en_ligne(gh):
+    sy, tmp_path = gh
+    sy.en_ligne = False
+    programme.main(["--rev", "f2-fin"], sy=sy)
+    assert _appels_gh(tmp_path) == []
+    enfile = json.loads((tmp_path / "etat" / "statuts" / (sy.sha + ".json")).read_text())
+    assert set(enfile) == {"depot", "sha", "state", "context", "description", "essais"}
+    assert (enfile["state"], enfile["context"], enfile["essais"]) == ("error", "fumee-locale", 0)  # image absente hors ligne
+    assert str(tmp_path) not in json.dumps(enfile) and "/home" not in json.dumps(enfile)
+    sy.en_ligne, sy.sha_main = True, None                # passage suivant, en ligne, sur origin/main
+    assert programme.main([], sy=sy) == 0
+    assert [a[4] for a in _appels_gh(tmp_path)] == ["repos/proprio/theatre-robot/statuses/" + sy.sha]
+    assert not list((tmp_path / "etat" / "statuts").glob("*.json"))
+    assert "statut fumee-locale en file envoyé sur c0ffee0 (error)" in _journal(tmp_path)
+
+
+def test_statut_en_echec_en_ligne_garde_puis_abandonne_au_dixieme(gh):
+    sy, tmp_path = gh
+    (tmp_path / "gh-rc").write_text("1\n")
+    programme.main(["--rev", "f2-fin"], sy=sy)
+    f = tmp_path / "etat" / "statuts" / (sy.sha + ".json")
+    assert json.loads(f.read_text())["essais"] == 1
+    f.write_text(json.dumps({**json.loads(f.read_text()), "essais": 9}))
+    assert statut.envoyer_file(sy, tmp_path / "etat", bancs.journal) == 0
+    assert not f.exists()
+    assert "statut fumee-locale sur c0ffee0 abandonné après 10 envois en échec" in _journal(tmp_path)
+
+
+@pytest.mark.parametrize("options, env", [([], {}),                                 # origin/main
+                                          (["--rev", "f2-fin"], {"GITHUB_ACTIONS": "true"}),
+                                          (["--rev", "f2-fin"], {"FUMEE_STATUT": "0"})])
+def test_aucun_statut_sur_origin_main_ni_sur_github_ni_coupe(gh, options, env):
+    sy, tmp_path = gh
+    if not options:
+        sy.sha_main = None
+    sy.env.update(env)
+    programme.main(options, sy=sy)
+    assert _appels_gh(tmp_path) == [] and not (tmp_path / "etat" / "statuts").exists()
+
+
+@pytest.mark.parametrize("url, attendu", [("git@github.com:proprio/theatre-robot.git", "proprio/theatre-robot"),
+                                          ("https://github.com/proprio/theatre-robot", "proprio/theatre-robot"),
+                                          ("https://github.com/proprio/theatre-robot.git/", "proprio/theatre-robot"),
+                                          ("https://gitlab.com/proprio/theatre-robot.git", None)])
+def test_depot_github_lu_dans_origin(url, attendu):
+    sy = Faux()
+    sy.origine = url
+    assert statut.depot_github(sy, Path("/x")) == attendu
+
+
+@pytest.mark.parametrize("secondes, texte", [(None, "0 min"), (59, "0 min"), (1380, "23 min"), (3900, "1 h 05")])
+def test_duree_du_statut(secondes, texte):
+    assert statut.duree(secondes) == texte
+
+
+def test_file_attend_son_tour_puis_prend_le_verrou(tmp_path):
+    tenu = bancs.prendre_flock(tmp_path, 0)
+    dits, tours = [], []
+
+    def dormir(s):
+        tours.append(s)
+        if len(tours) == 3:
+            os.close(tenu)                               # la fumée en cours finit
+    fd = bancs.prendre_flock(tmp_path, 60, dormir=dormir, dire=dits.append)
+    os.close(fd)
+    assert len(tours) == 3
+    assert dits == ["en attente de son tour : une autre fumée tourne ; jusqu'à 1 min"]   # dit une fois
+    assert list((tmp_path / "file").iterdir()) == []     # ticket retiré
+
+
+def test_file_premier_arrive_premier_servi(tmp_path):
+    (tmp_path / "file").mkdir()
+    devant = tmp_path / "file" / "{:020d}-{}".format(1, os.getpid())   # plus ancien, vivant
+    devant.touch()
+    tours = []
+
+    def dormir(s):
+        tours.append(s)
+        if len(tours) == 2:
+            devant.unlink()                              # son tour est passé
+    os.close(bancs.prendre_flock(tmp_path, 60, dormir=dormir))   # flock LIBRE : il attend quand même
+    assert len(tours) == 2
+
+
+def test_minuterie_ne_passe_pas_devant_une_fumee_qui_attend(tmp_path):
+    (tmp_path / "file").mkdir()
+    (tmp_path / "file" / "{:020d}-{}".format(1, os.getpid())).touch()
+    with pytest.raises(bancs.Refus, match=r"tient le verrou \(.*/verrou\), 1 attendent leur tour"):
+        bancs.prendre_flock(tmp_path, 0)
+
+
+def test_ticket_d_une_fumee_morte_ignore_et_retire(tmp_path):
+    mort = subprocess.Popen(["true"])
+    mort.wait()
+    (tmp_path / "file").mkdir()
+    (tmp_path / "file" / "{:020d}-{}".format(1, mort.pid)).touch()
+    os.close(bancs.prendre_flock(tmp_path, 0))
+    assert list((tmp_path / "file").iterdir()) == []
+
+
+def test_file_refus_au_bout_de_l_attente(tmp_path):
+    tenu = bancs.prendre_flock(tmp_path, 0)
+    import time as _t
+    with pytest.raises(bancs.Refus, match=r"^une autre fumée tient le verrou \(.*/verrou\)$"):
+        bancs.prendre_flock(tmp_path, 0.05, dormir=lambda s: _t.sleep(0.01))
+    os.close(tenu)
+    assert list((tmp_path / "file").iterdir()) == []
+
+
+def test_main_attend_six_heures_par_defaut_la_minuterie_jamais(banc, monkeypatch):
+    sy, _ = banc
+    vus, vrai = [], bancs.prendre_flock
+    monkeypatch.setattr(bancs, "prendre_flock", lambda etat, attente, **k: vus.append(attente) or vrai(etat, 0))
+    programme.main(["--epreuves", "edition"], sy=sy)
+    assert vus == [21600]

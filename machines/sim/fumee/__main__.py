@@ -7,6 +7,10 @@
 Codes : 0 vert (ou reporté, ou pas due) ; 1 rouge ; 2 refus ; 3 invalide. Spec :
 docs/spec-F1-programme-fumee.md ; mode d'emploi : docs/operations.md, « Fumée automatique ».
 --minuterie (F2, 28/11) : la fumée de nuit de didier-fumee.service, sur origin/main seulement.
+F2 (28/11) : une branche sans --tout ni sélection ne joue que les épreuves de ses chemins touchés ;
+seule une fumée COMPLÈTE de origin/main fait référence (tout le reste est un essai) ; statut
+`fumee-locale` posé sur le sha d'une branche (fumee/statut.py) ; une fumée demandée pendant qu'une
+autre tourne attend son tour ; page hors de docs/fumee si le checkout n'est pas sur main.
 « Et dodo » (extinction) reste dans fumee.sh : ce programme n'éteint JAMAIS le PC.
 """
 import argparse
@@ -18,7 +22,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from . import banc, minuterie, plan as plans, rapport
+from . import banc, minuterie, plan as plans, rapport, statut
 from .banc import Refus, Systeme
 from .epreuve import Contexte, derouler
 from .gardiens import RTF_MIN
@@ -36,7 +40,9 @@ def options(argv):
     choix.add_argument("--famille", choices=plans.FAMILLES,
                        help="les épreuves de cette famille du plan, SANS la sonde rtf (ni exigée ni bloquante) "
                             "+ image, demarrage ; runner GitHub (F2)")
-    choix.add_argument("--tout", action="store_true", help="tout le plan (défaut)")
+    choix.add_argument("--tout", action="store_true",
+                       help="tout le plan (défaut sur origin/main ; une branche, sans cette option, ne joue "
+                            "que les épreuves de ses chemins touchés, F2)")
     choix.add_argument("--reprendre", action="store_true",
                        help="reprend la dernière fumée de CETTE révision : vertes gardées, le reste rejoué")
     p.add_argument("--hors-ligne", action="store_true", help="aussi détecté seul (DNS de github.com)")
@@ -57,14 +63,11 @@ def options(argv):
 
 def main(argv=None, sy=None) -> int:
     o, sy = options(argv), sy or Systeme()
-    env, maintenant = sy.env, datetime.now().astimezone()
+    env = sy.env
     depot = Path(env.get("FUMEE_DEPOT", DEPOT_DEFAUT))
-    # 26/11 (1re vraie fumée F1) : un ESSAI (ou une sélection d'épreuves) avait écrit sa page et
-    # son historique dans docs/fumee du checkout de David. Ses pages vont désormais hors du dépôt ;
-    # seule une fumée de référence écrit dans docs/fumee (et seule elle peut y être commitée).
-    essai = o.essai or bool(o.epreuves or o.famille)
-    sortie_defaut = (Path.home() / "tmp/didier/fumee-essais") if essai else depot / "docs" / "fumee"
-    sortie = Path(env.get("FUMEE_SORTIE", sortie_defaut))
+    # F2 (28/11) : une branche sans --tout ni sélection ne joue que ce que ses chemins touchent.
+    par_chemins = not (o.epreuves or o.famille or o.tout or o.reprendre or o.minuterie) and \
+        o.rev not in ("origin/main", "main")
     etat = Path(env.get("FUMEE_ETAT", Path.home() / ".local/state/didier-fumee"))
     brut = Path(env.get("FUMEE_BRUT", Path.home() / "tmp/didier/fumee-brut"))
     arbre = Path(env.get("FUMEE_ARBRE", Path.home() / "tmp/didier/fumee-arbre"))
@@ -80,13 +83,20 @@ def main(argv=None, sy=None) -> int:
         le_plan = plans.lire()
         choisis = _choisir(le_plan, o)
         chaud_c, frais_c = plans.profil()
-        verrou = banc.prendre_flock(etat, 0 if o.minuterie else float(env.get("FUMEE_VERROU_ATTENTE", "60")))
+        # F2 (28/11) : une fumée demandée pendant qu'une autre tourne attend son tour (file, banc.py).
+        verrou = banc.prendre_flock(etat, 0 if o.minuterie else float(env.get("FUMEE_VERROU_ATTENTE", banc.ATTENTE_FILE_S)),
+                                    dire=lambda texte: (print("fumée : " + texte, file=sys.stderr, flush=True),
+                                                        banc.journal(etat, texte)))
     except plans.PlanInvalide as erreur:
         print("fumée : " + str(erreur), file=sys.stderr)
         return 2
     except Refus as refus:
         return 0 if o.minuterie else _refus(etat, refus)
+    maintenant = datetime.now().astimezone()   # APRÈS l'attente du tour : durée et id de CETTE fumée
     hors_ligne = o.hors_ligne or not sy.joignable("github.com")
+    statut_actif = env.get("FUMEE_STATUT", "1") == "1" and env.get("GITHUB_ACTIONS") != "true"
+    if statut_actif and not hors_ligne:   # statuts mis en file hors ligne : envoyés au prochain passage en ligne
+        statut.envoyer_file(sy, etat, banc.journal)
     raison = "lancée à la main" + (" (hors ligne)" if hors_ligne else "")
     rappel = None   # (depuis, raison) si la fumée due depuis plus de 2 jours doit être rappelée
     if o.minuterie:
@@ -94,7 +104,8 @@ def main(argv=None, sy=None) -> int:
         # lisait la branche main locale du checkout de David, jamais mise à jour hors de main.
         if not hors_ligne:
             sy.sortie(["git", "-C", str(depot), "fetch", "-q", "origin"])
-        rc, ligne = sy.sortie(["python3", str(ICI / "fumee_page.py"), "due", "--sortie", str(sortie),
+        rc, ligne = sy.sortie(["python3", str(ICI / "fumee_page.py"), "due", "--sortie",
+                               str(_sortie(sy, depot, essai=False)),
                                "--depot", str(depot), "--ref", "origin/main"])
         etat_due, raison_due, depuis, rappel_du = (ligne.rstrip("\n").split("\t") + [""] * 4)[:4]
         if rc != 0:   # pas due (1), bloquée (1, rouge confirmé sur ce code : rien, sauf le rappel), erreur
@@ -124,6 +135,8 @@ def main(argv=None, sy=None) -> int:
                 choisis = _choisir(le_plan, o)
             except plans.PlanInvalide as erreur:
                 raise Refus("plan de la révision testée : {}".format(erreur)) from None
+        if par_chemins:
+            choisis = _par_chemins(sy, depot, sha, le_plan, plan_rev if plan_rev.is_file() else None, notes)
         gardees, reprise = {}, None
         if o.reprendre:
             reprise = rapport.a_reprendre(brut, sha)
@@ -168,18 +181,27 @@ def main(argv=None, sy=None) -> int:
         if partielle:   # une sélection ne dit rien du reste : jamais la « dernière verte »
             f.notes.append("fumée partielle ({}) : marquée essai, jamais référence".format(
                 ", ".join(r["id"] for r in resultats if r["id"] not in plans.SOCLE)))
+        # F2 (28/11) : seule une fumée COMPLÈTE de origin/main fait référence ; une branche, même
+        # complète, est un essai (spec F1 §2). origin/main tel que connu du dépôt (fetch fait en ligne).
+        de_main = sy.sortie(["git", "-C", str(depot), "rev-parse", "--verify", "-q", "origin/main^{commit}"])[1].strip() == sha
+        if not de_main and not partielle:
+            f.notes.append("révision hors origin/main : marquée essai, jamais référence")
         meta = {"sha": sha[:7], "sha_complet": sha, "sale": False, "branche": branche,
                 "mode": "minuterie" if o.minuterie else "force", "raison": raison,
                 "debut": maintenant.isoformat(timespec="seconds"),
                 "fin": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "duree_s": int((datetime.now().astimezone() - maintenant).total_seconds()), "rtf": f.rtf,
                 "rtf_min": rtf_min, "charge_1min": charge, "nb_coeurs": os.cpu_count(),
-                "essai": o.essai or partielle or env.get("FUMEE_ESSAI") == "1" or rtf_min != RTF_MIN,
+                "essai": o.essai or partielle or not de_main or env.get("FUMEE_ESSAI") == "1" or rtf_min != RTF_MIN,
                 "image_reconstruite": f.image_reconstruite, "coeurs_reserves": f.coeurs or "aucun",
                 "programme": "fumee F1", "famille": o.famille, "hors_ligne": hors_ligne, "reprise_de": reprise and reprise["id"]}
+        sortie = _sortie(sy, depot, meta["essai"])
         res = rapport.finaliser(f, sortie, brut, meta, resultats)
-        quoi = (rapport.commiter(sy, depot, res) if env.get("FUMEE_COMMIT", "1") == "1" and sortie == sortie_defaut
-                else "page non commitée (FUMEE_COMMIT ou FUMEE_SORTIE)")
+        quoi = (rapport.commiter(sy, depot, res) if env.get("FUMEE_COMMIT", "1") == "1" and sortie == depot / "docs" / "fumee"
+                else "page non commitée (essai, FUMEE_COMMIT, FUMEE_SORTIE ou checkout hors main)")
+        depot_gh = statut.depot_github(sy, depot) if statut_actif and not de_main and not o.minuterie else None
+        if depot_gh:
+            quoi += " ; " + statut.poser(sy, etat, depot_gh, res, len(le_plan), hors_ligne)
         banc.journal(etat, "fin fumée {} : {}, page {}, {}".format(ident, res["verdict"], res["page"], quoi))
         print("[fumée] {} — page {}/{}, brut {} ; {}".format(res["verdict"], sortie, res["page"], jdir, quoi))
         if o.minuterie:
@@ -205,6 +227,38 @@ def main(argv=None, sy=None) -> int:
         banc.liberer_verrou_sim(occupee, contenu_verrou)
         shutil.rmtree(tmp, ignore_errors=True)
         os.close(verrou)
+
+
+def _sortie(sy, depot: Path, essai: bool) -> Path:
+    """Où vont page et historique. 26/11 : un essai avait écrit dans docs/fumee du checkout de David ;
+    28/11 : une fumée de nuit aussi, ce checkout étant sur une autre branche que main. docs/fumee
+    seulement pour une référence ET un checkout sur la branche main ; sinon ~/tmp/didier/fumee-essais.
+    FUMEE_SORTIE l'emporte (runner GitHub, tests)."""
+    if sy.env.get("FUMEE_SORTIE"):
+        return Path(sy.env["FUMEE_SORTIE"])
+    if not essai and sy.sortie(["git", "-C", str(depot), "rev-parse", "--abbrev-ref", "HEAD"])[1].strip() == "main":
+        return depot / "docs" / "fumee"
+    return Path.home() / "tmp/didier/fumee-essais"
+
+
+def _par_chemins(sy, depot: Path, sha: str, le_plan: list, plan_rev, notes: list) -> list:
+    """F2 (28/11) : les épreuves que demandent les fichiers touchés depuis origin/main (plan.par_chemins) ;
+    un diff illisible, un fichier inconnu ou le banc touché : tout le plan. Rien à jouer : refus."""
+    rc, texte = sy.sortie(["git", "-C", str(depot), "diff", "--name-only", "--no-renames", "origin/main..." + sha])
+    if rc != 0:
+        notes.append("chemins touchés illisibles (git diff en échec) : tout le plan")
+        return list(le_plan)
+    try:
+        neutres, tout = plans.selection(plan_rev)
+    except plans.PlanInvalide as erreur:
+        raise Refus("plan de la révision testée : {}".format(erreur)) from None
+    ids, note = plans.par_chemins(le_plan, texte.splitlines(), neutres, tout)
+    notes.append(note)
+    if ids is None:
+        return list(le_plan)
+    if not ids:
+        raise Refus("aucune épreuve concernée : la branche ne touche que des chemins neutres ; --tout pour tout jouer")
+    return plans.choisir(le_plan, ids)
 
 
 def _choisir(le_plan, o) -> list:

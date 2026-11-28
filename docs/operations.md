@@ -1210,6 +1210,8 @@ seule, code dans `machines/sim/fumee/`, plan d'épreuves dans `machines/sim/fume
 
 ```bash
 cd machines/sim && python3 -m fumee                   # tout le plan, sur origin/main à jour
+python3 -m fumee --rev ma-branche                     # une branche : les épreuves de ses chemins touchés (F2), statut sur la PR
+python3 -m fumee --rev ma-branche --tout              # une branche, tout le plan (reste un essai)
 python3 -m fumee --rev ma-branche --epreuves a1       # une révision, une épreuve (+ image, demarrage, rtf)
 python3 -m fumee --rev ma-branche --famille logique   # la fumée du runner GitHub : SANS sonde rtf (F2)
 systemd-run --user -p KillMode=mixed --working-directory=$PWD python3 -u -m fumee --rev ma-branche   # détachée ; « systemctl --user stop » arrête aussi la sim
@@ -1232,7 +1234,8 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   rappel `notify-send` + ligne RAPPEL si elle est due depuis plus de 2 jours et reportée, ou bloquée
   (au plus toutes les 12 h, `dernier-rappel` commun) ; notification du verdict à la fin. **Ce qui
   change** : le checkout de David peut être sur n'importe quelle branche (l'arbre de la fumée porte
-  la révision) ; la page s'écrit dans son `docs/fumee` et n'est commitée que s'il est sur `main`.
+  la révision) ; la page s'écrit dans son `docs/fumee`, commitée, **seulement s'il est sur la
+  branche `main`** — sinon (F2, 29/11) sous `~/tmp/didier/fumee-essais/`, où « due ? » la relit.
   Rouge (1) et invalide (3) ne mettent pas l'unité en échec. Le programme n'éteint jamais le PC.
 
 - **Arbre de travail à lui** : `~/tmp/didier/fumee-arbre` (worktree git, `FUMEE_ARBRE`), remis
@@ -1258,6 +1261,27 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 - **Hors ligne** : pas de `git fetch` (la révision doit être locale), `conversation` « non lancée
   (hors ligne) », jamais rouge.
 - Une **sélection** (`--epreuves`, `--famille`) est marquée essai : elle ne devient jamais la référence.
+  **Règle (F2, 29/11) : une fumée partielle est toujours un essai ; seule une fumée complète de
+  `origin/main` (sha testé = `origin/main`) fait référence.** Une branche, même complète, est un essai.
+- **Choix par chemins touchés** (F2, 29/11) : `--rev <branche>` sans `--tout` ni sélection joue les
+  épreuves que demandent les fichiers de `git diff origin/main...<sha>` (`[selection]` et `chemins` de
+  `fumee/plan.toml`, spec §3 bis) : le script d'une épreuve → elle seule ; le banc (`machines/sim/`,
+  dockers, `didier_sim`) ou un chemin inconnu → **tout le plan** ; doc, consignes, CI → rien (que des
+  neutres : refus, code 2). Le choix est noté sur la page.
+- **Statut sur la PR** (F2, 29/11) : à la fin d'une fumée d'une révision autre que `origin/main`, statut
+  de commit `fumee-locale` sur son sha (`gh api`, compte `gh` du PC) : `success` / `failure` / `error`
+  et « `vert : 5 vertes, 0 rouges, 0 invalides, 0 non lancées (5 sur 16 du plan), 23 min` ». Public :
+  verdict, comptes, durée, **rien d'autre** (ni chemin, ni note, ni lien). Hors ligne ou en échec : en
+  file dans `~/.local/state/didier-fumee/statuts/`, envoyé au prochain passage en ligne (la minuterie
+  passe toutes les 30 min), abandonné au dixième échec en ligne. Jamais sur GitHub Actions ;
+  `FUMEE_STATUT=0` le coupe.
+- **File d'attente** (F2, 29/11) : une fumée lancée pendant qu'une autre tourne **attend son tour**
+  (ticket dans `~/.local/state/didier-fumee/file/`, premier arrivé premier servi, annoncé une fois),
+  jusqu'à 6 h (`FUMEE_VERROU_ATTENTE`, en secondes), puis refuse ; elle ne touche jamais la fumée en
+  cours. La minuterie n'attend pas et ne passe jamais devant une fumée en attente (« reporté »).
+- **Pages hors du dépôt** : un essai, ou toute fumée quand le dépôt (`FUMEE_DEPOT`, le checkout de
+  David par défaut) n'est pas sur la branche `main`, écrit sous `~/tmp/didier/fumee-essais/`, jamais
+  dans son `docs/fumee` (28/11 : des pages y étaient tombées sur `etude-visage`).
 - **`--famille logique`** (F2, 28/11) : les épreuves `famille = "logique"` du plan, précédées de
   `image` et `demarrage` seuls ; la sonde rtf n'est **ni jouée ni exigée** (`rtf` absent du
   résultat, note sur la page). Toute autre fumée garde la porte rtf intacte. Le plan refuse une
@@ -1397,7 +1421,7 @@ déjà performance, absent ou en échec, SIGTERM et SIGINT pendant le démarrage
   départ est le reste d'une fumée tuée (le flock est à nous) : retiré. Un agent qui lance SA
   fumée retire d'abord son propre verrou (la fumée posera le sien).
 - `fumee.sh` : à la main, déroule même si pas due. Le RTF reste juge (rouge si < 0,8). Si une
-  autre fumée tient le verrou, attend 60 s (`FUMEE_VERROU_ATTENTE`) puis **refuse en le disant**
+  autre fumée tient le verrou, attend 60 s (`FUMEE_VERROU_ATTENTE` ; le programme F1, lui, 6 h en file) puis **refuse en le disant**
   (code 2) — avant le 16/11 elle sortait muette en 0, et la seconde de deux fumées enchaînées ne
   faisait rien (verrou gardé ≤ 15 s par le `sleep` orphelin de la boucle des cœurs, corrigé).
 - `fumee.sh --et-dodo` : fumée forcée **puis `systemctl poweroff`** — à lancer en allant se

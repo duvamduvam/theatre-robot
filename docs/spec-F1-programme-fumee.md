@@ -38,7 +38,7 @@ python3 -m fumee [--rev <branche|sha|#PR>] [--epreuves a1,objets | --famille log
 | Option | Effet |
 |---|---|
 | `--rev` | révision testée (défaut : `origin/main` à jour). Mise en place dans l'arbre de travail du programme, `~/tmp/didier/fumee-arbre` (worktree git, recréé si absent, jamais le checkout de David) |
-| `--epreuves` / `--tout` | sous-ensemble (défaut `--tout` en F1 ; le choix par chemins touchés est F2) ; les dépendances du plan (`demarrage`, `rtf`) sont ajoutées seules |
+| `--epreuves` / `--tout` | sous-ensemble ; les dépendances du plan (`demarrage`, `rtf`) sont ajoutées seules. **F2 (29/11)** : sans `--tout` ni sélection, une révision autre que `origin/main` ne joue que les épreuves de ses **chemins touchés** (§3 bis) ; `--tout` force tout le plan. Sur `origin/main`, défaut = tout le plan |
 | `--famille` | (F2, 28/11) les épreuves du plan qui portent `famille = "<nom>"`, dans l'ordre du plan, précédées de `image` et `demarrage` **seuls** : `rtf` n'est ni joué ni exigé, aucune sonde avant les épreuves (`Contexte.rtf_exige` faux). Seule famille : `logique`. C'est la fumée du runner GitHub (`.github/workflows/fumee.yml`), où le RTF est sous le seuil. Famille sans épreuve dans le plan de la révision → refus |
 | `--hors-ligne` | aussi détecté seul (DNS de `github.com` injoignable) : aucune reconstruction d'image (absente du cache → `invalide : hors ligne`), `conversation` en `non_lance (hors ligne)`, pas de `git fetch` (la révision doit être locale) |
 | `--minuterie` | remplace `--si-due` : décide « due ? » avec les règles actuelles de `fumee_page.py due`, reporte sans page si le banc n'est pas sain. **F2 (28/11)** : lancé par `didier-fumee.service` ; tout le plan sur `origin/main` seulement ; « due ? » sur `origin/main` à jour (`--ref`) ; plages sans commit, rappel et notification de `fumee.sh` repris (`fumee/minuterie.py`) |
@@ -46,9 +46,16 @@ python3 -m fumee [--rev <branche|sha|#PR>] [--epreuves a1,objets | --famille log
 | `--reprendre` | (ajout du 25/11, demandé par David) relit le dernier `resultat.json` de la **même révision** (même sha complet) dans le brut, garde ses épreuves vertes et ne rejoue que les rouges, invalides et non lancées, plus leurs dépendances (`image`, `demarrage`, `rtf`, toujours rejouées) et les relances de sim nécessaires. Le résultat fusionne les deux passes dans l'ordre du plan, et la page note « reprise de la fumée `<id>` : N épreuves gardées ». Aucune fumée de ce sha → refus clair (« rien à reprendre pour ce sha », code 2) ; toutes vertes → refus aussi |
 
 Une sélection (`--epreuves`, `--famille`) est **marquée essai** : elle ne dit rien des épreuves non jouées,
-elle ne doit jamais devenir la « dernière verte » (sens le plus sûr, choisi en F1 ; F2 tranchera
-pour les fumées de lot). Une épreuve inconnue est refusée avant toute commande, avec la liste des
-ids valides. Une reprise qui couvre tout le plan n'est pas un essai.
+elle ne doit jamais devenir la « dernière verte ». Une épreuve inconnue est refusée avant toute
+commande, avec la liste des ids valides.
+
+**Tranché en F2 (29/11) : une fumée partielle est TOUJOURS un essai, jamais une référence ; seule
+une fumée complète de `origin/main` fait référence.** « Complète » : le résultat couvre tout le plan
+de la révision (une reprise qui le couvre l'est). « De `origin/main` » : le sha testé est celui de
+`origin/main` tel que le dépôt le connaît (`git fetch` fait en ligne). Une fumée de lot, choisie par
+chemins ou complète par `--tout` ou par repli, est donc un essai : page sous
+`~/tmp/didier/fumee-essais/`, jamais commitée, jamais « dernière verte » ; son verdict vit dans le
+statut `fumee-locale` de la PR (§6 bis).
 
 « Et dodo » (extinction) **reste dans `fumee.sh`** en F1 ; F3 tranchera.
 
@@ -72,7 +79,7 @@ bloque = []                   # épreuves rendues inutiles par un rouge de celle
 Champs : `id`, `type` (`script` par défaut ; `interne` pour `image`, `demarrage`, `rtf`, `parle`,
 codées dans le programme), `script`, `attendu`, `motif`, `delai_s`, `sim` (monde, régie,
 jeu, tête), `corps_sur_arme`, `facultative`, `chemins` (servira en F2, écrit dès F1), `bloque`,
-`famille` (F2, 28/11).
+`famille` (F2, 28/11). Table `[selection]` (F2, 29/11) : §3 bis.
 
 **Famille `logique` (F2, 28/11).** Une épreuve qui ne dépend ni de l'horloge simulée ni de la
 conduite : graphe ROS, contrats, catalogue, pont web, animations jouées en temps mural (la chaîne
@@ -84,6 +91,24 @@ pas, pour toutes les épreuves, celles de la famille comprises.
 Les **valeurs attendues** (aujourd'hui `ATTENDU_*` de `fumee.sh`) passent dans le plan avec
 leur commentaire ; un test grave que le plan et `fumee.sh` donnent les mêmes valeurs tant que
 les deux coexistent.
+
+**§3 bis. Choix par chemins touchés (F2, 29/11).** Fichiers touchés = `git diff --name-only
+--no-renames origin/main...<sha>` dans le dépôt. Pour chaque fichier, dans cet ordre (`plan.par_chemins`) :
+
+1. le script d'une épreuve (`machines/sim/<script>`) → cette épreuve seule ;
+2. couvert par `[selection] tout` (le banc lui-même : `machines/sim/`, dockers robot et vision,
+   `packages/didier_sim/`, conf de la télécommande) → **tout le plan** ;
+3. couvert par les `chemins` d'une épreuve **hors socle** → ces épreuves (« dossier/ » couvre tout
+   ce qu'il contient, sinon le fichier exact). Les chemins du socle (`demarrage` : `machines/`,
+   `packages/`) couvriraient tout : ils ne choisissent rien, le socle est toujours joué ;
+4. couvert par `[selection] neutres` (doc, consignes, CI GitHub) → rien ;
+5. sinon, chemin inconnu → **tout le plan** (repli).
+
+Aucun fichier touché, ou `git diff` en échec → tout le plan. Seulement des neutres → refus (code 2,
+« `--tout` pour tout jouer »). La page note le choix. Plan d'une révision sans `[selection]` : ni
+neutres ni `tout`, donc tout fichier hors des `chemins` fait jouer tout le plan. Les dépendances
+sont celles de `--epreuves` (le socle seul ; `corps_sur` n'est pas ajouté devant une épreuve à
+corps sûr armé).
 
 **Sim partagée.** Deux épreuves consécutives qui demandent la même `sim` partagent la même
 sim (comme `namespace` → `audio` aujourd'hui). Une `sim` différente arrête et relance la sim
@@ -133,12 +158,35 @@ reconstruit tout ». `FUMEE_BUILD_ARGS` (frontend « labs » sur GitHub) est con
 
 Domaine 43 revérifié dans chaque conteneur ; sim de quelqu'un d'autre (`didier-sim-*` déjà là)
 → refus, jamais tuée ; verrou `~/tmp/didier/sim-occupee` (pose, péremption 6 h, `--forcer-verrou`) ;
-flock contre deux fumées ; cœurs réservés (`coeurs_reserves.py`) ; profil d'énergie sur
+flock contre deux fumées — **file d'attente depuis F2 (29/11)** : une fumée lancée à la main qui
+trouve le verrou pris pose un ticket `<etat>/file/<ns>-<pid>`, l'annonce une fois (sortie et
+journal), et attend son tour, au plus `FUMEE_VERROU_ATTENTE` (défaut 6 h ; 60 s auparavant), sans
+toucher à la fumée en cours ; seul le plus ancien ticket vivant tente le verrou (premier arrivé,
+premier servi), un ticket de processus mort est retiré ; la minuterie n'attend pas et ne passe
+jamais devant un ticket (« reporté ») ; id et durée de la fumée comptent à partir du tour obtenu ; cœurs réservés (`coeurs_reserves.py`) ; profil d'énergie sur
 secteur, rendu à la fin — depuis le 28/11 réglage « auto » (`balanced`, `performance` à partir de
 78 °C, retour sous 70 °C, seuils `[profil]` du plan, `--profil` pour un profil fixe ou `aucun` ;
 `docs/operations.md`) ; X d'une session pour Gazebo ; journaux récoltés
 **avant** chaque arrêt de sim ; arbre de travail inchangé hors `docs/fumee` ; aucun commit
-ailleurs que `docs/fumee` (et seulement depuis le checkout de main, `FUMEE_COMMIT`).
+ailleurs que `docs/fumee` (et seulement depuis le checkout de main, `FUMEE_COMMIT`). **F2 (29/11)** :
+page et historique ne s'écrivent dans `docs/fumee` du dépôt (`FUMEE_DEPOT`) que pour une référence
+ET si ce checkout est sur la branche `main` ; sinon sous `~/tmp/didier/fumee-essais/` (le 28/11, la
+fumée de nuit avait écrit dans le checkout de David, sur `etude-visage`). La décision « due ? » de la
+minuterie lit le même dossier que celui où elle écrit. `FUMEE_SORTIE` l'emporte toujours.
+
+### 6 bis. Statut sur la PR (F2, 29/11)
+
+À la fin d'une fumée dont le sha n'est pas `origin/main` (pas la minuterie), le programme pose un
+statut de commit GitHub sur ce sha : `gh api -X POST repos/<propriétaire>/<dépôt>/statuses/<sha>`
+(dépôt lu dans l'URL de `origin`), contexte **`fumee-locale`**, état `success` / `failure` /
+`error` pour vert / rouge / invalide, description seule, sans lien :
+« `vert : 5 vertes, 0 rouges, 0 invalides, 0 non lancées (5 sur 16 du plan), 23 min` ». **Rien
+d'autre** : ni note de la page, ni chemin du poste, ni nom de machine (dépôt public). Hors ligne ou
+envoi en échec : le statut va dans `~/.local/state/didier-fumee/statuts/<sha>.json` (le plus récent
+d'un sha remplace le précédent) et part au prochain passage en ligne du programme, minuterie
+comprise (toutes les 30 min, dès le verrou obtenu, avant « due ? ») ; au dixième envoi en échec
+en ligne (sha jamais poussé), il est abandonné, noté au journal. Jamais sur le runner GitHub
+(`GITHUB_ACTIONS=true`) ; `FUMEE_STATUT=0` le coupe.
 Toute variable `FUMEE_*` existante garde son sens.
 
 ## 7. Tests (CI, `packages/didier_core/test/unit/test_fumee_programme.py`)
@@ -165,6 +213,14 @@ Valeurs gravées, jamais recalculées par le code testé :
     gravées) → reporté ; rappel au plus toutes les 12 h, bloquée comprise ; `--rev` ou sélection
     refusés ; unité installée par l'installeur sous un FAUX `systemctl` : `python3 -u -m fumee
     --minuterie`, aucune extinction. Onze mutations, toutes rouges.
+13. Fin de F2 (29/11) : choix par chemins du plan actuel gravé (neutres, script exact, banc, inconnu,
+    socle sans choix) ; branche → épreuves de ses chemins, essai, `git diff` gravé ; repli tout le
+    plan, toujours essai ; neutres seuls → refus sans sim ; fumée complète de origin/main =
+    référence ; page jamais dans `docs/fumee` d'un checkout hors `main` ; statut gravé (faux `gh` en
+    tête du PATH), mis en file hors ligne puis envoyé, abandonné au dixième échec, jamais sur
+    origin/main, GitHub ou coupé ; file d'attente (attend son tour, premier arrivé premier servi,
+    minuterie derrière la file, ticket mort, refus au bout, 6 h par défaut). Dix-neuf mutations,
+    toutes rouges.
 
 Les appels système (docker, git, sensors) passent par **un seul** objet injecté, remplacé par
 un faux dans les tests.
@@ -181,6 +237,6 @@ un faux dans les tests.
 
 ## 9. Ce que F1 ne fait pas
 
-Choix des épreuves par chemins touchés et statut sur la PR (F2) ; suppression de `fumee.sh`
+Choix des épreuves par chemins touchés, statut sur la PR et file d'attente (F2, **faits le 29/11**) ; suppression de `fumee.sh`
 et minuterie basculée (F3 ; **minuterie basculée en F2 le 28/11**, `fumee.sh` gardé pour « et dodo ») ; workflow GitHub appelant le nouveau programme (F4 bis, après F1 :
 **fait en F2 le 28/11**, `--famille logique`, à chaque PR).

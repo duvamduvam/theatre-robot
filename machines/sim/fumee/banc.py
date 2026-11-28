@@ -158,19 +158,59 @@ def journal(etat: Path, texte: str) -> None:
         f.write_text("".join(lignes[-1500:]), encoding="utf-8")
 
 
-def prendre_flock(etat: Path, attente_s: float):
-    """Jamais deux fumées à la fois (même fichier que fumee.sh) ; rend le descripteur à garder."""
-    fd = os.open(etat / "verrou", os.O_WRONLY | os.O_CREAT, 0o644)
-    fin = time.monotonic() + attente_s
-    while True:
+ATTENTE_FILE_S = 6 * 3600   # F2 (28/11) : une fumée à la main attend son tour jusqu'à 6 h (FUMEE_VERROU_ATTENTE)
+
+
+def _tickets_vivants(file: Path) -> list:
+    """Les tickets « <ns>-<pid> » de la file dont le processus vit encore, du plus ancien au plus
+    récent ; ceux d'un processus mort (fumée tuée par SIGKILL) sont retirés au passage."""
+    vivants = []
+    for t in sorted(file.iterdir()):
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fd
-        except BlockingIOError:
+            os.kill(int(t.name.rsplit("-", 1)[1]), 0)
+        except (IndexError, ValueError, ProcessLookupError):
+            t.unlink(missing_ok=True)
+            continue
+        except PermissionError:
+            pass   # vivant, à un autre utilisateur
+        vivants.append(t)
+    return vivants
+
+
+def prendre_flock(etat: Path, attente_s: float, dormir=time.sleep, dire=None):
+    """Jamais deux fumées à la fois (même fichier que fumee.sh) ; rend le descripteur à garder.
+    F2 (28/11) : FILE D'ATTENTE. Une demande qui attend (attente_s > 0) pose un ticket
+    <etat>/file/<ns>-<pid> ; seul le plus ancien ticket vivant tente le flock, les autres attendent
+    leur tour (au plus attente_s, puis refus), sans jamais toucher à la fumée en cours. Sans attente
+    (minuterie) : pas de ticket, et refus si le flock est pris OU si une fumée attend déjà son tour."""
+    fd = os.open(etat / "verrou", os.O_WRONLY | os.O_CREAT, 0o644)
+    file = etat / "file"
+    file.mkdir(exist_ok=True)
+    ticket = file / "{:020d}-{}".format(time.time_ns(), os.getpid()) if attente_s > 0 else None
+    if ticket:
+        ticket.touch()
+    fin, annonce = time.monotonic() + attente_s, False
+    try:
+        while True:
+            devant = [t for t in _tickets_vivants(file) if ticket is None or t.name < ticket.name]
+            if not devant:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return fd
+                except BlockingIOError:
+                    pass
             if time.monotonic() >= fin:
                 os.close(fd)
-                raise Refus("une autre fumée tient le verrou ({}/verrou)".format(etat)) from None
-            time.sleep(1)
+                raise Refus("une autre fumée tient le verrou ({}/verrou){}".format(
+                    etat, ", {} attendent leur tour".format(len(devant)) if devant else ""))
+            if dire and not annonce:
+                annonce = True
+                dire("en attente de son tour : une autre fumée tourne{} ; jusqu'à {} min".format(
+                    ", {} demande(s) devant".format(len(devant)) if devant else "", int(attente_s // 60)))
+            dormir(1)
+    finally:
+        if ticket:
+            ticket.unlink(missing_ok=True)
 
 
 def verrou_sim(chemin: Path, forcer: bool, notes: list, maintenant=None):
