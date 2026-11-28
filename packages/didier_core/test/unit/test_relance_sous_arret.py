@@ -27,13 +27,23 @@ doivent rougir (jouées le 28/11) :
     test_salve_vocale_fader_a_zero_aucun_on ;
   - lubie stop ignorée par vitesse_tenue -> test_vitesse_tenue_zero_sous_tout_arret_…,
     test_lubie_stop_retient_la_relance.
+Relecture adverse de la PR #68 (28/11), mêmes règles, toutes rouges :
+  - B2 manœuvre acceptée sans annuler la relance -> test_b2_manoeuvre_acceptee_annule_la_relance_retenue ;
+  - C1 rétablissement au seul « on » -> test_c1_* (et 3 autres) ;
+  - C2 min retiré de vitesse_tenue -> test_c2_batterie_active_…, test_vitesse_tenue_* ;
+  - C3 panne `speed` ou fader ignorés par le nœud -> test_c3_relance_apres_kill_sous_fader_mort,
+    test_c3_relance_apres_kill_sous_fader_a_zero (et d'autres) ;
+  - « on » venu d'ailleurs pris pour une confirmation -> test_pure_un_on_venu_d_ailleurs_…,
+    test_route_on_de_david_sous_relance_retenue_aucun_route_reenable ;
+  - fin de séance qui garde la relance -> test_fin_de_seance_vide_la_relance_retenue.
 """
 import json
 
 from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy, VoiceMove,
                                        vitesse_tenue)
 
-from test.unit.test_director_node import (LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
+from test.unit.test_director_node_goto import _aller_voir, _odom, _ordres
+from test.unit.test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
 REBOOT = {"id": "reboot", "type": "kill", "t": 5, "process": "route_driver", "reenable": True}
@@ -49,6 +59,10 @@ def test_vitesse_tenue_zero_sous_tout_arret_sinon_panne_sinon_en_vigueur():
     assert vitesse_tenue(arret_vocal=True, lubie_stop=False, panne_speed=1.0, en_vigueur=0.5) == 0
     assert vitesse_tenue(arret_vocal=False, lubie_stop=True, panne_speed=None, en_vigueur=0.5) == 0
     assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=0.5) == 0.4
+    # Panne `speed` : le MIN avec la vitesse en vigueur, le plus prudent gagne (relecture C2).
+    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=1.0, en_vigueur=0.5) == 0.5
+    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=0.3) == 0.3
+    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=None) == 0.4
     assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=None, en_vigueur=0.3) == 0.3
     assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=None, en_vigueur=None) is None
 
@@ -144,9 +158,10 @@ def test_stop_pendant_la_mort_de_route_driver_vitesse_0_a_la_renaissance(regisse
     _tick_a(n, 1005.0)                             # kill
     _voix(n, STOP_DAVID, t=1007.0)                 # STOP pendant la mort : ce 0 part dans le vide
     n.horloge.t = 1010.0
-    _etat_route(n, "off", cause="boot")            # renaissance : le 0 est REPUBLIÉ
-    assert _publie(n, "route_speed") == ["0", "0"]
+    _etat_route(n, "off", cause="boot")            # renaissance : le 0 est REPUBLIÉ (boot, puis « off »)
+    assert _publie(n, "route_speed") == ["0", "0", "0"]
     assert ("route_speed_retablie", {"quand": "boot", "speed": 0}) in _journal(n)
+    assert ("route_speed_retablie", {"quand": "off", "speed": 0}) in _journal(n)
     _ticks(n, 1010.5, 1040.0)
     assert _publie(n, "route") == [] and _non_nulles(n) == []
     _voix(n, GO_DAVID, t=1041.0)
@@ -193,7 +208,7 @@ def test_renaissance_rend_le_fader_de_david(regisseur, monkeypatch, tmp_path):
     _tick_a(n, 1005.0)
     n.horloge.t = 1010.0
     _etat_route(n, "off", cause="boot")
-    assert _publie(n, "route_speed") == ["0.2"]
+    assert _publie(n, "route_speed") == ["0.2", "0.2"]   # au boot, puis à l'état « off »
 
 
 def test_stop_de_didier_retient_aussi_la_relance(regisseur, monkeypatch, tmp_path):
@@ -242,3 +257,143 @@ def test_salve_vocale_fader_a_zero_aucun_on(regisseur, monkeypatch, tmp_path):
     _ticks(n, 1011.5, 1015.0)
     assert _publie(n, "route") == []
     assert ("voice_relaunch_expired", {}) in _journal(n)
+
+
+# --- relecture adverse de la PR #68 (28/11) ------------------------------------------
+
+def test_pure_un_on_venu_d_ailleurs_ne_confirme_pas_la_relance():
+    p = ReenablePolicy(min_delay_s=6.0, max_delay_s=30.0)
+    p.note_state("on", 0.0); p.arm("k", 0.0)
+    p.hold(7.0)
+    assert p.note_state("on", 8.0) == []            # rien n'est parti de chez nous
+    assert p.pop_superseded() == ["k"] and p.pending() == []
+    assert p.pop_superseded() == []
+
+
+def test_b2_manoeuvre_acceptee_annule_la_relance_retenue(regisseur, monkeypatch, tmp_path):
+    """STOP de David, reboot, relance retenue, puis « aller voir banc » de David : la
+    manœuvre est acceptée et AUCUN « route on » ne part ensuite (il l'abandonnerait)."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1020.0)
+    assert n.reenable.pending() == ["reboot"]
+    _odom(n, 1.0, 0.0, t=1020.2)
+    _aller_voir(n, "banc")
+    assert _ordres(n)[-1]["name"] == "banc"         # acceptée
+    assert ("route_reenable_cancelled", {"after_kill": ["reboot"], "by": "aller_voir"}) in _journal(n)
+    _ticks(n, 1020.5, 1060.0)
+    assert _publie(n, "route") == []
+
+
+def test_c1_retablie_aussi_a_l_etat_goto_puis_plus_rien(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT_SANS_REPRISE])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _fader(n, "0.3")
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _recevoir(n, "route_state_cause", json.dumps("boot"))   # boot : 1er envoi
+    _etat_route(n, "goto")                          # une manœuvre part avant tout « off » vu
+    assert _publie(n, "route_speed") == ["0.3", "0.3"]
+    assert ("route_speed_retablie", {"quand": "goto", "speed": 0.3}) in _journal(n)
+    _etat_route(n, "arrived"); _etat_route(n, "on")   # ré-essai fini
+    assert _publie(n, "route_speed") == ["0.3", "0.3"]
+
+
+def test_c1_reessai_a_chaque_etat_jusqu_au_premier_on(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT_SANS_REPRISE])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _recevoir(n, "route_state_cause", json.dumps("boot"))
+    _etat_route(n, "off"); _etat_route(n, "off")
+    assert _publie(n, "route_speed") == ["0", "0", "0", "0"]   # stop, boot, off, off
+    _recevoir(n, "route", "on"); _etat_route(n, "on")
+    _etat_route(n, "off"); _etat_route(n, "on")
+    assert _publie(n, "route_speed") == ["0", "0", "0", "0", "0"]
+
+
+def test_c2_batterie_active_a_la_renaissance_le_min_avec_le_fader(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE, dict(REBOOT, t=205)])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _fader(n, "0.6")
+    _tick_a(n, 1200.0)                              # batterie 0.4 active
+    assert _publie(n, "route_speed") == ["0.4"]
+    _fader(n, "0.3")                                # David baisse le fader APRÈS la panne
+    _tick_a(n, 1205.0)                              # kill pendant la batterie
+    n.horloge.t = 1209.0
+    _etat_route(n, "off", cause="boot")
+    assert _publie(n, "route_speed")[1:] == ["0.3", "0.3"]   # jamais écrasé par le 0.4
+    _fader(n, "0.9")
+    _etat_route(n, "off")
+    assert _publie(n, "route_speed")[-1] == "0.4"   # fader plus haut : la panne plafonne
+
+
+def test_c3_relance_apres_kill_sous_fader_a_zero(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _fader(n, "0")
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1050.0)
+    assert _publie(n, "route") == [] and _non_nulles(n) == []
+    _fader(n, "0.4")                                # David remonte le fader : la relance part
+    _tick_a(n, 1050.5)
+    assert _publie(n, "route") == ["on"]
+
+
+def test_c3_relance_apres_kill_sous_fader_mort(regisseur, monkeypatch, tmp_path):
+    fader_mort = {"id": "fader_mort", "type": "speed", "t": 3, "duration_s": 30, "value": 0.0}
+    n = _creer(regisseur, monkeypatch, tmp_path, [fader_mort, REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _tick_a(n, 1003.0)                              # fader_mort : 0.0 publié
+    _tick_a(n, 1005.0)                              # kill pendant la panne
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1032.5)
+    assert _publie(n, "route") == [] and _non_nulles(n) == []
+    _tick_a(n, 1033.0)                              # fin de la panne : vitesse rendue…
+    _tick_a(n, 1033.5)                              # …puis la relance part
+    assert _publie(n, "route") == ["on"]
+
+
+def test_fin_de_seance_vide_la_relance_retenue(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT], duration_s=30)
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1030.0)                       # fin par durée à 1030
+    assert ("route_reenable_cancelled", {"after_kill": ["reboot"], "by": "fin"}) in _journal(n)
+    _voix(n, GO_DAVID, t=1040.0)
+    _ticks(n, 1040.5, 1050.0)
+    assert _publie(n, "route") == []                # le GO d'après la fin ne rallume rien
+
+
+def test_route_on_de_david_sous_relance_retenue_aucun_route_reenable(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1015.0)
+    _recevoir(n, "route", "on"); _etat_route(n, "on")   # David rallume à la main
+    types_ = [t for t, _ in _journal(n)]
+    assert "route_reenable" not in types_
+    assert ("route_reenable_cancelled", {"after_kill": ["reboot"], "by": "route_on"}) in _journal(n)
+    assert _publie(n, "route_speed")[-1] == "0"     # sous son STOP, toujours à 0

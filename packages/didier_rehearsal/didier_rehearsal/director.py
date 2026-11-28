@@ -355,14 +355,16 @@ def vitesse_tenue(*, arret_vocal: bool, lubie_stop: bool, panne_speed: float | N
                   en_vigueur: float | None) -> float | None:
     """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,
     28/11) : 0 sous un arrêt vocal (quelle que soit son origine) ou une lubie stop active ;
-    sinon la valeur d'une panne `speed` active ; sinon la vitesse en vigueur (fader, sinon
-    vitesse du launch) ; None si elle est inconnue (jamais de vitesse inventée).
+    sinon, sous une panne `speed` active, le MIN de sa valeur et de la vitesse en vigueur (le
+    plus prudent gagne : un fader de David plus récent et plus bas n'est jamais écrasé,
+    relecture du 28/11) ; sinon la vitesse en vigueur (fader, sinon vitesse du launch) ; None
+    si elle est inconnue (jamais de vitesse inventée).
     Un route_driver qui renaît repart à la vitesse de SON launch, pas à celle-ci : le
     régisseur la rétablit, et ne rallume jamais la route tant qu'elle vaut 0."""
     if arret_vocal or lubie_stop:
         return 0
     if panne_speed is not None:
-        return panne_speed
+        return panne_speed if en_vigueur is None else min(panne_speed, en_vigueur)
     return en_vigueur
 
 
@@ -416,6 +418,9 @@ class ReenablePolicy:
         self._latched_state: str | None = None
         self._cause: str | None = None
         self._pending: List[Reenable] = []
+        # Relances rendues inutiles par un « on » venu d'ailleurs AVANT tout envoi de notre
+        # part (relecture du 28/11 : jamais de route_reenable quand rien n'est parti).
+        self._superseded: List[str] = []
 
     @property
     def route_on(self) -> bool:
@@ -467,9 +472,17 @@ class ReenablePolicy:
         self._route_on = state == "on"
         if state != "on":
             return []
-        done = [r.fault_id for r in self._pending if now_s >= r.not_before_s]
+        due = [r for r in self._pending if now_s >= r.not_before_s]
         self._pending = [r for r in self._pending if now_s < r.not_before_s]
-        return done
+        # Confirmée = NOUS avons envoyé « on » ; sinon la route a été rallumée par un autre
+        # (David) : la relance tombe, sans route_reenable (pop_superseded la dit).
+        self._superseded += [r.fault_id for r in due if r.last_sent_s is None]
+        return [r.fault_id for r in due if r.last_sent_s is not None]
+
+    def pop_superseded(self) -> List[str]:
+        """Ids des relances tombées sur un « on » qu'elles n'avaient pas envoyé (note_state)."""
+        ids, self._superseded = self._superseded, []
+        return ids
 
     def note_route_cmd(self, cmd: str) -> None:
         """Commande vue sur `route` : seul un `off` ANNULE les relances."""
