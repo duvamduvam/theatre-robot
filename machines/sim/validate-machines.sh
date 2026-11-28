@@ -7,7 +7,8 @@
 #   M2 idem vision (machines/vision/machine.yml) ;
 #   M3 /<robot>/controller_node (télécommande actuelle) est dans le graphe ;
 #   M4 vision/status : au moins 2 messages en 15 s ;
-#   M6 controller_node a un éditeur sur `animation` (get_publishers_info_by_topic).
+#   M6 controller_node a un éditeur sur `animation` (get_publishers_info_by_topic) ;
+#   M11 les noeuds_attendus de la sono (machines/sono/machine.yml : /<robot>/sono, lot L3b).
 # L2c ajoutera M5 (l'image traverse monde -> vision -> robot) et M7-M10 (états du matériel simulé).
 # rclpy seulement, jamais `ros2 topic echo` (la CLI perd des messages sur ce PC, operations.md).
 # Ligne finale : « === validate-machines : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux.
@@ -19,7 +20,7 @@ export NS
 MACHINES=${MACHINES:-/home/ros2_ws/machines}
 export MACHINES
 [ "${ROS_DOMAIN_ID:-}" = 43 ] || { echo "REFUS : ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-absent}, ce script ne tourne qu'en simulation (43)"; exit 2; }
-for m in robot vision; do
+for m in robot vision sono; do
   [ -r "$MACHINES/$m/machine.yml" ] || { echo "PRÉCONDITION : $MACHINES/$m/machine.yml illisible (machines/ monté dans monde ?)"; exit 2; }
 done
 
@@ -55,9 +56,9 @@ node = rclpy.create_node("validate_machines", namespace=NS)
 def graphe():
     return {(ns.rstrip("/") + "/" + nom) for nom, ns in node.get_node_names_and_namespaces()}
 
-robot, vision = attendus("robot"), attendus("vision")
+robot, vision, sono = attendus("robot"), attendus("vision"), attendus("sono")
 telecommande = NS + "/controller_node"
-voulus = set(robot) | set(vision) | {telecommande}
+voulus = set(robot) | set(vision) | set(sono) | {telecommande}
 debut = time.monotonic()
 while True:
     rclpy.spin_once(node, timeout_sec=0.2)
@@ -86,6 +87,9 @@ verdict(len(recus) >= STATUS_MIN, "M4 %s/vision/status : %d message(s) en %.0f s
 editeurs = node.get_publishers_info_by_topic(NS + "/animation")
 noms = sorted("%s/%s" % (i.node_namespace.rstrip("/"), i.node_name) for i in editeurs)
 verdict(telecommande in noms, "M6 %s/animation : éditeurs %s (attendu : %s)" % (NS, noms or "aucun", telecommande))
+manque = sorted(set(sono) - vus)
+verdict(not manque, "M11 sono : %d nœud(s) attendu(s) (machines/sono/machine.yml)%s"
+        % (len(sono), " — manquent : " + " ".join(manque) if manque else ""))
 
 node.destroy_node()
 rclpy.shutdown()

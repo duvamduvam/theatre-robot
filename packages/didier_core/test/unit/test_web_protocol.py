@@ -32,6 +32,7 @@ from didier_web.web_protocol import (
     scene_stop_commands,
     stop_all_commands,
     stop_appareils_commands,
+    ordres_hors_stop,
 )
 
 # Racine du package didier_web (static/ est un frère de didier_web/ dans le dépôt).
@@ -2155,3 +2156,41 @@ def test_pont_stop_organe_inconnu_au_registre(pont, monkeypatch):
     assert "lumieres/dmx" not in noeud.publishers
     assert len(noeud.publishers["cmd_vel_web"].messages) == 1
     assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]
+
+
+# ------------------------------------------------- relecture adverse de L3a (28/11) : rien d'écarté en silence
+def test_ordres_hors_stop_complement_du_stop(monkeypatch):
+    from theatre_contrats import appareils
+    assert ordres_hors_stop(effective_whitelist(False)) == []
+    monkeypatch.setitem(appareils.REGISTRE, "lumieres", {"etat": "lumieres/etat",
+                                                         "ordres": {"dmx": "lumieres/dmx"}})
+    assert ordres_hors_stop(effective_whitelist(False)) == [("lumieres", "dmx", "lumieres/dmx")]
+    assert ordres_hors_stop(frozenset({"sono/relais"})) == [
+        ("sono", "audio", "sono/audio"), ("lumieres", "dmx", "lumieres/dmx")]
+
+
+def test_pont_journalise_au_demarrage_un_ordre_hors_stop(pont, monkeypatch):
+    from theatre_contrats import appareils
+    noeud = _creer_noeud(pont, monkeypatch)
+    assert [t for n, t in noeud.journal.lignes if n == "error" and t.startswith("STOP")] == []
+    monkeypatch.setitem(appareils.REGISTRE, "lumieres", {"etat": "lumieres/etat",
+                                                         "ordres": {"dmx": "lumieres/dmx"}})
+    noeud = _creer_noeud(pont, monkeypatch)
+    assert [t for n, t in noeud.journal.lignes if n == "error" and t.startswith("STOP")] == [
+        "STOP : l'ordre lumieres/dmx de l'appareil lumieres (type 'dmx') n'est PAS arrêté par STOP"
+        " (type d'organe inconnu ou hors whitelist)"]
+
+
+def test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues(pont, monkeypatch):
+    """L3b : la sono est arrêtée par stop_all, en partie 3 (« le reste »), APRÈS le Twist nul et
+    animation=false (roues d'abord, PR #67) — ordre réellement envoyé par le pont, gravé."""
+    noeud, ws = _stop(pont, monkeypatch)
+    envois = []
+    monkeypatch.setattr(noeud, "publish_drive_zero", lambda: envois.append("cmd_vel_web"))
+    monkeypatch.setattr(noeud, "publish_cmd", lambda topic, valeur, time_ms=0: envois.append((topic, valeur)))
+    asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
+    assert envois == ["cmd_vel_web", ("animation", False), ("audio", "stop"), ("face", "stop"),
+                      ("neck", "stop"), ("left_eye", "stop"), ("right_eye", "stop"), ("left_arm", "stop"),
+                      ("right_arm", "stop"), ("sono/audio", "stop"), ("sono/relais", "stop")]
+    assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]
+

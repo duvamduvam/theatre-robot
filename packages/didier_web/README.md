@@ -165,7 +165,9 @@ propre à la sono, ni dans le pont ni dans la page.
   après les organes d'avant L3a ; le Twist nul part en tout premier (roues d'abord, décision de
   David du 28/11), chaque envoi isolé et journalisé, puis l'ack, qui liste les envois ratés
   (`rates`) — un envoi qui lève n'arrête jamais le STOP (relecture adverse du 28/11). Le gros STOP
-  du panneau « Jeu » (`scene_stop`) n'arrête pas les appareils. La boucle d'état garde l'appel au panneau (`try` + journal).
+  du panneau « Jeu » (`scene_stop`) n'arrête pas les appareils. Un ordre du registre que `stop_all_commands` n'arrête pas (type d'organe hors
+  `TYPES_ORGANES` ou topic hors whitelist : `ordres_hors_stop`) est journalisé en ERROR au
+  démarrage du pont, jamais en silence. La boucle d'état garde l'appel au panneau (`try` + journal).
 - **Jugement** : `panneau_appareils.lignes(instantané)` (pur) — présence (« vue » < 5 s, « muette »,
   « jamais vue », « état illisible »), pilote « simulé »/« matériel », sha court et « version
   différente du robot » face à `deploy_sha` (aucun des deux `dev`), organes (silence ou chemin +

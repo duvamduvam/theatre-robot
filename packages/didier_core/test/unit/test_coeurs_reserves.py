@@ -146,7 +146,7 @@ def test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs(tmp_path, monk
     assert list(cr._conteneurs(sauf="didier-sim-monde")) == [
         ("b2", "didier-sim-robot"), ("c3", "didier-sim-monde-2"), ("d4", "orgaia")]
     assert cr.CONTENEURS_SIM == ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision",
-                                 "didier-sim-telecommande")
+                                 "didier-sim-telecommande", "didier-sim-sono")
 
 
 def test_sim_repetable_en_ligne_de_commande(tmp_path, monkeypatch):
@@ -156,7 +156,8 @@ def test_sim_repetable_en_ligne_de_commande(tmp_path, monkeypatch):
                     "--sim", "didier-sim-monde", "--sim", "didier-sim-robot"]) == 0
     assert cr.main(["maintenir", "--coeurs", "1", "--etat", str(tmp_path / "e.json")]) == 0
     assert vus == [["didier-sim-monde", "didier-sim-robot"],
-                   ["didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande"]]
+                   ["didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande",
+                    "didier-sim-sono"]]
 
 
 def test_refuse_de_reserver_tous_les_cpu(tmp_path, faux_docker):

@@ -494,6 +494,17 @@ def stop_appareils_commands(whitelist) -> list:
             if type_organe in appareils.TYPES_ORGANES and topic in whitelist]
 
 
+def ordres_hors_stop(whitelist) -> list:
+    """Relecture adverse de L3a (28/11) : les ordres du registre que le STOP général
+    (stop_all_commands, la liste unique depuis le 28/11) n'arrête PAS — type d'organe hors
+    TYPES_ORGANES ou topic hors whitelist —, en (appareil, type, topic). Le pont les journalise
+    au démarrage : un appareil que le STOP n'arrête pas ne doit jamais l'être en silence.
+    Calculé sur la liste réellement envoyée, pas recopié de son filtre."""
+    arretes = {topic for topic, _valeur in stop_all_commands(whitelist=whitelist)}
+    return [(nom, type_organe, topic) for nom, a in appareils.REGISTRE.items()
+            for type_organe, topic in a["ordres"].items() if topic not in arretes]
+
+
 # --- Mode robot / sim (sécurité : toujours savoir à qui on parle) ----------
 
 def mode_from_domain_id(domain_id: int) -> str:

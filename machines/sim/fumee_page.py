@@ -84,14 +84,15 @@ ROUGES_MAX_PAR_CODE = 2
 
 # Ordre et noms des épreuves (décision 3). Le script shell n'envoie que les id.
 EPREUVES = [
-    ("image", "Images sim ×4 (reconstruites seulement si un Dockerfile/compose a changé)"),
-    ("demarrage", "Sim headless, 4 conteneurs : domaine 43, colcon ×4, nœuds attendus"),
+    ("image", "Images sim ×5 (reconstruites seulement si un Dockerfile/compose a changé)"),
+    ("demarrage", "Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus"),
     ("rtf", "Sonde du facteur temps réel (20 s)"),
     ("namespace", "validate-namespace.sh"),
     ("catalogue", "validate-catalogue.sh"),
     ("parle", "Animation « parle » (animation_state \"\" → \"parle\" → \"\")"),
     ("edition", "validate-data-edit.sh (édition à travers le robot, L1d)"),
     ("machines", "validate-machines.sh (les machines de la sim, vues depuis le monde, L2b)"),
+    ("sono", "validate-sono.sh (la sono de la sim, pilote simulé, tuile « Appareils », L3b)"),
     ("audio", "validate-audio.sh (onglet « Audio » de la page scène, fausse veille, 22/11)"),
     ("corps_sur", "Sim relancée (monde stage), validate-corps-sur.sh (CS : corps sûr, lot A0-4)"),
     ("chantiers", "Sim relancée (monde chantiers), régisseur + regard (chaîne roues du bringup), puis "

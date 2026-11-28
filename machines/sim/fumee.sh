@@ -101,7 +101,8 @@ ATTENDU_NAMESPACE=5     # validate-namespace.sh : sentinelles, topics, nœuds, t
 ATTENDU_CATALOGUE=4     # validate-catalogue.sh : 6 familles, sha dev, ajout, suppression
 ATTENDU_PARLE=3         # états vus dans l'ordre : "" -> "parle" -> ""
 ATTENDU_EDITION=13      # validate-data-edit.sh (L1d : épreuves 1 à 12, 13 = porte sim depuis L1d-2)
-ATTENDU_MACHINES=5      # validate-machines.sh (L2b : M1-M4, M6 ; 10 en L2c)
+ATTENDU_MACHINES=6      # validate-machines.sh (L2b : M1-M4, M6 ; L3b : M11, la sono ; M5, M7-M10 en L2c)
+ATTENDU_SONO=12         # validate-sono.sh (L3b : SO1-SO12, la sono de la sim)
 ATTENDU_AUDIO=10        # validate-audio.sh (onglet « Audio », 22/11 : AU1-AU10, fausse veille)
 ATTENDU_CORPS_SUR=25    # validate-corps-sur.sh (CS, lot A0-4 : CS1-CS13, spec A0 §8.5)
 ATTENDU_CHANTIERS=21    # validate-rehearsal-chantiers.sh (V-R3)
@@ -137,16 +138,19 @@ SURCOUCHES=()
 # testée (grep -q, aucune valeur lue ni affichée).
 SECRET_OPENROUTER="$HOME/.config/didier/vision-conf-secret"
 SECRET_ANTHROPIC="$HOME/.config/didier/secrets.env"
-SERVICES=(monde robot vision telecommande)
-CONTENEURS=(didier-sim-monde didier-sim-robot didier-sim-vision didier-sim-telecommande)
-IMAGES=(didier-sim/monde:local didier-sim/robot:local didier-sim/vision:local didier-sim/telecommande:local)
+# L3b (28/11) : + sono, le 5e service (même liste que fumee/banc.py, déduite du compose).
+SERVICES=(monde robot vision telecommande sono)
+CONTENEURS=(didier-sim-monde didier-sim-robot didier-sim-vision didier-sim-telecommande didier-sim-sono)
+IMAGES=(didier-sim/monde:local didier-sim/robot:local didier-sim/vision:local didier-sim/telecommande:local
+        didier-sim/sono:local)
 # Chemins (relatifs au dépôt, git diff) dont un changement depuis la dernière verte reconstruit les
 # images (décision 20) : la sim, les Dockerfiles et listes de paquets du robot et de la vision, la
 # conf de la télécommande legacy (son Dockerfile y vit).
 CHEMINS_IMAGES=(machines/sim machines/robot/docker machines/vision/docker
                 machines/robot/packages-docker.txt machines/robot/requirements.txt
                 machines/vision/packages-docker.txt machines/vision/requirements.txt
-                legacy/dadou_control_ros/conf)
+                legacy/dadou_control_ros/conf
+                machines/sono/docker machines/sono/packages-docker.txt machines/sono/requirements.txt)
 # Démarrage (décision 20) : colcon ×4 + nœuds attendus du robot et de la vision, 600 s au plus
 # (FUMEE_DELAI_DEMARRAGE : la passe GitHub Actions, 4 vCPU, compile plus lentement que le PC).
 DELAI_DEMARRAGE="${FUMEE_DELAI_DEMARRAGE:-600}"
@@ -515,14 +519,14 @@ liberer_coeurs() { # idempotent : rend affinités et cpusets d'origine (aussi so
   dit "$(python3 "$COEURS_PY" liberer --etat "$ETAT/coeurs.json" 2>&1 || true)"
 }
 
-noeuds_attendus_vus() { # 0 si les noeuds_attendus des machine.yml robot ET vision sont vus depuis monde
+noeuds_attendus_vus() { # 0 si les noeuds_attendus des machine.yml robot, vision ET sono sont vus depuis monde
   python_ros <<'PY' >>"$TMP/demarrage.log" 2>&1
 # Nœuds attendus lus dans les machine.yml (montés en lecture seule dans monde), graphe vu en rclpy
 # (la CLI ros2 perd des messages sur ce PC) ; ≥ 5 s de découverte (3 s comptent trop peu, L2a).
 import sys, time
 import rclpy, yaml
 voulus = set()
-for m in ("robot", "vision"):
+for m in ("robot", "vision", "sono"):
     with open("/home/ros2_ws/machines/%s/machine.yml" % m, encoding="utf-8") as f:
         voulus |= set(yaml.safe_load(f)["noeuds_attendus"])
 rclpy.init()
@@ -547,7 +551,7 @@ demarrer_sim() { # demarrer_sim : lance la sim headless (monde $MONDE_SIM) puis 
   SIM_A_NOUS=1
   # Le domaine n'est PAS passé ici : le compose pose ROS_DOMAIN_ID=43 en littéral et ne le lit
   # jamais dans l'environnement de l'appelant ; on le revérifie dans chaque conteneur ci-dessous.
-  mkdir -p "$JOURNAUX_SIM"/log "$JOURNAUX_SIM"/log-vision "$JOURNAUX_SIM"/log-telecommande
+  mkdir -p "$JOURNAUX_SIM"/log "$JOURNAUX_SIM"/log-vision "$JOURNAUX_SIM"/log-telecommande "$JOURNAUX_SIM"/log-sono
   (cd "$DOCKER_DIR" && env ROBOT_NAME=didier HEADLESS=true WORLD="$MONDE_SIM" DIDIER_SIM_JOURNAUX="$JOURNAUX_SIM" \
       REHEARSAL=true FACE=true WEB_DRIVE=false DATA_EDIT=true \
       docker compose -f "$COMPOSE" "${SURCOUCHES[@]}" up -d) >>"$TMP/demarrage.log" 2>&1 || return 1
@@ -866,6 +870,9 @@ phase_simples() {
 phase_machines() {
   # L2b (décision 21) : les machines de la sim sont toutes là et se parlent, vues depuis monde.
   lancer_validation machines validate-machines.sh "$ATTENDU_MACHINES" 'validate-machines' 180 || return 1
+  # La sono de la sim (L3b, spec L3 §4) : SO1-SO12, sur la même sim. Non bloquante : une sono en
+  # défaut n'interdit pas une répétition.
+  lancer_validation sono validate-sono.sh "$ATTENDU_SONO" '=== SONO' 180
   # Onglet « Audio » de la page scène (22/11) : contrat de /api/audio, page, Tester / Re-détecter,
   # devant une FAUSSE veille (127.0.0.1:8767) — aucun casque ni son réel.
   lancer_validation audio validate-audio.sh "$ATTENDU_AUDIO" '=== AUDIO' 180

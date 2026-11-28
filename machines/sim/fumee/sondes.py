@@ -12,11 +12,12 @@ import rclpy
 
 
 def noeuds():
-    # Nœuds attendus des machine.yml robot ET vision (montés en lecture seule dans monde), graphe
-    # vu en rclpy ; ≥ 5 s de découverte (3 s comptent trop peu, L2a).
+    # Nœuds attendus des machine.yml des machines passées en arguments (sim.machines_a_noeuds :
+    # robot, vision, sono depuis L3b), montés en lecture seule dans monde, graphe vu en rclpy ;
+    # ≥ 5 s de découverte (3 s comptent trop peu, L2a).
     import yaml
     voulus = set()
-    for m in ("robot", "vision"):
+    for m in sys.argv[2:]:
         with open("/home/ros2_ws/machines/%s/machine.yml" % m, encoding="utf-8") as f:
             voulus |= set(yaml.safe_load(f)["noeuds_attendus"])
     n = rclpy.create_node("fumee_noeuds")

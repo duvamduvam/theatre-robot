@@ -26,6 +26,8 @@ SERVICES = {
     "vision": ("didier-sim-vision", "didier-sim/vision:local", "machines/vision/docker/Dockerfile"),
     "telecommande": ("didier-sim-telecommande", "didier-sim/telecommande:local",
                      "legacy/dadou_control_ros/conf/docker/x86/Dockerfile-x86"),
+    # Lot L3b (28/11, spec L3 décision 20) : le 1er appareil, avec le Dockerfile de son Pi.
+    "sono": ("didier-sim-sono", "didier-sim/sono:local", "machines/sono/docker/Dockerfile"),
 }
 # Les packages du conteneur `monde` (décision 18 : Dockerfile-sim moins bringup, drive, web).
 # A0-4 (20/11) : + didier_corps_sur, que les épreuves CS relancent depuis monde (aucun launch de
@@ -37,7 +39,7 @@ EPREUVES = ["validate-audio.sh", "validate-catalogue.sh", "validate-conversation
             "validate-jeu-a1.sh",
             "validate-machines.sh",
             "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-            "validate-rehearsal-route.sh"]
+            "validate-rehearsal-route.sh", "validate-sono.sh"]   # L3b : la sono
 # Décision 2 : la dernière commande de l'entrée du robot, mot pour mot.
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '
               'use_sim_time:=true camera_topic:=camera/image_raw camera_compressed:=false '
@@ -123,7 +125,7 @@ def test_gz_transport_confine_a_monde():
 def test_espace_de_processus_partage_avec_monde_en_sim_seulement():
     services = _services()
     assert "pid" not in services["monde"]
-    for nom in ("robot", "vision", "telecommande"):
+    for nom in ("robot", "vision", "telecommande", "sono"):
         assert services[nom]["pid"] == "service:monde", nom
     # Échafaudage de TEST : absent de tout compose qui part sur un Pi.
     arm = [*sorted(MACHINES.glob("*/docker/arm/*.yml")),
@@ -142,6 +144,7 @@ def test_journaux_partages_par_monde_et_robot_et_colcon_par_service():
     assert _cibles(services["robot"])["/home/ros2_ws/log"] == J + "/log"
     assert _cibles(services["vision"])["/home/ros2_ws/log"] == J + "/log-vision"
     assert _cibles(services["telecommande"])["/home/ros2_ws/log"] == J + "/log-telecommande"
+    assert _cibles(services["sono"])["/home/ros2_ws/log"] == J + "/log-sono"     # L3b
     assert not [v for s in services.values() for v in s.get("volumes", []) if "workspace" in v]
     # Même défaut dans les scripts qui créent le dossier avant `up` (sinon Docker le crée root).
     defaut = 'DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"'
@@ -236,6 +239,22 @@ def test_l_entree_du_robot_refuse_hors_43_et_lance_le_vrai_bringup_avec_les_argu
         "exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh \\"):]) == EXEC_ROBOT
     assert ("exec ros2 launch didier_bringup complement_sim.launch.py face:=${FACE:-false} "
             "face_port:=${FACE_PORT:-8766}") in lignes
+
+
+def test_l_entree_de_la_sono_refuse_hors_43_et_pose_le_pilote_sim():
+    """L3b (spec L3 décision 20) : pilote:=sim posé par l'entrée de la SIM, jamais lu côté
+    appareil ; aucun audio monté (on voit la sono, on ne l'entend pas), aucun /dev."""
+    sono = _services()["sono"]
+    assert sono["entrypoint"] == ["/bin/bash", "/home/ros2_ws/sim/entree-sono.sh"]
+    assert sono["stop_signal"] == "SIGINT"        # ros2 launch en PID 1 ignore SIGTERM (28/11)
+    assert "./sono/entree.sh:/home/ros2_ws/sim/entree-sono.sh:ro" in sono["volumes"]
+    assert ("../../data/json/audios-prives.json:/home/ros2_ws/src/sono/medias/audios-prives.json:ro"
+            in sono["volumes"])
+    assert not [v for v in sono["volumes"] if "audios:" in v or "medias-prives" in v]
+    lignes = [l.strip() for l in (SIM / "sono" / "entree.sh").read_text(encoding="utf-8").splitlines()
+              if l.strip() and not l.lstrip().startswith("#")]
+    assert lignes[0] == 'if [ "${ROS_DOMAIN_ID:-}" != 43 ]; then'
+    assert lignes[-1] == "exec /bin/bash /home/ros2_ws/src/sono/conf/scripts/launch-ros-in-docker.sh pilote:=sim"
 
 
 def test_l_entree_du_monde_refuse_hors_43_avant_tout():

@@ -1,0 +1,47 @@
+# Compose du Pi `s` (lot L3b, geste G8) : chemins relatifs à la disposition du Pi (ce fichier est
+# src/sono/conf/docker/arm/ ; ../../.. = src/sono/, ../../../.. = src/). Contextes nommés et
+# montages de sources = la liste `packages` de machines/sono/machine.yml (test_arborescence.py).
+services:
+  dadou-sono:
+    container_name: dadou-sono-container
+    # Image LOCALE, jamais sur le Hub : construite par le rôle conteneur si elle manque.
+    image: didier/sono-arm:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      additional_contexts:
+        theatre_contrats: ../../../../theatre_contrats
+        theatre_interfaces: ../../../../theatre_interfaces
+        theatre_gabarit: ../../../../theatre_gabarit
+        sono_core: ../../../../sono_core
+        conf: ../..
+    # Supervision par le démon Docker, comme le robot (relance sur crash et au boot).
+    restart: unless-stopped
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 : docker stop = SIGKILL à 10 s) : sans
+    # ceci, un arrêt en pleine impulsion laisserait le PCF8574 verrouillé, cut_voice ACTIF. SIGINT
+    # est relayé au nœud, qui remet audio et relais au repos avant de sortir (0,5 s, code 0).
+    stop_signal: SIGINT
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # Namespace ABSOLU de l'appareil : celui du robot qu'il sert (/didier/sono).
+      - ROBOT_NAME=${ROBOT_NAME:-didier}
+    network_mode: "host"
+    volumes:
+      - ../../../conf:/home/ros2_ws/src/sono/conf
+      # Audios privés et manifeste, copiés par Ansible (audios_prives: true), sha vérifiés.
+      - ../../../medias:/home/ros2_ws/src/sono/medias
+      - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
+      - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      - ../../../../theatre_gabarit:/home/ros2_ws/src/theatre_gabarit
+      - ../../../../sono_core:/home/ros2_ws/src/sono_core
+      - ../../../../../build:/home/ros2_ws/build
+      - ../../../../../install:/home/ros2_ws/install
+      - ../../../../../log:/home/ros2_ws/log
+      # Alias ALSA par NOM de carte (fichiers_etc de machine.yml), lecture seule.
+      - /etc/asound.conf:/etc/asound.conf:ro
+    # Carte son et bus I²C du PCF8574 seulement (pas de privileged, pas de /dev entier). Les deux
+    # existent sur tout Pi 4 installé par install-pios-lite.yml (rôle activate-i2c), carte relais
+    # branchée ou non : PCF8574 absent = organe `absent`, nœud vivant.
+    devices:
+      - /dev/snd:/dev/snd
+      - /dev/i2c-1:/dev/i2c-1

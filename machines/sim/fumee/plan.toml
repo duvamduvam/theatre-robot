@@ -94,12 +94,21 @@ chemins = ["packages/didier_web/", "packages/didier_core/", "data/"]
 [[epreuve]]
 id = "machines"
 script = "validate-machines.sh"
-attendu = 5            # L2b : M1-M4, M6 (10 en L2c)
+attendu = 6            # L2b : M1-M4, M6 ; L3b : M11 (la sono) ; M5, M7-M10 en L2c
 motif = "validate-machines"
 delai_s = 180
 sim = { monde = "chantiers" }
 famille = "logique"
 chemins = ["machines/"]
+
+[[epreuve]]
+id = "sono"
+script = "validate-sono.sh"
+attendu = 12           # L3 : SO1-SO12
+motif = "=== SONO"
+delai_s = 180
+sim = { monde = "chantiers" }
+chemins = ["packages/sono_core/", "packages/theatre_gabarit/", "machines/sono/", "packages/didier_web/"]
 
 [[epreuve]]
 id = "audio"

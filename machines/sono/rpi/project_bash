@@ -1,0 +1,13 @@
+################# PROJECT PARAMS ###################
+# Raccourcis du shell du Pi `s` (lot L3b, geste G8).
+
+alias ll='ls -alh'
+alias s='source ~/.bashrc'
+alias log='sudo docker logs -f --tail 100 dadou-sono-container'
+alias start='sudo service sono start && log'
+alias stop='sudo service sono stop'
+alias restart='stop && start'
+alias status='sudo service sono status'
+alias in='sudo docker exec -it dadou-sono-container /bin/bash'
+alias i2c='i2cdetect -y 1'
+alias cartes='aplay -l'

@@ -33,7 +33,8 @@ import sys
 from pathlib import Path
 
 # Les conteneurs de la sim multi-conteneurs (L2b), jamais poussés hors des cœurs réservés.
-CONTENEURS_SIM = ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande")
+CONTENEURS_SIM = ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande",
+                  "didier-sim-sono")   # L3b (28/11) : le 5e service
 
 
 # --- Logique pure (testée) ------------------------------------------------------------------

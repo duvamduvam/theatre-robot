@@ -1,0 +1,8 @@
+# Défauts SÛRS du package (geste G3) : aucun relais déclaré (rien ne peut s'activer), les chemins
+# d'audio de la convention des Pi. Le câblage d'une machine : machines/sono/sono.yaml (défaut du
+# launch, copié dans src/sono/conf/ par Ansible).
+audio:
+  audios_dir: /home/ros2_ws/src/sono/medias/audios
+  manifeste: /home/ros2_ws/src/sono/medias/audios-prives.json
+relais:
+  pcf8574_adresse: 0x20

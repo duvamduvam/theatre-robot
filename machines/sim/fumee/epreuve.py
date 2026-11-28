@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import images
+from . import images, sim
 from .gardiens import PERIODE_S, REJEUX_MAX, Arret, chaleur, refroidir, rejouable
 from .sim import Sim
 
@@ -122,8 +122,9 @@ def une_fois(f, ep) -> dict:
         return images.phase(f)
     if ep.id == "demarrage":
         return f.sim.preparer(ep, sonder=False) or {"id": ep.id, "statut": "vert", "journal": "demarrage.log",
-                                                    "detail": "4 conteneurs, domaine 43 dans chacun, colcon ×4, nœuds "
-                                                              "attendus, monde {}, headless".format(ep.cle_sim[0])}
+                                                    "detail": "{n} conteneurs, domaine 43 dans chacun, colcon ×{n}, "
+                                                              "nœuds attendus, monde {m}, headless".format(
+                                                                  n=len(sim.SERVICES), m=ep.cle_sim[0])}
     if ep.id == "rtf":
         return f.sim.preparer(ep, sonder=False) or f.sim.sonder(ep.id)
     if (ep.sim or {}).get("tete") and (raison := tete_possible(f)):

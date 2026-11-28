@@ -1,0 +1,30 @@
+# Contenu de la machine « sono » (lot L3b, geste G8, spec L3 décision 24) — chargé par Ansible
+# (include_vars) pour tout hôte de deploy/hosts qui porte `machine: sono`. Convention :
+# machines/README.md. Chemins du Pi : ~/ros2_ws/src/sono/ (L2e les renommera avec les autres).
+project_ros_dir: sono
+project_name: sono
+conf_machine_dir: "{{ machines_dir }}/sono"
+# Liste EXPLICITE : jamais dadou_utils_ros pour un appareil (première machine sans la lib).
+packages:
+  - theatre_contrats
+  - theatre_interfaces
+  - theatre_gabarit
+  - sono_core
+launch_cmd: ros2 launch sono_core sono.launch.py
+sentinelle_build: src/sono_core/change
+noeuds_attendus:
+  - /didier/sono
+# Spec L3 décision 23 : les audios privés et le manifeste (sans donnees_dir : manifeste copié
+# dans src/sono/medias/audios-prives.json), sha vérifiés par ecart-pi.sh (volet d) ; et
+# conf/DEPLOY_SHA, la version montrée par la tuile « Appareils ». ⚠️ 28/11 : AUCUN rôle ne lit
+# encore ces deux variables (décision 23 restée à faire en L3a, zone déploiement, feu vert de
+# David requis) — sans elle, le Pi `s` n'aurait ni audios ni sha (L3c bloqué, pas la sim).
+audios_prives: true
+sha_deploye: true
+# Monté par le compose (../../../medias) mais absent du dépôt.
+dossiers_montes:
+  - medias
+# Alias ALSA par NOM de carte, bind-monté en lecture seule dans le conteneur.
+fichiers_etc:
+  - source: "{{ machines_dir }}/sono/rpi/asound.conf"
+    dest: /etc/asound.conf

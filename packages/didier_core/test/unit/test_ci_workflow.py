@@ -35,4 +35,6 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
         "didier_corps_sur", "didier_perception", "didier_vision", "telecommande (legacy)",
         # Lot L3a (28/11, spec L3 décision 8) : le gabarit d'appareil.
         "theatre_gabarit",
+        # Lot L3b (28/11) : la sono, 1er appareil du gabarit.
+        "sono_core",
     }
