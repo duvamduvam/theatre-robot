@@ -25,14 +25,18 @@ Deux moitiés, pour ne copier ni code ni JSON :
 exige un 2e appareil qui en a besoin. `verifier_appareil` exige que chaque appareil importe les
 4 modules (cause 10).
 
-**Les listes gravées** (bilan L3d, 28/11 : en L3b, la sono a dû étendre une trentaine de listes
-écrites en dur dans les tests du cœur, de la fumée et de `fumee.sh`, sans qu'aucun texte ne les
-cite) : elles restent gravées — c'est ce qui fait rougir un appareil ajouté ou retiré par erreur —,
-mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (geste, fichier, constante ou test, motif),
-et `test_gabarit.py` rend chaque liste où l'appareil manque comme un geste : « G9 liste gravée :
-« "didier-sim-essai" » à ajouter à SERVICES de packages/didier_core/test/unit/test_compose_sim.py ».
-Après G1, **aucun test du cœur ne rougit sans que `test_gabarit.py` le dise** (rejoué à blanc le
-28/11, relevé [`docs/seances/2026-11-28-chrono-L3.md`](../../docs/seances/2026-11-28-chrono-L3.md)).
+**Les listes gravées** (bilan L3d, 28/11 : en L3b, la sono a dû étendre des dizaines de listes
+écrites en dur dans les tests du contrat, du pont, du cœur, de la fumée et de `fumee.sh`, sans
+qu'aucun texte ne les cite) : elles restent gravées — c'est ce qui fait rougir un appareil ajouté
+ou retiré par erreur —, mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (58 au 28/11 :
+geste, fichier, constante ou test, motif), et `test_gabarit.py` rend chaque liste où l'appareil
+manque comme un geste : « G9 liste gravée : « "didier-sim-essai" » à ajouter à SERVICES de
+packages/didier_core/test/unit/test_compose_sim.py ». Trois COMPTES gravés suivent aussi : le
+nombre de services du compose (`{services}`), d'épreuves après le socle (`{apres_socle}`) et
+d'épreuves à script (`{scripts}`), lus dans le compose et le plan. Pendant tous les gestes G1 à G10,
+**aucun test du cœur ne rougit sans que `test_gabarit.py` le dise** (rejoué à blanc le 28/11 sur
+l'appareil jetable `essai`, relevé
+[`docs/seances/2026-11-28-chrono-L3.md`](../../docs/seances/2026-11-28-chrono-L3.md) § Bilan L3d).
 Un test partagé renommé fait rougir `test_gabarit.py` de la sono (« introuvable ») : la table suit.
 
 ## Les gestes (numérotation du chrono, spec §10)
@@ -51,8 +55,11 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    `topics.py`, à `test/test_inventaire.py` et au compte de `test/test_topics_relatifs.py` ;
    graver le registre dans `test/test_appareils.py`. Dans `sono_core/contrat.py` : `TOPICS` et
    les noms, depuis `theatre_contrats.topics` — tous sous le préfixe `sono/`, sauf `diagnostics`. Le pont web et la page scène suivent seuls
-   (whitelists, `stop_all`, tuile) : relancer `packages/didier_core` (`test_web_protocol.py`
-   grave les listes du pont — les y étendre).
+   (whitelists, `stop_all`, tuile), mais leurs tests gravent les listes complètes : dès que
+   l'appareil est au registre, `test_web_protocol.py` (whitelists, `STOP_REPETITION`, ordre du
+   STOP), `test_panneau_appareils.py` (une ligne par appareil du registre) et
+   `test_appareils.py::test_listes_derivees_du_registre` rougissent — `test_gabarit.py` les dit
+   une par une (geste G2).
 3. **G3 — réglages** : `reglages.py` (YAML + bornes dures, `ReglagesError`), `config/sono.yaml`
    (défauts sûrs), `machines/sono/sono.yaml` (câblage de CETTE machine, lu aussi par la sim),
    `test_reglages.py` (fichier chargé = dictionnaire gravé ; bornes refusées).
@@ -120,4 +127,4 @@ niveaux de diagnostic ; `verifier_appareil` rougit pour chacune des 11 causes (u
 dont `stop_signal` ARM et sim, montage du script, module non importé, liste gravée sans
 l'appareil ou introuvable, `fumee.sh`) ; l'appareil jetable `essai`, généré dans un dossier
 temporaire avec les fichiers des listes gravées en liens, a ses tests rouges pour les bonnes
-raisons, s'importe (fabriques à config), et sa liste de 62 gestes est gravée en entier.
+raisons, s'importe (fabriques à config), et sa liste de 79 gestes est gravée en entier.

@@ -52,9 +52,13 @@ HORS_PREFIXE = ("diagnostics",)
 MODULES = ("noeud", "pilotes", "lancement", "essais")
 SIGNAL_ARRET = "SIGINT"
 COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
+SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
 # (geste, fichier, cible, motif) : `cible` = la constante ou le test (Python) dont le texte doit
-# porter `motif` ({nom} = l'appareil, {NOM} en capitales) ; cible None = le fichier entier (shell).
+# porter `motif` ({nom} = l'appareil, {NOM} en capitales ; pour un COMPTE gravé : {services} = les
+# services du compose de la sim, {apres_socle} = les épreuves du plan après image, demarrage et rtf,
+# {scripts} = celles qui ont un script) ;
+# cible None = le fichier entier (shell).
 # Relevé sur la sono le 28/11 (bilan L3d) ; une cible introuvable est elle-même un geste (table à
 # revoir), si bien qu'un test renommé ne fait pas taire la règle.
 LISTES_A_ETENDRE = (
@@ -62,6 +66,23 @@ LISTES_A_ETENDRE = (
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_registre_grave", '"{nom}/etat"'),
     ("G2", T + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/'),
     ("G2", T + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/'),
+    # Rejeu à blanc L3d (28/11) : un 2e appareil au registre fait rougir ces listes aussi (en L3b,
+    # L3a avait déjà posé la sono au registre : G2 n'avait pas été mesuré pour un 2e appareil).
+    ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_listes_derivees_du_registre", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "test_topics_lecture_jamais_publiables", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_repetition_route_console_seance_avant_animation",
+     '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "WHITELIST_BASE_GRAVEE", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "STOP_REPETITION", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "test_stop_appareils_seulement_types_connus_et_whitelistes", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "test_ordres_hors_stop_complement_du_stop", '"{nom}'),
+    ("G2", T + "test_web_protocol.py", "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues", '"{nom}'),
+    ("G2", T + "test_panneau_appareils.py", "test_ligne_sim_gravee", '"{nom}'),
+    ("G2", T + "test_panneau_appareils.py", "test_ligne_materiel_sante_refus_version", '"{nom}'),
+    ("G2", T + "test_panneau_appareils.py", "test_fraicheur_a_cinq_secondes", '"{nom}'),
+    ("G2", T + "test_panneau_appareils.py", "test_jamais_vue_et_illisible", '"{nom}'),
+    ("G2", T + "test_panneau_appareils.py", "test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception",
+     '"{nom}'),
     ("G6", T + "test_namespace_contract.py", "test_les_neuf_launch_sont_inventories",
      '"packages/{nom}_core/launch/{nom}.launch.py"'),
     ("G8", T + "test_arborescence.py", "CONTEXTES_DOCKERFILE", '"{nom}":'),
@@ -79,6 +100,11 @@ LISTES_A_ETENDRE = (
     ("G9", T + "test_fumee_programme.py", "test_chemins_images_egaux_a_ceux_de_fumee_sh", '"machines/{nom}/docker"'),
     ("G9", T + "test_fumee_programme.py", "test_image_absente_hors_ligne_invalide_sans_aucun_build", " {nom}"),
     ("G9", T + "test_fumee_programme.py", "test_journaux_et_recolte_deduits_du_compose", '"log-{nom}"'),
+    ("G9", T + "test_fumee_programme.py", "test_images_deduites_du_compose", '"machines/{nom}/docker"'),
+    ("G9", T + "test_fumee_programme.py", "test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou",
+     '"log-{nom}"'),
+    ("G9", T + "test_fumee_programme.py", "test_image_a_jour_reutilisee_sinon_seule_reconstruite_avec_etiquette",
+     "les {services} images"),
     ("G9", T + "test_coeurs_reserves.py", "test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs",
      '"didier-sim-{nom}"'),
     ("G9", T + "test_coeurs_reserves.py", "test_sim_repetable_en_ligne_de_commande", '"didier-sim-{nom}"'),
@@ -87,14 +113,20 @@ LISTES_A_ETENDRE = (
     ("G9", "machines/sim/fumee.sh", None, "didier-sim-{nom}"),
     ("G9", "machines/sim/fumee.sh", None, '"$JOURNAUX_SIM"/log-{nom}'),
     ("G9", "machines/sim/fumee.sh", None, "machines/{nom}/docker machines/{nom}/packages-docker.txt"),
+    ("G9", "machines/sim/fumee.sh", None, ', "{nom}"'),          # noeuds_attendus_vus (machines à nœuds)
     ("G10", T + "test_fumee_programme.py", "IDS", '"{nom}"'),
     ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh", '"{nom}": '),
+    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh",
+     "len(appels) == {scripts}"),
     ("G10", T + "test_fumee_programme.py", "test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides", " {nom},"),
     ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_six_demarrages_de_sim", '"validate-{nom}.sh"'),
     ("G10", T + "test_fumee.py", "test_ordre_canonique_des_epreuves", '"{nom}"'),
     ("G10", T + "test_fumee.py", "test_completer_marque_non_lancees_les_suivantes", '("{nom}", "non_lance")'),
     ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_compteurs", '{{"id": "{nom}"'),
     ("G10", T + "test_fumee.py", "test_ligne_historique_format_grave", '"{nom}": "non_lance"'),
+    ("G10", T + "test_fumee.py", "test_valeurs_attendues_gravees_en_tete_du_script", '"ATTENDU_{NOM}"'),
+    ("G10", T + "test_fumee.py", "test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance",
+     'page.count("non lancée") == {apres_socle}'),
     ("G10", T + "test_fumee.py", "test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification",
      '"validate-{nom}.sh"'),
     ("G10", T + "test_compose_sim.py", "EPREUVES", '"validate-{nom}.sh"'),
@@ -271,8 +303,15 @@ def _segment(texte: str, cible: str | None) -> str | None:
 
 def _listes_gravees(racine: pathlib.Path, nom: str) -> list[str]:
     gestes = []
+    services = len(_services_sim(racine / "machines" / "sim" / "docker-compose.yml"))
+    try:
+        epreuves = tomllib.loads(_lire(racine / "machines" / "sim" / "fumee" / "plan.toml") or "").get("epreuve", [])
+    except tomllib.TOMLDecodeError:
+        epreuves = []
+    comptes = {"services": services, "apres_socle": len(epreuves) - len(SOCLE),
+               "scripts": sum(1 for e in epreuves if e.get("script"))}
     for geste, fichier, cible, motif in LISTES_A_ETENDRE:
-        attendu = motif.format(nom=nom, NOM=nom.upper())
+        attendu = motif.format(nom=nom, NOM=nom.upper(), **comptes)
         segment = _segment(_lire(racine / fichier) or "", cible)
         ou = f"{cible} de {fichier}" if cible else fichier
         if segment is None:
