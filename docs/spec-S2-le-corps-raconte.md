@@ -103,6 +103,23 @@ sequenceDiagram
 - **Prompt** (`personas.MOVE_TEMPLATE`) : réécrit. Supprimer « ou quand TOI tu décides que ta
   lubie est finie » : la bouche transmet ce que David demande, elle ne décide pas (§8 bis).
 
+**Précisions du 28/11 (lot « réglages de parole », cohérence).**
+- **Prompt** : tous les exemples de geste de `MOVE_TEMPLATE` sont des lignes `GESTE {…}` ; le
+  seul JSON de fin montré porte l'émotion et le regard de tête. Retirés : « ou quand TOI tu veux
+  aller le voir » (aller_voir) et « ajoute "regarder" vers la chose » (pause).
+- **Pause qui nomme son objet** : `GESTE {"marche": "pause", "objet": "banc"}` →
+  `{"cmd": "pause", "origine": "david", "objet": "banc"}` ; le sélecteur regarde l'azimut de
+  l'objet résolu dans le tableau (ici ou loin), devant sinon. Sans objet, rien ne change.
+- **Un refus est dit une fois** : le refus que l'appel 2 a reçu (jeu, ou tableau des objets)
+  ferme la tâche sans continuation (`MoveTask.refus_deja_dit`) ; un refus qu'il n'a pas reçu
+  (verdict tardif du régisseur, réponse après 0,5 s) reste dit par la continuation.
+- **Le JSON de fin lit ENCORE les clés de mouvement** (écart à la règle ci-dessus, non résolu) :
+  trois chemins vivants en dépendent — un tour ordinaire dont le LLM met le geste en fin de
+  réplique (l'ancien ordre « parler puis bouger »), le « stop » du JSON de fin de l'appel 2
+  (gardé exprès par la revue adverse du 27/11 : un arrêt doit toujours passer) et la
+  continuation d'un geste échoué (réplique contrôlée, sans appel 1 : seul chemin où un autre
+  geste peut suivre un refus). 97 tests passent par là. À trancher avant de le retirer.
+
 **Latence.** Mesurée avant et après par le banc (premier mot) : tour sans geste, inchangée à
 ±0,1 s ; tour avec geste, au plus **+1,0 s** (accepté par David le 24/11 : « ça peut mettre un
 peu plus de temps si ça fait gagner de la cohérence »). Chiffres dans la PR.
