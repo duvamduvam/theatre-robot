@@ -1202,9 +1202,9 @@ régression du code) et chaque lot payait ≈ 1 h d'épreuves.
 
 ### Le nouveau programme : `python3 -m fumee` (lot F1, 25/11)
 
-Il remplacera `fumee.sh` en F3 ; **en F1 les deux coexistent** (la minuterie et « et dodo »
-restent à `fumee.sh`) jusqu'à ce qu'ils rendent le même verdict, épreuve par épreuve, sur une
-fumée complète (spec `docs/spec-F1-programme-fumee.md`, §8). Python 3.12, bibliothèque standard
+Il remplacera `fumee.sh` en F3 ; **les deux coexistent** jusque-là (spec
+`docs/spec-F1-programme-fumee.md`, §8). **Depuis F2 (28/11), la minuterie de nuit lance ce
+programme** (`--minuterie`, ci-dessous) ; `fumee.sh` ne sert plus qu'à « et dodo » et à la main. Python 3.12, bibliothèque standard
 seule, code dans `machines/sim/fumee/`, plan d'épreuves dans `machines/sim/fumee/plan.toml`
 (valeurs attendues, motifs, délais, sim de chaque épreuve, bloquants).
 
@@ -1217,7 +1217,21 @@ python3 -m fumee --rev '#42'                          # une PR
 python3 -m fumee --reprendre                          # même sha : vertes gardées, le reste rejoué
 python3 -m fumee --hors-ligne                         # aussi détecté seul (DNS de github.com)
 python3 -m fumee --profil performance                 # profil d'énergie fixe (ou balanced ; aucun = rien touché)
+python3 -m fumee --minuterie                          # la fumée de nuit (didier-fumee.service) : seulement si due
 ```
+
+- **`--minuterie`** (F2, 28/11 ; `didier-fumee.service`, toutes les 30 min) : tout le plan sur
+  `origin/main`, jamais une autre révision ni une sélection (refusé). Mêmes règles que
+  `fumee.sh --si-due` (plus bas) : décision « due ? » de `fumee_page.py due`, **sur `origin/main` à
+  jour** (`git fetch` d'abord, `--ref origin/main` ; `fumee.sh` lisait la branche `main` locale du
+  checkout, jamais avancée hors de main) ; pas due ou bloquée → rien ; banc pas sain (autre fumée,
+  verrou « sim occupée », conteneur vivant, charge, RTF, **plage sans commit** du fichier local
+  `~/.config/didier/plages-sans-commit`, `FUMEE_PLAGES`) → « reporté » au journal, sans page, code 0 ;
+  rappel `notify-send` + ligne RAPPEL si elle est due depuis plus de 2 jours et reportée, ou bloquée
+  (au plus toutes les 12 h, `dernier-rappel` commun) ; notification du verdict à la fin. **Ce qui
+  change** : le checkout de David peut être sur n'importe quelle branche (l'arbre de la fumée porte
+  la révision) ; la page s'écrit dans son `docs/fumee` et n'est commitée que s'il est sur `main`.
+  Rouge (1) et invalide (3) ne mettent pas l'unité en échec. Le programme n'éteint jamais le PC.
 
 - **Arbre de travail à lui** : `~/tmp/didier/fumee-arbre` (worktree git, `FUMEE_ARBRE`), remis
   exactement sur la révision à chaque fumée ; jamais le checkout de David (seul `docs/fumee` y est
@@ -1346,7 +1360,8 @@ Tests : faux `powerprofilesctl` en tête du PATH dans `test_fumee.py` (secteur, 
 déjà performance, absent ou en échec, SIGTERM et SIGINT pendant le démarrage de la sim).
 
 **Trois façons de la lancer**
-- `fumee.sh --si-due` : appelé toutes les 30 min par la minuterie (voir plus bas). Ne fait RIEN
+- `fumee.sh --si-due` : appelé toutes les 30 min par la minuterie **jusqu'au 28/11** (depuis F2, la
+  minuterie lance `python3 -m fumee --minuterie`, mêmes règles, ci-dessus). Ne fait RIEN
   si rien n'est dû ; dû = un commit touchant un **chemin TESTÉ** est entré dans `main` après le
   sha de la dernière page VERTE, OU 7 jours sans fumée verte. Chemins testés (règle du 10/11,
   liste gravée `CHEMINS_TESTES` en tête de `fumee_page.py`) : `packages/`, `data/`, `deploy/`,
@@ -1452,8 +1467,9 @@ le robot dans `data/` puis restaure tout (empreinte de `json/` et `medias/visual
   nœud « intrus ». `validate-namespace.sh` ne garde plus que les lignes qui commencent par « / »
   (`noms_ros`) et affiche le reste comme bruit (`bruit_cli`, ⚠️ dans le journal, jamais compté ;
   gravé par `test_namespace_contract.py`). Toute nouvelle lecture d'une liste de la CLI fait de même.
-- Une fumée n'a de sens que sur `main` : si le checkout est sur une autre branche, la minuterie
-  reporte (une fumée à la main marque la branche sur la page).
+- Une fumée de `fumee.sh` n'a de sens que sur `main` : si le checkout est sur une autre branche,
+  `--si-due` reporte (une fumée à la main marque la branche sur la page). La minuterie du programme
+  (F2) ne reporte plus pour ça : elle fume `origin/main` dans son arbre, et ne commite pas.
 - **Jamais `docker logs … | grep -q` (ni `docker ps … | grep -q`) sous `pipefail`** : grep -q sort
   au premier motif, l'écrivain meurt de SIGPIPE (141) dès que la sortie dépasse un tampon, la
   pipeline échoue alors que le motif est là. Vu le 16/11 23:30 : avec la tête, chat_node (micro
@@ -1476,13 +1492,17 @@ le robot dans `data/` puis restaure tout (empreinte de `json/` et `medias/visual
 **Minuterie systemd utilisateur** (`machines/sim/`, sans sudo) :
 ```bash
 machines/sim/installer-fumee.sh                 # copie didier-fumee.{service,timer} dans ~/.config/systemd/user/, active
+systemctl --user cat didier-fumee.service       # F2 : ExecStart=/usr/bin/python3 -u -m fumee --minuterie, WorkingDirectory=…/machines/sim
 systemctl --user list-timers didier-fumee.timer # prochain essai (toutes les :00 et :30 ; Persistent=true rattrape un PC éteint)
 journalctl --user -u didier-fumee.service -e    # sortie du dernier essai
 tail ~/.local/state/didier-fumee/journal.log    # reporté / début / fin
 machines/sim/installer-fumee.sh --desinstaller  # arrête, désactive, supprime les unités
 ```
-Le chemin de `fumee.sh` écrit dans l'unité est celui du checkout d'où l'on lance l'installeur :
-**le relancer depuis le checkout de `main`** une fois le lot fusionné (un worktree peut disparaître).
+Le `machines/sim` écrit dans l'unité (`WorkingDirectory`, d'où vient le CODE du programme ; la
+révision fumée reste `origin/main`) est celui du checkout d'où l'on lance l'installeur : **le
+relancer depuis le checkout de `main`** une fois le lot fusionné (un worktree peut disparaître).
+Une unité installée avant F2 lance encore `fumee.sh --si-due`, qui reporte tant que le checkout
+n'est pas sur `main`.
 **Première page réelle** : la fumée complète a été jouée une fois à la main le 07/11 (verte :
 RTF 0,979 ; namespace 5/5, catalogue 4/4, parle 3/3, V-R3 21/21, A1 14/14 ; 35 min), mais sa page
 a été perdue avec /tmp lors de l'extinction accidentelle ci-dessus. Aucune page n'existe donc

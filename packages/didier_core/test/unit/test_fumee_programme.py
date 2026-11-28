@@ -5,7 +5,9 @@ remplacé ici par `Faux`, qui joue docker, git et le thermomètre et note chaque
 attendues GRAVÉES, jamais recalculées par le code testé.
 """
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,7 +17,7 @@ SIM = Path(__file__).resolve().parents[4] / "machines" / "sim"
 sys.path.insert(0, str(SIM))
 
 from fumee import __main__ as programme  # noqa: E402
-from fumee import epreuve, images, plan as plans, rapport  # noqa: E402
+from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport  # noqa: E402
 from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 
 fp = rapport.fp
@@ -1052,3 +1054,125 @@ def test_famille_exclusive_des_autres_choix(banc, capsys):
 def test_systeme_sans_sensors_rend_un_thermometre_absent(tmp_path):
     # Runner GitHub : ni lm-sensors ni powerprofilesctl. Absent = banc sain, jamais une exception.
     assert Systeme({"PATH": str(tmp_path)}).temperature() is None
+
+
+# --- 12. La fumée de nuit (F2, 28/11) : la minuterie lance le programme --------------------------
+
+def _minuterie(banc, rc, ligne):
+    """main() en minuterie, la décision « due ? » jouée ; rend (sy, tmp_path)."""
+    sy, tmp_path = banc
+    sy.env.update(FUMEE_CHARGE_MAX="1000", FUMEE_PLAGES=str(tmp_path / "plages"))
+    reponse = sy.sortie
+
+    def sortie(cmd, **k):
+        if "fumee_page.py due" not in " ".join(cmd):
+            return reponse(cmd, **k)
+        sy.cmds.append(list(cmd))
+        return rc, ligne
+    sy.sortie = sortie
+    return sy, tmp_path
+
+
+def _notifs(sy):
+    return [c[1:] for c in sy.cmds if c[0] == "notify-send"]
+
+
+def _journal(tmp_path):
+    return (tmp_path / "etat" / "journal.log").read_text(encoding="utf-8")
+
+
+def test_minuterie_pas_due_ne_lance_rien_et_decide_sur_origin_main(banc):
+    sy, tmp_path = _minuterie(banc, 1, "pas_due\tdernière fumée verte c0ffee0 = code de main\t\tnon\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    gits = [c for c in sy.cmds if c[0] == "git"]
+    assert gits == [["git", "-C", str(tmp_path / "depot"), "fetch", "-q", "origin"]]   # AVANT la décision
+    due = next(c for c in sy.cmds if "fumee_page.py" in " ".join(c))
+    assert due[-2:] == ["--ref", "origin/main"]
+    assert sy.ups() == [] and _notifs(sy) == []
+    os.close(bancs.prendre_flock(tmp_path / "etat", 0))   # verrou rendu
+
+
+def test_minuterie_due_fume_tout_le_plan_et_notifie_le_verdict(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\taucune fumée verte connue\t2026-11-28T21:00:00+01:00\tnon\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
+                         "validate-machines.sh", "validate-audio.sh"]
+    res = json.loads(next((tmp_path / "brut").glob("*/resultat.json")).read_text())
+    assert (res["mode"], res["raison"], res["essai"], res["verdict"]) == (
+        "minuterie", "due : aucune fumée verte connue", False, "vert")
+    assert _notifs(sy) == [["Didier : fumée vert", "Page docs/fumee/{} (sha c0ffee0)".format(res["page"])]]
+
+
+def test_minuterie_reporte_dans_une_plage_sans_commit(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\taucune fumée verte connue\t2026-11-28T21:00:00+01:00\tnon\n")
+    (tmp_path / "plages").write_text("# jours début fin\n6 22 24\n")
+    sy.env["FUMEE_MAINTENANT"] = "6 21"                  # samedi 21 h : l'heure qui précède la plage
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert sy.ups() == [] and sy.lances == []
+    assert "reporté : plage sans commit ({})".format(tmp_path / "plages") in _journal(tmp_path)
+    assert not list((tmp_path / "brut").glob("*/resultat.json"))
+
+
+@pytest.mark.parametrize("texte, jour, heure, dedans", [
+    ("1-5 9 18", 3, 8, True),       # l'heure qui précède
+    ("1-5 9 18", 3, 17, True),
+    ("1-5 9 18", 3, 18, False),     # FIN exclue
+    ("1-5 9 18", 6, 10, False),     # samedi hors jours
+    ("6 22 24", 6, 23, True),
+    ("# 1-7 0 24", 4, 12, False),   # plage commentée (11/11 levée le 25/11)
+    ("1-7 x 24", 4, 12, False),     # illisible : ignorée
+    ("", 4, 12, False),
+])
+def test_plages_sans_commit_memes_regles_que_fumee_sh(texte, jour, heure, dedans):
+    assert minuterie.dans_plage(texte, jour, heure) is dedans
+
+
+def test_minuterie_rappel_quand_reportee_au_plus_toutes_les_12_h(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\t3 commit(s) de code\t2026-11-25T10:00:00+01:00\toui\n")
+    (tmp_path / "sim-occupee").write_text("agent 20:00\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert programme.main(["--minuterie"], sy=sy) == 0   # 30 min plus tard : pas de second rappel
+    assert _notifs(sy) == [["Didier : fumée en retard", "Due depuis plus de 2 jours, toujours reportée. "
+                                                         "Lance fumee.sh --et-dodo en allant te coucher."]]
+    assert _journal(tmp_path).count("RAPPEL : une fumée est due depuis 2026-11-25T10:00:00+01:00 et reste "
+                                    "reportée (la sim est réservée par « agent 20:00 »") == 1
+    assert sy.ups() == []
+
+
+def test_minuterie_bloquee_rappelle_le_rouge_confirme(banc):
+    sy, tmp_path = _minuterie(banc, 1, "bloquee\tbloquée : 2 fumées rouges sur le code c0ffee0\t"
+                                       "2026-11-25T10:00:00+01:00\toui\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert _notifs(sy) == [["Didier : fumée rouge confirmée", "Plus de relance automatique sur ce code tant "
+                                                               "qu'aucun commit de code n'arrive. Voir docs/fumee/."]]
+    assert "RAPPEL : une fumée est due depuis 2026-11-25T10:00:00+01:00 et reste bloquée : 2 fumées rouges" \
+        in _journal(tmp_path)
+    assert sy.ups() == []
+
+
+@pytest.mark.parametrize("options", [["--rev", "f2-nuit"], ["--rev", "#42"], ["--epreuves", "a1"],
+                                     ["--famille", "logique"], ["--reprendre"]])
+def test_minuterie_ne_fume_que_tout_origin_main(options):
+    with pytest.raises(SystemExit):
+        programme.options(["--minuterie"] + options)
+
+
+def test_unite_de_nuit_installee_lance_le_programme_et_n_eteint_jamais(tmp_path):
+    """F2 (28/11) : didier-fumee.service lance `python3 -u -m fumee --minuterie` depuis machines/sim,
+    plus fumee.sh ; aucune extinction. L'installeur est joué avec un FAUX systemctl en tête du PATH."""
+    faux = tmp_path / "bin"
+    faux.mkdir()
+    (faux / "systemctl").write_text('#!/bin/sh\necho "$@" >>"$FAUX_SYSTEMCTL"\n')
+    (faux / "systemctl").chmod(0o755)
+    env = {"PATH": "{}:/usr/bin:/bin".format(faux), "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "conf"),
+           "FAUX_SYSTEMCTL": str(tmp_path / "appels")}
+    r = subprocess.run(["bash", str(SIM / "installer-fumee.sh")], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    unite = (tmp_path / "conf" / "systemd" / "user" / "didier-fumee.service").read_text(encoding="utf-8")
+    actives = [l for l in unite.splitlines() if l and not l.startswith("#")]
+    assert "ExecStart=/usr/bin/python3 -u -m fumee --minuterie" in actives
+    assert "WorkingDirectory={}".format(SIM) in actives
+    assert {"KillMode=mixed", "SuccessExitStatus=1 3", "Type=oneshot"} <= set(actives)
+    assert not [l for l in actives if re.search(r"fumee\.sh|poweroff|suspend|dodo|@SIM@", l)]
+    assert (tmp_path / "appels").read_text().splitlines()[:2] == [
+        "--user daemon-reload", "--user enable --now didier-fumee.timer"]

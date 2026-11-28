@@ -1,5 +1,6 @@
-# Lot F — essai toutes les 30 min. OPPORTUNISTE : le script décide s'il y a quelque chose à
-# faire (fumée due ?) et si le PC est assez calme ; sinon il sort en silence. Jamais de plage
+# Lot F — essai toutes les 30 min. OPPORTUNISTE : le programme (F2, 28/11 : python3 -m fumee
+# --minuterie) décide s'il y a quelque chose à faire (fumée due ?) et si le PC est assez calme ;
+# sinon il sort en silence. Jamais de plage
 # à réserver (David : « je n'arrive jamais à garder une plage vide »).
 [Unit]
 Description=Didier — essai de fumée nocturne toutes les 30 min

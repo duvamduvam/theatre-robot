@@ -322,6 +322,25 @@ def _due(depot, maintenant):
                           capture_output=True, text=True)
 
 
+def test_cli_due_ref_origin_main_voit_le_code_que_main_local_ignore(depot):
+    """F2 (28/11) : la minuterie du programme décide sur origin/main (la révision qu'elle teste) ;
+    la branche main LOCALE du checkout de David, jamais mise à jour hors de main, ne voyait rien."""
+    ici = datetime.now().astimezone()
+    a = _commit(depot, "packages/code.txt", "code A")
+    _ecrire_resultat(depot, "2026-11-28-0100", _res(a, "vert", (ici - timedelta(hours=3)).isoformat()))
+    _git(depot, "checkout", "-q", "-b", "travail")
+    b = _commit(depot, "packages/code.txt", "code B")       # arrivé sur origin, pas dans main locale
+    _git(depot, "update-ref", "refs/remotes/origin/main", b)
+    _git(depot, "checkout", "-q", "main")
+    sans = _due(depot, ici)
+    assert sans.returncode == 1 and sans.stdout.startswith("pas_due\tdernière fumée verte {} = code de main".format(a[:7]))
+    avec = subprocess.run(["python3", str(FUMEE_PY), "due", "--sortie", str(depot / "docs" / "fumee"), "--depot",
+                           str(depot), "--ref", "origin/main", "--maintenant", ici.isoformat()],
+                          capture_output=True, text=True)
+    assert avec.returncode == 0 and avec.stdout.startswith("due\t1 commit(s) de code dans main depuis la dernière "
+                                                           "fumée verte ({})".format(a[:7]))
+
+
 def test_cli_due_rouge_puis_confirmation_puis_blocage_puis_nouveau_code(depot):
     """Le scénario du 08/11 rejoué : un rouge, UNE confirmation, puis silence jusqu'au code suivant."""
     ici = datetime.now().astimezone()          # les commits portent l'heure réelle
