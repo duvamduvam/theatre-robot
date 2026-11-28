@@ -45,15 +45,24 @@ done
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_demo.jsonl 2>/dev/null | head -1; }
 capture_demarrer vr2 --dernier $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
-  --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry
+  --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry \
+  --dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche
 has() { grep -q "\"type\": \"$1\"" "$(J)" 2>/dev/null; }
+# Mise en route en BOUCLE FERMÉE (fumée F2 du 28/11 : le « start » `-1` s'est perdu à la
+# découverte, aucun scenario_start, Didier jamais parti, 4/12 sans rien dire de Didier ; même
+# piège que V-R3 le 14/10). `route` est renvoyée jusqu'à ce que route_state (latché) la confirme,
+# « start » jusqu'à ce que le journal porte scenario_start (idempotent : « scénario déjà
+# démarré »). Les verdicts ne changent pas : un start jamais vu reste ❌.
+ROUTE() { for i in 1 2 3; do P route "$1"; capture_lire $NS/route_state msg 6 --tout-age --valeur "$1" >/dev/null && return 0; done
+  echo "  ⚠️ route_state ≠ $1 après 3 envois (dernier : $(capture_lire $NS/route_state msg 0 --tout-age))"; }
+START() { for i in 1 2 3; do P rehearsal/cmd start; for j in 1 2 3; do has scenario_start && return 0; sleep 1; done; done; }
 hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\""; }
 
 echo "=== T1 départ + start $(date +%T) ==="
-P route off; P route restart
+ROUTE off; P route restart
 timeout 10 gz service -s /world/stage/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 3000 \
   --req 'name: "dadou_robot", position: {x: 0, y: 0, z: 0.3}, orientation: {w: 1}' >/dev/null 2>&1
-sleep 2; P route_speed 1.0; P route on; T0=$(date +%s); P rehearsal/cmd start; sleep 3
+sleep 2; P route_speed 1.0; ROUTE on; T0=$(date +%s); START; sleep 3
 verdict "$(has scenario_start && echo 1 || echo 0)" "journal : scenario_start"
 
 echo "=== T2 chien de garde (attente de zero1, t≈50 s) $(date +%T) ==="

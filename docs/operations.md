@@ -1213,6 +1213,8 @@ cd machines/sim && python3 -m fumee                   # tout le plan, sur origin
 python3 -m fumee --rev ma-branche --epreuves a1       # une révision, une épreuve (+ image, demarrage, rtf)
 python3 -m fumee --rev ma-branche --famille logique   # la fumée du runner GitHub : SANS sonde rtf (F2)
 systemd-run --user -p KillMode=mixed --working-directory=$PWD python3 -u -m fumee --rev ma-branche   # détachée ; « systemctl --user stop » arrête aussi la sim
+# Journal dans un fichier : -p StandardOutput=file:<fichier> -p StandardError=file:<fichier>, JAMAIS « bash -c "… > fichier" » :
+# KillMode=mixed envoie SIGTERM au bash seul, le programme reçoit SIGKILL, et sim, verrou et cœurs restent (vu le 28/11)
 python3 -m fumee --rev '#42'                          # une PR
 python3 -m fumee --reprendre                          # même sha : vertes gardées, le reste rejoué
 python3 -m fumee --hors-ligne                         # aussi détecté seul (DNS de github.com)

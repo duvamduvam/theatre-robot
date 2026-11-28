@@ -525,6 +525,13 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # sous un STOP » compris (PR #68) : 1 (T1) + 2 (T2) + 6 (T3) + 3 (T4).
     pannes = (SCRIPTS / "validate-rehearsal-faults.sh").read_text(encoding="utf-8")
     assert len(re.findall(r'^verdict "\$\(', pannes, re.M)) == 12
+    # Mise en route en BOUCLE FERMÉE (fumée F2 du 28/11 : « start » `-1` perdu, 4/12 sans rien dire
+    # de Didier) : ni `route on` ni `start` ne partent en un seul envoi hors de ROUTE() et START().
+    code = [l for l in pannes.splitlines() if not l.lstrip().startswith("#")]
+    assert not [l for l in code if re.search(r"\bP (route on|rehearsal/cmd start)\b", l)
+                and not l.startswith(("ROUTE()", "START()"))]
+    assert [l for l in code if "ROUTE on" in l] == ["sleep 2; P route_speed 1.0; ROUTE on; T0=$(date +%s); START; sleep 3"]
+    assert "--dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche" in pannes
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]
