@@ -484,7 +484,9 @@ décision dit ce qu'elle SUPPRIME.*
 ### 5.0 Ce que « réussi » veut dire (critères de fin du chantier)
 
 1. **Ajouter un appareil ≈ 1 jour**, en suivant un gabarit documenté, sans copier ni code
-   ni JSON (la sono le prouvera, §6 L3).
+   ni JSON (la sono le prouvera, §6 L3). *28/11 (L3d) : non coché — ≈ 41 min d'agent en L3b et
+   15 min au rejeu à blanc, mais des gestes encore non guidés corrigés en route, G11 (déploiement)
+   et la décision 23 restent en L3c ; relevé `docs/seances/2026-11-28-chrono-L3.md`.*
 2. **Une vérité par donnée** : chaque JSON, le catalogue de commandes, chaque nom de topic
    n'existe qu'à UN endroit ; les autres le lisent.
 3. **Tout dans la sim** : robot + appareils jouent ensemble dans une même séance
