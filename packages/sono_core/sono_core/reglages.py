@@ -101,7 +101,7 @@ def charger_config(chemin):
 
 def charger_manifeste(chemin):
     """{chemin relatif: durée en ms, ou None si inconnue} du manifeste des audios privés ; lève
-    ReglagesError. Fait du 28/11 : 236 des 257 entrées (des mp3) ont `duree_s: null`."""
+    ReglagesError. Fait du 29/11 : 219 des 238 entrées (des mp3) ont `duree_s: null`."""
     try:
         with open(chemin, encoding="utf-8") as f:
             brut = json.load(f)

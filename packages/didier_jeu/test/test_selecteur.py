@@ -210,6 +210,22 @@ def test_naissance_de_piste_engagee_donne_un_maintien_en_moins_de_1_s():
                                    "ne suffit pas à l'interrompre (il faut 0,90)")
 
 
+def test_repertoire_reel_sans_accueil_le_selecteur_ne_le_propose_pas():
+    """29/11 : plus aucune séquence `bonjour` jouable (ses deux séquences jouaient un audio de
+    random/, retiré). Sur le VRAI répertoire, une personne naît : regarder et approcher restent,
+    l'accueil n'est jamais candidat ; témoin : un pool accueil factice le remet au top 3."""
+    from conftest import SEQUENCES, donnees_reglages
+    from didier_jeu.repertoire import candidates, par_emploi
+    pools, _, _ = par_emploi(candidates(SEQUENCES), donnees_reglages()["emplois"])
+    assert "accueil" not in pools
+
+    def top3(sel):
+        d = journal(jouer(sel, 0.0, 0.3, [(0.0, marche)], continu=boite(0.0, 0.3)), "decision")
+        return [c["action"] for c in d[0][1]["top3"]]
+    assert top3(fabriquer(pools=pools)) == ["regarder", "approcher", "rien"]
+    assert top3(fabriquer()) == ["regarder", "accueil", "approcher"]
+
+
 def test_naissance_de_piste_libre_donne_un_choix_en_moins_de_1_s():
     out = jouer(fabriquer(), 0.0, 2.0, continu=boite(0.0, 2.0))
     d = journal(out, "decision")

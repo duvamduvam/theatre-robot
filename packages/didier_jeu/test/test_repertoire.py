@@ -4,17 +4,16 @@ import pytest
 
 from conftest import DEPLACEMENTS_YAML, SEQUENCES
 
-# Les séquences jouables par le sélecteur au 02/11 : clé `types`, hors bugs/,
+# Les séquences jouables par le sélecteur au 29/11 : clé `types`, hors bugs/,
 # SANS piste roues. Une séquence ajoutée/retirée dans json/ fait rougir ici.
+# 29/11 (décision de David, « retire tout random ») : les 8 séquences qui jouaient un audio de
+# random/ sont retirées (eternel-show/bon-attend, c-est-qui-le-con, t-es-sur ; tout random/).
 JOUABLES = [
     "eternel-short/appel-eternel-life.json",
-    "eternel-show/appel-eternel-life-show.json", "eternel-show/bon-attend.json",
-    "eternel-show/c-est-qui-le-con.json", "eternel-show/internet.json",
+    "eternel-show/appel-eternel-life-show.json", "eternel-show/internet.json",
     "eternel-show/little-move.json", "eternel-show/little-neck.json",
     "eternel-show/little-neck2.json", "eternel-show/neck-side-to-side.json",
-    "eternel-show/t-es-sur.json", "eternel-show/upload-cerveau.json", "eternel-show/warning.json",
-    "random/aurore.json", "random/michel-sardou.json", "random/pour-votre-securite.json",
-    "random/quand-on-voit.json", "random/quoi-ma-geule.json", "videos/eye-left.json",
+    "eternel-show/upload-cerveau.json", "eternel-show/warning.json", "videos/eye-left.json",
 ]
 
 
@@ -75,11 +74,10 @@ def test_emplois_grave():
     from conftest import donnees_reglages
     from didier_jeu.repertoire import candidates, par_emploi
     pools, sans_emploi, doublons = par_emploi(candidates(SEQUENCES), donnees_reglages()["emplois"])
+    # Plus aucun accueil depuis le 29/11 (ses deux séquences jouaient un audio de random/) : le
+    # pool est absent, le sélecteur ne propose plus d'accueil (test_selecteur, pool absent).
     assert {k: [s.nom for s in v] for k, v in pools.items()} == {
-        "accueil": ["bon-attend", "t-es-sur"],
-        "spontanee": ["c-est-qui-le-con", "little-move", "little-neck", "little-neck2",
-                      "neck-side-to-side", "aurore", "michel-sardou", "pour-votre-securite",
-                      "quand-on-voit", "quoi-ma-geule", "eye-left"],
+        "spontanee": ["little-move", "little-neck", "little-neck2", "neck-side-to-side", "eye-left"],
     }
     # types [] : chargées mais sans emploi (journalisées au démarrage).
     assert sans_emploi == ["appel-eternel-life", "appel-eternel-life-show", "internet",

@@ -57,7 +57,7 @@ volume, fondu, son de fond, listes de lecture, piste « sono » des séquences, 
 
 Données : la sono lit le **manifeste déployé** (`audios-prives.json`, vérité dans `data/json/`)
 — chemins valides et durées — et les fichiers des medias privés copiés par Ansible. Elle ne lit
-pas `catalogue` (elle joue robot éteint). Fait du 28/11 : 236 des 257 entrées (des mp3) ont
+pas `catalogue` (elle joue robot éteint). Fait du 29/11 : 219 des 238 entrées (des mp3) ont
 `duree_s: null` : `duree_ms` vaut alors `null`.
 
 ## Pilotes

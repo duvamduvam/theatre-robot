@@ -452,9 +452,15 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 
 - **Où ils sont** : `~/Nextcloud/dev/didier/medias-prives/audios/` (variable
   `DIDIER_MEDIAS_PRIVES` pour une autre racine), hors git, synchronisé par Nextcloud, même
-  arborescence que l'ancien `data/medias/audios/` (254 audios au 14/11). Le dépôt n'en garde que le
-  manifeste `data/json/audios-prives.json` (chemin, sha256, taille, durée des wav) ;
-  `data/medias/audios/` est ignoré par git, sauf son README.
+  arborescence que l'ancien `data/medias/audios/` (254 audios au 14/11, 257 au 22/11, **238 au
+  29/11**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
+  taille, durée des wav) ; `data/medias/audios/` est ignoré par git, sauf son README.
+- **Archives** : un audio retiré est DÉPLACÉ (jamais effacé) sous
+  `~/Nextcloud/dev/didier/medias-prives/archives/audios-retires-<date>/`, même arborescence. Le
+  29/11 (ménage demandé par David) : `audios-retires-2026-11-29/` reçoit les 19 audios retirés,
+  soit tout `random/` (10, avec les 8 séquences qui les jouaient), tout `song/` (6), la copie
+  Nextcloud `didier20/.attachments.372811/`, l'enregistrement brut `eternel-short/voice_0435…` et
+  le doublon `effects/applause.wav` (le `.mp3` reste).
 - **Sim** : `machines/sim/docker-compose.yml` monte le dossier privé en lecture seule sur
   `/home/ros2_ws/src/robot/medias/audios` des conteneurs `monde` et `robot`. Dossier absent : Docker
   le crée vide et `monde/entree.sh` affiche « AVERTISSEMENT audios privés » en tête du journal de
@@ -474,7 +480,8 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 cp mon-son.mp3 ~/Nextcloud/dev/didier/medias-prives/audios/speak/   # jamais dans le dépôt
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees verifier-audios data   # 0 faute
-# puis regraver le nombre de test_le_manifeste_porte_les_254_audios_du_14_11 (test_audios_prives.py),
+# puis regraver le nombre de test_le_manifeste_porte_les_238_audios_du_29_11 (test_audios_prives.py)
+# et celui de test_manifeste_du_depot_lu (sono_core/test/test_reglages.py),
 # citer l'audio (speak/mon-son.mp3) dans la séquence, commiter le manifeste ; déployer le robot.
 ```
 
