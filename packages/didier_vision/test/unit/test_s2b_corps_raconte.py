@@ -399,3 +399,43 @@ def test_fumee_28_11_le_refus_local_est_la_reponse_du_corps():
     assert "n'a pas répondu" not in direction
     assert duree < geste_dabord.ATTENTE_CORPS_S * 0.8, "aucune attente du délai de garde"
     assert dits == ["Un éléphant ?", "Je n'en vois pas ici."]
+
+
+# --- Pause « regarde » qui nomme son objet (lot « réglages de parole », 28/11) --------
+# Fumée conversation, scène D : « il y a une lettre sur le banc, tu pourrais regarder ? »
+# regardait DEVANT : la pause ne nommait pas le banc. Le LLM écrit désormais
+# GESTE {"marche": "pause", "objet": "banc"} ; la bouche le transmet tel quel, le sélecteur
+# regarde l'azimut du banc (didier_jeu, test_pause_regard).
+
+PAUSE_BANC = {"cmd": "pause", "origine": "david", "objet": "banc"}
+
+
+def test_la_pause_qui_nomme_le_banc_part_avec_son_objet():
+    dits, publies, brain = _tour_complet(
+        [['GESTE {"marche": "pause", "objet": "banc"}\n'],
+         ['Une lettre ? Je regarde le banc. {"emotion": "surprise"}']],
+        "Il y a une lettre sur le banc, tu pourrais regarder ?")
+    assert publies == [PAUSE_BANC]
+    assert dits == ["Une lettre ?", "Je regarde le banc."]
+    assert len(brain.appels) == 2
+
+
+def test_la_pause_sans_objet_garde_sa_forme_dhier():
+    _, publies, _ = _tour_complet(
+        [['GESTE {"marche": "pause"}\n'], ['Je regarde. {"emotion": "surprise"}']], "Regarde ça !")
+    assert publies == [{"cmd": "pause", "origine": "david"}]
+
+
+@pytest.mark.parametrize("objet", ['""', '"   "', "12", "null", '["banc"]'])
+def test_objet_illisible_la_pause_part_sans_lui(objet):
+    _, publies, _ = _tour_complet(
+        [['GESTE {"marche": "pause", "objet": %s}\n' % objet], ['Je regarde. {"emotion": "surprise"}']],
+        "Regarde ça !")
+    assert publies == [{"cmd": "pause", "origine": "david"}]
+
+
+def test_objet_de_la_pause_rogne_casse_gardee():
+    _, publies, _ = _tour_complet(
+        [['GESTE {"marche": "pause", "objet": "  Banc "}\n'], ['Oh. {"emotion": "surprise"}']],
+        "Regarde le banc, là-bas.")
+    assert publies == [{"cmd": "pause", "origine": "david", "objet": "Banc"}]

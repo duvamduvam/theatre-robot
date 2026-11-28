@@ -349,6 +349,11 @@ LOOK_HOLD_MS = 4000
 # « Regarde ça » (lot « texte raccord », 18/11) : valeur de la clé "marche" ET de l'ordre publié
 # sur chat_move (contrat didier_rehearsal.contracts.CHAT_MOVE_PAUSE, gravé des deux côtés).
 PAUSE_CMD = "pause"
+# Champ OPTIONNEL de la pause (28/11, fumée conversation scène D : « une lettre sur le banc »
+# regardait devant) : l'objet nommé par David, que le sélecteur résout dans le tableau pour
+# regarder son azimut (contrat didier_rehearsal.contracts.CHAT_MOVE_PAUSE_OBJET, gravé des deux
+# côtés). Même clé côté LLM, sur la ligne GESTE : {"marche": "pause", "objet": "banc"}.
+PAUSE_OBJET = "objet"
 # ORIGINE d'une demande de mouvement (lot S1, 25/11) : contrat didier_rehearsal.contracts
 # CHAT_MOVE_ORIGINE_DAVID / CHAT_MOVE_ORIGINE_DIDIER, gravé des deux côtés (test de contrat).
 # « david » = un ordre (mot d'arrêt, demande d'un tour humain), « didier » = une proposition.
@@ -1068,7 +1073,7 @@ class ConversationEngine:
             for key, value, _intent in gestures:
                 logger.warning("Clé \"%s\" : %r ignoré : la même réplique demande \"pause\" "
                                "(il s'arrête pour regarder, il ne part pas).", key, value)
-            return self._emit_start(PAUSE_CMD, "Clé \"marche\" : pause")
+            return self._emit_start(self._pause(params), "Clé \"marche\" : pause")
         if gestures:
             key, value, intent = gestures[0]
             if cmd == "go":
@@ -1110,6 +1115,23 @@ class ConversationEngine:
             return False
         self._emit_start("go", "Clé \"marche\" : go")
         return False
+
+    @staticmethod
+    def _pause(params: dict):
+        """Ordre de pause à publier : "pause" seul (forme d'avant, inchangée), ou
+        {"cmd": "pause", "origine": "david", "objet": …} si le LLM nomme l'objet à regarder
+        (PAUSE_OBJET : chaîne non vide, rognée, casse gardée — la résolution est l'affaire du
+        sélecteur, comme pour aller_voir). Autre valeur : warning, pause SANS objet (elle part
+        quand même : il regarde devant, comme avant)."""
+        if PAUSE_OBJET not in params:
+            return PAUSE_CMD
+        raw = params[PAUSE_OBJET]
+        objet = raw.strip() if isinstance(raw, str) else None
+        if not objet:
+            logger.warning("Clé \"%s\" de la pause ignorée : %r (attendu un nom d'objet).",
+                           PAUSE_OBJET, raw)
+            return PAUSE_CMD
+        return {"cmd": PAUSE_CMD, "origine": ORIGINE_DAVID, PAUSE_OBJET: objet}
 
     # ---------------------------------------------------------------------------------
     # Lot S2b (§3) : « demander d'abord, parler ensuite »
@@ -1393,8 +1415,11 @@ class ConversationEngine:
             # tête : la demande de réflexion part aussi.
             paused = self._notify_move(event.params, spontaneous)
             # Regard : tête seule, permis en tour spontané (aucun déplacement) ;
-            # une pause « regarde ça » regarde toujours (devant à défaut).
-            self._notify_look(event.params, default_angle=0 if paused else None)
+            # une pause « regarde ça » regarde toujours (devant à défaut). Pause qui nomme
+            # son objet : c'est le CORPS qui regarde vers lui (sélecteur) — un « devant » de
+            # la bouche, publié après, l'écraserait (gaze_follower prend le dernier).
+            nomme = isinstance(event.params, dict) and bool(event.params.get(PAUSE_OBJET))
+            self._notify_look(event.params, default_angle=0 if paused and not nomme else None)
             self._notify_reflect(event.params)
             return event.params
 

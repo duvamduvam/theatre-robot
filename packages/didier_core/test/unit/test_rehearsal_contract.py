@@ -229,6 +229,17 @@ def test_s1_origines_et_marche_gravees_des_deux_cotes():
         assert f"\n{ligne}\n" in src, ligne
 
 
+def test_objet_de_la_pause_grave_des_deux_cotes():
+    """28/11 (fumée conversation, scène D) : champ optionnel « objet » de la pause, écrit par la
+    bouche (conversation.PAUSE_OBJET), lu par le sélecteur (relais.PAUSE_OBJET)."""
+    assert contracts.CHAT_MOVE_PAUSE_OBJET == "objet"
+    src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
+           / "conversation.py").read_text(encoding="utf-8")
+    assert '\nPAUSE_OBJET = "objet"\n' in src
+    # La pause qui nomme un objet reste une pause pour la lecture unique (régisseur, relais).
+    assert contracts.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
+
+
 def test_itineraire_chantiers():
     route = load_route(_yaml("config", "chantiers.yaml"))
     assert route.name == "nefs-titan-grise"
