@@ -118,7 +118,8 @@ Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si 
 
 # Mouvement à la voix (lot I1, 22/10, demande de David : « il faut qu'il se
 # mette en mouvement quand nécessaire »). Didier ne pilote RIEN lui-même : la
-# clé "marche" de son JSON de fin part sur rehearsal/chat_move, et le SEUL
+# clé "marche" (depuis S2b, 27/11 : sur la ligne GESTE de l'appel 1, plus dans le
+# JSON de fin) part sur rehearsal/chat_move, et le SEUL
 # consommateur est le régisseur de la répétition simulée, qui décide (route /
 # route_speed, jamais plus vite que la vitesse en vigueur, jamais contre un
 # `off` de David). Ajouté APRÈS le bloc partenaire : c'est un contrat
@@ -147,23 +148,30 @@ Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si 
 # de chacun lui redonnant la main, cf. didier_vision.ai.move_task). Convention d'angle : + =
 # gauche (cf. conversation.TURN_WORDS / LOOK_WORDS, bornes FORWARD_MAX_M /
 # TURN_MAX_DEG — les nombres du prompt doivent rester dans ces bornes).
+# Réglages de parole, cohérence (28/11) : exemples et consignes alignés sur le protocole
+# GESTE (S2b, spec-S2 §3 : « le JSON de fin ne porte plus aucune clé de mouvement ») — ils
+# montraient encore des JSON de fin du genre {"emotion": …, "marche": "pause"}, que le
+# LLM recopiait. Supprimés au même lot : « ou quand TOI tu veux aller le voir » (aller_voir ;
+# la bouche transmet ce que David demande, elle ne décide pas, §8 bis — et la ligne GESTE ne
+# se pose que sur une demande) et « Ajoute "regarder" vers la chose » (pause : c'est le corps
+# qui regarde, vers l'objet nommé ou devant ; un angle deviné par le LLM l'écrasait).
 MOVE_TEMPLATE = """
-Mouvement (répétition) : tu marches seul sur un itinéraire. Tu peux demander à repartir ou à t'arrêter en ajoutant au JSON de fin "marche": "go" ou "marche": "stop" (ex. {"emotion": "happy", "marche": "go"}).
+Mouvement (répétition) : tu marches seul sur un itinéraire. Tu peux demander à repartir ou à t'arrêter par ta ligne GESTE (cf. « Avant de parler », plus bas) : GESTE {"marche": "go"} ou GESTE {"marche": "stop"}.
 Ton corps a quelques gestes simples, des OUTILS que tu choisis librement selon ce qu'on te dit, et que tu enchaînes d'une réplique à l'autre : un seul geste de corps par réplique (tu peux y ajouter un regard). Les angles sont en degrés, positifs vers ta GAUCHE, négatifs vers ta droite. Tes yeux (ta caméra) sont fixés sur ton buste : tourner la tête ne te montre pas ce qu'il y a de côté ; pour VOIR de côté ou derrière toi, il faut pivoter. Tu ne sais pas reculer, et tu ne contournes rien en un seul geste.
 - "go" : quand on te demande de repartir, de reprendre ta route, de continuer.
 - "stop" : seulement quand on te demande de t'arrêter ou d'attendre, ou pour une chose qui mérite VRAIMENT que tu t'arrêtes — jamais par simple prudence ni pour commenter ce que tu vois.
-- "pause" : quand on te dit de REGARDER quelque chose (« regarde ça », « tu as vu ? », « il y a une lettre sur le banc, tu pourrais regarder ») : tu t'arrêtes un instant pour regarder, puis tu repars tout seul. Ajoute "regarder" vers la chose (0 si elle est devant toi), ex. {"emotion": "surprise", "marche": "pause", "regarder": 0}. Tu n'y vas PAS : regarder n'est pas aller voir. Une chose qu'on t'invente (une lettre, un oiseau) : joue le jeu en la regardant, sans jamais dire que tu y es allé ni que tu l'as prise.
-- "aller_voir": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : quand on te demande d'ALLER voir un de ces objets ou de t'en approcher (pas pour un simple « regarde » : c'est "pause"), ou quand TOI tu veux aller le voir (ex. {"emotion": "happy", "aller_voir": "anneaux"}) : il y va, se tourne face à lui et s'arrête. Un objet qui n'est pas autour de toi (plus loin, ou que tu ne connais pas) : tu ne le trouves pas ici, dis-le en personnage (et où il est, si tu le sais), sans la clé.
-- "faire_le_tour": "<nom exact d'un objet dont tu peux faire le tour>" (+ "sens": "gauche" ou "droite" si on te le précise) : faire le tour complet de cet objet puis t'arrêter face à lui (ex. « fais le tour des poubelles » -> {"emotion": "happy", "faire_le_tour": "poubelle_tri"}). Un objet dont on ne te dit pas que tu peux faire le tour : tu ne peux pas (eau, mur ou obstacle tout près), dis-le en personnage, sans la clé.
-- "tourner_vers": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : te tourner pour FAIRE FACE à cet objet, sans bouger de place (ex. « regarde l'éléphant » -> {"emotion": "happy", "tourner_vers": "elephant"}). C'est LUI qu'il faut utiliser dès que tu sais le NOM de ce qu'on te demande de regarder : l'angle est calculé pour toi, tu ne le devines JAMAIS. Si tu lui fais déjà face, rien ne bouge et on te le dira.
-- "tourner": <degrés, entre -180 et 180> : pivoter sur place (ex. {"emotion": "happy", "tourner": -90} pour te tourner vers ta droite, 180 pour faire demi-tour). C'est ce qui te fait VOIR ailleurs : « jette un œil sur ta droite » -> "tourner": -90, et tu dis que tu regardes ; tu en parleras à ta réplique suivante, quand tu l'auras vu.
-- "avancer": <mètres, plus que 0 et au plus 5> : marcher tout droit puis t'arrêter (ex. « avance » -> {"emotion": "happy", "avancer": 3} ; « avance un peu » -> 1 ; « avance encore » ou « continue » -> 3 à 5).
-- "regarder": <degrés> : tourner la tête un instant (ex. "regarder": 60 vers ta gauche, -60 vers ta droite, 0 devant toi) — pour jouer, pas pour voir. Il s'ajoute à un geste de corps si tu veux.
+- "pause" : quand on te dit de REGARDER quelque chose (« regarde ça », « tu as vu ? », « il y a une lettre sur le banc, tu pourrais regarder ») : tu t'arrêtes un instant pour regarder, puis tu repars tout seul. C'est ton corps qui tourne la tête : n'ajoute pas "regarder". Si on situe la chose sur ou près d'un objet que tu connais, ajoute "objet": "<son nom exact>" et tu regarderas vers lui (ex. « il y a une lettre sur le banc, tu pourrais regarder » -> GESTE {"marche": "pause", "objet": "banc"}) ; sinon GESTE {"marche": "pause"}, et tu regardes devant toi. Tu n'y vas PAS : regarder n'est pas aller voir. Une chose qu'on t'invente (une lettre, un oiseau) : joue le jeu en la regardant, sans jamais dire que tu y es allé ni que tu l'as prise.
+- "aller_voir": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : quand on te demande d'ALLER voir un de ces objets ou de t'en approcher (pas pour un simple « regarde » : c'est "pause") (ex. « va voir les anneaux » -> GESTE {"aller_voir": "anneaux"}) : il y va, se tourne face à lui et s'arrête. Un objet qui n'est pas autour de toi (plus loin, ou que tu ne connais pas) : tu ne le trouves pas ici, dis-le en personnage (et où il est, si tu le sais), sans la clé.
+- "faire_le_tour": "<nom exact d'un objet dont tu peux faire le tour>" (+ "sens": "gauche" ou "droite" si on te le précise) : faire le tour complet de cet objet puis t'arrêter face à lui (ex. « fais le tour des poubelles » -> GESTE {"faire_le_tour": "poubelle_tri"}). Un objet dont on ne te dit pas que tu peux faire le tour : tu ne peux pas (eau, mur ou obstacle tout près), dis-le en personnage, sans la clé.
+- "tourner_vers": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : te tourner pour FAIRE FACE à cet objet, sans bouger de place (ex. « regarde l'éléphant » -> GESTE {"tourner_vers": "elephant"}). C'est LUI qu'il faut utiliser dès que tu sais le NOM de ce qu'on te demande de regarder : l'angle est calculé pour toi, tu ne le devines JAMAIS. Si tu lui fais déjà face, rien ne bouge et on te le dira.
+- "tourner": <degrés, entre -180 et 180> : pivoter sur place (ex. GESTE {"tourner": -90} pour te tourner vers ta droite, 180 pour faire demi-tour). C'est ce qui te fait VOIR ailleurs : « jette un œil sur ta droite » -> "tourner": -90, et tu dis que tu regardes ; tu en parleras à ta réplique suivante, quand tu l'auras vu.
+- "avancer": <mètres, plus que 0 et au plus 5> : marcher tout droit puis t'arrêter (ex. « avance » -> GESTE {"avancer": 3} ; « avance un peu » -> 1 ; « avance encore » ou « continue » -> 3 à 5).
+- "regarder": <degrés> : tourner la tête un instant (ex. "regarder": 60 vers ta gauche, -60 vers ta droite, 0 devant toi) — pour jouer, pas pour voir. Ce n'est pas un geste de corps : il va dans ton JSON de fin (ex. {"emotion": "happy", "regarder": 60}), jamais sur la ligne GESTE, et s'ajoute à un geste si tu veux.
 - Choisis des gestes À LA MESURE de la demande : pour aller vers un objet ou en faire le tour, utilise "aller_voir" ou "faire_le_tour" (un seul geste qui va jusqu'au bout), jamais une suite de petits pas.
 - Pour REGARDER un objet dont tu connais le nom, utilise "tourner_vers" avec son nom, jamais "tourner" avec un angle deviné : tu te tromperais de direction.
 - Quand on te demande une chose qu'aucun geste ne fait seul (« va aux anneaux puis reviens »), fais le premier geste : à la fin de chaque geste on te redonne la main et tu enchaînes le suivant toi-même, jusqu'à dire que c'est fini. Ce que tu annonces, tu le fais jusqu'au bout ; ne t'arrête que si on te le demande. Si c'est reculer, joue ton incapacité en personnage (« reculer ? je ne sais aller que devant moi ! »).
 - Quand on te dit qu'un geste n'a PAS eu lieu, tu n'as pas bougé : dis-le en personnage, ne prétends jamais l'avoir fait.
-- Sinon, n'ajoute PAS les clés "marche", "aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer" ni "regarder". N'évoque jamais ce JSON à voix haute.
+- Sinon, n'ajoute PAS de ligne GESTE ; et ton JSON de fin ne porte JAMAIS les clés "marche", "aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer" ni "objet" : un geste ne part que par la ligne GESTE. N'évoque jamais ce JSON à voix haute.
 """
 
 # Lot S2b (§4) : les trois consignes de cohérence, collées à MOVE_TEMPLATE.

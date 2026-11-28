@@ -106,9 +106,10 @@ def test_sans_mouvement_le_prompt_est_inchange():
 
 def test_mouvement_ajoute_en_dernier_apres_le_partenaire():
     prompt = personas.compose_system_prompt("mauvaisefoi", "David", move=True)
-    # Texte GRAVÉ (spec I1) : la clé et ses deux seules valeurs.
-    assert ('ajoutant au JSON de fin "marche": "go" ou "marche": "stop" '
-            '(ex. {"emotion": "happy", "marche": "go"}).') in prompt
+    # Texte GRAVÉ (spec I1) : la clé et ses deux seules valeurs — sur la ligne GESTE depuis S2b
+    # (réglages de parole, 28/11 : l'exemple montrait encore un JSON de fin).
+    assert ('Tu peux demander à repartir ou à t\'arrêter par ta ligne GESTE (cf. « Avant de parler », '
+            'plus bas) : GESTE {"marche": "go"} ou GESTE {"marche": "stop"}.') in prompt
     assert prompt.index("Mouvement (répétition)") > prompt.index("Contexte de répétition")
     # S2b : le prompt finit par « demander d'abord, parler ensuite » (§3).
     assert "N'évoque jamais ce JSON à voix haute." in prompt
@@ -256,7 +257,7 @@ def test_mouvement_exemples_de_gestes_generaux():
     assert "tu en parleras à ta réplique suivante" in template
     # Exemple d'« avancer » corrigé le 01/11 (séance : il avançait mètre par
     # mètre) : « avance » seul = 3 m.
-    assert '« avance » -> {"emotion": "happy", "avancer": 3}' in template
+    assert '« avance » -> GESTE {"avancer": 3}' in template
     assert "« avance un peu » -> 1" in template
     # Lot M4 (spec §9.4) : l'ancien « un geste à la fois, réplique après
     # réplique » est remplacé par l'enchaînement de la tâche.
@@ -273,8 +274,10 @@ def test_mouvement_ne_dit_plus_qu_il_ne_sait_pas_tourner():
 
 
 def test_mouvement_liste_toutes_les_cles_a_ne_pas_ajouter():
-    assert ('- Sinon, n\'ajoute PAS les clés "marche", "aller_voir", "faire_le_tour", "tourner_vers", '
-            '"tourner", "avancer" ni "regarder". N\'évoque jamais ce JSON à voix haute.'
+    # Réglages de parole (28/11) : plus de clé de mouvement dans le JSON de fin (spec-S2 §3).
+    assert ('- Sinon, n\'ajoute PAS de ligne GESTE ; et ton JSON de fin ne porte JAMAIS les clés '
+            '"marche", "aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer" ni "objet" : '
+            'un geste ne part que par la ligne GESTE. N\'évoque jamais ce JSON à voix haute.'
             ) in personas.MOVE_TEMPLATE
 
 
@@ -302,8 +305,7 @@ def test_mouvement_apprend_la_cle_faire_le_tour():
             "obstacle tout près), dis-le en personnage, sans la clé.") in template
     assert ("- Quand on te dit qu'un geste n'a PAS eu lieu, tu n'as pas bougé : dis-le en personnage, "
             "ne prétends jamais l'avoir fait.") in template
-    assert ('« fais le tour des poubelles » -> {"emotion": "happy", '
-            '"faire_le_tour": "poubelle_tri"}') in template
+    assert '« fais le tour des poubelles » -> GESTE {"faire_le_tour": "poubelle_tri"}' in template
     # L'ancien exemple « impossible » est retiré : le geste existe.
     assert "fais le tour de la flaque" not in template
     # S2b : MOVE_TEMPLATE se poursuit par les consignes de cohérence (§4).
@@ -336,7 +338,7 @@ def test_mouvement_gestes_a_la_mesure_de_la_demande():
     assert ('Choisis des gestes À LA MESURE de la demande : pour aller vers un objet '
             'ou en faire le tour, utilise "aller_voir" ou "faire_le_tour" (un seul '
             'geste qui va jusqu\'au bout), jamais une suite de petits pas.') in template
-    assert ('« avance » -> {"emotion": "happy", "avancer": 3} ; « avance un peu » -> 1 ; '
+    assert ('« avance » -> GESTE {"avancer": 3} ; « avance un peu » -> 1 ; '
             '« avance encore » ou « continue » -> 3 à 5') in template
 
 
@@ -355,7 +357,10 @@ def test_mouvement_apprend_la_pause_regarde():
     # jamais « aller_voir ».
     template = personas.MOVE_TEMPLATE
     assert '- "pause" : quand on te dit de REGARDER quelque chose' in template
-    assert '{"emotion": "surprise", "marche": "pause", "regarder": 0}' in template
+    # Réglages de parole (28/11) : sur la ligne GESTE, avec l'objet nommé ; le corps regarde.
+    assert ('« il y a une lettre sur le banc, tu pourrais regarder » -> '
+            'GESTE {"marche": "pause", "objet": "banc"}') in template
+    assert "sinon GESTE {\"marche\": \"pause\"}, et tu regardes devant toi." in template
     assert "Tu n'y vas PAS : regarder n'est pas aller voir." in template
     assert "(pas pour un simple « regarde » : c'est \"pause\")" in template
 
@@ -377,3 +382,52 @@ def test_personnalite_de_demarrage_est_le_naif():
     """22/11, David : « naïf par défaut » (Didier émerveillé plutôt que râleur)."""
     from didier_vision.vision_config import config
     assert config["chat_persona"] == "naif"
+
+
+# --- Réglages de parole, cohérence (28/11) : un seul protocole pour les gestes ---------
+
+def _exemples_json(texte):
+    """Les objets JSON écrits en exemple dans le texte (accolades d'un seul niveau) ; les
+    gabarits illisibles ({"<clé>": <valeur>}) sont sautés."""
+    import json
+    out = []
+    for m in re.findall(r"\{[^{}]*\}", texte):
+        try:
+            out.append(json.loads(m))
+        except ValueError:
+            pass
+    return [e for e in out if isinstance(e, dict)]
+
+
+def test_aucun_exemple_de_json_de_fin_ne_porte_un_geste():
+    """Le prompt se contredisait (fumée du 28/11) : il exigeait la ligne GESTE mais montrait
+    encore {"emotion": …, "marche": "pause"} — le LLM recopie les exemples."""
+    from didier_vision.ai.conversation import MOVE_KEYS, PAUSE_OBJET
+
+    prompt = personas.compose_system_prompt("naif", "David", move=True)
+    fins = [e for e in _exemples_json(prompt) if "emotion" in e]
+    assert fins, "il reste des exemples de JSON de fin (émotion, regard)"
+    for e in fins:
+        assert not set(e) & set(MOVE_KEYS + (PAUSE_OBJET,)), e
+
+
+def test_chaque_exemple_geste_ne_porte_que_des_cles_de_geste():
+    from didier_vision.ai.conversation import PAUSE_OBJET
+    from didier_vision.ai.geste_dabord import CLES_GESTE, lire_ligne_geste
+
+    lignes = re.findall(r'GESTE (\{[^{}]*\})', personas.MOVE_TEMPLATE)
+    assert len(lignes) >= 9
+    for brut in lignes:
+        params = lire_ligne_geste("GESTE " + brut)
+        assert params is not None, brut                   # lisible par la bouche telle quelle
+        assert "emotion" not in params and "regarder" not in params, brut
+        assert set(params) <= set(CLES_GESTE) | {"sens", PAUSE_OBJET}, brut
+
+
+def test_les_consignes_contradictoires_sont_retirees():
+    template = personas.MOVE_TEMPLATE
+    # La bouche transmet ce que David demande, elle ne décide pas (spec-S2 §3, §8 bis).
+    assert "quand TOI tu veux" not in template
+    # La pause : c'est le corps qui regarde (vers l'objet nommé, ou devant).
+    assert 'Ajoute "regarder" vers la chose' not in template
+    assert "ajoutant au JSON de fin" not in template
