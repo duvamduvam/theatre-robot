@@ -19,10 +19,21 @@ Deux moitiés, pour ne copier ni code ni JSON :
 | `noeud.py` | `NoeudAppareil(nom_noeud, appareil, fabriques, charger)` (tient un nœud rclpy, pas d'héritage) : paramètres `pilote`, `config`, `sha_fichier` ; **la configuration est lue AVANT le pilote** (`self.config = charger(chemin)`, refus = `ValueError` -> sortie code 2, aucun pilote construit) ; état latché `<appareil>/etat` publié à chaque changement et au plus tard toutes les 2 s (`Battement`) ; `diagnostics` à 1 Hz (`niveau_diagnostic` : ERROR si un organe `absent`/`erreur`, WARN si un ordre refusé depuis < 10 s, sinon OK) ; sha lu dans `conf/DEPLOY_SHA` (`dev` si absent) ; `abonner(topic, rappel)` (StringTime `volatile(10)`, valeur décodée par `decode_or_raw`) ; `tourner()` : SIGINT/SIGTERM -> pilotes au repos, sortie 0 ; exception d'un rappel -> pilotes au repos, sortie 1 |
 | `pilotes.py` | `choisir(nom, fabriques, ros_domain_id, config)` : `sim` ou `materiel`, construit par `fabrique(config)` ; **`sim` hors domaine 43 = `PiloteRefuse`, sortie code 2** ; `Familles(audio=…, relais=…)` : un attribut par famille de matériel, `preparer(*args)` transmis à chacune ; santé `ok` / `absent` / `erreur` |
 | `lancement.py` | `groupe_appareil(paquet, executable, nom_noeud, config)` : arguments `robot_name`, `pilote` (défaut `materiel`), `config` ; UN `PushRosNamespace` absolu ; jamais `use_sim_time` |
-| `essais.py` | `Enregistreur` (faux pilote qui note ses appels) ; `verifier_appareil(dossier)` : la liste des gestes restants (9 causes, docstring du module) |
+| `essais.py` | `Enregistreur` (faux pilote qui note ses appels) ; `verifier_appareil(dossier)` : la liste des gestes restants (11 causes, docstring du module) ; `LISTES_A_ETENDRE` : les listes gravées des tests partagés et de `fumee.sh` où chaque appareil doit entrer |
 
 **Règle d'émergence** : rien n'entre ici que la sono (`sono_core`, L3b) n'utilise ; un 5e module
-exige un 2e appareil qui en a besoin.
+exige un 2e appareil qui en a besoin. `verifier_appareil` exige que chaque appareil importe les
+4 modules (cause 10).
+
+**Les listes gravées** (bilan L3d, 28/11 : en L3b, la sono a dû étendre une trentaine de listes
+écrites en dur dans les tests du cœur, de la fumée et de `fumee.sh`, sans qu'aucun texte ne les
+cite) : elles restent gravées — c'est ce qui fait rougir un appareil ajouté ou retiré par erreur —,
+mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (geste, fichier, constante ou test, motif),
+et `test_gabarit.py` rend chaque liste où l'appareil manque comme un geste : « G9 liste gravée :
+« "didier-sim-essai" » à ajouter à SERVICES de packages/didier_core/test/unit/test_compose_sim.py ».
+Après G1, **aucun test du cœur ne rougit sans que `test_gabarit.py` le dise** (rejoué à blanc le
+28/11, relevé [`docs/seances/2026-11-28-chrono-L3.md`](../../docs/seances/2026-11-28-chrono-L3.md)).
+Un test partagé renommé fait rougir `test_gabarit.py` de la sono (« introuvable ») : la table suit.
 
 ## Les gestes (numérotation du chrono, spec §10)
 
@@ -32,7 +43,9 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    l'appareil existe ou si le nom est réservé : `theatre_contrats.appareils.nom_reserve`, par exemple
    `lights`, déjà un topic). Écrit `packages/sono_core/`, `machines/sono/`, `machines/sim/sono/entree.sh`.
    Lancer `cd packages/sono_core && ../../.venv/bin/python -m pytest -q -o addopts=` : 5 tests
-   rouges ; celui de `test_gabarit.py` liste les gestes restants.
+   rouges ; celui de `test_gabarit.py` liste les gestes restants, listes gravées comprises. Dans
+   `packages/didier_core`, un seul test rougit dès G1 (l'inventaire des launch, geste G6) : il est
+   dans la liste.
 2. **G2 — contrat** : dans `packages/theatre_contrats/`, ajouter l'appareil à
    `appareils.REGISTRE` (topic d'état, topics d'ordres par type d'organe), ses topics à
    `topics.py`, à `test/test_inventaire.py` et au compte de `test/test_topics_relatifs.py` ;
@@ -56,26 +69,42 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
 6. **G6 — nœud, launch** : `noeud.py` mince — un `app.abonner(...)` par ordre, **aucun `if`**
    (hors `__main__`) ; `launch/sono.launch.py` tient en `groupe_appareil(...)` ;
    `test_contrat_noeud.py` (noms, types, QoS, liste des `if`, namespace absolu ; motif
-   `didier_corps_sur/test/test_contrat_node.py`).
+   `didier_corps_sur/test/test_contrat_node.py`) ; le launch entre dans l'inventaire gravé de
+   `didier_core/test/unit/test_namespace_contract.py` (`test_les_neuf_launch_sont_inventories`).
 7. **G7 — README-contrat** : `packages/sono_core/README.md`, 8 titres dans l'ordre (Rôle,
    Machine, Topics, Comportement, Pilotes, Simuler, Tester, Déployer), aucun trou `APPAREIL`.
-8. **G8 — machine, CI** : `machines/sono/` (Dockerfile, compose ARM, script, `machine.yml` :
-   `packages`, `launch_cmd`, `noeuds_attendus`, `sentinelle_build`, et les variables du tableau
-   de `machines/README.md` — `sha_deploye`, `audios_prives`…) ; `deploy/hosts` (groupe, hôte
-   `machine: sono` — rien d'autre : utilisateur et clé au groupe parent `didier_pi`) et
-   `HOTES_MACHINES` de `test_arborescence.py` ; une ligne `suite:` dans
-   `.github/workflows/tests.yml`. Vérifier : `cd deploy && ansible-playbook -i hosts
-   deploy-pios.yml --syntax-check`.
-9. **G9 — sim** : service `sono` dans `machines/sim/docker-compose.yml` (le Dockerfile du Pi,
-   domaine 43 littéral, `pilote:=sim` posé par `machines/sim/sono/entree.sh`) ; la fumée le prend
-   seule (conteneurs déduits du compose) ; l'appareil apparaît dans la tuile « Appareils ».
-10. **G10 — épreuve** : `machines/sim/validate-sono.sh` et son `[[epreuve]]` (`id = "sono"`)
-    dans `machines/sim/fumee/plan.toml` ; fumée ciblée verte.
+8. **G8 — machine, CI** : `machines/sono/` — le Dockerfile, le compose ARM (avec
+   `stop_signal: SIGINT`) et le script de lancement sont COMPLETS dans le squelette pour les 4
+   packages de `machine.yml` ; il reste les listes apt et pip, `rpi/`, les `devices:` et montages
+   propres au matériel (trou `APPAREIL` du compose ARM), et dans `machine.yml` : `packages`,
+   `launch_cmd`, `noeuds_attendus`, `sentinelle_build` (déjà posés), `dossiers_montes`,
+   `fichiers_etc`… (tableau de `machines/README.md`). `deploy/hosts` (groupe, hôte
+   `machine: sono` — rien d'autre : utilisateur et clé au groupe parent `didier_pi`) ; une ligne
+   `suite:` dans `.github/workflows/tests.yml` ; listes gravées de `test_arborescence.py`
+   (`CONTEXTES_DOCKERFILE`, `COPIES_EN_PLUS`, `COMPOSES_DOCKERFILE`, `HOTES_MACHINES`) et de
+   `test_ci_workflow.py`. Vérifier : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
+   --syntax-check`. **Audios privés et sha déployé** pour un appareil : la décision 23 de la spec
+   (variables lues par les rôles) n'est pas faite au 28/11 — reste de L3c, rien à poser ici.
+9. **G9 — sim** : service `<nom>` dans `machines/sim/docker-compose.yml`, recopié du service
+   `sono` (modèle) : le Dockerfile du Pi, domaine 43 littéral, `pilote:=sim` posé par l'entrée
+   générée `machines/sim/<nom>/entree.sh` (complète), **`stop_signal: SIGINT`** (`ros2 launch` en
+   PID 1 ignore SIGTERM : sans lui, `docker stop` tue à 10 s sans repos des pilotes), journaux
+   dans `$DIDIER_SIM_JOURNAUX/log-<nom>` ; puis les listes gravées dites par `test_gabarit.py`
+   (`test_compose_sim.py`, `test_fumee_programme.py`, `test_coeurs_reserves.py`, `test_fumee.py`)
+   et `fumee.sh` (fumée de nuit jusqu'à F3, alignée à la main). L'appareil apparaît dans la tuile
+   « Appareils ».
+10. **G10 — épreuve** : `machines/sim/validate-<nom>.sh` (modèle : `validate-sono.sh`), son
+    `[[epreuve]]` (`id = "<nom>"`) dans `machines/sim/fumee/plan.toml`, et **son montage dans
+    `monde`** : une ligne `- ./validate-<nom>.sh:/home/ros2_ws/validate-<nom>.sh:ro` dans les
+    volumes du service `monde` (un montage par script, `verifier_appareil` le contrôle) ; listes
+    gravées des épreuves (`test_fumee_programme.py`, `test_fumee.py`, `test_compose_sim.py`,
+    `SIM_A_PLAT` de `test_arborescence.py`, `fumee_page.EPREUVES`, `ATTENDU_<NOM>` et
+    `lancer_validation` de `fumee.sh`) ; fumée ciblée verte.
 11. **G11 — déploiement** : `ansible-playbook -i hosts deploy-pios.yml -e target_group=sono`,
     `./ecart-pi.sh sono --graver`, puis `./ecart-pi.sh sono` vert.
 
-`test_gabarit.py` vert = gestes G2, G6 (partie nœud), G7, G8 (machine, CI), G9, G10 faits ; les
-autres tests de l'appareil disent le reste.
+`test_gabarit.py` vert = gestes G2, G6 (partie nœud, 4 modules, inventaire), G7, G8 (machine,
+compose ARM, CI, listes), G9, G10 faits ; les autres tests de l'appareil disent le reste.
 
 ## Tester
 
@@ -83,7 +112,10 @@ autres tests de l'appareil disent le reste.
 cd packages/theatre_gabarit && ../../.venv/bin/python -m pytest -q -o addopts=
 ```
 
-Gravé : les 4 modules ; `choisir("sim", …, 42)` lève ; battement à 2,0 s ; niveaux de
-diagnostic ; `verifier_appareil` rougit pour chacune des 9 causes (un cas par cause) ;
-l'appareil jetable `essai`, généré dans un dossier temporaire, a ses tests rouges pour les bonnes
-raisons et sa liste de gestes gravée en entier.
+Gravé : les 4 modules ; `choisir("sim", …, 42)` lève ; `fabrique(config)` et `Familles` ;
+`NoeudAppareil` (faux rclpy) lit la config avant le pilote, refus = code 2 ; battement à 2,0 s ;
+niveaux de diagnostic ; `verifier_appareil` rougit pour chacune des 11 causes (un cas par cause,
+dont `stop_signal` ARM et sim, montage du script, module non importé, liste gravée sans
+l'appareil ou introuvable, `fumee.sh`) ; l'appareil jetable `essai`, généré dans un dossier
+temporaire avec les fichiers des listes gravées en liens, a ses tests rouges pour les bonnes
+raisons, s'importe (fabriques à config), et sa liste de 61 gestes est gravée en entier.

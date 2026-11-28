@@ -6,7 +6,8 @@
 générateur (tools/nouvel_appareil.py) n'édite donc aucun fichier partagé. Numéros de gestes :
 README du gabarit (packages/theatre_gabarit/README.md), G1 à G11.
 
-Les 9 causes, dans cet ordre :
+Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les compléments de
+5, 7 et 8 — six gestes de la sono sur dix n'étaient dits nulle part) :
 1. un titre du README-contrat manque (8 titres, dans l'ordre de TITRES_README) ;
 2. le mot APPAREIL du squelette subsiste (un trou à remplir) ;
 3. un topic de `contrat.TOPICS` est absolu, absent de theatre_contrats.topics, ou hors du
@@ -14,11 +15,19 @@ Les 9 causes, dans cet ordre :
    (theatre_contrats.appareils.nom_reserve : espace de topics existant, préfixe de mouvement) ;
 4. l'appareil n'est pas au registre (theatre_contrats.appareils.REGISTRE) ;
 5. machines/<m>/machine.yml manque, ou n'a pas packages, launch_cmd, noeuds_attendus,
-   sentinelle_build ;
+   sentinelle_build ; le compose ARM (docker/arm/docker-compose-arm.yml) manque ou n'a pas
+   `stop_signal: SIGINT` ;
 6. le package n'est pas dans la matrice de .github/workflows/tests.yml ;
-7. le service <m> manque dans machines/sim/docker-compose.yml ;
-8. aucune épreuve de machines/sim/fumee/plan.toml ne porte son id ;
-9. le nœud contient une règle : un `if` de noeud.py autre que SI_PERMIS_NOEUD.
+7. le service <m> manque dans machines/sim/docker-compose.yml, ou n'a pas `stop_signal: SIGINT`
+   (`ros2 launch` en PID 1 ignore SIGTERM : docker stop tuerait à 10 s, pilotes jamais au repos) ;
+8. aucune épreuve de machines/sim/fumee/plan.toml ne porte son id, ou son script n'est pas monté
+   dans `monde` (`./<script>:/home/ros2_ws/<script>:ro`, un montage par script) ;
+9. le nœud contient une règle : un `if` de noeud.py autre que SI_PERMIS_NOEUD ;
+10. le package n'importe pas les 4 modules de theatre_gabarit (règle d'émergence, spec L3
+    décision 2 : rien dans la bibliothèque qu'un appareil n'utilise) ;
+11. l'appareil manque dans une liste GRAVÉE d'un test partagé ou de fumee.sh (LISTES_A_ETENDRE) :
+    ces listes restent écrites en dur — elles rougissent si un appareil apparaît ou disparaît
+    sans qu'on l'ait voulu —, mais chacune est désormais un geste dit ici.
 
 Hôte seulement (PyYAML, tomllib) : jamais importé par un nœud.
 """
@@ -40,6 +49,59 @@ CLES_MACHINE = ("packages", "launch_cmd", "noeuds_attendus", "sentinelle_build")
 SI_PERMIS_NOEUD = ["__name__ == '__main__'"]
 SUFFIXE = "_core"
 HORS_PREFIXE = ("diagnostics",)
+MODULES = ("noeud", "pilotes", "lancement", "essais")
+SIGNAL_ARRET = "SIGINT"
+COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
+T = "packages/didier_core/test/unit/"
+# (geste, fichier, cible, motif) : `cible` = la constante ou le test (Python) dont le texte doit
+# porter `motif` ({nom} = l'appareil, {NOM} en capitales) ; cible None = le fichier entier (shell).
+# Relevé sur la sono le 28/11 (bilan L3d) ; une cible introuvable est elle-même un geste (table à
+# revoir), si bien qu'un test renommé ne fait pas taire la règle.
+LISTES_A_ETENDRE = (
+    ("G2", "packages/theatre_contrats/test/test_inventaire.py", "TOPICS_APPAREILS", '"{nom}/etat"'),
+    ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_registre_grave", '"{nom}/etat"'),
+    ("G2", T + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/'),
+    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/'),
+    ("G6", T + "test_namespace_contract.py", "test_les_neuf_launch_sont_inventories",
+     '"packages/{nom}_core/launch/{nom}.launch.py"'),
+    ("G8", T + "test_arborescence.py", "CONTEXTES_DOCKERFILE", '"{nom}":'),
+    ("G8", T + "test_arborescence.py", "COPIES_EN_PLUS", '"{nom}":'),
+    ("G8", T + "test_arborescence.py", "COMPOSES_DOCKERFILE", '"{nom}/docker/arm/docker-compose-arm.yml"'),
+    ("G8", T + "test_arborescence.py", "HOTES_MACHINES", ': "{nom}"'),
+    ("G8", T + "test_ci_workflow.py", "test_les_huit_suites_documentees_sont_dans_la_ci", '"{nom}_core"'),
+    ("G9", T + "test_compose_sim.py", "SERVICES", '"didier-sim-{nom}"'),
+    ("G9", T + "test_compose_sim.py", "test_espace_de_processus_partage_avec_monde_en_sim_seulement", '"{nom}"'),
+    ("G9", T + "test_compose_sim.py", "test_journaux_partages_par_monde_et_robot_et_colcon_par_service",
+     '"/log-{nom}"'),
+    ("G9", T + "test_fumee_programme.py", "test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier",
+     '"didier-sim-{nom}"'),
+    ("G9", T + "test_fumee_programme.py", "test_services_et_machines_a_noeuds_attendus_deduits", '"{nom}"'),
+    ("G9", T + "test_fumee_programme.py", "test_chemins_images_egaux_a_ceux_de_fumee_sh", '"machines/{nom}/docker"'),
+    ("G9", T + "test_fumee_programme.py", "test_image_absente_hors_ligne_invalide_sans_aucun_build", " {nom}"),
+    ("G9", T + "test_coeurs_reserves.py", "test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs",
+     '"didier-sim-{nom}"'),
+    ("G9", T + "test_coeurs_reserves.py", "test_sim_repetable_en_ligne_de_commande", '"didier-sim-{nom}"'),
+    ("G9", T + "test_fumee.py", "test_les_conteneurs_de_la_fumee_sont_ceux_du_compose", "didier-sim-{nom}"),
+    # fumee.sh (fumée de nuit jusqu'à F3, spec F1) : ses listes restent alignées À LA MAIN.
+    ("G9", "machines/sim/fumee.sh", None, "didier-sim-{nom}"),
+    ("G9", "machines/sim/fumee.sh", None, '"$JOURNAUX_SIM"/log-{nom}'),
+    ("G9", "machines/sim/fumee.sh", None, "machines/{nom}/docker machines/{nom}/packages-docker.txt"),
+    ("G10", T + "test_fumee_programme.py", "IDS", '"{nom}"'),
+    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh", '"{nom}": '),
+    ("G10", T + "test_fumee_programme.py", "test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides", " {nom},"),
+    ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_six_demarrages_de_sim", '"validate-{nom}.sh"'),
+    ("G10", T + "test_fumee.py", "test_ordre_canonique_des_epreuves", '"{nom}"'),
+    ("G10", T + "test_fumee.py", "test_completer_marque_non_lancees_les_suivantes", '("{nom}", "non_lance")'),
+    ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_compteurs", '{{"id": "{nom}"'),
+    ("G10", T + "test_fumee.py", "test_ligne_historique_format_grave", '"{nom}": "non_lance"'),
+    ("G10", T + "test_fumee.py", "test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification",
+     '"validate-{nom}.sh"'),
+    ("G10", T + "test_compose_sim.py", "EPREUVES", '"validate-{nom}.sh"'),
+    ("G10", T + "test_arborescence.py", "SIM_A_PLAT", '"validate-{nom}.sh"'),
+    ("G10", "machines/sim/fumee_page.py", "EPREUVES", '("{nom}", "validate-{nom}.sh'),
+    ("G10", "machines/sim/fumee.sh", None, "ATTENDU_{NOM}="),
+    ("G10", "machines/sim/fumee.sh", None, "lancer_validation {nom} validate-{nom}.sh"),
+)
 
 
 class Enregistreur:
@@ -108,16 +170,28 @@ def _contrat(fichier: pathlib.Path, nom: str) -> list[str]:
     return gestes
 
 
+def _yaml(fichier: pathlib.Path) -> Any:
+    try:
+        return yaml.safe_load(_lire(fichier) or "")
+    except yaml.YAMLError:
+        return None
+
+
 def _machine(fichier: pathlib.Path) -> list[str]:
     texte = _lire(fichier)
     if texte is None:
         return [f"G8 machine : {fichier.parent.name}/machine.yml absent"]
-    try:
-        d = yaml.safe_load(texte) or {}
-    except yaml.YAMLError:
-        d = {}
+    d = _yaml(fichier) or {}
     manquantes = [c for c in CLES_MACHINE if not isinstance(d, dict) or c not in d]
-    return [f"G8 machine : machine.yml sans {', '.join(manquantes)}"] if manquantes else []
+    gestes = [f"G8 machine : machine.yml sans {', '.join(manquantes)}"] if manquantes else []
+    arm = _yaml(fichier.parent / COMPOSE_ARM)
+    services = arm.get("services") if isinstance(arm, dict) else None
+    if not isinstance(services, dict) or not services:
+        gestes.append(f"G8 machine : {COMPOSE_ARM} absent ou sans service")
+    elif not any(isinstance(s, dict) and s.get("stop_signal") == SIGNAL_ARRET for s in services.values()):
+        gestes.append(f"G8 machine : {COMPOSE_ARM} sans « stop_signal: {SIGNAL_ARRET} » "
+                      "(ros2 launch en PID 1 ignore SIGTERM)")
+    return gestes
 
 
 def _ci(fichier: pathlib.Path, paquet: str) -> list[str]:
@@ -130,21 +204,34 @@ def _ci(fichier: pathlib.Path, paquet: str) -> list[str]:
     return [f"G8 CI : ligne « suite: {paquet} » absente de .github/workflows/tests.yml"]
 
 
+def _services_sim(fichier: pathlib.Path) -> dict:
+    d = _yaml(fichier)
+    services = d.get("services") if isinstance(d, dict) else None
+    return services if isinstance(services, dict) else {}
+
+
 def _service_sim(fichier: pathlib.Path, nom: str) -> list[str]:
-    try:
-        services = yaml.safe_load(_lire(fichier) or "")["services"]
-    except (TypeError, KeyError, yaml.YAMLError):
-        services = {}
-    return [] if nom in (services or {}) else [
-        f"G9 sim : service « {nom} » absent de machines/sim/docker-compose.yml"]
+    services = _services_sim(fichier)
+    if nom not in services:
+        return [f"G9 sim : service « {nom} » absent de machines/sim/docker-compose.yml"]
+    if (services[nom] or {}).get("stop_signal") != SIGNAL_ARRET:
+        return [f"G9 sim : service « {nom} » sans « stop_signal: {SIGNAL_ARRET} » (ros2 launch en PID 1 "
+                "ignore SIGTERM)"]
+    return []
 
 
-def _epreuve(fichier: pathlib.Path, nom: str) -> list[str]:
+def _epreuve(fichier: pathlib.Path, compose: pathlib.Path, nom: str) -> list[str]:
     try:
-        ids = [e.get("id") for e in tomllib.loads(_lire(fichier) or "").get("epreuve", [])]
+        epreuves = [e for e in tomllib.loads(_lire(fichier) or "").get("epreuve", []) if e.get("id") == nom]
     except tomllib.TOMLDecodeError:
-        ids = []
-    return [] if nom in ids else [f"G10 fumée : aucune épreuve id = « {nom} » dans machines/sim/fumee/plan.toml"]
+        epreuves = []
+    if not epreuves:
+        return [f"G10 fumée : aucune épreuve id = « {nom} » dans machines/sim/fumee/plan.toml"]
+    script = epreuves[0].get("script", "")
+    montage = f"./{script}:/home/ros2_ws/{script}:ro"
+    volumes = (_services_sim(compose).get("monde") or {}).get("volumes") or []
+    return [] if montage in volumes else [
+        f"G10 fumée : « {montage} » absent des volumes de monde (machines/sim/docker-compose.yml)"]
 
 
 def _regles_du_noeud(fichier: pathlib.Path) -> list[str]:
@@ -155,6 +242,44 @@ def _regles_du_noeud(fichier: pathlib.Path) -> list[str]:
                    if isinstance(n, (ast.If, ast.IfExp)))
     autres = [t for t in tests if t not in SI_PERMIS_NOEUD]
     return [f"G6 nœud : règle dans noeud.py (`if {t}`) — elle va dans logique.py" for t in autres]
+
+
+def _modules_importes(paquet_dir: pathlib.Path) -> list[str]:
+    sources = "\n".join(_lire(p) or "" for p in sorted(paquet_dir.rglob("*.py")) if "__pycache__" not in p.parts)
+    manquants = [m for m in MODULES
+                 if f"theatre_gabarit.{m} import" not in sources and f"from theatre_gabarit import {m}" not in sources]
+    return [f"G6 gabarit : theatre_gabarit.{m} jamais importé par le package (règle d'émergence : "
+            "chaque appareil utilise les 4 modules)" for m in manquants]
+
+
+def _segment(texte: str, cible: str | None) -> str | None:
+    """Le texte de la constante ou de la fonction `cible` (niveau module) ; None si introuvable."""
+    if cible is None:
+        return texte
+    try:
+        arbre = ast.parse(texte)
+    except SyntaxError:
+        return None
+    for n in arbre.body:
+        noms = [n.name] if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else \
+            [t.id for t in getattr(n, "targets", [getattr(n, "target", None)]) if isinstance(t, ast.Name)]
+        if cible in noms:
+            return ast.get_source_segment(texte, n)
+    return None
+
+
+def _listes_gravees(racine: pathlib.Path, nom: str) -> list[str]:
+    gestes = []
+    for geste, fichier, cible, motif in LISTES_A_ETENDRE:
+        attendu = motif.format(nom=nom, NOM=nom.upper())
+        segment = _segment(_lire(racine / fichier) or "", cible)
+        ou = f"{cible} de {fichier}" if cible else fichier
+        if segment is None:
+            gestes.append(f"{geste} liste gravée : {cible} introuvable dans {fichier} "
+                          "(LISTES_A_ETENDRE de theatre_gabarit/essais.py à revoir)")
+        elif attendu not in segment:
+            gestes.append(f"{geste} liste gravée : « {attendu.strip()} » à ajouter à {ou}")
+    return gestes
 
 
 def verifier_appareil(dossier: Any) -> list[str]:
@@ -173,7 +298,10 @@ def verifier_appareil(dossier: Any) -> list[str]:
         gestes.append(f"G2 contrat : « {nom} » absent de theatre_contrats.appareils.REGISTRE")
     gestes += _machine(racine / "machines" / nom / "machine.yml")
     gestes += _ci(racine / ".github" / "workflows" / "tests.yml", paquet)
-    gestes += _service_sim(racine / "machines" / "sim" / "docker-compose.yml", nom)
-    gestes += _epreuve(racine / "machines" / "sim" / "fumee" / "plan.toml", nom)
+    compose = racine / "machines" / "sim" / "docker-compose.yml"
+    gestes += _service_sim(compose, nom)
+    gestes += _epreuve(racine / "machines" / "sim" / "fumee" / "plan.toml", compose, nom)
     gestes += _regles_du_noeud(module / "noeud.py")
+    gestes += _modules_importes(paquet_dir)
+    gestes += _listes_gravees(racine, nom)
     return gestes
