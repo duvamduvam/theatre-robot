@@ -115,6 +115,11 @@ acceptée, la fin de séance ou un « on » venu d'ailleurs ANNULENT la relance
 latchée « boot ») puis à chaque état reçu jusqu'au premier « on » ou « goto », la vitesse
 tenue est republiée si elle diffère de celle du launch (journal `route_speed_retablie`) :
 un STOP pressé pendant la mort de route_driver, ou un fader à 0,2, n'est pas perdu.
+CORPS INDISPONIBLE (suite de la relecture du 28/11) : entre le kill de route_driver par une
+panne et sa renaissance (cause latchée « boot »), tout geste est REFUSÉ (effect
+« corps_indisponible », journalisé sous le nom de la commande, répondu au chat) — l'ordre
+partirait dans le vide, et l'accepter annulerait la relance : Didier resterait planté pendant
+que la bouche annonce un geste qui n'aura pas lieu. La relance et l'arrêt vocal restent tels quels.
 SÉCURITÉ : ce node ne publie JAMAIS de Twist. Ses seuls effets sur le
 mouvement passent par le relais de cmd_vel_follow (sous la télécommande, au-
 dessus du deadman) et par route/route_speed (le cheminement). Il n'est jamais
@@ -145,7 +150,7 @@ from theatre_contrats import stringtime, topics
 from didier_core.diagnostic.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, lire_chat_move,
-                                       CHAT_MOVE_ORIGINE_DIDIER,
+                                       CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE,
                                        CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD,
                                        DIRECTOR_CMD_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
                                        OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC, REHEARSAL_STATE_TOPIC,
@@ -267,6 +272,9 @@ class DirectorNode(Node):
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
         # (ré-essai borné par les états de route_driver, _retablir_vitesse).
         self._renaissance = False
+        # Corps indisponible (28/11) : True entre le kill de route_driver par une panne et sa
+        # renaissance (cause latchée « boot ») — un geste accepté partirait dans le vide.
+        self._route_driver_mort = False
         # Ordres de marche de Didier (lot I1) : arrêt vocal, anti-rebond et
         # salve de relance vivent dans la logique pure.
         self.voice = VoiceMove()
@@ -461,6 +469,8 @@ class DirectorNode(Node):
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause()
         if cause == "boot":
+            # route_driver (re)né : il reçoit de nouveau les gestes (_corps_indisponible).
+            self._route_driver_mort = False
             # route_driver (re)né à la vitesse de son launch : un STOP pressé pendant sa mort
             # est parti dans le vide. La vitesse tenue est rétablie tout de suite, et encore
             # à chaque état reçu jusqu'au premier « on » / « goto » (_on_route_state).
@@ -615,7 +625,7 @@ class DirectorNode(Node):
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
             geste = gestes.get(cmd.get("cmd")) if isinstance(cmd, dict) else None
             if geste is not None:
-                if not self._geste_refuse(cmd, origine):
+                if not self._geste_refuse(cmd, origine) and not self._corps_indisponible(cmd, origine):
                     geste(cmd)
             else:
                 self._voice_move(cmd, origine)   # tout autre objet JSON : « invalide », journalisé
@@ -637,6 +647,17 @@ class DirectorNode(Node):
             return False
         self.log(intent["cmd"], {"effect": raison, "origine": origine})
         self._reply(intent, raison)
+        return True
+
+    def _corps_indisponible(self, intent: dict, origine) -> bool:
+        """Geste reçu pendant que route_driver est mort (tué par une panne, pas encore rené) :
+        refusé « corps_indisponible », journalisé et répondu comme _geste_refuse. Rien d'autre :
+        ni l'arrêt vocal ni la relance après kill ne bougent (l'accepter annulait la relance, et
+        l'ordre partait dans le vide). -> True si refusé."""
+        if not self._route_driver_mort:
+            return False
+        self.log(intent["cmd"], {"effect": CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, "origine": origine})
+        self._reply(intent, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE)
         return True
 
     def _voice_context(self):
@@ -1007,6 +1028,9 @@ class DirectorNode(Node):
                 pids = apply("kill", p["process"])
                 if not pids:
                     raise RuntimeError(f"aucun processus « {p['process']} » à tuer")
+                if p["process"] == "route_driver":
+                    # Mort jusqu'à sa cause latchée « boot » : les gestes sont refusés d'ici là.
+                    self._route_driver_mort = True
                 if p.get("reenable", True) and not self.reenable.arm(f.id, time.monotonic()):
                     self.log("route_reenable_skipped", {"after_kill": f.id, "reason": "route était OFF"})
         elif f.type == "speed":

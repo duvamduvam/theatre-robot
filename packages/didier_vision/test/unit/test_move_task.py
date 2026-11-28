@@ -250,6 +250,8 @@ def test_acceptation_puis_arrivee_inchangee():
     (_reponse("hors_seance"), "la séance n'est pas lancée, tu ne pars pas de toi-même"),
     (_reponse("dropped", "arrete", source="jeu"), "tu es arrêté jusqu'à ce qu'on te dise de repartir"),
     (_reponse("arret_de_david"), "David t'a arrêté, tu attends qu'il te relance"),
+    # Régisseur, 28/11 : route_driver tué par une panne, pas encore rené.
+    (_reponse("corps_indisponible"), "ton corps redémarre, il ne peut pas bouger pour l'instant"),
     (_reponse("dropped", "trop_tot", source="jeu"), "le geste n'a pas pu se faire"),   # code retiré : défaut sûr
     (_reponse("dropped", "degrade", source="jeu"), "ton corps ne répond qu'à « stop » et « go » en ce moment"),
     (_reponse("dropped", "lune", source="jeu"), "le geste n'a pas pu se faire"),

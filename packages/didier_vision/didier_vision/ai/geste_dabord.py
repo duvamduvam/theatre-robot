@@ -120,6 +120,7 @@ REFUS_PHRASES = {
     "no_pose": "tu ne sais pas où tu es",
     "invalid": "la demande est incompréhensible",
     "sans_reponse": "ton corps n'a pas répondu : tu ne sais pas s'il a bougé",
+    "corps_indisponible": "ton corps redémarre : il ne peut pas bouger pour l'instant",
 }
 
 # « Se tourner vers » un objet auquel Didier fait DÉJÀ face (lot S2c) : ce n'est pas un refus,

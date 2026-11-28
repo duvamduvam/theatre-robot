@@ -125,6 +125,11 @@ class TestPhraseReponseCorps:
         assert phrase == REFUS_PHRASES[raison]
         assert phrase and not phrase.endswith(".")
 
+    def test_corps_indisponible_du_regisseur_dans_effect(self):
+        """Refus du régisseur (28/11) : le code est dans `effect`, `reason` est vide."""
+        assert phrase_reponse_corps({"effect": "corps_indisponible", "reason": None}) == (
+            "ton corps redémarre : il ne peut pas bouger pour l'instant")
+
     def test_raison_inconnue(self):
         assert phrase_reponse_corps({"effect": "dropped", "reason": "zzz"}) == REFUS_INCONNU
 

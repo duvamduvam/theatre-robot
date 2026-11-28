@@ -36,13 +36,23 @@ Relecture adverse de la PR #68 (28/11), mêmes règles, toutes rouges :
   - « on » venu d'ailleurs pris pour une confirmation -> test_pure_un_on_venu_d_ailleurs_…,
     test_route_on_de_david_sous_relance_retenue_aucun_route_reenable ;
   - fin de séance qui garde la relance -> test_fin_de_seance_vide_la_relance_retenue.
+Suite de la relecture (28/11), toutes rouges :
+  - B2 restreint à « aller voir » -> test_b2_chaque_geste_accepte_annule_la_relance_retenue[4 gestes] ;
+  - garde « corps_indisponible » retirée, ou kill de route_driver non noté ->
+    test_geste_pendant_la_mort_de_route_driver_refuse_corps_indisponible[5 gestes],
+    test_corps_indisponible_sans_relance_armee_et_go_apres_renaissance ;
+  - cause « boot » qui ne rend pas la main -> les mêmes, plus test_b2_* ;
+  - phrase de la bouche retirée (move_task) -> test_move_task.py::test_raisons_en_clair_gravees.
 """
 import json
+
+import pytest
 
 from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy, VoiceMove,
                                        vitesse_tenue)
 
-from test.unit.test_director_node_goto import _aller_voir, _odom, _ordres
+from test.unit.test_director_node_goto import _aller_voir, _intention, _odom, _ordres
+from test.unit.test_director_tour import TOUR_BANC, _tours_frere
 from test.unit.test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
@@ -397,3 +407,120 @@ def test_route_on_de_david_sous_relance_retenue_aucun_route_reenable(regisseur, 
     assert "route_reenable" not in types_
     assert ("route_reenable_cancelled", {"after_kill": ["reboot"], "by": "route_on"}) in _journal(n)
     assert _publie(n, "route_speed")[-1] == "0"     # sous son STOP, toujours à 0
+
+
+# --- suite de la relecture : B2 sur chaque geste, corps indisponible (28/11) ------------
+# Les QUATRE autres gestes qui passent par _accept_maneuver (« aller voir » a son test plus
+# haut) : (fabrique de l'intention, `name` du journal, ordre sur route_goto) GRAVÉS — Didier en
+# (1, 0) cap 90°, banc en (5, 0), tour du banc = TOUR_BANC (fichier frère).
+GESTES_ACCEPTES = {
+    "tourner": (lambda n: {"cmd": "tourner", "angle_deg": 90}, "pivot +90°",
+                {"turn_rad": 1.5707963267948966}),
+    "avancer": (lambda n: {"cmd": "avancer", "metres": 1.5}, "avancer 1.5 m",
+                {"forward_m": 1.5}),
+    "tour_de": (lambda n: _intention(n, "tour_de", "banc", sens="droite"), "tour de banc",
+                {"name": "tour de banc", "orbit_x": 5.0, "orbit_y": 0.5, "orbit_r": 2.0, "orbit_dir": -1}),
+    "tourner_vers": (lambda n: _intention(n, "tourner_vers", "banc"), "banc",   # journal : l'objet
+                     {"turn_rad": pytest.approx(-1.5707963267948966)}),   # angle calculé (atan2)
+}
+
+
+def _geste(n, cmd, t):
+    n.horloge.t = t
+    intent = GESTES_ACCEPTES[cmd][0](n)
+    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    return intent
+
+
+def _relance_retenue_apres_reboot(regisseur, monkeypatch, tmp_path):
+    """Le scénario de B2 jusqu'à la relance retenue : STOP de David, reboot, renaissance."""
+    _tours_frere(tmp_path, TOUR_BANC)
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1020.0)
+    assert n.reenable.pending() == ["reboot"]
+    return n
+
+
+@pytest.mark.parametrize("cmd", sorted(GESTES_ACCEPTES))
+def test_b2_chaque_geste_accepte_annule_la_relance_retenue(regisseur, monkeypatch, tmp_path, cmd):
+    """B2 n'était gravé que pour « aller voir » : restreint à lui, aucune suite ne rougissait."""
+    n = _relance_retenue_apres_reboot(regisseur, monkeypatch, tmp_path)
+    _odom(n, 1.0, 0.0, t=1020.2, cap_deg=90.0)
+    _geste(n, cmd, t=1020.3)
+    _intent, nom, ordre = GESTES_ACCEPTES[cmd]
+    assert [(p["effect"], p.get("name")) for t, p in _journal(n) if t == cmd] == [("accepted", nom)]
+    assert _ordres(n)[-1] == ordre
+    assert ("route_reenable_cancelled", {"after_kill": ["reboot"], "by": cmd}) in _journal(n)
+    assert n.reenable.pending() == []
+    _ticks(n, 1020.5, 1060.0)
+    assert _publie(n, "route") == []                # aucun « on » n'abandonne la manœuvre
+
+
+TOUS_LES_GESTES = sorted(GESTES_ACCEPTES) + ["aller_voir"]
+
+
+def _geste_ou_aller_voir(n, cmd, t):
+    if cmd != "aller_voir":
+        return _geste(n, cmd, t)
+    n.horloge.t = t
+    intent = _intention(n, "aller_voir", "banc")
+    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    return intent
+
+
+@pytest.mark.parametrize("cmd", TOUS_LES_GESTES)
+def test_geste_pendant_la_mort_de_route_driver_refuse_corps_indisponible(regisseur, monkeypatch, tmp_path, cmd):
+    """Entre le kill et la renaissance, un geste partait dans le vide, journalisé « accepted », et
+    annulait la relance : Didier restait planté, la bouche annonçait le geste. Désormais REFUSÉ
+    « corps_indisponible » (journal, réponse au chat), sans ordre, et la relance reste armée."""
+    _tours_frere(tmp_path, TOUR_BANC)
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _voix(n, STOP_DAVID, t=1002.0)
+    _tick_a(n, 1005.0)                              # kill : route_driver mort
+    _odom(n, 1.0, 0.0, t=1006.0, cap_deg=90.0)
+    intent = _geste_ou_aller_voir(n, cmd, t=1006.1)
+    assert [p for t, p in _journal(n) if t == cmd] == [{"effect": "corps_indisponible", "origine": "david"}]
+    assert [json.loads(m) for m in _publie(n, "rehearsal/chat_move_reply")] == [
+        {"demande": intent, "effect": "corps_indisponible", "reason": None, "name": None, "source": "director"}]
+    assert _ordres(n) == ["cancel"]                 # celui du STOP, aucun ordre de geste
+    assert n.reenable.pending() == ["reboot"]       # relance NON annulée
+    assert "route_reenable_cancelled" not in [t for t, _ in _journal(n)]
+    assert _publie(n, "route_speed") == ["0"]       # l'arrêt de David tient (rien de levé)
+    # Renaissance : le même geste est de nouveau arbitré, et accepté.
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _odom(n, 1.0, 0.0, t=1010.2, cap_deg=90.0)
+    _geste_ou_aller_voir(n, cmd, t=1010.3)
+    assert [p["effect"] for t, p in _journal(n) if t == cmd] == ["corps_indisponible", "accepted"]
+
+
+def test_corps_indisponible_sans_relance_armee_et_go_apres_renaissance(regisseur, monkeypatch, tmp_path):
+    """Kill sans reprise (`reenable: false`), aucun arrêt : le geste est refusé tout de même (le
+    corps est mort, quelle que soit la relance) ; la cause « boot » rend la main."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT_SANS_REPRISE])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _tick_a(n, 1005.0)
+    _odom(n, 1.0, 0.0, t=1006.0)
+    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
+    assert [p for t, p in _journal(n) if t == "avancer"] == [{"effect": "corps_indisponible", "origine": "didier"}]
+    assert _ordres(n) == []
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _odom(n, 1.0, 0.0, t=1010.2)
+    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
+    assert _ordres(n) == [{"forward_m": 1.5}]
+
+
+def test_litteral_corps_indisponible_grave():
+    """Code partagé avec la bouche (move_task, geste_dabord) et l'état du corps (corps_etat)."""
+    from didier_rehearsal import contracts
+    assert contracts.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE == "corps_indisponible"

@@ -143,6 +143,8 @@ REFUSAL_REASONS = {
     "hors_seance": "la séance n'est pas lancée, tu ne pars pas de toi-même",
     "arret_de_david": "David t'a arrêté, tu attends qu'il te relance",
     "degrade": "ton corps ne répond qu'à « stop » et « go » en ce moment",
+    # Régisseur, 28/11 : route_driver tué par une panne, pas encore rené (le geste partirait dans le vide).
+    "corps_indisponible": "ton corps redémarre, il ne peut pas bouger pour l'instant",
     "no_reply": "personne n'a donné suite",
     NO_ANSWER: "personne n'a donné suite",
 }

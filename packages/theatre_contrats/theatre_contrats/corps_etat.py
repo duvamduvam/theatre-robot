@@ -279,6 +279,7 @@ RAISONS_GESTE = {
     "too_far": "c'est trop loin",
     "no_pose": "tu ne savais pas où tu étais",
     "route_off_by_david": "David a coupé ta route",
+    "corps_indisponible": "ton corps redémarrait",
     "invalid": "la demande était incompréhensible",
     "timeout": "il a duré trop longtemps",
     "stalled": "tu étais bloqué",
