@@ -16,6 +16,8 @@ Mutations (doivent rougir) :
   - pause qui relance un Didier déjà arrêté    -> test_pause_deja_arrete_ne_repart_jamais
   - pause sans `look` du corps (fumée du 28/11, D4 rouge : le regard ne venait que de la bouche,
     3,1 s après, au gré du LLM)                -> test_pause_le_corps_regarde_dans_le_meme_tick
+  - objet de la pause ignoré (regard devant)   -> test_pause_avec_objet_regarde_son_azimut
+  - objet inconnu qui fait regarder ailleurs   -> test_pause_objet_non_situe_regarde_devant
 """
 from conftest import fabriquer
 
@@ -115,3 +117,69 @@ def test_mode_degrade_la_pause_est_un_stop():
     r.sur_chat_move_bouche("pause", 1.0)
     assert [s for s in r.vider_sorties() if s[0] == "chat_move"] == [("chat_move", STOP_DAVID)]
     assert r.verrou_david
+
+
+# Champ « objet » de la pause (lot « réglages de parole », 28/11, fumée conversation scène D :
+# « une lettre sur le banc » regardait devant). Tableau vu de x = 14 (valeurs de
+# test_lettre_sur_le_banc) : le banc LOIN (22,3 m, hors champ, azimut 6,4°), un éléphant à gauche.
+from theatre_contrats.objets import Objet, Tableau
+
+BANC = Objet(id="carte/banc", nom="banc", distance_m=22.3, azimut_deg=6.4, cote="devant", x=36.2, y=2.5)
+ELEPHANT = Objet(id="carte/elephant", nom="elephant", alias=("éléphant",), distance_m=6.0, azimut_deg=72.5,
+                 cote="gauche", x=16.0, y=6.0, en_vue=True, atteignable=True)
+SANS_AZIMUT = Objet(id="carte/grue", nom="grue")
+TABLEAU = Tableau((BANC, ELEPHANT, SANS_AZIMUT))
+
+
+def pause_vers(objet):
+    return {"cmd": "pause", "origine": "david", "objet": objet}
+
+
+def avec_tableau(sel, t):
+    sel.sur_tableau(TABLEAU, t)
+
+
+def test_pause_avec_objet_regarde_son_azimut():
+    # Loin et hors champ (le banc) : on le regarde quand même, c'est un regard, pas un déplacement.
+    out = scene([(0.5, avec_tableau), (2.0, bouche(pause_vers("banc")))])
+    assert looks(out) == [(2.0, {"angle_deg": 6.4, "hold_ms": 3000})]
+    assert stops_gos(out)[0] == (2.0, STOP_DIDIER)
+    # Nom normalisé par la règle unique (alias, casse, accents) : l'éléphant, à gauche.
+    out = scene([(0.5, avec_tableau), (2.0, bouche(pause_vers("Éléphant")))])
+    assert looks(out) == [(2.0, {"angle_deg": 72.5, "hold_ms": 3000})]
+
+
+def test_pause_objet_non_situe_regarde_devant():
+    for objet in ("licorne", "grue"):          # inconnu ; connu mais sans azimut
+        out = scene([(0.5, avec_tableau), (2.0, bouche(pause_vers(objet)))])
+        assert looks(out) == [(2.0, REGARD_DEVANT)], objet
+        assert [p["pourquoi"] for _, p in journal(out, "pause_regard")] == [
+            f"« regarde » vers « {objet} » : objet non situé dans le tableau → il regarde devant",
+            "« regarde » → il s'arrête et regarde, il repartira seul"], objet
+    # Sans tableau reçu (ou périmé) : devant aussi.
+    out = scene([(2.0, bouche(pause_vers("banc")))])
+    assert looks(out) == [(2.0, REGARD_DEVANT)]
+
+
+def test_pause_sans_objet_rien_ne_change_meme_avec_un_tableau():
+    out = scene([(0.5, avec_tableau), (2.0, bouche(PAUSE_DAVID))])
+    assert looks(out) == [(2.0, REGARD_DEVANT)]
+    assert [p["pourquoi"] for _, p in journal(out, "pause_regard")] == [
+        "« regarde » → il s'arrête et regarde, il repartira seul"]
+
+
+def test_pause_avec_objet_reponse_a_l_identique_et_meme_reprise():
+    # La réponse rend la demande TELLE QUELLE (la bouche apparie par égalité), et l'objet ne
+    # change ni l'arrêt ni la reprise (17,1 s de silence, graine des tests).
+    out = scene([(0.5, avec_tableau), (2.0, bouche(pause_vers("banc")))])
+    assert stops_gos(out) == [(2.0, STOP_DIDIER), (19.1, GO_DIDIER)]
+    reponses = [o[2] for o in out if o[1] == "chat_move_reply"]
+    assert reponses == [{"demande": pause_vers("banc"), "effect": "accepted", "reason": None, "source": "jeu"}]
+
+
+def test_mode_degrade_la_pause_avec_objet_reste_un_stop():
+    from didier_jeu.relais import RelaisSeul
+    r = RelaisSeul("test")
+    r.vider_sorties()
+    r.sur_chat_move_bouche(pause_vers("banc"), 1.0)
+    assert [s for s in r.vider_sorties() if s[0] == "chat_move"] == [("chat_move", STOP_DAVID)]

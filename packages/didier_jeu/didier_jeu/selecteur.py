@@ -132,7 +132,7 @@ from didier_jeu.phrases import n as num
 from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
-from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, STOP, VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX, lire,
+from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX, lire,
                                marche, reponse_bouche)
 from didier_rehearsal.rehearsal_state import SEANCE_EN_COURS
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -363,7 +363,7 @@ class Selecteur:
                     self._repondre(valeur, "dropped", "arrete", verrou=genre)
             return
         if demande == PAUSE:
-            self.pause_regard(origine, now)
+            self.pause_regard(origine, now, objet=valeur.get(PAUSE_OBJET) if isinstance(valeur, dict) else None)
             if origine == DAVID:
                 # Toujours tenue : en marche il s'arrête pour regarder, déjà arrêté il regarde.
                 self._repondre(valeur, "accepted")
@@ -726,7 +726,7 @@ class Selecteur:
             self.pourquoi_courant = f"Didier « stop » : arrêté{reste or ', il repartira seul'}"
         self._publier_intention(now)
 
-    def pause_regard(self, origine: str, now: float) -> None:
+    def pause_regard(self, origine: str, now: float, objet=None) -> None:
         """« Regarde ça » de la bouche (cf. docstring de module) : en marche, « stop » relayé
         tout de suite SANS verrou (ce n'est pas un ordre d'arrêt : il repartira seul), puis la
         reprise s'arme. Le stop part d'origine « didier » (révision R1 du 25/11) : c'est un arrêt
@@ -736,8 +736,10 @@ class Selecteur:
         Dans les trois cas il REGARDE, et c'est le corps qui le fait (fumée du 28/11, D4 rouge :
         le seul `look` venait de la bouche, 3,1 s plus tard, au gré du LLM) : `look` publié ici,
         dans le même tick que le stop (_regard_de_pause). Un `look` de la bouche peut suivre :
-        gaze_follower prend le dernier."""
-        self._regard_de_pause()
+        gaze_follower prend le dernier.
+        `objet` (champ optionnel de la pause, contracts.CHAT_MOVE_PAUSE_OBJET) : le regard va vers
+        lui s'il est situé dans le tableau, devant sinon (_regard_de_pause)."""
+        self._regard_de_pause(objet, now)
         if self.verrou_david or self.reprise is not None:
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
@@ -757,11 +759,20 @@ class Selecteur:
         self.pourquoi_courant = "il s'arrête pour regarder ; il repartira seul"
         self._publier_intention(now)
 
-    def _regard_de_pause(self) -> None:
-        """Le regard d'un « regarde ça » : devant (angle 0 — la pause ne nomme aucun objet),
-        tenu durees_s.regarder, comme le « regarder » d'une piste (_executer)."""
+    def _regard_de_pause(self, objet, now: float) -> None:
+        """Le regard d'un « regarde ça », tenu durees_s.regarder comme le « regarder » d'une piste
+        (_executer). Vers l'azimut de l'objet nommé par la bouche s'il est RÉSOLU dans le tableau
+        (règle unique tableau_objets.resoudre, ici ou loin : c'est un regard, pas un déplacement ;
+        même lecture que le regard d'une lubie) ; devant (angle 0) sinon — pause sans objet, nom
+        inconnu, objet sans azimut, tableau périmé. Fumée du 28/11, scène D : « une lettre sur le
+        banc » regardait devant, le banc n'étant nommé nulle part."""
         hold = self.r.get("durees_s.regarder")
-        self.sorties.append(("look", {"angle_deg": 0.0, "hold_ms": int(hold * 1000)}))
+        o = self.tableau(now).resoudre(objet).objet if isinstance(objet, str) else None
+        angle = round(o.azimut_deg, 1) if o is not None and o.azimut_deg is not None else 0.0
+        if isinstance(objet, str) and (o is None or o.azimut_deg is None):
+            self._journal("pause_regard", f"« regarde » vers « {objet} » : objet non situé dans le tableau "
+                          "→ il regarde devant", objet=objet)
+        self.sorties.append(("look", {"angle_deg": angle, "hold_ms": int(hold * 1000)}))
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de

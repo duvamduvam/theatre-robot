@@ -157,6 +157,14 @@ CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
 # prennent pour un « stop » (sens sûr, sans reprise). Chaîne gravée des deux côtés
 # (conversation.PAUSE_CMD de chat_node).
 CHAT_MOVE_PAUSE = "pause"
+# Champ OPTIONNEL de la pause (lot « réglages de parole », 28/11, fumée conversation scène D :
+# « il y a une lettre sur le banc » regardait DEVANT, le banc n'était nommé nulle part) :
+# {"cmd": "pause", "origine": …, "objet": "<nom dit par la bouche>"}. Le sélecteur le résout
+# dans le tableau des objets (theatre_contrats.objets.resoudre, la règle unique) et regarde son
+# azimut ; objet absent, inconnu ou sans azimut : il regarde devant, comme avant. Le régisseur
+# seul et le relais dégradé l'ignorent (la pause y reste un stop). Chaîne gravée des deux côtés
+# (conversation.PAUSE_OBJET de chat_node).
+CHAT_MOVE_PAUSE_OBJET = "objet"
 CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 # Sens du tour -> orbit_dir de route_goto (+1 = trigonométrique, + = gauche
 # comme TURN_DEG_COMPAT : l'objet reste à GAUCHE de Didier). Autre valeur ->
