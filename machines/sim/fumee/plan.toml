@@ -8,7 +8,7 @@
 # Champs : id, type (« script » par défaut, « interne » pour image, demarrage, rtf, parle),
 # script, attendu, motif (expression de la ligne finale « N OK, M KO »), delai_s, sim,
 # corps_sur_arme (corps sûr du bringup ARMÉ exigé avant, verrous notés pendant), facultative,
-# chemins (servira au choix des épreuves en F2), bloque (["*"] : un résultat non vert arrête
+# chemins (choix des épreuves d'une branche, F2 : [selection] plus bas), bloque (["*"] : un résultat non vert arrête
 # tout ce qui suit — règle de fumee.sh pour image, demarrage, rtf et corps_sur), famille.
 #
 # famille = "logique" (F2, 28/11) : l'épreuve ne dépend ni de l'horloge simulée ni de la conduite
@@ -28,6 +28,20 @@
 # les gardiens. `performance` (ventilateurs plus forts) à partir de chaud_c, retour à `balanced`
 # sous frais_c : l'écart évite de basculer à chaque pause. Lus dans le plan du PROGRAMME (le banc),
 # pas dans celui de la révision testée.
+
+# [selection] (F2, 28/11) : une fumée de BRANCHE (--rev autre que origin/main, sans --tout ni
+# sélection) ne joue que les épreuves que demandent les fichiers touchés depuis origin/main
+# (fumee/plan.py, par_chemins). Pour chaque fichier : le script d'une épreuve → elle seule ; `tout`
+# (le banc lui-même : compose, images, programme de fumée, sim) → TOUT le plan ; les `chemins` d'une
+# épreuve hors socle (« dossier/ » = tout ce qu'il contient) → ces épreuves ; `neutres` (ce qui ne
+# touche jamais la sim : doc, consignes, CI GitHub) → rien ; sinon → TOUT le plan. Le socle (image,
+# demarrage, rtf) est toujours joué et ses chemins ne choisissent rien. Une telle fumée reste un
+# essai, jamais une référence (spec F1 §2).
+[selection]
+neutres = ["docs/", "README.md", "CLAUDE.md", "packages/README.md", ".claude/", ".github/",
+           "atelier/", "requirements-test.txt"]
+tout = ["machines/sim/", "machines/robot/docker/", "machines/vision/docker/", "packages/didier_sim/",
+        "legacy/dadou_control_ros/conf/"]
 
 [profil]
 chaud_c = 78.0

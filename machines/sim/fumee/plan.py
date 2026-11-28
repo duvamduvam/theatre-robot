@@ -116,6 +116,50 @@ def profil(chemin=None) -> tuple:
     return float(valeurs["chaud_c"]), float(valeurs["frais_c"])
 
 
+def selection(chemin=None) -> tuple:
+    """[selection] du plan (F2, 28/11) : (neutres, tout). `neutres` : touchés, ils ne demandent aucune
+    épreuve (doc, consignes, CI). `tout` : le banc lui-même (compose, images, programme de fumée),
+    touché, il fait jouer tout le plan. Table absente (plan d'une révision ancienne) : ni l'un ni
+    l'autre, donc tout fichier hors des `chemins` des épreuves fait jouer tout le plan."""
+    chemin = chemin or PLAN
+    try:
+        table = tomllib.loads(Path(chemin).read_text(encoding="utf-8")).get("selection", {})
+    except (OSError, tomllib.TOMLDecodeError) as erreur:
+        raise PlanInvalide("plan illisible ({}) : {}".format(chemin, erreur)) from None
+    if not isinstance(table, dict) or set(table) - {"neutres", "tout"} or not all(
+            isinstance(v, list) and all(isinstance(c, str) and c for c in v) for v in table.values()):
+        raise PlanInvalide("plan, [selection] : neutres et tout, des listes de chemins")
+    return tuple(table.get("neutres", ())), tuple(table.get("tout", ()))
+
+
+def _couvre(chemin: str, fichier: str) -> bool:
+    """« dossier/ » couvre tout ce qu'il contient ; sinon le fichier exact."""
+    return fichier.startswith(chemin) if chemin.endswith("/") else fichier == chemin
+
+
+def par_chemins(plan: list, fichiers, neutres=(), tout=()) -> tuple:
+    """F2 (28/11) : (ids, note) des épreuves que demandent les fichiers touchés, dans l'ordre du plan.
+    Pour chaque fichier, dans cet ordre : script d'une épreuve (machines/sim/<script>) → elle seule ;
+    couvert par `tout` → tout le plan ; couvert par les `chemins` d'une épreuve HORS socle → elles
+    (ceux du socle, « packages/ », « machines/ », couvriraient tout) ; neutre → rien ; sinon inconnu →
+    tout le plan. Aucun fichier : tout le plan. ids = None veut dire tout le plan (sens le plus sûr)."""
+    fichiers = [f for f in fichiers if f]
+    if not fichiers:
+        return None, "aucun fichier touché depuis origin/main : tout le plan"
+    ids = []
+    for fichier in fichiers:
+        touchees = [e.id for e in plan if e.script and fichier == "machines/sim/" + e.script]
+        if not touchees and any(_couvre(c, fichier) for c in tout):
+            return None, "banc touché ({}) : tout le plan".format(fichier)
+        touchees = touchees or [e.id for e in plan if e.id not in SOCLE and any(_couvre(c, fichier) for c in e.chemins)]
+        if not touchees and not any(_couvre(n, fichier) for n in neutres):
+            return None, "chemin hors du plan ({}) : tout le plan".format(fichier)
+        ids += [i for i in touchees if i not in ids]
+    ordre = [e.id for e in plan if e.id in ids]
+    return ordre, "choix par chemins ({} fichier(s) touché(s) depuis origin/main) : {}".format(
+        len(fichiers), ", ".join(ordre) if ordre else "aucune épreuve")
+
+
 def choisir(plan: list, ids=None) -> list:
     """Sous-ensemble du plan, dans l'ordre du plan ; le socle (image, demarrage, rtf) est ajouté
     seul. Le démarrage et la sonde prennent la sim de la première épreuve choisie : une sélection
