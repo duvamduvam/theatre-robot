@@ -850,7 +850,9 @@ SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesure
               "validate-corps-sur.sh", "validate-data-edit.sh",
               "validate-jeu-a1.sh", "validate-machines.sh",
               "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-              "validate-rehearsal-route.sh"]
+              "validate-rehearsal-route.sh",
+              # 28/11 (L3b) : épreuve SO de la sono.
+              "validate-sono.sh"]
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
 SIM_MONDE = ["Dockerfile", "entree.sh"]
 # A0-4 (20/11) : + la configuration du corps sûr pour la sim, montée dans le conteneur robot.
@@ -1198,7 +1200,7 @@ COPIES_EN_PLUS = {"robot": 2, "vision": 0, "sono": 1}
 COMPOSES_DOCKERFILE = {
     "robot": ["robot/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#robot"],
     "vision": ["vision/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#vision"],
-    "sono": ["sono/docker/arm/docker-compose-arm.yml"],
+    "sono": ["sono/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#sono"],
 }
 CHEMINS_RETIRES_L2 = [
     "src/robot/conf/docker/arm/Dockerfile-arm", "src/robot/conf/docker/arm/.dockerignore",
@@ -1376,6 +1378,8 @@ def test_le_compose_arm_de_la_sono_n_est_ni_privilegie_ni_publie():
     assert service["devices"] == ["/dev/snd:/dev/snd", "/dev/i2c-1:/dev/i2c-1"]
     assert service["image"] == "didier/sono-arm:local"      # jamais sur le Hub (spec L3 §8)
     assert service["container_name"] == "dadou-sono-container"
+    # ros2 launch en PID 1 ignore SIGTERM : sans SIGINT, docker stop tue sans repos des relais.
+    assert service["stop_signal"] == "SIGINT"
     assert "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}" in service["environment"]
 
 

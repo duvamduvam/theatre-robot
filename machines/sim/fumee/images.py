@@ -15,6 +15,8 @@ PAR_IMAGE = {
     "robot": ("machines/robot/docker", "machines/robot/packages-docker.txt", "machines/robot/requirements.txt"),
     "vision": ("machines/vision/docker", "machines/vision/packages-docker.txt", "machines/vision/requirements.txt"),
     "telecommande": ("legacy/dadou_control_ros/conf",),
+    # L3b (28/11) : la sono, le 5e service (le Dockerfile de son Pi et ses deux listes).
+    "sono": ("machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt"),
 }
 COMMUN = ("machines/sim/docker-compose.yml",)
 CHEMINS_IMAGES = tuple(c for chemins in PAR_IMAGE.values() for c in chemins)
@@ -50,7 +52,8 @@ def phase(f, ident="image") -> dict:
             a_faire.append(service)
     r = {"id": ident, "journal": "image.log"}
     if not a_faire:
-        return {**r, "statut": "vert", "detail": "les 4 images portent l'empreinte de cette révision : réutilisées"}
+        return {**r, "statut": "vert", "detail": "les {} images portent l'empreinte de cette révision : réutilisées".format(
+            len(voulues))}
     if f.hors_ligne:
         # Une image d'une autre révision ne teste pas celle-ci : absente comme manquante.
         return {**r, "statut": "invalide", "detail": "invalide : hors ligne, image(s) à reconstruire : " + ", ".join(a_faire)}

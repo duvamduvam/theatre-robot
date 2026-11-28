@@ -46,7 +46,9 @@ Logique pure `sono_core/logique.py` (`Sono`), horloge en argument, tic à 20 Hz 
    10 000), puis repos ; rejoué pendant la tenue, la fin recule d'une tenue. `"stop"` remet tous
    les relais au repos. Nom inconnu → `relais_inconnu`, rien ne bouge.
 4. Démarrage, arrêt (SIGTERM) et exception : audio arrêté, tous les relais au repos, AVANT de
-   publier ou de sortir (`theatre_gabarit.noeud`).
+   publier ou de sortir (`theatre_gabarit.noeud`). Conteneur : `stop_signal: SIGINT` dans les deux
+   compose — `ros2 launch` en PID 1 ignore SIGTERM (mesuré le 28/11 : `docker stop` = SIGKILL à
+   10 s, sans repos ; avec SIGINT : repos et sortie 0 en 0,5 s).
 5. Payload qui n'est pas une chaîne → refus `ordre_illisible`.
 
 `refus` = le dernier ordre refusé (`detail` = l'ordre, 512 caractères au plus), remis à `null`

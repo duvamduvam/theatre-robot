@@ -8,10 +8,25 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .banc import CONTENEURS
+from .banc import COMPOSE, CONTENEURS, services_du_compose
 from .gardiens import ATTENTE_RTF_S, Arret
 
-SERVICES = ("monde", "robot", "vision", "telecommande")
+# Lot L3b (28/11) : déduits du compose comme CONTENEURS (spec L3 décision 21) — colcon ×5 avec la sono.
+SERVICES = services_du_compose()
+MACHINES = COMPOSE.parents[1]
+
+
+def machines_a_noeuds(services=SERVICES, machines=MACHINES):
+    """Les services dont machines/<service>/machine.yml déclare des `noeuds_attendus` (robot,
+    vision, sono), passés à la sonde `noeuds` : la liste se lit comme celle des conteneurs.
+    Stdlib (le programme tourne hors venv) : une clé de premier niveau suffit."""
+    def declare(s):
+        try:
+            texte = (machines / s / "machine.yml").read_text(encoding="utf-8")
+        except OSError:
+            return False
+        return any(l.startswith("noeuds_attendus:") for l in texte.splitlines())
+    return tuple(s for s in services if declare(s))
 ROS = "source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && "
 SONDES = (Path(__file__).with_name("sondes.py")).read_text(encoding="utf-8")
 
@@ -39,8 +54,8 @@ class Sim:
         return self.sy.sortie(["docker", "exec", *(["-i"] if entree else []), dans(service),
                                "bash", "-c", ROS + commande], entree=entree)
 
-    def sonde(self, nom):
-        return self.ros("monde", "python3 - " + nom, entree=SONDES)
+    def sonde(self, nom, *args):
+        return self.ros("monde", " ".join(("python3 -", nom) + args), entree=SONDES)
 
     def processus(self, motif):
         return self.sy.sortie(["docker", "exec", dans("monde"), "pgrep", "-f", motif])[0] == 0
@@ -76,7 +91,7 @@ class Sim:
         self.vivante, self.cle, self.servie, self.sondee = True, ep.cle_sim, False, False  # à nous dès le `up`
         self.demarrages += 1
         journaux = Path(self.sy.env.get("DIDIER_SIM_JOURNAUX", Path.home() / "tmp/didier/sim"))
-        for d in ("log", "log-vision", "log-telecommande"):
+        for d in ("log", "log-vision", "log-telecommande", "log-sono"):
             (journaux / d).mkdir(parents=True, exist_ok=True)
         rc, texte = self.compose("up", "-d", env={"ROBOT_NAME": "didier", "HEADLESS": "true", "WORLD": monde,
                                                    "DIDIER_SIM_JOURNAUX": str(journaux), "REHEARSAL": "true",
@@ -97,7 +112,8 @@ class Sim:
         return None
 
     def attendre_pret(self):
-        """colcon fini sans échec ×4, pont gz ET Gazebo vivants, nœuds attendus vus ; sinon la cause."""
+        """colcon fini sans échec dans chaque service, pont gz ET Gazebo vivants, nœuds attendus vus ;
+        sinon la cause."""
         delai = int(self.sy.env.get("FUMEE_DELAI_DEMARRAGE", "600"))
         fin, pont, finis = self.sy.horloge() + delai, False, 0
         while self.sy.horloge() < fin:
@@ -118,12 +134,13 @@ class Sim:
                     return "Gazebo (gz sim) absent au démarrage (autorité X, GPU ?)"
                 pont = True
             if pont and finis == len(SERVICES):
-                rc, texte = self.sonde("noeuds")
+                rc, texte = self.sonde("noeuds", *machines_a_noeuds())
                 self._log("demarrage.log", texte)
                 if rc == 0:
                     return None
             self.f.pause(5)
-        return "sim incomplète après {} s (pont gz : {}, colcon fini : {}/4)".format(delai, pont, finis)
+        return "sim incomplète après {} s (pont gz : {}, colcon fini : {}/{})".format(
+            delai, pont, finis, len(SERVICES))
 
     def sonder(self, ident):
         """Sonde du temps réel (20 s) ; sous le seuil, une seconde 2 min plus tard (spec §4)."""

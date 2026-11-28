@@ -20,7 +20,8 @@ from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 
 fp = rapport.fp
 PLAN = plans.lire()
-IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "audio",
+# L3b (28/11) : + sono, après machines, sur la même sim (spec L3 §4).
+IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
        "corps_sur", "chantiers", "a1", "objets", "conversation"]
 
 
@@ -151,9 +152,16 @@ def ligne(ep_id, ok, ko=0):
 # --- 1. Lecture du plan ------------------------------------------------------------------
 
 def test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier():
-    # Lot L3a (spec L3 décision 21) : plus de liste écrite à la main ; GRAVÉ à 4 (L3b : 5, sono).
+    # Lot L3a (spec L3 décision 21) : plus de liste écrite à la main ; GRAVÉ à 5 depuis L3b (sono).
     assert CONTENEURS == ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision",
-                          "didier-sim-telecommande")
+                          "didier-sim-telecommande", "didier-sim-sono")
+
+
+def test_services_et_machines_a_noeuds_attendus_deduits():
+    # Lot L3b : colcon ×5 et les nœuds attendus de robot, vision ET sono (spec L3 décision 21).
+    from fumee import sim
+    assert sim.SERVICES == ("monde", "robot", "vision", "telecommande", "sono")
+    assert sim.machines_a_noeuds() == ("robot", "vision", "sono")
 
 
 def test_services_du_compose_lecteur_stdlib(tmp_path):
@@ -222,7 +230,7 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
     with pytest.raises(plans.PlanInvalide) as erreur:
         plans.choisir(PLAN, ["a1", "a2"])
     assert str(erreur.value) == ("épreuve(s) inconnue(s) : a2 ; ids valides : image, demarrage, rtf, namespace, "
-                                 "catalogue, parle, edition, machines, audio, corps_sur, chantiers, a1, objets, conversation")
+                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, chantiers, a1, objets, conversation")
 
 
 # --- 2. Mêmes valeurs que fumee.sh tant que les deux existent --------------------------------
@@ -231,12 +239,13 @@ def test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh():
     texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
     sh = {m[0].lower(): int(m[1]) for m in re.findall(r"^ATTENDU_([A-Z0-9_]+)=([0-9]+)", texte, re.M)}
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
-    assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 5, "audio": 10,
-                       "corps_sur": 25, "chantiers": 21, "a1": 18, "objets": 13, "conversation": 19}
+    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12).
+    assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
+                       "audio": 10, "corps_sur": 25, "chantiers": 21, "a1": 18, "objets": 13, "conversation": 19}
     assert du_plan == sh
     # Script, motif et délai de chaque lancer_validation de fumee.sh.
     appels = re.findall(r"lancer_validation (\w+) (\S+) \"\$ATTENDU_\w+\" '([^']+)' ([0-9]+)", texte)
-    assert len(appels) == 10
+    assert len(appels) == 11
     for ident, script, motif, delai in appels:
         ep = next(e for e in PLAN if e.id == ident)
         assert (ep.script, ep.motif, ep.delai_s) == (script, motif, int(delai))
@@ -249,7 +258,8 @@ def test_chemins_images_egaux_a_ceux_de_fumee_sh():
     assert images.CHEMINS_IMAGES == (
         "machines/sim", "machines/robot/docker", "machines/robot/packages-docker.txt",
         "machines/robot/requirements.txt", "machines/vision/docker", "machines/vision/packages-docker.txt",
-        "machines/vision/requirements.txt", "legacy/dadou_control_ros/conf")
+        "machines/vision/requirements.txt", "legacy/dadou_control_ros/conf",
+        "machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt")
 
 
 # --- 3. Verdict d'une épreuve -------------------------------------------------------------
@@ -279,7 +289,7 @@ def test_image_absente_hors_ligne_invalide_sans_aucun_build(tmp_path):
     sy = Faux(en_ligne=False)
     r = images.phase(contexte(tmp_path, sy, hors_ligne=True))
     assert (r["statut"], r["detail"]) == ("invalide", "invalide : hors ligne, image(s) à reconstruire : "
-                                                      "monde, robot, vision, telecommande")
+                                                      "monde, robot, vision, telecommande, sono")
     assert sy.builds() == []
 
 
@@ -420,7 +430,7 @@ def test_le_plan_actuel_donne_six_demarrages_de_sim(tmp_path, secrets):
     # Seule la dernière (conversation) porte la surcouche de la tête.
     assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 5 + [True]
     assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
-                         "validate-machines.sh", "validate-audio.sh", "validate-corps-sur.sh",
+                         "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
                          "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh", "validate-objets.sh",
                          "validate-conversation.sh"]
     regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
@@ -469,7 +479,7 @@ def test_image_a_jour_reutilisee_sinon_seule_reconstruite_avec_etiquette(tmp_pat
     assert sy.builds()[0][-2:] == ["build", "robot"]
     assert '  robot:\n    build:\n      labels:\n        didier.empreinte: "' in (f.tmp / "docker-compose.empreinte.yml").read_text()
     sy.etiquettes["didier-sim/robot:local"] = voulues["robot"]
-    assert images.phase(f)["detail"] == "les 4 images portent l'empreinte de cette révision : réutilisées"
+    assert images.phase(f)["detail"] == "les 5 images portent l'empreinte de cette révision : réutilisées"
     assert len(sy.builds()) == 1
 
 

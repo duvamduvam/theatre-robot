@@ -660,7 +660,7 @@ Les quatre conteneurs écrivent leurs journaux (`robot.log`, `rehearsal/`, `jeu/
 donc synchronisé par Nextcloud (décision de David, 16/11 : pas besoin des journaux ni sur Nextcloud
 ni sur GitHub ; `~/tmp` plutôt que `~/.local/state`, précision du même soir). UNE variable, le même défaut dans `docker-compose.yml`, `fumee.sh` et
 `seance-chantiers.sh` (gravé par `test_compose_sim.py`) ; ces deux scripts créent le dossier avant
-`up`. **À la main : `mkdir -p ~/tmp/didier/sim/{log,log-vision,log-telecommande}` avant
+`up`. **À la main : `mkdir -p ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono}` avant
 `docker compose up`**, sinon Docker le crée root. Fichiers écrits par les conteneurs = root :
 effacer via un conteneur (`docker run --rm -v ~/tmp/didier/sim:/j alpine rm -rf /j/log/…`).
 

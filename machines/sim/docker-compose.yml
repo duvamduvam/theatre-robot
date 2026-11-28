@@ -1,7 +1,7 @@
 # Sim multi-conteneurs (spec L2, lot L2b) : UN conteneur par machine de Didier, construit avec le
 # MÊME Dockerfile que son Pi, plus le `monde` (Gazebo, matériel simulé, répétition, épreuves).
 #
-#   cd machines/sim && docker compose build          # 1re fois : 4 images locales (≈ 15 min)
+#   cd machines/sim && docker compose build          # 1re fois : 5 images locales (≈ 15 min ; sono depuis L3b)
 #   HEADLESS=true WORLD=chantiers docker compose up -d
 #   docker compose down
 #
@@ -19,7 +19,7 @@
 # en UDP mais passe les DONNÉES en mémoire partagée entre participants du même hôte : sans
 # `ipc: host`, les topics se voient et aucun message ne traverse (vécu le 13/09). La télécommande
 # physique peut rejoindre la sim en domaine 43.
-# Transport (21/11) : `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` dans les quatre services, donc PLUS de
+# Transport (21/11) : `FASTDDS_BUILTIN_TRANSPORTS=UDPv4` dans les cinq services, donc PLUS de
 # mémoire partagée entre participants. Mesuré : en SHM, un abonné rclpy (la sonde, et le corps sûr)
 # se figeait 0,33 à 0,43 s, une dizaine de fois en 4 min, sur une grille de 3 s (période des
 # annonces de Fast DDS), alors qu'une boucle Python nue dans les mêmes conteneurs n'avait AUCUN
@@ -107,6 +107,7 @@ services:
       - ./validate-catalogue.sh:/home/ros2_ws/validate-catalogue.sh:ro
       - ./validate-data-edit.sh:/home/ros2_ws/validate-data-edit.sh:ro
       - ./validate-machines.sh:/home/ros2_ws/validate-machines.sh:ro
+      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro
       - ./validate-rehearsal-route.sh:/home/ros2_ws/validate-rehearsal-route.sh:ro
       - ./validate-rehearsal-faults.sh:/home/ros2_ws/validate-rehearsal-faults.sh:ro
       - ./validate-rehearsal-chantiers.sh:/home/ros2_ws/validate-rehearsal-chantiers.sh:ro
@@ -280,3 +281,46 @@ services:
       - ../../packages/theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
       - ../../packages/theatre_contrats:/home/ros2_ws/src/theatre_contrats
       - ../../packages/dadou_utils_ros:/home/ros2_ws/src/dadou_utils_ros
+
+  sono:
+    # Lot L3b (28/11, spec L3 décision 20) : le 1er APPAREIL, écrit avec le gabarit. En sim on VOIT
+    # la sono (tuile « Appareils » de la page scène), on ne l'entend pas : aucun audio monté,
+    # aucun /dev, pilote `sim` (muet, durées du manifeste).
+    container_name: didier-sim-sono
+    image: didier-sim/sono:local
+    build:
+      # LE Dockerfile du Pi sono, contextes nommés = sa liste `packages` (gravé).
+      context: ../sono/docker
+      dockerfile: Dockerfile
+      additional_contexts:
+        conf: ../sono
+        theatre_contrats: ../../packages/theatre_contrats
+        theatre_interfaces: ../../packages/theatre_interfaces
+        theatre_gabarit: ../../packages/theatre_gabarit
+        sono_core: ../../packages/sono_core
+    entrypoint: ["/bin/bash", "/home/ros2_ws/sim/entree-sono.sh"]
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 : docker stop = SIGKILL à 10 s, sans
+    # repos des pilotes) ; il relaie SIGINT au nœud, qui met audio et relais au repos (0,5 s).
+    stop_signal: SIGINT
+    environment:
+      - ROS_DOMAIN_ID=43
+      # Fast DDS en UDP SEUL (21/11) : voir l'en-tête « Transport ».
+      - FASTDDS_BUILTIN_TRANSPORTS=UDPv4
+      - ROBOT_NAME=${ROBOT_NAME:-didier}
+      - COLCON_LOG_PATH=/home/ros2_ws/log/colcon-sono
+    network_mode: "host"
+    ipc: "host"
+    pid: "service:monde"
+    volumes:
+      - ./sono/entree.sh:/home/ros2_ws/sim/entree-sono.sh:ro
+      # La conf de la machine, comme sur le Pi (src/sono/conf/) : sono.yaml (le câblage qui
+      # partira sur le Pi, lu tel quel par la sim) et le script de démarrage.
+      - ../sono:/home/ros2_ws/src/sono/conf:ro
+      # Le manifeste du dépôt au chemin du manifeste déployé (sono.yaml) ; aucun audio.
+      - ../../data/json/audios-prives.json:/home/ros2_ws/src/sono/medias/audios-prives.json:ro
+      - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log-sono:/home/ros2_ws/log
+      # Sources : la liste `packages` de machines/sono/machine.yml (gravé).
+      - ../../packages/theatre_contrats:/home/ros2_ws/src/theatre_contrats
+      - ../../packages/theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      - ../../packages/theatre_gabarit:/home/ros2_ws/src/theatre_gabarit
+      - ../../packages/sono_core:/home/ros2_ws/src/sono_core

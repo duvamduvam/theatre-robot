@@ -17,6 +17,10 @@ services:
         conf: ../..
     # Supervision par le démon Docker, comme le robot (relance sur crash et au boot).
     restart: unless-stopped
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 : docker stop = SIGKILL à 10 s) : sans
+    # ceci, un arrêt en pleine impulsion laisserait le PCF8574 verrouillé, cut_voice ACTIF. SIGINT
+    # est relayé au nœud, qui remet audio et relais au repos avant de sortir (0,5 s, code 0).
+    stop_signal: SIGINT
     environment:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
       # Namespace ABSOLU de l'appareil : celui du robot qu'il sert (/didier/sono).
