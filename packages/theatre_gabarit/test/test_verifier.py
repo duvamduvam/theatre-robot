@@ -17,9 +17,9 @@ from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appa
 
 # Les comptes gravés des listes ({services}, {apres_socle}, {scripts} de LISTES_A_ETENDRE) sont lus
 # dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
-# 28/11 — 5 services, 15 épreuves dont 11 à script (image, demarrage, rtf, parle n'en ont pas).
+# 28/11 — 5 services, 16 épreuves dont 12 à script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes).
 IDS_PLAN = ("image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-            "corps_sur", "chantiers", "a1", "objets", "conversation")
+            "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation")
 PLAN_COMPLET = "".join(f'[[epreuve]]\nid = "{i}"\n' + (f'script = "validate-{i}.sh"\n' if i not in (
     "image", "demarrage", "rtf", "parle") else "") + "\n" for i in IDS_PLAN)
 README_COMPLET = "".join(f"## {t}\n\ntexte\n\n" for t in (
@@ -269,7 +269,7 @@ GESTES_ESSAI = [
     'G10 liste gravée : « "essai" » à ajouter à IDS de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « essai, » à ajouter à test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_six_demarrages_de_sim de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_sept_demarrages_de_sim de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « "essai" » à ajouter à test_ordre_canonique_des_epreuves de ' + T + 'test_fumee.py',
     'G10 liste gravée : « ("essai", "non_lance") » à ajouter à test_completer_marque_non_lancees_les_suivantes de ' + T + 'test_fumee.py',
     'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_compteurs de ' + T + 'test_fumee.py',

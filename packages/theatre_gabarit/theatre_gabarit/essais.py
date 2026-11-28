@@ -119,7 +119,7 @@ LISTES_A_ETENDRE = (
     ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh",
      "len(appels) == {scripts}"),
     ("G10", T + "test_fumee_programme.py", "test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides", " {nom},"),
-    ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_six_demarrages_de_sim", '"validate-{nom}.sh"'),
+    ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_sept_demarrages_de_sim", '"validate-{nom}.sh"'),
     ("G10", T + "test_fumee.py", "test_ordre_canonique_des_epreuves", '"{nom}"'),
     ("G10", T + "test_fumee.py", "test_completer_marque_non_lancees_les_suivantes", '("{nom}", "non_lance")'),
     ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_compteurs", '{{"id": "{nom}"'),
