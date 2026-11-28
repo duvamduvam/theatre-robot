@@ -660,7 +660,9 @@ Les quatre conteneurs écrivent leurs journaux (`robot.log`, `rehearsal/`, `jeu/
 donc synchronisé par Nextcloud (décision de David, 16/11 : pas besoin des journaux ni sur Nextcloud
 ni sur GitHub ; `~/tmp` plutôt que `~/.local/state`, précision du même soir). UNE variable, le même défaut dans `docker-compose.yml`, `fumee.sh` et
 `seance-chantiers.sh` (gravé par `test_compose_sim.py`) ; ces deux scripts créent le dossier avant
-`up`. **À la main : `mkdir -p ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono}` avant
+`up` — le programme de fumée et `seance-chantiers.sh` créent les sous-dossiers que monte le compose
+(`fumee/banc.py:journaux_du_compose`, L3d 28/11), `fumee.sh` garde sa liste à la main jusqu'à F3.
+**À la main : `mkdir -p ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono}` avant
 `docker compose up`**, sinon Docker le crée root. Fichiers écrits par les conteneurs = root :
 effacer via un conteneur (`docker run --rm -v ~/tmp/didier/sim:/j alpine rm -rf /j/log/…`).
 
@@ -1234,7 +1236,8 @@ python3 -m fumee --profil performance                 # profil d'énergie fixe (
 - **Un rouge n'arrête plus la fumée** : seuls `image`, `demarrage`, `rtf` et `corps_sur` bloquent
   la suite ; toutes les autres rendent leur compteur.
 - **Images** : chacune porte l'étiquette `didier.empreinte` (sha256 de ses fichiers de
-  `CHEMINS_IMAGES` et du compose) ; même empreinte = réutilisée, sinon seule elle est reconstruite
+  `CHEMINS_IMAGES` et du compose ; depuis L3d, 28/11, `images.PAR_IMAGE` est lu dans le compose :
+  le contexte du build et les deux listes de `conf`, ou la clé `x-empreinte` du service) ; même empreinte = réutilisée, sinon seule elle est reconstruite
   (`FUMEE_BUILD_ARGS` conservé). Hors ligne : jamais de build, image manquante = invalide.
 - **Hors ligne** : pas de `git fetch` (la révision doit être locale), `conversation` « non lancée
   (hors ligne) », jamais rouge.

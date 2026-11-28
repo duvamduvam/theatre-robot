@@ -6,6 +6,9 @@ Ce que fait le nœud de tout appareil, écrit UNE fois :
 - `diagnostics` à 1 Hz : OK / WARN (un ordre refusé depuis moins de REFUS_RECENT_S) / ERROR (un
   organe `absent` ou `erreur`) — règle `niveau_diagnostic`, lue sur l'enveloppe seule ;
 - lecture du sha déployé (`conf/DEPLOY_SHA`, "dev" si absent : sim) — `lire_sha` ;
+- configuration lue AVANT le pilote (`charger(chemin)`, paramètre `config`), puis
+  `fabrique(config)` (bilan L3d) ; configuration refusée (ValueError, dont le ReglagesError de
+  chaque appareil) -> sortie code 2, aucun pilote construit ;
 - arrêt propre : SIGINT/SIGTERM -> pilotes au repos AVANT de sortir (code 0) ; exception dans
   un rappel -> pilotes au repos, puis sortie code 1 ; pilote refusé -> sortie code 2.
 
@@ -35,6 +38,7 @@ DIAGNOSTICS = "diagnostics"
 # Niveaux de diagnostic_msgs/DiagnosticStatus (OK=0, WARN=1, ERROR=2).
 OK, WARN, ERROR = 0, 1, 2
 CODE_SORTIE_EXCEPTION = 1
+CODE_SORTIE_CONFIG = 2
 
 
 def chemin_sha(projet: str) -> str:
@@ -43,7 +47,8 @@ def chemin_sha(projet: str) -> str:
 
 
 def lire_sha(chemin: str) -> str:
-    """Sha écrit par Ansible (variable `sha_deploye`) ; absent, vide ou illisible -> "dev"."""
+    """Sha écrit par Ansible ; absent, vide ou illisible -> "dev". (28/11 : seul le robot reçoit
+    ce fichier ; le généraliser aux appareils = décision 23 de la spec L3, reste de L3c.)"""
     try:
         contenu = pathlib.Path(chemin).read_text(encoding="utf-8").strip()
     except OSError:
@@ -82,11 +87,14 @@ def maintenant_ms() -> int:
 
 
 class NoeudAppareil:
-    """Le nœud ROS d'un appareil. `fabriques` = {"sim": …, "materiel": …} ; le pilote construit
-    est `self.pilote`. Puis `demarrer(etat, au_repos, tic)` : `etat(t_ms)` rend (organes, refus)
-    de la logique, `au_repos()` met les pilotes au repos, `tic(t_ms)` avance la logique."""
+    """Le nœud ROS d'un appareil. `charger(chemin)` lit la configuration (paramètre `config`) :
+    elle est `self.config`, et chaque fabrique de `fabriques` = {"sim": …, "materiel": …} la reçoit ;
+    le pilote construit est `self.pilote`. Puis `demarrer(etat, au_repos, tic)` : `etat(t_ms)` rend
+    (organes, refus) de la logique, `au_repos()` met les pilotes au repos, `tic(t_ms)` avance la
+    logique."""
 
-    def __init__(self, nom_noeud: str, appareil: str, fabriques: Mapping[str, Callable[[], Any]]) -> None:
+    def __init__(self, nom_noeud: str, appareil: str, fabriques: Mapping[str, Callable[[Any], Any]],
+                 charger: Callable[[str], Any]) -> None:
         import rclpy
         from theatre_interfaces.msg import StringTime
         self._StringTime = StringTime
@@ -98,12 +106,18 @@ class NoeudAppareil:
         self.ros.declare_parameter("config", "")
         self.ros.declare_parameter("sha_fichier", chemin_sha(appareil))
         self.nom_pilote = self.ros.get_parameter("pilote").value
+        self.chemin_config = self.ros.get_parameter("config").value
         try:
-            self.pilote = _pilotes.choisir(self.nom_pilote, fabriques, os.environ.get("ROS_DOMAIN_ID"))
+            self.config = charger(self.chemin_config)
+        except ValueError as erreur:
+            self.ros.get_logger().error(f"configuration refusée : {erreur}")
+            sys.exit(CODE_SORTIE_CONFIG)
+        try:
+            self.pilote = _pilotes.choisir(self.nom_pilote, fabriques, os.environ.get("ROS_DOMAIN_ID"),
+                                           self.config)
         except _pilotes.PiloteRefuse as refus:
             self.ros.get_logger().error(str(refus))
             sys.exit(refus.code_sortie)
-        self.config = self.ros.get_parameter("config").value
         self.sha = lire_sha(self.ros.get_parameter("sha_fichier").value)
         self._battement = Battement()
         self._etat: Callable[[int], tuple] = lambda _t: ([], None)

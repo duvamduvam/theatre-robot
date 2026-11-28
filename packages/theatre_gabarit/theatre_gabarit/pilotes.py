@@ -11,6 +11,11 @@ croirait jouer en sim sur le vrai réseau du spectacle mentirait sur ce qu'il fa
 
 Santé d'un pilote : `ok` / `absent` (matériel non trouvé : le nœud reste vivant) / `erreur`
 (les mêmes valeurs que la santé d'un organe, theatre_contrats.appareils.SANTES).
+
+La fabrique REÇOIT LA CONFIG de l'appareil (ce que rend son `charger`, lu AVANT le pilote) ; un
+appareil à plusieurs familles de matériel (la sono : audio + relais) rend des `Familles`, qu'il
+prépare avec cette config (bilan L3d, 28/11 : en L3b, la fabrique sans argument était appelée
+avant la lecture des réglages, et la sono a dû inventer l'étape `preparer`).
 Python PUR, stdlib seulement.
 """
 from typing import Any, Callable, Mapping
@@ -41,8 +46,9 @@ def domaine(ros_domain_id: Any) -> int | None:
         return None
 
 
-def choisir(nom: str, fabriques: Mapping[str, Callable[[], Any]], ros_domain_id: Any) -> Any:
-    """Construit le pilote `nom` par sa fabrique ; lève PiloteRefuse (message lisible)."""
+def choisir(nom: str, fabriques: Mapping[str, Callable[[Any], Any]], ros_domain_id: Any, config: Any) -> Any:
+    """Construit le pilote `nom` par sa fabrique, `fabrique(config)` ; lève PiloteRefuse (message
+    lisible) AVANT tout appel de fabrique."""
     if nom not in PILOTES:
         raise PiloteRefuse(f"pilote inconnu : {nom!r} (attendu : {', '.join(PILOTES)})")
     if nom == SIM and domaine(ros_domain_id) != DOMAINE_SIM:
@@ -50,8 +56,22 @@ def choisir(nom: str, fabriques: Mapping[str, Callable[[], Any]], ros_domain_id:
                            f"(ROS_DOMAIN_ID={ros_domain_id!r})")
     if nom not in fabriques:
         raise PiloteRefuse(f"pilote {nom!r} sans fabrique dans cet appareil")
-    return fabriques[nom]()
+    return fabriques[nom](config)
 
 
 def sante_valide(sante: Any) -> bool:
     return sante in SANTES
+
+
+class Familles:
+    """Le pilote d'un appareil à plusieurs familles de matériel : un attribut par famille
+    (`Familles(audio=…, relais=…)` -> `.audio`, `.relais`), et `preparer(*args)` transmis à
+    chacune, dans l'ordre de déclaration. La logique ne voit que les familles."""
+
+    def __init__(self, **familles: Any) -> None:
+        self._familles = tuple(familles.values())
+        self.__dict__.update(familles)
+
+    def preparer(self, *args: Any) -> None:
+        for famille in self._familles:
+            famille.preparer(*args)

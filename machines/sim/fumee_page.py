@@ -57,6 +57,13 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
+# Le nombre de conteneurs vient du compose (fumee/banc.py, bilan L3d du 28/11), pas d'un « ×5 »
+# écrit à la main ; stdlib aussi, importable quel que soit le dossier de lancement.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fumee.banc import services_du_compose  # noqa: E402
+
+N_CONTENEURS = len(services_du_compose())
+
 VERSION = 1
 SEUIL_JOURS = 7        # décision 2 : 7 jours sans fumée verte = due (dérive de l'environnement)
 RAPPEL_JOURS = 2       # décision 2 : due depuis plus de 2 jours = on prévient David
@@ -84,8 +91,8 @@ ROUGES_MAX_PAR_CODE = 2
 
 # Ordre et noms des épreuves (décision 3). Le script shell n'envoie que les id.
 EPREUVES = [
-    ("image", "Images sim ×5 (reconstruites seulement si un Dockerfile/compose a changé)"),
-    ("demarrage", "Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus"),
+    ("image", f"Images sim ×{N_CONTENEURS} (reconstruites seulement si un Dockerfile/compose a changé)"),
+    ("demarrage", f"Sim headless, {N_CONTENEURS} conteneurs : domaine 43, colcon ×{N_CONTENEURS}, nœuds attendus"),
     ("rtf", "Sonde du facteur temps réel (20 s)"),
     ("namespace", "validate-namespace.sh"),
     ("catalogue", "validate-catalogue.sh"),

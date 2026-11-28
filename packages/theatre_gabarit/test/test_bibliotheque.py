@@ -16,31 +16,47 @@ def test_inventaire_des_quatre_modules():
 
 
 # --- pilotes.choisir ---------------------------------------------------------------------------
-FABRIQUES = {"sim": lambda: "pilote-sim", "materiel": lambda: "pilote-materiel"}
+FABRIQUES = {"sim": lambda config: ("pilote-sim", config), "materiel": lambda config: ("pilote-materiel", config)}
 
 
 @pytest.mark.parametrize("domaine", [42, "42", 0, None, "", "abc", True])
 def test_sim_hors_domaine_43_refuse(domaine):
     with pytest.raises(pilotes.PiloteRefuse) as e:
-        pilotes.choisir("sim", FABRIQUES, domaine)
+        pilotes.choisir("sim", FABRIQUES, domaine, {})
     assert e.value.code_sortie == 2
 
 
 @pytest.mark.parametrize("domaine", [43, "43", " 43\n"])
 def test_sim_en_domaine_43_accepte(domaine):
-    assert pilotes.choisir("sim", FABRIQUES, domaine) == "pilote-sim"
+    assert pilotes.choisir("sim", FABRIQUES, domaine, {"k": 1}) == ("pilote-sim", {"k": 1})
 
 
 @pytest.mark.parametrize("domaine", [42, 43, None])
 def test_materiel_partout(domaine):
-    assert pilotes.choisir("materiel", FABRIQUES, domaine) == "pilote-materiel"
+    assert pilotes.choisir("materiel", FABRIQUES, domaine, "conf") == ("pilote-materiel", "conf")
 
 
 def test_pilote_inconnu_ou_sans_fabrique_refuse():
     with pytest.raises(pilotes.PiloteRefuse, match="pilote inconnu : 'gz'"):
-        pilotes.choisir("gz", FABRIQUES, 43)
+        pilotes.choisir("gz", FABRIQUES, 43, {})
     with pytest.raises(pilotes.PiloteRefuse, match="sans fabrique"):
-        pilotes.choisir("materiel", {"sim": FABRIQUES["sim"]}, 42)
+        pilotes.choisir("materiel", {"sim": FABRIQUES["sim"]}, 42, {})
+
+
+def test_familles_un_attribut_par_famille_preparees_dans_l_ordre():
+    """Bilan L3d (G4, G5 de L3b non guidés) : plusieurs familles de matériel par appareil."""
+    journal = []
+
+    class Famille:
+        def __init__(self, nom):
+            self.nom = nom
+
+        def preparer(self, *args):
+            journal.append((self.nom, args))
+    f = pilotes.Familles(audio=Famille("audio"), relais=Famille("relais"))
+    assert (f.audio.nom, f.relais.nom) == ("audio", "relais")
+    f.preparer({"r": 1}, {"m": 2})
+    assert journal == [("audio", ({"r": 1}, {"m": 2})), ("relais", ({"r": 1}, {"m": 2}))]
 
 
 def test_santes():
@@ -133,3 +149,61 @@ def test_groupe_appareil_namespace_absolu_et_arguments(monkeypatch):
     assert node == f.Node(package="sono_core", executable="sono_node", name="sono", output="screen",
                           parameters=[{"pilote": f.LaunchConfiguration("pilote"),
                                        "config": f.LaunchConfiguration("config")}])
+
+
+# --- NoeudAppareil : la configuration AVANT le pilote (bilan L3d), avec un faux rclpy -------------
+class _FauxNoeud:
+    def __init__(self, parametres):
+        self.parametres, self.erreurs = parametres, []
+
+    def declare_parameter(self, nom, defaut):
+        self.parametres.setdefault(nom, defaut)
+
+    def get_parameter(self, nom):
+        return types.SimpleNamespace(value=self.parametres[nom])
+
+    def get_logger(self):
+        return types.SimpleNamespace(error=self.erreurs.append)
+
+
+def _faux_rclpy(monkeypatch, parametres):
+    vus = {}
+    rclpy = types.ModuleType("rclpy")
+    rclpy.ok = lambda: True
+    rclpy.create_node = lambda nom: vus.setdefault("noeud", _FauxNoeud(parametres))
+    msg = types.ModuleType("theatre_interfaces.msg")
+    msg.StringTime = object
+    monkeypatch.setitem(sys.modules, "rclpy", rclpy)
+    monkeypatch.setitem(sys.modules, "theatre_interfaces", types.ModuleType("theatre_interfaces"))
+    monkeypatch.setitem(sys.modules, "theatre_interfaces.msg", msg)
+    return vus
+
+
+def test_noeud_lit_la_config_puis_la_passe_a_la_fabrique(monkeypatch):
+    _faux_rclpy(monkeypatch, {"pilote": "sim", "config": "/conf/sono.yaml", "sha_fichier": "/absent"})
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    lus = []
+    app = noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: lus.append(chemin) or {"lu": chemin})
+    assert lus == ["/conf/sono.yaml"]
+    assert app.config == {"lu": "/conf/sono.yaml"} and app.chemin_config == "/conf/sono.yaml"
+    assert app.pilote == ("pilote-sim", {"lu": "/conf/sono.yaml"})
+
+
+def test_noeud_config_refusee_sortie_2_sans_construire_de_pilote(monkeypatch):
+    vus = _faux_rclpy(monkeypatch, {"pilote": "materiel", "config": "/c.yaml", "sha_fichier": "/absent"})
+    construits = []
+
+    def charger(chemin):
+        raise ValueError("relais.cut_voice.tenue_ms = 99 hors bornes")
+    with pytest.raises(SystemExit) as e:
+        noeud.NoeudAppareil("sono", "sono", {"materiel": construits.append}, charger)
+    assert e.value.code == 2 and construits == []
+    assert vus["noeud"].erreurs == ["configuration refusée : relais.cut_voice.tenue_ms = 99 hors bornes"]
+
+
+def test_noeud_pilote_sim_hors_43_sortie_2(monkeypatch):
+    _faux_rclpy(monkeypatch, {"pilote": "sim", "config": "/c.yaml", "sha_fichier": "/absent"})
+    monkeypatch.setenv("ROS_DOMAIN_ID", "42")
+    with pytest.raises(SystemExit) as e:
+        noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {})
+    assert e.value.code == 2

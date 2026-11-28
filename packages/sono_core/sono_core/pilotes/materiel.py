@@ -122,5 +122,8 @@ class RelaisMateriel:
         return ERREUR if self.en_erreur else OK
 
 
-def fabrique():
-    return Pilotes(AudioMateriel(), RelaisMateriel())
+def fabrique(config):
+    """`config` = (réglages, manifeste), lue par theatre_gabarit.noeud avant le pilote."""
+    pilotes = Pilotes(AudioMateriel(), RelaisMateriel())
+    pilotes.preparer(*config)
+    return pilotes

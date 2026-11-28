@@ -2,10 +2,12 @@
 appelle, rien de plus. Santé = ok / absent / erreur (theatre_contrats.appareils.SANTES).
 
 Un appareil du gabarit n'a qu'UN pilote (`NoeudAppareil.pilote`) : pour la sono, c'est le
-composite `Pilotes` (un pilote par famille), préparé par le nœud une fois les réglages et le
-manifeste lus (la fabrique du gabarit ne prend pas d'argument).
+composite `Pilotes` (theatre_gabarit.pilotes.Familles : un pilote par famille), que la fabrique
+prépare avec la configuration `(réglages, manifeste)` qu'elle reçoit.
 """
 from typing import Protocol
+
+from theatre_gabarit.pilotes import Familles
 
 
 class PiloteAudio(Protocol):
@@ -23,13 +25,9 @@ class PiloteRelais(Protocol):
     def sante(self) -> str: ...
 
 
-class Pilotes:
-    """Le pilote de la sono vu du gabarit : `audio` + `relais`."""
+class Pilotes(Familles):
+    """Le pilote de la sono vu du gabarit : `audio` + `relais` ; `preparer(reglages, manifeste)`
+    prépare l'un puis l'autre."""
 
     def __init__(self, audio: PiloteAudio, relais: PiloteRelais) -> None:
-        self.audio = audio
-        self.relais = relais
-
-    def preparer(self, reglages: dict, manifeste: dict) -> None:
-        self.audio.preparer(reglages, manifeste)
-        self.relais.preparer(reglages, manifeste)
+        super().__init__(audio=audio, relais=relais)

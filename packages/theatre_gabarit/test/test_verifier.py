@@ -13,28 +13,54 @@ import sys
 import pytest
 
 from conftest import MONO, PKG
-from theatre_gabarit.essais import Enregistreur, verifier_appareil
+from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appareil
 
+# Les comptes gravés des listes ({services}, {apres_socle}, {scripts} de LISTES_A_ETENDRE) sont lus
+# dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
+# 28/11 — 5 services, 15 épreuves dont 11 à script (image, demarrage, rtf, parle n'en ont pas).
+IDS_PLAN = ("image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
+            "corps_sur", "chantiers", "a1", "objets", "conversation")
+PLAN_COMPLET = "".join(f'[[epreuve]]\nid = "{i}"\n' + (f'script = "validate-{i}.sh"\n' if i not in (
+    "image", "demarrage", "rtf", "parle") else "") + "\n" for i in IDS_PLAN)
 README_COMPLET = "".join(f"## {t}\n\ntexte\n\n" for t in (
     "Rôle", "Machine", "Topics", "Comportement", "Pilotes", "Simuler", "Tester", "Déployer"))
 FICHIERS_COMPLETS = {
     "packages/sono_core/README.md": README_COMPLET,
     "packages/sono_core/sono_core/contrat.py": 'TOPICS = ("sono/etat", "sono/audio")\n',
-    "packages/sono_core/sono_core/noeud.py": "def main():\n    pass\n\n\nif __name__ == '__main__':\n    main()\n",
+    "packages/sono_core/sono_core/noeud.py": "from theatre_gabarit.noeud import NoeudAppareil\n\n\n"
+                                             "def main():\n    pass\n\n\nif __name__ == '__main__':\n    main()\n",
+    # Cause 10 (bilan L3d) : les 4 modules de theatre_gabarit importés quelque part dans le package.
+    "packages/sono_core/sono_core/pilotes/sim.py": "from theatre_gabarit.pilotes import OK\n",
+    "packages/sono_core/launch/sono.launch.py": "from theatre_gabarit.lancement import groupe_appareil\n",
+    "packages/sono_core/test/test_gabarit.py": "from theatre_gabarit.essais import verifier_appareil\n",
     "machines/sono/machine.yml": "packages: [a]\nlaunch_cmd: x\nnoeuds_attendus: [/didier/sono]\nsentinelle_build: s\n",
+    "machines/sono/docker/arm/docker-compose-arm.yml": "services:\n  dadou-sono:\n    stop_signal: SIGINT\n",
     ".github/workflows/tests.yml": "jobs:\n  unit:\n    strategy:\n      matrix:\n        include:\n"
                                    "          - suite: sono_core\n            dir: packages/sono_core\n",
-    "machines/sim/docker-compose.yml": "services:\n  monde:\n    image: m\n  sono:\n    image: s\n",
-    "machines/sim/fumee/plan.toml": '[[epreuve]]\nid = "machines"\n\n[[epreuve]]\nid = "sono"\n',
+    "machines/sim/docker-compose.yml": "services:\n  monde:\n    image: m\n    volumes:\n"
+                                       "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro\n"
+                                       "  robot:\n  vision:\n  telecommande:\n"
+                                       "  sono:\n    image: s\n    stop_signal: SIGINT\n",
+    "machines/sim/fumee/plan.toml": PLAN_COMPLET,
+    # Cause 11 : les listes gravées du dépôt, en liens vers les VRAIS fichiers (la sono y est).
+    **{f: MONO / f for f in sorted({e[1] for e in LISTES_A_ETENDRE})},
 }
 
 
 def _poser(racine, fichiers):
+    """Texte -> fichier écrit ; chemin -> lien vers ce fichier du dépôt (lu seulement)."""
     for chemin, texte in fichiers.items():
         f = racine / chemin
         f.parent.mkdir(parents=True, exist_ok=True)
-        if texte is not None:
+        if isinstance(texte, pathlib.Path):
+            if not f.exists():          # déjà là par un package en lien (theatre_contrats)
+                os.symlink(texte, f)
+        elif texte is not None:
             f.write_text(texte, encoding="utf-8")
+
+
+def _hors_listes(gestes):
+    return [g for g in gestes if " liste gravée : " not in g]
 
 
 def _verifier(tmp_path, **changes):
@@ -72,15 +98,57 @@ CAS = {
                                           "          - suite: autre\n            dir: packages/autre\n"},
            ["G8 CI : ligne « suite: sono_core » absente de .github/workflows/tests.yml"]),
     # 7. pas de service dans le compose de la sim
-    "compose": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    image: m\n"},
+    "compose": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    volumes:\n"
+                                                    "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro\n"
+                                                    "  robot:\n  vision:\n  telecommande:\n  autre:\n"},
                 ["G9 sim : service « sono » absent de machines/sim/docker-compose.yml"]),
     # 8. aucune épreuve
-    "plan": ({"machines/sim/fumee/plan.toml": '[[epreuve]]\nid = "machines"\n'},
+    "plan": ({"machines/sim/fumee/plan.toml": PLAN_COMPLET.replace('"sono"', '"autre"')},
              ["G10 fumée : aucune épreuve id = « sono » dans machines/sim/fumee/plan.toml"]),
     # 9. une règle dans le nœud
     "noeud": ({"packages/sono_core/sono_core/noeud.py":
+               "from theatre_gabarit.noeud import N\n\n\n"
                "def main(x):\n    return 1 if x > 2 else 0\n\n\nif __name__ == '__main__':\n    main(0)\n"},
               ["G6 nœud : règle dans noeud.py (`if x > 2`) — elle va dans logique.py"]),
+    # --- bilan L3d (28/11) -----------------------------------------------------------------------
+    # 5 bis. compose ARM sans stop_signal, ou absent
+    "arm_signal": ({"machines/sono/docker/arm/docker-compose-arm.yml": "services:\n  dadou-sono:\n    image: x\n"},
+                   ["G8 machine : docker/arm/docker-compose-arm.yml sans « stop_signal: SIGINT » "
+                    "(ros2 launch en PID 1 ignore SIGTERM)"]),
+    "arm_absent": ({"machines/sono/docker/arm/docker-compose-arm.yml": None},
+                   ["G8 machine : docker/arm/docker-compose-arm.yml absent ou sans service"]),
+    # 7 bis. service de sim sans stop_signal
+    "sim_signal": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    volumes:\n"
+                    "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro\n  robot:\n  vision:\n"
+                    "  telecommande:\n  sono:\n    stop_signal: SIGTERM\n"},
+                   ["G9 sim : service « sono » sans « stop_signal: SIGINT » (ros2 launch en PID 1 ignore SIGTERM)"]),
+    # 8 bis. le script de l'épreuve n'est pas monté dans monde
+    "montage": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    volumes:\n"
+                 "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh\n  robot:\n  vision:\n  telecommande:\n"
+                 "  sono:\n    stop_signal: SIGINT\n"},
+                ["G10 fumée : « ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro » absent des volumes de monde "
+                 "(machines/sim/docker-compose.yml)"]),
+    # 10. un module de la bibliothèque jamais importé
+    "modules": ({"packages/sono_core/launch/sono.launch.py": "import theatre_gabarit\n"},
+                ["G6 gabarit : theatre_gabarit.lancement jamais importé par le package (règle d'émergence : "
+                 "chaque appareil utilise les 4 modules)"]),
+    # 11. l'appareil absent d'une liste gravée ; la liste elle-même introuvable ; fumee.sh vide
+    "liste": ({"packages/didier_core/test/unit/test_ci_workflow.py":
+               "def test_les_huit_suites_documentees_sont_dans_la_ci():\n    assert {'didier_core'}\n"},
+              ['G8 liste gravée : « "sono_core" » à ajouter à test_les_huit_suites_documentees_sont_dans_la_ci '
+               "de packages/didier_core/test/unit/test_ci_workflow.py"]),
+    "liste_introuvable": ({"packages/didier_core/test/unit/test_ci_workflow.py": "def test_autre():\n    pass\n"},
+                          ["G8 liste gravée : test_les_huit_suites_documentees_sont_dans_la_ci introuvable dans "
+                           "packages/didier_core/test/unit/test_ci_workflow.py (LISTES_A_ETENDRE de "
+                           "theatre_gabarit/essais.py à revoir)"]),
+    "fumee_sh": ({"machines/sim/fumee.sh": "SERVICES=(monde)\n"},
+                 ["G9 liste gravée : « didier-sim-sono » à ajouter à machines/sim/fumee.sh",
+                  "G9 liste gravée : « \"$JOURNAUX_SIM\"/log-sono » à ajouter à machines/sim/fumee.sh",
+                  "G9 liste gravée : « machines/sono/docker machines/sono/packages-docker.txt » à ajouter à "
+                  "machines/sim/fumee.sh",
+                  "G9 liste gravée : « , \"sono\" » à ajouter à machines/sim/fumee.sh",
+                  "G10 liste gravée : « ATTENDU_SONO= » à ajouter à machines/sim/fumee.sh",
+                  "G10 liste gravée : « lancer_validation sono validate-sono.sh » à ajouter à machines/sim/fumee.sh"]),
 }
 
 
@@ -96,11 +164,13 @@ def test_cause_4_hors_registre(tmp_path):
     fichiers = {k.replace("sono_core", "essai_core").replace("machines/sono/", "machines/essai/"): v
                 for k, v in FICHIERS_COMPLETS.items()}
     fichiers[".github/workflows/tests.yml"] = fichiers[".github/workflows/tests.yml"].replace("sono", "essai")
-    fichiers["machines/sim/docker-compose.yml"] = "services:\n  essai:\n    image: s\n"
-    fichiers["machines/sim/fumee/plan.toml"] = '[[epreuve]]\nid = "essai"\n'
+    fichiers["machines/sim/docker-compose.yml"] = ("services:\n  monde:\n    volumes:\n"
+                                                   "      - ./v.sh:/home/ros2_ws/v.sh:ro\n"
+                                                   "  essai:\n    stop_signal: SIGINT\n")
+    fichiers["machines/sim/fumee/plan.toml"] = '[[epreuve]]\nid = "essai"\nscript = "v.sh"\n'
     fichiers["packages/essai_core/essai_core/contrat.py"] = 'TOPICS = ("diagnostics",)\n'
     _poser(tmp_path, fichiers)
-    assert verifier_appareil(tmp_path / "packages" / "essai_core") == [
+    assert _hors_listes(verifier_appareil(tmp_path / "packages" / "essai_core")) == [
         "G2 contrat : « essai » absent de theatre_contrats.appareils.REGISTRE"]
 
 
@@ -110,7 +180,7 @@ def test_nom_reserve_est_un_geste(tmp_path):
                 for k, v in FICHIERS_COMPLETS.items()}
     fichiers["packages/corps_sur_core/corps_sur_core/contrat.py"] = 'TOPICS = ("corps_sur/etat",)\n'
     _poser(tmp_path, fichiers)
-    assert verifier_appareil(tmp_path / "packages" / "corps_sur_core")[:2] == [
+    assert _hors_listes(verifier_appareil(tmp_path / "packages" / "corps_sur_core"))[:2] == [
         "G1 nom : « corps_sur » est réservé (espace de topics existant ou préfixe de mouvement)",
         "G2 contrat : « corps_sur » absent de theatre_contrats.appareils.REGISTRE"]
 
@@ -118,7 +188,7 @@ def test_nom_reserve_est_un_geste(tmp_path):
 def test_fichiers_absents_sont_des_gestes(tmp_path):
     (tmp_path / "packages" / "sono_core").mkdir(parents=True)
     assert verifier_appareil(tmp_path / "packages" / "sono_core")[:1] == ["G7 README-contrat : README.md absent"]
-    assert verifier_appareil(tmp_path / "packages" / "sono_core")[-1] == "G6 nœud : noeud.py absent"
+    assert "G6 nœud : noeud.py absent" in verifier_appareil(tmp_path / "packages" / "sono_core")
 
 
 def test_enregistreur():
@@ -129,45 +199,102 @@ def test_enregistreur():
 
 # --- le squelette généré (appareil jetable « essai ») ---------------------------------------------
 OUTIL = pathlib.Path(PKG) / "tools" / "nouvel_appareil.py"
+T = "packages/didier_core/test/unit/"
 
 GESTES_ESSAI = [
-    "trou APPAREIL à remplir : packages/essai_core/README.md",
-    "trou APPAREIL à remplir : packages/essai_core/config/essai.yaml",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/contrat.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/logique.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/noeud.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/base.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/materiel.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/sim.py",
-    "trou APPAREIL à remplir : packages/essai_core/essai_core/reglages.py",
-    "trou APPAREIL à remplir : packages/essai_core/package.xml",
-    "trou APPAREIL à remplir : packages/essai_core/setup.py",
-    "trou APPAREIL à remplir : machines/essai/README.md",
-    "trou APPAREIL à remplir : machines/essai/docker/Dockerfile",
-    "trou APPAREIL à remplir : machines/essai/docker/arm/docker-compose-arm.yml",
-    "trou APPAREIL à remplir : machines/essai/essai.yaml",
-    "trou APPAREIL à remplir : machines/essai/machine.yml",
-    "trou APPAREIL à remplir : machines/essai/packages-docker.txt",
-    "trou APPAREIL à remplir : machines/essai/requirements.txt",
-    "trou APPAREIL à remplir : machines/essai/rpi/asound.conf",
-    "trou APPAREIL à remplir : machines/essai/rpi/project_bash",
-    "trou APPAREIL à remplir : machines/essai/scripts/launch-ros-in-docker.sh",
-    "trou APPAREIL à remplir : machines/sim/essai/entree.sh",
+    'trou APPAREIL à remplir : packages/essai_core/README.md',
+    'trou APPAREIL à remplir : packages/essai_core/config/essai.yaml',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/contrat.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/logique.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/noeud.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/base.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/materiel.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/pilotes/sim.py',
+    'trou APPAREIL à remplir : packages/essai_core/essai_core/reglages.py',
+    'trou APPAREIL à remplir : packages/essai_core/package.xml',
+    'trou APPAREIL à remplir : packages/essai_core/setup.py',
+    'trou APPAREIL à remplir : machines/essai/README.md',
+    'trou APPAREIL à remplir : machines/essai/docker/arm/docker-compose-arm.yml',
+    'trou APPAREIL à remplir : machines/essai/essai.yaml',
+    'trou APPAREIL à remplir : machines/essai/machine.yml',
+    'trou APPAREIL à remplir : machines/essai/packages-docker.txt',
+    'trou APPAREIL à remplir : machines/essai/requirements.txt',
+    'trou APPAREIL à remplir : machines/essai/rpi/asound.conf',
+    'trou APPAREIL à remplir : machines/essai/rpi/project_bash',
     "G2 contrat : topic 'essai/etat' absolu ou absent de theatre_contrats.topics",
-    "G2 contrat : « essai » absent de theatre_contrats.appareils.REGISTRE",
-    "G8 CI : ligne « suite: essai_core » absente de .github/workflows/tests.yml",
-    "G9 sim : service « essai » absent de machines/sim/docker-compose.yml",
-    "G10 fumée : aucune épreuve id = « essai » dans machines/sim/fumee/plan.toml",
+    'G2 contrat : « essai » absent de theatre_contrats.appareils.REGISTRE',
+    'G8 CI : ligne « suite: essai_core » absente de .github/workflows/tests.yml',
+    'G9 sim : service « essai » absent de machines/sim/docker-compose.yml',
+    'G10 fumée : aucune épreuve id = « essai » dans machines/sim/fumee/plan.toml',
+    'G2 liste gravée : « "essai/etat" » à ajouter à TOPICS_APPAREILS de packages/theatre_contrats/test/test_inventaire.py',
+    'G2 liste gravée : « "essai/etat" » à ajouter à test_registre_grave de packages/theatre_contrats/test/test_appareils.py',
+    'G2 liste gravée : « "essai/ » à ajouter à test_whitelist_est_l_union_spectacle_technique de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « ("essai/ » à ajouter à test_stop_all_commands_liste_et_ordre_exacts de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_listes_derivees_du_registre de packages/theatre_contrats/test/test_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_topics_lecture_jamais_publiables de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_all_commands_repetition_route_console_seance_avant_animation de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à WHITELIST_BASE_GRAVEE de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à STOP_REPETITION de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_appareils_seulement_types_connus_et_whitelistes de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ordres_hors_stop_complement_du_stop de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_sim_gravee de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_materiel_sante_refus_version de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_fraicheur_a_cinq_secondes de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_jamais_vue_et_illisible de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception de ' + T + 'test_panneau_appareils.py',
+    'G6 liste gravée : « "packages/essai_core/launch/essai.launch.py" » à ajouter à test_les_neuf_launch_sont_inventories de ' + T + 'test_namespace_contract.py',
+    'G8 liste gravée : « "essai": » à ajouter à CONTEXTES_DOCKERFILE de ' + T + 'test_arborescence.py',
+    'G8 liste gravée : « "essai": » à ajouter à COPIES_EN_PLUS de ' + T + 'test_arborescence.py',
+    'G8 liste gravée : « "essai/docker/arm/docker-compose-arm.yml" » à ajouter à COMPOSES_DOCKERFILE de ' + T + 'test_arborescence.py',
+    'G8 liste gravée : « : "essai" » à ajouter à HOTES_MACHINES de ' + T + 'test_arborescence.py',
+    'G8 liste gravée : « "essai_core" » à ajouter à test_les_huit_suites_documentees_sont_dans_la_ci de ' + T + 'test_ci_workflow.py',
+    'G9 liste gravée : « "didier-sim-essai" » à ajouter à SERVICES de ' + T + 'test_compose_sim.py',
+    'G9 liste gravée : « "essai" » à ajouter à test_espace_de_processus_partage_avec_monde_en_sim_seulement de ' + T + 'test_compose_sim.py',
+    'G9 liste gravée : « "/log-essai" » à ajouter à test_journaux_partages_par_monde_et_robot_et_colcon_par_service de ' + T + 'test_compose_sim.py',
+    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "essai" » à ajouter à test_services_et_machines_a_noeuds_attendus_deduits de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_chemins_images_egaux_a_ceux_de_fumee_sh de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « essai » à ajouter à test_image_absente_hors_ligne_invalide_sans_aucun_build de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "log-essai" » à ajouter à test_journaux_et_recolte_deduits_du_compose de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_images_deduites_du_compose de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "log-essai" » à ajouter à test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs de ' + T + 'test_coeurs_reserves.py',
+    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_sim_repetable_en_ligne_de_commande de ' + T + 'test_coeurs_reserves.py',
+    'G9 liste gravée : « didier-sim-essai » à ajouter à test_les_conteneurs_de_la_fumee_sont_ceux_du_compose de ' + T + 'test_fumee.py',
+    'G9 liste gravée : « didier-sim-essai » à ajouter à machines/sim/fumee.sh',
+    'G9 liste gravée : « "$JOURNAUX_SIM"/log-essai » à ajouter à machines/sim/fumee.sh',
+    'G9 liste gravée : « machines/essai/docker machines/essai/packages-docker.txt » à ajouter à machines/sim/fumee.sh',
+    'G9 liste gravée : « , "essai" » à ajouter à machines/sim/fumee.sh',
+    'G10 liste gravée : « "essai" » à ajouter à IDS de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « essai, » à ajouter à test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_six_demarrages_de_sim de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "essai" » à ajouter à test_ordre_canonique_des_epreuves de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « ("essai", "non_lance") » à ajouter à test_completer_marque_non_lancees_les_suivantes de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_compteurs de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « "essai": "non_lance" » à ajouter à test_ligne_historique_format_grave de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « "ATTENDU_ESSAI" » à ajouter à test_valeurs_attendues_gravees_en_tete_du_script de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à EPREUVES de ' + T + 'test_compose_sim.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à SIM_A_PLAT de ' + T + 'test_arborescence.py',
+    'G10 liste gravée : « ("essai", "validate-essai.sh » à ajouter à EPREUVES de machines/sim/fumee_page.py',
+    'G10 liste gravée : « ATTENDU_ESSAI= » à ajouter à machines/sim/fumee.sh',
+    'G10 liste gravée : « lancer_validation essai validate-essai.sh » à ajouter à machines/sim/fumee.sh',
 ]
 
 
 @pytest.fixture
 def racine_essai(tmp_path):
-    """Une racine jetable : les deux packages communs en liens, rien d'autre (aucun fichier
-    partagé : registre, CI, compose et plan sont ceux qui MANQUENT)."""
+    """Une racine jetable : les deux packages communs en liens, et les fichiers PARTAGÉS du dépôt
+    en liens lus seulement — listes gravées (LISTES_A_ETENDRE), CI, compose et plan de la sim : un G1
+    réel les trouve tels quels, sans l'appareil."""
     (tmp_path / "packages").mkdir()
     for p in ("theatre_contrats", "theatre_gabarit"):
         os.symlink(MONO / "packages" / p, tmp_path / "packages" / p)
+    partages = {e[1] for e in LISTES_A_ETENDRE} | {".github/workflows/tests.yml", "machines/sim/docker-compose.yml",
+                                                   "machines/sim/fumee/plan.toml"}
+    _poser(tmp_path, {f: MONO / f for f in sorted(partages)})
     sortie = subprocess.run([sys.executable, str(OUTIL), "essai", "--racine", str(tmp_path)],
                             capture_output=True, text=True, timeout=60)
     assert sortie.returncode == 0, sortie.stderr
@@ -176,7 +303,7 @@ def racine_essai(tmp_path):
 
 def test_generateur_n_ecrit_que_les_trois_dossiers_de_l_appareil(racine_essai):
     ecrits = sorted(str(p.relative_to(racine_essai)) for p in racine_essai.rglob("*")
-                    if p.is_file() and "theatre_" not in str(p.relative_to(racine_essai)))
+                    if p.is_file() and not p.is_symlink() and "theatre_" not in str(p.relative_to(racine_essai)))
     assert {e.split("/")[0] + "/" + e.split("/")[1] for e in ecrits} == {"packages/essai_core", "machines/essai",
                                                                          "machines/sim"}
     assert len(ecrits) == 33
@@ -213,3 +340,20 @@ def test_squelette_genere_tests_rouges_pour_les_bonnes_raisons(racine_essai):
                       "FAILED test/test_reglages.py::test_a_ecrire"]
     for g in ("G3 à faire", "G4 à faire", "G5 à faire", "G6 à faire", "G10 fumée : aucune épreuve"):
         assert g in sortie.stdout
+
+
+def test_squelette_genere_s_importe_et_ses_fabriques_recoivent_la_config(racine_essai):
+    """Bilan L3d (G4, G5 de L3b) : fabrique(config) -> Familles préparées ; nœud sans try ni if."""
+    code = ("import sys; sys.path[:0] = ['packages/essai_core', 'packages/theatre_gabarit', 'packages/theatre_contrats']\n"
+            "from essai_core.pilotes import sim, materiel\n"
+            "from essai_core import logique\n"
+            "from theatre_gabarit.pilotes import Familles\n"
+            "p, m = sim.fabrique({'k': 1}), materiel.fabrique({'k': 1})\n"
+            "assert isinstance(p, Familles) and isinstance(m, Familles)\n"
+            "print(p.organe.sante(), m.organe.sante(), logique.Logique(p, {'k': 1}).etat(0))\n")
+    sortie = subprocess.run([sys.executable, "-c", code], cwd=racine_essai, capture_output=True, text=True, timeout=60)
+    assert sortie.returncode == 0, sortie.stderr
+    assert sortie.stdout == "ok absent ([], None)\n"
+    noeud = (racine_essai / "packages/essai_core/essai_core/noeud.py").read_text(encoding="utf-8")
+    assert ('{"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)' in noeud
+            and "logique.Logique(app.pilote, app.config)" in noeud and "try:" not in noeud)

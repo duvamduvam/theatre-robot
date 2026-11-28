@@ -31,14 +31,22 @@
 # Journaux (décision 11) : log/ partagé par monde et robot (robot.log, rehearsal/, jeu/,
 # tickets/ au même endroit pour les épreuves) ; build/ et install/ NON persistés (colcon à chaque
 # `up`). Depuis le 16/11 HORS du dépôt et de Nextcloud : $DIDIER_SIM_JOURNAUX, défaut
-# ~/tmp/didier/sim/{log,log-vision,log-telecommande} (fumee.sh et
-# seance-chantiers.sh le créent ; à la main : mkdir -p avant `up`, sinon Docker le crée root). Doc : machines/sim/README.md, docs/operations.md.
+# ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono} : le programme de fumée et
+# seance-chantiers.sh créent ceux que montent les services ci-dessous (fumee/banc.py lit CE
+# fichier, L3d), fumee.sh les siens ; à la main : mkdir -p avant `up`, sinon Docker le crée root.
+# Liste UNIQUE (L3d, 28/11) : services, conteneurs, images (`x-empreinte` si l'image dépend d'autre
+# chose que son contexte et les listes de `conf`) et journaux de la fumée viennent d'ici.
+# Doc : machines/sim/README.md, docs/operations.md.
 name: didier-sim
 
 services:
   monde:
     container_name: didier-sim-monde
     image: didier-sim/monde:local
+    # Chemins dont l'image dépend (empreinte de la fumée, fumee/images.py) : tout machines/sim/,
+    # pas seulement le contexte ./monde. Sans cette clé : le contexte + les listes de `conf`.
+    x-empreinte:
+      - machines/sim
     build:
       context: ./monde
       dockerfile: Dockerfile
@@ -252,6 +260,9 @@ services:
   telecommande:
     container_name: didier-sim-telecommande
     image: didier-sim/telecommande:local
+    # Empreinte (fumee/images.py) : le conf/ du legacy (son Dockerfile), pas tout le contexte.
+    x-empreinte:
+      - legacy/dadou_control_ros/conf
     build:
       # Décision 7 : le Dockerfile x86 legacy TEL QUEL (L4 réécrit la télécommande).
       context: ../../legacy/dadou_control_ros

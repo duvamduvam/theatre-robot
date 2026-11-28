@@ -16,22 +16,72 @@ PEREMPTION_SIM_OCCUPEE_S = 6 * 3600   # au-delà, un sim-occupee oublié ne bloq
 COMPOSE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
 
 
-def services_du_compose(chemin=COMPOSE):
-    """Les services du compose de la sim, dans l'ordre du fichier (lot L3a, spec L3 décision 21).
+def _scalaire(texte):
+    texte = texte.strip()
+    if len(texte) >= 2 and texte[0] == texte[-1] and texte[0] in "\"'":
+        return texte[1:-1]
+    return texte
 
-    Lecture en stdlib, sans PyYAML (le programme tourne sur l'hôte, hors venv) : les clés à deux
-    espaces sous `services:`, jusqu'à la prochaine clé de premier niveau. Le compose est écrit
-    à la main et gravé par test_arborescence.py ; ce lecteur n'a pas à comprendre plus."""
-    services, dedans = [], False
+
+def lire_compose(chemin=COMPOSE):
+    """Le compose en dictionnaires, listes et chaînes (bilan L3d, 28/11 : le compose est LA liste
+    des services, des images et des journaux de la sim — spec L3 décision 21).
+
+    Lecture en stdlib, sans PyYAML (le programme tourne sur l'hôte, hors venv) : blocs de clés
+    indentés et listes « - valeur » ; une valeur en ligne (même `[a, b]`) reste une chaîne, les
+    commentaires (ligne ou « # » de fin) sont retirés. Le compose est écrit à la main et gravé par
+    test_compose_sim.py ; ce lecteur n'a pas à comprendre plus (comparé à PyYAML par test)."""
+    lignes = []
     for brute in Path(chemin).read_text(encoding="utf-8").splitlines():
-        ligne = brute.split(" #")[0].rstrip()          # commentaire de fin de ligne retiré
-        if not ligne.strip() or ligne.lstrip().startswith("#"):
-            continue
-        if not ligne[0].isspace():
-            dedans = ligne == "services:"
-        elif dedans and ligne.startswith("  ") and not ligne[2].isspace() and ligne.endswith(":"):
-            services.append(ligne.strip()[:-1])
-    return tuple(services)
+        ligne = brute.split(" #")[0].rstrip()
+        if ligne.strip() and not ligne.lstrip().startswith("#"):
+            lignes.append((len(ligne) - len(ligne.lstrip()), ligne.strip()))
+
+    def bloc(i, retrait):
+        if lignes[i][1].startswith("- "):
+            liste = []
+            while i < len(lignes) and lignes[i][0] == retrait and lignes[i][1].startswith("- "):
+                liste.append(_scalaire(lignes[i][1][2:]))
+                i += 1
+            return liste, i
+        table = {}
+        while i < len(lignes) and lignes[i][0] == retrait:
+            cle, _, valeur = lignes[i][1].partition(":")
+            i += 1
+            if valeur.strip():
+                table[_scalaire(cle)] = _scalaire(valeur)
+            elif i < len(lignes) and lignes[i][0] > retrait:
+                table[_scalaire(cle)], i = bloc(i, lignes[i][0])
+            else:
+                table[_scalaire(cle)] = None
+        return table, i
+    return bloc(0, 0)[0] if lignes else {}
+
+
+def services_du_compose(chemin=COMPOSE):
+    """Les services du compose de la sim, dans l'ordre du fichier (lot L3a, spec L3 décision 21)."""
+    return tuple(lire_compose(chemin).get("services") or ())
+
+
+# Racine des journaux, MÊME expression dans tous les services du compose (test_compose_sim.py).
+JOURNAUX = "${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/"
+
+
+def journaux_par_service(chemin=COMPOSE):
+    """{service: dossier de journaux sous $DIDIER_SIM_JOURNAUX} lu sur le montage de
+    /home/ros2_ws/log (bilan L3d : la liste log, log-vision… était écrite dans trois scripts)."""
+    journaux = {}
+    for nom, service in (lire_compose(chemin).get("services") or {}).items():
+        for v in (service or {}).get("volumes") or []:
+            source, _, cible = v.partition(":/home/ros2_ws/log")
+            if source.startswith(JOURNAUX) and cible in ("", ":rw"):
+                journaux[nom] = source[len(JOURNAUX):]
+    return journaux
+
+
+def journaux_du_compose(chemin=COMPOSE):
+    """Les dossiers à créer AVANT `up` (sinon Docker les crée root), dans l'ordre du compose."""
+    return tuple(dict.fromkeys(journaux_par_service(chemin).values()))
 
 
 # Un conteneur par service, `didier-sim-<service>` : ajouter un service au compose suffit (L3b, sono).

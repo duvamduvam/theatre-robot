@@ -1,2 +1,40 @@
-# Compose du Pi (geste G8) : chemins relatifs à la disposition du Pi (../../.. = src/<projet>/).
-# APPAREIL : le service, ses contextes nommés (= packages de machine.yml), ROS_DOMAIN_ID 42.
+# Compose du Pi (geste G8) : chemins relatifs à la disposition du Pi (ce fichier est
+# src/appareil_gabarit/conf/docker/arm/ ; ../../.. = src/appareil_gabarit/, ../../../.. = src/).
+# Contextes nommés et montages de sources = la liste `packages` de machine.yml (gravé par
+# test_arborescence.py, COMPOSES_DOCKERFILE). Modèle en service : machines/sono/docker/arm/.
+services:
+  dadou-appareil_gabarit:
+    container_name: dadou-appareil_gabarit-container
+    # Image LOCALE, jamais sur le Hub : construite par le rôle conteneur si elle manque.
+    image: didier/appareil_gabarit-arm:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      additional_contexts:
+        theatre_contrats: ../../../../theatre_contrats
+        theatre_interfaces: ../../../../theatre_interfaces
+        theatre_gabarit: ../../../../theatre_gabarit
+        appareil_gabarit_core: ../../../../appareil_gabarit_core
+        conf: ../..
+    # Supervision par le démon Docker, comme le robot (relance sur crash et au boot).
+    restart: unless-stopped
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 sur la sono : docker stop = SIGKILL à
+    # 10 s, pilotes jamais au repos). SIGINT est relayé au nœud, qui met ses pilotes au repos.
+    stop_signal: SIGINT
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # Namespace ABSOLU de l'appareil : celui du robot qu'il sert (/didier/appareil_gabarit).
+      - ROBOT_NAME=${ROBOT_NAME:-didier}
+    network_mode: "host"
+    volumes:
+      - ../../../conf:/home/ros2_ws/src/appareil_gabarit/conf
+      - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
+      - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      - ../../../../theatre_gabarit:/home/ros2_ws/src/theatre_gabarit
+      - ../../../../appareil_gabarit_core:/home/ros2_ws/src/appareil_gabarit_core
+      - ../../../../../build:/home/ros2_ws/build
+      - ../../../../../install:/home/ros2_ws/install
+      - ../../../../../log:/home/ros2_ws/log
+    # APPAREIL : les seuls /dev de son matériel en `devices:` (la sono : /dev/snd et /dev/i2c-1),
+    # et ses montages propres (fichiers_etc, dossiers_montes de machine.yml) ; jamais `privileged`
+    # ni /dev entier. Aucun matériel : effacer ce commentaire.
