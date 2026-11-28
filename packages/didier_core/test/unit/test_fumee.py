@@ -107,7 +107,7 @@ def test_un_compteur_n_est_vert_qu_a_la_valeur_gravee(ok, attendu, ko, statut):
 def test_ordre_canonique_des_epreuves():
     assert [i for i, _ in fp.EPREUVES] == [
         "image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-        "corps_sur", "chantiers", "a1", "objets", "conversation"]
+        "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation"]
 
 
 def test_seule_la_conversation_est_facultative():
@@ -152,7 +152,7 @@ def test_completer_marque_non_lancees_les_suivantes():
     assert [(e["id"], e["statut"]) for e in complet] == [
         ("image", "vert"), ("demarrage", "non_lance"), ("rtf", "rouge"), ("namespace", "non_lance"),
         ("catalogue", "non_lance"), ("parle", "non_lance"), ("edition", "non_lance"), ("machines", "non_lance"),
-        ("sono", "non_lance"), ("audio", "non_lance"), ("corps_sur", "non_lance"), ("chantiers", "non_lance"), ("a1", "non_lance"), ("objets", "non_lance"), ("conversation", "non_lance")]
+        ("sono", "non_lance"), ("audio", "non_lance"), ("corps_sur", "non_lance"), ("pannes", "non_lance"), ("chantiers", "non_lance"), ("a1", "non_lance"), ("objets", "non_lance"), ("conversation", "non_lance")]
 
 
 # --- git : les commits de docs/fumee ne rendent pas une fumée due ------------------
@@ -322,6 +322,25 @@ def _due(depot, maintenant):
                           capture_output=True, text=True)
 
 
+def test_cli_due_ref_origin_main_voit_le_code_que_main_local_ignore(depot):
+    """F2 (28/11) : la minuterie du programme décide sur origin/main (la révision qu'elle teste) ;
+    la branche main LOCALE du checkout de David, jamais mise à jour hors de main, ne voyait rien."""
+    ici = datetime.now().astimezone()
+    a = _commit(depot, "packages/code.txt", "code A")
+    _ecrire_resultat(depot, "2026-11-28-0100", _res(a, "vert", (ici - timedelta(hours=3)).isoformat()))
+    _git(depot, "checkout", "-q", "-b", "travail")
+    b = _commit(depot, "packages/code.txt", "code B")       # arrivé sur origin, pas dans main locale
+    _git(depot, "update-ref", "refs/remotes/origin/main", b)
+    _git(depot, "checkout", "-q", "main")
+    sans = _due(depot, ici)
+    assert sans.returncode == 1 and sans.stdout.startswith("pas_due\tdernière fumée verte {} = code de main".format(a[:7]))
+    avec = subprocess.run(["python3", str(FUMEE_PY), "due", "--sortie", str(depot / "docs" / "fumee"), "--depot",
+                           str(depot), "--ref", "origin/main", "--maintenant", ici.isoformat()],
+                          capture_output=True, text=True)
+    assert avec.returncode == 0 and avec.stdout.startswith("due\t1 commit(s) de code dans main depuis la dernière "
+                                                           "fumée verte ({})".format(a[:7]))
+
+
 def test_cli_due_rouge_puis_confirmation_puis_blocage_puis_nouveau_code(depot):
     """Le scénario du 08/11 rejoué : un rouge, UNE confirmation, puis silence jusqu'au code suivant."""
     ici = datetime.now().astimezone()          # les commits portent l'heure réelle
@@ -383,6 +402,7 @@ def test_page_verte_porte_sha_rtf_et_compteurs():
             {"id": "sono", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "audio", "statut": "vert", "ok": 10, "attendu": 10, "ko": 0},
             {"id": "corps_sur", "statut": "vert", "ok": 25, "attendu": 25, "ko": 0},
+            {"id": "pannes", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "chantiers", "statut": "vert", "ok": 21, "attendu": 21, "ko": 0, "duree_s": 585},
             {"id": "a1", "statut": "vert", "ok": 14, "attendu": 14, "ko": 0},
             {"id": "objets", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
@@ -407,8 +427,8 @@ def test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance():
     page = fp.rendre_page(resultat(epreuves, verdict="rouge", bloquant="rtf", rtf=0.49))
     assert "ROUGE à l&#x27;épreuve « Sonde du facteur temps réel (20 s) » : les suivantes n&#x27;ont pas été lancées." in page
     # namespace, catalogue, parle, edition (L1d), machines (L2b), corps_sur (A0-4), chantiers, a1,
-    # audio (onglet Audio, 22/11), objets (O1), conversation, sono (L3b)
-    assert page.count("non lancée") == 12
+    # audio (onglet Audio, 22/11), objets (O1), conversation, sono (L3b), pannes (V-R2, F2)
+    assert page.count("non lancée") == 13
     assert "RTF 0.49 &lt; 0.8" in page                      # échappé
 
 
@@ -470,7 +490,7 @@ def test_valeurs_attendues_gravees_en_tete_du_script():
     gravees = dict(re.findall(r"^(ATTENDU_[A-Z0-9_]+)=(\d+)", src, re.M))
     assert gravees == {"ATTENDU_NAMESPACE": "5", "ATTENDU_CATALOGUE": "4", "ATTENDU_PARLE": "3",
                        "ATTENDU_EDITION": "13", "ATTENDU_MACHINES": "6", "ATTENDU_SONO": "12", "ATTENDU_AUDIO": "10",
-                       "ATTENDU_CORPS_SUR": "25",
+                       "ATTENDU_CORPS_SUR": "25", "ATTENDU_PANNES": "12",
                        "ATTENDU_CHANTIERS": "21",
                        "ATTENDU_A1": "18", "ATTENDU_OBJETS": "13", "ATTENDU_CONVERSATION": "19"}
     assert re.search(r"^RTF_MIN_DEFAUT=0\.8$", src, re.M)
@@ -501,6 +521,17 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     assert re.findall(r'^\s*verdict\(.*?f"(CS\d+[a-d]?) ', cs, re.M | re.S) == [
         "CS1a", "CS1b", "CS1c", "CS2a", "CS2b", "CS2c", "CS2d", "CS3", "CS4a", "CS4b", "CS5", "CS6", "CS7",
         "CS8a", "CS8b", "CS8c", "CS9a", "CS9b", "CS10a", "CS10b", "CS11", "CS12a", "CS12b", "CS12c", "CS13"]
+    # validate-rehearsal-faults.sh (V-R2, au plan depuis F2, 28/11) : 12 verdict(), T3 « relance retenue
+    # sous un STOP » compris (PR #68) : 1 (T1) + 2 (T2) + 6 (T3) + 3 (T4).
+    pannes = (SCRIPTS / "validate-rehearsal-faults.sh").read_text(encoding="utf-8")
+    assert len(re.findall(r'^verdict "\$\(', pannes, re.M)) == 12
+    # Mise en route en BOUCLE FERMÉE (fumée F2 du 28/11 : « start » `-1` perdu, 4/12 sans rien dire
+    # de Didier) : ni `route on` ni `start` ne partent en un seul envoi hors de ROUTE() et START().
+    code = [l for l in pannes.splitlines() if not l.lstrip().startswith("#")]
+    assert not [l for l in code if re.search(r"\bP (route on|rehearsal/cmd start)\b", l)
+                and not l.startswith(("ROUTE()", "START()"))]
+    assert [l for l in code if "ROUTE on" in l] == ["sleep 2; P route_speed 1.0; ROUTE on; T0=$(date +%s); START; sleep 3"]
+    assert "--dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche" in pannes
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]
@@ -885,7 +916,7 @@ def test_ligne_historique_format_grave():
         '"duree_s": 2400, "page": "2026-11-07.html", "epreuves": {"image": "vert", "demarrage": "vert", '
         '"rtf": "vert 0.998", "namespace": "vert 5/5", "catalogue": "vert 4/4", "parle": "vert 3/3", '
         '"edition": "vert 13/13", "machines": "vert 5/5", "sono": "non_lance", "audio": "non_lance", '
-        '"corps_sur": "vert 25/25", '
+        '"corps_sur": "vert 25/25", "pannes": "non_lance", '
         '"chantiers": "rouge 20/21 1KO", "a1": "non_lance", '
         '"objets": "non_lance", "conversation": "non_lance"}}\n')
 

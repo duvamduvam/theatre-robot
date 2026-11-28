@@ -5,7 +5,9 @@ remplacé ici par `Faux`, qui joue docker, git et le thermomètre et note chaque
 attendues GRAVÉES, jamais recalculées par le code testé.
 """
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,14 +17,15 @@ SIM = Path(__file__).resolve().parents[4] / "machines" / "sim"
 sys.path.insert(0, str(SIM))
 
 from fumee import __main__ as programme  # noqa: E402
-from fumee import epreuve, images, plan as plans, rapport  # noqa: E402
+from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport  # noqa: E402
 from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 
 fp = rapport.fp
 PLAN = plans.lire()
 # L3b (28/11) : + sono, après machines, sur la même sim (spec L3 §4).
+# F2 (28/11) : + pannes (V-R2), après corps_sur, sur sa propre sim (scénario de pannes « demo »).
 IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-       "corps_sur", "chantiers", "a1", "objets", "conversation"]
+       "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation"]
 
 
 # --- Le faux système ---------------------------------------------------------------------
@@ -243,7 +246,7 @@ def test_plan_dans_l_ordre_de_fumee_sh_et_de_la_page():
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
     assert [e.id for e in PLAN if e.type == "interne"] == ["image", "demarrage", "rtf", "parle"]
     assert [e.id for e in PLAN if "*" in e.bloque] == ["image", "demarrage", "rtf", "corps_sur"]
-    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "chantiers", "a1", "objets", "conversation"]
+    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "objets", "conversation"]
     assert [e.id for e in PLAN if e.facultative] == ["conversation"]
     assert [e.id for e in PLAN if e.famille == "logique"] == ["namespace", "catalogue", "parle", "machines", "audio"]
 
@@ -295,7 +298,8 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
     with pytest.raises(plans.PlanInvalide) as erreur:
         plans.choisir(PLAN, ["a1", "a2"])
     assert str(erreur.value) == ("épreuve(s) inconnue(s) : a2 ; ids valides : image, demarrage, rtf, namespace, "
-                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, chantiers, a1, objets, conversation")
+                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, pannes, chantiers, a1, objets, "
+                                 "conversation")
 
 
 # --- 2. Mêmes valeurs que fumee.sh tant que les deux existent --------------------------------
@@ -304,16 +308,33 @@ def test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh():
     texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
     sh = {m[0].lower(): int(m[1]) for m in re.findall(r"^ATTENDU_([A-Z0-9_]+)=([0-9]+)", texte, re.M)}
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
-    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12).
+    # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "chantiers": 21, "a1": 18, "objets": 13, "conversation": 19}
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "objets": 13,
+                       "conversation": 19}
     assert du_plan == sh
     # Script, motif et délai de chaque lancer_validation de fumee.sh.
     appels = re.findall(r"lancer_validation (\w+) (\S+) \"\$ATTENDU_\w+\" '([^']+)' ([0-9]+)", texte)
-    assert len(appels) == 11
+    assert len(appels) == 12
     for ident, script, motif, delai in appels:
         ep = next(e for e in PLAN if e.id == ident)
         assert (ep.script, ep.motif, ep.delai_s) == (script, motif, int(delai))
+
+
+def test_fumee_sh_deroule_ses_phases_dans_l_ordre_du_plan():
+    """F2 (28/11) : une épreuve ajoutée au plan l'est aussi au DÉROULÉ de fumee.sh (« et dodo »),
+    au même rang ; une phase écrite mais jamais appelée ne passe plus."""
+    texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
+    corps = re.search(r"^deroule\(\) \{\n(.*?)^\}", texte, re.M | re.S).group(1)
+    phases = re.findall(r"^  (phase_\w+) \|\| return 0$", corps, re.M)
+    assert phases == ["phase_image", "phase_demarrage", "phase_rtf", "phase_simples", "phase_machines",
+                      "phase_corps_sur", "phase_pannes", "phase_chantiers", "phase_a1", "phase_objets",
+                      "phase_conversation"]
+    joues = []
+    for phase in phases:
+        bloc = re.search(r"^{}\(\) \{{\n(.*?)^\}}".format(phase), texte, re.M | re.S).group(1)
+        joues += re.findall(r"^ +lancer_validation (\w+) ", bloc, re.M)
+    assert joues == [e.id for e in PLAN if e.type == "script"]
 
 
 def test_chemins_images_egaux_a_ceux_de_fumee_sh():
@@ -470,7 +491,7 @@ def test_rouge_de_corps_sur_bloque_les_suivantes(tmp_path, secrets):
     r = epreuve.derouler(contexte(tmp_path, sy), PLAN)
     s = statuts(r)
     assert s["corps_sur"] == "rouge"
-    assert [s[i] for i in ("chantiers", "a1", "objets", "conversation")] == ["non_lance"] * 4
+    assert [s[i] for i in ("pannes", "chantiers", "a1", "objets", "conversation")] == ["non_lance"] * 5
     assert r[-1]["detail"] == "non lancée : « corps_sur » n'est pas verte"
     assert sy.lances[-1] == "validate-corps-sur.sh"
 
@@ -486,21 +507,23 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
-def test_le_plan_actuel_donne_six_demarrages_de_sim(tmp_path, secrets):
+def test_le_plan_actuel_donne_sept_demarrages_de_sim(tmp_path, secrets):
     sy = Faux()
     f = contexte(tmp_path, sy)
     r = epreuve.derouler(f, PLAN)
     assert set(statuts(r).values()) == {"vert"}
-    assert len(sy.ups()) == 6 and f.sim.demarrages == 6
+    # F2 (28/11) : 7 depuis V-R2 (pannes), qui a sa sim (scénario « demo ») entre corps_sur et chantiers.
+    assert len(sy.ups()) == 7 and f.sim.demarrages == 7
     # Seule la dernière (conversation) porte la surcouche de la tête.
-    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 5 + [True]
+    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 6 + [True]
     assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
                          "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
-                         "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh", "validate-objets.sh",
-                         "validate-conversation.sh"]
+                         "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
+                         "validate-objets.sh", "validate-conversation.sh"]
     regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
     assert [re.search(r"scenario:=\S+( jeu:=true)?", x).group(0) for x in regies] == [
-        "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true"]
+        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true",
+        "scenario:=jeu-a1 jeu:=true"]
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -561,7 +584,7 @@ def test_hors_ligne_aucun_build_et_conversation_non_lancee(tmp_path, secrets):
                      "detail": "non lancée (hors ligne)", "duree_s": 0}
     assert "validate-conversation.sh" not in sy.lances
     assert fp.verdict_global(r) == ("vert", None)
-    assert len(sy.ups()) == 5
+    assert len(sy.ups()) == 6   # 7 démarrages du plan, moins celui de la conversation (F2 : + pannes)
 
 
 # --- --reprendre (ajout du 25/11, demandé par David) --------------------------------------------
@@ -1031,3 +1054,125 @@ def test_famille_exclusive_des_autres_choix(banc, capsys):
 def test_systeme_sans_sensors_rend_un_thermometre_absent(tmp_path):
     # Runner GitHub : ni lm-sensors ni powerprofilesctl. Absent = banc sain, jamais une exception.
     assert Systeme({"PATH": str(tmp_path)}).temperature() is None
+
+
+# --- 12. La fumée de nuit (F2, 28/11) : la minuterie lance le programme --------------------------
+
+def _minuterie(banc, rc, ligne):
+    """main() en minuterie, la décision « due ? » jouée ; rend (sy, tmp_path)."""
+    sy, tmp_path = banc
+    sy.env.update(FUMEE_CHARGE_MAX="1000", FUMEE_PLAGES=str(tmp_path / "plages"))
+    reponse = sy.sortie
+
+    def sortie(cmd, **k):
+        if "fumee_page.py due" not in " ".join(cmd):
+            return reponse(cmd, **k)
+        sy.cmds.append(list(cmd))
+        return rc, ligne
+    sy.sortie = sortie
+    return sy, tmp_path
+
+
+def _notifs(sy):
+    return [c[1:] for c in sy.cmds if c[0] == "notify-send"]
+
+
+def _journal(tmp_path):
+    return (tmp_path / "etat" / "journal.log").read_text(encoding="utf-8")
+
+
+def test_minuterie_pas_due_ne_lance_rien_et_decide_sur_origin_main(banc):
+    sy, tmp_path = _minuterie(banc, 1, "pas_due\tdernière fumée verte c0ffee0 = code de main\t\tnon\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    gits = [c for c in sy.cmds if c[0] == "git"]
+    assert gits == [["git", "-C", str(tmp_path / "depot"), "fetch", "-q", "origin"]]   # AVANT la décision
+    due = next(c for c in sy.cmds if "fumee_page.py" in " ".join(c))
+    assert due[-2:] == ["--ref", "origin/main"]
+    assert sy.ups() == [] and _notifs(sy) == []
+    os.close(bancs.prendre_flock(tmp_path / "etat", 0))   # verrou rendu
+
+
+def test_minuterie_due_fume_tout_le_plan_et_notifie_le_verdict(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\taucune fumée verte connue\t2026-11-28T21:00:00+01:00\tnon\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
+                         "validate-machines.sh", "validate-audio.sh"]
+    res = json.loads(next((tmp_path / "brut").glob("*/resultat.json")).read_text())
+    assert (res["mode"], res["raison"], res["essai"], res["verdict"]) == (
+        "minuterie", "due : aucune fumée verte connue", False, "vert")
+    assert _notifs(sy) == [["Didier : fumée vert", "Page docs/fumee/{} (sha c0ffee0)".format(res["page"])]]
+
+
+def test_minuterie_reporte_dans_une_plage_sans_commit(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\taucune fumée verte connue\t2026-11-28T21:00:00+01:00\tnon\n")
+    (tmp_path / "plages").write_text("# jours début fin\n6 22 24\n")
+    sy.env["FUMEE_MAINTENANT"] = "6 21"                  # samedi 21 h : l'heure qui précède la plage
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert sy.ups() == [] and sy.lances == []
+    assert "reporté : plage sans commit ({})".format(tmp_path / "plages") in _journal(tmp_path)
+    assert not list((tmp_path / "brut").glob("*/resultat.json"))
+
+
+@pytest.mark.parametrize("texte, jour, heure, dedans", [
+    ("1-5 9 18", 3, 8, True),       # l'heure qui précède
+    ("1-5 9 18", 3, 17, True),
+    ("1-5 9 18", 3, 18, False),     # FIN exclue
+    ("1-5 9 18", 6, 10, False),     # samedi hors jours
+    ("6 22 24", 6, 23, True),
+    ("# 1-7 0 24", 4, 12, False),   # plage commentée (11/11 levée le 25/11)
+    ("1-7 x 24", 4, 12, False),     # illisible : ignorée
+    ("", 4, 12, False),
+])
+def test_plages_sans_commit_memes_regles_que_fumee_sh(texte, jour, heure, dedans):
+    assert minuterie.dans_plage(texte, jour, heure) is dedans
+
+
+def test_minuterie_rappel_quand_reportee_au_plus_toutes_les_12_h(banc):
+    sy, tmp_path = _minuterie(banc, 0, "due\t3 commit(s) de code\t2026-11-25T10:00:00+01:00\toui\n")
+    (tmp_path / "sim-occupee").write_text("agent 20:00\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert programme.main(["--minuterie"], sy=sy) == 0   # 30 min plus tard : pas de second rappel
+    assert _notifs(sy) == [["Didier : fumée en retard", "Due depuis plus de 2 jours, toujours reportée. "
+                                                         "Lance fumee.sh --et-dodo en allant te coucher."]]
+    assert _journal(tmp_path).count("RAPPEL : une fumée est due depuis 2026-11-25T10:00:00+01:00 et reste "
+                                    "reportée (la sim est réservée par « agent 20:00 »") == 1
+    assert sy.ups() == []
+
+
+def test_minuterie_bloquee_rappelle_le_rouge_confirme(banc):
+    sy, tmp_path = _minuterie(banc, 1, "bloquee\tbloquée : 2 fumées rouges sur le code c0ffee0\t"
+                                       "2026-11-25T10:00:00+01:00\toui\n")
+    assert programme.main(["--minuterie"], sy=sy) == 0
+    assert _notifs(sy) == [["Didier : fumée rouge confirmée", "Plus de relance automatique sur ce code tant "
+                                                               "qu'aucun commit de code n'arrive. Voir docs/fumee/."]]
+    assert "RAPPEL : une fumée est due depuis 2026-11-25T10:00:00+01:00 et reste bloquée : 2 fumées rouges" \
+        in _journal(tmp_path)
+    assert sy.ups() == []
+
+
+@pytest.mark.parametrize("options", [["--rev", "f2-nuit"], ["--rev", "#42"], ["--epreuves", "a1"],
+                                     ["--famille", "logique"], ["--reprendre"]])
+def test_minuterie_ne_fume_que_tout_origin_main(options):
+    with pytest.raises(SystemExit):
+        programme.options(["--minuterie"] + options)
+
+
+def test_unite_de_nuit_installee_lance_le_programme_et_n_eteint_jamais(tmp_path):
+    """F2 (28/11) : didier-fumee.service lance `python3 -u -m fumee --minuterie` depuis machines/sim,
+    plus fumee.sh ; aucune extinction. L'installeur est joué avec un FAUX systemctl en tête du PATH."""
+    faux = tmp_path / "bin"
+    faux.mkdir()
+    (faux / "systemctl").write_text('#!/bin/sh\necho "$@" >>"$FAUX_SYSTEMCTL"\n')
+    (faux / "systemctl").chmod(0o755)
+    env = {"PATH": "{}:/usr/bin:/bin".format(faux), "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "conf"),
+           "FAUX_SYSTEMCTL": str(tmp_path / "appels")}
+    r = subprocess.run(["bash", str(SIM / "installer-fumee.sh")], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    unite = (tmp_path / "conf" / "systemd" / "user" / "didier-fumee.service").read_text(encoding="utf-8")
+    actives = [l for l in unite.splitlines() if l and not l.startswith("#")]
+    assert "ExecStart=/usr/bin/python3 -u -m fumee --minuterie" in actives
+    assert "WorkingDirectory={}".format(SIM) in actives
+    assert {"KillMode=mixed", "SuccessExitStatus=1 3", "Type=oneshot"} <= set(actives)
+    assert not [l for l in actives if re.search(r"fumee\.sh|poweroff|suspend|dodo|@SIM@", l)]
+    assert (tmp_path / "appels").read_text().splitlines()[:2] == [
+        "--user daemon-reload", "--user enable --now didier-fumee.timer"]

@@ -44,6 +44,7 @@
 #   n'est pas fiable) -> validate-namespace -> validate-catalogue -> animation parle
 #   -> validate-data-edit (L1d) -> validate-machines (L2b) -> validate-audio (onglet Audio, 22/11)
 #   -> sim relancée monde `stage`, validate-corps-sur (CS, lot A0-4 : corps sûr, ≈ 15 min)
+#   -> sim relancée monde `chantiers`, scénario de pannes `demo`, validate-rehearsal-faults (V-R2, F2 28/11)
 #   -> sim relancée monde `chantiers`, régisseur (monde) + regard (robot), validate-rehearsal-chantiers (V-R3)
 #   -> sim relancée, validate-jeu-a1 (A1)
 #   -> sim relancée, validate-objets (OBJ, lot O1 : tableau des objets, épreuves 1, 2, 4 de l'étude)
@@ -105,6 +106,7 @@ ATTENDU_MACHINES=6      # validate-machines.sh (L2b : M1-M4, M6 ; L3b : M11, la 
 ATTENDU_SONO=12         # validate-sono.sh (L3b : SO1-SO12, la sono de la sim)
 ATTENDU_AUDIO=10        # validate-audio.sh (onglet « Audio », 22/11 : AU1-AU10, fausse veille)
 ATTENDU_CORPS_SUR=25    # validate-corps-sur.sh (CS, lot A0-4 : CS1-CS13, spec A0 §8.5)
+ATTENDU_PANNES=12       # validate-rehearsal-faults.sh (V-R2 ; T3 relance retenue sous STOP, PR #68)
 ATTENDU_CHANTIERS=21    # validate-rehearsal-chantiers.sh (V-R3)
 ATTENDU_A1=18           # validate-jeu-a1.sh (A1 ; 17 depuis S1, 26/11 ; 18 depuis S2c, 28/11 : pivot de lubie)
 ATTENDU_OBJETS=13       # validate-objets.sh (OBJ, lot O1 : E1a-e, E2a-e, E4a-c)
@@ -632,7 +634,7 @@ lancer_validation() { # lancer_validation <id> <script> <attendu> <motif de la l
   [ "$ok" = "$attendu" ] && [ "$ko" = 0 ] && [ "$rc" = 0 ]
 }
 
-lancer_corps() { # lancer_corps <scénario chantiers|jeu-a1> <jeu:=true|''> : régisseur + regard
+lancer_corps() { # lancer_corps <scénario chantiers|jeu-a1|demo> <jeu:=true|''> : régisseur + regard
   # L2b : la chaîne roues n'est plus lancée ici — elle fait partie du vrai bringup du conteneur
   # robot (robot_app.launch.py use_sim_time:=true) et tourne dès le démarrage. La répétition vit
   # dans monde, le regard (didier_core) dans robot.
@@ -896,8 +898,25 @@ phase_corps_sur() {
   lancer_validation corps_sur validate-corps-sur.sh "$ATTENDU_CORPS_SUR" '=== CS' 1800
 }
 
-phase_chantiers() {
+phase_pannes() {
+  # V-R2 (F2, 28/11) : régisseur de pannes, scénario `demo` (chien de garde, reboot sous un STOP de
+  # David puis GO, couverture des pannes). Sim NEUVE : le scénario tue route_driver.
   recolter corps_sur; arreter_sim
+  PHASE_COURANTE=pannes
+  local t0=$SECONDS
+  if ! demarrer_sim; then
+    epreuve pannes --statut rouge --detail "la sim relancée (monde chantiers) n'a pas démarré (voir demarrage.log)" --duree "$((SECONDS - t0))" --journal demarrage.log
+    return 1
+  fi
+  lancer_corps demo '' || { epreuve pannes --statut rouge --detail "chaîne roues absente, ou régisseur de pannes (monde) / regard (robot) non démarrés"; return 1; }
+  exiger_corps_sur_arme pannes || return 1
+  local verrous; verrous="$(entrees_verrou)"
+  lancer_validation pannes validate-rehearsal-faults.sh "$ATTENDU_PANNES" '=== V-R2' 900
+  local rc=$?; noter_verrous_pendant pannes "$verrous"; return "$rc"
+}
+
+phase_chantiers() {
+  recolter pannes; arreter_sim
   PHASE_COURANTE=chantiers
   local t0=$SECONDS
   if ! demarrer_sim; then
@@ -1131,6 +1150,7 @@ deroule() {
   phase_simples || return 0
   phase_machines || return 0
   phase_corps_sur || return 0
+  phase_pannes || return 0
   phase_chantiers || return 0
   phase_a1 || return 0
   phase_objets || return 0

@@ -102,6 +102,8 @@ EPREUVES = [
     ("sono", "validate-sono.sh (la sono de la sim, pilote simulé, tuile « Appareils », L3b)"),
     ("audio", "validate-audio.sh (onglet « Audio » de la page scène, fausse veille, 22/11)"),
     ("corps_sur", "Sim relancée (monde stage), validate-corps-sur.sh (CS : corps sûr, lot A0-4)"),
+    ("pannes", "Sim relancée (monde chantiers, scénario de pannes « demo »), validate-rehearsal-faults.sh "
+               "(V-R2 : régisseur de pannes, relance retenue sous un STOP)"),
     ("chantiers", "Sim relancée (monde chantiers), régisseur + regard (chaîne roues du bringup), puis "
                   "validate-rehearsal-chantiers.sh (V-R3)"),
     ("a1", "Sim relancée, validate-jeu-a1.sh (A1)"),
@@ -237,15 +239,15 @@ def _git(depot: str, *args: str):
     return p.returncode, p.stdout.strip()
 
 
-def commits_apres_sha(depot: str, sha: str):
-    """(nombre, date du plus ancien) des commits de main après `sha` touchant CHEMINS_TESTES.
+def commits_apres_sha(depot: str, sha: str, ref: str = "main"):
+    """(nombre, date du plus ancien) des commits de `ref` (main) après `sha` touchant CHEMINS_TESTES.
 
     (None, None) si `sha` n'existe pas dans le dépôt (réécriture d'historique, clone récent).
     """
     code, _ = _git(depot, "cat-file", "-e", sha + "^{commit}")
     if code != 0:
         return None, None
-    code, sortie = _git(depot, "log", "--reverse", "--format=%cI", "{}..main".format(sha),
+    code, sortie = _git(depot, "log", "--reverse", "--format=%cI", "{}..{}".format(sha, ref),
                         "--", *CHEMINS_TESTES)
     if code != 0:
         return None, None
@@ -530,8 +532,8 @@ def cmd_due(args) -> int:
     vert = dernier_vert(resultats)
     nombre, premier = (None, None)
     if vert is not None:
-        nombre, premier = commits_apres_sha(args.depot, vert["sha_complet"])
-    code_main = sha_de_code(args.depot, "main")
+        nombre, premier = commits_apres_sha(args.depot, vert["sha_complet"], args.ref)
+    code_main = sha_de_code(args.depot, args.ref)
     due, raison, depuis = decider(vert, nombre, premier, maintenant,
                                   rouges_meme_code=rouges_sur_code(args.depot, resultats, vert, code_main),
                                   sha_code=code_main)
@@ -646,6 +648,8 @@ def construire_parseur() -> argparse.ArgumentParser:
     s = sub.add_parser("due", help="une fumée est-elle due ? (code 0 = due, 1 = pas due)")
     s.add_argument("--sortie", required=True)
     s.add_argument("--depot", required=True)
+    # F2 (28/11) : le programme de nuit passe origin/main (la révision qu'il teste) ; fumee.sh, main.
+    s.add_argument("--ref", default="main", help="branche de référence (défaut main ; minuterie F2 : origin/main)")
     s.add_argument("--maintenant", help="ISO 8601 (tests)")
     s.set_defaults(fn=cmd_due)
     s = sub.add_parser("dernier-vert", help="sha complet de la dernière fumée verte")

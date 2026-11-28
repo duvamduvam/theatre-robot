@@ -41,7 +41,7 @@ python3 -m fumee [--rev <branche|sha|#PR>] [--epreuves a1,objets | --famille log
 | `--epreuves` / `--tout` | sous-ensemble (défaut `--tout` en F1 ; le choix par chemins touchés est F2) ; les dépendances du plan (`demarrage`, `rtf`) sont ajoutées seules |
 | `--famille` | (F2, 28/11) les épreuves du plan qui portent `famille = "<nom>"`, dans l'ordre du plan, précédées de `image` et `demarrage` **seuls** : `rtf` n'est ni joué ni exigé, aucune sonde avant les épreuves (`Contexte.rtf_exige` faux). Seule famille : `logique`. C'est la fumée du runner GitHub (`.github/workflows/fumee.yml`), où le RTF est sous le seuil. Famille sans épreuve dans le plan de la révision → refus |
 | `--hors-ligne` | aussi détecté seul (DNS de `github.com` injoignable) : aucune reconstruction d'image (absente du cache → `invalide : hors ligne`), `conversation` en `non_lance (hors ligne)`, pas de `git fetch` (la révision doit être locale) |
-| `--minuterie` | remplace `--si-due` : décide « due ? » avec les règles actuelles de `fumee_page.py due`, reporte sans page si le banc n'est pas sain |
+| `--minuterie` | remplace `--si-due` : décide « due ? » avec les règles actuelles de `fumee_page.py due`, reporte sans page si le banc n'est pas sain. **F2 (28/11)** : lancé par `didier-fumee.service` ; tout le plan sur `origin/main` seulement ; « due ? » sur `origin/main` à jour (`--ref`) ; plages sans commit, rappel et notification de `fumee.sh` repris (`fumee/minuterie.py`) |
 | `--essai` | marque la fumée « essai » (jamais référence, jamais commitée) |
 | `--reprendre` | (ajout du 25/11, demandé par David) relit le dernier `resultat.json` de la **même révision** (même sha complet) dans le brut, garde ses épreuves vertes et ne rejoue que les rouges, invalides et non lancées, plus leurs dépendances (`image`, `demarrage`, `rtf`, toujours rejouées) et les relances de sim nécessaires. Le résultat fusionne les deux passes dans l'ordre du plan, et la page note « reprise de la fumée `<id>` : N épreuves gardées ». Aucune fumée de ce sha → refus clair (« rien à reprendre pour ce sha », code 2) ; toutes vertes → refus aussi |
 
@@ -91,7 +91,7 @@ sim (comme `namespace` → `audio` aujourd'hui). Une `sim` différente arrête e
 
 Précision F1 : `neuve = true` dans `sim` (pour `objets`, qui ne doit pas hériter de l'état d'`a1`)
 relance la sim si elle a déjà servi à une épreuve ; c'est ce qui donne les 6 démarrages du plan
-actuel. Le démarrage et la sonde d'une sélection prennent la sim de sa première épreuve.
+actuel (7 depuis F2, 28/11 : `pannes`, V-R2, a sa sim au scénario `demo`). Le démarrage et la sonde d'une sélection prennent la sim de sa première épreuve.
 
 **Bloquants.** `image`, `demarrage`, `rtf` et `corps_sur` bloquent tout ce qui suit (règle actuelle,
 `bloque = ["*"]`), qu'ils soient rouges ou invalides.
@@ -152,7 +152,7 @@ Valeurs gravées, jamais recalculées par le code testé :
 5. Rejeu : avec un faux exécuteur et un faux thermomètre, une épreuve invalidée est rejouée
    seule, deux fois au plus ; une épreuve rouge banc sain n'est **jamais** rejouée.
 6. Bloquants : rouge de `corps_sur` → suivantes `non_lance` ; rouge de `a1` → `objets` lancée.
-7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim.
+7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim (7 depuis F2 : V-R2).
 8. Empreinte d'image : stable, change si un fichier de `CHEMINS_IMAGES` change.
 9. Hors ligne : aucune commande `docker compose build`, conversation `non_lance`.
 10. Profil d'énergie « auto » (28/11) : faux `powerprofilesctl` seul dans le PATH.
@@ -160,6 +160,11 @@ Valeurs gravées, jamais recalculées par le code testé :
     tout vert ; les mêmes épreuves par `--epreuves` → sonde jouée deux fois, tout bloqué ;
     `main()` avec les variables du runner (cœurs vides, profil coupé, pas de `sensors`) → vert,
     essai, rien commité. Mutation : retirer `rtf_exige` de `Sim.preparer` rougit deux tests.
+12. Minuterie de nuit (F2, 28/11) : pas due → rien, `git fetch` puis « due ? » `--ref origin/main` ;
+    due → tout le plan, mode `minuterie`, verdict notifié ; plage sans commit (règles de `fumee.sh`,
+    gravées) → reporté ; rappel au plus toutes les 12 h, bloquée comprise ; `--rev` ou sélection
+    refusés ; unité installée par l'installeur sous un FAUX `systemctl` : `python3 -u -m fumee
+    --minuterie`, aucune extinction. Onze mutations, toutes rouges.
 
 Les appels système (docker, git, sensors) passent par **un seul** objet injecté, remplacé par
 un faux dans les tests.
@@ -177,5 +182,5 @@ un faux dans les tests.
 ## 9. Ce que F1 ne fait pas
 
 Choix des épreuves par chemins touchés et statut sur la PR (F2) ; suppression de `fumee.sh`
-et minuterie basculée (F3) ; workflow GitHub appelant le nouveau programme (F4 bis, après F1 :
+et minuterie basculée (F3 ; **minuterie basculée en F2 le 28/11**, `fumee.sh` gardé pour « et dodo ») ; workflow GitHub appelant le nouveau programme (F4 bis, après F1 :
 **fait en F2 le 28/11**, `--famille logique`, à chaque PR).

@@ -6,6 +6,7 @@
 
 Codes : 0 vert (ou reporté, ou pas due) ; 1 rouge ; 2 refus ; 3 invalide. Spec :
 docs/spec-F1-programme-fumee.md ; mode d'emploi : docs/operations.md, « Fumée automatique ».
+--minuterie (F2, 28/11) : la fumée de nuit de didier-fumee.service, sur origin/main seulement.
 « Et dodo » (extinction) reste dans fumee.sh : ce programme n'éteint JAMAIS le PC.
 """
 import argparse
@@ -17,7 +18,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from . import banc, plan as plans, rapport
+from . import banc, minuterie, plan as plans, rapport
 from .banc import Refus, Systeme
 from .epreuve import Contexte, derouler
 from .gardiens import RTF_MIN
@@ -48,6 +49,9 @@ def options(argv):
     o = p.parse_args(argv)
     if o.minuterie and o.forcer_verrou:
         p.error("--forcer-verrou ne vaut que pour une fumée lancée à la main")
+    # « due ? » compare à origin/main (F2) : une minuterie sur une autre révision n'aurait pas de sens.
+    if o.minuterie and (o.rev not in ("origin/main", "main") or o.epreuves or o.famille or o.reprendre):
+        p.error("--minuterie fume tout le plan sur origin/main, sans --rev, --epreuves, --famille ni --reprendre")
     return o
 
 
@@ -84,16 +88,29 @@ def main(argv=None, sy=None) -> int:
         return 0 if o.minuterie else _refus(etat, refus)
     hors_ligne = o.hors_ligne or not sy.joignable("github.com")
     raison = "lancée à la main" + (" (hors ligne)" if hors_ligne else "")
+    rappel = None   # (depuis, raison) si la fumée due depuis plus de 2 jours doit être rappelée
     if o.minuterie:
-        rc, ligne = sy.sortie(["python3", str(ICI / "fumee_page.py"), "due", "--sortie", str(sortie), "--depot", str(depot)])
-        if rc != 0:
+        # F2 (28/11) : « due ? » sur origin/main À JOUR, la révision que la minuterie teste ; avant, elle
+        # lisait la branche main locale du checkout de David, jamais mise à jour hors de main.
+        if not hors_ligne:
+            sy.sortie(["git", "-C", str(depot), "fetch", "-q", "origin"])
+        rc, ligne = sy.sortie(["python3", str(ICI / "fumee_page.py"), "due", "--sortie", str(sortie),
+                               "--depot", str(depot), "--ref", "origin/main"])
+        etat_due, raison_due, depuis, rappel_du = (ligne.rstrip("\n").split("\t") + [""] * 4)[:4]
+        if rc != 0:   # pas due (1), bloquée (1, rouge confirmé sur ce code : rien, sauf le rappel), erreur
+            os.close(verrou)
+            if rc == 1 and etat_due == "bloquee" and rappel_du == "oui":
+                minuterie.rappeler(sy, etat, banc.journal, depuis, raison_due, bloquee=True)
             return 0 if rc == 1 else _refus(etat, Refus("décision « due ? » en erreur : " + ligne.strip()))
-        raison = "due : " + ligne.split("\t")[1]
+        raison = "due : " + raison_due
+        rappel = (depuis, raison_due) if rappel_du == "oui" else None
     tmp, contenu_verrou, profil, f = Path(tempfile.mkdtemp(prefix="didier-fumee.")), None, None, None
     try:
         charge = float(Path("/proc/loadavg").read_text().split()[0])
         if o.minuterie and charge > float(env.get("FUMEE_CHARGE_MAX", (os.cpu_count() or 1) * 0.5)):
             raise Refus("charge trop haute ({})".format(charge))
+        if o.minuterie and minuterie.plage_en_cours(env):
+            raise Refus("plage sans commit ({})".format(minuterie.plage_en_cours(env)))
         notes = []
         contenu_verrou = banc.verrou_sim(occupee, o.forcer_verrou, notes)
         banc.conteneurs_libres(sy)
@@ -165,10 +182,15 @@ def main(argv=None, sy=None) -> int:
                 else "page non commitée (FUMEE_COMMIT ou FUMEE_SORTIE)")
         banc.journal(etat, "fin fumée {} : {}, page {}, {}".format(ident, res["verdict"], res["page"], quoi))
         print("[fumée] {} — page {}/{}, brut {} ; {}".format(res["verdict"], sortie, res["page"], jdir, quoi))
+        if o.minuterie:
+            minuterie.notifier(sy, "Didier : fumée {}".format(res["verdict"]),
+                               "Page docs/fumee/{} (sha {})".format(res["page"], res["sha"]))
         return CODES[res["verdict"]]
     except Refus as refus:
         if o.minuterie:
             banc.journal(etat, "reporté : {}".format(refus))
+            if rappel:
+                minuterie.rappeler(sy, etat, banc.journal, rappel[0], str(refus), bloquee=False)
             return 0
         return _refus(etat, refus)
     finally:
