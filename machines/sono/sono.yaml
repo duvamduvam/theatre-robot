@@ -1,0 +1,10 @@
+# Câblage de CETTE machine (geste G3, spec L3 décision 14), lu par sono_core.reglages ; la sim
+# lit ce même fichier (le pilote sim ignore adresse et canal) : on essaie en sim la
+# configuration qui partira sur le Pi. Les audios ne sont PAS ici : le manifeste déployé
+# (data/json/audios-prives.json, copié par Ansible, `audios_prives: true`) dit les chemins valides.
+audio:
+  audios_dir: /home/ros2_ws/src/sono/medias/audios
+  manifeste: /home/ros2_ws/src/sono/medias/audios-prives.json
+relais:
+  pcf8574_adresse: 0x20
+  cut_voice: {canal: 0, tenue_ms: 500, actif: haut}   # repos = voix passante

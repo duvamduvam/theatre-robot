@@ -1,0 +1,8 @@
+# Paquets apt de l'image (lot L3b, geste G8).
+python3-pip
+# Lecteurs du pilote matériel (spec L3 décision 15 ; essai sound_play du 28/11 non retenu).
+alsa-utils
+mpg123
+# Diagnostic du bus du PCF8574 (i2cdetect -y 1).
+i2c-tools
+tzdata

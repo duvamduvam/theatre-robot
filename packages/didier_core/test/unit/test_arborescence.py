@@ -860,7 +860,7 @@ SIM_ROBOT = ["corps_sur.yaml", "entree.sh"]
 BANC_VISION = ["asound-pc.conf", "audio_banc.py", "audio_veille.py"]   # + veille de l'onglet Audio (22/11)
 # Hôte de l'inventaire -> machine (dossier machines/<machine>/).
 HOTES_MACHINES = {"r": "robot", "ai": "vision", "c": "telecommande",
-                  "gl": "gant-gauche", "gr": "gant-droit"}
+                  "gl": "gant-gauche", "gr": "gant-droit", "s": "sono"}
 # Variables de CONTENU (spec L1e-4, décision 5) : jamais dans hosts.
 VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_attendus",
                         "dossiers_montes", "secrets_hote", "telechargements_hote", "fichiers_etc",
@@ -1187,12 +1187,18 @@ CONTEXTES_DOCKERFILE = {
     "robot": sorted(HOTE_ROBOT_GRAVE + ["conf", "data"]),
     # Lot O1 (18/11) : + didier_perception (objets_node, lancé par vision.launch.py).
     "vision": ["conf", "dadou_utils_ros", "didier_perception", "didier_vision", "theatre_contrats", "theatre_interfaces"],
+    # Lot L3b (28/11) : la sono, 1re machine sans dadou_utils_ros (spec L3 décision 15).
+    "sono": ["conf", "sono_core", "theatre_contrats", "theatre_gabarit", "theatre_interfaces"],
 }
+# Copies en plus d'une par contexte : robot, data en deux (json/ + medias/) et conf en deux ; sono,
+# conf en deux (ses deux listes de dépendances d'abord, pour le cache apt/pip, puis le tout).
+COPIES_EN_PLUS = {"robot": 2, "vision": 0, "sono": 1}
 # Les compose qui construisent chaque Dockerfile ; « fichier#service » = le service d'un compose
 # à plusieurs services (L2b : la sim multi-conteneurs).
 COMPOSES_DOCKERFILE = {
     "robot": ["robot/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#robot"],
     "vision": ["vision/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#vision"],
+    "sono": ["sono/docker/arm/docker-compose-arm.yml"],
 }
 CHEMINS_RETIRES_L2 = [
     "src/robot/conf/docker/arm/Dockerfile-arm", "src/robot/conf/docker/arm/.dockerignore",
@@ -1217,9 +1223,11 @@ def test_un_dockerfile_par_machine_qui_ne_copie_que_des_contextes_nommes():
         assert sorted({l.split()[1].removeprefix("--from=") for l in copies}) == contextes, machine
         # Exactement une copie par contexte nommé ; robot : data en deux (json/ + medias/) et conf en
         # deux (ses deux listes de dépendances d'abord, pour le cache apt/pip — 16/11 — puis le tout).
-        assert len(copies) == len(contextes) + (2 if machine == "robot" else 0), machine
+        assert len(copies) == len(contextes) + COPIES_EN_PLUS[machine], machine
         if machine == "robot":
             assert copies[0] == "COPY --from=conf packages-docker.txt requirements.txt /home/ros2_ws/src/robot/conf/"
+        if machine == "sono":
+            assert copies[0] == "COPY --from=conf packages-docker.txt requirements.txt /home/ros2_ws/src/sono/conf/"
         # Le contexte nommé de chaque package = sa liste dans machine.yml.
         assert sorted(_machine(machine)["packages"] + ["conf"] + (["data"] if machine == "robot" else [])) == contextes
         for paquet in _machine(machine)["packages"]:
@@ -1339,3 +1347,40 @@ def test_docker_et_les_fichiers_docker_morts_sont_supprimes():
                  "sim/launch-sim-in-docker.sh", "sim/banc-vision/docker-compose-x86.yml"):
         assert not (MACHINES / mort).exists(), mort
     assert "| `docker/` |" not in (MONO / "README.md").read_text(encoding="utf-8")
+
+
+# --- L3b (28/11, spec L3 décisions 15, 22, 24) : la sono, 1re machine du gabarit -------------------
+def test_la_machine_sono_est_gravee():
+    sono = _machine("sono")
+    assert sono["packages"] == ["theatre_contrats", "theatre_interfaces", "theatre_gabarit", "sono_core"]
+    assert "dadou_utils_ros" not in sono["packages"]      # aucun appareil n'embarque la lib partagée
+    assert (sono["project_ros_dir"], sono["project_name"]) == ("sono", "sono")
+    assert sono["launch_cmd"] == "ros2 launch sono_core sono.launch.py"
+    assert sono["sentinelle_build"] == "src/sono_core/change"
+    assert sono["noeuds_attendus"] == ["/didier/sono"]
+    assert (sono["audios_prives"], sono["sha_deploye"], sono["dossiers_montes"]) == (True, True, ["medias"])
+    assert sono["fichiers_etc"] == [{"source": "{{ machines_dir }}/sono/rpi/asound.conf",
+                                     "dest": "/etc/asound.conf"}]
+    assert "donnees_dir" not in sono
+
+
+def test_l_hote_s_est_un_pi_de_didier_sans_adresse_avant_l3c():
+    hotes = _hosts()
+    assert hotes["sono"]["hosts"] == {"s": {"machine": "sono"}}
+    assert "sono" in hotes["didier_pi"]["children"]
+
+
+def test_le_compose_arm_de_la_sono_n_est_ni_privilegie_ni_publie():
+    service = _service(MACHINES / "sono/docker/arm/docker-compose-arm.yml")
+    assert "privileged" not in service and "/dev:/dev" not in service["volumes"]
+    assert service["devices"] == ["/dev/snd:/dev/snd", "/dev/i2c-1:/dev/i2c-1"]
+    assert service["image"] == "didier/sono-arm:local"      # jamais sur le Hub (spec L3 §8)
+    assert service["container_name"] == "dadou-sono-container"
+    assert "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}" in service["environment"]
+
+
+def test_le_script_de_la_sono_lance_le_launch_de_l_appareil():
+    script = (MACHINES / "sono/scripts/launch-ros-in-docker.sh").read_text(encoding="utf-8").splitlines()
+    assert 'if [ -f "$CHANGE_FILE" ] || [ ! -f /home/ros2_ws/install/setup.bash ]; then' in script
+    actives = [l for l in script if l.strip() and not l.lstrip().startswith("#")]
+    assert actives[-1] == 'exec ros2 launch sono_core sono.launch.py "$@"'

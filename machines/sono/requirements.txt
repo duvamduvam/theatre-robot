@@ -1,0 +1,7 @@
+# Dépendances pip de l'image (lot L3b, geste G8) : le relais du pilote matériel seulement.
+# PCF8574 : la même bibliothèque que le robot (machines/robot/requirements.txt, robot en 0x21).
+adafruit-circuitpython-pcf8574~=1.0.8
+# Blinka fournit `board` (I2C) ; épinglé comme le robot (Blinka 10.1.0 a exigé gpiod le 04/11).
+adafruit-blinka==10.1.0
+gpiod>=2.2.2,<3 ; platform_machine == "aarch64"
+RPi.GPIO~=0.7.1 ; platform_machine == "aarch64"

@@ -43,6 +43,10 @@ jobs:
           - suite: theatre_gabarit
             dir: packages/theatre_gabarit
             requirements: requirements-test.txt
+          # Lot L3b (28/11) : la sono, 1er appareil écrit avec le gabarit.
+          - suite: sono_core
+            dir: packages/sono_core
+            requirements: requirements-test.txt
           - suite: didier_vision
             dir: packages/didier_vision
             requirements: packages/didier_vision/requirements-test.txt
