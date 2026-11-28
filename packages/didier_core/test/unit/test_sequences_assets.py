@@ -32,7 +32,8 @@ MOTIFS_REFERENCES = ("référence l'expression", "référence la séquence lumi�
 
 def test_le_manifeste_des_audios_est_charge():
     # Sans manifeste, toute séquence à audio serait rouge : une absence se voit ici d'abord.
-    assert len(REFERENCES["audios_manifeste"]) >= 250
+    # Plancher (le nombre exact est gravé dans test_audios_prives.py) : 238 depuis le 29/11.
+    assert len(REFERENCES["audios_manifeste"]) >= 230
     assert REFERENCES["audios_verifiables"] is os.path.isdir(donnees.dossier_audios_prives())
 
 

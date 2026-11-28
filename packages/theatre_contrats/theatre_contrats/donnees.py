@@ -617,7 +617,8 @@ def duree_wav(chemin):
 
 def lister_audios(dossier):
     """Chemins relatifs (séparateur « / », comme les séquences les citent) des .mp3/.wav de
-    `dossier`, triés ; dossiers cachés compris (didier20/.attachments.*/ est cité)."""
+    `dossier`, triés ; dossiers cachés compris : un fichier caché déposé par erreur (la copie
+    Nextcloud didier20/.attachments.*/, retirée le 29/11) se voit au manifeste au lieu de passer."""
     resultat = []
     for racine, _, fichiers in os.walk(str(dossier)):
         for f in fichiers:

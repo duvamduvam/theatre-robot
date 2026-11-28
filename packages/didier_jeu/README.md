@@ -197,13 +197,16 @@ un choix, ou un « il continue … : » qui dit pourquoi il ne réagit pas.
 **Répertoire** : les séquences qui ont une clé `types`, **sauf** celles de `bugs/`
 et **sauf toute séquence à piste `wheels`** (A1 n'a pas de corps sûr). Les types
 `bonjour` donnent un « accueil » (réponse à une personne) ; `random` et `little
-move` donnent une expression spontanée (servie par l'ennui). Les déplacements
-sont dans `config/deplacements.yaml` ; `reculer` en est absent, car le régisseur
-refuse tout `avancer` négatif. Deux séquences du même nom dont l'une est jouable
-sont refusées au chargement ; des homonymes sans emploi sont seulement listés.
+move` donnent une expression spontanée (servie par l'ennui). Depuis le 29/11 (audios de
+`random/` retirés, avec leurs 8 séquences), aucune séquence `bonjour` n'est jouable : le pool
+« accueil » est absent et le sélecteur ne propose plus d'accueil (regarder et approcher
+restent). Les déplacements sont dans `config/deplacements.yaml` ; `reculer` en est
+absent, car le régisseur refuse tout `avancer` négatif. Deux séquences du même nom dont
+l'une est jouable sont refusées au chargement ; des homonymes sans emploi sont seulement
+listés.
 
 **Journal** : les phrases sont écrites pour David (`phrases.py`), par exemple
-« il s'ennuie (0,40) → une expression spontanée « aurore » ». Pulsions et offres
+« il s'ennuie (0,40) → une expression spontanée « little-neck » ». Pulsions et offres
 sont photographiées à l'instant du choix. Une ligne sans `pourquoi` n'est jamais
 perdue : elle part avec « (absent — bug) » et un compteur.
 

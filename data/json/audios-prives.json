@@ -15,11 +15,6 @@
    "sha256": "d6d5a5b1c0607f50eaac553c85fa814654f7048770bcccd3c5e98e15359a9734",
    "taille": 165860
   },
-  "didier20/.attachments.372811/c-est-gagne.mp3": {
-   "duree_s": null,
-   "sha256": "28ad1030fbb0551ae3d58adc63ee5dc4d33931f839c5e48a521409ca0e36d2e4",
-   "taille": 156360
-  },
   "didier20/Je-sens-plus-rien.mp3": {
    "duree_s": null,
    "sha256": "ac86388c5ada3f6f2ec95f8626be0ffd9fc18bd84a8590d4f6d19b2bef3af097",
@@ -369,11 +364,6 @@
    "duree_s": null,
    "sha256": "0b563ebac1afc4972fa4278bd4c8b2bca7d55779ecd17a407e8d5595454d09fb",
    "taille": 218935
-  },
-  "effects/applause.wav": {
-   "duree_s": 6.8,
-   "sha256": "715d16655a950f9ac685856e969c033c244f8a79012fa962d4c59f421259f5ee",
-   "taille": 1199526
   },
   "effects/applause2.mp3": {
    "duree_s": null,
@@ -965,11 +955,6 @@
    "sha256": "518f084d524eae9af61691ff5fddc7c3b7025d00546572154dd75b9653c7ce5c",
    "taille": 73998
   },
-  "eternel-short/voice_0435__2023-12-01_183029_.mp3": {
-   "duree_s": null,
-   "sha256": "28f7da8bde922e03d6b3ded3237d3ce1ef0cb11a6dcd793082cb5c64e6544582",
-   "taille": 83362
-  },
   "eternel-short/vous-aller-servir-les-robots.mp3": {
    "duree_s": null,
    "sha256": "7c79470c9194de9725573bf801316c6b117f81529a2ff0cac5069ead1e2330e1",
@@ -1099,86 +1084,6 @@
    "duree_s": null,
    "sha256": "1c4c3b0f37304baa69c95e16634eb4108c75fb331c5c30a9e0a932e72d241788",
    "taille": 103694
-  },
-  "random/aurore.mp3": {
-   "duree_s": null,
-   "sha256": "5bc81ab1fae89a4c9fbf2da9accb07bfccddaded052f47844846b96f1ad8b0e6",
-   "taille": 70719
-  },
-  "random/bon-attend.mp3": {
-   "duree_s": null,
-   "sha256": "a0ade33298f00af491fdb52bc1f76253ae9d879c99798d993b6350b19491192c",
-   "taille": 82178
-  },
-  "random/c-est-qui-le-con.mp3": {
-   "duree_s": null,
-   "sha256": "932223a8daf18bc64a5e602c92149851e59f417cb92694c2a4950808f6b1acd9",
-   "taille": 60388
-  },
-  "random/kekette-bionic.mp3": {
-   "duree_s": null,
-   "sha256": "a105e85d546ced10f4239feac41c5aa4cc2141abc3a2758da394bbd6e77f5a20",
-   "taille": 68647
-  },
-  "random/ma-petite-kekette.mp3": {
-   "duree_s": null,
-   "sha256": "7c974e42f79454b2b223f27f1eaa695196ea2fb7f840acb15ad72d37a6349c49",
-   "taille": 134319
-  },
-  "random/michel-sardou.mp3": {
-   "duree_s": null,
-   "sha256": "42363ba2f7ebf1ac92dfb87155a01b93f977e6100568b1a58c6b55e30c8112c6",
-   "taille": 89920
-  },
-  "random/pour-votre-securite.mp3": {
-   "duree_s": null,
-   "sha256": "c478abb0fe7be2277f939835eea1cb3fa2941e7d8f8709532d75c2dfd3fb695f",
-   "taille": 86986
-  },
-  "random/qd-on-voit-ce-qu-on-voit.mp3": {
-   "duree_s": null,
-   "sha256": "bc837460949f9ffc45fdf7a57954954ddb1d79605aec87a24869097274094adc",
-   "taille": 87071
-  },
-  "random/quoi-ma-geule.mp3": {
-   "duree_s": null,
-   "sha256": "3ec9da5a4f0a0c1383fa372030797fa6352168ec6875c1492fd98074bb23c269",
-   "taille": 63381
-  },
-  "random/t-es-sur.mp3": {
-   "duree_s": null,
-   "sha256": "e3a689c35322279dc90e21f1780da6da186c1b7b248a0e9803103fa36b76bbe7",
-   "taille": 56497
-  },
-  "song/annie.mp3": {
-   "duree_s": null,
-   "sha256": "d17861478bfba050b991ea00c8d5cba6d3035b47c155c14dd6a102f8a97be855",
-   "taille": 4621302
-  },
-  "song/caca-kaki.mp3": {
-   "duree_s": null,
-   "sha256": "3ad2e46b488ce62744cbc693aa209e71ac55409f2a21ecc2ace7758a609d4c6a",
-   "taille": 7619395
-  },
-  "song/gig.wav": {
-   "duree_s": 156.81,
-   "sha256": "b4c3404e268595ee8c0d44493299fa572ecad531104e05dd3943d6a0a8ac916d",
-   "taille": 27661868
-  },
-  "song/great-balls.mp3": {
-   "duree_s": null,
-   "sha256": "c6168fff630de80cc32f3bb5eff7310d4ee9e56db3bf639cc4f411ade05231ad",
-   "taille": 2894842
-  },
-  "song/le-professionnel.mp3": {
-   "duree_s": null,
-   "sha256": "e5ed83b548a741f3827ee7e3a11c2e3d5e0e3e75615dfd3c3e2a1db1e56ea023",
-   "taille": 7484973
-  },
-  "song/tactique-du-gendarme.mp3": {
-   "duree_s": null,
-   "sha256": "1c457d4d81aea5454869450bae96fcc5774afa842131012fc8a9ffc23798731d",
-   "taille": 5001925
   },
   "speak/aie.wav": {
    "duree_s": 0.61,
