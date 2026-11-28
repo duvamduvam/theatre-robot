@@ -84,6 +84,14 @@ def test_1_exemples_de_la_spec_aux_guillemets_pres():
         "voir « banc ») a été refusé, tu n'as pas bougé : tu étais arrêté par David.")
 
 
+def test_1_geste_refuse_corps_indisponible():
+    """Refus du régisseur (28/11) : geste reçu pendant que route_driver, tué par une panne, n'est
+    pas encore rené — le code du chat_move_reply devient une raison en clair."""
+    refus = ce.Geste(AV_BANC, "refuse", "corps_indisponible", 0.0)
+    assert ce.etablir(faits(route_state="off", geste=refus)).phrase.endswith(
+        "Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : ton corps redémarrait.")
+
+
 def test_1_marche_geste_et_arret_sans_cause_connue():
     en_cours = ce.Geste(AV_BANC, "en_cours")
     e = ce.etablir(faits(geste_en_cours=True, geste=en_cours))

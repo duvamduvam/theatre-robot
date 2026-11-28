@@ -192,7 +192,8 @@ ROUTE_GOTO_RESULT_TOPIC = "route_goto_result"
 #  - source "director" : UNE réponse par geste arbitré (aller_voir, tour_de,
 #    tourner, avancer ; jamais go/stop), effect = celui du journal
 #    (accepted | unknown | no_position | no_tour | invalid | route_off_by_david |
-#    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance),
+#    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
+#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené),
 #    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
 #  - source "jeu" (sélecteur didier_jeu, jeu:=true) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
@@ -213,6 +214,9 @@ CHAT_MOVE_REPLY_TOPIC = "rehearsal/chat_move_reply"
 CHAT_MOVE_REPLY_ACCEPTED = "accepted"
 CHAT_MOVE_REPLY_DROPPED = "dropped"
 CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
+# Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
+# « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, geste_dabord).
+CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
 # les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).
 # « pas_ici » / « hors_atteinte » (lot O1, 18/11 ; remplacent « trop_loin » du 15/11) :

@@ -146,6 +146,11 @@ agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journali
   (`route_reenable_cancelled`). À la renaissance de route_driver (cause `boot`) et à
   chaque état reçu jusqu'au premier `on` ou `goto`, la vitesse tenue est republiée si
   elle diffère de celle du launch (`route_speed_retablie`).
+- **Corps indisponible** (suite du 28/11) : entre le kill de route_driver par une panne et
+  sa renaissance (cause `boot`), tout geste (aller voir, tourner, avancer, tour, se tourner
+  vers) est refusé `corps_indisponible`, journalisé et répondu au chat ; la relance après
+  kill et l'arrêt vocal restent tels quels (accepté, l'ordre partait dans le vide et
+  annulait la relance).
 
 `route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"`) :
 `boot` au démarrage, `cmd` à chaque extinction par commande, tout format.
