@@ -1275,9 +1275,15 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
     La boucle tourne en mode DEBUG d'asyncio : il lève RuntimeError sur toute
     opération non thread-safe venue d'un autre thread (ex. queue.put_nowait
     direct depuis le callback) -- sans lui, le réveil de la boucle par ses
-    minuteurs masquerait la faute."""
+    minuteurs masquerait la faute.
+    `_lumieres_loop` diffuse aussi ses aperçus (`lumieres`) à tous les clients pendant le
+    scénario : course sans rapport avec le flux, qui faisait rougir la suite complète. On
+    compare donc les seuls `feed` ; rien d'autre que ces deux types ne doit arriver."""
     noeud = _creer_noeud(pont, monkeypatch)
     _qos, callback = noeud.abonnements["chat_transcript"]
+
+    def feeds(client):
+        return [m for m in client.recus if m.get("type") == "feed"]
     clients = {"c1": _ClientFactice(), "c2": _ClientFactice()}
     total = 200
 
@@ -1302,7 +1308,7 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
         fil = threading.Thread(target=depuis_rclpy)
         fil.start()
         for _ in range(200):               # 2 s max
-            if all(len(c.recus) == total for c in clients.values()):
+            if all(len(feeds(c)) == total for c in clients.values()):
                 break
             await asyncio.sleep(0.01)
         fil.join()
@@ -1313,8 +1319,9 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
     asyncio.run(scenario(), debug=True)
     attendu = [build_feed("chat_transcript", {"role": "didier", "text": str(i), "t_ms": i})
                for i in range(total)]
-    assert clients["c1"].recus == attendu
-    assert clients["c2"].recus == attendu
+    for client in clients.values():
+        assert feeds(client) == attendu
+        assert {m.get("type") for m in client.recus} <= {"feed", "lumieres"}
 
 
 def test_flux_charge_non_json_transmise_brute(pont, monkeypatch):
