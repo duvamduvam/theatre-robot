@@ -6,7 +6,8 @@ sur rehearsal/cmd (autostart false par défaut), puis exécute la timeline :
   relay       -> ordre au relais (rehearsal/relay_cmd), révoqué à la fin ;
   pause       -> SIGSTOP du processus (liste blanche), SIGCONT à la fin ;
   kill        -> SIGTERM de route_driver (le launch le respawne), puis
-                 « route on » après reenable_delay_s si demandé ;
+                 « route on » après reenable_delay_s si demandé — jamais tant
+                 que la vitesse tenue est nulle (RELANCE SOUS ARRÊT, plus bas) ;
   speed       -> route_speed = value, puis la vitesse EN VIGUEUR à la fin
                  (dernière consigne externe, sinon paramètre `speed`, sinon
                  restore du scénario) ;
@@ -100,6 +101,20 @@ un « enter » hors séance (avant START, après la fin) est journalisé
 Bat à 5 Hz sur rehearsal/heartbeat : s'il meurt, les relais retombent seuls
 en passant (chien de garde côté relais, pas ici).
 
+RELANCE SOUS ARRÊT (relecture adverse du 28/11 : STOP de David, reboot, route_driver
+renaissait à la vitesse de son launch et la relance le rallumait — Didier roulait sous le
+verrou de David, sans GO) : la VITESSE TENUE (director.vitesse_tenue) vaut 0 sous un arrêt
+vocal, quelle que soit son origine, ou une lubie stop active ; sinon, sous une panne
+`speed`, le MIN de sa valeur et de la vitesse en vigueur ; sinon la vitesse en vigueur.
+Tant qu'elle est nulle, aucun « route on » ne part : la relance après kill reste armée sans
+expirer (journal `route_reenable_held`, une fois) et part à la levée de l'arrêt (le GO de
+David pour un arrêt de David) ; la salve vocale ne part pas et expire. Une manœuvre
+acceptée, la fin de séance ou un « on » venu d'ailleurs ANNULENT la relance
+(`route_reenable_cancelled`, by = la manœuvre | fin | route_on ; `route_reenable` n'est
+écrit que pour un « on » que nous avons envoyé). À la renaissance de route_driver (cause
+latchée « boot ») puis à chaque état reçu jusqu'au premier « on » ou « goto », la vitesse
+tenue est republiée si elle diffère de celle du launch (journal `route_speed_retablie`) :
+un STOP pressé pendant la mort de route_driver, ou un fader à 0,2, n'est pas perdu.
 SÉCURITÉ : ce node ne publie JAMAIS de Twist. Ses seuls effets sur le
 mouvement passent par le relais de cmd_vel_follow (sous la télécommande, au-
 dessus du deadman) et par route/route_speed (le cheminement). Il n'est jamais
@@ -136,13 +151,13 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_FORWARD_CMD,
                                        OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC, REHEARSAL_STATE_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
-                                       ROUTE_STATE_TOPIC, check_domain)
+                                       ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, ReenablePolicy, VoiceMove,
                                       cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
                                       decide_turn_to, fader_moved,
                                       garde_corps_sur_m, goto_order,
                                       messages, move_reply, objects_payload, poi_name_of,
-                                      route_cmd_kind, speed_factor, speed_in_effect)
+                                      route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
 from didier_rehearsal.route import RouteConfig, RouteError, load_route, load_tours, tours_path
@@ -247,6 +262,11 @@ class DirectorNode(Node):
         self._own_speed = deque(maxlen=16)
         self._external_speed = None
         self._speed_before_lubie = None
+        # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
+        # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
+        # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
+        # (ré-essai borné par les états de route_driver, _retablir_vitesse).
+        self._renaissance = False
         # Ordres de marche de Didier (lot I1) : arrêt vocal, anti-rebond et
         # salve de relance vivent dans la logique pure.
         self.voice = VoiceMove()
@@ -384,10 +404,22 @@ class DirectorNode(Node):
 
     def _on_route_state(self, msg: StringTime):
         state, now = msg.msg.strip().strip('"'), time.monotonic()
+        if self._renaissance and state in ROUTE_STATES:
+            # Chaque état depuis la renaissance (le « off » du boot, puis « on » d'une relance,
+            # d'une salve ou d'une Route ON de David, ou « goto » d'une manœuvre) : la vitesse
+            # tenue repart APRÈS lui — le 0 publié à la renaissance a pu se perdre pendant la
+            # découverte DDS. Fin du ré-essai au premier état où Didier peut rouler.
+            if state in ("on", "goto"):
+                self._renaissance = False
+            self._retablir_vitesse(state)
         confirmed = self.reenable.note_state(state, now)
         if confirmed:
-            # Journalisé SEULEMENT sur confirmation par l'état latché.
+            # Journalisé SEULEMENT sur confirmation par l'état latché d'un « on » que NOUS
+            # avons envoyé.
             self.log("route_reenable", {"after_kill": confirmed})
+        superseded = self.reenable.pop_superseded()
+        if superseded:
+            self.log("route_reenable_cancelled", {"after_kill": superseded, "by": "route_on"})
         if self.voice.note_state(state):
             # Relance VOCALE : même règle, confirmée par l'état latché seulement.
             self.log("voice_relaunch_confirmed", {})
@@ -428,6 +460,38 @@ class DirectorNode(Node):
         self.reenable.note_cause(cause)
         # Boot ou `off` par commande : la manœuvre n'est plus la nôtre (GotoPolicy).
         self.goto_policy.note_cause()
+        if cause == "boot":
+            # route_driver (re)né à la vitesse de son launch : un STOP pressé pendant sa mort
+            # est parti dans le vide. La vitesse tenue est rétablie tout de suite, et encore
+            # à chaque état reçu jusqu'au premier « on » / « goto » (_on_route_state).
+            self._renaissance = True
+            self._retablir_vitesse("boot")
+
+    def _vitesse_tenue(self) -> float | None:
+        """director.vitesse_tenue sur l'état du node (arrêt vocal, lubie stop, panne `speed`,
+        vitesse en vigueur)."""
+        fault = self.director.active_fault("speed")
+        return vitesse_tenue(arret_vocal=self.voice.hold_before is not None,
+                             lubie_stop=self._speed_before_lubie is not None,
+                             panne_speed=fault.params["value"] if fault is not None and fault.type == "speed" else None,
+                             en_vigueur=speed_in_effect(self._external_speed, self._initial_speed, None))
+
+    def _arret_tenu(self) -> bool:
+        """Vitesse tenue nulle : aucun « route on » ne part (relance après kill, salve vocale)."""
+        return self._vitesse_tenue() == 0
+
+    def _retablir_vitesse(self, quand: str) -> None:
+        """Republie la vitesse tenue si elle diffère de celle du launch, la seule que
+        connaisse un route_driver qui vient de naître (`quand` : « boot » ou l'état reçu). Journal
+        `route_speed_retablie`. Ne lève jamais (appelé depuis un callback)."""
+        try:
+            v = self._vitesse_tenue()
+            if v is None or v == self._initial_speed:
+                return
+            self._publish(ROUTE_SPEED_TOPIC, json.dumps(v))
+            self.log("route_speed_retablie", {"quand": quand, "speed": v})
+        except Exception as e:   # un callback qui lève tue le node : jamais ici
+            self.get_logger().error(f"rétablissement de route_speed : {e!r}")
 
     def _on_goto_result(self, msg: StringTime):
         """Contrat route_driver : JSON {name, result, reason, travelled} -> journal `goto_result`."""
@@ -780,6 +844,13 @@ class DirectorNode(Node):
         voice = self.voice.accept_goto(lubie_active=lubie_active, speed_in_effect=in_effect)
         if relaunching:
             self.log("voice_relaunch_cancelled", {"by": by})
+        # Relance après kill (retenue sous un arrêt, ou pas encore partie) : ANNULÉE comme la
+        # salve (relecture du 28/11, B2) — son « route on », parti au tick suivant une fois
+        # l'arrêt levé par l'acceptation, abandonnait la manœuvre et Didier partait sur la
+        # route. La reprise après la manœuvre passe par le « go » (GotoPolicy).
+        dropped = self.reenable.abort()
+        if dropped:
+            self.log("route_reenable_cancelled", {"after_kill": dropped, "by": by})
         if voice.effect == "close_lubie":
             # Comme « go » : sans arrêt vocal, la lubie rend la vitesse en vigueur ;
             # avec, elle ne rend rien et l'UNIQUE vitesse décidée part ci-dessous.
@@ -793,7 +864,7 @@ class DirectorNode(Node):
 
     def _voice_relaunch_step(self, now: float):
         """Salve de relance vocale : envoie « on » quand c'est dû, journalise l'expiration."""
-        send, expired = self.voice.relaunch_due(now)
+        send, expired = self.voice.relaunch_due(now, held=self._arret_tenu())
         if send:
             self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
             self.get_logger().info("relance vocale : « on » envoyé")
@@ -815,8 +886,9 @@ class DirectorNode(Node):
             self.pub_goto.publish(StringTime(msg=json.dumps(ROUTE_GOTO_CANCEL), time=0, anim=False))
         except Exception as e:   # l'abort doit aller au bout (pannes à révoquer)
             self.get_logger().error(f"route_goto cancel : {e!r}")
-        self._execute(self.director.abort(time.monotonic()))
+        # Relances vidées AVANT l'exécution : l'action « end » qui suit ne les retrouve pas.
         dropped = self.reenable.abort()
+        self._execute(self.director.abort(time.monotonic()))
         for proc in list(self._paused):
             self._resume(proc)
         self.log("scenario_abort", {"cmd": reason, "reenable_dropped": dropped})
@@ -838,7 +910,16 @@ class DirectorNode(Node):
         # Relance après kill : seulement quand route_driver est REVENU et ABONNÉ
         # à `route` (sinon le « on » partirait dans le vide, et le journal mentirait).
         ready = self.pub_route.get_subscription_count() > 0 and bool(find_pids("route_driver"))
-        send, expired = self.reenable.due(now, ready)
+        if self._arret_tenu():
+            # Relance sous arrêt (relecture adverse du 28/11) : route_driver renaît à la vitesse
+            # de son launch ; un « on » maintenant le ferait rouler sous l'arrêt (celui de David :
+            # sans son GO). Rien ne part ni n'expire ; la relance part à la levée de l'arrêt.
+            held = self.reenable.hold(now)
+            if held:
+                self.log("route_reenable_held", {"after_kill": held, "reason": "arret"})
+            send, expired = False, []
+        else:
+            send, expired = self.reenable.due(now, ready)
         if send:
             # Ré-envoyé chaque retry_s jusqu'à confirmation par route_state.
             self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
@@ -868,6 +949,11 @@ class DirectorNode(Node):
                 differe = self.goto_policy.oublier_go_differe()
                 if differe is not None:
                     self.log("go_differe_oublie", {"by": "fin", "origine": differe})
+                # Une relance après kill (retenue sous un arrêt) ne survit pas à la séance : le
+                # GO de David après la fin ne doit pas rallumer la route (relecture du 28/11).
+                dropped = self.reenable.abort()
+                if dropped:
+                    self.log("route_reenable_cancelled", {"after_kill": dropped, "by": "fin"})
                 self.log("scenario_end", {"status": self.director.status()})
                 self._publish_state()
                 continue

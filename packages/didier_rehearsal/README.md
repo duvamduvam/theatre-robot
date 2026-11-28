@@ -42,8 +42,9 @@ séance est la **source de vérité du débrief** (ce qui a été tiré, quand) 
 lire **après**, jamais pendant (étude §4.3).
 
 **Vérification V-R2** : `docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-faults.sh`
-(start, chien de garde en gelant le régisseur pendant un `zero`, reboot →
-respawn → `route on`, couverture du scénario au journal).
+(start, chien de garde en gelant le régisseur pendant un `zero`, STOP de David puis
+reboot → respawn → **aucun** `route on` et Didier immobile, GO de David → `route on` et
+Didier repart, couverture du scénario au journal).
 
 ## Lot R3 — « chantiers » : 20 bugs, 30 lubies (étude §13)
 
@@ -135,6 +136,16 @@ agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journali
   Le fader lève l'arrêt vocal sans rien publier. Abort / fin de séance le
   **gardent** (lot S1, M2 : avant, ils le levaient en silence et le `go` de David
   qui suivait ne rendait plus rien) et annulent une salve de relance.
+- **Relance sous arrêt** (relecture adverse du 28/11 : STOP de David, reboot, Didier
+  repartait à la vitesse du launch de route_driver, sans GO) : la vitesse tenue
+  (`director.vitesse_tenue`) vaut 0 sous tout arrêt vocal, quelle que soit son origine,
+  ou une lubie stop ; sous une panne `speed`, le min de sa valeur et du fader. Tant
+  qu'elle est nulle, ni la relance après kill ni la salve vocale n'envoient `on` ; la
+  relance reste armée sans expirer (`route_reenable_held`) et part à la levée de l'arrêt.
+  Une manœuvre acceptée, la fin de séance ou un `on` venu d'ailleurs l'annulent
+  (`route_reenable_cancelled`). À la renaissance de route_driver (cause `boot`) et à
+  chaque état reçu jusqu'au premier `on` ou `goto`, la vitesse tenue est republiée si
+  elle diffère de celle du launch (`route_speed_retablie`).
 
 `route_driver` publie `route_state_cause` (latché, JSON `"boot"` | `"cmd"`) :
 `boot` au démarrage, `cmd` à chaque extinction par commande, tout format.
