@@ -161,9 +161,11 @@ propre à la sono, ni dans le pont ni dans la page.
   listes : l'état de chaque appareil (`sono/etat`) entre dans `TOPICS_LECTURE`, les ordres de type
   `audio` dans `WHITELIST_SPECTACLE`, ceux de type `relais` dans `WHITELIST_TECHNIQUE`, et
   **le STOP publie `"stop"` sur chaque topic d'ordre du registre** (le STOP arrête tout son) :
-  `stop_appareils_commands`, APRÈS la liste d'avant L3a (contenus, séance), chaque envoi isolé et
-  journalisé, puis le Twist nul et l'ack — un appareil qui lève n'arrête jamais le STOP
-  (relecture adverse du 28/11). Un ordre du registre que le STOP écarte (type d'organe hors
+  `stop_appareils_commands`, que `stop_all_commands` (STOP général de la régie) range en dernier,
+  après les organes d'avant L3a ; le Twist nul part en tout premier (roues d'abord, décision de
+  David du 28/11), chaque envoi isolé et journalisé, puis l'ack, qui liste les envois ratés
+  (`rates`) — un envoi qui lève n'arrête jamais le STOP (relecture adverse du 28/11). Le gros STOP
+  du panneau « Jeu » (`scene_stop`) n'arrête pas les appareils. Un ordre du registre que `stop_all_commands` n'arrête pas (type d'organe hors
   `TYPES_ORGANES` ou topic hors whitelist : `ordres_hors_stop`) est journalisé en ERROR au
   démarrage du pont, jamais en silence. La boucle d'état garde l'appel au panneau (`try` + journal).
 - **Jugement** : `panneau_appareils.lignes(instantané)` (pur) — présence (« vue » < 5 s, « muette »,

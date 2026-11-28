@@ -247,7 +247,8 @@ async def main():
         await ws.send_json({"type": "stop_all"})
         r = await reponse(ws)
         t, _e = attendre(lambda e: audio(e) == "", 1.0, ts)
-        verdict(r == {"type": "ack", "topic": "stop_all"} and t is not None,
+        # PR #67 (28/11) : l'ack du STOP porte `rates`, les envois ratés (vide = tout est parti).
+        verdict(r == {"type": "ack", "topic": "stop_all", "rates": []} and t is not None,
                 "SO12 stop_all : %s, audio \"\" %s" % (r, "en %.2f s" % (t - ts) if t else "pas en 1 s"))
         hb.cancel()
         await ws.close()
