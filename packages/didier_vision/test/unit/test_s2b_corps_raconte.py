@@ -439,3 +439,100 @@ def test_objet_de_la_pause_rogne_casse_gardee():
         [['GESTE {"marche": "pause", "objet": "  Banc "}\n'], ['Oh. {"emotion": "surprise"}']],
         "Regarde le banc, là-bas.")
     assert publies == [{"cmd": "pause", "origine": "david", "objet": "Banc"}]
+
+
+# --- Un refus n'est dit qu'UNE fois (lot « réglages de parole », 28/11) -------------
+# Avant : le refus du JEU arrivait à la bouche par l'appel 2 (« Ton corps répond : … ») ET à
+# MoveTask, qui en faisait une continuation « n'a PAS eu lieu » servie au silence suivant —
+# Didier disait deux fois qu'il ne pouvait pas. L'appel 2 est désormais la seule source : le
+# refus qu'il a reçu ferme la tâche sans continuation. Un refus que l'appel 2 n'a PAS reçu
+# (verdict tardif du régisseur, corps muet au-delà de 0,5 s) reste dit par la continuation.
+
+from didier_vision.ai.move_task import CLOSE_FAILED_DIT, MoveTask
+
+REFUS_JEU = {"effect": "dropped", "reason": "arrete", "verrou": "console", "source": "jeu"}
+
+
+def _moteur_tache(brain, repondre, task):
+    """Moteur avec MoveTask ; `repondre(moteur, demande)` joue la réponse du corps dans l'ordre
+    de chat_node._on_move_reply : la bouche d'abord, MoveTask ensuite."""
+    moteur = None
+
+    def _on_move(demande):
+        repondre(lambda payload: (moteur.note_reponse_corps(payload),
+                                  task.on_reply(payload, time.monotonic())), demande)
+
+    moteur = ConversationEngine(
+        mic=_Muet(), vad=None, stt=None, brain=brain, tts=None, player=_Muet(),
+        publish=lambda msg: None, on_move=_on_move, stage=None, move_task=task)
+    return moteur
+
+
+def _tout_de_suite(livrer, demande):
+    livrer(dict(REFUS_JEU, demande=demande))          # avant même que le geste soit noté
+
+
+def _apres_10_ms(livrer, demande):
+    def _plus_tard():
+        time.sleep(0.01)
+        livrer(dict(REFUS_JEU, demande=demande))
+    threading.Thread(target=_plus_tard, daemon=True).start()
+
+
+@pytest.mark.parametrize("repondre", [_tout_de_suite, _apres_10_ms])
+def test_le_refus_du_jeu_dit_par_lappel_2_nest_pas_redit_par_la_tache(repondre):
+    task = MoveTask()
+    brain = _Brain([['GESTE {"avancer": 3}\n'], ['Je voudrais bien, mais tu m\'as arrêté. {"emotion": "sad"}']])
+    moteur = _moteur_tache(brain, repondre, task)
+    moteur._speak_reply("Avance un peu.", mute=True)
+    assert "arrêté par David" in brain.appels[1][1]       # l'appel 2 l'a reçu…
+    time.sleep(0.05)
+    assert task.pop_suite() is None                       # …et personne ne le redira
+    assert not task.is_open() and task.last_close == CLOSE_FAILED_DIT
+
+
+def test_le_refus_local_du_tableau_nest_pas_redit_par_la_tache():
+    from theatre_contrats import objets
+
+    task = MoveTask()
+    brain = _Brain([['GESTE {"faire_le_tour": "elephant"}\n'], ["Un éléphant ? Je n'en vois pas ici."]])
+    moteur = _moteur_tache(brain, lambda livrer, demande: None, task)
+    moteur.set_objets(objets.VIDE)
+    moteur._speak_reply("Fais le tour de l'éléphant.", mute=True)
+    assert "tu ne connais pas cet objet ici" in brain.appels[1][1]
+    assert task.pop_suite() is None
+    assert not task.is_open() and task.last_close == CLOSE_FAILED_DIT
+
+
+def test_un_refus_tardif_du_regisseur_reste_dit_par_la_tache():
+    """Le jeu accepte (l'appel 2 dit « tu t'y mets »), puis le RÉGISSEUR refuse : l'appel 2
+    ne l'a jamais su, la continuation est la seule à le dire — elle reste."""
+    task = MoveTask()
+    brain = _Brain([['GESTE {"avancer": 3}\n'], ['J\'avance ! {"emotion": "happy"}']])
+
+    def _accepte_puis_refuse(livrer, demande):
+        livrer({"demande": demande, "effect": "accepted", "reason": None, "source": "jeu"})
+
+    moteur = _moteur_tache(brain, _accepte_puis_refuse, task)
+    moteur._speak_reply("Avance un peu.", mute=True)
+    assert "il accepte" in brain.appels[1][1]
+    task.on_reply({"demande": {"cmd": "avancer", "metres": 3, "origine": "david"}, "effect": "no_pose",
+                   "reason": None, "name": None, "source": "director"}, time.monotonic())
+    suite = task.pop_suite()
+    assert suite is not None and suite.echec
+    assert suite.texte.startswith("Ton geste « avancer de 3 m » n'a PAS eu lieu : tu ne sais pas où tu es")
+
+
+def test_corps_muet_puis_refus_tardif_du_jeu_reste_dit_par_la_tache():
+    """Réponse du jeu APRÈS les 0,5 s de garde : l'appel 2 a dit « tu ne sais pas s'il a bougé »,
+    le refus arrive ensuite — c'est une information neuve, la continuation la dit."""
+    task = MoveTask()
+    brain = _Brain([['GESTE {"avancer": 3}\n'], ['Hmm. {"emotion": "neutral"}']])
+    moteur = _moteur_tache(brain, lambda livrer, demande: None, task)
+    moteur._speak_reply("Avance un peu.", mute=True)
+    assert "n'a pas répondu" in brain.appels[1][1]
+    payload = dict(REFUS_JEU, demande={"cmd": "avancer", "metres": 3, "origine": "david"})
+    moteur.note_reponse_corps(payload)
+    task.on_reply(payload, time.monotonic())
+    suite = task.pop_suite()
+    assert suite is not None and suite.echec

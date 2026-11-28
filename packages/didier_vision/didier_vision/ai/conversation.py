@@ -1095,14 +1095,15 @@ class ConversationEngine:
                 # refusé — la fin ÉCHOUÉE est dite en personnage.
                 logger.warning("Clé \"%s\" : %r non publié : %s (tableau des objets).", key, value,
                                refusal.get("reason") or refusal["effect"])
-                self._note_gesture(intent)
-                if self._move_task is not None:
-                    self._move_task.on_reply(refusal, time.monotonic())
                 # Lot S2b : ce refus EST la réponse du corps pour l'appel 2 (fumée du 28/11,
                 # « fais le tour de l'éléphant » : rien n'était publié, l'attente courait ses
                 # 0,5 s et la bouche apprenait « ton corps n'a pas répondu » au lieu de la
-                # vraie raison). Sans attente armée, sans effet.
+                # vraie raison). Sans attente armée, sans effet. AVANT MoveTask (28/11) : si
+                # l'appel 2 le dit, la tâche ne le redit pas (MoveTask.refus_deja_dit).
                 self.note_reponse_corps(refusal)
+                self._note_gesture(intent)
+                if self._move_task is not None:
+                    self._move_task.on_reply(refusal, time.monotonic())
                 return False
             if self._emit_start(intent, f"Clé \"{key}\" : {value!r}"):
                 self._note_gesture(intent)
@@ -1143,7 +1144,11 @@ class ConversationEngine:
         l'attendait (elle le réveille), False sinon (réponse hors attente : ignorée ici).
 
         On ne retient que la réponse du JEU (source « jeu », posée par S2a à TOUTE demande de
-        David) : le verdict du régisseur arrive plus tard et n'a pas à débloquer l'appel 2."""
+        David) : le verdict du régisseur arrive plus tard et n'a pas à débloquer l'appel 2.
+
+        Un refus retenu ici sera dit par l'appel 2 : MoveTask en est prévenu AVANT de le
+        recevoir (chat_node appelle cette méthode d'abord), pour ne pas le redire en
+        continuation (lot « réglages de parole », 28/11 : le refus était dit deux fois)."""
         if not isinstance(payload, dict):
             return False
         with self._corps_lock:
@@ -1152,7 +1157,9 @@ class ConversationEngine:
                 return False
             self._corps_reponse = payload
             attente.set()
-            return True
+        if self._move_task is not None and payload.get("effect") != "accepted":
+            self._move_task.refus_deja_dit(payload, time.monotonic())
+        return True
 
     def _armer_attente_corps(self) -> threading.Event:
         """Pose l'emplacement d'attente AVANT de publier la demande (sinon une réponse très

@@ -7,7 +7,7 @@ fonction testée)."""
 import pytest
 
 from didier_vision.ai import move_task as move_task_module
-from didier_vision.ai.move_task import MoveTask
+from didier_vision.ai.move_task import CLOSE_FAILED_DIT, EARLY_REPLY_S, MoveTask
 
 DEMANDE = "fais le tour de la place"
 T0 = 100.0
@@ -430,3 +430,42 @@ def test_geste_reussi_apres_un_echec_efface_l_echec():
     task.on_result({"name": "tourner 10", "result": "arrived", "reason": "arrived", "travelled": 0}, 2.0)
     assert task.pop_suite().echec is False
     assert task.close_without_gesture() == "fini"
+
+
+# --- Refus déjà dit par l'appel 2 (lot « réglages de parole », 28/11) -----------------
+
+_AV = {"cmd": "aller_voir", "objet": "banc", "origine": "david"}
+_REFUS = {"demande": _AV, "effect": "dropped", "reason": "arrete", "source": "jeu"}
+
+
+def _tache_en_vol():
+    t = MoveTask()
+    t.gesture_emitted("va voir le banc", False, 10.0, gesture=_AV)
+    return t
+
+
+def test_refus_deja_dit_ferme_sans_continuation():
+    t = _tache_en_vol()
+    t.refus_deja_dit(_REFUS, 10.1)
+    assert t.on_reply(_REFUS, 10.1) is None
+    assert t.pop_suite() is None and not t.is_open() and t.last_close == CLOSE_FAILED_DIT
+
+
+def test_refus_deja_dit_avant_la_notation_du_geste():
+    # Réponse précoce (le jeu répond avant que la bouche ait noté son geste).
+    t = MoveTask()
+    t.refus_deja_dit(_REFUS, 10.0)
+    assert t.on_reply(_REFUS, 10.0) is None
+    t.gesture_emitted("va voir le banc", False, 10.01, gesture=_AV)
+    assert t.pop_suite() is None and t.last_close == CLOSE_FAILED_DIT
+
+
+def test_refus_dit_pour_un_autre_geste_ou_perime_reste_une_continuation():
+    autre = dict(_REFUS, demande={"cmd": "avancer", "metres": 3, "origine": "david"})
+    for marque, instant in ((autre, 10.1), (_REFUS, 10.0 - EARLY_REPLY_S - 0.5)):
+        t = _tache_en_vol()
+        t.refus_deja_dit(marque, instant)
+        texte = t.on_reply(_REFUS, 10.1)
+        assert texte is not None and texte.startswith("Ton geste « aller voir banc » n'a PAS eu lieu : "
+                                                      "tu es arrêté jusqu'à ce qu'on te dise de repartir.")
+        assert t.pop_suite().echec
