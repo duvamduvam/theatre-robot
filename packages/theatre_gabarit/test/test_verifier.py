@@ -232,6 +232,7 @@ GESTES_ESSAI = [
     'G9 liste gravée : « "essai" » à ajouter à test_services_et_machines_a_noeuds_attendus_deduits de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_chemins_images_egaux_a_ceux_de_fumee_sh de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « essai » à ajouter à test_image_absente_hors_ligne_invalide_sans_aucun_build de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "log-essai" » à ajouter à test_journaux_et_recolte_deduits_du_compose de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs de ' + T + 'test_coeurs_reserves.py',
     'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_sim_repetable_en_ligne_de_commande de ' + T + 'test_coeurs_reserves.py',
     'G9 liste gravée : « didier-sim-essai » à ajouter à test_les_conteneurs_de_la_fumee_sont_ceux_du_compose de ' + T + 'test_fumee.py',

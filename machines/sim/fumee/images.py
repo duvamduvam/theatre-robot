@@ -4,20 +4,45 @@ build (surcouche compose écrite dans le dossier temporaire, le compose du dép�
 Fini « aucune fumée verte de référence, on reconstruit tout ».
 """
 import hashlib
+import os
 import re
 import shlex
 from pathlib import Path
 
-# Même liste que CHEMINS_IMAGES de fumee.sh (gravé par test), répartie par image : chaque image a
-# ses chemins, plus le compose qui les décrit toutes.
-PAR_IMAGE = {
-    "monde": ("machines/sim",),
-    "robot": ("machines/robot/docker", "machines/robot/packages-docker.txt", "machines/robot/requirements.txt"),
-    "vision": ("machines/vision/docker", "machines/vision/packages-docker.txt", "machines/vision/requirements.txt"),
-    "telecommande": ("legacy/dadou_control_ros/conf",),
-    # L3b (28/11) : la sono, le 5e service (le Dockerfile de son Pi et ses deux listes).
-    "sono": ("machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt"),
-}
+from .banc import COMPOSE, lire_compose
+
+# Les listes de dépendances du contexte `conf`, copiées AVANT tout par le Dockerfile d'une machine
+# (machines/README.md § Les images Docker) : elles changent l'image, le reste de conf est monté.
+LISTES_CONF = ("packages-docker.txt", "requirements.txt")
+RACINE = COMPOSE.parents[2]
+
+
+def images_du_compose(chemin=COMPOSE, racine=RACINE):
+    """{service: chemins qui composent son image}, dans l'ordre du compose (bilan L3d, 28/11 : la
+    liste était écrite à la main ici, dans fumee.sh et dans les tests).
+
+    Par défaut : le contexte du build, et les deux listes de son contexte nommé `conf` s'il en a
+    un (le Dockerfile d'un Pi : robot, vision, sono, tout appareil). Un service dont l'image
+    dépend d'autre chose le dit dans le compose par `x-empreinte` (monde : tout machines/sim/ ;
+    télécommande : le Dockerfile legacy dans son conf/)."""
+    def relatif(c):   # chemin d'un build (relatif au compose) -> chemin relatif au dépôt
+        return os.path.relpath(os.path.normpath(Path(chemin).parent / c), racine)
+    images = {}
+    for nom, service in (lire_compose(chemin).get("services") or {}).items():
+        service = service or {}
+        if service.get("x-empreinte"):
+            images[nom] = tuple(service["x-empreinte"])
+            continue
+        build = service.get("build") or {}
+        conf = (build.get("additional_contexts") or {}).get("conf")
+        images[nom] = (relatif(build.get("context", ".")),) + tuple(
+            relatif(os.path.join(conf, f)) for f in (LISTES_CONF if conf else ()))
+    return images
+
+
+# Même liste que CHEMINS_IMAGES de fumee.sh (gravé par test ; fumee.sh, voué à disparaître en F3,
+# reste aligné à la main), répartie par image, plus le compose qui les décrit toutes.
+PAR_IMAGE = images_du_compose()
 COMMUN = ("machines/sim/docker-compose.yml",)
 CHEMINS_IMAGES = tuple(c for chemins in PAR_IMAGE.values() for c in chemins)
 ETIQUETTE = "didier.empreinte"

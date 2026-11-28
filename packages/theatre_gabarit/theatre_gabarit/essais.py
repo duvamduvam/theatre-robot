@@ -78,6 +78,7 @@ LISTES_A_ETENDRE = (
     ("G9", T + "test_fumee_programme.py", "test_services_et_machines_a_noeuds_attendus_deduits", '"{nom}"'),
     ("G9", T + "test_fumee_programme.py", "test_chemins_images_egaux_a_ceux_de_fumee_sh", '"machines/{nom}/docker"'),
     ("G9", T + "test_fumee_programme.py", "test_image_absente_hors_ligne_invalide_sans_aucun_build", " {nom}"),
+    ("G9", T + "test_fumee_programme.py", "test_journaux_et_recolte_deduits_du_compose", '"log-{nom}"'),
     ("G9", T + "test_coeurs_reserves.py", "test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs",
      '"didier-sim-{nom}"'),
     ("G9", T + "test_coeurs_reserves.py", "test_sim_repetable_en_ligne_de_commande", '"didier-sim-{nom}"'),

@@ -89,7 +89,9 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    `sono` (modèle) : le Dockerfile du Pi, domaine 43 littéral, `pilote:=sim` posé par l'entrée
    générée `machines/sim/<nom>/entree.sh` (complète), **`stop_signal: SIGINT`** (`ros2 launch` en
    PID 1 ignore SIGTERM : sans lui, `docker stop` tue à 10 s sans repos des pilotes), journaux
-   dans `$DIDIER_SIM_JOURNAUX/log-<nom>` ; puis les listes gravées dites par `test_gabarit.py`
+   dans `$DIDIER_SIM_JOURNAUX/log-<nom>`. Le programme de fumée prend seul, dans le compose, le
+   conteneur, l'image (contexte du build + listes de `conf`), le dossier de journaux (créé avant
+   `up`) et la récolte ; puis les listes gravées dites par `test_gabarit.py`
    (`test_compose_sim.py`, `test_fumee_programme.py`, `test_coeurs_reserves.py`, `test_fumee.py`)
    et `fumee.sh` (fumée de nuit jusqu'à F3, alignée à la main). L'appareil apparaît dans la tuile
    « Appareils ».
@@ -118,4 +120,4 @@ niveaux de diagnostic ; `verifier_appareil` rougit pour chacune des 11 causes (u
 dont `stop_signal` ARM et sim, montage du script, module non importé, liste gravée sans
 l'appareil ou introuvable, `fumee.sh`) ; l'appareil jetable `essai`, généré dans un dossier
 temporaire avec les fichiers des listes gravées en liens, a ses tests rouges pour les bonnes
-raisons, s'importe (fabriques à config), et sa liste de 61 gestes est gravée en entier.
+raisons, s'importe (fabriques à config), et sa liste de 62 gestes est gravée en entier.

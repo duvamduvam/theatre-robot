@@ -173,6 +173,71 @@ def test_services_du_compose_lecteur_stdlib(tmp_path):
     assert services_du_compose(compose) == ("b", "a")
 
 
+def test_lecteur_stdlib_du_compose_egal_a_pyyaml():
+    """Bilan L3d (28/11) : le programme lit TOUT dans le compose (services, images, journaux) avec
+    un lecteur stdlib ; sur le vrai fichier, il rend ce que rend PyYAML pour les clés lues."""
+    import yaml
+    from fumee.banc import COMPOSE, lire_compose
+    lu, ref = lire_compose()["services"], yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]
+    assert list(lu) == list(ref)
+    for nom in ref:
+        for cle in ("build", "volumes", "x-empreinte", "container_name", "image", "stop_signal", "network_mode",
+                    "pid"):
+            assert lu[nom].get(cle) == ref[nom].get(cle), (nom, cle)
+
+
+COMPOSE_PROJO = ("services:\n  monde:\n    x-empreinte:\n      - machines/sim\n    build:\n      context: ./monde\n"
+                 "    volumes:\n      - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log:/home/ros2_ws/log\n"
+                 "  robot:\n    volumes:\n      - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log:/home/ros2_ws/log\n"
+                 "  projo:\n    build:\n      context: ../projo/docker  # le Dockerfile du Pi\n"
+                 "      additional_contexts:\n        conf: ../projo\n        projo_core: ../../packages/projo_core\n"
+                 "    volumes:\n      - ../projo:/home/ros2_ws/src/projo/conf:ro\n"
+                 "      - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log-projo:/home/ros2_ws/log\n"
+                 # pas un journal : la cible n'est pas /home/ros2_ws/log elle-même
+                 "      - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log/captures:/home/ros2_ws/logs:ro\n"
+                 "  outil:\n    build:\n      context: ../outil\n")
+
+
+def test_images_deduites_du_compose(tmp_path):
+    """Bilan L3d : un appareil ajouté au compose a son image sans retouche du programme."""
+    assert images.PAR_IMAGE == {
+        "monde": ("machines/sim",),
+        "robot": ("machines/robot/docker", "machines/robot/packages-docker.txt", "machines/robot/requirements.txt"),
+        "vision": ("machines/vision/docker", "machines/vision/packages-docker.txt",
+                   "machines/vision/requirements.txt"),
+        "telecommande": ("legacy/dadou_control_ros/conf",),
+        "sono": ("machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt"),
+    }
+    c = tmp_path / "machines" / "sim" / "c.yml"   # les chemins du build sont relatifs au compose
+    c.parent.mkdir(parents=True)
+    c.write_text(COMPOSE_PROJO, encoding="utf-8")
+    assert images.images_du_compose(c, tmp_path) == {
+        "monde": ("machines/sim",), "robot": ("machines/sim",),
+        "projo": ("machines/projo/docker", "machines/projo/packages-docker.txt", "machines/projo/requirements.txt"),
+        "outil": ("machines/outil",)}
+
+
+def test_journaux_et_recolte_deduits_du_compose(tmp_path):
+    """Bilan L3d : les dossiers créés avant `up` et la récolte, lus sur les montages de log/."""
+    from fumee import sim
+    from fumee.banc import journaux_du_compose, journaux_par_service
+    assert sim.JOURNAUX == ("log", "log-vision", "log-telecommande", "log-sono")
+    assert sim.RECOLTE == (("monde", "ros2_ws-log"), ("vision", "vision-log"), ("telecommande", "telecommande-log"),
+                           ("sono", "sono-log"))
+    c = tmp_path / "c.yml"
+    c.write_text(COMPOSE_PROJO, encoding="utf-8")
+    assert journaux_par_service(c) == {"monde": "log", "robot": "log", "projo": "log-projo"}
+    assert journaux_du_compose(c) == ("log", "log-projo")
+    assert sim.recolte(journaux_par_service(c)) == (("monde", "ros2_ws-log"), ("projo", "projo-log"))
+    # Plus aucune liste écrite à la main hors de fumee.sh (aligné à la main jusqu'à F3, gravé ailleurs).
+    seance = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
+    assert "journaux_du_compose" in seance and "log-vision" not in seance
+    assert "log-vision" not in (SIM / "fumee" / "sim.py").read_text(encoding="utf-8")
+    assert fp.EPREUVES[:2] == [
+        ("image", "Images sim ×5 (reconstruites seulement si un Dockerfile/compose a changé)"),
+        ("demarrage", "Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus")]
+
+
 def test_plan_dans_l_ordre_de_fumee_sh_et_de_la_page():
     assert [e.id for e in PLAN] == IDS
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
@@ -575,6 +640,9 @@ def test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou(banc):
     ligne_h = json.loads((tmp_path / "pages" / "historique.jsonl").read_text().splitlines()[-1])
     assert list(ligne_h) == list(fp.CHAMPS_HISTORIQUE)
     assert ligne_h["epreuves"]["edition"] == "vert 13/13" and ligne_h["verdict"] == "vert"
+    # Bilan L3d : les dossiers de journaux du compose, créés avant `up` (sinon Docker les crée root).
+    assert sorted(p.name for p in (tmp_path / "sim").iterdir()) == ["log", "log-sono", "log-telecommande",
+                                                                     "log-vision"]
     assert ligne_h["essai"] is True                      # partielle : jamais la « dernière verte »
     assert fp.dernier_vert(fp.lire_resultats(tmp_path / "pages")) is None
     assert not (tmp_path / "sim-occupee").exists()      # notre « fumee HH:MM », retiré à la fin

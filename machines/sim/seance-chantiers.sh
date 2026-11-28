@@ -13,7 +13,10 @@ export HEADLESS=true WORLD=chantiers REHEARSAL=true FACE=true DATA_EDIT=true CHA
 # Journaux de la sim hors du dépôt et de Nextcloud (16/11) : même expression que le compose ;
 # créés par l'utilisateur (sinon Docker les crée root).
 export DIDIER_SIM_JOURNAUX="${DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"
-mkdir -p "$DIDIER_SIM_JOURNAUX"/log "$DIDIER_SIM_JOURNAUX"/log-vision "$DIDIER_SIM_JOURNAUX"/log-telecommande "$DIDIER_SIM_JOURNAUX"/log-sono
+# Les dossiers : ceux que monte le compose (fumee/banc.py, journaux_du_compose ; bilan L3d du
+# 28/11 — la liste était écrite ici, dans fumee.sh et dans le programme de fumée).
+journaux="$(python3 -c 'from fumee.banc import journaux_du_compose; print(*journaux_du_compose())')"
+for d in $journaux; do mkdir -p "$DIDIER_SIM_JOURNAUX/$d"; done
 
 # Veille audio du banc (22/11, onglet « Audio » de la page scène) : service HÔTE (PipeWire et
 # Bluetooth ne sont que sur le PC), lu par le pont web en local. Un seul exemplaire, PID noté.

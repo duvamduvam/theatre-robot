@@ -32,9 +32,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Les conteneurs de la sim multi-conteneurs (L2b), jamais poussés hors des cœurs réservés.
-CONTENEURS_SIM = ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande",
-                  "didier-sim-sono")   # L3b (28/11) : le 5e service
+# Les conteneurs de la sim multi-conteneurs (L2b), jamais poussés hors des cœurs réservés : ceux
+# du compose (fumee/banc.py, bilan L3d du 28/11 — la liste était écrite ici à la main).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fumee.banc import CONTENEURS as CONTENEURS_SIM  # noqa: E402
 
 
 # --- Logique pure (testée) ------------------------------------------------------------------

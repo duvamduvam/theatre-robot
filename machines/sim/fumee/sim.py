@@ -8,12 +8,27 @@ import shutil
 import tarfile
 from pathlib import Path
 
-from .banc import COMPOSE, CONTENEURS, services_du_compose
+from .banc import COMPOSE, CONTENEURS, journaux_du_compose, journaux_par_service, services_du_compose
 from .gardiens import ATTENTE_RTF_S, Arret
 
 # Lot L3b (28/11) : déduits du compose comme CONTENEURS (spec L3 décision 21) — colcon ×5 avec la sono.
 SERVICES = services_du_compose()
 MACHINES = COMPOSE.parents[1]
+# Bilan L3d (28/11) : les dossiers de journaux, et la récolte (le 1er service qui monte chaque
+# dossier ; monde garde son ancien nom d'archive), lus eux aussi dans le compose.
+JOURNAUX = journaux_du_compose()
+
+
+def recolte(par_service):
+    """((service, nom de l'archive), …) : un docker cp par dossier de journaux, depuis le 1er
+    service qui le monte (log/ : monde, partagé avec robot)."""
+    premiers = {}
+    for service, dossier in par_service.items():
+        premiers.setdefault(dossier, service)
+    return tuple((s, "ros2_ws-log" if d == "log" else s + "-log") for d, s in premiers.items())
+
+
+RECOLTE = recolte(journaux_par_service())
 
 
 def machines_a_noeuds(services=SERVICES, machines=MACHINES):
@@ -91,7 +106,7 @@ class Sim:
         self.vivante, self.cle, self.servie, self.sondee = True, ep.cle_sim, False, False  # à nous dès le `up`
         self.demarrages += 1
         journaux = Path(self.sy.env.get("DIDIER_SIM_JOURNAUX", Path.home() / "tmp/didier/sim"))
-        for d in ("log", "log-vision", "log-telecommande", "log-sono"):
+        for d in JOURNAUX:
             (journaux / d).mkdir(parents=True, exist_ok=True)
         rc, texte = self.compose("up", "-d", env={"ROBOT_NAME": "didier", "HEADLESS": "true", "WORLD": monde,
                                                    "DIDIER_SIM_JOURNAUX": str(journaux), "REHEARSAL": "true",
@@ -223,7 +238,7 @@ class Sim:
         d.mkdir(parents=True, exist_ok=True)
         for s in SERVICES:
             (d / (s + "-docker.log")).write_text(self.sy.sortie(["docker", "logs", dans(s)])[1], encoding="utf-8")
-        for s, cible in (("monde", "ros2_ws-log"), ("vision", "vision-log"), ("telecommande", "telecommande-log")):
+        for s, cible in RECOLTE:
             self.sy.sortie(["docker", "cp", dans(s) + ":/home/ros2_ws/log", str(d / cible)])
         self.sy.sortie(["docker", "exec", dans("monde"), "bash", "-c",
                         "mkdir -p /tmp/fumee-recolte && cp /tmp/validate-*.log /tmp/fumee-recolte/ 2>/dev/null"])
