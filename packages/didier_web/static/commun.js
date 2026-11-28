@@ -172,6 +172,11 @@ function majBadgeConnexion(connecte) {
 
 // --- Traitement des messages serveur -----------------------------------------
 
+// Envois ratés d'un ack de STOP (`rates`, liste de topics) ; [] pour tout autre ack.
+function envoisRates(msg) {
+  return Array.isArray(msg.rates) ? msg.rates : [];
+}
+
 function traiterMessageServeur(msg) {
   switch (msg.type) {
     case "hello":
@@ -180,13 +185,19 @@ function traiterMessageServeur(msg) {
     case "hb_ack":
       traiterHbAck(msg);
       break;
-    case "ack":
+    case "ack": {
       // Le flash arrive à l'ACK serveur, pas au clic : un bouton qui flashe
-      // vert = la commande est vraiment partie sur le topic ROS.
-      flash(state.attenteAck[msg.topic] || $("badge-ecriture"), true);
+      // vert = la commande est vraiment partie sur le topic ROS. Les STOP (28/11)
+      // disent leurs envois ratés : un seul raté, et le bouton flashe en échec.
+      const rates = envoisRates(msg);
+      if (rates.length > 0) {
+        logErreur("STOP incomplet, envois ratés : " + rates.join(", "));
+      }
+      flash(state.attenteAck[msg.topic] || $("badge-ecriture"), rates.length === 0);
       delete state.attenteAck[msg.topic];
       liaison.surReponse?.(msg);
       break;
+    }
     case "err":
       logErreur(msg.reason);
       flash(state.dernierBouton || $("badge-ecriture"), false);

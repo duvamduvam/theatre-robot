@@ -389,6 +389,8 @@ _PARSERS = {
     "drive": _parse_drive,
     "take_control": lambda msg: {"type": "take_control"},
     "stop_all": lambda msg: {"type": "stop_all"},
+    # 28/11 : gros STOP du panneau « Jeu » de la page scène (scene_stop_commands). Aucun champ.
+    "scene_stop": lambda msg: {"type": "scene_stop"},
     "ticket": _parse_ticket,
     "data_edit": _parse_data_edit,
     "valider_roues": _parse_valider_roues,
@@ -428,33 +430,34 @@ def parse_client_message(raw: str, whitelist=WHITELIST) -> dict:
     return parser(msg)
 
 
-# --- Bouton STOP (arrêt général, roues d'abord) -----------------------------
+# --- Boutons STOP (roues d'abord) ------------------------------------------
+# Deux boutons, deux listes, même règle : le pont publie le Twist nul (publish_drive_zero, hors
+# liste : ce n'est pas un StringTime) en TOUT PREMIER, puis la liste dans l'ordre, chaque envoi
+# isolé (un envoi qui lève est journalisé et n'empêche ni les suivants ni l'ack, qui dit les
+# envois ratés). Topics de répétition (route, jeu/console, rehearsal/cmd) seulement si elle est
+# activée : SIM-ONLY, absents de la whitelist sinon (pas de publisher, KeyError).
 
 def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
-    """Liste EXACTE (topic, valeur_python) publiée par le bouton STOP, dans cet ordre, APRÈS le
-    Twist nul que le pont envoie en tout premier (publish_drive_zero, hors de cette liste : ce
-    n'est pas un StringTime). Décision de David du 28/11 : « on stop tout mais on commence bien
-    par les roues ». Chaque envoi est isolé par le pont (un envoi qui lève n'empêche ni les
-    suivants ni l'ack). Ordre, par familles :
-      1. ce qui empêche les roues de REPARTIR. Répétition activée (SIM-ONLY, topics absents de
-         la whitelist sinon) : `route off` (route_driver met un zéro franc, abandonne la
-         manœuvre et refuse tout `route_goto` jusqu'au `on` de David ; la cause latchée `cmd`
-         interdit au régisseur toute relance vocale ou après kill), puis `jeu/console stop`
-         (verrou console de David, règle S1 R3, levé seulement par GO console : le sélecteur ne
-         relance pas). Puis, toujours, `animation=false` : seule commande publiable qui coupe
-         les pistes roues des séquences (cmd_vel_anim) ; le Twist nul web (priorité 50) ne
-         les masque que 0,5 s (délai du twist_mux) ;
+    """STOP général de la régie (`stop_all`, page `/`). Décision de David du 28/11 : « on stop
+    tout mais on commence bien par les roues ». Ordre, par familles :
+      1. ce qui empêche les roues de REPARTIR. Répétition activée : `route off` (route_driver
+         met un zéro franc, abandonne la manœuvre et refuse tout `route_goto` jusqu'au `on` de
+         David ; la cause latchée `cmd` interdit au régisseur toute relance vocale ou après
+         kill), `jeu/console stop` (verrou console de David, règle S1 R3, levé seulement par GO
+         console : le sélecteur ne relance pas), puis `rehearsal/cmd stop` (l'abort du
+         régisseur révoque ses pannes et vide la file de la panne `retard`, qui relâcherait
+         sinon des Twists après `route off`). Puis, toujours, `animation=false` : seule
+         commande publiable qui coupe les pistes roues des séquences (cmd_vel_anim) ; le Twist
+         nul web (priorité 50) ne les masque que 0,5 s (délai du twist_mux) ;
       2. le reste de l'arrêt général d'avant L3a (audio, visage, cou, yeux, bras) ;
-      3. les appareils du registre (stop_appareils_commands, lot L3a) ;
-      4. répétition activée : `rehearsal/cmd stop` en dernier (le régisseur révoque ses pannes,
-         SIGCONT compris) — pas nécessaire à l'immobilité, `route off` la tient déjà.
+      3. les appareils du registre (stop_appareils_commands, lot L3a).
     `whitelist` : celle du nœud (filtre des appareils) ; par défaut effective_whitelist().
     Le deadman reste derrière dans tous les cas."""
     if whitelist is None:
         whitelist = effective_whitelist(rehearsal_enabled)
     commands = []
     if rehearsal_enabled:
-        commands += [("route", "off"), ("jeu/console", {"cmd": "stop"})]
+        commands += [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
     commands += [
         ("animation", False),
         ("audio", "stop"),
@@ -466,8 +469,18 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
         ("right_arm", "stop"),
     ]
     commands += stop_appareils_commands(whitelist)
+    return commands
+
+
+def scene_stop_commands(rehearsal_enabled: bool = False) -> list:
+    """Gros STOP rouge du panneau « Jeu » de la page scène (`scene_stop`, 28/11) : celui que
+    David utilise. Roues d'abord, mais PAS un arrêt général : `animation=false` (coupe les
+    pistes roues des séquences), puis `jeu/console stop` (répétition activée : verrou S1 R3).
+    Ni `route off` ni le reste : la règle S1 validée par David en séance, « seul un GO console
+    le relance », doit continuer à faire repartir Didier."""
+    commands = [("animation", False)]
     if rehearsal_enabled:
-        commands.append(("rehearsal/cmd", "stop"))
+        commands.append(("jeu/console", {"cmd": "stop"}))
     return commands
 
 
@@ -548,8 +561,13 @@ def build_hb_ack(t) -> dict:
     return {"type": "hb_ack", "t": t}
 
 
-def build_ack(topic: str) -> dict:
-    return {"type": "ack", "topic": topic}
+def build_ack(topic: str, rates=None) -> dict:
+    """`rates` (boutons STOP seulement) : les topics dont l'envoi a levé, liste vide si tout est
+    parti. La page affiche un échec au lieu du flash vert dès qu'elle n'est pas vide."""
+    ack = {"type": "ack", "topic": topic}
+    if rates is not None:
+        ack["rates"] = list(rates)
+    return ack
 
 
 def build_err(reason: str) -> dict:

@@ -1027,11 +1027,18 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   jeu »), et sept boutons : va là
   (objet, ou dernière piste vue), joue avec lui, ignore, reviens, plus lent,
   STOP et GO (deux boutons distincts). La page envoie un battement (`presence`)
-  tant que l'onglet est visible et qu'elle a la main. Le **STOP** de la console (arrêt
-  général, roues d'abord : Twist nul, Route OFF, stop du sélecteur, `animation=false`, puis
-  les autres organes, les appareils et la séance ; détail dans `docs/interfaces.md`) arrête
-  aussi le sélecteur (stop de David). Un « go » dit à voix haute ne relance
-  jamais un stop posé à la console : seul GO le fait.
+  tant que l'onglet est visible et qu'elle a la main. **Deux boutons STOP, à ne pas
+  confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
+  `stop_all` et `scene_stop`) :
+  - le **gros STOP rouge du panneau « Jeu »** (page scène, `scene_stop`) : Twist nul,
+    `animation=false` (coupe les pistes roues des séquences), puis stop du sélecteur
+    (verrou console de David). Rien d'autre : la route reste ON, la séance continue, et
+    **GO** fait repartir Didier. Un « go » dit à voix haute ne relance jamais ce stop :
+    seul GO le fait ;
+  - le **STOP de la régie** (page `/`, `stop_all`) : arrêt GÉNÉRAL — Twist nul, Route OFF,
+    stop du sélecteur, fin de séance, `animation=false`, puis audio, visage, servos et
+    appareils. Pour repartir : Route ON, Séance → Démarrer, GO.
+  Si un envoi rate, le bouton flashe en échec et le journal d'erreurs nomme les topics.
 - **Reprise** : après un arrêt de sa part, Didier repart seul après **90 s de
   silence**, et toute parole entendue relance le compte. Jamais après un stop ni
   une Route OFF de David.
