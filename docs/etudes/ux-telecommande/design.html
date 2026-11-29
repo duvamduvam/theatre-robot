@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Télécommande de Didier — trois directions de design</title>
+<!--
+  Étude UX télécommande, étape « design » (29/11/2026). Un fichier, aucun réseau.
+  Trois directions graphiques montrées sur les QUATRE MÊMES écrans, pixel pour pixel sur l'écran réel
+  (LCD 3,5" 480 × 320). Seul l'habillage change : la structure est commune, héritée de l'ancienne
+  télécommande (liste à gauche, gros boutons tactiles à droite, onglets en haut).
+  Polices : Lato, Ubuntu Sans, Ubuntu Sans Mono (libres, à embarquer sur le Pi).
+  ?d=A|B|C n'affiche qu'une direction (captures).
+-->
+<style>
+  body { margin: 0; background: #17171a; color: #e8e8ec; font: 15px/1.45 "Ubuntu Sans", system-ui, sans-serif; }
+  header { padding: 18px 24px 4px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  header p { margin: 0; color: #a5a7b3; max-width: 1100px; }
+  section { padding: 14px 24px 8px; }
+  h2 { font-size: 1.05rem; margin: 0 0 2px; }
+  h2 small { font-weight: 400; color: #a5a7b3; }
+  .pitch { color: #a5a7b3; margin: 0 0 10px; max-width: 1100px; }
+  .rang { display: grid; grid-template-columns: repeat(4, 492px); gap: 14px; }
+  body.une .rang { grid-template-columns: repeat(2, 492px); }
+  figure { margin: 0; }
+  figcaption { font-size: .8rem; color: #a5a7b3; margin: 4px 2px 0; }
+  .bezel { padding: 6px; background: #000; border-radius: 6px; }
+
+  /* ═════════ L'écran : 480 × 320, structure commune ═════════ */
+  .scr { width: 480px; height: 320px; position: relative; overflow: hidden; display: grid;
+         grid-template-rows: 34px 1fr 50px; background: var(--fond); color: var(--texte); font-family: var(--police); }
+  .hd { display: flex; align-items: stretch; background: var(--hd-fond); border-bottom: var(--filet); font: var(--hd-police); }
+  .tab { display: flex; align-items: center; padding: 0 12px; color: var(--doux); letter-spacing: var(--espace); }
+  .tab.on { color: var(--tab-on-texte); background: var(--tab-on-fond); box-shadow: var(--tab-on-ombre); }
+  .hd .sp { flex: 1; }
+  .hd .fil { display: flex; align-items: center; color: var(--doux); font-weight: 500; letter-spacing: 0; padding-right: 8px; text-transform: none; }
+  .hd .lien { align-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--go); margin-right: 10px; box-shadow: var(--lien-ombre); }
+  .bd { position: relative; min-height: 0; }
+
+  /* Pied : l'état STOP / GO, toujours au même endroit (principe 11) */
+  .ft { display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: var(--filet); }
+  .ft .etat { font: var(--etat-police); letter-spacing: var(--espace); }
+  .ft .txt { flex: 1; font: var(--pied-police); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ft .qui { font: 500 13px "Ubuntu Sans Mono", monospace; opacity: .8; }
+  .ft.go { background: var(--go-fond); color: var(--go-texte); }
+  .ft.stop { background: var(--stop); color: #fff; }
+  .ft.attente { background: var(--attente-fond); color: var(--attente-texte); }
+  .ft.manuel { background: var(--manuel); color: #1a1200; }
+
+  /* JEU : le fil à gauche, les gros boutons tactiles à droite (structure de l'ancien écran P) */
+  .jeu { display: grid; grid-template-columns: 1fr 150px; height: 100%; }
+  .fil-liste { padding: 6px 8px 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+  .it { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; font: var(--ligne-police); color: var(--texte); white-space: nowrap; overflow: hidden; }
+  .it .n { font: 500 13px "Ubuntu Sans Mono", monospace; color: var(--doux); width: 22px; flex: none; }
+  .it.fait { color: var(--fait); } .it.fait .n { color: var(--fait); }
+  .it.cur { height: 76px; background: var(--cur-fond); color: var(--cur-texte); border: var(--cur-bord); border-radius: var(--rayon);
+            box-shadow: var(--cur-ombre); font: var(--cur-police); white-space: normal; line-height: 1.05; }
+  .it.cur .n { color: var(--cur-n); align-self: flex-start; margin-top: 10px; }
+  .acts { display: grid; grid-template-rows: 1fr 54px 54px; gap: 6px; padding: 6px 8px 6px 0; }
+  .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--rayon);
+         background: var(--btn-fond); color: var(--btn-texte); border: var(--btn-bord); font: var(--btn-police); letter-spacing: var(--espace); }
+  .btn small { font: 500 12px "Ubuntu Sans", sans-serif; letter-spacing: 0; opacity: .75; text-transform: none; margin-top: 2px; }
+  .btn.envoi { background: var(--action); color: var(--action-texte); border: var(--action-bord); box-shadow: var(--action-ombre); font: var(--envoi-police); }
+  .hb { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+  /* ORDRES : six tuiles, les mots de la page scène */
+  .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 8px; padding: 8px 10px; height: 100%; box-sizing: border-box; }
+  .tuile { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: var(--rayon);
+           background: var(--btn-fond); color: var(--btn-texte); border: var(--btn-bord); font: var(--tuile-police); line-height: 1.1; }
+  .tuile small { font: 500 12.5px "Ubuntu Sans", sans-serif; color: var(--doux); margin-top: 5px; }
+  .tuile.refus { opacity: .32; }
+  .tuile.cur { background: var(--cur-fond); color: var(--cur-texte); border: var(--cur-bord); box-shadow: var(--cur-ombre); }
+  .tuile.cur small { color: var(--cur-n); }
+
+  /* PRÊT : séance pas lancée */
+  .pret { display: grid; grid-template-columns: 190px 1fr; height: 100%; }
+  .coches { padding: 14px 6px 0 16px; font: var(--ligne-police); display: flex; flex-direction: column; gap: 9px; }
+  .coches span::before { content: "✔"; color: var(--go); display: inline-block; width: 26px; }
+  .coches span.ko::before { content: "✘"; color: var(--stop); }
+  .coches span.ko { color: var(--doux); }
+  .appel { margin: 12px 12px 12px 4px; border-radius: var(--rayon); border: var(--appel-bord); display: flex; flex-direction: column;
+           align-items: center; justify-content: center; text-align: center; gap: 4px; background: var(--appel-fond); }
+  .appel b { font: var(--appel-police); color: var(--go-vif); letter-spacing: var(--espace); line-height: 1; }
+  .appel span { font: var(--ligne-police); }
+  .appel small { font: 500 12.5px "Ubuntu Sans", sans-serif; color: var(--doux); }
+
+  /* CONDUITE : homme-mort tenu */
+  .conduite { display: grid; grid-template-columns: 1fr 170px; height: 100%; align-items: center; }
+  .axes { padding-left: 18px; }
+  .axes .l { font: 600 13px "Ubuntu Sans", sans-serif; color: var(--doux); letter-spacing: .08em; text-transform: uppercase; }
+  .axes .v { font: var(--chiffre-police); color: var(--texte); line-height: 1; margin-bottom: 10px; }
+  .axes .v i { font: 500 20px "Ubuntu Sans", sans-serif; color: var(--doux); font-style: normal; margin-left: 4px; }
+  .manche { width: 140px; height: 140px; border-radius: 50%; border: var(--manche-bord); position: relative; box-shadow: var(--manche-ombre);
+            background: var(--manche-fond); }
+  .manche::before, .manche::after { content: ""; position: absolute; background: var(--manche-croix); }
+  .manche::before { left: 50%; top: 10px; bottom: 10px; width: 1px; } .manche::after { top: 50%; left: 10px; right: 10px; height: 1px; }
+  .manche i { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--manuel); left: 39px; top: 25px; box-shadow: var(--point-ombre); }
+
+  /* ═════════ A — RÉGIE : pupitre de théâtre, noir chaud et ambre ═════════ */
+  .t-A { --police: "Ubuntu Sans", sans-serif; --fond: #0f0c0d; --texte: #f4ede2; --doux: #a3978d; --fait: #5d544f;
+    --filet: 1px solid #2e2526; --rayon: 4px; --espace: .06em;
+    --hd-fond: #171213; --hd-police: 800 14px "Ubuntu Sans", sans-serif; --tab-on-texte: #0f0c0d; --tab-on-fond: #fb8b24; --tab-on-ombre: none; --lien-ombre: none;
+    --go: #46d17f; --go-vif: #46d17f; --go-fond: #12301f; --go-texte: #8df0b4; --stop: #d81f26; --attente-fond: #2a2021; --attente-texte: #f4ede2; --manuel: #fb8b24;
+    --etat-police: 800 24px "Ubuntu Sans", sans-serif; --pied-police: 600 16px "Ubuntu Sans", sans-serif;
+    --ligne-police: 600 19px "Ubuntu Sans", sans-serif; --cur-police: 800 27px "Ubuntu Sans", sans-serif;
+    --cur-fond: linear-gradient(90deg, #3a0c15, #24090f); --cur-texte: #fff6e8; --cur-bord: none; --cur-ombre: inset 5px 0 0 #fb8b24; --cur-n: #fb8b24;
+    --btn-fond: #1c1617; --btn-texte: #f4ede2; --btn-bord: 1px solid #3a2f30; --btn-police: 800 21px "Ubuntu Sans", sans-serif;
+    --action: #fb8b24; --action-texte: #160c00; --action-bord: none; --action-ombre: none; --envoi-police: 800 25px "Ubuntu Sans", sans-serif;
+    --tuile-police: 800 22px "Ubuntu Sans", sans-serif; --appel-bord: 2px dashed #46d17f; --appel-fond: #111a14; --appel-police: 800 68px "Ubuntu Sans", sans-serif;
+    --chiffre-police: 800 54px "Ubuntu Sans Mono", monospace; --manche-bord: 2px solid #3a2f30; --manche-fond: #171213; --manche-croix: #3a2f30; --manche-ombre: none; --point-ombre: none; }
+  .t-A .tab, .t-A .btn, .t-A .ft .etat, .t-A .tuile { text-transform: uppercase; }
+  .t-A .hd .tab, .t-A .btn, .t-A .tuile, .t-A .ft .etat, .t-A .appel b { font-stretch: condensed; }
+
+  /* ═════════ B — AFFICHE : papier crème, encre, grand italique (l'héritage de l'ancienne) ═════════ */
+  .t-B { --police: "Lato", sans-serif; --fond: #f4ead7; --texte: #1b1014; --doux: #6f6157; --fait: #b3a591;
+    --filet: 3px solid #1b1014; --rayon: 0; --espace: 0;
+    --hd-fond: #f4ead7; --hd-police: italic 900 16px "Lato", sans-serif; --tab-on-texte: #f4ead7; --tab-on-fond: #1b1014; --tab-on-ombre: none; --lien-ombre: 0 0 0 2px #1b1014;
+    --go: #1f9a55; --go-vif: #157a41; --go-fond: #1f9a55; --go-texte: #fff; --stop: #c4121a; --attente-fond: #1b1014; --attente-texte: #f4ead7; --manuel: #fb8b24;
+    --etat-police: italic 900 27px "Lato", sans-serif; --pied-police: italic 700 17px "Lato", sans-serif;
+    --ligne-police: italic 700 20px "Lato", sans-serif; --cur-police: italic 900 29px "Lato", sans-serif;
+    --cur-fond: #0f4c5c; --cur-texte: #fff8ea; --cur-bord: none; --cur-ombre: 5px 5px 0 #1b1014; --cur-n: #fbc48e;
+    --btn-fond: #f4ead7; --btn-texte: #1b1014; --btn-bord: 3px solid #1b1014; --btn-police: italic 900 22px "Lato", sans-serif;
+    --action: #fb8b24; --action-texte: #1b1014; --action-bord: 3px solid #1b1014; --action-ombre: 5px 5px 0 #1b1014; --envoi-police: italic 900 29px "Lato", sans-serif;
+    --tuile-police: italic 900 23px "Lato", sans-serif; --appel-bord: 3px solid #1b1014; --appel-fond: #fff8ea; --appel-police: italic 900 72px "Lato", sans-serif;
+    --chiffre-police: italic 900 58px "Lato", sans-serif; --manche-bord: 3px solid #1b1014; --manche-fond: #fff8ea; --manche-croix: #cdbfa8; --manche-ombre: 5px 5px 0 #1b1014; --point-ombre: 0 0 0 3px #1b1014; }
+  .t-B .acts { padding-right: 13px; padding-bottom: 11px; } .t-B .fil-liste { padding-right: 14px; }
+  .t-B .tuiles { gap: 10px; padding: 9px 14px 13px 10px; }
+  .t-B .tuile { box-shadow: 4px 4px 0 #1b1014; }
+  .t-B .ft.manuel { color: #1b1014; }
+
+  /* ═════════ C — NÉON : le monde du visage LED, noir profond et traits lumineux ═════════ */
+  .t-C { --police: "Ubuntu Sans", sans-serif; --fond: #07070c; --texte: #eef0ff; --doux: #8d90ad; --fait: #4a4c63;
+    --filet: 1px solid #1d1e2e; --rayon: 14px; --espace: .04em;
+    --hd-fond: transparent; --hd-police: 700 14px "Ubuntu Sans", sans-serif; --tab-on-texte: #2de2e6; --tab-on-fond: transparent; --tab-on-ombre: inset 0 -3px 0 #2de2e6; --lien-ombre: 0 0 10px #3dff9a;
+    --go: #3dff9a; --go-vif: #3dff9a; --go-fond: #06140d; --go-texte: #3dff9a; --stop: #ff2d55; --attente-fond: #0d0e18; --attente-texte: #eef0ff; --manuel: #ffb020;
+    --etat-police: 800 24px "Ubuntu Sans", sans-serif; --pied-police: 600 16px "Ubuntu Sans", sans-serif;
+    --ligne-police: 500 19px "Ubuntu Sans", sans-serif; --cur-police: 700 26px "Ubuntu Sans", sans-serif;
+    --cur-fond: #130a18; --cur-texte: #fff; --cur-bord: 2px solid #ff3ea5; --cur-ombre: 0 0 14px rgba(255, 62, 165, .55), inset 0 0 18px rgba(255, 62, 165, .18); --cur-n: #ff7cc3;
+    --btn-fond: #0d0e18; --btn-texte: #eef0ff; --btn-bord: 1.5px solid #34365a; --btn-police: 700 20px "Ubuntu Sans", sans-serif;
+    --action: #2de2e6; --action-texte: #031416; --action-bord: none; --action-ombre: 0 0 18px rgba(45, 226, 230, .6); --envoi-police: 800 24px "Ubuntu Sans", sans-serif;
+    --tuile-police: 700 21px "Ubuntu Sans", sans-serif; --appel-bord: 2px solid #3dff9a; --appel-fond: #06140d; --appel-police: 800 68px "Ubuntu Sans", sans-serif;
+    --chiffre-police: 700 54px "Ubuntu Sans Mono", monospace; --manche-bord: 2px solid #34365a; --manche-fond: #0d0e18; --manche-croix: #24263f; --manche-ombre: 0 0 18px rgba(255, 176, 32, .25); --point-ombre: 0 0 16px #ffb020; }
+  /* la trame de points évoque la matrice LED du visage */
+  .t-C { background-image: radial-gradient(#15162a 1px, transparent 1.2px); background-size: 8px 8px; }
+  .t-C .ft.go { box-shadow: inset 0 2px 0 #3dff9a; text-shadow: 0 0 10px rgba(61, 255, 154, .6); }
+  .t-C .ft.stop { box-shadow: 0 0 22px rgba(255, 45, 85, .7); }
+  .t-C .appel { box-shadow: 0 0 18px rgba(61, 255, 154, .35), inset 0 0 22px rgba(61, 255, 154, .12); }
+  .t-C .appel b { text-shadow: 0 0 16px rgba(61, 255, 154, .7); }
+  .t-C .tab, .t-C .btn, .t-C .ft .etat { text-transform: uppercase; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Télécommande de Didier — trois directions de design</h1>
+  <p>Les quatre mêmes écrans, pixel pour pixel sur l'écran réel (3,5", 480 × 320). La structure est celle de l'ancienne télécommande :
+     la liste à gauche, les gros boutons tactiles à droite, les onglets en haut. En bas, toujours au même endroit, l'état STOP / GO.
+     Le rouge ne sert qu'à STOP.</p>
+</header>
+<div id="planches"></div>
+
+<script>
+"use strict";
+const DIRECTIONS = [
+  { id: "A", nom: "Régie", sous: "le pupitre de théâtre", pitch: "Noir chaud, ambre et capitales serrées, comme une console lumière. La réplique en cours porte un liseré ambre ; ENVOYER est le seul aplat de couleur. Sobre, lisible dans le noir d'une salle." },
+  { id: "B", nom: "Affiche", sous: "l'héritage de l'ancienne, en mieux tenu", pitch: "Papier crème, encre noire, grand italique gras et aplats orange et bleu pétrole : les couleurs et la lettre de l'ancienne télécommande, mises en page comme une affiche. Fond clair : le plus lisible en plein soleil." },
+  { id: "C", nom: "Néon", sous: "le monde du visage LED", pitch: "Noir profond, traits lumineux cyan, rose et vert sur une trame de points qui rappelle la matrice du visage. Le plus spectaculaire ; lisible la nuit, moins au soleil." },
+];
+const FIL = ["appel eternel", "demarrage eternel", "c'est quoi ce merdier", "pas gagné", "Vas y commence", "motivation court"];
+
+const tete = (on) => `<div class="hd">` + ["Jeu", "Ordres", "Réglages"].map((t) => `<span class="tab ${t === on ? "on" : ""}">${t}</span>`).join("") +
+  `<span class="sp"></span><span class="fil">eternel-short</span><span class="lien"></span></div>`;
+const pied = (cl, etat, txt, qui = "") => `<div class="ft ${cl}"><span class="etat">${etat}</span><span class="txt">${txt}</span><span class="qui">${qui}</span></div>`;
+
+const ECRANS = [
+  { titre: "Jeu — le fil des répliques, Didier en route", html: () => tete("Jeu") +
+    `<div class="bd"><div class="jeu"><div class="fil-liste">` +
+      `<div class="it fait"><span class="n">2</span>${FIL[1]}</div>` +
+      `<div class="it cur"><span class="n">3/8</span><span>${FIL[2]}</span></div>` +
+      [3, 4, 5].map((i) => `<div class="it"><span class="n">${i + 1}</span>${FIL[i]}</div>`).join("") +
+    `</div><div class="acts"><div class="btn envoi">Envoyer<small>ou SUIVANT au gant</small></div>` +
+      `<div class="btn">Coupe</div><div class="hb"><div class="btn">▲</div><div class="btn">▼</div></div></div></div></div>` +
+    pied("go", "GO", "en route · impro", "20:31") },
+  { titre: "Ordres — sous un STOP de David", html: () => tete("Ordres") +
+    `<div class="bd"><div class="tuiles">` +
+      `<div class="tuile refus">Va là<small>banc, grue, flaque…</small></div><div class="tuile refus">Joue avec lui</div><div class="tuile refus">Ignore</div>` +
+      `<div class="tuile cur">Reviens<small>partira au GO</small></div><div class="tuile refus">Plus lent</div><div class="tuile">★ Bug<small>marque l'instant</small></div>` +
+    `</div></div>` + pied("stop", "STOP", "arrêté par David · GO pour repartir", "20:32") },
+  { titre: "Avant de jouer — séance pas lancée", html: () => tete("Jeu") +
+    `<div class="bd"><div class="pret"><div class="coches"><span>robot</span><span>gant</span><span>corps sûr</span><span class="ko">séance</span></div>` +
+      `<div class="appel"><b>GO</b><span>lance la séance</span><small>bouton vert du boîtier</small></div></div></div>` +
+    pied("attente", "○", "séance pas lancée") },
+  { titre: "Conduite — homme-mort tenu", html: () => tete("Jeu") +
+    `<div class="bd"><div class="conduite"><div class="axes"><div class="l">avance</div><div class="v">+40<i>%</i></div>` +
+      `<div class="l">rotation</div><div class="v">−20<i>%</i></div></div><div class="manche"><i></i></div></div></div>` +
+    pied("manuel", "MANUEL", "relâcher = arrêt jusqu'à GO") },
+];
+
+const une = new URLSearchParams(location.search).get("d");
+if (une) document.body.classList.add("une");
+document.getElementById("planches").innerHTML = DIRECTIONS.filter((d) => !une || d.id === une).map((d) =>
+  `<section><h2>${d.id} — ${d.nom} <small>· ${d.sous}</small></h2><p class="pitch">${d.pitch}</p><div class="rang">` +
+  ECRANS.map((e) => `<figure><div class="bezel"><div class="scr t-${d.id}">${e.html()}</div></div><figcaption>${e.titre}</figcaption></figure>`).join("") +
+  `</div></section>`).join("");
+</script>
+</body>
+</html>

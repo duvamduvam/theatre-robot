@@ -173,6 +173,33 @@ se trouver sous le pouce en scène). B est la seule option où l'écran dit avan
 manque, et où les ordres de la rue sont à 2 appuis. Son coût est assumé : la télécommande ne
 commande plus chaque membre ; la page scène le fait.
 
+## 4 bis. Design : repartir de l'ancienne, trois directions (29/11)
+
+Retour de David sur les maquettes : « c'est moche, je ne retrouve pas mes écrans d'avant ; repars
+de ce qui existait, améliore le design ; il faut que ce soit classe ». Les maquettes du §4 avaient
+été dessinées sans regarder l'ancienne interface.
+
+**L'existant, capturé** : le vrai `SmallGui` lancé sous un écran virtuel 480 × 320
+([`ancien/capture.py`](ux-telecommande/ancien/capture.py)).
+
+![Les écrans de l'ancienne télécommande](ux-telecommande/ancien/planche.png)
+
+Ce qu'on en garde : la liste à gauche et les gros boutons tactiles à droite, les onglets en haut,
+le gras italique, les couleurs bordeaux, orange, bleu pétrole et violet. Ce qu'on corrige : l'écran
+K plante depuis le 07/11 (touches vidées), la liste et « down » sont rognés, rien ne dit l'état du
+robot, la barre P K C M prend un quart de l'écran sans montrer l'onglet courant, Shutdown et
+Reboot sont sans confirmation à côté des réglages, il reste des boutons « VIDE ».
+
+**Trois directions**, sur les quatre mêmes écrans ([`design.html`](ux-telecommande/design.html)) :
+A « Régie » (pupitre de théâtre, noir et ambre), B « Affiche » (crème, encre, italique gras et
+aplats : l'héritage de l'ancienne), C « Néon » (le monde du visage LED). Dans les trois, le rouge
+ne sert qu'à STOP et l'état STOP / GO est en pied d'écran. Recommandation : **B**, la seule à fond
+clair, donc la plus lisible en plein jour sur une dalle bon marché. Choix de David : à venir.
+
+![A — Régie](ux-telecommande/design-A.png)
+![B — Affiche](ux-telecommande/design-B.png)
+![C — Néon](ux-telecommande/design-C.png)
+
 ## 5. Le lien avec la page scène
 
 Le panneau « Télécommande » de la maquette montre trois choses, déjà prévues le 01/11 :
