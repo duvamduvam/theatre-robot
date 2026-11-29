@@ -4,6 +4,9 @@ Décision de David du 29/11 : une relecture adverse (Fable) de l'architecture **
 les 5 PR fusionnées, et avant le lot L5 (ménage). Maintenabilité et cohérence d'abord : chaque
 dette trouvée est classée et rangée dans un lot de `docs/chantiers.md`.
 
+Après la migration (L5) : analyse adverse externe par un modèle d'OpenAI (« Sol », demande de
+David du 29/11), en plus de la revue Fable.
+
 Vue vérifiée en continu (CI) : `tests/architecture/architecture.toml` — cliquet de taille et
 dépendances entre paquets.
 
