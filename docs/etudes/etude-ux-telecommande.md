@@ -1,7 +1,7 @@
 # Étude UX de la télécommande — étape 1 : usages, inventaire, trois options à cliquer
 
 *Écrite le 29/11/2026 (Fable). **Rien n'est acté** : cette étape se valide en séance, en cliquant
-[`ux-telecommande/maquettes.html`](ux-telecommande/maquettes.html) (un fichier, aucun réseau,
+[`ux-telecommande/maquette-regie.html`](ux-telecommande/maquette-regie.html) (un fichier, aucun réseau,
 double-clic). Elle précède la spec du lot L4 (télécommande neuve,
 [`etude-architecture-globale.md`](../etude-architecture-globale.md) §6).*
 
@@ -154,15 +154,7 @@ diffèrent que par **ce que l'écran montre quand on ne conduit pas**.
 | Contre | la rue et l'impro passent au second plan, derrière « retour » ; aucun contrôle avant de jouer | 6 tuiles, pas une de plus : le reste est sur la page scène | lent et fait pour être lu : inutilisable en jeu ; invite à piloter des membres à la main devant le public |
 | À coder en plus du socle | une liste | une grille, un écran PRÊT | une liste, un écran d'édition, la prise de main par élément |
 
-Captures (Chromium sans fenêtre, séance lancée, écran 480 × 320 pixel pour pixel ; refaites le
-29/11 avec les réponses de David : touche BUG, paire STOP / GO allumée, séance pas lancée au
-départ, arrêt jusqu'à GO après la conduite) :
-
-![Option A — le fil](ux-telecommande/option-A.png)
-
-![Option B — le poste de jeu](ux-telecommande/option-B.png)
-
-![Option C — le moniteur](ux-telecommande/option-C.png)
+Les maquettes de ces trois options, jugées ratées par David le 29/11, sont retirées : voir §4 bis.
 
 ### Recommandation
 
@@ -193,12 +185,22 @@ Reboot sont sans confirmation à côté des réglages, il reste des boutons « V
 **Trois directions**, sur les quatre mêmes écrans ([`design.html`](ux-telecommande/design.html)) :
 A « Régie » (pupitre de théâtre, noir et ambre), B « Affiche » (crème, encre, italique gras et
 aplats : l'héritage de l'ancienne), C « Néon » (le monde du visage LED). Dans les trois, le rouge
-ne sert qu'à STOP et l'état STOP / GO est en pied d'écran. Recommandation : **B**, la seule à fond
-clair, donc la plus lisible en plein jour sur une dalle bon marché. Choix de David : à venir.
+ne sert qu'à STOP et l'état STOP / GO est en pied d'écran. Je recommandais B (fond clair, plein
+jour). **David a choisi A, « Régie », le 29/11.**
 
 ![A — Régie](ux-telecommande/design-A.png)
 ![B — Affiche](ux-telecommande/design-B.png)
 ![C — Néon](ux-telecommande/design-C.png)
+
+**La maquette à cliquer, en « Régie »** : [`maquette-regie.html`](ux-telecommande/maquette-regie.html).
+Trois onglets : **Jeu** (le fil, comme l'ancien écran P : réplique en cours, Envoyer, Coupe, ▲ ▼),
+**Ordres** (six tuiles, « Va là » ouvre la liste des cibles), **Réglages** (fil, vitesse,
+luminosité, impro, atelier, extinction avec confirmation). C'est l'organisation B du §4 avec le
+fil de A en premier onglet. La touche ↩ passe à l'onglet suivant, ou revient d'un sous-écran.
+Points à juger sur le vrai écran : la lisibilité des gris en plein jour, la taille des cibles au
+doigt.
+
+![Les neuf écrans de la maquette Régie](ux-telecommande/regie-planche.png)
 
 ## 5. Le lien avec la page scène
 
@@ -243,7 +245,7 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 
 | # | Réponse |
 |---|---|
-| 1 | **Pas tranchée** : « la maquette est complètement ratée », elle n'est pas aux dimensions du vrai écran 3,5". À refaire aux vraies dimensions, puis à reposer. |
+| 1 | Les premières maquettes sont rejetées (mauvais écran, puis « moche, je ne retrouve pas mes écrans d'avant »). Après les trois directions du §4 bis : **design A « Régie »**, organisation en trois onglets Jeu / Ordres / Réglages. |
 | 2 | **Oui** : STOP et GO sur deux boutons dédiés du boîtier. |
 | 3 | **Oui**, avec une touche **BUG** en plus : elle marque l'instant dans le journal de la séance, pour retrouver un défaut après coup. Les autres touches, David verra plus tard. |
 | 4 | **Rien au gant pour l'instant** ; à revoir plus tard. |
@@ -251,6 +253,5 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. |
 | 7 | **Oui** : « séance pas lancée » est un état de la paire STOP / GO, et GO la lance. Plus de bouton Séance séparé. |
 
-Suite : les maquettes sont refaites à 480 × 320 (29/11), et la question 1 est reposée à David.
-Ensuite, puis dessiner au pixel les écrans retenus (écran du
+Suite : David essaie la maquette « Régie ». Ensuite, puis dessiner au pixel les écrans retenus (écran du
 gant, états d'erreur). Vient ensuite la spec de L4.
