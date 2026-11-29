@@ -5,6 +5,7 @@ Documentation vivante du mono-dépôt (arrivée de `legacy/dadou_robot_ros/docs/
 ## Par où commencer
 
 - [`chantiers.md`](chantiers.md) : **tableau de bord** — état, prochaine action et blocages de chaque chantier. Commencer ici.
+- [`tickets.md`](tickets.md) : **tout ce qui est ouvert** — dettes, retours de séance, défauts vus en route, chacun avec son lot. Le seul endroit.
 - [`architecture.md`](architecture.md) : le logiciel du robot, ses couches et son lien avec le contrôleur et les utilitaires.
 - [`interfaces.md`](interfaces.md) : topics ROS et configuration exposés/consommés par le robot.
 - [`operations.md`](operations.md) : commandes de test, déploiement, calibration, fumée, répétitions.
