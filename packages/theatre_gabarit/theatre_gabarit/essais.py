@@ -25,7 +25,7 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
 9. le nœud contient une règle : un `if` de noeud.py autre que SI_PERMIS_NOEUD ;
 10. le package n'importe pas les 4 modules de theatre_gabarit (règle d'émergence, spec L3
     décision 2 : rien dans la bibliothèque qu'un appareil n'utilise) ;
-11. l'appareil manque dans une liste GRAVÉE d'un test partagé ou de fumee.sh (LISTES_A_ETENDRE) :
+11. l'appareil manque dans une liste GRAVÉE d'un test partagé (LISTES_A_ETENDRE) :
     ces listes restent écrites en dur — elles rougissent si un appareil apparaît ou disparaît
     sans qu'on l'ait voulu —, mais chacune est désormais un geste dit ici.
 
@@ -56,8 +56,7 @@ SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précède
 T = "packages/didier_core/test/unit/"
 # (geste, fichier, cible, motif) : `cible` = la constante ou le test (Python) dont le texte doit
 # porter `motif` ({nom} = l'appareil, {NOM} en capitales ; pour un COMPTE gravé : {services} = les
-# services du compose de la sim, {apres_socle} = les épreuves du plan après image, demarrage et rtf,
-# {scripts} = celles qui ont un script) ;
+# services du compose de la sim, {apres_socle} = les épreuves du plan après image, demarrage et rtf) ;
 # cible None = le fichier entier (shell).
 # Relevé sur la sono le 28/11 (bilan L3d) ; une cible introuvable est elle-même un geste (table à
 # revoir), si bien qu'un test renommé ne fait pas taire la règle.
@@ -97,7 +96,7 @@ LISTES_A_ETENDRE = (
     ("G9", T + "test_fumee_programme.py", "test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier",
      '"didier-sim-{nom}"'),
     ("G9", T + "test_fumee_programme.py", "test_services_et_machines_a_noeuds_attendus_deduits", '"{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_chemins_images_egaux_a_ceux_de_fumee_sh", '"machines/{nom}/docker"'),
+    ("G9", T + "test_fumee_programme.py", "test_chemins_images_graves", '"machines/{nom}/docker"'),
     ("G9", T + "test_fumee_programme.py", "test_image_absente_hors_ligne_invalide_sans_aucun_build", " {nom}"),
     ("G9", T + "test_fumee_programme.py", "test_journaux_et_recolte_deduits_du_compose", '"log-{nom}"'),
     ("G9", T + "test_fumee_programme.py", "test_images_deduites_du_compose", '"machines/{nom}/docker"'),
@@ -109,22 +108,16 @@ LISTES_A_ETENDRE = (
      '"didier-sim-{nom}"'),
     ("G9", T + "test_coeurs_reserves.py", "test_sim_repetable_en_ligne_de_commande", '"didier-sim-{nom}"'),
     ("G9", T + "test_fumee.py", "test_les_conteneurs_de_la_fumee_sont_ceux_du_compose", "didier-sim-{nom}"),
-    # fumee.sh (fumée de nuit jusqu'à F3, spec F1) : ses listes restent alignées À LA MAIN.
-    ("G9", "machines/sim/fumee.sh", None, "didier-sim-{nom}"),
-    ("G9", "machines/sim/fumee.sh", None, '"$JOURNAUX_SIM"/log-{nom}'),
-    ("G9", "machines/sim/fumee.sh", None, "machines/{nom}/docker machines/{nom}/packages-docker.txt"),
-    ("G9", "machines/sim/fumee.sh", None, ', "{nom}"'),          # noeuds_attendus_vus (machines à nœuds)
     ("G10", T + "test_fumee_programme.py", "IDS", '"{nom}"'),
-    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh", '"{nom}": '),
-    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh",
-     "len(appels) == {scripts}"),
+    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_gravees", '"{nom}": '),
+    ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_gravees",
+     '("{nom}", "validate-{nom}.sh"'),
     ("G10", T + "test_fumee_programme.py", "test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides", " {nom},"),
     ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_sept_demarrages_de_sim", '"validate-{nom}.sh"'),
     ("G10", T + "test_fumee.py", "test_ordre_canonique_des_epreuves", '"{nom}"'),
     ("G10", T + "test_fumee.py", "test_completer_marque_non_lancees_les_suivantes", '("{nom}", "non_lance")'),
-    ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_compteurs", '{{"id": "{nom}"'),
+    ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_verifications", '{{"id": "{nom}"'),
     ("G10", T + "test_fumee.py", "test_ligne_historique_format_grave", '"{nom}": "non_lance"'),
-    ("G10", T + "test_fumee.py", "test_valeurs_attendues_gravees_en_tete_du_script", '"ATTENDU_{NOM}"'),
     ("G10", T + "test_fumee.py", "test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance",
      'page.count("non lancée") == {apres_socle}'),
     ("G10", T + "test_fumee.py", "test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification",
@@ -132,8 +125,6 @@ LISTES_A_ETENDRE = (
     ("G10", T + "test_compose_sim.py", "EPREUVES", '"validate-{nom}.sh"'),
     ("G10", T + "test_arborescence.py", "SIM_A_PLAT", '"validate-{nom}.sh"'),
     ("G10", "machines/sim/fumee_page.py", "EPREUVES", '("{nom}", "validate-{nom}.sh'),
-    ("G10", "machines/sim/fumee.sh", None, "ATTENDU_{NOM}="),
-    ("G10", "machines/sim/fumee.sh", None, "lancer_validation {nom} validate-{nom}.sh"),
 )
 
 
@@ -308,8 +299,7 @@ def _listes_gravees(racine: pathlib.Path, nom: str) -> list[str]:
         epreuves = tomllib.loads(_lire(racine / "machines" / "sim" / "fumee" / "plan.toml") or "").get("epreuve", [])
     except tomllib.TOMLDecodeError:
         epreuves = []
-    comptes = {"services": services, "apres_socle": len(epreuves) - len(SOCLE),
-               "scripts": sum(1 for e in epreuves if e.get("script"))}
+    comptes = {"services": services, "apres_socle": len(epreuves) - len(SOCLE)}
     for geste, fichier, cible, motif in LISTES_A_ETENDRE:
         attendu = motif.format(nom=nom, NOM=nom.upper(), **comptes)
         segment = _segment(_lire(racine / fichier) or "", cible)

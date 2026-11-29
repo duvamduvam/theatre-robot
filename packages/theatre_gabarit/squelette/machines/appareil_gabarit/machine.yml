@@ -13,6 +13,4 @@ launch_cmd: ros2 launch appareil_gabarit_core appareil_gabarit.launch.py
 sentinelle_build: src/appareil_gabarit_core/change
 noeuds_attendus:
   - /didier/appareil_gabarit
-# APPAREIL : dossiers_montes, fichiers_etc… (tableau de machines/README.md), ou effacer cette ligne.
-# (Audios privés et sha déployé pour un appareil : décision 23 de la spec L3, pas encore lue par
-# les rôles le 28/11 — reste de L3c.)
+# APPAREIL : sha_deploye, audios_prives, dossiers_montes, fichiers_etc… (tableau de machines/README.md), ou effacer cette ligne.

@@ -1,3 +1,7 @@
+> **ARCHIVE (29/11/2026).** Ancien CLAUDE.md, gardé pour l’historique. Ses règles vivantes sont
+> dans le `CLAUDE.md` de la racine, seul fichier de règles du dépôt ; le reste (états, commandes
+> d’époque) est périmé.
+
 # Didier — robot de théâtre (dadou_robot_ros)
 
 Code embarqué (Raspberry Pi 4, Docker, ROS 2 **Jazzy**) du robot de théâtre Didier (~50 kg).

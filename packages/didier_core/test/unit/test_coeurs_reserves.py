@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-# L1e-4c (11/11) : coeurs_reserves.py suit fumee.sh dans machines/sim/.
+# L1e-4c (11/11) : coeurs_reserves.py vit dans machines/sim/.
 SCRIPTS = pathlib.Path(__file__).resolve().parents[4] / "machines" / "sim"
 _spec = importlib.util.spec_from_file_location("coeurs_reserves", SCRIPTS / "coeurs_reserves.py")
 cr = importlib.util.module_from_spec(_spec)
@@ -163,18 +163,6 @@ def test_sim_repetable_en_ligne_de_commande(tmp_path, monkeypatch):
 def test_refuse_de_reserver_tous_les_cpu(tmp_path, faux_docker):
     n = os.cpu_count()
     assert cr.main(["reserver", "--coeurs", f"0-{n - 1}", "--etat", str(tmp_path / "e.json")]) == 2
-
-
-def test_fumee_rend_les_coeurs_dans_terminer():
-    """La libération doit être dans terminer() (trap EXIT) : une fumée rouge, reportée ou
-    interrompue rend quand même le PC à David."""
-    sh = (SCRIPTS / "fumee.sh").read_text(encoding="utf-8")
-    corps = sh[sh.index("\nterminer() {"):sh.index("\ntrap terminer EXIT")]
-    assert "liberer_coeurs" in corps
-    assert 'COEURS="${FUMEE_COEURS-8-15}"' in sh
-    # L'épinglage passe par demarrer_sim : chaque sim (chantiers puis A1) est épinglée.
-    demarrer = sh[sh.index("\ndemarrer_sim() {"):sh.index("\ncopier_captures() {")]
-    assert "epingler_sim" in demarrer
 
 
 @pytest.mark.skipif(len(os.sched_getaffinity(0)) < 4, reason="il faut au moins 4 CPU")

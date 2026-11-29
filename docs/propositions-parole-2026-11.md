@@ -54,5 +54,9 @@ régisseur LLM (S4) ; en attendant, une ligne de prompt.
 | **3b — insister, borné** | 3a, plus : « Sur un objet neuf, insiste pour donner du jeu : propose, relance, provoque, jusqu'à deux fois si David ne répond pas ; ensuite lâche-le. » | relances visibles sur le neuf, bornées pour ne pas recréer le banc de 3 min | « Ce banc… tu ne trouves pas qu'il nous regarde ? » … « Bon. Il nous regarde. Je dis ça, je dis rien. » |
 | **3c — mémoire donnée au prompt** | 3b, et la section « Ce qui t'entoure » marque les objets déjà commentés : « banc (tu en as déjà parlé) ». | le LLM n'a plus à se souvenir : la règle s'appuie sur un fait ; **demande un petit lot de code** (la bouche note les objets cités) | (de retour près du banc) « Le banc, on se connaît. Tiens, une poubelle neuve, elle ! » |
 
+**Décision de David (29/11)** : **1a** retenu (fait, branche `reglages-parole`). Les points 2 et 3
+ne sont **pas du ton mais de la direction** : ils vont au régisseur LLM (**S4**, « le régisseur
+décide, la bouche raconte »), pas dans le prompt de la bouche. D'ici S4, comportement inchangé.
+
 Recommandation de l'agent (à prendre ou à laisser) : 1a, 2a (règle d'aujourd'hui, écrite) pour
 ne pas changer la scène D avant la séance, 3b ; 3c seulement si 3b ressasse encore.

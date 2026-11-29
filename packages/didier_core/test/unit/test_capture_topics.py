@@ -389,11 +389,3 @@ def test_compose_monte_l_enregistreur_dans_monde_en_lecture_seule():
     compose = (SIM / "docker-compose.yml").read_text(encoding="utf-8")
     assert "      - ./capture_topics.py:/home/ros2_ws/capture_topics.py:ro\n" in compose
     assert "      - ./captures.sh:/home/ros2_ws/captures.sh:ro\n" in compose
-
-
-def test_la_fumee_donne_un_dossier_de_captures_et_le_copie_dans_ses_journaux():
-    sh = (SIM / "fumee.sh").read_text(encoding="utf-8")
-    corps = sh[sh.index("\nlancer_validation() {"):sh.index("\nlancer_corps() {")]
-    assert 'docker exec -e CAPTURE_DIR="$cap"' in corps
-    assert 'copier_captures "$id" "$cap"' in corps
-    assert "vr3-capture" not in sh and "vja1" not in sh

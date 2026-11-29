@@ -14,7 +14,7 @@ export HEADLESS=true WORLD=chantiers REHEARSAL=true FACE=true DATA_EDIT=true CHA
 # créés par l'utilisateur (sinon Docker les crée root).
 export DIDIER_SIM_JOURNAUX="${DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"
 # Les dossiers : ceux que monte le compose (fumee/banc.py, journaux_du_compose ; bilan L3d du
-# 28/11 — la liste était écrite ici, dans fumee.sh et dans le programme de fumée).
+# 28/11 — la liste était écrite ici, dans l'ancien fumee.sh et dans le programme de fumée).
 journaux="$(python3 -c 'from fumee.banc import journaux_du_compose; print(*journaux_du_compose())')"
 for d in $journaux; do mkdir -p "$DIDIER_SIM_JOURNAUX/$d"; done
 

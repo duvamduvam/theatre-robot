@@ -24,10 +24,12 @@ class _Brain:
     def __init__(self, reponses):
         self._reponses = list(reponses)
         self.appels = []          # [(user_text, direction), …]
+        self.suites = []          # suite_du_tour de chaque appel (appel 2 d'un tour de geste)
 
     def stream_reply(self, user_text, extra_system=None, situation=None,
-                     direction=None, historise=True):
+                     direction=None, historise=True, suite_du_tour=False):
         self.appels.append((user_text, direction))
+        self.suites.append(suite_du_tour)
         deltas = self._reponses.pop(0) if self._reponses else [""]
         for d in deltas:
             yield d
@@ -350,7 +352,8 @@ def test_fumee_28_11_lappel_2_qui_recommence_par_geste_nest_pas_dit():
         "Va voir la table basse.")
     assert dits == [], "« GESTE » ne doit jamais être dit"
     assert [p["cmd"] for p in publies] == ["aller_voir"], "le geste part une fois, pas deux"
-    assert len(brain.appels) == 2, "l'appel 2 a bien lieu"
+    # 29/11 (décision de la coordination) : un appel 2 muet est relancé UNE fois — 3 appels.
+    assert len(brain.appels) == 3, "l'appel 2 a bien lieu, puis sa relance unique"
     assert "pas de ligne GESTE" in brain.appels[1][1], "la consigne de l'appel 2 l'interdit"
 
 
@@ -536,3 +539,203 @@ def test_corps_muet_puis_refus_tardif_du_jeu_reste_dit_par_la_tache():
     task.on_reply(payload, time.monotonic())
     suite = task.pop_suite()
     assert suite is not None and suite.echec
+
+
+# --- Fumée de main du 29/11 03:51, scène D : Didier MUET après une pause acceptée ------
+# « Il y a une lettre sur le banc, tu pourrais regarder ? » -> la pause part (objet banc), le
+# jeu l'accepte, le corps regarde le banc… et 0 réplique (D1, D6 rouges ; verte à 02:07 sur le
+# même code). L'appel 2 n'a rien rendu de dicible — lignes GESTE retirées par le filtre, ou rien
+# du tout — et le tour se fermait en silence, sans un mot au journal. Voulu : le journal le dit
+# toujours, et une pause ACCEPTÉE dit au moins geste_dabord.REPLI_PAUSE. Formes rejouées : la
+# sortie exacte du LLM n'est pas dans le brut (le nœud chat n'écrit que sur la sortie docker).
+
+PHRASE_D = "Il y a une lettre sur le banc, tu pourrais regarder ?"
+GESTE_BANC = 'GESTE {"marche": "pause", "objet": "banc"}\n'
+
+
+def _jeu_accepte(livrer, demande):
+    livrer({"demande": demande, "effect": "accepted", "reason": None, "source": "jeu"})
+
+
+def _jeu_refuse(livrer, demande):
+    livrer(dict(REFUS_JEU, demande=demande))
+
+
+def _corps_muet(livrer, demande):
+    pass
+
+
+def _tour_d(appel_2, repondre=_jeu_accepte, *, brain=None, texte=PHRASE_D, appel_1=GESTE_BANC):
+    """Tour complet de la scène D. -> (répliques dites, demandes publiées, brain, retour)."""
+    dits, publies = [], []
+    brain = brain if brain is not None else _Brain([[appel_1], appel_2])
+
+    def _on_move(demande):
+        publies.append(demande)
+        repondre(moteur.note_reponse_corps, demande)
+
+    moteur = ConversationEngine(
+        mic=_Muet(), vad=None, stt=None, brain=brain, tts=None, player=_Muet(),
+        publish=lambda msg: None, on_move=_on_move, stage=None,
+        on_transcript=lambda role, t: dits.append(t))
+    fini = moteur._speak_reply(texte, mute=True)
+    return dits, publies, brain, fini
+
+
+@pytest.mark.parametrize("appel_2", [
+    [GESTE_BANC],                                               # GESTE seul
+    ['GES', 'TE {"marche": "pause", "objet": "banc"}', ' {"emotion": "surprise"}'],
+    [GESTE_BANC, '{"emotion": "surprise"}'],                    # GESTE puis émotion seule
+    [GESTE_BANC, GESTE_BANC],                                   # GESTE deux fois
+    [""],                                                       # rien
+    ["  \n", "\n"],                                             # des blancs
+    ['{"emotion": "surprise", "marche": "pause"}'],             # JSON de fin seul
+])
+def test_fumee_29_11_pause_acceptee_appel_2_muet_le_repli_est_dit(appel_2, caplog):
+    with caplog.at_level("WARNING"):
+        dits, publies, brain, fini = _tour_d(appel_2)
+    assert dits == ["Je regarde…"]
+    assert publies == [PAUSE_BANC], "la pause part une fois, pas deux"
+    assert len(brain.appels) == 3, "appel 1, appel 2, relance unique (muette elle aussi)"
+    assert fini is True
+    assert "l'appel 2 n'a rien rendu de dicible" in caplog.text
+    assert "repli dit : 'Je regarde…'" in caplog.text
+
+
+def test_fumee_29_11_appel_2_en_panne_le_repli_est_dit_quand_meme(caplog):
+    """Réponse vide de l'API (llm_stream.EmptyReplyError, levée en fin de flux) : avant, le
+    tour était abandonné, et une pause acceptée restait muette."""
+    from didier_vision.ai.llm_stream import EmptyReplyError
+
+    class _BrainEnPanne(_Brain):
+        def stream_reply(self, user_text, **kwargs):
+            if self.appels:
+                self.appels.append((user_text, kwargs.get("direction")))
+                raise EmptyReplyError("réponse LLM vide")
+            yield from super().stream_reply(user_text, **kwargs)
+
+    with caplog.at_level("WARNING"):
+        dits, publies, brain, fini = _tour_d(None, brain=_BrainEnPanne([[GESTE_BANC]]))
+    assert dits == ["Je regarde…"]
+    assert publies == [PAUSE_BANC]
+    assert len(brain.appels) == 3
+    assert fini is True
+    assert "Appel 2 en panne" in caplog.text
+
+
+def test_fumee_29_11_appel_2_qui_parle_pas_de_repli_en_plus():
+    dits, _, _, _ = _tour_d([GESTE_BANC, 'Une lettre ? Je regarde le banc. {"emotion": "surprise"}'])
+    assert dits == ["Une lettre ?", "Je regarde le banc."]
+
+
+def test_fumee_29_11_pause_sans_objet_acceptee_appel_2_muet_le_repli_est_dit():
+    dits, publies, _, _ = _tour_d([""], appel_1='GESTE {"marche": "pause"}\n', texte="Regarde ça !")
+    assert publies == [{"cmd": "pause", "origine": "david"}]
+    assert dits == ["Je regarde…"]
+
+
+@pytest.mark.parametrize("repondre", [_jeu_refuse, _corps_muet])
+def test_fumee_29_11_pause_refusee_ou_sans_reponse_pas_de_repli(repondre, caplog):
+    """« Je regarde… » sur un refus (ou sans nouvelle du corps) serait un mensonge : rien n'est
+    dit, mais le journal le dit."""
+    with caplog.at_level("WARNING"):
+        dits, publies, _, _ = _tour_d([GESTE_BANC], repondre)
+    assert publies == [PAUSE_BANC]
+    assert dits == []
+    assert "l'appel 2 n'a rien rendu de dicible" in caplog.text
+    assert "Didier se tait" in caplog.text
+
+
+def test_fumee_29_11_aller_voir_accepte_appel_2_muet_reste_muet_mais_journalise(caplog):
+    """Seule la pause a un repli (décision du 29/11) ; les autres gestes acceptés gardent le
+    silence (cf. test_fumee_28_11_lappel_2_qui_recommence_par_geste_nest_pas_dit) — tracé."""
+    with caplog.at_level("WARNING"):
+        dits, publies, _, _ = _tour_d(['GESTE {"aller_voir": "table_basse"}\n'],
+                                      appel_1='GESTE {"aller_voir": "table_basse"}\n',
+                                      texte="Va voir la table basse.")
+    assert [p["cmd"] for p in publies] == ["aller_voir"]
+    assert dits == []
+    assert "Didier se tait" in caplog.text
+
+
+def test_tour_ordinaire_vide_aucun_repli():
+    """Le repli n'appartient qu'aux tours de geste : un tour sans geste qui ne dit rien reste
+    tel quel (aucune phrase inventée)."""
+    dits, publies, brain, _ = _tour_d(None, brain=_Brain([['{"emotion": "happy"}']]), texte="Bonjour.")
+    assert dits == [] and publies == [] and len(brain.appels) == 1
+
+
+# --- Relance unique de l'appel 2 (29/11, décision de la coordination) -------------------
+# Fumée de branche 07:43 : historique propre, et l'appel 2 recommençait encore par « GESTE {…} »
+# (table basse, « Stop. »). Un appel 2 qui n'a rien dit est relancé UNE fois, consigne renforcée.
+
+def test_relance_appel_2_geste_seul_puis_la_relance_parle():
+    brain = _Brain([['GESTE {"aller_voir": "table_basse"}\n'], ['GESTE {"aller_voir": "table_basse"}'],
+                    ['J\'y vais, la table m\'attend ! {"emotion": "happy"}']])
+    dits, publies, brain, _ = _tour_d(None, brain=brain, texte="Va voir la table basse.")
+    assert dits == ["J'y vais, la table m'attend !"]
+    assert [p["cmd"] for p in publies] == ["aller_voir"], "la relance ne renvoie pas le geste"
+    assert len(brain.appels) == 3
+    assert "personne ne l'a entendue" in brain.appels[2][1], "consigne renforcée"
+    assert "personne ne l'a entendue" not in brain.appels[1][1]
+    assert brain.suites == [False, True, True]
+
+
+def test_relance_unique_geste_seul_deux_fois_puis_repli_de_la_pause():
+    brain = _Brain([[GESTE_BANC], [GESTE_BANC], [GESTE_BANC], ["ne doit pas être demandé"]])
+    dits, _, brain, _ = _tour_d(None, brain=brain)
+    assert dits == ["Je regarde…"]
+    assert len(brain.appels) == 3, "UNE seule relance"
+
+
+def test_relance_unique_geste_seul_deux_fois_aller_voir_silence(caplog):
+    geste = 'GESTE {"aller_voir": "table_basse"}\n'
+    brain = _Brain([[geste], [geste], [geste], ["ne doit pas être demandé"]])
+    with caplog.at_level("WARNING"):
+        dits, _, brain, _ = _tour_d(None, brain=brain, texte="Va voir la table basse.")
+    assert dits == [] and len(brain.appels) == 3
+    assert "relance unique" in caplog.text and "Didier se tait" in caplog.text
+
+
+def test_pas_de_relance_quand_l_appel_2_parle():
+    dits, _, brain, _ = _tour_d([GESTE_BANC, "Je regarde le banc."])
+    assert dits == ["Je regarde le banc."] and len(brain.appels) == 2
+
+
+# --- Geste tardif (séance du 29/11, main 201525cf) ------------------------------------
+# « Fais le tour de l'éléphant », « continue jusqu'à la grue », « regarde la pancarte » :
+# l'appel 1 parle D'ABORD (« je tente le coup », « je regarde tout de suite ! ») et écrit sa
+# ligne GESTE EN FIN de réplique. Elle était retirée de la parole et perdue : Didier promettait
+# et ne bougeait pas. Elle part désormais au corps APRÈS la parole.
+
+def test_seance_29_11_geste_en_fin_de_replique_part_apres_la_parole():
+    dits, publies, brain, _ = _tour_d(
+        None, brain=_Brain([["Bon, je tente le coup.\n", 'GESTE {"faire_le_tour": "elephant"}']]),
+        texte="Fais le tour de l'éléphant.")
+    assert dits == ["Bon, je tente le coup."]
+    assert [(p["cmd"], p["objet"]) for p in publies] == [("tour_de", "elephant")]
+    assert len(brain.appels) == 1, "accepté : l'intention est déjà dite, pas d'appel 2"
+
+
+def test_seance_29_11_geste_tardif_refuse_didier_se_reprend():
+    brain = _Brain([["Je regarde tout de suite !\n", 'GESTE {"marche": "pause"}\n'],
+                    ["Ah non, on m'a arrêté."]])
+    dits, publies, brain, _ = _tour_d(None, _jeu_refuse, brain=brain, texte="Regarde la pancarte.")
+    assert [p["cmd"] for p in publies] == ["pause"]
+    assert dits == ["Je regarde tout de suite !", "Ah non, on m'a arrêté."]
+    assert len(brain.appels) == 2
+    assert "il n'a pas eu lieu" in brain.appels[1][1], "la bouche sait que sa promesse a échoué"
+
+
+def test_seance_29_11_geste_tardif_une_seule_fois_et_jamais_en_plus_dun_geste_de_tete():
+    brain = _Brain([['GESTE {"aller_voir": "banc"}\n'],
+                    ["J'y vais.\n", 'GESTE {"aller_voir": "grue"}\n']])
+    _, publies, _, _ = _tour_d(None, brain=brain, texte="Va voir le banc.")
+    assert [p.get("objet") for p in publies] == ["banc"], "l'appel 2 ne renvoie jamais un geste"
+
+
+def test_seance_29_11_geste_tardif_illisible_rien_ne_part():
+    dits, publies, _, _ = _tour_d(
+        None, brain=_Brain([["J'avance.\n", 'GESTE {"avancer": 4']]), texte="Continue.")
+    assert dits == ["J'avance."]
+    assert publies == []

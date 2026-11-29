@@ -392,7 +392,7 @@ paramétrique se dessine tel quel sur une matrice plus fine le jour où on en vo
 
 **Protocole V0, sécurité d'abord.** Le rail des LED est celui du Pi qui commande les roues.
 
-- puissance moteurs coupée ou roues hors sol, règles de `legacy/dadou_robot_ros/CLAUDE.md` ;
+- puissance moteurs coupée ou roues hors sol, règles de `CLAUDE.md` (racine) ;
 - paliers 5, 10, 15, 20, 30 %, en commençant par l'expression la moins chargée ; pas de
   `colere` (son éclair fait un saut de courant) ni de `amour neon` au-dessus de 20 % ;
 - à chaque palier : courant du rail 5 V, tension aux bornes du Pi, `vcgencmd get_throttled` ;

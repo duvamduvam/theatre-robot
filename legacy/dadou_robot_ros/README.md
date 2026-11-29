@@ -7,5 +7,6 @@
 > les essais et firmwares dans [`atelier/`](../../atelier/README.md). Tests : voir « Venvs et commandes de test »
 > dans [`docs/operations.md`](../../docs/operations.md).
 >
-> Ne reste ici que [`CLAUDE.md`](CLAUDE.md), qui porte les **règles de sécurité roues** (référence
-> unique, citée par le `CLAUDE.md` racine), et quelques fichiers d'éditeur.
+> Ne restent ici que quelques fichiers d'éditeur. Les **règles de sécurité roues** sont dans le
+> [`CLAUDE.md`](../../CLAUDE.md) de la racine ; l'ancien `CLAUDE.md` est archivé dans
+> [`docs/archives/claude-md/`](../../docs/archives/claude-md/dadou_robot_ros.md) (29/11).

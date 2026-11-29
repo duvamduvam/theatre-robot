@@ -12,6 +12,12 @@ conf_machine_dir: "{{ machines_dir }}/robot"
 # L1e-4b (08/11) : données du robot = data/ du dépôt, copiées dans src/robot/{json,medias,db}
 # (chemin Pi inchangé). Seul hôte à en porter (gravé par test_arborescence.py).
 donnees_dir: "{{ playbook_dir | dirname }}/data"
+# Spec L3 décision 23 (L3c, 29/11) : les audios privés (hors dépôt, `medias_prives_dir`) copiés dans
+# src/robot/medias/audios/ et vérifiés contre le manifeste (rôle synchronise, ecart-pi.sh volet d),
+# et conf/DEPLOY_SHA (catalogue_node, badge « version »). Avant L3c, déduits du NOM de la machine
+# (`donnees_dir is defined`, `project_ros_dir == 'robot'`) : même effet, gravé par test_arborescence.py.
+audios_prives: true
+sha_deploye: true
 launch_cmd: ros2 launch didier_bringup robot_app.launch.py
 # Sentinelle de build (rôle synchronise) : le nom est celui que lit
 # scripts/launch-ros-in-docker.sh de cette machine — chemin relatif à ros2_ws/.

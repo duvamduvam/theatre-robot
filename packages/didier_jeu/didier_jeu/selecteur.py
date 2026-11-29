@@ -1079,6 +1079,13 @@ class Selecteur:
         # Une lubie dont le pivot attend sa réponse ne finit pas : son repli sur « stop »
         # (refus, silence du régisseur) mourrait avec elle, et Didier ne s'arrêterait pas.
         if now >= e.fin_prevue - EPS and e.pivot is None:
+            if (e.candidat.deplacement and e.accuse and self.route_state == "goto"
+                    and now - e.t_debut < self.r.get("durees_s.deplacement_plafond") - EPS):
+                # Séance du 29/11 : le tour du banc (14 m, 130 s) était déclaré fini à 70 s
+                # pendant que les roues tournaient encore — tête et roues en désaccord une minute.
+                # Tant que la route roule le geste, c'est SA fin qui compte (route_goto_result,
+                # bornée par goto.py) ; le plafond ne sert que si la route se taisait.
+                return
             self._finir(now, "c'est fini")
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:

@@ -1,3 +1,7 @@
+> **ARCHIVE (29/11/2026).** Ancien CLAUDE.md, gardé pour l’historique. Ses règles vivantes sont
+> dans le `CLAUDE.md` de la racine, seul fichier de règles du dépôt ; le reste (états, commandes
+> d’époque) est périmé.
+
 # Didier — vision (dadou_vision_ros)
 
 Cerveau perceptif du robot de théâtre Didier, sur Pi 5 « vision » (alias ssh `v` et

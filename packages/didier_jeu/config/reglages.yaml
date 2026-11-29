@@ -162,6 +162,9 @@ durees_s:
   expression_defaut: 5.0  # séquence sans `duration`
   expression_marge: 2.0   # fin de séquence attendue (animation_state "") + marge
   deplacement_max: 70.0   # attente de route_goto_result (GOTO_TIMEOUT_S 60 + marge)
+  deplacement_plafond: 480.0 # tant que la route roule le geste (« goto ») : on attend SA fin,
+                          # bornée par elle (tour le plus long : 60 + 2π·6 / 0,1 ≈ 437 s, goto.py) ;
+                          # séance du 29/11 : le tour du banc (130 s) était déclaré fini à 70 s
   deplacement_accuse: 3.0 # sans route_state « goto » d'ici là : ordre refusé par le régisseur
   arret: 3.0              # l'arrêt se « joue » (engagé) avant de rendre la main
   relais: 2.0             # go / repartir : engagement minimal

@@ -1,6 +1,6 @@
-"""La fumée de nuit (F2, 28/11) : ce que `fumee.sh --si-due` faisait autour de « due ? », repris pour
+"""La fumée de nuit (F2, 28/11) : ce que l'ancien `fumee.sh --si-due` faisait autour de « due ? », repris pour
 `python3 -m fumee --minuterie` (didier-fumee.service) : plages sans commit, rappel « due depuis plus
-de 2 jours », notification du verdict. Les règles sont celles de fumee.sh, inchangées.
+de 2 jours », notification du verdict. Les règles sont celles de l'ancien fumee.sh, inchangées.
 """
 import time
 from pathlib import Path
@@ -29,7 +29,7 @@ def dans_plage(texte: str, jour: int, heure: int) -> bool:
 def plage_en_cours(env: dict):
     """Le fichier des plages s'il en contient une en cours (ou dans l'heure), sinon None.
     FUMEE_PLAGES (défaut ~/.config/didier/plages-sans-commit, absent = aucune plage) ;
-    FUMEE_MAINTENANT="<jour ISO> <heure>" remplace l'horloge (tests), comme dans fumee.sh."""
+    FUMEE_MAINTENANT="<jour ISO> <heure>" remplace l'horloge (tests)."""
     chemin = Path(env.get("FUMEE_PLAGES", Path(env.get("HOME", str(Path.home()))) / ".config/didier/plages-sans-commit"))
     try:
         texte = chemin.read_text(encoding="utf-8")
@@ -46,8 +46,7 @@ def notifier(sy, titre: str, texte: str) -> None:
 
 def rappeler(sy, etat: Path, journal, depuis: str, raison: str, bloquee: bool, maintenant=None) -> bool:
     """Due depuis plus de 2 jours et toujours reportée, ou bloquée (rouge confirmé sur ce code) :
-    une ligne RAPPEL au journal et une notification, au plus toutes les 12 h (<etat>/dernier-rappel,
-    même fichier que fumee.sh). Rend vrai si le rappel est parti."""
+    une ligne RAPPEL au journal et une notification, au plus toutes les 12 h (<etat>/dernier-rappel). Rend vrai si le rappel est parti."""
     maintenant = int(maintenant if maintenant is not None else time.time())
     marque = etat / "dernier-rappel"
     try:
@@ -64,5 +63,5 @@ def rappeler(sy, etat: Path, journal, depuis: str, raison: str, bloquee: bool, m
     else:
         journal(etat, "RAPPEL : une fumée est due depuis {} et reste reportée ({})".format(depuis, raison))
         notifier(sy, "Didier : fumée en retard", "Due depuis plus de 2 jours, toujours reportée. "
-                 "Lance fumee.sh --et-dodo en allant te coucher.")
+                 "Lance la fumée (python3 -m fumee --tout) quand le PC est libre.")
     return True

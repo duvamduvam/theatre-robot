@@ -15,10 +15,11 @@
 #  (c) éditions faites SUR le Pi et pas encore rapatriées dans git (lot L1d-4, 13/11) : lignes
 #      des journaux json/backup/EDITIONS-EN-ATTENTE*.jsonl de data_edit_node. Rouge si N > 0 —
 #      le déploiement les refuserait (garde du rôle synchronise, rouge aussi dans (a)).
-#  (d) audios privés (14/11) : sur un Pi dont la machine porte les données (`donnees_dir` dans
-#      machines/<machine>/machine.yml : le robot), chaque audio du manifeste
-#      data/json/audios-prives.json présent dans src/*/medias/audios/ avec son sha256. Un fichier
-#      du Pi hors manifeste est signalé, pas rouge (Ansible n'efface rien). Sans objet ailleurs.
+#  (d) audios privés (14/11) : sur un Pi dont la machine porte `audios_prives: true` dans
+#      machines/<machine>/machine.yml (robot, sono — spec L3 décision 23, L3c du 29/11 ; avant :
+#      `donnees_dir`, le robot seul), chaque audio du manifeste data/json/audios-prives.json
+#      présent dans src/<project_ros_dir>/medias/audios/ avec son sha256. Un fichier du Pi hors
+#      manifeste est signalé, pas rouge (Ansible n'efface rien). Sans objet ailleurs (vision).
 #
 # Format d'attendu/<groupe>.txt : une entrée `famille:nom` par ligne ; `#` = commentaire ;
 # une entrée préfixée `?` est TOLÉRÉE (présente ou absente, jamais un écart — outils d'atelier
@@ -124,18 +125,21 @@ else
 fi
 
 # --- (d) audios privés -----------------------------------------------------------------------
-# La machine de l'hôte (variable `machine` de hosts) dit si le Pi porte les données ; le sha256 est
-# lu SUR le Pi (même commande que le rôle synchronise) et jugé ici par le contrat (stdlib).
+# La machine de l'hôte (variable `machine` de hosts) dit si le Pi porte les audios privés
+# (`audios_prives: true`, même variable que le rôle synchronise) et dans quel projet
+# (`project_ros_dir`) ; le sha256 est lu SUR le Pi (même commande que le rôle) et jugé ici par le
+# contrat (stdlib).
 MACHINE=$(ansible "$GROUPE" -i hosts "${EXTRA[@]}" -m ansible.builtin.debug -a var=machine \
           </dev/null 2>/dev/null | sed -nE 's/^ *"machine": "([^"]+)".*/\1/p' | head -1)
 if [ -z "$MACHINE" ] || [ ! -f "../machines/$MACHINE/machine.yml" ]; then
     ECART=1
     echo "ROUGE (d) machine de $GROUPE introuvable (variable machine de hosts : '$MACHINE')"
-elif ! grep -q '^donnees_dir:' "../machines/$MACHINE/machine.yml"; then
-    echo "vert  (d) audios privés : sans objet sur $GROUPE (machine $MACHINE sans données)"
+elif ! grep -qE '^audios_prives:[[:space:]]*true([[:space:]]|$)' "../machines/$MACHINE/machine.yml"; then
+    echo "vert  (d) audios privés : sans objet sur $GROUPE (machine $MACHINE sans audios_prives)"
 else
+    PROJET_D=$(sed -nE 's/^project_ros_dir:[[:space:]]*([A-Za-z0-9_-]+).*/\1/p' "../machines/$MACHINE/machine.yml" | head -1)
     SORTIE_D=$(ansible "$GROUPE" -i hosts "${EXTRA[@]}" -m ansible.builtin.shell \
-        -a "cd \"\$HOME\"/ros2_ws/src/*/medias/audios && find . -type f \\( -iname '*.mp3' -o -iname '*.wav' \\) -print0 | sort -z | xargs -0 -r sha256sum" \
+        -a "cd \"\$HOME\"/ros2_ws/src/$PROJET_D/medias/audios && find . -type f \\( -iname '*.mp3' -o -iname '*.wav' \\) -print0 | sort -z | xargs -0 -r sha256sum" \
         </dev/null 2>/dev/null)
     if ! printf '%s' "$SORTIE_D" | head -1 | grep -q "rc=0 >>"; then
         ECART=1

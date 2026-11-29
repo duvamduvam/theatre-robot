@@ -192,14 +192,19 @@
 # en plus : sinon on déploierait un son que rien ne vérifie) ; (2) copie vers medias/audios/ du
 # Pi, chemin INCHANGÉ, sans --delete ; (3) sur le Pi, sha256 de chaque audio relu et comparé au
 # manifeste sur le PC (un fichier du Pi hors manifeste est signalé, pas refusé). ecart-pi.sh
-# rejoue (3) dans son volet (d). Hôte robot seul (`donnees_dir`).
+# rejoue (3) dans son volet (d).
+# Spec L3 décision 23 (L3c, 29/11) : ces tâches suivent `audios_prives: true` du machine.yml (robot
+# et sono), plus `donnees_dir is defined` (robot seul) ; le manifeste est toujours celui du dépôt
+# (`depot_dir`/data, même valeur que le `donnees_dir` du robot). Une machine sans `donnees_dir`
+# reçoit en plus le manifeste dans src/<projet>/medias/audios-prives.json (là où sono_core le lit) ;
+# le robot l'a déjà, copié avec json/.
 - name: Check the private audios folder against the manifest on the PC (audios privés 1/3)
-  when: donnees_dir is defined
+  when: audios_prives | default(false) | bool
   delegate_to: localhost
   become: false
   command:
     argv: ["{{ ansible_playbook_python }}", "-m", "theatre_contrats.donnees", "verifier-audios",
-           "{{ donnees_dir }}", "{{ medias_prives_dir }}/audios"]
+           "{{ depot_dir }}/data", "{{ medias_prives_dir }}/audios"]
   environment:
     PYTHONPATH: "{{ packages_dir }}/theatre_contrats"
   register: audios_pc
@@ -209,7 +214,7 @@
 
 - name: Refuse to deploy private audios that do not match the manifest
   when:
-    - donnees_dir is defined
+    - audios_prives | default(false) | bool
     - audios_pc.rc != 0
   fail:
     msg: >-
@@ -218,8 +223,26 @@
          + ['dossier privé : ' ~ medias_prives_dir ~ '/audios (variable DIDIER_MEDIAS_PRIVES ; synchronisé par Nextcloud ?)',
             'audio ajouté ou retiré exprès : python3 -m theatre_contrats.donnees manifeste-audios data (docs/operations.md), puis commiter le manifeste'] }}
 
+# medias/ du projet n'existe pas au premier déploiement d'une machine sans données (la sono : le
+# rôle conteneur crée ses points de montage APRÈS ce rôle) — rsync ne crée que le dernier niveau
+# de sa destination (code 11 sinon). Sans effet sur le robot (medias/ arrive avec ses données).
+- name: Ensure "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias" exists for the private audios
+  when: audios_prives | default(false) | bool
+  file:
+    path: "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/medias"
+    state: directory
+
+- name: Copy the audios manifest to "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/audios-prives.json" (machine without data)
+  when:
+    - audios_prives | default(false) | bool
+    - donnees_dir is not defined
+  copy:
+    src: "{{ depot_dir }}/data/json/audios-prives.json"
+    dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/audios-prives.json"
+    mode: "0644"
+
 - name: Synchronize private audios "{{ medias_prives_dir }}/audios/" with "{{ ros2_ws }}/src/{{ project_ros_dir | default('') }}/medias/audios/" (audios privés 2/3)
-  when: donnees_dir is defined
+  when: audios_prives | default(false) | bool
   synchronize:
     src: "{{ medias_prives_dir }}/audios/"
     dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/audios/"
@@ -228,7 +251,7 @@
       - "--omit-dir-times"
 
 - name: Read the sha256 of the audios on the Pi (audios privés 3/3)
-  when: donnees_dir is defined
+  when: audios_prives | default(false) | bool
   shell: >-
     cd "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/audios" &&
     find . -type f \( -iname '*.mp3' -o -iname '*.wav' \) -print0 | sort -z | xargs -0 -r sha256sum
@@ -238,11 +261,11 @@
   check_mode: false
 
 - name: Compare the audios of the Pi with the manifest on the PC
-  when: donnees_dir is defined
+  when: audios_prives | default(false) | bool
   delegate_to: localhost
   become: false
   command:
-    argv: ["{{ ansible_playbook_python }}", "-m", "theatre_contrats.donnees", "verifier-sommes", "{{ donnees_dir }}"]
+    argv: ["{{ ansible_playbook_python }}", "-m", "theatre_contrats.donnees", "verifier-sommes", "{{ depot_dir }}/data"]
     stdin: "{{ audios_pi.stdout }}"
   environment:
     PYTHONPATH: "{{ packages_dir }}/theatre_contrats"
@@ -446,15 +469,17 @@
 # (`depot_dir`). Suffixe `-dirty` OBLIGATOIRE si l'arbre de travail diffère du commit : le
 # rsync copie l'arbre, pas le commit — un sha propre mentirait. Depuis L1e-4b (08/11) : seuls
 # les chemins DÉPLOYÉS comptent (`chemins_deployes`, vars/main.yml) — un fichier non suivi
-# sous docs/ (journaux d'une fumée en cours) ne part sur aucun Pi et ne salit plus le sha. Robot seulement pour L1c (vision/télécommande : quand
-# machines/<hôte>/ existera, L1e). Côté PC, conf/DEPLOY_SHA n'existe jamais
+# sous docs/ (journaux d'une fumée en cours) ne part sur aucun Pi et ne salit plus le sha. Spec L3
+# décision 23 (L3c, 29/11) : écrit pour toute machine qui porte `sha_deploye: true` (robot :
+# catalogue_node ; sono et appareils du gabarit : theatre_gabarit.noeud.lire_sha, tuile
+# « Appareils »), et non plus d'après le nom du projet (robot seul avant L3c). Côté PC, conf/DEPLOY_SHA n'existe jamais
 # (gitignoré) : la sim affiche « dev ».
-- name: Write the deployed git sha (robot only, read by catalogue_node)
+- name: Write the deployed git sha (sha_deploye machines, read by catalogue_node and the device nodes)
   copy:
     content: "{{ lookup('pipe', 'git -C ' ~ depot_dir ~ ' rev-parse HEAD') }}{{ '-dirty' if lookup('pipe', 'git -C ' ~ depot_dir ~ ' status --porcelain -- ' ~ (chemins_deployes | join(' '))) else '' }}\n"
     dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/DEPLOY_SHA"
     mode: "0644"
-  when: project_ros_dir == 'robot'
+  when: sha_deploye | default(false) | bool
 
 # Sentinelle de build, posée à CHAQUE synchronisation (lot « Ansible nickel », 07/11 ; geste
 # manuel `touch` jusque-là) : le launch-ros-in-docker.sh du projet lance `colcon build` au

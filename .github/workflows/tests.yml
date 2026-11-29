@@ -50,6 +50,11 @@ jobs:
           - suite: didier_vision
             dir: packages/didier_vision
             requirements: packages/didier_vision/requirements-test.txt
+          # 29/11 (décision de David) : la vue d'architecture vérifiée — cliquet de taille et
+          # dépendances entre paquets (tests/architecture/architecture.toml).
+          - suite: architecture
+            dir: tests/architecture
+            requirements: requirements-test.txt
           - suite: telecommande (legacy)
             dir: legacy/dadou_control_ros
             requirements: requirements-test.txt

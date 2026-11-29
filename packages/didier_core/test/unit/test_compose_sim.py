@@ -148,9 +148,8 @@ def test_journaux_partages_par_monde_et_robot_et_colcon_par_service():
     assert not [v for s in services.values() for v in s.get("volumes", []) if "workspace" in v]
     # Même défaut dans les scripts qui créent le dossier avant `up` (sinon Docker le crée root).
     defaut = 'DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"'
-    for script in ("fumee.sh", "seance-chantiers.sh"):
-        src = (SIM / script).read_text(encoding="utf-8")
-        assert defaut in src and "mkdir -p" in src, script
+    src = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
+    assert defaut in src and "mkdir -p" in src
     for nom, s in services.items():
         assert _env(s)["COLCON_LOG_PATH"] == f"/home/ros2_ws/log/colcon-{nom}", nom
         # build/ et install/ jamais persistés (colcon à chaque up).
@@ -313,16 +312,3 @@ def test_la_surcouche_tete_ne_touche_que_la_vision_et_monte_les_deux_secrets_en_
         "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro"]
     # Le banc monte la même clé au même endroit.
     assert "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro" in _compose(BANC)["services"]["vision"]["volumes"]
-
-
-def test_la_fumee_ne_pose_la_surcouche_tete_qu_apres_avoir_trouve_les_deux_secrets():
-    src = (SIM / "fumee.sh").read_text(encoding="utf-8")
-    phase = src[src.index("phase_conversation() {"):]
-    phase = phase[:phase.index("\n}\n")]
-    garde = phase.index("grep -q '^ANTHROPIC_API_KEY=.' \"$SECRET_ANTHROPIC\"")
-    assert garde < phase.index('[ ! -f "$SECRET_OPENROUTER" ]') < phase.index('SURCOUCHES=(-f "$COMPOSE_TETE")')
-    assert "--statut non_lance --facultative" in phase[:phase.index('SURCOUCHES=(-f "$COMPOSE_TETE")')]
-    assert 'SECRET_ANTHROPIC="$HOME/.config/didier/secrets.env"' in src
-    assert 'COMPOSE_TETE=docker-compose.tete.yml' in src and "SURCOUCHES=()" in src
-    # Aucune lecture qui afficherait la valeur : présence seulement (grep -q).
-    assert "cat \"$SECRET" not in src and "source \"$SECRET" not in src

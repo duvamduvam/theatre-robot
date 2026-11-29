@@ -1,0 +1,45 @@
+# Vue d'architecture VÉRIFIÉE par test_architecture.py (CI : suite « architecture »).
+# Décidé avec David le 29/11 : « sans vue archi, la sim et les tests unitaires ne servent à rien ».
+# Ce fichier ne se modifie QUE dans une PR qui le dit dans sa section « Cohérence » (CLAUDE.md).
+
+# ------------------------------------------------------------------ cliquet de taille
+# Un fichier de code (hors tests) de plus de `seuil` lignes ne grossit plus sans le dire : son
+# plafond est sa taille du jour. Le monter = une ligne ici, justifiée dans la PR. Le baisser
+# après un découpage (lot L5) est attendu. Un nouveau fichier ne naît jamais au-dessus du seuil.
+[taille]
+seuil = 1000
+
+[taille.plafonds]
+"packages/didier_vision/didier_vision/ai/conversation.py" = 2498
+"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1588
+"packages/didier_jeu/didier_jeu/selecteur.py" = 1502
+"packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
+"packages/didier_web/didier_web/web_bridge_node.py" = 1240
+"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
+
+# ------------------------------------------------------------------ dépendances entre paquets
+# Qui a le droit d'importer qui (code hors tests de packages/). Tout import vers un autre paquet
+# absent d'ici fait rougir : on parle par CONTRATS (theatre_contrats, theatre_interfaces), pas
+# en important le voisin. Les arêtes marquées DETTE existent le 29/11 et sont à résorber (L5) ;
+# elles ne doivent pas servir de modèle.
+[dependances]
+theatre_contrats = []
+theatre_interfaces = []
+theatre_gabarit = ["theatre_contrats", "theatre_interfaces"]
+sono_core = ["theatre_gabarit", "theatre_contrats"]
+dadou_utils_ros = ["theatre_contrats"]
+didier_description = []
+didier_sim = []
+didier_drive = ["theatre_interfaces"]
+didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
+didier_perception = ["theatre_contrats", "theatre_interfaces"]
+didier_web = ["theatre_contrats", "theatre_interfaces"]
+didier_bringup = ["dadou_utils_ros", "didier_core"]
+didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
+didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros"]
+didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
+                    "didier_core",        # DETTE : journal de diagnostic (à mettre dans une lib commune)
+                    "didier_corps_sur"]   # DETTE : à passer par un contrat
+didier_jeu = ["theatre_contrats", "theatre_interfaces",
+              "didier_rehearsal",         # DETTE : contrats chat_move/POI vivent dans didier_rehearsal.contracts
+              "didier_core"]              # DETTE : journal de diagnostic

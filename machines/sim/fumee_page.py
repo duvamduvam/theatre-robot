@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Lot F — fumée nocturne : décision « due ? » et pages HTML (stdlib seulement).
+"""Lot F — fumée nocturne : décision « due ? », pages HTML, historique, purge (stdlib seulement).
 
-Appelé par fumee.sh ; testé sur l'hôte (packages/didier_core/test/unit/test_fumee.py). Aucune
-dépendance : le script tourne sous une minuterie systemd, sans venv.
+Importé par fumee/rapport.py (page, historique, purge) ; `python3 fumee_page.py due` est appelé par
+fumee/__main__.py pour la minuterie. Testé sur l'hôte (packages/didier_core/test/unit/test_fumee.py).
+Aucune dépendance : le programme tourne sous une minuterie systemd, sans venv. Depuis F3 (29/11),
+fumee.sh n'existe plus : il ne reste ici que ce que le programme de fumée utilise.
 
 Deux endroits depuis le 16/11 (décision de David : les journaux bruts n'ont rien à faire ni
 sur GitHub ni sur Nextcloud) :
@@ -23,7 +25,7 @@ Format de `resultat.json` (version 1) :
                       la décision « due ? »
     sale        bool  arbre de travail modifié au départ (hors docs/fumee)
     branche     str   branche du checkout testé (attendu : main)
-    mode        str   « si-due » | « force » | « et-dodo »
+    mode        str   « minuterie » | « force » | …  (voir fumee/__main__.py)
     raison      str   pourquoi la fumée a eu lieu (due : …, ou lancée à la main)
     debut, fin  str   ISO 8601 avec fuseau
     duree_s     int
@@ -40,13 +42,14 @@ Format de `resultat.json` (version 1) :
                 statut : « vert » | « rouge » | « non_lance » | « invalide » (F1,
                 25/11 : un gardien du banc a parlé — chaleur, temps réel, réseau,
                 enregistreur mort ; ni vert ni rouge). Les épreuves absentes sont
-                complétées en « non_lance » par la page.
+                complétées en « non_lance » par la page. Une ÉPREUVE (un script, une
+                sonde) compte ses VÉRIFICATIONS internes : ok / attendu / ko.
     verdict     « vert » (toutes vertes) | « rouge » | « invalide » (aucune rouge, au
                 moins une invalide : jamais « dernière verte », jamais comptée rouge)
     bloquant    id de la première épreuve rouge, ou null
     page        nom du fichier HTML (relatif à <sortie>)
 
-Sous-commandes : due, dernier-vert, epreuve, finaliser, pages, purger, amorcer (voir --help).
+Sous-commande : due (voir --help).
 """
 import argparse
 import html
@@ -89,7 +92,7 @@ CHEMINS_TESTES = (
 # toutes les 30 min). 2 = le rouge d'origine + sa confirmation.
 ROUGES_MAX_PAR_CODE = 2
 
-# Ordre et noms des épreuves (décision 3). Le script shell n'envoie que les id.
+# Ordre et noms des épreuves (décision 3), tels que la page les écrit.
 EPREUVES = [
     ("image", f"Images sim ×{N_CONTENEURS} (reconstruites seulement si un Dockerfile/compose a changé)"),
     ("demarrage", f"Sim headless, {N_CONTENEURS} conteneurs : domaine 43, colcon ×{N_CONTENEURS}, nœuds attendus"),
@@ -110,9 +113,6 @@ EPREUVES = [
     ("objets", "Sim relancée, validate-objets.sh (OBJ : tableau des objets, lot O1)"),
     ("conversation", "Sim relancée avec la tête (Claude Haiku, Anthropic direct), validate-conversation.sh (CONV)"),
 ]
-# Épreuves FACULTATIVES (16/11) : « non lancée » faute d'un prérequis hors dépôt (la clé
-# Anthropic de David pour CONV) ne rougit pas la fumée — seul un vrai rouge le fait.
-FACULTATIVES = frozenset({"conversation"})
 NOMS = dict(EPREUVES)
 HISTORIQUE = "historique.jsonl"
 PURGE_JOURS = 30       # brut d'une fumée VERTE (ou d'un rouge marqué TRAITE) gardé 30 jours
@@ -281,35 +281,12 @@ def rouges_sur_code(depot: str, resultats: list, vert, code_main):
 # Épreuves
 # --------------------------------------------------------------------------
 
-def statut_compteur(ok, attendu, ko) -> str:
-    """vert seulement si le compteur ATTEINT la valeur gravée et sans aucun KO."""
-    return "vert" if (ok == attendu and not ko) else "rouge"
-
-
 def completer_epreuves(epreuves: list) -> list:
     """Épreuves dans l'ordre canonique ; celles qui n'ont pas eu lieu -> non_lance."""
     par_id = {e["id"]: e for e in epreuves}
     complet = [par_id.get(i, {"id": i, "statut": "non_lance"}) for i, _ in EPREUVES]
     complet += [e for e in epreuves if e["id"] not in NOMS]   # id inconnu : on ne perd rien
     return complet
-
-
-def verdict_global(epreuves: list):
-    """(verdict, premier id rouge) ; une épreuve non lancée sans rouge avant = rouge — sauf une
-    FACULTATIVE déclarée non lancée par la fumée elle-même (`facultative`, ex. pas de clé).
-    F1 (25/11) : une INVALIDE ne rougit pas ; aucune rouge et au moins une invalide (les non
-    lancées qui la suivent comprises) = « invalide »."""
-    invalide = False
-    for e in completer_epreuves(epreuves):
-        if e["statut"] == "non_lance" and e.get("facultative") and e["id"] in FACULTATIVES:
-            continue
-        if e["statut"] == "rouge":
-            return "rouge", e["id"]
-        if e["statut"] == "invalide":
-            invalide = True
-        elif e["statut"] != "vert" and not invalide:
-            return "rouge", None
-    return ("invalide" if invalide else "vert"), None
 
 
 # --------------------------------------------------------------------------
@@ -374,21 +351,26 @@ def rendre_page(res: dict) -> str:
     verdict = res.get("verdict", "rouge")
     epreuves = completer_epreuves(res.get("epreuves", []))
     bloquant = res.get("bloquant")
+    # ÉPREUVES (une ligne du tableau) : « 16 épreuves sur 16 vertes » ; leurs VÉRIFICATIONS internes
+    # (les « N OK » d'un script) se comptent dans la colonne du même nom, jamais mêlées aux épreuves.
+    bilan = "{} épreuves sur {} vertes".format(sum(e["statut"] == "vert" for e in epreuves), len(epreuves))
     if verdict == "vert":
-        phrase = "Toutes les épreuves sont vertes, aux valeurs gravées."
+        phrase = bilan + ", aux valeurs gravées."
     elif verdict == "invalide":
         phrase = ("INVALIDE : aucune épreuve rouge, mais le banc a parlé (chaleur, temps réel, réseau "
-                  "ou enregistreur) — ni vert ni rouge, à relancer.")
+                  "ou enregistreur) — ni vert ni rouge, à relancer. " + bilan + ".")
     elif bloquant:
-        phrase = "ROUGE à l'épreuve « {} » : les suivantes n'ont pas été lancées.".format(
-            NOMS.get(bloquant, bloquant))
+        phrase = "ROUGE à l'épreuve « {} » : les suivantes n'ont pas été lancées. {}.".format(
+            NOMS.get(bloquant, bloquant), bilan)
     else:
-        phrase = "ROUGE : fumée incomplète (interrompue avant la fin)."
+        phrase = "ROUGE : fumée incomplète (interrompue avant la fin). " + bilan + "."
     lignes = []
     for e in epreuves:
         compteur = ""
         if e.get("attendu") is not None:
-            compteur = "{} / {} OK, {} KO".format(e.get("ok", 0), e["attendu"], e.get("ko", 0))
+            compteur = "{} vérifications sur {}".format(e.get("ok", 0), e["attendu"])
+            if e.get("ko"):
+                compteur += ", {} KO".format(e["ko"])
         elif e.get("obtenu") is not None:
             compteur = str(e["obtenu"])
         journal = "<code>{}</code>".format(_e(e["journal"])) if e.get("journal") else ""
@@ -419,7 +401,7 @@ image sim reconstruite : {image}</p>
 
 <h2>Épreuves</h2>
 <table>
-<tr><th>Épreuve</th><th>Résultat</th><th>Compteur</th><th>Durée</th><th>Journal</th></tr>
+<tr><th>Épreuve</th><th>Résultat</th><th>Vérifications</th><th>Durée</th><th>Journal</th></tr>
 {lignes}
 </table>
 {notes}
@@ -429,7 +411,7 @@ image sim reconstruite : {image}</p>
 tant que le dossier ne porte pas le marqueur <code>TRAITE</code>. Résumé permanent :
 <code>historique.jsonl</code>.</p>
 
-<footer>Généré par <code>machines/sim/fumee.sh</code> (lot F, zéro token) · <a href="index.html">toutes les fumées</a></footer>""".format(
+<footer>Générée par <code>python3 -m fumee</code> (lot F, zéro token) · <a href="index.html">toutes les fumées</a></footer>""".format(
         debut=_e(_debut_lisible(res)), sha=_e(res.get("sha")), branche=_e(res.get("branche")),
         sale=" — <strong>arbre modifié au départ</strong>" if res.get("sale") else "",
         duree=_e(_duree(res.get("duree_s"))), mode=_e(res.get("mode")), raison=_e(res.get("raison")),
@@ -464,17 +446,9 @@ def rendre_index(resultats: list) -> str:
     return _squelette("Fumée nocturne Didier — sommaire", corps)
 
 
-def ecrire_pages(sortie: Path, brut: Path | None = None) -> None:
-    """Régénère le sommaire (depuis l'historique) et les pages dont le resultat.json complet est
-    encore dans le brut local (les autres pages, versionnées, restent telles quelles)."""
-    resultats = lire_resultats(sortie)
-    if brut is not None:
-        for r in resultats:
-            complet = brut / r["id"] / "resultat.json"
-            if r.get("page") and complet.exists():
-                (sortie / r["page"]).write_text(
-                    rendre_page(json.loads(complet.read_text(encoding="utf-8"))), encoding="utf-8")
-    (sortie / "index.html").write_text(rendre_index(resultats), encoding="utf-8")
+def ecrire_index(sortie: Path) -> None:
+    """Régénère le sommaire depuis l'historique (les pages, versionnées, restent telles quelles)."""
+    (sortie / "index.html").write_text(rendre_index(lire_resultats(sortie)), encoding="utf-8")
 
 
 def a_purger(res, traite: bool, maintenant, jours=PURGE_JOURS) -> bool:
@@ -519,7 +493,7 @@ def nom_de_page(sortie: Path, id_fumee: str) -> str:
 
 
 # --------------------------------------------------------------------------
-# Sous-commandes (appelées par fumee.sh)
+# Sous-commande « due » (appelée par fumee/__main__.py)
 # --------------------------------------------------------------------------
 
 def _maintenant(texte):
@@ -538,108 +512,11 @@ def cmd_due(args) -> int:
                                   rouges_meme_code=rouges_sur_code(args.depot, resultats, vert, code_main),
                                   sha_code=code_main)
     # Une seule ligne, champs séparés par des tabulations : état, raison, depuis, rappel.
-    # « bloquee » (code 1, rien n'est lancé) garde son `depuis` : fumee.sh fait partir le rappel.
+    # « bloquee » (code 1, rien n'est lancé) garde son `depuis` : le rappel part quand même.
     etat = "due" if due else ("bloquee" if depuis else "pas_due")
     print("\t".join([etat, raison, depuis.isoformat() if depuis else "",
                      "oui" if rappel_necessaire(depuis, maintenant) else "non"]))
     return 0 if due else 1
-
-
-def cmd_dernier_vert(args) -> int:
-    vert = dernier_vert(lire_resultats(Path(args.sortie)))
-    if vert is not None:
-        print(vert["sha_complet"])
-    return 0
-
-
-def cmd_epreuve(args) -> int:
-    """Ajoute une épreuve (une ligne JSON) au fichier de travail de la fumée en cours."""
-    e = {"id": args.id}
-    if args.attendu is not None:
-        e.update(ok=args.ok or 0, attendu=args.attendu, ko=args.ko or 0)
-        e["statut"] = args.statut or statut_compteur(e["ok"], e["attendu"], e["ko"])
-    else:
-        if not args.statut:
-            sys.exit("epreuve : --statut ou --attendu est requis")
-        e["statut"] = args.statut
-    for cle, val in (("obtenu", args.obtenu), ("detail", args.detail), ("duree_s", args.duree),
-                     ("journal", args.journal)):
-        if val is not None:
-            e[cle] = val
-    if args.facultative:
-        if args.id not in FACULTATIVES:
-            sys.exit(f"epreuve : {args.id!r} n'est pas une épreuve facultative ({sorted(FACULTATIVES)})")
-        e["facultative"] = True
-    with open(args.jsonl, "a", encoding="utf-8") as f:
-        f.write(json.dumps(e, ensure_ascii=False) + "\n")
-    return 0
-
-
-def _convertir(cle: str, texte: str):
-    if cle in ("rtf", "rtf_min", "charge_1min"):
-        return float(texte) if texte not in ("", "null") else None
-    if cle in ("duree_s", "nb_coeurs"):
-        return int(texte)
-    if cle in ("sale", "essai", "image_reconstruite"):
-        return texte == "1"
-    return texte
-
-
-def cmd_finaliser(args) -> int:
-    """Assemble resultat.json, écrit la page et le sommaire ; imprime le nom de la page."""
-    sortie = Path(args.sortie)
-    epreuves = []
-    if Path(args.jsonl).exists():
-        epreuves = [json.loads(l) for l in Path(args.jsonl).read_text(encoding="utf-8").splitlines() if l.strip()]
-    res = {"version": VERSION, "id": args.id, "notes": [n for n in args.note or []]}
-    for paire in args.meta or []:
-        cle, _, val = paire.partition("=")
-        res[cle] = _convertir(cle, val)
-    res["epreuves"] = epreuves
-    res["verdict"], res["bloquant"] = verdict_global(epreuves)
-    res["page"] = nom_de_page(sortie, args.id)
-    brut = Path(args.brut)
-    res["brut"] = args.brut_affiche or str(brut)
-    dossier = brut / args.id
-    dossier.mkdir(parents=True, exist_ok=True)
-    (dossier / "resultat.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    ajouter_historique(sortie, res)
-    (sortie / res["page"]).write_text(rendre_page(res), encoding="utf-8")
-    ecrire_pages(sortie)
-    print(res["page"])
-    return 0
-
-
-def cmd_pages(args) -> int:
-    ecrire_pages(Path(args.sortie), Path(args.brut) if args.brut else None)
-    return 0
-
-
-def cmd_purger(args) -> int:
-    for ident in purger(Path(args.brut), _maintenant(args.maintenant), args.jours):
-        print("purgé : {}".format(ident))
-    return 0
-
-
-def cmd_amorcer(args) -> int:
-    """Amorce historique.jsonl depuis d'anciens <dossier>/*/resultat.json (journaux versionnés
-    jusqu'au 16/11) ; un id déjà présent n'est pas réécrit."""
-    sortie = Path(args.sortie)
-    connus = {r["id"] for r in lire_resultats(sortie)}
-    anciens = []
-    for f in Path(args.depuis).glob("*/resultat.json"):
-        try:
-            anciens.append(json.loads(f.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-    n = 0
-    for res in sorted(anciens, key=lambda r: r.get("fin") or ""):
-        if res.get("id") and res["id"] not in connus:
-            ajouter_historique(sortie, res)
-            n += 1
-    ecrire_pages(sortie)
-    print("{} fumée(s) ajoutée(s) à l'historique".format(n))
-    return 0
 
 
 def construire_parseur() -> argparse.ArgumentParser:
@@ -648,49 +525,9 @@ def construire_parseur() -> argparse.ArgumentParser:
     s = sub.add_parser("due", help="une fumée est-elle due ? (code 0 = due, 1 = pas due)")
     s.add_argument("--sortie", required=True)
     s.add_argument("--depot", required=True)
-    # F2 (28/11) : le programme de nuit passe origin/main (la révision qu'il teste) ; fumee.sh, main.
-    s.add_argument("--ref", default="main", help="branche de référence (défaut main ; minuterie F2 : origin/main)")
+    s.add_argument("--ref", default="main", help="branche de référence (défaut main ; la minuterie passe origin/main)")
     s.add_argument("--maintenant", help="ISO 8601 (tests)")
     s.set_defaults(fn=cmd_due)
-    s = sub.add_parser("dernier-vert", help="sha complet de la dernière fumée verte")
-    s.add_argument("--sortie", required=True)
-    s.set_defaults(fn=cmd_dernier_vert)
-    s = sub.add_parser("epreuve", help="ajoute une épreuve au fichier de travail")
-    s.add_argument("--jsonl", required=True)
-    s.add_argument("--id", required=True)
-    s.add_argument("--statut", choices=["vert", "rouge", "non_lance", "invalide"])
-    s.add_argument("--ok", type=int)
-    s.add_argument("--attendu", type=int)
-    s.add_argument("--ko", type=int)
-    s.add_argument("--obtenu")
-    s.add_argument("--detail")
-    s.add_argument("--duree", type=int)
-    s.add_argument("--journal")
-    s.add_argument("--facultative", action="store_true",
-                   help="épreuve de FACULTATIVES non lancée faute de prérequis : ne rougit pas la fumée")
-    s.set_defaults(fn=cmd_epreuve)
-    s = sub.add_parser("finaliser", help="écrit resultat.json + page + sommaire")
-    s.add_argument("--jsonl", required=True)
-    s.add_argument("--sortie", required=True)
-    s.add_argument("--id", required=True)
-    s.add_argument("--brut", required=True, help="dossier LOCAL des journaux bruts (<brut>/<id>/)")
-    s.add_argument("--brut-affiche", help="ce chemin, tel qu'affiché sur la page (~ au lieu du HOME)")
-    s.add_argument("--meta", action="append", help="clé=valeur (sha, mode, rtf…)")
-    s.add_argument("--note", action="append")
-    s.set_defaults(fn=cmd_finaliser)
-    s = sub.add_parser("pages", help="régénère le sommaire (et les pages encore dans le brut)")
-    s.add_argument("--sortie", required=True)
-    s.add_argument("--brut")
-    s.set_defaults(fn=cmd_pages)
-    s = sub.add_parser("purger", help="supprime le brut des vertes > 30 j (rouges : seulement si TRAITE)")
-    s.add_argument("--brut", required=True)
-    s.add_argument("--jours", type=int, default=PURGE_JOURS)
-    s.add_argument("--maintenant", help="ISO 8601 (tests)")
-    s.set_defaults(fn=cmd_purger)
-    s = sub.add_parser("amorcer", help="amorce historique.jsonl depuis d'anciens resultat.json")
-    s.add_argument("--sortie", required=True)
-    s.add_argument("--depuis", required=True)
-    s.set_defaults(fn=cmd_amorcer)
     return p
 
 

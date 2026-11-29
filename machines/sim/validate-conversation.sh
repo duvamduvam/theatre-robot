@@ -25,6 +25,8 @@
 #   B4 reprise seule (lot S1, une seule reprise) : « go » du jeu d'origine « didier » à l'instant
 #      tiré (journal « reprise_armee », delai_s dans [10, 40] s, ± 1 s), journal du jeu « reprise »
 #   B5 Didier repart : route_state on après la reprise et x gagne ≥ 0,3 m en ≤ 15 s
+#   B6 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s) — fumée de main du 29/11 03:51 :
+#      l'aller_voir accepté, Didier muet (l'appel 2 ne rendait qu'une ligne GESTE), B1-B5 verts
 # C  « stop » (Didier en marche et à l'écoute)
 #   C1 « stop » publié par la bouche en ≤ 2 s (arrêt d'urgence, AVANT le LLM), d'origine « david »
 #      (un mot d'arrêt est un ORDRE, lot S1)
@@ -471,6 +473,10 @@ on_apres = next((t for t, v in msgs("route_state", go or math.inf, fin_b) if v =
 gain = m.get("x_go15", math.nan) - m.get("x_go", math.nan)
 verdict(on_apres is not None and gain >= 0.3,
         f"B5 Didier repart : route_state on après la reprise, x gagne {gain:.2f} m en 15 s (≥ 0,3)")
+dits_b = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", tb or math.inf, fin_b)
+          if isinstance(v, dict) and v.get("role") == "didier"]
+verdict(tb is not None and dits_b and dits_b[0][0] - tb <= 40,
+        f"B6 Didier répond à « va voir la table basse » ({len(dits_b)} réplique(s))")
 
 # --- C -------------------------------------------------------------------------------------
 stop = next((t for t, v in msgs("rehearsal/chat_move", tc or math.inf) if marche(v, "stop")), None)

@@ -8,7 +8,7 @@
 # réceptions du pilote (cmd_vel, …) sont horodatées à SON horloge : un retard de sa boucle compte
 # aussi contre nous. Graine fixe 20261118. Téléportations par gz-transport (service set_pose).
 #
-# 25 verdicts (ATTENDU_CORPS_SUR=25 dans fumee.sh) :
+# 25 verdicts (corps_sur = 25 dans fumee/plan.toml) :
 #   CS1  démarrage (3)   a. scan à 10 Hz ± 10 %, 720 rayons (ceux du pilote réel, banc du 23/11)
 #                        b. nœud relancé : ARME moins de 5 s après son premier état (1er balayage)
 #                        c. `vue` publié conforme à la pose A : avant seul

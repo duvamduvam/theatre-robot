@@ -1,5 +1,5 @@
 """Le banc (F1, 25/11) : la SEULE porte vers le système (classe Systeme, remplacée par un faux en
-test), et les règles de fumee.sh reprises sans changement : flock, verrou « sim occupée », sim de
+test), et les règles de l'ancien fumee.sh reprises sans changement : flock, verrou « sim occupée », sim de
 quelqu'un d'autre jamais touchée, profil d'énergie (réglage « auto » depuis le 28/11), autorité X,
 arbre de travail à nous.
 """
@@ -149,7 +149,7 @@ class Systeme:
 
 
 def journal(etat: Path, texte: str) -> None:
-    """Une ligne datée dans <etat>/journal.log, partagé avec fumee.sh (borné à 2000 lignes)."""
+    """Une ligne datée dans <etat>/journal.log (borné à 2000 lignes)."""
     f = etat / "journal.log"
     with open(f, "a", encoding="utf-8") as sortie:
         sortie.write("{} {}\n".format(datetime.now().astimezone().isoformat(timespec="seconds"), texte))
@@ -178,7 +178,7 @@ def _tickets_vivants(file: Path) -> list:
 
 
 def prendre_flock(etat: Path, attente_s: float, dormir=time.sleep, dire=None):
-    """Jamais deux fumées à la fois (même fichier que fumee.sh) ; rend le descripteur à garder.
+    """Jamais deux fumées à la fois ; rend le descripteur à garder.
     F2 (28/11) : FILE D'ATTENTE. Une demande qui attend (attente_s > 0) pose un ticket
     <etat>/file/<ns>-<pid> ; seul le plus ancien ticket vivant tente le flock, les autres attendent
     leur tour (au plus attente_s, puis refus), sans jamais toucher à la fumée en cours. Sans attente
@@ -289,7 +289,8 @@ class ProfilEnergie:
     sous frais_c (hystérésis, seuils dans plan.toml [profil]). `balanced` / `performance` : profil
     fixe toute la fumée ; `aucun` : rien touché. SUR SECTEUR seulement (sur batterie on ne vide pas
     le pack pour un test). Jamais bloquant : `powerprofilesctl` absent ou en échec = réglage
-    désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin."""
+    désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin,
+    sauf en « auto » une origine « performance » (reste d'une fumée interrompue) : fin en balanced."""
 
     def __init__(self, sy: Systeme, etat: Path, mode: str, chaud_c: float, frais_c: float, notes=None):
         self.sy, self.etat, self.mode, self.chaud_c, self.frais_c = sy, etat, mode, chaud_c, frais_c
@@ -368,6 +369,13 @@ class ProfilEnergie:
         if self.origine is None:
             return
         origine, self.origine = self.origine, None
+        if self.mode == "auto" and origine == "performance":
+            # 29/11 : un « performance » trouvé au départ est le reste d'une fumée interrompue (ou
+            # de l'ancien fumee.sh), pas un choix de David : le rendre l'entretenait de fumée en
+            # fumée. En auto, la performance ne sert qu'à chaud : on finit TOUJOURS en balanced.
+            journal(self.etat, "profil d'énergie : origine performance non rendue (réglage auto : "
+                               "performance seulement à chaud), fin en balanced")
+            origine = "balanced"
         if origine == self.actuel:
             journal(self.etat, "profil d'énergie : {} (celui d'origine), rien à rendre".format(origine))
         elif self.sy.sortie([self.ppc, "set", origine], delai=10)[0] == 0:
