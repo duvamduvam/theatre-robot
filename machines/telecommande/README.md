@@ -13,7 +13,7 @@ l'ancien `deploy/hosts` (convention : `../README.md`). Le code et la conf ne son
 | `docker/Dockerfile` | l'image de l'appareil (ROS Jazzy + Pillow), la même pour le Pi `c` (ARM) et la sim (x86) ; contextes nommés = les 4 packages (`theatre_contrats`, `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`) et `conf` |
 | `docker/arm/docker-compose-arm.yml` | le compose du Pi `c` : PAS UTILISÉ avant L4d (aucun `devices:` : l'écran, le toucher et les séries sont déclarés alors) |
 | `scripts/launch-ros-in-docker.sh` | l'entrée du conteneur : `colcon build` si besoin, puis `ros2 launch telecommande_core telecommande.launch.py` ; la sim y passe `pilote:=sim` (`machines/sim/telecommande/entree.sh`) |
-| `telecommande.yaml` | le câblage de CETTE machine, lu par le nœud : le PNG courant de l'écran (pilote `sim` seulement) et la période du rendu |
+| `telecommande.yaml` | le câblage de CETTE machine, lu par le nœud : le PNG courant de l'écran (pilote `sim` seulement), la période du rendu et, depuis L4b, le manche — `modele` (`boitier` ou `faders`) et le **plafond de vitesse** (`lineaire_max` 0,25 m/s, `angulaire_max` 1,0 rad/s ; bornes dures 0,5 et 1,0, les maxima du robot). La vitesse se règle ICI (David, 29/11) ; rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran |
 | `packages-docker.txt`, `requirements.txt` | les dépendances de l'image (apt ; `Pillow==13.0.0`, épinglé : les images de référence des tests sont comparées au pixel près) |
 | `rpi/project_bash` | raccourcis du shell du Pi, posés au déploiement (L4d) |
 

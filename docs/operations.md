@@ -538,7 +538,7 @@ R=$PWD
 (cd packages/didier_corps_sur  && $R/.venv/bin/python -m pytest -q -o addopts=)   # corps sûr (A0) : logique, moteur, contrat du nœud
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
-(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a) : logique, rendu au pixel près, pilotes sim
+(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a, L4b) : logique, chemin roues, rendu au pixel près, pilotes sim
 (cd legacy/dadou_control_ros   && $R/.venv/bin/python -m pytest -q -o addopts=)   # télécommande (→ L4)
 (cd packages/didier_vision     && $R/packages/didier_vision/.venv/bin/python -m pytest -q -o addopts=)
 ```
@@ -626,10 +626,22 @@ docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && so
 (418, 290 = le bouton GO / STOP du pied ; les zones de chaque écran sont gravées dans
 `packages/telecommande_core/test/test_ecran.py`. Le CLI `ros2` perd parfois un message : réessayer.)
 Sans `didier_jeu` (sim sans régisseur) l'écran dit « aucun retour du robot » et grise les ordres : c'est
-le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC10)
-rejoue GO, ENVOYER, COUPE, STOP et un ordre refusé sous STOP ; elle exige une sim NEUVE du scénario
-`jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seul le PNG et ce topic de sim
-sont propres à la sim : tout le reste du nœud est celui du Pi.
+le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC15)
+rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : armer et pousser — Didier avance, jamais au-delà
+du plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des désarmements), STOP et un ordre
+refusé sous STOP ; elle exige une sim NEUVE du scénario
+`jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seuls le PNG et les topics de sim
+(`telecommande/sim/toucher`, `…/manche`, `…/figer`) sont propres à la sim : tout le reste du nœud est
+celui du Pi.
+
+**Conduire en sim** : le manche d'essai doit être TENU — une position toutes les 50 ms sur
+`telecommande/sim/manche`, sans trou de plus de 200 ms, sinon il est muet et désarme (c'est voulu).
+La CLI `ros2 topic pub` ne sait pas changer de position sans se relancer, donc sans trou : on conduit
+avec un publieur rclpy qui change la position en continu, comme le fait `validate-telecommande.sh`
+(fonction `tenir`, TC8-TC11), puis onglet Conduire (188, 15) et ARMER (240, 120) au toucher, LÂCHER
+(400, 150) pour finir. À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
+(plafond 0,25 de `machines/telecommande/telecommande.yaml`). Domaine 43 seulement : le pilote `sim`
+est refusé ailleurs.
 
 ## Banc PC — parole et caméra RÉELLES, corps simulé (créé 2026-09-13)
 

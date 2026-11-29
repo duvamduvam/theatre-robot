@@ -1,13 +1,15 @@
 # telecommande_core — README-contrat
 
 Généré par `tools/nouvel_appareil.py telecommande` (gabarit : `packages/theatre_gabarit/README.md`),
-écrit au lot L4a-1 (29/11, spec [`docs/spec-L4-telecommande.md`](../../docs/spec-L4-telecommande.md)).
+écrit au lot L4a-1 (29/11, spec [`docs/spec-L4-telecommande.md`](../../docs/spec-L4-telecommande.md)) ; le
+chemin roues est le lot L4b.
 Les 8 titres ci-dessous sont vérifiés par `theatre_gabarit.essais.verifier_appareil`.
 
 ## Rôle
 
-La télécommande du spectacle, sans roues en L4a : le **fil** de répliques (choix, position, envoyer,
-couper), les **ordres** au jeu, **STOP** et **GO**, et un **écran « Régie »** (480 × 320, dessiné
+La télécommande du spectacle : le **fil** de répliques (choix, position, envoyer, couper), les
+**ordres** au jeu, **STOP** et **GO**, la **conduite** (L4b : un Twist sur `cmd_vel_remote`, manche armé
+depuis l'écran, plafonné par la conf), et un **écran « Régie »** (480 × 320, dessiné
 avec Pillow, la maquette `docs/etudes/ux-telecommande/maquette-regie.html`). Elle n'invente rien :
 elle affiche ce que le robot dit (`corps/etat`, `rehearsal/state`, `scene/objets`, `catalogue`).
 
@@ -30,6 +32,9 @@ que l'état et le diagnostic.
 |---|---|---|---|---|
 | `telecommande/etat` | `StringTime` | sortie | latché | `topics.TELECOMMANDE_ETAT` — enveloppe commune : deux témoins, `liaison` et `manche` |
 | `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels ; refusé hors domaine 43 |
+| `telecommande/sim/manche` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_MANCHE` — la position du manche d'essai en [-1, 1] : `{"x", "y"}` (boîtier) ou `{"gauche", "droite"}` (faders) ; s'en taire = manche muet |
+| `telecommande/sim/figer` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_FIGER` — `{"ms"}` (1 à 5 000) : le prochain rendu bloque, comme un framebuffer figé |
+| `cmd_vel_remote` | `geometry_msgs/Twist` | sortie, 20 Hz armé | `volatile(10)` | `topics.CMD_VEL_REMOTE` — l'entrée `remote` de `twist_mux` (priorité 100, délai 0,5 s, hors corps sûr ; gravé avec `didier_drive/config/twist_mux.yaml`) |
 | `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` |
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
 | `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
@@ -38,7 +43,7 @@ que l'état et le diagnostic.
 | `superviseur/battement` | `Empty` | sortie, 5 Hz | best effort, 1 | `topics.SUPERVISEUR_BATTEMENT` |
 | `corps/etat`, `rehearsal/state`, `scene/objets`, `catalogue`, `jeu/intention` | `StringTime` | entrées | latché | `CORPS_ETAT`, `REHEARSAL_STATE`, `SCENE_OBJETS`, `CATALOGUE` (clé `playlists`), `JEU_INTENTION` |
 
-Écrits aux lots suivants, déjà au contrat : `cmd_vel_remote` (L4b), `ticket` (L4c).
+Écrit au lot suivant, déjà au contrat : `ticket` (L4c).
 
 ## Comportement
 
@@ -69,20 +74,38 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
    première action acceptée).
-10. **Pas encore** : le manche et les roues (« armer » refusé : L4b), le BUG (L4c), la luminosité du
-   visage (réglée à l'écran, non publiée : aucun contrat), l'impro (STOP IMPRO sans effet), « Éteindre »
-   (L4d).
+10. **Conduite** (L4b, décisions 17 à 22 bis). **Armer** (onglet Conduire) : refusé liaison perdue,
+   manche muet (aucune position depuis 200 ms), pas au centre (chaque axe dans la zone morte de 10 % ;
+   faders : les DEUX au centre — un fader ne revient pas seul, laissé en avant il bloque le
+   réarmement), hors de l'onglet Conduire. **Armé** : un Twist par tic (20 Hz), écran « conduite »,
+   pied ambre « Manuel », témoin `manche` vrai. Consigne : boîtier, avance = y, droite = x ; faders,
+   avance = la moyenne, droite = la demi-différence gauche − droite ; × vitesse manuelle × plafond,
+   PUIS bornée au plafond (z positif = vers la gauche, REP 103). **Sept causes de désarmement** :
+   « Lâcher », STOP (désarmement EN PREMIER), onglet quitté, 10 s au centre, rendu vieux de plus de
+   1 s (écran figé), manche muet depuis 200 ms, arrêt du nœud. Chacune : **cinq Twist nuls, puis plus
+   rien** (le deadman de 400 ms du robot couvre la suite), et `jeu/console` stop (Didier reste à l'arrêt
+   jusqu'à GO ; le STOP envoie le sien). Le Twist part AVANT le rendu : un rendu qui bloque ne retient
+   aucune consigne. **Sans homme-mort** (décision 22, limite assumée) : un manche coincé une fois armé
+   n'est arrêté que par STOP ou un changement d'onglet ; la télécommande qui tombe et la radio perdue,
+   par le deadman et le délai du mux.
+11. **Pas encore** : le BUG (L4c), la luminosité du visage (réglée à l'écran, non publiée : aucun
+   contrat), l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
+   L4d-1, boîtier L4d-2).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
-écrit par le pilote sim), `rendu_ms` (100 à 1000, défaut 200).
+écrit par le pilote sim), `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
+marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`), `manche.lineaire_max` (m/s, ]0 ; 0,5],
+défaut 0,25) et `manche.angulaire_max` (rad/s, ]0 ; 1,0], défaut 1,0) — le **plafond** : rien ne part
+au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web).
 
 ## Pilotes
 
 Quatre familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`. **`sim`** (domaine 43
-seulement) : l'écran écrit le PNG courant (atomique) ; le toucher vient du topic `telecommande/sim/toucher` ;
-le gant est muet ; le manche n'a que sa santé (rien à lire en L4a). **`materiel`** : les quatre
-familles `absent` (le nœud reste vivant, diagnostics en ERROR) — framebuffer, evdev et séries sont le
-lot L4d. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
+seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`figer(ms)` : le prochain rendu
+dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
+manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
+**`materiel`** : les quatre familles `absent` (le nœud reste vivant, diagnostics en ERROR ; un manche absent
+est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
 Font Licence) ; Pillow est épinglé (`Pillow==13.0.0`) parce que les images de référence sont comparées
 au pixel près.
 
@@ -93,9 +116,11 @@ Depuis L4a-2 (29/11) : le service `telecommande` du compose de sim (`machines/si
 (défaut `~/tmp/didier/sim/`), à rouvrir dans un navigateur ; on touche par le topic de sim, par exemple GO
 au pied de l'écran :
 `ros2 topic pub --once /didier/telecommande/sim/toucher theatre_interfaces/msg/StringTime '{msg: "{\"x\": 418, \"y\": 290}"}'`
-(les zones : `ecran.zones`, gravées par `test/test_ecran.py`). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC10) fait de même. Sans ROS : `python3 test/vues.py`
-regénère les neuf images de référence (à relire à l'œil).
+(les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
+manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
+(240, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
+(`machines/sim/validate-telecommande.sh`, TC1-TC15, roues en TC8-TC12) fait de même. Sans ROS :
+`python3 test/vues.py` regénère les dix images de référence (à relire à l'œil).
 
 ## Tester
 
@@ -103,8 +128,9 @@ regénère les neuf images de référence (à relire à l'œil).
 cd packages/telecommande_core && ../../.venv/bin/python -m pytest -q -o addopts=
 ```
 
-Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée), les formes exactes des
-messages comparées à celles de la page scène et du corps sûr, les neuf écrans au pixel près et la table
+Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée ; le chemin roues dans
+`test/test_roues.py`, chaque règle contrôlée par mutation), les formes exactes des messages comparées à
+celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les dix écrans au pixel près et la table
 des zones touchables (testée contre ces images), `ros.py` avec un faux rclpy, les pilotes, les réglages,
 et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
