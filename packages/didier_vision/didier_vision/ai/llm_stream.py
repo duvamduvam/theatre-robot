@@ -61,6 +61,11 @@ SITUATION_PREFIX = ("Notes de ton metteur en scène sur la scène en ce moment (
                     "pour faire avancer l'histoire, jamais à réciter) : ")
 DIRECTION_PREFIX = ("Direction de jeu pour cette réplique (à jouer avec tes mots, "
                     "jamais à réciter) : ")
+# État du corps (spec S2 §2 et §4) : c'est le « Ton corps » auquel renvoient les consignes de
+# cohérence du prompt. Séance du 29/11 : il n'était donné qu'à l'appel 2 d'un tour de geste ; les
+# tours ordinaires et spontanés recevaient la règle sans l'état, et Didier inventait (« je
+# contourne », « j'ai bien tourné », « trop collé aux obstacles »).
+CORPS_PREFIX = "Ton corps (à ne jamais réciter) : "
 
 
 class EmptyReplyError(RuntimeError):
@@ -157,7 +162,8 @@ class StreamingBrain:
     def stream_reply(self, user_text: str, extra_system: Optional[str] = None,
                      situation: Optional[str] = None,
                      direction: Optional[str] = None,
-                     historise: bool = True, suite_du_tour: bool = False) -> Iterator[str]:
+                     historise: bool = True, suite_du_tour: bool = False,
+                     corps: Optional[str] = None) -> Iterator[str]:
         """Envoie `user_text` au LLM, streame les deltas de la réponse, et
         met à jour l'historique (ChatDB) : le message utilisateur est ajouté
         AVANT l'appel (il doit faire partie du contexte envoyé), la réponse
@@ -181,6 +187,10 @@ class StreamingBrain:
         SITUATION_PREFIX / DIRECTION_PREFIX), jamais historisés (un tableau
         périmé qui survivrait dans l'historique ferait parler Didier d'une
         scène finie).
+
+        `corps` (phrase de `corps/etat`, spec S2 §4) : même règle, message system après le
+        tableau (préfixe CORPS_PREFIX), jamais historisé. Absent de l'appel 2 d'un tour de
+        geste : sa consigne porte déjà l'état à jour (geste_dabord.consigne_appel_2).
 
         `historise=False` (lot « texte raccord », 18/11 : réplique CONTRÔLÉE
         après un geste refusé, qui peut être rejetée puis régénérée) : ni
@@ -225,6 +235,8 @@ class StreamingBrain:
         if situation:
             messages.append({"role": "system",
                              "content": SITUATION_PREFIX + situation + self._situation_suffix})
+        if corps and not suite_du_tour:
+            messages.append({"role": "system", "content": CORPS_PREFIX + corps})
         if direction and not suite_du_tour:
             messages.append({"role": "system", "content": DIRECTION_PREFIX + direction})
         messages += history

@@ -163,3 +163,43 @@ def test_tour_ordinaire_inchange(tmp_path):
     assert brain._history_entry.get_history() == [
         {"role": "user", "content": "Bonjour."},
         {"role": "assistant", "content": 'Bonjour David ! {"emotion": "happy"}'}]
+
+
+# --- L'état du corps à CHAQUE réplique (spec S2 §4, séance du 29/11) -------------------
+# Les consignes de cohérence renvoient à « Ton corps », qui n'était donné qu'à l'appel 2 d'un
+# tour de geste : les tours ordinaires et spontanés inventaient (« je contourne le gros gris »).
+
+def _scene_avec_corps(tmp_path, reponses, phrase):
+    from didier_vision.ai.stage import StageState
+    import time as _t
+    moteur, client, brain, dits = _scene(tmp_path, reponses)
+    moteur._stage = StageState()
+    moteur._stage.set_corps_phrase(phrase, _t.monotonic())
+    return moteur, client, dits
+
+
+def test_seance_29_11_le_tour_ordinaire_recoit_letat_du_corps(tmp_path):
+    from didier_vision.ai.llm_stream import CORPS_PREFIX
+    moteur, client, _ = _scene_avec_corps(
+        tmp_path, [["Bonjour David !"]], "Tu es arrêté. Devant toi à 3 m : « elephant ».")
+    moteur._speak_reply("Ça va ?", mute=True)
+    systemes = [m["content"] for m in client.completions.messages[0] if m["role"] == "system"]
+    assert CORPS_PREFIX + "Tu es arrêté. Devant toi à 3 m : « elephant »." in systemes
+
+
+def test_seance_29_11_le_tour_spontane_recoit_letat_du_corps(tmp_path):
+    from didier_vision.ai.llm_stream import CORPS_PREFIX
+    moteur, client, _ = _scene_avec_corps(tmp_path, [["Tiens, un éléphant."]], "Tu roules sur ta route.")
+    moteur._speak_reply("", direction="Salue l'éléphant.", spontaneous=True, mute=True)
+    systemes = [m["content"] for m in client.completions.messages[0] if m["role"] == "system"]
+    assert CORPS_PREFIX + "Tu roules sur ta route." in systemes
+
+
+def test_seance_29_11_lappel_2_ne_recoit_pas_letat_en_double(tmp_path):
+    from didier_vision.ai.llm_stream import CORPS_PREFIX
+    moteur, client, _ = _scene_avec_corps(
+        tmp_path, [['GESTE {"marche": "go"}\n'], ["En route !"]], "Tu es arrêté.")
+    moteur._speak_reply("Allez, go.", mute=True)
+    appel_2 = client.completions.messages[1]
+    assert not any(m["content"].startswith(CORPS_PREFIX) for m in appel_2 if m["role"] == "system")
+    assert "Tu es arrêté." in appel_2[-1]["content"], "la consigne de l'appel 2 porte l'état"
