@@ -22,7 +22,8 @@ def test_noms_graves():
     assert (contrat.ETAT, contrat.SIM_TOUCHER, contrat.DIAGNOSTICS) == (
         "telecommande/etat", "telecommande/sim/toucher", "diagnostics")
     assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "diagnostics")
-    assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "superviseur/battement")
+    assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "designate",
+                               "superviseur/battement")
     assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
 
 
@@ -30,15 +31,16 @@ def test_noms_venus_de_theatre_contrats():
     from theatre_contrats import appareils, topics
     assert contrat.ETAT == topics.TELECOMMANDE_ETAT == appareils.REGISTRE["telecommande"]["etat"]
     assert appareils.REGISTRE["telecommande"]["ordres"] == {}        # aucun ordre : elle écrit chez les autres
-    assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.BATTEMENT) == (
-        topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.SUPERVISEUR_BATTEMENT)
+    assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.DESIGNATE,
+            contrat.BATTEMENT) == (topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD,
+                                   topics.DESIGNATE, topics.SUPERVISEUR_BATTEMENT)
 
 
 def test_types_graves():
     st = "theatre_interfaces/msg/StringTime"
     assert contrat.TYPES == {
         "telecommande/etat": st, "telecommande/sim/toucher": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
-        "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st,
+        "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st, "designate": st,
         "superviseur/battement": "std_msgs/msg/Empty",
         "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
 
@@ -47,7 +49,7 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     assert contrat.QOS == {
         "telecommande/etat": (True, 1, True), "telecommande/sim/toucher": (True, 10, False),
         "diagnostics": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
-        "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False),
+        "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False), "designate": (True, 10, False),
         "superviseur/battement": (False, 1, False),
         "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
         "catalogue": (True, 1, True), "jeu/intention": (True, 1, True)}
@@ -93,6 +95,15 @@ def test_les_messages_sont_ceux_de_la_page_scene():
     assert 'envoyerCmd("jeu/console", { presence: true });' in js
     from didier_web.web_protocol import stop_all_commands
     assert ("audio", "stop") in stop_all_commands() and ("animation", False) in stop_all_commands()
+
+
+def test_designate_est_celui_que_le_suivi_ecoute():
+    """Le topic existe déjà côté vision (StringTime, abonné volatile de profondeur 10, « on » / « off »
+    en JSON ou brut) : la télécommande l'écrit tel quel, elle n'en crée aucun."""
+    suivi = _src(MONO / "packages" / "didier_vision" / "didier_vision" / "nodes" / "person_tracker_node.py")
+    assert 'DESIGNATE_TOPIC = "designate"' in suivi
+    assert "self.create_subscription(StringTime, DESIGNATE_TOPIC, self._on_designate, 10)" in suivi
+    assert contrat.DESIGNATE == "designate"
 
 
 def test_aucune_regle_dans_le_noeud():

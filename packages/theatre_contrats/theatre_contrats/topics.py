@@ -39,6 +39,10 @@ VISION_PERSON = 'vision/person'
 VISION_PERSON_BOX = 'vision/person_box'
 # std_msgs/String '<hostname> uptime=<s>s' toutes les 5 s : preuve de vie du Pi vision.
 VISION_STATUS = 'vision/status'
+# StringTime COMMANDE (volatile, pas latché), JSON "on" | "off" : « on » verrouille le suivi sur la
+# personne centrée (« c'est moi »), « off » rend le regard libre. Lu par person_tracker_node ; écrit
+# par la télécommande (touches C'EST MOI / REGARD LIBRE du gant, lot L4a-2). Topic ancien, nommé ici.
+DESIGNATE = 'designate'
 
 # ---------------------------------------------------------------- sélecteur de jeu (lot A1, SIM-ONLY)
 # Contrat : docs/spec-A1-selecteur-de-jeu.md §4 (mono-dépôt). Producteur ou

@@ -116,6 +116,7 @@ services:
       - ./validate-data-edit.sh:/home/ros2_ws/validate-data-edit.sh:ro
       - ./validate-machines.sh:/home/ros2_ws/validate-machines.sh:ro
       - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro
+      - ./validate-telecommande.sh:/home/ros2_ws/validate-telecommande.sh:ro
       - ./validate-rehearsal-route.sh:/home/ros2_ws/validate-rehearsal-route.sh:ro
       - ./validate-rehearsal-faults.sh:/home/ros2_ws/validate-rehearsal-faults.sh:ro
       - ./validate-rehearsal-chantiers.sh:/home/ros2_ws/validate-rehearsal-chantiers.sh:ro
@@ -258,23 +259,27 @@ services:
       - ../../packages/didier_perception:/home/ros2_ws/src/didier_perception
 
   telecommande:
+    # Lot L4a-2 (29/11, spec L4 décision 23) : la télécommande NEUVE, écrite avec le gabarit, qui
+    # remplace l'ancienne (legacy/dadou_control_ros, que le Pi `c` garde). Pilote `sim` : l'écran
+    # est un PNG (log-telecommande/ecran.png, lisible depuis le PC), le toucher vient du topic
+    # telecommande/sim/toucher, le gant est muet. Aucun /dev, aucun bureau.
     container_name: didier-sim-telecommande
     image: didier-sim/telecommande:local
-    # Empreinte (fumee/images.py) : le conf/ du legacy (son Dockerfile), pas tout le contexte.
-    x-empreinte:
-      - legacy/dadou_control_ros/conf
     build:
-      # Décision 7 : le Dockerfile x86 legacy TEL QUEL (L4 réécrit la télécommande).
-      context: ../../legacy/dadou_control_ros
-      dockerfile: conf/docker/x86/Dockerfile-x86
+      # LE Dockerfile du futur Pi `c`, contextes nommés = les 4 packages de l'appareil.
+      context: ../telecommande/docker
+      dockerfile: Dockerfile
       additional_contexts:
-        theatre_interfaces: ../../packages/theatre_interfaces
+        conf: ../telecommande
         theatre_contrats: ../../packages/theatre_contrats
-        dadou_utils_ros: ../../packages/dadou_utils_ros
+        theatre_interfaces: ../../packages/theatre_interfaces
+        theatre_gabarit: ../../packages/theatre_gabarit
+        telecommande_core: ../../packages/telecommande_core
+    entrypoint: ["/bin/bash", "/home/ros2_ws/sim/entree-telecommande.sh"]
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 : docker stop = SIGKILL à 10 s, sans
+    # repos des pilotes) ; il relaie SIGINT au nœud.
+    stop_signal: SIGINT
     environment:
-      # Pas d'interface en sim (18/11, David : « ça ne sert à rien ») : la fenêtre Tk
-      # s'ouvrait sur le bureau à chaque relance. Le nœud et ses éditeurs tournent seuls.
-      - TELECOMMANDE_SANS_IHM=1
       - ROS_DOMAIN_ID=43
       # Fast DDS en UDP SEUL (21/11) : voir l'en-tête « Transport ».
       - FASTDDS_BUILTIN_TRANSPORTS=UDPv4
@@ -284,14 +289,16 @@ services:
     ipc: "host"
     pid: "service:monde"
     volumes:
+      - ./telecommande/entree.sh:/home/ros2_ws/sim/entree-telecommande.sh:ro
+      # La conf de la machine, comme sur le Pi (src/telecommande/conf/) : telecommande.yaml (le
+      # câblage, lu tel quel par la sim) et le script de démarrage.
+      - ../telecommande:/home/ros2_ws/src/telecommande/conf:ro
       - ${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}/log-telecommande:/home/ros2_ws/log
-      - ../../legacy/dadou_control_ros/conf:/home/ros2_ws/src/controller/conf
-      - ../../legacy/dadou_control_ros/controller:/home/ros2_ws/src/controller/controller
-      - ../../legacy/dadou_control_ros/json:/home/ros2_ws/src/controller/json
-      - ../../legacy/dadou_control_ros/medias:/home/ros2_ws/src/controller/medias
-      - ../../packages/theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      # Sources : les 4 packages de l'appareil.
       - ../../packages/theatre_contrats:/home/ros2_ws/src/theatre_contrats
-      - ../../packages/dadou_utils_ros:/home/ros2_ws/src/dadou_utils_ros
+      - ../../packages/theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      - ../../packages/theatre_gabarit:/home/ros2_ws/src/theatre_gabarit
+      - ../../packages/telecommande_core:/home/ros2_ws/src/telecommande_core
 
   sono:
     # Lot L3b (28/11, spec L3 décision 20) : le 1er APPAREIL, écrit avec le gabarit. En sim on VOIT

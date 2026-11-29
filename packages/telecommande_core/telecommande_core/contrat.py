@@ -19,13 +19,14 @@ DIAGNOSTICS = "diagnostics"      # relatif : /didier/diagnostics, comme celui de
 
 TOPICS = (ETAT, SIM_TOUCHER, DIAGNOSTICS)
 
-# Écrits chez le robot (décisions 10 à 14) : un StringTime chacun, sauf le battement (Empty).
+# Écrits chez le robot (décisions 10 à 14, + `designate`) : un StringTime chacun, sauf le battement (Empty).
 AUDIO = topics.AUDIO
 ANIMATION = topics.ANIMATION
 JEU_CONSOLE = topics.JEU_CONSOLE
 REHEARSAL_CMD = topics.REHEARSAL_CMD
+DESIGNATE = topics.DESIGNATE        # « on » = c'est moi, « off » = regard libre (touches du gant, L4a-2)
 BATTEMENT = topics.SUPERVISEUR_BATTEMENT
-PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, BATTEMENT)
+PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, DESIGNATE, BATTEMENT)
 # Lus chez le robot (décisions 8, 9 et 11) : tous des StringTime LATCHÉS.
 CORPS_ETAT = topics.CORPS_ETAT
 REHEARSAL_STATE = topics.REHEARSAL_STATE
@@ -42,5 +43,5 @@ TYPES = {ETAT: STRING_TIME, SIM_TOUCHER: STRING_TIME, DIAGNOSTICS: "diagnostic_m
 # (fiable, profondeur, latché) — la forme de theatre_contrats.qos ; le battement : best effort 1.
 QOS = {ETAT: (True, 1, True), SIM_TOUCHER: (True, 10, False), DIAGNOSTICS: (True, 10, False),
        AUDIO: (True, 10, False), ANIMATION: (True, 10, False), JEU_CONSOLE: (True, 10, False),
-       REHEARSAL_CMD: (True, 10, False), BATTEMENT: (False, 1, False),
+       REHEARSAL_CMD: (True, 10, False), DESIGNATE: (True, 10, False), BATTEMENT: (False, 1, False),
        **{t: (True, 1, True) for t in LUS}}

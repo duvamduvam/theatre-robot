@@ -326,6 +326,21 @@ def test_stop_impro_sans_effet_et_action_inconnue():
     assert tc.action("_a_stop", "gant", None, 1500) == "_a_stop" and sorties == []
 
 
+def test_c_est_moi_et_regard_libre_publient_designate():
+    """Touches du gant (décidé le 29/11) : `designate` « on » puis « off », sans autre message ; elles
+    ne se disent que sur le fil de l'écran (bandeau), jamais refusées sans liaison (rien ne part)."""
+    tc, sorties, _ = faire()
+    assert tc.action("c_est_moi", "gant", None, 1500) == "" and sorties == [("designate", "on", 0)]
+    assert tc.vue(1500)["flash"] == "c'est moi"
+    assert tc.action("regard_libre", "gant", None, 1600) == "" and sorties[1:] == [("designate", "off", 0)]
+    assert tc.vue(1600)["flash"] == "regard libre"
+    sorties.clear()
+    assert tc.action("c_est_moi", "gant", None, 9000) == "pas parti : liaison perdue" and sorties == []
+    assert tc._refus["code"] == "liaison_perdue"
+    tc2, sorties2, _ = sans_jeu()                      # pas de jeu : le suivi reste joignable
+    assert tc2.action("c_est_moi", "gant", None, 5000) == "" and sorties2 == [("designate", "on", 0)]
+
+
 def test_onglets_et_reglages():
     tc, _, _ = faire()
     assert tc.action("onglet", "ecran", "conduire", 1500) == "" and tc.vue(1500)["ecran"] == "armer"
@@ -437,11 +452,12 @@ def test_toucher_sim_valide_ses_entrees():
 
 def test_le_gant_agit_par_son_nom():
     tc, sorties, pilotes = faire()
-    pilotes.gant.lire = lambda: ["suivant", "stop_impro", "stop"]
+    pilotes.gant.lire = lambda: ["suivant", "stop_impro", "stop", "c_est_moi", "regard_libre"]
     tc.tic(0)
     assert [(t, v) for t, v, _ in sorties if t not in ("superviseur/battement", "jeu/console")][:2] == [
         ("audio", "didier20/long.mp3"), ("animation", "move-speak")]
     assert ("jeu/console", {"cmd": "stop"}, 0) in sorties
+    assert [v for t, v, _ in sorties if t == "designate"] == ["on", "off"]
 
 
 # ---------------------------------------------------------------- l'état publié

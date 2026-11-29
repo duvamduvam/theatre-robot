@@ -35,6 +35,7 @@ JEU_COL_X = 330                                       # le fil à gauche, les gr
 LISTE_X0, LISTE_X1 = 10, LARGEUR - 10
 RANGEE_H, RANGEE_PAS = 34, 36
 RANGEES_MAX_PLEIN = 6                                 # au-delà, rangées compactes (7 fils au 29/11)
+PAS_LIGNE_COURANTE = 30                               # entre les deux lignes de la réplique en cours
 
 # Couleurs de la maquette (variables CSS .t-A).
 FOND, TEXTE, DOUX, FAIT = "#0f0c0d", "#f4ede2", "#a3978d", "#5d544f"
@@ -183,6 +184,20 @@ def _tronque(texte, police, largeur):
     return texte + "…"
 
 
+def _lignes(texte, police, largeur, n=2):
+    """`texte` en `n` lignes au plus, retour à la ligne au mot ; ce qui dépasse la dernière ligne
+    (ou un mot plus large qu'une ligne) finit en « … »."""
+    mots, lignes = texte.split(), []
+    while mots and len(lignes) < n - 1:
+        ligne = mots.pop(0)
+        while mots and police.getlength(ligne + " " + mots[0]) <= largeur:
+            ligne += " " + mots.pop(0)
+        lignes.append(ligne)
+    if mots:
+        lignes.append(" ".join(mots))
+    return [_tronque(ligne, police, largeur) for ligne in lignes]
+
+
 def _texte(d, x, y, texte, police, couleur, ancre="lm", largeur=None):
     if largeur is not None:
         texte = _tronque(texte, police, largeur)
@@ -230,8 +245,10 @@ def _ligne_courante(img, d, rect, n, label, taille):
     _degrade(img, rect, *CUR_FOND)
     d.rectangle([rect[0], rect[1], rect[0] + 4, rect[3] - 1], fill=AMBRE)
     _texte(d, rect[0] + 14, rect[1] + 12, n, _police("mono", 13, 500), CUR_N)
-    _texte(d, rect[0] + 40, (rect[1] + rect[3]) // 2, label, _police("sans", taille, 800), CUR_TEXTE,
-           largeur=rect[2] - rect[0] - 48)
+    police, milieu = _police("sans", taille, 800), (rect[1] + rect[3]) // 2
+    lignes = _lignes(label, police, rect[2] - rect[0] - 48)        # la réplique tient sur 2 lignes
+    for k, ligne in enumerate(lignes):
+        _texte(d, rect[0] + 40, milieu + (2 * k - len(lignes) + 1) * PAS_LIGNE_COURANTE // 2, ligne, police, CUR_TEXTE)
 
 
 def _entete(d, vue):

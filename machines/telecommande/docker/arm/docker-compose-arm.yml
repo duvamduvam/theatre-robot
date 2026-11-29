@@ -1,0 +1,41 @@
+# Compose du Pi (geste G8) : chemins relatifs à la disposition du Pi (ce fichier est
+# src/telecommande/conf/docker/arm/ ; ../../.. = src/telecommande/, ../../../.. = src/).
+# Contextes nommés et montages de sources = la liste `packages` que machine.yml déclarera au lot
+# L4d (gravée alors par test_arborescence.py). PAS ENCORE UTILISÉ : le Pi `c` garde l'ancienne
+# télécommande (machine.yml) jusqu'à L4d ; la sim construit la même image par son propre compose.
+# Modèle en service : machines/sono/docker/arm/.
+services:
+  dadou-telecommande:
+    container_name: dadou-telecommande-container
+    # Image LOCALE, jamais sur le Hub : construite par le rôle conteneur si elle manque.
+    image: didier/telecommande-arm:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      additional_contexts:
+        theatre_contrats: ../../../../theatre_contrats
+        theatre_interfaces: ../../../../theatre_interfaces
+        theatre_gabarit: ../../../../theatre_gabarit
+        telecommande_core: ../../../../telecommande_core
+        conf: ../..
+    # Supervision par le démon Docker, comme le robot (relance sur crash et au boot).
+    restart: unless-stopped
+    # `ros2 launch` en PID 1 IGNORE SIGTERM (mesuré le 28/11 sur la sono : docker stop = SIGKILL à
+    # 10 s, pilotes jamais au repos). SIGINT est relayé au nœud, qui met ses pilotes au repos.
+    stop_signal: SIGINT
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # Namespace ABSOLU de l'appareil : celui du robot qu'il sert (/didier/telecommande).
+      - ROBOT_NAME=${ROBOT_NAME:-didier}
+    network_mode: "host"
+    volumes:
+      - ../../../conf:/home/ros2_ws/src/telecommande/conf
+      - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
+      - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
+      - ../../../../theatre_gabarit:/home/ros2_ws/src/theatre_gabarit
+      - ../../../../telecommande_core:/home/ros2_ws/src/telecommande_core
+      - ../../../../../build:/home/ros2_ws/build
+      - ../../../../../install:/home/ros2_ws/install
+      - ../../../../../log:/home/ros2_ws/log
+    # Aucun /dev en L4a : l'écran (framebuffer), le toucher (evdev) et les séries du boîtier et du
+    # gant sont déclarés par L4d, en `devices:` nommés — jamais `privileged` ni /dev entier.

@@ -1,0 +1,4 @@
+# Dépendances pip de l'image (lot L4a, geste G8) : Pillow dessine l'écran (spec L4 décision 3).
+# ÉPINGLÉ : les images de référence des tests sont comparées au pixel près, et le dessin du texte
+# change d'une version de FreeType à l'autre ; même version que requirements-test.txt.
+Pillow==13.0.0

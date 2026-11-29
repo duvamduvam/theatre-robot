@@ -135,7 +135,7 @@ def test_noms_d_appareil_reserves():
 
 # --- relecture adverse de L3a (28/11, avant L3b) ----------------------------------------------
 def test_espaces_reserves_graves_et_independants_du_registre(monkeypatch):
-    assert len(ap.ESPACES_RESERVES) == 36 and "sono" not in ap.ESPACES_RESERVES
+    assert len(ap.ESPACES_RESERVES) == 37 and "designate" in ap.ESPACES_RESERVES and "sono" not in ap.ESPACES_RESERVES
     assert "telecommande" not in ap.ESPACES_RESERVES
     # Inscrire `corps_sur` ou `jeu` au registre ne les rend PAS admissibles (le trou d'avant).
     monkeypatch.setitem(ap.REGISTRE, "corps_sur", {"etat": "corps_sur/etat", "ordres": {}})

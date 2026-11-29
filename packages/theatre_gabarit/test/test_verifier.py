@@ -17,9 +17,10 @@ from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appa
 
 # Les comptes gravés des listes ({services}, {apres_socle} de LISTES_A_ETENDRE) sont lus
 # dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
-# 28/11 — 5 services, 16 épreuves dont 12 à script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes).
+# 29/11 — 5 services, 17 épreuves dont 13 à script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes ;
+# L4a-2 : + telecommande).
 IDS_PLAN = ("image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-            "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation")
+            "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation")
 PLAN_COMPLET = "".join(f'[[epreuve]]\nid = "{i}"\n' + (f'script = "validate-{i}.sh"\n' if i not in (
     "image", "demarrage", "rtf", "parle") else "") + "\n" for i in IDS_PLAN)
 README_COMPLET = "".join(f"## {t}\n\ntexte\n\n" for t in (

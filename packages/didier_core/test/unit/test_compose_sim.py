@@ -24,8 +24,10 @@ SERVICES = {
     "monde": ("didier-sim-monde", "didier-sim/monde:local", "machines/sim/monde/Dockerfile"),
     "robot": ("didier-sim-robot", "didier-sim/robot:local", "machines/robot/docker/Dockerfile"),
     "vision": ("didier-sim-vision", "didier-sim/vision:local", "machines/vision/docker/Dockerfile"),
+    # Lot L4a-2 (29/11) : la télécommande NEUVE (gabarit), avec le Dockerfile de son futur Pi ; elle
+    # remplace l'ancienne (legacy/dadou_control_ros), qui n'est plus dans la sim.
     "telecommande": ("didier-sim-telecommande", "didier-sim/telecommande:local",
-                     "legacy/dadou_control_ros/conf/docker/x86/Dockerfile-x86"),
+                     "machines/telecommande/docker/Dockerfile"),
     # Lot L3b (28/11, spec L3 décision 20) : le 1er appareil, avec le Dockerfile de son Pi.
     "sono": ("didier-sim-sono", "didier-sim/sono:local", "machines/sono/docker/Dockerfile"),
 }
@@ -39,7 +41,8 @@ EPREUVES = ["validate-audio.sh", "validate-catalogue.sh", "validate-conversation
             "validate-jeu-a1.sh",
             "validate-machines.sh",
             "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-            "validate-rehearsal-route.sh", "validate-sono.sh"]   # L3b : la sono
+            "validate-rehearsal-route.sh", "validate-sono.sh",   # L3b : la sono
+            "validate-telecommande.sh"]                         # L4a-2 : la télécommande neuve
 # Décision 2 : la dernière commande de l'entrée du robot, mot pour mot.
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '
               'use_sim_time:=true camera_topic:=camera/image_raw camera_compressed:=false '
@@ -254,6 +257,29 @@ def test_l_entree_de_la_sono_refuse_hors_43_et_pose_le_pilote_sim():
               if l.strip() and not l.lstrip().startswith("#")]
     assert lignes[0] == 'if [ "${ROS_DOMAIN_ID:-}" != 43 ]; then'
     assert lignes[-1] == "exec /bin/bash /home/ros2_ws/src/sono/conf/scripts/launch-ros-in-docker.sh pilote:=sim"
+
+
+def test_la_telecommande_de_la_sim_est_l_appareil_neuf_sans_ancien_ni_dev():
+    """L4a-2 (spec L4 décision 23) : pilote:=sim posé par l'entrée de la SIM ; l'écran est un PNG dans le
+    dossier des journaux (aucun /dev, aucun bureau) ; plus rien de `legacy/` ; mêmes contextes nommés et
+    mêmes montages que les quatre packages de l'appareil."""
+    tc = _services()["telecommande"]
+    assert tc["entrypoint"] == ["/bin/bash", "/home/ros2_ws/sim/entree-telecommande.sh"]
+    assert tc["stop_signal"] == "SIGINT"
+    assert "./telecommande/entree.sh:/home/ros2_ws/sim/entree-telecommande.sh:ro" in tc["volumes"]
+    assert "../telecommande:/home/ros2_ws/src/telecommande/conf:ro" in tc["volumes"]
+    paquets = ["telecommande_core", "theatre_contrats", "theatre_gabarit", "theatre_interfaces"]
+    assert sorted(tc["build"]["additional_contexts"]) == sorted(paquets + ["conf"])
+    for p in paquets:
+        assert (COMPOSE.parent / tc["build"]["additional_contexts"][p]).resolve() == PACKAGES / p, p
+        assert f"../../packages/{p}:/home/ros2_ws/src/{p}" in tc["volumes"], p
+    assert not [v for v in tc["volumes"] if "legacy" in v] and "TELECOMMANDE_SANS_IHM" not in str(tc)
+    lignes = [l.strip() for l in (SIM / "telecommande" / "entree.sh").read_text(encoding="utf-8").splitlines()
+              if l.strip() and not l.lstrip().startswith("#")]
+    assert lignes[0] == 'if [ "${ROS_DOMAIN_ID:-}" != 43 ]; then'
+    assert lignes[-1] == ("exec /bin/bash /home/ros2_ws/src/telecommande/conf/scripts/launch-ros-in-docker.sh "
+                          "pilote:=sim")
+    assert _cibles(tc)["/home/ros2_ws/log"].endswith("/log-telecommande")      # le PNG sort du conteneur
 
 
 def test_l_entree_du_monde_refuse_hors_43_avant_tout():

@@ -1,0 +1,11 @@
+################# PROJECT PARAMS ###################
+# Raccourcis du shell du Pi de la télécommande (lot L4a, geste G8) — posés par L4d au déploiement.
+
+alias ll='ls -alh'
+alias s='source ~/.bashrc'
+alias log='sudo docker logs -f --tail 100 dadou-telecommande-container'
+alias start='sudo service telecommande start && log'
+alias stop='sudo service telecommande stop'
+alias restart='stop && start'
+alias status='sudo service telecommande status'
+alias in='sudo docker exec -it dadou-telecommande-container /bin/bash'

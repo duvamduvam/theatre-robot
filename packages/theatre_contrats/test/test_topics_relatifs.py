@@ -19,6 +19,7 @@ def test_topics_de_la_vision_graves():
     assert topics.VISION_PERSON == "vision/person"
     assert topics.VISION_PERSON_BOX == "vision/person_box"
     assert topics.VISION_STATUS == "vision/status"
+    assert topics.DESIGNATE == "designate"        # L4a-2 : lu par person_tracker_node, écrit par la télécommande
 
 
 def test_topics_du_jeu_graves():
@@ -93,4 +94,5 @@ def test_nombre_de_topics_grave():
     # + 3 sono (lot L3a, 28/11 : sono/audio, sono/relais, sono/etat — premier appareil du registre).
     # + 6 (lot L4a, 29/11 : rehearsal/cmd, rehearsal/state, telecommande/etat, telecommande/sim/toucher,
     # ticket, cmd_vel_remote).
-    assert len(_noms_de_topics()) == 52
+    # + 1 designate (lot L4a-2, 29/11 : topic ancien de la vision, nommé pour que la télécommande l'écrive).
+    assert len(_noms_de_topics()) == 53

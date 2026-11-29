@@ -67,7 +67,7 @@ PREFIXES_RESERVES = ("cmd_vel", "route", "wheels", "chat", "rehearsal", "e_stop"
 ESPACES_RESERVES = frozenset({
     "animation", "animation_state", "audio", "catalogue", "cmd_vel_anim_sur", "cmd_vel_follow_sur",
     "cmd_vel_remote", "cmd_vel_web_sur", "corps", "corps_sur", "data_edit", "data_edit_result", "deploy_sha",
-    "expression", "face", "jeu", "left_arm", "left_eye", "lights", "neck", "relay", "right_arm",
+    "designate", "expression", "face", "jeu", "left_arm", "left_eye", "lights", "neck", "relay", "right_arm",
     "rehearsal", "right_eye", "robot_lights", "roues_refusees", "scan", "scene", "speak", "superviseur",
     "system", "ticket", "validation_sim", "validation_sim_demande", "vision", "wheels"})
 
