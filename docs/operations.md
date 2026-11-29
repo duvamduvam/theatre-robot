@@ -1491,8 +1491,10 @@ fumée **verte** supprimé au-delà de **30 jours** ; brut d'une fumée **rouge 
 son dossier ne porte pas le marqueur **`TRAITE`** (`touch ~/tmp/didier/fumee-brut/<id>/TRAITE`
 une fois la conclusion écrite dans `docs/incidents/`), puis 30 jours comme une verte.
 Les journaux sont COPIÉS hors des conteneurs avant leur arrêt, dans ce brut
-(`<épreuve>.log`, `conteneur-<phase>.tar.gz` = logs ROS + journaux de séance + sortie des 4
-conteneurs (`<service>-docker.log`),
+(`<épreuve>.log`, `conteneur-<épreuves>.tar.gz` = logs ROS + journaux de séance + sortie de chaque
+conteneur (`<service>-docker.log`, dont `vision-docker.log` : le journal du nœud chat) ; l'archive
+porte les épreuves que la sim a servies (`conteneur-rtf+conversation.tar.gz`, suffixe `-2` au rejeu ;
+avant le 29/11, elle portait le nom de l'épreuve SUIVANTE),
 les fichiers > 1 Mo réduits à leurs 3000 dernières lignes), **`captures-<épreuve>/`** (mesures
 de l'enregistreur, ENTIÈRES, gzippées au-delà de 64 ko — § Mesures des épreuves ; une ligne
 « MESURE INVALIDE » sur la page = l'enregistreur est mort, défaut du banc) et **`resultat.json`**, qui est la vérité

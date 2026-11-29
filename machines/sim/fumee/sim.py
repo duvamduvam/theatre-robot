@@ -55,6 +55,11 @@ class Sim:
         self.f, self.sy = f, f.sy
         self.vivante, self.cle, self.servie, self.sondee, self.tete = False, None, False, False, False
         self.demarrages = 0
+        # Épreuves servies par la sim en marche, dans l'ordre : elles nomment son archive. Fumée du
+        # 29/11 03:51 : preparer(ep) arrête la sim PRÉCÉDENTE en lui donnant le nom de la NOUVELLE
+        # épreuve — le journal du nœud chat de « conversation » était dans conteneur-fin, celui
+        # de « objets » dans conteneur-conversation, et la cause d'un rouge semblait introuvable.
+        self.servies = []
 
     def _log(self, nom, texte):
         with open(self.f.tmp / nom, "a", encoding="utf-8") as sortie:
@@ -99,11 +104,14 @@ class Sim:
             if r["statut"] != "vert":
                 self.arreter(ep.id)
                 return r
+        if ep.id not in self.servies:
+            self.servies.append(ep.id)
         return None
 
     def demarrer(self, ep):
         monde, regie, jeu, self.tete = ep.cle_sim
         self.vivante, self.cle, self.servie, self.sondee = True, ep.cle_sim, False, False  # à nous dès le `up`
+        self.servies = []
         self.demarrages += 1
         journaux = Path(self.sy.env.get("DIDIER_SIM_JOURNAUX", Path.home() / "tmp/didier/sim"))
         for d in JOURNAUX:
@@ -247,7 +255,10 @@ class Sim:
             p.write_text("".join(p.read_text(errors="replace").splitlines(keepends=True)[-3000:]))
             with open(d / "TRONQUE.txt", "a") as t:
                 t.write("tronqué (3000 dernières lignes) : {}\n".format(p.relative_to(d)))
-        with tarfile.open(self.f.jdir / "conteneur-{}.tar.gz".format(nom), "w:gz") as tar:
+        archive, n = self.f.jdir / "conteneur-{}.tar.gz".format(nom), 2
+        while archive.exists():                # rejeu : même épreuve, sim neuve — rien n'est écrasé
+            archive, n = self.f.jdir / "conteneur-{}-{}.tar.gz".format(nom, n), n + 1
+        with tarfile.open(archive, "w:gz") as tar:
             tar.add(d, arcname=".")
         shutil.rmtree(d, ignore_errors=True)
 
@@ -261,10 +272,12 @@ class Sim:
         self.vivante = False
 
     def arreter(self, nom):
-        """Seulement NOTRE sim (vivante = lancée par cette fumée), après récolte."""
+        """Seulement NOTRE sim (vivante = lancée par cette fumée), après récolte. L'archive porte
+        les épreuves que la sim a servies (« rtf+conversation ») ; `nom` si elle n'en a servi
+        aucune (démarrage raté)."""
         if not self.vivante:
             return
-        self.recolter(nom)
+        self.recolter("+".join(self.servies) or nom)
         self.compose("down", "-t", "20")
         for c in CONTENEURS:
             self.sy.sortie(["docker", "rm", "-f", c])

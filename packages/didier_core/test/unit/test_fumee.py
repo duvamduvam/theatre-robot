@@ -492,7 +492,7 @@ def test_valeurs_attendues_gravees_en_tete_du_script():
                        "ATTENDU_EDITION": "13", "ATTENDU_MACHINES": "6", "ATTENDU_SONO": "12", "ATTENDU_AUDIO": "10",
                        "ATTENDU_CORPS_SUR": "25", "ATTENDU_PANNES": "12",
                        "ATTENDU_CHANTIERS": "21",
-                       "ATTENDU_A1": "18", "ATTENDU_OBJETS": "13", "ATTENDU_CONVERSATION": "19"}
+                       "ATTENDU_A1": "18", "ATTENDU_OBJETS": "13", "ATTENDU_CONVERSATION": "20"}
     assert re.search(r"^RTF_MIN_DEFAUT=0\.8$", src, re.M)
 
 
@@ -535,10 +535,10 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]
-    # validate-conversation.sh (CONV, 16/11) : 13 verdict() étiquetés, dans cet ordre.
+    # validate-conversation.sh (CONV, 16/11) : 14 verdict() étiquetés, dans cet ordre (B6 : 29/11).
     conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
     assert re.findall(r'^verdict\(.*?\n?\s*f?"([PTABC]\d) ', conv, re.M | re.S) == [
-        "P1", "T0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "C1", "C2", "C3"]
+        "P1", "T0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "B6", "C1", "C2", "C3"]
 
 
 def test_validate_namespace_lit_le_graphe_sans_demon_et_avec_reprises():
