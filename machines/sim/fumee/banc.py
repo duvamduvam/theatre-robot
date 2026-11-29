@@ -289,7 +289,8 @@ class ProfilEnergie:
     sous frais_c (hystérésis, seuils dans plan.toml [profil]). `balanced` / `performance` : profil
     fixe toute la fumée ; `aucun` : rien touché. SUR SECTEUR seulement (sur batterie on ne vide pas
     le pack pour un test). Jamais bloquant : `powerprofilesctl` absent ou en échec = réglage
-    désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin."""
+    désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin,
+    sauf en « auto » une origine « performance » (reste d'une fumée interrompue) : fin en balanced."""
 
     def __init__(self, sy: Systeme, etat: Path, mode: str, chaud_c: float, frais_c: float, notes=None):
         self.sy, self.etat, self.mode, self.chaud_c, self.frais_c = sy, etat, mode, chaud_c, frais_c
@@ -368,6 +369,13 @@ class ProfilEnergie:
         if self.origine is None:
             return
         origine, self.origine = self.origine, None
+        if self.mode == "auto" and origine == "performance":
+            # 29/11 : un « performance » trouvé au départ est le reste d'une fumée interrompue (ou
+            # de l'ancien fumee.sh), pas un choix de David : le rendre l'entretenait de fumée en
+            # fumée. En auto, la performance ne sert qu'à chaud : on finit TOUJOURS en balanced.
+            journal(self.etat, "profil d'énergie : origine performance non rendue (réglage auto : "
+                               "performance seulement à chaud), fin en balanced")
+            origine = "balanced"
         if origine == self.actuel:
             journal(self.etat, "profil d'énergie : {} (celui d'origine), rien à rendre".format(origine))
         elif self.sy.sortie([self.ppc, "set", origine], delai=10)[0] == 0:

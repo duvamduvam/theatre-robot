@@ -792,6 +792,34 @@ def test_profil_auto_hysteresis_puis_origine_rendue(ppc):
     assert _sans_heure(_journal_profil(tmp)) == attendues + ["profil d'énergie rendu : balanced -> power-saver"]
 
 
+def test_profil_auto_origine_performance_finit_en_balanced(ppc):
+    # 29/11 : une fumée trouvait « performance » laissé par la précédente et le rendait : le PC
+    # restait en performance après chaque fumée. En auto, on finit toujours en balanced.
+    env, tmp = ppc
+    (tmp / "ppc-etat").write_text("performance\n")
+    p = _regulateur(env, tmp)
+    p.demarrer()
+    p.sonder(80.0)
+    p.sonder(69.0)
+    p.restaurer()
+    assert _appels(tmp) == ["get", "set balanced", "set performance", "set balanced"]
+    assert _profil_ppc(tmp) == "balanced"
+    assert _sans_heure(_journal_profil(tmp))[-2:] == [
+        "profil d'énergie : origine performance non rendue (réglage auto : performance seulement à "
+        "chaud), fin en balanced",
+        "profil d'énergie : balanced (celui d'origine), rien à rendre"]
+
+
+def test_profil_auto_origine_performance_finie_a_chaud_rendue_en_balanced(ppc):
+    env, tmp = ppc
+    (tmp / "ppc-etat").write_text("performance\n")
+    p = _regulateur(env, tmp)
+    p.demarrer()
+    p.sonder(85.0)          # la fumée finit à chaud, en performance
+    p.restaurer()
+    assert _appels(tmp)[-1] == "set balanced" and _profil_ppc(tmp) == "balanced"
+
+
 def test_profil_deja_balanced_et_jamais_chaud_rien_n_est_change(ppc):
     env, tmp = ppc
     (tmp / "ppc-etat").write_text("balanced\n")
