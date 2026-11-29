@@ -18,7 +18,7 @@ Le Pi `c` (écran LCD 3,5" tactile) à terme ; en L4a, seulement en tests et, au
 `/didier/telecommande`, exécutable `telecommande_node`. Packages : `theatre_contrats`,
 `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`. `machines/telecommande/machine.yml`
 reste celui de l'ANCIENNE télécommande (le Pi `c` la garde jusqu'au premier roulage au sol de la neuve) ;
-la machine neuve est le lot L4d.
+la machine neuve (`docker/`, `scripts/`, `telecommande.yaml`) est écrite depuis L4a-2 pour la sim, déclarée au déploiement par le lot L4d.
 
 ## Topics
 
@@ -32,6 +32,7 @@ que l'état et le diagnostic.
 | `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels ; refusé hors domaine 43 |
 | `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` |
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
+| `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
 | `jeu/console` | `StringTime` | sortie | `volatile(10)` | `topics.JEU_CONSOLE` — les ordres, STOP, GO et `presence` (2 Hz), mêmes payloads que la page scène |
 | `rehearsal/cmd` | `StringTime` | sortie | `volatile(10)` | `topics.REHEARSAL_CMD` — `"start"` (GO d'une séance en attente) |
 | `superviseur/battement` | `Empty` | sortie, 5 Hz | best effort, 1 | `topics.SUPERVISEUR_BATTEMENT` |
@@ -61,9 +62,14 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    `jeu/console` `{"cmd": "go", "presence": true}`.
 6. **Battement** : `superviseur/battement` 5 Hz et `jeu/console` `{"presence": true}` 2 Hz, émis APRÈS le
    rendu dans le même fil : un écran qui bloque ou lève = plus de battement.
-7. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
+7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
+   personne centrée), **REGARD LIBRE** `designate` `"off"` ; refusés sans liaison (« rien ne part »), mais
+   pas sans jeu (le suivi n'en dépend pas) ; le bandeau les dit.
+8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
+   en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
+9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
    première action acceptée).
-8. **Pas encore** : le manche et les roues (« armer » refusé : L4b), le BUG (L4c), la luminosité du
+10. **Pas encore** : le manche et les roues (« armer » refusé : L4b), le BUG (L4c), la luminosité du
    visage (réglée à l'écran, non publiée : aucun contrat), l'impro (STOP IMPRO sans effet), « Éteindre »
    (L4d).
 
@@ -82,9 +88,14 @@ au pixel près.
 
 ## Simuler
 
-Au lot L4a-2 : service `telecommande` du compose de sim, qui remplace l'ancien ; `ros2 topic pub
-telecommande/sim/toucher …` pour toucher, le PNG courant pour voir. Aujourd'hui, sans ROS :
-`python3 test/vues.py` regénère les neuf images de référence (à relire à l'œil).
+Depuis L4a-2 (29/11) : le service `telecommande` du compose de sim (`machines/sim/`, il REMPLACE l'ancien
+`controller_node`) ; le PNG courant de l'écran est `$DIDIER_SIM_JOURNAUX/log-telecommande/ecran.png`
+(défaut `~/tmp/didier/sim/`), à rouvrir dans un navigateur ; on touche par le topic de sim, par exemple GO
+au pied de l'écran :
+`ros2 topic pub --once /didier/telecommande/sim/toucher theatre_interfaces/msg/StringTime '{msg: "{\"x\": 418, \"y\": 290}"}'`
+(les zones : `ecran.zones`, gravées par `test/test_ecran.py`). L'épreuve de fumée `telecommande`
+(`machines/sim/validate-telecommande.sh`, TC1-TC10) fait de même. Sans ROS : `python3 test/vues.py`
+regénère les neuf images de référence (à relire à l'œil).
 
 ## Tester
 
@@ -95,7 +106,7 @@ cd packages/telecommande_core && ../../.venv/bin/python -m pytest -q -o addopts=
 Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée), les formes exactes des
 messages comparées à celles de la page scène et du corps sûr, les neuf écrans au pixel près et la table
 des zones touchables (testée contre ces images), `ros.py` avec un faux rclpy, les pilotes, les réglages,
-et la liste EXACTE des gestes du gabarit qui restent (L4a-2 et L4d).
+et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
 ## Déployer
 

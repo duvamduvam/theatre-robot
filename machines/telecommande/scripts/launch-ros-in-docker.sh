@@ -1,0 +1,23 @@
+#!/bin/bash
+# Entrée du conteneur de telecommande (geste G8) : colcon build si la sentinelle a changé ou
+# si le workspace est vide, puis `launch_cmd` de machine.yml. Les arguments (pilote:=sim en sim,
+# par machines/sim/telecommande/entree.sh) sont passés au launch ; sur le Pi, aucun (pilote
+# materiel). Modèle en service : machines/sono/scripts/launch-ros-in-docker.sh.
+
+# ROS_DISTRO est fourni par l'image de base : ne pas coder la distro en dur.
+source /opt/ros/${ROS_DISTRO}/setup.sh
+cd /home/ros2_ws/
+
+# Sentinelle dans le package (gitignorée), posée par Ansible (`sentinelle_build`).
+CHANGE_FILE=/home/ros2_ws/src/telecommande_core/change
+if [ -f "$CHANGE_FILE" ] || [ ! -f /home/ros2_ws/install/setup.bash ]; then
+    echo "CHANGE file or empty workspace. Running colcon build..."
+    colcon build
+    rm -f "$CHANGE_FILE"
+else
+    echo "$CHANGE_FILE file not found. Skipping colcon build."
+fi
+
+source /home/ros2_ws/install/setup.bash
+# `exec` : le launch reçoit lui-même le signal d'arrêt du conteneur (repos des pilotes).
+exec ros2 launch telecommande_core telecommande.launch.py "$@"

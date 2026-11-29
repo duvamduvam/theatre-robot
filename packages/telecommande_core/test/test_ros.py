@@ -80,6 +80,7 @@ def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
     publier("audio", "stop")
     publier("jeu/console", {"cmd": "go", "presence": True})
     publier("rehearsal/cmd", "start")
+    publier("designate", "on")
     publier("superviseur/battement", None)
     envoyes = {t: p.envoyes for t, p in noeud.publieurs.items()}
     assert envoyes["audio"] == [StringTime(msg='"didier20/long.mp3"', time=5000, anim=False),
@@ -88,6 +89,7 @@ def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
                                     StringTime(msg="false", time=0, anim=False)]
     assert envoyes["jeu/console"] == [StringTime(msg='{"cmd": "go", "presence": true}', time=0, anim=False)]
     assert envoyes["rehearsal/cmd"] == [StringTime(msg='"start"', time=0, anim=False)]
+    assert envoyes["designate"] == [StringTime(msg='"on"', time=0, anim=False)]
     assert envoyes["superviseur/battement"] == [Empty()]
 
 

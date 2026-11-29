@@ -326,6 +326,20 @@ class Telecommande:
         """Touche réservée du gant, sans effet tant que l'impro est gelée (décision 16)."""
         return ""
 
+    def _a_c_est_moi(self, origine, arg, t_ms):
+        """Touche du gant : `designate` « on » — le suivi se verrouille sur la personne centrée."""
+        return self._designer("on", "c'est moi", t_ms)
+
+    def _a_regard_libre(self, origine, arg, t_ms):
+        """Touche du gant : `designate` « off » — le regard redevient libre."""
+        return self._designer("off", "regard libre", t_ms)
+
+    def _designer(self, valeur, libelle, t_ms):
+        if self._liaison(t_ms) == "perdue":
+            return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
+        self.publier(contrat.DESIGNATE, valeur)
+        return self._dire(libelle, t_ms)
+
     def _ordre(self, commande, t_ms, cible=None, libelle=None):
         refus = self._refus_ordre(t_ms)
         if refus:
@@ -451,4 +465,4 @@ class Telecommande:
 
 # Les noms d'action que `action` accepte : chacun a sa methode `_a_<nom>`.
 ACTIONS = ("onglet", "stop", "go", "envoyer", "suivant", "coupe", "haut", "bas", "retour", "choisir",
-           "armer", "bug", "stop_impro")
+           "armer", "bug", "stop_impro", "c_est_moi", "regard_libre")

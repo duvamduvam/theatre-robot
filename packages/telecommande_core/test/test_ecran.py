@@ -42,6 +42,31 @@ def test_le_point_de_liaison_et_l_onglet_allume_se_voient():
     assert ok.getpixel((5, 5)) == (251, 139, 36) and ok.getpixel((100, 5)) == (23, 18, 19)      # Jeu allumé, Ordres non
 
 
+# ---------------------------------------------------------------- la réplique en cours sur 2 lignes
+def _replique(texte):
+    return ecran._lignes(texte, ecran._police("sans", 27, 800), 264)      # la largeur de la ligne courante
+
+
+def test_la_replique_en_cours_passe_a_la_ligne_au_mot():
+    assert _replique("c'est quoi ce merdier") == ["c'est quoi ce", "merdier"]
+    assert _replique("motivation long") == ["motivation long"]            # elle tient : une seule ligne
+    assert _replique("") == []
+
+
+def test_au_dela_de_deux_lignes_l_ellipse_clot_la_deuxieme():
+    assert _replique("la réplique vraiment très longue qui ne tient jamais sur deux lignes de toute façon") == [
+        "la réplique vraiment", "très longue qui ne…"]
+    assert _replique("superlongmotsansespaceaucun_pourvoirletronquage_xxxxxxx suite") == ["superlongmotsan…", "suite"]
+
+
+def test_la_deuxieme_ligne_de_la_replique_est_dessinee():
+    """Dans la référence « jeu », la ligne courante (y 74 à 150) a du texte clair sur ses DEUX lignes."""
+    image = Image.open(REFERENCES / "jeu.png").convert("RGB")
+    for y0, y1 in ((84, 104), (113, 139)):
+        couleurs = {c: n for n, c in image.crop((50, y0, 320, y1)).getcolors(maxcolors=480 * 320)}
+        assert couleurs.get((255, 246, 232), 0) > 100, (y0, y1)
+
+
 # ---------------------------------------------------------------- la table des zones
 def test_zones_de_l_ecran_jeu_gravees():
     assert ecran.zones(VUES["jeu"]) == PIED_ET_ONGLETS + [

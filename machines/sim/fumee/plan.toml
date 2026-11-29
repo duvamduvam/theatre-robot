@@ -41,7 +41,7 @@
 neutres = ["docs/", "README.md", "CLAUDE.md", "packages/README.md", ".claude/", ".github/",
            "atelier/", "requirements-test.txt"]
 tout = ["machines/sim/", "machines/robot/docker/", "machines/vision/docker/", "packages/didier_sim/",
-        "legacy/dadou_control_ros/conf/"]
+        "machines/telecommande/docker/"]
 
 [profil]
 chaud_c = 78.0
@@ -51,7 +51,7 @@ frais_c = 70.0
 id = "image"
 type = "interne"
 bloque = ["*"]
-chemins = ["machines/sim/", "machines/robot/docker/", "machines/vision/docker/", "legacy/dadou_control_ros/conf/"]
+chemins = ["machines/sim/", "machines/robot/docker/", "machines/vision/docker/", "machines/telecommande/docker/"]
 
 [[epreuve]]
 id = "demarrage"
@@ -173,6 +173,16 @@ delai_s = 1500
 sim = { monde = "chantiers", regie = "jeu-a1", jeu = true }
 corps_sur_arme = true
 chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didier_core/"]
+
+[[epreuve]]
+id = "telecommande"
+script = "validate-telecommande.sh"
+attendu = 10           # L4a-2 : TC1-TC10 (sans les roues, L4b) ; GO y lance la séance : sim NEUVE
+motif = "=== TELECOMMANDE"
+delai_s = 300
+sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, neuve = true }
+corps_sur_arme = true
+chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines/telecommande/"]
 
 [[epreuve]]
 id = "objets"

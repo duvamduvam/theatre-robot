@@ -1,0 +1,3 @@
+# Paquets apt de l'image (lot L4a, geste G8).
+python3-pip
+tzdata

@@ -610,6 +610,27 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
   les mêmes variables (les quatre conteneurs : robot, vision et télécommande partagent
   l'espace de processus de `monde`).
 
+## La télécommande neuve dans la sim (lot L4a-2, 29/11)
+
+Le conteneur `didier-sim-telecommande` fait tourner `/didier/telecommande` (paquet `telecommande_core`,
+pilote `sim`) ; il REMPLACE l'ancien `controller_node`, plus présent dans la sim (la télécommande
+physique de l'ancienne génération garde le Pi `c`). Pas de fenêtre : l'écran 480 × 320 est un PNG,
+`~/tmp/didier/sim/log-telecommande/ecran.png` (`$DIDIER_SIM_JOURNAUX`), réécrit toutes les 200 ms —
+l'ouvrir dans un navigateur et le rafraîchir. On « touche » par un message de sim (domaine 43 seulement) :
+
+```bash
+docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash &&
+  ros2 topic pub --once /didier/telecommande/sim/toucher theatre_interfaces/msg/StringTime "{msg: \"{\\\"x\\\": 418, \\\"y\\\": 290}\"}"'
+```
+
+(418, 290 = le bouton GO / STOP du pied ; les zones de chaque écran sont gravées dans
+`packages/telecommande_core/test/test_ecran.py`. Le CLI `ros2` perd parfois un message : réessayer.)
+Sans `didier_jeu` (sim sans régisseur) l'écran dit « aucun retour du robot » et grise les ordres : c'est
+le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC10)
+rejoue GO, ENVOYER, COUPE, STOP et un ordre refusé sous STOP ; elle exige une sim NEUVE du scénario
+`jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seul le PNG et ce topic de sim
+sont propres à la sim : tout le reste du nœud est celui du Pi.
+
 ## Banc PC — parole et caméra RÉELLES, corps simulé (créé 2026-09-13)
 
 Créé pendant l'immobilisation du robot (Pi 4 fumé le 12/09, convertisseurs
@@ -1461,7 +1482,7 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
 
 **Lire une page** : `docs/fumee/index.html` (la plus récente en tête) → `AAAA-MM-JJ.html` : sha
 testé (`-dirty` = l'arbre de David n'était pas propre, ce qui a été testé n'est pas un commit),
-durée, RTF, charge, le bilan des ÉPREUVES (« 16 épreuves sur 16 vertes » : une épreuve = une ligne du
+durée, RTF, charge, le bilan des ÉPREUVES (« 17 épreuves sur 17 vertes » : une épreuve = une ligne du
 tableau), puis une ligne par épreuve avec ses VÉRIFICATIONS internes (les « N OK » de son script :
 `21 vérifications sur 21`, ou `16 vérifications sur 20, 4 KO`) et son journal. Une épreuve est verte
 quand toutes ses vérifications le sont.

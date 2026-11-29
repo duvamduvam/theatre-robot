@@ -19,6 +19,8 @@ TOPICS_HORS_ORGANES = {
 TOPICS_PERCEPTION = {
     "VISION_PERSON": "vision/person", "VISION_PERSON_BOX": "vision/person_box",
     "VISION_STATUS": "vision/status",
+    # Lot L4a-2 : le topic `designate` (ancien, côté vision), nommé pour que la télécommande l'écrive.
+    "DESIGNATE": "designate",
 }
 # Nouveaux au lot A1 (sélecteur de jeu, didier_jeu) : PAS repris de utils_static.
 TOPICS_JEU = {

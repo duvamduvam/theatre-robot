@@ -1,0 +1,7 @@
+# Câblage de CETTE machine (geste G3), lu par telecommande_core.reglages ; la sim lit ce même fichier.
+# Le PNG courant de l'écran n'est écrit que par le pilote SIM (le pilote matériel dessine dans le
+# framebuffer, L4d, et ignore ce chemin). Il va dans le dossier des journaux, déjà monté : en sim, il
+# est lisible depuis le PC (~/tmp/didier/sim/log-telecommande/ecran.png), un navigateur l'affiche.
+ecran:
+  png: /home/ros2_ws/log/ecran.png
+rendu_ms: 200

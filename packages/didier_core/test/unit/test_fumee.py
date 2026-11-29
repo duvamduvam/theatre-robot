@@ -94,7 +94,7 @@ def test_dernier_vert_ignore_les_rouges_et_les_essais():
 def test_ordre_canonique_des_epreuves():
     assert [i for i, _ in fp.EPREUVES] == [
         "image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-        "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation"]
+        "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
 
 
 def test_completer_marque_non_lancees_les_suivantes():
@@ -102,7 +102,8 @@ def test_completer_marque_non_lancees_les_suivantes():
     assert [(e["id"], e["statut"]) for e in complet] == [
         ("image", "vert"), ("demarrage", "non_lance"), ("rtf", "rouge"), ("namespace", "non_lance"),
         ("catalogue", "non_lance"), ("parle", "non_lance"), ("edition", "non_lance"), ("machines", "non_lance"),
-        ("sono", "non_lance"), ("audio", "non_lance"), ("corps_sur", "non_lance"), ("pannes", "non_lance"), ("chantiers", "non_lance"), ("a1", "non_lance"), ("objets", "non_lance"), ("conversation", "non_lance")]
+        ("sono", "non_lance"), ("audio", "non_lance"), ("corps_sur", "non_lance"), ("pannes", "non_lance"), ("chantiers", "non_lance"), ("a1", "non_lance"),
+        ("telecommande", "non_lance"), ("objets", "non_lance"), ("conversation", "non_lance")]
 
 
 # --- git : les commits de docs/fumee ne rendent pas une fumée due ------------------
@@ -355,6 +356,7 @@ def test_page_verte_porte_sha_rtf_et_verifications():
             {"id": "pannes", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "chantiers", "statut": "vert", "ok": 21, "attendu": 21, "ko": 0, "duree_s": 585},
             {"id": "a1", "statut": "vert", "ok": 14, "attendu": 14, "ko": 0},
+            {"id": "telecommande", "statut": "vert", "ok": 10, "attendu": 10, "ko": 0},
             {"id": "objets", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "conversation", "statut": "vert", "ok": 13, "attendu": 13, "ko": 0}]
     page = fp.rendre_page(resultat(tout))
@@ -362,10 +364,10 @@ def test_page_verte_porte_sha_rtf_et_verifications():
     assert "07/11/2026 à 21:30" in page
     assert "Durée 40 min 00 s" in page
     assert "<strong>0.97</strong> (seuil 0.8)" in page
-    # ÉPREUVES (16 lignes du tableau) et VÉRIFICATIONS d'une épreuve (ses « N OK ») ne se mélangent pas.
+    # ÉPREUVES (17 lignes du tableau) et VÉRIFICATIONS d'une épreuve (ses « N OK ») ne se mélangent pas.
     assert "21 vérifications sur 21" in page and "14 vérifications sur 14" in page and "5 vérifications sur 5" in page
     assert " KO" not in page
-    assert "16 épreuves sur 16 vertes, aux valeurs gravées." in page
+    assert "17 épreuves sur 17 vertes, aux valeurs gravées." in page
     # 16/11 : plus de lien vers des journaux versionnés — le nom du fichier et le dossier LOCAL.
     assert "<code>namespace.log</code>" in page and 'href="journaux/' not in page
     assert "<code>~/tmp/didier/fumee-brut/2026-11-07-2130/</code>" in page
@@ -379,9 +381,9 @@ def test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance():
     page = fp.rendre_page(resultat(epreuves, verdict="rouge", bloquant="rtf", rtf=0.49))
     assert "ROUGE à l&#x27;épreuve « Sonde du facteur temps réel (20 s) » : les suivantes n&#x27;ont pas été lancées." in page
     # namespace, catalogue, parle, edition (L1d), machines (L2b), corps_sur (A0-4), chantiers, a1,
-    # audio (onglet Audio, 22/11), objets (O1), conversation, sono (L3b), pannes (V-R2, F2)
-    assert page.count("non lancée") == 13
-    assert "2 épreuves sur 16 vertes." in page
+    # audio (onglet Audio, 22/11), objets (O1), conversation, sono (L3b), pannes (V-R2, F2), telecommande (L4a-2)
+    assert page.count("non lancée") == 14
+    assert "2 épreuves sur 17 vertes." in page
     assert "RTF 0.49 &lt; 0.8" in page                      # échappé
 
 
@@ -389,7 +391,7 @@ def test_page_distingue_epreuves_et_verifications_d_une_epreuve_rouge():
     epreuves = [{"id": "image", "statut": "vert"}, {"id": "conversation", "statut": "rouge", "ok": 16, "attendu": 20, "ko": 4}]
     page = fp.rendre_page(resultat(epreuves, verdict="rouge", bloquant="conversation"))
     assert "16 vérifications sur 20, 4 KO" in page
-    assert "1 épreuves sur 16 vertes." in page
+    assert "1 épreuves sur 17 vertes." in page
 
 
 def test_page_n_injecte_pas_de_html_et_signale_essai_et_arbre_sale():
@@ -419,6 +421,9 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-sono.sh (L3b, spec L3 §4) : SO1-SO12, un verdict() chacun, dans l'ordre.
     sono = (SCRIPTS / "validate-sono.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(SO\d+) ', sono, re.M | re.S) == ["SO%d" % n for n in range(1, 13)]
+    # validate-telecommande.sh (L4a-2, spec L4 §4 sans les roues) : TC1-TC10, un verdict() chacun, dans l'ordre.
+    tc = (SCRIPTS / "validate-telecommande.sh").read_text(encoding="utf-8")
+    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 11)]
     # validate-objets.sh (O1) : E1a-e, E2a-e, E4a-c, un verdict() chacun (13 ; E2e = la garde de
     # la bouche éprouvée en sim, revue O1 du 19/11).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
@@ -516,7 +521,7 @@ def test_ligne_historique_format_grave():
         '"rtf": "vert 0.998", "namespace": "vert 5/5", "catalogue": "vert 4/4", "parle": "vert 3/3", '
         '"edition": "vert 13/13", "machines": "vert 5/5", "sono": "non_lance", "audio": "non_lance", '
         '"corps_sur": "vert 25/25", "pannes": "non_lance", '
-        '"chantiers": "rouge 20/21 1KO", "a1": "non_lance", '
+        '"chantiers": "rouge 20/21 1KO", "a1": "non_lance", "telecommande": "non_lance", '
         '"objets": "non_lance", "conversation": "non_lance"}}\n')
 
 

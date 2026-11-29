@@ -5,3 +5,19 @@ Ce qui tourne sur cette machine : packages déployés, compose, launch, variable
 Depuis L1e-4c (11/11) : `machine.yml` = ce qu'Ansible déploie sur l'hôte, repris tel quel de
 l'ancien `deploy/hosts` (convention : `../README.md`). Le code et la conf ne sont pas encore ici
 (projet resté hors de `machines/`, copié en entier par Ansible depuis `legacy/`).
+
+**Depuis L4a-2 (29/11), la machine NEUVE y est écrite, pour la sim seulement** (spec L4 décision 24) :
+
+| Chemin | Rôle |
+|---|---|
+| `docker/Dockerfile` | l'image de l'appareil (ROS Jazzy + Pillow), la même pour le Pi `c` (ARM) et la sim (x86) ; contextes nommés = les 4 packages (`theatre_contrats`, `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`) et `conf` |
+| `docker/arm/docker-compose-arm.yml` | le compose du Pi `c` : PAS UTILISÉ avant L4d (aucun `devices:` : l'écran, le toucher et les séries sont déclarés alors) |
+| `scripts/launch-ros-in-docker.sh` | l'entrée du conteneur : `colcon build` si besoin, puis `ros2 launch telecommande_core telecommande.launch.py` ; la sim y passe `pilote:=sim` (`machines/sim/telecommande/entree.sh`) |
+| `telecommande.yaml` | le câblage de CETTE machine, lu par le nœud : le PNG courant de l'écran (pilote `sim` seulement) et la période du rendu |
+| `packages-docker.txt`, `requirements.txt` | les dépendances de l'image (apt ; `Pillow==13.0.0`, épinglé : les images de référence des tests sont comparées au pixel près) |
+| `rpi/project_bash` | raccourcis du shell du Pi, posés au déploiement (L4d) |
+
+`machine.yml` reste celui de l'ancienne télécommande : le Pi `c` la garde jusqu'au premier roulage au
+sol de la neuve. L4d le réécrit (packages, `noeuds_attendus`, `sentinelle_build`, `launch_cmd`) et
+grave la machine dans `test_arborescence.py` ; `test_gabarit.py` de `telecommande_core` liste les
+gestes qui restent.

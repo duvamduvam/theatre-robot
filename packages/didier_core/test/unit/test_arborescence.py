@@ -852,7 +852,9 @@ SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesure
               "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
               "validate-rehearsal-route.sh",
               # 28/11 (L3b) : épreuve SO de la sono.
-              "validate-sono.sh"]
+              "validate-sono.sh",
+              # 29/11 (L4a-2) : épreuve TC de la télécommande neuve.
+              "validate-telecommande.sh"]
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
 SIM_MONDE = ["Dockerfile", "entree.sh"]
 # A0-4 (20/11) : + la configuration du corps sûr pour la sim, montée dans le conteneur robot.

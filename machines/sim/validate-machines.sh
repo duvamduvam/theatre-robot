@@ -5,9 +5,9 @@
 #   M1 les noeuds_attendus du robot (machines/robot/machine.yml, monté en lecture seule) sont
 #      dans le graphe ;
 #   M2 idem vision (machines/vision/machine.yml) ;
-#   M3 /<robot>/controller_node (télécommande actuelle) est dans le graphe ;
+#   M3 /<robot>/telecommande (la télécommande neuve, L4a-2) est dans le graphe ;
 #   M4 vision/status : au moins 2 messages en 15 s ;
-#   M6 controller_node a un éditeur sur `animation` (get_publishers_info_by_topic) ;
+#   M6 telecommande a un éditeur sur `animation` (get_publishers_info_by_topic) ;
 #   M11 les noeuds_attendus de la sono (machines/sono/machine.yml : /<robot>/sono, lot L3b).
 # L2c ajoutera M5 (l'image traverse monde -> vision -> robot) et M7-M10 (états du matériel simulé).
 # rclpy seulement, jamais `ros2 topic echo` (la CLI perd des messages sur ce PC, operations.md).
@@ -57,7 +57,7 @@ def graphe():
     return {(ns.rstrip("/") + "/" + nom) for nom, ns in node.get_node_names_and_namespaces()}
 
 robot, vision, sono = attendus("robot"), attendus("vision"), attendus("sono")
-telecommande = NS + "/controller_node"
+telecommande = NS + "/telecommande"
 voulus = set(robot) | set(vision) | set(sono) | {telecommande}
 debut = time.monotonic()
 while True:

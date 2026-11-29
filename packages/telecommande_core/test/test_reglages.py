@@ -10,6 +10,12 @@ def test_defauts_surs_du_package_graves():
     assert reglages.charger(PKG / "config" / "telecommande.yaml") == {"ecran": {"png": ""}, "rendu_ms": 200}
 
 
+def test_fichier_de_la_machine_grave():
+    """Le câblage de la sim (lu tel quel par le conteneur) : le PNG sort par le dossier des journaux."""
+    assert reglages.charger(MONO / "machines" / "telecommande" / "telecommande.yaml") == {
+        "ecran": {"png": "/home/ros2_ws/log/ecran.png"}, "rendu_ms": 200}
+
+
 def test_fichier_vide_ou_none_donne_les_defauts():
     assert reglages.valider(None) == {"ecran": {"png": ""}, "rendu_ms": 200}
     assert reglages.valider({}) == {"ecran": {"png": ""}, "rendu_ms": 200}

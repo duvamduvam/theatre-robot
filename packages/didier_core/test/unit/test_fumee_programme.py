@@ -24,8 +24,9 @@ fp = rapport.fp
 PLAN = plans.lire()
 # L3b (28/11) : + sono, après machines, sur la même sim (spec L3 §4).
 # F2 (28/11) : + pannes (V-R2), après corps_sur, sur sa propre sim (scénario de pannes « demo »).
+# L4a-2 (29/11) : + telecommande, après a1 (même scénario, sim NEUVE : GO y lance la séance).
 IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-       "corps_sur", "pannes", "chantiers", "a1", "objets", "conversation"]
+       "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
 
 
 # --- Le faux système ---------------------------------------------------------------------
@@ -222,7 +223,9 @@ def test_images_deduites_du_compose(tmp_path):
         "robot": ("machines/robot/docker", "machines/robot/packages-docker.txt", "machines/robot/requirements.txt"),
         "vision": ("machines/vision/docker", "machines/vision/packages-docker.txt",
                    "machines/vision/requirements.txt"),
-        "telecommande": ("legacy/dadou_control_ros/conf",),
+        # L4a-2 : la télécommande neuve, avec le Dockerfile de son futur Pi (l'ancienne n'est plus dans la sim).
+        "telecommande": ("machines/telecommande/docker", "machines/telecommande/packages-docker.txt",
+                         "machines/telecommande/requirements.txt"),
         "sono": ("machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt"),
     }
     c = tmp_path / "machines" / "sim" / "c.yml"   # les chemins du build sont relatifs au compose
@@ -260,7 +263,7 @@ def test_plan_dans_l_ordre_de_la_page():
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
     assert [e.id for e in PLAN if e.type == "interne"] == ["image", "demarrage", "rtf", "parle"]
     assert [e.id for e in PLAN if "*" in e.bloque] == ["image", "demarrage", "rtf", "corps_sur"]
-    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "objets", "conversation"]
+    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
     assert [e.id for e in PLAN if e.facultative] == ["conversation"]
     assert [e.id for e in PLAN if e.famille == "logique"] == ["namespace", "catalogue", "parle", "machines", "audio"]
 
@@ -312,8 +315,8 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
     with pytest.raises(plans.PlanInvalide) as erreur:
         plans.choisir(PLAN, ["a1", "a2"])
     assert str(erreur.value) == ("épreuve(s) inconnue(s) : a2 ; ids valides : image, demarrage, rtf, namespace, "
-                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, pannes, chantiers, a1, objets, "
-                                 "conversation")
+                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, pannes, chantiers, a1, telecommande, "
+                                 "objets, conversation")
 
 
 # --- 2. Valeurs gravées du plan ---------------------------------------------------------------
@@ -322,8 +325,8 @@ def test_valeurs_attendues_du_plan_gravees():
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
     # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "objets": 13,
-                       "conversation": 20}
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 10,
+                       "objets": 13, "conversation": 20}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),
@@ -336,6 +339,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
+        ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 300),
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]
 
@@ -344,7 +348,8 @@ def test_chemins_images_graves():
     assert images.CHEMINS_IMAGES == (
         "machines/sim", "machines/robot/docker", "machines/robot/packages-docker.txt",
         "machines/robot/requirements.txt", "machines/vision/docker", "machines/vision/packages-docker.txt",
-        "machines/vision/requirements.txt", "legacy/dadou_control_ros/conf",
+        "machines/vision/requirements.txt", "machines/telecommande/docker",
+        "machines/telecommande/packages-docker.txt", "machines/telecommande/requirements.txt",
         "machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt")
 
 
@@ -503,23 +508,26 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
-def test_le_plan_actuel_donne_sept_demarrages_de_sim(tmp_path, secrets):
+def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
+    # Le nom garde « sept » : theatre_gabarit.essais (LISTES_A_ETENDRE) le cite pour guider chaque appareil ;
+    # le compte gravé ci-dessous est celui d'aujourd'hui (8 depuis L4a-2).
     sy = Faux()
     f = contexte(tmp_path, sy)
     r = epreuve.derouler(f, PLAN)
     assert set(statuts(r).values()) == {"vert"}
-    # F2 (28/11) : 7 depuis V-R2 (pannes), qui a sa sim (scénario « demo ») entre corps_sur et chantiers.
-    assert len(sy.ups()) == 7 and f.sim.demarrages == 7
+    # F2 (28/11) : 7 depuis V-R2 (pannes), qui a sa sim (scénario « demo ») entre corps_sur et chantiers ;
+    # L4a-2 : 8, la télécommande (sim neuve, GO lance la séance) entre a1 et objets.
+    assert len(sy.ups()) == 8 and f.sim.demarrages == 8
     # Seule la dernière (conversation) porte la surcouche de la tête.
-    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 6 + [True]
+    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 7 + [True]
     assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
                          "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
                          "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
-                         "validate-objets.sh", "validate-conversation.sh"]
+                         "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
     regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
     assert [re.search(r"scenario:=\S+( jeu:=true)?", x).group(0) for x in regies] == [
         "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true",
-        "scenario:=jeu-a1 jeu:=true"]
+        "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true"]
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -580,7 +588,7 @@ def test_hors_ligne_aucun_build_et_conversation_non_lancee(tmp_path, secrets):
                      "detail": "non lancée (hors ligne)", "duree_s": 0}
     assert "validate-conversation.sh" not in sy.lances
     assert rapport.verdict(r) == ("vert", None)
-    assert len(sy.ups()) == 6   # 7 démarrages du plan, moins celui de la conversation (F2 : + pannes)
+    assert len(sy.ups()) == 7   # 8 démarrages du plan, moins celui de la conversation (F2 : + pannes ; L4a-2 : + telecommande)
 
 
 # --- --reprendre (ajout du 25/11, demandé par David) --------------------------------------------
