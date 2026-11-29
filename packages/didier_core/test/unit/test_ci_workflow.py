@@ -37,6 +37,8 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
         "theatre_gabarit",
         # Lot L3b (28/11) : la sono, 1er appareil du gabarit.
         "sono_core",
+        # Lot L4a (29/11) : la télécommande neuve.
+        "telecommande_core",
         # 29/11 : la vue d'architecture vérifiée (tests/architecture).
         "architecture",
     }

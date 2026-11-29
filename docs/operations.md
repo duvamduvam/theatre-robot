@@ -101,7 +101,7 @@ nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page sc
   `conf/DEPLOY_SHA` est dans le `.gitignore` : il ne doit jamais exister côté PC (la
   sim afficherait un faux sha).
 - Vérif en sim : `docker exec didier-sim-monde bash /home/ros2_ws/validate-catalogue.sh`
-  (6 familles non vides, sha `dev`, une séquence déposée apparaît en <= 5 s).
+  (7 familles non vides, `playlists` comprise depuis L4a, sha `dev`, une séquence déposée apparaît en <= 5 s).
   À la main : `ros2 topic echo /didier/catalogue --once --qos-durability transient_local --field msg`.
 
 ## Édition des données à travers le robot (lot L1d, 12-13/11 — L1d-1 à L1d-5 faits)
@@ -526,7 +526,7 @@ uv venv --python 3.12 packages/didier_vision/.venv && \
   uv pip install --python packages/didier_vision/.venv/bin/python -r packages/didier_vision/requirements-test.txt
 ```
 
-Les dix suites (depuis la racine du dépôt ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
+Les onze suites (depuis la racine du dépôt ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
 
 ```bash
 R=$PWD
@@ -538,6 +538,7 @@ R=$PWD
 (cd packages/didier_corps_sur  && $R/.venv/bin/python -m pytest -q -o addopts=)   # corps sûr (A0) : logique, moteur, contrat du nœud
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
+(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a) : logique, rendu au pixel près, pilotes sim
 (cd legacy/dadou_control_ros   && $R/.venv/bin/python -m pytest -q -o addopts=)   # télécommande (→ L4)
 (cd packages/didier_vision     && $R/packages/didier_vision/.venv/bin/python -m pytest -q -o addopts=)
 ```
@@ -550,8 +551,8 @@ une page, corriger les liens, pas le test.
 ## CI à la racine — les tests unitaires à chaque poussée (11/11)
 
 `.github/workflows/tests.yml` (racine du mono-dépôt) rejoue sur GitHub, à chaque poussée et
-chaque demande de fusion, dix suites « hôte » : `didier_core`, `dadou_utils_ros`,
-`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `theatre_gabarit` et `sono_core` (L3, 28/11), `didier_vision`, et la télécommande de
+chaque demande de fusion, onze suites « hôte » : `didier_core`, `dadou_utils_ros`,
+`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, et la télécommande de
 `legacy/dadou_control_ros`. Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
 (la vision : celui de son package), la commande de la section précédente : `python -m pytest -q -o addopts=` depuis le dossier de la suite.
 Pas de build colcon ni de sim : la fumée nocturne s'en charge.

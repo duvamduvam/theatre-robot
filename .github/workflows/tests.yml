@@ -47,6 +47,10 @@ jobs:
           - suite: sono_core
             dir: packages/sono_core
             requirements: requirements-test.txt
+          # Lot L4a (29/11) : la télécommande neuve (logique, rendu Pillow, pilotes sim).
+          - suite: telecommande_core
+            dir: packages/telecommande_core
+            requirements: requirements-test.txt
           - suite: didier_vision
             dir: packages/didier_vision
             requirements: packages/didier_vision/requirements-test.txt
