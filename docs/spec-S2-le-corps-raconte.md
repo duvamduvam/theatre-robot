@@ -44,7 +44,7 @@ Exemples de `phrase` (gravés) :
 - « Tu roules sur ta route. Tu traverses : la flaque. Devant toi à 6 m : le banc. »
 - « Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance. Tu n'as pas bougé. »
 - « Tu es arrêté devant le banc : c'est toi qui t'es arrêté. Tu repars dans 12 s si personne ne parle. »
-- « Tu ne peux pas bouger : la séance n'est pas lancée. David peut la démarrer sur la page. »
+- « Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. »
 - « Ton dernier geste (aller voir la grue) a été abandonné après 0,0 m : ton corps est verrouillé par sécurité. »
 
 Règles : jamais deux causes ; `corps_sur_*` passe avant tout le reste ; état inconnu (source

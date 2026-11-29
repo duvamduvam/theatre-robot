@@ -739,7 +739,7 @@ def test_lire_corps_etat_rend_la_phrase_dun_etat_valide():
 
     brut = corps_etat.encoder(corps_etat.EtatCorps(
         corps_etat.EMPECHE, "seance_non_lancee", "david_console", None, None,
-        corps_etat.Ici(), "Tu ne peux pas bouger : la séance n'est pas lancée."), 0)
+        corps_etat.Ici(), "Tu es arrêté : la séance n'est pas lancée."), 0)
     phrase, lisible = lire_corps_etat(brut)
 
     assert lisible is True
