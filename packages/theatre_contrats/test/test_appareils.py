@@ -23,14 +23,15 @@ ENVELOPPE_REPOS_REFUS = (
 
 def test_registre_grave():
     assert ap.REGISTRE == {"sono": {"etat": "sono/etat",
-                                    "ordres": {"audio": "sono/audio", "relais": "sono/relais"}}}
-    assert ap.TYPES_ORGANES == ("audio", "relais")
+                                    "ordres": {"audio": "sono/audio", "relais": "sono/relais"}},
+                           "telecommande": {"etat": "telecommande/etat", "ordres": {}}}
+    assert ap.TYPES_ORGANES == ("audio", "relais", "temoin")
     assert ap.PILOTES == ("sim", "materiel")
     assert ap.SANTES == ("ok", "absent", "erreur")
 
 
 def test_listes_derivees_du_registre():
-    assert ap.topics_etat() == ("sono/etat",)
+    assert ap.topics_etat() == ("sono/etat", "telecommande/etat")
     assert ap.topics_ordres() == ("sono/audio", "sono/relais")
     assert ap.topics_ordres("audio") == ("sono/audio",)
     assert ap.topics_ordres("relais") == ("sono/relais",)
@@ -134,7 +135,8 @@ def test_noms_d_appareil_reserves():
 
 # --- relecture adverse de L3a (28/11, avant L3b) ----------------------------------------------
 def test_espaces_reserves_graves_et_independants_du_registre(monkeypatch):
-    assert len(ap.ESPACES_RESERVES) == 33 and "sono" not in ap.ESPACES_RESERVES
+    assert len(ap.ESPACES_RESERVES) == 36 and "sono" not in ap.ESPACES_RESERVES
+    assert "telecommande" not in ap.ESPACES_RESERVES
     # Inscrire `corps_sur` ou `jeu` au registre ne les rend PAS admissibles (le trou d'avant).
     monkeypatch.setitem(ap.REGISTRE, "corps_sur", {"etat": "corps_sur/etat", "ordres": {}})
     monkeypatch.setitem(ap.REGISTRE, "jeu", {"etat": "jeu/journal", "ordres": {}})
@@ -145,9 +147,12 @@ def test_espaces_reserves_graves_et_independants_du_registre(monkeypatch):
 def test_tout_espace_de_topics_hors_registre_est_reserve():
     """Un nouvel espace de topics dans topics.py sans entrée dans ESPACES_RESERVES = rouge."""
     from theatre_contrats import topics
+    # Un topic SOUS le nom d'un appareil inscrit (`telecommande/sim/toucher`) est à lui : seul son
+    # espace est exempté, pas un topic qui prendrait le nom d'un autre.
     du_registre = set(ap.topics_etat()) | set(ap.topics_ordres())
     espaces = {v.split("/")[0] for k, v in vars(topics).items()
-               if k.isupper() and isinstance(v, str) and v not in du_registre}
+               if k.isupper() and isinstance(v, str) and v not in du_registre
+               and v.split("/")[0] not in ap.REGISTRE}
     assert espaces - ap.ESPACES_RESERVES == set()
     for nom in ap.REGISTRE:            # un appareil inscrit n'est jamais un nom réservé
         assert not ap.nom_reserve(nom), nom
@@ -197,3 +202,32 @@ def test_encoder_refuse_un_champ_trop_long():
         ap.encoder_etat("sono", "sim", "s" * 65, 1, [])
     with pytest.raises(ValueError):
         ap.encoder_etat("sono", "sim", "dev", 1, [], ap.refus("x", "d" * 513, 1))
+
+
+# --- lot L4a (29/11) : le témoin, 3e type d'organe (la télécommande) ----------------------------
+ENVELOPPE_TEMOINS = (
+    '{"v": 1, "appareil": "telecommande", "pilote": "sim", "sha": "dev", "t_ms": 7, '
+    '"organes": [{"nom": "liaison", "type": "temoin", "valeur": true, "sante": "ok"}, '
+    '{"nom": "manche", "type": "temoin", "valeur": false, "sante": "absent"}], "refus": null}')
+
+
+def test_enveloppe_des_temoins_au_caractere_pres():
+    brut = ap.encoder_etat("telecommande", "sim", "dev", 7,
+                           [ap.organe_temoin("liaison", True), ap.organe_temoin("manche", sante="absent")])
+    assert brut == ENVELOPPE_TEMOINS
+    assert ap.decoder_etat(ENVELOPPE_TEMOINS, "telecommande")["organes"][0] == {
+        "nom": "liaison", "type": "temoin", "valeur": True, "sante": "ok"}
+
+
+@pytest.mark.parametrize("brut", [
+    ENVELOPPE_TEMOINS.replace('"valeur": true', '"valeur": 1'),           # témoin non booléen
+    ENVELOPPE_TEMOINS.replace('"nom": "liaison", ', '"nom": "liaison", "debut_ms": null, '),  # clé de trop
+])
+def test_temoin_forme_fausse_illisible(brut):
+    assert ap.decoder_etat(brut) is None
+
+
+def test_un_temoin_n_a_jamais_d_ordre_au_registre():
+    for nom, a in ap.REGISTRE.items():
+        assert ap.TEMOIN not in a["ordres"], nom
+        assert set(a["ordres"]) <= {ap.AUDIO, ap.RELAIS}, nom

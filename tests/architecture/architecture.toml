@@ -27,6 +27,7 @@ theatre_contrats = []
 theatre_interfaces = []
 theatre_gabarit = ["theatre_contrats", "theatre_interfaces"]
 sono_core = ["theatre_gabarit", "theatre_contrats"]
+telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
 dadou_utils_ros = ["theatre_contrats"]
 didier_description = []
 didier_sim = []

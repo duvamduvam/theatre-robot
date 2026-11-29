@@ -1,0 +1,26 @@
+"""Nœud MINCE de la télécommande (geste G6) : un message = un appel à la logique, aucune règle
+(verifier_appareil rougit sur tout `if` ici). La plomberie est dans theatre_gabarit.noeud (état,
+diagnostics, pilote, arrêt propre) et ros.py (les topics du robot).
+
+Réglages illisibles : sortie code 2 (configuration refusée) — theatre_gabarit.noeud lit la
+configuration (`reglages.charger`) AVANT le pilote, et la fabrique la reçoit."""
+from theatre_gabarit.noeud import NoeudAppareil, maintenant_ms
+
+from telecommande_core import contrat, logique, reglages, ros
+from telecommande_core.pilotes import materiel, sim
+
+
+def main():
+    app = NoeudAppareil(contrat.NOM_NOEUD, contrat.NOM_APPAREIL,
+                        {"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)
+    regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros))
+    app.demarrer(regles.etat, regles.repos, regles.tic)
+    app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)
+    ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance,
+                       contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue,
+                       contrat.JEU_INTENTION: regles.intention}, maintenant_ms)
+    app.tourner()
+
+
+if __name__ == "__main__":
+    main()

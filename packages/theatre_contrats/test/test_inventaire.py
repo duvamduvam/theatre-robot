@@ -47,7 +47,13 @@ TOPICS_CORPS_SUR = {"SCAN": "scan", "CMD_VEL_ANIM_SUR": "cmd_vel_anim_sur",
                     "CORPS_SUR_REARMER": "corps_sur/rearmer"}
 # Nouveaux au lot L3a (appareils du parc, theatre_contrats/appareils.py, spec docs/spec-L3-gabarit-sono.md
 # décision 9) : PAS repris de utils_static.
-TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "SONO_ETAT": "sono/etat"}
+TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "SONO_ETAT": "sono/etat",
+                    "TELECOMMANDE_ETAT": "telecommande/etat",
+                    "TELECOMMANDE_SIM_TOUCHER": "telecommande/sim/toucher"}
+# Lot L4a (29/11) : la séance du régisseur, ici pour que la télécommande n'importe pas didier_rehearsal.
+TOPICS_SEANCE = {"REHEARSAL_CMD": "rehearsal/cmd", "REHEARSAL_STATE": "rehearsal/state"}
+# Lot L4a : écrits par la télécommande aux lots L4b (roues) et L4c (ticket).
+TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",
@@ -73,7 +79,7 @@ def test_topics():
     assert _constantes(topics) == {**ORGANES, **TOPICS_HORS_ORGANES, **TOPICS_PERCEPTION, **TOPICS_JEU,
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
-                                         **TOPICS_APPAREILS}
+                                         **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_TELECOMMANDE}
 
 
 def test_cles():

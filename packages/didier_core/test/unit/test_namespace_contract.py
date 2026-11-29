@@ -83,6 +83,7 @@ def _launch_structures():
 def test_les_neuf_launch_sont_inventories():
     # L2b : + complement_sim.launch.py (conteneur robot de la sim) et monde.launch.py (conteneur monde),
     # qui remplace sim.launch.py. L3b (28/11) : + sono.launch.py, le 1er appareil (par le gabarit).
+    # L4a (29/11) : + telecommande.launch.py, le 2e appareil.
     noms = sorted(str(p.relative_to(MONO)) for p in _launch_files())
     assert noms == [
         "packages/didier_bringup/launch/complement_sim.launch.py",
@@ -94,6 +95,7 @@ def test_les_neuf_launch_sont_inventories():
         "packages/didier_vision/launch/vision.launch.py",
         "packages/didier_web/launch/web.launch.py",
         "packages/sono_core/launch/sono.launch.py",
+        "packages/telecommande_core/launch/telecommande.launch.py",
     ]
 
 

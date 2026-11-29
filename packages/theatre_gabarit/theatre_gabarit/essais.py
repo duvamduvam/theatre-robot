@@ -54,28 +54,32 @@ SIGNAL_ARRET = "SIGINT"
 COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
 SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
+# Marque d'une ligne de LISTES_A_ETENDRE qui ne parle que des ORDRES de l'appareil (STOP, whitelist
+# d'écriture) : un appareil inscrit au registre SANS ordre (la télécommande, L4a) n'a rien à y mettre.
+ORDRES = "ordres"
 # (geste, fichier, cible, motif) : `cible` = la constante ou le test (Python) dont le texte doit
 # porter `motif` ({nom} = l'appareil, {NOM} en capitales ; pour un COMPTE gravé : {services} = les
 # services du compose de la sim, {apres_socle} = les épreuves du plan après image, demarrage et rtf) ;
-# cible None = le fichier entier (shell).
+# cible None = le fichier entier (shell) ; un 5e élément `ORDRES` : ligne sans objet pour un appareil
+# inscrit au registre sans aucun ordre.
 # Relevé sur la sono le 28/11 (bilan L3d) ; une cible introuvable est elle-même un geste (table à
 # revoir), si bien qu'un test renommé ne fait pas taire la règle.
 LISTES_A_ETENDRE = (
     ("G2", "packages/theatre_contrats/test/test_inventaire.py", "TOPICS_APPAREILS", '"{nom}/etat"'),
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_registre_grave", '"{nom}/etat"'),
-    ("G2", T + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/'),
-    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/'),
+    ("G2", T + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/', ORDRES),
+    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/', ORDRES),
     # Rejeu à blanc L3d (28/11) : un 2e appareil au registre fait rougir ces listes aussi (en L3b,
     # L3a avait déjà posé la sono au registre : G2 n'avait pas été mesuré pour un 2e appareil).
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_listes_derivees_du_registre", '"{nom}'),
     ("G2", T + "test_web_protocol.py", "test_topics_lecture_jamais_publiables", '"{nom}'),
     ("G2", T + "test_web_protocol.py", "test_stop_all_commands_repetition_route_console_seance_avant_animation",
-     '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "WHITELIST_BASE_GRAVEE", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "STOP_REPETITION", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "test_stop_appareils_seulement_types_connus_et_whitelistes", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "test_ordres_hors_stop_complement_du_stop", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues", '"{nom}'),
+     '"{nom}', ORDRES),
+    ("G2", T + "test_web_protocol.py", "WHITELIST_BASE_GRAVEE", '"{nom}', ORDRES),
+    ("G2", T + "test_web_protocol.py", "STOP_REPETITION", '"{nom}', ORDRES),
+    ("G2", T + "test_web_protocol.py", "test_stop_appareils_seulement_types_connus_et_whitelistes", '"{nom}', ORDRES),
+    ("G2", T + "test_web_protocol.py", "test_ordres_hors_stop_complement_du_stop", '"{nom}', ORDRES),
+    ("G2", T + "test_web_protocol.py", "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues", '"{nom}', ORDRES),
     ("G2", T + "test_panneau_appareils.py", "test_ligne_sim_gravee", '"{nom}'),
     ("G2", T + "test_panneau_appareils.py", "test_ligne_materiel_sante_refus_version", '"{nom}'),
     ("G2", T + "test_panneau_appareils.py", "test_fraicheur_a_cinq_secondes", '"{nom}'),
@@ -149,7 +153,7 @@ class Enregistreur:
 def _lire(chemin: pathlib.Path) -> str | None:
     try:
         return chemin.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):      # un fichier binaire (police, PNG) ne porte pas de trou
         return None
 
 
@@ -300,7 +304,10 @@ def _listes_gravees(racine: pathlib.Path, nom: str) -> list[str]:
     except tomllib.TOMLDecodeError:
         epreuves = []
     comptes = {"services": services, "apres_socle": len(epreuves) - len(SOCLE)}
-    for geste, fichier, cible, motif in LISTES_A_ETENDRE:
+    sans_ordre = nom in appareils.REGISTRE and not appareils.REGISTRE[nom]["ordres"]
+    for geste, fichier, cible, motif, *marques in LISTES_A_ETENDRE:
+        if sans_ordre and ORDRES in marques:
+            continue
         attendu = motif.format(nom=nom, NOM=nom.upper(), **comptes)
         segment = _segment(_lire(racine / fichier) or "", cible)
         ou = f"{cible} de {fichier}" if cible else fichier

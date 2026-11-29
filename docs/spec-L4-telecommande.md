@@ -128,6 +128,15 @@ supprimer ; c'est requalifié ici.
     **Hors L4** : l'impro (fait 6 ; la touche STOP IMPRO du gant est réservée, sans effet),
     l'atelier, l'écran du gant.
 
+### Précisé le 29/11 (en cours de L4a, par le coordinateur ; la spec reste fermée)
+
+- **Sous-lots** : L4a est coupé en deux PR, chacune verte seule — **L4a-1** (contrat, paquet, logique, rendu, playlists, tests, architecture, CI) et **L4a-2** (service de sim, M3/M6, épreuve de fumée, listes gravées de la sim). La machine neuve (`docker/`, `scripts/`) arrive en L4a-2 pour la sim.
+- **`machine.yml`** (décision 24) : `machines/telecommande/machine.yml` reste celui de l'ancienne télécommande jusqu'à L4d ; `test_gabarit.py` de `telecommande_core` grave la liste EXACTE des gestes restants (précisé le 29/11).
+- **Organes** (décision 7) : un 3e type d'organe au registre, `temoin` — booléen en lecture seule, jamais d'ordre ; deux témoins, `liaison` et `manche` ; `ordres: {}` ; les lignes de `LISTES_A_ETENDRE` qui ne parlent que des ordres sont sans objet pour un appareil sans ordre, de façon générique ; la tuile « Appareils » sait afficher un `temoin` (précisé le 29/11).
+- **Liaison** (décision 8) : « pas de jeu » (`corps/etat` jamais reçu) n'est pas « liaison perdue » (reçu puis périmé > 3 s) : pas de voile sans liaison perdue, Envoyer et Coupe restent disponibles, ordres et GO refusés, Ordres grisé (précisé le 29/11).
+- **Nœud** : `NoeudAppareil` ne sert que l'état et le diagnostic ; le nœud mince crée lui-même (`ros.py`) les éditeurs et les abonnements latchés vers le robot, avec les QoS de `theatre_contrats.qos`. Le gabarit n'est pas étendu (précisé le 29/11, revue d'architecture n°1).
+- **Contrat** : `rehearsal/cmd`, `rehearsal/state` et ses valeurs (`theatre_contrats.seance`), `ticket` et `cmd_vel_remote` sont dans `theatre_contrats`, égalité gravée avec `didier_rehearsal` et le mux ; `telecommande_core` n'importe ni `didier_rehearsal` ni `didier_web` (précisé le 29/11).
+
 ### Chemin roues (Opus au minimum, relecture adverse Fable avant le terrain)
 
 17. **Twist direct sur `cmd_vel_remote`**, 20 Hz, seulement quand le manche est armé. Les maxima
@@ -219,6 +228,10 @@ page scène, le coup-de-poing W1, l'arrivée de `didier_jeu` sur le vrai robot.
 - Pillow n'atteint pas une cadence suffisante sur le framebuffer : pygame sur le même framebuffer
   (décision 4).
 - Les deux copies de playlists divergent : l'implémenteur montre le diff à David, qui choisit.
+  **Tranché par David le 29/11** : `didier20_bis.json` = la version legacy (17 répliques « darknet » de
+  plus), copiée dans `data/json/playlists/` ; `pub1.json` = la version de `data/`. La variante legacy de
+  `pub1.json` (entrée 1 en `"random animation": "bonjour"`) se retrouve par
+  `git show 5e3646d1:legacy/dadou_control_ros/json/playlists/pub1.json`, même après la suppression de `legacy/`.
 
 ## 10. Risques
 

@@ -1,7 +1,7 @@
 """Nœud `catalogue` (L1c) : le robot PUBLIE ce qu'il sait jouer, et sa version.
 
 Deux topics StringTime LATCHÉS (theatre_contrats.topics) :
- - `catalogue`  : JSON des 6 familles de web_catalog.build_catalog() ;
+ - `catalogue`  : JSON des 7 familles de web_catalog.build_catalog() (dont `playlists` : les fils de la télécommande, L4a) ;
  - `deploy_sha` : sha git déployé (fichier écrit par Ansible) ou "dev".
 
 Nœud à part, PAS dans web_bridge_node : le catalogue sert aussi la télécommande,
