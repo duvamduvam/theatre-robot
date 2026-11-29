@@ -39,7 +39,7 @@ fois ; la carte est `README.md`, l'état et l'ordre de travail `docs/chantiers.m
 
 - Dépôt public : aucun secret, jamais (secrets dans `~/.config/didier/` du PC, posés par Ansible).
 - Mission salariée : voir le CLAUDE.md global, il s'applique ici sans exception.
-- Jamais d'extinction du poste depuis un agent (ni `fumee.sh --et-dodo`, ni `systemctl
+- Jamais d'extinction du poste depuis un agent (ni « fumée puis poweroff » de docs/operations.md, ni `systemctl
   poweroff/reboot/suspend`) ; un test d'extinction se fait avec un faux `systemctl` dans le PATH.
 
 ## Conventions

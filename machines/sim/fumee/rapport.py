@@ -1,5 +1,5 @@
-"""Le rapport (F1, 25/11) : resultat.json, page, historique — ceux de fumee_page.py, au même format
-que fumee.sh (spec §1), plus le statut `invalide`. Commit de docs/fumee seulement, depuis le
+"""Le rapport (F1, 25/11) : resultat.json, page, historique — rendus par fumee_page.py (format : spec F1 §1,
+avec le statut `invalide`). Commit de docs/fumee seulement, depuis le
 checkout de main, jamais pour un essai.
 """
 import importlib.util
@@ -14,8 +14,8 @@ _spec.loader.exec_module(fp)
 
 def verdict(epreuves: list):
     """(verdict, premier rouge) sur les épreuves JOUÉES (spec §4) : une rouge = rouge ; sinon une
-    invalide = invalide ; facultative non lancée = rien. fp.verdict_global complète avec toutes les
-    épreuves de la page : une sélection (--epreuves) y serait « interrompue », donc rouge."""
+    invalide = invalide ; facultative non lancée = rien. Une sélection (--epreuves) ne joue pas tout
+    le plan : seules les épreuves jouées comptent ici."""
     rouge = next((e["id"] for e in epreuves if e["statut"] == "rouge"), None)
     if rouge:
         return "rouge", rouge
@@ -57,7 +57,7 @@ def finaliser(f, sortie: Path, brut: Path, meta: dict, epreuves: list) -> dict:
     (f.jdir / "resultat.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     fp.ajouter_historique(sortie, res)
     (sortie / res["page"]).write_text(fp.rendre_page(res), encoding="utf-8")
-    fp.ecrire_pages(sortie)
+    fp.ecrire_index(sortie)
     fp.purger(brut, datetime.now().astimezone())
     return res
 

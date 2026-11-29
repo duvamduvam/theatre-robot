@@ -1,5 +1,5 @@
 """La sim d'une épreuve (F1, 25/11), reprise de demarrer_sim, lancer_corps, exiger_corps_sur_arme,
-noter_verrous_pendant, recolter et arreter_sim de fumee.sh. Une sim n'est relancée que si l'épreuve
+noter_verrous_pendant, recolter et arreter_sim de l'ancien fumee.sh. Une sim n'est relancée que si l'épreuve
 en demande une autre (spec §3) ; celle de quelqu'un d'autre n'est jamais touchée (banc.py).
 """
 import gzip

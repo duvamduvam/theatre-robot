@@ -33,7 +33,7 @@
 # `up`). Depuis le 16/11 HORS du dépôt et de Nextcloud : $DIDIER_SIM_JOURNAUX, défaut
 # ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono} : le programme de fumée et
 # seance-chantiers.sh créent ceux que montent les services ci-dessous (fumee/banc.py lit CE
-# fichier, L3d), fumee.sh les siens ; à la main : mkdir -p avant `up`, sinon Docker le crée root.
+# fichier, L3d) ; à la main : mkdir -p avant `up`, sinon Docker le crée root.
 # Liste UNIQUE (L3d, 28/11) : services, conteneurs, images (`x-empreinte` si l'image dépend d'autre
 # chose que son contexte et les listes de `conf`) et journaux de la fumée viennent d'ici.
 # Doc : machines/sim/README.md, docs/operations.md.

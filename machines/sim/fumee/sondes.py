@@ -1,4 +1,4 @@
-"""Sondes rclpy de la fumée (F1, 25/11), reprises TELLES QUELLES de fumee.sh. Exécutées DANS le
+"""Sondes rclpy de la fumée (F1, 25/11), reprises TELLES QUELLES de l'ancien fumee.sh. Exécutées DANS le
 conteneur monde par `python3 - <sonde>`, le texte passé sur l'entrée standard : la révision testée
 n'a pas besoin de contenir ce fichier. La CLI ros2 perd des messages sur ce PC (operations.md).
 Jamais importé sur l'hôte (rclpy n'y est pas).
@@ -56,7 +56,7 @@ def rtf():
 def parle():
     # Joue « parle » 3 s et relève animation_state (latché des DEUX côtés : TRANSIENT_LOCAL +
     # reliable). Attendu : "" -> "parle" -> "". Abonnés de `animation` tous appariés avant
-    # l'envoi, effet vérifié (3 envois au plus) : voir fumee.sh, jouer_parle.
+    # l'envoi, effet vérifié (3 envois au plus) : voir l'ancien fumee.sh, jouer_parle.
     from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from theatre_interfaces.msg import StringTime
     ns = "/" + (os.environ.get("ROBOT_NAME") or "didier")

@@ -8,7 +8,7 @@
 #   - vision-conf-secret (openrouter_key : secours du LLM et STT ; chat_node l'exige au démarrage) ;
 #   - secrets.env (ANTHROPIC_API_KEY : le fournisseur direct), là où vision_config la lit.
 # ⚠️ Les deux fichiers doivent EXISTER sur le PC (sinon Docker créerait des dossiers root à leur
-# place) : fumee.sh ne lance cette surcouche qu'après les avoir trouvés (épreuve « non lancée »).
+# place) : le programme de fumée ne lance cette surcouche qu'après les avoir trouvés (épreuve « non lancée »).
 services:
   vision:
     environment:

@@ -836,7 +836,7 @@ SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesure
               # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
               # des secrets).
               "docker-compose.tete.yml",
-              "docker-compose.yml", "fumee.sh",
+              "docker-compose.yml",
               "fumee_page.py", "installer-fumee.sh",
               # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
               "menage-shm.sh",
@@ -1012,14 +1012,11 @@ def test_le_secret_de_la_vision_ne_peut_entrer_ni_dans_l_image_ni_dans_git():
     assert "machines/*/secret" in ignores and "machines/robot/DEPLOY_SHA" in ignores
 
 
-def test_la_sim_garde_gz_ip_et_la_fumee_pointe_le_banc():
+def test_la_sim_garde_gz_ip_et_la_minuterie_pointe_le_banc():
     """GZ_IP=127.0.0.1 = correctif de l'A1 intermittent (11/11) : il doit survivre au déménagement."""
     # L2b : la fumée pilote le compose multi-conteneurs ; GZ_IP vit sur `monde`.
     compose = MACHINES / "sim" / "docker-compose.yml"
     assert "GZ_IP=127.0.0.1" in _service(compose, "monde")["environment"]
-    fumee = (MACHINES / "sim" / "fumee.sh").read_text(encoding="utf-8")
-    assert 'DOCKER_DIR="$DEPOT/machines/sim"\n' in fumee
-    assert "COMPOSE=docker-compose.yml\n" in fumee
     # F2 (28/11) : la minuterie lance le programme F1 (machines/sim/fumee/), plus fumee.sh.
     assert 'SIM="$ICI"\n' in (MACHINES / "sim" / "installer-fumee.sh").read_text(encoding="utf-8")
     volumes = _service(compose, "monde")["volumes"]

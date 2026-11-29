@@ -1,5 +1,5 @@
 # Lot F — fumée nocturne ; depuis F2 (28/11), par le programme F1 (`python3 -m fumee --minuterie`,
-# docs/spec-F1-programme-fumee.md), plus par fumee.sh (gardé jusqu'à F3 pour « et dodo » seulement).
+# docs/spec-F1-programme-fumee.md), fumee.sh supprimé en F3 (29/11).
 # Unité UTILISATEUR (pas root) : elle lance la sim Docker de David sur son PC.
 # Installée par installer-fumee.sh, qui remplace @SIM@ par le chemin absolu de machines/sim du
 # checkout d'où il est lancé (le fichier versionné ne peut pas connaître le checkout de la machine).

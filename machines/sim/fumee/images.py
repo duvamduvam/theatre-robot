@@ -19,7 +19,7 @@ RACINE = COMPOSE.parents[2]
 
 def images_du_compose(chemin=COMPOSE, racine=RACINE):
     """{service: chemins qui composent son image}, dans l'ordre du compose (bilan L3d, 28/11 : la
-    liste était écrite à la main ici, dans fumee.sh et dans les tests).
+    liste était écrite à la main ici, dans l'ancien fumee.sh et dans les tests).
 
     Par défaut : le contexte du build, et les deux listes de son contexte nommé `conf` s'il en a
     un (le Dockerfile d'un Pi : robot, vision, sono, tout appareil). Un service dont l'image
@@ -40,13 +40,12 @@ def images_du_compose(chemin=COMPOSE, racine=RACINE):
     return images
 
 
-# Même liste que CHEMINS_IMAGES de fumee.sh (gravé par test ; fumee.sh, voué à disparaître en F3,
-# reste aligné à la main), répartie par image, plus le compose qui les décrit toutes.
+# Les chemins des images (gravés par test), répartis par image, plus le compose qui les décrit toutes.
 PAR_IMAGE = images_du_compose()
 COMMUN = ("machines/sim/docker-compose.yml",)
 CHEMINS_IMAGES = tuple(c for chemins in PAR_IMAGE.values() for c in chemins)
 ETIQUETTE = "didier.empreinte"
-# Échec du build venu du RÉSEAU (registre ou DNS), pas du Dockerfile (vécu le 18/11) : fumee.sh.
+# Échec du build venu du RÉSEAU (registre ou DNS), pas du Dockerfile (vécu le 18/11).
 PANNE_RESEAU = re.compile(r"lookup [^ ]+ on [^ ]+: .*(i/o timeout|no such host|server misbehaving)|dial tcp: .*"
                           r"(i/o timeout|connection refused|network is unreachable)|TLS handshake timeout|temporary "
                           r"failure in name resolution|failed to do request: (Head|Get) \"https://[^\"]*(docker\.io|"

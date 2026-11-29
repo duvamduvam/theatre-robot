@@ -48,7 +48,7 @@ fi
 # --- 1. la sim : celle de cet arbre, en domaine 43, ou démarrée ici
 env_de() { docker inspect "$1" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$2=//p"; }
 # Jamais `docker ps|logs … | grep -q` sous pipefail (SIGPIPE de l'écrivain = faux négatif, vu
-# dans fumee.sh le 16/11) : la sortie est capturée d'abord.
+# dans l'ancien fumee.sh le 16/11) : la sortie est capturée d'abord.
 if grep -qx -- "$CONTENEUR" <<<"$(docker ps --format '{{.Names}}')"; then
   monte="$(docker inspect "$CONTENEUR" --format '{{range .Mounts}}{{if eq .Destination "/home/ros2_ws/src/robot/json"}}{{.Source}}{{end}}{{end}}')"
   if [ "$monte" != "$DEPOT/data/json" ]; then

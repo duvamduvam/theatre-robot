@@ -4,7 +4,7 @@
 #   ./installer-fumee.sh                 copie les unités, active la minuterie
 #   ./installer-fumee.sh --desinstaller  arrête, désactive et supprime les unités
 # F2 (28/11) : l'unité lance le programme F1 (`python3 -u -m fumee --minuterie`) depuis le
-# machines/sim de ce checkout, plus fumee.sh. Relancer l'installeur depuis le checkout de main une
+# machines/sim de ce checkout. Relancer l'installeur depuis le checkout de main une
 # fois le lot fusionné (un worktree peut disparaître) : c'est le CODE du programme qui en vient ; la
 # révision fumée, elle, est toujours origin/main, dans l'arbre de la fumée.
 # Ne modifie rien d'autre ; l'état et le journal restent dans ~/.local/state/didier-fumee/.
