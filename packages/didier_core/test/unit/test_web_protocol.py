@@ -120,7 +120,9 @@ def test_topics_lecture_jamais_publiables():
                               # corps/etat (27/11, lot S2a) : état du corps écrit par le sélecteur, LATCHÉ.
                               "corps/etat",
                               # sono/etat (28/11, lot L3a) : état d'appareil du registre, LATCHÉ.
-                              "sono/etat"}
+                              "sono/etat",
+                              # telecommande/etat (29/11, lot L4a) : idem, sans aucun ordre au registre.
+                              "telecommande/etat"}
     # Les topics VOLATILS du panneau « Coulisses » n'y sont PAS : un abonnement
     # TRANSIENT_LOCAL est incompatible avec un publieur volatile (ils sont en flux).
     assert TOPICS_LECTURE.isdisjoint({"chat_situation", "chat_prompt", "rehearsal/journal"})

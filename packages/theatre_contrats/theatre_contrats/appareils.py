@@ -10,12 +10,15 @@ Ce module porte ce que l'appareil, le pont web et la page scène doivent écrire
 - l'enveloppe d'état (StringTime JSON, qos.latched() des DEUX côtés), forme gravée :
     {"v": 1, "appareil", "pilote": "sim"|"materiel", "sha", "t_ms",
      "organes": [{"nom", "type": "audio", "valeur", "debut_ms", "duree_ms", "sante"}
-               | {"nom", "type": "relais", "valeur", "sante"}],
+               | {"nom", "type": "relais" | "temoin", "valeur", "sante"}],
      "refus": null | {"code", "detail", "t_ms"}}
   `valeur` au repos : "" (audio), false (relais) ; `debut_ms`/`duree_ms` null au repos ; `refus` =
   le DERNIER ordre refusé, remis à null par le premier ordre accepté ; `sha` = conf/DEPLOY_SHA,
   "dev" si absent (sim). Publié en sim comme en réel (ce n'est pas un topic `sim/etat/*`).
-- les types d'organes connus : `audio`, `relais` (un 3e type = un appareil qui en a besoin).
+- les types d'organes connus : `audio`, `relais` et `temoin` (L4a, 29/11 : la télécommande en avait
+  besoin ; un 4e type = un appareil qui en a besoin). Un `temoin` est un booléen en LECTURE
+  SEULE (« liaison », « manche armé ») : un relais est un actionneur, il ne dit pas un état ;
+  le témoin n'a JAMAIS de topic d'ordre au registre (gravé par test).
 
 `encoder_etat` lève ValueError sur une forme fausse (bug de l'écrivain) ; `decoder_etat` ne lève
 JAMAIS, quoi qu'on lui donne (relecture adverse du 28/11 : 20 000 « [ » levaient RecursionError
@@ -32,7 +35,8 @@ from theatre_contrats import topics
 VERSION = 1
 AUDIO = "audio"
 RELAIS = "relais"
-TYPES_ORGANES = (AUDIO, RELAIS)
+TEMOIN = "temoin"
+TYPES_ORGANES = (AUDIO, RELAIS, TEMOIN)
 PILOTES = ("sim", "materiel")
 SANTES = ("ok", "absent", "erreur")
 SHA_DEV = "dev"
@@ -48,6 +52,7 @@ NOM_MAX = 64           # `nom` d'un organe, `sha`
 REGISTRE = {
     "sono": {"etat": topics.SONO_ETAT,
              "ordres": {AUDIO: topics.SONO_AUDIO, RELAIS: topics.SONO_RELAIS}},
+    "telecommande": {"etat": topics.TELECOMMANDE_ETAT, "ordres": {}},
 }
 
 
@@ -61,10 +66,10 @@ PREFIXES_RESERVES = ("cmd_vel", "route", "wheels", "chat", "rehearsal", "e_stop"
 # theatre_contrats.topics HORS registre y figure : un nouvel espace de topics la fait grandir.
 ESPACES_RESERVES = frozenset({
     "animation", "animation_state", "audio", "catalogue", "cmd_vel_anim_sur", "cmd_vel_follow_sur",
-    "cmd_vel_web_sur", "corps", "corps_sur", "data_edit", "data_edit_result", "deploy_sha",
+    "cmd_vel_remote", "cmd_vel_web_sur", "corps", "corps_sur", "data_edit", "data_edit_result", "deploy_sha",
     "expression", "face", "jeu", "left_arm", "left_eye", "lights", "neck", "relay", "right_arm",
-    "right_eye", "robot_lights", "roues_refusees", "scan", "scene", "speak", "superviseur",
-    "system", "validation_sim", "validation_sim_demande", "vision", "wheels"})
+    "rehearsal", "right_eye", "robot_lights", "roues_refusees", "scan", "scene", "speak", "superviseur",
+    "system", "ticket", "validation_sim", "validation_sim_demande", "vision", "wheels"})
 
 
 def espaces_reserves() -> frozenset:
@@ -99,6 +104,11 @@ def organe_relais(nom: str, valeur: bool = False, sante: str = "ok") -> dict:
     return {"nom": nom, "type": RELAIS, "valeur": valeur, "sante": sante}
 
 
+def organe_temoin(nom: str, valeur: bool = False, sante: str = "ok") -> dict:
+    """Un témoin (booléen en lecture seule), clés dans l'ordre de l'enveloppe."""
+    return {"nom": nom, "type": TEMOIN, "valeur": valeur, "sante": sante}
+
+
 def refus(code: str, detail: str, t_ms: int) -> dict:
     """Le dernier ordre refusé, tel que l'enveloppe le porte."""
     return {"code": code, "detail": detail, "t_ms": t_ms}
@@ -125,7 +135,7 @@ def _organe_valide(o) -> bool:
         return (set(o) == {"nom", "type", "valeur", "debut_ms", "duree_ms", "sante"}
                 and _texte(o["valeur"], TEXTE_MAX)
                 and _entier_ou_nul(o["debut_ms"]) and _entier_ou_nul(o["duree_ms"]))
-    if o.get("type") == RELAIS:
+    if o.get("type") in (RELAIS, TEMOIN):
         return set(o) == {"nom", "type", "valeur", "sante"} and isinstance(o["valeur"], bool)
     return False
 

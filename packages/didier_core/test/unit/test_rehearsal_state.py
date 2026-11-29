@@ -31,3 +31,19 @@ def test_payload_ne_porte_que_deux_cles_aucune_panne():
 
 def test_topic_grave():
     assert contracts.REHEARSAL_STATE_TOPIC == "rehearsal/state"
+
+
+def test_les_topics_de_la_seance_sont_ceux_des_contrats():
+    """Lot L4a : la télécommande lit `rehearsal/state` et écrit `rehearsal/cmd` par
+    theatre_contrats (elle n'importe pas didier_rehearsal) ; les deux chaînes doivent rester
+    celles du régisseur."""
+    from theatre_contrats import topics
+    assert topics.REHEARSAL_STATE == contracts.REHEARSAL_STATE_TOPIC == "rehearsal/state"
+    assert topics.REHEARSAL_CMD == contracts.DIRECTOR_CMD_TOPIC == "rehearsal/cmd"
+
+
+def test_les_valeurs_de_la_seance_sont_celles_des_contrats():
+    from didier_rehearsal import rehearsal_state as rs
+    from theatre_contrats import seance
+    assert (seance.ATTENTE, seance.EN_COURS, seance.TERMINEE) == (
+        rs.SEANCE_ATTENTE, rs.SEANCE_EN_COURS, rs.SEANCE_TERMINEE)

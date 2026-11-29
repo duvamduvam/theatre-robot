@@ -58,6 +58,31 @@ def test_topics_porte_sim_graves():
     assert topics.ROUES_REFUSEES == "roues_refusees"
 
 
+def test_topics_seance_et_telecommande_graves():
+    # Lot L4a : valeurs DE FIL. rehearsal/* sont écrits par didier_rehearsal (égalité gravée côté
+    # cœur, test_rehearsal_state.py) ; telecommande/etat par telecommande_core.
+    assert topics.REHEARSAL_CMD == "rehearsal/cmd"
+    assert topics.REHEARSAL_STATE == "rehearsal/state"
+    assert topics.TELECOMMANDE_ETAT == "telecommande/etat"
+    assert topics.TELECOMMANDE_SIM_TOUCHER == "telecommande/sim/toucher"
+    assert topics.TICKET == "ticket"
+    assert topics.CMD_VEL_REMOTE == "cmd_vel_remote"
+
+
+def test_cmd_vel_remote_est_l_entree_du_mux():
+    """Valeur de fil gravée avec la configuration du mux : une entrée renommée là-bas ferait taire
+    la télécommande sans qu'aucun test ne rougisse ici."""
+    import pathlib
+    mux = (pathlib.Path(__file__).resolve().parents[2] / "didier_drive" / "config" / "twist_mux.yaml")
+    assert "topic: cmd_vel_remote" in mux.read_text(encoding="utf-8")
+
+
+def test_valeurs_de_la_seance_gravees():
+    from theatre_contrats import seance
+    assert seance.SEANCES == ("attente", "en_cours", "terminee")
+    assert (seance.ATTENTE, seance.EN_COURS, seance.TERMINEE) == ("attente", "en_cours", "terminee")
+
+
 def test_nombre_de_topics_grave():
     # 10 organes + 6 StringTime hors organes + 3 perception + 4 jeu (lot A1)
     # + 2 catalogue/version (lot L1c) + 2 édition (lot L1d) + 3 porte sim (lot L1d-2)
@@ -66,4 +91,6 @@ def test_nombre_de_topics_grave():
     # + 4 improvisation (lot I0, 22/11 : impro, impro_state, proposition, repertoire)
     # + 1 corps/etat (lot S2a, 27/11 : l'état du corps écrit par le sélecteur)
     # + 3 sono (lot L3a, 28/11 : sono/audio, sono/relais, sono/etat — premier appareil du registre).
-    assert len(_noms_de_topics()) == 46
+    # + 6 (lot L4a, 29/11 : rehearsal/cmd, rehearsal/state, telecommande/etat, telecommande/sim/toucher,
+    # ticket, cmd_vel_remote).
+    assert len(_noms_de_topics()) == 52

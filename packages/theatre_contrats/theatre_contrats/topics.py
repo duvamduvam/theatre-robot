@@ -88,8 +88,8 @@ CORPS_ETAT = 'corps/etat'
 
 # ---------------------------------------------------------------- catalogue + version (lot L1c)
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), publié par catalogue_node
-# (didier_web) : msg = JSON de l'objet des 6 familles {faces, audios, animations,
-# relays, robot_lights, visuals}. Republié seulement quand il change (L1d : écrire
+# (didier_web) : msg = JSON de l'objet des 7 familles {faces, audios, animations,
+# relays, robot_lights, visuals, playlists}. Republié seulement quand il change (L1d : écrire
 # un fichier suffit). Sert la télécommande même sans pont web.
 CATALOGUE = 'catalogue'
 # StringTime LATCHÉ, même nœud : msg = json.dumps du sha git déployé (suffixe
@@ -151,3 +151,25 @@ CORPS_SUR_REARMER = 'corps_sur/rearmer'
 SONO_AUDIO = 'sono/audio'
 SONO_RELAIS = 'sono/relais'
 SONO_ETAT = 'sono/etat'
+
+# ---------------------------------------------------------------- séance du régisseur (lot L4a)
+# Producteur : didier_rehearsal (domaine 43 seulement aujourd'hui) ; lus et écrits ici pour que la
+# télécommande n'en dépende pas. Chaînes gravées avec didier_rehearsal.contracts (test du cœur).
+# `rehearsal/cmd` : StringTime, "start" | "stop" | "abort" (la télécommande n'envoie que "start").
+# `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal"}.
+REHEARSAL_CMD = 'rehearsal/cmd'
+REHEARSAL_STATE = 'rehearsal/state'
+
+# ---------------------------------------------------------------- télécommande (lot L4a)
+# Appareil du parc (registre, theatre_contrats/appareils.py) : `telecommande/etat` = l'enveloppe
+# d'état commune, StringTime LATCHÉ ; elle ne reçoit AUCUN ordre (témoins `liaison` et `manche`).
+# `telecommande/sim/toucher` : SIM SEULEMENT, StringTime JSON {"x", "y"} en pixels de l'écran
+# 480 x 320 — un toucher d'essai (le pilote `sim` ; refusé hors domaine 43 par le gabarit).
+TELECOMMANDE_ETAT = 'telecommande/etat'
+TELECOMMANDE_SIM_TOUCHER = 'telecommande/sim/toucher'
+# `ticket` : StringTime, télécommande -> pont web (« Noter un problème », décision 15 de la spec L4) : un
+# texte, que le pont écrit par didier_web/tickets.py avec l'origine `telecommande`. Écrit au lot L4c.
+TICKET = 'ticket'
+# geometry_msgs/Twist, télécommande -> twist_mux (priorité 100, délai 0,5 s ; PAS de corps sûr ni de
+# filtre) : le chemin roues, lot L4b. Chaîne gravée avec didier_drive/config/twist_mux.yaml.
+CMD_VEL_REMOTE = 'cmd_vel_remote'

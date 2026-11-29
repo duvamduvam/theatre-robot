@@ -1836,7 +1836,9 @@ function ligneOrgane(appareil, organe) {
   const div = document.createElement("div");
   div.className = "appareil-organe";
   const texte = document.createElement("span");
-  if (organe.type === "relais") {
+  // Un témoin (L4a : « liaison », « manche » de la télécommande) se montre comme un relais,
+  // allumé ou éteint, mais sans bouton : commandesOrgane ne lui en pose aucun (pas de topic d'ordre).
+  if (organe.type === "relais" || organe.type === "temoin") {
     const pastille = document.createElement("span");
     pastille.className = "badge " + (organe.actif ? "badge-on" : "badge-off");
     pastille.textContent = organe.actif ? "●" : "○";

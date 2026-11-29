@@ -12,8 +12,8 @@ Règles (gravées par packages/didier_core/test/unit/test_panneau_appareils.py) 
 2. pilote : badge « simulé » ou « matériel » ;
 3. version : sha court (7 caractères, « -dirty » gardé) ; « version différente du robot » si
    le sha diffère de `deploy_sha` (catalogue_node du robot), aucun des deux n'étant `dev` ;
-4. organe audio : « silence » au repos, sinon le chemin et la durée ; organe relais : allumé ou
-   éteint + nom ; santé ≠ ok : l'organe barré, « absent » ou « erreur » ;
+4. organe audio : « silence » au repos, sinon le chemin et la durée ; organe relais ou témoin
+   (L4a, booléen en lecture seule, sans topic d'ordre) : allumé ou éteint + nom ; santé ≠ ok : l'organe barré, « absent » ou « erreur » ;
 5. refus : « refusé : <code> — <detail> » ;
 6. chaque organe porte le topic d'ordre de son type (registre) : la page s'en sert pour Jouer,
    Stop et l'impulsion, sans connaître les noms de topics.
