@@ -23,6 +23,12 @@ de [`chantiers.md`](../chantiers.md) : la télécommande de **contrôle direct**
 | Désignation « c'est moi » par un bouton du gant | [`etude-identification-acteur.md`](../etude-identification-acteur.md) |
 | La télécommande n'édite rien : on édite à travers le robot | `etude-architecture-globale.md` §5 |
 
+**Révisé par David le 29/11 (tout tactile)** : l'écran est tactile, donc la navigation, STOP et GO
+sont **sur l'écran** ; STOP est aussi au gant. Le boîtier ne porte plus que le manche et
+l'homme-mort. Les 4 touches de navigation de la première ligne du tableau (décision du 14/09) et
+les boutons STOP / GO dédiés du boîtier (question 2) sont abandonnés : « un matériel spécial pour
+des boutons qu'on peut avoir sur l'écran ? ». Le menu reste inerte tant que l'homme-mort est tenu.
+
 État du matériel au 29/11 : le gant n'est pas en service et rien n'est fabriqué côté boîtier. Tout
 ce qui suit est donc de la conception ; aucune cote, aucun essai en main.
 
@@ -109,8 +115,9 @@ c'est sur la page scène ou dans les réglages.
 
 ## 3. Principes
 
-1. **Les gestes de sécurité ne sont jamais dans un menu.** Homme-mort, STOP et GO sont des
-   boutons physiques, toujours au même endroit, qui agissent quel que soit l'écran, même figé.
+1. **Les gestes de sécurité ne sont jamais dans un menu.** L'homme-mort est physique. STOP et GO
+   sont sur l'écran, au pied, toujours au même endroit quel que soit l'onglet ; STOP est aussi une
+   touche du gant, qui agit même si l'écran est figé (révision du 29/11).
 2. **Menu inerte homme-mort tenu** (décidé). L'écran bascule seul sur CONDUITE.
 3. **Une touche de jeu ne change jamais de sens.** Les deux seuls modes sont MANUEL et CONSOLE,
    et c'est un geste tenu qui les sépare, pas un écran.
@@ -196,7 +203,8 @@ jour). **David a choisi A, « Régie », le 29/11.**
 Trois onglets : **Jeu** (le fil, comme l'ancien écran P : réplique en cours, Envoyer, Coupe, ▲ ▼),
 **Ordres** (six tuiles, « Va là » ouvre la liste des cibles), **Réglages** (fil, vitesse,
 luminosité, impro, atelier, extinction avec confirmation). C'est l'organisation B du §4 avec le
-fil de A en premier onglet. La touche ↩ passe à l'onglet suivant, ou revient d'un sous-écran.
+fil de A en premier onglet. Tout se touche : le pied de l'écran est la paire STOP / GO (on y lit
+l'état, on y appuie pour le changer).
 Points à juger sur le vrai écran : la lisibilité des gris en plein jour, la taille des cibles au
 doigt.
 
@@ -246,7 +254,7 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | # | Réponse |
 |---|---|
 | 1 | Les premières maquettes sont rejetées (mauvais écran, puis « moche, je ne retrouve pas mes écrans d'avant »). Après les trois directions du §4 bis : **design A « Régie »**, organisation en trois onglets Jeu / Ordres / Réglages. |
-| 2 | **Oui** : STOP et GO sur deux boutons dédiés du boîtier. |
+| 2 | D'abord oui, puis **révisé le même jour : tout tactile**. STOP et GO sont au pied de l'écran, STOP aussi au gant ; aucun bouton dédié sur le boîtier, et plus de touches de navigation. |
 | 3 | **Oui**, avec une touche **BUG** en plus : elle marque l'instant dans le journal de la séance, pour retrouver un défaut après coup. Les autres touches, David verra plus tard. |
 | 4 | **Rien au gant pour l'instant** ; à revoir plus tard. |
 | 5 | Écran **au poignet**. Le blocage par PRÊT n'est pas encore tranché : retenu par défaut, le blocage seulement quand le robot ne répond pas. |

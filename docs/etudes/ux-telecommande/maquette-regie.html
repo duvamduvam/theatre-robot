@@ -7,6 +7,7 @@
   Étude UX télécommande, étape 2 (29/11/2026). Un fichier, aucun réseau, double-clic.
   Direction « Régie » choisie par David le 29/11. Écran réel : LCD 3,5" 480 × 320, tactile, montré pixel pour pixel.
   UN état (S), lu par l'écran, le gant et la page scène ; UNE porte d'entrée : action(nom, origine).
+  Décision du 29/11 : tout tactile. Navigation, STOP et GO sur l'écran ; STOP aussi au gant ; le boîtier = manche + homme-mort.
   Paramètres d'URL pour les captures : ?ecran=jeu|ordres|cibles|reglages|eteindre|pret|stop|conduite|coupe
 -->
 <style>
@@ -22,19 +23,8 @@
   label.coche { display: inline-flex; gap: 6px; align-items: center; color: #a5a7b3; font-size: .85rem; margin-top: 6px; }
   button { font: inherit; cursor: pointer; }
 
-  /* Boîtier : 4 touches, manche, homme-mort, STOP et GO physiques */
-  .boitier { display: grid; grid-template-columns: 1fr 120px; gap: 14px; align-items: center; margin-top: 12px; }
-  .touches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .touche { height: 54px; border-radius: 10px; border: 1px solid #44444f; background: #26262d; color: #e8e8ec; font-size: 1.25rem; }
-  .touche small { display: block; font-size: .65rem; color: #a5a7b3; }
-  .touche.inerte { opacity: .3; }
-  .b-hm { margin-top: 10px; width: 100%; height: 46px; border-radius: 10px; border: 2px solid #fb8b24; background: none; color: #e8e8ec; font-weight: 700; user-select: none; touch-action: none; }
+  .b-hm { margin-top: 12px; width: 100%; height: 46px; border-radius: 10px; border: 2px solid #fb8b24; background: none; color: #e8e8ec; font-weight: 700; user-select: none; touch-action: none; }
   .b-hm.tenu { background: #fb8b24; color: #160c00; }
-  .arret { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-  .b-stop { width: 100px; height: 100px; border-radius: 50%; border: 4px solid #7a1216; background: #d81f26; color: #fff; font-weight: 800; font-size: 1.25rem; }
-  .b-stop.eteint { background: #3a1214; border-color: #4a181b; color: #a77; }
-  .b-go { width: 84px; height: 40px; border-radius: 8px; border: 2px solid #46d17f; background: none; color: #e8e8ec; font-weight: 800; }
-  .b-go.allume { background: #46d17f; color: #05140a; }
   .gant { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .gant button { height: 46px; border-radius: 23px; border: 1px solid #44444f; background: #26262d; color: #e8e8ec; font-weight: 700; font-size: .8rem; }
   .gant button.actif { border-color: #fb8b24; color: #fb8b24; }
@@ -139,10 +129,17 @@
   .t-A .hd .tab, .t-A .btn, .t-A .tuile, .t-A .ft .etat, .t-A .appel b { font-stretch: condensed; }
 
 
-  /* Compléments de la maquette : listes de réglages, voile, confirmation */
+  /* Compléments de la maquette : pied tactile (la paire STOP / GO), listes, voile, confirmation */
+  .scr { grid-template-rows: 34px 1fr 58px; }
+  .ft { padding-right: 0; }
+  .ft .act { align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 124px; cursor: pointer;
+             font: var(--etat-police); letter-spacing: var(--espace); text-transform: uppercase; font-stretch: condensed; }
+  .ft .a-stop { background: #d81f26; color: #fff; }
+  .ft .a-go { background: #46d17f; color: #05140a; }
+  .appel { cursor: pointer; }
   .tab, .it, .tuile, .btn, .lg, .choix div { cursor: pointer; }
   .liste { padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
-  .lg { display: flex; align-items: center; height: 37px; padding: 0 10px; border-radius: 4px; font: var(--ligne-police); }
+  .lg { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 4px; font: var(--ligne-police); }
   .lg .val { margin-left: auto; font: 600 17px "Ubuntu Sans Mono", monospace; color: var(--doux); }
   .lg.cur { background: var(--cur-fond); box-shadow: var(--cur-ombre); color: var(--cur-texte); }
   .lg.cur .val { color: #fb8b24; }
@@ -152,7 +149,6 @@
   .confirme { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: var(--cur-police); text-align: center; }
   .choix { display: grid; grid-template-columns: 170px 170px; gap: 12px; }
   .choix div { height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid #3a2f30; background: #1c1617; font: var(--btn-police); text-transform: uppercase; font-stretch: condensed; letter-spacing: .06em; }
-  .choix div.cur { box-shadow: inset 0 -5px 0 #fb8b24; border-color: #fb8b24; }
   .flash { position: absolute; left: 10px; right: 160px; bottom: 6px; padding: 5px 10px; border-radius: 4px; background: #fb8b24; color: #160c00; font: 700 15px "Ubuntu Sans", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tuiles + .flash, .liste + .flash { right: 10px; }
 </style>
@@ -161,26 +157,12 @@
 <header><h1>Télécommande de Didier — maquette « Régie »</h1><span>écran réel 480 × 320, pixel pour pixel · tout se clique, ou au clavier</span></header>
 <main>
   <section class="carte">
-    <h2>Au poignet — l'écran tactile, les 4 touches, l'homme-mort, STOP et GO</h2>
+    <h2>Au poignet — l'écran tactile ; au boîtier — le manche et l'homme-mort</h2>
     <div class="bezel" id="bezel"><div class="scr t-A" id="ecran"></div></div>
     <label class="coche"><input type="checkbox" id="reel"> taille réelle (≈ 74 × 49 mm, selon ton moniteur)</label>
-    <div class="boitier">
-      <div>
-        <div class="touches" id="touches">
-          <button class="touche" data-action="haut">▲<small>haut</small></button>
-          <button class="touche" data-action="bas">▼<small>bas</small></button>
-          <button class="touche" data-action="ok">✔<small>valider</small></button>
-          <button class="touche" data-action="retour">↩<small>onglet / retour</small></button>
-        </div>
-        <button class="b-hm" id="hm">HOMME-MORT — tenir (ou barre d'espace)</button>
-        <label class="coche"><input type="checkbox" id="hm-garde"> garder tenu</label>
-      </div>
-      <div class="arret">
-        <button class="b-stop" data-action="stop">STOP</button>
-        <button class="b-go" data-action="go">GO</button>
-      </div>
-    </div>
-    <p class="note">Clavier : ↑ ↓ Entrée = les touches · Retour-arrière = onglet suivant ou retour · Espace tenu = homme-mort (les flèches conduisent) · S = STOP · G = GO · N = SUIVANT · B = BUG.</p>
+    <button class="b-hm" id="hm">HOMME-MORT du boîtier — tenir (ou barre d'espace) ; les flèches du clavier font le manche</button>
+    <label class="coche"><input type="checkbox" id="hm-garde"> garder tenu</label>
+    <p class="note">Décision du 29/11 : toute la navigation, STOP et GO sont <b>sur l'écran</b> ; le boîtier ne porte plus que le manche et l'homme-mort ; STOP est aussi au gant. Clavier : Espace tenu = homme-mort · S = STOP (gant) · N = SUIVANT · B = BUG.</p>
   </section>
 
   <div style="display:flex;flex-direction:column;gap:16px">
@@ -188,10 +170,11 @@
       <h2>Au gant — touches fixes, sans regarder</h2>
       <div class="gant" id="gant">
         <button data-action="suivant">SUIVANT</button>
+        <button data-action="stop" style="border-color:#d81f26;color:#ff8f8f">■ STOP</button>
         <button data-action="stop_impro" id="g-impro">STOP IMPRO</button>
         <button data-action="moi" id="g-moi">C'EST MOI</button>
         <button data-action="libre">REGARD LIBRE</button>
-        <button data-action="bug" style="grid-column: span 2">★ BUG</button>
+        <button data-action="bug">★ BUG</button>
       </div>
     </section>
     <section class="carte">
@@ -203,7 +186,7 @@
       <ol class="essais">
         <li>GO pour lancer la séance, puis trois répliques sans regarder (SUIVANT).</li>
         <li>Envoie Didier vers le banc : onglet Ordres, « Va là ».</li>
-        <li>STOP, tente un ordre, puis GO.</li>
+        <li>STOP (bas de l'écran, ou gant), tente un ordre, puis GO sur l'écran.</li>
         <li>Tiens l'homme-mort, conduis aux flèches, relâche.</li>
         <li>Change de fil dans Réglages. Tente « Éteindre ».</li>
         <li>Coupe la liaison.</li>
@@ -268,10 +251,10 @@ function action(nom, origine = "boitier", arg) {
   let note = "";
   const menu = ["haut", "bas", "ok", "retour", "onglet", "choisir"].includes(nom);
   if (menu && S.hm) note = "INERTE : homme-mort tenu";       // règle non négociable (étude télécommande USB §4.4)
-  else if (nom === "stop") { S.verrou = true; S.cause = "David · " + heure(); }
+  else if (nom === "stop") { S.verrou = true; S.cause = (origine === "gant" ? "gant" : origine === "web" ? "page scène" : "écran") + " · " + heure().slice(0, 5); }
   else if (nom === "go") {
     if (!S.lien) note = "pas parti : liaison perdue";
-    else { if (!S.seance) dire("séance lancée"); S.seance = true; S.verrou = false; S.cause = heure(); }
+    else { if (!S.seance) dire("séance lancée"); S.seance = true; S.verrou = false; S.cause = heure().slice(0, 5); }
   }
   else if (nom === "suivant" || nom === "envoyer") note = envoyer();
   else if (nom === "coupe") dire("■ réplique coupée");
@@ -306,11 +289,13 @@ const signe = (v) => (v >= 0 ? "+" : "−") + Math.abs(v);
 function rendre() {
   const tete = `<div class="hd">` + ONGLETS.map((t) => `<span class="tab ${t === S.tab ? "on" : ""}" data-onglet="${t}">${NOMS[t]}</span>`).join("") +
     `<span class="sp"></span><span class="fil">${S.fil}</span><span class="lien" style="${S.lien ? "" : "background:#d81f26"}"></span></div>`;
+  // Le pied EST la paire STOP / GO : on y lit l'état, on y appuie pour le changer (principe 11, tout tactile).
+  const GO = `<span class="act a-go" data-action="go">▶ Go</span>`, STOP = `<span class="act a-stop" data-action="stop">■ Stop</span>`;
   const pied = S.hm ? `<div class="ft manuel"><span class="etat">Manuel</span><span class="txt">relâcher = arrêt jusqu'à GO</span></div>`
     : !S.lien ? `<div class="ft stop"><span class="etat">Liaison</span><span class="txt">perdue · rien ne part</span></div>`
-    : !S.seance ? `<div class="ft attente"><span class="etat">○</span><span class="txt">séance pas lancée · GO la lance</span></div>`
-    : S.verrou ? `<div class="ft stop"><span class="etat">Stop</span><span class="txt">${S.cause.startsWith("fin") ? "fin de conduite" : "arrêté par David"} · GO pour repartir</span><span class="qui">${S.cause.slice(-8)}</span></div>`
-    : `<div class="ft go"><span class="etat">Go</span><span class="txt">en route${S.impro ? " · impro" : ""}${S.moi ? " · c'est moi" : ""}</span><span class="qui">${S.cause}</span></div>`;
+    : !S.seance ? `<div class="ft attente"><span class="etat">○</span><span class="txt">séance pas lancée</span>${GO}</div>`
+    : S.verrou ? `<div class="ft stop"><span class="etat">Stop</span><span class="txt">${S.cause}</span>${GO}</div>`
+    : `<div class="ft go"><span class="etat">Go</span><span class="txt">en route${S.impro ? " · impro" : ""}${S.moi ? " · c'est moi" : ""}</span>${STOP}</div>`;
   const flash = S.flash && Date.now() - S.tFlash < 2500 ? `<div class="flash">${S.flash}</div>` : "";
   let corps;
   if (S.hm) {
@@ -319,13 +304,14 @@ function rendre() {
   } else if (!S.lien) {
     corps = `<div class="voile">Liaison perdue<small>Didier s'arrête en moins d'une seconde.<br>Rien ne part tant que le point n'est pas vert.</small></div>`;
   } else if (S.sous === "eteindre") {
-    corps = `<div class="confirme">Éteindre la télécommande ?<div class="choix">` + ["Annuler", "Éteindre"].map((t, i) => `<div class="${i === S.cur.sous ? "cur" : ""}" data-i="${i}">${t}</div>`).join("") + `</div></div>`;
+    corps = `<div class="confirme">Éteindre la télécommande ?<div class="choix">` + ["Annuler", "Éteindre"].map((t, i) => `<div data-i="${i}">${t}</div>`).join("") + `</div></div>`;
   } else if (S.sous) {
-    const items = S.sous === "cibles" ? CIBLES.map((c) => ({ l: "Va là : " + c })) : Object.keys(FILS).map((k) => ({ l: k, v: FILS[k].length + " répliques" }));
-    corps = `<div class="liste">` + items.map((it, i) => `<div class="lg ${i === S.cur.sous ? "cur" : ""}" data-i="${i}">${it.l}<span class="val">${it.v || ""}</span></div>`).join("") + `</div>` + flash;
+    const items = S.sous === "cibles" ? CIBLES.map((c) => ({ l: "Va là : " + c })) : Object.keys(FILS).map((k) => ({ l: k, v: FILS[k].length + " répliques", cur: k === S.fil }));
+    corps = `<div class="liste">` + items.map((it, i) => `<div class="lg ${it.cur ? "cur" : ""}" data-i="${i}">${it.l}<span class="val">${it.v || ""}</span></div>`).join("") +
+      `<div class="lg" data-retour="1" style="color:var(--doux)">↩ Retour</div></div>` + flash;
   } else if (S.tab === "jeu" && !S.seance) {
     corps = `<div class="pret"><div class="coches"><span>robot</span><span>gant</span><span>corps sûr</span><span class="ko">séance</span></div>` +
-      `<div class="appel"><b>GO</b><span>lance la séance</span><small>bouton vert du boîtier</small></div></div>`;
+      `<div class="appel" data-action="go"><b>GO</b><span>lance la séance</span><small>touche ici, ou GO en bas</small></div></div>`;
   } else if (S.tab === "jeu") {
     const f = FILS[S.fil], i = Math.min(S.iFil, f.length), l = (k, cl) => k < 0 || k >= f.length ? `<div class="it"></div>` : `<div class="it ${cl}" data-i="${k}"><span class="n">${k + 1}</span>${f[k]}</div>`;
     const cur = i < f.length ? `<div class="it cur" data-envoi="1"><span class="n">${i + 1}/${f.length}</span><span>${f[i]}</span></div>` : `<div class="it cur"><span class="n">fin</span><span>fil terminé</span></div>`;
@@ -334,24 +320,21 @@ function rendre() {
       `<div class="hb"><div class="btn" data-action="haut">▲</div><div class="btn" data-action="bas">▼</div></div></div></div>` + flash;
   } else if (S.tab === "ordres") {
     const bloque = !S.seance || S.verrou;
-    corps = `<div class="tuiles">` + ORDRES.map((o, i) => `<div class="tuile ${i === S.cur.ordres ? "cur" : ""} ${bloque && !o.bug ? "refus" : ""}" data-i="${i}">${o.l}${o.s ? `<small>${o.s}</small>` : ""}</div>`).join("") + `</div>` + flash;
+    corps = `<div class="tuiles">` + ORDRES.map((o, i) => `<div class="tuile ${bloque && !o.bug ? "refus" : ""}" data-i="${i}">${o.l}${o.s ? `<small>${o.s}</small>` : ""}</div>`).join("") + `</div>` + flash;
   } else {
-    corps = `<div class="liste">` + reglages().map((r, i) => `<div class="lg ${i === S.cur.reglages ? "cur" : ""} ${r.danger ? "danger" : ""}" data-i="${i}">${r.l}<span class="val">${r.v}</span></div>`).join("") + `</div>` + flash;
+    corps = `<div class="liste">` + reglages().map((r, i) => `<div class="lg ${r.danger ? "danger" : ""}" data-i="${i}">${r.l}<span class="val">${r.v}</span></div>`).join("") + `</div>` + flash;
   }
   return tete + `<div class="bd">${corps}</div>` + pied;
 }
 function afficher() {
   document.getElementById("ecran").innerHTML = rendre();
   const enGo = S.seance && !S.verrou;
-  document.querySelector(".b-stop").classList.toggle("eteint", !(S.seance && S.verrou));
-  document.querySelector(".b-go").classList.toggle("allume", enGo);
   document.querySelector(".g-stop").classList.toggle("allume", S.seance && S.verrou);
   document.querySelector(".g-go").classList.toggle("allume", enGo);
   document.querySelector(".g-go").classList.toggle("pas-lancee", !S.seance);
   document.getElementById("g-stop-qui").textContent = S.seance && S.verrou ? S.cause : "";
   document.getElementById("g-go-qui").textContent = !S.seance ? "séance pas lancée : GO la lance" : enGo ? "depuis " + S.cause : "";
   document.getElementById("hm").classList.toggle("tenu", S.hm);
-  document.querySelectorAll("#touches .touche").forEach((t) => t.classList.toggle("inerte", S.hm));
   document.getElementById("g-impro").classList.toggle("actif", !S.impro);
   document.getElementById("g-moi").classList.toggle("actif", S.moi);
   document.getElementById("m-lien").textContent = S.lien ? "Couper la liaison avec le robot" : "Rétablir la liaison";
@@ -361,15 +344,16 @@ function afficher() {
 // ───────── Branchements ─────────
 function tenir(oui) {
   // Décision du 29/11 : après la conduite, Didier reste à l'arrêt jusqu'à GO.
-  if (S.hm && !oui) { S.axes = { av: 0, rot: 0 }; if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure(); } }
+  if (S.hm && !oui) { S.axes = { av: 0, rot: 0 }; if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure().slice(0, 5); } }
   S.hm = oui; afficher();
 }
 document.addEventListener("click", (ev) => {
-  const o = ev.target.closest("#ecran [data-onglet]"); if (o) return action("onglet", "boitier", o.dataset.onglet);
+  const o = ev.target.closest("#ecran [data-onglet]"); if (o) return action("onglet", "ecran", o.dataset.onglet);
+  if (ev.target.closest("#ecran [data-retour]")) return action("retour", "ecran");
   const b = ev.target.closest("[data-action]");
-  if (b) return action(b.dataset.action, b.dataset.origine || (b.closest("#gant") ? "gant" : "boitier"));
-  if (ev.target.closest("#ecran [data-envoi]")) return action("envoyer");
-  const l = ev.target.closest("#ecran [data-i]"); if (l) action("choisir", "boitier", Number(l.dataset.i));
+  if (b) return action(b.dataset.action, b.dataset.origine || (b.closest("#gant") ? "gant" : "ecran"));
+  if (ev.target.closest("#ecran [data-envoi]")) return action("envoyer", "ecran");
+  const l = ev.target.closest("#ecran [data-i]"); if (l) action("choisir", "ecran", Number(l.dataset.i));
 });
 const hm = document.getElementById("hm"), garde = document.getElementById("hm-garde");
 hm.addEventListener("pointerdown", () => tenir(true));
@@ -383,24 +367,24 @@ document.getElementById("reel").addEventListener("change", (ev) => {
   e.style.transform = ev.target.checked ? `scale(${k})` : ""; e.style.transformOrigin = "top left";
   b.style.width = ev.target.checked ? 480 * k + "px" : ""; b.style.height = ev.target.checked ? 320 * k + "px" : "";
 });
-const TOUCHES = { ArrowUp: "haut", ArrowDown: "bas", Enter: "ok", Backspace: "retour", s: "stop", g: "go", n: "suivant", b: "bug" };
+const TOUCHES = { s: "stop", n: "suivant", b: "bug" };   // les touches du gant ; tout le reste se touche sur l'écran
 document.addEventListener("keydown", (ev) => {
   if (ev.key === " ") { ev.preventDefault(); if (!ev.repeat) tenir(true); return; }
   if (S.hm && ev.key.startsWith("Arrow")) { ev.preventDefault(); const a = S.axes, p = 20;
     if (ev.key === "ArrowUp") a.av = Math.min(100, a.av + p); if (ev.key === "ArrowDown") a.av = Math.max(-100, a.av - p);
     if (ev.key === "ArrowRight") a.rot = Math.min(100, a.rot + p); if (ev.key === "ArrowLeft") a.rot = Math.max(-100, a.rot - p); return afficher(); }
-  const nom = TOUCHES[ev.key]; if (nom) { ev.preventDefault(); action(nom, ["suivant", "bug"].includes(nom) ? "gant" : "boitier"); }
+  const nom = TOUCHES[ev.key]; if (nom) { ev.preventDefault(); action(nom, "gant"); }
 });
 document.addEventListener("keyup", (ev) => { if (ev.key === " " && !garde.checked) tenir(false); });
 
 // État de départ reproductible pour les captures.
 const e = new URLSearchParams(location.search).get("ecran");
-if (e && e !== "pret") { S.seance = true; S.cause = "20:31:05"; S.iFil = 2; }
+if (e && e !== "pret") { S.seance = true; S.cause = "20:31"; S.iFil = 2; }
 if (e === "ordres" || e === "cibles" || e === "stop") S.tab = "ordres";
 if (e === "cibles") ouvrir("cibles");
 if (e === "reglages" || e === "eteindre") S.tab = "reglages";
 if (e === "eteindre") ouvrir("eteindre");
-if (e === "stop") { S.verrou = true; S.cause = "David · 20:32:40"; }
+if (e === "stop") { S.verrou = true; S.cause = "gant · 20:32"; }
 if (e === "conduite") { S.hm = true; S.axes = { av: 40, rot: -20 }; }
 if (e === "coupe") S.lien = false;
 afficher();
