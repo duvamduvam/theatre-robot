@@ -142,7 +142,7 @@ motif = "=== CS"
 delai_s = 1800
 sim = { monde = "stage" }
 bloque = ["*"]         # spec A0 : pas de répétition sur un corps sûr en défaut
-chemins = ["packages/didier_corps_sur/", "packages/didier_drive/"]
+chemins = ["packages/didier_corps_sur/", "packages/didier_drive/", "packages/telecommande_core/"]   # la télécommande = superviseur + cmd_vel_remote
 
 [[epreuve]]
 id = "pannes"

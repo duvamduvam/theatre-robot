@@ -41,8 +41,8 @@
 #   CS12 configuration du ROBOT en sim (3) machines/robot/corps_sur.yaml, pose et masques de la sim
 #                        substitués (ici identiques), tout le reste intact ; a. superviseur : non
 #                        exigé dans le fichier → ARME sans battement ; exigé (variante « avant la
-#                        rue ») → DEMARRAGE superviseur_absent, battement 5 Hz → ARME, coupé →
-#                        zéro < 1,1 s et VERROU superviseur_perdu ; b. mouvement continu coupé à
+#                        rue ») → ARME par le battement de la télécommande de la sim (L4a-2), télécommande
+#                        figée → zéro < 1,1 s après son dernier battement et VERROU superviseur_perdu ; b. mouvement continu coupé à
 #                        4,0 ± 0,1 s, repris après 1 s d'entrées nulles ; c. vitesse plafonnée à 0,25
 #   CS13 passant (1)     6 passages en travers (0,5 ; 1,0 ; 1,5 m/s, deux sens), Didier à 0,3 m/s
 #                        demandés, trajet recalé pour que la surface du passant approche à 0,5 ±
@@ -230,14 +230,17 @@ class Pilote(Node):
         self.pubs = {nom: self.create_publisher(Twist, nom, 10)
                      for nom in ("cmd_vel_follow", "cmd_vel_web", "cmd_vel_remote")}
         self.e_stop_pub = self.create_publisher(Bool, "e_stop", 10)
-        self.battement_pub = self.create_publisher(Empty, "superviseur/battement", 10)
         self.rearmer_pub = self.create_publisher(Empty, "corps_sur/rearmer", 10)
         self.animation_pub = self.create_publisher(StringTime, "animation", 10)
         self.passant_pub = self.create_publisher(StringTime, "sim/passant", 10)
+        # Depuis L4a-2 (29/11), la télécommande de la sim EST le superviseur : elle publie
+        # superviseur/battement à chaque tic. CS12a coupe CE battement-là (rendu figé, topic de sim).
+        self.figer_pub = self.create_publisher(StringTime, "telecommande/sim/figer", 10)
+        self.battements = []
+        self.create_subscription(Empty, "superviseur/battement", lambda m: self.battements.append(self.t()),
+                                 QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT))
         # Sources périodiques en horloge simulée : nom -> [v, w, période, prochaine échéance].
         self.sources = {}
-        self.battement_periode = None
-        self.battement_dernier = None
         self.create_timer(0.005, self._sources)
         self.noeud = None               # Popen du nœud relancé par ce script
         self.verrous_spontanes = 0      # VERROU capteur_perdu trouvés en tête d'essai (banc chargé)
@@ -278,10 +281,6 @@ class Pilote(Node):
                 tw.linear.x, tw.angular.z = float(s[0]), float(s[1])
                 self.pubs[nom].publish(tw)
                 s[3] = max(s[3] + s[2], t)
-        if self.battement_periode and (self.battement_dernier is None
-                                       or t - self.battement_dernier >= self.battement_periode):
-            self.battement_pub.publish(Empty())
-            self.battement_dernier = t
 
     # --- actions -------------------------------------------------------------------------------
     def source(self, nom, v=None, w=0.0, hz=20.0):
@@ -862,30 +861,32 @@ try:
             sans = n.etat().get("superviseur") == "non_exige" and not robot["superviseur"]["exige"]
         except Echec:
             sans = False
+        # Exigé : armé par le battement de la TÉLÉCOMMANDE (aucun battement du banc), puis la
+        # télécommande figée 2,5 s (`telecommande/sim/figer`) : plus de battement -> zéro et
+        # VERROU superviseur_perdu. Avant L4a-2 personne ne battait en sim ; le banc battait lui-même
+        # et attendait « superviseur_absent » — faux depuis que la télécommande neuve tourne.
         n.relancer(exige)
-        n.dormir(2.0)
-        e_abs = n.etat()
-        absent = (e_abs.get("etat"), e_abs.get("cause")) == ("DEMARRAGE", "superviseur_absent")
-        d, coupe, e = math.inf, False, {}
+        d, coupe, e, e_tel = math.inf, False, {}, {}
         try:
-            n.battement_periode = 0.2
-            n.attendre(lambda: n.etat().get("etat") == "ARME", 3, "ARME avec battement")
+            n.attendre(lambda: n.etat().get("etat") == "ARME", 4, "ARME par le battement de la télécommande")
+            e_tel = n.etat()
             n.lancer("cmd_vel_follow", 0.2)
             n.dormir(0.5)
-            n.battement_periode = None
-            dernier_b = n.battement_dernier
-            n.dormir(1.6)
-            zero = n.premier_zero(dernier_b)
-            d = (zero - dernier_b) if zero is not None else math.inf
+            t_f = n.t()
+            n.figer_pub.publish(StringTime(msg=json.dumps({"ms": 2500}), time=0, anim=False))
+            n.dormir(1.8)
+            zero = n.premier_zero(t_f)
+            avant = [t for t in n.battements if zero is not None and t < zero]
+            d = (zero - avant[-1]) if avant else math.inf
             e = n.etat()
             coupe = d < 1.1 and (e.get("etat"), e.get("cause")) == ("VERROU", "superviseur_perdu")
         except Echec as ex:
             journal(f"CS12a : {ex}")
-        n.battement_periode = None
         n.silence()
-        verdict(sans and absent and coupe,
-                f"CS12a superviseur : fichier tel quel → ARME sans battement ({sans}) ; exigé → {e_abs.get('etat')} "
-                f"{e_abs.get('cause')}, battement 5 Hz coupé → zéro {d:.2f} s après (< 1,1), "
+        n.dormir(1.0)   # la télécommande dégèle (2,5 s) avant la suite
+        verdict(sans and coupe,
+                f"CS12a superviseur : fichier tel quel → ARME sans battement ({sans}) ; exigé → {e_tel.get('etat')} "
+                f"par la télécommande, télécommande figée → zéro {d:.2f} s après son dernier battement (< 1,1), "
                 f"{e.get('etat')} {e.get('cause')}")
         # c. plafond, puis b. durée bornée (fichier tel quel)
         n.relancer(tel_quel)
