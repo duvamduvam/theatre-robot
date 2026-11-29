@@ -12,9 +12,9 @@ dépendances entre paquets.
 
 | Revue | Date | PR fusionnées depuis la précédente |
 |---|---|---|
-| — (aucune encore) | — | compteur démarré le 29/11 après #78 : #80 = 1 |
+| [n°1](2026-11-29-revue-1.md) | 29/11 | #80, #81, #76, #82, #83 — 19 dettes, toutes rangées dans un lot ; compteur remis à 0 |
 
-Dettes déjà connues le 29/11 (à confirmer par la 1re revue) :
+Dettes connues avant la 1re revue (toutes confirmées sur pièce par elle, voir n°1) :
 - `didier_vision/ai/conversation.py` (2 498 lignes), `nodes/chat_node.py` (1 588),
   `didier_jeu/selecteur.py` (1 502), `didier_rehearsal/director.py` (1 309),
   `didier_web/web_bridge_node.py` (1 240), `didier_rehearsal/director_node.py` (1 129) ;
