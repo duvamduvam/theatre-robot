@@ -47,8 +47,8 @@ def chemin_sha(projet: str) -> str:
 
 
 def lire_sha(chemin: str) -> str:
-    """Sha écrit par Ansible ; absent, vide ou illisible -> "dev". (28/11 : seul le robot reçoit
-    ce fichier ; le généraliser aux appareils = décision 23 de la spec L3, reste de L3c.)"""
+    """Sha écrit par Ansible (`sha_deploye: true` du machine.yml, spec L3 décision 23) ; absent,
+    vide ou illisible -> "dev"."""
     try:
         contenu = pathlib.Path(chemin).read_text(encoding="utf-8").strip()
     except OSError:

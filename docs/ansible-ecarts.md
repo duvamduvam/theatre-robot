@@ -210,6 +210,39 @@ par la garde 2 (porte sim) : l'épreuve « édition » écrit une séquence temp
 `tmp-l1d/l1d-roues` dans `data/` (monté dans la sim) puis l'efface. La garde a eu raison ; règle :
 ne jamais déployer le robot depuis un arbre dont une fumée tourne.
 
+## L3c — la sono, appareil sans rôle propre (29/11, branche `l3c-ansible`)
+
+Spec L3, décisions 22, 23 et 25. **Décision 23 faite** : trois généralisations des rôles
+existants, sans effet sur robot et vision (conditions évaluées machine par machine, à blanc) :
+- `audios_prives: true` (robot, sono) remplace `donnees_dir is defined` dans les tâches « audios
+  privés » du rôle `synchronise` et dans le volet (d) d'`ecart-pi.sh` (qui lit aussi
+  `project_ros_dir` : plus de `src/*/`). Le manifeste est toujours celui du dépôt (`data/json/`).
+  Sans `donnees_dir` : `src/<projet>/medias/` est créé avant le rsync (rsync ne crée que le dernier
+  niveau : code 11 sinon, vérifié sur le PC) et le manifeste copié dans
+  `src/<projet>/medias/audios-prives.json`. Les deux gardes des éditions (L1d) restent sur
+  `donnees_dir` (elles gardent les données, pas les audios).
+- `sha_deploye: true` (robot, sono) remplace `project_ros_dir == 'robot'` pour `conf/DEPLOY_SHA`.
+- Rôle `conteneur` : image du compose absente → `docker compose build` avant le `up`, jamais en
+  `--check`. Le `up` seul la construirait aussi (`--dry-run` du 29/11 : tirage refusé puis
+  construction), mais après la lecture de l'id : `.image-du-build` non noté, build/ et install/
+  vidés pour rien au passage suivant.
+
+Gravé par `test_arborescence.py` (6 tests, 9 mutations rouges). **Pas encore joué sur un Pi** :
+`ecart-pi.sh sono` exige `attendu/sono.txt`, gravé depuis le Pi au premier passage
+(`./ecart-pi.sh sono --graver`, relu, commité). L'hôte `s` est **sans adresse** dans `hosts` (spec
+§11, question 2) ; elle y est posée le jour du déploiement (et le test
+`test_l_hote_s_est_un_pi_de_didier_sans_adresse_avant_l3c` regravé). Commandes :
+`docs/operations.md` § « Déployer la sono ».
+
+Écarts possibles, à regarder au premier passage : (1) `install-pios-lite.yml` démarre le service
+systemd (`compose-up-pi.sh`, `up -d`), qui construit l'image dans le service (`Type=oneshot`, pas de
+délai) — premier passage long ; (2) `deploy-pios.yml` seul sur un `~/ros2_ws` effacé échouerait
+au rsync de `src/<projet>/conf/` (dossier parent absent ; seul `install-pios-lite.yml` crée
+`src/<projet>/`) — vrai pour la sono et tout appareil du gabarit ; pas pour le robot (ses
+données créent `src/robot/` avant) ni la vision (`telechargements_hote` du rôle `config-hote` crée
+`src/vision/medias/voices/` avant). Non corrigé : `install-pios-lite.yml` passe toujours en premier
+sur un Pi neuf (décision 25) ; à trancher si un appareil doit se redéployer sur un workspace effacé.
+
 ## Relevé du 07/11 (lecture seule, Pi hors robot)
 
 Robot = Pi 4 de rechange en .131, SD réinstallée le 04/11 ; vision = Pi 5 en .151, SD d'origine.

@@ -84,14 +84,17 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    `stop_signal: SIGINT`) et le script de lancement sont COMPLETS dans le squelette pour les 4
    packages de `machine.yml` ; il reste les listes apt et pip, `rpi/`, les `devices:` et montages
    propres au matériel (trou `APPAREIL` du compose ARM), et dans `machine.yml` : `packages`,
-   `launch_cmd`, `noeuds_attendus`, `sentinelle_build` (déjà posés), `dossiers_montes`,
-   `fichiers_etc`… (tableau de `machines/README.md`). `deploy/hosts` (groupe, hôte
+   `launch_cmd`, `noeuds_attendus`, `sentinelle_build` (déjà posés), `sha_deploye`,
+   `audios_prives`, `dossiers_montes`, `fichiers_etc`… (tableau de `machines/README.md`). `deploy/hosts` (groupe, hôte
    `machine: sono` — rien d'autre : utilisateur et clé au groupe parent `didier_pi`) ; une ligne
    `suite:` dans `.github/workflows/tests.yml` ; listes gravées de `test_arborescence.py`
    (`CONTEXTES_DOCKERFILE`, `COPIES_EN_PLUS`, `COMPOSES_DOCKERFILE`, `HOTES_MACHINES`) et de
    `test_ci_workflow.py`. Vérifier : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
-   --syntax-check`. **Audios privés et sha déployé** pour un appareil : la décision 23 de la spec
-   (variables lues par les rôles) n'est pas faite au 28/11 — reste de L3c, rien à poser ici.
+   --syntax-check`. **Sha déployé** (`sha_deploye: true` : `conf/DEPLOY_SHA`, la version de la
+   tuile « Appareils ») et **audios privés** (`audios_prives: true` : les audios et le manifeste
+   `src/<nom>/medias/audios-prives.json`, vérifiés par `ecart-pi.sh` volet d) : lus par les rôles
+   depuis L3c (spec L3 décision 23) ; l'image locale du compose ARM est construite par le rôle
+   `conteneur` au premier déploiement.
 9. **G9 — sim** : service `<nom>` dans `machines/sim/docker-compose.yml`, recopié du service
    `sono` (modèle) : le Dockerfile du Pi, domaine 43 littéral, `pilote:=sim` posé par l'entrée
    générée `machines/sim/<nom>/entree.sh` (complète), **`stop_signal: SIGINT`** (`ros2 launch` en

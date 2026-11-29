@@ -7,6 +7,7 @@ est dans `packages/`, le contenu du robot dans `data/`, Ansible dans `deploy/`.
 |---|---|---|
 | `robot/` | Pi 4 du robot (hôte `r`) | conf complète (ex `legacy/dadou_robot_ros/conf/` sans la sim) |
 | `vision/` | Pi 5 de la tête (hôte `ai`) | conf complète (ex `legacy/dadou_vision_ros/{conf,mediamtx}`) |
+| `sono/` | sono du spectacle, Pi 4 de l'atelier (hôte `s`, adresse à poser dans `deploy/hosts`) | appareil du gabarit (L3b, 28/11) ; déploiement : `docs/operations.md` § « Déployer la sono » |
 | `sim/` | le PC de David (pas un hôte Ansible) | sim multi-conteneurs depuis L2b (`docker-compose.yml` : `monde`, `robot`, `vision`, `telecommande`, mêmes Dockerfiles que les Pi), surcouche banc vision, épreuves, fumée et sa minuterie |
 | `telecommande/`, `gant-gauche/`, `gant-droit/` | console de pilotage, gants | `machine.yml` seul : le code et la conf sont encore dans `legacy/dadou_control_ros/` (lot L4) |
 | `lights/` | — | pas encore d'hôte : à créer avec `nouvel_appareil.py` (gabarit d'appareil, L3a) |
@@ -23,7 +24,9 @@ chargé par Ansible (`include_vars`, en tête de `deploy-pios.yml` et `install-p
 | `conf_machine_dir` | la conf de la machine sur le PC : `{{ machines_dir }}/<machine>` (copiée dans `src/<projet>/conf/`), ou `legacy/<projet>/conf` pour une machine pas encore déménagée |
 | `local_project_dir` | SEULEMENT les machines restées dans `legacy/` : leur projet entier part par la copie « projet » |
 | `packages` | packages de `packages/` copiés dans `ros2_ws/src/` (défaut : `packages_default` de `deploy/vars/main.yml`) |
-| `donnees_dir` | robot seul : `data/` → `src/robot/{json,medias,db}` ; avec lui, les audios privés (hors dépôt, `medias_prives_dir` de `deploy/vars/main.yml`) → `src/robot/medias/audios/`, sha vérifiés (`ecart-pi.sh`, volet d) |
+| `donnees_dir` | robot seul : `data/` → `src/robot/{json,medias,db}`, et les deux gardes des éditions (L1d) |
+| `audios_prives` | `true` (robot, sono ; spec L3 décision 23, L3c) : les audios privés (hors dépôt, `medias_prives_dir` de `deploy/vars/main.yml`) → `src/<projet>/medias/audios/`, vérifiés contre le manifeste `data/json/audios-prives.json` avant et après la copie, et par `ecart-pi.sh` (volet d) ; sans `donnees_dir`, le manifeste est copié aussi dans `src/<projet>/medias/audios-prives.json` |
+| `sha_deploye` | `true` (robot, sono ; décision 23) : le sha git du dépôt (`-dirty` si un chemin déployé est modifié) dans `src/<projet>/conf/DEPLOY_SHA` — badge « version » du robot, sha de la tuile « Appareils » |
 | `edition_donnees` | robot seul (L1d) : variable `DATA_EDIT` du conteneur, `false` dans le dépôt — l'activer est une décision de David |
 | `launch_cmd`, `sentinelle_build`, `noeuds_attendus` | lancement, build colcon au démarrage, contrôle de fin de déploiement |
 | `paquets_hote`, `unites_systemd`, `fichiers_etc`, `telechargements_hote`, `dossiers_montes`, `secrets_hote` | système de l'hôte, voix, points de montage, secrets (depuis `~/.config/didier/` du PC, jamais du dépôt) |
@@ -66,6 +69,10 @@ Les images ARM sont **publiées sur le Hub** (dépôts publics), d'où deux règ
   le Dockerfile, (c) le rôle `conteneur` vérifie l'image construite pour chaque `secrets_hote` et
   fait échouer le déploiement si le fichier y est ;
 - **audios privés** (robot) : sur le Pi, `medias/audios/` est rempli par Ansible ; le Dockerfile
-  copie `medias/` avec `--exclude=audios/*` (le dossier reste, vide : point de montage).
+  copie `medias/` avec `--exclude=audios/*` (le dossier reste, vide : point de montage). La sono
+  ne copie pas `medias/` dans son image (montée seulement), et son image n'est jamais publiée.
+
+**Image absente du Pi** (décision 23, L3c) : le rôle `conteneur` la construit (`docker compose
+build`) avant le `up` — cas de la sono, dont l'image `didier/sono-arm:local` n'existe que sur son Pi.
 
 Republier une image : `docs/ansible-ecarts.md` (ligne « Images sur le Hub »).

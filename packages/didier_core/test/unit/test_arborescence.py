@@ -868,7 +868,9 @@ VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_at
                         "dossiers_montes", "secrets_hote", "telechargements_hote", "fichiers_etc",
                         "unites_systemd", "paquets_hote", "project_ros_dir", "project_name",
                         "local_project_dir", "donnees_dir", "conf_machine_dir", "apt_packages",
-                        "edition_donnees"]
+                        "edition_donnees",
+                        # L3c (spec L3 décision 23) : audios privés et sha déployé, par machine.
+                        "audios_prives", "sha_deploye"]
 CHEMINS_RETIRES_SIM = [
     "src/robot/conf/docker/sim", "src/robot/conf/docker/x8664",
     *(f"src/robot/conf/scripts/{f}" for f in (
@@ -1389,3 +1391,119 @@ def test_le_script_de_la_sono_lance_le_launch_de_l_appareil():
     assert 'if [ -f "$CHANGE_FILE" ] || [ ! -f /home/ros2_ws/install/setup.bash ]; then' in script
     actives = [l for l in script if l.strip() and not l.lstrip().startswith("#")]
     assert actives[-1] == 'exec ros2 launch sono_core sono.launch.py "$@"'
+
+
+# --- L3c (29/11, spec L3 décision 23) : audios privés et sha déployé par variable, image construite -
+# Valeurs GRAVÉES en littéral : qui porte quoi, et les conditions exactes des tâches.
+AUDIOS_PRIVES_1 = "Check the private audios folder against the manifest on the PC (audios privés 1/3)"
+AUDIOS_PRIVES_REFUS = "Refuse to deploy private audios that do not match the manifest"
+AUDIOS_PRIVES_MEDIAS = 'Ensure "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias" exists for the private audios'
+AUDIOS_PRIVES_MANIFESTE = ('Copy the audios manifest to "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/'
+                           'audios-prives.json" (machine without data)')
+AUDIOS_PRIVES_2 = ('Synchronize private audios "{{ medias_prives_dir }}/audios/" with "{{ ros2_ws }}/src/'
+                   '{{ project_ros_dir | default(\'\') }}/medias/audios/" (audios privés 2/3)')
+AUDIOS_PRIVES_3 = "Read the sha256 of the audios on the Pi (audios privés 3/3)"
+AUDIOS_PRIVES_COMPARE = "Compare the audios of the Pi with the manifest on the PC"
+SHA_DEPLOYE = "Write the deployed git sha (sha_deploye machines, read by catalogue_node and the device nodes)"
+SI_AUDIOS = "audios_prives | default(false) | bool"
+
+
+def test_audios_prives_et_sha_deploye_sont_portes_par_le_robot_et_la_sono_seuls():
+    machines = _machines()
+    assert sorted(m for m, v in machines.items() if v and v.get("audios_prives") is True) == ["robot", "sono"]
+    assert sorted(m for m, v in machines.items() if v and v.get("sha_deploye") is True) == ["robot", "sono"]
+    # Aucune machine ne les porte à une autre valeur (un `false` explicite serait du bruit).
+    assert not [m for m, v in machines.items() if v and ("audios_prives" in v or "sha_deploye" in v)
+                and m not in ("robot", "sono")]
+
+
+def test_les_audios_prives_suivent_la_variable_et_plus_le_nom_de_la_machine():
+    taches = _taches()
+    noms = [t.get("name") for t in taches]
+    ordre = [AUDIOS_PRIVES_1, AUDIOS_PRIVES_REFUS, AUDIOS_PRIVES_MEDIAS, AUDIOS_PRIVES_MANIFESTE,
+             AUDIOS_PRIVES_2, AUDIOS_PRIVES_3, AUDIOS_PRIVES_COMPARE]
+    assert [noms.index(n) for n in ordre] == sorted(noms.index(n) for n in ordre)
+    assert noms.index(AUDIOS_PRIVES_COMPARE) - noms.index(AUDIOS_PRIVES_1) == 6   # contiguës
+    for nom in (AUDIOS_PRIVES_1, AUDIOS_PRIVES_MEDIAS, AUDIOS_PRIVES_2, AUDIOS_PRIVES_3, AUDIOS_PRIVES_COMPARE):
+        assert _tache(taches, nom)["when"] == SI_AUDIOS, nom
+    assert _tache(taches, AUDIOS_PRIVES_REFUS)["when"] == [SI_AUDIOS, "audios_pc.rc != 0"]
+    # Le manifeste est TOUJOURS celui du dépôt (data/json/), pour le robot comme pour la sono.
+    assert _tache(taches, AUDIOS_PRIVES_1)["command"]["argv"][-2:] == [
+        "{{ depot_dir }}/data", "{{ medias_prives_dir }}/audios"]
+    assert _tache(taches, AUDIOS_PRIVES_COMPARE)["command"]["argv"][-1] == "{{ depot_dir }}/data"
+    # Plus aucune tâche audio ne dépend de donnees_dir (sauf la copie du manifeste, qui l'EXCLUT).
+    for nom in ordre:
+        assert "donnees_dir }}" not in yaml.safe_dump(_tache(taches, nom)), nom
+
+
+def test_une_machine_sans_donnees_recoit_le_manifeste_la_ou_l_appareil_le_lit():
+    copie = _tache(_taches(), AUDIOS_PRIVES_MANIFESTE)
+    assert copie["when"] == [SI_AUDIOS, "donnees_dir is not defined"]
+    assert copie["copy"] == {"src": "{{ depot_dir }}/data/json/audios-prives.json",
+                             "dest": "{{ ros2_ws }}/src/{{ project_ros_dir }}/medias/audios-prives.json",
+                             "mode": "0644"}
+    # Chemin du conteneur de la sono (sono.yaml) = la destination, vue de /home.
+    reglages = yaml.safe_load((MACHINES / "sono" / "sono.yaml").read_text(encoding="utf-8"))
+    assert reglages["audio"]["manifeste"] == "/home/ros2_ws/src/sono/medias/audios-prives.json"
+    # medias/ créé avant le premier rsync (rsync ne crée que le dernier niveau).
+    medias = _tache(_taches(), AUDIOS_PRIVES_MEDIAS)
+    assert medias["file"] == {"path": "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/medias",
+                              "state": "directory"}
+    assert (MONO / "data" / "json" / "audios-prives.json").is_file()
+
+
+def test_le_sha_deploye_suit_la_variable():
+    taches = _taches()
+    sha = _tache(taches, SHA_DEPLOYE)
+    assert sha["when"] == "sha_deploye | default(false) | bool"
+    assert sha["copy"]["dest"] == "{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/DEPLOY_SHA"
+    assert "project_ros_dir == 'robot'" not in SYNCHRONISE.read_text(encoding="utf-8")
+    # Il est écrit APRÈS la copie de conf/ (qui n'efface rien : pas de --delete).
+    noms = [t.get("name") for t in taches]
+    conf = next(i for i, n in enumerate(noms) if str(n).startswith("Synchronize machine conf"))
+    assert conf < noms.index(SHA_DEPLOYE)
+    # Lu par le nœud de l'appareil là où le compose ARM de la sono monte conf/.
+    # (Texte lu, pas d'import : theatre_gabarit n'est pas sur le chemin de cette suite.)
+    noeud = (PACKAGES / "theatre_gabarit" / "theatre_gabarit" / "noeud.py").read_text(encoding="utf-8")
+    assert 'return f"/home/ros2_ws/src/{projet}/conf/DEPLOY_SHA"' in noeud
+    assert "../../../conf:/home/ros2_ws/src/sono/conf" in _service(
+        MACHINES / "sono/docker/arm/docker-compose-arm.yml")["volumes"]
+
+
+def _volet_d(machine):
+    """Joue les deux lignes VRAIES du volet (d) d'ecart-pi.sh sur machines/<machine>/machine.yml :
+    (porte des audios privés ?, projet lu)."""
+    import subprocess
+    lignes = (DEPLOY / "ecart-pi.sh").read_text(encoding="utf-8").splitlines()
+    test_d = next(l for l in lignes if l.startswith("elif ! grep -qE '^audios_prives:"))
+    projet_d = next(l.strip() for l in lignes if l.strip().startswith("PROJET_D=$("))
+    script = ("cd \"$1\" && MACHINE=$2\nif false; then :\n" + test_d +
+              "\n  echo non\nelse\n  " + projet_d + "\n  echo \"oui $PROJET_D\"\nfi\n")
+    sortie = subprocess.run(["bash", "-c", script, "volet_d", str(DEPLOY), machine],
+                            check=True, capture_output=True, text=True).stdout.split()
+    return (sortie[0] == "oui", sortie[1] if len(sortie) > 1 else None)
+
+
+def test_le_volet_d_d_ecart_pi_suit_audios_prives_et_le_projet_de_la_machine():
+    assert _volet_d("robot") == (True, "robot")
+    assert _volet_d("sono") == (True, "sono")
+    assert _volet_d("vision") == (False, None)
+    assert _volet_d("telecommande") == (False, None)
+    texte = (DEPLOY / "ecart-pi.sh").read_text(encoding="utf-8")
+    assert "^donnees_dir:" not in texte and "src/*/medias/audios" not in texte
+    assert 'ros2_ws/src/$PROJET_D/medias/audios' in texte
+
+
+def test_le_role_conteneur_construit_l_image_absente_avant_de_lire_son_id():
+    taches = yaml.safe_load(CONTENEUR.read_text(encoding="utf-8"))
+    noms = [t["name"] for t in taches]
+    cherche = taches[noms.index("Look for the compose image on the Pi")]
+    construit = taches[noms.index("Build the compose image missing on the Pi (first deployment)")]
+    assert noms.index(cherche["name"]) + 1 == noms.index(construit["name"]) \
+        < noms.index("Read the image id the compose will run") < noms.index("Recreate the project container")
+    assert cherche["ansible.builtin.shell"] == (
+        'docker image inspect "$(docker compose -f "{{ conteneur_compose }}" config --images | head -1)" > /dev/null')
+    assert (cherche["check_mode"], cherche["changed_when"], cherche["failed_when"]) == (False, False, False)
+    assert construit["ansible.builtin.command"]["cmd"] == 'docker compose -f "{{ conteneur_compose }}" build'
+    # Jamais en --check : ecart-pi.sh ne construit rien sur le Pi.
+    assert construit["when"] == ["image_presente.rc != 0", "not ansible_check_mode"]
