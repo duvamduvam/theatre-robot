@@ -38,6 +38,8 @@ Quand David donne une indication, l'agent lui dit dans quel lot elle est rangée
 viendra.
 
 **Convention de tenue** (pour que ça ne se re-dégrade pas) :
+- **Tout ce qui est ouvert** (dette, retour de séance, défaut vu en route) est une ligne de
+  [`tickets.md`](tickets.md), avec son lot — le seul endroit (30/11).
 - Chaque lot terminé met à jour **sa ligne** du tableau et **sa section** ici —
   pas CLAUDE.md (qui ne garde que les règles, commandes et priorités de tête).
 - Le détail des décisions vit dans le **doc du chantier** (`etude-*.md`) ;

@@ -1,8 +1,8 @@
 # theatre-robot — mono-dépôt du système Didier
 
 Seul fichier de règles du dépôt. On n'y met que des règles et des commandes, chacune une seule
-fois ; la carte est `README.md`, l'état et l'ordre de travail `docs/chantiers.md`, l'historique
-`docs/` et git. Le revoir se fait d'un bloc, avec arbitrage, jamais par ajouts successifs.
+fois ; la carte est `README.md`, l'état et l'ordre de travail `docs/chantiers.md`, tout ce qui est
+ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `docs/` et git. Le revoir se fait d'un bloc, avec arbitrage, jamais par ajouts successifs.
 
 ## Étoile du nord : fiabilité et cohérence
 
