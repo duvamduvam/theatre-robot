@@ -212,7 +212,7 @@ jour). **David a choisi A, « Régie », le 29/11.**
 **La maquette à cliquer, en « Régie »** : [`maquette-regie.html`](ux-telecommande/maquette-regie.html).
 Quatre onglets : **Conduire** (armer le manche, le lâcher), **Jeu** (le fil, comme l'ancien écran P : réplique en cours, Envoyer, Coupe, ▲ ▼),
 **Ordres** (six tuiles, « Va là » ouvre la liste des cibles), **Réglages** (fil, vitesse,
-luminosité, impro, atelier, extinction avec confirmation). C'est l'organisation B du §4 avec le
+luminosité, impro, extinction avec confirmation). C'est l'organisation B du §4 avec le
 fil de A en premier onglet. Tout se touche : le pied de l'écran est la paire STOP / GO (on y lit
 l'état, on y appuie pour le changer).
 Points à juger sur le vrai écran : la lisibilité des gris en plein jour, la taille des cibles au
@@ -271,5 +271,6 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. Révisé le même jour : plus d'homme-mort, la conduite s'arme et se lâche par une touche de l'écran (onglet Conduire). |
 | 7 | **Oui** : « séance pas lancée » est un état de la paire STOP / GO, et GO la lance. Plus de bouton Séance séparé. |
 
-Suite : David essaie la maquette « Régie ». Ensuite, puis dessiner au pixel les écrans retenus (écran du
-gant, états d'erreur). Vient ensuite la spec de L4.
+**Étude close le 29/11** (« ok go » de David sur la maquette Régie tout tactile). Deux écrans
+sont volontairement laissés hors de L4, parce que David les a remis à plus tard (réponse 4) : le
+moniteur des membres à l'atelier, et un écran au gant. La suite est la spec de L4.

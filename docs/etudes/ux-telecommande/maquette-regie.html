@@ -232,7 +232,6 @@ const reglages = () => [
   { l: "Vitesse manuelle", v: S.vitesse + " %", fn: () => { S.vitesse = S.vitesse >= 100 ? 20 : S.vitesse + 20; } },
   { l: "Luminosité du visage", v: S.lum + " %", fn: () => { S.lum = S.lum >= 100 ? 20 : S.lum + 20; } },
   { l: "Impro", v: S.impro ? "ON" : "OFF", fn: () => { S.impro = !S.impro; } },
-  { l: "Atelier", v: "hors jeu ▸", fn: () => dire("atelier : moniteur des membres, hors jeu (à dessiner)") },
   { l: "Éteindre la télécommande", v: "▸", danger: true, fn: () => ouvrir("eteindre") },
 ];
 function ouvrir(sous) { S.sous = sous; S.cur.sous = sous === "fils" ? Object.keys(FILS).indexOf(S.fil) : 0; }
@@ -284,7 +283,7 @@ function desarmer(pourquoi) {
   if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure().slice(0, 5); }
   dire("manche désarmé : " + pourquoi);
 }
-function taille() { return S.sous === "cibles" ? CIBLES.length : S.sous === "fils" ? Object.keys(FILS).length : S.sous === "eteindre" ? 2 : S.tab === "ordres" ? 6 : S.tab === "reglages" ? 6 : FILS[S.fil].length; }
+function taille() { return S.sous === "cibles" ? CIBLES.length : S.sous === "fils" ? Object.keys(FILS).length : S.sous === "eteindre" ? 2 : S.tab === "ordres" ? 6 : S.tab === "reglages" ? 5 : FILS[S.fil].length; }
 function curseur(i) { if (S.sous) S.cur.sous = i; else if (S.tab === "jeu") S.iFil = i; else S.cur[S.tab] = i; }
 function deplacer(d) { const n = taille(), c = S.sous ? S.cur.sous : S.tab === "jeu" ? S.iFil : S.cur[S.tab]; curseur((Math.min(c, n - 1) + d + n) % n); }
 function valider() {
