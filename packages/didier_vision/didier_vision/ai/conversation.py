@@ -778,6 +778,10 @@ class ConversationEngine:
         # partirait DEUX fois sur un seul ordre de David. Posé avant l'appel 2, levé à la
         # fin du tour (_speak_reply, finally).
         self._geste_deja_parti = False
+        # Réponse du corps à la demande de ce tour de geste (fumée du 29/11 03:51, scène D) :
+        # si l'appel 2 ne rend rien de dicible, elle décide du repli (geste_dabord.repli_apres_geste).
+        # Remise à zéro à l'entrée de chaque tour, avec `_geste_deja_parti`.
+        self._reponse_geste: Optional[dict] = None
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_gesture = False
@@ -1978,10 +1982,30 @@ class ConversationEngine:
         # Le geste de ce tour est parti : le JSON de fin de l'appel 2 ne le renverra pas
         # (garde de _notify_move, revue adverse du 27/11). Levé en fin de tour.
         self._geste_deja_parti = True
+        self._reponse_geste = reponse
         # Fumée du 28/11 : l'appel 2 a recommencé par « GESTE {…} », et « GESTE » a été dit.
-        # La consigne le lui interdit ; le filtre le garantit.
-        return geste_dabord.filtre_lignes_geste(
-            self._brain_deltas(text, _joint_direction(direction, consigne)))
+        # La consigne le lui interdit ; le filtre le garantit. Une panne de l'appel 2 termine
+        # le flux sans abandonner le tour (le geste est parti : cf. _repli_si_muet).
+        return geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
+            self._brain_deltas(text, _joint_direction(direction, consigne))))
+
+    def _repli_si_muet(self, emotion_params, timing_marks: dict, mute: bool, spontaneous: bool):
+        """Fin d'un tour de geste dont l'appel 2 n'a rien dit (fumée de main du 29/11 03:51,
+        scène D : pause « regarde le banc » acceptée, corps tourné vers le banc, 0 réplique ;
+        l'appel 2 ne rendait que des lignes GESTE, retirées de la parole). Le journal le dit
+        TOUJOURS ; la réplique de repli n'est dite que si geste_dabord.repli_apres_geste en
+        donne une (pause acceptée), par le même chemin qu'une phrase du LLM (transcript,
+        bouche, panne de régie `mute`). -> les params d'émotion, inchangés."""
+        if not self._geste_deja_parti or timing_marks["first_sentence_at"] is not None:
+            return emotion_params
+        repli = geste_dabord.repli_apres_geste(self._reponse_geste)
+        if repli is None:
+            logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible (corps : %r) "
+                           "— Didier se tait.", self._reponse_geste)
+            return emotion_params
+        logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible (corps : %r) "
+                       "— repli dit : %r.", self._reponse_geste, repli)
+        return self._handle_event(Sentence(repli), emotion_params, timing_marks, mute, spontaneous)
 
     def _speak_reply(self, text: str, *, stt_ms: float = 0.0, stt_text: str = "",
                       speech_end_at: Optional[float] = None, mute: bool = False,
@@ -2020,6 +2044,7 @@ class ConversationEngine:
         # retour anticipé, une exception ou un arrêt vocal ne peuvent donc pas le laisser
         # posé et bâillonner les gestes du tour SUIVANT.
         self._geste_deja_parti = False
+        self._reponse_geste = None
         # Écoute garde (cf. docstring de module ÉCOUTE GARDE) : déjà armée par
         # _reply_with_stage (I3), sinon démarrée ici (tour spontané), AVANT
         # l'appel LLM. None = inactive (vrai robot) : micro coupé comme avant.
@@ -2062,6 +2087,9 @@ class ConversationEngine:
                         break
                     emotion_params = self._handle_event(
                         event, emotion_params, timing_marks, mute, spontaneous)
+                if not self._reply_interrupted():
+                    emotion_params = self._repli_si_muet(
+                        emotion_params, timing_marks, mute, spontaneous)
         except Exception:
             # Le spectacle continue : une panne LLM/TTS ponctuelle ne doit
             # jamais arrêter la conversation, seulement ce tour-ci.

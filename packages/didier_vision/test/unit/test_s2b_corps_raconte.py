@@ -536,3 +536,127 @@ def test_corps_muet_puis_refus_tardif_du_jeu_reste_dit_par_la_tache():
     task.on_reply(payload, time.monotonic())
     suite = task.pop_suite()
     assert suite is not None and suite.echec
+
+
+# --- Fumée de main du 29/11 03:51, scène D : Didier MUET après une pause acceptée ------
+# « Il y a une lettre sur le banc, tu pourrais regarder ? » -> la pause part (objet banc), le
+# jeu l'accepte, le corps regarde le banc… et 0 réplique (D1, D6 rouges ; verte à 02:07 sur le
+# même code). L'appel 2 n'a rien rendu de dicible — lignes GESTE retirées par le filtre, ou rien
+# du tout — et le tour se fermait en silence, sans un mot au journal. Voulu : le journal le dit
+# toujours, et une pause ACCEPTÉE dit au moins geste_dabord.REPLI_PAUSE. Formes rejouées : la
+# sortie exacte du LLM n'est pas dans le brut (le nœud chat n'écrit que sur la sortie docker).
+
+PHRASE_D = "Il y a une lettre sur le banc, tu pourrais regarder ?"
+GESTE_BANC = 'GESTE {"marche": "pause", "objet": "banc"}\n'
+
+
+def _jeu_accepte(livrer, demande):
+    livrer({"demande": demande, "effect": "accepted", "reason": None, "source": "jeu"})
+
+
+def _jeu_refuse(livrer, demande):
+    livrer(dict(REFUS_JEU, demande=demande))
+
+
+def _corps_muet(livrer, demande):
+    pass
+
+
+def _tour_d(appel_2, repondre=_jeu_accepte, *, brain=None, texte=PHRASE_D, appel_1=GESTE_BANC):
+    """Tour complet de la scène D. -> (répliques dites, demandes publiées, brain, retour)."""
+    dits, publies = [], []
+    brain = brain if brain is not None else _Brain([[appel_1], appel_2])
+
+    def _on_move(demande):
+        publies.append(demande)
+        repondre(moteur.note_reponse_corps, demande)
+
+    moteur = ConversationEngine(
+        mic=_Muet(), vad=None, stt=None, brain=brain, tts=None, player=_Muet(),
+        publish=lambda msg: None, on_move=_on_move, stage=None,
+        on_transcript=lambda role, t: dits.append(t))
+    fini = moteur._speak_reply(texte, mute=True)
+    return dits, publies, brain, fini
+
+
+@pytest.mark.parametrize("appel_2", [
+    [GESTE_BANC],                                               # GESTE seul
+    ['GES', 'TE {"marche": "pause", "objet": "banc"}', ' {"emotion": "surprise"}'],
+    [GESTE_BANC, '{"emotion": "surprise"}'],                    # GESTE puis émotion seule
+    [GESTE_BANC, GESTE_BANC],                                   # GESTE deux fois
+    [""],                                                       # rien
+    ["  \n", "\n"],                                             # des blancs
+    ['{"emotion": "surprise", "marche": "pause"}'],             # JSON de fin seul
+])
+def test_fumee_29_11_pause_acceptee_appel_2_muet_le_repli_est_dit(appel_2, caplog):
+    with caplog.at_level("WARNING"):
+        dits, publies, brain, fini = _tour_d(appel_2)
+    assert dits == ["Je regarde…"]
+    assert publies == [PAUSE_BANC], "la pause part une fois, pas deux"
+    assert len(brain.appels) == 2
+    assert fini is True
+    assert "l'appel 2 n'a rien rendu de dicible" in caplog.text
+    assert "repli dit : 'Je regarde…'" in caplog.text
+
+
+def test_fumee_29_11_appel_2_en_panne_le_repli_est_dit_quand_meme(caplog):
+    """Réponse vide de l'API (llm_stream.EmptyReplyError, levée en fin de flux) : avant, le
+    tour était abandonné, et une pause acceptée restait muette."""
+    from didier_vision.ai.llm_stream import EmptyReplyError
+
+    class _BrainEnPanne(_Brain):
+        def stream_reply(self, user_text, **kwargs):
+            if self.appels:
+                self.appels.append((user_text, kwargs.get("direction")))
+                raise EmptyReplyError("réponse LLM vide")
+            yield from super().stream_reply(user_text, **kwargs)
+
+    with caplog.at_level("WARNING"):
+        dits, publies, brain, fini = _tour_d(None, brain=_BrainEnPanne([[GESTE_BANC]]))
+    assert dits == ["Je regarde…"]
+    assert publies == [PAUSE_BANC]
+    assert len(brain.appels) == 2
+    assert fini is True
+    assert "Appel 2 en panne" in caplog.text
+
+
+def test_fumee_29_11_appel_2_qui_parle_pas_de_repli_en_plus():
+    dits, _, _, _ = _tour_d([GESTE_BANC, 'Une lettre ? Je regarde le banc. {"emotion": "surprise"}'])
+    assert dits == ["Une lettre ?", "Je regarde le banc."]
+
+
+def test_fumee_29_11_pause_sans_objet_acceptee_appel_2_muet_le_repli_est_dit():
+    dits, publies, _, _ = _tour_d([""], appel_1='GESTE {"marche": "pause"}\n', texte="Regarde ça !")
+    assert publies == [{"cmd": "pause", "origine": "david"}]
+    assert dits == ["Je regarde…"]
+
+
+@pytest.mark.parametrize("repondre", [_jeu_refuse, _corps_muet])
+def test_fumee_29_11_pause_refusee_ou_sans_reponse_pas_de_repli(repondre, caplog):
+    """« Je regarde… » sur un refus (ou sans nouvelle du corps) serait un mensonge : rien n'est
+    dit, mais le journal le dit."""
+    with caplog.at_level("WARNING"):
+        dits, publies, _, _ = _tour_d([GESTE_BANC], repondre)
+    assert publies == [PAUSE_BANC]
+    assert dits == []
+    assert "l'appel 2 n'a rien rendu de dicible" in caplog.text
+    assert "Didier se tait" in caplog.text
+
+
+def test_fumee_29_11_aller_voir_accepte_appel_2_muet_reste_muet_mais_journalise(caplog):
+    """Seule la pause a un repli (décision du 29/11) ; les autres gestes acceptés gardent le
+    silence (cf. test_fumee_28_11_lappel_2_qui_recommence_par_geste_nest_pas_dit) — tracé."""
+    with caplog.at_level("WARNING"):
+        dits, publies, _, _ = _tour_d(['GESTE {"aller_voir": "table_basse"}\n'],
+                                      appel_1='GESTE {"aller_voir": "table_basse"}\n',
+                                      texte="Va voir la table basse.")
+    assert [p["cmd"] for p in publies] == ["aller_voir"]
+    assert dits == []
+    assert "Didier se tait" in caplog.text
+
+
+def test_tour_ordinaire_vide_aucun_repli():
+    """Le repli n'appartient qu'aux tours de geste : un tour sans geste qui ne dit rien reste
+    tel quel (aucune phrase inventée)."""
+    dits, publies, brain, _ = _tour_d(None, brain=_Brain([['{"emotion": "happy"}']]), texte="Bonjour.")
+    assert dits == [] and publies == [] and len(brain.appels) == 1
