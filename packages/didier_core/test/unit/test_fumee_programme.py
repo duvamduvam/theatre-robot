@@ -508,7 +508,7 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
-def test_le_plan_actuel_donne_sept_demarrages_de_sim(tmp_path, secrets):
+def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
     # Le nom garde « sept » : theatre_gabarit.essais (LISTES_A_ETENDRE) le cite pour guider chaque appareil ;
     # le compte gravé ci-dessous est celui d'aujourd'hui (8 depuis L4a-2).
     sy = Faux()

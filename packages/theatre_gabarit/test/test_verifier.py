@@ -259,7 +259,7 @@ GESTES_ESSAI = [
     'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « ("essai", "validate-essai.sh" » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « essai, » à ajouter à test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_sept_demarrages_de_sim de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_les_demarrages_de_sim_graves de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « "essai" » à ajouter à test_ordre_canonique_des_epreuves de ' + T + 'test_fumee.py',
     'G10 liste gravée : « ("essai", "non_lance") » à ajouter à test_completer_marque_non_lancees_les_suivantes de ' + T + 'test_fumee.py',
     'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_verifications de ' + T + 'test_fumee.py',
