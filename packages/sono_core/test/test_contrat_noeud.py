@@ -85,3 +85,11 @@ def test_la_sono_importe_les_quatre_modules_du_gabarit():
     for module in ("noeud", "pilotes", "lancement", "essais"):
         assert f"theatre_gabarit.{module} import" in sources or \
             f"from theatre_gabarit import {module}" in sources, module
+
+
+def test_la_sono_garde_l_horloge_murale():
+    """Le gabarit donne une horloge MONOTONE à la logique (relecture de L4b) ; la sono garde l'heure
+    murale parce que son `debut_ms` est comparé par la page scène à l'heure du navigateur."""
+    appel = [ast.unparse(n) for n in ast.walk(ast.parse(NOEUD.read_text(encoding="utf-8")))
+             if isinstance(n, ast.Call) and ast.unparse(n.func) == "NoeudAppareil"]
+    assert len(appel) == 1 and appel[0].endswith("horloge_ms=murale_ms)")

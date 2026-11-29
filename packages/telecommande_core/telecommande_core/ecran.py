@@ -104,7 +104,9 @@ def _appel():
 
 
 def _armer():
-    return (90, CORPS_Y0 + 34, 390, CORPS_Y0 + 144)
+    """Dans la colonne de gauche (centrée sur 165, comme les axes de l'écran conduite) : jamais sous
+    « Lâcher » (x >= JEU_COL_X), sinon un second contact sur Lâcher réarmerait (relecture de L4b)."""
+    return (35, CORPS_Y0 + 34, 295, CORPS_Y0 + 144)
 
 
 def _lacher():

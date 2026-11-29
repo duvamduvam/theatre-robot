@@ -28,6 +28,10 @@ STOP qui envoie le sien, `jeu/console` stop : Didier reste à l'arrêt jusqu'à 
 Sans homme-mort (décision 22) : un manche coincé une fois armé n'est arrêté que par STOP ou un
 changement d'onglet ; la télécommande qui tombe et la radio perdue, par le deadman du robot.
 Consigne : zone morte revérifiée, × vitesse manuelle × plafond des réglages, puis bornée au plafond.
+Anti-rebond (relecture adverse de L4b) : la zone « Lâcher » tombait sur « Armer », et le pied passe
+de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarmement, armer et GO sont
+refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
+L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
 Ce que L4b ne fait PAS : le BUG (« L4c »), la luminosité du visage n'est pas publiée (aucun
 contrat), l'impro est gelée (STOP IMPRO sans effet).
@@ -52,6 +56,7 @@ RENDU_BLOQUE_MS = 1000      # aucun rendu depuis 1 s : écran figé (reglages.RE
 DESARME_CENTRE_MS = 10000   # 10 s au centre, armé : désarmé
 ZEROS = 5                   # Twist nuls au désarmement, puis plus rien
 ZONE_MORTE = 0.1            # |axe| <= 10 % de la course : au centre (revérifiée ici, appliquée à bord)
+REBOND_MS = 1000            # après un STOP ou un désarmement : ni armer ni GO (un second contact)
 CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",
                  corps_etat.DAVID_ROUTE_OFF: "route off"}
 LIBELLES_ORDRES = {"va_la": "Va là", "joue_avec": "Joue avec lui", "ignore": "Ignore",
@@ -66,12 +71,20 @@ PAS_DE_JEU = ("pas_de_jeu", "refusé : " + MENTION_PAS_DE_JEU)
 SEANCE_PAS_LANCEE = ("seance_non_lancee", "refusé : séance pas lancée")
 STOP_ACTIF = ("stop_actif", "refusé : STOP, GO d'abord")
 MANCHE_MUET = ("manche_muet", "refusé : manche muet")
+REBOND = ("rebond", "refusé : arrêté à l'instant, retouche dans 1 s")
 PAS_AU_CENTRE = {"boitier": ("manche_pas_au_centre", "refusé : manche pas au centre"),
                  "faders": ("manche_pas_au_centre", "refusé : faders pas au centre")}
 
 
 def heure_locale(t_ms):
-    return time.strftime("%H:%M", time.localtime(t_ms / 1000))
+    """« HH:MM » de l'heure MURALE du moment : `t_ms` est monotone, il ne dit pas l'heure."""
+    return time.strftime("%H:%M")
+
+
+def _lisible(lecture):
+    """Une position de manche : deux nombres (pas un booléen, pas None). Sinon, elle ne compte pas."""
+    return (isinstance(lecture, tuple) and len(lecture) == 2
+            and all(type(v) in (int, float) for v in lecture))
 
 
 def _axe(v):
@@ -112,6 +125,7 @@ class Telecommande:
         self._lecture, self._lecture_ms = None, None     # la dernière position du manche, lue à t_ms
         self._centre_ms = None                           # armé, au centre depuis t_ms (None : hors centre)
         self._rendu_t = None                             # t_ms du dernier rendu
+        self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
 
     # --- ce que dit le robot ------------------------------------------------------------
     def _liaison(self, t_ms):
@@ -196,7 +210,7 @@ class Telecommande:
         Twist part AVANT le rendu : un rendu qui bloque ne retient pas une consigne qui partirait
         en retard, et le tic qui le suit désarme avant toute autre. Le battement part APRÈS, dans le
         même fil : un écran bloqué ou un rendu qui lève = plus de battement."""
-        lectures = self.pilotes.manche.lire()
+        lectures = [lecture for lecture in self.pilotes.manche.lire() if _lisible(lecture)]
         if lectures:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
         for x, y in self.pilotes.toucher.lire():
@@ -275,13 +289,14 @@ class Telecommande:
         """Le désarmement du manche EN PREMIER (décision 12), puis le STOP de la page scène, à
         l'identique (`scene_stop_commands`) : son `jeu/console` stop vaut celui du désarmement."""
         if self._arme:
-            self._roues_a_zero()
+            self._zeros()
         self.publier(contrat.ANIMATION, False)
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
+        self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
         return self._dire("STOP envoyé", t_ms)
 
     def _a_go(self, origine, arg, t_ms):
-        refus = self._refus_liaison(t_ms)
+        refus = REBOND if self._rebond(t_ms) else self._refus_liaison(t_ms)
         if refus:
             return self._refuser(*refus, t_ms)
         attente = self._seance == seance.ATTENTE
@@ -390,7 +405,9 @@ class Telecommande:
         Conduire aussi (« onglet quitté » ne désarmerait plus rien)."""
         if self._arme:
             return self._accepter()
-        refus = (("armer_hors_conduire", "refusé : onglet Conduire seulement") if self.onglet != "conduire"
+        refus = (("armer_hors_ecran", "refusé : on arme depuis l'écran") if origine != "ecran"
+                 else ("armer_hors_conduire", "refusé : onglet Conduire seulement") if self.onglet != "conduire"
+                 else REBOND if self._rebond(t_ms)
                  else LIAISON_PERDUE if self._liaison(t_ms) == "perdue"
                  else MANCHE_MUET if self._muet(t_ms)
                  else None if self._au_centre() else PAS_AU_CENTRE[self.manche["modele"]])
@@ -404,6 +421,9 @@ class Telecommande:
         return self._accepter()
 
     # --- le chemin roues ----------------------------------------------------------------
+    def _rebond(self, t_ms):
+        return self._arret_ms is not None and t_ms - self._arret_ms < REBOND_MS
+
     def _muet(self, t_ms):
         return self._lecture_ms is None or t_ms - self._lecture_ms > MANCHE_MUET_MS
 
@@ -440,18 +460,20 @@ class Telecommande:
         elif t_ms - self._centre_ms >= DESARME_CENTRE_MS:
             self._desarmer("10 s au centre", t_ms)
 
-    def _roues_a_zero(self):
-        self._arme, self._centre_ms = False, None
+    def _zeros(self):
         for _ in range(ZEROS):
             self.publier(contrat.CMD_VEL_REMOTE, (0.0, 0.0))
 
     def _desarmer(self, cause, t_ms):
-        """Les Twist nuls, puis `jeu/console` stop (décision 20) ; dit au bandeau. Désarmé : rien."""
+        """Les Twist nuls, puis `jeu/console` stop (décision 20) ; dit au bandeau. Désarmé : rien.
+        `_arme` ne tombe qu'APRÈS les envois : interrompus (un signal au milieu), le repos les refait."""
         if not self._arme:
             return
-        self._roues_a_zero()
+        self._zeros()
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
+        self._arme, self._centre_ms = False, None
         if t_ms is not None:
+            self._arret_ms = t_ms
             self._flash, self._flash_ms = "manche désarmé : " + cause, t_ms
 
     def _a_bug(self, origine, arg, t_ms):

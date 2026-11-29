@@ -87,7 +87,12 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    jusqu'à GO ; le STOP envoie le sien). Le Twist part AVANT le rendu : un rendu qui bloque ne retient
    aucune consigne. **Sans homme-mort** (décision 22, limite assumée) : un manche coincé une fois armé
    n'est arrêté que par STOP ou un changement d'onglet ; la télécommande qui tombe et la radio perdue,
-   par le deadman et le délai du mux.
+   par le deadman et le délai du mux. **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
+   STOP ou un désarmement, armer et GO sont refusés (« arrêté à l'instant ») — un second contact sur
+   Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO ; le bouton Armer est dans la colonne
+   de gauche, jamais sous Lâcher. Armer ne se fait que depuis l'écran. Une position illisible du manche
+   (None, booléen, texte) ne compte pas : il devient muet. Toutes ces durées se mesurent à l'horloge
+   MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.
 11. **Pas encore** : le BUG (L4c), la luminosité du visage (réglée à l'écran, non publiée : aucun
    contrat), l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
    L4d-1, boîtier L4d-2).
@@ -118,8 +123,8 @@ au pied de l'écran :
 `ros2 topic pub --once /didier/telecommande/sim/toucher theatre_interfaces/msg/StringTime '{msg: "{\"x\": 418, \"y\": 290}"}'`
 (les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
-(240, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC15, roues en TC8-TC12) fait de même. Sans ROS :
+(165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
+(`machines/sim/validate-telecommande.sh`, TC1-TC16, roues en TC8-TC12, arrêt du service en TC16) fait de même. Sans ROS :
 `python3 test/vues.py` regénère les dix images de référence (à relire à l'œil).
 
 ## Tester

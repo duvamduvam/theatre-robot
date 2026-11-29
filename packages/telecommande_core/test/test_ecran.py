@@ -86,9 +86,16 @@ def test_zones_de_l_ecran_ordres_gravees():
 
 def test_zones_armer_et_conduite_gravees():
     """Armer : le gros bouton ; conduite (manche armé) : « Lâcher » à droite, STOP au pied."""
-    assert ecran.zones(VUES["armer"])[4:] == [(356, 262, 480, 320, "stop", None), (90, 68, 390, 178, "armer", None)]
+    assert ecran.zones(VUES["armer"])[4:] == [(356, 262, 480, 320, "stop", None), (35, 68, 295, 178, "armer", None)]
     assert ecran.zones(VUES["conduite"])[4:] == [(356, 262, 480, 320, "stop", None),
                                                  (330, 40, 472, 256, "lacher", None)]
+
+
+def test_armer_n_est_jamais_sous_lacher():
+    """Un second contact sur « Lâcher » tombe sur l'écran suivant : jamais sur « Armer » (relecture L4b)."""
+    (ax0, ay0, ax1, ay1, *_), = [z for z in ecran.zones(VUES["armer"]) if z[4] == "armer"]
+    (lx0, ly0, lx1, ly1, *_), = [z for z in ecran.zones(VUES["conduite"]) if z[4] == "lacher"]
+    assert ax1 <= lx0 or lx1 <= ax0 or ay1 <= ly0 or ly1 <= ay0
 
 
 def test_le_pied_manuel_est_ambre():

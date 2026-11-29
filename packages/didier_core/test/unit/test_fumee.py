@@ -421,9 +421,9 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-sono.sh (L3b, spec L3 §4) : SO1-SO12, un verdict() chacun, dans l'ordre.
     sono = (SCRIPTS / "validate-sono.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(SO\d+) ', sono, re.M | re.S) == ["SO%d" % n for n in range(1, 13)]
-    # validate-telecommande.sh (L4a-2 + L4b, spec L4 §4 sans le BUG) : TC1-TC15, un verdict() chacun, dans l'ordre.
+    # validate-telecommande.sh (L4a-2 + L4b, spec L4 §4 sans le BUG) : TC1-TC16, un verdict() chacun, dans l'ordre.
     tc = (SCRIPTS / "validate-telecommande.sh").read_text(encoding="utf-8")
-    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 16)]
+    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 17)]
     # validate-objets.sh (O1) : E1a-e, E2a-e, E4a-c, un verdict() chacun (13 ; E2e = la garde de
     # la bouche éprouvée en sim, revue O1 du 19/11).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")

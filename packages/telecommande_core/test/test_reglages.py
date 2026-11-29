@@ -66,3 +66,19 @@ def test_fichier_absent_ou_yaml_casse(tmp_path):
 
 def test_le_refus_est_une_valueerror_donc_sortie_code_2():
     assert issubclass(ReglagesError, ValueError)
+
+
+def test_les_bornes_du_plafond_sont_les_maxima_du_robot():
+    """Décision 17 : les maxima du robot sont `max_linear` / `max_angular` du pont web (launch et nœud,
+    aucune surcharge dans machines/ ni deploy/). Si le robot les change, ce test rougit."""
+    launch = (MONO / "packages" / "didier_web" / "launch" / "web.launch.py").read_text(encoding="utf-8")
+    pont = (MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py").read_text(encoding="utf-8")
+    assert (reglages.LINEAIRE_MAX, reglages.ANGULAIRE_MAX) == (0.5, 1.0)
+    assert 'DeclareLaunchArgument("max_linear", default_value="0.5"' in launch
+    assert 'DeclareLaunchArgument("max_angular", default_value="1.0"' in launch
+    assert 'self.declare_parameter("max_linear", 0.5)' in pont and 'self.declare_parameter("max_angular", 1.0)' in pont
+    for dossier in ("machines", "deploy"):
+        for f in (MONO / dossier).rglob("*"):
+            if f.is_file() and f.suffix in (".py", ".yml", ".yaml", ".sh", ".launch"):
+                texte = f.read_text(encoding="utf-8", errors="ignore")
+                assert "max_linear" not in texte and "max_angular" not in texte, f

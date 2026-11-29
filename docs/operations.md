@@ -626,10 +626,12 @@ docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && so
 (418, 290 = le bouton GO / STOP du pied ; les zones de chaque écran sont gravées dans
 `packages/telecommande_core/test/test_ecran.py`. Le CLI `ros2` perd parfois un message : réessayer.)
 Sans `didier_jeu` (sim sans régisseur) l'écran dit « aucun retour du robot » et grise les ordres : c'est
-le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC15)
-rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : armer et pousser — Didier avance, jamais au-delà
-du plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des désarmements), STOP et un ordre
-refusé sous STOP ; elle exige une sim NEUVE du scénario
+le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC16)
+rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : vitesse manuelle à 100 %, armer et pousser —
+Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
+désarmements), STOP, un ordre refusé sous STOP, puis EN DERNIER l'arrêt du service télécommande, manche
+armé (TC16 : SIGINT au `ros2 launch`, cinq Twist nuls reçus ; la sim n'a plus de télécommande ensuite) ;
+elle exige une sim NEUVE du scénario
 `jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seuls le PNG et les topics de sim
 (`telecommande/sim/toucher`, `…/manche`, `…/figer`) sont propres à la sim : tout le reste du nœud est
 celui du Pi.
@@ -638,8 +640,8 @@ celui du Pi.
 `telecommande/sim/manche`, sans trou de plus de 200 ms, sinon il est muet et désarme (c'est voulu).
 La CLI `ros2 topic pub` ne sait pas changer de position sans se relancer, donc sans trou : on conduit
 avec un publieur rclpy qui change la position en continu, comme le fait `validate-telecommande.sh`
-(fonction `tenir`, TC8-TC11), puis onglet Conduire (188, 15) et ARMER (240, 120) au toucher, LÂCHER
-(400, 150) pour finir. À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
+(fonction `tenir`, TC8-TC11), puis onglet Conduire (188, 15) et ARMER (165, 120) au toucher, LÂCHER
+(400, 150) pour finir. Après un STOP ou un désarmement, armer et GO sont refusés 1 s (anti-rebond). À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
 (plafond 0,25 de `machines/telecommande/telecommande.yaml`). Domaine 43 seulement : le pilote `sim`
 est refusé ailleurs.
 

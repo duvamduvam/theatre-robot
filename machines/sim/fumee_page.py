@@ -111,7 +111,7 @@ EPREUVES = [
                   "validate-rehearsal-chantiers.sh (V-R3)"),
     ("a1", "Sim relancée, validate-jeu-a1.sh (A1)"),
     ("telecommande", "validate-telecommande.sh (la télécommande neuve : écran simulé, GO, envoyer, conduite "
-                     "— armer, pousser, lâcher, rendu bloqué, manche muet —, STOP, ordre refusé ; sim neuve, L4a-2 et L4b)"),
+                     "— armer, pousser, lâcher, rendu bloqué, manche muet —, STOP, ordre refusé, arrêt du service ; sim neuve, L4a-2 et L4b)"),
     ("objets", "Sim relancée, validate-objets.sh (OBJ : tableau des objets, lot O1)"),
     ("conversation", "Sim relancée avec la tête (Claude Haiku, Anthropic direct), validate-conversation.sh (CONV)"),
 ]

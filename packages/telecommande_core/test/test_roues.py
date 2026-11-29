@@ -107,8 +107,16 @@ def test_armer_refuse_hors_de_l_onglet_conduire():
     tc, _, pilotes = faire()
     tc.action("onglet", "ecran", "jeu", 1000)
     tic(tc, pilotes, 1000)
-    assert tc.action("armer", "gant", None, 1000) == "refusé : onglet Conduire seulement"
+    assert tc.action("armer", "ecran", None, 1000) == "refusé : onglet Conduire seulement"
     assert tc._arme is False
+
+
+def test_armer_seulement_depuis_l_ecran():
+    """Spec décision 17 : « armé depuis l'écran » — ni le gant ni une autre origine."""
+    tc, _, pilotes = faire()
+    tic(tc, pilotes, 1000)
+    assert tc.action("armer", "gant", None, 1000) == "refusé : on arme depuis l'écran"
+    assert tc._refus["code"] == "armer_hors_ecran" and tc._arme is False
 
 
 def test_armer_deux_fois_ne_change_rien():
@@ -320,14 +328,14 @@ def test_faders_laisses_en_avant_au_lacher_le_rearmement_attend_le_centre():
     tic(tc, pilotes, 1050, (0.6, 0.6))
     tc.action("lacher", "ecran", None, 1060)
     sorties.clear()
-    for t in range(1100, 1300, 50):                             # les faders restent en avant
+    for t in range(2100, 2300, 50):                             # après l'anti-rebond, faders en avant
         tic(tc, pilotes, t, (0.6, 0.6))
         assert tc.action("armer", "ecran", None, t) == "refusé : faders pas au centre"
-    tic(tc, pilotes, 1300, (0.0, 0.6))                          # un seul revenu : toujours refusé
-    assert tc.action("armer", "ecran", None, 1300) == "refusé : faders pas au centre"
+    tic(tc, pilotes, 2300, (0.0, 0.6))                          # un seul revenu : toujours refusé
+    assert tc.action("armer", "ecran", None, 2300) == "refusé : faders pas au centre"
     assert roues(sorties) == []
-    tic(tc, pilotes, 1350, (0.0, 0.0))                          # les deux au centre : armé
-    assert tc.action("armer", "ecran", None, 1350) == ""
+    tic(tc, pilotes, 2350, (0.0, 0.0))                          # les deux au centre : armé
+    assert tc.action("armer", "ecran", None, 2350) == ""
 
 
 def test_faders_l_ecran_armer_le_dit():
@@ -378,3 +386,100 @@ def test_figer_sim_valide_ses_entrees():
     for faux in ({"ms": 0}, {"ms": 5001}, {"ms": 1.5}, {"ms": True}, {"duree": 10}, 10):
         assert tc.figer_sim(faux, 1000) != ""
     assert tc._refus["code"] == "figer_illisible"
+
+
+# ---------------------------------------------------------------- anti-rebond (relecture adverse de L4b)
+@pytest.mark.parametrize("cause", ["lacher", "stop", "onglet"])
+def test_apres_un_desarmement_armer_est_refuse_999_ms_et_permis_a_1000(cause):
+    tc, sorties, pilotes = arme()
+    tic(tc, pilotes, 1050)
+    {"lacher": lambda: tc.action("lacher", "ecran", None, 1100),
+     "stop": lambda: tc.action("stop", "ecran", None, 1100),
+     "onglet": lambda: (tc.action("onglet", "ecran", "jeu", 1100), tc.action("onglet", "ecran", "conduire", 1100))}[cause]()
+    tic(tc, pilotes, 2099)
+    assert tc.action("armer", "ecran", None, 2099) == "refusé : arrêté à l'instant, retouche dans 1 s"
+    assert tc._refus["code"] == "rebond" and tc._arme is False
+    assert tc.vue(2099)["flash"] == "refusé : arrêté à l'instant, retouche dans 1 s"
+    tic(tc, pilotes, 2100)
+    assert tc.action("armer", "ecran", None, 2100) == "" and tc._arme
+
+
+def test_un_rebond_sur_lacher_ne_rearme_pas():
+    """Le scénario du relecteur : deux contacts en (350, 120) à 100 ms d'écart, manche au centre."""
+    tc, sorties, pilotes = arme()
+    pilotes.toucher.injecter(350, 120)
+    tic(tc, pilotes, 1050)
+    pilotes.toucher.injecter(350, 120)
+    tic(tc, pilotes, 1150)
+    assert tc._arme is False and roues(sorties) == DESARME
+    tic(tc, pilotes, 1200, (0.0, 1.0))
+    assert roues(sorties) == DESARME                            # manche poussé : rien ne part
+
+
+def test_apres_stop_go_est_refuse_999_ms_et_permis_a_1000():
+    """Le pied passe de STOP à GO au même endroit : un second contact n'envoie pas GO."""
+    tc, sorties, pilotes = faire()
+    tc.action("stop", "ecran", None, 1500)
+    sorties.clear()
+    assert tc.action("go", "ecran", None, 2499) == "refusé : arrêté à l'instant, retouche dans 1 s"
+    assert sorties == []
+    assert tc.action("go", "ecran", None, 2500) == ""
+    assert ("jeu/console", {"cmd": "go", "presence": True}, 0) in sorties
+
+
+def test_go_n_est_pas_retenu_sans_stop_ni_desarmement():
+    tc, sorties, _ = faire()
+    assert tc.action("go", "ecran", None, 1001) == ""
+
+
+# ---------------------------------------------------------------- positions illisibles
+@pytest.mark.parametrize("illisible", [(None, 0.5), (0.5, None), (True, 0.0), ("0", 0.0), (0.1,), None])
+def test_une_position_illisible_ne_compte_pas_le_manche_devient_muet(illisible):
+    """Un pilote réel qui rend None (fader débranché) : ni exception qui tuerait le nœud, ni
+    consigne ; le manche est muet et désarme au bout de 200 ms."""
+    tc, sorties, pilotes = arme(FADERS)
+    tic(tc, pilotes, 1050, (0.0, 0.0))                          # dernière position lisible à 1050
+    pilotes.manche._file.append(illisible)
+    tc.tic(1250)
+    assert tc._arme and roues(sorties) == [ZERO, ZERO]
+    pilotes.manche._file.append(illisible)
+    tc.tic(1251)
+    assert roues(sorties) == [ZERO, ZERO] + DESARME
+    assert tc.vue(1251)["flash"] == "manche désarmé : manche muet"
+
+
+# ---------------------------------------------------------------- un signal au milieu des envois
+def test_desarmement_interrompu_le_repos_refait_tout():
+    """Le gabarit lève KeyboardInterrupt n'importe où (signal pris par Python) : si c'est au milieu
+    des cinq zéros, le manche est encore armé et le repos renvoie les zéros et le stop."""
+    tc, sorties, pilotes = arme()
+    envoyes = []
+
+    def publier(topic, valeur, duree_ms=0):
+        if len(envoyes) == 2:
+            raise KeyboardInterrupt
+        envoyes.append((topic, valeur, duree_ms))
+    tc.publier = publier
+    with pytest.raises(KeyboardInterrupt):
+        tc.action("lacher", "ecran", None, 1060)
+    assert tc._arme
+    tc.publier = lambda t, v, d=0: sorties.append((t, v, d))
+    tc.repos()
+    assert roues(sorties) == DESARME and tc._arme is False
+
+
+def test_stop_interrompu_le_repos_refait_tout():
+    tc, sorties, pilotes = arme()
+    compte = []
+
+    def publier(topic, valeur, duree_ms=0):
+        compte.append(topic)
+        if topic == "animation":
+            raise KeyboardInterrupt
+    tc.publier = publier
+    with pytest.raises(KeyboardInterrupt):
+        tc.action("stop", "ecran", None, 1060)
+    assert tc._arme
+    tc.publier = lambda t, v, d=0: sorties.append((t, v, d))
+    tc.repos()
+    assert roues(sorties) == DESARME

@@ -177,7 +177,7 @@ chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didie
 [[epreuve]]
 id = "telecommande"
 script = "validate-telecommande.sh"
-attendu = 15           # L4a-2 + L4b : TC1-TC15 (roues TC8-TC12, sans le BUG, L4c) ; GO y lance la séance : sim NEUVE
+attendu = 16           # L4a-2 + L4b : TC1-TC16 (roues TC8-TC12 et TC16, l'arrêt du service en dernier ; sans le BUG, L4c) ; GO y lance la séance : sim NEUVE
 motif = "=== TELECOMMANDE"
 delai_s = 300
 sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, neuve = true }
