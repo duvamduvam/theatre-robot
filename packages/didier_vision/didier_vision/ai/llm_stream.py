@@ -225,9 +225,14 @@ class StreamingBrain:
         if situation:
             messages.append({"role": "system",
                              "content": SITUATION_PREFIX + situation + self._situation_suffix})
-        if direction:
+        if direction and not suite_du_tour:
             messages.append({"role": "system", "content": DIRECTION_PREFIX + direction})
         messages += history
+        if direction and suite_du_tour:
+            # Appel 2 d'un tour de geste : la réponse du corps et l'ordre de parler partent en
+            # DERNIER, en tour utilisateur, juste après la demande de David (29/11 : en message
+            # system, noyée en tête, le LLM recommençait par « GESTE {…} »). Jamais historisée.
+            messages.append({"role": "user", "content": DIRECTION_PREFIX + direction})
 
         used: list = []
         full_text = ""

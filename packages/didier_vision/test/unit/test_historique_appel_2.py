@@ -12,7 +12,7 @@ rejouent la séquence : on lit les messages EXACTS envoyés au LLM à chaque app
 """
 
 from didier_vision.ai.conversation import ConversationEngine
-from didier_vision.ai.llm_stream import StreamingBrain
+from didier_vision.ai.llm_stream import DIRECTION_PREFIX, StreamingBrain
 from didier_vision.db.chat_db import ChatDB
 
 
@@ -90,7 +90,11 @@ def test_fumee_29_11_la_demande_n_est_envoyee_qu_une_fois_a_l_appel_2(tmp_path):
     moteur._speak_reply(TABLE, mute=True)
     appel_1, appel_2 = client.completions.messages
     assert _tours(appel_1) == [("user", TABLE)]
-    assert _tours(appel_2) == [("user", TABLE)], "la demande de David, UNE fois"
+    tours_2 = _tours(appel_2)
+    assert tours_2[:-1] == [("user", TABLE)], "la demande de David, UNE fois"
+    assert tours_2[-1][0] == "user" and tours_2[-1][1].startswith(DIRECTION_PREFIX + "Ton corps répond : il accepte")
+    assert tours_2[-1][1].endswith("Maintenant tu PARLES : pas de ligne GESTE."), "consigne en DERNIER"
+    assert all("Ton corps répond" not in m["content"] for m in appel_2 if m["role"] == "system")
     assert dits == ["J'y vais, la table m'attend !"]
 
 
@@ -99,6 +103,7 @@ def test_fumee_29_11_sequence_table_puis_lettre_historique_propre(tmp_path):
     moteur, client, brain, dits = _scene(tmp_path, [
         ['GESTE {"aller_voir": "table_basse"}'],                          # appel 1, sans saut de ligne
         ['GESTE {"aller_voir": "table_basse"}', ' {"emotion": "happy"}'],  # appel 2 : GESTE seul
+        ['GESTE {"aller_voir": "table_basse"}'],                          # relance : GESTE seul
         ['GESTE {"marche": "pause", "objet": "banc"}\n'],                  # appel 1
         ['Une lettre ? Je regarde le banc. {"emotion": "surprise"}'],      # appel 2 : il parle
         ["Oui ?"],                                                         # tour suivant
@@ -110,12 +115,13 @@ def test_fumee_29_11_sequence_table_puis_lettre_historique_propre(tmp_path):
     assert dits == ["Une lettre ?", "Je regarde le banc.", "Oui ?"]
     note_table = "(tu as demandé : aller voir table basse)"
     m = client.completions.messages
-    assert _tours(m[1]) == [("user", TABLE)]
+    sans_consigne = lambda req: [t for t in _tours(req) if not t[1].startswith(DIRECTION_PREFIX)]
+    assert sans_consigne(m[1]) == [("user", TABLE)] and sans_consigne(m[2]) == [("user", TABLE)]
     # Appel 1 puis appel 2 de la lettre : la table n'a laissé que sa note, aucune ligne GESTE.
     attendu_lettre = [("user", TABLE), ("assistant", note_table), ("user", LETTRE)]
-    assert _tours(m[2]) == attendu_lettre
-    assert _tours(m[3]) == attendu_lettre, "appel 2 : la demande de David n'est pas répétée"
-    assert _tours(m[4]) == attendu_lettre + [
+    assert _tours(m[3]) == attendu_lettre
+    assert sans_consigne(m[4]) == attendu_lettre, "appel 2 : la demande de David n'est pas répétée"
+    assert _tours(m[5]) == attendu_lettre + [
         ("assistant", 'Une lettre ? Je regarde le banc. {"emotion": "surprise"}'),
         ("user", "Alors ?")]
     for requete in m:
@@ -128,6 +134,7 @@ def test_fumee_29_11_pause_muette_le_repli_est_range_pas_la_ligne_geste(tmp_path
     moteur, client, brain, dits = _scene(tmp_path, [
         ['GESTE {"marche": "pause", "objet": "banc"}\n'],
         ['GESTE {"marche": "pause", "objet": "banc"}\n'],
+        ['GESTE {"marche": "pause", "objet": "banc"}\n'],               # relance : GESTE encore
     ])
     moteur._speak_reply(LETTRE, mute=True)
     assert dits == ["Je regarde…"]

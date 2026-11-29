@@ -352,7 +352,8 @@ def test_fumee_28_11_lappel_2_qui_recommence_par_geste_nest_pas_dit():
         "Va voir la table basse.")
     assert dits == [], "« GESTE » ne doit jamais être dit"
     assert [p["cmd"] for p in publies] == ["aller_voir"], "le geste part une fois, pas deux"
-    assert len(brain.appels) == 2, "l'appel 2 a bien lieu"
+    # 29/11 (décision de la coordination) : un appel 2 muet est relancé UNE fois — 3 appels.
+    assert len(brain.appels) == 3, "l'appel 2 a bien lieu, puis sa relance unique"
     assert "pas de ligne GESTE" in brain.appels[1][1], "la consigne de l'appel 2 l'interdit"
 
 
@@ -595,7 +596,7 @@ def test_fumee_29_11_pause_acceptee_appel_2_muet_le_repli_est_dit(appel_2, caplo
         dits, publies, brain, fini = _tour_d(appel_2)
     assert dits == ["Je regarde…"]
     assert publies == [PAUSE_BANC], "la pause part une fois, pas deux"
-    assert len(brain.appels) == 2
+    assert len(brain.appels) == 3, "appel 1, appel 2, relance unique (muette elle aussi)"
     assert fini is True
     assert "l'appel 2 n'a rien rendu de dicible" in caplog.text
     assert "repli dit : 'Je regarde…'" in caplog.text
@@ -617,7 +618,7 @@ def test_fumee_29_11_appel_2_en_panne_le_repli_est_dit_quand_meme(caplog):
         dits, publies, brain, fini = _tour_d(None, brain=_BrainEnPanne([[GESTE_BANC]]))
     assert dits == ["Je regarde…"]
     assert publies == [PAUSE_BANC]
-    assert len(brain.appels) == 2
+    assert len(brain.appels) == 3
     assert fini is True
     assert "Appel 2 en panne" in caplog.text
 
@@ -662,3 +663,40 @@ def test_tour_ordinaire_vide_aucun_repli():
     tel quel (aucune phrase inventée)."""
     dits, publies, brain, _ = _tour_d(None, brain=_Brain([['{"emotion": "happy"}']]), texte="Bonjour.")
     assert dits == [] and publies == [] and len(brain.appels) == 1
+
+
+# --- Relance unique de l'appel 2 (29/11, décision de la coordination) -------------------
+# Fumée de branche 07:43 : historique propre, et l'appel 2 recommençait encore par « GESTE {…} »
+# (table basse, « Stop. »). Un appel 2 qui n'a rien dit est relancé UNE fois, consigne renforcée.
+
+def test_relance_appel_2_geste_seul_puis_la_relance_parle():
+    brain = _Brain([['GESTE {"aller_voir": "table_basse"}\n'], ['GESTE {"aller_voir": "table_basse"}'],
+                    ['J\'y vais, la table m\'attend ! {"emotion": "happy"}']])
+    dits, publies, brain, _ = _tour_d(None, brain=brain, texte="Va voir la table basse.")
+    assert dits == ["J'y vais, la table m'attend !"]
+    assert [p["cmd"] for p in publies] == ["aller_voir"], "la relance ne renvoie pas le geste"
+    assert len(brain.appels) == 3
+    assert "personne ne l'a entendue" in brain.appels[2][1], "consigne renforcée"
+    assert "personne ne l'a entendue" not in brain.appels[1][1]
+    assert brain.suites == [False, True, True]
+
+
+def test_relance_unique_geste_seul_deux_fois_puis_repli_de_la_pause():
+    brain = _Brain([[GESTE_BANC], [GESTE_BANC], [GESTE_BANC], ["ne doit pas être demandé"]])
+    dits, _, brain, _ = _tour_d(None, brain=brain)
+    assert dits == ["Je regarde…"]
+    assert len(brain.appels) == 3, "UNE seule relance"
+
+
+def test_relance_unique_geste_seul_deux_fois_aller_voir_silence(caplog):
+    geste = 'GESTE {"aller_voir": "table_basse"}\n'
+    brain = _Brain([[geste], [geste], [geste], ["ne doit pas être demandé"]])
+    with caplog.at_level("WARNING"):
+        dits, _, brain, _ = _tour_d(None, brain=brain, texte="Va voir la table basse.")
+    assert dits == [] and len(brain.appels) == 3
+    assert "relance unique" in caplog.text and "Didier se tait" in caplog.text
+
+
+def test_pas_de_relance_quand_l_appel_2_parle():
+    dits, _, brain, _ = _tour_d([GESTE_BANC, "Je regarde le banc."])
+    assert dits == ["Je regarde le banc."] and len(brain.appels) == 2

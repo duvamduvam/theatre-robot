@@ -231,6 +231,7 @@ from didier_vision.audio.mic import frame_peak
 from didier_vision.ai.emergency import is_emergency_stop, normalized_words, stop_words_in
 from didier_vision.ai import geste_dabord, raccord
 from didier_vision.ai.move_task import MoveTask
+from didier_vision.ai.personas import CORPS_RELANCE
 from theatre_contrats import objets
 
 from didier_vision.ai.stage import ROLE_DAVID, ROLE_DIDIER, StageState, garble_text
@@ -786,6 +787,7 @@ class ConversationEngine:
         # dans l'historique en fin de tour (_range_appel_2). Remis à zéro avec les précédents.
         self._params_geste: Optional[dict] = None
         self._texte_appel_2: list = []
+        self._relance_appel_2: Optional[tuple] = None
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_gesture = False
@@ -1995,6 +1997,8 @@ class ConversationEngine:
         self._geste_deja_parti = True
         self._reponse_geste = reponse
         self._params_geste = params
+        # Relance unique de l'appel 2 (même demande, consigne renforcée), cf. _repli_si_muet.
+        self._relance_appel_2 = (text, _joint_direction(direction, consigne + CORPS_RELANCE))
         # Fumée du 28/11 : l'appel 2 a recommencé par « GESTE {…} », et « GESTE » a été dit.
         # La consigne le lui interdit ; le filtre le garantit. Une panne de l'appel 2 termine
         # le flux sans abandonner le tour (le geste est parti : cf. _repli_si_muet).
@@ -2030,6 +2034,28 @@ class ConversationEngine:
         bouche, panne de régie `mute`). -> les params d'émotion, inchangés."""
         if not self._geste_deja_parti:
             return emotion_params
+        if timing_marks["first_sentence_at"] is None and self._relance_appel_2 is not None:
+            # 29/11 : relance UNIQUE, consigne renforcée — seulement si l'appel 2 n'a rien dit.
+            text, direction = self._relance_appel_2
+            self._relance_appel_2 = None
+            logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible — relance unique.")
+            self._texte_appel_2 = []
+            parser = StreamPerformanceParser()
+            deltas = self._note_appel_2(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
+                self._brain_deltas(text, direction, suite_du_tour=True))))
+            for delta in deltas:
+                for event in parser.feed(delta):
+                    if self._reply_interrupted():
+                        break
+                    emotion_params = self._handle_event(
+                        event, emotion_params, timing_marks, mute, spontaneous)
+                if self._reply_interrupted():
+                    self._close_stream(deltas)
+                    return emotion_params
+            for event in parser.flush():
+                if self._reply_interrupted():
+                    return emotion_params
+                emotion_params = self._handle_event(event, emotion_params, timing_marks, mute, spontaneous)
         if timing_marks["first_sentence_at"] is not None:
             self._range_appel_2("".join(self._texte_appel_2))
             return emotion_params
@@ -2086,6 +2112,7 @@ class ConversationEngine:
         self._reponse_geste = None
         self._params_geste = None
         self._texte_appel_2 = []
+        self._relance_appel_2 = None
         # Écoute garde (cf. docstring de module ÉCOUTE GARDE) : déjà armée par
         # _reply_with_stage (I3), sinon démarrée ici (tour spontané), AVANT
         # l'appel LLM. None = inactive (vrai robot) : micro coupé comme avant.
