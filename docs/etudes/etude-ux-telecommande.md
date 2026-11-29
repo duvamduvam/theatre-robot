@@ -114,10 +114,11 @@ c'est sur la page scène ou dans les réglages.
 2. **Menu inerte homme-mort tenu** (décidé). L'écran bascule seul sur CONDUITE.
 3. **Une touche de jeu ne change jamais de sens.** Les deux seuls modes sont MANUEL et CONSOLE,
    et c'est un geste tenu qui les sépare, pas un écran.
-4. **Au plus 6 actions par écran.** Sur le LCD 2,4" (320 × 240 px sur 48,8 × 36,6 mm, soit
-   6,6 px/mm), six lignes de 30 px (4,6 mm) en caractères de 16 px (2,4 mm), ou six tuiles : je
-   prends cette taille pour limite basse d'un coup d'œil à bout de bras, à juger sur le vrai écran.
-   Avec 4 touches et une liste qui boucle, toute action est à 3 déplacements au plus.
+4. **Au plus 6 actions par écran.** L'écran de la télécommande est un **3,5"** (David, 29/11 ; sa
+   définition est à relever sur le Pi `c`). La première version de cette étude le prenait pour le
+   LCD SPI 2,4" (320 × 240) d'après une bibliothèque de l'ancien dépôt, `LCD_2inch4.py` : c'était
+   faux, et les maquettes de l'étape 1 sont à refaire aux vraies dimensions (étape 2). Avec 4
+   touches et une liste qui boucle, toute action est à 3 déplacements au plus.
 5. **Deux boutons pour deux sens opposés, jamais une bascule** quand un corps de 50 kg en dépend
    (STOP / GO ; c'est moi / regard libre).
 6. **L'écran montre l'état reçu du robot**, pas le dernier bouton pressé : mode, liaison, verrou,
@@ -206,5 +207,18 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 
 | 7 | « Séance pas lancée » : un état de la paire STOP / GO (GO lance la séance si elle ne l'est pas), ou un bouton Séance à part comme aujourd'hui ? | **un état de la paire** : GO éteint et marqué « séance pas lancée », un appui sur GO la lance ; plus de bouton Séance séparé | page scène de la maquette : partir séance pas lancée, appuyer GO |
 
-Suite, une fois ces sept réponses données : étape 2 (les écrans retenus dessinés au pixel, écran du
-gant, états d'erreur), puis la spec de L4.
+### Réponses de David (29/11, séance sim)
+
+| # | Réponse |
+|---|---|
+| 1 | **Pas tranchée** : « la maquette est complètement ratée », elle n'est pas aux dimensions du vrai écran 3,5". À refaire aux vraies dimensions, puis à reposer. |
+| 2 | **Oui** : STOP et GO sur deux boutons dédiés du boîtier. |
+| 3 | **Oui**, avec une touche **BUG** en plus : elle marque l'instant dans le journal de la séance, pour retrouver un défaut après coup. Les autres touches, David verra plus tard. |
+| 4 | **Rien au gant pour l'instant** ; à revoir plus tard. |
+| 5 | Écran **au poignet**. Le blocage par PRÊT n'est pas encore tranché : retenu par défaut, le blocage seulement quand le robot ne répond pas. |
+| 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. |
+| 7 | **Oui** : « séance pas lancée » est un état de la paire STOP / GO, et GO la lance. Plus de bouton Séance séparé. |
+
+Suite : étape 2. Il faut relever la définition du vrai écran, refaire les trois options à
+l'échelle 1:1 de ce 3,5", reposer la question 1, puis dessiner au pixel les écrans retenus (écran du
+gant, états d'erreur). Vient ensuite la spec de L4.
