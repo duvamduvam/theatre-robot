@@ -39,6 +39,31 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
 - SSH : alias `r` = pi@robot, `ai` = pi@vision (ils visent `.local`, cassé côté PC : passer
   par l'IP). Log applicatif : `/home/ros2_ws/log/robot.log` DANS le conteneur.
 
+### Déployer la sono (hôte `s`, spec L3 décision 25, L3c du 29/11)
+
+La sono est un appareil du gabarit : aucun rôle propre, tout vient de `machines/sono/machine.yml`
+(`audios_prives: true` : audios privés + manifeste dans `src/sono/medias/` ; `sha_deploye: true` :
+`conf/DEPLOY_SHA`, la version de la tuile « Appareils »). L'image `didier/sono-arm:local` n'est sur
+aucun Hub : elle est **construite sur le Pi** au premier passage (service systemd de
+`install-pios-lite.yml`, ou à défaut rôle `conteneur`, image absente → `docker compose build`),
+compter la durée d'une construction d'image sur Pi 4. Cible par défaut (spec §11, question 2) : un
+Pi 4 sain de l'atelier, sans carte relais (organe `absent`, nœud vivant).
+
+```bash
+cd deploy
+# 0. une fois : l'adresse du Pi dans hosts (hôte s, ligne ansible_host:), et le test
+#    test_l_hote_s_est_un_pi_de_didier_sans_adresse_avant_l3c regravé avec elle.
+ansible-playbook -i hosts install-pios-lite.yml -e target_group=sono   # Pi vierge seulement
+ansible-playbook -i hosts deploy-pios.yml -e target_group=sono         # LA commande de déploiement
+./ecart-pi.sh sono --graver    # premier passage seulement : attendu/sono.txt, relu puis commité
+./ecart-pi.sh sono             # vert = code 0 ; (d) = 238 audios au manifeste
+```
+
+Tant que l'adresse n'est pas dans `hosts`, l'hôte `s` ne se joint pas (Ansible chercherait un hôte
+nommé `s`) ; un essai ponctuel passe par `-e ansible_host=<IP>` sur chaque commande. Contrôle du
+nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page scène du PC : la sono
+« matériel », son sha = celui du dépôt.
+
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
   `/<ROBOT_NAME>/`, défaut **`/didier/`** : `/didier/face`, `/didier/cmd_vel`,
@@ -70,8 +95,9 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   non suivis d'une fumée en cours ne salissent plus le sha (et depuis le 16/11 les journaux
   bruts de fumée ne sont plus du tout dans le dépôt).
   Pas de badge = le robot n'a rien publié (nœud absent, ancien déploiement).
-- Tâche Ansible (rôle `synchronise`, robot seulement) : écrit `conf/DEPLOY_SHA` au rsync,
-  jamais exécutée à ce jour (04/11) — le premier déploiement robot doit afficher son sha.
+- Tâche Ansible (rôle `synchronise`, machines `sha_deploye: true` du `machine.yml` — robot et
+  sono depuis L3c, 29/11 ; robot seul avant) : écrit `conf/DEPLOY_SHA` au rsync. Les appareils du
+  gabarit le lisent par `theatre_gabarit.noeud.lire_sha` (tuile « Appareils »).
   `conf/DEPLOY_SHA` est dans le `.gitignore` : il ne doit jamais exister côté PC (la
   sim afficherait un faux sha).
 - Vérif en sim : `docker exec didier-sim-monde bash /home/ros2_ws/validate-catalogue.sh`
@@ -466,9 +492,11 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
   le crée vide et `monde/entree.sh` affiche « AVERTISSEMENT audios privés » en tête du journal de
   `monde`. Depuis L2b `audio_node` tourne dans le conteneur `robot` (vrai bringup, sans carte son :
   aucun son joué) ; l'écrivain des données y juge les séquences à audio contre ce dossier.
-- **Pi robot** : Ansible (rôle `synchronise`) vérifie le dossier privé contre le manifeste, le copie
-  dans `src/robot/medias/audios/` (chemin inchangé), relit les sha sur le Pi ; `ecart-pi.sh robot`,
-  volet (d). Détail : `docs/ansible-ecarts.md`.
+- **Pi robot et Pi sono** (machines `audios_prives: true`, L3c du 29/11 ; robot seul avant) :
+  Ansible (rôle `synchronise`) vérifie le dossier privé contre le manifeste, le copie dans
+  `src/<projet>/medias/audios/` (robot : chemin inchangé), relit les sha sur le Pi ; la sono, sans
+  `data/`, reçoit aussi le manifeste dans `src/sono/medias/audios-prives.json`. `ecart-pi.sh
+  robot|sono`, volet (d). Détail : `docs/ansible-ecarts.md`.
 - **Tests** : un audio cité par une séquence doit être au manifeste ; dossier privé présent (PC de
   David) : présent aussi, avec son sha. La CI GitHub (sans dossier privé) ne juge que
   l'inscription. Simuler la CI : `DIDIER_MEDIAS_PRIVES=/nulle-part` devant la commande de la suite.

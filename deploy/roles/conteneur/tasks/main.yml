@@ -17,10 +17,10 @@
 # Spec L3 décision 23 (L3c, 29/11) : image du compose ABSENTE du Pi → `docker compose build` avant
 # le `up` (jusqu'ici un geste à la main sur le Pi). Cas de la sono au premier déploiement (image
 # LOCALE didier/sono-arm:local, jamais sur le Hub, spec L3 §8) ; sans effet là où l'image est
-# présente (robot, vision). Un Pi reflashé construit donc son image au lieu de tirer celle du Hub,
-# périmée (ligne « Images sur le Hub » de docs/ansible-ecarts.md). Lecture aussi en --check ; la
-# construction jamais (la détection d'écart ne modifie pas le Pi). Fait AVANT la lecture de l'id
-# ci-dessous : build/ et install/ sont ainsi jugés contre l'image qui tournera.
+# présente (robot, vision). Le `up` seul la construirait aussi (essai `--dry-run` du 29/11 : tirage
+# refusé, puis construction), mais APRÈS la lecture de l'id ci-dessous : `.image-du-build` ne serait
+# pas noté et le déploiement suivant viderait build/ et install/ pour rien. Lecture aussi en
+# --check ; la construction jamais (la détection d'écart ne modifie pas le Pi).
 - name: Look for the compose image on the Pi
   become: yes
   ansible.builtin.shell: >-
