@@ -1,6 +1,6 @@
 # Spec L4 — télécommande neuve
 
-**Statut : spec PROPOSÉE le 29/11/2026 (Fable), réponses de David le soir même (§11) ; reste la question de l'afficheur. Rien de codé.**
+**Statut : spec FERMÉE le 29/11/2026 (Fable, réponses de David le soir même, §11). Rien de codé.**
 Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
 L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
 [`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),
@@ -80,7 +80,7 @@ supprimer ; c'est requalifié ici.
 2. **La séparation de l'étude est gardée à l'intérieur du paquet** : `logique.py` (pure, sans ROS,
    sans écran, horloge injectée), les pilotes (`manche`, `gant`), le nœud mince, et l'afficheur.
 3. **Pas de bureau sur le Pi** (David, 29/11 : « la cible, c'est la Rpi sans GUI »). Ni X11, ni
-   Wayland, ni navigateur. **Proposé** (question 2) : le noyau pilote l'écran par son overlay
+   Wayland, ni navigateur. Décidé (question 2) : le noyau pilote l'écran par son overlay
    (`/dev/fb1` ou équivalent DRM) ; le nœud dessine chaque écran avec **Pillow** dans une image
    480 × 320 et la copie dans le framebuffer ; le toucher se lit par **evdev**. Un seul processus
    Python, aucune bibliothèque d'affichage, et c'est déjà la technique de l'ancien afficheur LCD
@@ -232,8 +232,8 @@ page scène, le coup-de-poing W1, l'arrivée de `didier_jeu` sur le vrai robot.
 | # | Question | Réponse |
 |---|---|---|
 | 1 | Un paquet au lieu de trois (décision 1) ? | **oui** |
-| 2 | Afficheur ? | **sur le Pi, sans interface graphique** ; il demande le plus robuste et le plus simple. Proposé : Pillow vers le framebuffer, toucher par evdev (décisions 3 et 4). **À confirmer.** |
-| 3 | Abandon du double de l'écran dans la page scène (décision 5) ? | expliqué ; défaut appliqué : **abandonné** |
+| 2 | Afficheur ? | **sur le Pi, sans interface graphique**, le plus simple et le plus robuste : Pillow vers le framebuffer, toucher par evdev (décisions 3 et 4) ; **validé** (« commence ») |
+| 3 | Abandon du double de l'écran dans la page scène (décision 5) ? | **abandonné** (« c'est ok ») |
 | 4 | STOP IMPRO réservé mais sans effet tant que l'impro est gelée ? | **oui** |
 | 5 | « Éteindre la télécommande » depuis l'écran ? | **oui, dans L4d** |
 | 6 | Un Twist nul en tête du STOP de la page scène (question du 28/11) ? | **non** : le STOP du gant suffit ; la page scène n'est pas modifiée (décision 12) |
