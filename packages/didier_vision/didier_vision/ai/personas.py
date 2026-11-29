@@ -211,6 +211,11 @@ CORPS_CONSIGNE = (" Annonce une intention ou raconte un résultat ; ne dis jamai
 CORPS_RELANCE = (" Ta réponse précédente n'était qu'une ligne GESTE : personne ne l'a entendue. "
                  "Réponds par une ou deux phrases à dire, sans aucune ligne GESTE ni JSON de geste.")
 
+# Geste tardif refusé (séance du 29/11) : Didier a déjà annoncé le mouvement à voix haute ; il
+# doit se reprendre, sans recommencer sa réplique.
+CORPS_REPRISE = (" Tu viens d'annoncer ce mouvement à voix haute, mais il n'a pas eu lieu. "
+                 "Reprends-toi en UNE phrase courte, sans répéter ce que tu as dit.")
+
 # « Ce qui t'entoure » (lot O1, 18/11, étude docs/etudes/etude-objets-vus-et-carte.md §6.6) :
 # la section du prompt écrite depuis le TABLEAU DES OBJETS (scene/objets). Elle REMPLACE les
 # deux listes du 15/11 (30 objets ≤ 1 200 car. + tours ≤ 600 car., relues à chaque réplique)

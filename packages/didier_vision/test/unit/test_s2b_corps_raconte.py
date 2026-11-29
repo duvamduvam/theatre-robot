@@ -700,3 +700,42 @@ def test_relance_unique_geste_seul_deux_fois_aller_voir_silence(caplog):
 def test_pas_de_relance_quand_l_appel_2_parle():
     dits, _, brain, _ = _tour_d([GESTE_BANC, "Je regarde le banc."])
     assert dits == ["Je regarde le banc."] and len(brain.appels) == 2
+
+
+# --- Geste tardif (séance du 29/11, main 201525cf) ------------------------------------
+# « Fais le tour de l'éléphant », « continue jusqu'à la grue », « regarde la pancarte » :
+# l'appel 1 parle D'ABORD (« je tente le coup », « je regarde tout de suite ! ») et écrit sa
+# ligne GESTE EN FIN de réplique. Elle était retirée de la parole et perdue : Didier promettait
+# et ne bougeait pas. Elle part désormais au corps APRÈS la parole.
+
+def test_seance_29_11_geste_en_fin_de_replique_part_apres_la_parole():
+    dits, publies, brain, _ = _tour_d(
+        None, brain=_Brain([["Bon, je tente le coup.\n", 'GESTE {"faire_le_tour": "elephant"}']]),
+        texte="Fais le tour de l'éléphant.")
+    assert dits == ["Bon, je tente le coup."]
+    assert [(p["cmd"], p["objet"]) for p in publies] == [("tour_de", "elephant")]
+    assert len(brain.appels) == 1, "accepté : l'intention est déjà dite, pas d'appel 2"
+
+
+def test_seance_29_11_geste_tardif_refuse_didier_se_reprend():
+    brain = _Brain([["Je regarde tout de suite !\n", 'GESTE {"marche": "pause"}\n'],
+                    ["Ah non, on m'a arrêté."]])
+    dits, publies, brain, _ = _tour_d(None, _jeu_refuse, brain=brain, texte="Regarde la pancarte.")
+    assert [p["cmd"] for p in publies] == ["pause"]
+    assert dits == ["Je regarde tout de suite !", "Ah non, on m'a arrêté."]
+    assert len(brain.appels) == 2
+    assert "il n'a pas eu lieu" in brain.appels[1][1], "la bouche sait que sa promesse a échoué"
+
+
+def test_seance_29_11_geste_tardif_une_seule_fois_et_jamais_en_plus_dun_geste_de_tete():
+    brain = _Brain([['GESTE {"aller_voir": "banc"}\n'],
+                    ["J'y vais.\n", 'GESTE {"aller_voir": "grue"}\n']])
+    _, publies, _, _ = _tour_d(None, brain=brain, texte="Va voir le banc.")
+    assert [p.get("objet") for p in publies] == ["banc"], "l'appel 2 ne renvoie jamais un geste"
+
+
+def test_seance_29_11_geste_tardif_illisible_rien_ne_part():
+    dits, publies, _, _ = _tour_d(
+        None, brain=_Brain([["J'avance.\n", 'GESTE {"avancer": 4']]), texte="Continue.")
+    assert dits == ["J'avance."]
+    assert publies == []

@@ -303,7 +303,7 @@ def separe_geste_du_flux(deltas):
     return None, _rejoue()
 
 
-def filtre_lignes_geste(deltas):
+def filtre_lignes_geste(deltas, sur_geste=None):
     """Flux de deltas -> le même flux, privé de toute ligne du protocole GESTE (cf.
     est_ligne_geste), où qu'elle soit. Posé sur le flux DIT de l'appel 1 (tour ordinaire) et
     sur celui de l'appel 2.
@@ -316,9 +316,23 @@ def filtre_lignes_geste(deltas):
 
     Coût en latence : seul un DÉBUT de ligne qui peut encore devenir « geste » est retenu (au
     plus « geste : » et des espaces) ; tout autre texte part aussitôt, delta par delta.
-    Fermer ce générateur ferme le flux amont (arrêt vocal : connexion HTTP libérée)."""
+    Fermer ce générateur ferme le flux amont (arrêt vocal : connexion HTTP libérée).
+
+    `sur_geste(params)` (facultatif) : appelé pour chaque ligne retirée LISIBLE (cf.
+    lire_ligne_geste), à la fin de cette ligne. Séance du 29/11 (main 201525cf) : « fais le
+    tour de l'éléphant », « je repars tout de suite » -> l'appel 1 parle D'ABORD et écrit sa
+    ligne GESTE EN FIN de réplique ; elle était retirée de la parole et perdue, Didier
+    promettait et ne bougeait pas. L'appelant la récupère ainsi (geste tardif)."""
     tete = ""            # début de la ligne courante, retenu le temps de trancher
     etat = "debut"       # "debut" (on tranche), "dit" (ligne à dire), "jette" (ligne GESTE)
+    jetee = ""           # texte de la ligne GESTE en cours de retrait (pour sur_geste)
+
+    def _rend(ligne):
+        if sur_geste is None:
+            return
+        params = lire_ligne_geste(ligne.strip())
+        if params is not None:
+            sur_geste(params)
     try:
         for delta in deltas:
             if not isinstance(delta, str):
@@ -331,11 +345,13 @@ def filtre_lignes_geste(deltas):
                 fin_de_ligne = morceau.endswith("\n")
                 if etat == "dit":
                     yield morceau
+                elif etat == "jette":
+                    jetee += morceau
                 elif etat == "debut":
                     tete += morceau
                     if _LIGNE_PROTOCOLE_TRANCHEE.match(tete):
                         logger.warning("Ligne GESTE retirée de la parole : %r", tete[:200])
-                        tete, etat = "", "jette"
+                        jetee, tete, etat = tete, "", "jette"
                     elif (not fin_de_ligne and (_LIGNE_PROTOCOLE_EN_COURS.match(tete)
                                                 or MARQUEUR_MOT.startswith(tete.lstrip().lower()))):
                         continue                   # « Ges », « GESTE : » : pas encore tranché
@@ -343,11 +359,17 @@ def filtre_lignes_geste(deltas):
                         yield tete
                         tete, etat = "", "dit"
                 if fin_de_ligne:
+                    if etat == "jette":
+                        _rend(jetee)
+                        jetee = ""
                     etat = "debut"
+        if etat == "jette" and jetee:
+            _rend(jetee)                           # ligne GESTE en toute fin de flux
         if tete and not est_ligne_geste(tete):
             yield tete                             # « Ges » en fin de flux : c'est du texte
         elif tete:
             logger.warning("Ligne GESTE retirée de la parole : %r", tete[:200])
+            _rend(tete)
     finally:
         close = getattr(deltas, "close", None)
         if close is not None:
