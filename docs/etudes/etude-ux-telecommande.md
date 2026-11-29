@@ -114,10 +114,13 @@ c'est sur la page scène ou dans les réglages.
 2. **Menu inerte homme-mort tenu** (décidé). L'écran bascule seul sur CONDUITE.
 3. **Une touche de jeu ne change jamais de sens.** Les deux seuls modes sont MANUEL et CONSOLE,
    et c'est un geste tenu qui les sépare, pas un écran.
-4. **Au plus 6 actions par écran.** L'écran de la télécommande est un **3,5"** (David, 29/11 ; sa
-   définition est à relever sur le Pi `c`). La première version de cette étude le prenait pour le
-   LCD SPI 2,4" (320 × 240) d'après une bibliothèque de l'ancien dépôt, `LCD_2inch4.py` : c'était
-   faux, et les maquettes de l'étape 1 sont à refaire aux vraies dimensions (étape 2). Avec 4
+4. **Au plus 6 actions par écran.** L'écran de la télécommande est un **LCD SPI 3,5" ILI9486,
+   480 × 320, tactile (stylet)** (David, 29/11). Cela fait environ 74 × 49 mm, calculés depuis la
+   diagonale, soit 6,5 px/mm. Une ligne de 40 px fait 6 mm, en caractères de 20 px (3 mm). La
+   première version supposait le LCD 2,4" (320 × 240) d'après la bibliothèque
+   `LCD_2inch4.py` de l'ancien dépôt : c'était faux. Les maquettes ont été refaites pixel pour
+   pixel le 29/11, avec une case « taille réelle ». Le tactile au stylet ne sert pas en jeu, car
+   le gant et les touches suffisent. Avec 4
    touches et une liste qui boucle, toute action est à 3 déplacements au plus.
 5. **Deux boutons pour deux sens opposés, jamais une bascule** quand un corps de 50 kg en dépend
    (STOP / GO ; c'est moi / regard libre).
@@ -151,7 +154,9 @@ diffèrent que par **ce que l'écran montre quand on ne conduit pas**.
 | Contre | la rue et l'impro passent au second plan, derrière « retour » ; aucun contrôle avant de jouer | 6 tuiles, pas une de plus : le reste est sur la page scène | lent et fait pour être lu : inutilisable en jeu ; invite à piloter des membres à la main devant le public |
 | À coder en plus du socle | une liste | une grille, un écran PRÊT | une liste, un écran d'édition, la prise de main par élément |
 
-Captures (Chromium sans fenêtre, état de départ de chaque option) :
+Captures (Chromium sans fenêtre, séance lancée, écran 480 × 320 pixel pour pixel ; refaites le
+29/11 avec les réponses de David : touche BUG, paire STOP / GO allumée, séance pas lancée au
+départ, arrêt jusqu'à GO après la conduite) :
 
 ![Option A — le fil](ux-telecommande/option-A.png)
 
@@ -219,6 +224,6 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. |
 | 7 | **Oui** : « séance pas lancée » est un état de la paire STOP / GO, et GO la lance. Plus de bouton Séance séparé. |
 
-Suite : étape 2. Il faut relever la définition du vrai écran, refaire les trois options à
-l'échelle 1:1 de ce 3,5", reposer la question 1, puis dessiner au pixel les écrans retenus (écran du
+Suite : les maquettes sont refaites à 480 × 320 (29/11), et la question 1 est reposée à David.
+Ensuite, puis dessiner au pixel les écrans retenus (écran du
 gant, états d'erreur). Vient ensuite la spec de L4.

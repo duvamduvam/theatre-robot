@@ -49,51 +49,52 @@
   .essais { margin: 0; padding-left: 18px; color: var(--texte-doux); font-size: .85rem; }
   .essais li { margin: 2px 0; }
 
-  /* ── L'écran : 320 × 240 px réels (LCD SPI 2,4"), montré à l'échelle 1,5 ────────────────────── */
-  .lcd-cadre { width: 492px; height: 372px; padding: 6px; background: #000; border-radius: 8px;
+  /* ── L'écran : LCD SPI 3,5" ILI9486, 480 × 320 px réels (≈ 74 × 49 mm calculés depuis la diagonale, 6,5 px/mm), pixel pour pixel ── */
+  .lcd-cadre { width: 492px; height: 332px; padding: 6px; background: #000; border-radius: 8px;
                border: 1px solid var(--bord-clair); overflow: hidden; }
-  .lcd { width: 320px; height: 240px; transform: scale(1.5); transform-origin: top left;
+  .lcd-cadre.reel { width: auto; height: auto; display: inline-block; }
+  .lcd { width: 480px; height: 320px; transform: scale(1); transform-origin: top left;
          background: #05070a; color: #f2f4f8; position: relative; overflow: hidden;
          font: 15px/1.2 system-ui, sans-serif; }
-  .lcd.mini { transform: scale(.75); }
-  .miroir { width: 240px; height: 180px; overflow: hidden; border: 1px solid var(--bord-clair); border-radius: 6px; background: #000; }
-  .e-tete { height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 6px;
-            background: #12161c; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+  .lcd.mini { transform: scale(.5); }
+  .miroir { width: 240px; height: 160px; overflow: hidden; border: 1px solid var(--bord-clair); border-radius: 6px; background: #000; }
+  .e-tete { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+            background: #12161c; font-size: 15px; font-weight: 700; letter-spacing: .03em; }
   .e-tete .mode { padding: 1px 6px; border-radius: 3px; background: #24406e; }
   .e-tete .mode.manuel { background: #7a4b00; }
   .e-tete .titre { color: #aab2c5; font-weight: 500; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .e-tete .lien { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+  .e-tete .lien { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
   .e-tete .lien.ko { background: var(--stop); }
-  .e-corps { position: absolute; left: 0; right: 0; top: 22px; bottom: 24px; padding: 4px 6px; }
-  .e-pied { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: flex; align-items: center;
-            padding: 0 6px; font-size: 12.5px; background: #12161c; color: #cfd5e3; white-space: nowrap; overflow: hidden; }
+  .e-corps { position: absolute; left: 0; right: 0; top: 30px; bottom: 32px; padding: 4px 8px; }
+  .e-pied { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; display: flex; align-items: center;
+            padding: 0 8px; font-size: 16px; background: #12161c; color: #cfd5e3; white-space: nowrap; overflow: hidden; }
   .e-pied.stop { background: var(--stop); color: #fff; font-weight: 700; }
   .e-pied.ko { background: #5a1410; color: #fff; font-weight: 700; }
-  .ligne { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 4px; font-size: 16px; }
+  .ligne { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 5px; font-size: 20px; }
   .ligne.cur { background: #f2f4f8; color: #05070a; font-weight: 700; }
-  .ligne .qui { width: 16px; text-align: center; color: #8fb4ff; font-weight: 700; }
+  .ligne .qui { width: 20px; text-align: center; color: #8fb4ff; font-weight: 700; }
   .ligne.cur .qui { color: #05070a; }
   .ligne .val { margin-left: auto; font-variant-numeric: tabular-nums; }
   .ligne.fait { color: #5d6577; }
-  .ligne.gros { height: 52px; font-size: 20px; }
-  .tuiles { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-auto-rows: 78px; gap: 4px; }
+  .ligne.gros { height: 60px; font-size: 25px; }
+  .tuiles { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-auto-rows: 106px; gap: 6px; }
   .tuile { border: 1px solid #3a4150; border-radius: 6px; display: flex; align-items: center; justify-content: center;
-           text-align: center; font-size: 15px; font-weight: 600; padding: 2px; cursor: pointer; }
+           text-align: center; font-size: 20px; font-weight: 600; padding: 4px; cursor: pointer; }
   .tuile.cur { background: #f2f4f8; color: #05070a; border-color: #f2f4f8; }
-  .sous-ligne { font-size: 12.5px; color: #aab2c5; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .prets { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 14.5px; padding-top: 2px; }
+  .sous-ligne { font-size: 16px; color: #aab2c5; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 19px; padding-top: 2px; }
   .prets span.ok::before { content: "✔ "; color: #49c97a; }
   .prets span.ko::before { content: "✘ "; color: #ff6a5e; }
   .prets span.na::before { content: "– "; color: #8a93a8; }
-  .bouton-ecran { margin-top: 8px; height: 44px; border-radius: 6px; background: #f2f4f8; color: #05070a;
-                  display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; }
+  .bouton-ecran { margin-top: 10px; height: 58px; border-radius: 6px; background: #f2f4f8; color: #05070a;
+                  display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; }
   .bouton-ecran.non { background: #2a2f3a; color: #8a93a8; }
   .conduite { text-align: center; padding-top: 10px; }
-  .conduite .axes { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.5; }
-  .conduite .hm { margin-top: 10px; font-size: 15px; font-weight: 700; color: #ffcf66; }
-  .voile { position: absolute; inset: 22px 0 0 0; background: #5a1410; color: #fff; display: flex; flex-direction: column;
-           align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; gap: 6px; }
-  .voile small { font-size: 13px; font-weight: 500; }
+  .conduite .axes { font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.5; }
+  .conduite .hm { margin-top: 12px; font-size: 18px; font-weight: 700; color: #ffcf66; }
+  .voile { position: absolute; inset: 30px 0 0 0; background: #5a1410; color: #fff; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; text-align: center; font-size: 28px; font-weight: 800; gap: 8px; }
+  .voile small { font-size: 17px; font-weight: 500; }
   .jauge { height: 12px; border: 1px solid #f2f4f8; border-radius: 3px; margin: 10px 30px; }
   .jauge i { display: block; height: 100%; background: #f2f4f8; }
 
@@ -113,6 +114,16 @@
   .b-stop { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #7a1b14; background: var(--stop); color: #fff;
             font-weight: 800; font-size: 1.2rem; cursor: pointer; }
   .b-go { width: 72px; height: 34px; border-radius: 8px; border: 2px solid var(--ok); background: none; color: var(--texte); font-weight: 700; cursor: pointer; }
+  /* Principe 11 : la paire STOP / GO EST le retour visuel. Le bouton en vigueur est allumé, l'autre éteint. */
+  .b-stop.eteint { background: #3a1512; border-color: #4a1d19; color: #a77; }
+  .b-go.allume, .grand-go.allume { background: var(--ok); color: #05140a; }
+  .grand { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .grand button { height: 84px; border-radius: 12px; font: inherit; font-size: 1.6rem; font-weight: 800; cursor: pointer;
+                  background: #1a1e25; color: #6b7385; border: 2px solid #2b313c; }
+  .grand .grand-stop.allume { background: var(--stop); border-color: var(--stop); color: #fff; }
+  .grand .grand-go.allume { border-color: var(--ok); }
+  .grand .grand-go.pas-lancee { border: 2px dashed var(--ok); color: var(--texte); }
+  .grand small { display: block; font-size: .75rem; font-weight: 500; }
   .b-hm { margin-top: 12px; width: 100%; height: 46px; border-radius: 10px; border: 2px solid var(--alerte); background: none;
           color: var(--texte); font-weight: 700; cursor: pointer; user-select: none; touch-action: none; }
   .b-hm.tenu { background: var(--alerte); color: #111; }
@@ -163,7 +174,8 @@
   <!-- Colonne 1 : ce que David a dans la main -->
   <section class="carte">
     <h2>Dans la main — boîtier USB (écran de l'hôte, 4 touches, manche, homme-mort)</h2>
-    <div class="lcd-cadre"><div class="lcd" id="lcd"></div></div>
+    <div class="lcd-cadre" id="lcd-cadre"><div class="lcd" id="lcd"></div></div>
+    <label class="coche"><input type="checkbox" id="reel"> taille réelle (≈ 74 × 49 mm, selon ton écran)</label>
     <div class="boitier">
       <div class="manche inerte" id="manche" title="Manche : n'agit que l'homme-mort tenu (flèches du clavier)"><i></i></div>
       <div>
@@ -181,18 +193,19 @@
         <button class="b-go" data-action="go">GO</button>
       </div>
     </div>
-    <p class="note">Clavier : ↑ ↓ Entrée Retour-arrière = les 4 touches · Espace tenu = homme-mort (les flèches conduisent alors) · S = STOP · G = GO · N = réplique suivante.</p>
+    <p class="note">Clavier : ↑ ↓ Entrée Retour-arrière = les 4 touches · Espace tenu = homme-mort (les flèches conduisent alors) · S = STOP · G = GO · N = réplique suivante · B = BUG.</p>
   </section>
 
   <!-- Colonne 2 : le gant et le monde simulé -->
   <div style="display:flex;flex-direction:column;gap:16px">
     <section class="carte">
-      <h2>Au gant — 4 touches fixes, sans écran à lire</h2>
+      <h2>Au gant — 4 touches fixes + BUG, sans écran à lire</h2>
       <div class="gant" id="gant">
         <button data-action="suivant">SUIVANT</button>
         <button data-action="stop_impro" id="g-impro">STOP IMPRO</button>
         <button data-action="moi" id="g-moi">C'EST MOI</button>
         <button data-action="libre">REGARD LIBRE</button>
+        <button data-action="bug" style="grid-column: span 4">★ BUG — marque l'instant au journal</button>
       </div>
       <p class="note">Le sens d'une touche du gant ne change jamais, quel que soit l'écran.</p>
       <h2 style="margin-top:14px">Petit écran du gant (trois lignes)</h2>
@@ -235,9 +248,11 @@
     </div>
     <div class="scene-corps" id="scene-corps"></div>
     <div class="scene-jeu">
-      <span class="note" style="margin:0">Panneau Jeu de la page scène (existant) :</span>
-      <button data-action="go" data-origine="web">GO</button>
-      <button class="stop" data-action="stop" data-origine="web">STOP</button>
+      <span class="note" style="margin:0">Panneau Jeu de la page scène : la paire STOP / GO dit l'état (principe 11).</span>
+    </div>
+    <div class="grand" id="grand">
+      <button class="grand-stop" data-action="stop" data-origine="web">STOP<small id="grand-stop-qui"></small></button>
+      <button class="grand-go" data-action="go" data-origine="web">GO<small id="grand-go-qui"></small></button>
     </div>
     <p class="note">Le miroir montre ce que David voit dans sa main. Une action cliquée ici entre par la même porte que la touche physique, marquée « web » ; elle ne peut jamais conduire.</p>
   </section>
@@ -281,7 +296,8 @@ const S = {
   verrou: false,        // STOP de David (verrou « console », spec S1 R3) : seul GO le lève
   impro: true,          // jeu/impro_state
   moi: false,           // désignation « c'est moi »
-  seance: true,
+  seance: false,        // Q7 (29/11) : « séance pas lancée » est un état de la paire STOP / GO ; GO la lance
+  cause: "",            // qui a posé l'arrêt, montré sous le bouton allumé
   fil: "eternel-short", iFil: 0,
   corps: { marche: "en_route", cause: "" },   // forme courte de corps/etat (spec S2)
   axes: { av: 0, rot: 0 },
@@ -303,10 +319,11 @@ const ouvrir = (id) => S.pile[S.option].push({ id, cur: 0 });
 const fermer = () => { const p = S.pile[S.option]; if (p.length > 1) p.pop(); };
 const racine = () => { S.pile[S.option].length = 1; };
 
-// Forme courte de l'état du corps : ce qui tient sur une ligne de 320 px.
+// Forme courte de l'état du corps : ce qui tient sur une ligne de 480 px.
 function corpsCourt() {
   if (!S.lien) return "état inconnu";
-  if (S.verrou) return "ARRÊTÉ par David";
+  if (!S.seance) return "arrêté : séance pas lancée";
+  if (S.verrou) return "arrêté : " + S.cause;
   if (S.hm) return "conduit à la main";
   const c = S.corps;
   if (c.marche === "arrete") return "arrêté : " + c.cause;
@@ -316,6 +333,7 @@ function corpsCourt() {
 // Phrase longue, telle que la page scène l'affiche déjà (« Corps : … », lot S2a).
 function phraseDuCorps() {
   if (!S.lien) return "Tu ne sais pas où en est ton corps.";
+  if (!S.seance) return "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande.";
   if (S.verrou) return "Tu es arrêté : David t'a arrêté à la console. Seul son bouton GO te relance.";
   if (S.corps.marche === "arrete") return "Tu es arrêté, attiré par « flaque » : c'est toi qui t'es arrêté. Tu repars dans 12 s si personne ne parle.";
   if (S.corps.marche === "geste") return "Tu es en plein geste : " + S.corps.cause + ".";
@@ -412,10 +430,11 @@ function action(nom, origine = "boitier") {
     // Règle non négociable (étude télécommande USB §4.4) : menu inerte tant que l'homme-mort est tenu.
     note = "INERTE : homme-mort tenu";
   } else if (nom === "stop") {
-    S.verrou = true; S.dernier = "■ STOP (" + origine + ")";
+    S.verrou = true; S.cause = "STOP " + origine + " " + heure(); S.dernier = "■ STOP (" + origine + ")";
   } else if (nom === "go") {
     if (!S.lien) note = "pas parti : liaison perdue";
-    else { S.verrou = false; S.corps = { marche: "en_route", cause: "" }; S.dernier = "▶ GO (" + origine + ")"; }
+    else { S.dernier = S.seance ? "▶ GO (" + origine + ")" : "▶ GO : séance lancée (" + origine + ")";
+           S.seance = true; S.verrou = false; S.cause = "GO " + origine + " " + heure(); S.corps = { marche: "en_route", cause: "" }; }
   } else if (nom === "suivant") {
     repliqueSuivante();
   } else if (nom === "stop_impro") {
@@ -424,6 +443,8 @@ function action(nom, origine = "boitier") {
     S.moi = true; S.dernier = "→ c'est moi";
   } else if (nom === "libre") {
     S.moi = false; S.dernier = "→ regard libre";
+  } else if (nom === "bug") {
+    S.dernier = "★ BUG marqué " + heure();   // Q3 (29/11) : une marque dans le journal de séance, rien d'autre
   } else if (menu) {
     naviguer(nom);
   }
@@ -461,18 +482,20 @@ function naviguer(nom) {
   if (nom === "retour") fermer();
 }
 
-// ───────────────────────── Afficheur 1 : l'écran 320 × 240 ─────────────────────────
+// ───────────────────────── Afficheur 1 : l'écran 480 × 320 ─────────────────────────
+const heure = () => new Date().toTimeString().slice(0, 8);
 function rendreEcran() {
   const tete = (titre) => `<div class="e-tete"><span class="mode ${S.hm ? "manuel" : ""}">${S.hm ? "MANUEL" : "CONSOLE"}</span>` +
     `<span class="titre">${titre}</span><span>${S.impro ? "impro" : "<s>impro</s>"}</span><span class="lien ${S.lien ? "" : "ko"}"></span></div>`;
   const pied = !S.lien ? `<div class="e-pied ko">LIAISON PERDUE — rien ne part</div>`
-    : S.verrou ? `<div class="e-pied stop">■ ARRÊTÉ par David — GO pour repartir</div>`
+    : !S.seance ? `<div class="e-pied stop">○ SÉANCE PAS LANCÉE — GO pour lancer</div>`
+    : S.verrou ? `<div class="e-pied stop">■ ARRÊTÉ (${S.cause}) — GO pour repartir</div>`
     : `<div class="e-pied">${dernierFrais() || "corps : " + corpsCourt()}</div>`;
 
   if (S.hm) {   // écran CONDUITE : s'affiche seul dès que l'homme-mort est tenu, dans les trois options
     return tete("conduite") + `<div class="e-corps conduite"><div class="axes">avance ${signe(S.axes.av)} %<br>rotation ${signe(S.axes.rot)} %</div>` +
       `<div class="hm">HOMME-MORT TENU · les touches du menu sont inertes</div>` +
-      (S.verrou ? `<div class="sous-ligne">STOP de David : Didier ne repartira pas seul</div>` : "") + `</div>` + pied;
+      `<div class="sous-ligne">en relâchant : Didier reste à l'arrêt jusqu'à GO</div>` + `</div>` + pied;
   }
   const e = ecran(), h = haut();
   let corps = "";
@@ -513,14 +536,14 @@ function afficher() {
   document.getElementById("lcd-miroir").innerHTML = html;
 
   const g = document.getElementById("ecran-gant");
-  g.className = "ecran-gant" + (!S.lien ? " ko" : S.verrou ? " stop" : "");
-  g.innerHTML = `<div class="l1">${!S.lien ? "LIAISON PERDUE" : S.verrou ? "■ ARRÊTÉ — GO" : S.hm ? "MANUEL" : "CONSOLE"}</div>` +
+  g.className = "ecran-gant" + (!S.lien ? " ko" : S.verrou || !S.seance ? " stop" : "");
+  g.innerHTML = `<div class="l1">${!S.lien ? "LIAISON PERDUE" : !S.seance ? "○ PAS LANCÉE — GO" : S.verrou ? "■ ARRÊTÉ — GO" : S.hm ? "MANUEL" : "CONSOLE"}</div>` +
     `<div>${corpsCourt()}</div><div class="l3">${dernierFrais() || "suivant : « " + (FILS[S.fil][S.iFil] || "—") + " »"}</div>`;
 
   document.getElementById("scene-badges").innerHTML =
     `<span class="badge ${S.hm ? "manuel" : ""}">${S.hm ? "MANUEL (homme-mort tenu)" : "CONSOLE"}</span>` +
     `<span class="badge ${S.lien ? "ok" : "stop"}">${S.lien ? "télécommande présente" : "télécommande muette"}</span>` +
-    (S.verrou ? `<span class="badge stop">STOP de David</span>` : "") +
+
     `<span class="badge">impro ${S.impro ? "ON" : "OFF"}</span><span class="badge">${S.moi ? "regard : David désigné" : "regard libre"}</span>`;
   document.getElementById("scene-corps").textContent = "Corps : " + phraseDuCorps();
   document.getElementById("journal").innerHTML = S.journal.map((j) =>
@@ -535,11 +558,23 @@ function afficher() {
   document.querySelectorAll("#touches .touche").forEach((t) => t.classList.toggle("inerte", S.hm));
   document.getElementById("g-impro").classList.toggle("actif", !S.impro);
   document.getElementById("g-moi").classList.toggle("actif", S.moi);
+  const enGo = S.seance && !S.verrou;
+  document.querySelector(".b-stop").classList.toggle("eteint", !(S.seance && S.verrou));
+  document.querySelector(".b-go").classList.toggle("allume", enGo);
+  document.querySelector(".grand-stop").classList.toggle("allume", !enGo && S.seance);
+  document.querySelector(".grand-go").classList.toggle("allume", enGo);
+  document.querySelector(".grand-go").classList.toggle("pas-lancee", !S.seance);
+  document.getElementById("grand-stop-qui").textContent = S.seance && S.verrou ? S.cause : "";
+  document.getElementById("grand-go-qui").textContent = !S.seance ? "séance pas lancée : GO la lance" : enGo ? S.cause : "";
   document.getElementById("m-lien").textContent = S.lien ? "Couper la liaison avec le robot" : "Rétablir la liaison";
 }
 
 // ───────────────────────── Branchements ─────────────────────────
-function tenir(oui) { S.hm = oui; if (!oui) S.axes = { av: 0, rot: 0 }; afficher(); }
+function tenir(oui) {
+  // Q6 (29/11) : après la conduite, Didier reste à l'arrêt jusqu'à GO (explicite, pas malin).
+  if (S.hm && !oui) { S.axes = { av: 0, rot: 0 }; S.verrou = true; S.cause = "fin de conduite " + heure(); }
+  S.hm = oui; afficher();
+}
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-action]");
   if (b) return action(b.dataset.action, b.dataset.origine || (b.closest("#gant") ? "gant" : "boitier"));
@@ -553,11 +588,19 @@ const hm = document.getElementById("hm"), garde = document.getElementById("hm-ga
 hm.addEventListener("pointerdown", () => tenir(true));
 ["pointerup", "pointerleave"].forEach((t) => hm.addEventListener(t, () => { if (!garde.checked) tenir(false); }));
 garde.addEventListener("change", () => tenir(garde.checked));
+document.getElementById("reel").addEventListener("change", (ev) => {
+  // 74 mm = largeur calculée depuis la diagonale 3,5" au format 3:2 (à mesurer sur l'écran) ; le navigateur suppose 96 ppp, donc approché.
+  const mm = document.createElement("div"); mm.style.width = "74mm"; document.body.append(mm);
+  const k = mm.offsetWidth / 480; mm.remove();
+  document.getElementById("lcd").style.transform = ev.target.checked ? `scale(${k})` : "";
+  const c = document.getElementById("lcd-cadre");
+  c.style.width = ev.target.checked ? 480 * k + 12 + "px" : ""; c.style.height = ev.target.checked ? 320 * k + 12 + "px" : "";
+});
 document.getElementById("raz").addEventListener("click", () => { S.appuis = 0; S.journal = []; afficher(); });
 document.getElementById("m-lien").addEventListener("click", () => { S.lien = !S.lien; if (!S.lien) S.dernier = ""; afficher(); });
 document.getElementById("m-lubie").addEventListener("click", () => { S.corps = { marche: "arrete", cause: "il regarde, repart 12 s" }; S.dernier = ""; afficher(); });
 
-const TOUCHES = { ArrowUp: "haut", ArrowDown: "bas", Enter: "ok", Backspace: "retour", s: "stop", g: "go", n: "suivant" };
+const TOUCHES = { ArrowUp: "haut", ArrowDown: "bas", Enter: "ok", Backspace: "retour", s: "stop", g: "go", n: "suivant", b: "bug" };
 document.addEventListener("keydown", (ev) => {
   if (ev.key === " ") { ev.preventDefault(); if (!ev.repeat) tenir(true); return; }
   if (S.hm && ev.key.startsWith("Arrow")) {       // homme-mort tenu : les flèches sont le manche
@@ -570,7 +613,7 @@ document.addEventListener("keydown", (ev) => {
     return afficher();
   }
   const nom = TOUCHES[ev.key];
-  if (nom) { ev.preventDefault(); action(nom, nom === "suivant" ? "gant" : "boitier"); }
+  if (nom) { ev.preventDefault(); action(nom, ["suivant", "bug"].includes(nom) ? "gant" : "boitier"); }
 });
 document.addEventListener("keyup", (ev) => { if (ev.key === " " && !garde.checked) tenir(false); });
 
@@ -578,8 +621,9 @@ document.addEventListener("keyup", (ev) => { if (ev.key === " " && !garde.checke
 const q = new URLSearchParams(location.search);
 if (ECRANS[q.get("option")]) S.option = q.get("option");
 if (q.get("option") === "B") ouvrir("jeu");
-if (q.get("etat") === "stop") { S.verrou = true; S.dernier = "■ STOP (boitier)"; }
-if (q.get("etat") === "conduite") { S.hm = true; S.axes = { av: 40, rot: -20 }; }
+if (q.get("etat") === "jeu" || q.get("etat") === "stop") { S.seance = true; S.cause = "GO boitier 20:31:05"; }
+if (q.get("etat") === "stop") { S.verrou = true; S.cause = "STOP boitier 20:32:40"; S.dernier = "■ STOP (boitier)"; }
+if (q.get("etat") === "conduite") { S.seance = true; S.hm = true; S.axes = { av: 40, rot: -20 }; }
 if (q.get("etat") === "coupe") S.lien = false;
 afficher();
 </script>
