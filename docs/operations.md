@@ -1405,7 +1405,16 @@ désactive. Fumée tuée sans ménage : `python3 machines/sim/coeurs_reserves.py
 Limite : les processus root hors conteneur ne sont pas déplacés.
 
 **Façons de la lancer**
-- **La minuterie** (toutes les 30 min : `python3 -u -m fumee --minuterie`, ci-dessus). Ne fait RIEN
+- **Fumée complète : au coucher de David, plus de minuterie (29/11).** Le 29/11, la minuterie a
+  lancé cinq fumées complètes de 65 min en journée, une après chaque fusion, et occupé la sim plus
+  de 5 h. David : « quand je me couche, je le dis ; il faudrait que le PC s'éteigne à la suite ».
+  `didier-fumee.timer` est donc **désactivé** (`systemctl --user disable --now didier-fumee.timer`,
+  réversible par `enable --now`). En journée, chaque lot rejoue seulement ses épreuves
+  (`--epreuves`, 10 à 20 min, décision du 25/11) ; la fusion reste gardée par la CI GitHub. Quand
+  David dit qu'il se couche, l'agent lui rend la ligne ci-dessous (« Fumée puis extinction »), que
+  David lance lui-même ; un agent ne la lance jamais. L'agent rappelle en fin de séance qu'une
+  fumée complète est due (code entré dans `main` depuis la dernière page verte).
+- **La minuterie** (désactivée le 29/11, ci-dessus ; décrite pour la réactiver) (toutes les 30 min : `python3 -u -m fumee --minuterie`). Ne fait RIEN
   si rien n'est dû ; dû = un commit touchant un **chemin TESTÉ** est entré dans `main` après le
   sha de la dernière page VERTE, OU 7 jours sans fumée verte. Chemins testés (règle du 10/11,
   liste gravée `CHEMINS_TESTES` en tête de `fumee_page.py`) : `packages/`, `data/`, `deploy/`,
@@ -1441,12 +1450,14 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
 - **À la main** : `python3 -m fumee` (options ci-dessus), même si pas due. Le RTF reste juge (rouge si
   < 0,8). Si une autre fumée tient le verrou, elle attend son tour (file, 6 h au plus) puis **refuse en
   le disant** (code 2).
-- **Fumée puis extinction du PC — pour David seul**, en allant se coucher, dans son terminal :
-  `cd machines/sim && python3 -m fumee --tout; systemctl poweroff` (`;` et non `&&` : le PC s'éteint
-  même sur une fumée rouge ; la page est commitée avant). **Jamais depuis un agent** : le 07/11 à
-  21:07 un essai « à blanc » a éteint le PC de David. `fumee.sh --et-dodo` a disparu en F3 (29/11) ;
-  le programme n'éteint jamais le PC. Pour tester une extinction : un faux `systemctl` en tête du
-  PATH, jamais le vrai.
+- **Fumée puis extinction du PC (`dodo`)**, en allant se coucher. David tape `dodo` (fonction de son
+  `~/.bashrc`, 29/11), ou l'écrit à l'agent, qui la lance détachée (`systemd-run --user`) : c'est le
+  **seul** cas où un agent éteint le poste, et seulement sur demande écrite de David (règle du 29/11,
+  `CLAUDE.md` ; le 07/11 à 21:07, un essai « à blanc » avait éteint le PC). Ce que fait `dodo` :
+  `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q --detach origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
+  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant). Le
+  programme de fumée lui-même n'éteint jamais le PC. Pour tester une extinction : un faux
+  `systemctl` en tête du PATH, jamais le vrai.
 
 **Lire une page** : `docs/fumee/index.html` (la plus récente en tête) → `AAAA-MM-JJ.html` : sha
 testé (`-dirty` = l'arbre de David n'était pas propre, ce qui a été testé n'est pas un commit),
