@@ -127,6 +127,11 @@ c'est sur la page scène ou dans les réglages.
 9. **Les libellés viennent du robot** (catalogue reçu), jamais d'une table en dur : un libellé qui
    contredit sa commande (§2.2) devient impossible à écrire, et un test le grave.
 10. **La télécommande n'édite rien** (décidé) et se règle hors jeu.
+11. **Le retour visuel principal, ce sont les deux gros boutons STOP et GO eux-mêmes** (David, séance
+    du 29/11) : celui qui est en vigueur est allumé plein, l'autre éteint, et l'état « séance pas
+    lancée » se lit au même endroit, pas sur un troisième bouton à part. Vécu le 29/11 : trois
+    « stops » signalés n'en étaient pas ; la séance n'avait jamais été lancée, et rien ne le
+    montrait là où David regardait. Sous le bouton allumé : qui l'a posé et quand.
 
 ## 4. Trois architectures d'interaction
 
@@ -172,7 +177,9 @@ Le panneau « Télécommande » de la maquette montre trois choses, déjà prév
   `cmd_vel_web`, priorité 50, jamais par ce panneau) ;
 - **le journal des actions** reçues par le cœur, avec leur origine et les refus.
 
-Le STOP et le GO de la page scène et ceux du boîtier posent et lèvent le **même** verrou. La page
+Le STOP et le GO de la page scène et ceux du boîtier posent et lèvent le **même** verrou, et
+s'affichent de la même façon (principe 11) : sur la page scène, ce sont les deux gros boutons qui
+disent l'état, pas un texte ailleurs. La page
 scène garde ce que la télécommande abandonne (membres, visage, édition).
 
 ## 6. Hors de cette étape
@@ -197,5 +204,7 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | 5 | Où est l'écran pendant le jeu, et l'écran PRÊT doit-il bloquer ? | écran **consulté, pas lu** (poignet ou ceinture) ; PRÊT bloque seulement si le robot ne répond pas | onglet B : couper la liaison, puis ↩ jusqu'à PRÊT |
 | 6 | Quand tu relâches l'homme-mort après avoir conduit, Didier reprend-il son jeu tout seul ? | **non** : il reste à l'arrêt jusqu'à GO (explicite, pas malin) — la maquette montre la version la plus simple, où il reprend | tenir l'homme-mort, conduire aux flèches, relâcher |
 
-Suite, une fois ces six réponses données : étape 2 (les écrans retenus dessinés au pixel, écran du
+| 7 | « Séance pas lancée » : un état de la paire STOP / GO (GO lance la séance si elle ne l'est pas), ou un bouton Séance à part comme aujourd'hui ? | **un état de la paire** : GO éteint et marqué « séance pas lancée », un appui sur GO la lance ; plus de bouton Séance séparé | page scène de la maquette : partir séance pas lancée, appuyer GO |
+
+Suite, une fois ces sept réponses données : étape 2 (les écrans retenus dessinés au pixel, écran du
 gant, états d'erreur), puis la spec de L4.
