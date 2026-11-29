@@ -2006,6 +2006,28 @@ class ConversationEngine:
         return self._note_appel_2(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
             self._brain_deltas(text, _joint_direction(direction, consigne), suite_du_tour=True))))
 
+    def _dire_flux(self, deltas, emotion_params, timing_marks: dict, mute: bool,
+                   spontaneous: bool):
+        """Lit et dit un flux de deltas (appel 2, sa relance, reprise d'un geste tardif) :
+        parseur, puis chaque événement par _handle_event ; un arrêt vocal coupe et ferme le
+        flux. -> les params d'émotion. Une seule boucle pour les trois chemins."""
+        parser = StreamPerformanceParser()
+        for delta in deltas:
+            for event in parser.feed(delta):
+                if self._reply_interrupted():
+                    break
+                emotion_params = self._handle_event(event, emotion_params, timing_marks, mute,
+                                                    spontaneous)
+            if self._reply_interrupted():
+                self._close_stream(deltas)
+                return emotion_params
+        for event in parser.flush():
+            if self._reply_interrupted():
+                break
+            emotion_params = self._handle_event(event, emotion_params, timing_marks, mute,
+                                                spontaneous)
+        return emotion_params
+
     def _retiens_geste_tardif(self, params) -> None:
         """Ligne GESTE lisible trouvée PLUS BAS dans la réplique d'un tour ordinaire (cf.
         geste_dabord.filtre_lignes_geste, `sur_geste`). Seule la première compte."""
@@ -2045,25 +2067,10 @@ class ConversationEngine:
         if effet in ("accepted", geste_dabord.DEJA_FACE) or self._reply_interrupted():
             return emotion_params
         etat = self._stage.corps_phrase(time.monotonic()) if self._stage is not None else None
-        consigne = (geste_dabord.consigne_appel_2(reponse, etat) + CORPS_REPRISE)
-        parser = StreamPerformanceParser()
-        deltas = geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
-            self._brain_deltas(text, _joint_direction(direction, consigne), suite_du_tour=True)))
-        for delta in deltas:
-            for event in parser.feed(delta):
-                if self._reply_interrupted():
-                    break
-                emotion_params = self._handle_event(event, emotion_params, timing_marks, mute,
-                                                    spontaneous)
-            if self._reply_interrupted():
-                self._close_stream(deltas)
-                return emotion_params
-        for event in parser.flush():
-            if self._reply_interrupted():
-                break
-            emotion_params = self._handle_event(event, emotion_params, timing_marks, mute,
-                                                spontaneous)
-        return emotion_params
+        consigne = geste_dabord.consigne_appel_2(reponse, etat) + CORPS_REPRISE
+        return self._dire_flux(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
+            self._brain_deltas(text, _joint_direction(direction, consigne), suite_du_tour=True))),
+            emotion_params, timing_marks, mute, spontaneous)
 
     def _note_appel_2(self, deltas):
         """Flux DIT de l'appel 2 -> le même ; son texte est noté pour l'historique."""
@@ -2100,22 +2107,12 @@ class ConversationEngine:
             self._relance_appel_2 = None
             logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible — relance unique.")
             self._texte_appel_2 = []
-            parser = StreamPerformanceParser()
-            deltas = self._note_appel_2(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
-                self._brain_deltas(text, direction, suite_du_tour=True))))
-            for delta in deltas:
-                for event in parser.feed(delta):
-                    if self._reply_interrupted():
-                        break
-                    emotion_params = self._handle_event(
-                        event, emotion_params, timing_marks, mute, spontaneous)
-                if self._reply_interrupted():
-                    self._close_stream(deltas)
-                    return emotion_params
-            for event in parser.flush():
-                if self._reply_interrupted():
-                    return emotion_params
-                emotion_params = self._handle_event(event, emotion_params, timing_marks, mute, spontaneous)
+            emotion_params = self._dire_flux(
+                self._note_appel_2(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
+                    self._brain_deltas(text, direction, suite_du_tour=True)))),
+                emotion_params, timing_marks, mute, spontaneous)
+            if self._reply_interrupted():
+                return emotion_params
         if timing_marks["first_sentence_at"] is not None:
             self._range_appel_2("".join(self._texte_appel_2))
             return emotion_params
