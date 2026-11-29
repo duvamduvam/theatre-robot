@@ -1,56 +1,63 @@
-# theatre-robot — mono-dépôt du système Didier (CLAUDE.md unique)
+# theatre-robot — mono-dépôt du système Didier
 
-Depuis L1e-4e (11/11), `legacy/` ne garde que des README d'archive et deux `CLAUDE.md` qui
-restent la référence : `legacy/dadou_robot_ros/CLAUDE.md` (règles de sécurité roues, commandes
-sim, priorités) et `legacy/dadou_vision_ros/CLAUDE.md` ; la télécommande vit encore entière dans
-`legacy/dadou_control_ros/` (lot L4).
-Ce fichier-ci grossira à mesure que `legacy/` se vide ; il ne doit jamais dupliquer ce que
-`README.md` (la carte) et `docs/` disent.
+Seul fichier de règles du dépôt. On n'y met que des règles et des commandes, chacune une seule
+fois ; la carte est `README.md`, l'état et l'ordre de travail `docs/chantiers.md`, l'historique
+`docs/` et git. Le revoir se fait d'un bloc, avec arbitrage, jamais par ajouts successifs.
 
-## Règles qui valent dès maintenant pour TOUT le dépôt
+## Étoile du nord : fiabilité et cohérence
 
-- Sécurité roues : celles de `legacy/dadou_robot_ros/CLAUDE.md`, sans exception.
-- Toute proposition de déplacement dit ce qu'elle SUPPRIME ; la sim doit marcher en fin de lot.
-- Noms de packages : `didier_*` / `<appareil>_*` / `theatre_*` ; noms de topics **relatifs**
-  (namespace par robot), jamais absolus.
-- Documentation dans le même lot que le code ; état des chantiers dans `docs/chantiers.md`.
-- Dépôt public : aucun secret, jamais (les secrets vivent hors git, voir l'étude architecture).
-- Mission salariée : ni employeur, ni client, ni poste ou réseau de travail dans ce dépôt (règle du CLAUDE.md global, section « Confidentialité de la mission salariée »).
-- Jamais d'extinction du poste depuis un agent : ni `fumee.sh --et-dodo`, ni `systemctl
-  poweroff/reboot/suspend` (vécu le 07/11 : le PC de David éteint par un essai « à blanc »). Une
-  extinction ne se teste qu'avec un FAUX `systemctl` en tête du PATH.
+- **Confronter chaque demande au plan** (`docs/chantiers.md`) avant tout code : « conforme » ou
+  « rangé dans <lot> ». Seul un bloquant de fiabilité du lot en cours passe devant. Une tâche
+  héritée d'une spec est revue : sert-elle encore, un lot suivant la refait-il ?
+- **La plus petite correction, au bon endroit, rien « au cas où ».** Architecture : le régisseur
+  décide, la bouche raconte, le sélecteur est seul décideur du corps, la vision publie des
+  perceptions et ne commande jamais les moteurs ; les paquets se parlent par `theatre_contrats` /
+  `theatre_interfaces`. Toute PR a une section « Cohérence » : où ça se place, ce qui est
+  supprimé, les fichiers de plus de 1 000 lignes touchés.
+- **Jamais de code pour rattraper un écart du LLM** : meilleure interface (appel d'outil plutôt
+  qu'un texte à parser), information manquante, consigne fausse retirée, ou meilleur modèle.
+- **Vue d'architecture vérifiée en CI** : `tests/architecture/architecture.toml` (cliquet de
+  taille, dépendances permises). Le modifier se justifie dans la PR.
+- **Revue d'architecture entière** (Fable, adverse) toutes les 5 PR fusionnées et avant L5 :
+  `docs/revues/`.
+- Une vérification exécute le même code que la prod. Toutes les suites passent avant de pousser.
 
-## Choix du modèle
+## Sécurité roues (non négociable : des incidents ont déjà eu lieu)
 
-Règle générale dans le CLAUDE.md global (signal en une ligne Opus ↔ Fable). Ici, en plus :
-roues, arrêt d'urgence et carte Sécurité = Opus minimum, jamais Sonnet/Haiku ; leur conception
-ou une relecture adverse avant le terrain = Fable.
+- Toute fonction de mouvement traite son cas d'arrêt (deadman, e-stop, perte de liaison).
+- Tout changement du chemin roues : sim d'abord, puis protocole caméra sur le vrai robot (roues
+  hors sol, `machines/robot/scripts/validate-cmdvel-protocol.sh`) avant tout usage au sol.
+- `ROS_DOMAIN_ID` 42 = vrai robot, 43 = sim : une commande de test n'atteint jamais le vrai
+  Didier. Jamais de publication sur les topics de mouvement du robot depuis un agent.
+- Instantané commité avant tout refactoring.
+- Roues, arrêt d'urgence, carte Sécurité : Opus minimum ; conception ou relecture avant le
+  terrain : Fable (le choix de modèle général est dans le CLAUDE.md global).
+- Câblage LED du visage gravé dans `didier_core/visual/image_mapping.py` et ses tests : ne jamais
+  les « corriger » sans repasser les mires (`docs/operations.md`).
 
-## Comment travailler ici (depuis le 02/11)
+## Confidentialité et poste
 
-- Ouvrir **ce dossier** (`theatre-robot/`) dans IAction / Claude Code — plus jamais les anciens
-  `dadou_*_ros`, qui sont des archives (bandeau en tête de leur README).
-- Le cœur du robot est `packages/didier_core` depuis L1e-3c (08/11) ; données dans `data/` (`DIDIER_DATA_DIR`),
-  conf des machines dans `machines/`. Venvs (L1e-4e) : `.venv` à la racine (cœur, contrats, jeu, corps sûr,
-  lib, télécommande) et `packages/didier_vision/.venv`. Tests du cœur :
-  `cd packages/didier_core && ../../.venv/bin/python -m pytest -q -o addopts=` (les huit suites, `didier_perception` (O0) et `didier_corps_sur` (A0-3) comprises :
-  `docs/operations.md`, CI `.github/workflows/tests.yml`) ;
-  sim : `machines/sim/docker-compose.yml` (L2b, 16/11 : 4 conteneurs `didier-sim-monde|robot|vision|telecommande`,
-  épreuves dans `didier-sim-monde` ; séance complète : `machines/sim/seance-chantiers.sh`, `--stop`). Vision = `packages/didier_vision` depuis L1e-3d
-  (08/11 ; `DIDIER_VISION_DATA_DIR` ; tests : `cd packages/didier_vision &&
-  .venv/bin/python -m pytest -q -o addopts=`).
-  Télécommande : encore sous `legacy/`.
-- Déploiement Ansible : `deploy/` depuis L1e-4a (08/11) ; il rsync `packages/`, `data/` (robot) et
-  `machines/<machine>/` ; de `legacy/` seulement les projets pas encore déménagés (télécommande, gants).
-  Depuis L1e-1 (06/11) : les packages ROS viennent de `packages/`, copiés par LISTE EXPLICITE
-  par machine (`packages:` dans `machines/<machine>/machine.yml` depuis L1e-4c — `deploy/hosts` = inventaire + `machine:` seulement ; défaut `packages_default`) — un
-  package absent de la liste n'arrive jamais sur le Pi.
-  Depuis L1e-3a (07/11) : la lib `dadou_utils_ros` est un package de `packages/` (dans
-  `packages_default` ET la liste de l'hôte robot) ; `chemins_retires_lib` efface sur les Pi les
-  anciennes copies embarquées (src/, build/, install/ de robot, vision, controller).
-- Déployer un Pi (depuis le 07/11, « Ansible nickel ») : `cd deploy &&
-  ansible-playbook -i hosts deploy-pios.yml -e target_group=robot|vision` — UNE commande, aucun
-  geste avant/après (utilisateur, clé, IP dans `hosts`), puis `./ecart-pi.sh <groupe>` (vert = 0).
-  Secrets : `~/.config/didier/` du PC, posés par le rôle `secrets` — jamais dans le dépôt ni un log.
-  Écarts et reste à faire : `docs/ansible-ecarts.md`.
-- Skill `/diag` : `.claude/skills/diag` (incidents dans `docs/incidents/`).
+- Dépôt public : aucun secret, jamais (secrets dans `~/.config/didier/` du PC, posés par Ansible).
+- Mission salariée : voir le CLAUDE.md global, il s'applique ici sans exception.
+- Jamais d'extinction du poste depuis un agent (ni `fumee.sh --et-dodo`, ni `systemctl
+  poweroff/reboot/suspend`) ; un test d'extinction se fait avec un faux `systemctl` dans le PATH.
+
+## Conventions
+
+- Paquets `didier_*` / `<appareil>_*` / `theatre_*` ; topics **relatifs** (namespace par robot).
+- Documentation dans le même lot que le code ; la sim marche en fin de lot.
+- Commenter le pourquoi (contraintes, pièges), pas la paraphrase ; commits détaillés.
+
+## Commandes
+
+- Tests : `cd packages/<paquet> && ../../.venv/bin/python -m pytest -q -o addopts=` ; vision :
+  `cd packages/didier_vision && .venv/bin/python -m pytest -q -o addopts=` ; architecture :
+  `tests/architecture`. Suites de la CI : `.github/workflows/tests.yml`.
+- Sim (5 conteneurs) : `machines/sim/docker-compose.yml` ; séance : `machines/sim/seance-chantiers.sh`
+  (`--stop`) ; fumée : `cd machines/sim && python3 -m fumee` (`docs/operations.md`). La CLI ros2
+  ne suit pas le namespace : préfixer `/didier/…`, `ros2 run … --ros-args -r __ns:=/didier`.
+- Déployer un Pi : `cd deploy && ansible-playbook -i hosts deploy-pios.yml -e
+  target_group=robot|vision`, puis `./ecart-pi.sh <groupe>` (vert = 0). Écarts :
+  `docs/ansible-ecarts.md`.
+- Panne du robot : skill `/diag` (`.claude/skills/diag`, incidents dans `docs/incidents/`).
+- Télécommande : encore sous `legacy/dadou_control_ros/` jusqu'au lot L4.

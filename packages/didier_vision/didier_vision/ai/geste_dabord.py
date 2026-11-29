@@ -110,7 +110,7 @@ REFUS_PHRASES = {
     "arrete": "tu es arrêté par David, et seul son GO à la console te relance",
     "arret_de_david": "tu es arrêté par David, et seul son GO à la console te relance",
     "corps_sur": "ta sécurité te retient : tu ne peux pas avancer là",
-    "hors_seance": "la séance n'est pas lancée : tu ne peux pas bouger",
+    "hors_seance": "la séance n'est pas lancée : tu ne pars pas de toi-même",
     "sans_superviseur": "personne ne te surveille : tu ne peux pas bouger",
     "pas_ici": "cet objet n'est pas ici",
     "hors_atteinte": "cet objet est trop loin pour un seul geste",

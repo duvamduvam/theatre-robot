@@ -49,8 +49,8 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
      "Tu ne peux pas bouger : ton corps est verrouillé par sécurité. Il faut le réarmer avant tout."),
     (faits(corps_sur=ce.CorpsSur("ARME", "ARRET")), "empeche", "corps_sur_zone", "personne",
      "Tu ne peux pas avancer : ta sécurité te retient. Tu repars dès qu'elle te laisse."),
-    (faits(en_seance=False, route_state="off"), "empeche", "seance_non_lancee", "david_console",
-     "Tu ne peux pas bouger : la séance n'est pas lancée. David peut la démarrer sur la page."),
+    (faits(en_seance=False, route_state="off"), "arrete", "seance_non_lancee", "david_console",
+     "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande."),
     (faits(), "en_route", "aucune", None, "Tu roules sur ta route."),
 ], ids=lambda v: v if isinstance(v, str) and v in ce.CAUSES else None)
 def test_1_une_phrase_gravee_par_cause(f, marche, cause, qui, phrase):

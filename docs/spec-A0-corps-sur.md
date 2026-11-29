@@ -446,7 +446,7 @@ publiée à 5 Hz.
 | `packages/didier_web/` (A0-5) | page scène : état du corps sûr et bouton « réarmer » |
 | docs | `README.md`, `docs/operations.md`, `docs/interfaces.md`, `docs/chantiers.md`, `packages/README.md`, `hardware/overview.md` (§2), `legacy/dadou_robot_ros/CLAUDE.md` (chaîne cmd_vel) |
 
-Règles de sécurité roues (`legacy/dadou_robot_ros/CLAUDE.md`) appliquées sans exception :
+Règles de sécurité roues (`CLAUDE.md` de la racine) appliquées sans exception :
 instantané commité avant A0-4 ; sim d'abord ; domaine 43 pour tout essai ; protocole caméra
 avant tout usage au sol ; aucun déploiement sur le robot aux roues câblées avant la relecture
 adverse (A0-8).

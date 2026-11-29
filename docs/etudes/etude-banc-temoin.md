@@ -171,7 +171,7 @@ ouvert.
 3. **Jamais de moteur sur le banc.** Ni driver SmartDrive, ni L298N. Le banc teste la commande, pas
    la puissance. C'est ce qui le rend sûr.
 4. **Le banc ne valide pas la sécurité au sol.** Les verrous roues de
-   `legacy/dadou_robot_ros/CLAUDE.md` restent entiers.
+   `CLAUDE.md` (racine) restent entiers.
 
 ---
 

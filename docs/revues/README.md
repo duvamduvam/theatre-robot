@@ -1,0 +1,26 @@
+# Revues d'architecture
+
+Décision de David du 29/11 : une relecture adverse (Fable) de l'architecture **entière** toutes
+les 5 PR fusionnées, et avant le lot L5 (ménage). Maintenabilité et cohérence d'abord : chaque
+dette trouvée est classée et rangée dans un lot de `docs/chantiers.md`.
+
+Après la migration (L5) : analyse adverse externe par un modèle d'OpenAI (« Sol », demande de
+David du 29/11), en plus de la revue Fable.
+
+Vue vérifiée en continu (CI) : `tests/architecture/architecture.toml` — cliquet de taille et
+dépendances entre paquets.
+
+| Revue | Date | PR fusionnées depuis la précédente |
+|---|---|---|
+| — (aucune encore) | — | compteur démarré le 29/11 après #78 : #80 = 1 |
+
+Dettes déjà connues le 29/11 (à confirmer par la 1re revue) :
+- `didier_vision/ai/conversation.py` (2 498 lignes), `nodes/chat_node.py` (1 588),
+  `didier_jeu/selecteur.py` (1 502), `didier_rehearsal/director.py` (1 309),
+  `didier_web/web_bridge_node.py` (1 240), `didier_rehearsal/director_node.py` (1 129) ;
+- contrats `chat_move` / POI dans `didier_rehearsal.contracts` au lieu de `theatre_contrats`
+  (d'où `didier_jeu` -> `didier_rehearsal`) ; journal de diagnostic importé de `didier_core`
+  par le jeu et le régisseur ; `didier_rehearsal` -> `didier_corps_sur`.
+- protocole texte `GESTE` (lot S2b) et ses rattrapages de l'écart du LLM : `filtre_lignes_geste`,
+  barrière par phrase, relance de l'appel 2, repli « Je regarde… », geste tardif (#78) — à
+  remplacer par l'appel d'outil du LLM (proposé pour S4), qui les supprime.

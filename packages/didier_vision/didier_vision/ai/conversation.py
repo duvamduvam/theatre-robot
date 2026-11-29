@@ -1952,6 +1952,11 @@ class ConversationEngine:
                 return self._brain.stream_reply(text, **kwargs)
             return self._brain.stream_reply(text, direction=direction, **kwargs)
         now = time.monotonic()
+        corps = self._stage.corps_phrase(now)
+        if corps and not suite_du_tour:
+            # Spec S2 §4 : l'état du corps à CHAQUE réplique, pas seulement à l'appel 2 (dont la
+            # consigne le porte déjà). Séance du 29/11 : sans lui, Didier inventait ses gestes.
+            kwargs["corps"] = corps
         return self._brain.stream_reply(
             text, extra_system=self._stage.instruction(now),
             situation=self._stage.situation(now), direction=direction, **kwargs)

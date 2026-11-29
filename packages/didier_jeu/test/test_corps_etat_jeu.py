@@ -170,8 +170,8 @@ def test_hors_seance_a_l_arret():
     out = jouer_corps(fabriquer(pools={}), 0.0, 0.0, [(0.0, attente)])
     e = corps(out)[0][1]
     assert (e["marche"], e["cause"], e["qui_relance"], e["phrase"]) == (
-        "empeche", "seance_non_lancee", "david_console",
-        "Tu ne peux pas bouger : la séance n'est pas lancée. David peut la démarrer sur la page.")
+        "arrete", "seance_non_lancee", "david_console",
+        "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande.")
 
 
 def test_ici_sur_un_objet_et_un_autre_derriere():

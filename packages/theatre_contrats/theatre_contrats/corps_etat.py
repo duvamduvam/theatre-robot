@@ -210,7 +210,7 @@ def etablir(f: Faits) -> EtatCorps:
     elif f.route_state == "on" and not f.arret_vocal:
         marche, cause, qui = EN_ROUTE, AUCUNE, None
     elif not f.en_seance:
-        marche, cause, qui = EMPECHE, SEANCE_NON_LANCEE, QUI_DAVID_CONSOLE
+        marche, cause, qui = ARRETE, SEANCE_NON_LANCEE, QUI_DAVID_CONSOLE
     else:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
     phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible)
@@ -253,8 +253,10 @@ PHRASES_CAUSE = {
     CORPS_SUR_VERROU: ("Tu ne peux pas bouger : ton corps est verrouillé par sécurité.",
                        "Il faut le réarmer avant tout."),
     CORPS_SUR_ZONE: ("Tu ne peux pas avancer : ta sécurité te retient.", "Tu repars dès qu'elle te laisse."),
-    SEANCE_NON_LANCEE: ("Tu ne peux pas bouger : la séance n'est pas lancée.",
-                        "David peut la démarrer sur la page."),
+    # Séance du 29/11 : « tu ne peux pas bouger » était FAUX — hors séance, le sélecteur accepte
+    # les ordres de David (aller voir, tour, go) ; il ne prend seulement aucune initiative (R2).
+    SEANCE_NON_LANCEE: ("Tu es arrêté : la séance n'est pas lancée.",
+                        "Tu ne bouges que si David te le demande."),
 }
 PHRASE_EN_ROUTE = "Tu roules sur ta route."
 PHRASE_GESTE = "Tu es en plein geste : {geste}."

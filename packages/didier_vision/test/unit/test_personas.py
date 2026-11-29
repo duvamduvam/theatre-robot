@@ -159,9 +159,11 @@ def test_mouvement_apprend_la_cle_aller_voir():
     # et l'objet absent joué en personnage.
     assert '"aller_voir": "<nom exact d\'un objet que tu vois ou qui est autour de toi>"' in template
     assert "il y va, se tourne face à lui et s'arrête" in template
-    # Lot O1 : un objet pas ici est DIT (et où il est), jamais visé.
-    assert ("Un objet qui n'est pas autour de toi (plus loin, ou que tu ne connais pas) : tu ne le trouves "
-            "pas ici, dis-le en personnage (et où il est, si tu le sais), sans la clé.") in template
+    # Séance du 29/11 : la bouche ne refuse plus d'elle-même un objet loin ou inconnu (lot O1 :
+    # « dit, jamais visé ») — depuis S2b elle demande, et la garde du tableau
+    # (objets.garde_geste) refuse avec la vraie raison, que l'appel 2 joue en personnage.
+    assert "Un objet loin ou inconnu : demande-le quand même, ton corps te dira s'il le trouve." in template
+    assert "sans la clé" not in template
     assert "de la liste" not in template
     # Les limites restantes du corps sont toujours dites (réduites au lot M2,
     # spec §7.2 : tourner, demi-tour et avancer sont des gestes du corps)…
@@ -301,8 +303,10 @@ def test_mouvement_apprend_la_cle_faire_le_tour():
     assert ('- "faire_le_tour": "<nom exact d\'un objet dont tu peux faire le tour>" '
             '(+ "sens": "gauche" ou "droite" si on te le précise) : faire le tour complet de cet '
             'objet puis t\'arrêter face à lui') in template
-    assert ("Un objet dont on ne te dit pas que tu peux faire le tour : tu ne peux pas (eau, mur ou "
-            "obstacle tout près), dis-le en personnage, sans la clé.") in template
+    # Séance du 29/11 (« impossible, trop collé aux obstacles », sans rien demander) : c'est le
+    # corps qui dit s'il y a la place (garde du tableau, raison no_tour).
+    assert ("Ne décide jamais toi-même que c'est impossible : demande-le, ton corps te dira s'il y a "
+            "la place.") in template
     assert ("- Quand on te dit qu'un geste n'a PAS eu lieu, tu n'as pas bougé : dis-le en personnage, "
             "ne prétends jamais l'avoir fait.") in template
     assert '« fais le tour des poubelles » -> GESTE {"faire_le_tour": "poubelle_tri"}' in template

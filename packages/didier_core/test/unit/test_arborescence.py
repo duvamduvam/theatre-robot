@@ -1038,9 +1038,11 @@ def test_la_doc_est_a_la_racine_et_a_quitte_legacy():
               "hardware/overview.md", "etudes/etude-standards-robotique.md"):
         assert (docs / f).is_file(), f
     assert not (ROBOT / "docs").exists()
-    # Le CLAUDE.md du robot (règles de sécurité roues) reste la référence tant que le CLAUDE.md
-    # racine y renvoie.
-    assert (ROBOT / "CLAUDE.md").is_file()
+    # 29/11 : les règles de sécurité roues vivent dans le CLAUDE.md de la RACINE (seul fichier de
+    # règles) ; l'ancien CLAUDE.md du robot est archivé, il ne doit pas revenir comme 2e source.
+    assert not (ROBOT / "CLAUDE.md").exists()
+    assert "Sécurité roues" in (ROBOT.parents[1] / "CLAUDE.md").read_text(encoding="utf-8")
+    assert (docs / "archives" / "claude-md" / "dadou_robot_ros.md").is_file()
 
 
 def test_essais_et_firmwares_sont_dans_atelier():

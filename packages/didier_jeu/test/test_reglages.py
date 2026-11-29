@@ -32,7 +32,7 @@ ATTENDU = {
     "gains": {"regarder": 1.0, "accueil": 0.8, "spontanee": 1.0, "approcher": 0.7, "lubie": 1.0},
     "emplois": {"bonjour": "accueil", "random": "spontanee", "little move": "spontanee"},
     "durees_s": {"regarder": 3.0, "expression_defaut": 5.0, "expression_marge": 2.0,
-                 "deplacement_max": 70.0, "deplacement_accuse": 3.0, "arret": 3.0, "relais": 2.0},
+                 "deplacement_max": 70.0, "deplacement_plafond": 480.0, "deplacement_accuse": 3.0, "arret": 3.0, "relais": 2.0},
     "regard": {"demi_champ_deg": 30.0},
 }
 
