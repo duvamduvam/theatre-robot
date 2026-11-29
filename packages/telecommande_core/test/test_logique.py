@@ -10,7 +10,8 @@ from telecommande_core import logique
 from telecommande_core.pilotes import sim
 from theatre_contrats import appareils, corps_etat, objets
 
-CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200}
+CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
+          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
 FILS = [
     {"nom": "didier20_bis", "repliques": [
         {"label": "motivation long", "audio": "didier20/long.mp3", "animation": "move-speak", "duration": 5000},
@@ -309,9 +310,8 @@ def test_priorite_des_refus():
 
 
 # ---------------------------------------------------------------- hors L4a, réglages, gant
-def test_armer_est_refuse_l4b_et_bug_l4c():
+def test_bug_l4c():
     tc, sorties, _ = faire()
-    assert tc.action("armer", "ecran", None, 1500) == "armement : lot L4b"
     assert tc.action("bug", "gant", None, 1500) == "BUG : lot L4c"
     assert tc._refus["code"] == "bug_non_disponible" and sorties == []
     tc.onglet = "ordres"
@@ -470,10 +470,11 @@ def test_etat_deux_temoins_et_enveloppe_valide():
     assert organes[0]["valeur"] is False
     tc.pilotes.manche.sante = lambda: "absent"
     assert tc.etat(9000)[0][1] == {"nom": "manche", "type": "temoin", "valeur": False, "sante": "absent"}
+    tc.onglet = "conduire"
     tc.action("armer", "ecran", None, 9000)
     texte = appareils.encoder_etat("telecommande", "sim", "dev", 9000, *tc.etat(9000))
     assert appareils.decoder_etat(texte, "telecommande")["refus"] == {
-        "code": "conduite_non_disponible", "detail": "armement : lot L4b", "t_ms": 9000}
+        "code": "liaison_perdue", "detail": "refusé : liaison perdue", "t_ms": 9000}
 
 
 def test_seance_illisible_efface_la_seance():

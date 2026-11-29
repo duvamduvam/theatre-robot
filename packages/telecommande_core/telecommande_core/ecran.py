@@ -14,11 +14,11 @@ l'image de référence des tests doit être la même sur le PC, en CI et sur le 
 BASIC (pas raqm), pour la même raison.
 
 Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les grave) :
-  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "armer" | "voile"
+  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "armer" | "conduite" | "voile"
   onglet   : "jeu" | "ordres" | "conduire" | "reglages"   (l'onglet allumé)
   fil      : nom du fil choisi (en-tête, à droite)
   lien_ok  : bool (le point de l'en-tête)
-  pied     : {"classe": "go"|"stop"|"attente"|"liaison", "etat", "texte", "bouton": "stop"|"go"|None}
+  pied     : {"classe": "go"|"stop"|"attente"|"liaison"|"manuel", "etat", "texte", "bouton": "stop"|"go"|None}
   flash    : texte du bandeau orange (2,5 s), "" = aucun
   corps    : le contenu de l'écran (voir `_corps_*`)
 """
@@ -48,6 +48,7 @@ BTN_FOND, BTN_BORD = "#1c1617", "#3a2f30"
 CUR_FOND = ("#3a0c15", "#24090f")
 CUR_TEXTE, CUR_N = "#fff6e8", AMBRE
 APPEL_FOND = "#111a14"
+MANUEL_TEXTE = "#1a1200"      # le pied « Manuel » (manche armé) : fond ambre
 
 POLICES = pathlib.Path(__file__).resolve().parent / "polices"
 
@@ -103,7 +104,14 @@ def _appel():
 
 
 def _armer():
-    return (90, CORPS_Y0 + 34, 390, CORPS_Y0 + 144)
+    """Dans la colonne de gauche (centrée sur 165, comme les axes de l'écran conduite) : jamais sous
+    « Lâcher » (x >= JEU_COL_X), sinon un second contact sur Lâcher réarmerait (relecture de L4b)."""
+    return (35, CORPS_Y0 + 34, 295, CORPS_Y0 + 144)
+
+
+def _lacher():
+    """« Lâcher », la colonne de droite de l'écran conduite (150 px, padding 6 8 6 0)."""
+    return (JEU_COL_X, CORPS_Y0 + 6, LARGEUR - 8, CORPS_Y1 - 6)
 
 
 def zones(vue):
@@ -138,6 +146,8 @@ def zones(vue):
             z.append((LISTE_X0, y0, LISTE_X1, y1, "choisir", i))
     elif ecran == "armer":
         z.append(_armer() + ("armer", None))
+    elif ecran == "conduite":
+        z.append(_lacher() + ("lacher", None))
     return z
 
 
@@ -268,7 +278,7 @@ def _entete(d, vue):
 def _pied(d, vue):
     p = vue["pied"]
     fond, texte = {"go": (GO_FOND, GO_TEXTE), "stop": (STOP, "#ffffff"), "liaison": (LIAISON_FOND, "#ffffff"),
-                   "attente": (ATTENTE_FOND, TEXTE)}[p["classe"]]
+                   "attente": (ATTENTE_FOND, TEXTE), "manuel": (AMBRE, MANUEL_TEXTE)}[p["classe"]]
     d.rectangle([0, CORPS_Y1, LARGEUR - 1, HAUTEUR - 1], fill=fond)
     d.line([(0, CORPS_Y1), (LARGEUR, CORPS_Y1)], fill=FILET)
     police = _condensee(24)
@@ -405,6 +415,32 @@ def _corps_armer(img, d, vue):
     _flash(d, vue, LARGEUR - 10)
 
 
+def _corps_conduite(img, d, vue):
+    """Avance et rotation en %, le manche (cercle de 110 px, point ambre décalé de 0,35 px par %),
+    le compte à rebours au centre, « Lâcher » à droite."""
+    c = vue["corps"]
+    for i, (libelle, v) in enumerate((("AVANCE", c["avance"]), ("ROTATION", c["droite"]))):
+        y = CORPS_Y0 + 30 + i * 78
+        _texte(d, 18, y, libelle, _police("sans", 13, 600), DOUX)
+        chiffre = ("+" if v >= 0 else "−") + str(abs(v))
+        police = _police("mono", 54, 800)
+        _texte(d, 18, y + 36, chiffre, police, TEXTE)
+        _texte(d, 18 + int(police.getlength(chiffre)) + 4, y + 44, "%", _police("sans", 20, 500), DOUX)
+    cx, cy, r = JEU_COL_X - 62, CORPS_Y0 + 88, 55
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ENTETE_FOND, outline=BTN_BORD, width=2)
+    d.line([(cx, cy - r + 10), (cx, cy + r - 10)], fill=BTN_BORD)
+    d.line([(cx - r + 10, cy), (cx + r - 10, cy)], fill=BTN_BORD)
+    px, py = cx + round(c["droite"] * 0.35), cy - round(c["avance"] * 0.35)
+    d.ellipse([px - 17, py - 17, px + 17, py + 17], fill=AMBRE)
+    if c["compte"]:
+        _texte(d, 18, CORPS_Y0 + 196, c["compte"], _police("mono", 13, 500), DOUX)
+    r = _lacher()
+    _bouton(d, r, BTN_FOND, BTN_BORD)
+    cx = (r[0] + r[2]) // 2
+    _texte(d, cx, (r[1] + r[3]) // 2 - 10, c["bouton"].upper(), _condensee(25), TEXTE, "mm")
+    _texte(d, cx, (r[1] + r[3]) // 2 + 18, c["aide"], _police("sans", 12, 500), DOUX, "mm")
+
+
 def _corps_voile(img, d, vue):
     c = vue["corps"]
     d.rectangle([0, CORPS_Y0, LARGEUR - 1, CORPS_Y1 - 1], fill=STOP)
@@ -415,7 +451,8 @@ def _corps_voile(img, d, vue):
 
 
 _CORPS = {"jeu": _corps_jeu, "pret": _corps_pret, "ordres": _corps_ordres, "cibles": _corps_liste,
-          "fils": _corps_liste, "reglages": _corps_reglages, "armer": _corps_armer, "voile": _corps_voile}
+          "fils": _corps_liste, "reglages": _corps_reglages, "armer": _corps_armer, "conduite": _corps_conduite,
+          "voile": _corps_voile}
 
 
 def rendre(vue):

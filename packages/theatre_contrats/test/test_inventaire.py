@@ -51,7 +51,9 @@ TOPICS_CORPS_SUR = {"SCAN": "scan", "CMD_VEL_ANIM_SUR": "cmd_vel_anim_sur",
 # décision 9) : PAS repris de utils_static.
 TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "SONO_ETAT": "sono/etat",
                     "TELECOMMANDE_ETAT": "telecommande/etat",
-                    "TELECOMMANDE_SIM_TOUCHER": "telecommande/sim/toucher"}
+                    "TELECOMMANDE_SIM_TOUCHER": "telecommande/sim/toucher",
+                    "TELECOMMANDE_SIM_MANCHE": "telecommande/sim/manche",
+                    "TELECOMMANDE_SIM_FIGER": "telecommande/sim/figer"}
 # Lot L4a (29/11) : la séance du régisseur, ici pour que la télécommande n'importe pas didier_rehearsal.
 TOPICS_SEANCE = {"REHEARSAL_CMD": "rehearsal/cmd", "REHEARSAL_STATE": "rehearsal/state"}
 # Lot L4a : écrits par la télécommande aux lots L4b (roues) et L4c (ticket).

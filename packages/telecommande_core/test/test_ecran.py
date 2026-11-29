@@ -1,5 +1,5 @@
 """Le rendu et la table des zones (spec L4 §5) : une image de référence par écran de la maquette qui
-est dans L4a (9), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
+est dans L4a et L4b (10), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
 Les références sont dans test/references/ (regénérées par `python3 test/vues.py`, relues à l'œil)."""
 import itertools
 
@@ -9,14 +9,14 @@ from PIL import Image
 from telecommande_core import ecran
 from vues import REFERENCES, vues
 
-NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "armer", "coupe")
+NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "armer", "conduite", "coupe")
 VUES = vues()
 PIED_ET_ONGLETS = [(0, 0, 60, 34, "onglet", "jeu"), (60, 0, 140, 34, "onglet", "ordres"),
                    (140, 0, 236, 34, "onglet", "conduire"), (236, 0, 336, 34, "onglet", "reglages")]
 
 
-def test_les_neuf_ecrans():
-    assert set(VUES) == set(NOMS) and len(VUES) == 9
+def test_les_dix_ecrans():
+    assert set(VUES) == set(NOMS) and len(VUES) == 10
 
 
 @pytest.mark.parametrize("nom", NOMS)
@@ -27,9 +27,9 @@ def test_image_de_reference_au_pixel_pres(nom):
     assert obtenue.tobytes() == attendue.tobytes(), f"{nom} : le dessin a changé (python3 test/vues.py, relire à l'œil)"
 
 
-def test_les_neuf_references_sont_toutes_differentes():
+def test_les_dix_references_sont_toutes_differentes():
     octets = {n: Image.open(REFERENCES / f"{n}.png").convert("RGB").tobytes() for n in NOMS}
-    assert len(set(octets.values())) == 9
+    assert len(set(octets.values())) == 10
 
 
 def test_le_rendu_est_pur():
@@ -84,13 +84,33 @@ def test_zones_de_l_ecran_ordres_gravees():
         (10, 152, 158, 254, "choisir", 3), (166, 152, 314, 254, "choisir", 4), (322, 152, 470, 254, "choisir", 5)]
 
 
+def test_zones_armer_et_conduite_gravees():
+    """Armer : le gros bouton ; conduite (manche armé) : « Lâcher » à droite, STOP au pied."""
+    assert ecran.zones(VUES["armer"])[4:] == [(356, 262, 480, 320, "stop", None), (35, 68, 295, 178, "armer", None)]
+    assert ecran.zones(VUES["conduite"])[4:] == [(356, 262, 480, 320, "stop", None),
+                                                 (330, 40, 472, 256, "lacher", None)]
+
+
+def test_armer_n_est_jamais_sous_lacher():
+    """Un second contact sur « Lâcher » tombe sur l'écran suivant : jamais sur « Armer » (relecture L4b)."""
+    (ax0, ay0, ax1, ay1, *_), = [z for z in ecran.zones(VUES["armer"]) if z[4] == "armer"]
+    (lx0, ly0, lx1, ly1, *_), = [z for z in ecran.zones(VUES["conduite"]) if z[4] == "lacher"]
+    assert ax1 <= lx0 or lx1 <= ax0 or ay1 <= ly0 or ly1 <= ay0
+
+
+def test_le_pied_manuel_est_ambre():
+    image = Image.open(REFERENCES / "conduite.png").convert("RGB")
+    assert image.getpixel((5, 316)) == (251, 139, 36) and image.getpixel((476, 316)) == (216, 31, 38)
+
+
 def test_zones_pret_et_voile_gravees():
     assert ecran.zones(VUES["pret"])[4:] == [(356, 262, 480, 320, "go", None), (194, 46, 468, 250, "go", None)]
     assert ecran.zones(VUES["coupe"])[4:] == [(356, 262, 480, 320, "stop", None)]       # le voile ne se touche pas
 
 
 @pytest.mark.parametrize("nom, nombre", [("jeu", 14), ("pret", 6), ("ordres", 11), ("cibles", 11), ("stop", 11),
-                                         ("reglages", 8), ("fils", 11), ("armer", 6), ("coupe", 5)])
+                                         ("reglages", 8), ("fils", 11), ("armer", 6), ("conduite", 6),
+                                         ("coupe", 5)])
 def test_nombre_de_zones_par_ecran(nom, nombre):
     assert len(ecran.zones(VUES[nom])) == nombre
 

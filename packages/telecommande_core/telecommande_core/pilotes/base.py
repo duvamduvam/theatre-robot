@@ -3,11 +3,15 @@ plus. Santé = ok / absent / erreur (theatre_contrats.appareils.SANTES).
 
 Un appareil du gabarit n'a qu'UN pilote (`NoeudAppareil.pilote`) : ici le composite `Pilotes`
 (theatre_gabarit.pilotes.Familles), que la fabrique prépare avec la configuration reçue.
-- `ecran` : dessine la vue (sim : écrit le PNG courant ; réel, L4d : le framebuffer) ;
+- `ecran` : dessine la vue (sim : écrit le PNG courant ; réel, L4d : le framebuffer) ; `figer` = le
+  prochain rendu bloque (sim seulement : l'épreuve « rendu bloqué » ; le pilote réel l'ignore) ;
 - `toucher` : les touchers depuis le dernier appel (réel, L4d : evdev) ; `injecter` = un toucher d'essai
   (sim seulement : le pilote réel l'ignore) ;
 - `gant` : les touches du gant depuis le dernier appel, par leur nom d'action (réel, L4d : série) ;
-- `manche` : le manche du boîtier — L4a n'en lit rien (le chemin roues est L4b), seule sa santé compte.
+- `manche` : les positions lues depuis le dernier appel, [(a, b)] en [-1, 1] — (x, y) du boîtier ou
+  (gauche, droite) des faders, selon `manche.modele` des réglages (spec L4 décision 22 bis : deux
+  pilotes de la même famille, même interface) ; la logique en fait le Twist. Aucune position depuis
+  200 ms = manche muet. `injecter` = une position d'essai (sim seulement : le pilote réel l'ignore).
 """
 from typing import Protocol
 
@@ -17,6 +21,7 @@ from theatre_gabarit.pilotes import Familles
 class PiloteEcran(Protocol):
     def preparer(self, config: dict) -> None: ...
     def afficher(self, vue: dict) -> None: ...
+    def figer(self, ms: int) -> None: ...
     def sante(self) -> str: ...
 
 
@@ -35,6 +40,8 @@ class PiloteGant(Protocol):
 
 class PiloteManche(Protocol):
     def preparer(self, config: dict) -> None: ...
+    def lire(self) -> list: ...                     # [(a, b)] en [-1, 1], la plus récente en dernier
+    def injecter(self, a: float, b: float) -> None: ...
     def sante(self) -> str: ...
 
 

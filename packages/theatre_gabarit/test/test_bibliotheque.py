@@ -207,3 +207,72 @@ def test_noeud_pilote_sim_hors_43_sortie_2(monkeypatch):
     with pytest.raises(SystemExit) as e:
         noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {})
     assert e.value.code == 2
+
+
+def test_noeud_prend_sigint_et_sigterm_sans_rclpy(monkeypatch):
+    """Le repos d'un appareil peut PUBLIER (les Twist nuls de la télécommande) : rclpy ne doit pas
+    fermer le contexte au signal (mesuré le 29/11 : « publisher's context is invalid » dans le
+    `finally`). rclpy.init sans gestionnaire ; SIGINT et SIGTERM -> KeyboardInterrupt, contexte vivant."""
+    import signal
+    vus = _faux_rclpy(monkeypatch, {"pilote": "materiel", "config": "/c.yaml", "sha_fichier": "/absent"})
+    inits, poses = [], {}
+    rclpy = sys.modules["rclpy"]
+    rclpy.ok = lambda: bool(inits)
+    rclpy.init = lambda **kw: inits.append(kw)
+    signaux = types.ModuleType("rclpy.signals")
+    signaux.SignalHandlerOptions = types.SimpleNamespace(NO="aucun")
+    monkeypatch.setitem(sys.modules, "rclpy.signals", signaux)
+    monkeypatch.setattr(noeud.signal, "signal", lambda sig, rappel: poses.__setitem__(sig, rappel))
+    noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {})
+    assert inits == [{"signal_handler_options": "aucun"}] and vus["noeud"].erreurs == []
+    assert sorted(poses) == sorted([signal.SIGINT, signal.SIGTERM])
+    with pytest.raises(KeyboardInterrupt):
+        poses[signal.SIGTERM](signal.SIGTERM, None)
+    # Dès le premier signal, les suivants sont ignorés : rien n'interrompt le repos (relecture L4b).
+    assert poses == {signal.SIGINT: signal.SIG_IGN, signal.SIGTERM: signal.SIG_IGN}
+
+
+def test_tourner_ignore_les_signaux_avant_le_repos_meme_apres_une_exception(monkeypatch):
+    """Un rappel qui lève : le `finally` ignore SIGINT/SIGTERM AVANT le repos (sortie 1)."""
+    import signal
+    _faux_rclpy(monkeypatch, {"pilote": "materiel", "config": "/c.yaml", "sha_fichier": "/absent"})
+    rclpy, ordre = sys.modules["rclpy"], []
+    executors = types.ModuleType("rclpy.executors")
+    executors.ExternalShutdownException = type("ExternalShutdownException", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "rclpy.executors", executors)
+
+    def spin(noeud):
+        raise RuntimeError("rappel cassé")
+    rclpy.spin, rclpy.shutdown = spin, lambda: None
+    monkeypatch.setattr(noeud.signal, "signal", lambda sig, rappel: ordre.append((sig, rappel)))
+    app = noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {})
+    app.ros.destroy_node = lambda: ordre.append("détruit")
+    app._au_repos = lambda: ordre.append("repos")
+    with pytest.raises(SystemExit) as e:
+        app.tourner()
+    assert e.value.code == 1
+    assert ordre == [(signal.SIGINT, signal.SIG_IGN), (signal.SIGTERM, signal.SIG_IGN), "repos", "détruit"]
+
+
+# --- horloges (relecture adverse de L4b) ----------------------------------------------------------
+def test_l_horloge_de_la_logique_est_monotone_et_l_enveloppe_murale(monkeypatch):
+    """L'heure du PC recule d'une heure : l'horloge de la logique avance quand même ; seule
+    l'enveloppe d'état porte l'heure murale."""
+    monkeypatch.setattr(noeud.time, "time", lambda: 1_795_000_000.0 - 3600)
+    monkeypatch.setattr(noeud.time, "monotonic", lambda: 1234.5)
+    assert noeud.maintenant_ms() == 1_234_500
+    assert noeud.murale_ms() == 1_794_996_400_000
+
+
+def test_le_tic_recoit_l_horloge_du_noeud_et_l_enveloppe_l_heure_murale(monkeypatch):
+    _faux_rclpy(monkeypatch, {"pilote": "materiel", "config": "/c.yaml", "sha_fichier": "/absent"})
+    monkeypatch.setattr(noeud.time, "time", lambda: 1_000.0)          # recule ou non : sans effet
+    tics, publies = [], []
+    app = noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {}, horloge_ms=lambda: 777)
+    app._tic, app._etat = tics.append, lambda t: ([], None)
+    app._pub_etat = types.SimpleNamespace(publish=publies.append)
+    app._StringTime = lambda **kw: kw
+    app._sur_tic()
+    assert tics == [777] and __import__("json").loads(publies[0]["msg"])["t_ms"] == 1_000_000
+    defaut = noeud.NoeudAppareil("sono", "sono", FABRIQUES, lambda chemin: {})
+    assert defaut.horloge_ms is noeud.maintenant_ms

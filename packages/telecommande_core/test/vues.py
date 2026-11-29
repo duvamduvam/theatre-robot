@@ -1,4 +1,5 @@
-"""Les neuf vues de référence (les 9 écrans de la maquette qui sont dans L4a) : construites par la
+"""Les dix vues de référence (les 9 écrans de la maquette de L4a, et « conduite », manche armé, de
+L4b ; « éteindre » est L4d) : construites par la
 LOGIQUE, jamais écrites à la main, à une horloge fixe — test_ecran.py les compare au pixel près aux
 PNG de references/ ; `python3 test/vues.py` les REGÉNÈRE (à ne faire qu'en connaissance de cause :
 un PNG qui change est un écran qui change, à relire à l'œil avant de commiter)."""
@@ -17,7 +18,8 @@ from telecommande_core.pilotes import sim  # noqa: E402
 from theatre_contrats import objets  # noqa: E402
 
 REFERENCES = pathlib.Path(__file__).resolve().parent / "references"
-CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200}
+CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
+          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
 FILS = [
     {"nom": "eternel-short", "repliques": [{"label": nom, "audio": f"e/{i}.mp3", "duration": 3000} for i, nom in
                                            enumerate(["appel eternel", "demarrage eternel", "c'est quoi ce merdier",
@@ -59,6 +61,13 @@ def vues():
     out["fils"] = tc.vue(T)
     tc.action("onglet", "ecran", "conduire", T)
     out["armer"] = tc.vue(T)
+    tc.tic(T)                                      # un rendu : l'écran n'est pas figé
+    tc.pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(T + 50)                                 # le manche est lu, au centre
+    tc.action("armer", "ecran", None, T + 50)
+    tc.pilotes.manche.injecter(-0.3, 0.6)          # pousse en avant, un peu à gauche
+    tc.tic(T + 100)
+    out["conduite"] = tc.vue(T + 100)
     out["pret"] = telecommande(seance="attente").vue(T)
     tc = telecommande(cause="david_stop_console")
     tc.action("onglet", "ecran", "ordres", T)

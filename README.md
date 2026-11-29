@@ -23,7 +23,7 @@ lumières, gants) — décidé le 2026-11-01 (`docs/etude-architecture-globale.m
 | L1 contrats + données | **FAIT le 14/11** (hors protocole caméra) — contrats, un nom par robot, catalogue publié, packages `didier_*`, `deploy/` `data/` `machines/` `docs/`, et L1d : séquences, lumières et expressions s'éditent à travers le robot, chaque retouche passe par la sim (édition éteinte sur le robot jusqu'à décision). ⛔ Protocole caméra dû avant tout usage au sol. Détail : [tableau de bord](docs/chantiers.md), [spec L1](docs/spec-L1-contrats-donnees.md) |
 | L2 sim multi-conteneurs | **spec fermée écrite le 13/11** ; L2a (un Dockerfile par machine) fusionnée le 14/11 ; L2b (sim = 4 conteneurs, le vrai bringup du robot) prête sur la branche `l2` le 16/11 (2 fumées vertes de suite) — [`docs/spec-L2-sim-multi-conteneurs.md`](docs/spec-L2-sim-multi-conteneurs.md) (5 sous-étapes L2a à L2e) |
 | L3 gabarit + sono | **spec fermée écrite le 28/11** ([`docs/spec-L3-gabarit-sono.md`](docs/spec-L3-gabarit-sono.md)) ; rien de codé |
-| L4 télécommande neuve | **spec fermée le 29/11** ; L4a-1 (paquet, logique, rendu) fusionné, L4a-2 (service de sim, épreuve de fumée) en PR — [`docs/spec-L4-telecommande.md`](docs/spec-L4-telecommande.md) |
+| L4 télécommande neuve | **spec fermée le 29/11** ; L4a-1 (paquet, logique, rendu) et L4a-2 (service de sim, épreuve de fumée) fusionnés, L4b (chemin roues : conduite armée depuis l'écran, plafond dans la conf) en PR — [`docs/spec-L4-telecommande.md`](docs/spec-L4-telecommande.md) |
 | L5 ménage | à venir |
 
 Pendant la transition, le code vit dans `packages/`, Ansible dans `deploy/`, les données du

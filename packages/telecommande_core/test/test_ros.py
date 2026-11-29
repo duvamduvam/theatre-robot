@@ -28,6 +28,16 @@ class Empty(Message):
     pass
 
 
+class Vecteur(Message):
+    def __init__(self):
+        super().__init__(x=0.0, y=0.0, z=0.0)
+
+
+class Twist(Message):
+    def __init__(self):
+        super().__init__(linear=Vecteur(), angular=Vecteur())
+
+
 class Noeud:
     def __init__(self):
         self.publieurs, self.abonnements = {}, []
@@ -54,9 +64,12 @@ def faux_ros(monkeypatch):
     std.Empty = Empty
     msgs = types.ModuleType("theatre_interfaces.msg")
     msgs.StringTime = StringTime
+    geo = types.ModuleType("geometry_msgs.msg")
+    geo.Twist = Twist
     for nom, module in (("rclpy", rclpy), ("rclpy.qos", qos), ("std_msgs", types.ModuleType("std_msgs")),
                         ("std_msgs.msg", std), ("theatre_interfaces", types.ModuleType("theatre_interfaces")),
-                        ("theatre_interfaces.msg", msgs)):
+                        ("theatre_interfaces.msg", msgs), ("geometry_msgs", types.ModuleType("geometry_msgs")),
+                        ("geometry_msgs.msg", geo)):
         monkeypatch.setitem(sys.modules, nom, module)
 
 
@@ -69,6 +82,8 @@ def test_editeur_un_publieur_par_topic_et_les_qos(faux_ros):
     battement = noeud.publieurs["superviseur/battement"]
     assert battement.type is Empty
     assert (battement.profil.depth, battement.profil.reliability) == (1, "best_effort")
+    roues = noeud.publieurs["cmd_vel_remote"]
+    assert roues.type is Twist and roues.profil.depth == 10 and not hasattr(roues.profil, "reliability")
 
 
 def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
@@ -91,6 +106,16 @@ def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
     assert envoyes["rehearsal/cmd"] == [StringTime(msg='"start"', time=0, anim=False)]
     assert envoyes["designate"] == [StringTime(msg='"on"', time=0, anim=False)]
     assert envoyes["superviseur/battement"] == [Empty()]
+
+
+def test_publier_un_twist_lineaire_x_angulaire_z(faux_ros):
+    noeud = Noeud()
+    publier = ros.editeur(noeud)
+    publier("cmd_vel_remote", (0.15, -0.3))
+    publier("cmd_vel_remote", (0, 0))
+    (a, b) = noeud.publieurs["cmd_vel_remote"].envoyes
+    assert (a.linear.x, a.linear.y, a.linear.z, a.angular.x, a.angular.y, a.angular.z) == (0.15, 0.0, 0.0, 0.0, 0.0, -0.3)
+    assert (b.linear.x, b.angular.z) == (0.0, 0.0) and type(b.linear.x) is float
 
 
 def test_lire_abonne_en_latche_et_rend_le_texte_et_l_heure(faux_ros):

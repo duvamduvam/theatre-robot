@@ -16,6 +16,8 @@ def main():
     regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros))
     app.demarrer(regles.etat, regles.repos, regles.tic)
     app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)
+    app.abonner(contrat.SIM_MANCHE, regles.manche_sim)
+    app.abonner(contrat.SIM_FIGER, regles.figer_sim)
     ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance,
                        contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue,
                        contrat.JEU_INTENTION: regles.intention}, maintenant_ms)

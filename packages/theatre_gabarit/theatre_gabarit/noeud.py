@@ -10,7 +10,18 @@ Ce que fait le nœud de tout appareil, écrit UNE fois :
   `fabrique(config)` (bilan L3d) ; configuration refusée (ValueError, dont le ReglagesError de
   chaque appareil) -> sortie code 2, aucun pilote construit ;
 - arrêt propre : SIGINT/SIGTERM -> pilotes au repos AVANT de sortir (code 0) ; exception dans
-  un rappel -> pilotes au repos, puis sortie code 1 ; pilote refusé -> sortie code 2.
+  un rappel -> pilotes au repos, puis sortie code 1 ; pilote refusé -> sortie code 2. Les signaux
+  sont pris par Python, PAS par rclpy : le gestionnaire de rclpy ferme le contexte avant le
+  `finally`, et un repos qui PUBLIE (les Twist nuls de la télécommande) y lèverait « publisher's
+  context is invalid » (mesuré le 29/11, Jazzy, SIGTERM et SIGINT). Dès le premier signal, les
+  suivants sont IGNORÉS : un second Ctrl-C (ou le SIGTERM de `ros2 launch`) pendant le repos
+  l'interromprait (relecture adverse de L4b : deux SIGINT à 6 ms -> un zéro sur cinq, code 254).
+- horloges : la logique reçoit une horloge MONOTONE (`maintenant_ms`) — tous ses délais (manche
+  muet, rendu bloqué, péremptions, refus récent) mesurent une durée, qu'un recul de l'horloge
+  murale ne doit pas figer (relecture de L4b : 1 h de recul = 1 199 Twist poussés sans cause) ;
+  l'enveloppe d'état garde un horodatage MURAL (`murale_ms`), à part. Un appareil dont la logique
+  publie une heure lue par un autre (la sono : `debut_ms`, comparé par la page scène à l'heure du
+  navigateur) passe `horloge_ms=murale_ms`.
 
 Composition, pas héritage : `NoeudAppareil` TIENT un nœud rclpy (`self.ros`), l'appareil n'en
 dérive pas (pas de classe mère riche, spec L3 décision 1). Le nœud mince de l'appareil ne fait
@@ -18,11 +29,12 @@ que brancher : `abonner(topic, rappel)` puis `tourner()` ; aucune règle.
 
 Les parties pures (Battement, niveau_diagnostic, lire_sha) n'importent rien de ROS : rclpy, les
 messages et theatre_contrats.qos sont importés À L'APPEL (le module s'importe sur le PC).
-Un appareil n'utilise JAMAIS use_sim_time : il vit hors de Gazebo, horloge murale.
+Un appareil n'utilise JAMAIS use_sim_time : il vit hors de Gazebo, horloge du PC (monotone ou murale, ci-dessus).
 """
 import json
 import os
 import pathlib
+import signal
 import sys
 import time
 from typing import Any, Callable, Mapping
@@ -83,7 +95,25 @@ def niveau_diagnostic(organes: list, refus: Mapping | None, maintenant_ms: int) 
 
 
 def maintenant_ms() -> int:
+    """L'horloge de la logique : MONOTONE (une durée ne recule jamais, même si l'heure du PC recule)."""
+    return int(time.monotonic() * 1000)
+
+
+def murale_ms() -> int:
+    """L'heure du PC (epoch, ms) : l'horodatage de l'enveloppe d'état, jamais un délai."""
     return int(time.time() * 1000)
+
+
+def _ignorer_les_signaux() -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
+def _interrompre(signum: int, frame: Any) -> None:
+    """SIGINT/SIGTERM : sortir du spin comme un Ctrl-C, contexte ROS encore valide ; les signaux
+    suivants sont ignorés AVANT de lever, pour que rien n'interrompe le repos qui suit."""
+    _ignorer_les_signaux()
+    raise KeyboardInterrupt
 
 
 class NoeudAppareil:
@@ -91,15 +121,19 @@ class NoeudAppareil:
     elle est `self.config`, et chaque fabrique de `fabriques` = {"sim": …, "materiel": …} la reçoit ;
     le pilote construit est `self.pilote`. Puis `demarrer(etat, au_repos, tic)` : `etat(t_ms)` rend
     (organes, refus) de la logique, `au_repos()` met les pilotes au repos, `tic(t_ms)` avance la
-    logique."""
+    logique. `horloge_ms` : l'horloge passée à la logique (défaut monotone, voir l'en-tête)."""
 
     def __init__(self, nom_noeud: str, appareil: str, fabriques: Mapping[str, Callable[[Any], Any]],
-                 charger: Callable[[str], Any]) -> None:
+                 charger: Callable[[str], Any], horloge_ms: Callable[[], int] = maintenant_ms) -> None:
         import rclpy
+        self.horloge_ms = horloge_ms
         from theatre_interfaces.msg import StringTime
         self._StringTime = StringTime
         if not rclpy.ok():
-            rclpy.init()
+            from rclpy.signals import SignalHandlerOptions
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            signal.signal(signal.SIGINT, _interrompre)
+            signal.signal(signal.SIGTERM, _interrompre)
         self.ros = rclpy.create_node(nom_noeud)
         self.appareil = appareil
         self.ros.declare_parameter("pilote", _pilotes.MATERIEL)
@@ -144,27 +178,27 @@ class NoeudAppareil:
         from theatre_contrats import qos
 
         def _sur_message(msg: Any) -> None:
-            t = maintenant_ms()
+            t = self.horloge_ms()
             rappel(stringtime.decode_or_raw(msg.msg, topic), t)
             self.publier(t)
         self.ros.create_subscription(self._StringTime, topic, _sur_message, qos.volatile(10))
 
     def _sur_tic(self) -> None:
-        t = maintenant_ms()
+        t = self.horloge_ms()
         self._tic(t)
         self.publier(t)
 
     def publier(self, t_ms: int | None = None) -> None:
-        t = maintenant_ms() if t_ms is None else t_ms
+        t = self.horloge_ms() if t_ms is None else t_ms
         organes, refus = self._etat(t)
         if not self._battement.a_publier(json.dumps([organes, refus]), t / 1000.0):
             return
-        texte = appareils.encoder_etat(self.appareil, self.nom_pilote, self.sha, t, organes, refus)
+        texte = appareils.encoder_etat(self.appareil, self.nom_pilote, self.sha, murale_ms(), organes, refus)
         self._pub_etat.publish(self._StringTime(msg=texte, time=0, anim=False))
 
     def _publier_diagnostic(self) -> None:
         from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-        t = maintenant_ms()
+        t = self.horloge_ms()
         organes, refus = self._etat(t)
         niveau, message = niveau_diagnostic(organes, refus, t)
         statut = DiagnosticStatus(level=bytes([niveau]), name=self.appareil, message=message,
@@ -187,6 +221,7 @@ class NoeudAppareil:
             self.ros.get_logger().error(f"exception, pilotes au repos puis sortie : {erreur!r}")
             code = CODE_SORTIE_EXCEPTION
         finally:
+            _ignorer_les_signaux()          # aussi après une exception : rien n'interrompt le repos
             self._au_repos()
             self.ros.destroy_node()
             if rclpy.ok():
