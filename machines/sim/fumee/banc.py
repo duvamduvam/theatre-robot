@@ -1,5 +1,5 @@
 """Le banc (F1, 25/11) : la SEULE porte vers le système (classe Systeme, remplacée par un faux en
-test), et les règles de fumee.sh reprises sans changement : flock, verrou « sim occupée », sim de
+test), et les règles de l'ancien fumee.sh reprises sans changement : flock, verrou « sim occupée », sim de
 quelqu'un d'autre jamais touchée, profil d'énergie (réglage « auto » depuis le 28/11), autorité X,
 arbre de travail à nous.
 """
@@ -149,7 +149,7 @@ class Systeme:
 
 
 def journal(etat: Path, texte: str) -> None:
-    """Une ligne datée dans <etat>/journal.log, partagé avec fumee.sh (borné à 2000 lignes)."""
+    """Une ligne datée dans <etat>/journal.log (borné à 2000 lignes)."""
     f = etat / "journal.log"
     with open(f, "a", encoding="utf-8") as sortie:
         sortie.write("{} {}\n".format(datetime.now().astimezone().isoformat(timespec="seconds"), texte))
@@ -178,7 +178,7 @@ def _tickets_vivants(file: Path) -> list:
 
 
 def prendre_flock(etat: Path, attente_s: float, dormir=time.sleep, dire=None):
-    """Jamais deux fumées à la fois (même fichier que fumee.sh) ; rend le descripteur à garder.
+    """Jamais deux fumées à la fois ; rend le descripteur à garder.
     F2 (28/11) : FILE D'ATTENTE. Une demande qui attend (attente_s > 0) pose un ticket
     <etat>/file/<ns>-<pid> ; seul le plus ancien ticket vivant tente le flock, les autres attendent
     leur tour (au plus attente_s, puis refus), sans jamais toucher à la fumée en cours. Sans attente

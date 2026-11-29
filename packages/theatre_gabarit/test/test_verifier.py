@@ -15,7 +15,7 @@ import pytest
 from conftest import MONO, PKG
 from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appareil
 
-# Les comptes gravés des listes ({services}, {apres_socle}, {scripts} de LISTES_A_ETENDRE) sont lus
+# Les comptes gravés des listes ({services}, {apres_socle} de LISTES_A_ETENDRE) sont lus
 # dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
 # 28/11 — 5 services, 16 épreuves dont 12 à script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes).
 IDS_PLAN = ("image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
@@ -132,7 +132,7 @@ CAS = {
     "modules": ({"packages/sono_core/launch/sono.launch.py": "import theatre_gabarit\n"},
                 ["G6 gabarit : theatre_gabarit.lancement jamais importé par le package (règle d'émergence : "
                  "chaque appareil utilise les 4 modules)"]),
-    # 11. l'appareil absent d'une liste gravée ; la liste elle-même introuvable ; fumee.sh vide
+    # 11. l'appareil absent d'une liste gravée ; la liste elle-même introuvable
     "liste": ({"packages/didier_core/test/unit/test_ci_workflow.py":
                "def test_les_huit_suites_documentees_sont_dans_la_ci():\n    assert {'didier_core'}\n"},
               ['G8 liste gravée : « "sono_core" » à ajouter à test_les_huit_suites_documentees_sont_dans_la_ci '
@@ -141,14 +141,6 @@ CAS = {
                           ["G8 liste gravée : test_les_huit_suites_documentees_sont_dans_la_ci introuvable dans "
                            "packages/didier_core/test/unit/test_ci_workflow.py (LISTES_A_ETENDRE de "
                            "theatre_gabarit/essais.py à revoir)"]),
-    "fumee_sh": ({"machines/sim/fumee.sh": "SERVICES=(monde)\n"},
-                 ["G9 liste gravée : « didier-sim-sono » à ajouter à machines/sim/fumee.sh",
-                  "G9 liste gravée : « \"$JOURNAUX_SIM\"/log-sono » à ajouter à machines/sim/fumee.sh",
-                  "G9 liste gravée : « machines/sono/docker machines/sono/packages-docker.txt » à ajouter à "
-                  "machines/sim/fumee.sh",
-                  "G9 liste gravée : « , \"sono\" » à ajouter à machines/sim/fumee.sh",
-                  "G10 liste gravée : « ATTENDU_SONO= » à ajouter à machines/sim/fumee.sh",
-                  "G10 liste gravée : « lancer_validation sono validate-sono.sh » à ajouter à machines/sim/fumee.sh"]),
 }
 
 
@@ -254,7 +246,7 @@ GESTES_ESSAI = [
     'G9 liste gravée : « "/log-essai" » à ajouter à test_journaux_partages_par_monde_et_robot_et_colcon_par_service de ' + T + 'test_compose_sim.py',
     'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « "essai" » à ajouter à test_services_et_machines_a_noeuds_attendus_deduits de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_chemins_images_egaux_a_ceux_de_fumee_sh de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_chemins_images_graves de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « essai » à ajouter à test_image_absente_hors_ligne_invalide_sans_aucun_build de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « "log-essai" » à ajouter à test_journaux_et_recolte_deduits_du_compose de ' + T + 'test_fumee_programme.py',
     'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_images_deduites_du_compose de ' + T + 'test_fumee_programme.py',
@@ -262,25 +254,19 @@ GESTES_ESSAI = [
     'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs de ' + T + 'test_coeurs_reserves.py',
     'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_sim_repetable_en_ligne_de_commande de ' + T + 'test_coeurs_reserves.py',
     'G9 liste gravée : « didier-sim-essai » à ajouter à test_les_conteneurs_de_la_fumee_sont_ceux_du_compose de ' + T + 'test_fumee.py',
-    'G9 liste gravée : « didier-sim-essai » à ajouter à machines/sim/fumee.sh',
-    'G9 liste gravée : « "$JOURNAUX_SIM"/log-essai » à ajouter à machines/sim/fumee.sh',
-    'G9 liste gravée : « machines/essai/docker machines/essai/packages-docker.txt » à ajouter à machines/sim/fumee.sh',
-    'G9 liste gravée : « , "essai" » à ajouter à machines/sim/fumee.sh',
     'G10 liste gravée : « "essai" » à ajouter à IDS de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
+    'G10 liste gravée : « ("essai", "validate-essai.sh" » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « essai, » à ajouter à test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_sept_demarrages_de_sim de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « "essai" » à ajouter à test_ordre_canonique_des_epreuves de ' + T + 'test_fumee.py',
     'G10 liste gravée : « ("essai", "non_lance") » à ajouter à test_completer_marque_non_lancees_les_suivantes de ' + T + 'test_fumee.py',
-    'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_compteurs de ' + T + 'test_fumee.py',
+    'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_verifications de ' + T + 'test_fumee.py',
     'G10 liste gravée : « "essai": "non_lance" » à ajouter à test_ligne_historique_format_grave de ' + T + 'test_fumee.py',
-    'G10 liste gravée : « "ATTENDU_ESSAI" » à ajouter à test_valeurs_attendues_gravees_en_tete_du_script de ' + T + 'test_fumee.py',
     'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification de ' + T + 'test_fumee.py',
     'G10 liste gravée : « "validate-essai.sh" » à ajouter à EPREUVES de ' + T + 'test_compose_sim.py',
     'G10 liste gravée : « "validate-essai.sh" » à ajouter à SIM_A_PLAT de ' + T + 'test_arborescence.py',
     'G10 liste gravée : « ("essai", "validate-essai.sh » à ajouter à EPREUVES de machines/sim/fumee_page.py',
-    'G10 liste gravée : « ATTENDU_ESSAI= » à ajouter à machines/sim/fumee.sh',
-    'G10 liste gravée : « lancer_validation essai validate-essai.sh » à ajouter à machines/sim/fumee.sh',
 ]
 
 

@@ -2,14 +2,14 @@
 # (spec docs/spec-F1-programme-fumee.md §3). Lu par plan.py (tomllib, bibliothèque standard).
 #
 # Les valeurs `attendu` sont le CONTRAT des scripts de vérification (compteurs « N OK ») :
-# les changer se fait dans un commit qui le dit. Tant que fumee.sh existe, un test grave
-# qu'elles sont égales à ses ATTENDU_* (test_fumee_programme.py).
+# les changer se fait dans un commit qui le dit. Un test les grave
+# (test_fumee_programme.py).
 #
 # Champs : id, type (« script » par défaut, « interne » pour image, demarrage, rtf, parle),
 # script, attendu, motif (expression de la ligne finale « N OK, M KO »), delai_s, sim,
 # corps_sur_arme (corps sûr du bringup ARMÉ exigé avant, verrous notés pendant), facultative,
 # chemins (choix des épreuves d'une branche, F2 : [selection] plus bas), bloque (["*"] : un résultat non vert arrête
-# tout ce qui suit — règle de fumee.sh pour image, demarrage, rtf et corps_sur), famille.
+# tout ce qui suit — règle de l'ancien fumee.sh pour image, demarrage, rtf et corps_sur), famille.
 #
 # famille = "logique" (F2, 28/11) : l'épreuve ne dépend ni de l'horloge simulée ni de la conduite
 # (graphe ROS, contrats, catalogue, pont web, animations jouées en temps mural). Scripts relus le

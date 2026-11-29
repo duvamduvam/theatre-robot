@@ -693,10 +693,10 @@ Les quatre conteneurs écrivent leurs journaux (`robot.log`, `rehearsal/`, `jeu/
 **`~/tmp/didier/sim/`** : `log/` (partagé par `monde` et `robot`),
 `log-vision/`, `log-telecommande/`. Avant, c'était `machines/sim/workspace/` dans le checkout,
 donc synchronisé par Nextcloud (décision de David, 16/11 : pas besoin des journaux ni sur Nextcloud
-ni sur GitHub ; `~/tmp` plutôt que `~/.local/state`, précision du même soir). UNE variable, le même défaut dans `docker-compose.yml`, `fumee.sh` et
-`seance-chantiers.sh` (gravé par `test_compose_sim.py`) ; ces deux scripts créent le dossier avant
-`up` — le programme de fumée et `seance-chantiers.sh` créent les sous-dossiers que monte le compose
-(`fumee/banc.py:journaux_du_compose`, L3d 28/11), `fumee.sh` garde sa liste à la main jusqu'à F3.
+ni sur GitHub ; `~/tmp` plutôt que `~/.local/state`, précision du même soir). UNE variable, le même défaut dans `docker-compose.yml` et
+`seance-chantiers.sh` (gravé par `test_compose_sim.py`) ; le programme de fumée et
+`seance-chantiers.sh` créent le dossier et les sous-dossiers que monte le compose
+(`fumee/banc.py:journaux_du_compose`, L3d 28/11).
 **À la main : `mkdir -p ~/tmp/didier/sim/{log,log-vision,log-telecommande,log-sono}` avant
 `docker compose up`**, sinon Docker le crée root. Fichiers écrits par les conteneurs = root :
 effacer via un conteneur (`docker run --rm -v ~/tmp/didier/sim:/j alpine rm -rf /j/log/…`).
@@ -1227,19 +1227,19 @@ secret n'est posé (aucune épreuve jouée ici n'en consomme) ; les valeurs de `
 publication. Historique : fumée complète verte le 22/11 (RTF 0,896, 13/13), à la main seulement
 du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 
-Un script shell (`machines/sim/fumee.sh` depuis L1e-4c, zéro token) rejoue sur le **checkout de main** toutes
-les épreuves de la sim et compare chaque compteur à une valeur **gravée en tête du script** :
-namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 5 (L2b), V-R3 21, A1 14, conversation 13
-(16/11). Il **mesure, il ne juge pas** ; un
-agent n'intervient que pour lire une page rouge. Pourquoi : l'environnement bouge sans commit
-(paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à 18/21 le 06/11 sans
-régression du code) et chaque lot payait ≈ 1 h d'épreuves.
+Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
+les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
+(`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 21, A1 18, objets 13, conversation 20. Il
+**mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
+l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
+18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
+bash `fumee.sh` (1 180 lignes) a été supprimé en F3 (29/11).
 
-### Le nouveau programme : `python3 -m fumee` (lot F1, 25/11)
+### Le programme : `python3 -m fumee` (lot F1, 25/11 ; seul programme depuis F3, 29/11)
 
-Il remplacera `fumee.sh` en F3 ; **les deux coexistent** jusque-là (spec
-`docs/spec-F1-programme-fumee.md`, §8). **Depuis F2 (28/11), la minuterie de nuit lance ce
-programme** (`--minuterie`, ci-dessous) ; `fumee.sh` ne sert plus qu'à « et dodo » et à la main. Python 3.12, bibliothèque standard
+Il a remplacé `fumee.sh` (spec `docs/spec-F1-programme-fumee.md`, §8). **La minuterie de nuit le lance**
+(`--minuterie`, depuis F2 le 28/11 ; ci-dessous). Python 3.12, bibliothèque standard
 seule, code dans `machines/sim/fumee/`, plan d'épreuves dans `machines/sim/fumee/plan.toml`
 (valeurs attendues, motifs, délais, sim de chaque épreuve, bloquants).
 
@@ -1260,10 +1260,9 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 ```
 
 - **`--minuterie`** (F2, 28/11 ; `didier-fumee.service`, toutes les 30 min) : tout le plan sur
-  `origin/main`, jamais une autre révision ni une sélection (refusé). Mêmes règles que
-  `fumee.sh --si-due` (plus bas) : décision « due ? » de `fumee_page.py due`, **sur `origin/main` à
-  jour** (`git fetch` d'abord, `--ref origin/main` ; `fumee.sh` lisait la branche `main` locale du
-  checkout, jamais avancée hors de main) ; pas due ou bloquée → rien ; banc pas sain (autre fumée,
+  `origin/main`, jamais une autre révision ni une sélection (refusé). Décision « due ? » (règles plus
+  bas) de `fumee_page.py due`, **sur `origin/main` à jour** (`git fetch` d'abord, `--ref origin/main` :
+  la branche `main` locale du checkout n'avance pas hors de main) ; pas due ou bloquée → rien ; banc pas sain (autre fumée,
   verrou « sim occupée », conteneur vivant, charge, RTF, **plage sans commit** du fichier local
   `~/.config/didier/plages-sans-commit`, `FUMEE_PLAGES`) → « reporté » au journal, sans page, code 0 ;
   rappel `notify-send` + ligne RAPPEL si elle est due depuis plus de 2 jours et reportée, ou bloquée
@@ -1322,12 +1321,11 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   résultat, note sur la page). Toute autre fumée garde la porte rtf intacte. Le plan refuse une
   famille logique sur une épreuve à `corps_sur_arme` ou à régisseur (chaîne roues en horloge
   simulée) ; une seule famille existe.
-- Inchangé, repris de `fumee.sh` : domaine 43 revérifié dans chaque conteneur (sinon arrêt), sim de
-  quelqu'un d'autre jamais touchée, verrou `~/tmp/didier/sim-occupee` (`--forcer-verrou`), flock
-  commun aux deux programmes, cœurs réservés, toutes les variables `FUMEE_*`, page et
-  `historique.jsonl` au même format.
-- **Profil d'énergie « auto »** (28/11, « performance uniquement quand nécessaire » ; remplace le
-  `performance` de toute la fumée, que `fumee.sh` garde) : au départ, le profil d'origine est noté et
+- **Règles du banc** : domaine 43 revérifié dans chaque conteneur (sinon arrêt), sim de quelqu'un
+  d'autre jamais touchée, verrou `~/tmp/didier/sim-occupee` (`--forcer-verrou`), flock, cœurs
+  réservés, variables `FUMEE_*`, page et `historique.jsonl` (format : `fumee_page.py`).
+- **Profil d'énergie « auto »** (28/11, « performance uniquement quand nécessaire » ; avant :
+  `performance` pendant toute la fumée, 22/11) : au départ, le profil d'origine est noté et
   le PC passe en `balanced` ; à chaque pause de la fumée (toutes les 5 s pendant une épreuve), la
   température du paquet CPU lue par les gardiens (`sensors`, ou `FUMEE_THERMOMETRE`) le fait
   passer en `performance` à partir de **78 °C** (ventilateurs plus forts, même raison que le 22/11)
@@ -1337,11 +1335,13 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   le profil d'origine est rendu dans le `finally` (verte, rouge, invalide, SIGTERM). Sur secteur
   seulement ; `powerprofilesctl` absent ou en échec (CI, autre PC) : réglage désactivé, une ligne au
   journal, jamais d'échec de fumée. `--profil balanced|performance` : profil fixe toute la fumée ;
-  `--profil aucun` ou `FUMEE_PROFIL=0` (sans l'option) : rien touché. **Limite** : la température
+  `--profil aucun` ou `FUMEE_PROFIL=0` (sans l'option) : rien touché. Droits : polkit
+  `switch-profile` = `allow_active` (vérifié le 22/11) ; seul un SIGKILL laisse `performance` :
+  `powerprofilesctl set balanced` à la main. **Limite** : la température
   n'est sondée qu'aux pauses ; une reconstruction d'image (un seul appel bloquant) n'est pas
   régulée. Tests : faux `powerprofilesctl` SEUL dans le PATH (`test_fumee_programme.py`, § 10).
 
-**Ordre, arrêt au PREMIER rouge** (`fumee.sh`) (les suivantes restent « non lancée » sur la page) :
+**Ordre du plan** (un rouge de `image`, `demarrage`, `rtf` ou `corps_sur` arrête la suite, qui reste « non lancée » sur la page) :
 les 4 images de la sim (reconstruites seulement si un chemin de `CHEMINS_IMAGES` — `machines/sim/`,
 `machines/{robot,vision}/docker/`, leurs listes de paquets, `legacy/dadou_control_ros/conf/` — a
 changé depuis la dernière fumée verte, ou si l'une manque) → sim multi-conteneurs headless (L2b :
@@ -1387,7 +1387,7 @@ transmis au régisseur, `stop` du jeu ≤ 0,5 s puis `route_speed` 0 ≤ 1 s, un
 aucune réplique ne prétend être allée au banc (ni, après un refus, avoir vu la lettre : motifs
 gravés). Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku). **FACULTATIVE** : sans `ANTHROPIC_API_KEY` dans
 `~/.config/didier/secrets.env` (ou sans `vision-conf-secret`), elle est « non lancée (pas de clé) »
-et ne rougit jamais la fumée (`fumee_page.py`, `FACULTATIVES`) ; seul un vrai rouge compte. Les
+et ne rougit jamais la fumée (`facultative = true` dans `plan.toml`) ; seul un vrai rouge compte. Les
 bascules de secours vues dans le journal de chat_node sont notées sur la page. À la main (sim
 lancée avec la surcouche, régisseur `jeu-a1` + `jeu:=true` et `gaze_follower` lancés) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-conversation.sh`.
@@ -1403,26 +1403,8 @@ les 32 fils : RTF 0,76 sim libre, 0,987 sim sur cœurs réservés. `FUMEE_COEURS
 désactive. Fumée tuée sans ménage : `python3 machines/sim/coeurs_reserves.py liberer` rend tout.
 Limite : les processus root hors conteneur ne sont pas déplacés.
 
-**Profil d'énergie « performance » (22/11, demande de David)** : sur le portable, la courbe des
-ventilateurs suit le profil de power-profiles-daemon (`powerprofilesctl`, qui pilote
-`platform_profile` quiet/balanced/performance). Au départ d'une fumée qui a lieu, `fumee.sh`
-mémorise le profil courant et passe en `performance` **seulement sur secteur**
-(`/sys/class/power_supply/ADP0/online` = 1, `FUMEE_SECTEUR` pour un autre fichier) ; le profil
-d'origine est rendu par `terminer()` (trap EXIT) quelle que soit l'issue : verte, rouge, Ctrl-C,
-arrêt de l'unité systemd (SIGTERM). Les deux bascules sont au journal
-(`~/.local/state/didier-fumee/journal.log`, « profil d'énergie : balanced -> performance » puis
-« profil d'énergie rendu »). Déjà en `performance` : rien touché, rien à rendre. Sur batterie,
-fichier illisible, `powerprofilesctl` absent ou en échec : profil inchangé, noté au journal, la
-fumée continue (jamais rouge pour ça). `FUMEE_PROFIL=0` désactive la bascule (CI, autre PC). Droits :
-polkit `switch-profile` = `allow_active` ; vérifié le 22/11 par `pkcheck` (lecture seule) depuis une
-unité `systemd-run --user` : autorisé tant que la session de David est active. Seul un SIGKILL
-(ou le PC coupé) laisse le profil en `performance` : `powerprofilesctl set balanced` à la main.
-Tests : faux `powerprofilesctl` en tête du PATH dans `test_fumee.py` (secteur, batterie, désactivé,
-déjà performance, absent ou en échec, SIGTERM et SIGINT pendant le démarrage de la sim).
-
-**Trois façons de la lancer**
-- `fumee.sh --si-due` : appelé toutes les 30 min par la minuterie **jusqu'au 28/11** (depuis F2, la
-  minuterie lance `python3 -m fumee --minuterie`, mêmes règles, ci-dessus). Ne fait RIEN
+**Façons de la lancer**
+- **La minuterie** (toutes les 30 min : `python3 -u -m fumee --minuterie`, ci-dessus). Ne fait RIEN
   si rien n'est dû ; dû = un commit touchant un **chemin TESTÉ** est entré dans `main` après le
   sha de la dernière page VERTE, OU 7 jours sans fumée verte. Chemins testés (règle du 10/11,
   liste gravée `CHEMINS_TESTES` en tête de `fumee_page.py`) : `packages/`, `data/`, `deploy/`,
@@ -1447,31 +1429,30 @@ déjà performance, absent ou en échec, SIGTERM et SIGINT pendant le démarrage
   toujours reportée → `notify-send` + ligne « RAPPEL » au journal (au plus toutes les 12 h).
 - **Verrou « sim occupée » (18/11)** : `~/tmp/didier/sim-occupee` (`FUMEE_SIM_OCCUPEE`), une ligne
   « <qui> <heure> », posé par les agents et par David pendant LEUR sim. Présent et âgé de moins
-  de **6 h** (date du fichier : le contenu n'a pas de jour) → `--si-due` reporte, la fumée lancée
-  à la main ou `--et-dodo` **refuse** (code 2) sauf `--forcer-verrou` (lève le verrou de fichier
-  seul : un conteneur vivant refuse toujours ; interdit avec `--si-due`). Plus vieux : ignoré,
+  de **6 h** (date du fichier : le contenu n'a pas de jour) → la minuterie reporte, une fumée
+  lancée à la main **refuse** (code 2) sauf `--forcer-verrou` (lève le verrou de fichier
+  seul : un conteneur vivant refuse toujours ; interdit avec `--minuterie`). Plus vieux : ignoré,
   noté au journal, jamais effacé. La fumée qui démarre pose elle-même « fumee <heure> » si le
   fichier est absent (une fumée lancée à la main n'est pas `didier-fumee.service` : un agent ne la
   verrait sinon qu'une fois ses conteneurs nés) et le retire à la fin ; un « fumee … » trouvé au
   départ est le reste d'une fumée tuée (le flock est à nous) : retiré. Un agent qui lance SA
   fumée retire d'abord son propre verrou (la fumée posera le sien).
-- `fumee.sh` : à la main, déroule même si pas due. Le RTF reste juge (rouge si < 0,8). Si une
-  autre fumée tient le verrou, attend 60 s (`FUMEE_VERROU_ATTENTE` ; le programme F1, lui, 6 h en file) puis **refuse en le disant**
-  (code 2) — avant le 16/11 elle sortait muette en 0, et la seconde de deux fumées enchaînées ne
-  faisait rien (verrou gardé ≤ 15 s par le `sleep` orphelin de la boucle des cœurs, corrigé).
-- `fumee.sh --et-dodo` : fumée forcée **puis `systemctl poweroff`** — à lancer en allant se
-  coucher, le PC s'éteint seul ≈ 45 min après, page commitée avant l'extinction. Refuse (code 2,
-  n'éteint pas) si une sim existe déjà ; si la minuterie a une fumée en cours, il l'attend (90 min
-  max) puis éteint sans en refaire une. **Essai à blanc : `FUMEE_DRY_POWEROFF=1`** remplace le
-  poweroff par un `echo`. **Garde-fou : l'extinction exige un vrai terminal** (stdin ET stdout
-  interactifs) ; sans terminal (agent, minuterie, script) `dodo()` refuse et l'écrit au journal.
-  Raison : le 07/11 à 21:07 un essai « à blanc » lancé sans `FUMEE_DRY_POWEROFF` a éteint le PC
-  de David. Pour tester une extinction : un faux `systemctl` en tête du PATH, jamais le vrai
-  (`test_fumee.py` le fait).
+- **À la main** : `python3 -m fumee` (options ci-dessus), même si pas due. Le RTF reste juge (rouge si
+  < 0,8). Si une autre fumée tient le verrou, elle attend son tour (file, 6 h au plus) puis **refuse en
+  le disant** (code 2).
+- **Fumée puis extinction du PC — pour David seul**, en allant se coucher, dans son terminal :
+  `cd machines/sim && python3 -m fumee --tout; systemctl poweroff` (`;` et non `&&` : le PC s'éteint
+  même sur une fumée rouge ; la page est commitée avant). **Jamais depuis un agent** : le 07/11 à
+  21:07 un essai « à blanc » a éteint le PC de David. `fumee.sh --et-dodo` a disparu en F3 (29/11) ;
+  le programme n'éteint jamais le PC. Pour tester une extinction : un faux `systemctl` en tête du
+  PATH, jamais le vrai.
 
 **Lire une page** : `docs/fumee/index.html` (la plus récente en tête) → `AAAA-MM-JJ.html` : sha
 testé (`-dirty` = l'arbre de David n'était pas propre, ce qui a été testé n'est pas un commit),
-durée, RTF, charge, une ligne par épreuve avec son compteur (`21 / 21 OK, 0 KO`) et son journal.
+durée, RTF, charge, le bilan des ÉPREUVES (« 16 épreuves sur 16 vertes » : une épreuve = une ligne du
+tableau), puis une ligne par épreuve avec ses VÉRIFICATIONS internes (les « N OK » de son script :
+`21 vérifications sur 21`, ou `16 vérifications sur 20, 4 KO`) et son journal. Une épreuve est verte
+quand toutes ses vérifications le sont.
 
 **Ce qui est dans git, ce qui ne l'est pas (décision de David, 16/11 : « je n'ai besoin des
 journaux ni sur Nextcloud ni sur GitHub »).** Dans `docs/fumee/` (versionné) : les pages, `index.html`
@@ -1486,7 +1467,7 @@ ont été retirés (`git rm --cached`, historique NON réécrit : `git show <com
 les retrouve) ; leurs anciennes pages gardent des liens morts.
 
 **Le brut est LOCAL** (`FUMEE_BRUT`, défaut `~/tmp/didier/fumee-brut/<id>/`, jamais
-dans git ni sur Nextcloud). **Purge** à la fin de chaque fumée (`fumee_page.py purger`) : brut d'une
+dans git ni sur Nextcloud). **Purge** à la fin de chaque fumée (`fumee_page.purger`) : brut d'une
 fumée **verte** supprimé au-delà de **30 jours** ; brut d'une fumée **rouge JAMAIS purgé** tant que
 son dossier ne porte pas le marqueur **`TRAITE`** (`touch ~/tmp/didier/fumee-brut/<id>/TRAITE`
 une fois la conclusion écrite dans `docs/incidents/`), puis 30 jours comme une verte.
@@ -1498,15 +1479,14 @@ avant le 29/11, elle portait le nom de l'épreuve SUIVANTE),
 les fichiers > 1 Mo réduits à leurs 3000 dernières lignes), **`captures-<épreuve>/`** (mesures
 de l'enregistreur, ENTIÈRES, gzippées au-delà de 64 ko — § Mesures des épreuves ; une ligne
 « MESURE INVALIDE » sur la page = l'enregistreur est mort, défaut du banc) et **`resultat.json`**, qui est la vérité
-(la page n'en est que le rendu : `python3 machines/sim/fumee_page.py pages --sortie docs/fumee
---brut ~/tmp/didier/fumee-brut` régénère le sommaire et les pages dont le brut existe encore). **Avant d'accuser une épreuve rouge, regarder le RTF** : sous 0,8 le régisseur
+(la page n'en est que le rendu, refait à chaque fumée ; le sommaire se refait depuis `historique.jsonl`). **Avant d'accuser une épreuve rouge, regarder le RTF** : sous 0,8 le régisseur
 (horloge murale) manque l'arrivée. Un arrêt propre (Ctrl-C, SIGTERM) en cours de route laisse une page
 rouge « interrompue » ; un SIGKILL ou une coupure de courant n'en laisse aucune.
 
-**Ce que le script ne fait jamais** : modifier l'arbre de travail hors `docs/fumee/` (le seul
+**Ce que le programme ne fait jamais** : modifier l'arbre de travail hors `docs/fumee/` (le seul
 commit est `git commit -- docs/fumee`, sans `-a` ni `add .`, sans push) ; lancer quoi que ce soit
 hors du domaine ROS 43 (posé en littéral par le compose, revérifié dans les quatre conteneurs) ; laisser la sim
-tourner (arrêt en `trap EXIT`, quoi qu'il arrive). Traces transitoires : `validate-catalogue.sh`
+tourner (arrêt dans un `finally`, quoi qu'il arrive) ; éteindre le PC. Traces transitoires : `validate-catalogue.sh`
 dépose puis supprime `json/sequences/tmp-l1c/` dans l'arbre ; `validate-data-edit.sh` écrit par
 le robot dans `data/` puis restaure tout (empreinte de `json/` et `medias/visuals/` vérifiée).
 
@@ -1530,23 +1510,22 @@ le robot dans `data/` puis restaure tout (empreinte de `json/` et `medias/visual
   nœud « intrus ». `validate-namespace.sh` ne garde plus que les lignes qui commencent par « / »
   (`noms_ros`) et affiche le reste comme bruit (`bruit_cli`, ⚠️ dans le journal, jamais compté ;
   gravé par `test_namespace_contract.py`). Toute nouvelle lecture d'une liste de la CLI fait de même.
-- Une fumée de `fumee.sh` n'a de sens que sur `main` : si le checkout est sur une autre branche,
-  `--si-due` reporte (une fumée à la main marque la branche sur la page). La minuterie du programme
-  (F2) ne reporte plus pour ça : elle fume `origin/main` dans son arbre, et ne commite pas.
+- Seule une fumée complète de `origin/main` fait référence. La minuterie fume `origin/main` dans son
+  arbre, quelle que soit la branche du checkout de David, et ne commite sa page que si ce checkout est
+  sur `main`.
 - **Jamais `docker logs … | grep -q` (ni `docker ps … | grep -q`) sous `pipefail`** : grep -q sort
   au premier motif, l'écrivain meurt de SIGPIPE (141) dès que la sortie dépasse un tampon, la
   pipeline échoue alors que le motif est là. Vu le 16/11 23:30 : avec la tête, chat_node (micro
   absent en sim, réessai toutes les 0,5 s) gonfle le journal vision de 350 Ko en 10 min ; le
   « Summary » colcon n'était plus compté (3/4 pendant 600 s) et CONV tombait rouge sans avoir
-  tourné. Reproduit 0/20 avec le vrai docker logs. `fumee.sh` capture d'abord (`etat_colcon`,
-  `conteneur_vivant`) ; gravé par `test_fumee.py` (faux docker bavard + garde sur tous les scripts
-  sous pipefail de `machines/sim/`).
+  tourné. Reproduit 0/20 avec le vrai docker logs. Le programme Python capture d'abord (pas de tube) ;
+  `test_fumee.py` garde les scripts shell de `machines/sim/` (aucun tel tube sous pipefail).
 - **Panne réseau pendant la reconstruction des images** (18/11 10:36 : DNS de Docker Hub en
   timeout sur le `FROM ros:jazzy-ros-base`, buildx résolvant les métadonnées même en cache) : la
   fumée rougissait en 11 s sans rien tester. Depuis le 18/11, un échec dont le journal montre le
   registre ou le DNS injoignable est rejoué UNE fois après `FUMEE_ATTENTE_RESEAU` (60 s) ; s'il
   persiste, le rouge porte « PANNE RÉSEAU … pas de Didier ». Un Dockerfile cassé n'est jamais
-  rejoué (`test_fumee.py`, journaux réels gravés).
+  rejoué (`fumee/images.py`).
 - **PC éteint pendant une fumée** (17/11 00:39 : bouton d'alimentation pendant la relance A1) :
   le démon docker s'arrête, la relance échoue. Depuis le 17/11 la page le dit (note « le PC
   s'éteignait », lue dans `systemctl is-system-running`) et `demarrage.log` donne l'état du
@@ -1564,14 +1543,12 @@ machines/sim/installer-fumee.sh --desinstaller  # arrête, désactive, supprime 
 Le `machines/sim` écrit dans l'unité (`WorkingDirectory`, d'où vient le CODE du programme ; la
 révision fumée reste `origin/main`) est celui du checkout d'où l'on lance l'installeur : **le
 relancer depuis le checkout de `main`** une fois le lot fusionné (un worktree peut disparaître).
-Une unité installée avant F2 lance encore `fumee.sh --si-due`, qui reporte tant que le checkout
-n'est pas sur `main`.
 **Première page réelle** : la fumée complète a été jouée une fois à la main le 07/11 (verte :
 RTF 0,979 ; namespace 5/5, catalogue 4/4, parle 3/3, V-R3 21/21, A1 14/14 ; 35 min), mais sa page
 a été perdue avec /tmp lors de l'extinction accidentelle ci-dessus. Aucune page n'existe donc
 dans `docs/fumee/` : la fumée est « due » et c'est la minuterie qui écrira la première page réelle.
-Tests hôte : `packages/didier_core/test/unit/test_fumee.py` (décision « due ? », pages, garde-fous du script avec
-un faux `docker`).
+Tests hôte : `packages/didier_core/test/unit/test_fumee.py` (décision « due ? », pages, historique, purge) et
+`test_fumee_programme.py` (le programme, avec un faux système).
 
 **A1 rouge à 7/14 par intermittence (08-11/11) — cause et correctif.** La sim tourne en réseau
 `host` ; sans `GZ_IP`, la découverte gz-transport part sur toutes les interfaces du PC (ponts

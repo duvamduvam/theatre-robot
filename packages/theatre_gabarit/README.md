@@ -19,21 +19,21 @@ Deux moitiés, pour ne copier ni code ni JSON :
 | `noeud.py` | `NoeudAppareil(nom_noeud, appareil, fabriques, charger)` (tient un nœud rclpy, pas d'héritage) : paramètres `pilote`, `config`, `sha_fichier` ; **la configuration est lue AVANT le pilote** (`self.config = charger(chemin)`, refus = `ValueError` -> sortie code 2, aucun pilote construit) ; état latché `<appareil>/etat` publié à chaque changement et au plus tard toutes les 2 s (`Battement`) ; `diagnostics` à 1 Hz (`niveau_diagnostic` : ERROR si un organe `absent`/`erreur`, WARN si un ordre refusé depuis < 10 s, sinon OK) ; sha lu dans `conf/DEPLOY_SHA` (`dev` si absent) ; `abonner(topic, rappel)` (StringTime `volatile(10)`, valeur décodée par `decode_or_raw`) ; `tourner()` : SIGINT/SIGTERM -> pilotes au repos, sortie 0 ; exception d'un rappel -> pilotes au repos, sortie 1 |
 | `pilotes.py` | `choisir(nom, fabriques, ros_domain_id, config)` : `sim` ou `materiel`, construit par `fabrique(config)` ; **`sim` hors domaine 43 = `PiloteRefuse`, sortie code 2** ; `Familles(audio=…, relais=…)` : un attribut par famille de matériel, `preparer(*args)` transmis à chacune ; santé `ok` / `absent` / `erreur` |
 | `lancement.py` | `groupe_appareil(paquet, executable, nom_noeud, config)` : arguments `robot_name`, `pilote` (défaut `materiel`), `config` ; UN `PushRosNamespace` absolu ; jamais `use_sim_time` |
-| `essais.py` | `Enregistreur` (faux pilote qui note ses appels) ; `verifier_appareil(dossier)` : la liste des gestes restants (11 causes, docstring du module) ; `LISTES_A_ETENDRE` : les listes gravées des tests partagés et de `fumee.sh` où chaque appareil doit entrer |
+| `essais.py` | `Enregistreur` (faux pilote qui note ses appels) ; `verifier_appareil(dossier)` : la liste des gestes restants (11 causes, docstring du module) ; `LISTES_A_ETENDRE` : les listes gravées des tests partagés où chaque appareil doit entrer |
 
 **Règle d'émergence** : rien n'entre ici que la sono (`sono_core`, L3b) n'utilise ; un 5e module
 exige un 2e appareil qui en a besoin. `verifier_appareil` exige que chaque appareil importe les
 4 modules (cause 10).
 
 **Les listes gravées** (bilan L3d, 28/11 : en L3b, la sono a dû étendre des dizaines de listes
-écrites en dur dans les tests du contrat, du pont, du cœur, de la fumée et de `fumee.sh`, sans
+écrites en dur dans les tests du contrat, du pont, du cœur et de la fumée, sans
 qu'aucun texte ne les cite) : elles restent gravées — c'est ce qui fait rougir un appareil ajouté
-ou retiré par erreur —, mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (58 au 28/11 :
+ou retiré par erreur —, mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (51 au 29/11 ;
 geste, fichier, constante ou test, motif), et `test_gabarit.py` rend chaque liste où l'appareil
 manque comme un geste : « G9 liste gravée : « "didier-sim-essai" » à ajouter à SERVICES de
-packages/didier_core/test/unit/test_compose_sim.py ». Trois COMPTES gravés suivent aussi : le
-nombre de services du compose (`{services}`), d'épreuves après le socle (`{apres_socle}`) et
-d'épreuves à script (`{scripts}`), lus dans le compose et le plan. Pendant tous les gestes G1 à G10,
+packages/didier_core/test/unit/test_compose_sim.py ». Deux COMPTES gravés suivent aussi : le
+nombre de services du compose (`{services}`) et d'épreuves après le socle (`{apres_socle}`), lus
+dans le compose et le plan. Pendant tous les gestes G1 à G10,
 **aucun test du cœur ne rougit sans que `test_gabarit.py` le dise** (rejoué à blanc le 28/11 sur
 l'appareil jetable `essai`, relevé
 [`docs/seances/2026-11-28-chrono-L3.md`](../../docs/seances/2026-11-28-chrono-L3.md) § Bilan L3d).
@@ -102,16 +102,14 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    dans `$DIDIER_SIM_JOURNAUX/log-<nom>`. Le programme de fumée prend seul, dans le compose, le
    conteneur, l'image (contexte du build + listes de `conf`), le dossier de journaux (créé avant
    `up`) et la récolte ; puis les listes gravées dites par `test_gabarit.py`
-   (`test_compose_sim.py`, `test_fumee_programme.py`, `test_coeurs_reserves.py`, `test_fumee.py`)
-   et `fumee.sh` (fumée de nuit jusqu'à F3, alignée à la main). L'appareil apparaît dans la tuile
-   « Appareils ».
+   (`test_compose_sim.py`, `test_fumee_programme.py`, `test_coeurs_reserves.py`, `test_fumee.py`).
+   L'appareil apparaît dans la tuile « Appareils ».
 10. **G10 — épreuve** : `machines/sim/validate-<nom>.sh` (modèle : `validate-sono.sh`), son
     `[[epreuve]]` (`id = "<nom>"`) dans `machines/sim/fumee/plan.toml`, et **son montage dans
     `monde`** : une ligne `- ./validate-<nom>.sh:/home/ros2_ws/validate-<nom>.sh:ro` dans les
     volumes du service `monde` (un montage par script, `verifier_appareil` le contrôle) ; listes
     gravées des épreuves (`test_fumee_programme.py`, `test_fumee.py`, `test_compose_sim.py`,
-    `SIM_A_PLAT` de `test_arborescence.py`, `fumee_page.EPREUVES`, `ATTENDU_<NOM>` et
-    `lancer_validation` de `fumee.sh`) ; fumée ciblée verte.
+    `SIM_A_PLAT` de `test_arborescence.py`, `fumee_page.EPREUVES`) ; fumée ciblée verte.
 11. **G11 — déploiement** : `ansible-playbook -i hosts deploy-pios.yml -e target_group=sono`,
     `./ecart-pi.sh sono --graver`, puis `./ecart-pi.sh sono` vert.
 
@@ -128,6 +126,6 @@ Gravé : les 4 modules ; `choisir("sim", …, 42)` lève ; `fabrique(config)` et
 `NoeudAppareil` (faux rclpy) lit la config avant le pilote, refus = code 2 ; battement à 2,0 s ;
 niveaux de diagnostic ; `verifier_appareil` rougit pour chacune des 11 causes (un cas par cause,
 dont `stop_signal` ARM et sim, montage du script, module non importé, liste gravée sans
-l'appareil ou introuvable, `fumee.sh`) ; l'appareil jetable `essai`, généré dans un dossier
+l'appareil ou introuvable) ; l'appareil jetable `essai`, généré dans un dossier
 temporaire avec les fichiers des listes gravées en liens, a ses tests rouges pour les bonnes
-raisons, s'importe (fabriques à config), et sa liste de 79 gestes est gravée en entier.
+raisons, s'importe (fabriques à config), et sa liste de 73 gestes est gravée en entier.

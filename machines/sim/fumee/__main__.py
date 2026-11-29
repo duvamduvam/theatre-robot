@@ -11,7 +11,7 @@ F2 (28/11) : une branche sans --tout ni sélection ne joue que les épreuves de 
 seule une fumée COMPLÈTE de origin/main fait référence (tout le reste est un essai) ; statut
 `fumee-locale` posé sur le sha d'une branche (fumee/statut.py) ; une fumée demandée pendant qu'une
 autre tourne attend son tour ; page hors de docs/fumee si le checkout n'est pas sur main.
-« Et dodo » (extinction) reste dans fumee.sh : ce programme n'éteint JAMAIS le PC.
+Ce programme n'éteint JAMAIS le PC (l'extinction après fumée est l'affaire de David seul : docs/operations.md).
 """
 import argparse
 import os

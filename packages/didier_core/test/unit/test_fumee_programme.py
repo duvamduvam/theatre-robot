@@ -246,7 +246,7 @@ def test_journaux_et_recolte_deduits_du_compose(tmp_path):
     assert journaux_par_service(c) == {"monde": "log", "robot": "log", "projo": "log-projo"}
     assert journaux_du_compose(c) == ("log", "log-projo")
     assert sim.recolte(journaux_par_service(c)) == (("monde", "ros2_ws-log"), ("projo", "projo-log"))
-    # Plus aucune liste écrite à la main hors de fumee.sh (aligné à la main jusqu'à F3, gravé ailleurs).
+    # Plus aucune liste de journaux écrite à la main.
     seance = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
     assert "journaux_du_compose" in seance and "log-vision" not in seance
     assert "log-vision" not in (SIM / "fumee" / "sim.py").read_text(encoding="utf-8")
@@ -255,7 +255,7 @@ def test_journaux_et_recolte_deduits_du_compose(tmp_path):
         ("demarrage", "Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus")]
 
 
-def test_plan_dans_l_ordre_de_fumee_sh_et_de_la_page():
+def test_plan_dans_l_ordre_de_la_page():
     assert [e.id for e in PLAN] == IDS
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
     assert [e.id for e in PLAN if e.type == "interne"] == ["image", "demarrage", "rtf", "parle"]
@@ -316,45 +316,31 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
                                  "conversation")
 
 
-# --- 2. Mêmes valeurs que fumee.sh tant que les deux existent --------------------------------
+# --- 2. Valeurs gravées du plan ---------------------------------------------------------------
 
-def test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh():
-    texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
-    sh = {m[0].lower(): int(m[1]) for m in re.findall(r"^ATTENDU_([A-Z0-9_]+)=([0-9]+)", texte, re.M)}
+def test_valeurs_attendues_du_plan_gravees():
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
     # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "objets": 13,
                        "conversation": 20}
-    assert du_plan == sh
-    # Script, motif et délai de chaque lancer_validation de fumee.sh.
-    appels = re.findall(r"lancer_validation (\w+) (\S+) \"\$ATTENDU_\w+\" '([^']+)' ([0-9]+)", texte)
-    assert len(appels) == 12
-    for ident, script, motif, delai in appels:
-        ep = next(e for e in PLAN if e.id == ident)
-        assert (ep.script, ep.motif, ep.delai_s) == (script, motif, int(delai))
+    # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
+    assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
+        ("namespace", "validate-namespace.sh", "validate-namespace", 300),
+        ("catalogue", "validate-catalogue.sh", "validate-catalogue", 180),
+        ("edition", "validate-data-edit.sh", "validate-data-edit", 300),
+        ("machines", "validate-machines.sh", "validate-machines", 180),
+        ("sono", "validate-sono.sh", "=== SONO", 180),
+        ("audio", "validate-audio.sh", "=== AUDIO", 180),
+        ("corps_sur", "validate-corps-sur.sh", "=== CS", 1800),
+        ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
+        ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
+        ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
+        ("objets", "validate-objets.sh", "=== OBJ", 900),
+        ("conversation", "validate-conversation.sh", "=== CONV", 600)]
 
 
-def test_fumee_sh_deroule_ses_phases_dans_l_ordre_du_plan():
-    """F2 (28/11) : une épreuve ajoutée au plan l'est aussi au DÉROULÉ de fumee.sh (« et dodo »),
-    au même rang ; une phase écrite mais jamais appelée ne passe plus."""
-    texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
-    corps = re.search(r"^deroule\(\) \{\n(.*?)^\}", texte, re.M | re.S).group(1)
-    phases = re.findall(r"^  (phase_\w+) \|\| return 0$", corps, re.M)
-    assert phases == ["phase_image", "phase_demarrage", "phase_rtf", "phase_simples", "phase_machines",
-                      "phase_corps_sur", "phase_pannes", "phase_chantiers", "phase_a1", "phase_objets",
-                      "phase_conversation"]
-    joues = []
-    for phase in phases:
-        bloc = re.search(r"^{}\(\) \{{\n(.*?)^\}}".format(phase), texte, re.M | re.S).group(1)
-        joues += re.findall(r"^ +lancer_validation (\w+) ", bloc, re.M)
-    assert joues == [e.id for e in PLAN if e.type == "script"]
-
-
-def test_chemins_images_egaux_a_ceux_de_fumee_sh():
-    texte = (SIM / "fumee.sh").read_text(encoding="utf-8")
-    bloc = re.search(r"^CHEMINS_IMAGES=\(([^)]*)\)", texte, re.M).group(1)
-    assert sorted(images.CHEMINS_IMAGES) == sorted(bloc.split())
+def test_chemins_images_graves():
     assert images.CHEMINS_IMAGES == (
         "machines/sim", "machines/robot/docker", "machines/robot/packages-docker.txt",
         "machines/robot/requirements.txt", "machines/vision/docker", "machines/vision/packages-docker.txt",
@@ -405,23 +391,19 @@ def _fumee(**autres):
     (_fumee(a1="invalide"), ("invalide", None)),
     (_fumee(chantiers="invalide", objets="rouge"), ("rouge", "objets")),     # un rouge après une invalide l'emporte
     (_fumee(rtf="invalide", namespace="non_lance", conversation="non_lance"), ("invalide", None)),
-    (_fumee()[:5], ("rouge", None)),                                        # interrompue : jamais verte
 ])
 def test_verdict_d_une_fumee(epreuves, attendu):
-    assert fp.verdict_global(epreuves) == attendu      # la page et « due ? »
-    if len(epreuves) == len(IDS):                      # le programme, sur les épreuves jouées
-        assert rapport.verdict(epreuves) == attendu
+    assert rapport.verdict(epreuves) == attendu
 
 
 def test_une_selection_n_est_pas_une_fumee_interrompue():
     jouees = [{"id": i, "statut": "vert"} for i in ("image", "demarrage", "rtf", "a1")]
     assert rapport.verdict(jouees) == ("vert", None)
-    assert fp.verdict_global(jouees) == ("rouge", None)   # d'où le verdict du programme
 
 
 def test_facultative_non_lancee_laisse_la_fumee_verte():
     ep = _fumee()[:-1] + [{"id": "conversation", "statut": "non_lance", "facultative": True}]
-    assert fp.verdict_global(ep) == ("vert", None)
+    assert rapport.verdict(ep) == ("vert", None)
 
 
 def test_une_invalide_n_est_ni_derniere_verte_ni_un_rouge_pour_due():
@@ -495,7 +477,7 @@ def test_temps_reel_trop_bas_deux_fois_invalide_et_bloque(tmp_path):
     assert statuts(r) == {"image": "vert", "demarrage": "vert", "rtf": "invalide", "namespace": "non_lance"}
     assert r[2]["detail"] == "invalide : temps réel 0.700 < 0.8 deux fois, à 2 min d'écart (PC trop occupé)"
     assert sy.lances == []
-    assert fp.verdict_global(r) == ("invalide", None)
+    assert rapport.verdict(r) == ("invalide", None)
 
 
 # --- 6. Bloquants ------------------------------------------------------------------------------
@@ -516,7 +498,7 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
     s = statuts(r)
     assert (s["a1"], s["objets"], s["conversation"]) == ("rouge", "vert", "vert")
     assert sy.lances[-2:] == ["validate-objets.sh", "validate-conversation.sh"]
-    assert fp.verdict_global(r) == ("rouge", "a1")
+    assert rapport.verdict(r) == ("rouge", "a1")
 
 
 # --- 7. Regroupement des sims ---------------------------------------------------------------
@@ -597,7 +579,7 @@ def test_hors_ligne_aucun_build_et_conversation_non_lancee(tmp_path, secrets):
     assert r[-1] == {"id": "conversation", "statut": "non_lance", "facultative": True,
                      "detail": "non lancée (hors ligne)", "duree_s": 0}
     assert "validate-conversation.sh" not in sy.lances
-    assert fp.verdict_global(r) == ("vert", None)
+    assert rapport.verdict(r) == ("vert", None)
     assert len(sy.ups()) == 6   # 7 démarrages du plan, moins celui de la conversation (F2 : + pannes)
 
 
@@ -1217,7 +1199,7 @@ def test_minuterie_reporte_dans_une_plage_sans_commit(banc):
     ("1-7 x 24", 4, 12, False),     # illisible : ignorée
     ("", 4, 12, False),
 ])
-def test_plages_sans_commit_memes_regles_que_fumee_sh(texte, jour, heure, dedans):
+def test_plages_sans_commit(texte, jour, heure, dedans):
     assert minuterie.dans_plage(texte, jour, heure) is dedans
 
 
@@ -1227,7 +1209,7 @@ def test_minuterie_rappel_quand_reportee_au_plus_toutes_les_12_h(banc):
     assert programme.main(["--minuterie"], sy=sy) == 0
     assert programme.main(["--minuterie"], sy=sy) == 0   # 30 min plus tard : pas de second rappel
     assert _notifs(sy) == [["Didier : fumée en retard", "Due depuis plus de 2 jours, toujours reportée. "
-                                                         "Lance fumee.sh --et-dodo en allant te coucher."]]
+                                                         "Lance la fumée (python3 -m fumee --tout) quand le PC est libre."]]
     assert _journal(tmp_path).count("RAPPEL : une fumée est due depuis 2026-11-25T10:00:00+01:00 et reste "
                                     "reportée (la sim est réservée par « agent 20:00 »") == 1
     assert sy.ups() == []
@@ -1547,3 +1529,15 @@ def test_main_attend_six_heures_par_defaut_la_minuterie_jamais(banc, monkeypatch
     monkeypatch.setattr(bancs, "prendre_flock", lambda etat, attente, **k: vus.append(attente) or vrai(etat, 0))
     programme.main(["--epreuves", "edition"], sy=sy)
     assert vus == [21600]
+
+
+def test_les_coeurs_reserves_sont_rendus_meme_sur_une_fumee_rouge(banc, monkeypatch):
+    # F3 (29/11) : protection portée de l'ancien test bash « terminer() rend les cœurs » — le
+    # programme les rend dans le `finally` de main(), y compris quand une épreuve rougit.
+    # Mutation : retirer f.liberer_coeurs() du finally -> ce test rougit.
+    sy, _ = banc
+    sy.comptes["validate-data-edit.sh"] = [(ligne("edition", 12, 1), 1)]
+    rendus = []
+    monkeypatch.setattr(epreuve.Contexte, "liberer_coeurs", lambda self: rendus.append(True))
+    assert programme.main(["--epreuves", "edition"], sy=sy) != 0
+    assert rendus == [True]

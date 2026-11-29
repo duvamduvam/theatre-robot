@@ -157,7 +157,7 @@ def une_fois(f, ep) -> dict:
 
 def dit(texte: str) -> None:
     """Une ligne de progression datée sur la sortie (F1, 26/11 : la 1re fumée n'affichait rien
-    avant la fin ; fumee.sh annonçait chaque étape). flush : le journal se lit en direct."""
+    avant la fin ). flush : le journal se lit en direct."""
     print("[fumée {}] {}".format(time.strftime("%H:%M:%S"), texte), flush=True)
 
 
