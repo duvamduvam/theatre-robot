@@ -1452,7 +1452,8 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
   le disant** (code 2).
 - **Fumée puis extinction du PC — pour David seul**, en allant se coucher, dans son terminal :
   `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q --detach origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
-  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant). **Jamais depuis un agent** : le 07/11 à
+  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant).
+  Raccourci local (29/11) : la fonction `dodo` du `~/.bashrc` de David fait exactement cela. **Jamais depuis un agent** : le 07/11 à
   21:07 un essai « à blanc » a éteint le PC de David. `fumee.sh --et-dodo` a disparu en F3 (29/11) ;
   le programme n'éteint jamais le PC. Pour tester une extinction : un faux `systemctl` en tête du
   PATH, jamais le vrai.
