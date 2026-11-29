@@ -1450,13 +1450,14 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
 - **À la main** : `python3 -m fumee` (options ci-dessus), même si pas due. Le RTF reste juge (rouge si
   < 0,8). Si une autre fumée tient le verrou, elle attend son tour (file, 6 h au plus) puis **refuse en
   le disant** (code 2).
-- **Fumée puis extinction du PC — pour David seul**, en allant se coucher, dans son terminal :
+- **Fumée puis extinction du PC (`dodo`)**, en allant se coucher. David tape `dodo` (fonction de son
+  `~/.bashrc`, 29/11), ou l'écrit à l'agent, qui la lance détachée (`systemd-run --user`) : c'est le
+  **seul** cas où un agent éteint le poste, et seulement sur demande écrite de David (règle du 29/11,
+  `CLAUDE.md` ; le 07/11 à 21:07, un essai « à blanc » avait éteint le PC). Ce que fait `dodo` :
   `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q --detach origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
-  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant).
-  Raccourci local (29/11) : la fonction `dodo` du `~/.bashrc` de David fait exactement cela. **Jamais depuis un agent** : le 07/11 à
-  21:07 un essai « à blanc » a éteint le PC de David. `fumee.sh --et-dodo` a disparu en F3 (29/11) ;
-  le programme n'éteint jamais le PC. Pour tester une extinction : un faux `systemctl` en tête du
-  PATH, jamais le vrai.
+  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant). Le
+  programme de fumée lui-même n'éteint jamais le PC. Pour tester une extinction : un faux
+  `systemctl` en tête du PATH, jamais le vrai.
 
 **Lire une page** : `docs/fumee/index.html` (la plus récente en tête) → `AAAA-MM-JJ.html` : sha
 testé (`-dirty` = l'arbre de David n'était pas propre, ce qui a été testé n'est pas un commit),
