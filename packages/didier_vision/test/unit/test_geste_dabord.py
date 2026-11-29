@@ -6,6 +6,7 @@ jamais un geste inventé à partir d'une ligne mal lue.
 
 import pytest
 
+from didier_vision.ai import geste_dabord
 from didier_vision.ai.geste_dabord import (
     CLES_GESTE,
     LIGNE_MAX_CHARS,
@@ -316,3 +317,39 @@ class TestFiltreLignesGeste:
         assert next(filtre) == "Bonjour"
         filtre.close()
         assert ferme == [True], "arrêt vocal : la connexion LLM doit être libérée"
+
+
+# --- Repli d'un appel 2 muet (fumée de main du 29/11 03:51, scène D) -----------------
+
+def test_repli_pause_texte_grave():
+    assert geste_dabord.REPLI_PAUSE == "Je regarde…"
+
+
+@pytest.mark.parametrize("reponse,attendu", [
+    ({"demande": {"cmd": "pause", "origine": "david", "objet": "banc"}, "effect": "accepted",
+      "reason": None, "source": "jeu"}, "Je regarde…"),
+    ({"demande": {"cmd": "pause", "origine": "david"}, "effect": "accepted"}, "Je regarde…"),
+    ({"demande": {"cmd": "pause", "origine": "david"}, "effect": "dropped", "reason": "arrete"}, None),
+    ({"demande": {"cmd": "aller_voir", "objet": "banc"}, "effect": "accepted"}, None),
+    ({"demande": {"cmd": "go", "origine": "david"}, "effect": "accepted"}, None),
+    ({"demande": "pause", "effect": "accepted"}, None),
+    ({"effect": "accepted"}, None),
+    (None, None),
+    ("accepted", None),
+])
+def test_repli_apres_geste(reponse, attendu):
+    assert geste_dabord.repli_apres_geste(reponse) == attendu
+
+
+def test_appel_2_sans_panne_termine_le_flux_et_ferme_lamont():
+    ferme = []
+
+    def _flux():
+        try:
+            yield "Je "
+            raise RuntimeError("réseau")
+        finally:
+            ferme.append(True)
+
+    assert list(geste_dabord.appel_2_sans_panne(_flux())) == ["Je "]
+    assert ferme == [True]
