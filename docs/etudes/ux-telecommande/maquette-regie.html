@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Télécommande de Didier — maquette « Régie » à cliquer</title>
+<!--
+  Étude UX télécommande, étape 2 (29/11/2026). Un fichier, aucun réseau, double-clic.
+  Direction « Régie » choisie par David le 29/11. Écran réel : LCD 3,5" 480 × 320, tactile, montré pixel pour pixel.
+  UN état (S), lu par l'écran, le gant et la page scène ; UNE porte d'entrée : action(nom, origine).
+  Décisions du 29/11 : tout tactile. Navigation, STOP et GO sur l'écran ; STOP aussi au gant ; le boîtier = le manche seul,
+  armé par une touche de l'écran (pas d'homme-mort tenu).
+  Paramètres d'URL pour les captures : ?ecran=jeu|ordres|cibles|reglages|eteindre|pret|stop|armer|conduite|coupe
+-->
+<style>
+  body { margin: 0; background: #17171a; color: #e8e8ec; font: 15px/1.45 "Ubuntu Sans", system-ui, sans-serif; }
+  header { padding: 14px 24px 0; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  h1 { font-size: 1.2rem; margin: 0; } header span { color: #a5a7b3; }
+  main { display: grid; grid-template-columns: 520px 300px minmax(340px, 1fr); gap: 16px; padding: 14px 24px; }
+  @media (max-width: 1240px) { main { grid-template-columns: 1fr; } }
+  .carte { background: #1f1f24; border: 1px solid #2e2e36; border-radius: 10px; padding: 14px; }
+  h2 { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: #a5a7b3; margin: 0 0 10px; }
+  .note { color: #a5a7b3; font-size: .85rem; margin: 8px 0 0; }
+  .bezel { padding: 6px; background: #000; border-radius: 6px; width: 480px; }
+  label.coche { display: inline-flex; gap: 6px; align-items: center; color: #a5a7b3; font-size: .85rem; margin-top: 6px; }
+  button { font: inherit; cursor: pointer; }
+
+  .gant { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .gant button { height: 46px; border-radius: 23px; border: 1px solid #44444f; background: #26262d; color: #e8e8ec; font-weight: 700; font-size: .8rem; }
+  .gant button.actif { border-color: #fb8b24; color: #fb8b24; }
+  .monde { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .monde button { background: none; border: 1px solid #44444f; color: #e8e8ec; border-radius: 6px; padding: 4px 9px; }
+  .essais { margin: 0; padding-left: 18px; color: #c9cbd6; font-size: .88rem; } .essais li { margin: 3px 0; }
+
+  /* Page scène : la grande paire STOP / GO dit l'état (principe 11) */
+  .grand { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grand button { height: 92px; border-radius: 12px; font-size: 1.7rem; font-weight: 800; background: #1a1a1f; color: #6b6d7c; border: 2px solid #2e2e36; }
+  .grand small { display: block; font-size: .75rem; font-weight: 500; }
+  .grand .g-stop.allume { background: #d81f26; border-color: #d81f26; color: #fff; }
+  .grand .g-go.allume { background: #46d17f; border-color: #46d17f; color: #05140a; }
+  .grand .g-go.pas-lancee { border: 2px dashed #46d17f; color: #e8e8ec; }
+  #journal { list-style: none; margin: 12px 0 0; padding: 0; font: .8rem "Ubuntu Sans Mono", monospace; max-height: 300px; overflow: auto; }
+  #journal li { padding: 2px 0; border-bottom: 1px solid #2e2e36; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #journal .o-web { color: #8fb4ff; } #journal .o-gant { color: #c7a6ff; } #journal .refus { color: #ff8a80; }
+
+  /* ═════════ L'écran : 480 × 320, structure commune ═════════ */
+  .scr { width: 480px; height: 320px; position: relative; overflow: hidden; display: grid;
+         grid-template-rows: 34px 1fr 50px; background: var(--fond); color: var(--texte); font-family: var(--police); }
+  .hd { display: flex; align-items: stretch; background: var(--hd-fond); border-bottom: var(--filet); font: var(--hd-police); }
+  .tab { display: flex; align-items: center; padding: 0 12px; color: var(--doux); letter-spacing: var(--espace); }
+  .tab.on { color: var(--tab-on-texte); background: var(--tab-on-fond); box-shadow: var(--tab-on-ombre); }
+  .hd .sp { flex: 1; }
+  .hd .fil { display: flex; align-items: center; color: var(--doux); font-weight: 500; letter-spacing: 0; padding-right: 8px; text-transform: none; }
+  .hd .lien { align-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--go); margin-right: 10px; box-shadow: var(--lien-ombre); }
+  .bd { position: relative; min-height: 0; }
+
+  /* Pied : l'état STOP / GO, toujours au même endroit (principe 11) */
+  .ft { display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: var(--filet); }
+  .ft .etat { font: var(--etat-police); letter-spacing: var(--espace); }
+  .ft .txt { flex: 1; font: var(--pied-police); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ft .qui { font: 500 13px "Ubuntu Sans Mono", monospace; opacity: .8; }
+  .ft.go { background: var(--go-fond); color: var(--go-texte); }
+  .ft.stop { background: var(--stop); color: #fff; }
+  .ft.attente { background: var(--attente-fond); color: var(--attente-texte); }
+  .ft.manuel { background: var(--manuel); color: #1a1200; }
+
+  /* JEU : le fil à gauche, les gros boutons tactiles à droite (structure de l'ancien écran P) */
+  .jeu { display: grid; grid-template-columns: 1fr 150px; height: 100%; }
+  .fil-liste { padding: 6px 8px 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+  .it { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; font: var(--ligne-police); color: var(--texte); white-space: nowrap; overflow: hidden; }
+  .it .n { font: 500 13px "Ubuntu Sans Mono", monospace; color: var(--doux); width: 22px; flex: none; }
+  .it.fait { color: var(--fait); } .it.fait .n { color: var(--fait); }
+  .it.cur { height: 76px; background: var(--cur-fond); color: var(--cur-texte); border: var(--cur-bord); border-radius: var(--rayon);
+            box-shadow: var(--cur-ombre); font: var(--cur-police); white-space: normal; line-height: 1.05; }
+  .it.cur .n { color: var(--cur-n); align-self: flex-start; margin-top: 10px; }
+  .acts { display: grid; grid-template-rows: 1fr 54px 54px; gap: 6px; padding: 6px 8px 6px 0; }
+  .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--rayon);
+         background: var(--btn-fond); color: var(--btn-texte); border: var(--btn-bord); font: var(--btn-police); letter-spacing: var(--espace); }
+  .btn small { font: 500 12px "Ubuntu Sans", sans-serif; letter-spacing: 0; opacity: .75; text-transform: none; margin-top: 2px; }
+  .btn.envoi { background: var(--action); color: var(--action-texte); border: var(--action-bord); box-shadow: var(--action-ombre); font: var(--envoi-police); }
+  .hb { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+  /* ORDRES : six tuiles, les mots de la page scène */
+  .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 8px; padding: 8px 10px; height: 100%; box-sizing: border-box; }
+  .tuile { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: var(--rayon);
+           background: var(--btn-fond); color: var(--btn-texte); border: var(--btn-bord); font: var(--tuile-police); line-height: 1.1; }
+  .tuile small { font: 500 12.5px "Ubuntu Sans", sans-serif; color: var(--doux); margin-top: 5px; }
+  .tuile.refus { opacity: .32; }
+  .tuile.cur { background: var(--cur-fond); color: var(--cur-texte); border: var(--cur-bord); box-shadow: var(--cur-ombre); }
+  .tuile.cur small { color: var(--cur-n); }
+
+  /* PRÊT : séance pas lancée */
+  .pret { display: grid; grid-template-columns: 190px 1fr; height: 100%; }
+  .coches { padding: 14px 6px 0 16px; font: var(--ligne-police); display: flex; flex-direction: column; gap: 9px; }
+  .coches span::before { content: "✔"; color: var(--go); display: inline-block; width: 26px; }
+  .coches span.ko::before { content: "✘"; color: var(--stop); }
+  .coches span.ko { color: var(--doux); }
+  .appel { margin: 12px 12px 12px 4px; border-radius: var(--rayon); border: var(--appel-bord); display: flex; flex-direction: column;
+           align-items: center; justify-content: center; text-align: center; gap: 4px; background: var(--appel-fond); }
+  .appel b { font: var(--appel-police); color: var(--go-vif); letter-spacing: var(--espace); line-height: 1; }
+  .appel span { font: var(--ligne-police); }
+  .appel small { font: 500 12.5px "Ubuntu Sans", sans-serif; color: var(--doux); }
+
+  /* CONDUITE : homme-mort tenu */
+  .conduite { display: grid; grid-template-columns: 1fr 170px; height: 100%; align-items: center; }
+  .axes { padding-left: 18px; }
+  .axes .l { font: 600 13px "Ubuntu Sans", sans-serif; color: var(--doux); letter-spacing: .08em; text-transform: uppercase; }
+  .axes .v { font: var(--chiffre-police); color: var(--texte); line-height: 1; margin-bottom: 10px; }
+  .axes .v i { font: 500 20px "Ubuntu Sans", sans-serif; color: var(--doux); font-style: normal; margin-left: 4px; }
+  .manche { width: 140px; height: 140px; border-radius: 50%; border: var(--manche-bord); position: relative; box-shadow: var(--manche-ombre);
+            background: var(--manche-fond); }
+  .manche::before, .manche::after { content: ""; position: absolute; background: var(--manche-croix); }
+  .manche::before { left: 50%; top: 10px; bottom: 10px; width: 1px; } .manche::after { top: 50%; left: 10px; right: 10px; height: 1px; }
+  .manche i { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--manuel); left: 39px; top: 25px; box-shadow: var(--point-ombre); }
+
+  /* ═════════ A — RÉGIE : pupitre de théâtre, noir chaud et ambre ═════════ */
+  .t-A { --police: "Ubuntu Sans", sans-serif; --fond: #0f0c0d; --texte: #f4ede2; --doux: #a3978d; --fait: #5d544f;
+    --filet: 1px solid #2e2526; --rayon: 4px; --espace: .06em;
+    --hd-fond: #171213; --hd-police: 800 14px "Ubuntu Sans", sans-serif; --tab-on-texte: #0f0c0d; --tab-on-fond: #fb8b24; --tab-on-ombre: none; --lien-ombre: none;
+    --go: #46d17f; --go-vif: #46d17f; --go-fond: #12301f; --go-texte: #8df0b4; --stop: #d81f26; --attente-fond: #2a2021; --attente-texte: #f4ede2; --manuel: #fb8b24;
+    --etat-police: 800 24px "Ubuntu Sans", sans-serif; --pied-police: 600 16px "Ubuntu Sans", sans-serif;
+    --ligne-police: 600 19px "Ubuntu Sans", sans-serif; --cur-police: 800 27px "Ubuntu Sans", sans-serif;
+    --cur-fond: linear-gradient(90deg, #3a0c15, #24090f); --cur-texte: #fff6e8; --cur-bord: none; --cur-ombre: inset 5px 0 0 #fb8b24; --cur-n: #fb8b24;
+    --btn-fond: #1c1617; --btn-texte: #f4ede2; --btn-bord: 1px solid #3a2f30; --btn-police: 800 21px "Ubuntu Sans", sans-serif;
+    --action: #fb8b24; --action-texte: #160c00; --action-bord: none; --action-ombre: none; --envoi-police: 800 25px "Ubuntu Sans", sans-serif;
+    --tuile-police: 800 22px "Ubuntu Sans", sans-serif; --appel-bord: 2px dashed #46d17f; --appel-fond: #111a14; --appel-police: 800 68px "Ubuntu Sans", sans-serif;
+    --chiffre-police: 800 54px "Ubuntu Sans Mono", monospace; --manche-bord: 2px solid #3a2f30; --manche-fond: #171213; --manche-croix: #3a2f30; --manche-ombre: none; --point-ombre: none; }
+  .t-A .tab, .t-A .btn, .t-A .ft .etat, .t-A .tuile { text-transform: uppercase; }
+  .t-A .hd .tab, .t-A .btn, .t-A .tuile, .t-A .ft .etat, .t-A .appel b { font-stretch: condensed; }
+
+
+  /* Compléments de la maquette : pied tactile (la paire STOP / GO), listes, voile, confirmation */
+  .scr { grid-template-rows: 34px 1fr 58px; }
+  .ft { padding-right: 0; }
+  .ft .act { align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 124px; cursor: pointer;
+             font: var(--etat-police); letter-spacing: var(--espace); text-transform: uppercase; font-stretch: condensed; }
+  .ft .a-stop { background: #d81f26; color: #fff; }
+  .ft .a-go { background: #46d17f; color: #05140a; }
+  .appel { cursor: pointer; }
+  .armer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .armer .btn { width: 300px; height: 110px; cursor: pointer; font: var(--envoi-police); border-color: #fb8b24; color: #fb8b24; }
+  .armer small { font: 500 14px "Ubuntu Sans", sans-serif; color: var(--doux); text-align: center; }
+  .pilote { display: grid; grid-template-columns: 1fr 150px; height: 100%; }
+  .pilote .conduite { grid-template-columns: 1fr 124px; } .pilote .manche { width: 110px; height: 110px; }
+  .pilote .acts { grid-template-rows: 1fr; }
+  .compte { font: 500 13px "Ubuntu Sans Mono", monospace; color: var(--doux); padding-left: 18px; }
+  .tab, .it, .tuile, .btn, .lg, .choix div { cursor: pointer; }
+  .liste { padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .lg { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 4px; font: var(--ligne-police); }
+  .lg .val { margin-left: auto; font: 600 17px "Ubuntu Sans Mono", monospace; color: var(--doux); }
+  .lg.cur { background: var(--cur-fond); box-shadow: var(--cur-ombre); color: var(--cur-texte); }
+  .lg.cur .val { color: #fb8b24; }
+  .lg.danger { color: #ff8f8f; }
+  .voile { position: absolute; inset: 0; background: #d81f26; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; font: 800 30px "Ubuntu Sans", sans-serif; font-stretch: condensed; letter-spacing: .06em; }
+  .voile small { font: 500 16px "Ubuntu Sans", sans-serif; letter-spacing: 0; }
+  .confirme { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: var(--cur-police); text-align: center; }
+  .choix { display: grid; grid-template-columns: 170px 170px; gap: 12px; }
+  .choix div { height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid #3a2f30; background: #1c1617; font: var(--btn-police); text-transform: uppercase; font-stretch: condensed; letter-spacing: .06em; }
+  .flash { position: absolute; left: 10px; right: 160px; bottom: 6px; padding: 5px 10px; border-radius: 4px; background: #fb8b24; color: #160c00; font: 700 15px "Ubuntu Sans", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tuiles + .flash, .liste + .flash { right: 10px; }
+</style>
+</head>
+<body>
+<header><h1>Télécommande de Didier — maquette « Régie »</h1><span>écran réel 480 × 320, pixel pour pixel · tout se clique, ou au clavier</span></header>
+<main>
+  <section class="carte">
+    <h2>Au poignet — l'écran tactile ; au boîtier — le manche seul</h2>
+    <div class="bezel" id="bezel"><div class="scr t-A" id="ecran"></div></div>
+    <label class="coche"><input type="checkbox" id="reel"> taille réelle (≈ 74 × 49 mm, selon ton moniteur)</label>
+    <p class="note">Décisions du 29/11 : tout est <b>sur l'écran</b> (navigation, STOP, GO, et la touche qui arme le manche) ; STOP est aussi au gant ; le boîtier ne porte que le manche, sans homme-mort. Clavier : flèches = le manche (quand il est armé) · S = STOP (gant) · N = SUIVANT · B = BUG.</p>
+  </section>
+
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <section class="carte">
+      <h2>Au gant — touches fixes, sans regarder</h2>
+      <div class="gant" id="gant">
+        <button data-action="suivant">SUIVANT</button>
+        <button data-action="stop" style="border-color:#d81f26;color:#ff8f8f">■ STOP</button>
+        <button data-action="stop_impro" id="g-impro">STOP IMPRO</button>
+        <button data-action="moi" id="g-moi">C'EST MOI</button>
+        <button data-action="libre">REGARD LIBRE</button>
+        <button data-action="bug">★ BUG</button>
+      </div>
+    </section>
+    <section class="carte">
+      <h2>Le monde (pour l'essai)</h2>
+      <div class="monde"><button id="m-lien">Couper la liaison avec le robot</button></div>
+    </section>
+    <section class="carte">
+      <h2>À essayer</h2>
+      <ol class="essais">
+        <li>GO pour lancer la séance, puis trois répliques sans regarder (SUIVANT).</li>
+        <li>Envoie Didier vers le banc : onglet Ordres, « Va là ».</li>
+        <li>STOP (bas de l'écran, ou gant), tente un ordre, puis GO sur l'écran.</li>
+        <li>Onglet Conduire : arme le manche, conduis aux flèches du clavier, lâche-le. Essaie aussi de changer d'onglet manche armé, et d'attendre 10 s sans toucher.</li>
+        <li>Change de fil dans Réglages. Tente « Éteindre ».</li>
+        <li>Coupe la liaison.</li>
+      </ol>
+    </section>
+  </div>
+
+  <section class="carte">
+    <h2>Page scène — la paire STOP / GO dit l'état</h2>
+    <div class="grand">
+      <button class="g-stop" data-action="stop" data-origine="web">STOP<small id="g-stop-qui"></small></button>
+      <button class="g-go" data-action="go" data-origine="web">GO<small id="g-go-qui"></small></button>
+    </div>
+    <h2 style="margin-top:14px">Actions reçues par le cœur</h2>
+    <ul id="journal"></ul>
+  </section>
+</main>
+
+<script>
+"use strict";
+// Libellés repris des données réelles : playlists de l'ancienne télécommande, ordres de la page scène, objets de la sim.
+const FILS = {
+  "eternel-short": ["appel eternel", "demarrage eternel", "c'est quoi ce merdier", "pas gagné", "Vas y commence", "motivation court", "transfer impossible", "n'hésitez plus"],
+  "didier20_bis": ["motivation long", "lacrimosa", "lacrimosa2", "motivation court", "motivation mid", "jeux tv", "activation_transfer"],
+  "grandlieu": ["t'étais à la plonge", "je recadre", "colonnes", "imposteur", "demerde toi", "arnaché", "tinder", "louche"],
+  "pub1": ["voulez vous finir", "oui après des années", "après avoir transféré", "n'hésitez plus"],
+};
+const CIBLES = ["banc", "grue", "poubelles", "flaque", "éléphant"];
+const ONGLETS = ["jeu", "ordres", "conduire", "reglages"], NOMS = { jeu: "Jeu", ordres: "Ordres", conduire: "Conduire", reglages: "Réglages" };
+const REPOS_S = 10;   // manche armé mais au centre depuis 10 s : il se désarme seul
+const ORDRES = [{ l: "Va là", s: "banc, grue, flaque…", sous: "cibles" }, { l: "Joue avec lui" }, { l: "Ignore" }, { l: "Reviens" }, { l: "Plus lent" }, { l: "★ Bug", s: "marque l'instant", bug: true }];
+
+const S = { tab: "jeu", sous: null, cur: { ordres: 0, reglages: 0, sous: 0 }, seance: false, verrou: false, cause: "", lien: true, arme: false, tManche: 0,
+  axes: { av: 0, rot: 0 }, impro: true, moi: false, fil: "eternel-short", iFil: 0, vitesse: 60, lum: 60, flash: "", tFlash: 0, journal: [] };
+const heure = () => new Date().toTimeString().slice(0, 8);
+const dire = (t) => { S.flash = t; S.tFlash = Date.now(); setTimeout(afficher, 2600); };
+const reglages = () => [
+  { l: "Fil", v: S.fil + " ▸", fn: () => ouvrir("fils") },
+  { l: "Vitesse manuelle", v: S.vitesse + " %", fn: () => { S.vitesse = S.vitesse >= 100 ? 20 : S.vitesse + 20; } },
+  { l: "Luminosité du visage", v: S.lum + " %", fn: () => { S.lum = S.lum >= 100 ? 20 : S.lum + 20; } },
+  { l: "Impro", v: S.impro ? "ON" : "OFF", fn: () => { S.impro = !S.impro; } },
+  { l: "Éteindre la télécommande", v: "▸", danger: true, fn: () => ouvrir("eteindre") },
+];
+function ouvrir(sous) { S.sous = sous; S.cur.sous = sous === "fils" ? Object.keys(FILS).indexOf(S.fil) : 0; }
+
+// Un ordre macro : refusé sans liaison, séance pas lancée, ou sous le STOP de David (spec S1 R3).
+function ordre(texte) {
+  if (!S.lien) return "refusé : liaison perdue";
+  if (!S.seance) return "refusé : séance pas lancée";
+  if (S.verrou) return "refusé : STOP, GO d'abord";
+  dire("→ " + texte); return "";
+}
+function envoyer() {
+  const f = FILS[S.fil];
+  if (!S.lien) return "pas parti : liaison perdue";
+  if (S.iFil >= f.length) return "fil terminé";
+  dire("▶ " + f[S.iFil]); S.iFil += 1; return "";
+}
+
+// ───────── La porte d'entrée unique ─────────
+function action(nom, origine = "boitier", arg) {
+  let note = "";
+  // Décision de David du 29/11 : pas d'homme-mort tenu ; une touche de l'écran arme le manche. Le manche armé
+  // n'existe que sur l'écran Conduire : changer d'onglet, STOP, ou 10 s au centre le désarment.
+  if (nom === "armer") { if (!S.lien) note = "refusé : liaison perdue"; else { S.arme = true; S.tManche = Date.now(); } }
+  else if (nom === "desarmer") desarmer("manche lâché");
+  else if (nom === "stop") { if (S.arme) desarmer("STOP"); S.verrou = true; S.cause = (origine === "gant" ? "gant" : origine === "web" ? "page scène" : "écran") + " · " + heure().slice(0, 5); }
+  else if (nom === "go") {
+    if (!S.lien) note = "pas parti : liaison perdue";
+    else { if (!S.seance) dire("séance lancée"); S.seance = true; S.verrou = false; S.cause = heure().slice(0, 5); }
+  }
+  else if (nom === "suivant" || nom === "envoyer") note = envoyer();
+  else if (nom === "coupe") dire("■ réplique coupée");
+  else if (nom === "stop_impro") { S.impro = false; dire("impro arrêtée"); }
+  else if (nom === "moi") { S.moi = true; dire("regard : c'est moi"); }
+  else if (nom === "libre") { S.moi = false; dire("regard libre"); }
+  else if (nom === "bug") dire("★ bug marqué à " + heure());
+  else if (nom === "onglet") { if (S.arme && arg !== "conduire") desarmer("onglet quitté"); S.tab = arg; S.sous = null; }
+  else if (nom === "choisir") { curseur(arg); valider(); }
+  else if (nom === "retour") { if (S.sous) S.sous = null; else S.tab = ONGLETS[(ONGLETS.indexOf(S.tab) + 1) % 3]; }
+  else if (nom === "haut" || nom === "bas") deplacer(nom === "haut" ? -1 : 1);
+  else if (nom === "ok") note = valider() || "";
+  S.journal.unshift({ origine, nom: arg !== undefined ? nom + " " + arg : nom, note });
+  S.journal.length = Math.min(S.journal.length, 40);
+  afficher();
+}
+// Après la conduite, Didier reste à l'arrêt jusqu'à GO (réponse 6 du 29/11).
+function desarmer(pourquoi) {
+  S.arme = false; S.axes = { av: 0, rot: 0 };
+  if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure().slice(0, 5); }
+  dire("manche désarmé : " + pourquoi);
+}
+function taille() { return S.sous === "cibles" ? CIBLES.length : S.sous === "fils" ? Object.keys(FILS).length : S.sous === "eteindre" ? 2 : S.tab === "ordres" ? 6 : S.tab === "reglages" ? 5 : FILS[S.fil].length; }
+function curseur(i) { if (S.sous) S.cur.sous = i; else if (S.tab === "jeu") S.iFil = i; else S.cur[S.tab] = i; }
+function deplacer(d) { const n = taille(), c = S.sous ? S.cur.sous : S.tab === "jeu" ? S.iFil : S.cur[S.tab]; curseur((Math.min(c, n - 1) + d + n) % n); }
+function valider() {
+  if (S.sous === "cibles") { const r = ordre("Va là : " + CIBLES[S.cur.sous]); S.sous = null; return r; }
+  if (S.sous === "fils") { S.fil = Object.keys(FILS)[S.cur.sous]; S.iFil = 0; S.sous = null; return; }
+  if (S.sous === "eteindre") { if (S.cur.sous === 1) dire("extinction (simulée)"); S.sous = null; return; }
+  if (S.tab === "jeu") return S.seance ? envoyer() : "séance pas lancée : GO d'abord";
+  if (S.tab === "ordres") { const o = ORDRES[S.cur.ordres]; if (o.bug) return void dire("★ bug marqué à " + heure());
+    if (o.sous) { const bloque = !S.lien || !S.seance || S.verrou; if (bloque) return ordre(o.l); return void ouvrir(o.sous); } return ordre(o.l); }
+  if (S.tab === "reglages") reglages()[S.cur.reglages].fn();
+}
+
+// ───────── L'écran ─────────
+const signe = (v) => (v >= 0 ? "+" : "−") + Math.abs(v);
+function rendre() {
+  const tete = `<div class="hd">` + ONGLETS.map((t) => `<span class="tab ${t === S.tab ? "on" : ""}" data-onglet="${t}">${NOMS[t]}</span>`).join("") +
+    `<span class="sp"></span><span class="fil">${S.fil}</span><span class="lien" style="${S.lien ? "" : "background:#d81f26"}"></span></div>`;
+  // Le pied EST la paire STOP / GO : on y lit l'état, on y appuie pour le changer (principe 11, tout tactile).
+  const GO = `<span class="act a-go" data-action="go">▶ Go</span>`, STOP = `<span class="act a-stop" data-action="stop">■ Stop</span>`;
+  const pied = S.arme ? `<div class="ft manuel"><span class="etat">Manuel</span><span class="txt">manche armé</span>${STOP}</div>`
+    : !S.lien ? `<div class="ft stop"><span class="etat">Liaison</span><span class="txt">perdue · rien ne part</span></div>`
+    : !S.seance ? `<div class="ft attente"><span class="etat">○</span><span class="txt">séance pas lancée</span>${GO}</div>`
+    : S.verrou ? `<div class="ft stop"><span class="etat">Stop</span><span class="txt">${S.cause}</span>${GO}</div>`
+    : `<div class="ft go"><span class="etat">Go</span><span class="txt">en route${S.impro ? " · impro" : ""}${S.moi ? " · c'est moi" : ""}</span>${STOP}</div>`;
+  const flash = S.flash && Date.now() - S.tFlash < 2500 ? `<div class="flash">${S.flash}</div>` : "";
+  let corps;
+  if (S.arme) {
+    const reste = Math.max(0, REPOS_S - Math.floor((Date.now() - S.tManche) / 1000));
+    corps = `<div class="pilote"><div><div class="conduite" style="height:176px"><div class="axes"><div class="l">avance</div><div class="v">${signe(S.axes.av)}<i>%</i></div><div class="l">rotation</div><div class="v">${signe(S.axes.rot)}<i>%</i></div></div>` +
+      `<div class="manche"><i style="left:${38 + S.axes.rot * 0.35}px;top:${38 - S.axes.av * 0.35}px"></i></div></div>` +
+      `<div class="compte">${S.axes.av || S.axes.rot ? "&nbsp;" : "au centre : désarmé dans " + reste + " s"}</div></div>` +
+      `<div class="acts"><div class="btn" data-action="desarmer">Lâcher<small>désarme le manche</small></div></div></div>`;
+  } else if (!S.lien) {
+    corps = `<div class="voile">Liaison perdue<small>Didier s'arrête en moins d'une seconde.<br>Rien ne part tant que le point n'est pas vert.</small></div>`;
+  } else if (S.sous === "eteindre") {
+    corps = `<div class="confirme">Éteindre la télécommande ?<div class="choix">` + ["Annuler", "Éteindre"].map((t, i) => `<div data-i="${i}">${t}</div>`).join("") + `</div></div>`;
+  } else if (S.sous) {
+    const items = S.sous === "cibles" ? CIBLES.map((c) => ({ l: "Va là : " + c })) : Object.keys(FILS).map((k) => ({ l: k, v: FILS[k].length + " répliques", cur: k === S.fil }));
+    corps = `<div class="liste">` + items.map((it, i) => `<div class="lg ${it.cur ? "cur" : ""}" data-i="${i}">${it.l}<span class="val">${it.v || ""}</span></div>`).join("") +
+      `<div class="lg" data-retour="1" style="color:var(--doux)">↩ Retour</div></div>` + flash;
+  } else if (S.tab === "conduire") {
+    corps = `<div class="armer"><div class="btn" data-action="armer">Armer le manche</div>` +
+      `<small>Tant qu'il n'est pas armé, le manche du boîtier ne fait rien.<br>Il se désarme seul : STOP, autre onglet, ou 10 s au centre.</small></div>` + flash;
+  } else if (S.tab === "jeu" && !S.seance) {
+    corps = `<div class="pret"><div class="coches"><span>robot</span><span>gant</span><span>corps sûr</span><span class="ko">séance</span></div>` +
+      `<div class="appel" data-action="go"><b>GO</b><span>lance la séance</span><small>touche ici, ou GO en bas</small></div></div>`;
+  } else if (S.tab === "jeu") {
+    const f = FILS[S.fil], i = Math.min(S.iFil, f.length), l = (k, cl) => k < 0 || k >= f.length ? `<div class="it"></div>` : `<div class="it ${cl}" data-i="${k}"><span class="n">${k + 1}</span>${f[k]}</div>`;
+    const cur = i < f.length ? `<div class="it cur" data-envoi="1"><span class="n">${i + 1}/${f.length}</span><span>${f[i]}</span></div>` : `<div class="it cur"><span class="n">fin</span><span>fil terminé</span></div>`;
+    corps = `<div class="jeu"><div class="fil-liste">${l(i - 1, "fait")}${cur}${l(i + 1, "")}${l(i + 2, "")}${l(i + 3, "")}</div>` +
+      `<div class="acts"><div class="btn envoi" data-action="envoyer">Envoyer<small>ou SUIVANT au gant</small></div><div class="btn" data-action="coupe">Coupe</div>` +
+      `<div class="hb"><div class="btn" data-action="haut">▲</div><div class="btn" data-action="bas">▼</div></div></div></div>` + flash;
+  } else if (S.tab === "ordres") {
+    const bloque = !S.seance || S.verrou;
+    corps = `<div class="tuiles">` + ORDRES.map((o, i) => `<div class="tuile ${bloque && !o.bug ? "refus" : ""}" data-i="${i}">${o.l}${o.s ? `<small>${o.s}</small>` : ""}</div>`).join("") + `</div>` + flash;
+  } else {
+    corps = `<div class="liste">` + reglages().map((r, i) => `<div class="lg ${r.danger ? "danger" : ""}" data-i="${i}">${r.l}<span class="val">${r.v}</span></div>`).join("") + `</div>` + flash;
+  }
+  return tete + `<div class="bd">${corps}</div>` + pied;
+}
+function afficher() {
+  document.getElementById("ecran").innerHTML = rendre();
+  const enGo = S.seance && !S.verrou;
+  document.querySelector(".g-stop").classList.toggle("allume", S.seance && S.verrou);
+  document.querySelector(".g-go").classList.toggle("allume", enGo);
+  document.querySelector(".g-go").classList.toggle("pas-lancee", !S.seance);
+  document.getElementById("g-stop-qui").textContent = S.seance && S.verrou ? S.cause : "";
+  document.getElementById("g-go-qui").textContent = !S.seance ? "séance pas lancée : GO la lance" : enGo ? "depuis " + S.cause : "";
+  document.getElementById("g-impro").classList.toggle("actif", !S.impro);
+  document.getElementById("g-moi").classList.toggle("actif", S.moi);
+  document.getElementById("m-lien").textContent = S.lien ? "Couper la liaison avec le robot" : "Rétablir la liaison";
+  document.getElementById("journal").innerHTML = S.journal.map((j) => `<li class="o-${j.origine} ${j.note ? "refus" : ""}">${j.origine} · ${j.nom}${j.note ? " — " + j.note : ""}</li>`).join("");
+}
+
+// ───────── Branchements ─────────
+setInterval(() => { if (!S.arme) return;
+  if (!S.axes.av && !S.axes.rot && Date.now() - S.tManche > REPOS_S * 1000) desarmer("10 s au centre");
+  afficher(); }, 1000);
+document.addEventListener("click", (ev) => {
+  const o = ev.target.closest("#ecran [data-onglet]"); if (o) return action("onglet", "ecran", o.dataset.onglet);
+  if (ev.target.closest("#ecran [data-retour]")) return action("retour", "ecran");
+  const b = ev.target.closest("[data-action]");
+  if (b) return action(b.dataset.action, b.dataset.origine || (b.closest("#gant") ? "gant" : "ecran"));
+  if (ev.target.closest("#ecran [data-envoi]")) return action("envoyer", "ecran");
+  const l = ev.target.closest("#ecran [data-i]"); if (l) action("choisir", "ecran", Number(l.dataset.i));
+});
+document.getElementById("m-lien").addEventListener("click", () => { S.lien = !S.lien; afficher(); });
+document.getElementById("reel").addEventListener("change", (ev) => {
+  // 74 mm = largeur calculée depuis la diagonale 3,5" en 3:2 ; le navigateur suppose 96 ppp, donc approché.
+  const mm = document.createElement("div"); mm.style.width = "74mm"; document.body.append(mm); const k = mm.offsetWidth / 480; mm.remove();
+  const e = document.getElementById("ecran"), b = document.getElementById("bezel");
+  e.style.transform = ev.target.checked ? `scale(${k})` : ""; e.style.transformOrigin = "top left";
+  b.style.width = ev.target.checked ? 480 * k + "px" : ""; b.style.height = ev.target.checked ? 320 * k + "px" : "";
+});
+const TOUCHES = { s: "stop", n: "suivant", b: "bug" };   // les touches du gant ; tout le reste se touche sur l'écran
+document.addEventListener("keydown", (ev) => {
+  if (S.arme && ev.key.startsWith("Arrow")) { ev.preventDefault(); const a = S.axes, p = 20; S.tManche = Date.now();
+    if (ev.key === "ArrowUp") a.av = Math.min(100, a.av + p); if (ev.key === "ArrowDown") a.av = Math.max(-100, a.av - p);
+    if (ev.key === "ArrowRight") a.rot = Math.min(100, a.rot + p); if (ev.key === "ArrowLeft") a.rot = Math.max(-100, a.rot - p); return afficher(); }
+  const nom = TOUCHES[ev.key]; if (nom) { ev.preventDefault(); action(nom, "gant"); }
+});
+
+// État de départ reproductible pour les captures.
+const e = new URLSearchParams(location.search).get("ecran");
+if (e && e !== "pret") { S.seance = true; S.cause = "20:31"; S.iFil = 2; }
+if (e === "ordres" || e === "cibles" || e === "stop") S.tab = "ordres";
+if (e === "cibles") ouvrir("cibles");
+if (e === "reglages" || e === "eteindre") S.tab = "reglages";
+if (e === "eteindre") ouvrir("eteindre");
+if (e === "stop") { S.verrou = true; S.cause = "gant · 20:32"; }
+if (e === "armer" || e === "conduite") S.tab = "conduire";
+if (e === "conduite") { S.arme = true; S.tManche = Date.now(); S.axes = { av: 40, rot: -20 }; }
+if (e === "coupe") S.lien = false;
+afficher();
+</script>
+</body>
+</html>
