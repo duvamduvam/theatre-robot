@@ -105,7 +105,104 @@
         "audio": "didier20/trip-upload.mp3",
         "animation": "trip"
     },
-
+    "c est quoi le darknet": {
+        "audio": "didier20/c_est_quoi_le_darknet.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 4500
+    },
+    "quoi attend": {
+        "audio": "didier20/quoi_attend.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 2500
+    },
+    "allez soit cool": {
+        "audio": "didier20/allez_soit_cool.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 2500
+    },
+    "ouverture du darknet": {
+        "animation": "upgrade",
+        "audio": "didier20/ouverture-des-internets.mp3"
+    },
+    "ambiance darknet 1": {
+        "audio": "song/dark-ambiance-low.mp3"
+    },
+    "tiens t as des messages": {
+        "audio": "didier20/tiens_t_as_des_messages.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 7500
+    },
+    "juste un petit hack":{
+        "audio": "didier20/juste_un_petit_hack.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 4500
+    },
+    "adopteunmec": {
+        "audio": "didier20/adopteunmec.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 16500
+    },
+    "ils sont pas sympa": {
+        "audio": "didier20/ils_sont_pas_sympa.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 15500
+    },
+    "fait pas ca": {
+        "audio": "didier20/fait_pas_ca.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 2500
+    },
+    "stop music": {
+        "audio": "stop"
+    },
+    "access 4g": {
+        "audio": "didier20/acces_4g.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak",
+        "duration": 10500
+    },
+    "acces refuse": {
+        "audio": "didier20/acces_refuse.mp3",
+        "robot_lights" : "default dark"
+    },
+    "ambiance darknet 2": {
+        "audio": "song/dark-ambiance-low.mp3"
+    },
+    "trop tard": {
+        "audio": "didier20/trop_tard.mp3",
+        "face" : "speak",
+        "animation": "little-move",
+        "robot_lights" : "speak dark",
+        "duration": 3500
+    },
+    "c est moi qui control": {
+        "audio": "didier20/c_est_moi_qui_control.mp3",
+        "face" : "speak red",
+        "animation": "little-move",
+        "robot_lights" : "devil",
+        "duration": 8500
+    },
+    "je ne suis pas un jouet": {
+        "audio": "effects/encephalogramme-delay.mp3",
+        "animation": "pas-un-jouet"
+    },
     "initialisation prometeus": {
         "face" : "default",
         "robot_lights" : "default",
