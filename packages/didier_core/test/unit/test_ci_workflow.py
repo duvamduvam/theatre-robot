@@ -28,7 +28,7 @@ def test_chaque_suite_a_un_dossier_et_un_fichier_de_dependances_existants():
             f"{nom} : fichier {entree['requirements']} absent"
 
 
-def test_les_suites_documentees_sont_dans_la_ci():
+def test_les_huit_suites_documentees_sont_dans_la_ci():
     suites = {e["suite"] for e in _matrice()}
     assert suites == {
         "didier_core", "dadou_utils_ros", "didier_jeu", "theatre_contrats",

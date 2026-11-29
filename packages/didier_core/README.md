@@ -24,7 +24,7 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   `didier_rehearsal` et `didier_jeu` (journal JSONL `didier_core.diagnostic.journal`, module
   pur — seul import autorisé, gravé par leurs tests).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
-  `legacy/dadou_robot_ros/CLAUDE.md` : toute modification passe par la sim puis le protocole
+  `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra.
 
 ## Données attendues
