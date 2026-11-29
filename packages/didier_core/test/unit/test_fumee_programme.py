@@ -1529,3 +1529,15 @@ def test_main_attend_six_heures_par_defaut_la_minuterie_jamais(banc, monkeypatch
     monkeypatch.setattr(bancs, "prendre_flock", lambda etat, attente, **k: vus.append(attente) or vrai(etat, 0))
     programme.main(["--epreuves", "edition"], sy=sy)
     assert vus == [21600]
+
+
+def test_les_coeurs_reserves_sont_rendus_meme_sur_une_fumee_rouge(banc, monkeypatch):
+    # F3 (29/11) : protection portée de l'ancien test bash « terminer() rend les cœurs » — le
+    # programme les rend dans le `finally` de main(), y compris quand une épreuve rougit.
+    # Mutation : retirer f.liberer_coeurs() du finally -> ce test rougit.
+    sy, _ = banc
+    sy.comptes["validate-data-edit.sh"] = [(ligne("edition", 12, 1), 1)]
+    rendus = []
+    monkeypatch.setattr(epreuve.Contexte, "liberer_coeurs", lambda self: rendus.append(True))
+    assert programme.main(["--epreuves", "edition"], sy=sy) != 0
+    assert rendus == [True]
