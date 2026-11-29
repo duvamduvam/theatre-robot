@@ -1,0 +1,233 @@
+# Spec L4 — télécommande neuve
+
+**Statut : spec PROPOSÉE le 29/11/2026 (Fable), à valider par David (§11). Rien de codé.**
+Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
+L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
+[`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),
+[`spec-L3-gabarit-sono.md`](spec-L3-gabarit-sono.md) (le gabarit).
+
+Un implémenteur (Opus au minimum : ce lot ouvre un chemin roues) exécute un sous-lot sans rien
+trancher. Si un fait du §0 s'avère faux sur pièce, il s'arrête et le rapporte.
+
+**Porte de sortie du lot (étude §6)** : sim + protocole caméra 4/4 avant la mise en service ;
+l'ancienne télécommande reste installée jusqu'au premier roulage au sol réussi de la neuve.
+
+---
+
+## 0. Faits relevés le 29/11 (sur `main` 5792c9b9)
+
+1. **Chemin roues.** `twist_mux` (`packages/didier_drive/config/twist_mux.yaml`) : entrée
+   `cmd_vel_remote`, priorité 100, délai 0,5 s ; elle ne passe pas par le corps sûr. En aval,
+   `twist_deadman` coupe après 400 ms sans message. L'ancienne télécommande ne publie pas de
+   Twist : elle publie `wheels` (StringTime), converti par `wheels_bridge`. **Les axes de son manche
+   USB sont lus mais jamais publiés** (`usb_gamepad.py:327-363`) ; les roues ne viennent que du
+   boîtier à faders. `wheels_bridge` sert aussi aux animations (`cmd_vel_anim`).
+2. **Battement.** `superviseur/battement` (`std_msgs/Empty`, ≥ 5 Hz, périmé à 1,0 s) est contracté
+   (`theatre_contrats/topics.py:135`) et écouté par `didier_corps_sur`, mais **personne ne le
+   publie**. `exige: false` sur le robot et en sim.
+3. **STOP, GO, ordres, séance.** Tout passe par `jeu/console` (`stop`, `go`, `va_la`, `joue_avec`,
+   `ignore`, `reviens`, `plus_lent`, `presence`) et `rehearsal/cmd` (`start`). **`didier_jeu` et
+   `didier_rehearsal` ne tournent qu'en domaine 43** : sur le vrai robot, aujourd'hui, il n'y a ni
+   séance, ni verrou console, ni ordres. Le STOP de la page scène est défini dans
+   `web_bridge_node.py:724-733` : Twist nul sur `cmd_vel_web`, `animation` = `false`,
+   `jeu/console` `stop`.
+4. **États lisibles**, tous latchés : `rehearsal/state` (`attente`, `en_cours`, `terminee`),
+   `corps/etat` (marche, cause, phrase ; périmé à 3 s), `jeu/intention`, `scene/objets` (les cibles),
+   `catalogue`, `deploy_sha`.
+5. **Répliques.** « send » publie `audio` et `animation` avec la durée ; « stop » publie `audio`
+   `"stop"` et `animation` `false`. Les playlists existent en **deux copies** (`data/json/playlists/`
+   et `legacy/dadou_control_ros/json/playlists/`), dont deux fichiers diffèrent
+   (`didier20_bis.json`, `pub1.json`). Le robot ne les publie pas.
+6. **Impro.** `jeu/impro` et `jeu/impro_state` sont contractés, sans aucun nœud derrière (lots
+   impro gelés).
+7. **Marquer un instant.** Seul mécanisme : le ticket « Noter un problème » de la page scène
+   (`didier_web/tickets.py`), par WebSocket, qui écrit un fichier avec un instantané des topics.
+8. **Gabarit.** `nouvel_appareil.py <nom>` produit **un** paquet `<nom>_core`, `machines/<nom>/` et
+   l'entrée de sim ; `verifier_appareil` en dépend. Le registre ne connaît que les organes `audio`
+   et `relais`.
+9. **Boîtier.** `atelier/firmware/remote_usb/remote_protocol.py` (trame
+   `R;seq;x;y;flags;crc8`, 50 Hz, 39 tests) existe ; le firmware (`code.py`) n'est pas écrit et
+   **le boîtier n'est pas fabriqué**. Le gant n'est pas connecté.
+10. **Écran.** LCD SPI 3,5" ILI9486, 480 × 320, tactile résistif (David, 29/11). Non vérifié sur
+    l'appareil : le Pi `c` était éteint.
+11. **Sim.** Le conteneur `telecommande` lance l'ancienne sans interface. La fumée n'y touche que
+    par deux vérifications de `validate-machines.sh` (M3, M6).
+
+---
+
+## 1. Ce que L4 supprime
+
+| Supprimé | Quand | Pourquoi c'est sûr |
+|---|---|---|
+| L'ancienne télécommande **dans la sim** (service, image, M3 et M6 dans leur forme actuelle) | L4a | la neuve la remplace ; le Pi `c` garde l'ancienne |
+| La copie `legacy/dadou_control_ros/json/playlists/` | L4a | une seule vérité dans `data/`, publiée par le robot |
+| Le bit « homme-mort » et les 4 boutons dans la doc du protocole du boîtier (le format de trame ne change pas) | L4d | décisions du 29/11 |
+| `legacy/dadou_control_ros/` en entier, sa suite CI, son déploiement | **après** le premier roulage au sol de la neuve | étude §5.6 : l'ancienne est le repli |
+
+`wheels_bridge` **reste** : les animations en dépendent (fait 1). L'étude du 01/11 le donnait à
+supprimer ; c'est requalifié ici.
+
+---
+
+## 2. Décisions
+
+### Forme
+
+1. **Un seul paquet, `telecommande_core`, généré par le gabarit.** L'étude du 01/11 en prévoyait
+   trois (entrées, cœur, affichage). Sans touches ni homme-mort, les entrées se réduisent à deux
+   pilotes, et le gabarit ne sait générer et vérifier qu'un paquet par appareil. Trois nœuds
+   feraient trois processus pour un état unique.
+2. **La séparation de l'étude est gardée à l'intérieur du paquet** : `logique.py` (pure, sans ROS,
+   sans écran, horloge injectée), les pilotes (`manche`, `gant`), le nœud mince, et l'afficheur.
+3. **L'afficheur est une page web locale.** Le nœud sert `static/` et un WebSocket (aiohttp,
+   comme le pont web) ; un navigateur en plein écran l'affiche sur le Pi. La page part de
+   `maquette-regie.html`. Raisons : la maquette validée devient le produit ; c'est la technique de
+   la page scène ; en sim, David ouvre la même page dans son navigateur ; les tests la pilotent par
+   Chromium sans fenêtre.
+4. **Essai borné sur le vrai écran avant L4d** (2 h, Pi `c` allumé) : la page s'affiche-t-elle en
+   plein écran sur le LCD SPI, le toucher répond-il en moins de 200 ms, le tout démarre-t-il seul
+   en moins de 60 s. **Repli décidé** : un afficheur pygame qui lit le même WebSocket. Le cœur ne
+   change pas dans les deux cas.
+5. **Le miroir de la télécommande dans la page scène est abandonné.** La tuile « Appareils »,
+   générique, montre déjà sa présence et son état. Plus de `ui_action` venant du web, donc plus de
+   règle « une action web ne touche jamais les roues » à faire tenir.
+
+### Ce que la page et le cœur se partagent
+
+6. **L'état métier vit dans le cœur**, jamais dans la page : le fil choisi et sa position, le
+   manche armé ou non, la liaison, le dernier refus. La page ne garde que l'onglet affiché.
+7. **Une porte d'entrée : `logique.action(nom, origine, arg)`**, où l'origine vaut `ecran` ou
+   `gant`. Le cœur publie son état sur `telecommande/etat` (latché, contrat du gabarit) et le
+   pousse à la page.
+8. **L'écran montre l'état reçu du robot.** Sans `rehearsal/state` ni `corps/etat` frais (cas du
+   vrai robot aujourd'hui, fait 3), le pied affiche « liaison » et STOP, l'onglet Ordres est
+   grisé avec la mention « pas de jeu sur ce robot ». Rien n'est simulé côté télécommande.
+9. **Les fils viennent du robot.** `catalogue_node` publie les playlists de `data/json/playlists/`
+   dans le topic `catalogue` (clé `playlists`). La télécommande n'embarque aucune donnée.
+
+### Actions
+
+10. **Envoyer** : `audio` et `animation` avec la durée, comme l'ancienne (fait 5). **Coupe** :
+    `audio` `"stop"` et `animation` `false`.
+11. **Ordres** : les payloads de `jeu/console` de la page scène, à l'identique. Les cibles de
+    « Va là » viennent de `scene/objets`.
+12. **STOP a une seule définition, partagée avec la page scène** : une fonction de
+    `theatre_contrats` rend la liste ordonnée des messages d'arrêt, et le pont web comme la
+    télécommande la publient. La télécommande y ajoute, en tête, le désarmement du manche.
+13. **GO** : `rehearsal/cmd` `"start"` si la séance est en `attente`, puis `jeu/console` `go`.
+14. **Battement** : `superviseur/battement` à 5 Hz et `jeu/console` `presence` à 2 Hz, tant que
+    le cœur tourne et que la page est connectée.
+15. **BUG** : un topic `ticket` (texte), écouté par le pont web, qui écrit le ticket par
+    `tickets.py` avec l'origine `telecommande`. Aucun second mécanisme.
+16. **Réglages** : choix du fil, vitesse manuelle (facteur local du Twist), luminosité du visage.
+    **Hors L4** : l'impro (fait 6 ; la touche STOP IMPRO du gant est réservée, sans effet),
+    l'atelier, l'écran du gant.
+
+### Chemin roues (Opus au minimum, relecture adverse Fable avant le terrain)
+
+17. **Twist direct sur `cmd_vel_remote`**, 20 Hz, seulement quand le manche est armé. Les maxima
+    sont ceux du robot (`max_linear`, `max_angular` de la configuration du pont web), multipliés
+    par la vitesse manuelle.
+18. **L'armement est une règle du cœur**, pas de la page. Armer est refusé si la liaison est
+    perdue, si le manche n'est pas au centre, ou si le pilote du manche est muet.
+19. **Désarmement** sur : « Lâcher », STOP (écran ou gant), onglet quitté, 10 s manche au centre,
+    **page déconnectée ou muette depuis 1 s** (écran figé), **manche muet depuis 200 ms**, arrêt du
+    nœud. Au désarmement : cinq Twist nuls, puis plus rien ; le deadman de 400 ms couvre la suite.
+20. **Après un désarmement, Didier reste à l'arrêt jusqu'à GO** : la télécommande envoie
+    `jeu/console` `stop`.
+21. **Le protocole du boîtier ne change pas** (fait 9) : le cœur ignore `flags`. Zone morte
+    appliquée à bord, revérifiée dans le cœur.
+22. **Les cas sans homme-mort sont écrits et testés** : manche coincé une fois armé (seul STOP ou
+    le changement d'onglet l'arrête : limite assumée par David le 29/11), télécommande qui tombe,
+    liaison radio perdue (deadman 400 ms). Le coup-de-poing W1 reste le seul arrêt matériel.
+
+### Sim, déploiement
+
+23. **En sim**, `telecommande` est le service généré par le gabarit, pilotes `sim` : un manche
+    piloté par un topic d'essai, un gant muet. La page est joignable depuis le PC.
+24. **Sur le Pi `c`** : `machines/telecommande/` devient l'entrée du gabarit (Dockerfile, compose
+    ARM, navigateur en plein écran). Aucun rôle Ansible par appareil.
+25. **Procédure de repli vers l'ancienne, écrite** dans `docs/operations.md` : une commande
+    Ansible, vérifiée une fois.
+
+---
+
+## 3. Cible
+
+```
+        boîtier (manche, série)      gant (touches, série)
+                 │                          │
+            pilote manche              pilote gant
+                 └────────────┬─────────────┘
+                        logique.py  ◄── états du robot (latchés)
+                              │
+              ┌───────────────┼──────────────────┐
+        page (WebSocket)   cmd_vel_remote    jeu/console, audio, animation,
+        écran tactile      (si armé)         rehearsal/cmd, battement, ticket
+```
+
+---
+
+## 4. Épreuve de fumée `telecommande`
+
+Vérifications, dans cet ordre : le nœud est dans le graphe ; `telecommande/etat` est publié ; le
+battement arrive à 5 Hz ; « envoyer » produit `audio` et `animation` ; armer puis pousser le manche
+fait avancer Didier (vérité terrain) ; « lâcher » l'arrête ; couper la page désarme en moins de
+1,5 s ; un manche muet désarme ; STOP pose le verrou console ; GO le lève ; un ordre sous STOP est
+refusé et le refus est affiché ; BUG écrit un ticket. `validate-machines.sh` : M3 et M6 visent le
+nouveau nœud.
+
+## 5. Tests exigés
+
+- `logique.py` : chaque règle d'armement et de désarmement, valeurs gravées, horloge injectée ;
+  chaque test est contrôlé par mutation de la règle.
+- Contrat : chaque message publié a la forme exacte lue au §0, comparée à celle de la page scène.
+- STOP partagé : le pont web et la télécommande produisent la même liste.
+- Page : Chromium sans fenêtre joue la maquette contre le vrai cœur (armer, STOP, refus).
+- Gabarit : `assert not verifier_appareil(PKG)`. Architecture : `telecommande_core` déclaré avec
+  `theatre_gabarit`, `theatre_contrats`, `theatre_interfaces`.
+
+## 6. Sous-lots — une porte chacun
+
+| Lot | Contenu | Porte |
+|---|---|---|
+| **L4a** | paquet généré, contrat, logique sans roues (fil, envoyer, coupe, ordres, STOP, GO, battement), page Régie, playlists dans le catalogue, service de sim | David joue un fil et donne un ordre en sim, depuis la page |
+| **L4b** | chemin roues (décisions 17 à 22), épreuve de fumée complète, **relecture adverse Fable** | fumée verte ; relecture sans bloquant |
+| **L4c** | page scène : la grande paire STOP / GO allumée selon l'état (retour du 29/11), topic `ticket`, captures de la tuile Appareils | David retrouve l'état d'un coup d'œil sur la page scène |
+| **L4d** | essai d'écran (décision 4), pilotes série, firmware du boîtier, entrée `machines/telecommande`, déploiement, repli écrit | **dépend du matériel** : boîtier fabriqué, Pi `c` allumé ; protocole caméra 4/4 avant tout roulage |
+
+L4a à L4c se font en sim, sans attendre le matériel.
+
+## 7. Interdits
+
+Aucun changement de `twist_mux`, du deadman, de `didier_corps_sur` ni de la chaîne d'arrêt du
+robot. Aucune publication sur les topics de mouvement du vrai robot depuis un agent. Aucun code de
+rattrapage dans la page : une règle vit dans `logique.py` ou n'existe pas.
+
+## 8. Hors L4
+
+L'impro, l'atelier (moniteur des membres), l'écran du gant, le second gant, la conduite depuis la
+page scène, le coup-de-poing W1, l'arrivée de `didier_jeu` sur le vrai robot.
+
+## 9. Replis décidés d'avance
+
+- La page ne tient pas sur l'écran SPI : afficheur pygame sur le même WebSocket (décision 4).
+- Les deux copies de playlists divergent : l'implémenteur montre le diff à David, qui choisit.
+
+## 10. Risques
+
+- **Sur le vrai robot, STOP, GO et Ordres n'ont pas d'effet de jeu** tant que `didier_jeu` n'y
+  tourne pas (fait 3). La télécommande neuve y apporte le fil, la conduite et l'arrêt des roues.
+- **Sans homme-mort, un manche armé reste dangereux** : la décision 19 réduit la fenêtre, elle ne
+  la ferme pas.
+
+## 11. Questions pour David
+
+| # | Question | Défaut appliqué sans réponse |
+|---|---|---|
+| 1 | Un paquet au lieu de trois (décision 1) ? | oui |
+| 2 | L'afficheur en page web, avec essai sur le vrai écran et repli pygame (décisions 3 et 4) ? | oui |
+| 3 | Abandon du miroir de la télécommande dans la page scène (décision 5) ? | oui |
+| 4 | STOP IMPRO réservé mais sans effet, tant que l'impro est gelée (décision 16) ? | oui |
+| 5 | « Éteindre la télécommande » depuis l'écran : dans L4d, ou plus tard ? | plus tard ; en attendant, extinction par l'interrupteur |
+| 6 | Le STOP partagé (décision 12) rouvre la question du 28/11 restée en attente : un Twist nul en tête du STOP de la page scène. On la tranche dans L4b ? | oui, avec la relecture adverse |
