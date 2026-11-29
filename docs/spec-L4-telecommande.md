@@ -154,6 +154,14 @@ supprimer ; c'est requalifié ici.
 22. **Les cas sans homme-mort sont écrits et testés** : manche coincé une fois armé (seul STOP ou
     le changement d'onglet l'arrête : limite assumée par David le 29/11), télécommande qui tombe,
     liaison radio perdue (deadman 400 ms). Le coup-de-poing W1 reste le seul arrêt matériel.
+22 bis. **Les faders conduisent aussi** (David, 29/11 : « c'est testé, ça marche, c'est un bon
+    backup »). Le boîtier à faders existant (RP2040-Zero, deux faders gauche / droite, trame série
+    déjà lue par l'ancienne télécommande) devient un second pilote de la famille `manche`, à côté du
+    boîtier RP2040 : même interface, choisi par la config de la machine. Il donne une consigne
+    gauche / droite convertie en Twist par le cœur, sous le même plafond (décision 17) et les mêmes
+    règles d'armement. **Un fader ne revient pas au centre tout seul** : armer exige les deux faders
+    au centre, et le cas « fader laissé en avant quand on arme ou qu'on lâche » est à traiter et à
+    faire relire en L4b. C'est le moyen de conduite disponible tant que le boîtier n'est pas fabriqué.
 
 ### Sim, déploiement
 
@@ -208,7 +216,8 @@ nouveau nœud.
 | **L4a** | paquet généré, contrat, logique sans roues (fil, envoyer, coupe, ordres, STOP, GO, battement), rendu Pillow des écrans Régie, playlists dans le catalogue, service de sim | David joue un fil et donne un ordre en sim, depuis l'écran simulé |
 | **L4b** | chemin roues (décisions 17 à 22), épreuve de fumée complète, **relecture adverse Fable** | fumée verte ; relecture sans bloquant |
 | **L4c** | page scène : la grande paire STOP / GO allumée selon l'état (retour du 29/11, affichage seul), topic `ticket`, captures de la tuile Appareils | David retrouve l'état d'un coup d'œil sur la page scène |
-| **L4d** | essai d'écran (décision 4), pilotes série, firmware du boîtier, entrée `machines/telecommande`, déploiement, « Éteindre la télécommande » avec confirmation, repli écrit | **dépend du matériel** : boîtier fabriqué, Pi `c` allumé ; protocole caméra 4/4 avant tout roulage |
+| **L4d-1** | Pi `c` et son écran, sans le boîtier : essai d'écran (décision 4), pilotes série du gant et des faders, entrée `machines/telecommande`, déploiement, « Éteindre la télécommande » avec confirmation, repli écrit | Pi `c` allumé avec l'écran ; protocole caméra 4/4 avec les faders avant tout roulage |
+| **L4d-2** | firmware du boîtier à manche, son pilote | boîtier fabriqué ; protocole caméra 4/4 avant tout roulage |
 
 L4a à L4c se font en sim, sans attendre le matériel.
 
