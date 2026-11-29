@@ -100,7 +100,7 @@ def test_dossier_json_manquant_donne_un_catalogue_vide_sans_exception(tmp_path):
     catalogue = build_catalog(tmp_path / "inexistant")
     assert catalogue == {
         "faces": [], "audios": [], "animations": [], "relays": [], "robot_lights": [],
-        "visuals": [],
+        "visuals": [], "playlists": [],
     }
 
 
@@ -118,9 +118,9 @@ def test_sequences_dossier_absent_donne_animations_vides_sans_exception(tmp_path
 
 # --- visuals (L1c) ----------------------------------------------------------------
 
-def test_catalogue_a_les_six_familles():
+def test_catalogue_a_les_sept_familles():
     assert set(build_catalog(JSON_DIR)) == {
-        "faces", "audios", "animations", "relays", "robot_lights", "visuals"}
+        "faces", "audios", "animations", "relays", "robot_lights", "visuals", "playlists"}
 
 
 def test_visuals_couvre_les_noms_de_visuals_json_trie():
@@ -170,3 +170,46 @@ def test_deploy_sha_contenu_strippe_et_dirty_conserve(tmp_path):
 def test_deploy_sha_illisible_donne_dev(tmp_path):
     # Un dossier à la place du fichier : OSError (IsADirectoryError), pas d'exception.
     assert read_deploy_sha(str(tmp_path)) == "dev"
+
+
+# --- playlists (L4a, 29/11) : les fils de la télécommande --------------------------------------
+
+def test_playlists_valeurs_gravees(tmp_path):
+    dossier = tmp_path / "playlists"
+    dossier.mkdir()
+    (dossier / "b.json").write_text(json.dumps({
+        "un": {"audio": "x/un.mp3", "animation": "move", "duration": 5000, "face": "speak",
+               "robot_lights": "speak"},
+        "muet": {"animation": "eye-left"},
+        "bruit": {"audio": "x/bruit.mp3"},
+        "touche": {"key": "A&"},                 # ni audio ni animation : pas une réplique
+        "faux": "texte",
+        "duree_fausse": {"audio": "x/d.mp3", "duration": "long"},
+        "duree_negative": {"audio": "x/n.mp3", "duration": -1},
+        "duree_booleenne": {"audio": "x/o.mp3", "duration": True}}))
+    (dossier / "a.json").write_text(json.dumps({"seul": {"audio": "y.mp3", "duration": 0}}))
+    (dossier / "vide.json").write_text("{}")
+    (dossier / "casse.json").write_text("{pas du json")
+    assert build_catalog(tmp_path)["playlists"] == [
+        {"nom": "a", "repliques": [{"label": "seul", "audio": "y.mp3", "duration": 0}]},
+        {"nom": "b", "repliques": [
+            {"label": "un", "audio": "x/un.mp3", "animation": "move", "duration": 5000},
+            {"label": "muet", "animation": "eye-left"},
+            {"label": "bruit", "audio": "x/bruit.mp3"},
+            {"label": "duree_fausse", "audio": "x/d.mp3"},
+            {"label": "duree_negative", "audio": "x/n.mp3"},
+            {"label": "duree_booleenne", "audio": "x/o.mp3"}]}]
+
+
+def test_playlists_gardent_l_ordre_du_fichier(tmp_path):
+    """L'ordre des répliques EST l'ordre du jeu : jamais trié."""
+    (tmp_path / "playlists").mkdir()
+    (tmp_path / "playlists" / "f.json").write_text('{"zeta": {"audio": "z"}, "alpha": {"audio": "a"}}')
+    assert [r["label"] for r in build_catalog(tmp_path)["playlists"][0]["repliques"]] == ["zeta", "alpha"]
+
+
+def test_playlists_du_depot_sont_celles_de_data():
+    """Les 7 fils du dépôt (data/json/playlists/, la vérité depuis L4a) sortent tous."""
+    fils = {f["nom"]: len(f["repliques"]) for f in build_catalog(JSON_DIR)["playlists"]}
+    assert fils == {"didier20_bis": 37, "eternel-short": 38, "eternel-short2": 35, "grandlieu": 8,
+                    "maker_fair": 66, "playlist3": 37, "pub1": 6}

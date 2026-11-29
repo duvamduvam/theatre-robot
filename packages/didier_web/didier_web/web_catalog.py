@@ -33,7 +33,14 @@ pas supposées) :
                      robot_lights).
  - "visuals"      : noms de visuals.json (`{"visual": [{"name", "path"}]}`) --
                      la 6e famille du catalogue publié par catalogue_node (L1c) ;
-                     la page web ne la consomme pas encore.
+                     la page web ne la consomme pas encore ;
+ - "playlists"    : les FILS de la télécommande (L4a, 29/11), un par fichier de
+                     json/playlists/ : [{"nom": nom du fichier sans .json, "repliques": [...]}],
+                     chaque réplique {"label": clé, "audio"?, "animation"?, "duration"?} dans
+                     l'ORDRE du fichier (l'ordre est celui du jeu). La télécommande publie
+                     `audio` et `animation` avec `duration` (ms) en champ `time`, comme
+                     l'ancienne ; face, robot_lights, lights_helmet et key n'en font pas
+                     partie, et une entrée sans audio ni animation n'est pas une réplique.
 
 Fichier manquant/illisible -> entrée vide + WARNING loggué, JAMAIS d'exception
 (le robot doit pouvoir tourner sans catalogue complet, ex. json/ pas encore
@@ -108,6 +115,33 @@ def _build_animations(json_dir: pathlib.Path) -> list:
     return sorted(names)
 
 
+def _build_playlists(json_dir: pathlib.Path) -> list:
+    """Les fils de json/playlists/*.json, triés par nom de fichier ; [] si le dossier manque.
+    Un fichier illisible ou sans réplique est sauté (même contrat « jamais d'exception »)."""
+    dossier = json_dir / "playlists"
+    if not dossier.is_dir():
+        logger.warning("catalogue web : %s absent", dossier)
+        return []
+    fils = []
+    for fichier in sorted(dossier.glob("*.json")):
+        repliques = []
+        for label, entree in _load_json_dict(fichier).items():
+            if not isinstance(entree, dict):
+                continue
+            replique = {"label": label}
+            for cle in ("audio", "animation"):
+                if isinstance(entree.get(cle), str) and entree[cle]:
+                    replique[cle] = entree[cle]
+            duree = entree.get("duration")
+            if len(replique) > 1 and isinstance(duree, int) and not isinstance(duree, bool) and duree >= 0:
+                replique["duration"] = duree
+            if len(replique) > 1:
+                repliques.append(replique)
+        if repliques:
+            fils.append({"nom": fichier.stem, "repliques": repliques})
+    return fils
+
+
 def build_catalog(json_dir: pathlib.Path) -> dict:
     """Construit le catalogue complet consommé par GET /api/catalog."""
     json_dir = pathlib.Path(json_dir)
@@ -118,6 +152,7 @@ def build_catalog(json_dir: pathlib.Path) -> dict:
         "relays": _build_relays(json_dir),
         "robot_lights": _build_robot_lights(json_dir),
         "visuals": _build_visuals(json_dir),
+        "playlists": _build_playlists(json_dir),
     }
 
 

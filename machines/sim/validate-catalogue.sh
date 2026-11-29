@@ -52,7 +52,7 @@ capture_demarrer catalogue --dernier $NS/catalogue=theatre_interfaces/msg/String
 cat=$(lire $NS/catalogue 20)
 etat=$(python3 - "$cat" <<'PY'
 import json, sys
-FAMILLES = {"faces", "audios", "animations", "relays", "robot_lights", "visuals"}
+FAMILLES = {"faces", "audios", "animations", "relays", "robot_lights", "visuals", "playlists"}
 try:
     c = json.loads(sys.argv[1])
 except ValueError:
@@ -64,7 +64,7 @@ print("vides : " + ",".join(vides) if vides else "ok " + " ".join("{}={}".format
 PY
 )
 echo "  catalogue : $etat"
-verdict "$([[ "$etat" == ok* ]] && echo 1 || echo 0)" "$NS/catalogue : 6 familles, toutes non vides"
+verdict "$([[ "$etat" == ok* ]] && echo 1 || echo 0)" "$NS/catalogue : 7 familles, toutes non vides"
 
 # msg du sha = json.dumps("dev") -> la chaîne "dev" AVEC guillemets : on la décode.
 sha=$(lire $NS/deploy_sha 20 | python3 -c 'import sys, json; print(json.loads(sys.stdin.read()))' 2>/dev/null)
