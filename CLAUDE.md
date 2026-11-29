@@ -22,7 +22,9 @@ Ce fichier-ci grossira à mesure que `legacy/` se vide ; il ne doit jamais dupli
 
 ## Plan, architecture, maintenabilité (décision de David du 29/11 — essentiel)
 
-« Sans vue archi, la sim et les tests unitaires ne servent à rien. » Trois règles, pour toute session :
+**Étoile du nord : la fiabilité et la cohérence** (David, 29/11 : « sinon on avance plus vite au
+début, mais on va vite patiner »). « Sans vue archi, la sim et les tests unitaires ne servent à
+rien. » Règles, pour toute session :
 
 - **Chaque demande est confrontée au plan** (`docs/chantiers.md`, ordre de travail) AVANT tout code :
   une ligne « conforme au plan » ou « rangé dans <lot>, prévu après <lots> ». Un retour de séance
