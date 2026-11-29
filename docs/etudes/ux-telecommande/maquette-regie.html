@@ -7,8 +7,9 @@
   Étude UX télécommande, étape 2 (29/11/2026). Un fichier, aucun réseau, double-clic.
   Direction « Régie » choisie par David le 29/11. Écran réel : LCD 3,5" 480 × 320, tactile, montré pixel pour pixel.
   UN état (S), lu par l'écran, le gant et la page scène ; UNE porte d'entrée : action(nom, origine).
-  Décision du 29/11 : tout tactile. Navigation, STOP et GO sur l'écran ; STOP aussi au gant ; le boîtier = manche + homme-mort.
-  Paramètres d'URL pour les captures : ?ecran=jeu|ordres|cibles|reglages|eteindre|pret|stop|conduite|coupe
+  Décisions du 29/11 : tout tactile. Navigation, STOP et GO sur l'écran ; STOP aussi au gant ; le boîtier = le manche seul,
+  armé par une touche de l'écran (pas d'homme-mort tenu).
+  Paramètres d'URL pour les captures : ?ecran=jeu|ordres|cibles|reglages|eteindre|pret|stop|armer|conduite|coupe
 -->
 <style>
   body { margin: 0; background: #17171a; color: #e8e8ec; font: 15px/1.45 "Ubuntu Sans", system-ui, sans-serif; }
@@ -23,8 +24,6 @@
   label.coche { display: inline-flex; gap: 6px; align-items: center; color: #a5a7b3; font-size: .85rem; margin-top: 6px; }
   button { font: inherit; cursor: pointer; }
 
-  .b-hm { margin-top: 12px; width: 100%; height: 46px; border-radius: 10px; border: 2px solid #fb8b24; background: none; color: #e8e8ec; font-weight: 700; user-select: none; touch-action: none; }
-  .b-hm.tenu { background: #fb8b24; color: #160c00; }
   .gant { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .gant button { height: 46px; border-radius: 23px; border: 1px solid #44444f; background: #26262d; color: #e8e8ec; font-weight: 700; font-size: .8rem; }
   .gant button.actif { border-color: #fb8b24; color: #fb8b24; }
@@ -137,6 +136,13 @@
   .ft .a-stop { background: #d81f26; color: #fff; }
   .ft .a-go { background: #46d17f; color: #05140a; }
   .appel { cursor: pointer; }
+  .armer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .armer .btn { width: 300px; height: 110px; cursor: pointer; font: var(--envoi-police); border-color: #fb8b24; color: #fb8b24; }
+  .armer small { font: 500 14px "Ubuntu Sans", sans-serif; color: var(--doux); text-align: center; }
+  .pilote { display: grid; grid-template-columns: 1fr 150px; height: 100%; }
+  .pilote .conduite { grid-template-columns: 1fr 124px; } .pilote .manche { width: 110px; height: 110px; }
+  .pilote .acts { grid-template-rows: 1fr; }
+  .compte { font: 500 13px "Ubuntu Sans Mono", monospace; color: var(--doux); padding-left: 18px; }
   .tab, .it, .tuile, .btn, .lg, .choix div { cursor: pointer; }
   .liste { padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
   .lg { display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 4px; font: var(--ligne-police); }
@@ -157,12 +163,10 @@
 <header><h1>Télécommande de Didier — maquette « Régie »</h1><span>écran réel 480 × 320, pixel pour pixel · tout se clique, ou au clavier</span></header>
 <main>
   <section class="carte">
-    <h2>Au poignet — l'écran tactile ; au boîtier — le manche et l'homme-mort</h2>
+    <h2>Au poignet — l'écran tactile ; au boîtier — le manche seul</h2>
     <div class="bezel" id="bezel"><div class="scr t-A" id="ecran"></div></div>
     <label class="coche"><input type="checkbox" id="reel"> taille réelle (≈ 74 × 49 mm, selon ton moniteur)</label>
-    <button class="b-hm" id="hm">HOMME-MORT du boîtier — tenir (ou barre d'espace) ; les flèches du clavier font le manche</button>
-    <label class="coche"><input type="checkbox" id="hm-garde"> garder tenu</label>
-    <p class="note">Décision du 29/11 : toute la navigation, STOP et GO sont <b>sur l'écran</b> ; le boîtier ne porte plus que le manche et l'homme-mort ; STOP est aussi au gant. Clavier : Espace tenu = homme-mort · S = STOP (gant) · N = SUIVANT · B = BUG.</p>
+    <p class="note">Décisions du 29/11 : tout est <b>sur l'écran</b> (navigation, STOP, GO, et la touche qui arme le manche) ; STOP est aussi au gant ; le boîtier ne porte que le manche, sans homme-mort. Clavier : flèches = le manche (quand il est armé) · S = STOP (gant) · N = SUIVANT · B = BUG.</p>
   </section>
 
   <div style="display:flex;flex-direction:column;gap:16px">
@@ -187,7 +191,7 @@
         <li>GO pour lancer la séance, puis trois répliques sans regarder (SUIVANT).</li>
         <li>Envoie Didier vers le banc : onglet Ordres, « Va là ».</li>
         <li>STOP (bas de l'écran, ou gant), tente un ordre, puis GO sur l'écran.</li>
-        <li>Tiens l'homme-mort, conduis aux flèches, relâche.</li>
+        <li>Onglet Conduire : arme le manche, conduis aux flèches du clavier, lâche-le. Essaie aussi de changer d'onglet manche armé, et d'attendre 10 s sans toucher.</li>
         <li>Change de fil dans Réglages. Tente « Éteindre ».</li>
         <li>Coupe la liaison.</li>
       </ol>
@@ -215,10 +219,11 @@ const FILS = {
   "pub1": ["voulez vous finir", "oui après des années", "après avoir transféré", "n'hésitez plus"],
 };
 const CIBLES = ["banc", "grue", "poubelles", "flaque", "éléphant"];
-const ONGLETS = ["jeu", "ordres", "reglages"], NOMS = { jeu: "Jeu", ordres: "Ordres", reglages: "Réglages" };
+const ONGLETS = ["jeu", "ordres", "conduire", "reglages"], NOMS = { jeu: "Jeu", ordres: "Ordres", conduire: "Conduire", reglages: "Réglages" };
+const REPOS_S = 10;   // manche armé mais au centre depuis 10 s : il se désarme seul
 const ORDRES = [{ l: "Va là", s: "banc, grue, flaque…", sous: "cibles" }, { l: "Joue avec lui" }, { l: "Ignore" }, { l: "Reviens" }, { l: "Plus lent" }, { l: "★ Bug", s: "marque l'instant", bug: true }];
 
-const S = { tab: "jeu", sous: null, cur: { ordres: 0, reglages: 0, sous: 0 }, seance: false, verrou: false, cause: "", lien: true, hm: false,
+const S = { tab: "jeu", sous: null, cur: { ordres: 0, reglages: 0, sous: 0 }, seance: false, verrou: false, cause: "", lien: true, arme: false, tManche: 0,
   axes: { av: 0, rot: 0 }, impro: true, moi: false, fil: "eternel-short", iFil: 0, vitesse: 60, lum: 60, flash: "", tFlash: 0, journal: [] };
 const heure = () => new Date().toTimeString().slice(0, 8);
 const dire = (t) => { S.flash = t; S.tFlash = Date.now(); setTimeout(afficher, 2600); };
@@ -249,9 +254,11 @@ function envoyer() {
 // ───────── La porte d'entrée unique ─────────
 function action(nom, origine = "boitier", arg) {
   let note = "";
-  const menu = ["haut", "bas", "ok", "retour", "onglet", "choisir"].includes(nom);
-  if (menu && S.hm) note = "INERTE : homme-mort tenu";       // règle non négociable (étude télécommande USB §4.4)
-  else if (nom === "stop") { S.verrou = true; S.cause = (origine === "gant" ? "gant" : origine === "web" ? "page scène" : "écran") + " · " + heure().slice(0, 5); }
+  // Décision de David du 29/11 : pas d'homme-mort tenu ; une touche de l'écran arme le manche. Le manche armé
+  // n'existe que sur l'écran Conduire : changer d'onglet, STOP, ou 10 s au centre le désarment.
+  if (nom === "armer") { if (!S.lien) note = "refusé : liaison perdue"; else { S.arme = true; S.tManche = Date.now(); } }
+  else if (nom === "desarmer") desarmer("manche lâché");
+  else if (nom === "stop") { if (S.arme) desarmer("STOP"); S.verrou = true; S.cause = (origine === "gant" ? "gant" : origine === "web" ? "page scène" : "écran") + " · " + heure().slice(0, 5); }
   else if (nom === "go") {
     if (!S.lien) note = "pas parti : liaison perdue";
     else { if (!S.seance) dire("séance lancée"); S.seance = true; S.verrou = false; S.cause = heure().slice(0, 5); }
@@ -262,7 +269,7 @@ function action(nom, origine = "boitier", arg) {
   else if (nom === "moi") { S.moi = true; dire("regard : c'est moi"); }
   else if (nom === "libre") { S.moi = false; dire("regard libre"); }
   else if (nom === "bug") dire("★ bug marqué à " + heure());
-  else if (nom === "onglet") { S.tab = arg; S.sous = null; }
+  else if (nom === "onglet") { if (S.arme && arg !== "conduire") desarmer("onglet quitté"); S.tab = arg; S.sous = null; }
   else if (nom === "choisir") { curseur(arg); valider(); }
   else if (nom === "retour") { if (S.sous) S.sous = null; else S.tab = ONGLETS[(ONGLETS.indexOf(S.tab) + 1) % 3]; }
   else if (nom === "haut" || nom === "bas") deplacer(nom === "haut" ? -1 : 1);
@@ -270,6 +277,12 @@ function action(nom, origine = "boitier", arg) {
   S.journal.unshift({ origine, nom: arg !== undefined ? nom + " " + arg : nom, note });
   S.journal.length = Math.min(S.journal.length, 40);
   afficher();
+}
+// Après la conduite, Didier reste à l'arrêt jusqu'à GO (réponse 6 du 29/11).
+function desarmer(pourquoi) {
+  S.arme = false; S.axes = { av: 0, rot: 0 };
+  if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure().slice(0, 5); }
+  dire("manche désarmé : " + pourquoi);
 }
 function taille() { return S.sous === "cibles" ? CIBLES.length : S.sous === "fils" ? Object.keys(FILS).length : S.sous === "eteindre" ? 2 : S.tab === "ordres" ? 6 : S.tab === "reglages" ? 6 : FILS[S.fil].length; }
 function curseur(i) { if (S.sous) S.cur.sous = i; else if (S.tab === "jeu") S.iFil = i; else S.cur[S.tab] = i; }
@@ -291,16 +304,19 @@ function rendre() {
     `<span class="sp"></span><span class="fil">${S.fil}</span><span class="lien" style="${S.lien ? "" : "background:#d81f26"}"></span></div>`;
   // Le pied EST la paire STOP / GO : on y lit l'état, on y appuie pour le changer (principe 11, tout tactile).
   const GO = `<span class="act a-go" data-action="go">▶ Go</span>`, STOP = `<span class="act a-stop" data-action="stop">■ Stop</span>`;
-  const pied = S.hm ? `<div class="ft manuel"><span class="etat">Manuel</span><span class="txt">relâcher = arrêt jusqu'à GO</span></div>`
+  const pied = S.arme ? `<div class="ft manuel"><span class="etat">Manuel</span><span class="txt">manche armé</span>${STOP}</div>`
     : !S.lien ? `<div class="ft stop"><span class="etat">Liaison</span><span class="txt">perdue · rien ne part</span></div>`
     : !S.seance ? `<div class="ft attente"><span class="etat">○</span><span class="txt">séance pas lancée</span>${GO}</div>`
     : S.verrou ? `<div class="ft stop"><span class="etat">Stop</span><span class="txt">${S.cause}</span>${GO}</div>`
     : `<div class="ft go"><span class="etat">Go</span><span class="txt">en route${S.impro ? " · impro" : ""}${S.moi ? " · c'est moi" : ""}</span>${STOP}</div>`;
   const flash = S.flash && Date.now() - S.tFlash < 2500 ? `<div class="flash">${S.flash}</div>` : "";
   let corps;
-  if (S.hm) {
-    corps = `<div class="conduite"><div class="axes"><div class="l">avance</div><div class="v">${signe(S.axes.av)}<i>%</i></div><div class="l">rotation</div><div class="v">${signe(S.axes.rot)}<i>%</i></div></div>` +
-      `<div class="manche"><i style="left:${53 + S.axes.rot * 0.45}px;top:${53 - S.axes.av * 0.45}px"></i></div></div>`;
+  if (S.arme) {
+    const reste = Math.max(0, REPOS_S - Math.floor((Date.now() - S.tManche) / 1000));
+    corps = `<div class="pilote"><div><div class="conduite" style="height:176px"><div class="axes"><div class="l">avance</div><div class="v">${signe(S.axes.av)}<i>%</i></div><div class="l">rotation</div><div class="v">${signe(S.axes.rot)}<i>%</i></div></div>` +
+      `<div class="manche"><i style="left:${38 + S.axes.rot * 0.35}px;top:${38 - S.axes.av * 0.35}px"></i></div></div>` +
+      `<div class="compte">${S.axes.av || S.axes.rot ? "&nbsp;" : "au centre : désarmé dans " + reste + " s"}</div></div>` +
+      `<div class="acts"><div class="btn" data-action="desarmer">Lâcher<small>désarme le manche</small></div></div></div>`;
   } else if (!S.lien) {
     corps = `<div class="voile">Liaison perdue<small>Didier s'arrête en moins d'une seconde.<br>Rien ne part tant que le point n'est pas vert.</small></div>`;
   } else if (S.sous === "eteindre") {
@@ -309,6 +325,9 @@ function rendre() {
     const items = S.sous === "cibles" ? CIBLES.map((c) => ({ l: "Va là : " + c })) : Object.keys(FILS).map((k) => ({ l: k, v: FILS[k].length + " répliques", cur: k === S.fil }));
     corps = `<div class="liste">` + items.map((it, i) => `<div class="lg ${it.cur ? "cur" : ""}" data-i="${i}">${it.l}<span class="val">${it.v || ""}</span></div>`).join("") +
       `<div class="lg" data-retour="1" style="color:var(--doux)">↩ Retour</div></div>` + flash;
+  } else if (S.tab === "conduire") {
+    corps = `<div class="armer"><div class="btn" data-action="armer">Armer le manche</div>` +
+      `<small>Tant qu'il n'est pas armé, le manche du boîtier ne fait rien.<br>Il se désarme seul : STOP, autre onglet, ou 10 s au centre.</small></div>` + flash;
   } else if (S.tab === "jeu" && !S.seance) {
     corps = `<div class="pret"><div class="coches"><span>robot</span><span>gant</span><span>corps sûr</span><span class="ko">séance</span></div>` +
       `<div class="appel" data-action="go"><b>GO</b><span>lance la séance</span><small>touche ici, ou GO en bas</small></div></div>`;
@@ -334,7 +353,6 @@ function afficher() {
   document.querySelector(".g-go").classList.toggle("pas-lancee", !S.seance);
   document.getElementById("g-stop-qui").textContent = S.seance && S.verrou ? S.cause : "";
   document.getElementById("g-go-qui").textContent = !S.seance ? "séance pas lancée : GO la lance" : enGo ? "depuis " + S.cause : "";
-  document.getElementById("hm").classList.toggle("tenu", S.hm);
   document.getElementById("g-impro").classList.toggle("actif", !S.impro);
   document.getElementById("g-moi").classList.toggle("actif", S.moi);
   document.getElementById("m-lien").textContent = S.lien ? "Couper la liaison avec le robot" : "Rétablir la liaison";
@@ -342,11 +360,9 @@ function afficher() {
 }
 
 // ───────── Branchements ─────────
-function tenir(oui) {
-  // Décision du 29/11 : après la conduite, Didier reste à l'arrêt jusqu'à GO.
-  if (S.hm && !oui) { S.axes = { av: 0, rot: 0 }; if (S.seance) { S.verrou = true; S.cause = "fin de conduite · " + heure().slice(0, 5); } }
-  S.hm = oui; afficher();
-}
+setInterval(() => { if (!S.arme) return;
+  if (!S.axes.av && !S.axes.rot && Date.now() - S.tManche > REPOS_S * 1000) desarmer("10 s au centre");
+  afficher(); }, 1000);
 document.addEventListener("click", (ev) => {
   const o = ev.target.closest("#ecran [data-onglet]"); if (o) return action("onglet", "ecran", o.dataset.onglet);
   if (ev.target.closest("#ecran [data-retour]")) return action("retour", "ecran");
@@ -355,10 +371,6 @@ document.addEventListener("click", (ev) => {
   if (ev.target.closest("#ecran [data-envoi]")) return action("envoyer", "ecran");
   const l = ev.target.closest("#ecran [data-i]"); if (l) action("choisir", "ecran", Number(l.dataset.i));
 });
-const hm = document.getElementById("hm"), garde = document.getElementById("hm-garde");
-hm.addEventListener("pointerdown", () => tenir(true));
-["pointerup", "pointerleave"].forEach((t) => hm.addEventListener(t, () => { if (!garde.checked) tenir(false); }));
-garde.addEventListener("change", () => tenir(garde.checked));
 document.getElementById("m-lien").addEventListener("click", () => { S.lien = !S.lien; afficher(); });
 document.getElementById("reel").addEventListener("change", (ev) => {
   // 74 mm = largeur calculée depuis la diagonale 3,5" en 3:2 ; le navigateur suppose 96 ppp, donc approché.
@@ -369,13 +381,11 @@ document.getElementById("reel").addEventListener("change", (ev) => {
 });
 const TOUCHES = { s: "stop", n: "suivant", b: "bug" };   // les touches du gant ; tout le reste se touche sur l'écran
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === " ") { ev.preventDefault(); if (!ev.repeat) tenir(true); return; }
-  if (S.hm && ev.key.startsWith("Arrow")) { ev.preventDefault(); const a = S.axes, p = 20;
+  if (S.arme && ev.key.startsWith("Arrow")) { ev.preventDefault(); const a = S.axes, p = 20; S.tManche = Date.now();
     if (ev.key === "ArrowUp") a.av = Math.min(100, a.av + p); if (ev.key === "ArrowDown") a.av = Math.max(-100, a.av - p);
     if (ev.key === "ArrowRight") a.rot = Math.min(100, a.rot + p); if (ev.key === "ArrowLeft") a.rot = Math.max(-100, a.rot - p); return afficher(); }
   const nom = TOUCHES[ev.key]; if (nom) { ev.preventDefault(); action(nom, "gant"); }
 });
-document.addEventListener("keyup", (ev) => { if (ev.key === " " && !garde.checked) tenir(false); });
 
 // État de départ reproductible pour les captures.
 const e = new URLSearchParams(location.search).get("ecran");
@@ -385,7 +395,8 @@ if (e === "cibles") ouvrir("cibles");
 if (e === "reglages" || e === "eteindre") S.tab = "reglages";
 if (e === "eteindre") ouvrir("eteindre");
 if (e === "stop") { S.verrou = true; S.cause = "gant · 20:32"; }
-if (e === "conduite") { S.hm = true; S.axes = { av: 40, rot: -20 }; }
+if (e === "armer" || e === "conduite") S.tab = "conduire";
+if (e === "conduite") { S.arme = true; S.tManche = Date.now(); S.axes = { av: 40, rot: -20 }; }
 if (e === "coupe") S.lien = false;
 afficher();
 </script>

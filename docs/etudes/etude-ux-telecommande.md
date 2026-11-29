@@ -27,7 +27,16 @@ de [`chantiers.md`](../chantiers.md) : la télécommande de **contrôle direct**
 sont **sur l'écran** ; STOP est aussi au gant. Le boîtier ne porte plus que le manche et
 l'homme-mort. Les 4 touches de navigation de la première ligne du tableau (décision du 14/09) et
 les boutons STOP / GO dédiés du boîtier (question 2) sont abandonnés : « un matériel spécial pour
-des boutons qu'on peut avoir sur l'écran ? ». Le menu reste inerte tant que l'homme-mort est tenu.
+des boutons qu'on peut avoir sur l'écran ? ».
+
+**Homme-mort abandonné par David le 29/11** (« je ne vais pas appuyer en permanence sur un
+bouton ») : il n'aurait été tenu que pendant la conduite au manche, je recommandais de le garder en
+gâchette, David a choisi une **touche « Armer le manche » sur l'écran**. Cela remplace les deux
+premières lignes du tableau (décisions du 14/09). Pour que le manche armé ne traîne pas, la
+maquette propose trois désarmements automatiques : STOP, un changement d'onglet, 10 s manche au
+centre. **À traiter par la spec L4, chaîne d'arrêt, relecture adverse avant le terrain** : manche
+coincé ou accroché une fois armé, télécommande qui tombe, refus d'armer si le manche n'est pas au
+centre, battement de cœur, coup-de-poing W1 comme seul arrêt matériel.
 
 État du matériel au 29/11 : le gant n'est pas en service et rien n'est fabriqué côté boîtier. Tout
 ce qui suit est donc de la conception ; aucune cote, aucun essai en main.
@@ -115,10 +124,11 @@ c'est sur la page scène ou dans les réglages.
 
 ## 3. Principes
 
-1. **Les gestes de sécurité ne sont jamais dans un menu.** L'homme-mort est physique. STOP et GO
+1. **Les gestes de sécurité ne sont jamais dans un menu.** STOP et GO
    sont sur l'écran, au pied, toujours au même endroit quel que soit l'onglet ; STOP est aussi une
    touche du gant, qui agit même si l'écran est figé (révision du 29/11).
-2. **Menu inerte homme-mort tenu** (décidé). L'écran bascule seul sur CONDUITE.
+2. **Le manche n'agit que sur l'écran Conduire, une fois armé** (révision du 29/11, à la place du
+   menu inerte homme-mort tenu). Quitter cet écran désarme.
 3. **Une touche de jeu ne change jamais de sens.** Les deux seuls modes sont MANUEL et CONSOLE,
    et c'est un geste tenu qui les sépare, pas un écran.
 4. **Au plus 6 actions par écran.** L'écran de la télécommande est un **LCD SPI 3,5" ILI9486,
@@ -200,7 +210,7 @@ jour). **David a choisi A, « Régie », le 29/11.**
 ![C — Néon](ux-telecommande/design-C.png)
 
 **La maquette à cliquer, en « Régie »** : [`maquette-regie.html`](ux-telecommande/maquette-regie.html).
-Trois onglets : **Jeu** (le fil, comme l'ancien écran P : réplique en cours, Envoyer, Coupe, ▲ ▼),
+Quatre onglets : **Conduire** (armer le manche, le lâcher), **Jeu** (le fil, comme l'ancien écran P : réplique en cours, Envoyer, Coupe, ▲ ▼),
 **Ordres** (six tuiles, « Va là » ouvre la liste des cibles), **Réglages** (fil, vitesse,
 luminosité, impro, atelier, extinction avec confirmation). C'est l'organisation B du §4 avec le
 fil de A en premier onglet. Tout se touche : le pied de l'écran est la paire STOP / GO (on y lit
@@ -258,7 +268,7 @@ scène garde ce que la télécommande abandonne (membres, visage, édition).
 | 3 | **Oui**, avec une touche **BUG** en plus : elle marque l'instant dans le journal de la séance, pour retrouver un défaut après coup. Les autres touches, David verra plus tard. |
 | 4 | **Rien au gant pour l'instant** ; à revoir plus tard. |
 | 5 | Écran **au poignet**. Le blocage par PRÊT n'est pas encore tranché : retenu par défaut, le blocage seulement quand le robot ne répond pas. |
-| 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. |
+| 6 | **Oui** : après la conduite, Didier reste à l'arrêt jusqu'à GO. Révisé le même jour : plus d'homme-mort, la conduite s'arme et se lâche par une touche de l'écran (onglet Conduire). |
 | 7 | **Oui** : « séance pas lancée » est un état de la paire STOP / GO, et GO la lance. Plus de bouton Séance séparé. |
 
 Suite : David essaie la maquette « Régie ». Ensuite, puis dessiner au pixel les écrans retenus (écran du
