@@ -19,11 +19,13 @@ def _src(p):
 
 def test_noms_graves():
     assert (contrat.NOM_APPAREIL, contrat.NOM_NOEUD) == ("telecommande", "telecommande")
-    assert (contrat.ETAT, contrat.SIM_TOUCHER, contrat.DIAGNOSTICS) == (
-        "telecommande/etat", "telecommande/sim/toucher", "diagnostics")
-    assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "diagnostics")
+    assert (contrat.ETAT, contrat.SIM_TOUCHER, contrat.SIM_MANCHE, contrat.SIM_FIGER, contrat.DIAGNOSTICS) == (
+        "telecommande/etat", "telecommande/sim/toucher", "telecommande/sim/manche", "telecommande/sim/figer",
+        "diagnostics")
+    assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "telecommande/sim/manche",
+                              "telecommande/sim/figer", "diagnostics")
     assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "designate",
-                               "superviseur/battement")
+                               "superviseur/battement", "cmd_vel_remote")
     assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
 
 
@@ -32,23 +34,27 @@ def test_noms_venus_de_theatre_contrats():
     assert contrat.ETAT == topics.TELECOMMANDE_ETAT == appareils.REGISTRE["telecommande"]["etat"]
     assert appareils.REGISTRE["telecommande"]["ordres"] == {}        # aucun ordre : elle écrit chez les autres
     assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.DESIGNATE,
-            contrat.BATTEMENT) == (topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD,
-                                   topics.DESIGNATE, topics.SUPERVISEUR_BATTEMENT)
+            contrat.BATTEMENT, contrat.CMD_VEL_REMOTE) == (
+        topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.DESIGNATE,
+        topics.SUPERVISEUR_BATTEMENT, topics.CMD_VEL_REMOTE)
+    assert (contrat.SIM_MANCHE, contrat.SIM_FIGER) == (topics.TELECOMMANDE_SIM_MANCHE, topics.TELECOMMANDE_SIM_FIGER)
 
 
 def test_types_graves():
     st = "theatre_interfaces/msg/StringTime"
     assert contrat.TYPES == {
-        "telecommande/etat": st, "telecommande/sim/toucher": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
+        "telecommande/etat": st, "telecommande/sim/toucher": st, "telecommande/sim/manche": st,
+        "telecommande/sim/figer": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
         "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st, "designate": st,
-        "superviseur/battement": "std_msgs/msg/Empty",
+        "superviseur/battement": "std_msgs/msg/Empty", "cmd_vel_remote": "geometry_msgs/msg/Twist",
         "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
 
 
 def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     assert contrat.QOS == {
         "telecommande/etat": (True, 1, True), "telecommande/sim/toucher": (True, 10, False),
-        "diagnostics": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
+        "telecommande/sim/manche": (True, 10, False), "telecommande/sim/figer": (True, 10, False),
+        "diagnostics": (True, 10, False), "cmd_vel_remote": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
         "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False), "designate": (True, 10, False),
         "superviseur/battement": (False, 1, False),
         "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
@@ -59,6 +65,7 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     assert "create_publisher(DiagnosticArray, DIAGNOSTICS, 10)" in noeud
     ros = _src(PKG / "telecommande_core" / "ros.py")
     assert "qos.volatile(10))" in ros and "qos.latched())" in ros
+    assert "create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(10))" in ros
     assert "QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)" in ros
 
 
@@ -111,11 +118,13 @@ def test_aucune_regle_dans_le_noeud():
     assert tests == ["__name__ == '__main__'"]
 
 
-def test_un_abonnement_de_sim_et_cinq_lectures_du_robot():
+def test_trois_abonnements_de_sim_et_cinq_lectures_du_robot():
     appels = [ast.unparse(n) for n in ast.walk(ast.parse(_src(NOEUD)))
               if isinstance(n, ast.Call) and ast.unparse(n.func) in ("app.abonner", "ros.lire")]
     assert appels == [
         "app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)",
+        "app.abonner(contrat.SIM_MANCHE, regles.manche_sim)",
+        "app.abonner(contrat.SIM_FIGER, regles.figer_sim)",
         "ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance, "
         "contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue, "
         "contrat.JEU_INTENTION: regles.intention}, maintenant_ms)"]
@@ -155,6 +164,15 @@ def test_la_logique_n_importe_ni_pillow_ni_ros():
     arbre = ast.parse(_src(PKG / "telecommande_core" / "logique.py"))
     racines = {a.name.split(".")[0] for n in ast.walk(arbre) if isinstance(n, ast.Import) for a in n.names}
     racines |= {n.module.split(".")[0] for n in ast.walk(arbre) if isinstance(n, ast.ImportFrom) and n.module}
-    assert racines == {"json", "time", "theatre_contrats", "telecommande_core"}
+    assert racines == {"json", "math", "time", "theatre_contrats", "telecommande_core"}
     ecran = _src(PKG / "telecommande_core" / "ecran.py")
     assert not any(l.startswith(("import PIL", "from PIL")) for l in ecran.splitlines())
+
+
+def test_cmd_vel_remote_est_l_entree_remote_du_mux_priorite_100_delai_0_5():
+    """Chaîne gravée avec didier_drive/config/twist_mux.yaml (lu, jamais modifié par L4b) : la
+    télécommande publie sur l'entrée `remote`, priorité 100, délai 0,5 s, hors corps sûr."""
+    import yaml
+    mux = yaml.safe_load((MONO / "packages" / "didier_drive" / "config" / "twist_mux.yaml").read_text(encoding="utf-8"))
+    remote = mux["twist_mux"]["ros__parameters"]["topics"]["remote"]
+    assert remote == {"topic": "cmd_vel_remote", "timeout": 0.5, "priority": 100} and contrat.CMD_VEL_REMOTE == remote["topic"]

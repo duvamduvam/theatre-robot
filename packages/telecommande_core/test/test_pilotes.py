@@ -10,7 +10,8 @@ from telecommande_core.pilotes import materiel, sim
 from theatre_gabarit import pilotes as gabarit
 from vues import vues
 
-CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200}
+CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
+          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
 
 
 def test_sim_toucher_file_puis_vide():
@@ -64,3 +65,29 @@ def test_choisir_refuse_la_sim_hors_domaine_43():
 def test_le_module_materiel_n_importe_aucune_bibliotheque_materielle():
     source = (MONO / "packages" / "telecommande_core" / "telecommande_core" / "pilotes" / "materiel.py").read_text()
     assert "import evdev" not in source and "import serial" not in source and "import fcntl" not in source
+
+
+def test_sim_manche_file_puis_vide():
+    p = sim.fabrique(CONFIG)
+    assert p.manche.lire() == []
+    p.manche.injecter(0.0, 1.0)
+    p.manche.injecter(-0.5, 0.25)
+    assert p.manche.lire() == [(0.0, 1.0), (-0.5, 0.25)]
+    assert p.manche.lire() == []
+
+
+def test_sim_ecran_fige_bloque_le_prochain_rendu_seulement(monkeypatch):
+    jeu, dodos = vues()["jeu"], []
+    monkeypatch.setattr(sim.time, "sleep", dodos.append)
+    p = sim.fabrique(CONFIG)
+    p.ecran.figer(1500)
+    p.ecran.afficher(jeu)
+    p.ecran.afficher(jeu)
+    assert dodos == [1.5, 0.0]
+
+
+def test_materiel_manche_muet_et_ecran_jamais_fige():
+    p = materiel.fabrique(CONFIG)
+    p.manche.injecter(0.0, 1.0)                          # une position d'essai ne vaut que pour la sim
+    p.ecran.figer(1500)
+    assert p.manche.lire() == [] and p.manche.sante() == "absent"

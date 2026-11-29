@@ -324,8 +324,9 @@ def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
 def test_valeurs_attendues_du_plan_gravees():
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
     # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
+    # L4b : telecommande 10 -> 15 (TC8-TC12, l'ordre « roues » de la spec L4 §4).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 10,
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 15,
                        "objets": 13, "conversation": 20}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [

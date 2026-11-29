@@ -10,7 +10,10 @@ Ce que fait le nœud de tout appareil, écrit UNE fois :
   `fabrique(config)` (bilan L3d) ; configuration refusée (ValueError, dont le ReglagesError de
   chaque appareil) -> sortie code 2, aucun pilote construit ;
 - arrêt propre : SIGINT/SIGTERM -> pilotes au repos AVANT de sortir (code 0) ; exception dans
-  un rappel -> pilotes au repos, puis sortie code 1 ; pilote refusé -> sortie code 2.
+  un rappel -> pilotes au repos, puis sortie code 1 ; pilote refusé -> sortie code 2. Les signaux
+  sont pris par Python, PAS par rclpy : le gestionnaire de rclpy ferme le contexte avant le
+  `finally`, et un repos qui PUBLIE (les Twist nuls de la télécommande) y lèverait « publisher's
+  context is invalid » (mesuré le 29/11, Jazzy, SIGTERM et SIGINT).
 
 Composition, pas héritage : `NoeudAppareil` TIENT un nœud rclpy (`self.ros`), l'appareil n'en
 dérive pas (pas de classe mère riche, spec L3 décision 1). Le nœud mince de l'appareil ne fait
@@ -23,6 +26,7 @@ Un appareil n'utilise JAMAIS use_sim_time : il vit hors de Gazebo, horloge mural
 import json
 import os
 import pathlib
+import signal
 import sys
 import time
 from typing import Any, Callable, Mapping
@@ -86,6 +90,11 @@ def maintenant_ms() -> int:
     return int(time.time() * 1000)
 
 
+def _interrompre(signum: int, frame: Any) -> None:
+    """SIGINT/SIGTERM : sortir du spin comme un Ctrl-C, contexte ROS encore valide."""
+    raise KeyboardInterrupt
+
+
 class NoeudAppareil:
     """Le nœud ROS d'un appareil. `charger(chemin)` lit la configuration (paramètre `config`) :
     elle est `self.config`, et chaque fabrique de `fabriques` = {"sim": …, "materiel": …} la reçoit ;
@@ -99,7 +108,10 @@ class NoeudAppareil:
         from theatre_interfaces.msg import StringTime
         self._StringTime = StringTime
         if not rclpy.ok():
-            rclpy.init()
+            from rclpy.signals import SignalHandlerOptions
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            signal.signal(signal.SIGINT, _interrompre)
+            signal.signal(signal.SIGTERM, _interrompre)
         self.ros = rclpy.create_node(nom_noeud)
         self.appareil = appareil
         self.ros.declare_parameter("pilote", _pilotes.MATERIEL)

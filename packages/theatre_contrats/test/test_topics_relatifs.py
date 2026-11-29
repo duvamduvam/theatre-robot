@@ -66,6 +66,8 @@ def test_topics_seance_et_telecommande_graves():
     assert topics.REHEARSAL_STATE == "rehearsal/state"
     assert topics.TELECOMMANDE_ETAT == "telecommande/etat"
     assert topics.TELECOMMANDE_SIM_TOUCHER == "telecommande/sim/toucher"
+    assert topics.TELECOMMANDE_SIM_MANCHE == "telecommande/sim/manche"
+    assert topics.TELECOMMANDE_SIM_FIGER == "telecommande/sim/figer"
     assert topics.TICKET == "ticket"
     assert topics.CMD_VEL_REMOTE == "cmd_vel_remote"
 
@@ -95,4 +97,5 @@ def test_nombre_de_topics_grave():
     # + 6 (lot L4a, 29/11 : rehearsal/cmd, rehearsal/state, telecommande/etat, telecommande/sim/toucher,
     # ticket, cmd_vel_remote).
     # + 1 designate (lot L4a-2, 29/11 : topic ancien de la vision, nommé pour que la télécommande l'écrive).
-    assert len(_noms_de_topics()) == 53
+    # + 2 (lot L4b, 29/11 : telecommande/sim/manche, telecommande/sim/figer — sim seulement).
+    assert len(_noms_de_topics()) == 55

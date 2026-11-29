@@ -5,9 +5,13 @@ par ecran.rendre). Domaine 43 seulement (theatre_gabarit.pilotes.choisir refuse 
   navigateur ou la page scène ne lit jamais un fichier à moitié écrit) ; sans chemin, ne garde que la
   dernière image en mémoire ;
 - toucher : une file de touchers d'essai, alimentée par le topic de sim (`injecter`) ;
-- gant : MUET (aucune touche ne vient jamais) ; manche : santé ok, rien à lire en L4a.
+- gant : MUET (aucune touche ne vient jamais) ;
+- manche : une file de positions d'essai, alimentée par le topic de sim (`injecter`) ; l'épreuve qui
+  se tait rend le manche muet ;
+- figer : le prochain rendu dort `ms` millisecondes, DANS le fil du tic, comme un framebuffer bloqué.
 """
 import os
+import time
 
 from theatre_gabarit.pilotes import OK
 
@@ -19,11 +23,17 @@ class EcranSim:
     def __init__(self):
         self.png = ""
         self.derniere = None
+        self._fige_ms = 0
 
     def preparer(self, config):
         self.png = config["ecran"]["png"]
 
+    def figer(self, ms):
+        self._fige_ms = ms
+
     def afficher(self, vue):
+        fige, self._fige_ms = self._fige_ms, 0
+        time.sleep(fige / 1000)
         self.derniere = ecran.rendre(vue)
         if self.png:
             os.makedirs(os.path.dirname(self.png) or ".", exist_ok=True)
@@ -64,12 +74,8 @@ class GantSim:
         return OK
 
 
-class MancheSim:
-    def preparer(self, config):
-        pass
-
-    def sante(self):
-        return OK
+class MancheSim(ToucherSim):
+    """Même file que le toucher : des paires, (x, y) ou (gauche, droite) selon le modèle."""
 
 
 def fabrique(config):

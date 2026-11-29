@@ -1,7 +1,8 @@
 """Pilote `materiel` de la télécommande (geste G5) : L4a n'en a pas encore — l'écran du Pi
-(framebuffer), le toucher (evdev), le gant et le manche (séries) sont le lot L4d. Les quatre
-familles sont donc `absent` : le nœud reste vivant, la santé le dit (diagnostics en ERROR), rien
-ne s'affiche et rien n'est lu. Les bibliothèques de L4d seront importées À L'APPEL, ici.
+(framebuffer), le toucher (evdev), le gant et le manche (séries : faders en L4d-1, boîtier en L4d-2)
+sont le lot L4d. Les quatre familles sont donc `absent` : le nœud reste vivant, la santé le dit
+(diagnostics en ERROR), rien ne s'affiche et rien n'est lu — un manche qui ne rend rien est MUET,
+l'armement est refusé. Les bibliothèques de L4d seront importées À L'APPEL, ici.
 """
 from theatre_gabarit.pilotes import ABSENT
 
@@ -20,8 +21,11 @@ class AbsentMateriel:
     def lire(self):
         return []
 
-    def injecter(self, x, y):
-        """Un toucher d'essai n'a de sens qu'en sim : ignoré sur le matériel."""
+    def injecter(self, a, b):
+        """Un toucher ou une position d'essai n'a de sens qu'en sim : ignoré sur le matériel."""
+
+    def figer(self, ms):
+        """Figer l'écran est une épreuve de sim : ignoré sur le matériel."""
 
     def sante(self):
         return ABSENT

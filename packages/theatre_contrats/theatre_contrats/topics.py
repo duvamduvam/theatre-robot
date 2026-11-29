@@ -169,8 +169,14 @@ REHEARSAL_STATE = 'rehearsal/state'
 # d'état commune, StringTime LATCHÉ ; elle ne reçoit AUCUN ordre (témoins `liaison` et `manche`).
 # `telecommande/sim/toucher` : SIM SEULEMENT, StringTime JSON {"x", "y"} en pixels de l'écran
 # 480 x 320 — un toucher d'essai (le pilote `sim` ; refusé hors domaine 43 par le gabarit).
+# Lot L4b, SIM SEULEMENT aussi : `telecommande/sim/manche`, StringTime JSON — la position du manche
+# d'essai, en [-1, 1] : {"x", "y"} (boîtier) ou {"gauche", "droite"} (faders), selon le modèle des
+# réglages ; s'en taire = manche muet. `telecommande/sim/figer`, StringTime JSON {"ms"} : le prochain
+# rendu de l'écran simulé bloque `ms` millisecondes (l'épreuve « rendu bloqué »).
 TELECOMMANDE_ETAT = 'telecommande/etat'
 TELECOMMANDE_SIM_TOUCHER = 'telecommande/sim/toucher'
+TELECOMMANDE_SIM_MANCHE = 'telecommande/sim/manche'
+TELECOMMANDE_SIM_FIGER = 'telecommande/sim/figer'
 # `ticket` : StringTime, télécommande -> pont web (« Noter un problème », décision 15 de la spec L4) : un
 # texte, que le pont écrit par didier_web/tickets.py avec l'origine `telecommande`. Écrit au lot L4c.
 TICKET = 'ticket'

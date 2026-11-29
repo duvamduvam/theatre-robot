@@ -5,3 +5,10 @@
 ecran:
   png: /home/ros2_ws/log/ecran.png
 rendu_ms: 200
+# La conduite (spec L4 décisions 17 et 22 bis). Le plafond se règle ICI (David, 29/11 : « la vitesse
+# sera à régler dans la conf ») : rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran.
+# Bornes dures : 0,5 m/s et 1,0 rad/s, les maxima du robot. `modele` : boitier (manche) ou faders.
+manche:
+  modele: boitier
+  lineaire_max: 0.25
+  angulaire_max: 1.0
