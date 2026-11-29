@@ -20,6 +20,26 @@ Ce fichier-ci grossira à mesure que `legacy/` se vide ; il ne doit jamais dupli
   poweroff/reboot/suspend` (vécu le 07/11 : le PC de David éteint par un essai « à blanc »). Une
   extinction ne se teste qu'avec un FAUX `systemctl` en tête du PATH.
 
+## Plan, architecture, maintenabilité (décision de David du 29/11 — essentiel)
+
+« Sans vue archi, la sim et les tests unitaires ne servent à rien. » Trois règles, pour toute session :
+
+- **Chaque demande est confrontée au plan** (`docs/chantiers.md`, ordre de travail) AVANT tout code :
+  une ligne « conforme au plan » ou « rangé dans <lot>, prévu après <lots> ». Un retour de séance
+  est noté puis rangé ; seul un bloquant de fiabilité du lot en cours se code tout de suite. Une
+  tâche héritée d'une spec passe au crible (sert-elle encore ? un lot suivant la refait-il ?).
+- **Chaque PR a une section « Cohérence »** de trois lignes : où le changement se place dans
+  l'architecture (le régisseur décide, la bouche raconte, le sélecteur est seul décideur du corps,
+  les paquets se parlent par `theatre_contrats` / `theatre_interfaces`) ; ce qui est SUPPRIMÉ ou
+  évité ; les fichiers touchés au-dessus de 1 000 lignes. La plus petite correction, au bon
+  endroit ; rien « au cas où ».
+- **Vue d'architecture vérifiée** : `tests/architecture/` (suite CI « architecture ») — cliquet de
+  taille (un fichier de plus de 1 000 lignes ne grossit plus sans monter son plafond, dit dans la
+  PR) et dépendances permises entre paquets (arêtes « DETTE » à résorber en L5).
+- **Revue d'architecture régulière** : toutes les 5 PR fusionnées, et avant L5, une relecture
+  adverse en Fable de l'architecture ENTIÈRE (pas d'un diff) : `docs/revues/AAAA-MM-JJ.md`,
+  dettes classées, chacune rangée dans un lot du plan. Le compteur vit dans `docs/revues/README.md`.
+
 ## Choix du modèle
 
 Règle générale dans le CLAUDE.md global (signal en une ligne Opus ↔ Fable). Ici, en plus :
