@@ -54,6 +54,13 @@ CORRÉLATION (15/11 21:21, séance : « aller voir l'éléphant » roulait encor
        servie dit si le geste a ÉCHOUÉ (`pop_suite` -> Suite.echec) — la conversation contrôle
        alors la réplique (didier_vision.ai.raccord) — et une réplique sans geste ferme la tâche
        par `close_without_gesture`, qui rend « échec » après un geste refusé, « fini » sinon.
+REFUS DIT UNE FOIS (lot « réglages de parole », 28/11) : depuis S2b, le refus du JEU (et celui
+       du tableau des objets) est donné à l'appel 2 de la bouche, qui le dit tout de suite. En
+       faire AUSSI une continuation le faisait redire au silence suivant. La bouche le signale
+       (`refus_deja_dit`, AVANT que la réponse n'atteigne `on_reply`) : ce refus-là ferme la
+       tâche (CLOSE_FAILED_DIT) sans continuation. L'appel 2 ne porte aucun geste : la tâche ne
+       peut pas enchaîner, la fermer est le seul état vrai. Un refus que la bouche n'a PAS reçu
+       (verdict tardif du régisseur, réponse après le délai de garde) reste dit par ici.
 """
 from __future__ import annotations
 
@@ -92,6 +99,9 @@ CONTINUE_REASONS = {
 # EXACTS gravés en test (ils sont dans le journal du chat, relu au débrief).
 CLOSE_DONE = "fini"
 CLOSE_FAILED = "échec : geste refusé"
+# Refus DÉJÀ dit par l'appel 2 de la bouche (lot « réglages de parole », 28/11) : la tâche se
+# ferme sans continuation (cf. refus_deja_dit).
+CLOSE_FAILED_DIT = "échec : refus déjà dit"
 
 
 @dataclass(frozen=True)
@@ -260,6 +270,8 @@ class MoveTask:
         self._last_failed = False
         # Raison de la dernière fermeture (journal, tests) ; None = aucune encore.
         self.last_close: Optional[str] = None
+        # Refus déjà dit par l'appel 2 (cf. refus_deja_dit) : (demande, instant), ou None.
+        self._dit: Optional[tuple] = None
 
     @property
     def steps(self) -> int:
@@ -383,6 +395,15 @@ class MoveTask:
                 return None   # le geste d'un autre (sélecteur, console) ou un ancien
             return self._apply_reply_locked(payload, now)
 
+    def refus_deja_dit(self, payload, now: float) -> None:
+        """La bouche vient de donner ce refus à son appel 2 (conversation.note_reponse_corps) :
+        quand il atteindra `on_reply` (juste après, même thread de chat_node ; ou déjà rangé en
+        réponse précoce), il fermera la tâche sans continuation. Apparié par ÉGALITÉ de
+        `demande`, valable EARLY_REPLY_S."""
+        if isinstance(payload, dict):
+            with self._lock:
+                self._dit = (payload.get("demande"), now)
+
     def check_ack(self, now: float) -> Optional[str]:
         """Borne de l'absence de réponse (timer de chat_node) : un geste ni
         accepté ni refusé depuis ACK_TIMEOUT_S = échoué (« personne n'a donné
@@ -398,6 +419,12 @@ class MoveTask:
             self._acked = True
             name = payload.get("name")
             self._expected_name = name if isinstance(name, str) else None
+            return None
+        dit, self._dit = self._dit, None
+        if dit is not None and now - dit[1] <= EARLY_REPLY_S and dit[0] == payload.get("demande"):
+            logger.info("Tâche : geste %r refusé, refus déjà dit par la bouche : pas de continuation.",
+                        self._gesture)
+            self._close_locked(CLOSE_FAILED_DIT)
             return None
         reason = refusal_reason(payload)
         gesture, request = self._gesture, self._request

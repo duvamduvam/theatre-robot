@@ -20,7 +20,7 @@ de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
 from didier_rehearsal.contracts import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                       CHAT_MOVE_PAUSE, CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED,
+                                       CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_OBJET, CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED,
                                        CHAT_MOVE_REPLY_JEU_REASONS, CHAT_MOVE_REPLY_NO_REPLY,
                                        CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
 
@@ -28,6 +28,8 @@ STOP, GO = CHAT_MOVE_STOP, CHAT_MOVE_GO
 # « Regarde ça » de la bouche (lot « texte raccord », 18/11) : arrêt bref puis reprise par le
 # sélecteur ; en mode dégradé, un simple stop (sens sûr : aucune reprise automatique).
 PAUSE = CHAT_MOVE_PAUSE
+# Champ optionnel de la pause (28/11) : l'objet à regarder, résolu par le sélecteur ; ignoré ici.
+PAUSE_OBJET = CHAT_MOVE_PAUSE_OBJET
 DAVID, DIDIER = CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER
 # Genres du verrou de David (règle R3, 25/11) : la CONSOLE (STOP console, Route OFF), levée
 # par un GO console seulement ; la VOIX (mot d'arrêt), levée aussi par un go de David en tour

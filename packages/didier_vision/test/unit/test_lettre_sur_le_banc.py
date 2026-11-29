@@ -289,3 +289,13 @@ def test_pause_ignoree_en_tour_spontane(horloge):
     assert ordres == []
     assert regards == [{"angle_deg": 30, "hold_ms": 4000}]  # le regard, lui, reste permis
 
+
+
+def test_pause_qui_nomme_son_objet_le_corps_regarde_seul(horloge):
+    # JSON de fin (forme d'avant S2b, encore lue) : la pause part avec son objet, et la bouche
+    # n'ajoute PAS son « devant » par défaut — il écraserait le regard du sélecteur vers le banc.
+    cerveau = Cerveau(['Voyons. {"emotion": "surprise", "marche": "pause", "objet": "banc"}'])
+    engine, ordres, regards, _tts = moteur(horloge, cerveau, MoveTask())
+    tour_humain(engine, LETTRE)
+    assert ordres == [dict(PAUSE_DAVID, objet="banc")]
+    assert regards == []
