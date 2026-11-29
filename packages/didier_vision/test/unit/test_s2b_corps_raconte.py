@@ -24,10 +24,12 @@ class _Brain:
     def __init__(self, reponses):
         self._reponses = list(reponses)
         self.appels = []          # [(user_text, direction), …]
+        self.suites = []          # suite_du_tour de chaque appel (appel 2 d'un tour de geste)
 
     def stream_reply(self, user_text, extra_system=None, situation=None,
-                     direction=None, historise=True):
+                     direction=None, historise=True, suite_du_tour=False):
         self.appels.append((user_text, direction))
+        self.suites.append(suite_du_tour)
         deltas = self._reponses.pop(0) if self._reponses else [""]
         for d in deltas:
             yield d

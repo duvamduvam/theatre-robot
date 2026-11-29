@@ -110,7 +110,7 @@ ATTENDU_PANNES=12       # validate-rehearsal-faults.sh (V-R2 ; T3 relance retenu
 ATTENDU_CHANTIERS=21    # validate-rehearsal-chantiers.sh (V-R3)
 ATTENDU_A1=18           # validate-jeu-a1.sh (A1 ; 17 depuis S1, 26/11 ; 18 depuis S2c, 28/11 : pivot de lubie)
 ATTENDU_OBJETS=13       # validate-objets.sh (OBJ, lot O1 : E1a-e, E2a-e, E4a-c)
-ATTENDU_CONVERSATION=19 # validate-conversation.sh (CONV : P1, T0, A1-A3, B1-B5, C1-C3, D1-D6)
+ATTENDU_CONVERSATION=20 # validate-conversation.sh (CONV : P1, T0, A1-A3, B1-B6, C1-C3, D1-D6)
 RTF_MIN_DEFAUT=0.8
 PEREMPTION_SIM_OCCUPEE_S=21600   # 6 h : au-delà, un ~/tmp/didier/sim-occupee oublié ne bloque plus
 

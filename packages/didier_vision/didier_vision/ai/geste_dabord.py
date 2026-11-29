@@ -199,6 +199,27 @@ def repli_apres_geste(reponse) -> Optional[str]:
     return None
 
 
+def sans_lignes_geste(texte) -> str:
+    """Texte complet d'une réponse -> le même, privé de ses lignes du protocole GESTE (même règle
+    que filtre_lignes_geste). C'est ce qui peut entrer dans l'historique comme réplique de
+    Didier : une ligne GESTE n'en est jamais une (fumée de main du 29/11 03:51)."""
+    if not isinstance(texte, str) or not texte:
+        return ""
+    return "".join(filtre_lignes_geste(iter([texte])))
+
+
+def note_geste(params) -> str:
+    """Note FACTUELLE rangée dans l'historique quand un tour de geste n'a rien dit : sans elle, la
+    demande de David resterait sans réponse et le LLM la traiterait de nouveau au tour suivant
+    (geste redemandé). Jamais une ligne GESTE, jamais de JSON (le LLM l'imiterait)."""
+    morceaux = []
+    if isinstance(params, dict):
+        for cle, valeur in params.items():
+            if cle in CLES_GESTE or cle == "objet":
+                morceaux.append("{} {}".format(cle.replace("_", " "), str(valeur).replace("_", " ")))
+    return "(tu as demandé : {})".format(", ".join(morceaux) or "un geste")
+
+
 def appel_2_sans_panne(deltas):
     """Flux de l'appel 2 -> le même flux ; une panne du LLM (réseau, réponse vide :
     llm_stream.EmptyReplyError) le TERMINE au lieu d'abandonner le tour. Le geste est déjà

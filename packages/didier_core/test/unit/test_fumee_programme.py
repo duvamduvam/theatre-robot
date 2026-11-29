@@ -325,7 +325,7 @@ def test_valeurs_attendues_du_plan_egales_a_celles_de_fumee_sh():
     # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "objets": 13,
-                       "conversation": 19}
+                       "conversation": 20}
     assert du_plan == sh
     # Script, motif et délai de chaque lancer_validation de fumee.sh.
     appels = re.findall(r"lancer_validation (\w+) (\S+) \"\$ATTENDU_\w+\" '([^']+)' ([0-9]+)", texte)
@@ -726,6 +726,58 @@ def test_sigterm_arrete_la_sim_sans_recolte():
     Sim.arreter_sans_recolte(s)
     assert appels[0] == ("compose", "down", "-t", "5") and ("recolter", "fin") not in appels
     assert s.vivante is False
+
+
+# 29/11 : preparer(ep) arrêtait la sim PRÉCÉDENTE sous le nom de la NOUVELLE épreuve. À la fumée de
+# main de 03:51, le journal du nœud chat de « conversation » (la cause du rouge D1) était dans
+# conteneur-fin.tar.gz, et conteneur-conversation.tar.gz portait celui de « objets ».
+
+class _SimFausse:
+    """Juste ce que preparer/arreter/recolter lisent ; `appels` note compose et recolter."""
+
+    def __init__(self, tmp_path, servies=()):
+        from fumee.sim import CONTENEURS
+        self.appels, self.vivante, self.cle, self.servie, self.sondee = [], True, ("m", "r", True, True), True, True
+        self.servies = list(servies)
+        self.f = type("F", (), {"rtf_exige": False, "tmp": tmp_path, "jdir": tmp_path, "notes": []})()
+        self.sy = type("Sy", (), {"sortie": lambda _s, cmd, **k: (0, "\n".join(CONTENEURS))})()
+
+    def compose(self, *a):
+        self.appels.append(("compose",) + a)
+
+    def recolter(self, nom):
+        self.appels.append(("recolter", nom))
+
+
+def test_l_archive_porte_les_epreuves_que_la_sim_a_servies(tmp_path):
+    from fumee.sim import Sim
+    s = _SimFausse(tmp_path)
+    for ident in ("rtf", "conversation", "conversation"):
+        ep = type("Ep", (), {"id": ident, "sim": {}, "cle_sim": s.cle})()
+        assert Sim.preparer(s, ep) is None
+    assert s.servies == ["rtf", "conversation"]
+    Sim.arreter(s, "objets")                   # l'épreuve SUIVANTE demande une autre sim
+    assert ("recolter", "rtf+conversation") in s.appels
+    assert ("recolter", "objets") not in s.appels
+
+
+def test_sim_qui_n_a_rien_servi_garde_le_nom_donne(tmp_path):
+    from fumee.sim import Sim
+    s = _SimFausse(tmp_path)
+    Sim.arreter(s, "conversation")             # démarrage raté : aucune épreuve servie
+    assert ("recolter", "conversation") in s.appels
+
+
+def test_la_recolte_garde_le_journal_vision_et_n_ecrase_rien(tmp_path):
+    import tarfile
+    from fumee.sim import Sim
+    s = _SimFausse(tmp_path)
+    Sim.recolter(s, "conversation")
+    Sim.recolter(s, "conversation")            # rejeu de la même épreuve sur une sim neuve
+    archives = sorted(x.name for x in tmp_path.glob("conteneur-*.tar.gz"))
+    assert archives == ["conteneur-conversation-2.tar.gz", "conteneur-conversation.tar.gz"]
+    with tarfile.open(tmp_path / "conteneur-conversation.tar.gz") as tar:
+        assert "./vision-docker.log" in tar.getnames(), "le journal du nœud chat est dans le brut"
 
 
 # --- 10. Profil d'énergie « auto » (28/11) ------------------------------------------------------

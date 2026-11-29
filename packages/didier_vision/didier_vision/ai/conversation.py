@@ -782,6 +782,10 @@ class ConversationEngine:
         # si l'appel 2 ne rend rien de dicible, elle décide du repli (geste_dabord.repli_apres_geste).
         # Remise à zéro à l'entrée de chaque tour, avec `_geste_deja_parti`.
         self._reponse_geste: Optional[dict] = None
+        # Geste de ce tour et texte de son appel 2 (privé des lignes GESTE) : ce qui est rangé
+        # dans l'historique en fin de tour (_range_appel_2). Remis à zéro avec les précédents.
+        self._params_geste: Optional[dict] = None
+        self._texte_appel_2: list = []
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_gesture = False
@@ -1928,15 +1932,19 @@ class ConversationEngine:
             if event is not None and event.kind == "speech_end":
                 return speech_bytes
 
-    def _brain_deltas(self, text: str, direction: Optional[str], *, historise: bool = True):
+    def _brain_deltas(self, text: str, direction: Optional[str], *, historise: bool = True,
+                      suite_du_tour: bool = False):
         """Flux du LLM pour `text` (seul point d'appel du brain). Sans régie : appel
         historique, seule une continuation (lot M4) porte une direction — sans elle
         le LLM ne saurait ni l'issue du geste ni la tâche. Avec régie : consigne de
         jeu courante et tableau de situation (None si absents, levés ou périmés, cf.
         StageState), relus sur le MÊME instant. `historise=False` (réplique
         contrôlée) : rien n'entre dans l'historique, l'appelant y range ce qui est
-        finalement dit."""
+        finalement dit. `suite_du_tour=True` (appel 2 d'un tour de geste) : la demande est déjà
+        dans l'historique (appel 1), la réponse est rangée par _range_appel_2."""
         kwargs = {} if historise else {"historise": False}
+        if suite_du_tour:
+            kwargs["suite_du_tour"] = True
         if self._stage is None:
             if direction is None:
                 return self._brain.stream_reply(text, **kwargs)
@@ -1959,6 +1967,9 @@ class ConversationEngine:
             # Filtre posé aussi sur le tour ordinaire : une ligne GESTE plus bas dans la
             # réplique n'est jamais dite non plus (cf. filtre_lignes_geste).
             return geste_dabord.filtre_lignes_geste(flux_replique)
+        # Le reste de l'appel 1 n'est jamais lu : fermé tout de suite (connexion libérée, et
+        # rien de cet appel n'entre dans l'historique comme réplique — la demande, elle, y est).
+        self._close_stream(deltas)
 
         # L'emplacement d'attente est posé AVANT la publication : le sélecteur répond en
         # ~20 ms, une réponse plus rapide que nous ne doit pas être perdue.
@@ -1983,11 +1994,32 @@ class ConversationEngine:
         # (garde de _notify_move, revue adverse du 27/11). Levé en fin de tour.
         self._geste_deja_parti = True
         self._reponse_geste = reponse
+        self._params_geste = params
         # Fumée du 28/11 : l'appel 2 a recommencé par « GESTE {…} », et « GESTE » a été dit.
         # La consigne le lui interdit ; le filtre le garantit. Une panne de l'appel 2 termine
         # le flux sans abandonner le tour (le geste est parti : cf. _repli_si_muet).
-        return geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
-            self._brain_deltas(text, _joint_direction(direction, consigne))))
+        return self._note_appel_2(geste_dabord.filtre_lignes_geste(geste_dabord.appel_2_sans_panne(
+            self._brain_deltas(text, _joint_direction(direction, consigne), suite_du_tour=True))))
+
+    def _note_appel_2(self, deltas):
+        """Flux DIT de l'appel 2 -> le même ; son texte est noté pour l'historique."""
+        try:
+            for delta in deltas:
+                self._texte_appel_2.append(delta)
+                yield delta
+        finally:
+            self._close_stream(deltas)
+
+    def _range_appel_2(self, texte: str) -> None:
+        """Range la réplique de Didier d'un tour de geste (brain.record_reply, absent des brains
+        de test). La demande de David y est déjà, une seule fois (appel 1)."""
+        record = getattr(self._brain, "record_reply", None)
+        if record is None:
+            return
+        try:
+            record(texte)
+        except Exception:
+            logger.exception("Tour de geste : historique non mis à jour.")
 
     def _repli_si_muet(self, emotion_params, timing_marks: dict, mute: bool, spontaneous: bool):
         """Fin d'un tour de geste dont l'appel 2 n'a rien dit (fumée de main du 29/11 03:51,
@@ -1996,16 +2028,23 @@ class ConversationEngine:
         TOUJOURS ; la réplique de repli n'est dite que si geste_dabord.repli_apres_geste en
         donne une (pause acceptée), par le même chemin qu'une phrase du LLM (transcript,
         bouche, panne de régie `mute`). -> les params d'émotion, inchangés."""
-        if not self._geste_deja_parti or timing_marks["first_sentence_at"] is not None:
+        if not self._geste_deja_parti:
+            return emotion_params
+        if timing_marks["first_sentence_at"] is not None:
+            self._range_appel_2("".join(self._texte_appel_2))
             return emotion_params
         repli = geste_dabord.repli_apres_geste(self._reponse_geste)
         if repli is None:
             logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible (corps : %r) "
                            "— Didier se tait.", self._reponse_geste)
+            self._range_appel_2(geste_dabord.note_geste(self._params_geste))
             return emotion_params
         logger.warning("Tour de geste : l'appel 2 n'a rien rendu de dicible (corps : %r) "
                        "— repli dit : %r.", self._reponse_geste, repli)
-        return self._handle_event(Sentence(repli), emotion_params, timing_marks, mute, spontaneous)
+        emotion_params = self._handle_event(Sentence(repli), emotion_params, timing_marks, mute,
+                                            spontaneous)
+        self._range_appel_2(repli)
+        return emotion_params
 
     def _speak_reply(self, text: str, *, stt_ms: float = 0.0, stt_text: str = "",
                       speech_end_at: Optional[float] = None, mute: bool = False,
@@ -2045,6 +2084,8 @@ class ConversationEngine:
         # posé et bâillonner les gestes du tour SUIVANT.
         self._geste_deja_parti = False
         self._reponse_geste = None
+        self._params_geste = None
+        self._texte_appel_2 = []
         # Écoute garde (cf. docstring de module ÉCOUTE GARDE) : déjà armée par
         # _reply_with_stage (I3), sinon démarrée ici (tour spontané), AVANT
         # l'appel LLM. None = inactive (vrai robot) : micro coupé comme avant.

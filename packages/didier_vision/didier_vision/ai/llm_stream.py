@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 from typing import Iterator, Optional
 
-from didier_vision.ai import llm_providers
+from didier_vision.ai import geste_dabord, llm_providers
 from didier_vision.db.chat_db import ChatDB
 from didier_vision.vision_config import anthropic_api_key, get_secret
 
@@ -157,7 +157,7 @@ class StreamingBrain:
     def stream_reply(self, user_text: str, extra_system: Optional[str] = None,
                      situation: Optional[str] = None,
                      direction: Optional[str] = None,
-                     historise: bool = True) -> Iterator[str]:
+                     historise: bool = True, suite_du_tour: bool = False) -> Iterator[str]:
         """Envoie `user_text` au LLM, streame les deltas de la réponse, et
         met à jour l'historique (ChatDB) : le message utilisateur est ajouté
         AVANT l'appel (il doit faire partie du contexte envoyé), la réponse
@@ -187,8 +187,19 @@ class StreamingBrain:
         `user_text` ni la réponse n'entrent dans ChatDB — `user_text` est
         envoyé en DERNIER message, comme s'il l'était ; l'appelant range ce qui
         est finalement dit par record_exchange. Une réplique rejetée ne doit
-        jamais revenir au LLM comme une chose que Didier aurait dite."""
-        if historise:
+        jamais revenir au LLM comme une chose que Didier aurait dite.
+
+        `suite_du_tour=True` (appel 2 d'un tour de geste, fumée de main du 29/11 03:51) :
+        `user_text` est DÉJÀ dans l'historique, posé par l'appel 1 du même tour — il n'y est ni
+        rajouté ni renvoyé une deuxième fois (avant : la demande de David partait en double,
+        fusionnée en un seul tour user). La réponse n'est pas historisée ici : l'appelant range
+        ce qui a été dit (record_reply).
+
+        Dans tous les cas, une ligne du protocole GESTE n'entre JAMAIS dans l'historique comme
+        réplique de Didier (geste_dabord.sans_lignes_geste) ; une réponse qui n'est faite que de
+        telles lignes n'y entre pas du tout. Le 29/11, deux réponses « GESTE {…} » seules de
+        l'appel 2 y étaient rangées : le LLM se voyait répondre ainsi, et recommençait."""
+        if historise and not suite_du_tour:
             self._history_entry.add_user_text(user_text)
 
         # history_limit : ne renvoyer que les N derniers messages au LLM —
@@ -197,6 +208,11 @@ class StreamingBrain:
         # par défaut retenue).
         history = self._history_entry.get_history()[-self._history_limit:]
         if not historise:
+            history = (history + [{"role": "user", "content": user_text}])[-self._history_limit:]
+        elif suite_du_tour and not (history and history[-1].get("role") == "user"
+                                    and history[-1].get("content") == user_text):
+            # Garde : l'appel 1 n'a pas laissé la demande en dernier (historique tronqué, autre
+            # chemin) — elle est envoyée, sans être historisée une seconde fois.
             history = (history + [{"role": "user", "content": user_text}])[-self._history_limit:]
         messages = [{"role": "system", "content": self._system_prompt}]
         # Lu UNE fois (référence locale) : cf. set_objects_prompt.
@@ -239,8 +255,16 @@ class StreamingBrain:
         # CONSIGNE et non comme son propre tour — la règle anti-répétition du
         # prompt ne peut alors rien y faire (rien n'est identifié comme parole
         # de l'assistant), cf. post-mortem.
-        if historise:
-            self._history_entry.add_assistant_text(full_text)
+        replique = geste_dabord.sans_lignes_geste(full_text)
+        if historise and not suite_du_tour and replique.strip():
+            self._history_entry.add_assistant_text(replique)
+
+    def record_reply(self, reply_text: str) -> None:
+        """Range la réplique de Didier d'un appel `suite_du_tour` (appel 2 d'un tour de geste) :
+        ce qu'il a dit, ou une note factuelle s'il n'a rien dit (cf. ConversationEngine)."""
+        replique = geste_dabord.sans_lignes_geste(reply_text)
+        if replique.strip():
+            self._history_entry.add_assistant_text(replique)
 
     def record_exchange(self, user_text: str, reply_text: str) -> None:
         """Range dans l'historique un échange généré HORS historique
