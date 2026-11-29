@@ -343,3 +343,46 @@ def test_squelette_genere_s_importe_et_ses_fabriques_recoivent_la_config(racine_
     noeud = (racine_essai / "packages/essai_core/essai_core/noeud.py").read_text(encoding="utf-8")
     assert ('{"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)' in noeud
             and "logique.Logique(app.pilote, app.config)" in noeud and "try:" not in noeud)
+
+
+# --- lot L4a (29/11) : un appareil inscrit au registre SANS ordre (la télécommande) ----------------
+CIBLES_D_ORDRES = ("test_whitelist_est_l_union_spectacle_technique",
+                   "test_stop_all_commands_liste_et_ordre_exacts",
+                   "test_stop_all_commands_repetition_route_console_seance_avant_animation",
+                   "WHITELIST_BASE_GRAVEE", "STOP_REPETITION",
+                   "test_stop_appareils_seulement_types_connus_et_whitelistes",
+                   "test_ordres_hors_stop_complement_du_stop",
+                   "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues")
+
+
+def _listes_dues(tmp_path, ordres):
+    from theatre_contrats import appareils
+    appareils.REGISTRE["zzz"] = {"etat": "zzz/etat", "ordres": ordres}
+    try:
+        _poser(tmp_path, {f: MONO / f for f in sorted({e[1] for e in LISTES_A_ETENDRE})})
+        (tmp_path / "packages" / "zzz_core").mkdir(parents=True)
+        return [g for g in verifier_appareil(tmp_path / "packages" / "zzz_core") if " liste gravée : " in g]
+    finally:
+        del appareils.REGISTRE["zzz"]
+
+
+def test_un_appareil_sans_ordre_ne_doit_rien_aux_listes_d_ordres(tmp_path):
+    dues = _listes_dues(tmp_path, {})
+    assert any("test_topics_lecture_jamais_publiables" in g for g in dues)   # l'état, lui, est dû
+    for cible in CIBLES_D_ORDRES:
+        assert not any(cible in g for g in dues), cible
+
+
+def test_un_appareil_avec_un_ordre_doit_les_listes_d_ordres(tmp_path):
+    dues = _listes_dues(tmp_path, {"audio": "zzz/audio"})
+    for cible in CIBLES_D_ORDRES:
+        assert any(cible in g for g in dues), cible
+
+
+def test_un_fichier_binaire_dans_le_package_ne_fait_pas_lever_la_verification(tmp_path):
+    """L4a : la télécommande embarque des polices et des images de référence (octets non UTF-8)."""
+    _poser(tmp_path, {k: v for k, v in FICHIERS_COMPLETS.items() if v is not None})
+    police = tmp_path / "packages" / "sono_core" / "sono_core" / "polices" / "UbuntuSans.ttf"
+    police.parent.mkdir(parents=True)
+    police.write_bytes(b"\x00\x01\x00\x00\xa2\x85#\xc1" + b"APPAREIL")      # non UTF-8, mot-clé compris
+    assert verifier_appareil(tmp_path / "packages" / "sono_core") == []
