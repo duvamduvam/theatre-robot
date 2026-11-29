@@ -36,6 +36,13 @@ Ce fichier-ci grossira à mesure que `legacy/` se vide ; il ne doit jamais dupli
 - **Vue d'architecture vérifiée** : `tests/architecture/` (suite CI « architecture ») — cliquet de
   taille (un fichier de plus de 1 000 lignes ne grossit plus sans monter son plafond, dit dans la
   PR) et dépendances permises entre paquets (arêtes « DETTE » à résorber en L5).
+- **Jamais de code pour rattraper un écart du LLM** (David, 29/11 : « on va clairement à l'usine
+  à gaz ; si la prochaine étape c'est un LLM plus puissant, on attendra, mais on aura un code
+  solide »). Un écart du LLM se corrige par une meilleure INTERFACE (outils structurés plutôt
+  qu'un protocole texte à parser), une information manquante, une consigne fausse retirée, ou un
+  meilleur modèle — jamais par un filtre, une relance ou un rattrapage de plus. Dette connue : le
+  protocole texte `GESTE` et ses rattrapages (filtres, relance de l'appel 2, repli, geste tardif),
+  à remplacer par l'appel d'outil (S4).
 - **Revue d'architecture régulière** : toutes les 5 PR fusionnées, et avant L5, une relecture
   adverse en Fable de l'architecture ENTIÈRE (pas d'un diff) : `docs/revues/AAAA-MM-JJ.md`,
   dettes classées, chacune rangée dans un lot du plan. Le compteur vit dans `docs/revues/README.md`.

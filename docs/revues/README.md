@@ -18,3 +18,6 @@ Dettes déjà connues le 29/11 (à confirmer par la 1re revue) :
 - contrats `chat_move` / POI dans `didier_rehearsal.contracts` au lieu de `theatre_contrats`
   (d'où `didier_jeu` -> `didier_rehearsal`) ; journal de diagnostic importé de `didier_core`
   par le jeu et le régisseur ; `didier_rehearsal` -> `didier_corps_sur`.
+- protocole texte `GESTE` (lot S2b) et ses rattrapages de l'écart du LLM : `filtre_lignes_geste`,
+  barrière par phrase, relance de l'appel 2, repli « Je regarde… », geste tardif (#78) — à
+  remplacer par l'appel d'outil du LLM (proposé pour S4), qui les supprime.
