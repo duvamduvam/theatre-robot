@@ -28,8 +28,7 @@ services:
     network_mode: "host"
     volumes:
       - ../../../conf:/home/ros2_ws/src/sono/conf
-      # Audios privés et manifeste. 28/11 : AUCUN rôle Ansible ne les copie encore (décision 23 de
-      # la spec L3, reste de L3c) ; machine.yml porte déjà audios_prives: true.
+      # Audios privés et manifeste, copiés par Ansible (audios_prives: true), sha vérifiés.
       - ../../../medias:/home/ros2_ws/src/sono/medias
       - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
       - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces

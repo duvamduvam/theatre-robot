@@ -14,11 +14,9 @@ launch_cmd: ros2 launch sono_core sono.launch.py
 sentinelle_build: src/sono_core/change
 noeuds_attendus:
   - /didier/sono
-# Spec L3 décision 23 : les audios privés et le manifeste (sans donnees_dir : manifeste copié
-# dans src/sono/medias/audios-prives.json), sha vérifiés par ecart-pi.sh (volet d) ; et
-# conf/DEPLOY_SHA, la version montrée par la tuile « Appareils ». ⚠️ 28/11 : AUCUN rôle ne lit
-# encore ces deux variables (décision 23 restée à faire en L3a, zone déploiement, feu vert de
-# David requis) — sans elle, le Pi `s` n'aurait ni audios ni sha (L3c bloqué, pas la sim).
+# Spec L3 décision 23 (lue par les rôles depuis L3c, 29/11) : les audios privés et le manifeste
+# (sans donnees_dir : manifeste copié dans src/sono/medias/audios-prives.json), sha vérifiés par
+# ecart-pi.sh (volet d) ; et conf/DEPLOY_SHA, la version montrée par la tuile « Appareils ».
 audios_prives: true
 sha_deploye: true
 # Monté par le compose (../../../medias) mais absent du dépôt.
