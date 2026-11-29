@@ -22,6 +22,13 @@ standard ne le fait déjà (essai borné, verdict écrit).
 8 bis. **Analyse adverse externe** (David, 29/11) — dès la migration du dépôt terminée (après L5), une relecture adverse du dépôt entier par un modèle d'OpenAI (« Sol », nom donné par David, à confirmer au lancement) : regard non anthropique sur l'architecture, la maintenabilité et la cohérence. Le dépôt est public, rien de privé n'y est envoyé (aucun secret, rien de la mission salariée). Chaque dette trouvée est rangée dans un lot ; elle complète la revue Fable d'avant L5 (`docs/revues/`), elle ne la remplace pas.
 9. **S4** — le régisseur LLM (étude d'assainissement §7 : « le régisseur décide, la bouche raconte »). Rangé ici le 29/11 (décisions de David) : **la bouche passe à l'appel d'outil du LLM** (gestes en blocs structurés) à la place du protocole texte `GESTE`, ce qui **supprime** ses rattrapages (filtres, relance de l'appel 2, repli, geste tardif #78) — étude courte en Fable d'abord (streaming, latence, fournisseur de secours) ; la **direction** des points 2 (s'arrêter / loin) et 3 (objet neuf, insister, ne pas ressasser) des propositions de parole ; la **fermeture des missions** de la réflexion (« pancarte violette » ressassée). Règle : aucun rattrapage de l'écart du LLM par du code (CLAUDE.md).
 
+10. **Le jeu sur le vrai robot** — rangé le 29/11 (David : « il faut que ce soit prévu, mais
+    c'est vraiment pas la prio, je ne joue pas bientôt »). Aujourd'hui `didier_jeu` (sélecteur,
+    verrou console, ordres) et `didier_rehearsal` (séance) ne tournent qu'en domaine 43 : sur le
+    vrai Didier, STOP, GO et les ordres de la télécommande n'ont pas d'effet de jeu (spec L4 §0,
+    fait 3). Porter le déroulement du spectacle sur le robot vient après S4 et après le premier
+    roulage au sol (refonte électrique, conversation matériel).
+
 Gelés jusqu'à deux séances sim propres : impro I1-I5, bugs joués v2, visage temps 2, L2c.
 
 **Tester au fur et à mesure (David, 26/11).** Chaque lot se termine par un essai que David peut
