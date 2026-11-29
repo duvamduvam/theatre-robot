@@ -1,0 +1,149 @@
+"""Geste G6 : contrat du nœud telecommande (spec L4 §5) — noms, types, QoS GRAVÉS, formes des messages
+COMPARÉES à celles de la page scène et du corps sûr ; liste des `if` du nœud ; launch au namespace
+absolu. Le nœud et le launch importent rclpy / launch : on lit leur SOURCE (AST), motif de
+didier_corps_sur/test/test_contrat_node.py."""
+import ast
+
+from conftest import MONO, PKG
+from telecommande_core import contrat
+
+NOEUD = PKG / "telecommande_core" / "noeud.py"
+LAUNCH = PKG / "launch" / "telecommande.launch.py"
+GABARIT = MONO / "packages" / "theatre_gabarit" / "theatre_gabarit"
+SCENE_JS = MONO / "packages" / "didier_web" / "static" / "scene.js"
+
+
+def _src(p):
+    return p.read_text(encoding="utf-8")
+
+
+def test_noms_graves():
+    assert (contrat.NOM_APPAREIL, contrat.NOM_NOEUD) == ("telecommande", "telecommande")
+    assert (contrat.ETAT, contrat.SIM_TOUCHER, contrat.DIAGNOSTICS) == (
+        "telecommande/etat", "telecommande/sim/toucher", "diagnostics")
+    assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "diagnostics")
+    assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "superviseur/battement")
+    assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
+
+
+def test_noms_venus_de_theatre_contrats():
+    from theatre_contrats import appareils, topics
+    assert contrat.ETAT == topics.TELECOMMANDE_ETAT == appareils.REGISTRE["telecommande"]["etat"]
+    assert appareils.REGISTRE["telecommande"]["ordres"] == {}        # aucun ordre : elle écrit chez les autres
+    assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.BATTEMENT) == (
+        topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.SUPERVISEUR_BATTEMENT)
+
+
+def test_types_graves():
+    st = "theatre_interfaces/msg/StringTime"
+    assert contrat.TYPES == {
+        "telecommande/etat": st, "telecommande/sim/toucher": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
+        "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st,
+        "superviseur/battement": "std_msgs/msg/Empty",
+        "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
+
+
+def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
+    assert contrat.QOS == {
+        "telecommande/etat": (True, 1, True), "telecommande/sim/toucher": (True, 10, False),
+        "diagnostics": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
+        "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False),
+        "superviseur/battement": (False, 1, False),
+        "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
+        "catalogue": (True, 1, True), "jeu/intention": (True, 1, True)}
+    noeud = _src(GABARIT / "noeud.py")
+    assert "_sur_message, qos.volatile(10))" in noeud            # l'ordre de sim : volatile(10)
+    assert 'appareils.REGISTRE[self.appareil]["etat"], qos.latched())' in noeud
+    assert "create_publisher(DiagnosticArray, DIAGNOSTICS, 10)" in noeud
+    ros = _src(PKG / "telecommande_core" / "ros.py")
+    assert "qos.volatile(10))" in ros and "qos.latched())" in ros
+    assert "QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)" in ros
+
+
+def test_le_battement_est_celui_que_le_corps_sur_ecoute():
+    from didier_corps_sur import contrat as corps_sur
+    q = corps_sur.QOS[corps_sur.BATTEMENT]
+    assert corps_sur.BATTEMENT == contrat.BATTEMENT == "superviseur/battement"
+    assert corps_sur.TYPES[corps_sur.BATTEMENT] == contrat.TYPES[contrat.BATTEMENT]
+    assert (q.fiable, q.profondeur, q.latche) == contrat.QOS[contrat.BATTEMENT]
+
+
+def test_les_lus_sont_latches_comme_leurs_ecrivains():
+    """Latché des DEUX côtés (piège du 12/07) : les écrivains de ces cinq topics les publient latchés."""
+    from theatre_contrats import topics
+    sources = {"corps/etat": topics.CORPS_ETAT, "scene/objets": topics.SCENE_OBJETS,
+               "catalogue": topics.CATALOGUE, "jeu/intention": topics.JEU_INTENTION,
+               "rehearsal/state": topics.REHEARSAL_STATE}
+    assert set(sources.values()) == set(contrat.LUS)
+    ecrivains = {"corps/etat": "didier_jeu/didier_jeu/jeu_node.py",
+                 "scene/objets": "didier_perception/didier_perception/objets_node.py",
+                 "catalogue": "didier_web/didier_web/catalogue_node.py",
+                 "jeu/intention": "didier_jeu/didier_jeu/jeu_node.py",
+                 "rehearsal/state": "didier_rehearsal/didier_rehearsal/director_node.py"}
+    for topic, fichier in ecrivains.items():
+        assert "latched()" in _src(MONO / "packages" / fichier) or "TRANSIENT_LOCAL" in _src(MONO / "packages" / fichier), topic
+
+
+def test_les_messages_sont_ceux_de_la_page_scene():
+    """Les payloads de jeu/console de la télécommande sont ceux de scene.js (ordres, presence), et les
+    arrêts ceux du pont (stop_all / scene_stop)."""
+    js = _src(SCENE_JS)
+    assert "const ordre = { cmd: cmd, presence: true };" in js
+    assert 'ordre.cible = $("jeu-cible-va-la").value;' in js and "ordre.cible = jeu.intention.cible;" in js
+    assert 'envoyerCmd("jeu/console", { presence: true });' in js
+    from didier_web.web_protocol import stop_all_commands
+    assert ("audio", "stop") in stop_all_commands() and ("animation", False) in stop_all_commands()
+
+
+def test_aucune_regle_dans_le_noeud():
+    tests = [ast.unparse(n.test) for n in ast.walk(ast.parse(_src(NOEUD))) if isinstance(n, (ast.If, ast.IfExp))]
+    assert tests == ["__name__ == '__main__'"]
+
+
+def test_un_abonnement_de_sim_et_cinq_lectures_du_robot():
+    appels = [ast.unparse(n) for n in ast.walk(ast.parse(_src(NOEUD)))
+              if isinstance(n, ast.Call) and ast.unparse(n.func) in ("app.abonner", "ros.lire")]
+    assert appels == [
+        "app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)",
+        "ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance, "
+        "contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue, "
+        "contrat.JEU_INTENTION: regles.intention}, maintenant_ms)"]
+    assert "use_sim_time" not in _src(NOEUD)
+
+
+def test_launch_par_le_gabarit_namespace_absolu():
+    appel = [ast.unparse(n) for n in ast.walk(ast.parse(_src(LAUNCH)))
+             if isinstance(n, ast.Call) and ast.unparse(n.func) == "groupe_appareil"]
+    assert appel == ["groupe_appareil('telecommande_core', 'telecommande_node', 'telecommande', "
+                     "config_defaut('telecommande', 'telecommande'))"]
+    lancement = _src(GABARIT / "lancement.py")
+    assert 'PushRosNamespace(["/", LaunchConfiguration("robot_name")])' in lancement
+    assert 'DeclareLaunchArgument("pilote", default_value="materiel"' in lancement
+    assert "use_sim_time" not in _src(LAUNCH)
+
+
+def test_executable_config_par_defaut_et_polices_embarquees():
+    setup = _src(PKG / "setup.py")
+    assert "'telecommande_node = telecommande_core.noeud:main'" in setup
+    assert "package_data={'telecommande_core': ['polices/*']}" in setup
+    from theatre_gabarit.lancement import config_defaut
+    assert config_defaut("telecommande", "telecommande") == "/home/ros2_ws/src/telecommande/conf/telecommande.yaml"
+    assert sorted(p.name for p in (PKG / "telecommande_core" / "polices").iterdir()) == [
+        "LICENCE-UBUNTU.txt", "UbuntuSans.ttf", "UbuntuSansMono.ttf"]
+
+
+def test_la_telecommande_importe_les_quatre_modules_du_gabarit():
+    """Règle d'émergence (spec L3 décision 2) : chaque appareil utilise les 4 modules."""
+    sources = "\n".join(_src(p) for p in PKG.rglob("*.py") if "__pycache__" not in p.parts)
+    for module in ("noeud", "pilotes", "lancement", "essais"):
+        assert f"theatre_gabarit.{module} import" in sources or f"from theatre_gabarit import {module}" in sources, module
+
+
+def test_la_logique_n_importe_ni_pillow_ni_ros():
+    """logique.py est PURE (stdlib + contrats purs) : le dessin est dans ecran.py, à l'appel."""
+    arbre = ast.parse(_src(PKG / "telecommande_core" / "logique.py"))
+    racines = {a.name.split(".")[0] for n in ast.walk(arbre) if isinstance(n, ast.Import) for a in n.names}
+    racines |= {n.module.split(".")[0] for n in ast.walk(arbre) if isinstance(n, ast.ImportFrom) and n.module}
+    assert racines == {"json", "time", "theatre_contrats", "telecommande_core"}
+    ecran = _src(PKG / "telecommande_core" / "ecran.py")
+    assert not any(l.startswith(("import PIL", "from PIL")) for l in ecran.splitlines())

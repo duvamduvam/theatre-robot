@@ -1,0 +1,108 @@
+"""Le rendu et la table des zones (spec L4 §5) : une image de référence par écran de la maquette qui
+est dans L4a (9), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
+Les références sont dans test/references/ (regénérées par `python3 test/vues.py`, relues à l'œil)."""
+import itertools
+
+import pytest
+from PIL import Image
+
+from telecommande_core import ecran
+from vues import REFERENCES, vues
+
+NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "armer", "coupe")
+VUES = vues()
+PIED_ET_ONGLETS = [(0, 0, 60, 34, "onglet", "jeu"), (60, 0, 140, 34, "onglet", "ordres"),
+                   (140, 0, 236, 34, "onglet", "conduire"), (236, 0, 336, 34, "onglet", "reglages")]
+
+
+def test_les_neuf_ecrans():
+    assert set(VUES) == set(NOMS) and len(VUES) == 9
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_image_de_reference_au_pixel_pres(nom):
+    obtenue = ecran.rendre(VUES[nom])
+    attendue = Image.open(REFERENCES / f"{nom}.png").convert("RGB")
+    assert obtenue.size == attendue.size == (480, 320) and obtenue.mode == "RGB"
+    assert obtenue.tobytes() == attendue.tobytes(), f"{nom} : le dessin a changé (python3 test/vues.py, relire à l'œil)"
+
+
+def test_les_neuf_references_sont_toutes_differentes():
+    octets = {n: Image.open(REFERENCES / f"{n}.png").convert("RGB").tobytes() for n in NOMS}
+    assert len(set(octets.values())) == 9
+
+
+def test_le_rendu_est_pur():
+    assert ecran.rendre(VUES["jeu"]).tobytes() == ecran.rendre(VUES["jeu"]).tobytes()
+
+
+def test_le_point_de_liaison_et_l_onglet_allume_se_voient():
+    ok, perdu = ecran.rendre(VUES["jeu"]), ecran.rendre(VUES["coupe"])
+    assert ok.getpixel((467, 17)) == (70, 209, 127) and perdu.getpixel((467, 17)) == (216, 31, 38)
+    assert ok.getpixel((5, 5)) == (251, 139, 36) and ok.getpixel((100, 5)) == (23, 18, 19)      # Jeu allumé, Ordres non
+
+
+# ---------------------------------------------------------------- la table des zones
+def test_zones_de_l_ecran_jeu_gravees():
+    assert ecran.zones(VUES["jeu"]) == PIED_ET_ONGLETS + [
+        (356, 262, 480, 320, "stop", None),
+        (10, 38, 322, 72, "choisir", 1), (10, 74, 322, 150, "envoyer", None), (10, 152, 322, 186, "choisir", 3),
+        (10, 188, 322, 222, "choisir", 4), (10, 224, 322, 258, "choisir", 5),
+        (330, 40, 472, 136, "envoyer", None), (330, 142, 472, 196, "coupe", None),
+        (330, 202, 398, 256, "haut", None), (404, 202, 472, 256, "bas", None)]
+
+
+def test_zones_de_l_ecran_ordres_gravees():
+    assert ecran.zones(VUES["ordres"]) == PIED_ET_ONGLETS + [
+        (356, 262, 480, 320, "stop", None),
+        (10, 42, 158, 144, "choisir", 0), (166, 42, 314, 144, "choisir", 1), (322, 42, 470, 144, "choisir", 2),
+        (10, 152, 158, 254, "choisir", 3), (166, 152, 314, 254, "choisir", 4), (322, 152, 470, 254, "choisir", 5)]
+
+
+def test_zones_pret_et_voile_gravees():
+    assert ecran.zones(VUES["pret"])[4:] == [(356, 262, 480, 320, "go", None), (194, 46, 468, 250, "go", None)]
+    assert ecran.zones(VUES["coupe"])[4:] == [(356, 262, 480, 320, "stop", None)]       # le voile ne se touche pas
+
+
+@pytest.mark.parametrize("nom, nombre", [("jeu", 14), ("pret", 6), ("ordres", 11), ("cibles", 11), ("stop", 11),
+                                         ("reglages", 8), ("fils", 11), ("armer", 6), ("coupe", 5)])
+def test_nombre_de_zones_par_ecran(nom, nombre):
+    assert len(ecran.zones(VUES[nom])) == nombre
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_zones_dans_l_ecran_sans_recouvrement(nom):
+    z = ecran.zones(VUES[nom])
+    for x0, y0, x1, y1, *_ in z:
+        assert 0 <= x0 < x1 <= 480 and 0 <= y0 < y1 <= 320
+    for a, b in itertools.combinations(z, 2):
+        assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], (a, b)
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_chaque_zone_recouvre_quelque_chose_de_dessine(nom):
+    """Une zone touchable vide sur l'image = la table et le dessin ne disent plus la même chose."""
+    image = Image.open(REFERENCES / f"{nom}.png").convert("RGB")
+    for x0, y0, x1, y1, action, arg in ecran.zones(VUES[nom]):
+        couleurs = image.crop((x0, y0, x1, y1)).getcolors(maxcolors=480 * 320)
+        assert len(couleurs) > 1, (nom, action, arg)
+
+
+def test_le_toucher_au_centre_d_une_tuile_donne_son_action():
+    for i in range(6):
+        x0, y0, x1, y1, *_ = ecran.zones(VUES["ordres"])[5 + i]
+        assert ecran.zone_touchee(VUES["ordres"], (x0 + x1) // 2, (y0 + y1) // 2) == ("choisir", i)
+    assert ecran.zone_touchee(VUES["ordres"], 400, 5) is None                  # le nom du fil : rien
+    assert ecran.zone_touchee(VUES["ordres"], 161, 100) is None                # l'écart entre deux tuiles
+    assert ecran.zone_touchee(VUES["ordres"], 100, 5) == ("onglet", "ordres")
+    assert ecran.zone_touchee(VUES["pret"], 479, 319) == ("go", None)
+    assert ecran.zone_touchee(VUES["pret"], 480, 319) is None
+
+
+def test_la_liste_compacte_fait_tenir_huit_rangees():
+    """7 fils + « Retour » : rangées de 25 px dans les 228 du corps (6 rangées au plus à pleine hauteur)."""
+    assert ecran._compact(6) == (34, 36, 19)
+    h, pas, police = ecran._compact(8)
+    assert (h, pas, police) == (25, 27, 16)
+    rangees = ecran._rangees(7)
+    assert len(rangees) == 8 and rangees[-1][1] <= ecran.CORPS_Y1

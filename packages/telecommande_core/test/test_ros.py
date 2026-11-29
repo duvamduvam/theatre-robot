@@ -1,0 +1,102 @@
+"""ros.py : l'éditeur et les abonnements vers le robot, avec un faux rclpy (aucun ROS sur l'hôte)."""
+import sys
+import types
+
+import pytest
+
+from telecommande_core import contrat, ros
+
+
+class Profil:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class Message:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+    def __eq__(self, autre):
+        return type(self) is type(autre) and self.__dict__ == autre.__dict__
+
+
+class StringTime(Message):
+    pass
+
+
+class Empty(Message):
+    pass
+
+
+class Noeud:
+    def __init__(self):
+        self.publieurs, self.abonnements = {}, []
+
+    def create_publisher(self, type_, topic, profil):
+        p = types.SimpleNamespace(type=type_, profil=profil, envoyes=[])
+        p.publish = p.envoyes.append
+        self.publieurs[topic] = p
+        return p
+
+    def create_subscription(self, type_, topic, rappel, profil):
+        self.abonnements.append((type_, topic, rappel, profil))
+
+
+@pytest.fixture
+def faux_ros(monkeypatch):
+    qos = types.ModuleType("rclpy.qos")
+    qos.QoSProfile = lambda **kw: Profil(**kw)
+    qos.ReliabilityPolicy = types.SimpleNamespace(BEST_EFFORT="best_effort")
+    qos.DurabilityPolicy = types.SimpleNamespace(TRANSIENT_LOCAL="transient_local")
+    rclpy = types.ModuleType("rclpy")
+    rclpy.qos = qos
+    std = types.ModuleType("std_msgs.msg")
+    std.Empty = Empty
+    msgs = types.ModuleType("theatre_interfaces.msg")
+    msgs.StringTime = StringTime
+    for nom, module in (("rclpy", rclpy), ("rclpy.qos", qos), ("std_msgs", types.ModuleType("std_msgs")),
+                        ("std_msgs.msg", std), ("theatre_interfaces", types.ModuleType("theatre_interfaces")),
+                        ("theatre_interfaces.msg", msgs)):
+        monkeypatch.setitem(sys.modules, nom, module)
+
+
+def test_editeur_un_publieur_par_topic_et_les_qos(faux_ros):
+    noeud = Noeud()
+    ros.editeur(noeud)
+    assert sorted(noeud.publieurs) == sorted(contrat.PUBLIES)
+    for topic in contrat.PUBLIES[:4]:
+        assert noeud.publieurs[topic].type is StringTime and noeud.publieurs[topic].profil.depth == 10
+    battement = noeud.publieurs["superviseur/battement"]
+    assert battement.type is Empty
+    assert (battement.profil.depth, battement.profil.reliability) == (1, "best_effort")
+
+
+def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
+    noeud = Noeud()
+    publier = ros.editeur(noeud)
+    publier("audio", "didier20/long.mp3", 5000)
+    publier("animation", "move-speak", 5000)
+    publier("animation", False)
+    publier("audio", "stop")
+    publier("jeu/console", {"cmd": "go", "presence": True})
+    publier("rehearsal/cmd", "start")
+    publier("superviseur/battement", None)
+    envoyes = {t: p.envoyes for t, p in noeud.publieurs.items()}
+    assert envoyes["audio"] == [StringTime(msg='"didier20/long.mp3"', time=5000, anim=False),
+                                StringTime(msg='"stop"', time=0, anim=False)]
+    assert envoyes["animation"] == [StringTime(msg='"move-speak"', time=5000, anim=False),
+                                    StringTime(msg="false", time=0, anim=False)]
+    assert envoyes["jeu/console"] == [StringTime(msg='{"cmd": "go", "presence": true}', time=0, anim=False)]
+    assert envoyes["rehearsal/cmd"] == [StringTime(msg='"start"', time=0, anim=False)]
+    assert envoyes["superviseur/battement"] == [Empty()]
+
+
+def test_lire_abonne_en_latche_et_rend_le_texte_et_l_heure(faux_ros):
+    noeud, recus = Noeud(), []
+    ros.lire(noeud, {"corps/etat": lambda texte, t: recus.append(("corps", texte, t)),
+                     "catalogue": lambda texte, t: recus.append(("cat", texte, t))}, lambda: 4242)
+    assert [(a[0], a[1]) for a in noeud.abonnements] == [(StringTime, "corps/etat"), (StringTime, "catalogue")]
+    assert all(a[3].depth == 1 and a[3].durability == "transient_local" for a in noeud.abonnements)
+    noeud.abonnements[0][2](StringTime(msg="{}", time=0, anim=False))
+    noeud.abonnements[1][2](StringTime(msg="[1]", time=0, anim=False))
+    assert recus == [("corps", "{}", 4242), ("cat", "[1]", 4242)]
