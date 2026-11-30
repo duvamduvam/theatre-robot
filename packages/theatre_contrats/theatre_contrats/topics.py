@@ -49,7 +49,8 @@ DESIGNATE = 'designate'
 # consommateur côté robot : packages/didier_jeu (refus hors domaine 43).
 # StringTime JSON, page scène -> sélecteur : {"cmd": "va_la"|"joue_avec"|
 # "ignore"|"reviens"|"plus_lent"|"stop"|"go", "cible"?, "presence": true} ;
-# la page renvoie {"presence": true} à 2 Hz tant qu'elle est visible (battement).
+# la page renvoie {"presence": true} à 2 Hz tant qu'elle est visible (battement). La télécommande
+# écrit les mêmes ordres SANS `presence` (D23, 30/11).
 JEU_CONSOLE = 'jeu/console'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), sélecteur -> page scène :
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
@@ -136,8 +137,9 @@ SCAN = 'scan'
 CMD_VEL_ANIM_SUR = 'cmd_vel_anim_sur'
 CMD_VEL_FOLLOW_SUR = 'cmd_vel_follow_sur'
 CMD_VEL_WEB_SUR = 'cmd_vel_web_sur'
-# std_msgs/Empty, best effort profondeur 1 : battement du superviseur (CONTRAT posé pour
-# A-préalables : la télécommande le publiera à 5 Hz au moins ; tout message vaut « présent »).
+# std_msgs/Empty, best effort profondeur 1 : battement du superviseur, écouté par le corps sûr
+# (`superviseur.exige`, faux sur le robot et en sim). PERSONNE ne le publie : la télécommande l'a
+# fait de L4a-2 à L4c ; retiré par la décision de David du 30/11 (D23, docs/tickets.md).
 SUPERVISEUR_BATTEMENT = 'superviseur/battement'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), JSON publié à chaque changement :
 # {etat, cause, zone, d_min_m, vue, superviseur, temoin, terrain} (spec §5.7).

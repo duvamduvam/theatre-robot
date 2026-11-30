@@ -33,23 +33,25 @@ de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarme
 refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
 L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
-Ce que L4b ne fait PAS : le BUG (« L4c »), la luminosité du visage n'est pas publiée (aucun
-contrat), l'impro est gelée (STOP IMPRO sans effet).
+L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part sur `robot_lights`
+{"brightness"} (le contrat existant, global au ruban). L'impro reste gelée (STOP IMPRO sans effet).
 """
 import json
 import math
 import time
 
 from theatre_contrats import appareils, corps_etat, objets, seance
+from theatre_contrats import fils as fils_catalogue
 
 from telecommande_core import contrat, ecran
 
 FLASH_MS = 2500
-BATTEMENT_MS = 200          # superviseur/battement : 5 Hz (spec décision 14)
-PRESENCE_MS = 500           # jeu/console {"presence": true} : 2 Hz
 CIBLES_MAX = 5              # ce qui tient à l'écran avec « Retour »
 PAS_REGLAGE = 20            # vitesse et luminosité : 20, 40 … 100 %, puis retour à 20
 REGLAGE_DEFAUT = 60
+# T8 (L4c) : 100 % = 0,3, le haut de la réglette de l'ancienne télécommande (0,05 à 0,3) ; le ruban du
+# robot (visage ET corps, un seul ruban) démarre à 0,05 (robot_config BRIGHTNESS), non republié.
+LUMINOSITE_MAX = 0.3
 # Chemin roues (spec L4 décision 19) : valeurs de la spec, gravées par test_logique.py.
 MANCHE_MUET_MS = 200        # aucune position du manche depuis 200 ms : muet
 RENDU_BLOQUE_MS = 1000      # aucun rendu depuis 1 s : écran figé (reglages.RENDU_MS_MAX laisse la marge)
@@ -175,16 +177,19 @@ class Telecommande:
         self._cible_intention = cible if isinstance(cible, str) and cible else None
 
     def catalogue(self, brut, t_ms):
-        """`catalogue` : les fils (clé `playlists`) ; illisible -> on garde les précédents."""
+        """`catalogue` : les fils (clé `playlists`), décodés par theatre_contrats.fils ; illisible ->
+        on garde les précédents. Un fil ou une réplique mal formés sont ignorés et DITS (refus
+        `catalogue_mal_forme`, bandeau et état) : jamais une exception dans le tic qui porte le STOP (D27)."""
         try:
-            fils = json.loads(brut)["playlists"]
+            brut_fils = json.loads(brut)["playlists"]
         except (ValueError, TypeError, KeyError):
             return
-        valides = [f for f in fils if isinstance(f, dict) and isinstance(f.get("nom"), str)
-                   and isinstance(f.get("repliques"), list) and f["repliques"]] if isinstance(fils, list) else []
+        valides, ecartes = fils_catalogue.decoder(brut_fils)
         self.fils = valides
         if self.fil not in [f["nom"] for f in valides]:
             self.fil, self.i_fil = (valides[0]["nom"] if valides else None), 0
+        if ecartes:
+            self._refuser("catalogue_mal_forme", f"catalogue : {ecartes} fil(s) ou réplique(s) mal formé(s) ignoré(s)", t_ms)
 
     def _cibles(self, t_ms):
         if self._objets_ms is None or t_ms - self._objets_ms > objets.PEREMPTION_S * 1000:
@@ -206,10 +211,10 @@ class Telecommande:
 
     # --- cycle ---------------------------------------------------------------------------
     def tic(self, t_ms):
-        """20 Hz : entrées des pilotes, surveillance du manche armé, Twist, écran, battements. Le
-        Twist part AVANT le rendu : un rendu qui bloque ne retient pas une consigne qui partirait
-        en retard, et le tic qui le suit désarme avant toute autre. Le battement part APRÈS, dans le
-        même fil : un écran bloqué ou un rendu qui lève = plus de battement."""
+        """20 Hz : entrées des pilotes, surveillance du manche armé, Twist, écran. Le Twist part
+        AVANT le rendu : un rendu qui bloque ne retient pas une consigne qui partirait en retard, et
+        le tic qui le suit désarme avant toute autre. Aucun signal de présence (D23, décision de
+        David du 30/11) : ni `superviseur/battement`, ni `{"presence": true}` sur jeu/console."""
         lectures = [lecture for lecture in self.pilotes.manche.lire() if _lisible(lecture)]
         if lectures:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
@@ -224,10 +229,6 @@ class Telecommande:
         if self._du("rendu", t_ms, self.rendu_ms):
             self.pilotes.ecran.afficher(self.vue(t_ms))
             self._rendu_t = t_ms
-        if self._du("battement", t_ms, BATTEMENT_MS):
-            self.publier(contrat.BATTEMENT, None)
-        if self._du("presence", t_ms, PRESENCE_MS):
-            self.publier(contrat.JEU_CONSOLE, {"presence": True})
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""
@@ -302,7 +303,7 @@ class Telecommande:
         attente = self._seance == seance.ATTENTE
         if attente:
             self.publier(contrat.REHEARSAL_CMD, "start")
-        self.publier(contrat.JEU_CONSOLE, {"cmd": "go", "presence": True})
+        self.publier(contrat.JEU_CONSOLE, {"cmd": "go"})
         return self._dire("séance lancée" if attente else "GO envoyé", t_ms)
 
     def _a_envoyer(self, origine, arg, t_ms):
@@ -395,7 +396,10 @@ class Telecommande:
         elif i == 1:
             self.vitesse = self.vitesse + PAS_REGLAGE if self.vitesse < 100 else PAS_REGLAGE
         elif i == 2:
+            if self._liaison(t_ms) == "perdue":
+                return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
             self.lumiere = self.lumiere + PAS_REGLAGE if self.lumiere < 100 else PAS_REGLAGE
+            self.publier(contrat.ROBOT_LIGHTS, {"brightness": round(self.lumiere * LUMINOSITE_MAX / 100, 2)})
         else:
             return self._refuser("reglage_inconnu", i, t_ms)
         return self._accepter()
@@ -477,7 +481,13 @@ class Telecommande:
             self._flash, self._flash_ms = "manche désarmé : " + cause, t_ms
 
     def _a_bug(self, origine, arg, t_ms):
-        return self._refuser("bug_non_disponible", "BUG : lot L4c", t_ms)
+        """« Noter un problème » (décision 15) : un texte sur `ticket`, que le pont web écrit avec
+        l'instantané des topics. Ce que l'écran montrait y est dit ; rien ne part liaison perdue."""
+        if self._liaison(t_ms) == "perdue":
+            return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
+        self.publier(contrat.TICKET, f"noté depuis la télécommande ({origine}) : onglet {self.onglet}, "
+                                     f"fil {self.fil or 'aucun'}, prochaine réplique {self.i_fil + 1}")
+        return self._dire("problème noté", t_ms)
 
     def _a_stop_impro(self, origine, arg, t_ms):
         """Touche réservée du gant, sans effet tant que l'impro est gelée (décision 16)."""
@@ -501,7 +511,7 @@ class Telecommande:
         refus = self._refus_ordre(t_ms)
         if refus:
             return self._refuser(*refus, t_ms)
-        ordre = {"cmd": commande, "presence": True}
+        ordre = {"cmd": commande}
         cible = cible if cible is not None else (self._cible_intention if commande == "ignore" else None)
         if cible is not None:
             ordre["cible"] = cible

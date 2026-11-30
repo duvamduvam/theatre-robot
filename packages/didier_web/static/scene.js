@@ -955,11 +955,22 @@ function afficherJeu(msg) {
     afficherJauges(intention.jauges || {});
   }
   afficherCorps(valeurTopic(msg.topics, "corps/etat"));
+  afficherPaire(msg.jeu_paire);
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;
     remplirCibles();
   }
+}
+
+function afficherPaire(paire) {
+  // Grande paire STOP / GO (L4c) : AFFICHAGE SEUL, jugé par le pont (paire_jeu.py) sur corps/etat
+  // et rehearsal/state. STOP allumé = retenu par David jusqu'au GO ; GO allumé = en route ; aucune
+  // allumée = pas de retour du robot ou séance pas lancée. Ni l'envoi ni le STOP n'en dépendent.
+  const allume = paire && typeof paire === "object" ? paire.allume : null;
+  document.querySelector(".jeu-stop").classList.toggle("jeu-allume", allume === "stop");
+  document.querySelector(".jeu-go").classList.toggle("jeu-allume", allume === "go");
+  $("jeu-paire").textContent = paire && typeof paire.texte === "string" ? paire.texte : "";
 }
 
 function afficherCorps(brut) {

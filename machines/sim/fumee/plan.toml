@@ -142,7 +142,8 @@ motif = "=== CS"
 delai_s = 1800
 sim = { monde = "stage" }
 bloque = ["*"]         # spec A0 : pas de répétition sur un corps sûr en défaut
-chemins = ["packages/didier_corps_sur/", "packages/didier_drive/", "packages/telecommande_core/"]   # la télécommande = superviseur + cmd_vel_remote
+chemins = ["packages/didier_corps_sur/", "packages/didier_drive/", "packages/telecommande_core/",
+           "packages/theatre_contrats/"]   # la télécommande écrit cmd_vel_remote (plus de battement : D23)
 
 [[epreuve]]
 id = "pannes"
@@ -177,12 +178,13 @@ chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didie
 [[epreuve]]
 id = "telecommande"
 script = "validate-telecommande.sh"
-attendu = 16           # L4a-2 + L4b : TC1-TC16 (roues TC8-TC12 et TC16, l'arrêt du service en dernier ; sans le BUG, L4c) ; GO y lance la séance : sim NEUVE
+attendu = 19           # L4a-2 + L4b + L4c : TC1-TC19 (roues TC8-TC12 et TC19, l'arrêt du service en dernier ; page scène TC15 et TC17, BUG TC18) ; GO y lance la séance : sim NEUVE
 motif = "=== TELECOMMANDE"
 delai_s = 300
 sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, neuve = true }
 corps_sur_arme = true
-chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines/telecommande/"]
+chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines/telecommande/",
+           "packages/didier_web/", "packages/theatre_contrats/"]   # L4c : le pont écrit le ticket et juge la paire
 
 [[epreuve]]
 id = "objets"

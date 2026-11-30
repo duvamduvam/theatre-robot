@@ -626,11 +626,12 @@ docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && so
 (418, 290 = le bouton GO / STOP du pied ; les zones de chaque écran sont gravées dans
 `packages/telecommande_core/test/test_ecran.py`. Le CLI `ros2` perd parfois un message : réessayer.)
 Sans `didier_jeu` (sim sans régisseur) l'écran dit « aucun retour du robot » et grise les ordres : c'est
-le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC16)
-rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : vitesse manuelle à 100 %, armer et pousser —
+le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC19)
+vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : vitesse manuelle à 100 %, armer et pousser —
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
-désarmements), STOP, un ordre refusé sous STOP, puis EN DERNIER l'arrêt du service télécommande, manche
-armé (TC16 : SIGINT au `ros2 launch`, cinq Twist nuls reçus ; la sim n'a plus de télécommande ensuite) ;
+désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
+`state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), puis EN DERNIER l'arrêt du service
+télécommande, manche armé (TC19 : SIGINT au `ros2 launch`, cinq Twist nuls reçus ; la sim n'a plus de télécommande ensuite) ;
 elle exige une sim NEUVE du scénario
 `jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seuls le PNG et les topics de sim
 (`telecommande/sim/toucher`, `…/manche`, `…/figer`) sont propres à la sim : tout le reste du nœud est
@@ -1043,7 +1044,8 @@ n'affiche **ni** les pannes **ni** les lubies tirées : David joue sans savoir.
 
 **Ticket « Noter un problème » (08/11)** : champ du bandeau de la page scène, utilisable sans
 la main. Le pont écrit un JSON dans `log/tickets/` (texte, heure, topics visibles — jamais
-les topics masqués). En sim, `log/` est monté sur le PC : `~/tmp/didier/sim/log/`
+les topics masqués). Depuis L4c, la tuile **Bug** de la télécommande (écran Ordres) ou la touche du
+gant en écrit un aussi, par le topic `ticket` (origine `telecommande`, même pare-rafale de 2 s). En sim, `log/` est monté sur le PC : `~/tmp/didier/sim/log/`
 (gitignoré, partagé par `monde` et `robot` depuis L2b), il survit aux recréations des conteneurs. Le ramasseur qui les range avec les
 journaux reste à faire (`docs/seances/2026-11-08-a1-casque.md` #11).
 
@@ -1101,8 +1103,10 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   les jauges, les 20 dernières lignes du journal (repliées sous « Journal du
   jeu »), et sept boutons : va là
   (objet, ou dernière piste vue), joue avec lui, ignore, reviens, plus lent,
-  STOP et GO (deux boutons distincts). La page envoie un battement (`presence`)
-  tant que l'onglet est visible et qu'elle a la main. **Deux boutons STOP, à ne pas
+  STOP et GO (deux boutons distincts ; depuis L4c, la touche **allumée** dit l'état : STOP à
+  anneau blanc = retenu par David jusqu'au GO, GO vert = en route, aucune = pas de retour du
+  robot ou séance pas lancée — affichage seul, `didier_web/paire_jeu.py`). La page envoie un battement (`presence`)
+  tant que l'onglet est visible et qu'elle a la main (la télécommande n'en envoie plus : D23). **Deux boutons STOP, à ne pas
   confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
   `stop_all` et `scene_stop`) :
   - le **gros STOP rouge du panneau « Jeu »** (page scène, `scene_stop`) : Twist nul,

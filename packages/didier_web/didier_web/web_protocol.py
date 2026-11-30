@@ -310,15 +310,20 @@ def drive_to_twist(x: float, z: float, max_linear: float, max_angular: float) ->
 TICKET_TEXTE_MAX = 2000
 
 
-def _parse_ticket(msg: dict) -> dict:
-    texte = msg.get("texte")
+def texte_ticket(texte) -> str:
+    """Le texte d'un ticket, nettoyé ; ProtocolError s'il est vide, pas un texte ou trop long.
+    Même règle pour la page (message `ticket`) et la télécommande (topic `ticket`, L4c)."""
     if not isinstance(texte, str) or not texte.strip():
         raise ProtocolError("ticket.texte doit être un texte non vide")
     texte = texte.strip()
     if len(texte) > TICKET_TEXTE_MAX:
         raise ProtocolError("ticket.texte trop long ({} > {} caractères)".format(
             len(texte), TICKET_TEXTE_MAX))
-    return {"type": "ticket", "texte": texte}
+    return texte
+
+
+def _parse_ticket(msg: dict) -> dict:
+    return {"type": "ticket", "texte": texte_ticket(msg.get("texte"))}
 
 
 def serialiser_demande(demande: dict) -> str:
@@ -599,17 +604,21 @@ def build_lumieres(instant: dict) -> dict:
 
 
 def build_state(topics: dict, nodes: list, clients: int, writer_present: bool,
-                lumieres: dict | None = None, appareils_lignes: list | None = None) -> dict:
+                lumieres: dict | None = None, appareils_lignes: list | None = None,
+                jeu_paire: dict | None = None) -> dict:
     """`lumieres` (lot I0) : l'aperçu des bandes LED (didier_web.apercu_lumieres), ce que le
     ruban afficherait d'après les `robot_lights` reçus ; absent si le pont n'en tient pas.
     `appareils_lignes` (lot L3a) : les lignes de la tuile « Appareils »
-    (didier_web.panneau_appareils.lignes), sous la clé `appareils` ; absente si None."""
+    (didier_web.panneau_appareils.lignes), sous la clé `appareils` ; absente si None.
+    `jeu_paire` (lot L4c) : la paire STOP / GO allumée (didier_web.paire_jeu.etat) ; absente si None."""
     etat = {"type": "state", "topics": topics, "nodes": nodes, "clients": clients,
             "writer_present": writer_present}
     if lumieres is not None:
         etat["lumieres"] = lumieres
     if appareils_lignes is not None:
         etat["appareils"] = appareils_lignes
+    if jeu_paire is not None:
+        etat["jeu_paire"] = jeu_paire
     return etat
 
 

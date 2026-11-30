@@ -21,16 +21,18 @@ DIAGNOSTICS = "diagnostics"      # relatif : /didier/diagnostics, comme celui de
 
 TOPICS = (ETAT, SIM_TOUCHER, SIM_MANCHE, SIM_FIGER, DIAGNOSTICS)
 
-# Écrits chez le robot (décisions 10 à 14, + `designate`) : un StringTime chacun, sauf le battement (Empty)
-# et le chemin roues (Twist sur l'entrée `remote` de twist_mux : priorité 100, délai 0,5 s, décision 17).
+# Écrits chez le robot (décisions 10 à 13 et 15, + `designate`, `robot_lights`) : un StringTime chacun, sauf
+# le chemin roues (Twist sur l'entrée `remote` de twist_mux : priorité 100, délai 0,5 s, décision 17).
+# Plus de battement `superviseur/battement` ni de `presence` (D23, décision de David du 30/11).
 AUDIO = topics.AUDIO
 ANIMATION = topics.ANIMATION
 JEU_CONSOLE = topics.JEU_CONSOLE
 REHEARSAL_CMD = topics.REHEARSAL_CMD
 DESIGNATE = topics.DESIGNATE        # « on » = c'est moi, « off » = regard libre (touches du gant, L4a-2)
-BATTEMENT = topics.SUPERVISEUR_BATTEMENT
 CMD_VEL_REMOTE = topics.CMD_VEL_REMOTE
-PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, DESIGNATE, BATTEMENT, CMD_VEL_REMOTE)
+TICKET = topics.TICKET              # « Noter un problème » : un texte, écrit par le pont web (L4c)
+ROBOT_LIGHTS = topics.ROBOT_LIGHTS  # {"brightness": 0..0,3} : luminosité du ruban (visage et corps), T8
+PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, DESIGNATE, CMD_VEL_REMOTE, TICKET, ROBOT_LIGHTS)
 # Lus chez le robot (décisions 8, 9 et 11) : tous des StringTime LATCHÉS.
 CORPS_ETAT = topics.CORPS_ETAT
 REHEARSAL_STATE = topics.REHEARSAL_STATE
@@ -40,15 +42,15 @@ JEU_INTENTION = topics.JEU_INTENTION
 LUS = (CORPS_ETAT, REHEARSAL_STATE, SCENE_OBJETS, CATALOGUE, JEU_INTENTION)
 
 STRING_TIME = "theatre_interfaces/msg/StringTime"
-EMPTY = "std_msgs/msg/Empty"
 TWIST = "geometry_msgs/msg/Twist"
 TYPES = {ETAT: STRING_TIME, SIM_TOUCHER: STRING_TIME, SIM_MANCHE: STRING_TIME, SIM_FIGER: STRING_TIME,
          DIAGNOSTICS: "diagnostic_msgs/msg/DiagnosticArray",
-         **{t: STRING_TIME for t in PUBLIES if t not in (BATTEMENT, CMD_VEL_REMOTE)}, BATTEMENT: EMPTY,
+         **{t: STRING_TIME for t in PUBLIES if t != CMD_VEL_REMOTE},
          CMD_VEL_REMOTE: TWIST, **{t: STRING_TIME for t in LUS}}
-# (fiable, profondeur, latché) — la forme de theatre_contrats.qos ; le battement : best effort 1.
+# (fiable, profondeur, latché) — la forme de theatre_contrats.qos.
 QOS = {ETAT: (True, 1, True), SIM_TOUCHER: (True, 10, False), SIM_MANCHE: (True, 10, False),
        SIM_FIGER: (True, 10, False), DIAGNOSTICS: (True, 10, False),
        AUDIO: (True, 10, False), ANIMATION: (True, 10, False), JEU_CONSOLE: (True, 10, False),
-       REHEARSAL_CMD: (True, 10, False), DESIGNATE: (True, 10, False), BATTEMENT: (False, 1, False),
-       CMD_VEL_REMOTE: (True, 10, False), **{t: (True, 1, True) for t in LUS}}
+       REHEARSAL_CMD: (True, 10, False), DESIGNATE: (True, 10, False),
+       CMD_VEL_REMOTE: (True, 10, False), TICKET: (True, 10, False), ROBOT_LIGHTS: (True, 10, False),
+       **{t: (True, 1, True) for t in LUS}}
