@@ -1,7 +1,12 @@
 """Vue d'architecture vérifiée (décision de David du 29/11) — lit architecture.toml.
 
-1. Cliquet de taille : un fichier de code qui dépasse le seuil ne grossit plus sans le dire.
-2. Dépendances : un paquet n'importe que les paquets permis (on parle par contrats).
+1. Cliquet de taille : un fichier de code (.py, .js, .sh de packages/ et machines/) qui dépasse le
+   seuil ne grossit plus sans le dire, et son plafond REDESCEND avec lui (D17, 30/11).
+2. Dépendances entre paquets : imports, lancements (launch d'un nœud ou share d'un voisin) et
+   chemins vers le dossier d'un voisin ; les tests à part ; machines/ à part (D7, 30/11).
+3. Cycles : seuls ceux déclarés (dette nommée) ; tout nouveau rougit.
+4. La figure de docs/architecture.md est celle que ce fichier calcule (elle ne peut pas mentir).
+La carte est EXACTE dans les deux sens : une arête déclarée qui n'existe plus rougit aussi.
 Stdlib seule : tourne partout, sans venv ROS.
 """
 import ast
@@ -10,34 +15,54 @@ import tomllib
 
 RACINE = pathlib.Path(__file__).resolve().parents[2]
 PAQUETS = RACINE / "packages"
+MACHINES = RACINE / "machines"
+DOC = RACINE / "docs" / "architecture.md"
 CONF = tomllib.loads((pathlib.Path(__file__).with_name("architecture.toml")).read_text())
+EXCLUS = {"build", "install", ".venv"}
+TESTS = {"test", "tests"}
+# Appels qui désignent un paquet par son nom (launch, share) : leur 1er argument texte.
+APPELS_LANCEMENT = {"get_package_share_directory", "FindPackageShare"}
 
 
-def _code(paquet: pathlib.Path):
-    """Fichiers .py de code d'un paquet (ni tests, ni build)."""
-    for f in sorted(paquet.rglob("*.py")):
-        parts = set(f.relative_to(paquet).parts)
-        if parts & {"test", "tests", "build", "install", ".venv"}:
-            continue
-        yield f
+def _fichiers(base: pathlib.Path, motifs=("*.py",)):
+    """(fichier, est_un_test) sous base, hors build/install/venv."""
+    for motif in motifs:
+        for f in sorted(base.rglob(motif)):
+            parts = set(f.relative_to(base).parts)
+            if not parts & EXCLUS:
+                yield f, bool(parts & TESTS)
 
 
 def _paquets():
     return sorted(p for p in PAQUETS.iterdir() if p.is_dir() and not p.name.startswith("."))
 
 
+NOMS = {p.name for p in _paquets()}
+
+
+# ------------------------------------------------------------------ cliquet de taille
+
 def test_cliquet_de_taille():
     seuil, plafonds = CONF["taille"]["seuil"], CONF["taille"]["plafonds"]
     fautes = []
-    for paquet in _paquets():
-        for f in _code(paquet):
+    for base in (PAQUETS, MACHINES):
+        for f, test in _fichiers(base, ("*.py", "*.js", "*.sh")):
+            if test:
+                continue
             rel = f.relative_to(RACINE).as_posix()
             n = sum(1 for _ in f.open(encoding="utf-8", errors="replace"))
-            plafond = plafonds.get(rel, seuil)
-            if n > plafond:
+            plafond = plafonds.get(rel)
+            if plafond is None:
+                if n > seuil:
+                    fautes.append(f"{rel} : {n} lignes > seuil {seuil} (découper, ou le déclarer)")
+            elif n > plafond:
                 fautes.append(f"{rel} : {n} lignes > plafond {plafond}")
-    assert not fautes, ("fichier(s) trop gros — découper, ou monter le plafond dans "
-                        "architecture.toml en le disant dans la PR :\n" + "\n".join(fautes))
+            elif n <= seuil:
+                fautes.append(f"{rel} : {n} lignes, sous le seuil — retire son plafond")
+            elif plafond > n:
+                fautes.append(f"{rel} : {n} lignes — baisse le plafond à {n} (il est à {plafond})")
+    assert not fautes, ("cliquet de taille (architecture.toml, à justifier dans la PR) :\n"
+                        + "\n".join(fautes))
 
 
 def test_les_plafonds_visent_des_fichiers_existants():
@@ -45,27 +70,165 @@ def test_les_plafonds_visent_des_fichiers_existants():
     assert not absents, f"plafonds orphelins (fichier déplacé ou découpé ?) : {absents}"
 
 
-def _imports(f: pathlib.Path):
-    arbre = ast.parse(f.read_text(encoding="utf-8", errors="replace"))
-    for n in ast.walk(arbre):
+# ------------------------------------------------------------------ dépendances
+
+def _chemin(n: ast.AST):
+    """Nom du paquet d'un chemin `… / "packages" / "<nom>"` ou `"packages/<nom>/…"`, sinon None."""
+    if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div) and isinstance(n.right, ast.Constant):
+        gauche = n.left.right if isinstance(n.left, ast.BinOp) else n.left
+        if isinstance(gauche, ast.Constant) and gauche.value == "packages":
+            return n.right.value
+    if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith("packages/"):
+        return n.value.split("/")[1]
+    return None
+
+
+def _references(f: pathlib.Path):
+    """(nature, paquet) désignés par un fichier : "import" (y compris importlib.import_module),
+    "lancement" (package=…, FindPackageShare, get_package_share_directory), "chemin"."""
+    for n in ast.walk(ast.parse(f.read_text(encoding="utf-8", errors="replace"))):
         if isinstance(n, ast.Import):
             for a in n.names:
-                yield a.name.split(".")[0]
+                yield "import", a.name.split(".")[0]
         elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
-            yield n.module.split(".")[0]
+            yield "import", n.module.split(".")[0]
+        elif isinstance(n, ast.Call):
+            nom = getattr(n.func, "id", None) or getattr(n.func, "attr", None)
+            premier = n.args[0].value if n.args and isinstance(n.args[0], ast.Constant) else None
+            if nom in APPELS_LANCEMENT and isinstance(premier, str):
+                yield "lancement", premier
+            elif nom == "import_module" and isinstance(premier, str):
+                yield "import", premier.split(".")[0]
+            for k in n.keywords:
+                if k.arg == "package" and isinstance(k.value, ast.Constant):
+                    yield "lancement", k.value.value
+        m = _chemin(n)
+        if m:
+            yield "chemin", m
+
+
+def _observe():
+    """Graphe réel : {table: {source: {cible: [fichiers]}}} pour code, lancement, test, machines."""
+    vu = {"dependances": {}, "lancement": {}, "dependances_test": {}, "machines": {}}
+
+    def noter(table, source, cible, f):
+        if cible in NOMS and cible != source:
+            vu[table].setdefault(source, {}).setdefault(cible, []).append(
+                f.relative_to(RACINE).as_posix())
+
+    for paquet in _paquets():
+        for f, test in _fichiers(paquet):
+            for nature, cible in set(_references(f)):
+                table = ("dependances_test" if test
+                         else "lancement" if nature == "lancement" else "dependances")
+                noter(table, paquet.name, cible, f)
+    for f, _ in _fichiers(MACHINES):
+        for _, cible in set(_references(f)):
+            noter("machines", f.relative_to(MACHINES).parts[0], cible, f)
+    # Un test a le droit de toucher ce que son paquet touche déjà : ne compter que le surplus.
+    for source, cibles in vu["dependances_test"].items():
+        permis = set(CONF["dependances"].get(source, [])) | set(CONF["lancement"].get(source, []))
+        for cible in permis & cibles.keys():
+            del cibles[cible]
+    return vu
+
+
+def _ecarts(table: str, explication: str):
+    vu, declare = _observe()[table], CONF[table]
+    fautes = []
+    for source in sorted(vu.keys() | declare.keys()):
+        reel, permis = vu.get(source, {}), set(declare.get(source, []))
+        for cible in sorted(reel.keys() - permis):
+            fautes.append(f"{source} → {cible} non déclaré ({', '.join(sorted(set(reel[cible])))})")
+        for cible in sorted(permis - reel.keys()):
+            fautes.append(f"{source} → {cible} déclaré mais absent du code — retire-le")
+    assert not fautes, f"[{table}] : {explication}\n" + "\n".join(fautes)
+
+
+def test_tout_paquet_est_declare():
+    absents = sorted(NOMS - CONF["dependances"].keys())
+    assert not absents, f"paquet(s) absent(s) de [dependances] (le déclarer) : {absents}"
 
 
 def test_dependances_entre_paquets():
-    permis = CONF["dependances"]
-    noms = {p.name for p in _paquets()}
-    fautes = []
-    for paquet in _paquets():
-        if paquet.name not in permis:
-            fautes.append(f"{paquet.name} : paquet absent de [dependances] (le déclarer)")
-            continue
-        for f in _code(paquet):
-            for m in set(_imports(f)):
-                if m in noms and m != paquet.name and m not in permis[paquet.name]:
-                    fautes.append(f"{f.relative_to(RACINE)} importe {m} (non permis)")
-    assert not fautes, ("dépendance hors architecture — passer par un contrat, ou la déclarer "
-                        "dans architecture.toml en le disant dans la PR :\n" + "\n".join(sorted(fautes)))
+    _ecarts("dependances", "on parle par contrats ; une arête nouvelle se déclare dans la PR")
+
+
+def test_dependances_de_lancement():
+    _ecarts("lancement", "un launch qui démarre le nœud ou lit le share d'un voisin se déclare")
+
+
+def test_dependances_de_test():
+    _ecarts("dependances_test", "un test qui importe ou lit un voisin recrée la dépendance (D25)")
+
+
+def test_dependances_de_machines():
+    _ecarts("machines", "le code de machines/ qui touche un paquet se déclare")
+
+
+# ------------------------------------------------------------------ cycles
+
+def _graphe():
+    """Code + lancement (ce que colcon et le démarrage ordonnent) ; les tests n'y sont pas."""
+    g = {}
+    for table in ("dependances", "lancement"):
+        for source, cibles in CONF[table].items():
+            g.setdefault(source, set()).update(cibles)
+    return g
+
+
+def _atteint(g, depart):
+    vus, pile = set(), [depart]
+    while pile:
+        for m in g.get(pile.pop(), ()):
+            if m not in vus:
+                vus.add(m)
+                pile.append(m)
+    return vus
+
+
+def _cycles(g):
+    """Composantes fortement connexes de plus d'un paquet, triées."""
+    composantes = set()
+    for n in g:
+        c = frozenset(m for m in _atteint(g, n) if n in _atteint(g, m)) | {n}
+        if len(c) > 1:
+            composantes.add(c)
+    return sorted(sorted(c) for c in composantes)
+
+
+def test_cycles_declares_seulement():
+    reels = _cycles(_graphe())
+    declares = sorted(sorted(c) for c in CONF["cycles"]["autorises"])
+    assert reels == declares, ("cycles entre paquets ≠ [cycles] de architecture.toml (un cycle "
+                               f"nouveau ne se déclare pas, il se casse) :\nréels    {reels}\n"
+                               f"déclarés {declares}")
+
+
+# ------------------------------------------------------------------ figure de la doc
+
+def _figure() -> str:
+    """Le bloc que docs/architecture.md doit porter entre ses marqueurs, calculé depuis le TOML."""
+    lignes = ["```mermaid", "graph LR"]
+    for source, cibles in sorted(CONF["dependances"].items()):
+        lignes += [f"  {source} --> {c}" for c in sorted(cibles)]
+    for source, cibles in sorted(CONF["lancement"].items()):
+        lignes += [f"  {source} -. lance .-> {c}" for c in sorted(cibles)]
+    lignes.append("  classDef cycle stroke:#c00,stroke-width:3px")
+    lignes += [f"  class {','.join(c)} cycle" for c in sorted(sorted(c) for c in CONF["cycles"]["autorises"])]
+    lignes += ["```", "", "Dépendances de test (en plus de celles du paquet) :", ""]
+    lignes += [f"- `{s}` → {', '.join(f'`{c}`' for c in sorted(cs))}"
+               for s, cs in sorted(CONF["dependances_test"].items())]
+    lignes += ["", "Code de `machines/` :", ""]
+    lignes += [f"- `machines/{s}` → {', '.join(f'`{c}`' for c in sorted(cs))}"
+               for s, cs in sorted(CONF["machines"].items())]
+    return "\n".join(lignes)
+
+
+def test_la_figure_de_la_doc_suit_le_toml():
+    texte = DOC.read_text(encoding="utf-8")
+    debut, fin = "<!-- vue-archi:debut -->\n", "\n<!-- vue-archi:fin -->"
+    assert debut in texte and fin in texte, f"marqueurs de la vue absents de {DOC.name}"
+    actuel = texte.split(debut, 1)[1].split(fin, 1)[0]
+    assert actuel == _figure(), (f"{DOC.name} ne suit plus architecture.toml ; remplacer le bloc "
+                                 "entre les marqueurs par :\n" + _figure())

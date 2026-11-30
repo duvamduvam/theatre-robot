@@ -1,16 +1,21 @@
 # Vue d'architecture VÉRIFIÉE par test_architecture.py (CI : suite « architecture »).
 # Décidé avec David le 29/11 : « sans vue archi, la sim et les tests unitaires ne servent à rien ».
 # Ce fichier ne se modifie QUE dans une PR qui le dit dans sa section « Cohérence » (CLAUDE.md).
+# La carte est EXACTE (D7, 30/11) : une arête absente rougit, une arête déclarée qui n'existe plus
+# aussi. La figure de docs/architecture.md en est calculée (le test donne le bloc à recopier).
 
 # ------------------------------------------------------------------ cliquet de taille
-# Un fichier de code (hors tests) de plus de `seuil` lignes ne grossit plus sans le dire : son
-# plafond est sa taille du jour. Le monter = une ligne ici, justifiée dans la PR. Le baisser
-# après un découpage (lot L5) est attendu. Un nouveau fichier ne naît jamais au-dessus du seuil.
+# Un fichier de code (.py, .js, .sh de packages/ et machines/, hors tests) de plus de `seuil`
+# lignes ne grossit plus sans le dire : son plafond est sa taille du jour. Le monter = une ligne
+# ici, justifiée dans la PR. Il REDESCEND (D17, 30/11) : un plafond au-dessus de la taille réelle
+# rougit (« baisse le plafond à X »), si bien qu'un découpage verrouille son gain ; sous le seuil,
+# la ligne s'en va. Un nouveau fichier ne naît jamais au-dessus du seuil.
 [taille]
 seuil = 1000
 
 [taille.plafonds]
 "packages/didier_vision/didier_vision/ai/conversation.py" = 2498
+"packages/didier_web/static/scene.js" = 1907   # entré au cliquet le 30/11 (D17 : le JS était hors champ)
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1588
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1502
 "packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
@@ -18,14 +23,15 @@ seuil = 1000
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
 
 # ------------------------------------------------------------------ dépendances entre paquets
-# Qui a le droit d'importer qui (code hors tests de packages/). Tout import vers un autre paquet
-# absent d'ici fait rougir : on parle par CONTRATS (theatre_contrats, theatre_interfaces), pas
-# en important le voisin. Les arêtes marquées DETTE existent le 29/11 et sont à résorber (L5) ;
-# elles ne doivent pas servir de modèle.
+# Qui dépend du code de qui (code hors tests de packages/) : import, importlib.import_module, ou
+# chemin vers le dossier du voisin (`"packages" / "<nom>"`, lecture d'un de ses fichiers). On parle
+# par CONTRATS (theatre_contrats, theatre_interfaces), pas en important le voisin. Les arêtes
+# marquées DETTE existent le 29-30/11 et sont à résorber (L5) ; elles ne servent pas de modèle.
 [dependances]
 theatre_contrats = []
 theatre_interfaces = []
-theatre_gabarit = ["theatre_contrats", "theatre_interfaces"]
+theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
+                   "didier_core"]         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
 sono_core = ["theatre_gabarit", "theatre_contrats"]
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
 dadou_utils_ros = ["theatre_contrats"]
@@ -37,10 +43,52 @@ didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
 didier_bringup = ["dadou_utils_ros", "didier_core"]
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
-didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros"]
+didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
+                 "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
+                 "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
 didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
                     "didier_core",        # DETTE : journal de diagnostic (à mettre dans une lib commune)
                     "didier_corps_sur"]   # DETTE : à passer par un contrat
 didier_jeu = ["theatre_contrats", "theatre_interfaces",
               "didier_rehearsal",         # DETTE : contrats chat_move/POI vivent dans didier_rehearsal.contracts
               "didier_core"]              # DETTE : journal de diagnostic
+
+# ------------------------------------------------------------------ dépendances de lancement
+# Un launch (ou le code) qui démarre le nœud d'un voisin (`package="…"`) ou lit son share
+# (FindPackageShare, get_package_share_directory) : colcon et le démarrage en dépendent autant que
+# d'un import (D7, revue n°1 : les 6 arêtes hors vue jusqu'au 30/11).
+[lancement]
+didier_bringup = ["didier_core", "didier_drive", "didier_web"]
+didier_drive = ["didier_corps_sur"]      # drive.launch.py lance le corps sûr devant twist_mux (A0-4)
+didier_sim = ["didier_description"]      # monde.launch.py lit l'URDF
+didier_vision = ["didier_perception"]    # vision.launch.py lance objets_node
+didier_rehearsal = ["didier_jeu"]        # DETTE (cycle) : rehearsal.launch.py lance jeu_node
+
+# ------------------------------------------------------------------ cycles
+# Sur le graphe code + lancement. Un cycle déclaré est une dette NOMMÉE, à casser en L5 ; tout
+# autre cycle rougit (on le casse, on ne l'ajoute pas ici).
+[cycles]
+autorises = [
+    ["didier_jeu", "didier_rehearsal"],   # D7/L5 : jeu importe rehearsal.contracts, rehearsal lance jeu
+                                          # (exec_depend retiré pour contourner : colcon n'ordonne plus)
+]
+
+# ------------------------------------------------------------------ dépendances de test
+# Ce que les tests d'un paquet importent ou lisent chez un voisin, EN PLUS de ce que son code a
+# le droit de toucher. Hors calcul des cycles. Toute DETTE ici : un contrat manque (D4, D5, D25).
+[dependances_test]
+didier_core = ["didier_bringup", "didier_corps_sur", "didier_description", "didier_jeu",
+               "didier_rehearsal", "didier_sim", "didier_vision", "didier_web", "sono_core",
+               "telecommande_core"]       # le cœur porte les tests transverses du dépôt (L5)
+didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_web"]   # test_contrat_node.py
+didier_jeu = ["didier_vision"]
+didier_perception = ["didier_rehearsal"]
+telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
+                     "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
+theatre_contrats = ["didier_corps_sur"]
+theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L3)
+
+# ------------------------------------------------------------------ machines/
+# Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
+[machines]
+sim = ["theatre_interfaces"]
