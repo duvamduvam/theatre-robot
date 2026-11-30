@@ -604,17 +604,21 @@ def build_lumieres(instant: dict) -> dict:
 
 
 def build_state(topics: dict, nodes: list, clients: int, writer_present: bool,
-                lumieres: dict | None = None, appareils_lignes: list | None = None) -> dict:
+                lumieres: dict | None = None, appareils_lignes: list | None = None,
+                jeu_paire: dict | None = None) -> dict:
     """`lumieres` (lot I0) : l'aperçu des bandes LED (didier_web.apercu_lumieres), ce que le
     ruban afficherait d'après les `robot_lights` reçus ; absent si le pont n'en tient pas.
     `appareils_lignes` (lot L3a) : les lignes de la tuile « Appareils »
-    (didier_web.panneau_appareils.lignes), sous la clé `appareils` ; absente si None."""
+    (didier_web.panneau_appareils.lignes), sous la clé `appareils` ; absente si None.
+    `jeu_paire` (lot L4c) : la paire STOP / GO allumée (didier_web.paire_jeu.etat) ; absente si None."""
     etat = {"type": "state", "topics": topics, "nodes": nodes, "clients": clients,
             "writer_present": writer_present}
     if lumieres is not None:
         etat["lumieres"] = lumieres
     if appareils_lignes is not None:
         etat["appareils"] = appareils_lignes
+    if jeu_paire is not None:
+        etat["jeu_paire"] = jeu_paire
     return etat
 
 

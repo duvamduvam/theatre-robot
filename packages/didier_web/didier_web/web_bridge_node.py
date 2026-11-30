@@ -62,7 +62,8 @@ from theatre_interfaces.msg import StringTime
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
 from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
-from didier_web import apercu_lumieres, lecture_donnees, panneau_appareils, panneau_audio, tickets, video
+from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
+                        video)
 from didier_web.video import DerniereFrameJpeg
 from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
@@ -933,6 +934,7 @@ async def _state_loop(app: web.Application) -> None:
             lumieres=node.instant_lumieres(),
             # Lot L3a : la tuile « Appareils », jugée ici (module pur), affichée par la page.
             appareils_lignes=lignes_appareils,
+            jeu_paire=paire_jeu.etat(topics),   # L4c : la paire STOP / GO, affichage seul
         ))
 
 
