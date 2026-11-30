@@ -41,6 +41,7 @@ import math
 import time
 
 from theatre_contrats import appareils, corps_etat, objets, seance
+from theatre_contrats import fils as fils_catalogue
 
 from telecommande_core import contrat, ecran
 
@@ -176,16 +177,19 @@ class Telecommande:
         self._cible_intention = cible if isinstance(cible, str) and cible else None
 
     def catalogue(self, brut, t_ms):
-        """`catalogue` : les fils (clé `playlists`) ; illisible -> on garde les précédents."""
+        """`catalogue` : les fils (clé `playlists`), décodés par theatre_contrats.fils ; illisible ->
+        on garde les précédents. Un fil ou une réplique mal formés sont ignorés et DITS (refus
+        `catalogue_mal_forme`, bandeau et état) : jamais une exception dans le tic qui porte le STOP (D27)."""
         try:
-            fils = json.loads(brut)["playlists"]
+            brut_fils = json.loads(brut)["playlists"]
         except (ValueError, TypeError, KeyError):
             return
-        valides = [f for f in fils if isinstance(f, dict) and isinstance(f.get("nom"), str)
-                   and isinstance(f.get("repliques"), list) and f["repliques"]] if isinstance(fils, list) else []
+        valides, ecartes = fils_catalogue.decoder(brut_fils)
         self.fils = valides
         if self.fil not in [f["nom"] for f in valides]:
             self.fil, self.i_fil = (valides[0]["nom"] if valides else None), 0
+        if ecartes:
+            self._refuser("catalogue_mal_forme", f"catalogue : {ecartes} fil(s) ou réplique(s) mal formé(s) ignoré(s)", t_ms)
 
     def _cibles(self, t_ms):
         if self._objets_ms is None or t_ms - self._objets_ms > objets.PEREMPTION_S * 1000:

@@ -222,6 +222,26 @@ def test_catalogue_garde_le_choix_et_les_precedents_si_illisible():
     assert (tc.fil, tc.i_fil) == ("pub1", 0)
 
 
+def test_une_replique_mal_formee_est_ignoree_et_dite_jamais_levee_d27():
+    """D27 : une réplique sans label levait dans le rendu, donc dans le tic qui porte le STOP."""
+    tc, sorties, pilotes = faire(avec_fils=False)
+    vues = []
+    pilotes.ecran.afficher = vues.append
+    tc.catalogue(json.dumps({"playlists": [{"nom": "f", "repliques": [
+        {"audio": "sans-label.mp3"}, "pas un objet", {"label": 42, "audio": "a.mp3"},
+        {"label": "bonne", "audio": "b.mp3", "duration": "longue"}, {"label": "la seule", "audio": "c.mp3"}]}]}), 1000)
+    assert tc.fils == [{"nom": "f", "repliques": [{"label": "la seule", "audio": "c.mp3"}]}]
+    assert tc.etat(1000)[1] == {"code": "catalogue_mal_forme",
+                                "detail": "catalogue : 4 fil(s) ou réplique(s) mal formé(s) ignoré(s)", "t_ms": 1000}
+    assert tc.vue(1000)["flash"] == "catalogue : 4 fil(s) ou réplique(s) mal formé(s) ignoré(s)"
+    for t in range(1000, 1500, 50):
+        tc.tic(t)                                                  # le rendu ne lève plus
+    assert vues and vues[-1]["corps"]["lignes"][1]["label"] == "la seule"
+    assert tc.action("envoyer", "ecran", None, 1500) == "" and sorties == [("audio", "c.mp3", 0)]
+    tc.catalogue(json.dumps({"playlists": [{"nom": "f", "repliques": [{"label": "ok", "audio": "c.mp3"}]}]}), 2000)
+    assert tc.etat(2000)[1] is None          # Envoyer l'a remis à None ; un catalogue sain ne dit rien
+
+
 # ---------------------------------------------------------------- les ordres
 def test_ordres_payloads_de_la_page_scene():
     tc, sorties, _ = faire()
