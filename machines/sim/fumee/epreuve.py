@@ -1,12 +1,15 @@
 """Une épreuve et son verdict (F1, 25/11, spec §3-4) : vert, rouge (compteur faux, banc sain) ou
-invalide (un gardien a parlé). Une invalide est rejouée SEULE, deux fois au plus ; une rouge jamais.
-Un rouge n'arrête plus la fumée : seules les épreuves `bloque = ["*"]` arrêtent ce qui suit.
+invalide (un gardien a parlé). Une invalide est rejouée SEULE, deux fois au plus ; une rouge jamais,
+sauf une BLOQUANTE (T11, 30/11) : rejouée une fois seule, car elle arrête ce qui suit.
+Un rouge n'arrête plus la fumée : seules les épreuves `bloque = ["*"]` arrêtent ce qui suit ; en
+`--tout`, ce qui suit est lancé quand même mais reste « non probante » (jamais vert).
 """
 import re
 import time
 from pathlib import Path
 
 from . import images, sim
+from .plan import SOCLE
 from .gardiens import PERIODE_S, REJEUX_MAX, Arret, chaleur, refroidir, rejouable
 from .sim import Sim
 
@@ -166,15 +169,16 @@ def resume(r: dict) -> str:
     return "{}{}{}".format(r["statut"], compte, " — " + r["detail"] if r.get("detail") else "")
 
 
-def jouer(f, ep) -> dict:
-    """L'épreuve, rejouée seule si un gardien l'a invalidée : sim arrêtée, PC refroidi, sim neuve."""
+def _jouer(f, ep, rejeu_rouge=False) -> dict:
+    """L'épreuve, rejouée seule si un gardien l'a invalidée : sim arrêtée, PC refroidi, sim neuve.
+    `rejeu_rouge` : c'est le rejeu d'une bloquante rouge, mêmes gardes de température qu'un rejeu."""
     debut = f.sy.horloge()
     for essai in range(REJEUX_MAX + 1):
         # Avant un rejeu, toujours sous 80 °C ; avant le premier essai, seulement si le PC est chaud.
-        if (essai or chaleur(f.sy.temperature())) and not refroidir(f):
+        if (essai or rejeu_rouge or chaleur(f.sy.temperature())) and not refroidir(f):
             r = {"id": ep.id, "statut": "invalide", "detail": "invalide : chaleur, PC pas redescendu sous 80 °C en 20 min"}
             break
-        dit("épreuve {}{}".format(ep.id, " (rejeu {})".format(essai) if essai else ""))
+        dit("épreuve {}{}".format(ep.id, " (rejeu {})".format(essai) if essai else " (rejeu après rouge)" if rejeu_rouge else ""))
         r = une_fois(f, ep)
         dit("  {} : {}".format(ep.id, resume(r)))
         if not rejouable(r) or essai == REJEUX_MAX:
@@ -187,24 +191,56 @@ def jouer(f, ep) -> dict:
     return r
 
 
-def derouler(f, plan) -> list:
-    """Les résultats, dans l'ordre du plan. Un 88 °C ou un domaine ≠ 43 arrête tout (Arret)."""
-    resultats, bloquees = [], {}
+def jouer(f, ep) -> dict:
+    """`_jouer`, plus (T11, 30/11) : une épreuve BLOQUANTE rouge est rejouée une fois seule (sim arrêtée,
+    PC refroidi, sim neuve). Verte au rejeu : la fumée continue, avec la mention « rouge puis verte »
+    (page et notes : instable, jamais caché). Encore rouge : le rouge reste, le rejeu est dit."""
+    r = _jouer(f, ep)
+    if r["statut"] != "rouge" or not ep.bloque:
+        return r
+    f.notes.append("{} rouge ({}) : bloquante, rejouée une fois seule".format(ep.id, r.get("detail") or "compteur faux"))
+    f.sim.arreter(ep.id)
+    r2 = _jouer(f, ep, rejeu_rouge=True)
+    suite = " — " + r2["detail"] if r2.get("detail") else ""
+    if r2["statut"] == "vert":
+        f.notes.append("{} : rouge puis verte au rejeu — à voir comme instable".format(ep.id))
+        r2["detail"] = "rouge puis verte au rejeu (instable)" + suite
+    elif r2["statut"] == "rouge":
+        r2["detail"] = "rouge aussi au rejeu" + suite
+    return r2
+
+
+def derouler(f, plan, tout=False) -> list:
+    """Les résultats, dans l'ordre du plan. Un 88 °C ou un domaine ≠ 43 arrête tout (Arret).
+    `tout` (T11, 30/11, option --tout) : les épreuves bloquées par une bloquante ROUGE (hors socle :
+    sans image, démarrage ni rtf la sim n'existe pas) sont lancées quand même, mais « non probantes »."""
+    resultats, bloquees, rouges = [], {}, set()
     for ep in plan:
-        if ep.id in bloquees:
-            dit("épreuve {} non lancée (« {} » n'est pas verte)".format(ep.id, bloquees[ep.id]))
+        cause = bloquees.get(ep.id)
+        # Après un Arret, `bloquees` cite l'épreuve arrêtée, jamais dans `rouges` : plus rien ne passe en --tout.
+        pour_info = bool(cause) and tout and cause in rouges
+        if cause and not pour_info:
+            dit("épreuve {} non lancée (« {} » n'est pas verte)".format(ep.id, cause))
             resultats.append({"id": ep.id, "statut": "non_lance",
-                              "detail": "non lancée : « {} » n'est pas verte".format(bloquees[ep.id])})
+                              "detail": "non lancée : « {} » n'est pas verte".format(cause)})
             continue
         try:
             r = jouer(f, ep)
-        except Arret as arret:
-            f.notes.append(str(arret))
-            resultats.append({"id": ep.id, "statut": "invalide", "detail": "invalide : " + str(arret)})
+        except Arret as a:
+            f.notes.append(str(a))
+            resultats.append({"id": ep.id, "statut": "invalide", "detail": "invalide : " + str(a)})
             bloquees = {e.id: ep.id for e in plan}
+            continue
+        if pour_info:
+            if r["statut"] != "non_lance":   # non lancée (hors ligne…) : rien n'a tourné, rien à déclasser
+                r = {**r, "statut": "non_probante", "constat": r["statut"], "bloquee_par": cause,
+                     "detail": "non probante (bloquée par {}) — constat : {}".format(cause, resume(r))}
+            resultats.append(r)
             continue
         resultats.append(r)
         if r["statut"] != "vert" and not (r["statut"] == "non_lance" and r.get("facultative")):
+            if r["statut"] == "rouge" and ep.id not in SOCLE:
+                rouges.add(ep.id)
             vise = [e.id for e in plan if "*" in ep.bloque or e.id in ep.bloque]
             bloquees.update({i: ep.id for i in vise if i not in bloquees and i not in {x["id"] for x in resultats}})
     return resultats
