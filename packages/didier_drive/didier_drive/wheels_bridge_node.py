@@ -7,7 +7,10 @@ que les séquences JSON existantes puissent aussi piloter la base ROS (ros2_cont
 messages d'animation (StringTime.anim), arbitrés par twist_mux après le corps sûr.
 
 Lot L4d-1a (spec L4 décision 29, D24) : un `wheels` dont `anim` est faux est IGNORÉ
-et dit au journal (un avertissement par seconde au plus). Le pont n'a plus
+et dit au journal (un avertissement par seconde au plus), SAUF `"stop"` : animations_node
+l'envoie avec `anim` faux à chaque fin de séquence et à chaque `animation false` ; il donne
+un Twist nul immédiat sur cmd_vel_anim, le canal qui faisait bouger les roues (décision de
+David du 30/11, relecture adverse B1). Le pont n'a plus
 d'éditeur sur cmd_vel_remote : l'entrée 100 du mux, qui contourne le corps sûr, n'a
 qu'un écrivain, la télécommande neuve (telecommande_core). L'ancienne télécommande
 ne fait donc plus tourner les roues, et son réglage de vitesse ({WHEELS: {SPEED}})
@@ -23,7 +26,7 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 
 from didier_drive.diff_drive import DiffDrive
-from didier_drive.wheels_payload import WHEELS, payload_to_pair
+from didier_drive.wheels_payload import STOP, WHEELS, payload_to_pair
 from theatre_interfaces.msg import StringTime
 
 CMD_VEL_ANIM_TOPIC = "cmd_vel_anim"
@@ -50,7 +53,7 @@ class WheelsBridgeNode(Node):
         self.subscription = self.create_subscription(StringTime, WHEELS, self.listener_callback, 10)
 
     def listener_callback(self, ros_msg):
-        if not ros_msg.anim:
+        if not ros_msg.anim and ros_msg.msg != json.dumps(STOP):
             now = time.monotonic()
             if self.ignore_logged_at is None or now - self.ignore_logged_at >= IGNORE_LOG_PERIOD_S:
                 self.ignore_logged_at = now

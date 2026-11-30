@@ -110,10 +110,23 @@ def test_le_reglage_de_vitesse_n_a_plus_d_effet(pont):
     assert [t.linear.x for t in pont.publishers["cmd_vel_anim"].messages] == [0.5]
 
 
-@pytest.mark.parametrize("valeur", ["forward", [0.4, 0.4], "stop", {"left": 50, "right": 50}])
+@pytest.mark.parametrize("valeur", ["forward", [0.4, 0.4], {"left": 50, "right": 50}])
 def test_anim_faux_rien_ne_sort(pont, valeur):
     pont.abonnements["wheels"](_wheels(valeur, False))
     assert pont.publishers["cmd_vel_anim"].messages == []
+
+
+def test_le_stop_d_une_sequence_coupe_tout_de_suite_sur_cmd_vel_anim(pont, caplog):
+    """B1 (décision de David du 30/11) : animations_node.send_msgs publie `json.dumps("stop")` avec
+    `anim` faux à chaque fin de séquence : un Twist nul immédiat sur cmd_vel_anim, jamais rien sur
+    cmd_vel_remote, et pas l'avertissement « ignoré »."""
+    recevoir = pont.abonnements["wheels"]
+    with caplog.at_level(logging.WARNING):
+        recevoir(types.SimpleNamespace(msg=json.dumps([0.8, 0.8]), time=3000, anim=True))
+        recevoir(types.SimpleNamespace(msg='"stop"', time=0, anim=False))
+    sortis = [(t.linear.x, t.angular.z) for t in pont.publishers["cmd_vel_anim"].messages]
+    assert sortis == [(0.8, 0.0), (0.0, 0.0)]
+    assert "cmd_vel_remote" not in pont.publishers and caplog.records == []
 
 
 def test_anim_faux_dit_au_journal_une_fois_par_seconde_au_plus(pont, caplog):

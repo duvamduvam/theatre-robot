@@ -175,6 +175,18 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
     perdu, séance pas lancée, STOP actif.
   - **Pied « pas de jeu »** (décision 8, inchangée) : liaison `ok` mais ni `corps/etat` ni séance (le vrai
     robot après L4d-1a), le pied reste « Liaison · aucun retour du robot », comme liaison `absente`.
+  - **Chemin d'arrêt d'une séquence rétabli** (relecture adverse B1, décision de David du 30/11) :
+    `animations_node.send_msgs` publie `json.dumps("stop")` sur `wheels` avec `anim` faux à chaque
+    fin de séquence et à chaque `animation false`. Avant L4d-1a, le pont en faisait un Twist nul
+    immédiat (sur `cmd_vel_remote`) ; la première version de L4d-1a l'ignorait, laissant les roues
+    d'une séquence au délai du mux puis au deadman. Le pont en refait un Twist nul immédiat, sur
+    **`cmd_vel_anim`** (le canal qui faisait bouger les roues), jamais sur `cmd_vel_remote`, qui garde
+    son seul écrivain ; sans l'avertissement « ignoré ». Tout autre `wheels` hors animation reste
+    ignoré. Le zéro passe le corps sûr sans délai : `corps_sur` publie la sortie de `cmd_vel_anim_sur`
+    dans le rappel même de la demande, et `filtrer` rend (0, 0) pour une consigne nulle dans tous
+    ses cas (état non armé, zone ARRET, pause, ou passage). Corps sûr mort : le mux se tait et le
+    deadman met zéro en 400 ms, comme avant. Le `{wheels: stop}` de l'ancienne télécommande (même
+    forme) donne le même zéro : il ne fait qu'arrêter.
   - **Le pont** : `payload_to_speed` (`didier_drive/wheels_payload.py`) part avec `speed_factor`, son seul
     usage.
   - **Épreuve** : TC2 compte au moins 12 battements en 3 s d'horloge murale ; TC19 trouve le pid de
@@ -356,7 +368,10 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
    `forward` vaut 0,5, soit 0,5 m/s ; réglette de vitesse `small_config.py:75` ; `{wheels: stop}`
    de la fenêtre des playlists) et `machines/robot/scripts/validate-cmdvel-protocol.sh:25`, dont
    les quatre épreuves du protocole caméra passent par là. **Rien dans `packages/`, rien dans les
-   épreuves de `machines/sim/`.** Le `speed_factor` du pont (`:42`) ne se règle que par cette
+   épreuves de `machines/sim/`.** *(Faux, relevé par la relecture adverse de L4d-1a, B1 :
+   `animations_node.send_msgs` publie `"stop"` sur `wheels` avec `anim` faux à chaque fin de
+   séquence et à chaque `animation false` — c'était le zéro immédiat qui arrêtait les roues d'une
+   séquence. Rétabli, voir « Précisé L4d-1a ».)* Le `speed_factor` du pont (`:42`) ne se règle que par cette
    branche, et il s'applique aussi aux Twist des animations.
 5. **Aucun roulage du vrai robot n'est permis aujourd'hui**, ni avec l'ancienne télécommande ni
    avec la neuve : depuis le namespace (L1b), le protocole caméra est à rejouer
@@ -449,7 +464,8 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
 
 29. **La branche « télécommande » de `wheels_bridge` est supprimée** (D24, question 2). Le pont
     n'a plus d'éditeur sur `cmd_vel_remote` ; un `wheels` dont `anim` est faux est ignoré et dit
-    au journal (un avertissement par seconde au plus) ; `speed_factor` disparaît avec la branche
+    au journal (un avertissement par seconde au plus), sauf `"stop"`, qui donne un Twist nul sur
+    `cmd_vel_anim` (décision de David du 30/11, « Précisé L4d-1a ») ; `speed_factor` disparaît avec la branche
     (fait 4 : les animations sortent à pleine échelle, comme partout où l'ancienne télécommande
     ne tourne pas). La branche `anim` vers `cmd_vel_anim` ne change pas.
     Pourquoi supprimer plutôt qu'écrire une règle de cohabitation :
@@ -552,7 +568,7 @@ Les décisions continuent la numérotation du §2. Trois d'entre elles attendaie
 
 | Supprimé | Pourquoi c'est sûr |
 |---|---|
-| L'éditeur `cmd_vel_remote` de `wheels_bridge`, sa branche `anim` faux, `speed_factor` | décision 29 ; aucun éditeur de `wheels` hors animation dans `packages/` ni dans la sim |
+| L'éditeur `cmd_vel_remote` de `wheels_bridge`, sa branche `anim` faux, `speed_factor` | décision 29 ; le seul éditeur de `wheels` hors animation dans `packages/`, `animations_node`, n'y envoie que `"stop"`, qui reste un zéro immédiat, sur `cmd_vel_anim` (B1, décision de David du 30/11) ; aucun dans la sim |
 | La conduite par l'ancienne télécommande (faders, touches, réglette de vitesse, `{wheels: stop}`) | aucun roulage permis avant le protocole caméra ; le secours est aux faders de la neuve |
 | Les quatre épreuves `ros2 topic pub … wheels` du protocole caméra | décision 33 : remplacées par C1 à C4, aux faders |
 | `machines/gant-droit/`, `machines/gant-gauche/`, les groupes `glove-*` de l'inventaire | décision 32 : aucun gant connecté, aucun Pi de gant |

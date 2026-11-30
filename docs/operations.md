@@ -585,8 +585,9 @@ Précondition (C0) : `roues/battement` vu à 5 Hz.
 
 **Repli : l'ancienne télécommande** (`legacy/dadou_control_ros/`, Pi `c`, décision 32) : le fil, les
 animations, le visage — **plus la conduite** depuis L4d-1a (ses faders, ses touches, sa réglette de
-vitesse et son `{wheels: stop}` n'ont plus d'effet : le pont ignore les `wheels` hors animation et le
-dit au journal, une fois par seconde au plus). L'arrêt d'une séquence par l'ancienne reste `animation`
+vitesse n'ont plus d'effet : le pont ignore les `wheels` hors animation et le dit au journal, une
+fois par seconde au plus ; seul `"stop"` y reste un zéro immédiat, sur `cmd_vel_anim` — c'est l'arrêt
+des roues d'une séquence, envoyé par `animations_node`, décision de David du 30/11). L'arrêt d'une séquence par l'ancienne reste `animation`
 `false`. Elle est supprimée à la fin de L4d-1b (David, 30/11) ; le secours de conduite, ce sont les
 faders de la neuve.
 
