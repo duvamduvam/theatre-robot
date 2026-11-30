@@ -23,8 +23,10 @@ def duree(secondes) -> str:
 def resume(res: dict, nb_plan: int) -> str:
     """« vert : 8 vertes, 0 rouges, 0 invalides, 0 non lancées (8 sur 16 du plan), 23 min »."""
     n = {s: sum(1 for e in res["epreuves"] if e["statut"] == s) for s in ("vert", "rouge", "invalide", "non_lance")}
-    return "{} : {} vertes, {} rouges, {} invalides, {} non lancées ({} sur {} du plan), {}".format(
-        res["verdict"], n["vert"], n["rouge"], n["invalide"], n["non_lance"], len(res["epreuves"]), nb_plan,
+    non_probantes = sum(1 for e in res["epreuves"] if e["statut"] == "non_probante")
+    return "{} : {} vertes, {} rouges, {} invalides, {} non lancées{} ({} sur {} du plan), {}".format(
+        res["verdict"], n["vert"], n["rouge"], n["invalide"], n["non_lance"],
+        ", {} non probantes".format(non_probantes) if non_probantes else "", len(res["epreuves"]), nb_plan,
         duree(res.get("duree_s")))
 
 

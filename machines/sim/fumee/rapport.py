@@ -14,11 +14,14 @@ _spec.loader.exec_module(fp)
 
 def verdict(epreuves: list):
     """(verdict, premier rouge) sur les épreuves JOUÉES (spec §4) : une rouge = rouge ; sinon une
-    invalide = invalide ; facultative non lancée = rien. Une sélection (--epreuves) ne joue pas tout
+    invalide = invalide ; facultative non lancée = rien ; une « non probante » (T11, jouée derrière une
+    bloquante rouge) ne compte jamais vert. Une sélection (--epreuves) ne joue pas tout
     le plan : seules les épreuves jouées comptent ici."""
     rouge = next((e["id"] for e in epreuves if e["statut"] == "rouge"), None)
     if rouge:
         return "rouge", rouge
+    if any(e["statut"] == "non_probante" for e in epreuves):
+        return "rouge", None   # T11 : une non probante n'existe que derrière une rouge ; jamais vert, par sûreté
     if any(e["statut"] == "invalide" for e in epreuves):
         return "invalide", None
     if any(e["statut"] == "non_lance" and not e.get("facultative") for e in epreuves):
