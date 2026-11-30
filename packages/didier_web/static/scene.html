@@ -330,10 +330,13 @@
              `state` (2 s de retard) pouvait envoyer « go » à qui voulait arrêter.
              STOP est unique en son genre (rouge, gros, toujours au même endroit) ;
              il précède GO dans le document (ordre gravé par les tests), GO est
-             remonté au-dessus par CSS. -->
+             remonté au-dessus par CSS. Lot L4c : la touche ALLUMÉE dit l'état (jeu_paire du
+             `state`, jugé par le pont : didier_web/paire_jeu.py) — affichage seul, les deux
+             restent cliquables et le STOP part toujours pareil. -->
         <div class="jeu-urgence">
           <button type="button" class="jeu-bouton jeu-stop" data-jeu="stop">STOP</button>
           <button type="button" class="jeu-bouton jeu-go" data-jeu="go">GO</button>
+          <span id="jeu-paire" class="jeu-paire-texte"></span>
         </div>
         <div id="jeu-jauges" class="jeu-jauges"></div>
         <details class="jeu-details">

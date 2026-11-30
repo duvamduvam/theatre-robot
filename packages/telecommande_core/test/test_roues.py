@@ -36,7 +36,7 @@ def faire(config=CONFIG, corps_ms=1000):
 
 
 def roues(sorties):
-    """Ce qui compte pour les roues : les Twist et les `cmd` de jeu/console (ni battement ni présence)."""
+    """Ce qui compte pour les roues : les Twist et les `cmd` de jeu/console."""
     return [s for s in sorties if s[0] == "cmd_vel_remote" or (s[0] == "jeu/console" and "cmd" in s[1])]
 
 
@@ -424,7 +424,7 @@ def test_apres_stop_go_est_refuse_999_ms_et_permis_a_1000():
     assert tc.action("go", "ecran", None, 2499) == "refusé : arrêté à l'instant, retouche dans 1 s"
     assert sorties == []
     assert tc.action("go", "ecran", None, 2500) == ""
-    assert ("jeu/console", {"cmd": "go", "presence": True}, 0) in sorties
+    assert ("jeu/console", {"cmd": "go"}, 0) in sorties
 
 
 def test_go_n_est_pas_retenu_sans_stop_ni_desarmement():

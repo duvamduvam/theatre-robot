@@ -1,6 +1,6 @@
 #!/bin/bash
-# La télécommande NEUVE de la sim (lots L4a-2 et L4b, spec docs/spec-L4-telecommande.md §4, sans le
-# BUG qui est L4c) — preuve REJOUABLE, DANS le conteneur `monde` (domaine 43, réseau host).
+# La télécommande NEUVE de la sim (lots L4a-2, L4b et L4c, spec docs/spec-L4-telecommande.md §4) —
+# preuve REJOUABLE, DANS le conteneur `monde` (domaine 43, réseau host).
 # Le pilote est un client du robot comme la page scène : il TOUCHE l'écran simulé (topic
 # telecommande/sim/toucher, coordonnées gravées par test_ecran.py), tient le manche d'essai
 # (telecommande/sim/manche, 20 Hz, comme le boîtier) et regarde ce qui part et ce que le robot en
@@ -9,7 +9,9 @@
 # épreuve (`neuve`) : GO y lance la séance.
 #   TC1  le nœud <ns>/telecommande est dans le graphe
 #   TC2  telecommande/etat latché : v 1, telecommande, pilote sim, témoins liaison (vrai) et manche (faux)
-#   TC3  superviseur/battement : 12 à 18 messages en 3 s (5 Hz)
+#   TC3  aucun signal de présence (D23, décision de David du 30/11) : en 3 s, rien sur
+#        superviseur/battement et aucun `presence` sur jeu/console (une page scène ouverte avec la main
+#        en envoie, elle : la fumée se joue sans page, comme SO10)
 #   TC4  diagnostics : un statut `telecommande` de niveau OK
 #   TC5  GO (pied de l'écran) : rehearsal/cmd "start", jeu/console go, rehearsal/state en_cours en ≤ 6 s
 #   TC6  ENVOYER : audio et animation de la 1re réplique du 1er fil du catalogue, avec sa durée
@@ -30,8 +32,12 @@
 #   TC12 GO (pied) lève le verrou des désarmements : jeu/console go, cause levée en ≤ 4 s
 #   TC13 STOP (pied) : animation false, jeu/console stop, corps/etat david_stop_console en ≤ 3 s
 #   TC14 un ordre sous STOP : rien ne part sur jeu/console, refus `stop_actif` dans l'état publié
-#   TC15 GO lève le verrou : jeu/console go, corps/etat sans david_stop_console en ≤ 4 s
-#   TC16 arrêt du service (la 7e cause, EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
+#   TC15 la page scène (L4c) : sous ce STOP, `jeu_paire` du state du pont = STOP allumé, en ≤ 5 s
+#   TC16 GO lève le verrou : jeu/console go, corps/etat sans david_stop_console en ≤ 4 s
+#   TC17 la page scène : GO allumé (« en route ») en ≤ 5 s
+#   TC18 BUG (tuile Bug de l'écran Ordres, L4c) : un ticket JSON écrit par le pont dans log/tickets/,
+#        origine `telecommande`, en ≤ 5 s
+#   TC19 arrêt du service (la 7e cause, EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
 #        arrière, SIGINT au `ros2 launch` de la télécommande (son `stop_signal`, qui le relaie au nœud) :
 #        5 Twist nuls en ≤ 500 ms puis plus rien, cmd_vel nul, le nœud quitte le graphe en ≤ 10 s
 # Entre deux essais, l'épreuve attend la fin de l'anti-rebond (1 s après un STOP ou un désarmement,
@@ -47,7 +53,8 @@ pgrep -f "/jeu_node( |\$)" >/dev/null || { echo "PRÉCONDITION : jeu_node absent
 
 echo "=== telecommande sous $NS/ $(date +%T) ==="
 python3 - <<'PY'
-import json, math, os, signal, subprocess, sys, threading, time
+import asyncio, glob, json, math, os, signal, subprocess, sys, threading, time
+import aiohttp
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import Twist
@@ -60,11 +67,13 @@ from theatre_interfaces.msg import StringTime
 NS = os.environ["NS"]
 # Où toucher (écran 480 x 320 ; table des zones gravée par test_ecran.py).
 PIED, ONGLET_ORDRES = (418, 290), (100, 15)
-ENVOYER, COUPE, TUILE_REVIENS = (400, 90), (400, 170), (84, 203)
+ENVOYER, COUPE, TUILE_REVIENS, TUILE_BUG = (400, 90), (400, 170), (84, 203), (396, 203)
 ONGLET_CONDUIRE, ARMER, LACHER = (188, 15), (165, 120), (400, 150)
 ONGLET_REGLAGES, REGLAGE_VITESSE = (286, 15), (240, 93)
 PLAFOND = 0.25                         # m/s : machines/telecommande/telecommande.yaml (vitesse manuelle à 100 %)
 REBOND_S = 1.1                         # logique.REBOND_MS + une marge
+WEB = "http://127.0.0.1:%s" % os.environ.get("WEB_PORT", "8765")     # le pont de la sim (réseau host)
+TICKETS = "/home/ros2_ws/log/tickets"   # log/ est partagé par monde et robot (docker-compose.yml)
 ok = ko = 0
 def verdict(bon, texte):
     global ok, ko
@@ -140,7 +149,7 @@ def toucher(xy):
     pub_toucher.publish(StringTime(msg=json.dumps({"x": xy[0], "y": xy[1]}), time=0, anim=False))
     return time.monotonic()
 def commandes(t0):
-    """Les `cmd` envoyés sur jeu/console depuis t0 (le battement `presence` seul n'en a pas)."""
+    """Les `cmd` envoyés sur jeu/console depuis t0."""
     return [v["cmd"] for _t, v, _d in depuis("jeu/console", t0) if isinstance(v, dict) and "cmd" in v]
 def organes(e):
     return {o["nom"]: o for o in e["organes"]}
@@ -169,6 +178,28 @@ def armer():
     return attendre(arme, 2.0)
 def ms(d):
     return "absent" if d is None else "%d ms" % round(d * 1000)
+def paire_page(attendu, delai=5.0):
+    """La paire STOP / GO de la page scène : `jeu_paire` du `state` du pont (toutes les 2 s), lu par
+    un client en LECTURE SEULE (sans auth : il ne prend jamais la main). La première qui allume
+    `attendu` en `delai` s, sinon la dernière lue (None : aucun state)."""
+    async def lire():
+        vu = None
+        async with aiohttp.ClientSession() as s, s.ws_connect(WEB + "/ws") as ws:
+            fin = time.monotonic() + delai
+            while time.monotonic() < fin:
+                try:
+                    m = await asyncio.wait_for(ws.receive_json(), max(0.1, fin - time.monotonic()))
+                except asyncio.TimeoutError:
+                    break
+                if m.get("type") == "state":
+                    vu = m.get("jeu_paire")
+                    if isinstance(vu, dict) and vu.get("allume") == attendu:
+                        break
+        return vu
+    try:
+        return asyncio.run(lire())
+    except (aiohttp.ClientError, OSError) as e:
+        return {"erreur": repr(e)}
 
 # TC1 — le nœud est dans le graphe
 cible = NS + "/telecommande"
@@ -196,10 +227,12 @@ bon = ((e["v"], e["appareil"], e["pilote"], e["refus"], sorted(o))
 verdict(bon, "TC2 état latché : v=%s %s pilote=%s refus=%s témoins %s"
         % (e["v"], e["appareil"], e["pilote"], e["refus"], {n: x["valeur"] for n, x in o.items()}))
 
-# TC3 — battement
+# TC3 — aucun signal de présence (D23)
 debut = time.monotonic(); time.sleep(3.0)
 n = sum(1 for t in battements if t >= debut)
-verdict(12 <= n <= 18, "TC3 battement : %d messages en 3 s (12 à 18)" % n)
+presences = [v for _t, v, _d in depuis("jeu/console", debut) if isinstance(v, dict) and "presence" in v]
+verdict(n == 0 and presences == [], "TC3 aucun signal de présence : %d battement(s), %d presence sur jeu/console en 3 s (0 et 0)"
+        % (n, len(presences)))
 
 # TC4 — diagnostics
 niveau = None
@@ -331,14 +364,44 @@ time.sleep(0.5)
 verdict(dit and "reviens" not in commandes(t0),
         "TC14 ordre sous STOP : refus %s, ordres partis %s" % (dernier("telecommande/etat")["refus"], commandes(t0)))
 
-# TC15 — GO lève le verrou
+# TC15 — la page scène : STOP allumé sous ce STOP (L4c, affichage seul)
+paire = paire_page("stop")
+verdict(paire == {"allume": "stop", "texte": "arrêté (console) jusqu'au GO"}, "TC15 page scène sous STOP : jeu_paire %s" % paire)
+
+# TC16 — GO lève le verrou
 apres_rebond()
 t0 = toucher(PIED)
 levee = attendre(lambda: dernier("corps/etat").get("cause") != corps_etat.DAVID_STOP_CONSOLE, 4.0)
 verdict(levee and "go" in commandes(t0),
-        "TC15 GO après STOP : jeu/console %s, cause %s" % (commandes(t0), dernier("corps/etat").get("cause")))
+        "TC16 GO après STOP : jeu/console %s, cause %s" % (commandes(t0), dernier("corps/etat").get("cause")))
 
-# TC16 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
+# TC17 — la page scène : GO allumé
+paire = paire_page("go")
+verdict(paire == {"allume": "go", "texte": "en route"}, "TC17 page scène après GO : jeu_paire %s" % paire)
+
+# TC18 — BUG : la tuile Bug de l'écran Ordres, le pont écrit le ticket (origine telecommande)
+def tickets_telecommande():
+    trouves = []
+    for f in sorted(glob.glob(TICKETS + "/*.json")):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                t = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if t.get("origine") == "telecommande":
+            trouves.append((f, t))
+    return trouves
+avant = {f for f, _t in tickets_telecommande()}
+toucher(ONGLET_ORDRES); time.sleep(0.4)
+toucher(TUILE_BUG)
+attendre(lambda: [f for f, _t in tickets_telecommande() if f not in avant], 5.0)
+neufs = [(f, t) for f, t in tickets_telecommande() if f not in avant]
+texte = neufs[0][1].get("texte", "") if neufs else ""
+verdict(len(neufs) == 1 and texte.startswith("noté depuis la télécommande (ecran) : onglet ordres")
+        and neufs[0][1].get("domain_id") == 43 and isinstance(neufs[0][1].get("topics"), dict),
+        "TC18 BUG : %d ticket(s) neuf(s) %s, texte %r" % (len(neufs), [os.path.basename(f) for f, _t in neufs], texte))
+
+# TC19 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
 bon_arme = armer()
 manche.update(y=-1.0)
@@ -354,7 +417,7 @@ d_zero, forme = premier_zero("cmd_vel_remote", t_sig), apres_le_zero("cmd_vel_re
 d_robot = premier_zero("cmd_vel", t_sig)
 bon = (bon_arme and len(lanceurs) == 1 and forme == [(0.0, 0.0)] * 5 and d_zero is not None
        and d_zero - t_sig <= 0.5 and d_robot is not None and d_robot - t_sig <= 0.5 and parti)
-verdict(bon, "TC16 arrêt du service : armé %s, lanceur(s) %s ; 1er nul %s après SIGINT, puis %s ; cmd_vel nul %s ; "
+verdict(bon, "TC19 arrêt du service : armé %s, lanceur(s) %s ; 1er nul %s après SIGINT, puis %s ; cmd_vel nul %s ; "
         "nœud parti %s" % (bon_arme, lanceurs, ms(d_zero and d_zero - t_sig), forme, ms(d_robot and d_robot - t_sig), parti))
 
 arret.set()

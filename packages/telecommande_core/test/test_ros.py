@@ -79,9 +79,7 @@ def test_editeur_un_publieur_par_topic_et_les_qos(faux_ros):
     assert sorted(noeud.publieurs) == sorted(contrat.PUBLIES)
     for topic in contrat.PUBLIES[:4]:
         assert noeud.publieurs[topic].type is StringTime and noeud.publieurs[topic].profil.depth == 10
-    battement = noeud.publieurs["superviseur/battement"]
-    assert battement.type is Empty
-    assert (battement.profil.depth, battement.profil.reliability) == (1, "best_effort")
+    assert "superviseur/battement" not in noeud.publieurs                  # D23 (30/11)
     roues = noeud.publieurs["cmd_vel_remote"]
     assert roues.type is Twist and roues.profil.depth == 10 and not hasattr(roues.profil, "reliability")
 
@@ -93,19 +91,17 @@ def test_publier_le_codec_stringtime_avec_la_duree(faux_ros):
     publier("animation", "move-speak", 5000)
     publier("animation", False)
     publier("audio", "stop")
-    publier("jeu/console", {"cmd": "go", "presence": True})
+    publier("jeu/console", {"cmd": "go"})
     publier("rehearsal/cmd", "start")
     publier("designate", "on")
-    publier("superviseur/battement", None)
     envoyes = {t: p.envoyes for t, p in noeud.publieurs.items()}
     assert envoyes["audio"] == [StringTime(msg='"didier20/long.mp3"', time=5000, anim=False),
                                 StringTime(msg='"stop"', time=0, anim=False)]
     assert envoyes["animation"] == [StringTime(msg='"move-speak"', time=5000, anim=False),
                                     StringTime(msg="false", time=0, anim=False)]
-    assert envoyes["jeu/console"] == [StringTime(msg='{"cmd": "go", "presence": true}', time=0, anim=False)]
+    assert envoyes["jeu/console"] == [StringTime(msg='{"cmd": "go"}', time=0, anim=False)]
     assert envoyes["rehearsal/cmd"] == [StringTime(msg='"start"', time=0, anim=False)]
     assert envoyes["designate"] == [StringTime(msg='"on"', time=0, anim=False)]
-    assert envoyes["superviseur/battement"] == [Empty()]
 
 
 def test_publier_un_twist_lineaire_x_angulaire_z(faux_ros):

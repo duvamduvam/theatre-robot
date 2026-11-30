@@ -23,7 +23,7 @@ Invalid payloads are rejected with an explicit ERROR log naming the topic
 |-------|------|------------------|-------------|
 | `animation` | `animations_node` | `"parle"`, `false` (stop) | Plays/stops a JSON sequence; fans out per-track messages to the topics below. |
 | `face` | `lights_node` | `"joie"`, `"calib"`, `"stop"` | Facial expression (mouth 24x16 + two 8x8 eyes). Since 27/11 the body LEDs **follow the face**: an expression's optional `corps` field names a (looping) `robot_lights` entry, played when the face changes — unless an explicit `robot_lights` command holds the body, until it falls back to rest (`theatre_contrats.lumiere_visage`, same rule in `lights_node` and the scene page preview). |
-| `robot_lights` | `lights_node` | `"trip"`, `{"brightness": 0.15}` | Body LED sequences; brightness is global and non-persistent (default 0.05). |
+| `robot_lights` | `lights_node` | `"trip"`, `{"brightness": 0.15}` | Body LED sequences; brightness is global (face AND body: one strip) and non-persistent (default 0.05). The new remote sends `{"brightness": 0.06…0.3}` from its Settings (L4c, T8). |
 | `audio` | `audio_node` | `"didier20/superbe-jack.mp3"`, `"stop"` | Audio cues (VLC). |
 | `relay` | `relays_node` | relay keys | Accessory relays. |
 | `system` | `system_node` | system commands | Shutdown/restart/status. |
@@ -145,7 +145,7 @@ cmd_vel_remote (teleop/controller, NOT filtered) ──────────�
 | `cmd_vel_anim`, `cmd_vel_follow`, `cmd_vel_web` | `geometry_msgs/Twist` | in | reliable, 1 | requests; publishers unchanged |
 | `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | out | reliable, 10 | one output per input, plus the anticipated ZERO (always null) when the body becomes blocked |
 | `e_stop` | `std_msgs/Bool` | in | reliable, 10 | same topic as the mux lock |
-| `superviseur/battement` | `std_msgs/Empty` | in | best effort, 1 | contract for A-préalables: ≥ 5 Hz, any message = present |
+| `superviseur/battement` | `std_msgs/Empty` | in | best effort, 1 | contract for A-préalables: ≥ 5 Hz, any message = present. **Nobody publishes it** since L4c (David's decision of 30/11, D23); `exige: false` everywhere |
 | `corps_sur/rearmer` | `std_msgs/Empty` | in | reliable, 10 | lifts a lock once its cause is gone; published by the stage page « Réarmer » button (`web_bridge_node`, WS type `corps_sur_rearmer`, writer only, A0-5) |
 | `corps_sur/etat` | `theatre_interfaces/StringTime` | out | latched | JSON `{etat, cause, zone, d_min_m, vue, superviseur, temoin, terrain}`, on change; shown on the stage page (read-only topic of `web_bridge_node`, A0-5) |
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | reliable, 10 | 1 Hz; ERROR in VERROU |

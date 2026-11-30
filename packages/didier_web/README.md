@@ -13,6 +13,9 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | — | `apercu_lumieres` | **lot I0** : modèle pur de ce que le ruban LED afficherait (aperçu des bandes de la page scène) |
 | — | `panneau_audio` | **22/11** : verdict pur de l'onglet « Audio » de la page scène (`GET /api/audio`, sim seulement) |
 | — | `panneau_appareils` | **lot L3a** (28/11) : jugement pur de la tuile « Appareils » de la page scène (une ligne par appareil du registre `theatre_contrats.appareils`, dans `state.appareils`) |
+| — | `paire_jeu` | **lot L4c** (30/11) : la grande paire STOP / GO de la page scène, allumée selon `corps/etat` et `rehearsal/state` (dans `state.jeu_paire`) — affichage seul, le STOP ne change pas |
+| — | `tickets` | « Noter un problème » : contenu, nom, écriture atomique dans `log/tickets/`, pare-rafale de 2 s commun à la page (message WebSocket `ticket`) et, depuis **L4c**, à la télécommande (topic `ticket`, origine `telecommande`) |
+| — | `video` | **L4c** (D20) : retour vidéo sorti du pont — dernière frame JPEG par flux, `/video`, `/perception`, `/exterior` en MJPEG |
 
 ## `catalogue_node` (L1c)
 

@@ -25,7 +25,7 @@ def test_noms_graves():
     assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "telecommande/sim/manche",
                               "telecommande/sim/figer", "diagnostics")
     assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "designate",
-                               "superviseur/battement", "cmd_vel_remote")
+                               "cmd_vel_remote", "ticket", "robot_lights")
     assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
 
 
@@ -34,9 +34,9 @@ def test_noms_venus_de_theatre_contrats():
     assert contrat.ETAT == topics.TELECOMMANDE_ETAT == appareils.REGISTRE["telecommande"]["etat"]
     assert appareils.REGISTRE["telecommande"]["ordres"] == {}        # aucun ordre : elle écrit chez les autres
     assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.DESIGNATE,
-            contrat.BATTEMENT, contrat.CMD_VEL_REMOTE) == (
+            contrat.CMD_VEL_REMOTE, contrat.TICKET, contrat.ROBOT_LIGHTS) == (
         topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.DESIGNATE,
-        topics.SUPERVISEUR_BATTEMENT, topics.CMD_VEL_REMOTE)
+        topics.CMD_VEL_REMOTE, topics.TICKET, topics.ROBOT_LIGHTS)
     assert (contrat.SIM_MANCHE, contrat.SIM_FIGER) == (topics.TELECOMMANDE_SIM_MANCHE, topics.TELECOMMANDE_SIM_FIGER)
 
 
@@ -46,8 +46,8 @@ def test_types_graves():
         "telecommande/etat": st, "telecommande/sim/toucher": st, "telecommande/sim/manche": st,
         "telecommande/sim/figer": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
         "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st, "designate": st,
-        "superviseur/battement": "std_msgs/msg/Empty", "cmd_vel_remote": "geometry_msgs/msg/Twist",
-        "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
+        "cmd_vel_remote": "geometry_msgs/msg/Twist",
+        "ticket": st, "robot_lights": st, "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
 
 
 def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
@@ -56,8 +56,8 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
         "telecommande/sim/manche": (True, 10, False), "telecommande/sim/figer": (True, 10, False),
         "diagnostics": (True, 10, False), "cmd_vel_remote": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
         "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False), "designate": (True, 10, False),
-        "superviseur/battement": (False, 1, False),
-        "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
+        "ticket": (True, 10, False),
+        "robot_lights": (True, 10, False), "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
         "catalogue": (True, 1, True), "jeu/intention": (True, 1, True)}
     noeud = _src(GABARIT / "noeud.py")
     assert "_sur_message, qos.volatile(10))" in noeud            # l'ordre de sim : volatile(10)
@@ -66,15 +66,16 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     ros = _src(PKG / "telecommande_core" / "ros.py")
     assert "qos.volatile(10))" in ros and "qos.latched())" in ros
     assert "create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(10))" in ros
-    assert "QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)" in ros
+    assert "BEST_EFFORT" not in ros and "Empty" not in ros       # plus de battement (D23)
 
 
-def test_le_battement_est_celui_que_le_corps_sur_ecoute():
-    from didier_corps_sur import contrat as corps_sur
-    q = corps_sur.QOS[corps_sur.BATTEMENT]
-    assert corps_sur.BATTEMENT == contrat.BATTEMENT == "superviseur/battement"
-    assert corps_sur.TYPES[corps_sur.BATTEMENT] == contrat.TYPES[contrat.BATTEMENT]
-    assert (q.fiable, q.profondeur, q.latche) == contrat.QOS[contrat.BATTEMENT]
+def test_aucun_signal_de_presence_d23():
+    """D23, décision de David du 30/11 : ni `superviseur/battement` (le corps sûr l'écoute toujours,
+    `exige: false` partout) ni `presence` dans jeu/console. La page scène garde le sien (D23 ne vise
+    que la télécommande)."""
+    from theatre_contrats import topics
+    assert topics.SUPERVISEUR_BATTEMENT not in contrat.PUBLIES and not hasattr(contrat, "BATTEMENT")
+    assert "presence" not in _src(PKG / "telecommande_core" / "logique.py").replace('{"presence": true}', "")
 
 
 def test_les_lus_sont_latches_comme_leurs_ecrivains():
@@ -94,14 +95,32 @@ def test_les_lus_sont_latches_comme_leurs_ecrivains():
 
 
 def test_les_messages_sont_ceux_de_la_page_scene():
-    """Les payloads de jeu/console de la télécommande sont ceux de scene.js (ordres, presence), et les
-    arrêts ceux du pont (stop_all / scene_stop)."""
+    """Les payloads de jeu/console de la télécommande sont ceux de scene.js SANS `presence` (D23 : la
+    page garde la sienne, la télécommande n'en émet plus), et les arrêts ceux du pont."""
     js = _src(SCENE_JS)
     assert "const ordre = { cmd: cmd, presence: true };" in js
     assert 'ordre.cible = $("jeu-cible-va-la").value;' in js and "ordre.cible = jeu.intention.cible;" in js
     assert 'envoyerCmd("jeu/console", { presence: true });' in js
     from didier_web.web_protocol import stop_all_commands
     assert ("audio", "stop") in stop_all_commands() and ("animation", False) in stop_all_commands()
+
+
+def test_ticket_est_celui_que_le_pont_ecoute():
+    """L4c : le pont web s'abonne à `ticket` en volatile(10), la QoS de l'éditeur (ros.py)."""
+    pont = _src(MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py")
+    assert "create_subscription(StringTime, contrats_topics.TICKET, self._on_ticket, qos.volatile(10))" in pont
+    assert contrat.QOS[contrat.TICKET] == (True, 10, False) and contrat.TICKET == "ticket"
+
+
+def test_robot_lights_est_celui_que_le_ruban_ecoute():
+    """T8 : `robot_lights` existe côté robot (lights_node, StringTime, profondeur 10) et une valeur
+    {"brightness": x} n'y règle que la luminosité du ruban, visage et corps compris."""
+    lights = _src(MONO / "packages" / "didier_core" / "didier_core" / "nodes" / "lights_node.py")
+    assert "StringTime, ROBOT_LIGHTS, self.lights_callback, 10)" in lights
+    assert "global_strip=pixels" in lights and "strip=pixels)" in lights      # un seul ruban
+    actions = _src(MONO / "packages" / "didier_core" / "didier_core" / "actions" / "lights.py")
+    assert "self.global_strip.brightness = float(msg[self.light_type][BRIGHTNESS])" in actions
+    assert contrat.ROBOT_LIGHTS == "robot_lights"
 
 
 def test_designate_est_celui_que_le_suivi_ecoute():

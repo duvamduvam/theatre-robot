@@ -4,7 +4,7 @@ les défauts sûrs : config/telecommande.yaml.
 
     ecran:
       png: chemin du PNG courant de l'écran (le pilote SIM l'écrit ; "" = pas de fichier)
-    rendu_ms: période du rendu de l'écran, 100 à 500 (défaut 200 ; le battement est tiré du même tic)
+    rendu_ms: période du rendu de l'écran, 100 à 500 (défaut 200)
     manche:
       modele: boitier (manche x / y) | faders (gauche / droite) — spec L4 décision 22 bis
       lineaire_max: plafond de vitesse linéaire en m/s, ]0 ; 0,5] (défaut 0,25)

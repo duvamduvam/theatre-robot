@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Node rclpy + serveur aiohttp (HTTP + WebSocket) du pont web : supervision,
 contenus (animation/face/audio/robot_lights), panneau technique, retour vidéo
-MJPEG (/video) et pilotage roues W3 SIM-ONLY (message "drive" -> Twist sur
+MJPEG (/video, servi par video.py) et pilotage roues W3 SIM-ONLY (message "drive" -> Twist sur
 cmd_vel_web, UNIQUEMENT si drive_enabled=true -- défaut false, publisher non
 créé sinon). Toujours AUCUN verrou e_stop (W1). La whitelist des contenus vit
 dans web_protocol.py (import unique de vérité, testé en isolation) ; le drive
@@ -37,7 +37,6 @@ handlers WS + le timer de diffusion y tournent) : pas besoin de le protéger.
 """
 
 import asyncio
-import io
 import json
 import logging
 import os
@@ -46,13 +45,13 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
+from functools import partial
 
 import aiohttp
 import rclpy
 from aiohttp import web, WSMsgType
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
-from PIL import Image as PILImage
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
@@ -63,7 +62,9 @@ from theatre_interfaces.msg import StringTime
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
 from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
-from didier_web import apercu_lumieres, lecture_donnees, panneau_appareils, panneau_audio
+from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
+                        video)
+from didier_web.video import DerniereFrameJpeg
 from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
     DATA_EDIT_TOPIC, DRIVE_TIMEOUT_S, TOPICS_FLUX, TOPICS_LECTURE,
@@ -71,9 +72,8 @@ from didier_web.web_protocol import (
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
     build_hb_ack, build_hello, build_lumieres, build_state, drive_to_twist,
     effective_whitelist, mode_from_domain_id, parse_client_message,
-    ordres_hors_stop, rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands,
+    ordres_hors_stop, rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands, texte_ticket,
 )
-from didier_web.tickets import PareRafale, construire_ticket, nom_fichier
 
 STATE_PERIOD_S = 2.0  # cadence de diffusion du message "state" à tous les clients
 # Topic de l'aperçu des bandes LED (lot I0) : littéral de la whitelist (WHITELIST_SPECTACLE).
@@ -90,9 +90,6 @@ NODES_REFRESH_PERIOD_S = 5.0  # get_node_names_and_namespaces() : évite de le r
 # Boucle de zéro pilotage : 20 Hz, comme le twist_deadman des roues -- assez
 # fin pour publier l'arrêt franc peu après DRIVE_TIMEOUT_S (0.3 s) de silence.
 DRIVE_TICK_S = 0.05
-# Une frame vidéo plus vieille que ce délai = "flux tari" : l'endpoint /video
-# répond 503 (l'UI affiche "pas de vidéo") au lieu de servir une image figée.
-VIDEO_STALE_S = 2.0
 # Profondeur de la file de flux (thread spin -> boucle asyncio). Une conversation
 # produit quelques messages par minute : 256 ne sature que si la boucle asyncio
 # est bloquée ; on jette alors (avec un WARNING) plutôt que de grossir sans fin.
@@ -179,7 +176,7 @@ class WebBridgeNode(Node):
         self.web_port = self.get_parameter("web_port").value
         self.json_dir = self.get_parameter("json_dir").value
         self.tickets_dir = pathlib.Path(str(self.get_parameter("tickets_dir").value))
-        self.pare_rafale_tickets = PareRafale()
+        self.pare_rafale_tickets = tickets.PareRafale()
         token = self.get_parameter("token").value or None
         self.drive_enabled = bool(self.get_parameter("drive_enabled").value)
         self.max_linear = float(self.get_parameter("max_linear").value)
@@ -281,6 +278,8 @@ class WebBridgeNode(Node):
         self.rearmer_pub = self.create_publisher(
             Empty, contrats_topics.CORPS_SUR_REARMER,
             QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE))
+        # « Noter un problème » de la télécommande (L4c, décision 15) : robot ET sim, volatile(10).
+        self.create_subscription(StringTime, contrats_topics.TICKET, self._on_ticket, qos.volatile(10))
 
         # --- Pilotage roues (SIM-ONLY, W3) --------------------------------------
         # Le publisher cmd_vel_web N'EXISTE que si drive_enabled : quand il vaut
@@ -291,22 +290,23 @@ class WebBridgeNode(Node):
         self.drive_flow = DriveFlow()
         self._drive_active = False  # salve en cours ? (log INFO début/fin une seule fois)
 
-        # --- Retour vidéo (caméra embarquée + perception) ------------------------
+        # --- Retour vidéo (caméra embarquée + perception), logique dans video.py ---------
         # Une DerniereFrameJpeg par flux (écrite par le callback thread spin, lue par
         # l'endpoint HTTP thread asyncio) ; le throttle y est fait AVANT encodage.
         self.flux_camera = DerniereFrameJpeg(self.video_fps)
         if self.camera_compressed:
             self.create_subscription(
-                CompressedImage, self.camera_topic, self._on_camera_compressed, 10)
+                CompressedImage, self.camera_topic, partial(video.garder_jpeg, self.flux_camera), 10)
         else:
-            self.create_subscription(Image, self.camera_topic, self._on_camera, 10)
+            self.create_subscription(
+                Image, self.camera_topic, partial(video.encoder_et_garder, self.flux_camera), 10)
 
         self.flux_perception = DerniereFrameJpeg(self.video_fps)
         if self.perception_topic:
             # Best effort depth 1 : compatible avec un éditeur capteur (best effort)
             # comme fiable ; on ne garde que la dernière frame de toute façon.
             self.create_subscription(
-                CompressedImage, self.perception_topic, self._on_perception,
+                CompressedImage, self.perception_topic, partial(video.garder_jpeg, self.flux_perception),
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
         self.flux_exterieur = DerniereFrameJpeg(self.video_fps)
@@ -314,7 +314,7 @@ class WebBridgeNode(Node):
             # Même QoS que perception (best effort depth 1 : seule la dernière
             # frame compte) ; le capteur gz publie du brut, donc encodage ici.
             self.create_subscription(
-                Image, self.exterior_topic, self._on_exterior,
+                Image, self.exterior_topic, partial(video.encoder_et_garder, self.flux_exterieur),
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
         self.get_logger().info(
@@ -437,52 +437,6 @@ class WebBridgeNode(Node):
             self._drive_active = False
             self.get_logger().info("pilotage web : fin de mouvement")
 
-    # --- Retour vidéo (caméra embarquée) ------------------------------------
-
-    def _on_camera(self, msg: Image) -> None:
-        """Callback abonnement caméra (thread spin). Throttle AVANT encodage :
-        le Pi ne doit pas encoder de JPEG pour des frames qui seront jetées
-        (au plus video_fps encodages/s). Garde la dernière frame JPEG sous lock."""
-        self._encoder_et_garder(self.flux_camera, msg)
-
-    def _on_exterior(self, msg: Image) -> None:
-        """Callback du flux « vu de l'extérieur » (thread spin) : même chemin
-        que la caméra embarquée (throttle puis encodage), lecture seule."""
-        self._encoder_et_garder(self.flux_exterieur, msg)
-
-    @staticmethod
-    def _encoder_et_garder(flux: "DerniereFrameJpeg", msg: Image) -> None:
-        now = time.monotonic()
-        if not flux.admettre(now):
-            return  # frame excédentaire : jetée AVANT tout encodage
-        jpeg = _encode_jpeg(msg)
-        if jpeg is None:
-            return
-        flux.poser(jpeg, now)
-
-    def _on_camera_compressed(self, msg: CompressedImage) -> None:
-        """Callback abonnement caméra en mode camera_compressed (thread spin) :
-        le payload est DÉJÀ du JPEG (person_tracker du Pi vision, format
-        "jpeg") — on le stocke tel quel, aucun décodage/ré-encodage."""
-        self._garder_jpeg(self.flux_camera, msg)
-
-    def _on_perception(self, msg: CompressedImage) -> None:
-        """Callback du flux perception (thread spin) : même traitement que la
-        caméra compressée -- JPEG servi tel quel, lecture seule."""
-        self._garder_jpeg(self.flux_perception, msg)
-
-    @staticmethod
-    def _garder_jpeg(flux: "DerniereFrameJpeg", msg: CompressedImage) -> None:
-        if "jpeg" not in (msg.format or "").lower():
-            return  # format inattendu : on ignore (l'UI affichera "pas de vidéo")
-        now = time.monotonic()
-        if flux.admettre(now):
-            flux.poser(bytes(msg.data), now)
-
-    def snapshot_jpeg(self) -> tuple:
-        """(bytes JPEG | None, horodatage monotone) de la dernière frame caméra."""
-        return self.flux_camera.snapshot()
-
     def snapshot_topics(self) -> dict:
         """Copie protégée de last_topics, âge recalculé à l'instant présent."""
         now = time.monotonic()
@@ -495,19 +449,25 @@ class WebBridgeNode(Node):
             for topic, info in snapshot_visible(items).items()
         }
 
-    def ecrire_ticket(self, texte: str) -> pathlib.Path:
-        """Écrit le ticket et rend son chemin. Écriture atomique (fichier .tmp puis
-        rename) : le ramasseur, qui passe toutes les 15 min, ne lit jamais un ticket
-        à moitié écrit."""
+    def ecrire_ticket(self, texte: str, origine: str = "page") -> pathlib.Path:
+        """Écrit le ticket (tickets.ecrire, atomique) et rend son chemin."""
         t_wall = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-        ticket = construire_ticket(texte, t_wall, self.domain_id,
-                                   mode_from_domain_id(self.domain_id), self.snapshot_topics())
-        self.tickets_dir.mkdir(parents=True, exist_ok=True)
-        chemin = self.tickets_dir / nom_fichier(t_wall, self.pare_rafale_tickets.compteur)
-        provisoire = chemin.with_suffix(".tmp")
-        provisoire.write_text(json.dumps(ticket, ensure_ascii=False, indent=2), encoding="utf-8")
-        provisoire.replace(chemin)
-        return chemin
+        return tickets.ecrire(self.tickets_dir, tickets.construire_ticket(
+            texte, t_wall, self.domain_id, mode_from_domain_id(self.domain_id), self.snapshot_topics(),
+            origine), self.pare_rafale_tickets.compteur)
+
+    def _on_ticket(self, msg) -> None:
+        """Topic `ticket` (thread spin) : un texte de la télécommande. Illisible, en rafale ou non
+        écrit : dit au journal, jamais levé (le pont porte aussi le STOP de la page)."""
+        try:
+            texte = texte_ticket(stringtime.loads(msg.msg))
+            if not self.pare_rafale_tickets.admettre(time.monotonic()):
+                raise ProtocolError("un autre vient d'être noté")
+            chemin = self.ecrire_ticket(texte, "telecommande")
+        except (TypeError, json.JSONDecodeError, ProtocolError, OSError) as e:
+            self.get_logger().error("ticket de la télécommande NON écrit : {}".format(e))
+            return
+        self.get_logger().info("ticket de la télécommande noté : {}".format(chemin))
 
     def tete_audio(self) -> tuple:
         """(chat_state, dernier tour entendu, il y a combien de s) pour l'onglet « Audio »."""
@@ -543,64 +503,6 @@ class WebBridgeNode(Node):
                            data_edit=self.data_edit_enabled,
                            validation_sim=self.validation_sim,
                            audio_banc=self.audio_banc)
-
-
-# --- Encodage vidéo (JPEG) : fonction pure, hors du node -------------------
-
-class DerniereFrameJpeg:
-    """Dernière frame JPEG d'un flux + horodatage monotone, sous lock (écrite
-    par le callback ROS, lue par l'endpoint MJPEG). `admettre` est le throttle :
-    à appeler AVANT tout encodage, pour ne rien encoder qui serait jeté."""
-
-    def __init__(self, fps: int):
-        self._intervalle_s = 1.0 / fps
-        self._lock = threading.Lock()
-        self._jpeg = None
-        self._at_s = 0.0
-        self._dernier_admis_s = 0.0
-
-    def admettre(self, now_s: float) -> bool:
-        if now_s - self._dernier_admis_s < self._intervalle_s:
-            return False
-        self._dernier_admis_s = now_s
-        return True
-
-    def poser(self, jpeg: bytes, now_s: float) -> None:
-        with self._lock:
-            self._jpeg = jpeg
-            self._at_s = now_s
-
-    def snapshot(self) -> tuple:
-        with self._lock:
-            return self._jpeg, self._at_s
-
-
-def _encode_jpeg(msg: Image) -> bytes | None:
-    """sensor_msgs/Image (rgb8 ou bgr8) -> bytes JPEG qualité 70, ou None si
-    l'encodage échoue (encodage non géré, taille incohérente...) -- l'endpoint
-    /video répond alors 503, l'UI affiche "pas de vidéo", rien ne plante.
-
-    bgr8 : on s'appuie sur le décodeur brut de PIL avec le rawmode "BGR"
-    (frombytes(..., "raw", "BGR")) -- il lit des octets ordonnés B,G,R dans une
-    image RGB, c'est la voie la plus simple ET correcte (pas de recopie octet à
-    octet). On suppose des lignes JOINTIVES (step == width*3), ce que fournit la
-    caméra gz ; sinon la taille ne correspondrait pas et on renvoie None."""
-    if msg.encoding == "rgb8":
-        rawmode = "RGB"
-    elif msg.encoding == "bgr8":
-        rawmode = "BGR"
-    else:
-        return None
-    if len(msg.data) < msg.width * msg.height * 3:
-        return None
-    try:
-        img = PILImage.frombytes("RGB", (msg.width, msg.height),
-                                 bytes(msg.data), "raw", rawmode)
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=70)
-        return buf.getvalue()
-    except (ValueError, OSError):
-        return None
 
 
 # --- Serveur HTTP / WebSocket (thread asyncio) ------------------------------
@@ -1032,6 +934,7 @@ async def _state_loop(app: web.Application) -> None:
             lumieres=node.instant_lumieres(),
             # Lot L3a : la tuile « Appareils », jugée ici (module pur), affichée par la page.
             appareils_lignes=lignes_appareils,
+            jeu_paire=paire_jeu.etat(topics),   # L4c : la paire STOP / GO, affichage seul
         ))
 
 
@@ -1131,61 +1034,6 @@ async def _audio_http_ctx(app: web.Application):
     await app["audio_http"].close()
 
 
-async def _servir_mjpeg(request: web.Request, flux: DerniereFrameJpeg) -> web.StreamResponse:
-    """Flux MJPEG (multipart/x-mixed-replace) de la dernière frame
-    du flux donné, servi à video_fps. Aucune frame fraîche (ou flux tari > VIDEO_STALE_S)
-    -> 503, l'UI affiche "pas de vidéo". Chaque client a son propre rythme
-    d'envoi ; l'encodage, lui, est mutualisé (fait une seule fois par frame dans
-    le callback ROS, cf. _on_camera). Partagé par /video, /perception et /exterior."""
-    node = request.app["node"]
-    interval = 1.0 / node.video_fps
-
-    jpeg, at_s = flux.snapshot()
-    if jpeg is None or (time.monotonic() - at_s) > VIDEO_STALE_S:
-        return web.Response(status=503, text="pas de vidéo")
-
-    resp = web.StreamResponse(status=200, headers={
-        "Content-Type": "multipart/x-mixed-replace; boundary=frame",
-        "Cache-Control": "no-cache",
-    })
-    await resp.prepare(request)
-    try:
-        while True:
-            jpeg, at_s = flux.snapshot()
-            if jpeg is None or (time.monotonic() - at_s) > VIDEO_STALE_S:
-                break  # flux tari : on ferme, le client réessaiera (bouton ⟳)
-            await resp.write(
-                b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
-                + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
-            await asyncio.sleep(interval)
-    except (ConnectionResetError, asyncio.CancelledError):
-        pass  # client parti en cours de flux : normal, rien à logger
-    return resp
-
-
-async def video_handler(request: web.Request) -> web.StreamResponse:
-    """GET /video : caméra embarquée (Gazebo en sim, Pi vision sur le robot)."""
-    return await _servir_mjpeg(request, request.app["node"].flux_camera)
-
-
-async def perception_handler(request: web.Request) -> web.StreamResponse:
-    """GET /perception : ce que voit la perception, LECTURE SEULE. 404 si le
-    paramètre perception_topic est vide (flux désactivé)."""
-    node = request.app["node"]
-    if not node.perception_topic:
-        return web.Response(status=404, text="flux perception désactivé")
-    return await _servir_mjpeg(request, node.flux_perception)
-
-
-async def exterior_handler(request: web.Request) -> web.StreamResponse:
-    """GET /exterior : Didier vu de l'extérieur (caméra de poursuite, SIM-ONLY),
-    LECTURE SEULE. 404 si exterior_topic est vide (flux désactivé)."""
-    node = request.app["node"]
-    if not node.exterior_topic:
-        return web.Response(status=404, text="flux extérieur désactivé")
-    return await _servir_mjpeg(request, node.flux_exterieur)
-
-
 def build_app(node: WebBridgeNode) -> web.Application:
     app = web.Application()
     app["node"] = node
@@ -1210,9 +1058,7 @@ def build_app(node: WebBridgeNode) -> web.Application:
     app.router.add_get("/api/bugs-joues", bugs_joues_handler)
     app.router.add_get("/api/audio", audio_handler)
     app.router.add_get("/ws", websocket_handler)
-    app.router.add_get("/video", video_handler)
-    app.router.add_get("/perception", perception_handler)
-    app.router.add_get("/exterior", exterior_handler)
+    video.ajouter_routes(app)
     app.router.add_static("/static/", static_dir)
 
     app.cleanup_ctx.append(_background_loops_ctx)

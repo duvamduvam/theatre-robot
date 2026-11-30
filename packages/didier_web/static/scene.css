@@ -409,6 +409,18 @@
   color: #fff;
 }
 .jeu-stop:hover { background: #ec4136; }
+/* L4c : la touche ALLUMÉE dit l'état (paire_jeu.py). STOP ne pâlit jamais (unique, toujours
+   rouge) : allumé, il prend un anneau blanc ; GO allumé passe au vert plein. */
+.jeu-stop.jeu-allume { box-shadow: 0 0 0 3px #fff, 0 0 18px var(--stop); }
+.jeu-go.jeu-allume {
+  background: var(--ok);
+  border-color: #4fd17f;
+  color: #fff;
+  font-weight: 800;
+  box-shadow: 0 0 14px var(--ok);
+}
+/* width 0 + min-width 100 % : le texte suit la largeur des touches sans élargir la colonne. */
+.jeu-paire-texte { width: 0; min-width: 100%; font-size: 0.75rem; color: var(--texte-doux); text-align: center; }
 
 /* Jauges : une rangée de mini-barres, libellé au-dessus, valeur en title. */
 .jeu-jauges {
@@ -633,6 +645,7 @@
   }
   .jeu-urgence .jeu-go { flex: 1; }
   .jeu-urgence .jeu-stop { flex: 2; min-height: 56px; }
+  .jeu-urgence .jeu-paire-texte { display: none; }   /* la barre du pouce : les touches seules */
   /* Réserve la place de la barre STOP pour ne rien cacher en bas de page. */
   .scene-page:has(#scene-jeu:not([hidden])) { padding-bottom: 5.5rem; }
 

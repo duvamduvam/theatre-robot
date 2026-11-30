@@ -33,6 +33,78 @@ docstrings), with mirror unit tests on both sides. Runtime isolation is doubled
 by `ROS_DOMAIN_ID` (42 = real robot, 43 = simulation) — a test command must
 never be able to reach the real Didier.
 
+## Dépendances entre paquets (vérifiées en CI)
+
+La table ci-dessus dit le rôle ; la carte complète et EXACTE est celle-ci, calculée depuis
+`tests/architecture/architecture.toml` par `test_la_figure_de_la_doc_suit_le_toml` (le test donne
+le bloc à recopier quand le TOML change). Flèche pleine : le code importe le voisin ou lit un de
+ses fichiers ; pointillés : un launch démarre son nœud ou lit son share. En rouge : le seul cycle
+toléré, dette nommée à casser en L5 (D7). Les arêtes DETTE sont commentées dans le TOML.
+
+<!-- vue-archi:debut -->
+```mermaid
+graph LR
+  dadou_utils_ros --> theatre_contrats
+  didier_bringup --> dadou_utils_ros
+  didier_bringup --> didier_core
+  didier_core --> dadou_utils_ros
+  didier_core --> didier_drive
+  didier_core --> theatre_contrats
+  didier_core --> theatre_interfaces
+  didier_corps_sur --> theatre_contrats
+  didier_corps_sur --> theatre_interfaces
+  didier_drive --> theatre_interfaces
+  didier_jeu --> didier_core
+  didier_jeu --> didier_rehearsal
+  didier_jeu --> theatre_contrats
+  didier_jeu --> theatre_interfaces
+  didier_perception --> theatre_contrats
+  didier_perception --> theatre_interfaces
+  didier_rehearsal --> didier_core
+  didier_rehearsal --> didier_corps_sur
+  didier_rehearsal --> theatre_contrats
+  didier_rehearsal --> theatre_interfaces
+  didier_vision --> dadou_utils_ros
+  didier_vision --> didier_rehearsal
+  didier_vision --> didier_sim
+  didier_vision --> theatre_contrats
+  didier_vision --> theatre_interfaces
+  didier_web --> theatre_contrats
+  didier_web --> theatre_interfaces
+  sono_core --> theatre_contrats
+  sono_core --> theatre_gabarit
+  telecommande_core --> theatre_contrats
+  telecommande_core --> theatre_gabarit
+  telecommande_core --> theatre_interfaces
+  theatre_gabarit --> didier_core
+  theatre_gabarit --> theatre_contrats
+  theatre_gabarit --> theatre_interfaces
+  didier_bringup -. lance .-> didier_core
+  didier_bringup -. lance .-> didier_drive
+  didier_bringup -. lance .-> didier_web
+  didier_drive -. lance .-> didier_corps_sur
+  didier_rehearsal -. lance .-> didier_jeu
+  didier_sim -. lance .-> didier_description
+  didier_vision -. lance .-> didier_perception
+  classDef cycle stroke:#c00,stroke-width:3px
+  class didier_jeu,didier_rehearsal cycle
+```
+
+Dépendances de test (en plus de celles du paquet) :
+
+- `didier_core` → `didier_bringup`, `didier_corps_sur`, `didier_description`, `didier_jeu`, `didier_rehearsal`, `didier_sim`, `didier_vision`, `didier_web`, `sono_core`, `telecommande_core`
+- `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
+- `didier_jeu` → `didier_vision`
+- `didier_perception` → `didier_rehearsal`
+- `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
+- `theatre_contrats` → `didier_corps_sur`
+- `theatre_gabarit` → `sono_core`
+
+Code de `machines/` :
+
+- `machines/sim` → `theatre_interfaces`
+<!-- vue-archi:fin -->
+
 ## Layering inside `didier_core/` (strictly downward, no cycles)
 
 ```

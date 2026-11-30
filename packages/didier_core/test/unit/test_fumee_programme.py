@@ -325,8 +325,9 @@ def test_valeurs_attendues_du_plan_gravees():
     du_plan = {e.id: e.attendu for e in PLAN if e.attendu is not None}
     # L3b : machines 5 -> 6 (M11, la sono) et sono 12 (SO1-SO12). F2 : pannes 12 (V-R2).
     # L4b : telecommande 10 -> 16 (TC8-TC12, l'ordre « roues » de la spec L4 §4 ; TC16, l'arrêt du service).
+    # L4c : 16 -> 19 (TC15 et TC17 la paire STOP / GO de la page, TC18 le BUG ; l'arrêt devient TC19).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 16,
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 19,
                        "objets": 13, "conversation": 20}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
@@ -1381,7 +1382,7 @@ def test_choix_par_chemins_du_plan_actuel_grave():
         (["docs/chantiers.md", "README.md"], []),                                # neutres : aucune épreuve
         (["packages/didier_jeu/lubie.py", "docs/a.md"], ["a1", "objets"]),
         (["machines/sim/validate-objets.sh"], ["objets"]),                       # le script, pas « machines/ »
-        (["packages/didier_web/app.py"], ["edition", "sono", "audio"]),
+        (["packages/didier_web/app.py"], ["edition", "sono", "audio", "telecommande"]),   # L4c
         (["machines/sim/fumee/plan.py"], None),                                  # le banc : tout le plan
         (["machines/sim/docker-compose.yml", "docs/a.md"], None),
         (["deploy/hosts"], None),                                                # hors du plan : tout

@@ -169,7 +169,7 @@ async def index_handler(_request: web.Request) -> web.Response:
 
 async def stream_handler(request: web.Request) -> web.StreamResponse:
     """GET /stream : MJPEG (multipart/x-mixed-replace), même motif que
-    /video dans didier_web/web_bridge_node.py -- une frame à la fois, servie à
+    /video dans didier_web/video.py -- une frame à la fois, servie à
     STREAM_FPS, chaque client indépendant. Rien à servir tant qu'aucun
     show() n'est encore passé : ne devrait pas arriver, Face affiche sa
     séquence "default" dès la construction (show_first_frames)."""

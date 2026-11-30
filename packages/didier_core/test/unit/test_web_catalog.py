@@ -213,3 +213,17 @@ def test_playlists_du_depot_sont_celles_de_data():
     fils = {f["nom"]: len(f["repliques"]) for f in build_catalog(JSON_DIR)["playlists"]}
     assert fils == {"didier20_bis": 37, "eternel-short": 38, "eternel-short2": 35, "grandlieu": 8,
                     "maker_fair": 66, "playlist3": 37, "pub1": 6}
+
+
+def test_l_ecrivain_ne_produit_que_des_fils_au_contrat(tmp_path):
+    """D27 (L4c) : la forme des fils vit dans theatre_contrats.fils ; tout ce que l'écrivain publie
+    y passe sans rien écarter — le dépôt comme le cas hostile ci-dessus."""
+    from theatre_contrats import fils as contrat_fils
+    vrais = build_catalog(JSON_DIR)["playlists"]
+    assert contrat_fils.decoder(vrais) == (vrais, 0)
+    (tmp_path / "playlists").mkdir()
+    (tmp_path / "playlists" / "f.json").write_text(json.dumps({
+        "": {"audio": "a"}, "x": {"audio": "", "animation": "m", "duration": 1.5}, "y": {"key": "A"}}))
+    hostiles = build_catalog(tmp_path)["playlists"]
+    assert hostiles == [{"nom": "f", "repliques": [{"label": "", "audio": "a"}, {"label": "x", "animation": "m"}]}]
+    assert contrat_fils.decoder(hostiles) == (hostiles, 0)
