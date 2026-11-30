@@ -162,7 +162,7 @@ supprimer ; c'est requalifié ici.
   - **D23, décision de David du 30/11** : plus de `superviseur/battement` ni de `presence` (tic, GO, ordres). Le corps sûr garde son mécanisme superviseur (`exige: false` partout) ; le sélecteur garde le mode `exigeant` (non configuré) et la page scène sa propre présence. CS12a revient à sa forme d'avant #93 (le banc bat lui-même).
   - **D27** : la forme des fils du catalogue au contrat (`theatre_contrats.fils`) ; une réplique mal formée est ignorée et dite (refus `catalogue_mal_forme`), jamais une exception dans le tic.
   - **Épreuve** : TC3 = aucun signal de présence ; TC15 et TC17 = la paire de la page (lue dans le `state` du pont par un client en lecture seule) ; TC18 = BUG, un ticket écrit ; l'arrêt du service devient TC19, toujours en dernier.
-  - **Captures de la tuile Appareils** : voir le rapport de la PR (prises sur la sim de la fumée ciblée, ou à faire à la séance de David).
+  - **Captures** (sim du 30/11, séance jeu-a1, GO et STOP touchés sur l'écran simulé de la télécommande ; tuile Appareils avec la sono et la télécommande, paire allumée) : `docs/pictures/page-scene/l4c-go-1600.png`, `l4c-stop-1600.png`, `l4c-stop-telephone.png`. Prises par le protocole Chrome DevTools (`--screenshot` n'attend pas les `state` du pont).
 
 ### Chemin roues (Opus au minimum, relecture adverse Fable avant le terrain)
 
