@@ -3,7 +3,7 @@
 logique (logique.py) décide. rclpy et les messages sont importés À L'APPEL (le module s'importe
 sur le PC).
 
-Codec StringTime : `theatre_contrats.stringtime.encode` (msg = JSON de la valeur nue, `time` = la
+La liaison se lit sur `roues/battement` (`ecouter_battement`, L4d-1a). Codec StringTime : `theatre_contrats.stringtime.encode` (msg = JSON de la valeur nue, `time` = la
 durée en ms) ; `cmd_vel_remote` est un `geometry_msgs/Twist` (valeur = (linéaire x en m/s, angulaire z en rad/s)), fiable profondeur 10.
 """
 from theatre_contrats import stringtime
@@ -31,6 +31,16 @@ def editeur(ros):
         fabrique = fabriques.get(topic, lambda v, d: stringtime.encode(v, d, msg_type=StringTime))
         publieurs[topic].publish(fabrique(valeur, duree_ms))
     return publier
+
+
+def ecouter_battement(ros, rappel, horloge_ms):
+    """`rappel(t_ms)` à chaque `roues/battement` (std_msgs/Empty) : best effort, profondeur 1, la QoS
+    de son éditeur (twist_deadman, didier_drive) ; un battement en retard ne compte plus."""
+    from rclpy.qos import QoSProfile, ReliabilityPolicy
+    from std_msgs.msg import Empty
+
+    ros.create_subscription(Empty, contrat.ROUES_BATTEMENT, lambda msg: rappel(horloge_ms()),
+                            QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
 
 def lire(ros, rappels, horloge_ms):

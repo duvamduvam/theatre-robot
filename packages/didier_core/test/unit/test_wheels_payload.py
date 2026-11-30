@@ -10,7 +10,7 @@ import pathlib
 from dadou_utils_ros.utils_static import ANIMATION, BACKWARD, FORWARD, LEFT, RIGHT, SPEED, STOP, \
     WHEELS
 from didier_drive import wheels_payload
-from didier_drive.wheels_payload import payload_to_pair, payload_to_speed
+from didier_drive.wheels_payload import payload_to_pair
 
 
 def imported_roots(module):
@@ -88,24 +88,10 @@ def test_up_down_non_pilotes():
     assert payload_to_pair({WHEELS: "down"}) is None
 
 
-def test_payload_to_speed_slider_vitesse():
-    """{WHEELS: {SPEED: pct}} (slider vitesse) -> facteur 0..1."""
-    assert payload_to_speed({WHEELS: {SPEED: 80}}) == 0.8
-    assert payload_to_speed({WHEELS: {SPEED: 0}}) == 0.0
-    assert payload_to_speed({WHEELS: {SPEED: 100}}) == 1.0
-
-
-def test_payload_to_speed_borne():
-    assert payload_to_speed({WHEELS: {SPEED: 150}}) == 1.0
-    assert payload_to_speed({WHEELS: {SPEED: -20}}) == 0.0
-
-
-def test_payload_to_speed_none_hors_reglage_vitesse():
-    assert payload_to_speed({}) is None
-    assert payload_to_speed({WHEELS: STOP}) is None
-    assert payload_to_speed({WHEELS: [0.5, 0.5]}) is None
-    assert payload_to_speed({WHEELS: {LEFT: 10, RIGHT: 10}}) is None
-    assert payload_to_speed({WHEELS: {SPEED: "abc"}}) is None
+def test_payload_to_speed_retire_avec_la_branche_remote_du_pont():
+    """L4d-1a (spec L4 décision 29) : le facteur vitesse du pont n'avait qu'un usage, la branche
+    cmd_vel_remote supprimée ; son décodeur part avec elle."""
+    assert not hasattr(wheels_payload, "payload_to_speed")
 
 
 def test_module_reste_autonome():

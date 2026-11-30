@@ -17,7 +17,15 @@ l'ancien `deploy/hosts` (convention : `../README.md`). Le code et la conf ne son
 | `packages-docker.txt`, `requirements.txt` | les dépendances de l'image (apt ; `Pillow==13.0.0`, épinglé : les images de référence des tests sont comparées au pixel près) |
 | `rpi/project_bash` | raccourcis du shell du Pi, posés au déploiement (L4d) |
 
-`machine.yml` reste celui de l'ancienne télécommande : le Pi `c` la garde jusqu'au premier roulage au
-sol de la neuve. L4d le réécrit (packages, `noeuds_attendus`, `sentinelle_build`, `launch_cmd`) et
-grave la machine dans `test_arborescence.py` ; `test_gabarit.py` de `telecommande_core` liste les
-gestes qui restent.
+`machine.yml` reste celui de l'ancienne télécommande, pas touché en L4d-1a : le Pi `c` la garde comme
+repli du fil, des animations et du visage, **plus de la conduite** depuis L4d-1a (le pont du robot
+ignore ses `wheels` hors animation, D24), jusqu'à sa suppression en fin de L4d-1b (David, 30/11). L4d-1b
+le réécrit (packages, `noeuds_attendus`, `sentinelle_build`, `launch_cmd`) et grave la machine dans
+`test_arborescence.py` ; `test_gabarit.py` de `telecommande_core` liste les gestes qui restent.
+
+**Arrêt (T3, L4d-1a)** : sur le Pi, le `ros2 launch` est le PID 1 du conteneur — le compose ARM n'a pas
+de `pid:` et l'entrée finit par `exec ros2 launch` (deux conditions vérifiées par
+`theatre_gabarit.essais.verifier_appareil`, geste G8). Tué, quel que soit le signal, il emporte le
+conteneur entier : aucun nœud orphelin armé ; l'arrêt propre (`stop_signal: SIGINT`) publie les cinq
+zéros. **Liaison** : la télécommande se sait entendue par `roues/battement`, le signal de vie du
+deadman du robot (5 Hz) ; sans lui, rien ne part (spec L4 décisions 26 à 28).

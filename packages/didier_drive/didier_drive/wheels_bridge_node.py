@@ -2,25 +2,32 @@
 """Bridge entre le topic roues legacy (theatre_interfaces/StringTime) et cmd_vel.
 
 S'abonne au même topic que robot/nodes/wheels_node.py (constante WHEELS), pour
-que la télécommande / les séquences JSON existantes puissent aussi piloter la
-base ROS (ros2_control / Gazebo) sans toucher au vrai robot (PWM PCA9685).
-Publie sur cmd_vel_anim si le message vient d'une animation (StringTime.anim),
-sinon sur cmd_vel_remote ; ces deux flux sont arbitrés par twist_mux.
+que les séquences JSON existantes puissent aussi piloter la base ROS (ros2_control
+/ Gazebo) sans toucher au vrai robot (PWM PCA9685). Publie sur cmd_vel_anim les
+messages d'animation (StringTime.anim), arbitrés par twist_mux après le corps sûr.
+
+Lot L4d-1a (spec L4 décision 29, D24) : un `wheels` dont `anim` est faux est IGNORÉ
+et dit au journal (un avertissement par seconde au plus). Le pont n'a plus
+d'éditeur sur cmd_vel_remote : l'entrée 100 du mux, qui contourne le corps sûr, n'a
+qu'un écrivain, la télécommande neuve (telecommande_core). L'ancienne télécommande
+ne fait donc plus tourner les roues, et son réglage de vitesse ({WHEELS: {SPEED}})
+n'a plus d'effet : les animations sortent à pleine échelle.
 """
 
 import json
 import logging
+import time
 
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 
 from didier_drive.diff_drive import DiffDrive
-from didier_drive.wheels_payload import WHEELS, payload_to_pair, payload_to_speed
+from didier_drive.wheels_payload import WHEELS, payload_to_pair
 from theatre_interfaces.msg import StringTime
 
 CMD_VEL_ANIM_TOPIC = "cmd_vel_anim"
-CMD_VEL_REMOTE_TOPIC = "cmd_vel_remote"
+IGNORE_LOG_PERIOD_S = 1.0  # un avertissement par seconde au plus pour les `wheels` hors animation
 
 
 class WheelsBridgeNode(Node):
@@ -36,17 +43,21 @@ class WheelsBridgeNode(Node):
             max_wheel_speed=self.get_parameter("max_wheel_speed").value,
         )
 
-        # Facteur vitesse issu du slider "vitesse" de la télécommande
-        # ({WHEELS: {SPEED: pct}}). Il approxime, au niveau du Twist, le plafond
-        # PWM (max_pwm) que le robot legacy appliquait : 1.0 = pleine échelle.
-        self.speed_factor = 1.0
+        self.ignore_logged_at = None  # time.monotonic() du dernier avertissement « hors animation »
 
         self.anim_pub = self.create_publisher(Twist, CMD_VEL_ANIM_TOPIC, 10)
-        self.remote_pub = self.create_publisher(Twist, CMD_VEL_REMOTE_TOPIC, 10)
 
         self.subscription = self.create_subscription(StringTime, WHEELS, self.listener_callback, 10)
 
     def listener_callback(self, ros_msg):
+        if not ros_msg.anim:
+            now = time.monotonic()
+            if self.ignore_logged_at is None or now - self.ignore_logged_at >= IGNORE_LOG_PERIOD_S:
+                self.ignore_logged_at = now
+                logging.warning("wheels hors animation ignoré (L4d-1a : seule la télécommande neuve "
+                                "conduit, sur cmd_vel_remote) : {}".format(ros_msg.msg))
+            return
+
         try:
             raw = json.loads(ros_msg.msg)
         except (TypeError, json.JSONDecodeError) as e:
@@ -56,31 +67,17 @@ class WheelsBridgeNode(Node):
         # Sur le fil, StringTime.msg ne porte que la VALEUR de la clé WHEELS
         # (main_no_gui.publish fait json.dumps(v)). On ré-emballe {WHEELS: valeur}
         # exactement comme abstract_subscriber.SubscriberNode côté robot, pour
-        # réutiliser payload_to_pair / payload_to_speed sans divergence.
-        payload = {WHEELS: raw}
-
-        # Réglage vitesse : met à jour l'état interne, aucune consigne roue à publier.
-        speed = payload_to_speed(payload)
-        if speed is not None:
-            self.speed_factor = speed
-            return
-
-        pair = payload_to_pair(payload)
+        # réutiliser payload_to_pair sans divergence.
+        pair = payload_to_pair({WHEELS: raw})
         if pair is None:
             return
 
         twist = Twist()
         if isinstance(pair, tuple):
-            linear_x, angular_z = self.diff_drive.wheels_to_twist(pair[0], pair[1])
-            # Le facteur vitesse plafonne linéaire et angulaire (approx. du max_pwm legacy).
-            twist.linear.x = linear_x * self.speed_factor
-            twist.angular.z = angular_z * self.speed_factor
+            twist.linear.x, twist.angular.z = self.diff_drive.wheels_to_twist(pair[0], pair[1])
         # pair == STOP : on publie un Twist nul (déjà la valeur par défaut).
 
-        if ros_msg.anim:
-            self.anim_pub.publish(twist)
-        else:
-            self.remote_pub.publish(twist)
+        self.anim_pub.publish(twist)
 
 
 def main(args=None):

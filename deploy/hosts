@@ -44,12 +44,5 @@ sono:
     s:
         machine: sono
 
-glove-left:
-  hosts:
-    gl:
-        machine: gant-gauche
-
-glove-right:
-  hosts:
-    gr:
-        machine: gant-droit
+# Plus de groupes glove-left / glove-right (lot L4d-1a, D26) : un gant est un périphérique USB de la
+# télécommande, pas un Pi (spec L4 décision 32).

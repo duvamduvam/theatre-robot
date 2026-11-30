@@ -33,7 +33,8 @@ def payload_to_pair(payload: dict) -> tuple | str | None:
 
     if isinstance(wheels, dict):
         # SPEED (réglage du plafond PWM) est traité par Wheels.update() lui-même,
-        # pas ici : pas de consigne roue à en tirer.
+        # pas ici : pas de consigne roue à en tirer (le pont ne l'applique plus depuis
+        # L4d-1a : c'était le réglage de vitesse de l'ancienne télécommande).
         if SPEED in wheels:
             return None
         if LEFT in wheels and RIGHT in wheels:
@@ -57,29 +58,8 @@ def payload_to_pair(payload: dict) -> tuple | str | None:
         return 0.5, -0.5
 
     # Formats vus sur le topic mais non pilotables ici :
-    #   - {WHEELS: {SPEED: pct}} -> réglage vitesse, voir payload_to_speed.
+    #   - {WHEELS: {SPEED: pct}} -> réglage vitesse (legacy, Wheels.update).
     #   - "UP" / "down" (D-pad manette, boutons UP/DOWN de la télécommande) : le
     #     robot legacy ne les traite pas non plus, on ne les invente pas ici.
     return None
 
-
-def payload_to_speed(payload: dict) -> float | None:
-    """msg JSON ré-emballé {WHEELS: valeur} -> facteur de vitesse 0..1, ou None.
-
-    Format réel de la télécommande : {WHEELS: {SPEED: pct}} (pct entier 0..100,
-    slider "vitesse"). Côté legacy ce message règle le plafond PWM (max_pwm) à
-    pct% de la course ; ici on renvoie ce pourcentage en facteur 0..1 que le
-    bridge applique en multiplicateur sur les Twist sortants.
-    """
-    if WHEELS not in payload:
-        return None
-
-    wheels = payload[WHEELS]
-    if isinstance(wheels, dict) and SPEED in wheels:
-        try:
-            pct = float(wheels[SPEED])
-        except (TypeError, ValueError):
-            return None
-        return max(0.0, min(1.0, pct / 100))
-
-    return None

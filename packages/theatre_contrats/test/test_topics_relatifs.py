@@ -70,6 +70,7 @@ def test_topics_seance_et_telecommande_graves():
     assert topics.TELECOMMANDE_SIM_FIGER == "telecommande/sim/figer"
     assert topics.TICKET == "ticket"
     assert topics.CMD_VEL_REMOTE == "cmd_vel_remote"
+    assert topics.ROUES_BATTEMENT == "roues/battement"        # L4d-1a : twist_deadman -> télécommande
 
 
 def test_cmd_vel_remote_est_l_entree_du_mux():
@@ -98,4 +99,5 @@ def test_nombre_de_topics_grave():
     # ticket, cmd_vel_remote).
     # + 1 designate (lot L4a-2, 29/11 : topic ancien de la vision, nommé pour que la télécommande l'écrive).
     # + 2 (lot L4b, 29/11 : telecommande/sim/manche, telecommande/sim/figer — sim seulement).
-    assert len(_noms_de_topics()) == 55
+    # + 1 roues/battement (lot L4d-1a, 30/11 : le signal de vie de twist_deadman).
+    assert len(_noms_de_topics()) == 56

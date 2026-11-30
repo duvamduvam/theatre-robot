@@ -28,12 +28,15 @@ def corps(cause="aucune", marche="en_route"):
                        "phrase": "ok"})
 
 
-def faire(corps_cause="aucune", seance="en_cours", avec_fils=True):
-    """Une télécommande qui a reçu l'état du robot à t = 1000 ms ; `sorties` = ce qu'elle publie."""
+def faire(corps_cause="aucune", seance="en_cours", avec_fils=True, battement=True):
+    """Une télécommande qui a reçu l'état du robot à t = 1000 ms (`roues/battement` : liaison ok jusqu'à
+    2000 ; `corps/etat` : jeu ok jusqu'à 4000) ; `sorties` = ce qu'elle publie."""
     sorties = []
     pilotes = sim.fabrique(CONFIG)
     tc = logique.Telecommande(pilotes, CONFIG, lambda t, v, d=0: sorties.append((t, v, d)),
                               heure=lambda t_ms: "20:31")
+    if battement:
+        tc.battement(1000)
     if avec_fils:
         tc.catalogue(json.dumps({"playlists": FILS}), 0)
     if corps_cause is not None:
@@ -44,57 +47,121 @@ def faire(corps_cause="aucune", seance="en_cours", avec_fils=True):
 
 
 def sans_jeu():
+    """Le vrai robot depuis L4d-1a : il bat (liaison ok), sans didier_jeu (ni corps/etat ni séance)."""
     return faire(corps_cause=None, seance=None)
 
 
-# ---------------------------------------------------------------- la liaison : ce que dit le robot
-def test_liaison_ok_perdue_absente_a_la_limite_de_trois_secondes():
-    tc, _, _ = faire()
-    assert tc._liaison(1000) == "ok" and tc._liaison(4000) == "ok"      # 3,000 s : encore frais
-    assert tc._liaison(4001) == "perdue"                               # 3,001 s : perdue
+def sans_liaison():
+    """Aucun battement jamais reçu (un robot sans L4d-1a, ou pas de robot) ; le jeu, lui, répond."""
+    return faire(battement=False)
+
+
+# ---------------------------------------------------------------- la liaison et le jeu (décision 27)
+def test_liaison_sur_le_battement_ok_perdue_absente_a_une_seconde_pres():
+    tc, _, _ = faire()                                                 # battement à 1000
+    assert tc._liaison(1000) == "ok" and tc._liaison(2000) == "ok"      # 1,000 s : encore ok
+    assert tc._liaison(2001) == "perdue"                               # 1,001 s : perdue
+    assert logique.LIAISON_PERIMEE_MS == 1000
+    tc2, _, _ = sans_liaison()
+    assert tc2._liaison(1000) == "absente" and tc2._liaison(10 ** 9) == "absente"
+
+
+def test_le_jeu_sur_corps_etat_ok_perdu_absent_a_trois_secondes_pres():
+    tc, _, _ = faire()                                                 # corps/etat à 1000
+    assert tc._jeu(1000) == "ok" and tc._jeu(4000) == "ok"
+    assert tc._jeu(4001) == "perdu"
     tc2, _, _ = sans_jeu()
-    assert tc2._liaison(10 ** 9) == "absente"
+    assert tc2._jeu(1000) == "absent"
 
 
-def test_pas_de_jeu_n_est_pas_liaison_perdue():
-    """Précisé le 29/11 : sans didier_jeu le fil marche, les ordres et GO sont refusés."""
-    tc, sorties, _ = sans_jeu()
-    vue = tc.vue(5000)
+def test_corps_etat_ne_fait_plus_la_liaison_ni_le_battement_le_jeu():
+    tc, _, _ = sans_liaison()
+    tc.corps(corps(), 1500)
+    assert tc._liaison(1500) == "absente" and tc._jeu(1500) == "ok"
+    tc, _, _ = sans_jeu()
+    tc.battement(1500)
+    assert tc._liaison(1500) == "ok" and tc._jeu(1500) == "absent"
+
+
+def test_liaison_absente_rien_ne_part_sauf_stop_et_coupe():
+    """T2 : jamais aucun battement = refus `liaison_absente` partout, sans voile ; STOP et Coupe partent."""
+    tc, sorties, _ = sans_liaison()
+    vue = tc.vue(1500)
     assert vue["ecran"] == "jeu" and vue["lien_ok"] is False
     assert vue["pied"] == {"classe": "liaison", "etat": "Liaison", "texte": "aucun retour du robot",
                            "bouton": "stop"}
-    assert tc.action("envoyer", "ecran", None, 5000) == ""
-    assert sorties == [("audio", "didier20/long.mp3", 5000), ("animation", "move-speak", 5000)]
-    assert tc.action("coupe", "ecran", None, 5001) == ""
+    assert tc.action("envoyer", "ecran", None, 1500) == "refusé : aucun retour du robot"
+    assert tc._refus["code"] == "liaison_absente"
+    assert tc.action("go", "ecran", None, 1500) == "refusé : aucun retour du robot"
+    assert tc.action("bug", "gant", None, 1500) == "refusé : aucun retour du robot"
+    assert tc.action("c_est_moi", "gant", None, 1500) == "refusé : aucun retour du robot"
+    assert tc.action("regard_libre", "gant", None, 1500) == "refusé : aucun retour du robot"
     tc.onglet = "ordres"
-    assert tc.vue(5002)["corps"]["mention"] == "pas de jeu sur ce robot"
-    assert all(t["grise"] for t in tc.vue(5002)["corps"]["tuiles"] if t["label"] != "Bug")
-    assert tc.action("go", "ecran", None, 5003) == "refusé : pas de jeu sur ce robot"
-    assert tc.action("choisir", "ecran", 1, 5004) == "refusé : pas de jeu sur ce robot"
+    assert tc.action("choisir", "ecran", 1, 1500) == "refusé : aucun retour du robot"
+    tc.onglet = "reglages"
+    assert tc.action("choisir", "ecran", 2, 1500) == "refusé : aucun retour du robot"
+    assert sorties == []
+    tc.action("coupe", "ecran", None, 1500)
+    tc.action("stop", "ecran", None, 1500)
+    assert [t for t, _, _ in sorties] == ["audio", "animation", "animation", "jeu/console"]
+
+
+def test_pas_de_jeu_n_est_pas_liaison_perdue():
+    """Précisé le 29/11 (décision 8) : sans didier_jeu le fil marche, les ordres et GO sont refusés."""
+    tc, sorties, _ = sans_jeu()
+    vue = tc.vue(1500)
+    assert vue["ecran"] == "jeu" and vue["lien_ok"] is True
+    assert vue["pied"] == {"classe": "liaison", "etat": "Liaison", "texte": "aucun retour du robot",
+                           "bouton": "stop"}
+    assert tc.action("envoyer", "ecran", None, 1500) == ""
+    assert sorties == [("audio", "didier20/long.mp3", 5000), ("animation", "move-speak", 5000)]
+    assert tc.action("coupe", "ecran", None, 1501) == ""
+    tc.onglet = "ordres"
+    assert tc.vue(1502)["corps"]["mention"] == "pas de jeu sur ce robot"
+    assert all(t["grise"] for t in tc.vue(1502)["corps"]["tuiles"] if t["label"] != "Bug")
+    assert tc.action("go", "ecran", None, 1503) == "refusé : pas de jeu sur ce robot"
+    assert tc.action("choisir", "ecran", 1, 1504) == "refusé : pas de jeu sur ce robot"
+
+
+def test_jeu_perdu_refuse_ordres_et_go_pas_le_fil():
+    """Décision 27 : jeu `perdu` (corps/etat reçu puis tu 3 s), liaison ok : refus neuf `jeu_perdu`."""
+    tc, sorties, _ = faire()
+    tc.battement(4001)
+    assert tc.vue(4001)["ecran"] == "jeu" and tc.vue(4001)["lien_ok"] is True
+    assert tc.action("go", "ecran", None, 4001) == "refusé : le jeu ne répond plus"
+    assert tc._refus["code"] == "jeu_perdu"
+    tc.onglet = "ordres"
+    assert tc.action("choisir", "ecran", 1, 4001) == "refusé : le jeu ne répond plus"
+    assert sorties == []
+    tc.onglet = "jeu"
+    assert tc.action("envoyer", "ecran", None, 4001) == ""
+    assert tc.action("bug", "gant", None, 4001) == ""
+    assert [t for t, _, _ in sorties] == ["audio", "animation", "ticket"]
 
 
 def test_liaison_perdue_voile_et_rien_ne_part():
     tc, sorties, _ = faire()
-    vue = tc.vue(9000)
+    tc.corps(corps(), 2500)                         # le jeu répond encore ; le battement s'est tu
+    vue = tc.vue(2500)
     assert vue["ecran"] == "voile" and vue["lien_ok"] is False
     assert vue["corps"]["titre"] == "Liaison perdue"
     assert vue["pied"] == {"classe": "liaison", "etat": "Liaison", "texte": "perdue · rien ne part",
                            "bouton": "stop"}
-    assert tc.action("envoyer", "ecran", None, 9000) == "pas parti : liaison perdue"
-    assert tc.action("go", "ecran", None, 9000) == "refusé : liaison perdue"
-    assert tc.action("choisir", "ecran", 1, 9000) == "pas parti : liaison perdue"   # un item du fil = envoyer
+    assert tc.action("envoyer", "ecran", None, 2500) == "pas parti : liaison perdue"
+    assert tc.action("go", "ecran", None, 2500) == "refusé : liaison perdue"
+    assert tc.action("choisir", "ecran", 1, 2500) == "pas parti : liaison perdue"   # un item du fil = envoyer
     tc.onglet = "ordres"
-    assert tc.action("choisir", "ecran", 1, 9000) == "refusé : liaison perdue"
+    assert tc.action("choisir", "ecran", 1, 2500) == "refusé : liaison perdue"
     assert sorties == []
-    tc.action("stop", "ecran", None, 9000)          # STOP reste toujours possible
+    tc.action("stop", "ecran", None, 2500)          # STOP reste toujours possible
     assert len(sorties) == 2
 
 
-def test_la_liaison_revient_avec_corps_etat():
+def test_la_liaison_revient_avec_le_battement():
     tc, _, _ = faire()
-    assert tc.vue(9000)["ecran"] == "voile"
-    tc.corps(corps(), 9100)
-    assert tc.vue(9200)["ecran"] == "jeu" and tc.vue(9200)["lien_ok"] is True
+    assert tc.vue(2500)["ecran"] == "voile"
+    tc.battement(2600)
+    assert tc.vue(2700)["ecran"] == "jeu" and tc.vue(2700)["lien_ok"] is True
 
 
 # ---------------------------------------------------------------- le pied : STOP / GO
@@ -121,10 +188,25 @@ def test_l_heure_du_verrou_est_celle_de_sa_naissance():
     tc.heure = lambda t_ms: next(heures)
     tc.corps(corps("david_stop_console", "arrete"), 1200)
     tc.corps(corps("david_stop_console", "arrete"), 3200)      # republié : même verrou
+    tc.battement(3300)
     assert tc.vue(3300)["pied"]["texte"] == "console · 20:31"
     tc.corps(corps(), 3400)
     tc.corps(corps("david_stop_console", "arrete"), 3600)      # un NOUVEAU verrou
+    tc.battement(3700)
     assert tc.vue(3700)["pied"]["texte"] == "console · 20:45"
+
+
+def test_le_verrou_suit_le_jeu_pas_la_liaison():
+    """Décision 27 : le verrou de David et la coche « corps sûr » suivent le jeu ; « robot », la liaison."""
+    tc, _, _ = faire(corps_cause="david_stop_console")
+    assert tc._verrou_actif(1500) is True
+    tc.battement(4001)
+    assert tc._verrou_actif(4001) is False                      # jeu perdu : plus de verrou affiché
+    tc, _, _ = faire(corps_cause="david_stop_console", battement=False)
+    assert tc._verrou_actif(1500) is True                       # liaison absente : le jeu le dit encore
+    tc, _, _ = faire(seance="attente", battement=False)
+    assert tc.vue(1500)["corps"]["coches"][0] == ["robot", False]
+    assert tc.vue(1500)["corps"]["coches"][2] == ["corps sûr", True]
 
 
 # ---------------------------------------------------------------- STOP et GO : les messages
@@ -290,6 +372,7 @@ def test_cibles_cinq_au_plus_et_perimees_a_trois_secondes():
     assert [c.nom for c in tc._cibles(1000)] == ["a", "b", "c", "d", "e"]
     assert len(tc._cibles(4000)) == 5 and tc._cibles(4001) == []
     tc.corps(corps(), 4900)                       # le robot est là, le tableau, lui, est périmé
+    tc.battement(4900)
     tc.objets("illisible", 5000)                  # garde le tableau précédent, son âge aussi
     assert tc._cibles(5000) == []
     tc.onglet = "ordres"
@@ -372,7 +455,7 @@ def test_c_est_moi_et_regard_libre_publient_designate():
     assert tc.action("c_est_moi", "gant", None, 9000) == "pas parti : liaison perdue" and sorties == []
     assert tc._refus["code"] == "liaison_perdue"
     tc2, sorties2, _ = sans_jeu()                      # pas de jeu : le suivi reste joignable
-    assert tc2.action("c_est_moi", "gant", None, 5000) == "" and sorties2 == [("designate", "on", 0)]
+    assert tc2.action("c_est_moi", "gant", None, 1500) == "" and sorties2 == [("designate", "on", 0)]
 
 
 def test_onglets_et_reglages():

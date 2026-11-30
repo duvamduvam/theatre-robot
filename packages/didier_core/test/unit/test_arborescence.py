@@ -862,9 +862,9 @@ SIM_ROBOT = ["corps_sur.yaml", "entree.sh"]
 # L2b : l'ancien banc mono-conteneur (banc-robot/) et le compose x86 du banc vision sont supprimés ;
 # banc-vision/ ne garde que l'alias ALSA et l'outil de réglage du casque.
 BANC_VISION = ["asound-pc.conf", "audio_banc.py", "audio_veille.py"]   # + veille de l'onglet Audio (22/11)
-# Hôte de l'inventaire -> machine (dossier machines/<machine>/).
-HOTES_MACHINES = {"r": "robot", "ai": "vision", "c": "telecommande",
-                  "gl": "gant-gauche", "gr": "gant-droit", "s": "sono"}
+# Hôte de l'inventaire -> machine (dossier machines/<machine>/). L4d-1a (D26) : plus de gants, un gant
+# est un périphérique USB de la télécommande.
+HOTES_MACHINES = {"r": "robot", "ai": "vision", "c": "telecommande", "s": "sono"}
 # Variables de CONTENU (spec L1e-4, décision 5) : jamais dans hosts.
 VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_attendus",
                         "dossiers_montes", "secrets_hote", "telechargements_hote", "fichiers_etc",

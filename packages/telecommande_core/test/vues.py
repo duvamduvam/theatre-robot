@@ -38,6 +38,7 @@ T = 1500
 def telecommande(seance="en_cours", cause="aucune"):
     tc = logique.Telecommande(sim.fabrique(CONFIG), CONFIG, lambda *a: None, heure=lambda t_ms: "20:32")
     tc.catalogue(json.dumps({"playlists": FILS}), 0)
+    tc.battement(1000)                             # L4d-1a : la liaison (périmée à 2000 : « coupe » à 9000)
     tc.corps(json.dumps(dict(CORPS, cause=cause)), 1000)
     tc.seance(json.dumps({"seance": seance}), 1000)
     tc.objets(objets.encoder([objets.Objet(id=f"{n}-1", nom=n) for n in

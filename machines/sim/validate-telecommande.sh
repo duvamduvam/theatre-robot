@@ -1,5 +1,6 @@
 #!/bin/bash
-# La télécommande NEUVE de la sim (lots L4a-2, L4b et L4c, spec docs/spec-L4-telecommande.md §4) —
+# La télécommande NEUVE de la sim (lots L4a-2, L4b, L4c et L4d-1a, spec docs/spec-L4-telecommande.md §4
+# et §12.1) —
 # preuve REJOUABLE, DANS le conteneur `monde` (domaine 43, réseau host).
 # Le pilote est un client du robot comme la page scène : il TOUCHE l'écran simulé (topic
 # telecommande/sim/toucher, coordonnées gravées par test_ecran.py), tient le manche d'essai
@@ -8,7 +9,8 @@
 # Sim exigée : jeu_node et le régisseur (jeu-a1, séance en `attente`), jamais servie à une autre
 # épreuve (`neuve`) : GO y lance la séance.
 #   TC1  le nœud <ns>/telecommande est dans le graphe
-#   TC2  telecommande/etat latché : v 1, telecommande, pilote sim, témoins liaison (vrai) et manche (faux)
+#   TC2  telecommande/etat latché : v 1, telecommande, pilote sim, témoins liaison (vrai) et manche (faux) ;
+#        L4d-1a : `roues/battement` (twist_deadman) arrive à 4 Hz au moins sur 3 s d'horloge murale
 #   TC3  aucun signal de présence (D23, décision de David du 30/11) : en 3 s, rien sur
 #        superviseur/battement et aucun `presence` sur jeu/console (une page scène ouverte avec la main
 #        en envoie, elle : la fumée se joue sans page, comme SO10)
@@ -37,9 +39,20 @@
 #   TC17 la page scène : GO allumé (« en route ») en ≤ 5 s
 #   TC18 BUG (tuile Bug de l'écran Ordres, L4c) : un ticket JSON écrit par le pont dans log/tickets/,
 #        origine `telecommande`, en ≤ 5 s
-#   TC19 arrêt du service (la 7e cause, EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
+#   TC19 liaison perdue (L4d-1a, 8e cause) : armé, tiré en arrière, le processus twist_deadman GELÉ
+#        (SIGSTOP à son pid, lu par pgrep : UN SEUL exigé, sinon KO sans geler ; repère = cet instant) : 5 Twist nuls sur cmd_vel_remote
+#        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; « Armer » touché pendant la
+#        coupure (après l'anti-rebond, ≈ 2,5 s de gel) : refus `liaison_perdue`
+#   TC20 le lien revient (SIGCONT), manche toujours tiré : témoin `liaison` vrai en ≤ 1 s, AUCUN Twist non
+#        nul sur cmd_vel_remote pendant 3 s, cmd_vel nul à la fin ; puis manche au centre, « Armer »,
+#        pousser : Didier avance (le réarmement à la main marche), « Lâcher »
+#   TC21 un seul écrivain (D24) : le graphe ne connaît qu'un éditeur de cmd_vel_remote, <ns>/telecommande
+#   TC22 arrêt du service (EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
 #        arrière, SIGINT au `ros2 launch` de la télécommande (son `stop_signal`, qui le relaie au nœud) :
 #        5 Twist nuls en ≤ 500 ms puis plus rien, cmd_vel nul, le nœud quitte le graphe en ≤ 10 s
+# Artefact du banc (TC19) : geler le deadman fige aussi cmd_vel ; Gazebo garde la dernière consigne et
+# Didier dérive le temps du gel. Sur le robot, le deadman LOCAL de wheels_node coupe (protocole caméra
+# C4). L'épreuve ne juge pas la position pendant le gel ; le gel est TOUJOURS levé (finally).
 # Entre deux essais, l'épreuve attend la fin de l'anti-rebond (1 s après un STOP ou un désarmement,
 # logique.REBOND_MS) : armer et GO y sont refusés.
 # rclpy seulement (jamais la CLI ros2, qui perd des messages sur ce PC). Ligne finale :
@@ -95,8 +108,11 @@ for t in ("telecommande/etat", "corps/etat", "rehearsal/state", "catalogue"):
     ecouter(t, LATCHE)
 for t in ("audio", "animation", "jeu/console", "rehearsal/cmd"):
     ecouter(t, 10)
-battements, diags = [], []
+battements, battements_roues, diags = [], [], []
 node.create_subscription(Empty, "superviseur/battement", lambda m: battements.append(time.monotonic()),
+                         QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+# L4d-1a : le signal de vie de la chaîne roues, la QoS de son éditeur (best effort, profondeur 1).
+node.create_subscription(Empty, "roues/battement", lambda m: battements_roues.append(time.monotonic()),
                          QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 def sur_diag(m):
     for s in m.status:
@@ -218,14 +234,17 @@ if dernier("rehearsal/state").get("seance") != seance.ATTENTE:
     print("PRÉCONDITION : la séance n'est pas en attente (sim déjà servie ?)", flush=True)
     sys.exit(2)
 
-# TC2 — état latché
+# TC2 — état latché ; le battement de la chaîne roues (L4d-1a) à 4 Hz au moins, horloge murale
+attendre(lambda: organes(dernier("telecommande/etat"))["liaison"]["valeur"], 5.0)
+debut = time.monotonic(); time.sleep(3.0)
+n_roues = sum(1 for t in battements_roues if debut <= t <= debut + 3.0)
 e = dernier("telecommande/etat")
 o = organes(e)
 bon = ((e["v"], e["appareil"], e["pilote"], e["refus"], sorted(o))
        == (1, "telecommande", "sim", None, ["liaison", "manche"])
-       and o["liaison"]["valeur"] is True and o["manche"]["valeur"] is False)
-verdict(bon, "TC2 état latché : v=%s %s pilote=%s refus=%s témoins %s"
-        % (e["v"], e["appareil"], e["pilote"], e["refus"], {n: x["valeur"] for n, x in o.items()}))
+       and o["liaison"]["valeur"] is True and o["manche"]["valeur"] is False and n_roues >= 12)
+verdict(bon, "TC2 état latché : v=%s %s pilote=%s refus=%s témoins %s ; roues/battement %d en 3 s (≥ 12)"
+        % (e["v"], e["appareil"], e["pilote"], e["refus"], {n: x["valeur"] for n, x in o.items()}, n_roues))
 
 # TC3 — aucun signal de présence (D23)
 debut = time.monotonic(); time.sleep(3.0)
@@ -401,8 +420,80 @@ verdict(len(neufs) == 1 and texte.startswith("noté depuis la télécommande (ec
         and neufs[0][1].get("domain_id") == 43 and isinstance(neufs[0][1].get("topics"), dict),
         "TC18 BUG : %d ticket(s) neuf(s) %s, texte %r" % (len(neufs), [os.path.basename(f) for f, _t in neufs], texte))
 
-# TC19 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
+# TC19 — liaison perdue : le deadman GELÉ (son pid seul), armé et tiré en arrière (8e cause, L4d-1a)
+def liaison():
+    return organes(dernier("telecommande/etat"))["liaison"]["valeur"]
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
+bon_arme = armer()
+manche.update(y=-1.0)
+time.sleep(1.0)
+deadman = [int(p) for p in subprocess.run(["pgrep", "-f", "/twist_deadman( |$)"],
+                                          capture_output=True, text=True).stdout.split()]
+gele = len(deadman) == 1
+t_gel = t_cont = None
+refus_armer, desarme, temoins = None, False, None
+try:
+    if gele:
+        t_gel = time.monotonic()
+        os.kill(deadman[0], signal.SIGSTOP)
+        desarme = attendre(lambda: not arme(), 3.0)
+        dernier_arret[0] = premier_zero("cmd_vel_remote", t_gel) or time.monotonic()
+        attendre(lambda: not liaison(), 2.0)
+        temoins = {n: x["valeur"] for n, x in organes(dernier("telecommande/etat")).items()}
+        apres_rebond()
+        toucher(ARMER)
+        attendre(lambda: (dernier("telecommande/etat")["refus"] or {}).get("code") == "liaison_perdue", 2.0)
+        refus_armer = (dernier("telecommande/etat")["refus"] or {}).get("code")
+finally:
+    if gele:
+        t_cont = time.monotonic()
+        os.kill(deadman[0], signal.SIGCONT)                  # TOUJOURS levé, même si l'épreuve casse
+avant_gel = [t for t in battements_roues if t_gel is not None and t <= t_gel]
+d_zero = premier_zero("cmd_vel_remote", t_gel) if gele else None
+forme = apres_le_zero("cmd_vel_remote", t_gel) if gele else []
+d_bat = (d_zero - avant_gel[-1]) if d_zero is not None and avant_gel else None
+bon = (bon_arme and gele and desarme and d_zero is not None and d_zero - t_gel <= 1.5
+       and forme == [(0.0, 0.0)] * 5 and temoins == {"liaison": False, "manche": False}
+       and refus_armer == "liaison_perdue")
+verdict(bon, "TC19 liaison perdue : armé %s, deadman %s gelé %s ; 1er nul %s après le gel (≤ 1 500), %s après "
+        "le dernier battement reçu, puis %s ; témoins %s ; Armer pendant la coupure : refus %s ; gel tenu %s"
+        % (bon_arme, deadman, gele, ms(d_zero and d_zero - t_gel), ms(d_bat), forme,
+           temoins, refus_armer, ms(t_cont and t_gel and t_cont - t_gel)))
+
+# TC20 — le lien revient, manche toujours tiré : rien ne repart seul ; réarmer à la main marche
+revenu = attendre(liaison, 1.0) if gele else False
+d_revenu = time.monotonic() - t_cont if t_cont else None
+time.sleep(3.0)
+non_nuls = [(v, w) for _t, v, w in twists_depuis("cmd_vel_remote", t_cont or time.monotonic()) if v or w]
+d_robot = premier_zero("cmd_vel", t_cont) if t_cont else None
+robot_fin = twists_depuis("cmd_vel", time.monotonic() - 0.5)
+nul_fin = bool(robot_fin) and all(v == 0.0 and w == 0.0 for _t, v, w in robot_fin)
+rearme = armer()
+manche.update(y=1.0)
+t0 = time.monotonic()
+time.sleep(0.3)
+with verrou:
+    x0 = odom[-1] if odom else None
+time.sleep(2.0)
+with verrou:
+    x1 = odom[-1] if odom else None
+robot = [v for _t, v, w in twists_depuis("cmd_vel", t0 + 0.3)]
+pas = math.hypot(x1[1] - x0[1], x1[2] - x0[2]) if x0 and x1 else 0.0
+dernier_arret[0] = toucher(LACHER)
+attendre(lambda: not arme(), 1.0)
+bon = (revenu and non_nuls == [] and nul_fin and rearme and robot and abs(robot[-1] - PLAFOND) < 1e-6
+       and pas >= 0.20)
+verdict(bon, "TC20 le lien revient : témoin liaison vrai %s (en %s) ; Twist non nuls sur cmd_vel_remote en 3 s %s ; "
+        "cmd_vel nul %s après SIGCONT, nul à la fin %s ; réarmé à la main %s, cmd_vel %s, Didier a fait %.2f m"
+        % (revenu, ms(d_revenu), non_nuls[:3], ms(d_robot and d_robot - t_cont), nul_fin, rearme,
+           robot[-1] if robot else None, pas))
+
+# TC21 — un seul écrivain de cmd_vel_remote (D24) : la télécommande
+editeurs = sorted((i.node_namespace.rstrip("/") + "/" + i.node_name)
+                  for i in node.get_publishers_info_by_topic(NS + "/cmd_vel_remote"))
+verdict(editeurs == [NS + "/telecommande"], "TC21 éditeurs de cmd_vel_remote : %s (seul %s/telecommande)" % (editeurs, NS))
+
+# TC22 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
 bon_arme = armer()
 manche.update(y=-1.0)
 time.sleep(1.0)
@@ -417,7 +508,7 @@ d_zero, forme = premier_zero("cmd_vel_remote", t_sig), apres_le_zero("cmd_vel_re
 d_robot = premier_zero("cmd_vel", t_sig)
 bon = (bon_arme and len(lanceurs) == 1 and forme == [(0.0, 0.0)] * 5 and d_zero is not None
        and d_zero - t_sig <= 0.5 and d_robot is not None and d_robot - t_sig <= 0.5 and parti)
-verdict(bon, "TC19 arrêt du service : armé %s, lanceur(s) %s ; 1er nul %s après SIGINT, puis %s ; cmd_vel nul %s ; "
+verdict(bon, "TC22 arrêt du service : armé %s, lanceur(s) %s ; 1er nul %s après SIGINT, puis %s ; cmd_vel nul %s ; "
         "nœud parti %s" % (bon_arme, lanceurs, ms(d_zero and d_zero - t_sig), forme, ms(d_robot and d_robot - t_sig), parti))
 
 arret.set()

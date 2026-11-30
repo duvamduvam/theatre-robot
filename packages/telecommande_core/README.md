@@ -43,6 +43,7 @@ que l'état et le diagnostic.
 | `ticket` | `StringTime` | sortie | `volatile(10)` | `topics.TICKET` — « Noter un problème » (tuile Bug, touche du gant) : un texte, que le pont web écrit dans `log/tickets/` (origine `telecommande`) |
 | `robot_lights` | `StringTime` | sortie | `volatile(10)` | `topics.ROBOT_LIGHTS` — `{"brightness": x}` de Réglages (T8) : 20 … 100 % = 0,06 … 0,3, le ruban entier (visage et corps) |
 | `corps/etat`, `rehearsal/state`, `scene/objets`, `catalogue`, `jeu/intention` | `StringTime` | entrées | latché | `CORPS_ETAT`, `REHEARSAL_STATE`, `SCENE_OBJETS`, `CATALOGUE` (clé `playlists`), `JEU_INTENTION` |
+| `roues/battement` | `std_msgs/Empty` | entrée, 5 Hz | best effort, 1 | `topics.ROUES_BATTEMENT` — le signal de vie de la chaîne roues, publié par `twist_deadman` (L4d-1a) : la **liaison** |
 
 **Plus aucun signal de présence** (D23, décision de David du 30/11) : ni `superviseur/battement` (le
 corps sûr l'écoute toujours, `exige: false` partout ; personne ne le publie), ni `presence` sur
@@ -54,22 +55,28 @@ Logique pure `telecommande_core/logique.py` (`Telecommande`), horloge en argumen
 UNE porte d'entrée `action(nom, origine, arg, t_ms)` (`ecran` ou `gant`), un toucher étant traduit par
 la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune règle).
 
-1. **Liaison.** `ok` : `corps/etat` reçu depuis moins de 3 s ; `perdue` : il l'a été, il ne l'est plus
-   (voile rouge, rien ne part, sauf STOP) ; `absente` : jamais reçu — le vrai robot aujourd'hui, sans
-   `didier_jeu` : « pas de jeu sur ce robot » (précisé le 29/11 : ce n'est PAS « liaison perdue » ; le
-   fil reste disponible, les ordres et GO sont refusés, Ordres est grisé).
+1. **Liaison et jeu** (L4d-1a, spec L4 décision 27). La **liaison** se lit sur `roues/battement` (publié à
+   5 Hz par le deadman du robot) : `ok` = reçu depuis 1,0 s au plus (`LIAISON_PERIMEE_MS`) ; `perdue` = déjà
+   reçu, plus depuis (voile rouge) ; `absente` = jamais reçu (pied « Liaison · aucun retour du robot » ; un
+   robot déployé sans L4d-1a ne bat pas). **Tout ce qui part vers le robot exige la liaison `ok`** : armer,
+   Envoyer, BUG, C'EST MOI, REGARD LIBRE, luminosité, ordres, GO (refus `liaison_perdue` ou
+   `liaison_absente`) ; **STOP et Coupe ne sont jamais refusés**. Le **jeu** se lit sur `corps/etat`
+   (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
+   Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
+   répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de
+   l'écran Prêt suivent la liaison ; le verrou de David et la coche « corps sûr » suivent le jeu.
 2. **Séance lancée** = `rehearsal/state` à `en_cours`. **Verrou** = la cause de `corps/etat` (STOP
    console, mot d'arrêt, route off), affichée « console · HH:MM ».
 3. **Envoyer** : `audio` et `animation` de la réplique, avec `duration` en champ `time` ; la position
    avance ; fin de fil refusée. **Coupe** : `audio` `"stop"` et `animation` `false`.
 4. **Ordres** : `{"cmd": …}` (+ `cible` : l'`id` d'un objet de `scene/objets` pour « Va
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : liaison perdue, pas de
-   jeu, séance pas lancée, STOP actif.
+   jeu, jeu perdu, séance pas lancée, STOP actif.
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
    scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
-   refusé liaison perdue, accepté sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
+   refusé sans liaison, accepté sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
    fil ou une réplique mal formés sont ignorés et dits (refus `catalogue_mal_forme`) ; jamais une
    exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
@@ -79,27 +86,36 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
    première action acceptée).
-10. **Conduite** (L4b, décisions 17 à 22 bis). **Armer** (onglet Conduire) : refusé liaison perdue,
+10. **Conduite** (L4b, décisions 17 à 22 bis ; L4d-1a, décisions 27 et 28). **Armer** (onglet Conduire) :
+   refusé sans liaison `ok` (perdue ou absente),
    manche muet (aucune position depuis 200 ms), pas au centre (chaque axe dans la zone morte de 10 % ;
    faders : les DEUX au centre — un fader ne revient pas seul, laissé en avant il bloque le
    réarmement), hors de l'onglet Conduire. **Armé** : un Twist par tic (20 Hz), écran « conduite »,
    pied ambre « Manuel », témoin `manche` vrai. Consigne : boîtier, avance = y, droite = x ; faders,
    avance = la moyenne, droite = la demi-différence gauche − droite ; × vitesse manuelle × plafond,
-   PUIS bornée au plafond (z positif = vers la gauche, REP 103). **Sept causes de désarmement** :
+   PUIS bornée au plafond (z positif = vers la gauche, REP 103). **Huit causes de désarmement** :
    « Lâcher », STOP (désarmement EN PREMIER), onglet quitté, 10 s au centre, rendu vieux de plus de
-   1 s (écran figé), manche muet depuis 200 ms, arrêt du nœud. Chacune : **cinq Twist nuls, puis plus
+   1 s (écran figé), manche muet depuis 200 ms, **liaison perdue** (L4d-1a ; dite après « écran figé » et
+   « manche muet », avant « 10 s au centre »), arrêt du nœud. Chacune : **cinq Twist nuls, puis plus
    rien** (le deadman de 400 ms du robot couvre la suite), et `jeu/console` stop (Didier reste à l'arrêt
    jusqu'à GO ; le STOP envoie le sien). Le Twist part AVANT le rendu : un rendu qui bloque ne retient
    aucune consigne. **Sans homme-mort** (décision 22, limite assumée) : un manche coincé une fois armé
-   n'est arrêté que par STOP ou un changement d'onglet ; la télécommande qui tombe et la radio perdue,
-   par le deadman et le délai du mux. **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
+   n'est arrêté que par STOP ou un changement d'onglet ; la télécommande qui tombe, par le deadman et le
+   délai du mux ; la radio perdue, par le deadman du robot (400 ms) PUIS la 8e cause : la télécommande
+   désarme au plus tard 1,05 s après le dernier battement reçu, et **rien ne réarme seul** au retour du
+   lien (David ramène le manche au centre et touche « Armer »). **Limites assumées** (décision 28) : une
+   coupure de moins d'une seconde arrête Didier à 400 ms puis le laisse repartir au retour, manche
+   encore en main ; un lien coupé dans un seul sens (la télécommande entend le robot, pas l'inverse)
+   arrête Didier par le deadman, mais la télécommande reste armée ; `cmd_vel_remote` est fiable,
+   profondeur 10 : au retour d'un lien, jusqu'à dix Twist en attente partent d'un coup (après un
+   désarmement, les cinq derniers sont les zéros). **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
    STOP ou un désarmement, armer et GO sont refusés (« arrêté à l'instant ») — un second contact sur
    Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO ; le bouton Armer est dans la colonne
    de gauche, jamais sous Lâcher. Armer ne se fait que depuis l'écran. Une position illisible du manche
    (None, booléen, texte) ne compte pas : il devient muet. Toutes ces durées se mesurent à l'horloge
    MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.
 11. **Luminosité du visage** (Réglages, T8) : à chaque appui, `robot_lights` `{"brightness": % × 0,3}`
-   (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée liaison perdue. Le robot démarre
+   (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre 60 % tant qu'on n'a pas appuyé.
 12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
    L4d-1, boîtier L4d-2).
@@ -131,7 +147,7 @@ au pied de l'écran :
 (les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC19, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, arrêt du service en TC19) fait de même. Sans ROS :
+(`machines/sim/validate-telecommande.sh`, TC1-TC22, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, arrêt du service en TC22) fait de même. Sans ROS :
 `python3 test/vues.py` regénère les dix images de référence (à relire à l'œil).
 
 ## Tester
@@ -148,6 +164,9 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
 ## Déployer
 
-Pas encore : le déploiement est le lot L4d (`machines/telecommande/` devient l'entrée du gabarit, Pi `c`,
-écran, boîtier). L'ancienne télécommande (`legacy/dadou_control_ros/`) reste installée jusqu'au premier
-roulage au sol de la neuve.
+Pas encore : le déploiement est le lot L4d-1b (`machines/telecommande/` devient l'entrée du gabarit, Pi `c`,
+écran, faders, gant). L'ancienne télécommande (`legacy/dadou_control_ros/`) reste le repli du fil, des
+animations et du visage, **plus de la conduite** depuis L4d-1a (wheels_bridge ignore ses `wheels`) ; elle
+est supprimée à la fin de L4d-1b (David, 30/11, T17). Sur un Pi, le `ros2 launch` est le PID 1 du
+conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par
+`verifier_appareil`, T3) : tué, il emporte le nœud, jamais d'orphelin armé.

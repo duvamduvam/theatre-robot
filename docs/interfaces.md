@@ -28,7 +28,7 @@ Invalid payloads are rejected with an explicit ERROR log naming the topic
 | `relay` | `relays_node` | relay keys | Accessory relays. |
 | `system` | `system_node` | system commands | Shutdown/restart/status. |
 | `neck`, `left_eye`, `right_eye`, `left_arm`, `right_arm` | one `servo_node` each | `50`, `"up"`, `{"mode": "random", ...}`, `"stop"` | Servo targets (0-99), reached through a linear ramp; random mode self-paces. |
-| `wheels` | `wheels_bridge` (didier_drive) | `[0.5, 0.5]` pairs in [-1, 1] | Legacy wheels input, converted to Twist (see drive chain). |
+| `wheels` | `wheels_bridge` (didier_drive) | `[0.5, 0.5]` pairs in [-1, 1] | Legacy wheels input, converted to Twist (see drive chain) — ANIMATION messages only (`anim` true) since L4d-1a; any other `wheels` is ignored and logged (the old remote no longer drives). |
 | `gaze` | `gaze_follower_node` | `"on"` / `"off"` | Enables the neck person-following (OFF by default, launched manually). |
 | `look` | `gaze_follower_node` | `{"angle_deg": 30, "hold_ms": 4000}`, compat `{"dir": "gauche"\|"droite"\|"devant"}` | « Regarder » gesture (lot M2, [`spec-aller-voir.md`](spec-aller-voir.md) §7.1), published by `chat_node`. `angle_deg` + = LEFT ; scaled on the neck's tracking course (gain × 180/99 °, ±36.4° at gain 20), beyond it SATURATED and logged ; `dir` = full course / centre. `hold_ms` bounded 1000-8000 (default 4000), counted from arrival ; persons ignored while held, then slow return to centre, interrupted by the first detection when `gaze` is on. Works with `gaze` on or off ; an explicit `gaze` off cuts it. At most 3 consecutive re-arms without returning to tracking, beyond that the hold is cut and `look` ignored 4 s. Malformed payloads are refused and logged, never fatal. Ignored while an animation has the hand (`animation_state`), cut when a sequence starts. Neck + eyes (robot), `/neck/position` (sim). Volatile. Never wheels. |
 | `chat_text` | `chat_node` (vision Pi) | `"bonjour Didier"` | Text « heard » WITHOUT mic nor STT (régie keyboard, web `/scene`) : served at the next turn, interrupts a listening in progress. Prod-generic (2026-10-14). |
@@ -128,16 +128,21 @@ Since lot A0-4 (20/11, `docs/spec-A0-corps-sur.md` §3) the three AUTONOMOUS inp
 `twist_mux`, which subscribes to their filtered `_sur` outputs. The remote does not.
 
 ```
-wheels (StringTime) -> wheels_bridge -> cmd_vel_anim ──┐
+wheels (StringTime, anim only) -> wheels_bridge -> cmd_vel_anim ──┐
 suivi, route (person_follower, route_driver) -> cmd_vel_follow ─┼─> corps_sur -> cmd_vel_anim_sur (10)
 cmd_vel_web (web_bridge_node, SIM-ONLY) ───────────────┘            cmd_vel_follow_sur (20)
                  scan, e_stop, superviseur/battement,               cmd_vel_web_sur (50) ─┐
                  corps_sur/rearmer -> corps_sur -> corps_sur/etat (latched), diagnostics   │
-cmd_vel_remote (teleop/controller, NOT filtered) ─────────────────────────── (100) ─────┤ twist_mux
+cmd_vel_remote (telecommande_core ONLY, NOT filtered) ────────────────────── (100) ─────┤ twist_mux
                                                                          e_stop lock 255 ┘
         -> cmd_vel_mux -> twist_deadman (zeros at 20 Hz after 400 ms silence)
         -> cmd_vel -> wheels_node (local 400 ms deadman, hard stop on zero twist)
+           twist_deadman -> roues/battement (std_msgs/Empty, 5 Hz on the steady clock, best effort 1)
+                            -> telecommande (its liaison: stale after 1.0 s, L4d-1a)
 ```
+
+`cmd_vel_remote` has ONE writer since L4d-1a (D24): the new remote (`telecommande_core`, ceiling
+0.25 m/s); graved by `test_wheels_bridge_node.py` (packages scan) and smoke check TC21 (graph).
 
 | Topic (relative) | Type | Dir. (corps_sur) | QoS | Note |
 |---|---|---|---|---|

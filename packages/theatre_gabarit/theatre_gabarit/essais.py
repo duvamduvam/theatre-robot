@@ -15,8 +15,10 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
    (theatre_contrats.appareils.nom_reserve : espace de topics existant, préfixe de mouvement) ;
 4. l'appareil n'est pas au registre (theatre_contrats.appareils.REGISTRE) ;
 5. machines/<m>/machine.yml manque, ou n'a pas packages, launch_cmd, noeuds_attendus,
-   sentinelle_build ; le compose ARM (docker/arm/docker-compose-arm.yml) manque ou n'a pas
-   `stop_signal: SIGINT` ;
+   sentinelle_build ; le compose ARM (docker/arm/docker-compose-arm.yml) manque, n'a pas
+   `stop_signal: SIGINT`, ou a un `pid:` ; la dernière commande du script d'entrée
+   (scripts/launch-ros-in-docker.sh) n'est pas `exec ros2 launch` (T3, spec L4 décision 31 : sur un
+   Pi, le launch est le PID 1 du conteneur ; tué, il emporte tout, aucun nœud orphelin armé) ;
 6. le package n'est pas dans la matrice de .github/workflows/tests.yml ;
 7. le service <m> manque dans machines/sim/docker-compose.yml, ou n'a pas `stop_signal: SIGINT`
    (`ros2 launch` en PID 1 ignore SIGTERM : docker stop tuerait à 10 s, pilotes jamais au repos) ;
@@ -52,6 +54,8 @@ HORS_PREFIXE = ("diagnostics",)
 MODULES = ("noeud", "pilotes", "lancement", "essais")
 SIGNAL_ARRET = "SIGINT"
 COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
+ENTREE = "scripts/launch-ros-in-docker.sh"
+LANCEMENT_PID_1 = "exec ros2 launch "
 SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
 # Marque d'une ligne de LISTES_A_ETENDRE qui ne parle que des ORDRES de l'appareil (STOP, whitelist
@@ -219,6 +223,14 @@ def _machine(fichier: pathlib.Path) -> list[str]:
     elif not any(isinstance(s, dict) and s.get("stop_signal") == SIGNAL_ARRET for s in services.values()):
         gestes.append(f"G8 machine : {COMPOSE_ARM} sans « stop_signal: {SIGNAL_ARRET} » "
                       "(ros2 launch en PID 1 ignore SIGTERM)")
+    if isinstance(services, dict) and any(isinstance(s, dict) and "pid" in s for s in services.values()):
+        gestes.append(f"G8 machine : {COMPOSE_ARM} avec « pid: » (le launch doit être le PID 1 du "
+                      "conteneur : sa mort emporte tout, T3)")
+    commandes = [l.strip() for l in (_lire(fichier.parent / ENTREE) or "").splitlines()
+                 if l.strip() and not l.strip().startswith("#")]
+    if not commandes or not commandes[-1].startswith(LANCEMENT_PID_1):
+        gestes.append(f"G8 machine : la dernière commande de {ENTREE} n'est pas « {LANCEMENT_PID_1.strip()} » "
+                      "(le launch doit être le PID 1 du conteneur, T3)")
     return gestes
 
 
