@@ -1361,15 +1361,13 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 - **Pages hors du dépôt** : un essai, ou toute fumée quand le dépôt (`FUMEE_DEPOT`, le checkout de
   David par défaut) n'est pas sur la branche `main`, écrit sous `~/tmp/didier/fumee-essais/`, jamais
   dans son `docs/fumee` (28/11 : des pages y étaient tombées sur `etude-visage`). **T12 (30/11)** :
-  un checkout en **HEAD détaché** (c'est ce que laisse `dodo`, `git checkout --detach origin/main`)
-  n'est pas « sur la branche `main` » : la fumée de nuit du 30/11 (sha de `origin/main`, branche
-  `main`, `essai` faux : ce n'était PAS un essai) a été écrite sous `fumee-essais/` et non commitée.
-  C'est la règle voulue (un commit sur HEAD détaché ne serait atteint par aucune branche) ; le
-  programme la dit désormais exactement, en note de la page et au journal (« le checkout … n'est pas
-  sur la branche main (HEAD détaché) »), au lieu d'un « essai, … ou checkout hors main » pour toutes
-  les causes. Pour que la page de `dodo` soit commitée, `dodo` doit se mettre sur la branche (par
-  exemple `git checkout -q main && git merge -q --ff-only origin/main` à la place du `--detach`) ;
-  `~/.bashrc` est à David, il n'a pas été touché.
+  la page de la fumée de nuit du 30/11 (sha de `origin/main`, `essai` faux : ce n'était PAS un essai)
+  est tombée sous `fumee-essais/`, non commitée, parce que `FUMEE_DEPOT` (le dépôt où la page se
+  commite) vaut par défaut le checkout de David, qui est sur sa branche de travail et non sur `main`.
+  Le checkout où tourne la fumée (`dodo` : `~/dev-local/theatre-robot-fumee-main`) n'y est pour rien.
+  Le programme dit désormais la branche lue (« le checkout … n'est pas sur la branche main (<branche>) »)
+  au lieu d'un « essai, … ou checkout hors main » pour toutes les causes. Où doit vivre la page de
+  nuit (dépôt local, GitHub) reste à trancher (ticket T12).
 - **`--famille logique`** (F2, 28/11) : les épreuves `famille = "logique"` du plan, précédées de
   `image` et `demarrage` seuls ; la sonde rtf n'est **ni jouée ni exigée** (`rtf` absent du
   résultat, note sur la page). Toute autre fumée garde la porte rtf intacte. Le plan refuse une
@@ -1507,7 +1505,7 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
   `~/.bashrc`, 29/11), ou l'écrit à l'agent, qui la lance détachée (`systemd-run --user`) : c'est le
   **seul** cas où un agent éteint le poste, et seulement sur demande écrite de David (règle du 29/11,
   `CLAUDE.md` ; le 07/11 à 21:07, un essai « à blanc » avait éteint le PC). Ce que fait `dodo` :
-  `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q --detach origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
+  `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q main && git reset -q --hard origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
   (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est écrite avant, mais **pas
   commitée** tant que le checkout est détaché, T12 ci-dessus). Depuis T11 (30/11), une bloquante rouge
   est rejouée puis, `--tout` oblige, la suite est jouée « non probante » : une nuit rouge couvre

@@ -197,8 +197,9 @@ def main(argv=None, sy=None) -> int:
                 "programme": "fumee F1", "famille": o.famille, "hors_ligne": hors_ligne, "reprise_de": reprise and reprise["id"]}
         sortie = _sortie(sy, depot, meta["essai"])
         dans_depot = sortie == depot / "docs" / "fumee"
-        # T12 (30/11) : le message disait « essai … ou checkout hors main » pour toutes les causes ; un
-        # `dodo` (checkout --detach origin/main) rend HEAD détaché, donc « pas sur la branche main ».
+        # T12 (30/11) : le message disait « essai … ou checkout hors main » pour toutes les causes. La vraie
+        # cause, la nuit du 30/11 : FUMEE_DEPOT vaut par défaut le checkout de David, qui est sur sa branche
+        # de travail (pas main) — le checkout où la fumée TOURNE n'y est pour rien. On dit la branche lue.
         pourquoi = ("essai" if meta["essai"] else "FUMEE_SORTIE" if env.get("FUMEE_SORTIE") else
                     "le checkout {} n'est pas sur la branche main ({})".format(depot, _branche_du_depot(sy, depot)))
         if not dans_depot and not meta["essai"] and not env.get("FUMEE_SORTIE"):
@@ -237,7 +238,7 @@ def main(argv=None, sy=None) -> int:
 
 
 def _branche_du_depot(sy, depot: Path) -> str:
-    """La branche du checkout, « HEAD » s'il est détaché (cas de `dodo`)."""
+    """La branche du checkout FUMEE_DEPOT, « HEAD détaché » s'il l'est."""
     branche = sy.sortie(["git", "-C", str(depot), "rev-parse", "--abbrev-ref", "HEAD"])[1].strip()
     return "HEAD détaché" if branche == "HEAD" else branche
 
