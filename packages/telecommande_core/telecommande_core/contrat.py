@@ -31,7 +31,9 @@ DESIGNATE = topics.DESIGNATE        # « on » = c'est moi, « off » = regard l
 BATTEMENT = topics.SUPERVISEUR_BATTEMENT
 CMD_VEL_REMOTE = topics.CMD_VEL_REMOTE
 TICKET = topics.TICKET              # « Noter un problème » : un texte, écrit par le pont web (L4c)
-PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, DESIGNATE, BATTEMENT, CMD_VEL_REMOTE, TICKET)
+ROBOT_LIGHTS = topics.ROBOT_LIGHTS  # {"brightness": 0..0,3} : luminosité du ruban (visage et corps), T8
+PUBLIES = (AUDIO, ANIMATION, JEU_CONSOLE, REHEARSAL_CMD, DESIGNATE, BATTEMENT, CMD_VEL_REMOTE, TICKET,
+           ROBOT_LIGHTS)
 # Lus chez le robot (décisions 8, 9 et 11) : tous des StringTime LATCHÉS.
 CORPS_ETAT = topics.CORPS_ETAT
 REHEARSAL_STATE = topics.REHEARSAL_STATE
@@ -52,4 +54,5 @@ QOS = {ETAT: (True, 1, True), SIM_TOUCHER: (True, 10, False), SIM_MANCHE: (True,
        SIM_FIGER: (True, 10, False), DIAGNOSTICS: (True, 10, False),
        AUDIO: (True, 10, False), ANIMATION: (True, 10, False), JEU_CONSOLE: (True, 10, False),
        REHEARSAL_CMD: (True, 10, False), DESIGNATE: (True, 10, False), BATTEMENT: (False, 1, False),
-       CMD_VEL_REMOTE: (True, 10, False), TICKET: (True, 10, False), **{t: (True, 1, True) for t in LUS}}
+       CMD_VEL_REMOTE: (True, 10, False), TICKET: (True, 10, False), ROBOT_LIGHTS: (True, 10, False),
+       **{t: (True, 1, True) for t in LUS}}

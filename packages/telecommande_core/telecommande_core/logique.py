@@ -33,8 +33,8 @@ de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarme
 refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
 L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
-Ce que L4b ne fait PAS : le BUG (« L4c »), la luminosité du visage n'est pas publiée (aucun
-contrat), l'impro est gelée (STOP IMPRO sans effet).
+L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part sur `robot_lights`
+{"brightness"} (le contrat existant, global au ruban). L'impro reste gelée (STOP IMPRO sans effet).
 """
 import json
 import math
@@ -50,6 +50,9 @@ PRESENCE_MS = 500           # jeu/console {"presence": true} : 2 Hz
 CIBLES_MAX = 5              # ce qui tient à l'écran avec « Retour »
 PAS_REGLAGE = 20            # vitesse et luminosité : 20, 40 … 100 %, puis retour à 20
 REGLAGE_DEFAUT = 60
+# T8 (L4c) : 100 % = 0,3, le haut de la réglette de l'ancienne télécommande (0,05 à 0,3) ; le ruban du
+# robot (visage ET corps, un seul ruban) démarre à 0,05 (robot_config BRIGHTNESS), non republié.
+LUMINOSITE_MAX = 0.3
 # Chemin roues (spec L4 décision 19) : valeurs de la spec, gravées par test_logique.py.
 MANCHE_MUET_MS = 200        # aucune position du manche depuis 200 ms : muet
 RENDU_BLOQUE_MS = 1000      # aucun rendu depuis 1 s : écran figé (reglages.RENDU_MS_MAX laisse la marge)
@@ -395,7 +398,10 @@ class Telecommande:
         elif i == 1:
             self.vitesse = self.vitesse + PAS_REGLAGE if self.vitesse < 100 else PAS_REGLAGE
         elif i == 2:
+            if self._liaison(t_ms) == "perdue":
+                return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
             self.lumiere = self.lumiere + PAS_REGLAGE if self.lumiere < 100 else PAS_REGLAGE
+            self.publier(contrat.ROBOT_LIGHTS, {"brightness": round(self.lumiere * LUMINOSITE_MAX / 100, 2)})
         else:
             return self._refuser("reglage_inconnu", i, t_ms)
         return self._accepter()

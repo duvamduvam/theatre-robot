@@ -370,6 +370,21 @@ def test_onglets_et_reglages():
     assert tc.lumiere == 80 and tc.vitesse == 60
 
 
+def test_la_luminosite_part_sur_robot_lights_et_rien_liaison_perdue():
+    """T8 (L4c) : le contrat existant `robot_lights` {"brightness"} ; 100 % = 0,3 (ancienne réglette)."""
+    tc, sorties, _ = faire()
+    tc.action("onglet", "ecran", "reglages", 1500)
+    for _ in range(5):
+        tc.action("choisir", "ecran", 2, 1500)
+    assert sorties == [("robot_lights", {"brightness": 0.24}, 0), ("robot_lights", {"brightness": 0.3}, 0),
+                       ("robot_lights", {"brightness": 0.06}, 0), ("robot_lights", {"brightness": 0.12}, 0),
+                       ("robot_lights", {"brightness": 0.18}, 0)]
+    assert tc.action("choisir", "ecran", 2, 4001) == "pas parti : liaison perdue"
+    assert tc.lumiere == 60 and len(sorties) == 5
+    tc.action("choisir", "ecran", 1, 4001)                  # la vitesse est locale : aucun envoi
+    assert len(sorties) == 5
+
+
 def test_changer_de_fil_par_les_reglages():
     tc, _, _ = faire()
     tc.i_fil = 2
