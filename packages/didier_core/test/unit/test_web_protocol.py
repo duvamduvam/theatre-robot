@@ -1217,6 +1217,31 @@ def test_derniere_frame_jpeg_throttle(pont):
     assert flux.admettre(1.1) is True
 
 
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_les_trois_flux_video_sont_servis_depuis_video_py(pont, monkeypatch):
+    """D20 (L4c) : la vidéo sortie dans video.py garde ses trois routes et leurs réponses :
+    pas de frame = 503, flux désactivé = 404, une frame fraîche = MJPEG."""
+    import time
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _creer_noeud(pont, monkeypatch)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            assert (await client.get("/video")).status == 503
+            assert (await client.get("/perception")).status == 404
+            assert (await client.get("/exterior")).status == 404
+            noeud.flux_camera.poser(b"\xff\xd8abc", time.monotonic())
+            rep = await client.get("/video")
+            assert rep.status == 200
+            assert rep.headers["Content-Type"] == "multipart/x-mixed-replace; boundary=frame"
+            debut = await rep.content.read(64)
+            assert debut.startswith(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 5\r\n\r\n")
+            rep.close()
+
+    asyncio.run(scenario())
+
+
 def test_pont_repetition_activee_en_simulation(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
     assert set(noeud.publishers) == _publishers_de_base("43") | TOPICS_REPETITION_GRAVES
