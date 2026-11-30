@@ -123,3 +123,15 @@ def test_lire_abonne_en_latche_et_rend_le_texte_et_l_heure(faux_ros):
     noeud.abonnements[0][2](StringTime(msg="{}", time=0, anim=False))
     noeud.abonnements[1][2](StringTime(msg="[1]", time=0, anim=False))
     assert recus == [("corps", "{}", 4242), ("cat", "[1]", 4242)]
+
+
+def test_ecouter_battement_empty_best_effort_profondeur_1_et_l_heure(faux_ros):
+    """L4d-1a (décision 26) : `roues/battement`, la QoS de son éditeur (twist_deadman)."""
+    noeud, recus = Noeud(), []
+    ros.ecouter_battement(noeud, recus.append, lambda: 777)
+    ((type_, topic, rappel, profil),) = noeud.abonnements
+    assert (type_, topic) == (Empty, "roues/battement")
+    assert (profil.depth, profil.reliability) == (1, "best_effort") and not hasattr(profil, "durability")
+    rappel(Empty())
+    assert recus == [777]
+    assert noeud.publieurs == {}                                           # rien ne part (D23)

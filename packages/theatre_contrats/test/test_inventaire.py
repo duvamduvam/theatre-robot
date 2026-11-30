@@ -58,6 +58,8 @@ TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "S
 TOPICS_SEANCE = {"REHEARSAL_CMD": "rehearsal/cmd", "REHEARSAL_STATE": "rehearsal/state"}
 # Lot L4a : écrits par la télécommande aux lots L4b (roues) et L4c (ticket).
 TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
+# Lot L4d-1a : le signal de vie de la chaîne roues (twist_deadman), lu par la télécommande.
+TOPICS_ROUES = {"ROUES_BATTEMENT": "roues/battement"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",
@@ -83,7 +85,7 @@ def test_topics():
     assert _constantes(topics) == {**ORGANES, **TOPICS_HORS_ORGANES, **TOPICS_PERCEPTION, **TOPICS_JEU,
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
-                                         **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_TELECOMMANDE}
+                                         **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_TELECOMMANDE, **TOPICS_ROUES}
 
 
 def test_cles():

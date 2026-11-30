@@ -1,5 +1,5 @@
-"""Le chemin roues (spec L4 décisions 17 à 22 bis, lot L4b) : armement, Twist plafonné, les sept causes
-de désarmement, les faders. Valeurs GRAVÉES (jamais recalculées par la logique), horloge injectée,
+"""Le chemin roues (spec L4 décisions 17 à 22 bis, lot L4b ; décisions 27 et 28, lot L4d-1a) : armement,
+Twist plafonné, les huit causes de désarmement, les faders. Valeurs GRAVÉES (jamais recalculées par la logique), horloge injectée,
 bornes à leur limite ; chaque règle est contrôlée par mutation (rapportée dans la PR).
 
 Au désarmement, la forme attendue est toujours la même : CINQ Twist nuls, puis `jeu/console` stop
@@ -22,12 +22,15 @@ CORPS = json.dumps({"v": 1, "t_ms": 0, "marche": "en_route", "cause": "aucune", 
                     "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []}, "phrase": "ok"})
 
 
-def faire(config=CONFIG, corps_ms=1000):
-    """Robot vivant (corps/etat reçu à `corps_ms` : liaison ok 3 s), séance lancée, onglet Conduire."""
+def faire(config=CONFIG, corps_ms=1000, battement_ms=1000):
+    """Robot vivant : `roues/battement` reçu à `battement_ms` (liaison ok 1 s, puis chaque `tic` en
+    apporte un), corps/etat reçu à `corps_ms` (jeu ok 3 s), séance lancée, onglet Conduire."""
     sorties = []
     pilotes = sim.fabrique(config)
     tc = logique.Telecommande(pilotes, config, lambda t, v, d=0: sorties.append((t, v, d)),
                               heure=lambda t_ms: "20:31")
+    if battement_ms is not None:
+        tc.battement(battement_ms)
     if corps_ms is not None:
         tc.corps(CORPS, corps_ms)
         tc.seance(json.dumps({"seance": "en_cours"}), corps_ms)
@@ -40,8 +43,11 @@ def roues(sorties):
     return [s for s in sorties if s[0] == "cmd_vel_remote" or (s[0] == "jeu/console" and "cmd" in s[1])]
 
 
-def tic(tc, pilotes, t, position=(0.0, 0.0)):
-    """Un tic à `t` ; `position` = ce que le manche rend à ce tic (None : rien, il se tait)."""
+def tic(tc, pilotes, t, position=(0.0, 0.0), battement=True):
+    """Un tic à `t` ; `position` = ce que le manche rend à ce tic (None : rien, il se tait) ;
+    `battement` : le robot a battu juste avant (faux : il se tait)."""
+    if battement:
+        tc.battement(t)
     if position is not None:
         pilotes.manche.injecter(*position)
     tc.tic(t)
@@ -69,19 +75,41 @@ def test_armer_puis_un_twist_nul_a_chaque_tic_au_centre():
 
 
 def test_armer_refuse_liaison_perdue_et_rien_ne_part():
+    tc, sorties, pilotes = faire()                               # battement reçu à 1000
+    tic(tc, pilotes, 2000, battement=False)
+    assert tc.action("armer", "ecran", None, 2000) == ""         # 1,000 s : encore ok
+    tc.action("lacher", "ecran", None, 2000)
     tc, sorties, pilotes = faire()
-    tic(tc, pilotes, 4001)                                       # corps/etat reçu à 1000 : perdu à 4001
-    assert tc.action("armer", "ecran", None, 4001) == "refusé : liaison perdue"
+    tic(tc, pilotes, 2001, battement=False)                      # 1,001 s : perdue
+    assert tc.action("armer", "ecran", None, 2001) == "refusé : liaison perdue"
     assert tc._refus["code"] == "liaison_perdue" and tc._arme is False
-    tic(tc, pilotes, 4050)
+    tic(tc, pilotes, 2050, battement=False)
+    assert roues(sorties) == []
+
+
+def test_armer_refuse_liaison_absente():
+    """Décision 27 (T2) : jamais aucun battement — un robot sans L4d-1a, ou pas de robot — refuse comme
+    une liaison perdue, même avec `corps/etat` frais."""
+    tc, sorties, pilotes = faire(battement_ms=None)
+    tic(tc, pilotes, 1000, battement=False)
+    assert tc.action("armer", "ecran", None, 1000) == "refusé : aucun retour du robot"
+    assert tc._refus["code"] == "liaison_absente" and tc._arme is False
+    tic(tc, pilotes, 1050, (0.0, 1.0), battement=False)
     assert roues(sorties) == []
 
 
 def test_armer_accepte_sans_jeu():
-    """Le vrai robot aujourd'hui (pas de corps/etat) : la conduite y est apportée (spec §10)."""
+    """Le vrai robot depuis L4d-1a : il bat, mais pas de corps/etat (pas de didier_jeu) — la conduite y
+    est apportée (spec §10) : armer ne dépend pas du jeu."""
     tc, _, pilotes = faire(corps_ms=None)
     tic(tc, pilotes, 1000)
     assert tc.action("armer", "ecran", None, 1000) == ""
+
+
+def test_armer_ne_depend_pas_du_jeu_perdu():
+    tc, _, pilotes = faire()                                     # corps/etat à 1000 : jeu perdu à 4001
+    tic(tc, pilotes, 4001)
+    assert tc._jeu(4001) == "perdu" and tc.action("armer", "ecran", None, 4001) == ""
 
 
 def test_armer_refuse_manche_muet_a_200_ms_pres():
@@ -286,6 +314,58 @@ def test_manche_coince_une_fois_arme_seuls_stop_ou_l_onglet_l_arretent():
     assert set(roues(sorties)) == {("cmd_vel_remote", (0.15, 0.0), 0)}
 
 
+# ---------------------------------------------------------------- 8e cause : liaison perdue (décision 28)
+def test_cause_liaison_perdue_a_1000_ms_pres():
+    """Armé, manche poussé, le robot se tait : armé à 1,000 s du dernier battement, désarmé à 1,001 s
+    (les zéros, jeu/console stop, le bandeau), puis plus rien sur cmd_vel_remote."""
+    tc, sorties, pilotes = arme()
+    for t in range(1050, 2100, 50):                             # dernier battement à 1050 ; rendus, manche
+        tic(tc, pilotes, t, (0.0, 1.0), battement=(t == 1050))
+    assert tc._arme and roues(sorties) == [("cmd_vel_remote", (0.15, 0.0), 0)] * 21   # 2050 : 1,000 s
+    sorties.clear()
+    tic(tc, pilotes, 2051, (0.0, 1.0), battement=False)         # 1,001 s : désarmé
+    assert roues(sorties) == DESARME and tc._arme is False
+    assert tc.vue(2051)["flash"] == "manche désarmé : liaison perdue"
+    assert tc.etat(2051)[0] == [{"nom": "liaison", "type": "temoin", "valeur": False, "sante": "ok"},
+                                {"nom": "manche", "type": "temoin", "valeur": False, "sante": "ok"}]
+    for t in range(2100, 4000, 50):
+        tic(tc, pilotes, t, (0.0, 1.0), battement=False)
+    assert roues(sorties) == DESARME
+
+
+def test_le_lien_revient_rien_ne_rearme_seul():
+    """Le lien revient, manche toujours poussé : aucun Twist non nul ; David ramène au centre et arme."""
+    tc, sorties, pilotes = arme()
+    tic(tc, pilotes, 1050, (0.0, 1.0))
+    tic(tc, pilotes, 2100, (0.0, 1.0), battement=False)         # désarmé : liaison perdue
+    assert tc.action("armer", "ecran", None, 2100) == "refusé : arrêté à l'instant, retouche dans 1 s"
+    tic(tc, pilotes, 2500, (0.0, 1.0), battement=False)
+    assert tc.action("armer", "ecran", None, 3200) == "refusé : liaison perdue"
+    sorties.clear()
+    for t in range(3200, 6200, 50):                             # le lien revient, manche poussé
+        tic(tc, pilotes, t, (0.0, 1.0))
+    assert tc._arme is False and roues(sorties) == []
+    assert tc.etat(6150)[0][0]["valeur"] is True                # témoin `liaison` revenu
+    assert tc.action("armer", "ecran", None, 6150) == "refusé : manche pas au centre"
+    tic(tc, pilotes, 6200)                                      # au centre : armer à la main
+    assert tc.action("armer", "ecran", None, 6200) == ""
+    tic(tc, pilotes, 6250, (0.0, 1.0))
+    assert roues(sorties)[-1] == ("cmd_vel_remote", (0.15, 0.0), 0)
+
+
+def test_ordre_des_causes_fige_puis_muet_puis_liaison():
+    """La cause la plus proche est dite la première : écran figé, puis manche muet, puis liaison perdue
+    (« 10 s au centre » vient après : la liaison tombe à 1 s, bien avant)."""
+    tc, _, pilotes = arme()                                     # rendu, manche, battement à 1000
+    tic(tc, pilotes, 2001, None, battement=False)               # figé, muet ET liaison perdue
+    assert tc.vue(2001)["flash"] == "manche désarmé : écran figé"
+    tc, _, pilotes = arme()
+    for t in range(1050, 2050, 50):                             # rendus frais ; manche tu après 1800
+        tic(tc, pilotes, t, None if t > 1800 else (0.0, 0.0), battement=(t == 1050))
+    tc.tic(2051)                                                # muet (251 ms) ET liaison perdue (1 001 ms)
+    assert tc.vue(2051)["flash"] == "manche désarmé : manche muet"
+
+
 # ---------------------------------------------------------------- les faders (décision 22 bis)
 @pytest.mark.parametrize("position, twist", [
     ((1.0, 1.0), (0.25, 0.0)),                # les deux en avant : tout droit, au plafond
@@ -421,6 +501,7 @@ def test_apres_stop_go_est_refuse_999_ms_et_permis_a_1000():
     tc, sorties, pilotes = faire()
     tc.action("stop", "ecran", None, 1500)
     sorties.clear()
+    tc.battement(2400)                                          # le robot bat toujours
     assert tc.action("go", "ecran", None, 2499) == "refusé : arrêté à l'instant, retouche dans 1 s"
     assert sorties == []
     assert tc.action("go", "ecran", None, 2500) == ""

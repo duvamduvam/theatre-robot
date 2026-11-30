@@ -10,7 +10,6 @@ est dans `packages/`, le contenu du robot dans `data/`, Ansible dans `deploy/`.
 | `sono/` | sono du spectacle, Pi 4 de l'atelier (hôte `s`, adresse à poser dans `deploy/hosts`) | appareil du gabarit (L3b, 28/11) ; déploiement : `docs/operations.md` § « Déployer la sono » |
 | `sim/` | le PC de David (pas un hôte Ansible) | sim multi-conteneurs depuis L2b (`docker-compose.yml` : `monde`, `robot`, `vision`, `telecommande` neuve depuis L4a-2, `sono`, mêmes Dockerfiles que les Pi), surcouche banc vision, épreuves, fumée et sa minuterie |
 | `telecommande/` | console de pilotage (Pi `c`) | `machine.yml` = celui de l'ANCIENNE télécommande (`legacy/dadou_control_ros/`, que le Pi garde jusqu'au premier roulage au sol de la neuve) ; depuis L4a-2 (29/11) la machine NEUVE y est écrite pour la sim : `docker/` (Dockerfile + compose ARM, non utilisé avant L4d), `scripts/`, `packages-docker.txt`, `requirements.txt`, `telecommande.yaml`, `rpi/` — `machine.yml` la déclarera en L4d |
-| `gant-gauche/`, `gant-droit/` | gants | `machine.yml` seul : le code et la conf sont encore dans `legacy/dadou_control_ros/` (lot L4) |
 | `lights/` | — | pas encore d'hôte : à créer avec `nouvel_appareil.py` (gabarit d'appareil, L3a) |
 
 ## La convention `machine.yml`

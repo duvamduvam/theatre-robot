@@ -11,6 +11,8 @@ twist_mux:
     # construction : corps sûr mort, figé ou pas lancé -> plus rien sur les `_sur`, le mux se
     # tait, le deadman met zéro en 400 ms. La télécommande (remote) n'y passe PAS (prio 100,
     # David garde la main même contre un obstacle). Priorités, délais et verrou inchangés.
+    # Lot L4d-1a (D24) : l'entrée `remote` n'a qu'UN écrivain, la télécommande neuve
+    # (telecommande_core, plafond 0,25 m/s) ; wheels_bridge n'y publie plus.
     topics:
       remote:
         topic: cmd_vel_remote

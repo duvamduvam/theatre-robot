@@ -27,6 +27,7 @@ class Contexte:
         # rtf ne s'applique pas. Toute autre fumée garde la sonde avant la 1re épreuve de chaque sim.
         self.rtf_exige = rtf_exige
         self.notes, self.coeurs, self._sims, self._maintenu = [], sy.env.get("FUMEE_COEURS", "8-15"), [], None
+        self.essais = {}          # épreuve -> nombre d'essais : un dossier de captures par essai
         self.sim = Sim(self)
         self.profil = None   # banc.ProfilEnergie, posé par main() ; sondé à chaque pause
 
@@ -90,7 +91,12 @@ def verdict_script(texte, rc, ep, gardien=None) -> dict:
 
 def executer_script(f, ep) -> dict:
     """Le script dans monde, gardiens interrogés toutes les 5 s ; chaud = l'épreuve est tuée."""
-    journal, cap = f.tmp / (ep.id + ".log"), "/home/ros2_ws/log/captures/fumee-{}-{}".format(f.id, ep.id)
+    # 30/11 : un rejeu écrivait ses mesures dans le dossier de captures du passage avorté, et les
+    # comptait toutes (chantiers : 21 consignes pour 11 lubies). Un dossier par ESSAI, jamais par épreuve.
+    f.essais[ep.id] = n = f.essais.get(ep.id, 0) + 1
+    ident = ep.id if n == 1 else "{}-essai{}".format(ep.id, n)
+    journal = f.tmp / (ep.id + ".log")
+    cap = "/home/ros2_ws/log/captures/fumee-{}-{}".format(f.id, ident)
     proc = f.sy.lancer(["timeout", "-k", "15", str(ep.delai_s + 60), "docker", "exec", "-e", "CAPTURE_DIR=" + cap,
                         "didier-sim-monde", "timeout", "-k", "10", str(ep.delai_s), "bash",
                         "/home/ros2_ws/" + ep.script], journal)
@@ -105,7 +111,7 @@ def executer_script(f, ep) -> dict:
     finally:
         if proc.poll() is None:
             f.sy.tuer(proc)
-    f.sim.copier_captures(ep.id, cap)
+    f.sim.copier_captures(ident, cap)
     return verdict_script(journal.read_text(encoding="utf-8", errors="replace"), proc.poll(), ep, gardien)
 
 

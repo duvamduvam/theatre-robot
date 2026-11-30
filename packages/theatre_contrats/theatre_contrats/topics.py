@@ -183,5 +183,13 @@ TELECOMMANDE_SIM_FIGER = 'telecommande/sim/figer'
 # texte, que le pont écrit par didier_web/tickets.py avec l'origine `telecommande`. Écrit au lot L4c.
 TICKET = 'ticket'
 # geometry_msgs/Twist, télécommande -> twist_mux (priorité 100, délai 0,5 s ; PAS de corps sûr ni de
-# filtre) : le chemin roues, lot L4b. Chaîne gravée avec didier_drive/config/twist_mux.yaml.
+# filtre) : le chemin roues, lot L4b. Chaîne gravée avec didier_drive/config/twist_mux.yaml. Un SEUL
+# écrivain depuis L4d-1a (D24) : la télécommande ; wheels_bridge n'y publie plus.
 CMD_VEL_REMOTE = 'cmd_vel_remote'
+# std_msgs/Empty, best effort profondeur 1, jamais latché : le signal de vie de la chaîne roues (lot
+# L4d-1a, spec L4 décision 26), publié par twist_deadman (didier_drive) toutes les 200 ms (5 Hz) sur
+# l'horloge MONOTONE, nourri ou non. Lu par la télécommande : sa liaison (périmée à 1,0 s,
+# telecommande_core.logique.LIAISON_PERIMEE_MS ; mêmes chiffres que `superviseur/battement`).
+# didier_drive ne dépend pas de theatre_contrats : le nom y est écrit en littéral, égalité gravée par
+# didier_core/test/unit/test_twist_deadman_node.py.
+ROUES_BATTEMENT = 'roues/battement'

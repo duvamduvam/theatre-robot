@@ -36,6 +36,8 @@ FICHIERS_COMPLETS = {
     "packages/sono_core/test/test_gabarit.py": "from theatre_gabarit.essais import verifier_appareil\n",
     "machines/sono/machine.yml": "packages: [a]\nlaunch_cmd: x\nnoeuds_attendus: [/didier/sono]\nsentinelle_build: s\n",
     "machines/sono/docker/arm/docker-compose-arm.yml": "services:\n  dadou-sono:\n    stop_signal: SIGINT\n",
+    "machines/sono/scripts/launch-ros-in-docker.sh": "#!/bin/bash\nsource /opt/ros/x/setup.sh\n"
+                                                    "exec ros2 launch sono_core sono.launch.py \"$@\"\n# fin\n",
     ".github/workflows/tests.yml": "jobs:\n  unit:\n    strategy:\n      matrix:\n        include:\n"
                                    "          - suite: sono_core\n            dir: packages/sono_core\n",
     "machines/sim/docker-compose.yml": "services:\n  monde:\n    image: m\n    volumes:\n"
@@ -118,6 +120,23 @@ CAS = {
                     "(ros2 launch en PID 1 ignore SIGTERM)"]),
     "arm_absent": ({"machines/sono/docker/arm/docker-compose-arm.yml": None},
                    ["G8 machine : docker/arm/docker-compose-arm.yml absent ou sans service"]),
+    # 5 ter (T3, L4d-1a) : un `pid:` dans le compose ARM ; un script d'entrée qui ne finit pas par
+    # `exec ros2 launch` (sans exec, lancé avant une autre commande, ou absent).
+    "arm_pid": ({"machines/sono/docker/arm/docker-compose-arm.yml":
+                 "services:\n  dadou-sono:\n    stop_signal: SIGINT\n    pid: host\n"},
+                ["G8 machine : docker/arm/docker-compose-arm.yml avec « pid: » (le launch doit être le PID 1 "
+                 "du conteneur : sa mort emporte tout, T3)"]),
+    "entree_sans_exec": ({"machines/sono/scripts/launch-ros-in-docker.sh":
+                          "#!/bin/bash\nros2 launch sono_core sono.launch.py \"$@\"\n"},
+                         ["G8 machine : la dernière commande de scripts/launch-ros-in-docker.sh n'est pas "
+                          "« exec ros2 launch » (le launch doit être le PID 1 du conteneur, T3)"]),
+    "entree_pas_en_dernier": ({"machines/sono/scripts/launch-ros-in-docker.sh":
+                               "#!/bin/bash\nexec ros2 launch sono_core sono.launch.py &\nwait\n"},
+                              ["G8 machine : la dernière commande de scripts/launch-ros-in-docker.sh n'est pas "
+                               "« exec ros2 launch » (le launch doit être le PID 1 du conteneur, T3)"]),
+    "entree_absente": ({"machines/sono/scripts/launch-ros-in-docker.sh": None},
+                       ["G8 machine : la dernière commande de scripts/launch-ros-in-docker.sh n'est pas "
+                        "« exec ros2 launch » (le launch doit être le PID 1 du conteneur, T3)"]),
     # 7 bis. service de sim sans stop_signal
     "sim_signal": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    volumes:\n"
                     "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro\n  robot:\n  vision:\n"

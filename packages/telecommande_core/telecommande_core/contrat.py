@@ -40,17 +40,21 @@ SCENE_OBJETS = topics.SCENE_OBJETS
 CATALOGUE = topics.CATALOGUE
 JEU_INTENTION = topics.JEU_INTENTION
 LUS = (CORPS_ETAT, REHEARSAL_STATE, SCENE_OBJETS, CATALOGUE, JEU_INTENTION)
+# La liaison (L4d-1a, spec L4 décisions 26 et 27) : le signal de vie de la chaîne roues, un
+# std_msgs/Empty à 5 Hz publié par twist_deadman, best effort profondeur 1 des deux côtés.
+ROUES_BATTEMENT = topics.ROUES_BATTEMENT
 
 STRING_TIME = "theatre_interfaces/msg/StringTime"
 TWIST = "geometry_msgs/msg/Twist"
+EMPTY = "std_msgs/msg/Empty"
 TYPES = {ETAT: STRING_TIME, SIM_TOUCHER: STRING_TIME, SIM_MANCHE: STRING_TIME, SIM_FIGER: STRING_TIME,
          DIAGNOSTICS: "diagnostic_msgs/msg/DiagnosticArray",
          **{t: STRING_TIME for t in PUBLIES if t != CMD_VEL_REMOTE},
-         CMD_VEL_REMOTE: TWIST, **{t: STRING_TIME for t in LUS}}
+         CMD_VEL_REMOTE: TWIST, **{t: STRING_TIME for t in LUS}, ROUES_BATTEMENT: EMPTY}
 # (fiable, profondeur, latché) — la forme de theatre_contrats.qos.
 QOS = {ETAT: (True, 1, True), SIM_TOUCHER: (True, 10, False), SIM_MANCHE: (True, 10, False),
        SIM_FIGER: (True, 10, False), DIAGNOSTICS: (True, 10, False),
        AUDIO: (True, 10, False), ANIMATION: (True, 10, False), JEU_CONSOLE: (True, 10, False),
        REHEARSAL_CMD: (True, 10, False), DESIGNATE: (True, 10, False),
        CMD_VEL_REMOTE: (True, 10, False), TICKET: (True, 10, False), ROBOT_LIGHTS: (True, 10, False),
-       **{t: (True, 1, True) for t in LUS}}
+       **{t: (True, 1, True) for t in LUS}, ROUES_BATTEMENT: (False, 1, False)}

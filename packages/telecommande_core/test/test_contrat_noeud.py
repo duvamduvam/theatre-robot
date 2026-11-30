@@ -27,6 +27,7 @@ def test_noms_graves():
     assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "designate",
                                "cmd_vel_remote", "ticket", "robot_lights")
     assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
+    assert contrat.ROUES_BATTEMENT == "roues/battement"               # L4d-1a : la liaison
 
 
 def test_noms_venus_de_theatre_contrats():
@@ -38,6 +39,7 @@ def test_noms_venus_de_theatre_contrats():
         topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.DESIGNATE,
         topics.CMD_VEL_REMOTE, topics.TICKET, topics.ROBOT_LIGHTS)
     assert (contrat.SIM_MANCHE, contrat.SIM_FIGER) == (topics.TELECOMMANDE_SIM_MANCHE, topics.TELECOMMANDE_SIM_FIGER)
+    assert contrat.ROUES_BATTEMENT == topics.ROUES_BATTEMENT
 
 
 def test_types_graves():
@@ -47,7 +49,8 @@ def test_types_graves():
         "telecommande/sim/figer": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
         "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st, "designate": st,
         "cmd_vel_remote": "geometry_msgs/msg/Twist",
-        "ticket": st, "robot_lights": st, "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
+        "ticket": st, "robot_lights": st, "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st,
+        "roues/battement": "std_msgs/msg/Empty"}
 
 
 def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
@@ -58,7 +61,7 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
         "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False), "designate": (True, 10, False),
         "ticket": (True, 10, False),
         "robot_lights": (True, 10, False), "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
-        "catalogue": (True, 1, True), "jeu/intention": (True, 1, True)}
+        "catalogue": (True, 1, True), "jeu/intention": (True, 1, True), "roues/battement": (False, 1, False)}
     noeud = _src(GABARIT / "noeud.py")
     assert "_sur_message, qos.volatile(10))" in noeud            # l'ordre de sim : volatile(10)
     assert 'appareils.REGISTRE[self.appareil]["etat"], qos.latched())' in noeud
@@ -66,7 +69,14 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     ros = _src(PKG / "telecommande_core" / "ros.py")
     assert "qos.volatile(10))" in ros and "qos.latched())" in ros
     assert "create_publisher(Twist, contrat.CMD_VEL_REMOTE, qos.volatile(10))" in ros
-    assert "BEST_EFFORT" not in ros and "Empty" not in ros       # plus de battement (D23)
+    # D23 : aucun éditeur Empty (plus de `superviseur/battement`) ; L4d-1a : UN abonnement Empty best
+    # effort, profondeur 1, à `roues/battement` — la QoS de son éditeur, twist_deadman (didier_drive).
+    assert "create_publisher(Empty" not in ros
+    assert ("ros.create_subscription(Empty, contrat.ROUES_BATTEMENT, lambda msg: rappel(horloge_ms()), "
+            "QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))") in " ".join(ros.split())
+    deadman = _src(MONO / "packages" / "didier_drive" / "didier_drive" / "twist_deadman_node.py")
+    assert 'BATTEMENT_TOPIC = "roues/battement"' in deadman
+    assert "Empty, BATTEMENT_TOPIC, QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))" in deadman
 
 
 def test_aucun_signal_de_presence_d23():
@@ -147,6 +157,7 @@ def test_trois_abonnements_de_sim_et_cinq_lectures_du_robot():
         "ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance, "
         "contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue, "
         "contrat.JEU_INTENTION: regles.intention}, maintenant_ms)"]
+    assert "ros.ecouter_battement(app.ros, regles.battement, maintenant_ms)" in _src(NOEUD)
     assert "use_sim_time" not in _src(NOEUD)
 
 

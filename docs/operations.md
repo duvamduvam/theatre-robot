@@ -79,8 +79,8 @@ nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page sc
   `docker exec didier-sim-monde bash /home/ros2_ws/validate-namespace.sh`
   — tout topic/nœud sous le namespace, twist_mux configuré, bridge relayé.
 - ⚠️ **Vrai robot** : les topics roues ont changé de nom (namespace, pas le
-  code) — **protocole caméra à rejouer** (`validate-cmdvel-protocol.sh`, roues
-  hors sol) AVANT tout usage au sol. Validé en sim seulement au 04/11.
+  code) — **protocole caméra à rejouer** (§ « Protocole caméra de la chaîne roues » ci-dessous, C1 à C4
+  aux faders de la télécommande neuve, roues hors sol) AVANT tout usage au sol. Validé en sim seulement au 04/11.
 
 ## Version déployée et catalogue publié (lot L1c, 04/11)
 - Le robot publie, latchés, `catalogue` (ce qu'il sait jouer : faces, audios,
@@ -565,6 +565,32 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
 - Les anciens `legacy/*/.github/workflows/tests.yml` sont supprimés : GitHub ne lit que la
   racine, ils ne tournaient plus depuis le lot L0 (02/11).
 
+## Protocole caméra de la chaîne roues (spec L4 décision 33, réécrit en L4d-1a le 30/11)
+
+Le verrou L1b : aucun roulage du vrai robot avant ce protocole, 4/4. Il se joue en L4d-1b, avec les
+**faders de la télécommande neuve** : depuis L4d-1a, plus aucun script ni aucun agent ne publie de
+mouvement sur le vrai robot (l'ancien protocole passait par la branche `cmd_vel_remote` de
+`wheels_bridge`, supprimée, D24). `machines/robot/scripts/validate-cmdvel-protocol.sh`, lancé DANS le
+conteneur robot, est le **guide et le lecteur de preuves** : il annonce chaque geste, David le fait,
+le script lit `robot.log` (`cmd left …` = PWM posé, `wheels stopped` = coupure) et les topics, et rend
+le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` (C3 a) et la mort du deadman (C4).
+Précondition (C0) : `roues/battement` vu à 5 Hz.
+
+| | Geste de David (roues hors sol, caméra en face) | Attendu |
+|---|---|---|
+| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
+| **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
+
+**Repli : l'ancienne télécommande** (`legacy/dadou_control_ros/`, Pi `c`, décision 32) : le fil, les
+animations, le visage — **plus la conduite** depuis L4d-1a (ses faders, ses touches, sa réglette de
+vitesse n'ont plus d'effet : le pont ignore les `wheels` hors animation et le dit au journal, une
+fois par seconde au plus ; seul `"stop"` y reste un zéro immédiat, sur `cmd_vel_anim` — c'est l'arrêt
+des roues d'une séquence, envoyé par `animations_node`, décision de David du 30/11). L'arrêt d'une séquence par l'ancienne reste `animation`
+`false`. Elle est supprimée à la fin de L4d-1b (David, 30/11) ; le secours de conduite, ce sont les
+faders de la neuve.
+
 ## Calibration & verification tooling
 - **Face LED patterns** (expressions, publish on `face`): `"calib"` (digits
   123 + E + eye F — fine orientation), `"calib-couleurs"` (one colour per
@@ -577,8 +603,9 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
   `{msg: '{"brightness": 0.15}'}` on `robot_lights` — 0.15 is comfortable to
   read patterns, LED patterns are unreadable on webcams (fixed-focus + PWM
   flicker): read them with human eyes.
-- **Wheels**: camera protocol replay `conf/scripts/validate-cmdvel-protocol.sh`
-  (run inside the robot container, wheels OFF the ground).
+- **Wheels**: camera protocol `conf/scripts/validate-cmdvel-protocol.sh` (run inside the robot
+  container, wheels OFF the ground, David at the faders of the new remote — it publishes no motion;
+  see « Protocole caméra de la chaîne roues » above).
 - Before any face calibration session: **stop `chat_node`** on the vision Pi
   (it overwrites `face` on any ambient noise):
   `ssh pi@192.168.1.151 'sudo docker restart dadou-vision-container'` restores it.
@@ -625,13 +652,19 @@ docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && so
 
 (418, 290 = le bouton GO / STOP du pied ; les zones de chaque écran sont gravées dans
 `packages/telecommande_core/test/test_ecran.py`. Le CLI `ros2` perd parfois un message : réessayer.)
-Sans `didier_jeu` (sim sans régisseur) l'écran dit « aucun retour du robot » et grise les ordres : c'est
-le cas du vrai robot aujourd'hui. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC19)
+La liaison se lit sur `roues/battement` (le deadman du robot, 5 Hz, L4d-1a) : sans lui (robot pas
+lancé, ou déployé sans L4d-1a), l'écran dit « aucun retour du robot » et rien ne part sauf STOP et
+Coupe. Sans `didier_jeu` (sim sans régisseur, vrai robot aujourd'hui) le pied dit aussi « aucun retour du
+robot » et les ordres sont grisés, mais le fil et la conduite marchent. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC22)
 vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : vitesse manuelle à 100 %, armer et pousser —
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
 désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
-`state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), puis EN DERNIER l'arrêt du service
-télécommande, manche armé (TC19 : SIGINT au `ros2 launch`, cinq Twist nuls reçus ; la sim n'a plus de télécommande ensuite) ;
+`state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), la liaison perdue (TC19 : le
+processus `twist_deadman` GELÉ par son pid, la télécommande désarme, et sous le voile « Armer » ne fait rien ; L4d-1a), le lien
+qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), puis EN
+DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
+reçus ; la sim n'a plus de télécommande ensuite) ; pendant le gel de TC19, Gazebo garde la dernière
+consigne et Didier dérive (artefact du banc : sur le robot, le deadman local de `wheels_node` coupe, C4) ;
 elle exige une sim NEUVE du scénario
 `jeu-a1` (le GO lance la séance) : jamais la sim d'une autre épreuve. Seuls le PNG et les topics de sim
 (`telecommande/sim/toucher`, `…/manche`, `…/figer`) sont propres à la sim : tout le reste du nœud est
@@ -642,7 +675,9 @@ celui du Pi.
 La CLI `ros2 topic pub` ne sait pas changer de position sans se relancer, donc sans trou : on conduit
 avec un publieur rclpy qui change la position en continu, comme le fait `validate-telecommande.sh`
 (fonction `tenir`, TC8-TC11), puis onglet Conduire (188, 15) et ARMER (165, 120) au toucher, LÂCHER
-(400, 150) pour finir. Après un STOP ou un désarmement, armer et GO sont refusés 1 s (anti-rebond). À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
+(400, 150) pour finir. Après un STOP ou un désarmement, armer et GO sont refusés 1 s (anti-rebond). Si le
+battement du robot se tait plus d'une seconde, le manche désarme (« liaison perdue ») et ne se réarme
+qu'à la main. À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
 (plafond 0,25 de `machines/telecommande/telecommande.yaml`). Domaine 43 seulement : le pilote `sim`
 est refusé ailleurs.
 

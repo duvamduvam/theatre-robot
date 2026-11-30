@@ -6,9 +6,11 @@
 twist_mux arbitre cmd_vel_remote (télécommande, priorité haute) et les trois
 entrées autonomes filtrées par le CORPS SÛR (corps_sur, lot A0-4 : cmd_vel_web,
 cmd_vel_follow, cmd_vel_anim -> cmd_vel_*_sur) sur cmd_vel_mux ; twist_deadman est
-le dernier filet de sécurité avant cmd_vel (coupe si plus rien n'arrive) ;
-wheels_bridge traduit le topic roues legacy (StringTime) vers
-cmd_vel_remote/cmd_vel_anim.
+le dernier filet de sécurité avant cmd_vel (coupe si plus rien n'arrive) et publie
+le signal de vie de la chaîne, roues/battement (5 Hz, lot L4d-1a), que la
+télécommande lit pour sa liaison ; wheels_bridge traduit les `wheels` d'ANIMATION
+(StringTime) vers cmd_vel_anim. cmd_vel_remote n'a qu'un écrivain, la télécommande
+neuve (L4d-1a, D24 : le pont n'y publie plus).
 
 Corps sûr (spec docs/spec-A0-corps-sur.md §3.1, §5.6) : lancé SANS relance
 automatique (respawn faux : un redémarrage repasserait par DEMARRAGE et effacerait

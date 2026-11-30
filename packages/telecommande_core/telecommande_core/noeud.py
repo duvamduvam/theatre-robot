@@ -21,6 +21,7 @@ def main():
     ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance,
                        contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue,
                        contrat.JEU_INTENTION: regles.intention}, maintenant_ms)
+    ros.ecouter_battement(app.ros, regles.battement, maintenant_ms)
     app.tourner()
 
 

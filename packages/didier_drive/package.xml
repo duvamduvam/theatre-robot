@@ -9,6 +9,8 @@
 
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>
+  <!-- roues/battement (std_msgs/Empty), publié par twist_deadman (lot L4d-1a). -->
+  <depend>std_msgs</depend>
   <depend>theatre_interfaces</depend>
 
   <exec_depend>twist_mux</exec_depend>

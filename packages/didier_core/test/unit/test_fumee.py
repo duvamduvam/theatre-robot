@@ -421,9 +421,10 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-sono.sh (L3b, spec L3 §4) : SO1-SO12, un verdict() chacun, dans l'ordre.
     sono = (SCRIPTS / "validate-sono.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(SO\d+) ', sono, re.M | re.S) == ["SO%d" % n for n in range(1, 13)]
-    # validate-telecommande.sh (L4a-2 + L4b + L4c, spec L4 §4) : TC1-TC19, un verdict() chacun, dans l'ordre.
+    # validate-telecommande.sh (L4a-2 + L4b + L4c + L4d-1a, spec L4 §4 et §12.1) : TC1-TC22, un verdict()
+    # chacun, dans l'ordre (L4d-1a : TC19 liaison perdue, TC20 le lien revient, TC21 un seul écrivain).
     tc = (SCRIPTS / "validate-telecommande.sh").read_text(encoding="utf-8")
-    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 20)]
+    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 23)]
     # validate-objets.sh (O1) : E1a-e, E2a-e, E4a-c, un verdict() chacun (13 ; E2e = la garde de
     # la bouche éprouvée en sim, revue O1 du 19/11).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
