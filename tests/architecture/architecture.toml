@@ -14,7 +14,7 @@ seuil = 1000
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1588
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1502
 "packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
-"packages/didier_web/didier_web/web_bridge_node.py" = 1093   # L4c (30/11) : vidéo sortie dans video.py (D20)
+"packages/didier_web/didier_web/web_bridge_node.py" = 1086   # L4c (30/11) : vidéo sortie dans video.py (D20)
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
 
 # ------------------------------------------------------------------ dépendances entre paquets

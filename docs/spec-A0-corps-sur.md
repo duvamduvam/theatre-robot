@@ -136,7 +136,7 @@ pont web ───────────────────────�
 | `cmd_vel_anim`, `cmd_vel_follow`, `cmd_vel_web` | `geometry_msgs/Twist` | entrée | fiable, profondeur 1 | la dernière consigne seule compte |
 | `cmd_vel_anim_sur`, `cmd_vel_follow_sur`, `cmd_vel_web_sur` | `geometry_msgs/Twist` | sortie | fiable, profondeur 10 | comme la chaîne actuelle |
 | `e_stop` | `std_msgs/Bool` | entrée | fiable, profondeur 10 | le même que le verrou du mux ; source = W1 |
-| `superviseur/battement` | `std_msgs/Empty` | entrée | best effort, profondeur 1 | **contrat posé ici pour A-préalables** : la télécommande le publie à 5 Hz au moins ; tout message vaut « présent » |
+| `superviseur/battement` | `std_msgs/Empty` | entrée | best effort, profondeur 1 | **contrat posé ici pour A-préalables** : ≥ 5 Hz ; tout message vaut « présent ». **Personne ne le publie** : la télécommande l'a fait de L4a-2 à L4c, retiré par la décision de David du 30/11 (D23, [`tickets.md`](tickets.md)) ; `exige: false` partout |
 | `corps_sur/rearmer` | `std_msgs/Empty` | entrée | fiable, profondeur 10 | lève un verrou si sa cause a disparu (§5.6) |
 | `corps_sur/etat` | `theatre_interfaces/StringTime` | sortie | `latched()` de `theatre_contrats.qos` | JSON, publié à chaque changement seulement (§5.7) |
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | sortie | fiable, profondeur 10 | 1 Hz ; règle du 11/11 : la santé du matériel va sur `diagnostics` |

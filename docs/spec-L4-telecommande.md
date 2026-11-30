@@ -1,6 +1,7 @@
 # Spec L4 — télécommande neuve
 
-**Statut : spec FERMÉE le 29/11/2026 (Fable, réponses de David le soir même, §11). Rien de codé.**
+**Statut : spec FERMÉE le 29/11/2026 (Fable, réponses de David le soir même, §11). L4a-1, L4a-2 et L4b
+fusionnés (#85, #88, #90) ; L4c fait le 30/11 (branche `l4c`) ; reste L4d.**
 Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
 L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
 [`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),
@@ -120,8 +121,10 @@ supprimer ; c'est requalifié ici.
     de la page scène (`animation` `false`, `jeu/console` `stop`). La page scène n'est pas modifiée
     (David, 29/11 : le STOP du gant suffit, inutile de toucher le STOP des autres écrans).
 13. **GO** : `rehearsal/cmd` `"start"` si la séance est en `attente`, puis `jeu/console` `go`.
-14. **Battement** : `superviseur/battement` à 5 Hz et `jeu/console` `presence` à 2 Hz, tant que
-    le cœur tourne et que l'écran est rafraîchi.
+14. ~~**Battement** : `superviseur/battement` à 5 Hz et `jeu/console` `presence` à 2 Hz, tant que
+    le cœur tourne et que l'écran est rafraîchi.~~ **Retirée le 30/11 par David (D23)** : « on a
+    enlevé le bouton homme-mort, Didier n'est quand même pas une arme mortelle ». La télécommande
+    n'émet plus aucun signal de présence (voir « Précisé », L4c).
 15. **BUG** : un topic `ticket` (texte), écouté par le pont web, qui écrit le ticket par
     `tickets.py` avec l'origine `telecommande`. Aucun second mécanisme.
 16. **Réglages** : choix du fil, vitesse manuelle (facteur local du Twist), luminosité du visage.
@@ -151,6 +154,15 @@ supprimer ; c'est requalifié ici.
   - **Arrêt du nœud** : le gabarit (`theatre_gabarit/noeud.py`) prend SIGINT/SIGTERM lui-même ; avec le gestionnaire de rclpy, le contexte était fermé avant le repos et les Twist nuls ne pouvaient pas partir (mesuré le 29/11). Dès le premier signal, les suivants sont ignorés jusqu'à la sortie (un second signal interrompait le repos : un zéro sur cinq).
   - **Relecture adverse du 29/11** : anti-rebond de 1 s après un STOP ou un désarmement (armer et GO refusés : un second contact sur Lâcher ou sur le pied tombait sur Armer ou GO), bouton Armer hors de la zone de Lâcher ; armer depuis l'écran seulement ; une position illisible du manche ne compte pas (muet) ; horloge MONOTONE pour tous les délais de la logique (le gabarit ; l'enveloppe d'état garde l'heure murale, et la sono, dont le `debut_ms` est lu par la page scène, garde l'horloge murale).
   - **Épreuve** (§4) : TC8 à 100 % de vitesse manuelle, armer et pousser (exactement le plafond, Didier avance), TC9 lâcher, TC10 rendu bloqué (repère = la demande de blocage ; dernier Twist poussé ≤ 300 ms après, `cmd_vel` nul ≤ 1 s après lui, désarmé ≤ 1,5 s), TC11 manche muet (≤ 350 ms : au pire 300 ms de tics + une période de gigue ; 274 ms mesurés), TC12 GO après la conduite ; STOP, ordre refusé et GO deviennent TC13-TC15 ; TC16, EN DERNIER, l'arrêt du service télécommande manche armé (cinq nuls reçus).
+- **L4c** (précisé le 30/11 en cours de lot, par l'implémenteur ; la spec reste fermée) :
+  - **D20 d'abord** : la vidéo du pont web sort dans `didier_web/video.py` (comportement inchangé), le plafond du cliquet de `web_bridge_node.py` baisse à sa taille ; les ajouts de L4c sont compensés dans le même fichier (abonnements vidéo branchés sur `video.py`, code mort retiré).
+  - **Paire STOP / GO de la page scène** (affichage seul) : jugée par le pont (`didier_web/paire_jeu.py`, la lecture du pied de l'écran de la télécommande sur `corps/etat` et `rehearsal/state`), envoyée dans `state.jeu_paire`, peinte par la page : STOP à anneau blanc = retenu par David (console, voix, route off) jusqu'au GO ; GO vert = séance en cours sans verrou ; aucune = pas de retour du robot ou séance pas lancée. STOP ne pâlit jamais. Le chemin du STOP et le GO ne changent pas ; « séance pas lancée » n'est PAS devenu un état qui lance la séance au GO (question 7 de l'étude UX, pour la page : hors « affichage seul »).
+  - **BUG** (décision 15) : texte « noté depuis la télécommande (écran|gant) : onglet …, fil …, prochaine réplique n » ; refusé liaison perdue, accepté sans jeu ; le pont l'écrit par `tickets.py` (origine `telecommande`, même pare-rafale de 2 s que la page, sous verrou : deux threads) ; un texte illisible, en rafale ou non écrit est dit en ERROR au journal du pont, jamais levé.
+  - **Luminosité du visage** (T8, décision 16) : le contrat EXISTANT `robot_lights` `{"brightness": x}` (aucun contrat neuf) ; 20 … 100 % = 0,06 … 0,3 (le haut de la réglette de l'ancienne télécommande) ; un envoi par appui, refusé liaison perdue. Le ruban est unique : visage ET corps.
+  - **D23, décision de David du 30/11** : plus de `superviseur/battement` ni de `presence` (tic, GO, ordres). Le corps sûr garde son mécanisme superviseur (`exige: false` partout) ; le sélecteur garde le mode `exigeant` (non configuré) et la page scène sa propre présence. CS12a revient à sa forme d'avant #93 (le banc bat lui-même).
+  - **D27** : la forme des fils du catalogue au contrat (`theatre_contrats.fils`) ; une réplique mal formée est ignorée et dite (refus `catalogue_mal_forme`), jamais une exception dans le tic.
+  - **Épreuve** : TC3 = aucun signal de présence ; TC15 et TC17 = la paire de la page (lue dans le `state` du pont par un client en lecture seule) ; TC18 = BUG, un ticket écrit ; l'arrêt du service devient TC19, toujours en dernier.
+  - **Captures de la tuile Appareils** : voir le rapport de la PR (prises sur la sim de la fumée ciblée, ou à faire à la séance de David).
 
 ### Chemin roues (Opus au minimum, relecture adverse Fable avant le terrain)
 
@@ -200,18 +212,18 @@ supprimer ; c'est requalifié ici.
                               │
               ┌───────────────┼──────────────────┐
      rendre() → framebuffer  cmd_vel_remote    jeu/console, audio, animation,
-     toucher ← evdev         (si armé)         rehearsal/cmd, battement, ticket
+     toucher ← evdev         (si armé)         rehearsal/cmd, ticket, robot_lights
 ```
 
 ---
 
 ## 4. Épreuve de fumée `telecommande`
 
-Vérifications, dans cet ordre : le nœud est dans le graphe ; `telecommande/etat` est publié ; le
-battement arrive à 5 Hz ; « envoyer » produit `audio` et `animation` ; armer puis pousser le manche
+Vérifications, dans cet ordre : le nœud est dans le graphe ; `telecommande/etat` est publié ;
+aucun signal de présence ne part (D23 ; c'était « le battement arrive à 5 Hz ») ; « envoyer » produit `audio` et `animation` ; armer puis pousser le manche
 fait avancer Didier (vérité terrain) ; « lâcher » l'arrête ; un rendu bloqué désarme en moins
 de 1,5 s ; un manche muet désarme ; STOP pose le verrou console ; GO le lève ; un ordre sous STOP est
-refusé et le refus est affiché ; BUG écrit un ticket. `validate-machines.sh` : M3 et M6 visent le
+refusé et le refus est affiché ; la paire STOP / GO de la page scène suit (L4c) ; BUG écrit un ticket. `validate-machines.sh` : M3 et M6 visent le
 nouveau nœud.
 
 ## 5. Tests exigés

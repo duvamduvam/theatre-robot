@@ -38,12 +38,15 @@ que l'état et le diagnostic.
 | `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` |
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
 | `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
-| `jeu/console` | `StringTime` | sortie | `volatile(10)` | `topics.JEU_CONSOLE` — les ordres, STOP, GO et `presence` (2 Hz), mêmes payloads que la page scène |
+| `jeu/console` | `StringTime` | sortie | `volatile(10)` | `topics.JEU_CONSOLE` — les ordres, STOP et GO, payloads de la page scène SANS `presence` (D23) |
 | `rehearsal/cmd` | `StringTime` | sortie | `volatile(10)` | `topics.REHEARSAL_CMD` — `"start"` (GO d'une séance en attente) |
-| `superviseur/battement` | `Empty` | sortie, 5 Hz | best effort, 1 | `topics.SUPERVISEUR_BATTEMENT` |
+| `ticket` | `StringTime` | sortie | `volatile(10)` | `topics.TICKET` — « Noter un problème » (tuile Bug, touche du gant) : un texte, que le pont web écrit dans `log/tickets/` (origine `telecommande`) |
+| `robot_lights` | `StringTime` | sortie | `volatile(10)` | `topics.ROBOT_LIGHTS` — `{"brightness": x}` de Réglages (T8) : 20 … 100 % = 0,06 … 0,3, le ruban entier (visage et corps) |
 | `corps/etat`, `rehearsal/state`, `scene/objets`, `catalogue`, `jeu/intention` | `StringTime` | entrées | latché | `CORPS_ETAT`, `REHEARSAL_STATE`, `SCENE_OBJETS`, `CATALOGUE` (clé `playlists`), `JEU_INTENTION` |
 
-Écrit au lot suivant, déjà au contrat : `ticket` (L4c).
+**Plus aucun signal de présence** (D23, décision de David du 30/11) : ni `superviseur/battement` (le
+corps sûr l'écoute toujours, `exige: false` partout ; personne ne le publie), ni `presence` sur
+`jeu/console`. Les fils du catalogue sont décodés par `theatre_contrats.fils` (D27).
 
 ## Comportement
 
@@ -59,14 +62,16 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    console, mot d'arrêt, route off), affichée « console · HH:MM ».
 3. **Envoyer** : `audio` et `animation` de la réplique, avec `duration` en champ `time` ; la position
    avance ; fin de fil refusée. **Coupe** : `audio` `"stop"` et `animation` `false`.
-4. **Ordres** : `{"cmd": …, "presence": true}` (+ `cible` : l'`id` d'un objet de `scene/objets` pour « Va
+4. **Ordres** : `{"cmd": …}` (+ `cible` : l'`id` d'un objet de `scene/objets` pour « Va
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : liaison perdue, pas de
    jeu, séance pas lancée, STOP actif.
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
    scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
-   `jeu/console` `{"cmd": "go", "presence": true}`.
-6. **Battement** : `superviseur/battement` 5 Hz et `jeu/console` `{"presence": true}` 2 Hz, émis APRÈS le
-   rendu dans le même fil : un écran qui bloque ou lève = plus de battement.
+   `jeu/console` `{"cmd": "go"}`.
+6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
+   refusé liaison perdue, accepté sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
+   fil ou une réplique mal formés sont ignorés et dits (refus `catalogue_mal_forme`) ; jamais une
+   exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
    personne centrée), **REGARD LIBRE** `designate` `"off"` ; refusés sans liaison (« rien ne part »), mais
    pas sans jeu (le suivi n'en dépend pas) ; le bandeau les dit.
@@ -93,8 +98,10 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    de gauche, jamais sous Lâcher. Armer ne se fait que depuis l'écran. Une position illisible du manche
    (None, booléen, texte) ne compte pas : il devient muet. Toutes ces durées se mesurent à l'horloge
    MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.
-11. **Pas encore** : le BUG (L4c), la luminosité du visage (réglée à l'écran, non publiée : aucun
-   contrat), l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
+11. **Luminosité du visage** (Réglages, T8) : à chaque appui, `robot_lights` `{"brightness": % × 0,3}`
+   (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée liaison perdue. Le robot démarre
+   à 0,05 et ne publie pas sa luminosité : l'écran montre 60 % tant qu'on n'a pas appuyé.
+12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
    L4d-1, boîtier L4d-2).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
@@ -124,7 +131,7 @@ au pied de l'écran :
 (les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC16, roues en TC8-TC12, arrêt du service en TC16) fait de même. Sans ROS :
+(`machines/sim/validate-telecommande.sh`, TC1-TC19, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, arrêt du service en TC19) fait de même. Sans ROS :
 `python3 test/vues.py` regénère les dix images de référence (à relire à l'œil).
 
 ## Tester
