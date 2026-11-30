@@ -45,6 +45,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
+from functools import partial
 
 import aiohttp
 import rclpy
@@ -61,7 +62,7 @@ from theatre_interfaces.msg import StringTime
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
 from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
-from didier_web import apercu_lumieres, lecture_donnees, panneau_appareils, panneau_audio, video
+from didier_web import apercu_lumieres, lecture_donnees, panneau_appareils, panneau_audio, tickets, video
 from didier_web.video import DerniereFrameJpeg
 from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
@@ -70,9 +71,8 @@ from didier_web.web_protocol import (
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
     build_hb_ack, build_hello, build_lumieres, build_state, drive_to_twist,
     effective_whitelist, mode_from_domain_id, parse_client_message,
-    ordres_hors_stop, rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands,
+    ordres_hors_stop, rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands, texte_ticket,
 )
-from didier_web.tickets import PareRafale, construire_ticket, nom_fichier
 
 STATE_PERIOD_S = 2.0  # cadence de diffusion du message "state" à tous les clients
 # Topic de l'aperçu des bandes LED (lot I0) : littéral de la whitelist (WHITELIST_SPECTACLE).
@@ -175,7 +175,7 @@ class WebBridgeNode(Node):
         self.web_port = self.get_parameter("web_port").value
         self.json_dir = self.get_parameter("json_dir").value
         self.tickets_dir = pathlib.Path(str(self.get_parameter("tickets_dir").value))
-        self.pare_rafale_tickets = PareRafale()
+        self.pare_rafale_tickets = tickets.PareRafale()
         token = self.get_parameter("token").value or None
         self.drive_enabled = bool(self.get_parameter("drive_enabled").value)
         self.max_linear = float(self.get_parameter("max_linear").value)
@@ -277,6 +277,8 @@ class WebBridgeNode(Node):
         self.rearmer_pub = self.create_publisher(
             Empty, contrats_topics.CORPS_SUR_REARMER,
             QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE))
+        # « Noter un problème » de la télécommande (L4c, décision 15) : robot ET sim, volatile(10).
+        self.create_subscription(StringTime, contrats_topics.TICKET, self._on_ticket, qos.volatile(10))
 
         # --- Pilotage roues (SIM-ONLY, W3) --------------------------------------
         # Le publisher cmd_vel_web N'EXISTE que si drive_enabled : quand il vaut
@@ -287,22 +289,23 @@ class WebBridgeNode(Node):
         self.drive_flow = DriveFlow()
         self._drive_active = False  # salve en cours ? (log INFO début/fin une seule fois)
 
-        # --- Retour vidéo (caméra embarquée + perception) ------------------------
+        # --- Retour vidéo (caméra embarquée + perception), logique dans video.py ---------
         # Une DerniereFrameJpeg par flux (écrite par le callback thread spin, lue par
         # l'endpoint HTTP thread asyncio) ; le throttle y est fait AVANT encodage.
         self.flux_camera = DerniereFrameJpeg(self.video_fps)
         if self.camera_compressed:
             self.create_subscription(
-                CompressedImage, self.camera_topic, self._on_camera_compressed, 10)
+                CompressedImage, self.camera_topic, partial(video.garder_jpeg, self.flux_camera), 10)
         else:
-            self.create_subscription(Image, self.camera_topic, self._on_camera, 10)
+            self.create_subscription(
+                Image, self.camera_topic, partial(video.encoder_et_garder, self.flux_camera), 10)
 
         self.flux_perception = DerniereFrameJpeg(self.video_fps)
         if self.perception_topic:
             # Best effort depth 1 : compatible avec un éditeur capteur (best effort)
             # comme fiable ; on ne garde que la dernière frame de toute façon.
             self.create_subscription(
-                CompressedImage, self.perception_topic, self._on_perception,
+                CompressedImage, self.perception_topic, partial(video.garder_jpeg, self.flux_perception),
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
         self.flux_exterieur = DerniereFrameJpeg(self.video_fps)
@@ -310,7 +313,7 @@ class WebBridgeNode(Node):
             # Même QoS que perception (best effort depth 1 : seule la dernière
             # frame compte) ; le capteur gz publie du brut, donc encodage ici.
             self.create_subscription(
-                Image, self.exterior_topic, self._on_exterior,
+                Image, self.exterior_topic, partial(video.encoder_et_garder, self.flux_exterieur),
                 QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
         self.get_logger().info(
@@ -433,24 +436,6 @@ class WebBridgeNode(Node):
             self._drive_active = False
             self.get_logger().info("pilotage web : fin de mouvement")
 
-    # --- Retour vidéo (caméra embarquée) : callbacks du thread spin, logique dans video.py --
-
-    def _on_camera(self, msg: Image) -> None:
-        video.encoder_et_garder(self.flux_camera, msg)
-
-    def _on_exterior(self, msg: Image) -> None:
-        video.encoder_et_garder(self.flux_exterieur, msg)
-
-    def _on_camera_compressed(self, msg: CompressedImage) -> None:
-        video.garder_jpeg(self.flux_camera, msg)
-
-    def _on_perception(self, msg: CompressedImage) -> None:
-        video.garder_jpeg(self.flux_perception, msg)
-
-    def snapshot_jpeg(self) -> tuple:
-        """(bytes JPEG | None, horodatage monotone) de la dernière frame caméra."""
-        return self.flux_camera.snapshot()
-
     def snapshot_topics(self) -> dict:
         """Copie protégée de last_topics, âge recalculé à l'instant présent."""
         now = time.monotonic()
@@ -463,19 +448,25 @@ class WebBridgeNode(Node):
             for topic, info in snapshot_visible(items).items()
         }
 
-    def ecrire_ticket(self, texte: str) -> pathlib.Path:
-        """Écrit le ticket et rend son chemin. Écriture atomique (fichier .tmp puis
-        rename) : le ramasseur, qui passe toutes les 15 min, ne lit jamais un ticket
-        à moitié écrit."""
+    def ecrire_ticket(self, texte: str, origine: str = "page") -> pathlib.Path:
+        """Écrit le ticket (tickets.ecrire, atomique) et rend son chemin."""
         t_wall = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-        ticket = construire_ticket(texte, t_wall, self.domain_id,
-                                   mode_from_domain_id(self.domain_id), self.snapshot_topics())
-        self.tickets_dir.mkdir(parents=True, exist_ok=True)
-        chemin = self.tickets_dir / nom_fichier(t_wall, self.pare_rafale_tickets.compteur)
-        provisoire = chemin.with_suffix(".tmp")
-        provisoire.write_text(json.dumps(ticket, ensure_ascii=False, indent=2), encoding="utf-8")
-        provisoire.replace(chemin)
-        return chemin
+        return tickets.ecrire(self.tickets_dir, tickets.construire_ticket(
+            texte, t_wall, self.domain_id, mode_from_domain_id(self.domain_id), self.snapshot_topics(),
+            origine), self.pare_rafale_tickets.compteur)
+
+    def _on_ticket(self, msg) -> None:
+        """Topic `ticket` (thread spin) : un texte de la télécommande. Illisible, en rafale ou non
+        écrit : dit au journal, jamais levé (le pont porte aussi le STOP de la page)."""
+        try:
+            texte = texte_ticket(stringtime.loads(msg.msg))
+            if not self.pare_rafale_tickets.admettre(time.monotonic()):
+                raise ProtocolError("un autre vient d'être noté")
+            chemin = self.ecrire_ticket(texte, "telecommande")
+        except (TypeError, json.JSONDecodeError, ProtocolError, OSError) as e:
+            self.get_logger().error("ticket de la télécommande NON écrit : {}".format(e))
+            return
+        self.get_logger().info("ticket de la télécommande noté : {}".format(chemin))
 
     def tete_audio(self) -> tuple:
         """(chat_state, dernier tour entendu, il y a combien de s) pour l'onglet « Audio »."""

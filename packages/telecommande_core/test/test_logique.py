@@ -310,12 +310,26 @@ def test_priorite_des_refus():
 
 
 # ---------------------------------------------------------------- hors L4a, réglages, gant
-def test_bug_l4c():
+def test_bug_publie_un_ticket_depuis_le_gant_et_la_tuile():
+    """L4c, décision 15 : un texte sur `ticket` (le pont l'écrit), ce que l'écran montrait dedans."""
     tc, sorties, _ = faire()
-    assert tc.action("bug", "gant", None, 1500) == "BUG : lot L4c"
-    assert tc._refus["code"] == "bug_non_disponible" and sorties == []
-    tc.onglet = "ordres"
-    assert tc.action("choisir", "ecran", 5, 1500) == "BUG : lot L4c"
+    assert tc.action("bug", "gant", None, 1500) == ""
+    assert sorties == [("ticket", "noté depuis la télécommande (gant) : onglet jeu, fil didier20_bis, "
+                                  "prochaine réplique 1", 0)]
+    assert tc.vue(1600)["flash"] == "problème noté" and tc.etat(1600)[1] is None
+    tc.onglet, tc.i_fil = "ordres", 2
+    assert tc.action("choisir", "ecran", 5, 1700) == ""
+    assert sorties[-1] == ("ticket", "noté depuis la télécommande (ecran) : onglet ordres, fil didier20_bis, "
+                                     "prochaine réplique 3", 0)
+
+
+def test_bug_sans_jeu_part_et_liaison_perdue_ne_part_pas():
+    tc, sorties, _ = sans_jeu()
+    assert tc.action("bug", "gant", None, 1500) == ""
+    assert [t for t, _, _ in sorties] == ["ticket"]
+    tc, sorties, _ = faire()
+    assert tc.action("bug", "gant", None, 4001) == "pas parti : liaison perdue"
+    assert sorties == [] and tc._refus["code"] == "liaison_perdue"
 
 
 def test_stop_impro_sans_effet_et_action_inconnue():

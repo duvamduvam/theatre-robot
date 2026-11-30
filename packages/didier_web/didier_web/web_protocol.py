@@ -310,15 +310,20 @@ def drive_to_twist(x: float, z: float, max_linear: float, max_angular: float) ->
 TICKET_TEXTE_MAX = 2000
 
 
-def _parse_ticket(msg: dict) -> dict:
-    texte = msg.get("texte")
+def texte_ticket(texte) -> str:
+    """Le texte d'un ticket, nettoyé ; ProtocolError s'il est vide, pas un texte ou trop long.
+    Même règle pour la page (message `ticket`) et la télécommande (topic `ticket`, L4c)."""
     if not isinstance(texte, str) or not texte.strip():
         raise ProtocolError("ticket.texte doit être un texte non vide")
     texte = texte.strip()
     if len(texte) > TICKET_TEXTE_MAX:
         raise ProtocolError("ticket.texte trop long ({} > {} caractères)".format(
             len(texte), TICKET_TEXTE_MAX))
-    return {"type": "ticket", "texte": texte}
+    return texte
+
+
+def _parse_ticket(msg: dict) -> dict:
+    return {"type": "ticket", "texte": texte_ticket(msg.get("texte"))}
 
 
 def serialiser_demande(demande: dict) -> str:

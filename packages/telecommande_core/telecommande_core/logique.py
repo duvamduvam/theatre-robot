@@ -477,7 +477,13 @@ class Telecommande:
             self._flash, self._flash_ms = "manche désarmé : " + cause, t_ms
 
     def _a_bug(self, origine, arg, t_ms):
-        return self._refuser("bug_non_disponible", "BUG : lot L4c", t_ms)
+        """« Noter un problème » (décision 15) : un texte sur `ticket`, que le pont web écrit avec
+        l'instantané des topics. Ce que l'écran montrait y est dit ; rien ne part liaison perdue."""
+        if self._liaison(t_ms) == "perdue":
+            return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
+        self.publier(contrat.TICKET, f"noté depuis la télécommande ({origine}) : onglet {self.onglet}, "
+                                     f"fil {self.fil or 'aucun'}, prochaine réplique {self.i_fil + 1}")
+        return self._dire("problème noté", t_ms)
 
     def _a_stop_impro(self, origine, arg, t_ms):
         """Touche réservée du gant, sans effet tant que l'impro est gelée (décision 16)."""

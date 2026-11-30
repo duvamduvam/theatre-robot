@@ -1509,6 +1509,55 @@ def test_pont_ticket_ecrit_un_fichier_sans_la_main(pont, monkeypatch, tmp_path, 
     assert ws.envoyes[-1]["type"] == "err" and len(list(tmp_path.glob("*.json"))) == 1
 
 
+@pytest.mark.parametrize("domaine", ["43", "42"])
+def test_pont_ticket_de_la_telecommande_par_le_topic(pont, monkeypatch, tmp_path, domaine):
+    """L4c, décision 15 : le topic `ticket` (StringTime, volatile 10) écrit le MÊME fichier que la
+    page, origine `telecommande`, sur la sim comme sur le vrai robot ; même pare-rafale que la page."""
+    noeud = _creer_noeud(pont, monkeypatch, domaine=domaine, tickets_dir=str(tmp_path))
+    qos, rappel = noeud.abonnements["ticket"]
+    assert (qos.depth, qos.durability, qos.reliability) == (10, "VOLATILE", "RELIABLE")
+    assert "ticket" not in noeud.publishers
+    noeud.last_topics = {"route_state": {"msg": "on", "at_s": 0.0},
+                         "chat_instruction": {"msg": "LUBIE SECRÈTE", "at_s": 0.0}}
+    rappel(_StringTimeFactice(msg=json.dumps("  marqué depuis la télécommande  ")))
+    fichiers = list(tmp_path.glob("*.json"))
+    assert len(fichiers) == 1 and not list(tmp_path.glob("*.tmp"))
+    ticket = json.loads(fichiers[0].read_text(encoding="utf-8"))
+    assert (ticket["origine"], ticket["texte"], ticket["domain_id"]) == (
+        "telecommande", "marqué depuis la télécommande", int(domaine))
+    assert set(ticket["topics"]) == {"route_state"}
+    # Rafale partagée avec la page : refusé, dit au journal, rien d'écrit.
+    ws = _WsFactice()
+    asyncio.run(pont.handle_client_message(
+        noeud, {"clients": {}}, "c1", ws, '{"type":"ticket","texte":"bis"}'))
+    assert ws.envoyes[-1]["type"] == "err" and len(list(tmp_path.glob("*.json"))) == 1
+    rappel(_StringTimeFactice(msg='"ter"'))
+    assert len(list(tmp_path.glob("*.json"))) == 1
+    assert noeud.journal.lignes[-1] == ("error", "ticket de la télécommande NON écrit : un autre vient d'être noté")
+
+
+@pytest.mark.parametrize("brut", ['""', '"   "', "42", '{"texte": "x"}', "pas du json",
+                                  json.dumps("a" * 2001)])
+def test_pont_ticket_illisible_de_la_telecommande_est_dit_et_jamais_leve(pont, monkeypatch, tmp_path, brut):
+    noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path))
+    noeud.abonnements["ticket"][1](_StringTimeFactice(msg=brut))
+    assert list(tmp_path.iterdir()) == []
+    erreurs = [t for niveau, t in noeud.journal.lignes if niveau == "error"]
+    assert len(erreurs) == 1 and erreurs[0].startswith("ticket de la télécommande NON écrit : ")
+
+
+def test_pont_ticket_de_la_telecommande_disque_plein_est_dit(pont, monkeypatch, tmp_path):
+    (tmp_path / "bloque").write_text("un fichier, pas un dossier", encoding="utf-8")
+    noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path / "bloque" / "tickets"))
+    noeud.abonnements["ticket"][1](_StringTimeFactice(msg='"x"'))
+    erreurs = [t for niveau, t in noeud.journal.lignes if niveau == "error"]
+    assert len(erreurs) == 1 and erreurs[0].startswith("ticket de la télécommande NON écrit : ")
+
+
+def test_ticket_contenu_origine_telecommande():
+    assert tk.construire_ticket("x", "T", 42, "ROBOT", {}, "telecommande")["origine"] == "telecommande"
+
+
 def test_scene_a_le_formulaire_ticket_hors_garde_d_ecriture():
     html, js = _lire("scene.html"), _lire("scene.js")
     assert 'id="form-ticket"' in html and 'maxlength="2000"' in html

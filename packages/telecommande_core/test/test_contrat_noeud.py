@@ -25,7 +25,7 @@ def test_noms_graves():
     assert contrat.TOPICS == ("telecommande/etat", "telecommande/sim/toucher", "telecommande/sim/manche",
                               "telecommande/sim/figer", "diagnostics")
     assert contrat.PUBLIES == ("audio", "animation", "jeu/console", "rehearsal/cmd", "designate",
-                               "superviseur/battement", "cmd_vel_remote")
+                               "superviseur/battement", "cmd_vel_remote", "ticket")
     assert contrat.LUS == ("corps/etat", "rehearsal/state", "scene/objets", "catalogue", "jeu/intention")
 
 
@@ -34,9 +34,9 @@ def test_noms_venus_de_theatre_contrats():
     assert contrat.ETAT == topics.TELECOMMANDE_ETAT == appareils.REGISTRE["telecommande"]["etat"]
     assert appareils.REGISTRE["telecommande"]["ordres"] == {}        # aucun ordre : elle écrit chez les autres
     assert (contrat.AUDIO, contrat.ANIMATION, contrat.JEU_CONSOLE, contrat.REHEARSAL_CMD, contrat.DESIGNATE,
-            contrat.BATTEMENT, contrat.CMD_VEL_REMOTE) == (
+            contrat.BATTEMENT, contrat.CMD_VEL_REMOTE, contrat.TICKET) == (
         topics.AUDIO, topics.ANIMATION, topics.JEU_CONSOLE, topics.REHEARSAL_CMD, topics.DESIGNATE,
-        topics.SUPERVISEUR_BATTEMENT, topics.CMD_VEL_REMOTE)
+        topics.SUPERVISEUR_BATTEMENT, topics.CMD_VEL_REMOTE, topics.TICKET)
     assert (contrat.SIM_MANCHE, contrat.SIM_FIGER) == (topics.TELECOMMANDE_SIM_MANCHE, topics.TELECOMMANDE_SIM_FIGER)
 
 
@@ -47,7 +47,7 @@ def test_types_graves():
         "telecommande/sim/figer": st, "diagnostics": "diagnostic_msgs/msg/DiagnosticArray",
         "audio": st, "animation": st, "jeu/console": st, "rehearsal/cmd": st, "designate": st,
         "superviseur/battement": "std_msgs/msg/Empty", "cmd_vel_remote": "geometry_msgs/msg/Twist",
-        "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
+        "ticket": st, "corps/etat": st, "rehearsal/state": st, "scene/objets": st, "catalogue": st, "jeu/intention": st}
 
 
 def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
@@ -56,7 +56,7 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
         "telecommande/sim/manche": (True, 10, False), "telecommande/sim/figer": (True, 10, False),
         "diagnostics": (True, 10, False), "cmd_vel_remote": (True, 10, False), "audio": (True, 10, False), "animation": (True, 10, False),
         "jeu/console": (True, 10, False), "rehearsal/cmd": (True, 10, False), "designate": (True, 10, False),
-        "superviseur/battement": (False, 1, False),
+        "superviseur/battement": (False, 1, False), "ticket": (True, 10, False),
         "corps/etat": (True, 1, True), "rehearsal/state": (True, 1, True), "scene/objets": (True, 1, True),
         "catalogue": (True, 1, True), "jeu/intention": (True, 1, True)}
     noeud = _src(GABARIT / "noeud.py")
@@ -102,6 +102,13 @@ def test_les_messages_sont_ceux_de_la_page_scene():
     assert 'envoyerCmd("jeu/console", { presence: true });' in js
     from didier_web.web_protocol import stop_all_commands
     assert ("audio", "stop") in stop_all_commands() and ("animation", False) in stop_all_commands()
+
+
+def test_ticket_est_celui_que_le_pont_ecoute():
+    """L4c : le pont web s'abonne à `ticket` en volatile(10), la QoS de l'éditeur (ros.py)."""
+    pont = _src(MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py")
+    assert "create_subscription(StringTime, contrats_topics.TICKET, self._on_ticket, qos.volatile(10))" in pont
+    assert contrat.QOS[contrat.TICKET] == (True, 10, False) and contrat.TICKET == "ticket"
 
 
 def test_designate_est_celui_que_le_suivi_ecoute():
