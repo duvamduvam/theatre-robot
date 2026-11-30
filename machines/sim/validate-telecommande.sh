@@ -42,7 +42,8 @@
 #   TC19 liaison perdue (L4d-1a, 8e cause) : armé, tiré en arrière, le processus twist_deadman GELÉ
 #        (SIGSTOP à son pid, lu par pgrep : UN SEUL exigé, sinon KO sans geler ; repère = cet instant) : 5 Twist nuls sur cmd_vel_remote
 #        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; l'endroit d'« Armer » touché
-#        pendant la coupure (après l'anti-rebond, ≈ 2,5 s de gel) : l'écran est le VOILE, qui ne se touche
+#        pendant la coupure, manche RAMENÉ AU CENTRE (seuls le voile ou la liaison peuvent alors empêcher
+#        l'armement ; après l'anti-rebond, ≈ 3 s de gel) : l'écran est le VOILE, qui ne se touche
 #        pas — rien ne s'arme, témoin `manche` faux, aucun Twist (le refus `liaison_perdue` de la logique
 #        est gravé par les tests unitaires)
 #   TC20 le lien revient (SIGCONT), manche toujours tiré : témoin `liaison` vrai en ≤ 1 s, AUCUN Twist non
@@ -442,11 +443,17 @@ try:
         dernier_arret[0] = premier_zero("cmd_vel_remote", t_gel) or time.monotonic()
         attendre(lambda: not liaison(), 2.0)
         temoins = {n: x["valeur"] for n, x in organes(dernier("telecommande/etat")).items()}
+        # Manche AU CENTRE avant le toucher (relecture adverse C1) : sinon « manche pas au centre »
+        # suffirait à refuser, et l'épreuve ne prouverait rien du voile ni de la liaison.
+        manche.update(x=0.0, y=0.0)
+        time.sleep(0.3)
         apres_rebond()
         t_armer = toucher(ARMER)
         time.sleep(0.5)
         arme_sous_voile = arme()
         twists_voile = len(twists_depuis("cmd_vel_remote", t_armer))
+        manche.update(y=-1.0)                            # TC20 : le lien revient manche tiré
+        time.sleep(0.3)
 finally:
     if gele:
         t_cont = time.monotonic()

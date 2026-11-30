@@ -35,7 +35,13 @@ def editeur(ros):
 
 def ecouter_battement(ros, rappel, horloge_ms):
     """`rappel(t_ms)` à chaque `roues/battement` (std_msgs/Empty) : best effort, profondeur 1, la QoS
-    de son éditeur (twist_deadman, didier_drive) ; un battement en retard ne compte plus."""
+    de son éditeur (twist_deadman, didier_drive).
+
+    `t_ms` est l'heure MONOTONE du TRAITEMENT du rappel, pas de la réception : rclpy ne donne l'heure
+    de réception (MessageInfo) qu'en heure système, la logique compte en monotone. Un battement resté
+    dans la file (un au plus : profondeur 1) compte donc comme frais quand il est traité. L'écart est
+    borné par l'exécuteur : `rclpy.spin` à un seul fil (theatre_gabarit.noeud), le même que le tic —
+    un exécuteur en retard retarde aussi la surveillance qui lirait la liaison."""
     from rclpy.qos import QoSProfile, ReliabilityPolicy
     from std_msgs.msg import Empty
 

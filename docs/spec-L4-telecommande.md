@@ -179,8 +179,9 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
     usage.
   - **Épreuve** : TC2 compte au moins 12 battements en 3 s d'horloge murale ; TC19 trouve le pid de
     `twist_deadman` par `pgrep` (exactement un, sinon KO sans rien geler) et le gèle par `os.kill` ; le
-    gel est toujours levé (`finally`) ; « Armer » est touché après l'anti-rebond, le gel dure donc
-    ≈ 2,5 s (et non 2 s). TC20 rejoue la conduite avec le contrôle d'avance de TC8 (cmd_vel au plafond,
+    gel est toujours levé (`finally`) ; « Armer » est touché après l'anti-rebond, manche RAMENÉ AU
+    CENTRE (relecture adverse C1 : sinon « pas au centre » suffisait à refuser), le gel dure donc ≈ 3 s
+    (et non 2 s). TC20 rejoue la conduite avec le contrôle d'avance de TC8 (cmd_vel au plafond,
     20 cm au moins en 2 s). Le manche est tiré en arrière en TC19 et TC22, poussé en TC20.
   - **TC19, contradiction levée** (décision de l'orchestrateur, 30/11) : liaison perdue, l'écran est le
     voile, qui ne se touche pas (`test_zones_pret_et_voile_gravees`) ; « Armer » touché pendant la
