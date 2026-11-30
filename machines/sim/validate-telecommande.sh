@@ -41,8 +41,10 @@
 #        origine `telecommande`, en ≤ 5 s
 #   TC19 liaison perdue (L4d-1a, 8e cause) : armé, tiré en arrière, le processus twist_deadman GELÉ
 #        (SIGSTOP à son pid, lu par pgrep : UN SEUL exigé, sinon KO sans geler ; repère = cet instant) : 5 Twist nuls sur cmd_vel_remote
-#        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; « Armer » touché pendant la
-#        coupure (après l'anti-rebond, ≈ 2,5 s de gel) : refus `liaison_perdue`
+#        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; l'endroit d'« Armer » touché
+#        pendant la coupure (après l'anti-rebond, ≈ 2,5 s de gel) : l'écran est le VOILE, qui ne se touche
+#        pas — rien ne s'arme, témoin `manche` faux, aucun Twist (le refus `liaison_perdue` de la logique
+#        est gravé par les tests unitaires)
 #   TC20 le lien revient (SIGCONT), manche toujours tiré : témoin `liaison` vrai en ≤ 1 s, AUCUN Twist non
 #        nul sur cmd_vel_remote pendant 3 s, cmd_vel nul à la fin ; puis manche au centre, « Armer »,
 #        pousser : Didier avance (le réarmement à la main marche), « Lâcher »
@@ -431,7 +433,7 @@ deadman = [int(p) for p in subprocess.run(["pgrep", "-f", "/twist_deadman( |$)"]
                                           capture_output=True, text=True).stdout.split()]
 gele = len(deadman) == 1
 t_gel = t_cont = None
-refus_armer, desarme, temoins = None, False, None
+arme_sous_voile, desarme, temoins, twists_voile = None, False, None, None
 try:
     if gele:
         t_gel = time.monotonic()
@@ -441,9 +443,10 @@ try:
         attendre(lambda: not liaison(), 2.0)
         temoins = {n: x["valeur"] for n, x in organes(dernier("telecommande/etat")).items()}
         apres_rebond()
-        toucher(ARMER)
-        attendre(lambda: (dernier("telecommande/etat")["refus"] or {}).get("code") == "liaison_perdue", 2.0)
-        refus_armer = (dernier("telecommande/etat")["refus"] or {}).get("code")
+        t_armer = toucher(ARMER)
+        time.sleep(0.5)
+        arme_sous_voile = arme()
+        twists_voile = len(twists_depuis("cmd_vel_remote", t_armer))
 finally:
     if gele:
         t_cont = time.monotonic()
@@ -454,11 +457,11 @@ forme = apres_le_zero("cmd_vel_remote", t_gel) if gele else []
 d_bat = (d_zero - avant_gel[-1]) if d_zero is not None and avant_gel else None
 bon = (bon_arme and gele and desarme and d_zero is not None and d_zero - t_gel <= 1.5
        and forme == [(0.0, 0.0)] * 5 and temoins == {"liaison": False, "manche": False}
-       and refus_armer == "liaison_perdue")
+       and arme_sous_voile is False and twists_voile == 0)
 verdict(bon, "TC19 liaison perdue : armé %s, deadman %s gelé %s ; 1er nul %s après le gel (≤ 1 500), %s après "
-        "le dernier battement reçu, puis %s ; témoins %s ; Armer pendant la coupure : refus %s ; gel tenu %s"
+        "le dernier battement reçu, puis %s ; témoins %s ; Armer touché sous le voile : armé %s, %s Twist ; gel tenu %s"
         % (bon_arme, deadman, gele, ms(d_zero and d_zero - t_gel), ms(d_bat), forme,
-           temoins, refus_armer, ms(t_cont and t_gel and t_cont - t_gel)))
+           temoins, arme_sous_voile, twists_voile, ms(t_cont and t_gel and t_cont - t_gel)))
 
 # TC20 — le lien revient, manche toujours tiré : rien ne repart seul ; réarmer à la main marche
 revenu = attendre(liaison, 1.0) if gele else False

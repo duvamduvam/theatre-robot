@@ -659,7 +659,7 @@ vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, CO
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
 désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
 `state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), la liaison perdue (TC19 : le
-processus `twist_deadman` GELÉ par son pid, la télécommande désarme et refuse d'armer ; L4d-1a), le lien
+processus `twist_deadman` GELÉ par son pid, la télécommande désarme, et sous le voile « Armer » ne fait rien ; L4d-1a), le lien
 qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), puis EN
 DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
 reçus ; la sim n'a plus de télécommande ensuite) ; pendant le gel de TC19, Gazebo garde la dernière

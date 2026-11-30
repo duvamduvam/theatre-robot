@@ -182,6 +182,12 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
     gel est toujours levé (`finally`) ; « Armer » est touché après l'anti-rebond, le gel dure donc
     ≈ 2,5 s (et non 2 s). TC20 rejoue la conduite avec le contrôle d'avance de TC8 (cmd_vel au plafond,
     20 cm au moins en 2 s). Le manche est tiré en arrière en TC19 et TC22, poussé en TC20.
+  - **TC19, contradiction levée** (décision de l'orchestrateur, 30/11) : liaison perdue, l'écran est le
+    voile, qui ne se touche pas (`test_zones_pret_et_voile_gravees`) ; « Armer » touché pendant la
+    coupure ne peut donc pas produire le refus `liaison_perdue`. TC19 exige à la place : toucher
+    l'endroit d'« Armer » sous le voile ne fait rien — rien ne s'arme, témoin `manche` faux, aucun
+    Twist sur `cmd_vel_remote`. Plus sûr qu'un refus. Le refus `liaison_perdue` d'armer reste gravé par
+    les tests unitaires de `logique.py`.
   - **Gabarit** (T3) : le script d'entrée est `machines/<m>/scripts/launch-ros-in-docker.sh` ; sa dernière
     commande (hors commentaires et lignes vides) doit commencer par `exec ros2 launch `.
 
