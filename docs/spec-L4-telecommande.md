@@ -1,7 +1,9 @@
 # Spec L4 — télécommande neuve
 
 **Statut : spec FERMÉE le 29/11/2026 (Fable, réponses de David le soir même, §11). L4a-1, L4a-2 et L4b
-fusionnés (#85, #88, #90) ; L4c fait le 30/11 (branche `l4c`) ; reste L4d.**
+fusionnés (#85, #88, #90) ; L4c fait le 30/11 (branche `l4c`) ; reste L4d. L4d-1 est coupé en deux
+le 30/11 (§12, spec fermée par Fable, trois questions à David au §12.3) : L4d-1a, logiciel en sim ;
+L4d-1b, matériel.**
 Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
 L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
 [`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),
@@ -63,10 +65,11 @@ l'ancienne télécommande reste installée jusqu'au premier roulage au sol réus
 | L'ancienne télécommande **dans la sim** (service, image, M3 et M6 dans leur forme actuelle) | L4a | la neuve la remplace ; le Pi `c` garde l'ancienne |
 | La copie `legacy/dadou_control_ros/json/playlists/` | L4a | une seule vérité dans `data/`, publiée par le robot |
 | Le bit « homme-mort » et les 4 boutons dans la doc du protocole du boîtier (le format de trame ne change pas) | L4d | décisions du 29/11 |
-| `legacy/dadou_control_ros/` en entier, sa suite CI, son déploiement | **après** le premier roulage au sol de la neuve | étude §5.6 : l'ancienne est le repli |
+| `legacy/dadou_control_ros/` en entier, sa suite CI, son déploiement | **après** le premier roulage au sol de la neuve (question 3 du §12.3 : plus tôt ?) | étude §5.6 : l'ancienne est le repli |
+| La branche « télécommande » de `wheels_bridge`, les machines `gant-*` : voir §12.1, « Ce que L4d-1a supprime » | L4d-1a | un seul écrivain sur l'entrée 100 du mux |
 
-`wheels_bridge` **reste** : les animations en dépendent (fait 1). L'étude du 01/11 le donnait à
-supprimer ; c'est requalifié ici.
+`wheels_bridge` **reste** pour les animations (fait 1). L'étude du 01/11 le donnait à
+supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-1a (décision 29).
 
 ---
 
@@ -148,8 +151,8 @@ supprimer ; c'est requalifié ici.
   - **Armer** est aussi refusé hors de l'onglet Conduire (sinon « onglet quitté » ne désarmerait plus rien). « Pas de jeu » ne l'empêche pas (§10 : la conduite est apportée au vrai robot).
   - **Désarmement** : les cinq Twist nuls partent d'un coup, puis `jeu/console` stop (décision 20) ; le STOP désarme d'abord puis envoie le STOP de la page scène, dont le `jeu/console` stop vaut celui du désarmement.
   - **Rendu bloqué** : aucun rendu depuis plus de 1 s, constaté au tic suivant (un seul fil : pendant le blocage rien ne part, le deadman de 400 ms arrête Didier). Le Twist part AVANT le rendu, pour qu'un rendu qui bloque ne retienne aucune consigne. `rendu_ms` est borné à 500 (au lieu de 1 000) pour garder la marge sous 1 s.
-  - **Faders** (décision 22 bis) : modèle `manche.modele: faders` de la même famille ; avance = moyenne des deux, rotation = demi-différence ; un fader laissé en avant au lâcher bloque le réarmement jusqu'au retour des deux au centre. Pilote série : L4d-1.
-  - **Liaison perdue n'est pas une cause de désarmement** (décision 19 : sept causes, pas huit) : manche armé, la conduite continue si `corps/etat` se périme ; seul l'armement est refusé.
+  - **Faders** (décision 22 bis) : modèle `manche.modele: faders` de la même famille ; avance = moyenne des deux, rotation = demi-différence ; un fader laissé en avant au lâcher bloque le réarmement jusqu'au retour des deux au centre. Pilote série : L4d-1b (décision 35).
+  - **Liaison perdue n'est pas une cause de désarmement** (décision 19 : sept causes, pas huit) : manche armé, la conduite continue si `corps/etat` se périme ; seul l'armement est refusé. **Remplacé par L4d-1a** (décisions 26 à 28 : huit causes, et la liaison ne se lit plus sur `corps/etat`).
   - **Sim** : `telecommande/sim/manche` (position d'essai ; s'en taire = manche muet) et `telecommande/sim/figer` (le prochain rendu bloque) au contrat, refusés hors domaine 43 avec le pilote `sim`.
   - **Arrêt du nœud** : le gabarit (`theatre_gabarit/noeud.py`) prend SIGINT/SIGTERM lui-même ; avec le gestionnaire de rclpy, le contexte était fermé avant le repos et les Twist nuls ne pouvaient pas partir (mesuré le 29/11). Dès le premier signal, les suivants sont ignorés jusqu'à la sortie (un second signal interrompait le repos : un zéro sur cinq).
   - **Relecture adverse du 29/11** : anti-rebond de 1 s après un STOP ou un désarmement (armer et GO refusés : un second contact sur Lâcher ou sur le pied tombait sur Armer ou GO), bouton Armer hors de la zone de Lâcher ; armer depuis l'écran seulement ; une position illisible du manche ne compte pas (muet) ; horloge MONOTONE pour tous les délais de la logique (le gabarit ; l'enveloppe d'état garde l'heure murale, et la sono, dont le `debut_ms` est lu par la page scène, garde l'horloge murale).
@@ -174,6 +177,7 @@ supprimer ; c'est requalifié ici.
 19. **Désarmement** sur : « Lâcher », STOP (écran ou gant), onglet quitté, 10 s manche au centre,
     **rendu bloqué depuis 1 s** (écran figé), **manche muet depuis 200 ms**, arrêt du
     nœud. Au désarmement : cinq Twist nuls, puis plus rien ; le deadman de 400 ms couvre la suite.
+    **L4d-1a ajoute la 8e : liaison perdue** (décision 28).
 20. **Après un désarmement, Didier reste à l'arrêt jusqu'à GO** : la télécommande envoie
     `jeu/console` `stop`.
 21. **Le protocole du boîtier ne change pas** (fait 9) : le cœur ignore `flags`. Zone morte
@@ -243,15 +247,18 @@ nouveau nœud.
 | **L4a** | paquet généré, contrat, logique sans roues (fil, envoyer, coupe, ordres, STOP, GO, battement), rendu Pillow des écrans Régie, playlists dans le catalogue, service de sim | David joue un fil et donne un ordre en sim, depuis l'écran simulé |
 | **L4b** | chemin roues (décisions 17 à 22), épreuve de fumée complète, **relecture adverse Fable** | fumée verte ; relecture sans bloquant |
 | **L4c** | page scène : la grande paire STOP / GO allumée selon l'état (retour du 29/11, affichage seul), topic `ticket`, captures de la tuile Appareils | David retrouve l'état d'un coup d'œil sur la page scène |
-| **L4d-1** | Pi `c` et son écran, sans le boîtier : essai d'écran (décision 4), pilotes série du gant et des faders, entrée `machines/telecommande`, déploiement, « Éteindre la télécommande » avec confirmation, repli écrit ; **décidé le 29/11 (relecture adverse de L4b)** : 8e cause de désarmement « liaison perdue » (ré-armer à la main au retour du lien), un vrai signal de vie du robot pour la liaison (aujourd'hui `corps/etat`, sim seulement) et armement refusé sur le vrai robot tant qu'il n'existe pas ; `ros2 launch` tué par SIGTERM hors PID 1 laisse le nœud orphelin et armé (`stop_signal: SIGINT` le couvre en conteneur ; à fermer au déploiement) ; zone morte des faders (10 % sans marge) jugée au protocole caméra | Pi `c` allumé avec l'écran ; protocole caméra 4/4 avec les faders avant tout roulage |
-| **L4d-2** | firmware du boîtier à manche, son pilote | boîtier fabriqué ; protocole caméra 4/4 avant tout roulage |
+| **L4d-1a** | logiciel, en sim, sans matériel (§12.1) : le battement de la chaîne roues `roues/battement` et la liaison qui se lit dessus, armement refusé sans lui (T2), 8e cause « liaison perdue » (T1), un seul écrivain de `cmd_vel_remote` (D24), tests de nœud du deadman et de `wheels_node` (D18), arrêt du nœud gravé au gabarit (T3), machines `gant-*` supprimées (D26), protocole caméra réécrit | fumée verte ; **relecture adverse Fable** sans bloquant ; robot redéployé hors robot |
+| **L4d-1b** | matériel (§12.2), quand David a le Pi `c`, l'écran, le gant et les faders : essai d'écran (décision 4), pilotes écran et toucher, firmwares CircuitPython et pilotes série du gant et des faders, entrée `machines/telecommande`, déploiement Ansible en une commande, « Éteindre la télécommande », repos des faders mesuré (T4), repli éprouvé | protocole caméra 4/4 avec les faders (C1 à C4) avant tout roulage |
+| **L4d-2** | firmware du boîtier à manche (son pilote hôte est celui de L4d-1b, décision 35) | boîtier fabriqué ; protocole caméra 4/4 avant tout roulage |
 
 L4a à L4c se font en sim, sans attendre le matériel.
 
 ## 7. Interdits
 
 Aucun changement de `twist_mux`, du deadman, de `didier_corps_sur` ni de la chaîne d'arrêt du
-robot. Aucune publication sur les topics de mouvement du vrai robot depuis un agent. Aucune règle dans
+robot. **Deux exceptions, en L4d-1a seulement, écrites au §12.1** : le deadman publie un battement
+(décision 26, aucun de ses deux rappels ne change) et `wheels_bridge` perd sa branche vers
+`cmd_vel_remote` (décision 29). Aucune publication sur les topics de mouvement du vrai robot depuis un agent. Aucune règle dans
 le rendu : une règle vit dans `logique.py` ou n'existe pas.
 
 ## 8. Hors L4
@@ -286,3 +293,406 @@ page scène, le coup-de-poing W1, l'arrivée de `didier_jeu` sur le vrai robot.
 | 4 | STOP IMPRO réservé mais sans effet tant que l'impro est gelée ? | **oui** |
 | 5 | « Éteindre la télécommande » depuis l'écran ? | **oui, dans L4d** |
 | 6 | Un Twist nul en tête du STOP de la page scène (question du 28/11) ? | **non** : le STOP du gant suffit ; la page scène n'est pas modifiée (décision 12) |
+
+---
+
+## 12. L4d-1, coupé en deux (amendement du 30/11)
+
+La revue d'architecture n° 2 ([`revues/2026-11-30-revue-2.md`](revues/2026-11-30-revue-2.md) §6.2)
+a demandé la coupe : L4d-1 portait le matériel, quatre retours de la relecture de L4b et trois
+dettes de la revue, et c'est le lot où la télécommande touche le vrai robot pour la première fois.
+
+- **L4d-1a** : tout ce qui se décide et se prouve sans matériel, en sim. Il touche le côté robot
+  de la chaîne roues (deux exceptions au §7) : **Opus au minimum, relecture adverse Fable avant la
+  fusion**.
+- **L4d-1b** : le Pi `c`, l'écran, le gant, les faders. Il ne commence qu'une fois L4d-1a fusionné
+  et le robot redéployé avec lui. Opus au minimum (les pilotes du manche et du gant sont sur le
+  chemin roues).
+
+Les décisions continuent la numérotation du §2. Trois d'entre elles attendent un mot de David
+(§12.3) ; chacune est écrite ici dans la forme recommandée, avec ce qui change s'il répond non.
+
+### 12.0 Faits relevés le 30/11 (branche `spec-l4d1`, sur `l4c` et `revue-archi-2`)
+
+1. **Le vrai robot roule par `cmd_vel`.** `robot_config.py:48` : `WHEELS_CMD_VEL_ENABLED = True`.
+   `wheels_node` est donc `WheelsCmdVelNode` : abonné à `cmd_vel`, il applique le Twist au PWM et
+   garde un deadman local de 400 ms, contrôlé toutes les 100 ms. `robot_app.launch.py` inclut
+   `drive.launch.py` : `twist_mux`, `corps_sur`, `twist_deadman` et `wheels_bridge` tournent déjà
+   sur le Pi robot (`machines/robot/machine.yml`, `noeuds_attendus`).
+2. **Rien ne dit à la télécommande que le robot l'entend.** `corps/etat` n'a qu'un écrivain,
+   `didier_jeu` (`jeu_node.py:137`), qui ne tourne qu'en domaine 43. Aucun topic périodique ne
+   sort de la chaîne roues. `corps_sur/etat` existe sur le vrai robot, mais son nœud sort sur une
+   configuration refusée, et la télécommande est justement le chemin qui ne dépend pas de lui.
+3. **L'armement passe sans robot.** `logique.py:415` ne refuse que la liaison `perdue` ; `absente`
+   (jamais rien reçu) arme. Sans conséquence aujourd'hui : le pilote `materiel` est muet.
+4. **Le second écrivain de `cmd_vel_remote`.** `wheels_bridge_node.py:45,80-83` y envoie tout
+   `wheels` dont `anim` est faux, jusqu'à 1,0 m/s (`:32`). Qui publie un tel message :
+   l'ancienne télécommande (faders `sliders_mapping.py:87` ; touches `button_config.py:92-96`, où
+   `forward` vaut 0,5, soit 0,5 m/s ; réglette de vitesse `small_config.py:75` ; `{wheels: stop}`
+   de la fenêtre des playlists) et `machines/robot/scripts/validate-cmdvel-protocol.sh:25`, dont
+   les quatre épreuves du protocole caméra passent par là. **Rien dans `packages/`, rien dans les
+   épreuves de `machines/sim/`.** Le `speed_factor` du pont (`:42`) ne se règle que par cette
+   branche, et il s'applique aussi aux Twist des animations.
+5. **Aucun roulage du vrai robot n'est permis aujourd'hui**, ni avec l'ancienne télécommande ni
+   avec la neuve : depuis le namespace (L1b), le protocole caméra est à rejouer
+   (`operations.md:31` et `:81-83`).
+6. **Arrêt du nœud.** Le gabarit prend SIGINT et SIGTERM et publie les zéros. `ros2 launch`, lui,
+   sort sur SIGTERM sans arrêter ses enfants (T3, relecture de L4b), et l'ignore quand il est le
+   PID 1 (mesuré le 28/11). Sur un Pi : `launch-ros-in-docker.sh` finit par `exec ros2 launch`,
+   le compose ARM n'a pas de `pid:` ; le launch est donc le PID 1 du conteneur, et si le PID 1
+   meurt le noyau tue tout le conteneur. Ansible relance par `docker compose up -d
+   --force-recreate` (`roles/conteneur`), le service s'arrête par `docker stop` : les deux
+   envoient le `stop_signal` du compose, SIGINT. En sim, `pid: "service:monde"` : le launch n'y
+   est pas PID 1.
+7. **Les gants ne sont pas des machines.** `machines/gant-droit` et `gant-gauche` décrivent des Pi
+   qui lanceraient `controller_node`. Dans l'ancienne télécommande, un gant est un Pico branché en
+   USB série (`control_config.py:229-241`), firmware CircuitPython dans
+   `legacy/dadou_control_ros/controller/circuit_py/` : une ligne `<x>` par touche, aucun signe de
+   vie. Aucun gant n'est connecté.
+8. **Les faders.** Trame de 2 ou 4 chiffres ASCII (10 à 99), 9 600 bauds, sans somme de contrôle ;
+   le firmware n'est pas dans le dépôt, et rien ne dit qu'il émet au repos, ce que la règle
+   « manche muet depuis 200 ms » exige.
+9. **Tests de la chaîne roues côté robot.** `test_twist_deadman.py` (4 tests de la classe pure) et
+   `test_wheels.py` (13 tests de l'action). Aucun test des deux nœuds. Le procédé du dépôt pour
+   tester un nœud sans ROS : rclpy factice (`test_director_node.py`).
+10. **Geler un processus dans une épreuve** a un précédent : `pkill -STOP` puis `-CONT`
+    (`validate-rehearsal-faults.sh:76-78`).
+
+### 12.1 L4d-1a — logiciel, en sim, sans matériel
+
+#### Le signal de vie du robot
+
+26. **`roues/battement`, publié par `twist_deadman`** (question 1). `std_msgs/Empty`, 5 Hz, sans
+    fiabilité (best effort), profondeur 1, jamais latché ; nom relatif. Le nœud gagne un éditeur
+    et **un second minuteur** de 200 ms, sur l'horloge **monotone** du système et non celle du
+    nœud : le signal dit « ce processus vit et je l'entends », il ne doit pas ralentir avec Gazebo
+    (0,49 du temps réel déjà mesuré, `operations.md` : une sim lente ferait clignoter la liaison). Ses deux
+    rappels existants (`listener_callback`, `timer_callback`) ne changent pas d'un caractère.
+    Pourquoi lui :
+    - il tourne déjà sur le Pi robot et en sim, lancé par le même `drive.launch.py` ;
+    - c'est le dernier maillon ROS avant les roues, et la seule couverture d'une radio perdue
+      (D18). S'il se fige, son battement s'arrête avec lui et la télécommande désarme : aucun
+      autre producteur ne donne cette garantie ;
+    - ce n'est pas un superviseur : le sens est robot vers télécommande, personne côté robot ne
+      l'écoute, rien ne s'arme dessus.
+
+    Le nom est écrit en littéral dans le nœud, comme `cmd_vel_mux` (`didier_drive` ne dépend pas
+    de `theatre_contrats`), et gravé égal à `theatre_contrats.topics.ROUES_BATTEMENT` par un
+    test : un nom de plus dans D4. `roues` entre dans `ESPACES_RESERVES`.
+    *Si David répond non à la question 1* : même topic, même forme, publié par `wheels_bridge`
+    (même lancement, hors du maillon de sécurité). La liaison dit alors seulement « le conteneur
+    du robot répond » ; un deadman figé n'est plus vu. Rien d'autre ne change.
+27. **La liaison se lit sur ce battement, le jeu sur `corps/etat`.** Aujourd'hui un seul signal
+    porte les deux ; ils se séparent, sans changer un seuil existant.
+
+    | | Liaison (`roues/battement`) | Jeu (`corps/etat`, inchangé) |
+    |---|---|---|
+    | `ok` | reçu depuis 1,0 s au plus | reçu depuis 3 s au plus |
+    | `perdue` / `perdu` | déjà reçu, plus depuis 1,0 s | déjà reçu, plus depuis 3 s |
+    | `absente` / `absent` | jamais reçu | jamais reçu |
+
+    - **Tout ce qui part vers le robot exige la liaison `ok`** : armer, Envoyer, BUG, C'EST MOI,
+      REGARD LIBRE, luminosité, ordres, GO. `absente` refuse comme `perdue` (refus
+      `liaison_absente`, « refusé : aucun retour du robot »). C'est le « armement refusé sur le
+      vrai robot tant que le signal n'existe pas » (T2), obtenu sans cas particulier : un robot
+      déployé sans L4d-1a ne bat pas.
+    - **STOP et Coupe ne sont jamais refusés**, comme aujourd'hui.
+    - **Ordres et GO exigent en plus le jeu** : `absent` et séance inconnue donnent « pas de jeu
+      sur ce robot » (inchangé) ; `perdu` donne un refus neuf, `jeu_perdu`, « refusé : le jeu ne
+      répond plus ». Armer et Envoyer n'en dépendent pas.
+    - **Le voile** ne s'affiche que liaison `perdue`. Liaison `absente` : pied « Liaison · aucun
+      retour du robot ». Le témoin `liaison` de l'état publié et la coche « robot » de l'écran
+      Prêt suivent la liaison ; le verrou de David et la coche « corps sûr » suivent le jeu.
+
+    1,0 s pour 5 Hz : les chiffres du battement du superviseur (`theatre_contrats/topics.py`),
+    déjà dans la maison. La constante vit dans `logique.py` (`LIAISON_PERIMEE_MS = 1000`), la
+    période dans le nœud ; `topics.py` documente les deux.
+28. **8e cause de désarmement : liaison perdue** (T1). Dans `_surveiller`, après « écran figé » et
+    « manche muet » (la cause la plus proche est dite la première), avant « 10 s au centre » :
+    liaison autre que `ok`, désarmement ordinaire (cinq Twist nuls, `jeu/console` stop,
+    anti-rebond de 1 s, bandeau « manche désarmé : liaison perdue »). **Rien ne réarme seul** :
+    au retour du lien, David ramène le manche au centre et touche « Armer ».
+    Ce que ça garantit : le robot s'arrête à 400 ms (deadman), la télécommande désarme au plus
+    tard 1,05 s après le dernier battement reçu ; un lien revenu après ne fait plus repartir
+    Didier. Limites assumées, écrites au README du paquet :
+    - une coupure de moins d'une seconde : Didier s'arrête à 400 ms et repart au retour, manche
+      encore en main ;
+    - un lien coupé dans un seul sens (la télécommande entend le robot, pas l'inverse) : le
+      deadman arrête, la télécommande reste armée ;
+    - `cmd_vel_remote` est publié en fiable, profondeur 10 : au retour d'un lien, jusqu'à dix
+      Twist en attente partent d'un coup. Après un désarmement les cinq derniers sont les zéros :
+      l'à-coup dure quelques millisecondes ; C3 (b) le regarde à la caméra.
+
+#### Un seul écrivain sur l'entrée 100 du mux
+
+29. **La branche « télécommande » de `wheels_bridge` est supprimée** (D24, question 2). Le pont
+    n'a plus d'éditeur sur `cmd_vel_remote` ; un `wheels` dont `anim` est faux est ignoré et dit
+    au journal (un avertissement par seconde au plus) ; `speed_factor` disparaît avec la branche
+    (fait 4 : les animations sortent à pleine échelle, comme partout où l'ancienne télécommande
+    ne tourne pas). La branche `anim` vers `cmd_vel_anim` ne change pas.
+    Pourquoi supprimer plutôt qu'écrire une règle de cohabitation :
+    - l'entrée 100 contourne le corps sûr ; une règle « jamais les deux en même temps » ne
+      tiendrait que par la discipline, et le plafond de 0,25 m/s ne vaudrait que pour l'une ;
+    - cette branche ne sert à personne qui roule : aucun roulage n'est permis avant le protocole
+      caméra (fait 5), et le protocole se rejoue avec la neuve ;
+    - le secours de conduite décidé par David, ce sont les faders, par la neuve (22 bis).
+
+    **Ce que ça retire, à dire à David** : l'ancienne télécommande ne peut plus faire tourner les
+    roues, et son `{wheels: stop}` n'a plus d'effet. Ce dernier n'était pas un arrêt : un Twist
+    nul sur l'entrée 100, qui masque les autres 0,5 s. L'arrêt d'une séquence par l'ancienne
+    reste `animation` `false`, inchangé.
+    Gravé : un test lit `packages/` et n'y trouve qu'un éditeur de `cmd_vel_remote`,
+    `telecommande_core` ; en sim, l'épreuve le relit dans le graphe (TC21).
+    *Si David répond non à la question 2* : la branche reste jusqu'à la suppression de `legacy/`,
+    bornée à 0,25 m/s, et la procédure de repli écrit « jamais les deux télécommandes allumées
+    ensemble ». D24 reste ouvert jusque-là.
+
+#### Tests de nœud (D18)
+
+30. **`twist_deadman_node` et `wheels_node` ont leurs tests de nœud avant le protocole caméra**,
+    par rclpy factice, dans `packages/didier_core/test/unit/` (à côté de `test_twist_deadman.py` ;
+    leur déménagement chez `didier_drive` est D5, L5). Ils gravent le comportement d'aujourd'hui,
+    plus le battement ; ils ne changent aucune règle. Valeurs écrites en dur, jamais recalculées
+    avec le code testé.
+
+    `test_twist_deadman_node.py` :
+    - un Twist reçu sur `cmd_vel_mux` ressort identique sur `cmd_vel`, dans le même rappel ;
+    - jamais nourri : un Twist nul à chaque tic ;
+    - nourri à t = 1 000 ms : rien au tic de 1 400, un nul à 1 401 puis à **chaque** tic suivant ;
+    - l'horloge est celle du nœud (`get_clock`), pas l'heure du système ;
+    - noms relatifs `cmd_vel_mux` et `cmd_vel`, type Twist, profondeur 10, tic de 50 ms,
+      `timeout_ms` 400 par défaut ;
+    - `roues/battement` : un `Empty` par appel du second minuteur (200 ms, horloge monotone),
+      nourri ou non, expiré ou non ; QoS best effort, profondeur 1 ; nom égal au contrat.
+
+    `test_wheels_node.py` :
+    - `WHEELS_CMD_VEL_ENABLED` vaut vrai dans `robot_config` et `main` construit alors
+      `WheelsCmdVelNode` ;
+    - abonnement relatif `cmd_vel`, type Twist ; un Twist (0,2 ; 0,5) appelle
+      `apply_twist(0.2, 0.5)` ;
+    - le minuteur (100 ms) appelle `process` ; une exception de `process` est journalisée et le
+      tic suivant l'appelle encore ;
+    - de bout en bout avec un faux PCA9685 et une horloge pilotée : un Twist, puis le silence ;
+      au premier tic après 400 ms les deux PWM sont à 0.
+
+    Contrôle par mutation, à noter dans la PR, chaque mutation devant rougir au moins un test :
+    retirer la republication, publier le nul une seule fois, 400 changé en 4 000, horloge murale
+    à la place de celle du nœud, battement retiré, battement conditionné à l'état du deadman,
+    `process` retiré du minuteur, `apply_twist` aux arguments inversés.
+
+#### Arrêt du nœud (T3)
+
+31. **T3 se ferme au déploiement, par construction : sur un Pi, le launch d'un appareil est le
+    PID 1 de son conteneur.** Tué, quel que soit le signal, il emporte tout le conteneur (fait
+    6) : un nœud orphelin et armé ne peut pas exister, et le deadman du robot couvre l'absence
+    de zéros. L'arrêt propre, lui, passe par SIGINT, que le launch relaie. Trois conditions, dont
+    deux sont neuves au gabarit (`verifier_appareil`, geste G8) :
+    - `stop_signal: SIGINT` dans le compose ARM (déjà gravé) ;
+    - **pas de `pid:` dans le compose ARM** (neuf) ;
+    - **la dernière commande du script d'entrée est `exec ros2 launch`** (neuf).
+
+    La sono et la télécommande les passent déjà. Rien n'est ajouté au nœud ni au launch : une
+    protection de plus dans le nœud (se tuer à la mort du parent) doublerait une garantie du
+    noyau. Reste connu, hors Pi : en sim le launch n'est pas PID 1 (`pid: "service:monde"`) ;
+    l'arrêt du service y passe par SIGINT et TC22 l'éprouve. Hors conteneur, le pilote `materiel`
+    n'a ni écran ni toucher : on ne peut pas armer. La mesure sur le vrai Pi (arrêts du service,
+    redéploiement, extinction, manche armé) est en L4d-1b (décision 41).
+
+#### L'ancienne télécommande et les gants (D26)
+
+32. **Les machines `gant-droit` et `gant-gauche` sont supprimées**, avec les groupes `glove-left`
+    et `glove-right` de `deploy/hosts` et leurs lignes de `test_arborescence.py` et de
+    `machines/README.md`. Un gant est un périphérique USB de la télécommande (fait 7, §3), pas un
+    Pi : ces entrées décrivent un montage qui n'existe plus et ne déploieraient que l'ancienne.
+    Le gant revient en L4d-1b comme pilote série (décision 36).
+    **L'ancienne télécommande reste le repli** jusqu'au premier roulage au sol de la neuve (§1,
+    question 3), avec un périmètre écrit dans `operations.md` : le fil, les animations, le visage ;
+    **plus la conduite** (décision 29). Sa suite CI et les trois tests du cœur qui lisent ses
+    compose restent tant qu'elle reste. `machines/telecommande/machine.yml` n'est pas touché en
+    L4d-1a ; le repli est éprouvé sur le Pi en L4d-1b (décision 42).
+
+#### Le protocole caméra, réécrit
+
+33. **`validate-cmdvel-protocol.sh` ne publie plus aucun mouvement.** Ses quatre épreuves passaient
+    par la branche supprimée (fait 4). Le fichier garde son nom et sa place (dix-sept fichiers
+    le citent) ; il devient le guide et le lecteur de preuves du protocole de L4d-1b : il
+    annonce chaque geste, David le fait aux faders, le script lit `robot.log` et les topics et rend
+    le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` et la mort du deadman.
+
+    | | Geste de David (roues hors sol, caméra en face) | Attendu |
+    |---|---|---|
+    | **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
+    | **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
+    | **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+    | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé |
+
+    Le texte complet va dans `operations.md` (§ protocole caméra) ; le verrou L1b y renvoie.
+    Aucun agent ne publie sur un topic de mouvement du vrai robot (§7, inchangé).
+
+#### Ce que L4d-1a supprime
+
+| Supprimé | Pourquoi c'est sûr |
+|---|---|
+| L'éditeur `cmd_vel_remote` de `wheels_bridge`, sa branche `anim` faux, `speed_factor` | décision 29 ; aucun éditeur de `wheels` hors animation dans `packages/` ni dans la sim |
+| La conduite par l'ancienne télécommande (faders, touches, réglette de vitesse, `{wheels: stop}`) | aucun roulage permis avant le protocole caméra ; le secours est aux faders de la neuve |
+| Les quatre épreuves `ros2 topic pub … wheels` du protocole caméra | décision 33 : remplacées par C1 à C4, aux faders |
+| `machines/gant-droit/`, `machines/gant-gauche/`, les groupes `glove-*` de l'inventaire | décision 32 : aucun gant connecté, aucun Pi de gant |
+| L'armement et les envois avec une liaison `absente` | décision 27 |
+| La liaison lue sur `corps/etat` ; « liaison perdue n'est pas une cause » (précisé le 29/11) | décisions 27 et 28 |
+
+Ni le STOP ni son chemin ne bougent. Les chemins roues qui restent : la télécommande neuve sur
+`cmd_vel_remote`, les trois entrées autonomes par le corps sûr.
+
+#### Épreuve de fumée
+
+Tout par rclpy, dans l'épreuve `telecommande` ; aucun `ros2 topic pub`. L'arrêt du service reste
+en dernier. `packages/didier_drive/` entre dans ses `chemins` (le deadman fait sa liaison) ;
+`attendu` passe à 22.
+
+- **TC2, étendu** : `roues/battement` arrive à 4 Hz au moins sur 3 s d'horloge murale ; le témoin
+  `liaison` est vrai.
+- **TC19, liaison perdue** : armé, manche poussé, `pkill -STOP` de `twist_deadman` (repère : cet
+  instant). Cinq Twist nuls sur `cmd_vel_remote` en 1,5 s au plus, puis plus rien ; témoins
+  `manche` et `liaison` faux ; « Armer » touché pendant la coupure : refus `liaison_perdue`.
+- **TC20, le lien revient** : `pkill -CONT`, manche toujours poussé. Témoin `liaison` vrai en 1 s
+  au plus ; **aucun Twist non nul sur `cmd_vel_remote` pendant 3 s** ; `cmd_vel` nul à la fin.
+  Puis manche au centre, « Armer », pousser : Didier avance (le réarmement à la main marche) ;
+  « Lâcher ».
+- **TC21, un seul écrivain** : le graphe ne connaît qu'un éditeur de `cmd_vel_remote`, le nœud
+  `telecommande`.
+- **TC22** : l'arrêt du service (l'ancien TC19).
+
+Geler le deadman fige aussi `cmd_vel` : en sim, Gazebo garde la dernière consigne et Didier
+dérive le temps du gel (2 s). C'est un artefact du banc, dit dans l'en-tête de l'épreuve ; sur le
+robot, le deadman local de `wheels_node` coupe (C4). L'épreuve ne juge pas la position.
+
+#### Tests exigés
+
+- `logique.py` : la table de la décision 27 ligne à ligne ; la 8e cause à 1 000 ms (armé) et
+  1 001 ms (désarmé) du dernier battement, horloge injectée ; pas de réarmement au retour ;
+  l'ordre des causes ; chaque règle contrôlée par mutation. Les tests qui armaient sans liaison
+  reçoivent un battement.
+- Contrat : `ROUES_BATTEMENT`, son type et sa QoS des deux côtés ; `std_msgs` au `package.xml` de
+  `telecommande_core`.
+- Rendu : les images de référence ne changent pas (aucun écran neuf).
+- Pont : `wheels` avec `anim` vrai sort sur `cmd_vel_anim` comme avant ; avec `anim` faux, rien ne
+  sort ; le nœud n'a pas d'éditeur `cmd_vel_remote` (rclpy factice).
+- Gabarit : les deux conditions neuves de G8, chacune rougie par un compose ou un script fautif.
+- Décision 30 pour les deux nœuds.
+
+#### Documentation du lot, critère de fin
+
+`README.md` de `telecommande_core` (liaison, huit causes, limites), `machines/telecommande/README.md`,
+`theatre_contrats/topics.py`, en-têtes de `drive.launch.py` et de `twist_mux.yaml` (un écrivain),
+`operations.md` (protocole C1 à C4, périmètre du repli), `machines/README.md`, `README.md`,
+`chantiers.md`, `tickets.md`.
+
+**Fin de L4d-1a** : suites vertes ; fumée verte (épreuve `telecommande` 22/22, `corps_sur`,
+`pannes` et `chantiers` rejouées, puisque `didier_drive` change) ; **relecture adverse Fable sans
+bloquant**, sur le diff et sur cette section ; robot redéployé sur le Pi de rechange hors robot
+(`deploy-pios.yml -e target_group=robot`, `ecart-pi.sh robot` vert, `/didier/roues/battement` vu
+à 5 Hz depuis le PC).
+
+### 12.2 L4d-1b — matériel
+
+Quand David a sur l'établi le Pi `c`, l'écran 3,5" ILI9486 480 × 320 tactile, un gant et le
+boîtier à faders. Un fait faux sur pièce : l'implémenteur s'arrête et le rapporte.
+
+34. **Essai d'écran, borné à 2 h, avant d'écrire un pilote** (décision 4). Trouver l'overlay qui
+    donne un framebuffer de 480 × 320 sans bureau (`multi-user.target`), y copier les neuf images
+    de référence, lire le toucher par evdev. Mesures notées dans `operations.md` : images
+    complètes par seconde (rendu Pillow, conversion, copie), délai entre le doigt et l'événement.
+    - 5 images par seconde ou plus, toucher sous 200 ms : on garde `rendu_ms: 200` ;
+    - entre 2 et 5 : `rendu_ms` monte, 500 au plus (sa borne) ;
+    - sous 2 : repli pygame (§9), sans toucher ni au cœur ni au rendu.
+35. **Une seule trame pour le manche, quel que soit le boîtier.** Les faders reçoivent un
+    firmware CircuitPython (`atelier/firmware/faders/code.py`) qui émet la trame du boîtier,
+    `R;seq;gauche;droite;00;crc8`, 50 Hz, sans condition, zone morte appliquée à bord. Elle
+    apporte ce qui manque à l'ancienne (fait 8) : émission au repos, numéro de séquence, CRC.
+    `manche.modele` dit seulement comment lire les deux axes.
+    - `remote_protocol.py` déménage dans `telecommande_core/pilotes/` (un paquet ROS n'importe
+      rien d'`atelier/`) : une seule copie, que le script de flash pose sur le Pico avec
+      `code.py` ; ses 39 tests suivent dans le paquet.
+    - Pilote hôte `manche` : pyserial sur `/dev/didier-manche` (règle udev sur le numéro de
+      série, comme le lidar), `decode_frame`, axes divisés par 1 000. Trame refusée : elle ne
+      compte pas. Port absent ou perdu : santé `absent`, nouvel essai chaque seconde ; le cœur
+      voit un manche muet.
+    - Conséquences : l'ancienne télécommande ne lit plus ce boîtier (elle ne conduit plus,
+      décision 29) ; l'ancien firmware est copié dans `atelier/firmware/faders/ancien/` avant
+      le flash s'il est lisible ; **L4d-2 n'a plus de pilote hôte à écrire**.
+    - `machines/telecommande/telecommande.yaml` passe à `modele: faders`. La sim lit ce fichier :
+      l'épreuve lit le modèle et pousse `{"gauche", "droite"}`.
+36. **Le gant : un état à 20 Hz, pas une ligne par touche.** Trame `G;seq;touches;crc8`, même
+    grammaire et même CRC, dans le même module ; `touches` est un masque : SUIVANT, STOP, STOP
+    IMPRO, C'EST MOI, REGARD LIBRE. Le pilote hôte rend une action par front montant. L'état
+    répété donne ce que la ligne par touche n'a pas : un gant débranché se voit (santé `absent`,
+    coche « gant » de l'écran Prêt), et le STOP du gant doit pouvoir se vérifier avant de jouer.
+    Firmware `atelier/firmware/gant/code.py`, repris du clavier matriciel de l'ancien
+    (`circuit_py/`), sans l'accéléromètre ; `/dev/didier-gant`. Un seul gant (§8).
+37. **Pilotes écran et toucher.** Écran : le chemin du framebuffer dans `telecommande.yaml`
+    (`ecran.fb`), taille et profondeur relues au démarrage ; autre chose que 480 × 320 : santé
+    `erreur`. Toucher : evdev, calibration mesurée aux quatre coins et écrite dans
+    `telecommande.yaml` ; **un toucher part à l'appui**, pas au relâchement (STOP agit tout de
+    suite), un seul par contact.
+38. **`machines/telecommande` devient l'entrée du gabarit** (décision 24). `machine.yml` neuf :
+    les quatre paquets, `launch_cmd`, `sentinelle_build`, `noeuds_attendus`
+    (`/didier/telecommande`), `sha_deploye`, règles udev, unité d'extinction. Compose ARM : accès
+    aux périphériques par classe (`device_cgroup_rules` : séries USB, entrées, framebuffer) et
+    `/dev` monté en lecture seule, jamais `privileged`. Le commentaire de L4a (« `devices:`
+    nommés ») est remplacé : un périphérique nommé et absent empêche le conteneur de démarrer,
+    donc le STOP de l'écran. **Critère : le conteneur démarre sans gant ni faders et les retrouve
+    au branchement, sans redémarrage.** L'overlay de l'écran et la cible sans bureau passent par
+    `config-hote`, étendu de façon générique (aucun rôle par appareil). `test_gabarit.py` passe à
+    `assert not gestes` ; les trois listes de `test_arborescence.py` reçoivent la machine.
+39. **Déploiement en une commande** : `ansible-playbook -i hosts deploy-pios.yml -e
+    target_group=control`, puis `./ecart-pi.sh control` vert, `attendu/control.txt` gravé. Aucun
+    geste avant ni après, sauf un redémarrage si l'overlay vient de changer, que le playbook
+    annonce. Prouvé en rejouant sur un `~/ros2_ws` effacé.
+40. **« Éteindre la télécommande »** (réponse 5 du §11). Une 4e ligne de l'écran Réglages ouvre
+    une confirmation (10e écran, image de référence) : « Éteindre » et « Retour », hors de la
+    zone de la ligne touchée (leçon de Lâcher / Armer). L'action `eteindre` n'est acceptée que de
+    l'écran ; elle désarme d'abord (zéros, `jeu/console` stop), puis appelle une 5e famille de
+    pilotes, `hote` : en sim elle note la demande, sur le Pi elle écrit un fichier dans un dossier
+    monté. Une unité systemd `.path` versionnée (`machines/telecommande/systemd/`) le voit et
+    éteint l'hôte ; Docker arrête le conteneur par SIGINT. Le conteneur n'a aucun droit sur
+    l'hôte. **L'unité ne s'essaie qu'avec un faux `systemctl` en tête du PATH** (`CLAUDE.md`) ;
+    la vraie extinction, c'est le doigt de David.
+41. **Repos des faders (T4) : mesurer, puis régler à bord.** Un fader n'a pas de ressort. Le
+    script de mesure lit la trame brute pendant que David fait dix retours au centre sans
+    regarder, par fader. La zone morte **du firmware** vaut le plus grand écart mesuré plus cinq
+    points de la demi-course, dix au moins ; elle est ré-étalée (`apply_deadzone`), et le cœur
+    garde ses 10 % par-dessus. La marge qui manquait (à 11 %, armé pour toujours à 1,6 cm/s) vient
+    de là, pas d'un réglage de plus dans le cœur. Au-delà de trente points : on s'arrête, les
+    faders ne tiennent pas un centre à l'aveugle, David tranche (repère sur le boîtier). Jugé par
+    C2. Sur le Pi, on mesure aussi T3 : manche armé, cinq zéros vus depuis le PC à l'arrêt du
+    service, au redéploiement et à « Éteindre ».
+42. **Le repli, éprouvé avant de réécrire `machine.yml`** (D26 ; sans objet si David répond oui à
+    la question 3). L'ancienne est déployée telle quelle sur le Pi `c` et vue publier `audio` sur
+    un appui de David. Son `machine.yml` devient `machines/telecommande-ancienne/machine.yml` ;
+    le repli est une commande, écrite dans `operations.md` et rejouée une fois après la neuve :
+    `deploy-pios.yml -e target_group=control -e machine=telecommande-ancienne`.
+43. **T14** : pas de retour de luminosité côté robot (un contrat de plus dans le nœud des lumières
+    pour une ligne d'écran). L'écran affiche « — » tant qu'on n'a pas appuyé, puis la valeur
+    envoyée.
+
+**Porte de L4d-1b** : `ecart-pi.sh control` vert ; protocole caméra **C1 à C4, 4/4**, avec les
+faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et du firmware.
+
+**Ce que David fait** :
+
+1. Poser sur l'établi le Pi `c` avec l'écran monté, le boîtier à faders et un gant, branchés en
+   USB sur le Pi ; allumer.
+2. Tenir le bouton BOOT de chaque Pico en le rebranchant, à la demande (pose de CircuitPython).
+3. Un quart d'heure de mesures : toucher les quatre coins de l'écran, dix retours au centre de
+   chaque fader sans regarder, montrer les cinq touches du gant.
+4. Le protocole caméra, une demi-heure : Didier roues hors sol, caméra en face, les gestes de C1
+   à C4 que le script annonce.
+5. Toucher « Éteindre » une fois.
+
+### 12.3 Questions à David
+
+| # | Question | Recommandation | Si non |
+|---|---|---|---|
+| 1 | Le signal de vie du robot sort du deadman (`twist_deadman` publie `roues/battement`) : d'accord pour toucher ce nœud, sans changer ses deux rappels ? | **oui** : c'est le seul producteur dont le silence veut dire « le maillon de sécurité ne tourne plus » ; ses tests de nœud arrivent dans le même lot | `wheels_bridge` le publie ; la liaison ne voit plus un deadman figé (décision 26) |
+| 2 | L'ancienne télécommande ne peut plus faire tourner les roues dès L4d-1a (faders, touches, `{wheels: stop}`) : d'accord ? | **oui** : rien ne roule avant le protocole caméra, et une entrée qui contourne le corps sûr n'a qu'un écrivain, plafonné | la branche reste jusqu'à la fin de `legacy/`, bornée à 0,25 m/s, avec la consigne « jamais les deux allumées » (décision 29) |
+| 3 | Supprimer l'ancienne télécommande à la fin de L4d-1b (protocole caméra 4/4 de la neuve) au lieu d'attendre le premier roulage au sol ? | **oui** : elle ne conduit plus, ne tourne nulle part depuis L4a-2, et le premier roulage attend la refonte électrique. Le repli réel est la page scène, éprouvée chaque nuit. On gagne 12 000 lignes, une suite CI et la décision 42 | elle reste le repli du fil, éprouvée une fois sur le Pi (décision 42) |
