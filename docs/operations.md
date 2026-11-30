@@ -1366,8 +1366,8 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   commite) vaut par défaut le checkout de David, qui est sur sa branche de travail et non sur `main`.
   Le checkout où tourne la fumée (`dodo` : `~/dev-local/theatre-robot-fumee-main`) n'y est pour rien.
   Le programme dit désormais la branche lue (« le checkout … n'est pas sur la branche main (<branche>) »)
-  au lieu d'un « essai, … ou checkout hors main » pour toutes les causes. Où doit vivre la page de
-  nuit (dépôt local, GitHub) reste à trancher (ticket T12).
+  au lieu d'un « essai, … ou checkout hors main » pour toutes les causes. Décision de David (30/11) :
+  comme avant le 24/11, `dodo` passe `FUMEE_DEPOT` = son worktree de fumée, sur `main`, et pousse.
 - **`--famille logique`** (F2, 28/11) : les épreuves `famille = "logique"` du plan, précédées de
   `image` et `demarrage` seuls ; la sonde rtf n'est **ni jouée ni exigée** (`rtf` absent du
   résultat, note sur la page). Toute autre fumée garde la porte rtf intacte. Le plan refuse une
@@ -1505,7 +1505,8 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
   `~/.bashrc`, 29/11), ou l'écrit à l'agent, qui la lance détachée (`systemd-run --user`) : c'est le
   **seul** cas où un agent éteint le poste, et seulement sur demande écrite de David (règle du 29/11,
   `CLAUDE.md` ; le 07/11 à 21:07, un essai « à blanc » avait éteint le PC). Ce que fait `dodo` :
-  `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q main && git reset -q --hard origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
+  `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q main && git reset -q --hard origin/main && cd machines/sim && FUMEE_DEPOT=~/dev-local/theatre-robot-fumee-main python3 -m fumee --tout; git -C ~/dev-local/theatre-robot-fumee-main push -q origin main; systemctl poweroff`
+  — la page et l'historique de la nuit sont commités dans `docs/fumee` de ce worktree (sur `main`) et poussés, comme les fumées nocturnes jusqu'au 24/11 (décision de David, 30/11, ticket T12).
   (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est écrite avant, mais **pas
   commitée** tant que le checkout est détaché, T12 ci-dessus). Depuis T11 (30/11), une bloquante rouge
   est rejouée puis, `--tout` oblige, la suite est jouée « non probante » : une nuit rouge couvre
