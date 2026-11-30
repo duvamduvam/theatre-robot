@@ -1319,11 +1319,20 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   compte pas comme rouge dans « due ? ». Codes : 0 vert, 1 rouge, 2 refus, 3 invalide.
 - **Rejeu** : une épreuve invalidée par la chaleur ou l'enregistreur est tuée, la sim arrêtée
   (journaux récoltés avant), le PC attendu sous 80 °C (20 min au plus), puis elle est **rejouée
-  seule** sur une sim neuve, deux fois au plus. Un rouge n'est jamais rejoué. À **88 °C**, toute la
+  seule** sur une sim neuve, deux fois au plus. Un rouge n'est pas rejoué, sauf celui d'une **bloquante** (T11, 30/11, ci-dessous). À **88 °C**, toute la
   fumée s'arrête (jamais au-delà de 90 °C). `FUMEE_THERMOMETRE=<fichier>` (un nombre) remplace
   `sensors`, pour l'essai du §8 seulement.
 - **Un rouge n'arrête plus la fumée** : seuls `image`, `demarrage`, `rtf` et `corps_sur` bloquent
   la suite ; toutes les autres rendent leur compteur.
+- **Bloquante rouge : rejeu, puis « non probante »** (T11, 30/11 ; le 30/11 à 00:33 `corps_sur` rouge
+  avait fait finir la fumée de nuit en 13 min au lieu de 65). Une bloquante rouge est **rejouée une
+  fois seule** (mêmes gardes de température qu'un rejeu d'invalide). Verte : la fumée continue,
+  la page et les notes disent « rouge puis verte au rejeu (instable) ». Encore rouge : avec
+  **`--tout`** (donc `dodo`), les épreuves bloquées sont **quand même lancées** et marquées
+  **« non probante (bloquée par corps_sur) »** : jamais comptées vertes, verdict global rouge, rien
+  de validé (spec A0 : pas de répétition sur un corps sûr en défaut). Sans `--tout` (ciblée,
+  minuterie, branche) : « non lancée » comme avant. Le socle (`image`, `demarrage`, `rtf`) rouge ou
+  invalide bloque toujours sans rien lancer. Le résumé de statut ajoute « N non probantes » quand il y en a.
 - **Images** : chacune porte l'étiquette `didier.empreinte` (sha256 de ses fichiers de
   `CHEMINS_IMAGES` et du compose ; depuis L3d, 28/11, `images.PAR_IMAGE` est lu dans le compose :
   le contexte du build et les deux listes de `conf`, ou la clé `x-empreinte` du service) ; même empreinte = réutilisée, sinon seule elle est reconstruite
@@ -1351,7 +1360,16 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   cours. La minuterie n'attend pas et ne passe jamais devant une fumée en attente (« reporté »).
 - **Pages hors du dépôt** : un essai, ou toute fumée quand le dépôt (`FUMEE_DEPOT`, le checkout de
   David par défaut) n'est pas sur la branche `main`, écrit sous `~/tmp/didier/fumee-essais/`, jamais
-  dans son `docs/fumee` (28/11 : des pages y étaient tombées sur `etude-visage`).
+  dans son `docs/fumee` (28/11 : des pages y étaient tombées sur `etude-visage`). **T12 (30/11)** :
+  un checkout en **HEAD détaché** (c'est ce que laisse `dodo`, `git checkout --detach origin/main`)
+  n'est pas « sur la branche `main` » : la fumée de nuit du 30/11 (sha de `origin/main`, branche
+  `main`, `essai` faux : ce n'était PAS un essai) a été écrite sous `fumee-essais/` et non commitée.
+  C'est la règle voulue (un commit sur HEAD détaché ne serait atteint par aucune branche) ; le
+  programme la dit désormais exactement, en note de la page et au journal (« le checkout … n'est pas
+  sur la branche main (HEAD détaché) »), au lieu d'un « essai, … ou checkout hors main » pour toutes
+  les causes. Pour que la page de `dodo` soit commitée, `dodo` doit se mettre sur la branche (par
+  exemple `git checkout -q main && git merge -q --ff-only origin/main` à la place du `--detach`) ;
+  `~/.bashrc` est à David, il n'a pas été touché.
 - **`--famille logique`** (F2, 28/11) : les épreuves `famille = "logique"` du plan, précédées de
   `image` et `demarrage` seuls ; la sonde rtf n'est **ni jouée ni exigée** (`rtf` absent du
   résultat, note sur la page). Toute autre fumée garde la porte rtf intacte. Le plan refuse une
@@ -1490,7 +1508,10 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
   **seul** cas où un agent éteint le poste, et seulement sur demande écrite de David (règle du 29/11,
   `CLAUDE.md` ; le 07/11 à 21:07, un essai « à blanc » avait éteint le PC). Ce que fait `dodo` :
   `cd ~/dev-local/theatre-robot-fumee-main && git fetch -q origin && git checkout -q --detach origin/main && cd machines/sim && python3 -m fumee --tout; systemctl poweroff`
-  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est commitée avant). Le
+  (`;` et non `&&` : le PC s'éteint même sur une fumée rouge ; la page est écrite avant, mais **pas
+  commitée** tant que le checkout est détaché, T12 ci-dessus). Depuis T11 (30/11), une bloquante rouge
+  est rejouée puis, `--tout` oblige, la suite est jouée « non probante » : une nuit rouge couvre
+  quand même tout le plan. Le
   programme de fumée lui-même n'éteint jamais le PC. Pour tester une extinction : un faux
   `systemctl` en tête du PATH, jamais le vrai.
 

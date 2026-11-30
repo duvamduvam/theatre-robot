@@ -123,6 +123,26 @@ actuel (7 depuis F2, 28/11 : `pannes`, V-R2, a sa sim au scénario `demo`). Le d
 Aucune autre épreuve ne bloque : un rouge n'arrête plus la fumée, toutes les épreuves rendent
 leur compteur.
 
+**Précisé le 30/11 (T11, décision de David).** Le 30/11 à 00:33, `corps_sur` est sortie rouge (24/25),
+les six épreuves suivantes n'ont pas été lancées et la fumée de nuit a fini en 13 min au lieu de 65.
+Désormais :
+
+1. Une épreuve **bloquante rouge** est d'abord **rejouée une fois seule** (sim arrêtée, PC sous
+   80 °C, sim neuve : mêmes gardes que le rejeu d'une invalide). Verte au rejeu : la fumée continue
+   normalement, l'épreuve porte « rouge puis verte au rejeu (instable) » (détail de la page et
+   note) : à voir comme instable, jamais caché. Encore rouge : le rouge reste (« rouge aussi au rejeu »).
+2. **Avec `--tout` seulement** (c'est ce que lance `dodo`), les épreuves bloquées par une bloquante
+   restée rouge sont **lancées quand même**. Leur statut est **`non_probante`** (champs `constat` =
+   le statut réel, `bloquee_par`), page : pastille « non probante » et détail « non probante
+   (bloquée par corps_sur) — constat : vert 18/18 ». Une `non_probante` ne compte **jamais** vert
+   (bilan de la page, `rapport.verdict` : rouge même sans rouge à côté) : le verdict global reste
+   rouge, et la règle de la spec A0 (pas de répétition sur un corps sûr en défaut) reste vraie pour
+   le verdict : on recueille de l'information, on ne valide rien. Elles ne bloquent pas à leur
+   tour.
+3. Inchangé : hors `--tout` (fumées ciblées, minuterie, branche) le blocage est celui d'avant (`non_lance`) ; une
+   bloquante **invalide** ou du socle (`image`, `demarrage`, `rtf` : sans elles la sim n'existe
+   pas) bloque toujours sans rien lancer ; 88 °C arrête tout, même en `--tout`.
+
 ## 4. Trois verdicts
 
 | Verdict | Quand |
@@ -199,7 +219,10 @@ Valeurs gravées, jamais recalculées par le code testé :
 4. Verdict d'une fumée : vert / rouge / invalide ; facultative non lancée.
 5. Rejeu : avec un faux exécuteur et un faux thermomètre, une épreuve invalidée est rejouée
    seule, deux fois au plus ; une épreuve rouge banc sain n'est **jamais** rejouée.
-6. Bloquants : rouge de `corps_sur` → suivantes `non_lance` ; rouge de `a1` → `objets` lancée.
+6. Bloquants : rouge de `corps_sur` (2 fois : lancement et rejeu) → suivantes `non_lance` ; rouge de `a1`
+   → `objets` lancée. T11 (30/11) : rouge puis verte au rejeu → la fumée continue, verdict vert, mention ;
+   `--tout` → suivantes `non_probante` (jamais vertes, verdict rouge, y compris par `main()`), sans
+   `--tout` → `non_lance` ; socle rouge et 88 °C → rien derrière, même en `--tout`.
 7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim (7 depuis F2 : V-R2).
 8. Empreinte d'image : stable, change si un fichier de `CHEMINS_IMAGES` change.
 9. Hors ligne : aucune commande `docker compose build`, conversation `non_lance`.

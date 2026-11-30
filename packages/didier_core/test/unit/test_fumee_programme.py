@@ -488,14 +488,122 @@ def test_temps_reel_trop_bas_deux_fois_invalide_et_bloque(tmp_path):
 
 # --- 6. Bloquants ------------------------------------------------------------------------------
 
+def _deux_rouges():
+    """corps_sur rouge au 1er lancement ET au rejeu (T11 : une bloquante rouge est rejouée une fois)."""
+    return {"validate-corps-sur.sh": [(ligne("corps_sur", 24, 1), 1), (ligne("corps_sur", 23, 2), 1)]}
+
+
 def test_rouge_de_corps_sur_bloque_les_suivantes(tmp_path, secrets):
-    sy = Faux(comptes={"validate-corps-sur.sh": [(ligne("corps_sur", 24, 1), 1)]})
-    r = epreuve.derouler(contexte(tmp_path, sy), PLAN)
+    sy = Faux(comptes=_deux_rouges())
+    f = contexte(tmp_path, sy)
+    r = epreuve.derouler(f, PLAN)
     s = statuts(r)
     assert s["corps_sur"] == "rouge"
     assert [s[i] for i in ("pannes", "chantiers", "a1", "objets", "conversation")] == ["non_lance"] * 5
     assert r[-1]["detail"] == "non lancée : « corps_sur » n'est pas verte"
-    assert sy.lances[-1] == "validate-corps-sur.sh"
+    assert sy.lances[-2:] == ["validate-corps-sur.sh"] * 2   # rejouée UNE fois, seule ; rien derrière
+    assert (r[10]["ok"], r[10]["ko"]) == (23, 2) and r[10]["detail"] == "rouge aussi au rejeu"
+    assert "corps_sur rouge (compteur faux) : bloquante, rejouée une fois seule" in f.notes
+
+
+def test_bloquante_rouge_puis_verte_au_rejeu_la_fumee_continue_et_le_dit(tmp_path, secrets):
+    sy = Faux(comptes={"validate-corps-sur.sh": [(ligne("corps_sur", 24, 1), 1)]})   # 2e lancement : vert
+    f = contexte(tmp_path, sy)
+    r = epreuve.derouler(f, PLAN)
+    assert set(statuts(r).values()) == {"vert"}
+    assert r[10]["id"] == "corps_sur" and r[10]["detail"] == "rouge puis verte au rejeu (instable)"
+    assert sy.lances.count("validate-corps-sur.sh") == 2 and "validate-conversation.sh" in sy.lances
+    assert "corps_sur : rouge puis verte au rejeu — à voir comme instable" in f.notes
+    assert rapport.verdict(r) == ("vert", None)
+
+
+def test_rejeu_d_une_bloquante_rouge_attend_le_paquet_sous_80_degres(tmp_path, secrets, monkeypatch):
+    # mêmes gardes qu'un rejeu d'invalide : refroidir() est appelé avant le rejeu, jamais avant le 1er essai à froid.
+    appels = []
+    monkeypatch.setattr(epreuve, "refroidir", lambda f: appels.append(f.sy.lances.count("validate-corps-sur.sh")) or True)
+    sy = Faux(comptes={"validate-corps-sur.sh": [(ligne("corps_sur", 24, 1), 1)]})
+    epreuve.derouler(contexte(tmp_path, sy), plans.choisir(PLAN, ["corps_sur"]))
+    assert sy.lances.count("validate-corps-sur.sh") == 2
+    assert appels == [1]   # une seule fois, quand le 1er lancement a eu lieu et pas le rejeu
+    assert len(sy.ups()) == 2   # sim du démarrage (partagée), puis une sim NEUVE pour le rejeu (corps sûr verrouillé)
+
+
+def test_une_rouge_non_bloquante_n_est_pas_rejouee_meme_en_tout(tmp_path):
+    sy = Faux(comptes={"validate-jeu-a1.sh": [(ligne("a1", 12, 2), 1)]})
+    r = epreuve.derouler(contexte(tmp_path, sy), plans.choisir(PLAN, ["a1"]), tout=True)
+    assert sy.lances == ["validate-jeu-a1.sh"] and statuts(r)["a1"] == "rouge"
+
+
+def test_tout_lance_les_bloquees_non_probantes_jamais_vertes(tmp_path, secrets):
+    sy = Faux(comptes=_deux_rouges())
+    f = contexte(tmp_path, sy)
+    r = epreuve.derouler(f, PLAN, tout=True)
+    s = statuts(r)
+    assert s["corps_sur"] == "rouge"
+    assert [s[i] for i in IDS[11:]] == ["non_probante"] * 6   # pannes, chantiers, a1, telecommande, objets, conversation
+    assert sy.lances[-6:] == ["validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
+                              "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
+    a1 = next(e for e in r if e["id"] == "a1")
+    assert (a1["constat"], a1["bloquee_par"], a1["ok"], a1["attendu"]) == ("vert", "corps_sur", 18, 18)
+    assert a1["detail"] == "non probante (bloquée par corps_sur) — constat : vert 18/18"
+    assert "vert" not in [e["statut"] for e in r[11:]]
+    assert rapport.verdict(r) == ("rouge", "corps_sur")
+
+
+def test_tout_non_probante_une_rouge_reste_non_probante_et_ne_bloque_pas_davantage(tmp_path, secrets):
+    comptes = {**_deux_rouges(), "validate-jeu-a1.sh": [(ligne("a1", 12, 2), 1)]}
+    r = epreuve.derouler(contexte(tmp_path, Faux(comptes=comptes)), PLAN, tout=True)
+    a1 = next(e for e in r if e["id"] == "a1")
+    assert (a1["statut"], a1["constat"]) == ("non_probante", "rouge")
+    assert next(e for e in r if e["id"] == "objets")["statut"] == "non_probante"
+
+
+def test_tout_ne_force_ni_le_socle_ni_l_arret_a_88_degres(tmp_path):
+    # rtf invalide (temps réel) : la sim ne sert à rien, rien n'est lancé même en --tout
+    sy = Faux()
+    reponse = sy.sortie
+    sy.sortie = lambda cmd, **k: (0, "RTF=0.700 messages=300\n") if "python3 - rtf" in " ".join(cmd) else reponse(cmd, **k)
+    r = epreuve.derouler(contexte(tmp_path, sy), plans.choisir(PLAN, ["namespace"]), tout=True)
+    assert statuts(r)["namespace"] == "non_lance" and sy.lances == []
+    # 88 °C : arrêt de TOUT, même en --tout
+    sy = Faux(chaud=lambda sy: 88.5 if sy.en_cours == "validate-jeu-a1.sh" else 60.0)
+    r = epreuve.derouler(contexte(tmp_path, sy), plans.choisir(PLAN, ["a1", "objets"]), tout=True)
+    assert statuts(r)["objets"] == "non_lance" and "validate-objets.sh" not in sy.lances
+
+
+def test_tout_88_degres_pendant_une_non_probante_arrete_les_suivantes(tmp_path, secrets):
+    sy = Faux(chaud=lambda sy: 88.5 if sy.en_cours == "validate-rehearsal-faults.sh" else 60.0, comptes=_deux_rouges())
+    r = epreuve.derouler(contexte(tmp_path, sy), PLAN, tout=True)
+    s = statuts(r)
+    assert s["pannes"] == "invalide" and [s[i] for i in IDS[12:]] == ["non_lance"] * 5
+    assert "validate-rehearsal-chantiers.sh" not in sy.lances
+
+
+def test_tout_une_bloquante_du_socle_rouge_ne_lance_rien_derriere(tmp_path):
+    sy = Faux()
+    reponse = sy.sortie
+    sy.sortie = lambda cmd, **k: (0, "RTF=0.0 messages=0\n") if "python3 - rtf" in " ".join(cmd) else reponse(cmd, **k)
+    r = epreuve.derouler(contexte(tmp_path, sy), plans.choisir(PLAN, ["namespace"]), tout=True)
+    assert statuts(r)["rtf"] == "rouge" and statuts(r)["namespace"] == "non_lance" and sy.lances == []
+
+
+def test_une_non_probante_sans_rouge_ne_rend_jamais_la_fumee_verte():
+    ep = _fumee()[:-1] + [{"id": "conversation", "statut": "non_probante"}]
+    assert rapport.verdict(ep) == ("rouge", None)
+
+
+def test_page_et_historique_d_une_fumee_avec_non_probantes():
+    ep = _fumee(corps_sur="rouge", a1="non_probante")
+    res = {"id": "2026-11-30-0022", "debut": "2026-11-30T00:22:00+01:00", "verdict": "rouge", "bloquant": "corps_sur",
+           "epreuves": ep}
+    page = fp.rendre_page(res)
+    assert '<span class="verdict non_probante">non probante</span>' in page
+    assert "les suivantes ont été lancées quand même (--tout), à titre d&#x27;information seulement : NON PROBANTES" in page
+    assert "n&#x27;ont pas été lancées" not in page
+    assert fp.score({"statut": "non_probante", "ok": 18, "attendu": 18}) == "non_probante 18/18"
+    assert statut.resume({"verdict": "rouge", "epreuves": [{"statut": "rouge"}, {"statut": "non_probante"}],
+                          "duree_s": 600}, 17) == \
+        "rouge : 0 vertes, 1 rouges, 0 invalides, 0 non lancées, 1 non probantes (2 sur 17 du plan), 10 min"
 
 
 def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
@@ -1390,6 +1498,57 @@ def test_page_jamais_dans_docs_fumee_d_un_checkout_hors_main(banc, monkeypatch, 
     assert programme.main([], sy=sy) == 0
     assert (tmp_path / "depot" / "docs" / "fumee").exists() is dans_le_depot
     assert bool(list((tmp_path / "maison" / "tmp" / "didier" / "fumee-essais").glob("*.html"))) is not dans_le_depot
+
+
+def _plan_bloquant(tmp_path):
+    """Le petit plan, `namespace` bloquante (comme corps_sur dans le vrai plan)."""
+    (tmp_path / "plan.toml").write_text(PETIT_PLAN.replace('id = "namespace"\n', 'id = "namespace"\nbloque = ["*"]\n'))
+
+
+def _deux_rouges_namespace():
+    ns = next(e for e in PLAN if e.id == "namespace")
+    return {ns.script: [(ligne("namespace", ns.attendu - 1, 1), 1)] * 2}
+
+
+def test_main_tout_lance_les_bloquees_non_probantes_verdict_rouge(banc):
+    sy, tmp_path = banc
+    _plan_bloquant(tmp_path)
+    sy.comptes = _deux_rouges_namespace()
+    assert programme.main(["--tout"], sy=sy) == 1
+    r = _resultat(tmp_path)
+    assert {e["id"]: e["statut"] for e in r["epreuves"]} == {
+        "image": "vert", "demarrage": "vert", "rtf": "vert", "namespace": "rouge", "catalogue": "non_probante",
+        "edition": "non_probante", "machines": "non_probante", "audio": "non_probante"}
+    assert (r["verdict"], r["bloquant"]) == ("rouge", "namespace")
+    ligne_h = json.loads((tmp_path / "pages" / "historique.jsonl").read_text().splitlines()[-1])
+    assert ligne_h["epreuves"]["audio"] == "non_probante 10/10" and ligne_h["verdict"] == "rouge"
+    assert fp.dernier_vert(fp.lire_resultats(tmp_path / "pages")) is None
+
+
+def test_main_sans_tout_le_blocage_reste_inchange(banc):
+    sy, tmp_path = banc
+    _plan_bloquant(tmp_path)
+    sy.comptes = _deux_rouges_namespace()
+    assert programme.main(["--rev", "origin/main"], sy=sy) == 1   # sur origin/main : tout le plan, sans --tout
+    r = _resultat(tmp_path)
+    assert [e["statut"] for e in r["epreuves"][3:]] == ["rouge", "non_lance", "non_lance", "non_lance", "non_lance"]
+
+
+def test_checkout_detache_dit_pourquoi_la_page_n_est_pas_dans_docs_fumee(banc, monkeypatch):
+    # T12 (30/11) : `dodo` fait `git checkout --detach origin/main` ; HEAD détaché n'est pas la branche
+    # main. La fumée n'est PAS un essai ; la page va sous fumee-essais, et la note et le journal le disent
+    # (avant : « essai … ou checkout hors main », pour toutes les causes).
+    sy, tmp_path = banc
+    del sy.env["FUMEE_SORTIE"]
+    sy.branche = "HEAD"
+    monkeypatch.setenv("HOME", str(tmp_path / "maison"))
+    assert programme.main([], sy=sy) == 0
+    r = _resultat(tmp_path)
+    assert r["essai"] is False and r["branche"] == "main"
+    cause = "le checkout {} n'est pas sur la branche main (HEAD détaché)".format(tmp_path / "depot")
+    assert "page écrite hors de docs/fumee : " + cause in r["notes"]
+    journal = (tmp_path / "etat" / "journal.log").read_text()
+    assert "page non commitée ({})".format(cause) in journal and "essai" not in journal.split("fin fumée")[1]
 
 
 # Le faux gh : en tête du PATH, il note ses arguments (un par ligne, appel séparé par « -- ») et

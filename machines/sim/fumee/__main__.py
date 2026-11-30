@@ -166,7 +166,7 @@ def main(argv=None, sy=None) -> int:
         profil.demarrer()
         avant = sy.sortie(["git", "-C", str(arbre), "status", "--porcelain"])[1]
         banc.journal(etat, "début fumée {} sur {} ({}) — {}".format(ident, sha[:7], o.rev, raison))
-        resultats = derouler(f, choisis)
+        resultats = derouler(f, choisis, tout=o.tout)
         f.sim.arreter("fin")
         if o.minuterie and any(r["id"] == "rtf" and r["statut"] == "invalide" for r in resultats):
             shutil.rmtree(jdir, ignore_errors=True)
@@ -196,9 +196,16 @@ def main(argv=None, sy=None) -> int:
                 "image_reconstruite": f.image_reconstruite, "coeurs_reserves": f.coeurs or "aucun",
                 "programme": "fumee F1", "famille": o.famille, "hors_ligne": hors_ligne, "reprise_de": reprise and reprise["id"]}
         sortie = _sortie(sy, depot, meta["essai"])
+        dans_depot = sortie == depot / "docs" / "fumee"
+        # T12 (30/11) : le message disait « essai … ou checkout hors main » pour toutes les causes ; un
+        # `dodo` (checkout --detach origin/main) rend HEAD détaché, donc « pas sur la branche main ».
+        pourquoi = ("essai" if meta["essai"] else "FUMEE_SORTIE" if env.get("FUMEE_SORTIE") else
+                    "le checkout {} n'est pas sur la branche main ({})".format(depot, _branche_du_depot(sy, depot)))
+        if not dans_depot and not meta["essai"] and not env.get("FUMEE_SORTIE"):
+            f.notes.append("page écrite hors de docs/fumee : " + pourquoi)
         res = rapport.finaliser(f, sortie, brut, meta, resultats)
-        quoi = (rapport.commiter(sy, depot, res) if env.get("FUMEE_COMMIT", "1") == "1" and sortie == depot / "docs" / "fumee"
-                else "page non commitée (essai, FUMEE_COMMIT, FUMEE_SORTIE ou checkout hors main)")
+        quoi = (rapport.commiter(sy, depot, res) if env.get("FUMEE_COMMIT", "1") == "1" and dans_depot
+                else "page non commitée ({})".format(pourquoi if not dans_depot else "FUMEE_COMMIT=0"))
         depot_gh = statut.depot_github(sy, depot) if statut_actif and not de_main and not o.minuterie else None
         if depot_gh:
             quoi += " ; " + statut.poser(sy, etat, depot_gh, res, len(le_plan), hors_ligne)
@@ -227,6 +234,12 @@ def main(argv=None, sy=None) -> int:
         banc.liberer_verrou_sim(occupee, contenu_verrou)
         shutil.rmtree(tmp, ignore_errors=True)
         os.close(verrou)
+
+
+def _branche_du_depot(sy, depot: Path) -> str:
+    """La branche du checkout, « HEAD » s'il est détaché (cas de `dodo`)."""
+    branche = sy.sortie(["git", "-C", str(depot), "rev-parse", "--abbrev-ref", "HEAD"])[1].strip()
+    return "HEAD détaché" if branche == "HEAD" else branche
 
 
 def _sortie(sy, depot: Path, essai: bool) -> Path:

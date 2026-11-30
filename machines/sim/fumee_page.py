@@ -39,7 +39,8 @@ Format de `resultat.json` (version 1) :
     notes       [str] observations non bloquantes (arbre modifié pendant la
                       fumée, journal tronqué…)
     epreuves    [ {id, statut, ok, attendu, ko, obtenu, detail, duree_s, journal} ]
-                statut : « vert » | « rouge » | « non_lance » | « invalide » (F1,
+                statut : « vert » | « rouge » | « non_lance » | « non_probante » (T11 : jouée
+                derrière une bloquante rouge, jamais vert) | « invalide » (F1,
                 25/11 : un gardien du banc a parlé — chaleur, temps réel, réseau,
                 enregistreur mort ; ni vert ni rouge). Les épreuves absentes sont
                 complétées en « non_lance » par la page. Une ÉPREUVE (un script, une
@@ -315,7 +316,7 @@ CSS = """  :root { --fond:#fbfaf7; --texte:#1f2328; --doux:#5b636b; --trait:#e3e
   .verdict { display:inline-block; font-size:.75rem; font-weight:600; text-transform:uppercase;
              letter-spacing:.03em; padding:.1rem .5rem; border-radius:99px; color:#fff; margin-left:.4rem; vertical-align:middle; }
   .vert { background:var(--vert); } .rouge { background:var(--rouge); }
-  .orange, .invalide { background:var(--orange); } .non_lance { background:var(--gris); }
+  .orange, .invalide { background:var(--orange); } .non_lance, .non_probante { background:var(--gris); }
   table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--trait); }
   .doux { color:var(--doux); }
   footer { margin-top:3rem; font-size:.85rem; color:var(--doux); border-top:1px solid var(--trait); padding-top:1rem; }"""
@@ -326,7 +327,8 @@ def _e(valeur) -> str:
 
 
 def _pastille(statut: str) -> str:
-    libelle = {"vert": "vert", "rouge": "rouge", "non_lance": "non lancée", "invalide": "invalide"}.get(statut, statut)
+    libelle = {"vert": "vert", "rouge": "rouge", "non_lance": "non lancée", "invalide": "invalide",
+               "non_probante": "non probante"}.get(statut, statut)
     return '<span class="verdict {}">{}</span>'.format(_e(statut), _e(libelle))
 
 
@@ -361,6 +363,10 @@ def rendre_page(res: dict) -> str:
     elif verdict == "invalide":
         phrase = ("INVALIDE : aucune épreuve rouge, mais le banc a parlé (chaleur, temps réel, réseau "
                   "ou enregistreur) — ni vert ni rouge, à relancer. " + bilan + ".")
+    elif bloquant and any(e["statut"] == "non_probante" for e in epreuves):
+        phrase = ("ROUGE à l'épreuve « {} » : les suivantes ont été lancées quand même (--tout), à titre "
+                  "d'information seulement : NON PROBANTES, aucune ne compte vert. {}.").format(
+                      NOMS.get(bloquant, bloquant), bilan)
     elif bloquant:
         phrase = "ROUGE à l'épreuve « {} » : les suivantes n'ont pas été lancées. {}.".format(
             NOMS.get(bloquant, bloquant), bilan)
