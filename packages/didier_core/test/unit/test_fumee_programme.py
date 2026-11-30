@@ -51,6 +51,7 @@ class Faux:
     def __init__(self, en_ligne=True, chaud=None, comptes=None, etiquettes=None, sha="c0ffee" + "0" * 34):
         self.env = {"FUMEE_COEURS": "", "FUMEE_PROFIL": "0", "HOME": "/nulle-part"}
         self.cmds, self.lances, self.tues, self.t = [], [], [], 0.0
+        self.captures = []   # CAPTURE_DIR donné à chaque lancement (un par ESSAI, 30/11)
         self.en_ligne, self.chaud, self.sim_up, self.en_cours = en_ligne, chaud, False, None
         self.comptes = comptes or {}        # script -> liste de (texte, rc), une par lancement
         self.etiquettes = etiquettes or {}  # image -> étiquette didier.empreinte
@@ -107,6 +108,7 @@ class Faux:
     def lancer(self, cmd, journal):
         script = cmd[-1].rsplit("/", 1)[1]
         self.lances.append(script)
+        self.captures.append(next((a for a in cmd if a.startswith("CAPTURE_DIR=")), "").split("=", 1)[-1])
         texte, rc = (self.comptes.get(script) or [(None, 0)]).pop(0) if self.comptes.get(script) else (None, 0)
         if texte is None:   # par défaut : la ligne finale VERTE, à la valeur du plan
             ep = next(e for e in PLAN if e.script == script)
@@ -450,6 +452,17 @@ def test_invalide_par_la_chaleur_rejouee_seule_puis_verte(tmp_path):
         "a1 invalide (invalide : chaleur : paquet CPU à 86 °C pendant l'épreuve) : rejouée seule (1/2)",
         "a1 invalide (invalide : chaleur : paquet CPU à 86 °C pendant l'épreuve) : rejouée seule (2/2)"]
     assert len(sy.ups()) == 4   # sim du démarrage (partagée par a1), puis une sim neuve par rejeu, puis objets
+
+
+def test_un_rejeu_ecrit_ses_captures_dans_son_propre_dossier(tmp_path):
+    """30/11 : le rejeu écrivait dans le dossier du passage avorté et comptait ses mesures (chantiers
+    19/21 : 21 consignes pour 11 lubies). Un dossier de captures par ESSAI, jamais par épreuve."""
+    sy = Faux(chaud=_chaud_pendant("validate-jeu-a1.sh", 2))
+    f = contexte(tmp_path, sy)
+    epreuve.derouler(f, plans.choisir(PLAN, ["a1"]))
+    caps = [c for c in sy.captures if c]
+    assert len(caps) == 3 and len(set(caps)) == 3   # trois essais, trois dossiers
+    assert caps[0].endswith("-a1") and caps[1].endswith("-a1-essai2") and caps[2].endswith("-a1-essai3")
 
 
 def test_deux_rejeux_au_plus_puis_invalide(tmp_path):
