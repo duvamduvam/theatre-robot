@@ -45,8 +45,6 @@ from theatre_contrats import appareils, corps_etat, objets, seance
 from telecommande_core import contrat, ecran
 
 FLASH_MS = 2500
-BATTEMENT_MS = 200          # superviseur/battement : 5 Hz (spec décision 14)
-PRESENCE_MS = 500           # jeu/console {"presence": true} : 2 Hz
 CIBLES_MAX = 5              # ce qui tient à l'écran avec « Retour »
 PAS_REGLAGE = 20            # vitesse et luminosité : 20, 40 … 100 %, puis retour à 20
 REGLAGE_DEFAUT = 60
@@ -209,10 +207,10 @@ class Telecommande:
 
     # --- cycle ---------------------------------------------------------------------------
     def tic(self, t_ms):
-        """20 Hz : entrées des pilotes, surveillance du manche armé, Twist, écran, battements. Le
-        Twist part AVANT le rendu : un rendu qui bloque ne retient pas une consigne qui partirait
-        en retard, et le tic qui le suit désarme avant toute autre. Le battement part APRÈS, dans le
-        même fil : un écran bloqué ou un rendu qui lève = plus de battement."""
+        """20 Hz : entrées des pilotes, surveillance du manche armé, Twist, écran. Le Twist part
+        AVANT le rendu : un rendu qui bloque ne retient pas une consigne qui partirait en retard, et
+        le tic qui le suit désarme avant toute autre. Aucun signal de présence (D23, décision de
+        David du 30/11) : ni `superviseur/battement`, ni `{"presence": true}` sur jeu/console."""
         lectures = [lecture for lecture in self.pilotes.manche.lire() if _lisible(lecture)]
         if lectures:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
@@ -227,10 +225,6 @@ class Telecommande:
         if self._du("rendu", t_ms, self.rendu_ms):
             self.pilotes.ecran.afficher(self.vue(t_ms))
             self._rendu_t = t_ms
-        if self._du("battement", t_ms, BATTEMENT_MS):
-            self.publier(contrat.BATTEMENT, None)
-        if self._du("presence", t_ms, PRESENCE_MS):
-            self.publier(contrat.JEU_CONSOLE, {"presence": True})
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""
@@ -305,7 +299,7 @@ class Telecommande:
         attente = self._seance == seance.ATTENTE
         if attente:
             self.publier(contrat.REHEARSAL_CMD, "start")
-        self.publier(contrat.JEU_CONSOLE, {"cmd": "go", "presence": True})
+        self.publier(contrat.JEU_CONSOLE, {"cmd": "go"})
         return self._dire("séance lancée" if attente else "GO envoyé", t_ms)
 
     def _a_envoyer(self, origine, arg, t_ms):
@@ -513,7 +507,7 @@ class Telecommande:
         refus = self._refus_ordre(t_ms)
         if refus:
             return self._refuser(*refus, t_ms)
-        ordre = {"cmd": commande, "presence": True}
+        ordre = {"cmd": commande}
         cible = cible if cible is not None else (self._cible_intention if commande == "ignore" else None)
         if cible is not None:
             ordre["cible"] = cible

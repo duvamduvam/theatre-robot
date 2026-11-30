@@ -147,7 +147,7 @@ def test_stop_part_meme_sans_jeu_ni_liaison():
 def test_go_lance_la_seance_en_attente_puis_go():
     tc, sorties, _ = faire(seance="attente")
     assert tc.action("go", "ecran", None, 1500) == ""
-    assert sorties == [("rehearsal/cmd", "start", 0), ("jeu/console", {"cmd": "go", "presence": True}, 0)]
+    assert sorties == [("rehearsal/cmd", "start", 0), ("jeu/console", {"cmd": "go"}, 0)]
     assert tc.vue(1600)["flash"] == "séance lancée"
 
 
@@ -155,7 +155,7 @@ def test_go_lance_la_seance_en_attente_puis_go():
 def test_go_sans_start_hors_attente(seance):
     tc, sorties, _ = faire(seance=seance)
     tc.action("go", "gant", None, 1500)
-    assert sorties == [("jeu/console", {"cmd": "go", "presence": True}, 0)]
+    assert sorties == [("jeu/console", {"cmd": "go"}, 0)]
 
 
 # ---------------------------------------------------------------- le fil
@@ -228,10 +228,10 @@ def test_ordres_payloads_de_la_page_scene():
     tc.onglet = "ordres"
     for i in (1, 2, 3, 4):
         tc.action("choisir", "ecran", i, 1500)
-    assert sorties == [("jeu/console", {"cmd": "joue_avec", "presence": True}, 0),
-                       ("jeu/console", {"cmd": "ignore", "presence": True}, 0),
-                       ("jeu/console", {"cmd": "reviens", "presence": True}, 0),
-                       ("jeu/console", {"cmd": "plus_lent", "presence": True}, 0)]
+    assert sorties == [("jeu/console", {"cmd": "joue_avec"}, 0),
+                       ("jeu/console", {"cmd": "ignore"}, 0),
+                       ("jeu/console", {"cmd": "reviens"}, 0),
+                       ("jeu/console", {"cmd": "plus_lent"}, 0)]
 
 
 def test_ignore_vise_la_cible_de_l_intention():
@@ -241,8 +241,8 @@ def test_ignore_vise_la_cible_de_l_intention():
     tc.action("choisir", "ecran", 2, 1500)
     tc.intention(json.dumps({"action": "rien", "cible": None}), 1200)
     tc.action("choisir", "ecran", 2, 1600)
-    assert sorties == [("jeu/console", {"cmd": "ignore", "presence": True, "cible": "banc"}, 0),
-                       ("jeu/console", {"cmd": "ignore", "presence": True}, 0)]
+    assert sorties == [("jeu/console", {"cmd": "ignore", "cible": "banc"}, 0),
+                       ("jeu/console", {"cmd": "ignore"}, 0)]
 
 
 def tableau(*noms, t_ms=1000):
@@ -260,7 +260,7 @@ def test_va_la_cibles_depuis_scene_objets():
                                                {"label": "Va là : grue", "val": ""},
                                                {"label": "Va là : flaque", "val": ""}]
     assert tc.action("choisir", "ecran", 1, 1500) == "" and tc.sous is None
-    assert sorties == [("jeu/console", {"cmd": "va_la", "presence": True, "cible": "grue-1"}, 0)]
+    assert sorties == [("jeu/console", {"cmd": "va_la", "cible": "grue-1"}, 0)]
     assert tc.vue(1600)["flash"] == "Va là : grue"
 
 
@@ -410,22 +410,15 @@ def test_pret_la_seance_pas_lancee():
     assert tc.vue(1500)["corps"]["coches"][2] == ["corps sûr", False]
 
 
-# ---------------------------------------------------------------- tic : entrées, rendu, battements
-def test_battement_a_5_hz_et_presence_a_2_hz_sur_un_tic_de_50_ms():
+# ---------------------------------------------------------------- tic : entrées, rendu, aucune présence
+def test_aucun_signal_de_presence_ni_battement_d23():
+    """D23, décision de David du 30/11 : la télécommande allumée ne dit plus « quelqu'un surveille »."""
     tc, sorties, _ = faire()
-    for t in range(0, 2000, 50):
+    for t in range(0, 5000, 50):
         tc.tic(t)
-    battements = [t for t, v, _ in sorties if t == "superviseur/battement"]
-    assert len(battements) == 10 and all(v is None for t, v, _ in sorties if t == "superviseur/battement")
-    presences = [v for t, v, _ in sorties if t == "jeu/console"]
-    assert presences == [{"presence": True}] * 4
-
-
-def test_le_battement_ne_derive_pas_si_le_tic_est_irregulier():
-    tc, sorties, _ = faire()
-    for t in (0, 60, 130, 190, 260, 330, 390, 460, 530, 590, 660, 720, 790, 860, 920, 990):
-        tc.tic(t)
-    assert len([1 for t, _, _ in sorties if t == "superviseur/battement"]) == 5
+    assert sorties == []
+    assert "superviseur/battement" not in logique.contrat.PUBLIES
+    assert not hasattr(logique, "BATTEMENT_MS") and not hasattr(logique, "PRESENCE_MS")
 
 
 def test_rendu_a_la_periode_des_reglages():
@@ -437,7 +430,7 @@ def test_rendu_a_la_periode_des_reglages():
     assert len(vues) == 5 and vues[0]["ecran"] == "jeu"
 
 
-def test_pas_de_battement_si_le_rendu_leve():
+def test_rien_ne_part_si_le_rendu_leve():
     tc, sorties, pilotes = faire()
 
     def casse(vue):
@@ -454,7 +447,7 @@ def test_un_toucher_est_traduit_par_la_table_des_zones():
     pilotes.toucher.injecter(400, 170)         # Coupe
     pilotes.toucher.injecter(300, 300)         # le pied : STOP (rien de ce côté-là, GO est à droite)
     tc.tic(0)
-    assert [(t, v) for t, v, _ in sorties if t not in ("superviseur/battement", "jeu/console")] == [
+    assert [(t, v) for t, v, _ in sorties if t != "jeu/console"] == [
         ("audio", "didier20/long.mp3"), ("animation", "move-speak"), ("audio", "stop"), ("animation", False)]
     pilotes.toucher.injecter(440, 290)         # le bouton STOP du pied
     tc.tic(50)
@@ -466,7 +459,7 @@ def test_un_toucher_hors_zone_ne_fait_rien():
     pilotes.toucher.injecter(400, 5)           # le nom du fil, à droite des onglets
     pilotes.toucher.injecter(470, 20)          # le point de liaison
     tc.tic(0)
-    assert [(t, v) for t, v, _ in sorties if t not in ("superviseur/battement", "jeu/console")] == []
+    assert [(t, v) for t, v, _ in sorties if t != "jeu/console"] == []
 
 
 def test_toucher_sim_valide_ses_entrees():
@@ -483,7 +476,7 @@ def test_le_gant_agit_par_son_nom():
     tc, sorties, pilotes = faire()
     pilotes.gant.lire = lambda: ["suivant", "stop_impro", "stop", "c_est_moi", "regard_libre"]
     tc.tic(0)
-    assert [(t, v) for t, v, _ in sorties if t not in ("superviseur/battement", "jeu/console")][:2] == [
+    assert [(t, v) for t, v, _ in sorties if t != "jeu/console"][:2] == [
         ("audio", "didier20/long.mp3"), ("animation", "move-speak")]
     assert ("jeu/console", {"cmd": "stop"}, 0) in sorties
     assert [v for t, v, _ in sorties if t == "designate"] == ["on", "off"]
