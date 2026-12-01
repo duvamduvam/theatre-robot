@@ -31,11 +31,14 @@ nom_hote: control
 config_txt:
   - dtparam=spi=on
   - dtoverlay=ads7846,cs=1,penirq=25,penirq_pull=2,speed=50000,swapxy=0,pmax=255,xohms=150,xmin=200,xmax=3900,ymin=200,ymax=3900
-# Image : le HDMI forcé en 480 × 320 à 60 Hz (CVT). Sous KMS (vc4-kms-v3d), la résolution se pose
-# dans cmdline.txt ; les hdmi_group/hdmi_mode/hdmi_cvt de config.txt ne valent que pour le firmware.
-# La télécommande dessine dans /dev/fb0 (le framebuffer du HDMI).
+# Image : l'écran (contrôleur « 32V3H-H6A ») n'annonce que 1280 × 720 et 720 × 480 dans son EDID
+# et met à l'échelle ; 480 × 320 forcé (11,9 MHz, sous le minimum HDMI) = « no signal » (vu le
+# 01/12). 720 × 480 a le même rapport 3:2 que la dalle (1,5 × 480 × 320). Sous KMS (vc4-kms-v3d),
+# la résolution se pose dans cmdline.txt. La télécommande dessine en 480 × 320, agrandi dans /dev/fb0.
 cmdline_txt:
-  - video=HDMI-A-1:480x320M@60
+  - video=HDMI-A-1:720x480@60
+# Rôle usb-audio : vc4 n'est pas mis en liste noire (sans lui, pas de KMS ni de 480 × 320).
+ecran_hdmi: true
 # Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico).
 fichiers_etc:
   - source: "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules"

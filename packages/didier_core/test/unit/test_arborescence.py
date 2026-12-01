@@ -1420,7 +1420,7 @@ def test_la_machine_telecommande_est_gravee():
         "dtparam=spi=on",
         "dtoverlay=ads7846,cs=1,penirq=25,penirq_pull=2,speed=50000,swapxy=0,pmax=255,xohms=150,"
         "xmin=200,xmax=3900,ymin=200,ymax=3900"]
-    assert tc["cmdline_txt"] == ["video=HDMI-A-1:480x320M@60"]
+    assert tc["cmdline_txt"] == ["video=HDMI-A-1:720x480@60"]
     assert tc["fichiers_etc"] == [{"source": "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules",
                                    "dest": "/etc/udev/rules.d/99-didier-telecommande.rules"}]
     regles = (MACHINES / "telecommande/udev/99-didier-telecommande.rules").read_text(encoding="utf-8")

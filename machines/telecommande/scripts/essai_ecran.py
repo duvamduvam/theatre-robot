@@ -59,6 +59,8 @@ class Framebuffer:
 
     def convertir(self, image):
         import numpy as np
+        if image.size != (self.largeur, self.hauteur):   # 480 × 320 dessiné, HDMI en 720 × 480
+            image = image.resize((self.largeur, self.hauteur))
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint16)
         if self.bpp == 16:                       # RGB565 petit-boutiste (fbtft, vc4)
             pixels = ((rgb[..., 0] >> 3) << 11) | ((rgb[..., 1] >> 2) << 5) | (rgb[..., 2] >> 3)
@@ -259,9 +261,9 @@ def main():
                "framebuffer": {"chemin": a.fb, "nom": fb.nom, "taille": [fb.largeur, fb.hauteur],
                                "bpp": fb.bpp, "pas": fb.pas}}
     print(f"framebuffer {a.fb} : {fb.nom}, {fb.largeur} x {fb.hauteur}, {fb.bpp} bits")
-    if (fb.largeur, fb.hauteur) != (LARGEUR, HAUTEUR):
-        mesures["arret"] = f"taille {fb.largeur} x {fb.hauteur}, attendu {LARGEUR} x {HAUTEUR}"
-        print("ARRÊT :", mesures["arret"], "(video=HDMI-A-1:480x320M@60 absent de cmdline.txt, ou ignoré)")
+    if fb.largeur * HAUTEUR != fb.hauteur * LARGEUR:      # 3:2 attendu (720 × 480 agrandi)
+        mesures["arret"] = f"taille {fb.largeur} x {fb.hauteur}, rapport 3:2 attendu"
+        print("ARRÊT :", mesures["arret"], "(video=HDMI-A-1:720x480@60 absent de cmdline.txt, ou ignoré)")
     else:
         print("1. images de référence puis rendus chronométrés")
         mesures["images"] = essai_images(fb, ecran, vues(), REFERENCES, a.images)
