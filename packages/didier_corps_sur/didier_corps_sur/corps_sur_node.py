@@ -10,6 +10,11 @@ ne publie plus rien sur les sorties `_sur` : le mux se tait, le deadman met zér
 Configuration absente ou refusée (`reglages`) : erreur lisible et sortie, AUCUNE sortie publiée.
 Une exception pendant un rappel : zéro sur les trois sorties, puis sortie en erreur — jamais de
 relance automatique (respawn faux dans drive.launch.py : un redémarrage effacerait un verrou).
+
+Horloges (T18, lot L5-1) : les délais (péremptions, durée bornée) et la minuterie 20 Hz comptent
+sur `contrat.choisir_horloge` — la monotone hors sim, celle du nœud en sim, choisie une fois à la
+construction sur use_sim_time. L'heure du nœud reste celle de l'âge d'un balayage (comparé à son
+`stamp`) et des horodatages publiés (état, diagnostics).
 """
 import os
 import sys
@@ -19,6 +24,7 @@ from typing import Any
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import Twist
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -48,6 +54,8 @@ class CorpsSurNode(Node):
         # main() le dit et sort AVANT toute publication.
         reglages = charger_reglages(chemin, os.environ.get("ROS_DOMAIN_ID"))
         self.corps = CorpsSur(reglages)
+        self._horloge = contrat.choisir_horloge(self.get_parameter("use_sim_time").value, self.get_clock(),
+                                                Clock(clock_type=ClockType.STEADY_TIME))
         self.get_logger().info(
             f"configuration {chemin} : terrain {reglages.terrain}, vue {self.corps.vue}, "
             f"superviseur exigé {reglages.garde.superviseur_exige}, "
@@ -72,12 +80,17 @@ class CorpsSurNode(Node):
                                  self._sur_battement, _qos(contrat.BATTEMENT))
         self.create_subscription(get_message(contrat.TYPES[contrat.REARMER]), contrat.REARMER,
                                  self._sur_rearmer, _qos(contrat.REARMER))
-        self.create_timer(contrat.PERIODE_TIC_S, self._sur_tic)
+        self.create_timer(contrat.PERIODE_TIC_S, self._sur_tic, clock=self._horloge)
         self._publier_etat()
 
     # --- conversions ------------------------------------------------------------------------
 
     def _maintenant(self) -> float:
+        """L'horloge des délais (T18)."""
+        return float(self._horloge.now().nanoseconds) * 1e-9
+
+    def _heure(self) -> float:
+        """L'heure du nœud : celle des `stamp` des balayages."""
         return float(self.get_clock().now().nanoseconds) * 1e-9
 
     def _publier(self, sorties: list[Sortie]) -> None:
@@ -130,7 +143,7 @@ class CorpsSurNode(Node):
         debut = time.perf_counter()
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self._publier(self.corps.balayage(self._maintenant(), stamp, msg.angle_min,
-                                          msg.angle_increment, msg.ranges))
+                                          msg.angle_increment, msg.ranges, heure_s=self._heure()))
         duree = time.perf_counter() - debut
         self._rappel_scan_max_s = max(duree, self._rappel_scan_max_s or 0.0)
         self._publier_etat()

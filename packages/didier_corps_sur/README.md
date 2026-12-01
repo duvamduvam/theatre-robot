@@ -34,7 +34,13 @@ tourner les roues ; la télécommande conduit comme avant (spec §14).
 
 ## Le contrat des modules (stdlib seule, PyYAML dans `reglages` ; ni rclpy ni numpy)
 
-Toute horloge est passée en argument (secondes, float), comme dans `TwistDeadman`.
+Toute horloge est passée en argument (secondes, float), comme dans `TwistDeadman`. Laquelle (T18,
+L5-1) : `contrat.choisir_horloge` — la **monotone hors sim**, celle du nœud (temps simulé) avec
+`use_sim_time`, choisie une fois à la construction du nœud ; la minuterie 20 Hz tourne sur la même.
+Seul `CorpsSur.balayage(…, heure_s=…)` reçoit en plus l'heure du nœud : l'âge d'un balayage compare
+son `stamp` à cette heure-là. Hors sim, un recul de l'heure système fait reculer les `stamp` du lidar :
+refusés (`stamp_non_croissant`), ils laissent le capteur se périmer en 0,30 s monotones, donc VERROU
+(gravé par `test/test_noeud_horloges.py`, qui joue le nœud sous le rclpy factice partagé).
 
 | Module | Rôle | API |
 |---|---|---|

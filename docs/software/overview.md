@@ -19,8 +19,9 @@
   holds manual hardware benches only (not collected).
 
 ## Configuration & assets
-- `robot/robot_config.py`: deploy constants (pins, channels, flags — including
-  `WHEELS_CMD_VEL_ENABLED`). `robot/robot_static.py`: constants owned by the
+- `robot/robot_config.py`: deploy constants (pins, channels, flags ; the wheels flag
+  `WHEELS_CMD_VEL_ENABLED` is gone since L5-1: `cmd_vel` is the only path to the
+  wheel PWM). `robot/robot_static.py`: constants owned by the
   robot; shared contract constants (topics, payload keys, organs) live in
   `packages/theatre_contrats` of the mono-repo since lot L1a, re-exported by
   the `dadou_utils_ros/utils_static.py` shim until L5 (contract test

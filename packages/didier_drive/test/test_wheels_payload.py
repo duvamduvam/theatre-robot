@@ -1,14 +1,16 @@
 """Tests du parsing pur du payload roues (didier_drive.wheels_payload).
 
-Couvre toutes les formes acceptées par la branche WHEELS de
-robot/actions/wheels.py (voir wheels_payload.py pour la correspondance).
+Couvre toutes les formes `wheels` des séquences JSON (voir wheels_payload.py). L5-1 : chez
+didier_drive ; les constantes se comparent au contrat (theatre_contrats), dont
+dadou_utils_ros.utils_static n'est qu'un shim qui les ré-exporte.
 """
 
 import ast
 import pathlib
 
-from dadou_utils_ros.utils_static import ANIMATION, BACKWARD, FORWARD, LEFT, RIGHT, SPEED, STOP, \
-    WHEELS
+from theatre_contrats.keys import BACKWARD, FORWARD, LEFT, RIGHT, SPEED, STOP
+from theatre_contrats.organs import WHEELS
+from theatre_contrats.topics import ANIMATION
 from didier_drive import wheels_payload
 from didier_drive.wheels_payload import payload_to_pair
 
@@ -101,11 +103,12 @@ def test_module_reste_autonome():
     assert roots.isdisjoint(("rclpy", "dadou_utils_ros", "robot", "didier_core")), roots
 
 
-def test_constantes_alignees_avec_utils_static():
+def test_constantes_alignees_avec_le_contrat():
     """Anti-dérive : les constantes du protocole sont dupliquées dans
     didier_drive (autonomie du conteneur sim, qui n'a pas dadou_utils_ros) ;
-    elles doivent rester identiques aux originales."""
-    from dadou_utils_ros import utils_static
+    elles doivent rester identiques aux originales (theatre_contrats)."""
+    from theatre_contrats import keys, organs
     from didier_drive import wheels_payload
-    for name in ("WHEELS", "STOP", "FORWARD", "BACKWARD", "LEFT", "RIGHT", "SPEED"):
-        assert getattr(wheels_payload, name) == getattr(utils_static, name), name
+    for name in ("STOP", "FORWARD", "BACKWARD", "LEFT", "RIGHT", "SPEED"):
+        assert getattr(wheels_payload, name) == getattr(keys, name), name
+    assert wheels_payload.WHEELS == organs.WHEELS

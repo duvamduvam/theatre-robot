@@ -16,12 +16,8 @@ import pathlib
 
 import yaml
 
-# packages/didier_drive/config/twist_mux.yaml (mono-dépôt, L1e-1), remonté depuis
-# packages/didier_core/test/unit/ (4 parents jusqu'à la racine du mono-dépôt, L1e-3c).
-TWIST_MUX_YAML = (
-    pathlib.Path(__file__).resolve().parents[4]
-    / "packages" / "didier_drive" / "config" / "twist_mux.yaml"
-)
+# packages/didier_drive/config/twist_mux.yaml, lu depuis packages/didier_drive/test/ (L5-1).
+TWIST_MUX_YAML = pathlib.Path(__file__).resolve().parents[1] / "config" / "twist_mux.yaml"
 
 
 def _params() -> dict:

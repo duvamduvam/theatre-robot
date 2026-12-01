@@ -46,6 +46,8 @@ for chemin in (
     # boot.py ne sont JAMAIS importés sur l'hôte — machine/rp2/board n'y existent pas).
     os.path.join(ATELIER, "firmware", "pico_odometry"),
     os.path.join(ATELIER, "firmware", "remote_usb"),
+    # Le rclpy factice partagé des tests de nœuds (D36, L5-1) : `import rclpy_factice`.
+    os.path.join(MONO, "tests", "factices"),
 ):
     if chemin not in sys.path:
         sys.path.insert(0, chemin)

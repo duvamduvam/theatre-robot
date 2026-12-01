@@ -6,7 +6,7 @@ journal de bord illisible).*
 
 ## En cours (01/12)
 
-- **L5** (ménage, plan : [revue 3 §7](revues/2026-12-01-revue-3.md)) : L5-0 la carte et la doc, branche `l5-0` ; puis L5-1, la chaîne roues.
+- **L5** (ménage, plan : [revue 3 §7](revues/2026-12-01-revue-3.md)) : L5-0 fusionné (#102). **L5-1 la chaîne roues**, branche `l5-1` : horloge monotone hors sim (T18), génération 1 des roues supprimée (D13), tests de `didier_drive` chez lui (D5) sur un rclpy factice partagé (D36) ; relecture adverse Fable faite le 01/12 (aucun bloquant ; T30-T33 avant le premier roulage), fusion, **avant** le protocole caméra (L4d-1b). Suite : L5-2a.
 - **L4d-1b** attend le matériel. Porte D30 : la fumée complète de `main` du 30/11 au soir (`0ed368a`, `~/tmp/didier/fumee-brut/2026-11-30-1918/resultat.json`) est VERTE, 14 épreuves dont `pannes` 12/12 et `telecommande` 22/22 : `pannes` est rejouée ; redéploiement hors robot **fait le 01/12** (`ecart-pi.sh robot` vert, `roues/battement` mesuré à 4,999 Hz en domaine 42) : **porte D30 levée**. Le Pi robot (.131) reste hors du robot jusqu'au nouveau circuit.
 - Avant le premier roulage au sol : la liste unique de [`operations.md`](operations.md) (§ « Avant le premier roulage au sol »).
 

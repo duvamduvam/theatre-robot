@@ -1,0 +1,199 @@
+"""Nœud `twist_deadman` (didier_drive.twist_deadman_node) sous le rclpy FACTICE partagé
+(tests/factices/rclpy_factice.py, D36) ; la classe pure TwistDeadman est la VRAIE.
+
+Né en L4d-1a (D18, spec L4 décision 30) dans le cœur, chez didier_drive depuis L5-1 (D5). L5-1 (T18) :
+les délais comptent sur l'horloge MONOTONE hors sim, sur celle du nœud (temps simulé) avec
+use_sim_time. Chaque comportement du deadman est joué dans les DEUX modes (fixture `mode`) : seule
+l'horloge des délais avance, l'autre reste ailleurs, si bien qu'un code qui lirait la mauvaise se
+trahit. Valeurs écrites EN DUR, jamais recalculées avec le code testé. Le factice ne déclenche aucun
+minuteur : le test appelle les rappels lui-même, horloges en main.
+
+Mutations contrôlées (chacune rougit au moins un test, voir le rapport du lot) : republication
+retirée, nul publié une seule fois, 400 changé en 4 000, horloge du nœud remise hors sim, horloge
+monotone en sim, battement retiré, battement conditionné à l'état du deadman.
+"""
+import pytest
+
+import rclpy_factice
+from rclpy_factice import nul
+from theatre_contrats import topics
+
+MS = 1_000_000
+# L'heure système du Pi au moment du test (ns) : très loin du monotone, qui part de 0.
+HEURE_SYSTEME = 1_700_000_000_000 * MS
+
+
+@pytest.fixture(params=["reel", "sim"])
+def mode(request):
+    return request.param
+
+
+@pytest.fixture
+def banc(monkeypatch, mode):
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=(mode == "sim"))
+    b.ros_ns = HEURE_SYSTEME if mode == "reel" else 0
+    b.module = b.importer("didier_drive.twist_deadman_node")
+    return b
+
+
+@pytest.fixture
+def noeud(banc):
+    return banc.module.TwistDeadmanNode()
+
+
+def _avancer(banc, mode, t_ms):
+    """Pose l'horloge DES DÉLAIS du mode à t_ms ; l'autre ne bouge pas."""
+    if mode == "reel":
+        banc.monotone_ns = t_ms * MS
+    else:
+        banc.ros_ns = t_ms * MS
+
+
+def _cmd_vel(n):
+    return n.publishers["cmd_vel"].messages
+
+
+def _battements(n):
+    return n.publishers["roues/battement"].messages
+
+
+def _nourrir(n, x=0.3):
+    t = rclpy_factice.Twist()
+    t.linear.x = x
+    n.abonnements["cmd_vel_mux"].rappel(t)
+    return t
+
+
+def _tic(n, banc, mode, t_ms):
+    """Le minuteur de 50 ms à t_ms (horloge des délais)."""
+    _avancer(banc, mode, t_ms)
+    n.timer_callback()
+
+
+# ---------------------------------------------------------------- noms, types, QoS, minuteurs
+def test_contrat_du_noeud(noeud):
+    """Noms relatifs, type Twist, profondeur 10, tic de 50 ms, timeout_ms 400 par défaut."""
+    assert noeud.nom == "twist_deadman_node"
+    assert noeud.params["timeout_ms"] == 400
+    assert set(noeud.abonnements) == {"cmd_vel_mux"}
+    abo = noeud.abonnements["cmd_vel_mux"]
+    assert abo.type is rclpy_factice.Twist and abo.qos == 10
+    assert set(noeud.publishers) == {"cmd_vel", "roues/battement"}
+    pub = noeud.publishers["cmd_vel"]
+    assert pub.type is rclpy_factice.Twist and pub.qos == 10
+    tic = noeud.minuteurs[0]
+    assert (tic.periode, tic.rappel) == (0.05, noeud.timer_callback)
+
+
+def test_hors_sim_le_tic_du_deadman_est_sur_l_horloge_monotone(monkeypatch):
+    """T18 : hors sim, le minuteur de 50 ms lui-même est monotone — sur l'heure système, un recul
+    le suspendrait (rcl attend l'heure de l'échéance), donc plus aucun nul publié."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=False)
+    n = b.importer("didier_drive.twist_deadman_node").TwistDeadmanNode()
+    assert n.minuteurs[0].clock.clock_type == "STEADY_TIME"
+
+
+def test_en_sim_le_tic_du_deadman_reste_sur_l_horloge_du_noeud(monkeypatch):
+    """Comme avant L5-1 : en sim, l'horloge par défaut du minuteur, celle du nœud (temps simulé)."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=True)
+    n = b.importer("didier_drive.twist_deadman_node").TwistDeadmanNode()
+    assert n.minuteurs[0].clock is n.get_clock()
+
+
+def test_battement_contrat_qos_et_horloge_monotone(noeud):
+    pub = noeud.publishers["roues/battement"]
+    assert pub.type is rclpy_factice.Empty
+    assert (pub.qos.depth, pub.qos.reliability, pub.qos.durability) == (1, "BEST_EFFORT", "VOLATILE")
+    assert len(noeud.minuteurs) == 2
+    battement = noeud.minuteurs[1]
+    assert (battement.periode, battement.rappel) == (0.2, noeud.battement_callback)
+    assert battement.clock.clock_type == "STEADY_TIME"
+
+
+def test_battement_nom_egal_au_contrat(banc):
+    assert banc.module.BATTEMENT_TOPIC == topics.ROUES_BATTEMENT == "roues/battement"
+
+
+# ---------------------------------------------------------------- le deadman, dans les deux modes
+def test_un_twist_recu_ressort_identique_dans_le_meme_rappel(noeud, banc, mode):
+    _avancer(banc, mode, 1000)
+    twist = _nourrir(noeud, 0.2)
+    assert _cmd_vel(noeud) == [twist]                       # le MÊME objet, sans copie ni filtre
+
+
+def test_jamais_nourri_un_nul_a_chaque_tic(noeud, banc, mode):
+    for t in (0, 50, 100, 150, 200):
+        _tic(noeud, banc, mode, t)
+    assert len(_cmd_vel(noeud)) == 5 and all(nul(m) for m in _cmd_vel(noeud))
+
+
+def test_nourri_a_1000_rien_a_1400_un_nul_a_1401_puis_a_chaque_tic(noeud, banc, mode):
+    _avancer(banc, mode, 1000)
+    _nourrir(noeud)
+    for t in (1050, 1100, 1350, 1400):
+        _tic(noeud, banc, mode, t)
+    assert len(_cmd_vel(noeud)) == 1                        # le Twist republié seulement
+    _tic(noeud, banc, mode, 1401)
+    assert len(_cmd_vel(noeud)) == 2 and nul(_cmd_vel(noeud)[1])
+    for t in (1450, 1500, 1550, 5000):
+        _tic(noeud, banc, mode, t)
+    assert len(_cmd_vel(noeud)) == 6 and all(nul(m) for m in _cmd_vel(noeud)[1:])
+
+
+# ---------------------------------------------------------------- T18 : l'heure système ne compte plus hors sim
+def test_hors_sim_un_recul_de_l_heure_n_aveugle_pas_le_deadman(monkeypatch):
+    """L'heure système recule d'une heure (NTP) juste après la dernière consigne : le deadman coupe
+    quand même au premier tic après 400 ms MONOTONES. Avant L5-1, il restait muet une heure."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=False)
+    n = b.importer("didier_drive.twist_deadman_node").TwistDeadmanNode()
+    b.ros_ns, b.monotone_ns = HEURE_SYSTEME, 1000 * MS
+    _nourrir(n)
+    b.ros_ns = HEURE_SYSTEME - 3_600_000 * MS                # une heure en arrière
+    for t in (1100, 1400):
+        b.monotone_ns = t * MS
+        n.timer_callback()
+    assert len(_cmd_vel(n)) == 1
+    b.monotone_ns = 1401 * MS
+    n.timer_callback()
+    assert len(_cmd_vel(n)) == 2 and nul(_cmd_vel(n)[1])
+
+
+def test_hors_sim_un_saut_de_l_heure_en_avant_ne_coupe_pas_a_tort(monkeypatch):
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=False)
+    n = b.importer("didier_drive.twist_deadman_node").TwistDeadmanNode()
+    b.ros_ns, b.monotone_ns = HEURE_SYSTEME, 1000 * MS
+    _nourrir(n)
+    b.ros_ns = HEURE_SYSTEME + 3_600_000 * MS                # une heure en avant
+    b.monotone_ns = 1300 * MS
+    n.timer_callback()
+    assert len(_cmd_vel(n)) == 1                            # 300 ms réelles : pas de nul
+
+
+def test_en_sim_une_pause_de_la_sim_n_est_pas_un_silence(monkeypatch):
+    """En sim, comme avant L5-1 : le temps simulé arrêté (pause, RTF bas), le deadman ne compte pas
+    le temps réel qui passe."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=True)
+    n = b.importer("didier_drive.twist_deadman_node").TwistDeadmanNode()
+    b.ros_ns, b.monotone_ns = 1000 * MS, 0
+    _nourrir(n)
+    b.monotone_ns = 60_000 * MS                             # une minute réelle, sim figée
+    n.timer_callback()
+    assert len(_cmd_vel(n)) == 1
+
+
+# ---------------------------------------------------------------- le battement
+def test_un_battement_par_appel_nourri_ou_non_expire_ou_non(noeud, banc, mode):
+    noeud.battement_callback()                              # jamais nourri (expiré)
+    _avancer(banc, mode, 1000)
+    _nourrir(noeud)
+    _avancer(banc, mode, 1100)
+    noeud.battement_callback()                              # nourri, frais
+    _tic(noeud, banc, mode, 2000)
+    noeud.battement_callback()                              # expiré
+    assert len(_battements(noeud)) == 3 and all(isinstance(m, rclpy_factice.Empty) for m in _battements(noeud))
+
+
+def test_le_battement_ne_touche_pas_cmd_vel(noeud):
+    for _ in range(10):
+        noeud.battement_callback()
+    assert _cmd_vel(noeud) == [] and len(_battements(noeud)) == 10

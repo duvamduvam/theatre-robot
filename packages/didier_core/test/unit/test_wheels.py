@@ -1,19 +1,22 @@
-"""Tests de Wheels avec un PCA9685 factice : mapping PWM et surtout le deadman.
+"""Tests de Wheels avec un PCA9685 factice : mapping PWM et surtout le deadman local.
 
 Le deadman est la protection contre l'emballement des roues (incidents déjà
-survenus) : 400 ms sans commande en manuel, échéance absolue basée sur la
-durée d'animation sinon. Ces tests couvrent le correctif du trou pendant les
-animations.
+survenus) : 400 ms sans consigne cmd_vel, coupure locale du PWM. L5-1 : la génération 1
+(`update`, échéance d'animation) est supprimée avec ses tests (D13) ; le deadman compte sur
+l'horloge MONOTONE (T18). L'heure système des tests part ailleurs et RECULE : un code qui la
+lirait se trahit. Valeurs écrites EN DUR.
 """
+import types
 
 import pytest
 
 from dadou_utils_ros.utils.time_utils import TimeUtils
-from dadou_utils_ros.utils_static import ANIMATION, DURATION, WHEELS
+from didier_core.actions import wheels as module_wheels
 from didier_core.robot_config import config
 from didier_core.actions.wheels import Wheels
 
-T0 = 1_000_000
+T0 = 1_000_000                 # ms, horloge monotone
+HEURE_SYSTEME = 1_700_000_000_000
 
 
 class FakeChannel:
@@ -29,8 +32,12 @@ class FakePCA:
 
 @pytest.fixture
 def clock(monkeypatch):
-    state = {"now": T0}
-    monkeypatch.setattr(TimeUtils, "current_milli_time", staticmethod(lambda: state["now"]))
+    """`clock["now"]` : la monotone (ms) ; `clock["mur"]` : l'heure système (ms), menée à part."""
+    state = {"now": T0, "mur": HEURE_SYSTEME}
+    monkeypatch.setattr(module_wheels, "time", types.SimpleNamespace(
+        monotonic_ns=lambda: state["now"] * 1_000_000, monotonic=lambda: state["now"] / 1000,
+        time=lambda: state["mur"] / 1000, time_ns=lambda: state["mur"] * 1_000_000))
+    monkeypatch.setattr(TimeUtils, "current_milli_time", staticmethod(lambda: state["mur"]))
     return state
 
 
@@ -43,76 +50,41 @@ def moving(wheels):
     return wheels.left_pwm.duty_cycle > 0 or wheels.right_pwm.duty_cycle > 0
 
 
-def test_pair_command_sets_pwm_and_directions(wheels):
-    wheels.update({WHEELS: [0.5, 0.5], ANIMATION: False})
-    assert wheels.left_pwm.duty_cycle == wheels.right_pwm.duty_cycle > 0
-    assert wheels.dir_left.duty_cycle == 0 and wheels.dir_right.duty_cycle == 0
-
-    wheels.update({WHEELS: [0.6, -0.6], ANIMATION: False})
-    assert wheels.dir_left.duty_cycle == 0           # avant
-    assert wheels.dir_right.duty_cycle == wheels.MAX_DIR  # arrière
-
-
-def test_stop_command_zeroes_pwm(wheels):
-    wheels.update({WHEELS: [0.5, 0.5], ANIMATION: False})
-    wheels.update({WHEELS: "stop", ANIMATION: False})
-    assert not moving(wheels)
+def test_la_generation_1_n_existe_plus():
+    """D13 (L5-1) : un seul chemin vers le PWM, cmd_vel -> apply_twist. Plus d'`update` (StringTime
+    posé sur le PWM hors mux et hors deadman ROS), plus d'échéance d'animation, plus de manœuvres."""
+    for nom in ("update", "animation_deadline", "animation_ongoing", "ANIMATION_STOP_MARGIN",
+                "ANIMATION_FALLBACK_TIMEOUT", "mode", "move_straight", "start_circle", "move_circle",
+                "set_front_pos", "get_back_front", "set_9dof", "test"):
+        assert not hasattr(Wheels, nom), nom
 
 
-def test_manual_deadman_stops_after_400ms(wheels, clock):
-    wheels.update({WHEELS: [0.5, 0.5], ANIMATION: False})
-
-    clock["now"] = T0 + 399
+def test_deadman_local_coupe_apres_400_ms_monotones(wheels, clock):
+    wheels.apply_twist(0.5, 0.0)
+    clock["now"] = T0 + 400                  # 400 ms tout juste : roule encore
     wheels.process()
     assert moving(wheels)
-
     clock["now"] = T0 + 401
     wheels.process()
-    assert not moving(wheels)
+    assert (wheels.left_pwm.duty_cycle, wheels.right_pwm.duty_cycle) == (0, 0)
 
 
-def test_animation_deadman_uses_remaining_duration(wheels, clock):
-    # animations_node estampille le temps restant (ici 5000 ms) sur l'événement roues
-    wheels.update({WHEELS: [0.6, -0.6], ANIMATION: True, DURATION: 5000})
-
+def test_un_recul_de_l_heure_systeme_n_aveugle_pas_le_deadman_local(wheels, clock):
+    """T18 : l'heure système recule d'une heure (NTP) juste après la consigne ; le PWM tombe quand
+    même au premier tic après 400 ms monotones. Avant L5-1, il restait posé une heure."""
+    wheels.apply_twist(0.5, 0.0)
+    clock["mur"] = HEURE_SYSTEME - 3_600_000
     clock["now"] = T0 + 401
     wheels.process()
-    assert moving(wheels)                    # pas de deadman 400 ms pendant l'animation
-
-    clock["now"] = T0 + 5000 + wheels.ANIMATION_STOP_MARGIN - 1
-    wheels.process()
-    assert moving(wheels)                    # dans la marge
-
-    clock["now"] = T0 + 5000 + wheels.ANIMATION_STOP_MARGIN + 1
-    wheels.process()
-    assert not moving(wheels)                # animations_node mort : les roues s'arrêtent
-    assert wheels.animation_ongoing is False
+    assert (wheels.left_pwm.duty_cycle, wheels.right_pwm.duty_cycle) == (0, 0)
 
 
-def test_animation_deadman_fallback_without_duration(wheels, clock):
-    wheels.update({WHEELS: [0.5, 0.5], ANIMATION: True})
-
-    clock["now"] = T0 + wheels.ANIMATION_FALLBACK_TIMEOUT + wheels.ANIMATION_STOP_MARGIN - 1
+def test_un_saut_de_l_heure_en_avant_ne_coupe_pas_a_tort(wheels, clock):
+    wheels.apply_twist(0.5, 0.0)
+    clock["mur"] = HEURE_SYSTEME + 3_600_000
+    clock["now"] = T0 + 300
     wheels.process()
     assert moving(wheels)
-
-    clock["now"] = T0 + wheels.ANIMATION_FALLBACK_TIMEOUT + wheels.ANIMATION_STOP_MARGIN + 1
-    wheels.process()
-    assert not moving(wheels)
-
-
-def test_animation_stop_message_restores_manual_deadman(wheels, clock):
-    wheels.update({WHEELS: [0.6, 0.6], ANIMATION: True, DURATION: 30000})
-    wheels.update({WHEELS: "stop", ANIMATION: False})   # STOP de fin d'animation
-    assert not moving(wheels)
-    assert wheels.animation_ongoing is False
-
-    # Une commande manuelle qui suit retombe sur le deadman 400 ms
-    clock["now"] = T0 + 10000
-    wheels.update({WHEELS: [0.5, 0.5], ANIMATION: False})
-    clock["now"] = T0 + 10401
-    wheels.process()
-    assert not moving(wheels)
 
 
 def test_apply_twist_forward(wheels):
@@ -148,28 +120,12 @@ def test_apply_twist_zero_stops_pwm(wheels):
 def test_apply_twist_manual_deadman_still_active(wheels, clock):
     # Dernier rempart : si la chaîne ROS amont se tait, le deadman 400 ms coupe.
     wheels.apply_twist(0.5, 0.0)
-    assert wheels.animation_ongoing is False   # pas de logique animation en mode cmd_vel
 
     clock["now"] = T0 + 399
     wheels.process()
     assert moving(wheels)
 
     clock["now"] = T0 + 401
-    wheels.process()
-    assert not moving(wheels)
-
-
-def test_new_wheel_event_rearms_animation_deadline(wheels, clock):
-    wheels.update({WHEELS: [0.6, 0.6], ANIMATION: True, DURATION: 10000})
-
-    # Nouvel événement à mi-parcours : temps restant 5000 ms
-    clock["now"] = T0 + 5000
-    wheels.update({WHEELS: [0.3, 0.3], ANIMATION: True, DURATION: 5000})
-
-    clock["now"] = T0 + 10000 + wheels.ANIMATION_STOP_MARGIN - 1
-    wheels.process()
-    assert moving(wheels)
-    clock["now"] = T0 + 10000 + wheels.ANIMATION_STOP_MARGIN + 1
     wheels.process()
     assert not moving(wheels)
 

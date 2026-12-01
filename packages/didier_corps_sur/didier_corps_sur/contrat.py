@@ -10,8 +10,11 @@ wheels_bridge, person_follower, route_driver/fault_relay, web_bridge) et sont é
 constantes de ces publieurs (gravé aussi).
 """
 from dataclasses import dataclass
+from typing import TypeVar
 
 from theatre_contrats import topics
+
+H = TypeVar("H")
 
 # Nom du nœud (sous le namespace du robot : /didier/corps_sur). machines/robot/machine.yml
 # l'exige parmi les noeuds_attendus.
@@ -71,3 +74,17 @@ PUBLICATIONS = (ETAT, DIAGNOSTICS, *SORTIES.values())
 # Minuterie de surveillance (§3.3) : péremptions, état publié ; diagnostics une fois sur 20.
 PERIODE_TIC_S = 0.05
 TICS_PAR_DIAGNOSTIC = 20
+
+
+def choisir_horloge(use_sim_time: bool, horloge_du_noeud: H, horloge_monotone: H) -> H:
+    """L'horloge des DÉLAIS du corps sûr (T18, lot L5-1) : péremptions du capteur et du superviseur,
+    durée bornée, fenêtre des canaux actifs, et la minuterie qui les évalue.
+
+    En sim (use_sim_time vrai) : celle du nœud, le temps simulé, comme avant L5-1. Hors sim : la
+    MONOTONE, jamais l'heure système, qu'un recul (NTP) figerait pendant toute sa durée. L'âge d'un
+    balayage à la réception, lui, compare deux HEURES (son `stamp` et celle du nœud) : il reste
+    sur l'horloge du nœud (voir corps_sur_node._sur_scan). Même règle que
+    didier_drive.deadman.choisir_horloge, écrite deux fois : les deux paquets ne dépendent pas
+    l'un de l'autre.
+    """
+    return horloge_du_noeud if use_sim_time else horloge_monotone
