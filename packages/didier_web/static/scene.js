@@ -1735,10 +1735,14 @@ function installerErreurs() {
   majCompteur();
 }
 
-// Écran étroit (même seuil que scene.css) : « Préparer » part replié en bas de page.
-if (window.matchMedia("(max-width: 899px)").matches) {
-  $("scene-preparer").open = false;
-}
+// Écran étroit (même seuil que scene.css) : « Préparer » est replié en bas de page. Sur écran
+// large, son titre est masqué (scene.css) : replié, il ne se rouvrirait plus — vécu le 01/12,
+// page ouverte dans une fenêtre étroite puis agrandie, colonne vide et plus de Route ON. Il
+// suit donc la largeur à chaque changement, pas seulement au chargement.
+const ECRAN_ETROIT = window.matchMedia("(max-width: 899px)");
+const suivreLargeur = () => { $("scene-preparer").open = !ECRAN_ETROIT.matches; };
+ECRAN_ETROIT.addEventListener("change", suivreLargeur);
+suivreLargeur();
 construirePersonas();
 installerErreurs();
 installerVues();
