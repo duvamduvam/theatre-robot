@@ -82,7 +82,10 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    Machine, Topics, Comportement, Pilotes, Simuler, Tester, Déployer), aucun trou `APPAREIL`.
 8. **G8 — machine, CI** : `machines/sono/` — le Dockerfile, le compose ARM (avec
    `stop_signal: SIGINT`) et le script de lancement sont COMPLETS dans le squelette pour les 4
-   packages de `machine.yml` ; il reste les listes apt et pip, `rpi/`, les `devices:` et montages
+   packages de `machine.yml` ; le launch y est le PID 1 du conteneur (T3, T19), `verifier_appareil`
+   refuse donc un `pid:`, `command:`, `entrypoint:` ou `extends:` du compose ARM, un ENTRYPOINT qui
+   ne fait pas que sourcer le script, et un script qui ne finit pas par `exec ros2 launch` seul
+   (ni tube, `&`, `||`, ni `exit` avant) ; il reste les listes apt et pip, `rpi/`, les `devices:` et montages
    propres au matériel (trou `APPAREIL` du compose ARM), et dans `machine.yml` : `packages`,
    `launch_cmd`, `noeuds_attendus`, `sentinelle_build` (déjà posés), `sha_deploye`,
    `audios_prives`, `dossiers_montes`, `fichiers_etc`… (tableau de `machines/README.md`). `deploy/hosts` (groupe, hôte
