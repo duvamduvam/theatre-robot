@@ -722,6 +722,39 @@ faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et 
    à C4 que le script annonce.
 5. Toucher « Éteindre » une fois.
 
+### Précisé L4d-1b (01/12, relevés sur le Pi `c` ; la spec reste fermée)
+
+- **Matériel branché** : Pi 4 Rev 1.2, Raspberry Pi OS Lite trixie, noyau 6.18 ; écran 3,5" SPI sur le
+  GPIO **et** un moniteur HDMI (qui garde `/dev/fb0`) ; gant = Raspberry Pi Pico, CircuitPython 9.2.4 ;
+  faders = Waveshare RP2040-Zero, CircuitPython 8.2.6. Les deux anciens firmwares sont copiés dans
+  `atelier/firmware/{gant,faders}/ancien/` : celui du gant (module `keypad`) n'est **pas** celui de
+  `legacy/…/circuit_py/` (`adafruit_matrixkeypad`), c'est lui que reprend la décision 36.
+- **Overlay (décision 34)** : le noyau 6.18 n'a plus `waveshare35a`. Essai avec `piscreen` (même
+  brochage : DC GPIO24, RST GPIO25, toucher ADS7846/XPT2046 sur CE1, PENIRQ GPIO17 ; ILI9486 par
+  fbtft), `rotate=90`, posé par `config_txt` du `machine.yml` (rôle `config-hote`). Écran attendu en
+  `/dev/fb1`. Si l'image est fausse (couleurs, décalage), le suivant à essayer est `mipi-dbi-spi` avec
+  une séquence d'initialisation ILI9486, toujours sous la borne des 2 h.
+- **`/dev` en lecture seule (décision 38)** : monté sous `/hote/dev`, pas sur `/dev`, qui masquerait le
+  `/dev/shm` du conteneur (transport mémoire partagée de DDS). Les chemins des pilotes (`ecran.fb`,
+  `/dev/didier-*`) se lisent donc sous `/hote/dev`.
+- **Toucher à 200 ms ou plus avec 5 images/s ou plus** : la décision 34 n'a pas de règle pour ce cas ;
+  le script d'essai le signale « à trancher », il ne choisit pas.
+- **Domaine 42** : les pilotes matériels restent `absent` tant qu'ils ne sont pas écrits ; sans toucher
+  ni manche, aucune action ne part et l'armement est refusé (manche muet), même si un robot publie
+  `roues/battement` sur le réseau (le Pi .131 le fait, hors robot, depuis D30).
+- **Faders, ancien firmware** (relevé le 01/12) : trame `<GGDD>` à 5 Hz, seulement inverseur fermé,
+  chaque fader ramené à 10-99 ; près du haut `<9476>`/`<9477>` (gigue ±1 à droite) ; posés « au
+  centre » à la main, sans cran ni repère : `<4748>` sur 30 trames (6 s), soit 7 points sous le milieu
+  théorique 54,5, environ 16 % de la demi-course — la zone morte de 10 % refuse l'armement (« pas au
+  centre »).
+- **T4, décidé le 01/12 : centre calibré.** Le centre se mesure une fois, posé à la main, et se grave
+  **par fader** dans `machines/telecommande/telecommande.yaml` ; la zone morte se compte autour de ce
+  centre ; un repère physique est tracé sur le boîtier. Les valeurs relevées (47 à gauche, 48 à droite)
+  sont dans l'échelle 10-99 de l'ancien firmware : elles se re-mesurent dans l'échelle de la trame
+  `R;…` du nouveau (décision 35), et les clés arrivent avec le pilote des faders (`reglages.valider`
+  refuse aujourd'hui toute clé inconnue). La décision 41 (dix retours au centre, zone morte du
+  firmware) s'applique autour du centre calibré.
+
 ### 12.3 Questions à David
 
 Réponse de David le 30/11 (T17) : « oui c'est bon vas y » — oui aux trois, la forme recommandée partout.

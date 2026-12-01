@@ -1,9 +1,8 @@
 # Compose du Pi (geste G8) : chemins relatifs à la disposition du Pi (ce fichier est
 # src/telecommande/conf/docker/arm/ ; ../../.. = src/telecommande/, ../../../.. = src/).
-# Contextes nommés et montages de sources = la liste `packages` que machine.yml déclarera au lot
-# L4d (gravée alors par test_arborescence.py). PAS ENCORE UTILISÉ : le Pi `c` garde l'ancienne
-# télécommande (machine.yml) jusqu'à L4d ; la sim construit la même image par son propre compose.
-# Modèle en service : machines/sono/docker/arm/.
+# Contextes nommés et montages de sources = la liste `packages` de machines/telecommande/machine.yml
+# (gravée par test_arborescence.py). En service sur le Pi `c` depuis L4d-1b (01/12) ; la sim
+# construit la même image par son propre compose.
 services:
   dadou-telecommande:
     container_name: dadou-telecommande-container
@@ -37,5 +36,15 @@ services:
       - ../../../../../build:/home/ros2_ws/build
       - ../../../../../install:/home/ros2_ws/install
       - ../../../../../log:/home/ros2_ws/log
-    # Aucun /dev en L4a : l'écran (framebuffer), le toucher (evdev) et les séries du boîtier et du
-    # gant sont déclarés par L4d, en `devices:` nommés — jamais `privileged` ni /dev entier.
+      # /dev de l'hôte en LECTURE SEULE (spec L4 décision 38), sous /hote/dev et non sur /dev : monté
+      # sur /dev, il masquerait le /dev du conteneur (/dev/shm du transport mémoire partagée de DDS).
+      # Les liens udev (/dev/didier-gant, /dev/didier-manche) et /dev/input/by-* sont relatifs : ils se
+      # résolvent dans /hote/dev. Un périphérique branché après le démarrage y apparaît (devtmpfs).
+      - /dev:/hote/dev:ro
+    # Pas de `devices:` nommés (décision 38) : un périphérique nommé et absent empêche le conteneur de
+    # démarrer, donc le STOP de l'écran. Accès par CLASSE de périphérique, jamais `privileged` :
+    # 13 = entrées (evdev du toucher), 29 = framebuffers, 166 = séries USB CDC (ttyACM : gant, faders).
+    device_cgroup_rules:
+      - "c 13:* rmw"
+      - "c 29:* rmw"
+      - "c 166:* rmw"

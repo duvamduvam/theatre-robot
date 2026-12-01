@@ -13,6 +13,7 @@ contenu de chaque machine est machines/<machine>/machine.yml (deploy/hosts ne ga
 l'inventaire et `machine:`).
 """
 import pathlib
+import re
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -872,7 +873,9 @@ VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_at
                         "local_project_dir", "donnees_dir", "conf_machine_dir", "apt_packages",
                         "edition_donnees",
                         # L3c (spec L3 décision 23) : audios privés et sha déployé, par machine.
-                        "audios_prives", "sha_deploye"]
+                        "audios_prives", "sha_deploye",
+                        # L4d-1b (spec L4 décision 38) : nom de l'hôte et lignes de config.txt.
+                        "nom_hote", "config_txt"]
 CHEMINS_RETIRES_SIM = [
     "src/robot/conf/docker/sim", "src/robot/conf/docker/x8664",
     *(f"src/robot/conf/scripts/{f}" for f in (
@@ -965,8 +968,11 @@ def test_robot_et_vision_prennent_leur_conf_dans_machines():
     assert _machine("robot")["unites_systemd"] == ["{{ machines_dir }}/robot/systemd/avahi-alias-didier.service"]
     assert _machine("vision")["fichiers_etc"][0]["source"] == "{{ machines_dir }}/vision/rpi/asound.conf"
     assert _machine("vision")["secrets_hote"][0]["modele"] == "{{ machines_dir }}/vision/secret.example"
-    # Les machines restées dans legacy/ (télécommande) gardent leur copie « projet ».
-    assert _machine("telecommande")["local_project_dir"] == "dadou_control_ros"
+    # L4d-1b (01/12) : plus aucune machine ne prend sa copie « projet » dans legacy/ (la télécommande
+    # neuve vient de machines/telecommande/, spec L4 décision 38).
+    for nom in HOTES_MACHINES.values():
+        assert "local_project_dir" not in _machine(nom), nom
+    assert _machine("telecommande")["conf_machine_dir"] == "{{ machines_dir }}/telecommande"
 
 
 def test_chemins_retires_sim_et_legacy_vision_sont_les_listes_gravees_et_epargnent_l_essentiel():
@@ -1196,16 +1202,19 @@ CONTEXTES_DOCKERFILE = {
     "vision": ["conf", "dadou_utils_ros", "didier_perception", "didier_vision", "theatre_contrats", "theatre_interfaces"],
     # Lot L3b (28/11) : la sono, 1re machine sans dadou_utils_ros (spec L3 décision 15).
     "sono": ["conf", "sono_core", "theatre_contrats", "theatre_gabarit", "theatre_interfaces"],
+    # Lot L4d-1b (01/12, spec L4 décision 38) : la télécommande neuve, même forme que la sono.
+    "telecommande": ["conf", "telecommande_core", "theatre_contrats", "theatre_gabarit", "theatre_interfaces"],
 }
 # Copies en plus d'une par contexte : robot, data en deux (json/ + medias/) et conf en deux ; sono,
 # conf en deux (ses deux listes de dépendances d'abord, pour le cache apt/pip, puis le tout).
-COPIES_EN_PLUS = {"robot": 2, "vision": 0, "sono": 1}
+COPIES_EN_PLUS = {"robot": 2, "vision": 0, "sono": 1, "telecommande": 1}
 # Les compose qui construisent chaque Dockerfile ; « fichier#service » = le service d'un compose
 # à plusieurs services (L2b : la sim multi-conteneurs).
 COMPOSES_DOCKERFILE = {
     "robot": ["robot/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#robot"],
     "vision": ["vision/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#vision"],
     "sono": ["sono/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#sono"],
+    "telecommande": ["telecommande/docker/arm/docker-compose-arm.yml", "sim/docker-compose.yml#telecommande"],
 }
 CHEMINS_RETIRES_L2 = [
     "src/robot/conf/docker/arm/Dockerfile-arm", "src/robot/conf/docker/arm/.dockerignore",
@@ -1395,6 +1404,55 @@ def test_le_script_de_la_sono_lance_le_launch_de_l_appareil():
     assert actives[-1] == 'exec ros2 launch sono_core sono.launch.py "$@"'
 
 
+# --- L4d-1b (01/12, spec L4 décision 38) : la télécommande neuve sur le Pi `c` --------------------
+def test_la_machine_telecommande_est_gravee():
+    tc = _machine("telecommande")
+    assert tc["packages"] == ["theatre_contrats", "theatre_interfaces", "theatre_gabarit", "telecommande_core"]
+    assert (tc["project_ros_dir"], tc["project_name"]) == ("telecommande", "telecommande")
+    assert tc["launch_cmd"] == "ros2 launch telecommande_core telecommande.launch.py"
+    assert tc["sentinelle_build"] == "src/telecommande_core/change"
+    assert tc["noeuds_attendus"] == ["/didier/telecommande"]
+    assert tc["sha_deploye"] is True and "audios_prives" not in tc
+    assert tc["nom_hote"] == "control"
+    assert tc["config_txt"] == ["dtparam=spi=on", "dtoverlay=piscreen,speed=16000000,rotate=90"]
+    assert tc["fichiers_etc"] == [{"source": "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules",
+                                   "dest": "/etc/udev/rules.d/99-didier-telecommande.rules"}]
+    regles = (MACHINES / "telecommande/udev/99-didier-telecommande.rules").read_text(encoding="utf-8")
+    # Numéro de série -> lien, lus règle par règle (relevés sur le Pi le 01/12).
+    liens = dict(re.findall(r'ATTRS\{serial\}=="(\w+)", SYMLINK\+="([\w-]+)"', regles))
+    assert liens == {"E462785763442E33": "didier-gant", "E66138935F269628": "didier-manche"}
+
+
+def test_l_hote_c_est_un_pi_de_didier_a_son_adresse():
+    hotes = _hosts()
+    assert hotes["control"]["hosts"] == {"c": {"ansible_host": "192.168.1.25", "machine": "telecommande"}}
+    assert "control" in hotes["didier_pi"]["children"]
+
+
+def test_le_compose_arm_de_la_telecommande_voit_les_peripheriques_par_classe():
+    service = _service(MACHINES / "telecommande/docker/arm/docker-compose-arm.yml")
+    # Ni privileged, ni devices nommés (un absent empêcherait le conteneur de démarrer), ni pid.
+    assert not {"privileged", "devices", "pid"} & set(service)
+    assert service["device_cgroup_rules"] == ["c 13:* rmw", "c 29:* rmw", "c 166:* rmw"]
+    assert "/dev:/hote/dev:ro" in service["volumes"]
+    assert not [v for v in service["volumes"] if v.split(":")[1] == "/dev"]
+    assert service["stop_signal"] == "SIGINT"
+    assert service["image"] == "didier/telecommande-arm:local"
+
+
+def test_config_hote_pose_le_nom_et_config_txt_sans_jamais_redemarrer():
+    taches = yaml.safe_load((DEPLOY / "roles/config-hote/tasks/main.yml").read_text(encoding="utf-8"))
+    noms = [t["name"] for t in taches]
+    for nom in ("Set the hostname (nom_hote)", "Write the machine lines of /boot/firmware/config.txt (config_txt)",
+                "Announce the reboot required by config.txt"):
+        assert nom in noms, nom
+    bloc = next(t for t in taches if t["name"].startswith("Write the machine lines"))
+    assert bloc["ansible.builtin.blockinfile"]["path"] == "/boot/firmware/config.txt"
+    assert bloc["ansible.builtin.blockinfile"]["block"].startswith("[all]\n")
+    # Le playbook annonce le redémarrage, il ne le fait jamais (décision 39).
+    assert not [t for t in taches if {"reboot", "ansible.builtin.reboot"} & set(t)]
+
+
 # --- L3c (29/11, spec L3 décision 23) : audios privés et sha déployé par variable, image construite -
 # Valeurs GRAVÉES en littéral : qui porte quoi, et les conditions exactes des tâches.
 AUDIOS_PRIVES_1 = "Check the private audios folder against the manifest on the PC (audios privés 1/3)"
@@ -1410,13 +1468,16 @@ SHA_DEPLOYE = "Write the deployed git sha (sha_deploye machines, read by catalog
 SI_AUDIOS = "audios_prives | default(false) | bool"
 
 
-def test_audios_prives_et_sha_deploye_sont_portes_par_le_robot_et_la_sono_seuls():
+def test_audios_prives_et_sha_deploye_sont_portes_par_les_seules_machines_gravees():
     machines = _machines()
     assert sorted(m for m, v in machines.items() if v and v.get("audios_prives") is True) == ["robot", "sono"]
-    assert sorted(m for m, v in machines.items() if v and v.get("sha_deploye") is True) == ["robot", "sono"]
+    # L4d-1b (spec L4 décision 38) : la télécommande neuve montre aussi sa version (tuile « Appareils »).
+    assert sorted(m for m, v in machines.items() if v and v.get("sha_deploye") is True) == \
+        ["robot", "sono", "telecommande"]
     # Aucune machine ne les porte à une autre valeur (un `false` explicite serait du bruit).
-    assert not [m for m, v in machines.items() if v and ("audios_prives" in v or "sha_deploye" in v)
-                and m not in ("robot", "sono")]
+    assert not [m for m, v in machines.items() if v and "audios_prives" in v and m not in ("robot", "sono")]
+    assert not [m for m, v in machines.items() if v and "sha_deploye" in v
+                and m not in ("robot", "sono", "telecommande")]
 
 
 def test_les_audios_prives_suivent_la_variable_et_plus_le_nom_de_la_machine():

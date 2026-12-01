@@ -1,0 +1,9 @@
+# Gant et boîtier à faders de la télécommande (lot L4d-1b, spec L4 décisions 35 et 36).
+# Liens STABLES /dev/didier-gant et /dev/didier-manche, lus par les pilotes série : /dev/ttyACM0 et
+# /dev/ttyACM1 changent d'ordre selon l'ordre de branchement. Numéros de série relevés le 01/12/2026
+# sur le Pi `c` (`udevadm info -q property -n /dev/ttyACM*`) : le gant est un Raspberry Pi Pico sous
+# CircuitPython (USB 239a:80f4), les faders un Waveshare RP2040-Zero (USB 2e8a:101f). Changer de Pico
+# = relever le nouveau numéro et le remplacer ici. Posé par Ansible (machine.yml, fichiers_etc ;
+# rôle config-hote recharge udev). Le conteneur voit ces liens par /dev monté en lecture seule.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="80f4", ATTRS{serial}=="E462785763442E33", SYMLINK+="didier-gant", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="101f", ATTRS{serial}=="E66138935F269628", SYMLINK+="didier-manche", GROUP="dialout", MODE="0660"

@@ -1,12 +1,36 @@
-# Contenu de la machine « telecommande » (console de pilotage : Pi 4 + écran, hostname control,
-# Pi OS Full trixie flashé le 2026-07-04) — chargé par Ansible (`include_vars`, lot L1e-4c du
-# 11/11) pour tout hôte de deploy/hosts qui porte `machine: telecommande`. Ici tout tourne en
-# Docker comme sur le robot. Convention : machines/README.md.
-# La télécommande n'a PAS encore déménagé (réécriture = lot L4) : son projet entier vit toujours
-# dans legacy/dadou_control_ros/ et part par la copie « projet » du rôle synchronise
-# (`local_project_dir` défini).
-local_project_dir: dadou_control_ros
-conf_machine_dir: "{{ local_projects_dir }}/dadou_control_ros/conf"
-project_ros_dir: controller
-project_name: controller
-launch_cmd: ros2 run controller controller_node --ros-args -r __ns:=/didier
+# Contenu de la machine « telecommande » (télécommande NEUVE, lot L4d-1b, spec L4 décision 38) —
+# chargé par Ansible (include_vars) pour tout hôte de deploy/hosts qui porte `machine: telecommande`.
+# Convention : machines/README.md. Chemins du Pi : ~/ros2_ws/src/telecommande/ (conf/ = ce dossier).
+# Pi 4 + écran 3,5" SPI (480 × 320, tactile), Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
+# L'ancienne télécommande (legacy/dadou_control_ros, copie « projet » par `local_project_dir`) n'est
+# plus déployée ; son dossier reste dans legacy/ jusqu'à la fin de L4d-1b (spec L4 §12.3, question 3).
+project_ros_dir: telecommande
+project_name: telecommande
+conf_machine_dir: "{{ machines_dir }}/telecommande"
+# Liste EXPLICITE : jamais dadou_utils_ros pour un appareil (spec L3 §7).
+packages:
+  - theatre_contrats
+  - theatre_interfaces
+  - theatre_gabarit
+  - telecommande_core
+launch_cmd: ros2 launch telecommande_core telecommande.launch.py
+sentinelle_build: src/telecommande_core/change
+noeuds_attendus:
+  - /didier/telecommande
+# conf/DEPLOY_SHA, la version montrée par la tuile « Appareils » (spec L3 décision 23).
+sha_deploye: true
+# Rôle config-hote, étendu de façon générique (décision 38 : aucun rôle par appareil).
+# Nom de l'hôte (T25 : le Pi flashé s'appelait `remote`).
+nom_hote: control
+# Écran 3,5" SPI et son toucher (essai de la décision 4). Le noyau 6.18 de trixie n'a plus
+# l'overlay `waveshare35a` ; `piscreen` a le même brochage (DC GPIO24, RST GPIO25, toucher
+# ADS7846/XPT2046 sur CE1, PENIRQ GPIO17) et pilote l'ILI9486 par fbtft (fb_ili9486) : un
+# framebuffer à part, /dev/fb1 tant que le HDMI garde /dev/fb0. rotate=90 : 480 × 320 en paysage.
+# Une ligne qui change = redémarrage annoncé par le playbook (décision 39).
+config_txt:
+  - dtparam=spi=on
+  - dtoverlay=piscreen,speed=16000000,rotate=90
+# Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico).
+fichiers_etc:
+  - source: "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules"
+    dest: /etc/udev/rules.d/99-didier-telecommande.rules

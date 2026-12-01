@@ -92,3 +92,55 @@
   loop: "{{ telechargements_hote }}"
   loop_control:
     label: "{{ item.dest }}"
+
+# Lot L4d-1b (01/12, T25) : le nom de l'hôte, quand la machine en déclare un (`nom_hote`). Un Pi
+# fraîchement flashé porte celui de l'imageur (`remote` pour la télécommande) ; /etc/hosts suit,
+# sinon sudo cherche l'ancien nom à chaque appel.
+- name: Set the hostname (nom_hote)
+  become: yes
+  ansible.builtin.hostname:
+    name: "{{ nom_hote }}"
+    use: systemd
+  when: nom_hote | length > 0
+
+- name: Point 127.0.1.1 at the hostname in /etc/hosts
+  become: yes
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1\t{{ nom_hote }}"
+  when: nom_hote | length > 0
+
+# Lot L4d-1b (01/12, décisions 34, 38 et 39) : lignes de config.txt de la machine (écran SPI). Un
+# bloc balisé en fin de fichier, ouvert par [all] (une section conditionnelle d'avant ne le capte
+# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est ANNONCÉ (dernière tâche
+# du jeu, en clair) et noté dans /var/run/reboot-required ; le playbook ne redémarre jamais le Pi.
+- name: Write the machine lines of /boot/firmware/config.txt (config_txt)
+  become: yes
+  ansible.builtin.blockinfile:
+    path: /boot/firmware/config.txt
+    marker: "# {mark} DIDIER config_txt (deploy/roles/config-hote)"
+    # Une ligne par entrée (boucle : un `join('\n')` dans un bloc littéral YAML écrirait « \n » tel quel).
+    block: |
+      [all]
+      {% for ligne in config_txt %}
+      {{ ligne }}
+      {% endfor %}
+  when: config_txt | length > 0
+  register: config_txt_ecrit
+
+- name: Mark the reboot as required after a config.txt change
+  become: yes
+  ansible.builtin.copy:
+    content: "config.txt modifié par deploy-pios.yml (config-hote)\n"
+    dest: /var/run/reboot-required
+    mode: "0644"
+  when: config_txt_ecrit.changed | default(false)
+
+- name: Announce the reboot required by config.txt
+  ansible.builtin.debug:
+    msg: >-
+      REDÉMARRAGE NÉCESSAIRE : /boot/firmware/config.txt de {{ inventory_hostname }} vient de
+      changer ({{ config_txt | join(', ') }}). Rien ne s'applique avant `ssh pi@{{ ansible_host }}
+      sudo reboot`.
+  when: config_txt_ecrit.changed | default(false)

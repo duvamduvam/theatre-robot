@@ -13,3 +13,7 @@ fichiers_etc: []
 # relatif au $HOME de l'utilisateur. Téléchargés seulement s'ils manquent ou si l'empreinte
 # diffère (get_url + checksum) ; l'empreinte gravée garantit le BON fichier.
 telechargements_hote: []
+# Lot L4d-1b (01/12, spec L4 décision 38) : nom de l'hôte (vide = on n'y touche pas) et lignes de
+# /boot/firmware/config.txt (overlays d'écran, SPI), posées dans un bloc balisé, section [all].
+nom_hote: ""
+config_txt: []

@@ -113,3 +113,5 @@ plafond = 264
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
 [machines]
 sim = ["theatre_interfaces"]
+# L4d-1b : l'essai d'écran rend les vues de référence (scripts/essai_ecran.py, lancé à la main).
+telecommande = ["telecommande_core"]
