@@ -526,7 +526,7 @@ uv venv --python 3.12 packages/didier_vision/.venv && \
   uv pip install --python packages/didier_vision/.venv/bin/python -r packages/didier_vision/requirements-test.txt
 ```
 
-Les onze suites (depuis la racine du dépôt ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
+Les douze suites (depuis la racine du dépôt ; la vue d'architecture depuis le 29/11 ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
 
 ```bash
 R=$PWD
@@ -538,6 +538,7 @@ R=$PWD
 (cd packages/didier_corps_sur  && $R/.venv/bin/python -m pytest -q -o addopts=)   # corps sûr (A0) : logique, moteur, contrat du nœud
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
+(cd tests/architecture         && $R/.venv/bin/python -m pytest -q -o addopts=)   # vue d'architecture : carte, package.xml, cliquets
 (cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a, L4b) : logique, chemin roues, rendu au pixel près, pilotes sim
 (cd legacy/dadou_control_ros   && $R/.venv/bin/python -m pytest -q -o addopts=)   # télécommande (→ L4)
 (cd packages/didier_vision     && $R/packages/didier_vision/.venv/bin/python -m pytest -q -o addopts=)
@@ -551,8 +552,8 @@ une page, corriger les liens, pas le test.
 ## CI à la racine — les tests unitaires à chaque poussée (11/11)
 
 `.github/workflows/tests.yml` (racine du mono-dépôt) rejoue sur GitHub, à chaque poussée et
-chaque demande de fusion, onze suites « hôte » : `didier_core`, `dadou_utils_ros`,
-`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, et la télécommande de
+chaque demande de fusion, douze suites « hôte » : `didier_core`, `dadou_utils_ros`,
+`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, `architecture` (`tests/architecture`, 29/11), et la télécommande de
 `legacy/dadou_control_ros`. Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
 (la vision : celui de son package), la commande de la section précédente : `python -m pytest -q -o addopts=` depuis le dossier de la suite.
 Pas de build colcon ni de sim : la fumée nocturne s'en charge.
@@ -564,6 +565,22 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
   `test_arborescence.py` et `test_liens_markdown.py` rougissent sur l'absence de `.git` : attendu, GitHub en a un.
 - Les anciens `legacy/*/.github/workflows/tests.yml` sont supprimés : GitHub ne lit que la
   racine, ils ne tournaient plus depuis le lot L0 (02/11).
+
+## Avant le premier roulage au sol (liste unique, D38, 01/12)
+
+La SEULE liste de ce qui doit passer avant que Didier roule au sol, **dans cet ordre** ; chaque
+ligne renvoie à son ticket ([`tickets.md`](tickets.md)) et à son lot. Une ligne ajoutée l'est ici,
+nulle part ailleurs. L'ordre compte : T18 et D13 changent le chemin roues, faits après le protocole
+caméra ils obligent à le rejouer.
+
+1. **L5-1 fusionné** : T18 (horloge monotone hors sim dans `twist_deadman`, `wheels`, le corps
+   sûr) et D13 (génération 1 des roues supprimée) — lot L5-1, **avant** le protocole caméra.
+2. **L4d-1b** (porte : D30, le robot redéployé hors robot avec L4d-1a) : T20 corrigé, puis le
+   protocole caméra C1 à C4 ci-dessous, 4/4, joué **après** L5-1 ; T22 et D34 tranchés ; T4 mesuré
+   (C2) — lot L4d-1b.
+3. **Un éditeur d'`e_stop`** (le coup-de-poing) : D19 — lot W1.
+4. **Le superviseur du corps sûr tranché** si le roulage sort de la maison : D33 — avant A0-8.
+5. **La refonte électrique** et ce que [`chantiers.md`](chantiers.md) y attache.
 
 ## Protocole caméra de la chaîne roues (spec L4 décision 33, réécrit en L4d-1a le 30/11)
 

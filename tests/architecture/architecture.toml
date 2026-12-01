@@ -23,7 +23,8 @@ seuil = 1000
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
 
 # ------------------------------------------------------------------ dépendances entre paquets
-# Qui dépend du code de qui (code hors tests de packages/) : import, importlib.import_module, ou
+# Qui dépend du code de qui (code hors tests de packages/, Python sans extension compris, D35) :
+# import, importlib.import_module, type cité par son nom (`"theatre_interfaces/msg/…"`), ou
 # chemin vers le dossier du voisin (`"packages" / "<nom>"`, lecture d'un de ses fichiers). On parle
 # par CONTRATS (theatre_contrats, theatre_interfaces), pas en important le voisin. Les arêtes
 # marquées DETTE existent le 29-30/11 et sont à résorber (L5) ; elles ne servent pas de modèle.
@@ -32,11 +33,12 @@ theatre_contrats = []
 theatre_interfaces = []
 theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
                    "didier_core"]         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
-sono_core = ["theatre_gabarit", "theatre_contrats"]
+sono_core = ["theatre_gabarit", "theatre_contrats",
+             "theatre_interfaces"]       # type cité par son nom (contrat.py), résolu par le gabarit
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
 dadou_utils_ros = ["theatre_contrats"]
 didier_description = []
-didier_sim = []
+didier_sim = ["theatre_contrats", "theatre_interfaces"]   # scripts/ sans extension (D35, 01/12)
 didier_drive = ["theatre_interfaces"]
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
@@ -87,6 +89,23 @@ telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
 theatre_contrats = ["didier_corps_sur"]
 theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L3)
+
+# ------------------------------------------------------------------ package.xml (D35, 01/12)
+# Les package.xml (depend, build_depend, build_export_depend, exec_depend) disent [dependances] +
+# [lancement] : un `colcon build --packages-up-to` suit les package.xml, L5 déplace sur la carte.
+# Seuls écarts permis, des dettes NOMMÉES « dans la carte, absent du package.xml » ; exactes aussi
+# (une dette soldée rougit). Aucun écart dans l'autre sens.
+[package_xml.absents]
+didier_rehearsal = ["didier_jeu"]                  # cycle : exec_depend retiré exprès (L5-3)
+didier_vision = ["didier_rehearsal", "didier_sim"] # chemins de tools/banc_pointage.py (T15, L5-4)
+theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L5-4)
+
+# ------------------------------------------------------------------ comparaisons de texte (D25)
+# Assertions `"<texte ≥ 25 caractères avec ( = . ou {>" in …` des tests de packages/ : un test
+# qui grave la ligne de source d'un voisin. Cliquet : ne fait que baisser (le plafond suit la
+# baisse). 265 dans 38 fichiers le 01/12 (revue n°3) ; L5 les remplace par des imports de contrat.
+[comparaisons_de_texte]
+plafond = 265
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.

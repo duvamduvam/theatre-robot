@@ -102,9 +102,9 @@ Conséquence, traitée par la spec et non par un choix silencieux :
 ### 3.1 Où s'insère le filtre
 
 ```
-télécommande ─ wheels ─► wheels_bridge ─► cmd_vel_remote ─────────────────────(prio 100)─┐
-                              │ (StringTime.anim)                                         ▼
-séquences ────────────────────┴─► cmd_vel_anim ───┐                                  twist_mux ─► cmd_vel_mux ─► twist_deadman ─► cmd_vel ─► wheels_node
+télécommande neuve (telecommande_core) ─► cmd_vel_remote ─────────────────────(prio 100)─┐
+séquences ─ wheels (anim) ─► wheels_bridge                                                ▼
+                              └─► cmd_vel_anim ───┐                                  twist_mux ─► cmd_vel_mux ─► twist_deadman ─► cmd_vel ─► wheels_node
 suivi, route (fault_relay) ─────► cmd_vel_follow ─┼─► CORPS SÛR ─► cmd_vel_anim_sur ──(prio 10)─┤      ▲                (400 ms)             (deadman local)
 pont web ───────────────────────► cmd_vel_web ────┘        │   ─► cmd_vel_follow_sur (prio 20)─┤      │
                                                            │   ─► cmd_vel_web_sur ────(prio 50)─┘      │

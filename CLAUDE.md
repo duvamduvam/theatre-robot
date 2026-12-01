@@ -27,6 +27,7 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
 - Toute fonction de mouvement traite son cas d'arrêt (deadman, e-stop, perte de liaison).
 - Tout changement du chemin roues : sim d'abord, puis protocole caméra sur le vrai robot (roues
   hors sol, `machines/robot/scripts/validate-cmdvel-protocol.sh`) avant tout usage au sol.
+- Avant le premier roulage au sol : la liste unique de `docs/operations.md` (dans son ordre).
 - `ROS_DOMAIN_ID` 42 = vrai robot, 43 = sim : une commande de test n'atteint jamais le vrai
   Didier. Jamais de publication sur les topics de mouvement du robot depuis un agent.
 - Instantané commité avant tout refactoring.
@@ -63,4 +64,5 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
   target_group=robot|vision`, puis `./ecart-pi.sh <groupe>` (vert = 0). Écarts :
   `docs/ansible-ecarts.md`.
 - Panne du robot : skill `/diag` (`.claude/skills/diag`, incidents dans `docs/incidents/`).
-- Télécommande : encore sous `legacy/dadou_control_ros/` jusqu'au lot L4.
+- Télécommande : la neuve est `packages/telecommande_core` ; l'ancienne
+  (`legacy/dadou_control_ros/`) reste jusqu'à la fin de L4d-1b.

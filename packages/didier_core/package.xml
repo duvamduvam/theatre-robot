@@ -15,6 +15,8 @@
   <exec_depend>theatre_contrats</exec_depend>
   <!-- Lib partagée (L1e-3a : package de packages/, plus un symlink du dépôt). -->
   <exec_depend>dadou_utils_ros</exec_depend>
+  <!-- actions/wheels.py importe didier_drive (génération 1, L5-1 la supprime) ; D35, 01/12. -->
+  <exec_depend>didier_drive</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
