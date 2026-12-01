@@ -57,7 +57,8 @@ CIBLES_MAX = 5              # ce qui tient à l'écran avec « Retour »
 PAS_REGLAGE = 20            # vitesse et luminosité : 20, 40 … 100 %, puis retour à 20
 REGLAGE_DEFAUT = 60
 # T8 (L4c) : 100 % = 0,3, le haut de la réglette de l'ancienne télécommande (0,05 à 0,3) ; le ruban du
-# robot (visage ET corps, un seul ruban) démarre à 0,05 (robot_config BRIGHTNESS), non republié.
+# robot (visage ET corps, un seul ruban) démarre à 0,05 (robot_config BRIGHTNESS), non republié :
+# l'écran affiche « — » tant qu'aucune valeur n'est partie (spec L4 décision 43, T14).
 LUMINOSITE_MAX = 0.3
 # Chemin roues (spec L4 décision 19) : valeurs de la spec, gravées par test_logique.py.
 MANCHE_MUET_MS = 200        # aucune position du manche depuis 200 ms : muet
@@ -126,6 +127,7 @@ class Telecommande:
         self.fil, self.i_fil = None, 0
         self.fils = []
         self.vitesse = self.lumiere = REGLAGE_DEFAUT
+        self._lumiere_envoyee = False   # T14 : aucun retour du robot, l'écran ne montre que ce qui est parti
         self._battement_ms = None       # t_ms du dernier `roues/battement` ; None = jamais reçu
         self._corps = None              # (EtatCorps, reçu à t_ms) ; None = jamais reçu
         self._verrou = ("", "")         # (cause, « HH:MM » où on l'a vue naître)
@@ -423,6 +425,7 @@ class Telecommande:
                 return self._refuser_envoi(t_ms)
             self.lumiere = self.lumiere + PAS_REGLAGE if self.lumiere < 100 else PAS_REGLAGE
             self.publier(contrat.ROBOT_LIGHTS, {"brightness": round(self.lumiere * LUMINOSITE_MAX / 100, 2)})
+            self._lumiere_envoyee = True
         else:
             return self._refuser("reglage_inconnu", i, t_ms)
         return self._accepter()
@@ -656,7 +659,8 @@ class Telecommande:
     def _corps_reglages(self, t_ms):
         return {"lignes": [{"label": "Fil", "val": (self.fil or "aucun") + " >"},
                            {"label": "Vitesse manuelle", "val": f"{self.vitesse} %"},
-                           {"label": "Luminosité du visage", "val": f"{self.lumiere} %"}]}
+                           {"label": "Luminosité du visage",
+                            "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"}]}
 
     def _corps_armer(self, t_ms):
         centre = "les deux faders au centre" if self.manche["modele"] == "faders" else "le manche au centre"
