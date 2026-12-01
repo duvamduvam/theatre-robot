@@ -3,7 +3,7 @@
 Ce qui tourne sur cette machine : packages déployés, compose, launch, variables Ansible.
 
 **Depuis L4d-1b (01/12), c'est la télécommande NEUVE qui est déployée sur le Pi `c`** (hostname
-`control`, Ethernet 192.168.1.25) : `machine.yml` déclare ses quatre packages (spec L4 décision 38).
+`control`, Wi-Fi 192.168.1.177) : `machine.yml` déclare ses quatre packages (spec L4 décision 38).
 L'ancienne (`legacy/dadou_control_ros/`) n'est plus déployée ; son dossier part en fin de L4d-1b.
 Commandes : [`docs/operations.md` § « Déployer la télécommande »](../../docs/operations.md).
 

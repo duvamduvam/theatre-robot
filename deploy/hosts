@@ -32,7 +32,7 @@ control:
   hosts:
     c:
         # Ethernet de l'établi (relevé le 01/12 ; le Wi-Fi du même Pi est en .176).
-        ansible_host: 192.168.1.25
+        ansible_host: 192.168.1.177   # Wi-Fi : l'Ethernet du Pi (Rev 1.2) ne monte plus après redémarrage (« failed to connect to PHY »), T29 ; la télécommande ne sert qu'en Wi-Fi
         machine: telecommande
 
 vision:

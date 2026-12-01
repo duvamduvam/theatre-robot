@@ -96,6 +96,27 @@
 # Lot L4d-1b (01/12, T25) : le nom de l'hôte, quand la machine en déclare un (`nom_hote`). Un Pi
 # fraîchement flashé porte celui de l'imageur (`remote` pour la télécommande) ; /etc/hosts suit,
 # sinon sudo cherche l'ancien nom à chaque appel.
+# Pi OS trixie flashé par l'imageur : cloud-init y porte `hostname: remote` et
+# `manage_etc_hosts: true` (/boot/firmware/user-data) et RÉÉCRIT le nom et /etc/hosts à chaque
+# démarrage (vu le 01/12 : « 127.0.1.1 control remote » après reboot, ecart-pi rouge). Ansible
+# est le seul à nommer l'hôte : cloud-init est prié de ne plus y toucher.
+- name: Look for cloud-init (nom_hote)
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: cloud_init_cfg
+  when: nom_hote | length > 0
+
+- name: Keep cloud-init off the hostname and /etc/hosts (nom_hote)
+  become: yes
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-didier-nom-hote.cfg
+    content: |
+      # Posé par Ansible (rôle config-hote) : le nom d'hôte vient de machine.yml (nom_hote).
+      preserve_hostname: true
+      manage_etc_hosts: false
+    mode: "0644"
+  when: nom_hote | length > 0 and cloud_init_cfg.stat.isdir | default(false)
+
 - name: Set the hostname (nom_hote)
   become: yes
   ansible.builtin.hostname:

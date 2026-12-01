@@ -77,7 +77,7 @@ dans un bloc balisé). Un `config.txt` modifié n'agit qu'au redémarrage : le p
 cd deploy
 ansible-playbook -i hosts install-pios-lite.yml -e target_group=control   # Pi vierge seulement
 ansible-playbook -i hosts deploy-pios.yml -e target_group=control         # LA commande
-ssh -i ~/.ssh/keys/didier pi@192.168.1.25 sudo reboot                      # si annoncé
+ssh -i ~/.ssh/keys/didier pi@192.168.1.177 sudo reboot                      # si annoncé
 ./ecart-pi.sh control --graver   # premier passage seulement : attendu/control.txt, relu puis commité
 ./ecart-pi.sh control            # vert = code 0
 ```
@@ -92,7 +92,7 @@ aucune action et aucun armement possibles (manche muet), même avec le battement
 **Essai d'écran (décision 4)**, à la main, après le redémarrage — dans le conteneur :
 
 ```bash
-ssh -i ~/.ssh/keys/didier pi@192.168.1.25
+ssh -i ~/.ssh/keys/didier pi@192.168.1.177
 cat /sys/class/graphics/fb*/name     # fb_ili9486 attendu (en fb1 si le HDMI garde fb0)
 sudo docker exec -it dadou-telecommande-container \
     python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
