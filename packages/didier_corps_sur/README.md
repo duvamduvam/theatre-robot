@@ -21,8 +21,8 @@ avec le vrai lidar ; **ouvert** : 17,6 % d'un cœur avec 720 rayons à 10 Hz (bu
 pilote) et gels d'abonnés de 425 ms vus sur le Pi (Fast DDS SHM), à mesurer en A0-7.
 
 ```
-télécommande ─ wheels ─► wheels_bridge ─► cmd_vel_remote ───────────────────── (prio 100) ─┐
-séquences ──────────────────────────────► cmd_vel_anim ───┐                                 ▼
+télécommande neuve (telecommande_core) ─► cmd_vel_remote ───────────────────── (prio 100) ─┐
+séquences ─ wheels ─► wheels_bridge ────► cmd_vel_anim ───┐                                 ▼
 suivi, route ───────────────────────────► cmd_vel_follow ─┼─► corps_sur ─► cmd_vel_*_sur ─► twist_mux ─► cmd_vel_mux ─► twist_deadman ─► cmd_vel
 pont web ───────────────────────────────► cmd_vel_web ────┘      ▲   (anim 10, follow 20, web 50)      ▲ e_stop (255)
                        scan, e_stop, superviseur/battement, corps_sur/rearmer ──┘ ─► corps_sur/etat (latché), diagnostics

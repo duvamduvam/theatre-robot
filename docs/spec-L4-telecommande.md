@@ -1,9 +1,9 @@
 # Spec L4 — télécommande neuve
 
 **Statut : spec FERMÉE le 29/11/2026 (Fable, réponses de David le soir même, §11). L4a-1, L4a-2 et L4b
-fusionnés (#85, #88, #90) ; L4c fait le 30/11 (branche `l4c`) ; reste L4d. L4d-1 est coupé en deux
+fusionnés (#85, #88, #90) ; L4c fusionné (#95) ; reste L4d. L4d-1 est coupé en deux
 le 30/11 (§12, spec fermée par Fable ; David a répondu oui aux trois questions du §12.3) : L4d-1a,
-logiciel en sim, fait le 30/11 (branche `l4d1a`, relecture adverse Fable à venir) ; L4d-1b, matériel.**
+logiciel en sim, fusionné (#99) après relecture adverse Fable ; L4d-1b, matériel.**
 Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
 L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
 [`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),

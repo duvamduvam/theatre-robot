@@ -2,16 +2,21 @@
 
 1. Cliquet de taille : un fichier de code (.py, .js, .sh de packages/ et machines/) qui dépasse le
    seuil ne grossit plus sans le dire, et son plafond REDESCEND avec lui (D17, 30/11).
-2. Dépendances entre paquets : imports, lancements (launch d'un nœud ou share d'un voisin) et
-   chemins vers le dossier d'un voisin ; les tests à part ; machines/ à part (D7, 30/11).
+2. Dépendances entre paquets : imports, lancements (launch d'un nœud ou share d'un voisin),
+   chemins vers le dossier d'un voisin et types cités par leur nom (« pkg/msg/Type ») ; les tests à
+   part ; machines/ à part (D7, 30/11). Le Python sans extension (shebang) est lu aussi (D35).
 3. Cycles : seuls ceux déclarés (dette nommée) ; tout nouveau rougit.
 4. La figure de docs/architecture.md est celle que ce fichier calcule (elle ne peut pas mentir).
+5. Les package.xml disent la carte (D35) : écart = rouge, sauf dette nommée au TOML.
+6. Comparaisons de texte de source dans les tests (D25) : un compteur qui ne fait que baisser.
 La carte est EXACTE dans les deux sens : une arête déclarée qui n'existe plus rougit aussi.
 Stdlib seule : tourne partout, sans venv ROS.
 """
 import ast
 import pathlib
+import re
 import tomllib
+import xml.etree.ElementTree as ET
 
 RACINE = pathlib.Path(__file__).resolve().parents[2]
 PAQUETS = RACINE / "packages"
@@ -22,14 +27,26 @@ EXCLUS = {"build", "install", ".venv"}
 TESTS = {"test", "tests"}
 # Appels qui désignent un paquet par son nom (launch, share) : leur 1er argument texte.
 APPELS_LANCEMENT = {"get_package_share_directory", "FindPackageShare"}
+# Un type ROS cité par son nom (« theatre_interfaces/msg/StringTime ») : résolu à l'exécution.
+NOM_DE_TYPE = re.compile(r"(\w+)/(?:msg|srv|action)/\w+")
+
+
+def _python_sans_extension(f: pathlib.Path) -> bool:
+    """Exécutable Python sans extension (scripts/ de didier_sim) : D35, la carte les ignorait."""
+    if f.suffix or not f.is_file():
+        return False
+    with f.open("rb") as h:
+        tete = h.readline()
+    return tete.startswith(b"#!") and b"python" in tete
 
 
 def _fichiers(base: pathlib.Path, motifs=("*.py",)):
-    """(fichier, est_un_test) sous base, hors build/install/venv."""
-    for motif in motifs:
-        for f in sorted(base.rglob(motif)):
+    """(fichier, est_un_test) sous base, hors build/install/venv ; "*.py" emmène le Python sans
+    extension (D35, motif "" : tout fichier, gardé s'il porte un shebang python)."""
+    for motif in motifs + (("",) if "*.py" in motifs else ()):
+        for f in sorted(base.rglob(motif or "*")):
             parts = set(f.relative_to(base).parts)
-            if not parts & EXCLUS:
+            if not parts & EXCLUS and (motif or _python_sans_extension(f)):
                 yield f, bool(parts & TESTS)
 
 
@@ -105,6 +122,10 @@ def _references(f: pathlib.Path):
         m = _chemin(n)
         if m:
             yield "chemin", m
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            t = NOM_DE_TYPE.fullmatch(n.value)
+            if t:
+                yield "import", t.group(1)
 
 
 def _observe():
@@ -164,6 +185,62 @@ def test_dependances_de_test():
 
 def test_dependances_de_machines():
     _ecarts("machines", "le code de machines/ qui touche un paquet se déclare")
+
+
+def test_les_scripts_sans_extension_sont_lus():
+    """D35 : gravé ; un 4e script Python sans extension s'ajoute ici, en connaissance de cause."""
+    scripts = sorted(f.relative_to(RACINE).as_posix()
+                     for base in (PAQUETS, MACHINES) for f, _ in _fichiers(base)
+                     if not f.suffix)
+    assert scripts == ["packages/didier_sim/scripts/leds_sim_node",
+                       "packages/didier_sim/scripts/passant_sim_node",
+                       "packages/didier_sim/scripts/servos_sim_node"]
+
+
+# ------------------------------------------------------------------ package.xml
+
+# Ce que colcon et l'exécution lisent ; test_depend à part (les tests ont leur table).
+BALISES_XML = ("depend", "build_depend", "build_export_depend", "exec_depend")
+
+
+def test_les_package_xml_disent_la_carte():
+    """package.xml (hors test_depend) == dependances + lancement de la carte, aux dettes nommées
+    près ([package_xml].absents) ; celles-ci exactes aussi."""
+    absents = CONF["package_xml"]["absents"]
+    fautes = []
+    for paquet in _paquets():
+        racine = ET.parse(paquet / "package.xml").getroot()
+        xml = {e.text.strip() for b in BALISES_XML for e in racine.iter(b)} & NOMS
+        carte = set(CONF["dependances"].get(paquet.name, [])) | set(
+            CONF["lancement"].get(paquet.name, []))
+        dette = set(absents.get(paquet.name, []))
+        for c in sorted(carte - xml - dette):
+            fautes.append(f"{paquet.name} : {c} dans la carte, absent du package.xml")
+        for c in sorted(xml - carte):
+            fautes.append(f"{paquet.name} : {c} dans le package.xml, absent de la carte")
+        for c in sorted(dette - (carte - xml)):
+            fautes.append(f"{paquet.name} : dette {c} soldée ou fausse — retire-la de [package_xml]")
+    assert not fautes, "package.xml ≠ carte (D35) :\n" + "\n".join(fautes)
+
+
+# ------------------------------------------------------------------ comparaisons de texte (D25)
+
+def _compare_du_texte(n: ast.AST) -> bool:
+    """`"<texte d'au moins 25 caractères avec ( = . ou {>" in …` : un test qui grave une ligne de
+    source (mesure de la revue n°3, grossière : elle prend aussi des textes de doc ou de compose)."""
+    return (isinstance(n, ast.Compare) and any(isinstance(o, (ast.In, ast.NotIn)) for o in n.ops)
+            and isinstance(n.left, ast.Constant) and isinstance(n.left.value, str)
+            and len(n.left.value) >= 25 and any(c in n.left.value for c in "(=.{"))
+
+
+def test_comparaisons_de_texte_au_cliquet():
+    n = sum(_compare_du_texte(x)
+            for f, test in _fichiers(PAQUETS) if test
+            for x in ast.walk(ast.parse(f.read_text(encoding="utf-8", errors="replace"))))
+    plafond = CONF["comparaisons_de_texte"]["plafond"]
+    assert n <= plafond, (f"{n} comparaisons de texte de source dans les tests > plafond {plafond} "
+                          "(D25 : importer le contrat plutôt que graver la ligne du voisin)")
+    assert n == plafond, f"{n} comparaisons de texte : baisse le plafond à {n} (il est à {plafond})"
 
 
 # ------------------------------------------------------------------ cycles

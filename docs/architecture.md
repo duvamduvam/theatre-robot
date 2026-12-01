@@ -22,7 +22,7 @@ physical subsystems.
 | `theatre_interfaces` | messages (`StringTime`, …) — **`packages/theatre_interfaces` of the theatre-robot mono-repo: single copy for robot/vision/remote since lot L1a (2026-11-02), renamed from `robot_interfaces` in lot L1e-3b (2026-11-07), message names unchanged** | nothing — the shared contract |
 | `theatre_contrats` | **`packages/theatre_contrats` (lot L1a)**: topic names (relative), payload keys, organ names, the StringTime codec, QoS profiles — pure Python | nothing (stdlib) |
 | `didier_drive` | cmd_vel chain (bridge, twist_mux config, deadman, kinematics) | `theatre_interfaces` only |
-| `didier_sim` | Gazebo Harmonic simulation (servos + LED logic re-implemented) | `theatre_interfaces` only |
+| `didier_sim` | Gazebo Harmonic simulation (servos + LED logic re-implemented) | `theatre_interfaces`, `theatre_contrats` (its extension-less Python scripts) |
 | `didier_description` | URDF (xacro) | — |
 | `didier_vision` | perception/speech brain of the vision Pi — **`packages/didier_vision` since L1e-3d (2026-11-08)**, ex-package `vision` (`vision.*` → `didier_vision.*`, executables unchanged); DATA stays in `legacy/dadou_vision_ros/`, root read from `DIDIER_VISION_DATA_DIR` | `theatre_interfaces`, `theatre_contrats`, `dadou_utils_ros` (nothing from `didier_core`) |
 | `didier_bringup` | launch of the real app | `didier_core.*` + utils (the one assumed exception) |
@@ -37,9 +37,11 @@ never be able to reach the real Didier.
 
 La table ci-dessus dit le rôle ; la carte complète et EXACTE est celle-ci, calculée depuis
 `tests/architecture/architecture.toml` par `test_la_figure_de_la_doc_suit_le_toml` (le test donne
-le bloc à recopier quand le TOML change). Flèche pleine : le code importe le voisin ou lit un de
-ses fichiers ; pointillés : un launch démarre son nœud ou lit son share. En rouge : le seul cycle
-toléré, dette nommée à casser en L5 (D7). Les arêtes DETTE sont commentées dans le TOML.
+le bloc à recopier quand le TOML change). Flèche pleine : le code (Python sans extension compris,
+D35) importe le voisin, cite un de ses types par son nom ou lit un de ses fichiers ; pointillés : un
+launch démarre son nœud ou lit son share. En rouge : le seul cycle toléré, dette nommée à casser en
+L5 (D7). Les arêtes DETTE sont commentées dans le TOML. Les `package.xml` disent la même carte
+(`test_les_package_xml_disent_la_carte`), aux écarts nommés près (`[package_xml.absents]`).
 
 <!-- vue-archi:debut -->
 ```mermaid
@@ -64,6 +66,8 @@ graph LR
   didier_rehearsal --> didier_corps_sur
   didier_rehearsal --> theatre_contrats
   didier_rehearsal --> theatre_interfaces
+  didier_sim --> theatre_contrats
+  didier_sim --> theatre_interfaces
   didier_vision --> dadou_utils_ros
   didier_vision --> didier_rehearsal
   didier_vision --> didier_sim
@@ -73,6 +77,7 @@ graph LR
   didier_web --> theatre_interfaces
   sono_core --> theatre_contrats
   sono_core --> theatre_gabarit
+  sono_core --> theatre_interfaces
   telecommande_core --> theatre_contrats
   telecommande_core --> theatre_gabarit
   telecommande_core --> theatre_interfaces
