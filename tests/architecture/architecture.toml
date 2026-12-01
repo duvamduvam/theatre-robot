@@ -83,6 +83,7 @@ didier_core = ["didier_bringup", "didier_corps_sur", "didier_description", "didi
                "didier_rehearsal", "didier_sim", "didier_vision", "didier_web", "sono_core",
                "telecommande_core"]       # le cœur porte les tests transverses du dépôt (L5)
 didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_web"]   # test_contrat_node.py
+didier_drive = ["theatre_contrats"]      # L5-1 : ses tests chez lui (D5) comparent au contrat
 didier_jeu = ["didier_vision"]
 didier_perception = ["didier_rehearsal"]
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
@@ -104,8 +105,9 @@ theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L
 # Assertions `"<texte ≥ 25 caractères avec ( = . ou {>" in …` des tests de packages/ : un test
 # qui grave la ligne de source d'un voisin. Cliquet : ne fait que baisser (le plafond suit la
 # baisse). 265 dans 38 fichiers le 01/12 (revue n°3) ; L5 les remplace par des imports de contrat.
+# 264 en L5-1 : le nom du battement se lit sur le module importé, plus dans sa source.
 [comparaisons_de_texte]
-plafond = 265
+plafond = 264
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.

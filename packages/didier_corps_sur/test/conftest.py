@@ -17,6 +17,10 @@ CONFIG_YAML = os.path.join(PKG, "config", "corps_sur.yaml")
 CONTRATS = os.path.join(os.path.dirname(os.path.dirname(PKG)), "packages", "theatre_contrats")
 if CONTRATS not in sys.path:
     sys.path.insert(0, CONTRATS)
+# Le rclpy factice partagé des tests de nœuds (D36, L5-1) : `import rclpy_factice`.
+FACTICES = os.path.join(os.path.dirname(os.path.dirname(PKG)), "tests", "factices")
+if FACTICES not in sys.path:
+    sys.path.insert(0, FACTICES)
 import pathlib  # noqa: E402
 
 MONO = pathlib.Path(PKG).resolve().parents[1]

@@ -17,7 +17,14 @@ Gazebo (sim à 0,49 du temps réel). La télécommande le lit (liaison périmée
 elle désarme. Personne côté robot ne l'écoute. Les deux rappels du deadman (listener_callback,
 timer_callback) n'en dépendent pas. Nom en littéral (didier_drive ne dépend pas de
 theatre_contrats), égal à theatre_contrats.topics.ROUES_BATTEMENT (gravé par
-didier_core/test/unit/test_twist_deadman_node.py).
+didier_drive/test/test_twist_deadman_node.py).
+
+Horloge des délais (T18, lot L5-1) : la péremption de 400 ms et le tic de 50 ms qui la vérifie
+comptent sur l'horloge MONOTONE hors sim, et sur celle du nœud (temps simulé) avec use_sim_time.
+Avant L5-1, hors sim, ils comptaient sur l'heure système : un recul de l'heure (NTP sur le Pi)
+suspendait le deadman pendant toute la durée du recul, sans arrêter le battement. Le choix est fait
+UNE fois, à la construction, sur le paramètre use_sim_time (que rclpy déclare pour chaque nœud, et
+que drive.launch.py passe) : la sim garde exactement son horloge d'avant.
 """
 
 import logging
@@ -29,7 +36,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Empty
 
-from didier_drive.deadman import TwistDeadman
+from didier_drive.deadman import TwistDeadman, choisir_horloge
 
 CMD_VEL_MUX_TOPIC = "cmd_vel_mux"
 CMD_VEL_TOPIC = "cmd_vel"
@@ -46,9 +53,12 @@ class TwistDeadmanNode(Node):
         self.declare_parameter("timeout_ms", 400)
         self.deadman = TwistDeadman(timeout_ms=self.get_parameter("timeout_ms").value)
 
+        self.horloge = choisir_horloge(self.get_parameter("use_sim_time").value, self.get_clock(),
+                                       Clock(clock_type=ClockType.STEADY_TIME))
+
         self.publisher = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
         self.subscription = self.create_subscription(Twist, CMD_VEL_MUX_TOPIC, self.listener_callback, 10)
-        self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback)
+        self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback, clock=self.horloge)
 
         self.battement_publisher = self.create_publisher(
             Empty, BATTEMENT_TOPIC, QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
@@ -56,9 +66,9 @@ class TwistDeadmanNode(Node):
                                                  clock=Clock(clock_type=ClockType.STEADY_TIME))
 
     def now_ms(self):
-        # Horloge du node (et non l'horloge murale) : avec use_sim_time le
-        # deadman doit suivre le temps simulé, sinon pause sim = faux timeout.
-        return self.get_clock().now().nanoseconds // 1_000_000
+        # L'horloge des délais (T18) : monotone hors sim ; en sim celle du nœud, pour que le
+        # deadman suive le temps simulé (sinon pause sim = faux timeout).
+        return self.horloge.now().nanoseconds // 1_000_000
 
     def listener_callback(self, twist):
         self.deadman.feed(self.now_ms())

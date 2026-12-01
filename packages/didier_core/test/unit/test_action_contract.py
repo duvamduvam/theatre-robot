@@ -13,8 +13,11 @@ class TestContratAction(unittest.TestCase):
         from didier_core.actions.servo import Servo
         from didier_core.actions.wheels import Wheels
         from didier_core.sequences.animation_manager import AnimationManager
-        for cls in (AbstractJsonActions, Servo, Wheels, AnimationManager):
+        for cls in (AbstractJsonActions, Servo, AnimationManager):
             self.assertTrue(issubclass(cls, Action), cls.__name__)
+        # L5-1 (D13) : Wheels n'a plus d'update() (le StringTime posé sur le PWM, génération 1) ;
+        # elle ne reçoit que des Twist cmd_vel (apply_twist), ce n'est plus une Action.
+        self.assertFalse(issubclass(Wheels, Action))
 
     def test_action_incomplete_ne_s_instancie_pas(self):
         class Incomplete(Action):

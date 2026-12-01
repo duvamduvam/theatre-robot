@@ -225,10 +225,8 @@ def generate_launch_description():
             EnvironmentVariable("DATA_EDIT", default_value="false"), value_type=bool)}],
     )
 
-    # Chaîne de commande roues (twist_mux -> twist_deadman -> cmd_vel + wheels_bridge).
-    # Inoffensive en mode legacy : personne ne consomme /cmd_vel tant que
-    # WHEELS_CMD_VEL_ENABLED est False. Nécessaire en mode /cmd_vel pour alimenter
-    # wheels_node depuis la télécommande / les animations.
+    # Chaîne de commande roues (twist_mux -> twist_deadman -> cmd_vel + wheels_bridge) : le seul
+    # chemin vers wheels_node, donc vers le PWM, depuis la télécommande et les animations (L5-1).
     drive_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution([FindPackageShare("didier_drive"), "launch", "drive.launch.py"])

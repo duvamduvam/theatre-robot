@@ -526,7 +526,7 @@ uv venv --python 3.12 packages/didier_vision/.venv && \
   uv pip install --python packages/didier_vision/.venv/bin/python -r packages/didier_vision/requirements-test.txt
 ```
 
-Les douze suites (depuis la racine du dépôt ; la vue d'architecture depuis le 29/11 ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
+Les treize suites (depuis la racine du dépôt ; la vue d'architecture depuis le 29/11 ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `didier_drive` (L5-1) depuis le 01/12 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
 
 ```bash
 R=$PWD
@@ -535,7 +535,8 @@ R=$PWD
 (cd packages/didier_jeu        && $R/.venv/bin/python -m pytest -q -o addopts=)
 (cd packages/theatre_contrats  && $R/.venv/bin/python -m pytest -q -o addopts=)
 (cd packages/didier_perception && $R/.venv/bin/python -m pytest -q -o addopts=)   # tableau des objets (O0)
-(cd packages/didier_corps_sur  && $R/.venv/bin/python -m pytest -q -o addopts=)   # corps sûr (A0) : logique, moteur, contrat du nœud
+(cd packages/didier_corps_sur  && $R/.venv/bin/python -m pytest -q -o addopts=)   # corps sûr (A0) : logique, moteur, contrat du nœud, horloges (L5-1)
+(cd packages/didier_drive      && $R/.venv/bin/python -m pytest -q -o addopts=)   # chaîne roues (L5-1) : deadman, pont, twist_mux, nœuds sous rclpy factice
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
 (cd tests/architecture         && $R/.venv/bin/python -m pytest -q -o addopts=)   # vue d'architecture : carte, package.xml, cliquets
@@ -552,8 +553,8 @@ une page, corriger les liens, pas le test.
 ## CI à la racine — les tests unitaires à chaque poussée (11/11)
 
 `.github/workflows/tests.yml` (racine du mono-dépôt) rejoue sur GitHub, à chaque poussée et
-chaque demande de fusion, douze suites « hôte » : `didier_core`, `dadou_utils_ros`,
-`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, `architecture` (`tests/architecture`, 29/11), et la télécommande de
+chaque demande de fusion, treize suites « hôte » : `didier_core`, `dadou_utils_ros`,
+`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `didier_drive` (L5-1, 01/12), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, `architecture` (`tests/architecture`, 29/11), et la télécommande de
 `legacy/dadou_control_ros`. Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
 (la vision : celui de son package), la commande de la section précédente : `python -m pytest -q -o addopts=` depuis le dossier de la suite.
 Pas de build colcon ni de sim : la fumée nocturne s'en charge.
@@ -573,8 +574,9 @@ ligne renvoie à son ticket ([`tickets.md`](tickets.md)) et à son lot. Une lign
 nulle part ailleurs. L'ordre compte : T18 et D13 changent le chemin roues, faits après le protocole
 caméra ils obligent à le rejouer.
 
-1. **L5-1 fusionné** : T18 (horloge monotone hors sim dans `twist_deadman`, `wheels`, le corps
-   sûr) et D13 (génération 1 des roues supprimée) — lot L5-1, **avant** le protocole caméra.
+1. [x] **L5-1** : T18 (horloge monotone hors sim dans `twist_deadman`, `wheels`, le corps
+   sûr) et D13 (génération 1 des roues supprimée) — lot L5-1, **avant** le protocole caméra. Fait
+   sur la branche `l5-1` (01/12) ; la ligne vaut quand L5-1 est fusionné.
 2. **L4d-1b** (porte : D30, le robot redéployé hors robot avec L4d-1a) : T20 corrigé, puis le
    protocole caméra C1 à C4 ci-dessous, 4/4, joué **après** L5-1 ; T22 et D34 tranchés ; T4 mesuré
    (C2) — lot L4d-1b.

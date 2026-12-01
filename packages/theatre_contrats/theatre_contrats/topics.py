@@ -191,5 +191,5 @@ CMD_VEL_REMOTE = 'cmd_vel_remote'
 # l'horloge MONOTONE, nourri ou non. Lu par la télécommande : sa liaison (périmée à 1,0 s,
 # telecommande_core.logique.LIAISON_PERIMEE_MS ; mêmes chiffres que `superviseur/battement`).
 # didier_drive ne dépend pas de theatre_contrats : le nom y est écrit en littéral, égalité gravée par
-# didier_core/test/unit/test_twist_deadman_node.py.
+# didier_drive/test/test_twist_deadman_node.py.
 ROUES_BATTEMENT = 'roues/battement'

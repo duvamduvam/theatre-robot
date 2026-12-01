@@ -38,11 +38,12 @@ def corps(chemin=SIM_YAML, **surcharges):
 
 
 def balayage(c, t, points=()):
-    """Un balayage reçu à t ; `points` = [(indice de rayon, distance)]."""
+    """Un balayage reçu à t ; `points` = [(indice de rayon, distance)]. Une seule horloge (comme
+    en sim) : heure du nœud = horloge des délais."""
     d = [math.inf] * N
     for i, r in points:
         d[i] = r
-    return c.balayage(t, t - 0.02, 0.0, INC, d)
+    return c.balayage(t, t - 0.02, 0.0, INC, d, heure_s=t)
 
 
 def armer(c, de=0.0, a=1.0):
@@ -178,7 +179,7 @@ def test_balayage_fige_ne_nourrit_pas_le_capteur():
     armer(c)                                   # dernier balayage valide : reçu 1,0, stamp 0,98
     c.consigne("follow", 1.05, 0.3, 0.0)
     for t in (1.1, 1.2):
-        c.balayage(t, 0.98, 0.0, INC, [math.inf] * N)
+        c.balayage(t, 0.98, 0.0, INC, [math.inf] * N, heure_s=t)
     assert c.tic(1.25) == []
     assert c.tic(1.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
     assert c.etat(1.35)["cause"] == "capteur_perdu"
@@ -192,9 +193,27 @@ def test_balayage_trop_vieux_ne_nourrit_pas_mais_arrete():
     c.consigne("follow", 1.05, 0.3, 0.0)
     d = [math.inf] * N
     d[0] = 0.56
-    assert c.balayage(1.1, 0.80, 0.0, INC, d) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+    assert c.balayage(1.1, 0.80, 0.0, INC, d, heure_s=1.1) == [Sortie("follow", 0.0, 0.0, "ARRET")]
     assert c.tic(1.35) == []                   # déjà bloqué : aucun second zéro
     assert c.etat(1.35)["etat"] == "VERROU"    # 1,35 − 1,0 > 0,30 : le balayage trop vieux n'a rien nourri
+
+
+def test_l_age_a_la_reception_se_lit_a_l_heure_du_noeud_pas_a_la_monotone():
+    """T18 (L5-1) : hors sim, t est la monotone (quelques centaines de secondes depuis le démarrage),
+    le `stamp` une heure système. L'âge compare le stamp à `heure_s` : frais à 0,02 s, il nourrit le
+    capteur ; vieux de 0,26 s (> 0,25), il ne nourrit rien — son stamp est pourtant postérieur au
+    précédent, l'âge est la SEULE cause du refus. La péremption, elle, suit t."""
+    c = corps()
+    heure = 1_700_000_000.0
+    for k in range(11):                                     # t = 500,0 … 501,0 ; frais
+        t = 500.0 + k / 10
+        c.balayage(t, heure + k / 10 - 0.02, 0.0, INC, [math.inf] * N, heure_s=heure + k / 10)
+    assert c.etat(501.0)["etat"] == "ARME"
+    c.consigne("follow", 501.05, 0.3, 0.0)
+    # Reçu à 501,25 (heure + 1,25), stamp heure + 0,99 > heure + 0,98 : croissant, mais trop vieux.
+    c.balayage(501.25, heure + 0.99, 0.0, INC, [math.inf] * N, heure_s=heure + 1.25)
+    assert c.tic(501.25) == []
+    assert c.tic(501.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]   # 501,35 − 501,0 > 0,30
 
 
 def test_pause_duree_zero_anticipe_aux_autres_canaux():

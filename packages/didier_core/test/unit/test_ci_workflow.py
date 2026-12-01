@@ -41,4 +41,6 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
         "telecommande_core",
         # 29/11 : la vue d'architecture vérifiée (tests/architecture).
         "architecture",
+        # Lot L5-1 (01/12) : la chaîne roues, ses tests chez elle (D5).
+        "didier_drive",
     }

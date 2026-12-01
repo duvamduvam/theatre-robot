@@ -6,7 +6,10 @@ reglages). Ce module s'ajoute aux sept de la spec (A0-4) pour tenir sa règle «
 aucun if de règle » (§6.1) : la séquence des appels, le zéro anticipé, l'état publié et les
 diagnostics se testent ainsi sans ROS.
 
-Horloge : celle du nœud (secondes, float), passée à chaque appel ; rien ici ne lit l'heure.
+Horloge : celle des DÉLAIS (secondes, float), passée à chaque appel ; rien ici ne lit l'heure.
+Depuis L5-1 (T18), c'est la monotone hors sim et celle du nœud en sim (contrat.choisir_horloge).
+Seul `balayage` reçoit EN PLUS l'heure du nœud (`heure_s`) : l'âge d'un balayage à la réception
+compare son `stamp` (heure du pilote, ou temps simulé) à cette heure-là, jamais à la monotone.
 
 LE ZÉRO ANTICIPÉ (§3.3) : à l'instant où le corps passe en BLOCAGE (état global autre que ARME,
 zone ARRET ou pause de durée), un Twist NUL part sur chaque canal ACTIF, sans attendre la
@@ -120,10 +123,11 @@ class CorpsSur:
     # --- entrées ----------------------------------------------------------------------------
 
     def balayage(self, t: float, stamp_s: float, angle_min: float, increment: float,
-                 distances: Sequence[float]) -> list[Sortie]:
-        """Un `LaserScan` reçu à l'instant t → les zéros anticipés à publier."""
+                 distances: Sequence[float], *, heure_s: float) -> list[Sortie]:
+        """Un `LaserScan` reçu à l'instant t (horloge des délais), à l'heure `heure_s` (horloge
+        du nœud, celle du `stamp`) → les zéros anticipés à publier."""
         r = self.reglages
-        lecture = lire_balayage(r.balayage, r.caisse, r.lidar, stamp_s, self._stamp_precedent, t,
+        lecture = lire_balayage(r.balayage, r.caisse, r.lidar, stamp_s, self._stamp_precedent, heure_s,
                                 angle_min, increment, list(distances))
         if self._stamp_precedent is None or stamp_s > self._stamp_precedent:
             self._stamp_precedent = stamp_s

@@ -36,6 +36,10 @@ jobs:
           - suite: didier_corps_sur
             dir: packages/didier_corps_sur
             requirements: requirements-test.txt
+          # Lot L5-1 (01/12) : la chaîne roues a ses tests chez elle (D5), rclpy factice partagé (D36).
+          - suite: didier_drive
+            dir: packages/didier_drive
+            requirements: requirements-test.txt
           - suite: didier_perception
             dir: packages/didier_perception
             requirements: requirements-test.txt

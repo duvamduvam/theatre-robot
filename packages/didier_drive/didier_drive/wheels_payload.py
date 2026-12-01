@@ -1,7 +1,7 @@
 """Parsing du payload roues, indépendant de ROS (stdlib uniquement).
 
-Reproduit les formes acceptées par la branche WHEELS de Wheels.update()
-(robot/actions/wheels.py) mais en pur : pas d'accès matériel, juste la
+Reproduit les formes `wheels` des séquences JSON (celles qu'acceptait l'ancien
+Wheels.update de la génération 1, supprimé en L5-1) en pur : pas d'accès matériel, juste la
 traduction payload JSON -> paire (gauche, droite) normalisée [-1, 1], ou
 la constante STOP, ou None si non reconnu / non pertinent.
 
@@ -9,7 +9,7 @@ Les constantes du protocole StringTime sont dupliquées ici depuis
 dadou_utils_ros.utils_static : ce sont des clés JSON FIGÉES (47 fichiers
 séquences en dépendent) et didier_drive doit rester autonome — le conteneur
 de simulation n'embarque pas dadou_utils_ros. Un test unitaire
-(test_wheels_payload.py) vérifie qu'elles ne dérivent pas des originales.
+(test/test_wheels_payload.py) vérifie qu'elles ne dérivent pas du contrat (theatre_contrats).
 """
 
 WHEELS = "wheels"
@@ -32,9 +32,9 @@ def payload_to_pair(payload: dict) -> tuple | str | None:
         return STOP
 
     if isinstance(wheels, dict):
-        # SPEED (réglage du plafond PWM) est traité par Wheels.update() lui-même,
-        # pas ici : pas de consigne roue à en tirer (le pont ne l'applique plus depuis
-        # L4d-1a : c'était le réglage de vitesse de l'ancienne télécommande).
+        # SPEED (réglage du plafond PWM de l'ancienne télécommande) : pas de consigne roue
+        # à en tirer. Le pont ne l'applique plus depuis L4d-1a, et Wheels.update, qui le
+        # traitait, est supprimé depuis L5-1 (D13) : plus personne ne le lit.
         if SPEED in wheels:
             return None
         if LEFT in wheels and RIGHT in wheels:
@@ -58,7 +58,7 @@ def payload_to_pair(payload: dict) -> tuple | str | None:
         return 0.5, -0.5
 
     # Formats vus sur le topic mais non pilotables ici :
-    #   - {WHEELS: {SPEED: pct}} -> réglage vitesse (legacy, Wheels.update).
+    #   - {WHEELS: {SPEED: pct}} -> réglage vitesse (legacy, plus lu par personne depuis L5-1).
     #   - "UP" / "down" (D-pad manette, boutons UP/DOWN de la télécommande) : le
     #     robot legacy ne les traite pas non plus, on ne les invente pas ici.
     return None

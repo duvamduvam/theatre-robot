@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bridge entre le topic roues legacy (theatre_interfaces/StringTime) et cmd_vel.
 
-S'abonne au même topic que robot/nodes/wheels_node.py (constante WHEELS), pour
-que les séquences JSON existantes puissent aussi piloter la base ROS (ros2_control
-/ Gazebo) sans toucher au vrai robot (PWM PCA9685). Publie sur cmd_vel_anim les
-messages d'animation (StringTime.anim), arbitrés par twist_mux après le corps sûr.
+S'abonne au topic `wheels` (constante WHEELS) des séquences JSON et publie sur cmd_vel_anim les
+messages d'animation (StringTime.anim), arbitrés par twist_mux après le corps sûr. Depuis L5-1
+(D13), c'est le SEUL chemin d'une séquence vers les roues : plus aucun nœud ne pose ce StringTime
+directement sur le PWM (wheels_node n'écoute que cmd_vel).
 
 Lot L4d-1a (spec L4 décision 29, D24) : un `wheels` dont `anim` est faux est IGNORÉ
 et dit au journal (un avertissement par seconde au plus), SAUF `"stop"` : animations_node
