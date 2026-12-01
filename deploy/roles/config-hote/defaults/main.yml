@@ -17,3 +17,5 @@ telechargements_hote: []
 # /boot/firmware/config.txt (overlays d'écran, SPI), posées dans un bloc balisé, section [all].
 nom_hote: ""
 config_txt: []
+# Options du noyau (/boot/firmware/cmdline.txt, une ligne) : chacune remplace celle de même préfixe.
+cmdline_txt: []

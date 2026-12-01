@@ -240,8 +240,8 @@ def verdict(images_par_s, toucher_ms):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    defaut_fb = "/hote/dev/fb1" if pathlib.Path("/hote/dev/fb1").exists() else "/dev/fb1"
-    p.add_argument("--fb", default=defaut_fb, help=f"framebuffer de l'écran SPI (défaut {defaut_fb})")
+    defaut_fb = "/hote/dev/fb0" if pathlib.Path("/hote/dev/fb0").exists() else "/dev/fb0"
+    p.add_argument("--fb", default=defaut_fb, help=f"framebuffer du HDMI (défaut {defaut_fb})")
     p.add_argument("--toucher", default="", help="périphérique evdev (défaut : le premier à ABS_X/ABS_Y)")
     p.add_argument("--images", type=int, default=50, help="rendus chronométrés (défaut 50)")
     p.add_argument("--sans-coins", action="store_true", help="sauter les quatre coins")
@@ -261,7 +261,7 @@ def main():
     print(f"framebuffer {a.fb} : {fb.nom}, {fb.largeur} x {fb.hauteur}, {fb.bpp} bits")
     if (fb.largeur, fb.hauteur) != (LARGEUR, HAUTEUR):
         mesures["arret"] = f"taille {fb.largeur} x {fb.hauteur}, attendu {LARGEUR} x {HAUTEUR}"
-        print("ARRÊT :", mesures["arret"], "(mauvais framebuffer, ou rotate de l'overlay)")
+        print("ARRÊT :", mesures["arret"], "(video=HDMI-A-1:480x320M@60 absent de cmdline.txt, ou ignoré)")
     else:
         print("1. images de référence puis rendus chronométrés")
         mesures["images"] = essai_images(fb, ecran, vues(), REFERENCES, a.images)

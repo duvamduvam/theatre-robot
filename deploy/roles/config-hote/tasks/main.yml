@@ -150,18 +150,61 @@
   when: config_txt | length > 0
   register: config_txt_ecrit
 
-- name: Mark the reboot as required after a config.txt change
+# Lot L4d-1b (01/12) : options du noyau de la machine (`cmdline_txt`), dans /boot/firmware/cmdline.txt,
+# UNE ligne. Sous KMS (vc4-kms-v3d), la résolution HDMI se pose ici (`video=HDMI-A-1:…`) : les
+# options hdmi_* de config.txt ne valent que pour le firmware. Chaque option REMPLACE celle de même
+# préfixe (jusqu'au premier « : », sinon au premier « = ») : rejouer ne duplique rien, changer de
+# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer : la ligne neuve doit garder
+# `root=`, sinon le playbook s'arrête sans rien écrire.
+- name: Read /boot/firmware/cmdline.txt (cmdline_txt)
+  become: yes
+  ansible.builtin.slurp:
+    src: /boot/firmware/cmdline.txt
+  register: cmdline_lu
+  when: cmdline_txt | length > 0
+
+- name: Compute the new kernel command line
+  ansible.builtin.set_fact:
+    cmdline_neuf: >-
+      {%- set prefixes = [] -%}
+      {%- for o in cmdline_txt -%}
+      {%- set _ = prefixes.append(o.split(':')[0] ~ ':' if ':' in o else o.split('=')[0] ~ '=') -%}
+      {%- endfor -%}
+      {%- set gardees = [] -%}
+      {%- for t in (cmdline_lu.content | b64decode).split() -%}
+      {%- set ns = namespace(garde=true) -%}
+      {%- for pr in prefixes -%}{%- if t.startswith(pr) -%}{%- set ns.garde = false -%}{%- endif -%}{%- endfor -%}
+      {%- if ns.garde -%}{%- set _ = gardees.append(t) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ (gardees + cmdline_txt) | join(' ') }}
+  when: cmdline_txt | length > 0
+
+- name: Refuse a kernel command line without root=
+  ansible.builtin.assert:
+    that: "' root=' in (' ' ~ cmdline_neuf)"
+    fail_msg: "cmdline.txt calculé sans root= ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
+  when: cmdline_txt | length > 0
+
+- name: Write /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes
   ansible.builtin.copy:
-    content: "config.txt modifié par deploy-pios.yml (config-hote)\n"
+    content: "{{ cmdline_neuf }}\n"
+    dest: /boot/firmware/cmdline.txt
+  when: cmdline_txt | length > 0
+  register: cmdline_ecrit
+
+- name: Mark the reboot as required after a config.txt or cmdline.txt change
+  become: yes
+  ansible.builtin.copy:
+    content: "config.txt ou cmdline.txt modifié par deploy-pios.yml (config-hote)\n"
     dest: /var/run/reboot-required
     mode: "0644"
-  when: config_txt_ecrit.changed | default(false)
+  when: (config_txt_ecrit.changed | default(false)) or (cmdline_ecrit.changed | default(false))
 
-- name: Announce the reboot required by config.txt
+- name: Announce the reboot required by config.txt or cmdline.txt
   ansible.builtin.debug:
     msg: >-
-      REDÉMARRAGE NÉCESSAIRE : /boot/firmware/config.txt de {{ inventory_hostname }} vient de
-      changer ({{ config_txt | join(', ') }}). Rien ne s'applique avant `ssh pi@{{ ansible_host }}
-      sudo reboot`.
-  when: config_txt_ecrit.changed | default(false)
+      REDÉMARRAGE NÉCESSAIRE : /boot/firmware/config.txt ou cmdline.txt de {{ inventory_hostname }}
+      vient de changer ({{ (config_txt + cmdline_txt) | join(', ') }}). Rien ne s'applique avant
+      `ssh pi@{{ ansible_host }} sudo reboot`.
+  when: (config_txt_ecrit.changed | default(false)) or (cmdline_ecrit.changed | default(false))

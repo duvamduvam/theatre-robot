@@ -875,7 +875,7 @@ VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_at
                         # L3c (spec L3 décision 23) : audios privés et sha déployé, par machine.
                         "audios_prives", "sha_deploye",
                         # L4d-1b (spec L4 décision 38) : nom de l'hôte et lignes de config.txt.
-                        "nom_hote", "config_txt"]
+                        "nom_hote", "config_txt", "cmdline_txt"]
 CHEMINS_RETIRES_SIM = [
     "src/robot/conf/docker/sim", "src/robot/conf/docker/x8664",
     *(f"src/robot/conf/scripts/{f}" for f in (
@@ -1414,7 +1414,13 @@ def test_la_machine_telecommande_est_gravee():
     assert tc["noeuds_attendus"] == ["/didier/telecommande"]
     assert tc["sha_deploye"] is True and "audios_prives" not in tc
     assert tc["nom_hote"] == "control"
-    assert tc["config_txt"] == ["dtparam=spi=on", "dtoverlay=piscreen,speed=16000000,rotate=90"]
+    # Waveshare « 3.5inch HDMI LCD » : image en HDMI (480 × 320 forcé par cmdline.txt, KMS), toucher
+    # XPT2046 en SPI, PENIRQ sur GPIO25 ; aucun écran SPI (piscreen retiré le 01/12).
+    assert tc["config_txt"] == [
+        "dtparam=spi=on",
+        "dtoverlay=ads7846,cs=1,penirq=25,penirq_pull=2,speed=50000,swapxy=0,pmax=255,xohms=150,"
+        "xmin=200,xmax=3900,ymin=200,ymax=3900"]
+    assert tc["cmdline_txt"] == ["video=HDMI-A-1:480x320M@60"]
     assert tc["fichiers_etc"] == [{"source": "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules",
                                    "dest": "/etc/udev/rules.d/99-didier-telecommande.rules"}]
     regles = (MACHINES / "telecommande/udev/99-didier-telecommande.rules").read_text(encoding="utf-8")
@@ -1444,11 +1450,15 @@ def test_config_hote_pose_le_nom_et_config_txt_sans_jamais_redemarrer():
     taches = yaml.safe_load((DEPLOY / "roles/config-hote/tasks/main.yml").read_text(encoding="utf-8"))
     noms = [t["name"] for t in taches]
     for nom in ("Set the hostname (nom_hote)", "Write the machine lines of /boot/firmware/config.txt (config_txt)",
-                "Announce the reboot required by config.txt"):
+                "Refuse a kernel command line without root=", "Write /boot/firmware/cmdline.txt (cmdline_txt)",
+                "Announce the reboot required by config.txt or cmdline.txt"):
         assert nom in noms, nom
     bloc = next(t for t in taches if t["name"].startswith("Write the machine lines"))
     assert bloc["ansible.builtin.blockinfile"]["path"] == "/boot/firmware/config.txt"
     assert bloc["ansible.builtin.blockinfile"]["block"].startswith("[all]\n")
+    # cmdline.txt sans root= = Pi qui ne démarre plus : le refus passe AVANT l'écriture.
+    assert noms.index("Refuse a kernel command line without root=") < \
+        noms.index("Write /boot/firmware/cmdline.txt (cmdline_txt)")
     # Le playbook annonce le redémarrage, il ne le fait jamais (décision 39).
     assert not [t for t in taches if {"reboot", "ansible.builtin.reboot"} & set(t)]
 

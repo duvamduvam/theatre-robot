@@ -66,11 +66,15 @@ nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page sc
 
 ### Déployer la télécommande (hôte `c`, spec L4 §12.2, L4d-1b du 01/12)
 
-Appareil du gabarit, comme la sono : tout vient de `machines/telecommande/machine.yml`. En plus, deux
+Appareil du gabarit, comme la sono : tout vient de `machines/telecommande/machine.yml`. En plus, trois
 variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_hote` (le Pi s'appelle
-`control`) et `config_txt` (lignes de `/boot/firmware/config.txt` : SPI et overlay de l'écran 3,5",
-dans un bloc balisé). Un `config.txt` modifié n'agit qu'au redémarrage : le playbook l'**annonce**
-(« REDÉMARRAGE NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
+`control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé : SPI et overlay
+`ads7846` du toucher) et `cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en
+480 × 320 à 60 Hz, `video=HDMI-A-1:480x320M@60` ; une option remplace celle de même préfixe, et une
+ligne sans `root=` est refusée avant écriture). L'écran est un Waveshare « 3.5inch HDMI LCD » : l'image
+passe par le HDMI (`/dev/fb0`), seul le toucher (XPT2046) passe par le GPIO. Un `config.txt` ou un
+`cmdline.txt` modifié n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE NÉCESSAIRE »,
+et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
 `/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico.
 
 ```bash
@@ -93,14 +97,17 @@ aucune action et aucun armement possibles (manche muet), même avec le battement
 
 ```bash
 ssh -i ~/.ssh/keys/didier pi@192.168.1.177
-cat /sys/class/graphics/fb*/name     # fb_ili9486 attendu (en fb1 si le HDMI garde fb0)
+cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 480,320
+grep -A4 -i ads7846 /proc/bus/input/devices                              # le toucher
 sudo docker exec -it dadou-telecommande-container \
     python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
 ```
 
 Les dix vues de référence défilent, puis 50 rendus chronométrés, les quatre coins (une croix par coin,
 15 s chacun) et 30 s de toucher libre. Mesures dans `~/ros2_ws/log/essai-ecran.json` et verdict de la
-décision 34. Mesures du Pi `c` : *à relever* (tableau à compléter ici).
+décision 34. Mesures du Pi `c` : *à relever* (tableau à compléter ici). Le premier essai du 01/12 (« 31
+images/s » en `fb1`, `fb_ili9486`, overlay `piscreen`) visait un écran SPI qui n'existe pas : il est
+**nul**, rien n'était affiché.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
