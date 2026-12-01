@@ -50,7 +50,13 @@ geste() { echo; echo ">>> $1"; read -r -p "    (Entrée quand c'est fait) " _; }
 verdict() { if [ "$1" = 1 ]; then ok=$((ok + 1)); echo "  ✅ $2"; else ko=$((ko + 1)); echo "  ❌ $2"; fi; }
 
 echo "=== C0 battement de la chaîne roues $(date +%T.%3N) ==="
-n=$(timeout 3 ros2 topic echo $NS/roues/battement std_msgs/msg/Empty --qos-reliability best_effort 2>/dev/null | grep -c -- '^---')
+# Les 3 s partent du PREMIER battement reçu (horodatage de réception, -i), pas du lancement de la
+# CLI : son démarrage et la découverte en mangeaient une partie (faux KO, T20). 10 s au plus en tout.
+n=$(timeout 10 ros2 topic echo $NS/roues/battement std_msgs/msg/Empty --qos-reliability best_effort -i 2>/dev/null \
+  | python3 -c '
+import sys
+t = [int(l.split(":")[1]) for l in sys.stdin if l.startswith("received_timestamp:")]
+print(sum(1 for x in t[1:] if x - t[0] <= 3_000_000_000))')
 verdict "$([ "$n" -ge 12 ] && echo 1 || echo 0)" "C0 roues/battement : $n en 3 s (≥ 12)"
 
 echo "=== C1 conduire $(date +%T.%3N) ==="
@@ -70,12 +76,23 @@ read -r pwm stops fin ecart <<< "$(preuves "$r")"
 verdict "$([ "$pwm" = 0 ] && echo 1 || echo 0)" "C2 faders lâchés 12 s : $pwm PWM posés (0) ; « 10 s au centre » désarme : à l'écran"
 
 echo "=== C3 on coupe, faders poussés $(date +%T.%3N) ==="
-ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once >/dev/null 2>&1
+# T20 : le verrou n'est levé que s'il a été reçu (sinon la CLI échoue au bout de 5 s, erreur
+# affichée) et que tout est OK jusque-là ; sinon il RESTE posé et le protocole s'arrête.
+arret() {
+  echo "=== PROTOCOLE ARRÊTÉ ($1) : $ok OK, $ko KO $(date +%T.%3N) — e_stop NON levé ; à la main :" \
+    "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once ==="
+  exit 1
+}
+ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once --max-wait-time-secs 5 >/dev/null \
+  || { verdict 0 "C3a e_stop non posé (aucun abonné en 5 s)"; arret "verrou non posé"; }
 r=$(repere)
 geste "(a) e_stop VERROUILLÉ : armer, pousser les deux faders 3 s, lâcher"
 read -r pwm stops fin ecart <<< "$(preuves "$r")"
-ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: false}" --once >/dev/null 2>&1
-verdict "$([ "$pwm" = 0 ] && echo 1 || echo 0)" "C3a sous e_stop : $pwm PWM posés (0) ; verrou levé"
+verdict "$([ "$pwm" = 0 ] && echo 1 || echo 0)" "C3a sous e_stop : $pwm PWM posés (0)"
+[ "$ko" = 0 ] || arret "un KO avant de lever le verrou"
+ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: false}" --once --max-wait-time-secs 5 >/dev/null \
+  || arret "levée du verrou non reçue"
+echo "  verrou levé $(date +%T.%3N)"
 r=$(repere)
 geste "(b) Armer, pousser, COUPER le Wi-Fi de la télécommande 10 s (faders toujours poussés), le rétablir, attendre « liaison » verte"
 read -r pwm stops fin ecart <<< "$(preuves "$r")"

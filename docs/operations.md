@@ -638,7 +638,9 @@ mouvement sur le vrai robot (l'ancien protocole passait par la branche `cmd_vel_
 conteneur robot, est le **guide et le lecteur de preuves** : il annonce chaque geste, David le fait,
 le script lit `robot.log` (`cmd left …` = PWM posé, `wheels stopped` = coupure) et les topics, et rend
 le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` (C3 a) et la mort du deadman (C4).
-Précondition (C0) : `roues/battement` vu à 5 Hz.
+Précondition (C0) : `roues/battement` vu à 5 Hz (12 battements au moins dans les 3 s qui suivent le
+premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là ; sinon le
+script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour le lever à la main (T20).
 
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
