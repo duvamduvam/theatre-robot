@@ -170,9 +170,11 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
 ## Déployer
 
-Pas encore : le déploiement est le lot L4d-1b (`machines/telecommande/` devient l'entrée du gabarit, Pi `c`,
-écran, faders, gant). L'ancienne télécommande (`legacy/dadou_control_ros/`) reste le repli du fil, des
-animations et du visage, **plus de la conduite** depuis L4d-1a (wheels_bridge ignore ses `wheels`) ; elle
-est supprimée à la fin de L4d-1b (David, 30/11, T17). Sur un Pi, le `ros2 launch` est le PID 1 du
+Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
+-e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
+télécommande »). Le pilote `materiel` y est encore `absent` pour ses quatre familles : les pilotes sont
+L4d-1c. L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
+plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
+Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par
 `verifier_appareil`, T3) : tué, il emporte le nœud, jamais d'orphelin armé.

@@ -676,13 +676,14 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 | **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
-**Repli : l'ancienne télécommande** (`legacy/dadou_control_ros/`, Pi `c`, décision 32) : le fil, les
-animations, le visage — **plus la conduite** depuis L4d-1a (ses faders, ses touches, sa réglette de
-vitesse n'ont plus d'effet : le pont ignore les `wheels` hors animation et le dit au journal, une
-fois par seconde au plus ; seul `"stop"` y reste un zéro immédiat, sur `cmd_vel_anim` — c'est l'arrêt
-des roues d'une séquence, envoyé par `animations_node`, décision de David du 30/11). L'arrêt d'une séquence par l'ancienne reste `animation`
-`false`. Elle est supprimée à la fin de L4d-1b (David, 30/11) ; le secours de conduite, ce sont les
-faders de la neuve.
+**Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
+n'existe plus). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part — le Pi
+`c` porte la neuve (`machines/telecommande/machine.yml`) — et ne conduit plus depuis L4d-1a ; elle est
+supprimée du dépôt à la fin de L4d-1c c-3 (spec L4 décision 66). Tant que les pilotes matériels de la
+neuve manquent (L4d-1c : ses quatre familles sont `absent`), **aucune télécommande physique ne marche** :
+le fil, les animations et le visage passent par la page scène, qui garde STOP et Coupe, éprouvée chaque
+nuit par la fumée. Il n'y a pas de repli de conduite : on ne roule qu'aux faders de la neuve, après le
+protocole ci-dessus.
 
 ## Calibration & verification tooling
 - **Face LED patterns** (expressions, publish on `face`): `"calib"` (digits
