@@ -7,7 +7,8 @@ import types
 # Les coins bruts mesurés le 02/12 (spec L4 §13.0 fait 3).
 COINS = {"haut_gauche": (427, 599), "haut_droite": (3764, 507), "bas_droite": (3752, 3572),
          "bas_gauche": (378, 3345)}
-APPUI_HAUT_GAUCHE = [(3, 0, 427), (3, 1, 599), (1, 330, 1), (0, 0, 0)]   # ABS_X, ABS_Y, BTN_TOUCH 1, SYN
+# (type, code, valeur, heure noyau en s) : ABS_X, ABS_Y, BTN_TOUCH 1, SYN_REPORT.
+APPUI_HAUT_GAUCHE = [(3, 0, 427, 0.0), (3, 1, 599, 0.0), (1, 330, 1, 0.0), (0, 0, 0, 0.0)]
 
 
 def framebuffer(dossier, taille="720,480", bpp="16", pas="1440"):
@@ -24,15 +25,16 @@ def framebuffer(dossier, taille="720,480", bpp="16", pas="1440"):
 
 
 class Toucher:
-    """Un toucher branché : `emettre` des triplets, `debrancher` (la lecture lève ENODEV)."""
+    """Un toucher branché : `emettre` des (type, code, valeur, heure), `debrancher` (la lecture lève ENODEV)."""
 
     def __init__(self):
         self.fd, self._ecrit = os.pipe()
         os.set_blocking(self.fd, False)
         self._file, self.branche, self.ouvert = [], True, True
 
-    def emettre(self, triplets):
-        self._file += [types.SimpleNamespace(type=t, code=c, value=v) for t, c, v in triplets]
+    def emettre(self, evenements):
+        self._file += [types.SimpleNamespace(type=t, code=c, value=v, timestamp=lambda s=s: s)
+                       for t, c, v, s in evenements]
         os.write(self._ecrit, b"!")
 
     def debrancher(self):

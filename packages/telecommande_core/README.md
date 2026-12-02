@@ -147,7 +147,7 @@ par seconde, sans redémarrer le nœud.
   introuvable), `erreur` (pas 16 bits au rapport 3:2, écriture qui échoue), `ok`. **Ne voit pas** un câble
   HDMI débranché ni une dalle éteinte : le framebuffer existe toujours ; David le voit.
 - **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, position au
-  `SYN_REPORT` qui suit), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
+  `SYN_REPORT` qui suit ; un appui à moins de 60 ms d'un relâchement, heure du noyau, est un rebond ignoré : repli de la décision 53, appliqué après E1), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
   (deux ne suffisent pas : les coins mesurés ne forment pas un rectangle), borné à l'écran. Santé
   `absent` ou `ok`. **Ne voit pas** une dalle qui ne répond plus (T42) : elle n'émet rien, comme un écran
   que personne ne touche.

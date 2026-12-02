@@ -4,7 +4,9 @@ pilote `ads7846` du noyau (axes redressés par l'overlay de machine.yml), en evd
 par contact, à l'appui (décision 37) : rien au relâchement, rien pendant que le doigt glisse.
 
 Deux fonctions PURES, testées sans evdev : `contacts` (BTN_TOUCH à 1, position prise au SYN_REPORT
-qui suit — la lecture de l'essai d'écran du 02/12 : 33 ms en moyenne de l'évènement à l'image) et
+qui suit — la lecture de l'essai d'écran du 02/12 : 33 ms en moyenne de l'évènement à l'image ; un
+appui qui suit un relâchement de moins de REBOND_S est ignoré, le repli de la décision 53 appliqué
+après E1 : 51 contacts pour 50 appuis le 02/12) et
 `brut_vers_pixel` (bilinéaire sur les quatre coins de `toucher.coins` : deux coins ne suffisent pas,
 les quatre mesurés ne forment pas un rectangle, §13.0 fait 14).
 
@@ -26,28 +28,33 @@ EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
 SYN_REPORT, ABS_X, ABS_Y, BTN_TOUCH = 0, 0, 1, 330
 # Les croix du calibrage, à 20 px des bords, dans l'ordre de reglages.COINS.
 CROIX = dict(zip(COINS, ((20, 20), (LARGEUR - 20, 20), (LARGEUR - 20, HAUTEUR - 20), (20, HAUTEUR - 20))))
-DEPART = (None, None, False)    # (dernier ABS_X, dernier ABS_Y, appui en attente de son SYN_REPORT)
+# (dernier ABS_X, dernier ABS_Y, appui en attente de son SYN_REPORT, heure noyau du dernier relâchement)
+DEPART = (None, None, False, None)
+REBOND_S = 0.060                # décision 53 : la dalle résistive rebondit, un appui en donnait deux
 ITERATIONS = 8                  # Newton sur un quadrilatère presque rectangle : 3 suffisent, 8 sans compter
 ESSAI_S = 1.0
 
 
 def contacts(evenements, etat=DEPART):
-    """Triplets (type, code, valeur) -> ([(x, y) bruts], état suivant). La position est la DERNIÈRE
-    lue : le noyau n'émet un ABS que si sa valeur change. Un BTN_TOUCH 1 sans position connue attend
-    la sienne ; un BTN_TOUCH 0 ne rend rien."""
-    x, y, appui = etat
+    """(type, code, valeur, heure noyau en s) -> ([(x, y) bruts], état suivant). La position est la
+    DERNIÈRE lue : le noyau n'émet un ABS que si sa valeur change. Un BTN_TOUCH 1 sans position connue
+    attend la sienne ; un BTN_TOUCH 0 ne rend rien mais date le relâchement : un BTN_TOUCH 1 moins de
+    REBOND_S après lui est un rebond, ignoré."""
+    x, y, appui, relache = etat
     bruts = []
-    for type_, code, valeur in evenements:
+    for type_, code, valeur, t_s in evenements:
         if type_ == EV_ABS and code == ABS_X:
             x = valeur
         elif type_ == EV_ABS and code == ABS_Y:
             y = valeur
+        elif type_ == EV_KEY and code == BTN_TOUCH and valeur == 0:
+            relache = t_s
         elif type_ == EV_KEY and code == BTN_TOUCH and valeur == 1:
-            appui = True
+            appui = relache is None or t_s - relache >= REBOND_S
         elif type_ == EV_SYN and code == SYN_REPORT and appui and x is not None and y is not None:
             appui = False
             bruts.append((x, y))
-    return bruts, (x, y, appui)
+    return bruts, (x, y, appui, relache)
 
 
 def brut_vers_pixel(x, y, coins):
@@ -99,7 +106,7 @@ class ToucherEvdev:
         evenements = []
         try:
             while select.select([self._dev.fd], [], [], 0)[0]:
-                evenements += [(e.type, e.code, e.value) for e in self._dev.read()]
+                evenements += [(e.type, e.code, e.value, e.timestamp()) for e in self._dev.read()]
         except OSError:                                    # débranché, overlay retiré : ENODEV
             self._fermer()
             return []

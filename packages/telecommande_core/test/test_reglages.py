@@ -27,8 +27,8 @@ def test_fichier_de_la_machine_grave():
     assert reglages.charger(MONO / "machines" / "telecommande" / "telecommande.yaml") == {
         "ecran": {"png": "/home/ros2_ws/log/ecran.png", "fb": "/hote/dev/fb0"},
         "toucher": {"peripherique": "/hote/dev/input/didier-toucher",
-                    "coins": {"haut_gauche": (427, 599), "haut_droite": (3764, 507),
-                              "bas_droite": (3752, 3572), "bas_gauche": (378, 3345)}},
+                    "coins": {"haut_gauche": (392, 689), "haut_droite": (3715, 638),
+                              "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
         "rendu_ms": 200, "manche": MANCHE}
 
 

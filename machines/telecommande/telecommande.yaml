@@ -6,15 +6,15 @@
 ecran:
   png: /home/ros2_ws/log/ecran.png
   fb: /hote/dev/fb0
-# Coins : les bruts des croix à 20 px des bords, mesurés le 02/12 (spec L4 §13.0 fait 3) ; à remplacer
-# par ceux de `calibrer.py toucher` (docs/operations.md), recopiés ici puis déployés.
+# Coins : les bruts des croix à 20 px des bords, médianes de `calibrer.py toucher` à l'essai E1 du 02/12
+# (contrôle des cinq autres croix : 6,3 px au plus) ; se refait par ce script (docs/operations.md).
 toucher:
   peripherique: /hote/dev/input/didier-toucher
   coins:
-    haut_gauche: [427, 599]
-    haut_droite: [3764, 507]
-    bas_droite: [3752, 3572]
-    bas_gauche: [378, 3345]
+    haut_gauche: [392, 689]
+    haut_droite: [3715, 638]
+    bas_droite: [3694, 3583]
+    bas_gauche: [380, 3583]
 rendu_ms: 200
 # La conduite (spec L4 décisions 17 et 22 bis). Le plafond se règle ICI (David, 29/11 : « la vitesse
 # sera à régler dans la conf ») : rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran.

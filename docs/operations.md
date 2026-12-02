@@ -141,12 +141,19 @@ sudo docker start dadou-telecommande-container
 
 Neuf croix (colonnes 20, 240, 460 ; lignes 20, 160, 300), trois appuis par croix (médiane) ; les quatre
 coins donnent `toucher.coins`, les cinq autres croix contrôlent la conversion (10 px d'écart au plus,
-sinon arrêt, code 1) ; puis cinquante appuis francs comptés en gros à l'écran : **50, ni 49 ni 51**
-(sinon : repli de la décision 53, ignorer un appui à moins de 60 ms d'un relâchement, et recompter). Le
+sinon arrêt, code 1) ; puis cinquante appuis francs comptés en gros à l'écran : **50, ni 49 ni 51**.
+Le pilote ignore un appui qui suit un relâchement de moins de 60 ms (repli de la décision 53, appliqué
+après E1) ; un compte faux malgré lui est hors règle : à rapporter. Le
 script lit les chemins dans `telecommande.yaml`, appelle les pilotes du nœud, affiche les lignes
 `coins:` à recopier dans `machines/telecommande/telecommande.yaml` (commit, puis déploiement), et
 n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `faders` (c-2) et `gant`
 (c-4) viendront avec leurs pilotes.
+
+**Calibrage du 02/12 (E1, 16 h 45)** : contrôle à **6,3 px** au plus ; coins haut-gauche 392, 689 ;
+haut-droite 3715, 638 ; bas-droite 3694, 3583 ; bas-gauche 380, 3583 (gravés dans `telecommande.yaml`) ;
+**51 contacts pour 50 appuis**, d'où l'anti-rebond de 60 ms ; compte à refaire avec lui. Une croix,
+(460, 20), a reçu un premier contact aberrant (1991, 676) avant deux justes : la médiane de trois appuis
+l'écarte. Un contact aberrant isolé arrive donc aussi en jeu ; s'il revient souvent, c'est à rapporter.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous

@@ -13,8 +13,10 @@ telecommande.yaml : ce qui est mesuré est ce qui tournera.
 1. neuf croix (colonnes 20, 240, 460 ; lignes 20, 160, 300), trois appuis par croix, médiane des bruts ;
 2. les quatre coins donnent `toucher.coins` ; les cinq autres croix contrôlent la conversion :
    ECART_MAX_PX au plus, sinon arrêt et rapport (code 1, rien à recopier) ;
-3. cinquante appuis francs, comptés à l'écran : 50 contacts attendus, ni 49 ni 51. Un autre compte :
-   le repli de la décision 53 (ignorer un appui à moins de 60 ms d'un relâchement) est à appliquer.
+3. cinquante appuis francs, comptés à l'écran : 50 contacts attendus, ni 49 ni 51. Le compte passe par
+   `lire_bruts`, donc par l'anti-rebond du pilote (le repli de la décision 53, appliqué après E1 le
+   02/12 : un appui à moins de 60 ms d'un relâchement est ignoré) ; un autre compte malgré lui est
+   hors règle de la spec : rapporté, à trancher.
 """
 import argparse
 import json
@@ -168,8 +170,8 @@ def calibrer_toucher(config, mesures):
     conforme = n == APPUIS_COMPTES
     fb.montrer(image([("CALIBRÉ" if conforme else "À REFAIRE", 60, 100),
                       (f"{n} sur {APPUIS_COMPTES}", 50, 200)]))
-    print(f"   {n} contacts pour {APPUIS_COMPTES} appuis :",
-          "conforme" if conforme else "repli de la décision 53 (60 ms) à appliquer, puis recompter")
+    print(f"   {n} contacts pour {APPUIS_COMPTES} appuis :", "conforme" if conforme else
+          "hors règle malgré l'anti-rebond de 60 ms (décision 53) : à rapporter, à trancher")
     print("\nÀ recopier dans machines/telecommande/telecommande.yaml (toucher.coins), puis déployer :\n")
     print("  coins:")
     for nom, (x, y) in coins.items():

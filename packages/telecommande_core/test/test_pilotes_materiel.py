@@ -117,29 +117,54 @@ def test_un_appui_rend_un_contact():
 
 def test_doigt_pose_les_abs_et_syn_qui_suivent_ne_rendent_rien_puis_un_second_appui():
     _, etat = contacts(APPUI_HAUT_GAUCHE)
-    glisse, etat = contacts([(3, 0, 500), (3, 1, 650), (0, 0, 0), (3, 0, 520), (0, 0, 0)], etat)
+    glisse, etat = contacts([(3, 0, 500, 0.05), (3, 1, 650, 0.05), (0, 0, 0, 0.05), (3, 0, 520, 0.1),
+                             (0, 0, 0, 0.1)], etat)
     assert glisse == []
-    releve, etat = contacts([(1, 330, 0), (0, 0, 0)], etat)
+    releve, etat = contacts([(1, 330, 0, 0.2), (0, 0, 0, 0.2)], etat)
     assert releve == []                                  # rien au relâchement
-    second, _ = contacts([(1, 330, 1), (3, 0, 3000), (3, 1, 3000), (0, 0, 0)], etat)
+    second, _ = contacts([(1, 330, 1, 0.5), (3, 0, 3000, 0.5), (3, 1, 3000, 0.5), (0, 0, 0, 0.5)], etat)
     assert second == [(3000, 3000)]
 
 
 def test_btn_touch_sans_position_connue_ne_rend_rien():
-    assert contacts([(1, 330, 1), (0, 0, 0)])[0] == []
-    assert contacts([(3, 0, 427), (1, 330, 1), (0, 0, 0)])[0] == []          # ABS_Y manque
+    assert contacts([(1, 330, 1, 0.0), (0, 0, 0, 0.0)])[0] == []
+    assert contacts([(3, 0, 427, 0.0), (1, 330, 1, 0.0), (0, 0, 0, 0.0)])[0] == []          # ABS_Y manque
 
 
 def test_la_position_inchangee_n_est_pas_reemise_le_contact_garde_la_derniere():
     """Le noyau n'émet un ABS que s'il change : un appui au même endroit n'a que BTN_TOUCH et SYN."""
-    _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0), (0, 0, 0)])
-    assert contacts([(1, 330, 1), (0, 0, 0)], etat)[0] == [(427, 599)]
+    _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.2), (0, 0, 0, 0.2)])
+    assert contacts([(1, 330, 1, 0.5), (0, 0, 0, 0.5)], etat)[0] == [(427, 599)]
 
 
 def test_un_appui_coupe_entre_deux_lectures_compte_une_fois():
     debut, etat = contacts(APPUI_HAUT_GAUCHE[:3])
     fin, _ = contacts(APPUI_HAUT_GAUCHE[3:], etat)
     assert (debut, fin) == ([], [(427, 599)])
+
+
+def deux_appuis(ecart_s):
+    """Appui, relâchement à 0,100 s, second appui `ecart_s` après le relâchement : (heure noyau)."""
+    second = 0.100 + ecart_s
+    return APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.100), (0, 0, 0, 0.100), (1, 330, 1, second), (0, 0, 0, second)]
+
+
+@pytest.mark.parametrize("ecart_s, n", [(0.040, 1), (0.059, 1), (0.060, 2), (0.080, 2)])
+def test_repli_60_ms_un_appui_trop_tot_apres_un_relachement_est_un_rebond(ecart_s, n):
+    """Décision 53, repli appliqué après E1 (51 contacts pour 50 appuis le 02/12) : deux contacts à
+    40 ms d'un relâchement -> un ; à 80 ms -> deux ; la borne : 59 ms ignoré, 60 ms compté."""
+    assert len(contacts(deux_appuis(ecart_s))[0]) == n
+
+
+def test_repli_le_rebond_ignore_ne_decale_pas_l_appui_suivant():
+    """Après un rebond ignoré, un vrai appui (relâchement daté du rebond + 200 ms) compte."""
+    _, etat = contacts(deux_appuis(0.040) + [(1, 330, 0, 0.150), (0, 0, 0, 0.150)])
+    assert contacts([(1, 330, 1, 0.350), (0, 0, 0, 0.350)], etat)[0] == [(427, 599)]
+
+
+def test_repli_un_rebond_coupe_entre_deux_lectures_reste_un_rebond():
+    _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.100), (0, 0, 0, 0.100)])
+    assert contacts([(1, 330, 1, 0.140), (0, 0, 0, 0.140)], etat)[0] == []
 
 
 @pytest.mark.parametrize("nom, croix", [("haut_gauche", (20, 20)), ("haut_droite", (460, 20)),
@@ -191,6 +216,15 @@ def test_toucher_sans_chemin_ou_introuvable_absent(monkeypatch, chemin):
     assert pilote.sante() == "absent" and pilote.lire() == []
 
 
+def test_toucher_branche_le_rebond_ne_sort_pas_du_pilote(monkeypatch):
+    """L'heure est celle du NOYAU (`timestamp()` de l'évènement), pas celle de la lecture."""
+    pilote, toucher, _ = toucher_branche(monkeypatch)
+    toucher.emettre(deux_appuis(0.040))
+    assert pilote.lire() == [(20, 20)]
+    toucher.emettre([(1, 330, 0, 0.300), (0, 0, 0, 0.300), (1, 330, 1, 0.380), (0, 0, 0, 0.380)])
+    assert pilote.lire() == [(20, 20)]
+
+
 def test_toucher_qui_disparait_en_lecture_absent_liste_vide_sans_exception(monkeypatch):
     pilote, toucher, _ = toucher_branche(monkeypatch)
     toucher.emettre(APPUI_HAUT_GAUCHE[:2])
@@ -201,7 +235,7 @@ def test_toucher_qui_disparait_en_lecture_absent_liste_vide_sans_exception(monke
 def test_toucher_rebranche_rouvert_a_la_seconde_sans_vieil_appui(monkeypatch):
     """Décision 45 : un essai par seconde ; l'appui à moitié lu avant la perte ne ressort pas."""
     pilote, toucher, horloge = toucher_branche(monkeypatch)
-    toucher.emettre([(3, 0, 427), (3, 1, 599), (1, 330, 1)])
+    toucher.emettre([(3, 0, 427, 0.0), (3, 1, 599, 0.0), (1, 330, 1, 0.0)])
     pilote.lire()
     toucher.debrancher()
     pilote.lire()
@@ -209,9 +243,9 @@ def test_toucher_rebranche_rouvert_a_la_seconde_sans_vieil_appui(monkeypatch):
     horloge.t += 0.999
     assert pilote.lire() == [] and pilote.sante() == "absent"
     horloge.t += 0.001
-    toucher.emettre([(0, 0, 0)])                         # le SYN de l'ancien appui : rien
+    toucher.emettre([(0, 0, 0, 0.0)])                         # le SYN de l'ancien appui : rien
     assert pilote.lire() == [] and pilote.sante() == "ok"
-    toucher.emettre([(1, 330, 1), (3, 0, 3752), (3, 1, 3572), (0, 0, 0)])
+    toucher.emettre([(1, 330, 1, 0.0), (3, 0, 3752, 0.0), (3, 1, 3572, 0.0), (0, 0, 0, 0.0)])
     assert pilote.lire() == [(460, 300)]
 
 
