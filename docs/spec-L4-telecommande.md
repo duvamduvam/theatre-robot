@@ -1060,6 +1060,15 @@ l'implémenteur s'arrête et le rapporte.
     En sim, le désarmement arrive en 350 ms au plus (TC11, 274 ms mesurés). Le deadman du robot
     (400 ms) couvre le cas où la télécommande entière se fige.
 
+    **Écrit en c-2** (revue 5 §5, points 1, 2, 6 et 7) : `lire()` vide tout le port à chaque tic, la
+    trame la plus récente en dernier (test sur plusieurs tics en attente, mutant « une ligne par
+    appel ») ; l'ouverture du port se fait dans un fil à part, le tic ne l'attend jamais ; `boot.py` ne
+    déclare qu'un port de DONNÉES, sans console ni REPL (aucun octet ne peut arrêter `code.py`, et le
+    lien udev n'a qu'un port à viser) ; le firmware n'émet que port ouvert par un lecteur (DTR, que
+    pyserial et le noyau lèvent à l'ouverture), rien ne s'entasse sans lecteur ; le pilote n'écrit
+    rien et ne règle jamais 1 200 bauds. `manche.port`, `centre` et `zone_morte` s'écrivent ensemble
+    (un port sans centre est refusé) : le dépôt garde `port` vide jusqu'au calibrage de E2.
+
     **Tests, valeurs gravées.** Trames : `R;7;-169;-146;00;86` est acceptée ; la même avec `87`,
     avec `-1690`, ou coupée après `-146` est refusée. Calibrage, centre -169, zone morte 150 :
     brut -169 → 0 ; -44 → 0 ; -43 → 0,001 ; 0 → 0,062 ; -585 → -0,411 ; 662 → 1,0 ; 1000 → 1,0 ;

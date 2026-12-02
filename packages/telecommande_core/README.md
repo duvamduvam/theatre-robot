@@ -120,8 +120,8 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
    valeur envoyée.
-12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du manche
-   (faders L4d-1c c-2, boîtier L4d-2) et du gant (L4d-1c c-4).
+12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du
+   boîtier à manche (L4d-2) et du gant (L4d-1c c-4).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
 écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
@@ -130,7 +130,10 @@ entiers de 0 à 4095, écartés de 1 000 au moins ; obligatoires avec un périph
 défaut, une famille sans chemin est `absent`, la sim les ignore (L4d-1c décision 50) ; `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
 marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`), `manche.lineaire_max` (m/s, ]0 ; 0,5],
 défaut 0,25) et `manche.angulaire_max` (rad/s, ]0 ; 1,0], défaut 1,0) — le **plafond** : rien ne part
-au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web).
+au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web). Faders (L4d-1c
+c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
+`manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
+(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`.
 
 ## Pilotes
 
@@ -138,7 +141,7 @@ Quatre familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`. **`s
 seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`figer(ms)` : le prochain rendu
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
 manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
-**`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy et evdev importés À
+**`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy, evdev et pyserial importés À
 L'APPEL, jamais au chargement : gravé sur l'arbre syntaxique de tout `pilotes/`). Aucun pilote ne lève
 ni ne bloque : une erreur d'accès devient une santé, un périphérique absent ou perdu est rouvert une fois
 par seconde, sans redémarrer le nœud.
@@ -151,8 +154,18 @@ par seconde, sans redémarrer le nœud.
   (deux ne suffisent pas : les coins mesurés ne forment pas un rectangle), borné à l'écran. Santé
   `absent` ou `ok`. **Ne voit pas** une dalle qui ne répond plus (T42) : elle n'émet rien, comme un écran
   que personne ne touche.
-- le gant et le manche : `absent` (pilotes série en L4d-1c c-2 et c-4 ; un manche absent est muet,
-  l'armement est refusé).
+- **`serie.py`** (L4d-1c c-2) : le lecteur de port série et le manche à faders. Chaque trame valide
+  (`R;seq;gauche;droite;00;crc8`, `trames.py`, CRC-8) rend (gauche, droite) en [-1, 1] :
+  `apply_deadzone(brut, centre, 1000 - |centre|, zone_morte) / 1000` par fader (le centre et la zone
+  morte vivent dans `telecommande.yaml`, pas dans le firmware). `lire()` **vide tout** ce que le noyau
+  tient à chaque tic, la trame la plus récente en dernier (sinon le retard s'accumule sans jamais être
+  « muet ») ; port muet = liste vide, jamais la dernière position répétée. Lecture à `timeout=0`,
+  **ouverture dans un fil à part** (un port USB malade retient `open` : le tic ne l'attend pas), une
+  fois par seconde au plus ; rien n'est jamais écrit, jamais à 1 200 bauds. Santé `absent` (pas de
+  chemin, port introuvable ou perdu), `erreur` (ouvert, aucune trame valide depuis 1 s), `ok`.
+  Débranché armé : « manche muet » désarme à 200 ms ; rebranché : `ok` sans redémarrage, rien ne
+  réarme seul. Firmware : `atelier/firmware/faders/` (posé par `poser.sh`).
+- le gant : `absent` (pilote série en L4d-1c c-4).
 
 **Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
@@ -193,8 +206,9 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
 -e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
 télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
-manche et le gant y sont encore `absent` (c-2, c-4). Calibrer le toucher : `machines/telecommande/scripts/calibrer.py
-toucher` (`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
+manche (faders) depuis c-2, dès que `manche.port` et son calibrage sont dans `telecommande.yaml` ; le
+gant y est encore `absent` (c-4). Calibrer : `machines/telecommande/scripts/calibrer.py toucher|faders`
+(`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
 plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par

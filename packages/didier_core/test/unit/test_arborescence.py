@@ -1052,9 +1052,11 @@ def test_la_doc_est_a_la_racine_et_a_quitte_legacy():
 
 def test_essais_et_firmwares_sont_dans_atelier():
     atelier = MONO / "atelier"
-    for f in ("essais/voix/bench.py", "firmware/pico_odometry/odom_protocol.py",
-              "firmware/remote_usb/remote_protocol.py", "outils/releve_pi.sh"):
+    for f in ("essais/voix/bench.py", "firmware/pico_odometry/odom_protocol.py", "outils/releve_pi.sh"):
         assert (atelier / f).is_file(), f
+    # L4d-1c c-2 (spec L4 décision 54) : le protocole de la télécommande a déménagé, une seule copie.
+    assert not (atelier / "firmware/remote_usb/remote_protocol.py").exists()
+    assert (MONO / "packages/telecommande_core/telecommande_core/pilotes/trames.py").is_file()
     assert not (ROBOT / "essais").exists() and not (ROBOT / "firmware").exists()
 
 

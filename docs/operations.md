@@ -152,14 +152,40 @@ Le pilote ignore un appui qui suit un relâchement de moins de 60 ms (repli de l
 après E1) ; un compte faux malgré lui est hors règle : à rapporter. Le
 script lit les chemins dans `telecommande.yaml`, appelle les pilotes du nœud, affiche les lignes
 `coins:` à recopier dans `machines/telecommande/telecommande.yaml` (commit, puis déploiement), et
-n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `faders` (c-2) et `gant`
-(c-4) viendront avec leurs pilotes.
+n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `gant` (c-4) viendra avec
+son pilote.
 
 **Calibrage du 02/12 (E1, 16 h 45)** : contrôle à **6,3 px** au plus ; coins haut-gauche 392, 689 ;
 haut-droite 3715, 638 ; bas-droite 3694, 3583 ; bas-gauche 380, 3583 (gravés dans `telecommande.yaml`) ;
 **51 contacts pour 50 appuis**, d'où l'anti-rebond de 60 ms ; compte à refaire avec lui. Une croix,
 (460, 20), a reçu un premier contact aberrant (1991, 676) avant deux justes : la médiane de trois appuis
 l'écarte. Un contact aberrant isolé arrive donc aussi en jeu ; s'il revient souvent, c'est à rapporter.
+
+**Poser le firmware des faders** (L4d-1c c-2, spec L4 décision 54 ; David devant, jamais un agent seul) :
+Pico des faders branché sur le PC, volume `CIRCUITPY` monté, puis
+`atelier/firmware/faders/poser.sh /media/$USER/CIRCUITPY` (refuse un Pico dont l'UID n'est pas
+`E66138935F269628`), débrancher, rebrancher sur le Pi `c`. Contrôle sur le Pi :
+`ls /dev/serial/by-id/` (un seul port pour ce Pico) et `udevadm info -q property -n /dev/didier-manche`.
+Détail : `atelier/firmware/faders/README.md`.
+
+**Calibrer les faders** (T4, spec L4 décision 55), firmware neuf posé, repère du centre tracé sur le
+boîtier, nœud ARRÊTÉ, même conteneur éphémère que le toucher, sous-commande `faders` :
+
+```bash
+sudo docker stop dadou-telecommande-container
+cd ~/ros2_ws/src/telecommande/conf/docker/arm
+sudo docker compose -f docker-compose-arm.yml run --rm --name calibrage-telecommande \
+    --entrypoint python3 dadou-telecommande /home/ros2_ws/src/telecommande/conf/scripts/calibrer.py faders
+sudo docker start dadou-telecommande-container
+```
+
+Pour chaque fader, dix fois : le pousser, le ramener au repère **sans regarder**, toucher l'écran. Le
+brut lu à cet instant, par le pilote du nœud, est noté ; `centre` = la médiane, `zone_morte` = le plus
+grand écart + 50, 100 au moins ; au-delà de 300, arrêt (code 1) : à trancher. Le script affiche
+`port`, `centre` et `zone_morte` à recopier ENSEMBLE dans `manche` de `telecommande.yaml` (commit, puis
+déploiement) et écrit `~/ros2_ws/log/calibrage-faders.json`. Le port vient de `manche.port`, sinon
+`/hote/dev/didier-manche` (`--port` pour un autre). Les 10 % de zone morte de la logique restent
+par-dessus.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous

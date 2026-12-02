@@ -63,3 +63,57 @@ def evdev(peripheriques):
             raise FileNotFoundError(2, "No such file or directory", chemin)
         return peripheriques[chemin]
     return types.SimpleNamespace(InputDevice=ouvrir)
+
+
+class Port:
+    """Un port série branché (pyserial) : `emettre` des octets, `debrancher` (la lecture lève EIO).
+    `ecrit` garde tout ce que le pilote aurait écrit : rien, jamais (décision 45). `bloque` retient
+    `open` jusqu'à ce qu'on le relâche, comme un port USB malade."""
+
+    def __init__(self):
+        import threading
+        self.recu, self.branche, self.ecrit, self.ouvertures, self.lectures = bytearray(), True, [], 0, 0
+        self.bloque = threading.Event()
+        self.bloque.set()
+
+    def emettre(self, octets):
+        self.recu += octets
+
+
+def serial(ports):
+    """Un module `serial` : Serial() puis `port`, `timeout`… et open(), comme pyserial ; un chemin hors de
+    `ports` ou débranché lève SerialException (une OSError), comme le vrai."""
+    class SerialException(OSError):
+        pass
+
+    class Serial:
+        def __init__(self):
+            self.port, self.baudrate, self.timeout, self.exclusive, self._faux = None, 9600, None, None, None
+
+        def open(self):
+            faux = ports.get(self.port)
+            if faux is None or not faux.branche:
+                raise SerialException(2, "could not open port", self.port)
+            faux.bloque.wait(5)
+            faux.ouvertures += 1
+            faux.reglages = {"baudrate": self.baudrate, "timeout": self.timeout, "exclusive": self.exclusive}
+            self._faux = faux
+
+        def read(self, n):
+            faux = self._faux
+            if not faux.branche:
+                raise SerialException(5, "read failed: [Errno 5] Input/output error")
+            if self.timeout != 0:
+                raise AssertionError("lecture bloquante")     # le pilote doit lire à timeout=0
+            faux.lectures += 1
+            octets, faux.recu = bytes(faux.recu[:n]), faux.recu[n:]
+            return octets
+
+        def write(self, octets):
+            self._faux.ecrit.append(octets)
+
+        def close(self):
+            pass
+
+    import types
+    return types.SimpleNamespace(Serial=Serial, SerialException=SerialException)

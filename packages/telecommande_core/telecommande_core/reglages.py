@@ -14,6 +14,12 @@ les défauts sûrs : config/telecommande.yaml.
       modele: boitier (manche x / y) | faders (gauche / droite) — spec L4 décision 22 bis
       lineaire_max: plafond de vitesse linéaire en m/s, ]0 ; 0,5] (défaut 0,25)
       angulaire_max: plafond de vitesse angulaire en rad/s, ]0 ; 1,0] (défaut 1,0)
+      port: port série du manche du pilote MATÉRIEL ("" = manche absent) ; faders seulement (le
+            pilote du boîtier vient en L4d-2)
+      centre: [gauche, droite], le brut de chaque fader au repère, en millièmes de la demi-course,
+              entiers de -300 à 300 — mesuré par `calibrer.py faders` (T4)
+      zone_morte: millièmes autour du centre, entier de 100 à 300 (décision 41 : 100 au moins avec
+                  faders) — mesurée par le même script
 
 Les bornes hautes des plafonds sont les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du
 pont web, spec L4 décision 17) : aucune configuration ne les dépasse. rendu_ms s'arrête à 500 : un
@@ -21,7 +27,9 @@ rendu en retard de plus d'une seconde désarme le manche (logique.RENDU_BLOQUE_M
 laisser de la marge sous ce seuil.
 
 Chemins du matériel (spec L4 décision 50) : vides par défaut, une famille sans chemin est `absent` ;
-la sim lit le même fichier et les ignore. Les coins sont écartés de 1 000 bruts au moins (les deux
+la sim lit le même fichier et les ignore. Comme les coins avec le toucher, le centre et la zone morte
+sont obligatoires avec un port (spec L4 décisions 50 et 54) : un manche lu sans son centre conduirait
+sur un repère jamais mesuré. Les coins sont écartés de 1 000 bruts au moins (les deux
 de gauche des deux de droite, ceux du haut de ceux du bas) : en deçà, la conversion en pixels
 divise presque par zéro — un overlay aux axes échangés donne justement cela.
 """
@@ -31,6 +39,8 @@ RENDU_MS_MIN, RENDU_MS_MAX, RENDU_MS_DEFAUT = 100, 500, 200
 MODELES = ("boitier", "faders")
 LINEAIRE_MAX, ANGULAIRE_MAX = 0.5, 1.0
 MANCHE_DEFAUT = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}
+CLES_MANCHE = (*MANCHE_DEFAUT, "port", "centre", "zone_morte")
+CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 300       # spec L4 décision 50
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
 BRUT_MAX, ECART_COINS_MIN = 4095, 1000
 
@@ -74,9 +84,27 @@ def _coins(coins):
     return {nom: tuple(coins[nom]) for nom in COINS}
 
 
+def _faders(manche, modele):
+    """{"port", "centre", "zone_morte"} du pilote série ; sans port, centre et zone morte sont None."""
+    port = _chemin(manche, "manche", "port")
+    if not port:
+        return {"port": "", "centre": None, "zone_morte": None}
+    if modele != "faders":
+        raise ReglagesError("réglages : manche.port avec le modèle faders seulement (boîtier : L4d-2)")
+    centre, zone = manche.get("centre"), manche.get("zone_morte")
+    if not (isinstance(centre, list) and len(centre) == 2
+            and all(type(v) is int and -CENTRE_MAX <= v <= CENTRE_MAX for v in centre)):
+        raise ReglagesError(f"réglages : manche.centre = [gauche, droite], entiers de -{CENTRE_MAX} à "
+                            f"{CENTRE_MAX}, obligatoire avec un port (calibrer.py faders), reçu {centre!r}")
+    if type(zone) is not int or not ZONE_MORTE_MIN <= zone <= ZONE_MORTE_MAX:
+        raise ReglagesError(f"réglages : manche.zone_morte entier de {ZONE_MORTE_MIN} à {ZONE_MORTE_MAX}, "
+                            f"obligatoire avec un port (calibrer.py faders), reçu {zone!r}")
+    return {"port": port, "centre": tuple(centre), "zone_morte": zone}
+
+
 def valider(brut):
     """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
-    "manche": {"modele", "lineaire_max", "angulaire_max"}}. Clé inconnue, type faux ou borne
+    "manche": {"modele", "lineaire_max", "angulaire_max", "port", "centre", "zone_morte"}}. Clé inconnue, type faux ou borne
     franchie : ReglagesError."""
     if brut is None:
         brut = {}
@@ -90,7 +118,7 @@ def valider(brut):
     rendu = brut.get("rendu_ms", RENDU_MS_DEFAUT)
     if type(rendu) is not int or not RENDU_MS_MIN <= rendu <= RENDU_MS_MAX:
         raise ReglagesError(f"réglages : rendu_ms entre {RENDU_MS_MIN} et {RENDU_MS_MAX}, reçu {rendu!r}")
-    manche = _section(brut, "manche", tuple(MANCHE_DEFAUT))
+    manche = _section(brut, "manche", CLES_MANCHE)
     modele = manche.get("modele", MANCHE_DEFAUT["modele"])
     if modele not in MODELES:
         raise ReglagesError(f"réglages : manche.modele parmi {', '.join(MODELES)}, reçu {modele!r}")
@@ -99,7 +127,8 @@ def valider(brut):
                         "coins": _coins(toucher["coins"]) if "coins" in toucher else None},
             "rendu_ms": rendu,
             "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", LINEAIRE_MAX),
-                       "angulaire_max": _plafond(manche, "angulaire_max", ANGULAIRE_MAX)}}
+                       "angulaire_max": _plafond(manche, "angulaire_max", ANGULAIRE_MAX),
+                       **_faders(manche, modele)}}
 
 
 def charger(chemin):

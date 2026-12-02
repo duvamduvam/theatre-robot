@@ -88,6 +88,10 @@ ENVOYER, COUPE, TUILE_REVIENS, TUILE_BUG = (400, 90), (400, 170), (84, 203), (39
 ONGLET_CONDUIRE, ARMER, LACHER = (188, 15), (165, 120), (400, 150)
 ONGLET_REGLAGES, REGLAGE_VITESSE = (286, 15), (240, 93)
 PLAFOND = 0.25                         # m/s : machines/telecommande/telecommande.yaml (vitesse manuelle à 100 %)
+# Le modèle du manche, `manche.modele` de machines/telecommande/telecommande.yaml (gravé égal par
+# telecommande_core/test/test_reglages.py) : faders depuis L4d-1c c-2 (spec L4 décision 55). « Pousser »
+# = les deux faders ensemble, l'avance pure ; le centre = les deux au centre.
+MODELE = "faders"
 REBOND_S = 1.1                         # logique.REBOND_MS + une marge
 WEB = "http://127.0.0.1:%s" % os.environ.get("WEB_PORT", "8765")     # le pont de la sim (réseau host)
 TICKETS = "/home/ros2_ws/log/tickets"   # log/ est partagé par monde et robot (docker-compose.yml)
@@ -140,7 +144,15 @@ threading.Thread(target=lambda: [rclpy.spin_once(node, timeout_sec=0.05) for _ i
                  daemon=True).start()
 # Le manche d'essai : sa position part à 20 Hz tant que `tenu` est mis (comme le boîtier, 50 Hz) ; le
 # lâcher en silence = manche muet. `derniere_position` : l'horloge de son dernier envoi.
-manche = {"x": 0.0, "y": 0.0}
+manche = {"gauche": 0.0, "droite": 0.0} if MODELE == "faders" else {"x": 0.0, "y": 0.0}
+def pousser(v):
+    """Avance (v > 0) ou recul (v < 0) pur, en [-1, 1], selon le modèle."""
+    if MODELE == "faders":
+        manche.update(gauche=v, droite=v)
+    else:
+        manche.update(y=v)
+def centrer():
+    manche.update({k: 0.0 for k in manche})
 tenu = threading.Event()
 derniere_position = [0.0]
 def tenir():
@@ -190,7 +202,7 @@ def apres_rebond():
     time.sleep(max(0.0, dernier_arret[0] + REBOND_S - time.monotonic()))
 def armer():
     """Manche au centre, tenu ; après l'anti-rebond, toucher ARMER ; vrai si le témoin passe à vrai en ≤ 2 s."""
-    manche.update(x=0.0, y=0.0)
+    centrer()
     tenu.set()
     time.sleep(0.4)
     apres_rebond()
@@ -296,7 +308,7 @@ toucher(ONGLET_REGLAGES); time.sleep(0.4)
 toucher(REGLAGE_VITESSE); time.sleep(0.3); toucher(REGLAGE_VITESSE); time.sleep(0.3)      # 60 -> 80 -> 100 %
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
 bon_arme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 t0 = time.monotonic()
 time.sleep(0.3)
 with verrou:
@@ -328,7 +340,7 @@ verdict(bon, "TC9 lâcher : désarmé %s, après le 1er nul %s, cmd_vel nul apr�
 
 # TC10 — rendu bloqué 1,2 s, manche poussé : le robot s'arrête (deadman), la télécommande désarme
 bon_arme = armer()
-manche.update(y=-1.0)                                    # en arrière : Didier revient vers son départ
+pousser(-1.0)                                    # en arrière : Didier revient vers son départ
 time.sleep(1.0)
 t_fige = time.monotonic()                                # le repère : la demande, pas un Twist reçu
 pub_figer.publish(StringTime(msg=json.dumps({"ms": 1200}), time=0, anim=False))
@@ -351,7 +363,7 @@ dernier_arret[0] = time.monotonic()
 
 # TC11 — manche muet : l'épreuve s'en tait, poussé
 bon_arme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 time.sleep(1.0)
 tenu.clear()
 time.sleep(0.06)
@@ -431,7 +443,7 @@ def liaison():
     return organes(dernier("telecommande/etat"))["liaison"]["valeur"]
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
 bon_arme = armer()
-manche.update(y=-1.0)
+pousser(-1.0)
 time.sleep(1.0)
 deadman = [int(p) for p in subprocess.run(["pgrep", "-f", "/twist_deadman( |$)"],
                                           capture_output=True, text=True).stdout.split()]
@@ -448,14 +460,14 @@ try:
         temoins = {n: x["valeur"] for n, x in organes(dernier("telecommande/etat")).items()}
         # Manche AU CENTRE avant le toucher (relecture adverse C1) : sinon « manche pas au centre »
         # suffirait à refuser, et l'épreuve ne prouverait rien du voile ni de la liaison.
-        manche.update(x=0.0, y=0.0)
+        centrer()
         time.sleep(0.3)
         apres_rebond()
         t_armer = toucher(ARMER)
         time.sleep(0.5)
         arme_sous_voile = arme()
         twists_voile = len(twists_depuis("cmd_vel_remote", t_armer))
-        manche.update(y=-1.0)                            # TC20 : le lien revient manche tiré
+        pousser(-1.0)                            # TC20 : le lien revient manche tiré
         time.sleep(0.3)
 finally:
     if gele:
@@ -482,7 +494,7 @@ d_robot = premier_zero("cmd_vel", t_cont) if t_cont else None
 robot_fin = twists_depuis("cmd_vel", time.monotonic() - 0.5)
 nul_fin = bool(robot_fin) and all(v == 0.0 and w == 0.0 for _t, v, w in robot_fin)
 rearme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 t0 = time.monotonic()
 time.sleep(0.3)
 with verrou:
@@ -508,7 +520,7 @@ verdict(editeurs == [NS + "/telecommande"], "TC21 éditeurs de cmd_vel_remote : 
 
 # TC22 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
 bon_arme = armer()
-manche.update(y=-1.0)
+pousser(-1.0)
 time.sleep(1.0)
 lanceurs = [int(p) for p in subprocess.run(["pgrep", "-f", "ros2 launch telecommande_core"],
                                            capture_output=True, text=True).stdout.split()]

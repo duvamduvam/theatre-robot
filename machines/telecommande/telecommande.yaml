@@ -19,7 +19,10 @@ rendu_ms: 200
 # La conduite (spec L4 décisions 17 et 22 bis). Le plafond se règle ICI (David, 29/11 : « la vitesse
 # sera à régler dans la conf ») : rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran.
 # Bornes dures : 0,5 m/s et 1,0 rad/s, les maxima du robot. `modele` : boitier (manche) ou faders.
+# Faders (L4d-1c c-2, spec L4 décisions 54 et 55, T4) : `port` (/hote/dev/didier-manche), `centre`
+# [gauche, droite] et `zone_morte` s'écrivent ENSEMBLE, recopiés de `calibrer.py faders` (essai E2,
+# docs/operations.md). Sans port, le manche est `absent` : aucun armement possible.
 manche:
-  modele: boitier
+  modele: faders
   lineaire_max: 0.25
   angulaire_max: 1.0

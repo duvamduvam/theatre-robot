@@ -2,7 +2,7 @@
 """Calibrage de la télécommande (spec L4 décision 51) : MESURE, affiche les lignes YAML à recopier dans
 machines/telecommande/telecommande.yaml (commit, puis déploiement), n'écrit rien d'autre que le
 framebuffer et un JSON de mesures (/home/ros2_ws/log/, soit ~/ros2_ws/log/ sur le Pi). Sous-commandes :
-`toucher` (L4d-1c c-1) ; `faders` (c-2) et `gant` (c-4) viendront avec leurs pilotes.
+`toucher` (L4d-1c c-1), `faders` (c-2) ; `gant` (c-4) viendra avec son pilote.
 
 Lancé NŒUD ARRÊTÉ (deux lecteurs du toucher, deux écrivains du framebuffer), dans un conteneur
 éphémère de la même image et des mêmes montages : commande exacte dans docs/operations.md
@@ -17,11 +17,18 @@ telecommande.yaml : ce qui est mesuré est ce qui tournera.
    `lire_bruts`, donc par l'anti-rebond du pilote (le repli de la décision 53, appliqué après E1 le
    02/12 : un appui à moins de 60 ms d'un relâchement est ignoré) ; un autre compte malgré lui est
    hors règle de la spec : rapporté, à trancher.
+
+`faders` (décision 55, T4) : le firmware émet le BRUT, le pilote hôte applique centre et zone morte.
+Pour chaque fader, RETOURS fois : le pousser, le ramener au repère tracé SANS REGARDER, toucher l'écran ;
+le brut lu à cet instant (par `MancheFaders.lire_bruts`, le pilote du nœud) est noté. `centre` = la
+médiane, `zone_morte` = le plus grand écart au centre + MARGE, ZONE_MORTE_MIN au moins ; au-delà de
+ZONE_MORTE_MAX, arrêt (code 1) : les faders ne tiennent pas un centre à l'aveugle, à trancher.
 """
 import argparse
 import json
 import math
 import pathlib
+import statistics
 import sys
 import time
 
@@ -33,6 +40,12 @@ APPUIS_COMPTES = 50
 CROIX_S = 30            # attente des trois appuis d'une croix
 SILENCE_FIN_S = 10      # le compte s'arrête après 10 s sans contact (au moins un reçu)
 COMPTE_MAX_S = 180
+FADERS = ("gauche", "droite")
+RETOURS = 10
+MARGE = 50
+RETOUR_S = 60           # attente d'un retour au centre (pousser, ramener, toucher)
+OUVERTURE_S = 3         # le port du manche s'ouvre dans un fil (pilote) : on l'attend au plus 3 s
+PORT_MANCHE = "/hote/dev/didier-manche"
 
 
 def _sources():
@@ -179,12 +192,91 @@ def calibrer_toucher(config, mesures):
     return 0 if conforme else 1
 
 
+def resultat_faders(retours):
+    """{fader: [bruts au repère]} -> ({"centre": [g, d], "zone_morte": z}, None) ou (None, raison d'arrêt).
+    Pure : testée sans Pico (test_calibrer.py)."""
+    from telecommande_core import reglages
+    centres = [round(statistics.median(retours[f])) for f in FADERS]
+    ecart = max(abs(v - c) for f, c in zip(FADERS, centres) for v in retours[f])
+    zone = max(reglages.ZONE_MORTE_MIN, ecart + MARGE)
+    if zone > reglages.ZONE_MORTE_MAX:
+        return None, (f"zone morte {zone} > {reglages.ZONE_MORTE_MAX} (écart {ecart}) : les faders ne "
+                      f"tiennent pas un centre à l'aveugle, à trancher")
+    if any(abs(c) > reglages.CENTRE_MAX for c in centres):
+        return None, f"centre {centres} hors de ±{reglages.CENTRE_MAX} : repère tracé loin du milieu, à trancher"
+    return {"centre": centres, "zone_morte": zone}, None
+
+
+def attendre_retour(toucher, manche, fin):
+    """Le dernier brut (gauche, droite) lu quand l'écran est touché ; None si rien avant `fin`."""
+    dernier = None
+    while time.monotonic() < fin:
+        bruts = manche.lire_bruts()
+        if bruts:
+            dernier = bruts[-1]
+        if toucher.lire_bruts():
+            return dernier
+        time.sleep(0.005)
+    return None
+
+
+def calibrer_faders(config, mesures, port):
+    """Rend le code de sortie : 0 conforme, 1 à refaire (arrêt), 2 matériel absent."""
+    from telecommande_core.pilotes.ecran_fb import EcranFb
+    from telecommande_core.pilotes.serie import MancheFaders
+    from telecommande_core.pilotes.toucher_evdev import ToucherEvdev
+    fb, toucher, manche = EcranFb(), ToucherEvdev(), MancheFaders()
+    fb.preparer(config)
+    toucher.preparer(config)
+    manche.lecteur.preparer(port)
+    fin = time.monotonic() + OUVERTURE_S
+    while manche.sante() != "ok" and time.monotonic() < fin:
+        manche.lire_bruts()
+        time.sleep(0.05)
+    mesures["sante"] = {"ecran": fb.sante(), "toucher": toucher.sante(), "manche": manche.sante()}
+    if set(mesures["sante"].values()) != {"ok"}:
+        print("ARRÊT : écran, toucher ou manche pas `ok` :", mesures["sante"],
+              "— le nœud est-il arrêté ? le firmware des faders posé ?")
+        return 2
+    retours = {}
+    for i, fader in enumerate(FADERS):
+        retours[fader] = []
+        for n in range(RETOURS):
+            fb.montrer(image([(f"FADER {fader.upper()}", 44, 50), ("pousse-le, ramène-le au repère", 28, 120),
+                              ("sans regarder, puis touche l'écran", 28, 160), (f"{n}/{RETOURS}", 60, 250)]))
+            brut = attendre_retour(toucher, manche, time.monotonic() + RETOUR_S)
+            if brut is None:
+                mesures["retours"] = retours
+                mesures["arret"] = f"fader {fader} : aucun retour (ou aucune trame) en {RETOUR_S} s"
+                fb.montrer(image([("ARRÊT", 70, 120), ("pas de retour", 34, 200)]))
+                print("ARRÊT :", mesures["arret"])
+                return 1
+            retours[fader].append(brut[i])
+            print(f"  {fader} {n + 1}/{RETOURS} : {brut[i]}")
+            vider(toucher)
+    mesures["retours"] = retours
+    resultat, arret = resultat_faders(retours)
+    if arret:
+        mesures["arret"] = arret
+        fb.montrer(image([("ARRÊT", 70, 120), ("centre pas tenu", 34, 200)]))
+        print("ARRÊT :", arret)
+        return 1
+    mesures.update(resultat)
+    fb.montrer(image([("CALIBRÉ", 60, 100), (f"zone morte {resultat['zone_morte']}", 40, 200)]))
+    print("\nÀ recopier dans machines/telecommande/telecommande.yaml (manche), puis déployer :\n")
+    print(f"  port: {port}")
+    print(f"  centre: [{resultat['centre'][0]}, {resultat['centre'][1]}]")
+    print(f"  zone_morte: {resultat['zone_morte']}")
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("quoi", choices=["toucher"], help="ce qui se calibre (faders : c-2, gant : c-4)")
+    p.add_argument("quoi", choices=["toucher", "faders"], help="ce qui se calibre (gant : c-4)")
     p.add_argument("--reglages", default=str(ICI.parents[1] / "telecommande.yaml"),
                    help="les réglages du nœud : chemins du framebuffer et du toucher")
-    p.add_argument("--json", default="/home/ros2_ws/log/calibrage-toucher.json", help="fichier des mesures")
+    p.add_argument("--json", help="fichier des mesures (défaut : /home/ros2_ws/log/calibrage-<quoi>.json)")
+    p.add_argument("--port", help=f"port du manche (défaut : manche.port des réglages, sinon {PORT_MANCHE})")
     a = p.parse_args()
 
     racine = _sources()
@@ -192,7 +284,12 @@ def main():
     config = reglages.charger(a.reglages)
     mesures = {"date": time.strftime("%Y-%m-%d %H:%M:%S"), "sources": str(racine), "reglages": a.reglages,
                "ecran": config["ecran"]["fb"], "toucher": config["toucher"]["peripherique"]}
-    code = calibrer_toucher(config, mesures)
+    if a.quoi == "faders":
+        mesures["manche"] = port = a.port or config["manche"]["port"] or PORT_MANCHE
+        code = calibrer_faders(config, mesures, port)
+    else:
+        code = calibrer_toucher(config, mesures)
+    a.json = a.json or f"/home/ros2_ws/log/calibrage-{a.quoi}.json"
     mesures["code"] = code
     pathlib.Path(a.json).parent.mkdir(parents=True, exist_ok=True)
     pathlib.Path(a.json).write_text(json.dumps(mesures, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

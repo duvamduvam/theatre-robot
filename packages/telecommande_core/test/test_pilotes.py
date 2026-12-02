@@ -93,11 +93,11 @@ def test_aucun_pilote_n_importe_une_bibliotheque_materielle_au_chargement(fichie
 def test_les_pilotes_materiels_importent_leur_bibliotheque_a_l_appel():
     """Le parcours voit bien les imports dans les fonctions : il ne passe pas à côté par construction."""
     dans_les_fonctions = set()
-    for fichier in ("ecran_fb.py", "toucher_evdev.py"):
+    for fichier in ("ecran_fb.py", "toucher_evdev.py", "serie.py"):
         for f in ast.walk(ast.parse((PILOTES / fichier).read_text(encoding="utf-8"))):
             if isinstance(f, ast.FunctionDef):
                 dans_les_fonctions |= {a.name for i in ast.walk(f) if isinstance(i, ast.Import) for a in i.names}
-    assert {"numpy", "evdev"} <= dans_les_fonctions
+    assert {"numpy", "evdev", "serial"} <= dans_les_fonctions
 
 
 def test_sim_manche_file_puis_vide():
@@ -150,7 +150,7 @@ def _methodes_d_essai():
 def test_le_parcours_des_pilotes_trouve_les_methodes_d_essai_du_materiel():
     trouvees = {(fichier, methode) for fichier, _, methode, _ in _methodes_d_essai()}
     assert {("materiel.py", "injecter"), ("materiel.py", "figer"), ("ecran_fb.py", "figer"),
-            ("toucher_evdev.py", "injecter")} <= trouvees
+            ("toucher_evdev.py", "injecter"), ("serie.py", "injecter")} <= trouvees
 
 
 @pytest.mark.parametrize("fichier, classe, methode, corps", _methodes_d_essai(),
@@ -168,18 +168,26 @@ def materiel_branche(tmp_path, monkeypatch):
     chacun a émis. Chaque sous-lot c-1 à c-4 branche ici le périphérique factice de sa famille
     (chemin dans la config, ce qu'il émet), et les deux tests qui suivent le jugent sans autre
     changement. c-1 : l'écran (un framebuffer 720 × 480 factice) et le toucher (un appui sur la
-    croix haut-gauche, (20, 20) à l'écran) ; le gant et le manche (c-4, c-2) n'émettent rien."""
+    croix haut-gauche, (20, 20) à l'écran) ; c-2 : le manche (un port série, une trame : fader gauche
+    à fond, droit au centre mesuré) ; le gant (c-4) n'émet rien."""
     fb, sysfs = faux_materiel.framebuffer(tmp_path)
     monkeypatch.setattr(ecran_fb, "SYSFS", sysfs)
     toucher = faux_materiel.Toucher()
     monkeypatch.setitem(sys.modules, "evdev", faux_materiel.evdev({"/faux/toucher": toucher}))
+    port = faux_materiel.Port()
+    monkeypatch.setitem(sys.modules, "serial", faux_materiel.serial({"/faux/manche": port}))
     config = reglages.valider({"ecran": {"fb": str(fb)},
                                "toucher": {"peripherique": "/faux/toucher",
-                                           "coins": {k: list(v) for k, v in faux_materiel.COINS.items()}}})
+                                           "coins": {k: list(v) for k, v in faux_materiel.COINS.items()}},
+                               "manche": {"modele": "faders", "port": "/faux/manche", "centre": [-169, -146],
+                                          "zone_morte": 150}})
     pilotes = materiel.fabrique(config)
+    pilotes.manche.lecteur._fil.join(2)                  # l'ouverture du port se fait dans son fil…
+    assert pilotes.manche.lire() == []                    # … et le tic suivant l'adopte (rien d'émis encore)
     toucher.emettre(faux_materiel.APPUI_HAUT_GAUCHE)
-    assert [pilotes.ecran.sante(), pilotes.toucher.sante()] == ["ok", "ok"]     # vraiment branchés
-    return pilotes, {"toucher": [(20, 20)], "gant": [], "manche": []}
+    port.emettre(b"R;3;1000;-146;00;95\n")
+    assert [pilotes.ecran.sante(), pilotes.toucher.sante(), pilotes.manche.sante()] == ["ok", "ok", "ok"]
+    return pilotes, {"toucher": [(20, 20)], "gant": [], "manche": [(1.0, 0.0)]}
 
 
 @pytest.mark.parametrize("famille", ["toucher", "gant", "manche"])

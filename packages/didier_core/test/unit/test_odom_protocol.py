@@ -237,7 +237,7 @@ def test_crc8_grave_le_vecteur_canonique_du_CRC8_SMBUS():
     # vaut 0xf4. C'est cette valeur qui permet à un décodeur écrit ailleurs —
     # ou au firmware du Pico, qui ne partage pas ce fichier de tests — de
     # prouver qu'il calcule bien le MÊME CRC. Même vecteur que le protocole de
-    # la télécommande (`firmware/remote_usb/remote_protocol.py`) : les deux
+    # la télécommande (`telecommande_core/pilotes/trames.py`) : les deux
     # CRC sont le même algorithme, et doivent le rester.
     assert crc8("123456789") == 0xF4
 

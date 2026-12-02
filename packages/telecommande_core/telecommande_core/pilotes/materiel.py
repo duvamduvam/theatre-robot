@@ -1,14 +1,16 @@
 """Pilote `materiel` de la télécommande (geste G5) : n'ASSEMBLE que les pilotes de chaque famille
 (spec L4 décision 44), un module par famille dans pilotes/. Depuis L4d-1c c-1 : l'écran
-(`ecran_fb`, framebuffer) et le toucher (`toucher_evdev`). Le manche (série, c-2) et le gant
-(série, c-4) sont encore `absent` : le nœud reste vivant, la santé le dit (diagnostics en ERROR), rien
-n'est lu — un manche qui ne rend rien est MUET, l'armement est refusé. Les bibliothèques matérielles
+(`ecran_fb`, framebuffer) et le toucher (`toucher_evdev`) ; c-2 : le manche à faders (`serie`, port
+série). Le gant (série, c-4) est encore `absent` : le nœud reste vivant, la santé le dit (diagnostics
+en ERROR), rien n'est lu. Un manche sans port (`manche.port` vide) est `absent` lui aussi : il ne rend
+rien, il est MUET, l'armement est refusé. Les bibliothèques matérielles
 sont importées À L'APPEL, dans chaque pilote (le paquet s'importe sur le PC et en CI sans elles).
 """
 from theatre_gabarit.pilotes import ABSENT
 
 from telecommande_core.pilotes.base import Pilotes
 from telecommande_core.pilotes.ecran_fb import EcranFb
+from telecommande_core.pilotes.serie import MancheFaders
 from telecommande_core.pilotes.toucher_evdev import ToucherEvdev
 
 
@@ -36,6 +38,6 @@ class AbsentMateriel:
 
 def fabrique(config):
     """`config` : ce que rend reglages.charger, lu par theatre_gabarit.noeud AVANT le pilote."""
-    pilotes = Pilotes(EcranFb(), ToucherEvdev(), AbsentMateriel(), AbsentMateriel())
+    pilotes = Pilotes(EcranFb(), ToucherEvdev(), AbsentMateriel(), MancheFaders())
     pilotes.preparer(config)
     return pilotes
