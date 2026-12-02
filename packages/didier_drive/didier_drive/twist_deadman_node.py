@@ -24,10 +24,13 @@ comptent sur l'horloge MONOTONE hors sim, et sur celle du nœud (temps simulé) 
 Avant L5-1, hors sim, ils comptaient sur l'heure système : un recul de l'heure (NTP sur le Pi)
 suspendait le deadman pendant toute la durée du recul, sans arrêter le battement. Le choix est fait
 UNE fois, à la construction, sur le paramètre use_sim_time (que rclpy déclare pour chaque nœud, et
-que drive.launch.py passe) : la sim garde exactement son horloge d'avant.
+que drive.launch.py passe) : la sim garde exactement son horloge d'avant. use_sim_time vrai hors
+du domaine 43 est REFUSÉ au démarrage (T33, lot L5-1b) : le nœud sort en code 2 sans rien publier.
 """
 
 import logging
+import os
+import sys
 
 import rclpy
 from geometry_msgs.msg import Twist
@@ -36,7 +39,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Empty
 
-from didier_drive.deadman import TwistDeadman, choisir_horloge
+from didier_drive.deadman import TwistDeadman, choisir_horloge, refuser_sim_hors_43
 
 CMD_VEL_MUX_TOPIC = "cmd_vel_mux"
 CMD_VEL_TOPIC = "cmd_vel"
@@ -53,6 +56,7 @@ class TwistDeadmanNode(Node):
         self.declare_parameter("timeout_ms", 400)
         self.deadman = TwistDeadman(timeout_ms=self.get_parameter("timeout_ms").value)
 
+        refuser_sim_hors_43(self.get_parameter("use_sim_time").value, os.environ.get("ROS_DOMAIN_ID"))
         self.horloge = choisir_horloge(self.get_parameter("use_sim_time").value, self.get_clock(),
                                        Clock(clock_type=ClockType.STEADY_TIME))
 
@@ -84,7 +88,13 @@ class TwistDeadmanNode(Node):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = TwistDeadmanNode()
+    try:
+        node = TwistDeadmanNode()
+    except ValueError as e:
+        # T33 : refus au démarrage, avant toute publication (ni cmd_vel, ni battement).
+        print(f"twist_deadman : démarrage REFUSÉ — {e}", file=sys.stderr, flush=True)
+        rclpy.try_shutdown()
+        sys.exit(2)
     try:
         rclpy.spin(node)
     except Exception as e:

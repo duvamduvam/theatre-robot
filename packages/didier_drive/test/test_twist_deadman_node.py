@@ -100,6 +100,19 @@ def test_en_sim_le_tic_du_deadman_reste_sur_l_horloge_du_noeud(monkeypatch):
     assert n.minuteurs[0].clock is n.get_clock()
 
 
+@pytest.mark.parametrize("domaine, refuse", [("42", True), ("43", False)])
+def test_use_sim_time_refuse_au_demarrage_hors_du_domaine_43(monkeypatch, domaine, refuse):
+    """T33 (L5-1b) : use_sim_time sur le vrai robot (42) -> le nœud ne se construit pas ; en 43, si."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=True)
+    monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
+    module = b.importer("didier_drive.twist_deadman_node")
+    if refuse:
+        with pytest.raises(ValueError, match="use_sim_time refusé hors ROS_DOMAIN_ID=43"):
+            module.TwistDeadmanNode()
+    else:
+        assert module.TwistDeadmanNode().horloge is not None
+
+
 def test_battement_contrat_qos_et_horloge_monotone(noeud):
     pub = noeud.publishers["roues/battement"]
     assert pub.type is rclpy_factice.Empty

@@ -202,6 +202,15 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
     return Reglages(terrain, caisse, lidar, hauteur, balayage, zones, part, filtre, garde)
 
 
+def refuser_sim_hors_43(use_sim_time: bool, ros_domain_id: str | None) -> None:
+    """use_sim_time vrai hors du domaine 43 : ReglagesError (T33, lot L5-1b). Sur le vrai robot il n'y a
+    pas de /clock : le corps sûr resterait en DEMARRAGE. Même lecture du domaine que la borne 8 ;
+    le terrain n'y entre pas (CS12 joue la configuration du robot en use_sim_time, domaine 43)."""
+    _exiger(not use_sim_time or ros_domain_id == DOMAINE_SIM,
+            f"use_sim_time refusé hors ROS_DOMAIN_ID={DOMAINE_SIM} (reçu {ros_domain_id!r}) : "
+            "sans /clock, le corps sûr ne compterait plus ses délais (T33)")
+
+
 def charger_reglages(chemin: str, ros_domain_id: str | None) -> Reglages:
     """Fichier YAML → Reglages ; fichier absent ou illisible → ReglagesError."""
     try:

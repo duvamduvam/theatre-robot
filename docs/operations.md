@@ -627,10 +627,10 @@ nulle part ailleurs. L'ordre compte : tout ce qui change le chemin roues (lignes
 2. [x] **L5-1b** : T30 (script de PWM direct sur les canaux roues supprimé), T31 (PWM gravé canal
    par canal ; une roue commandée à 0 reçoit 0, plus `MIN_PWM`), D42 (entrées d'essai
    `telecommande/sim/*` créées avec le pilote `sim` seulement) — vaut à la fusion de L5-1b.
-3. **`use_sim_time` sur le vrai robot refusé au démarrage** : T33 — décision en attente (la
-   configuration du robot est jouée en `use_sim_time` par l'épreuve CS12, et `twist_deadman` n'a pas
-   de terrain). Le recul de l'heure, lui, reste en sens sûr, à ne pas contourner : un recul NTP
-   verrouille le corps sûr et le réarmement reste refusé tant que l'heure n'a pas rattrapé.
+3. [x] **`use_sim_time` refusé au démarrage hors du domaine 43** (`twist_deadman` et le corps sûr
+   sortent en code 2) : T33 — L5-1b, vaut à sa fusion. Le recul de l'heure, lui, reste en sens sûr,
+   à ne pas contourner : un recul NTP verrouille le corps sûr et le réarmement reste refusé tant que
+   l'heure n'a pas rattrapé.
 4. **Robot redéployé avec la chaîne roues fusionnée** (L5-1 + L5-1b), hors robot :
    `ansible-playbook -i hosts deploy-pios.yml -e target_group=robot`, `./ecart-pi.sh robot` vert,
    `roues/battement` revu à 5 Hz ; consigné ici avec la date et le sha : D39 — après la fusion.

@@ -136,3 +136,19 @@ def test_en_sim_la_minuterie_et_les_delais_suivent_le_temps_simule(monkeypatch):
     _a(banc, ros_ns=11_350_000_000)                        # 0,35 s simulées sans balayage
     noeud.minuteurs[0].rappel()
     assert (noeud.corps.garde.etat, noeud.corps.garde.cause) == ("VERROU", "capteur_perdu")
+
+
+@pytest.mark.parametrize("domaine, refuse", [("42", True), ("43", False)])
+def test_use_sim_time_refuse_au_demarrage_hors_du_domaine_43(monkeypatch, domaine, refuse):
+    """T33 (L5-1b) : la configuration du ROBOT (terrain reel) en use_sim_time — refusée en 42 (le vrai
+    robot, sans /clock), acceptée en 43 (CS12 la joue ainsi en sim)."""
+    banc = rclpy_factice.installer(monkeypatch, use_sim_time=True)
+    banc.parametres["config"] = str(MONO / "machines" / "robot" / "corps_sur.yaml")
+    monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
+    module = banc.importer("didier_corps_sur.corps_sur_node")
+    if refuse:
+        from didier_corps_sur.reglages import ReglagesError
+        with pytest.raises(ReglagesError, match="use_sim_time refusé hors ROS_DOMAIN_ID=43"):
+            module.CorpsSurNode()
+    else:
+        assert module.CorpsSurNode().corps.reglages.terrain == "reel"

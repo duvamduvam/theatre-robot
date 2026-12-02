@@ -14,7 +14,8 @@ relance automatique (respawn faux dans drive.launch.py : un redémarrage effacer
 Horloges (T18, lot L5-1) : les délais (péremptions, durée bornée) et la minuterie 20 Hz comptent
 sur `contrat.choisir_horloge` — la monotone hors sim, celle du nœud en sim, choisie une fois à la
 construction sur use_sim_time. L'heure du nœud reste celle de l'âge d'un balayage (comparé à son
-`stamp`) et des horodatages publiés (état, diagnostics).
+`stamp`) et des horodatages publiés (état, diagnostics). use_sim_time vrai hors du domaine 43 :
+refusé comme une configuration (`reglages.refuser_sim_hors_43`, T33, lot L5-1b).
 """
 import os
 import sys
@@ -33,7 +34,7 @@ from theatre_interfaces.msg import StringTime
 
 from didier_corps_sur import contrat
 from didier_corps_sur.moteur import CorpsSur, Sortie
-from didier_corps_sur.reglages import ReglagesError, charger_reglages
+from didier_corps_sur.reglages import ReglagesError, charger_reglages, refuser_sim_hors_43
 
 
 def _qos(nom: str) -> QoSProfile:
@@ -53,6 +54,7 @@ class CorpsSurNode(Node):
         # Lève ReglagesError (fichier absent, borne dure franchie, invariant du pivot violé) :
         # main() le dit et sort AVANT toute publication.
         reglages = charger_reglages(chemin, os.environ.get("ROS_DOMAIN_ID"))
+        refuser_sim_hors_43(self.get_parameter("use_sim_time").value, os.environ.get("ROS_DOMAIN_ID"))
         self.corps = CorpsSur(reglages)
         self._horloge = contrat.choisir_horloge(self.get_parameter("use_sim_time").value, self.get_clock(),
                                                 Clock(clock_type=ClockType.STEADY_TIME))
