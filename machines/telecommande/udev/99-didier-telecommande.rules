@@ -7,3 +7,7 @@
 # rôle config-hote recharge udev). Le conteneur voit ces liens par /dev monté en lecture seule.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="80f4", ATTRS{serial}=="E462785763442E33", SYMLINK+="didier-gant", GROUP="dialout", MODE="0660"
 SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", ATTRS{idProduct}=="101f", ATTRS{serial}=="E66138935F269628", SYMLINK+="didier-manche", GROUP="dialout", MODE="0660"
+# Toucher de l'écran KeDei KD0350BV01 (02/12, T42) : USB 1a86:e5e3 « kedei USB2IIC_CTP_CONTROL », pris
+# par hid-multitouch. Lien STABLE /dev/input/didier-toucher vers son nœud evdev (event*), quel que soit
+# son numéro. Un seul écran : pas de numéro de série à relever.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e5e3", SYMLINK+="input/didier-toucher"

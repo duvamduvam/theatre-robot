@@ -136,18 +136,20 @@
 # bloc balisé en fin de fichier, ouvert par [all] (une section conditionnelle d'avant ne le capte
 # pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est ANNONCÉ (dernière tâche
 # du jeu, en clair) et noté dans /var/run/reboot-required ; le playbook ne redémarre jamais le Pi.
+# Une liste VIDE retire le bloc (02/12 : la télécommande quitte l'écran SPI pour un toucher USB) ;
+# sans bloc sur le Pi (robot, vision), rien ne change.
 - name: Write the machine lines of /boot/firmware/config.txt (config_txt)
   become: yes
   ansible.builtin.blockinfile:
     path: /boot/firmware/config.txt
     marker: "# {mark} DIDIER config_txt (deploy/roles/config-hote)"
+    state: "{{ 'present' if config_txt | length > 0 else 'absent' }}"
     # Une ligne par entrée (boucle : un `join('\n')` dans un bloc littéral YAML écrirait « \n » tel quel).
     block: |
       [all]
       {% for ligne in config_txt %}
       {{ ligne }}
       {% endfor %}
-  when: config_txt | length > 0
   register: config_txt_ecrit
 
 # Lot L4d-1b (01/12) : options du noyau de la machine (`cmdline_txt`), dans /boot/firmware/cmdline.txt,
@@ -205,6 +207,7 @@
   ansible.builtin.debug:
     msg: >-
       REDÉMARRAGE NÉCESSAIRE : /boot/firmware/config.txt ou cmdline.txt de {{ inventory_hostname }}
-      vient de changer ({{ (config_txt + cmdline_txt) | join(', ') }}). Rien ne s'applique avant
+      vient de changer ({{ ((['bloc config_txt retiré'] if config_txt_ecrit.changed and not config_txt else config_txt)
+      + cmdline_txt) | join(', ') }}). Rien ne s'applique avant
       `ssh pi@{{ ansible_host }} sudo reboot`.
   when: (config_txt_ecrit.changed | default(false)) or (cmdline_ecrit.changed | default(false))

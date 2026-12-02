@@ -1414,19 +1414,21 @@ def test_la_machine_telecommande_est_gravee():
     assert tc["noeuds_attendus"] == ["/didier/telecommande"]
     assert tc["sha_deploye"] is True and "audios_prives" not in tc
     assert tc["nom_hote"] == "control"
-    # Waveshare « 3.5inch HDMI LCD » : image en HDMI (480 × 320 forcé par cmdline.txt, KMS), toucher
-    # XPT2046 en SPI, PENIRQ sur GPIO25 ; aucun écran SPI (piscreen retiré le 01/12).
-    assert tc["config_txt"] == [
-        "dtparam=spi=on",
-        "dtoverlay=ads7846,cs=1,penirq=25,penirq_pull=2,speed=50000,swapxy=0,pmax=255,xohms=150,"
-        "xmin=200,xmax=3900,ymin=200,ymax=3900"]
+    # KeDei KD0350BV01 (02/12, T42) : image en HDMI (720 × 480 posé par cmdline.txt, KMS), toucher
+    # en USB sans overlay ; la liste vide retire le bloc SPI + ads7846 du Waveshare (01/12).
+    assert tc["config_txt"] == []
     assert tc["cmdline_txt"] == ["video=HDMI-A-1:720x480@60"]
+    assert tc["ecran_hdmi"] is True
     assert tc["fichiers_etc"] == [{"source": "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules",
                                    "dest": "/etc/udev/rules.d/99-didier-telecommande.rules"}]
     regles = (MACHINES / "telecommande/udev/99-didier-telecommande.rules").read_text(encoding="utf-8")
     # Numéro de série -> lien, lus règle par règle (relevés sur le Pi le 01/12).
     liens = dict(re.findall(r'ATTRS\{serial\}=="(\w+)", SYMLINK\+="([\w-]+)"', regles))
     assert liens == {"E462785763442E33": "didier-gant", "E66138935F269628": "didier-manche"}
+    # Toucher USB de l'écran (02/12) : lien vers le nœud evdev, par identifiant USB.
+    toucher = re.findall(r'^SUBSYSTEM=="input", KERNEL=="event\*", ATTRS\{idVendor\}=="(\w+)", '
+                         r'ATTRS\{idProduct\}=="(\w+)", SYMLINK\+="([\w/-]+)"$', regles, re.M)
+    assert toucher == [("1a86", "e5e3", "input/didier-toucher")]
 
 
 def test_l_hote_c_est_un_pi_de_didier_a_son_adresse():
@@ -1456,6 +1458,9 @@ def test_config_hote_pose_le_nom_et_config_txt_sans_jamais_redemarrer():
     bloc = next(t for t in taches if t["name"].startswith("Write the machine lines"))
     assert bloc["ansible.builtin.blockinfile"]["path"] == "/boot/firmware/config.txt"
     assert bloc["ansible.builtin.blockinfile"]["block"].startswith("[all]\n")
+    # Liste vide = bloc RETIRÉ (02/12), sans condition sur la tâche : sinon l'ancien bloc resterait.
+    assert bloc["ansible.builtin.blockinfile"]["state"] == "{{ 'present' if config_txt | length > 0 else 'absent' }}"
+    assert "when" not in bloc
     # cmdline.txt sans root= = Pi qui ne démarre plus : le refus passe AVANT l'écriture.
     assert noms.index("Refuse a kernel command line without root=") < \
         noms.index("Write /boot/firmware/cmdline.txt (cmdline_txt)")

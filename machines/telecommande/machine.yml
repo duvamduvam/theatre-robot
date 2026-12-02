@@ -1,8 +1,9 @@
 # Contenu de la machine « telecommande » (télécommande NEUVE, lot L4d-1b, spec L4 décision 38) —
 # chargé par Ansible (include_vars) pour tout hôte de deploy/hosts qui porte `machine: telecommande`.
 # Convention : machines/README.md. Chemins du Pi : ~/ros2_ws/src/telecommande/ (conf/ = ce dossier).
-# Pi 4 + Waveshare « 3.5inch HDMI LCD » (image en HDMI, 480 × 320 ; tactile XPT2046 en SPI sur le
-# GPIO), Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
+# Pi 4 + KeDei KD0350BV01 « 3.5 HDLCD USB Capacitive Touch » (image en HDMI, toucher capacitif en
+# USB ; remplace le 02/12 le Waveshare « 3.5inch HDMI LCD » à la dalle résistive en panne, T42),
+# Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
 # L'ancienne télécommande (legacy/dadou_control_ros, copie « projet » par `local_project_dir`) n'est
 # plus déployée ; son dossier reste dans legacy/ jusqu'à la fin de L4d-1b (spec L4 §12.3, question 3).
 project_ros_dir: telecommande
@@ -23,23 +24,21 @@ sha_deploye: true
 # Rôle config-hote, étendu de façon générique (décision 38 : aucun rôle par appareil).
 # Nom de l'hôte (T25 : le Pi flashé s'appelait `remote`).
 nom_hote: control
-# Toucher de l'écran (essai de la décision 4) : XPT2046, compatible ADS7846, sur SPI0 CE1, PENIRQ
-# sur GPIO25 (tiré haut ; 0 interruption sur GPIO17 relevé le 01/12). Ligne du wiki Waveshare du
-# produit, sans `keep_vref_on` (inconnu de l'overlay `ads7846` du noyau, qui ne s'appliquerait pas :
-# la page vise son overlay maison `waveshare-ads7846`, à télécharger) et sans l'espace de « ymax =3900 ».
-# Une ligne qui change = redémarrage annoncé par le playbook (décision 39).
-config_txt:
-  - dtparam=spi=on
-  - dtoverlay=ads7846,cs=1,penirq=25,penirq_pull=2,speed=50000,swapxy=0,pmax=255,xohms=150,xmin=200,xmax=3900,ymin=200,ymax=3900
-# Image : l'écran (contrôleur « 32V3H-H6A ») n'annonce que 1280 × 720 et 720 × 480 dans son EDID
-# et met à l'échelle ; 480 × 320 forcé (11,9 MHz, sous le minimum HDMI) = « no signal » (vu le
-# 01/12). 720 × 480 a le même rapport 3:2 que la dalle (1,5 × 480 × 320). Sous KMS (vc4-kms-v3d),
-# la résolution se pose dans cmdline.txt. La télécommande dessine en 480 × 320, agrandi dans /dev/fb0.
+# Toucher de l'écran : USB, sans pilote ni overlay (1a86:e5e3 « kedei USB2IIC_CTP_CONTROL », pris
+# par hid-multitouch, axes bruts de 0 à 2048 ; câble micro-USB de l'écran = alimentation + toucher).
+# Aucune ligne de config.txt : la liste vide fait RETIRER par le rôle config-hote le bloc posé le
+# 01/12 pour le Waveshare (SPI + overlay ads7846) ; ce retrait = redémarrage annoncé (décision 39).
+config_txt: []
+# Image : l'EDID du KeDei annonce 1024 × 768, 800 × 600, 848 × 480, 720 × 480 et 640 × 480 (relevé
+# le 02/12) ; 720 × 480, déjà retenu pour le Waveshare (480 × 320 forcé = « no signal »), garde le
+# rapport 3:2 du dessin (1,5 × 480 × 320). Sous KMS (vc4-kms-v3d), la résolution se pose dans
+# cmdline.txt. La télécommande dessine en 480 × 320, agrandi dans /dev/fb0.
 cmdline_txt:
   - video=HDMI-A-1:720x480@60
 # Rôle usb-audio : vc4 n'est pas mis en liste noire (sans lui, pas de KMS ni de 480 × 320).
 ecran_hdmi: true
-# Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico).
+# Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico) et
+# /dev/input/didier-toucher (toucher USB de l'écran).
 fichiers_etc:
   - source: "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules"
     dest: /etc/udev/rules.d/99-didier-telecommande.rules

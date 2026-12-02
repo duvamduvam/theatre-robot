@@ -731,8 +731,9 @@ faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et 
   firmwares sont copiés dans `atelier/firmware/{gant,faders}/ancien/` : celui du gant (module `keypad`)
   n'est **pas** celui de `legacy/…/circuit_py/` (`adafruit_matrixkeypad`), c'est lui que reprend la
   décision 36.
-- **Écran (décision 34)** : pas d'overlay d'affichage. Le HDMI est forcé en 480 × 320 à 60 Hz par
-  `video=HDMI-A-1:480x320M@60` dans `cmdline.txt` (`cmdline_txt` du `machine.yml`) : sous KMS
+- **Écran (décision 34)** : pas d'overlay d'affichage. Le HDMI est forcé en 720 × 480 à 60 Hz par
+  `video=HDMI-A-1:720x480@60` dans `cmdline.txt` (`cmdline_txt` du `machine.yml` ; 480 × 320 forcé =
+  « no signal », vu le 01/12 ; le dessin en 480 × 320 est agrandi dans `/dev/fb0`) : sous KMS
   (`vc4-kms-v3d`), les `hdmi_group`/`hdmi_mode`/`hdmi_cvt` de `config.txt` que donne le wiki Waveshare
   ne valent que pour le firmware. Le framebuffer de la télécommande est donc `/dev/fb0`. Si KMS refuse
   ce mode (horloge pixel basse), on le voit à `virtual_size` et on revient ici. Le premier essai
@@ -740,7 +741,18 @@ faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et 
 - **Toucher** : overlay `ads7846` du noyau, `cs=1`, PENIRQ sur **GPIO25** (0 interruption sur GPIO17
   pendant 70 s de toucher ; GPIO25 lu haut avant tout overlay), paramètres du wiki Waveshare sauf
   `keep_vref_on` (inconnu de l'overlay du noyau : il vise l'overlay maison `waveshare-ads7846`, à
-  télécharger, écarté) et l'espace de « ymax =3900 ».
+  télécharger, écarté) et l'espace de « ymax =3900 ». **Remplacé le 02/12** (dalle résistive en
+  panne, T42), voir le point suivant.
+- **Écran remplacé (02/12, T42)** : KeDei **KD0350BV01** (« 3.5 HDLCD USB Capacitive Touch »). Image en
+  HDMI ; son EDID annonce 1024 × 768, 800 × 600, 848 × 480, 720 × 480 et 640 × 480 ; le
+  `video=HDMI-A-1:720x480@60` déjà posé convient (`vc4drmfb` 720 × 480, dix vues identiques aux
+  références, 24 images/s). Toucher **en USB, sans pilote ni overlay** : `1a86:e5e3` « kedei
+  USB2IIC_CTP_CONTROL », pris par `hid-multitouch`, `ABS_X`/`ABS_Y` et `ABS_MT_POSITION_X/Y` de 0 à
+  2048 ; coins bruts (x, y) : haut-gauche 12, 76 ; haut-droite 1902, 34 ; bas-droite 1958, 2026 ;
+  bas-gauche 25, 1988. `config_txt` est vide (le rôle `config-hote` retire alors le bloc SPI +
+  `ads7846`) ; lien stable `/dev/input/didier-toucher` par la règle udev. Le câble micro-USB de
+  l'écran (alimentation + toucher) va sur un port USB du Pi, pas sur le port `1-1.3`, qui n'énumère
+  rien (T43).
 - **`/dev` en lecture seule (décision 38)** : monté sous `/hote/dev`, pas sur `/dev`, qui masquerait le
   `/dev/shm` du conteneur (transport mémoire partagée de DDS). Les chemins des pilotes (`ecran.fb` =
   `/hote/dev/fb0`, `/dev/didier-*`) se lisent donc sous `/hote/dev`.

@@ -13,10 +13,10 @@ Depuis L4a-2 (29/11), la même image sert la sim (spec L4 décision 24) :
 |---|---|
 | `docker/Dockerfile` | l'image de l'appareil (ROS Jazzy + Pillow, + `python3-evdev` depuis L4d-1b), la même pour le Pi `c` (ARM) et la sim (x86) ; contextes nommés = les 4 packages (`theatre_contrats`, `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`) et `conf` |
 | `docker/arm/docker-compose-arm.yml` | le compose du Pi `c` (L4d-1b) : `/dev` de l'hôte en lecture seule sous `/hote/dev`, trois classes de périphériques (`device_cgroup_rules`), jamais `privileged` ni `devices:` nommés |
-| `machine.yml` | ce qu'Ansible déploie (L4d-1b) : packages, launch, nœud attendu, `nom_hote`, `config_txt` (SPI et overlay `ads7846` du toucher), `cmdline_txt` (HDMI forcé en 480 × 320), règle udev |
-| `udev/99-didier-telecommande.rules` | `/dev/didier-gant`, `/dev/didier-manche` par numéro de série des deux Pico |
+| `machine.yml` | ce qu'Ansible déploie (L4d-1b) : packages, launch, nœud attendu, `nom_hote`, `config_txt` (vide depuis le 02/12 : toucher USB, le bloc SPI + `ads7846` est retiré), `cmdline_txt` (HDMI forcé en 720 × 480), règle udev |
+| `udev/99-didier-telecommande.rules` | `/dev/didier-gant`, `/dev/didier-manche` par numéro de série des deux Pico ; `/dev/input/didier-toucher` par l'identifiant USB de l'écran (`1a86:e5e3`) |
 | `packages.txt` | paquets apt de l'hôte (`evtest`) |
-| `scripts/essai_ecran.py` | l'essai d'écran de la décision 4, lancé à la main dans le conteneur ; vise `/dev/fb0` (le HDMI : l'écran est un Waveshare « 3.5inch HDMI LCD », seul son toucher XPT2046 est sur le GPIO) |
+| `scripts/essai_ecran.py` | l'essai d'écran de la décision 4, lancé à la main dans le conteneur ; vise `/dev/fb0` (le HDMI : l'écran est un KeDei KD0350BV01 depuis le 02/12, T42 ; son toucher capacitif passe par l'USB, `hid-multitouch`) |
 | `scripts/launch-ros-in-docker.sh` | l'entrée du conteneur : `colcon build` si besoin, puis `ros2 launch telecommande_core telecommande.launch.py` ; la sim y passe `pilote:=sim` (`machines/sim/telecommande/entree.sh`) |
 | `telecommande.yaml` | le câblage de CETTE machine, lu par le nœud : le PNG courant de l'écran (pilote `sim` seulement), la période du rendu et, depuis L4b, le manche — `modele` (`boitier` ou `faders`) et le **plafond de vitesse** (`lineaire_max` 0,25 m/s, `angulaire_max` 1,0 rad/s ; bornes dures 0,5 et 1,0, les maxima du robot). La vitesse se règle ICI (David, 29/11) ; rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran |
 | `packages-docker.txt`, `requirements.txt` | les dépendances de l'image (apt ; `Pillow==13.0.0`, épinglé : les images de référence des tests sont comparées au pixel près) |

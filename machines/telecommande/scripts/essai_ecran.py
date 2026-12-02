@@ -15,8 +15,12 @@ Trois temps, mesures écrites dans un JSON (par défaut /home/ros2_ws/log/essai-
    calibration de la décision 37) ;
 3. `--duree` secondes de toucher libre : chaque appui est dessiné là où il tombe ; délais mesurés :
    horodatage noyau de l'évènement -> lecture, et -> image copiée dans le framebuffer.
-   Le délai doigt -> évènement (échantillonnage de l'ADS7846) ne se mesure pas en logiciel : il
-   faudrait une caméra ; le délai évènement -> affiché est ce que le pilote ajoutera.
+   Le délai doigt -> évènement (échantillonnage du contrôleur tactile, USB) ne se mesure pas en
+   logiciel : il faudrait une caméra ; le délai évènement -> affiché est ce que le pilote ajoutera.
+
+Toucher (02/12, T42) : l'écran KeDei KD0350BV01, en USB (1a86:e5e3, pris par hid-multitouch, sans
+pilote ni overlay). Un appui = BTN_TOUCH à 1, que hid-multitouch émet pour un écran tactile (émulation
+du pointeur unique, avec ABS_X/ABS_Y du premier doigt) ; ABS_PRESSURE n'est pas lu.
 
 Verdict (décision 34) : 5 images/s ou plus et toucher sous 200 ms -> `rendu_ms: 200` ; entre 2 et 5
 -> rendu_ms monte (500 au plus) ; sous 2 -> repli pygame (§9). Rien n'est écrit ailleurs que dans
@@ -134,7 +138,8 @@ def trouver_toucher(chemin):
         codes = {c[0] if isinstance(c, tuple) else c for c in caps}
         if {evdev.ecodes.ABS_X, evdev.ecodes.ABS_Y} <= codes and "HDMI" not in dev.name:
             return dev
-    raise SystemExit(f"aucun toucher (ABS_X/ABS_Y) dans {racine} : overlay chargé ? (dmesg | grep ads7846)")
+    raise SystemExit(f"aucun toucher (ABS_X/ABS_Y) dans {racine} : écran branché en USB ? "
+                     "(lsusb | grep 1a86:e5e3 ; dmesg | grep hid-multitouch)")
 
 
 def appuis(dev, fin):

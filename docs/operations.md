@@ -68,14 +68,17 @@ nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page sc
 
 Appareil du gabarit, comme la sono : tout vient de `machines/telecommande/machine.yml`. En plus, trois
 variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_hote` (le Pi s'appelle
-`control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé : SPI et overlay
-`ads7846` du toucher) et `cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en
-480 × 320 à 60 Hz, `video=HDMI-A-1:480x320M@60` ; une option remplace celle de même préfixe, et une
-ligne sans `root=` est refusée avant écriture). L'écran est un Waveshare « 3.5inch HDMI LCD » : l'image
-passe par le HDMI (`/dev/fb0`), seul le toucher (XPT2046) passe par le GPIO. Un `config.txt` ou un
-`cmdline.txt` modifié n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE NÉCESSAIRE »,
-et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
-`/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico.
+`control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé ; **vide** pour la
+télécommande depuis le 02/12 : une liste vide RETIRE le bloc, ici l'ancien SPI + overlay `ads7846`) et
+`cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en 720 × 480 à 60 Hz,
+`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe, et une ligne sans `root=` est
+refusée avant écriture). L'écran est un KeDei KD0350BV01 (02/12, T42) : l'image passe par le HDMI
+(`/dev/fb0`), le toucher par l'USB (`1a86:e5e3`, `hid-multitouch`, sans pilote ni overlay ; câble
+micro-USB de l'écran sur un port USB du Pi, pas le `1-1.3`, T43). Un `config.txt` ou un `cmdline.txt`
+modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE
+NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
+`/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico, `/dev/input/didier-toucher`
+par l'identifiant USB de l'écran.
 
 ```bash
 cd deploy
@@ -97,8 +100,8 @@ aucune action et aucun armement possibles (manche muet), même avec le battement
 
 ```bash
 ssh -i ~/.ssh/keys/didier pi@192.168.1.177
-cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 480,320
-grep -A4 -i ads7846 /proc/bus/input/devices                              # le toucher
+cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 720,480
+ls -l /dev/input/didier-toucher; grep -A4 -i kedei /proc/bus/input/devices   # le toucher USB
 sudo docker exec -it dadou-telecommande-container \
     python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
 ```
