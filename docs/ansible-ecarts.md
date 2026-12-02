@@ -249,16 +249,17 @@ Spec L4 décisions 60 et 61, revue 4 §1 (D40, D41).
 - **D40** : le calcul de `/boot/firmware/cmdline.txt` est le filtre `deploy/filter_plugins/cmdline.py`
   (`calculer_cmdline`), gravé par `didier_core/test/unit/test_cmdline_txt.py` sur les neuf cas de la
   revue ; option sans `=`, entrée de deux mots, fichier de plusieurs lignes, `root=` vide : refus,
-  rien d'écrit. Une option retirée de la liste reste sur le Pi (`operations.md`). **Pas de
-  `backup`** : la copie d'Ansible porte des `:` dans son nom, interdits sur la FAT de
-  `/boot/firmware` (question ouverte, ticket D40).
+  rien d'écrit. Une option retirée de la liste reste sur le Pi (`operations.md`). Copie de
+  secours `/boot/firmware/cmdline.txt.precedent` (décision 61 amendée : `backup` d'Ansible met des
+  `:` dans son nom, interdits sur la FAT), faite juste avant une écriture qui change, et seulement
+  alors ; réparation carte SD sortie, depuis un PC (`operations.md`).
 - **D41** : `/var/run/reboot-required` est posé par `config-hote` (config.txt, cmdline.txt) et par
   `usb-audio` (liste noire de `vc4`) ; `deploy-pios.yml` rejoue l'annonce en `post_tasks`, dernière
   ligne du déploiement ; `ecart-pi.sh` a un volet **(e)**, rouge tant que le témoin existe (apt
   le pose aussi : un noyau mis à jour attend son redémarrage, c'est voulu).
 
 Gravé par `test_cmdline_txt.py` et `test_redemarrage_du.py` (volet (e) joué avec un faux `ansible` ;
-dix mutations rouges). **Porte, sur le Pi `c`** : un redémarrage dû rend `./ecart-pi.sh control`
+douze mutations rouges). **Porte, sur le Pi `c`** : un redémarrage dû rend `./ecart-pi.sh control`
 rouge, constaté une fois, puis vert après `sudo reboot`.
 
 ## Relevé du 07/11 (lecture seule, Pi hors robot)

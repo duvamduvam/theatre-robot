@@ -9,6 +9,7 @@ littéral (jamais recalculées par le filtre). Mutations jouées (chacune rougit
   - fichier de plusieurs lignes fusionné -> test_un_fichier_de_deux_lignes_est_refuse
   - anciennes options gardées (aucun retrait) -> test_video_ajoutee_une_fois_puis_identique
   - options mises en tête -> test_video_ajoutee_une_fois_puis_identique
+  - copie de secours faite à chaque passe, ou après l'écriture -> test_la_copie_precedente_precede_l_ecriture_et_seulement_si_le_fichier_change
 """
 import importlib.util
 import pathlib
@@ -118,3 +119,20 @@ def test_la_tache_du_role_appelle_le_filtre_et_plus_aucune_boucle_jinja():
         "cmdline_neuf": "{{ cmdline_lu.content | b64decode | calculer_cmdline(cmdline_txt) }}"}
     (garde,) = [t for t in taches if t["name"] == "Refuse a kernel command line without root="]
     assert garde["ansible.builtin.assert"]["that"] == "cmdline_neuf is search('(^| )root=[^ ]')"
+
+
+def test_la_copie_precedente_precede_l_ecriture_et_seulement_si_le_fichier_change():
+    """Décision 61 amendée (02/12) : `cmdline.txt.precedent`, nom fixe sur la FAT (lisible depuis
+    n'importe quel PC, carte SD sortie), une seule copie, faite juste avant une écriture qui change."""
+    taches = yaml.safe_load((MONO / "deploy/roles/config-hote/tasks/main.yml").read_text(encoding="utf-8"))
+    noms = [t["name"] for t in taches]
+    garde = noms.index("Refuse a kernel command line without root=")
+    copie = noms.index("Keep the previous /boot/firmware/cmdline.txt before changing it")
+    ecriture = noms.index("Write /boot/firmware/cmdline.txt (cmdline_txt)")
+    assert garde + 1 == copie and copie + 1 == ecriture
+    tache = taches[copie]
+    assert tache["ansible.builtin.copy"] == {"content": "{{ cmdline_lu.content | b64decode }}",
+                                             "dest": "/boot/firmware/cmdline.txt.precedent"}
+    assert tache["when"] == "cmdline_txt | length > 0 and (cmdline_lu.content | b64decode) != cmdline_neuf ~ '\\n'"
+    assert taches[ecriture]["ansible.builtin.copy"]["content"] == "{{ cmdline_neuf }}\n"
+    assert "backup" not in taches[ecriture]["ansible.builtin.copy"]

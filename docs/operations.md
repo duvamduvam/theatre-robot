@@ -77,7 +77,12 @@ télécommande : SPI + overlay `ads7846` du toucher, jamais `pmax` ; une liste v
 `=` (`quiet`), une entrée de deux mots, un `cmdline.txt` du Pi sur plusieurs lignes ou une ligne sans
 `root=` valué sont **refusés**, rien n'est écrit. **Limite** : une option retirée de la liste, ou dont le
 connecteur change (`video=HDMI-A-1:` → `video=HDMI-A-2:`), **reste sur le Pi** ; l'ôter se fait à la
-main sur le Pi (le fichier reste sur une seule ligne), puis un redémarrage. L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
+main sur le Pi (le fichier reste sur une seule ligne), puis un redémarrage. **Copie de secours** : avant
+toute écriture qui change `cmdline.txt`, l'ancien est copié dans `/boot/firmware/cmdline.txt.precedent`
+(une seule copie, la précédente). **Pi qui ne démarre plus après un changement de `cmdline.txt`** :
+éteindre, sortir la carte SD, la lire sur n'importe quel PC (la partition de démarrage, FAT, s'appelle
+`bootfs`), supprimer `cmdline.txt` puis renommer `cmdline.txt.precedent` en `cmdline.txt`, remettre la
+carte ; corriger ensuite `cmdline_txt` dans `machine.yml` avant de redéployer. L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
 passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
 redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
 modifié (bloc posé ou retiré), comme la liste noire de `vc4`, n'agit qu'au redémarrage : le playbook

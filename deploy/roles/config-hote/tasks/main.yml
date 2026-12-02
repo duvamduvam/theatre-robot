@@ -161,9 +161,10 @@
 # valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer. L4d-1c c-0 (D40, spec L4 décision
 # 61) : le calcul est le filtre `calculer_cmdline` (deploy/filter_plugins/cmdline.py, testé sur les
 # neuf cas de la revue 4 §1) — option sans `=`, fichier de plusieurs lignes ou `root=` vide : refus,
-# rien d'écrit. Une option retirée de la liste reste sur le Pi (docs/operations.md). Pas de `backup`
-# (décision 61) : Ansible nomme sa copie `….AAAA-MM-JJ@HH:MM:SS~`, et `:` est interdit sur la partition
-# FAT de /boot/firmware — l'écriture échouerait à chaque changement (question ouverte, ticket D40).
+# rien d'écrit. Une option retirée de la liste reste sur le Pi (docs/operations.md). Copie de secours
+# (décision 61 amendée le 02/12) : `cmdline.txt.precedent`, nom FIXE sur la même partition, juste avant
+# une écriture qui change le fichier et seulement alors — `backup` d'Ansible met des `:` dans son nom,
+# interdits sur la FAT ; la FAT est la seule partition qu'un PC lit en sortant la carte SD.
 - name: Read /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes
   ansible.builtin.slurp:
@@ -182,6 +183,13 @@
     that: "cmdline_neuf is search('(^| )root=[^ ]')"
     fail_msg: "cmdline.txt calculé sans root= valué ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
   when: cmdline_txt | length > 0
+
+- name: Keep the previous /boot/firmware/cmdline.txt before changing it
+  become: yes
+  ansible.builtin.copy:
+    content: "{{ cmdline_lu.content | b64decode }}"
+    dest: /boot/firmware/cmdline.txt.precedent
+  when: cmdline_txt | length > 0 and (cmdline_lu.content | b64decode) != cmdline_neuf ~ '\n'
 
 - name: Write /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes
