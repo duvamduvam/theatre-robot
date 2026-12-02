@@ -1389,3 +1389,13 @@ relecture adverse.
     (NTP) ne fait plus un rebond. **À constater en E2** : le noyau n'émet un `SYN_REPORT` que si une
     valeur change (position ou pression) ; un doigt parfaitement immobile dès le premier échantillon
     n'en donnerait pas trois — le compte « 50 contacts pour 50 appuis » au journal le dira.
+71. **GO refusé pendant 1 s après son apparition** (décision de David du 02/12, sur recommandation) :
+    quand le bouton du pied passe de STOP à GO (arrêt vocal, STOP console, route off, venu d'ailleurs
+    que de ce doigt), un GO touché moins de `REBOND_MS` après l'image qui l'a montré la première fois
+    est refusé (« GO trop tôt »). Cas visé : le doigt qui visait STOP touche le GO apparu 50 ms plus
+    tôt. Au pire, retoucher GO une seconde plus tard. S'ajoute au rebond après STOP/désarmement
+    (décision du 29/11), ne le remplace pas.
+72. **STOP passe toujours, même écran en erreur** (décision de David du 02/12, amende la décision 69) :
+    écran pas `ok` (ou jamais rendu), un toucher dans la bande du pied envoie STOP ; tout autre toucher
+    reste ignoré. Raison : Didier qui se promène seul (sans manche armé) n'aurait sinon aucun arrêt
+    depuis l'écran ; le désarmement automatique ne couvre que les roues au manche.
