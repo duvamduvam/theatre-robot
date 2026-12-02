@@ -1324,3 +1324,22 @@ plus grave : il doit rougir un test **et** TC19).
 
 **Risque accepté** : une réplique envoyée à un robot éteint s'affiche comme envoyée et le fil
 avance. Le point rouge le dit ; rien d'autre.
+
+### 13.12 Décisions du 02/12 avant c-2 (chemin des roues)
+
+Prises le 02/12 au soir, après la revue 5, sur les recommandations ; elles valent pour c-2 et sa
+relecture adverse.
+
+67. **c-2 est lancé en entier**, rôle `conteneur` compris (T45) : l'image est reconstruite quand
+    l'empreinte de sa recette change (`conf/docker/Dockerfile`, `conf/packages-docker.txt`,
+    `conf/requirements.txt`, même définition que `machines/sim/fumee/images.py`), sur les trois
+    machines, jamais à chaque déploiement ; un écart d'empreinte rougit `ecart-pi.sh`.
+68. **D46 — un fader au centre laisse sa roue à 0.** La vitesse angulaire maximale du manche est
+    **dérivée** : ω_max = 2 · v_max / voie, avec la voie de `wheels.py` (0,58 m) comme seule source.
+    La clé `manche.angulaire_max` de `telecommande.yaml` est **supprimée** (amende la décision 17).
+    Test de bout en bout fader → Twist → PWM : un fader à fond et l'autre au centre → PWM 0 sur la
+    roue au centre.
+69. **D45 — un toucher est jugé sur la vue affichée** au moment du contact (la dernière image
+    rendue), jamais sur une vue recalculée ; écran en `erreur` ⇒ aucun toucher n'agit.
+70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;
+    l'appui n'agit qu'ensuite. L'anti-rebond de 60 ms (décision 53) reste.
