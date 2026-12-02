@@ -113,6 +113,17 @@ def test_use_sim_time_refuse_au_demarrage_hors_du_domaine_43(monkeypatch, domain
         assert module.TwistDeadmanNode().horloge is not None
 
 
+def test_main_refuse_use_sim_time_en_42_sort_en_code_2_sans_rien_publier(monkeypatch):
+    """T33 (relecture L5-1b) : main() sur le vrai robot avec use_sim_time -> sortie code 2, et le
+    refus tombe AVANT la création du moindre éditeur (ni cmd_vel, ni battement)."""
+    b = rclpy_factice.installer(monkeypatch, use_sim_time=True)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "42")
+    with pytest.raises(SystemExit) as sortie:
+        b.importer("didier_drive.twist_deadman_node").main(args=[])
+    assert sortie.value.code == 2
+    assert [n.publishers for n in b.noeuds] == [{}]
+
+
 def test_battement_contrat_qos_et_horloge_monotone(noeud):
     pub = noeud.publishers["roues/battement"]
     assert pub.type is rclpy_factice.Empty
