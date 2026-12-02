@@ -631,9 +631,10 @@ nulle part ailleurs. L'ordre compte : tout ce qui change le chemin roues (lignes
    sortent en code 2) : T33 — L5-1b, vaut à sa fusion. Le recul de l'heure, lui, reste en sens sûr,
    à ne pas contourner : un recul NTP verrouille le corps sûr et le réarmement reste refusé tant que
    l'heure n'a pas rattrapé.
-4. **Robot redéployé avec la chaîne roues fusionnée** (L5-1 + L5-1b), hors robot :
+4. [x] **Robot redéployé avec la chaîne roues fusionnée** (L5-1 + L5-1b), hors robot :
    `ansible-playbook -i hosts deploy-pios.yml -e target_group=robot`, `./ecart-pi.sh robot` vert,
-   `roues/battement` revu à 5 Hz ; consigné ici avec la date et le sha : D39 — après la fusion.
+   `roues/battement` revu à 5 Hz : D39 — fait le 02/12 sur `90e056a0` (scripts de PWM direct
+   effacés du Pi, battement 5,000 Hz, `twist_deadman` et `corps_sur` démarrés en domaine 42).
 5. **Pilotes matériels de la télécommande** (écran, toucher, faders) : le protocole caméra se joue
    aux faders : D43 — lot à nommer (L4d-1c proposé).
 6. **T22 et D34 tranchés** (armer sur un seul battement ; tout envoi suspendu au seul
