@@ -6,8 +6,9 @@ Waveshare RP2040-Zero (USB `2e8a:101f`, UID `E66138935F269628`), CircuitPython 8
 | Fichier | Rôle |
 |---|---|
 | `code.py` | trame `R;seq;gauche;droite;00;crc8` à 50 Hz, sans condition, faders en **brut** (-1000 … +1000 autour du milieu de l'ADC, le droit inversé) ; n'émet que port ouvert par un lecteur ; toute exception = silence pour de bon |
+| `echelle.py` | la conversion ADC → brut (et l'inversion du fader droit), PURE, jouée par les tests du dépôt (`test_firmware_faders.py`) |
 | `boot.py` | un seul port série, de **données**, sans console ni REPL ; clavier, souris, MIDI coupés (T26) ; `CIRCUITPY` gardé |
-| `poser.sh` | pose `boot.py`, `code.py` et `trames.py` (la copie unique du protocole, `packages/telecommande_core/telecommande_core/pilotes/trames.py`) ; refuse un Pico dont l'UID n'est pas celui des faders |
+| `poser.sh` | pose `boot.py`, `code.py`, `echelle.py` et `trames.py` (la copie unique du protocole, `packages/telecommande_core/telecommande_core/pilotes/trames.py`) ; refuse un Pico dont l'UID n'est pas celui des faders |
 | `ancien/` | l'ancien firmware (`<GGDD>` à 5 Hz, inverseur), copie, ne plus poser |
 
 Le centre et la zone morte ne vivent PAS ici : `manche.centre` et `manche.zone_morte` de

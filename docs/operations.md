@@ -209,10 +209,11 @@ Les consignes ci-dessous sont à lire à David **une par une, en gros**, mains s
 | 2 | **TOUCHE CHAQUE ONGLET CINQ FOIS** (Jeu, Ordres, Conduire, Réglages) | 20 lignes `-> onglet <le bon>`, aucune `hors zone` ni autre cible : **20 sur 20** |
 | 3 | **TOUCHE « RÉGLAGES » CINQUANTE FOIS**, franchement | 50 lignes `-> onglet reglages` : **50, ni 49 ni 51** (D47 et anti-rebond) |
 | 4 | **ARME, PUIS TOUCHE « LÂCHER »**, cinq fois | 5 lignes `-> armer … : accepté` puis 5 `-> lacher … : accepté` ; bandeau « manche désarmé : lâché » ; PC : cinq Twist nuls chaque fois |
-| 5 | **ARME, PUIS TOUCHE STOP**, cinq fois | 5 lignes `-> stop None (écran conduite …) : accepté` ; PC : cinq nuls puis `jeu/console` stop chaque fois. Un STOP ou un Lâcher tombé ailleurs = **à rapporter** |
+| 5 | **ARME, PUIS TOUCHE STOP FRANCHEMENT**, cinq fois | 5 lignes `-> stop None (écran conduite …) : accepté` ; PC : cinq nuls puis `jeu/console` stop chaque fois. Un STOP ou un Lâcher tombé ailleurs = **à rapporter** |
+| 5 bis | **ARME, PUIS FRAPPE STOP D'UN COUP SEC**, cinq fois | Décision 70 : un appui de moins de trois échantillons (≈ 30 ms) ne rend RIEN, c'est voulu ; l'essai le MESURE : compter les lignes `-> stop` sur ces cinq coups (et les désarmements vus du PC). Le nombre est le résultat, à rapporter tel quel ; un STOP sec perdu se rattrape par un appui franc ou en ramenant les faders |
 | 6 | **ARME, FADERS AU REPÈRE** | journal `manche (+0.000, +0.000)` ; écran « au centre : désarmé dans 10 s » ; PC : (0, 0) |
-| 7 | **BOUGE UN FADER À PEINE, DANS LA ZONE MORTE** | journal : position non nulle sous `zone_morte` (avant les 10 % du cœur) ; PC : toujours (0, 0) |
-| 8 | **POUSSE LES DEUX FADERS À FOND** (vitesse manuelle 60 %) | PC : linéaire **0,15**, angulaire **0** ; puis `cmd_vel` du Pi robot pareil |
+| 7 | **BOUGE UN FADER À PEINE, DANS LA ZONE MORTE** | le journal écrit la position APRÈS la zone morte du pilote : `manche (+0.000, +0.000)` tant que le fader reste dedans, c'est le succès ; PC : toujours (0, 0). La première valeur non nulle dit où la zone finit : la noter |
+| 8 | **POUSSE LES DEUX FADERS À FOND** (vitesse manuelle 60 %) | PC : linéaire **0,15**, angulaire **0** ; puis `cmd_vel` du Pi robot pareil. Linéaire **négatif**, ou une rotation au lieu d'une avance : **ARRÊT DE L'ESSAI**, signe faux (firmware `echelle.py`, sens du fader droit) — à corriger et reposer avant tout C1 |
 | 9 | **LE FADER GAUCHE SEUL, À FOND** | PC : linéaire **0,075**, angulaire **−0,259** (vers la droite ; D46 : la roue droite resterait à 0) |
 | 10 | **CROISE : GAUCHE EN AVANT, DROIT EN ARRIÈRE** | PC : linéaire **0**, angulaire **−0,517** (pivot à droite) |
 | 11 | **LÂCHE, DIX RETOURS AU CENTRE, PUIS ATTENDS** | l'écran dit « au centre » dix fois ; à 10 s, « manche désarmé : 10 s au centre » |

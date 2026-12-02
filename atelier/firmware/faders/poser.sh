@@ -3,7 +3,7 @@
 #
 #   ./poser.sh <point de montage de CIRCUITPY>      ex. ./poser.sh /media/$USER/CIRCUITPY
 #
-# Copie boot.py, code.py et trames.py (LA copie du protocole : packages/telecommande_core/
+# Copie boot.py, code.py, echelle.py et trames.py (LA copie du protocole : packages/telecommande_core/
 # telecommande_core/pilotes/trames.py, jamais recopiée à la main). Refuse un Pico qui n'est pas celui
 # des faders (UID lu dans boot_out.txt, le même que la règle udev) : le gant est un autre Pico.
 # Retire buildinLed.py, que l'ancien firmware importait. Puis : débrancher, rebrancher (boot.py n'est
@@ -20,8 +20,9 @@ grep -q "UID:$UID_FADERS" "$CIBLE/boot_out.txt" || {
     exit 1
 }
 cp "$DEPOT/packages/telecommande_core/telecommande_core/pilotes/trames.py" "$CIBLE/trames.py"
+cp "$ICI/echelle.py" "$CIBLE/echelle.py"
 cp "$ICI/code.py" "$CIBLE/code.py"
 cp "$ICI/boot.py" "$CIBLE/boot.py"
 rm -f "$CIBLE/buildinLed.py"
 sync
-echo "posé sur $CIBLE : boot.py, code.py, trames.py — débrancher puis rebrancher le Pico."
+echo "posé sur $CIBLE : boot.py, code.py, echelle.py, trames.py — débrancher puis rebrancher le Pico."

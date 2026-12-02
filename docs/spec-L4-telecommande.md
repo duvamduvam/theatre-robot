@@ -1175,7 +1175,10 @@ de David sur les faders, l'agent lit.
   quand même (le bandeau la dit, le PC la lit sur `audio`).
   **Précisé en c-2 (T46, D46, D47)** : déroulé et compte au journal du nœud dans `operations.md`
   § « Essai E2 » — 20 appuis sur les onglets, 50 appuis comptés, STOP et « Lâcher » touchés
-  armé (cinq chacun), faders au centre, dans la zone morte, un seul, croisés ; valeurs
+  armé (cinq chacun, plus cinq STOP frappés sec : un appui de moins de trois échantillons ne
+  rend rien, décision 70, l'essai le mesure), faders au centre, dans la zone morte (le journal
+  écrit la valeur après elle : 0), un seul, croisés ; un signe faux sur « les deux à fond »
+  arrête l'essai ; valeurs
   attendues à 60 % : deux à fond 0,15 m/s et 0 rad/s, le gauche seul 0,075 et −0,259, croisés 0
   et −0,517.
 - **E3, dix minutes**, même banc. Armé, faders poussés : couper le réseau de la télécommande

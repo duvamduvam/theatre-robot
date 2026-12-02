@@ -3,8 +3,9 @@
 #
 # Émet `R;seq;gauche;droite;00;crc8` à 50 Hz, SANS CONDITION (l'inverseur n'est plus lu : armer se fait
 # à l'écran), chaque fader en BRUT : -1000 … +1000 autour du milieu de l'ADC, le droit inversé comme
-# l'ancien firmware (ancien/code.py:40). Ni centre ni zone morte ici : le pilote hôte les applique
-# depuis telecommande.yaml (décision 54, T4), réglables sans reposer le firmware.
+# l'ancien firmware (ancien/code.py:40) — la conversion est dans echelle.py, pure, testée sur l'hôte.
+# Ni centre ni zone morte ici : le pilote hôte les applique depuis telecommande.yaml (décision 54, T4),
+# réglables sans reposer le firmware.
 #
 # N'émet que si un lecteur tient le port ouvert (DTR levé : pyserial le lève à l'ouverture) : sans
 # lecteur, rien ne s'entasse dans le tampon USB, aucune vieille position n'attend le prochain lecteur.
@@ -18,16 +19,10 @@ import supervisor
 import usb_cdc
 from analogio import AnalogIn
 
+from echelle import faders
 from trames import encode_frame
 
 PERIODE_NS = 20000000          # 50 Hz
-MILIEU = 32768                 # milieu de l'échelle 0 … 65535 d'AnalogIn
-AXE = 1000
-
-
-def brut(valeur):
-    """0 … 65535 -> -1000 … +1000 (999 en butée haute : encode_frame borne de toute façon)."""
-    return (valeur - MILIEU) * AXE // MILIEU
 
 
 def emettre():
@@ -39,7 +34,8 @@ def emettre():
     prochain = time.monotonic_ns()
     while True:
         if port.connected:
-            port.write(encode_frame(seq, brut(gauche.value), brut(65535 - droite.value), 0).encode())
+            g, d = faders(gauche.value, droite.value)
+            port.write(encode_frame(seq, g, d, 0).encode())
             seq = (seq + 1) % 256
         prochain += PERIODE_NS
         attente = prochain - time.monotonic_ns()
