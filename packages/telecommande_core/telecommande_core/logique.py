@@ -45,7 +45,10 @@ rotation maximale est DÉRIVÉE du plafond linéaire et de la voie (D46, décisi
 fader commande sa roue, un fader au centre la laisse à 0.
 Anti-rebond (relecture adverse de L4b) : la zone « Lâcher » tombait sur « Armer », et le pied passe
 de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarmement, armer et GO sont
-refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
+refusés (dit à l'écran). Décision 71 : un GO touché moins de REBOND_MS après la première image qui
+montre un bouton GO là où il n'était pas (pied passé à GO, quelle qu'en soit la cause, ou tuile « lance
+la séance ») est refusé aussi : le doigt visait ce qui était là avant. Une position illisible du manche
+ne compte pas : il devient muet.
 L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
 Journal (T46, essai E2 de L4d-1c c-2) : chaque contact (pixel, zone visée, écran affiché, résultat) et
@@ -101,6 +104,7 @@ SEANCE_PAS_LANCEE = ("seance_non_lancee", "refusé : séance pas lancée")
 STOP_ACTIF = ("stop_actif", "refusé : STOP, GO d'abord")
 MANCHE_MUET = ("manche_muet", "refusé : manche muet")
 REBOND = ("rebond", "refusé : arrêté à l'instant, retouche dans 1 s")
+GO_TROP_TOT = ("go_trop_tot", "refusé : GO trop tôt, retouche dans 1 s")
 PAS_AU_CENTRE = {"boitier": ("manche_pas_au_centre", "refusé : manche pas au centre"),
                  "faders": ("manche_pas_au_centre", "refusé : faders pas au centre")}
 
@@ -160,6 +164,8 @@ class Telecommande:
         self._rendu_t = None                             # t_ms du dernier rendu
         self._affichee = None                            # la vue du dernier rendu : ce que le doigt vise
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
+        self._go_vus = set()                             # les boutons GO (rectangles) du dernier rendu
+        self._go_ms = None                               # t_ms du rendu où un bouton GO est apparu
 
     # --- ce que dit le robot ------------------------------------------------------------
     def _liaison(self, t_ms):
@@ -289,8 +295,15 @@ class Telecommande:
         if self._du("rendu", t_ms, self.rendu_ms):
             self._affichee = self.vue(t_ms)
             self.pilotes.ecran.afficher(self._affichee)
-            if self.pilotes.ecran.sante() == "ok" and self.pilotes.toucher.sante() == "ok":
+            ok = self.pilotes.ecran.sante() == "ok"
+            if ok and self.pilotes.toucher.sante() == "ok":
                 self._rendu_t = t_ms        # décision 48 : sans toucher, ni « Lâcher » ni STOP
+            # Décision 71 : un GO qui n'était pas sur l'image précédente (ou un écran qui revient) date
+            # son apparition de CE rendu. Écran pas `ok` : aucun GO n'est vu.
+            go = {z[:4] for z in ecran.zones(self._affichee) if z[4] == "go"} if ok else set()
+            if go - self._go_vus:
+                self._go_ms = t_ms
+            self._go_vus = go
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""
@@ -330,8 +343,14 @@ class Telecommande:
     def _toucher(self, x, y, t_ms):
         """D45 (décision 69) : la zone est cherchée dans la vue AFFICHÉE (le dernier rendu, jusqu'à
         rendu_ms plus tôt), pas recalculée : un pied passé de STOP à GO entre l'image et le doigt
-        envoie le STOP que le doigt visait. Écran pas `ok` : rien n'est montré, aucun toucher n'agit."""
+        envoie le STOP que le doigt visait. Écran pas `ok` (ou jamais rendu) : rien n'est montré, seul
+        un contact dans la bande du pied agit, et c'est STOP (décision 72, amende la 69)."""
         if self._affichee is None or self.pilotes.ecran.sante() != "ok":
+            if ecran.dans_le_pied(x, y):
+                refus = self.action("stop", "ecran", None, t_ms)
+                return self.journal(f"contact ({x}, {y}) -> stop au pied, écran {self.pilotes.ecran.sante()} "
+                                    f"({'aucun rendu' if self._affichee is None else 'rien de montré'}) : "
+                                    f"{refus or 'accepté'}")
             return self.journal(f"contact ({x}, {y}) ignoré : écran {self.pilotes.ecran.sante()}, "
                                 f"{'aucun rendu' if self._affichee is None else 'rien de montré'}")
         zone = ecran.zone_touchee(self._affichee, x, y)
@@ -368,7 +387,10 @@ class Telecommande:
         return self._dire("STOP envoyé", t_ms)
 
     def _a_go(self, origine, arg, t_ms):
-        refus = REBOND if self._rebond(t_ms) else self._refus_jeu(t_ms)
+        """Décision 71 : un GO touché à l'écran l'est au moins REBOND_MS après son apparition (le gant
+        ne vise rien à l'écran, il n'est pas concerné)."""
+        trop_tot = origine == "ecran" and self._go_ms is not None and t_ms - self._go_ms < REBOND_MS
+        refus = REBOND if self._rebond(t_ms) else GO_TROP_TOT if trop_tot else self._refus_jeu(t_ms)
         if refus:
             return self._refuser(*refus, t_ms)
         attente = self._seance == seance.ATTENTE

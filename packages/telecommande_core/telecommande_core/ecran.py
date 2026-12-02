@@ -151,6 +151,11 @@ def zones(vue):
     return z
 
 
+def dans_le_pied(x, y):
+    """La bande du pied, toute sa largeur : écran pas `ok`, un contact ici envoie STOP (décision 72)."""
+    return 0 <= x < LARGEUR and CORPS_Y1 <= y < HAUTEUR
+
+
 def zone_touchee(vue, x, y):
     """(action, arg) de la zone sous (x, y), ou None."""
     for x0, y0, x1, y1, action, arg in zones(vue):

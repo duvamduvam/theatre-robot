@@ -55,7 +55,8 @@ Logique pure `telecommande_core/logique.py` (`Telecommande`), horloge en argumen
 UNE porte d'entrée `action(nom, origine, arg, t_ms)` (`ecran` ou `gant`), un toucher étant traduit par
 la table des zones de l'écran **affiché** — la vue du dernier rendu, jamais recalculée à l'instant du
 contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le doigt envoie le STOP visé) ;
-écran pas `ok` ou jamais rendu : aucun toucher n'agit (`ecran.py` dessine sans aucune règle).
+écran pas `ok` ou jamais rendu : seul un contact dans la bande du pied agit, et c'est STOP (décision 72,
+`ecran.dans_le_pied`, toute la largeur) ; aucun autre toucher n'agit (`ecran.py` dessine sans aucune règle).
 
 1. **Liaison et jeu** (L4d-1a, spec L4 décision 27). La **liaison** se lit sur `roues/battement` (publié à
    5 Hz par le deadman du robot) : `ok` = reçu depuis 1,0 s au plus (`LIAISON_PERIMEE_MS`) ; `perdue` = déjà
@@ -123,7 +124,9 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    profondeur 10 : au retour d'un lien, jusqu'à dix Twist en attente partent d'un coup (après un
    désarmement, les cinq derniers sont les zéros). **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
    STOP ou un désarmement, armer et GO sont refusés (« arrêté à l'instant ») — un second contact sur
-   Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO ; le bouton Armer est dans la colonne
+   Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO. Un GO touché à l'écran moins de 1 s après
+   l'image où il est apparu (pied passé à GO pour n'importe quelle cause, tuile « lance la séance ») est
+   refusé aussi (« GO trop tôt », décision 71) ; le GO du gant n'est pas concerné. Le bouton Armer est dans la colonne
    de gauche, jamais sous Lâcher. Armer ne se fait que depuis l'écran. Une position illisible du manche
    (None, booléen, texte) ne compte pas : il devient muet. Toutes ces durées se mesurent à l'horloge
    MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.

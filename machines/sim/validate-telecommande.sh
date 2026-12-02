@@ -59,7 +59,8 @@
 # Didier dérive le temps du gel. Sur le robot, le deadman LOCAL de wheels_node coupe (protocole caméra
 # C4). L'épreuve ne juge pas la position pendant le gel ; le gel est TOUJOURS levé (finally).
 # Entre deux essais, l'épreuve attend la fin de l'anti-rebond (1 s après un STOP ou un désarmement,
-# logique.REBOND_MS) : armer et GO y sont refusés.
+# logique.REBOND_MS) : armer et GO y sont refusés ; et GO, 1 s après l'image où il est apparu
+# (décision 71 : TC16 attend depuis l'arrivée du verrou de TC13, rendu suivant compris).
 # rclpy seulement (jamais la CLI ros2, qui perd des messages sur ce PC). Ligne finale :
 # « === TELECOMMANDE : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux. Refus hors domaine 43.
 source /opt/ros/${ROS_DISTRO}/setup.sh
@@ -200,8 +201,10 @@ def apres_le_zero(topic, t0):
     tz = premier_zero(topic, t0)
     return [] if tz is None else [(v, w) for t, v, w in twists_depuis(topic, tz)]
 dernier_arret = [0.0]                  # horloge du dernier STOP ou désarmement (l'anti-rebond)
+dernier_go = [0.0]                     # horloge où le pied a pu passer à GO (décision 71)
 def apres_rebond():
-    time.sleep(max(0.0, dernier_arret[0] + REBOND_S - time.monotonic()))
+    time.sleep(max(0.0, dernier_arret[0] + REBOND_S - time.monotonic(),
+                   dernier_go[0] + RENDU_S + REBOND_S - time.monotonic()))
 def armer():
     """Manche au centre, tenu ; après l'anti-rebond, toucher ARMER ; vrai si le témoin passe à vrai en ≤ 2 s."""
     centrer()
@@ -392,6 +395,7 @@ time.sleep(RENDU_S)
 t0 = toucher(PIED)
 dernier_arret[0] = t0
 posee = attendre(lambda: dernier("corps/etat").get("cause") == corps_etat.DAVID_STOP_CONSOLE, 3.0)
+dernier_go[0] = time.monotonic()                 # le verrou est là : le pied passe à GO au rendu suivant
 verdict(posee and commandes(t0) == ["stop"] and [v for _x, v, _d in depuis("animation", t0)][:1] == [False],
         "TC13 STOP : jeu/console %s, animation %s, cause %s"
         % (commandes(t0), [v for _x, v, _d in depuis("animation", t0)], dernier("corps/etat").get("cause")))

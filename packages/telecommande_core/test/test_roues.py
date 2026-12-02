@@ -619,6 +619,21 @@ def test_apres_stop_go_est_refuse_999_ms_et_permis_a_1000():
     assert ("jeu/console", {"cmd": "go"}, 0) in sorties
 
 
+def test_ecran_en_erreur_le_pied_desarme_le_manche_puis_stop():
+    """Décision 72 : écran en `erreur`, manche armé ; un contact ailleurs ne fait rien (le Twist nul
+    continue) ; un contact dans la bande du pied suit le chemin du STOP : désarmement d'abord (décision 12)."""
+    tc, sorties, pilotes = arme()
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(165, 120)
+    tic(tc, pilotes, 1050)
+    assert tc._arme is True and roues(sorties) == [ZERO]
+    sorties.clear()
+    pilotes.toucher.injecter(10, 300)
+    tic(tc, pilotes, 1100)
+    assert tc._arme is False
+    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE]
+
+
 def test_go_n_est_pas_retenu_sans_stop_ni_desarmement():
     tc, sorties, _ = faire()
     assert tc.action("go", "ecran", None, 1001) == ""

@@ -703,23 +703,116 @@ def test_d45_un_verrou_arrive_le_stop_vise_50_ms_apres_part_en_stop():
     assert tc._affichee["pied"]["bouton"] == "go"
 
 
-def test_d45_ecran_en_erreur_aucun_toucher_n_agit():
-    """Écran en `erreur`, toucher `ok`, séance en attente : un contact au pied ne lance rien (avant c-2 :
-    `rehearsal/cmd` start puis go sur un écran qui ne montrait rien), ni aucun autre contact."""
+def test_d45_ecran_en_erreur_seul_le_pied_agit_et_c_est_stop():
+    """Écran en `erreur`, toucher `ok`, séance en attente (le pied AFFICHÉ dit GO) : un contact au pied
+    envoie STOP, jamais GO (avant c-2 : `rehearsal/cmd` start puis go ; décision 69 : rien ; décision 72 :
+    STOP) ; les autres contacts ne font rien."""
     tc, sorties, pilotes = faire(seance="attente")
     tc.tic(1000)
+    assert tc._affichee["pied"]["bouton"] == "go"
     pilotes.ecran.sante = lambda: "erreur"
-    for xy in (PIED, (300, 140), (100, 15), (400, 80)):        # pied, GO de l'écran Prêt, onglet, Envoyer
+    for xy in ((300, 140), (100, 15), (400, 80)):              # GO de l'écran Prêt, onglet, Envoyer
         pilotes.toucher.injecter(*xy)
     tc.tic(1050)
     assert sorties == [] and tc.onglet == "jeu"
-
-
-def test_d45_avant_le_premier_rendu_aucun_toucher_n_agit():
-    tc, sorties, pilotes = faire()
     pilotes.toucher.injecter(*PIED)
+    tc.tic(1100)
+    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+
+
+@pytest.mark.parametrize("xy", [(0, 262), (479, 319), (10, 300)])
+def test_d45_ecran_en_erreur_toute_la_bande_du_pied_envoie_stop(xy):
+    """Décision 72 : la bande du pied (y 262 à 319), toute sa largeur, pas seulement le bouton."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(*xy)
+    tc.tic(1050)
+    assert _consoles(sorties) == ["stop"]
+
+
+def test_d45_ecran_en_erreur_juste_au_dessus_du_pied_rien():
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(418, 261)
+    tc.tic(1050)
+    assert sorties == []
+
+
+def test_d45_avant_le_premier_rendu_seul_le_pied_agit_et_c_est_stop():
+    tc, sorties, pilotes = faire()
+    pilotes.toucher.injecter(400, 80)                           # Envoyer : rien n'est encore montré
     tc.tic(0)                                                   # le toucher est lu AVANT le premier rendu
     assert sorties == []
+    tc2, sorties2, pilotes2 = faire()
+    pilotes2.toucher.injecter(*PIED)
+    tc2.tic(0)
+    assert sorties2 == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+
+
+# ---------------------------------------------------------------- D45 : GO refusé 1 s après son apparition (décision 71)
+def test_d45_go_apparu_au_pied_refuse_a_50_ms_accepte_a_1000():
+    """Verrou vocal à 1100 ; le rendu de 1200 montre GO au pied pour la première fois. Le doigt qui
+    visait STOP touche à 1250 : GO trop tôt, rien ne part ; à 2199 encore refusé ; à 2200 GO part.
+    Les rendus de 1400 à 2000 montrent GO encore : ils ne repoussent pas l'échéance."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    tc.corps(corps("david_stop_voix"), 1100)
+    tc.tic(1200)
+    assert tc._affichee["pied"]["bouton"] == "go"
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(1250)
+    assert sorties == [] and tc.vue(1250)["flash"] == "refusé : GO trop tôt, retouche dans 1 s"
+    for t in range(1300, 2200, 50):
+        tc.tic(t)
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2199)
+    assert sorties == []
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2200)
+    assert _consoles(sorties) == ["go"]
+
+
+def test_d45_tuile_lance_la_seance_apparue_refusee_1_s():
+    """La tuile « lance la séance » (écran Prêt) envoie le même `jeu/console` go : même règle. Premier
+    rendu à 1000 (tuile et pied GO apparaissent) : refusée à 1050 et 1999, acceptée à 2000."""
+    tc, sorties, pilotes = faire(seance="attente")
+    tc.tic(1000)
+    assert tc._affichee["ecran"] == "pret"
+    for t in (1050, 1999):
+        pilotes.toucher.injecter(300, 140)
+        tc.tic(t)
+    assert sorties == []
+    pilotes.toucher.injecter(300, 140)
+    tc.tic(2000)
+    assert sorties == [("rehearsal/cmd", "start", 0), ("jeu/console", {"cmd": "go"}, 0)]
+
+
+def test_d45_go_du_gant_n_attend_pas_l_apparition():
+    """Le gant ne vise rien à l'écran : la décision 71 ne le retient pas."""
+    tc, sorties, _ = faire(seance="attente")
+    tc.tic(1000)
+    assert tc.action("go", "gant", None, 1050) == ""
+    assert ("jeu/console", {"cmd": "go"}, 0) in sorties
+
+
+def test_d45_go_reapparu_quand_l_ecran_revient():
+    """Écran en erreur pendant que GO apparaît : son apparition date du premier rendu où l'écran est
+    `ok` (1400), pas de 1200 où rien n'était montré."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    tc.corps(corps("david_stop_voix"), 1100)
+    pilotes.ecran.sante = lambda: "erreur"
+    tc.tic(1200)
+    pilotes.ecran.sante = lambda: "ok"
+    tc.tic(1400)
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2300)
+    assert sorties == []
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2400)
+    assert _consoles(sorties) == ["go"]
 
 
 # ---------------------------------------------------------------- D37 : le pied juge comme la page scène (décision 65)
@@ -788,13 +881,16 @@ def test_t46_chaque_contact_est_journalise_pixel_zone_ecran_resultat():
 
 def test_t46_un_contact_ignore_est_journalise():
     tc, _, pilotes, lignes = _journal()
-    pilotes.toucher.injecter(418, 290)
+    pilotes.toucher.injecter(400, 80)
     tc.tic(0)
     pilotes.ecran.sante = lambda: "erreur"
-    pilotes.toucher.injecter(418, 290)
+    pilotes.toucher.injecter(400, 80)
     tc.tic(10)
-    assert lignes == ["contact (418, 290) ignoré : écran ok, aucun rendu",
-                      "contact (418, 290) ignoré : écran erreur, rien de montré"]
+    pilotes.toucher.injecter(418, 290)
+    tc.tic(20)
+    assert lignes == ["contact (400, 80) ignoré : écran ok, aucun rendu",
+                      "contact (400, 80) ignoré : écran erreur, rien de montré",
+                      "contact (418, 290) -> stop au pied, écran erreur (rien de montré) : accepté"]
 
 
 def test_t46_le_refus_d_un_contact_est_journalise():

@@ -1395,7 +1395,24 @@ relecture adverse.
     est refusé (« GO trop tôt »). Cas visé : le doigt qui visait STOP touche le GO apparu 50 ms plus
     tôt. Au pire, retoucher GO une seconde plus tard. S'ajoute au rebond après STOP/désarmement
     (décision du 29/11), ne le remplace pas.
+    **Écrit en c-2** : à chaque rendu, `logique.py` relève les rectangles des zones GO de l'image
+    (écran `ok` seulement, sinon aucune) ; un GO qui n'était pas sur l'image précédente date son
+    apparition de ce rendu (horloge monotone) ; un écran qui revient d'erreur fait donc apparaître son
+    GO. La tuile « lance la séance » de l'écran Prêt envoie le même `jeu/console` go et suit la même
+    règle : elle apparaît à l'endroit des boutons Envoyer/Coupe de l'écran Jeu (séance terminée sous le
+    doigt), même risque. Le GO du gant n'est pas retenu (il ne vise rien à l'écran). Refus
+    `go_trop_tot`, « refusé : GO trop tôt, retouche dans 1 s ». Conséquence : un GO touché moins de 1 s
+    après le premier rendu, ou après être passé sur l'onglet Jeu, est refusé. Tests : verrou vocal à
+    1 100, GO montré au rendu de 1 200, touché à 1 250 et 2 199 refusé, à 2 200 accepté ; tuile Prêt ;
+    gant ; écran revenu. L'épreuve `telecommande` attend, avant TC16, 1 s après le verrou de TC13
+    (rendu suivant compris).
 72. **STOP passe toujours, même écran en erreur** (décision de David du 02/12, amende la décision 69) :
     écran pas `ok` (ou jamais rendu), un toucher dans la bande du pied envoie STOP ; tout autre toucher
     reste ignoré. Raison : Didier qui se promène seul (sans manche armé) n'aurait sinon aucun arrêt
     depuis l'écran ; le désarmement automatique ne couvre que les roues au manche.
+    **Écrit en c-2** : la bande du pied est `ecran.dans_le_pied` (toute la largeur, y de 262 à 319,
+    `CORPS_Y1` à `HAUTEUR`), pas seulement le bouton : rien n'est montré, le doigt n'a pas de cible
+    plus précise. Le contact passe par `action("stop")`, le chemin du STOP normal (désarmement du
+    manche d'abord, décision 12, puis le rebond). Tests : écran `erreur` et pied → `animation` false,
+    `jeu/console` stop ; manche armé → cinq Twist nuls d'abord ; toucher ailleurs (y = 261 compris) →
+    rien ; jamais rendu et pied → STOP.
