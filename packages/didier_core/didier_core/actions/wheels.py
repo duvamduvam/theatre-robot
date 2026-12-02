@@ -83,12 +83,17 @@ class Wheels:
         self.dir_left = pca9685.channels[self.config[WHEEL_LEFT_DIR]]
         self.dir_right = pca9685.channels[self.config[WHEEL_RIGHT_DIR]]
 
+    def duty(self, pct, max_pwm):
+        """Pourcent de consigne -> rapport cyclique. Une roue commandée à 0 reçoit 0, pas MIN_PWM
+        (L5-1b, T31 : 7,6 % de PWM sur la roue censée rester à l'arrêt pendant que l'autre tourne)."""
+        return 0 if pct == 0 else Misc.mapping(abs(pct), 0, 100, self.MIN_PWM, max_pwm)
+
     def update_cmd(self, left_wheel, right_wheel):
         self.left = left_wheel
         self.right = right_wheel
 
-        self.left_pwm.duty_cycle = Misc.mapping(abs(left_wheel), 0, 100, self.MIN_PWM, self.max_pwm_l)
-        self.right_pwm.duty_cycle = Misc.mapping(abs(right_wheel), 0, 100, self.MIN_PWM, self.max_pwm_r)
+        self.left_pwm.duty_cycle = self.duty(left_wheel, self.max_pwm_l)
+        self.right_pwm.duty_cycle = self.duty(right_wheel, self.max_pwm_r)
 
         self.set_direction(left_wheel, self.dir_left)
         self.set_direction(right_wheel, self.dir_right)
@@ -112,9 +117,9 @@ class Wheels:
         left_pct = int(left * 100)
         right_pct = int(right * 100)
 
-        # Twist nul -> coupure franche : update_cmd(0, 0) remonterait le PWM à
-        # MIN_PWM (les roues avanceraient au ralenti), il faut donc passer par stop().
-        # Mais UNE seule fois : au repos, le twist_deadman amont inonde /cmd_vel de
+        # Twist nul -> coupure franche par stop() (une roue à 0 reçoit 0 depuis L5-1b,
+        # mais stop() seul écrit « wheels stopped », que lit le protocole caméra).
+        # Et UNE seule fois : au repos, le twist_deadman amont inonde /cmd_vel de
         # zéros à 20 Hz — marteler stop() noierait robot.log (constaté au protocole
         # caméra du 2026-07-04 : une ligne "wheels stopped" toutes les 50 ms).
         if left_pct == 0 and right_pct == 0:

@@ -25,7 +25,8 @@ Ce que fait le nœud de tout appareil, écrit UNE fois :
 
 Composition, pas héritage : `NoeudAppareil` TIENT un nœud rclpy (`self.ros`), l'appareil n'en
 dérive pas (pas de classe mère riche, spec L3 décision 1). Le nœud mince de l'appareil ne fait
-que brancher : `abonner(topic, rappel)` puis `tourner()` ; aucune règle.
+que brancher : `abonner(topic, rappel)` (ou `abonner_sim` pour une entrée d'essai) puis
+`tourner()` ; aucune règle.
 
 Les parties pures (Battement, niveau_diagnostic, lire_sha) n'importent rien de ROS : rclpy, les
 messages et theatre_contrats.qos sont importés À L'APPEL (le module s'importe sur le PC).
@@ -182,6 +183,13 @@ class NoeudAppareil:
             rappel(stringtime.decode_or_raw(msg.msg, topic), t)
             self.publier(t)
         self.ros.create_subscription(self._StringTime, topic, _sur_message, qos.volatile(10))
+
+    def abonner_sim(self, topic: str, rappel: Callable[[Any, int], None]) -> None:
+        """Entrée d'ESSAI (`<appareil>/sim/…`) : `abonner`, mais avec le pilote `sim` seulement (donc
+        en domaine 43, `pilotes.choisir`). Pilote matériel : aucun abonnement, un message du réseau
+        du spectacle ne joue pas un toucher (D42, revue 4 : « Armer » puis un Twist sur l'entrée 100)."""
+        if self.nom_pilote == _pilotes.SIM:
+            self.abonner(topic, rappel)
 
     def _sur_tic(self) -> None:
         t = self.horloge_ms()

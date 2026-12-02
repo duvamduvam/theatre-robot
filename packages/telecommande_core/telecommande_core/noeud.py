@@ -2,6 +2,9 @@
 (verifier_appareil rougit sur tout `if` ici). La plomberie est dans theatre_gabarit.noeud (état,
 diagnostics, pilote, arrêt propre) et ros.py (les topics du robot).
 
+Les trois entrées d'essai `telecommande/sim/*` passent par `abonner_sim` : avec le pilote matériel
+(domaine 42, le Pi), elles n'existent pas (D42, L5-1b).
+
 Réglages illisibles : sortie code 2 (configuration refusée) — theatre_gabarit.noeud lit la
 configuration (`reglages.charger`) AVANT le pilote, et la fabrique la reçoit."""
 from theatre_gabarit.noeud import NoeudAppareil, maintenant_ms
@@ -15,9 +18,9 @@ def main():
                         {"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)
     regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros))
     app.demarrer(regles.etat, regles.repos, regles.tic)
-    app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)
-    app.abonner(contrat.SIM_MANCHE, regles.manche_sim)
-    app.abonner(contrat.SIM_FIGER, regles.figer_sim)
+    app.abonner_sim(contrat.SIM_TOUCHER, regles.toucher_sim)
+    app.abonner_sim(contrat.SIM_MANCHE, regles.manche_sim)
+    app.abonner_sim(contrat.SIM_FIGER, regles.figer_sim)
     ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance,
                        contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue,
                        contrat.JEU_INTENTION: regles.intention}, maintenant_ms)

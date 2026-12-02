@@ -237,6 +237,9 @@ class ExternalShutdownException(Exception):
 
 def installer(monkeypatch, use_sim_time=False) -> Banc:
     banc = Banc(monkeypatch, use_sim_time)
+    # Le domaine qui va avec : 43 = sim, 42 = vrai robot (CLAUDE.md) ; use_sim_time hors 43 est
+    # refusé au démarrage (T33). Un test qui veut un autre domaine le pose après.
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43" if use_sim_time else "42")
     clock_type = types.SimpleNamespace(STEADY_TIME=STEADY_TIME, ROS_TIME=ROS_TIME, SYSTEM_TIME=SYSTEM_TIME)
     politiques = {
         "ReliabilityPolicy": types.SimpleNamespace(BEST_EFFORT="BEST_EFFORT", RELIABLE="RELIABLE"),

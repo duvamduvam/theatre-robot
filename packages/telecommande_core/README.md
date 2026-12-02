@@ -31,7 +31,7 @@ que l'état et le diagnostic.
 | Topic | Type | Sens | QoS | Constante de `theatre_contrats` |
 |---|---|---|---|---|
 | `telecommande/etat` | `StringTime` | sortie | latché | `topics.TELECOMMANDE_ETAT` — enveloppe commune : deux témoins, `liaison` et `manche` |
-| `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels ; refusé hors domaine 43 |
+| `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels. Les trois `sim/*` n'existent qu'avec le pilote `sim` (refusé hors domaine 43) : avec le pilote matériel, aucun abonnement (`abonner_sim`, D42, L5-1b) |
 | `telecommande/sim/manche` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_MANCHE` — la position du manche d'essai en [-1, 1] : `{"x", "y"}` (boîtier) ou `{"gauche", "droite"}` (faders) ; s'en taire = manche muet |
 | `telecommande/sim/figer` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_FIGER` — `{"ms"}` (1 à 5 000) : le prochain rendu bloque, comme un framebuffer figé |
 | `cmd_vel_remote` | `geometry_msgs/Twist` | sortie, 20 Hz armé | `volatile(10)` | `topics.CMD_VEL_REMOTE` — l'entrée `remote` de `twist_mux` (priorité 100, délai 0,5 s, hors corps sûr ; gravé avec `didier_drive/config/twist_mux.yaml`) |

@@ -254,6 +254,30 @@ def test_tourner_ignore_les_signaux_avant_le_repos_meme_apres_une_exception(monk
     assert ordre == [(signal.SIGINT, signal.SIG_IGN), (signal.SIGTERM, signal.SIG_IGN), "repos", "détruit"]
 
 
+# --- entrées d'essai : avec le pilote sim seulement (D42, L5-1b) -----------------------------------
+def _abonnements(monkeypatch, pilote, domaine):
+    _faux_rclpy(monkeypatch, {"pilote": pilote, "config": "/c.yaml", "sha_fichier": "/absent"})
+    monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
+    qos = types.ModuleType("rclpy.qos")
+    qos.QoSProfile = lambda depth: ("qos", depth)
+    monkeypatch.setitem(sys.modules, "rclpy.qos", qos)
+    app = noeud.NoeudAppareil("telecommande", "telecommande", FABRIQUES, lambda chemin: {})
+    crees = []
+    app.ros.create_subscription = lambda type_, topic, rappel, profil: crees.append(topic)
+    app.abonner_sim("telecommande/sim/toucher", lambda valeur, t: None)
+    app.abonner("telecommande/ordre", lambda valeur, t: None)
+    return crees
+
+
+def test_pilote_materiel_aucune_entree_d_essai(monkeypatch):
+    """Sur le Pi (domaine 42, pilote matériel) : l'entrée d'essai n'existe pas, l'ordre ordinaire si."""
+    assert _abonnements(monkeypatch, "materiel", "42") == ["telecommande/ordre"]
+
+
+def test_pilote_sim_en_43_entree_d_essai(monkeypatch):
+    assert _abonnements(monkeypatch, "sim", "43") == ["telecommande/sim/toucher", "telecommande/ordre"]
+
+
 # --- horloges (relecture adverse de L4b) ----------------------------------------------------------
 def test_l_horloge_de_la_logique_est_monotone_et_l_enveloppe_murale(monkeypatch):
     """L'heure du PC recule d'une heure : l'horloge de la logique avance quand même ; seule

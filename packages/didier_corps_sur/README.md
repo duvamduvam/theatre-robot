@@ -37,6 +37,9 @@ tourner les roues ; la télécommande conduit comme avant (spec §14).
 Toute horloge est passée en argument (secondes, float), comme dans `TwistDeadman`. Laquelle (T18,
 L5-1) : `contrat.choisir_horloge` — la **monotone hors sim**, celle du nœud (temps simulé) avec
 `use_sim_time`, choisie une fois à la construction du nœud ; la minuterie 20 Hz tourne sur la même.
+`use_sim_time` vrai hors de `ROS_DOMAIN_ID=43` est refusé comme une configuration
+(`reglages.refuser_sim_hors_43`, T33, L5-1b) ; le terrain n'y entre pas (CS12 joue la configuration
+du robot en `use_sim_time`, domaine 43).
 Seul `CorpsSur.balayage(…, heure_s=…)` reçoit en plus l'heure du nœud : l'âge d'un balayage compare
 son `stamp` à cette heure-là. Hors sim, un recul de l'heure système fait reculer les `stamp` du lidar :
 refusés (`stamp_non_croissant`), ils laissent le capteur se périmer en 0,30 s monotones, donc VERROU

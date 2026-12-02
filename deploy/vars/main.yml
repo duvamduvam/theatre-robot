@@ -221,6 +221,14 @@ chemins_retires_l2:
   - src/vision/conf/docker/arm/Dockerfile-arm
   - src/vision/conf/docker/arm/Dockerfile-arm.dockerignore
 
+# L5-1b (02/12, T30) : scripts d'atelier qui posaient du PWM sur les canaux roues 0-3 du PCA9685,
+# hors mux, hors deadman, hors corps sûr ; supprimés du dépôt, mais le rsync n'efface rien : ils
+# restaient sur le Pi robot (vu le 02/12). Effacés s'ils sont présents (même tâche conditionnelle
+# que chemins_retires_robot) ; la liste ne se vide jamais (un Pi resté éteint rattrape).
+chemins_retires_l5:
+  - src/didier_core/test/sandbox/elec/test_16pwm_motor.py
+  - src/didier_core/test/sandbox/elec/16channel_relay.py
+
 # Déchets que l'ancien rsync a poussés dans ros2_ws/src/<projet>/ (relevé du 07/11) : venv de
 # test du PC (269 Mo robot, 342 Mo vision) et workspace colcon du banc x86 de la vision (50 Mo).
 # Exclus du rsync désormais (rôle synchronise) ; cette liste efface ce qui est déjà sur le Pi.

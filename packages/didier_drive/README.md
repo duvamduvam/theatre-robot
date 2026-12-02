@@ -16,7 +16,7 @@ Tous les noms sont relatifs : le launch pousse le namespace `/<ROBOT_NAME>/`.
 | `config/twist_mux.yaml` | entrées, priorités (100 / 50 / 20 / 10), délai 0,5 s, verrou `e_stop` (255) |
 | `launch/drive.launch.py` | twist_mux, corps sûr (sans relance), twist_deadman, wheels_bridge ; `use_sim_time` passé à chacun |
 | `didier_drive/twist_deadman_node.py` | le maillon de sécurité : republie `cmd_vel_mux` sur `cmd_vel` ; 400 ms sans consigne → un Twist nul à chaque tic de 50 ms ; publie `roues/battement` (5 Hz, monotone) |
-| `didier_drive/deadman.py` | `TwistDeadman` (pur) et `choisir_horloge` |
+| `didier_drive/deadman.py` | `TwistDeadman` (pur), `choisir_horloge` et `refuser_sim_hors_43` |
 | `didier_drive/wheels_bridge_node.py` | `wheels` des séquences (`anim` vrai, ou `"stop"`) → `cmd_vel_anim` |
 | `didier_drive/diff_drive.py`, `wheels_payload.py` | cinématique différentielle, formes `wheels` des séquences (purs) |
 
@@ -28,7 +28,8 @@ de l'heure système (NTP sur le Pi) ne suspend plus aucune garde.
 - `twist_deadman` : péremption de 400 ms et tic de 50 ms sur `choisir_horloge(use_sim_time, …)` —
   la monotone hors sim, l'horloge du nœud (temps simulé) en sim, comme avant L5-1. Le choix est fait
   une fois, à la construction, sur le paramètre `use_sim_time` (déclaré par rclpy pour chaque nœud,
-  passé par `drive.launch.py`).
+  passé par `drive.launch.py`). `use_sim_time` vrai hors de `ROS_DOMAIN_ID=43` est refusé au
+  démarrage (`refuser_sim_hors_43`, T33, L5-1b) : le nœud sort en code 2 sans rien publier.
 - `wheels_node` (paquet `didier_core`) : deadman local de 400 ms et minuteur de 100 ms toujours
   sur la monotone. Pas de cas sim : ces roues ne tournent qu'avec un PCA9685.
 - le corps sûr : même règle que `twist_deadman` (voir son README).

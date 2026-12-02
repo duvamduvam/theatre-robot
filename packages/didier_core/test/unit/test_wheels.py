@@ -110,6 +110,60 @@ def test_apply_twist_pivot(wheels):
     assert wheels.left_pwm.duty_cycle == wheels.right_pwm.duty_cycle > 0
 
 
+# T31 (L5-1b) : le PWM posé, GRAVÉ canal par canal du PCA9685 (câblage de robot_config :
+# 0 = direction gauche, 1 = PWM gauche, 2 = PWM droite, 3 = direction droite). PWM = pourcent
+# tronqué de la consigne roue, ramené sur [MIN_PWM 5 000, MAX_PWM 39 318] ; direction 65 530 =
+# en arrière. Une roue commandée à 0 reçoit 0, jamais MIN_PWM (décision L5-1b ; avant : 5 000,
+# soit 7,6 % de PWM sur la roue censée rester à l'arrêt, revue 4 §2). Doubler la vitesse, monter
+# MIN_PWM ou croiser gauche et droite fait rougir au moins une ligne.
+PWM_GRAVES = [
+    # (linear_x, angular_z) : (dir gauche, PWM gauche, PWM droite, dir droite)
+    ((0.5, 0.0), (0, 22159, 22159, 0)),                  # avant, 50 %
+    ((-0.5, 0.0), (65530, 22159, 22159, 65530)),         # arrière, 50 %
+    ((1.0, 0.0), (0, 39318, 39318, 0)),                  # plein avant : MAX_PWM
+    ((0.0, 1.0), (65530, 14609, 14609, 0)),              # pivot à gauche (REP 103), 28 %
+    ((0.4, 0.5), (0, 13579, 23531, 0)),                  # courbe à gauche : 25 % / 54 %
+    ((0.29, 1.0), (0, 0, 24561, 0)),                     # pivot sur la roue gauche, à 0 : PWM 0
+]
+
+
+@pytest.mark.parametrize("twist, attendu", PWM_GRAVES)
+def test_pwm_graves_par_canal(clock, twist, attendu):
+    pca = FakePCA()
+    Wheels(config, pca9685=pca).apply_twist(*twist)
+    assert tuple(pca.channels[c].duty_cycle for c in range(4)) == attendu
+    assert all(pca.channels[c].duty_cycle == 0 for c in range(4, 16))
+
+
+PIVOT_SUR_LA_GAUCHE = (0.29, 1.0)    # gauche à 0, droite seule : (0, 0, 24561, 0)
+
+
+def _canaux(pca):
+    return tuple(pca.channels[c].duty_cycle for c in range(4))
+
+
+def test_deadman_local_coupe_la_roue_qui_tourne_seule(clock):
+    """Relecture L5-1b : depuis la roue à 0 = PWM 0, une seule roue peut tourner ; le deadman local
+    doit la couper quand même (un `and` devenu `or` dans check_stop la laisserait tourner)."""
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    wheels.apply_twist(*PIVOT_SUR_LA_GAUCHE)
+    assert _canaux(pca) == (0, 0, 24561, 0)
+    clock["now"] = T0 + 401
+    wheels.process()
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
+def test_twist_nul_apres_un_pivot_sur_une_roue_coupe(clock):
+    """Relecture L5-1b : le Twist nul passe par stop() dès qu'UNE roue tourne encore."""
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    wheels.apply_twist(*PIVOT_SUR_LA_GAUCHE)
+    assert _canaux(pca) == (0, 0, 24561, 0)
+    wheels.apply_twist(0.0, 0.0)
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
 def test_apply_twist_zero_stops_pwm(wheels):
     wheels.apply_twist(0.5, 0.0)
     assert moving(wheels)

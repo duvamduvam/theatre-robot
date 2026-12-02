@@ -6,7 +6,7 @@ import yaml
 
 from conftest import CONFIG_YAML
 from didier_corps_sur.geometrie import Caisse, PoseLidar
-from didier_corps_sur.reglages import ReglagesError, charger_reglages, reglages_depuis
+from didier_corps_sur.reglages import ReglagesError, charger_reglages, refuser_sim_hors_43, reglages_depuis
 
 ATTENDU = {
     "terrain": "reel",
@@ -101,6 +101,15 @@ def test_terrain_sim_en_domaine_43_accepte():
 def test_terrain_reel_accepte_en_sim():
     # CS12 : la configuration du robot réel est jouée en sim.
     reglages_depuis(ATTENDU, "43")
+    refuser_sim_hors_43(True, "43")          # T33 : et en use_sim_time, en domaine 43
+
+
+@pytest.mark.parametrize("domaine", ["42", None, "", "44"])
+def test_use_sim_time_refuse_hors_du_domaine_43(domaine):
+    """T33 (L5-1b) : sur le vrai robot (42), sans /clock, le corps sûr ne compterait plus ses délais."""
+    with pytest.raises(ReglagesError, match="use_sim_time refusé hors ROS_DOMAIN_ID=43"):
+        refuser_sim_hors_43(True, domaine)
+    refuser_sim_hors_43(False, domaine)
 
 
 @pytest.mark.parametrize("chemin, valeur", [

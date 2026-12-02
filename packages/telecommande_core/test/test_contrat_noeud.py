@@ -149,11 +149,13 @@ def test_aucune_regle_dans_le_noeud():
 
 def test_trois_abonnements_de_sim_et_cinq_lectures_du_robot():
     appels = [ast.unparse(n) for n in ast.walk(ast.parse(_src(NOEUD)))
-              if isinstance(n, ast.Call) and ast.unparse(n.func) in ("app.abonner", "ros.lire")]
+              if isinstance(n, ast.Call) and ast.unparse(n.func) in ("app.abonner", "app.abonner_sim", "ros.lire")]
+    # D42 (L5-1b) : les trois entrées d'essai par `abonner_sim`, créées avec le pilote sim seulement
+    # (gravé dans theatre_gabarit/test/test_bibliotheque.py) ; aucun `app.abonner` ordinaire.
     assert appels == [
-        "app.abonner(contrat.SIM_TOUCHER, regles.toucher_sim)",
-        "app.abonner(contrat.SIM_MANCHE, regles.manche_sim)",
-        "app.abonner(contrat.SIM_FIGER, regles.figer_sim)",
+        "app.abonner_sim(contrat.SIM_TOUCHER, regles.toucher_sim)",
+        "app.abonner_sim(contrat.SIM_MANCHE, regles.manche_sim)",
+        "app.abonner_sim(contrat.SIM_FIGER, regles.figer_sim)",
         "ros.lire(app.ros, {contrat.CORPS_ETAT: regles.corps, contrat.REHEARSAL_STATE: regles.seance, "
         "contrat.SCENE_OBJETS: regles.objets, contrat.CATALOGUE: regles.catalogue, "
         "contrat.JEU_INTENTION: regles.intention}, maintenant_ms)"]
