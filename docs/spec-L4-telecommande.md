@@ -1365,3 +1365,12 @@ relecture adverse.
     écran `erreur`, toucher avant le premier rendu ; mutants « vue recalculée » et « écran non lu ».
 70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;
     l'appui n'agit qu'ensuite. L'anti-rebond de 60 ms (décision 53) reste.
+    **Écrit en c-2** (`toucher_evdev.contacts`, amende les valeurs gravées de la décision 53 : un
+    contact demande désormais trois `SYN_REPORT`) : proches = 100 bruts au plus par axe (≈ 13 px en x,
+    ≈ 10 px en y, sous le plus petit onglet) ; un appui relâché avant d'être stable ne rend rien ; un
+    seul contact par appui. Gravé : le contact aberrant de E1 (1991, 676), suivi de trois justes, rend
+    la croix (460, 20) à 1 px près (au premier échantillon : (232, 21), « Conduire ») ; deux aberrants
+    puis un juste : rien. Mineur de la revue 5 corrigé au passage : une heure du noyau qui recule
+    (NTP) ne fait plus un rebond. **À constater en E2** : le noyau n'émet un `SYN_REPORT` que si une
+    valeur change (position ou pression) ; un doigt parfaitement immobile dès le premier échantillon
+    n'en donnerait pas trois — le compte « 50 contacts pour 50 appuis » au journal le dira.

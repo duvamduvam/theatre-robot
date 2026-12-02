@@ -122,8 +122,14 @@ def test_doigt_pose_les_abs_et_syn_qui_suivent_ne_rendent_rien_puis_un_second_ap
     assert glisse == []
     releve, etat = contacts([(1, 330, 0, 0.2), (0, 0, 0, 0.2)], etat)
     assert releve == []                                  # rien au relâchement
-    second, _ = contacts([(1, 330, 1, 0.5), (3, 0, 3000, 0.5), (3, 1, 3000, 0.5), (0, 0, 0, 0.5)], etat)
+    second, _ = contacts([(1, 330, 1, 0.5), (3, 0, 3000, 0.5), (3, 1, 3000, 0.5), (0, 0, 0, 0.5)]
+                         + trois_syn(0.51, 2), etat)
     assert second == [(3000, 3000)]
+
+
+def trois_syn(t_s, n=3):
+    """`n` SYN_REPORT à 10 ms d'écart, position inchangée (le noyau ne réémet pas un ABS identique)."""
+    return [(0, 0, 0, round(t_s + 0.010 * i, 3)) for i in range(n)]
 
 
 def test_btn_touch_sans_position_connue_ne_rend_rien():
@@ -134,19 +140,76 @@ def test_btn_touch_sans_position_connue_ne_rend_rien():
 def test_la_position_inchangee_n_est_pas_reemise_le_contact_garde_la_derniere():
     """Le noyau n'émet un ABS que s'il change : un appui au même endroit n'a que BTN_TOUCH et SYN."""
     _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.2), (0, 0, 0, 0.2)])
-    assert contacts([(1, 330, 1, 0.5), (0, 0, 0, 0.5)], etat)[0] == [(427, 599)]
+    assert contacts([(1, 330, 1, 0.5)] + trois_syn(0.5), etat)[0] == [(426, 600)]   # la dernière position lue
 
 
-def test_un_appui_coupe_entre_deux_lectures_compte_une_fois():
-    debut, etat = contacts(APPUI_HAUT_GAUCHE[:3])
-    fin, _ = contacts(APPUI_HAUT_GAUCHE[3:], etat)
+@pytest.mark.parametrize("coupe", [3, 4, 6, 8])
+def test_un_appui_coupe_entre_deux_lectures_compte_une_fois(coupe):
+    debut, etat = contacts(APPUI_HAUT_GAUCHE[:coupe])
+    fin, _ = contacts(APPUI_HAUT_GAUCHE[coupe:], etat)
     assert (debut, fin) == ([], [(427, 599)])
+
+
+# ---------------------------------------------------------------- D47 (décision 70) : trois échantillons proches
+# Les coins de E1, gravés dans telecommande.yaml : le contact aberrant y a été mesuré.
+COINS_E1 = {"haut_gauche": (392, 689), "haut_droite": (3715, 638), "bas_droite": (3694, 3583),
+            "bas_gauche": (380, 3583)}
+
+
+def _appui(echantillons, t0=0.0):
+    """BTN_TOUCH 1 puis un échantillon (ABS_X, ABS_Y, SYN) toutes les 10 ms."""
+    evenements = [(1, 330, 1, t0)]
+    for i, (x, y) in enumerate(echantillons):
+        t = round(t0 + 0.010 * i, 3)
+        evenements += [(3, 0, x, t), (3, 1, y, t), (0, 0, 0, t)]
+    return evenements
+
+
+def test_d47_le_contact_aberrant_de_e1_ne_tombe_plus_sur_conduire():
+    """E1, croix (460, 20) : un premier échantillon (1991, 676) — au premier échantillon, (232, 21),
+    l'onglet « Conduire » ; puis trois justes : le contact est leur médiane, sur la croix."""
+    assert brut_vers_pixel(1991, 676, COINS_E1) == (232, 21)                  # ce que c-1 rendait
+    (brut,), _ = contacts(_appui([(1991, 676), (3713, 640), (3716, 637), (3714, 639)]))
+    assert brut == (3714, 639)
+    x, y = brut_vers_pixel(*brut, COINS_E1)
+    assert abs(x - 460) <= 1 and abs(y - 20) <= 1
+
+
+def test_d47_deux_aberrants_puis_trois_proches():
+    """Les trois derniers doivent être PROCHES : la médiane d'un mélange n'est pas un contact."""
+    bruts, _ = contacts(_appui([(1991, 676), (2005, 690), (3714, 639)]))
+    assert bruts == []
+    bruts, _ = contacts(_appui([(1991, 676), (2005, 690), (3714, 639), (3716, 637), (3713, 640)]))
+    assert bruts == [(3714, 639)]
+
+
+def test_d47_proches_a_100_bruts_pres():
+    assert contacts(_appui([(1000, 1000), (1100, 1000), (1050, 1100)]))[0] == [(1050, 1000)]
+    assert contacts(_appui([(1000, 1000), (1101, 1000), (1050, 1050)]))[0] == []
+    assert contacts(_appui([(1000, 1000), (1000, 1101), (1000, 1050)]))[0] == []
+
+
+def test_d47_rien_avant_trois_echantillons_ni_au_relachement():
+    """Deux échantillons puis le relâchement (BTN_TOUCH 0 et son SYN) : aucun contact."""
+    assert contacts(_appui([(1000, 1000), (1001, 1001)]))[0] == []
+    assert contacts(_appui([(1000, 1000), (1001, 1001)]) + [(1, 330, 0, 0.030), (0, 0, 0, 0.030)])[0] == []
+
+
+def test_d47_un_seul_contact_par_appui_meme_long():
+    bruts, _ = contacts(_appui([(1000, 1000)] * 12))
+    assert bruts == [(1000, 1000)]
+
+
+def test_d47_une_heure_qui_recule_ne_fait_pas_un_rebond():
+    """Revue 5 : l'heure du noyau est l'heure système ; un recul (NTP) faisait perdre l'appui suivant."""
+    _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0, 10.000), (0, 0, 0, 10.000)])
+    assert contacts([(1, 330, 1, 9.000)] + trois_syn(9.0), etat)[0] == [(426, 600)]
 
 
 def deux_appuis(ecart_s):
     """Appui, relâchement à 0,100 s, second appui `ecart_s` après le relâchement : (heure noyau)."""
     second = 0.100 + ecart_s
-    return APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.100), (0, 0, 0, 0.100), (1, 330, 1, second), (0, 0, 0, second)]
+    return APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.100), (0, 0, 0, 0.100), (1, 330, 1, second)] + trois_syn(second)
 
 
 @pytest.mark.parametrize("ecart_s, n", [(0.040, 1), (0.059, 1), (0.060, 2), (0.080, 2)])
@@ -159,12 +222,12 @@ def test_repli_60_ms_un_appui_trop_tot_apres_un_relachement_est_un_rebond(ecart_
 def test_repli_le_rebond_ignore_ne_decale_pas_l_appui_suivant():
     """Après un rebond ignoré, un vrai appui (relâchement daté du rebond + 200 ms) compte."""
     _, etat = contacts(deux_appuis(0.040) + [(1, 330, 0, 0.150), (0, 0, 0, 0.150)])
-    assert contacts([(1, 330, 1, 0.350), (0, 0, 0, 0.350)], etat)[0] == [(427, 599)]
+    assert contacts([(1, 330, 1, 0.350)] + trois_syn(0.350), etat)[0] == [(426, 600)]
 
 
 def test_repli_un_rebond_coupe_entre_deux_lectures_reste_un_rebond():
     _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0, 0.100), (0, 0, 0, 0.100)])
-    assert contacts([(1, 330, 1, 0.140), (0, 0, 0, 0.140)], etat)[0] == []
+    assert contacts([(1, 330, 1, 0.140)] + trois_syn(0.140), etat)[0] == []
 
 
 @pytest.mark.parametrize("nom, croix", [("haut_gauche", (20, 20)), ("haut_droite", (460, 20)),
@@ -221,7 +284,7 @@ def test_toucher_branche_le_rebond_ne_sort_pas_du_pilote(monkeypatch):
     pilote, toucher, _ = toucher_branche(monkeypatch)
     toucher.emettre(deux_appuis(0.040))
     assert pilote.lire() == [(20, 20)]
-    toucher.emettre([(1, 330, 0, 0.300), (0, 0, 0, 0.300), (1, 330, 1, 0.380), (0, 0, 0, 0.380)])
+    toucher.emettre([(1, 330, 0, 0.300), (0, 0, 0, 0.300), (1, 330, 1, 0.380)] + trois_syn(0.380))
     assert pilote.lire() == [(20, 20)]
 
 
@@ -245,7 +308,7 @@ def test_toucher_rebranche_rouvert_a_la_seconde_sans_vieil_appui(monkeypatch):
     horloge.t += 0.001
     toucher.emettre([(0, 0, 0, 0.0)])                         # le SYN de l'ancien appui : rien
     assert pilote.lire() == [] and pilote.sante() == "ok"
-    toucher.emettre([(1, 330, 1, 0.0), (3, 0, 3752, 0.0), (3, 1, 3572, 0.0), (0, 0, 0, 0.0)])
+    toucher.emettre([(1, 330, 1, 0.0), (3, 0, 3752, 0.0), (3, 1, 3572, 0.0)] + trois_syn(0.0))
     assert pilote.lire() == [(460, 300)]
 
 

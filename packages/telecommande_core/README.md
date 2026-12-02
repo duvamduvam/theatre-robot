@@ -162,8 +162,12 @@ par seconde, sans redémarrer le nœud.
   Pi `c`), RGB565 petit-boutiste, copié d'un bloc, chaque rendu. Santé `absent` (chemin vide ou
   introuvable), `erreur` (pas 16 bits au rapport 3:2, écriture qui échoue), `ok`. **Ne voit pas** un câble
   HDMI débranché ni une dalle éteinte : le framebuffer existe toujours ; David le voit.
-- **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, position au
-  `SYN_REPORT` qui suit ; un appui à moins de 60 ms d'un relâchement, heure du noyau, est un rebond ignoré : repli de la décision 53, appliqué après E1), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
+- **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, puis un
+  échantillon par `SYN_REPORT` : le contact est la **médiane des trois derniers, s'ils sont proches**
+  — 100 bruts par axe, ≈ 30 ms ; D47, décision 70, c-2 : le premier échantillon d'une dalle résistive
+  est le moins sûr, E1 en a vu un tomber sur un autre onglet ; relâché avant, rien ; un appui à moins
+  de 60 ms d'un relâchement, heure du noyau, est un rebond ignoré : repli de la décision 53, appliqué
+  après E1 ; une heure qui recule n'en est pas un), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
   (deux ne suffisent pas : les coins mesurés ne forment pas un rectangle), borné à l'écran. Santé
   `absent` ou `ok`. **Ne voit pas** une dalle qui ne répond plus (T42) : elle n'émet rien, comme un écran
   que personne ne touche.

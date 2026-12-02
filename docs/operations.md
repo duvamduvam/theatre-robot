@@ -159,7 +159,9 @@ son pilote.
 haut-droite 3715, 638 ; bas-droite 3694, 3583 ; bas-gauche 380, 3583 (gravés dans `telecommande.yaml`) ;
 **51 contacts pour 50 appuis**, d'où l'anti-rebond de 60 ms ; compte à refaire avec lui. Une croix,
 (460, 20), a reçu un premier contact aberrant (1991, 676) avant deux justes : la médiane de trois appuis
-l'écarte. Un contact aberrant isolé arrive donc aussi en jeu ; s'il revient souvent, c'est à rapporter.
+l'écarte. Depuis L4d-1c c-2 (D47, décision 70), le pilote ne prend plus le premier échantillon : un
+contact est la médiane de trois échantillons consécutifs proches (100 bruts par axe, ≈ 30 ms), le
+contact aberrant de E1 ne tombe plus sur un autre onglet ; ce qui reste se compte en E2 au journal.
 
 **Poser le firmware des faders** (L4d-1c c-2, spec L4 décision 54 ; David devant, jamais un agent seul) :
 Pico des faders branché sur le PC, volume `CIRCUITPY` monté, puis

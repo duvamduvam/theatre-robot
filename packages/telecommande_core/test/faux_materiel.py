@@ -7,8 +7,11 @@ import types
 # Les coins bruts mesurés le 02/12 (spec L4 §13.0 fait 3).
 COINS = {"haut_gauche": (427, 599), "haut_droite": (3764, 507), "bas_droite": (3752, 3572),
          "bas_gauche": (378, 3345)}
-# (type, code, valeur, heure noyau en s) : ABS_X, ABS_Y, BTN_TOUCH 1, SYN_REPORT.
-APPUI_HAUT_GAUCHE = [(3, 0, 427, 0.0), (3, 1, 599, 0.0), (1, 330, 1, 0.0), (0, 0, 0, 0.0)]
+# (type, code, valeur, heure noyau en s) : ABS_X, ABS_Y, BTN_TOUCH 1, SYN_REPORT, puis deux échantillons
+# de plus à 10 ms (D47, décision 70 : trois échantillons proches, leur médiane) : (427, 599),
+# (429, 599), (426, 600) -> le contact (427, 599).
+APPUI_HAUT_GAUCHE = [(3, 0, 427, 0.0), (3, 1, 599, 0.0), (1, 330, 1, 0.0), (0, 0, 0, 0.0),
+                     (3, 0, 429, 0.010), (0, 0, 0, 0.010), (3, 0, 426, 0.020), (3, 1, 600, 0.020), (0, 0, 0, 0.020)]
 
 
 def framebuffer(dossier, taille="720,480", bpp="16", pas="1440"):
