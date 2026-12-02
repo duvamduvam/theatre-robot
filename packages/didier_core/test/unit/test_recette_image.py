@@ -1,16 +1,20 @@
 """Une image dont la recette a changé est reconstruite, et l'écart se voit (T45, spec L4 décision 67).
 
 Le rôle `conteneur` (générique : robot, vision, sono, télécommande) calcule sur le Pi l'empreinte de
-la recette (Dockerfile + les deux listes de la conf, même définition que la fumée), la compare à
-~/ros2_ws/.recette-de-l-image, construit si l'image manque OU si l'empreinte diffère, puis écrit
-l'empreinte. Gravés ici : la liste des fichiers, l'ordre des tâches, la condition du build, l'écriture
-après le build, le --check qui rapporte l'écart. La commande d'empreinte est JOUÉE telle qu'écrite
-(bash, sha256sum), valeur gravée en littéral.
+la recette (Dockerfile + les deux listes de la conf ; la fumée, elle, hache tout docker/ : différence
+écrite dans le rôle), la compare à l'ÉTIQUETTE `didier.recette` de l'image du compose (relecture
+adverse de c-2 : un pull ou un build à la main ne laissent plus ecart-pi.sh vert), construit si
+l'image manque OU si l'étiquette diffère, en posant l'empreinte en étiquette, puis vérifie
+l'étiquette de l'image en service. Gravés ici : la liste des fichiers, l'ordre des tâches, les
+conditions, l'étiquette des quatre compose ARM, le --check qui rapporte l'écart. La commande
+d'empreinte est JOUÉE telle qu'écrite (bash, sha256sum), valeur gravée en littéral.
 
 Mutations jouées (chacune rougit au moins un test) :
-  - build seulement si l'image manque (condition de recette retirée) -> test_le_build_suit_l_image_absente_ou_la_recette
-  - empreinte écrite avant le build -> test_l_empreinte_est_ecrite_apres_le_build
-  - écriture de l'empreinte sautée en --check -> test_l_ecart_se_voit_en_check
+  - build seulement si l'image manque (condition de recette retirée) -> test_le_build_suit_l_image_absente_ou_l_etiquette
+  - empreinte non passée au build -> test_le_build_suit_l_image_absente_ou_l_etiquette
+  - un compose ARM sans l'étiquette -> test_les_quatre_compose_arm_posent_l_etiquette
+  - contrôle de l'étiquette après le build qui n'échoue jamais -> test_l_etiquette_est_verifiee_apres_le_build
+  - écart non rapporté en --check -> test_l_ecart_se_voit_en_check
   - requirements.txt retiré de la recette -> test_la_recette_est_celle_de_la_fumee
   - pipefail retiré (fichier absent = empreinte d'une sortie vide) -> test_un_fichier_de_recette_absent_fait_echouer
 """
@@ -54,6 +58,7 @@ def _conf(tmp_path, dockerfile="FROM ros:jazzy-ros-base\n"):
 
 
 def test_la_recette_est_celle_de_la_fumee():
+    """Les deux listes de la fumée ; pas le compose ARM (différence voulue, écrite dans le rôle)."""
     assert _defauts()["conteneur_recette"] == ["docker/Dockerfile", "packages-docker.txt", "requirements.txt"]
     assert _defauts()["conteneur_conf"] == "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/conf"
     # Les deux listes sont celles que la fumée lit dans le contexte `conf` (images.py), lues dans son
@@ -82,35 +87,50 @@ def test_un_fichier_de_recette_absent_fait_echouer(tmp_path):
     assert _empreinte(conf).returncode != 0
 
 
-def test_le_build_suit_l_image_absente_ou_la_recette():
+ETIQUETTE = ("""docker image inspect -f '{% raw %}{{ index .Config.Labels "didier.recette" }}{% endraw %}' """
+             """"$(docker compose -f "{{ conteneur_compose }}" config --images | head -1)\"""")
+CONDITION = "image_presente.rc != 0 or (recette_de_l_image.stdout | trim) != recette_courante.stdout"
+
+
+def test_le_build_suit_l_image_absente_ou_l_etiquette():
     build = _tache("Build the compose image (missing, or its recipe changed)")
     assert build["ansible.builtin.command"]["cmd"] == 'docker compose -f "{{ conteneur_compose }}" build'
-    assert build["when"] == [
-        "image_presente.rc != 0 or (recette_de_l_image.content | default('') | b64decode | trim) "
-        "!= recette_courante.stdout",
-        "not ansible_check_mode"]
-    lu = _tache("Read the recipe fingerprint of the current image")
-    assert lu["ansible.builtin.slurp"]["src"] == "{{ ansible_env.HOME }}/{{ ros2_ws }}/.recette-de-l-image"
-    assert lu["register"] == "recette_de_l_image"
+    assert build["environment"] == {"DIDIER_RECETTE": "{{ recette_courante.stdout }}"}
+    assert build["when"] == [CONDITION, "not ansible_check_mode"]
+    lu = _tache("Read the recipe label of the compose image")
+    assert lu["ansible.builtin.shell"] == ETIQUETTE
+    assert (lu["register"], lu["check_mode"], lu["failed_when"]) == ("recette_de_l_image", False, False)
     assert _tache("Compute the image recipe fingerprint")["register"] == "recette_courante"
 
 
-def test_l_empreinte_est_ecrite_apres_le_build():
+def test_les_quatre_compose_arm_posent_l_etiquette():
+    for machine in ("robot", "vision", "sono", "telecommande"):
+        compose = yaml.safe_load((MONO / f"machines/{machine}/docker/arm/docker-compose-arm.yml").read_text(
+            encoding="utf-8"))
+        (service,) = compose["services"].values()
+        assert service["build"]["labels"] == {"didier.recette": "${DIDIER_RECETTE:-}"}, machine
+
+
+def test_l_etiquette_est_verifiee_apres_le_build():
     noms = [t["name"] for t in _taches()]
     ordre = ["Look for the compose image on the Pi", "Compute the image recipe fingerprint",
-             "Read the recipe fingerprint of the current image",
-             "Build the compose image (missing, or its recipe changed)",
-             "Record the recipe fingerprint of the image", "Read the image id the compose will run"]
+             "Read the recipe label of the compose image", "Report an image missing or built from another recipe",
+             "Build the compose image (missing, or its recipe changed)", "Check the recipe label of the image in service",
+             "Read the image id the compose will run"]
     assert [noms.index(n) for n in ordre] == sorted(noms.index(n) for n in ordre)
-    ecrit = _tache("Record the recipe fingerprint of the image")
-    assert ecrit["ansible.builtin.copy"]["dest"] == "{{ ansible_env.HOME }}/{{ ros2_ws }}/.recette-de-l-image"
-    assert ecrit["ansible.builtin.copy"]["content"] == "{{ recette_courante.stdout }}\n"
+    controle = _tache("Check the recipe label of the image in service")
+    assert controle["ansible.builtin.shell"] == ETIQUETTE
+    assert controle["failed_when"] == "(recette_en_service.stdout | trim) != recette_courante.stdout"
+    assert controle["when"] == "not ansible_check_mode"
 
 
 def test_l_ecart_se_voit_en_check():
-    """En --check, la lecture est jouée (check_mode: false) et la copie se rapporte « changed »
-    sans écrire : aucune condition ne doit la sauter, sinon ecart-pi.sh resterait vert."""
-    for nom in ("Compute the image recipe fingerprint", "Read the recipe fingerprint of the current image"):
+    """En --check rien n'est construit, mais l'écart se rapporte « changed » (ecart-pi.sh rouge)."""
+    for nom in ("Compute the image recipe fingerprint", "Read the recipe label of the compose image"):
         assert _tache(nom)["check_mode"] is False
-    ecrit = _tache("Record the recipe fingerprint of the image")
-    assert "when" not in ecrit and "check_mode" not in ecrit
+    rapport = _tache("Report an image missing or built from another recipe")
+    assert rapport["when"] == "ansible_check_mode" and rapport["changed_when"] == CONDITION
+
+
+def test_plus_de_fichier_temoin_a_cote_de_l_image():
+    assert ".recette-de-l-image" not in (ROLE / "tasks/main.yml").read_text(encoding="utf-8")

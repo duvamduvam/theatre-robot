@@ -26,11 +26,15 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter. (e) depuis
   L4d-1c c-0 (D41) : rouge tant que `/var/run/reboot-required` existe sur le Pi — redémarrer le Pi.
 - **Image reconstruite d'office quand sa recette change** (T45, L4d-1c c-2, spec L4 décision 67) :
-  le rôle `conteneur` compare l'empreinte sha256 de `conf/docker/Dockerfile`, `conf/packages-docker.txt`
-  et `conf/requirements.txt` (même définition que la fumée) à `~/ros2_ws/.recette-de-l-image` ;
-  image absente ou empreinte différente → `docker compose build`, puis `build/` et `install/` vidés
-  (colcon complet). Jamais à chaque déploiement. En `--check`, l'écart rougit le volet (a)
-  d'`ecart-pi.sh`. Premier passage après c-2 : chaque Pi (sans empreinte) reconstruit une fois.
+  le rôle `conteneur` calcule l'empreinte sha256 de `conf/docker/Dockerfile`, `conf/packages-docker.txt`
+  et `conf/requirements.txt` et la compare à l'**étiquette** `didier.recette` de l'image du compose
+  (posée au build par le compose ARM, `DIDIER_RECETTE`) ; image absente ou étiquette différente →
+  `docker compose build`, puis l'étiquette de l'image en service est revérifiée (sinon le jeu échoue),
+  puis `build/` et `install/` vidés (colcon complet). Jamais à chaque déploiement. Un `pull` ou un build
+  à la main (étiquette vide) se voient au déploiement suivant ; en `--check`, l'écart rougit le volet
+  (a) d'`ecart-pi.sh`. Différence avec la fumée, qui hache tout `docker/` : le compose ARM n'entre pas
+  dans la recette (rien n'en est copié dans l'image). Premier passage après c-2 : chaque Pi reconstruit
+  une fois.
 - **Réinstallation d'un Pi reflashé** : `install-pios-lite.yml` (Docker, I²C, service) puis
   `deploy-pios.yml` comme ci-dessus. ⚠️ Tant que les images ARM ne sont pas republiées sur le
   Hub, l'image tirée est la Humble de 2024 : reconstruire sur le Pi

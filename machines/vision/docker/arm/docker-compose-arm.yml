@@ -8,6 +8,11 @@ services:
       # tout le reste en contextes NOMMÉS ci-dessous, chemins de la disposition du Pi.
       context: ..
       dockerfile: Dockerfile
+      # T45 (L4d-1c c-2) : l'empreinte de la recette, posée par le rôle conteneur au build
+      # (DIDIER_RECETTE) et relue sur l'image en service ; vide hors du rôle (build à la main) :
+      # le déploiement suivant reconstruit.
+      labels:
+        didier.recette: ${DIDIER_RECETTE:-}
       # Packages COMMUNS du mono-dépôt (lot L1a) en contextes NOMMÉS, chemins
       # de l'arborescence déployée sur le Pi (ros2_ws/src/<package>, comme le
       # volume theatre_interfaces) — Ansible doit les y synchroniser.
