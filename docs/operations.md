@@ -615,22 +615,36 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
 - Les anciens `legacy/*/.github/workflows/tests.yml` sont supprimés : GitHub ne lit que la
   racine, ils ne tournaient plus depuis le lot L0 (02/11).
 
-## Avant le premier roulage au sol (liste unique, D38, 01/12)
+## Avant le premier roulage au sol (liste unique, D38, 01/12 ; réécrite en L5-1b, D39, 02/12)
 
 La SEULE liste de ce qui doit passer avant que Didier roule au sol, **dans cet ordre** ; chaque
 ligne renvoie à son ticket ([`tickets.md`](tickets.md)) et à son lot. Une ligne ajoutée l'est ici,
-nulle part ailleurs. L'ordre compte : T18 et D13 changent le chemin roues, faits après le protocole
-caméra ils obligent à le rejouer.
+nulle part ailleurs. L'ordre compte : tout ce qui change le chemin roues (lignes 1 à 3) passe
+**avant** le redéploiement et le protocole caméra ; fait après, il oblige à les rejouer.
 
-1. [x] **L5-1** : T18 (horloge monotone hors sim dans `twist_deadman`, `wheels`, le corps
-   sûr) et D13 (génération 1 des roues supprimée) — lot L5-1, **avant** le protocole caméra. Fait
-   sur la branche `l5-1` (01/12) ; la ligne vaut quand L5-1 est fusionné.
-2. **L4d-1b** (porte : D30, le robot redéployé hors robot avec L4d-1a) : T20 corrigé, puis le
-   protocole caméra C1 à C4 ci-dessous, 4/4, joué **après** L5-1 ; T22 et D34 tranchés ; T4 mesuré
-   (C2) — lot L4d-1b.
-3. **Un éditeur d'`e_stop`** (le coup-de-poing) : D19 — lot W1.
-4. **Le superviseur du corps sûr tranché** si le roulage sort de la maison : D33 — avant A0-8.
-5. **La refonte électrique** et ce que [`chantiers.md`](chantiers.md) y attache.
+1. [x] **L5-1** : T18 (horloge monotone hors sim dans `twist_deadman`, `wheels`, le corps sûr) et
+   D13 (génération 1 des roues supprimée) — fusionné (#104, 01/12).
+2. [x] **L5-1b** : T30 (script de PWM direct sur les canaux roues supprimé), T31 (PWM gravé canal
+   par canal ; une roue commandée à 0 reçoit 0, plus `MIN_PWM`), D42 (entrées d'essai
+   `telecommande/sim/*` créées avec le pilote `sim` seulement) — vaut à la fusion de L5-1b.
+3. **`use_sim_time` sur le vrai robot refusé au démarrage** : T33 — décision en attente (la
+   configuration du robot est jouée en `use_sim_time` par l'épreuve CS12, et `twist_deadman` n'a pas
+   de terrain). Le recul de l'heure, lui, reste en sens sûr, à ne pas contourner : un recul NTP
+   verrouille le corps sûr et le réarmement reste refusé tant que l'heure n'a pas rattrapé.
+4. **Robot redéployé avec la chaîne roues fusionnée** (L5-1 + L5-1b), hors robot :
+   `ansible-playbook -i hosts deploy-pios.yml -e target_group=robot`, `./ecart-pi.sh robot` vert,
+   `roues/battement` revu à 5 Hz ; consigné ici avec la date et le sha : D39 — après la fusion.
+5. **Pilotes matériels de la télécommande** (écran, toucher, faders) : le protocole caméra se joue
+   aux faders : D43 — lot à nommer (L4d-1c proposé).
+6. **T22 et D34 tranchés** (armer sur un seul battement ; tout envoi suspendu au seul
+   `twist_deadman`) : T22, D34 — avec D43.
+7. **Protocole caméra C1 à C4 ci-dessous, 4/4** (T20 corrigé, pas encore joué ; T4 mesuré en C2 ;
+   en C1, regarder aussi la roue à l'arrêt pendant un pivot, T31) : T20, T4 — avec D43.
+8. **Le coup-de-poing** : un éditeur d'`e_stop` qui **coupe aussi la puissance des moteurs** — un
+   PCA9685 figé (bus I2C bloqué) garde son dernier PWM et aucun logiciel ne l'arrête (revue 4 §2) :
+   D19 — lot W1.
+9. **Le superviseur du corps sûr tranché** si le roulage sort de la maison : D33 — avant A0-8.
+10. **La refonte électrique** et ce que [`chantiers.md`](chantiers.md) y attache.
 
 ## Protocole caméra de la chaîne roues (spec L4 décision 33, réécrit en L4d-1a le 30/11)
 
