@@ -134,7 +134,12 @@ seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`fig
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
 manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
 **`materiel`** : les quatre familles `absent` (le nœud reste vivant, diagnostics en ERROR ; un manche absent
-est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
+est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d-1c. **Aucun pilote
+matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
+`pilotes/` hors `sim.py` et exige `injecter` et `figer` sans corps, puis, sur le pilote de
+`materiel.fabrique`, que `lire()` ne rende que ce que le périphérique a émis et que `figer(5000)` ne
+retarde pas `afficher` ; un pilote ajouté y entre seul, son périphérique factice se branche dans la
+fixture `materiel_branche`. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
 Font Licence) ; Pillow est épinglé (`Pillow==13.0.0`) parce que les images de référence sont comparées
 au pixel près.
 
