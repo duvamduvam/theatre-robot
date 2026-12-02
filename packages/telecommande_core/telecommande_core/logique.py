@@ -237,6 +237,14 @@ class Telecommande:
         if ecartes:
             self._refuser("catalogue_mal_forme", f"catalogue : {ecartes} fil(s) ou réplique(s) mal formé(s) ignoré(s)", t_ms)
 
+    def _cibles_visees(self, t_ms):
+        """D45 : la liste que le doigt a VUE (lignes de l'écran Cibles du dernier rendu), pas
+        `scene/objets` courant, qui a pu se réordonner depuis ; hors écran affiché (une action
+        directe), la liste courante."""
+        if self._affichee is not None and self._affichee["ecran"] == "cibles":
+            return self._affichee["corps"]["lignes"]
+        return self._corps_cibles(t_ms)["lignes"]
+
     def _cibles(self, t_ms):
         if self._objets_ms is None or t_ms - self._objets_ms > objets.PEREMPTION_S * 1000:
             return []
@@ -409,11 +417,11 @@ class Telecommande:
 
     def _a_choisir(self, origine, arg, t_ms):
         if self.sous == "cibles":
-            cibles = self._cibles(t_ms)
+            cibles = self._cibles_visees(t_ms)
             self.sous = None
             if not isinstance(arg, int) or not 0 <= arg < len(cibles):
                 return self._refuser("cible_inconnue", arg, t_ms)
-            return self._ordre("va_la", t_ms, cibles[arg].id, cibles[arg].nom)
+            return self._ordre("va_la", t_ms, cibles[arg]["id"], cibles[arg]["nom"])
         if self.sous == "fils":
             self.sous = None
             if not isinstance(arg, int) or not 0 <= arg < len(self.fils):
@@ -681,7 +689,8 @@ class Telecommande:
                 "mention": MENTION_PAS_DE_JEU if self._pas_de_jeu(t_ms) else ""}
 
     def _corps_cibles(self, t_ms):
-        return {"lignes": [{"label": "Va là : " + c.nom, "val": ""} for c in self._cibles(t_ms)]}
+        return {"lignes": [{"label": "Va là : " + c.nom, "val": "", "id": c.id, "nom": c.nom}
+                           for c in self._cibles(t_ms)]}
 
     def _corps_fils(self, t_ms):
         return {"lignes": [{"label": f["nom"], "val": f"{len(f['repliques'])} répliques",

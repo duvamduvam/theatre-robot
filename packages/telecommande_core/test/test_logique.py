@@ -382,12 +382,28 @@ def test_va_la_cibles_depuis_scene_objets():
     assert tc.vue(1500)["corps"]["tuiles"][0] == {"label": "Va là", "sous": "banc, grue, flaque", "grise": False}
     assert tc.action("choisir", "ecran", 0, 1500) == "" and tc.sous == "cibles"
     assert tc.vue(1500)["ecran"] == "cibles"
-    assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Va là : banc", "val": ""},
-                                               {"label": "Va là : grue", "val": ""},
-                                               {"label": "Va là : flaque", "val": ""}]
+    assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Va là : banc", "val": "", "id": "banc-1", "nom": "banc"},
+                                               {"label": "Va là : grue", "val": "", "id": "grue-1", "nom": "grue"},
+                                               {"label": "Va là : flaque", "val": "", "id": "flaque-1", "nom": "flaque"}]
     assert tc.action("choisir", "ecran", 1, 1500) == "" and tc.sous is None
     assert sorties == [("jeu/console", {"cmd": "va_la", "cible": "grue-1"}, 0)]
     assert tc.vue(1600)["flash"] == "Va là : grue"
+
+
+def test_d45_la_cible_touchee_est_celle_de_la_liste_affichee():
+    """Relecture adverse de c-2 : liste affichée « banc, grue, flaque » (rendu à 1200) ; `scene/objets`
+    réordonné à 1250 ; le doigt sur la 1re ligne à 1300 vise « banc », pas « flaque »."""
+    tc, sorties, pilotes = faire()
+    tc.objets(tableau("banc", "grue", "flaque"), 1100)
+    tc.action("onglet", "ecran", "ordres", 1100)
+    tc.action("choisir", "ecran", 0, 1100)                     # la tuile « Va là » : l'écran Cibles
+    tc.tic(1200)
+    assert tc._affichee["ecran"] == "cibles"
+    tc.objets(tableau("flaque", "banc", "grue"), 1250)
+    pilotes.toucher.injecter(240, 70)                          # la 1re ligne de la liste
+    tc.tic(1300)
+    assert sorties == [("jeu/console", {"cmd": "va_la", "cible": "banc-1"}, 0)]
+    assert tc.vue(1300)["flash"] == "Va là : banc"
 
 
 def test_cibles_cinq_au_plus_et_perimees_a_trois_secondes():

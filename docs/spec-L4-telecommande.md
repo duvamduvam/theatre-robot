@@ -1368,6 +1368,9 @@ relecture adverse.
     `telecommande` attend donc un rendu (`RENDU_S`) avant un toucher qui suit un changement d'état
     (TC13, TC19). Tests : le scénario de la revue (verrou à 1 100, STOP visé à 1 150 → STOP),
     écran `erreur`, toucher avant le premier rendu ; mutants « vue recalculée » et « écran non lu ».
+    Relecture adverse de c-2 : l'argument aussi vient de l'écran affiché — « Va là » résout la ligne
+    touchée dans la liste du dernier rendu (ses lignes portent l'`id`), pas dans `scene/objets`
+    courant, qui a pu se réordonner entre l'image et le doigt.
 70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;
     l'appui n'agit qu'ensuite. L'anti-rebond de 60 ms (décision 53) reste.
     **Écrit en c-2** (`toucher_evdev.contacts`, amende les valeurs gravées de la décision 53 : un
