@@ -104,25 +104,49 @@ ssh -i ~/.ssh/keys/didier pi@192.168.1.162 sudo reboot                      # si
 Le conteneur voit le `/dev` de l'hôte en **lecture seule sous `/hote/dev`** (pas sur `/dev` : il
 masquerait le `/dev/shm` de DDS) et n'ouvre que trois classes de périphériques (`device_cgroup_rules` :
 entrées 13, framebuffers 29, séries USB 166) ; jamais `privileged`, aucun `devices:` nommé (un absent
-empêcherait le conteneur de démarrer). Domaine 42 : le nœud tourne sur le vrai réseau ; tant que les
-pilotes matériels sont `absent` (avant leur écriture en L4d-1b), il n'a ni toucher ni manche, donc
-aucune action et aucun armement possibles (manche muet), même avec le battement d'un robot sur le réseau.
+empêcherait le conteneur de démarrer). Domaine 42 : le nœud tourne sur le vrai réseau. Depuis L4d-1c
+c-1, il dessine dans `/dev/fb0` et lit le toucher ; le manche (c-2) et le gant (c-4) sont encore
+`absent` : aucun armement possible (manche muet), même avec le battement d'un robot sur le réseau.
+Santé des familles : témoins `ecran`, `toucher`, `gant` de l'enveloppe, `diagnostics` en ERROR
+(« toucher absent ») dès qu'une n'est pas `ok`. Écran ou toucher en panne = « écran figé » : armé, le
+manche se désarme en 1 s au plus. Ce que le logiciel ne voit pas : un câble HDMI débranché ou une dalle
+éteinte (le framebuffer existe toujours), une dalle tactile qui ne répond plus (elle n'émet rien).
 
-**Essai d'écran (décision 4)**, à la main, après le redémarrage — dans le conteneur :
+**Mesures de l'essai d'écran du 02/12** (décision 34 ; script `essai_ecran.py` de #106, retiré en L4d-1c
+c-1, son code est dans les pilotes `ecran_fb` et `toucher_evdev`) :
+
+| Mesure (Pi `c`, Pi 4 Rev 1.5, KeDei KD0350AV02) | Valeur |
+|---|---|
+| Framebuffer | `/dev/fb0`, `vc4drmfb`, 720 × 480, 16 bits (la télécommande dessine en 480 × 320, agrandi × 1,5) |
+| Rendu complet (dessin, conversion RGB565, copie) | **26 images/s** ; les dix vues identiques aux références |
+| Toucher, de l'évènement à l'image affichée | **33 ms en moyenne, 60 ms au pire** (110 appuis en 30 s) |
+| Coins bruts, croix à 20 px des bords | haut-gauche 427, 599 ; haut-droite 3764, 507 ; bas-droite 3752, 3572 ; bas-gauche 378, 3345 |
+| Verdict (décision 34) | `rendu_ms: 200` (5 images/s ou plus, toucher sous 200 ms) |
+
+Le premier essai du 01/12 (« 31 images/s » en `fb1`, `fb_ili9486`, overlay `piscreen`) visait un écran
+SPI qui n'existe pas : il est **nul**, rien n'était affiché.
+
+**Calibrer le toucher** (spec L4 décisions 51 et 53), nœud ARRÊTÉ (deux lecteurs du toucher, deux
+écrivains de l'écran), dans un conteneur éphémère du même compose (même image, mêmes montages, mêmes
+classes de périphériques) :
 
 ```bash
 ssh -i ~/.ssh/keys/didier pi@192.168.1.162
-cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 720,480
-ls -l /dev/input/didier-toucher; grep -A4 ADS7846 /proc/bus/input/devices   # le toucher SPI
-sudo docker exec -it dadou-telecommande-container \
-    python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
+sudo docker stop dadou-telecommande-container          # SIGINT : pilotes au repos
+cd ~/ros2_ws/src/telecommande/conf/docker/arm
+sudo docker compose -f docker-compose-arm.yml run --rm --name calibrage-telecommande \
+    --entrypoint python3 dadou-telecommande /home/ros2_ws/src/telecommande/conf/scripts/calibrer.py toucher
+sudo docker start dadou-telecommande-container
 ```
 
-Les dix vues de référence défilent, puis 50 rendus chronométrés, les quatre coins (une croix par coin,
-15 s chacun) et 30 s de toucher libre. Mesures dans `~/ros2_ws/log/essai-ecran.json` et verdict de la
-décision 34. Mesures du Pi `c` : *à relever* (tableau à compléter ici). Le premier essai du 01/12 (« 31
-images/s » en `fb1`, `fb_ili9486`, overlay `piscreen`) visait un écran SPI qui n'existe pas : il est
-**nul**, rien n'était affiché.
+Neuf croix (colonnes 20, 240, 460 ; lignes 20, 160, 300), trois appuis par croix (médiane) ; les quatre
+coins donnent `toucher.coins`, les cinq autres croix contrôlent la conversion (10 px d'écart au plus,
+sinon arrêt, code 1) ; puis cinquante appuis francs comptés en gros à l'écran : **50, ni 49 ni 51**
+(sinon : repli de la décision 53, ignorer un appui à moins de 60 ms d'un relâchement, et recompter). Le
+script lit les chemins dans `telecommande.yaml`, appelle les pilotes du nœud, affiche les lignes
+`coins:` à recopier dans `machines/telecommande/telecommande.yaml` (commit, puis déploiement), et
+n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `faders` (c-2) et `gant`
+(c-4) viendront avec leurs pilotes.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
