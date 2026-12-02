@@ -179,9 +179,10 @@ def test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier():
 
 def test_services_et_machines_a_noeuds_attendus_deduits():
     # Lot L3b : colcon ×5 et les nœuds attendus de robot, vision ET sono (spec L3 décision 21).
+    # L4d-1b : la télécommande neuve déclare son nœud (attendu par Ansible) : la fumée l'attend aussi.
     from fumee import sim
     assert sim.SERVICES == ("monde", "robot", "vision", "telecommande", "sono")
-    assert sim.machines_a_noeuds() == ("robot", "vision", "sono")
+    assert sim.machines_a_noeuds() == ("robot", "vision", "telecommande", "sono")
 
 
 def test_services_du_compose_lecteur_stdlib(tmp_path):
