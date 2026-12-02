@@ -71,8 +71,12 @@ variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_
 `control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé ; **vide** pour la
 télécommande : SPI + overlay `ads7846` du toucher, jamais `pmax` ; une liste vide RETIRE le bloc) et
 `cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en 720 × 480 à 60 Hz,
-`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe, et une ligne sans `root=` est
-refusée avant écriture). L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
+`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe). Le calcul est le filtre
+`deploy/filter_plugins/cmdline.py` (L4d-1c c-0, D40), gravé par `test_cmdline_txt.py` : une option sans
+`=` (`quiet`), une entrée de deux mots, un `cmdline.txt` du Pi sur plusieurs lignes ou une ligne sans
+`root=` valué sont **refusés**, rien n'est écrit. **Limite** : une option retirée de la liste, ou dont le
+connecteur change (`video=HDMI-A-1:` → `video=HDMI-A-2:`), **reste sur le Pi** ; l'ôter se fait à la
+main sur le Pi (le fichier reste sur une seule ligne), puis un redémarrage. L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
 passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
 redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
 modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE

@@ -157,8 +157,12 @@
 # UNE ligne. Sous KMS (vc4-kms-v3d), la résolution HDMI se pose ici (`video=HDMI-A-1:…`) : les
 # options hdmi_* de config.txt ne valent que pour le firmware. Chaque option REMPLACE celle de même
 # préfixe (jusqu'au premier « : », sinon au premier « = ») : rejouer ne duplique rien, changer de
-# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer : la ligne neuve doit garder
-# `root=`, sinon le playbook s'arrête sans rien écrire.
+# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer. L4d-1c c-0 (D40, spec L4 décision
+# 61) : le calcul est le filtre `calculer_cmdline` (deploy/filter_plugins/cmdline.py, testé sur les
+# neuf cas de la revue 4 §1) — option sans `=`, fichier de plusieurs lignes ou `root=` vide : refus,
+# rien d'écrit. Une option retirée de la liste reste sur le Pi (docs/operations.md). Pas de `backup`
+# (décision 61) : Ansible nomme sa copie `….AAAA-MM-JJ@HH:MM:SS~`, et `:` est interdit sur la partition
+# FAT de /boot/firmware — l'écriture échouerait à chaque changement (question ouverte, ticket D40).
 - name: Read /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes
   ansible.builtin.slurp:
@@ -168,24 +172,14 @@
 
 - name: Compute the new kernel command line
   ansible.builtin.set_fact:
-    cmdline_neuf: >-
-      {%- set prefixes = [] -%}
-      {%- for o in cmdline_txt -%}
-      {%- set _ = prefixes.append(o.split(':')[0] ~ ':' if ':' in o else o.split('=')[0] ~ '=') -%}
-      {%- endfor -%}
-      {%- set gardees = [] -%}
-      {%- for t in (cmdline_lu.content | b64decode).split() -%}
-      {%- set ns = namespace(garde=true) -%}
-      {%- for pr in prefixes -%}{%- if t.startswith(pr) -%}{%- set ns.garde = false -%}{%- endif -%}{%- endfor -%}
-      {%- if ns.garde -%}{%- set _ = gardees.append(t) -%}{%- endif -%}
-      {%- endfor -%}
-      {{ (gardees + cmdline_txt) | join(' ') }}
+    cmdline_neuf: "{{ cmdline_lu.content | b64decode | calculer_cmdline(cmdline_txt) }}"
   when: cmdline_txt | length > 0
 
+# Le filtre refuse déjà : cette garde le redit dans le jeu, juste avant l'écriture.
 - name: Refuse a kernel command line without root=
   ansible.builtin.assert:
-    that: "' root=' in (' ' ~ cmdline_neuf)"
-    fail_msg: "cmdline.txt calculé sans root= ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
+    that: "cmdline_neuf is search('(^| )root=[^ ]')"
+    fail_msg: "cmdline.txt calculé sans root= valué ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
   when: cmdline_txt | length > 0
 
 - name: Write /boot/firmware/cmdline.txt (cmdline_txt)
