@@ -639,7 +639,7 @@ nulle part ailleurs. L'ordre compte : tout ce qui change le chemin roues (lignes
 6. **T22 et D34 tranchés** (armer sur un seul battement ; tout envoi suspendu au seul
    `twist_deadman`) : T22, D34 — avec D43.
 7. **Protocole caméra C1 à C4 ci-dessous, 4/4** (T20 corrigé, pas encore joué ; T4 mesuré en C2 ;
-   en C1, regarder aussi la roue à l'arrêt pendant un pivot, T31) : T20, T4 — avec D43.
+   en C1, un seul fader poussé, l'autre au centre : la roue à l'arrêt ne bouge pas, T31) : T20, T4 — avec D43.
 8. **Le coup-de-poing** : un éditeur d'`e_stop` qui **coupe aussi la puissance des moteurs** — un
    PCA9685 figé (bus I2C bloqué) garde son dernier PWM et aucun logiciel ne l'arrête (revue 4 §2) :
    D19 — lot W1.
@@ -661,7 +661,7 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
-| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
+| **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
 | **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
 | **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
