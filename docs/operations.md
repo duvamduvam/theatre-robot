@@ -84,7 +84,7 @@ par l'identifiant USB de l'écran.
 cd deploy
 ansible-playbook -i hosts install-pios-lite.yml -e target_group=control   # Pi vierge seulement
 ansible-playbook -i hosts deploy-pios.yml -e target_group=control         # LA commande
-ssh -i ~/.ssh/keys/didier pi@192.168.1.177 sudo reboot                      # si annoncé
+ssh -i ~/.ssh/keys/didier pi@192.168.1.162 sudo reboot                      # si annoncé
 ./ecart-pi.sh control --graver   # premier passage seulement : attendu/control.txt, relu puis commité
 ./ecart-pi.sh control            # vert = code 0
 ```
@@ -99,7 +99,7 @@ aucune action et aucun armement possibles (manche muet), même avec le battement
 **Essai d'écran (décision 4)**, à la main, après le redémarrage — dans le conteneur :
 
 ```bash
-ssh -i ~/.ssh/keys/didier pi@192.168.1.177
+ssh -i ~/.ssh/keys/didier pi@192.168.1.162
 cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 720,480
 ls -l /dev/input/didier-toucher; grep -A4 -i kedei /proc/bus/input/devices   # le toucher USB
 sudo docker exec -it dadou-telecommande-container \

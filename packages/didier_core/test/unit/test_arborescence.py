@@ -1433,7 +1433,7 @@ def test_la_machine_telecommande_est_gravee():
 
 def test_l_hote_c_est_un_pi_de_didier_a_son_adresse():
     hotes = _hosts()
-    assert hotes["control"]["hosts"] == {"c": {"ansible_host": "192.168.1.177", "machine": "telecommande"}}
+    assert hotes["control"]["hosts"] == {"c": {"ansible_host": "192.168.1.162", "machine": "telecommande"}}
     assert "control" in hotes["didier_pi"]["children"]
 
 

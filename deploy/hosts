@@ -31,8 +31,7 @@ robot:
 control:
   hosts:
     c:
-        # Ethernet de l'établi (relevé le 01/12 ; le Wi-Fi du même Pi est en .176).
-        ansible_host: 192.168.1.177   # Wi-Fi : l'Ethernet du Pi (Rev 1.2) ne monte plus après redémarrage (« failed to connect to PHY »), T29 ; la télécommande ne sert qu'en Wi-Fi
+        ansible_host: 192.168.1.162   # Ethernet du Pi 4 Rev 1.5 posé le 02/12 (l'ancien Rev 1.2 : Ethernet, un port USB et Wi-Fi défaillants) ; bail DHCP à fixer, T29
         machine: telecommande
 
 vision:
