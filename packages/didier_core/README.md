@@ -25,7 +25,8 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   pur — seul import autorisé, gravé par leurs tests).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
-  caméra.
+  caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue
+  commandée à 0 reçoit 0 (L5-1b), valeurs gravées canal par canal dans `test/unit/test_wheels.py`.
 
 ## Données attendues
 

@@ -344,7 +344,8 @@ seulement, deux barrières (décisions 7 bis, 7 ter). Cinq sous-étapes au lieu 
 - **Unités** : la paire est une consigne dans [-1, 1]. Chaîne `cmd_vel` : `wheels_bridge` en fait un
   Twist avec `max_wheel_speed` = 1,0 m/s à consigne 1.0, valeur nominale (« calibration physique à
   venir ») — **aucune vitesse réelle n'est mesurée**. PWM : rapport cyclique = `MIN_PWM` 5 000 +
-  |consigne| × (`MAX_PWM` 39 318 − 5 000), sur 65 535 → 34 % à 0.5, 54 % à 0.89, 60 % à 1.0. Le
+  |consigne| × (`MAX_PWM` 39 318 − 5 000), sur 65 535 → 34 % à 0.5, 54 % à 0.89, 60 % à 1.0 ; une
+  roue à 0 reçoit 0 (L5-1b, T31 : avant, `MIN_PWM` pendant que l'autre tournait). Le
   protocole caméra du 04/07 n'a validé que 50 %.
 - **Fin de séquence** : `animations_node` publie `stop` sur TOUTES les pistes (`send_msgs`), roues
   comprises. La durée passée au lancement (`time` du message `animation`) remplace `duration`.
