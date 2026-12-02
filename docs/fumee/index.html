@@ -18,13 +18,14 @@
   .bandeau { background:#fff; border:1px solid var(--trait); border-left:5px solid var(--gris);
              border-radius:6px; padding:.8rem 1.1rem; margin:1rem 0; }
   .bandeau.b-vert { border-left-color:var(--vert); } .bandeau.b-rouge { border-left-color:var(--rouge); }
+  .bandeau.b-invalide { border-left-color:var(--orange); }
   .carte { background:#fff; border:1px solid var(--trait); border-radius:6px; padding:.8rem 1rem; margin:.7rem 0; }
   .carte h3 { margin:0 0 .3rem; font-size:1rem; }
   .meta { font-size:.85rem; color:var(--doux); margin:.2rem 0; }
   .verdict { display:inline-block; font-size:.75rem; font-weight:600; text-transform:uppercase;
              letter-spacing:.03em; padding:.1rem .5rem; border-radius:99px; color:#fff; margin-left:.4rem; vertical-align:middle; }
   .vert { background:var(--vert); } .rouge { background:var(--rouge); }
-  .orange { background:var(--orange); } .non_lance { background:var(--gris); }
+  .orange, .invalide { background:var(--orange); } .non_lance, .non_probante { background:var(--gris); }
   table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--trait); }
   .doux { color:var(--doux); }
   footer { margin-top:3rem; font-size:.85rem; color:var(--doux); border-top:1px solid var(--trait); padding-top:1rem; }
@@ -36,6 +37,7 @@
 <p class="doux">La plus récente en tête. Comment ça décide et comment lire une page : <code>docs/operations.md</code>, section « Fumée automatique ».</p>
 <table>
 <tr><th>Date</th><th>Verdict</th><th>Sha testé</th><th>RTF</th><th>Durée</th></tr>
+<tr><td><a href="2026-12-02.html">02/12/2026 à 00:50</a></td><td><span class="verdict vert">vert</span></td><td><code>7277b7f</code></td><td>0.99</td><td>65 min 29 s</td></tr>
 <tr><td><a href="2026-11-24-3.html">24/11/2026 à 19:30</a></td><td><span class="verdict vert">vert</span></td><td><code>db2eb93</code></td><td>1.00</td><td>53 min 05 s</td></tr>
 <tr><td><a href="2026-11-24-2.html">24/11/2026 à 14:21</a></td><td><span class="verdict rouge">rouge</span></td><td><code>dded160-dirty</code></td><td>0.99</td><td>53 min 26 s</td></tr>
 <tr><td><a href="2026-11-24.html">24/11/2026 à 11:04</a></td><td><span class="verdict rouge">rouge</span></td><td><code>dded160</code></td><td>1.00</td><td>44 min 50 s</td></tr>
