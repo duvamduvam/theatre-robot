@@ -135,8 +135,9 @@
 
 # Lot L4d-1b (01/12, décisions 34, 38 et 39) : lignes de config.txt de la machine (écran SPI). Un
 # bloc balisé en fin de fichier, ouvert par [all] (une section conditionnelle d'avant ne le capte
-# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est ANNONCÉ (dernière tâche
-# du jeu, en clair) et noté dans /var/run/reboot-required ; le playbook ne redémarre jamais le Pi.
+# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est noté dans
+# /var/run/reboot-required et ANNONCÉ en clair (ici, puis en dernière ligne du déploiement :
+# post_tasks de deploy-pios.yml, D41) ; le playbook ne redémarre jamais le Pi.
 # Une liste VIDE retire le bloc (02/12 : la télécommande quitte l'écran SPI pour un toucher USB) ;
 # sans bloc sur le Pi (robot, vision), rien ne change.
 - name: Write the machine lines of /boot/firmware/config.txt (config_txt)

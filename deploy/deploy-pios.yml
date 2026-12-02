@@ -34,3 +34,20 @@
     - role: secrets
     # Recréation du conteneur, attente du build, contrôle (échec = playbook rouge).
     - role: conteneur
+
+  # L4d-1c c-0 (D41, spec L4 décision 60) : un redémarrage dû ne passe plus inaperçu. config-hote
+  # (config.txt, cmdline.txt) et usb-audio (liste noire de vc4) posent /var/run/reboot-required ;
+  # l'annonce est rejouée ICI, dernière ligne du déploiement, tant que le témoin existe (il part au
+  # redémarrage : /run est en mémoire). ecart-pi.sh est rouge pendant ce temps (volet e).
+  post_tasks:
+    - name: Look for the reboot-required marker
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: redemarrage_du
+
+    - name: Announce the reboot still due (last line of the deployment)
+      ansible.builtin.debug:
+        msg: >-
+          REDÉMARRAGE NÉCESSAIRE sur {{ inventory_hostname }} (/var/run/reboot-required) : rien ne
+          s'applique avant `ssh pi@{{ ansible_host }} sudo reboot` ; ecart-pi.sh reste rouge jusque-là.
+      when: redemarrage_du.stat.exists

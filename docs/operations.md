@@ -23,7 +23,8 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
 - `ecart-pi.sh <groupe>` : (a) le playbook en `--check --diff` doit ne rien changer ; (b) les
   paquets apt manuels, unités activées, entrées de `~`, crontabs et images Docker du Pi doivent
   égaler `attendu/<groupe>.txt` (`?` = toléré). Rouge = écart nommé. Après un changement voulu
-  (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter.
+  (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter. (e) depuis
+  L4d-1c c-0 (D41) : rouge tant que `/var/run/reboot-required` existe sur le Pi — redémarrer le Pi.
 - **Réinstallation d'un Pi reflashé** : `install-pios-lite.yml` (Docker, I²C, service) puis
   `deploy-pios.yml` comme ci-dessus. ⚠️ Tant que les images ARM ne sont pas republiées sur le
   Hub, l'image tirée est la Humble de 2024 : reconstruire sur le Pi
@@ -79,8 +80,10 @@ connecteur change (`video=HDMI-A-1:` → `video=HDMI-A-2:`), **reste sur le Pi**
 main sur le Pi (le fichier reste sur une seule ligne), puis un redémarrage. L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
 passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
 redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
-modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE
-NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
+modifié (bloc posé ou retiré), comme la liste noire de `vc4`, n'agit qu'au redémarrage : le playbook
+pose `/var/run/reboot-required` et l'**annonce** (« REDÉMARRAGE NÉCESSAIRE », rejoué en dernière ligne
+du déploiement tant que le témoin existe), `ecart-pi.sh` reste rouge jusque-là (volet e) ; il ne
+redémarre jamais le Pi. Règle udev :
 `/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico, `/dev/input/didier-toucher`
 par le nom du toucher (« ADS7846 Touchscreen ») ; le rôle rejoue udev sur `tty` et `input`.
 

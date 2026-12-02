@@ -5,7 +5,7 @@
 #   ./ecart-pi.sh <groupe> [-e ansible_host=…]   → vert (code 0) ou rouge (code 1)
 #   ./ecart-pi.sh <groupe> --graver [-e …]       → réécrit attendu/<groupe>.txt depuis le Pi
 #
-# Quatre volets :
+# Cinq volets :
 #  (a) ce qu'Ansible CHANGERAIT : deploy-pios.yml en --check --diff (aucune modification du Pi ;
 #      les tâches de redémarrage et la sentinelle sont sautées en --check). Toute tâche
 #      « changed » = écart, nommée dans la sortie.
@@ -20,6 +20,9 @@
 #      `donnees_dir`, le robot seul), chaque audio du manifeste data/json/audios-prives.json
 #      présent dans src/<project_ros_dir>/medias/audios/ avec son sha256. Un fichier du Pi hors
 #      manifeste est signalé, pas rouge (Ansible n'efface rien). Sans objet ailleurs (vision).
+#  (e) redémarrage dû (L4d-1c c-0, D41) : rouge tant que /var/run/reboot-required existe sur le Pi
+#      (posé par config-hote — config.txt, cmdline.txt — et usb-audio — liste noire de vc4 — ou par
+#      apt). Sans lui, (a) est vert alors que le Pi tourne encore sur l'ancien réglage.
 #
 # Format d'attendu/<groupe>.txt : une entrée `famille:nom` par ligne ; `#` = commentaire ;
 # une entrée préfixée `?` est TOLÉRÉE (présente ou absente, jamais un écart — outils d'atelier
@@ -158,6 +161,22 @@ else
             printf '%s\n' "$VERDICT_D" | grep '^en trop' | sed 's/^/  signalé : /'
         fi
     fi
+fi
+
+# --- (e) redémarrage dû ------------------------------------------------------------------------
+# Le témoin part au redémarrage (/run est en mémoire) ; son contenu dit qui l'a posé.
+SORTIE_E=$(ansible "$GROUPE" -i hosts "${EXTRA[@]}" -m ansible.builtin.shell \
+    -a 'if [ -e /var/run/reboot-required ]; then echo "posé : $(head -1 /var/run/reboot-required)"; else echo aucun; fi' \
+    </dev/null 2>/dev/null)
+REDEMARRAGE=$(printf '%s\n' "$SORTIE_E" | sed -n 2p)
+if ! printf '%s' "$SORTIE_E" | head -1 | grep -q "rc=0 >>" || [ -z "$REDEMARRAGE" ]; then
+    ECART=1
+    echo "ROUGE (e) témoin de redémarrage illisible sur $GROUPE"
+elif [ "$REDEMARRAGE" != "aucun" ]; then
+    ECART=1
+    echo "ROUGE (e) redémarrage dû sur $GROUPE ($REDEMARRAGE) : le Pi tourne sur l'ancien réglage — ssh pi@<hôte> sudo reboot"
+else
+    echo "vert  (e) aucun redémarrage dû"
 fi
 
 # --- (a) ce qu'Ansible changerait ------------------------------------------------------------
