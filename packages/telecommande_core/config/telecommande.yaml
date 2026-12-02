@@ -1,8 +1,12 @@
-# Défauts SÛRS du package (geste G3) : pas de fichier PNG, rendu toutes les 200 ms, manche du boîtier
-# plafonné à 0,25 m/s et 1,0 rad/s. Le câblage d'une machine : machines/telecommande/telecommande.yaml
-# (défaut du launch, copié dans src/telecommande/conf/ par Ansible).
+# Défauts SÛRS du package (geste G3) : pas de fichier PNG, ni framebuffer ni toucher (absents, spec L4
+# décision 50), rendu toutes les 200 ms, manche du boîtier plafonné à 0,25 m/s et 1,0 rad/s. Le câblage
+# d'une machine : machines/telecommande/telecommande.yaml (défaut du launch, copié dans
+# src/telecommande/conf/ par Ansible).
 ecran:
   png: ""
+  fb: ""
+toucher:
+  peripherique: ""
 rendu_ms: 200
 manche:
   modele: boitier

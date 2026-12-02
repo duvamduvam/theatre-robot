@@ -1,4 +1,7 @@
 # Paquets apt de l'image (lot L4a, geste G8). python3-evdev (L4d-1b) : le toucher (spec L4 décision 37).
+# python3-serial (L4d-1c, décision 44) : le manche et le gant (pilotes série). numpy (conversion de
+# l'écran) est déjà dans l'image : l'essai d'écran du 02/12 l'y a utilisé.
 python3-pip
 tzdata
 python3-evdev
+python3-serial

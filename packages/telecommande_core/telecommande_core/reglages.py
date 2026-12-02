@@ -4,6 +4,11 @@ les défauts sûrs : config/telecommande.yaml.
 
     ecran:
       png: chemin du PNG courant de l'écran (le pilote SIM l'écrit ; "" = pas de fichier)
+      fb: framebuffer du pilote MATÉRIEL ("" = écran absent)
+    toucher:
+      peripherique: évènements evdev du toucher ("" = toucher absent)
+      coins: les bruts des quatre croix de calibrage (haut_gauche, haut_droite, bas_droite,
+             bas_gauche : [x, y], entiers de 0 à 4095), obligatoires avec un périphérique
     rendu_ms: période du rendu de l'écran, 100 à 500 (défaut 200)
     manche:
       modele: boitier (manche x / y) | faders (gauche / droite) — spec L4 décision 22 bis
@@ -14,6 +19,11 @@ Les bornes hautes des plafonds sont les maxima du robot (`max_linear` 0,5 et `ma
 pont web, spec L4 décision 17) : aucune configuration ne les dépasse. rendu_ms s'arrête à 500 : un
 rendu en retard de plus d'une seconde désarme le manche (logique.RENDU_BLOQUE_MS), la période doit
 laisser de la marge sous ce seuil.
+
+Chemins du matériel (spec L4 décision 50) : vides par défaut, une famille sans chemin est `absent` ;
+la sim lit le même fichier et les ignore. Les coins sont écartés de 1 000 bruts au moins (les deux
+de gauche des deux de droite, ceux du haut de ceux du bas) : en deçà, la conversion en pixels
+divise presque par zéro — un overlay aux axes échangés donne justement cela.
 """
 import yaml
 
@@ -21,6 +31,8 @@ RENDU_MS_MIN, RENDU_MS_MAX, RENDU_MS_DEFAUT = 100, 500, 200
 MODELES = ("boitier", "faders")
 LINEAIRE_MAX, ANGULAIRE_MAX = 0.5, 1.0
 MANCHE_DEFAUT = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}
+COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
+BRUT_MAX, ECART_COINS_MIN = 4095, 1000
 
 
 class ReglagesError(ValueError):
@@ -34,26 +46,58 @@ def _plafond(manche, cle, borne):
     return float(valeur)
 
 
+def _section(brut, nom, cles):
+    section = brut.get(nom, {})
+    if not isinstance(section, dict) or set(section) - set(cles):
+        raise ReglagesError(f"réglages : {nom} n'admet que {', '.join(cles)}, reçu {section!r}")
+    return section
+
+
+def _chemin(section, nom, cle):
+    valeur = section.get(cle, "")
+    if not isinstance(valeur, str):
+        raise ReglagesError(f"réglages : {nom}.{cle} est un texte, reçu {valeur!r}")
+    return valeur
+
+
+def _coins(coins):
+    """{nom: (x, y)} : quatre coins nommés, entiers de 0 à 4095, écartés de ECART_COINS_MIN."""
+    if not isinstance(coins, dict) or set(coins) != set(COINS) or not all(
+            isinstance(c, list) and len(c) == 2 and all(type(v) is int and 0 <= v <= BRUT_MAX for v in c)
+            for c in coins.values()):
+        raise ReglagesError(f"réglages : toucher.coins = {', '.join(COINS)} : [x, y] entiers de 0 à "
+                            f"{BRUT_MAX}, reçu {coins!r}")
+    hg, hd, bd, bg = (coins[nom] for nom in COINS)
+    if min(abs(hd[0] - hg[0]), abs(bd[0] - bg[0]), abs(bg[1] - hg[1]), abs(bd[1] - hd[1])) < ECART_COINS_MIN:
+        raise ReglagesError(f"réglages : toucher.coins écartés de {ECART_COINS_MIN} bruts au moins "
+                            f"(gauche / droite, haut / bas), reçu {coins!r}")
+    return {nom: tuple(coins[nom]) for nom in COINS}
+
+
 def valider(brut):
-    """Réglages lus -> {"ecran": {"png": str}, "rendu_ms": int, "manche": {"modele", "lineaire_max",
-    "angulaire_max"}}. Clé inconnue, type faux ou borne franchie : ReglagesError."""
+    """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
+    "manche": {"modele", "lineaire_max", "angulaire_max"}}. Clé inconnue, type faux ou borne
+    franchie : ReglagesError."""
     if brut is None:
         brut = {}
-    if not isinstance(brut, dict) or set(brut) - {"ecran", "rendu_ms", "manche"}:
-        raise ReglagesError(f"réglages : clés admises ecran, rendu_ms et manche, reçu {brut!r}")
-    ecran = brut.get("ecran", {})
-    if not isinstance(ecran, dict) or set(ecran) - {"png"} or not isinstance(ecran.get("png", ""), str):
-        raise ReglagesError(f"réglages : ecran n'admet que png (texte), reçu {ecran!r}")
+    if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche"}:
+        raise ReglagesError(f"réglages : clés admises ecran, toucher, rendu_ms et manche, reçu {brut!r}")
+    ecran = _section(brut, "ecran", ("png", "fb"))
+    toucher = _section(brut, "toucher", ("peripherique", "coins"))
+    peripherique = _chemin(toucher, "toucher", "peripherique")
+    if peripherique and "coins" not in toucher:
+        raise ReglagesError("réglages : toucher.coins obligatoires avec un toucher (calibrer.py toucher)")
     rendu = brut.get("rendu_ms", RENDU_MS_DEFAUT)
     if type(rendu) is not int or not RENDU_MS_MIN <= rendu <= RENDU_MS_MAX:
         raise ReglagesError(f"réglages : rendu_ms entre {RENDU_MS_MIN} et {RENDU_MS_MAX}, reçu {rendu!r}")
-    manche = brut.get("manche", {})
-    if not isinstance(manche, dict) or set(manche) - set(MANCHE_DEFAUT):
-        raise ReglagesError(f"réglages : manche n'admet que {', '.join(MANCHE_DEFAUT)}, reçu {manche!r}")
+    manche = _section(brut, "manche", tuple(MANCHE_DEFAUT))
     modele = manche.get("modele", MANCHE_DEFAUT["modele"])
     if modele not in MODELES:
         raise ReglagesError(f"réglages : manche.modele parmi {', '.join(MODELES)}, reçu {modele!r}")
-    return {"ecran": {"png": ecran.get("png", "")}, "rendu_ms": rendu,
+    return {"ecran": {"png": _chemin(ecran, "ecran", "png"), "fb": _chemin(ecran, "ecran", "fb")},
+            "toucher": {"peripherique": peripherique,
+                        "coins": _coins(toucher["coins"]) if "coins" in toucher else None},
+            "rendu_ms": rendu,
             "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", LINEAIRE_MAX),
                        "angulaire_max": _plafond(manche, "angulaire_max", ANGULAIRE_MAX)}}
 

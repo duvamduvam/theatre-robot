@@ -595,11 +595,15 @@ def test_le_gant_agit_par_son_nom():
 
 
 # ---------------------------------------------------------------- l'état publié
-def test_etat_deux_temoins_et_enveloppe_valide():
+def test_etat_cinq_temoins_et_enveloppe_valide():
+    """Décision 47 (L4d-1c) : après `liaison` et `manche`, la santé de l'écran, du toucher et du gant."""
     tc, _, _ = faire()
     organes, refus = tc.etat(1500)
     assert organes == [{"nom": "liaison", "type": "temoin", "valeur": True, "sante": "ok"},
-                       {"nom": "manche", "type": "temoin", "valeur": False, "sante": "ok"}] and refus is None
+                       {"nom": "manche", "type": "temoin", "valeur": False, "sante": "ok"},
+                       {"nom": "ecran", "type": "temoin", "valeur": True, "sante": "ok"},
+                       {"nom": "toucher", "type": "temoin", "valeur": True, "sante": "ok"},
+                       {"nom": "gant", "type": "temoin", "valeur": True, "sante": "ok"}] and refus is None
     organes, _ = tc.etat(9000)
     assert organes[0]["valeur"] is False
     tc.pilotes.manche.sante = lambda: "absent"
@@ -609,6 +613,19 @@ def test_etat_deux_temoins_et_enveloppe_valide():
     texte = appareils.encoder_etat("telecommande", "sim", "dev", 9000, *tc.etat(9000))
     assert appareils.decoder_etat(texte, "telecommande")["refus"] == {
         "code": "liaison_perdue", "detail": "refusé : liaison perdue", "t_ms": 9000}
+
+
+@pytest.mark.parametrize("famille, sante, i", [("ecran", "erreur", 2), ("toucher", "absent", 3),
+                                               ("gant", "absent", 4)])
+def test_chaque_famille_a_son_temoin_et_le_diagnostic_la_nomme(famille, sante, i):
+    """Décision 47 : témoin faux et santé recopiée ; diagnostics en ERROR par la règle du gabarit."""
+    from theatre_gabarit.noeud import niveau_diagnostic
+    tc, _, pilotes = faire()
+    getattr(pilotes, famille).sante = lambda: sante
+    organes, refus = tc.etat(1500)
+    assert organes[i] == {"nom": famille, "type": "temoin", "valeur": False, "sante": sante}
+    assert [o["sante"] for o in organes].count("ok") == 4
+    assert niveau_diagnostic(organes, refus, 1500)[1] == f"{famille} {sante}"
 
 
 def test_seance_illisible_efface_la_seance():

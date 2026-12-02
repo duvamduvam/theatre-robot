@@ -994,7 +994,17 @@ l'implémenteur s'arrête et le rapporte.
     d'écart au plus**, sinon arrêt et rapport. Puis cinquante appuis francs comptés à l'écran :
     **50 contacts, ni 49 ni 51**.
     - **Repli décidé d'avance** : si un appui en donne deux, le pilote ignore un appui qui suit
-      un relâchement de moins de 60 ms, et le compte est refait.
+      un relâchement de moins de 60 ms, et le compte est refait. **Appliqué après E1 (02/12,
+      16 h 45)** : 51 contacts pour 50 appuis. Le délai se mesure à l'heure du NOYAU (`timestamp()`
+      de l'évènement) : `contacts` lit des `(type, code, valeur, heure)` au lieu de triplets.
+      `REBOND_S = 0.060` est une constante du pilote (aucune clé de réglage). Gravé : un second
+      appui à 40 ms puis 59 ms d'un relâchement est ignoré, à 60 ms puis 80 ms il compte ; cinq
+      mutants rouges. `calibrer.py` compte par le même `lire_bruts`, donc avec le repli.
+    - **Mesures de E1 (02/12)** : contrôle des cinq croix hors coins à **6,3 px** au plus ; coins
+      gravés dans `telecommande.yaml` : haut-gauche 392, 689 ; haut-droite 3715, 638 ; bas-droite
+      3694, 3583 ; bas-gauche 380, 3583. La croix (460, 20) a reçu un premier contact aberrant
+      (1991, 676) avant deux justes : la médiane de trois l'a écarté. Le compte de cinquante
+      appuis est à refaire avec le repli.
     - **Santé** : `absent` (chemin vide, périphérique introuvable ou disparu), `ok` (ouvert).
       **Ce qu'il ne voit pas** : une dalle qui ne répond plus (T42) n'émet rien, comme un écran
       que personne ne touche. Limite écrite.
@@ -1230,7 +1240,9 @@ conduit plus.
 ### 13.10 Risques
 
 - **Le toucher résistif** : un appui pris au premier échantillon peut tomber à côté ou compter
-  double. Mesuré en E1 (neuf croix, cinquante appuis) ; repli écrit (décision 53).
+  double. Mesuré en E1 (neuf croix, cinquante appuis) : 51 pour 50 le 02/12, repli appliqué
+  (décision 53), compte à refaire ; un premier contact aberrant vu sur une croix, écarté par la
+  médiane.
 - **Aucun logiciel ne voit un écran noir ou une dalle morte** (décisions 52 et 53). Armé, il
   reste les faders au centre dix secondes, le gant, ou débrancher les faders.
 - **Sans homme-mort et sans ressort**, un fader laissé poussé roule jusqu'au STOP (§10) : le

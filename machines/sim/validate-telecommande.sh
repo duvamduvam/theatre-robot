@@ -9,7 +9,8 @@
 # Sim exigée : jeu_node et le régisseur (jeu-a1, séance en `attente`), jamais servie à une autre
 # épreuve (`neuve`) : GO y lance la séance.
 #   TC1  le nœud <ns>/telecommande est dans le graphe
-#   TC2  telecommande/etat latché : v 1, telecommande, pilote sim, témoins liaison (vrai) et manche (faux) ;
+#   TC2  telecommande/etat latché : v 1, telecommande, pilote sim, témoins liaison (vrai), manche (faux),
+#        écran, toucher et gant (vrais en sim, décision 47) ;
 #        L4d-1a : `roues/battement` (twist_deadman) arrive à 4 Hz au moins sur 3 s d'horloge murale
 #   TC3  aucun signal de présence (D23, décision de David du 30/11) : en 3 s, rien sur
 #        superviseur/battement et aucun `presence` sur jeu/console (une page scène ouverte avec la main
@@ -244,8 +245,10 @@ n_roues = sum(1 for t in battements_roues if debut <= t <= debut + 3.0)
 e = dernier("telecommande/etat")
 o = organes(e)
 bon = ((e["v"], e["appareil"], e["pilote"], e["refus"], sorted(o))
-       == (1, "telecommande", "sim", None, ["liaison", "manche"])
-       and o["liaison"]["valeur"] is True and o["manche"]["valeur"] is False and n_roues >= 12)
+       == (1, "telecommande", "sim", None, ["ecran", "gant", "liaison", "manche", "toucher"])
+       and {n: x["valeur"] for n, x in o.items()}
+       == {"liaison": True, "manche": False, "ecran": True, "toucher": True, "gant": True}
+       and n_roues >= 12)
 verdict(bon, "TC2 état latché : v=%s %s pilote=%s refus=%s témoins %s ; roues/battement %d en 3 s (≥ 12)"
         % (e["v"], e["appareil"], e["pilote"], e["refus"], {n: x["valeur"] for n, x in o.items()}, n_roues))
 
@@ -463,7 +466,7 @@ d_zero = premier_zero("cmd_vel_remote", t_gel) if gele else None
 forme = apres_le_zero("cmd_vel_remote", t_gel) if gele else []
 d_bat = (d_zero - avant_gel[-1]) if d_zero is not None and avant_gel else None
 bon = (bon_arme and gele and desarme and d_zero is not None and d_zero - t_gel <= 1.5
-       and forme == [(0.0, 0.0)] * 5 and temoins == {"liaison": False, "manche": False}
+       and forme == [(0.0, 0.0)] * 5 and temoins == {"liaison": False, "manche": False, "ecran": True, "toucher": True, "gant": True}
        and arme_sous_voile is False and twists_voile == 0)
 verdict(bon, "TC19 liaison perdue : armé %s, deadman %s gelé %s ; 1er nul %s après le gel (≤ 1 500), %s après "
         "le dernier battement reçu, puis %s ; témoins %s ; Armer touché sous le voile : armé %s, %s Twist ; gel tenu %s"
