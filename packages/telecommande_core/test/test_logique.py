@@ -744,3 +744,61 @@ CAS_PIED = [  # (âge de corps/etat en s ou None = jamais reçu, séance, cause)
 def test_le_pied_et_la_page_scene_allument_la_meme_chose(cas, allume):
     assert _paire(*cas) == allume
     assert _pied_allume(*cas) == allume
+
+
+# ---------------------------------------------------------------- T46 : le journal de l'essai E2
+def _journal():
+    lignes = []
+    tc, sorties, pilotes = faire()
+    tc.journal = lignes.append
+    return tc, sorties, pilotes, lignes
+
+
+def test_t46_chaque_contact_est_journalise_pixel_zone_ecran_resultat():
+    tc, _, pilotes, lignes = _journal()
+    tc.tic(0)
+    pilotes.toucher.injecter(400, 80)          # Envoyer
+    pilotes.toucher.injecter(188, 15)          # l'onglet Conduire
+    pilotes.toucher.injecter(470, 20)          # le point de liaison : hors zone
+    tc.tic(10)
+    pilotes.toucher.injecter(165, 120)         # Armer, sur l'écran AFFICHÉ (encore Jeu) : la liste du fil
+    tc.tic(20)
+    assert lignes == [
+        "contact (400, 80) -> envoyer None (écran jeu, onglet jeu) : accepté",
+        "contact (188, 15) -> onglet conduire (écran jeu, onglet jeu) : accepté",
+        "contact (470, 20) -> hors zone (écran jeu, onglet jeu)",
+        "contact (165, 120) -> envoyer None (écran jeu, onglet jeu) : accepté"]
+
+
+def test_t46_un_contact_ignore_est_journalise():
+    tc, _, pilotes, lignes = _journal()
+    pilotes.toucher.injecter(418, 290)
+    tc.tic(0)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(418, 290)
+    tc.tic(10)
+    assert lignes == ["contact (418, 290) ignoré : écran ok, aucun rendu",
+                      "contact (418, 290) ignoré : écran erreur, rien de montré"]
+
+
+def test_t46_le_refus_d_un_contact_est_journalise():
+    tc, _, pilotes, lignes = _journal()
+    tc.action("onglet", "ecran", "conduire", 0)
+    tc.tic(0)
+    pilotes.toucher.injecter(165, 120)         # Armer : un seul battement (faire), refusé
+    tc.tic(10)
+    assert lignes == ["contact (165, 120) -> armer None (écran armer, onglet conduire) : "
+                      "refusé : liaison trop faible pour armer"]
+
+
+def test_t46_les_trames_du_manche_quand_elles_changent_ou_arme():
+    """Toutes les positions d'un tic sur une ligne ; rien quand la position ne bouge pas, désarmé."""
+    tc, _, pilotes, lignes = _journal()
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(0)
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(50)                                 # même position, désarmé : rien
+    pilotes.manche.injecter(0.25, -0.5)
+    pilotes.manche.injecter(0.5, -1.0)
+    tc.tic(100)
+    assert lignes == ["manche (+0.000, +0.000)", "manche (+0.250, -0.500) (+0.500, -1.000)"]

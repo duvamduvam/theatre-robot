@@ -48,6 +48,10 @@ de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarme
 refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
 L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
+Journal (T46, essai E2 de L4d-1c c-2) : chaque contact (pixel, zone visée, écran affiché, résultat) et
+les trames du manche (toutes celles d'un tic, quand la position change ou manche armé : rien au repos)
+partent dans `journal` (le logger du nœud), pour compter par l'outil et non à l'œil.
+
 L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part sur `robot_lights`
 {"brightness"} (le contrat existant, global au ruban). L'impro reste gelée (STOP IMPRO sans effet).
 """
@@ -125,9 +129,11 @@ def _borner(v, plafond):
 
 
 class Telecommande:
-    def __init__(self, pilotes, config, publier, heure=heure_locale):
+    def __init__(self, pilotes, config, publier, heure=heure_locale, journal=lambda texte: None):
         """`config` : telecommande_core.reglages.valider ; `publier(topic, valeur, duree_ms=0)` :
-        envoie sur un topic du robot (le nœud y met le codec StringTime) ; `heure(t_ms)` : « HH:MM »."""
+        envoie sur un topic du robot (le nœud y met le codec StringTime) ; `heure(t_ms)` : « HH:MM » ;
+        `journal(texte)` : une ligne du journal du nœud (T46)."""
+        self.journal = journal
         self.pilotes = pilotes
         self.rendu_ms = config["rendu_ms"]
         self.manche = config["manche"]  # modele, lineaire_max, port… (reglages.valider)
@@ -261,6 +267,8 @@ class Telecommande:
         David du 30/11) : ni `superviseur/battement`, ni `{"presence": true}` sur jeu/console."""
         lectures = [lecture for lecture in self.pilotes.manche.lire() if _lisible(lecture)]
         if lectures:
+            if self._arme or lectures[-1] != self._lecture:
+                self.journal("manche " + " ".join(f"({a:+.3f}, {b:+.3f})" for a, b in lectures))
             self._lecture, self._lecture_ms = lectures[-1], t_ms
         for x, y in self.pilotes.toucher.lire():
             self._toucher(x, y, t_ms)
@@ -316,10 +324,14 @@ class Telecommande:
         rendu_ms plus tôt), pas recalculée : un pied passé de STOP à GO entre l'image et le doigt
         envoie le STOP que le doigt visait. Écran pas `ok` : rien n'est montré, aucun toucher n'agit."""
         if self._affichee is None or self.pilotes.ecran.sante() != "ok":
-            return
+            return self.journal(f"contact ({x}, {y}) ignoré : écran {self.pilotes.ecran.sante()}, "
+                                f"{'aucun rendu' if self._affichee is None else 'rien de montré'}")
         zone = ecran.zone_touchee(self._affichee, x, y)
-        if zone is not None:
-            self.action(zone[0], "ecran", zone[1], t_ms)
+        vu = f"écran {self._affichee['ecran']}, onglet {self._affichee['onglet']}"
+        if zone is None:
+            return self.journal(f"contact ({x}, {y}) -> hors zone ({vu})")
+        refus = self.action(zone[0], "ecran", zone[1], t_ms)
+        self.journal(f"contact ({x}, {y}) -> {zone[0]} {zone[1]} ({vu}) : {refus or 'accepté'}")
 
     def action(self, nom, origine, arg, t_ms):
         """La porte d'entrée. Rend le texte du refus, ou "" si l'action est acceptée."""

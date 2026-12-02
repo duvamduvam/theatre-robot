@@ -16,7 +16,8 @@ from telecommande_core.pilotes import materiel, sim
 def main():
     app = NoeudAppareil(contrat.NOM_NOEUD, contrat.NOM_APPAREIL,
                         {"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)
-    regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros))
+    regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros),
+                                  journal=app.ros.get_logger().info)
     app.demarrer(regles.etat, regles.repos, regles.tic)
     app.abonner_sim(contrat.SIM_TOUCHER, regles.toucher_sim)
     app.abonner_sim(contrat.SIM_MANCHE, regles.manche_sim)

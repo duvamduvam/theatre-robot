@@ -189,6 +189,49 @@ déploiement) et écrit `~/ros2_ws/log/calibrage-faders.json`. Le port vient de 
 `/hote/dev/didier-manche` (`--port` pour un autre). Les 10 % de zone morte de la logique restent
 par-dessus.
 
+### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
+
+Vingt-cinq minutes, Pi `c` sur l'établi (écran monté, faders en USB), **Pi robot allumé HORS du
+robot, aucun moteur relié** (rien ne roule : E2 prouve la chaîne jusqu'à `cmd_vel`, pas les roues ;
+c'est C1). Aucun agent ne publie : la main de David est sur les faders, le PC LIT seulement
+(`ROS_DOMAIN_ID=42 ros2 topic echo /didier/cmd_vel_remote`, puis `/didier/cmd_vel` du Pi robot).
+Le compte se fait **par le journal du nœud**, pas à l'œil : chaque contact y écrit une ligne
+`contact (x, y) -> <action> <arg> (écran …, onglet …) : accepté|refusé : …` (ou `hors zone`, ou
+`ignoré`), et les trames du manche `manche (+g, +d) …` (toutes celles d'un tic, quand la position
+change ou manche armé). Avant de commencer, noter l'heure : `T0=$(date -Iseconds)` sur le Pi `c`.
+
+Les consignes ci-dessous sont à lire à David **une par une, en gros**, mains sur le boîtier.
+
+| # | Consigne (en gros) | Ce qu'on compte, ce qu'on attend |
+|---|---|---|
+| 0 | **POSE LE FIRMWARE**, puis **TRACE LE REPÈRE DU CENTRE** | « Poser le firmware des faders » ci-dessus ; `ls /dev/serial/by-id/` : un seul port pour ce Pico |
+| 1 | **CALIBRE LES FADERS** : dix retours au repère par fader, sans regarder | « Calibrer les faders » ; centre et zone morte (≤ 300) recopiés, commit, redéploiement, `./ecart-pi.sh control` vert |
+| 2 | **TOUCHE CHAQUE ONGLET CINQ FOIS** (Jeu, Ordres, Conduire, Réglages) | 20 lignes `-> onglet <le bon>`, aucune `hors zone` ni autre cible : **20 sur 20** |
+| 3 | **TOUCHE « RÉGLAGES » CINQUANTE FOIS**, franchement | 50 lignes `-> onglet reglages` : **50, ni 49 ni 51** (D47 et anti-rebond) |
+| 4 | **ARME, PUIS TOUCHE « LÂCHER »**, cinq fois | 5 lignes `-> armer … : accepté` puis 5 `-> lacher … : accepté` ; bandeau « manche désarmé : lâché » ; PC : cinq Twist nuls chaque fois |
+| 5 | **ARME, PUIS TOUCHE STOP**, cinq fois | 5 lignes `-> stop None (écran conduite …) : accepté` ; PC : cinq nuls puis `jeu/console` stop chaque fois. Un STOP ou un Lâcher tombé ailleurs = **à rapporter** |
+| 6 | **ARME, FADERS AU REPÈRE** | journal `manche (+0.000, +0.000)` ; écran « au centre : désarmé dans 10 s » ; PC : (0, 0) |
+| 7 | **BOUGE UN FADER À PEINE, DANS LA ZONE MORTE** | journal : position non nulle sous `zone_morte` (avant les 10 % du cœur) ; PC : toujours (0, 0) |
+| 8 | **POUSSE LES DEUX FADERS À FOND** (vitesse manuelle 60 %) | PC : linéaire **0,15**, angulaire **0** ; puis `cmd_vel` du Pi robot pareil |
+| 9 | **LE FADER GAUCHE SEUL, À FOND** | PC : linéaire **0,075**, angulaire **−0,259** (vers la droite ; D46 : la roue droite resterait à 0) |
+| 10 | **CROISE : GAUCHE EN AVANT, DROIT EN ARRIÈRE** | PC : linéaire **0**, angulaire **−0,517** (pivot à droite) |
+| 11 | **LÂCHE, DIX RETOURS AU CENTRE, PUIS ATTENDS** | l'écran dit « au centre » dix fois ; à 10 s, « manche désarmé : 10 s au centre » |
+| 12 | **ARME, POUSSE, DÉBRANCHE LES FADERS** | « manche désarmé : manche muet », cinq nuls vus du PC ; rebranché : témoin `manche` sain sans redémarrage, toujours désarmé |
+| 13 | **ÉTEINS LE PI ROBOT**, puis **TOUCHE « ARMER »**, puis **ENVOIE UNE RÉPLIQUE** | point rouge ; `-> armer … : refusé : liaison perdue` ; la réplique part (`-> envoyer … : accepté`, le PC la lit sur `audio`) |
+
+Compter, sur le Pi `c` :
+
+```bash
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 \
+    | grep -o 'contact ([0-9]*, [0-9]*) -> [a-z_]* [^ ]*' | awk '{print $5, $6}' | sort | uniq -c
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep -c 'hors zone\|ignoré'
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep 'manche (' | tail -20
+```
+
+À relever aussi (revue 5 §5) : l'ouverture du port ne relance pas `code.py` (le `seq` des trames ne
+repart pas de 0 à l'ouverture) ; Pico à moitié enfiché, le tic ne gèle pas (l'écran continue de
+répondre). Tout changement du chemin roues après E2 oblige à la rejouer avant C1.
+
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
   `/<ROBOT_NAME>/`, défaut **`/didier/`** : `/didier/face`, `/didier/cmd_vel`,
