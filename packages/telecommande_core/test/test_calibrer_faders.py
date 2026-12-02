@@ -33,3 +33,16 @@ def test_zone_morte_300_admise_301_arret():
 def test_centre_hors_de_300_arret():
     resultat, arret = calibrer.resultat_faders({"gauche": [301] * 10, "droite": [0] * 10})
     assert resultat is None and "hors de ±300" in arret
+
+
+def test_centre_excentre_un_retour_mesure_au_bord_de_la_zone_reste_a_0():
+    """Relecture adverse de c-2 : zone morte calculée en brut par le calibrage, appliquée en brut par le
+    pilote. Centre 300 (le bord admis), un retour à 250 du repère -> zone morte 300 ; un retour à 270
+    du centre, de chaque côté, rend 0 (appliquée après l'échelle, 270 / 700 = 385 millièmes > 300)."""
+    from telecommande_core.pilotes.serie import MancheFaders
+    resultat, arret = calibrer.resultat_faders({"gauche": [300] * 9 + [50], "droite": [0] * 10})
+    assert arret is None and resultat == {"centre": [300, 0], "zone_morte": 300}
+    manche = MancheFaders()
+    manche.zone_morte = resultat["zone_morte"]
+    assert manche.convertir(300 - 270, 300) == 0.0 and manche.convertir(300 + 270, 300) == 0.0
+    assert manche.convertir(300 + 301, 300) == 0.002 and manche.convertir(1000, 300) == 1.0

@@ -62,10 +62,11 @@ def test_trames_gravees():
         assert decode_frame(refusee) is None
 
 
-@pytest.mark.parametrize("brut, attendu", [(-169, 0.0), (-44, 0.0), (-43, 0.001), (0, 0.062), (-585, -0.411),
-                                            (662, 1.0), (1000, 1.0), (-1000, -1.0)])
+@pytest.mark.parametrize("brut, attendu", [(-169, 0.0), (-19, 0.0), (-319, 0.0), (-18, 0.001), (-320, -0.001),
+                                            (0, 0.027), (-585, -0.39), (662, 1.0), (1000, 1.0), (-1000, -1.0)])
 def test_centre_et_zone_morte_graves(brut, attendu):
-    """Décision 56 : centre -169, zone morte 150 ; la demi-course est le côté court (831)."""
+    """Décision 56 : centre -169, zone morte 150 EN BRUT (relecture adverse de c-2 : la même unité que
+    le calibrage) ; la demi-course est le côté court (831), (|écart| - 150) / 681 en millièmes."""
     p = serie.MancheFaders()
     p.zone_morte = 150
     assert p.convertir(brut, -169) == attendu

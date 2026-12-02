@@ -18,8 +18,9 @@ les défauts sûrs : config/telecommande.yaml.
             pilote du boîtier vient en L4d-2)
       centre: [gauche, droite], le brut de chaque fader au repère, en millièmes de la demi-course,
               entiers de -300 à 300 — mesuré par `calibrer.py faders` (T4)
-      zone_morte: millièmes autour du centre, entier de 100 à 300 (décision 41 : 100 au moins avec
-                  faders) — mesurée par le même script
+      zone_morte: en brut (l'échelle de la trame, -1 000 … +1 000) autour du centre, entier de 100 à
+                  300 (décision 41 : 100 au moins avec faders) — mesurée par le même script, dans la
+                  même unité
 
 Les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web, spec L4 décision 17) bornent le
 plafond : aucune configuration ne les dépasse. Depuis D46 (décision 68), la rotation est DÉRIVÉE du

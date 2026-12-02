@@ -1067,7 +1067,11 @@ l'implémenteur s'arrête et le rapporte.
     déclare qu'un port de DONNÉES, sans console ni REPL (aucun octet ne peut arrêter `code.py`, et le
     lien udev n'a qu'un port à viser) ; le firmware n'émet que port ouvert par un lecteur (DTR, que
     pyserial et le noyau lèvent à l'ouverture), rien ne s'entasse sans lecteur ; le pilote n'écrit
-    rien et ne règle jamais 1 200 bauds. `manche.port`, `centre` et `zone_morte` s'écrivent ensemble
+    rien et ne règle jamais 1 200 bauds. **Décision 55 amendée par la relecture adverse de c-2** : la
+    zone morte s'applique en BRUT autour du centre, avant la mise à l'échelle (le calibrage la mesure
+    en brut ; comptée après l'échelle, un centre excentré la rétrécissait : centre 300, zone 300,
+    un retour à 270 du centre rendait 0,12). Valeurs de la décision 56 regravées : centre -169, zone
+    150 : -19 et -319 → 0 ; -18 → 0,001 ; 0 → 0,027 ; -585 → -0,39 ; 662 et 1 000 → 1. `manche.port`, `centre` et `zone_morte` s'écrivent ensemble
     (un port sans centre est refusé) : le dépôt garde `port` vide jusqu'au calibrage de E2.
 
     **Tests, valeurs gravées.** Trames : `R;7;-169;-146;00;86` est acceptée ; la même avec `87`,

@@ -173,8 +173,9 @@ par seconde, sans redémarrer le nœud.
   que personne ne touche.
 - **`serie.py`** (L4d-1c c-2) : le lecteur de port série et le manche à faders. Chaque trame valide
   (`R;seq;gauche;droite;00;crc8`, `trames.py`, CRC-8) rend (gauche, droite) en [-1, 1] :
-  `apply_deadzone(brut, centre, 1000 - |centre|, zone_morte) / 1000` par fader (le centre et la zone
-  morte vivent dans `telecommande.yaml`, pas dans le firmware). `lire()` **vide tout** ce que le noyau
+  par fader, la zone morte en BRUT autour du centre (l'unité où `calibrer.py faders` la mesure), puis
+  `(|brut − centre| − zone_morte) / (1000 − |centre| − zone_morte)` en millièmes, borné à 1 (le
+  centre et la zone morte vivent dans `telecommande.yaml`, pas dans le firmware). `lire()` **vide tout** ce que le noyau
   tient à chaque tic, la trame la plus récente en dernier (sinon le retard s'accumule sans jamais être
   « muet ») ; port muet = liste vide, jamais la dernière position répétée. Lecture à `timeout=0`,
   **ouverture dans un fil à part** (un port USB malade retient `open` : le tic ne l'attend pas), une

@@ -26,7 +26,7 @@ import time
 
 from theatre_gabarit.pilotes import ABSENT, ERREUR, OK
 
-from telecommande_core.pilotes.trames import AXE_MAX, apply_deadzone, decode_frame
+from telecommande_core.pilotes.trames import AXE_MAX, decode_frame
 
 BAUDS = 115200          # sans effet sur de l'USB CDC ; surtout pas 1 200 (retour au chargeur du RP2040)
 LIGNE_MAX = 256         # décision 45 : tampon de ligne borné ; au-delà, ce qui traîne est jeté
@@ -148,8 +148,15 @@ class MancheFaders:
 
     def convertir(self, brut, centre):
         """Décision 55 : la demi-course retenue est le côté COURT, pour que les deux sens atteignent la
-        pleine échelle ; la zone morte est comptée autour du centre mesuré."""
-        return apply_deadzone(brut, centre, AXE_MAX - abs(centre), self.zone_morte) / AXE_MAX
+        pleine échelle. La zone morte est en BRUT autour du centre mesuré, AVANT la mise à l'échelle :
+        c'est l'unité où `calibrer.py faders` la mesure (plus grand écart au repère + 50) ; comptée
+        après l'échelle, un centre excentré l'aurait rétrécie (relecture adverse de c-2). Au-delà, la
+        sortie repart de 0 jusqu'à ±1 en butée du côté court, en millièmes entiers (comme la trame)."""
+        ecart, course = brut - centre, AXE_MAX - abs(centre)
+        if abs(ecart) <= self.zone_morte:
+            return 0.0
+        sortie = min(AXE_MAX, (abs(ecart) - self.zone_morte) * AXE_MAX // (course - self.zone_morte))
+        return (sortie if ecart > 0 else -sortie) / AXE_MAX
 
     def injecter(self, a, b):
         """Une position d'essai n'a de sens qu'en sim : ignorée sur le matériel (spec L4 décision 49)."""
