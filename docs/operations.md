@@ -25,6 +25,12 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   égaler `attendu/<groupe>.txt` (`?` = toléré). Rouge = écart nommé. Après un changement voulu
   (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter. (e) depuis
   L4d-1c c-0 (D41) : rouge tant que `/var/run/reboot-required` existe sur le Pi — redémarrer le Pi.
+- **Image reconstruite d'office quand sa recette change** (T45, L4d-1c c-2, spec L4 décision 67) :
+  le rôle `conteneur` compare l'empreinte sha256 de `conf/docker/Dockerfile`, `conf/packages-docker.txt`
+  et `conf/requirements.txt` (même définition que la fumée) à `~/ros2_ws/.recette-de-l-image` ;
+  image absente ou empreinte différente → `docker compose build`, puis `build/` et `install/` vidés
+  (colcon complet). Jamais à chaque déploiement. En `--check`, l'écart rougit le volet (a)
+  d'`ecart-pi.sh`. Premier passage après c-2 : chaque Pi (sans empreinte) reconstruit une fois.
 - **Réinstallation d'un Pi reflashé** : `install-pios-lite.yml` (Docker, I²C, service) puis
   `deploy-pios.yml` comme ci-dessus. ⚠️ Tant que les images ARM ne sont pas republiées sur le
   Hub, l'image tirée est la Humble de 2024 : reconstruire sur le Pi

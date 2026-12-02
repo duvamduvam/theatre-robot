@@ -31,13 +31,47 @@
   failed_when: false
   check_mode: false
 
-- name: Build the compose image missing on the Pi (first deployment)
+# T45 (L4d-1c c-2, spec L4 décision 67) : une image PRÉSENTE mais dont la recette a changé n'était
+# jamais reconstruite (vu le 02/12 : python3-serial ajouté à la liste apt, absent du conteneur), et
+# ecart-pi.sh restait vert. Recette = les fichiers qui font l'image, même définition que la fumée
+# (machines/sim/fumee/images.py) : le Dockerfile et les deux listes copiées avant tout ; le reste de
+# conf/ et les sources sont montés ou recopiés à chaque build, et reconstruire pour eux viderait
+# build/ et install/ à chaque déploiement. L'empreinte est lue sur le Pi APRÈS le rsync (rôle
+# synchronise, plus haut) ; un fichier de la recette absent fait échouer le jeu (pipefail).
+- name: Compute the image recipe fingerprint
+  ansible.builtin.shell:
+    cmd: set -o pipefail && sha256sum {{ conteneur_recette | join(' ') }} | sha256sum | cut -d' ' -f1
+    chdir: "{{ conteneur_conf }}"
+    executable: /bin/bash
+  register: recette_courante
+  changed_when: false
+  check_mode: false
+
+- name: Read the recipe fingerprint of the current image
+  ansible.builtin.slurp:
+    src: "{{ ansible_env.HOME }}/{{ ros2_ws }}/.recette-de-l-image"
+  register: recette_de_l_image
+  failed_when: false
+  check_mode: false
+
+# Image absente (premier déploiement) OU recette changée → build. Jamais à chaque déploiement.
+# La suite existante fait le reste : identifiant d'image changé → build/ et install/ vidés.
+- name: Build the compose image (missing, or its recipe changed)
   become: yes
   ansible.builtin.command:
     cmd: docker compose -f "{{ conteneur_compose }}" build
   when:
-    - image_presente.rc != 0
+    - image_presente.rc != 0 or (recette_de_l_image.content | default('') | b64decode | trim) != recette_courante.stdout
     - not ansible_check_mode
+
+# Écrite APRÈS le build réussi seulement (un build qui échoue arrête le jeu avant). En --check, la
+# copie n'écrit rien mais se rapporte « changed » si l'empreinte diffère : ecart-pi.sh rouge au
+# volet (a) tant que l'image est périmée (D41 appliqué à l'image).
+- name: Record the recipe fingerprint of the image
+  ansible.builtin.copy:
+    content: "{{ recette_courante.stdout }}\n"
+    dest: "{{ ansible_env.HOME }}/{{ ros2_ws }}/.recette-de-l-image"
+    mode: "0644"
 
 # Image changée → build/ et install/ de l'hôte sont PÉRIMÉS (vécu le 08/11 au L1e-3d : nouvelle
 # image de la vision = libfastcdr plus récente ; le cache CMake de build/theatre_interfaces, sur

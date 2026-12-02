@@ -3,6 +3,10 @@
 # et conf/docker/arm/docker-compose-arm.yml du projet déployé.
 conteneur_nom: "dadou-{{ project_name }}-container"
 conteneur_compose: "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/docker/arm/docker-compose-arm.yml"
+# Recette de l'image (T45, spec L4 décision 67) : relative à la conf de la machine sur le Pi, même
+# définition que la fumée (machines/sim/fumee/images.py). Une empreinte qui change = image reconstruite.
+conteneur_conf: "{{ ansible_env.HOME }}/{{ ros2_ws }}/src/{{ project_ros_dir }}/conf"
+conteneur_recette: [docker/Dockerfile, packages-docker.txt, requirements.txt]
 # Nœuds qui doivent apparaître (liste PAR MACHINE, machines/<machine>/machine.yml) ; vide = pas d'attente.
 noeuds_attendus: []
 # Attente de la fin du colcon build + démarrage des nœuds : 90 × 10 s = 15 min, de quoi couvrir
