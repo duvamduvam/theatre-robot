@@ -639,7 +639,8 @@ nulle part ailleurs. L'ordre compte : tout ce qui change le chemin roues (lignes
    aux faders : D43 — **L4d-1c**, sous-lots c-0 à c-3 ([spec L4 §13](spec-L4-telecommande.md) ; le
    gant, c-4, n'est pas sur ce chemin).
 6. **T22 et D34 tranchés** (armer sur un seul battement ; tout envoi suspendu au seul
-   `twist_deadman`) : T22, D34 — questions 1 et 2 de la spec L4 §13.9, appliquées en L4d-1c c-2.
+   `twist_deadman`) : T22, D34 — **décidés le 02/12** (spec L4 décisions 62 et 63 : trois battements
+   pour armer ; seule la conduite exige le battement), à appliquer en L4d-1c c-2.
 7. **Protocole caméra C1 à C4 ci-dessous, 4/4** (T20 corrigé, pas encore joué ; T4 mesuré en C2 ;
    en C1, un seul fader poussé, l'autre au centre : la roue à l'arrêt ne bouge pas, T31) : T20, T4 — après L4d-1c, quand le Pi robot est remonté sur le robot.
 8. **Le coup-de-poing** : un éditeur d'`e_stop` qui **coupe aussi la puissance des moteurs** — un

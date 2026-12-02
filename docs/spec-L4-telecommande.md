@@ -5,7 +5,7 @@ fusionnés (#85, #88, #90) ; L4c fusionné (#95) ; reste L4d. L4d-1 est coupé e
 le 30/11 (§12, spec fermée par Fable ; David a répondu oui aux trois questions du §12.3) : L4d-1a,
 logiciel en sim, fusionné (#99) après relecture adverse Fable ; L4d-1b, matériel : machine,
 déploiement et essai d'écran fusionnés (#106), le reste est L4d-1c, les pilotes matériels (§13,
-spec du 02/12, trois questions ouvertes au §13.9).**
+spec du 02/12, fermée le même jour par les réponses du §13.11).**
 Études mères : [`etude-architecture-globale.md`](etude-architecture-globale.md) §5.6 et §6 (ligne
 L4), [`etudes/etude-ux-telecommande.md`](etudes/etude-ux-telecommande.md) (close le 29/11, maquette
 [`maquette-regie.html`](etudes/ux-telecommande/maquette-regie.html)),
@@ -68,7 +68,7 @@ question 3 du §12.3, oui de David le 30/11) — sans la conduite depuis L4d-1a.
 | L'ancienne télécommande **dans la sim** (service, image, M3 et M6 dans leur forme actuelle) | L4a | la neuve la remplace ; le Pi `c` garde l'ancienne |
 | La copie `legacy/dadou_control_ros/json/playlists/` | L4a | une seule vérité dans `data/`, publiée par le robot |
 | Le bit « homme-mort » et les 4 boutons dans la doc du protocole du boîtier (le format de trame ne change pas) | L4d | décisions du 29/11 |
-| `legacy/dadou_control_ros/` en entier, sa suite CI, son déploiement | **fin de L4d-1b** (protocole caméra 4/4 de la neuve ; question 3 du §12.3, oui de David le 30/11) ; date à revoir : question 3 du §13.9 | elle ne conduit plus depuis L4d-1a ; le repli réel est la page scène, éprouvée chaque nuit |
+| `legacy/dadou_control_ros/` en entier, sa suite CI, son déploiement | **fin de L4d-1b** (protocole caméra 4/4 de la neuve ; question 3 du §12.3, oui de David le 30/11) ; **avancée le 02/12 à la fin de L4d-1c c-3** (décision 66) | elle ne conduit plus depuis L4d-1a ; le repli réel est la page scène, éprouvée chaque nuit |
 | La branche « télécommande » de `wheels_bridge`, les machines `gant-*` : voir §12.1, « Ce que L4d-1a supprime » | L4d-1a | un seul écrivain sur l'entrée 100 du mux |
 
 `wheels_bridge` **reste** pour les animations (fait 1). L'étude du 01/11 le donnait à
@@ -807,8 +807,8 @@ que D43 énumère, et s'arrête à la porte du protocole caméra.
 
 Les décisions 35 à 37, 40 et 41 du §12.2 restent la base ; ce qui en change est dit « amendé ». La
 numérotation continue (44 et suivantes). Opus au minimum (le manche est sur le chemin roues),
-**relecture adverse Fable avant la fusion de c-2**. Trois questions attendent une réponse
-(§13.9) : elles bloquent la porte de c-2, pas le début du lot. Un fait du §13.0 faux sur pièce :
+**relecture adverse Fable avant la fusion de c-2**. Les trois questions du §13.9 ont leur réponse
+(§13.11, décisions 62 à 66) : la spec est fermée. Un fait du §13.0 faux sur pièce :
 l'implémenteur s'arrête et le rapporte.
 
 ### 13.0 Faits relevés le 02/12 (branche `spec-l4d1c`, sur `main` 67e7be52)
@@ -1119,8 +1119,8 @@ de David sur les faders, l'agent lit.
 |---|---|---|
 | **c-0** préalables, sans matériel | D42 (décision 49, sur `AbsentMateriel` d'abord), D41, D40 (60, 61), le paragraphe « Repli » d'`operations.md` corrigé (il décrit une machine qui n'existe plus) | un redémarrage dû rend `ecart-pi.sh control` rouge, constaté une fois sur le Pi |
 | **c-1** écran et toucher | décisions 44 à 48, 50 à 53 ; `calibrer.py` ; `essai_ecran.py` supprimé ; mesures de l'essai d'écran reportées dans `operations.md` (décision 34) | **E1** |
-| **c-2** manche | décisions 54 à 56 et leurs clés ; firmware et `boot.py` des faders (T26) ; T4 ; T22 et D34 selon les réponses (§13.9) ; `modele: faders` et l'épreuve | **E2** ; **relecture adverse Fable** sans bloquant (pilotes série, firmware, diff de `logique.py`) |
-| **c-3** mise en service | « Éteindre » (58), T3 mesuré (59), documentation, suppression de l'ancienne télécommande si la question 3 est tranchée ainsi | **E3** |
+| **c-2** manche | décisions 54 à 56 et leurs clés ; firmware et `boot.py` des faders (T26) ; T4 ; **T22 et D34 : décisions 62 à 65** (`logique.py`, `ecran.py`, épreuve TC19) ; `modele: faders` et l'épreuve | **E2** ; **relecture adverse Fable** sans bloquant (pilotes série, firmware, diff de `logique.py`) |
+| **c-3** mise en service | « Éteindre » (58), T3 mesuré (59), documentation, **suppression de l'ancienne télécommande** (décision 66) | **E3** |
 | **c-4** gant | décision 57 et ses clés ; T26 pour le gant | **E4** |
 
 **Ce que David fait** (Pi `c` sur l'établi, écran monté, faders et gant branchés en USB) :
@@ -1136,9 +1136,12 @@ de David sur les faders, l'agent lit.
   négative, vers la droite), lâcher ; dix retours au
   centre, l'écran dit « au centre » dix fois ; attendre : « 10 s au centre » désarme.
   **Débrancher les faders, armé** : désarmé « manche muet », cinq Twist nuls vus du PC.
-  Rebrancher : témoin `manche` sain sans redémarrage, toujours désarmé.
+  Rebrancher : témoin `manche` sain sans redémarrage, toujours désarmé. Puis **Pi robot
+  éteint** : point rouge en tête d'écran, « Armer » refusé, mais une réplique envoyée part
+  quand même (le bandeau la dit, le PC la lit sur `audio`).
 - **E3, dix minutes**, même banc. Armé, faders poussés : couper le réseau de la télécommande
-  dix secondes (écran « liaison perdue », pas de reprise au retour) ; arrêter le service ;
+  dix secondes (« manche désarmé : liaison perdue », point rouge, pas de reprise au retour) ;
+  arrêter le service ;
   toucher « Éteindre » — cinq Twist nuls vus du PC chaque fois. C'est la répétition à blanc de
   C3 (b) et (c).
 - **E4, dix minutes.** Tenir BOOT en rebranchant le gant. `calibrer.py gant` : montrer les cinq
@@ -1147,12 +1150,11 @@ de David sur les faders, l'agent lit.
 - Hors essais : fixer le bail DHCP du Pi `c` sur la box (T29), sortir le Pi Rev 1.2 du stock (T43).
 
 **Fin de L4d-1c, et la suite.** c-3 fusionné, la ligne 5 de la liste du premier roulage
-(`operations.md`, § « Avant le premier roulage au sol ») est cochée, la ligne 6 aussi si les
-questions 1 et 2 sont appliquées. Le **protocole caméra C1 à C4** est la ligne 7 : il n'est pas
+(`operations.md`, § « Avant le premier roulage au sol ») est cochée, la ligne 6 dès c-2. Le **protocole caméra C1 à C4** est la ligne 7 : il n'est pas
 dans L4d-1c. Il se joue aux faders, roues hors sol, caméra en face, guidé par
 `machines/robot/scripts/validate-cmdvel-protocol.sh`, dès que le Pi robot est remonté sur le
 robot (fait 21). Tout changement du chemin roues fait après E2 (`logique.py`, `serie.py`, le
-firmware des faders, `drive.launch.py`) oblige à rejouer E2 avant C1.
+firmware des faders) oblige à rejouer E2 avant C1.
 
 ### 13.8 Ce que L4d-1c supprime, interdits
 
@@ -1163,18 +1165,17 @@ firmware des faders, `drive.launch.py`) oblige à rejouer E2 avant C1.
 | L'ancien firmware **sur** les deux Pico | c-2 (faders), c-4 (gant) | copies gardées dans `atelier/firmware/*/ancien/` ; plus rien ne lit `<GGDD>` ni `<n>` |
 | L'inverseur des faders comme condition d'émission | c-2 | la trame part sans condition (décision 35) ; armer se fait à l'écran |
 | `atelier/firmware/remote_usb/remote_protocol.py` et `test_remote_protocol.py` du cœur | c-2 | déménagés dans `telecommande_core` (décision 54), une seule copie |
-| `legacy/dadou_control_ros/` (324 fichiers), sa suite de CI, les lectures des trois tests du cœur (fait 20), la branche `local_project_dir` de `synchronise` | c-3, ou après le protocole caméra : **question 3** | déployée nulle part, absente de la sim, plus de conduite depuis L4d-1a ; l'ancien firmware du gant est déjà copié hors d'elle |
+| `legacy/dadou_control_ros/` (324 fichiers), sa suite de CI, les lectures des trois tests du cœur (fait 20), la branche `local_project_dir` de `synchronise` | **c-3** (décision 66) | déployée nulle part, absente de la sim, plus de conduite depuis L4d-1a ; l'ancien firmware du gant est déjà copié hors d'elle |
 
 **Interdits**, en plus du §7 : aucune règle dans un pilote ; aucune écriture sur un port série ;
 jamais `privileged` ni `devices:` nommés ; aucun Pico flashé sans David devant ; la vraie
-extinction, c'est son doigt ; aucun changement du nœud `twist_deadman`, de `twist_mux`, du corps
-sûr — la relance du deadman (question 2, option 2) serait une ligne de launch, écrite comme
-troisième exception au §7 si elle est retenue, et elle oblige à redéployer le robot et à
-re-cocher la ligne 4 de la liste du premier roulage.
+extinction, c'est son doigt ; **rien ne change côté robot** : ni `twist_deadman`, ni son launch, ni
+`twist_mux`, ni le corps sûr (décision 63) — aucun redéploiement du robot n'est dû à ce lot.
 
 ### 13.9 Questions à David
 
-Trois décisions, non tranchées ici. La recommandation est en gras.
+Trois décisions, posées le 02/12 avec une recommandation (en gras). **Répondues le même jour :
+§13.11** — la question 2 n'a pas suivi la recommandation.
 
 **1. Faut-il plus d'un « je suis là » du robot pour avoir le droit d'armer ? (T22)**
 Le robot envoie un petit signal cinq fois par seconde, qui dit « je tourne et tu m'entends ».
@@ -1229,3 +1230,75 @@ conduit plus.
 - **Le pilote répète une vieille position** : le pire défaut possible d'un pilote de manche,
   parce qu'il rend « muet » invisible. Il a son mutant (décision 56) et il est le premier point
   de la relecture adverse.
+
+### 13.11 Réponses (02/12)
+
+Les trois questions du §13.9 sont tranchées. Faits relus pour les écrire : `noeud.py` ne porte
+aucun refus (aucune règle, `test_contrat_noeud.py:145`) ; tout passe par `_refus_liaison`
+(`logique.py:551-553`), appelé à six endroits (`:335`, `:424`, `:441`, `:515`, `:534`, `:563`).
+
+62. **T22 : trois battements dans la dernière seconde pour armer** (question 1, option 2).
+    `_a_armer` exige au moins `BATTEMENTS_POUR_ARMER = 3` battements reçus depuis
+    `LIAISON_PERIMEE_MS` ; la logique garde les trois derniers instants, rien de plus. Refus neuf
+    `liaison_faible`, « refusé : liaison trop faible pour armer », dit après `liaison_perdue` et
+    `liaison_absente`, avant « manche muet ». **Pour armer seulement** : la liaison `ok`, la 8e
+    cause et le témoin `liaison` gardent leur règle (un battement de moins d'une seconde).
+    Tests gravés : battements à 0, 400 et 800 ms, armer à 1 000 : accepté ; à 1 001 : refusé
+    (`liaison_faible`) ; deux battements seulement : refusé ; armé, les battements cessent :
+    désarmé à 1 001 ms du dernier, comme aujourd'hui. Mutants : 3 changé en 1, fenêtre de 10 s,
+    règle appliquée aussi à la surveillance.
+63. **D34 : seule la conduite exige le battement** (question 2, option 3 ; la relance du deadman
+    n'est pas retenue). `roues/battement` est le signal de sécurité des roues : il garde
+    l'armement, `cmd_vel_remote` et la 8e cause, inchangés. Les envois sans danger n'en dépendent
+    plus : ils partent toujours, et se perdent sans dommage si le robot n'écoute pas. **La
+    décision 27 est amendée** : « tout ce qui part vers le robot exige la liaison `ok` » devient
+    « armer exige la liaison ». Rien de neuf côté robot, aucun redéploiement.
+
+    | Envoi | Aujourd'hui, liaison `perdue` ou `absente` | Après |
+    |---|---|---|
+    | Envoyer, SUIVANT du gant, réplique touchée dans la liste (`logique.py:335`, `:350`, `:392`) | refusé | **part** |
+    | Luminosité du visage (`:424`) | refusée | **part** |
+    | BUG, écran ou gant (`:515`) | refusé | **part** |
+    | C'EST MOI, REGARD LIBRE (`:534`) | refusés | **partent** |
+    | GO (`:325`, par `_refus_jeu` `:563`) | refusé | **part**, sous ses conditions de jeu |
+    | Les cinq ordres : Va là, Joue avec lui, Ignore, Reviens, Plus lent (`:540`, `:407`) | refusés | **partent**, sous leurs conditions de jeu |
+    | **Armer** (`:441`) | refusé | **refusé**, plus la décision 62 |
+    | STOP, Coupe | jamais refusés | inchangé |
+
+    GO et les ordres gardent ce qui dépend du **jeu** (`corps/etat`, `rehearsal/state`), qui est
+    un autre signal : pas de jeu, jeu perdu, séance pas lancée, STOP actif. `_refuser_envoi` et
+    les refus « pas parti » disparaissent ; `liaison_perdue` et `liaison_absente` ne servent plus
+    qu'à armer.
+64. **L'écran dit la liaison sans rien bloquer : le voile est supprimé.** Il couvrait tout
+    l'écran et ne se touchait pas (`logique.py:591-592`, `:681-684` ; `ecran.py:444`) : gardé, il
+    empêcherait les envois que la décision 63 libère, et son texte « rien ne part » serait faux.
+    La liaison se lit : au **point de l'en-tête**, vert ou rouge, sur tous les écrans
+    (`ecran.py:275`) ; à la coche « robot » de l'écran Prêt (`logique.py:636`) ; sur l'écran
+    Conduire, dont la troisième ligne devient « liaison perdue : pas de conduite » ou « aucun
+    signal des roues : pas de conduite » ; au bandeau « manche désarmé : liaison perdue » ; au
+    témoin `liaison`. L'image de référence du voile (`test/references/coupe.png`) part, celle de
+    l'écran Conduire est regénérée et relue à l'œil ; `test_zones_pret_et_voile_gravees` suit.
+65. **D37 : le pied juge comme la page scène.** `_pied` ne lit plus le battement
+    (`logique.py:609-612`). Après « Manuel » (armé), il suit la lecture de
+    `didier_web/paire_jeu.py:27-39` : pas de `corps/etat` frais (jamais reçu **ou périmé**) →
+    « Liaison · aucun retour du robot », bouton STOP ; puis la séance ; puis le verrou ; sinon
+    « Go ». Deux écarts d'aujourd'hui se ferment : un battement perdu ne masque plus un jeu qui
+    répond, et un jeu périmé n'affiche plus « Go » d'un côté et « pas de retour » de l'autre. Un
+    test joue la même table de cas (`corps/etat` absent, périmé, frais ; séance ; verrou) des
+    deux côtés et compare ce qui est allumé. La table `CAUSES_VERROU` écrite deux fois reste à
+    verser au contrat (D37, L5-2a).
+66. **L'ancienne télécommande est supprimée à la fin de c-3** (question 3, option 1) : la ligne
+    du §13.8, sans condition. Le §1 est mis à jour.
+
+**Ce que ça change ailleurs** : le tout en **c-2**, dans le diff relu par la relecture adverse.
+Épreuve `telecommande`, toujours 22 vérifications : **TC19** — deadman gelé, « Armer » touché
+rend le refus `liaison_perdue` (rien ne s'arme, aucun Twist ; c'était « sous le voile »), et
+« Envoyer » touché pendant la coupure **part** (`audio` et `animation` reçus). Tests de
+`logique.py` : chaque ligne du tableau de la décision 63, liaison `perdue` puis `absente` ; les
+tests qui gravaient un refus « pas parti » sont réécrits, pas supprimés. `README.md` du paquet
+(point 1, « Liaison et jeu »), `operations.md` (C3 b : « liaison perdue » se lit au bandeau et au
+point rouge). Mutants : `_refus_liaison` remis dans `_a_envoyer` ; retiré de `_a_armer` (le
+plus grave : il doit rougir un test **et** TC19).
+
+**Risque accepté** : une réplique envoyée à un robot éteint s'affiche comme envoyée et le fil
+avance. Le point rouge le dit ; rien d'autre.
