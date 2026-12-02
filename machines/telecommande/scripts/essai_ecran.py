@@ -167,13 +167,24 @@ def appuis(dev, fin):
                 yield x, y, t_evt, time.time()
 
 
+def gros_texte(image, texte, y, zoom=4):
+    """La consigne en GROS, centrée (police par défaut agrandie `zoom` fois : l'écran fait 3,5 pouces,
+    la consigne en petit n'était pas lue — toucher libre resté sans appui le 02/12)."""
+    from PIL import Image, ImageDraw
+    w = int(ImageDraw.Draw(image).textlength(texte)) + 2
+    petit = Image.new("RGB", (w, 12), "black")
+    ImageDraw.Draw(petit).text((1, 0), texte, fill="white")
+    grand = petit.resize((w * zoom, 12 * zoom), Image.NEAREST)
+    image.paste(grand, ((LARGEUR - grand.width) // 2, y))
+
+
 def image_cible(cx, cy, texte):
     from PIL import Image, ImageDraw
     image = Image.new("RGB", (LARGEUR, HAUTEUR), "black")
+    gros_texte(image, "TOUCHE LA CROIX", HAUTEUR // 2 - 24)
     d = ImageDraw.Draw(image)
     d.line((cx - 15, cy, cx + 15, cy), fill="red", width=3)
     d.line((cx, cy - 15, cx, cy + 15), fill="red", width=3)
-    d.text((LARGEUR // 2 - 120, HAUTEUR // 2), texte, fill="white")
     return image
 
 
@@ -214,8 +225,9 @@ def essai_toucher(fb, dev, coins, duree_s):
     from PIL import Image, ImageDraw
     absinfo = (dev.absinfo(ecodes.ABS_X), dev.absinfo(ecodes.ABS_Y))
     image = Image.new("RGB", (LARGEUR, HAUTEUR), "black")
+    gros_texte(image, "TOUCHE PARTOUT", HAUTEUR // 2 - 48)
+    gros_texte(image, f"{duree_s} secondes", HAUTEUR // 2 + 8, zoom=3)
     d = ImageDraw.Draw(image)
-    d.text((10, 10), f"touchez l'écran, {duree_s} s", fill="white")
     fb.copier(fb.convertir(image))
     print(f"  touchez l'écran où vous voulez pendant {duree_s} s")
     lecture, affiche = [], []
