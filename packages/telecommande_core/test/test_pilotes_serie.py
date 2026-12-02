@@ -227,7 +227,7 @@ def test_debranche_arme_desarme_muet_puis_rebranche_sans_rearmer(monkeypatch):
     from telecommande_core.pilotes.base import Pilotes
     manche, port, h = _manche(monkeypatch)
     config = {"ecran": {"png": ""}, "rendu_ms": 200,
-              "manche": {"modele": "faders", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+              "manche": {"modele": "faders", "lineaire_max": 0.25}}
     pilotes = Pilotes(sim.EcranSim(), sim.ToucherSim(), sim.GantSim(), manche)
     pilotes.preparer(config | {"manche": config["manche"] | {"port": CHEMIN, "centre": (-169, -146),
                                                               "zone_morte": 150}})

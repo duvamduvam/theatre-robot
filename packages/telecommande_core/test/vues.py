@@ -19,7 +19,7 @@ from theatre_contrats import objets  # noqa: E402
 
 REFERENCES = pathlib.Path(__file__).resolve().parent / "references"
 CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+          "manche": {"modele": "boitier", "lineaire_max": 0.25}}
 FILS = [
     {"nom": "eternel-short", "repliques": [{"label": nom, "audio": f"e/{i}.mp3", "duration": 3000} for i, nom in
                                            enumerate(["appel eternel", "demarrage eternel", "c'est quoi ce merdier",

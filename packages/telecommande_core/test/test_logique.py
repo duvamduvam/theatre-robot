@@ -11,7 +11,7 @@ from telecommande_core.pilotes import sim
 from theatre_contrats import appareils, corps_etat, objets
 
 CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+          "manche": {"modele": "boitier", "lineaire_max": 0.25}}
 FILS = [
     {"nom": "didier20_bis", "repliques": [
         {"label": "motivation long", "audio": "didier20/long.mp3", "animation": "move-speak", "duration": 5000},

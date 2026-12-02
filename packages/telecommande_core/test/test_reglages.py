@@ -9,7 +9,7 @@ from telecommande_core.reglages import ReglagesError
 
 
 SANS_PORT = {"port": "", "centre": None, "zone_morte": None}
-MANCHE = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0, **SANS_PORT}
+MANCHE = {"modele": "boitier", "lineaire_max": 0.25, **SANS_PORT}
 # Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher.
 DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
            "manche": MANCHE}
@@ -61,10 +61,12 @@ def _coins(**changes):
 
 
 def test_faders_et_plafonds_aux_bornes_admis():
-    assert reglages.valider({"manche": {"modele": "faders", "lineaire_max": 0.5, "angulaire_max": 1}})["manche"] == {
-        "modele": "faders", "lineaire_max": 0.5, "angulaire_max": 1.0, **SANS_PORT}
+    """D46 (décision 68) : plus de plafond angulaire ; le linéaire s'arrête à 0,29 m/s, pour que la
+    rotation dérivée (2 × 0,29 / 0,58 = 1,0) reste au maximum du robot."""
+    assert reglages.valider({"manche": {"modele": "faders", "lineaire_max": 0.29}})["manche"] == {
+        "modele": "faders", "lineaire_max": 0.29, **SANS_PORT}
     assert reglages.valider({"manche": {"lineaire_max": 0.01}})["manche"] == {
-        "modele": "boitier", "lineaire_max": 0.01, "angulaire_max": 1.0, **SANS_PORT}
+        "modele": "boitier", "lineaire_max": 0.01, **SANS_PORT}
 
 
 def _faders(**changes):
@@ -102,7 +104,8 @@ def test_rendu_aux_bornes_admis(rendu):
 
 @pytest.mark.parametrize("brut", [
     {"rendu_ms": 99}, {"rendu_ms": 501}, {"rendu_ms": 200.0}, {"rendu_ms": True}, {"rendu_ms": "200"},
-    {"manche": {"lineaire_max": 0.51}}, {"manche": {"angulaire_max": 1.01}}, {"manche": {"lineaire_max": 0}},
+    {"manche": {"lineaire_max": 0.291}}, {"manche": {"lineaire_max": 0.5}}, {"manche": {"angulaire_max": 1.0}},
+    {"manche": {"lineaire_max": 0}},
     {"manche": {"lineaire_max": -0.1}}, {"manche": {"lineaire_max": float("nan")}},
     {"manche": {"lineaire_max": float("inf")}}, {"manche": {"lineaire_max": True}},
     {"manche": {"lineaire_max": "0.25"}}, {"manche": {"modele": "gant"}}, {"manche": {"vitesse": 1}},
@@ -151,6 +154,7 @@ def test_les_bornes_du_plafond_sont_les_maxima_du_robot():
     launch = (MONO / "packages" / "didier_web" / "launch" / "web.launch.py").read_text(encoding="utf-8")
     pont = (MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py").read_text(encoding="utf-8")
     assert (reglages.LINEAIRE_MAX, reglages.ANGULAIRE_MAX) == (0.5, 1.0)
+    assert reglages.PLAFOND_LINEAIRE_MAX == 0.29                          # D46 : 1,0 × 0,58 / 2
     assert 'DeclareLaunchArgument("max_linear", default_value="0.5"' in launch
     assert 'DeclareLaunchArgument("max_angular", default_value="1.0"' in launch
     assert 'self.declare_parameter("max_linear", 0.5)' in pont and 'self.declare_parameter("max_angular", 1.0)' in pont

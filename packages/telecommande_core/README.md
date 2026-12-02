@@ -128,9 +128,11 @@ Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `e
 evdev) et `toucher.coins` (les bruts des quatre croix de calibrage, `haut_gauche` … `bas_gauche` : [x, y]
 entiers de 0 à 4095, écartés de 1 000 au moins ; obligatoires avec un périphérique) — chemins vides par
 défaut, une famille sans chemin est `absent`, la sim les ignore (L4d-1c décision 50) ; `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
-marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`), `manche.lineaire_max` (m/s, ]0 ; 0,5],
-défaut 0,25) et `manche.angulaire_max` (rad/s, ]0 ; 1,0], défaut 1,0) — le **plafond** : rien ne part
-au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web). Faders (L4d-1c
+marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`) et `manche.lineaire_max` (m/s, ]0 ; 0,29],
+défaut 0,25) — le **plafond** : rien ne part au-delà. La rotation maximale n'est plus un réglage (D46,
+décision 68) : 2 × `lineaire_max` / voie (`contrat.VOIE_M`, 0,58 m, celle de `wheels.py`), pour qu'un
+fader au centre laisse sa roue à 0 ; d'où la borne de 0,29 m/s, qui la garde sous le maximum du robot
+(`max_angular` 1,0 du pont web). Faders (L4d-1c
 c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
 `manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
 (100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`.

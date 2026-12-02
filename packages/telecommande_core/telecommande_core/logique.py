@@ -35,7 +35,9 @@ sien, `jeu/console` stop : Didier reste à l'arrêt jusqu'à GO (décision 20).
 Sans homme-mort (décision 22) : un manche coincé une fois armé n'est arrêté que par STOP ou un
 changement d'onglet ; la télécommande qui tombe, par le deadman du robot ; la radio perdue, par le
 deadman du robot (400 ms) puis la 8e cause (1 s).
-Consigne : zone morte revérifiée, × vitesse manuelle × plafond des réglages, puis bornée au plafond.
+Consigne : zone morte revérifiée, × vitesse manuelle × plafond des réglages, puis bornée au plafond ; la
+rotation maximale est DÉRIVÉE du plafond linéaire et de la voie (D46, décision 68) : faders, chaque
+fader commande sa roue, un fader au centre la laisse à 0.
 Anti-rebond (relecture adverse de L4b) : la zone « Lâcher » tombait sur « Armer », et le pied passe
 de STOP à GO au même endroit ; pendant REBOND_MS après un STOP ou un désarmement, armer et GO sont
 refusés (dit à l'écran). Une position illisible du manche ne compte pas : il devient muet.
@@ -121,7 +123,7 @@ class Telecommande:
         envoie sur un topic du robot (le nœud y met le codec StringTime) ; `heure(t_ms)` : « HH:MM »."""
         self.pilotes = pilotes
         self.rendu_ms = config["rendu_ms"]
-        self.manche = config["manche"]  # modele, lineaire_max, angulaire_max (reglages.valider)
+        self.manche = config["manche"]  # modele, lineaire_max, port… (reglages.valider)
         self.publier = publier
         self.heure = heure
         self.onglet, self.sous, self.curseur_sous = "jeu", None, 0
@@ -477,10 +479,12 @@ class Telecommande:
 
     def _twist(self):
         """(linéaire x m/s, angulaire z rad/s) : × vitesse manuelle × plafond, PUIS borné au plafond
-        (REP 103 : z positif = vers la gauche, d'où le signe de `droite`)."""
+        (REP 103 : z positif = vers la gauche, d'où le signe de `droite`). Plafond angulaire = 2 × lin /
+        voie (D46) : le robot rend gauche = avance + droite, droite = avance - droite, aux plafonds près."""
         avance, droite = self._consigne()
         f = self.vitesse / 100
-        lin, ang = self.manche["lineaire_max"], self.manche["angulaire_max"]
+        lin = self.manche["lineaire_max"]
+        ang = 2 * lin / contrat.VOIE_M
         return _borner(avance * f * lin, lin), _borner(-droite * f * ang, ang)
 
     def _surveiller(self, t_ms):

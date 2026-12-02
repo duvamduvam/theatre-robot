@@ -150,6 +150,7 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
 - **Contrat** : `rehearsal/cmd`, `rehearsal/state` et ses valeurs (`theatre_contrats.seance`), `ticket` et `cmd_vel_remote` sont dans `theatre_contrats`, égalité gravée avec `didier_rehearsal` et le mux ; `telecommande_core` n'importe ni `didier_rehearsal` ni `didier_web` (précisé le 29/11).
 - **L4b, le chemin roues** (précisé le 29/11 en cours de lot ; à relire en relecture adverse) :
   - **Plafond** (décision 17) : dans `machines/telecommande/telecommande.yaml`, `manche.lineaire_max` **0,25 m/s** (David : « la vitesse sera à régler dans la conf ») et `manche.angulaire_max` 1,0 rad/s ; les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web) sont les **bornes dures** de ces réglages. Twist = consigne bornée à [-1, 1] × vitesse manuelle × plafond, **puis** borné au plafond.
+    **Amendé par la décision 68 (D46, c-2)** : `manche.angulaire_max` n'existe plus ; la rotation maximale est dérivée, 2 × `lineaire_max` / voie (0,58 m, celle de `wheels.py`), et `lineaire_max` est borné à 0,29 m/s pour qu'elle reste sous le maximum du robot (1,0 rad/s).
   - **Zone morte du cœur** (décision 21) : 10 % de la course, par axe ; « au centre » = chaque axe dedans (les deux faders, pas leur somme).
   - **Armer** est aussi refusé hors de l'onglet Conduire (sinon « onglet quitté » ne désarmerait plus rien). « Pas de jeu » ne l'empêche pas (§10 : la conduite est apportée au vrai robot).
   - **Désarmement** : les cinq Twist nuls partent d'un coup, puis `jeu/console` stop (décision 20) ; le STOP désarme d'abord puis envoie le STOP de la page scène, dont le `jeu/console` stop vaut celui du désarmement.
@@ -1348,6 +1349,12 @@ relecture adverse.
     La clé `manche.angulaire_max` de `telecommande.yaml` est **supprimée** (amende la décision 17).
     Test de bout en bout fader → Twist → PWM : un fader à fond et l'autre au centre → PWM 0 sur la
     roue au centre.
+    **Écrit en c-2** : la voie est recopiée dans `telecommande_core/contrat.py` (`VOIE_M`, l'image de la
+    télécommande n'embarque pas `didier_core`) et `didier_core/test/unit/test_faders_au_pwm.py` la
+    compare à `Wheels.WHEEL_SEPARATION` ; ce test traverse `logique.py` et `wheels.py` et grave les PWM
+    (un fader à fond, l'autre au centre, à 20, 40, 60, 80 et 100 % : PWM 0 sur la roue au centre ; les
+    deux à fond : roues égales ; croisés : pivot). Conséquence de la borne de la décision 17 :
+    `lineaire_max` s'arrête à 0,29 m/s (1,0 × 0,58 / 2), la borne rétrécit ; 0,25 inchangé.
 69. **D45 — un toucher est jugé sur la vue affichée** au moment du contact (la dernière image
     rendue), jamais sur une vue recalculée ; écran en `erreur` ⇒ aucun toucher n'agit.
 70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;

@@ -12,8 +12,8 @@ les défauts sûrs : config/telecommande.yaml.
     rendu_ms: période du rendu de l'écran, 100 à 500 (défaut 200)
     manche:
       modele: boitier (manche x / y) | faders (gauche / droite) — spec L4 décision 22 bis
-      lineaire_max: plafond de vitesse linéaire en m/s, ]0 ; 0,5] (défaut 0,25)
-      angulaire_max: plafond de vitesse angulaire en rad/s, ]0 ; 1,0] (défaut 1,0)
+      lineaire_max: plafond de vitesse linéaire en m/s, ]0 ; 0,29] (défaut 0,25) ; la rotation maximale
+                    en est dérivée, 2 × lineaire_max / voie (D46, décision 68 : plus de clé angulaire_max)
       port: port série du manche du pilote MATÉRIEL ("" = manche absent) ; faders seulement (le
             pilote du boîtier vient en L4d-2)
       centre: [gauche, droite], le brut de chaque fader au repère, en millièmes de la demi-course,
@@ -21,8 +21,10 @@ les défauts sûrs : config/telecommande.yaml.
       zone_morte: millièmes autour du centre, entier de 100 à 300 (décision 41 : 100 au moins avec
                   faders) — mesurée par le même script
 
-Les bornes hautes des plafonds sont les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du
-pont web, spec L4 décision 17) : aucune configuration ne les dépasse. rendu_ms s'arrête à 500 : un
+Les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web, spec L4 décision 17) bornent le
+plafond : aucune configuration ne les dépasse. Depuis D46 (décision 68), la rotation est DÉRIVÉE du
+plafond linéaire et de la voie (contrat.VOIE_M) ; pour qu'elle reste sous 1,0 rad/s, le plafond linéaire
+s'arrête à 1,0 × 0,58 / 2 = 0,29 m/s (la borne rétrécit, elle ne monte pas). rendu_ms s'arrête à 500 : un
 rendu en retard de plus d'une seconde désarme le manche (logique.RENDU_BLOQUE_MS), la période doit
 laisser de la marge sous ce seuil.
 
@@ -35,10 +37,13 @@ divise presque par zéro — un overlay aux axes échangés donne justement cela
 """
 import yaml
 
+from telecommande_core.contrat import VOIE_M
+
 RENDU_MS_MIN, RENDU_MS_MAX, RENDU_MS_DEFAUT = 100, 500, 200
 MODELES = ("boitier", "faders")
-LINEAIRE_MAX, ANGULAIRE_MAX = 0.5, 1.0
-MANCHE_DEFAUT = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}
+LINEAIRE_MAX, ANGULAIRE_MAX = 0.5, 1.0          # les maxima du robot (pont web, décision 17)
+PLAFOND_LINEAIRE_MAX = min(LINEAIRE_MAX, ANGULAIRE_MAX * VOIE_M / 2)     # 0,29 : ω dérivé ≤ 1,0 (D46)
+MANCHE_DEFAUT = {"modele": "boitier", "lineaire_max": 0.25}
 CLES_MANCHE = (*MANCHE_DEFAUT, "port", "centre", "zone_morte")
 CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 300       # spec L4 décision 50
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
@@ -104,7 +109,7 @@ def _faders(manche, modele):
 
 def valider(brut):
     """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
-    "manche": {"modele", "lineaire_max", "angulaire_max", "port", "centre", "zone_morte"}}. Clé inconnue, type faux ou borne
+    "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}}. Clé inconnue, type faux ou borne
     franchie : ReglagesError."""
     if brut is None:
         brut = {}
@@ -126,8 +131,7 @@ def valider(brut):
             "toucher": {"peripherique": peripherique,
                         "coins": _coins(toucher["coins"]) if "coins" in toucher else None},
             "rendu_ms": rendu,
-            "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", LINEAIRE_MAX),
-                       "angulaire_max": _plafond(manche, "angulaire_max", ANGULAIRE_MAX),
+            "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", PLAFOND_LINEAIRE_MAX),
                        **_faders(manche, modele)}}
 
 

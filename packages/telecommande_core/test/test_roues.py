@@ -13,7 +13,10 @@ from telecommande_core import logique
 from telecommande_core.pilotes import sim
 
 CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+          "manche": {"modele": "boitier", "lineaire_max": 0.25}}
+# D46 (spec L4 décision 68) : la rotation maximale est DÉRIVÉE, 2 × 0,25 / 0,58 (la voie de wheels.py),
+# gravée en littéral. Jusqu'à c-2, c'était un réglage indépendant à 1,0 rad/s (décision 17).
+OMEGA = 0.8620689655172414
 FADERS = dict(CONFIG, manche=dict(CONFIG["manche"], modele="faders"))
 ZERO = ("cmd_vel_remote", (0.0, 0.0), 0)
 STOP_CONSOLE = ("jeu/console", {"cmd": "stop"}, 0)
@@ -157,9 +160,9 @@ def test_armer_deux_fois_ne_change_rien():
     (60, (0.0, 1.0), (0.15, 0.0)),            # 60 % (défaut) du plafond 0,25 m/s
     (100, (0.0, 1.0), (0.25, 0.0)),           # le plafond de la conf
     (100, (0.0, -1.0), (-0.25, 0.0)),         # recul
-    (100, (1.0, 0.0), (0.0, -1.0)),           # x à droite : z négatif (REP 103, horaire)
-    (100, (-1.0, 0.0), (0.0, 1.0)),
-    (20, (0.5, 0.5), (0.025, -0.1)),
+    (100, (1.0, 0.0), (0.0, -OMEGA)),         # x à droite : z négatif (REP 103, horaire)
+    (100, (-1.0, 0.0), (0.0, OMEGA)),
+    (20, (0.5, 0.5), (0.025, -0.08620689655172414)),
     (100, (0.0, 0.1), (0.0, 0.0)),            # dans la zone morte : nul
 ])
 def test_twist_boitier_grave(vitesse, position, twist):
@@ -178,8 +181,8 @@ def test_rien_ne_depasse_le_plafond_ni_une_position_hors_course(position):
     pilotes.manche.injecter(*position)
     tc.tic(1050)
     lin, ang = roues(sorties)[-1][1]
-    assert abs(lin) <= 0.25 and abs(ang) <= 1.0
-    assert (abs(lin), abs(ang)) in ((0.25, 0.0), (0.0, 1.0), (0.25, 1.0))
+    assert abs(lin) <= 0.25 and abs(ang) <= OMEGA
+    assert (abs(lin), abs(ang)) in ((0.25, 0.0), (0.0, OMEGA), (0.25, OMEGA))
 
 
 def test_une_position_non_finie_vaut_zero():
@@ -418,10 +421,10 @@ def test_ordre_des_causes_fige_puis_muet_puis_liaison():
 @pytest.mark.parametrize("position, twist", [
     ((1.0, 1.0), (0.25, 0.0)),                # les deux en avant : tout droit, au plafond
     ((-1.0, -1.0), (-0.25, 0.0)),
-    ((1.0, -1.0), (0.0, -1.0)),               # gauche en avant, droite en arrière : sur place, à droite
-    ((-1.0, 1.0), (0.0, 1.0)),
-    ((0.5, 0.0), (0.0625, -0.25)),            # la gauche seule : avance et tourne à droite
-    ((0.05, 1.0), (0.125, 0.5)),              # la gauche dans sa zone morte : nulle
+    ((1.0, -1.0), (0.0, -OMEGA)),             # gauche en avant, droite en arrière : sur place, à droite
+    ((-1.0, 1.0), (0.0, OMEGA)),
+    ((0.5, 0.0), (0.0625, -0.21551724137931033)),   # la gauche seule : avance et tourne à droite
+    ((0.05, 1.0), (0.125, 0.43103448275862066)),    # la gauche dans sa zone morte : nulle
 ])
 def test_twist_faders_grave(position, twist):
     tc, sorties, pilotes = arme(FADERS)
@@ -437,7 +440,7 @@ def test_faders_un_fader_hors_course_est_borne_avant_le_melange():
     tc.vitesse = 100
     pilotes.manche.injecter(3.0, -1.0)
     tc.tic(1050)
-    assert roues(sorties)[-1][1] == (0.0, -1.0)
+    assert roues(sorties)[-1][1] == (0.0, -OMEGA)
 
 
 @pytest.mark.parametrize("position", [(0.5, 0.0), (0.0, 0.5), (0.5, -0.5), (0.3, 0.3)])
