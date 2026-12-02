@@ -1,9 +1,20 @@
 # Câblage de CETTE machine (geste G3), lu par telecommande_core.reglages ; la sim lit ce même fichier.
-# Le PNG courant de l'écran n'est écrit que par le pilote SIM (le pilote matériel dessine dans le
-# framebuffer, L4d, et ignore ce chemin). Il va dans le dossier des journaux, déjà monté : en sim, il
-# est lisible depuis le PC (~/tmp/didier/sim/log-telecommande/ecran.png), un navigateur l'affiche.
+# Le PNG courant de l'écran n'est écrit que par le pilote SIM : il va dans le dossier des journaux, déjà
+# monté ; en sim, il est lisible depuis le PC (~/tmp/didier/sim/log-telecommande/ecran.png). Le pilote
+# MATÉRIEL (spec L4 décision 50) ignore le PNG : il dessine dans le framebuffer du HDMI et lit le
+# toucher, par le /dev de l'hôte monté sous /hote/dev ; la sim ignore ces deux chemins.
 ecran:
   png: /home/ros2_ws/log/ecran.png
+  fb: /hote/dev/fb0
+# Coins : les bruts des croix à 20 px des bords, mesurés le 02/12 (spec L4 §13.0 fait 3) ; à remplacer
+# par ceux de `calibrer.py toucher` (docs/operations.md), recopiés ici puis déployés.
+toucher:
+  peripherique: /hote/dev/input/didier-toucher
+  coins:
+    haut_gauche: [427, 599]
+    haut_droite: [3764, 507]
+    bas_droite: [3752, 3572]
+    bas_gauche: [378, 3345]
 rendu_ms: 200
 # La conduite (spec L4 décisions 17 et 22 bis). Le plafond se règle ICI (David, 29/11 : « la vitesse
 # sera à régler dans la conf ») : rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran.

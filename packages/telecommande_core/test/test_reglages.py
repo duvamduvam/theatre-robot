@@ -9,22 +9,46 @@ from telecommande_core.reglages import ReglagesError
 
 
 MANCHE = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}
+# Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher.
+DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
+           "manche": MANCHE}
+# Les coins bruts du 02/12 (spec L4 §13.0 fait 3), tels que le YAML les écrit.
+COINS_02_12 = {"haut_gauche": [427, 599], "haut_droite": [3764, 507], "bas_droite": [3752, 3572],
+               "bas_gauche": [378, 3345]}
 
 
 def test_defauts_surs_du_package_graves():
-    assert reglages.charger(PKG / "config" / "telecommande.yaml") == {"ecran": {"png": ""}, "rendu_ms": 200,
-                                                                      "manche": MANCHE}
+    assert reglages.charger(PKG / "config" / "telecommande.yaml") == DEFAUTS
 
 
 def test_fichier_de_la_machine_grave():
-    """Le câblage de la sim (lu tel quel par le conteneur) : le PNG sort par le dossier des journaux."""
+    """Le câblage du Pi `c`, lu aussi par la sim : le PNG sort par le dossier des journaux ; le
+    framebuffer et le toucher par le /dev de l'hôte, monté sous /hote/dev."""
     assert reglages.charger(MONO / "machines" / "telecommande" / "telecommande.yaml") == {
-        "ecran": {"png": "/home/ros2_ws/log/ecran.png"}, "rendu_ms": 200, "manche": MANCHE}
+        "ecran": {"png": "/home/ros2_ws/log/ecran.png", "fb": "/hote/dev/fb0"},
+        "toucher": {"peripherique": "/hote/dev/input/didier-toucher",
+                    "coins": {"haut_gauche": (427, 599), "haut_droite": (3764, 507),
+                              "bas_droite": (3752, 3572), "bas_gauche": (378, 3345)}},
+        "rendu_ms": 200, "manche": MANCHE}
 
 
 def test_fichier_vide_ou_none_donne_les_defauts():
-    assert reglages.valider(None) == {"ecran": {"png": ""}, "rendu_ms": 200, "manche": MANCHE}
-    assert reglages.valider({}) == {"ecran": {"png": ""}, "rendu_ms": 200, "manche": MANCHE}
+    assert reglages.valider(None) == DEFAUTS
+    assert reglages.valider({}) == DEFAUTS
+
+
+def test_coins_ecartes_de_1000_bruts_admis_axes_dans_les_deux_sens():
+    """1 000 bruts tout juste entre gauche et droite, entre haut et bas : admis ; un axe inversé
+    aussi (la conversion bilinéaire le suit)."""
+    coins = {"haut_gauche": [0, 0], "haut_droite": [1000, 0], "bas_droite": [1000, 1000], "bas_gauche": [0, 1000]}
+    assert reglages.valider({"toucher": {"peripherique": "/x", "coins": coins}})["toucher"]["coins"] == {
+        "haut_gauche": (0, 0), "haut_droite": (1000, 0), "bas_droite": (1000, 1000), "bas_gauche": (0, 1000)}
+    miroir = {"haut_gauche": [4095, 0], "haut_droite": [0, 0], "bas_droite": [0, 4095], "bas_gauche": [4095, 4095]}
+    assert reglages.valider({"toucher": {"coins": miroir}})["toucher"]["peripherique"] == ""
+
+
+def _coins(**changes):
+    return {**COINS_02_12, **changes}
 
 
 def test_faders_et_plafonds_aux_bornes_admis():
@@ -47,8 +71,25 @@ def test_rendu_aux_bornes_admis(rendu):
     {"manche": {"lineaire_max": float("inf")}}, {"manche": {"lineaire_max": True}},
     {"manche": {"lineaire_max": "0.25"}}, {"manche": {"modele": "gant"}}, {"manche": {"vitesse": 1}},
     {"manche": "boitier"},
-    {"ecran": {"png": 3}}, {"ecran": {"png": "x", "fb": "/dev/fb1"}}, {"ecran": "x"},
+    {"ecran": {"png": 3}}, {"ecran": {"png": "x", "pixels": 1}}, {"ecran": "x"}, {"ecran": {"fb": 0}},
     {"inconnue": 1}, ["liste"], "texte",
+    # Le toucher (décision 50) : chemin texte, coins obligatoires avec lui, quatre coins nommés,
+    # entiers de 0 à 4095, 1 000 bruts au moins entre gauche et droite et entre haut et bas.
+    {"toucher": "x"}, {"toucher": {"peripherique": 3}}, {"toucher": {"peripherique": "/x"}},
+    {"toucher": {"peripherique": "/x", "coins": COINS_02_12, "pmax": 1}},
+    {"toucher": {"coins": [[427, 599], [3764, 507], [3752, 3572], [378, 3345]]}},
+    {"toucher": {"coins": {k: v for k, v in COINS_02_12.items() if k != "bas_gauche"}}},
+    {"toucher": {"coins": _coins(milieu=[2000, 2000])}},
+    {"toucher": {"coins": _coins(haut_gauche=[427])}}, {"toucher": {"coins": _coins(haut_gauche=[427, 599, 0])}},
+    {"toucher": {"coins": _coins(haut_gauche=[-1, 599])}}, {"toucher": {"coins": _coins(bas_droite=[4096, 3572])}},
+    {"toucher": {"coins": _coins(haut_gauche=[427.0, 599])}}, {"toucher": {"coins": _coins(haut_gauche=[True, 599])}},
+    {"toucher": {"coins": _coins(haut_gauche=(427, 599))}},
+    {"toucher": {"coins": _coins(haut_droite=[1426, 507])}},           # 999 entre les deux coins du haut
+    {"toucher": {"coins": _coins(bas_gauche=[2753, 3345])}},           # 999 entre les deux coins du bas
+    {"toucher": {"coins": _coins(bas_gauche=[378, 1598])}},            # 999 entre les deux coins de gauche
+    {"toucher": {"coins": _coins(bas_droite=[3752, 1506])}},           # 999 entre les deux coins de droite
+    {"toucher": {"coins": {"haut_gauche": [599, 427], "haut_droite": [507, 3764], "bas_droite": [3572, 3752],
+                           "bas_gauche": [3345, 378]}}},              # axes échangés : 92 bruts en haut
 ])
 def test_refus_lisible(brut):
     with pytest.raises(ReglagesError):

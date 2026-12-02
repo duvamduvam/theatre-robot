@@ -272,6 +272,54 @@ def test_le_twist_part_avant_le_rendu_et_le_tic_suivant_desarme():
     assert ordre == [("rendu", 1)] and roues(sorties) == [("cmd_vel_remote", (0.15, 0.0), 0)]
 
 
+# L4d-1c décision 48 : écran OU toucher en panne = « écran figé » (sans toucher, ni « Lâcher » ni le
+# STOP de l'écran) ; pas de neuvième cause, pas de refus neuf.
+POUSSE = ("cmd_vel_remote", (0.15, 0.0), 0)
+
+
+@pytest.mark.parametrize("famille, sante", [("ecran", "erreur"), ("ecran", "absent"), ("toucher", "absent")])
+def test_ecran_ou_toucher_en_panne_desarme_en_une_seconde(famille, sante):
+    """Armé à 1000 (dernier rendu compté) ; la panne arrive : les rendus de 1200 à 2000 ne comptent plus,
+    le Twist part jusqu'à 2000 (1,000 s), 2050 désarme « écran figé »."""
+    tc, sorties, pilotes = arme()
+    getattr(pilotes, famille).sante = lambda: sante
+    for t in range(1050, 2001, 50):
+        tic(tc, pilotes, t, (0.0, 1.0))
+    assert tc._arme and roues(sorties) == [POUSSE] * 20
+    sorties.clear()
+    tic(tc, pilotes, 2050, (0.0, 1.0))
+    assert roues(sorties) == DESARME and tc.vue(2050)["flash"] == "manche désarmé : écran figé"
+
+
+@pytest.mark.parametrize("famille, sante", [("ecran", "erreur"), ("toucher", "absent")])
+def test_armer_ecran_ou_toucher_en_panne_defait_au_meme_tic_avant_tout_twist(famille, sante):
+    """Jamais de rendu compté : l'armement est ACCEPTÉ (aucun refus neuf), puis défait au même tic,
+    avant tout Twist ; le manche poussé ensuite ne fait rien partir."""
+    tc, sorties, pilotes = faire()
+    getattr(pilotes, famille).sante = lambda: sante
+    tic(tc, pilotes, 1000)
+    sorties.clear()
+    pilotes.toucher.injecter(165, 120)                          # le bouton « Armer », manche au centre
+    tic(tc, pilotes, 1050)
+    assert roues(sorties) == DESARME and tc._arme is False
+    assert tc.vue(1050)["flash"] == "manche désarmé : écran figé"
+    tic(tc, pilotes, 1100, (0.0, 1.0))
+    assert roues(sorties) == DESARME
+
+
+def test_ecran_et_toucher_ok_le_rendu_compte_de_nouveau():
+    """La panne passée, le rendu suivant compte : armer tient."""
+    tc, sorties, pilotes = faire()
+    pilotes.toucher.sante = lambda: "absent"
+    tic(tc, pilotes, 1000)
+    pilotes.toucher.sante = lambda: "ok"
+    tic(tc, pilotes, 1200)
+    assert tc.action("armer", "ecran", None, 1200) == ""
+    sorties.clear()
+    tic(tc, pilotes, 1250, (0.0, 1.0))
+    assert roues(sorties) == [POUSSE] and tc._arme
+
+
 def test_cause_manche_muet_a_200_ms_pres():
     tc, sorties, pilotes = arme()
     tic(tc, pilotes, 1050, (0.0, 1.0))                          # dernière position à 1050
@@ -326,8 +374,8 @@ def test_cause_liaison_perdue_a_1000_ms_pres():
     tic(tc, pilotes, 2051, (0.0, 1.0), battement=False)         # 1,001 s : désarmé
     assert roues(sorties) == DESARME and tc._arme is False
     assert tc.vue(2051)["flash"] == "manche désarmé : liaison perdue"
-    assert tc.etat(2051)[0] == [{"nom": "liaison", "type": "temoin", "valeur": False, "sante": "ok"},
-                                {"nom": "manche", "type": "temoin", "valeur": False, "sante": "ok"}]
+    assert tc.etat(2051)[0][:2] == [{"nom": "liaison", "type": "temoin", "valeur": False, "sante": "ok"},
+                                    {"nom": "manche", "type": "temoin", "valeur": False, "sante": "ok"}]
     for t in range(2100, 4000, 50):
         tic(tc, pilotes, t, (0.0, 1.0), battement=False)
     assert roues(sorties) == DESARME

@@ -27,7 +27,8 @@ Le chemin roues (L4b, décisions 17 à 22 bis) : un Twist sur `cmd_vel_remote` �
 SEULEMENT manche armé. Armer (onglet Conduire) est refusé sans liaison `ok`, manche muet (aucune
 position depuis MANCHE_MUET_MS) ou pas au centre (faders : les DEUX au centre — un fader ne revient
 pas seul). Huit causes de désarmement : « Lâcher », STOP, onglet quitté, DESARME_CENTRE_MS au
-centre, rendu en retard de plus de RENDU_BLOQUE_MS, manche muet, liaison perdue (L4d-1a, décision
+centre, rendu en retard de plus de RENDU_BLOQUE_MS (« écran figé » : un rendu ne compte que si l'écran
+ET le toucher sont `ok`, L4d-1c décision 48), manche muet, liaison perdue (L4d-1a, décision
 28 : rien ne réarme seul au retour du lien), arrêt du nœud (`repos`) ; chacune publie ZEROS Twist
 nuls puis plus rien (le deadman de 400 ms du robot couvre la suite) et, sauf le STOP qui envoie le
 sien, `jeu/console` stop : Didier reste à l'arrêt jusqu'à GO (décision 20).
@@ -226,9 +227,13 @@ class Telecommande:
 
     # --- état publié ---------------------------------------------------------------------
     def etat(self, t_ms):
-        """(organes, refus) de l'enveloppe d'état : les deux témoins, `liaison` et `manche` (armé)."""
+        """(organes, refus) de l'enveloppe d'état : `liaison`, `manche` (armé), puis la santé de
+        l'écran, du toucher et du gant (décision 47 : diagnostics en ERROR dès qu'une n'est pas ok)."""
         return [appareils.organe_temoin("liaison", self._liaison(t_ms) == "ok"),
-                appareils.organe_temoin("manche", self._arme, self.pilotes.manche.sante())], self._refus
+                appareils.organe_temoin("manche", self._arme, self.pilotes.manche.sante()),
+                *(appareils.organe_temoin(nom, sante == "ok", sante) for nom, sante in
+                  (("ecran", self.pilotes.ecran.sante()), ("toucher", self.pilotes.toucher.sante()),
+                   ("gant", self.pilotes.gant.sante())))], self._refus
 
     def repos(self):
         """Démarrage, arrêt (SIGINT/SIGTERM), exception : manche armé -> désarmé (« arrêt du nœud »)."""
@@ -253,7 +258,8 @@ class Telecommande:
             self.publier(contrat.CMD_VEL_REMOTE, self._twist())
         if self._du("rendu", t_ms, self.rendu_ms):
             self.pilotes.ecran.afficher(self.vue(t_ms))
-            self._rendu_t = t_ms
+            if self.pilotes.ecran.sante() == "ok" and self.pilotes.toucher.sante() == "ok":
+                self._rendu_t = t_ms        # décision 48 : sans toucher, ni « Lâcher » ni STOP
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""

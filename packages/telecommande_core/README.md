@@ -30,12 +30,12 @@ que l'état et le diagnostic.
 
 | Topic | Type | Sens | QoS | Constante de `theatre_contrats` |
 |---|---|---|---|---|
-| `telecommande/etat` | `StringTime` | sortie | latché | `topics.TELECOMMANDE_ETAT` — enveloppe commune : deux témoins, `liaison` et `manche` |
+| `telecommande/etat` | `StringTime` | sortie | latché | `topics.TELECOMMANDE_ETAT` — enveloppe commune : cinq témoins, `liaison`, `manche` (armé), puis `ecran`, `toucher` et `gant` (vrai si la santé du pilote est `ok`, L4d-1c décision 47) |
 | `telecommande/sim/toucher` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_TOUCHER` — `{"x", "y"}` en pixels. Les trois `sim/*` n'existent qu'avec le pilote `sim` (refusé hors domaine 43) : avec le pilote matériel, aucun abonnement (`abonner_sim`, D42, L5-1b) |
 | `telecommande/sim/manche` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_MANCHE` — la position du manche d'essai en [-1, 1] : `{"x", "y"}` (boîtier) ou `{"gauche", "droite"}` (faders) ; s'en taire = manche muet |
 | `telecommande/sim/figer` | `StringTime` | entrée (sim) | `volatile(10)` | `topics.TELECOMMANDE_SIM_FIGER` — `{"ms"}` (1 à 5 000) : le prochain rendu bloque, comme un framebuffer figé |
 | `cmd_vel_remote` | `geometry_msgs/Twist` | sortie, 20 Hz armé | `volatile(10)` | `topics.CMD_VEL_REMOTE` — l'entrée `remote` de `twist_mux` (priorité 100, délai 0,5 s, hors corps sûr ; gravé avec `didier_drive/config/twist_mux.yaml`) |
-| `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` |
+| `diagnostics` | `DiagnosticArray` | sortie, 1 Hz | fiable, 10 | — statut `telecommande` : ERROR dès qu'une famille n'est pas `ok` (« toucher absent »), par la règle du gabarit |
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
 | `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
 | `jeu/console` | `StringTime` | sortie | `volatile(10)` | `topics.JEU_CONSOLE` — les ordres, STOP et GO, payloads de la page scène SANS `presence` (D23) |
@@ -95,7 +95,9 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    avance = la moyenne, droite = la demi-différence gauche − droite ; × vitesse manuelle × plafond,
    PUIS bornée au plafond (z positif = vers la gauche, REP 103). **Huit causes de désarmement** :
    « Lâcher », STOP (désarmement EN PREMIER), onglet quitté, 10 s au centre, rendu vieux de plus de
-   1 s (écran figé), manche muet depuis 200 ms, **liaison perdue** (L4d-1a ; dite après « écran figé » et
+   1 s (écran figé ; un rendu ne compte que si l'écran ET le toucher sont `ok` après lui — L4d-1c
+   décision 48 : sans toucher, ni « Lâcher » ni le STOP de l'écran ; un armement accepté alors est défait
+   au même tic, avant tout Twist), manche muet depuis 200 ms, **liaison perdue** (L4d-1a ; dite après « écran figé » et
    « manche muet », avant « 10 s au centre »), arrêt du nœud. Chacune : **cinq Twist nuls, puis plus
    rien** (le deadman de 400 ms du robot couvre la suite), et `jeu/console` stop (Didier reste à l'arrêt
    jusqu'à GO ; le STOP envoie le sien). Le Twist part AVANT le rendu : un rendu qui bloque ne retient
@@ -118,11 +120,14 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
    valeur envoyée.
-12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
-   L4d-1, boîtier L4d-2).
+12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du manche
+   (faders L4d-1c c-2, boîtier L4d-2) et du gant (L4d-1c c-4).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
-écrit par le pilote sim), `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
+écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
+evdev) et `toucher.coins` (les bruts des quatre croix de calibrage, `haut_gauche` … `bas_gauche` : [x, y]
+entiers de 0 à 4095, écartés de 1 000 au moins ; obligatoires avec un périphérique) — chemins vides par
+défaut, une famille sans chemin est `absent`, la sim les ignore (L4d-1c décision 50) ; `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
 marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`), `manche.lineaire_max` (m/s, ]0 ; 0,5],
 défaut 0,25) et `manche.angulaire_max` (rad/s, ]0 ; 1,0], défaut 1,0) — le **plafond** : rien ne part
 au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web).
@@ -133,8 +138,23 @@ Quatre familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`. **`s
 seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`figer(ms)` : le prochain rendu
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
 manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
-**`materiel`** : les quatre familles `absent` (le nœud reste vivant, diagnostics en ERROR ; un manche absent
-est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d-1c. **Aucun pilote
+**`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy et evdev importés À
+L'APPEL, jamais au chargement : gravé sur l'arbre syntaxique de tout `pilotes/`). Aucun pilote ne lève
+ni ne bloque : une erreur d'accès devient une santé, un périphérique absent ou perdu est rouvert une fois
+par seconde, sans redémarrer le nœud.
+- **`ecran_fb.py`** (L4d-1c c-1) : `ecran.rendre`, agrandi à la taille du framebuffer (720 × 480 sur le
+  Pi `c`), RGB565 petit-boutiste, copié d'un bloc, chaque rendu. Santé `absent` (chemin vide ou
+  introuvable), `erreur` (pas 16 bits au rapport 3:2, écriture qui échoue), `ok`. **Ne voit pas** un câble
+  HDMI débranché ni une dalle éteinte : le framebuffer existe toujours ; David le voit.
+- **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, position au
+  `SYN_REPORT` qui suit), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
+  (deux ne suffisent pas : les coins mesurés ne forment pas un rectangle), borné à l'écran. Santé
+  `absent` ou `ok`. **Ne voit pas** une dalle qui ne répond plus (T42) : elle n'émet rien, comme un écran
+  que personne ne touche.
+- le gant et le manche : `absent` (pilotes série en L4d-1c c-2 et c-4 ; un manche absent est muet,
+  l'armement est refusé).
+
+**Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
 `pilotes/` hors `sim.py` et exige `injecter` et `figer` sans corps, puis, sur le pilote de
 `materiel.fabrique`, que `lire()` ne rende que ce que le périphérique a émis et que `figer(5000)` ne
@@ -172,8 +192,9 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
 Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
 -e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
-télécommande »). Le pilote `materiel` y est encore `absent` pour ses quatre familles : les pilotes sont
-L4d-1c. L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
+télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
+manche et le gant y sont encore `absent` (c-2, c-4). Calibrer le toucher : `machines/telecommande/scripts/calibrer.py
+toucher` (`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
 plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par

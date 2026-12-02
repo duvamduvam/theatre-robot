@@ -1,0 +1,224 @@
+"""L4d-1c c-1 : les pilotes matériels de l'écran (spec L4 décision 52) et du toucher (décision 53),
+sur périphériques FACTICES (faux_materiel.py). Valeurs gravées de la spec ; horloge injectée ;
+chaque règle contrôlée par mutation (rapportée dans la PR)."""
+import sys
+
+import pytest
+from PIL import Image
+
+import faux_materiel
+from faux_materiel import APPUI_HAUT_GAUCHE, COINS
+from telecommande_core.pilotes import ecran_fb, toucher_evdev
+from telecommande_core.pilotes.toucher_evdev import brut_vers_pixel, contacts
+from vues import vues
+
+
+class Horloge:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+# ---------------------------------------------------------------- écran : la conversion
+@pytest.mark.parametrize("couleur, octets", [((255, 0, 0), b"\x00\xf8"), ((0, 255, 0), b"\xe0\x07"),
+                                             ((0, 0, 255), b"\x1f\x00"), ((255, 255, 255), b"\xff\xff")])
+def test_rgb565_petit_boutiste_grave(couleur, octets):
+    donnees = ecran_fb.convertir(Image.new("RGB", (480, 320), couleur), 720, 480, 1440)
+    assert donnees[:2] == octets and donnees[-2:] == octets
+
+
+def test_480_x_320_agrandi_donne_691_200_octets():
+    assert len(ecran_fb.convertir(Image.new("RGB", (480, 320), "black"), 720, 480, 1440)) == 691200
+
+
+def test_le_pas_complete_chaque_ligne():
+    donnees = ecran_fb.convertir(Image.new("RGB", (480, 320), (255, 255, 255)), 720, 480, 1448)
+    assert len(donnees) == 695040 and donnees[1438:1450] == b"\xff\xff" + b"\0" * 8 + b"\xff\xff"
+
+
+# ---------------------------------------------------------------- écran : le pilote
+def ecran_branche(tmp_path, monkeypatch, **geometrie):
+    fb, sysfs = faux_materiel.framebuffer(tmp_path, **geometrie)
+    monkeypatch.setattr(ecran_fb, "SYSFS", sysfs)
+    horloge = Horloge()
+    pilote = ecran_fb.EcranFb(horloge)
+    pilote.preparer({"ecran": {"fb": str(fb)}})
+    return pilote, fb, horloge
+
+
+def test_ecran_ok_ecrit_chaque_rendu_dans_le_framebuffer(tmp_path, monkeypatch):
+    pilote, fb, _ = ecran_branche(tmp_path, monkeypatch)
+    assert pilote.sante() == "ok"
+    pilote.afficher(vues()["jeu"])
+    assert fb.stat().st_size == 691200
+    fb.write_bytes(b"")
+    pilote.afficher(vues()["jeu"])                       # le même rendu : écrit encore
+    assert fb.stat().st_size == 691200 and pilote.sante() == "ok"
+
+
+@pytest.mark.parametrize("geometrie", [{"taille": "1280,720"}, {"bpp": "32", "pas": "2880"},
+                                       {"taille": "720,480", "bpp": "24"}])
+def test_ecran_geometrie_refusee_erreur_et_rien_d_ecrit(tmp_path, monkeypatch, geometrie):
+    pilote, fb, _ = ecran_branche(tmp_path, monkeypatch, **geometrie)
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "erreur" and fb.stat().st_size == 0
+
+
+def test_ecran_sans_fichier_stride_le_pas_vaut_la_largeur(tmp_path, monkeypatch):
+    pilote, fb, _ = ecran_branche(tmp_path, monkeypatch, pas=None)
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "ok" and fb.stat().st_size == 691200
+
+
+@pytest.mark.parametrize("chemin", ["", "/nulle/part/fb0"])
+def test_ecran_absent_afficher_ne_leve_pas(chemin):
+    pilote = ecran_fb.EcranFb(Horloge())
+    pilote.preparer({"ecran": {"fb": chemin}})
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "absent"
+
+
+def test_ecran_ecriture_qui_echoue_erreur_puis_ok_au_rendu_reussi_suivant(tmp_path, monkeypatch):
+    pilote, fb, horloge = ecran_branche(tmp_path, monkeypatch)
+    pilote._f.close()                                    # le fichier factice fermé sous le pilote
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "erreur"
+    horloge.t += 0.999
+    pilote.afficher(vues()["jeu"])                       # un essai par seconde, pas plus
+    assert pilote.sante() == "erreur" and fb.stat().st_size == 0
+    horloge.t += 0.001
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "ok" and fb.stat().st_size == 691200
+
+
+def test_ecran_qui_apparait_est_ouvert_a_la_seconde(tmp_path, monkeypatch):
+    """Décision 45 : nouvel essai une fois par seconde, sans redémarrer le nœud."""
+    fb, sysfs = faux_materiel.framebuffer(tmp_path)
+    fb.unlink()
+    monkeypatch.setattr(ecran_fb, "SYSFS", sysfs)
+    horloge = Horloge()
+    pilote = ecran_fb.EcranFb(horloge)
+    pilote.preparer({"ecran": {"fb": str(fb)}})
+    fb.write_bytes(b"")
+    horloge.t += 0.5
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "absent"
+    horloge.t += 0.5
+    pilote.afficher(vues()["jeu"])
+    assert pilote.sante() == "ok" and fb.stat().st_size == 691200
+
+
+# ---------------------------------------------------------------- toucher : les fonctions pures
+def test_un_appui_rend_un_contact():
+    assert contacts(APPUI_HAUT_GAUCHE)[0] == [(427, 599)]
+
+
+def test_doigt_pose_les_abs_et_syn_qui_suivent_ne_rendent_rien_puis_un_second_appui():
+    _, etat = contacts(APPUI_HAUT_GAUCHE)
+    glisse, etat = contacts([(3, 0, 500), (3, 1, 650), (0, 0, 0), (3, 0, 520), (0, 0, 0)], etat)
+    assert glisse == []
+    releve, etat = contacts([(1, 330, 0), (0, 0, 0)], etat)
+    assert releve == []                                  # rien au relâchement
+    second, _ = contacts([(1, 330, 1), (3, 0, 3000), (3, 1, 3000), (0, 0, 0)], etat)
+    assert second == [(3000, 3000)]
+
+
+def test_btn_touch_sans_position_connue_ne_rend_rien():
+    assert contacts([(1, 330, 1), (0, 0, 0)])[0] == []
+    assert contacts([(3, 0, 427), (1, 330, 1), (0, 0, 0)])[0] == []          # ABS_Y manque
+
+
+def test_la_position_inchangee_n_est_pas_reemise_le_contact_garde_la_derniere():
+    """Le noyau n'émet un ABS que s'il change : un appui au même endroit n'a que BTN_TOUCH et SYN."""
+    _, etat = contacts(APPUI_HAUT_GAUCHE + [(1, 330, 0), (0, 0, 0)])
+    assert contacts([(1, 330, 1), (0, 0, 0)], etat)[0] == [(427, 599)]
+
+
+def test_un_appui_coupe_entre_deux_lectures_compte_une_fois():
+    debut, etat = contacts(APPUI_HAUT_GAUCHE[:3])
+    fin, _ = contacts(APPUI_HAUT_GAUCHE[3:], etat)
+    assert (debut, fin) == ([], [(427, 599)])
+
+
+@pytest.mark.parametrize("nom, croix", [("haut_gauche", (20, 20)), ("haut_droite", (460, 20)),
+                                        ("bas_droite", (460, 300)), ("bas_gauche", (20, 300))])
+def test_chaque_coin_brut_rend_sa_croix_a_un_pixel_pres(nom, croix):
+    x, y = brut_vers_pixel(*COINS[nom], COINS)
+    assert abs(x - croix[0]) <= 1 and abs(y - croix[1]) <= 1
+
+
+def test_la_moyenne_des_coins_rend_le_centre_a_un_pixel_pres():
+    x, y = brut_vers_pixel(2080, 2006, COINS)
+    assert abs(x - 240) <= 1 and abs(y - 160) <= 1
+
+
+@pytest.mark.parametrize("brut, pixel", [((0, 0), (0, 0)), ((4095, 4095), (479, 319)), ((4095, 0), (479, 0)),
+                                         ((0, 4095), (0, 319))])
+def test_un_brut_hors_des_coins_est_ramene_a_l_ecran(brut, pixel):
+    x, y = brut_vers_pixel(*brut, COINS)
+    assert abs(x - pixel[0]) <= 1 and abs(y - pixel[1]) <= 1 and 0 <= x <= 479 and 0 <= y <= 319
+
+
+# ---------------------------------------------------------------- toucher : le pilote
+CONFIG_TOUCHER = {"toucher": {"peripherique": "/faux/toucher", "coins": COINS}}
+
+
+def toucher_branche(monkeypatch, branche=True):
+    toucher = faux_materiel.Toucher()
+    toucher.branche = branche
+    monkeypatch.setitem(sys.modules, "evdev", faux_materiel.evdev({"/faux/toucher": toucher}))
+    horloge = Horloge()
+    pilote = toucher_evdev.ToucherEvdev(horloge)
+    pilote.preparer(CONFIG_TOUCHER)
+    return pilote, toucher, horloge
+
+
+def test_toucher_branche_rend_le_contact_en_pixels_une_fois(monkeypatch):
+    pilote, toucher, _ = toucher_branche(monkeypatch)
+    assert pilote.sante() == "ok" and pilote.lire() == []
+    toucher.emettre(APPUI_HAUT_GAUCHE)
+    assert pilote.lire() == [(20, 20)]
+    assert pilote.lire() == []
+
+
+@pytest.mark.parametrize("chemin", ["", "/nulle/part"])
+def test_toucher_sans_chemin_ou_introuvable_absent(monkeypatch, chemin):
+    monkeypatch.setitem(sys.modules, "evdev", faux_materiel.evdev({}))
+    pilote = toucher_evdev.ToucherEvdev(Horloge())
+    pilote.preparer({"toucher": {"peripherique": chemin, "coins": None}})
+    assert pilote.sante() == "absent" and pilote.lire() == []
+
+
+def test_toucher_qui_disparait_en_lecture_absent_liste_vide_sans_exception(monkeypatch):
+    pilote, toucher, _ = toucher_branche(monkeypatch)
+    toucher.emettre(APPUI_HAUT_GAUCHE[:2])
+    toucher.debrancher()
+    assert pilote.lire() == [] and pilote.sante() == "absent" and toucher.ouvert is False
+
+
+def test_toucher_rebranche_rouvert_a_la_seconde_sans_vieil_appui(monkeypatch):
+    """Décision 45 : un essai par seconde ; l'appui à moitié lu avant la perte ne ressort pas."""
+    pilote, toucher, horloge = toucher_branche(monkeypatch)
+    toucher.emettre([(3, 0, 427), (3, 1, 599), (1, 330, 1)])
+    pilote.lire()
+    toucher.debrancher()
+    pilote.lire()
+    toucher.branche, toucher.ouvert = True, True
+    horloge.t += 0.999
+    assert pilote.lire() == [] and pilote.sante() == "absent"
+    horloge.t += 0.001
+    toucher.emettre([(0, 0, 0)])                         # le SYN de l'ancien appui : rien
+    assert pilote.lire() == [] and pilote.sante() == "ok"
+    toucher.emettre([(1, 330, 1), (3, 0, 3752), (3, 1, 3572), (0, 0, 0)])
+    assert pilote.lire() == [(460, 300)]
+
+
+def test_toucher_branche_apres_le_demarrage(monkeypatch):
+    pilote, toucher, horloge = toucher_branche(monkeypatch, branche=False)
+    assert pilote.sante() == "absent"
+    toucher.branche = True
+    horloge.t += 1.0
+    pilote.lire()
+    assert pilote.sante() == "ok"

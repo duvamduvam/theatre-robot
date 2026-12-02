@@ -1,19 +1,22 @@
-"""Geste G5 : les pilotes — sim : comportement en mémoire ; matériel : absent, jamais d'exception."""
+"""Geste G5 : les pilotes — sim : comportement en mémoire ; matériel : sans chemin, absent, jamais
+d'exception ; aucun pilote matériel n'obéit à une entrée d'essai (D42). Le détail de l'écran et du
+toucher matériels : test_pilotes_materiel.py."""
 import ast
 import os
+import sys
 import time
 
 import pytest
 from PIL import Image
 
+import faux_materiel
 from conftest import MONO
-from telecommande_core import ecran
-from telecommande_core.pilotes import materiel, sim
+from telecommande_core import ecran, reglages
+from telecommande_core.pilotes import ecran_fb, materiel, sim
 from theatre_gabarit import pilotes as gabarit
 from vues import vues
 
-CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+CONFIG = reglages.valider({})            # chemins vides : toutes les familles matérielles absentes
 
 
 def test_sim_toucher_file_puis_vide():
@@ -64,9 +67,37 @@ def test_choisir_refuse_la_sim_hors_domaine_43():
     assert gabarit.choisir("materiel", fabriques, "42", CONFIG).manche.sante() == "absent"
 
 
-def test_le_module_materiel_n_importe_aucune_bibliotheque_materielle():
-    source = (MONO / "packages" / "telecommande_core" / "telecommande_core" / "pilotes" / "materiel.py").read_text()
-    assert "import evdev" not in source and "import serial" not in source and "import fcntl" not in source
+BIBLIOTHEQUES_MATERIELLES = {"numpy", "evdev", "serial", "fcntl"}
+
+
+def _imports_au_chargement(noeud):
+    """Les modules importés quand le fichier est CHARGÉ : tout sauf le corps des fonctions."""
+    for enfant in ast.iter_child_nodes(noeud):
+        if isinstance(enfant, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        if isinstance(enfant, ast.Import):
+            yield from (alias.name.split(".")[0] for alias in enfant.names)
+        elif isinstance(enfant, ast.ImportFrom) and enfant.module:
+            yield enfant.module.split(".")[0]
+        yield from _imports_au_chargement(enfant)
+
+
+@pytest.mark.parametrize("fichier", sorted(f.name for f in (MONO / "packages" / "telecommande_core" /
+                                                            "telecommande_core" / "pilotes").glob("*.py")))
+def test_aucun_pilote_n_importe_une_bibliotheque_materielle_au_chargement(fichier):
+    """Décision 44 : numpy, evdev, pyserial importés À L'APPEL ; le paquet s'importe sans eux (PC, CI)."""
+    arbre = ast.parse((PILOTES / fichier).read_text(encoding="utf-8"))
+    assert set(_imports_au_chargement(arbre)) & BIBLIOTHEQUES_MATERIELLES == set()
+
+
+def test_les_pilotes_materiels_importent_leur_bibliotheque_a_l_appel():
+    """Le parcours voit bien les imports dans les fonctions : il ne passe pas à côté par construction."""
+    dans_les_fonctions = set()
+    for fichier in ("ecran_fb.py", "toucher_evdev.py"):
+        for f in ast.walk(ast.parse((PILOTES / fichier).read_text(encoding="utf-8"))):
+            if isinstance(f, ast.FunctionDef):
+                dans_les_fonctions |= {a.name for i in ast.walk(f) if isinstance(i, ast.Import) for a in i.names}
+    assert {"numpy", "evdev"} <= dans_les_fonctions
 
 
 def test_sim_manche_file_puis_vide():
@@ -118,7 +149,8 @@ def _methodes_d_essai():
 
 def test_le_parcours_des_pilotes_trouve_les_methodes_d_essai_du_materiel():
     trouvees = {(fichier, methode) for fichier, _, methode, _ in _methodes_d_essai()}
-    assert {("materiel.py", "injecter"), ("materiel.py", "figer")} <= trouvees
+    assert {("materiel.py", "injecter"), ("materiel.py", "figer"), ("ecran_fb.py", "figer"),
+            ("toucher_evdev.py", "injecter")} <= trouvees
 
 
 @pytest.mark.parametrize("fichier, classe, methode, corps", _methodes_d_essai(),
@@ -131,12 +163,23 @@ def test_injecter_et_figer_d_un_pilote_materiel_n_ont_aucun_corps(fichier, class
 
 
 @pytest.fixture
-def materiel_branche():
+def materiel_branche(tmp_path, monkeypatch):
     """Le pilote construit par `materiel.fabrique`, ses périphériques FACTICES branchés, et ce que
-    chacun a émis. c-0 : les quatre familles sont `absent`, rien n'est branché ni émis ; chaque
-    sous-lot c-1 à c-4 branche ici le périphérique factice de sa famille (chemin dans la config,
-    ce qu'il émet), et les deux tests qui suivent le jugent sans autre changement."""
-    return materiel.fabrique(CONFIG), {"toucher": [], "gant": [], "manche": []}
+    chacun a émis. Chaque sous-lot c-1 à c-4 branche ici le périphérique factice de sa famille
+    (chemin dans la config, ce qu'il émet), et les deux tests qui suivent le jugent sans autre
+    changement. c-1 : l'écran (un framebuffer 720 × 480 factice) et le toucher (un appui sur la
+    croix haut-gauche, (20, 20) à l'écran) ; le gant et le manche (c-4, c-2) n'émettent rien."""
+    fb, sysfs = faux_materiel.framebuffer(tmp_path)
+    monkeypatch.setattr(ecran_fb, "SYSFS", sysfs)
+    toucher = faux_materiel.Toucher()
+    monkeypatch.setitem(sys.modules, "evdev", faux_materiel.evdev({"/faux/toucher": toucher}))
+    config = reglages.valider({"ecran": {"fb": str(fb)},
+                               "toucher": {"peripherique": "/faux/toucher",
+                                           "coins": {k: list(v) for k, v in faux_materiel.COINS.items()}}})
+    pilotes = materiel.fabrique(config)
+    toucher.emettre(faux_materiel.APPUI_HAUT_GAUCHE)
+    assert [pilotes.ecran.sante(), pilotes.toucher.sante()] == ["ok", "ok"]     # vraiment branchés
+    return pilotes, {"toucher": [(20, 20)], "gant": [], "manche": []}
 
 
 @pytest.mark.parametrize("famille", ["toucher", "gant", "manche"])
