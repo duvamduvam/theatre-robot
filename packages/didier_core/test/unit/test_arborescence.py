@@ -1595,3 +1595,19 @@ def test_le_role_conteneur_construit_l_image_absente_avant_de_lire_son_id():
     assert construit["ansible.builtin.command"]["cmd"] == 'docker compose -f "{{ conteneur_compose }}" build'
     # Jamais en --check : ecart-pi.sh ne construit rien sur le Pi.
     assert construit["when"] == ["image_presente.rc != 0", "not ansible_check_mode"]
+
+
+def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
+    """L5-1b (T30) : les deux scripts d'atelier qui posaient du PWM sur les canaux roues 0-3 sont
+    supprimés du dépôt ET effacés du Pi (le rsync n'efface rien). Écrits en dur."""
+    retires = yaml.safe_load(VARS.read_text(encoding="utf-8"))["chemins_retires_l5"]
+    assert retires == ["src/didier_core/test/sandbox/elec/test_16pwm_motor.py",
+                       "src/didier_core/test/sandbox/elec/16channel_relay.py"]
+    taches = yaml.safe_load((DEPLOY / "roles/synchronise/tasks/main.yml").read_text(encoding="utf-8"))
+    effacement = [t for t in taches if t.get("file", {}).get("state") == "absent"
+                  and "chemins_retires_l5" in str(t.get("loop", ""))]
+    assert len(effacement) == 1 and "robot_ancien" in str(effacement[0].get("when", ""))
+    detection = [t for t in taches if t.get("register") == "robot_ancien"]
+    assert len(detection) == 1 and "chemins_retires_l5" in detection[0]["shell"]
+    for chemin in retires:
+        assert not (MONO / "packages" / chemin.removeprefix("src/")).exists(), chemin
