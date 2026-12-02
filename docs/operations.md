@@ -741,7 +741,7 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 |---|---|---|
 | **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
 | **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
-| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
@@ -822,7 +822,8 @@ vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, CO
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
 désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
 `state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), la liaison perdue (TC19 : le
-processus `twist_deadman` GELÉ par son pid, la télécommande désarme, et sous le voile « Armer » ne fait rien ; L4d-1a), le lien
+processus `twist_deadman` GELÉ par son pid, la télécommande désarme, « Armer » touché est refusé
+`liaison_perdue` et « Envoyer » part quand même — L4d-1a, puis L4d-1c c-2 décisions 63 et 64), le lien
 qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), puis EN
 DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
 reçus ; la sim n'a plus de télécommande ensuite) ; pendant le gel de TC19, Gazebo garde la dernière

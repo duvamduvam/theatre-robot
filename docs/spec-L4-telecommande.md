@@ -1357,5 +1357,11 @@ relecture adverse.
     `lineaire_max` s'arrête à 0,29 m/s (1,0 × 0,58 / 2), la borne rétrécit ; 0,25 inchangé.
 69. **D45 — un toucher est jugé sur la vue affichée** au moment du contact (la dernière image
     rendue), jamais sur une vue recalculée ; écran en `erreur` ⇒ aucun toucher n'agit.
+    **Écrit en c-2** : `logique.py` garde la vue de son dernier rendu (`_affichee`) et y cherche la
+    zone ; écran pas `ok` (ou jamais rendu) : le toucher est ignoré. Conséquence voulue : juste après
+    un changement d'écran, le doigt agit sur ce qui est encore affiché (≤ 200 ms) ; l'épreuve
+    `telecommande` attend donc un rendu (`RENDU_S`) avant un toucher qui suit un changement d'état
+    (TC13, TC19). Tests : le scénario de la revue (verrou à 1 100, STOP visé à 1 150 → STOP),
+    écran `erreur`, toucher avant le premier rendu ; mutants « vue recalculée » et « écran non lu ».
 70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;
     l'appui n'agit qu'ensuite. L'anti-rebond de 60 ms (décision 53) reste.

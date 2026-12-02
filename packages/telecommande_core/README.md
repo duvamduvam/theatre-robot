@@ -53,14 +53,23 @@ corps sûr l'écoute toujours, `exige: false` partout ; personne ne le publie), 
 
 Logique pure `telecommande_core/logique.py` (`Telecommande`), horloge en argument, tic à 20 Hz ;
 UNE porte d'entrée `action(nom, origine, arg, t_ms)` (`ecran` ou `gant`), un toucher étant traduit par
-la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune règle).
+la table des zones de l'écran **affiché** — la vue du dernier rendu, jamais recalculée à l'instant du
+contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le doigt envoie le STOP visé) ;
+écran pas `ok` ou jamais rendu : aucun toucher n'agit (`ecran.py` dessine sans aucune règle).
 
 1. **Liaison et jeu** (L4d-1a, spec L4 décision 27). La **liaison** se lit sur `roues/battement` (publié à
    5 Hz par le deadman du robot) : `ok` = reçu depuis 1,0 s au plus (`LIAISON_PERIMEE_MS`) ; `perdue` = déjà
-   reçu, plus depuis (voile rouge) ; `absente` = jamais reçu (pied « Liaison · aucun retour du robot » ; un
-   robot déployé sans L4d-1a ne bat pas). **Tout ce qui part vers le robot exige la liaison `ok`** : armer,
-   Envoyer, BUG, C'EST MOI, REGARD LIBRE, luminosité, ordres, GO (refus `liaison_perdue` ou
-   `liaison_absente`) ; **STOP et Coupe ne sont jamais refusés**. Le **jeu** se lit sur `corps/etat`
+   reçu, plus depuis ; `absente` = jamais reçu (un robot déployé sans L4d-1a ne bat pas). **Seule la
+   conduite l'exige** (L4d-1c c-2, décision 63) : armer (refus `liaison_perdue` ou `liaison_absente`,
+   puis `liaison_faible` s'il y a moins de **trois battements dans la dernière seconde**, décision 62),
+   `cmd_vel_remote` et la 8e cause. Envoyer, BUG, C'EST MOI, REGARD LIBRE, luminosité, ordres et GO
+   partent toujours (et se perdent sans dommage si le robot n'écoute pas) ; **STOP et Coupe ne sont
+   jamais refusés**. Plus de voile (décision 64) : la liaison se lit au point de l'en-tête (vert ou rouge,
+   tous les écrans), à la coche « robot » de l'écran Prêt, à la 3e ligne de l'écran Conduire (« liaison
+   perdue : pas de conduite », « aucun signal des roues : pas de conduite »), au bandeau et au témoin.
+   Le **pied** juge comme la page scène (décision 65, `didier_web/paire_jeu.py`, même table de cas
+   testée des deux côtés) : armé « Manuel » ; pas de `corps/etat` frais = « Liaison · aucun retour du
+   robot » (bouton STOP) ; puis la séance, le verrou, sinon « Go ». Le **jeu** se lit sur `corps/etat`
    (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
    Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
    répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de
@@ -70,24 +79,26 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
 3. **Envoyer** : `audio` et `animation` de la réplique, avec `duration` en champ `time` ; la position
    avance ; fin de fil refusée. **Coupe** : `audio` `"stop"` et `animation` `false`.
 4. **Ordres** : `{"cmd": …}` (+ `cible` : l'`id` d'un objet de `scene/objets` pour « Va
-   là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : liaison perdue, pas de
-   jeu, jeu perdu, séance pas lancée, STOP actif.
+   là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
+   séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
    scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
-   refusé sans liaison, accepté sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
+   part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
    fil ou une réplique mal formés sont ignorés et dits (refus `catalogue_mal_forme`) ; jamais une
    exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
-   personne centrée), **REGARD LIBRE** `designate` `"off"` ; refusés sans liaison (« rien ne part »), mais
-   pas sans jeu (le suivi n'en dépend pas) ; le bandeau les dit.
+   personne centrée), **REGARD LIBRE** `designate` `"off"` ; ils partent sans liaison ni jeu (décision 63 ;
+   le suivi n'en dépend pas) ; le bandeau les dit.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
    première action acceptée).
 10. **Conduite** (L4b, décisions 17 à 22 bis ; L4d-1a, décisions 27 et 28). **Armer** (onglet Conduire) :
-   refusé sans liaison `ok` (perdue ou absente),
+   refusé sans liaison `ok` (perdue ou absente), avec moins de trois battements dans la dernière seconde
+   (`liaison_faible`, décision 62 : un Wi-Fi trop faible se voit avant de rouler ; armé, un battement par
+   seconde suffit, la 8e cause est inchangée),
    manche muet (aucune position depuis 200 ms), pas au centre (chaque axe dans la zone morte de 10 % ;
    faders : les DEUX au centre — un fader ne revient pas seul, laissé en avant il bloque le
    réarmement), hors de l'onglet Conduire. **Armé** : un Twist par tic (20 Hz), écran « conduite »,

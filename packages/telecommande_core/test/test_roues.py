@@ -26,14 +26,16 @@ CORPS = json.dumps({"v": 1, "t_ms": 0, "marche": "en_route", "cause": "aucune", 
 
 
 def faire(config=CONFIG, corps_ms=1000, battement_ms=1000):
-    """Robot vivant : `roues/battement` reçu à `battement_ms` (liaison ok 1 s, puis chaque `tic` en
-    apporte un), corps/etat reçu à `corps_ms` (jeu ok 3 s), séance lancée, onglet Conduire."""
+    """Robot vivant : `roues/battement` à 5 Hz jusqu'à `battement_ms` (trois battements, à -400, -200 et
+    0 ms : armer en exige trois dans la seconde, décision 62 ; liaison ok 1 s après le dernier, puis
+    chaque `tic` en apporte un), corps/etat reçu à `corps_ms` (jeu ok 3 s), séance lancée, onglet Conduire."""
     sorties = []
     pilotes = sim.fabrique(config)
     tc = logique.Telecommande(pilotes, config, lambda t, v, d=0: sorties.append((t, v, d)),
                               heure=lambda t_ms: "20:31")
     if battement_ms is not None:
-        tc.battement(battement_ms)
+        for t in (battement_ms - 400, battement_ms - 200, battement_ms):
+            tc.battement(t)
     if corps_ms is not None:
         tc.corps(CORPS, corps_ms)
         tc.seance(json.dumps({"seance": "en_cours"}), corps_ms)
@@ -78,16 +80,61 @@ def test_armer_puis_un_twist_nul_a_chaque_tic_au_centre():
 
 
 def test_armer_refuse_liaison_perdue_et_rien_ne_part():
-    tc, sorties, pilotes = faire()                               # battement reçu à 1000
+    """Liaison perdue d'abord, puis faible (décision 62) : à 1,000 s du dernier battement la liaison est
+    encore `ok`, mais un seul battement dans la seconde ne suffit plus pour armer."""
+    tc, sorties, pilotes = faire()                               # battements à 600, 800 et 1000
     tic(tc, pilotes, 2000, battement=False)
-    assert tc.action("armer", "ecran", None, 2000) == ""         # 1,000 s : encore ok
-    tc.action("lacher", "ecran", None, 2000)
+    assert tc._liaison(2000) == "ok"
+    assert tc.action("armer", "ecran", None, 2000) == "refusé : liaison trop faible pour armer"
     tc, sorties, pilotes = faire()
     tic(tc, pilotes, 2001, battement=False)                      # 1,001 s : perdue
     assert tc.action("armer", "ecran", None, 2001) == "refusé : liaison perdue"
     assert tc._refus["code"] == "liaison_perdue" and tc._arme is False
     tic(tc, pilotes, 2050, battement=False)
     assert roues(sorties) == []
+
+
+# ---------------------------------------------------------------- trois battements pour armer (décision 62, T22)
+def _battu(instants):
+    """Le robot a battu aux `instants` (ms), plus rien ensuite ; manche lu au centre et rendu à 1000."""
+    tc, sorties, pilotes = faire(battement_ms=None)
+    for t in instants:
+        tc.battement(t)
+    tic(tc, pilotes, 1000, battement=False)
+    return tc, sorties, pilotes
+
+
+def test_trois_battements_dans_la_seconde_pour_armer_a_1_ms_pres():
+    tc, _, _ = _battu((0, 400, 800))
+    assert tc.action("armer", "ecran", None, 1000) == "" and tc._arme
+    tc, _, _ = _battu((0, 400, 800))
+    assert tc.action("armer", "ecran", None, 1001) == "refusé : liaison trop faible pour armer"
+    assert tc._refus["code"] == "liaison_faible" and tc._arme is False
+    assert logique.BATTEMENTS_POUR_ARMER == 3
+
+
+def test_deux_battements_ne_suffisent_pas_la_liaison_reste_ok():
+    tc, sorties, _ = _battu((600, 800))
+    assert tc._liaison(1000) == "ok" and tc.etat(1000)[0][0]["valeur"] is True    # le témoin : un battement
+    assert tc.action("armer", "ecran", None, 1000) == "refusé : liaison trop faible pour armer"
+    assert roues(sorties) == []
+
+
+def test_arme_la_regle_des_trois_ne_desarme_pas_un_battement_suffit():
+    """Pour ARMER seulement : armé, un battement par seconde garde la liaison et le manche ; désarmé à
+    1 001 ms du dernier (8e cause), comme avant la décision 62."""
+    tc, sorties, pilotes = _battu((600, 800, 1000))
+    assert tc.action("armer", "ecran", None, 1000) == ""
+    sorties.clear()
+    tic(tc, pilotes, 1900, battement=False)
+    tc.battement(1950)                                          # un seul battement en une seconde
+    for t in (2000, 2400, 2800):
+        tic(tc, pilotes, t, battement=False)
+        assert tc._arme
+    tic(tc, pilotes, 2950, battement=False)
+    assert tc._arme
+    tic(tc, pilotes, 2951, battement=False)
+    assert tc._arme is False and tc.vue(2951)["flash"] == "manche désarmé : liaison perdue"
 
 
 def test_armer_refuse_liaison_absente():
@@ -111,7 +158,8 @@ def test_armer_accepte_sans_jeu():
 
 def test_armer_ne_depend_pas_du_jeu_perdu():
     tc, _, pilotes = faire()                                     # corps/etat à 1000 : jeu perdu à 4001
-    tic(tc, pilotes, 4001)
+    for t in (3601, 3801, 4001):                                 # le robot bat toujours
+        tic(tc, pilotes, t)
     assert tc._jeu(4001) == "perdu" and tc.action("armer", "ecran", None, 4001) == ""
 
 
@@ -297,12 +345,13 @@ def test_ecran_ou_toucher_en_panne_desarme_en_une_seconde(famille, sante):
 @pytest.mark.parametrize("famille, sante", [("ecran", "erreur"), ("toucher", "absent")])
 def test_armer_ecran_ou_toucher_en_panne_defait_au_meme_tic_avant_tout_twist(famille, sante):
     """Jamais de rendu compté : l'armement est ACCEPTÉ (aucun refus neuf), puis défait au même tic,
-    avant tout Twist ; le manche poussé ensuite ne fait rien partir."""
+    avant tout Twist ; le manche poussé ensuite ne fait rien partir. L'armement arrive par la porte
+    `action` : écran en `erreur`, un TOUCHER n'agit plus du tout (D45, test_d45_*)."""
     tc, sorties, pilotes = faire()
     getattr(pilotes, famille).sante = lambda: sante
     tic(tc, pilotes, 1000)
     sorties.clear()
-    pilotes.toucher.injecter(165, 120)                          # le bouton « Armer », manche au centre
+    tc.action("armer", "ecran", None, 1000)                     # « Armer », manche au centre
     tic(tc, pilotes, 1050)
     assert roues(sorties) == DESARME and tc._arme is False
     assert tc.vue(1050)["flash"] == "manche désarmé : écran figé"
@@ -459,6 +508,8 @@ def test_faders_laisses_en_avant_au_lacher_le_rearmement_attend_le_centre():
     tic(tc, pilotes, 1050, (0.6, 0.6))
     tc.action("lacher", "ecran", None, 1060)
     sorties.clear()
+    for t in (1700, 1900):                                      # le robot bat toujours
+        tic(tc, pilotes, t, (0.6, 0.6))
     for t in range(2100, 2300, 50):                             # après l'anti-rebond, faders en avant
         tic(tc, pilotes, t, (0.6, 0.6))
         assert tc.action("armer", "ecran", None, t) == "refusé : faders pas au centre"
@@ -489,9 +540,12 @@ def test_vue_conduite_axes_et_compte():
 
 
 def test_lacher_au_toucher_de_l_ecran():
+    """« Lâcher » touché une fois DESSINÉ (D45 : le doigt vise la vue affichée, rendue à 1200)."""
     tc, sorties, pilotes = arme()
+    tic(tc, pilotes, 1200)
+    sorties.clear()
     pilotes.toucher.injecter(400, 150)                          # la zone « Lâcher »
-    tic(tc, pilotes, 1050)
+    tic(tc, pilotes, 1250)
     assert roues(sorties) == DESARME
 
 
@@ -527,6 +581,8 @@ def test_apres_un_desarmement_armer_est_refuse_999_ms_et_permis_a_1000(cause):
     {"lacher": lambda: tc.action("lacher", "ecran", None, 1100),
      "stop": lambda: tc.action("stop", "ecran", None, 1100),
      "onglet": lambda: (tc.action("onglet", "ecran", "jeu", 1100), tc.action("onglet", "ecran", "conduire", 1100))}[cause]()
+    for t in (1700, 1900):                                      # le robot bat toujours
+        tic(tc, pilotes, t)
     tic(tc, pilotes, 2099)
     assert tc.action("armer", "ecran", None, 2099) == "refusé : arrêté à l'instant, retouche dans 1 s"
     assert tc._refus["code"] == "rebond" and tc._arme is False
@@ -536,14 +592,18 @@ def test_apres_un_desarmement_armer_est_refuse_999_ms_et_permis_a_1000(cause):
 
 
 def test_un_rebond_sur_lacher_ne_rearme_pas():
-    """Le scénario du relecteur : deux contacts en (350, 120) à 100 ms d'écart, manche au centre."""
+    """Le scénario du relecteur : deux contacts en (350, 120), manche au centre ; le premier sur
+    « Lâcher » dessiné (rendu à 1200), le second après le rendu suivant (1400), sur l'écran Armer."""
     tc, sorties, pilotes = arme()
+    tic(tc, pilotes, 1200)
+    sorties.clear()
     pilotes.toucher.injecter(350, 120)
-    tic(tc, pilotes, 1050)
+    tic(tc, pilotes, 1250)
+    tic(tc, pilotes, 1400)
     pilotes.toucher.injecter(350, 120)
-    tic(tc, pilotes, 1150)
+    tic(tc, pilotes, 1450)
     assert tc._arme is False and roues(sorties) == DESARME
-    tic(tc, pilotes, 1200, (0.0, 1.0))
+    tic(tc, pilotes, 1500, (0.0, 1.0))
     assert roues(sorties) == DESARME                            # manche poussé : rien ne part
 
 

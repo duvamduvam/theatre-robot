@@ -3,29 +3,34 @@ horloge passée en argument (ms, horloge murale), pilotes et publication inject�
 
 Le nœud (noeud.py) appelle `etat(t_ms)`, `repos()`, `tic(t_ms)` (20 Hz) et un rappel par topic lu ;
 il ne décide rien. UNE porte d'entrée : `action(nom, origine, arg, t_ms)` (`origine` : `ecran` ou
-`gant`) ; un toucher est traduit en action par la table des zones de l'écran affiché
-(`ecran.zone_touchee`). `vue(t_ms)` est TOUT ce que l'écran sait (ecran.py le dessine, sans règle).
+`gant`) ; un toucher est traduit en action par la table des zones de l'écran AFFICHÉ, la vue du
+dernier rendu, jamais une vue recalculée à l'instant du contact (D45, décision 69 : le doigt vise ce
+qu'il voit) ; écran pas `ok`, aucun toucher n'agit. `vue(t_ms)` est TOUT ce que l'écran sait (ecran.py
+le dessine, sans règle).
 
 Ce que le robot dit (spec décisions 8 et 27) : la télécommande n'invente rien, elle affiche. Deux
 signaux, séparés depuis L4d-1a :
 - la LIAISON se lit sur `roues/battement` (5 Hz, publié par le deadman du robot) : `ok` = reçu depuis
-  LIAISON_PERIMEE_MS au plus ; `perdue` = déjà reçu, plus depuis (voile rouge, rien ne part) ;
-  `absente` = jamais reçu (« aucun retour du robot » : un robot sans L4d-1a ne bat pas).
-  TOUT ce qui part vers le robot exige la liaison `ok` (armer, Envoyer, BUG, C'EST MOI, REGARD
-  LIBRE, luminosité, ordres, GO) ; STOP et Coupe ne sont jamais refusés ;
+  LIAISON_PERIMEE_MS au plus ; `perdue` = déjà reçu, plus depuis ; `absente` = jamais reçu. C'est le
+  signal de sécurité des ROUES (décision 63, L4d-1c c-2) : seuls l'armement, `cmd_vel_remote` et la
+  8e cause en dépendent ; armer exige en plus BATTEMENTS_POUR_ARMER battements dans la dernière
+  seconde (décision 62 : un Wi-Fi trop faible se voit avant de rouler). Tout le reste part sans elle
+  et se perd sans dommage si le robot n'écoute pas ; elle se LIT (point de l'en-tête, coche « robot »,
+  écran Conduire, bandeau), elle ne bloque rien d'autre : plus de voile (décision 64) ;
 - le JEU se lit sur `corps/etat` (périmé à 3 s) : `ok`, `perdu`, `absent`. « Pas de jeu » (absent,
-  séance inconnue) n'est PAS « liaison perdue » : le fil reste disponible, les ordres et GO sont
-  refusés ; jeu perdu : ordres et GO refusés (`jeu_perdu`). Armer et Envoyer n'en dépendent pas ;
+  séance inconnue) : le fil reste disponible, les ordres et GO sont refusés ; jeu perdu : ordres et
+  GO refusés (`jeu_perdu`). Armer et Envoyer n'en dépendent pas. Le pied le lit comme la page scène
+  (`didier_web/paire_jeu.py`, décision 65) : pas de `corps/etat` frais = « aucun retour du robot » ;
 - séance lancée = `rehearsal/state` à `en_cours` (comme le sélecteur de jeu) ;
 - verrou de David = la cause de `corps/etat` (STOP console, mot d'arrêt, route off), jeu `ok`.
 
-Refus (maquette, dans cet ordre) : liaison perdue ou absente, pas de jeu, jeu perdu, séance pas
-lancée, STOP actif. Un refus est dit à l'écran (bandeau) et dans l'enveloppe d'état (`refus`, remis
+Refus de GO et des ordres (dans cet ordre) : pas de jeu, jeu perdu, séance pas lancée, STOP actif.
+Refus d'armer : liaison perdue ou absente, liaison faible, manche muet, pas au centre. Un refus est dit à l'écran (bandeau) et dans l'enveloppe d'état (`refus`, remis
 à None par la première action acceptée).
 
 Le chemin roues (L4b, décisions 17 à 22 bis) : un Twist sur `cmd_vel_remote` à chaque tic (20 Hz),
 SEULEMENT manche armé. Armer (onglet Conduire) est refusé sans liaison `ok`, manche muet (aucune
-position depuis MANCHE_MUET_MS) ou pas au centre (faders : les DEUX au centre — un fader ne revient
+position depuis MANCHE_MUET_MS), liaison faible (décision 62) ou pas au centre (faders : les DEUX au centre — un fader ne revient
 pas seul). Huit causes de désarmement : « Lâcher », STOP, onglet quitté, DESARME_CENTRE_MS au
 centre, rendu en retard de plus de RENDU_BLOQUE_MS (« écran figé » : un rendu ne compte que si l'écran
 ET le toucher sont `ok`, L4d-1c décision 48), manche muet, liaison perdue (L4d-1a, décision
@@ -73,6 +78,7 @@ REBOND_MS = 1000            # après un STOP ou un désarmement : ni armer ni GO
 # La liaison (spec L4 décision 27) : `roues/battement` à 5 Hz (période dans twist_deadman_node), périmé
 # à 1,0 s — les chiffres de `superviseur/battement` (theatre_contrats/topics.py).
 LIAISON_PERIMEE_MS = 1000
+BATTEMENTS_POUR_ARMER = 3   # décision 62 (T22) : sur les cinq attendus dans la dernière seconde
 CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",
                  corps_etat.DAVID_ROUTE_OFF: "route off"}
 LIBELLES_ORDRES = {"va_la": "Va là", "joue_avec": "Joue avec lui", "ignore": "Ignore",
@@ -84,6 +90,7 @@ MENTION_PAS_DE_JEU = "pas de jeu sur ce robot"
 
 LIAISON_PERDUE = ("liaison_perdue", "refusé : liaison perdue")
 LIAISON_ABSENTE = ("liaison_absente", "refusé : aucun retour du robot")
+LIAISON_FAIBLE = ("liaison_faible", "refusé : liaison trop faible pour armer")
 PAS_DE_JEU = ("pas_de_jeu", "refusé : " + MENTION_PAS_DE_JEU)
 JEU_PERDU = ("jeu_perdu", "refusé : le jeu ne répond plus")
 SEANCE_PAS_LANCEE = ("seance_non_lancee", "refusé : séance pas lancée")
@@ -132,6 +139,7 @@ class Telecommande:
         self.vitesse = self.lumiere = REGLAGE_DEFAUT
         self._lumiere_envoyee = False   # T14 : aucun retour du robot, l'écran ne montre que ce qui est parti
         self._battement_ms = None       # t_ms du dernier `roues/battement` ; None = jamais reçu
+        self._battements = []           # les BATTEMENTS_POUR_ARMER derniers instants (décision 62)
         self._corps = None              # (EtatCorps, reçu à t_ms) ; None = jamais reçu
         self._verrou = ("", "")         # (cause, « HH:MM » où on l'a vue naître)
         self._seance = None
@@ -144,6 +152,7 @@ class Telecommande:
         self._lecture, self._lecture_ms = None, None     # la dernière position du manche, lue à t_ms
         self._centre_ms = None                           # armé, au centre depuis t_ms (None : hors centre)
         self._rendu_t = None                             # t_ms du dernier rendu
+        self._affichee = None                            # la vue du dernier rendu : ce que le doigt vise
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
 
     # --- ce que dit le robot ------------------------------------------------------------
@@ -169,8 +178,11 @@ class Telecommande:
         return self._jeu(t_ms) == "ok" and self._corps[0].cause in CAUSES_VERROU
 
     def battement(self, t_ms):
-        """`roues/battement` (std_msgs/Empty, best effort) : le robot vit et on l'entend."""
+        """`roues/battement` (std_msgs/Empty, best effort) : le robot vit et on l'entend. L'heure est
+        celle du traitement : après un tic gelé, les battements en file n'en font qu'un (profondeur 1),
+        le sens sûr pour armer."""
         self._battement_ms = t_ms
+        self._battements = (self._battements + [t_ms])[-BATTEMENTS_POUR_ARMER:]
 
     def corps(self, brut, t_ms):
         """`corps/etat` (latché, republié toutes les 2 s)."""
@@ -259,7 +271,8 @@ class Telecommande:
         if self._arme:
             self.publier(contrat.CMD_VEL_REMOTE, self._twist())
         if self._du("rendu", t_ms, self.rendu_ms):
-            self.pilotes.ecran.afficher(self.vue(t_ms))
+            self._affichee = self.vue(t_ms)
+            self.pilotes.ecran.afficher(self._affichee)
             if self.pilotes.ecran.sante() == "ok" and self.pilotes.toucher.sante() == "ok":
                 self._rendu_t = t_ms        # décision 48 : sans toucher, ni « Lâcher » ni STOP
 
@@ -299,7 +312,12 @@ class Telecommande:
         self.pilotes.ecran.figer(valeur["ms"])
 
     def _toucher(self, x, y, t_ms):
-        zone = ecran.zone_touchee(self.vue(t_ms), x, y)
+        """D45 (décision 69) : la zone est cherchée dans la vue AFFICHÉE (le dernier rendu, jusqu'à
+        rendu_ms plus tôt), pas recalculée : un pied passé de STOP à GO entre l'image et le doigt
+        envoie le STOP que le doigt visait. Écran pas `ok` : rien n'est montré, aucun toucher n'agit."""
+        if self._affichee is None or self.pilotes.ecran.sante() != "ok":
+            return
+        zone = ecran.zone_touchee(self._affichee, x, y)
         if zone is not None:
             self.action(zone[0], "ecran", zone[1], t_ms)
 
@@ -340,8 +358,6 @@ class Telecommande:
         return self._dire("séance lancée" if attente else "GO envoyé", t_ms)
 
     def _a_envoyer(self, origine, arg, t_ms):
-        if self._refus_liaison(t_ms):
-            return self._refuser_envoi(t_ms)
         fil = self._fil()
         if fil is None:
             return self._refuser("aucun_fil", "pas de fil reçu du robot", t_ms)
@@ -429,8 +445,6 @@ class Telecommande:
         elif i == 1:
             self.vitesse = self.vitesse + PAS_REGLAGE if self.vitesse < 100 else PAS_REGLAGE
         elif i == 2:
-            if self._refus_liaison(t_ms):
-                return self._refuser_envoi(t_ms)
             self.lumiere = self.lumiere + PAS_REGLAGE if self.lumiere < 100 else PAS_REGLAGE
             self.publier(contrat.ROBOT_LIGHTS, {"brightness": round(self.lumiere * LUMINOSITE_MAX / 100, 2)})
             self._lumiere_envoyee = True
@@ -439,15 +453,17 @@ class Telecommande:
         return self._accepter()
 
     def _a_armer(self, origine, arg, t_ms):
-        """Décision 18 : refusé sans liaison `ok` (perdue ou absente, décision 27), manche muet ou pas
-        au centre ; hors de l'onglet Conduire aussi (« onglet quitté » ne désarmerait plus rien)."""
+        """Décision 18 : refusé sans liaison `ok` (perdue ou absente, décision 27), avec moins de
+        BATTEMENTS_POUR_ARMER battements dans la dernière seconde (décision 62), manche muet ou pas au
+        centre ; hors de l'onglet Conduire aussi (« onglet quitté » ne désarmerait plus rien)."""
         if self._arme:
             return self._accepter()
         refus = (("armer_hors_ecran", "refusé : on arme depuis l'écran") if origine != "ecran"
                  else ("armer_hors_conduire", "refusé : onglet Conduire seulement") if self.onglet != "conduire"
                  else REBOND if self._rebond(t_ms)
                  else self._refus_liaison(t_ms) or (
-                     MANCHE_MUET if self._muet(t_ms)
+                     LIAISON_FAIBLE if self._faible(t_ms)
+                     else MANCHE_MUET if self._muet(t_ms)
                      else None if self._au_centre() else PAS_AU_CENTRE[self.manche["modele"]]))
         if refus:
             return self._refuser(*refus, t_ms)
@@ -461,6 +477,11 @@ class Telecommande:
     # --- le chemin roues ----------------------------------------------------------------
     def _rebond(self, t_ms):
         return self._arret_ms is not None and t_ms - self._arret_ms < REBOND_MS
+
+    def _faible(self, t_ms):
+        """Décision 62 : moins de BATTEMENTS_POUR_ARMER battements depuis LIAISON_PERIMEE_MS. Pour ARMER
+        seulement : la liaison `ok`, la 8e cause et le témoin gardent leur règle (un battement)."""
+        return sum(t_ms - t <= LIAISON_PERIMEE_MS for t in self._battements) < BATTEMENTS_POUR_ARMER
 
     def _muet(self, t_ms):
         return self._lecture_ms is None or t_ms - self._lecture_ms > MANCHE_MUET_MS
@@ -521,9 +542,7 @@ class Telecommande:
 
     def _a_bug(self, origine, arg, t_ms):
         """« Noter un problème » (décision 15) : un texte sur `ticket`, que le pont web écrit avec
-        l'instantané des topics. Ce que l'écran montrait y est dit ; rien ne part sans liaison `ok`."""
-        if self._refus_liaison(t_ms):
-            return self._refuser_envoi(t_ms)
+        l'instantané des topics. Ce que l'écran montrait y est dit ; part sans liaison (décision 63)."""
         self.publier(contrat.TICKET, f"noté depuis la télécommande ({origine}) : onglet {self.onglet}, "
                                      f"fil {self.fil or 'aucun'}, prochaine réplique {self.i_fil + 1}")
         return self._dire("problème noté", t_ms)
@@ -541,8 +560,6 @@ class Telecommande:
         return self._designer("off", "regard libre", t_ms)
 
     def _designer(self, valeur, libelle, t_ms):
-        if self._refus_liaison(t_ms):
-            return self._refuser_envoi(t_ms)
         self.publier(contrat.DESIGNATE, valeur)
         return self._dire(libelle, t_ms)
 
@@ -559,19 +576,12 @@ class Telecommande:
 
     # --- refus, bandeau ------------------------------------------------------------------
     def _refus_liaison(self, t_ms):
-        """Tout envoi vers le robot (décision 27) : liaison perdue ou absente refuse."""
+        """ARMER seulement (décision 63 amendant la 27) : liaison perdue ou absente refuse."""
         return {"perdue": LIAISON_PERDUE, "absente": LIAISON_ABSENTE}.get(self._liaison(t_ms))
 
-    def _refuser_envoi(self, t_ms):
-        """Le refus du fil, de BUG, des touches du gant et de la luminosité : « pas parti »."""
-        if self._liaison(t_ms) == "perdue":
-            return self._refuser(LIAISON_PERDUE[0], "pas parti : liaison perdue", t_ms)
-        return self._refuser(*LIAISON_ABSENTE, t_ms)
-
     def _refus_jeu(self, t_ms):
-        """GO et ordres : la liaison, puis le jeu (pas de jeu, jeu perdu)."""
-        return (self._refus_liaison(t_ms) or (PAS_DE_JEU if self._pas_de_jeu(t_ms) else None)
-                or (JEU_PERDU if self._jeu(t_ms) == "perdu" else None))
+        """GO et ordres : le jeu (pas de jeu, jeu perdu), pas la liaison (décision 63)."""
+        return (PAS_DE_JEU if self._pas_de_jeu(t_ms) else None) or (JEU_PERDU if self._jeu(t_ms) == "perdu" else None)
 
     def _refus_ordre(self, t_ms):
         return (self._refus_jeu(t_ms) or (None if self._lancee() else SEANCE_PAS_LANCEE)
@@ -598,8 +608,6 @@ class Telecommande:
         fil = self._fil()
         if self._arme:
             nom_ecran = "conduite"
-        elif liaison == "perdue":
-            nom_ecran = "voile"
         elif self.sous:
             nom_ecran = self.sous
         elif self.onglet == "conduire":
@@ -610,15 +618,16 @@ class Telecommande:
             nom_ecran = self.onglet
         flash = self._flash if self._flash_ms is not None and t_ms - self._flash_ms < FLASH_MS else ""
         return {"ecran": nom_ecran, "onglet": self.onglet, "fil": fil["nom"] if fil else "aucun fil",
-                "lien_ok": liaison == "ok", "pied": self._pied(liaison, t_ms), "flash": flash,
+                "lien_ok": liaison == "ok", "pied": self._pied(t_ms), "flash": flash,
                 "corps": getattr(self, "_corps_" + nom_ecran)(t_ms)}
 
-    def _pied(self, liaison, t_ms):
+    def _pied(self, t_ms):
+        """Décision 65 : armé, « Manuel » ; sinon la lecture de la page scène (didier_web/paire_jeu.py),
+        sans le battement : pas de `corps/etat` frais (jamais reçu ou périmé), puis la séance, puis le
+        verrou, sinon « Go ». Même table de cas des deux côtés (test_logique.py)."""
         if self._arme:
             return {"classe": "manuel", "etat": "Manuel", "texte": "manche armé", "bouton": "stop"}
-        if liaison == "perdue":
-            return {"classe": "liaison", "etat": "Liaison", "texte": "perdue · rien ne part", "bouton": "stop"}
-        if liaison == "absente" or self._pas_de_jeu(t_ms):
+        if self._jeu(t_ms) != "ok":
             return {"classe": "liaison", "etat": "Liaison", "texte": "aucun retour du robot", "bouton": "stop"}
         if not self._lancee():
             texte = "terminée" if self._seance == seance.TERMINEE else "pas lancée"
@@ -673,11 +682,15 @@ class Telecommande:
                             "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"}]}
 
     def _corps_armer(self, t_ms):
+        """La troisième ligne dit la liaison (décision 64 : le voile n'est plus là pour le dire)."""
         centre = "les deux faders au centre" if self.manche["modele"] == "faders" else "le manche au centre"
+        liaison = self._liaison(t_ms)
+        derniere = ("liaison perdue : pas de conduite" if liaison == "perdue"
+                    else "aucun signal des roues : pas de conduite" if liaison == "absente"
+                    else "Pour armer : " + centre + ".")
         return {"bouton": "Armer le manche",
                 "textes": ["Tant qu'il n'est pas armé, le manche du boîtier ne fait rien.",
-                           "Il se désarme seul : STOP, autre onglet, ou 10 s au centre.",
-                           "Pour armer : " + centre + "."]}
+                           "Il se désarme seul : STOP, autre onglet, ou 10 s au centre.", derniere]}
 
     def _corps_conduite(self, t_ms):
         avance, droite = self._consigne()
@@ -687,11 +700,6 @@ class Telecommande:
             compte = f"au centre : désarmé dans {reste} s"
         return {"avance": round(avance * 100), "droite": round(droite * 100), "compte": compte,
                 "bouton": "Lâcher", "aide": "désarme le manche"}
-
-    def _corps_voile(self, t_ms):
-        return {"titre": "Liaison perdue",
-                "lignes": ["Didier s'arrête en moins d'une seconde.",
-                           "Rien ne part tant que le point n'est pas vert."]}
 
 
 # Les noms d'action que `action` accepte : chacun a sa methode `_a_<nom>`.

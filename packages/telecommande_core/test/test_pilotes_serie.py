@@ -242,6 +242,8 @@ def test_debranche_arme_desarme_muet_puis_rebranche_sans_rearmer(monkeypatch):
         if trame:
             port.emettre(trame)
         tc.tic(t)
+    for t in (600, 800):                         # armer exige trois battements dans la seconde (décision 62)
+        tc.battement(t)
     tic(1000, T7)
     assert tc.action("armer", "ecran", None, 1000) == ""
     tic(1050, b"R;8;1000;1000;00;1e\n")                 # les deux faders à fond
