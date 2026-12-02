@@ -1414,9 +1414,15 @@ def test_la_machine_telecommande_est_gravee():
     assert tc["noeuds_attendus"] == ["/didier/telecommande"]
     assert tc["sha_deploye"] is True and "audios_prives" not in tc
     assert tc["nom_hote"] == "control"
-    # KeDei KD0350BV01 (02/12, T42) : image en HDMI (720 × 480 posé par cmdline.txt, KMS), toucher
-    # en USB sans overlay ; la liste vide retire le bloc SPI + ads7846 du Waveshare (01/12).
-    assert tc["config_txt"] == []
+    # KeDei KD0350AV02 (02/12, T42) : image en HDMI (720 × 480 posé par cmdline.txt, KMS), toucher
+    # XPT2046 sur SPI0 CE0, PENIRQ GPIO25, mesuré au Pi ; axes redressés (brut X = verticale inversée :
+    # invx, appliqué AVANT swapxy par le noyau) ; JAMAIS pmax (255 = tous les appuis rejetés).
+    (spi, overlay) = tc["config_txt"]
+    assert spi == "dtparam=spi=on"
+    nom, _, params = overlay.removeprefix("dtoverlay=").partition(",")
+    assert nom == "ads7846"
+    assert dict(p.split("=") for p in params.split(",")) == {
+        "cs": "0", "penirq": "25", "penirq_pull": "2", "speed": "50000", "swapxy": "1", "invx": "1", "xohms": "150"}
     assert tc["cmdline_txt"] == ["video=HDMI-A-1:720x480@60"]
     assert tc["ecran_hdmi"] is True
     assert tc["fichiers_etc"] == [{"source": "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules",
@@ -1425,10 +1431,14 @@ def test_la_machine_telecommande_est_gravee():
     # Numéro de série -> lien, lus règle par règle (relevés sur le Pi le 01/12).
     liens = dict(re.findall(r'ATTRS\{serial\}=="(\w+)", SYMLINK\+="([\w-]+)"', regles))
     assert liens == {"E462785763442E33": "didier-gant", "E66138935F269628": "didier-manche"}
-    # Toucher USB de l'écran (02/12) : lien vers le nœud evdev, par identifiant USB.
-    toucher = re.findall(r'^SUBSYSTEM=="input", KERNEL=="event\*", ATTRS\{idVendor\}=="(\w+)", '
-                         r'ATTRS\{idProduct\}=="(\w+)", SYMLINK\+="([\w/-]+)"$', regles, re.M)
-    assert toucher == [("1a86", "e5e3", "input/didier-toucher")]
+    # Toucher de l'écran (02/12) : lien vers le nœud evdev, par le nom du périphérique d'entrée.
+    toucher = re.findall(r'^SUBSYSTEM=="input", KERNEL=="event\*", ATTRS\{name\}=="([\w ]+)", '
+                         r'SYMLINK\+="([\w/-]+)"$', regles, re.M)
+    assert toucher == [("ADS7846 Touchscreen", "input/didier-toucher")]
+    # Le rôle rejoue udev sur `input` aussi : sans lui, le lien n'apparaîtrait qu'au redémarrage.
+    taches = yaml.safe_load((DEPLOY / "roles/config-hote/tasks/main.yml").read_text(encoding="utf-8"))
+    (recharge,) = [t["ansible.builtin.shell"] for t in taches if t["name"] == "Reload udev after a rule change"]
+    assert re.findall(r"--subsystem-match=(\w+)", recharge) == ["tty", "input"]
 
 
 def test_l_hote_c_est_un_pi_de_didier_a_son_adresse():

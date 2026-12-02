@@ -69,16 +69,16 @@ nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page sc
 Appareil du gabarit, comme la sono : tout vient de `machines/telecommande/machine.yml`. En plus, trois
 variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_hote` (le Pi s'appelle
 `control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé ; **vide** pour la
-télécommande depuis le 02/12 : une liste vide RETIRE le bloc, ici l'ancien SPI + overlay `ads7846`) et
+télécommande : SPI + overlay `ads7846` du toucher, jamais `pmax` ; une liste vide RETIRE le bloc) et
 `cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en 720 × 480 à 60 Hz,
 `video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe, et une ligne sans `root=` est
-refusée avant écriture). L'écran est un KeDei KD0350BV01 (02/12, T42) : l'image passe par le HDMI
-(`/dev/fb0`), le toucher par l'USB (`1a86:e5e3`, `hid-multitouch`, sans pilote ni overlay ; câble
-micro-USB de l'écran sur un port USB du Pi, pas le `1-1.3`, T43). Un `config.txt` ou un `cmdline.txt`
+refusée avant écriture). L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
+passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
+redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
 modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE
 NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
 `/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico, `/dev/input/didier-toucher`
-par l'identifiant USB de l'écran.
+par le nom du toucher (« ADS7846 Touchscreen ») ; le rôle rejoue udev sur `tty` et `input`.
 
 ```bash
 cd deploy
@@ -101,7 +101,7 @@ aucune action et aucun armement possibles (manche muet), même avec le battement
 ```bash
 ssh -i ~/.ssh/keys/didier pi@192.168.1.162
 cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 720,480
-ls -l /dev/input/didier-toucher; grep -A4 -i kedei /proc/bus/input/devices   # le toucher USB
+ls -l /dev/input/didier-toucher; grep -A4 ADS7846 /proc/bus/input/devices   # le toucher SPI
 sudo docker exec -it dadou-telecommande-container \
     python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
 ```

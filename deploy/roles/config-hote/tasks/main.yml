@@ -63,10 +63,11 @@
 
 # Lot A0-6 : une règle udev posée ou modifiée (lien /dev/didier-lidar du robot) ne vaut qu'après
 # rechargement ; `trigger` la rejoue sur les périphériques DÉJÀ branchés (lidar en place au
-# déploiement), sans débrancher. Inutile si aucune règle n'a changé.
+# déploiement), sans débrancher. Inutile si aucune règle n'a changé. `input` en plus de `tty` (02/12) :
+# le lien /dev/input/didier-toucher de la télécommande, sinon posé seulement au redémarrage.
 - name: Reload udev after a rule change
   become: yes
-  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger --subsystem-match=tty
+  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger --subsystem-match=tty --subsystem-match=input
   when: >-
     fichiers_etc_copies.results | selectattr('changed') |
     map(attribute='item.dest') | select('match', '^/etc/udev/rules.d/') | list | length > 0

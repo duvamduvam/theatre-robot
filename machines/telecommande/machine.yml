@@ -1,9 +1,9 @@
 # Contenu de la machine « telecommande » (télécommande NEUVE, lot L4d-1b, spec L4 décision 38) —
 # chargé par Ansible (include_vars) pour tout hôte de deploy/hosts qui porte `machine: telecommande`.
 # Convention : machines/README.md. Chemins du Pi : ~/ros2_ws/src/telecommande/ (conf/ = ce dossier).
-# Pi 4 + KeDei KD0350BV01 « 3.5 HDLCD USB Capacitive Touch » (image en HDMI, toucher capacitif en
-# USB ; remplace le 02/12 le Waveshare « 3.5inch HDMI LCD » à la dalle résistive en panne, T42),
-# Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
+# Pi 4 + KeDei KD0350AV02 « 3.5 HDLCD USB Touch » (image en HDMI, toucher XPT2046 en SPI, enfiché
+# sur le GPIO qui l'alimente ; remplace le 02/12 le Waveshare « 3.5inch HDMI LCD » à la dalle
+# résistive en panne, T42), Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
 # L'ancienne télécommande (legacy/dadou_control_ros, copie « projet » par `local_project_dir`) n'est
 # plus déployée ; son dossier reste dans legacy/ jusqu'à la fin de L4d-1b (spec L4 §12.3, question 3).
 project_ros_dir: telecommande
@@ -24,21 +24,31 @@ sha_deploye: true
 # Rôle config-hote, étendu de façon générique (décision 38 : aucun rôle par appareil).
 # Nom de l'hôte (T25 : le Pi flashé s'appelait `remote`).
 nom_hote: control
-# Toucher de l'écran : USB, sans pilote ni overlay (1a86:e5e3 « kedei USB2IIC_CTP_CONTROL », pris
-# par hid-multitouch, axes bruts de 0 à 2048 ; câble micro-USB de l'écran = alimentation + toucher).
-# Aucune ligne de config.txt : la liste vide fait RETIRER par le rôle config-hote le bloc posé le
-# 01/12 pour le Waveshare (SPI + overlay ads7846) ; ce retrait = redémarrage annoncé (décision 39).
-config_txt: []
-# Image : l'EDID du KeDei annonce 1024 × 768, 800 × 600, 848 × 480, 720 × 480 et 640 × 480 (relevé
-# le 02/12) ; 720 × 480, déjà retenu pour le Waveshare (480 × 320 forcé = « no signal »), garde le
-# rapport 3:2 du dessin (1,5 × 480 × 320). Sous KMS (vc4-kms-v3d), la résolution se pose dans
-# cmdline.txt. La télécommande dessine en 480 × 320, agrandi dans /dev/fb0.
+# Toucher de l'écran (mesuré le 02/12 sur le Pi Rev 1.5) : XPT2046, compatible ADS7846, sur SPI0
+# CE0 (CE1 ne répond pas), PENIRQ sur GPIO25 ; aucun périphérique USB (le câble ne fait rien de plus).
+# Lu en direct par spidev : au repos x=0, y=4095, z1≈0, z2≈4090 ; à l'appui z1 jusqu'à 1369. Overlay
+# chargé à chaud SANS swapxy : 82 appuis et 355 positions en 15 s. PIÈGE : pas de `pmax` (le 255 du
+# Waveshare) : le pilote rejette tout échantillon dont la résistance calculée dépasse pmax, donc
+# 22 400 interruptions et AUCUN appui. Coins bruts (ABS_X, ABS_Y, swapxy=0), croix à 20 px des bords
+# du dessin 480 × 320 : haut-gauche 3396, 405 ; haut-droite 3484, 3732 ; bas-droite 522, 3734 ;
+# bas-gauche 648, 442. Le brut X est donc la VERTICALE, inversée (haut ≈ 3440, bas ≈ 585) et le brut Y
+# l'HORIZONTALE (gauche ≈ 420, droite ≈ 3733). Redressé par le noyau : `invx` inverse le brut X AVANT
+# l'échange (touchscreen_apply_prop_to_x_y : inversions puis swap), `swapxy` le fait passer en ABS_Y.
+# Attendu après redémarrage (non mesuré) : ABS_X de ≈ 420 à gauche à ≈ 3733 à droite, ABS_Y de ≈ 655
+# en haut à ≈ 3510 en bas. Une ligne qui change = redémarrage annoncé par le playbook (décision 39).
+config_txt:
+  - dtparam=spi=on
+  - dtoverlay=ads7846,cs=0,penirq=25,penirq_pull=2,speed=50000,swapxy=1,invx=1,xohms=150
+# Image : l'EDID du KeDei annonce 720 × 480 (natif), 640 × 480 et 720 × 400 (relevé le 02/12) ;
+# 720 × 480, déjà retenu pour le Waveshare (480 × 320 forcé = « no signal »), garde le rapport 3:2
+# du dessin (1,5 × 480 × 320) : framebuffer 720 × 480, 26 images/s. Sous KMS (vc4-kms-v3d), la
+# résolution se pose dans cmdline.txt. La télécommande dessine en 480 × 320, agrandi dans /dev/fb0.
 cmdline_txt:
   - video=HDMI-A-1:720x480@60
 # Rôle usb-audio : vc4 n'est pas mis en liste noire (sans lui, pas de KMS ni de 480 × 320).
 ecran_hdmi: true
 # Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico) et
-# /dev/input/didier-toucher (toucher USB de l'écran).
+# /dev/input/didier-toucher (toucher de l'écran, « ADS7846 Touchscreen »).
 fichiers_etc:
   - source: "{{ machines_dir }}/telecommande/udev/99-didier-telecommande.rules"
     dest: /etc/udev/rules.d/99-didier-telecommande.rules

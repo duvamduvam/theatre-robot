@@ -15,12 +15,14 @@ Trois temps, mesures écrites dans un JSON (par défaut /home/ros2_ws/log/essai-
    calibration de la décision 37) ;
 3. `--duree` secondes de toucher libre : chaque appui est dessiné là où il tombe ; délais mesurés :
    horodatage noyau de l'évènement -> lecture, et -> image copiée dans le framebuffer.
-   Le délai doigt -> évènement (échantillonnage du contrôleur tactile, USB) ne se mesure pas en
+   Le délai doigt -> évènement (échantillonnage du contrôleur tactile) ne se mesure pas en
    logiciel : il faudrait une caméra ; le délai évènement -> affiché est ce que le pilote ajoutera.
 
-Toucher (02/12, T42) : l'écran KeDei KD0350BV01, en USB (1a86:e5e3, pris par hid-multitouch, sans
-pilote ni overlay). Un appui = BTN_TOUCH à 1, que hid-multitouch émet pour un écran tactile (émulation
-du pointeur unique, avec ABS_X/ABS_Y du premier doigt) ; ABS_PRESSURE n'est pas lu.
+Toucher (02/12, T42) : l'écran KeDei KD0350AV02, XPT2046 en SPI lu par le pilote `ads7846` (overlay
+de machine.yml, axes redressés par le noyau), lien /dev/input/didier-toucher. Un appui = BTN_TOUCH à
+1, émis par ads7846 au premier échantillon d'un appui, avec ABS_X/ABS_Y ; ABS_PRESSURE n'est pas lu.
+Le toucher libre dessine le brut converti SANS échanger les axes : un cercle loin du doigt dit un
+overlay mal redressé (swapxy, invx, invy), pas une conversion à corriger ici.
 
 Verdict (décision 34) : 5 images/s ou plus et toucher sous 200 ms -> `rendu_ms: 200` ; entre 2 et 5
 -> rendu_ms monte (500 au plus) ; sous 2 -> repli pygame (§9). Rien n'est écrit ailleurs que dans
@@ -132,14 +134,16 @@ def trouver_toucher(chemin):
         return evdev.InputDevice(chemin)
     racine = pathlib.Path("/hote/dev/input") if pathlib.Path("/hote/dev/input").is_dir() else \
         pathlib.Path("/dev/input")
+    if (racine / "didier-toucher").exists():     # le lien de la règle udev : pas de devinette
+        return evdev.InputDevice(str(racine / "didier-toucher"))
     for ev in sorted(racine.glob("event*")):
         dev = evdev.InputDevice(str(ev))
         caps = dev.capabilities().get(evdev.ecodes.EV_ABS, [])
         codes = {c[0] if isinstance(c, tuple) else c for c in caps}
         if {evdev.ecodes.ABS_X, evdev.ecodes.ABS_Y} <= codes and "HDMI" not in dev.name:
             return dev
-    raise SystemExit(f"aucun toucher (ABS_X/ABS_Y) dans {racine} : écran branché en USB ? "
-                     "(lsusb | grep 1a86:e5e3 ; dmesg | grep hid-multitouch)")
+    raise SystemExit(f"aucun toucher (ABS_X/ABS_Y) dans {racine} : overlay ads7846 chargé ? "
+                     "(grep -A4 ADS7846 /proc/bus/input/devices ; dmesg | grep ads7846)")
 
 
 def appuis(dev, fin):
@@ -193,12 +197,12 @@ def essai_coins(fb, dev, delai_s):
 
 
 def vers_pixel(x, y, coins, absinfo):
-    """Brut -> pixel : par les coins mesurés s'il y en a deux opposés, sinon par les bornes evdev."""
+    """Brut -> pixel : par les coins mesurés s'il y en a deux opposés, sinon par les bornes evdev.
+    ABS_X donne la colonne, ABS_Y la ligne : jamais d'échange ici (ancienne devinette par les écarts de
+    la diagonale : 1946 contre 1950 sur le KD0350BV01, elle échangeait des axes déjà droits)."""
     if "haut_gauche" in coins and "bas_droite" in coins:
         (px0, py0), (bx0, by0) = coins["haut_gauche"]["pixel"], coins["haut_gauche"]["brut"]
         (px1, py1), (bx1, by1) = coins["bas_droite"]["pixel"], coins["bas_droite"]["brut"]
-        if abs(bx1 - bx0) < abs(by1 - by0):      # axes croisés (rotation de l'écran)
-            x, y, bx0, by0, bx1, by1 = y, x, by0, bx0, by1, bx1
         return (px0 + (x - bx0) * (px1 - px0) / ((bx1 - bx0) or 1),
                 py0 + (y - by0) * (py1 - py0) / ((by1 - by0) or 1))
     ax, ay = absinfo

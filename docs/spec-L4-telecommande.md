@@ -743,16 +743,24 @@ faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et 
   `keep_vref_on` (inconnu de l'overlay du noyau : il vise l'overlay maison `waveshare-ads7846`, à
   télécharger, écarté) et l'espace de « ymax =3900 ». **Remplacé le 02/12** (dalle résistive en
   panne, T42), voir le point suivant.
-- **Écran remplacé (02/12, T42)** : KeDei **KD0350BV01** (« 3.5 HDLCD USB Capacitive Touch »). Image en
-  HDMI ; son EDID annonce 1024 × 768, 800 × 600, 848 × 480, 720 × 480 et 640 × 480 ; le
-  `video=HDMI-A-1:720x480@60` déjà posé convient (`vc4drmfb` 720 × 480, dix vues identiques aux
-  références, 24 images/s). Toucher **en USB, sans pilote ni overlay** : `1a86:e5e3` « kedei
-  USB2IIC_CTP_CONTROL », pris par `hid-multitouch`, `ABS_X`/`ABS_Y` et `ABS_MT_POSITION_X/Y` de 0 à
-  2048 ; coins bruts (x, y) : haut-gauche 12, 76 ; haut-droite 1902, 34 ; bas-droite 1958, 2026 ;
-  bas-gauche 25, 1988. `config_txt` est vide (le rôle `config-hote` retire alors le bloc SPI +
-  `ads7846`) ; lien stable `/dev/input/didier-toucher` par la règle udev. Le câble micro-USB de
-  l'écran (alimentation + toucher) va sur un port USB du Pi, pas sur le port `1-1.3`, qui n'énumère
-  rien (T43).
+- **Écran remplacé (02/12, T42)** : KeDei **KD0350AV02** (« 3.5 HDLCD USB Touch »), enfiché sur le
+  GPIO qui l'alimente (plus stable que le KD0350BV01 essayé le matin, dont le toucher capacitif USB
+  `1a86:e5e3` marche aussi mais demande un câble). Image en HDMI ; EDID : 720 × 480 (natif), 640 × 480,
+  720 × 400 ; le `video=HDMI-A-1:720x480@60` déjà posé convient (framebuffer 720 × 480, 26 images/s).
+  Aucun périphérique USB. Toucher **XPT2046 sur SPI0 CE0** (CE1 muet), PENIRQ sur **GPIO25** ; lu en
+  direct par spidev : repos x=0, y=4095, z1≈0, z2≈4090, appui z1 jusqu'à 1369. Overlay `ads7846`
+  chargé à chaud (`cs=0,penirq=25,penirq_pull=2,speed=50000,swapxy=0,xohms=150`) : 82 appuis et 355
+  positions en 15 s. **Jamais `pmax`** : avec `pmax=255` (réglage du Waveshare), 22 400 interruptions et
+  aucun appui, le pilote rejette tout échantillon dont la résistance calculée dépasse `pmax`. Coins bruts
+  (ABS_X, ABS_Y, `swapxy=0`, croix à 20 px des bords du dessin 480 × 320) : haut-gauche 3396, 405 ;
+  haut-droite 3484, 3732 ; bas-droite 522, 3734 ; bas-gauche 648, 442 — le brut X est la verticale,
+  inversée, le brut Y l'horizontale. `config_txt` = `dtparam=spi=on` +
+  `dtoverlay=ads7846,cs=0,penirq=25,penirq_pull=2,speed=50000,swapxy=1,invx=1,xohms=150` : le noyau
+  inverse AVANT d'échanger (`touchscreen_apply_prop_to_x_y`), donc c'est `invx` (le brut X) qui redresse
+  la verticale devenue ABS_Y. Attendu, **non mesuré** : ABS_X ≈ 420 → 3733 de gauche à droite, ABS_Y ≈
+  655 → 3510 de haut en bas. Lien stable `/dev/input/didier-toucher` par le nom « ADS7846
+  Touchscreen » (règle udev). Le calibrage brut → pixel n'est écrit nulle part dans
+  `telecommande_core` (pilote `materiel` encore absent) : il viendra avec le pilote toucher.
 - **`/dev` en lecture seule (décision 38)** : monté sous `/hote/dev`, pas sur `/dev`, qui masquerait le
   `/dev/shm` du conteneur (transport mémoire partagée de DDS). Les chemins des pilotes (`ecran.fb` =
   `/hote/dev/fb0`, `/dev/didier-*`) se lisent donc sous `/hote/dev`.
