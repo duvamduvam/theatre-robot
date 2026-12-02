@@ -9,6 +9,17 @@
     owner: root
     group: root
     mode: '0644'
+  register: liste_noire_ecrite
+
+# L4d-1c c-0 (D41) : modprobe.d ne vaut qu'au démarrage, comme config.txt : même témoin, annoncé en
+# dernière ligne de deploy-pios.yml et lu par ecart-pi.sh.
+- name: Mark the reboot as required after an alsa-blacklist.conf change
+  become: yes
+  ansible.builtin.copy:
+    content: "alsa-blacklist.conf modifié par le rôle usb-audio\n"
+    dest: /var/run/reboot-required
+    mode: "0644"
+  when: liste_noire_ecrite.changed
 
 - name: Copy asoundrc file
   copy:

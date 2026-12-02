@@ -1102,9 +1102,19 @@ l'implémenteur s'arrête et le rapporte.
 61. **D40, en c-0 : le calcul de `cmdline.txt` devient une fonction testée**, avant toute
     deuxième option (décision 52). Un filtre `deploy/filter_plugins/cmdline.py`, fonction pure,
     que la tâche appelle ; un test du dépôt grave les neuf cas de la revue 4 §1 ; une option sans
-    `=` et un `root=` vide sont **refusés** ; `backup: yes` à l'écriture. Une option retirée de
+    `=` et un `root=` vide sont **refusés** ; ~~`backup: yes` à l'écriture~~. Une option retirée de
     la liste reste sur le Pi : limite écrite dans `operations.md` (la retirer demanderait de
     marquer les options posées, hors de la plus petite correction).
+    **Amendée le 02/12 (c-0)** : `backup: yes` est impossible — Ansible nomme sa copie
+    `….AAAA-MM-JJ@HH:MM:SS~`, `:` est interdit sur la FAT de `/boot/firmware` et l'écriture
+    échouerait à chaque changement. À la place, **une copie à nom fixe sur la même partition**,
+    `/boot/firmware/cmdline.txt.precedent` : le contenu actuel, écrit juste avant une écriture qui
+    change `cmdline.txt`, et seulement alors ; une seule copie, pas d'historique. Pourquoi la même
+    partition : un Pi qui ne démarre plus se répare carte SD sortie, lue sur n'importe quel PC, et
+    seule la FAT de démarrage y est lisible partout (`/var/backups`, en ext4, non). Gravé : la
+    copie entre la garde `root=` et l'écriture, conditionnée au changement. Aussi gravés et
+    validés : un fichier du Pi sur plusieurs lignes et une entrée de deux mots sont refusés ;
+    un connecteur changé laisse l'ancien `video=` (même limite que le retrait).
 
 ### 13.7 Sous-lots — une porte chacun
 

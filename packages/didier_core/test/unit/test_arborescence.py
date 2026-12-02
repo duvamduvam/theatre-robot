@@ -1611,3 +1611,12 @@ def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
     assert len(detection) == 1 and "chemins_retires_l5" in detection[0]["shell"]
     for chemin in retires:
         assert not (MONO / "packages" / chemin.removeprefix("src/")).exists(), chemin
+
+
+def test_cloud_init_eteint_sur_une_machine_qui_porte_un_nom_d_hote():
+    """L4d-1c c-0 (02/12) : un fichier de cloud.cfg.d ne suffit pas, les user-data de l'imageur
+    réécrivaient /etc/hosts à chaque démarrage. cloud-init est éteint par /etc/cloud/cloud-init.disabled."""
+    taches = yaml.safe_load((DEPLOY / "roles/config-hote/tasks/main.yml").read_text(encoding="utf-8"))
+    eteint = [t for t in taches if t.get("ansible.builtin.copy", {}).get("dest") == "/etc/cloud/cloud-init.disabled"]
+    assert len(eteint) == 1 and "nom_hote" in eteint[0]["when"]
+    assert not [t for t in taches if t.get("ansible.builtin.copy", {}).get("dest", "").startswith("/etc/cloud/cloud.cfg.d/")]

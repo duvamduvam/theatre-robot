@@ -134,7 +134,12 @@ seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`fig
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
 manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
 **`materiel`** : les quatre familles `absent` (le nœud reste vivant, diagnostics en ERROR ; un manche absent
-est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
+est muet : l'armement est refusé) — framebuffer, evdev et séries sont le lot L4d-1c. **Aucun pilote
+matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
+`pilotes/` hors `sim.py` et exige `injecter` et `figer` sans corps, puis, sur le pilote de
+`materiel.fabrique`, que `lire()` ne rende que ce que le périphérique a émis et que `figer(5000)` ne
+retarde pas `afficher` ; un pilote ajouté y entre seul, son périphérique factice se branche dans la
+fixture `materiel_branche`. Polices : Ubuntu Sans et Ubuntu Sans Mono, EMBARQUÉES (`telecommande_core/polices/`, Ubuntu
 Font Licence) ; Pillow est épinglé (`Pillow==13.0.0`) parce que les images de référence sont comparées
 au pixel près.
 
@@ -165,9 +170,11 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 
 ## Déployer
 
-Pas encore : le déploiement est le lot L4d-1b (`machines/telecommande/` devient l'entrée du gabarit, Pi `c`,
-écran, faders, gant). L'ancienne télécommande (`legacy/dadou_control_ros/`) reste le repli du fil, des
-animations et du visage, **plus de la conduite** depuis L4d-1a (wheels_bridge ignore ses `wheels`) ; elle
-est supprimée à la fin de L4d-1b (David, 30/11, T17). Sur un Pi, le `ros2 launch` est le PID 1 du
+Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
+-e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
+télécommande »). Le pilote `materiel` y est encore `absent` pour ses quatre familles : les pilotes sont
+L4d-1c. L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
+plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
+Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par
 `verifier_appareil`, T3) : tué, il emporte le nœud, jamais d'orphelin armé.

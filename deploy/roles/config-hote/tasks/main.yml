@@ -98,25 +98,31 @@
 # fraîchement flashé porte celui de l'imageur (`remote` pour la télécommande) ; /etc/hosts suit,
 # sinon sudo cherche l'ancien nom à chaque appel.
 # Pi OS trixie flashé par l'imageur : cloud-init y porte `hostname: remote` et
-# `manage_etc_hosts: true` (/boot/firmware/user-data) et RÉÉCRIT le nom et /etc/hosts à chaque
-# démarrage (vu le 01/12 : « 127.0.1.1 control remote » après reboot, ecart-pi rouge). Ansible
-# est le seul à nommer l'hôte : cloud-init est prié de ne plus y toucher.
+# `manage_etc_hosts: true` (/boot/firmware/user-data) et RÉÉCRIT /etc/hosts à chaque démarrage.
+# Un fichier de cloud.cfg.d n'y suffit pas : les user-data passent par-dessus (vu le 02/12 après
+# redémarrage : « 127.0.1.1 control remote » malgré `manage_etc_hosts: false`, ecart-pi.sh rouge).
+# Le premier démarrage est fait (utilisateur, clé, réseau) : Ansible est seul maître de la machine,
+# cloud-init est éteint par son interrupteur officiel.
 - name: Look for cloud-init (nom_hote)
   ansible.builtin.stat:
-    path: /etc/cloud/cloud.cfg.d
+    path: /etc/cloud
   register: cloud_init_cfg
   when: nom_hote | length > 0
 
-- name: Keep cloud-init off the hostname and /etc/hosts (nom_hote)
+- name: Disable cloud-init after the first boot (nom_hote)
   become: yes
   ansible.builtin.copy:
-    dest: /etc/cloud/cloud.cfg.d/99-didier-nom-hote.cfg
-    content: |
-      # Posé par Ansible (rôle config-hote) : le nom d'hôte vient de machine.yml (nom_hote).
-      preserve_hostname: true
-      manage_etc_hosts: false
+    dest: /etc/cloud/cloud-init.disabled
+    content: "Posé par Ansible (rôle config-hote) : le nom d'hôte et /etc/hosts viennent de machine.yml.\n"
     mode: "0644"
   when: nom_hote | length > 0 and cloud_init_cfg.stat.isdir | default(false)
+
+- name: Remove the ineffective cloud-init drop-in (nom_hote)
+  become: yes
+  ansible.builtin.file:
+    path: /etc/cloud/cloud.cfg.d/99-didier-nom-hote.cfg
+    state: absent
+  when: nom_hote | length > 0
 
 - name: Set the hostname (nom_hote)
   become: yes
@@ -135,8 +141,9 @@
 
 # Lot L4d-1b (01/12, décisions 34, 38 et 39) : lignes de config.txt de la machine (écran SPI). Un
 # bloc balisé en fin de fichier, ouvert par [all] (une section conditionnelle d'avant ne le capte
-# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est ANNONCÉ (dernière tâche
-# du jeu, en clair) et noté dans /var/run/reboot-required ; le playbook ne redémarre jamais le Pi.
+# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est noté dans
+# /var/run/reboot-required et ANNONCÉ en clair (ici, puis en dernière ligne du déploiement :
+# post_tasks de deploy-pios.yml, D41) ; le playbook ne redémarre jamais le Pi.
 # Une liste VIDE retire le bloc (02/12 : la télécommande quitte l'écran SPI pour un toucher USB) ;
 # sans bloc sur le Pi (robot, vision), rien ne change.
 - name: Write the machine lines of /boot/firmware/config.txt (config_txt)
@@ -157,8 +164,13 @@
 # UNE ligne. Sous KMS (vc4-kms-v3d), la résolution HDMI se pose ici (`video=HDMI-A-1:…`) : les
 # options hdmi_* de config.txt ne valent que pour le firmware. Chaque option REMPLACE celle de même
 # préfixe (jusqu'au premier « : », sinon au premier « = ») : rejouer ne duplique rien, changer de
-# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer : la ligne neuve doit garder
-# `root=`, sinon le playbook s'arrête sans rien écrire.
+# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer. L4d-1c c-0 (D40, spec L4 décision
+# 61) : le calcul est le filtre `calculer_cmdline` (deploy/filter_plugins/cmdline.py, testé sur les
+# neuf cas de la revue 4 §1) — option sans `=`, fichier de plusieurs lignes ou `root=` vide : refus,
+# rien d'écrit. Une option retirée de la liste reste sur le Pi (docs/operations.md). Copie de secours
+# (décision 61 amendée le 02/12) : `cmdline.txt.precedent`, nom FIXE sur la même partition, juste avant
+# une écriture qui change le fichier et seulement alors — `backup` d'Ansible met des `:` dans son nom,
+# interdits sur la FAT ; la FAT est la seule partition qu'un PC lit en sortant la carte SD.
 - name: Read /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes
   ansible.builtin.slurp:
@@ -168,25 +180,22 @@
 
 - name: Compute the new kernel command line
   ansible.builtin.set_fact:
-    cmdline_neuf: >-
-      {%- set prefixes = [] -%}
-      {%- for o in cmdline_txt -%}
-      {%- set _ = prefixes.append(o.split(':')[0] ~ ':' if ':' in o else o.split('=')[0] ~ '=') -%}
-      {%- endfor -%}
-      {%- set gardees = [] -%}
-      {%- for t in (cmdline_lu.content | b64decode).split() -%}
-      {%- set ns = namespace(garde=true) -%}
-      {%- for pr in prefixes -%}{%- if t.startswith(pr) -%}{%- set ns.garde = false -%}{%- endif -%}{%- endfor -%}
-      {%- if ns.garde -%}{%- set _ = gardees.append(t) -%}{%- endif -%}
-      {%- endfor -%}
-      {{ (gardees + cmdline_txt) | join(' ') }}
+    cmdline_neuf: "{{ cmdline_lu.content | b64decode | calculer_cmdline(cmdline_txt) }}"
   when: cmdline_txt | length > 0
 
+# Le filtre refuse déjà : cette garde le redit dans le jeu, juste avant l'écriture.
 - name: Refuse a kernel command line without root=
   ansible.builtin.assert:
-    that: "' root=' in (' ' ~ cmdline_neuf)"
-    fail_msg: "cmdline.txt calculé sans root= ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
+    that: "cmdline_neuf is search('(^| )root=[^ ]')"
+    fail_msg: "cmdline.txt calculé sans root= valué ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
   when: cmdline_txt | length > 0
+
+- name: Keep the previous /boot/firmware/cmdline.txt before changing it
+  become: yes
+  ansible.builtin.copy:
+    content: "{{ cmdline_lu.content | b64decode }}"
+    dest: /boot/firmware/cmdline.txt.precedent
+  when: cmdline_txt | length > 0 and (cmdline_lu.content | b64decode) != cmdline_neuf ~ '\n'
 
 - name: Write /boot/firmware/cmdline.txt (cmdline_txt)
   become: yes

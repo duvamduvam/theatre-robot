@@ -23,7 +23,8 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
 - `ecart-pi.sh <groupe>` : (a) le playbook en `--check --diff` doit ne rien changer ; (b) les
   paquets apt manuels, unités activées, entrées de `~`, crontabs et images Docker du Pi doivent
   égaler `attendu/<groupe>.txt` (`?` = toléré). Rouge = écart nommé. Après un changement voulu
-  (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter.
+  (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter. (e) depuis
+  L4d-1c c-0 (D41) : rouge tant que `/var/run/reboot-required` existe sur le Pi — redémarrer le Pi.
 - **Réinstallation d'un Pi reflashé** : `install-pios-lite.yml` (Docker, I²C, service) puis
   `deploy-pios.yml` comme ci-dessus. ⚠️ Tant que les images ARM ne sont pas republiées sur le
   Hub, l'image tirée est la Humble de 2024 : reconstruire sur le Pi
@@ -71,12 +72,23 @@ variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_
 `control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé ; **vide** pour la
 télécommande : SPI + overlay `ads7846` du toucher, jamais `pmax` ; une liste vide RETIRE le bloc) et
 `cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en 720 × 480 à 60 Hz,
-`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe, et une ligne sans `root=` est
-refusée avant écriture). L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
+`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe). Le calcul est le filtre
+`deploy/filter_plugins/cmdline.py` (L4d-1c c-0, D40), gravé par `test_cmdline_txt.py` : une option sans
+`=` (`quiet`), une entrée de deux mots, un `cmdline.txt` du Pi sur plusieurs lignes ou une ligne sans
+`root=` valué sont **refusés**, rien n'est écrit. **Limite** : une option retirée de la liste, ou dont le
+connecteur change (`video=HDMI-A-1:` → `video=HDMI-A-2:`), **reste sur le Pi** ; l'ôter se fait à la
+main sur le Pi (le fichier reste sur une seule ligne), puis un redémarrage. **Copie de secours** : avant
+toute écriture qui change `cmdline.txt`, l'ancien est copié dans `/boot/firmware/cmdline.txt.precedent`
+(une seule copie, la précédente). **Pi qui ne démarre plus après un changement de `cmdline.txt`** :
+éteindre, sortir la carte SD, la lire sur n'importe quel PC (la partition de démarrage, FAT, s'appelle
+`bootfs`), supprimer `cmdline.txt` puis renommer `cmdline.txt.precedent` en `cmdline.txt`, remettre la
+carte ; corriger ensuite `cmdline_txt` dans `machine.yml` avant de redéployer. L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
 passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
 redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
-modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE
-NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
+modifié (bloc posé ou retiré), comme la liste noire de `vc4`, n'agit qu'au redémarrage : le playbook
+pose `/var/run/reboot-required` et l'**annonce** (« REDÉMARRAGE NÉCESSAIRE », rejoué en dernière ligne
+du déploiement tant que le témoin existe), `ecart-pi.sh` reste rouge jusque-là (volet e) ; il ne
+redémarre jamais le Pi. Règle udev :
 `/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico, `/dev/input/didier-toucher`
 par le nom du toucher (« ADS7846 Touchscreen ») ; le rôle rejoue udev sur `tty` et `input`.
 
@@ -669,13 +681,14 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 | **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
-**Repli : l'ancienne télécommande** (`legacy/dadou_control_ros/`, Pi `c`, décision 32) : le fil, les
-animations, le visage — **plus la conduite** depuis L4d-1a (ses faders, ses touches, sa réglette de
-vitesse n'ont plus d'effet : le pont ignore les `wheels` hors animation et le dit au journal, une
-fois par seconde au plus ; seul `"stop"` y reste un zéro immédiat, sur `cmd_vel_anim` — c'est l'arrêt
-des roues d'une séquence, envoyé par `animations_node`, décision de David du 30/11). L'arrêt d'une séquence par l'ancienne reste `animation`
-`false`. Elle est supprimée à la fin de L4d-1b (David, 30/11) ; le secours de conduite, ce sont les
-faders de la neuve.
+**Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
+n'existe plus). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part — le Pi
+`c` porte la neuve (`machines/telecommande/machine.yml`) — et ne conduit plus depuis L4d-1a ; elle est
+supprimée du dépôt à la fin de L4d-1c c-3 (spec L4 décision 66). Tant que les pilotes matériels de la
+neuve manquent (L4d-1c : ses quatre familles sont `absent`), **aucune télécommande physique ne marche** :
+le fil, les animations et le visage passent par la page scène, qui garde STOP et Coupe, éprouvée chaque
+nuit par la fumée. Il n'y a pas de repli de conduite : on ne roule qu'aux faders de la neuve, après le
+protocole ci-dessus.
 
 ## Calibration & verification tooling
 - **Face LED patterns** (expressions, publish on `face`): `"calib"` (digits
