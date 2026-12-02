@@ -722,6 +722,66 @@ faders, avant tout roulage ; relecture adverse Fable des deux pilotes série et 
    à C4 que le script annonce.
 5. Toucher « Éteindre » une fois.
 
+### Précisé L4d-1b (01/12, relevés sur le Pi `c` ; la spec reste fermée)
+
+- **Matériel branché** : Pi 4 Rev 1.2, Raspberry Pi OS Lite trixie, noyau 6.18 ; écran = Waveshare
+  « 3.5inch HDMI LCD » (corrigé le 01/12 sur la carte) : l'**image passe par le HDMI** (EDID lu comme
+  un 1280 × 720 générique), seul le **toucher XPT2046** est sur le GPIO, en SPI ; gant = Raspberry Pi
+  Pico, CircuitPython 9.2.4 ; faders = Waveshare RP2040-Zero, CircuitPython 8.2.6. Les deux anciens
+  firmwares sont copiés dans `atelier/firmware/{gant,faders}/ancien/` : celui du gant (module `keypad`)
+  n'est **pas** celui de `legacy/…/circuit_py/` (`adafruit_matrixkeypad`), c'est lui que reprend la
+  décision 36.
+- **Écran (décision 34)** : pas d'overlay d'affichage. Le HDMI est forcé en 720 × 480 à 60 Hz par
+  `video=HDMI-A-1:720x480@60` dans `cmdline.txt` (`cmdline_txt` du `machine.yml` ; 480 × 320 forcé =
+  « no signal », vu le 01/12 ; le dessin en 480 × 320 est agrandi dans `/dev/fb0`) : sous KMS
+  (`vc4-kms-v3d`), les `hdmi_group`/`hdmi_mode`/`hdmi_cvt` de `config.txt` que donne le wiki Waveshare
+  ne valent que pour le firmware. Le framebuffer de la télécommande est donc `/dev/fb0`. Si KMS refuse
+  ce mode (horloge pixel basse), on le voit à `virtual_size` et on revient ici. Le premier essai
+  (overlay `piscreen`, `fb1`, « 31 images/s ») écrivait dans le framebuffer d'un écran SPI absent : nul.
+- **Toucher** : overlay `ads7846` du noyau, `cs=1`, PENIRQ sur **GPIO25** (0 interruption sur GPIO17
+  pendant 70 s de toucher ; GPIO25 lu haut avant tout overlay), paramètres du wiki Waveshare sauf
+  `keep_vref_on` (inconnu de l'overlay du noyau : il vise l'overlay maison `waveshare-ads7846`, à
+  télécharger, écarté) et l'espace de « ymax =3900 ». **Remplacé le 02/12** (dalle résistive en
+  panne, T42), voir le point suivant.
+- **Écran remplacé (02/12, T42)** : KeDei **KD0350AV02** (« 3.5 HDLCD USB Touch »), enfiché sur le
+  GPIO qui l'alimente (plus stable que le KD0350BV01 essayé le matin, dont le toucher capacitif USB
+  `1a86:e5e3` marche aussi mais demande un câble). Image en HDMI ; EDID : 720 × 480 (natif), 640 × 480,
+  720 × 400 ; le `video=HDMI-A-1:720x480@60` déjà posé convient (framebuffer 720 × 480, 26 images/s).
+  Aucun périphérique USB. Toucher **XPT2046 sur SPI0 CE0** (CE1 muet), PENIRQ sur **GPIO25** ; lu en
+  direct par spidev : repos x=0, y=4095, z1≈0, z2≈4090, appui z1 jusqu'à 1369. Overlay `ads7846`
+  chargé à chaud (`cs=0,penirq=25,penirq_pull=2,speed=50000,swapxy=0,xohms=150`) : 82 appuis et 355
+  positions en 15 s. **Jamais `pmax`** : avec `pmax=255` (réglage du Waveshare), 22 400 interruptions et
+  aucun appui, le pilote rejette tout échantillon dont la résistance calculée dépasse `pmax`. Coins bruts
+  (ABS_X, ABS_Y, `swapxy=0`, croix à 20 px des bords du dessin 480 × 320) : haut-gauche 3396, 405 ;
+  haut-droite 3484, 3732 ; bas-droite 522, 3734 ; bas-gauche 648, 442 — le brut X est la verticale,
+  inversée, le brut Y l'horizontale. `config_txt` = `dtparam=spi=on` +
+  `dtoverlay=ads7846,cs=0,penirq=25,penirq_pull=2,speed=50000,swapxy=1,invx=1,xohms=150` : le noyau
+  inverse AVANT d'échanger (`touchscreen_apply_prop_to_x_y`), donc c'est `invx` (le brut X) qui redresse
+  la verticale devenue ABS_Y. Attendu, **non mesuré** : ABS_X ≈ 420 → 3733 de gauche à droite, ABS_Y ≈
+  655 → 3510 de haut en bas. Lien stable `/dev/input/didier-toucher` par le nom « ADS7846
+  Touchscreen » (règle udev). Le calibrage brut → pixel n'est écrit nulle part dans
+  `telecommande_core` (pilote `materiel` encore absent) : il viendra avec le pilote toucher.
+- **`/dev` en lecture seule (décision 38)** : monté sous `/hote/dev`, pas sur `/dev`, qui masquerait le
+  `/dev/shm` du conteneur (transport mémoire partagée de DDS). Les chemins des pilotes (`ecran.fb` =
+  `/hote/dev/fb0`, `/dev/didier-*`) se lisent donc sous `/hote/dev`.
+- **Toucher à 200 ms ou plus avec 5 images/s ou plus** : la décision 34 n'a pas de règle pour ce cas ;
+  le script d'essai le signale « à trancher », il ne choisit pas.
+- **Domaine 42** : les pilotes matériels restent `absent` tant qu'ils ne sont pas écrits ; sans toucher
+  ni manche, aucune action ne part et l'armement est refusé (manche muet), même si un robot publie
+  `roues/battement` sur le réseau (le Pi .131 le fait, hors robot, depuis D30).
+- **Faders, ancien firmware** (relevé le 01/12) : trame `<GGDD>` à 5 Hz, seulement inverseur fermé,
+  chaque fader ramené à 10-99 ; près du haut `<9476>`/`<9477>` (gigue ±1 à droite) ; posés « au
+  centre » à la main, sans cran ni repère : `<4748>` sur 30 trames (6 s), soit 7 points sous le milieu
+  théorique 54,5, environ 16 % de la demi-course — la zone morte de 10 % refuse l'armement (« pas au
+  centre »).
+- **T4, décidé le 01/12 : centre calibré.** Le centre se mesure une fois, posé à la main, et se grave
+  **par fader** dans `machines/telecommande/telecommande.yaml` ; la zone morte se compte autour de ce
+  centre ; un repère physique est tracé sur le boîtier. Les valeurs relevées (47 à gauche, 48 à droite)
+  sont dans l'échelle 10-99 de l'ancien firmware : elles se re-mesurent dans l'échelle de la trame
+  `R;…` du nouveau (décision 35), et les clés arrivent avec le pilote des faders (`reglages.valider`
+  refuse aujourd'hui toute clé inconnue). La décision 41 (dix retours au centre, zone morte du
+  firmware) s'applique autour du centre calibré.
+
 ### 12.3 Questions à David
 
 Réponse de David le 30/11 (T17) : « oui c'est bon vas y » — oui aux trois, la forme recommandée partout.

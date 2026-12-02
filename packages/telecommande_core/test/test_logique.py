@@ -465,12 +465,21 @@ def test_onglets_et_reglages():
     tc.action("onglet", "ecran", "reglages", 1500)
     assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Fil", "val": "didier20_bis >"},
                                                {"label": "Vitesse manuelle", "val": "60 %"},
-                                               {"label": "Luminosité du visage", "val": "60 %"}]
+                                               {"label": "Luminosité du visage", "val": "—"}]
     for attendu in (80, 100, 20, 40, 60):
         tc.action("choisir", "ecran", 1, 1500)
         assert tc.vitesse == attendu
     tc.action("choisir", "ecran", 2, 1500)
     assert tc.lumiere == 80 and tc.vitesse == 60
+    assert tc.vue(1500)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "80 %"}
+
+
+def test_luminosite_refusee_l_ecran_reste_sur_le_tiret():
+    """T14 (décision 43) : le robot ne publie pas sa luminosité ; rien n'est parti, l'écran montre « — »."""
+    tc, sorties, _ = faire()
+    tc.action("onglet", "ecran", "reglages", 1500)
+    assert tc.action("choisir", "ecran", 2, 4001) == "pas parti : liaison perdue" and sorties == []
+    assert tc.vue(1500)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "—"}
 
 
 def test_la_luminosite_part_sur_robot_lights_et_rien_liaison_perdue():

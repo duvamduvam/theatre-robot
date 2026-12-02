@@ -36,6 +36,8 @@ FICHIERS_COMPLETS = {
     "packages/sono_core/test/test_gabarit.py": "from theatre_gabarit.essais import verifier_appareil\n",
     "machines/sono/machine.yml": "packages: [a]\nlaunch_cmd: x\nnoeuds_attendus: [/didier/sono]\nsentinelle_build: s\n",
     "machines/sono/docker/arm/docker-compose-arm.yml": "services:\n  dadou-sono:\n    stop_signal: SIGINT\n",
+    "machines/sono/docker/Dockerfile": 'FROM x\nENTRYPOINT ["/bin/bash", "-c", '
+                                       '"source /home/ros2_ws/src/sono/conf/scripts/launch-ros-in-docker.sh"]\n',
     "machines/sono/scripts/launch-ros-in-docker.sh": "#!/bin/bash\nsource /opt/ros/x/setup.sh\n"
                                                     "exec ros2 launch sono_core sono.launch.py \"$@\"\n# fin\n",
     ".github/workflows/tests.yml": "jobs:\n  unit:\n    strategy:\n      matrix:\n        include:\n"
@@ -137,6 +139,29 @@ CAS = {
     "entree_absente": ({"machines/sono/scripts/launch-ros-in-docker.sh": None},
                        ["G8 machine : la dernière commande de scripts/launch-ros-in-docker.sh n'est pas "
                         "« exec ros2 launch » (le launch doit être le PID 1 du conteneur, T3)"]),
+    # 5 quater (T19, L4d-1b) : les trous relevés par la relecture adverse de L4d-1a, un cas chacun.
+    **{f"entree_{nom}": ({"machines/sono/scripts/launch-ros-in-docker.sh": f"#!/bin/bash\n{fin}\n"},
+                         ["G8 machine : la dernière commande de scripts/launch-ros-in-docker.sh n'est pas "
+                          "« exec ros2 launch » (le launch doit être le PID 1 du conteneur, T3)"])
+       for nom, fin in (("tube", "exec ros2 launch sono_core sono.launch.py | tee /tmp/log"),
+                        ("fond", "exec ros2 launch sono_core sono.launch.py &"),
+                        ("ou_sleep", "exec ros2 launch sono_core sono.launch.py || sleep infinity"))},
+    "entree_exit_avant": ({"machines/sono/scripts/launch-ros-in-docker.sh":
+                           "#!/bin/bash\nexit 0\nexec ros2 launch sono_core sono.launch.py\n"},
+                          ["G8 machine : un « exit » précède « exec ros2 launch » dans "
+                           "scripts/launch-ros-in-docker.sh (le launch pourrait ne jamais partir, T19)"]),
+    **{f"arm_{cle}": ({"machines/sono/docker/arm/docker-compose-arm.yml":
+                       f"services:\n  dadou-sono:\n    stop_signal: SIGINT\n    {cle}: {valeur}\n"},
+                      [f"G8 machine : docker/arm/docker-compose-arm.yml avec « {cle}: » (le launch doit être le "
+                       "PID 1 du conteneur : sa mort emporte tout, T3)"])
+       for cle, valeur in (("command", "sleep infinity"), ("entrypoint", "/bin/sh"),
+                           ("extends", "{file: autre.yml, service: x}"))},
+    "dockerfile_entrypoint": ({"machines/sono/docker/Dockerfile":
+                               'ENTRYPOINT ["/bin/bash", "-c", "source /home/ros2_ws/src/sono/conf/scripts/'
+                               'launch-ros-in-docker.sh; sleep infinity"]\n'},
+                              ["G8 machine : l'ENTRYPOINT de docker/Dockerfile n'est pas ['/bin/bash', '-c', "
+                               "'source /home/ros2_ws/src/sono/conf/scripts/launch-ros-in-docker.sh'] "
+                               "(le launch doit être le PID 1 du conteneur, T19)"]),
     # 7 bis. service de sim sans stop_signal
     "sim_signal": ({"machines/sim/docker-compose.yml": "services:\n  monde:\n    volumes:\n"
                     "      - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro\n  robot:\n  vision:\n"
@@ -176,6 +201,7 @@ def test_cause_4_hors_registre(tmp_path):
     fichiers = {k.replace("sono_core", "essai_core").replace("machines/sono/", "machines/essai/"): v
                 for k, v in FICHIERS_COMPLETS.items()}
     fichiers[".github/workflows/tests.yml"] = fichiers[".github/workflows/tests.yml"].replace("sono", "essai")
+    fichiers["machines/essai/docker/Dockerfile"] = fichiers["machines/essai/docker/Dockerfile"].replace("sono", "essai")
     fichiers["machines/sim/docker-compose.yml"] = ("services:\n  monde:\n    volumes:\n"
                                                    "      - ./v.sh:/home/ros2_ws/v.sh:ro\n"
                                                    "  essai:\n    stop_signal: SIGINT\n")

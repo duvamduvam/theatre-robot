@@ -1,6 +1,9 @@
-- name: Copy alsa-blacklist.conf
+# `blacklist vc4` coupe le son HDMI, mais aussi tout l'affichage KMS (pilote vc4) : une machine
+# à écran HDMI (`ecran_hdmi: true`, la télécommande) le garde (vu le 01/12 : écran resté en
+# 1280 × 720 sur le framebuffer du firmware, `video=` sans effet).
+- name: Write alsa-blacklist.conf
   become: yes
-  copy:
+  template:
     src: "templates/rpi/alsa-blacklist.conf"
     dest: "/etc/modprobe.d/alsa-blacklist.conf"
     owner: root

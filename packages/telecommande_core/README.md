@@ -116,7 +116,8 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.
 11. **Luminosité du visage** (Réglages, T8) : à chaque appui, `robot_lights` `{"brightness": % × 0,3}`
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
-   à 0,05 et ne publie pas sa luminosité : l'écran montre 60 % tant qu'on n'a pas appuyé.
+   à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
+   valeur envoyée.
 12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d), les pilotes série du manche (faders
    L4d-1, boîtier L4d-2).
 

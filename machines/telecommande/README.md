@@ -2,26 +2,28 @@
 
 Ce qui tourne sur cette machine : packages déployés, compose, launch, variables Ansible.
 
-Depuis L1e-4c (11/11) : `machine.yml` = ce qu'Ansible déploie sur l'hôte, repris tel quel de
-l'ancien `deploy/hosts` (convention : `../README.md`). Le code et la conf ne sont pas encore ici
-(projet resté hors de `machines/`, copié en entier par Ansible depuis `legacy/`).
+**Depuis L4d-1b (01/12), c'est la télécommande NEUVE qui est déployée sur le Pi `c`** (hostname
+`control`, Ethernet 192.168.1.162) : `machine.yml` déclare ses quatre packages (spec L4 décision 38).
+L'ancienne (`legacy/dadou_control_ros/`) n'est plus déployée ; son dossier part en fin de L4d-1b.
+Commandes : [`docs/operations.md` § « Déployer la télécommande »](../../docs/operations.md).
 
-**Depuis L4a-2 (29/11), la machine NEUVE y est écrite, pour la sim seulement** (spec L4 décision 24) :
+Depuis L4a-2 (29/11), la même image sert la sim (spec L4 décision 24) :
 
 | Chemin | Rôle |
 |---|---|
-| `docker/Dockerfile` | l'image de l'appareil (ROS Jazzy + Pillow), la même pour le Pi `c` (ARM) et la sim (x86) ; contextes nommés = les 4 packages (`theatre_contrats`, `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`) et `conf` |
-| `docker/arm/docker-compose-arm.yml` | le compose du Pi `c` : PAS UTILISÉ avant L4d (aucun `devices:` : l'écran, le toucher et les séries sont déclarés alors) |
+| `docker/Dockerfile` | l'image de l'appareil (ROS Jazzy + Pillow, + `python3-evdev` depuis L4d-1b), la même pour le Pi `c` (ARM) et la sim (x86) ; contextes nommés = les 4 packages (`theatre_contrats`, `theatre_interfaces`, `theatre_gabarit`, `telecommande_core`) et `conf` |
+| `docker/arm/docker-compose-arm.yml` | le compose du Pi `c` (L4d-1b) : `/dev` de l'hôte en lecture seule sous `/hote/dev`, trois classes de périphériques (`device_cgroup_rules`), jamais `privileged` ni `devices:` nommés |
+| `machine.yml` | ce qu'Ansible déploie (L4d-1b) : packages, launch, nœud attendu, `nom_hote`, `config_txt` (SPI + overlay `ads7846` du toucher XPT2046 sur CE0, axes redressés, jamais `pmax`), `cmdline_txt` (HDMI forcé en 720 × 480), règle udev |
+| `udev/99-didier-telecommande.rules` | `/dev/didier-gant`, `/dev/didier-manche` par numéro de série des deux Pico ; `/dev/input/didier-toucher` par le nom du toucher (« ADS7846 Touchscreen ») |
+| `packages.txt` | paquets apt de l'hôte (`evtest`) |
+| `scripts/essai_ecran.py` | l'essai d'écran de la décision 4, lancé à la main dans le conteneur ; vise `/dev/fb0` (le HDMI : l'écran est un KeDei KD0350AV02 depuis le 02/12, T42 ; son toucher XPT2046 passe par le SPI, pilote `ads7846`, lien `/dev/input/didier-toucher`) |
 | `scripts/launch-ros-in-docker.sh` | l'entrée du conteneur : `colcon build` si besoin, puis `ros2 launch telecommande_core telecommande.launch.py` ; la sim y passe `pilote:=sim` (`machines/sim/telecommande/entree.sh`) |
 | `telecommande.yaml` | le câblage de CETTE machine, lu par le nœud : le PNG courant de l'écran (pilote `sim` seulement), la période du rendu et, depuis L4b, le manche — `modele` (`boitier` ou `faders`) et le **plafond de vitesse** (`lineaire_max` 0,25 m/s, `angulaire_max` 1,0 rad/s ; bornes dures 0,5 et 1,0, les maxima du robot). La vitesse se règle ICI (David, 29/11) ; rien ne part au-delà, quelle que soit la vitesse manuelle de l'écran |
 | `packages-docker.txt`, `requirements.txt` | les dépendances de l'image (apt ; `Pillow==13.0.0`, épinglé : les images de référence des tests sont comparées au pixel près) |
-| `rpi/project_bash` | raccourcis du shell du Pi, posés au déploiement (L4d) |
+| `rpi/project_bash` | raccourcis du shell du Pi, posés au déploiement |
 
-`machine.yml` reste celui de l'ancienne télécommande, pas touché en L4d-1a : le Pi `c` la garde comme
-repli du fil, des animations et du visage, **plus de la conduite** depuis L4d-1a (le pont du robot
-ignore ses `wheels` hors animation, D24), jusqu'à sa suppression en fin de L4d-1b (David, 30/11). L4d-1b
-le réécrit (packages, `noeuds_attendus`, `sentinelle_build`, `launch_cmd`) et grave la machine dans
-`test_arborescence.py` ; `test_gabarit.py` de `telecommande_core` liste les gestes qui restent.
+La machine est gravée dans `test_arborescence.py` ; `test_gabarit.py` de `telecommande_core` vérifie
+qu'il ne reste aucun geste du gabarit.
 
 **Arrêt (T3, L4d-1a)** : sur le Pi, le `ros2 launch` est le PID 1 du conteneur — le compose ARM n'a pas
 de `pid:` et l'entrée finit par `exec ros2 launch` (deux conditions vérifiées par

@@ -63,10 +63,11 @@
 
 # Lot A0-6 : une règle udev posée ou modifiée (lien /dev/didier-lidar du robot) ne vaut qu'après
 # rechargement ; `trigger` la rejoue sur les périphériques DÉJÀ branchés (lidar en place au
-# déploiement), sans débrancher. Inutile si aucune règle n'a changé.
+# déploiement), sans débrancher. Inutile si aucune règle n'a changé. `input` en plus de `tty` (02/12) :
+# le lien /dev/input/didier-toucher de la télécommande, sinon posé seulement au redémarrage.
 - name: Reload udev after a rule change
   become: yes
-  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger --subsystem-match=tty
+  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger --subsystem-match=tty --subsystem-match=input
   when: >-
     fichiers_etc_copies.results | selectattr('changed') |
     map(attribute='item.dest') | select('match', '^/etc/udev/rules.d/') | list | length > 0
@@ -92,3 +93,122 @@
   loop: "{{ telechargements_hote }}"
   loop_control:
     label: "{{ item.dest }}"
+
+# Lot L4d-1b (01/12, T25) : le nom de l'hôte, quand la machine en déclare un (`nom_hote`). Un Pi
+# fraîchement flashé porte celui de l'imageur (`remote` pour la télécommande) ; /etc/hosts suit,
+# sinon sudo cherche l'ancien nom à chaque appel.
+# Pi OS trixie flashé par l'imageur : cloud-init y porte `hostname: remote` et
+# `manage_etc_hosts: true` (/boot/firmware/user-data) et RÉÉCRIT le nom et /etc/hosts à chaque
+# démarrage (vu le 01/12 : « 127.0.1.1 control remote » après reboot, ecart-pi rouge). Ansible
+# est le seul à nommer l'hôte : cloud-init est prié de ne plus y toucher.
+- name: Look for cloud-init (nom_hote)
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: cloud_init_cfg
+  when: nom_hote | length > 0
+
+- name: Keep cloud-init off the hostname and /etc/hosts (nom_hote)
+  become: yes
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-didier-nom-hote.cfg
+    content: |
+      # Posé par Ansible (rôle config-hote) : le nom d'hôte vient de machine.yml (nom_hote).
+      preserve_hostname: true
+      manage_etc_hosts: false
+    mode: "0644"
+  when: nom_hote | length > 0 and cloud_init_cfg.stat.isdir | default(false)
+
+- name: Set the hostname (nom_hote)
+  become: yes
+  ansible.builtin.hostname:
+    name: "{{ nom_hote }}"
+    use: systemd
+  when: nom_hote | length > 0
+
+- name: Point 127.0.1.1 at the hostname in /etc/hosts
+  become: yes
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1\t{{ nom_hote }}"
+  when: nom_hote | length > 0
+
+# Lot L4d-1b (01/12, décisions 34, 38 et 39) : lignes de config.txt de la machine (écran SPI). Un
+# bloc balisé en fin de fichier, ouvert par [all] (une section conditionnelle d'avant ne le capte
+# pas). Le firmware ne relit config.txt qu'au démarrage : un bloc changé est ANNONCÉ (dernière tâche
+# du jeu, en clair) et noté dans /var/run/reboot-required ; le playbook ne redémarre jamais le Pi.
+# Une liste VIDE retire le bloc (02/12 : la télécommande quitte l'écran SPI pour un toucher USB) ;
+# sans bloc sur le Pi (robot, vision), rien ne change.
+- name: Write the machine lines of /boot/firmware/config.txt (config_txt)
+  become: yes
+  ansible.builtin.blockinfile:
+    path: /boot/firmware/config.txt
+    marker: "# {mark} DIDIER config_txt (deploy/roles/config-hote)"
+    state: "{{ 'present' if config_txt | length > 0 else 'absent' }}"
+    # Une ligne par entrée (boucle : un `join('\n')` dans un bloc littéral YAML écrirait « \n » tel quel).
+    block: |
+      [all]
+      {% for ligne in config_txt %}
+      {{ ligne }}
+      {% endfor %}
+  register: config_txt_ecrit
+
+# Lot L4d-1b (01/12) : options du noyau de la machine (`cmdline_txt`), dans /boot/firmware/cmdline.txt,
+# UNE ligne. Sous KMS (vc4-kms-v3d), la résolution HDMI se pose ici (`video=HDMI-A-1:…`) : les
+# options hdmi_* de config.txt ne valent que pour le firmware. Chaque option REMPLACE celle de même
+# préfixe (jusqu'au premier « : », sinon au premier « = ») : rejouer ne duplique rien, changer de
+# valeur remplace. Un cmdline.txt cassé empêche le Pi de démarrer : la ligne neuve doit garder
+# `root=`, sinon le playbook s'arrête sans rien écrire.
+- name: Read /boot/firmware/cmdline.txt (cmdline_txt)
+  become: yes
+  ansible.builtin.slurp:
+    src: /boot/firmware/cmdline.txt
+  register: cmdline_lu
+  when: cmdline_txt | length > 0
+
+- name: Compute the new kernel command line
+  ansible.builtin.set_fact:
+    cmdline_neuf: >-
+      {%- set prefixes = [] -%}
+      {%- for o in cmdline_txt -%}
+      {%- set _ = prefixes.append(o.split(':')[0] ~ ':' if ':' in o else o.split('=')[0] ~ '=') -%}
+      {%- endfor -%}
+      {%- set gardees = [] -%}
+      {%- for t in (cmdline_lu.content | b64decode).split() -%}
+      {%- set ns = namespace(garde=true) -%}
+      {%- for pr in prefixes -%}{%- if t.startswith(pr) -%}{%- set ns.garde = false -%}{%- endif -%}{%- endfor -%}
+      {%- if ns.garde -%}{%- set _ = gardees.append(t) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ (gardees + cmdline_txt) | join(' ') }}
+  when: cmdline_txt | length > 0
+
+- name: Refuse a kernel command line without root=
+  ansible.builtin.assert:
+    that: "' root=' in (' ' ~ cmdline_neuf)"
+    fail_msg: "cmdline.txt calculé sans root= ({{ cmdline_neuf }}) : rien d'écrit, le Pi ne démarrerait plus."
+  when: cmdline_txt | length > 0
+
+- name: Write /boot/firmware/cmdline.txt (cmdline_txt)
+  become: yes
+  ansible.builtin.copy:
+    content: "{{ cmdline_neuf }}\n"
+    dest: /boot/firmware/cmdline.txt
+  when: cmdline_txt | length > 0
+  register: cmdline_ecrit
+
+- name: Mark the reboot as required after a config.txt or cmdline.txt change
+  become: yes
+  ansible.builtin.copy:
+    content: "config.txt ou cmdline.txt modifié par deploy-pios.yml (config-hote)\n"
+    dest: /var/run/reboot-required
+    mode: "0644"
+  when: (config_txt_ecrit.changed | default(false)) or (cmdline_ecrit.changed | default(false))
+
+- name: Announce the reboot required by config.txt or cmdline.txt
+  ansible.builtin.debug:
+    msg: >-
+      REDÉMARRAGE NÉCESSAIRE : /boot/firmware/config.txt ou cmdline.txt de {{ inventory_hostname }}
+      vient de changer ({{ ((['bloc config_txt retiré'] if config_txt_ecrit.changed and not config_txt else config_txt)
+      + cmdline_txt) | join(', ') }}). Rien ne s'applique avant
+      `ssh pi@{{ ansible_host }} sudo reboot`.
+  when: (config_txt_ecrit.changed | default(false)) or (cmdline_ecrit.changed | default(false))

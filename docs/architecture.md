@@ -109,6 +109,7 @@ Dépendances de test (en plus de celles du paquet) :
 Code de `machines/` :
 
 - `machines/sim` → `theatre_interfaces`
+- `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
 
 ## Layering inside `didier_core/` (strictly downward, no cycles)

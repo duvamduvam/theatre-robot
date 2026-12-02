@@ -16,9 +16,11 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
 4. l'appareil n'est pas au registre (theatre_contrats.appareils.REGISTRE) ;
 5. machines/<m>/machine.yml manque, ou n'a pas packages, launch_cmd, noeuds_attendus,
    sentinelle_build ; le compose ARM (docker/arm/docker-compose-arm.yml) manque, n'a pas
-   `stop_signal: SIGINT`, ou a un `pid:` ; la dernière commande du script d'entrée
-   (scripts/launch-ros-in-docker.sh) n'est pas `exec ros2 launch` (T3, spec L4 décision 31 : sur un
-   Pi, le launch est le PID 1 du conteneur ; tué, il emporte tout, aucun nœud orphelin armé) ;
+   `stop_signal: SIGINT`, ou a un `pid:`, `command:`, `entrypoint:` ou `extends:` ; l'ENTRYPOINT de
+   docker/Dockerfile ne fait pas que sourcer le script d'entrée ; la dernière commande du script
+   d'entrée (scripts/launch-ros-in-docker.sh) n'est pas `exec ros2 launch` seul (ni tube, ni `&`,
+   ni `||`), ou un `exit` la précède (T3 et T19, spec L4 décision 31 : sur un Pi, le launch est le
+   PID 1 du conteneur ; tué, il emporte tout, aucun nœud orphelin armé) ;
 6. le package n'est pas dans la matrice de .github/workflows/tests.yml ;
 7. le service <m> manque dans machines/sim/docker-compose.yml, ou n'a pas `stop_signal: SIGINT`
    (`ros2 launch` en PID 1 ignore SIGTERM : docker stop tuerait à 10 s, pilotes jamais au repos) ;
@@ -35,8 +37,10 @@ Hôte seulement (PyYAML, tomllib) : jamais importé par un nœud.
 """
 import ast
 import importlib.util
+import json
 import pathlib
 import re
+import shlex
 import tomllib
 from typing import Any
 
@@ -56,6 +60,11 @@ SIGNAL_ARRET = "SIGINT"
 COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
 ENTREE = "scripts/launch-ros-in-docker.sh"
 LANCEMENT_PID_1 = "exec ros2 launch "
+# T19 : ce qui, dans le compose ARM, remplace l'entrée de l'image ou vient d'un fichier non lu.
+CLES_HORS_PID_1 = ("pid", "command", "entrypoint", "extends")
+# T19 : la dernière commande enchaînée, en tâche de fond ou dans un tube n'est plus le PID 1.
+OPERATEURS = {"|", "||", "&", "&&", ";"}
+DOCKERFILE = "docker/Dockerfile"
 SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
 # Marque d'une ligne de LISTES_A_ETENDRE qui ne parle que des ORDRES de l'appareil (STOP, whitelist
@@ -223,15 +232,43 @@ def _machine(fichier: pathlib.Path) -> list[str]:
     elif not any(isinstance(s, dict) and s.get("stop_signal") == SIGNAL_ARRET for s in services.values()):
         gestes.append(f"G8 machine : {COMPOSE_ARM} sans « stop_signal: {SIGNAL_ARRET} » "
                       "(ros2 launch en PID 1 ignore SIGTERM)")
-    if isinstance(services, dict) and any(isinstance(s, dict) and "pid" in s for s in services.values()):
-        gestes.append(f"G8 machine : {COMPOSE_ARM} avec « pid: » (le launch doit être le PID 1 du "
-                      "conteneur : sa mort emporte tout, T3)")
-    commandes = [l.strip() for l in (_lire(fichier.parent / ENTREE) or "").splitlines()
-                 if l.strip() and not l.strip().startswith("#")]
-    if not commandes or not commandes[-1].startswith(LANCEMENT_PID_1):
+    for cle in CLES_HORS_PID_1:
+        if isinstance(services, dict) and any(isinstance(s, dict) and cle in s for s in services.values()):
+            gestes.append(f"G8 machine : {COMPOSE_ARM} avec « {cle}: » (le launch doit être le PID 1 du "
+                          "conteneur : sa mort emporte tout, T3)")
+    attendue = ["/bin/bash", "-c", f"source /home/ros2_ws/src/{fichier.parent.name}/conf/{ENTREE}"]
+    if _entrypoint(fichier.parent / DOCKERFILE) != attendue:
+        gestes.append(f"G8 machine : l'ENTRYPOINT de {DOCKERFILE} n'est pas {attendue} "
+                      "(le launch doit être le PID 1 du conteneur, T19)")
+    mots = [_mots(l.strip()) for l in (_lire(fichier.parent / ENTREE) or "").splitlines()
+            if l.strip() and not l.strip().startswith("#")]
+    if not mots or not mots[-1] or mots[-1][:3] != LANCEMENT_PID_1.split() or OPERATEURS & set(mots[-1]):
         gestes.append(f"G8 machine : la dernière commande de {ENTREE} n'est pas « {LANCEMENT_PID_1.strip()} » "
                       "(le launch doit être le PID 1 du conteneur, T3)")
+    elif any(m and "exit" in m for m in mots[:-1]):
+        gestes.append(f"G8 machine : un « exit » précède « {LANCEMENT_PID_1.strip()} » dans {ENTREE} "
+                      "(le launch pourrait ne jamais partir, T19)")
     return gestes
+
+
+def _mots(ligne: str) -> list[str] | None:
+    """Les mots shell d'une ligne, opérateurs (`|`, `&`, `||`…) à part ; None si illisible."""
+    lex = shlex.shlex(ligne, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    try:
+        return list(lex)
+    except ValueError:
+        return None
+
+
+def _entrypoint(fichier: pathlib.Path) -> Any:
+    """Le dernier ENTRYPOINT du Dockerfile (le seul qui compte), forme JSON ; None sinon."""
+    lignes = [l.strip()[len("ENTRYPOINT"):] for l in (_lire(fichier) or "").splitlines()
+              if l.strip().upper().startswith("ENTRYPOINT")]
+    try:
+        return json.loads(lignes[-1]) if lignes else None
+    except json.JSONDecodeError:
+        return None
 
 
 def _ci(fichier: pathlib.Path, paquet: str) -> list[str]:

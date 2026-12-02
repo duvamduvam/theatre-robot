@@ -1,0 +1,3 @@
+# Paquets apt de l'HÔTE (install-pios-lite.yml, rôle linux-package, lot L4d-1b) : tout le
+# reste tourne dans le conteneur. evtest : lire le toucher à la main (essai d'écran, décision 4).
+evtest

@@ -64,6 +64,54 @@ nommé `s`) ; un essai ponctuel passe par `-e ansible_host=<IP>` sur chaque comm
 nœud : `noeuds_attendus` (`/didier/sono`) vu par le rôle `conteneur` ; page scène du PC : la sono
 « matériel », son sha = celui du dépôt.
 
+### Déployer la télécommande (hôte `c`, spec L4 §12.2, L4d-1b du 01/12)
+
+Appareil du gabarit, comme la sono : tout vient de `machines/telecommande/machine.yml`. En plus, trois
+variables génériques du rôle `config-hote` (aucun rôle par appareil) : `nom_hote` (le Pi s'appelle
+`control`), `config_txt` (lignes de `/boot/firmware/config.txt`, dans un bloc balisé ; **vide** pour la
+télécommande : SPI + overlay `ads7846` du toucher, jamais `pmax` ; une liste vide RETIRE le bloc) et
+`cmdline_txt` (options de `/boot/firmware/cmdline.txt` : le HDMI forcé en 720 × 480 à 60 Hz,
+`video=HDMI-A-1:720x480@60` ; une option remplace celle de même préfixe, et une ligne sans `root=` est
+refusée avant écriture). L'écran est un KeDei KD0350AV02 (02/12, T42), enfiché sur le GPIO : l'image
+passe par le HDMI (`/dev/fb0`), le toucher XPT2046 par SPI0 CE0 (PENIRQ GPIO25, pilote `ads7846`, axes
+redressés par `swapxy=1,invx=1`), sans câble USB. Un `config.txt` ou un `cmdline.txt`
+modifié (bloc posé ou retiré) n'agit qu'au redémarrage : le playbook l'**annonce** (« REDÉMARRAGE
+NÉCESSAIRE », et `/var/run/reboot-required`), il ne redémarre jamais le Pi. Règle udev :
+`/dev/didier-gant` et `/dev/didier-manche` par numéro de série des deux Pico, `/dev/input/didier-toucher`
+par le nom du toucher (« ADS7846 Touchscreen ») ; le rôle rejoue udev sur `tty` et `input`.
+
+```bash
+cd deploy
+ansible-playbook -i hosts install-pios-lite.yml -e target_group=control   # Pi vierge seulement
+ansible-playbook -i hosts deploy-pios.yml -e target_group=control         # LA commande
+ssh -i ~/.ssh/keys/didier pi@192.168.1.162 sudo reboot                      # si annoncé
+./ecart-pi.sh control --graver   # premier passage seulement : attendu/control.txt, relu puis commité
+./ecart-pi.sh control            # vert = code 0
+```
+
+Le conteneur voit le `/dev` de l'hôte en **lecture seule sous `/hote/dev`** (pas sur `/dev` : il
+masquerait le `/dev/shm` de DDS) et n'ouvre que trois classes de périphériques (`device_cgroup_rules` :
+entrées 13, framebuffers 29, séries USB 166) ; jamais `privileged`, aucun `devices:` nommé (un absent
+empêcherait le conteneur de démarrer). Domaine 42 : le nœud tourne sur le vrai réseau ; tant que les
+pilotes matériels sont `absent` (avant leur écriture en L4d-1b), il n'a ni toucher ni manche, donc
+aucune action et aucun armement possibles (manche muet), même avec le battement d'un robot sur le réseau.
+
+**Essai d'écran (décision 4)**, à la main, après le redémarrage — dans le conteneur :
+
+```bash
+ssh -i ~/.ssh/keys/didier pi@192.168.1.162
+cat /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size   # vc4drmfb, 720,480
+ls -l /dev/input/didier-toucher; grep -A4 ADS7846 /proc/bus/input/devices   # le toucher SPI
+sudo docker exec -it dadou-telecommande-container \
+    python3 /home/ros2_ws/src/telecommande/conf/scripts/essai_ecran.py   # --fb, --duree, --sans-coins
+```
+
+Les dix vues de référence défilent, puis 50 rendus chronométrés, les quatre coins (une croix par coin,
+15 s chacun) et 30 s de toucher libre. Mesures dans `~/ros2_ws/log/essai-ecran.json` et verdict de la
+décision 34. Mesures du Pi `c` : *à relever* (tableau à compléter ici). Le premier essai du 01/12 (« 31
+images/s » en `fb1`, `fb_ili9486`, overlay `piscreen`) visait un écran SPI qui n'existe pas : il est
+**nul**, rien n'était affiché.
+
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
   `/<ROBOT_NAME>/`, défaut **`/didier/`** : `/didier/face`, `/didier/cmd_vel`,
@@ -593,7 +641,9 @@ mouvement sur le vrai robot (l'ancien protocole passait par la branche `cmd_vel_
 conteneur robot, est le **guide et le lecteur de preuves** : il annonce chaque geste, David le fait,
 le script lit `robot.log` (`cmd left …` = PWM posé, `wheels stopped` = coupure) et les topics, et rend
 le verdict. Il garde ce qui n'est pas un mouvement : le verrou `e_stop` (C3 a) et la mort du deadman (C4).
-Précondition (C0) : `roues/battement` vu à 5 Hz.
+Précondition (C0) : `roues/battement` vu à 5 Hz (12 battements au moins dans les 3 s qui suivent le
+premier reçu). C3 a ne lève le verrou que s'il a été reçu et que tout est OK jusque-là ; sinon le
+script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour le lever à la main (T20).
 
 | | Geste de David (roues hors sol, caméra en face) | Attendu |
 |---|---|---|
