@@ -135,6 +135,35 @@ def test_pwm_graves_par_canal(clock, twist, attendu):
     assert all(pca.channels[c].duty_cycle == 0 for c in range(4, 16))
 
 
+PIVOT_SUR_LA_GAUCHE = (0.29, 1.0)    # gauche à 0, droite seule : (0, 0, 24561, 0)
+
+
+def _canaux(pca):
+    return tuple(pca.channels[c].duty_cycle for c in range(4))
+
+
+def test_deadman_local_coupe_la_roue_qui_tourne_seule(clock):
+    """Relecture L5-1b : depuis la roue à 0 = PWM 0, une seule roue peut tourner ; le deadman local
+    doit la couper quand même (un `and` devenu `or` dans check_stop la laisserait tourner)."""
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    wheels.apply_twist(*PIVOT_SUR_LA_GAUCHE)
+    assert _canaux(pca) == (0, 0, 24561, 0)
+    clock["now"] = T0 + 401
+    wheels.process()
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
+def test_twist_nul_apres_un_pivot_sur_une_roue_coupe(clock):
+    """Relecture L5-1b : le Twist nul passe par stop() dès qu'UNE roue tourne encore."""
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    wheels.apply_twist(*PIVOT_SUR_LA_GAUCHE)
+    assert _canaux(pca) == (0, 0, 24561, 0)
+    wheels.apply_twist(0.0, 0.0)
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
 def test_apply_twist_zero_stops_pwm(wheels):
     wheels.apply_twist(0.5, 0.0)
     assert moving(wheels)
