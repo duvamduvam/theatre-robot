@@ -46,6 +46,10 @@ services:
       # Les liens udev (/dev/didier-gant, /dev/didier-manche) et /dev/input/by-* sont relatifs : ils se
       # résolvent dans /hote/dev. Un périphérique branché après le démarrage y apparaît (devtmpfs).
       - /dev:/hote/dev:ro
+      # « Éteindre » (L4d-1c c-3, spec L4 décisions 40 et 58) : le SEUL dossier de l'hôte où le conteneur
+      # écrit, la demande d'extinction (`hote.demande` de telecommande.yaml) ; l'unité
+      # didier-extinction.path de l'hôte la voit et éteint le Pi. Aucun autre droit sur l'hôte.
+      - /run/didier-extinction:/hote/extinction
     # Pas de `devices:` nommés (décision 38) : un périphérique nommé et absent empêche le conteneur de
     # démarrer, donc le STOP de l'écran. Accès par CLASSE de périphérique, jamais `privileged` :
     # 13 = entrées (evdev du toucher), 29 = framebuffers, 166 = séries USB CDC (ttyACM : gant, faders).

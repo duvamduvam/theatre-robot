@@ -27,3 +27,8 @@ rendu_ms: 200
 manche:
   modele: faders
   lineaire_max: 0.25
+# « Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : le pilote MATÉRIEL écrit ce
+# fichier dans /run/didier-extinction de l'hôte, monté sous /hote/extinction (docker-compose-arm.yml) ;
+# l'unité didier-extinction.path de l'hôte (systemd/) le voit et éteint le Pi. La sim l'ignore (elle note).
+hote:
+  demande: /hote/extinction/demande

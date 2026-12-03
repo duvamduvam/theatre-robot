@@ -29,7 +29,7 @@ chargé par Ansible (`include_vars`, en tête de `deploy-pios.yml` et `install-p
 | `sha_deploye` | `true` (robot, sono ; décision 23) : le sha git du dépôt (`-dirty` si un chemin déployé est modifié) dans `src/<projet>/conf/DEPLOY_SHA` — badge « version » du robot, sha de la tuile « Appareils » |
 | `edition_donnees` | robot seul (L1d) : variable `DATA_EDIT` du conteneur, `false` dans le dépôt — l'activer est une décision de David |
 | `launch_cmd`, `sentinelle_build`, `noeuds_attendus` | lancement, build colcon au démarrage, contrôle de fin de déploiement |
-| `paquets_hote`, `unites_systemd`, `fichiers_etc`, `telechargements_hote`, `dossiers_montes`, `secrets_hote` | système de l'hôte, voix, points de montage, secrets (depuis `~/.config/didier/` du PC, jamais du dépôt) |
+| `paquets_hote`, `unites_systemd`, `unites_systemd_declenchees` (copiées, jamais démarrées), `fichiers_etc`, `telechargements_hote`, `dossiers_montes`, `secrets_hote` | système de l'hôte, voix, points de montage, secrets (depuis `~/.config/didier/` du PC, jamais du dépôt) |
 
 Une variable de contenu dans `hosts`, un hôte sans `machine:` ou une machine sans `machine.yml`
 font rougir `packages/didier_core/test/unit/test_arborescence.py`.

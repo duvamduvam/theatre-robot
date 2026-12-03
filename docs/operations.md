@@ -122,6 +122,18 @@ Santé des familles : témoins `ecran`, `toucher`, `gant` de l'enveloppe, `diagn
 manche se désarme en 1 s au plus. Ce que le logiciel ne voit pas : un câble HDMI débranché ou une dalle
 éteinte (le framebuffer existe toujours), une dalle tactile qui ne répond plus (elle n'émet rien).
 
+**Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40 et 58) : Réglages, 4e ligne « Éteindre la
+télécommande », puis « Éteindre » sur l'écran de confirmation (« Retour » pour renoncer). Le manche est
+désarmé d'abord, puis le conteneur écrit `/run/didier-extinction/demande` (monté sous `/hote/extinction`,
+seul dossier de l'hôte où il écrit) ; l'unité `didier-extinction.path` de l'hôte la voit, le service
+qu'elle déclenche efface la demande et lance `systemctl poweroff` ; Docker arrête le conteneur par
+SIGINT. Pour rallumer : débrancher puis rebrancher l'alimentation du Pi. Le déploiement copie le service
+sans jamais le démarrer (`unites_systemd_declenchees`) et active le `.path` (`ecart-pi.sh` l'attend :
+`service:didier-extinction.path`). **Jamais essayée par un agent** : la commande de l'unité ne se joue
+qu'avec un faux `systemctl` seul dans le PATH (`test_eteindre.py`) ; la vraie extinction, c'est le doigt
+de David (E3). Contrôle sans éteindre, sur le Pi : `systemctl status didier-extinction.path` (actif,
+« Waiting »), `ls /run/didier-extinction/` (vide).
+
 **Mesures de l'essai d'écran du 02/12** (décision 34 ; script `essai_ecran.py` de #106, retiré en L4d-1c
 c-1, son code est dans les pilotes `ecran_fb` et `toucher_evdev`) :
 

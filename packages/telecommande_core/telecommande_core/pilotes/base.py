@@ -1,4 +1,4 @@
-"""Les quatre familles de matériel de la télécommande (geste G5) : ce que la logique appelle, rien de
+"""Les cinq familles de matériel de la télécommande (geste G5) : ce que la logique appelle, rien de
 plus. Santé = ok / absent / erreur (theatre_contrats.appareils.SANTES).
 
 Un appareil du gabarit n'a qu'UN pilote (`NoeudAppareil.pilote`) : ici le composite `Pilotes`
@@ -11,7 +11,9 @@ Un appareil du gabarit n'a qu'UN pilote (`NoeudAppareil.pilote`) : ici le compos
 - `manche` : les positions lues depuis le dernier appel, [(a, b)] en [-1, 1] — (x, y) du boîtier ou
   (gauche, droite) des faders, selon `manche.modele` des réglages (spec L4 décision 22 bis : deux
   pilotes de la même famille, même interface) ; la logique en fait le Twist. Aucune position depuis
-  200 ms = manche muet. `injecter` = une position d'essai (sim seulement : le pilote réel l'ignore).
+  200 ms = manche muet. `injecter` = une position d'essai (sim seulement : le pilote réel l'ignore) ;
+- `hote` (L4d-1c c-3, spec L4 décisions 40 et 58) : `eteindre` demande l'extinction de l'hôte et rend
+  vrai si la demande est posée (sim : notée en mémoire ; réel : un fichier dans un dossier monté).
 """
 from typing import Protocol
 
@@ -45,9 +47,15 @@ class PiloteManche(Protocol):
     def sante(self) -> str: ...
 
 
+class PiloteHote(Protocol):
+    def preparer(self, config: dict) -> None: ...
+    def eteindre(self) -> bool: ...
+    def sante(self) -> str: ...
+
+
 class Pilotes(Familles):
-    """Le pilote de la télécommande vu du gabarit : `ecran`, `toucher`, `gant`, `manche`."""
+    """Le pilote de la télécommande vu du gabarit : `ecran`, `toucher`, `gant`, `manche`, `hote`."""
 
     def __init__(self, ecran: PiloteEcran, toucher: PiloteToucher, gant: PiloteGant,
-                 manche: PiloteManche) -> None:
-        super().__init__(ecran=ecran, toucher=toucher, gant=gant, manche=manche)
+                 manche: PiloteManche, hote: PiloteHote) -> None:
+        super().__init__(ecran=ecran, toucher=toucher, gant=gant, manche=manche, hote=hote)

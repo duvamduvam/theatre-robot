@@ -21,6 +21,9 @@ les défauts sûrs : config/telecommande.yaml.
       zone_morte: en brut (l'échelle de la trame, -1 000 … +1 000) autour du centre, entier de 100 à
                   300 (décision 41 : 100 au moins avec faders) — mesurée par le même script, dans la
                   même unité
+    hote:
+      demande: le fichier que « Éteindre » écrit pour le pilote MATÉRIEL, dans le dossier de l'hôte
+               monté dans le conteneur ("" = pas d'extinction) — spec L4 décisions 40 et 58
 
 Les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web, spec L4 décision 17) bornent le
 plafond : aucune configuration ne les dépasse. Depuis D46 (décision 68), la rotation est DÉRIVÉE du
@@ -110,12 +113,12 @@ def _faders(manche, modele):
 
 def valider(brut):
     """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
-    "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}}. Clé inconnue, type faux ou borne
-    franchie : ReglagesError."""
+    "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}, "hote": {"demande"}}. Clé
+    inconnue, type faux ou borne franchie : ReglagesError."""
     if brut is None:
         brut = {}
-    if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche"}:
-        raise ReglagesError(f"réglages : clés admises ecran, toucher, rendu_ms et manche, reçu {brut!r}")
+    if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche", "hote"}:
+        raise ReglagesError(f"réglages : clés admises ecran, toucher, rendu_ms, manche et hote, reçu {brut!r}")
     ecran = _section(brut, "ecran", ("png", "fb"))
     toucher = _section(brut, "toucher", ("peripherique", "coins"))
     peripherique = _chemin(toucher, "toucher", "peripherique")
@@ -133,7 +136,8 @@ def valider(brut):
                         "coins": _coins(toucher["coins"]) if "coins" in toucher else None},
             "rendu_ms": rendu,
             "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", PLAFOND_LINEAIRE_MAX),
-                       **_faders(manche, modele)}}
+                       **_faders(manche, modele)},
+            "hote": {"demande": _chemin(_section(brut, "hote", ("demande",)), "hote", "demande")}}
 
 
 def charger(chemin):

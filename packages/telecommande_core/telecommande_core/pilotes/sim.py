@@ -8,6 +8,7 @@ par ecran.rendre). Domaine 43 seulement (theatre_gabarit.pilotes.choisir refuse 
 - gant : MUET (aucune touche ne vient jamais) ;
 - manche : une file de positions d'essai, alimentée par le topic de sim (`injecter`) ; l'épreuve qui
   se tait rend le manche muet ;
+- hote : NOTE la demande d'extinction (`demandes`, leur nombre), n'éteint rien (spec L4 décision 40) ;
 - figer : le prochain rendu dort `ms` millisecondes, DANS le fil du tic, comme un framebuffer bloqué.
 """
 import os
@@ -78,8 +79,23 @@ class MancheSim(ToucherSim):
     """Même file que le toucher : des paires, (x, y) ou (gauche, droite) selon le modèle."""
 
 
+class HoteSim:
+    def __init__(self):
+        self.demandes = 0
+
+    def preparer(self, config):
+        pass
+
+    def eteindre(self):
+        self.demandes += 1
+        return True
+
+    def sante(self):
+        return OK
+
+
 def fabrique(config):
     """`config` : ce que rend reglages.charger, lu par theatre_gabarit.noeud AVANT le pilote."""
-    pilotes = Pilotes(EcranSim(), ToucherSim(), GantSim(), MancheSim())
+    pilotes = Pilotes(EcranSim(), ToucherSim(), GantSim(), MancheSim(), HoteSim())
     pilotes.preparer(config)
     return pilotes

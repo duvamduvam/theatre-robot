@@ -505,7 +505,8 @@ def test_onglets_et_reglages():
     tc.action("onglet", "ecran", "reglages", 1500)
     assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Fil", "val": "didier20_bis >"},
                                                {"label": "Vitesse manuelle", "val": "60 %"},
-                                               {"label": "Luminosité du visage", "val": "—"}]
+                                               {"label": "Luminosité du visage", "val": "—"},
+                                               {"label": "Éteindre la télécommande", "val": ">", "danger": True}]
     for attendu in (80, 100, 20, 40, 60):
         tc.action("choisir", "ecran", 1, 1500)
         assert tc.vitesse == attendu

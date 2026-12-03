@@ -134,8 +134,16 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
    valeur envoyée.
-12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du
-   boîtier à manche (L4d-2) et du gant (L4d-1c c-4).
+12. **Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages (en
+   rouge), puis un écran de confirmation, « Retour » et « Éteindre », en haut du corps : jamais sous la
+   ligne qui l'ouvre (un second contact n'éteint pas). `eteindre` n'est acceptée que de l'écran (le gant :
+   refusé) ; elle **désarme d'abord** (cause « extinction » : cinq Twist nuls et `jeu/console` stop si le
+   manche était armé), puis appelle le pilote `hote`. Une demande qui n'a pas pu être posée est un refus
+   (« extinction impossible », au bandeau). Sur le Pi, l'unité `didier-extinction.path` de l'hôte voit la
+   demande et éteint ; Docker arrête le conteneur par SIGINT (le nœud se met au repos). La rallumer :
+   débrancher puis rebrancher son alimentation.
+13. **Pas encore** : l'impro (STOP IMPRO sans effet), les pilotes série du boîtier à manche (L4d-2) et du
+   gant (L4d-1c c-4).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
 écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
@@ -149,14 +157,17 @@ fader au centre laisse sa roue à 0 ; d'où la borne de 0,29 m/s, qui la garde s
 (`max_angular` 1,0 du pont web). Faders (L4d-1c
 c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
 `manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
-(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`.
+(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
+fichier que « Éteindre » écrit, dans le dossier de l'hôte monté dans le conteneur (vide par défaut :
+`absent`, l'extinction est refusée).
 
 ## Pilotes
 
-Quatre familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`. **`sim`** (domaine 43
+Cinq familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`, `hote`. **`sim`** (domaine 43
 seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`figer(ms)` : le prochain rendu
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
-manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
+manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`) ;
+l'hôte note la demande d'extinction (`demandes`), n'éteint rien.
 **`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy, evdev et pyserial importés À
 L'APPEL, jamais au chargement : gravé sur l'arbre syntaxique de tout `pilotes/`). Aucun pilote ne lève
 ni ne bloque : une erreur d'accès devient une santé, un périphérique absent ou perdu est rouvert une fois
@@ -186,6 +197,9 @@ par seconde, sans redémarrer le nœud.
   chemin, port introuvable ou perdu), `erreur` (ouvert, aucune trame valide depuis 1 s), `ok`.
   Débranché armé : « manche muet » désarme à 200 ms ; rebranché : `ok` sans redémarrage, rien ne
   réarme seul. Firmware : `atelier/firmware/faders/` (posé par `poser.sh`).
+- **`hote_fichier.py`** (L4d-1c c-3) : « Éteindre » écrit `hote.demande` (`/hote/extinction/demande`,
+  soit `/run/didier-extinction/demande` de l'hôte, un tmpfs) ; rend vrai si c'est posé. Santé `absent`
+  (pas de chemin), `erreur` (dossier pas monté), `ok`. Aucun autre droit sur l'hôte.
 - le gant : `absent` (pilote série en L4d-1c c-4).
 
 **Aucun pilote
@@ -208,7 +222,7 @@ au pied de l'écran :
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
 (`machines/sim/validate-telecommande.sh`, TC1-TC22, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, arrêt du service en TC22) fait de même. Sans ROS :
-`python3 test/vues.py` regénère les dix images de référence (à relire à l'œil).
+`python3 test/vues.py` regénère les onze images de référence (à relire à l'œil).
 
 ## Tester
 
@@ -218,9 +232,11 @@ cd packages/telecommande_core && ../../.venv/bin/python -m pytest -q -o addopts=
 
 Gravé : chaque règle de `logique.py` (valeurs en dur, horloge injectée ; le chemin roues dans
 `test/test_roues.py`, chaque règle contrôlée par mutation), les formes exactes des messages comparées à
-celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les dix écrans au pixel près et la table
+celles de la page scène, du corps sûr et de l'entrée `remote` du mux, les onze écrans au pixel près et la table
 des zones touchables (testée contre ces images), `ros.py` avec un faux rclpy, les pilotes, les réglages,
-et la liste EXACTE des gestes du gabarit qui restent (L4d).
+et la liste EXACTE des gestes du gabarit qui restent (L4d). « Éteindre » (`test/test_eteindre.py`) : la
+confirmation, le désarmement AVANT la demande, le pilote `hote`, le même chemin dans `telecommande.yaml`,
+le compose et l'unité `.path`, et la commande de l'unité jouée avec un FAUX `systemctl` seul dans le PATH.
 
 ## Déployer
 

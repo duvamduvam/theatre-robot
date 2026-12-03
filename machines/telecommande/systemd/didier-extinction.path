@@ -1,0 +1,12 @@
+# « Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : le conteneur de la
+# télécommande écrit `demande` dans /run/didier-extinction (monté sous /hote/extinction,
+# docker-compose-arm.yml) ; cette unité le voit et déclenche didier-extinction.service, qui éteint
+# le Pi. /run est un tmpfs : une demande ne survit pas au redémarrage. Posée par le rôle config-hote
+# (`unites_systemd` de machine.yml : copiée, activée, démarrée).
+[Path]
+PathExists=/run/didier-extinction/demande
+MakeDirectory=yes
+Unit=didier-extinction.service
+
+[Install]
+WantedBy=multi-user.target

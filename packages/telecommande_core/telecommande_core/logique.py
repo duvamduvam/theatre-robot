@@ -57,6 +57,12 @@ partent dans `journal` (le logger du nœud), pour compter par l'outil et non à 
 
 L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part sur `robot_lights`
 {"brightness"} (le contrat existant, global au ruban). L'impro reste gelée (STOP IMPRO sans effet).
+
+« Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages, puis un
+écran de confirmation (« Retour », « Éteindre », hors de la bande de la ligne touchée). `eteindre`
+n'est acceptée que de l'écran ; elle DÉSARME d'abord (cause « extinction », comme les huit autres :
+Twist nuls puis `jeu/console` stop si le manche était armé), puis appelle le pilote `hote`. Une
+demande que l'hôte n'a pas pu poser est un refus dit au bandeau.
 """
 import json
 import math
@@ -479,7 +485,9 @@ class Telecommande:
         return self._accepter()
 
     def _reglage(self, i, t_ms):
-        if i == 0:
+        if i == 3:
+            self.sous = "eteindre"
+        elif i == 0:
             if not self.fils:
                 return self._refuser("aucun_fil", "pas de fil reçu du robot", t_ms)
             self.sous = "fils"
@@ -515,6 +523,17 @@ class Telecommande:
     def _a_lacher(self, origine, arg, t_ms):
         self._desarmer("lâché", t_ms)
         return self._accepter()
+
+    def _a_eteindre(self, origine, arg, t_ms):
+        """Décisions 40 et 58 : de l'écran seulement ; désarmé AVANT la demande à l'hôte."""
+        if origine != "ecran":
+            return self._refuser("eteindre_hors_ecran", "refusé : on éteint depuis l'écran", t_ms)
+        self._desarmer("extinction", t_ms)
+        self.sous = None
+        if not self.pilotes.hote.eteindre():
+            return self._refuser("extinction_impossible",
+                                 f"refusé : extinction impossible (hôte {self.pilotes.hote.sante()})", t_ms)
+        return self._dire("extinction demandée", t_ms)
 
     # --- le chemin roues ----------------------------------------------------------------
     def _rebond(self, t_ms):
@@ -722,7 +741,12 @@ class Telecommande:
         return {"lignes": [{"label": "Fil", "val": (self.fil or "aucun") + " >"},
                            {"label": "Vitesse manuelle", "val": f"{self.vitesse} %"},
                            {"label": "Luminosité du visage",
-                            "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"}]}
+                            "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"},
+                           {"label": "Éteindre la télécommande", "val": ">", "danger": True}]}
+
+    def _corps_eteindre(self, t_ms):
+        return {"question": "Éteindre la télécommande ?", "retour": "Retour", "eteindre": "Éteindre",
+                "aide": "pour la rallumer : débrancher puis rebrancher son alimentation"}
 
     def _corps_armer(self, t_ms):
         """La troisième ligne dit la liaison (décision 64 : le voile n'est plus là pour le dire)."""
@@ -747,4 +771,4 @@ class Telecommande:
 
 # Les noms d'action que `action` accepte : chacun a sa methode `_a_<nom>`.
 ACTIONS = ("onglet", "stop", "go", "envoyer", "suivant", "coupe", "haut", "bas", "retour", "choisir",
-           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre")
+           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre", "eteindre")

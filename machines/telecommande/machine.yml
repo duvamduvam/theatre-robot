@@ -47,6 +47,13 @@ cmdline_txt:
   - video=HDMI-A-1:720x480@60
 # Rôle usb-audio : vc4 n'est pas mis en liste noire (sans lui, pas de KMS ni de 480 × 320).
 ecran_hdmi: true
+# « Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : le .path surveille la demande
+# écrite par le conteneur (copié, activé, démarré) ; le .service qu'il déclenche éteint le Pi : copié,
+# JAMAIS démarré par le déploiement (`unites_systemd_declenchees`, rôle config-hote).
+unites_systemd:
+  - "{{ machines_dir }}/telecommande/systemd/didier-extinction.path"
+unites_systemd_declenchees:
+  - "{{ machines_dir }}/telecommande/systemd/didier-extinction.service"
 # Liens stables /dev/didier-gant et /dev/didier-manche (numéros de série des deux Pico) et
 # /dev/input/didier-toucher (toucher de l'écran, « ADS7846 Touchscreen »).
 fichiers_etc:

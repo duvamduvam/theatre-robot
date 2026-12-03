@@ -875,7 +875,9 @@ VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_at
                         # L3c (spec L3 décision 23) : audios privés et sha déployé, par machine.
                         "audios_prives", "sha_deploye",
                         # L4d-1b (spec L4 décision 38) : nom de l'hôte et lignes de config.txt.
-                        "nom_hote", "config_txt", "cmdline_txt"]
+                        "nom_hote", "config_txt", "cmdline_txt",
+                        # L4d-1c c-3 (décision 58) : unités copiées sans être démarrées (extinction).
+                        "unites_systemd_declenchees"]
 CHEMINS_RETIRES_SIM = [
     "src/robot/conf/docker/sim", "src/robot/conf/docker/x8664",
     *(f"src/robot/conf/scripts/{f}" for f in (
