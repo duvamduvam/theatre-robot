@@ -150,6 +150,7 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
 - **Contrat** : `rehearsal/cmd`, `rehearsal/state` et ses valeurs (`theatre_contrats.seance`), `ticket` et `cmd_vel_remote` sont dans `theatre_contrats`, égalité gravée avec `didier_rehearsal` et le mux ; `telecommande_core` n'importe ni `didier_rehearsal` ni `didier_web` (précisé le 29/11).
 - **L4b, le chemin roues** (précisé le 29/11 en cours de lot ; à relire en relecture adverse) :
   - **Plafond** (décision 17) : dans `machines/telecommande/telecommande.yaml`, `manche.lineaire_max` **0,25 m/s** (David : « la vitesse sera à régler dans la conf ») et `manche.angulaire_max` 1,0 rad/s ; les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web) sont les **bornes dures** de ces réglages. Twist = consigne bornée à [-1, 1] × vitesse manuelle × plafond, **puis** borné au plafond.
+    **Amendé par la décision 68 (D46, c-2)** : `manche.angulaire_max` n'existe plus ; la rotation maximale est dérivée, 2 × `lineaire_max` / voie (0,58 m, celle de `wheels.py`), et `lineaire_max` est borné à 0,29 m/s pour qu'elle reste sous le maximum du robot (1,0 rad/s).
   - **Zone morte du cœur** (décision 21) : 10 % de la course, par axe ; « au centre » = chaque axe dedans (les deux faders, pas leur somme).
   - **Armer** est aussi refusé hors de l'onglet Conduire (sinon « onglet quitté » ne désarmerait plus rien). « Pas de jeu » ne l'empêche pas (§10 : la conduite est apportée au vrai robot).
   - **Désarmement** : les cinq Twist nuls partent d'un coup, puis `jeu/console` stop (décision 20) ; le STOP désarme d'abord puis envoie le STOP de la page scène, dont le `jeu/console` stop vaut celui du désarmement.
@@ -1060,6 +1061,19 @@ l'implémenteur s'arrête et le rapporte.
     En sim, le désarmement arrive en 350 ms au plus (TC11, 274 ms mesurés). Le deadman du robot
     (400 ms) couvre le cas où la télécommande entière se fige.
 
+    **Écrit en c-2** (revue 5 §5, points 1, 2, 6 et 7) : `lire()` vide tout le port à chaque tic, la
+    trame la plus récente en dernier (test sur plusieurs tics en attente, mutant « une ligne par
+    appel ») ; l'ouverture du port se fait dans un fil à part, le tic ne l'attend jamais ; `boot.py` ne
+    déclare qu'un port de DONNÉES, sans console ni REPL (aucun octet ne peut arrêter `code.py`, et le
+    lien udev n'a qu'un port à viser) ; le firmware n'émet que port ouvert par un lecteur (DTR, que
+    pyserial et le noyau lèvent à l'ouverture), rien ne s'entasse sans lecteur ; le pilote n'écrit
+    rien et ne règle jamais 1 200 bauds. **Décision 55 amendée par la relecture adverse de c-2** : la
+    zone morte s'applique en BRUT autour du centre, avant la mise à l'échelle (le calibrage la mesure
+    en brut ; comptée après l'échelle, un centre excentré la rétrécissait : centre 300, zone 300,
+    un retour à 270 du centre rendait 0,12). Valeurs de la décision 56 regravées : centre -169, zone
+    150 : -19 et -319 → 0 ; -18 → 0,001 ; 0 → 0,027 ; -585 → -0,39 ; 662 et 1 000 → 1. `manche.port`, `centre` et `zone_morte` s'écrivent ensemble
+    (un port sans centre est refusé) : le dépôt garde `port` vide jusqu'au calibrage de E2.
+
     **Tests, valeurs gravées.** Trames : `R;7;-169;-146;00;86` est acceptée ; la même avec `87`,
     avec `-1690`, ou coupée après `-146` est refusée. Calibrage, centre -169, zone morte 150 :
     brut -169 → 0 ; -44 → 0 ; -43 → 0,001 ; 0 → 0,062 ; -585 → -0,411 ; 662 → 1,0 ; 1000 → 1,0 ;
@@ -1159,6 +1173,14 @@ de David sur les faders, l'agent lit.
   Rebrancher : témoin `manche` sain sans redémarrage, toujours désarmé. Puis **Pi robot
   éteint** : point rouge en tête d'écran, « Armer » refusé, mais une réplique envoyée part
   quand même (le bandeau la dit, le PC la lit sur `audio`).
+  **Précisé en c-2 (T46, D46, D47)** : déroulé et compte au journal du nœud dans `operations.md`
+  § « Essai E2 » — 20 appuis sur les onglets, 50 appuis comptés, STOP et « Lâcher » touchés
+  armé (cinq chacun, plus cinq STOP frappés sec : un appui de moins de trois échantillons ne
+  rend rien, décision 70, l'essai le mesure), faders au centre, dans la zone morte (le journal
+  écrit la valeur après elle : 0), un seul, croisés ; un signe faux sur « les deux à fond »
+  arrête l'essai ; valeurs
+  attendues à 60 % : deux à fond 0,15 m/s et 0 rad/s, le gauche seul 0,075 et −0,259, croisés 0
+  et −0,517.
 - **E3, dix minutes**, même banc. Armé, faders poussés : couper le réseau de la télécommande
   dix secondes (« manche désarmé : liaison perdue », point rouge, pas de reprise au retour) ;
   arrêter le service ;
@@ -1324,3 +1346,78 @@ plus grave : il doit rougir un test **et** TC19).
 
 **Risque accepté** : une réplique envoyée à un robot éteint s'affiche comme envoyée et le fil
 avance. Le point rouge le dit ; rien d'autre.
+
+### 13.12 Décisions du 02/12 avant c-2 (chemin des roues)
+
+Prises le 02/12 au soir, après la revue 5, sur les recommandations ; elles valent pour c-2 et sa
+relecture adverse.
+
+67. **c-2 est lancé en entier**, rôle `conteneur` compris (T45) : l'image est reconstruite quand
+    l'empreinte de sa recette change (`conf/docker/Dockerfile`, `conf/packages-docker.txt`,
+    `conf/requirements.txt`, même définition que `machines/sim/fumee/images.py`), sur les trois
+    machines, jamais à chaque déploiement ; un écart d'empreinte rougit `ecart-pi.sh`.
+68. **D46 — un fader au centre laisse sa roue à 0.** La vitesse angulaire maximale du manche est
+    **dérivée** : ω_max = 2 · v_max / voie, avec la voie de `wheels.py` (0,58 m) comme seule source.
+    La clé `manche.angulaire_max` de `telecommande.yaml` est **supprimée** (amende la décision 17).
+    Test de bout en bout fader → Twist → PWM : un fader à fond et l'autre au centre → PWM 0 sur la
+    roue au centre.
+    **Écrit en c-2** : la voie est recopiée dans `telecommande_core/contrat.py` (`VOIE_M`, l'image de la
+    télécommande n'embarque pas `didier_core`) et `didier_core/test/unit/test_faders_au_pwm.py` la
+    compare à `Wheels.WHEEL_SEPARATION` ; ce test traverse `logique.py` et `wheels.py` et grave les PWM
+    (un fader à fond, l'autre au centre, à 20, 40, 60, 80 et 100 % : PWM 0 sur la roue au centre ; les
+    deux à fond : roues égales ; croisés : pivot). Conséquence de la borne de la décision 17 :
+    `lineaire_max` s'arrête à 0,29 m/s (1,0 × 0,58 / 2), la borne rétrécit ; 0,25 inchangé.
+69. **D45 — un toucher est jugé sur la vue affichée** au moment du contact (la dernière image
+    rendue), jamais sur une vue recalculée ; écran en `erreur` ⇒ aucun toucher n'agit.
+    **Écrit en c-2** : `logique.py` garde la vue de son dernier rendu (`_affichee`) et y cherche la
+    zone ; écran pas `ok` (ou jamais rendu) : le toucher est ignoré. Conséquence voulue : juste après
+    un changement d'écran, le doigt agit sur ce qui est encore affiché (≤ 200 ms) ; l'épreuve
+    `telecommande` attend donc un rendu (`RENDU_S`) avant un toucher qui suit un changement d'état
+    (TC13, TC19). Tests : le scénario de la revue (verrou à 1 100, STOP visé à 1 150 → STOP),
+    écran `erreur`, toucher avant le premier rendu ; mutants « vue recalculée » et « écran non lu ».
+    Relecture adverse de c-2 : l'argument aussi vient de l'écran affiché — « Va là » résout la ligne
+    touchée dans la liste du dernier rendu (ses lignes portent l'`id`), pas dans `scene/objets`
+    courant, qui a pu se réordonner entre l'image et le doigt.
+70. **D47 — position d'un appui** : trois échantillons consécutifs proches (≈ 30 ms), leur médiane ;
+    l'appui n'agit qu'ensuite. L'anti-rebond de 60 ms (décision 53) reste.
+    **Écrit en c-2** (`toucher_evdev.contacts`, amende les valeurs gravées de la décision 53 : un
+    contact demande désormais trois `SYN_REPORT`) : proches = 100 bruts au plus par axe (≈ 13 px en x,
+    ≈ 10 px en y, sous le plus petit onglet) ; un appui relâché avant d'être stable ne rend rien ; un
+    seul contact par appui. Gravé : le contact aberrant de E1 (1991, 676), suivi de trois justes, rend
+    la croix (460, 20) à 1 px près (au premier échantillon : (232, 21), « Conduire ») ; deux aberrants
+    puis un juste : rien. Mineur de la revue 5 corrigé au passage : une heure du noyau qui recule
+    (NTP) ne fait plus un rebond. **À constater en E2** : le noyau n'émet un `SYN_REPORT` que si une
+    valeur change (position ou pression) ; un doigt parfaitement immobile dès le premier échantillon
+    n'en donnerait pas trois — le compte « 50 contacts pour 50 appuis » au journal le dira.
+71. **GO refusé pendant 1 s après son apparition** (décision de David du 02/12, sur recommandation) :
+    quand le bouton du pied passe de STOP à GO (arrêt vocal, STOP console, route off, venu d'ailleurs
+    que de ce doigt), un GO touché moins de `REBOND_MS` après l'image qui l'a montré la première fois
+    est refusé (« GO trop tôt »). Cas visé : le doigt qui visait STOP touche le GO apparu 50 ms plus
+    tôt. Au pire, retoucher GO une seconde plus tard. S'ajoute au rebond après STOP/désarmement
+    (décision du 29/11), ne le remplace pas.
+    **Écrit en c-2** : à chaque rendu, `logique.py` relève les rectangles des zones GO de l'image
+    (écran `ok` seulement, sinon aucune) ; un GO qui n'était pas sur l'image précédente date son
+    apparition de ce rendu (horloge monotone) ; un écran qui revient d'erreur fait donc apparaître son
+    GO. La tuile « lance la séance » de l'écran Prêt envoie le même `jeu/console` go et suit la même
+    règle : elle apparaît à l'endroit des boutons Envoyer/Coupe de l'écran Jeu (séance terminée sous le
+    doigt), même risque. Le GO du gant n'est pas retenu (il ne vise rien à l'écran). Refus
+    `go_trop_tot`, « refusé : GO trop tôt, retouche dans 1 s ». Conséquence : un GO touché moins de 1 s
+    après le premier rendu, ou après être passé sur l'onglet Jeu, est refusé. Tests : verrou vocal à
+    1 100, GO montré au rendu de 1 200, touché à 1 250 et 2 199 refusé, à 2 200 accepté ; tuile Prêt ;
+    gant ; écran revenu. L'épreuve `telecommande` attend, avant TC16, 1 s après le verrou de TC13
+    (rendu suivant compris).
+72. **STOP passe toujours, même écran en erreur** (décision de David du 02/12, amende la décision 69) :
+    écran pas `ok` (ou jamais rendu), un toucher dans la bande du pied envoie STOP ; tout autre toucher
+    reste ignoré. Raison : Didier qui se promène seul (sans manche armé) n'aurait sinon aucun arrêt
+    depuis l'écran ; le désarmement automatique ne couvre que les roues au manche.
+    **Écrit en c-2** : la bande du pied est `ecran.dans_le_pied` (toute la largeur, y de 262 à 319,
+    `CORPS_Y1` à `HAUTEUR`), pas seulement le bouton : rien n'est montré, le doigt n'a pas de cible
+    plus précise. Le contact passe par `action("stop")`, le chemin du STOP normal (désarmement du
+    manche d'abord, décision 12, puis le rebond). Tests : écran `erreur` et pied → `animation` false,
+    `jeu/console` stop ; manche armé → cinq Twist nuls d'abord ; toucher ailleurs (y = 261 compris) →
+    rien ; jamais rendu et pied → STOP.
+75. **Zone morte des faders jusqu'à 400** (décision de David du 03/12, essai E2, amende la décision 50) :
+    dix retours au repère à l'aveugle par fader donnent un écart de 307 bruts (gauche -294 … +54, droit
+    -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
+    tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
+    conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.

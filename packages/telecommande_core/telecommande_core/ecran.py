@@ -14,7 +14,7 @@ l'image de référence des tests doit être la même sur le PC, en CI et sur le 
 BASIC (pas raqm), pour la même raison.
 
 Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les grave) :
-  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "armer" | "conduite" | "voile"
+  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "armer" | "conduite"
   onglet   : "jeu" | "ordres" | "conduire" | "reglages"   (l'onglet allumé)
   fil      : nom du fil choisi (en-tête, à droite)
   lien_ok  : bool (le point de l'en-tête)
@@ -149,6 +149,11 @@ def zones(vue):
     elif ecran == "conduite":
         z.append(_lacher() + ("lacher", None))
     return z
+
+
+def dans_le_pied(x, y):
+    """La bande du pied, toute sa largeur : écran pas `ok`, un contact ici envoie STOP (décision 72)."""
+    return 0 <= x < LARGEUR and CORPS_Y1 <= y < HAUTEUR
 
 
 def zone_touchee(vue, x, y):
@@ -441,18 +446,8 @@ def _corps_conduite(img, d, vue):
     _texte(d, cx, (r[1] + r[3]) // 2 + 18, c["aide"], _police("sans", 12, 500), DOUX, "mm")
 
 
-def _corps_voile(img, d, vue):
-    c = vue["corps"]
-    d.rectangle([0, CORPS_Y0, LARGEUR - 1, CORPS_Y1 - 1], fill=STOP)
-    cy = (CORPS_Y0 + CORPS_Y1) // 2
-    _texte(d, LARGEUR // 2, cy - 30, c["titre"].upper(), _condensee(30), "#ffffff", "mm")
-    for i, ligne in enumerate(c["lignes"]):
-        _texte(d, LARGEUR // 2, cy + 10 + i * 22, ligne, _police("sans", 16, 500), "#ffffff", "mm")
-
-
 _CORPS = {"jeu": _corps_jeu, "pret": _corps_pret, "ordres": _corps_ordres, "cibles": _corps_liste,
-          "fils": _corps_liste, "reglages": _corps_reglages, "armer": _corps_armer, "conduite": _corps_conduite,
-          "voile": _corps_voile}
+          "fils": _corps_liste, "reglages": _corps_reglages, "armer": _corps_armer, "conduite": _corps_conduite}
 
 
 def rendre(vue):

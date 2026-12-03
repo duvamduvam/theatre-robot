@@ -11,6 +11,11 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      # T45 (L4d-1c c-2) : l'empreinte de la recette, posée par le rôle conteneur au build
+      # (DIDIER_RECETTE) et relue sur l'image en service ; vide hors du rôle (build à la main) :
+      # le déploiement suivant reconstruit.
+      labels:
+        didier.recette: ${DIDIER_RECETTE:-}
       additional_contexts:
         theatre_contrats: ../../../../theatre_contrats
         theatre_interfaces: ../../../../theatre_interfaces

@@ -53,14 +53,24 @@ corps sûr l'écoute toujours, `exige: false` partout ; personne ne le publie), 
 
 Logique pure `telecommande_core/logique.py` (`Telecommande`), horloge en argument, tic à 20 Hz ;
 UNE porte d'entrée `action(nom, origine, arg, t_ms)` (`ecran` ou `gant`), un toucher étant traduit par
-la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune règle).
+la table des zones de l'écran **affiché** — la vue du dernier rendu, jamais recalculée à l'instant du
+contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le doigt envoie le STOP visé) ;
+écran pas `ok` ou jamais rendu : seul un contact dans la bande du pied agit, et c'est STOP (décision 72,
+`ecran.dans_le_pied`, toute la largeur) ; aucun autre toucher n'agit (`ecran.py` dessine sans aucune règle).
 
 1. **Liaison et jeu** (L4d-1a, spec L4 décision 27). La **liaison** se lit sur `roues/battement` (publié à
    5 Hz par le deadman du robot) : `ok` = reçu depuis 1,0 s au plus (`LIAISON_PERIMEE_MS`) ; `perdue` = déjà
-   reçu, plus depuis (voile rouge) ; `absente` = jamais reçu (pied « Liaison · aucun retour du robot » ; un
-   robot déployé sans L4d-1a ne bat pas). **Tout ce qui part vers le robot exige la liaison `ok`** : armer,
-   Envoyer, BUG, C'EST MOI, REGARD LIBRE, luminosité, ordres, GO (refus `liaison_perdue` ou
-   `liaison_absente`) ; **STOP et Coupe ne sont jamais refusés**. Le **jeu** se lit sur `corps/etat`
+   reçu, plus depuis ; `absente` = jamais reçu (un robot déployé sans L4d-1a ne bat pas). **Seule la
+   conduite l'exige** (L4d-1c c-2, décision 63) : armer (refus `liaison_perdue` ou `liaison_absente`,
+   puis `liaison_faible` s'il y a moins de **trois battements dans la dernière seconde**, décision 62),
+   `cmd_vel_remote` et la 8e cause. Envoyer, BUG, C'EST MOI, REGARD LIBRE, luminosité, ordres et GO
+   partent toujours (et se perdent sans dommage si le robot n'écoute pas) ; **STOP et Coupe ne sont
+   jamais refusés**. Plus de voile (décision 64) : la liaison se lit au point de l'en-tête (vert ou rouge,
+   tous les écrans), à la coche « robot » de l'écran Prêt, à la 3e ligne de l'écran Conduire (« liaison
+   perdue : pas de conduite », « aucun signal des roues : pas de conduite »), au bandeau et au témoin.
+   Le **pied** juge comme la page scène (décision 65, `didier_web/paire_jeu.py`, même table de cas
+   testée des deux côtés) : armé « Manuel » ; pas de `corps/etat` frais = « Liaison · aucun retour du
+   robot » (bouton STOP) ; puis la séance, le verrou, sinon « Go ». Le **jeu** se lit sur `corps/etat`
    (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
    Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
    répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de
@@ -70,24 +80,26 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
 3. **Envoyer** : `audio` et `animation` de la réplique, avec `duration` en champ `time` ; la position
    avance ; fin de fil refusée. **Coupe** : `audio` `"stop"` et `animation` `false`.
 4. **Ordres** : `{"cmd": …}` (+ `cible` : l'`id` d'un objet de `scene/objets` pour « Va
-   là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : liaison perdue, pas de
-   jeu, jeu perdu, séance pas lancée, STOP actif.
+   là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
+   séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
    scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
-   refusé sans liaison, accepté sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
+   part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
    fil ou une réplique mal formés sont ignorés et dits (refus `catalogue_mal_forme`) ; jamais une
    exception dans le tic (D27).
 7. **Gant** (L4a-2, décidé le 29/11) : **C'EST MOI** publie `designate` `"on"` (le suivi se verrouille sur la
-   personne centrée), **REGARD LIBRE** `designate` `"off"` ; refusés sans liaison (« rien ne part »), mais
-   pas sans jeu (le suivi n'en dépend pas) ; le bandeau les dit.
+   personne centrée), **REGARD LIBRE** `designate` `"off"` ; ils partent sans liaison ni jeu (décision 63 ;
+   le suivi n'en dépend pas) ; le bandeau les dit.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
 9. **Refus** : dits à l'écran (bandeau 2,5 s) et dans l'enveloppe (`refus`, remis à `null` par la
    première action acceptée).
 10. **Conduite** (L4b, décisions 17 à 22 bis ; L4d-1a, décisions 27 et 28). **Armer** (onglet Conduire) :
-   refusé sans liaison `ok` (perdue ou absente),
+   refusé sans liaison `ok` (perdue ou absente), avec moins de trois battements dans la dernière seconde
+   (`liaison_faible`, décision 62 : un Wi-Fi trop faible se voit avant de rouler ; armé, un battement par
+   seconde suffit, la 8e cause est inchangée),
    manche muet (aucune position depuis 200 ms), pas au centre (chaque axe dans la zone morte de 10 % ;
    faders : les DEUX au centre — un fader ne revient pas seul, laissé en avant il bloque le
    réarmement), hors de l'onglet Conduire. **Armé** : un Twist par tic (20 Hz), écran « conduite »,
@@ -112,7 +124,9 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    profondeur 10 : au retour d'un lien, jusqu'à dix Twist en attente partent d'un coup (après un
    désarmement, les cinq derniers sont les zéros). **Anti-rebond** (relecture adverse de L4b) : pendant 1 s après un
    STOP ou un désarmement, armer et GO sont refusés (« arrêté à l'instant ») — un second contact sur
-   Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO ; le bouton Armer est dans la colonne
+   Lâcher ou sur le pied STOP ne réarme pas et n'envoie pas GO. Un GO touché à l'écran moins de 1 s après
+   l'image où il est apparu (pied passé à GO pour n'importe quelle cause, tuile « lance la séance ») est
+   refusé aussi (« GO trop tôt », décision 71) ; le GO du gant n'est pas concerné. Le bouton Armer est dans la colonne
    de gauche, jamais sous Lâcher. Armer ne se fait que depuis l'écran. Une position illisible du manche
    (None, booléen, texte) ne compte pas : il devient muet. Toutes ces durées se mesurent à l'horloge
    MONOTONE du gabarit : un recul de l'heure du PC ne fige aucune cause.
@@ -120,17 +134,22 @@ la table des zones de l'écran affiché (`ecran.py`, qui dessine sans aucune rè
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
    valeur envoyée.
-12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du manche
-   (faders L4d-1c c-2, boîtier L4d-2) et du gant (L4d-1c c-4).
+12. **Pas encore** : l'impro (STOP IMPRO sans effet), « Éteindre » (L4d-1c c-3), les pilotes série du
+   boîtier à manche (L4d-2) et du gant (L4d-1c c-4).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
 écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
 evdev) et `toucher.coins` (les bruts des quatre croix de calibrage, `haut_gauche` … `bas_gauche` : [x, y]
 entiers de 0 à 4095, écartés de 1 000 au moins ; obligatoires avec un périphérique) — chemins vides par
 défaut, une famille sans chemin est `absent`, la sim les ignore (L4d-1c décision 50) ; `rendu_ms` (100 à 500, défaut 200 : la règle « rendu vieux de 1 s » garde sa
-marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`), `manche.lineaire_max` (m/s, ]0 ; 0,5],
-défaut 0,25) et `manche.angulaire_max` (rad/s, ]0 ; 1,0], défaut 1,0) — le **plafond** : rien ne part
-au-delà ; les bornes sont les maxima du robot (`max_linear` / `max_angular` du pont web).
+marge), `manche.modele` (`boitier` ou `faders`, défaut `boitier`) et `manche.lineaire_max` (m/s, ]0 ; 0,29],
+défaut 0,25) — le **plafond** : rien ne part au-delà. La rotation maximale n'est plus un réglage (D46,
+décision 68) : 2 × `lineaire_max` / voie (`contrat.VOIE_M`, 0,58 m, celle de `wheels.py`), pour qu'un
+fader au centre laisse sa roue à 0 ; d'où la borne de 0,29 m/s, qui la garde sous le maximum du robot
+(`max_angular` 1,0 du pont web). Faders (L4d-1c
+c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
+`manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
+(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`.
 
 ## Pilotes
 
@@ -138,7 +157,7 @@ Quatre familles (`pilotes/base.py`) : `ecran`, `toucher`, `gant`, `manche`. **`s
 seulement) : l'écran écrit le PNG courant (atomique) et peut être figé (`figer(ms)` : le prochain rendu
 dort, dans le fil du tic) ; le toucher vient du topic `telecommande/sim/toucher` ; le gant est muet ; le
 manche rend les positions reçues sur `telecommande/sim/manche` (des paires, lues selon `manche.modele`).
-**`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy et evdev importés À
+**`materiel`** (`materiel.py` ne fait qu'assembler, un module par famille ; numpy, evdev et pyserial importés À
 L'APPEL, jamais au chargement : gravé sur l'arbre syntaxique de tout `pilotes/`). Aucun pilote ne lève
 ni ne bloque : une erreur d'accès devient une santé, un périphérique absent ou perdu est rouvert une fois
 par seconde, sans redémarrer le nœud.
@@ -146,13 +165,28 @@ par seconde, sans redémarrer le nœud.
   Pi `c`), RGB565 petit-boutiste, copié d'un bloc, chaque rendu. Santé `absent` (chemin vide ou
   introuvable), `erreur` (pas 16 bits au rapport 3:2, écriture qui échoue), `ok`. **Ne voit pas** un câble
   HDMI débranché ni une dalle éteinte : le framebuffer existe toujours ; David le voit.
-- **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, position au
-  `SYN_REPORT` qui suit ; un appui à moins de 60 ms d'un relâchement, heure du noyau, est un rebond ignoré : repli de la décision 53, appliqué après E1), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
+- **`toucher_evdev.py`** (L4d-1c c-1) : un (x, y) par contact, à l'appui (`BTN_TOUCH` 1, puis un
+  échantillon par `SYN_REPORT` : le contact est la **médiane des trois derniers, s'ils sont proches**
+  — 100 bruts par axe, ≈ 30 ms ; D47, décision 70, c-2 : le premier échantillon d'une dalle résistive
+  est le moins sûr, E1 en a vu un tomber sur un autre onglet ; relâché avant, rien ; un appui à moins
+  de 60 ms d'un relâchement, heure du noyau, est un rebond ignoré : repli de la décision 53, appliqué
+  après E1 ; une heure qui recule n'en est pas un), converti par interpolation bilinéaire sur les quatre coins de `toucher.coins`
   (deux ne suffisent pas : les coins mesurés ne forment pas un rectangle), borné à l'écran. Santé
   `absent` ou `ok`. **Ne voit pas** une dalle qui ne répond plus (T42) : elle n'émet rien, comme un écran
   que personne ne touche.
-- le gant et le manche : `absent` (pilotes série en L4d-1c c-2 et c-4 ; un manche absent est muet,
-  l'armement est refusé).
+- **`serie.py`** (L4d-1c c-2) : le lecteur de port série et le manche à faders. Chaque trame valide
+  (`R;seq;gauche;droite;00;crc8`, `trames.py`, CRC-8) rend (gauche, droite) en [-1, 1] :
+  par fader, la zone morte en BRUT autour du centre (l'unité où `calibrer.py faders` la mesure), puis
+  `(|brut − centre| − zone_morte) / (1000 − |centre| − zone_morte)` en millièmes, borné à 1 (le
+  centre et la zone morte vivent dans `telecommande.yaml`, pas dans le firmware). `lire()` **vide tout** ce que le noyau
+  tient à chaque tic, la trame la plus récente en dernier (sinon le retard s'accumule sans jamais être
+  « muet ») ; port muet = liste vide, jamais la dernière position répétée. Lecture à `timeout=0`,
+  **ouverture dans un fil à part** (un port USB malade retient `open` : le tic ne l'attend pas), une
+  fois par seconde au plus ; rien n'est jamais écrit, jamais à 1 200 bauds. Santé `absent` (pas de
+  chemin, port introuvable ou perdu), `erreur` (ouvert, aucune trame valide depuis 1 s), `ok`.
+  Débranché armé : « manche muet » désarme à 200 ms ; rebranché : `ok` sans redémarrage, rien ne
+  réarme seul. Firmware : `atelier/firmware/faders/` (posé par `poser.sh`).
+- le gant : `absent` (pilote série en L4d-1c c-4).
 
 **Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
@@ -193,8 +227,9 @@ et la liste EXACTE des gestes du gabarit qui restent (L4d).
 Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbook -i hosts deploy-pios.yml
 -e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
 télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
-manche et le gant y sont encore `absent` (c-2, c-4). Calibrer le toucher : `machines/telecommande/scripts/calibrer.py
-toucher` (`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
+manche (faders) depuis c-2, dès que `manche.port` et son calibrage sont dans `telecommande.yaml` ; le
+gant y est encore `absent` (c-4). Calibrer : `machines/telecommande/scripts/calibrer.py toucher|faders`
+(`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
 plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par

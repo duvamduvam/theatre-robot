@@ -42,11 +42,12 @@
 #        origine `telecommande`, en ≤ 5 s
 #   TC19 liaison perdue (L4d-1a, 8e cause) : armé, tiré en arrière, le processus twist_deadman GELÉ
 #        (SIGSTOP à son pid, lu par pgrep : UN SEUL exigé, sinon KO sans geler ; repère = cet instant) : 5 Twist nuls sur cmd_vel_remote
-#        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; l'endroit d'« Armer » touché
-#        pendant la coupure, manche RAMENÉ AU CENTRE (seuls le voile ou la liaison peuvent alors empêcher
-#        l'armement ; après l'anti-rebond, ≈ 3 s de gel) : l'écran est le VOILE, qui ne se touche
-#        pas — rien ne s'arme, témoin `manche` faux, aucun Twist (le refus `liaison_perdue` de la logique
-#        est gravé par les tests unitaires)
+#        en ≤ 1,5 s puis plus rien ; témoins `manche` et `liaison` faux ; « Armer » touché pendant la
+#        coupure, manche RAMENÉ AU CENTRE (seule la liaison peut alors empêcher l'armement ; après
+#        l'anti-rebond, ≈ 3 s de gel) : refus `liaison_perdue` dans l'état publié, rien ne s'arme,
+#        aucun Twist ; puis « Envoyer » touché pendant la même coupure PART (L4d-1c c-2, décision 63 :
+#        seule la conduite exige le battement ; plus de voile, décision 64) : la réplique suivante du
+#        fil reçue sur `audio` / `animation` ; retour à l'onglet Conduire, ≈ 5 s de gel en tout
 #   TC20 le lien revient (SIGCONT), manche toujours tiré : témoin `liaison` vrai en ≤ 1 s, AUCUN Twist non
 #        nul sur cmd_vel_remote pendant 3 s, cmd_vel nul à la fin ; puis manche au centre, « Armer »,
 #        pousser : Didier avance (le réarmement à la main marche), « Lâcher »
@@ -58,7 +59,8 @@
 # Didier dérive le temps du gel. Sur le robot, le deadman LOCAL de wheels_node coupe (protocole caméra
 # C4). L'épreuve ne juge pas la position pendant le gel ; le gel est TOUJOURS levé (finally).
 # Entre deux essais, l'épreuve attend la fin de l'anti-rebond (1 s après un STOP ou un désarmement,
-# logique.REBOND_MS) : armer et GO y sont refusés.
+# logique.REBOND_MS) : armer et GO y sont refusés ; et GO, 1 s après l'image où il est apparu
+# (décision 71 : TC16 attend depuis l'arrivée du verrou de TC13, rendu suivant compris).
 # rclpy seulement (jamais la CLI ros2, qui perd des messages sur ce PC). Ligne finale :
 # « === TELECOMMANDE : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux. Refus hors domaine 43.
 source /opt/ros/${ROS_DISTRO}/setup.sh
@@ -85,9 +87,14 @@ NS = os.environ["NS"]
 # Où toucher (écran 480 x 320 ; table des zones gravée par test_ecran.py).
 PIED, ONGLET_ORDRES = (418, 290), (100, 15)
 ENVOYER, COUPE, TUILE_REVIENS, TUILE_BUG = (400, 90), (400, 170), (84, 203), (396, 203)
-ONGLET_CONDUIRE, ARMER, LACHER = (188, 15), (165, 120), (400, 150)
+ONGLET_JEU, ONGLET_CONDUIRE, ARMER, LACHER = (30, 15), (188, 15), (165, 120), (400, 150)
+RENDU_S = 0.3                          # D45 (décision 69) : le doigt vise l'écran AFFICHÉ, rendu toutes les 200 ms
 ONGLET_REGLAGES, REGLAGE_VITESSE = (286, 15), (240, 93)
 PLAFOND = 0.25                         # m/s : machines/telecommande/telecommande.yaml (vitesse manuelle à 100 %)
+# Le modèle du manche, `manche.modele` de machines/telecommande/telecommande.yaml (gravé égal par
+# telecommande_core/test/test_reglages.py) : faders depuis L4d-1c c-2 (spec L4 décision 55). « Pousser »
+# = les deux faders ensemble, l'avance pure ; le centre = les deux au centre.
+MODELE = "faders"
 REBOND_S = 1.1                         # logique.REBOND_MS + une marge
 WEB = "http://127.0.0.1:%s" % os.environ.get("WEB_PORT", "8765")     # le pont de la sim (réseau host)
 TICKETS = "/home/ros2_ws/log/tickets"   # log/ est partagé par monde et robot (docker-compose.yml)
@@ -140,7 +147,15 @@ threading.Thread(target=lambda: [rclpy.spin_once(node, timeout_sec=0.05) for _ i
                  daemon=True).start()
 # Le manche d'essai : sa position part à 20 Hz tant que `tenu` est mis (comme le boîtier, 50 Hz) ; le
 # lâcher en silence = manche muet. `derniere_position` : l'horloge de son dernier envoi.
-manche = {"x": 0.0, "y": 0.0}
+manche = {"gauche": 0.0, "droite": 0.0} if MODELE == "faders" else {"x": 0.0, "y": 0.0}
+def pousser(v):
+    """Avance (v > 0) ou recul (v < 0) pur, en [-1, 1], selon le modèle."""
+    if MODELE == "faders":
+        manche.update(gauche=v, droite=v)
+    else:
+        manche.update(y=v)
+def centrer():
+    manche.update({k: 0.0 for k in manche})
 tenu = threading.Event()
 derniere_position = [0.0]
 def tenir():
@@ -186,11 +201,13 @@ def apres_le_zero(topic, t0):
     tz = premier_zero(topic, t0)
     return [] if tz is None else [(v, w) for t, v, w in twists_depuis(topic, tz)]
 dernier_arret = [0.0]                  # horloge du dernier STOP ou désarmement (l'anti-rebond)
+dernier_go = [0.0]                     # horloge où le pied a pu passer à GO (décision 71)
 def apres_rebond():
-    time.sleep(max(0.0, dernier_arret[0] + REBOND_S - time.monotonic()))
+    time.sleep(max(0.0, dernier_arret[0] + REBOND_S - time.monotonic(),
+                   dernier_go[0] + RENDU_S + REBOND_S - time.monotonic()))
 def armer():
     """Manche au centre, tenu ; après l'anti-rebond, toucher ARMER ; vrai si le témoin passe à vrai en ≤ 2 s."""
-    manche.update(x=0.0, y=0.0)
+    centrer()
     tenu.set()
     time.sleep(0.4)
     apres_rebond()
@@ -296,7 +313,7 @@ toucher(ONGLET_REGLAGES); time.sleep(0.4)
 toucher(REGLAGE_VITESSE); time.sleep(0.3); toucher(REGLAGE_VITESSE); time.sleep(0.3)      # 60 -> 80 -> 100 %
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
 bon_arme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 t0 = time.monotonic()
 time.sleep(0.3)
 with verrou:
@@ -328,7 +345,7 @@ verdict(bon, "TC9 lâcher : désarmé %s, après le 1er nul %s, cmd_vel nul apr�
 
 # TC10 — rendu bloqué 1,2 s, manche poussé : le robot s'arrête (deadman), la télécommande désarme
 bon_arme = armer()
-manche.update(y=-1.0)                                    # en arrière : Didier revient vers son départ
+pousser(-1.0)                                    # en arrière : Didier revient vers son départ
 time.sleep(1.0)
 t_fige = time.monotonic()                                # le repère : la demande, pas un Twist reçu
 pub_figer.publish(StringTime(msg=json.dumps({"ms": 1200}), time=0, anim=False))
@@ -351,7 +368,7 @@ dernier_arret[0] = time.monotonic()
 
 # TC11 — manche muet : l'épreuve s'en tait, poussé
 bon_arme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 time.sleep(1.0)
 tenu.clear()
 time.sleep(0.06)
@@ -373,10 +390,12 @@ levee = attendre(lambda: dernier("corps/etat").get("cause") != corps_etat.DAVID_
 verdict(levee and "go" in commandes(t0),
         "TC12 GO après la conduite : jeu/console %s, cause %s" % (commandes(t0), dernier("corps/etat").get("cause")))
 
-# TC13 — STOP au pied de l'écran
+# TC13 — STOP au pied de l'écran (une fois DESSINÉ : juste après GO, l'écran montre encore GO, D45)
+time.sleep(RENDU_S)
 t0 = toucher(PIED)
 dernier_arret[0] = t0
 posee = attendre(lambda: dernier("corps/etat").get("cause") == corps_etat.DAVID_STOP_CONSOLE, 3.0)
+dernier_go[0] = time.monotonic()                 # le verrou est là : le pied passe à GO au rendu suivant
 verdict(posee and commandes(t0) == ["stop"] and [v for _x, v, _d in depuis("animation", t0)][:1] == [False],
         "TC13 STOP : jeu/console %s, animation %s, cause %s"
         % (commandes(t0), [v for _x, v, _d in depuis("animation", t0)], dernier("corps/etat").get("cause")))
@@ -431,13 +450,15 @@ def liaison():
     return organes(dernier("telecommande/etat"))["liaison"]["valeur"]
 toucher(ONGLET_CONDUIRE); time.sleep(0.4)
 bon_arme = armer()
-manche.update(y=-1.0)
+pousser(-1.0)
 time.sleep(1.0)
 deadman = [int(p) for p in subprocess.run(["pgrep", "-f", "/twist_deadman( |$)"],
                                           capture_output=True, text=True).stdout.split()]
 gele = len(deadman) == 1
 t_gel = t_cont = None
-arme_sous_voile, desarme, temoins, twists_voile = None, False, None, None
+arme_coupe, desarme, temoins, twists_coupe, refus_coupe, envoi_coupe = None, False, None, None, None, None
+suivante = fil["repliques"][1] if len(fil["repliques"]) > 1 else {}   # TC6 a envoyé la 1re
+attendus_envoi = [c for c in ("audio", "animation") if c in suivante]
 try:
     if gele:
         t_gel = time.monotonic()
@@ -447,15 +468,21 @@ try:
         attendre(lambda: not liaison(), 2.0)
         temoins = {n: x["valeur"] for n, x in organes(dernier("telecommande/etat")).items()}
         # Manche AU CENTRE avant le toucher (relecture adverse C1) : sinon « manche pas au centre »
-        # suffirait à refuser, et l'épreuve ne prouverait rien du voile ni de la liaison.
-        manche.update(x=0.0, y=0.0)
+        # suffirait à refuser, et l'épreuve ne prouverait rien de la liaison.
+        centrer()
         time.sleep(0.3)
         apres_rebond()
         t_armer = toucher(ARMER)
         time.sleep(0.5)
-        arme_sous_voile = arme()
-        twists_voile = len(twists_depuis("cmd_vel_remote", t_armer))
-        manche.update(y=-1.0)                            # TC20 : le lien revient manche tiré
+        arme_coupe = arme()
+        twists_coupe = len(twists_depuis("cmd_vel_remote", t_armer))
+        refus_coupe = (dernier("telecommande/etat")["refus"] or {}).get("code")
+        # Décision 63 : Envoyer part pendant la coupure (avant c-2 : « pas parti », sous le voile).
+        toucher(ONGLET_JEU); time.sleep(RENDU_S + 0.1)
+        t_envoi = toucher(ENVOYER)
+        envoi_coupe = attendre(lambda: bool(attendus_envoi) and all(depuis(c, t_envoi) for c in attendus_envoi), 2.0)
+        toucher(ONGLET_CONDUIRE); time.sleep(RENDU_S + 0.1)
+        pousser(-1.0)                            # TC20 : le lien revient manche tiré
         time.sleep(0.3)
 finally:
     if gele:
@@ -467,11 +494,13 @@ forme = apres_le_zero("cmd_vel_remote", t_gel) if gele else []
 d_bat = (d_zero - avant_gel[-1]) if d_zero is not None and avant_gel else None
 bon = (bon_arme and gele and desarme and d_zero is not None and d_zero - t_gel <= 1.5
        and forme == [(0.0, 0.0)] * 5 and temoins == {"liaison": False, "manche": False, "ecran": True, "toucher": True, "gant": True}
-       and arme_sous_voile is False and twists_voile == 0)
+       and arme_coupe is False and twists_coupe == 0 and refus_coupe == "liaison_perdue" and envoi_coupe)
 verdict(bon, "TC19 liaison perdue : armé %s, deadman %s gelé %s ; 1er nul %s après le gel (≤ 1 500), %s après "
-        "le dernier battement reçu, puis %s ; témoins %s ; Armer touché sous le voile : armé %s, %s Twist ; gel tenu %s"
+        "le dernier battement reçu, puis %s ; témoins %s ; Armer touché pendant la coupure : armé %s, %s Twist, "
+        "refus %s ; Envoyer pendant la coupure : %s parti(s) %s ; gel tenu %s"
         % (bon_arme, deadman, gele, ms(d_zero and d_zero - t_gel), ms(d_bat), forme,
-           temoins, arme_sous_voile, twists_voile, ms(t_cont and t_gel and t_cont - t_gel)))
+           temoins, arme_coupe, twists_coupe, refus_coupe, attendus_envoi, envoi_coupe,
+           ms(t_cont and t_gel and t_cont - t_gel)))
 
 # TC20 — le lien revient, manche toujours tiré : rien ne repart seul ; réarmer à la main marche
 revenu = attendre(liaison, 1.0) if gele else False
@@ -482,7 +511,7 @@ d_robot = premier_zero("cmd_vel", t_cont) if t_cont else None
 robot_fin = twists_depuis("cmd_vel", time.monotonic() - 0.5)
 nul_fin = bool(robot_fin) and all(v == 0.0 and w == 0.0 for _t, v, w in robot_fin)
 rearme = armer()
-manche.update(y=1.0)
+pousser(1.0)
 t0 = time.monotonic()
 time.sleep(0.3)
 with verrou:
@@ -508,7 +537,7 @@ verdict(editeurs == [NS + "/telecommande"], "TC21 éditeurs de cmd_vel_remote : 
 
 # TC22 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
 bon_arme = armer()
-manche.update(y=-1.0)
+pousser(-1.0)
 time.sleep(1.0)
 lanceurs = [int(p) for p in subprocess.run(["pgrep", "-f", "ros2 launch telecommande_core"],
                                            capture_output=True, text=True).stdout.split()]

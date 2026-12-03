@@ -1,11 +1,15 @@
 """Logique PURE de la télécommande USB : trame montante, axes, règle du menu.
 
+Déménagé TEL QUEL de `atelier/firmware/remote_usb/remote_protocol.py` en L4d-1c c-2 (spec L4
+décision 54) : le pilote série du manche (`serie.py`) le lit, le script de pose du firmware des
+faders (`atelier/firmware/faders/poser.sh`) le copie sur le Pico sous ce nom. Une seule copie.
+
 Comme `firmware/pico_odometry/odom_protocol.py`, ce module est le SEUL endroit
 où vivent ces conventions, et il tourne à trois endroits sans être recopié :
 
   1. sur le **RP2040** (firmware `code.py`, lot T2) — il produit les trames ;
   2. dans le **décodeur hôte** (nœud ROS / logiciel du menu) — il les relit ;
-  3. dans les **tests unitaires** du dépôt (`robot/tests/unit/`) — sur l'hôte,
+  3. dans les **tests unitaires** du dépôt (`telecommande_core/test/test_trames.py`) — sur l'hôte,
      sans boîtier ni matériel.
 
 Tout ce qui peut être *faux* — le masque des boutons, la zone morte, les

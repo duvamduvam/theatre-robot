@@ -19,7 +19,7 @@ from theatre_contrats import objets  # noqa: E402
 
 REFERENCES = pathlib.Path(__file__).resolve().parent / "references"
 CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+          "manche": {"modele": "boitier", "lineaire_max": 0.25}}
 FILS = [
     {"nom": "eternel-short", "repliques": [{"label": nom, "audio": f"e/{i}.mp3", "duration": 3000} for i, nom in
                                            enumerate(["appel eternel", "demarrage eternel", "c'est quoi ce merdier",
@@ -38,7 +38,8 @@ T = 1500
 def telecommande(seance="en_cours", cause="aucune"):
     tc = logique.Telecommande(sim.fabrique(CONFIG), CONFIG, lambda *a: None, heure=lambda t_ms: "20:32")
     tc.catalogue(json.dumps({"playlists": FILS}), 0)
-    tc.battement(1000)                             # L4d-1a : la liaison (périmée à 2000 : « coupe » à 9000)
+    for t in (600, 800, 1000):                     # L4d-1a : la liaison (périmée à 2000 : « coupe » à 9000) ;
+        tc.battement(t)                            # trois battements : armer les exige (décision 62)
     tc.corps(json.dumps(dict(CORPS, cause=cause)), 1000)
     tc.seance(json.dumps({"seance": seance}), 1000)
     tc.objets(objets.encoder([objets.Objet(id=f"{n}-1", nom=n) for n in
@@ -48,7 +49,8 @@ def telecommande(seance="en_cours", cause="aucune"):
 
 
 def vues():
-    """{nom: vue} — T = 1500 ms, sauf « coupe » (liaison perdue : 9000 ms)."""
+    """{nom: vue} — T = 1500 ms, sauf « coupe » : l'écran Conduire, liaison perdue (9000 ms). Depuis
+    L4d-1c c-2 (décision 64), plus de voile : la coupure se lit au point rouge et à la 3e ligne."""
     out = {}
     tc = telecommande()
     out["jeu"] = tc.vue(T)
@@ -73,7 +75,9 @@ def vues():
     tc = telecommande(cause="david_stop_console")
     tc.action("onglet", "ecran", "ordres", T)
     out["stop"] = tc.vue(T)
-    out["coupe"] = telecommande().vue(9000)
+    tc = telecommande()
+    tc.action("onglet", "ecran", "conduire", 9000)
+    out["coupe"] = tc.vue(9000)
     return out
 
 

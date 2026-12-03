@@ -11,7 +11,7 @@ from telecommande_core.pilotes import sim
 from theatre_contrats import appareils, corps_etat, objets
 
 CONFIG = {"ecran": {"png": ""}, "rendu_ms": 200,
-          "manche": {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}}
+          "manche": {"modele": "boitier", "lineaire_max": 0.25}}
 FILS = [
     {"nom": "didier20_bis", "repliques": [
         {"label": "motivation long", "audio": "didier20/long.mp3", "animation": "move-speak", "duration": 5000},
@@ -83,24 +83,44 @@ def test_corps_etat_ne_fait_plus_la_liaison_ni_le_battement_le_jeu():
     assert tc._liaison(1500) == "ok" and tc._jeu(1500) == "absent"
 
 
-def test_liaison_absente_rien_ne_part_sauf_stop_et_coupe():
-    """T2 : jamais aucun battement = refus `liaison_absente` partout, sans voile ; STOP et Coupe partent."""
-    tc, sorties, _ = sans_liaison()
+# Décision 63 (L4d-1c c-2, D34) : seule la CONDUITE exige le battement ; chaque ligne du tableau de la
+# décision, liaison absente puis perdue. Avant c-2, tout était refusé « pas parti » (réécrit ici).
+ENVOIS_SANS_LIAISON = ["audio", "animation", "jeu/console", "ticket", "designate", "designate", "jeu/console",
+                       "robot_lights", "audio", "animation"]
+
+
+def _tout_ce_qui_part(tc, t_ms):
+    """Envoyer, GO, BUG, C'EST MOI, REGARD LIBRE, un ordre, la luminosité, une réplique touchée."""
+    assert tc.action("envoyer", "ecran", None, t_ms) == ""
+    assert tc.action("go", "ecran", None, t_ms) == ""
+    assert tc.action("bug", "gant", None, t_ms) == ""
+    assert tc.action("c_est_moi", "gant", None, t_ms) == ""
+    assert tc.action("regard_libre", "gant", None, t_ms) == ""
+    tc.onglet = "ordres"
+    assert tc.action("choisir", "ecran", 1, t_ms) == ""                  # « Joue avec lui »
+    tc.onglet = "reglages"
+    assert tc.action("choisir", "ecran", 2, t_ms) == ""                  # la luminosité
+    tc.onglet = "jeu"
+    assert tc.action("choisir", "ecran", 0, t_ms) == ""                  # une réplique du fil touchée
+
+
+def test_liaison_absente_tout_part_sauf_armer():
+    """T2 + décision 63 : jamais aucun battement ; tout part (et se perd sans dommage si le robot
+    n'écoute pas), sauf armer ; le point de l'en-tête et l'écran Conduire le disent."""
+    tc, sorties, pilotes = sans_liaison()
     vue = tc.vue(1500)
     assert vue["ecran"] == "jeu" and vue["lien_ok"] is False
-    assert vue["pied"] == {"classe": "liaison", "etat": "Liaison", "texte": "aucun retour du robot",
-                           "bouton": "stop"}
-    assert tc.action("envoyer", "ecran", None, 1500) == "refusé : aucun retour du robot"
-    assert tc._refus["code"] == "liaison_absente"
-    assert tc.action("go", "ecran", None, 1500) == "refusé : aucun retour du robot"
-    assert tc.action("bug", "gant", None, 1500) == "refusé : aucun retour du robot"
-    assert tc.action("c_est_moi", "gant", None, 1500) == "refusé : aucun retour du robot"
-    assert tc.action("regard_libre", "gant", None, 1500) == "refusé : aucun retour du robot"
-    tc.onglet = "ordres"
-    assert tc.action("choisir", "ecran", 1, 1500) == "refusé : aucun retour du robot"
-    tc.onglet = "reglages"
-    assert tc.action("choisir", "ecran", 2, 1500) == "refusé : aucun retour du robot"
-    assert sorties == []
+    assert vue["pied"] == {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}   # le jeu répond
+    _tout_ce_qui_part(tc, 1500)
+    assert [t for t, _, _ in sorties] == ENVOIS_SANS_LIAISON
+    sorties.clear()
+    tc.action("onglet", "ecran", "conduire", 1500)
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(1500)
+    assert tc.vue(1500)["corps"]["textes"][2] == "aucun signal des roues : pas de conduite"
+    assert tc.action("armer", "ecran", None, 1500) == "refusé : aucun retour du robot"
+    assert tc._refus["code"] == "liaison_absente" and not tc._arme
+    assert [t for t, _, _ in sorties] == []
     tc.action("coupe", "ecran", None, 1500)
     tc.action("stop", "ecran", None, 1500)
     assert [t for t, _, _ in sorties] == ["audio", "animation", "animation", "jeu/console"]
@@ -139,27 +159,31 @@ def test_jeu_perdu_refuse_ordres_et_go_pas_le_fil():
     assert [t for t, _, _ in sorties] == ["audio", "animation", "ticket"]
 
 
-def test_liaison_perdue_voile_et_rien_ne_part():
-    tc, sorties, _ = faire()
+def test_liaison_perdue_plus_de_voile_tout_part_sauf_armer():
+    """Décisions 63 et 64 : le battement s'est tu, le jeu répond ; aucun voile, l'écran reste le sien ;
+    tout part sauf armer, refusé `liaison_perdue` ; l'écran Conduire et le point le disent."""
+    tc, sorties, pilotes = faire()
     tc.corps(corps(), 2500)                         # le jeu répond encore ; le battement s'est tu
     vue = tc.vue(2500)
-    assert vue["ecran"] == "voile" and vue["lien_ok"] is False
-    assert vue["corps"]["titre"] == "Liaison perdue"
-    assert vue["pied"] == {"classe": "liaison", "etat": "Liaison", "texte": "perdue · rien ne part",
-                           "bouton": "stop"}
-    assert tc.action("envoyer", "ecran", None, 2500) == "pas parti : liaison perdue"
-    assert tc.action("go", "ecran", None, 2500) == "refusé : liaison perdue"
-    assert tc.action("choisir", "ecran", 1, 2500) == "pas parti : liaison perdue"   # un item du fil = envoyer
-    tc.onglet = "ordres"
-    assert tc.action("choisir", "ecran", 1, 2500) == "refusé : liaison perdue"
-    assert sorties == []
+    assert vue["ecran"] == "jeu" and vue["lien_ok"] is False
+    assert vue["pied"] == {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
+    _tout_ce_qui_part(tc, 2500)
+    assert [t for t, _, _ in sorties] == ENVOIS_SANS_LIAISON
+    sorties.clear()
+    tc.action("onglet", "ecran", "conduire", 2500)
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(2500)
+    assert tc.vue(2500)["ecran"] == "armer"
+    assert tc.vue(2500)["corps"]["textes"][2] == "liaison perdue : pas de conduite"
+    assert tc.action("armer", "ecran", None, 2500) == "refusé : liaison perdue"
+    assert tc._refus["code"] == "liaison_perdue" and not tc._arme and sorties == []
     tc.action("stop", "ecran", None, 2500)          # STOP reste toujours possible
     assert len(sorties) == 2
 
 
 def test_la_liaison_revient_avec_le_battement():
     tc, _, _ = faire()
-    assert tc.vue(2500)["ecran"] == "voile"
+    assert tc.vue(2500)["lien_ok"] is False
     tc.battement(2600)
     assert tc.vue(2700)["ecran"] == "jeu" and tc.vue(2700)["lien_ok"] is True
 
@@ -358,12 +382,28 @@ def test_va_la_cibles_depuis_scene_objets():
     assert tc.vue(1500)["corps"]["tuiles"][0] == {"label": "Va là", "sous": "banc, grue, flaque", "grise": False}
     assert tc.action("choisir", "ecran", 0, 1500) == "" and tc.sous == "cibles"
     assert tc.vue(1500)["ecran"] == "cibles"
-    assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Va là : banc", "val": ""},
-                                               {"label": "Va là : grue", "val": ""},
-                                               {"label": "Va là : flaque", "val": ""}]
+    assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Va là : banc", "val": "", "id": "banc-1", "nom": "banc"},
+                                               {"label": "Va là : grue", "val": "", "id": "grue-1", "nom": "grue"},
+                                               {"label": "Va là : flaque", "val": "", "id": "flaque-1", "nom": "flaque"}]
     assert tc.action("choisir", "ecran", 1, 1500) == "" and tc.sous is None
     assert sorties == [("jeu/console", {"cmd": "va_la", "cible": "grue-1"}, 0)]
     assert tc.vue(1600)["flash"] == "Va là : grue"
+
+
+def test_d45_la_cible_touchee_est_celle_de_la_liste_affichee():
+    """Relecture adverse de c-2 : liste affichée « banc, grue, flaque » (rendu à 1200) ; `scene/objets`
+    réordonné à 1250 ; le doigt sur la 1re ligne à 1300 vise « banc », pas « flaque »."""
+    tc, sorties, pilotes = faire()
+    tc.objets(tableau("banc", "grue", "flaque"), 1100)
+    tc.action("onglet", "ecran", "ordres", 1100)
+    tc.action("choisir", "ecran", 0, 1100)                     # la tuile « Va là » : l'écran Cibles
+    tc.tic(1200)
+    assert tc._affichee["ecran"] == "cibles"
+    tc.objets(tableau("flaque", "banc", "grue"), 1250)
+    pilotes.toucher.injecter(240, 70)                          # la 1re ligne de la liste
+    tc.tic(1300)
+    assert sorties == [("jeu/console", {"cmd": "va_la", "cible": "banc-1"}, 0)]
+    assert tc.vue(1300)["flash"] == "Va là : banc"
 
 
 def test_cibles_cinq_au_plus_et_perimees_a_trois_secondes():
@@ -409,7 +449,7 @@ def test_le_refus_est_remis_a_none_par_la_premiere_action_acceptee():
 def test_priorite_des_refus():
     tc, _, _ = faire(corps_cause="david_stop_console", seance="attente")
     assert tc._refus_ordre(1500) == ("seance_non_lancee", "refusé : séance pas lancée")   # avant le STOP
-    assert tc._refus_ordre(9000) == ("liaison_perdue", "refusé : liaison perdue")          # avant tout
+    assert tc._refus_ordre(9000) == ("jeu_perdu", "refusé : le jeu ne répond plus")     # la liaison n'y est plus (63)
 
 
 # ---------------------------------------------------------------- hors L4a, réglages, gant
@@ -426,13 +466,14 @@ def test_bug_publie_un_ticket_depuis_le_gant_et_la_tuile():
                                      "prochaine réplique 3", 0)
 
 
-def test_bug_sans_jeu_part_et_liaison_perdue_ne_part_pas():
+def test_bug_part_sans_jeu_et_sans_liaison():
+    """Décision 63 : BUG part toujours (avant c-2, liaison perdue = « pas parti »)."""
     tc, sorties, _ = sans_jeu()
     assert tc.action("bug", "gant", None, 1500) == ""
     assert [t for t, _, _ in sorties] == ["ticket"]
     tc, sorties, _ = faire()
-    assert tc.action("bug", "gant", None, 4001) == "pas parti : liaison perdue"
-    assert sorties == [] and tc._refus["code"] == "liaison_perdue"
+    assert tc.action("bug", "gant", None, 4001) == ""
+    assert [t for t, _, _ in sorties] == ["ticket"] and tc._refus is None
 
 
 def test_stop_impro_sans_effet_et_action_inconnue():
@@ -445,15 +486,14 @@ def test_stop_impro_sans_effet_et_action_inconnue():
 
 def test_c_est_moi_et_regard_libre_publient_designate():
     """Touches du gant (décidé le 29/11) : `designate` « on » puis « off », sans autre message ; elles
-    ne se disent que sur le fil de l'écran (bandeau), jamais refusées sans liaison (rien ne part)."""
+    ne se disent que sur le fil de l'écran (bandeau) ; elles partent sans liaison (décision 63)."""
     tc, sorties, _ = faire()
     assert tc.action("c_est_moi", "gant", None, 1500) == "" and sorties == [("designate", "on", 0)]
     assert tc.vue(1500)["flash"] == "c'est moi"
     assert tc.action("regard_libre", "gant", None, 1600) == "" and sorties[1:] == [("designate", "off", 0)]
     assert tc.vue(1600)["flash"] == "regard libre"
     sorties.clear()
-    assert tc.action("c_est_moi", "gant", None, 9000) == "pas parti : liaison perdue" and sorties == []
-    assert tc._refus["code"] == "liaison_perdue"
+    assert tc.action("c_est_moi", "gant", None, 9000) == "" and sorties == [("designate", "on", 0)]
     tc2, sorties2, _ = sans_jeu()                      # pas de jeu : le suivi reste joignable
     assert tc2.action("c_est_moi", "gant", None, 1500) == "" and sorties2 == [("designate", "on", 0)]
 
@@ -474,15 +514,17 @@ def test_onglets_et_reglages():
     assert tc.vue(1500)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "80 %"}
 
 
-def test_luminosite_refusee_l_ecran_reste_sur_le_tiret():
-    """T14 (décision 43) : le robot ne publie pas sa luminosité ; rien n'est parti, l'écran montre « — »."""
+def test_luminosite_jamais_envoyee_l_ecran_reste_sur_le_tiret():
+    """T14 (décision 43) : le robot ne publie pas sa luminosité ; tant que rien n'est parti, « — » ;
+    envoyée, même sans liaison (décision 63), l'écran dit ce qui est parti."""
     tc, sorties, _ = faire()
     tc.action("onglet", "ecran", "reglages", 1500)
-    assert tc.action("choisir", "ecran", 2, 4001) == "pas parti : liaison perdue" and sorties == []
-    assert tc.vue(1500)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "—"}
+    assert tc.vue(1500)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "—"} and sorties == []
+    assert tc.action("choisir", "ecran", 2, 4001) == ""
+    assert tc.vue(4001)["corps"]["lignes"][2] == {"label": "Luminosité du visage", "val": "80 %"}
 
 
-def test_la_luminosite_part_sur_robot_lights_et_rien_liaison_perdue():
+def test_la_luminosite_part_sur_robot_lights_meme_liaison_perdue():
     """T8 (L4c) : le contrat existant `robot_lights` {"brightness"} ; 100 % = 0,3 (ancienne réglette)."""
     tc, sorties, _ = faire()
     tc.action("onglet", "ecran", "reglages", 1500)
@@ -491,10 +533,10 @@ def test_la_luminosite_part_sur_robot_lights_et_rien_liaison_perdue():
     assert sorties == [("robot_lights", {"brightness": 0.24}, 0), ("robot_lights", {"brightness": 0.3}, 0),
                        ("robot_lights", {"brightness": 0.06}, 0), ("robot_lights", {"brightness": 0.12}, 0),
                        ("robot_lights", {"brightness": 0.18}, 0)]
-    assert tc.action("choisir", "ecran", 2, 4001) == "pas parti : liaison perdue"
-    assert tc.lumiere == 60 and len(sorties) == 5
+    assert tc.action("choisir", "ecran", 2, 4001) == ""                # décision 63 : part
+    assert tc.lumiere == 80 and sorties[-1] == ("robot_lights", {"brightness": 0.24}, 0)
     tc.action("choisir", "ecran", 1, 4001)                  # la vitesse est locale : aucun envoi
-    assert len(sorties) == 5
+    assert len(sorties) == 6
 
 
 def test_changer_de_fil_par_les_reglages():
@@ -555,10 +597,11 @@ def test_rien_ne_part_si_le_rendu_leve():
 
 def test_un_toucher_est_traduit_par_la_table_des_zones():
     tc, sorties, pilotes = faire()
+    tc.tic(0)                                  # le premier rendu : le doigt vise ce qui est affiché (D45)
     pilotes.toucher.injecter(400, 80)          # le bouton Envoyer
     pilotes.toucher.injecter(400, 170)         # Coupe
     pilotes.toucher.injecter(300, 300)         # le pied : STOP (rien de ce côté-là, GO est à droite)
-    tc.tic(0)
+    tc.tic(10)
     assert [(t, v) for t, v, _ in sorties if t != "jeu/console"] == [
         ("audio", "didier20/long.mp3"), ("animation", "move-speak"), ("audio", "stop"), ("animation", False)]
     pilotes.toucher.injecter(440, 290)         # le bouton STOP du pied
@@ -634,3 +677,240 @@ def test_seance_illisible_efface_la_seance():
         tc.seance(json.dumps({"seance": "en_cours"}), 1000)
         tc.seance(brut, 1100)
         assert tc._seance is None
+
+
+# ---------------------------------------------------------------- D45 : le doigt vise la vue AFFICHÉE (décision 69)
+PIED = (418, 290)                       # le bouton du pied : STOP ou GO selon l'état du jeu
+
+
+def _consoles(sorties):
+    return [v["cmd"] for t, v, _ in sorties if t == "jeu/console" and isinstance(v, dict) and "cmd" in v]
+
+
+def test_d45_un_verrou_arrive_le_stop_vise_50_ms_apres_part_en_stop():
+    """Le scénario de la revue 5 : rendu à 1000 (« Go · en route », bouton STOP rouge) ; à 1100, un
+    verrou venu d'ailleurs (mot d'arrêt) change le bouton en GO dans la logique, pas encore à l'écran ;
+    le doigt qui visait STOP touche à 1150 : c'est STOP qui part, jamais GO."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    assert tc._affichee["pied"]["bouton"] == "stop"
+    tc.corps(corps("david_stop_voix"), 1100)
+    assert tc.vue(1150)["pied"]["bouton"] == "go"               # ce que la logique dirait maintenant
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(1150)
+    assert _consoles(sorties) == ["stop"]
+    tc.tic(1200)                                                # le rendu suivant montre GO…
+    assert tc._affichee["pied"]["bouton"] == "go"
+
+
+def test_d45_ecran_en_erreur_seul_le_pied_agit_et_c_est_stop():
+    """Écran en `erreur`, toucher `ok`, séance en attente (le pied AFFICHÉ dit GO) : un contact au pied
+    envoie STOP, jamais GO (avant c-2 : `rehearsal/cmd` start puis go ; décision 69 : rien ; décision 72 :
+    STOP) ; les autres contacts ne font rien."""
+    tc, sorties, pilotes = faire(seance="attente")
+    tc.tic(1000)
+    assert tc._affichee["pied"]["bouton"] == "go"
+    pilotes.ecran.sante = lambda: "erreur"
+    for xy in ((300, 140), (100, 15), (400, 80)):              # GO de l'écran Prêt, onglet, Envoyer
+        pilotes.toucher.injecter(*xy)
+    tc.tic(1050)
+    assert sorties == [] and tc.onglet == "jeu"
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(1100)
+    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+
+
+@pytest.mark.parametrize("xy", [(0, 262), (479, 319), (10, 300)])
+def test_d45_ecran_en_erreur_toute_la_bande_du_pied_envoie_stop(xy):
+    """Décision 72 : la bande du pied (y 262 à 319), toute sa largeur, pas seulement le bouton."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(*xy)
+    tc.tic(1050)
+    assert _consoles(sorties) == ["stop"]
+
+
+def test_d45_ecran_en_erreur_juste_au_dessus_du_pied_rien():
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(418, 261)
+    tc.tic(1050)
+    assert sorties == []
+
+
+def test_d45_avant_le_premier_rendu_seul_le_pied_agit_et_c_est_stop():
+    tc, sorties, pilotes = faire()
+    pilotes.toucher.injecter(400, 80)                           # Envoyer : rien n'est encore montré
+    tc.tic(0)                                                   # le toucher est lu AVANT le premier rendu
+    assert sorties == []
+    tc2, sorties2, pilotes2 = faire()
+    pilotes2.toucher.injecter(*PIED)
+    tc2.tic(0)
+    assert sorties2 == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+
+
+# ---------------------------------------------------------------- D45 : GO refusé 1 s après son apparition (décision 71)
+def test_d45_go_apparu_au_pied_refuse_a_50_ms_accepte_a_1000():
+    """Verrou vocal à 1100 ; le rendu de 1200 montre GO au pied pour la première fois. Le doigt qui
+    visait STOP touche à 1250 : GO trop tôt, rien ne part ; à 2199 encore refusé ; à 2200 GO part.
+    Les rendus de 1400 à 2000 montrent GO encore : ils ne repoussent pas l'échéance."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    tc.corps(corps("david_stop_voix"), 1100)
+    tc.tic(1200)
+    assert tc._affichee["pied"]["bouton"] == "go"
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(1250)
+    assert sorties == [] and tc.vue(1250)["flash"] == "refusé : GO trop tôt, retouche dans 1 s"
+    for t in range(1300, 2200, 50):
+        tc.tic(t)
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2199)
+    assert sorties == []
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2200)
+    assert _consoles(sorties) == ["go"]
+
+
+def test_d45_tuile_lance_la_seance_apparue_refusee_1_s():
+    """La tuile « lance la séance » (écran Prêt) envoie le même `jeu/console` go : même règle. Premier
+    rendu à 1000 (tuile et pied GO apparaissent) : refusée à 1050 et 1999, acceptée à 2000."""
+    tc, sorties, pilotes = faire(seance="attente")
+    tc.tic(1000)
+    assert tc._affichee["ecran"] == "pret"
+    for t in (1050, 1999):
+        pilotes.toucher.injecter(300, 140)
+        tc.tic(t)
+    assert sorties == []
+    pilotes.toucher.injecter(300, 140)
+    tc.tic(2000)
+    assert sorties == [("rehearsal/cmd", "start", 0), ("jeu/console", {"cmd": "go"}, 0)]
+
+
+def test_d45_go_du_gant_n_attend_pas_l_apparition():
+    """Le gant ne vise rien à l'écran : la décision 71 ne le retient pas."""
+    tc, sorties, _ = faire(seance="attente")
+    tc.tic(1000)
+    assert tc.action("go", "gant", None, 1050) == ""
+    assert ("jeu/console", {"cmd": "go"}, 0) in sorties
+
+
+def test_d45_go_reapparu_quand_l_ecran_revient():
+    """Écran en erreur pendant que GO apparaît : son apparition date du premier rendu où l'écran est
+    `ok` (1400), pas de 1200 où rien n'était montré."""
+    tc, sorties, pilotes = faire()
+    tc.tic(1000)
+    tc.corps(corps("david_stop_voix"), 1100)
+    pilotes.ecran.sante = lambda: "erreur"
+    tc.tic(1200)
+    pilotes.ecran.sante = lambda: "ok"
+    tc.tic(1400)
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2300)
+    assert sorties == []
+    pilotes.toucher.injecter(*PIED)
+    tc.tic(2400)
+    assert _consoles(sorties) == ["go"]
+
+
+# ---------------------------------------------------------------- D37 : le pied juge comme la page scène (décision 65)
+def _paire(corps_age_s, seance_val, cause):
+    from didier_web import paire_jeu
+    topics = {}
+    if corps_age_s is not None:
+        topics["corps/etat"] = {"msg": json.loads(corps(cause)), "age_s": corps_age_s}
+    if seance_val is not None:
+        topics["rehearsal/state"] = {"msg": {"seance": seance_val}, "age_s": 0.0}
+    return paire_jeu.etat(topics)["allume"]
+
+
+def _pied_allume(corps_age_s, seance_val, cause):
+    """Le pied de la télécommande, désarmé, SANS battement (il ne le lit plus) : ce qu'il allume."""
+    tc, _, _ = faire(corps_cause=None, seance=None, battement=False)
+    if corps_age_s is not None:
+        tc.corps(corps(cause), 20000 - int(corps_age_s * 1000))
+    if seance_val is not None:
+        tc.seance(json.dumps({"seance": seance_val}), 0)
+    return {"go": "go", "stop": "stop"}.get(tc.vue(20000)["pied"]["classe"])
+
+
+CAS_PIED = [  # (âge de corps/etat en s ou None = jamais reçu, séance, cause) -> ce qui est allumé
+    ((None, "en_cours", "aucune"), None),                   # aucun retour du robot
+    ((10.0, "en_cours", "aucune"), None),                   # corps/etat périmé : même chose
+    ((10.0, "en_cours", "david_stop_voix"), None),          # un verrou périmé ne s'allume pas
+    ((1.0, None, "aucune"), None),                          # séance inconnue : pas lancée
+    ((1.0, "attente", "aucune"), None),
+    ((1.0, "terminee", "aucune"), None),
+    ((1.0, "en_cours", "david_stop_voix"), "stop"),
+    ((1.0, "en_cours", "david_stop_console"), "stop"),
+    ((1.0, "en_cours", "aucune"), "go"),                    # sans battement : le jeu répond, GO
+]
+
+
+@pytest.mark.parametrize("cas, allume", CAS_PIED)
+def test_le_pied_et_la_page_scene_allument_la_meme_chose(cas, allume):
+    assert _paire(*cas) == allume
+    assert _pied_allume(*cas) == allume
+
+
+# ---------------------------------------------------------------- T46 : le journal de l'essai E2
+def _journal():
+    lignes = []
+    tc, sorties, pilotes = faire()
+    tc.journal = lignes.append
+    return tc, sorties, pilotes, lignes
+
+
+def test_t46_chaque_contact_est_journalise_pixel_zone_ecran_resultat():
+    tc, _, pilotes, lignes = _journal()
+    tc.tic(0)
+    pilotes.toucher.injecter(400, 80)          # Envoyer
+    pilotes.toucher.injecter(188, 15)          # l'onglet Conduire
+    pilotes.toucher.injecter(470, 20)          # le point de liaison : hors zone
+    tc.tic(10)
+    pilotes.toucher.injecter(165, 120)         # Armer, sur l'écran AFFICHÉ (encore Jeu) : la liste du fil
+    tc.tic(20)
+    assert lignes == [
+        "contact (400, 80) -> envoyer None (écran jeu, onglet jeu) : accepté",
+        "contact (188, 15) -> onglet conduire (écran jeu, onglet jeu) : accepté",
+        "contact (470, 20) -> hors zone (écran jeu, onglet jeu)",
+        "contact (165, 120) -> envoyer None (écran jeu, onglet jeu) : accepté"]
+
+
+def test_t46_un_contact_ignore_est_journalise():
+    tc, _, pilotes, lignes = _journal()
+    pilotes.toucher.injecter(400, 80)
+    tc.tic(0)
+    pilotes.ecran.sante = lambda: "erreur"
+    pilotes.toucher.injecter(400, 80)
+    tc.tic(10)
+    pilotes.toucher.injecter(418, 290)
+    tc.tic(20)
+    assert lignes == ["contact (400, 80) ignoré : écran ok, aucun rendu",
+                      "contact (400, 80) ignoré : écran erreur, rien de montré",
+                      "contact (418, 290) -> stop au pied, écran erreur (rien de montré) : accepté"]
+
+
+def test_t46_le_refus_d_un_contact_est_journalise():
+    tc, _, pilotes, lignes = _journal()
+    tc.action("onglet", "ecran", "conduire", 0)
+    tc.tic(0)
+    pilotes.toucher.injecter(165, 120)         # Armer : un seul battement (faire), refusé
+    tc.tic(10)
+    assert lignes == ["contact (165, 120) -> armer None (écran armer, onglet conduire) : "
+                      "refusé : liaison trop faible pour armer"]
+
+
+def test_t46_les_trames_du_manche_quand_elles_changent_ou_arme():
+    """Toutes les positions d'un tic sur une ligne ; rien quand la position ne bouge pas, désarmé."""
+    tc, _, pilotes, lignes = _journal()
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(0)
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(50)                                 # même position, désarmé : rien
+    pilotes.manche.injecter(0.25, -0.5)
+    pilotes.manche.injecter(0.5, -1.0)
+    tc.tic(100)
+    assert lignes == ["manche (+0.000, +0.000)", "manche (+0.250, -0.500) (+0.500, -1.000)"]

@@ -43,6 +43,12 @@ LUS = (CORPS_ETAT, REHEARSAL_STATE, SCENE_OBJETS, CATALOGUE, JEU_INTENTION)
 # La liaison (L4d-1a, spec L4 décisions 26 et 27) : le signal de vie de la chaîne roues, un
 # std_msgs/Empty à 5 Hz publié par twist_deadman, best effort profondeur 1 des deux côtés.
 ROUES_BATTEMENT = topics.ROUES_BATTEMENT
+# La voie du robot, en m (L4d-1c c-2, D46, spec L4 décision 68) : celle avec laquelle wheels.py
+# (didier_core/actions/wheels.py, `Wheels.WHEEL_SEPARATION`) démêle le Twist en deux roues. La SOURCE
+# est wheels.py ; elle est recopiée ici parce que l'image de la télécommande n'embarque pas didier_core,
+# et didier_core/test/unit/test_faders_au_pwm.py rougit si les deux divergent. La rotation maximale du
+# manche en est DÉRIVÉE (logique.py) : avec elle, un fader au centre laisse sa roue à 0.
+VOIE_M = 0.58
 
 STRING_TIME = "theatre_interfaces/msg/StringTime"
 TWIST = "geometry_msgs/msg/Twist"

@@ -3,10 +3,13 @@ pilote `ads7846` du noyau (axes redressés par l'overlay de machine.yml), en evd
 `toucher.peripherique`. `lire()` vide les évènements en attente et rend UN (x, y) en pixels 480 × 320
 par contact, à l'appui (décision 37) : rien au relâchement, rien pendant que le doigt glisse.
 
-Deux fonctions PURES, testées sans evdev : `contacts` (BTN_TOUCH à 1, position prise au SYN_REPORT
-qui suit — la lecture de l'essai d'écran du 02/12 : 33 ms en moyenne de l'évènement à l'image ; un
-appui qui suit un relâchement de moins de REBOND_S est ignoré, le repli de la décision 53 appliqué
-après E1 : 51 contacts pour 50 appuis le 02/12) et
+Deux fonctions PURES, testées sans evdev : `contacts` (BTN_TOUCH à 1, puis la position de chaque
+SYN_REPORT : dès que les ECHANTILLONS derniers sont proches les uns des autres (PROCHE_BRUTS par axe),
+leur MÉDIANE fait le contact — D47, décision 70 : une dalle résistive donne mal le premier échantillon,
+E1 a mesuré (1991, 676) pour une croix en (3715, 638), soit un autre onglet ; ≈ 30 ms de plus avant
+d'agir. Un appui relâché avant d'être stable ne rend rien. Un appui qui suit un relâchement de moins de
+REBOND_S est ignoré, le repli de la décision 53 appliqué après E1 : 51 contacts pour 50 appuis le
+02/12 ; une heure noyau qui RECULE (l'heure système, réglée par NTP) ne fait pas un rebond) et
 `brut_vers_pixel` (bilinéaire sur les quatre coins de `toucher.coins` : deux coins ne suffisent pas,
 les quatre mesurés ne forment pas un rectangle, §13.0 fait 14).
 
@@ -28,19 +31,35 @@ EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
 SYN_REPORT, ABS_X, ABS_Y, BTN_TOUCH = 0, 0, 1, 330
 # Les croix du calibrage, à 20 px des bords, dans l'ordre de reglages.COINS.
 CROIX = dict(zip(COINS, ((20, 20), (LARGEUR - 20, 20), (LARGEUR - 20, HAUTEUR - 20), (20, HAUTEUR - 20))))
-# (dernier ABS_X, dernier ABS_Y, appui en attente de son SYN_REPORT, heure noyau du dernier relâchement)
-DEPART = (None, None, False, None)
+# (dernier ABS_X, dernier ABS_Y, appui en attente de sa position stable, heure noyau du dernier
+# relâchement, les derniers échantillons de cet appui)
+DEPART = (None, None, False, None, ())
 REBOND_S = 0.060                # décision 53 : la dalle résistive rebondit, un appui en donnait deux
+ECHANTILLONS = 3                # décision 70 : trois échantillons consécutifs proches, leur médiane
+# Proches = à 100 bruts au plus les uns des autres sur chaque axe, soit ≈ 13 px en x et ≈ 10 px en y
+# (coins de E1 : 3 323 bruts pour 440 px, 2 894 pour 280) : moins que le plus petit onglet (60 × 34 px)
+# et loin des 1 700 bruts du contact aberrant de E1 ; le doigt posé, lui, bouge de quelques bruts.
+PROCHE_BRUTS = 100
 ITERATIONS = 8                  # Newton sur un quadrilatère presque rectangle : 3 suffisent, 8 sans compter
 ESSAI_S = 1.0
 
 
+def _mediane(serie):
+    """La médiane de chaque axe, si les échantillons sont proches ; sinon None."""
+    xs, ys = sorted(e[0] for e in serie), sorted(e[1] for e in serie)
+    if xs[-1] - xs[0] > PROCHE_BRUTS or ys[-1] - ys[0] > PROCHE_BRUTS:
+        return None
+    return xs[len(xs) // 2], ys[len(ys) // 2]
+
+
 def contacts(evenements, etat=DEPART):
-    """(type, code, valeur, heure noyau en s) -> ([(x, y) bruts], état suivant). La position est la
-    DERNIÈRE lue : le noyau n'émet un ABS que si sa valeur change. Un BTN_TOUCH 1 sans position connue
-    attend la sienne ; un BTN_TOUCH 0 ne rend rien mais date le relâchement : un BTN_TOUCH 1 moins de
-    REBOND_S après lui est un rebond, ignoré."""
-    x, y, appui, relache = etat
+    """(type, code, valeur, heure noyau en s) -> ([(x, y) bruts], état suivant). La position d'un
+    échantillon est la DERNIÈRE lue : le noyau n'émet un ABS que si sa valeur change. Chaque SYN_REPORT
+    d'un appui en attente est un échantillon ; les ECHANTILLONS derniers, proches, donnent le contact
+    (leur médiane), une fois. Un BTN_TOUCH 1 sans position connue attend la sienne ; un BTN_TOUCH 0 ne
+    rend rien, abandonne un appui pas encore stable et date le relâchement : un BTN_TOUCH 1 moins de
+    REBOND_S après lui est un rebond, ignoré (une heure qui recule n'en est pas un)."""
+    x, y, appui, relache, serie = etat
     bruts = []
     for type_, code, valeur, t_s in evenements:
         if type_ == EV_ABS and code == ABS_X:
@@ -48,13 +67,16 @@ def contacts(evenements, etat=DEPART):
         elif type_ == EV_ABS and code == ABS_Y:
             y = valeur
         elif type_ == EV_KEY and code == BTN_TOUCH and valeur == 0:
-            relache = t_s
+            relache, appui, serie = t_s, False, ()
         elif type_ == EV_KEY and code == BTN_TOUCH and valeur == 1:
-            appui = relache is None or t_s - relache >= REBOND_S
+            appui, serie = relache is None or not 0 <= t_s - relache < REBOND_S, ()
         elif type_ == EV_SYN and code == SYN_REPORT and appui and x is not None and y is not None:
-            appui = False
-            bruts.append((x, y))
-    return bruts, (x, y, appui, relache)
+            serie = (serie + ((x, y),))[-ECHANTILLONS:]
+            stable = _mediane(serie) if len(serie) == ECHANTILLONS else None
+            if stable is not None:
+                appui, serie = False, ()
+                bruts.append(stable)
+    return bruts, (x, y, appui, relache, serie)
 
 
 def brut_vers_pixel(x, y, coins):

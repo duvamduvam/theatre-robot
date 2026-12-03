@@ -103,14 +103,17 @@ def test_le_pied_manuel_est_ambre():
     assert image.getpixel((5, 316)) == (251, 139, 36) and image.getpixel((476, 316)) == (216, 31, 38)
 
 
-def test_zones_pret_et_voile_gravees():
+def test_zones_pret_et_coupe_gravees():
+    """« coupe » : l'écran Conduire pendant une coupure (décision 64 : plus de voile, l'écran reste
+    touchable ; « Armer » y est refusé par la logique, `liaison_perdue`)."""
     assert ecran.zones(VUES["pret"])[4:] == [(356, 262, 480, 320, "go", None), (194, 46, 468, 250, "go", None)]
-    assert ecran.zones(VUES["coupe"])[4:] == [(356, 262, 480, 320, "stop", None)]       # le voile ne se touche pas
+    assert ecran.zones(VUES["coupe"])[4:] == [(356, 262, 480, 320, "stop", None), (35, 68, 295, 178, "armer", None)]
+    assert VUES["coupe"]["corps"]["textes"][2] == "liaison perdue : pas de conduite"
 
 
 @pytest.mark.parametrize("nom, nombre", [("jeu", 14), ("pret", 6), ("ordres", 11), ("cibles", 11), ("stop", 11),
                                          ("reglages", 8), ("fils", 11), ("armer", 6), ("conduite", 6),
-                                         ("coupe", 5)])
+                                         ("coupe", 6)])
 def test_nombre_de_zones_par_ecran(nom, nombre):
     assert len(ecran.zones(VUES[nom])) == nombre
 

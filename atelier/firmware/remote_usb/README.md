@@ -21,7 +21,7 @@ menu que l'hôte lui envoie. Étude complète :
 
 | Fichier | Où il tourne | Testé ? |
 |---|---|---|
-| `remote_protocol.py` | **RP2040 + décodeur hôte + tests hôte** — trame, CRC, zone morte, drapeaux, règle du menu | ✅ une suite de tests hôte : `robot/tests/unit/test_remote_protocol.py` |
+| `trames.py` (ex `remote_protocol.py`, déménagé en L4d-1c c-2 dans `packages/telecommande_core/telecommande_core/pilotes/`) | **RP2040 + décodeur hôte + tests hôte** — trame, CRC, zone morte, drapeaux, règle du menu | ✅ une suite de tests hôte : `packages/telecommande_core/test/test_trames.py` |
 | `code.py` | RP2040 seul (broches, ADC, boucle 50 Hz, OLED) | ❌ **lot T2, pas encore écrit** |
 | `boot.py` | RP2040 seul (déclaration USB CDC) | ❌ **lot T2, pas encore écrit** |
 
@@ -31,7 +31,7 @@ les bornes, le CRC, et surtout la règle de sécurité du menu — vit dans le
 fichier partagé, exercé par les tests du dépôt et par le code hôte. Le fichier
 qui touche les broches ne garde que ce qu'aucun test hôte ne peut atteindre.
 
-`remote_protocol.py` est écrit pour **CircuitPython** : pas d'annotations de
+`trames.py` est écrit pour **CircuitPython** : pas d'annotations de
 type, pas de dataclasses, pas d'enum, pas de f-strings, aucun import.
 
 ## Le protocole montant (boîtier → hôte)
@@ -107,7 +107,7 @@ seule preuve de vie du boîtier.
 ## Ce qui reste à faire
 
 - [ ] **Lot T2 — `code.py` / `boot.py`** : broches, ADC, boucle 50 Hz, OLED,
-      déclaration USB CDC. Ils importent `remote_protocol.py` — ne pas le
+      déclaration USB CDC. Ils importent `trames.py` (posé sur le Pico sous ce nom) — ne pas le
       recopier.
 - [ ] **Calibration des axes** : `center` et `span` de chaque voie ne se
       décident pas, ils se **mesurent** sur le module monté (relevé des

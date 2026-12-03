@@ -1,15 +1,16 @@
 """Tests du protocole de la télécommande USB (boîtier RP2040, étude §4).
 
 Ces tests exercent EXACTEMENT le code qui tournera sur le RP2040 et dans le
-décodeur hôte (`firmware/remote_usb/remote_protocol.py`), pas une
-reproduction. C'est la règle du projet, et elle est ici doublement due : ce
+décodeur hôte (`telecommande_core/pilotes/trames.py`, ex
+`atelier/firmware/remote_usb/remote_protocol.py`, déménagé tel quel en L4d-1c c-2,
+spec L4 décision 54), pas une reproduction. C'est la règle du projet, et elle est ici doublement due : ce
 module porte l'homme-mort d'une machine de 50 kg, et une convention recopiée
 finit toujours par diverger du côté qui n'est pas testé.
 """
 
 import pytest
 
-from remote_protocol import (
+from telecommande_core.pilotes.trames import (
     AXE_MAX,
     FLAG_BACK,
     FLAG_DEADMAN,

@@ -41,11 +41,10 @@ for chemin in (
     os.path.join(PACKAGES, "theatre_contrats"),
     # dadou_utils_ros (lib partagée, package de packages/ depuis L1e-3a).
     os.path.join(PACKAGES, "dadou_utils_ros"),
-    # Firmwares du Pico (odom_protocol.py) et de la télécommande USB (remote_protocol.py) :
-    # logique PURE partagée avec les microcontrôleurs, restée dans atelier/firmware/ (main.py, code.py,
-    # boot.py ne sont JAMAIS importés sur l'hôte — machine/rp2/board n'y existent pas).
+    # Firmware du Pico d'odométrie (odom_protocol.py) : logique PURE partagée avec le microcontrôleur,
+    # restée dans atelier/firmware/ (main.py n'est JAMAIS importé sur l'hôte — machine/rp2 n'y existent
+    # pas). Le protocole de la télécommande USB vit dans telecommande_core/pilotes/trames.py (L4d-1c c-2).
     os.path.join(ATELIER, "firmware", "pico_odometry"),
-    os.path.join(ATELIER, "firmware", "remote_usb"),
     # Le rclpy factice partagé des tests de nœuds (D36, L5-1) : `import rclpy_factice`.
     os.path.join(MONO, "tests", "factices"),
 ):

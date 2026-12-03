@@ -25,6 +25,16 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=vision   # puis robot
   égaler `attendu/<groupe>.txt` (`?` = toléré). Rouge = écart nommé. Après un changement voulu
   (paquet ajouté par Ansible…) : `./ecart-pi.sh <groupe> --graver`, relire, commiter. (e) depuis
   L4d-1c c-0 (D41) : rouge tant que `/var/run/reboot-required` existe sur le Pi — redémarrer le Pi.
+- **Image reconstruite d'office quand sa recette change** (T45, L4d-1c c-2, spec L4 décision 67) :
+  le rôle `conteneur` calcule l'empreinte sha256 de `conf/docker/Dockerfile`, `conf/packages-docker.txt`
+  et `conf/requirements.txt` et la compare à l'**étiquette** `didier.recette` de l'image du compose
+  (posée au build par le compose ARM, `DIDIER_RECETTE`) ; image absente ou étiquette différente →
+  `docker compose build`, puis l'étiquette de l'image en service est revérifiée (sinon le jeu échoue),
+  puis `build/` et `install/` vidés (colcon complet). Jamais à chaque déploiement. Un `pull` ou un build
+  à la main (étiquette vide) se voient au déploiement suivant ; en `--check`, l'écart rougit le volet
+  (a) d'`ecart-pi.sh`. Différence avec la fumée, qui hache tout `docker/` : le compose ARM n'entre pas
+  dans la recette (rien n'en est copié dans l'image). Premier passage après c-2 : chaque Pi reconstruit
+  une fois.
 - **Réinstallation d'un Pi reflashé** : `install-pios-lite.yml` (Docker, I²C, service) puis
   `deploy-pios.yml` comme ci-dessus. ⚠️ Tant que les images ARM ne sont pas republiées sur le
   Hub, l'image tirée est la Humble de 2024 : reconstruire sur le Pi
@@ -146,14 +156,86 @@ Le pilote ignore un appui qui suit un relâchement de moins de 60 ms (repli de l
 après E1) ; un compte faux malgré lui est hors règle : à rapporter. Le
 script lit les chemins dans `telecommande.yaml`, appelle les pilotes du nœud, affiche les lignes
 `coins:` à recopier dans `machines/telecommande/telecommande.yaml` (commit, puis déploiement), et
-n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `faders` (c-2) et `gant`
-(c-4) viendront avec leurs pilotes.
+n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `gant` (c-4) viendra avec
+son pilote.
 
 **Calibrage du 02/12 (E1, 16 h 45)** : contrôle à **6,3 px** au plus ; coins haut-gauche 392, 689 ;
 haut-droite 3715, 638 ; bas-droite 3694, 3583 ; bas-gauche 380, 3583 (gravés dans `telecommande.yaml`) ;
 **51 contacts pour 50 appuis**, d'où l'anti-rebond de 60 ms ; compte à refaire avec lui. Une croix,
 (460, 20), a reçu un premier contact aberrant (1991, 676) avant deux justes : la médiane de trois appuis
-l'écarte. Un contact aberrant isolé arrive donc aussi en jeu ; s'il revient souvent, c'est à rapporter.
+l'écarte. Depuis L4d-1c c-2 (D47, décision 70), le pilote ne prend plus le premier échantillon : un
+contact est la médiane de trois échantillons consécutifs proches (100 bruts par axe, ≈ 30 ms), le
+contact aberrant de E1 ne tombe plus sur un autre onglet ; ce qui reste se compte en E2 au journal.
+
+**Poser le firmware des faders** (L4d-1c c-2, spec L4 décision 54 ; David devant, jamais un agent seul) :
+Pico des faders branché sur le PC, volume `CIRCUITPY` monté, puis
+`atelier/firmware/faders/poser.sh /media/$USER/CIRCUITPY` (refuse un Pico dont l'UID n'est pas
+`E66138935F269628`), débrancher, rebrancher sur le Pi `c`. Contrôle sur le Pi :
+`ls /dev/serial/by-id/` (un seul port pour ce Pico) et `udevadm info -q property -n /dev/didier-manche`.
+Détail : `atelier/firmware/faders/README.md`.
+
+**Calibrer les faders** (T4, spec L4 décision 55), firmware neuf posé, repère du centre tracé sur le
+boîtier, nœud ARRÊTÉ, même conteneur éphémère que le toucher, sous-commande `faders` :
+
+```bash
+sudo docker stop dadou-telecommande-container
+cd ~/ros2_ws/src/telecommande/conf/docker/arm
+sudo docker compose -f docker-compose-arm.yml run --rm --name calibrage-telecommande \
+    --entrypoint python3 dadou-telecommande /home/ros2_ws/src/telecommande/conf/scripts/calibrer.py faders
+sudo docker start dadou-telecommande-container
+```
+
+Pour chaque fader, dix fois : le pousser, le ramener au repère **sans regarder**, toucher l'écran. Le
+brut lu à cet instant, par le pilote du nœud, est noté ; `centre` = la médiane, `zone_morte` = le plus
+grand écart + 50, 100 au moins ; au-delà de 300, arrêt (code 1) : à trancher. Le script affiche
+`port`, `centre` et `zone_morte` à recopier ENSEMBLE dans `manche` de `telecommande.yaml` (commit, puis
+déploiement) et écrit `~/ros2_ws/log/calibrage-faders.json`. Le port vient de `manche.port`, sinon
+`/hote/dev/didier-manche` (`--port` pour un autre). Les 10 % de zone morte de la logique restent
+par-dessus.
+
+### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
+
+Vingt-cinq minutes, Pi `c` sur l'établi (écran monté, faders en USB), **Pi robot allumé HORS du
+robot, aucun moteur relié** (rien ne roule : E2 prouve la chaîne jusqu'à `cmd_vel`, pas les roues ;
+c'est C1). Aucun agent ne publie : la main de David est sur les faders, le PC LIT seulement
+(`ROS_DOMAIN_ID=42 ros2 topic echo /didier/cmd_vel_remote`, puis `/didier/cmd_vel` du Pi robot).
+Le compte se fait **par le journal du nœud**, pas à l'œil : chaque contact y écrit une ligne
+`contact (x, y) -> <action> <arg> (écran …, onglet …) : accepté|refusé : …` (ou `hors zone`, ou
+`ignoré`), et les trames du manche `manche (+g, +d) …` (toutes celles d'un tic, quand la position
+change ou manche armé). Avant de commencer, noter l'heure : `T0=$(date -Iseconds)` sur le Pi `c`.
+
+Les consignes ci-dessous sont à lire à David **une par une, en gros**, mains sur le boîtier.
+
+| # | Consigne (en gros) | Ce qu'on compte, ce qu'on attend |
+|---|---|---|
+| 0 | **POSE LE FIRMWARE**, puis **TRACE LE REPÈRE DU CENTRE** | « Poser le firmware des faders » ci-dessus ; `ls /dev/serial/by-id/` : un seul port pour ce Pico |
+| 1 | **CALIBRE LES FADERS** : dix retours au repère par fader, sans regarder | « Calibrer les faders » ; centre et zone morte (≤ 300) recopiés, commit, redéploiement, `./ecart-pi.sh control` vert |
+| 2 | **TOUCHE CHAQUE ONGLET CINQ FOIS** (Jeu, Ordres, Conduire, Réglages) | 20 lignes `-> onglet <le bon>`, aucune `hors zone` ni autre cible : **20 sur 20** |
+| 3 | **TOUCHE « RÉGLAGES » CINQUANTE FOIS**, franchement | 50 lignes `-> onglet reglages` : **50, ni 49 ni 51** (D47 et anti-rebond) |
+| 4 | **ARME, PUIS TOUCHE « LÂCHER »**, cinq fois | 5 lignes `-> armer … : accepté` puis 5 `-> lacher … : accepté` ; bandeau « manche désarmé : lâché » ; PC : cinq Twist nuls chaque fois |
+| 5 | **ARME, PUIS TOUCHE STOP FRANCHEMENT**, cinq fois | 5 lignes `-> stop None (écran conduite …) : accepté` ; PC : cinq nuls puis `jeu/console` stop chaque fois. Un STOP ou un Lâcher tombé ailleurs = **à rapporter** |
+| 5 bis | **ARME, PUIS FRAPPE STOP D'UN COUP SEC**, cinq fois | Décision 70 : un appui de moins de trois échantillons (≈ 30 ms) ne rend RIEN, c'est voulu ; l'essai le MESURE : compter les lignes `-> stop` sur ces cinq coups (et les désarmements vus du PC). Le nombre est le résultat, à rapporter tel quel ; un STOP sec perdu se rattrape par un appui franc ou en ramenant les faders |
+| 6 | **ARME, FADERS AU REPÈRE** | journal `manche (+0.000, +0.000)` ; écran « au centre : désarmé dans 10 s » ; PC : (0, 0) |
+| 7 | **BOUGE UN FADER À PEINE, DANS LA ZONE MORTE** | le journal écrit la position APRÈS la zone morte du pilote : `manche (+0.000, +0.000)` tant que le fader reste dedans, c'est le succès ; PC : toujours (0, 0). La première valeur non nulle dit où la zone finit : la noter |
+| 8 | **POUSSE LES DEUX FADERS À FOND** (vitesse manuelle 60 %) | PC : linéaire **0,15**, angulaire **0** ; puis `cmd_vel` du Pi robot pareil. Linéaire **négatif**, ou une rotation au lieu d'une avance : **ARRÊT DE L'ESSAI**, signe faux (firmware `echelle.py`, sens du fader droit) — à corriger et reposer avant tout C1 |
+| 9 | **LE FADER GAUCHE SEUL, À FOND** | PC : linéaire **0,075**, angulaire **−0,259** (vers la droite ; D46 : la roue droite resterait à 0) |
+| 10 | **CROISE : GAUCHE EN AVANT, DROIT EN ARRIÈRE** | PC : linéaire **0**, angulaire **−0,517** (pivot à droite) |
+| 11 | **LÂCHE, DIX RETOURS AU CENTRE, PUIS ATTENDS** | l'écran dit « au centre » dix fois ; à 10 s, « manche désarmé : 10 s au centre » |
+| 12 | **ARME, POUSSE, DÉBRANCHE LES FADERS** | « manche désarmé : manche muet », cinq nuls vus du PC ; rebranché : témoin `manche` sain sans redémarrage, toujours désarmé |
+| 13 | **ÉTEINS LE PI ROBOT**, puis **TOUCHE « ARMER »**, puis **ENVOIE UNE RÉPLIQUE** | point rouge ; `-> armer … : refusé : liaison perdue` ; la réplique part (`-> envoyer … : accepté`, le PC la lit sur `audio`) |
+
+Compter, sur le Pi `c` :
+
+```bash
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 \
+    | grep -o 'contact ([0-9]*, [0-9]*) -> [a-z_]* [^ ]*' | awk '{print $5, $6}' | sort | uniq -c
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep -c 'hors zone\|ignoré'
+sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep 'manche (' | tail -20
+```
+
+À relever aussi (revue 5 §5) : l'ouverture du port ne relance pas `code.py` (le `seq` des trames ne
+repart pas de 0 à l'ouverture) ; Pico à moitié enfiché, le tic ne gèle pas (l'écran continue de
+répondre). Tout changement du chemin roues après E2 oblige à la rejouer avant C1.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
@@ -709,7 +791,7 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 |---|---|---|
 | **C1** conduire | armer, pousser les deux faders, les croiser, lâcher ; puis un seul fader poussé, l'autre au centre, et l'inverse (T31) ; refaire à 40 % de vitesse manuelle | sens des roues juste (avant, arrière, gauche, droite) ; la roue dont le fader est au centre ne bouge pas (PWM 0) ; PWM du plafond 0,25 m/s puis réduit ; arrêt au lâcher |
 | **C2** repos des faders (T4) | armer, dix allers et retours au centre sans regarder, puis ne plus toucher | aucune roue ne tourne faders lâchés, dix fois sur dix ; « 10 s au centre » désarme |
-| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, écran « liaison perdue », **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
+| **C3** on coupe, faders poussés | (a) `e_stop` verrouillé puis levé ; (b) Wi-Fi de la télécommande coupé 10 s ; (c) service de la télécommande arrêté | (a) aucune roue sous verrou ; (b) arrêt en moins de 1 s, « manche désarmé : liaison perdue » au bandeau et point rouge en tête d'écran (plus de voile depuis L4d-1c c-2), **pas de reprise au retour** ; (c) arrêt en moins de 1 s |
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
@@ -790,7 +872,8 @@ vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, CO
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
 désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
 `state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), la liaison perdue (TC19 : le
-processus `twist_deadman` GELÉ par son pid, la télécommande désarme, et sous le voile « Armer » ne fait rien ; L4d-1a), le lien
+processus `twist_deadman` GELÉ par son pid, la télécommande désarme, « Armer » touché est refusé
+`liaison_perdue` et « Envoyer » part quand même — L4d-1a, puis L4d-1c c-2 décisions 63 et 64), le lien
 qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), puis EN
 DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
 reçus ; la sim n'a plus de télécommande ensuite) ; pendant le gel de TC19, Gazebo garde la dernière

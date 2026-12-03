@@ -8,7 +8,8 @@ from telecommande_core import reglages
 from telecommande_core.reglages import ReglagesError
 
 
-MANCHE = {"modele": "boitier", "lineaire_max": 0.25, "angulaire_max": 1.0}
+SANS_PORT = {"port": "", "centre": None, "zone_morte": None}
+MANCHE = {"modele": "boitier", "lineaire_max": 0.25, **SANS_PORT}
 # Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher.
 DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
            "manche": MANCHE}
@@ -29,7 +30,16 @@ def test_fichier_de_la_machine_grave():
         "toucher": {"peripherique": "/hote/dev/input/didier-toucher",
                     "coins": {"haut_gauche": (392, 689), "haut_droite": (3715, 638),
                               "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
-        "rendu_ms": 200, "manche": MANCHE}
+        "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
+                                       "centre": (-105, -118), "zone_morte": 357}}   # E2, 03/12
+
+
+def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
+    """Spec L4 décision 55 : l'épreuve `telecommande` pousse {"gauche", "droite"} parce que la machine
+    dit `faders` ; un modèle changé d'un côté seulement rougit ici, pas à la fumée."""
+    epreuve = (MONO / "machines" / "sim" / "validate-telecommande.sh").read_text(encoding="utf-8")
+    modele = reglages.charger(MONO / "machines" / "telecommande" / "telecommande.yaml")["manche"]["modele"]
+    assert f'\nMODELE = "{modele}"\n' in epreuve
 
 
 def test_fichier_vide_ou_none_donne_les_defauts():
@@ -52,10 +62,39 @@ def _coins(**changes):
 
 
 def test_faders_et_plafonds_aux_bornes_admis():
-    assert reglages.valider({"manche": {"modele": "faders", "lineaire_max": 0.5, "angulaire_max": 1}})["manche"] == {
-        "modele": "faders", "lineaire_max": 0.5, "angulaire_max": 1.0}
+    """D46 (décision 68) : plus de plafond angulaire ; le linéaire s'arrête à 0,29 m/s, pour que la
+    rotation dérivée (2 × 0,29 / 0,58 = 1,0) reste au maximum du robot."""
+    assert reglages.valider({"manche": {"modele": "faders", "lineaire_max": 0.29}})["manche"] == {
+        "modele": "faders", "lineaire_max": 0.29, **SANS_PORT}
     assert reglages.valider({"manche": {"lineaire_max": 0.01}})["manche"] == {
-        "modele": "boitier", "lineaire_max": 0.01, "angulaire_max": 1.0}
+        "modele": "boitier", "lineaire_max": 0.01, **SANS_PORT}
+
+
+def _faders(**changes):
+    return {"manche": {"modele": "faders", "port": "/hote/dev/didier-manche", "centre": [-169, -146],
+                       "zone_morte": 150, **changes}}
+
+
+def test_port_des_faders_avec_centre_et_zone_morte_aux_bornes_admis():
+    """Spec L4 décisions 50 et 54 (T4) : centre en millièmes dans [-300 ; 300], zone morte dans
+    [100 ; 300] ; le pilote en reçoit un tuple."""
+    manche = reglages.valider(_faders())["manche"]
+    assert (manche["port"], manche["centre"], manche["zone_morte"]) == ("/hote/dev/didier-manche", (-169, -146), 150)
+    for centre, zone in (([-300, 300], 100), ([300, -300], 300), ([0, 0], 100)):
+        manche = reglages.valider(_faders(centre=centre, zone_morte=zone))["manche"]
+        assert (manche["centre"], manche["zone_morte"]) == (tuple(centre), zone)
+
+
+@pytest.mark.parametrize("brut", [
+    _faders(centre=None), _faders(zone_morte=None), _faders(centre=[-301, 0]), _faders(centre=[0, 301]),
+    _faders(centre=[0]), _faders(centre=[0, 0, 0]), _faders(centre=[0.0, 0]), _faders(centre=(0, 0)),
+    _faders(centre=[True, 0]), _faders(zone_morte=99), _faders(zone_morte=401), _faders(zone_morte=150.0),
+    _faders(modele="boitier"), _faders(port=3),
+    {"manche": {"modele": "faders", "port": "/x"}},                     # ni centre ni zone morte
+])
+def test_port_des_faders_refuse_sans_centre_mesure(brut):
+    with pytest.raises(ReglagesError):
+        reglages.valider(brut)
 
 
 # rendu_ms s'arrête à 500 (L4b) : un rendu vieux de plus de 1 s désarme le manche, la période laisse la marge.
@@ -66,7 +105,8 @@ def test_rendu_aux_bornes_admis(rendu):
 
 @pytest.mark.parametrize("brut", [
     {"rendu_ms": 99}, {"rendu_ms": 501}, {"rendu_ms": 200.0}, {"rendu_ms": True}, {"rendu_ms": "200"},
-    {"manche": {"lineaire_max": 0.51}}, {"manche": {"angulaire_max": 1.01}}, {"manche": {"lineaire_max": 0}},
+    {"manche": {"lineaire_max": 0.291}}, {"manche": {"lineaire_max": 0.5}}, {"manche": {"angulaire_max": 1.0}},
+    {"manche": {"lineaire_max": 0}},
     {"manche": {"lineaire_max": -0.1}}, {"manche": {"lineaire_max": float("nan")}},
     {"manche": {"lineaire_max": float("inf")}}, {"manche": {"lineaire_max": True}},
     {"manche": {"lineaire_max": "0.25"}}, {"manche": {"modele": "gant"}}, {"manche": {"vitesse": 1}},
@@ -115,6 +155,7 @@ def test_les_bornes_du_plafond_sont_les_maxima_du_robot():
     launch = (MONO / "packages" / "didier_web" / "launch" / "web.launch.py").read_text(encoding="utf-8")
     pont = (MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py").read_text(encoding="utf-8")
     assert (reglages.LINEAIRE_MAX, reglages.ANGULAIRE_MAX) == (0.5, 1.0)
+    assert reglages.PLAFOND_LINEAIRE_MAX == 0.29                          # D46 : 1,0 × 0,58 / 2
     assert 'DeclareLaunchArgument("max_linear", default_value="0.5"' in launch
     assert 'DeclareLaunchArgument("max_angular", default_value="1.0"' in launch
     assert 'self.declare_parameter("max_linear", 0.5)' in pont and 'self.declare_parameter("max_angular", 1.0)' in pont

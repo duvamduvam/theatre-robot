@@ -31,13 +31,69 @@
   failed_when: false
   check_mode: false
 
-- name: Build the compose image missing on the Pi (first deployment)
+# T45 (L4d-1c c-2, spec L4 décision 67) : une image PRÉSENTE mais dont la recette a changé n'était
+# jamais reconstruite (vu le 02/12 : python3-serial ajouté à la liste apt, absent du conteneur), et
+# ecart-pi.sh restait vert. Recette = le Dockerfile et les deux listes copiées avant tout ; le reste
+# de conf/ et les sources sont montés ou recopiés à chaque build, et reconstruire pour eux viderait
+# build/ et install/ à chaque déploiement. DIFFÉRENCE avec la fumée (machines/sim/fumee/images.py),
+# qui hache tout le contexte docker/ : ici le compose ARM (docker/arm/) n'entre pas — rien n'en est
+# copié dans l'image, et une retouche de ses montages ne doit pas reconstruire ni vider build/.
+# L'empreinte est lue sur le Pi APRÈS le rsync (rôle synchronise, plus haut) ; un fichier de la
+# recette absent fait échouer le jeu (pipefail).
+# Elle vit SUR L'IMAGE (étiquette `didier.recette`, posée au build par le compose ARM), pas dans un
+# fichier à côté : un `pull` ou un build à la main remplacent l'image sans l'étiquette juste, et le
+# déploiement suivant le voit (relecture adverse de c-2).
+- name: Compute the image recipe fingerprint
+  ansible.builtin.shell:
+    cmd: set -o pipefail && sha256sum {{ conteneur_recette | join(' ') }} | sha256sum | cut -d' ' -f1
+    chdir: "{{ conteneur_conf }}"
+    executable: /bin/bash
+  register: recette_courante
+  changed_when: false
+  check_mode: false
+
+- name: Read the recipe label of the compose image
+  become: yes
+  ansible.builtin.shell: >-
+    docker image inspect -f '{% raw %}{{ index .Config.Labels "didier.recette" }}{% endraw %}'
+    "$(docker compose -f "{{ conteneur_compose }}" config --images | head -1)"
+  register: recette_de_l_image
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# En --check : rien n'est construit, mais l'écart se rapporte « changed » : ecart-pi.sh rouge au
+# volet (a) tant que l'image est absente ou périmée (D41 appliqué à l'image).
+- name: Report an image missing or built from another recipe
+  ansible.builtin.debug:
+    msg: "image à reconstruire : étiquette {{ recette_de_l_image.stdout | trim }}, recette {{ recette_courante.stdout }}"
+  changed_when: image_presente.rc != 0 or (recette_de_l_image.stdout | trim) != recette_courante.stdout
+  when: ansible_check_mode
+
+# Image absente (premier déploiement) OU étiquette différente de la recette → build, l'empreinte en
+# étiquette. Jamais à chaque déploiement. La suite existante fait le reste : identifiant d'image
+# changé → build/ et install/ vidés.
+- name: Build the compose image (missing, or its recipe changed)
   become: yes
   ansible.builtin.command:
     cmd: docker compose -f "{{ conteneur_compose }}" build
+  environment:
+    DIDIER_RECETTE: "{{ recette_courante.stdout }}"
   when:
-    - image_presente.rc != 0
+    - image_presente.rc != 0 or (recette_de_l_image.stdout | trim) != recette_courante.stdout
     - not ansible_check_mode
+
+# Après le build : l'image du compose porte-t-elle bien l'étiquette ? Sinon (compose sans `labels`,
+# build échoué en silence) le jeu ÉCHOUE plutôt que de reconstruire à chaque déploiement sans le dire.
+- name: Check the recipe label of the image in service
+  become: yes
+  ansible.builtin.shell: >-
+    docker image inspect -f '{% raw %}{{ index .Config.Labels "didier.recette" }}{% endraw %}'
+    "$(docker compose -f "{{ conteneur_compose }}" config --images | head -1)"
+  register: recette_en_service
+  changed_when: false
+  failed_when: (recette_en_service.stdout | trim) != recette_courante.stdout
+  when: not ansible_check_mode
 
 # Image changée → build/ et install/ de l'hôte sont PÉRIMÉS (vécu le 08/11 au L1e-3d : nouvelle
 # image de la vision = libfastcdr plus récente ; le cache CMake de build/theatre_interfaces, sur

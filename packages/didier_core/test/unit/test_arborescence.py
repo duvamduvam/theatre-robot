@@ -1052,9 +1052,11 @@ def test_la_doc_est_a_la_racine_et_a_quitte_legacy():
 
 def test_essais_et_firmwares_sont_dans_atelier():
     atelier = MONO / "atelier"
-    for f in ("essais/voix/bench.py", "firmware/pico_odometry/odom_protocol.py",
-              "firmware/remote_usb/remote_protocol.py", "outils/releve_pi.sh"):
+    for f in ("essais/voix/bench.py", "firmware/pico_odometry/odom_protocol.py", "outils/releve_pi.sh"):
         assert (atelier / f).is_file(), f
+    # L4d-1c c-2 (spec L4 décision 54) : le protocole de la télécommande a déménagé, une seule copie.
+    assert not (atelier / "firmware/remote_usb/remote_protocol.py").exists()
+    assert (MONO / "packages/telecommande_core/telecommande_core/pilotes/trames.py").is_file()
     assert not (ROBOT / "essais").exists() and not (ROBOT / "firmware").exists()
 
 
@@ -1583,18 +1585,21 @@ def test_le_volet_d_d_ecart_pi_suit_audios_prives_et_le_projet_de_la_machine():
 
 
 def test_le_role_conteneur_construit_l_image_absente_avant_de_lire_son_id():
+    """L3c : image absente → build avant la lecture de son id. L4d-1c c-2 (T45, spec L4 décision 67) : le
+    même build sert aussi une recette changée, l'empreinte se lit entre les deux (test_recette_image.py)."""
     taches = yaml.safe_load(CONTENEUR.read_text(encoding="utf-8"))
     noms = [t["name"] for t in taches]
     cherche = taches[noms.index("Look for the compose image on the Pi")]
-    construit = taches[noms.index("Build the compose image missing on the Pi (first deployment)")]
-    assert noms.index(cherche["name"]) + 1 == noms.index(construit["name"]) \
+    construit = taches[noms.index("Build the compose image (missing, or its recipe changed)")]
+    assert noms.index(cherche["name"]) < noms.index(construit["name"]) \
         < noms.index("Read the image id the compose will run") < noms.index("Recreate the project container")
     assert cherche["ansible.builtin.shell"] == (
         'docker image inspect "$(docker compose -f "{{ conteneur_compose }}" config --images | head -1)" > /dev/null')
     assert (cherche["check_mode"], cherche["changed_when"], cherche["failed_when"]) == (False, False, False)
     assert construit["ansible.builtin.command"]["cmd"] == 'docker compose -f "{{ conteneur_compose }}" build'
     # Jamais en --check : ecart-pi.sh ne construit rien sur le Pi.
-    assert construit["when"] == ["image_presente.rc != 0", "not ansible_check_mode"]
+    assert construit["when"][0].startswith("image_presente.rc != 0 or ")
+    assert construit["when"][1] == "not ansible_check_mode"
 
 
 def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
