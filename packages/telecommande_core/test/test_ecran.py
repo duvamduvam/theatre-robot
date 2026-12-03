@@ -1,5 +1,5 @@
 """Le rendu et la table des zones (spec L4 §5) : une image de référence par écran de la maquette qui
-est dans L4a et L4b (10), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
+est dans L4a et L4b (10), plus la confirmation « Éteindre » (L4d-1c c-3, décision 58 : 11), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
 Les références sont dans test/references/ (regénérées par `python3 test/vues.py`, relues à l'œil)."""
 import itertools
 
@@ -9,14 +9,14 @@ from PIL import Image
 from telecommande_core import ecran
 from vues import REFERENCES, vues
 
-NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "armer", "conduite", "coupe")
+NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "eteindre", "armer", "conduite", "coupe")
 VUES = vues()
 PIED_ET_ONGLETS = [(0, 0, 60, 34, "onglet", "jeu"), (60, 0, 140, 34, "onglet", "ordres"),
                    (140, 0, 236, 34, "onglet", "conduire"), (236, 0, 336, 34, "onglet", "reglages")]
 
 
-def test_les_dix_ecrans():
-    assert set(VUES) == set(NOMS) and len(VUES) == 10
+def test_les_onze_ecrans():
+    assert set(VUES) == set(NOMS) and len(VUES) == 11
 
 
 @pytest.mark.parametrize("nom", NOMS)
@@ -27,9 +27,9 @@ def test_image_de_reference_au_pixel_pres(nom):
     assert obtenue.tobytes() == attendue.tobytes(), f"{nom} : le dessin a changé (python3 test/vues.py, relire à l'œil)"
 
 
-def test_les_dix_references_sont_toutes_differentes():
+def test_les_onze_references_sont_toutes_differentes():
     octets = {n: Image.open(REFERENCES / f"{n}.png").convert("RGB").tobytes() for n in NOMS}
-    assert len(set(octets.values())) == 10
+    assert len(set(octets.values())) == 11
 
 
 def test_le_rendu_est_pur():
@@ -98,6 +98,28 @@ def test_armer_n_est_jamais_sous_lacher():
     assert ax1 <= lx0 or lx1 <= ax0 or ay1 <= ly0 or ly1 <= ay0
 
 
+def test_zones_reglages_et_eteindre_gravees():
+    """Réglages : quatre lignes, la 4e ouvre la confirmation (décision 40) ; la confirmation : « Retour »
+    et « Éteindre » côte à côte, en bas du corps (relecture adverse de c-3)."""
+    assert ecran.zones(VUES["reglages"])[4:] == [
+        (356, 262, 480, 320, "stop", None), (10, 40, 470, 74, "choisir", 0), (10, 76, 470, 110, "choisir", 1),
+        (10, 112, 470, 146, "choisir", 2), (10, 148, 470, 182, "choisir", 3)]
+    assert ecran.zones(VUES["eteindre"])[4:] == [(356, 262, 480, 320, "stop", None),
+                                                 (64, 194, 234, 256, "retour", None),
+                                                 (246, 194, 416, 256, "eteindre", None)]
+
+
+def test_eteindre_n_est_sous_aucune_ligne_de_reglages():
+    """Décision 40 (leçon de Lâcher / Armer) et relecture adverse de c-3 : un contact de plus sur
+    N'IMPORTE QUELLE ligne de Réglages (une rafale sur Vitesse ou Luminosité) ne tombe jamais sur
+    « Éteindre »."""
+    (ex0, ey0, ex1, ey1, *_), = [z for z in ecran.zones(VUES["eteindre"]) if z[4] == "eteindre"]
+    lignes = [z for z in ecran.zones(VUES["reglages"]) if z[4] == "choisir"]
+    assert len(lignes) == 4
+    for lx0, ly0, lx1, ly1, *_ in lignes:
+        assert ex1 <= lx0 or lx1 <= ex0 or ey1 <= ly0 or ly1 <= ey0, (lx0, ly0, lx1, ly1)
+
+
 def test_le_pied_manuel_est_ambre():
     image = Image.open(REFERENCES / "conduite.png").convert("RGB")
     assert image.getpixel((5, 316)) == (251, 139, 36) and image.getpixel((476, 316)) == (216, 31, 38)
@@ -112,7 +134,7 @@ def test_zones_pret_et_coupe_gravees():
 
 
 @pytest.mark.parametrize("nom, nombre", [("jeu", 14), ("pret", 6), ("ordres", 11), ("cibles", 11), ("stop", 11),
-                                         ("reglages", 8), ("fils", 11), ("armer", 6), ("conduite", 6),
+                                         ("reglages", 9), ("fils", 11), ("eteindre", 7), ("armer", 6), ("conduite", 6),
                                          ("coupe", 6)])
 def test_nombre_de_zones_par_ecran(nom, nombre):
     assert len(ecran.zones(VUES[nom])) == nombre

@@ -9,7 +9,7 @@ est dans `packages/`, le contenu du robot dans `data/`, Ansible dans `deploy/`.
 | `vision/` | Pi 5 de la tête (hôte `ai`) | conf complète (ex `legacy/dadou_vision_ros/{conf,mediamtx}`) |
 | `sono/` | sono du spectacle, Pi 4 de l'atelier (hôte `s`, adresse à poser dans `deploy/hosts`) | appareil du gabarit (L3b, 28/11) ; déploiement : `docs/operations.md` § « Déployer la sono » |
 | `sim/` | le PC de David (pas un hôte Ansible) | sim multi-conteneurs depuis L2b (`docker-compose.yml` : `monde`, `robot`, `vision`, `telecommande` neuve depuis L4a-2, `sono`, mêmes Dockerfiles que les Pi), surcouche banc vision, épreuves, fumée et sa minuterie |
-| `telecommande/` | console de pilotage (Pi `c`) | `machine.yml` = celui de l'ANCIENNE télécommande (`legacy/dadou_control_ros/`, que le Pi garde jusqu'à la fin de L4d-1b, décidé le 30/11) ; depuis L4a-2 (29/11) la machine NEUVE y est écrite pour la sim : `docker/` (Dockerfile + compose ARM, non utilisé avant L4d), `scripts/`, `packages-docker.txt`, `requirements.txt`, `telecommande.yaml`, `rpi/` — `machine.yml` la déclarera en L4d |
+| `telecommande/` | console de pilotage (Pi `c`) | la télécommande neuve, appareil du gabarit (L4a-2 pour la sim, déployée sur le Pi depuis L4d-1b) : `machine.yml`, `docker/`, `scripts/`, `systemd/` (« Éteindre », L4d-1c c-3), `udev/`, `telecommande.yaml` ; l'ancienne est supprimée depuis L4d-1c c-3 (spec L4 décision 66) |
 | `lights/` | — | pas encore d'hôte : à créer avec `nouvel_appareil.py` (gabarit d'appareil, L3a) |
 
 ## La convention `machine.yml`
@@ -21,15 +21,14 @@ chargé par Ansible (`include_vars`, en tête de `deploy-pios.yml` et `install-p
 | Variable | Rôle |
 |---|---|
 | `project_ros_dir`, `project_name` | dossier `~/ros2_ws/src/<project_ros_dir>/` du Pi, nom du conteneur et du service |
-| `conf_machine_dir` | la conf de la machine sur le PC : `{{ machines_dir }}/<machine>` (copiée dans `src/<projet>/conf/`), ou `legacy/<projet>/conf` pour une machine pas encore déménagée |
-| `local_project_dir` | SEULEMENT les machines restées dans `legacy/` : leur projet entier part par la copie « projet » |
+| `conf_machine_dir` | la conf de la machine sur le PC : `{{ machines_dir }}/<machine>`, copiée dans `src/<projet>/conf/` (toutes les machines ; la copie « projet » depuis `legacy/` est supprimée en L4d-1c c-3) |
 | `packages` | packages de `packages/` copiés dans `ros2_ws/src/` (défaut : `packages_default` de `deploy/vars/main.yml`) |
 | `donnees_dir` | robot seul : `data/` → `src/robot/{json,medias,db}`, et les deux gardes des éditions (L1d) |
 | `audios_prives` | `true` (robot, sono ; spec L3 décision 23, L3c) : les audios privés (hors dépôt, `medias_prives_dir` de `deploy/vars/main.yml`) → `src/<projet>/medias/audios/`, vérifiés contre le manifeste `data/json/audios-prives.json` avant et après la copie, et par `ecart-pi.sh` (volet d) ; sans `donnees_dir`, le manifeste est copié aussi dans `src/<projet>/medias/audios-prives.json` |
 | `sha_deploye` | `true` (robot, sono ; décision 23) : le sha git du dépôt (`-dirty` si un chemin déployé est modifié) dans `src/<projet>/conf/DEPLOY_SHA` — badge « version » du robot, sha de la tuile « Appareils » |
 | `edition_donnees` | robot seul (L1d) : variable `DATA_EDIT` du conteneur, `false` dans le dépôt — l'activer est une décision de David |
 | `launch_cmd`, `sentinelle_build`, `noeuds_attendus` | lancement, build colcon au démarrage, contrôle de fin de déploiement |
-| `paquets_hote`, `unites_systemd`, `fichiers_etc`, `telechargements_hote`, `dossiers_montes`, `secrets_hote` | système de l'hôte, voix, points de montage, secrets (depuis `~/.config/didier/` du PC, jamais du dépôt) |
+| `paquets_hote`, `unites_systemd`, `unites_systemd_declenchees` (copiées, jamais démarrées), `fichiers_etc`, `telechargements_hote`, `dossiers_montes`, `secrets_hote` | système de l'hôte, voix, points de montage, secrets (depuis `~/.config/didier/` du PC, jamais du dépôt) |
 
 Une variable de contenu dans `hosts`, un hôte sans `machine:` ou une machine sans `machine.yml`
 font rougir `packages/didier_core/test/unit/test_arborescence.py`.

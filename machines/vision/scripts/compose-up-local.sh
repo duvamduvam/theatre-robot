@@ -9,9 +9,6 @@ cd /home/dadou/Nextcloud/dev/didier/python/dadou_robot_ros/
 
 tar -czhf dadou_utils_ros.tar.gz dadou_utils_ros/
 
-#sudo rm -rf /home/dadou/Nextcloud/dev/didier/python/dadou_utils_ros /home/dadou/Nextcloud/dev/didier/python/dadou_control_ros/dadou_utils2
-#sudo cp -rf /home/dadou/Nextcloud/dev/didier/python/dadou_utils_ros /home/dadou/Nextcloud/dev/didier/python/dadou_control_ros/dadou_utils2
-
 #sudo docker compose -f $DOCKER_COMPOSE_FILE up
 
 if [ "$1" == "build" ]; then

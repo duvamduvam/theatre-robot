@@ -261,6 +261,7 @@ service:cloud-init-network.service
 service:console-setup.service
 service:containerd.service
 service:cron.service
+service:didier-extinction.path
 service:docker.service
 service:docker.socket
 service:dpkg-db-backup.timer

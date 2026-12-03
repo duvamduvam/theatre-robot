@@ -1,7 +1,7 @@
 """Garde-fou anti-régression du contrat inter-machines dadou_utils_ros.utils_static.
 
-Pourquoi ce test : utils_static.py est importé par TROIS repos (dadou_robot_ros,
-../dadou_control_ros, ../dadou_vision_ros) qui ne se recompilent pas ensemble — un
+Pourquoi ce test : utils_static.py était importé par TROIS repos (dadou_robot_ros,
+l'ancienne télécommande — supprimée en L4d-1c c-3 —, ../dadou_vision_ros) qui ne se recompilent pas ensemble — un
 changement de valeur y est silencieux jusqu'à ce qu'un message ne matche plus côté
 récepteur. C'est exactement ce qui s'est produit avec le bug MODE (commit c08eb82,
 2025-09-27) : une constante partagée modifiée d'un côté a cassé le mode random des
@@ -10,7 +10,7 @@ animations (bras/yeux inertes) sans qu'aucun test ne rougisse.
 Ce fichier fige donc, constante par constante, la valeur LITTÉRALE de chaque nom du
 contrat partagé (topics StringTime, clés de payload JSON, directions, couleurs,
 chemins...). Si ce test rougit, c'est qu'une valeur du contrat a changé : il faut
-vérifier AVANT de committer que ../dadou_control_ros et ../dadou_vision_ros suivent,
+vérifier AVANT de committer que ../dadou_vision_ros suit,
 sinon on recrée le bug MODE.
 
 Périmètre : uniquement les constantes utilisées par au moins deux repos (catégories

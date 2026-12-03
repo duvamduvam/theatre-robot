@@ -13,7 +13,7 @@ lumières, gants) — décidé le 2026-11-01 (`docs/etude-architecture-globale.m
 | `deploy/` | Ansible (toutes les machines) — **en place depuis L1e-4a (08/11)** : `cd deploy && ansible-playbook -i hosts deploy-pios.yml -e target_group=robot\|vision`, puis `./ecart-pi.sh <groupe>` |
 | `docs/` | documentation **vivante** (architecture, opérations, contrats, chantiers, incidents, matériel) ; `docs/etudes/` = les études, avec leur statut en tête |
 | `atelier/` | essais, firmwares des microcontrôleurs, scripts d'atelier — jamais déployé |
-| `legacy/` | **TRANSITOIRE (lot L0)** : les quatre anciens dépôts importés avec tout leur historique. Depuis L1e-4e (11/11) il ne reste que la télécommande (`dadou_control_ros`, → L4) et des bandeaux d'archive (les règles de sécurité roues sont dans le `CLAUDE.md` de la racine) ; il disparaît au lot L5 |
+| `legacy/` | **TRANSITOIRE (lot L0)** : les quatre anciens dépôts importés avec tout leur historique. Depuis L4d-1c c-3 (spec L4 décision 66, ancienne télécommande supprimée) il ne reste que des bandeaux d'archive (les règles de sécurité roues sont dans le `CLAUDE.md` de la racine) ; il disparaît au lot L5 |
 
 ## État de la migration (mis à jour à chaque lot)
 

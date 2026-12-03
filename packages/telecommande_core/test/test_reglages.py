@@ -10,9 +10,10 @@ from telecommande_core.reglages import ReglagesError
 
 SANS_PORT = {"port": "", "centre": None, "zone_morte": None}
 MANCHE = {"modele": "boitier", "lineaire_max": 0.25, **SANS_PORT}
-# Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher.
+# Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher ; pas
+# d'extinction de l'hôte (décision 58).
 DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
-           "manche": MANCHE}
+           "manche": MANCHE, "hote": {"demande": ""}}
 # Les coins bruts du 02/12 (spec L4 §13.0 fait 3), tels que le YAML les écrit.
 COINS_02_12 = {"haut_gauche": [427, 599], "haut_droite": [3764, 507], "bas_droite": [3752, 3572],
                "bas_gauche": [378, 3345]}
@@ -31,7 +32,8 @@ def test_fichier_de_la_machine_grave():
                     "coins": {"haut_gauche": (392, 689), "haut_droite": (3715, 638),
                               "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
         "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
-                                       "centre": (-105, -118), "zone_morte": 357}}   # E2, 03/12
+                                       "centre": (-105, -118), "zone_morte": 357},   # E2, 03/12
+        "hote": {"demande": "/hote/extinction/demande"}}              # décision 58, docker-compose-arm.yml
 
 
 def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
@@ -40,6 +42,12 @@ def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
     epreuve = (MONO / "machines" / "sim" / "validate-telecommande.sh").read_text(encoding="utf-8")
     modele = reglages.charger(MONO / "machines" / "telecommande" / "telecommande.yaml")["manche"]["modele"]
     assert f'\nMODELE = "{modele}"\n' in epreuve
+
+
+@pytest.mark.parametrize("brut", [{"hote": {"demande": 3}}, {"hote": {"fichier": "/x"}}, {"hote": "/x"}])
+def test_hote_demande_est_un_texte_seul(brut):
+    with pytest.raises(ReglagesError, match="hote"):
+        reglages.valider(brut)
 
 
 def test_fichier_vide_ou_none_donne_les_defauts():

@@ -302,11 +302,9 @@ Tests : `test_goto_tour.py`, `test_tours.py`, `test_director_tour.py`,
 - La télécommande (prio 100) écrase toujours la route ; le deadman 400 ms reste derrière.
 - Le suivi de personne (`follow`) doit être **OFF** pendant la route : même créneau du mux.
 - `route` : `on` / `off` / `restart` (StringTime). `route_speed` : nombre 0..1 (le fader).
-- **La vraie télécommande** (dépôt `dadou_control_ros`) pilote la séance : lancer son
-  compose avec `ROS_DOMAIN_ID=43 SLIDERS_PROFILE=repetition` — le joystick reste
-  les roues (prio 100, écrase la route), **le fader 1 du boîtier devient
-  `route_speed`** (fader à zéro = Didier s'arrête), le fader 2 le cou. Profils
-  décrits dans `dadou_control_ros/docs/interfaces.md`.
+- **La télécommande** pilote la séance : c'est la neuve (`packages/telecommande_core`, service
+  `telecommande` du compose de sim) ; l'ancienne, et son profil `SLIDERS_PROFILE=repetition`
+  (fader 1 = `route_speed`, fader 2 = le cou), est supprimée depuis L4d-1c c-3 (spec L4 décision 66).
 
 **Dans la sim multi-conteneurs** (`machines/sim/`, domaine 43 ; la chaîne roues tourne dans le
 conteneur robot, la répétition se lance dans `monde`) :

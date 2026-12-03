@@ -185,10 +185,9 @@ def test_crc8_grave_le_vecteur_canonique_du_CRC8_SMBUS():
     # recalculent la valeur attendue avec `crc8()` lui-même : changer le
     # polynôme en 0x31 ou l'init en 0xFF les laisserait TOUS verts.
     #
-    # Cette valeur est aussi ce qui permet au décodeur hôte — écrit dans un
-    # AUTRE dépôt (`dadou_control_ros`), sans une ligne de code partagée avec
-    # celui-ci — de prouver qu'il calcule bien le MÊME CRC : il lui suffit de
-    # vérifier ce vecteur. Sans lui, la seule façon de s'en apercevoir serait
+    # Cette valeur est aussi ce qui permet au décodeur hôte — écrit à l'origine
+    # dans un AUTRE dépôt, sans une ligne de code partagée avec le firmware — de
+    # prouver qu'il calcule bien le MÊME CRC : il lui suffit de vérifier ce vecteur. Sans lui, la seule façon de s'en apercevoir serait
     # un boîtier branché qui refuse 100 % des trames, un soir de représentation.
     assert crc8("123456789") == 0xF4
 

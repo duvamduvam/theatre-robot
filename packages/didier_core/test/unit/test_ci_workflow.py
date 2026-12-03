@@ -32,7 +32,8 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
     suites = {e["suite"] for e in _matrice()}
     assert suites == {
         "didier_core", "dadou_utils_ros", "didier_jeu", "theatre_contrats",
-        "didier_corps_sur", "didier_perception", "didier_vision", "telecommande (legacy)",
+        "didier_corps_sur", "didier_perception", "didier_vision",
+        # L4d-1c c-3 (spec L4 décision 66) : « telecommande (legacy) » supprimée avec l'ancienne.
         # Lot L3a (28/11, spec L3 décision 8) : le gabarit d'appareil.
         "theatre_gabarit",
         # Lot L3b (28/11) : la sono, 1er appareil du gabarit.

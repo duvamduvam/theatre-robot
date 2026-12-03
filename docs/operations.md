@@ -122,6 +122,18 @@ Santé des familles : témoins `ecran`, `toucher`, `gant` de l'enveloppe, `diagn
 manche se désarme en 1 s au plus. Ce que le logiciel ne voit pas : un câble HDMI débranché ou une dalle
 éteinte (le framebuffer existe toujours), une dalle tactile qui ne répond plus (elle n'émet rien).
 
+**Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40, 58 et 73) : Réglages, 4e ligne « Éteindre la
+télécommande », puis « Éteindre » sur l'écran de confirmation (« Retour » pour renoncer). Le STOP part
+d'abord, armé ou non (Didier s'arrête, il repart au GO d'une autre console), puis le conteneur écrit `/run/didier-extinction/demande` (monté sous `/hote/extinction`,
+seul dossier de l'hôte où il écrit) ; l'unité `didier-extinction.path` de l'hôte la voit, le service
+qu'elle déclenche efface la demande et lance `systemctl poweroff` ; Docker arrête le conteneur par
+SIGINT. Pour rallumer : débrancher puis rebrancher l'alimentation du Pi. Le déploiement copie le service
+sans jamais le démarrer (`unites_systemd_declenchees`) et active le `.path` (`ecart-pi.sh` l'attend :
+`service:didier-extinction.path`). **Jamais essayée par un agent** : la commande de l'unité ne se joue
+qu'avec un faux `systemctl` seul dans le PATH (`test_eteindre.py`) ; la vraie extinction, c'est le doigt
+de David (E3). Contrôle sans éteindre, sur le Pi : `systemctl status didier-extinction.path` (actif,
+« Waiting »), `ls /run/didier-extinction/` (vide).
+
 **Mesures de l'essai d'écran du 02/12** (décision 34 ; script `essai_ecran.py` de #106, retiré en L4d-1c
 c-1, son code est dans les pilotes `ecran_fb` et `toucher_evdev`) :
 
@@ -236,6 +248,54 @@ sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep 'manche 
 À relever aussi (revue 5 §5) : l'ouverture du port ne relance pas `code.py` (le `seq` des trames ne
 repart pas de 0 à l'ouverture) ; Pico à moitié enfiché, le tic ne gèle pas (l'écran continue de
 répondre). Tout changement du chemin roues après E2 oblige à la rejouer avant C1.
+
+### Essai E3 — la télécommande tuée, manche armé (T3, L4d-1c c-3, spec L4 décisions 59, 73 et 74)
+
+Dix minutes, même banc que E2 (Pi `c` avec écran et faders, **Pi robot allumé HORS du robot, aucun
+moteur relié**), E2 passé. C'est la répétition à blanc de C3 (b) et (c). Décision 74 : manche ARMÉ,
+David conduit, on TUE le conteneur de la télécommande ; après sa mort, **plus aucun Twist non nul**
+(cinq nuls si le chemin propre a le temps de partir, sinon rien : le deadman de 400 ms du robot coupe)
+et **aucun processus de la télécommande vivant sur le Pi**. Aucun agent ne publie ; le PC LIT, par
+`atelier/outils/compter_nuls.py` (un abonnement à `/didier/cmd_vel_remote`, rien d'autre), lancé dans
+l'image de la télécommande de la sim, sur le domaine 42 :
+
+```bash
+cd ~/Nextcloud/dev/didier/python/theatre-robot
+docker run --rm -it --network host -e ROS_DOMAIN_ID=42 -e ROBOT_NAME=didier \
+    -v "$PWD/atelier/outils:/outils:ro" --entrypoint bash didier-sim/telecommande:local \
+    -c 'source /opt/ros/$ROS_DISTRO/setup.bash && python3 /outils/compter_nuls.py'
+```
+
+Il écrit une ligne par rafale finie (des Twist à moins d'une seconde d'intervalle, puis plus d'une
+seconde de silence) : `OK` si elle finit par zéro à cinq nuls après un Twist non nul (« chemin
+propre », « chemin propre interrompu », « coupée net vu du PC »), `KO` si plus de cinq nuls ou aucun
+Twist non nul (à lire : faders au centre, le test ne prouve rien). Au Ctrl-C, `KO  des Twist arrivent
+encore` si un nœud publie toujours (orphelin : cette rafale n'est jamais comptée bonne), puis le bilan ;
+code de sortie 1 dès un KO. « Coupée net » est vu DU PC : un silence du réseau donne la même chose,
+**la preuve de la mort est le `ps` vide** sur le Pi. Les faders restent POUSSÉS à chaque coupure.
+
+Depuis le PC (`c` = `pi@192.168.1.162`, clé `~/.ssh/keys/didier`) :
+
+```bash
+C="ssh -i ~/.ssh/keys/didier pi@192.168.1.162"
+$C sudo docker kill dadou-telecommande-container                          # SIGKILL
+$C sudo docker stop --signal SIGTERM dadou-telecommande-container         # SIGTERM (puis SIGKILL à 10 s)
+$C "ps -eo pid,args | grep -E 'ros2 launch telecommande|telecommande_core' | grep -v grep"   # vide
+$C sudo docker start dadou-telecommande-container
+```
+
+`docker stop` SANS `--signal` envoie SIGINT (le `stop_signal` du compose) : c'est l'arrêt propre, éprouvé
+chaque nuit par TC22, pas ce que mesure E3.
+
+| # | Consigne (en gros) | Ce qu'on attend |
+|---|---|---|
+| 1 | **ARME, POUSSE LES DEUX FADERS, DÉBRANCHE L'ETHERNET DU PI `c` DIX SECONDES**, puis rebranche, faders toujours poussés | écran : « manche désarmé : liaison perdue », point rouge ; au retour, rien ne réarme. PC : une rafale `OK … coupée net` à la coupure, puis, au retour, une rafale de nuls gardés par la QoS fiable (dix Twist au plus). Rien au retour : **à rapporter** (le robot s'est arrêté par son deadman, la télécommande ne l'a pas dit) |
+| 2 | **ARME, POUSSE, ON LA TUE** (`docker kill`, SIGKILL) | PC : une rafale **`OK`** (« coupée net » attendu : rien ne part) ; plus aucun Twist ensuite ; `ps` vide. Puis `docker start` |
+| 3 | **ARME, POUSSE, ON LA TUE PAR SIGTERM** (`docker stop --signal SIGTERM`) | la télécommande conduit encore ~10 s (le `ros2 launch` en PID 1 ignore SIGTERM), puis Docker la tue : PC, une rafale **`OK`**, plus aucun Twist ensuite ; `ps` vide. Un arrêt propre (cinq nuls) au lieu de 10 s : **à noter** (SIGTERM n'est plus ignoré). Puis `docker start` |
+| 4 | **DÉSARMÉ : TOUCHE « RÉGLAGES », « ÉTEINDRE LA TÉLÉCOMMANDE », PUIS « ÉTEINDRE »** | décision 73 : le STOP part d'abord (`jeu/console` stop, `animation` false), puis le Pi `c` s'éteint (écran noir, LED verte éteinte). PC : aucun Twist (désarmé) |
+
+Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (lignes `OK`, `ps` vides, ou
+ce qui a manqué) se note dans `docs/tickets.md`, ligne T3.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
@@ -713,8 +773,7 @@ R=$PWD
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
 (cd tests/architecture         && $R/.venv/bin/python -m pytest -q -o addopts=)   # vue d'architecture : carte, package.xml, cliquets
-(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a, L4b) : logique, chemin roues, rendu au pixel près, pilotes sim
-(cd legacy/dadou_control_ros   && $R/.venv/bin/python -m pytest -q -o addopts=)   # télécommande (→ L4)
+(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande (L4) : logique, chemin roues, rendu au pixel près, pilotes, « Éteindre »
 (cd packages/didier_vision     && $R/packages/didier_vision/.venv/bin/python -m pytest -q -o addopts=)
 ```
 
@@ -726,9 +785,9 @@ une page, corriger les liens, pas le test.
 ## CI à la racine — les tests unitaires à chaque poussée (11/11)
 
 `.github/workflows/tests.yml` (racine du mono-dépôt) rejoue sur GitHub, à chaque poussée et
-chaque demande de fusion, treize suites « hôte » : `didier_core`, `dadou_utils_ros`,
-`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `didier_drive` (L5-1, 01/12), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, `architecture` (`tests/architecture`, 29/11), et la télécommande de
-`legacy/dadou_control_ros`. Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
+chaque demande de fusion, douze suites « hôte » : `didier_core`, `dadou_utils_ros`,
+`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `didier_drive` (L5-1, 01/12), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision` et `architecture` (`tests/architecture`, 29/11) ;
+celle de l'ancienne télécommande est partie avec elle (L4d-1c c-3). Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
 (la vision : celui de son package), la commande de la section précédente : `python -m pytest -q -o addopts=` depuis le dossier de la suite.
 Pas de build colcon ni de sim : la fumée nocturne s'en charge.
 
@@ -795,9 +854,8 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
-n'existe plus). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part — le Pi
-`c` porte la neuve (`machines/telecommande/machine.yml`) — et ne conduit plus depuis L4d-1a ; elle est
-supprimée du dépôt à la fin de L4d-1c c-3 (spec L4 décision 66). Tant que les pilotes matériels de la
+n'existe plus). L'ancienne télécommande ne conduisait plus depuis L4d-1a ; elle est supprimée du dépôt
+depuis L4d-1c c-3 (spec L4 décision 66) — le Pi `c` porte la neuve (`machines/telecommande/machine.yml`). Tant que les pilotes matériels de la
 neuve manquent (L4d-1c : ses quatre familles sont `absent`), **aucune télécommande physique ne marche** :
 le fil, les animations et le visage passent par la page scène, qui garde STOP et Coupe, éprouvée chaque
 nuit par la fumée. Il n'y a pas de repli de conduite : on ne roule qu'aux faders de la neuve, après le
@@ -1647,7 +1705,7 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 
 **Ordre du plan** (un rouge de `image`, `demarrage`, `rtf` ou `corps_sur` arrête la suite, qui reste « non lancée » sur la page) :
 les 4 images de la sim (reconstruites seulement si un chemin de `CHEMINS_IMAGES` — `machines/sim/`,
-`machines/{robot,vision}/docker/`, leurs listes de paquets, `legacy/dadou_control_ros/conf/` — a
+`machines/{robot,vision}/docker/`, leurs listes de paquets — a
 changé depuis la dernière fumée verte, ou si l'une manque) → sim multi-conteneurs headless (L2b :
 domaine 43 lu dans les 4 conteneurs, colcon ×4 sans échec, pont gz, `noeuds_attendus` des
 `machine.yml` robot et vision vus depuis `monde`, 600 s au plus) → **sonde RTF 20 s** (rouge si

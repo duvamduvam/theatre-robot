@@ -57,6 +57,13 @@ partent dans `journal` (le logger du nœud), pour compter par l'outil et non à 
 
 L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part sur `robot_lights`
 {"brightness"} (le contrat existant, global au ruban). L'impro reste gelée (STOP IMPRO sans effet).
+
+« Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages, puis un
+écran de confirmation (« Retour », « Éteindre », hors de la bande de la ligne touchée). `eteindre`
+n'est acceptée que de l'écran ; elle passe TOUJOURS par le chemin du STOP, manche armé ou non
+(décision 73 : éteindre la télécommande, c'est perdre son STOP ; Didier est arrêté avant) — Twist nuls
+si armé, `animation` false, `jeu/console` stop —, puis appelle le pilote `hote`, même juste après un
+STOP (aucun anti-rebond ici). Une demande que l'hôte n'a pas pu poser est un refus dit au bandeau.
 """
 import json
 import math
@@ -82,6 +89,7 @@ DESARME_CENTRE_MS = 10000   # 10 s au centre, armé : désarmé
 ZEROS = 5                   # Twist nuls au désarmement, puis plus rien
 ZONE_MORTE = 0.1            # |axe| <= 10 % de la course : au centre (revérifiée ici, appliquée à bord)
 REBOND_MS = 1000            # après un STOP ou un désarmement : ni armer ni GO (un second contact)
+CONFIRMATION_MS = 10000     # la confirmation d'« Éteindre » se referme seule après 10 s sans contact
 # La liaison (spec L4 décision 27) : `roues/battement` à 5 Hz (période dans twist_deadman_node), périmé
 # à 1,0 s — les chiffres de `superviseur/battement` (theatre_contrats/topics.py).
 LIAISON_PERIMEE_MS = 1000
@@ -105,6 +113,8 @@ STOP_ACTIF = ("stop_actif", "refusé : STOP, GO d'abord")
 MANCHE_MUET = ("manche_muet", "refusé : manche muet")
 REBOND = ("rebond", "refusé : arrêté à l'instant, retouche dans 1 s")
 GO_TROP_TOT = ("go_trop_tot", "refusé : GO trop tôt, retouche dans 1 s")
+ETEINDRE_TROP_TOT = ("eteindre_trop_tot", "refusé : Éteindre trop tôt, retouche dans 1 s")
+EXTINCTION_EN_COURS = ("extinction_en_cours", "refusé : extinction en cours")
 PAS_AU_CENTRE = {"boitier": ("manche_pas_au_centre", "refusé : manche pas au centre"),
                  "faders": ("manche_pas_au_centre", "refusé : faders pas au centre")}
 
@@ -166,6 +176,10 @@ class Telecommande:
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
         self._go_vus = set()                             # les boutons GO (rectangles) du dernier rendu
         self._go_ms = None                               # t_ms du rendu où un bouton GO est apparu
+        self._eteindre_vu = False                        # « Éteindre » sur le dernier rendu
+        self._eteindre_ms = None                         # t_ms du rendu où la confirmation est apparue
+        self._contact_ms = None                          # dernier contact (ou ouverture de la confirmation)
+        self._extinction = False                         # extinction demandée : le nœud va mourir
 
     # --- ce que dit le robot ------------------------------------------------------------
     def _liaison(self, t_ms):
@@ -292,6 +306,8 @@ class Telecommande:
             self._surveiller(t_ms)
         if self._arme:
             self.publier(contrat.CMD_VEL_REMOTE, self._twist())
+        if self.sous == "eteindre" and t_ms - self._contact_ms >= CONFIRMATION_MS:
+            self.sous = None                # relecture adverse de c-3 : la confirmation se referme seule
         if self._du("rendu", t_ms, self.rendu_ms):
             self._affichee = self.vue(t_ms)
             self.pilotes.ecran.afficher(self._affichee)
@@ -304,6 +320,11 @@ class Telecommande:
             if go - self._go_vus:
                 self._go_ms = t_ms
             self._go_vus = go
+            # Même règle pour « Éteindre » (relecture adverse de c-3) : daté de l'image qui le montre.
+            eteindre = ok and self._affichee["ecran"] == "eteindre"
+            if eteindre and not self._eteindre_vu:
+                self._eteindre_ms = t_ms
+            self._eteindre_vu = eteindre
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""
@@ -345,6 +366,7 @@ class Telecommande:
         rendu_ms plus tôt), pas recalculée : un pied passé de STOP à GO entre l'image et le doigt
         envoie le STOP que le doigt visait. Écran pas `ok` (ou jamais rendu) : rien n'est montré, seul
         un contact dans la bande du pied agit, et c'est STOP (décision 72, amende la 69)."""
+        self._contact_ms = t_ms
         if self._affichee is None or self.pilotes.ecran.sante() != "ok":
             if ecran.dans_le_pied(x, y):
                 refus = self.action("stop", "ecran", None, t_ms)
@@ -390,7 +412,8 @@ class Telecommande:
         """Décision 71 : un GO touché à l'écran l'est au moins REBOND_MS après son apparition (le gant
         ne vise rien à l'écran, il n'est pas concerné)."""
         trop_tot = origine == "ecran" and self._go_ms is not None and t_ms - self._go_ms < REBOND_MS
-        refus = REBOND if self._rebond(t_ms) else GO_TROP_TOT if trop_tot else self._refus_jeu(t_ms)
+        refus = (EXTINCTION_EN_COURS if self._extinction else REBOND if self._rebond(t_ms)
+                 else GO_TROP_TOT if trop_tot else self._refus_jeu(t_ms))
         if refus:
             return self._refuser(*refus, t_ms)
         attente = self._seance == seance.ATTENTE
@@ -479,7 +502,9 @@ class Telecommande:
         return self._accepter()
 
     def _reglage(self, i, t_ms):
-        if i == 0:
+        if i == 3:
+            self.sous, self._contact_ms = "eteindre", t_ms
+        elif i == 0:
             if not self.fils:
                 return self._refuser("aucun_fil", "pas de fil reçu du robot", t_ms)
             self.sous = "fils"
@@ -501,6 +526,7 @@ class Telecommande:
         if self._arme:
             return self._accepter()
         refus = (("armer_hors_ecran", "refusé : on arme depuis l'écran") if origine != "ecran"
+                 else EXTINCTION_EN_COURS if self._extinction
                  else ("armer_hors_conduire", "refusé : onglet Conduire seulement") if self.onglet != "conduire"
                  else REBOND if self._rebond(t_ms)
                  else self._refus_liaison(t_ms) or (
@@ -515,6 +541,25 @@ class Telecommande:
     def _a_lacher(self, origine, arg, t_ms):
         self._desarmer("lâché", t_ms)
         return self._accepter()
+
+    def _a_eteindre(self, origine, arg, t_ms):
+        """Décisions 40, 58 et 73 : de l'écran seulement ; le STOP AVANT la demande à l'hôte. Relecture
+        adverse de c-3 : refusé moins de REBOND_MS après l'apparition de la confirmation (comme GO,
+        décision 71) ; liaison pas `ok`, on éteint quand même mais le bandeau dit que le STOP n'est pas
+        confirmé ; demande posée, Armer et GO sont refusés jusqu'à la mort du nœud."""
+        if origine != "ecran":
+            return self._refuser("eteindre_hors_ecran", "refusé : on éteint depuis l'écran", t_ms)
+        if self._eteindre_ms is not None and t_ms - self._eteindre_ms < REBOND_MS:
+            return self._refuser(*ETEINDRE_TROP_TOT, t_ms)
+        self._a_stop(origine, None, t_ms)
+        self.sous = None
+        if not self.pilotes.hote.eteindre():
+            return self._refuser("extinction_impossible",
+                                 f"refusé : extinction impossible (hôte {self.pilotes.hote.sante()})", t_ms)
+        self._extinction = True
+        liaison = self._liaison(t_ms)
+        return self._dire("extinction demandée" if liaison == "ok"
+                          else f"extinction : STOP non confirmé, liaison {liaison}", t_ms)
 
     # --- le chemin roues ----------------------------------------------------------------
     def _rebond(self, t_ms):
@@ -722,7 +767,12 @@ class Telecommande:
         return {"lignes": [{"label": "Fil", "val": (self.fil or "aucun") + " >"},
                            {"label": "Vitesse manuelle", "val": f"{self.vitesse} %"},
                            {"label": "Luminosité du visage",
-                            "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"}]}
+                            "val": f"{self.lumiere} %" if self._lumiere_envoyee else "—"},
+                           {"label": "Éteindre la télécommande", "val": ">", "danger": True}]}
+
+    def _corps_eteindre(self, t_ms):
+        return {"question": "Éteindre la télécommande ?", "retour": "Retour", "eteindre": "Éteindre",
+                "aide": "pour la rallumer : débrancher puis rebrancher son alimentation"}
 
     def _corps_armer(self, t_ms):
         """La troisième ligne dit la liaison (décision 64 : le voile n'est plus là pour le dire)."""
@@ -747,4 +797,4 @@ class Telecommande:
 
 # Les noms d'action que `action` accepte : chacun a sa methode `_a_<nom>`.
 ACTIONS = ("onglet", "stop", "go", "envoyer", "suivant", "coupe", "haut", "bas", "retour", "choisir",
-           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre")
+           "armer", "lacher", "bug", "stop_impro", "c_est_moi", "regard_libre", "eteindre")

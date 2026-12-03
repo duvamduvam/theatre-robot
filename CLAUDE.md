@@ -64,5 +64,5 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
   target_group=robot|vision`, puis `./ecart-pi.sh <groupe>` (vert = 0). Écarts :
   `docs/ansible-ecarts.md`.
 - Panne du robot : skill `/diag` (`.claude/skills/diag`, incidents dans `docs/incidents/`).
-- Télécommande : la neuve est `packages/telecommande_core` ; l'ancienne
-  (`legacy/dadou_control_ros/`) reste jusqu'à la fin de L4d-1b.
+- Télécommande : `packages/telecommande_core` (machine `machines/telecommande`) ; l'ancienne a
+  été supprimée en L4d-1c c-3.

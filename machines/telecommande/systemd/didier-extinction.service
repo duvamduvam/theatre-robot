@@ -1,0 +1,12 @@
+# Éteint le Pi de la télécommande à la demande de son écran (spec L4 décisions 40 et 58). Déclenchée
+# SEULEMENT par didier-extinction.path : pas de section [Install], et le rôle config-hote la copie sans
+# jamais la démarrer (`unites_systemd_declenchees` de machine.yml) — la démarrer éteindrait le Pi.
+# La demande est effacée AVANT l'extinction. `systemctl` sans chemin : la commande ne s'essaie qu'avec
+# un FAUX systemctl seul dans le PATH (CLAUDE.md ; test_eteindre.py le fait). Docker arrête le
+# conteneur par SIGINT à l'extinction (stop_signal) : le nœud met ses pilotes au repos.
+[Unit]
+Description=Didier : éteindre la télécommande à la demande de son écran
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/bin/rm -f /run/didier-extinction/demande; exec systemctl poweroff'

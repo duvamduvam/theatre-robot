@@ -14,7 +14,7 @@ l'image de référence des tests doit être la même sur le PC, en CI et sur le 
 BASIC (pas raqm), pour la même raison.
 
 Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les grave) :
-  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "armer" | "conduite"
+  ecran    : "jeu" | "pret" | "ordres" | "cibles" | "reglages" | "fils" | "eteindre" | "armer" | "conduite"
   onglet   : "jeu" | "ordres" | "conduire" | "reglages"   (l'onglet allumé)
   fil      : nom du fil choisi (en-tête, à droite)
   lien_ok  : bool (le point de l'en-tête)
@@ -114,6 +114,15 @@ def _lacher():
     return (JEU_COL_X, CORPS_Y0 + 6, LARGEUR - 8, CORPS_Y1 - 6)
 
 
+def _confirmation():
+    """« Retour » et « Éteindre » (170 x 62, écart 12, centrés), EN BAS du corps : sous TOUTES les
+    lignes de Réglages (la dernière finit à y 182), sinon un second contact — ou une rafale sur
+    Vitesse ou Luminosité (relecture adverse de c-3) — éteindrait (spec L4 décision 40, leçon de
+    Lâcher / Armer). La logique refuse en plus « Éteindre » pendant 1 s après son apparition."""
+    y1 = CORPS_Y1 - 6
+    return {"retour": (64, y1 - 62, 234, y1), "eteindre": (246, y1 - 62, 416, y1)}
+
+
 def zones(vue):
     """La table des zones touchables de la vue : [(x0, y0, x1, y1, action, arg)]. Une zone ne
     recouvre jamais une autre ; l'en-tête et le bouton du pied sont communs à tous les écrans."""
@@ -144,6 +153,8 @@ def zones(vue):
     elif ecran == "reglages":
         for i, (y0, y1) in enumerate(_rangees(len(corps["lignes"]), avec_retour=False)):
             z.append((LISTE_X0, y0, LISTE_X1, y1, "choisir", i))
+    elif ecran == "eteindre":
+        z += [r + (action, None) for action, r in _confirmation().items()]
     elif ecran == "armer":
         z.append(_armer() + ("armer", None))
     elif ecran == "conduite":
@@ -301,9 +312,8 @@ def _pied(d, vue):
         d.text((x0 + 26, CORPS_Y1 + 30), mot, font=police, fill=couleur, anchor="lm")
 
 
-def _flash(d, vue, droite):
+def _flash(d, vue, droite, y1=CORPS_Y1 - 6):
     if vue["flash"]:
-        y1 = CORPS_Y1 - 6
         d.rounded_rectangle([10, y1 - 26, droite, y1], radius=4, fill=AMBRE)
         _texte(d, 20, y1 - 13, vue["flash"], _police("sans", 15, 700), AMBRE_TEXTE, largeur=droite - 30)
 
@@ -405,9 +415,23 @@ def _corps_reglages(img, d, vue):
     rangees = _rangees(len(vue["corps"]["lignes"]), avec_retour=False)
     for ligne, (y0, y1) in zip(vue["corps"]["lignes"], rangees):
         cy = (y0 + y1) // 2
-        _texte(d, LISTE_X0 + 10, cy, ligne["label"], _police("sans", 19, 600), TEXTE)
+        _texte(d, LISTE_X0 + 10, cy, ligne["label"], _police("sans", 19, 600),
+               STOP if ligne.get("danger") else TEXTE)
         _texte(d, LISTE_X1 - 10, cy, ligne["val"], _police("mono", 17, 600), DOUX, "rm", largeur=200)
     _flash(d, vue, LARGEUR - 10)
+
+
+def _corps_eteindre(img, d, vue):
+    """La question et l'aide en haut, le bandeau sous elles, les deux boutons en bas ; « Éteindre »
+    bordé de rouge."""
+    c = vue["corps"]
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 26, c["question"], _police("sans", 21, 700), TEXTE, "mm")
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 56, c["aide"], _police("sans", 14, 500), DOUX, "mm")
+    for cle, r in _confirmation().items():
+        _bouton(d, r, BTN_FOND, STOP if cle == "eteindre" else BTN_BORD)
+        _texte(d, (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, c[cle].upper(), _condensee(25),
+               STOP if cle == "eteindre" else TEXTE, "mm")
+    _flash(d, vue, LARGEUR - 10, CORPS_Y0 + 100)       # au-dessus des boutons, qu'il ne cache pas
 
 
 def _corps_armer(img, d, vue):
@@ -447,7 +471,8 @@ def _corps_conduite(img, d, vue):
 
 
 _CORPS = {"jeu": _corps_jeu, "pret": _corps_pret, "ordres": _corps_ordres, "cibles": _corps_liste,
-          "fils": _corps_liste, "reglages": _corps_reglages, "armer": _corps_armer, "conduite": _corps_conduite}
+          "fils": _corps_liste, "reglages": _corps_reglages, "eteindre": _corps_eteindre, "armer": _corps_armer,
+          "conduite": _corps_conduite}
 
 
 def rendre(vue):

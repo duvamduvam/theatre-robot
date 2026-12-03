@@ -24,11 +24,24 @@
   loop: "{{ unites_systemd }}"
   register: unites_copiees
 
+# L4d-1c c-3 : une unité qu'une autre déclenche (le service d'extinction de la télécommande, que son
+# .path lance) est copiée AVANT le rechargement, sans jamais être activée ni démarrée ici.
+- name: Copy versioned systemd units triggered by another unit
+  become: yes
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ unites_systemd_declenchees }}"
+  register: unites_declenchees_copiees
+
 - name: Reload systemd after a unit change
   become: yes
   ansible.builtin.systemd:
     daemon_reload: yes
-  when: unites_copiees.changed
+  when: unites_copiees.changed or unites_declenchees_copiees.changed
 
 # Une unité modifiée est REDÉMARRÉE (sinon l'ancienne version tourne jusqu'au prochain
 # boot) ; une unité inchangée est seulement maintenue active.

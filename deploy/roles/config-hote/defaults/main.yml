@@ -7,6 +7,9 @@ paquets_hote: []
 # Unités systemd versionnées (chemin de la source sur le PC) : copiées dans
 # /etc/systemd/system/<nom>, activées et démarrées.
 unites_systemd: []
+# Unités DÉCLENCHÉES par une autre (.path, .timer) : copiées comme les précédentes, rechargées, mais
+# JAMAIS activées ni démarrées par le déploiement (L4d-1c c-3 : celle de la télécommande éteint le Pi).
+unites_systemd_declenchees: []
 # Fichiers de /etc versionnés : liste de {source, dest}, propriétaire root, mode 0644.
 fichiers_etc: []
 # Fichiers lourds téléchargés sur l'hôte (modèles, voix) : liste de {url, dest, sha256}, dest

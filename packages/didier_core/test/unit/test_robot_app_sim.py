@@ -212,8 +212,7 @@ def test_l_ordre_de_lancement_est_inchange():
 def _fichiers_des_pi():
     """Les fichiers de configuration qui partent sur un Pi et y décident du lancement."""
     machines = MONO / "machines"
-    return [*sorted(machines.glob("*/machine.yml")), *sorted(machines.glob("*/docker/arm/*.yml")),
-            *sorted((MONO / "legacy" / "dadou_control_ros" / "conf" / "docker" / "arm").glob("*.yml"))]
+    return [*sorted(machines.glob("*/machine.yml")), *sorted(machines.glob("*/docker/arm/*.yml"))]
 
 
 def test_aucun_fichier_d_un_pi_ne_passe_les_drapeaux_sim():

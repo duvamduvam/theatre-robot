@@ -63,9 +63,6 @@ jobs:
           - suite: architecture
             dir: tests/architecture
             requirements: requirements-test.txt
-          - suite: telecommande (legacy)
-            dir: legacy/dadou_control_ros
-            requirements: requirements-test.txt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -30,3 +30,8 @@ manche:
   port: /hote/dev/didier-manche
   centre: [-105, -118]           # E2 du 03/12, dix retours au repère par fader (médianes)
   zone_morte: 357                # E2 du 03/12 : écart 307 + 50 (décision 75, plafond 400)
+# « Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : le pilote MATÉRIEL écrit ce
+# fichier dans /run/didier-extinction de l'hôte, monté sous /hote/extinction (docker-compose-arm.yml) ;
+# l'unité didier-extinction.path de l'hôte (systemd/) le voit et éteint le Pi. La sim l'ignore (elle note).
+hote:
+  demande: /hote/extinction/demande

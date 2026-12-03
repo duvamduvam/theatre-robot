@@ -1,7 +1,7 @@
 # Constantes internes au robot, rapatriées de dadou_utils_ros.utils_static.
 #
 # Pourquoi ce fichier : dadou_utils_ros/utils_static.py est la lib PARTAGÉE avec
-# ../dadou_control_ros (télécommande) et ../dadou_vision_ros. Il ne doit contenir que
+# ../dadou_vision_ros (et l'ancienne télécommande, supprimée en L4d-1c c-3). Il ne doit contenir que
 # le CONTRAT inter-machines (topics StringTime, clés de payload échangées, directions,
 # couleurs communes, etc.). Les ~85 constantes ci-dessous n'ont jamais qu'un seul
 # consommateur : ce repo. Les y laisser mélangées au contrat rendait invisible qui
@@ -10,15 +10,15 @@
 # a cassé le mode random des animations (bras/yeux inertes) sans qu'aucun import
 # ne signale la rupture de contrat.
 #
-# Règle pour la suite : une constante utilisée par un autre repo (dadou_control_ros,
-# dadou_vision_ros) doit MIGRER vers dadou_utils_ros.utils_static — jamais l'inverse
+# Règle pour la suite : une constante utilisée par un autre repo (dadou_vision_ros)
+# doit MIGRER vers dadou_utils_ros.utils_static — jamais l'inverse
 # silencieusement. Si un jour une constante d'ici devient partagée, elle sort de ce
 # fichier et rejoint le contrat, avec le test de non-régression associé
 # (robot/tests/unit/test_contrat_utils.py).
 #
 # Valeurs copiées VERBATIM depuis dadou_utils_ros/utils_static.py au moment du
 # rapatriement — ne pas les modifier ici sans vérifier qu'aucun autre repo ne les
-# utilise (grep sur ../dadou_control_ros et ../dadou_vision_ros).
+# utilise (grep sur ../dadou_vision_ros).
 
 ############### IA / audio ###############
 

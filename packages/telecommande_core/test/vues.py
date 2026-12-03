@@ -1,5 +1,5 @@
-"""Les dix vues de référence (les 9 écrans de la maquette de L4a, et « conduite », manche armé, de
-L4b ; « éteindre » est L4d) : construites par la
+"""Les onze vues de référence (les 9 écrans de la maquette de L4a, « conduite », manche armé, de
+L4b, et « eteindre », la confirmation de L4d-1c c-3, spec L4 décision 58) : construites par la
 LOGIQUE, jamais écrites à la main, à une horloge fixe — test_ecran.py les compare au pixel près aux
 PNG de references/ ; `python3 test/vues.py` les REGÉNÈRE (à ne faire qu'en connaissance de cause :
 un PNG qui change est un écran qui change, à relire à l'œil avant de commiter)."""
@@ -62,6 +62,9 @@ def vues():
     out["reglages"] = tc.vue(T)
     tc.action("choisir", "ecran", 0, T)
     out["fils"] = tc.vue(T)
+    tc.action("retour", "ecran", None, T)
+    tc.action("choisir", "ecran", 3, T)
+    out["eteindre"] = tc.vue(T)
     tc.action("onglet", "ecran", "conduire", T)
     out["armer"] = tc.vue(T)
     tc.tic(T)                                      # un rendu : l'écran n'est pas figé
