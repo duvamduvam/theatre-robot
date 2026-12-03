@@ -37,7 +37,7 @@ FREECAD = Path(os.environ.get("FREECAD_APPRUN", Path.home() / "Softs/freecad/fre
 CALQUES = [
     "01 Caisse", "02 Roues et moteurs de roue", "03 Pack et chaine 24 V moteurs",
     "04 Convertisseurs", "05 Distribution (bas du torse)", "06 Torse (pans fixes, tablette)",
-    "07 Porte audio (pans, ampli, mixette)", "08 Etages et rails", "09 Cartes",
+    "07 PORTE (tout ce qui est dessus)", "08 Etages et rails", "09 Cartes",
     "10 Pi et reseau", "11 Audio de l'etage", "12 Securite et facade", "13 Tete et bras",
     "14 Colonnes montantes",
     "20 Fils puissance", "21 Fils logique", "22 Fils audio", "23 Fils masse",
