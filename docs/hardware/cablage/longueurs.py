@@ -125,7 +125,8 @@ PTS: dict[str, tuple[float, float, float]] = {
     "camera_csi": (40, 0, 575),           # H : plaque sous la tête
     "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
     "coup_de_poing": (0, DEMI, 520),      # H : flanc gauche (côté non précisé)
-    "klaxon": (0, DEMI, 300),             # David 21/11 : 300 au-dessus de la caisse, même pan que le coup-de-poing
+    "klaxon": (0, DEMI + 18 + 30, 300),   # David 21/11 : 300 au-dessus de la caisse, même pan que le coup-de-poing ;
+                                          # DEHORS sur le pan (il était dessiné à cheval sur le bois, vu 03/12) — à confirmer
     "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
 }
 

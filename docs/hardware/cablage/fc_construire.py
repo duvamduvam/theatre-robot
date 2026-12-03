@@ -89,7 +89,7 @@ for o in scene["objets"]:
         et.Position = pos
         groupes[o["calque"]].addObject(et)
         ve = et.ViewObject
-        ve.FontSize = 11
+        ve.FontSize = 26
         ve.TextColor = (0.0, 0.0, 0.0)
         ve.DisplayMode = "Screen"
 

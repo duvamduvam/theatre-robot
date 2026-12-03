@@ -61,7 +61,7 @@ TAILLES = {
     "lidar": (60, 60, 45),              # ≈
     "armement": (30, 25, 25),
     "coup_de_poing": (30, 40, 40),
-    "klaxon": (40, 60, 60),             # ≈
+    "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "dos": (10, 60, 30),
 }
 
