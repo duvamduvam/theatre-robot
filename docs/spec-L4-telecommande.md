@@ -1443,3 +1443,8 @@ relecture adverse.
     enverrait SIGINT (le `stop_signal` du compose, l'arrêt PROPRE, déjà éprouvé par TC22) ; le SIGTERM
     s'envoie par `docker stop --signal SIGTERM`. Le `ros2 launch` en PID 1 l'ignore (mesuré le 28/11
     sur la sono) : la télécommande conduit encore jusqu'au SIGKILL de Docker, 10 s plus tard.
+75. **Zone morte des faders jusqu'à 400** (décision de David du 03/12, essai E2, amende la décision 50) :
+    dix retours au repère à l'aveugle par fader donnent un écart de 307 bruts (gauche -294 … +54, droit
+    -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
+    tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
+    conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.

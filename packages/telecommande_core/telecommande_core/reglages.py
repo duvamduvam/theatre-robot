@@ -19,7 +19,7 @@ les défauts sûrs : config/telecommande.yaml.
       centre: [gauche, droite], le brut de chaque fader au repère, en millièmes de la demi-course,
               entiers de -300 à 300 — mesuré par `calibrer.py faders` (T4)
       zone_morte: en brut (l'échelle de la trame, -1 000 … +1 000) autour du centre, entier de 100 à
-                  300 (décision 41 : 100 au moins avec faders) — mesurée par le même script, dans la
+                  400 (décisions 41 et 75 : 100 au moins avec faders) — mesurée par le même script, dans la
                   même unité
     hote:
       demande: le fichier que « Éteindre » écrit pour le pilote MATÉRIEL, dans le dossier de l'hôte
@@ -49,7 +49,7 @@ LINEAIRE_MAX, ANGULAIRE_MAX = 0.5, 1.0          # les maxima du robot (pont web,
 PLAFOND_LINEAIRE_MAX = min(LINEAIRE_MAX, ANGULAIRE_MAX * VOIE_M / 2)     # 0,29 : ω dérivé ≤ 1,0 (D46)
 MANCHE_DEFAUT = {"modele": "boitier", "lineaire_max": 0.25}
 CLES_MANCHE = (*MANCHE_DEFAUT, "port", "centre", "zone_morte")
-CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 300       # spec L4 décision 50
+CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 400       # spec L4 décisions 50 et 75 (E2 : 357 mesuré)
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
 BRUT_MAX, ECART_COINS_MIN = 4095, 1000
 
