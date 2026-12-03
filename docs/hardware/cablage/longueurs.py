@@ -80,6 +80,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     "fusible_general": (-30, -40, Z_CAISSE),
     "relais": (-30, -90, Z_CAISSE),
     "barre_moteurs": (-30, -150, Z_CAISSE),
+    "barre_caisse": (-30, -120, Z_CAISSE),  # barre 24 V permanente de la CAISSE : alimente les convertisseurs (fils courts)
     "pack": (-145, 0, Z_FOND),
     # bas du torse : boîte de distribution, routeur
     # boîte de distribution (remplace le bornier gris) : DEVANT, face à la porte, à hauteur
@@ -89,6 +90,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     "barre_24v": (20, -130, Z_BOITE),
     "fusibles_amont": (20, -130, Z_BOITE + 60),
     "etoile": (-60, -135, Z_BOITE),
+    "dist_audio": (20, -130, Z_BOITE + 120),  # rail 12 V AUDIO de la boîte, séparé des autres 12 V (David 03/12)
     "routeur": (-60, 100, 60),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47, fiche Victron) : contre le pan arrière,
     # en bas du torse (la caisse est pleine) — PROPOSITION du 22/11, à valider par David
@@ -139,7 +141,9 @@ def point(nom: str) -> tuple[float, float, float]:
 EXTREMITES = [
     ("Pack", "pack"), ("Fusible général", "fusible_general"),
     ("Relais 40 A", "relais"), ("Bobine du relais", "relais"),
-    ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente", "barre_24v"),
+    ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "barre_24v"),
+    ("Distribution : rail 24 V", "barre_24v"), ("Distribution : rail 12 V audio", "dist_audio"),
+    ("Distribution : rail 12 V contrôle", "fusibles_amont"), ("Distribution : rail 5 V vision", "fusibles_amont"),
     ("SmartDrive40 gauche", "smartdrive_g"), ("SmartDrive40 droit", "smartdrive_d"),
     ("SmartDrive40 ×2", "smartdrive_g"),
     ("ASME bras gauche", "epaule_g"), ("ASME bras droit", "epaule_d"), ("ASME cou", "cou"),

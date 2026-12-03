@@ -40,6 +40,8 @@ TAILLES = {
     "conv_5v_vision": (97, 38, 159),
     "conv_12v": (97, 38, 159),
     "conv_150": (199, 50, 110),         # SD-150B-12 À ACHETER : 199 × 110 × 50 (fiche), sur la tranche ; place NON décidée
+    "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
+    "dist_audio": (90, 40, 30),         # rail 12 V audio de la boîte de distribution
     "barre_24v": (90, 40, 60),          # boîte de distribution, face à la porte (≈)
     "etoile": (60, 30, 30),
     "fusibles_amont": (90, 40, 40),
@@ -68,7 +70,7 @@ TAILLES = {
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "barre_24v": "Distribution 24V", "etoile": "Masse",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Rail 12V audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "barre_24v": "Distribution 24V", "etoile": "Masse",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
     "ampli": "Ampli", "mixette": "Mixette", "lidar": "Lidar", "armement": "Armement",
