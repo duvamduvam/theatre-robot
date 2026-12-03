@@ -249,12 +249,13 @@ sudo docker logs --since "$T0" dadou-telecommande-container 2>&1 | grep 'manche 
 repart pas de 0 à l'ouverture) ; Pico à moitié enfiché, le tic ne gèle pas (l'écran continue de
 répondre). Tout changement du chemin roues après E2 oblige à la rejouer avant C1.
 
-### Essai E3 — cinq Twist nuls à chaque coupure (T3, L4d-1c c-3, spec L4 décision 59)
+### Essai E3 — la télécommande tuée, manche armé (T3, L4d-1c c-3, spec L4 décisions 59, 73 et 74)
 
 Dix minutes, même banc que E2 (Pi `c` avec écran et faders, **Pi robot allumé HORS du robot, aucun
-moteur relié**), E2 passé. C'est la répétition à blanc de C3 (b) et (c) : à chaque coupure, la
-télécommande armée doit publier **cinq Twist nuls, puis plus rien** (`repos` à l'arrêt du nœud,
-« liaison perdue » à la coupure du réseau). Aucun agent ne publie ; le PC LIT, par
+moteur relié**), E2 passé. C'est la répétition à blanc de C3 (b) et (c). Décision 74 : manche ARMÉ,
+David conduit, on TUE le conteneur de la télécommande ; après sa mort, **plus aucun Twist non nul**
+(cinq nuls si le chemin propre a le temps de partir, sinon rien : le deadman de 400 ms du robot coupe)
+et **aucun processus de la télécommande vivant sur le Pi**. Aucun agent ne publie ; le PC LIT, par
 `atelier/outils/compter_nuls.py` (un abonnement à `/didier/cmd_vel_remote`, rien d'autre), lancé dans
 l'image de la télécommande de la sim, sur le domaine 42 :
 
@@ -265,19 +266,35 @@ docker run --rm -it --network host -e ROS_DOMAIN_ID=42 -e ROBOT_NAME=didier \
     -c 'source /opt/ros/$ROS_DISTRO/setup.bash && python3 /outils/compter_nuls.py'
 ```
 
-Il écrit une ligne par rafale (des Twist à moins d'une seconde d'intervalle) : `OK` si elle finit par
-**exactement cinq nuls** après un Twist non nul, `KO` sinon ; Ctrl-C donne le bilan. Les faders sont
-POUSSÉS à chaque coupure : au centre, les nuls du désarmement ne se distinguent pas du manche au repos.
+Il écrit une ligne par rafale finie (des Twist à moins d'une seconde d'intervalle, puis plus d'une
+seconde de silence) : `OK` si elle finit par zéro à cinq nuls après un Twist non nul (« chemin
+propre », « chemin propre interrompu », « coupée net, le deadman du robot arrête »), `KO` si plus de cinq
+nuls ou aucun Twist non nul (à lire : faders au centre, le test ne prouve rien). Au Ctrl-C, `KO  des
+Twist arrivent encore` si un nœud publie toujours (orphelin), puis le bilan. Les faders restent POUSSÉS
+à chaque coupure.
+
+Depuis le PC (`c` = `pi@192.168.1.162`, clé `~/.ssh/keys/didier`) :
+
+```bash
+C="ssh -i ~/.ssh/keys/didier pi@192.168.1.162"
+$C sudo docker kill dadou-telecommande-container                          # SIGKILL
+$C sudo docker stop --signal SIGTERM dadou-telecommande-container         # SIGTERM (puis SIGKILL à 10 s)
+$C "ps -eo pid,args | grep -E 'ros2 launch telecommande|telecommande_core' | grep -v grep"   # vide
+$C sudo docker start dadou-telecommande-container
+```
+
+`docker stop` SANS `--signal` envoie SIGINT (le `stop_signal` du compose) : c'est l'arrêt propre, éprouvé
+chaque nuit par TC22, pas ce que mesure E3.
 
 | # | Consigne (en gros) | Ce qu'on attend |
 |---|---|---|
-| 1 | **ARME, POUSSE LES DEUX FADERS, DÉBRANCHE L'ETHERNET DU PI `c` DIX SECONDES**, puis rebranche, faders toujours poussés | écran : « manche désarmé : liaison perdue », point rouge ; au retour, rien ne réarme. PC : une rafale `KO` à la coupure (normal : le réseau est coupé sur un Twist non nul), puis, au retour, une rafale **`OK`** (les nuls gardés par la QoS fiable, dix Twist au plus). Rien au retour : **à rapporter** (le robot s'est arrêté par son deadman, la télécommande ne l'a pas dit) |
-| 2 | **ARME, POUSSE, ON ARRÊTE LE CONTENEUR** (`sudo docker stop dadou-telecommande-container` sur le Pi `c`, SIGINT), puis `sudo docker start dadou-telecommande-container` | PC : une rafale **`OK`** |
-| 3 | **ARME, POUSSE, ON REDÉPLOIE** (`ansible-playbook -i hosts deploy-pios.yml -e target_group=control`, depuis `deploy/` du PC : le conteneur est recréé) | PC : une rafale **`OK`** au moment où le rôle `conteneur` le recrée |
-| 4 | **ARME, POUSSE, TOUCHE « RÉGLAGES », PUIS « ÉTEINDRE LA TÉLÉCOMMANDE », PUIS « ÉTEINDRE »** | quitter Conduire désarme (« manche désarmé : onglet quitté ») : PC, une rafale **`OK`** à cet instant ; à « Éteindre », plus rien (déjà désarmé), puis le Pi `c` s'éteint (écran noir, LED verte éteinte). **Question ouverte** (rapport de c-3) : la décision 59 attend les cinq nuls « à Éteindre », mais « Éteindre » ne s'atteint qu'en quittant Conduire, qui désarme déjà |
+| 1 | **ARME, POUSSE LES DEUX FADERS, DÉBRANCHE L'ETHERNET DU PI `c` DIX SECONDES**, puis rebranche, faders toujours poussés | écran : « manche désarmé : liaison perdue », point rouge ; au retour, rien ne réarme. PC : une rafale `OK … coupée net` à la coupure, puis, au retour, une rafale de nuls gardés par la QoS fiable (dix Twist au plus). Rien au retour : **à rapporter** (le robot s'est arrêté par son deadman, la télécommande ne l'a pas dit) |
+| 2 | **ARME, POUSSE, ON LA TUE** (`docker kill`, SIGKILL) | PC : une rafale **`OK`** (« coupée net » attendu : rien ne part) ; plus aucun Twist ensuite ; `ps` vide. Puis `docker start` |
+| 3 | **ARME, POUSSE, ON LA TUE PAR SIGTERM** (`docker stop --signal SIGTERM`) | la télécommande conduit encore ~10 s (le `ros2 launch` en PID 1 ignore SIGTERM), puis Docker la tue : PC, une rafale **`OK`**, plus aucun Twist ensuite ; `ps` vide. Un arrêt propre (cinq nuls) au lieu de 10 s : **à noter** (SIGTERM n'est plus ignoré). Puis `docker start` |
+| 4 | **DÉSARMÉ : TOUCHE « RÉGLAGES », « ÉTEINDRE LA TÉLÉCOMMANDE », PUIS « ÉTEINDRE »** | décision 73 : le STOP part d'abord (`jeu/console` stop, `animation` false), puis le Pi `c` s'éteint (écran noir, LED verte éteinte). PC : aucun Twist (désarmé) |
 
-Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (quatre lignes `OK`, ou ce
-qui a manqué) se note dans `docs/tickets.md`, ligne T3.
+Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (lignes `OK`, `ps` vides, ou
+ce qui a manqué) se note dans `docs/tickets.md`, ligne T3.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous

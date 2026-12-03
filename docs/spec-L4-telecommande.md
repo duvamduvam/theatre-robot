@@ -1428,3 +1428,18 @@ relecture adverse.
     `jeu/console` stop, puis l'hôte ; désarmé, `animation` false, `jeu/console` stop, puis l'hôte ;
     hôte qui refuse, le STOP est parti. Mutants rouges : STOP retiré, ordre inversé, désarmement seul
     à la place du STOP, anti-rebond devant la demande.
+74. **T3 se mesure en tuant le conteneur, manche armé** (décision de David du 03/12, amende la
+    décision 59 ; question 1 du rapport de c-3 : « Éteindre » ne s'atteint qu'en quittant Conduire,
+    qui désarme déjà). En E3, manche ARMÉ, David conduit (faders poussés), on tue brutalement le
+    conteneur de la télécommande depuis le PC : `docker kill` (SIGKILL), puis une seconde fois un
+    arrêt par SIGTERM. Attendu, lu depuis le PC par `compter_nuls.py` : **plus aucun Twist non nul
+    après la mort** — cinq nuls si le chemin propre a le temps de partir, sinon rien, et le deadman de
+    400 ms du robot coupe ; et **aucun processus de la télécommande vivant sur le Pi** (`ps` après
+    coup). « Éteindre » se vérifie à part, manche désarmé (décision 73 : STOP puis extinction).
+    **Écrit en c-3** (branche `l4d1c-3`) : `compter_nuls.py` juge une rafale finie bonne si elle finit
+    par zéro à cinq nuls après un Twist non nul (« chemin propre », « interrompu », « coupée net ») ;
+    plus de cinq nuls ou aucun Twist non nul : à lire ; l'échec, des Twist qui arrivent encore au
+    Ctrl-C, est dit `KO`. Déroulé : `operations.md` § « Essai E3 ». Précisé : `docker stop` seul
+    enverrait SIGINT (le `stop_signal` du compose, l'arrêt PROPRE, déjà éprouvé par TC22) ; le SIGTERM
+    s'envoie par `docker stop --signal SIGTERM`. Le `ros2 launch` en PID 1 l'ignore (mesuré le 28/11
+    sur la sono) : la télécommande conduit encore jusqu'au SIGKILL de Docker, 10 s plus tard.

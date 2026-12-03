@@ -1,10 +1,13 @@
-"""Mesure de T3 (spec L4 décision 59, essai E3 de L4d-1c c-3) : les Twist de `cmd_vel_remote` vus
-DEPUIS LE PC, rafale par rafale, et ce qui la termine.
+"""Mesure de T3 (spec L4 décisions 59 et 74, essai E3 de L4d-1c c-3) : les Twist de `cmd_vel_remote`
+vus DEPUIS LE PC, rafale par rafale, et ce qui la termine.
 
-Ce que E3 attend : manche armé, faders poussés, puis une coupure (réseau coupé, service arrêté,
-redéploiement, « Éteindre ») ; la rafale doit finir par CINQ Twist nuls (logique.ZEROS), puis plus
-rien. Une rafale = des Twist séparés de moins de SILENCE_S ; une rafale qui finit sur un Twist non
-nul, ou par moins de cinq nuls, est un ÉCHEC à rapporter.
+Ce que E3 attend (décision 74) : manche armé, faders poussés, on TUE le conteneur de la télécommande
+(SIGKILL, puis SIGTERM) ; après la mort, PLUS AUCUN Twist non nul. La rafale finit donc par cinq nuls
+(logique.ZEROS, le chemin propre a eu le temps de partir), par moins (il a été coupé en route), ou
+net sur un Twist non nul (rien n'est parti : le deadman de 400 ms du robot coupe) — les trois sont
+bons. L'ÉCHEC est une rafale qui ne finit pas : des Twist arrivent encore (un nœud orphelin), dit au
+Ctrl-C. Une rafale = des Twist séparés de moins de SILENCE_S. Plus de cinq nuls, ou aucun Twist non
+nul (faders au centre) : à lire, le test ne prouve rien.
 
 Ce script LIT seulement (un abonnement, fiable profondeur 10 comme l'éditeur) : il ne publie rien.
 Lancé sur le PC dans l'image de la télécommande de la sim (ROS Jazzy), domaine 42, réseau de l'hôte :
@@ -31,7 +34,8 @@ def rafales(messages, silence_s=SILENCE_S):
 
 
 def verdict(rafale):
-    """(bon, texte) : bon si la rafale finit par EXACTEMENT cinq nuls précédés d'un Twist non nul."""
+    """(bon, texte) d'une rafale FINIE : bon si elle finit par zéro à cinq nuls précédés d'un Twist
+    non nul — plus aucun Twist non nul après la fin (décision 74)."""
     nuls = 0
     for _, lin, ang in reversed(rafale):
         if lin != 0.0 or ang != 0.0:
@@ -43,7 +47,16 @@ def verdict(rafale):
     if avant is None:
         return False, texte + " ; aucun Twist non nul (manche pas poussé ?) : à lire"
     texte += f" après ({avant[1]:+.3f} m/s, {avant[2]:+.3f} rad/s)"
-    return nuls == NULS_ATTENDUS, texte
+    if nuls > NULS_ATTENDUS:
+        return False, texte + f" ; plus de {NULS_ATTENDUS} nuls (faders ramenés au centre ?) : à lire"
+    fin = ("chemin propre" if nuls == NULS_ATTENDUS
+           else "coupée net, le deadman du robot arrête" if nuls == 0 else "chemin propre interrompu")
+    return True, texte + " : " + fin
+
+
+def en_cours(messages, maintenant, silence_s=SILENCE_S):
+    """Vrai si le dernier Twist date de SILENCE_S au plus : la rafale n'est pas finie."""
+    return bool(messages) and maintenant - messages[-1][0] <= silence_s
 
 
 def main():
@@ -71,9 +84,11 @@ def main():
                 dites = len(finies)
     except KeyboardInterrupt:
         pass
+    if en_cours(vus, time.monotonic()):
+        print("KO  des Twist arrivent encore : un nœud publie toujours (orphelin ?)", flush=True)
     finies = rafales(vus)
     bons = sum(verdict(r)[0] for r in finies)
-    print(f"Bilan : {len(finies)} rafale(s), {bons} finie(s) par {NULS_ATTENDUS} nuls.")
+    print(f"Bilan : {len(finies)} rafale(s), {bons} finie(s) sans Twist non nul après la fin.")
     noeud.destroy_node()
     rclpy.try_shutdown()
     return 0
