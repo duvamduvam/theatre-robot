@@ -90,7 +90,8 @@ PTS: dict[str, tuple[float, float, float]] = {
     "barre_24v": (20, -130, Z_BOITE),
     "fusibles_amont": (20, -130, Z_BOITE + 60),
     "etoile": (-60, -135, Z_BOITE),
-    "dist_audio": (20, -130, Z_BOITE + 120),  # rail 12 V AUDIO de la boîte, séparé des autres 12 V (David 03/12)
+    "dist_audio": (40, 135, Z_BOITE + 120),   # rail 12 V AUDIO : contre le pan GAUCHE, près de la charnière, du côté
+                                              # de la SD-150 et de la porte (câble de l'ampli court ; avant il traversait le torse, vu par David 04/12)
     "routeur": (-60, 100, 60),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47, fiche Victron) : contre le pan arrière,
     # en bas du torse (la caisse est pleine) — PROPOSITION du 22/11, à valider par David

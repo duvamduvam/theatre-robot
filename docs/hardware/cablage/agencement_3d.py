@@ -41,7 +41,7 @@ TAILLES = {
     "conv_12v": (97, 38, 159),
     "conv_150": (199, 50, 110),         # SD-150B-12 À ACHETER : 199 × 110 × 50 (fiche), sur la tranche ; place NON décidée
     "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
-    "dist_audio": (90, 40, 30),         # rail 12 V audio de la boîte de distribution
+    "dist_audio": (90, 40, 30),         # rail 12 V audio, boîtier à part contre le pan gauche
     "barre_24v": (90, 40, 60),          # boîte de distribution, face à la porte (≈)
     "etoile": (60, 30, 30),
     "fusibles_amont": (90, 40, 40),
