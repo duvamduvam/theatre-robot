@@ -1421,3 +1421,10 @@ relecture adverse.
     s'il est armé, décision 12, puis `jeu/console` stop et `animation` false), et seulement ensuite
     demande l'extinction à l'hôte. Raison : éteindre la télécommande, c'est perdre son bouton STOP ;
     Didier qui se promène seul doit être arrêté avant, il repart au GO d'une autre console.
+    **Écrit en c-3** (branche `l4d1c-3`) : `_a_eteindre` appelle `_a_stop` (le STOP de la page
+    scène, à l'identique : Twist nuls si armé, `animation` false, `jeu/console` stop), puis le pilote
+    `hote` ; aucun anti-rebond n'arrête la demande (un « Éteindre » 1 ms après un STOP renvoie le STOP
+    et appelle l'hôte). Gravé par `test_eteindre.py` : armé, cinq nuls, `animation` false,
+    `jeu/console` stop, puis l'hôte ; désarmé, `animation` false, `jeu/console` stop, puis l'hôte ;
+    hôte qui refuse, le STOP est parti. Mutants rouges : STOP retiré, ordre inversé, désarmement seul
+    à la place du STOP, anti-rebond devant la demande.

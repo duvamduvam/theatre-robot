@@ -137,8 +137,9 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
 12. **Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages (en
    rouge), puis un écran de confirmation, « Retour » et « Éteindre », en haut du corps : jamais sous la
    ligne qui l'ouvre (un second contact n'éteint pas). `eteindre` n'est acceptée que de l'écran (le gant :
-   refusé) ; elle **désarme d'abord** (cause « extinction » : cinq Twist nuls et `jeu/console` stop si le
-   manche était armé), puis appelle le pilote `hote`. Une demande qui n'a pas pu être posée est un refus
+   refusé) ; elle passe **toujours par le STOP d'abord**, manche armé ou non (décision 73 : cinq Twist
+   nuls si armé, `animation` false, `jeu/console` stop), puis appelle le pilote `hote`, même juste après
+   un STOP. Une demande qui n'a pas pu être posée est un refus
    (« extinction impossible », au bandeau). Sur le Pi, l'unité `didier-extinction.path` de l'hôte voit la
    demande et éteint ; Docker arrête le conteneur par SIGINT (le nœud se met au repos). La rallumer :
    débrancher puis rebrancher son alimentation.

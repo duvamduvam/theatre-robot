@@ -14,7 +14,7 @@ from conftest import MONO
 from telecommande_core import reglages
 from telecommande_core.pilotes import materiel, sim
 from telecommande_core.pilotes.hote_fichier import HoteFichier
-from test_roues import DESARME, arme, roues
+from test_roues import arme, roues
 
 SYSTEMD = MONO / "machines" / "telecommande" / "systemd"
 DOSSIER_HOTE = "/run/didier-extinction"
@@ -70,43 +70,67 @@ def test_eteindre_refuse_depuis_le_gant_rien_ne_part():
     assert tc._arme and sorties == [] and pilotes.hote.demandes == 0
 
 
-# ---------------------------------------------------------------- désarmer d'abord (décision 58)
-def test_eteindre_desarme_d_abord_puis_demande_a_l_hote():
+# ---------------------------------------------------------------- le STOP d'abord (décisions 58 et 73)
+# Décision 73 (David, 03/12) : armé ou non, le chemin du STOP (`_a_stop`, à l'identique de la page
+# scène), PUIS la demande à l'hôte.
+ANIMATION_OFF = ("animation", False, 0)
+STOP_CONSOLE = ("jeu/console", {"cmd": "stop"}, 0)
+ZERO = ("cmd_vel_remote", (0.0, 0.0), 0)
+HOTE = ("hote", "eteindre", 0)
+
+
+def _avec_temoin(tc, pilotes, sorties, pose=True):
+    tc.pilotes = type(pilotes)(pilotes.ecran, pilotes.toucher, pilotes.gant, pilotes.manche,
+                               HoteTemoin(sorties, pose))
+
+
+def test_eteindre_arme_cinq_nuls_le_stop_puis_l_hote():
     """Armé (onglet Conduire : la confirmation n'y mène pas, l'action est appelée telle quelle) : cinq
-    Twist nuls, `jeu/console` stop, PUIS la demande ; plus rien sur `cmd_vel_remote` ensuite."""
+    Twist nuls, `animation` false, `jeu/console` stop, PUIS la demande ; plus rien sur `cmd_vel_remote`."""
     tc, sorties, pilotes = arme()
-    tc.pilotes = type(pilotes)(pilotes.ecran, pilotes.toucher, pilotes.gant, pilotes.manche, HoteTemoin(sorties))
+    _avec_temoin(tc, pilotes, sorties)
     assert tc.action("eteindre", "ecran", None, 1060) == ""
-    assert sorties == DESARME + [("hote", "eteindre", 0)]
+    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, HOTE]
     assert tc._arme is False and tc.vue(1060)["flash"] == "extinction demandée"
     tc.pilotes.manche.injecter(0.0, 1.0)
     tc.battement(1100)
     tc.tic(1100)
-    assert roues(sorties) == DESARME
+    assert roues(sorties) == [ZERO] * 5 + [STOP_CONSOLE]
 
 
-def test_eteindre_desarme_l_arret_vaut_aussi_contre_le_rebond():
-    """Le désarmement d'« Éteindre » est un désarmement comme les autres : GO et armer refusés 1 s."""
+def test_eteindre_desarme_le_stop_part_quand_meme_puis_l_hote():
+    """Désarmé : Didier est arrêté avant que la télécommande perde son STOP (décision 73)."""
+    tc, sorties, pilotes = arme()
+    tc.action("lacher", "ecran", None, 1050)
+    sorties.clear()
+    _avec_temoin(tc, pilotes, sorties)
+    assert tc.action("eteindre", "ecran", None, 3000) == ""
+    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, HOTE]
+
+
+def test_eteindre_juste_apres_un_stop_la_demande_part_quand_meme():
+    """Aucun anti-rebond sur « Éteindre » : 1 ms après un STOP, le STOP repart et l'hôte est appelé."""
+    tc, sorties, pilotes = arme()
+    tc.action("stop", "ecran", None, 1050)
+    sorties.clear()
+    _avec_temoin(tc, pilotes, sorties)
+    assert tc.action("eteindre", "ecran", None, 1051) == ""
+    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, HOTE]
+
+
+def test_eteindre_l_arret_vaut_aussi_contre_le_rebond():
+    """Le STOP d'« Éteindre » est un STOP comme les autres : GO refusé pendant 1 s."""
     tc, sorties, pilotes = arme()
     tc.action("eteindre", "ecran", None, 1060)
     assert tc.action("go", "ecran", None, 2059) == "refusé : arrêté à l'instant, retouche dans 1 s"
 
 
-def test_eteindre_desarme_meme_si_l_hote_refuse():
+def test_eteindre_le_stop_part_meme_si_l_hote_refuse():
     tc, sorties, pilotes = arme()
-    tc.pilotes = type(pilotes)(pilotes.ecran, pilotes.toucher, pilotes.gant, pilotes.manche,
-                               HoteTemoin(sorties, pose=False))
+    _avec_temoin(tc, pilotes, sorties, pose=False)
     assert tc.action("eteindre", "ecran", None, 1060) == "refusé : extinction impossible (hôte erreur)"
     assert tc._refus["code"] == "extinction_impossible"
-    assert sorties == DESARME + [("hote", "eteindre", 0)] and tc._arme is False
-
-
-def test_eteindre_desarme_rien_ne_part_pour_le_robot():
-    """Désarmé : l'extinction n'envoie rien au robot (ni Twist ni `jeu/console`)."""
-    tc, sorties, pilotes = arme()
-    tc.action("lacher", "ecran", None, 1050)
-    sorties.clear()
-    assert tc.action("eteindre", "ecran", None, 3000) == "" and sorties == [] and pilotes.hote.demandes == 1
+    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, HOTE] and tc._arme is False
 
 
 # ---------------------------------------------------------------- le pilote `hote` du matériel

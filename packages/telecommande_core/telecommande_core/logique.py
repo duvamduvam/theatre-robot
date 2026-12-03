@@ -60,9 +60,10 @@ L4c : BUG = un texte sur `ticket` (le pont web l'écrit) ; la luminosité part s
 
 « Éteindre la télécommande » (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages, puis un
 écran de confirmation (« Retour », « Éteindre », hors de la bande de la ligne touchée). `eteindre`
-n'est acceptée que de l'écran ; elle DÉSARME d'abord (cause « extinction », comme les huit autres :
-Twist nuls puis `jeu/console` stop si le manche était armé), puis appelle le pilote `hote`. Une
-demande que l'hôte n'a pas pu poser est un refus dit au bandeau.
+n'est acceptée que de l'écran ; elle passe TOUJOURS par le chemin du STOP, manche armé ou non
+(décision 73 : éteindre la télécommande, c'est perdre son STOP ; Didier est arrêté avant) — Twist nuls
+si armé, `animation` false, `jeu/console` stop —, puis appelle le pilote `hote`, même juste après un
+STOP (aucun anti-rebond ici). Une demande que l'hôte n'a pas pu poser est un refus dit au bandeau.
 """
 import json
 import math
@@ -525,10 +526,10 @@ class Telecommande:
         return self._accepter()
 
     def _a_eteindre(self, origine, arg, t_ms):
-        """Décisions 40 et 58 : de l'écran seulement ; désarmé AVANT la demande à l'hôte."""
+        """Décisions 40, 58 et 73 : de l'écran seulement ; le STOP AVANT la demande à l'hôte."""
         if origine != "ecran":
             return self._refuser("eteindre_hors_ecran", "refusé : on éteint depuis l'écran", t_ms)
-        self._desarmer("extinction", t_ms)
+        self._a_stop(origine, None, t_ms)
         self.sous = None
         if not self.pilotes.hote.eteindre():
             return self._refuser("extinction_impossible",

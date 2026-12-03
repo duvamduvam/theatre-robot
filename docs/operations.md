@@ -122,9 +122,9 @@ Santé des familles : témoins `ecran`, `toucher`, `gant` de l'enveloppe, `diagn
 manche se désarme en 1 s au plus. Ce que le logiciel ne voit pas : un câble HDMI débranché ou une dalle
 éteinte (le framebuffer existe toujours), une dalle tactile qui ne répond plus (elle n'émet rien).
 
-**Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40 et 58) : Réglages, 4e ligne « Éteindre la
-télécommande », puis « Éteindre » sur l'écran de confirmation (« Retour » pour renoncer). Le manche est
-désarmé d'abord, puis le conteneur écrit `/run/didier-extinction/demande` (monté sous `/hote/extinction`,
+**Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40, 58 et 73) : Réglages, 4e ligne « Éteindre la
+télécommande », puis « Éteindre » sur l'écran de confirmation (« Retour » pour renoncer). Le STOP part
+d'abord, armé ou non (Didier s'arrête, il repart au GO d'une autre console), puis le conteneur écrit `/run/didier-extinction/demande` (monté sous `/hote/extinction`,
 seul dossier de l'hôte où il écrit) ; l'unité `didier-extinction.path` de l'hôte la voit, le service
 qu'elle déclenche efface la demande et lance `systemctl poweroff` ; Docker arrête le conteneur par
 SIGINT. Pour rallumer : débrancher puis rebrancher l'alimentation du Pi. Le déploiement copie le service
