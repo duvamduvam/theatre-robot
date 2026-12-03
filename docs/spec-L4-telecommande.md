@@ -1416,3 +1416,8 @@ relecture adverse.
     manche d'abord, décision 12, puis le rebond). Tests : écran `erreur` et pied → `animation` false,
     `jeu/console` stop ; manche armé → cinq Twist nuls d'abord ; toucher ailleurs (y = 261 compris) →
     rien ; jamais rendu et pied → STOP.
+73. **« Éteindre » arrête Didier d'abord** (décision de David du 03/12, amende la décision 58) :
+    manche armé ou non, « Éteindre » confirmé passe par le chemin du STOP (désarmement du manche
+    s'il est armé, décision 12, puis `jeu/console` stop et `animation` false), et seulement ensuite
+    demande l'extinction à l'hôte. Raison : éteindre la télécommande, c'est perdre son bouton STOP ;
+    Didier qui se promène seul doit être arrêté avant, il repart au GO d'une autre console.
