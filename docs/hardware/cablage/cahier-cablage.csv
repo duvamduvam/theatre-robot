@@ -1,7 +1,7 @@
 repere;de;a;famille;tension;section_mm2;fusible_A;connecteur;chemin;longueur_cm;couleur;statut;note
 P01;Pack + (sortie BMS);Fusible général;puissance;24V;6;40;cosse œillet M6;caisse basse;35;rouge;a_cabler;"calibre du fusible général : moteurs 250 W (≈ 10,4 A chacun, David 08/11), 40 A temporisé cohérent, pointes à mesurer ; lame MIDI ou verre 6×32 selon support"
-P02;Fusible général;Barre 24 V permanente;puissance;24V;6;40;cosse œillet;caisse basse;50;rouge;a_cabler;la barre permanente alimente ce qui doit survivre à l'arrêt d'urgence
-P03;Barre 24 V permanente;Relais 40 A (contact);puissance;24V;6;40;cosse œillet;caisse basse;45;rouge;a_cabler;relais au plus près du pack (relevé §5.2)
+P02;Fusible général;Barre 24 V permanente (caisse);puissance;24V;6;40;cosse œillet;caisse basse;20;rouge;a_cabler;la barre permanente alimente ce qui doit survivre à l'arrêt d'urgence
+P03;Barre 24 V permanente (caisse);Relais 40 A (contact);puissance;24V;6;40;cosse œillet;caisse basse;15;rouge;a_cabler;relais au plus près du pack (relevé §5.2)
 P04;Relais 40 A (contact);Barre 24 V moteurs;puissance;24V_MOT;6;40;cosse œillet;caisse basse;20;orange;a_cabler;tout ce qui est en aval est coupé par le coup-de-poing et le chien de garde
 P05;Barre 24 V moteurs;SmartDrive40 gauche B+;puissance;24V_MOT;4;25;bornier vert SmartDrive;caisse basse;55;orange;a_cabler;"fusible par driver au bloc 24 V moteurs ; calibre = courant roue mesuré × 1,5"
 P06;Barre 24 V moteurs;SmartDrive40 droit B+;puissance;24V_MOT;4;25;bornier vert SmartDrive;caisse basse;50;orange;a_cabler;idem P05

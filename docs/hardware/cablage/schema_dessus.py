@@ -26,7 +26,9 @@ from pathlib import Path
 
 ICI = Path(__file__).parent
 SCAD = Path(sys.argv[1]) if len(sys.argv) > 1 else \
-    ICI.parents[4] / "plans/elec/bloc-24v/bloc-24v.scad"   # cablage → … → didier/plans
+    next((c for c in (ICI.parents[4] / "plans/elec/bloc-24v/bloc-24v.scad",
+                      Path.home() / "Nextcloud/dev/didier/plans/elec/bloc-24v/bloc-24v.scad") if c.exists()),
+         ICI.parents[4] / "plans/elec/bloc-24v/bloc-24v.scad")   # arbre principal, sinon copie de travail
 TXT = SCAD.read_text(encoding="utf-8")
 
 

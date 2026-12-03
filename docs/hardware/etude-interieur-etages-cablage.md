@@ -15,7 +15,7 @@ Pièces jointes :
 | [`cablage/bornier-distribution.png`](cablage/bornier-distribution.png) | **le plan simple** : une ligne par tension, borniers verts 5,08 et cosses à vis, généré par `cablage/schema_bornier.py` depuis le cahier ; demandé par David le 07/11, à préférer pour lire la distribution ; depuis le 03/12 : rangées de la boîte de distribution puis de la caisse |
 | [`cablage/schema-alim.svg`](cablage/schema-alim.svg) | la distribution d'énergie câble par câble, plus et masses, générée depuis le cahier par `cablage/schema_alim.py`, en trois colonnes caisse / boîte de distribution / charges (un seul point de distribution, 03/12) ; pointillés = câbles absents du cahier, proposés le 07/11 |
 | [`cablage/schema-dessus.svg`](cablage/schema-dessus.svg) | les platines vues de dessus, à l'échelle : boîte de distribution (rail 24 V + étoile, rails 12 V / 5 V) et caisse (barre 24 V permanente, 24 V moteurs), avec les 47 lignes de puissance et de masse ; croisements dessinés en pont ; générée par `cablage/schema_dessus.py` (chemin de `bloc-24v.scad` en argument hors de l'arbre principal) |
-| [`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) | **le cahier de câblage** : 74 fils, un par ligne, dérivés des connecteurs des 5 cartes ; `cablage/check_cablage.py` vérifie section contre fusible (0 erreur, 66 longueurs à mesurer) |
+| [`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) | **le cahier de câblage** : 82 fils (04/12), un par ligne ; `cablage/check_cablage.py` vérifie section contre fusible (0 erreur) ; longueurs calculées par `cablage/longueurs.py`, aucune à mesurer |
 | `~/Nextcloud/dev/didier/plans/elec/etages/` (dépôt `didier`, hors de ce dépôt) | le modèle paramétrique OpenSCAD des plaques et des rails, rendus et DXF de démonstration |
 
 ---
@@ -350,7 +350,7 @@ Ce qu'il fixe déjà, et qui ne dépend d'aucune mesure :
 Le repère du cahier va sur une étiquette Marklife à chaque bout (15 s entre deux étiquettes,
 sinon elle cale). Le script produira la liste d'étiquettes quand les longueurs seront là.
 
-Ce qui manque au cahier et ne se devine pas : **66 longueurs** (après le gabarit carton, ruban
+Ce qui manquait au cahier (réglé le 21/11 : longueurs calculées sur le modèle, plus de gabarit carton) : **66 longueurs** (après le gabarit carton, ruban
 à mesurer en suivant le chemin réel), la tension d'alimentation du BLX4, la polarité du jack
 du VoiceTone, le courant du klaxon, le modèle du relais 40 A et de son courant de bobine.
 
