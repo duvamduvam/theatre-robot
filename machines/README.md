@@ -21,8 +21,7 @@ chargé par Ansible (`include_vars`, en tête de `deploy-pios.yml` et `install-p
 | Variable | Rôle |
 |---|---|
 | `project_ros_dir`, `project_name` | dossier `~/ros2_ws/src/<project_ros_dir>/` du Pi, nom du conteneur et du service |
-| `conf_machine_dir` | la conf de la machine sur le PC : `{{ machines_dir }}/<machine>` (copiée dans `src/<projet>/conf/`), ou `legacy/<projet>/conf` pour une machine pas encore déménagée |
-| `local_project_dir` | SEULEMENT les machines restées dans `legacy/` : leur projet entier part par la copie « projet » |
+| `conf_machine_dir` | la conf de la machine sur le PC : `{{ machines_dir }}/<machine>`, copiée dans `src/<projet>/conf/` (toutes les machines ; la copie « projet » depuis `legacy/` est supprimée en L4d-1c c-3) |
 | `packages` | packages de `packages/` copiés dans `ros2_ws/src/` (défaut : `packages_default` de `deploy/vars/main.yml`) |
 | `donnees_dir` | robot seul : `data/` → `src/robot/{json,medias,db}`, et les deux gardes des éditions (L1d) |
 | `audios_prives` | `true` (robot, sono ; spec L3 décision 23, L3c) : les audios privés (hors dépôt, `medias_prives_dir` de `deploy/vars/main.yml`) → `src/<projet>/medias/audios/`, vérifiés contre le manifeste `data/json/audios-prives.json` avant et après la copie, et par `ecart-pi.sh` (volet d) ; sans `donnees_dir`, le manifeste est copié aussi dans `src/<projet>/medias/audios-prives.json` |

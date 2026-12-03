@@ -85,7 +85,8 @@ fichiers système…) a quitté `hosts` pour `machines/<machine>/machine.yml`, c
 `include_vars` en `pre_tasks` ; `hosts` = groupes, IP, utilisateur, clé et `machine:` (convention :
 `machines/README.md`). Le rôle `synchronise` copie `machines/<machine>/` (sans `machine.yml`,
 `README.md`, `secret`) dans `src/<robot|vision>/conf/` : **chemins Pi et conteneur inchangés**. La
-vision ne reçoit plus sa copie « projet » ; la télécommande, oui (`local_project_dir`, lot L4).
+vision ne reçoit plus sa copie « projet » ; la télécommande non plus depuis L4d-1b, et la copie « projet »
+elle-même est supprimée en L4d-1c c-3 (spec L4 décision 66).
 Nettoyage conditionnel au premier déploiement (listes qui ne se vident jamais) :
 `chemins_retires_sim` (la partie sim restée dans `src/robot/conf/` — banc x86, scripts de fumée et
 de vérification de la sim, minuterie — et `src/vision/conf/docker/x86`) et

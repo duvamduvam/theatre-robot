@@ -867,7 +867,7 @@ HOTES_MACHINES = {"r": "robot", "ai": "vision", "c": "telecommande", "s": "sono"
 VARIABLES_DE_CONTENU = ["packages", "sentinelle_build", "launch_cmd", "noeuds_attendus",
                         "dossiers_montes", "secrets_hote", "telechargements_hote", "fichiers_etc",
                         "unites_systemd", "paquets_hote", "project_ros_dir", "project_name",
-                        "local_project_dir", "donnees_dir", "conf_machine_dir", "apt_packages",
+                        "donnees_dir", "conf_machine_dir", "apt_packages",
                         "edition_donnees",
                         # L3c (spec L3 décision 23) : audios privés et sha déployé, par machine.
                         "audios_prives", "sha_deploye",

@@ -1428,6 +1428,16 @@ relecture adverse.
     `jeu/console` stop, puis l'hôte ; désarmé, `animation` false, `jeu/console` stop, puis l'hôte ;
     hôte qui refuse, le STOP est parti. Mutants rouges : STOP retiré, ordre inversé, désarmement seul
     à la place du STOP, anti-rebond devant la demande.
+    **Relecture adverse de c-3** (Fable, 03/12, rien de bloquant ; règles ajoutées, toutes dans le
+    sens sûr) : (1) liaison pas `ok` : on éteint quand même, mais le bandeau le dit (« extinction : STOP
+    non confirmé, liaison perdue » ou « absente ») ; (2) les boutons de la confirmation sont en BAS du
+    corps, sous TOUTES les lignes de Réglages (une rafale sur Vitesse ou Luminosité tombait sur
+    « Éteindre »), et « Éteindre » est refusé pendant 1 s après l'image qui montre la confirmation
+    (« Éteindre trop tôt », même règle que GO, décision 71 ; redaté à chaque réouverture) ; (3) demande
+    posée, état « extinction en cours » : Armer et GO refusés (bandeau) jusqu'à la mort du nœud ; (4) la
+    confirmation se referme seule après 10 s sans contact. Côté mesure (décision 74), `compter_nuls.py`
+    ne compte jamais bonne une rafale encore en cours au Ctrl-C, sort en code 1 dès un KO, et dit que
+    « coupée net » est vu du PC : la preuve d'E3 est le `ps` vide.
 74. **T3 se mesure en tuant le conteneur, manche armé** (décision de David du 03/12, amende la
     décision 59 ; question 1 du rapport de c-3 : « Éteindre » ne s'atteint qu'en quittant Conduire,
     qui désarme déjà). En E3, manche ARMÉ, David conduit (faders poussés), on tue brutalement le

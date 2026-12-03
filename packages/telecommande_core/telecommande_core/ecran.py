@@ -115,11 +115,12 @@ def _lacher():
 
 
 def _confirmation():
-    """« Retour » et « Éteindre » (170 x 62, écart 12, centrés), EN HAUT du corps : au-dessus de la
-    bande de la 4e ligne de Réglages (y 148 à 182), sinon un second contact sur « Éteindre la
-    télécommande » éteindrait (spec L4 décision 40, leçon de Lâcher / Armer)."""
-    y0 = CORPS_Y0 + 46
-    return {"retour": (64, y0, 234, y0 + 62), "eteindre": (246, y0, 416, y0 + 62)}
+    """« Retour » et « Éteindre » (170 x 62, écart 12, centrés), EN BAS du corps : sous TOUTES les
+    lignes de Réglages (la dernière finit à y 182), sinon un second contact — ou une rafale sur
+    Vitesse ou Luminosité (relecture adverse de c-3) — éteindrait (spec L4 décision 40, leçon de
+    Lâcher / Armer). La logique refuse en plus « Éteindre » pendant 1 s après son apparition."""
+    y1 = CORPS_Y1 - 6
+    return {"retour": (64, y1 - 62, 234, y1), "eteindre": (246, y1 - 62, 416, y1)}
 
 
 def zones(vue):
@@ -311,9 +312,8 @@ def _pied(d, vue):
         d.text((x0 + 26, CORPS_Y1 + 30), mot, font=police, fill=couleur, anchor="lm")
 
 
-def _flash(d, vue, droite):
+def _flash(d, vue, droite, y1=CORPS_Y1 - 6):
     if vue["flash"]:
-        y1 = CORPS_Y1 - 6
         d.rounded_rectangle([10, y1 - 26, droite, y1], radius=4, fill=AMBRE)
         _texte(d, 20, y1 - 13, vue["flash"], _police("sans", 15, 700), AMBRE_TEXTE, largeur=droite - 30)
 
@@ -422,15 +422,16 @@ def _corps_reglages(img, d, vue):
 
 
 def _corps_eteindre(img, d, vue):
-    """La question au-dessus des deux boutons ; « Éteindre » bordé de rouge ; l'aide en bas."""
+    """La question et l'aide en haut, le bandeau sous elles, les deux boutons en bas ; « Éteindre »
+    bordé de rouge."""
     c = vue["corps"]
-    _texte(d, LARGEUR // 2, CORPS_Y0 + 22, c["question"], _police("sans", 21, 700), TEXTE, "mm")
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 26, c["question"], _police("sans", 21, 700), TEXTE, "mm")
+    _texte(d, LARGEUR // 2, CORPS_Y0 + 56, c["aide"], _police("sans", 14, 500), DOUX, "mm")
     for cle, r in _confirmation().items():
         _bouton(d, r, BTN_FOND, STOP if cle == "eteindre" else BTN_BORD)
         _texte(d, (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, c[cle].upper(), _condensee(25),
                STOP if cle == "eteindre" else TEXTE, "mm")
-    _texte(d, LARGEUR // 2, CORPS_Y1 - 40, c["aide"], _police("sans", 14, 500), DOUX, "mm")
-    _flash(d, vue, LARGEUR - 10)
+    _flash(d, vue, LARGEUR - 10, CORPS_Y0 + 100)       # au-dessus des boutons, qu'il ne cache pas
 
 
 def _corps_armer(img, d, vue):

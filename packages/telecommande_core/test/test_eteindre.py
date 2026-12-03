@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 
+import pytest
 import yaml
 
 from conftest import MONO
@@ -51,16 +52,110 @@ def test_reglages_ligne_4_ouvre_la_confirmation_retour_y_revient():
     assert sorties == [] and pilotes.hote.demandes == 0                # ouvrir puis revenir : rien ne part
 
 
-def test_eteindre_touche_sur_la_confirmation_demande_l_extinction():
+def _confirmation(t):
+    """Manche armé puis Réglages (désarmé : onglet quitté), confirmation ouverte et AFFICHÉE à `t`
+    (liaison ok : un battement à `t`) ; sorties vidées."""
     tc, sorties, pilotes = arme()
-    tc.action("onglet", "ecran", "reglages", 2000)
-    tc.action("choisir", "ecran", 3, 2000)
-    tc.tic(2000)                                                       # la confirmation est AFFICHÉE
-    pilotes.toucher.injecter(330, 110)                                 # le centre de « Éteindre »
-    tc.tic(2050)
+    tc.action("onglet", "ecran", "reglages", t)
+    tc.action("choisir", "ecran", 3, t)
+    tc.battement(t)
+    tc.tic(t)
+    assert tc._affichee["ecran"] == "eteindre"
+    sorties.clear()
+    return tc, sorties, pilotes
+
+
+def _toucher(tc, pilotes, x, y, t):
+    tc.battement(t)
+    pilotes.toucher.injecter(x, y)
+    tc.tic(t)
+
+
+def test_eteindre_touche_sur_la_confirmation_demande_l_extinction():
+    tc, sorties, pilotes = _confirmation(2000)
+    _toucher(tc, pilotes, 330, 225, 3000)                              # le centre de « Éteindre »
     assert pilotes.hote.demandes == 1
-    vue = tc.vue(2050)
+    vue = tc.vue(3000)
     assert vue["flash"] == "extinction demandée" and vue["ecran"] == "reglages"
+
+
+# ---------------------------------------------------------------- relecture adverse de c-3
+def test_eteindre_refuse_moins_d_une_seconde_apres_la_confirmation_a_1_ms_pres():
+    """Comme GO (décision 71) : daté de l'image qui montre la confirmation."""
+    tc, sorties, pilotes = _confirmation(2000)
+    assert tc.action("eteindre", "ecran", None, 2999) == "refusé : Éteindre trop tôt, retouche dans 1 s"
+    assert tc._refus["code"] == "eteindre_trop_tot" and sorties == [] and pilotes.hote.demandes == 0
+    assert tc.action("eteindre", "ecran", None, 3000) == "" and pilotes.hote.demandes == 1
+
+
+def test_la_confirmation_rouverte_est_redatee():
+    """Fermée puis rouverte : le délai repart de la NOUVELLE image, pas de la première."""
+    tc, sorties, pilotes = _confirmation(2000)
+    tc.action("retour", "ecran", None, 2500)
+    tc.tic(2500)                                                       # Réglages affiché
+    tc.action("choisir", "ecran", 3, 5000)
+    tc.tic(5000)                                                       # la confirmation, de nouveau
+    assert tc.action("eteindre", "ecran", None, 5999) == "refusé : Éteindre trop tôt, retouche dans 1 s"
+    assert pilotes.hote.demandes == 0
+
+
+def test_rafale_sur_luminosite_puis_la_ligne_4_n_eteint_rien():
+    """Le scénario de la relecture : (330, 130), (330, 150), (330, 130) à 350 ms — Luminosité, la
+    4e ligne, puis un contact sur la confirmation : ni STOP ni extinction."""
+    tc, sorties, pilotes = arme()
+    tc.action("onglet", "ecran", "reglages", 1300)
+    tc.battement(1300)
+    tc.tic(1300)                                                       # Réglages affiché
+    sorties.clear()
+    for t, (x, y) in zip((1400, 1750, 2100), ((330, 130), (330, 150), (330, 130))):
+        _toucher(tc, pilotes, x, y, t)
+    assert pilotes.hote.demandes == 0
+    assert [t for t, _, _ in sorties] == ["robot_lights"]
+    assert tc.vue(2100)["ecran"] == "eteindre"
+
+
+@pytest.mark.parametrize("battement, bandeau", [(1000, "extinction : STOP non confirmé, liaison perdue"),
+                                                (None, "extinction : STOP non confirmé, liaison absente")])
+def test_liaison_pas_ok_on_eteint_quand_meme_le_bandeau_le_dit(battement, bandeau):
+    tc, sorties, pilotes = arme()
+    tc._battement_ms = battement                                       # perdue à 3000 ; ou jamais reçue
+    assert tc.action("eteindre", "ecran", None, 3000) == ""
+    assert pilotes.hote.demandes == 1 and tc.vue(3000)["flash"] == bandeau
+    assert [t for t, _, _ in sorties][-2:] == ["animation", "jeu/console"]
+
+
+def test_extinction_en_cours_armer_et_go_refuses():
+    tc, sorties, pilotes = arme()
+    assert tc.action("eteindre", "ecran", None, 1060) == ""
+    tc.action("onglet", "ecran", "conduire", 5000)
+    tc.battement(5000)
+    assert tc.action("armer", "ecran", None, 5000) == "refusé : extinction en cours"
+    assert tc.action("go", "gant", None, 5000) == "refusé : extinction en cours"
+    assert tc._refus["code"] == "extinction_en_cours" and not tc._arme
+
+
+def test_extinction_impossible_n_est_pas_en_cours():
+    tc, sorties, pilotes = arme()
+    _avec_temoin(tc, pilotes, sorties, pose=False)
+    tc.action("eteindre", "ecran", None, 1060)
+    assert tc._extinction is False
+
+
+def test_la_confirmation_se_referme_seule_apres_10_s_sans_contact():
+    tc, sorties, pilotes = _confirmation(2000)
+    tc.tic(11999)
+    assert tc.sous == "eteindre"
+    tc.tic(12000)
+    assert tc.sous is None and tc.vue(12000)["ecran"] == "reglages"
+
+
+def test_un_contact_repousse_la_fermeture():
+    tc, sorties, pilotes = _confirmation(2000)
+    _toucher(tc, pilotes, 240, 160, 8000)                              # hors des boutons : aucun effet
+    tc.tic(17999)
+    assert tc.sous == "eteindre"
+    tc.tic(18000)
+    assert tc.sous is None
 
 
 def test_eteindre_refuse_depuis_le_gant_rien_ne_part():
@@ -119,8 +214,10 @@ def test_eteindre_juste_apres_un_stop_la_demande_part_quand_meme():
 
 
 def test_eteindre_l_arret_vaut_aussi_contre_le_rebond():
-    """Le STOP d'« Éteindre » est un STOP comme les autres : GO refusé pendant 1 s."""
+    """Le STOP d'« Éteindre » est un STOP comme les autres : GO refusé pendant 1 s (hôte qui refuse :
+    pas d'extinction en cours, c'est bien l'anti-rebond qui parle)."""
     tc, sorties, pilotes = arme()
+    _avec_temoin(tc, pilotes, sorties, pose=False)
     tc.action("eteindre", "ecran", None, 1060)
     assert tc.action("go", "ecran", None, 2059) == "refusé : arrêté à l'instant, retouche dans 1 s"
 

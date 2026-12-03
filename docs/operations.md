@@ -268,10 +268,11 @@ docker run --rm -it --network host -e ROS_DOMAIN_ID=42 -e ROBOT_NAME=didier \
 
 Il écrit une ligne par rafale finie (des Twist à moins d'une seconde d'intervalle, puis plus d'une
 seconde de silence) : `OK` si elle finit par zéro à cinq nuls après un Twist non nul (« chemin
-propre », « chemin propre interrompu », « coupée net, le deadman du robot arrête »), `KO` si plus de cinq
-nuls ou aucun Twist non nul (à lire : faders au centre, le test ne prouve rien). Au Ctrl-C, `KO  des
-Twist arrivent encore` si un nœud publie toujours (orphelin), puis le bilan. Les faders restent POUSSÉS
-à chaque coupure.
+propre », « chemin propre interrompu », « coupée net vu du PC »), `KO` si plus de cinq nuls ou aucun
+Twist non nul (à lire : faders au centre, le test ne prouve rien). Au Ctrl-C, `KO  des Twist arrivent
+encore` si un nœud publie toujours (orphelin : cette rafale n'est jamais comptée bonne), puis le bilan ;
+code de sortie 1 dès un KO. « Coupée net » est vu DU PC : un silence du réseau donne la même chose,
+**la preuve de la mort est le `ps` vide** sur le Pi. Les faders restent POUSSÉS à chaque coupure.
 
 Depuis le PC (`c` = `pi@192.168.1.162`, clé `~/.ssh/keys/didier`) :
 

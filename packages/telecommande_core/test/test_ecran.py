@@ -100,21 +100,24 @@ def test_armer_n_est_jamais_sous_lacher():
 
 def test_zones_reglages_et_eteindre_gravees():
     """Réglages : quatre lignes, la 4e ouvre la confirmation (décision 40) ; la confirmation : « Retour »
-    et « Éteindre » côte à côte, en haut du corps."""
+    et « Éteindre » côte à côte, en bas du corps (relecture adverse de c-3)."""
     assert ecran.zones(VUES["reglages"])[4:] == [
         (356, 262, 480, 320, "stop", None), (10, 40, 470, 74, "choisir", 0), (10, 76, 470, 110, "choisir", 1),
         (10, 112, 470, 146, "choisir", 2), (10, 148, 470, 182, "choisir", 3)]
     assert ecran.zones(VUES["eteindre"])[4:] == [(356, 262, 480, 320, "stop", None),
-                                                 (64, 80, 234, 142, "retour", None),
-                                                 (246, 80, 416, 142, "eteindre", None)]
+                                                 (64, 194, 234, 256, "retour", None),
+                                                 (246, 194, 416, 256, "eteindre", None)]
 
 
-def test_eteindre_n_est_jamais_sous_la_ligne_qui_l_ouvre():
-    """Décision 40 (leçon de Lâcher / Armer) : un second contact sur « Éteindre la télécommande » tombe
-    sur la confirmation, jamais sur « Éteindre »."""
-    (lx0, ly0, lx1, ly1, *_), = [z for z in ecran.zones(VUES["reglages"]) if z[4:] == ("choisir", 3)]
+def test_eteindre_n_est_sous_aucune_ligne_de_reglages():
+    """Décision 40 (leçon de Lâcher / Armer) et relecture adverse de c-3 : un contact de plus sur
+    N'IMPORTE QUELLE ligne de Réglages (une rafale sur Vitesse ou Luminosité) ne tombe jamais sur
+    « Éteindre »."""
     (ex0, ey0, ex1, ey1, *_), = [z for z in ecran.zones(VUES["eteindre"]) if z[4] == "eteindre"]
-    assert ex1 <= lx0 or lx1 <= ex0 or ey1 <= ly0 or ly1 <= ey0
+    lignes = [z for z in ecran.zones(VUES["reglages"]) if z[4] == "choisir"]
+    assert len(lignes) == 4
+    for lx0, ly0, lx1, ly1, *_ in lignes:
+        assert ex1 <= lx0 or lx1 <= ex0 or ey1 <= ly0 or ly1 <= ey0, (lx0, ly0, lx1, ly1)
 
 
 def test_le_pied_manuel_est_ambre():

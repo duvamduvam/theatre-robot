@@ -41,7 +41,7 @@ def test_verdict_coupee_net_sur_un_twist_non_nul_bonne():
     """Décision 74 : SIGKILL, rien n'est parti ; plus aucun Twist ensuite, le deadman du robot coupe."""
     assert compter_nuls.verdict(_rafale(0.0, 20, 0)) == (
         True, "20 Twist en 0.95 s, finit par 0 nul(s) après (+0.150 m/s, +0.000 rad/s) : "
-              "coupée net, le deadman du robot arrête")
+              "coupée net vu du PC (preuve : le ps vide), le deadman du robot arrête")
 
 
 def test_verdict_chemin_propre_interrompu_bon():
@@ -60,7 +60,7 @@ def test_une_rotation_seule_n_est_pas_un_nul():
     rafale = _rafale(0.0, 0, 6) + [(0.35, 0.0, -0.517)]
     assert compter_nuls.verdict(rafale) == (
         True, "7 Twist en 0.35 s, finit par 0 nul(s) après (+0.000 m/s, -0.517 rad/s) : "
-              "coupée net, le deadman du robot arrête")
+              "coupée net vu du PC (preuve : le ps vide), le deadman du robot arrête")
 
 
 def test_verdict_rien_que_des_nuls_a_lire():
@@ -75,6 +75,33 @@ def test_en_cours_a_une_seconde_pres():
     assert compter_nuls.en_cours(messages, 11.1) is True        # 1,0 s : encore en cours
     assert compter_nuls.en_cours(messages, 11.101) is False
     assert compter_nuls.en_cours([], 11.0) is False
+
+
+def test_bilan_une_rafale_en_cours_n_est_jamais_bonne_code_1():
+    """Relecture adverse de c-3 : au Ctrl-C, des Twist arrivent encore — même finissant par cinq nuls
+    (la rafale bouge encore), elle compte KO ; le code de sortie le dit."""
+    messages = _rafale(0.0, 20, 5) + _rafale(10.0, 20, 5)            # la 2e : dernier Twist à 11,20
+    assert compter_nuls.bilan(messages, 12.0) == (
+        ["KO  des Twist arrivent encore : un nœud publie toujours (orphelin ?)",
+         "Bilan : 2 rafale(s), 1 finie(s) sans Twist non nul après la fin, 1 KO. "
+         "Preuve de la mort : le ps vide sur le Pi."], 1)
+
+
+def test_bilan_tout_fini_et_bon_code_0():
+    messages = _rafale(0.0, 20, 5) + _rafale(10.0, 20, 0)
+    assert compter_nuls.bilan(messages, 15.0) == (
+        ["Bilan : 2 rafale(s), 2 finie(s) sans Twist non nul après la fin, 0 KO. "
+         "Preuve de la mort : le ps vide sur le Pi."], 0)
+
+
+def test_bilan_une_rafale_a_lire_donne_le_code_1():
+    assert compter_nuls.bilan(_rafale(0.0, 20, 6), 15.0)[1] == 1
+
+
+def test_bilan_rien_vu_code_0():
+    assert compter_nuls.bilan([], 15.0) == (
+        ["Bilan : 0 rafale(s), 0 finie(s) sans Twist non nul après la fin, 0 KO. "
+         "Preuve de la mort : le ps vide sur le Pi."], 0)
 
 
 def test_l_outil_ne_publie_rien():

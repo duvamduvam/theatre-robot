@@ -134,12 +134,16 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    (0,3 = le haut de la réglette de l'ancienne télécommande) ; refusée sans liaison. Le robot démarre
    à 0,05 et ne publie pas sa luminosité : l'écran montre « — » tant que rien n'est parti (T14), puis la
    valeur envoyée.
-12. **Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40 et 58) : 4e ligne de Réglages (en
-   rouge), puis un écran de confirmation, « Retour » et « Éteindre », en haut du corps : jamais sous la
-   ligne qui l'ouvre (un second contact n'éteint pas). `eteindre` n'est acceptée que de l'écran (le gant :
+12. **Éteindre la télécommande** (L4d-1c c-3, spec L4 décisions 40, 58 et 73, relecture adverse) : 4e
+   ligne de Réglages (en rouge), puis un écran de confirmation, « Retour » et « Éteindre », en BAS du
+   corps : sous aucune ligne de Réglages (ni un second contact ni une rafale n'éteignent). « Éteindre »
+   est refusé pendant 1 s après l'image qui montre la confirmation (« Éteindre trop tôt », comme GO) ;
+   la confirmation se referme seule après 10 s sans contact. `eteindre` n'est acceptée que de l'écran (le gant :
    refusé) ; elle passe **toujours par le STOP d'abord**, manche armé ou non (décision 73 : cinq Twist
    nuls si armé, `animation` false, `jeu/console` stop), puis appelle le pilote `hote`, même juste après
-   un STOP. Une demande qui n'a pas pu être posée est un refus
+   un STOP. Liaison pas `ok` : on éteint quand même, le bandeau dit « extinction : STOP non confirmé,
+   liaison perdue » (ou « absente »). Demande posée : « extinction en cours », Armer et GO refusés
+   jusqu'à la mort du nœud. Une demande qui n'a pas pu être posée est un refus
    (« extinction impossible », au bandeau). Sur le Pi, l'unité `didier-extinction.path` de l'hôte voit la
    demande et éteint ; Docker arrête le conteneur par SIGINT (le nœud se met au repos). La rallumer :
    débrancher puis rebrancher son alimentation.
