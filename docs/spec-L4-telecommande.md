@@ -1416,3 +1416,8 @@ relecture adverse.
     manche d'abord, décision 12, puis le rebond). Tests : écran `erreur` et pied → `animation` false,
     `jeu/console` stop ; manche armé → cinq Twist nuls d'abord ; toucher ailleurs (y = 261 compris) →
     rien ; jamais rendu et pied → STOP.
+75. **Zone morte des faders jusqu'à 400** (décision de David du 03/12, essai E2, amende la décision 50) :
+    dix retours au repère à l'aveugle par fader donnent un écart de 307 bruts (gauche -294 … +54, droit
+    -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
+    tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
+    conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.

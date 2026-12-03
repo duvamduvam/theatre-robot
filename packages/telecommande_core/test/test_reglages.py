@@ -30,7 +30,8 @@ def test_fichier_de_la_machine_grave():
         "toucher": {"peripherique": "/hote/dev/input/didier-toucher",
                     "coins": {"haut_gauche": (392, 689), "haut_droite": (3715, 638),
                               "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
-        "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders"}}   # port posé après calibrer.py faders (E2)
+        "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
+                                       "centre": (-105, -118), "zone_morte": 357}}   # E2, 03/12
 
 
 def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
@@ -87,7 +88,7 @@ def test_port_des_faders_avec_centre_et_zone_morte_aux_bornes_admis():
 @pytest.mark.parametrize("brut", [
     _faders(centre=None), _faders(zone_morte=None), _faders(centre=[-301, 0]), _faders(centre=[0, 301]),
     _faders(centre=[0]), _faders(centre=[0, 0, 0]), _faders(centre=[0.0, 0]), _faders(centre=(0, 0)),
-    _faders(centre=[True, 0]), _faders(zone_morte=99), _faders(zone_morte=301), _faders(zone_morte=150.0),
+    _faders(centre=[True, 0]), _faders(zone_morte=99), _faders(zone_morte=401), _faders(zone_morte=150.0),
     _faders(modele="boitier"), _faders(port=3),
     {"manche": {"modele": "faders", "port": "/x"}},                     # ni centre ni zone morte
 ])

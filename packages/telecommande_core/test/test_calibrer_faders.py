@@ -23,11 +23,20 @@ def test_zone_morte_plus_grand_ecart_plus_50():
         {"centre": [-169, -146], "zone_morte": 182}, None)
 
 
-def test_zone_morte_300_admise_301_arret():
-    assert calibrer.resultat_faders({"gauche": [0] * 9 + [250], "droite": [0] * 10})[0] == {
-        "centre": [0, 0], "zone_morte": 300}
-    resultat, arret = calibrer.resultat_faders({"gauche": [0] * 9 + [251], "droite": [0] * 10})
-    assert resultat is None and arret.startswith("zone morte 301 > 300")
+def test_zone_morte_400_admise_401_arret():
+    """Décision 75 (E2 du 03/12) : le plafond passe de 300 à 400."""
+    assert calibrer.resultat_faders({"gauche": [0] * 9 + [350], "droite": [0] * 10})[0] == {
+        "centre": [0, 0], "zone_morte": 400}
+    resultat, arret = calibrer.resultat_faders({"gauche": [0] * 9 + [351], "droite": [0] * 10})
+    assert resultat is None and arret.startswith("zone morte 401 > 400")
+
+
+def test_retours_mesures_en_e2_rendent_357():
+    """Les vingt retours au repère de l'essai E2 du 03/12, tels que lus."""
+    gauche = [-152, -162, -294, -179, 54, -9, -102, 0, -108, 18]
+    droite = [-95, -236, -163, -20, 89, 189, -168, -205, -142, 20]
+    assert calibrer.resultat_faders({"gauche": gauche, "droite": droite}) == (
+        {"centre": [-105, -118], "zone_morte": 357}, None)
 
 
 def test_centre_hors_de_300_arret():
