@@ -631,7 +631,8 @@ def test_tout_role_appele_par_les_deux_playbooks_courants_existe():
 
 def test_les_chemins_du_depot_se_deduisent_de_deploy_en_un_seul_dirname():
     variables = yaml.safe_load(VARS.read_text(encoding="utf-8"))
-    assert variables["local_projects_dir"] == "{{ playbook_dir | dirname }}/legacy"
+    # L4d-1c c-3 (spec L4 décision 66) : plus rien ne part de legacy/ (`local_projects_dir` supprimé).
+    assert "local_projects_dir" not in variables
     assert variables["packages_dir"] == "{{ playbook_dir | dirname }}/packages"
     # L1e-4b : la racine elle-même (git status du sha déployé).
     assert variables["depot_dir"] == "{{ playbook_dir | dirname }}"
@@ -735,17 +736,13 @@ def test_seule_la_machine_robot_porte_donnees_dir():
     assert machines["robot"]["donnees_dir"] == "{{ playbook_dir | dirname }}/data"
 
 
-def test_robot_et_vision_ne_recoivent_plus_la_copie_projet():
-    """L1e-4c : la copie « projet » (et celle, à plat, de conf/ros2/) ne sert plus qu'aux machines
-    dont le projet vit encore dans legacy/ — celles qui déclarent `local_project_dir`."""
-    taches = _taches()
-    projet = next(t for t in taches if str(t.get("name", "")).startswith("Synchronize directory")
-                  and t["synchronize"]["src"] == "{{ local_projects_dir }}/{{ local_project_dir }}/")
-    assert projet["when"] == "local_project_dir is defined"
-    a_plat = next(t for t in taches if str(t.get("synchronize", {}).get("src", "")).endswith("/conf/ros2/"))
-    assert "local_project_dir is defined" in a_plat["when"]
-    for nom in ("robot", "vision"):
-        assert "local_project_dir" not in _machine(nom), nom
+def test_plus_aucune_copie_projet_depuis_legacy():
+    """L1e-4c : robot et vision ne recevaient plus la copie « projet » (ni celle, à plat, de conf/ros2/) ;
+    L4d-1c c-3 (spec L4 décision 66) : la branche entière part avec l'ancienne télécommande, sa dernière
+    utilisatrice — aucune tâche ne lit `local_project_dir`, aucune machine ne le déclare."""
+    assert "local_project" not in (DEPLOY / "roles" / "synchronise" / "tasks" / "main.yml").read_text(encoding="utf-8")
+    for nom, contenu in _machines().items():
+        assert "local_project_dir" not in (contenu or {}), nom
 
 
 def test_l_hote_robot_recoit_data_et_conf_par_deux_copies_explicites():
@@ -757,7 +754,7 @@ def test_l_hote_robot_recoit_data_et_conf_par_deux_copies_explicites():
     assert donnees["synchronize"]["dest"] == "{{ ros2_ws }}/src/{{ project_ros_dir }}/{{ item }}/"
     # L1e-4c : la conf vient de machines/<machine>/ (robot ET vision), plus de legacy/.
     conf = next(t for t in taches if str(t.get("name", "")).startswith("Synchronize machine conf"))
-    assert conf["when"] == "local_project_dir is not defined"
+    assert "when" not in conf          # L4d-1c c-3 : toutes les machines (plus de copie « projet »)
     assert conf["synchronize"]["src"] == "{{ conf_machine_dir }}/"
     assert conf["synchronize"]["dest"] == "{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/"
     # Jamais un secret par le rsync ; ni le contenu ni la doc de la machine (lus sur le PC).

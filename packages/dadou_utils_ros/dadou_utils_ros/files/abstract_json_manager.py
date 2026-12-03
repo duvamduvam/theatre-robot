@@ -38,11 +38,9 @@ class AbstractJsonManager:
         with open(path, "w") as outfile:
             outfile.write(json.dumps(datas, indent=4, sort_keys=True))
 
-    # ATTENTION : get_attributs_list et delete_item sont APPELÉES en vrai par
-    # dadou_control_ros (sequences_window.py / control_json_manager.py) mais ne
-    # sont pour l'instant que des ébauches commentées ci-dessous -> ces chemins
-    # de la télécommande lèvent une AttributeError. À décommenter/implémenter
-    # avant usage, ne PAS supprimer ces stubs (fil à ne pas perdre).
+    # get_attributs_list et delete_item étaient appelées par l'ancienne télécommande
+    # (sequences_window.py / control_json_manager.py), supprimée en L4d-1c c-3 ; elles
+    # ne sont que des ébauches commentées ci-dessous, plus aucun code ne les appelle.
     """def get_attributs_list(self, json_file, key):
         attributs_list = []
         for file in self.json_files[json_file]:

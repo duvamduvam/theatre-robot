@@ -94,70 +94,6 @@
     owner: "{{ ansible_user_id }}"
     group: "{{ ansible_user_id }}"
 
-#- name: Synchronize directory "{{ local_projects_dir }}/{{ local_project_dir }}/didier_bringup" with "{{ ros2_ws }}/src/"
-#  synchronize:
-#    src: "{{ local_projects_dir }}/{{ local_project_dir }}/didier_bringup"
-#    dest: "{{ ros2_ws }}/src/"
-#    recursive: yes
-#    delete: yes
-#    copy_links: yes
-
-#- name: Synchronize directory "{{ local_projects_dir }}/{{ local_project_dir }}//robot_interface" with "{{ ros2_ws }}/src/"
-#  synchronize:
-#    src: "{{ local_projects_dir }}/{{ local_project_dir }}/theatre_interfaces"
-#    dest: "{{ ros2_ws }}/src/"
-#    recursive: yes
-#    delete: yes
-#    copy_links: yes
-
-# Exclusions ajoutées au lot « Ansible nickel » (07/11) : `.venv/` (venv de test du PC, des
-# centaines de Mo partis sur les Pi), `.pytest_cache/`, le workspace du banc x86 de la vision
-# (`conf/docker/x86/workspace/`), et `conf/secret` — les secrets sont posés par le rôle
-# `secrets` depuis le PC (hors dépôt) : le rsync ne doit JAMAIS en écraser un, même si un
-# conf/secret traînait dans l'arbre du PC. Pas de --delete : rien de ce que le Pi porte
-# n'est effacé par le rsync.
-# Lot L1e-4b (08/11) : copie « projet » réservée aux hôtes SANS `donnees_dir` ; le robot reçoit à
-# la place les copies explicites qui suivent. Lot L1e-4c (11/11) : réservée aux machines dont le
-# projet vit ENCORE dans legacy/ (`local_project_dir` dans leur machine.yml : télécommande, gants
-# — sono et disque retirés le 11/11) ; robot et vision reçoivent leur conf depuis machines/<machine>/ (plus bas).
-- name: Synchronize directory "{{ local_projects_dir }}/{{ local_project_dir | default('') }}/" with "{{ ros2_ws }}/src/{{ project_ros_dir }}"
-  when: local_project_dir is defined
-  synchronize:
-    src: "{{ local_projects_dir }}/{{ local_project_dir }}/"
-    dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/"
-    recursive: yes
-    #delete: yes
-    copy_links: yes
-    rsync_opts:
-      #- "--delete"
-      # Dates des DOSSIERS non copiées : cette tâche et la suivante écrivent dans la même
-      # destination, chacune imposait la date de sa racine — rsync « changed » à chaque passage
-      # (de même pour vision/, touché par la sentinelle). Les dates des fichiers restent copiées.
-      - "--omit-dir-times"
-      - "--exclude=.git/"
-      - "--exclude=node_modules/"
-      - "--exclude=.~tmp~/"
-      - "--exclude=.idea/"
-      - "--exclude=__pycache__/"
-      - "--exclude=venv/"
-      - "--exclude=.venv/"
-      - "--exclude=.pytest_cache/"
-      - "--exclude=/conf/docker/x86/workspace/"
-      # Même déchet côté sim (workspace colcon de la fumée, gitignoré) : vu rouge le 08/11 pendant
-      # une fumée. Gardé pour les hôtes qui reçoivent encore la copie « projet » ; la copie conf/
-      # du robot ci-dessous porte la même exclusion.
-      - "--exclude=/conf/docker/sim/workspace/"
-      - "--exclude=/conf/secret"
-      # Sentinelles de build COMMITÉES depuis L0 (robot/change, vision/change) : la copier
-      # recréait la sentinelle du robot à chaque passage (rsync « changed » sans fin) ; elle
-      # est désormais posée par la dernière tâche de ce rôle.
-      - "--exclude=/*/change"
-      - "--exclude=/*/CHANGE"
-      - "--exclude=.editorconfig"
-      - "--exclude=.gitignore"
-      #- "--exclude=didier_bringup/"
-      #- "--exclude=theatre_interfaces/"
-
 # Lot L1e-4b (08/11) : données du robot. data/{json,medias,db} du dépôt → src/robot/{json,medias,db}
 # (chemin Pi INCHANGÉ : DIDIER_DATA_DIR, compose ARM et Dockerfile-arm les y lisent). Hôte robot
 # seul (`donnees_dir` de machines/robot/machine.yml). Une copie PAR dossier, nommée : rien d'autre de data/ (README)
@@ -276,13 +212,13 @@
 
 # Lot L1e-4c (11/11) : la conf de la machine = machines/<machine>/ (`conf_machine_dir` du
 # machine.yml) -> src/<projet>/conf/, chemin Pi INCHANGÉ (ex copie de legacy/dadou_robot_ros/conf/
-# du L1e-4b ; la vision la reçoit aussi, à la place de sa copie « projet »). Machines dont le projet
-# vit encore dans legacy/ : leur conf/ arrive avec la copie « projet » (plus haut). Exclus :
+# du L1e-4b ; la vision la reçoit aussi, à la place de sa copie « projet »). L4d-1c c-3 (spec L4
+# décision 66) : la copie « projet » depuis legacy/ est supprimée avec
+# l'ancienne télécommande, sa dernière utilisatrice ; toutes les machines passent par ici. Exclus :
 # machine.yml et README.md (le contenu et la doc de la machine, lus sur le PC seulement),
 # `secret` (rôle secrets, jamais le rsync), caches Python. Les bancs x86 (workspaces colcon de la
 # fumée) ne sont plus sous machines/robot|vision : machines/sim/ ne part sur aucun Pi.
 - name: Synchronize machine conf "{{ conf_machine_dir | default('') }}/" with "{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/"
-  when: local_project_dir is not defined
   synchronize:
     src: "{{ conf_machine_dir }}/"
     dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/conf/"
@@ -301,32 +237,6 @@
       - "--exclude=/machine.yml"
       - "--exclude=/README.md"
       - "--exclude=/secret"
-
-- name: Synchronize directory "{{ local_projects_dir }}/{{ local_project_dir }}/conf/ros2/" with "{{ ros2_ws }}/src/{{ project_ros_dir }}/"
-  # La vision n'a plus de conf/ros2/ depuis L1e-3d (sa forme ament est dans packages/didier_vision).
-  # L1e-4b : plus pour le robot non plus — son conf/ros2/ ne portait plus que launch.txt, que
-  # rien ne lit (déchet effacé par chemins_retires_legacy_robot) ; il arrive avec conf/.
-  # L1e-4c : seulement les machines restées dans legacy/ (même condition que la copie « projet »).
-  when:
-    - local_project_dir is defined
-    - (local_projects_dir ~ '/' ~ local_project_dir ~ '/conf/ros2') is directory
-  synchronize:
-    src: "{{ local_projects_dir }}/{{ local_project_dir }}/conf/ros2/"
-    dest: "{{ ros2_ws }}/src/{{ project_ros_dir }}/"
-    recursive: yes
-    copy_links: yes
-    rsync_opts:
-      #- "--delete"
-      - "--omit-dir-times"
-      # Points de montage vides créés EN ROOT dans conf/ros2/ par un Docker du PC (vu le 07/11,
-      # non suivis par git) : les copier imposait leurs droits 755 aux vrais json/, medias/ et
-      # robot/ du projet, que la tâche précédente remettait en 775 — « changed » sans fin.
-      - "--exclude=/json/"
-      - "--exclude=/medias/"
-      - "--exclude=/robot/"
-      # Même artefact pour la lib (ancien point de montage du symlink, avant L1e-3a) : absent du
-      # worktree, présent dans le checkout de main → « changed » au --check (vu le 07/11 au soir).
-      - "--exclude=/dadou_utils_ros/"
 
 # Nettoyage des packages RENOMMÉS (lot L1e-2) : chaque ancien nom de
 # `packages_retires` (vars/main.yml) est effacé de src/, build/ et install/ AVANT

@@ -55,5 +55,5 @@ conteneur monte `data/json` et `data/medias`) : `git diff` la montre. L'outil po
 l'éditeur de la page scène (lot L1d-3, `docs/operations.md` § « L'éditeur de la page scène »).
 Désactivé par défaut
 (`DATA_EDIT`) ; sur le vrai robot, l'activer est une décision de David. Les copies
-de JSON de la télécommande (`legacy/dadou_control_ros/json/`) sont périmées : 61 sont supprimées (L1d-5), les
-10 qu'elle lit encore (3 JSON + 7 playlists) partent avec elle (L4) — conception du 12/11, spec L1 § L1d.
+de JSON de l'ancienne télécommande étaient périmées : 61 supprimées (L1d-5), les 10 qu'elle lisait encore
+(3 JSON + 7 playlists) sont parties avec elle (L4d-1c c-3, spec L4 décision 66) — conception du 12/11, spec L1 § L1d.

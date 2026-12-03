@@ -1,12 +1,11 @@
-# Depuis le lot L0 (2026-11-02) les déploiements partent du mono-dépôt theatre-robot, dossier legacy/
-# (les anciens dépôts frères sont archivés). Depuis L1e-4c (11/11), robot et vision partent de
-# machines/<machine>/ ; legacy/ ne sert plus qu'aux machines pas encore déménagées (télécommande).
+# Depuis le lot L0 (2026-11-02) les déploiements partent du mono-dépôt theatre-robot. Depuis L1e-4c
+# (11/11), robot et vision partent de machines/<machine>/ ; depuis L4d-1c c-3 (spec L4 décision 66),
+# plus rien ne part de legacy/ (l'ancienne télécommande, dernière machine à y vivre, est supprimée ;
+# `local_projects_dir` avec elle).
 # Lot « Ansible nickel » (07/11) : chemins DÉDUITS du playbook au lieu d'un chemin absolu vers le
-# checkout principal — un worktree déploie SON arbre sans `-e local_projects_dir=… -e
-# packages_dir=…` (surchargeables quand même par -e). Lot L1e-4a (08/11) : Ansible vit dans
-# deploy/ à la racine du dépôt (ex legacy/dadou_utils_ros/ansible/) : un seul `dirname` mène
-# à la racine, au lieu de deux (legacy/) et trois (packages/).
-local_projects_dir: "{{ playbook_dir | dirname }}/legacy"
+# checkout principal — un worktree déploie SON arbre sans `-e packages_dir=…` (surchargeable quand
+# même par -e). Lot L1e-4a (08/11) : Ansible vit dans deploy/ à la racine du dépôt (ex
+# legacy/dadou_utils_ros/ansible/) : un seul `dirname` mène à la racine.
 # Lot L1e-4c (11/11) : une machine = un dossier machines/<machine>/ (conf copiée dans
 # src/<project_ros_dir>/conf/ du Pi + machine.yml, le CONTENU de la machine, chargé par
 # `include_vars` en tête des playbooks d'après la variable `machine` de l'hôte dans hosts).

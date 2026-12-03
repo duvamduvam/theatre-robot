@@ -15,7 +15,7 @@ ansible-playbook -i hosts deploy-pios.yml -e target_group=robot   # ou vision
 | `install-pios-lite.yml` | réinstallation d'un Pi reflashé (Docker, I²C, service), PUIS `deploy-pios.yml` |
 | `install-pios-full.yml`, `install-controller-ubuntu.yml` | anciennes installations (Pi OS Full, console Ubuntu/Humble), non rejouées depuis L0 |
 | `hosts` | inventaire SEUL (L1e-4c, 11/11) : groupes, IP, utilisateur, clé, et `machine:` par hôte — le contenu (`packages`, `noeuds_attendus`, secrets…) est dans `machines/<machine>/machine.yml`, chargé en `pre_tasks` des playbooks (convention : `machines/README.md`) |
-| `vars/main.yml` | chemins de l'arbre déduits du playbook (`machines_dir` = `machines/`, `packages_dir` = `packages/`, `local_projects_dir` = `legacy/` pour les machines pas encore déménagées : un worktree déploie SON arbre), listes de nettoyage des Pi |
+| `vars/main.yml` | chemins de l'arbre déduits du playbook (`machines_dir` = `machines/`, `packages_dir` = `packages/` : un worktree déploie SON arbre ; plus rien ne part de `legacy/` depuis L4d-1c c-3), listes de nettoyage des Pi |
 | `roles/` | un rôle par geste ; gravés par `packages/didier_core/test/unit/test_arborescence.py` |
 | `templates/` | fichiers posés sur les Pi (scripts, unité systemd, ALSA, logging) |
 | `filter_plugins/cmdline.py` | L4d-1c c-0 (D40) : le calcul de `/boot/firmware/cmdline.txt` (rôle `config-hote`), fonction pure gravée par `packages/didier_core/test/unit/test_cmdline_txt.py` ; Ansible le charge parce qu'il est à côté des playbooks |

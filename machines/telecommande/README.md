@@ -4,7 +4,7 @@ Ce qui tourne sur cette machine : packages déployés, compose, launch, variable
 
 **Depuis L4d-1b (01/12), c'est la télécommande NEUVE qui est déployée sur le Pi `c`** (hostname
 `control`, Ethernet 192.168.1.162) : `machine.yml` déclare ses quatre packages (spec L4 décision 38).
-L'ancienne (`legacy/dadou_control_ros/`) n'est plus déployée ; son dossier part en fin de L4d-1b.
+L'ancienne n'est plus déployée depuis L4d-1b ; elle est supprimée du dépôt depuis L4d-1c c-3 (spec L4 décision 66).
 Commandes : [`docs/operations.md` § « Déployer la télécommande »](../../docs/operations.md).
 
 Depuis L4a-2 (29/11), la même image sert la sim (spec L4 décision 24) :

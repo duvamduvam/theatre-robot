@@ -3,7 +3,7 @@
 ## Purpose
 `dadou_robot_ros` is the software deployed on the robot's Raspberry Pi 4
 (Docker, ROS 2 **Jazzy**). It plays authored animation sequences, reacts to the
-remote controller (`dadou_control_ros`) and to the vision Pi, and actuates the
+remote controller (`packages/telecommande_core` since L4; the old one was removed in L4d-1c c-3) and to the vision Pi, and actuates the
 physical subsystems.
 
 ## Two worlds in one repository

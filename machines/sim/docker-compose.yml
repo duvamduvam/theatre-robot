@@ -260,7 +260,7 @@ services:
 
   telecommande:
     # Lot L4a-2 (29/11, spec L4 décision 23) : la télécommande NEUVE, écrite avec le gabarit, qui
-    # remplace l'ancienne (legacy/dadou_control_ros, que le Pi `c` garde). Pilote `sim` : l'écran
+    # remplace l'ancienne (supprimée en L4d-1c c-3). Pilote `sim` : l'écran
     # est un PNG (log-telecommande/ecran.png, lisible depuis le PC), le toucher vient du topic
     # telecommande/sim/toucher, le gant est muet. Aucun /dev, aucun bureau.
     container_name: didier-sim-telecommande

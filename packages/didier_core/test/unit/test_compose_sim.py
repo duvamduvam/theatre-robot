@@ -25,7 +25,7 @@ SERVICES = {
     "robot": ("didier-sim-robot", "didier-sim/robot:local", "machines/robot/docker/Dockerfile"),
     "vision": ("didier-sim-vision", "didier-sim/vision:local", "machines/vision/docker/Dockerfile"),
     # Lot L4a-2 (29/11) : la télécommande NEUVE (gabarit), avec le Dockerfile de son futur Pi ; elle
-    # remplace l'ancienne (legacy/dadou_control_ros), qui n'est plus dans la sim.
+    # remplace l'ancienne, qui n'est plus dans la sim (supprimée du dépôt en L4d-1c c-3).
     "telecommande": ("didier-sim-telecommande", "didier-sim/telecommande:local",
                      "machines/telecommande/docker/Dockerfile"),
     # Lot L3b (28/11, spec L3 décision 20) : le 1er appareil, avec le Dockerfile de son Pi.
@@ -131,8 +131,7 @@ def test_espace_de_processus_partage_avec_monde_en_sim_seulement():
     for nom in ("robot", "vision", "telecommande", "sono"):
         assert services[nom]["pid"] == "service:monde", nom
     # Échafaudage de TEST : absent de tout compose qui part sur un Pi.
-    arm = [*sorted(MACHINES.glob("*/docker/arm/*.yml")),
-           *sorted((MONO / "legacy/dadou_control_ros/conf/docker/arm").glob("*.yml"))]
+    arm = sorted(MACHINES.glob("*/docker/arm/*.yml"))
     assert len(arm) >= 3
     for f in arm:
         for s in _compose(f)["services"].values():
@@ -210,7 +209,7 @@ def test_seul_monde_porte_gazebo():
     """Aucun autre conteneur ne lance de processus gz : ni ros_gz dans leurs Dockerfiles, ni gz
     dans ce que lance le robot (robot_app, drive, complement_sim)."""
     for rel in ("machines/robot/docker/Dockerfile", "machines/vision/docker/Dockerfile",
-                "legacy/dadou_control_ros/conf/docker/x86/Dockerfile-x86"):
+                "machines/telecommande/docker/Dockerfile"):
         assert "ros-gz" not in (MONO / rel).read_text(encoding="utf-8"), rel
     for launch in ("didier_bringup/launch/robot_app.launch.py", "didier_bringup/launch/complement_sim.launch.py",
                    "didier_drive/launch/drive.launch.py"):

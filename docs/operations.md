@@ -755,8 +755,7 @@ R=$PWD
 (cd packages/theatre_gabarit   && $R/.venv/bin/python -m pytest -q -o addopts=)   # gabarit d'appareil (L3a)
 (cd packages/sono_core         && $R/.venv/bin/python -m pytest -q -o addopts=)   # la sono (L3b) : logique, pilotes, contrat du nœud
 (cd tests/architecture         && $R/.venv/bin/python -m pytest -q -o addopts=)   # vue d'architecture : carte, package.xml, cliquets
-(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande neuve (L4a, L4b) : logique, chemin roues, rendu au pixel près, pilotes sim
-(cd legacy/dadou_control_ros   && $R/.venv/bin/python -m pytest -q -o addopts=)   # télécommande (→ L4)
+(cd packages/telecommande_core && $R/.venv/bin/python -m pytest -q -o addopts=)   # la télécommande (L4) : logique, chemin roues, rendu au pixel près, pilotes, « Éteindre »
 (cd packages/didier_vision     && $R/packages/didier_vision/.venv/bin/python -m pytest -q -o addopts=)
 ```
 
@@ -768,9 +767,9 @@ une page, corriger les liens, pas le test.
 ## CI à la racine — les tests unitaires à chaque poussée (11/11)
 
 `.github/workflows/tests.yml` (racine du mono-dépôt) rejoue sur GitHub, à chaque poussée et
-chaque demande de fusion, treize suites « hôte » : `didier_core`, `dadou_utils_ros`,
-`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `didier_drive` (L5-1, 01/12), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision`, `architecture` (`tests/architecture`, 29/11), et la télécommande de
-`legacy/dadou_control_ros`. Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
+chaque demande de fusion, douze suites « hôte » : `didier_core`, `dadou_utils_ros`,
+`didier_jeu`, `theatre_contrats`, `didier_perception` (O0, 18/11), `didier_corps_sur` (A0, 19/11), `didier_drive` (L5-1, 01/12), `theatre_gabarit` et `sono_core` (L3, 28/11), `telecommande_core` (L4a, 29/11), `didier_vision` et `architecture` (`tests/architecture`, 29/11) ;
+celle de l'ancienne télécommande est partie avec elle (L4d-1c c-3). Ubuntu 24.04, Python 3.12, aucun ROS (modules factices), `requirements-test.txt` de la racine
 (la vision : celui de son package), la commande de la section précédente : `python -m pytest -q -o addopts=` depuis le dossier de la suite.
 Pas de build colcon ni de sim : la fumée nocturne s'en charge.
 
@@ -837,9 +836,8 @@ script s'arrête, `e_stop` **laissé verrouillé**, et affiche la commande pour 
 | **C4** en dernier, destructif | `twist_deadman` tué en plein mouvement | coupure locale de `wheels_node` en moins de 1 s ; télécommande désarmée « liaison perdue » ; puis service du robot relancé (`systemctl restart robot.service`) |
 
 **Repli : la page scène** (corrigé en L4d-1c c-0, 02/12 ; l'ancien paragraphe décrivait une machine qui
-n'existe plus). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part — le Pi
-`c` porte la neuve (`machines/telecommande/machine.yml`) — et ne conduit plus depuis L4d-1a ; elle est
-supprimée du dépôt à la fin de L4d-1c c-3 (spec L4 décision 66). Tant que les pilotes matériels de la
+n'existe plus). L'ancienne télécommande ne conduisait plus depuis L4d-1a ; elle est supprimée du dépôt
+depuis L4d-1c c-3 (spec L4 décision 66) — le Pi `c` porte la neuve (`machines/telecommande/machine.yml`). Tant que les pilotes matériels de la
 neuve manquent (L4d-1c : ses quatre familles sont `absent`), **aucune télécommande physique ne marche** :
 le fil, les animations et le visage passent par la page scène, qui garde STOP et Coupe, éprouvée chaque
 nuit par la fumée. Il n'y a pas de repli de conduite : on ne roule qu'aux faders de la neuve, après le
@@ -1689,7 +1687,7 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 
 **Ordre du plan** (un rouge de `image`, `demarrage`, `rtf` ou `corps_sur` arrête la suite, qui reste « non lancée » sur la page) :
 les 4 images de la sim (reconstruites seulement si un chemin de `CHEMINS_IMAGES` — `machines/sim/`,
-`machines/{robot,vision}/docker/`, leurs listes de paquets, `legacy/dadou_control_ros/conf/` — a
+`machines/{robot,vision}/docker/`, leurs listes de paquets — a
 changé depuis la dernière fumée verte, ou si l'une manque) → sim multi-conteneurs headless (L2b :
 domaine 43 lu dans les 4 conteneurs, colcon ×4 sans échec, pont gz, `noeuds_attendus` des
 `machine.yml` robot et vision vus depuis `monde`, 600 s au plus) → **sonde RTF 20 s** (rouge si

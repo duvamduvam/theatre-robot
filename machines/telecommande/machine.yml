@@ -4,8 +4,8 @@
 # Pi 4 + KeDei KD0350AV02 « 3.5 HDLCD USB Touch » (image en HDMI, toucher XPT2046 en SPI, enfiché
 # sur le GPIO qui l'alimente ; remplace le 02/12 le Waveshare « 3.5inch HDMI LCD » à la dalle
 # résistive en panne, T42), Raspberry Pi OS Lite 64 bits trixie, flashé le 01/12.
-# L'ancienne télécommande (legacy/dadou_control_ros, copie « projet » par `local_project_dir`) n'est
-# plus déployée ; son dossier reste dans legacy/ jusqu'à la fin de L4d-1b (spec L4 §12.3, question 3).
+# L'ancienne télécommande n'est plus déployée depuis L4d-1b ; elle est supprimée du dépôt, avec la
+# copie « projet » qui la déployait, depuis L4d-1c c-3 (spec L4 décision 66).
 project_ros_dir: telecommande
 project_name: telecommande
 conf_machine_dir: "{{ machines_dir }}/telecommande"

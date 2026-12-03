@@ -13,8 +13,9 @@ La preuve en simulation est conf/scripts/validate-namespace.sh.
      NECK_TOPIC_SIM, gravées relatives) ;
  (d) chaque script conf/scripts qui appelle `ros2 topic` définit NS= et ne
      tape aucun topic non préfixé (regex gravée) ;
- + les compose posent ROBOT_NAME, la télécommande le prend en __ns, et
-   twist_mux reçoit sa config en dictionnaire (piège du params-file namespacé).
+ + les compose posent ROBOT_NAME (la télécommande neuve comprise : son launch est dans
+   packages/, couvert par (a) ; l'ancienne est supprimée depuis L4d-1c
+   c-3), et twist_mux reçoit sa config en dictionnaire (piège du params-file namespacé).
 """
 import ast
 import pathlib
@@ -26,7 +27,6 @@ ROBOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ro
 LEGACY = ROBOT.parent
 MONO = LEGACY.parent
 VISION = LEGACY / "dadou_vision_ros"
-CONTROL = LEGACY / "dadou_control_ros"
 DEPS = MONO / "packages"      # L1e-1 : les packages ROS autonomes ont déménagé ici
 # L1e-4c : conf/ du robot et de la vision -> machines/{robot,vision}/, la sim -> machines/sim/.
 MACHINES = MONO / "machines"
@@ -69,7 +69,7 @@ def _par_le_gabarit(p):
 
 
 def _launch_files():
-    return [p for r in (ROBOT, VISION, CONTROL, DEPS) for p in _fichiers(r, "*.launch.py")]
+    return [p for r in (ROBOT, VISION, DEPS) for p in _fichiers(r, "*.launch.py")]
 
 
 def _launch_structures():
@@ -211,8 +211,7 @@ def test_bridge_noms_ros_relatifs_sauf_clock_et_tf():
 def _code_des_noeuds():
     # Le cœur (L1e-3c) et la vision (L1e-3d) sont dans DEPS : packages/didier_core/didier_core,
     # packages/didier_vision/didier_vision.
-    zones = [CONTROL / "controller",
-             LEGACY / "dadou_utils_ros", DEPS]
+    zones = [LEGACY / "dadou_utils_ros", DEPS]
     fichiers = []
     for z in zones:
         for p in _fichiers(z, "*"):
@@ -262,8 +261,7 @@ def test_constantes_sim_gravees_relatives():
 # --- (d) scripts CLI ----------------------------------------------------------
 
 def _scripts_cli():
-    racines = (MACHINES / "robot" / "scripts", MACHINES / "vision" / "scripts", MACHINES / "sim",
-               CONTROL / "conf" / "scripts")
+    racines = (MACHINES / "robot" / "scripts", MACHINES / "vision" / "scripts", MACHINES / "sim")
     return [p for r in racines for p in _fichiers(r, "*.sh")
             if "ros2 topic" in p.read_text(encoding="utf-8")]
 
@@ -302,23 +300,16 @@ def test_pilote_rclpy_de_jeu_a1_namespace():
     assert 'python3 - "$CAP/capture.json" "$DUREE" "$NS"' in src
 
 
-# --- variable ROBOT_NAME : compose + télécommande ------------------------------
+# --- variable ROBOT_NAME : les compose ------------------------------------------
 
 def test_les_compose_posent_robot_name():
     # L2a : l'ancien banc de bureau du robot (banc-robot/docker-compose-x86.yml) est supprimé.
     composes = [MACHINES / "robot/docker/arm/docker-compose-arm.yml",
                 MACHINES / "sim/docker-compose.yml",
                 MACHINES / "vision/docker/arm/docker-compose-arm.yml",
-                CONTROL / "conf/docker/arm/docker-compose-arm.yml", CONTROL / "conf/docker/x86/docker-compose-x86.yml"]
+                MACHINES / "telecommande/docker/arm/docker-compose-arm.yml"]
     for p in composes:
         assert "- ROBOT_NAME=${ROBOT_NAME:-didier}" in p.read_text(encoding="utf-8"), p
-
-
-def test_la_telecommande_prend_le_meme_namespace():
-    for nom in ("launch-ros-in-docker.sh", "launch-local-docker.sh"):
-        src = (CONTROL / "conf" / "scripts" / nom).read_text(encoding="utf-8")
-        assert "ros2 run controller controller_node --ros-args -r __ns:=/${ROBOT_NAME:-didier}" in src, nom
-        assert re.search(r"^ros2 run controller controller_node$", src, re.M) is None, nom
 
 
 def test_validate_namespace_monte_dans_la_sim():

@@ -245,8 +245,8 @@ Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbo
 télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
 manche (faders) depuis c-2, dès que `manche.port` et son calibrage sont dans `telecommande.yaml` ; le
 gant y est encore `absent` (c-4). Calibrer : `machines/telecommande/scripts/calibrer.py toucher|faders`
-(`docs/operations.md`). L'ancienne télécommande (`legacy/dadou_control_ros/`) n'est déployée nulle part et ne conduit
-plus ; elle est supprimée à la fin de L4d-1c c-3 (spec L4 décision 66) ; le repli est la page scène.
+(`docs/operations.md`). L'ancienne télécommande est supprimée depuis L4d-1c c-3 (spec L4 décision 66) ; le repli est la page
+scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du
 conteneur (pas de `pid:` au compose ARM, entrée finie par `exec ros2 launch`, vérifiés par
 `verifier_appareil`, T3) : tué, il emporte le nœud, jamais d'orphelin armé.

@@ -106,8 +106,9 @@ theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L
 # qui grave la ligne de source d'un voisin. Cliquet : ne fait que baisser (le plafond suit la
 # baisse). 265 dans 38 fichiers le 01/12 (revue n°3) ; L5 les remplace par des imports de contrat.
 # 264 en L5-1 : le nom du battement se lit sur le module importé, plus dans sa source.
+# 263 en L4d-1c c-3 : le test du namespace de l'ancienne télécommande part avec elle.
 [comparaisons_de_texte]
-plafond = 264
+plafond = 263
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.

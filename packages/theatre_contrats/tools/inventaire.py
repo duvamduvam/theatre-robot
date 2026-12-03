@@ -20,7 +20,8 @@ import ast
 import os
 import sys
 
-CONSOMMATEURS = ("dadou_robot_ros", "dadou_control_ros", "dadou_vision_ros")
+# L4d-1c c-3 (spec L4 décision 66) : l'ancienne télécommande, troisième consommatrice, est supprimée.
+CONSOMMATEURS = ("dadou_robot_ros", "dadou_vision_ros")
 # Dossiers jamais parcourus : environnements, artefacts colcon, et le symlink
 # dadou_utils_ros de chaque dépôt (la lib serait comptée trois fois).
 EXCLUS = {".venv", "venv", "build", "install", "log", "__pycache__", ".git",
