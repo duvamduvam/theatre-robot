@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""Génère schema-dessus.svg : les trois platines vues de dessus, avec tous les câbles.
+"""Génère schema-dessus.svg : les platines vues de dessus, avec tous les câbles de puissance.
+
+Un seul point de distribution (David, 03/12) : en haut, la boîte de distribution du bas du
+torse (rail 24 V et barre de masse en étoile ; rails 12 V contrôle, 12 V audio, 5 V contrôle,
+5 V vision) ; en bas, la caisse (barre 24 V permanente qui alimente les convertisseurs en
+fils courts, platine 24 V moteurs). Chaque convertisseur monte UN câble à la boîte, tous les
+départs en partent.
 
 Platines et porte-fusibles sont à l'échelle (2 px/mm), avec les cotes relues dans
 plans/elec/bloc-24v/bloc-24v.scad. Le placement des platines entre elles, les convertisseurs
 et les charges ne sont PAS à l'échelle : la place réelle attend les mesures M9 et M12.
+Un croisement de deux câbles est dessiné en pont : rien n'est relié là.
 
 Section et fusible viennent de cahier-cablage.csv. Trait plein = ligne du cahier.
 Pointillé = câble absent du cahier, proposé, rien n'est tranché. Le script refuse de produire
@@ -38,7 +45,7 @@ LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COUL = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
         "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
-LARG, HAUT = 2060, 1660
+LARG, HAUT = 2090, 1900
 svg, dessines = [], set()
 
 
@@ -59,10 +66,39 @@ def boite(x, y, l, h, lignes, fond="#f2f2f2"):
         texte(x + l / 2, y0 + i * 15, t, 12, "middle", gras=(i == 0))
 
 
+FILS = []                                # (points, couleur, épaisseur) : sert aux ponts
+
+
 def fil(pts, couleur, ep=2.2, pointille=False):
     d = ' stroke-dasharray="8 5"' if pointille else ""
     p = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
     svg.append(f'<polyline points="{p}" fill="none" stroke="{couleur}" stroke-width="{ep}" stroke-linejoin="round"{d}/>')
+    FILS.append((pts, couleur, ep))
+
+
+def ponts():
+    """Là où deux fils se croisent, le second dessiné passe en pont au-dessus du premier."""
+    for i, (pa, _, _) in enumerate(FILS):
+        for pb, cb, eb in FILS[i + 1:]:
+            for (ax, ay), (bx, by_) in zip(pa, pa[1:]):
+                for (cx, cy), (dx, dy) in zip(pb, pb[1:]):
+                    if ax == bx and cy == dy:          # premier vertical, second horizontal
+                        x, y = ax, cy
+                    elif ay == by_ and cx == dx:       # premier horizontal, second vertical
+                        x, y = cx, ay
+                    else:
+                        continue
+                    dans = (min(ax, bx) + 1 < x < max(ax, bx) - 1 or ax == bx) and \
+                           (min(ay, by_) + 1 < y < max(ay, by_) - 1 or ay == by_) and \
+                           (min(cx, dx) + 1 < x < max(cx, dx) - 1 or cx == dx) and \
+                           (min(cy, dy) + 1 < y < max(cy, dy) - 1 or cy == dy)
+                    if not dans:
+                        continue
+                    svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="#fff"/>')
+                    h = cx != dx
+                    x1, y1, x2, y2 = (x - 8, y, x + 8, y) if h else (x, y - 8, x, y + 8)
+                    svg.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+                               f'stroke="{cb}" stroke-width="{eb}"/>')
 
 
 def nom(rep):
@@ -90,13 +126,11 @@ def ajout(pts, couleur, lab=None, t="", ancre="start"):
 
 
 class Platine:
-    def __init__(self, x, y, titre, cote_titre="gauche"):
+    def __init__(self, x, y, titres):
         self.x, self.y = x, y
         rect(x, y, L * S, W * S, "#dbe7f3", "#2a6ea8", 8)
-        if cote_titre == "gauche":
-            texte(x - 10, y + 22, titre, 13, "end", True, "#2a6ea8")
-        else:
-            texte(x + L * S + 10, y + W * S - 6, titre, 13, gras=True, couleur="#2a6ea8")
+        for i, t in enumerate(titres):           # à gauche de la platine
+            texte(x - 10, y + 22 + i * 16, t, 13 if i == 0 else 12, "end", i == 0, "#2a6ea8")
         for sx in (14, (L - 7) * S - 7):
             for sy in (14, (W - 7) * S):
                 svg.append(f'<circle cx="{x + sx:.1f}" cy="{y + sy:.1f}" r="5" fill="#fff" stroke="#2a6ea8"/>')
@@ -108,16 +142,18 @@ class Platine:
         return self.y + (W / 2 - my) * S
 
 
-def fusibles(p, x0, y0, long_mm, voies, haut=False, couleur="#333"):
-    """x0 : bout côté goujon, y0 : bord côté bornes, en mm modèle. haut : rangée retournée."""
+def fusibles(p, x0, y0, long_mm, voies, haut=False, couleur="#333", gauche=None):
+    """x0 : bout côté goujon, y0 : bord côté bornes, en mm modèle. haut : bornes vers le haut.
+    gauche : la rangée s'étend vers la gauche du goujon (par défaut : comme haut)."""
     sens = -1 if haut else 1
-    xa, xb = sorted((x0, x0 + sens * long_mm))
+    sx = -1 if (haut if gauche is None else gauche) else 1
+    xa, xb = sorted((x0, x0 + sx * long_mm))
     ya, yb = sorted((y0, y0 + sens * FUS_W))
     rect(p.px(xa), p.py(yb), long_mm * S, FUS_W * S, "#4a4a4a", "#111")
-    bornes = [(p.px(x0 + sens * (BORNE1 + i * PAS)), p.py(y0 + sens * 6)) for i in range(voies)]
+    bornes = [(p.px(x0 + sx * (BORNE1 + i * PAS)), p.py(y0 + sens * 6)) for i in range(voies)]
     for bx, by in bornes:
         svg.append(f'<circle cx="{bx:.1f}" cy="{by:.1f}" r="6" fill="#c9b57a" stroke="#000"/>')
-    gx, gy = p.px(x0 + sens * GOUJON), p.py(y0 + sens * FUS_W / 2)
+    gx, gy = p.px(x0 + sx * GOUJON), p.py(y0 + sens * FUS_W / 2)
     svg.append(f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="6" fill="#ffd27a" stroke="#000"/>')
     return (gx, gy), bornes
 
@@ -129,58 +165,45 @@ def barre(p, y_bas):
 
 
 # ---------------------------------------------------------------- en-tête
-texte(24, 34, "Didier : les trois platines vues de dessus, avec tout le câblage de puissance", 22, gras=True)
+texte(24, 34, "Didier : les platines vues de dessus, avec tout le câblage de puissance (un seul point de distribution, 03/12)",
+      22, gras=True)
 texte(24, 54, "Platines et porte-fusibles à l'échelle. Placement, convertisseurs et charges non à l'échelle.  "
-              "Trait plein : cahier de câblage.  Pointillé : absent du cahier, proposé.", 13)
+              "Trait plein : cahier de câblage.  Pointillé : absent du cahier, proposé.  Croisement en pont : non relié.", 13)
 x = 24
 for t, k in (("24 V permanent", "24V"), ("24 V moteurs", "24V_MOT"), ("12 V contrôle", "12V"),
-             ("12 V audio", "12V_AUDIO"), ("5 V", "5V"), ("masse", "")):
+             ("12 V sécurité", "12V_SECU"), ("12 V audio", "12V_AUDIO"), ("5 V", "5V"), ("230 V", "230V"),
+             ("masse", "")):
     fil([(x, 72), (x + 30, 72)], COUL[k], 4)
     texte(x + 36, 76, t, 12)
     x += 150
+FILS.clear()                             # la légende ne croise rien
 
 R, M, J, A, B, K = COUL["24V"], COUL["24V_MOT"], COUL["12V"], COUL["12V_AUDIO"], COUL["5V"], "#000"
+CH_X, CH_L = 1600, 210                   # charges alimentées par la boîte
+P40_X, G04_X, G05_X = 2060, 2030, 2042   # couloirs du bord droit : P40, masses vision et audio
+SEP = 1088                               # limite boîte / caisse sur le dessin
 
-# ---------------------------------------------------------------- platine 24 V permanent
-P1 = Platine(620, 170, "Platine 24 V PERMANENT (coffre)")
+# ---------------------------------------------------------------- boîte : rail 24 V + étoile
+P1 = Platine(620, 150, ["Boîte de distribution", "rail 24 V + barre de masse"])
 y_f0 = -W / 2 + MARGE
-g1, t1 = fusibles(P1, -FUS_L / 2, y_f0, FUS_L, 8)
+g1, t1 = fusibles(P1, FUS_L / 2, y_f0, FUS_L, 8, gauche=True)   # goujon à droite : P40 y arrive
 bv, by = barre(P1, y_f0 + FUS_W + 2 * JEU + NERV)
 ynerv = P1.py(y_f0 + FUS_W + JEU + NERV)
 rect(P1.px(-75), ynerv, 150 * S, NERV * S, "#2a6ea8", "#2a6ea8", 0)
 texte(P1.px(0), by + 26, "barre de masse en étoile", 11, "middle", True, "#fff", "#3c3c3c")
 
-C = {"n2": (120, 540), "b12": (350, 540), "n1": (1030, 540), "s150": (1250, 540)}
-CW, CH = 190, 84
-boite(*C["n2"], CW, CH, ["SD-50B-5 n°2", "contrôle, 5 V"], "#e8f0ff")
-boite(*C["b12"], CW, CH, ["SD-50B-12", "contrôle, 12 V, 4,2 A"], "#fff7d6")
-boite(*C["n1"], CW, CH, ["SD-50B-5 n°1", "vision, 5 V"], "#e8f0ff")
-boite(*C["s150"], CW, CH, ["SD-150B-12", "audio, 12 V, à acheter"], "#f1e6fa")
-boite(1040, 395, 180, 44, ["Routeur RUT955"])
+boite(CH_X, 344, CH_L, 42, ["Routeur RUT955"])
+cable("P14", [t1[0], (t1[0][0], 365), (CH_X, 365)], (1130, 360))
+# P37 : sa voie porte le fusible amont 1 A de la carte (comme avant le 03/12) ; P15 en part
+cable("P37", [t1[7], (t1[7][0], 390)], (t1[7][0] - 8, 386), "end")
+texte(t1[7][0] + 8, 386, "voie à 1 A : fusible amont de la carte", 11, couleur=R)
+texte(P1.px(5), 372, "6 voies libres", 11, "middle", couleur=R)
 
-
-def descend(rep, b, y, xc, lab):
-    bx, by_ = b
-    cable(rep, [(bx, by_), (bx, y), (xc, y), (xc, 540)], lab)
-
-
-descend("P10", t1[0], 415, 280, (290, 410))
-descend("P12", t1[1], 450, 510, (520, 445))
-cable("P15", [t1[2], (t1[2][0], 490), (604, 490), (604, 1000), (400, 1000), (400, 1060)], (612, 485))
-# P37 n'est pas un fil à part sur la platine : c'est le fusible 1 A de cette voie (le goujon
-# alimente toute la rangée depuis la barre) ; P15 en part vers la carte Puissance.
-texte(612, 468, "P37 : fusible 1 A de cette voie", 11, couleur=R)
-dessines.add("P37")
-descend("P11", t1[3], 490, 1100, (900, 485))
-descend("P13", t1[4], 455, 1320, (1240, 450))
-cable("P14", [t1[5], (t1[5][0], 417), (1040, 417)], (t1[5][0] + 10, 412))
-texte(t1[7][0] + 12, t1[7][1] + 4, "2 libres", 11, couleur=R)
-
-# ---------------------------------------------------------------- platine basse tension
-P2 = Platine(620, 770, "Platine 12 V / 5 V (coffre)", "droite")
+# ---------------------------------------------------------------- boîte : 12 V et 5 V
+P2 = Platine(620, 560, ["Boîte de distribution", "12 V contrôle, 12 V audio, 5 V"])
 rect(P2.px(-75), P2.py(NERV / 2), 150 * S, NERV * S, "#2a6ea8", "#2a6ea8", 0)
-gb, tb = fusibles(P2, -14.5, -W / 2 + MARGE, FUS4_L, 4)
-gh, th = fusibles(P2, 14.5, W / 2 - MARGE, FUS4_L, 4, haut=True)
+gb, tb = fusibles(P2, 78, -W / 2 + MARGE, FUS4_L, 4, gauche=True)   # 12 V contrôle, goujon à droite
+gh, th = fusibles(P2, 14.5, W / 2 - MARGE, FUS4_L, 4, haut=True)    # 12 V audio
 
 
 def fus5(p, x, y, t):
@@ -190,72 +213,90 @@ def fus5(p, x, y, t):
 
 fus5(P2, -50, -28, "5 V, 10 A")
 fus5(P2, 50, 28, "5 V, 10 A")
-texte(P2.px(-50), P2.py(-28) - 20, "contrôle, réf. à choisir", 11, "middle")
-texte(P2.px(50), P2.py(28) + 32, "vision, réf. à choisir", 11, "middle")
+texte(P2.px(-50), P2.py(-28) - 20, "5 V contrôle", 11, "middle", couleur=B)
+texte(P2.px(50), P2.py(28) - 20, "5 V vision", 11, "middle", couleur=B)
+f5c = (P2.px(-50), P2.py(-28))           # centres des deux fusibles 5 V
+f5v = (P2.px(50), P2.py(28))
 
-# Vision et audio, à droite
-ajout([(1345, 624), (1345, 672), (gh[0], 672), (gh[0], gh[1])], A, (1120, 666),
-      "à ajouter : SD-150 + vers bus 12 V audio, 4 mm² proposés")
-for rep, b, yl, xv, yb, n in (("P28", th[2], 712, 1510, 700, "Ampli Focal"),
-                              ("P29", th[1], 728, 1524, 755, "Carte Audio J1, J7, J8"),
-                              ("P30", th[0], 744, 1500, 810, "VoiceTone C1")):
-    cable(rep, [b, (b[0], yl), (xv, yl), (xv, yb), (1540, yb)], (1056, yl - 3))
-    boite(1540, yb - 21, 210, 42, [n], "#e7f5e7" if rep == "P29" else "#f2f2f2")
-texte(th[3][0], th[3][1] - 22, "1 voie libre", 11, "middle", couleur=A)
-cable("P31", [(1750, 745), (1830, 745), (1830, 720)], (1758, 738))
-boite(1800, 678, 200, 42, ["Klaxon"])
-cable("P32", [(1750, 765), (1830, 765), (1830, 790)], (1758, 782))
-boite(1800, 790, 200, 42, ["Récepteur Shure BLX4"])
-cable("P21", [(1125, 624), (1125, 640), (P2.px(50), 640), (P2.px(50), P2.py(28) - 14)], (1000, 634))
-cable("P21", [(P2.px(50) + 42, P2.py(28)), (1020, P2.py(28)), (1020, 870), (1540, 870)], (1056, 864))
-boite(1540, 849, 210, 42, ["Pi 5 (USB-C)"])
+# Départs 12 V audio : par le haut, vers la colonne des charges
+for rep, b, yl, xv, yb, n in (("P28", th[3], 502, 1540, 435, "Ampli Focal"),
+                              ("P29", th[2], 518, 1555, 495, "Carte Audio J1, J7, J8"),
+                              ("P30", th[1], 534, 1570, 555, "VoiceTone C1")):
+    cable(rep, [b, (b[0], yl), (xv, yl), (xv, yb), (CH_X, yb)], (1130, yl - 3))
+    boite(CH_X, yb - 21, CH_L, 42, [n], "#e7f5e7" if rep == "P29" else "#f2f2f2")
+texte(th[0][0] + 10, th[0][1] + 4, "1 libre", 11, couleur="#e6d2ff", halo="#4a4a4a")
+boite(1850, 425, 160, 40, ["Klaxon"])
+cable("P31", [(CH_X + CH_L, 488), (1830, 488), (1830, 445), (1850, 445)], (1852, 418))
+boite(1850, 520, 160, 40, ["Récepteur Shure BLX4"])
+cable("P32", [(CH_X + CH_L, 505), (1830, 505), (1830, 540), (1850, 540)], (1852, 576))
+# 5 V vision : P21 sort du fusible vers le Pi 5
+cable("P21", [(f5v[0] + 42, f5v[1]), (CH_X, f5v[1])], (1130, f5v[1] - 5))
+boite(CH_X, f5v[1] - 21, CH_L, 42, ["Pi 5 (USB-C)"])
 
-# Contrôle, à gauche
-cable("P19", [(215, 624), (215, 648), (574, 648), (574, 1020), (P2.px(-70), 1020),
-              (P2.px(-70), P2.py(-28) + 14)], (222, 642))
-cable("P17", [(445, 624), (445, 640), (590, 640), (590, 1006), (gb[0], 1006), (gb[0], gb[1])], (452, 636))
-cable("P20", [(P2.px(-30), P2.py(-28) + 14), (P2.px(-30), 1034), (452, 1034), (452, 1090), (430, 1090)], (620, 1046))
-cable("P18", [tb[0], (tb[0][0], 1048), (466, 1048), (466, 1120), (430, 1120)], (624, 1060))
-cable("P25", [tb[1], (tb[1][0], 1062), (480, 1062), (480, 1150), (430, 1150)], (640, 1074))
-# P36 : départ dédié 12 V de la boucle d'arrêt (J21 12V-SECU), sa propre voie fusiblée
-cable("P36", [tb[2], (tb[2][0], 1076), (494, 1076), (494, 1170), (430, 1170)], (656, 1088))
-texte(tb[3][0] + 10, tb[3][1] + 26, "1 voie libre", 11, couleur=J)
-
-boite(130, 1060, 300, 120, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V, GND ×2",
-                            "J21, J28, J25, J26, J27, J29, J33, J32"], "#e7f5e7")
+# Départs vers la carte Puissance, à gauche : le plus à droite passe le plus bas
+boite(130, 850, 300, 120, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V, GND ×2",
+                           "J21, J28, J25, J26, J27, J29, J33, J32"], "#e7f5e7")
+cable("P15", [(t1[7][0], 390), (t1[7][0], 430), (400, 430), (400, 850)], (410, 425))
+cable("P20", [(f5c[0] - 42, f5c[1]), (600, f5c[1]), (600, 862), (430, 862)], (440, 857))
+cable("P36", [tb[2], (tb[2][0], 882), (430, 882)], (440, 877))     # départ dédié 12V-SECU (J21)
+cable("P25", [tb[3], (tb[3][0], 902), (430, 902)], (440, 897))
+cable("P18", [(gb[0], P2.py(-W / 2 + MARGE + FUS_W)), (gb[0], 922), (430, 922)], (440, 917))
+texte(tb[0][0] - 14, tb[0][1] + 36, "2 libres", 11, "middle", couleur=J)
 ORIG = (("P22", "Pi 4", 150, B), ("P23", "Ruban LED bas", 280, B), ("P24", "Ruban LED yeux", 410, B),
         ("P26", "Moteurs V+ (yeux)", 540, J), ("P27", "Odométrie J5", 670, J))
 for i, (rep, n, xb, c) in enumerate(ORIG):
     xs = 160 + i * 56
-    yl = 1224 - i * 8                       # le départ le plus à droite passe au-dessus
-    cable(rep, [(xs, 1180), (xs, yl), (xb + 55, yl), (xb + 55, 1240)], (xb + 60, 1235))
-    boite(xb, 1240, 118, 40, [n])
-fil([(404, 1180), (404, 1296), (900, 1296), (900, 1280)], R)
-texte(640, 1312, "J32 vers mini-voltmètre, sous le fusible F5 de la carte", 11, couleur=R)
-boite(842, 1240, 118, 40, ["Mini-voltmètre"])
+    yl = 1014 - i * 8                       # le départ le plus à droite passe au-dessus
+    cable(rep, [(xs, 970), (xs, yl), (xb + 55, yl), (xb + 55, 1030)], (xb + 60, 1025))
+    boite(xb, 1030, 118, 40, [n])
+fil([(430, 950), (859, 950), (859, 1030)], R)
+texte(440, 945, "J32 vers mini-voltmètre, sous F5 de la carte", 11, couleur=R)
+boite(800, 1030, 118, 40, ["Mini-voltmètre"])
 
-# ---------------------------------------------------------------- platine moteurs
-Y3 = 1395
-P3 = Platine(620, Y3, "Platine 24 V MOTEURS (caisse basse)")
+# ---------------------------------------------------------------- limite boîte / caisse
+svg.append(f'<line x1="20" y1="{SEP}" x2="{P40_X - 40}" y2="{SEP}" stroke="#999" stroke-dasharray="10 6"/>')
+texte(1820, SEP - 8, "bas du torse : boîte de distribution", 12, "end", True, "#777")
+texte(1820, SEP + 18, "caisse", 12, "end", True, "#777")
+
+# ---------------------------------------------------------------- caisse : barre 24 V permanente
+C = {"n2": (130, 1180), "b12": (350, 1180), "s150": (1120, 1180), "n1": (1340, 1180)}
+CW, CH = 190, 84
+boite(*C["n2"], CW, CH, ["SD-50B-5 n°2", "contrôle, 5 V"], "#e8f0ff")
+boite(*C["b12"], CW, CH, ["SD-50B-12", "contrôle, 12 V, 4,2 A"], "#fff7d6")
+boite(*C["s150"], CW, CH, ["SD-150B-12", "audio, 12 V, à acheter"], "#f1e6fa")
+boite(*C["n1"], CW, CH, ["SD-50B-5 n°1", "vision, 5 V"], "#e8f0ff")
+
+P4 = Platine(620, 1300, ["Caisse", "barre 24 V permanente"])
+g4, t4 = fusibles(P4, FUS_L / 2, W / 2 - MARGE, FUS_L, 8, haut=True)   # bornes en haut, goujon à droite
+texte(P4.px(0), P4.py(-W / 2 + 30), "pas de masse ici : l'étoile est dans la boîte", 11, "middle", couleur="#2a6ea8")
+texte(t4[5][0], t4[5][1] - 26, "4 libres", 11, "middle", couleur=R)
+# Fils courts barre → convertisseurs ; celui qui va le plus loin passe le plus bas
+cable("P10", [t4[7], (t4[7][0], 1292), (280, 1292), (280, 1264)], (300, 1287))
+cable("P12", [t4[6], (t4[6][0], 1278), (510, 1278), (510, 1264)], (530, 1273))
+cable("P13", [t4[1], (t4[1][0], 1278), (1200, 1278), (1200, 1264)], (930, 1273))
+cable("P11", [t4[0], (t4[0][0], 1292), (1420, 1292), (1420, 1264)], (1220, 1287))
+
+# Pack, charge, fusible général, relais
+boite(30, 1500, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
+boite(30, 1660, 110, 40, ["Chargeur"])
+cable("P16", [(85, 1660), (85, 1562)], (92, 1640))
+boite(30, 1740, 110, 36, ["Prise 230 V + inter"])
+cable("S01", [(85, 1740), (85, 1700)], (92, 1724))
+rect(250, 1519, 42, 22, "#fff", R)
+texte(271, 1535, "40 A", 12, "middle", True)
+cable("P01", [(140, 1530), (250, 1530)], (146, 1523))
+cable("P02", [(292, 1530), (g4[0] - 16, 1530), (g4[0] - 16, P4.py(W / 2 - MARGE - FUS_W))], (300, 1523))
+boite(462, 1545, 104, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
+cable("P03", [(g4[0] + 9, P4.py(W / 2 - MARGE - FUS_W)), (g4[0] + 9, 1570), (566, 1570)], (700, 1565))
+
+# ---------------------------------------------------------------- caisse : platine moteurs
+Y3 = 1620
+P3 = Platine(620, Y3, ["Caisse", "platine 24 V moteurs"])
 g3, t3 = fusibles(P3, -FUS_L / 2, y_f0, FUS_L, 8)
 bv3, by3 = barre(P3, y_f0 + FUS_W + 2 * JEU + NERV)
 rect(P3.px(-75), P3.py(y_f0 + FUS_W + JEU + NERV), 150 * S, NERV * S, "#2a6ea8", "#2a6ea8", 0)
 texte(P3.px(0), by3 + 26, "barre moins moteurs", 11, "middle", True, "#fff", "#3c3c3c")
-
-boite(30, Y3 + 62, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
-boite(30, Y3 + 160, 110, 40, ["Chargeur"])
-cable("P16", [(85, Y3 + 160), (85, Y3 + 124)], (92, Y3 + 146))
-boite(30, Y3 + 222, 110, 36, ["Prise 230 V + inter"])
-cable("S01", [(85, Y3 + 222), (85, Y3 + 200)], (92, Y3 + 216))
-rect(250, Y3 + 82, 42, 22, "#fff", R)
-texte(271, Y3 + 98, "40 A", 12, "middle", True)
-cable("P01", [(140, Y3 + 93), (250, Y3 + 93)], (146, Y3 + 86))
-cable("P02", [(292, Y3 + 93), (370, Y3 + 93)], (272, Y3 + 120))
-fil([(370, Y3 + 36), (370, Y3 + 150)], R, 7)
-texte(370, Y3 + 166, "Barre 24 V permanente", 11, "middle", True)
-boite(462, Y3 + 120, 104, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
-cable("P03", [(370, Y3 + 140), (462, Y3 + 140)], (376, Y3 + 134))
-cable("P04", [(566, Y3 + 140), (592, Y3 + 140), (592, g3[1]), g3], (514, Y3 + 186))
+cable("P04", [(462, 1570), (440, 1570), (440, g3[1]), g3], (448, 1700))
 
 MOT = (("P05", "SmartDrive40 gauche", 4), ("P06", "SmartDrive40 droit", 3), ("P07", "ASME bras gauche", 2),
        ("P08", "ASME bras droit", 1), ("P09", "ASME cou (bouche)", 0))
@@ -263,48 +304,58 @@ for i, (rep, n, b) in enumerate(MOT):
     yb = Y3 + 12 + i * 44
     yl = Y3 + 222 + (4 - b) * 9
     xv = 1030 + (4 - b) * 13
-    cable(rep, [t3[b], (t3[b][0], yl), (xv, yl), (xv, yb), (1220, yb)], (1096, yb - 5))
+    cable(rep, [t3[b], (t3[b][0], yl), (xv, yl), (xv, yb), (1220, yb)], (1184, yb - 5), "end")
     boite(1220, yb - 19, 220, 38, [n])
     if rep in ("P05", "P06"):              # sorties M+/M− vers les moteurs de roue (P38/P39)
         cable("P38" if rep == "P05" else "P39", [(1440, yb), (1480, yb)])
         boite(1480, yb - 19, 160, 38, ["Moteur roue " + ("G" if rep == "P05" else "D")])
-texte(t3[7][0] + 12, t3[7][1] + 4, "3 libres", 11, couleur=M)
-
-# ---------------------------------------------------------------- masses
-ajout([(370, Y3 + 36), (370, Y3 + 20), (20, Y3 + 20), (20, g1[1]), g1], R, (28, 340),
-      "à ajouter : alimentation du bloc, 6 mm² proposés")
-
-def vers_barre(rep, pts, vis, lab=None, ajoute=False):
-    """Retour vers une vis de la barre en étoile, par le haut de la platine."""
-    fin = [(bv[vis], 128 + vis * 3), (bv[vis], by)]
-    if ajoute:
-        ajout(pts + fin, K, lab, rep)
-    else:
-        cable(rep, pts + fin, lab)
-
-
-vers_barre("G02", [(135, 624), (135, 660), (96, 660), (96, 128)], 0, (100, 150))
-vers_barre("G03", [(365, 624), (365, 664), (84, 664), (84, 131)], 1, (100, 166))
-vers_barre("G07", [(130, 1080), (72, 1080), (72, 134)], 2, (100, 182))
-vers_barre("moins d'entrée SD-50B-5 n°2", [(190, 540), (190, 137)], 3, (196, 200), True)
-vers_barre("moins d'entrée SD-50B-12", [(365, 540), (365, 140)], 4, (370, 232), True)
-vers_barre("moins d'entrée SD-50B-5 n°1", [(1045, 540), (1045, 143)], 9, (900, 200), True)
-vers_barre("moins d'entrée SD-150B-12", [(1265, 540), (1265, 146)], 8, (1120, 200), True)
-vers_barre("moins routeur", [(1205, 395), (1205, 149)], 7, (1100, 216), True)
-vers_barre("G04", [(1045, 624), (1045, 656), (1460, 656), (1460, 152)], 6, (1466, 300))
-vers_barre("G05", [(1265, 624), (1265, 644), (1474, 644), (1474, 155)], 5, (1480, 320))
-vers_barre("retours ampli, Audio, VoiceTone, Pi 5", [(1650, 891), (1650, 915), (1488, 915), (1488, 158)], 5,
-           (1494, 340), True)
-cable("G01", [(50, Y3 + 62), (50, 122), (P1.px(0), 122), (P1.px(0), P1.y)], (58, 500))
-texte(P1.px(0) + 6, 118, "G01 arrive sur un goujon de la barre", 11, couleur=K)
-
-# Moteurs : retours par le haut de la platine
-cable("G06", [(1220, Y3 + 12 - 8), (1190, Y3 + 12 - 8), (1190, Y3 - 22), (bv3[8], Y3 - 22), (bv3[8], by3)], (1000, Y3 - 28))
+texte(t3[7][0] + 12, t3[7][1] + 4, "3 libres", 11, couleur="#ffc68a", halo="#4a4a4a")
+cable("G06", [(1220, Y3 + 4), (1190, Y3 + 4), (1190, Y3 - 22), (bv3[8], Y3 - 22), (bv3[8], by3)], (1000, Y3 - 9))
 fil([(1220, Y3 + 48), (1190, Y3 + 48), (1190, Y3 + 4)], K)
 ajout([(1440, Y3 + 100), (1460, Y3 + 100), (1460, Y3 - 36), (bv3[6], Y3 - 36), (bv3[6], by3)], K,
       (1240, Y3 - 42), "à ajouter : retours des 3 ASME")
-ajout([(bv3[0], by3), (bv3[0], Y3 - 22), (110, Y3 - 22), (110, Y3 + 62)], K, (150, Y3 - 28),
-      "à ajouter : barre moins moteurs vers Pack −, avis ; l'étude dit vers l'étoile")
+ajout([(bv3[0], by3), (bv3[0], Y3 - 10), (230, Y3 - 10), (230, 1548), (140, 1548)], K)
+for i, t in enumerate(("à ajouter : barre moins", "moteurs vers Pack −, avis ;", "l'étude dit vers l'étoile")):
+    texte(240, Y3 + 8 + i * 14, t, 11)
+
+# ---------------------------------------------------------------- montées vers la boîte (dessinées en dernier : elles passent en pont)
+# 24 V : P40, de la barre de la caisse au rail de la boîte, par le bord droit
+cable("P40", [(g4[0] + 19, g4[1]), (P40_X, g4[1]), (P40_X, g1[1]), (g1[0] + 19, g1[1])], (1700, g4[1] - 5))
+# 12 V contrôle : P17 passe par le fusible amont 15 A, qui alimente le goujon (le rail)
+cable("P17", [(530, 1180), (530, 1140), (1050, 1140), (1050, 765), (1043, 765)], (560, 1135))
+rect(1001, 755, 42, 20, "#fff", J)
+texte(1022, 770, "15 A", 12, "middle", True)
+texte(1022, 795, "fusible amont", 11, "middle", couleur=J)
+fil([(1001, 765), (980, 765), (980, gb[1]), (gb[0] + 19, gb[1])], J)
+# 5 V contrôle : P19 entre par le bas du fusible 10 A
+cable("P19", [(215, 1180), (215, 1110), (f5c[0] - 28, 1110), (f5c[0] - 28, f5c[1] + 14)], (230, 1125))
+# 12 V audio : P42 sur le goujon de la rangée du haut, entre les deux rangées
+cable("P42", [(1150, 1180), (1150, 1160), (1080, 1160), (1080, 668), (gh[0] + 36, 668), (gh[0] + 36, gh[1]),
+              (gh[0] + 19, gh[1])], (1088, 1060))
+# 5 V vision : P41 entre par le bas du fusible 10 A
+cable("P41", [(1360, 1180), (1360, 1150), (1100, 1150), (1100, 652), (f5v[0], 652), (f5v[0], f5v[1] + 14)],
+      (1108, 900))
+
+# ---------------------------------------------------------------- masses vers l'étoile de la boîte
+
+
+def vers_barre(rep, pts, vis, niveau, lab=None, ancre="start"):
+    """Retour vers une vis de la barre en étoile, par le haut de la platine (niveau : hauteur
+    du passage ; le couloir le plus extérieur passe le plus haut et va à la vis la plus loin)."""
+    cable(rep, pts + [(bv[vis], niveau), (bv[vis], by)], lab, ancre)
+
+
+vers_barre("G02", [(130, 1222), (72, 1222), (72, 128)], 2, 128, (100, 150))
+vers_barre("G03", [(365, 1180), (365, 1166), (84, 1166), (84, 131)], 1, 131, (100, 166))
+vers_barre("G07", [(130, 870), (96, 870), (96, 134)], 0, 134, (100, 182))
+vers_barre("G05", [(1290, 1264), (1290, 1272), (G05_X, 1272), (G05_X, 149)], 7, 149, (G04_X - 6, 290), "end")
+vers_barre("G04", [(1530, 1222), (G04_X, 1222), (G04_X, 152)], 8, 152, (G04_X - 6, 330), "end")
+cable("G01", [(50, 1500), (50, 122), (P1.px(0), 122), (P1.px(0), P1.y)], (300, 117))
+texte(P1.px(0) + 6, 118, "G01 arrive sur un goujon de la barre", 11, couleur=K)
+for i, t in enumerate(("Absents du cahier, proposés (voir schema-alim) :", "moins d'entrée des convertisseurs et du routeur ;",
+                       "retours ampli, carte Audio, VoiceTone, Pi 5 vers l'étoile")):
+    texte(1680, 1500 + i * 15, t, 11, couleur="#555")
+ponts()
 
 attendues = {r for r, l in LIGNES.items() if l["famille"] in ("puissance", "masse")}
 manquantes = attendues - dessines
