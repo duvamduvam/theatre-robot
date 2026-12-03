@@ -101,6 +101,7 @@ def scene() -> list[dict]:
             continue
         o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
                        A.COULEURS_BOITE[A.famille_boite(nom)]))
+        o[-1]["etiquette"] = NOMS_LONGS.get(nom, nom)      # nom écrit dans la vue (David 03/12)
     # 06 torse : 5 pans fixes + tablette + tasseaux à 30 ; 07 : 3 pans de porte
     larg = 2 * 178 * math.tan(math.radians(22.5))
     for a in (90, 135, 180, 225, 270, -45, 0, 45):
@@ -117,7 +118,8 @@ def scene() -> list[dict]:
     contour = [[-114, -159], [-160, -113], [-160, 113], [-114, 159], [62, 159], [62, -159]]
     for z in (320, 430):
         o.append({"calque": CALQUES[7], "nom": f"Etage {z} (PMMA 5 mm)", "type": "prisme", "points": contour,
-                  "z": z - 5, "hauteur": 5, "couleur": "#aee6ff", "transparence": 55})
+                  "z": z - 5, "hauteur": 5, "couleur": "#aee6ff", "transparence": 55,
+                  "etiquette": f"Etage {z}", "etiquette_pos": [-150, 0, z + 5]})
         for s in (-1, 1):
             o.append(boite(7, f"Rail {z} {'gauche' if s > 0 else 'droit'} (PETG)", (-26, s * 155, z - 6),
                            (176, 8, 12), "#f39c12"))
@@ -133,7 +135,8 @@ def scene() -> list[dict]:
     for nom, (x, y), col in (("Colonne puissance", L.P["COL_P"], "#d62728"),
                              ("Colonne logique", L.P["COL_L"], "#1f77b4")):
         o.append({"calque": CALQUES[13], "nom": nom, "type": "cylindre", "base": [x, y, -100], "axe": [0, 0, 1],
-                  "rayon": 10, "hauteur": 680, "couleur": col, "transparence": 60})
+                  "rayon": 10, "hauteur": 680, "couleur": col, "transparence": 60,
+                  "etiquette": nom, "etiquette_pos": [x, y, 590]})
     # fils du cahier
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
         for ligne in csv.DictReader(f, delimiter=";"):

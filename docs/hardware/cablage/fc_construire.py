@@ -75,6 +75,24 @@ for o in scene["objets"]:
     if o["type"] == "fil":
         vo.LineColor = couleur(o["couleur"])
 
+    # Nom écrit dans la vue 3D, face à l'écran, rangé dans le MÊME calque que l'objet : masquer
+    # le calque masque aussi son étiquette (demande de David, 03/12)
+    if o.get("etiquette"):
+        if o.get("etiquette_pos"):
+            pos = App.Vector(*o["etiquette_pos"])
+        else:
+            bb = obj.Shape.BoundBox
+            pos = App.Vector(bb.Center.x, bb.Center.y, bb.ZMax + 8)
+        et = doc.addObject("App::Annotation", "Etiquette")
+        et.Label = "nom : " + o["etiquette"]
+        et.LabelText = [o["etiquette"]]
+        et.Position = pos
+        groupes[o["calque"]].addObject(et)
+        ve = et.ViewObject
+        ve.FontSize = 11
+        ve.TextColor = (0.0, 0.0, 0.0)
+        ve.DisplayMode = "Screen"
+
 doc.recompute()
 doc.saveAs(cible)
 os._exit(0)
