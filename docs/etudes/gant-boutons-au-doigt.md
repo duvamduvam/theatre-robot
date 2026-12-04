@@ -57,3 +57,19 @@ isolent les pannes, et le logiciel (`G;seq;masque;crc8`, `gant.touches`) n'en ch
 
 Aucune fiche ne donne le délai de mise en veille ni ce que fait le premier appui. Gants à contacts :
 tutoriels repérés (everydayetextiles, Instructables), aucun exemple porté documenté et lu.
+
+## Mini manettes à stick analogique (Chrome, 05/12 ; détail `~/tmp/didier/travaux/releve-manettes-une-main-2026-12-05.json`)
+
+Pour conduire (chemin roues : rien ne s'y branche sans décision de David écrite et relecture adverse).
+
+| Fiche Amazon.fr | Prix | Ce qu'elle dit | Avis |
+|---|---|---|---|
+| B0G4ZKT6SQ ShanWan Q36PRO | 18,99 € | stick à effet Hall, une main, ~8,8 × 5,3 × 2,4 cm (colis) | 4,0 (36) ; un avis : un seul stick analogique |
+| B0H9RCZZDZ Joy-Con (L) | 35,99 € | 49 g, Bluetooth, Switch | 4,4 (69) ; un stick mort après 15 j |
+| B0H44DK6RG IINE Retro Pocket | 29,03 € | sticks Hall, 83 g, BT ou filaire | 4,6 (91) |
+| B0B3DH1Z4P 8BitDo Lite 2 | 39,14 € | sticks, 73 g, BT ou USB-C, Raspberry Pi cité | 4,5 (1 539) ; déconnexion sous PC après ~30 s |
+| B0BWBCRVYN Changor PL-608 | 24,99 € | « joystick » non confirmé analogique, BT 3.0 | 2,8 (3) |
+
+Écartées : la VOANZO, une bague de casque VR (pas de diagonale d'après les avis), l'IINE Mini (croix seulement), et une poignée de téléphone (280 g).
+Linux : seule la Lite 2 cite le Raspberry ; extraits Reddit (non lus, Reddit bloqué) sur l'instabilité
+Bluetooth des Joy-Con sous Linux et la calibration evdev effacée par udev.
