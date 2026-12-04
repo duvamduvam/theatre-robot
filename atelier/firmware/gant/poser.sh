@@ -1,7 +1,7 @@
 #!/bin/bash
 # poser.sh — pose le firmware du gant sur le Pico (L4d-1c c-4, spec L4 décision 57).
 #
-#   ./poser.sh <point de montage de CIRCUITPY>      ex. ./poser.sh /media/$USER/CIRCUITPY
+#   ./poser.sh <point de montage de CIRCUITPY>      ex. ./poser.sh /run/media/$USER/CIRCUITPY
 #
 # Copie boot.py, code.py, trames.py (LA copie du protocole : packages/telecommande_core/
 # telecommande_core/pilotes/trames.py, jamais recopiée à la main) et vibrator.py (celui de l'ancien

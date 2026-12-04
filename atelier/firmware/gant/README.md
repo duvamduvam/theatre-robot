@@ -5,7 +5,7 @@ Raspberry Pi Pico (USB `239a:80f4`, UID `E462785763442E33`), CircuitPython 9.2.4
 
 | Fichier | Rôle |
 |---|---|
-| `code.py` | trame `G;seq;masque;crc8` à 20 Hz, sans condition : les **douze touches brutes** du clavier 3 × 4 (bit n = touche n), trois chiffres hexadécimaux, chacune à 1 si elle est tenue OU a été enfoncée depuis la trame précédente (décision 76 : une tape plus courte que 50 ms part quand même) ; n'émet que port ouvert par un lecteur ; un appui fait vibrer, sur place ; toute exception = silence pour de bon, vibreur coupé |
+| `code.py` | trame `G;seq;masque;crc8` à 20 Hz, sans condition : les **douze touches brutes** du clavier 3 × 4 (bit n = touche n), trois chiffres hexadécimaux, chacune à 1 si elle est tenue OU a été enfoncée depuis la trame précédente (décision 76 : une tape plus courte que 50 ms part quand même) ; n'émet que port ouvert par un lecteur ; un appui fait vibrer et flasher la LED de la carte 100 ms (demande du 04/12), sur place ; toute exception = silence pour de bon, vibreur coupé |
 | `boot.py` | le même que celui des faders : un seul port série, de **données**, sans console ni REPL ; clavier, souris, MIDI coupés (T26) ; `CIRCUITPY` gardé |
 | `poser.sh` | pose `boot.py`, `code.py`, `trames.py` (la copie unique du protocole, `packages/telecommande_core/telecommande_core/pilotes/trames.py`) et `ancien/vibrator.py` tel quel ; retire les modules de l'ancien firmware ; refuse un Pico dont l'UID n'est pas celui du gant |
 | `ancien/` | l'ancien firmware (`<n>` par appui, répété toutes les 250 ms), copie ; seul son `vibrator.py` est encore posé |
@@ -27,7 +27,7 @@ perdue sur cent phases.
 
 1. Brancher le Pico sur le PC : le volume `CIRCUITPY` apparaît (sinon : tenir BOOT en le branchant,
    poser CircuitPython pour Raspberry Pi Pico, puis rebrancher).
-2. `atelier/firmware/gant/poser.sh /media/$USER/CIRCUITPY`
+2. `atelier/firmware/gant/poser.sh /run/media/$USER/CIRCUITPY` (sur le PC de l'atelier ; `/media/$USER/` ailleurs, `lsblk` le dit)
 3. Débrancher, rebrancher (`boot.py` n'est lu qu'au démarrage) ; le remettre sur le Pi `c`.
 4. Sur le Pi `c` : `udevadm info -q property -n /dev/didier-gant` — un seul `ttyACM` pour ce Pico
    (`ls /dev/serial/by-id/`), le lien vise le port de données.
@@ -35,6 +35,6 @@ perdue sur cent phases.
 ## À constater en E4 (non vérifiable sans le Pico)
 
 - la trame arrive à 20 Hz (`seq` qui avance de 1), masque `000` au repos ;
-- chaque touche enfoncée allume son bit, et un seul ; le vibreur répond à l'appui ; une tape sèche
+- chaque touche enfoncée allume son bit, et un seul ; le vibreur et la LED répondent à l'appui ; une tape sèche
   part au moins une fois (dix STOP en tapes sèches, comptés au PC) ;
 - l'ouverture par le pilote (DTR levé) ne relance pas `code.py` et le pilote n'écrit rien.

@@ -104,7 +104,7 @@ def _jouer(evenements=(), duree_ms=600, connecte=True, panne=None):
     écriture. Rend (trames écrites, nombre de vibrations, port factice, vibreur factice)."""
     t = {"ns": 1_000_000_000}
     fin_ns = t["ns"] + duree_ms * 1_000_000
-    ecrit, clics = [], []
+    ecrit, clics, led_journal = [], [], []
 
     def sleep(s):
         t["ns"] += int(s * 1e9) + 300_000
@@ -138,13 +138,28 @@ def _jouer(evenements=(), duree_ms=600, connecte=True, panne=None):
         def process(self):
             pass
 
-    port, vibreurs = Port(), []
+    class Led:
+        def __init__(self, broche):
+            self.broche, self.direction, self._valeur = broche, None, False
+
+        @property
+        def value(self):
+            return self._valeur
+
+        @value.setter
+        def value(self, v):
+            self._valeur = v
+            led_journal.append((t["ns"], v))
+
+    port, vibreurs, leds = Port(), [], []
     spec = importlib.util.spec_from_file_location("trames_pico", TRAMES)
     trames = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(trames)
     faux = {
         "time": types.SimpleNamespace(monotonic_ns=lambda: t["ns"], sleep=sleep),
-        "board": types.SimpleNamespace(**{f"GP{n}": f"GP{n}" for n in range(29)}),
+        "board": types.SimpleNamespace(LED="LED", **{f"GP{n}": f"GP{n}" for n in range(29)}),
+        "digitalio": types.SimpleNamespace(Direction=types.SimpleNamespace(OUTPUT="sortie"),
+                                           DigitalInOut=lambda broche: leds.append(Led(broche)) or leds[-1]),
         "keypad": types.SimpleNamespace(KeyMatrix=lambda **broches: types.SimpleNamespace(events=Evenements())),
         "supervisor": types.SimpleNamespace(runtime=types.SimpleNamespace(autoreload=True)),
         "usb_cdc": types.SimpleNamespace(data=port),
@@ -160,6 +175,8 @@ def _jouer(evenements=(), duree_ms=600, connecte=True, panne=None):
         exec(code, {"__name__": "__main__", "__builtins__": {**vars(builtins), "__import__": importer}})
     except _Fin:
         pass
+    _jouer.led = leds[0] if leds else None
+    _jouer.led_journal = led_journal
     return ecrit, len(clics), port, vibreurs[0]
 
 
@@ -203,8 +220,9 @@ def test_ecriture_sans_attente():
 def test_toute_exception_tait_le_gant_vibreur_coupe(panne):
     """La 3e écriture lève : plus rien n'est écrit, le vibreur est coupé, le firmware dort pour de bon
     (aucune exception ne sort de code.py)."""
-    trames, _, _, vibreur = _jouer(duree_ms=1000, panne=panne)
+    trames, _, _, vibreur = _jouer([(60, 2, True)], duree_ms=1000, panne=panne)
     assert len(trames) == 2 and vibreur.vibrator.duty_cycle == 0
+    assert _jouer.led.value is False                       # la LED éteinte aussi
 
 
 @pytest.mark.parametrize("duree_ms", [20, 40, 60])
@@ -217,3 +235,17 @@ def test_aucune_tape_perdue_quelle_que_soit_sa_duree(duree_ms):
         assert clics == 1
         perdues += "004" not in _masques(trames)
     assert perdues == 0
+
+
+def test_un_appui_flashe_la_led_100_ms():
+    """Demande de David (04/12) : chaque appui allume la LED de la carte, éteinte 100 ms plus tard (à 10 ms
+    près, la boucle), même touche tenue ; sans lecteur aussi (local, comme le vibreur)."""
+    for connecte in (True, False):
+        _jouer([(100, 2, True), (400, 2, False), (500, 5, True)], duree_ms=800, connecte=connecte)
+        assert _jouer.led.broche == "LED" and _jouer.led.direction == "sortie"
+        allumages = [ns for ns, v in _jouer.led_journal if v]
+        extinctions = [ns for ns, v in _jouer.led_journal if not v]
+        assert len(allumages) == 2 and len(extinctions) == 2
+        for on, off in zip(allumages, extinctions):
+            assert 100_000_000 <= off - on <= 112_000_000
+        assert _jouer.led.value is False
