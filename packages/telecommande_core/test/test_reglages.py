@@ -35,7 +35,8 @@ def test_fichier_de_la_machine_grave():
         "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
                                        "centre": (-105, -118), "zone_morte": 357},   # E2, 03/12
         "hote": {"demande": "/hote/extinction/demande"},              # décision 58, docker-compose-arm.yml
-        "gant": SANS_GANT}                          # décision 57 : port vide jusqu'au relevé des touches (E4)
+        "gant": {"port": "/hote/dev/didier-gant",   # relevé E4 du 04/12, disposition de David (T53)
+                 "touches": {"suivant": 4, "stop": 2, "stop_impro": 8, "c_est_moi": 7, "regard_libre": 10}}}
 
 
 def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
