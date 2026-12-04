@@ -148,9 +148,9 @@ def _methodes_d_essai():
 
 
 def test_le_parcours_des_pilotes_trouve_les_methodes_d_essai_du_materiel():
+    """`AbsentMateriel` (materiel.py) est parti en c-4 avec la dernière famille sans pilote (spec L4 §13.8)."""
     trouvees = {(fichier, methode) for fichier, _, methode, _ in _methodes_d_essai()}
-    assert {("materiel.py", "injecter"), ("materiel.py", "figer"), ("ecran_fb.py", "figer"),
-            ("toucher_evdev.py", "injecter"), ("serie.py", "injecter")} <= trouvees
+    assert {("ecran_fb.py", "figer"), ("toucher_evdev.py", "injecter"), ("serie.py", "injecter")} <= trouvees
 
 
 @pytest.mark.parametrize("fichier, classe, methode, corps", _methodes_d_essai(),
@@ -169,25 +169,29 @@ def materiel_branche(tmp_path, monkeypatch):
     (chemin dans la config, ce qu'il émet), et les deux tests qui suivent le jugent sans autre
     changement. c-1 : l'écran (un framebuffer 720 × 480 factice) et le toucher (un appui sur la
     croix haut-gauche, (20, 20) à l'écran) ; c-2 : le manche (un port série, une trame : fader gauche
-    à fond, droit au centre mesuré) ; le gant (c-4) n'émet rien."""
+    à fond, droit au centre mesuré) ; c-4 : le gant (un port série, la touche 2 = `stop` enfoncée)."""
     fb, sysfs = faux_materiel.framebuffer(tmp_path)
     monkeypatch.setattr(ecran_fb, "SYSFS", sysfs)
     toucher = faux_materiel.Toucher()
     monkeypatch.setitem(sys.modules, "evdev", faux_materiel.evdev({"/faux/toucher": toucher}))
-    port = faux_materiel.Port()
-    monkeypatch.setitem(sys.modules, "serial", faux_materiel.serial({"/faux/manche": port}))
+    port, gant = faux_materiel.Port(), faux_materiel.Port()
+    monkeypatch.setitem(sys.modules, "serial", faux_materiel.serial({"/faux/manche": port, "/faux/gant": gant}))
     config = reglages.valider({"ecran": {"fb": str(fb)},
                                "toucher": {"peripherique": "/faux/toucher",
                                            "coins": {k: list(v) for k, v in faux_materiel.COINS.items()}},
                                "manche": {"modele": "faders", "port": "/faux/manche", "centre": [-169, -146],
-                                          "zone_morte": 150}})
+                                          "zone_morte": 150},
+                               "gant": {"port": "/faux/gant", "touches": {"suivant": 0, "stop": 2, "stop_impro": 5,
+                                                                          "c_est_moi": 9, "regard_libre": 11}}})
     pilotes = materiel.fabrique(config)
-    pilotes.manche.lecteur._fil.join(2)                  # l'ouverture du port se fait dans son fil…
-    assert pilotes.manche.lire() == []                    # … et le tic suivant l'adopte (rien d'émis encore)
+    for serie in (pilotes.manche, pilotes.gant):
+        serie.lecteur._fil.join(2)                        # l'ouverture du port se fait dans son fil…
+        assert serie.lire() == []                         # … et le tic suivant l'adopte (rien d'émis encore)
     toucher.emettre(faux_materiel.APPUI_HAUT_GAUCHE)
     port.emettre(b"R;3;1000;-146;00;95\n")
-    assert [pilotes.ecran.sante(), pilotes.toucher.sante(), pilotes.manche.sante()] == ["ok", "ok", "ok"]
-    return pilotes, {"toucher": [(20, 20)], "gant": [], "manche": [(1.0, 0.0)]}
+    gant.emettre(b"G;0;000;3a\nG;1;004;44\n")            # relâchée, puis la touche 2 (stop) enfoncée
+    assert [f.sante() for f in (pilotes.ecran, pilotes.toucher, pilotes.manche, pilotes.gant)] == ["ok"] * 4
+    return pilotes, {"toucher": [(20, 20)], "gant": ["stop"], "manche": [(1.0, 0.0)]}
 
 
 @pytest.mark.parametrize("famille", ["toucher", "gant", "manche"])

@@ -1111,6 +1111,21 @@ l'implémenteur s'arrête et le rapporte.
     `stop: 2` rend `["stop", "suivant"]` ; CRC faux : rien. **Mutants** : niveau au lieu de
     front, première trame comptée, `stop` après les autres, CRC non vérifié.
 
+    **Écrit en c-4** (branche `l4d1c-4` ; lectures de la spec, rien de re-tranché) : « ensemble » =
+    lus au même tic (`stop` passe devant une touche enfoncée une trame plus tôt et lue au même
+    appel) ; la première trame **valide** après chaque ouverture du port pose l'état, une trame
+    refusée ne le change pas ; « même `boot.py` » = un fichier du gant aux mêmes appels que celui des
+    faders (un test compare les deux) ; le vibreur est `ancien/vibrator.py`, posé tel quel ; le
+    clavier est celui du CODE de l'ancien (lignes GP6 à GP9, colonnes GP10 à GP12 ; son README dit
+    l'inverse). `AbsentMateriel` disparaît avec la dernière famille sans pilote (§13.8). **À savoir
+    pour E4** : STOP IMPRO reste sans effet ni bandeau (décision 16) — « l'écran dit l'action » ne
+    vaut pas pour lui ; les touches du gant n'écrivent rien au journal du nœud (T50 (1), T51).
+    **Relecture adverse de c-4, écrit** : décisions 76 (firmware, masque = tenues OU enfoncées depuis
+    la trame précédente, enfoncées remises à zéro à chaque échéance de trame, émise ou non) et 77
+    (`logique.py` : `stop` parmi les touches d'une lecture -> seul `stop` agit) ; `code.py` joué sur
+    l'hôte par `test_firmware_gant.py` (0 tape perdue sur cent phases à 20, 40 et 60 ms) ;
+    `calibrer.py gant` n'annonce le gant qu'après une trame valide (l'ancien firmware : arrêt en 3 s).
+
 ### 13.6 « Éteindre », T3, D40, D41
 
 58. **« Éteindre la télécommande »** : décision 40, inchangée (famille `hote`, écran de
@@ -1458,3 +1473,13 @@ relecture adverse.
     -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
     tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
     conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.
+76. **Le gant retient tout appui jusqu'à la trame suivante** (décision de David du 04/12, relecture adverse
+    de c-4, amende la décision 57) : le masque émis est « touches tenues OU enfoncées depuis la
+    dernière trame ». Sans cela, un appui enfoncé puis relâché entre deux trames (50 ms) vibrait sans
+    jamais partir : 63 STOP perdus sur 100 à 20 ms, 23 à 40 ms, rejoués sur le firmware. Une tape,
+    même sèche, part au moins une fois ; le vibreur ne ment plus. Contrôle en E4 : dix STOP en tapes
+    sèches, comptés au PC.
+77. **Un STOP efface les autres touches du même tic** (décision de David du 04/12, relecture adverse de
+    c-4, précise la décision 57) : si `stop` arrive avec d'autres fronts dans la même lecture, seul
+    `stop` agit, les autres sont ignorés. Sans cela, STOP + SUIVANT au même tic faisait partir une
+    réplique (son et animation 5 s) juste après le STOP, et le bandeau « STOP envoyé » était écrasé.
