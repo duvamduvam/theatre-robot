@@ -1120,6 +1120,11 @@ l'implémenteur s'arrête et le rapporte.
     l'inverse). `AbsentMateriel` disparaît avec la dernière famille sans pilote (§13.8). **À savoir
     pour E4** : STOP IMPRO reste sans effet ni bandeau (décision 16) — « l'écran dit l'action » ne
     vaut pas pour lui ; les touches du gant n'écrivent rien au journal du nœud (T50 (1), T51).
+    **Relecture adverse de c-4, écrit** : décisions 76 (firmware, masque = tenues OU enfoncées depuis
+    la trame précédente, enfoncées remises à zéro à chaque échéance de trame, émise ou non) et 77
+    (`logique.py` : `stop` parmi les touches d'une lecture -> seul `stop` agit) ; `code.py` joué sur
+    l'hôte par `test_firmware_gant.py` (0 tape perdue sur cent phases à 20, 40 et 60 ms) ;
+    `calibrer.py gant` n'annonce le gant qu'après une trame valide (l'ancien firmware : arrêt en 3 s).
 
 ### 13.6 « Éteindre », T3, D40, D41
 

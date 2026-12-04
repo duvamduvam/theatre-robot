@@ -44,3 +44,35 @@ def test_attendre_touche_rend_la_premiere_enfoncee_par_le_pilote_du_noeud(monkey
     assert calibrer.attendre_touche(gant, time.monotonic() + 0.05) is None
     port.emettre(b"G;2;204;34\n")                                  # touches 2 et 9 : le front est la 9
     assert calibrer.attendre_touche(gant, time.monotonic() + 0.05) == 9
+
+
+def _gant_ouvert(monkeypatch):
+    import sys
+
+    import faux_materiel
+    from telecommande_core.pilotes.serie import Gant
+    port = faux_materiel.Port()
+    monkeypatch.setitem(sys.modules, "serial", faux_materiel.serial({PORT: port}))
+    gant = Gant()
+    gant.lecteur.preparer(PORT)
+    gant.lecteur._fil.join(2)
+    return gant, port
+
+
+def test_ancien_firmware_aucune_trame_arret_rapide(monkeypatch):
+    """L'ancien firmware n'émet que `<n>` à l'appui : port ouvert, santé `ok`, mais aucune trame valide ->
+    `attendre_trame` rend faux à son échéance (3 s dans le script), pas 60 s plus tard."""
+    import time
+    gant, port = _gant_ouvert(monkeypatch)
+    port.emettre(b"<2>\n<2>\n")
+    debut = time.monotonic()
+    assert calibrer.attendre_trame(gant, debut + 0.2) is False
+    assert time.monotonic() - debut < 0.5
+    assert gant.sante() == "ok"                  # ce que l'ancien calibrage prenait pour un gant prêt
+
+
+def test_firmware_neuf_une_trame_suffit(monkeypatch):
+    import time
+    gant, port = _gant_ouvert(monkeypatch)
+    port.emettre(b"G;0;000;3a\n")
+    assert calibrer.attendre_trame(gant, time.monotonic() + 0.5) is True

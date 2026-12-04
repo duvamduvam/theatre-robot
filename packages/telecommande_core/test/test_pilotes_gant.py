@@ -14,6 +14,7 @@ Mutations jouées (chacune rougit au moins un test) :
   - STOP du gant sans désarmement (`_a_stop` sans `_zeros`) -> test_stop_du_gant_manche_arme_desarme
   - gant muet qui désarme                                 -> test_gant_muet_ne_desarme_pas_et_n_empeche_pas_d_armer
   - gant absent qui empêche d'armer                      -> test_gant_muet_ne_desarme_pas_et_n_empeche_pas_d_armer
+  - STOP + SUIVANT au même tic, les deux agissent (d77)  -> test_d77_stop_et_suivant_dans_la_meme_trame_seul_le_stop_part
   - trame refusée qui date la santé                     -> test_sante_comme_le_manche
 """
 import sys
@@ -61,6 +62,13 @@ def _gant(monkeypatch, touches=TOUCHES):
 
 
 # ---------------------------------------------------------------- la trame
+def test_une_seule_source_pour_le_nombre_de_touches():
+    """Le clavier 3 × 4 : douze touches, masque sur 12 bits ; les réglages bornent avec la même constante."""
+    from telecommande_core import reglages
+    assert trames.TOUCHES_GANT == 12 and trames.MASQUE_GANT == 0xFFF
+    assert reglages.TOUCHES_GANT is trames.TOUCHES_GANT
+
+
 def test_trames_du_gant_gravees():
     assert trames.encode_gant(0, 0) == "G;0;000;3a\n"
     assert trames.encode_gant(1, 0x004) == "G;1;004;44\n"
@@ -245,6 +253,21 @@ def test_stop_du_gant_manche_arme_desarme(monkeypatch):
     for t in range(1150, 2000, 50):
         tic(tc, pilotes, t, (0.0, 1.0))
     assert roues(sorties) == []
+
+
+def test_d77_stop_et_suivant_dans_la_meme_trame_seul_le_stop_part(monkeypatch):
+    """Décision 77 : trame `005` (SUIVANT touche 0 et STOP touche 2 enfoncés ensemble), manche armé ->
+    cinq Twist nuls, `animation` false, `jeu/console` stop, désarmé ; AUCUN `audio`, aucune animation de
+    réplique ; le bandeau garde « STOP envoyé »."""
+    from test_roues import STOP_CONSOLE, ZERO, tic
+    tc, sorties, pilotes, port, h = _noeud(monkeypatch)
+    port.emettre(G0_000)
+    tic(tc, pilotes, 1050, (0.0, 1.0))
+    sorties.clear()
+    port.emettre(G3_005)
+    tic(tc, pilotes, 1100, (0.0, 1.0))
+    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE]
+    assert tc._arme is False and tc.vue(1100)["flash"] == "STOP envoyé"
 
 
 def test_gant_muet_ne_desarme_pas_et_n_empeche_pas_d_armer(monkeypatch):

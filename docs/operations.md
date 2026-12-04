@@ -227,7 +227,8 @@ sudo docker start dadou-telecommande-container
 L'écran nomme les cinq actions l'une après l'autre (SUIVANT, STOP, STOP IMPRO, C'EST MOI, REGARD LIBRE) ;
 à chacune, appuyer UNE touche du gant, celle qui la fera. Le script lit les touches par le pilote du
 nœud (une touche tenue au lancement ne compte pas) ; cinq touches distinctes, sinon arrêt (code 1, à
-refaire). Il affiche `port` et `touches` à recopier ENSEMBLE dans `gant` de `telecommande.yaml` (commit,
+refaire). Le gant n'est pris pour prêt qu'après une trame valide : sans firmware neuf (l'ancien n'émet
+que `<n>` à l'appui), arrêt en 3 s (code 2). Il affiche `port` et `touches` à recopier ENSEMBLE dans `gant` de `telecommande.yaml` (commit,
 puis déploiement) et écrit `~/ros2_ws/log/calibrage-gant.json`. Le port vient de `gant.port`, sinon
 `/hote/dev/didier-gant`.
 
@@ -323,7 +324,7 @@ chaque nuit par TC22, pas ce que mesure E3.
 Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (lignes `OK`, `ps` vides, ou
 ce qui a manqué) se note dans `docs/tickets.md`, ligne T3.
 
-### Essai E4 — le gant (L4d-1c c-4, spec L4 décision 57)
+### Essai E4 — le gant (L4d-1c c-4, spec L4 décisions 57, 76 et 77)
 
 Dix minutes, même banc que E2 (Pi `c` avec écran, faders et gant en USB ; **Pi robot allumé HORS du
 robot, aucun moteur relié**). Aucun agent ne publie ; le PC LIT (`ROS_DOMAIN_ID=42 ros2 topic echo
@@ -338,8 +339,16 @@ gant n'écrivent pas de ligne au journal du nœud (les contacts de l'écran, si)
 | 3 | **ARME, POUSSE LES FADERS, STOP DU GANT** | « STOP envoyé » ; PC : cinq Twist nuls puis `jeu/console` stop ; désarmé, plus aucun Twist ensuite. Un STOP du gant qui ne désarme pas : **ARRÊT DE L'ESSAI**, à rapporter |
 | 4 | **ARME, POUSSE, DÉBRANCHE LE GANT** | la coche « gant » tombe, témoin `gant` `absent` (`diagnostics` en ERROR) ; **le manche reste armé** et conduit (décision 57 : on ne conduit pas au gant). Lâcher |
 | 5 | **REBRANCHE LE GANT EN TENANT UNE TOUCHE** | coche « gant » de nouveau cochée sans redémarrage ; la touche tenue au branchement n'envoie RIEN ; relâchée puis renfoncée, elle agit |
+| 6 | **DIX STOP EN TAPES SÈCHES**, manche désarmé | décision 76 : le gant retient tout appui jusqu'à sa trame suivante, une tape même sèche part. Compté AU PC sur `/didier/jeu/console` : **dix `{"cmd": "stop"}`**, autant que de vibrations. Moins : **à rapporter** (une tape vibrée et jamais partie, c'est le défaut que la décision 76 ferme) |
+| 7 | **SUIVANT ET STOP ENSEMBLE**, d'une seule main | décision 77 : seul le STOP agit — « STOP envoyé » reste au bandeau, aucune réplique ne part (PC : rien sur `audio`) |
+| 8 | **DIX SUIVANT FRANCS**, en comptant | compté au PC sur `/didier/audio` : **dix répliques**. Une de plus est un REBOND de la touche (trames `001`, `000`, `001` : deux fronts, deux répliques ; il n'y a pas d'anti-rebond côté hôte) : **le noter** (combien sur dix), ne rien corriger pendant l'essai |
 
 Le résultat se note dans `docs/tickets.md` (T26 pour le gant) et dans `chantiers.md` (porte de c-4).
+
+**Après E4, avant C1 : rejouer E2.** c-4 a modifié `packages/telecommande_core/telecommande_core/pilotes/serie.py`
+(le lecteur et la santé y sont désormais partagés avec le gant), qui est sur le chemin des roues : la spec
+(§13.7, fin) impose de rejouer E2 après tout changement de `logique.py`, `serie.py` ou du firmware des
+faders fait après lui, avant le protocole caméra.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous

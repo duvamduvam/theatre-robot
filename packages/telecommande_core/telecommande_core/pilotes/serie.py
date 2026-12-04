@@ -127,12 +127,12 @@ class _PiloteSerie:
     def __init__(self, horloge=time.monotonic):
         self.horloge = horloge
         self.lecteur = LecteurSerie(horloge)
-        self._valide_t = None
+        self.valide_t = None                    # heure de la dernière trame valide ; None : aucune encore
 
     def sante(self):
         if not self.lecteur.ouvert():
             return ABSENT
-        dernier = max(self.lecteur.ouvert_t, self._valide_t or self.lecteur.ouvert_t)
+        dernier = max(self.lecteur.ouvert_t, self.valide_t or self.lecteur.ouvert_t)
         return ERREUR if self.horloge() - dernier > ERREUR_S else OK
 
 
@@ -158,7 +158,7 @@ class MancheFaders(_PiloteSerie):
             if trame is not None:
                 bruts.append((trame.x, trame.y))
         if bruts:
-            self._valide_t = self.horloge()
+            self.valide_t = self.horloge()
         return bruts
 
     def lire(self):
@@ -188,7 +188,7 @@ class Gant(_PiloteSerie):
     def __init__(self, horloge=time.monotonic):
         super().__init__(horloge)
         self.actions = {}                       # numéro de touche -> action
-        self._masque, self._ouvert_t = None, None
+        self._masque = None                     # état des touches à la dernière trame valide ; None : aucun
 
     def preparer(self, config):
         gant = config["gant"]
@@ -201,14 +201,14 @@ class Gant(_PiloteSerie):
         poser l'état : une touche tenue au branchement n'envoie rien. Une trame refusée ne compte pas,
         ne date rien, et ne change pas l'état d'où se lisent les fronts."""
         lignes = self.lecteur.lignes()
-        if self.lecteur.ouvert_t != self._ouvert_t:     # port (ré)ouvert ou perdu : on repart de rien
-            self._ouvert_t, self._masque = self.lecteur.ouvert_t, None
+        if not self.lecteur.ouvert():           # port perdu ou pas encore ouvert : la réouverture repart de rien
+            self._masque = None
         fronts = []
         for ligne in lignes:
             masque = decode_gant(ligne)
             if masque is None:
                 continue
-            self._valide_t = self.horloge()
+            self.valide_t = self.horloge()
             if self._masque is not None:
                 fronts += [n for n in range(TOUCHES_GANT) if masque & ~self._masque & (1 << n)]
             self._masque = masque

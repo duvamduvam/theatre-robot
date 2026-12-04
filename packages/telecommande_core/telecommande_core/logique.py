@@ -300,7 +300,8 @@ class Telecommande:
             self._lecture, self._lecture_ms = lectures[-1], t_ms
         for x, y in self.pilotes.toucher.lire():
             self._toucher(x, y, t_ms)
-        for nom in self.pilotes.gant.lire():
+        gant = self.pilotes.gant.lire()     # décision 77 : un STOP efface les autres touches du même tic
+        for nom in ["stop"] if "stop" in gant else gant:
             self.action(nom, "gant", None, t_ms)
         if self._arme:
             self._surveiller(t_ms)

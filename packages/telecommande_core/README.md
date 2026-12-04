@@ -212,7 +212,9 @@ par seconde, sans redémarrer le nœud.
   tête de ce qui arrive au même tic ; la première trame après une ouverture du port ne fait aucun front
   (une touche tenue au branchement n'envoie rien) ; une touche hors table est ignorée. Santé comme le
   manche. Hors du chemin roues : un gant muet ou absent ne désarme pas et n'empêche pas d'armer ; son
-  STOP n'est jamais refusé et désarme le manche d'abord ; armer depuis le gant reste refusé. Firmware :
+  STOP n'est jamais refusé et désarme le manche d'abord ; armer depuis le gant reste refusé. Un STOP lu
+  avec d'autres touches au même tic agit SEUL, les autres sont ignorées (décision 77, dans `logique.py`).
+  Le firmware retient tout appui jusqu'à sa trame suivante (décision 76) : une tape sèche part. Firmware :
   `atelier/firmware/gant/` (posé par `poser.sh`).
 
 **Aucun pilote

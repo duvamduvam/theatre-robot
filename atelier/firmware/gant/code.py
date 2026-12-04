@@ -6,6 +6,11 @@
 # touche -> action est dans gant.touches de telecommande.yaml (calibrer.py gant), le pilote hôte en tire
 # une action par front montant.
 #
+# Décision 76 (relecture adverse de c-4) : le masque émis est « touches tenues OU enfoncées depuis la
+# dernière trame ». Une tape plus courte que la période (50 ms) part donc au moins une fois : sans cela,
+# rejouée sur l'hôte, 63 tapes de STOP sur 100 à 20 ms vibraient sans jamais partir. Les « enfoncées »
+# sont remises à zéro à chaque échéance de trame, émise ou non : rien ne s'entasse sans lecteur.
+#
 # Le clavier est celui de l'ancien firmware (ancien/code.py:10-11 : lignes GP6 à GP9, colonnes GP10 à
 # GP12 ; son README les dit à l'envers, le code est ce qui tournait). Le vibreur reste LOCAL (décision 57) :
 # un appui fait vibrer, comme avant (ancien/vibrator.py, posé tel quel), sans rien demander à l'hôte.
@@ -33,22 +38,25 @@ def emettre(vibreur):
                                column_pins=(board.GP10, board.GP11, board.GP12))
     port = usb_cdc.data
     port.write_timeout = 0
-    masque, seq = 0, 0
+    tenues, enfoncees, seq = 0, 0, 0
     prochain = time.monotonic_ns()
     while True:
         evenement = clavier.events.get()
         while evenement is not None:
+            bit = 1 << evenement.key_number
             if evenement.pressed:
-                masque |= 1 << evenement.key_number
+                tenues |= bit
+                enfoncees |= bit
                 vibreur.click()
             else:
-                masque &= ~(1 << evenement.key_number)
+                tenues &= ~bit
             evenement = clavier.events.get()
         vibreur.process()
         if time.monotonic_ns() >= prochain:
             if port.connected:
-                port.write(encode_gant(seq, masque).encode())
+                port.write(encode_gant(seq, tenues | enfoncees).encode())
                 seq = (seq + 1) % 256
+            enfoncees = 0
             prochain += PERIODE_NS
             if prochain < time.monotonic_ns():
                 prochain = time.monotonic_ns() + PERIODE_NS     # en retard : on repart, sans rafale

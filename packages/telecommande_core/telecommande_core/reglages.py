@@ -48,6 +48,7 @@ divise presque par zéro — un overlay aux axes échangés donne justement cela
 import yaml
 
 from telecommande_core.contrat import VOIE_M
+from telecommande_core.pilotes.trames import TOUCHES_GANT       # clavier 3 × 4 : 0 à 11, une seule source
 
 RENDU_MS_MIN, RENDU_MS_MAX, RENDU_MS_DEFAUT = 100, 500, 200
 MODELES = ("boitier", "faders")
@@ -59,7 +60,6 @@ CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 400       # spec L4 déci
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
 BRUT_MAX, ECART_COINS_MIN = 4095, 1000
 ACTIONS_GANT = ("suivant", "stop", "stop_impro", "c_est_moi", "regard_libre")    # spec L4 décision 57
-TOUCHES_GANT = 12                                                                 # clavier 3 × 4 : 0 à 11
 
 
 class ReglagesError(ValueError):

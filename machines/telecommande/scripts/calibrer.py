@@ -290,6 +290,18 @@ def resultat_gant(numeros, port):
     return gant["gant"], None
 
 
+def attendre_trame(gant, fin):
+    """Vrai dès qu'une trame VALIDE du gant est lue avant `fin` (relecture adverse de c-4) : la santé seule
+    vaut `ok` la première seconde après l'ouverture, même sans firmware neuf. Cette première trame pose
+    l'état des touches : une touche tenue au lancement ne comptera pas."""
+    while time.monotonic() < fin:
+        gant.lire_fronts()
+        if gant.valide_t is not None:
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def attendre_touche(gant, fin):
     """Le numéro de la première touche enfoncée avant `fin` ; None si aucune."""
     while time.monotonic() < fin:
@@ -308,14 +320,11 @@ def calibrer_gant(config, mesures, port):
     fb, gant = EcranFb(), Gant()
     fb.preparer(config)
     gant.lecteur.preparer(port)
-    fin = time.monotonic() + OUVERTURE_S
-    while gant.sante() != "ok" and time.monotonic() < fin:
-        gant.lire_fronts()                     # la première trame pose l'état : rien n'est compté avant
-        time.sleep(0.05)
+    trame = attendre_trame(gant, time.monotonic() + OUVERTURE_S)
     mesures["sante"] = {"ecran": fb.sante(), "gant": gant.sante()}
-    if set(mesures["sante"].values()) != {"ok"}:
-        print("ARRÊT : écran ou gant pas `ok` :", mesures["sante"], "— le nœud est-il arrêté ? le firmware du "
-              "gant posé ?")
+    if fb.sante() != "ok" or not trame:
+        print("ARRÊT : écran pas `ok`, ou aucune trame du gant en", OUVERTURE_S, "s :", mesures["sante"],
+              "— le nœud est-il arrêté ? le firmware NEUF du gant posé ? (l'ancien n'émet que `<n>` à l'appui)")
         return 2
     numeros = []
     for action in reglages.ACTIONS_GANT:
