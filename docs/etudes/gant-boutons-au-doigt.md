@@ -17,3 +17,11 @@ de recherche, **aucun prix confirmé sur la page marchande** — à relire avant
 Constat de l'atelier : le gant actuel est un clavier **matriciel** 3 × 4 : un fil de ligne ou de colonne
 fatigué touche plusieurs boutons à la fois ; 5 boutons câblés chacun sur sa broche (plus une masse)
 isolent les pannes, et le logiciel (`G;seq;masque;crc8`, `gant.touches`) n'en change pas.
+
+## Besoin dit par David (05/12)
+
+- **4 boutons sur une seule main**, un par doigt (index à auriculaire), pressés par le pouce : le pouce ne
+  s'appuie pas sur lui-même. Les 4 actions qui agissent tiennent : STOP, SUIVANT, C'EST MOI, REGARD
+  LIBRE (STOP IMPRO est réservée, décision 16).
+- **Vraiment discret et pratique.** Vécu : il avait fait deux gants mais n'en prenait qu'un, la main droite
+  plus libre sans gant. Donc une main, et le moins de gant possible (bagues ?).
