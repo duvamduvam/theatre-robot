@@ -302,6 +302,8 @@ non touché**.
 - Gabarits papier à reposer (Q1, R13, C4, R22, R24 sur la Sécurité). Nouvelle relecture
   indépendante de la rév. C avant commande.
 
+**Validé par David (04/12)** : R24 10 kΩ en série sur HEARTBEAT (carte Sécurité) et plans de masse de la Puissance à 0,6 mm du bord. Relecture adverse Fable de la rév. C lancée le 04/12.
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
