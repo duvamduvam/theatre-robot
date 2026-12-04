@@ -73,3 +73,12 @@ Pour conduire (chemin roues : rien ne s'y branche sans décision de David écrit
 Écartées : la VOANZO, une bague de casque VR (pas de diagonale d'après les avis), l'IINE Mini (croix seulement), et une poignée de téléphone (280 g).
 Linux : seule la Lite 2 cite le Raspberry ; extraits Reddit (non lus, Reddit bloqué) sur l'instabilité
 Bluetooth des Joy-Con sous Linux et la calibration evdev effacée par udev.
+
+## Décidé le 05/12
+
+- Les bagues à joystick sont jugées trop grosses par David. Le joystick sera **fait maison**, à partir des
+  sticks de manette PS et de PSP qu'il a déjà (sticks analogiques, lus par l'ADC d'un RP2040 comme le
+  manche actuel). Étude du boîtier de conduite : T49/T50 ; rien sur les roues sans décision écrite et
+  relecture adverse.
+- **David commande les boutons** (bague télécommande du commerce). À son arrivée : relevé des touches
+  sur la télécommande (`evtest`), mise en veille et premier appui perdu, délai, portée, autonomie sur une séance.
