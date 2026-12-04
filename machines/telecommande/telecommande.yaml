@@ -40,13 +40,14 @@ hote:
 # actions suivant, stop, stop_impro, c_est_moi, regard_libre. Sans port, le gant est `absent` (coche
 # « gant » décochée) ; il ne bloque rien : on ne conduit pas au gant, le STOP de l'écran reste.
 gant:
-  # Relevé brut du 04/12 (E4, T53 : touches 0, 3, 5 et 11 muettes), disposition choisie par David :
-  # index 1er bouton STOP, majeur SUIVANT, annulaire 1er STOP IMPRO et 2e C'EST MOI, auriculaire 1er
-  # REGARD LIBRE.
+  # Relevé brut du 04/12 (E4, T53) : touche = 3 × doigt + rang depuis la paume (index 0-2, majeur 3-5,
+  # annulaire 6-8, auriculaire 9-11) ; muettes 0, 3, 11, intermittentes 5 et 10. Disposition de David
+  # sur les touches qui ont répondu aux deux relevés : index 2e STOP, majeur 2e SUIVANT, annulaire 1er
+  # STOP IMPRO et 2e C'EST MOI, auriculaire 1er REGARD LIBRE.
   port: /hote/dev/didier-gant
   touches:
     suivant: 4
-    stop: 2
-    stop_impro: 8
+    stop: 1
+    stop_impro: 6
     c_est_moi: 7
-    regard_libre: 10
+    regard_libre: 9
