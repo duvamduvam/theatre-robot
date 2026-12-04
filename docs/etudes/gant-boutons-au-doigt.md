@@ -25,3 +25,8 @@ isolent les pannes, et le logiciel (`G;seq;masque;crc8`, `gant.touches`) n'en ch
   LIBRE (STOP IMPRO est réservée, décision 16).
 - **Vraiment discret et pratique.** Vécu : il avait fait deux gants mais n'en prenait qu'un, la main droite
   plus libre sans gant. Donc une main, et le moins de gant possible (bagues ?).
+- **Plus d'actions par combinaisons** si besoin (David, 05/12) : deux boutons ensemble (ex. index +
+  auriculaire) = une autre action. À tenir : STOP reste un bouton SEUL et agit même dans une
+  combinaison (décision 77 : un STOP efface les autres touches du même tic) ; une combinaison se lit
+  sur le masque complet, donc l'hôte doit attendre un court instant avant d'agir sur un bouton seul
+  qui pourrait commencer une combinaison (à trancher : délai ou relâchement).
