@@ -44,3 +44,16 @@ isolent les pannes, et le logiciel (`G;seq;masque;crc8`, `gant.touches`) n'en ch
 - **Composants** (Gotronic, 05/12) : Seeed XIAO RP2040 6,50 € TTC, XIAO nRF52840 Sense 19,90 € TTC,
   QT Py RP2040 11,90 € TTC (un second prix est affiché, non identifié). Micro-interrupteurs 3 × 4 × 2 mm :
   prix ambigu sur Amazon.
+
+## Fiches lues dans Chrome (05/12, détail : `~/tmp/didier/releves/releve-bagues-telecommande-2026-12-05.json`, hors dépôt)
+
+| Fiche Amazon.fr | Prix | Ce qu'elle dit | Avis |
+|---|---|---|---|
+| B0H9QD2KD3, bague 7 boutons | 12,99 € | iOS par l'accessibilité ; Linux, veille, autonomie non dits ; 4 × 2,5 × 3 cm | 3,2/5 (13) : touches petites au toucher, il faut **parfois appuyer pour la réveiller** |
+| B0CJXZD4NW, bague 7 boutons | 26,13 € | BT 5.3, iOS/Android, 120 h avec étui, 10 m | non lus |
+| B0CW9QLM6S, bague 9 boutons | 16,46 € | BT, iOS/Android, 10 m | aucun |
+| B0CDG5HCCH, 8BitDo Micro | 26,16 € | manette de poche 16 boutons, croix, BT, Raspberry Pi cité, mode clavier | non lus |
+| B08JGFNLPC, mini manette à joystick | 15,70 € | BT 3.0, 19 g, 40 h | joystick à 4 directions seulement |
+
+Aucune fiche ne donne le délai de mise en veille ni ce que fait le premier appui. Gants à contacts :
+tutoriels repérés (everydayetextiles, Instructables), aucun exemple porté documenté et lu.
