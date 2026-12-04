@@ -590,7 +590,19 @@ rouvertes ici.
 
 ## 12. Implantation et chemins de câbles — étude du 04/12
 
-**Proposée, rien n'est construit ni modélisé.** Elle répond au reproche de David sur le plan
+**Proposée, modélisée le 04/12, rien n'est construit.** Le modèle (`cablage/longueurs.py`, plan
+3D `agencement-3d/`) suit ce §12 depuis le 04/12 ; ce qui reste à faire est au §12.8.
+
+**Cotes que David doit encore donner : hypothèses prises dans le modèle** (marquées
+« H — à confirmer par David » dans `longueurs.py`) :
+
+| # | Question (§12.7) | Hypothèse dans le modèle | Ce qui bouge si elle est fausse |
+|---|---|---|---|
+| H1 | servos des bras : dépassement du pan vers l'intérieur, position depuis le pan arrière | boîte de 100 (profondeur) × 50 (vers l'intérieur) × 60 (haut), centrée sur l'axe d'épaule (x = 0), de 440 à 500 ; il reste 10 mm entre un servo et la pile | place de la pile (gauche ou droite), nappe L03, P07/P08/L11/L12 |
+| H2 | caisse : distance libre entre le pack et l'arrière des moteurs | ≈ 190 (pack devant à −95, moteurs à 90) : SD-50 de −92 à 5, SmartDrive de 30 à 68 | rangée des convertisseurs, allée des SmartDrive |
+| H3 | hauteur libre au-dessus du pack, patte comprise | ≥ 55 : pont de 3 sur le pack, chargeur à plat de −71 à −24 | chargeur au-dessus du pack, sinon repli (pan arrière, bas du torse) |
+
+Elle répond au reproche de David sur le plan
 3D : « pas pratique », fils tirés en ligne droite à travers le torse, emplacements supposés.
 Elle ne revient sur aucune décision (§1, §7 bis, §9) ni sur aucune cote mesurée. Elle
 remplace, là où ils se contredisent, les §3 et §5 écrits avant les mesures.
@@ -862,7 +874,30 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 3. **Au-dessus du pack** : quelle hauteur libre jusqu'au haut du cadre, patte de fixation
    comprise ?
 
-### 12.8 Ce qu'il faudra changer pour que le plan suive (rien n'est fait)
+### 12.8 Ce qu'il faudra changer pour que le plan suive
+
+**Fait le 04/12** : points 1, 2, 3 (servos sous H1, HP central ≈, ampli sur le pan de porte
+opposé à la charnière), 4, 5, 6, 7, 9, 10. Contrôle de tracé `fils_hors_chemins()` dans
+`agencement_3d.py` (règles dans `longueurs.defauts_segment`) : aucun fil ne perce une plaque hors
+lumière, ne traverse le volume central (hors nappes collées aux plaques), ne passe dans
+l'ouverture de la porte ni ne traverse un pan hors passe-fil. Sur l'ancien modèle il rougit
+30 fils (11 percent une plaque, 13 traversent le milieu, 3 l'ouverture de la porte, 14 un
+pan) ; sur le nouveau, 0. Écarts au §12.4, imposés par la géométrie : **L12** passe par la
+jambe droite de CEINT-H (de COL-C, au fond du pan diagonal, un fil en angles droits traverse
+soit le milieu, soit le pan) ; **L18** passe par CHARN-H → PORTE car la webcam est dessinée sur
+la porte (H5 reste ouverte). Codes ajoutés au §12.3 : **BORD-430** (dessous du bord avant de
+la plaque 430), **LUM-320** (lumière d'A02/A03), **LUM-430** (nappe GPIO et 5 V du Pi 4),
+**LUM-430D** (descente de la nappe L03 à droite de la pile : **passage à valider**, le §12.8
+point 11 ne prévoit qu'une lumière pour A02/A03). Routeur avancé de 25 pour se poser devant la
+ceinture basse (les deux occupent le pan arrière entre 45 et 70). Cartes à x = −32 : « au fond »
+ne permet pas plus avec le recul de 30 (le coin de la carte Audio toucherait la cheminée).
+**Pas fait** : point 8 (G05, masse en étoile, à relire au §6 : G05 garde sa définition, par
+CAI-CONV → MONT-D), points 11 et 12 (dépôt des plans, hors de ce dépôt). À noter pour le
+point 11 : avec le recul, une plaque ne tient plus dans ses rails que sur 86 mm (de −27 à 59)
+au lieu de 124. Les goulottes MONT-D et MONT-G croisent le tasseau gardé à 30 (entaille ou
+goulotte interrompue).
+
+Liste d'origine :
 
 **`longueurs.py`**
 
