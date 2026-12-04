@@ -19,8 +19,8 @@ ICI = Path(__file__).parent
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COULEUR = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
-           "12V_AUDIO": "#7a2fb0", "5V": "#1f5fd0", "": "#000000"}
-LARGEUR, HAUTEUR = 1770, 1590
+           "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
+LARGEUR, HAUTEUR = 1870, 1490
 svg, dessines = [], set()
 
 
@@ -73,123 +73,150 @@ def zone(x, y, l, h, nom):
 
 
 # --- En-tête et légende
-texte(30, 34, "Didier : distribution d'énergie, câble par câble (état du cahier au 07/11/2026)", 22, gras=True)
-texte(30, 56, "Trait plein : ligne du cahier de câblage, avec repère · section · fusible.  "
-              "Pointillé : câble absent du cahier, proposé, rien n'est tranché.", 13)
+texte(30, 34, "Didier : distribution d'énergie, câble par câble (un seul point de distribution, 03/12/2026)", 22, gras=True)
+texte(30, 56, "Chaque convertisseur monte UN câble à la boîte de distribution ; tous les départs en partent, "
+              "un fusible par départ.  Trait plein : ligne du cahier (repère · section · fusible).  "
+              "Pointillé : absent du cahier, proposé.", 13)
 x = 30
-for nom, cle in (("24 V permanent", "24V"), ("24 V moteurs", "24V_MOT"), ("12 V", "12V"),
-                 ("12 V audio", "12V_AUDIO"), ("5 V", "5V"), ("masse", "")):
+for nom, cle in (("24 V permanent", "24V"), ("24 V moteurs", "24V_MOT"), ("12 V contrôle", "12V"),
+                 ("12 V sécurité", "12V_SECU"), ("12 V audio", "12V_AUDIO"), ("5 V", "5V"),
+                 ("230 V", "230V"), ("masse", "")):
     trait([(x, 76), (x + 34, 76)], COULEUR[cle], 4)
     texte(x + 40, 81, nom, 13)
     x += 150
 
-# --- Partie 1 : le côté plus
-texte(30, 118, "1. Le côté plus", 18, gras=True)
-zone(20, 130, 1060, 310, "CAISSE BASSE")
-boite(40, 225, 120, 70, ["Pack 24 V", "+ BMS"], "#ffe9e9")
-boite(40, 345, 120, 56, ["Chargeur", "Victron"])
-cable("P16", [(100, 345), (100, 295)], 108)
-BP = 470                                          # barre 24 V permanente (caisse basse)
-fusible(310, 260, 40, COULEUR["24V"])
-cable("P01", [(160, 260), (289, 260)])
-cable("P02", [(331, 260), (BP, 260)], 338)
-trait([(BP, 190), (BP, 400)], COULEUR["24V"], 7)
-texte(BP - 14, 416, "Barre 24 V permanente", 12, "end", True)
-boite(620, 165, 100, 60, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
-cable("P03", [(BP, 195), (620, 195)], BP + 10)
-BM = 860                                          # barre 24 V moteurs
-trait([(BM, 150), (BM, 425)], COULEUR["24V_MOT"], 7)
-texte(BM, 145, "Barre 24 V moteurs", 12, "middle", True)
-cable("P04", [(720, 195), (BM, 195)], 726)
+# --- Partie 1 : le côté plus, en trois colonnes
+texte(30, 112, "1. Le côté plus", 18, gras=True)
+BP, BM = 260, 580          # barre 24 V permanente de la caisse, barre 24 V moteurs
+CONV_X, CONV_L = 460, 130  # convertisseurs, dans la caisse
+RX = 850                   # rails de la boîte de distribution
+CH_X, CH_L = 1240, 230     # charges alimentées par la boîte
+SC_X, SC_L = 1650, 180     # charges alimentées par une carte
+zone(20, 120, 585, 990, "CAISSE")
+zone(620, 470, 585, 640, "BOÎTE DE DISTRIBUTION (bas du torse)")
+zone(1220, 120, 630, 990, "CHARGES")
 
+# Pack, charge, fusible général : en colonne à gauche de la barre
+boite(30, 150, 120, 40, ["Prise 230 V", "+ interrupteur"])   # arrière de la caisse (David 22/11)
+cable("S01", [(90, 190), (90, 220)], 98, 210)
+boite(30, 220, 120, 40, ["Chargeur", "Victron"])
+cable("P16", [(90, 260), (90, 290)], 98, 280)
+boite(30, 290, 120, 60, ["Pack 24 V", "+ BMS"], "#ffe9e9")
+cable("P01", [(90, 350), (90, 400)], 98, 380)
+fusible(90, 410, 40, COULEUR["24V"])
+cable("P02", [(90, 420), (90, 450), (BP, 450)], 98, 444)
+trait([(BP, 150), (BP, 1030)], COULEUR["24V"], 7)
+texte(BP + 8, 1050, "Barre 24 V permanente (caisse)", 12, "middle", True)
+
+# Arrêt d'urgence et 24 V moteurs : ne passent pas par la boîte
+boite(330, 155, 110, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
+cable("P03", [(BP, 180), (330, 180)], 266, 148)
+trait([(BM, 150), (BM, 435)], COULEUR["24V_MOT"], 7)
+texte(BM, 144, "Barre 24 V moteurs", 12, "middle", True)
+cable("P04", [(440, 180), (BM, 180)], 446)
 CHARGES_M = (("P05", "SmartDrive40 gauche"), ("P06", "SmartDrive40 droit"), ("P07", "ASME bras gauche"),
              ("P08", "ASME bras droit"), ("P09", "ASME cou (bouche)"))
 for i, (rep, nom) in enumerate(CHARGES_M):
-    y = 170 + i * 56
+    y = 172 + i * 60
     fusible(BM + 50, y, LIGNES[rep]["fusible_A"].replace(".", ","), COULEUR["24V_MOT"])
     trait([(BM, y), (BM + 29, y)], COULEUR["24V_MOT"])
-    cable(rep, [(BM + 71, y), (1100, y)], BM + 78)
-    boite(1100, y - 21, 230, 42, [nom])
+    cable(rep, [(BM + 71, y), (CH_X, y)], BM + 78)
+    boite(CH_X, y - 21, CH_L, 42, [nom])
+    if rep in ("P05", "P06"):              # sorties M+/M− vers les moteurs de roue (P38/P39)
+        sortie = "P38" if rep == "P05" else "P39"
+        cable(sortie, [(CH_X + CH_L, y), (SC_X, y)], CH_X + CH_L + 6)
+        boite(SC_X, y - 21, SC_L, 42, ["Moteur roue " + ("G" if rep == "P05" else "D")])
+texte(BM + 78, 458, "24 V moteurs : après le relais, ne passe pas par la boîte", 12,
+      couleur=COULEUR["24V_MOT"])
 
-# Bloc permanent du coffre : sa liaison avec la barre de la caisse basse manque au cahier.
-zone(20, 455, 1060, 780, "COFFRE")
-BC = 300
-trait([(BC, 500), (BC, 1190)], COULEUR["24V"], 7)
-texte(BC, 1212, "Bloc 24 V permanent, 8 voies proposées", 12, "middle", True)
-trait([(BP, 400), (BP, 440), (200, 440), (200, 520), (BC, 520)], COULEUR["24V"], 3, True)
-texte(40, 500, "À ajouter : alimentation du", 12, couleur=COULEUR["24V"])
-texte(40, 516, "bloc, 6 mm² proposés,", 12, couleur=COULEUR["24V"])
-texte(40, 532, "sous le fusible général", 12, couleur=COULEUR["24V"])
-
-CONV_X, CONV_L, N2_X, N2_L, N3_X = 560, 130, 1100, 230, 1500
-
-
-def depart(rep, y):
-    """Une voie du bloc permanent : barre, fusible, câble vers la droite."""
-    fusible(BC + 50, y, LIGNES[rep]["fusible_A"], COULEUR["24V"])
-    trait([(BC, y), (BC + 29, y)], COULEUR["24V"])
-    cable(rep, [(BC + 71, y), (CONV_X, y)], BC + 78)
+# Les convertisseurs, dans la caisse : fil court depuis la barre, un câble monte à la boîte
+CONVERTISSEURS = (("P12", "P17", ["SD-50B-12", "contrôle, 4,2 A"], "#fff7d6", 615, 140, 685),
+                  ("P10", "P19", ["SD-50B-5 n°2", "contrôle"], "#e8f0ff", 775, 40, 795),
+                  ("P11", "P41", ["SD-50B-5 n°1", "vision"], "#e8f0ff", 865, 40, 885),
+                  ("P13", "P42", ["SD-150B-12", "audio, à acheter"], "#f1e6fa", 945, 140, 1015))
+for entree, sortie, nom, fond, y, h, y_in in CONVERTISSEURS:
+    fusible(BP + 40, y_in, LIGNES[entree]["fusible_A"], COULEUR["24V"])
+    trait([(BP, y_in), (BP + 19, y_in)], COULEUR["24V"])
+    cable(entree, [(BP + 61, y_in), (CONV_X, y_in)], BP + 67)
+    boite(CONV_X, y, CONV_L, h, nom, fond)
 
 
-# SD-50B-5 n°2, contrôle : 5 V de la pile de cartes
-depart("P10", 540)
-boite(CONV_X, 515, CONV_L, 50, ["SD-50B-5 n°2", "contrôle"], "#e8f0ff")
-fusible(880, 540, 10, COULEUR["5V"])
-cable("P19", [(CONV_X + CONV_L, 540), (859, 540)], 696)
-cable("P20", [(901, 540), (N2_X, 540)], 908)
-boite(N2_X, 510, N2_L, 150, ["Carte Puissance", "J20 +5V", "J26, J27, J33"], "#e7f5e7")
-for rep, nom, y in (("P22", "Pi 4", 530), ("P23", "Ruban LED bas", 585), ("P24", "Ruban LED yeux", 640)):
-    cable(rep, [(N2_X + N2_L, y), (N3_X, y)], N2_X + N2_L + 4)
-    boite(N3_X, y - 20, 240, 40, [nom])
+def rail(nom, couleur, y_haut, y_bas):
+    """Un rail de la boîte : barre verticale, son nom au-dessus."""
+    trait([(RX, y_haut - 12), (RX, y_bas + 12)], couleur, 7)
+    texte(RX, y_haut - 18, nom, 12, "middle", True, couleur)
 
-# SD-50B-5 n°1, vision
-depart("P11", 700)
-boite(CONV_X, 675, CONV_L, 50, ["SD-50B-5 n°1", "vision"], "#e8f0ff")
-cable("P21", [(CONV_X + CONV_L, 700), (N2_X, 700)], 700)
-boite(N2_X, 680, N2_L, 40, ["Pi 5 (USB-C)"])
 
-# SD-50B-12 : yeux, boucle d'arrêt, bobine du relais, odométrie
-depart("P12", 790)
-boite(CONV_X, 765, CONV_L, 100, ["SD-50B-12", "contrôle, 4,2 A"], "#fff7d6")
-fusible(880, 790, 15, COULEUR["12V"])
-cable("P17", [(CONV_X + CONV_L, 790), (859, 790)], 696)
-cable("P18", [(901, 790), (N2_X, 790)], 908)
-cable("P25", [(CONV_X + CONV_L, 845), (N2_X, 845)], 700)
-boite(N2_X, 765, N2_L, 100, ["Carte Puissance", "J20 +12V ×2, J28", "J29, J25"], "#e7f5e7")
-for rep, nom, y in (("P26", "Carte Moteurs V+ (yeux)", 785), ("P27", "Carte Odométrie J5", 845)):
-    cable(rep, [(N2_X + N2_L, y), (N3_X, y)], N2_X + N2_L + 4)
-    boite(N3_X, y - 20, 240, 40, [nom])
+def depart(rep, y, x_fin=CH_X):
+    """Un départ fusiblé du rail : fusible, puis le câble vers la charge."""
+    couleur = COULEUR[LIGNES[rep]["tension"]]
+    fusible(RX + 50, y, LIGNES[rep]["fusible_A"].replace(".", ","), couleur)
+    trait([(RX, y), (RX + 29, y)], couleur)
+    cable(rep, [(RX + 71, y), (x_fin, y)], RX + 78)
 
-# SD-150B-12 : audio seul
-depart("P13", 925)
-boite(CONV_X, 900, CONV_L, 170, ["SD-150B-12", "audio, à acheter"], "#f1e6fa")
-cable("P28", [(CONV_X + CONV_L, 925), (N2_X, 925)], 700)
-boite(N2_X, 905, N2_L, 40, ["Ampli Focal (+12 V, REM)"])
-cable("P29", [(CONV_X + CONV_L, 985), (N2_X, 985)], 700)
-boite(N2_X, 965, N2_L, 60, ["Carte Audio", "J1, J7, J8"], "#e7f5e7")
-for rep, nom, y in (("P31", "Klaxon", 975), ("P32", "Récepteur Shure BLX4", 1030)):
-    cable(rep, [(N2_X + N2_L, y if rep == "P31" else 1015), (1480, y if rep == "P31" else 1015),
-                (1480, y), (N3_X, y)], N2_X + N2_L + 4)
-    boite(N3_X, y - 20, 240, 40, [nom])
-cable("P30", [(CONV_X + CONV_L, 1050), (N2_X, 1050)], 700)
-boite(N2_X, 1040, N2_L, 40, ["TC Helicon VoiceTone C1"])
 
-# Petites voies
-depart("P14", 1110)
-boite(CONV_X, 1090, CONV_L, 40, ["Routeur RUT955"])
-depart("P15", 1160)
-boite(CONV_X, 1140, CONV_L, 40, ["Carte Puissance", "J20 24V_IN"], "#e7f5e7")
-trait([(CONV_X + CONV_L, 1160), (N2_X, 1160)], COULEUR["24V"])
-texte(700, 1154, "F5 sur la carte, sortie J32", 12, couleur=COULEUR["24V"])
-boite(N2_X, 1140, N2_L, 40, ["Mini-voltmètre"])
-texte(BC + 20, 1192, "+ 2 voies libres (proposition)", 12, couleur=COULEUR["24V"])
+# Rail 24 V : arrive de la barre de la caisse (P40)
+rail("rail 24 V", COULEUR["24V"], 520, 575)
+cable("P40", [(BP, 520), (RX, 520)], BP + 6)
+depart("P14", 520)
+boite(CH_X, 500, CH_L, 40, ["Routeur RUT955"])
+# P37 = rail → porte-fusible 1 A (fusible amont de la carte) ; P15 en part vers la carte
+cable("P37", [(RX, 575), (1039, 575)], RX + 6)
+fusible(1060, 575, LIGNES["P37"]["fusible_A"], COULEUR["24V"])
+cable("P15", [(1081, 575), (CH_X, 575)], 1088)
+
+# Rail 12 V contrôle : derrière le fusible amont 15 A, dans la boîte
+fusible(780, 635, LIGNES["P17"]["fusible_A"], COULEUR["12V"])
+cable("P17", [(CONV_X + CONV_L, 635), (759, 635)], CONV_X + CONV_L + 6)
+trait([(801, 635), (RX, 635)], COULEUR["12V"])
+rail("rail 12 V contrôle", COULEUR["12V"], 635, 735)
+cable("P18", [(RX, 635), (CH_X, 635)], RX + 78)   # départ direct : son fusible est l'amont 15 A
+depart("P25", 685)
+depart("P36", 735)                                # départ dédié de la boucle d'arrêt (12V-SECU)
+
+# Rail 5 V contrôle : derrière le fusible amont 10 A
+fusible(780, 795, LIGNES["P19"]["fusible_A"], COULEUR["5V"])
+cable("P19", [(CONV_X + CONV_L, 795), (759, 795)], CONV_X + CONV_L + 6)
+trait([(801, 795), (RX, 795)], COULEUR["5V"])
+rail("rail 5 V contrôle", COULEUR["5V"], 795, 795)
+cable("P20", [(RX, 795), (CH_X, 795)], RX + 78)   # départ direct : son fusible est l'amont 10 A
+
+boite(CH_X, 555, CH_L, 280, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V", "J21 12V-SECU", "J28 VSERVO-IN-EXT"],
+      "#e7f5e7")
+for rep, nom, y in (("P22", "Pi 4", 575), ("P23", "Ruban LED bas", 625), ("P24", "Ruban LED yeux", 675),
+                    ("P26", "Carte Moteurs V+ (yeux)", 725), ("P27", "Carte Odométrie J5", 775)):
+    cable(rep, [(CH_X + CH_L, y), (SC_X, y)], CH_X + CH_L + 6)
+    boite(SC_X, y - 20, SC_L, 40, [nom])
+trait([(CH_X + CH_L, 815), (SC_X, 815)], COULEUR["24V"])
+texte(CH_X + CH_L + 6, 809, "J32, sous F5 de la carte", 12, couleur=COULEUR["24V"])
+boite(SC_X, 795, SC_L, 40, ["Mini-voltmètre"])
+
+# Rail 5 V vision
+rail("rail 5 V vision", COULEUR["5V"], 885, 885)
+cable("P41", [(CONV_X + CONV_L, 885), (RX, 885)], CONV_X + CONV_L + 6)
+depart("P21", 885)
+boite(CH_X, 865, CH_L, 40, ["Pi 5 (USB-C)"])
+
+# Rail 12 V audio, séparé des autres 12 V
+rail("rail 12 V audio (séparé)", COULEUR["12V_AUDIO"], 965, 1065)
+cable("P42", [(CONV_X + CONV_L, 965), (RX, 965)], CONV_X + CONV_L + 6)
+depart("P28", 965)
+boite(CH_X, 945, CH_L, 40, ["Ampli Focal (+12 V, REM)"])
+depart("P29", 1015)
+boite(CH_X, 995, CH_L, 40, ["Carte Audio", "J1, J7, J8"], "#e7f5e7")
+cable("P31", [(CH_X + CH_L, 1005), (SC_X, 1005)], CH_X + CH_L + 6)
+boite(SC_X, 985, SC_L, 40, ["Klaxon"])
+cable("P32", [(CH_X + CH_L, 1027), (1600, 1027), (1600, 1055), (SC_X, 1055)], CH_X + CH_L + 6, 1047)
+boite(SC_X, 1035, SC_L, 40, ["Récepteur Shure BLX4"])
+depart("P30", 1065)
+boite(CH_X, 1045, CH_L, 40, ["TC Helicon VoiceTone C1"])
 
 # --- Partie 2 : les retours de masse
-Y0 = 1265
+Y0 = 1160
 texte(30, Y0, "2. Les retours de masse", 18, gras=True)
 ETOILE_Y = Y0 + 150
 trait([(330, ETOILE_Y), (1500, ETOILE_Y)], "#000", 10)
-texte(915, ETOILE_Y + 26, "Barre de masse en étoile (coffre)", 14, "middle", True)
+texte(915, ETOILE_Y + 26, "Barre de masse en étoile (boîte de distribution)", 14, "middle", True)
 HAUT = (("G02", "SD-50B-5 n°2 sortie −", 340), ("G03", "SD-50B-12 sortie −", 540),
         ("G04", "SD-50B-5 n°1 sortie −", 760), ("G05", "SD-150B-12 sortie −", 960),
         ("G07", "Carte Puissance J20 GND ×2", 1180))
@@ -204,7 +231,7 @@ trait([(165, Y0 + 74), (165, ETOILE_Y), (330, ETOILE_Y)], "#000", 2.5, True)
 BAS_Y = ETOILE_Y + 80
 boite(600, BAS_Y, 170, 56, ["Pack −", "sortie BMS"], "#ffe9e9")
 cable("G01", [(685, BAS_Y), (685, ETOILE_Y)], 692, BAS_Y - 34)
-boite(1000, BAS_Y, 210, 56, ["Barre moins moteurs", "caisse basse"], "#ffe9e9")
+boite(1000, BAS_Y, 210, 56, ["Barre moins moteurs", "caisse"], "#ffe9e9")
 boite(1330, BAS_Y, 340, 56, ["SmartDrive40 ×2 B−", "ASME ×3 : retour à ajouter"])
 cable("G06", [(1330, BAS_Y + 28), (1210, BAS_Y + 28)], 1216)
 trait([(1000, BAS_Y + 28), (770, BAS_Y + 28)], "#000", 4, True)

@@ -7,7 +7,7 @@ pas. Ce script vérifie ce qu'une relecture humaine rate le plus souvent :
 1. chaque fil de PUISSANCE porte un fusible (ou un PTC) et une section ;
 2. la section est suffisante pour le fusible qui la protège (table §RÈGLE) ;
 3. les repères sont uniques et les familles connues ;
-4. il liste les longueurs manquantes (elles se mesurent sur le robot, étape 1 du plan).
+4. il liste les longueurs manquantes (calculées sur le modèle par longueurs.py depuis le 21/11).
 
 Usage : python3 check_cablage.py [cahier-cablage.csv]
 Sortie : une ligne par défaut, code de retour 1 s'il y a au moins une ERREUR.
