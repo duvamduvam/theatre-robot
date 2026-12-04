@@ -39,15 +39,15 @@ CALQUES = [
     "04 Convertisseurs", "05 Distribution (bas du torse)", "06 Torse (pans fixes, tablette)",
     "07 PORTE (tout ce qui est dessus)", "08 Etages et rails", "09 Cartes",
     "10 Pi et reseau", "11 Audio de l'etage", "12 Securite et facade", "13 Tete et bras",
-    "14 Colonnes montantes",
+    "14 Chemins de cables (goulottes)",
     "20 Fils puissance", "21 Fils logique", "22 Fils audio", "23 Fils masse",
 ]
 CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
-    "barre_24v": 4, "etoile": 4, "dist_audio": 4, "barre_caisse": 2, "fusibles_amont": 4, "chargeur": 4, "prise_230": 4,
-    "ampli": 6, "mixette": 6, "isolateur": 6,
+    "boite_distribution": 4, "dist_audio": 4, "barre_caisse": 2, "chargeur": 2, "pont_chargeur": 2, "prise_230": 2,
+    "ampli": 6, "mixette": 6, "isolateur": 6, "hp": 6, "servo_bras_g": 12, "servo_bras_d": 12,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
     "voicetone": 10, "blx4": 10, "klaxon": 10,
@@ -59,8 +59,11 @@ NOMS_LONGS = {
     "barre_moteurs": "Barre 24 V moteurs", "smartdrive_g": "SmartDrive40 gauche",
     "smartdrive_d": "SmartDrive40 droit", "conv_5v_ctrl": "SD-50B-5 n2 (controle)",
     "conv_5v_vision": "SD-50B-5 n1 (vision)", "conv_12v": "SD-50B-12", "conv_150": "SD-150B-12 (audio)",
-    "barre_24v": "Distribution : rail 24 V", "dist_audio": "Distribution : rail 12 V audio", "barre_caisse": "Barre 24 V permanente (caisse)", "etoile": "Barre de masse en etoile",
-    "fusibles_amont": "Distribution : rails 12 V controle / 5 V / 5 V vision", "ampli": "Ampli Focal 4.320",
+    "boite_distribution": "Boite de distribution 126 x 133 x 30 (rails, fusibles, etoile de masse)",
+    "dist_audio": "Rail 12 V audio + barre - audio", "barre_caisse": "Barre 24 V permanente (caisse)",
+    "pont_chargeur": "Pont du chargeur (au-dessus du pack)", "hp": "Gros HP central (taille approchee)",
+    "servo_bras_g": "Servo du bras gauche ASME (H1, a confirmer par David)",
+    "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal 4.320",
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
@@ -114,36 +117,38 @@ def scene() -> list[dict]:
               "rayon": r_tab, "cotes": 8, "rotation": 22.5, "hauteur": 18, "couleur": "#d4a373", "transparence": 40})
     for s in (-1, 1):
         o.append(boite(5, f"Tasseau 30 {'gauche' if s > 0 else 'droit'}", (-26, s * 150, 30), (176, 20, 20), "#8d6e63"))
-    # 08 étages PMMA 5 mm à 320 et 430 (contour 5 pans, 318 de large) + rails PETG
-    contour = [[-114, -159], [-160, -113], [-160, 113], [-114, 159], [62, 159], [62, -159]]
+    # 08 étages PMMA 5 mm à 320 et 430 (318 de large, reculés de 30 le long des pans diagonaux
+    # arrière, étude §12.1) + rails PETG sur les pans latéraux
+    contour = [list(c) for c in L.ETAGE_CONTOUR]
     for z in (320, 430):
         o.append({"calque": CALQUES[7], "nom": f"Etage {z} (PMMA 5 mm)", "type": "prisme", "points": contour,
                   "z": z - 5, "hauteur": 5, "couleur": "#aee6ff", "transparence": 55,
                   "etiquette": f"Etage {z}", "etiquette_pos": [-150, 0, z + 5]})
         for s in (-1, 1):
-            o.append(boite(7, f"Rail {z} {'gauche' if s > 0 else 'droit'} (PETG)", (-26, s * 155, z - 6),
-                           (176, 8, 12), "#f39c12"))
-    # 13 tête et bras (repères)
+            o.append(boite(7, f"Rail {z} {'gauche' if s > 0 else 'droit'} (PETG)", (sum(A.RAIL_X) / 2, s * 155, z - 6),
+                           (A.RAIL_X[1] - A.RAIL_X[0], 8, 12), "#f39c12"))
+    # 13 tête et bras (repères ; les servos des bras sont des appareils, plus haut)
     for s, cote in ((1, "gauche"), (-1, "droite")):
         o.append({"calque": CALQUES[12], "nom": f"Epaule {cote} (480)", "type": "cylindre",
-                  "base": [0, s * (L.DEMI + 20), 480], "axe": [0, s, 0], "rayon": 25, "hauteur": 40,
+                  "base": [0, s * (L.DEMI + 38), 480], "axe": [0, s, 0], "rayon": 25, "hauteur": 40,
                   "couleur": "#444444", "transparence": 0})
     o.append({"calque": CALQUES[12], "nom": "Cou, moteur du tambour (720)", "type": "cylindre",
               "base": [0, 0, 705], "axe": [0, 0, 1], "rayon": 30, "hauteur": 30, "couleur": "#444444", "transparence": 0})
     o.append(boite(12, "Arceau de tete, ReSpeaker (780)", (0, 0, 780), (20, 180, 8), "#999999", 30))
-    # 14 colonnes
-    for nom, (x, y), col in (("Colonne puissance", L.P["COL_P"], "#d62728"),
-                             ("Colonne logique", L.P["COL_L"], "#1f77b4")):
-        o.append({"calque": CALQUES[13], "nom": nom, "type": "cylindre", "base": [x, y, -100], "axe": [0, 0, 1],
-                  "rayon": 10, "hauteur": 680, "couleur": col, "transparence": 60,
-                  "etiquette": nom, "etiquette_pos": [x, y, 590]})
+    # 14 chemins de câbles nommés (étude §12.3) : goulottes en tube de 25, gaines et attaches fines
+    for code, ch in L.CHEMINS.items():
+        p0 = ch["points"][0]
+        o.append({"calque": CALQUES[13], "nom": f"{code}{' (goulotte 25)' if ch.get('goulotte') else ''}",
+                  "type": "fil", "points": [list(p) for p in ch["points"]],
+                  "rayon": 12.5 if ch.get("goulotte") else 3, "couleur": A.COULEUR_CHEMIN(code),
+                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30]})
     # fils du cahier
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
         for ligne in csv.DictReader(f, delimiter=";"):
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
             if de is None or a is None or ligne["statut"] not in L.A_COUPER:
                 continue
-            pts = L.trace(L.point(de), L.point(a), ligne["chemin"])
+            pts = L.trace(de, a, ligne["chemin"])
             o.append({"calque": CALQUES[CALQUE_FIL.get(ligne["famille"], 15)],
                       "nom": f"{ligne['repere']} {ligne['de'][:28]} -> {ligne['a'][:28]} ({ligne['longueur_cm']} cm)",
                       "type": "fil", "points": [list(p) for p in pts],
