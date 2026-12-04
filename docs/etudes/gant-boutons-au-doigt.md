@@ -30,3 +30,17 @@ isolent les pannes, et le logiciel (`G;seq;masque;crc8`, `gant.touches`) n'en ch
   combinaison (décision 77 : un STOP efface les autres touches du même tic) ; une combinaison se lit
   sur le masque complet, donc l'hôte doit attendre un court instant avant d'agir sur un bouton seul
   qui pourrait commencer une combinaison (à trancher : délai ou relâchement).
+
+## Relevé dans Chrome (05/12, prix lus sur la page)
+
+- **Bagues multi-boutons du commerce** : « bague 7 boutons » à 12,99 € (Amazon.fr, liste de résultats ;
+  liaison et Linux non lus), même chose chez ManoMano (prix non trouvé). Les autres bagues n'ont qu'un
+  bouton. Les faux pouces de magicien sont écartés par David : 350 € à 950 € pour MATT+, 127 $ et 175 $ pour les autres.
+- **Contacts conducteurs, sans bouton** ([herebefrogs/dataglove-as-numpad](https://github.com/herebefrogs/dataglove-as-numpad)) :
+  une pastille de tissu conducteur par doigt, le pouce relié à la masse ; toucher un doigt du pouce
+  ferme le circuit. C'est la piste la plus discrète et la plus simple (aucune pièce mobile). Le risque
+  à vérifier est la peau en sueur qui fait un pont : il faut une résistance de rappel forte (quelques kΩ),
+  pas le rappel interne d'environ 50 kΩ, et des pastilles isolées de la peau côté doigt.
+- **Composants** (Gotronic, 05/12) : Seeed XIAO RP2040 6,50 € TTC, XIAO nRF52840 Sense 19,90 € TTC,
+  QT Py RP2040 11,90 € TTC (un second prix est affiché, non identifié). Micro-interrupteurs 3 × 4 × 2 mm :
+  prix ambigu sur Amazon.
