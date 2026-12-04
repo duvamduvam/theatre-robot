@@ -24,6 +24,11 @@ les défauts sûrs : config/telecommande.yaml.
     hote:
       demande: le fichier que « Éteindre » écrit pour le pilote MATÉRIEL, dans le dossier de l'hôte
                monté dans le conteneur ("" = pas d'extinction) — spec L4 décisions 40 et 58
+    gant:
+      port: port série du gant du pilote MATÉRIEL ("" = gant absent) — spec L4 décision 57
+      touches: {action: numéro de touche} pour les cinq actions (suivant, stop, stop_impro, c_est_moi,
+               regard_libre), cinq numéros distincts de 0 à 11 — relevés par `calibrer.py gant`,
+               obligatoires avec un port
 
 Les maxima du robot (`max_linear` 0,5 et `max_angular` 1,0 du pont web, spec L4 décision 17) bornent le
 plafond : aucune configuration ne les dépasse. Depuis D46 (décision 68), la rotation est DÉRIVÉE du
@@ -35,7 +40,8 @@ laisser de la marge sous ce seuil.
 Chemins du matériel (spec L4 décision 50) : vides par défaut, une famille sans chemin est `absent` ;
 la sim lit le même fichier et les ignore. Comme les coins avec le toucher, le centre et la zone morte
 sont obligatoires avec un port (spec L4 décisions 50 et 54) : un manche lu sans son centre conduirait
-sur un repère jamais mesuré. Les coins sont écartés de 1 000 bruts au moins (les deux
+sur un repère jamais mesuré ; de même la table des touches du gant (décision 57) : sans elle, son STOP
+ne serait sur aucune touche. Les coins sont écartés de 1 000 bruts au moins (les deux
 de gauche des deux de droite, ceux du haut de ceux du bas) : en deçà, la conversion en pixels
 divise presque par zéro — un overlay aux axes échangés donne justement cela.
 """
@@ -52,6 +58,8 @@ CLES_MANCHE = (*MANCHE_DEFAUT, "port", "centre", "zone_morte")
 CENTRE_MAX, ZONE_MORTE_MIN, ZONE_MORTE_MAX = 300, 100, 400       # spec L4 décisions 50 et 75 (E2 : 357 mesuré)
 COINS = ("haut_gauche", "haut_droite", "bas_droite", "bas_gauche")
 BRUT_MAX, ECART_COINS_MIN = 4095, 1000
+ACTIONS_GANT = ("suivant", "stop", "stop_impro", "c_est_moi", "regard_libre")    # spec L4 décision 57
+TOUCHES_GANT = 12                                                                 # clavier 3 × 4 : 0 à 11
 
 
 class ReglagesError(ValueError):
@@ -111,14 +119,28 @@ def _faders(manche, modele):
     return {"port": port, "centre": tuple(centre), "zone_morte": zone}
 
 
+def _gant(gant):
+    """{"port", "touches"} du pilote série du gant ; sans port, touches vaut None."""
+    port = _chemin(gant, "gant", "port")
+    if not port:
+        return {"port": "", "touches": None}
+    touches = gant.get("touches")
+    if not (isinstance(touches, dict) and set(touches) == set(ACTIONS_GANT)
+            and all(type(n) is int and 0 <= n < TOUCHES_GANT for n in touches.values())
+            and len(set(touches.values())) == len(ACTIONS_GANT)):
+        raise ReglagesError(f"réglages : gant.touches = {', '.join(ACTIONS_GANT)} : cinq numéros distincts de "
+                            f"0 à {TOUCHES_GANT - 1}, obligatoires avec un port (calibrer.py gant), reçu {touches!r}")
+    return {"port": port, "touches": dict(touches)}
+
+
 def valider(brut):
     """Réglages lus -> {"ecran": {"png", "fb"}, "toucher": {"peripherique", "coins"}, "rendu_ms": int,
-    "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}, "hote": {"demande"}}. Clé
-    inconnue, type faux ou borne franchie : ReglagesError."""
+    "manche": {"modele", "lineaire_max", "port", "centre", "zone_morte"}, "hote": {"demande"},
+    "gant": {"port", "touches"}}. Clé inconnue, type faux ou borne franchie : ReglagesError."""
     if brut is None:
         brut = {}
-    if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche", "hote"}:
-        raise ReglagesError(f"réglages : clés admises ecran, toucher, rendu_ms, manche et hote, reçu {brut!r}")
+    if not isinstance(brut, dict) or set(brut) - {"ecran", "toucher", "rendu_ms", "manche", "hote", "gant"}:
+        raise ReglagesError(f"réglages : clés admises ecran, toucher, rendu_ms, manche, hote et gant, reçu {brut!r}")
     ecran = _section(brut, "ecran", ("png", "fb"))
     toucher = _section(brut, "toucher", ("peripherique", "coins"))
     peripherique = _chemin(toucher, "toucher", "peripherique")
@@ -137,7 +159,8 @@ def valider(brut):
             "rendu_ms": rendu,
             "manche": {"modele": modele, "lineaire_max": _plafond(manche, "lineaire_max", PLAFOND_LINEAIRE_MAX),
                        **_faders(manche, modele)},
-            "hote": {"demande": _chemin(_section(brut, "hote", ("demande",)), "hote", "demande")}}
+            "hote": {"demande": _chemin(_section(brut, "hote", ("demande",)), "hote", "demande")},
+            "gant": _gant(_section(brut, "gant", ("port", "touches")))}
 
 
 def charger(chemin):

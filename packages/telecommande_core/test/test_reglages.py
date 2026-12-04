@@ -11,9 +11,10 @@ from telecommande_core.reglages import ReglagesError
 SANS_PORT = {"port": "", "centre": None, "zone_morte": None}
 MANCHE = {"modele": "boitier", "lineaire_max": 0.25, **SANS_PORT}
 # Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher ; pas
-# d'extinction de l'hôte (décision 58).
+# d'extinction de l'hôte (décision 58) ; pas de gant (décision 57).
+SANS_GANT = {"port": "", "touches": None}
 DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
-           "manche": MANCHE, "hote": {"demande": ""}}
+           "manche": MANCHE, "hote": {"demande": ""}, "gant": SANS_GANT}
 # Les coins bruts du 02/12 (spec L4 §13.0 fait 3), tels que le YAML les écrit.
 COINS_02_12 = {"haut_gauche": [427, 599], "haut_droite": [3764, 507], "bas_droite": [3752, 3572],
                "bas_gauche": [378, 3345]}
@@ -33,7 +34,8 @@ def test_fichier_de_la_machine_grave():
                               "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
         "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
                                        "centre": (-105, -118), "zone_morte": 357},   # E2, 03/12
-        "hote": {"demande": "/hote/extinction/demande"}}              # décision 58, docker-compose-arm.yml
+        "hote": {"demande": "/hote/extinction/demande"},              # décision 58, docker-compose-arm.yml
+        "gant": SANS_GANT}                          # décision 57 : port vide jusqu'au relevé des touches (E4)
 
 
 def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
@@ -102,6 +104,34 @@ def test_port_des_faders_avec_centre_et_zone_morte_aux_bornes_admis():
 ])
 def test_port_des_faders_refuse_sans_centre_mesure(brut):
     with pytest.raises(ReglagesError):
+        reglages.valider(brut)
+
+
+TOUCHES = {"suivant": 0, "stop": 2, "stop_impro": 5, "c_est_moi": 9, "regard_libre": 11}
+
+
+def _gant(**changes):
+    return {"gant": {"port": "/hote/dev/didier-gant", "touches": TOUCHES, **changes}}
+
+
+def test_gant_cinq_actions_cinq_touches_distinctes_de_0_a_11_admis():
+    """Spec L4 décisions 50 et 57 : la table touche -> action, relevée par `calibrer.py gant`."""
+    assert reglages.valider(_gant())["gant"] == {"port": "/hote/dev/didier-gant", "touches": {
+        "suivant": 0, "stop": 2, "stop_impro": 5, "c_est_moi": 9, "regard_libre": 11}}
+    assert reglages.valider({"gant": {"port": ""}})["gant"] == SANS_GANT
+
+
+@pytest.mark.parametrize("brut", [
+    _gant(touches=None), {"gant": {"port": "/x"}},                     # un port sans sa table
+    _gant(touches={**TOUCHES, "stop": 12}), _gant(touches={**TOUCHES, "stop": -1}),
+    _gant(touches={**TOUCHES, "stop": 0}),                             # deux actions sur la touche 0
+    _gant(touches={**TOUCHES, "stop": 2.0}), _gant(touches={**TOUCHES, "stop": True}),
+    _gant(touches={k: v for k, v in TOUCHES.items() if k != "stop"}),  # le STOP du gant sur aucune touche
+    _gant(touches={**TOUCHES, "bug": 3}), _gant(touches=[0, 2, 5, 9, 11]), _gant(port=3),
+    {"gant": {"port": "", "vibreur": 1}}, {"gant": "/x"},
+])
+def test_gant_refuse(brut):
+    with pytest.raises(ReglagesError, match="gant"):
         reglages.valider(brut)
 
 

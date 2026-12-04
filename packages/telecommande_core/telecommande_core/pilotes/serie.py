@@ -1,5 +1,5 @@
-"""Pilotes série de la télécommande (spec L4 §13.4, décisions 45, 54 à 56) : le lecteur de port, et le
-manche à faders qui s'en sert (le gant s'y branchera en c-4).
+"""Pilotes série de la télécommande (spec L4 §13.4 et §13.5, décisions 45, 54 à 57) : le lecteur de port,
+et les deux pilotes qui s'en servent, le manche à faders (c-2) et le gant (c-4).
 
 Le chemin roues commence ici : une position rendue part en Twist au tic suivant. Trois défauts sont
 pires qu'une panne franche, et chacun a son test et son mutant :
@@ -18,15 +18,20 @@ envoie aucun. pyserial lève DTR à l'ouverture (le noyau aussi) : c'est ce qui 
 lecteur est là (il n'émet qu'alors, rien ne s'entasse sans lecteur). Le débit n'est jamais 1 200 bauds :
 c'est la « touche » qui ramène un RP2040 sous son chargeur.
 
-Santé du manche : `absent` (chemin vide, port introuvable ou perdu), `erreur` (port ouvert, aucune trame
-valide depuis ERREUR_S : mauvais firmware, bruit), `ok`. pyserial est importé À L'APPEL (décision 44).
+Santé du manche et du gant : `absent` (chemin vide, port introuvable ou perdu), `erreur` (port ouvert,
+aucune trame valide depuis ERREUR_S : mauvais firmware, bruit), `ok`. pyserial est importé À L'APPEL
+(décision 44).
+
+Le gant (décision 57) n'est PAS sur le chemin roues : on ne conduit pas au gant. Il rend une action par
+FRONT MONTANT d'une touche de sa table, `stop` en tête ; une touche tenue au branchement n'envoie rien.
+Muet, il ne désarme rien et n'empêche pas d'armer : c'est la logique qui l'ignore, rien ici.
 """
 import threading
 import time
 
 from theatre_gabarit.pilotes import ABSENT, ERREUR, OK
 
-from telecommande_core.pilotes.trames import AXE_MAX, decode_frame
+from telecommande_core.pilotes.trames import AXE_MAX, TOUCHES_GANT, decode_frame, decode_gant
 
 BAUDS = 115200          # sans effet sur de l'USB CDC ; surtout pas 1 200 (retour au chargeur du RP2040)
 LIGNE_MAX = 256         # décision 45 : tampon de ligne borné ; au-delà, ce qui traîne est jeté
@@ -115,15 +120,29 @@ class LecteurSerie:
         return self._port is not None
 
 
-class MancheFaders:
-    """Le manche du modèle `faders` : chaque trame valide -> (gauche, droite) en [-1, 1], centre et zone
-    morte des réglages appliqués ici (décision 54 : un seul endroit, réglable sans reflasher)."""
+class _PiloteSerie:
+    """Ce que le manche et le gant partagent : un lecteur de port, l'heure de la dernière trame valide,
+    la santé qui s'en déduit (décisions 55 et 57 : « santé comme le manche »)."""
 
     def __init__(self, horloge=time.monotonic):
         self.horloge = horloge
         self.lecteur = LecteurSerie(horloge)
-        self.centre, self.zone_morte = None, None
         self._valide_t = None
+
+    def sante(self):
+        if not self.lecteur.ouvert():
+            return ABSENT
+        dernier = max(self.lecteur.ouvert_t, self._valide_t or self.lecteur.ouvert_t)
+        return ERREUR if self.horloge() - dernier > ERREUR_S else OK
+
+
+class MancheFaders(_PiloteSerie):
+    """Le manche du modèle `faders` : chaque trame valide -> (gauche, droite) en [-1, 1], centre et zone
+    morte des réglages appliqués ici (décision 54 : un seul endroit, réglable sans reflasher)."""
+
+    def __init__(self, horloge=time.monotonic):
+        super().__init__(horloge)
+        self.centre, self.zone_morte = None, None
 
     def preparer(self, config):
         manche = config["manche"]
@@ -161,8 +180,42 @@ class MancheFaders:
     def injecter(self, a, b):
         """Une position d'essai n'a de sens qu'en sim : ignorée sur le matériel (spec L4 décision 49)."""
 
-    def sante(self):
-        if not self.lecteur.ouvert():
-            return ABSENT
-        dernier = max(self.lecteur.ouvert_t, self._valide_t or self.lecteur.ouvert_t)
-        return ERREUR if self.horloge() - dernier > ERREUR_S else OK
+
+class Gant(_PiloteSerie):
+    """Le gant (décision 57) : la trame `G;seq;masque;crc8` -> les actions de `gant.touches` dont la
+    touche vient d'être ENFONCÉE, `stop` en tête. Aucune `injecter` : le protocole du gant n'en a pas."""
+
+    def __init__(self, horloge=time.monotonic):
+        super().__init__(horloge)
+        self.actions = {}                       # numéro de touche -> action
+        self._masque, self._ouvert_t = None, None
+
+    def preparer(self, config):
+        gant = config["gant"]
+        self.actions = {n: action for action, n in (gant["touches"] or {}).items()}
+        self.lecteur.preparer(gant["port"])
+
+    def lire_fronts(self):
+        """Les numéros (0 à 11) des touches passées de relâchée à enfoncée, trame après trame ; `lire` et
+        calibrer.py passent par ici. La première trame valide après une ouverture du port ne fait que
+        poser l'état : une touche tenue au branchement n'envoie rien. Une trame refusée ne compte pas,
+        ne date rien, et ne change pas l'état d'où se lisent les fronts."""
+        lignes = self.lecteur.lignes()
+        if self.lecteur.ouvert_t != self._ouvert_t:     # port (ré)ouvert ou perdu : on repart de rien
+            self._ouvert_t, self._masque = self.lecteur.ouvert_t, None
+        fronts = []
+        for ligne in lignes:
+            masque = decode_gant(ligne)
+            if masque is None:
+                continue
+            self._valide_t = self.horloge()
+            if self._masque is not None:
+                fronts += [n for n in range(TOUCHES_GANT) if masque & ~self._masque & (1 << n)]
+            self._masque = masque
+        return fronts
+
+    def lire(self):
+        """Une action par front montant d'une touche de la table (hors table : ignorée) ; `stop` EN TÊTE
+        de ce qui arrive au même tic, pour que rien ne passe avant lui (décision 57)."""
+        actions = [self.actions[n] for n in self.lire_fronts() if n in self.actions]
+        return sorted(actions, key=lambda action: action != "stop")
