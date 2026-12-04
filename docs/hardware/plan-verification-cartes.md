@@ -304,6 +304,36 @@ non touché**.
 
 **Validé par David (04/12)** : R24 10 kΩ en série sur HEARTBEAT (carte Sécurité) et plans de masse de la Puissance à 0,6 mm du bord. Relecture adverse Fable de la rév. C lancée le 04/12.
 
+## 2 septies. Relecture Fable de la rév. C (04/12)
+
+Rév. C = `didier` daf2be9. Toutes les corrections de la rév. B sont dans le cuivre, aucun contrôle
+affaibli, table ↔ cuivre 0 écart (367 pastilles), Gerber identiques, mutations OK.
+
+| Carte | Verdict |
+|---|---|
+| Puissance | **COMMANDABLE** (mineurs seulement) |
+| Moteurs | **COMMANDABLE sous réserve** : accepter M1.1/M1.2 (OE↔GND) et M1.2/M1.3 (OE↔SCL_5V) imposés par le module, + essai « OE sur M1.2 verrou tombé avec trafic I²C » au §6 |
+| Sécurité | **NON COMMANDABLE** |
+
+- **B-1 Sécurité** : `isolement.py:210` ignore les pastilles SANS NET, qui portent pourtant un potentiel :
+  J1.2/J1.4 (5 V du Pi via la nappe) à 0,26 mm de SDA_PI/SCL_PI ; U7.6 (/Q, actif) à 0,81-0,93 mm de RUN
+  (RUN à mi-rail → PWM possibles verrou tombé) ; U6.12 (/2Q haut) à 0,93 mm de WD_OK ; +5V à 0,44 mm de
+  U6.4/U6.5 (sorties). Parade sans cuivre possible (couper broches 6 de U7, 4/5/12 de U6, retirer 2 et 4 de J1)
+  — à décider ; le contrôle doit apprendre ces pastilles.
+- **B-2 Sécurité** : WD_RC / WD_C non classés sûreté ; +5V à 0,48 mm de C4.2/R13.1, masse à 0,29 mm.
+  Court-circuit de R13 ou C4 → probablement WD_OK figé haut (chien de garde contourné). Essai 5 min sur
+  plaque à faire AVANT de re-router.
+- **Importants** : I-1 voir Moteurs ci-dessus ; I-2 U7.1/U7.2 évitable (D par 100 kΩ = côté sûr) ;
+  **I-3 les listes d'achats disent 74HC123, la carte exige un 74HCT123** (`achats-refonte.md:81`,
+  `cout-cartes.md:279`) + facteur T du fabricant à mesurer ; I-4 U4.2/3 et U4.11/12 (sortie 5 V sur GPIO).
+- Mineurs : îlot +5V flottant (M1), couplage WD_IN↔LED_DATA (M2, à l'oscillo), M7.6 à 0,26 mm de SCL_5V
+  (M3), J39/J40 0,43 mm (M4), check_nappes_serties sans cas « mauvais connecteur J51/J52 » (M5),
+  résidu carrier_design.py:285 (M6), Q1 inversé/BS170 (M7), relectures auto-test (M8), **§6 sans mesure
+  de tension état par état (M9)**.
+- R24/R23 : chien de garde correct dans tous les cas étudiés. OE broche 13 : jamais OE à 0 Moteurs alimentée.
+
+Mesures du relecteur : `/tmp/revC/` (volatiles).
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
