@@ -6,7 +6,6 @@ import os
 
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, DurabilityPolicy
 from std_msgs.msg import String
 
 from dadou_utils_ros.logging_conf import LoggingConf
@@ -68,7 +67,7 @@ class AnimationsNode(Node):
         # dernier état compte, pas d'historique (docs/etude-arbitrage-actionneurs.md lot B).
         self.state_publisher = self.create_publisher(
             StringTime, ANIMATION_STATE,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         self._published_state = None  # mémorise le dernier état publié (anti-spam transition)
 
         logging.info("Starting {}".format(node_name))

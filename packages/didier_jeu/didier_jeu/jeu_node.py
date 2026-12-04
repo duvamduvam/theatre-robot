@@ -49,7 +49,7 @@ import time
 
 # Garde-fou AVANT tout import rclpy à effet : check_domain est pur.
 from didier_rehearsal.contracts import (CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, POI_EVENT_TOPIC,
-                                       REHEARSAL_STATE_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
+                                       ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, check_domain)
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics
@@ -159,7 +159,7 @@ def main(args=None):
                                      qos.latched())
             self.create_subscription(StringTime, ROUTE_GOTO_RESULT_TOPIC, self._json(self.sel.sur_goto_result), 10)
             # Séance du régisseur (R2) : LATCHÉ des deux côtés (il publie TRANSIENT_LOCAL depth 1).
-            self.create_subscription(StringTime, REHEARSAL_STATE_TOPIC, self._json(self.sel.sur_seance),
+            self.create_subscription(StringTime, topics.REHEARSAL_STATE, self._json(self.sel.sur_seance),
                                      qos.latched())
             self.create_subscription(StringTime, CHAT_MOVE_REPLY_TOPIC, self._json(self.sel.sur_move_reply), 10)
             self.create_subscription(StringTime, topics.ANIMATION_STATE, self._json(self.sel.sur_animation_state),

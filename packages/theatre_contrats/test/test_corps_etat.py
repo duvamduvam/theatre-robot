@@ -293,3 +293,10 @@ def test_litteraux_du_corps_sur_egaux_a_ceux_du_noeud():
     for nom in ("LIBRE", "RALENTI", "ARRET"):
         assert re.search(rf'^{nom} = "{nom}"$', zones, re.M), nom
     assert ce.CORPS_SUR_ZONES == ("LIBRE", "RALENTI", "ARRET", "PAUSE_DUREE")
+
+
+def test_causes_du_verrou_de_david_gravees():
+    """L5-2a (D37) : « STOP allumé » = ces trois causes, avec ces mots — la paire STOP / GO de la page
+    scène et le pied de la télécommande lisent cette table, plus de copie chez eux."""
+    assert ce.CAUSES_VERROU == {"david_stop_console": "console", "david_stop_voix": "voix",
+                                "david_route_off": "route off"}

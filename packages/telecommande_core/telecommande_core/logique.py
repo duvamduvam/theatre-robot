@@ -71,6 +71,7 @@ import time
 
 from theatre_contrats import appareils, corps_etat, objets, seance
 from theatre_contrats import fils as fils_catalogue
+from theatre_contrats.corps_etat import CAUSES_VERROU
 
 from telecommande_core import contrat, ecran
 
@@ -94,8 +95,6 @@ CONFIRMATION_MS = 10000     # la confirmation d'« Éteindre » se referme seule
 # à 1,0 s — les chiffres de `superviseur/battement` (theatre_contrats/topics.py).
 LIAISON_PERIMEE_MS = 1000
 BATTEMENTS_POUR_ARMER = 3   # décision 62 (T22) : sur les cinq attendus dans la dernière seconde
-CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",
-                 corps_etat.DAVID_ROUTE_OFF: "route off"}
 LIBELLES_ORDRES = {"va_la": "Va là", "joue_avec": "Joue avec lui", "ignore": "Ignore",
                    "reviens": "Reviens", "plus_lent": "Plus lent"}
 # Les six tuiles de l'écran Ordres, dans l'ordre : (libellé, commande) ; la dernière est le BUG.

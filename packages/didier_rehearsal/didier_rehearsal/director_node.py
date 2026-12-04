@@ -139,21 +139,20 @@ import rclpy
 import yaml
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 from theatre_interfaces.msg import StringTime
 # Codec StringTime commun (lot L1a). `loads` là où le node a SON propre
 # traitement de l'échec (strip du brut, warning + return, KeyError dans le
 # même try) : chaque except est gardé tel quel, le comportement ne bouge pas.
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import stringtime, topics
+from theatre_contrats import qos, stringtime, topics
 
 from didier_core.diagnostic.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, lire_chat_move,
                                        CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE,
                                        CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD,
-                                       DIRECTOR_CMD_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
-                                       OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC, REHEARSAL_STATE_TOPIC,
+                                       HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
+                                       OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
@@ -311,16 +310,16 @@ class DirectorNode(Node):
         # Vocabulaire d'objets pour chat_node : LATCHÉ (chat_node relancé après
         # nous le reçoit quand même).
         self.pub_objects = self.create_publisher(
-            StringTime, OBJECTS_TOPIC, QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            StringTime, OBJECTS_TOPIC, qos.latched())
         # État de séance pour la page scène : LATCHÉ (TRANSIENT_LOCAL, depth 1) pour
         # qu'une page ouverte APRÈS le START voie quand même l'état courant.
         self.pub_state = self.create_publisher(
-            StringTime, REHEARSAL_STATE_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            StringTime, topics.REHEARSAL_STATE,
+            qos.latched())
         # Journal en direct pour la page scène (« Coulisses ») : VOLATILE, jamais latché.
         self.pub_journal = self.create_publisher(StringTime, JOURNAL_TOPIC, 10)
         self._last_state = None   # dernier payload publié : pas de republication identique
-        self.create_subscription(StringTime, DIRECTOR_CMD_TOPIC, self._on_cmd, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_CMD, self._on_cmd, 10)
         self.create_subscription(StringTime, POI_EVENT_TOPIC, self._on_poi_event, 10)
         # On ÉCOUTE le topic route (y compris nos propres ordres) : c'est ce qui
         # permet de ne jamais relancer la route contre un `off` de David.
@@ -331,11 +330,11 @@ class DirectorNode(Node):
         # État LATCHÉ publié par route_driver : la source de vérité pour armer
         # une relance (QoS TRANSIENT_LOCAL des DEUX côtés, sinon pas de latch).
         self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state,
-                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                                 qos.latched())
         # CAUSE latchée de cet état ("boot" | "cmd", revue I1) : seule source
         # qui dise si une route OFF l'est par reboot ou par David — même QoS.
         self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._on_route_cause,
-                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                                 qos.latched())
         # Ordres de marche demandés par Didier (chat_node). VOLATILE : un
         # ordre ancien rejoué au démarrage ferait repartir Didier.
         self.create_subscription(StringTime, CHAT_MOVE_TOPIC, self._on_chat_move, 10)
@@ -346,7 +345,7 @@ class DirectorNode(Node):
         # des deux côtés (didier_perception/objets_node le publie latché).
         self.create_subscription(
             StringTime, topics.SCENE_OBJETS, self._on_scene_objets,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         # Issue détaillée d'une manœuvre (raison d'abandon) : journal seulement.
         self.create_subscription(StringTime, ROUTE_GOTO_RESULT_TOPIC, self._on_goto_result, 10)
         self.create_timer(0.2, lambda: self.pub_heartbeat.publish(StringTime(msg="1", time=0, anim=False)))

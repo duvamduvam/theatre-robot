@@ -16,10 +16,6 @@ import json
 
 from theatre_contrats import corps_etat, seance, topics as contrats_topics
 
-# La cause du verrou de David -> ce que la page en dit (mêmes mots que la télécommande).
-CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",
-                 corps_etat.DAVID_ROUTE_OFF: "route off"}
-
 
 def etat(topics: dict) -> dict:
     """`topics` : snapshot_topics du pont ({topic: {"msg", "age_s"}}) -> {"allume", "texte"},
@@ -34,6 +30,6 @@ def etat(topics: dict) -> dict:
     valeur = brut.get("seance") if isinstance(brut, dict) else None
     if valeur != seance.EN_COURS:
         return {"allume": None, "texte": "séance terminée" if valeur == seance.TERMINEE else "séance pas lancée"}
-    if lu.cause in CAUSES_VERROU:
-        return {"allume": "stop", "texte": "arrêté (" + CAUSES_VERROU[lu.cause] + ") jusqu'au GO"}
+    if lu.cause in corps_etat.CAUSES_VERROU:   # la table de la télécommande aussi (L5-2a, D37)
+        return {"allume": "stop", "texte": "arrêté (" + corps_etat.CAUSES_VERROU[lu.cause] + ") jusqu'au GO"}
     return {"allume": "go", "texte": "en route"}

@@ -55,6 +55,7 @@ graph LR
   didier_core --> theatre_interfaces
   didier_corps_sur --> theatre_contrats
   didier_corps_sur --> theatre_interfaces
+  didier_drive --> theatre_contrats
   didier_drive --> theatre_interfaces
   didier_jeu --> didier_core
   didier_jeu --> didier_rehearsal
@@ -99,7 +100,6 @@ Dépendances de test (en plus de celles du paquet) :
 
 - `didier_core` → `didier_bringup`, `didier_corps_sur`, `didier_description`, `didier_jeu`, `didier_rehearsal`, `didier_sim`, `didier_vision`, `didier_web`, `sono_core`, `telecommande_core`
 - `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
-- `didier_drive` → `theatre_contrats`
 - `didier_jeu` → `didier_vision`
 - `didier_perception` → `didier_rehearsal`
 - `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
@@ -108,7 +108,7 @@ Dépendances de test (en plus de celles du paquet) :
 
 Code de `machines/` :
 
-- `machines/sim` → `theatre_interfaces`
+- `machines/sim` → `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
 

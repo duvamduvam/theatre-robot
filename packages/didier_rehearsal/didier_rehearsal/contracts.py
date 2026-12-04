@@ -65,8 +65,8 @@ POI_EXIT_FACTOR = 1.3
 
 # --- Régisseur de pannes (lot R2, canal TECHNIQUE) ------------------------------
 # Commandes au régisseur : "start" | "stop" (termine les pannes actives, fin de
-# scénario) | "abort" (idem, immédiat). StringTime.
-DIRECTOR_CMD_TOPIC = "rehearsal/cmd"
+# scénario) | "abort" (idem, immédiat). StringTime. Nom : theatre_contrats.topics.REHEARSAL_CMD
+# (contrat seul depuis L5-2a, D4).
 # Battement du régisseur (StringTime, ~5 Hz). Un relais qui ne l'entend plus
 # pendant HEARTBEAT_TIMEOUT_MS retombe SEUL en passant : régisseur mort =
 # aucune panne ne reste armée.
@@ -74,8 +74,8 @@ DIRECTOR_CMD_TOPIC = "rehearsal/cmd"
 # en TRANSIENT_LOCAL (latché, depth 1, des DEUX côtés) : StringTime, payload
 # JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal": bool}, à
 # chaque changement et au démarrage. NE PORTE JAMAIS d'info de panne/lubie
-# (David ne voit pas le tirage) : voir rehearsal_state.py.
-REHEARSAL_STATE_TOPIC = "rehearsal/state"
+# (David ne voit pas le tirage) : voir rehearsal_state.py. Nom et valeurs :
+# theatre_contrats.topics.REHEARSAL_STATE et theatre_contrats.seance (contrat seul depuis L5-2a, D4).
 # JOURNAL EN DIRECT pour la page scène (« Coulisses », décision de David du
 # 18/11 : il voit désormais le tirage). Chaque événement du JSONL est aussi
 # publié ici, VOLATILE (depth 10, jamais latché : un vieil événement ne doit
