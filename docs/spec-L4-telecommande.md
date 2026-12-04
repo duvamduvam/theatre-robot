@@ -1468,3 +1468,13 @@ relecture adverse.
     -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
     tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
     conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.
+76. **Le gant retient tout appui jusqu'à la trame suivante** (décision de David du 04/12, relecture adverse
+    de c-4, amende la décision 57) : le masque émis est « touches tenues OU enfoncées depuis la
+    dernière trame ». Sans cela, un appui enfoncé puis relâché entre deux trames (50 ms) vibrait sans
+    jamais partir : 63 STOP perdus sur 100 à 20 ms, 23 à 40 ms, rejoués sur le firmware. Une tape,
+    même sèche, part au moins une fois ; le vibreur ne ment plus. Contrôle en E4 : dix STOP en tapes
+    sèches, comptés au PC.
+77. **Un STOP efface les autres touches du même tic** (décision de David du 04/12, relecture adverse de
+    c-4, précise la décision 57) : si `stop` arrive avec d'autres fronts dans la même lecture, seul
+    `stop` agit, les autres sont ignorés. Sans cela, STOP + SUIVANT au même tic faisait partir une
+    réplique (son et animation 5 s) juste après le STOP, et le bandeau « STOP envoyé » était écrasé.
