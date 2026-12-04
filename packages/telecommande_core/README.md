@@ -147,8 +147,7 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    (« extinction impossible », au bandeau). Sur le Pi, l'unité `didier-extinction.path` de l'hôte voit la
    demande et éteint ; Docker arrête le conteneur par SIGINT (le nœud se met au repos). La rallumer :
    débrancher puis rebrancher son alimentation.
-13. **Pas encore** : l'impro (STOP IMPRO sans effet), les pilotes série du boîtier à manche (L4d-2) et du
-   gant (L4d-1c c-4).
+13. **Pas encore** : l'impro (STOP IMPRO sans effet), le pilote série du boîtier à manche (L4d-2).
 
 Réglages (`config/telecommande.yaml`, bornes dures, refus = sortie code 2) : `ecran.png` (le PNG courant,
 écrit par le pilote sim), `ecran.fb` (le framebuffer du pilote matériel), `toucher.peripherique` (son
@@ -162,9 +161,11 @@ fader au centre laisse sa roue à 0 ; d'où la borne de 0,29 m/s, qui la garde s
 (`max_angular` 1,0 du pont web). Faders (L4d-1c
 c-2, T4) : `manche.port` (le port série, vide = manche `absent` ; modèle `faders` seulement),
 `manche.centre` ([gauche, droite], millièmes de la demi-course, -300 à 300) et `manche.zone_morte`
-(100 à 300), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
+(100 à 400, décision 75), obligatoires avec un port, mesurés par `calibrer.py faders`. `hote.demande` (L4d-1c c-3) : le
 fichier que « Éteindre » écrit, dans le dossier de l'hôte monté dans le conteneur (vide par défaut :
-`absent`, l'extinction est refusée).
+`absent`, l'extinction est refusée). Gant (L4d-1c c-4, décision 57) : `gant.port` (vide = gant `absent`)
+et `gant.touches` (la touche, 0 à 11, de chacune des cinq actions `suivant`, `stop`, `stop_impro`,
+`c_est_moi`, `regard_libre`, cinq numéros distincts), obligatoires ensemble, relevés par `calibrer.py gant`.
 
 ## Pilotes
 
@@ -205,7 +206,14 @@ par seconde, sans redémarrer le nœud.
 - **`hote_fichier.py`** (L4d-1c c-3) : « Éteindre » écrit `hote.demande` (`/hote/extinction/demande`,
   soit `/run/didier-extinction/demande` de l'hôte, un tmpfs) ; rend vrai si c'est posé. Santé `absent`
   (pas de chemin), `erreur` (dossier pas monté), `ok`. Aucun autre droit sur l'hôte.
-- le gant : `absent` (pilote série en L4d-1c c-4).
+- **`serie.py`, `Gant`** (L4d-1c c-4, décision 57) : même lecteur de port, même module de trames.
+  Chaque trame valide (`G;seq;masque;crc8`, 20 Hz, les douze touches BRUTES en trois chiffres
+  hexadécimaux) donne l'état des touches ; une action de `gant.touches` par **front montant**, `stop` en
+  tête de ce qui arrive au même tic ; la première trame après une ouverture du port ne fait aucun front
+  (une touche tenue au branchement n'envoie rien) ; une touche hors table est ignorée. Santé comme le
+  manche. Hors du chemin roues : un gant muet ou absent ne désarme pas et n'empêche pas d'armer ; son
+  STOP n'est jamais refusé et désarme le manche d'abord ; armer depuis le gant reste refusé. Firmware :
+  `atelier/firmware/gant/` (posé par `poser.sh`).
 
 **Aucun pilote
 matériel n'obéit à une entrée d'essai** (D42, spec L4 décision 49) : `test/test_pilotes.py` parcourt
@@ -249,7 +257,8 @@ Pi `c`, entrée `machines/telecommande/` (L4d-1b) : `cd deploy && ansible-playbo
 -e target_group=control`, puis `./ecart-pi.sh control` (`docs/operations.md` § « Déployer la
 télécommande »). Le pilote `materiel` y dessine dans `/dev/fb0` et lit le toucher depuis L4d-1c c-1 ; le
 manche (faders) depuis c-2, dès que `manche.port` et son calibrage sont dans `telecommande.yaml` ; le
-gant y est encore `absent` (c-4). Calibrer : `machines/telecommande/scripts/calibrer.py toucher|faders`
+gant depuis c-4, dès que `gant.port` et `gant.touches` y sont. Calibrer :
+`machines/telecommande/scripts/calibrer.py toucher|faders|gant`
 (`docs/operations.md`). L'ancienne télécommande est supprimée depuis L4d-1c c-3 (spec L4 décision 66) ; le repli est la page
 scène.
 Sur un Pi, le `ros2 launch` est le PID 1 du

@@ -1111,6 +1111,16 @@ l'implémenteur s'arrête et le rapporte.
     `stop: 2` rend `["stop", "suivant"]` ; CRC faux : rien. **Mutants** : niveau au lieu de
     front, première trame comptée, `stop` après les autres, CRC non vérifié.
 
+    **Écrit en c-4** (branche `l4d1c-4` ; lectures de la spec, rien de re-tranché) : « ensemble » =
+    lus au même tic (`stop` passe devant une touche enfoncée une trame plus tôt et lue au même
+    appel) ; la première trame **valide** après chaque ouverture du port pose l'état, une trame
+    refusée ne le change pas ; « même `boot.py` » = un fichier du gant aux mêmes appels que celui des
+    faders (un test compare les deux) ; le vibreur est `ancien/vibrator.py`, posé tel quel ; le
+    clavier est celui du CODE de l'ancien (lignes GP6 à GP9, colonnes GP10 à GP12 ; son README dit
+    l'inverse). `AbsentMateriel` disparaît avec la dernière famille sans pilote (§13.8). **À savoir
+    pour E4** : STOP IMPRO reste sans effet ni bandeau (décision 16) — « l'écran dit l'action » ne
+    vaut pas pour lui ; les touches du gant n'écrivent rien au journal du nœud (T50 (1), T51).
+
 ### 13.6 « Éteindre », T3, D40, D41
 
 58. **« Éteindre la télécommande »** : décision 40, inchangée (famille `hote`, écran de
