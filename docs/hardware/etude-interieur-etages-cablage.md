@@ -4,7 +4,8 @@
 [`plan-refonte-electrique.md`](plan-refonte-electrique.md) (« implantation sur papier »), avec
 l'ossature de l'étape 3 (cahier de câblage) et le modèle de l'étape 5 (étages).** Elle
 part du [`releve-2026-11-05.md`](releve-2026-11-05.md) et des décisions des 05 et 06/11, et
-elle ne revient sur aucune. **Rien ici n'est mesuré** : la liste des mesures qui ferment
+elle ne revient sur aucune. **Implantation et chemins de câbles à jour : §12 (étude du 04/12)**,
+qui remplace les §3 et §5 là où ils se contredisent. **Rien ici n'est mesuré** : la liste des mesures qui ferment
 l'étude est au §7, et aucune plaque ne se découpe avant.
 
 Pièces jointes :
@@ -584,3 +585,323 @@ SmartDrive, tiroir du pack, support du VoiceTone, boîtes de distribution (dessi
 
 Les décisions de David du 06/11 (§1) et celles du plan (D1, D4, D7, D8, D10) ne sont pas
 rouvertes ici.
+
+---
+
+## 12. Implantation et chemins de câbles — étude du 04/12
+
+**Proposée, rien n'est construit ni modélisé.** Elle répond au reproche de David sur le plan
+3D : « pas pratique », fils tirés en ligne droite à travers le torse, emplacements supposés.
+Elle ne revient sur aucune décision (§1, §7 bis, §9) ni sur aucune cote mesurée. Elle
+remplace, là où ils se contredisent, les §3 et §5 écrits avant les mesures.
+
+Matériau relu : §7 bis, le cahier (82 fils), `longueurs.py`, `agencement_3d.py`, les plans
+`plans/elec/` (étages, boîte de distribution), `plans/supports/support-rpi4-rpi5`, les
+planches du 20/11 et les photos `docs/pictures/` (`inside-view.jpg`, `arm-motor.jpg`,
+`octaver.jpg`).
+
+**Vocabulaire.** Droite et gauche sont celles **du robot** (la charnière de la porte est à
+gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme partout au
+§7 bis. « Devant » = côté porte.
+
+### 12.1 Les six choix qui structurent tout
+
+1. **Un côté par métier.** À droite, la force : boîte de distribution, colonne puissance,
+   cartes Moteurs et pile Puissance-sur-Sécurité, chaîne 24 V de la caisse juste dessous. À
+   gauche, les données à l'arrière (USB, réseau) et l'audio à l'avant, près de la charnière.
+   Un fil ne change de côté qu'à deux endroits, contre le pan arrière : en bas (ceinture
+   basse) ou en haut (ceinture haute). Jamais par le milieu.
+2. **Les câbles vivent dans des goulottes vissées sur les pans**, nommées (§12.3). Le centre
+   du torse reste vide : c'est le puits par lequel la main descend dans la caisse.
+3. **Les plaques ne touchent plus les deux pans diagonaux arrière.** Au lieu de deux
+   encoches rondes de 14 mm de rayon (trop petites, voir §12.6), la plaque recule de 30 mm sur
+   toute la longueur de chaque pan diagonal : cela ouvre deux cheminées de 130 × 30 mm où les
+   goulottes montent sans jamais gêner une plaque qui coulisse.
+4. **Deux passages à la charnière, pas un** : un bas (150 à 220) pour le 12 V de l'ampli, un
+   haut (380 à 415, entre les deux étages) pour la mixette. Aucun n'est à la hauteur d'une
+   plaque, d'un Pi ou du VoiceTone qui sortent.
+5. **Le 230 V ne monte jamais dans le torse.** Chargeur et prise restent à l'arrière de la
+   caisse, au-dessus du pack : 15 cm de cordon, loin de tout signal.
+6. **Position de service.** Les faisceaux sont attachés au **bout avant** des pans latéraux et
+   reviennent vers les cartes. Une plaque peut donc avancer d'environ 10 cm **sans rien
+   débrancher** (le fil se détend au lieu de se tendre) : les fiches des cartes arrivent dans
+   l'ouverture de la porte, sous les yeux.
+
+```
+                    ARRIÈRE — pan arrière : routeur (bas), passe-fils du dos
+   colonne DONNÉES ◢                                  ◣ colonne PUISSANCE + COMMANDE
+   (USB, réseau)                                         (rails, 24 V moteurs, servos, sécurité)
+
+   pan GAUCHE                    puits libre              pan DROIT
+   avant : rail 12 V audio      (la main descend          boîte de distribution
+   lisses audio et données       dans la caisse)          lisses force et commande
+
+          ● charnière
+                    DEVANT — porte : mixette (haut), HP, ampli (bas)
+```
+
+### 12.2 Où va chaque appareil
+
+« Sûr » = découle d'une décision ou d'une cote de David. « Hypothèse » = renvoie au §12.7.
+
+**Caisse (400 × 400 × 150), d'arrière en avant.**
+
+| Bande | Appareil | Position proposée | Pourquoi | Statut |
+|---|---|---|---|---|
+| Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
+| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur un pont vissé **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | hypothèse H3 (hauteur libre) ; repli : pan arrière, bas du torse |
+| Milieu, à droite | Fusible général, barre 24 V permanente, relais 40 A, barre 24 V moteurs | en ligne, de la sortie du pack vers la droite | à l'aplomb de la boîte de distribution et de la colonne puissance : câbles de 6 mm² de 15 à 35 cm | sûr dans le principe, H2 pour les cotes |
+| Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
+| Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
+| Allée (entre convertisseurs et moteurs) | **SmartDrive ×2 debout, en travers**, bornier en haut | juste sous le plan de la porte | c'est l'endroit le plus accessible de la caisse ; câbles moteurs de 10 cm. Entre les deux moteurs ils ne tiennent pas (2 × 38 + jeux > 90 mm) | hypothèse H2 |
+| Devant | Moteurs MY1016Z2, chaînes | contre la paroi avant | décision | sûr |
+| Devant, entre les moteurs | Carte Odométrie | debout, **en retrait de 40 mm** de la paroi avant | contre la paroi elle est sous le rebord de tôle : USB et fiches invisibles | hypothèse H2 |
+| Dehors, devant | Lidar | face avant, passe-fil | décision | sûr |
+
+**Bas du torse (0 à 320).**
+
+| Appareil | Position proposée | Pourquoi | Statut |
+|---|---|---|---|
+| Boîte de distribution (126 × 133 × 30) + étoile de masse | à plat contre le **pan droit**, de 75 à 210 ; elle occupe toute la largeur du pan | décision ; au-dessus du tasseau de 30 et de la ceinture basse ; fusibles et LED lisibles en tournant la tête à droite | sûr |
+| Rail 12 V audio + sa barre « − » | contre le **pan gauche, moitié avant**, de 150 à 215 | décision ; à 10 cm de la charnière | sûr |
+| Routeur RUT955 | contre le **pan arrière**, centré, de 40 à 145, face avant vers la porte | voyants et RJ45 droit devant soi ; au pied de la colonne données ; antennes vers l'arrière, à l'opposé de l'audio (un routeur 4G fait grésiller un câble audio voisin) | proposé (remplace « à gauche ») |
+| VoiceTone C1 (140 × 90 × 60) | **pendu sous la plaque 320**, bord avant, molettes vers la porte, prises vers la gauche | décision ; il sort avec l'étage audio : ses deux câbles audio ne se débranchent jamais | sûr ; prises sur un petit côté vues sur `octaver.jpg` |
+
+**Étage 320 (plaque de 320 à 325).** Carte Audio à gauche, carte Moteurs à droite, toutes
+deux au fond (décisions). Le devant de la plaque reste nu : c'est là que passent les bouts de
+faisceaux.
+
+**Étage 430.** Pile Puissance-sur-Sécurité au fond ; Pi 4 (gauche) et Pi 5 (droite) pendus
+dessous, devant, sur le support à traîneaux existant : chaque Pi sort en 20 s vers la porte
+sans toucher à la plaque. **Position gauche/droite de la pile suspendue à H1** : les servos
+des bras sont à l'intérieur, sous la tablette, contre les pans latéraux (`arm-motor.jpg`), et
+le modèle ne les contient pas.
+
+**Porte.** Mixette en haut au centre (440), ampli en bas (200). `inside-view.jpg` montre
+l'ampli **à côté** du gros haut-parleur central, du côté opposé à la charnière, pas au
+centre : le 12 V de l'ampli traverse donc la porte en bas, dans une goulotte horizontale.
+
+**Dehors et pans.** BLX4 et klaxon au dos, coup-de-poing à 520, armement pan droit 510 : sans
+changement. **Recommandation : coup-de-poing sur le flanc droit**, du côté de la carte
+Sécurité (boucle de 30 cm au lieu de 80) ; à gauche ça marche aussi, par la ceinture haute.
+
+### 12.3 Les chemins de câbles
+
+Matériel : goulotte à lamelles avec couvercle (celle des armoires électriques), vissée au
+bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
+
+| Code | Nom | Où | Ce qu'il porte | Taille |
+|---|---|---|---|---|
+| **COL-P** | colonne puissance | pan diagonal arrière droit, du cadre à la tablette, puis vers la tête | rails 5/12/24 V vers la pile, 24 V des servos, rubans LED | 25 × 40 |
+| **COL-C** | colonne commande | même pan, à 30 mm de COL-P | signaux des servos, commande des roues (blindée), paires de sécurité, 12 V de l'odométrie | 25 × 25 |
+| **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 40 |
+| **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : 24 V du routeur, masse audio vers l'étoile | 25 × 25 |
+| **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
+| **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
+| **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |
+| **MONT-D** | montée droite | pan droit, du cadre à la boîte (0 à 75) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
+| **MONT-G** | montée audio | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
+| **CHARN-B** | charnière basse | gaine tressée souple, entre 150 et 220 | 12 V et télécommande (REM) de l'ampli | gaine 12 |
+| **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
+| **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
+| **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur, klaxon | œillet 12 |
+| **CAI-24** | épine 24 V | caisse, côté droit, sur une platine | pack, fusible, barres, relais | cosses, sans goulotte |
+| **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
+| **CAI-MOT** | allée des moteurs | caisse, devant | SmartDrive, moteurs, odométrie, capteurs | attaches collées |
+| **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
+| **CAI-AR** | arrière | au-dessus du pack | 230 V et charge, rien d'autre | gaine |
+| **TÊTE-D**, **TÊTE-G** | montées de tête | prolongent COL-P/COL-C et COL-D à travers la tablette | droite : servos et LED ; gauche : USB du micro | gaine tressée |
+| **PLAQUE** | sur une plaque | fil qui ne quitte pas sa plaque ou sa pile | nappes, VoiceTone | serre-câbles sur la plaque |
+
+**Règles de séparation.**
+
+- **Audio** : uniquement à gauche et devant. Il ne croise les données qu'une fois, à angle
+  droit, là où la lisse gauche de 320 passe devant COL-D.
+- **Commande des roues** (L06, L07) : câble blindé, dans COL-C, jamais dans la même goulotte
+  qu'un câble de puissance ; dans la caisse elle croise les câbles moteurs à angle droit.
+- **Sécurité** (bobine du relais, coup-de-poing, armement) : paires torsadées dans COL-C,
+  étiquetées, tout le trajet à droite puisque la carte Sécurité et le relais y sont.
+- **230 V** : CAI-AR seulement.
+- **Rien dans l'ouverture de la porte** (318 pour une plaque de 318) : les gaines de charnière
+  s'ancrent sur la face intérieure du pan gauche, hors des hauteurs balayées par une plaque
+  qui sort (230 à 370 et 420 à 440).
+
+### 12.4 Chaque fil du cahier sur son chemin
+
+| Fils | Trajet |
+|---|---|
+| P01, P02, P03, P04 | CAI-24 |
+| P05, P06, G06 | CAI-24 → CAI-MOT |
+| P38, P39 | CAI-MOT |
+| P10, P11, P12, P13 | CAI-24 → CAI-CONV |
+| P16, S01 | CAI-AR |
+| P40, G01 | CAI-24 → MONT-D → boîte |
+| P17, G03, P19, G02, P41, G04 | CAI-CONV → MONT-D → boîte (chaque « + » avec son « − ») |
+| P42, G05 | CAI-CONV → MONT-G → rail audio ; puis **un seul fil** de la barre « − » audio à l'étoile par CEINT-B (voir §12.6, point 4) |
+| P37 | dans la boîte |
+| P14 | boîte → CEINT-B → routeur |
+| P15, P18, P20, P25, P36, G07 | boîte → COL-P → pile |
+| P21 | boîte → COL-P → LIS-D430 → Pi 5 |
+| P22, L01 | PLAQUE (étage 430, par la lumière de la plaque) |
+| L02 | PLAQUE (dans la pile) |
+| P23, P24 | pile → COL-P → TÊTE-D |
+| P26 | pile → COL-P (10 cm) → LIS-D320 → carte Moteurs |
+| P27 | pile → COL-C → CAI-MOT → Odométrie |
+| P07 | CAI-24 → COL-P → CEINT-H → épaule gauche |
+| P08 | CAI-24 → COL-P → épaule droite |
+| P09 | CAI-24 → COL-P → TÊTE-D → cou |
+| P33 | pile → COL-C → CAI-24 → relais |
+| P34 | pile → pan droit (direct) si le coup-de-poing est à droite ; sinon COL-C → CEINT-H |
+| P35 | pile → pan droit (direct), 20 cm |
+| L03 | PLAQUE à PLAQUE, verticale à l'aplomb, à droite |
+| L04, A02, A03 | PLAQUE (étage 320 ; A02 et A03 par une lumière vers le VoiceTone) |
+| L05 | pile → CEINT-H → boutons du dos |
+| L06, L07 | carte Moteurs → LIS-D320 → COL-C → CAI-MOT → SmartDrive |
+| L08, L09 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → yeux |
+| L10 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → cou |
+| L11 | carte Moteurs → LIS-D320 → COL-C → CEINT-H → épaule gauche |
+| L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
+| L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G → Odométrie, lidar |
+| L14, L15 | CAI-MOT (Odométrie → roues, le long de la paroi avant) |
+| L16 | Pi 4 → LIS-G430 → COL-D → routeur |
+| L17 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → routeur |
+| L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
+| L19, L20 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → TÊTE-G |
+| L22 | sur la carte, pas de fil |
+| P28 | rail audio → CHARN-B → PORTE → ampli |
+| P29 | rail audio → pan gauche → COL-D (gaine à part) → LIS-G320 → carte Audio |
+| P30 | rail audio → VoiceTone, 10 cm le long du pan gauche |
+| P31, P32, A01 | carte Audio → LIS-G320 → DOS |
+| A04 | carte Audio → LIS-G320 → CHARN-H → PORTE → mixette |
+| A05 | mixette → PORTE → CHARN-H → LIS-G430 → bord avant de la plaque → Pi 5 |
+| A06, A07, A08 | PORTE |
+| A09 | sur le récepteur, dehors |
+| A10 | routeur → pan arrière, sous clips, vers les antennes |
+
+À leur endroit le plus chargé, COL-P porte une dizaine de câbles, COL-C sept, COL-D cinq dont
+deux câbles réseau : tout tient dans les tailles ci-dessus, pas dans une gaine de 20 mm.
+
+### 12.5 Accès, chaleur, bruit
+
+**Gestes, porte ouverte.**
+
+| Geste | Comment | Démontage |
+|---|---|---|
+| Lire les LED des rails, changer un fusible de départ | boîte du pan droit, rail audio du pan gauche, à hauteur de main | aucun |
+| Voir les voyants du routeur, brancher un RJ45 | droit devant, au fond en bas | aucun |
+| Sortir un Pi, changer sa carte SD | débrancher, vis moletée, tirer le traîneau | aucun (20 s) |
+| Brancher un écran ou un clavier sur un Pi | prises face à la porte | aucun |
+| Régler le VoiceTone | molettes face à la porte, sous l'étage 320 | aucun |
+| Atteindre une fiche des cartes Audio ou Moteurs | tirer la plaque 320 de 10 cm (position de service) | une vis moletée |
+| Sortir l'étage 320 (changer une carte) | débrancher les fiches de la plaque, tirer | fiches + une vis moletée |
+| Régler ou débrancher un convertisseur, un SmartDrive | main dans le puits, borniers en haut | aucun |
+| Changer le fusible général, voir le relais | main dans le puits, à droite | aucun |
+| Changer un convertisseur | le sortir de son râtelier par le puits | 2 vis du râtelier |
+| Sortir l'étage 430 (changer la carte Puissance ou Sécurité) | une quinzaine de fiches à débrancher, étiquetées | le plus long ; rare |
+| Atteindre les moteurs de roue, le pack, le chargeur | sous le rebord ou sous le pont du chargeur | **démontage** (rare, assumé : le pack ne bouge jamais) |
+
+Ce qui reste difficile et que cette étude ne résout pas : les fiches de la pile, au fond de
+l'étage 430 entre les deux servos des bras, dans 70 mm de hauteur. À regarder de nouveau
+quand H1 sera levée.
+
+**Chaleur.** Ordres de grandeur, pas des mesures : les convertisseurs perdent 15 à 25 W en
+jeu, les deux Pi, le routeur et l'ampli à peu près autant ; soit 40 à 50 W dans un corps en
+bois fermé. La caisse ouverte sur le torse fait cheminée : il faut une entrée d'air en bas
+(ouïes dans la tôle de la caisse, côté convertisseurs) et une sortie en haut (ouïes dans le
+pan arrière, sous la tablette). Pas de ventilateur près du micro. Les convertisseurs gardent
+10 mm d'air entre eux ; goulottes, râtelier et rails en PETG. **À mesurer une fois** porte
+fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5.
+
+**Bruit audio.**
+
+- Tout l'audio est à gauche et devant ; les moteurs, les SmartDrive et le 24 V des servos
+  sont à droite et devant-bas. La SD-150 est le seul appareil audio de la caisse.
+- La sortie de la SD-150 monte avec son « − » dans la même goulotte : pas de boucle.
+- Le câble du micro HF (A01) est le plus fragile : 40 cm, seul dans la lisse gauche avec les
+  deux fils 12 V de la carte Audio, loin du routeur et de la colonne puissance.
+- L'USB de la mixette (A05) reste le seul lien de masse entre l'audio et les Pi (§6).
+
+### 12.6 Incohérences trouvées
+
+| # | Où | Constat | Correction proposée |
+|---|---|---|---|
+| 1 | `longueurs.py`, `trace()` | un fil sans « colonne » ni « charnière » dans son chemin est tracé en ligne droite. Contrôle rapide sur les 74 fils tracés : 6 percent une plaque hors de tout passage (P26, L16, L17, L19, A01, A05), 7 traversent le milieu du torse (P07, P14, P27, P30, L12, L13, A04) | chemins nommés du §12.3 |
+| 2 | `longueurs.py`, point `CHARN` | la charnière est placée au milieu du pan diagonal avant gauche, qui fait partie de la porte ; elle est à l'arête entre le pan gauche et la porte | deux points, bas et haut, sur l'arête |
+| 3 | `etage.scad` | encoches de 14 mm de rayon : trop petites pour ce que portent les colonnes (deux câbles réseau, quatre USB, une dizaine de paires) | recul de 30 mm le long des pans diagonaux |
+| 4 | cahier G05 | depuis le 04/12 le « + » de l'ampli part du rail audio à gauche, mais son « − » revient à l'étoile à droite : grande boucle, et un câble de 4 mm² qui traverse | barre « − » dans le rail audio, la SD-150 y arrive, un seul fil vers l'étoile par CEINT-B. **Touche à la masse en étoile : à faire relire avant câblage (§6)** |
+| 5 | cahier, colonnes `chemin` et `note` | quinze lignes parlent encore du « coffre » (P17, P19, P27, P36, L13 à L17, A10, G01 à G05) alors que les convertisseurs sont dans la caisse et l'Odométrie devant | codes du §12.3 |
+| 6 | cahier P33, P34, P35 | passent par la colonne de gauche alors que la carte Sécurité, le relais et l'armement sont à droite ; les notes de P34 et L21 disent « emplacement à choisir » alors que c'est décidé | COL-C ; notes à jour |
+| 7 | `agencement_3d.py`, `TAILLES` | boîte de distribution 90 × 40 × 60 au lieu de 126 × 133 × 30 (plan `bornier-distribution`) ; SmartDrive 85 × 25 × 60 au lieu de 105 × 106 × 38 (fiche lue le 08/11) : dessinés à leur taille, ils ne tiennent pas entre les moteurs | tailles réelles ; SmartDrive dans l'allée |
+| 8 | modèle | les **servos des bras** n'y sont pas, alors qu'ils occupent le dessus de l'étage 430 contre les pans ; le gros haut-parleur central non plus, et l'ampli est dessiné à sa place | ajouter ces volumes (H1) |
+| 9 | `longueurs.py`, Odométrie et SD-150 | placées sous le rebord de la caisse (l'ouverture fait ≈ 300), donc invisibles d'en haut | Odométrie en retrait ; SD-150 : accepter, on n'y touche pas |
+| 10 | chargeur | trois versions : caisse (§3.1), bas du torse contre le pan arrière (modèle, « à valider »), arrière de la caisse (décision) ; P16 est noté « hors robot » au §7 mais a une longueur | au-dessus du pack |
+| 11 | `etage.scad` | les deux Pi y sont l'un derrière l'autre au fond ; `longueurs.py` les met côte à côte devant (décision du 21/11). Le README des étages parle encore de 311,8 mm et de gabarit carton | mettre `etage.scad` à jour |
+| 12 | §3, §5.1, §2 de cette étude | décrivent encore le coffre des alims, les convertisseurs sur les pans et le bornier remplacé par la carte Puissance | bandeau « remplacé par §7 bis et §12 » en tête de ces sections |
+| 13 | §5.3 | « 74 lignes » ; le cahier en a 82 | corriger |
+
+### 12.7 Hypothèses qui restent
+
+| # | Hypothèse | Ce qui la lève |
+|---|---|---|
+| H1 | la pile de 100 × 100 tient au fond de l'étage 430 sans toucher les servos des bras | **question 1 à David** |
+| H2 | il reste environ 190 mm entre le pack et les moteurs : la rangée de convertisseurs (97) et l'allée des SmartDrive (38) y tiennent avec leurs jeux | **question 2 à David** |
+| H3 | il y a au moins 55 mm libres au-dessus du pack, patte comprise | **question 3 à David** |
+| H4 | le torse est centré sur la caisse | se lit au remontage ; ne change que des longueurs, couvertes par la marge |
+| H5 | la webcam du buste est sur un pan fixe, pas sur la porte | photo existante à relire ; sinon L18 passe par CHARN-H |
+| H6 | les embases des cartes Audio et Moteurs sont sur le bord qui regarde la porte | à lire dans les fichiers KiCad (pas une question pour David) |
+| H7 | la tablette se perce aux deux coins arrière pour TÊTE-D et TÊTE-G | au remontage |
+| H8 | klaxon dehors, BLX4 à 450 au dos | déjà notées au §7 bis ; ne changent que deux longueurs |
+| H9 | une SD-50B accepte d'être montée debout, bornier en haut | fiche Mean Well à relire (sens de montage) |
+| H10 | le modèle monté est bien le SmartDrive MDS40B | étiquette à lire au démontage (déjà demandé au §7 bis) |
+
+**Les trois questions à David** (une fois, une cote chacune) :
+
+1. **Servos des bras, au-dessus de l'étage 430** : de combien chaque servo dépasse-t-il du pan
+   vers l'intérieur, et entre quelles distances du pan arrière se trouve-t-il ?
+2. **Caisse** : quelle distance libre entre le pack et l'arrière des moteurs de roue ?
+3. **Au-dessus du pack** : quelle hauteur libre jusqu'au haut du cadre, patte de fixation
+   comprise ?
+
+### 12.8 Ce qu'il faudra changer pour que le plan suive (rien n'est fait)
+
+**`longueurs.py`**
+
+1. Remplacer les trois passages `COL_P`, `COL_L`, `CHARN` et la fonction `trace()` par une
+   table de **chemins nommés** (les codes du §12.3), chacun décrit par ses points le long des
+   pans. Un fil = une suite de chemins ; sa longueur = la somme des tronçons parcourus, plus
+   les deux bouts libres jusqu'aux appareils.
+2. Corriger les points : charnière sur l'arête, à deux hauteurs ; routeur contre le pan
+   arrière ; chargeur au-dessus du pack ; SmartDrive dans l'allée ; Odométrie en retrait ;
+   VoiceTone sous le bord avant de la plaque 320 ; étoile dans la boîte ; barre « − » du rail
+   audio.
+3. Ajouter les volumes manquants : servos des bras (après la question 1), gros haut-parleur
+   central, ampli à sa vraie place sur la porte.
+
+**`agencement_3d.py`, `agencement_freecad.py`**
+
+4. Tailles réelles de la boîte de distribution et des SmartDrive.
+5. Un calque « Chemins » : les goulottes dessinées comme des volumes, pour que le contrôle
+   des chevauchements les voie.
+6. Trois contrôles qui rougissent, à vérifier par mutation : aucun tronçon de fil hors d'un
+   chemin nommé ; aucun fil à travers une plaque hors lumière ; rien dans l'ouverture de la
+   porte ni dans le puits central.
+
+**Cahier**
+
+7. Colonne `chemin` : la suite de codes du §12.4, à la place du texte libre.
+8. G05 : redéfini (SD-150 « − » → barre « − » du rail audio) et une ligne nouvelle pour le
+   fil unique vers l'étoile — **après relecture de la masse**.
+9. Notes périmées de P34, L21, P16 ; lignes « coffre ».
+10. Longueurs recalculées : elles vont changer pour presque tous les fils (le total annoncé
+    de 45 m aussi).
+
+**`plans/elec/etages/etage.scad`** (dépôt des plans)
+
+11. Recul de 30 mm le long des pans diagonaux à la place des encoches ; les deux Pi côte à
+    côte devant ; une lumière pour A02 et A03 et les trous du berceau du VoiceTone sur la
+    plaque 320 ; README à jour.
+
+**`plans/elec/bornier-distribution`**
+
+12. Recompter les embases depuis la décision du 03/12 (un seul point de distribution) et
+    dessiner le petit boîtier du rail audio avec sa barre « − ».
