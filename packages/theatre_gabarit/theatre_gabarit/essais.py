@@ -11,7 +11,8 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
 1. un titre du README-contrat manque (8 titres, dans l'ordre de TITRES_README) ;
 2. le mot APPAREIL du squelette subsiste (un trou à remplir) ;
 3. un topic de `contrat.TOPICS` est absolu, absent de theatre_contrats.topics, ou hors du
-   préfixe `<nom>/` (seul `diagnostics` y échappe) ; le nom de l'appareil est réservé
+   préfixe `<nom>/` (seul `diagnostics` y échappe) ; un topic de `contrat.PUBLIES` (ce que
+   l'appareil écrit chez les autres) est hors du préfixe sans être dans PUBLIES_HORS_PREFIXE (D28) ; le nom de l'appareil est réservé
    (theatre_contrats.appareils.nom_reserve : espace de topics existant, préfixe de mouvement) ;
 4. l'appareil n'est pas au registre (theatre_contrats.appareils.REGISTRE) ;
 5. machines/<m>/machine.yml manque, ou n'a pas packages, launch_cmd, noeuds_attendus,
@@ -55,6 +56,22 @@ CLES_MACHINE = ("packages", "launch_cmd", "noeuds_attendus", "sentinelle_build")
 SI_PERMIS_NOEUD = ["__name__ == '__main__'"]
 SUFFIXE = "_core"
 HORS_PREFIXE = ("diagnostics",)
+# D28 (reste de D1) : ce qu'un appareil ÉCRIT chez les autres (`contrat.PUBLIES`, facultatif) doit
+# être sous son préfixe, SAUF ici, nom exact par appareil, avec la raison. Toute autre écriture hors
+# préfixe est un geste : un appareil ne publie pas chez le robot sans qu'on l'ait voulu.
+PUBLIES_HORS_PREFIXE = {
+    "telecommande": {    # la télécommande n'a aucun ordre : elle pilote le robot (spec L4)
+        topics.AUDIO: "lancer un son du robot (décision 10)",
+        topics.ANIMATION: "lancer une animation du robot (décision 11)",
+        topics.JEU_CONSOLE: "parler à la console de jeu (décision 12)",
+        topics.REHEARSAL_CMD: "piloter la répétition (décision 13)",
+        topics.DESIGNATE: "désigner l'acteur au regard, touche du gant (L4a-2)",
+        topics.CMD_VEL_REMOTE: "Twist sur l'entrée remote de twist_mux, priorité 100, délai 0,5 s "
+                               "(décision 17) : la SEULE voie roues de la télécommande",
+        topics.TICKET: "« Noter un problème » (L4c)",
+        topics.ROBOT_LIGHTS: "luminosité du ruban du robot (T8)",
+    },
+}
 MODULES = ("noeud", "pilotes", "lancement", "essais")
 SIGNAL_ARRET = "SIGINT"
 COMPOSE_ARM = "docker/arm/docker-compose-arm.yml"
@@ -198,6 +215,7 @@ def _contrat(fichier: pathlib.Path, nom: str) -> list[str]:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         noms = tuple(module.TOPICS)
+        publies = tuple(getattr(module, "PUBLIES", ()))
     except Exception as erreur:  # noqa: BLE001 — tout défaut du contrat devient un geste
         return [f"G2 contrat : {fichier.name} illisible ou sans TOPICS ({erreur!r})"]
     connus = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
@@ -209,6 +227,13 @@ def _contrat(fichier: pathlib.Path, nom: str) -> list[str]:
             gestes.append(f"G2 contrat : topic {n!r} absolu ou absent de theatre_contrats.topics")
         elif not n.startswith(nom + "/"):
             gestes.append(f"G2 contrat : topic {n!r} hors du préfixe « {nom}/ »")
+    permis = PUBLIES_HORS_PREFIXE.get(nom, {})
+    for n in publies:
+        if not isinstance(n, str) or n.startswith("/") or n not in connus:
+            gestes.append(f"G2 contrat : publication {n!r} absolue ou absente de theatre_contrats.topics")
+        elif not n.startswith(nom + "/") and n not in permis:
+            gestes.append(f"G2 contrat : publication {n!r} hors du préfixe « {nom}/ » "
+                          "et absente de PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)")
     return gestes
 
 

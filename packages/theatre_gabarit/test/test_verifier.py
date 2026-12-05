@@ -13,7 +13,8 @@ import sys
 import pytest
 
 from conftest import MONO, PKG
-from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appareil
+from theatre_gabarit.essais import (LISTES_A_ETENDRE, PUBLIES_HORS_PREFIXE, Enregistreur, _contrat,
+                                     verifier_appareil)
 
 # Les comptes gravés des listes ({services}, {apres_socle} de LISTES_A_ETENDRE) sont lus
 # dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
@@ -95,6 +96,12 @@ CAS = {
                  'TOPICS = ("sono/etat", "diagnostics", "cmd_vel_web_sur", "corps_sur/etat")\n'},
                 ["G2 contrat : topic 'cmd_vel_web_sur' hors du préfixe « sono/ »",
                  "G2 contrat : topic 'corps_sur/etat' hors du préfixe « sono/ »"]),
+    # 3 ter (D28). une publication hors du préfixe sono/, non listée ; une absolue ; sono/audio admis
+    "publies": ({"packages/sono_core/sono_core/contrat.py":
+                 'TOPICS = ("sono/etat",)\nPUBLIES = ("sono/audio", "cmd_vel_remote", "/animation")\n'},
+                ["G2 contrat : publication 'cmd_vel_remote' hors du préfixe « sono/ » et absente de "
+                 "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)",
+                 "G2 contrat : publication '/animation' absolue ou absente de theatre_contrats.topics"]),
     # 5. machine.yml sans deux clés
     "machine": ({"machines/sono/machine.yml": "packages: [a]\nlaunch_cmd: x\n"},
                 ["G8 machine : machine.yml sans noeuds_attendus, sentinelle_build"]),
@@ -221,6 +228,32 @@ def test_nom_reserve_est_un_geste(tmp_path):
     assert _hors_listes(verifier_appareil(tmp_path / "packages" / "corps_sur_core"))[:2] == [
         "G1 nom : « corps_sur » est réservé (espace de topics existant ou préfixe de mouvement)",
         "G2 contrat : « corps_sur » absent de theatre_contrats.appareils.REGISTRE"]
+
+
+def test_publies_hors_prefixe_graves():
+    """D28 : les écritures hors préfixe permises, nom exact par appareil (la raison est à côté)."""
+    assert {a: sorted(p) for a, p in PUBLIES_HORS_PREFIXE.items()} == {"telecommande": [
+        "animation", "audio", "cmd_vel_remote", "designate", "jeu/console", "rehearsal/cmd", "robot_lights",
+        "ticket"]}
+    assert all(r.strip() for p in PUBLIES_HORS_PREFIXE.values() for r in p.values())
+
+
+def test_exception_telecommande_admise_ailleurs_refusee(tmp_path):
+    """Le Twist vers cmd_vel_remote : permis à la télécommande, refusé au même contrat sous un autre nom."""
+    contrat = tmp_path / "contrat.py"
+    contrat.write_text('TOPICS = ("diagnostics",)\nPUBLIES = ("cmd_vel_remote", "telecommande/etat")\n',
+                       encoding="utf-8")
+    assert _contrat(contrat, "telecommande") == []
+    assert _contrat(contrat, "sono") == [
+        "G2 contrat : publication 'cmd_vel_remote' hors du préfixe « sono/ » et absente de "
+        "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)",
+        "G2 contrat : publication 'telecommande/etat' hors du préfixe « sono/ » et absente de "
+        "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)"]
+
+
+@pytest.mark.parametrize("nom", ["sono", "telecommande"])
+def test_contrats_reels_du_depot_passent(nom):
+    assert _contrat(MONO / "packages" / f"{nom}_core" / f"{nom}_core" / "contrat.py", nom) == []
 
 
 def test_fichiers_absents_sont_des_gestes(tmp_path):
