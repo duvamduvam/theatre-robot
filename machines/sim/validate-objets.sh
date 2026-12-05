@@ -1,7 +1,7 @@
 #!/bin/bash
 # OBJ — épreuves du TABLEAU DES OBJETS (lot O1, 18/11 ; étude docs/etudes/etude-objets-vus-et-carte.md
 # §10, épreuves 1, 2 et 4), DANS le conteneur `monde` : monde `chantiers`, vrai bringup du robot,
-# rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true (régisseur + sélecteur de jeu),
+# jeu.launch.py route:=chantiers scenario:=jeu-a1 (régisseur + sélecteur de jeu),
 # objets_node dans le conteneur `vision` (vision.launch.py). ZÉRO jeton : pas de tête ; le pilote
 # joue la BOUCHE en publiant sur rehearsal/chat_move ce que chat_node publierait : le geste passe
 # par LA garde de la bouche, theatre_contrats.objets.garde_geste — le code même qu'appelle
@@ -50,9 +50,8 @@ RDIR=/home/ros2_ws/log/rehearsal
 
 # --- PRÉCONDITIONS (banc faux = code 2, jamais un verdict) ------------------------------------
 for proc in jeu_node route_driver director twist_deadman objets_node; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (rehearsal.launch.py jeu:=true ? vision.launch.py ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (jeu.launch.py ? vision.launch.py ?)"; exit 2; }
 done
-pgrep -af "lib/didier_rehearsal/[d]irector" | grep -q "rehearsal/chat_move:=jeu/chat_move" || { echo "PRÉCONDITION : le régisseur n'est pas remappé sur jeu/chat_move (rehearsal.launch.py jeu:=true)"; exit 2; }
 timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
 RJ=$(ls -t $RDIR/*_jeu-a1.jsonl 2>/dev/null | head -1)
 rpid=$(basename "$RJ" 2>/dev/null | cut -d_ -f3)

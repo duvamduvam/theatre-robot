@@ -41,7 +41,7 @@ EPREUVES = ["validate-audio.sh", "validate-catalogue.sh", "validate-conversation
             "validate-jeu-a1.sh",
             "validate-machines.sh",
             "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-            "validate-rehearsal-route.sh", "validate-sono.sh",   # L3b : la sono
+            "validate-sono.sh",                                  # L3b : la sono ; T6 : V-R1 versé dans TC23-TC24
             "validate-telecommande.sh"]                         # L4a-2 : la télécommande neuve
 # Décision 2 : la dernière commande de l'entrée du robot, mot pour mot.
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '

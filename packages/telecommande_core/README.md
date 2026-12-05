@@ -226,7 +226,7 @@ au pied de l'écran :
 (les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC22, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, arrêt du service en TC22) fait de même. Sans ROS :
+(`machines/sim/validate-telecommande.sh`, TC1-TC24, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, la route en TC23-TC24 (T6 : zéro après `route off`, la télécommande écrase la route), arrêt du service en TC22, joué en dernier) fait de même. Sans ROS :
 `python3 test/vues.py` regénère les onze images de référence (à relire à l'œil).
 
 ## Tester

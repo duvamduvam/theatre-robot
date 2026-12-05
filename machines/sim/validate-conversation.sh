@@ -1,7 +1,7 @@
 #!/bin/bash
 # CONV — épreuve de CONVERSATION SCRIPTÉE de bout en bout (16/11, décision de David), DANS le
-# conteneur `monde` : monde `chantiers`, vrai bringup du robot, rehearsal.launch.py
-# route:=chantiers scenario:=jeu-a1 jeu:=true (régisseur + sélecteur de jeu, scénario calme : ni
+# conteneur `monde` : monde `chantiers`, vrai bringup du robot, jeu.launch.py
+# route:=chantiers scenario:=jeu-a1 (régisseur + sélecteur de jeu, scénario calme : ni
 # bug ni lubie du régisseur) + gaze_follower, ET la tête (surcouche docker-compose.tete.yml :
 # chat_node SANS micro ni son, mouvement à la voix, clé Anthropic). Durée ≈ 3-5 min ; coût ≈ 5 à
 # 8 appels Claude Haiku 5.5 (≈ 0,002 $ au tarif lu le 16/11 : 0,10 $/M jetons d'entrée).
@@ -56,9 +56,8 @@ RDIR=/home/ros2_ws/log/rehearsal
 
 # --- PRÉCONDITIONS (banc faux = code 2, jamais un verdict) ------------------------------------
 for proc in jeu_node route_driver director twist_deadman animations_node gaze_follower "didier_vision/chat"; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (surcouche docker-compose.tete.yml ? rehearsal.launch.py jeu:=true ? gaze_follower ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (surcouche docker-compose.tete.yml ? jeu.launch.py ? gaze_follower ?)"; exit 2; }
 done
-pgrep -af "lib/didier_rehearsal/[d]irector" | grep -q "rehearsal/chat_move:=jeu/chat_move" || { echo "PRÉCONDITION : le régisseur n'est pas remappé sur jeu/chat_move (rehearsal.launch.py jeu:=true)"; exit 2; }
 timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
 JJ=$(ls -t $JDIR/*_jeu.jsonl 2>/dev/null | head -1)
 grep -q '"type": "degrade"' "$JJ" 2>/dev/null && { echo "PRÉCONDITION : jeu_node est en MODE DÉGRADÉ ($JJ)"; exit 2; }

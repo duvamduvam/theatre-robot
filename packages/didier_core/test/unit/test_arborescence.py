@@ -850,7 +850,7 @@ SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesure
               "validate-corps-sur.sh", "validate-data-edit.sh",
               "validate-jeu-a1.sh", "validate-machines.sh",
               "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-              "validate-rehearsal-route.sh",
+              # T6 (05/12) : validate-rehearsal-route.sh (V-R1) supprimé, versé dans TC23-TC24.
               # 28/11 (L3b) : épreuve SO de la sono.
               "validate-sono.sh",
               # 29/11 (L4a-2) : épreuve TC de la télécommande neuve.

@@ -309,8 +309,8 @@ def test_plan_toml_illisible_refuse(tmp_path):
 def test_choisir_ajoute_le_socle_seul_et_partage_la_sim_de_la_premiere():
     choisis = plans.choisir(PLAN, ["objets", "a1"])
     assert [e.id for e in choisis] == ["image", "demarrage", "rtf", "a1", "objets"]   # ordre du plan
-    assert choisis[1].sim == {"monde": "chantiers", "regie": "jeu-a1", "jeu": True}
-    assert choisis[2].cle_sim == ("chantiers", "jeu-a1", True, False)
+    assert choisis[1].sim == {"monde": "chantiers", "regie": "jeu-a1"}
+    assert choisis[2].cle_sim == ("chantiers", "jeu-a1", False)
     assert [e.id for e in plans.choisir(PLAN, None)] == IDS
 
 
@@ -330,8 +330,9 @@ def test_valeurs_attendues_du_plan_gravees():
     # L4b : telecommande 10 -> 16 (TC8-TC12, l'ordre « roues » de la spec L4 §4 ; TC16, l'arrêt du service).
     # L4c : 16 -> 19 (TC15 et TC17 la paire STOP / GO de la page, TC18 le BUG ; l'arrêt devient TC19).
     # L4d-1a : 19 -> 22 (TC19 liaison perdue, TC20 le lien revient, TC21 un seul écrivain ; l'arrêt, TC22).
+    # T6 (05/12) : 22 -> 24 (TC23 route off -> zéro, TC24 la télécommande écrase la route : ex-V-R1).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 22,
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 24,
                        "objets": 13, "conversation": 20}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
@@ -345,7 +346,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
-        ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 300),
+        ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 400),   # T6 : TC23-TC24
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]
 
@@ -649,10 +650,16 @@ def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
                          "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
                          "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
                          "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
-    regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
-    assert [re.search(r"scenario:=\S+( jeu:=true)?", x).group(0) for x in regies] == [
-        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true",
-        "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true"]
+    # L5-3 : chaque régie part du launch du sélecteur (régisseur + jeu_node), jamais du régisseur seul.
+    assert not [c for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
+    regies = [c[-1] for c in sy.cmds if "jeu.launch.py" in " ".join(c)]
+    assert all(re.search(r"&& ros2 launch didier_jeu jeu\.launch\.py route:=chantiers scenario:=\S+$", x) for x in regies)
+    assert [re.search(r"scenario:=\S+$", x).group(0) for x in regies] == [
+        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1", "scenario:=jeu-a1",
+        "scenario:=jeu-a1", "scenario:=jeu-a1"]
+    # Et la régie n'est prête qu'avec jeu_node vivant (relecture L5-3) : sondé après chaque lancement.
+    sondes = [c[-1] for c in sy.cmds if c[-3:-1] == ["pgrep", "-f"]]
+    assert sondes.count("lib/didier_jeu/jeu_node") == len(regies) == 6
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -1395,7 +1402,9 @@ def test_choix_par_chemins_du_plan_actuel_grave():
     neutres, tout = plans.selection()
     cas = [
         (["docs/chantiers.md", "README.md"], []),                                # neutres : aucune épreuve
-        (["packages/didier_jeu/lubie.py", "docs/a.md"], ["a1", "objets"]),
+        # L5-3 : jeu_node tourne dans toute régie -> pannes, chantiers, telecommande, conversation aussi.
+        (["packages/didier_jeu/lubie.py", "docs/a.md"],
+         ["pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]),
         (["machines/sim/validate-objets.sh"], ["objets"]),                       # le script, pas « machines/ »
         (["packages/didier_web/app.py"], ["edition", "sono", "audio", "telecommande"]),   # L4c
         (["machines/sim/fumee/plan.py"], None),                                  # le banc : tout le plan
@@ -1414,7 +1423,7 @@ def test_choix_par_chemins_notes_gravees():
     assert plans.par_chemins(PLAN, ["machines/sim/fumee/plan.py"], neutres, tout)[1] == \
         "banc touché (machines/sim/fumee/plan.py) : tout le plan"
     assert plans.par_chemins(PLAN, ["packages/didier_jeu/a.py"], neutres, tout)[1] == \
-        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : a1, objets"
+        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : pannes, chantiers, a1, telecommande, objets, conversation"
 
 
 def test_selection_sans_table_ni_neutres_ni_tout_et_table_invalide_refusee(tmp_path):

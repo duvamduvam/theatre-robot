@@ -16,7 +16,7 @@ refuse toute référence à ce package dans le code embarqué.
 | `didier_rehearsal/route.py` | logique PURE : validation d'itinéraire, suiveur de waypoints, veilleur de POI |
 | `didier_rehearsal/route_driver_node.py` | node fin : `/odom` → Twist sur `cmd_vel_follow` (mux prio 20), événements `rehearsal/poi_event` |
 | `config/rue.yaml` | le trajet vers le Hangar à Bananes + les points d'intérêt |
-| `launch/rehearsal.launch.py` | lance `route_driver`, OFF par défaut |
+| `launch/rehearsal.launch.py` | lance `route_driver` (OFF par défaut), le relais et le régisseur ; jamais seul : inclus par `didier_jeu/launch/jeu.launch.py` (L5-3) |
 
 ## Lot R2 — le régisseur de pannes (canal technique)
 
@@ -73,24 +73,29 @@ David au débrief, lue par personne en machine). ⚠️ Positions **provisoires*
 lubie `t: poi` par POI (`p: 0.4`, la Titan grise toujours).
 
 ```bash
-ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=chantiers
+ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=chantiers
 ```
+
+Depuis L5-3 (05/12) le sélecteur tourne toujours : ces lubies du scénario sont **sautées**
+(`fault_skip`, `reason: "jeu"`), seuls les bugs partent ; le sélecteur joue les siennes.
 
 ## Lot A1 — le sélecteur de jeu décide (02/11)
 
 ```bash
-ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true
+ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 ```
 
-`jeu:=true` remappe le régisseur sur **`jeu/chat_move`** (publié par le sélecteur
-`packages/didier_jeu` du mono-dépôt) au lieu de `rehearsal/chat_move` : un seul
-décideur du corps (lot S1 : la bouche transmet les ordres de David, son `stop` est
-toujours relayé). Le launch démarre **lui-même** `jeu_node` (respawn),
-sous la même condition que le remap : jamais de remap sans relais du `stop` (si
-le répertoire est illisible, le sélecteur ne fait que relayer stop/go). Il passe
-aussi `jeu:=true` au régisseur (paramètre `jeu`, lot S1) : **les lubies du
-scénario ne partent pas** (`fault_skip`, `reason: "jeu"`), le sélecteur a les
-siennes. Défaut `false` = séance Chantiers inchangée (V-R3). `scenario:=jeu-a1` :
+Le régisseur écoute **toujours** **`jeu/chat_move`** (publié par le sélecteur
+`packages/didier_jeu`), jamais `rehearsal/chat_move` : un seul décideur du corps (lot
+S1 : la bouche transmet les ordres de David, son `stop` est toujours relayé). Depuis
+L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
+régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
+`rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
+du `stop` (si le répertoire est illisible, le sélecteur ne fait que relayer stop/go), et
+plus de cycle `didier_jeu` ↔ `didier_rehearsal`. Ce sont les DÉFAUTS du nœud, sans remap
+ni paramètre dans le launch : abonné à `jeu/chat_move`, paramètre `jeu` (lot S1) vrai —
+**les lubies du scénario ne partent pas** (`fault_skip`,
+`reason: "jeu"`), le sélecteur a les siennes. `scenario:=jeu-a1` :
 scénario VIDE (0 bug, 0 lubie), qu'il faut quand même **starter** (hors séance, le
 sélecteur ne prend aucune initiative et le régisseur refuse ses gestes, lot S1 R2). `rehearsal/objects` porte depuis A1 `x`, `y`
 de chaque objet (le sélecteur oriente le regard d'une lubie).
@@ -103,7 +108,7 @@ de son JSON de fin part de `chat_node` (dépôt vision, seulement si
 Contrat depuis le lot S1 (25/11, `docs/spec-S1-ordres-propositions.md`) :
 `{"cmd": "go"|"stop"|"pause", "origine": "david"|"didier"}` — `david` pour un mot
 d'arrêt et ce que David demande, `didier` pour le `marche: stop` interprété par le
-LLM (et, en `jeu:=true`, les reprises et lubies du sélecteur) ; les anciennes formes
+LLM (et les reprises et lubies du sélecteur) ; les anciennes formes
 (`json.dumps("go"|"stop")`, objet sans `origine`) sont lues `david`
 (`theatre_contrats.chat_move.lire_chat_move`). Le régisseur décide (`director.VoiceMove`, pur) et
 agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journalisé
@@ -311,18 +316,15 @@ conteneur robot, la répétition se lance dans `monde`) :
 ```bash
 # 1. la sim avec la rue (HEADLESS=true recommandé) :
 WORLD=rue FACE=true docker compose up -d
-# 2. la route (journal dans /tmp/rehearsal.log : V-R1 le lit) :
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_rehearsal rehearsal.launch.py > /tmp/rehearsal.log 2>&1'
+# 2. la route (journal dans /tmp/rehearsal.log) :
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py > /tmp/rehearsal.log 2>&1'
 # 3. partir :
 docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 topic pub -1 /didier/route theatre_interfaces/msg/StringTime "{msg: \"on\"}"'
 ```
 
-**Vérification d'intégration V-R1** (rejouable, dans `monde`, rehearsal lancé comme ci-dessus — sortie
-dans `/tmp/rehearsal.log`, sinon T2/T5 ne lisent rien —, route OFF) :
-```bash
-docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
-```
-(départ, POI enter/exit, la télécommande écrase, zéro franc à `route off`, arrivée au hangar — seuils gravés dans le script.)
+**V-R1 supprimé (T6, 05/12)** : ses deux vérifications absentes du plan de fumée sont dans l'épreuve
+`telecommande` — `cmd_vel` nul ≤ 700 ms après `route off` (TC23), la télécommande qui écrase la route ON
+(TC24) ; départ, POI et arrivée sont vérifiés par V-R3 (`validate-rehearsal-chantiers.sh`).
 
 **Tests** : depuis L5-4b (D5) la suite est chez le paquet, `packages/didier_rehearsal/test/` :
 `cd packages/didier_rehearsal && ../../.venv/bin/python -m pytest -q -o addopts=` (22 fichiers, 640 tests ; `test_route_follower.py`,

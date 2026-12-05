@@ -6,9 +6,9 @@
 # quand même être STARTÉE : le régisseur ignore hors séance toute marche
 # d'origine « didier » (lot S1 : journal voice_move reason hors_seance), et la
 # reprise de Didier après SON arrêt passe par un « go » d'origine « didier ».
-# (Avec jeu:=true, d'éventuelles lubies du scénario seraient de toute façon
-# sautées, fault_skip reason « jeu ».)
-# Lancement : rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true
+# (Le sélecteur tourne toujours : d'éventuelles lubies du scénario seraient de toute
+# façon sautées, fault_skip reason « jeu ».)
+# Lancement : ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 name: jeu-a1
 seed: 0
 # Une heure : couvre la vérification de 15 min (validate-jeu-a1.sh) et une

@@ -90,6 +90,7 @@ def test_les_neuf_launch_sont_inventories():
         "packages/didier_bringup/launch/robot_app.launch.py",
         "packages/didier_description/launch/display.launch.py",
         "packages/didier_drive/launch/drive.launch.py",
+        "packages/didier_jeu/launch/jeu.launch.py",          # L5-3 : régisseur + sélecteur, ensemble
         "packages/didier_rehearsal/launch/rehearsal.launch.py",
         "packages/didier_sim/launch/monde.launch.py",
         "packages/didier_vision/launch/vision.launch.py",
@@ -268,7 +269,7 @@ def _scripts_cli():
 
 def test_scripts_attendus_couverts():
     noms = {p.name for p in _scripts_cli()}
-    assert {"pub.sh", "validate-rehearsal-route.sh", "validate-rehearsal-faults.sh",
+    assert {"pub.sh", "validate-rehearsal-faults.sh",
             "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh", "validate-cmdvel-protocol.sh",
             "validate-namespace.sh", "collect-incident.sh", "calibre-distance.sh"} <= noms
 

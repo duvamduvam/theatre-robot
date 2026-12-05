@@ -117,7 +117,6 @@ services:
       - ./validate-machines.sh:/home/ros2_ws/validate-machines.sh:ro
       - ./validate-sono.sh:/home/ros2_ws/validate-sono.sh:ro
       - ./validate-telecommande.sh:/home/ros2_ws/validate-telecommande.sh:ro
-      - ./validate-rehearsal-route.sh:/home/ros2_ws/validate-rehearsal-route.sh:ro
       - ./validate-rehearsal-faults.sh:/home/ros2_ws/validate-rehearsal-faults.sh:ro
       - ./validate-rehearsal-chantiers.sh:/home/ros2_ws/validate-rehearsal-chantiers.sh:ro
       - ./validate-jeu-a1.sh:/home/ros2_ws/validate-jeu-a1.sh:ro

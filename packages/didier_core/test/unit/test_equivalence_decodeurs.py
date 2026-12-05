@@ -151,7 +151,7 @@ SITES = [
     ("../../packages/didier_rehearsal/didier_rehearsal/director_node.py", "_on_poi_event",
      "stringtime.loads(msg.msg)"),
     ("../../packages/didier_rehearsal/didier_rehearsal/director_node.py", "_on_chat_move",
-     "stringtime.decode_or_raw(raw, topics.REHEARSAL_CHAT_MOVE)"),
+     "stringtime.decode_or_raw(raw, topics.JEU_CHAT_MOVE)"),
     ("../../packages/didier_rehearsal/didier_rehearsal/fault_relay_node.py", "_on_cmd",
      "stringtime.loads(msg.msg)"),
     ("../../packages/didier_web/didier_web/web_bridge_node.py", "_on_message",

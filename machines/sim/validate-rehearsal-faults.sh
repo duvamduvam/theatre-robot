@@ -1,6 +1,6 @@
 #!/bin/bash
 # V-R2 — vérification REJOUABLE du régisseur de pannes (étude §11.5), DANS le
-# conteneur sim : monde `rue`, chaîne roues + rehearsal.launch.py (scénario
+# conteneur sim : monde `rue`, chaîne roues + jeu.launch.py (scénario
 # demo, autostart false) déjà lancés, route OFF. Sortie : table + code retour.
 #
 # T1 départ + start    : téléportation, route on, speed 1, « start » au régisseur
@@ -45,7 +45,7 @@ ok=0; ko=0
 # fault_error légitime du régisseur, mais ce serait le banc qui est faux, pas
 # le code — vécu le 2026-10-07 : sim lancée sans FACE=true -> « visage_fige » KO).
 for proc in face_sim route_driver fault_relay director twist_deadman; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ? chaîne roues ? rehearsal.launch.py ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ? chaîne roues ? jeu.launch.py ?)"; exit 2; }
 done
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_demo.jsonl 2>/dev/null | head -1; }
@@ -80,8 +80,10 @@ verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0
 verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "régisseur gelé -> relais passant -> Didier repart"
 
 echo "=== T3 reboot sous un STOP de David (t≈70 s) $(date +%T) ==="
-# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume).
-voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep -q "\"effect\": \"$1\""; }
+# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume) d'ORIGINE DAVID
+# (ligne du journal : json.dumps trié, `"origine": "david"` dans le payload). Sinon un stop de Didier
+# (le sélecteur en publie) passerait pour le STOP de David.
+voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep "\"effect\": \"$1\"" | grep -q '"origine": "david"'; }
 # Forme brute « stop » / « go » = origine david (theatre_contrats.chat_move.lire_chat_move). Un message `-1` peut
 # se perdre à la découverte : renvoyé jusqu'à ce que le journal l'ait vu (stop idempotent ;
 # go espacé de plus que l'anti-rebond de 2 s).

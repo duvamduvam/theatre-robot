@@ -23,7 +23,7 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 |---|---|---|
 | `jeu/console` | page scène → sélecteur | StringTime JSON `{"cmd": "va_la"\|"joue_avec"\|"ignore"\|"reviens"\|"plus_lent"\|"stop"\|"go", "cible"?, "presence": true}` ; la page envoie `{"presence": true}` à 2 Hz (battement) |
 | `jeu/intention` | sélecteur → page | **latché**, republié toutes les 0,5 s : `{"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms", "reste_ms", "verrou", "jauges", "proposition"?}` ; `"action": "rien"` au repos, jamais vide |
-| `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david`. Le régisseur y est remappé par `rehearsal.launch.py jeu:=true` |
+| `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david`. Le régisseur y est abonné par défaut, sans remap (L5-3) |
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
@@ -226,12 +226,14 @@ règle au journal »), et **gravés** dans `test/test_reglages.py`.
 ## Lancer (conteneur sim)
 
 ```bash
-ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true
+ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 ```
 
-Ce launch démarre **lui-même** `jeu_node` (respawn), sous la même condition que
-le remap de la bouche. Il ne faut jamais le lancer à part : un remap sans relais
-perdrait le `stop` de la bouche.
+`launch/jeu.launch.py` (lot L5-3, 05/12) inclut la répétition
+(`didier_rehearsal/launch/rehearsal.launch.py` : cheminement, relais, régisseur) et
+démarre `jeu_node` (respawn) : c'est le **seul** point d'entrée. Le régisseur écoute
+toujours `jeu/chat_move`, jamais la bouche ; lancer `rehearsal.launch.py` seul perdrait
+le `stop` de la bouche (`test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur`).
 
 Namespace (lot L1b) : `jeu_node` vit sous `/<ROBOT_NAME>/` (défaut `/didier/`),
 posé par le launch — ses topics sont `/didier/jeu/intention`, `/didier/jeu/console`…

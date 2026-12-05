@@ -1,7 +1,7 @@
 #!/bin/bash
 # V-R3 technique — vérification REJOUABLE de la séance « Chantiers » (étude
 # §13.8), DANS le conteneur sim : monde `chantiers`, chaîne roues +
-# rehearsal.launch.py route:=chantiers scenario:=chantiers (autostart false)
+# jeu.launch.py route:=chantiers scenario:=chantiers (autostart false)
 # déjà lancés, route OFF. Sans la tête (chat_node) : on vérifie que le
 # régisseur PUBLIE ce que chat_node consommera (chat_instruction,
 # rehearsal/chat_fault), pas la conversation elle-même. Sortie : table + code
@@ -62,14 +62,14 @@ hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\"";
 # PRÉCONDITIONS : le bon monde (la Titan grise existe), les processus que le
 # scénario met en pause (un absent = fault_error légitime mais banc faux).
 for proc in face_sim leds_sim_node servos_sim_node animations_node gaze_follower route_driver fault_relay director twist_deadman; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ANIMATIONS=true ? gaze_follower lancé ? chaîne roues ? rehearsal.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ANIMATIONS=true ? gaze_follower lancé ? chaîne roues ? jeu.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
 done
 timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
 # Le scénario chargé ne se lit PAS sur la ligne de commande (launch passe un
 # --params-file temporaire) : on le lit au nom du journal, qui porte le PID du
 # régisseur VIVANT (<horodatage>_<pid>_<scénario>.jsonl, cf. director_node).
 jpid=$(basename "$(J)" 2>/dev/null | cut -d_ -f3)
-[ -n "$jpid" ] && kill -0 "$jpid" 2>/dev/null || { echo "PRÉCONDITION : aucun régisseur vivant avec le scénario chantiers (rehearsal.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
+[ -n "$jpid" ] && kill -0 "$jpid" 2>/dev/null || { echo "PRÉCONDITION : aucun régisseur vivant avec le scénario chantiers (jeu.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
 
 # Captures : les topics que chat_node consommera (comptés à la fin, journal), et ceux qu'on lit
 # ponctuellement (dernière valeur). L'épreuve ne démarre qu'enregistreur PRÊT (sinon code 2).

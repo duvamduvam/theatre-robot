@@ -21,8 +21,8 @@ régisseur la raisonne (rendue à la fin, référence de la fermeture au fader).
 VoiceMove (lot I1) : les ordres de marche demandés par Didier (« go » /
 « stop »), décidés ici, exécutés par le node via route / route_speed ; lot S1
 (25/11) : chacun porte son ORIGINE, et hors séance seule la marche de David
-s'applique. Director(jeu=True) (lot S1) : les lubies du scénario ne partent
-pas quand le sélecteur de jeu tourne (« skip », raison « jeu »).
+s'applique. Director(jeu=True), le défaut depuis L5-3 (lot S1) : les lubies du
+scénario ne partent pas quand le sélecteur de jeu tourne (« skip », raison « jeu »).
 « Aller voir » (lot M1, spec-aller-voir.md) : objects_payload (vocabulaire
 latché pour chat_node), decide_goto (arbitrage : objet inconnu, route OFF par
 David, trop loin), goto_order (l'ordre à route_driver), GotoPolicy (la
@@ -72,8 +72,8 @@ SKIP_LUBIE_JEU = "jeu"
 
 
 class Director:
-    def __init__(self, scenario: Scenario, *, jeu: bool = False):
-        """`jeu` (lot S1, 25/11, spec-S1 §3) : le sélecteur de jeu tourne (jeu:=true) — il a
+    def __init__(self, scenario: Scenario, *, jeu: bool = True):
+        """`jeu` (lot S1, 25/11, spec-S1 §3) : le sélecteur de jeu tourne (vrai par défaut depuis L5-3) — il a
         SES lubies ; celles du scénario sont SAUTÉES à leur échéance (« skip », raison
         SKIP_LUBIE_JEU) : un seul mécanisme de lubies. Les autres pannes ne changent pas."""
         self.scenario = scenario
@@ -663,9 +663,9 @@ class VoiceMove:
         fermeture « voix » (+ `speed` publiée seule si non None) ; hold /
         resume -> route_speed `speed` ; relance -> relaunch_due()."""
         if cmd == CHAT_MOVE_PAUSE:
-            # « Regarde ça » (lot « texte raccord », 18/11) : sans sélecteur de jeu
-            # (jeu:=false), personne ne relancera la route — c'est un « stop »,
-            # sens sûr, jamais une reprise automatique.
+            # « Regarde ça » (lot « texte raccord », 18/11) : le sélecteur la traite lui-même ;
+            # si une pause arrive jusqu'ici, personne ne relancera la route — c'est un
+            # « stop », sens sûr, jamais une reprise automatique.
             cmd = "stop"
         if cmd not in VOICE_COMMANDS:
             return VoiceDecision("ignored", "invalide")

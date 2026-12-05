@@ -39,8 +39,9 @@ La table ci-dessus dit le rôle ; la carte complète et EXACTE est celle-ci, cal
 `tests/architecture/architecture.toml` par `test_la_figure_de_la_doc_suit_le_toml` (le test donne
 le bloc à recopier quand le TOML change). Flèche pleine : le code (Python sans extension compris,
 D35) importe le voisin, cite un de ses types par son nom ou lit un de ses fichiers ; pointillés : un
-launch démarre son nœud ou lit son share. En rouge : le seul cycle toléré, dette nommée à casser en
-L5 (D7). Les arêtes DETTE sont commentées dans le TOML. Les `package.xml` disent la même carte
+launch démarre son nœud ou lit son share. Un cycle toléré, dette nommée, serait en rouge : il n'y
+en a plus depuis L5-3 (05/12, `didier_jeu` ↔ `didier_rehearsal` cassé : le launch du sélecteur
+inclut la répétition, plus l'inverse). Les arêtes DETTE sont commentées dans le TOML. Les `package.xml` disent la même carte
 (`test_les_package_xml_disent_la_carte`), aux écarts nommés près (`[package_xml.absents]`).
 
 <!-- vue-archi:debut -->
@@ -86,11 +87,10 @@ graph LR
   didier_bringup -. lance .-> didier_drive
   didier_bringup -. lance .-> didier_web
   didier_drive -. lance .-> didier_corps_sur
-  didier_rehearsal -. lance .-> didier_jeu
+  didier_jeu -. lance .-> didier_rehearsal
   didier_sim -. lance .-> didier_description
   didier_vision -. lance .-> didier_perception
   classDef cycle stroke:#c00,stroke-width:3px
-  class didier_jeu,didier_rehearsal cycle
 ```
 
 Dépendances de test (en plus de celles du paquet) :

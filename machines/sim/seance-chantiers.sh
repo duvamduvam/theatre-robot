@@ -66,6 +66,6 @@ done
 echo -n "attente des nodes du robot "
 for _ in $(seq 1 60); do ros didier-sim-monde "ros2 node list 2>/dev/null" | grep -q "/didier/" && break; echo -n .; sleep 5; done; echo
 
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=chantiers jeu:=true > /tmp/rehearsal.log 2>&1'
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=chantiers > /tmp/rehearsal.log 2>&1'
 docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier > /tmp/gaze.log 2>&1'
 echo "Séance prête : http://localhost:8765/scene → Route ON, Séance → Démarrer (journal régie : docker exec didier-sim-monde tail -f /tmp/rehearsal.log)"

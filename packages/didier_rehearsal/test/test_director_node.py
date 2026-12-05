@@ -165,7 +165,10 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
     imposes = {"scenario_file": str(scenario), "route_file": str(route),
                "journal_dir": str(tmp_path / "journal"),
                # A0-4 : le VRAI fichier du corps sûr de la sim (garde d'« aller voir »).
-               "corps_sur_config": CONF_CORPS_SUR_SIM}
+               "corps_sur_config": CONF_CORPS_SUR_SIM,
+               # L5-3 : le nœud saute les lubies du scénario PAR DÉFAUT (jeu vrai). Ces tests
+               # gravent la LOGIQUE des lubies : jeu faux explicite, jeu=True pour le saut.
+               "jeu": False}
     imposes.update(params)
     monkeypatch.setattr(_NodeFactice, "imposes", imposes)
     noeud = regisseur.DirectorNode()
@@ -401,7 +404,7 @@ def _voix(noeud, cmd, t=None):
     """Ordre de marche publié par chat_node (contrat : json.dumps)."""
     if t is not None:
         noeud.horloge.t = t
-    _recevoir(noeud, "rehearsal/chat_move", json.dumps(cmd))
+    _recevoir(noeud, "jeu/chat_move", json.dumps(cmd))
 
 
 def _etat_route(noeud, etat, cause=None):
@@ -418,14 +421,14 @@ def _voice_moves(noeud):
 
 def test_voix_abonnements_qos(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    qos, _callback = n.abonnements["rehearsal/chat_move"]
+    qos, _callback = n.abonnements["jeu/chat_move"]
     assert qos == 10                               # pas de latch : un vieil ordre ne rejoue pas
     qos, _callback = n.abonnements["route_state_cause"]
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")   # latché DES DEUX côtés
 
 
 def test_s1_jeu_la_lubie_du_scenario_journalisee_fault_skip_raison_jeu(regisseur, monkeypatch, tmp_path):
-    """Lot S1 (spec §3) : paramètre `jeu` (rehearsal.launch.py jeu:=true) -> la lubie du
+    """Lot S1 (spec §3) : paramètre `jeu` (vrai par défaut depuis L5-3) -> la lubie du
     scénario ne part pas, le journal dit pourquoi ; rien n'est publié (ni consigne ni 0)."""
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], jeu=True)
     _cmd(n, "start")
@@ -575,10 +578,10 @@ def test_voix_invalide_et_illisible_journalises(regisseur, monkeypatch, tmp_path
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
     _recevoir(n, "route", "on")
     _cmd(n, "start")
-    _recevoir(n, "rehearsal/chat_move", "go")      # brut toléré
-    _recevoir(n, "rehearsal/chat_move", '"recule"')
-    _recevoir(n, "rehearsal/chat_move", "{pas du json")
-    _recevoir(n, "rehearsal/chat_move", '"GO"')    # lot S1 : casse normalisée (sens sûr pour un stop)
+    _recevoir(n, "jeu/chat_move", "go")      # brut toléré
+    _recevoir(n, "jeu/chat_move", '"recule"')
+    _recevoir(n, "jeu/chat_move", "{pas du json")
+    _recevoir(n, "jeu/chat_move", '"GO"')    # lot S1 : casse normalisée (sens sûr pour un stop)
     assert _voice_moves(n) == [{"cmd": "go", "origine": "david", "effect": "ignored", "reason": "deja_en_marche"},
                                {"cmd": "recule", "origine": "david", "effect": "ignored", "reason": "invalide"},
                                {"cmd": "{pas du json", "origine": "david", "effect": "ignored", "reason": "invalide"},

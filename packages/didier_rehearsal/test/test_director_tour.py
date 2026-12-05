@@ -89,7 +89,7 @@ def _tour(noeud, intent, t=None):
     if t is not None:
         noeud.horloge.t = t
     intent = dict(intent)
-    _recevoir(noeud, "rehearsal/chat_move", json.dumps(_intention(noeud, "tour_de", intent.pop("objet"), **intent)))
+    _recevoir(noeud, "jeu/chat_move", json.dumps(_intention(noeud, "tour_de", intent.pop("objet"), **intent)))
 
 
 def _tours_journal(noeud):
