@@ -23,10 +23,10 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
 - **Dépendants** : `didier_bringup` (le launch importe `robot_static`/`robot_config`).
   `didier_rehearsal` et `didier_jeu` n'importent plus rien du cœur depuis L5-2b : le journal
   JSONL est `theatre_contrats.journal` (gravé par leurs tests).
-- **Nœuds minces** (L5-5a) : `audio_node` et `system_node` n'héritent plus de `SubscriberNode` ; ils
-  abonnent le StringTime (`audio`, `system`, profondeur 10), appellent `update`/`process` de leur
-  action à `TICK_PERIOD_S`, et la forme du message d'action est dans le module pur
-  `nodes/message_action.py`. `SubscriberNode` ne sert plus que `relays_node`.
+- **Nœuds minces** (L5-5a, L5-5b) : `audio_node`, `system_node` et `relays_node` n'héritent plus de
+  `SubscriberNode` ; ils abonnent le StringTime (`audio`, `system`, `relay`, profondeur 10), appellent
+  `update`/`process` de leur action à `TICK_PERIOD_S`, et la forme du message d'action est dans le
+  module pur `nodes/message_action.py`. Plus aucun nœud n'hérite de `SubscriberNode`.
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue
