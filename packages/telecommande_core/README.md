@@ -83,7 +83,11 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
    séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
-   scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
+   scène ; toujours possible. **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
+   touché, il clignote tant qu'aucun `corps/etat` reçu après ne dit Didier verrouillé
+   (`corps_etat.CAUSES_ACCUSE_STOP`), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ;
+   accusé, il passe gris jusqu'à ce que Didier reparte. Jeu pas `ok` au toucher : jamais d'accusé. Un
+   verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit alors pas. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
    part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un

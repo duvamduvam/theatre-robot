@@ -1458,3 +1458,27 @@ relecture adverse.
     -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
     tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
     conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.
+76. **L'accusé du STOP se lit à la couleur du bouton** (décision de David du 05/12, ticket T56) : pas
+    de nouveau chemin, l'accusé se lit sur `corps/etat`, qui existe déjà. En jeu, David ne lit pas de
+    texte, il voit une couleur. **STOP au repos = rouge**, comme avant. **Touché et pas encore
+    accusé = le STOP clignote** (rouge), tant que l'accusé n'est pas arrivé, sans limite de temps ; le
+    délai ne crée pas de couleur, il sert seulement au texte du bandeau (« STOP non reçu · retente »
+    après 3 s sur la télécommande, 5 s sur la page scène). **Accusé reçu = le STOP passe en gris**, et
+    reste gris jusqu'à ce que Didier reparte (le verrou levé = retour au rouge). Pas d'orange ni de vert
+    (le vert pousserait à toucher GO). Accusé = un `corps/etat` reçu APRÈS le toucher qui dit Didier
+    verrouillé, quelle que soit la cause (`corps_etat.CAUSES_ACCUSE_STOP` : STOP console, mot d'arrêt,
+    route off, verrou du corps sûr ; la zone du corps sûr n'en est pas : elle le laisse repartir seul) ;
+    jeu pas `ok` au toucher = jamais d'accusé (le STOP est parti dans le vide). Un nouveau STOP relance
+    le cycle. Le bouton GO et ses règles ne changent pas ; ce que publient les STOP non plus.
+    **Écrit en L5 (branche `l5-t56`)** : `logique.vue()["stop_bouton"]` (`rouge`, `eteint` = la
+    demi-période sombre du clignotement, 500 ms, ou `gris`), dessiné par `ecran._pied` sur le bouton
+    STOP seulement ; le cycle s'ouvre si le pied montrait STOP au moment du STOP (écran, gant ou
+    « Éteindre ») ; pied déjà à GO, rien. Le pied garde sa règle (décision 65) : un verrou de David y
+    remplace STOP par GO dès l'accusé — **ce qu'on voit alors, c'est le pied « Stop » rouge plein avec
+    le bouton GO vert, le gris ne se voit pas** (aucun élément STOP ne reste à l'écran). Le gris ne se
+    voit que pour le verrou du corps sûr, où le pied garde STOP (« Go · en route », ticket T59) ; jeu
+    pas `ok` pendant le gris : rouge, le gris revient si `corps/etat` revient verrouillé. Un bandeau
+    plus récent passe 2,5 s devant « STOP non reçu · retente ». Page scène : `paire_jeu.verrouille`
+    dans `state.jeu_verrouille`, le cycle dans `scene_jeu.js` (classes `jeu-stop-attente`,
+    `jeu-stop-accuse`). Tests : `telecommande_core/test/test_accuse_stop.py`,
+    `didier_web/test/test_accuse_stop.py` (le vrai `scene_jeu.js` joué par node) ; 16 mutants rouges.
