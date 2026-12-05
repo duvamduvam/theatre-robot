@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from didier_web import panneau_audio as pa
+from didier_web import panneau_audio as pa, relais_audio
 from didier_web.web_protocol import AUDIO_BANC_ACTIONS, ProtocolError, parse_client_message
 
 # Une veille « tout va bien » : micro du casque M50 connecté, sortie sur le même casque.
@@ -347,8 +347,8 @@ def test_tester_le_son_writer_seul(pont, monkeypatch):
 
 def test_redetecter_puis_rouvre_le_micro_de_la_tete(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, domaine="43")
-    monkeypatch.setattr(pont, "AUDIO_BANC_SONDE_S", 0.01)
-    monkeypatch.setattr(pont, "AUDIO_BANC_PAUSE_MICRO_S", 0.01)
+    monkeypatch.setattr(relais_audio, "AUDIO_BANC_SONDE_S", 0.01)
+    monkeypatch.setattr(relais_audio, "AUDIO_BANC_PAUSE_MICRO_S", 0.01)
     noeud.abonnements["chat_state"].rappel(types_msg("listening"))
     veille = _FausseVeille()
     ws = _WsFactice()
@@ -388,7 +388,7 @@ def test_veille_injoignable_refuse_et_libere_la_redetection(pont, monkeypatch):
 
 def test_redetecter_ne_rallume_pas_une_parole_off(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, domaine="43")
-    monkeypatch.setattr(pont, "AUDIO_BANC_SONDE_S", 0.01)
+    monkeypatch.setattr(relais_audio, "AUDIO_BANC_SONDE_S", 0.01)
     noeud.abonnements["chat_state"].rappel(types_msg("off"))
     veille = _FausseVeille()
     ws = _WsFactice()
