@@ -10,7 +10,7 @@ from telecommande_core import contrat
 NOEUD = PKG / "telecommande_core" / "noeud.py"
 LAUNCH = PKG / "launch" / "telecommande.launch.py"
 GABARIT = MONO / "packages" / "theatre_gabarit" / "theatre_gabarit"
-SCENE_JS = MONO / "packages" / "didier_web" / "static" / "scene.js"
+SCENE_JS = MONO / "packages" / "didier_web" / "static" / "scene_jeu.js"   # envoyerJeu (L5-7c)
 
 
 def _src(p):

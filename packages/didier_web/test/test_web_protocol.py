@@ -857,6 +857,17 @@ def _lire(nom):
     return (STATIC / nom).read_text(encoding="utf-8")
 
 
+# La page scène, découpée en L5-7c (D11) : ses scripts dans l'ordre de chargement de scene.html.
+# Les tests « de page » lisent leur concaténation, comme le navigateur les enchaîne.
+SCENE_SCRIPTS = ["scene.js", "scene_audio.js", "scene_led.js", "scene_conversation.js", "scene_corps.js",
+                 "scene_vues.js", "scene_coulisses.js", "scene_jeu.js", "scene_editeur.js",
+                 "scene_appareils.js", "scene_demarrage.js"]
+
+
+def _lire_scene():
+    return "\n".join(_lire(nom) for nom in SCENE_SCRIPTS)
+
+
 def _ids_html(nom):
     return set(re.findall(r'\bid="([^"]+)"', _lire(nom)))
 
@@ -878,7 +889,7 @@ def _declarations_globales(nom):
 
 @pytest.mark.parametrize("page,scripts", [
     ("index.html", ("commun.js", "app.js")),
-    ("scene.html", ("commun.js", "scene.js")),
+    ("scene.html", ("commun.js", *SCENE_SCRIPTS)),
 ])
 def test_page_fournit_tous_les_ids_que_ses_scripts_utilisent(page, scripts):
     manquants = _ids_js(*scripts) - _ids_html(page)
@@ -887,13 +898,13 @@ def test_page_fournit_tous_les_ids_que_ses_scripts_utilisent(page, scripts):
 
 @pytest.mark.parametrize("page,scripts", [("index.html", ["app.js"]),
                                           # lumieres.js (lot I0) : dessin pur des bandes LED, avant scene.js.
-                                          ("scene.html", ["lumieres.js", "scene.js"])])
+                                          ("scene.html", ["lumieres.js", *SCENE_SCRIPTS])])
 def test_commun_charge_avant_le_script_de_la_page(page, scripts):
     sources = re.findall(r'<script src="/static/([\w.]+)"', _lire(page))
     assert sources == ["commun.js"] + scripts
 
 
-@pytest.mark.parametrize("script", ["app.js", "scene.js", "lumieres.js"])
+@pytest.mark.parametrize("script", ["app.js", *SCENE_SCRIPTS, "lumieres.js"])
 def test_script_de_page_ne_redeclare_rien_de_commun(script):
     doublons = _declarations_globales("commun.js") & _declarations_globales(script)
     assert doublons == set(), f"{script} redéclare des noms de commun.js : {sorted(doublons)}"
@@ -904,7 +915,7 @@ def test_lumieres_et_scene_ne_se_marchent_pas_dessus():
     lumieres.js ne déclare que des noms préfixés « lum » / « LUM_ »."""
     noms = _declarations_globales("lumieres.js")
     assert noms and all(n.startswith(("lum", "LUM_")) for n in noms), sorted(noms)
-    assert not noms & _declarations_globales("scene.js")
+    assert not noms & set().union(*map(_declarations_globales, SCENE_SCRIPTS))
 
 
 def test_scene_ne_lit_que_les_topics_d_etat_publics():
@@ -925,24 +936,24 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
     jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe."""
-    lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire("scene.js"))
+    lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
                            "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "jeu/intention",
                            "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
     # Et aucun autre accès direct aux topics du message state.
-    assert len(re.findall(r"msg\.topics", _lire("scene.js"))) == len(lus)
+    assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus)
 
 
 def test_scene_personas_graves():
-    bloc = re.search(r"const PERSONAS = \[(.*?)\n\];", _lire("scene.js"), re.S).group(1)
+    bloc = re.search(r"const PERSONAS = \[(.*?)\n\];", _lire_scene(), re.S).group(1)
     assert re.findall(r'\["(\w+)",', bloc) == ["bougon", "naif", "vantard", "mauvaisefoi"]
 
 
 def test_scene_publie_seulement_des_topics_de_la_whitelist_effective():
     topics = set(re.findall(r'data-topic="([^"]+)"', _lire("scene.html")))
-    topics |= set(re.findall(r'envoyerSaisie\("([^"]+)"', _lire("scene.js")))
-    topics |= set(re.findall(r'creerBoutonCatalogue\("([^"]+)"', _lire("scene.js")))
+    topics |= set(re.findall(r'envoyerSaisie\("([^"]+)"', _lire_scene()))
+    topics |= set(re.findall(r'creerBoutonCatalogue\("([^"]+)"', _lire_scene()))
     # jeu/console (02/11, lot A1) : panneau « Jeu » (ordres macro du sélecteur de jeu).
     # animation, face, robot_lights (L1d-3) : bouton « Rejouer » de l'éditeur.
     assert topics == {"chat", "persona", "chat_text", "chat_instruction",
@@ -1296,7 +1307,8 @@ def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
             page = await client.get("/scene")
             assert page.status == 200
             assert "<title>Didier -- scène</title>" in await page.text()
-            assert (await client.get("/static/scene.js")).status == 200
+            for script in SCENE_SCRIPTS:
+                assert (await client.get("/static/" + script)).status == 200, script
             assert (await client.get("/static/commun.js")).status == 200
 
             ws = await client.ws_connect("/ws")
@@ -1472,7 +1484,7 @@ def test_ticket_contenu_origine_telecommande():
 
 
 def test_scene_a_le_formulaire_ticket_hors_garde_d_ecriture():
-    html, js = _lire("scene.html"), _lire("scene.js")
+    html, js = _lire("scene.html"), _lire_scene()
     assert 'id="form-ticket"' in html and 'maxlength="2000"' in html
     bloc = js[js.index('$("form-ticket")'):js.index("liaison.surReponse")]
     assert 'type: "ticket"' in bloc and "isWriter" not in bloc
@@ -1788,7 +1800,7 @@ def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
 
 
 def test_scene_editeur_suit_le_hello_et_l_ecriture():
-    js, commun = _lire("scene.js"), _lire("commun.js")
+    js, commun = _lire_scene(), _lire("commun.js")
     assert "state.dataEdit = !!msg.data_edit;" in commun
     assert "state.validationSim = !!msg.validation_sim;" in commun
     assert "const montrer = Boolean(state.dataEdit);" in js and "panneau.hidden = !montrer;" in js
@@ -1802,7 +1814,7 @@ def test_scene_editeur_suit_le_hello_et_l_ecriture():
 
 
 def test_scene_editeur_n_ecrit_que_par_data_edit_et_valider_roues():
-    js = _lire("scene.js")
+    js = _lire_scene()
     assert 'envoyer({ type: "data_edit", demande: demande });' in js
     assert 'envoyer({ type: "valider_roues", id: id, name: name });' in js
     assert not re.search(r'envoyer(Cmd|Saisie)\("(data_edit|validation_sim_demande)"', js)
@@ -1820,7 +1832,7 @@ def test_scene_corps_sur_bouton_rearmer_regles_gravees():
     groupe = html[html.index('<div id="scene-corps-sur"'):html.index('<p id="corps-sur-detail"')]
     assert "scene-repetition" not in groupe
     assert '<button id="corps-sur-rearmer" type="button" disabled' in groupe
-    js = _lire("scene.js")
+    js = _lire_scene()
     assert '$("corps-sur-rearmer").disabled = !(state.isWriter && verrou && corpsSur.demande === null);' in js
     assert 'const verrou = corpsSur.etat !== null && corpsSur.etat.etat === "VERROU";' in js
     assert 'envoyer({ type: "corps_sur_rearmer" });' in js
@@ -1834,7 +1846,7 @@ def _raisons_rearmer(appels):
     """Résultats de raisonRearmerInactif(...) pour chaque appel, calculés par le VRAI scene.js
     (la fonction seule, extraite du fichier : le reste de la page exige un DOM)."""
     import subprocess
-    js = _lire("scene.js")
+    js = _lire_scene()
     m = re.search(r"^function raisonRearmerInactif\(.*?^}\n", js, re.S | re.M)
     assert m is not None, "raisonRearmerInactif introuvable dans scene.js"
     script = m.group(0) + "\nconsole.log(JSON.stringify(" + json.dumps(appels) \
@@ -1874,7 +1886,7 @@ def test_scene_rearmer_raison_affichee_sans_toucher_a_la_regle():
     groupe = html[html.index('<div id="scene-corps-sur"'):html.index('<p id="corps-sur-detail"')]
     # Au chargement on n'a pas la main : la raison est déjà écrite, avant tout JS.
     assert '<p id="corps-sur-raison" class="scene-note scene-raison">prends la main d\'abord pour réarmer</p>' in groupe
-    js = _lire("scene.js")
+    js = _lire_scene()
     assert '$("corps-sur-raison").textContent = raison;' in js
     assert '$("corps-sur-rearmer").title = raison ? "inactif : " + raison : TITRE_REARMER;' in js
     # La raison est recalculée à chaque changement d'écriture (surLiaison) et d'état du corps.
@@ -1909,7 +1921,7 @@ def test_scene_tuile_appareils_ids_graves_hors_repetition():
     assert html.index('<div id="scene-corps-sur"') < debut
     groupe = html[debut:html.index('<div id="appareils-lignes"')]
     assert "scene-repetition" not in groupe and "<h2>Appareils</h2>" in groupe
-    js = _lire("scene.js")
+    js = _lire_scene()
     assert "afficherAppareils(msg.appareils);" in js
     # Les boutons de la tuile sont inertes sans la main (même liste que les autres).
     assert "#audio-tester, #audio-redetecter, .appareil-bouton" in js
@@ -1918,7 +1930,7 @@ def test_scene_tuile_appareils_ids_graves_hors_repetition():
 def test_scene_appareils_n_ecrit_que_vers_le_topic_d_ordre_de_l_organe():
     """Aucun nom de topic d'appareil écrit dans la page : elle publie vers `organe.topic_ordre`
     (jugé par le pont depuis le registre), et seulement ces trois ordres."""
-    js = _lire("scene.js")
+    js = _lire_scene()
     bloc = js[js.index("// --- Appareils (lot L3a"):]
     assert re.findall(r"envoyerSaisie\(([^,]+),", bloc) == ["organe.topic_ordre"] * 3
     assert "sono" not in bloc
@@ -1927,7 +1939,7 @@ def test_scene_appareils_n_ecrit_que_vers_le_topic_d_ordre_de_l_organe():
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene.js non joué")
 def test_scene_texte_audio_avance_calculee_par_la_page():
     import subprocess
-    js = _lire("scene.js")
+    js = _lire_scene()
     fonctions = "".join(re.search(r"^function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0)
                         for nom in ("secondes", "texteAudio"))
     appels = [
@@ -1982,7 +1994,7 @@ console.log(JSON.stringify(traces));"""
 def test_page_scene_gros_stop_envoie_un_seul_scene_stop():
     """Le gros STOP du panneau « Jeu » envoie UN message `scene_stop` (la liste est côté
     serveur), jamais `jeu/console` composé par la page ; les autres boutons du jeu, si."""
-    script = _fonctions_js(_lire("scene.js"), "envoyerJeu") + """
+    script = _fonctions_js(_lire_scene(), "envoyerJeu") + """
 const traces = [];
 const state = { isWriter: true, attenteAck: {} };
 const jeu = { intention: null };

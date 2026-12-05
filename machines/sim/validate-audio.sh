@@ -158,7 +158,7 @@ async def main():
 
         async with s.get(WEB + "/scene") as r:
             page = await r.text()
-        async with s.get(WEB + "/static/scene.js") as r:
+        async with s.get(WEB + "/static/scene_audio.js") as r:
             js = await r.text()
         ids = ["scene-audio", "audio-bandeau", "audio-verdict", "audio-vumetre-barre", "audio-temoin-entend",
                "audio-temoin-parle", "audio-tester", "audio-redetecter"]
