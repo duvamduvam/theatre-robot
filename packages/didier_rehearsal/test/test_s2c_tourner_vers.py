@@ -204,7 +204,7 @@ def _tourner_vers(noeud, objet, cap_deg=0.0, x=0.0, y=0.0):
     if r.objet is not None:
         intent["id"] = r.objet.id
     _odom(noeud, x, y, cap_deg=cap_deg)
-    _recevoir(noeud, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(noeud, "jeu/chat_move", json.dumps(intent))
     return intent
 
 
@@ -475,7 +475,7 @@ def test_node_tourner_vers_objet_inconnu_rien_ne_part(regisseur, monkeypatch, tm
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
     _etat_route(n, "on")
     _odom(n, 0.0, 0.0)
-    _recevoir(n, "rehearsal/chat_move",
+    _recevoir(n, "jeu/chat_move",
               json.dumps({"cmd": "tourner_vers", "objet": "zzz", "id": "carte/zzz"}))
     assert [p["effect"] for t, p in _journal(n) if t == "tourner_vers"] == ["unknown"]
     assert _ordres(n) == []

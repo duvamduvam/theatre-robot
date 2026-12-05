@@ -195,7 +195,9 @@ class Sim:
                         "jeu.launch.py route:=chantiers scenario:={}".format(regie)])
         self.sy.sortie(["docker", "exec", "-d", dans("robot"), "bash", "-c",
                         ROS + "ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier"])
-        if not (self.attendre("lib/didier_rehearsal/director", True, 60) and self.attendre("gaze_follower", True, 60)):
+        # jeu_node aussi (L5-3) : sans lui, le régisseur n'entend plus le « stop » de la bouche.
+        if not (self.attendre("lib/didier_rehearsal/director", True, 60) and self.attendre("lib/didier_jeu/jeu_node", True, 60)
+                and self.attendre("gaze_follower", True, 60)):
             return False
         self.f.pause(20)   # les nœuds s'apparient avant que le script ne les sonde
         return True

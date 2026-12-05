@@ -24,8 +24,8 @@ UN SEUL DÉCIDEUR DU CORPS (lot A1, spec docs/spec-A1-selecteur-de-jeu.md §1 ; 
 de mode sans sélecteur, l'argument `jeu` est supprimé). Le régisseur écoute TOUJOURS
 `jeu/chat_move` (le sélecteur didier_jeu), jamais `rehearsal/chat_move` (la bouche, que le
 sélecteur lit par l'ORIGINE de chaque demande : ordres de David exécutés, « stop » toujours
-relayé — lot S1, 25/11). Son paramètre `jeu` (lot S1) est donc toujours vrai : les lubies du
-scénario ne partent pas, le sélecteur a les siennes.
+relayé — lot S1, 25/11). C'est le DÉFAUT du nœud, sans remap, comme son paramètre `jeu`
+(lot S1) vrai : les lubies du scénario ne partent pas, le sélecteur a les siennes.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction
@@ -102,14 +102,9 @@ def generate_launch_description():
                     # A0-4 (22/11) : le corps sûr de la SIM (le régisseur ne vit qu'en domaine 43), le
                     # même fichier que lit le nœud corps_sur du conteneur robot ; monde monte machines/.
                     "corps_sur_config": "/home/ros2_ws/machines/sim/robot/corps_sur.yaml",
-                    # Lot S1 (25/11) : le sélecteur tourne -> les lubies du scénario sont sautées
-                    # (raison « jeu »). Toujours vrai depuis L5-3 : il tourne toujours.
-                    "jeu": True,
                 }],
-                # Le sélecteur, jamais la bouche (L5-3). Littéraux = theatre_contrats.topics.
-                # REHEARSAL_CHAT_MOVE et JEU_CHAT_MOVE (le launch n'importe pas le package ;
-                # égalité gravée par test_rehearsal_contract.py).
-                remappings=[("rehearsal/chat_move", "jeu/chat_move")],
+                # Ni remap ni `jeu` (L5-3) : le nœud écoute jeu/chat_move (le sélecteur) et saute
+                # les lubies du scénario PAR DÉFAUT — un `ros2 run` seul fait de même.
             ),
         ]),
     ])

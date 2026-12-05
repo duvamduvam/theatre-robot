@@ -63,7 +63,7 @@ def _intention(noeud, cmd, objet, **extra):
 def _aller_voir(noeud, objet, t=None):
     if t is not None:
         noeud.horloge.t = t
-    _recevoir(noeud, "rehearsal/chat_move", json.dumps(_intention(noeud, "aller_voir", objet)))
+    _recevoir(noeud, "jeu/chat_move", json.dumps(_intention(noeud, "aller_voir", objet)))
 
 
 def _aller_voirs(noeud):
@@ -112,14 +112,14 @@ def test_tableau_perime_refus_unknown_rien_ne_part(regisseur, monkeypatch, tmp_p
     intent = _intention(n, "aller_voir", "banc")          # tableau reçu à 1000,0
     n.horloge.t = 1003.5
     _odom(n, 1.0, 0.0)
-    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(n, "jeu/chat_move", json.dumps(intent))
     assert [p["effect"] for p in _aller_voirs(n)] == ["unknown"] and _ordres(n) == []
     # Encore frais à 3,0 s pile : accepté.
     n.horloge.t = 2000.0
     intent = _intention(n, "aller_voir", "banc")
     n.horloge.t = 2003.0
     _odom(n, 1.0, 0.0)
-    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(n, "jeu/chat_move", json.dumps(intent))
     assert [p["effect"] for p in _aller_voirs(n)] == ["unknown", "accepted"] and _ordres(n) == [ORDRE_BANC]
 
 
@@ -288,8 +288,8 @@ def test_fader_apres_arrivee_relance_la_route(regisseur, monkeypatch, tmp_path):
 
 def test_aller_voir_illisible_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "aller_voir"}))
-    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "danser"}))
+    _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "aller_voir"}))
+    _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "danser"}))
     assert _aller_voirs(n) == [{"effect": "unknown"}]
     assert [p for t, p in _journal(n) if t == "voice_move"] == [
         {"cmd": {"cmd": "danser"}, "origine": "david", "effect": "ignored", "reason": "invalide"}]

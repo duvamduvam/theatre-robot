@@ -346,7 +346,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
-        ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 300),
+        ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 400),   # T6 : TC23-TC24
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]
 
@@ -657,6 +657,9 @@ def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
     assert [re.search(r"scenario:=\S+$", x).group(0) for x in regies] == [
         "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1", "scenario:=jeu-a1",
         "scenario:=jeu-a1", "scenario:=jeu-a1"]
+    # Et la régie n'est prête qu'avec jeu_node vivant (relecture L5-3) : sondé après chaque lancement.
+    sondes = [c[-1] for c in sy.cmds if c[-3:-1] == ["pgrep", "-f"]]
+    assert sondes.count("lib/didier_jeu/jeu_node") == len(regies) == 6
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -1399,7 +1402,9 @@ def test_choix_par_chemins_du_plan_actuel_grave():
     neutres, tout = plans.selection()
     cas = [
         (["docs/chantiers.md", "README.md"], []),                                # neutres : aucune épreuve
-        (["packages/didier_jeu/lubie.py", "docs/a.md"], ["a1", "objets"]),
+        # L5-3 : jeu_node tourne dans toute régie -> pannes, chantiers, telecommande, conversation aussi.
+        (["packages/didier_jeu/lubie.py", "docs/a.md"],
+         ["pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]),
         (["machines/sim/validate-objets.sh"], ["objets"]),                       # le script, pas « machines/ »
         (["packages/didier_web/app.py"], ["edition", "sono", "audio", "telecommande"]),   # L4c
         (["machines/sim/fumee/plan.py"], None),                                  # le banc : tout le plan
@@ -1418,7 +1423,7 @@ def test_choix_par_chemins_notes_gravees():
     assert plans.par_chemins(PLAN, ["machines/sim/fumee/plan.py"], neutres, tout)[1] == \
         "banc touché (machines/sim/fumee/plan.py) : tout le plan"
     assert plans.par_chemins(PLAN, ["packages/didier_jeu/a.py"], neutres, tout)[1] == \
-        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : a1, objets"
+        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : pannes, chantiers, a1, telecommande, objets, conversation"
 
 
 def test_selection_sans_table_ni_neutres_ni_tout_et_table_invalide_refusee(tmp_path):

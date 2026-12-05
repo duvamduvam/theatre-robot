@@ -307,12 +307,28 @@ def _appels(src, nom):
 
 def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
     """Lot L5-3 (un seul chemin de décision, décision du 02/11 « le sélecteur seul décideur du
-    corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, remappé de
-    rehearsal/chat_move (la bouche) vers jeu/chat_move (le sélecteur), paramètre `jeu` vrai
-    (lubies du scénario sautées). Littéraux du launch = les contrats. Et ce launch ne démarre plus
-    jeu_node : c'est le launch du sélecteur qui l'inclut (cycle de lancement supprimé)."""
+    corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, qui écoute jeu/chat_move
+    (le sélecteur) et jamais rehearsal/chat_move (la bouche), paramètre `jeu` vrai (lubies du
+    scénario sautées) — PAR DÉFAUT dans le nœud, sans remap ni paramètre dans le launch : un
+    `ros2 run` seul se comporte pareil. Et ce launch ne démarre plus jeu_node : c'est le launch
+    du sélecteur qui l'inclut (cycle de lancement supprimé)."""
     import ast
+    import inspect
+    from didier_rehearsal.director import Director
     from theatre_contrats.topics import JEU_CHAT_MOVE
+    arbre = ast.parse((PKG / "didier_rehearsal" / "director_node.py").read_text(encoding="utf-8"))
+    appels = [c for c in ast.walk(arbre) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)]
+    # L'ordre de marche arrive par jeu/chat_move ; aucun abonnement à la bouche.
+    [ecoute] = [c.args[1].attr for c in appels if c.func.attr == "create_subscription"
+                and getattr(c.args[2], "attr", "") == "_on_chat_move"]
+    assert ecoute == "JEU_CHAT_MOVE"
+    assert "REHEARSAL_CHAT_MOVE" not in [getattr(c.args[1], "attr", "") for c in appels
+                                         if c.func.attr == "create_subscription"]
+    [jeu] = [ast.literal_eval(c.args[1]) for c in appels if c.func.attr == "declare_parameter"
+             and ast.literal_eval(c.args[0]) == "jeu"]
+    assert jeu is True
+    assert inspect.signature(Director).parameters["jeu"].default is True
+    assert JEU_CHAT_MOVE == "jeu/chat_move"
     src = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
     declares = {c.args[0].value for c in _appels(src, "DeclareLaunchArgument")}
     assert "jeu" not in declares
@@ -322,10 +338,9 @@ def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
     assert set(noeuds) == {"route_driver", "fault_relay", "director"}
     assert all(ast.literal_eval(kw["package"]) == "didier_rehearsal" for kw in noeuds.values())
     director = noeuds["director"]
-    assert ast.literal_eval(director["remappings"]) == [(topics.REHEARSAL_CHAT_MOVE, JEU_CHAT_MOVE)]
-    params = {ast.literal_eval(k): v for k, v in zip(director["parameters"].elts[0].keys,
-                                                      director["parameters"].elts[0].values)}
-    assert ast.literal_eval(params["jeu"]) is True
+    assert "remappings" not in director
+    params = {ast.literal_eval(k) for k in director["parameters"].elts[0].keys}
+    assert "jeu" not in params
 
 
 def test_launch_du_jeu_inclut_la_repetition_et_demarre_le_selecteur():
@@ -343,17 +358,64 @@ def test_launch_du_jeu_inclut_la_repetition_et_demarre_le_selecteur():
     kw = {k.arg: ast.literal_eval(k.value) for k in noeud.keywords}
     assert (kw["package"], kw["executable"]) == ("didier_jeu", "jeu_node")
     assert kw["respawn"] is True and kw["respawn_delay"] == 2.0
-    assert "condition" not in kw
+    # Aucune condition nulle part (inclusion, groupe, jeu_node) : les deux partent ensemble, toujours.
+    assert [k.arg for c in ast.walk(ast.parse(src)) if isinstance(c, ast.Call)
+            for k in c.keywords if k.arg == "condition"] == []
+    assert "IfCondition" not in src and "UnlessCondition" not in src
+
+
+# Balayage anti-contournement : tout le dépôt hors legacy/ (archives) et docs/ (récits datés), à la
+# racine seulement ; partout, ni dépôt git, ni venv, ni cache, ni sortie de colcon.
+_RACINE_IGNOREE = {"legacy", "docs", ".git"}
+_DOSSIERS_IGNORES = {".venv", "__pycache__", "node_modules", "build", "install", "log"}
+_SUFFIXES_TEXTE = {".sh", ".py", ".yml", ".yaml", ".toml", ".md", ".html", ".js", ".json", ".txt", ".cfg", ".xml", ""}
+
+
+def _fichiers_du_depot():
+    import os
+    racine = PACKAGES.parent
+    for dossier, sous, noms in os.walk(racine):
+        ignores = _DOSSIERS_IGNORES | (_RACINE_IGNOREE if pathlib.Path(dossier) == racine else set())
+        sous[:] = [d for d in sous if d not in ignores]
+        for nom in noms:
+            f = pathlib.Path(dossier, nom)
+            if f.suffix in _SUFFIXES_TEXTE and f.stat().st_size < 2_000_000:
+                yield f
 
 
 def test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur():
-    """L5-3 : dans machines/ (fumée, séance, scripts de vérification, compose) et les launch des
-    paquets, le régisseur part TOUJOURS par `ros2 launch didier_jeu jeu.launch.py`, jamais par
-    rehearsal.launch.py seul (il y écouterait jeu/chat_move sans personne pour le publier)."""
+    """L5-3 : partout hors legacy/ et docs/ (machines, packages, deploy, atelier, .github, README,
+    tests), le régisseur part TOUJOURS par `ros2 launch didier_jeu jeu.launch.py` : ni
+    rehearsal.launch.py seul, ni `ros2 run didier_rehearsal director`, ni un autre launch qui
+    déclare son propre Node du régisseur (il écouterait jeu/chat_move sans personne pour le
+    publier, et le « stop » de la bouche n'arriverait à personne)."""
+    import ast
     import re
-    seul = re.compile(r"ros2 launch didier_rehearsal\b|\bjeu:=")
-    fichiers = [f for f in (PACKAGES.parent / "machines").rglob("*") if f.is_file() and f.suffix in
-                (".sh", ".py", ".yml", ".yaml", ".toml", "")]
-    fichiers += list(PACKAGES.glob("*/launch/*.launch.py")) + list(PACKAGES.glob("*/config/**/*.yaml"))
-    fautifs = [str(f) for f in fichiers if seul.search(f.read_text(encoding="utf-8", errors="replace"))]
+    seul = re.compile(r"ros2 launch didier_rehearsal\b|ros2 run didier_rehearsal director\b|\bjeu:=")
+    autorise = PKG / "launch" / "rehearsal.launch.py"
+    ici = pathlib.Path(__file__).resolve()
+    fautifs = []
+    for f in _fichiers_du_depot():
+        if f.resolve() == ici:
+            continue
+        src = f.read_text(encoding="utf-8", errors="replace")
+        if seul.search(src):
+            fautifs.append(str(f))
+        if f.suffix == ".py" and f.resolve() != autorise.resolve() and '"director"' in src:
+            for c in _appels_node(src):
+                kw = {k.arg: k.value for k in c.keywords if isinstance(k.value, ast.Constant)}
+                if (getattr(kw.get("package"), "value", None), getattr(kw.get("executable"), "value", None)) \
+                        == ("didier_rehearsal", "director"):
+                    fautifs.append(f"{f} (Node du régisseur)")
     assert fautifs == []
+
+
+def _appels_node(src):
+    """Appels `Node(...)` ou `<module>.Node(...)` d'un source Python (illisible = aucun)."""
+    import ast
+    try:
+        arbre = ast.parse(src)
+    except SyntaxError:
+        return []
+    return [c for c in ast.walk(arbre) if isinstance(c, ast.Call)
+            and (getattr(c.func, "id", None) == "Node" or getattr(c.func, "attr", None) == "Node")]

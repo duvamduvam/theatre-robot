@@ -18,7 +18,7 @@ réglable, journalisé, lisible — pas encore avec la vraie perception (script�
 >
 > **Lot L5-3 (05/12)** : le mode sans sélecteur (`jeu:=false`) est supprimé, avec l'argument
 > `jeu` : le régisseur écoute toujours `jeu/chat_move`, ses lubies de scénario sont toujours
-> sautées. Le sélecteur ne part plus du launch du régisseur : `didier_jeu/launch/jeu.launch.py`
+> sautées — ce sont les défauts du nœud, le remap du §1 n'existe plus. Le sélecteur ne part plus du launch du régisseur : `didier_jeu/launch/jeu.launch.py`
 > inclut `rehearsal.launch.py` et démarre `jeu_node` (respawn), seul point d'entrée ; le cycle
 > de lancement `didier_jeu` ↔ `didier_rehearsal` est cassé. Partout où ce texte dit
 > « `jeu:=true` », lire « toujours ».

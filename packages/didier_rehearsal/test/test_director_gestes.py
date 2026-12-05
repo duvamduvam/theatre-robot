@@ -86,7 +86,7 @@ def test_refus_communs_dans_l_ordre():
 def _geste(noeud, intent, t=None):
     if t is not None:
         noeud.horloge.t = t
-    _recevoir(noeud, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(noeud, "jeu/chat_move", json.dumps(intent))
 
 
 def _ordres(noeud):

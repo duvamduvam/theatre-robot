@@ -92,8 +92,9 @@ L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et l
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
 du `stop` (si le répertoire est illisible, le sélecteur ne fait que relayer stop/go), et
-plus de cycle `didier_jeu` ↔ `didier_rehearsal`. Le launch passe `jeu` vrai au régisseur
-(paramètre `jeu`, lot S1) : **les lubies du scénario ne partent pas** (`fault_skip`,
+plus de cycle `didier_jeu` ↔ `didier_rehearsal`. Ce sont les DÉFAUTS du nœud, sans remap
+ni paramètre dans le launch : abonné à `jeu/chat_move`, paramètre `jeu` (lot S1) vrai —
+**les lubies du scénario ne partent pas** (`fault_skip`,
 `reason: "jeu"`), le sélecteur a les siennes. `scenario:=jeu-a1` :
 scénario VIDE (0 bug, 0 lubie), qu'il faut quand même **starter** (hors séance, le
 sélecteur ne prend aucune initiative et le régisseur refuse ses gestes, lot S1 R2). `rehearsal/objects` porte depuis A1 `x`, `y`

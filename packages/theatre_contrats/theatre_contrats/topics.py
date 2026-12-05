@@ -56,7 +56,7 @@ JEU_CONSOLE = 'jeu/console'
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
 JEU_INTENTION = 'jeu/intention'
 # StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move
-# (le régisseur y est toujours remappé par rehearsal.launch.py, lot L5-3).
+# (le régisseur y est abonné par défaut, sans remap, lot L5-3).
 JEU_CHAT_MOVE = 'jeu/chat_move'
 # StringTime volatile : une ligne du journal JSONL du sélecteur par message
 # (format boîte noire, theatre_contrats.journal), pour la page scène.

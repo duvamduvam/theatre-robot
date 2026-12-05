@@ -428,7 +428,7 @@ GESTES_ACCEPTES = {
 def _geste(n, cmd, t):
     n.horloge.t = t
     intent = GESTES_ACCEPTES[cmd][0](n)
-    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(n, "jeu/chat_move", json.dumps(intent))
     return intent
 
 
@@ -470,7 +470,7 @@ def _geste_ou_aller_voir(n, cmd, t):
         return _geste(n, cmd, t)
     n.horloge.t = t
     intent = _intention(n, "aller_voir", "banc")
-    _recevoir(n, "rehearsal/chat_move", json.dumps(intent))
+    _recevoir(n, "jeu/chat_move", json.dumps(intent))
     return intent
 
 
@@ -510,13 +510,13 @@ def test_corps_indisponible_sans_relance_armee_et_go_apres_renaissance(regisseur
     _seance_route_on(n)
     _tick_a(n, 1005.0)
     _odom(n, 1.0, 0.0, t=1006.0)
-    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
+    _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
     assert [p for t, p in _journal(n) if t == "avancer"] == [{"effect": "corps_indisponible", "origine": "didier"}]
     assert _ordres(n) == []
     n.horloge.t = 1010.0
     _etat_route(n, "off", cause="boot")
     _odom(n, 1.0, 0.0, t=1010.2)
-    _recevoir(n, "rehearsal/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
+    _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
     assert _ordres(n) == [{"forward_m": 1.5}]
 
 

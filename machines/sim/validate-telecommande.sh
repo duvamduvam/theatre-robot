@@ -60,6 +60,7 @@
 #   TC24 la télécommande écrase la route (T6, ex-V-R1 T3) : route ON, Didier roule ; armé manche au
 #        centre (Twist nuls à 20 Hz, priorité 100 du mux) : sur 2 s, cmd_vel tout nul alors que
 #        cmd_vel_follow pousse encore (non nul) et route_state reste « on » ; « Lâcher », route OFF
+#        (TC23 et TC24 : route OFF et télécommande relâchée TOUJOURS, finally, comme le gel de TC19)
 #   (TC23-TC24 se jouent AVANT TC22, qui reste la dernière : la télécommande est arrêtée ensuite.)
 #   TC22 arrêt du service (EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
 #        arrière, SIGINT au `ros2 launch` de la télécommande (son `stop_signal`, qui le relaie au nœud) :
@@ -577,11 +578,16 @@ apres_rebond()
 if pose:
     toucher(PIED)
 leve = pose and attendre(lambda: dernier("corps/etat").get("cause") != corps_etat.DAVID_STOP_CONSOLE, 4.0)
-_t, lu_on = route_vers("on")
-roulait = attendre(roule, 10.0)
-t_envoi, t_off = route_vers("off")
+lu_on, roulait, t_envoi, t_off = None, False, None, None
+try:
+    _t, lu_on = route_vers("on")
+    roulait = attendre(roule, 10.0)
+    t_envoi, t_off = route_vers("off")
+finally:
+    if t_off is None:
+        route_vers("off")              # TOUJOURS remise à off (boucle fermée bornée), même si l'épreuve casse
 time.sleep(2.0)
-d_zero = premier_zero("cmd_vel", t_envoi)
+d_zero = premier_zero("cmd_vel", t_envoi) if t_envoi is not None else None
 suite = [(v, w) for t, v, w in twists_depuis("cmd_vel", d_zero)] if d_zero is not None else []
 bon = (leve and lu_on is not None and roulait and t_off is not None and d_zero is not None
        and d_zero - t_off <= 0.7 and all(v == 0.0 and w == 0.0 for v, w in suite))
@@ -591,21 +597,28 @@ verdict(bon, "TC23 route off : verrou levé %s, route on lue %s, Didier roulait 
            len(suite), [x for x in suite if x != (0.0, 0.0)][:3]))
 
 # TC24 — la télécommande (priorité 100) écrase la route ON (T6 : versé de validate-rehearsal-route.sh)
-_t, lu_on = route_vers("on")
-roulait = attendre(roule, 10.0)
-t_armer = time.monotonic()
-bon_arme = armer()                     # manche au centre : Twist nuls à 20 Hz sur cmd_vel_remote
-d_zero = premier_zero("cmd_vel", t_armer)
-time.sleep(0.5)                        # le mux bascule au premier Twist de la télécommande
-t0 = time.monotonic()
-time.sleep(2.0)
-robot = twists_depuis("cmd_vel", t0)
-route_pousse = [(v, w) for _t, v, w in twists_depuis("cmd_vel_follow", t0) if v or w]
-remote = twists_depuis("cmd_vel_remote", t0)
-etat_route = etats_route[-1][1] if etats_route else None
-dernier_arret[0] = toucher(LACHER)
-attendre(lambda: not arme(), 1.0)
-_t, lu_off = route_vers("off")         # rendre la sim comme avant : TC22 conduit seul
+lu_on, roulait, bon_arme, t_armer, d_zero = None, False, False, None, None
+robot, route_pousse, remote, etat_route, lu_off = [], [], [], None, None
+try:
+    _t, lu_on = route_vers("on")
+    roulait = attendre(roule, 10.0)
+    t_armer = time.monotonic()
+    bon_arme = armer()                 # manche au centre : Twist nuls à 20 Hz sur cmd_vel_remote
+    d_zero = premier_zero("cmd_vel", t_armer)
+    time.sleep(0.5)                    # le mux bascule au premier Twist de la télécommande
+    t0 = time.monotonic()
+    time.sleep(2.0)
+    robot = twists_depuis("cmd_vel", t0)
+    route_pousse = [(v, w) for _t, v, w in twists_depuis("cmd_vel_follow", t0) if v or w]
+    remote = twists_depuis("cmd_vel_remote", t0)
+    etat_route = etats_route[-1][1] if etats_route else None
+finally:
+    # TOUJOURS, même si l'épreuve casse (comme le gel de TC19) : télécommande relâchée (« Lâcher »
+    # repose le verrou console, comme après TC20) puis route OFF. TC22 retrouve la télécommande seule
+    # sur le mux, verrou posé ; PAS la sim d'avant TC23 : Didier a avancé sur la route.
+    dernier_arret[0] = toucher(LACHER)
+    attendre(lambda: not arme(), 1.0)
+    _t, lu_off = route_vers("off")
 bon = (lu_on is not None and roulait and bon_arme and robot and all(v == 0.0 and w == 0.0 for _t, v, w in robot)
        and route_pousse and len(remote) >= 30 and all(v == 0.0 and w == 0.0 for _t, v, w in remote)
        and etat_route == "on" and lu_off is not None)

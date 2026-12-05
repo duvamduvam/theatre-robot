@@ -21,7 +21,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David).
-Écrit : jeu/chat_move (-> régisseur, toujours remappé par rehearsal.launch.py, L5-3),
+Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
         animation (nom de séquence), look (« regarder », gaze_follower),

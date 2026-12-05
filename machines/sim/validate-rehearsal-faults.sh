@@ -80,8 +80,10 @@ verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0
 verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "régisseur gelé -> relais passant -> Didier repart"
 
 echo "=== T3 reboot sous un STOP de David (t≈70 s) $(date +%T) ==="
-# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume).
-voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep -q "\"effect\": \"$1\""; }
+# voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume) d'ORIGINE DAVID
+# (ligne du journal : json.dumps trié, `"origine": "david"` dans le payload). Sinon un stop de Didier
+# (le sélecteur en publie) passerait pour le STOP de David.
+voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep "\"effect\": \"$1\"" | grep -q '"origine": "david"'; }
 # Forme brute « stop » / « go » = origine david (theatre_contrats.chat_move.lire_chat_move). Un message `-1` peut
 # se perdre à la découverte : renvoyé jusqu'à ce que le journal l'ait vu (stop idempotent ;
 # go espacé de plus que l'anti-rebond de 2 s).

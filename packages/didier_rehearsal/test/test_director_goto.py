@@ -299,7 +299,7 @@ def test_skip_poi_saute_seulement_les_lubies_en_attente_de_ce_poi():
         {"id": "lubie_flaque", "type": "lubie", "t": "poi", "poi": "flaque", "duration_s": 60},
         {"id": "consigne_banc", "type": "instruction", "t": "poi", "poi": "banc", "text": "x"}]},
         pois={"banc": "Un banc.", "flaque": "Une flaque."})
-    d = Director(sc)
+    d = Director(sc, jeu=False)
     assert d.skip_poi("banc") == []                         # hors séance : rien
     d.start(0.0)
     assert d.skip_poi("banc") == ["lubie_banc"]
