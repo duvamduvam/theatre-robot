@@ -444,7 +444,7 @@ publiée à 5 Hz.
 | `deploy/roles/config-hote/` | rechargement d'udev quand une règle change |
 | tests existants | `test_twist_mux_contract.py`, `test_namespace_contract.py`, `test_arborescence.py`, `validate-namespace.sh` (sentinelles) : valeurs gravées mises à jour dans le même commit, en le disant |
 | `packages/didier_web/` (A0-5) | page scène : état du corps sûr et bouton « réarmer » |
-| docs | `README.md`, `docs/operations.md`, `docs/interfaces.md`, `docs/chantiers.md`, `packages/README.md`, `hardware/overview.md` (§2), `legacy/dadou_robot_ros/CLAUDE.md` (chaîne cmd_vel) |
+| docs | `README.md`, `docs/operations.md`, `docs/interfaces.md`, `docs/chantiers.md`, `packages/README.md`, `hardware/overview.md` (§2), `CLAUDE.md` racine et `docs/archives/claude-md/dadou_robot_ros.md` (chaîne cmd_vel) |
 
 Règles de sécurité roues (`CLAUDE.md` de la racine) appliquées sans exception :
 instantané commité avant A0-4 ; sim d'abord ; domaine 43 pour tout essai ; protocole caméra
