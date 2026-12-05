@@ -10,7 +10,7 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
 ## Contrat
 
 - **Nom** : `didier_core` (package et module). Code dans `didier_core/didier_core/`
-  (`nodes/`, `actions/`, `visual/`, `sequences/`, `move/`, `diagnostic/`, `db/`, `files/`,
+  (`nodes/`, `actions/`, `visual/`, `sequences/`, `move/`, `diagnostic/`, `files/`,
   `audios/`, `robot_config.py`, `robot_static.py`). Tests hôte dans `test/` (jamais installés).
 - **Exécutables** (gravés par `test/unit/test_arborescence.py`) : `animations_node`,
   `audio_node`, `face_sim` (SIM-ONLY), `gaze_follower`, `lights_node`, `person_follower`
@@ -42,7 +42,7 @@ Hors du package, dans le dossier désigné par **`DIDIER_DATA_DIR`** (lu par `ro
 |---|---|---|
 | `json/` | séquences, expressions, lumières, couleurs, relais, mappings | animations, LED, catalogue |
 | `medias/` | `audios/`, `visuals/{mouth,eye}` (PNG du visage) | audio, visage |
-| `db/` | bases audio/séquences | `db/*.py` |
+| `db/` | anciennes bases SQLite audio/séquences | personne (le code qui les lisait, `didier_core/db/`, est supprimé en L5-5d) |
 | `conf/` | `logging/`, `DEPLOY_SHA` (posé par Ansible) | journalisation, catalogue |
 
 `json/`, `medias/` et `db/` vivent dans [`data/`](../../data/README.md) depuis L1e-4b (08/11) ;
