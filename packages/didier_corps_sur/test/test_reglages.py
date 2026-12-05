@@ -94,8 +94,10 @@ def test_bornes_exactes_acceptees(chemin, valeur):
     reglages_depuis(avec(chemin, valeur), "42")
 
 
-def test_terrain_sim_en_domaine_43_accepte():
-    assert reglages_depuis(avec("terrain", "sim"), "43").terrain == "sim"
+@pytest.mark.parametrize("domaine", ["43", " 43\n", "043"])   # D12 (L5-2b) : lu par le contrat
+def test_terrain_sim_en_domaine_43_accepte(domaine):
+    assert reglages_depuis(avec("terrain", "sim"), domaine).terrain == "sim"
+    refuser_sim_hors_43(True, domaine)
 
 
 def test_terrain_reel_accepte_en_sim():
@@ -104,7 +106,7 @@ def test_terrain_reel_accepte_en_sim():
     refuser_sim_hors_43(True, "43")          # T33 : et en use_sim_time, en domaine 43
 
 
-@pytest.mark.parametrize("domaine", ["42", None, "", "44"])
+@pytest.mark.parametrize("domaine", ["42", None, "", "44", "4_3", "+43"])
 def test_use_sim_time_refuse_hors_du_domaine_43(domaine):
     """T33 (L5-1b) : sur le vrai robot (42), sans /clock, le corps sûr ne compterait plus ses délais."""
     with pytest.raises(ReglagesError, match="use_sim_time refusé hors ROS_DOMAIN_ID=43"):

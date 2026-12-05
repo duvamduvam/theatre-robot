@@ -8,6 +8,7 @@ structurellement SOUS la télécommande (100) et le web (50) ; le twist_deadman
 (400 ms) reste derrière. Il n'existe AUCUN autre chemin de ce package vers les
 roues : /cmd_vel final n'est jamais publié ici.
 """
+from theatre_contrats.domaine import DOMAINE_SIM, lire_domaine
 
 # --- Topics -----------------------------------------------------------------
 # Activation à chaud, même contrat que `follow`/`gaze`/`chat` : StringTime
@@ -237,18 +238,15 @@ EXTERNAL_SPEED_DELTA = 0.05
 # Ce package ne doit JAMAIS tourner sur le domaine du vrai robot (42) : un shell
 # où ROS_DOMAIN_ID=42 traîne (télécommande) lancerait la sim sur le domaine réel
 # et le twist_mux de Didier recevrait cmd_vel_follow. Chaque node vérifie au
-# démarrage et REFUSE hors du domaine autorisé.
-SIM_DOMAIN_ID = 43
+# démarrage et REFUSE hors du domaine autorisé, lu par le contrat (theatre_contrats.domaine, D12).
+SIM_DOMAIN_ID = DOMAINE_SIM
 
 
 def check_domain(env: dict) -> int:
     """Lève RuntimeError si ROS_DOMAIN_ID (env) n'est pas SIM_DOMAIN_ID.
     Absent = défaut ROS 0 = refusé aussi : on ne devine pas."""
     raw = env.get("ROS_DOMAIN_ID", "")
-    try:
-        domain = int(raw)
-    except (TypeError, ValueError):
-        domain = -1
+    domain = lire_domaine(raw)
     if domain != SIM_DOMAIN_ID:
         raise RuntimeError(
             f"didier_rehearsal refuse de démarrer : ROS_DOMAIN_ID={raw!r}, attendu {SIM_DOMAIN_ID} "

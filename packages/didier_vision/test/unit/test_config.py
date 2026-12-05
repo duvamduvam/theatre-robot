@@ -144,8 +144,12 @@ def test_import_de_la_config_ne_leve_jamais_sur_un_env_invalide():
     code = ("import didier_vision.vision_config as v; c = v.config; "
             "print(c['chat_vad'].threshold_factor, c['chat_whisper_model'], "
             "c['chat_partner'], c['chat_move_enabled'])")
+    # PYTHONPATH = chemins du conftest : vision_config lit le domaine au contrat (theatre_contrats,
+    # D12), installé par colcon sur le Pi, pris dans les sources ici (même idiome que
+    # test_didier_vision_data_dir.py).
     sortie = subprocess.run([sys.executable, "-c", code], cwd=racine, capture_output=True, text=True,
-                            env=dict(os.environ, **_ENV_INVALIDES))
+                            env=dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p),
+                                     **_ENV_INVALIDES))
     assert sortie.returncode == 0, sortie.stderr
     assert sortie.stdout.strip() == "1.3 base None False"
 

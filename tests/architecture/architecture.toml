@@ -19,7 +19,7 @@ seuil = 1000
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1587
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1501
 "packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
-"packages/didier_web/didier_web/web_bridge_node.py" = 1086   # L4c (30/11) : vidéo sortie dans video.py (D20)
+"packages/didier_web/didier_web/web_bridge_node.py" = 1085   # L4c (30/11) : vidéo sortie dans video.py (D20) ; L5-2b : domaine au contrat (D12)
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1128
 
 # ------------------------------------------------------------------ dépendances entre paquets
@@ -43,7 +43,8 @@ didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de rou
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
-didier_bringup = ["dadou_utils_ros", "didier_core"]
+didier_bringup = ["dadou_utils_ros", "didier_core",
+                  "theatre_contrats"]     # L5-2b : complement_sim lit le domaine au contrat (D12)
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
 didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
                  "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml

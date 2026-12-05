@@ -21,11 +21,11 @@ Python PUR, stdlib seulement.
 from typing import Any, Callable, Mapping
 
 from theatre_contrats.appareils import SANTES
+from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 SIM = "sim"
 MATERIEL = "materiel"
 PILOTES = (SIM, MATERIEL)
-DOMAINE_SIM = 43
 OK, ABSENT, ERREUR = SANTES
 CODE_SORTIE_REFUS = 2
 
@@ -36,22 +36,12 @@ class PiloteRefuse(Exception):
     code_sortie = CODE_SORTIE_REFUS
 
 
-def domaine(ros_domain_id: Any) -> int | None:
-    """ROS_DOMAIN_ID lu (entier ou chaîne) ; illisible ou absent -> None (jamais 43 par défaut)."""
-    if isinstance(ros_domain_id, bool):
-        return None
-    try:
-        return int(str(ros_domain_id).strip())
-    except ValueError:
-        return None
-
-
 def choisir(nom: str, fabriques: Mapping[str, Callable[[Any], Any]], ros_domain_id: Any, config: Any) -> Any:
     """Construit le pilote `nom` par sa fabrique, `fabrique(config)` ; lève PiloteRefuse (message
     lisible) AVANT tout appel de fabrique."""
     if nom not in PILOTES:
         raise PiloteRefuse(f"pilote inconnu : {nom!r} (attendu : {', '.join(PILOTES)})")
-    if nom == SIM and domaine(ros_domain_id) != DOMAINE_SIM:
+    if nom == SIM and not est_sim(ros_domain_id):   # lecture du contrat (D12)
         raise PiloteRefuse(f"pilote sim refusé hors du domaine {DOMAINE_SIM} "
                            f"(ROS_DOMAIN_ID={ros_domain_id!r})")
     if nom not in fabriques:

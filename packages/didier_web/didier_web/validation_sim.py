@@ -30,8 +30,7 @@ import os
 import re
 
 from theatre_contrats import donnees
-
-DOMAINE_SIM = 43
+from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 # Fenêtre d'un jeu complet (décision 7 bis).
 FRACTION_MIN = 0.95
@@ -66,11 +65,9 @@ JOURNAL_ROBOT = "/home/ros2_ws/log/robot.log"
 
 
 def domaine_autorise(environ):
-    """Vrai seulement si ROS_DOMAIN_ID vaut 43 (simulation). Absent ou illisible = refusé."""
-    try:
-        return int(environ.get("ROS_DOMAIN_ID", "")) == DOMAINE_SIM
-    except (TypeError, ValueError):
-        return False
+    """Vrai seulement si ROS_DOMAIN_ID vaut 43 (simulation, lu par le contrat, D12). Absent ou
+    illisible = refusé."""
+    return est_sim(environ.get("ROS_DOMAIN_ID"))
 
 
 def verdict(kind, name, code, detail=(), id_demande=None):

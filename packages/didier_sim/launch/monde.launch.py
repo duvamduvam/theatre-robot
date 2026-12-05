@@ -26,8 +26,8 @@ from launch.substitutions import (Command, EnvironmentVariable, LaunchConfigurat
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from theatre_contrats.domaine import est_sim
 
-DOMAINE_SIM = "43"
 # base_link est au centre de la caisse : rayon roue (0.13) + demi-hauteur
 # de caisse (0.10), plus 1 cm de marge pour poser le robot sans le coincer.
 SPAWN_Z = "0.24"
@@ -52,8 +52,9 @@ def _pose_lidar():
 
 def generate_launch_description():
     # Garde 43 AVANT toute action (même règle que machines/sim/monde/entree.sh).
-    domaine = os.environ.get("ROS_DOMAIN_ID", "").strip()
-    if domaine != DOMAINE_SIM:
+    # Domaine lu par le contrat (theatre_contrats.domaine, D12).
+    domaine = os.environ.get("ROS_DOMAIN_ID")
+    if not est_sim(domaine):
         raise RuntimeError("monde.launch.py : ROS_DOMAIN_ID=%r, refusé (simulation = 43 seulement)" % domaine)
 
     headless = LaunchConfiguration("headless")

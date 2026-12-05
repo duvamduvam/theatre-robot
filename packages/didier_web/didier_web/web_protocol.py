@@ -24,6 +24,7 @@ import math
 from theatre_contrats import appareils
 # L5-2a (D4) : noms de la séance et de la console, ordres de la console : le contrat seul.
 from theatre_contrats import console, topics as contrats_topics
+from theatre_contrats.domaine import DOMAINE_ROBOT, DOMAINE_SIM
 
 # --- Whitelist des topics publiables --------------------------------------
 # Chaînes littérales dupliquées volontairement (pas d'import dadou_utils_ros.
@@ -519,9 +520,9 @@ def mode_from_domain_id(domain_id: int) -> str:
     """domain 43 -> SIMULATION, 42 -> ROBOT RÉEL, autre -> INCONNU (affiché
     tel quel, jamais masqué : voir §2 de la spec, "on doit TOUJOURS savoir à
     qui on parle")."""
-    if domain_id == 43:
+    if domain_id == DOMAINE_SIM:
         return "SIMULATION"
-    if domain_id == 42:
+    if domain_id == DOMAINE_ROBOT:
         return "ROBOT RÉEL"
     return "INCONNU"
 

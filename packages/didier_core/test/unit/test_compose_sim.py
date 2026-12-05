@@ -288,13 +288,15 @@ def test_l_entree_du_monde_refuse_hors_43_avant_tout():
 
 
 def test_monde_launch_refuse_hors_43_avant_toute_action():
-    src = (PACKAGES / "didier_sim/launch/monde.launch.py").read_text(encoding="utf-8")
-    fonction = next(n for n in ast.parse(src).body
+    # D12 (L5-2b) : le domaine se lit par le contrat (theatre_contrats.domaine, testé chez lui).
+    module = ast.parse((PACKAGES / "didier_sim/launch/monde.launch.py").read_text(encoding="utf-8"))
+    fonction = next(n for n in module.body
                     if isinstance(n, ast.FunctionDef) and n.name == "generate_launch_description")
     assert [ast.unparse(n).splitlines()[0] for n in fonction.body[:2]] == [
-        "domaine = os.environ.get('ROS_DOMAIN_ID', '').strip()", "if domaine != DOMAINE_SIM:"]
+        "domaine = os.environ.get('ROS_DOMAIN_ID')", "if not est_sim(domaine):"]
     assert isinstance(fonction.body[1].body[0], ast.Raise)
-    assert 'DOMAINE_SIM = "43"' in src
+    assert any(isinstance(n, ast.ImportFrom) and n.module == "theatre_contrats.domaine"
+               and [a.name for a in n.names] == ["est_sim"] for n in module.body)
 
 
 def test_la_vision_de_la_sim_n_a_ni_secret_ni_conversation():

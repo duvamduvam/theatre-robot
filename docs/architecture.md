@@ -49,6 +49,7 @@ graph LR
   dadou_utils_ros --> theatre_contrats
   didier_bringup --> dadou_utils_ros
   didier_bringup --> didier_core
+  didier_bringup --> theatre_contrats
   didier_core --> dadou_utils_ros
   didier_core --> didier_drive
   didier_core --> theatre_contrats
@@ -109,6 +110,12 @@ Code de `machines/` :
 - `machines/sim` → `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
+
+Arêtes voulues hors contrat (décision de David, ticket D4) : `didier_rehearsal` → `didier_corps_sur`
+est gardée — le régisseur lit deux nombres fixes (`caisse.x_avant`, `zones.marge_arret_m`) dans le
+fichier de réglages du corps sûr pour garer « aller voir » hors de la bande d'arrêt, et cette valeur
+doit venir du fichier même du corps sûr. Le domaine ROS (43 = sim, 42 = robot) se lit partout par
+`theatre_contrats.domaine` (D12) : une garde « simulation seulement » n'a pas d'autre source.
 
 ## Layering inside `didier_core/` (strictly downward, no cycles)
 
