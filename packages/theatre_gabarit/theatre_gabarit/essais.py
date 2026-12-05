@@ -32,7 +32,9 @@ Les 11 causes, dans cet ordre (L3a : 1-9 ; bilan L3d du 28/11 : 10, 11, et les c
     décision 2 : rien dans la bibliothèque qu'un appareil n'utilise) ;
 11. l'appareil manque dans une liste GRAVÉE d'un test partagé (LISTES_A_ETENDRE) :
     ces listes restent écrites en dur — elles rougissent si un appareil apparaît ou disparaît
-    sans qu'on l'ait voulu —, mais chacune est désormais un geste dit ici.
+    sans qu'on l'ait voulu —, mais chacune est désormais un geste dit ici. D6 (L5-4) : les
+    services de la sim et les épreuves du plan sont gravés UNE fois (didier_core/test/unit/
+    parc_sim.py) ; les tests qui les recopiaient en dérivent.
 
 Hôte seulement (PyYAML, tomllib) : jamais importé par un nœud.
 """
@@ -82,19 +84,22 @@ CLES_HORS_PID_1 = ("pid", "command", "entrypoint", "extends")
 # T19 : la dernière commande enchaînée, en tâche de fond ou dans un tube n'est plus le PID 1.
 OPERATEURS = {"|", "||", "&", "&&", ";"}
 DOCKERFILE = "docker/Dockerfile"
-SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
 W = "packages/didier_web/test/"          # les tests du pont web ont quitté le cœur (L5-4a)
 # Marque d'une ligne de LISTES_A_ETENDRE qui ne parle que des ORDRES de l'appareil (STOP, whitelist
 # d'écriture) : un appareil inscrit au registre SANS ordre (la télécommande, L4a) n'a rien à y mettre.
 ORDRES = "ordres"
 # (geste, fichier, cible, motif) : `cible` = la constante ou le test (Python) dont le texte doit
-# porter `motif` ({nom} = l'appareil, {NOM} en capitales ; pour un COMPTE gravé : {services} = les
-# services du compose de la sim, {apres_socle} = les épreuves du plan après image, demarrage et rtf) ;
-# cible None = le fichier entier (shell) ; un 5e élément `ORDRES` : ligne sans objet pour un appareil
-# inscrit au registre sans aucun ordre.
+# porter `motif` ({nom} = l'appareil, {NOM} en capitales) ; cible None = le fichier entier (shell) ;
+# un 5e élément `ORDRES` : ligne sans objet pour un appareil inscrit au registre sans aucun ordre.
 # Relevé sur la sono le 28/11 (bilan L3d) ; une cible introuvable est elle-même un geste (table à
 # revoir), si bien qu'un test renommé ne fait pas taire la règle.
+# D6 (L5-4, 05/12) : 51 -> 31 lignes, 12 -> 11 fichiers. Les 22 listes qui recopiaient les services
+# de la sim ou les épreuves du plan (y compris deux COMPTES gravés) en dérivent depuis parc_sim.py,
+# où chacune n'est gravée qu'une fois. Restent ici, gravées chacune à part : les valeurs de sécurité
+# (whitelist et STOP du pont web, lectures jamais publiables), le registre et ses topics, la tuile
+# « Appareils » ligne par ligne, et ce qui est propre à chaque machine ou épreuve (contexte Docker,
+# compteurs, motifs, délais, pages de fumée, EPREUVES de fumee_page.py, qui est du code).
 LISTES_A_ETENDRE = (
     ("G2", "packages/theatre_contrats/test/test_inventaire.py", "TOPICS_APPAREILS", '"{nom}/etat"'),
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_registre_grave", '"{nom}/etat"'),
@@ -124,41 +129,15 @@ LISTES_A_ETENDRE = (
     ("G8", T + "test_arborescence.py", "COMPOSES_DOCKERFILE", '"{nom}/docker/arm/docker-compose-arm.yml"'),
     ("G8", T + "test_arborescence.py", "HOTES_MACHINES", ': "{nom}"'),
     ("G8", T + "test_ci_workflow.py", "test_les_huit_suites_documentees_sont_dans_la_ci", '"{nom}_core"'),
-    ("G9", T + "test_compose_sim.py", "SERVICES", '"didier-sim-{nom}"'),
-    ("G9", T + "test_compose_sim.py", "test_espace_de_processus_partage_avec_monde_en_sim_seulement", '"{nom}"'),
-    ("G9", T + "test_compose_sim.py", "test_journaux_partages_par_monde_et_robot_et_colcon_par_service",
-     '"/log-{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier",
-     '"didier-sim-{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_services_et_machines_a_noeuds_attendus_deduits", '"{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_chemins_images_graves", '"machines/{nom}/docker"'),
-    ("G9", T + "test_fumee_programme.py", "test_image_absente_hors_ligne_invalide_sans_aucun_build", " {nom}"),
-    ("G9", T + "test_fumee_programme.py", "test_journaux_et_recolte_deduits_du_compose", '"log-{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_images_deduites_du_compose", '"machines/{nom}/docker"'),
-    ("G9", T + "test_fumee_programme.py", "test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou",
-     '"log-{nom}"'),
-    ("G9", T + "test_fumee_programme.py", "test_image_a_jour_reutilisee_sinon_seule_reconstruite_avec_etiquette",
-     "les {services} images"),
-    ("G9", T + "test_coeurs_reserves.py", "test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs",
-     '"didier-sim-{nom}"'),
-    ("G9", T + "test_coeurs_reserves.py", "test_sim_repetable_en_ligne_de_commande", '"didier-sim-{nom}"'),
-    ("G9", T + "test_fumee.py", "test_les_conteneurs_de_la_fumee_sont_ceux_du_compose", "didier-sim-{nom}"),
-    ("G10", T + "test_fumee_programme.py", "IDS", '"{nom}"'),
+    ("G9", T + "parc_sim.py", "SERVICES_SIM", '"{nom}"'),
+    ("G10", T + "parc_sim.py", "EPREUVES_PLAN", '("{nom}", "validate-{nom}.sh")'),
     ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_gravees", '"{nom}": '),
     ("G10", T + "test_fumee_programme.py", "test_valeurs_attendues_du_plan_gravees",
      '("{nom}", "validate-{nom}.sh"'),
-    ("G10", T + "test_fumee_programme.py", "test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides", " {nom},"),
-    ("G10", T + "test_fumee_programme.py", "test_le_plan_actuel_donne_les_demarrages_de_sim_graves", '"validate-{nom}.sh"'),
-    ("G10", T + "test_fumee.py", "test_ordre_canonique_des_epreuves", '"{nom}"'),
-    ("G10", T + "test_fumee.py", "test_completer_marque_non_lancees_les_suivantes", '("{nom}", "non_lance")'),
     ("G10", T + "test_fumee.py", "test_page_verte_porte_sha_rtf_et_verifications", '{{"id": "{nom}"'),
     ("G10", T + "test_fumee.py", "test_ligne_historique_format_grave", '"{nom}": "non_lance"'),
-    ("G10", T + "test_fumee.py", "test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance",
-     'page.count("non lancée") == {apres_socle}'),
     ("G10", T + "test_fumee.py", "test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification",
      '"validate-{nom}.sh"'),
-    ("G10", T + "test_compose_sim.py", "EPREUVES", '"validate-{nom}.sh"'),
-    ("G10", T + "test_arborescence.py", "SIM_A_PLAT", '"validate-{nom}.sh"'),
     ("G10", "machines/sim/fumee_page.py", "EPREUVES", '("{nom}", "validate-{nom}.sh'),
 )
 
@@ -373,17 +352,11 @@ def _segment(texte: str, cible: str | None) -> str | None:
 
 def _listes_gravees(racine: pathlib.Path, nom: str) -> list[str]:
     gestes = []
-    services = len(_services_sim(racine / "machines" / "sim" / "docker-compose.yml"))
-    try:
-        epreuves = tomllib.loads(_lire(racine / "machines" / "sim" / "fumee" / "plan.toml") or "").get("epreuve", [])
-    except tomllib.TOMLDecodeError:
-        epreuves = []
-    comptes = {"services": services, "apres_socle": len(epreuves) - len(SOCLE)}
     sans_ordre = nom in appareils.REGISTRE and not appareils.REGISTRE[nom]["ordres"]
     for geste, fichier, cible, motif, *marques in LISTES_A_ETENDRE:
         if sans_ordre and ORDRES in marques:
             continue
-        attendu = motif.format(nom=nom, NOM=nom.upper(), **comptes)
+        attendu = motif.format(nom=nom, NOM=nom.upper())
         segment = _segment(_lire(racine / fichier) or "", cible)
         ou = f"{cible} de {fichier}" if cible else fichier
         if segment is None:
