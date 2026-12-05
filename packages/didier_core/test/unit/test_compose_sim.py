@@ -12,6 +12,8 @@ import re
 
 import yaml
 
+from test.unit.parc_sim import JOURNAUX_PROPRES, MACHINES_SIM, SCRIPTS, SERVICES_SIM
+
 MONO = pathlib.Path(__file__).resolve().parents[4]
 MACHINES = MONO / "machines"
 SIM = MACHINES / "sim"
@@ -19,30 +21,19 @@ PACKAGES = MONO / "packages"
 COMPOSE = SIM / "docker-compose.yml"
 BANC = SIM / "docker-compose.banc.yml"
 
-# Décision 1 : service -> (conteneur, image locale, Dockerfile relatif au dépôt).
-SERVICES = {
-    "monde": ("didier-sim-monde", "didier-sim/monde:local", "machines/sim/monde/Dockerfile"),
-    "robot": ("didier-sim-robot", "didier-sim/robot:local", "machines/robot/docker/Dockerfile"),
-    "vision": ("didier-sim-vision", "didier-sim/vision:local", "machines/vision/docker/Dockerfile"),
-    # Lot L4a-2 (29/11) : la télécommande NEUVE (gabarit), avec le Dockerfile de son futur Pi ; elle
-    # remplace l'ancienne, qui n'est plus dans la sim (supprimée du dépôt en L4d-1c c-3).
-    "telecommande": ("didier-sim-telecommande", "didier-sim/telecommande:local",
-                     "machines/telecommande/docker/Dockerfile"),
-    # Lot L3b (28/11, spec L3 décision 20) : le 1er appareil, avec le Dockerfile de son Pi.
-    "sono": ("didier-sim-sono", "didier-sim/sono:local", "machines/sono/docker/Dockerfile"),
-}
+# Décision 1 : service -> (conteneur, image locale, Dockerfile relatif au dépôt). Chaque machine est
+# construite avec le Dockerfile de son Pi (L3b la sono, spec L3 décision 20 ; L4a-2 la télécommande
+# neuve), `monde` avec le sien. Les services : parc_sim.SERVICES_SIM, gravés une fois (D6).
+SERVICES = {s: (f"didier-sim-{s}", f"didier-sim/{s}:local",
+                "machines/sim/monde/Dockerfile" if s == "monde" else f"machines/{s}/docker/Dockerfile")
+            for s in SERVICES_SIM}
 # Les packages du conteneur `monde` (décision 18 : Dockerfile-sim moins bringup, drive, web).
 # A0-4 (20/11) : + didier_corps_sur, que les épreuves CS relancent depuis monde (aucun launch de
 # monde ne le démarre).
 PACKAGES_MONDE = ["dadou_utils_ros", "didier_core", "didier_corps_sur", "didier_description", "didier_jeu",
                   "didier_rehearsal", "didier_sim", "theatre_contrats", "theatre_interfaces"]
 INTERDITS_MONDE = {"didier_core", "didier_drive", "didier_web"}   # aucun de leurs exécutables dans monde
-EPREUVES = ["validate-audio.sh", "validate-catalogue.sh", "validate-conversation.sh", "validate-corps-sur.sh", "validate-data-edit.sh",
-            "validate-jeu-a1.sh",
-            "validate-machines.sh",
-            "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-            "validate-sono.sh",                                  # L3b : la sono ; T6 : V-R1 versé dans TC23-TC24
-            "validate-telecommande.sh"]                         # L4a-2 : la télécommande neuve
+EPREUVES = sorted(SCRIPTS)          # les scripts du plan de fumée (parc_sim.EPREUVES_PLAN, D6)
 # Décision 2 : la dernière commande de l'entrée du robot, mot pour mot.
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '
               'use_sim_time:=true camera_topic:=camera/image_raw camera_compressed:=false '
@@ -128,7 +119,7 @@ def test_gz_transport_confine_a_monde():
 def test_espace_de_processus_partage_avec_monde_en_sim_seulement():
     services = _services()
     assert "pid" not in services["monde"]
-    for nom in ("robot", "vision", "telecommande", "sono"):
+    for nom in MACHINES_SIM:
         assert services[nom]["pid"] == "service:monde", nom
     # Échafaudage de TEST : absent de tout compose qui part sur un Pi.
     arm = sorted(MACHINES.glob("*/docker/arm/*.yml"))
@@ -144,9 +135,8 @@ def test_journaux_partages_par_monde_et_robot_et_colcon_par_service():
     J = "${DIDIER_SIM_JOURNAUX:-${HOME}/tmp/didier/sim}"
     assert _cibles(services["monde"])["/home/ros2_ws/log"] == J + "/log"
     assert _cibles(services["robot"])["/home/ros2_ws/log"] == J + "/log"
-    assert _cibles(services["vision"])["/home/ros2_ws/log"] == J + "/log-vision"
-    assert _cibles(services["telecommande"])["/home/ros2_ws/log"] == J + "/log-telecommande"
-    assert _cibles(services["sono"])["/home/ros2_ws/log"] == J + "/log-sono"     # L3b
+    for nom in JOURNAUX_PROPRES:
+        assert _cibles(services[nom])["/home/ros2_ws/log"] == J + f"/log-{nom}", nom
     assert not [v for s in services.values() for v in s.get("volumes", []) if "workspace" in v]
     # Même défaut dans les scripts qui créent le dossier avant `up` (sinon Docker le crée root).
     defaut = 'DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"'

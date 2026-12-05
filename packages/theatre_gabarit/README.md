@@ -28,12 +28,17 @@ exige un 2e appareil qui en a besoin. `verifier_appareil` exige que chaque appar
 **Les listes gravées** (bilan L3d, 28/11 : en L3b, la sono a dû étendre des dizaines de listes
 écrites en dur dans les tests du contrat, du pont, du cœur et de la fumée, sans
 qu'aucun texte ne les cite) : elles restent gravées — c'est ce qui fait rougir un appareil ajouté
-ou retiré par erreur —, mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (51 au 29/11 ;
-geste, fichier, constante ou test, motif), et `test_gabarit.py` rend chaque liste où l'appareil
-manque comme un geste : « G9 liste gravée : « "didier-sim-essai" » à ajouter à SERVICES de
-packages/didier_core/test/unit/test_compose_sim.py ». Deux COMPTES gravés suivent aussi : le
-nombre de services du compose (`{services}`) et d'épreuves après le socle (`{apres_socle}`), lus
-dans le compose et le plan. Pendant tous les gestes G1 à G10,
+ou retiré par erreur —, mais chacune est une ligne de `essais.LISTES_A_ETENDRE` (geste, fichier,
+constante ou test, motif), et `test_gabarit.py` rend chaque liste où l'appareil manque comme un
+geste : « G9 liste gravée : « "essai" » à ajouter à SERVICES_SIM de
+packages/didier_core/test/unit/parc_sim.py ». **D6 (L5-4, 05/12) : 51 → 31 listes, 12 → 11
+fichiers.** Les services de la sim et les épreuves du plan ne sont plus recopiés dans 22 listes du
+cœur : ils sont gravés UNE fois dans `didier_core/test/unit/parc_sim.py` (`SERVICES_SIM`,
+`EPREUVES_PLAN`), dont ces tests dérivent leurs attendus (les deux COMPTES gravés `{services}` et
+`{apres_socle}` sont partis avec). Restent gravées chacune à part, exprès : les valeurs de
+sécurité (whitelist et STOP du pont web, lectures jamais publiables), le registre et ses topics,
+la tuile « Appareils » ligne par ligne, et ce qui est propre à une machine ou à une épreuve
+(contexte Docker, compteurs, motifs, délais, pages de fumée). Pendant tous les gestes G1 à G10,
 **aucun test du cœur ne rougit sans que `test_gabarit.py` le dise** (rejoué à blanc le 28/11 sur
 l'appareil jetable `essai`, relevé
 [`docs/seances/2026-11-28-chrono-L3.md`](../../docs/seances/2026-11-28-chrono-L3.md) § Bilan L3d).
@@ -104,15 +109,17 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    PID 1 ignore SIGTERM : sans lui, `docker stop` tue à 10 s sans repos des pilotes), journaux
    dans `$DIDIER_SIM_JOURNAUX/log-<nom>`. Le programme de fumée prend seul, dans le compose, le
    conteneur, l'image (contexte du build + listes de `conf`), le dossier de journaux (créé avant
-   `up`) et la récolte ; puis les listes gravées dites par `test_gabarit.py`
-   (`test_compose_sim.py`, `test_fumee_programme.py`, `test_coeurs_reserves.py`, `test_fumee.py`).
+   `up`) et la récolte ; puis UNE liste gravée : `SERVICES_SIM` de
+   `packages/didier_core/test/unit/parc_sim.py` (les tests du compose, de la fumée et des cœurs
+   réservés en dérivent, D6).
    L'appareil apparaît dans la tuile « Appareils ».
 10. **G10 — épreuve** : `machines/sim/validate-<nom>.sh` (modèle : `validate-sono.sh`), son
     `[[epreuve]]` (`id = "<nom>"`) dans `machines/sim/fumee/plan.toml`, et **son montage dans
     `monde`** : une ligne `- ./validate-<nom>.sh:/home/ros2_ws/validate-<nom>.sh:ro` dans les
-    volumes du service `monde` (un montage par script, `verifier_appareil` le contrôle) ; listes
-    gravées des épreuves (`test_fumee_programme.py`, `test_fumee.py`, `test_compose_sim.py`,
-    `SIM_A_PLAT` de `test_arborescence.py`, `fumee_page.EPREUVES`) ; fumée ciblée verte.
+    volumes du service `monde` (un montage par script, `verifier_appareil` le contrôle) ; l'épreuve
+    dans `EPREUVES_PLAN` de `parc_sim.py` (l'ordre du plan, les scripts : D6), puis ce qui lui est
+    propre (compte, script, motif et délai de `test_fumee_programme.py`, compteurs et pages de
+    `test_fumee.py`, `fumee_page.EPREUVES`) ; fumée ciblée verte.
 11. **G11 — déploiement** : `ansible-playbook -i hosts deploy-pios.yml -e target_group=sono`,
     `./ecart-pi.sh sono --graver`, puis `./ecart-pi.sh sono` vert.
 

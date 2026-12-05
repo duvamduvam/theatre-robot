@@ -18,6 +18,8 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
+from test.unit.parc_sim import SCRIPTS as SCRIPTS_DU_PLAN
+
 ROBOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
 LEGACY = ROBOT.parent
 MONO = LEGACY.parent
@@ -827,34 +829,24 @@ def test_un_journal_de_fumee_non_suivi_ne_salit_pas_le_sha(tmp_path):
 
 # Écrits en dur. Ce que la sim prend de l'ancienne conf/ du robot (machines/sim/, à plat), le banc
 # x86 du robot et celui de la vision.
-SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
-              "capture_topics.py", "captures.sh",
-              "coeurs_reserves.py",
-              # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
-              "corps_sur_bringup.py",
-              "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
-              # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
-              # des secrets).
-              "docker-compose.tete.yml",
-              "docker-compose.yml",
-              "fumee_page.py", "installer-fumee.sh",
-              # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
-              "menage-shm.sh",
-              "pub.sh", "rejouer-modifiees.sh",
-              # 15/11 (567382b) : séance « Chantiers » en une commande.
-              "seance-chantiers.sh",
-              # 22/11 : épreuve AU de l'onglet « Audio » (fausse veille, sans casque).
-              "validate-audio.sh",
-              "validate-catalogue.sh", "validate-conversation.sh",
-              # 20/11 (A0-4) : épreuves CS du corps sûr.
-              "validate-corps-sur.sh", "validate-data-edit.sh",
-              "validate-jeu-a1.sh", "validate-machines.sh",
-              "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-              # T6 (05/12) : validate-rehearsal-route.sh (V-R1) supprimé, versé dans TC23-TC24.
-              # 28/11 (L3b) : épreuve SO de la sono.
-              "validate-sono.sh",
-              # 29/11 (L4a-2) : épreuve TC de la télécommande neuve.
-              "validate-telecommande.sh"]
+SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
+                     "capture_topics.py", "captures.sh",
+                     "coeurs_reserves.py",
+                     # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
+                     "corps_sur_bringup.py",
+                     "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
+                     # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
+                     # des secrets).
+                     "docker-compose.tete.yml",
+                     "docker-compose.yml",
+                     "fumee_page.py", "installer-fumee.sh",
+                     # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
+                     "menage-shm.sh",
+                     "pub.sh", "rejouer-modifiees.sh",
+                     # 15/11 (567382b) : séance « Chantiers » en une commande.
+                     "seance-chantiers.sh",
+                     # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).
+                     *SCRIPTS_DU_PLAN])
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
 SIM_MONDE = ["Dockerfile", "entree.sh"]
 # A0-4 (20/11) : + la configuration du corps sûr pour la sim, montée dans le conteneur robot.
