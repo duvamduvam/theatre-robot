@@ -759,7 +759,7 @@ uv venv --python 3.12 packages/didier_vision/.venv && \
   uv pip install --python packages/didier_vision/.venv/bin/python -r packages/didier_vision/requirements-test.txt
 ```
 
-Les treize suites (depuis la racine du dépôt ; la vue d'architecture depuis le 29/11 ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `didier_drive` (L5-1) depuis le 01/12 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
+Les douze suites (depuis la racine du dépôt ; la vue d'architecture depuis le 29/11 ; `didier_perception` depuis le lot O0 et `didier_corps_sur` depuis A0-3, 18-19/11 ; `theatre_gabarit` (L3a) et `sono_core` (L3b) depuis le 28/11 ; `telecommande_core` (L4a) depuis le 29/11 ; `didier_drive` (L5-1) depuis le 01/12 ; `-o addopts=` neutralise le `-q` des `pytest.ini`) :
 
 ```bash
 R=$PWD
