@@ -1,8 +1,8 @@
 """Liste GRAVÉE de ce que theatre_contrats reprend de dadou_utils_ros/utils_static.py.
 
 Ajouter ou retirer un nom du contrat exige de toucher CE test (et de vérifier
-les trois consommateurs : robot, télécommande, vision). Recompter les imports
-réels : tools/inventaire.py (AST — un grep rate les imports multi-lignes).
+les consommateurs : robot, vision). L'ancien script AST de recomptage des imports
+(tools/inventaire.py) est supprimé : le shim utils_static qu'il cherchait n'existe plus.
 """
 from theatre_contrats import keys, organs, topics
 
