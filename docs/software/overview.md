@@ -23,9 +23,9 @@
   `WHEELS_CMD_VEL_ENABLED` is gone since L5-1: `cmd_vel` is the only path to the
   wheel PWM). `robot/robot_static.py`: constants owned by the
   robot; shared contract constants (topics, payload keys, organs) live in
-  `packages/theatre_contrats` of the mono-repo since lot L1a, re-exported by
-  the `dadou_utils_ros/utils_static.py` shim until L5 (contract test
-  `test_contrat_utils.py`). StringTime decoding: `theatre_contrats.stringtime`.
+  `packages/theatre_contrats` of the mono-repo since lot L1a, imported directly
+  (the `dadou_utils_ros/utils_static.py` shim was removed in L5-5e ; contract
+  test `test_contrat_utils.py`). StringTime decoding: `theatre_contrats.stringtime`.
 - `json/`: sequences, expressions, lights — ALL under data-contract tests
   (structure, sorted keyframes, referenced assets must exist, PNG sizes).
 - `medias/`: visuals (mouth 24x16, eye 8x8) and audio; the expression visuals

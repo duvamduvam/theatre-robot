@@ -7,6 +7,10 @@ récepteur. C'est exactement ce qui s'est produit avec le bug MODE (commit c08eb
 2025-09-27) : une constante partagée modifiée d'un côté a cassé le mode random des
 animations (bras/yeux inertes) sans qu'aucun test ne rougisse.
 
+L5-5e (05/12) : le shim n'existe plus ; les noms du contrat sont importés de
+theatre_contrats.organs/topics/keys, les clés non contrat de didier_core.robot_static et
+dadou_utils_ros.constantes (leurs nouvelles maisons). Les valeurs gravées ne changent pas.
+
 Ce fichier fige donc, constante par constante, la valeur LITTÉRALE de chaque nom du
 contrat partagé (topics StringTime, clés de payload JSON, directions, couleurs,
 chemins...). Si ce test rougit, c'est qu'une valeur du contrat a changé : il faut

@@ -27,8 +27,8 @@ from theatre_contrats import console, topics as contrats_topics
 from theatre_contrats.domaine import DOMAINE_ROBOT, DOMAINE_SIM
 
 # --- Whitelist des topics publiables --------------------------------------
-# Chaînes littérales dupliquées volontairement (pas d'import dadou_utils_ros.
-# utils_static) : didier_web est un package AUTONOME façon didier_drive, le
+# Chaînes littérales dupliquées volontairement (pas d'import de la lib
+# dadou_utils_ros) : didier_web est un package AUTONOME façon didier_drive, le
 # conteneur de simulation ne l'embarque pas. wheels/cmd_vel_*/e_stop sont
 # ABSENTS ici par construction -- c'est la garantie W0 (pas d'accès roues ni
 # verrou e_stop tant que W1/W3 ne sont pas faits, voir etude-interface-web.md).

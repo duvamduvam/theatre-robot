@@ -138,9 +138,9 @@ nodes/      ROS boundary: decode StringTime payloads (nodes/payload.py,
                                  Visual (raw PNG load)
         └─> robot_config.py / robot_static.py   deploy constants; shared
                                  CONTRACT constants live in theatre_contrats
-                                 (lot L1a), re-exported by the
-                                 dadou_utils_ros/utils_static shim until L5
-                                 (one-way migration rule + contract test)
+                                 (lot L1a), imported directly (the
+                                 dadou_utils_ros/utils_static shim was
+                                 removed in L5-5e ; contract test)
 ```
 
 ## Animation pipeline

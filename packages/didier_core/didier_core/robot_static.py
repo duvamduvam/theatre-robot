@@ -10,8 +10,9 @@
 # a cassé le mode random des animations (bras/yeux inertes) sans qu'aucun import
 # ne signale la rupture de contrat.
 #
-# Règle pour la suite : une constante utilisée par un autre repo (dadou_vision_ros)
-# doit MIGRER vers dadou_utils_ros.utils_static — jamais l'inverse
+# Règle pour la suite : une constante utilisée par un autre paquet (didier_vision…)
+# doit MIGRER vers le contrat theatre_contrats (depuis L5-5e, le shim
+# dadou_utils_ros.utils_static n'existe plus) — jamais l'inverse
 # silencieusement. Si un jour une constante d'ici devient partagée, elle sort de ce
 # fichier et rejoint le contrat, avec le test de non-régression associé
 # (robot/tests/unit/test_contrat_utils.py).

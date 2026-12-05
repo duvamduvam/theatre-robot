@@ -12,7 +12,7 @@ et gz_bridge.yaml). Côté ROS le nom est RELATIF (<servo>/position, lot L1b) :
 il suit le namespace du robot (/didier/neck/position), le bridge fait le lien.
 
 Abonnements (StringTime -- mêmes noms de topic que le vrai robot, publiés par
-animations_node/servo_node : ce sont les valeurs de dadou_utils_ros.utils_static
+animations_node/servo_node : ce sont les valeurs de theatre_contrats.organs
 .NECK/.LEFT_ARM/.RIGHT_ARM/.LEFT_EYE/.RIGHT_EYE, recopiées ici en toutes lettres
 plutôt qu'importées -- didier_sim reste un paquet autonome) :
   neck, left_arm, right_arm, left_eye, right_eye : payload JSON = valeur 0-99,
@@ -41,7 +41,7 @@ from rclpy.node import Node  # noqa: E402
 from theatre_interfaces.msg import StringTime  # noqa: E402
 from std_msgs.msg import Float64  # noqa: E402
 
-# Noms de topic StringTime == dadou_utils_ros.utils_static.{NECK,LEFT_ARM,
+# Noms de topic StringTime == theatre_contrats.organs.{NECK,LEFT_ARM,
 # RIGHT_ARM,LEFT_EYE,RIGHT_EYE} (valeurs recopiées, pas importées : cf. docstring).
 SERVO_NAMES = ["neck", "left_arm", "right_arm", "left_eye", "right_eye"]
 
