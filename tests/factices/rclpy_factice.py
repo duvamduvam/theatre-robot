@@ -17,7 +17,9 @@ le test, en nanosecondes, pour qu'un code qui lit la mauvaise se trahisse :
 - `banc.monotone_ns` : `Clock(clock_type=ClockType.STEADY_TIME)`.
 Le paramètre `use_sim_time` est déclaré par chaque nœud, comme le fait rclpy (TimeSource) ;
 `banc.parametres` tient les valeurs passées au lancement (`-p nom:=valeur`), qui l'emportent sur
-le défaut de `declare_parameter`.
+le défaut de `declare_parameter` ; un paramètre déclaré par son seul type (`rclpy.Parameter.Type`,
+L5-5c) et pas donné lève à la lecture, comme rclpy. `get_parameter(...).value` et
+`.get_parameter_value().<type>_value` sont servis tous deux.
 Aucun minuteur ne se déclenche : le test appelle les rappels lui-même, horloges en main.
 """
 import importlib
@@ -182,6 +184,33 @@ class Journal:
         return lambda texte: self.lignes.append((severite, texte))
 
 
+class TypeParametre(str):
+    """Un `rclpy.Parameter.Type` : `declare_parameter(nom, Parameter.Type.STRING)` déclare sans défaut."""
+
+
+class Parameter:
+    class Type:
+        BOOL, INTEGER, DOUBLE, STRING = (TypeParametre(t) for t in ("BOOL", "INTEGER", "DOUBLE", "STRING"))
+
+
+class ParameterUninitializedException(Exception):
+    pass
+
+
+def _valeur_parametre(valeur):
+    """`get_parameter_value()` : le champ du type de la valeur est rempli, les autres à leur zéro."""
+    champs = {"bool_value": False, "integer_value": 0, "double_value": 0.0, "string_value": ""}
+    if isinstance(valeur, bool):
+        champs["bool_value"] = valeur
+    elif isinstance(valeur, int):
+        champs["integer_value"] = valeur
+    elif isinstance(valeur, float):
+        champs["double_value"] = valeur
+    elif isinstance(valeur, str):
+        champs["string_value"] = valeur
+    return types.SimpleNamespace(**champs)
+
+
 def _fabrique_node(banc):
     class Node:
         def __init__(self, nom, namespace="/didier"):
@@ -199,7 +228,11 @@ def _fabrique_node(banc):
             self.params[nom] = banc.parametres.get(nom, defaut)
 
         def get_parameter(self, nom):
-            return types.SimpleNamespace(value=self.params[nom])
+            valeur = self.params[nom]
+            if isinstance(valeur, TypeParametre):
+                # Déclaré par son type seul et pas donné au lancement : rclpy refuse de le lire.
+                raise ParameterUninitializedException(nom)
+            return types.SimpleNamespace(value=valeur, get_parameter_value=lambda: _valeur_parametre(valeur))
 
         def create_publisher(self, type_, topic, qos):
             self.publishers[topic] = Publieur(type_, qos)
@@ -247,7 +280,8 @@ def installer(monkeypatch, use_sim_time=False) -> Banc:
     }
     faux = {
         "rclpy": _module("rclpy", init=lambda args=None: None, ok=lambda: False, shutdown=lambda: None,
-                         try_shutdown=lambda: None, spin=lambda node: None, spin_once=lambda node: None),
+                         try_shutdown=lambda: None, spin=lambda node: None, spin_once=lambda node: None,
+                         Parameter=Parameter),
         "rclpy.node": _module("rclpy.node", Node=_fabrique_node(banc)),
         "rclpy.clock": _module("rclpy.clock", Clock=_fabrique_clock(banc), ClockType=clock_type),
         "rclpy.qos": _module("rclpy.qos", QoSProfile=QoSProfile, **politiques),

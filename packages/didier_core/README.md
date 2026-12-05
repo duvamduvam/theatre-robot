@@ -27,7 +27,8 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   `SubscriberNode` ; ils abonnent le StringTime (`audio`, `system`, `relay`, profondeur 10), appellent
   `update`/`process` de leur action à `TICK_PERIOD_S`, et la forme du message d'action est dans le
   module pur `nodes/message_action.py`. `SubscriberNode` (`nodes/abstract_subscriber.py`) est
-  supprimé depuis L5-5b.
+  supprimé depuis L5-5b. `servo_node` (un nœud par servo, topic = paramètre NAME) passe par le même
+  module depuis L5-5c : ANIMATION et DURATION y arment le deadman servo (`Servo.update`).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue

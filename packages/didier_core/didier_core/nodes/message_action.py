@@ -1,4 +1,5 @@
-"""Du StringTime décodé au message d'action : la logique PURE des nœuds audio et system (L5-5a).
+"""Du StringTime décodé au message d'action : la logique PURE des nœuds audio, system (L5-5a),
+relays (L5-5b) et servo (L5-5c).
 
 Sans rclpy : le nœud mince décode le StringTime (`payload.decode`), ce module en fait le dict que
 `update` de l'action attend. C'était le corps de `SubscriberNode.listener_callback` (génération 1,

@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
+"""servo_node : un nœud par servo (cou, bras, yeux), autour de `actions/servo.py` (lot L5-5c, D13).
+
+Le servo est choisi au lancement par les paramètres NAME (= le topic StringTime relatif, profondeur
+10), HEAD_PWM_NB, DEFAULT_POS et MAX_POS ; `Servo.process` tourne à TICK_PERIOD_S. La forme du
+message d'action est dans `message_action` (pur), comme pour audio, system et relays : ANIMATION et
+DURATION y alimentent le deadman servo (`Servo.update`, échéance d'arrêt de secours). Avant L5-5c,
+ce nœud recopiait cette règle ; nom, paramètres, topic, QoS, cadence et `Servo` sont inchangés.
+"""
 import logging
 import logging.config
 
 import rclpy
 from rclpy.node import Node
-from didier_core.nodes.payload import decode
-from theatre_interfaces.msg._string_time import StringTime
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from didier_core.robot_static import HEAD_PWM_NB, DEFAULT_POS, I2C_ENABLED, PWM_CHANNELS_ENABLED, \
-    SERVOS, MAX_POS, SERVO, TICK_PERIOD_S
-from dadou_utils_ros.utils_static import NECK, NAME, LOGGING_FILE_NAME, DURATION, ANIMATION
+from dadou_utils_ros.utils_static import NAME, LOGGING_FILE_NAME
 from didier_core.actions.servo import Servo
+from didier_core.nodes.message_action import construire_message_action
+from didier_core.nodes.payload import decode
 from didier_core.robot_config import config
+from didier_core.robot_static import HEAD_PWM_NB, DEFAULT_POS, I2C_ENABLED, PWM_CHANNELS_ENABLED, MAX_POS, \
+    TICK_PERIOD_S
+from theatre_interfaces.msg import StringTime
 
 
 class ServosNode(Node):
@@ -51,16 +60,11 @@ class ServosNode(Node):
         msg = decode(ros_msg, self.servo_type)
         if msg is None:
             return
-        action_msg = {self.servo_type: msg}
-        # ANIMATION + DURATION alimentent le deadman servo (Servo.update) :
-        # une keyframe d'animation annonce anim=True et le temps restant dans
-        # time. Sans ces deux clés, l'échéance d'arrêt de secours ne s'arme pas
-        # (même motif que nodes/message_action.py, ex-SubscriberNode supprimé en L5-5b).
-        action_msg[ANIMATION] = ros_msg.anim
-        if ros_msg.time != 0:
-            action_msg[DURATION] = ros_msg.time
+        # ANIMATION + DURATION alimentent le deadman servo (Servo.update) : une keyframe d'animation
+        # annonce anim=True et le temps restant dans time. Sans ces deux clés, l'échéance d'arrêt de
+        # secours ne s'arme pas.
         logging.info("{} input {} : ".format(self.servo_type, ros_msg))
-        self.servo.update(action_msg)
+        self.servo.update(construire_message_action(self.servo_type, msg, ros_msg.anim, ros_msg.time))
 
     def timer_callback(self):
         try:
