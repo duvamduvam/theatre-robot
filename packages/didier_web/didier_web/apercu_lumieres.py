@@ -24,7 +24,7 @@ dessine chaque méthode d'après ses paramètres de lights_animations.py (chase 
 éteintes, pas de 0,1 s, etc.), assez pour reconnaître une animation, sans prétendre au pixel.
 
 Python PUR (stdlib) : horloge injectée (`now_ms`), testé sans ROS ni réseau
-(packages/didier_core/test/unit/test_apercu_lumieres.py).
+(packages/didier_web/test/test_apercu_lumieres.py).
 """
 import json
 import os

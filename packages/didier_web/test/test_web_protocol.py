@@ -999,7 +999,8 @@ def test_robot_web_ne_cite_jamais_le_package_de_repetition():
     (route, rehearsal/cmd) sont permis -- pas le package sim-only lui-même."""
     fuites = []
     for chemin in PACKAGE_WEB.rglob("*"):
-        if not chemin.is_file() or "__pycache__" in chemin.parts:
+        # test/ (depuis L5-4, les tests sont dans le paquet) cite le nom pour l'interdire : hors balayage.
+        if not chemin.is_file() or "__pycache__" in chemin.parts or "test" in chemin.relative_to(PACKAGE_WEB).parts[:1]:
             continue
         if "didier_rehearsal" in chemin.read_text(encoding="utf-8", errors="ignore"):
             fuites.append(str(chemin.relative_to(PACKAGE_WEB)))

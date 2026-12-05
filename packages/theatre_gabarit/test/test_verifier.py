@@ -238,6 +238,7 @@ def test_enregistreur():
 # --- le squelette généré (appareil jetable « essai ») ---------------------------------------------
 OUTIL = pathlib.Path(PKG) / "tools" / "nouvel_appareil.py"
 T = "packages/didier_core/test/unit/"
+W = "packages/didier_web/test/"          # L5-4a : les tests du pont web ont quitté le cœur
 
 GESTES_ESSAI = [
     'trou APPAREIL à remplir : packages/essai_core/README.md',
@@ -266,21 +267,21 @@ GESTES_ESSAI = [
     'G10 fumée : aucune épreuve id = « essai » dans machines/sim/fumee/plan.toml',
     'G2 liste gravée : « "essai/etat" » à ajouter à TOPICS_APPAREILS de packages/theatre_contrats/test/test_inventaire.py',
     'G2 liste gravée : « "essai/etat" » à ajouter à test_registre_grave de packages/theatre_contrats/test/test_appareils.py',
-    'G2 liste gravée : « "essai/ » à ajouter à test_whitelist_est_l_union_spectacle_technique de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « ("essai/ » à ajouter à test_stop_all_commands_liste_et_ordre_exacts de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai/ » à ajouter à test_whitelist_est_l_union_spectacle_technique de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « ("essai/ » à ajouter à test_stop_all_commands_liste_et_ordre_exacts de ' + W + 'test_web_protocol.py',
     'G2 liste gravée : « "essai » à ajouter à test_listes_derivees_du_registre de packages/theatre_contrats/test/test_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_topics_lecture_jamais_publiables de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_stop_all_commands_repetition_route_console_seance_avant_animation de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à WHITELIST_BASE_GRAVEE de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à STOP_REPETITION de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_stop_appareils_seulement_types_connus_et_whitelistes de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ordres_hors_stop_complement_du_stop de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ligne_sim_gravee de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ligne_materiel_sante_refus_version de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_fraicheur_a_cinq_secondes de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_jamais_vue_et_illisible de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_topics_lecture_jamais_publiables de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_all_commands_repetition_route_console_seance_avant_animation de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à WHITELIST_BASE_GRAVEE de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à STOP_REPETITION de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_appareils_seulement_types_connus_et_whitelistes de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ordres_hors_stop_complement_du_stop de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_sim_gravee de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_materiel_sante_refus_version de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_fraicheur_a_cinq_secondes de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_jamais_vue_et_illisible de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception de ' + W + 'test_panneau_appareils.py',
     'G6 liste gravée : « "packages/essai_core/launch/essai.launch.py" » à ajouter à test_les_neuf_launch_sont_inventories de ' + T + 'test_namespace_contract.py',
     'G8 liste gravée : « "essai": » à ajouter à CONTEXTES_DOCKERFILE de ' + T + 'test_arborescence.py',
     'G8 liste gravée : « "essai": » à ajouter à COPIES_EN_PLUS de ' + T + 'test_arborescence.py',

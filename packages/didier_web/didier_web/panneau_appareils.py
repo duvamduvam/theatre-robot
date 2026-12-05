@@ -6,7 +6,7 @@ Spec : docs/spec-L3-gabarit-sono.md, décisions 18 et 19. Une ligne par appareil
 même instantané que le message `state`, âge recalculé) et joint le résultat au `state` ; la page
 affiche, elle ne juge rien — sauf l'avance d'un audio, calculée par elle d'après `debut_ms`.
 
-Règles (gravées par packages/didier_core/test/unit/test_panneau_appareils.py) :
+Règles (gravées par packages/didier_web/test/test_panneau_appareils.py) :
 1. présence : « vue » si un état lisible de moins de FRAIS_S (5 s) ; « muette » au-delà ;
    « jamais vue » si aucun état reçu ;
 2. pilote : badge « simulé » ou « matériel » ;

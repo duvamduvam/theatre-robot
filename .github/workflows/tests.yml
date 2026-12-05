@@ -40,6 +40,10 @@ jobs:
           - suite: didier_drive
             dir: packages/didier_drive
             requirements: requirements-test.txt
+          # Lot L5-4 (05/12) : le pont web a ses tests chez lui (D5), plus dans le cœur.
+          - suite: didier_web
+            dir: packages/didier_web
+            requirements: requirements-test.txt
           - suite: didier_perception
             dir: packages/didier_perception
             requirements: requirements-test.txt

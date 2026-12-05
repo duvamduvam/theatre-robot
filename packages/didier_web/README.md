@@ -37,7 +37,7 @@ depuis L2b), sous le namespace `/<ROBOT_NAME>/`.
 Le pont web lit `deploy_sha` (`TOPICS_LECTURE`) pour le badge version ; il ne lit
 PAS `catalogue` (la page garde `/api/catalog`).
 
-Tests (hôte, sans ROS) : `packages/didier_core/test/unit/test_web_catalog.py`,
+Tests (hôte, sans ROS) : la suite du paquet est chez lui depuis L5-4 (D5) — `cd packages/didier_web && ../../.venv/bin/python -m pytest -q -o addopts=` ; ici `packages/didier_web/test/test_web_catalog.py`,
 `test_catalogue_node.py` ; télécommande : `test_buttons_vs_catalogue.py`.
 Preuve sim : `machines/sim/validate-catalogue.sh`.
 
@@ -61,7 +61,7 @@ Ce qu'il écrit : la cible (séquence, entrée d'`expressions.json` / `robot_lig
 `lights_base.json`, image), la sauvegarde `json/backup/<date>/…`, une ligne du journal
 `json/backup/EDITIONS-EN-ATTENTE.jsonl` (avant l'écriture). Rien d'autre.
 
-Tests (hôte) : `packages/didier_core/test/unit/test_data_edit.py` (octets et sha gravés, un cas
+Tests (hôte) : `packages/didier_web/test/test_data_edit.py` (octets et sha gravés, un cas
 par code), `test_rechargement.py` ; contrat : `packages/theatre_contrats/test/test_donnees.py`.
 Preuve sim : `machines/sim/validate-data-edit.sh` (13 épreuves, aussi jouée par la fumée).
 
@@ -80,7 +80,7 @@ le `LOGGING_FILE_NAME` de `didier_core`, égalité gravée). Écriture atomique 
 `json/backup/.tmp/`), propriétaire de `json/` rendu, orphelines retirées à chaque écriture.
 Ne lit pas `/rosout` (règle gravée : aucun abonnement à un nom absolu).
 
-Tests (hôte) : `packages/didier_core/test/unit/test_validation_sim.py` (un tampon posé / refusé
+Tests (hôte) : `packages/didier_web/test/test_validation_sim.py` (un tampon posé / refusé
 par critère, bornes à leur valeur limite), `test_validations_sim.py` (le registre de `data/` est
 complet). Par lot : `machines/sim/rejouer-modifiees.sh`.
 
@@ -102,7 +102,7 @@ ne fait que relayer, `data_edit_node` juge et écrit.
   jamais recopié ici : il vit dans `theatre_contrats.donnees`.
 - Page : `scene.html` (panneau `#scene-editeur`, `hidden` par défaut) + section « Éditeur des
   données » de `scene.js` ; styles en fin de `scene.css`. La page ne juge que la syntaxe JSON.
-- Tests (hôte) : `packages/didier_core/test/unit/test_web_protocol.py` (bloc « Édition des
+- Tests (hôte) : `packages/didier_web/test/test_web_protocol.py` (bloc « Édition des
   données ») — ⚠️ les tests qui construisent le pont exigent `aiohttp` et `Pillow`, absents du
   venv racine et de la CI : ils y sont IGNORÉS (`importorskip`). Les jouer avec un venv qui les a.
   Mode d'emploi : `docs/operations.md` § « L'éditeur de la page scène » ; protocole :
@@ -139,7 +139,7 @@ sélecteur ici (annonce, réfractaires, rétablissement : lot I1).
 Aperçu du visage (`face_sim`, port 8766) : servi normalement le 22/11 (sim `FACE=true`) ; la panne
 « port 8766 muet » du 15/11 n'a pas été reproduite, son correctif reste au lot L2c.
 
-Tests (hôte) : `packages/didier_core/test/unit/test_apercu_lumieres.py` (modèle sur les vraies
+Tests (hôte) : `packages/didier_web/test/test_apercu_lumieres.py` (modèle sur les vraies
 données, valeurs gravées ; dessin de `lumieres.js` joué par `node` quand il est installé, sinon
 ignoré) et `test_web_protocol.py` (ordre des scripts, noms globaux sans collision).
 
@@ -179,7 +179,7 @@ propre à la sono, ni dans le pont ni dans la page.
   `debut_ms`. Avec la main : liste des audios (`/api/catalog`), **Jouer**, **Stop**, impulsion par
   relais, vers le `topic_ordre` de l'organe (jamais un nom de topic écrit dans la page).
 - Captures (état factice, 28/11) : [bureau](../../docs/pictures/l3a/tuile-appareils-bureau.png), [téléphone](../../docs/pictures/l3a/tuile-appareils-telephone.png).
-- Tests : `didier_core/test/unit/test_panneau_appareils.py` (fraîcheur 4,9 / 5,1 s, version,
+- Tests : `packages/didier_web/test/test_panneau_appareils.py` (fraîcheur 4,9 / 5,1 s, version,
   textes gravés) et `test_web_protocol.py` (whitelists, `stop_all`, ids, `texteAudio` joué par node).
 
 ## Page scène : onglet « Audio » (22/11, banc PC en simulation)
@@ -222,5 +222,5 @@ flowchart LR
   OFF, rien n'est rallumé. Port de la veille : paramètre `audio_banc_port` (défaut 8767).
 - Le vumètre montre le niveau BRUT du nœud PipeWire (avant l'atténuation ×0,075 de la tête).
 
-Tests (hôte) : `packages/didier_core/test/unit/test_panneau_audio.py` (verdicts gravés, pont
+Tests (hôte) : `packages/didier_web/test/test_panneau_audio.py` (verdicts gravés, pont
 devant une fausse veille) et `packages/didier_vision/test/unit/test_audio_veille.py` (veille).

@@ -17,7 +17,7 @@ import pytest
 from didier_web import apercu_lumieres, lecture_donnees, web_protocol
 from didier_web.apercu_lumieres import Apercu, EtatLumieres, activations, charger
 
-MONO = pathlib.Path(__file__).resolve().parents[4]
+MONO = pathlib.Path(__file__).resolve().parents[3]
 JSON = MONO / "data" / "json"
 LUMIERES_JS = MONO / "packages" / "didier_web" / "static" / "lumieres.js"
 

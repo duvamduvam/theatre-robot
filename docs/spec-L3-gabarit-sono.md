@@ -406,7 +406,7 @@ défaut n'interdit pas une répétition.
 | `sono_core/test/test_reglages.py` | `machines/sono/sono.yaml` chargé = dictionnaire gravé ; `tenue_ms` 99 et 10 001 refusés |
 | `sono_core/test/test_pilotes.py` | sim : fin de lecture à `duree_s` ; matériel : commande exacte lancée (faux exécutable en tête du PATH), SIGTERM puis SIGKILL à 300 ms, PCF8574 absent → `absent` sans exception |
 | `sono_core/test/test_contrat_noeud.py` | noms, types, QoS ; liste des `if` du nœud ; launch au namespace absolu |
-| `didier_core/test/unit/test_web_protocol.py`, `test_panneau_appareils.py` | whitelists construites du registre ; `stop_all` ; fraîcheur à 4,9 / 5,1 s ; version différente ; textes des lignes |
+| `packages/didier_web/test/test_web_protocol.py`, `test_panneau_appareils.py` | whitelists construites du registre ; `stop_all` ; fraîcheur à 4,9 / 5,1 s ; version différente ; textes des lignes |
 | `test_arborescence.py`, `test_namespace_contract.py`, `test_fumee_programme.py` | 5e machine, hôte `s`, launch inventorié, `CONTENEURS` à 5, `attendu` 6 et 12 |
 
 ---

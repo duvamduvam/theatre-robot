@@ -32,7 +32,8 @@ seuil = 1000
 theatre_contrats = []
 theatre_interfaces = []
 theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
-                   "didier_core"]         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
+                   "didier_core",         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
+                   "didier_web"]          # DETTE (chemin, T15) : et ceux du pont web, déménagés en L5-4a
 sono_core = ["theatre_gabarit", "theatre_contrats",
              "theatre_interfaces"]       # type cité par son nom (contrat.py), résolu par le gabarit
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
@@ -87,6 +88,7 @@ didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_w
 didier_jeu = ["didier_vision",
               "didier_core"]   # DETTE D4 : test_contrat_node relit LOOK_TOPIC de gaze_follower_node (L5-2b la montre)
 didier_perception = ["didier_rehearsal"]
+didier_web = ["dadou_utils_ros", "didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
 theatre_contrats = ["didier_corps_sur"]
@@ -100,7 +102,7 @@ theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L
 [package_xml.absents]
 didier_rehearsal = ["didier_jeu"]                  # cycle : exec_depend retiré exprès (L5-3)
 didier_vision = ["didier_rehearsal", "didier_sim"] # chemins de tools/banc_pointage.py (T15, L5-4)
-theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L5-4)
+theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, L5-4)
 
 # ------------------------------------------------------------------ comparaisons de texte (D25)
 # Assertions `"<texte ≥ 25 caractères avec ( = . ou {>" in …` des tests de packages/ : un test
