@@ -769,7 +769,8 @@ class Telecommande:
     def _pied(self, t_ms):
         """Décision 65 : armé, « Manuel » ; sinon la lecture de la page scène (didier_web/paire_jeu.py),
         sans le battement : pas de `corps/etat` frais (jamais reçu ou périmé), puis la séance, puis le
-        verrou, sinon « Go ». Même table de cas des deux côtés (test_logique.py)."""
+        verrou de David, puis le corps sûr (T59 : « Retenu », fond d'attente, bouton STOP gardé), sinon
+        « Go ». Même table de cas des deux côtés (test_logique.py)."""
         if self._arme:
             return {"classe": "manuel", "etat": "Manuel", "texte": "manche armé", "bouton": "stop"}
         if self._jeu(t_ms) != "ok":
@@ -780,6 +781,8 @@ class Telecommande:
         if self._verrou_actif(t_ms):
             texte = f"{CAUSES_VERROU[self._verrou[0]]} · {self._verrou[1]}"
             return {"classe": "stop", "etat": "Stop", "texte": texte, "bouton": "go"}
+        if self._corps[0].cause in corps_etat.CAUSES_CORPS_SUR:
+            return {"classe": "attente", "etat": "Retenu", "texte": corps_etat.MOT_CORPS_SUR, "bouton": "stop"}
         return {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
 
     def _corps_jeu(self, t_ms):

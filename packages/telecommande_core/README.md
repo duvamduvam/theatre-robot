@@ -70,7 +70,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    perdue : pas de conduite », « aucun signal des roues : pas de conduite »), au bandeau et au témoin.
    Le **pied** juge comme la page scène (décision 65, `didier_web/paire_jeu.py`, même table de cas
    testée des deux côtés) : armé « Manuel » ; pas de `corps/etat` frais = « Liaison · aucun retour du
-   robot » (bouton STOP) ; puis la séance, le verrou, sinon « Go ». Le **jeu** se lit sur `corps/etat`
+   robot » (bouton STOP) ; puis la séance, le verrou de David, le corps sûr (T59 : « Retenu · corps sûr »,
+   fond d'attente, bouton STOP), sinon « Go ». Le **jeu** se lit sur `corps/etat`
    (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
    Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
    répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de
@@ -88,7 +89,7 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
    gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
    n'est ni relancé ni fermé. GO ou un nouveau STOP avec un jeu `ok` ferment le cycle. Un verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit
-   alors pas. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
+   alors pas ; sous le corps sûr (pied « Retenu »), le STOP reste et le gris se voit. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
    part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un

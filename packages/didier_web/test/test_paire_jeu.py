@@ -31,7 +31,8 @@ def topics(cause="aucune", seance="en_cours", age_s=0.5, marche="en_route"):
     ("david_route_off", {"allume": "stop", "texte": "arrêté (route off) jusqu'au GO"}),
     ("aucune", {"allume": "go", "texte": "en route"}),
     ("didier_pause", {"allume": "go", "texte": "en route"}),        # Didier s'arrête de lui-même : pas un STOP
-    ("corps_sur_verrou", {"allume": "go", "texte": "en route"}),
+    ("corps_sur_verrou", {"allume": None, "texte": "retenu (corps sûr)"}),   # T59 : ni GO ni STOP
+    ("corps_sur_zone", {"allume": None, "texte": "retenu (corps sûr)"}),
 ])
 def test_seance_en_cours_stop_si_david_retient_sinon_go(cause, attendu):
     assert paire_jeu.etat(topics(cause)) == attendu

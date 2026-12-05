@@ -204,6 +204,10 @@ def test_pied_go_stop_attente_et_verrou():
         assert tc.vue(1500)["pied"] == {"classe": "stop", "etat": "Stop", "texte": texte, "bouton": "go"}
     tc.corps(corps("didier_pause", "arrete"), 1300)       # une pause de Didier n'est pas un STOP de David
     assert tc.vue(1500)["pied"]["classe"] == "go"
+    for cause in ("corps_sur_verrou", "corps_sur_zone"):  # T59 : retenu par le corps sûr, le STOP reste
+        tc.corps(corps(cause, "empeche"), 1400)
+        assert tc.vue(1500)["pied"] == {"classe": "attente", "etat": "Retenu", "texte": "corps sûr",
+                                        "bouton": "stop"}, cause
 
 
 def test_l_heure_du_verrou_est_celle_de_sa_naissance():
@@ -846,6 +850,9 @@ CAS_PIED = [  # (âge de corps/etat en s ou None = jamais reçu, séance, cause)
     ((1.0, "terminee", "aucune"), None),
     ((1.0, "en_cours", "david_stop_voix"), "stop"),
     ((1.0, "en_cours", "david_stop_console"), "stop"),
+    ((1.0, "en_cours", "corps_sur_verrou"), None),          # T59 : retenu par le corps sûr, ni GO ni STOP
+    ((1.0, "en_cours", "corps_sur_zone"), None),
+    ((10.0, "en_cours", "corps_sur_verrou"), None),         # périmé : aucun retour du robot
     ((1.0, "en_cours", "aucune"), "go"),                    # sans battement : le jeu répond, GO
 ]
 
