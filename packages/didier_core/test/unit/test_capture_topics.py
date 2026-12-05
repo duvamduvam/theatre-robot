@@ -365,7 +365,7 @@ def test_aucune_epreuve_ne_mesure_avec_la_cli_echo():
 
 @pytest.mark.parametrize("script,epreuve", [
     ("validate-rehearsal-chantiers.sh", "vr3"), ("validate-rehearsal-faults.sh", "vr2"),
-    ("validate-rehearsal-route.sh", "vr1"), ("validate-catalogue.sh", "catalogue")])
+    ("validate-catalogue.sh", "catalogue")])   # T6 (05/12) : V-R1 (vr1) versé dans validate-telecommande.sh
 def test_les_epreuves_sourcent_la_bibliotheque_et_la_demarrent(script, epreuve):
     code = "\n".join(_code(SIM / script))
     assert "source /home/ros2_ws/captures.sh" in code

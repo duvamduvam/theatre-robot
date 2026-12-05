@@ -315,18 +315,15 @@ conteneur robot, la répétition se lance dans `monde`) :
 ```bash
 # 1. la sim avec la rue (HEADLESS=true recommandé) :
 WORLD=rue FACE=true docker compose up -d
-# 2. la route (journal dans /tmp/rehearsal.log : V-R1 le lit) :
+# 2. la route (journal dans /tmp/rehearsal.log) :
 docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py > /tmp/rehearsal.log 2>&1'
 # 3. partir :
 docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 topic pub -1 /didier/route theatre_interfaces/msg/StringTime "{msg: \"on\"}"'
 ```
 
-**Vérification d'intégration V-R1** (rejouable, dans `monde`, rehearsal lancé comme ci-dessus — sortie
-dans `/tmp/rehearsal.log`, sinon T2/T5 ne lisent rien —, route OFF) :
-```bash
-docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
-```
-(départ, POI enter/exit, la télécommande écrase, zéro franc à `route off`, arrivée au hangar — seuils gravés dans le script.)
+**V-R1 supprimé (T6, 05/12)** : ses deux vérifications absentes du plan de fumée sont dans l'épreuve
+`telecommande` — `cmd_vel` nul ≤ 700 ms après `route off` (TC23), la télécommande qui écrase la route ON
+(TC24) ; départ, POI et arrivée sont vérifiés par V-R3 (`validate-rehearsal-chantiers.sh`).
 
 **Tests** : depuis L5-4b (D5) la suite est chez le paquet, `packages/didier_rehearsal/test/` :
 `cd packages/didier_rehearsal && ../../.venv/bin/python -m pytest -q -o addopts=` (22 fichiers, 640 tests ; `test_route_follower.py`,

@@ -927,15 +927,17 @@ docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && so
 La liaison se lit sur `roues/battement` (le deadman du robot, 5 Hz, L4d-1a) : sans lui (robot pas
 lancé, ou déployé sans L4d-1a), l'écran dit « aucun retour du robot » et rien ne part sauf STOP et
 Coupe. Sans `didier_jeu` (sim sans régisseur, vrai robot aujourd'hui) le pied dit aussi « aucun retour du
-robot » et les ordres sont grisés, mais le fil et la conduite marchent. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC22)
+robot » et les ordres sont grisés, mais le fil et la conduite marchent. L'épreuve de fumée `telecommande` (`validate-telecommande.sh`, TC1-TC24)
 vérifie qu'aucun signal de présence ne part (TC3, D23), rejoue GO, ENVOYER, COUPE, la conduite (L4b, TC8-TC12 : vitesse manuelle à 100 %, armer et pousser —
 Didier avance exactement au plafond —, lâcher, rendu bloqué, manche muet, GO qui lève le verrou des
 désarmements), STOP, un ordre refusé sous STOP, la paire STOP / GO de la page scène lue dans le
 `state` du pont (TC15, TC17), le BUG qui écrit un ticket (TC18, L4c), la liaison perdue (TC19 : le
 processus `twist_deadman` GELÉ par son pid, la télécommande désarme, « Armer » touché est refusé
 `liaison_perdue` et « Envoyer » part quand même — L4d-1a, puis L4d-1c c-2 décisions 63 et 64), le lien
-qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), puis EN
-DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
+qui revient sans que rien ne reparte seul (TC20), un seul éditeur de `cmd_vel_remote` (TC21), la route
+(T6, 05/12, ex-V-R1, `route` en boucle fermée jusqu'à lire `route_state`) : `cmd_vel` nul au plus 700 ms
+après « route off » (TC23) et la télécommande armée au centre qui écrase la route ON (TC24 : `cmd_vel`
+nul alors que `cmd_vel_follow` pousse), puis EN DERNIER l'arrêt du service télécommande, manche armé (TC22 : SIGINT au `ros2 launch`, cinq Twist nuls
 reçus ; la sim n'a plus de télécommande ensuite) ; pendant le gel de TC19, Gazebo garde la dernière
 consigne et Didier dérive (artefact du banc : sur le robot, le deadman local de `wheels_node` coupe, C4) ;
 elle exige une sim NEUVE du scénario
@@ -1165,7 +1167,7 @@ défaut, pertes sous charge) et disparue avec `/tmp` : impossible de dire si Did
   `capture_arreter` (code 1 si l'enregistreur était mort : l'épreuve imprime « mesure invalide »
   et sort en code 2, la fumée l'affiche « MESURE INVALIDE », jamais comme un rouge de Didier).
 - Converties : V-R3 (3 captures + odométrie, `cmd_vel_follow`, `route_state`), V-R2
-  (`cmd_vel_follow`), V-R1 (odométrie, `cmd_vel`), `validate-catalogue` (catalogue et sha latchés :
+  (`cmd_vel_follow`), V-R1 (odométrie, `cmd_vel` ; supprimé le 05/12, T6), `validate-catalogue` (catalogue et sha latchés :
   avant, CHAQUE lecture coûtait ≥ 5 s de découverte, plus que le délai de 5 s mesuré). Les
   verdicts, seuils et budgets d'attente sont inchangés. A1 et `validate-machines` étaient déjà en
   rclpy. Restent en CLI, hors mesure : les **commandes** (salves idempotentes `ros2 topic pub`,
@@ -1955,9 +1957,10 @@ cd machines/sim && WORLD=rue HEADLESS=true FACE=true docker compose up -d
 docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py'
 # partir / s'arrêter / reprendre au début : topic `route` = "on" | "off" | "restart" ; vitesse 0..1 : topic `route_speed`
 docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 topic pub -1 /didier/route theatre_interfaces/msg/StringTime "{msg: \"on\"}"'
-# vérification rejouable V-R1 (départ, POI, télécommande qui écrase, zéro franc, arrivée) :
-docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
 ```
+V-R1 (`validate-rehearsal-route.sh`) est supprimé (T6, 05/12) : « la télécommande écrase la route »
+et « zéro franc < 700 ms après `route off` » sont TC24 et TC23 de l'épreuve `telecommande` ; départ,
+POI et arrivée sont vérifiés par V-R3 sur le monde `chantiers`.
 
 - **Régisseur de pannes** (lot R2) : lancé par `jeu.launch.py` (qui inclut `rehearsal.launch.py`) avec le scénario
   `demo` (chargé, en attente) ; `ros2 topic pub -1 /didier/rehearsal/cmd … "{msg: \"start\"}"`
@@ -1967,7 +1970,7 @@ docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
   rester OFF** pendant une route ; la télécommande (prio 100) écrase toujours.
 - La pose vient de la **vérité terrain** gz (`/ground_truth/odom`), pas de
   `/odom` : téléporter Didier au départ se fait par
-  `gz service -s /world/stage/set_pose …` (voir le script V-R1) — `/odom`,
+  `gz service -s /world/stage/set_pose …` (voir `validate-rehearsal-faults.sh`, T1) — `/odom`,
   lui, ne verrait pas la téléportation.
 - Le monde s'appelle `stage` même dans `rue.sdf` (contrat bridge LED) ; seul le
   fichier change (`WORLD=rue` ↔ `world:=rue`).

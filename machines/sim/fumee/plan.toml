@@ -179,14 +179,15 @@ chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didie
 [[epreuve]]
 id = "telecommande"
 script = "validate-telecommande.sh"
-attendu = 22           # L4a-2 + L4b + L4c + L4d-1a : TC1-TC22 (roues TC8-TC12, liaison perdue TC19-TC20, un écrivain TC21, l'arrêt du service TC22 en dernier ; page scène TC15 et TC17, BUG TC18) ; GO y lance la séance : sim NEUVE
+attendu = 24           # L4a-2 + L4b + L4c + L4d-1a : TC1-TC22 (roues TC8-TC12, liaison perdue TC19-TC20, un écrivain TC21, l'arrêt du service TC22 en dernier ; T6 (05/12) : TC23 route off -> zéro, TC24 la télécommande écrase la route, jouées avant TC22 ; page scène TC15 et TC17, BUG TC18) ; GO y lance la séance : sim NEUVE
 motif = "=== TELECOMMANDE"
 delai_s = 300
 sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }
 corps_sur_arme = true
 chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines/telecommande/",
            "packages/didier_web/", "packages/theatre_contrats/",   # L4c : le pont écrit le ticket et juge la paire
-           "packages/didier_drive/"]                               # L4d-1a : le deadman fait la liaison
+           "packages/didier_drive/",                               # L4d-1a : le deadman fait la liaison
+           "packages/didier_rehearsal/"]                           # T6 : route_driver (route off, priorité du mux)
 
 [[epreuve]]
 id = "objets"

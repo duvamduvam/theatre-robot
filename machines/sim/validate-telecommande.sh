@@ -5,7 +5,8 @@
 # Le pilote est un client du robot comme la page scène : il TOUCHE l'écran simulé (topic
 # telecommande/sim/toucher, coordonnées gravées par test_ecran.py), tient le manche d'essai
 # (telecommande/sim/manche, 20 Hz, comme le boîtier) et regarde ce qui part et ce que le robot en
-# fait. Il ne publie JAMAIS sur un topic de mouvement : les Twist viennent de la télécommande.
+# fait. Il ne publie JAMAIS sur un topic de mouvement : les Twist viennent de la télécommande. Seule
+# commande de régie en plus (T6, 05/12) : `route` on/off, comme la page scène, en TC23-TC24.
 # Sim exigée : jeu_node et le régisseur (jeu-a1, séance en `attente`), jamais servie à une autre
 # épreuve (`neuve`) : GO y lance la séance.
 #   TC1  le nœud <ns>/telecommande est dans le graphe
@@ -52,6 +53,14 @@
 #        nul sur cmd_vel_remote pendant 3 s, cmd_vel nul à la fin ; puis manche au centre, « Armer »,
 #        pousser : Didier avance (le réarmement à la main marche), « Lâcher »
 #   TC21 un seul écrivain (D24) : le graphe ne connaît qu'un éditeur de cmd_vel_remote, <ns>/telecommande
+#   TC23 route off -> zéro (T6, ex-V-R1 T4) : GO lève le verrou du dernier « Lâcher », route ON (boucle
+#        fermée : `route` renvoyé toutes les 0,5 s jusqu'à lire route_state « on »), Didier roule
+#        (cmd_vel non nul) ; route OFF de même : cmd_vel nul au plus 700 ms après la lecture de
+#        route_state « off », plus rien de non nul pendant 2 s
+#   TC24 la télécommande écrase la route (T6, ex-V-R1 T3) : route ON, Didier roule ; armé manche au
+#        centre (Twist nuls à 20 Hz, priorité 100 du mux) : sur 2 s, cmd_vel tout nul alors que
+#        cmd_vel_follow pousse encore (non nul) et route_state reste « on » ; « Lâcher », route OFF
+#   (TC23-TC24 se jouent AVANT TC22, qui reste la dernière : la télécommande est arrêtée ensuite.)
 #   TC22 arrêt du service (EN FIN : la sim n'a plus de télécommande ensuite) : armé, tiré en
 #        arrière, SIGINT au `ros2 launch` de la télécommande (son `stop_signal`, qui le relaie au nœud) :
 #        5 Twist nuls en ≤ 500 ms puis plus rien, cmd_vel nul, le nœud quitte le graphe en ≤ 10 s
@@ -134,10 +143,17 @@ node.create_subscription(DiagnosticArray, "diagnostics", sur_diag, 10)
 pub_toucher = node.create_publisher(StringTime, "telecommande/sim/toucher", 10)
 pub_manche = node.create_publisher(StringTime, "telecommande/sim/manche", 10)
 pub_figer = node.create_publisher(StringTime, "telecommande/sim/figer", 10)
-twists = {"cmd_vel_remote": [], "cmd_vel": []}        # topic -> [(horloge monotone, linear.x, angular.z)]
+# cmd_vel_follow (T6) : ce que la route pousse vers le mux (priorité 20), en amont du corps sûr.
+twists = {"cmd_vel_remote": [], "cmd_vel": [], "cmd_vel_follow": []}   # topic -> [(horloge, linear.x, angular.z)]
 for t in twists:
     node.create_subscription(Twist, t, lambda m, t=t: twists[t].append((time.monotonic(), m.linear.x, m.angular.z)),
                              QoSProfile(depth=100))
+# T6 : la route, comme la page scène (`route` on/off) ; son état latché est un texte BRUT (« on »,
+# « off »…, route_driver_node), pas du JSON : abonnement à part.
+pub_route = node.create_publisher(StringTime, "route", 10)
+etats_route = []                       # [(horloge monotone, route_state)]
+node.create_subscription(StringTime, "route_state",
+                         lambda m: etats_route.append((time.monotonic(), m.msg)), LATCHE)
 odom = []
 node.create_subscription(Odometry, "ground_truth/odom",
                          lambda m: odom.append((time.monotonic(), m.pose.pose.position.x, m.pose.pose.position.y)),
@@ -215,6 +231,20 @@ def armer():
     return attendre(arme, 2.0)
 def ms(d):
     return "absent" if d is None else "%d ms" % round(d * 1000)
+def route_vers(etat, delai=6.0):
+    """T6 — boucle fermée, jamais un envoi unique (celui de la CLI ros2 se perdait à la découverte) :
+    `route` <etat> renvoyé toutes les 0,5 s jusqu'à lire route_state = <etat> REÇU depuis le premier
+    envoi (route_driver republie son état à chaque commande). Rend (horloge du 1er envoi, horloge de
+    la lecture) ; la seconde est None si rien en `delai` s."""
+    t_envoi = time.monotonic()
+    while time.monotonic() < t_envoi + delai:
+        pub_route.publish(StringTime(msg=etat, time=0, anim=False))
+        if attendre(lambda: any(t >= t_envoi and v == etat for t, v in list(etats_route)), 0.5):
+            return t_envoi, next(t for t, v in list(etats_route) if t >= t_envoi and v == etat)
+    return t_envoi, None
+def roule():
+    """Didier roule : un cmd_vel non nul dans la dernière demi-seconde."""
+    return any(v or w for _t, v, w in twists_depuis("cmd_vel", time.monotonic() - 0.5))
 def paire_page(attendu, delai=5.0):
     """La paire STOP / GO de la page scène : `jeu_paire` du `state` du pont (toutes les 2 s), lu par
     un client en LECTURE SEULE (sans auth : il ne prend jamais la main). La première qui allume
@@ -534,6 +564,57 @@ verdict(bon, "TC20 le lien revient : témoin liaison vrai %s (en %s) ; Twist non
 editeurs = sorted((i.node_namespace.rstrip("/") + "/" + i.node_name)
                   for i in node.get_publishers_info_by_topic(NS + "/cmd_vel_remote"))
 verdict(editeurs == [NS + "/telecommande"], "TC21 éditeurs de cmd_vel_remote : %s (seul %s/telecommande)" % (editeurs, NS))
+
+# TC23 — route OFF -> cmd_vel nul en ≤ 700 ms (T6 : versé de validate-rehearsal-route.sh, supprimé)
+if not attendre(lambda: pub_route.get_subscription_count() >= 1, 10.0):
+    print("PRÉCONDITION : route_driver n'écoute pas `route` (régie lancée ?)", flush=True)
+    sys.exit(2)
+# Le « Lâcher » de TC20 a posé le verrou console (décision 20) : le pied montre GO. Sans ce verrou,
+# toucher le pied serait un STOP : on ne touche pas, le verdict le dit.
+pose = attendre(lambda: dernier("corps/etat").get("cause") == corps_etat.DAVID_STOP_CONSOLE, 3.0)
+dernier_go[0] = time.monotonic()       # décision 71 : le pied passe à GO au rendu suivant
+apres_rebond()
+if pose:
+    toucher(PIED)
+leve = pose and attendre(lambda: dernier("corps/etat").get("cause") != corps_etat.DAVID_STOP_CONSOLE, 4.0)
+_t, lu_on = route_vers("on")
+roulait = attendre(roule, 10.0)
+t_envoi, t_off = route_vers("off")
+time.sleep(2.0)
+d_zero = premier_zero("cmd_vel", t_envoi)
+suite = [(v, w) for t, v, w in twists_depuis("cmd_vel", d_zero)] if d_zero is not None else []
+bon = (leve and lu_on is not None and roulait and t_off is not None and d_zero is not None
+       and d_zero - t_off <= 0.7 and all(v == 0.0 and w == 0.0 for v, w in suite))
+verdict(bon, "TC23 route off : verrou levé %s, route on lue %s, Didier roulait %s ; route off lue %s après le 1er "
+        "envoi ; cmd_vel nul %s après la lecture (≤ 700), %d Twist ensuite, non nuls %s"
+        % (leve, lu_on is not None, roulait, ms(t_off and t_off - t_envoi), ms(d_zero and t_off and d_zero - t_off),
+           len(suite), [x for x in suite if x != (0.0, 0.0)][:3]))
+
+# TC24 — la télécommande (priorité 100) écrase la route ON (T6 : versé de validate-rehearsal-route.sh)
+_t, lu_on = route_vers("on")
+roulait = attendre(roule, 10.0)
+t_armer = time.monotonic()
+bon_arme = armer()                     # manche au centre : Twist nuls à 20 Hz sur cmd_vel_remote
+d_zero = premier_zero("cmd_vel", t_armer)
+time.sleep(0.5)                        # le mux bascule au premier Twist de la télécommande
+t0 = time.monotonic()
+time.sleep(2.0)
+robot = twists_depuis("cmd_vel", t0)
+route_pousse = [(v, w) for _t, v, w in twists_depuis("cmd_vel_follow", t0) if v or w]
+remote = twists_depuis("cmd_vel_remote", t0)
+etat_route = etats_route[-1][1] if etats_route else None
+dernier_arret[0] = toucher(LACHER)
+attendre(lambda: not arme(), 1.0)
+_t, lu_off = route_vers("off")         # rendre la sim comme avant : TC22 conduit seul
+bon = (lu_on is not None and roulait and bon_arme and robot and all(v == 0.0 and w == 0.0 for _t, v, w in robot)
+       and route_pousse and len(remote) >= 30 and all(v == 0.0 and w == 0.0 for _t, v, w in remote)
+       and etat_route == "on" and lu_off is not None)
+verdict(bon, "TC24 la télécommande écrase la route : route on lue %s, Didier roulait %s, armé %s ; cmd_vel nul %s "
+        "après l'armement ; sur 2 s : cmd_vel %d Twist tous nuls %s, cmd_vel_follow %d non nul(s), cmd_vel_remote "
+        "%d Twist nuls, route_state %s ; route off lue %s"
+        % (lu_on is not None, roulait, bon_arme, ms(d_zero and d_zero - t_armer), len(robot),
+           all(v == 0.0 and w == 0.0 for _t, v, w in robot), len(route_pousse), len(remote), etat_route,
+           lu_off is not None))
 
 # TC22 — arrêt du service télécommande (EN FIN : la sim n'en a plus ensuite)
 bon_arme = armer()
