@@ -51,7 +51,7 @@ didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
                  "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
 # L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).
 didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
-                    "didier_corps_sur"]   # DETTE : à passer par un contrat
+                    "didier_corps_sur"]   # voulue (D4, décidé le 05/12) : garde « aller voir » lue dans les réglages du corps sûr
 didier_jeu = ["theatre_contrats", "theatre_interfaces",
               "didier_rehearsal"]         # DETTE : route_state, route_state_cause, route_goto_result et
                                           # check_domain (D12) ; chat_move/POI au contrat depuis L5-2b
