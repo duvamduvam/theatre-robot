@@ -11,7 +11,6 @@ flux entre le thread rclpy et la boucle asyncio) avec rclpy simulé.
 
 import ast
 import asyncio
-import importlib
 import json
 import pathlib
 import re
@@ -20,6 +19,7 @@ import threading
 import types
 
 import pytest
+import rclpy_factice
 
 from didier_web import web_catalog, web_protocol
 from didier_web.web_protocol import (
@@ -1012,114 +1012,24 @@ def test_robot_web_ne_cite_jamais_le_package_de_repetition():
 # Node factice qui ENREGISTRE publishers et abonnements, le reste (aiohttp, PIL)
 # est réel -- d'où l'importorskip : sans eux, ces tests sont ignorés, pas rouges.
 
-class _Publieur:
-    def __init__(self):
-        self.messages = []
-
-    def publish(self, msg):
-        self.messages.append(msg)
-
-
-class _Journal:
-    def __init__(self):
-        self.lignes = []
-
-    def info(self, texte):
-        self.lignes.append(("info", texte))
-
-    def warning(self, texte):
-        self.lignes.append(("warning", texte))
-
-    def error(self, texte):
-        self.lignes.append(("error", texte))
-
-
-class _NodeFactice:
-    imposes = {}   # nom de paramètre -> valeur, posé par le test AVANT la construction
-
-    def __init__(self, nom):
-        self.params = {}
-        self.publishers = {}
-        self.abonnements = {}   # topic -> (qos, callback)
-        self.journal = _Journal()
-
-    def declare_parameter(self, nom, defaut):
-        self.params[nom] = self.imposes.get(nom, defaut)
-
-    def get_parameter(self, nom):
-        return types.SimpleNamespace(value=self.params[nom])
-
-    def create_publisher(self, _type, topic, _qos):
-        self.publishers[topic] = _Publieur()
-        return self.publishers[topic]
-
-    def create_subscription(self, _type, topic, callback, qos):
-        self.abonnements[topic] = (qos, callback)
-
-    def get_logger(self):
-        return self.journal
-
-    def get_node_names_and_namespaces(self):
-        return []
-
-
-class _StringTimeFactice:
-    def __init__(self, msg="", time=0, anim=False):
-        self.msg = msg
-        self.time = time
-        self.anim = anim
-
-
-class _QoSFactice:
-    def __init__(self, depth=10, durability="VOLATILE", reliability="RELIABLE"):
-        self.depth = depth
-        self.durability = durability
-        self.reliability = reliability
-
-
-def _module(nom, **attributs):
-    module = types.ModuleType(nom)
-    module.__dict__.update(attributs)
-    return module
-
-
 @pytest.fixture
 def pont(monkeypatch):
     """Le module web_bridge_node importé avec rclpy & co simulés ; retire le
     module de sys.modules à la fin pour ne rien laisser derrière."""
     pytest.importorskip("aiohttp")
     pytest.importorskip("PIL")
-    faux = {
-        "rclpy": _module("rclpy"),
-        "rclpy.node": _module("rclpy.node", Node=_NodeFactice),
-        "rclpy.qos": _module("rclpy.qos", QoSProfile=_QoSFactice,
-                             DurabilityPolicy=types.SimpleNamespace(TRANSIENT_LOCAL="TRANSIENT_LOCAL"),
-                             ReliabilityPolicy=types.SimpleNamespace(BEST_EFFORT="BEST_EFFORT",
-                                                                     RELIABLE="RELIABLE")),
-        "ament_index_python": _module("ament_index_python"),
-        "ament_index_python.packages": _module(
-            "ament_index_python.packages", get_package_share_directory=lambda _nom: str(PACKAGE_WEB)),
-        "geometry_msgs": _module("geometry_msgs"),
-        "geometry_msgs.msg": _module("geometry_msgs.msg", Twist=type("Twist", (), {})),
-        "std_msgs": _module("std_msgs"),
-        "std_msgs.msg": _module("std_msgs.msg", Empty=type("Empty", (), {})),
-        "sensor_msgs": _module("sensor_msgs"),
-        "sensor_msgs.msg": _module("sensor_msgs.msg", CompressedImage=type("CompressedImage", (), {}),
-                                   Image=type("Image", (), {})),
-        "theatre_interfaces": _module("theatre_interfaces"),
-        "theatre_interfaces.msg": _module("theatre_interfaces.msg", StringTime=_StringTimeFactice),
-    }
-    for nom, module in faux.items():
-        monkeypatch.setitem(sys.modules, nom, module)
-    monkeypatch.delitem(sys.modules, "didier_web.web_bridge_node", raising=False)
-    module = importlib.import_module("didier_web.web_bridge_node")
-    yield module
-    sys.modules.pop("didier_web.web_bridge_node", None)
+    banc = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setitem(sys.modules, "ament_index_python", types.ModuleType("ament_index_python"))
+    monkeypatch.setitem(sys.modules, "ament_index_python.packages", types.SimpleNamespace(
+        get_package_share_directory=lambda _nom: str(PACKAGE_WEB)))
+    module = banc.importer("didier_web.web_bridge_node")
+    module.banc_test = banc
+    return module
 
 
 def _creer_noeud(pont, monkeypatch, domaine="43", **params):
     monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
-    monkeypatch.setattr(_NodeFactice, "imposes", params)
+    pont.banc_test.parametres.update(params)
     return pont.WebBridgeNode()
 
 
@@ -1142,7 +1052,8 @@ def test_pont_perception_active_lecture_seule(pont, monkeypatch, domaine):
     noeud = _creer_noeud(pont, monkeypatch, domaine=domaine,
                          perception_topic="camera/image_raw/compressed")
     assert noeud.hello_message("c1")["perception"] is True
-    qos, callback = noeud.abonnements["camera/image_raw/compressed"]
+    qos = noeud.abonnements["camera/image_raw/compressed"].qos
+    callback = noeud.abonnements["camera/image_raw/compressed"].rappel
     assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
     # Lecture seule : aucun publisher sur ce topic, ni dans la whitelist.
     assert set(noeud.publishers) == _publishers_de_base(domaine)
@@ -1156,14 +1067,14 @@ def test_pont_perception_active_lecture_seule(pont, monkeypatch, domaine):
 
 def test_pont_perception_garde_le_jpeg_tel_quel(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, perception_topic="camera/image_raw/compressed")
-    _qos, callback = noeud.abonnements["camera/image_raw/compressed"]
+    callback = noeud.abonnements["camera/image_raw/compressed"].rappel
     callback(types.SimpleNamespace(format="jpeg", data=b"\xff\xd8abc"))
     jpeg, _at = noeud.flux_perception.snapshot()
     assert jpeg == b"\xff\xd8abc"
     # Le flux caméra n'est pas touché, un format non JPEG est ignoré.
     assert noeud.flux_camera.snapshot()[0] is None
     noeud2 = _creer_noeud(pont, monkeypatch, perception_topic="p")
-    noeud2.abonnements["p"][1](types.SimpleNamespace(format="png", data=b"x"))
+    noeud2.abonnements["p"].rappel(types.SimpleNamespace(format="png", data=b"x"))
     assert noeud2.flux_perception.snapshot()[0] is None
 
 
@@ -1189,7 +1100,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
     noeud = _creer_noeud(pont, monkeypatch, domaine=domaine,
                          exterior_topic="camera_ext/image_raw")
     assert noeud.hello_message("c1")["exterior"] is True
-    qos, _callback = noeud.abonnements["camera_ext/image_raw"]
+    qos = noeud.abonnements["camera_ext/image_raw"].qos
     assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
     # Lecture seule : aucun publisher sur ce topic, ni dans la whitelist.
     assert set(noeud.publishers) == _publishers_de_base(domaine)
@@ -1203,7 +1114,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
 
 def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
-    _qos, callback = noeud.abonnements["camera_ext/image_raw"]
+    callback = noeud.abonnements["camera_ext/image_raw"].rappel
     callback(types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12)))
     jpeg, _at = noeud.flux_exterieur.snapshot()
     assert jpeg[:2] == b"\xff\xd8"          # signature JPEG
@@ -1270,19 +1181,19 @@ def test_pont_etats_latches_et_flux_sans_publisher(pont, monkeypatch):
     # État latché par son publieur : abonné TRANSIENT_LOCAL depth 1 (sinon le
     # pont ne recevrait jamais l'état courant, seulement la prochaine transition).
     for topic in TOPICS_LECTURE:
-        qos, _callback = noeud.abonnements[topic]
+        qos = noeud.abonnements[topic].qos
         assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL"), topic
     # Flux : QoS par défaut (10, volatile) -- compatible avec un publieur volatile.
     for topic in TOPICS_FLUX:
-        qos, _callback = noeud.abonnements[topic]
+        qos = noeud.abonnements[topic].qos
         assert qos == 10, topic
 
 
 def test_flux_avant_demarrage_de_la_boucle_est_jete_sans_erreur(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch)
-    _qos, callback = noeud.abonnements["chat_transcript"]
+    callback = noeud.abonnements["chat_transcript"].rappel
     assert noeud.feed_sink is None
-    callback(_StringTimeFactice(msg=json.dumps({"role": "david", "text": "x", "t_ms": 1})))
+    callback(rclpy_factice.StringTime(msg=json.dumps({"role": "david", "text": "x", "t_ms": 1})))
 
 
 class _ClientFactice:
@@ -1309,7 +1220,7 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
     scénario : course sans rapport avec le flux, qui faisait rougir la suite complète. On
     compare donc les seuls `feed` ; rien d'autre que ces deux types ne doit arriver."""
     noeud = _creer_noeud(pont, monkeypatch)
-    _qos, callback = noeud.abonnements["chat_transcript"]
+    callback = noeud.abonnements["chat_transcript"].rappel
 
     def feeds(client):
         return [m for m in client.recus if m.get("type") == "feed"]
@@ -1331,7 +1242,7 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
 
         def depuis_rclpy():
             for i in range(total):
-                callback(_StringTimeFactice(
+                callback(rclpy_factice.StringTime(
                     msg=json.dumps({"role": "didier", "text": str(i), "t_ms": i})))
 
         fil = threading.Thread(target=depuis_rclpy)
@@ -1355,10 +1266,10 @@ def test_flux_diffuse_dans_l_ordre_depuis_le_thread_rclpy(pont, monkeypatch):
 
 def test_flux_charge_non_json_transmise_brute(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch)
-    _qos, callback = noeud.abonnements["chat_transcript"]
+    callback = noeud.abonnements["chat_transcript"].rappel
     recus = []
     noeud.feed_sink = recus.append
-    callback(_StringTimeFactice(msg="pas du json"))
+    callback(rclpy_factice.StringTime(msg="pas du json"))
     assert recus == [build_feed("chat_transcript", "pas du json")]
 
 
@@ -1371,7 +1282,7 @@ def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
 
     noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
-    _qos, callback = noeud.abonnements["chat_transcript"]
+    callback = noeud.abonnements["chat_transcript"].rappel
 
     async def lire(ws, type_attendu):
         for _ in range(10):
@@ -1400,7 +1311,7 @@ def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
             await lire(ws, "ack")
             assert [m.msg for m in noeud.publishers["route_speed"].messages] == ["0.35"]
 
-            threading.Thread(target=callback, args=(_StringTimeFactice(
+            threading.Thread(target=callback, args=(rclpy_factice.StringTime(
                 msg=json.dumps({"role": "david", "text": "salut", "t_ms": 7})),)).start()
             assert await lire(ws, "feed") == build_feed(
                 "chat_transcript", {"role": "david", "text": "salut", "t_ms": 7})
@@ -1515,12 +1426,13 @@ def test_pont_ticket_de_la_telecommande_par_le_topic(pont, monkeypatch, tmp_path
     """L4c, décision 15 : le topic `ticket` (StringTime, volatile 10) écrit le MÊME fichier que la
     page, origine `telecommande`, sur la sim comme sur le vrai robot ; même pare-rafale que la page."""
     noeud = _creer_noeud(pont, monkeypatch, domaine=domaine, tickets_dir=str(tmp_path))
-    qos, rappel = noeud.abonnements["ticket"]
+    qos = noeud.abonnements["ticket"].qos
+    rappel = noeud.abonnements["ticket"].rappel
     assert (qos.depth, qos.durability, qos.reliability) == (10, "VOLATILE", "RELIABLE")
     assert "ticket" not in noeud.publishers
     noeud.last_topics = {"route_state": {"msg": "on", "at_s": 0.0},
                          "chat_instruction": {"msg": "LUBIE SECRÈTE", "at_s": 0.0}}
-    rappel(_StringTimeFactice(msg=json.dumps("  marqué depuis la télécommande  ")))
+    rappel(rclpy_factice.StringTime(msg=json.dumps("  marqué depuis la télécommande  ")))
     fichiers = list(tmp_path.glob("*.json"))
     assert len(fichiers) == 1 and not list(tmp_path.glob("*.tmp"))
     ticket = json.loads(fichiers[0].read_text(encoding="utf-8"))
@@ -1532,7 +1444,7 @@ def test_pont_ticket_de_la_telecommande_par_le_topic(pont, monkeypatch, tmp_path
     asyncio.run(pont.handle_client_message(
         noeud, {"clients": {}}, "c1", ws, '{"type":"ticket","texte":"bis"}'))
     assert ws.envoyes[-1]["type"] == "err" and len(list(tmp_path.glob("*.json"))) == 1
-    rappel(_StringTimeFactice(msg='"ter"'))
+    rappel(rclpy_factice.StringTime(msg='"ter"'))
     assert len(list(tmp_path.glob("*.json"))) == 1
     assert noeud.journal.lignes[-1] == ("error", "ticket de la télécommande NON écrit : un autre vient d'être noté")
 
@@ -1541,7 +1453,7 @@ def test_pont_ticket_de_la_telecommande_par_le_topic(pont, monkeypatch, tmp_path
                                   json.dumps("a" * 2001)])
 def test_pont_ticket_illisible_de_la_telecommande_est_dit_et_jamais_leve(pont, monkeypatch, tmp_path, brut):
     noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path))
-    noeud.abonnements["ticket"][1](_StringTimeFactice(msg=brut))
+    noeud.abonnements["ticket"].rappel(rclpy_factice.StringTime(msg=brut))
     assert list(tmp_path.iterdir()) == []
     erreurs = [t for niveau, t in noeud.journal.lignes if niveau == "error"]
     assert len(erreurs) == 1 and erreurs[0].startswith("ticket de la télécommande NON écrit : ")
@@ -1550,7 +1462,7 @@ def test_pont_ticket_illisible_de_la_telecommande_est_dit_et_jamais_leve(pont, m
 def test_pont_ticket_de_la_telecommande_disque_plein_est_dit(pont, monkeypatch, tmp_path):
     (tmp_path / "bloque").write_text("un fichier, pas un dossier", encoding="utf-8")
     noeud = _creer_noeud(pont, monkeypatch, tickets_dir=str(tmp_path / "bloque" / "tickets"))
-    noeud.abonnements["ticket"][1](_StringTimeFactice(msg='"x"'))
+    noeud.abonnements["ticket"].rappel(rclpy_factice.StringTime(msg='"x"'))
     erreurs = [t for niveau, t in noeud.journal.lignes if niveau == "error"]
     assert len(erreurs) == 1 and erreurs[0].startswith("ticket de la télécommande NON écrit : ")
 
@@ -1833,8 +1745,8 @@ def test_pont_verdicts_diffuses_en_flux(pont, monkeypatch):
     noeud.feed_sink = recus.append
     verdict = {"id": "p1", "ok": False, "code": "contrat", "detail": ["x"]}
     for topic in ("data_edit_result", "validation_sim", "roues_refusees"):
-        assert noeud.abonnements[topic][0] == 10   # volatile, comme les publieurs
-        noeud.abonnements[topic][1](_StringTimeFactice(msg=json.dumps(verdict)))
+        assert noeud.abonnements[topic].qos == 10   # volatile, comme les publieurs
+        noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=json.dumps(verdict)))
     assert recus == [build_feed(t, verdict) for t in ("data_edit_result", "validation_sim", "roues_refusees")]
 
 

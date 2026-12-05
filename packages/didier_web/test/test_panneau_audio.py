@@ -284,8 +284,8 @@ def _scenario(pont, noeud, veille, corps):
 def test_api_audio_relaie_la_veille_et_la_tete(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, domaine="43")
     assert noeud.hello_message("c1")["audio_banc"] is True
-    noeud.abonnements["chat_state"][1](types_msg("speaking"))
-    noeud.abonnements["chat_hearing"][1](types_msg(json.dumps({"entendu": "salut", "verdict": "gardé"})))
+    noeud.abonnements["chat_state"].rappel(types_msg("speaking"))
+    noeud.abonnements["chat_hearing"].rappel(types_msg(json.dumps({"entendu": "salut", "verdict": "gardé"})))
     veille = _FausseVeille()
 
     async def corps(client, _app):
@@ -349,7 +349,7 @@ def test_redetecter_puis_rouvre_le_micro_de_la_tete(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, domaine="43")
     monkeypatch.setattr(pont, "AUDIO_BANC_SONDE_S", 0.01)
     monkeypatch.setattr(pont, "AUDIO_BANC_PAUSE_MICRO_S", 0.01)
-    noeud.abonnements["chat_state"][1](types_msg("listening"))
+    noeud.abonnements["chat_state"].rappel(types_msg("listening"))
     veille = _FausseVeille()
     ws = _WsFactice()
 
@@ -389,7 +389,7 @@ def test_veille_injoignable_refuse_et_libere_la_redetection(pont, monkeypatch):
 def test_redetecter_ne_rallume_pas_une_parole_off(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, domaine="43")
     monkeypatch.setattr(pont, "AUDIO_BANC_SONDE_S", 0.01)
-    noeud.abonnements["chat_state"][1](types_msg("off"))
+    noeud.abonnements["chat_state"].rappel(types_msg("off"))
     veille = _FausseVeille()
     ws = _WsFactice()
 

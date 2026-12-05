@@ -37,8 +37,7 @@ def _odom(noeud, x, y, t=None, cap_deg=0.0):
     pose = types.SimpleNamespace(
         position=types.SimpleNamespace(x=x, y=y, z=0.0),
         orientation=types.SimpleNamespace(x=0.0, y=0.0, z=math.sin(demi), w=math.cos(demi)))
-    _qos, callback = noeud.abonnements["ground_truth/odom"]
-    callback(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
+    noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
 
 
 def _tableau(noeud):
@@ -81,7 +80,7 @@ def _reponses(noeud):
 
 def test_vocabulaire_latche_au_demarrage(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    qos = n.qos_publieurs["rehearsal/objects"]
+    qos = n.publishers["rehearsal/objects"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
     assert [json.loads(m) for m in _publie(n, "rehearsal/objects")] == [
         # x, y (ancre du POI) : ajoutés au lot A1 (sélecteur de jeu, regard vers l'objet).
@@ -141,7 +140,7 @@ def test_reponse_acceptee_publiee(regisseur, monkeypatch, tmp_path):
     assert _reponses(n) == [{"demande": {"cmd": "aller_voir", "objet": "Le Banc", "id": "carte/banc"},
                              "effect": "accepted",
                              "reason": None, "name": "banc", "source": "director"}]
-    assert n.qos_publieurs["rehearsal/chat_move_reply"] == 10          # VOLATILE : jamais rejouée
+    assert n.publishers["rehearsal/chat_move_reply"].qos == 10          # VOLATILE : jamais rejouée
 
 
 def test_go_stop_sans_reponse_au_geste(regisseur, monkeypatch, tmp_path):

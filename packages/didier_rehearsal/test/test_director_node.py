@@ -14,13 +14,12 @@ fermeture au fader).
 
 Revue adversariale R3 (2026-10-14) — mutations listées dans le rapport du lot.
 """
-import importlib
 import json
 import pathlib
 import sys
-import types
 
 import pytest
+import rclpy_factice
 import yaml
 
 LUBIE_BANC = "Un banc : tu veux t'asseoir. Tu n'as pas de fesses, ça t'inquiète."
@@ -35,81 +34,8 @@ BATTERIE = {"id": "batterie", "type": "speed", "value": 0.4, "t": 200, "duration
 
 # --- rclpy & theatre_interfaces factices ----------------------------------------------
 
-class _Publieur:
-    def __init__(self):
-        self.messages = []
-        self.livres = 0   # nombre de messages déjà renvoyés en écho (_echos)
-
-    def publish(self, msg):
-        self.messages.append(msg)
-
-    def get_subscription_count(self):
-        # Personne d'abonné à `route` : la relance après kill ne part jamais,
-        # et find_pids (pgrep) n'est même pas appelé (court-circuit du node).
-        return 0
-
-
-class _Logs:
-    def __init__(self):
-        self.lignes = []
-
-    def info(self, texte):
-        self.lignes.append(("info", texte))
-
-    def warning(self, texte):
-        self.lignes.append(("warning", texte))
-
-    def error(self, texte):
-        self.lignes.append(("error", texte))
-
-
-class _NodeFactice:
-    imposes = {}   # nom de paramètre -> valeur, posé par le test AVANT la construction
-
-    def __init__(self, nom):
-        self.params = {}
-        self.publishers = {}
-        self.qos_publieurs = {}   # topic -> QoS demandée à create_publisher
-        self.abonnements = {}   # topic -> (qos, callback)
-        self.logs = _Logs()
-
-    def declare_parameter(self, nom, defaut):
-        self.params[nom] = self.imposes.get(nom, defaut)
-
-    def get_parameter(self, nom):
-        return types.SimpleNamespace(value=self.params[nom])
-
-    def create_publisher(self, _type, topic, qos):
-        self.publishers[topic] = _Publieur()
-        self.qos_publieurs[topic] = qos
-        return self.publishers[topic]
-
-    def create_subscription(self, _type, topic, callback, qos):
-        self.abonnements[topic] = (qos, callback)
-
-    def create_timer(self, _periode, _callback):
-        pass   # les tests appellent _tick() eux-mêmes, horloge en main
-
-    def get_logger(self):
-        return self.logs
-
-
-class _StringTime:
-    def __init__(self, msg="", time=0, anim=False):
-        self.msg = msg
-        self.time = time
-        self.anim = anim
-
-
-
 # A0-4 (22/11) : configuration du corps sûr de la sim, celle que rehearsal.launch.py passe au régisseur.
 CONF_CORPS_SUR_SIM = str(pathlib.Path(__file__).resolve().parents[3] / "machines" / "sim" / "robot" / "corps_sur.yaml")
-
-class _QoS:
-    def __init__(self, depth=10, durability="VOLATILE"):
-        self.depth = depth
-        self.durability = durability
-
 
 class _Horloge:
     def __init__(self):
@@ -123,33 +49,14 @@ class _Horloge:
         return 1700000000.5
 
 
-def _module(nom, **attributs):
-    module = types.ModuleType(nom)
-    module.__dict__.update(attributs)
-    return module
-
-
 @pytest.fixture
 def regisseur(monkeypatch):
     """Le module director_node importé avec rclpy & theatre_interfaces simulés ;
     retiré de sys.modules à la fin pour ne rien laisser derrière."""
-    faux = {
-        "rclpy": _module("rclpy"),
-        "rclpy.node": _module("rclpy.node", Node=_NodeFactice),
-        "rclpy.qos": _module("rclpy.qos", QoSProfile=_QoS,
-                             DurabilityPolicy=types.SimpleNamespace(TRANSIENT_LOCAL="TRANSIENT_LOCAL")),
-        "theatre_interfaces": _module("theatre_interfaces"),
-        "theatre_interfaces.msg": _module("theatre_interfaces.msg", StringTime=_StringTime),
-        # Lot M1 « aller voir » : le régisseur lit la pose (borne de distance).
-        "nav_msgs": _module("nav_msgs"),
-        "nav_msgs.msg": _module("nav_msgs.msg", Odometry=object),
-    }
-    for nom, module in faux.items():
-        monkeypatch.setitem(sys.modules, nom, module)
-    monkeypatch.delitem(sys.modules, "didier_rehearsal.director_node", raising=False)
-    module = importlib.import_module("didier_rehearsal.director_node")
-    yield module
-    sys.modules.pop("didier_rehearsal.director_node", None)
+    banc = rclpy_factice.installer(monkeypatch)
+    module = banc.importer("didier_rehearsal.director_node")
+    module.banc_test = banc
+    return module
 
 
 def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params):
@@ -170,7 +77,7 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
                # gravent la LOGIQUE des lubies : jeu faux explicite, jeu=True pour le saut.
                "jeu": False}
     imposes.update(params)
-    monkeypatch.setattr(_NodeFactice, "imposes", imposes)
+    regisseur.banc_test.parametres.update(imposes)
     noeud = regisseur.DirectorNode()
     noeud.horloge = horloge
     return noeud
@@ -179,8 +86,7 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
 # --- outils de test -----------------------------------------------------------------
 
 def _recevoir(noeud, topic, texte):
-    _qos, callback = noeud.abonnements[topic]
-    callback(_StringTime(msg=texte))
+    noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte))
 
 
 def _cmd(noeud, cmd):
@@ -282,7 +188,7 @@ def test_start_apres_la_fin_rejoue_la_seance(regisseur, monkeypatch, tmp_path):
     # déjà démarrée et pas finie : warning, pas de reset
     _cmd(n, "start")
     assert _types(n).count("scenario_reset") == 1 and _types(n).count("scenario_start") == 2
-    assert ("warning", "scénario déjà démarré") in n.logs.lignes
+    assert ("warning", "scénario déjà démarré") in n.journal.lignes
 
 
 # --- (e) fermeture d'une lubie au fader ------------------------------------------------
@@ -421,9 +327,8 @@ def _voice_moves(noeud):
 
 def test_voix_abonnements_qos(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    qos, _callback = n.abonnements["jeu/chat_move"]
-    assert qos == 10                               # pas de latch : un vieil ordre ne rejoue pas
-    qos, _callback = n.abonnements["route_state_cause"]
+    assert n.abonnements["jeu/chat_move"].qos == 10                               # pas de latch : un vieil ordre ne rejoue pas
+    qos = n.abonnements["route_state_cause"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")   # latché DES DEUX côtés
 
 
@@ -717,7 +622,10 @@ def test_voix_fin_de_seance_annule_la_salve_en_vol(regisseur, monkeypatch, tmp_p
     assert _publie(n, "route") == ["on"]           # plus aucun « on » après la fin
 
 
-class _PublieurCasse(_Publieur):
+class _PublieurCasse(rclpy_factice.Publieur):
+    def __init__(self):
+        super().__init__(None, 10)
+
     def publish(self, msg):
         raise RuntimeError("DDS (test)")
 
@@ -729,7 +637,7 @@ def test_voix_echec_de_publication_du_0_ne_pose_pas_d_arret_fantome(regisseur, m
     sain = n.pub_speed
     n.pub_speed = _PublieurCasse()
     _voix(n, "stop", t=1001.0)                     # le « 0 » ne part pas
-    assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.logs.lignes)
+    assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.journal.lignes)
     n.pub_speed = sain
     _voix(n, "go", t=1005.0)                       # aucun arrêt fantôme à « rendre »
     assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "ignored", "reason": "deja_en_marche"}
@@ -759,7 +667,7 @@ def test_voix_callback_qui_leve_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_p
 
     monkeypatch.setattr(n, "_voice_move", casse)
     _voix(n, "go")                                 # ne lève pas
-    assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.logs.lignes)
+    assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.journal.lignes)
 
 
 # --- (i) Défaut trouvé en sim le 22/10 : RÈGLE GÉNÉRALE de l'arrêt vocal ---------
@@ -891,7 +799,7 @@ def test_journal_en_direct_publie_chaque_evenement(regisseur, monkeypatch, tmp_p
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
     # VOLATILE depth 10 (qos entier = défaut ROS) : jamais latché, un vieil événement
     # ne rejoue pas à l'ouverture de la page.
-    assert n.qos_publieurs["rehearsal/journal"] == 10
+    assert n.publishers["rehearsal/journal"].qos == 10
     n.log("essai_type", {"a": "é", "b": 1})
     assert _publie(n, "rehearsal/journal")[-1] == (
         '{"type": "essai_type", "payload": {"a": "é", "b": 1}, "t_ms": 1700000000500}')
@@ -911,7 +819,7 @@ def test_journal_en_direct_une_erreur_de_publication_ne_tue_pas_le_regisseur(
     n.pub_journal.publish = casse
     n.log("essai_type", {"x": 1})                  # ne doit pas lever
     assert _journal(n)[-1] == ("essai_type", {"x": 1})   # le JSONL est écrit quand même
-    assert ("error", "rehearsal/journal : RuntimeError('publication impossible')") in n.logs.lignes
+    assert ("error", "rehearsal/journal : RuntimeError('publication impossible')") in n.journal.lignes
     _cmd(n, "start")                               # le régisseur reste vivant
     assert _publie(n, "rehearsal/state")[-1] == SEANCE_EN_COURS
 
@@ -927,7 +835,7 @@ SEANCE_TERMINEE = '{"seance": "terminee", "arret_vocal": false}'
 def test_etat_seance_latche_et_publie_au_demarrage(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
     # TRANSIENT_LOCAL depth 1 : une page ouverte APRÈS le START voit l'état courant.
-    qos = n.qos_publieurs["rehearsal/state"]
+    qos = n.publishers["rehearsal/state"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
     assert _publie(n, "rehearsal/state") == [SEANCE_ATTENTE]
 

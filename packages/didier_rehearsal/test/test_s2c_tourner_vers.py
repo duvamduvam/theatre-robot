@@ -455,8 +455,7 @@ def test_node_c1_tourner_vers_de_david_sous_son_arret_meme_regle_que_tourner(reg
 def _odom_brut(noeud, x, y, q):
     pose = types.SimpleNamespace(position=types.SimpleNamespace(x=x, y=y, z=0.0),
                                  orientation=types.SimpleNamespace(x=q[0], y=q[1], z=q[2], w=q[3]))
-    _qos, callback = noeud.abonnements["ground_truth/odom"]
-    callback(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
+    noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
 
 
 @pytest.mark.parametrize("x, q", [(0.0, (0.0, 0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, math.nan, 1.0)),

@@ -19,12 +19,11 @@ Passe de mutation du lot M2 (chaque ligne doit rougir) :
   - garde « animation a la main » retirée de _on_look -> test_node_look_ignore_pendant_une_animation
   - cancel_look retiré de _on_animation_state -> test_node_animation_coupe_le_geste_en_vol
 """
-import importlib
 import json
 import sys
-import types
 
 import pytest
+import rclpy_factice
 
 from didier_core.move.gaze_control import (LOOK, LOST, TRACKING, GazeControl, look_course_deg,
                                      parse_look)
@@ -171,99 +170,30 @@ def test_nouvel_ordre_remplace_le_precedent():
 
 # --- node, rclpy simulé ---------------------------------------------------------------
 
-class _StringTime:
-    def __init__(self, msg="", time=0, anim=False):
-        self.msg, self.time = msg, time
-
-
-class _Float64:
-    def __init__(self, data=0.0):
-        self.data = data
-
-
-class _Publieur:
-    def __init__(self, journal, topic):
-        self.journal, self.topic = journal, topic
-
-    def publish(self, msg):
-        self.journal.append((self.topic, round(msg.data, 6) if isinstance(msg, _Float64) else msg.msg))
-
-
-class _Logs:
-    def __init__(self):
-        self.lignes = []
-
-    def info(self, texte):
-        self.lignes.append(texte)
-
-    warn = warning = error = info
-
-
-class _NodeFactice:
-    imposes = {}
-
-    def __init__(self, _nom):
-        self.params, self.publies, self.abonnements = {}, [], {}
-        self.logs = _Logs()
-
-    def declare_parameter(self, nom, defaut):
-        self.params[nom] = self.imposes.get(nom, defaut)
-
-    def get_parameter(self, nom):
-        return types.SimpleNamespace(value=self.params[nom])
-
-    def create_publisher(self, _type, topic, _qos):
-        return _Publieur(self.publies, topic)
-
-    def create_subscription(self, _type, topic, callback, _qos):
-        self.abonnements[topic] = callback
-
-    def create_timer(self, _periode, _callback):
-        pass
-
-    def get_logger(self):
-        return self.logs
-
-
-def _module(nom, **attributs):
-    module = types.ModuleType(nom)
-    module.__dict__.update(attributs)
-    return module
+def _resume(msg):
+    """Ce que `publies` retient : l'angle en radians arrondi, ou le texte d'un StringTime."""
+    return round(msg.data, 6) if isinstance(msg, rclpy_factice.Float64) else msg.msg
 
 
 @pytest.fixture
 def fabrique(monkeypatch):
-    faux = {
-        "rclpy": _module("rclpy"),
-        "rclpy.node": _module("rclpy.node", Node=_NodeFactice),
-        "rclpy.qos": _module("rclpy.qos", QoSProfile=lambda **kw: kw,
-                             DurabilityPolicy=types.SimpleNamespace(TRANSIENT_LOCAL="TRANSIENT_LOCAL")),
-        "theatre_interfaces": _module("theatre_interfaces"),
-        "theatre_interfaces.msg": _module("theatre_interfaces.msg", StringTime=_StringTime),
-        "geometry_msgs": _module("geometry_msgs"),
-        "geometry_msgs.msg": _module("geometry_msgs.msg", PointStamped=object),
-        "std_msgs": _module("std_msgs"),
-        "std_msgs.msg": _module("std_msgs.msg", Float64=_Float64),
-    }
-    for nom, module in faux.items():
-        monkeypatch.setitem(sys.modules, nom, module)
-    monkeypatch.delitem(sys.modules, "didier_core.nodes.gaze_follower_node", raising=False)
-    module = importlib.import_module("didier_core.nodes.gaze_follower_node")
+    banc = rclpy_factice.installer(monkeypatch)
+    banc.resume_publie = _resume
+    module = banc.importer("didier_core.nodes.gaze_follower_node")
     horloge = {"ms": 0}
     monkeypatch.setattr(module, "_now_ms", lambda: horloge["ms"])
 
     def creer(**imposes):
-        monkeypatch.setattr(_NodeFactice, "imposes", imposes)
+        banc.parametres.update(imposes)
         noeud = module.GazeFollowerNode()
         noeud.horloge = horloge
         return noeud
 
-    yield creer
-    sys.modules.pop("didier_core.nodes.gaze_follower_node", None)
+    return creer
 
 
 def _recevoir(noeud, topic, texte, time=0):
-    noeud.abonnements[topic](_StringTime(msg=texte, time=time))
+    noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte, time=time))
 
 
 def _ticks(noeud, debut, fin):
@@ -304,7 +234,7 @@ def test_node_direction_inconnue_rien(fabrique):
     n = fabrique()
     _recevoir(n, "look", json.dumps({"dir": "haut"}))
     _ticks(n, 0, 500)
-    assert n.publies == [] and any("illisible" in l for l in n.logs.lignes)
+    assert n.publies == [] and any("illisible" in l for _, l in n.journal.lignes)
 
 
 def test_node_angle_sature_journalise(fabrique):
@@ -312,7 +242,7 @@ def test_node_angle_sature_journalise(fabrique):
     _recevoir(n, "look", json.dumps({"angle_deg": 90, "hold_ms": 1000}))
     _ticks(n, 0, 1500)
     assert _dernier(n, "neck") == "30"               # course max du cou, pas 90°
-    assert any("saturé" in l for l in n.logs.lignes)
+    assert any("saturé" in l for _, l in n.journal.lignes)
 
 
 def test_node_look_ignore_pendant_une_animation(fabrique):
@@ -393,7 +323,7 @@ def test_node_look_ne_meurt_jamais(fabrique, monkeypatch):
         raise KeyError("bug")
     monkeypatch.setattr(module, "parse_look", explose)
     _recevoir(n, "look", '{"angle_deg": 10}')                # ne lève pas
-    assert any("KeyError" in l for l in n.logs.lignes)
+    assert any("KeyError" in l for _, l in n.journal.lignes)
 
 
 @pytest.mark.parametrize("raw", ['{"angle_deg": 1%s}' % ("0" * 400), "[" * 100000 + "]" * 100000])
@@ -401,7 +331,7 @@ def test_node_payload_hostile_refuse_journalise(fabrique, raw):
     n = fabrique()
     _recevoir(n, "look", raw)
     _ticks(n, 0, 300)
-    assert n.publies == [] and any("illisible" in l for l in n.logs.lignes)
+    assert n.publies == [] and any("illisible" in l for _, l in n.journal.lignes)
 
 
 @pytest.mark.parametrize("gain", [0, -5])
@@ -433,4 +363,4 @@ def test_node_flux_de_look_rend_la_main_au_suivi(fabrique):
     _ticks(n, 2000, 2500)
     _recevoir(n, "look", json.dumps({"angle_deg": 30, "hold_ms": 8000}))   # verrou jusqu'à 6000
     assert n.gaze.state != LOOK
-    assert sum("trop de réarmements" in l for l in n.logs.lignes) == 1
+    assert sum("trop de réarmements" in l for _, l in n.journal.lignes) == 1

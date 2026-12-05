@@ -13,121 +13,41 @@ Revue M1 (31/10) :
   - ordre répété pour le même objet qui relance -> test_meme_objet_redemande_rien
   - zéro de facteur 0 non publié (créneau rendu) -> test_fader_a_zero_zero_publie_a_chaque_tick
 """
-import importlib
 import json
 import math
 import sys
 import types
 
 import pytest
+import rclpy_factice
 import yaml
 
 ROUTE = {"name": "essai", "waypoints": [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0], [30.0, 0.0]], "pois": []}
 ORDRE = json.dumps({"name": "anneaux", "x": 12.0, "y": 3.0, "standoff": 1.5})
 
 
-class _Vector3:
-    def __init__(self, x=0.0, y=0.0, z=0.0):
-        self.x, self.y, self.z = x, y, z
-
-
-class _Twist:
-    def __init__(self, linear=None, angular=None):
-        self.linear = linear or _Vector3()
-        self.angular = angular or _Vector3()
-
-
-class _StringTime:
-    def __init__(self, msg="", time=0, anim=False):
-        self.msg = msg
-
-
-class _QoS:
-    def __init__(self, depth=10, durability="VOLATILE"):
-        self.depth, self.durability = depth, durability
-
-
-class _Publieur:
-    def __init__(self, journal, topic):
-        self.journal, self.topic = journal, topic
-
-    def publish(self, msg):
-        if isinstance(msg, _Twist):
-            self.journal.append((self.topic, (round(msg.linear.x, 6), round(msg.angular.z, 6))))
-        else:
-            self.journal.append((self.topic, msg.msg))
-
-
-class _Logs:
-    def __init__(self):
-        self.lignes = []
-
-    def info(self, texte):
-        self.lignes.append(texte)
-
-    warning = error = info
-
-
-class _NodeFactice:
-    imposes = {}
-
-    def __init__(self, _nom):
-        self.params, self.publies, self.abonnements = {}, [], {}
-        self.logs = _Logs()
-
-    def declare_parameter(self, nom, defaut):
-        self.params[nom] = self.imposes.get(nom, defaut)
-
-    def get_parameter(self, nom):
-        return types.SimpleNamespace(value=self.params[nom])
-
-    def create_publisher(self, _type, topic, _qos):
-        return _Publieur(self.publies, topic)
-
-    def create_subscription(self, _type, topic, callback, _qos):
-        self.abonnements[topic] = callback
-
-    def create_timer(self, _periode, _callback):
-        pass
-
-    def get_logger(self):
-        return self.logs
-
-
-def _module(nom, **attributs):
-    module = types.ModuleType(nom)
-    module.__dict__.update(attributs)
-    return module
+def _resume(msg):
+    """Ce que `publies` retient : la consigne roues arrondie, ou le texte d'un StringTime."""
+    if isinstance(msg, rclpy_factice.Twist):
+        return (round(msg.linear.x, 6), round(msg.angular.z, 6))
+    return msg.msg
 
 
 @pytest.fixture
 def pilote(monkeypatch, tmp_path):
-    faux = {
-        "rclpy": _module("rclpy"),
-        "rclpy.node": _module("rclpy.node", Node=_NodeFactice),
-        "rclpy.qos": _module("rclpy.qos", QoSProfile=_QoS,
-                             DurabilityPolicy=types.SimpleNamespace(TRANSIENT_LOCAL="TRANSIENT_LOCAL")),
-        "theatre_interfaces": _module("theatre_interfaces"),
-        "theatre_interfaces.msg": _module("theatre_interfaces.msg", StringTime=_StringTime),
-        "geometry_msgs": _module("geometry_msgs"),
-        "geometry_msgs.msg": _module("geometry_msgs.msg", Twist=_Twist, Vector3=_Vector3),
-        "nav_msgs": _module("nav_msgs"),
-        "nav_msgs.msg": _module("nav_msgs.msg", Odometry=object),
-    }
-    for nom, module in faux.items():
-        monkeypatch.setitem(sys.modules, nom, module)
-    monkeypatch.delitem(sys.modules, "didier_rehearsal.route_driver_node", raising=False)
-    module = importlib.import_module("didier_rehearsal.route_driver_node")
+    banc = rclpy_factice.installer(monkeypatch)
+    banc.resume_publie = _resume
+    module = banc.importer("didier_rehearsal.route_driver_node")
     monkeypatch.setenv("ROS_DOMAIN_ID", "43")
     horloge = {"ms": 0}
     monkeypatch.setattr(module, "_now_ms", lambda: horloge["ms"])
     route = tmp_path / "route.yaml"
     route.write_text(yaml.safe_dump(ROUTE), encoding="utf-8")
-    monkeypatch.setattr(_NodeFactice, "imposes", {"route_file": str(route), "speed": 1.0})
+    banc.parametres.update({"route_file": str(route), "speed": 1.0})
     noeud = module.RouteDriverNode()
     noeud.horloge = horloge
+    noeud.banc = banc
     yield noeud
-    sys.modules.pop("didier_rehearsal.route_driver_node", None)
 
 
 def _odom(noeud, x, y, yaw, ms):
@@ -135,11 +55,11 @@ def _odom(noeud, x, y, yaw, ms):
     pose = types.SimpleNamespace(
         position=types.SimpleNamespace(x=x, y=y, z=0.0),
         orientation=types.SimpleNamespace(x=0.0, y=0.0, z=math.sin(yaw / 2), w=math.cos(yaw / 2)))
-    noeud.abonnements["ground_truth/odom"](types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
+    noeud.abonnements["ground_truth/odom"].rappel(types.SimpleNamespace(pose=types.SimpleNamespace(pose=pose)))
 
 
 def _recevoir(noeud, topic, texte):
-    noeud.abonnements[topic](_StringTime(msg=texte))
+    noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte))
 
 
 def _tick(noeud, ms):
@@ -245,7 +165,7 @@ def test_delai_max_abandon_et_etat_off(pilote):
     pilote.publies.clear()
     _tick(pilote, 60021)                            # 60 s après l'ordre (reçu à 10 ms)
     assert _twists(pilote) == [(0.0, 0.0)] and _etats(pilote) == ["off"]
-    assert any(l.startswith("goto_abort") and '"timeout"' in l for l in pilote.logs.lignes)
+    assert any(l.startswith("goto_abort") and '"timeout"' in l for _, l in pilote.journal.lignes)
 
 
 def test_manoeuvre_plafonnee_par_la_croisiere(pilote):
@@ -262,7 +182,7 @@ def test_manoeuvre_plafonnee_par_la_croisiere(pilote):
 
 def test_manoeuvre_plafonnee_par_max_ang_du_node(monkeypatch, tmp_path, pilote):
     module = sys.modules["didier_rehearsal.route_driver_node"]
-    monkeypatch.setattr(_NodeFactice, "imposes", dict(_NodeFactice.imposes, max_ang=0.3))
+    pilote.banc.parametres["max_ang"] = 0.3
     assert module.RouteDriverNode().goto_config.max_ang == 0.3
 
 
