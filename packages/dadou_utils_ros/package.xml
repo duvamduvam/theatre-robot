@@ -3,7 +3,7 @@
 <package format="3">
   <name>dadou_utils_ros</name>
   <version>0.1.0</version>
-  <description>Lib partagée du parc Didier (communication série/WebSocket/LoRa, fichiers JSON, LCD, journalisation, utilitaires). Python pur, importable sans ROS. Disparaît à L5 (59 % de code mort) : d'ici là elle garde son nom.</description>
+  <description>Lib partagée du parc Didier (communication série/WebSocket/LoRa, fichiers JSON, journalisation, utilitaires). Python pur, importable sans ROS. Disparaît à L5 (59 % de code mort) : d'ici là elle garde son nom.</description>
   <maintainer email="achats@duvam.net">dadou</maintainer>
   <license>MIT</license>
 

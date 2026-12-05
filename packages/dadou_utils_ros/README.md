@@ -1,6 +1,6 @@
 # dadou_utils_ros — la lib partagée du parc Didier
 
-Communication (série, WebSocket, LoRa), fichiers JSON, écrans LCD, journalisation et
+Communication (série, WebSocket, LoRa), fichiers JSON, journalisation et
 utilitaires importés par le robot, la vision et la télécommande (120 fichiers l'importent).
 Python pur, importable sur le PC sans ROS. **Elle disparaît au lot L5** (59 % de code mort) :
 d'ici là elle garde son nom et reste stable — ne pas y ajouter de code neuf, utiliser
@@ -17,7 +17,7 @@ Ces liens sont supprimés ; `conf/`, `docs/`, `scripts/` sont restés dans `lega
 - **Dépend de** `theatre_contrats` : `utils_static.py` en ré-exporte le contrat (shim). Sans ce
   package dans le même `src/`, tout import de la lib échoue.
 - **Données attendues** : aucune dans le package (les chemins de données — `json/`, `medias/` —
-  sont résolus par `robot_config.py`, côté cœur). Les polices LCD (`fonts/`) sont dans le module.
+  sont résolus par `robot_config.py`, côté cœur).
 - **Variables d'environnement** : aucune.
 - **Dépendances pip** non déclarées au package (`filetype`, `colorlog`, `psutil`,
   `requirements-test.txt`) : fournies par les images (voir les Dockerfiles de `legacy/`).
