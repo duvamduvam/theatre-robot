@@ -86,8 +86,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    scène ; toujours possible. **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
    touché avec un jeu `ok`, il clignote tant qu'aucune `jeu/intention` reçue après ne dit `verrou` (le
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
-   gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge. GO ou un nouveau STOP
-   ferment le cycle. Un verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit
+   gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
+   n'est ni relancé ni fermé. GO ou un nouveau STOP avec un jeu `ok` ferment le cycle. Un verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit
    alors pas. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;

@@ -1474,7 +1474,10 @@ relecture adverse.
     vivant** au toucher (`corps/etat` frais : 3 s télécommande, 5 s page) ; sans jeu (vrai robot sans
     `didier_jeu`, mode dégradé), le STOP reste rouge, le pied dit déjà « aucun retour du robot ». **Le
     cycle se ferme** à l'accusé (gris), sur un GO envoyé (télécommande ou page, chacune le sien) ou sur
-    un nouveau STOP. Rien ne change à ce que publient les STOP, ni au bouton GO et à ses règles.
+    un nouveau STOP avec un jeu vivant (qui le relance). **Un nouveau STOP sans jeu vivant ne change
+    rien** (seconde relecture, N1 corrigé : le « retente » parti lui aussi dans le vide effaçait
+    l'alarme) : le cycle en cours clignote encore et « STOP non reçu · retente » reste (sur la
+    télécommande, c'est le bandeau de ce STOP) ; sans cycle, il n'en ouvre pas. Rien ne change à ce que publient les STOP, ni au bouton GO et à ses règles.
     **Écrit en L5 (branche `l5-t56`)** : `logique.vue()["stop_bouton"]` (`rouge`, `eteint` = la
     demi-période sombre du clignotement, 500 ms, ou `gris`), dessiné par `ecran._pied` sur le bouton
     STOP seulement ; `_a_stop` publie exactement comme avant, puis `_suivre_accuse` lit le jeu et le
@@ -1487,10 +1490,18 @@ relecture adverse.
     revient avec le jeu. Un bandeau plus récent passe 2,5 s devant « STOP non reçu · retente ». Page
     scène : `jeu/intention` arrive déjà dans les topics du `state` ; le cycle dans `scene_jeu.js`
     (écouteurs posés après celui d'`envoyerJeu`, qui reste intact ; classes `jeu-stop-attente`,
-    `jeu-stop-accuse`, rafraîchies toutes les 250 ms). **Limites acceptées** : une intention mise en
-    file avant le toucher et traitée après compte comme accusé (elle ne dit `verrou` que si David
-    l'avait déjà posé) ; un `jeu_node` relancé qui relit une route coupée par David reprend son verrou
+    `jeu-stop-accuse`, rafraîchies toutes les 250 ms). **Limites acceptées** : une intention publiée
+    AVANT le toucher et traitée après compte comme accusé. Fenêtre : sur la télécommande, une intention
+    encore en vol (ou en file) au moment du toucher ; sur la page, la période du `state` (2 s : le
+    `state` qui suit le clic peut porter une intention publiée avant lui). Elle dit `verrou` vrai si
+    David l'avait posé à sa publication — y compris juste avant un GO : un STOP fait juste après un GO
+    (moins d'une fenêtre) peut ainsi recevoir un faux gris si le jeu meurt entre le GO et le STOP
+    (seconde relecture, N2). Et un `jeu_node` relancé qui relit une route coupée par David reprend son verrou
     et donne le gris à un STOP perdu — Didier est déjà arrêté par David, c'est accepté. Tests :
     `telecommande_core/test/test_accuse_stop.py`, `didier_web/test/test_accuse_stop.py` (le vrai
-    `scene_jeu.js` joué par node ; sans node, sautés comme les autres tests node de la suite) ; 28
-    mutants rouges.
+    `scene_jeu.js` joué par node ; sans node, sautés comme les autres tests node de la suite).
+    Mutants, rejoués sur le code final : 32, tous rouges — 27 écrits avec le lot (accusé, ouverture et
+    fermeture du cycle, N1 des deux côtés, bandeau, bornes 3 s / 5 s, clignotement, couleurs) et 5 des
+    relecteurs (rafraîchissement, deux règles CSS, `jeu/intention` dans le `state`, accusé suivi avant
+    le désarmement — N3). Les 17 mutants de la première version (accusé sur `corps/etat`) ne
+    s'appliquent plus : leur code est parti.
