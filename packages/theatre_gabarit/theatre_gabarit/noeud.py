@@ -21,7 +21,7 @@ Ce que fait le nœud de tout appareil, écrit UNE fois :
   murale ne doit pas figer (relecture de L4b : 1 h de recul = 1 199 Twist poussés sans cause) ;
   l'enveloppe d'état garde un horodatage MURAL (`murale_ms`), à part. Un appareil dont la logique
   publie une heure lue par un autre (la sono : `debut_ms`, comparé par la page scène à l'heure du
-  navigateur) passe `horloge_ms=murale_ms`.
+  navigateur) garde la logique monotone et reçoit `murale_ms` à part, pour la seule publication (T5).
 
 Composition, pas héritage : `NoeudAppareil` TIENT un nœud rclpy (`self.ros`), l'appareil n'en
 dérive pas (pas de classe mère riche, spec L3 décision 1). Le nœud mince de l'appareil ne fait

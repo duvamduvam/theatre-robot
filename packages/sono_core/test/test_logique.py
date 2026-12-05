@@ -20,11 +20,23 @@ CUT_REPOS = {"nom": "cut_voice", "type": "relais", "valeur": False, "sante": "ok
 RIDEAU_REPOS = {"nom": "rideau", "type": "relais", "valeur": False, "sante": "ok"}
 
 
+MURALE0 = 5_000_000_000   # heure du PC (ms) à l'instant monotone 1000 des essais
+
+
+class Heure:
+    """L'heure murale simulée : `ms` se règle à la main (un recul = on la baisse)."""
+    def __init__(self, ms=MURALE0):
+        self.ms = ms
+
+    def __call__(self):
+        return self.ms
+
+
 def _sono(disponible=True, en_cours=True, sante_audio="ok", sante_relais="ok"):
     pilote = types.SimpleNamespace(
         audio=Enregistreur(sante=sante_audio, disponible=disponible, en_cours=en_cours),
         relais=Enregistreur(sante=sante_relais))
-    return Sono(pilote, REGLAGES, MANIFESTE), pilote
+    return Sono(pilote, REGLAGES, MANIFESTE, Heure()), pilote
 
 
 def _sans_sante(journal):
@@ -48,9 +60,10 @@ def test_jouer_arrete_puis_joue_et_rejouer_repart_du_debut():
     sono, p = _sono()
     sono.audio(BEGAIEMENT, 1000)
     assert sono.etat(1000)[0][0] == {"nom": "audio", "type": "audio", "valeur": BEGAIEMENT,
-                                     "debut_ms": 1000, "duree_ms": 2160, "sante": "ok"}
+                                     "debut_ms": MURALE0, "duree_ms": 2160, "sante": "ok"}
+    sono.murale_ms.ms += 800
     sono.audio(BEGAIEMENT, 1800)
-    assert sono.etat(1800)[0][0]["debut_ms"] == 1800
+    assert sono.etat(1800)[0][0]["debut_ms"] == MURALE0 + 800
     assert _sans_sante(p.audio.journal) == [
         ("disponible", (BEGAIEMENT,)), ("arreter", ()), ("jouer", (BEGAIEMENT,)),
         ("disponible", (BEGAIEMENT,)), ("arreter", ()), ("jouer", (BEGAIEMENT,))]
@@ -60,7 +73,23 @@ def test_duree_inconnue_au_manifeste_reste_nulle():
     sono, _ = _sono()
     sono.audio("didier20/superbe-jack.mp3", 7)
     assert sono.etat(7)[0][0]["duree_ms"] is None
-    assert sono.etat(7)[0][0]["debut_ms"] == 7
+    assert sono.etat(7)[0][0]["debut_ms"] == MURALE0
+
+
+def test_un_recul_de_l_heure_murale_ne_change_ni_la_tenue_ni_le_debut_publie():
+    """T5 : tenues et débuts sont des durées sur l'horloge de la logique (monotone) ; l'heure murale
+    ne sert qu'à PUBLIER `debut_ms`. Un recul d'une heure du PC pendant une tenue ne l'allonge pas."""
+    sono, _ = _sono()
+    sono.relais("cut_voice", 1000)
+    sono.audio(BEGAIEMENT, 1000)
+    sono.murale_ms.ms -= 3_600_000              # l'heure du PC recule d'une heure
+    sono.tic(1499)
+    assert sono.etat(1499)[0][1]["valeur"] is True
+    sono.tic(1500)                              # la tenue de 500 ms finit à l'heure monotone
+    organes = sono.etat(1500)[0]
+    assert organes[1]["valeur"] is False
+    # début publié = maintenant (murale, reculée) moins l'âge de la lecture (500 ms)
+    assert organes[0]["debut_ms"] == MURALE0 - 3_600_000 - 500
 
 
 def test_stop_arrete():
@@ -94,9 +123,10 @@ def test_refus_de_chemin_ne_coupe_pas_la_lecture(chemin, code):
     sono, p = _sono()
     sono.audio(BEGAIEMENT, 1000)
     sono.audio(chemin, 1200)
+    sono.murale_ms.ms += 200
     organes, refus = sono.etat(1200)
     assert refus == {"code": code, "detail": chemin, "t_ms": 1200}
-    assert organes[0]["valeur"] == BEGAIEMENT and organes[0]["debut_ms"] == 1000
+    assert organes[0]["valeur"] == BEGAIEMENT and organes[0]["debut_ms"] == MURALE0
     assert _sans_sante(p.audio.journal)[-1] == ("jouer", (BEGAIEMENT,))
 
 
