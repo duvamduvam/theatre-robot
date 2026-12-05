@@ -16,6 +16,10 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | — | `paire_jeu` | **lot L4c** (30/11) : la grande paire STOP / GO de la page scène, allumée selon `corps/etat` et `rehearsal/state` (dans `state.jeu_paire`) — affichage seul, le STOP ne change pas |
 | — | `tickets` | « Noter un problème » : contenu, nom, écriture atomique dans `log/tickets/`, pare-rafale de 2 s commun à la page (message WebSocket `ticket`) et, depuis **L4c**, à la télécommande (topic `ticket`, origine `telecommande`) |
 | — | `video` | **L4c** (D20) : retour vidéo sorti du pont — dernière frame JPEG par flux, `/video`, `/perception`, `/exterior` en MJPEG |
+| — | `diffusion_ws` | **L5-7a** (D11) : sorti du pont — envoi à un client, à tous, et file du flux (thread spin → asyncio, consommateur unique) |
+| — | `commandes_ws` | **L5-7a** (D11) : sorti du pont — handlers des messages clients (session, STOP, `cmd`, `drive`, ticket, données) ; la table type → handler et le réarmement du corps sûr restent dans le nœud |
+| — | `relais_audio` | **L5-7a** (D11) : sorti du pont — onglet « Audio » (sim seulement) : relais de la veille du banc PC, `GET /api/audio`, réouverture du micro de la tête |
+| — | `api_lecture` | **L5-7a** (D11) : sorti du pont — `GET /api/catalog`, `/api/data`, `/api/bugs-joues` (lecture seule) |
 
 ## `catalogue_node` (L1c)
 
