@@ -10,7 +10,7 @@ Mutations du lot M2 (doivent rougir) :
 import json
 import math
 
-from test.unit.test_route_driver_goto import (_etats, _odom, _recevoir, _tick, _twists,
+from test_route_driver_goto import (_etats, _odom, _recevoir, _tick, _twists,
                                                      pilote)  # noqa: F401 (fixture)
 
 PIVOT_GAUCHE = json.dumps({"turn_rad": math.radians(90)})

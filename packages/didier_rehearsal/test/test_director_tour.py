@@ -17,9 +17,9 @@ import json
 
 import pytest
 
-from test.unit.test_director_node import (LUBIE, _creer, _echos, _etat_route, _fader, _journal, _poi,
+from test_director_node import (LUBIE, _creer, _echos, _etat_route, _fader, _journal, _poi,
                                                  _publie, _recevoir, _voix, regisseur)  # noqa: F401 (fixture)
-from test.unit.test_director_node_goto import _intention, _odom
+from test_director_node_goto import _intention, _odom
 from didier_rehearsal.director import decide_tour
 from didier_rehearsal.route import Tour
 from theatre_contrats.objets import Objet, Tableau

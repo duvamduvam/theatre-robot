@@ -22,7 +22,7 @@ from didier_rehearsal.director import (GotoPolicy, VoiceMove, decide_forward, de
                                       objects_payload, poi_name_of, standoff_pour, garde_corps_sur_m)
 from didier_corps_sur.reglages import charger_reglages
 
-PACKAGES = pathlib.Path(__file__).resolve().parents[3]
+PACKAGES = pathlib.Path(__file__).resolve().parents[2]
 from theatre_contrats.objets import Objet, Tableau
 from didier_rehearsal.route import Poi, Tour
 

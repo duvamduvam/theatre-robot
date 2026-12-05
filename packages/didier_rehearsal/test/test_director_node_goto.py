@@ -19,7 +19,7 @@ import pytest
 
 from theatre_contrats.objets import Objet, Tableau, encoder
 
-from test.unit.test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _echos, _etat_route,
+from test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _echos, _etat_route,
                                                  _fader, _journal, _poi, _publie, _recevoir, _tick_a,
                                                  _voix, regisseur)  # noqa: F401 (fixture)
 

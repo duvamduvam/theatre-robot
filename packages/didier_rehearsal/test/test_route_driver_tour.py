@@ -10,7 +10,7 @@ Mutations du lot M3 (doivent rougir) :
 """
 import json
 
-from test.unit.test_route_driver_goto import (_etats, _odom, _recevoir, _tick, _twists,
+from test_route_driver_goto import (_etats, _odom, _recevoir, _tick, _twists,
                                                      pilote)  # noqa: F401 (fixture)
 
 # Centre (5 ; 2), rayon 2 : Didier en (5 ; 0) est SUR le cercle, cap +x = tangent

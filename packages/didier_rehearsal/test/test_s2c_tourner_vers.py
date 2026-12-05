@@ -191,10 +191,10 @@ def test_garde_objet_pas_ici_refuse_quand_meme():
 
 # ================================================================ node (rclpy simulé)
 # Banc RÉUTILISÉ de test_director_node.py / test_director_node_goto.py.
-from test.unit.test_director_node import (LUBIE, _cmd, _creer, _etat_route, _fader,  # noqa: E402
+from test_director_node import (LUBIE, _cmd, _creer, _etat_route, _fader,  # noqa: E402
                                           _journal, _publie, _recevoir, _tick_a, _voice_moves, _voix,
                                           regisseur)  # noqa: F401
-from test.unit.test_director_node_goto import _odom, _tableau  # noqa: E402
+from test_director_node_goto import _odom, _tableau  # noqa: E402
 
 
 def _tourner_vers(noeud, objet, cap_deg=0.0, x=0.0, y=0.0):

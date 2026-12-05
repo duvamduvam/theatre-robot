@@ -324,5 +324,10 @@ docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
 ```
 (départ, POI enter/exit, la télécommande écrase, zéro franc à `route off`, arrivée au hangar — seuils gravés dans le script.)
 
-**Tests** : `.venv/bin/pytest robot/tests/unit/test_route_follower.py robot/tests/unit/test_rehearsal_contract.py`
+**Tests** : depuis L5-4b (D5) la suite est chez le paquet, `packages/didier_rehearsal/test/` :
+`cd packages/didier_rehearsal && ../../.venv/bin/python -m pytest -q -o addopts=` (22 fichiers, 640 tests ; `test_route_follower.py`,
+`test_goto*.py`, `test_director*.py`, `test_route_driver_*.py`, `test_scenario.py`, `test_tours.py`…). Restent dans le cœur
+(`packages/didier_core/test/unit/`), parce qu'ils lisent plusieurs paquets : `test_rehearsal_contract.py` (plafonds
+identiques au suivi de personne, anti-fuite hors du code embarqué), `test_chantiers_world.py` (monde de `didier_sim` contre
+l'itinéraire), `test_route_reprise.py` (monde, réglages du corps sûr), `test_equivalence_decodeurs.py`, `test_namespace_contract.py`.
 (valeurs gravées ; chaque lot inclut une passe de mutation, cf. étude §11.4).

@@ -17,7 +17,7 @@ import yaml
 from didier_rehearsal.route import (Poi, Route, RouteConfig, RouteError, RouteFollower, load_route,
                                    nearest_ahead_index, normalize_name)
 
-ROOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
+ROOT = pathlib.Path(__file__).resolve().parents[3] / "legacy" / "dadou_robot_ros"
 PACKAGES = ROOT.parents[1] / "packages"          # packages/ du mono-dépôt (L1e-1)
 CHANTIERS = PACKAGES / "didier_rehearsal" / "config" / "chantiers.yaml"
 LIGNE = ((0.0, 0.0), (10.0, 0.0), (20.0, 0.0), (30.0, 0.0))

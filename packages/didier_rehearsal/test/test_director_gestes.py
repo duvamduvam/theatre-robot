@@ -16,10 +16,10 @@ import math
 
 import pytest
 
-from test.unit.test_director_node import (LUBIE, _cmd, _creer, _echos, _etat_route, _fader,
+from test_director_node import (LUBIE, _cmd, _creer, _echos, _etat_route, _fader,
                                                  _journal, _publie, _recevoir, _voix,
                                                  regisseur)  # noqa: F401 (fixture)
-from test.unit.test_director_node_goto import _odom
+from test_director_node_goto import _odom
 from didier_rehearsal.director import decide_forward, decide_turn
 
 
