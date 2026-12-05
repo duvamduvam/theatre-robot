@@ -9,7 +9,7 @@ import os
 import pytest
 
 from didier_core.robot_config import config
-from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
+from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_web import validation_sim
 from didier_web.validation_sim import Journal, Observateur
 from theatre_contrats import donnees

@@ -17,7 +17,7 @@ from rclpy.node import Node
 from dadou_utils_ros.logging_conf import LoggingConf
 from dadou_utils_ros.utils.status import Status
 from theatre_contrats.topics import SYSTEM
-from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
+from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.nodes.message_action import construire_message_action
 from didier_core.nodes.payload import decode
 from didier_core.robot_config import config

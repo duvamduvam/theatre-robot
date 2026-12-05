@@ -10,7 +10,8 @@ from theatre_contrats.organs import AUDIO, NECK, FACE, WHEELS, LEFT_ARM, RIGHT_A
     ROBOT_LIGHTS
 from theatre_contrats.topics import ANIMATION, LIGHTS
 from theatre_contrats.keys import AUDIOS, KEY, KEYS, FACES, NAME, DURATION, RANDOM, TYPE
-from dadou_utils_ros.utils_static import SEQUENCES_DIRECTORY, JSON_DIRECTORY
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart

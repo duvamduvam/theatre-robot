@@ -11,8 +11,12 @@ theatre_contrats sur son chemin — colcon (package dans src/ du workspace) dans
 les conteneurs, conftest.py (sys.path) pour les tests hôte. Sans lui, TOUS les
 nodes tombent à l'import, wheels_node compris.
 
-Restent DÉFINIES ici (pas un contrat, jusqu'à L5) : chemins/répertoires,
-logging, plateforme, couleurs, constantes internes à dadou_utils_ros.
+Lot L5-5e : les constantes NON contrat ont quitté ce fichier — chemins, fichiers
+JSON et logging vers didier_core/robot_static.py (seul lecteur), JSON_DIRECTORY et
+les trois pins vers dadou_utils_ros/constantes.py (lues ici aussi) ; celles sans
+lecteur (BUTTON, ERROR, EYE, EYE_VISUALS_PATH, LORA, MOUTH_VISUALS_PATH, MSG,
+PAUSE, PLAY) et les copies déjà présentes dans robot_static (I2C_ENABLED,
+DIGITAL_CHANNELS_ENABLED) sont supprimées. Plus personne n'importe ce fichier.
 Supprimées au lot L1a car importées par personne (tools/inventaire.py) :
 JSON_NOTES, NOTE, FILES. Supprimées au lot L5-5d avec le sous-paquet com/ (mort) :
 IP, BAUD_RATE, DEVICE_MSG_SIZE.
@@ -26,48 +30,3 @@ shim et rougissent à la moindre dérive.
 from theatre_contrats.organs import *  # noqa: F401,F403
 from theatre_contrats.topics import *  # noqa: F401,F403
 from theatre_contrats.keys import *  # noqa: F401,F403
-
-# ---------------------------------------------------------------- FICHIERS JSON et RÉPERTOIRES partagés par convention
-AUDIOS_DIRECTORY = 'audios directory'
-BASE_PATH = 'base path'
-CONFIG_DIRECTORY = 'config directory'
-JSON_AUDIOS = 'json audios'
-JSON_CONFIG = 'json config'
-JSON_DIRECTORY = 'json directory'
-JSON_EXPRESSIONS = 'json expressions'
-JSON_LIGHTS = 'json lights'
-JSON_LIGHTS_BASE = 'json lights base'
-LOGGING_DIRECTORY = "logging directory"
-MEDIAS_DIRECTORY = "medias_directory"
-PROJECT_DIRECTORY = 'project directory'
-SEQUENCES_DIRECTORY = 'sequences directory'
-SRC_DIRECTORY = 'src directory'
-VISUAL_DIRECTORY = 'src path'
-
-# ---------------------------------------------------------------- PLATEFORME / LOGGING
-LOGGING_CONFIG_FILE = 'logging config file'
-LOGGING_CONFIG_TEST_FILE = 'logging test config file'
-LOGGING_FILE_NAME = 'logging file name'
-LOGGING_TEST_FILE_NAME = 'logging test file name'
-MSG_SIZE = "msg_size"
-RPI_TYPE = ['armv7l', 'aarch64']
-SERIAL_ID = 'serial_id'
-
-# ---------------------------------------------------------------- INTERNES à dadou_utils_ros (utilisées par misc/sound/inputs — pas un contrat)
-BUTTON = 'button'
-DIGITAL_CHANNELS_ENABLED = "digitail channels enabled"
-ERROR = "error"
-EYE = 'eye'
-EYE_VISUALS_PATH = 'eye visuals path'
-I2C_ENABLED = 'i2c_enabled'
-LORA = 'lora'
-MOUTH_VISUALS_PATH = 'mouth visuals path'
-MSG = 'msg'
-PAUSE = 'pause'
-PLAY = 'play'
-RESTART_PIN = 'restart pin'
-SHUTDOWN_PIN = 'shutdown pin'
-STATUS_LED_PIN = 'status pin'
-
-# ---------------------------------------------------------------- COULEURS (clé de config de la télécommande)
-ORANGE = 'orange'

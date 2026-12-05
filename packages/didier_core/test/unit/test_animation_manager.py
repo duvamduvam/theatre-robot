@@ -114,7 +114,8 @@ class TestStateName:
 import json as _json
 import os as _os
 
-from dadou_utils_ros.utils_static import JSON_DIRECTORY, SEQUENCES_DIRECTORY
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import SEQUENCES_DIRECTORY
 from didier_core.sequences.animation_manager import exiger_validation_roues
 from theatre_contrats import donnees
 

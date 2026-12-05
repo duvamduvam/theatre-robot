@@ -90,7 +90,8 @@ didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_w
 didier_jeu = ["didier_vision",
               "didier_core"]   # DETTE D4 : test_contrat_node relit LOOK_TOPIC de gaze_follower_node (L5-2b la montre)
 didier_perception = ["didier_rehearsal"]
-didier_web = ["dadou_utils_ros", "didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
+didier_web = ["didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
+                               # (L5-5e : LOGGING_FILE_NAME lu dans robot_static, plus dans dadou_utils_ros)
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
 theatre_contrats = ["didier_corps_sur"]

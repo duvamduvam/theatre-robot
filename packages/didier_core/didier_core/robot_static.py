@@ -74,6 +74,37 @@ WHEEL_RIGHT_PWM = 'wheel right pwm'
 
 DB_DIRECTORY = 'db directory'
 
+############### Chemins, fichiers JSON et logging (rapatriés du shim utils_static, L5-5e) ###############
+
+# Clés du dictionnaire de robot_config.py, lues par le cœur seul (le test d'un voisin les lit
+# aussi en passant par robot_config). JSON_DIRECTORY, lue aussi par dadou_utils_ros, vit dans
+# dadou_utils_ros/constantes.py.
+AUDIOS_DIRECTORY = 'audios directory'
+BASE_PATH = 'base path'
+CONFIG_DIRECTORY = 'config directory'
+JSON_AUDIOS = 'json audios'
+JSON_CONFIG = 'json config'
+JSON_EXPRESSIONS = 'json expressions'
+JSON_LIGHTS = 'json lights'
+JSON_LIGHTS_BASE = 'json lights base'
+LOGGING_CONFIG_FILE = 'logging config file'
+LOGGING_CONFIG_TEST_FILE = 'logging test config file'
+LOGGING_DIRECTORY = "logging directory"
+LOGGING_FILE_NAME = 'logging file name'
+LOGGING_TEST_FILE_NAME = 'logging test file name'
+MEDIAS_DIRECTORY = "medias_directory"
+MSG_SIZE = "msg_size"
+PROJECT_DIRECTORY = 'project directory'
+SEQUENCES_DIRECTORY = 'sequences directory'
+SERIAL_ID = 'serial_id'
+SRC_DIRECTORY = 'src directory'
+VISUAL_DIRECTORY = 'src path'
+
+# Plus aucun lecteur dans le code (L5-5e) : seul test_contrat_utils.py en grave la valeur.
+# Gardées en attendant que David tranche entre les supprimer et garder la valeur gravée.
+ORANGE = 'orange'
+RPI_TYPE = ['armv7l', 'aarch64']
+
 ############### Clés JSON (séquences, config, mapping) ###############
 
 JSON_AUDIOS_DATAS = "json audios datas"

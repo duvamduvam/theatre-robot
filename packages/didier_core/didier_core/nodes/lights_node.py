@@ -21,7 +21,7 @@ from didier_core.robot_static import LIGHTS_START_LED, LIGHTS_LED_COUNT, LIGHTS_
 from theatre_contrats.organs import ROBOT_LIGHTS, FACE
 from theatre_contrats.topics import LIGHTS
 from theatre_contrats.keys import BRIGHTNESS, DURATION
-from dadou_utils_ros.utils_static import JSON_LIGHTS, LOGGING_FILE_NAME
+from didier_core.robot_static import JSON_LIGHTS, LOGGING_FILE_NAME
 from didier_core.actions.face import Face
 from didier_core.actions.lights import Lights
 from didier_core.nodes.payload import decode

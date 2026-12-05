@@ -17,8 +17,9 @@ import sys
 DONNEES = pathlib.Path(__file__).resolve().parents[4] / "data"
 
 _SONDE = ("from didier_core.robot_config import config\n"
-          "from dadou_utils_ros.utils_static import PROJECT_DIRECTORY, JSON_DIRECTORY, "
-          "MEDIAS_DIRECTORY, CONFIG_DIRECTORY\n"
+          "from dadou_utils_ros.constantes import JSON_DIRECTORY\n"
+          "from didier_core.robot_static import PROJECT_DIRECTORY, MEDIAS_DIRECTORY, "
+          "CONFIG_DIRECTORY\n"
           "for cle in (PROJECT_DIRECTORY, JSON_DIRECTORY, MEDIAS_DIRECTORY, CONFIG_DIRECTORY):\n"
           "    print(config[cle])\n")
 
@@ -52,6 +53,7 @@ def test_la_variable_remplace_la_racine_et_la_barre_finale_est_ajoutee():
 
 def test_sous_pytest_le_conftest_pointe_les_donnees_de_data():
     from didier_core.robot_config import config
-    from dadou_utils_ros.utils_static import PROJECT_DIRECTORY, JSON_DIRECTORY
+    from dadou_utils_ros.constantes import JSON_DIRECTORY
+    from didier_core.robot_static import PROJECT_DIRECTORY
     assert config[PROJECT_DIRECTORY] == str(DONNEES) + "/"
     assert pathlib.Path(config[JSON_DIRECTORY], "sequences").is_dir()

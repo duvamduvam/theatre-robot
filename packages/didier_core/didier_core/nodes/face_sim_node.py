@@ -39,7 +39,7 @@ from theatre_contrats import donnees, qos, topics
 from dadou_utils_ros.logging_conf import LoggingConf
 from theatre_contrats.organs import FACE
 from theatre_contrats.keys import DURATION
-from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
+from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.actions.face import Face
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.nodes.payload import decode

@@ -16,7 +16,7 @@ from dadou_utils_ros.utils.time_utils import TimeUtils
 from theatre_contrats.organs import ROBOT_LIGHTS
 from theatre_contrats.keys import BRIGHTNESS, DEFAULT, METHOD, SEQUENCES, STOP
 from didier_core.robot_static import JSON_COLORS
-from dadou_utils_ros.utils_static import JSON_LIGHTS, JSON_LIGHTS_BASE
+from didier_core.robot_static import JSON_LIGHTS, JSON_LIGHTS_BASE
 from didier_core.robot_config import config
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.actions.abstract_json_actions import AbstractJsonActions

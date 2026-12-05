@@ -6,7 +6,8 @@ import os
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import JSON_COLORS
 from theatre_contrats.keys import METHOD, DEFAULT, DURATION, SEQUENCES, LOOP, COLOR, NAME, BRIGHTNESS, STOP
-from dadou_utils_ros.utils_static import JSON_LIGHTS_BASE, JSON_DIRECTORY
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import JSON_LIGHTS_BASE
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.visual.lights_animations import LightsAnimations
