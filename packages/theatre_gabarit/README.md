@@ -54,7 +54,7 @@ Exemple : `sono`. Chaque geste dit ce qu'il produit et le test qui passe au vert
    `appareils.REGISTRE` (topic d'état, topics d'ordres par type d'organe), ses topics à
    `topics.py`, à `test/test_inventaire.py` et au compte de `test/test_topics_relatifs.py` ;
    graver le registre dans `test/test_appareils.py`. Dans `sono_core/contrat.py` : `TOPICS` et
-   les noms, depuis `theatre_contrats.topics` — tous sous le préfixe `sono/`, sauf `diagnostics`. Le pont web et la page scène suivent seuls
+   les noms, depuis `theatre_contrats.topics` — tous sous le préfixe `sono/`, sauf `diagnostics` ; ce que l'appareil écrit chez les autres va dans `PUBLIES`, sous son préfixe lui aussi, sauf exception gravée avec sa raison dans `essais.PUBLIES_HORS_PREFIXE` (D28 : la télécommande et son Twist `cmd_vel_remote`). Le pont web et la page scène suivent seuls
    (whitelists, `stop_all`, tuile), mais leurs tests gravent les listes complètes : dès que
    l'appareil est au registre, `test_web_protocol.py` (whitelists, `STOP_REPETITION`, ordre du
    STOP), `test_panneau_appareils.py` (une ligne par appareil du registre) et
