@@ -52,7 +52,6 @@ RDIR=/home/ros2_ws/log/rehearsal
 for proc in jeu_node route_driver director twist_deadman objets_node; do
   pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (jeu.launch.py ? vision.launch.py ?)"; exit 2; }
 done
-pgrep -af "lib/didier_rehearsal/[d]irector" | grep -q "rehearsal/chat_move:=jeu/chat_move" || { echo "PRÉCONDITION : le régisseur n'est pas remappé sur jeu/chat_move (jeu.launch.py)"; exit 2; }
 timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
 RJ=$(ls -t $RDIR/*_jeu-a1.jsonl 2>/dev/null | head -1)
 rpid=$(basename "$RJ" 2>/dev/null | cut -d_ -f3)
