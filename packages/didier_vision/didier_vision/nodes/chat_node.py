@@ -154,7 +154,7 @@ from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
 
-from dadou_utils_ros.utils_static import ANIMATION, ANIMATION_STATE, FACE
+from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
 
 from didier_vision.ai import arbitration, geste_dabord, llm_providers, personas, reflection_contract, stage
 from didier_vision.ai.conversation import ConversationEngine

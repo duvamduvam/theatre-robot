@@ -16,7 +16,8 @@ import rclpy
 from rclpy.node import Node
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from dadou_utils_ros.utils_static import LOGGING_FILE_NAME, RELAY
+from theatre_contrats.organs import RELAY
+from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.actions.relays import RelaysManager
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.nodes.message_action import construire_message_action

@@ -3,13 +3,13 @@
 Ce que deux machines (robot, télécommande, vision, sim, page scène) doivent écrire
 **pareil** pour se comprendre : noms de topics, clés de payload, noms d'organes, codec
 StringTime, profils QoS. Créé au lot L1a (2026-11-02) pour remplacer
-`dadou_utils_ros/utils_static.py` comme source du contrat ; ce dernier n'en est plus
-qu'un **shim** qui ré-exporte d'ici (il disparaît au lot L5).
+`dadou_utils_ros/utils_static.py` comme source du contrat ; ce shim de transition a été
+supprimé au lot L5-5e (05/12) : chaque consommateur importe le contrat d'ici, nom par nom.
 
 **Python pur, stdlib seulement** : s'importe sur le PC de dev sans ROS (seul `qos.py` utilise rclpy, importé à l'appel — d'où l'unique `exec_depend`). C'est un package
 ament_python pour que colcon l'installe dans chaque conteneur (sim, robot, vision,
-télécommande) — `dadou_utils_ros/utils_static.py` l'importe, donc **tout conteneur qui
-embarque la lib doit avoir ce package dans son `src/`**.
+télécommande) — les nodes l'importent directement, donc **tout conteneur qui exécute du
+code du parc doit avoir ce package dans son `src/`**.
 
 ## Ce que chaque module expose
 
@@ -31,9 +31,10 @@ embarque la lib doit avoir ce package dans son `src/`**.
 | `journal.py` | **lot L5-2b** (ex-`didier_core.diagnostic.journal`) : le format JSONL de la boîte noire (`make_event`, `Event`, `parse_line(s)`, `JournalWriter` à monotonie imposée, `JournalError`) | écrit par le régisseur et le sélecteur de jeu ; stdlib seule ; ni champ « à peu près » ni ligne hors d'ordre |
 | `domaine.py` | **lot L5-2b** (05/12, D12) : LA lecture du domaine ROS — `DOMAINE_SIM` (43), `DOMAINE_ROBOT` (42), `lire_domaine` (« converti en nombre » : absent ou booléen refusé, entier ≥ 0 tel quel, sinon texte rogné en chiffres ASCII seulement, sans zéro en tête (« 043 » = octal pour rcl), puis entier ; illisible → `None`), `est_sim` | lu par toutes les gardes « simulation seulement » (deadman, corps sûr, vision, barrière de jeu, launch de sim, gabarit, pont web, régisseur) ; jamais 43 par défaut |
 
-Ce qui n'est **pas** ici et reste dans `utils_static.py` jusqu'à L5 : chemins et
-répertoires, logging, plateforme (`RPI_TYPE`, `SERIAL_ID`, `MSG_SIZE`), couleurs
-(`ORANGE`), constantes internes à `dadou_utils_ros`.
+Ce qui n'est **pas** ici (pas un contrat) et vivait dans `utils_static.py` jusqu'à L5-5e :
+chemins, fichiers JSON et logging, `SERIAL_ID`, `MSG_SIZE` →
+`didier_core/robot_static.py` (le cœur est leur seul lecteur) ; `JSON_DIRECTORY` et les
+broches lues par la lib → `dadou_utils_ros/constantes.py`.
 
 ## Règle : ce qui est physique est typé (décidée le 2026-11-11)
 
@@ -59,6 +60,6 @@ python3 packages/theatre_contrats/tools/inventaire.py
 
 Les tests gravent les valeurs **en dur** (`test_inventaire.py` : la liste complète de ce
 qui est repris ; `test_stringtime.py` : les sorties du codec, cas invalides compris) :
-ajouter ou changer un nom du contrat exige de toucher le test. Les tests de contrat des
-consommateurs (`test_contrat_utils.py` côté robot, `test_utils_static_contract.py` côté
-télécommande) continuent de figer les mêmes valeurs à travers le shim.
+ajouter ou changer un nom du contrat exige de toucher le test. Côté robot,
+`test_contrat_utils.py` fige les mêmes valeurs en les important d'ici (depuis L5-5e ; le
+test de la télécommande est parti avec elle en L4d-1c c-3).

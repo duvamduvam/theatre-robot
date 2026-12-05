@@ -10,8 +10,8 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <exec_depend>didier_core</exec_depend>
-  <!-- robot_app.launch.py importe dadou_utils_ros, les launch démarrent drive et web (D35, 01/12). -->
-  <exec_depend>dadou_utils_ros</exec_depend>
+  <!-- Les launch démarrent drive et web (D35, 01/12). robot_app.launch.py n'importe plus
+       dadou_utils_ros : ses noms d'organes viennent du contrat (L5-5e, shim utils_static parti). -->
   <exec_depend>didier_drive</exec_depend>
   <exec_depend>didier_web</exec_depend>
   <!-- complement_sim.launch.py lit le domaine par le contrat (theatre_contrats.domaine, D12). -->

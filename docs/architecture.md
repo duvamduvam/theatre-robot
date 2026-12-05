@@ -46,8 +46,6 @@ L5 (D7). Les arêtes DETTE sont commentées dans le TOML. Les `package.xml` dise
 <!-- vue-archi:debut -->
 ```mermaid
 graph LR
-  dadou_utils_ros --> theatre_contrats
-  didier_bringup --> dadou_utils_ros
   didier_bringup --> didier_core
   didier_bringup --> theatre_contrats
   didier_core --> dadou_utils_ros
@@ -68,7 +66,6 @@ graph LR
   didier_rehearsal --> theatre_interfaces
   didier_sim --> theatre_contrats
   didier_sim --> theatre_interfaces
-  didier_vision --> dadou_utils_ros
   didier_vision --> didier_rehearsal
   didier_vision --> didier_sim
   didier_vision --> theatre_contrats
@@ -102,7 +99,7 @@ Dépendances de test (en plus de celles du paquet) :
 - `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
 - `didier_jeu` → `didier_core`, `didier_vision`
 - `didier_perception` → `didier_rehearsal`
-- `didier_web` → `dadou_utils_ros`, `didier_core`
+- `didier_web` → `didier_core`
 - `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
 - `theatre_contrats` → `didier_corps_sur`
 - `theatre_gabarit` → `sono_core`
@@ -141,9 +138,9 @@ nodes/      ROS boundary: decode StringTime payloads (nodes/payload.py,
                                  Visual (raw PNG load)
         └─> robot_config.py / robot_static.py   deploy constants; shared
                                  CONTRACT constants live in theatre_contrats
-                                 (lot L1a), re-exported by the
-                                 dadou_utils_ros/utils_static shim until L5
-                                 (one-way migration rule + contract test)
+                                 (lot L1a), imported directly (the
+                                 dadou_utils_ros/utils_static shim was
+                                 removed in L5-5e ; contract test)
 ```
 
 ## Animation pipeline

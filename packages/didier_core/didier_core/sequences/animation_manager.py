@@ -6,9 +6,12 @@ import random
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import STOP_ANIMATION_KEYS, TYPES, RANDOM_ANIMATION_LOW, \
     RANDOM_ANIMATION_HIGH, STOP_KEY, RANDOM_TYPE
-from dadou_utils_ros.utils_static import ANIMATION, AUDIO, AUDIOS, KEY, KEYS, NECK, FACE, FACES, \
-    LIGHTS, WHEELS, NAME, DURATION, RANDOM, SEQUENCES_DIRECTORY, LEFT_ARM, RIGHT_ARM, LEFT_EYE, \
-    RIGHT_EYE, ROBOT_LIGHTS, TYPE, JSON_DIRECTORY
+from theatre_contrats.organs import AUDIO, NECK, FACE, WHEELS, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE, \
+    ROBOT_LIGHTS
+from theatre_contrats.topics import ANIMATION, LIGHTS
+from theatre_contrats.keys import AUDIOS, KEY, KEYS, FACES, NAME, DURATION, RANDOM, TYPE
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart

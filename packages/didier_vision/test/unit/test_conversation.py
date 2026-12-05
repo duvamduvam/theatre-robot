@@ -21,7 +21,8 @@ import types
 
 import pytest
 
-from dadou_utils_ros.utils_static import ANIMATION, FACE
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text

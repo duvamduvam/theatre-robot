@@ -11,8 +11,7 @@ from digitalio import DigitalInOut, Direction, Pull
 
 from dadou_utils_ros.misc import Misc
 from dadou_utils_ros.utils.time_utils import TimeUtils
-from dadou_utils_ros.utils_static import STATUS_LED_PIN, RESTART_PIN, I2C_ENABLED, DIGITAL_CHANNELS_ENABLED, \
-    SHUTDOWN_PIN
+from dadou_utils_ros.constantes import STATUS_LED_PIN, RESTART_PIN, SHUTDOWN_PIN
 
 SHUTDOWN_CMD = 'sudo shutdown now -h'
 RESTART_CMD = 'sudo reboot'

@@ -10,8 +10,9 @@
 # a cassé le mode random des animations (bras/yeux inertes) sans qu'aucun import
 # ne signale la rupture de contrat.
 #
-# Règle pour la suite : une constante utilisée par un autre repo (dadou_vision_ros)
-# doit MIGRER vers dadou_utils_ros.utils_static — jamais l'inverse
+# Règle pour la suite : une constante utilisée par un autre paquet (didier_vision…)
+# doit MIGRER vers le contrat theatre_contrats (depuis L5-5e, le shim
+# dadou_utils_ros.utils_static n'existe plus) — jamais l'inverse
 # silencieusement. Si un jour une constante d'ici devient partagée, elle sort de ce
 # fichier et rejoint le contrat, avec le test de non-régression associé
 # (robot/tests/unit/test_contrat_utils.py).
@@ -73,6 +74,32 @@ WHEEL_RIGHT_PWM = 'wheel right pwm'
 ############### Répertoires ###############
 
 DB_DIRECTORY = 'db directory'
+
+############### Chemins, fichiers JSON et logging (rapatriés du shim utils_static, L5-5e) ###############
+
+# Clés du dictionnaire de robot_config.py, lues par le cœur seul (le test d'un voisin les lit
+# aussi en passant par robot_config). JSON_DIRECTORY, lue aussi par dadou_utils_ros, vit dans
+# dadou_utils_ros/constantes.py.
+AUDIOS_DIRECTORY = 'audios directory'
+BASE_PATH = 'base path'
+CONFIG_DIRECTORY = 'config directory'
+JSON_AUDIOS = 'json audios'
+JSON_CONFIG = 'json config'
+JSON_EXPRESSIONS = 'json expressions'
+JSON_LIGHTS = 'json lights'
+JSON_LIGHTS_BASE = 'json lights base'
+LOGGING_CONFIG_FILE = 'logging config file'
+LOGGING_CONFIG_TEST_FILE = 'logging test config file'
+LOGGING_DIRECTORY = "logging directory"
+LOGGING_FILE_NAME = 'logging file name'
+LOGGING_TEST_FILE_NAME = 'logging test file name'
+MEDIAS_DIRECTORY = "medias_directory"
+MSG_SIZE = "msg_size"
+PROJECT_DIRECTORY = 'project directory'
+SEQUENCES_DIRECTORY = 'sequences directory'
+SERIAL_ID = 'serial_id'
+SRC_DIRECTORY = 'src directory'
+VISUAL_DIRECTORY = 'src path'
 
 ############### Clés JSON (séquences, config, mapping) ###############
 

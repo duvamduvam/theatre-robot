@@ -17,7 +17,7 @@ from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
+from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.actions.wheels import Wheels
 from didier_core.robot_config import config
 

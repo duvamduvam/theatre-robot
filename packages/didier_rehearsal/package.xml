@@ -12,8 +12,7 @@
   <depend>nav_msgs</depend>
   <depend>theatre_interfaces</depend>
   <!-- Contrat commun (lot L1a, packages/theatre_contrats) : codec StringTime et noms
-       de topics, journal JSONL (theatre_contrats.journal, L5-2b) ; dadou_utils_ros/utils_static.py
-       (shim) l'importe aussi. -->
+       de topics, journal JSONL (theatre_contrats.journal, L5-2b). -->
   <exec_depend>theatre_contrats</exec_depend>
   <!-- A0-4 : réglages du corps sûr (garde d'« aller voir ») -->
   <exec_depend>didier_corps_sur</exec_depend>

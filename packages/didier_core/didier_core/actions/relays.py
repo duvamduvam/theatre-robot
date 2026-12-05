@@ -4,7 +4,8 @@ import logging
 from dadou_utils_ros.misc import Misc
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import I2C_ENABLED, DIGITAL_CHANNELS_ENABLED, JSON_RELAYS, OFF
-from dadou_utils_ros.utils_static import RELAY, NAME
+from theatre_contrats.organs import RELAY
+from theatre_contrats.keys import NAME
 from didier_core.actions.abstract_json_actions import AbstractJsonActions
 
 

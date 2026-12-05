@@ -6,8 +6,8 @@ from dadou_utils_ros.misc import Misc
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import RANDOM_MOVE_MAX, RANDOM_MOVE_MIN, RANDOM_TIME_MAX, \
     RANDOM_TIME_MIN, RANDOM_DURATION
-from dadou_utils_ros.utils_static import NORMAL, RANDOM, MODE, ANIMATION, UP, DOWN, STOP, DEFAULT, \
-    DURATION
+from theatre_contrats.topics import ANIMATION
+from theatre_contrats.keys import NORMAL, RANDOM, MODE, UP, DOWN, STOP, DEFAULT, DURATION
 from didier_core.actions.action import Action
 
 INPUT_MIN = 0

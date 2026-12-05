@@ -37,17 +37,19 @@ theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
 sono_core = ["theatre_gabarit", "theatre_contrats",
              "theatre_interfaces"]       # type cité par son nom (contrat.py), résolu par le gabarit
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
-dadou_utils_ros = ["theatre_contrats"]
+dadou_utils_ros = []   # L5-5e : le shim utils_static (seul importeur du contrat) est supprimé
 didier_description = []
 didier_sim = ["theatre_contrats", "theatre_interfaces"]   # scripts/ sans extension (D35, 01/12)
 didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de roues/battement au contrat (D4)
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
-didier_bringup = ["dadou_utils_ros", "didier_core",
+didier_bringup = ["didier_core",
                   "theatre_contrats"]     # L5-2b : complement_sim lit le domaine au contrat (D12)
+                                          # L5-5e : organes au contrat, plus par dadou_utils_ros
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
-didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
+# L5-5e : didier_vision → dadou_utils_ros retirée (le shim utils_static ne lui servait qu'au contrat).
+didier_vision = ["theatre_contrats", "theatre_interfaces",
                  "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
                  "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
 # L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).
@@ -88,7 +90,8 @@ didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_w
 didier_jeu = ["didier_vision",
               "didier_core"]   # DETTE D4 : test_contrat_node relit LOOK_TOPIC de gaze_follower_node (L5-2b la montre)
 didier_perception = ["didier_rehearsal"]
-didier_web = ["dadou_utils_ros", "didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
+didier_web = ["didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
+                               # (L5-5e : LOGGING_FILE_NAME lu dans robot_static, plus dans dadou_utils_ros)
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
 theatre_contrats = ["didier_corps_sur"]

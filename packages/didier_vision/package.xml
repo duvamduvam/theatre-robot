@@ -19,12 +19,12 @@
        cf. docker-compose-arm.yml. -->
   <depend>theatre_interfaces</depend>
   <!-- Contrat commun (lot L1a, packages/theatre_contrats) : codec StringTime et noms
-       de topics ; dadou_utils_ros/utils_static.py (shim) l'importe aussi. -->
+       de topics, importés directement (L5-5e : plus de shim dadou_utils_ros/utils_static.py). -->
   <exec_depend>theatre_contrats</exec_depend>
   <!-- Tableau des objets (lot O1) : objets_node, lancé par vision.launch.py. -->
   <exec_depend>didier_perception</exec_depend>
-  <!-- Lib partagée (L1e-3a : package de packages/, plus un symlink du dépôt). -->
-  <exec_depend>dadou_utils_ros</exec_depend>
+  <!-- dadou_utils_ros : plus importé depuis L5-5e (le shim utils_static ne servait qu'à lire le
+       contrat), dépendance retirée. -->
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

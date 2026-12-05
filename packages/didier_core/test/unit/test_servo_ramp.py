@@ -24,8 +24,9 @@ _fake_adafruit_servokit.ServoKit = object  # jamais instancié : Servo construit
 sys.modules.setdefault("adafruit_servokit", _fake_adafruit_servokit)
 
 from dadou_utils_ros.utils.time_utils import TimeUtils
-from dadou_utils_ros.utils_static import NECK, NORMAL, RANDOM, MODE, UP, DOWN, STOP, ANIMATION, \
-    DURATION
+from theatre_contrats.organs import NECK
+from theatre_contrats.topics import ANIMATION
+from theatre_contrats.keys import NORMAL, RANDOM, MODE, UP, DOWN, STOP, DURATION
 from didier_core.robot_static import RANDOM_MOVE_MIN, RANDOM_MOVE_MAX, RANDOM_TIME_MIN, \
     RANDOM_TIME_MAX, RANDOM_DURATION
 from didier_core.actions.servo import Servo, STEP, INPUT_MAX  # noqa: E402

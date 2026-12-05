@@ -27,7 +27,8 @@ _fake_adafruit_servokit = types.ModuleType("adafruit_servokit")
 _fake_adafruit_servokit.ServoKit = object  # jamais instancié : Servo est construit via object.__new__
 sys.modules.setdefault("adafruit_servokit", _fake_adafruit_servokit)
 
-from dadou_utils_ros.utils_static import MODE, NECK, NORMAL, RANDOM
+from theatre_contrats.organs import NECK
+from theatre_contrats.keys import MODE, NORMAL, RANDOM
 from didier_core.actions.servo import Servo  # noqa: E402
 
 # data/ du mono-dépôt (données du robot, L1e-4b) ; le test vit dans packages/didier_core/test/unit.

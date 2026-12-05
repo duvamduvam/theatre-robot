@@ -36,8 +36,8 @@ for chemin in (
     os.path.join(PACKAGES, "didier_rehearsal"),
     # Réglages du corps sûr (A0-4) : le régisseur en lit la garde d'« aller voir ».
     os.path.join(PACKAGES, "didier_corps_sur"),
-    # theatre_contrats : le shim dadou_utils_ros/utils_static.py en ré-exporte le contrat —
-    # sans ce chemin, tout import de la lib échoue.
+    # theatre_contrats : le contrat (organes, topics, clés), importé directement depuis L5-5e —
+    # sans ce chemin, tout import du cœur échoue.
     os.path.join(PACKAGES, "theatre_contrats"),
     # dadou_utils_ros (lib partagée, package de packages/ depuis L1e-3a).
     os.path.join(PACKAGES, "dadou_utils_ros"),

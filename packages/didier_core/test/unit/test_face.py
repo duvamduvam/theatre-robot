@@ -11,7 +11,7 @@ reconfirmer à la caméra sur le robot avant de « corriger » le test.
 import pytest
 
 from dadou_utils_ros.utils.time_utils import TimeUtils
-from dadou_utils_ros.utils_static import FACE
+from theatre_contrats.organs import FACE
 from didier_core.robot_static import LIGHTS_PIN
 from didier_core.robot_config import config
 from didier_core.files.robot_json_manager import RobotJsonManager

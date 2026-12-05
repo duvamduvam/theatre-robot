@@ -1620,7 +1620,9 @@ def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
                        "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_exception.py",
                        "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_trace.py",
                        "src/dadou_utils_ros/dadou_utils_ros/utils/shutdown_restart.py",
-                       "src/dadou_utils_ros/test/test_input_messages.py"]
+                       "src/dadou_utils_ros/test/test_input_messages.py",
+                       # L5-5e (D13/D15) : le shim utils_static, plus importé, effacé des Pi.
+                       "src/dadou_utils_ros/dadou_utils_ros/utils_static.py"]
     taches = yaml.safe_load((DEPLOY / "roles/synchronise/tasks/main.yml").read_text(encoding="utf-8"))
     effacement = [t for t in taches if t.get("file", {}).get("state") == "absent"
                   and "chemins_retires_l5" in str(t.get("loop", ""))]

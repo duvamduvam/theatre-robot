@@ -2,7 +2,7 @@
 import json
 import logging
 
-from dadou_utils_ros.utils_static import JSON_DIRECTORY, BASE_PATH
+from dadou_utils_ros.constantes import JSON_DIRECTORY
 
 
 class AbstractJsonManager:
