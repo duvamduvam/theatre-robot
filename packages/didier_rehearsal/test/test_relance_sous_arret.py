@@ -51,9 +51,9 @@ import pytest
 from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy, VoiceMove,
                                        vitesse_tenue)
 
-from test.unit.test_director_node_goto import _aller_voir, _intention, _odom, _ordres
-from test.unit.test_director_tour import TOUR_BANC, _tours_frere
-from test.unit.test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
+from test_director_node_goto import _aller_voir, _intention, _odom, _ordres
+from test_director_tour import TOUR_BANC, _tours_frere
+from test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
 REBOOT = {"id": "reboot", "type": "kill", "t": 5, "process": "route_driver", "reenable": True}

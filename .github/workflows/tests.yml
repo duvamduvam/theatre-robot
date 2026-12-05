@@ -44,6 +44,10 @@ jobs:
           - suite: didier_web
             dir: packages/didier_web
             requirements: requirements-test.txt
+          # Lot L5-4b (05/12) : la salle de répétition a ses tests chez elle (D5), plus dans le cœur.
+          - suite: didier_rehearsal
+            dir: packages/didier_rehearsal
+            requirements: requirements-test.txt
           - suite: didier_perception
             dir: packages/didier_perception
             requirements: requirements-test.txt

@@ -103,7 +103,7 @@ class _StringTime:
 
 
 # A0-4 (22/11) : configuration du corps sûr de la sim, celle que rehearsal.launch.py passe au régisseur.
-CONF_CORPS_SUR_SIM = str(pathlib.Path(__file__).resolve().parents[4] / "machines" / "sim" / "robot" / "corps_sur.yaml")
+CONF_CORPS_SUR_SIM = str(pathlib.Path(__file__).resolve().parents[3] / "machines" / "sim" / "robot" / "corps_sur.yaml")
 
 class _QoS:
     def __init__(self, depth=10, durability="VOLATILE"):

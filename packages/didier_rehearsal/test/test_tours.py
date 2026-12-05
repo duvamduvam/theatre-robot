@@ -27,7 +27,7 @@ import yaml
 
 from didier_rehearsal.route import RouteError, Tour, load_route, load_tours, tours_path
 
-ROOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
+ROOT = pathlib.Path(__file__).resolve().parents[3] / "legacy" / "dadou_robot_ros"
 PACKAGES = ROOT.parents[1] / "packages"          # packages/ du mono-dépôt (L1e-1)
 PKG = PACKAGES / "didier_rehearsal"
 SDF = PACKAGES / "didier_sim" / "worlds" / "chantiers.sdf"
