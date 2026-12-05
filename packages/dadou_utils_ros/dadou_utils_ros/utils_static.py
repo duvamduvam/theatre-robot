@@ -14,8 +14,8 @@ nodes tombent à l'import, wheels_node compris.
 Restent DÉFINIES ici (pas un contrat, jusqu'à L5) : chemins/répertoires,
 logging, plateforme, couleurs, constantes internes à dadou_utils_ros.
 Supprimées au lot L1a car importées par personne (tools/inventaire.py) :
-JSON_NOTES, NOTE, FILES. IP n'est plus utilisée que par com/ws_server.py et
-com/ws_com.py, modules eux-mêmes morts : à supprimer ensemble en L5.
+JSON_NOTES, NOTE, FILES. Supprimées au lot L5-5d avec le sous-paquet com/ (mort) :
+IP, BAUD_RATE, DEVICE_MSG_SIZE.
 
 Les tests de contrat des consommateurs (test_contrat_utils.py côté robot,
 test_utils_static_contract.py côté control) figent les valeurs à travers ce
@@ -54,15 +54,12 @@ RPI_TYPE = ['armv7l', 'aarch64']
 SERIAL_ID = 'serial_id'
 
 # ---------------------------------------------------------------- INTERNES à dadou_utils_ros (utilisées par misc/sound/inputs — pas un contrat)
-BAUD_RATE = 'baud rate'
 BUTTON = 'button'
-DEVICE_MSG_SIZE = 'msg_size'
 DIGITAL_CHANNELS_ENABLED = "digitail channels enabled"
 ERROR = "error"
 EYE = 'eye'
 EYE_VISUALS_PATH = 'eye visuals path'
 I2C_ENABLED = 'i2c_enabled'
-IP = "ip"
 LORA = 'lora'
 MOUTH_VISUALS_PATH = 'mouth visuals path'
 MSG = 'msg'

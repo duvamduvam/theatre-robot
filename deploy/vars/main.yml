@@ -227,6 +227,19 @@ chemins_retires_l2:
 chemins_retires_l5:
   - src/didier_core/test/sandbox/elec/test_16pwm_motor.py
   - src/didier_core/test/sandbox/elec/16channel_relay.py
+  # L5-5d (05/12, D15) : code mort supprimé du dépôt ; le rsync n'efface rien, les copies
+  # restaient sur les Pi (robot, vision, télécommande pour dadou_utils_ros).
+  - src/didier_core/test/sandbox
+  - src/didier_core/test/without-ros
+  - src/didier_core/didier_core/db
+  - src/dadou_utils_ros/dadou_utils_ros/lcd
+  - src/dadou_utils_ros/dadou_utils_ros/fonts
+  - src/dadou_utils_ros/dadou_utils_ros/com
+  - src/dadou_utils_ros/dadou_utils_ros/static_value.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_exception.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_trace.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/shutdown_restart.py
+  - src/dadou_utils_ros/test/test_input_messages.py
 
 # Déchets que l'ancien rsync a poussés dans ros2_ws/src/<projet>/ (relevé du 07/11) : venv de
 # test du PC (269 Mo robot, 342 Mo vision) et workspace colcon du banc x86 de la vision (50 Mo).

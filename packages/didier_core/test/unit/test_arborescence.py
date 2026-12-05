@@ -1608,7 +1608,19 @@ def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
     supprimés du dépôt ET effacés du Pi (le rsync n'efface rien). Écrits en dur."""
     retires = yaml.safe_load(VARS.read_text(encoding="utf-8"))["chemins_retires_l5"]
     assert retires == ["src/didier_core/test/sandbox/elec/test_16pwm_motor.py",
-                       "src/didier_core/test/sandbox/elec/16channel_relay.py"]
+                       "src/didier_core/test/sandbox/elec/16channel_relay.py",
+                       # L5-5d (D15) : code mort supprimé du dépôt, effacé des Pi.
+                       "src/didier_core/test/sandbox",
+                       "src/didier_core/test/without-ros",
+                       "src/didier_core/didier_core/db",
+                       "src/dadou_utils_ros/dadou_utils_ros/lcd",
+                       "src/dadou_utils_ros/dadou_utils_ros/fonts",
+                       "src/dadou_utils_ros/dadou_utils_ros/com",
+                       "src/dadou_utils_ros/dadou_utils_ros/static_value.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_exception.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_trace.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/shutdown_restart.py",
+                       "src/dadou_utils_ros/test/test_input_messages.py"]
     taches = yaml.safe_load((DEPLOY / "roles/synchronise/tasks/main.yml").read_text(encoding="utf-8"))
     effacement = [t for t in taches if t.get("file", {}).get("state") == "absent"
                   and "chemins_retires_l5" in str(t.get("loop", ""))]
