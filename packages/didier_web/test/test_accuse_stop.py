@@ -1,66 +1,59 @@
-"""T56 (décision de David du 05/12) — l'accusé du gros STOP du panneau Jeu de la page scène.
+"""T56 (décisions de David du 05/12) — l'accusé du gros STOP du panneau Jeu de la page scène.
 
-Le pont juge (didier_web.paire_jeu.verrouille, `jeu_verrouille` du state) ; la page tient le cycle et
-peint le bouton : rouge au repos, clignote (classe `jeu-stop-attente`) tant qu'aucun corps/etat reçu
-APRÈS le clic ne dit Didier verrouillé, gris (`jeu-stop-accuse`) une fois accusé et jusqu'à ce que
-Didier reparte ; « STOP non reçu · retente » sous la paire au-delà de CORPS_MUET_MS (5 s). Le VRAI
-scene_jeu.js est joué par node (comme lumieres.js dans test_apercu_lumieres.py), DOM et horloge
-simulés. Valeurs GRAVÉES ; contrôlé par mutation (rapportée dans la PR).
+L'accusé est `jeu/intention` (son `verrou`, le verrou de David), que la page reçoit déjà dans les
+topics du state (web_protocol.TOPICS_LECTURE). La page tient le cycle et peint le bouton : rouge au
+repos ; cliqué avec un jeu vivant (corps/etat frais, CORPS_MUET_MS), clignote (classe
+`jeu-stop-attente`) tant qu'aucune intention reçue APRÈS le clic ne dit `verrou` vrai, gris
+(`jeu-stop-accuse`) une fois accusé et jusqu'à une intention à `verrou` faux ; « STOP non reçu ·
+retente » sous la paire au-delà de 5 s ; un GO envoyé d'ici ou un nouveau STOP ferment le cycle. Le
+VRAI scene_jeu.js est joué par node (même convention que test_apercu_lumieres.py et
+test_web_protocol.py : sans node, ces tests sont sautés), DOM et horloge simulés. Valeurs GRAVÉES ;
+contrôlé par mutation (rapportée dans la PR).
 """
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
 import pytest
 
-from didier_web import paire_jeu, web_protocol
-from theatre_contrats import corps_etat
+from didier_web import web_protocol
 
-SCENE_JEU_JS = pathlib.Path(paire_jeu.__file__).parent.parent / "static" / "scene_jeu.js"
+STATIC = pathlib.Path(web_protocol.__file__).parent.parent / "static"
+SCENE_JEU_JS = STATIC / "scene_jeu.js"
 NOEUD = shutil.which("node")
 
 
-def corps(cause="aucune", marche="en_route", t_ms=0):
-    return {"v": 1, "t_ms": t_ms, "marche": marche, "cause": cause, "qui_relance": None,
-            "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []}, "phrase": "ok"}
+# ---------------------------------------------------------------- le pont et la feuille de style
+def test_le_state_porte_jeu_intention():
+    """R2 : la page lit l'accusé dans les topics du state ; jeu/intention doit y rester."""
+    assert "jeu/intention" in web_protocol.TOPICS_LECTURE
+    assert "corps/etat" in web_protocol.TOPICS_LECTURE
 
 
-# ---------------------------------------------------------------- le pont
-@pytest.mark.parametrize("cause, attendu", [
-    ("david_stop_console", True), ("david_stop_voix", True), ("david_route_off", True),
-    ("corps_sur_verrou", True), ("aucune", False), ("didier_pause", False), ("corps_sur_zone", False),
-    ("seance_non_lancee", False), ("geste_fini", False),
-])
-def test_verrouille_selon_la_cause(cause, attendu):
-    assert paire_jeu.verrouille({"corps/etat": {"msg": corps(cause, "arrete"), "age_s": 0.5}}) is attendu
+def _regle(css, selecteur):
+    """Le corps d'une règle CSS (déclarations sans espaces superflus), selon son sélecteur exact."""
+    trouve = re.findall(r"^" + re.escape(selecteur) + r" \{ (.*?) \}$", css, re.M)
+    assert len(trouve) == 1, selecteur
+    return trouve[0]
 
 
-def test_verrouille_none_sans_corps_frais():
-    """Périmé à 3,0 / 3,1 s (corps_etat.PEREMPTION_S), absent ou illisible : None, jamais un avis."""
-    frais = {"corps/etat": {"msg": corps("david_stop_console", "arrete"), "age_s": 3.0}}
-    assert paire_jeu.verrouille(frais) is True
-    assert paire_jeu.verrouille({"corps/etat": dict(frais["corps/etat"], age_s=3.1)}) is None
-    assert paire_jeu.verrouille({}) is None
-    assert paire_jeu.verrouille({"corps/etat": {"msg": "illisible", "age_s": 0.1}}) is None
-
-
-def test_la_table_du_contrat():
-    assert corps_etat.CAUSES_ACCUSE_STOP == ("david_stop_console", "david_stop_voix", "david_route_off",
-                                            "corps_sur_verrou")
-
-
-def test_build_state_porte_l_accuse():
-    assert web_protocol.build_state({}, [], 0, False, jeu_verrouille=False)["jeu_verrouille"] is False
-    assert web_protocol.build_state({}, [], 0, False, jeu_verrouille=True)["jeu_verrouille"] is True
-    assert "jeu_verrouille" not in web_protocol.build_state({}, [], 0, False)
+def test_les_regles_css_du_clignotement_et_du_gris():
+    """R2 : présence ET contenu des deux règles ; le gris est après :hover (il gagne au survol)."""
+    css = (STATIC / "scene.css").read_text(encoding="utf-8")
+    assert _regle(css, ".jeu-stop.jeu-stop-attente") == "animation: jeu-stop-clignote 1s steps(1, end) infinite;"
+    assert _regle(css, "@keyframes jeu-stop-clignote") == "50% { background: #2a1214; color: var(--stop); }"
+    assert _regle(css, ".jeu-stop.jeu-stop-accuse") == "background: #5d544f; border-color: #8a7f78; color: #f4ede2;"
+    assert css.index(".jeu-stop:hover") < css.index(".jeu-stop.jeu-stop-accuse")
 
 
 # ---------------------------------------------------------------- la page, jouée par node
 HARNAIS = """
 let maintenant = 0;
 Date.now = () => maintenant;
-globalThis.setInterval = () => 0;
+const intervalles = [];
+globalThis.setInterval = (f, ms) => { intervalles.push([f.name, ms]); return 0; };
 function el() {
   const classes = new Set();
   const ecoutes = [];
@@ -74,14 +67,15 @@ function el() {
 const elements = {};
 const $ = (id) => elements[id] || (elements[id] = el());
 $(".jeu-stop").dataset.jeu = "stop";
-// Les boutons du panneau : seul le gros STOP compte ici (ses écouteurs, dans l'ordre de la page).
+$(".jeu-go").dataset.jeu = "go";
+// Les boutons de la paire, dans l'ordre de la page : leurs écouteurs, envoyerJeu d'abord.
 const document = { createElement: el, querySelector: (s) => $(s),
-                   querySelectorAll: (s) => (s === ".jeu-bouton" ? [$(".jeu-stop")] : []),
+                   querySelectorAll: (s) => (s === ".jeu-bouton" ? [$(".jeu-stop"), $(".jeu-go")] : []),
                    visibilityState: "visible" };
 const state = { isWriter: true, attenteAck: {}, rehearsal: true };
 const envois = [];
 function envoyer(m) { envois.push(m); }
-function envoyerSaisie() {}
+function envoyerSaisie(t, v) { envois.push([t, v]); }
 function envoyerCmd() {}
 function logErreur() {}
 function remplirCibles() {}
@@ -97,7 +91,7 @@ const vus = [];
 for (const [quoi, arg] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "ecrivain") { state.isWriter = arg; }
-  else if (quoi === "clic") { $(".jeu-stop").cliquer(); }
+  else if (quoi === "clic") { $(arg).cliquer(); }
   else if (quoi === "state") { afficherJeu(arg); }
   else if (quoi === "voir") {
     peindreStopJeu();
@@ -106,107 +100,123 @@ for (const [quoi, arg] of ETAPES) {
               $("jeu-paire").textContent]);
   }
 }
-console.log(JSON.stringify({ vus: vus, envois: envois }));
+console.log(JSON.stringify({ vus: vus, envois: envois, intervalles: intervalles }));
 """
 
 
 def jouer(etapes):
-    script = HARNAIS + SCENE_JEU_JS.read_text(encoding="utf-8") + "\nconst ETAPES = " + json.dumps(etapes) + ";\n" + JOUER
+    script = (HARNAIS + SCENE_JEU_JS.read_text(encoding="utf-8")
+              + "\nconst ETAPES = " + json.dumps(etapes) + ";\n" + JOUER)
     sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
     return json.loads(sortie.stdout)
 
 
-def etat_du_pont(cause="aucune", t_ms=0, verrouille=False, paire="en route"):
-    """Un `state` du pont : corps/etat publié à `t_ms` (son brut change avec lui)."""
-    msg = {"topics": {"corps/etat": {"msg": corps(cause, "arrete", t_ms), "age_s": 0.1}},
-           "jeu_paire": {"allume": None, "texte": paire}}
-    if verrouille is not None:
-        msg["jeu_verrouille"] = verrouille
-    return ["state", msg]
+STOP, GO, VOIR = ["clic", ".jeu-stop"], ["clic", ".jeu-go"], ["voir", None]
 
 
-pytestmark_node = pytest.mark.skipif(NOEUD is None, reason="node absent : scene_jeu.js non joué")
+def etat(t_ms, verrou=False, corps=True, paire="en route"):
+    """Un `state` du pont : jeu/intention publiée à `t_ms` (son brut change avec lui, None : absente),
+    corps/etat publié aussi (son brut change : le jeu vit) sauf `corps=False`."""
+    topics = {}
+    if verrou is not None:
+        topics["jeu/intention"] = {"msg": {"action": "attendre", "t_ms": t_ms, "verrou": verrou}, "age_s": 0.1}
+    if corps:
+        topics["corps/etat"] = {"msg": {"v": 1, "t_ms": t_ms, "phrase": "ok"}, "age_s": 0.1}
+    return ["state", {"topics": topics, "jeu_paire": {"allume": None, "texte": paire}}]
 
 
-@pytestmark_node
+node = pytest.mark.skipif(NOEUD is None, reason="node absent : scene_jeu.js non joué")
+
+
+@node
+def test_rafraichissement_periodique_pose():
+    """R2 : STOP_NON_RECU paraît sans attendre le state suivant (peindreStopJeu toutes les 250 ms)."""
+    assert ["peindreStopJeu", 250] in jouer([])["intervalles"]
+
+
+@node
 def test_rouge_au_repos_puis_clignote_puis_gris():
-    r = jouer([["t", 0], etat_du_pont(), ["voir", None],
-               ["t", 100], ["clic", None], ["voir", None],
-               ["t", 2000], etat_du_pont("david_stop_console", 1500, True, "arrêté (console) jusqu'au GO"),
-               ["voir", None]])
+    r = jouer([["t", 0], etat(0), VOIR, ["t", 100], STOP, VOIR,
+               ["t", 2000], etat(1900, True, paire="arrêté (console) jusqu'au GO"), VOIR])
     assert r["vus"] == [["rouge", "en route"], ["clignote", "en route"], ["gris", "arrêté (console) jusqu'au GO"]]
     assert r["envois"] == [{"type": "scene_stop"}]          # le message du STOP ne change pas
 
 
-@pytestmark_node
-def test_seul_un_corps_etat_recu_apres_le_clic_accuse():
+@node
+def test_seule_une_intention_recue_apres_le_clic_accuse():
     """Le même brut qu'au clic (aucune nouvelle publication) n'accuse pas, même verrouillé."""
-    r = jouer([["t", 0], etat_du_pont("corps_sur_verrou", 0, True), ["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("corps_sur_verrou", 0, True), ["voir", None],
-               ["t", 2500], etat_du_pont("corps_sur_verrou", 2400, True), ["voir", None]])
+    r = jouer([["t", 0], etat(0, True), ["t", 100], STOP, ["t", 2000], etat(0, True), VOIR,
+               ["t", 2500], etat(2400, True), VOIR])
     assert [v[0] for v in r["vus"]] == ["clignote", "gris"]
 
 
-@pytestmark_node
-def test_un_corps_etat_qui_laisse_avancer_n_accuse_pas():
-    r = jouer([["t", 0], etat_du_pont(), ["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("aucune", 1900, False), ["voir", None]])
-    assert r["vus"] == [["clignote", "en route"]]
+@node
+def test_sans_verrou_ou_sans_intention_pas_d_accuse():
+    for apres in (etat(1900, False), etat(1900, None), etat(1900, "console")):
+        r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 2000], apres, VOIR])
+        assert [v[0] for v in r["vus"]] == ["clignote"], apres
 
 
-@pytestmark_node
-def test_sans_avis_du_pont_pas_d_accuse():
-    """Brut neuf mais `jeu_verrouille` absent (le pont n'a pas de corps/etat frais) : il clignote."""
-    r = jouer([["t", 0], etat_du_pont(), ["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("david_stop_console", 1900, None), ["voir", None]])
-    assert [v[0] for v in r["vus"]] == ["clignote"]
-
-
-@pytestmark_node
+@node
 def test_non_recu_au_dela_de_cinq_secondes_sans_limite_de_clignotement():
-    r = jouer([["t", 0], etat_du_pont(), ["t", 100], ["clic", None],
-               ["t", 5100], ["voir", None], ["t", 5101], ["voir", None],
-               ["t", 600000], ["voir", None]])
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 5100], VOIR, ["t", 5101], VOIR,
+               ["t", 600000], VOIR])
     assert r["vus"] == [["clignote", "en route"], ["clignote", "STOP non reçu · retente"],
                         ["clignote", "STOP non reçu · retente"]]
 
 
-@pytestmark_node
+@node
 def test_gris_jusqu_a_ce_que_didier_reparte():
-    r = jouer([["t", 0], etat_du_pont(), ["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("david_stop_console", 1900, True), ["voir", None],
-               ["t", 4000], etat_du_pont("david_stop_console", 3900, None), ["voir", None],   # pas frais : rouge
-               ["t", 6000], etat_du_pont("david_stop_console", 5900, True), ["voir", None],   # revenu : gris
-               ["t", 8000], etat_du_pont("aucune", 7900, False), ["voir", None],              # il repart
-               ["t", 10000], etat_du_pont("david_stop_console", 9900, True), ["voir", None]])  # sans clic
-    assert [v[0] for v in r["vus"]] == ["gris", "rouge", "gris", "rouge", "rouge"]
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP,
+               ["t", 2000], etat(1900, True), VOIR,
+               ["t", 4000], etat(3900, None), VOIR,                  # intention absente : rien ne change
+               ["t", 9001], VOIR,                                    # corps/etat muet plus de 5 s : rouge
+               ["t", 9500], etat(9400, True), VOIR,                  # le jeu revient : gris
+               ["t", 10000], etat(9900, False), VOIR,                # verrou levé : rouge
+               ["t", 12000], etat(11900, True), VOIR])               # sans nouveau STOP : rouge
+    assert [v[0] for v in r["vus"]] == ["gris", "gris", "rouge", "gris", "rouge", "rouge"]
 
 
-@pytestmark_node
-def test_pas_de_jeu_au_clic_aucun_accuse():
-    """Jamais de corps/etat, puis un corps/etat périmé au clic (plus de 5 s sans brut neuf)."""
-    r = jouer([["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("david_stop_console", 1900, True), ["voir", None]])
+@node
+def test_sans_jeu_vivant_au_clic_aucun_cycle():
+    """C1 : jamais de corps/etat (vrai robot sans jeu), ou muet depuis plus de 5 s : rouge."""
+    r = jouer([["t", 100], STOP, VOIR, ["t", 600000], VOIR, ["t", 600001], etat(600000, True), VOIR])
+    assert r["vus"] == [["rouge", ""], ["rouge", ""], ["rouge", "en route"]]
+    assert r["envois"] == [{"type": "scene_stop"}]
+    r = jouer([["t", 0], etat(0), ["t", 5001], STOP, VOIR])
+    assert [v[0] for v in r["vus"]] == ["rouge"]
+    r = jouer([["t", 0], etat(0), ["t", 5000], STOP, VOIR])            # frais à 5,000 s
     assert [v[0] for v in r["vus"]] == ["clignote"]
-    r = jouer([["t", 0], etat_du_pont(), ["t", 5001], ["clic", None],
-               ["t", 6000], etat_du_pont("david_stop_console", 5900, True), ["voir", None]])
-    assert [v[0] for v in r["vus"]] == ["clignote"]
-    r = jouer([["t", 0], etat_du_pont(), ["t", 5000], ["clic", None],                  # frais à 5,000 s
-               ["t", 6000], etat_du_pont("david_stop_console", 5900, True), ["voir", None]])
-    assert [v[0] for v in r["vus"]] == ["gris"]
 
 
-@pytestmark_node
+@node
+def test_go_ferme_le_cycle():
+    """C4 : un GO envoyé d'ici ferme le cycle (clignotement comme gris) ; le GO part pareil."""
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 6000], VOIR, GO, VOIR,
+               ["t", 6100], etat(6000, True), VOIR])
+    assert r["vus"] == [["clignote", "STOP non reçu · retente"], ["rouge", "en route"], ["rouge", "en route"]]
+    assert r["envois"] == [{"type": "scene_stop"}, ["jeu/console", {"cmd": "go", "presence": True}]]
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 2000], etat(1900, True), VOIR, GO, VOIR])
+    assert [v[0] for v in r["vus"]] == ["gris", "rouge"]
+
+
+@node
 def test_un_nouveau_stop_relance_le_cycle():
-    r = jouer([["t", 0], etat_du_pont(), ["t", 100], ["clic", None],
-               ["t", 2000], etat_du_pont("david_stop_console", 1900, True), ["voir", None],
-               ["t", 3000], ["clic", None], ["voir", None],
-               ["t", 8001], ["voir", None]])
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 2000], etat(1900, True), VOIR,
+               ["t", 3000], STOP, VOIR, ["t", 8001], VOIR])
     assert r["vus"] == [["gris", "en route"], ["clignote", "en route"], ["clignote", "STOP non reçu · retente"]]
     assert r["envois"] == [{"type": "scene_stop"}, {"type": "scene_stop"}]
 
 
-@pytestmark_node
-def test_lecture_seule_rien_ne_part_rien_ne_clignote():
-    r = jouer([["t", 0], etat_du_pont(), ["ecrivain", False], ["t", 100], ["clic", None], ["voir", None]])
-    assert r == {"vus": [["rouge", "en route"]], "envois": []}
+@node
+def test_un_nouveau_stop_sans_jeu_ferme_le_cycle():
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 6000], STOP, VOIR])
+    assert [v[0] for v in r["vus"]] == ["rouge"]
+
+
+@node
+def test_lecture_seule_rien_ne_part_rien_ne_change():
+    r = jouer([["t", 0], etat(0), ["ecrivain", False], ["t", 100], STOP, VOIR])
+    assert r["vus"] == [["rouge", "en route"]] and r["envois"] == []
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["ecrivain", False], GO, VOIR])
+    assert [v[0] for v in r["vus"]] == ["clignote"]

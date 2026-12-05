@@ -27,16 +27,16 @@ const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, tot
 const CORPS_MUET_MS = 5000;
 const CORPS_INCONNU = "Tu ne sais pas où en est ton corps.";
 const corps = { brut: null, vuA: 0 };
-// L'accusé du gros STOP (T56, décision de David du 05/12) : la COULEUR du bouton le dit, le message
-// envoyé ne change pas. Rouge au repos ; cliqué, il CLIGNOTE tant qu'aucun corps/etat reçu APRÈS le
-// clic (un brut neuf : son t_ms change à chaque publication) ne dit Didier verrouillé — jugé par le
-// pont, `jeu_verrouille` du state (paire_jeu.verrouille) —, sans limite de temps ; au-delà de
-// CORPS_MUET_MS (le state ne passe que toutes les 2 s), le texte sous la paire dit STOP_NON_RECU.
-// Pas de corps/etat frais au clic : le STOP est parti dans le vide, aucun accusé (il clignote jusqu'au
-// STOP suivant). Accusé : GRIS jusqu'à ce que le pont dise Didier plus verrouillé (retour au rouge) ;
-// sans corps/etat frais, rouge. Un nouveau STOP relance le cycle.
+// L'accusé du gros STOP (T56, décisions de David du 05/12) : la COULEUR du bouton le dit, le message
+// envoyé ne change pas. Rouge au repos ; cliqué avec un jeu vivant (corps/etat frais, la fraîcheur
+// de la ligne « Corps »), il CLIGNOTE tant qu'aucune jeu/intention reçue APRÈS le clic (un brut neuf :
+// son t_ms change à chaque publication) ne dit `verrou` vrai (le verrou de David), sans limite de
+// temps ; au-delà de CORPS_MUET_MS (le state ne passe que toutes les 2 s), le texte sous la paire dit
+// STOP_NON_RECU. Sans jeu vivant au clic : aucun cycle, il reste rouge. Accusé : GRIS jusqu'à une
+// intention à `verrou` faux (Didier repart : rouge) ; corps/etat muet, rouge. Un GO envoyé d'ici ou un
+// nouveau STOP ferment le cycle.
 const STOP_NON_RECU = "STOP non reçu · retente";
-const stopJeu = { etat: null, depuis: 0, brut: null, sansJeu: false, verrouille: null, paireTexte: "" };
+const stopJeu = { etat: null, depuis: 0, brut: null, intentionVue: null, paireTexte: "" };
 
 function lireJson(brut) {
   try {
@@ -47,7 +47,8 @@ function lireJson(brut) {
 }
 
 function afficherJeu(msg) {
-  const intention = lireJson(valeurTopic(msg.topics, "jeu/intention"));
+  const brutIntention = valeurTopic(msg.topics, "jeu/intention");
+  const intention = lireJson(brutIntention);
   if (intention !== null && typeof intention === "object") {
     jeu.intention = intention;
     jeu.recuA = Date.now();
@@ -65,7 +66,7 @@ function afficherJeu(msg) {
   }
   afficherCorps(valeurTopic(msg.topics, "corps/etat"));
   afficherPaire(msg.jeu_paire);
-  suivreStopJeu(msg.jeu_verrouille);
+  suivreStopJeu(brutIntention);
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;
@@ -84,21 +85,35 @@ function afficherPaire(paire) {
   stopJeu.paireTexte = $("jeu-paire").textContent;
 }
 
+function corpsFrais() {
+  return corps.brut !== null && Date.now() - corps.vuA <= CORPS_MUET_MS;
+}
+
 function ouvrirStopJeu() {
-  // T56 : le clic sur le gros STOP ouvre (ou relance) le cycle de l'accusé.
-  const frais = corps.brut !== null && Date.now() - corps.vuA <= CORPS_MUET_MS;
-  Object.assign(stopJeu, { etat: "attente", depuis: Date.now(), brut: corps.brut, sansJeu: !frais });
+  // T56 : un clic sur le gros STOP ouvre (ou relance) le cycle, avec un jeu vivant seulement ; sans
+  // lui, il le ferme (rouge).
+  Object.assign(stopJeu, corpsFrais() ? { etat: "attente", depuis: Date.now(), brut: stopJeu.intentionVue }
+    : { etat: null });
   peindreStopJeu();
 }
 
-function suivreStopJeu(verrouille) {
-  // T56 : appelé à chaque state, APRÈS afficherCorps (corps.brut est celui de ce state).
-  stopJeu.verrouille = verrouille === true || verrouille === false ? verrouille : null;
-  if (stopJeu.etat === "attente" && !stopJeu.sansJeu && stopJeu.verrouille === true
-      && corps.brut !== stopJeu.brut) {
+function fermerStopJeu() {
+  // T56 : GO envoyé d'ici, le cycle se ferme.
+  stopJeu.etat = null;
+  peindreStopJeu();
+}
+
+function suivreStopJeu(brut) {
+  // T56 : appelé à chaque state, avec le brut de jeu/intention de ce state (null : absent).
+  const lue = lireJson(brut);
+  const verrou = lue !== null && typeof lue === "object" ? lue.verrou : undefined;
+  if (stopJeu.etat === "attente" && brut !== null && brut !== stopJeu.brut && verrou === true) {
     stopJeu.etat = "accuse";
-  } else if (stopJeu.etat === "accuse" && stopJeu.verrouille === false) {
+  } else if (stopJeu.etat === "accuse" && verrou === false) {
     stopJeu.etat = null;
+  }
+  if (brut !== null) {
+    stopJeu.intentionVue = brut;
   }
   peindreStopJeu();
 }
@@ -106,7 +121,7 @@ function suivreStopJeu(verrouille) {
 function peindreStopJeu() {
   const bouton = document.querySelector(".jeu-stop");
   bouton.classList.toggle("jeu-stop-attente", stopJeu.etat === "attente");
-  bouton.classList.toggle("jeu-stop-accuse", stopJeu.etat === "accuse" && stopJeu.verrouille === true);
+  bouton.classList.toggle("jeu-stop-accuse", stopJeu.etat === "accuse" && corpsFrais());
   const nonRecu = stopJeu.etat === "attente" && Date.now() - stopJeu.depuis > CORPS_MUET_MS;
   $("jeu-paire").textContent = nonRecu ? STOP_NON_RECU : stopJeu.paireTexte;
 }
@@ -223,11 +238,17 @@ function envoyerJeu(cmd, bouton) {
 document.querySelectorAll(".jeu-bouton").forEach((bouton) => {
   bouton.addEventListener("click", () => envoyerJeu(bouton.dataset.jeu, bouton));
 });
-// T56 : le clic sur le gros STOP ouvre le cycle de l'accusé APRÈS l'envoi (écouteur posé après celui
-// d'envoyerJeu), à la même condition que lui (avoir la main) ; le chemin du STOP n'en dépend pas.
+// T56 : l'accusé du gros STOP suit APRÈS l'envoi (écouteurs posés après celui d'envoyerJeu, une
+// erreur dans l'un n'arrête pas l'autre), à la même condition qu'envoyerJeu (avoir la main) ; le
+// chemin du STOP et celui du GO n'en dépendent pas.
 document.querySelector(".jeu-stop").addEventListener("click", () => {
   if (state.isWriter) {
     ouvrirStopJeu();
+  }
+});
+document.querySelector(".jeu-go").addEventListener("click", () => {
+  if (state.isWriter) {
+    fermerStopJeu();
   }
 });
 
