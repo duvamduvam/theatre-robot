@@ -61,13 +61,12 @@ from theatre_interfaces.msg import StringTime
 # Codec StringTime commun (lot L1a) : `loads` et non decode_or_raw — le pont
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
-from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
+from theatre_contrats import qos, stringtime, topics as contrats_topics
 from theatre_contrats.domaine import lire_domaine
-from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
-                        video)
+from didier_web import apercu_lumieres, paire_jeu, panneau_appareils, panneau_audio, tickets, video
+from didier_web.api_lecture import bugs_joues_handler, catalog_handler, data_handler
 from didier_web.diffusion_ws import FEED_QUEUE_MAX, _broadcast, _feed_loop, _make_feed_sink, _send_json_safe
 from didier_web.video import DerniereFrameJpeg
-from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
     DATA_EDIT_TOPIC, DRIVE_TIMEOUT_S, TOPICS_FLUX, TOPICS_LECTURE,
     VALIDATION_SIM_DEMANDE_TOPIC, WRITE_TIMEOUT_S, DriveFlow,
@@ -502,49 +501,6 @@ class WebBridgeNode(Node):
 
 
 # --- Serveur HTTP / WebSocket (thread asyncio) ------------------------------
-
-async def catalog_handler(request: web.Request) -> web.Response:
-    node = request.app["node"]
-    # CORS ouvert : la console est UNE page (souvent servie par le pont de la
-    # sim sur le PC) qui peut viser un AUTRE pont via son sélecteur de cible --
-    # le fetch du catalogue est alors cross-origin. Les WebSocket et <img>
-    # n'y sont pas soumis ; seul ce fetch l'exige. Pas de donnée sensible ici
-    # (liste de noms), l'écriture reste protégée par la session WS.
-    return web.json_response(build_catalog(node.json_dir),
-                             headers={"Access-Control-Allow-Origin": "*"})
-
-
-async def data_handler(request: web.Request) -> web.Response:
-    """GET /api/data?kind=<kind>[&name=<nom>] (L1d-3) : LECTURE SEULE des données
-    éditables, pour l'éditeur de la page scène. Sans name : liste triée des noms avec
-    leurs états de porte sim ; avec name : {name, content, sha256}. Kind hors liste ou
-    nom hors forme/absent = 404. Pas de CORS : la page scène reste sur son origine."""
-    node = request.app["node"]
-    kind = request.query.get("kind", "")
-    if kind not in donnees.KINDS:
-        return web.Response(status=404, text="kind inconnu")
-    try:
-        if "name" not in request.query:
-            return web.json_response(lecture_donnees.lister(node.data_dir, kind))
-        element = lecture_donnees.lire(node.data_dir, kind, request.query["name"])
-    except (OSError, ValueError) as e:
-        node.get_logger().warning("lecture /api/data {} : {}".format(kind, e))
-        return web.Response(status=500, text="lecture impossible : {}".format(e))
-    if element is None:
-        return web.Response(status=404, text="absent ou nom hors forme")
-    return web.json_response(element)
-
-
-async def bugs_joues_handler(request: web.Request) -> web.Response:
-    """GET /api/bugs-joues (lot I0) : la liste des bugs joués pour les boutons de la page scène.
-    Relue à chaque appel (une retouche se voit au rechargement de la page)."""
-    node = request.app["node"]
-    try:
-        return web.json_response(lecture_donnees.bugs_joues(node.data_dir))
-    except (OSError, ValueError) as e:
-        node.get_logger().warning("lecture /api/bugs-joues : {}".format(e))
-        return web.Response(status=500, text="lecture impossible : {}".format(e))
-
 
 async def _handle_auth(node, app, client_id, ws, msg):
     if not node.sessions.authenticate(client_id, msg["token"], time.monotonic()):
