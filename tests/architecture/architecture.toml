@@ -68,16 +68,14 @@ didier_bringup = ["didier_core", "didier_drive", "didier_web"]
 didier_drive = ["didier_corps_sur"]      # drive.launch.py lance le corps sûr devant twist_mux (A0-4)
 didier_sim = ["didier_description"]      # monde.launch.py lit l'URDF
 didier_vision = ["didier_perception"]    # vision.launch.py lance objets_node
-didier_rehearsal = ["didier_jeu"]        # DETTE (cycle) : rehearsal.launch.py lance jeu_node
+didier_jeu = ["didier_rehearsal"]        # L5-3 : jeu.launch.py inclut rehearsal.launch.py (même sens que le code)
 
 # ------------------------------------------------------------------ cycles
 # Sur le graphe code + lancement. Un cycle déclaré est une dette NOMMÉE, à casser en L5 ; tout
 # autre cycle rougit (on le casse, on ne l'ajoute pas ici).
 [cycles]
-autorises = [
-    ["didier_jeu", "didier_rehearsal"],   # D7/L5 : jeu importe rehearsal.contracts, rehearsal lance jeu
-                                          # (exec_depend retiré pour contourner : colcon n'ordonne plus)
-]
+autorises = []   # L5-3 (05/12) : le cycle didier_jeu ↔ didier_rehearsal est cassé (le régisseur ne lance
+                 # plus jeu_node ; c'est jeu.launch.py qui inclut la répétition)
 
 # ------------------------------------------------------------------ dépendances de test
 # Ce que les tests d'un paquet importent ou lisent chez un voisin, EN PLUS de ce que son code a
@@ -103,7 +101,6 @@ theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L
 # Seuls écarts permis, des dettes NOMMÉES « dans la carte, absent du package.xml » ; exactes aussi
 # (une dette soldée rougit). Aucun écart dans l'autre sens.
 [package_xml.absents]
-didier_rehearsal = ["didier_jeu"]                  # cycle : exec_depend retiré exprès (L5-3)
 didier_vision = ["didier_rehearsal", "didier_sim"] # chemins de tools/banc_pointage.py (T15, L5-4)
 theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, L5-4)
 

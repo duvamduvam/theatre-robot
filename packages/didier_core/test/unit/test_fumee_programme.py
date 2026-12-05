@@ -309,8 +309,8 @@ def test_plan_toml_illisible_refuse(tmp_path):
 def test_choisir_ajoute_le_socle_seul_et_partage_la_sim_de_la_premiere():
     choisis = plans.choisir(PLAN, ["objets", "a1"])
     assert [e.id for e in choisis] == ["image", "demarrage", "rtf", "a1", "objets"]   # ordre du plan
-    assert choisis[1].sim == {"monde": "chantiers", "regie": "jeu-a1", "jeu": True}
-    assert choisis[2].cle_sim == ("chantiers", "jeu-a1", True, False)
+    assert choisis[1].sim == {"monde": "chantiers", "regie": "jeu-a1"}
+    assert choisis[2].cle_sim == ("chantiers", "jeu-a1", False)
     assert [e.id for e in plans.choisir(PLAN, None)] == IDS
 
 
@@ -649,10 +649,13 @@ def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
                          "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
                          "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
                          "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
-    regies = [c[-1] for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
-    assert [re.search(r"scenario:=\S+( jeu:=true)?", x).group(0) for x in regies] == [
-        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true",
-        "scenario:=jeu-a1 jeu:=true", "scenario:=jeu-a1 jeu:=true"]
+    # L5-3 : chaque régie part du launch du sélecteur (régisseur + jeu_node), jamais du régisseur seul.
+    assert not [c for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
+    regies = [c[-1] for c in sy.cmds if "jeu.launch.py" in " ".join(c)]
+    assert all(re.search(r"&& ros2 launch didier_jeu jeu\.launch\.py route:=chantiers scenario:=\S+$", x) for x in regies)
+    assert [re.search(r"scenario:=\S+$", x).group(0) for x in regies] == [
+        "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1", "scenario:=jeu-a1",
+        "scenario:=jeu-a1", "scenario:=jeu-a1"]
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------

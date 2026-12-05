@@ -425,7 +425,7 @@ def test_voix_abonnements_qos(regisseur, monkeypatch, tmp_path):
 
 
 def test_s1_jeu_la_lubie_du_scenario_journalisee_fault_skip_raison_jeu(regisseur, monkeypatch, tmp_path):
-    """Lot S1 (spec §3) : paramètre `jeu` (rehearsal.launch.py jeu:=true) -> la lubie du
+    """Lot S1 (spec §3) : paramètre `jeu` (rehearsal.launch.py le passe toujours vrai, L5-3) -> la lubie du
     scénario ne part pas, le journal dit pourquoi ; rien n'est publié (ni consigne ni 0)."""
     n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], jeu=True)
     _cmd(n, "start")

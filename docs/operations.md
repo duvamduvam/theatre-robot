@@ -1213,7 +1213,7 @@ chemin déclenchent ses lubies, David joue au casque et à la page scène.
 Tout sur le domaine **43**.
 
 **En une commande (15/11)** : `machines/sim/seance-chantiers.sh` lance corps, tête (chat ON,
-surcouche banc), régie (`jeu:=true`) et regard ; `--stop` garde d'abord les journaux des
+surcouche banc), régie (régisseur + sélecteur, `didier_jeu jeu.launch.py`) et regard ; `--stop` garde d'abord les journaux des
 conteneurs, de la régie et du regard dans `~/tmp/didier/sim/seances/<date_heure>/` (25/11), puis éteint tout. Puis page scène
 http://localhost:8765/scene : **Route ON**, **Séance → Démarrer** — sans séance démarrée, le
 régisseur ignore « go » et tout geste demandé (`hors_seance`). Le détail pas à pas suit.
@@ -1222,7 +1222,7 @@ régisseur ignore « go » et tout geste demandé (`hors_seance`). Le détail pa
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :
 ```bash
 WORLD=chantiers REHEARSAL=true FACE=true HEADLESS=true docker compose up -d
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=chantiers'
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=chantiers'
 docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier'
 ```
 - `REHEARSAL=true` : la page scène obtient les boutons route / vitesse /
@@ -1388,18 +1388,19 @@ Le sélecteur de jeu (`theatre-robot/packages/didier_jeu`, spec
 `theatre-robot/docs/spec-A1-selecteur-de-jeu.md`) est **le seul décideur du
 corps**. La bouche dépose des intentions, son « stop » est relayé sans arbitrage,
 et le régisseur arbitre puis ordonne. Même monde, même page scène que la séance
-Chantiers ; deux différences : `jeu:=true` (le régisseur écoute `jeu/chat_move`)
-et un **scénario vide** `jeu-a1` (0 bug, 0 lubie : les lubies viennent du
+Chantiers (même launch : depuis L5-3, le régisseur écoute toujours `jeu/chat_move`) ; une
+différence : un **scénario vide** `jeu-a1` (0 bug, 0 lubie : les lubies viennent du
 sélecteur). Tout se passe sur le domaine **43** ; `jeu_node` refuse de démarrer ailleurs.
 
 ```bash
 cd machines/sim
 WORLD=chantiers REHEARSAL=true FACE=true HEADLESS=true docker compose up -d
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true'
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1'
 docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier'
 ```
-- Le launch `jeu:=true` démarre **lui-même** le sélecteur (`jeu_node`, respawn).
-  Ne pas le lancer à part. Si le répertoire de séquences est illisible, il
+- `jeu.launch.py` démarre le sélecteur (`jeu_node`, respawn) avec la répétition qu'il
+  inclut ; c'est le seul point d'entrée (lot L5-3) : jamais `rehearsal.launch.py` seul, le
+  régisseur n'écouterait personne. Si le répertoire de séquences est illisible, il
   démarre en **mode dégradé** (relais stop/go seul, ligne `degrade` au journal) :
   l'arrêt vocal passe toujours.
 - L'image `monde` contient `ros-jazzy-py-trees` ; le code de `didier_jeu` est monté en volume et
@@ -1458,8 +1459,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   ordre de la console part au tick suivant, même pendant une expression (R6). Hors
   séance, Didier ne prend aucune initiative (R2), mais tout « stop » s'applique et
   ce que David demande s'exécute (R1) ; la fin de séance garde l'arrêt vocal, le
-  « go » de David le lève. Un tour spontané ne bouge plus jamais le corps. Avec
-  `jeu:=true`, les lubies du scénario sont sautées (`fault_skip`, `reason: "jeu"`).
+  « go » de David le lève. Un tour spontané ne bouge plus jamais le corps. Le
+  sélecteur tournant toujours (L5-3), les lubies du scénario sont sautées (`fault_skip`,
+  `reason: "jeu"`).
 - **« Regarde ça »** (lot « texte raccord », 18/11) : « regarde », « tu as vu ? »,
   « il y a une lettre sur le banc, tu pourrais regarder » → Didier s'arrête, tourne
   la tête, puis **repart seul** après le silence tiré (même reprise, lot S1) ; journal
@@ -1480,7 +1482,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   l'objet (banc 2,1 m du centre, 2,5 m si la taille est inconnue) ; un tableau muet 3 s
   (ou jamais reçu) vaut tableau vide chez TOUS les lecteurs. Épreuve sim isolée :
   `docker exec didier-sim-monde bash /home/ros2_ws/validate-objets.sh` (13 verdicts : E1a-e,
-  E2a-e, E4a-c ; régisseur `jeu:=true` et `objets_node` lancés ; aussi phase `objets` de la
+  E2a-e, E4a-c ; `jeu.launch.py` et `objets_node` lancés ; aussi phase `objets` de la
   fumée). Voir le tableau : `ros2 topic echo --qos-durability transient_local /didier/scene/objets
   theatre_interfaces/msg/StringTime --once` (CLI : préfixer, type explicite).
 - **Perception** : en A1, elle est **scriptée**. Une personne se simule à la main :
@@ -1498,8 +1500,9 @@ lancées ; ≈ 16 min ; le script fait lui-même la mise en route et échoue s'i
 ne lit pas `route_state`) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-jeu-a1.sh`.
 Le script contient sa propre perception scriptée et joue la console et la bouche ;
-il rend T1-T7 (spec §6) et un code de retour. La séance Chantiers *sans*
-`jeu:=true` reste vérifiée par `validate-rehearsal-chantiers.sh` (V-R3).
+il rend T1-T7 (spec §6) et un code de retour. La séance Chantiers est vérifiée par
+`validate-rehearsal-chantiers.sh` (V-R3), elle aussi avec le sélecteur depuis L5-3 : ses
+verdicts sur les lubies du scénario (sautées) sont à reprendre (`docs/tickets.md`, T55).
 
 ## Corps sûr — le filtre des roues autonomes (lot A0-4, 20/11)
 
@@ -1753,7 +1756,7 @@ gravés). Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku). **FACULTATIVE** 
 `~/.config/didier/secrets.env` (ou sans `vision-conf-secret`), elle est « non lancée (pas de clé) »
 et ne rougit jamais la fumée (`facultative = true` dans `plan.toml`) ; seul un vrai rouge compte. Les
 bascules de secours vues dans le journal de chat_node sont notées sur la page. À la main (sim
-lancée avec la surcouche, régisseur `jeu-a1` + `jeu:=true` et `gaze_follower` lancés) :
+lancée avec la surcouche, `jeu.launch.py` scénario `jeu-a1` et `gaze_follower` lancés) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-conversation.sh`.
 
 **Cœurs réservés (08/11)** : pendant la fumée, la sim (les 4 conteneurs depuis L2b) est seule sur
@@ -1947,15 +1950,16 @@ complet et règles de séance : `packages/didier_rehearsal/README.md` (racine du
 
 ```bash
 cd machines/sim && WORLD=rue HEADLESS=true FACE=true docker compose up -d
-# cheminement (OFF au démarrage), même prudence que follow/gaze ; la chaîne roues tourne (robot) :
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_rehearsal rehearsal.launch.py'
+# cheminement (OFF au démarrage) + régisseur + sélecteur (L5-3), même prudence que follow/gaze ;
+# la chaîne roues tourne (robot) :
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py'
 # partir / s'arrêter / reprendre au début : topic `route` = "on" | "off" | "restart" ; vitesse 0..1 : topic `route_speed`
 docker exec didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 topic pub -1 /didier/route theatre_interfaces/msg/StringTime "{msg: \"on\"}"'
 # vérification rejouable V-R1 (départ, POI, télécommande qui écrase, zéro franc, arrivée) :
 docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-route.sh
 ```
 
-- **Régisseur de pannes** (lot R2) : lancé par `rehearsal.launch.py` avec le scénario
+- **Régisseur de pannes** (lot R2) : lancé par `jeu.launch.py` (qui inclut `rehearsal.launch.py`) avec le scénario
   `demo` (chargé, en attente) ; `ros2 topic pub -1 /didier/rehearsal/cmd … "{msg: \"start\"}"`
   pour dérouler, `abort` pour tout révoquer ; journal JSONL dans
   `/home/ros2_ws/log/rehearsal/` (conteneur `monde`). Vérif : `validate-rehearsal-faults.sh`.

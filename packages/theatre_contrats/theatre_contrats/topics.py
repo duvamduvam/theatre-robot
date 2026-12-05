@@ -56,7 +56,7 @@ JEU_CONSOLE = 'jeu/console'
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
 JEU_INTENTION = 'jeu/intention'
 # StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move
-# (le régisseur y est remappé par rehearsal.launch.py jeu:=true).
+# (le régisseur y est toujours remappé par rehearsal.launch.py, lot L5-3).
 JEU_CHAT_MOVE = 'jeu/chat_move'
 # StringTime volatile : une ligne du journal JSONL du sélecteur par message
 # (format boîte noire, theatre_contrats.journal), pour la page scène.
@@ -169,7 +169,7 @@ REHEARSAL_STATE = 'rehearsal/state'
 # ---------------------------------------------------------------- voix et points d'intérêt du régisseur (L5-2b)
 # Contrat seul depuis L5-2b (D4, ex-didier_rehearsal.contracts) : le régisseur et le sélecteur de jeu
 # les lisent ici. SIM-ONLY (domaine 43). `rehearsal/chat_move` : StringTime JSON, la bouche
-# (chat_node) -> régisseur, ou sélecteur quand jeu:=true ; `rehearsal/chat_move_reply` : StringTime JSON
+# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3) ; `rehearsal/chat_move_reply` : StringTime JSON
 # VOLATILE, réponse du régisseur ou du sélecteur à une demande — forme des deux et règle de lecture dans
 # theatre_contrats/chat_move.py. `rehearsal/poi_event` : StringTime JSON {"poi": nom, "event":
 # "enter"|"exit", "distance": m}, publié par route_driver ; un « enter » déclenche les éléments de

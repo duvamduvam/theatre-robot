@@ -15,7 +15,8 @@
   <!-- Contrat commun : topics jeu/*, codec StringTime, QoS latché, journal JSONL (L5-2b). -->
   <exec_depend>theatre_contrats</exec_depend>
   <!-- Garde-fou SIM-ONLY (check_domain) et contrats du régisseur (topics
-       rehearsal/*, route_*) : importés, jamais recopiés. -->
+       rehearsal/*, route_*) : importés, jamais recopiés. Et lancement (L5-3) :
+       launch/jeu.launch.py inclut rehearsal.launch.py. -->
   <exec_depend>didier_rehearsal</exec_depend>
   <!-- Behaviour trees (apt ros-jazzy-py-trees, 2.6.0 au 02/11 ; même version
        dans le venv de test : requirements-test.txt du robot). -->

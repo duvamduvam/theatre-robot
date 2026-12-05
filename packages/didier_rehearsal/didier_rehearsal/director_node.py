@@ -48,9 +48,9 @@ son `origine` ; VoiceMove retient celle de l'arrêt vocal en cours. Un « stop �
 n'est JAMAIS ignoré, séance ou non ; un « go » de Didier ne lève qu'un arrêt de
 Didier. Hors séance, seuls les GESTES d'origine « didier » sont refusés (réponse
 et journal `hors_seance`), et sous un arrêt de David aussi (`arret_de_david`).
-La fin de séance et l'abort GARDENT l'arrêt vocal (M2). Paramètre `jeu` (rehearsal.launch.py, jeu:=true) :
-les lubies du scénario sont sautées à leur échéance (`fault_skip`, reason
-« jeu ») — le sélecteur de jeu a les siennes.
+La fin de séance et l'abort GARDENT l'arrêt vocal (M2). Paramètre `jeu` (rehearsal.launch.py le
+passe toujours vrai depuis L5-3) : les lubies du scénario sont sautées à leur échéance
+(`fault_skip`, reason « jeu ») — le sélecteur de jeu a les siennes.
 RÈGLE GÉNÉRALE (défaut trouvé en sim le 22/10 : une lubie finie par sa
 durée rendait la vitesse, Didier repartait contre l'ordre de David) : tant
 qu'un arrêt vocal est posé, le régisseur ne publie JAMAIS de vitesse non
@@ -202,8 +202,8 @@ class DirectorNode(Node):
         # « Aller voir » gare Didier hors de sa bande d'arrêt (director.garde_corps_sur_m).
         # Absente ou refusée = refus AU DÉMARRAGE : jamais de standoff deviné.
         self.declare_parameter("corps_sur_config", "")
-        # Lot S1 (25/11) : true = le sélecteur de jeu tourne (rehearsal.launch.py jeu:=true) ;
-        # les lubies du scénario ne partent pas (un seul mécanisme de lubies, le sien).
+        # Lot S1 (25/11) : true = le sélecteur de jeu tourne (toujours, depuis L5-3 : rehearsal.launch.py
+        # le passe vrai) ; les lubies du scénario ne partent pas (un seul mécanisme de lubies, le sien).
         self.declare_parameter("jeu", False)
 
         path = str(self.get_parameter("scenario_file").value)
@@ -611,8 +611,8 @@ class DirectorNode(Node):
             self.get_logger().warning(f"poi_event : événement inconnu {kind!r}")
 
     def _on_chat_move(self, msg: StringTime):
-        """Ordre de marche demandé (lot I1 ; jeu:=true, remappé sur jeu/chat_move :
-        le sélecteur). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
+        """Ordre de marche demandé (lot I1 ; remappé sur jeu/chat_move depuis L5-3 :
+        toujours le sélecteur). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
         chat_move.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
         brut tolérés (salve de test à la main). Tout est journalisé `voice_move`,
         ignorés compris. Un geste est d'abord jugé sur son origine (_geste_refuse)."""

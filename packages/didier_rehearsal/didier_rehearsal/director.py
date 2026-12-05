@@ -73,7 +73,7 @@ SKIP_LUBIE_JEU = "jeu"
 
 class Director:
     def __init__(self, scenario: Scenario, *, jeu: bool = False):
-        """`jeu` (lot S1, 25/11, spec-S1 §3) : le sélecteur de jeu tourne (jeu:=true) — il a
+        """`jeu` (lot S1, 25/11, spec-S1 §3) : le sélecteur de jeu tourne (toujours en sim depuis L5-3) — il a
         SES lubies ; celles du scénario sont SAUTÉES à leur échéance (« skip », raison
         SKIP_LUBIE_JEU) : un seul mécanisme de lubies. Les autres pannes ne changent pas."""
         self.scenario = scenario
@@ -663,9 +663,9 @@ class VoiceMove:
         fermeture « voix » (+ `speed` publiée seule si non None) ; hold /
         resume -> route_speed `speed` ; relance -> relaunch_due()."""
         if cmd == CHAT_MOVE_PAUSE:
-            # « Regarde ça » (lot « texte raccord », 18/11) : sans sélecteur de jeu
-            # (jeu:=false), personne ne relancera la route — c'est un « stop »,
-            # sens sûr, jamais une reprise automatique.
+            # « Regarde ça » (lot « texte raccord », 18/11) : le sélecteur la traite lui-même ;
+            # si une pause arrive jusqu'ici, personne ne relancera la route — c'est un
+            # « stop », sens sûr, jamais une reprise automatique.
             cmd = "stop"
         if cmd not in VOICE_COMMANDS:
             return VoiceDecision("ignored", "invalide")

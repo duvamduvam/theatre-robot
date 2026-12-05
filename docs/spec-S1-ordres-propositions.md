@@ -95,6 +95,9 @@ séance, ne lance aucune initiative (R2). La fin de séance et l'abort GARDENT l
 `lubie` du scénario ne partent pas (`fault_skip`, raison `jeu`), un seul mécanisme de lubies
 reste : celui du sélecteur. `jeu:=false` : inchangé (la fumée `validate-rehearsal-chantiers.sh`
 tourne en `jeu:=false` et doit rester verte, à vérifier).
+*Amendé par L5-3 (05/12)* : `jeu:=false` n'existe plus, le sélecteur tourne toujours ; les lubies
+du scénario sont donc toujours sautées, et V-R3 (qui les vérifiait) est à reprendre
+(`docs/tickets.md`, T55).
 
 ## 4. Ce qui ne bouge pas
 

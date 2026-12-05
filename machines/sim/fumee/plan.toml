@@ -20,7 +20,8 @@
 # avec corps_sur_arme ou un régisseur.
 #
 # sim : monde (chantiers | stage), regie (scénario du régisseur lancé après le démarrage :
-# chantiers | jeu-a1 | demo), jeu (régisseur en mode jeu), tete (surcouche docker-compose.tete.yml),
+# chantiers | jeu-a1 | demo ; toujours avec le sélecteur de jeu, didier_jeu jeu.launch.py, depuis L5-3),
+# tete (surcouche docker-compose.tete.yml),
 # neuve (jamais une sim qui a déjà servi à une épreuve : OBJ ne doit pas hériter d'A1).
 # Deux épreuves consécutives de même `sim` partagent la sim ; sinon elle est relancée.
 #
@@ -171,7 +172,7 @@ script = "validate-jeu-a1.sh"
 attendu = 18            # 14 + 3 vérifications S1 (26/11) + pivot de lubie S2c (28/11)
 motif = "=== A1"
 delai_s = 1500
-sim = { monde = "chantiers", regie = "jeu-a1", jeu = true }
+sim = { monde = "chantiers", regie = "jeu-a1" }
 corps_sur_arme = true
 chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didier_core/"]
 
@@ -181,7 +182,7 @@ script = "validate-telecommande.sh"
 attendu = 22           # L4a-2 + L4b + L4c + L4d-1a : TC1-TC22 (roues TC8-TC12, liaison perdue TC19-TC20, un écrivain TC21, l'arrêt du service TC22 en dernier ; page scène TC15 et TC17, BUG TC18) ; GO y lance la séance : sim NEUVE
 motif = "=== TELECOMMANDE"
 delai_s = 300
-sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, neuve = true }
+sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }
 corps_sur_arme = true
 chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines/telecommande/",
            "packages/didier_web/", "packages/theatre_contrats/",   # L4c : le pont écrit le ticket et juge la paire
@@ -193,7 +194,7 @@ script = "validate-objets.sh"
 attendu = 13           # OBJ, lot O1 : E1a-e, E2a-e, E4a-c
 motif = "=== OBJ"
 delai_s = 900
-sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, neuve = true }
+sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }
 corps_sur_arme = true
 chemins = ["packages/didier_perception/", "packages/didier_jeu/"]
 
@@ -203,7 +204,7 @@ script = "validate-conversation.sh"
 attendu = 20           # CONV : P1, T0, A1-A3, B1-B6, C1-C3, D1-D6
 motif = "=== CONV"
 delai_s = 600
-sim = { monde = "chantiers", regie = "jeu-a1", jeu = true, tete = true }
+sim = { monde = "chantiers", regie = "jeu-a1", tete = true }
 corps_sur_arme = true
 facultative = true     # sans clé Anthropic ou hors ligne : « non lancée », jamais rouge
 chemins = ["packages/didier_vision/", "machines/vision/"]

@@ -1,9 +1,11 @@
 """Répétition simulée — cheminement de Didier + relais + régisseur (SIM-ONLY).
 
-    ros2 launch didier_rehearsal rehearsal.launch.py                 # route OFF, scénario demo chargé, en attente de « start »
-    ros2 launch didier_rehearsal rehearsal.launch.py speed:=0.3 scenario:=demo seed:=42
-    ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=chantiers   # lot R3
-    ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true   # lot A1
+JAMAIS LANCÉ SEUL (lot L5-3, 05/12) : le point d'entrée est le launch du sélecteur, qui inclut
+celui-ci et démarre jeu_node à côté (sans lui, le « stop » de la bouche n'arrive plus à personne) :
+    ros2 launch didier_jeu jeu.launch.py                 # route OFF, scénario demo chargé, en attente de « start »
+    ros2 launch didier_jeu jeu.launch.py speed:=0.3 scenario:=demo seed:=42
+    ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=chantiers   # lot R3
+    ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1      # lot A1
     # partir :      ros2 topic pub -1 /didier/route theatre_interfaces/msg/StringTime '{msg: "on"}'
     # régisseur :   ros2 topic pub -1 /didier/rehearsal/cmd theatre_interfaces/msg/StringTime '{msg: "start"}'   (stop | abort)
     # (lot L1b : les nœuds sont sous /<ROBOT_NAME>/, défaut /didier/ — la CLI doit préfixer)
@@ -18,19 +20,15 @@ roues (vrai bringup du conteneur robot, use_sim_time) — ce launch ne les lance
 mouvement automatique au démarrage). Le suivi de personne doit rester OFF
 (même créneau prio 20 du mux).
 
-jeu:=true (lot A1, spec theatre-robot/docs/spec-A1-selecteur-de-jeu.md §1) :
-UN SEUL DÉCIDEUR DU CORPS. Le régisseur écoute alors `jeu/chat_move` (le
-sélecteur didier_jeu, lancé par CE launch) au lieu de
-`rehearsal/chat_move` (la bouche, dont les demandes sont lues par leur ORIGINE :
-ordres de David exécutés, « stop » toujours relayé — lot S1, 25/11), et CE
-launch démarre lui-même le sélecteur (respawn) : jamais de remap sans relais.
-Le régisseur reçoit aussi `jeu:=true` (paramètre `jeu`, lot S1) : les lubies du
-scénario ne partent pas, le sélecteur a les siennes. Défaut false = séance
-Chantiers inchangée.
+UN SEUL DÉCIDEUR DU CORPS (lot A1, spec docs/spec-A1-selecteur-de-jeu.md §1 ; lot L5-3 : plus
+de mode sans sélecteur, l'argument `jeu` est supprimé). Le régisseur écoute TOUJOURS
+`jeu/chat_move` (le sélecteur didier_jeu), jamais `rehearsal/chat_move` (la bouche, que le
+sélecteur lit par l'ORIGINE de chaque demande : ordres de David exécutés, « stop » toujours
+relayé — lot S1, 25/11). Son paramètre `jeu` (lot S1) est donc toujours vrai : les lubies du
+scénario ne partent pas, le sélecteur a les siennes.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction
-from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.parameter_descriptions import ParameterValue
@@ -58,10 +56,6 @@ def generate_launch_description():
         DeclareLaunchArgument("autostart", default_value="false",
                               description="true = le scénario démarre au lancement. Défaut false :"
                                           " « start » explicite sur rehearsal/cmd."),
-        DeclareLaunchArgument("jeu", default_value="false",
-                              description="true = lot A1 : le régisseur écoute jeu/chat_move (le"
-                                          " sélecteur didier_jeu) au lieu de rehearsal/chat_move (la"
-                                          " bouche). Défaut false : séance inchangée."),
 
         DeclareLaunchArgument("robot_name",
                               default_value=EnvironmentVariable("ROBOT_NAME", default_value="didier"),
@@ -97,45 +91,25 @@ def generate_launch_description():
             # scénario qui référence un POI absent de `route` est refusé au démarrage.
             # Et la MÊME vitesse initiale : c'est celle qu'il rend à la fin d'un
             # speed / d'une lubie tant qu'aucun fader n'a parlé.
-            _director(scenario_file, route_file, UnlessCondition(LaunchConfiguration("jeu")), []),
-            # Littéraux = theatre_contrats.topics.REHEARSAL_CHAT_MOVE et
-            # theatre_contrats.topics.JEU_CHAT_MOVE (le launch n'importe pas le
-            # package ; égalité gravée par test_rehearsal_contract.py).
-            _director(scenario_file, route_file, IfCondition(LaunchConfiguration("jeu")),
-                      [("rehearsal/chat_move", "jeu/chat_move")]),
-            # Le sélecteur de jeu (packages/didier_jeu) — lancé ICI, sous la MÊME
-            # condition que le remap (revue A1, bloquant 2) : le régisseur n'écoute
-            # plus la bouche que si celui qui relaie son « stop » tourne. respawn
-            # comme route_driver ; répertoire illisible -> il démarre quand même en
-            # relais stop/go seul. Pas d'exec_depend didier_jeu dans package.xml :
-            # didier_jeu dépend déjà de didier_rehearsal (cycle colcon) — le nom du
-            # package n'est résolu qu'au lancement.
             Node(
-                package="didier_jeu", executable="jeu_node", name="jeu_node", output="screen",
-                condition=IfCondition(LaunchConfiguration("jeu")),
-                respawn=True, respawn_delay=2.0,
+                package="didier_rehearsal", executable="director", name="director", output="screen",
+                parameters=[{
+                    "scenario_file": scenario_file,
+                    "route_file": route_file,
+                    "speed": ParameterValue(LaunchConfiguration("speed"), value_type=float),
+                    "seed": ParameterValue(LaunchConfiguration("seed"), value_type=int),
+                    "autostart": ParameterValue(LaunchConfiguration("autostart"), value_type=bool),
+                    # A0-4 (22/11) : le corps sûr de la SIM (le régisseur ne vit qu'en domaine 43), le
+                    # même fichier que lit le nœud corps_sur du conteneur robot ; monde monte machines/.
+                    "corps_sur_config": "/home/ros2_ws/machines/sim/robot/corps_sur.yaml",
+                    # Lot S1 (25/11) : le sélecteur tourne -> les lubies du scénario sont sautées
+                    # (raison « jeu »). Toujours vrai depuis L5-3 : il tourne toujours.
+                    "jeu": True,
+                }],
+                # Le sélecteur, jamais la bouche (L5-3). Littéraux = theatre_contrats.topics.
+                # REHEARSAL_CHAT_MOVE et JEU_CHAT_MOVE (le launch n'importe pas le package ;
+                # égalité gravée par test_rehearsal_contract.py).
+                remappings=[("rehearsal/chat_move", "jeu/chat_move")],
             ),
         ]),
     ])
-
-
-def _director(scenario_file, route_file, condition, remappings):
-    """Le régisseur — UNE définition, deux instances exclusives (jeu:=true ou
-    non) : un remap ne se conditionne pas par une LaunchConfiguration."""
-    return Node(
-        package="didier_rehearsal", executable="director", name="director", output="screen",
-        parameters=[{
-            "scenario_file": scenario_file,
-            "route_file": route_file,
-            "speed": ParameterValue(LaunchConfiguration("speed"), value_type=float),
-            "seed": ParameterValue(LaunchConfiguration("seed"), value_type=int),
-            "autostart": ParameterValue(LaunchConfiguration("autostart"), value_type=bool),
-            # A0-4 (22/11) : le corps sûr de la SIM (le régisseur ne vit qu'en domaine 43), le
-            # même fichier que lit le nœud corps_sur du conteneur robot ; monde monte machines/.
-            "corps_sur_config": "/home/ros2_ws/machines/sim/robot/corps_sur.yaml",
-            # Lot S1 (25/11) : jeu:=true -> les lubies du scénario sont sautées (raison « jeu »).
-            "jeu": ParameterValue(LaunchConfiguration("jeu"), value_type=bool),
-        }],
-        remappings=remappings,
-        condition=condition,
-    )

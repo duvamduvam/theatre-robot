@@ -21,7 +21,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David).
-Écrit : jeu/chat_move (-> régisseur, remappé par rehearsal.launch.py jeu:=true),
+Écrit : jeu/chat_move (-> régisseur, toujours remappé par rehearsal.launch.py, L5-3),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
         animation (nom de séquence), look (« regarder », gaze_follower),
@@ -36,8 +36,8 @@ journalisée dans la ligne `demarrage` pour rejouer une séance.
 
 SÉCURITÉ : AUCUN éditeur de Twist ici (gravé par test_contrat_node.py). Les
 roues ne bougent que par le régisseur, qui arbitre, puis route_driver.
-Lancement : par rehearsal.launch.py jeu:=true (respawn), jamais à part : le remap
-de la bouche n'y est actif QUE s'il lance aussi ce node (revue A1, bloquant 2).
+Lancement : par launch/jeu.launch.py (respawn), qui inclut rehearsal.launch.py — jamais de
+régisseur sans ce node, qui seul lui relaie la bouche (revue A1, bloquant 2 ; lot L5-3).
 Répertoire ou réglages illisibles -> MODE DÉGRADÉ (relais.RelaisSeul) : relais
 stop/go seul, journal `degrade`.
 """
@@ -120,7 +120,7 @@ def main(args=None):
                              "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons,
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
-                # MODE DÉGRADÉ (revue A1, bloquant 2) : avec jeu:=true le régisseur
+                # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
                 # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))

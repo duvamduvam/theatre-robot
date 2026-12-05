@@ -300,38 +300,60 @@ def test_launch_passe_la_vitesse_initiale_au_regisseur_et_seuil_du_fader():
     assert contracts.EXTERNAL_SPEED_DELTA == 0.05
 
 
-def test_launch_jeu_remappe_le_regisseur_seulement_sur_demande():
-    """Lot A1 (un seul décideur du corps) : jeu:=true remappe rehearsal/chat_move
-    -> jeu/chat_move sur le régisseur, et SEULEMENT dans ce cas (défaut false :
-    la séance Chantiers garde la bouche en direct). Littéraux du launch = les
-    contrats (le launch n'importe pas les packages)."""
+def _appels(src, nom):
+    import ast
+    return [c for c in ast.walk(ast.parse(src)) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == nom]
+
+
+def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
+    """Lot L5-3 (un seul chemin de décision, décision du 02/11 « le sélecteur seul décideur du
+    corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, remappé de
+    rehearsal/chat_move (la bouche) vers jeu/chat_move (le sélecteur), paramètre `jeu` vrai
+    (lubies du scénario sautées). Littéraux du launch = les contrats. Et ce launch ne démarre plus
+    jeu_node : c'est le launch du sélecteur qui l'inclut (cycle de lancement supprimé)."""
     import ast
     from theatre_contrats.topics import JEU_CHAT_MOVE
     src = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    # Défauts LITTÉRAUX seulement : robot_name (L1b) a pour défaut un appel
-    # EnvironmentVariable("ROBOT_NAME"…), pas une constante.
-    defaults = {c.args[0].value: c.keywords[0].value.value for c in ast.walk(tree)
-                if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "DeclareLaunchArgument"
-                and isinstance(c.keywords[0].value, ast.Constant)}
-    assert defaults["jeu"] == "false"
-    calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_director"]
-    assert len(calls) == 2
-    par_condition = {c.args[2].func.id: ast.literal_eval(c.args[3]) for c in calls}
-    assert par_condition == {"UnlessCondition": [],
-                             "IfCondition": [(topics.REHEARSAL_CHAT_MOVE, JEU_CHAT_MOVE)]}
+    declares = {c.args[0].value for c in _appels(src, "DeclareLaunchArgument")}
+    assert "jeu" not in declares
+    assert "IfCondition" not in src and "UnlessCondition" not in src and "condition=" not in src
+    noeuds = {k.value.value: {kk.arg: kk.value for kk in c.keywords}
+              for c in _appels(src, "Node") for k in c.keywords if k.arg == "executable"}
+    assert set(noeuds) == {"route_driver", "fault_relay", "director"}
+    assert all(ast.literal_eval(kw["package"]) == "didier_rehearsal" for kw in noeuds.values())
+    director = noeuds["director"]
+    assert ast.literal_eval(director["remappings"]) == [(topics.REHEARSAL_CHAT_MOVE, JEU_CHAT_MOVE)]
+    params = {ast.literal_eval(k): v for k, v in zip(director["parameters"].elts[0].keys,
+                                                      director["parameters"].elts[0].values)}
+    assert ast.literal_eval(params["jeu"]) is True
 
 
-def test_launch_jeu_demarre_le_selecteur_sous_la_meme_condition():
-    """Revue A1 (bloquant 2) : avec jeu:=true le régisseur n'écoute plus la
-    bouche ; le launch démarre donc LUI-MÊME jeu_node (respawn), sous la même
-    IfCondition que le remap — jamais de remap sans relais du « stop »."""
+def test_launch_du_jeu_inclut_la_repetition_et_demarre_le_selecteur():
+    """Revue A1 (bloquant 2), tenu par L5-3 : le régisseur n'écoute plus la bouche, donc jamais
+    de régisseur sans jeu_node. Le seul launch qui démarre le régisseur est celui du sélecteur :
+    il inclut rehearsal.launch.py ET démarre jeu_node (respawn)."""
     import ast
-    tree = ast.parse((PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8"))
-    noeuds = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "Node"
-              and any(k.arg == "package" and getattr(k.value, "value", None) == "didier_jeu" for k in c.keywords)]
-    assert len(noeuds) == 1
-    kw = {k.arg: k.value for k in noeuds[0].keywords}
-    assert ast.unparse(kw["condition"]) == 'IfCondition(LaunchConfiguration("jeu"))'.replace('"', "'")
-    assert kw["executable"].value == "jeu_node"
-    assert kw["respawn"].value is True and kw["respawn_delay"].value == 2.0
+    src = (PACKAGES / "didier_jeu" / "launch" / "jeu.launch.py").read_text(encoding="utf-8")
+    [inclus] = _appels(src, "IncludeLaunchDescription")
+    [chemin] = [c for c in ast.walk(inclus) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "PathJoinSubstitution"]
+    partage, *reste = chemin.args[0].elts
+    assert (partage.func.id, ast.literal_eval(partage.args[0])) == ("FindPackageShare", "didier_rehearsal")
+    assert [ast.literal_eval(e) for e in reste] == ["launch", "rehearsal.launch.py"]
+    [noeud] = _appels(src, "Node")
+    kw = {k.arg: ast.literal_eval(k.value) for k in noeud.keywords}
+    assert (kw["package"], kw["executable"]) == ("didier_jeu", "jeu_node")
+    assert kw["respawn"] is True and kw["respawn_delay"] == 2.0
+    assert "condition" not in kw
+
+
+def test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur():
+    """L5-3 : dans machines/ (fumée, séance, scripts de vérification, compose) et les launch des
+    paquets, le régisseur part TOUJOURS par `ros2 launch didier_jeu jeu.launch.py`, jamais par
+    rehearsal.launch.py seul (il y écouterait jeu/chat_move sans personne pour le publier)."""
+    import re
+    seul = re.compile(r"ros2 launch didier_rehearsal\b|\bjeu:=")
+    fichiers = [f for f in (PACKAGES.parent / "machines").rglob("*") if f.is_file() and f.suffix in
+                (".sh", ".py", ".yml", ".yaml", ".toml", "")]
+    fichiers += list(PACKAGES.glob("*/launch/*.launch.py")) + list(PACKAGES.glob("*/config/**/*.yaml"))
+    fautifs = [str(f) for f in fichiers if seul.search(f.read_text(encoding="utf-8", errors="replace"))]
+    assert fautifs == []

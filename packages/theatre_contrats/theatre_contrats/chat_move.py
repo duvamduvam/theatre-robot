@@ -57,9 +57,9 @@ CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
 # Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
 # regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
 # lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),
-# puis reprendre la route. Consommateur : le sélecteur de jeu (jeu:=true), qui
+# puis reprendre la route. Consommateur : le sélecteur de jeu, qui
 # relaie « stop » sans verrou puis « go » après un silence tiré dans [reprise.min_s, reprise.max_s]
-# (lot S1, 25/11 : une seule reprise) ; le régisseur seul (jeu:=false) et le relais dégradé la
+# (lot S1, 25/11 : une seule reprise) ; le relais dégradé et le régisseur (s'il en reçoit une) la
 # prennent pour un « stop » (sens sûr, sans reprise). Chaîne gravée des deux côtés
 # (conversation.PAUSE_CMD de chat_node).
 CHAT_MOVE_PAUSE = "pause"
@@ -87,7 +87,7 @@ CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 #    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
 #    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené),
 #    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
-#  - source "jeu" (sélecteur didier_jeu, jeu:=true) : la demande de la bouche
+#  - source "jeu" (sélecteur didier_jeu) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
 #    ou le régisseur s'est tu (effect "no_reply"). Lot S2a (27/11, spec-S2 §3) : le
 #    sélecteur répond à TOUTE demande d'origine « david » — go, stop, pause et gestes —

@@ -3,7 +3,7 @@
 # theatre-robot/docs/spec-L1-contrats-donnees.md, L1b décision 7), DANS le
 # conteneur sim (domaine 43) démarré avec ROBOT_NAME=<nom> (défaut didier).
 # Lance ce qui manque parmi : chaîne roues (drive.launch.py), répétition avec le
-# sélecteur (rehearsal.launch.py jeu:=true), pont web (web.launch.py, port à
+# sélecteur (didier_jeu jeu.launch.py), pont web (web.launch.py, port à
 # part) ; attend $ATTENTE s ; puis exige :
 #   - `ros2 topic list` : TOUT sous /<nom>/ sauf les 5 exceptions gravées
 #     (/clock, /tf, /tf_static, /rosout, /parameter_events — même liste que
@@ -49,9 +49,9 @@ trap arreter EXIT
 echo "=== namespace attendu : $NS/ (ROBOT_NAME=${ROBOT_NAME:-<absent>}) $(date +%T) ==="
 pgrep -f "parameter_bridge" >/dev/null || { echo "PRÉCONDITION : bridge gz absent (sim démarrée ?)"; exit 2; }
 lance "/twist_deadman( |$)" drive ros2 launch didier_drive drive.launch.py use_sim_time:=true
-# Une séance déjà lancée (avec ou sans jeu) suffit : deux régisseurs se battraient.
+# Une séance déjà lancée suffit : deux régisseurs se battraient.
 lance "lib/didier_rehearsal/director" rehearsal \
-  ros2 launch didier_rehearsal rehearsal.launch.py route:=chantiers scenario:=jeu-a1 jeu:=true
+  ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 # Port à part : celui de la sim (WEB=true, 8765) serait déjà pris.
 lance "/web_bridge( |$)" web ros2 launch didier_web web.launch.py web_port:=${VALIDATE_WEB_PORT:-8775}
 sleep "$ATTENTE"

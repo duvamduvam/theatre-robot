@@ -1,6 +1,6 @@
 #!/bin/bash
 # V-R2 — vérification REJOUABLE du régisseur de pannes (étude §11.5), DANS le
-# conteneur sim : monde `rue`, chaîne roues + rehearsal.launch.py (scénario
+# conteneur sim : monde `rue`, chaîne roues + jeu.launch.py (scénario
 # demo, autostart false) déjà lancés, route OFF. Sortie : table + code retour.
 #
 # T1 départ + start    : téléportation, route on, speed 1, « start » au régisseur
@@ -45,7 +45,7 @@ ok=0; ko=0
 # fault_error légitime du régisseur, mais ce serait le banc qui est faux, pas
 # le code — vécu le 2026-10-07 : sim lancée sans FACE=true -> « visage_fige » KO).
 for proc in face_sim route_driver fault_relay director twist_deadman; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ? chaîne roues ? rehearsal.launch.py ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ? chaîne roues ? jeu.launch.py ?)"; exit 2; }
 done
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_demo.jsonl 2>/dev/null | head -1; }

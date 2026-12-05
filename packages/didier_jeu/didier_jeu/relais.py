@@ -9,8 +9,8 @@ n'est jamais refusé) mais ne verrouille jamais ; un « go » d'origine « didie
 (seul le sélecteur relance ce que Didier a arrêté). Supprimé : la classe Verrou à deux sources
 (console / bouche) de la revue A1 du 02/11.
 
-RelaisSeul : le mode DÉGRADÉ de jeu_node (revue A1, bloquant 2). Avec
-`jeu:=true` le régisseur n'écoute plus la bouche : si le sélecteur ne peut
+RelaisSeul : le mode DÉGRADÉ de jeu_node (revue A1, bloquant 2). Le
+régisseur n'écoute jamais la bouche (L5-3) : si le sélecteur ne peut
 pas se construire (répertoire ou réglages illisibles), il démarre QUAND MÊME
 et relaie stop/go (bouche et console), sans aucune initiative. Le chemin
 d'arrêt vocal ne dépend JAMAIS d'un JSON de séquence ni d'un réglage. Mêmes

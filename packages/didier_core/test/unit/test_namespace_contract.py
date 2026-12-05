@@ -90,6 +90,7 @@ def test_les_neuf_launch_sont_inventories():
         "packages/didier_bringup/launch/robot_app.launch.py",
         "packages/didier_description/launch/display.launch.py",
         "packages/didier_drive/launch/drive.launch.py",
+        "packages/didier_jeu/launch/jeu.launch.py",          # L5-3 : régisseur + sélecteur, ensemble
         "packages/didier_rehearsal/launch/rehearsal.launch.py",
         "packages/didier_sim/launch/monde.launch.py",
         "packages/didier_vision/launch/vision.launch.py",

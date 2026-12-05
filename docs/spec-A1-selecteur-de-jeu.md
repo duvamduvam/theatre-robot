@@ -15,6 +15,13 @@ réglable, journalisé, lisible — pas encore avec la vraie perception (script�
 > **mots-clés du metteur en scène supprimés** (§3 point 5, §9) ; le régisseur ignore hors séance
 > toute marche `didier` et applique celle de David (la règle `hors_seance` du §8.3 était
 > asymétrique) ; avec `jeu:=true`, les lubies du scénario sont sautées.
+>
+> **Lot L5-3 (05/12)** : le mode sans sélecteur (`jeu:=false`) est supprimé, avec l'argument
+> `jeu` : le régisseur écoute toujours `jeu/chat_move`, ses lubies de scénario sont toujours
+> sautées. Le sélecteur ne part plus du launch du régisseur : `didier_jeu/launch/jeu.launch.py`
+> inclut `rehearsal.launch.py` et démarre `jeu_node` (respawn), seul point d'entrée ; le cycle
+> de lancement `didier_jeu` ↔ `didier_rehearsal` est cassé. Partout où ce texte dit
+> « `jeu:=true` », lire « toujours ».
 
 ## 0. Ce que A1 prouve, et ce qu'il ne prouve pas
 
