@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from dadou_utils_ros.misc import Misc
-from didier_core.robot_static import DIGITAL_CHANNELS_ENABLED, I2C_ENABLED, JSON_RELAYS, LIGHTS_PIN, \
-    RESTART_PIN, SHUTDOWN_PIN, STATUS_LED_PIN
+from didier_core.robot_static import DIGITAL_CHANNELS_ENABLED, I2C_ENABLED, JSON_RELAYS, LIGHTS_PIN
+from dadou_utils_ros.constantes import RESTART_PIN, SHUTDOWN_PIN, STATUS_LED_PIN
 
 
 class _BoardCasse:

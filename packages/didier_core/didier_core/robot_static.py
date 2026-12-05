@@ -134,12 +134,6 @@ LIGHTS_PIN = 'lights pin'
 LIGHTS_START_LED = 'lights start led'
 RELAYS = 'relays'
 
-############### Pins GPIO divers ###############
-
-RESTART_PIN = 'restart pin'
-SHUTDOWN_PIN = 'shutdown pin'
-STATUS_LED_PIN = 'status pin'
-
 ############### LoRa ###############
 
 LORA_CS_PIN = 'lora cs pin'
