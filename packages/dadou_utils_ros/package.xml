@@ -9,7 +9,6 @@
 
   <!-- Dépendances pip (filetype, colorlog, psutil...) : voir requirements-test.txt
        et le README ; la lib se contente de ce que l'image fournit déjà. -->
-  <depend>theatre_contrats</depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

@@ -37,7 +37,7 @@ theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
 sono_core = ["theatre_gabarit", "theatre_contrats",
              "theatre_interfaces"]       # type cité par son nom (contrat.py), résolu par le gabarit
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
-dadou_utils_ros = ["theatre_contrats"]
+dadou_utils_ros = []   # L5-5e : le shim utils_static (seul importeur du contrat) est supprimé
 didier_description = []
 didier_sim = ["theatre_contrats", "theatre_interfaces"]   # scripts/ sans extension (D35, 01/12)
 didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de roues/battement au contrat (D4)

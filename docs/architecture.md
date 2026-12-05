@@ -46,7 +46,6 @@ L5 (D7). Les arêtes DETTE sont commentées dans le TOML. Les `package.xml` dise
 <!-- vue-archi:debut -->
 ```mermaid
 graph LR
-  dadou_utils_ros --> theatre_contrats
   didier_bringup --> didier_core
   didier_bringup --> theatre_contrats
   didier_core --> dadou_utils_ros
