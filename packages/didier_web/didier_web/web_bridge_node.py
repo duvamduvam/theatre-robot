@@ -65,6 +65,7 @@ from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
 from theatre_contrats.domaine import lire_domaine
 from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
                         video)
+from didier_web.diffusion_ws import FEED_QUEUE_MAX, _broadcast, _feed_loop, _make_feed_sink, _send_json_safe
 from didier_web.video import DerniereFrameJpeg
 from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
@@ -91,10 +92,6 @@ NODES_REFRESH_PERIOD_S = 5.0  # get_node_names_and_namespaces() : évite de le r
 # Boucle de zéro pilotage : 20 Hz, comme le twist_deadman des roues -- assez
 # fin pour publier l'arrêt franc peu après DRIVE_TIMEOUT_S (0.3 s) de silence.
 DRIVE_TICK_S = 0.05
-# Profondeur de la file de flux (thread spin -> boucle asyncio). Une conversation
-# produit quelques messages par minute : 256 ne sature que si la boucle asyncio
-# est bloquée ; on jette alors (avec un WARNING) plutôt que de grossir sans fin.
-FEED_QUEUE_MAX = 256
 # Raison de refus commune aux messages qui exigent l'écriture (cmd/drive/stop) :
 # l'UI s'en sert telle quelle dans son journal d'erreurs.
 ERR_LECTURE_SEULE = "écriture non détenue"
@@ -506,17 +503,6 @@ class WebBridgeNode(Node):
 
 # --- Serveur HTTP / WebSocket (thread asyncio) ------------------------------
 
-async def _send_json_safe(ws: web.WebSocketResponse, payload: dict) -> None:
-    """Best-effort : un client qui a fermé sa socket entre-temps ne doit pas
-    faire planter le diffuseur d'état ni un handler de commande."""
-    if ws.closed:
-        return
-    try:
-        await ws.send_json(payload)
-    except ConnectionResetError:
-        pass
-
-
 async def catalog_handler(request: web.Request) -> web.Response:
     node = request.app["node"]
     # CORS ouvert : la console est UNE page (souvent servie par le pont de la
@@ -885,14 +871,6 @@ async def websocket_handler(request: web.Request) -> web.WebSocketResponse:
     return ws
 
 
-async def _broadcast(app: web.Application, payload: dict) -> None:
-    # list() volontaire (pas une scorie) : chaque send est un point d'await où
-    # un client peut se (dé)connecter et muter app["clients"] -- itérer le
-    # dict vivant lèverait RuntimeError, on fige donc un instantané.
-    for ws in list(app["clients"].values()):
-        await _send_json_safe(ws, payload)
-
-
 async def _state_loop(app: web.Application) -> None:
     """Boucle de fond (une par process, démarrée par cleanup_ctx) : toutes les
     STATE_PERIOD_S, vérifie le timeout heartbeat puis diffuse l'état à tous
@@ -964,45 +942,6 @@ async def _drive_zero_loop(app: web.Application) -> None:
         await asyncio.sleep(DRIVE_TICK_S)
         if node.drive_flow.should_zero(time.monotonic()):
             node.publish_drive_zero()
-
-
-def _enqueue_feed(node: WebBridgeNode, queue: asyncio.Queue, payload: dict) -> None:
-    """Dépose un message de flux dans la file. Tourne DANS la boucle asyncio
-    (appelé via call_soon_threadsafe) : la file n'est donc jamais touchée
-    depuis deux threads. File pleine = boucle asyncio bloquée : on jette."""
-    try:
-        queue.put_nowait(payload)
-    except asyncio.QueueFull:
-        node.get_logger().warning("flux web saturé : message {} jeté".format(payload["topic"]))
-
-
-def _make_feed_sink(node: WebBridgeNode, loop: asyncio.AbstractEventLoop, queue: asyncio.Queue):
-    """Puits thread-safe appelé par les callbacks d'abonnement (thread SPIN).
-    PIÈGE : asyncio.Queue n'est PAS thread-safe -- put_nowait depuis le thread
-    rclpy ne réveillerait pas la boucle (et corromprait la file). Seul
-    loop.call_soon_threadsafe passe d'un thread à l'autre : il planifie
-    _enqueue_feed dans la boucle ET la réveille, d'où une diffusion immédiate."""
-    def _sink(payload: dict) -> None:
-        try:
-            loop.call_soon_threadsafe(_enqueue_feed, node, queue, payload)
-        except RuntimeError:
-            pass  # boucle déjà fermée (arrêt du process) : plus personne à servir
-    return _sink
-
-
-async def _feed_loop(app: web.Application, queue: asyncio.Queue) -> None:
-    """Consommateur UNIQUE de la file de flux : diffuse chaque message à tous
-    les clients, dans l'ordre d'arrivée. Une erreur d'envoi ne doit pas tuer la
-    boucle (les répliques suivantes seraient perdues en silence) : loggée, puis
-    on continue."""
-    node = app["node"]
-    while True:
-        payload = await queue.get()
-        try:
-            await _broadcast(app, payload)
-        except Exception as e:  # noqa: BLE001 -- la boucle de flux doit survivre
-            node.get_logger().warning("diffusion du flux {} échouée : {}".format(
-                payload["topic"], e))
 
 
 async def _background_loops_ctx(app: web.Application):
