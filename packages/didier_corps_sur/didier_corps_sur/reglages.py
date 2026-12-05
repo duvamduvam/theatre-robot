@@ -7,8 +7,8 @@ ne peut qu'être PLUS STRICTE que la décision ; les huit bornes de la spec sont
 `BORNES_DURES`, les autres contrôles ne refusent que l'absurde (signes, types,
 intervalles vides), jamais une valeur plus prudente.
 
-Le domaine ROS est passé en argument (le nœud lit ROS_DOMAIN_ID) : ce module ne
-lit pas l'environnement ; il le lit par le contrat (theatre_contrats.domaine, D12).
+Le domaine ROS est passé en argument (le nœud lit ROS_DOMAIN_ID) : ce module ne lit pas
+l'environnement ; il INTERPRÈTE la valeur reçue par le contrat (theatre_contrats.domaine, D12).
 """
 import math
 from dataclasses import dataclass
