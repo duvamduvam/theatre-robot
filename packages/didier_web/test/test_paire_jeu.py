@@ -74,7 +74,7 @@ def test_build_state_porte_la_paire():
 def test_la_page_peint_la_paire_sans_toucher_au_stop():
     """Affichage seul : la page lit `jeu_paire` du state et bascule une classe ; le STOP part toujours
     par `scene_stop` (un seul message, jugé par le pont), et le pont juge la paire dans _state_loop."""
-    js = (STATIC / "scene.js").read_text(encoding="utf-8")
+    js = (STATIC / "scene_jeu.js").read_text(encoding="utf-8")
     assert "  afficherPaire(msg.jeu_paire);\n" in js
     assert 'document.querySelector(".jeu-stop").classList.toggle("jeu-allume", allume === "stop");' in js
     assert 'document.querySelector(".jeu-go").classList.toggle("jeu-allume", allume === "go");' in js

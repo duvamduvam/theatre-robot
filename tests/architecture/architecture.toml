@@ -15,12 +15,12 @@ seuil = 1000
 
 [taille.plafonds]
 "packages/didier_vision/didier_vision/ai/conversation.py" = 2498
-"packages/didier_web/static/scene.js" = 1907   # entré au cliquet le 30/11 (D17 : le JS était hors champ)
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1587
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1501
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1128   # L5-7b : imports suivis seulement, rien n'en est sorti (D11)
 # L5-7a (05/12) : web_bridge_node.py découpé (D11), 1 085 -> sous le seuil : son plafond est retiré.
 # L5-7b (05/12) : director.py découpé (D11), 1 309 -> sous le seuil : son plafond est retiré.
+# L5-7c (05/12) : scene.js découpé en 11 scripts classiques (D11), 1 907 -> 339 : son plafond est retiré.
 
 # ------------------------------------------------------------------ dépendances entre paquets
 # Qui dépend du code de qui (code hors tests de packages/, Python sans extension compris, D35) :

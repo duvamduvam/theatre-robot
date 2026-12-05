@@ -5,7 +5,7 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | Exécutable | Nœud | Rôle |
 |---|---|---|
 | `web_bridge` | `web_bridge_node` | pont HTTP + WebSocket (console `/`, page scène `/scene`) — voir `docs/interfaces.md` §API web |
-| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.js` + `scene.css`, communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
+| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et dix `scene_*.js` (L5-7c : scripts classiques, carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
 | `catalogue` | `catalogue_node` | **lot L1c** : publie le catalogue du robot et sa version |
 | `data_edit` | `data_edit_node` | **lot L1d** : le SEUL écrivain des données du robot (désactivé par défaut) |
 | `validation_sim` | `validation_sim_node` | **lot L1d-2**, SIM SEULEMENT : l'observateur de la porte sim, qui tamponne `json/validations-sim.json` |
@@ -105,7 +105,7 @@ ne fait que relayer, `data_edit_node` juge et écrit.
   `data_edit.TAILLE_MAX_DEMANDE`, égalité gravée) et `_parse_valider_roues`. Le contrat n'est
   jamais recopié ici : il vit dans `theatre_contrats.donnees`.
 - Page : `scene.html` (panneau `#scene-editeur`, `hidden` par défaut) + section « Éditeur des
-  données » de `scene.js` ; styles en fin de `scene.css`. La page ne juge que la syntaxe JSON.
+  données » de `scene_editeur.js` ; styles en fin de `scene.css`. La page ne juge que la syntaxe JSON.
 - Tests (hôte) : `packages/didier_web/test/test_web_protocol.py` (bloc « Édition des
   données ») — ⚠️ les tests qui construisent le pont exigent `aiohttp` et `Pillow`, absents du
   venv racine et de la CI : ils y sont IGNORÉS (`importorskip`). Les jouer avec un venv qui les a.
@@ -128,7 +128,7 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
   `lumieres` au changement de brique (boucle à 10 Hz).
 - Page : `static/lumieres.js` (pur, noms `lum*`) dessine chaque méthode d'après les paramètres
   de `lights_animations.py` (chase 3/6 au pas de 0,1 s, blink 0,5 s, pulse 1 s, color_cycle
-  magenta/orange/turquoise, rainbow 2 s…) ; `scene.js` peint à ~30 i/s, onglet visible. La
+  magenta/orange/turquoise, rainbow 2 s…) ; `scene_led.js` peint à ~30 i/s, onglet visible. La
   luminosité réelle du ruban (0,05) n'est pas appliquée à l'écran.
 - **Approximation assumée** : reconnaître l'animation, pas le pixel près. Le ruban virtuel
   fidèle (le vrai code Adafruit sur un tampon) reste prévu au lot L2c.

@@ -142,6 +142,6 @@ def test_la_page_montre_un_temoin_comme_une_pastille_sans_bouton():
     """Rendu minimal d'un `temoin` (L4a) : la page n'a pas de test JS, on grave ici ce qu'elle lit :
     la même pastille que le relais, et des boutons seulement pour les types audio et relais."""
     import pathlib as pl
-    js = (pl.Path(pap.__file__).parent.parent / "static" / "scene.js").read_text(encoding="utf-8")
+    js = (pl.Path(pap.__file__).parent.parent / "static" / "scene_appareils.js").read_text(encoding="utf-8")
     assert 'if (organe.type === "relais" || organe.type === "temoin") {' in js
     assert 'if (organe.type === "audio") {' in js and '} else if (organe.type === "relais") {' in js
