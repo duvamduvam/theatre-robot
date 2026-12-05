@@ -44,10 +44,12 @@ didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de rou
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
-didier_bringup = ["dadou_utils_ros", "didier_core",
+didier_bringup = ["didier_core",
                   "theatre_contrats"]     # L5-2b : complement_sim lit le domaine au contrat (D12)
+                                          # L5-5e : organes au contrat, plus par dadou_utils_ros
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
-didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
+# L5-5e : didier_vision → dadou_utils_ros retirée (le shim utils_static ne lui servait qu'au contrat).
+didier_vision = ["theatre_contrats", "theatre_interfaces",
                  "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
                  "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
 # L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).

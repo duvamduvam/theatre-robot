@@ -20,7 +20,8 @@ import json
 from dataclasses import dataclass
 from typing import List, Optional
 
-from dadou_utils_ros.utils_static import ANIMATION, FACE
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
 
 
 @dataclass(frozen=True)

@@ -9,8 +9,11 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from dadou_utils_ros.utils_static import RELAY, AUDIO, FACE, ROBOT_LIGHTS, NECK, LEFT_EYE, \
-    RIGHT_EYE, LEFT_ARM, RIGHT_ARM, ANIMATION, ANIMATION_STATE, LOGGING_FILE_NAME, DURATION, STOP, WHEELS
+from theatre_contrats.organs import RELAY, AUDIO, FACE, ROBOT_LIGHTS, NECK, LEFT_EYE, RIGHT_EYE, LEFT_ARM, \
+    RIGHT_ARM, WHEELS
+from theatre_contrats.topics import ANIMATION, ANIMATION_STATE
+from theatre_contrats.keys import DURATION, STOP
+from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.nodes.payload import decode
 from didier_core.robot_config import config

@@ -8,7 +8,8 @@ restent chargeables par le robot.
 import pytest
 
 from dadou_utils_ros.utils.time_utils import TimeUtils
-from dadou_utils_ros.utils_static import ANIMATION, DURATION
+from theatre_contrats.topics import ANIMATION
+from theatre_contrats.keys import DURATION
 from didier_core.robot_config import config
 from didier_core.sequences.animation_manager import AnimationManager
 

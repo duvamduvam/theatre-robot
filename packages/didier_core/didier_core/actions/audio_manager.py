@@ -23,8 +23,10 @@ from dadou_utils_ros.misc import Misc
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import AUDIO_DEVICE_ID, DEFAULT_VOLUME_LEVEL, TIME, JSON_AUDIOS_DATAS, \
     BACKGROUND
-from dadou_utils_ros.utils_static import AUDIO, AUDIOS_DIRECTORY, KEY, STOP, NAME, JSON_AUDIOS, \
-    EXPRESSION, FACE, DURATION
+from theatre_contrats.organs import AUDIO, FACE
+from theatre_contrats.topics import EXPRESSION
+from theatre_contrats.keys import KEY, STOP, NAME, DURATION
+from dadou_utils_ros.utils_static import AUDIOS_DIRECTORY, JSON_AUDIOS
 from didier_core.actions.abstract_json_actions import AbstractJsonActions
 
 #TODO check : https://maelfabien.github.io/machinelearning/Speech8/#iv2a-noise-reduction

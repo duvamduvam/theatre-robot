@@ -6,8 +6,8 @@ import random
 from dadou_utils_ros.files.files_utils import FilesUtils
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import RANDOM_ANIMATION_LOW, RANDOM_ANIMATION_HIGH, LOOP_DURATION, TYPES
-from dadou_utils_ros.utils_static import KEY, KEYS, NAME, LOOP, DURATION, BASE_PATH, TYPE, \
-    JSON_DIRECTORY
+from theatre_contrats.keys import KEY, KEYS, NAME, LOOP, DURATION, TYPE
+from dadou_utils_ros.utils_static import BASE_PATH, JSON_DIRECTORY
 from didier_core.actions.action import Action
 
 

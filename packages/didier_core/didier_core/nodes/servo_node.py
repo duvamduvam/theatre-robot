@@ -14,7 +14,8 @@ import rclpy
 from rclpy.node import Node
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from dadou_utils_ros.utils_static import NAME, LOGGING_FILE_NAME
+from theatre_contrats.keys import NAME
+from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
 from didier_core.actions.servo import Servo
 from didier_core.nodes.message_action import construire_message_action
 from didier_core.nodes.payload import decode

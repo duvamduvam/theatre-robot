@@ -1,5 +1,5 @@
 """Tests de didier_vision/ai/arbitration.py — logique PURE, stdlib uniquement
-(json + dadou_utils_ros.utils_static, comme test_performance.py).
+(json + theatre_contrats, comme test_performance.py).
 
 Convention : chaque test nomme explicitement l'ÉTAT animation_state testé et
 le comportement ATTENDU pour les 3 familles de messages du chat (face,
@@ -9,7 +9,8 @@ vrai contrat ici, pas un cas isolé.
 """
 import json
 
-from dadou_utils_ros.utils_static import ANIMATION, FACE
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai.arbitration import (CHAT_ANIMATION, STATE_EXPIRY_MARGIN_S,
                                    allow_message, effective_state,

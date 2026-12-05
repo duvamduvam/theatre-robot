@@ -5,8 +5,10 @@ from dadou_utils_ros.files.files_utils import FilesUtils
 from dadou_utils_ros.utils.time_utils import TimeUtils
 from didier_core.robot_static import MOUTH_VISUALS_PATH, EYE_VISUALS_PATH, LIGHTS_PIN, MOUTHS, \
     RIGHT_EYES, LEFT_EYES
-from dadou_utils_ros.utils_static import NAME, DURATION, LOOP, KEY, FACE, DEFAULT, BASE_PATH, \
-    JSON_EXPRESSIONS, ANIMATION, STOP
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
+from theatre_contrats.keys import NAME, DURATION, LOOP, KEY, DEFAULT, STOP
+from dadou_utils_ros.utils_static import BASE_PATH, JSON_EXPRESSIONS
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.visual.image_mapping import ImageMapping

@@ -3,7 +3,7 @@ import logging
 import random
 import time
 
-from dadou_utils_ros.utils_static import COLOR
+from theatre_contrats.keys import COLOR
 
 
 

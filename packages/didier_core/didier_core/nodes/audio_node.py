@@ -14,7 +14,8 @@ import rclpy
 from rclpy.node import Node
 
 from dadou_utils_ros.logging_conf import LoggingConf
-from dadou_utils_ros.utils_static import AUDIO, LOGGING_FILE_NAME
+from theatre_contrats.organs import AUDIO
+from dadou_utils_ros.utils_static import LOGGING_FILE_NAME
 from didier_core.actions.audio_manager import AudioManager
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.nodes.message_action import construire_message_action

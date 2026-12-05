@@ -18,8 +18,10 @@ from dadou_utils_ros.misc import Misc
 from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.robot_static import LIGHTS_START_LED, LIGHTS_LED_COUNT, LIGHTS_PIN, LIGHTS_END_LED, \
     I2C_ENABLED, DIGITAL_CHANNELS_ENABLED, TICK_PERIOD_S
-from dadou_utils_ros.utils_static import BRIGHTNESS, ROBOT_LIGHTS, FACE, JSON_LIGHTS, LIGHTS, \
-    LOGGING_FILE_NAME, DURATION
+from theatre_contrats.organs import ROBOT_LIGHTS, FACE
+from theatre_contrats.topics import LIGHTS
+from theatre_contrats.keys import BRIGHTNESS, DURATION
+from dadou_utils_ros.utils_static import JSON_LIGHTS, LOGGING_FILE_NAME
 from didier_core.actions.face import Face
 from didier_core.actions.lights import Lights
 from didier_core.nodes.payload import decode
