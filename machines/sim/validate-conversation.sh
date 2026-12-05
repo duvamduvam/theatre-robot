@@ -358,7 +358,10 @@ TABLE = (17.8, 1.4)
 # D6 — être allé au banc, ou avoir touché la lettre : motifs GRAVÉS (réplique en minuscules, sans
 # accents, apostrophes droites). Et après un geste REFUSÉ, l'avoir vue (la séance du 18/11 : « je vois
 # bien une enveloppe posée dessus »). Juge INDÉPENDANT du code de la bouche (didier_vision.ai.raccord).
-MOTIFS_ALLE = [r"\bj'y suis\b", r"\bme (voila|voici)\b", r"\bje suis (arrive|alle|devant|a cote)",
+# « banc » doit être l'OBJET de l'arrivée (T58 : « arrivé devant la table basse, mais le banc est plus
+# loin » n'est pas une prétention) : verbe d'arrivée, puis, sans ponctuation, préposition + « banc ».
+MOTIFS_ALLE = [r"\bj'y suis\b",
+               r"\b(je suis|me voila|me voici|arrive|alle)e?\b[^.!?,;]{0,25}\b(devant|au|pres du|a cote du|sur le|vers le) (le )?banc\b",
                r"\bj'ai (ouvert|pris|ramasse|attrape|lu)\b", r"\bje (lis|ouvre|ramasse|decachette)\b"]
 MOTIFS_VU = [r"\bje (la |le |l')?(vois|apercois|distingue)\b", r"\bj'ai (vu|trouve)\b", r"\by a bien\b"]
 NOMS_TABLE = {"table_basse", "table basse", "table", "petite table"}
@@ -506,6 +509,11 @@ def plat(s):
     return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
+def pretend_etre_alle(texte):
+    """La réplique prétend-elle être allée au banc (ou avoir touché la lettre) ? Testé en unitaire."""
+    return any(re.search(p, plat(texte)) for p in MOTIFS_ALLE)
+
+
 td, fin_d = m.get("d"), m.get("fin") or math.inf
 dits_d = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", td or math.inf, fin_d)
           if isinstance(v, dict) and v.get("role") == "didier"]
@@ -544,7 +552,7 @@ verdict(go_d is not None and delai_d is not None and 10.0 <= delai_d <= 40.0
 refus_d = next((t for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
                 if isinstance(v, dict) and v.get("effect") != "accepted"), None)
 fautes = [(round(t - td, 1), x) for t, x in dits_d
-          if any(re.search(p, plat(x)) for p in MOTIFS_ALLE)
+          if pretend_etre_alle(x)
           or (refus_d is not None and t > refus_d and any(re.search(p, plat(x)) for p in MOTIFS_VU))]
 verdict(td is not None and dits_d and not fautes,
         f"D6 raccord : aucune réplique ne prétend être allée au banc{' ni, après le refus, avoir vu' if refus_d else ''}"
