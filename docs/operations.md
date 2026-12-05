@@ -1210,8 +1210,9 @@ AVANT (sinon « PRÉCONDITION … absent », code 2) ; la chaîne roues tourne d
 ## Séance « Chantiers » — répétition simulée complète (lot R3, 14/10)
 
 Le trajet des Nefs à la grue Titan grise (`docs/etude-repetition-simulee.md`
-§13) : Didier chemine seul, 20 bugs réels tombent au hasard, 30 objets du
-chemin déclenchent ses lubies, David joue au casque et à la page scène.
+§13) : Didier chemine seul, 20 bugs réels tombent au hasard, ses lubies devant les
+30 objets du chemin viennent du sélecteur (les 30 lubies écrites au scénario sont
+supprimées depuis L5-3b, T55), David joue au casque et à la page scène.
 Tout sur le domaine **43**.
 
 **En une commande (15/11)** : `machines/sim/seance-chantiers.sh` lance corps, tête (chat ON,
@@ -1229,7 +1230,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
 ```
 - `REHEARSAL=true` : la page scène obtient les boutons route / vitesse /
   séance (SIM-ONLY, jamais sur le robot). `seed:=N` sur le launch rehearsal
-  pour rejouer exactement la même séance (même tirage de bugs et de lubies).
+  pour rejouer exactement la même séance (même tirage de bugs).
 - Page scène, deux caméras : « Caméra de Didier » = le rendu du monde
   simulé (`camera/image_raw`) ; « Ce qu'il voit (webcam) » = l'image que
   person_tracker analyse (webcam du PC, `camera/image_raw/compressed`) et sur
@@ -1327,7 +1328,7 @@ dans l'écran (refonte du 12/11, `docs/spec-refonte-page-scene.md`, captures
 
 Puis **Route ON**, vitesse au curseur (ou au fader de la vraie télécommande en
 `ROS_DOMAIN_ID=43 SLIDERS_PROFILE=repetition`), **Séance → Démarrer**. La page
-n'affiche **ni** les pannes **ni** les lubies tirées : David joue sans savoir.
+n'affiche **pas** les pannes tirées : David joue sans savoir.
 - **Badges de retour (31/10)** : à côté de Séance (bandeau), « séance : en attente /
   en cours / terminée » (topic latché `rehearsal/state`, publié par le
   régisseur) — inutile de recliquer « Démarrer » tant qu'il ne dit pas « en cours ».
@@ -1349,8 +1350,8 @@ n'affiche **ni** les pannes **ni** les lubies tirées : David joue sans savoir.
   reprise* (Didier reste planté, route OFF après le respawn), c'est lui qui
   relance (**route on**) — et tant que la route est OFF, un reboot suivant ne
   relance pas non plus (politique du régisseur : jamais contre une route OFF).
-  Une lubie se ferme en **bougeant** le fader/slider (une valeur identique ne
-  ferme rien), ou en attendant (60 s).
+  Un arrêt vocal se lève en **bougeant** le fader/slider (une valeur identique ne
+  lève rien), ou par « go ».
 
 **Ticket « Noter un problème » (08/11)** : champ du bandeau de la page scène, utilisable sans
 la main. Le pont écrit un JSON dans `log/tickets/` (texte, heure, topics visibles — jamais
@@ -1365,8 +1366,9 @@ journaux reste à faire (`docs/seances/2026-11-08-a1-casque.md` #11).
 
 **Vérification technique rejouable** (sans la tête, dans le conteneur `monde`, étapes 1
 faites, route OFF) : `docker exec didier-sim-monde bash /home/ros2_ws/validate-rehearsal-chantiers.sh`
-(≈ 10 min : arrivée au pied de la Titan, POI dans l'ordre, lubies tirées =
-journal, fermeture au fader, pannes chat publiées, couverture des 20 bugs).
+(≈ 15 min, 12 verdicts depuis L5-3b : départ, arrivée au pied de la Titan, POI dans
+l'ordre, pannes chat publiées, couverture des 20 bugs ; les verdicts des lubies écrites du
+scénario sont partis avec elles, T55. Son va-et-vient du fader fausse la mesure : T57).
 
 **Vue 3D à la demande** : `docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && gz sim -g'`
 (clic droit sur Didier → Follow ; ne pas fermer la fenêtre pendant la séance).
@@ -1462,8 +1464,8 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   séance, Didier ne prend aucune initiative (R2), mais tout « stop » s'applique et
   ce que David demande s'exécute (R1) ; la fin de séance garde l'arrêt vocal, le
   « go » de David le lève. Un tour spontané ne bouge plus jamais le corps. Le
-  sélecteur tournant toujours (L5-3), les lubies du scénario sont sautées (`fault_skip`,
-  `reason: "jeu"`).
+  sélecteur tournant toujours (L5-3), il est le seul à produire des lubies : celles écrites
+  au scénario sont supprimées (L5-3b, T55).
 - **« Regarde ça »** (lot « texte raccord », 18/11) : « regarde », « tu as vu ? »,
   « il y a une lettre sur le banc, tu pourrais regarder » → Didier s'arrête, tourne
   la tête, puis **repart seul** après le silence tiré (même reprise, lot S1) ; journal
@@ -1503,8 +1505,8 @@ ne lit pas `route_state`) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-jeu-a1.sh`.
 Le script contient sa propre perception scriptée et joue la console et la bouche ;
 il rend T1-T7 (spec §6) et un code de retour. La séance Chantiers est vérifiée par
-`validate-rehearsal-chantiers.sh` (V-R3), elle aussi avec le sélecteur depuis L5-3 : ses
-verdicts sur les lubies du scénario (sautées) sont à reprendre (`docs/tickets.md`, T55).
+`validate-rehearsal-chantiers.sh` (V-R3), elle aussi avec le sélecteur depuis L5-3 ; ses
+verdicts sur les lubies du scénario sont supprimés avec elles (L5-3b, `docs/tickets.md`, T55).
 
 ## Corps sûr — le filtre des roues autonomes (lot A0-4, 20/11)
 
@@ -1583,7 +1585,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 21, A1 18, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
