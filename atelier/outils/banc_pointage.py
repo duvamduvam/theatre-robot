@@ -20,11 +20,11 @@ défaut ~/tmp/didier/travaux/banc-pointage/) :
              jamais affichée ni écrite ; plafond de dépense dur (--budget-usd)
   mesurer    (PC, stdlib)  projection au sol, comparaison à la vérité, tableau
 
-    python3 tools/banc_pointage.py preparer --depot <racine du dépôt>
+    python3 atelier/outils/banc_pointage.py preparer --depot <racine du dépôt>
     docker exec -i didier-sim-monde python3 - capturer --plan /home/ros2_ws/log/banc/plan.json \
-        --sortie /home/ros2_ws/log/banc < tools/banc_pointage.py
-    OPENROUTER_API_KEY=… python3 tools/banc_pointage.py interroger
-    python3 tools/banc_pointage.py mesurer
+        --sortie /home/ros2_ws/log/banc < atelier/outils/banc_pointage.py
+    OPENROUTER_API_KEY=… python3 atelier/outils/banc_pointage.py interroger
+    python3 atelier/outils/banc_pointage.py mesurer
 
 SIM-ONLY, outil d'atelier : rien ici ne publie sur un topic de mouvement (la
 capture téléporte le modèle par le service gz `set_pose`, chaîne roues absente).
@@ -297,7 +297,7 @@ def plan_queries(objects: dict) -> list:
 
 
 def cmd_preparer(args) -> int:
-    depot = pathlib.Path(args.depot).resolve() if args.depot else pathlib.Path(__file__).resolve().parents[3]
+    depot = pathlib.Path(args.depot).resolve() if args.depot else pathlib.Path(__file__).resolve().parents[2]
     objects = load_objects(depot)
     plan = {"camera": {"width": CAM_WIDTH, "height": CAM_HEIGHT, "hfov_rad": CAM_HFOV_RAD,
                        "up_m": CAM_UP_M, "forward_m": CAM_FORWARD_M, "base_z_m": BASE_Z_M},

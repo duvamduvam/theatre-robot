@@ -1,4 +1,4 @@
-"""Géométrie du banc de pointage (tools/banc_pointage.py) — valeurs GRAVÉES.
+"""Géométrie du banc de pointage (atelier/outils/banc_pointage.py, déménagé de ce paquet en L5, T15) — valeurs GRAVÉES.
 
 POURQUOI tester un outil d'atelier : sa projection au sol est la base du futur
 module de la voie (b) (étude docs/etudes/etude-objets-vus-et-carte.md, lot O2),
@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-_OUTIL = os.path.join(os.path.dirname(__file__), "..", "..", "tools", "banc_pointage.py")
+_OUTIL = os.path.join(os.path.dirname(__file__), "..", "..", "..", "..", "atelier", "outils", "banc_pointage.py")
 _spec = importlib.util.spec_from_file_location("banc_pointage", _OUTIL)
 banc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(banc)

@@ -7,7 +7,7 @@ n'interdit plus tard « rouler vers un objet vu ») ; lots O0 et O1 faits le 18/
 `o0-o1-objets`), voir `docs/chantiers.md`.** Texte d'origine :
 Rien n'est acté : les questions du §13 attendent David. Le banc de mesure du §4 est réel
 (caméra Gazebo du monde `chantiers`, trois modèles via OpenRouter, 744 appels, 1,05 $ dépensés) ; son
-outil est `packages/didier_vision/tools/banc_pointage.py`, ses résultats bruts hors dépôt
+outil est `atelier/outils/banc_pointage.py` (ex `packages/didier_vision/tools/`, déménagé en L5, T15), ses résultats bruts hors dépôt
 (`~/tmp/banc-pointage/`).*
 
 **Règle qui borne toute l'étude : le chemin roues ne change pas.** Ce qui est proposé ici
@@ -622,15 +622,14 @@ rejouée sur des réponses **enregistrées**. Version réelle à la main.
 ## 14. Reproduire le banc
 
 ```
-cd packages/didier_vision
-python3 tools/banc_pointage.py preparer                 # plan.json dans ~/tmp/banc-pointage/
+python3 atelier/outils/banc_pointage.py preparer                 # plan.json dans ~/tmp/banc-pointage/
 # sim : cd machines/sim && HEADLESS=true WORLD=chantiers docker compose up -d monde
 docker exec -i didier-sim-monde bash -c 'source /opt/ros/jazzy/setup.bash; \
     source /home/ros2_ws/install/setup.bash; cat > /tmp/b.py; \
     python3 /tmp/b.py capturer --plan /home/ros2_ws/log/banc/plan.json \
-    --sortie /home/ros2_ws/log/banc' < tools/banc_pointage.py
-OPENROUTER_API_KEY=… python3 tools/banc_pointage.py interroger --budget-usd 0.7
-python3 tools/banc_pointage.py mesurer
+    --sortie /home/ros2_ws/log/banc' < atelier/outils/banc_pointage.py
+OPENROUTER_API_KEY=… python3 atelier/outils/banc_pointage.py interroger --budget-usd 0.7
+python3 atelier/outils/banc_pointage.py mesurer
 ```
 
 La clé ne passe que par la variable d'environnement ; l'outil ne l'affiche ni ne l'écrit.

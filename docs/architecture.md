@@ -67,8 +67,6 @@ graph LR
   didier_rehearsal --> theatre_interfaces
   didier_sim --> theatre_contrats
   didier_sim --> theatre_interfaces
-  didier_vision --> didier_rehearsal
-  didier_vision --> didier_sim
   didier_vision --> theatre_contrats
   didier_vision --> theatre_interfaces
   didier_web --> theatre_contrats
