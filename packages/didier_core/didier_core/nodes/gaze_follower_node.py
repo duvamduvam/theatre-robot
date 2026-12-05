@@ -70,7 +70,7 @@ LEFT_EYE_TOPIC = "left_eye"        # StringTime : consigne 0-99 (servo œil gauc
 RIGHT_EYE_TOPIC = "right_eye"      # StringTime : consigne 0-99 (servo œil droit)
 # StringTime latché : json.dumps(nom séquence) ou "" (contrat animations_node,
 # cf. docs/etude-arbitrage-actionneurs.md lot B). Constante LITTÉRALE (et non
-# importée de dadou_utils_ros.utils_static.ANIMATION_STATE) : ce node reste
+# importée du contrat theatre_contrats, ANIMATION_STATE) : ce node reste
 # VOLONTAIREMENT autonome (cf. docstring de module) pour tourner tel quel dans
 # le conteneur de simulation, qui n'a pas la dépendance dadou_utils_ros.
 ANIMATION_STATE_TOPIC = "animation_state"

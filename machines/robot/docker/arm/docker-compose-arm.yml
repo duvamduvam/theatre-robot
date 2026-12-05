@@ -74,7 +74,7 @@ services:
       - ../../../medias:/home/ros2_ws/src/robot/medias
       - ../../../../didier_bringup:/home/ros2_ws/src/didier_bringup
       - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
-      # theatre_contrats (lot L1a) : importé par dadou_utils_ros/utils_static.py
+      # theatre_contrats (lot L1a) : importé directement par les nodes
       # — sans lui, TOUS les nodes tombent à l'import, wheels_node compris.
       - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
       # dadou_utils_ros (L1e-3a) : package à plat dans src/ comme les autres (plus de

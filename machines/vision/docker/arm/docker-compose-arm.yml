@@ -50,7 +50,7 @@ services:
       # le heartbeat V0, prêt pour /face /audio en V2.
       - ../../../../theatre_interfaces:/home/ros2_ws/src/theatre_interfaces
       # theatre_contrats (lot L1a) : même mécanique (rsync ansible au niveau
-      # src/) — importé par dadou_utils_ros/utils_static.py, OBLIGATOIRE.
+      # src/) — importé directement par les nodes, OBLIGATOIRE.
       - ../../../../theatre_contrats:/home/ros2_ws/src/theatre_contrats
       # dadou_utils_ros (L1e-3a) : lib partagée, package à plat dans src/ (rsync ansible,
       # liste `packages_default`) — plus de copie dans src/vision/.

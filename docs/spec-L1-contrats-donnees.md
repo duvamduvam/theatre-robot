@@ -51,7 +51,7 @@ packages/theatre_contrats/
 │   │                             # codec = rouge
 │   ├── test_inventaire.py        # la liste des constantes REPRISES (topics, clés, organes) est
 │   │                             # GRAVÉE : en ajouter/retirer une exige de toucher le test
-│   └── (tools/inventaire.py)     # le script AST qui compte les imports — rejouable, c'est lui
+│   └── (tools/inventaire.py)     # [supprimé L5-5e] le script AST qui comptait les imports — rejouable, c'est lui
 │                                 # qui a trouvé l'erreur du premier comptage
 └── README.md            # README-contrat : rôle, ce que chaque module expose, comment tester
 ```

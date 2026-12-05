@@ -6,7 +6,7 @@ traduction payload JSON -> paire (gauche, droite) normalisée [-1, 1], ou
 la constante STOP, ou None si non reconnu / non pertinent.
 
 Les constantes du protocole StringTime sont dupliquées ici depuis
-dadou_utils_ros.utils_static : ce sont des clés JSON FIGÉES (47 fichiers
+le contrat (theatre_contrats ; l'ancien shim utils_static est supprimé) : ce sont des clés JSON FIGÉES (47 fichiers
 séquences en dépendent) et didier_drive doit rester autonome — le conteneur
 de simulation n'embarque pas dadou_utils_ros. Un test unitaire
 (test/test_wheels_payload.py) vérifie qu'elles ne dérivent pas du contrat (theatre_contrats).

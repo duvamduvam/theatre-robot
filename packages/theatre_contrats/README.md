@@ -54,8 +54,6 @@ Les topics existants ne sont pas réécrits. Origine : `docs/etudes/etude-standa
 ```bash
 # depuis la racine du mono-dépôt (n'importe quel python avec pytest) :
 .venv/bin/python -m pytest packages/theatre_contrats/test -q
-# recompter qui importe quoi (AST, imports multi-lignes compris — un grep se trompe) :
-python3 packages/theatre_contrats/tools/inventaire.py
 ```
 
 Les tests gravent les valeurs **en dur** (`test_inventaire.py` : la liste complète de ce
