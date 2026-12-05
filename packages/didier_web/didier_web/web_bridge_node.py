@@ -53,7 +53,7 @@ from aiohttp import web, WSMsgType
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Empty
 
@@ -238,7 +238,7 @@ class WebBridgeNode(Node):
         for topic in sorted(TOPICS_LECTURE):
             self.create_subscription(
                 StringTime, topic, self._make_listener(topic),
-                QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                qos.latched())
 
         # Topics de FLUX (chat_transcript) : chaque message est diffusé tel quel
         # à tous les clients, sans passer par last_topics (qui n'en garde que le

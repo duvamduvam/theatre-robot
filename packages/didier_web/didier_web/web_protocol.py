@@ -22,6 +22,8 @@ import math
 # Lot L3a (28/11) : le registre des appareils du parc (sono…) — SEULE source des topics
 # d'appareils ci-dessous (pas de recopie : spec L3 décision 19). theatre_contrats est pur.
 from theatre_contrats import appareils
+# L5-2a (D4) : noms de la séance et de la console, ordres de la console : le contrat seul.
+from theatre_contrats import console, topics as contrats_topics
 
 # --- Whitelist des topics publiables --------------------------------------
 # Chaînes littérales dupliquées volontairement (pas d'import dadou_utils_ros.
@@ -71,8 +73,8 @@ WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 # sélecteur de jeu (didier_jeu, SIM-ONLY, refus hors domaine 43) — va_la,
 # joue_avec, ignore, reviens, plus_lent, stop, go — et battement {"presence":
 # true} à 2 Hz. Même prudence que la route : sim seulement par construction.
-WHITELIST_REPETITION = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
-                        "camera_source", "jeu/console"}
+WHITELIST_REPETITION = {"route", "route_speed", contrats_topics.REHEARSAL_CMD, "camera_enable",
+                        "camera_source", contrats_topics.JEU_CONSOLE}
 
 # Topics MASQUÉS dans le message `state` (2026-10-14, étude §13.1 « David ne
 # voit pas le tirage ») : publiables depuis le web (ils restent dans la
@@ -133,7 +135,7 @@ def effective_whitelist(rehearsal_enabled: bool) -> frozenset:
 # ⚠️ Seuls les topics LATCHÉS vont ici : un abonnement TRANSIENT_LOCAL est
 # incompatible avec un publieur VOLATILE (les topics volatils vont en FLUX).
 TOPICS_LECTURE = {"chat_state", "persona_state", "route_state", "chat_audio_chain",
-                  "rehearsal/state", "camera_state", "camera_source_state",
+                  contrats_topics.REHEARSAL_STATE, "camera_state", "camera_source_state",
                   "camera_sources", "jeu/intention", "rehearsal/objects",
                   "deploy_sha", "mission_state",
                   # Lot A0-5 (24/11) : l'état du corps sûr (latché, JSON du nœud corps_sur :
@@ -462,7 +464,8 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
         whitelist = effective_whitelist(rehearsal_enabled)
     commands = []
     if rehearsal_enabled:
-        commands += [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
+        commands += [("route", "off"), (contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}),
+                     (contrats_topics.REHEARSAL_CMD, "stop")]
     commands += [
         ("animation", False),
         ("audio", "stop"),
@@ -485,7 +488,7 @@ def scene_stop_commands(rehearsal_enabled: bool = False) -> list:
     le relance », doit continuer à faire repartir Didier."""
     commands = [("animation", False)]
     if rehearsal_enabled:
-        commands.append(("jeu/console", {"cmd": "stop"}))
+        commands.append((contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}))
     return commands
 
 

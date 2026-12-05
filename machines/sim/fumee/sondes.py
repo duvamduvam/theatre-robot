@@ -57,7 +57,7 @@ def parle():
     # Joue « parle » 3 s et relève animation_state (latché des DEUX côtés : TRANSIENT_LOCAL +
     # reliable). Attendu : "" -> "parle" -> "". Abonnés de `animation` tous appariés avant
     # l'envoi, effet vérifié (3 envois au plus) : voir l'ancien fumee.sh, jouer_parle.
-    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+    from theatre_contrats.qos import latched
     from theatre_interfaces.msg import StringTime
     ns = "/" + (os.environ.get("ROBOT_NAME") or "didier")
     n = rclpy.create_node("fumee_parle")
@@ -70,7 +70,7 @@ def parle():
             e = "?" + m.msg
         if not etats or etats[-1] != e:      # « parle » est republié à chaque démarrage
             etats.append(e)
-    qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+    qos = latched()
     n.create_subscription(StringTime, ns + "/animation_state", lu, qos)
     pub = n.create_publisher(StringTime, ns + "/animation", 10)
 

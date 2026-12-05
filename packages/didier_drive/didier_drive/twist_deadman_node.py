@@ -15,9 +15,8 @@ Signal de vie (lot L4d-1a, spec L4 décision 26) : `roues/battement`, un std_msg
 MONOTONE du système, pas celle du nœud : il dit « ce processus vit », et ne doit pas ralentir avec
 Gazebo (sim à 0,49 du temps réel). La télécommande le lit (liaison périmée à 1,0 s) : ce nœud figé,
 elle désarme. Personne côté robot ne l'écoute. Les deux rappels du deadman (listener_callback,
-timer_callback) n'en dépendent pas. Nom en littéral (didier_drive ne dépend pas de
-theatre_contrats), égal à theatre_contrats.topics.ROUES_BATTEMENT (gravé par
-didier_drive/test/test_twist_deadman_node.py).
+timer_callback) n'en dépendent pas. Nom : theatre_contrats.topics.ROUES_BATTEMENT, le contrat seul
+depuis L5-2a (D4 ; avant, un littéral égal au contrat).
 
 Horloge des délais (T18, lot L5-1) : la péremption de 400 ms et le tic de 50 ms qui la vérifie
 comptent sur l'horloge MONOTONE hors sim, et sur celle du nœud (temps simulé) avec use_sim_time.
@@ -40,11 +39,12 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Empty
 
 from didier_drive.deadman import TwistDeadman, choisir_horloge, refuser_sim_hors_43
+from theatre_contrats import topics
 
 CMD_VEL_MUX_TOPIC = "cmd_vel_mux"
 CMD_VEL_TOPIC = "cmd_vel"
 TICK_PERIOD_S = 0.05  # 20 Hz
-BATTEMENT_TOPIC = "roues/battement"
+BATTEMENT_TOPIC = topics.ROUES_BATTEMENT
 BATTEMENT_PERIOD_S = 0.2  # 5 Hz
 
 

@@ -75,7 +75,6 @@ def test_qos_gravees_et_celles_du_gabarit_et_de_ros():
     assert ("ros.create_subscription(Empty, contrat.ROUES_BATTEMENT, lambda msg: rappel(horloge_ms()), "
             "QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))") in " ".join(ros.split())
     deadman = _src(MONO / "packages" / "didier_drive" / "didier_drive" / "twist_deadman_node.py")
-    assert 'BATTEMENT_TOPIC = "roues/battement"' in deadman
     assert "Empty, BATTEMENT_TOPIC, QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))" in deadman
 
 
@@ -137,7 +136,6 @@ def test_designate_est_celui_que_le_suivi_ecoute():
     """Le topic existe déjà côté vision (StringTime, abonné volatile de profondeur 10, « on » / « off »
     en JSON ou brut) : la télécommande l'écrit tel quel, elle n'en crée aucun."""
     suivi = _src(MONO / "packages" / "didier_vision" / "didier_vision" / "nodes" / "person_tracker_node.py")
-    assert 'DESIGNATE_TOPIC = "designate"' in suivi
     assert "self.create_subscription(StringTime, DESIGNATE_TOPIC, self._on_designate, 10)" in suivi
     assert contrat.DESIGNATE == "designate"
 

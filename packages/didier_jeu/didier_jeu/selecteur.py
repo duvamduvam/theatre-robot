@@ -134,12 +134,11 @@ from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX, lire,
                                marche, reponse_bouche)
-from didier_rehearsal.rehearsal_state import SEANCE_EN_COURS
+from theatre_contrats import seance
+from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
 
-# Commandes de la console (spec §4), gravées avec la page scène.
-CONSOLE_CMDS = ("va_la", "joue_avec", "ignore", "reviens", "plus_lent", "stop", "go")
 # Gestes de David qu'un stop de Didier suspend puis REJOUE (R4) : ceux qui visent un objet. Les
 # gestes RELATIFS (avancer, tourner) ne se rejouent jamais : depuis une autre pose, ils
 # mèneraient ailleurs (seconde relecture, 26/11).
@@ -593,7 +592,7 @@ class Selecteur:
         Seule « en_cours » est une séance ; tout le reste (illisible compris) = hors séance
         (règle R2, sens sûr : pas d'initiative). Lot S2a : `arret_vocal` (badge du régisseur)
         est retenu pour l'état du corps ; illisible -> état du corps INCONNU."""
-        en = isinstance(etat, dict) and etat.get("seance") == SEANCE_EN_COURS
+        en = isinstance(etat, dict) and etat.get("seance") == seance.EN_COURS
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
         if en != self.en_seance:

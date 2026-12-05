@@ -190,6 +190,5 @@ CMD_VEL_REMOTE = 'cmd_vel_remote'
 # L4d-1a, spec L4 décision 26), publié par twist_deadman (didier_drive) toutes les 200 ms (5 Hz) sur
 # l'horloge MONOTONE, nourri ou non. Lu par la télécommande : sa liaison (périmée à 1,0 s,
 # telecommande_core.logique.LIAISON_PERIMEE_MS ; mêmes chiffres que `superviseur/battement`).
-# didier_drive ne dépend pas de theatre_contrats : le nom y est écrit en littéral, égalité gravée par
-# didier_drive/test/test_twist_deadman_node.py.
+# twist_deadman lit ce nom ici depuis L5-2a (D4) : plus de littéral recopié dans didier_drive.
 ROUES_BATTEMENT = 'roues/battement'

@@ -12,6 +12,8 @@
   <!-- roues/battement (std_msgs/Empty), publié par twist_deadman (lot L4d-1a). -->
   <depend>std_msgs</depend>
   <depend>theatre_interfaces</depend>
+  <!-- Contrat commun (L5-2a, D4) : le nom de roues/battement, plus de littéral recopié. -->
+  <exec_depend>theatre_contrats</exec_depend>
 
   <exec_depend>twist_mux</exec_depend>
   <!-- Corps sûr (lot A0-4), lancé par drive.launch.py devant twist_mux. -->

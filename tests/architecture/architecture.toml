@@ -16,11 +16,11 @@ seuil = 1000
 [taille.plafonds]
 "packages/didier_vision/didier_vision/ai/conversation.py" = 2498
 "packages/didier_web/static/scene.js" = 1907   # entré au cliquet le 30/11 (D17 : le JS était hors champ)
-"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1588
-"packages/didier_jeu/didier_jeu/selecteur.py" = 1502
+"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1587
+"packages/didier_jeu/didier_jeu/selecteur.py" = 1501
 "packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
 "packages/didier_web/didier_web/web_bridge_node.py" = 1086   # L4c (30/11) : vidéo sortie dans video.py (D20)
-"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
+"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1128
 
 # ------------------------------------------------------------------ dépendances entre paquets
 # Qui dépend du code de qui (code hors tests de packages/, Python sans extension compris, D35) :
@@ -39,7 +39,7 @@ telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"
 dadou_utils_ros = ["theatre_contrats"]
 didier_description = []
 didier_sim = ["theatre_contrats", "theatre_interfaces"]   # scripts/ sans extension (D35, 01/12)
-didier_drive = ["theatre_interfaces"]
+didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de roues/battement au contrat (D4)
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
@@ -83,7 +83,6 @@ didier_core = ["didier_bringup", "didier_corps_sur", "didier_description", "didi
                "didier_rehearsal", "didier_sim", "didier_vision", "didier_web", "sono_core",
                "telecommande_core"]       # le cœur porte les tests transverses du dépôt (L5)
 didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_web"]   # test_contrat_node.py
-didier_drive = ["theatre_contrats"]      # L5-1 : ses tests chez lui (D5) comparent au contrat
 didier_jeu = ["didier_vision"]
 didier_perception = ["didier_rehearsal"]
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
@@ -107,12 +106,13 @@ theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L
 # baisse). 265 dans 38 fichiers le 01/12 (revue n°3) ; L5 les remplace par des imports de contrat.
 # 264 en L5-1 : le nom du battement se lit sur le module importé, plus dans sa source.
 # 263 en L4d-1c c-3 : le test du namespace de l'ancienne télécommande part avec elle.
+# 260 en L5-2a : battement, designate et table des causes du verrou lus au contrat (D4, D37).
 [comparaisons_de_texte]
-plafond = 263
+plafond = 260
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
 [machines]
-sim = ["theatre_interfaces"]
+sim = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : qos.latched() des sondes (D16)
 # L4d-1c c-1 : le calibrage appelle les pilotes du nœud (scripts/calibrer.py, lancé à la main).
 telecommande = ["telecommande_core"]

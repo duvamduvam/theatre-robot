@@ -14,7 +14,6 @@ import time
 
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from geometry_msgs.msg import Twist
 
 from theatre_interfaces.msg import StringTime
@@ -39,8 +38,7 @@ class ValidationSimNode(Node):
 
         self.pub = self.create_publisher(StringTime, topics.VALIDATION_SIM, qos.volatile(10))
         # animation_state est LATCHÉ côté animations_node : TRANSIENT_LOCAL ici aussi (piège du 12/07).
-        latche = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                            reliability=ReliabilityPolicy.RELIABLE)
+        latche = qos.latched()
         self.create_subscription(StringTime, topics.ANIMATION_STATE, self._on_etat, latche)
         self.create_subscription(StringTime, topics.FACE, lambda m: self._on_commande(topics.FACE, m), 10)
         self.create_subscription(StringTime, topics.ROBOT_LIGHTS,

@@ -472,7 +472,7 @@ def test_abonnement_objets_conditionne_au_mouvement_et_latche():
     assert _subscriptions(blocs[0]) == attendu
     assert [a for a in _subscriptions(init) if a[1] == "SCENE_OBJETS_TOPIC"] == attendu
     assert ("self.create_subscription(StringTime, SCENE_OBJETS_TOPIC, self._on_scene_objets, "
-            "QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))"
+            "qos.latched())"
             in ast.unparse(blocs[0]))
     assert "self.create_timer(1.0, self._expire_tableau)" in ast.unparse(blocs[0])
 

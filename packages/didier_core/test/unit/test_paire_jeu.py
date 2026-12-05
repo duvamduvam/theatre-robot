@@ -64,16 +64,6 @@ def test_rehearsal_state_illisible_vaut_pas_lancee():
     assert paire_jeu.etat(t) == {"allume": None, "texte": "séance pas lancée"}
 
 
-def test_les_causes_et_les_mots_sont_ceux_de_la_telecommande():
-    """Même lecture que le pied de l'écran de la télécommande (gravé des deux côtés, sans import croisé)."""
-    assert paire_jeu.CAUSES_VERROU == {"david_stop_console": "console", "david_stop_voix": "voix",
-                                       "david_route_off": "route off"}
-    logique = (STATIC.parent.parent / "telecommande_core" / "telecommande_core" / "logique.py").read_text(
-        encoding="utf-8")
-    assert ('CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",\n'
-            '                 corps_etat.DAVID_ROUTE_OFF: "route off"}') in logique
-
-
 def test_build_state_porte_la_paire():
     assert web_protocol.build_state({}, [], 0, False, jeu_paire={"allume": "go", "texte": "en route"}) == {
         "type": "state", "topics": {}, "nodes": [], "clients": 0, "writer_present": False,

@@ -68,16 +68,15 @@ def main() -> int:
 
     import rclpy
     from rclpy.parameter import Parameter
-    from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
     from std_msgs.msg import Empty
+    from theatre_contrats.qos import latched
     from theatre_interfaces.msg import StringTime
 
     rclpy.init()
     n = rclpy.create_node("fumee_corps_sur_bringup", namespace="/didier",
                           parameter_overrides=[Parameter("use_sim_time", value=True)])
     etat: dict[str, Any] = {}
-    latche = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                        reliability=ReliabilityPolicy.RELIABLE)
+    latche = latched()
     n.create_subscription(StringTime, "corps_sur/etat", lambda m: etat.update(json.loads(m.msg)), latche)
     rearmer = n.create_publisher(Empty, "corps_sur/rearmer", 10)
 

@@ -21,13 +21,13 @@ physical subsystems.
 |---|---|---|
 | `theatre_interfaces` | messages (`StringTime`, …) — **`packages/theatre_interfaces` of the theatre-robot mono-repo: single copy for robot/vision/remote since lot L1a (2026-11-02), renamed from `robot_interfaces` in lot L1e-3b (2026-11-07), message names unchanged** | nothing — the shared contract |
 | `theatre_contrats` | **`packages/theatre_contrats` (lot L1a)**: topic names (relative), payload keys, organ names, the StringTime codec, QoS profiles — pure Python | nothing (stdlib) |
-| `didier_drive` | cmd_vel chain (bridge, twist_mux config, deadman, kinematics) | `theatre_interfaces` only |
+| `didier_drive` | cmd_vel chain (bridge, twist_mux config, deadman, kinematics) | `theatre_interfaces`, and `theatre_contrats` for the `roues/battement` name (L5-2a) |
 | `didier_sim` | Gazebo Harmonic simulation (servos + LED logic re-implemented) | `theatre_interfaces`, `theatre_contrats` (its extension-less Python scripts) |
 | `didier_description` | URDF (xacro) | — |
 | `didier_vision` | perception/speech brain of the vision Pi — **`packages/didier_vision` since L1e-3d (2026-11-08)**, ex-package `vision` (`vision.*` → `didier_vision.*`, executables unchanged); DATA stays in `legacy/dadou_vision_ros/`, root read from `DIDIER_VISION_DATA_DIR` | `theatre_interfaces`, `theatre_contrats`, `dadou_utils_ros` (nothing from `didier_core`) |
 | `didier_bringup` | launch of the real app | `didier_core.*` + utils (the one assumed exception) |
 
-`didier_drive` and `didier_sim` import **nothing** from the application: the
+`didier_drive` and `didier_sim` import **nothing** from the application (contracts aside: `theatre_contrats` is not application code): the
 sim/real boundary is code duplication by design (documented in their
 docstrings), with mirror unit tests on both sides. Runtime isolation is doubled
 by `ROS_DOMAIN_ID` (42 = real robot, 43 = simulation) — a test command must
@@ -55,6 +55,7 @@ graph LR
   didier_core --> theatre_interfaces
   didier_corps_sur --> theatre_contrats
   didier_corps_sur --> theatre_interfaces
+  didier_drive --> theatre_contrats
   didier_drive --> theatre_interfaces
   didier_jeu --> didier_core
   didier_jeu --> didier_rehearsal
@@ -99,7 +100,6 @@ Dépendances de test (en plus de celles du paquet) :
 
 - `didier_core` → `didier_bringup`, `didier_corps_sur`, `didier_description`, `didier_jeu`, `didier_rehearsal`, `didier_sim`, `didier_vision`, `didier_web`, `sono_core`, `telecommande_core`
 - `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
-- `didier_drive` → `theatre_contrats`
 - `didier_jeu` → `didier_vision`
 - `didier_perception` → `didier_rehearsal`
 - `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
@@ -108,7 +108,7 @@ Dépendances de test (en plus de celles du paquet) :
 
 Code de `machines/` :
 
-- `machines/sim` → `theatre_interfaces`
+- `machines/sim` → `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
 

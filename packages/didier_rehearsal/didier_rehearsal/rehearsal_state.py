@@ -14,9 +14,7 @@ simulée §13.1) ; ce module n'a volontairement AUCUN accès au scénario.
 """
 import json
 
-SEANCE_ATTENTE = "attente"
-SEANCE_EN_COURS = "en_cours"
-SEANCE_TERMINEE = "terminee"
+from theatre_contrats import seance as valeurs   # les valeurs de la séance : le contrat seul (L5-2a, D4)
 
 
 def rehearsal_state(started: bool, ended: bool, voice_hold: bool) -> str:
@@ -24,9 +22,9 @@ def rehearsal_state(started: bool, ended: bool, voice_hold: bool) -> str:
     (une séance finie a été démarrée) ; l'ordre des clés est figé (comparaison
     de doublons par le node)."""
     if started and ended:
-        seance = SEANCE_TERMINEE
+        seance = valeurs.TERMINEE
     elif started:
-        seance = SEANCE_EN_COURS
+        seance = valeurs.EN_COURS
     else:
-        seance = SEANCE_ATTENTE
+        seance = valeurs.ATTENTE
     return json.dumps({"seance": seance, "arret_vocal": bool(voice_hold)})
