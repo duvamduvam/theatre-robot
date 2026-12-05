@@ -93,12 +93,7 @@ sleep 2; P route_speed 1.0; P rehearsal/cmd start; T0=$(date +%s); ROUTE on; sle
 sleep 6; x1=$(num $NS/ground_truth/odom pose.pose.position.x); echo "  x après 9 s : $x1"
 verdict "$(python3 -c "print(1 if '$x1'!='NaN' and float('$x1') > 0.3 else 0)")" "route on : Didier est parti (x > 0,3 m après 9 s)"
 verdict "$(has scenario_start && echo 1 || echo 0)" "journal : scenario_start"
-# Va-et-vient du fader (0.9 / 1.0 toutes les 3 s), né pour fermer les lubies du scénario
-# (supprimées en L5-3b). GARDÉ pour l'instant (décidé le 05/12) : il lève aussi les arrêts du
-# sélecteur et écrase les pannes `speed` — mesure faussée, ticket T57.
-( while true; do sleep 3; P route_speed 0.9; sleep 3; P route_speed 1.0; done ) & FADER=$!
-
-echo "=== T4 arrivée + POI (attente de « finished » ou 540 s) $(date +%T) ==="
+echo "=== T4 arrivée + POI (attente de l'arrivée ou 960 s) $(date +%T) ==="
 XEND=$(python3 -c "
 import yaml; r=yaml.safe_load(open('$ROUTE_YAML')); print(r['waypoints'][-1][0])")
 # Arrivée = x du DERNIER waypoint − 3 m (le quai est en biais : x croît aussi
@@ -108,9 +103,15 @@ import yaml; r=yaml.safe_load(open('$ROUTE_YAML')); print(r['waypoints'][-1][0])
 # (route on à la page / télécommande). Sans ça, Didier reste planté et le
 # 2e reboot ne relance pas non plus (politique : jamais contre une route
 # OFF) — vécu au run 6 du 14/10 : x = 131 m pendant 6 min, Titan jamais
-# atteinte. Borne par HORLOGE.
+# atteinte. Borne par HORLOGE : 960 s (T57, 05/12). Sans le va-et-vient du fader (retiré : il
+# annulait les arrêts du sélecteur et les pannes `speed`), le trajet de ~600 s (§13.2) subit
+# les pannes `speed` du scénario (batterie 20 s à 0,4 = +12 s, fader_mort 8 s à 0 = +8 s) et
+# les arrêts du sélecteur (≤ 1 par 120 s = refractaire_s.arret_didier, chacun ≤ 40 s =
+# reprise.max_s, soit ≤ 5 × 40 = 200 s au pire) : 600 + 20 + 200 = 820 s au pire, 140 s de
+# marge ; l'ancien 880 s ne laissait que 60 s. delai_s 1500 reste suffisant (960 + 920 d'attente
+# de scenario_end n'est jamais atteint : le scénario finit à 900 s).
 relance=0
-while [ $(( $(date +%s) - T0 )) -lt 880 ]; do
+while [ $(( $(date +%s) - T0 )) -lt 960 ]; do
   if [ $relance = 0 ] && hasid fault_start reboot_sans_reprise; then
     sleep 8; P route on; relance=1   # respawn 5 s, puis David relance
     echo "  reboot_sans_reprise vu -> « route on » renvoyé (David relance) $(date +%T)"
@@ -140,7 +141,6 @@ verdict "$ordered" "POI dans l'ordre du YAML"
 
 echo "=== T5 fin de scénario + couverture (attente scenario_end) $(date +%T) ==="
 for i in $(seq 1 920); do has scenario_end && break; sleep 1; done
-kill $FADER 2>/dev/null
 verdict "$(has scenario_end && echo 1 || echo 0)" "journal : scenario_end"
 bugs=$(python3 -c "
 import yaml; s=yaml.safe_load(open('$SCEN_YAML')); print(' '.join(f['id'] for f in s['faults']))")
