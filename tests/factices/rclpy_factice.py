@@ -1,15 +1,16 @@
 """rclpy FACTICE partagé des tests de nœuds (D36, lot L5-1) : un seul, au lieu d'une classe par test.
 
 Avant L5-1, chaque test de nœud réécrivait le sien (8 `_NodeFactice` et un `_FauxNoeud`, revue n°3).
-Celui-ci sert la chaîne roues (`twist_deadman`, `wheels_bridge`, `wheels_node`, `corps_sur`) ; les
-autres tests de nœuds le rejoignent en L5-4, en y ajoutant ce qui leur manque, sans le dupliquer.
+Celui-ci sert la chaîne roues (`twist_deadman`, `wheels_bridge`, `wheels_node`, `corps_sur`) et, depuis
+L5-4d, le pont web, le régisseur, le pilote de route et le suiveur de regard. `banc.resume_publie` (posé
+AVANT la construction) donne à chaque nœud un journal `publies` [(topic, résumé)] tous topics confondus.
 
     banc = rclpy_factice.installer(monkeypatch, use_sim_time=False)
     module = banc.importer("didier_drive.twist_deadman_node")
     noeud = module.TwistDeadmanNode()
 
 `installer` remplace dans `sys.modules` rclpy (node, clock, qos, executors), geometry_msgs,
-std_msgs, sensor_msgs, diagnostic_msgs, theatre_interfaces et rosidl_runtime_py ; le module testé
+std_msgs, sensor_msgs, nav_msgs, diagnostic_msgs, theatre_interfaces et rosidl_runtime_py ; le module testé
 s'importe APRÈS (`banc.importer`, qui l'oublie à la fin du test). Les DEUX horloges sont menées par
 le test, en nanosecondes, pour qu'un code qui lit la mauvaise se trahisse :
 - `banc.ros_ns` : l'horloge du nœud, `get_clock()` (ROS_TIME : le temps simulé avec use_sim_time,
@@ -47,9 +48,18 @@ def _entete():
     return types.SimpleNamespace(stamp=types.SimpleNamespace(sec=0, nanosec=0), frame_id="")
 
 
+class Vector3(Message):
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        super().__init__(x=x, y=y, z=z)
+
+
 class Twist(Message):
-    def __init__(self):
-        super().__init__(linear=_vecteur(), angular=_vecteur())
+    def __init__(self, linear=None, angular=None):
+        super().__init__(linear=linear or _vecteur(), angular=angular or _vecteur())
+
+
+class Odometry(Message):
+    pass
 
 
 class Empty(Message):
@@ -59,6 +69,23 @@ class Empty(Message):
 class Bool(Message):
     def __init__(self, data=False):
         super().__init__(data=data)
+
+
+class Float64(Message):
+    def __init__(self, data=0.0):
+        super().__init__(data=data)
+
+
+class PointStamped(Message):
+    pass
+
+
+class Image(Message):
+    pass
+
+
+class CompressedImage(Message):
+    pass
 
 
 class StringTime(Message):
@@ -121,6 +148,7 @@ class Banc:
         self.ros_ns = 0
         self.monotone_ns = 0
         self.parametres = {}
+        self.resume_publie = None
         self.noeuds = []
         self._importes = []
 
@@ -158,12 +186,20 @@ def _fabrique_clock(banc):
 
 # ---------------------------------------------------------------- le nœud
 class Publieur:
-    def __init__(self, type_, qos):
+    def __init__(self, type_, qos, topic=None, noeud=None):
         self.type, self.qos = type_, qos
+        self.topic, self._noeud = topic, noeud
         self.messages = []
+        self.livres = 0   # nombre de messages déjà renvoyés en écho au nœud par un test
+
+    def get_subscription_count(self):
+        return 0   # personne d'abonné : un nœud qui attend un abonné ne le trouve jamais
 
     def publish(self, msg):
         self.messages.append(msg)
+        if self._noeud is not None:       # journal du nœud : tous topics confondus, dans l'ordre
+            resume = self._noeud.resume_publie
+            self._noeud.publies.append((self.topic, resume(msg) if resume else msg))
 
 
 class Abonnement:
@@ -219,6 +255,8 @@ def _fabrique_node(banc):
             self.publishers = {}         # topic -> Publieur
             self.abonnements = {}        # topic -> Abonnement
             self.minuteurs = []          # Minuteur, dans l'ordre de création
+            self.publies = []            # [(topic, message)] tous topics confondus, dans l'ordre
+            self.resume_publie = banc.resume_publie   # posé par le test AVANT la construction : message -> entrée de `publies`
             self.journal = Journal()
             self._factice_horloge = HorlogeNoeud(banc)   # nom à part : un nœud a ses propres attributs
             self._namespace = namespace
@@ -235,7 +273,7 @@ def _fabrique_node(banc):
             return types.SimpleNamespace(value=valeur, get_parameter_value=lambda: _valeur_parametre(valeur))
 
         def create_publisher(self, type_, topic, qos):
-            self.publishers[topic] = Publieur(type_, qos)
+            self.publishers[topic] = Publieur(type_, qos, topic, self)
             return self.publishers[topic]
 
         def create_subscription(self, type_, topic, rappel, qos):
@@ -252,6 +290,9 @@ def _fabrique_node(banc):
 
         def get_namespace(self):
             return self._namespace
+
+        def get_node_names_and_namespaces(self):
+            return []    # aucun autre nœud sur le graphe
 
         def destroy_node(self):
             pass
@@ -287,11 +328,15 @@ def installer(monkeypatch, use_sim_time=False) -> Banc:
         "rclpy.qos": _module("rclpy.qos", QoSProfile=QoSProfile, **politiques),
         "rclpy.executors": _module("rclpy.executors", ExternalShutdownException=ExternalShutdownException),
         "geometry_msgs": _module("geometry_msgs"),
-        "geometry_msgs.msg": _module("geometry_msgs.msg", Twist=Twist),
+        "geometry_msgs.msg": _module("geometry_msgs.msg", Twist=Twist, Vector3=Vector3,
+                                       PointStamped=PointStamped),
+        "nav_msgs": _module("nav_msgs"),
+        "nav_msgs.msg": _module("nav_msgs.msg", Odometry=Odometry),
         "std_msgs": _module("std_msgs"),
-        "std_msgs.msg": _module("std_msgs.msg", Empty=Empty, Bool=Bool),
+        "std_msgs.msg": _module("std_msgs.msg", Empty=Empty, Bool=Bool, Float64=Float64),
         "sensor_msgs": _module("sensor_msgs"),
-        "sensor_msgs.msg": _module("sensor_msgs.msg", LaserScan=LaserScan),
+        "sensor_msgs.msg": _module("sensor_msgs.msg", LaserScan=LaserScan, Image=Image,
+                                      CompressedImage=CompressedImage),
         "diagnostic_msgs": _module("diagnostic_msgs"),
         "diagnostic_msgs.msg": _module("diagnostic_msgs.msg", DiagnosticArray=DiagnosticArray,
                                        DiagnosticStatus=DiagnosticStatus, KeyValue=KeyValue),
