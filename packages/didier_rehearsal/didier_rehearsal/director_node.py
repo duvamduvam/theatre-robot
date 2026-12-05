@@ -159,10 +159,11 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
 from didier_rehearsal.decisions_gestes import (cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
                                               decide_turn_to, garde_corps_sur_m, goto_order, move_reply,
                                               objects_payload, poi_name_of)
-from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, ReenablePolicy, VoiceMove, fader_moved,
-                                      messages, route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
+from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, fader_moved, messages,
+                                      route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
+from didier_rehearsal.relance_route import ReenablePolicy
 from didier_rehearsal.route import RouteConfig, RouteError, load_route, load_tours, tours_path
 from didier_rehearsal.scenario import ScenarioError, load_scenario
 

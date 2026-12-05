@@ -18,7 +18,7 @@ seuil = 1000
 "packages/didier_web/static/scene.js" = 1907   # entré au cliquet le 30/11 (D17 : le JS était hors champ)
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1587
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1501
-"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1127
+"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1128   # L5-7b : imports suivis seulement, rien n'en est sorti (D11)
 # L5-7a (05/12) : web_bridge_node.py découpé (D11), 1 085 -> sous le seuil : son plafond est retiré.
 # L5-7b (05/12) : director.py découpé (D11), 1 309 -> sous le seuil : son plafond est retiré.
 
