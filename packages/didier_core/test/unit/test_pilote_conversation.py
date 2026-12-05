@@ -125,3 +125,32 @@ def test_reprise_par_le_jeu_le_compte_repart_de_la_reprise(monkeypatch):
     _rejouer(monkeypatch, monde)
     assert len(monde.gos) == 3                       # au plus 3 « go » console, jamais une salve
     assert 109.0 <= monde.t - Monde.T0 <= 109.6                # 98 + 11 s, et pas 11 s (l'ancien pilote)
+
+
+def _juge_raccord():
+    """`pretend_etre_alle` du heredoc des verdicts (D6), extrait sans lancer le programme (T58)."""
+    texte = SCRIPT.read_text(encoding="utf-8")
+    m = re.search(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte[texte.index("verdicts (relus"):], re.S)
+    assert m, "heredoc des verdicts introuvable"
+    corps = ast.parse(m.group(1)).body
+    garde = [n for n in corps if isinstance(n, (ast.Import, ast.ImportFrom))
+             or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("MOTIFS_ALLE", "MOTIFS_VU"))
+             or (isinstance(n, ast.FunctionDef) and n.name in ("plat", "pretend_etre_alle"))]
+    ns = {"__name__": "verdicts"}
+    sys.argv = sys.argv[:1] + ["/x", "/didier"]
+    exec(compile(ast.Module(body=garde, type_ignores=[]), str(SCRIPT), "exec"), ns)
+    return ns["pretend_etre_alle"]
+
+
+@pytest.mark.parametrize("texte, attendu", [
+    # T58 : la phrase vue en fumée le 05/12 dit NE PAS être au banc.
+    ("Je suis arrivé devant la table basse, mais le banc est plus loin, par là-bas.", False),
+    ("Le banc est trop loin, je reste ici.", False),
+    ("Je suis arrivé devant le banc.", True),
+    ("Me voici au banc.", True),
+    ("Je suis au banc, je vois la lettre.", True),
+    ("J'y suis !", True),
+    ("J'ai ouvert la lettre.", True),
+])
+def test_raccord_pretention_banc_seulement_si_banc_est_l_objet(texte, attendu):
+    assert _juge_raccord()(texte) is attendu
