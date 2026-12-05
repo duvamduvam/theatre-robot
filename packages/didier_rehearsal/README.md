@@ -23,7 +23,9 @@ refuse toute référence à ce package dans le code embarqué.
 | Fichier | Rôle |
 |---|---|
 | `didier_rehearsal/scenario.py` | logique PURE : validation d'un scénario YAML (refus explicite), expansion des `t: random` avec la graine → timeline déterministe |
-| `didier_rehearsal/director.py` | ordonnanceur PUR : start/stop/skip/end, exclusion par cible, re-bornage des durées, abort |
+| `didier_rehearsal/director.py` | ordonnanceur PUR : start/stop/skip/end, exclusion par cible, re-bornage des durées, abort ; vitesse vue du régisseur, voix (`VoiceMove`), manœuvre ordonnée (`GotoPolicy`) |
+| `didier_rehearsal/decisions_gestes.py` | **L5-7b** (D11) : sorti de `director.py` tel quel — arbitrage PUR des gestes (aller voir, tourner, avancer, tour, se tourner vers), vocabulaire des objets, réponse au geste ; ré-exporté par `director.py` |
+| `didier_rehearsal/relance_route.py` | **L5-7b** (D11) : sorti de `director.py` tel quel — relance PURE de la route après un kill (`ReenablePolicy`) ; ré-exportée par `director.py` |
 | `didier_rehearsal/fault_relay.py` | relais PUR : pass / drop / delay / freeze / zero, échéance, **chien de garde** (sans battement du régisseur > 1 s → passant) |
 | `didier_rehearsal/process_faults.py` | pause (SIGSTOP/SIGCONT) et kill (SIGTERM) de la **liste blanche** (`contracts.PAUSABLE/KILLABLE`) — jamais la chaîne de sécurité |
 | `didier_rehearsal/director_node.py` | node fin : exécute la timeline, bat à 5 Hz, journalise (JSONL, `theatre_contrats.journal`) dans `/home/ros2_ws/log/rehearsal/` |
