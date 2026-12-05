@@ -1,0 +1,7 @@
+# Mutation du code de sécurité (T60, tests/mutation/) : à poser EN PLUS de requirements-test.txt
+# dans le venv de test (`uv pip install --python .venv/bin/python -r tests/mutation/requirements.txt`).
+# Hors de requirements-test.txt : sa liste est gravée par test_arborescence.py et la CI n'en a pas
+# besoin. Épinglé en 2.x : il accepte une commande de tests quelconque par module (--runner) et une
+# liste de lignes à muter (--use-patch-file, extra « patch ») ; la 3.x impose pytest lancé depuis la
+# racine d'un projet unique, ce que n'est pas ce mono-dépôt de paquets ament.
+mutmut[patch]==2.5.1
