@@ -80,7 +80,7 @@ def test_anti_fuite_aucune_reference_dans_le_code_embarque():
         for path in zone.rglob("*"):
             if not path.is_file() or path.suffix not in (".py", ".xml", ".yaml", ".yml", ".sh", ".txt", ".cfg"):
                 continue
-            if "tests" in path.parts:   # les tests ont le droit d'en parler
+            if "tests" in path.parts or "test" in path.parts:   # les tests ont le droit d'en parler (test/ des paquets depuis L5-1/L5-4)
                 continue
             if "didier_rehearsal" in path.read_text(encoding="utf-8", errors="ignore"):
                 fuites.append(str(path.relative_to(ROOT)))

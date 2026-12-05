@@ -219,7 +219,7 @@ def test_parse_audio_banc():
 # --- le pont devant une fausse veille --------------------------------------------------
 # Les fixtures `pont` et l'usine de nœud factice viennent de test_web_protocol.py.
 
-from test.unit.test_web_protocol import _creer_noeud, _ecrivain, _WsFactice, pont  # noqa: E402,F401
+from test_web_protocol import _creer_noeud, _ecrivain, _WsFactice, pont  # noqa: E402,F401
 
 
 class _FausseVeille:

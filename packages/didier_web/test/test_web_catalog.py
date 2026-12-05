@@ -11,7 +11,7 @@ import pathlib
 from didier_web.web_catalog import build_catalog, read_deploy_sha
 
 # data/ du mono-dépôt (données du robot, L1e-4b) : le json/ que le robot publie.
-JSON_DIR = pathlib.Path(__file__).resolve().parents[4] / "data" / "json"
+JSON_DIR = pathlib.Path(__file__).resolve().parents[3] / "data" / "json"
 
 
 def test_json_dir_existe_bien_sous_le_depot():

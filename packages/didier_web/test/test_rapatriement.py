@@ -26,9 +26,9 @@ import pytest
 
 from didier_web.data_edit import traiter
 from theatre_contrats import donnees
-from test.unit.test_data_edit import BOUCHE_NOIRE, BOUCHE_ROUGE, OEIL
+from test_data_edit import BOUCHE_NOIRE, BOUCHE_ROUGE, OEIL
 
-MONO = pathlib.Path(__file__).resolve().parents[4]
+MONO = pathlib.Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("rapatrier_editions", MONO / "deploy" / "rapatrier_editions.py")
 rapatriement = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rapatriement)

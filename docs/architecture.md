@@ -82,6 +82,7 @@ graph LR
   telecommande_core --> theatre_gabarit
   telecommande_core --> theatre_interfaces
   theatre_gabarit --> didier_core
+  theatre_gabarit --> didier_web
   theatre_gabarit --> theatre_contrats
   theatre_gabarit --> theatre_interfaces
   didier_bringup -. lance .-> didier_core
@@ -101,6 +102,7 @@ Dépendances de test (en plus de celles du paquet) :
 - `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
 - `didier_jeu` → `didier_core`, `didier_vision`
 - `didier_perception` → `didier_rehearsal`
+- `didier_web` → `dadou_utils_ros`, `didier_core`
 - `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
 - `theatre_contrats` → `didier_corps_sur`
 - `theatre_gabarit` → `sono_core`

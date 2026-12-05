@@ -44,4 +44,6 @@ def test_les_huit_suites_documentees_sont_dans_la_ci():
         "architecture",
         # Lot L5-1 (01/12) : la chaîne roues, ses tests chez elle (D5).
         "didier_drive",
+        # Lot L5-4a (05/12) : le pont web, ses tests chez lui (D5).
+        "didier_web",
     }

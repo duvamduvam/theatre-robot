@@ -67,6 +67,7 @@ OPERATEURS = {"|", "||", "&", "&&", ";"}
 DOCKERFILE = "docker/Dockerfile"
 SOCLE = ("image", "demarrage", "rtf")      # les épreuves du plan qui précèdent toutes les autres
 T = "packages/didier_core/test/unit/"
+W = "packages/didier_web/test/"          # les tests du pont web ont quitté le cœur (L5-4a)
 # Marque d'une ligne de LISTES_A_ETENDRE qui ne parle que des ORDRES de l'appareil (STOP, whitelist
 # d'écriture) : un appareil inscrit au registre SANS ordre (la télécommande, L4a) n'a rien à y mettre.
 ORDRES = "ordres"
@@ -80,24 +81,24 @@ ORDRES = "ordres"
 LISTES_A_ETENDRE = (
     ("G2", "packages/theatre_contrats/test/test_inventaire.py", "TOPICS_APPAREILS", '"{nom}/etat"'),
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_registre_grave", '"{nom}/etat"'),
-    ("G2", T + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/', ORDRES),
-    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/', ORDRES),
+    ("G2", W + "test_web_protocol.py", "test_whitelist_est_l_union_spectacle_technique", '"{nom}/', ORDRES),
+    ("G2", W + "test_web_protocol.py", "test_stop_all_commands_liste_et_ordre_exacts", '("{nom}/', ORDRES),
     # Rejeu à blanc L3d (28/11) : un 2e appareil au registre fait rougir ces listes aussi (en L3b,
     # L3a avait déjà posé la sono au registre : G2 n'avait pas été mesuré pour un 2e appareil).
     ("G2", "packages/theatre_contrats/test/test_appareils.py", "test_listes_derivees_du_registre", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "test_topics_lecture_jamais_publiables", '"{nom}'),
-    ("G2", T + "test_web_protocol.py", "test_stop_all_commands_repetition_route_console_seance_avant_animation",
+    ("G2", W + "test_web_protocol.py", "test_topics_lecture_jamais_publiables", '"{nom}'),
+    ("G2", W + "test_web_protocol.py", "test_stop_all_commands_repetition_route_console_seance_avant_animation",
      '"{nom}', ORDRES),
-    ("G2", T + "test_web_protocol.py", "WHITELIST_BASE_GRAVEE", '"{nom}', ORDRES),
-    ("G2", T + "test_web_protocol.py", "STOP_REPETITION", '"{nom}', ORDRES),
-    ("G2", T + "test_web_protocol.py", "test_stop_appareils_seulement_types_connus_et_whitelistes", '"{nom}', ORDRES),
-    ("G2", T + "test_web_protocol.py", "test_ordres_hors_stop_complement_du_stop", '"{nom}', ORDRES),
-    ("G2", T + "test_web_protocol.py", "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues", '"{nom}', ORDRES),
-    ("G2", T + "test_panneau_appareils.py", "test_ligne_sim_gravee", '"{nom}'),
-    ("G2", T + "test_panneau_appareils.py", "test_ligne_materiel_sante_refus_version", '"{nom}'),
-    ("G2", T + "test_panneau_appareils.py", "test_fraicheur_a_cinq_secondes", '"{nom}'),
-    ("G2", T + "test_panneau_appareils.py", "test_jamais_vue_et_illisible", '"{nom}'),
-    ("G2", T + "test_panneau_appareils.py", "test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception",
+    ("G2", W + "test_web_protocol.py", "WHITELIST_BASE_GRAVEE", '"{nom}', ORDRES),
+    ("G2", W + "test_web_protocol.py", "STOP_REPETITION", '"{nom}', ORDRES),
+    ("G2", W + "test_web_protocol.py", "test_stop_appareils_seulement_types_connus_et_whitelistes", '"{nom}', ORDRES),
+    ("G2", W + "test_web_protocol.py", "test_ordres_hors_stop_complement_du_stop", '"{nom}', ORDRES),
+    ("G2", W + "test_web_protocol.py", "test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues", '"{nom}', ORDRES),
+    ("G2", W + "test_panneau_appareils.py", "test_ligne_sim_gravee", '"{nom}'),
+    ("G2", W + "test_panneau_appareils.py", "test_ligne_materiel_sante_refus_version", '"{nom}'),
+    ("G2", W + "test_panneau_appareils.py", "test_fraicheur_a_cinq_secondes", '"{nom}'),
+    ("G2", W + "test_panneau_appareils.py", "test_jamais_vue_et_illisible", '"{nom}'),
+    ("G2", W + "test_panneau_appareils.py", "test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception",
      '"{nom}'),
     ("G6", T + "test_namespace_contract.py", "test_les_neuf_launch_sont_inventories",
      '"packages/{nom}_core/launch/{nom}.launch.py"'),

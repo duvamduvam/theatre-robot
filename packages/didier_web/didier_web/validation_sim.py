@@ -23,7 +23,7 @@ séquence égale son empreinte actuelle — on ne valide pas une trajectoire qu'
 
 Le registre ne s'écrit qu'en sim : `Observateur` refuse de se construire hors domaine 43.
 Logique pure (horloge injectée, en millisecondes) ; le nœud ROS (validation_sim_node) ne fait
-que brancher les topics. Testé sans ROS : packages/didier_core/test/unit/test_validation_sim.py.
+que brancher les topics. Testé sans ROS : packages/didier_web/test/test_validation_sim.py.
 """
 import json
 import os
