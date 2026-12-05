@@ -209,9 +209,14 @@ def test_un_nouveau_stop_relance_le_cycle():
 
 
 @node
-def test_un_nouveau_stop_sans_jeu_ferme_le_cycle():
-    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 6000], STOP, VOIR])
-    assert [v[0] for v in r["vus"]] == ["rouge"]
+def test_un_nouveau_stop_sans_jeu_ne_ferme_pas_le_cycle():
+    """N1 (seconde relecture, décision inversée) : « retente » parti lui aussi dans le vide (corps/etat
+    muet depuis plus de 5 s) — il clignote encore, le texte reste ; le STOP part pareil."""
+    r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["t", 6000], STOP, VOIR, ["t", 6600], VOIR])
+    assert r["vus"] == [["clignote", "STOP non reçu · retente"], ["clignote", "STOP non reçu · retente"]]
+    assert r["envois"] == [{"type": "scene_stop"}, {"type": "scene_stop"}]
+    r = jouer([["t", 0], etat(0), ["t", 6000], STOP, VOIR])           # sans cycle : rien ne change
+    assert r["vus"] == [["rouge", "en route"]]
 
 
 @node

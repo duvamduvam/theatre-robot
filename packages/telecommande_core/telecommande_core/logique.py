@@ -57,12 +57,14 @@ pied qui le dit (`vue["stop_bouton"]`). Un STOP pris alors que le pied montre le
 jeu est `ok` ouvre un cycle, après ses envois : le bouton CLIGNOTE (rouge) tant qu'aucune intention
 traitée après le STOP ne dit `verrou` vrai, sans limite de temps ; au-delà de corps_etat.PEREMPTION_S,
 le bandeau dit STOP_NON_RECU. Jeu pas `ok` : aucun cycle, le bouton reste rouge (le pied dit déjà
-« aucun retour du robot »). Accusé : le bouton passe GRIS jusqu'à une intention à `verrou` faux (Didier
-repart : rouge) ; jeu pas `ok`, rouge. Un GO envoyé ou un nouveau STOP ferment le cycle. Le pied ne
-change pas : un verrou de David y remplace STOP par GO (décision 65) et le gris ne se voit alors pas.
-Limites acceptées : une intention mise en file avant le STOP et traitée après compte comme accusé ; un
-jeu_node relancé qui relit une route coupée par David reprend son verrou (Didier est déjà arrêté par
-David).
+« aucun retour du robot ») ; un cycle en cours n'est ni relancé ni fermé (N1 : il clignote encore,
+le bandeau du STOP dit STOP_NON_RECU). Accusé : le bouton passe GRIS jusqu'à une intention à `verrou`
+faux (Didier repart : rouge) ; jeu pas `ok`, rouge. L'accusé, un GO envoyé ou un nouveau STOP avec un
+jeu `ok` ferment le cycle. Le pied ne change pas : un verrou de David y remplace STOP par GO
+(décision 65) et le gris ne se voit alors pas. Limites acceptées : une intention publiée AVANT le STOP
+(encore en vol, ou en file) et traitée après compte comme accusé — juste après un GO, elle peut encore
+dire `verrou` vrai, d'où un faux gris si le jeu meurt entre le GO et le STOP ; un jeu_node relancé qui
+relit une route coupée par David reprend son verrou (Didier est déjà arrêté par David).
 
 Journal (T46, essai E2 de L4d-1c c-2) : chaque contact (pixel, zone visée, écran affiché, résultat) et
 les trames du manche (toutes celles d'un tic, quand la position change ou manche armé : rien au repos)
@@ -433,17 +435,24 @@ class Telecommande:
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
         self._suivre_accuse(t_ms)
-        return self._dire("STOP envoyé", t_ms)
+        return self._dire(STOP_NON_RECU if self._non_recu(t_ms) else "STOP envoyé", t_ms)
 
     def _suivre_accuse(self, t_ms):
-        """T56 : pied à STOP et jeu `ok` -> le cycle s'ouvre (clignote) ; sinon aucun (rouge). Une
-        erreur ici n'est qu'un affichage perdu : journalisée, jamais levée vers le STOP."""
+        """T56 : jeu `ok` -> pied à STOP, le cycle (re)part (clignote) ; pied à GO, il se ferme (rouge).
+        Jeu pas `ok` : rien ne change (N1, seconde relecture : un STOP « retente » parti lui aussi dans
+        le vide ne ferme pas l'alarme en cours ; sans cycle, il n'en ouvre pas). Une erreur ici n'est
+        qu'un affichage perdu : journalisée, jamais levée vers le STOP, le cycle inchangé."""
         try:
-            ouvert = self._jeu(t_ms) == "ok" and self._pied(t_ms)["bouton"] == "stop"
+            if self._jeu(t_ms) != "ok":
+                return
+            ouvert = self._pied(t_ms)["bouton"] == "stop"
         except Exception as erreur:  # noqa: BLE001
-            ouvert = False
-            self.journal(f"accusé du STOP non suivi : {erreur!r}")
+            return self.journal(f"accusé du STOP non suivi : {erreur!r}")
         self._stop, self._stop_ms = ("attente", t_ms) if ouvert else (None, None)
+
+    def _non_recu(self, t_ms):
+        """T56 : le cycle attend son accusé depuis plus de corps_etat.PEREMPTION_S."""
+        return self._stop == "attente" and t_ms - self._stop_ms > corps_etat.PEREMPTION_S * 1000
 
     def _a_go(self, origine, arg, t_ms):
         """Décision 71 : un GO touché à l'écran l'est au moins REBOND_MS après son apparition (le gant
@@ -742,7 +751,7 @@ class Telecommande:
         else:
             nom_ecran = self.onglet
         flash = self._flash if self._flash_ms is not None and t_ms - self._flash_ms < FLASH_MS else ""
-        if not flash and self._stop == "attente" and t_ms - self._stop_ms > corps_etat.PEREMPTION_S * 1000:
+        if not flash and self._non_recu(t_ms):
             flash = STOP_NON_RECU           # T56 : un bandeau plus récent passe devant, 2,5 s
         return {"ecran": nom_ecran, "onglet": self.onglet, "fil": fil["nom"] if fil else "aucun fil",
                 "lien_ok": liaison == "ok", "pied": self._pied(t_ms), "flash": flash,

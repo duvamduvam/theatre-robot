@@ -213,6 +213,49 @@ def test_un_nouveau_stop_pied_a_go_ferme_le_cycle():
     assert tc.vue(4501)["flash"] == ""
 
 
+def test_retente_dans_le_vide_ne_ferme_pas_le_cycle():
+    """N1 (seconde relecture) : jeu mort, STOP à 2000 (jeu encore ok jusqu'à 4000), retente à 5500
+    (jeu perdu) : il clignote encore, sur le cycle de 2000, et le bandeau dit « non reçu »."""
+    tc, sorties, _ = faire()
+    _stop(tc, 2000)
+    _stop(tc, 5500)
+    assert [t for t, _, _ in sorties] == ["animation", "jeu/console"] * 2
+    assert tc.vue(5500)["flash"] == "STOP non reçu · retente"
+    assert [tc.vue(t)["stop_bouton"] for t in (5500, 6000, 6499)] == ["eteint", "rouge", "rouge"]
+    assert tc.vue(8001)["flash"] == "STOP non reçu · retente"
+
+
+def test_retente_dans_le_vide_avant_trois_secondes_dit_envoye():
+    tc, _, _ = faire()
+    _stop(tc, 3000)
+    _stop(tc, 4500)                                        # jeu perdu à 4001 ; 1,5 s après le premier
+    assert tc.vue(4500)["flash"] == "STOP envoyé"
+    assert [tc.vue(t)["stop_bouton"] for t in (4500, 5000)] == ["eteint", "rouge"]   # le cycle de 3000
+    assert tc.vue(6999)["flash"] == "STOP envoyé" and tc.vue(7000)["flash"] == "STOP non reçu · retente"
+
+
+def test_sans_jeu_et_sans_cycle_un_stop_ne_change_rien():
+    tc, _, _ = faire()
+    _stop(tc, 5000)                                        # jeu perdu à 4001
+    assert tc.vue(5000)["flash"] == "STOP envoyé" and tc.vue(5500)["stop_bouton"] == "rouge"
+
+
+def test_manche_arme_sous_verrou_de_david_aucun_cycle():
+    """N3 (seconde relecture) : le pied est lu APRÈS le désarmement. Armé, il montre STOP (« Manuel ») ;
+    désarmé sous un verrou de David déjà posé, il montre GO : aucun cycle."""
+    tc, _, pilotes = faire(corps_cause="david_stop_console")
+    tc.onglet = "conduire"
+    for t in (1100, 1200):
+        tc.battement(t)
+    pilotes.manche.injecter(0.0, 0.0)
+    tc.tic(1200)
+    assert tc.action("armer", "ecran", None, 1200) == "" and tc.vue(1200)["pied"]["bouton"] == "stop"
+    _stop(tc, 1500)
+    assert tc.vue(1500)["pied"]["bouton"] == "go"
+    tc.corps(corps(), 1600)                                # GO d'ailleurs : le pied revient à STOP
+    assert tc.vue(2000)["stop_bouton"] == "rouge" and tc.vue(5000)["flash"] == ""
+
+
 def test_eteindre_passe_par_le_stop_et_ouvre_le_cycle():
     tc, _, _ = faire()
     tc.onglet, tc.sous = "reglages", "eteindre"
@@ -230,7 +273,7 @@ def test_r1_les_envois_partent_avant_l_accuse_et_malgre_une_erreur():
     assert tc.action("stop", "gant", None, 1500) == ""
     assert [(t, v) for t, v, _ in sorties] == [("animation", False), ("jeu/console", {"cmd": "stop"})]
     assert journal == ["accusé du STOP non suivi : KeyError('')"]
-    assert tc._stop is None
+    assert tc._stop is None                                # (vue() lèverait aussi : état forgé)
 
 
 def test_r1_le_pied_est_lu_apres_les_envois():

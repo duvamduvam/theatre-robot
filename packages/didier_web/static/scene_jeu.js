@@ -32,9 +32,10 @@ const corps = { brut: null, vuA: 0 };
 // de la ligne « Corps »), il CLIGNOTE tant qu'aucune jeu/intention reçue APRÈS le clic (un brut neuf :
 // son t_ms change à chaque publication) ne dit `verrou` vrai (le verrou de David), sans limite de
 // temps ; au-delà de CORPS_MUET_MS (le state ne passe que toutes les 2 s), le texte sous la paire dit
-// STOP_NON_RECU. Sans jeu vivant au clic : aucun cycle, il reste rouge. Accusé : GRIS jusqu'à une
-// intention à `verrou` faux (Didier repart : rouge) ; corps/etat muet, rouge. Un GO envoyé d'ici ou un
-// nouveau STOP ferment le cycle.
+// STOP_NON_RECU. Sans jeu vivant au clic : aucun cycle (il reste rouge), et un cycle en cours n'est ni
+// relancé ni fermé. Accusé : GRIS jusqu'à une intention à `verrou` faux (Didier repart : rouge) ;
+// corps/etat muet, rouge. L'accusé, un GO envoyé d'ici ou un nouveau STOP avec un jeu vivant
+// ferment le cycle.
 const STOP_NON_RECU = "STOP non reçu · retente";
 const stopJeu = { etat: null, depuis: 0, brut: null, intentionVue: null, paireTexte: "" };
 
@@ -90,10 +91,12 @@ function corpsFrais() {
 }
 
 function ouvrirStopJeu() {
-  // T56 : un clic sur le gros STOP ouvre (ou relance) le cycle, avec un jeu vivant seulement ; sans
-  // lui, il le ferme (rouge).
-  Object.assign(stopJeu, corpsFrais() ? { etat: "attente", depuis: Date.now(), brut: stopJeu.intentionVue }
-    : { etat: null });
+  // T56 : un clic sur le gros STOP ouvre (ou relance) le cycle, avec un jeu vivant seulement. Sans
+  // lui, rien ne change (N1, seconde relecture : un STOP « retente » parti lui aussi dans le vide ne
+  // ferme pas l'alarme en cours ; sans cycle, il n'en ouvre pas).
+  if (corpsFrais()) {
+    Object.assign(stopJeu, { etat: "attente", depuis: Date.now(), brut: stopJeu.intentionVue });
+  }
   peindreStopJeu();
 }
 
