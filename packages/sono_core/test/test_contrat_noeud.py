@@ -87,9 +87,10 @@ def test_la_sono_importe_les_quatre_modules_du_gabarit():
             f"from theatre_gabarit import {module}" in sources, module
 
 
-def test_la_sono_garde_l_horloge_murale():
-    """Le gabarit donne une horloge MONOTONE à la logique (relecture de L4b) ; la sono garde l'heure
-    murale parce que son `debut_ms` est comparé par la page scène à l'heure du navigateur."""
-    appel = [ast.unparse(n) for n in ast.walk(ast.parse(NOEUD.read_text(encoding="utf-8")))
-             if isinstance(n, ast.Call) and ast.unparse(n.func) == "NoeudAppareil"]
-    assert len(appel) == 1 and appel[0].endswith("horloge_ms=murale_ms)")
+def test_la_sono_garde_l_horloge_monotone_et_recoit_la_murale_a_part():
+    """T5 : le gabarit donne une horloge MONOTONE à la logique ; la sono ne passe pas `horloge_ms`
+    (donc pas de murale pour ses durées) et ne reçoit `murale_ms` que pour publier `debut_ms`."""
+    arbre = ast.walk(ast.parse(NOEUD.read_text(encoding="utf-8")))
+    appels = {ast.unparse(n.func): n for n in arbre if isinstance(n, ast.Call)}
+    assert "horloge_ms" not in [k.arg for k in appels["NoeudAppareil"].keywords]
+    assert ast.unparse(appels["logique.Sono"].args[-1]) == "murale_ms"

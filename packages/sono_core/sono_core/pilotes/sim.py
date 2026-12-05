@@ -14,7 +14,7 @@ from sono_core.pilotes.base import Pilotes
 
 
 def horloge_ms():
-    return int(time.time() * 1000)
+    return int(time.monotonic() * 1000)
 
 
 class AudioSim:

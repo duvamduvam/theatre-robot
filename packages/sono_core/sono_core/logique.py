@@ -1,5 +1,6 @@
 """Règles PURES de la sono (geste G4, spec L3 décision 13) : stdlib, horloge passée en argument
-(ms, horloge murale), pilotes injectés — la logique ne sait pas quel pilote elle a.
+(ms, MONOTONE : tenues et débuts sont des durées), pilotes injectés — la logique ne sait pas quel
+pilote elle a. Une seule heure murale entre : `murale_ms`, pour le `debut_ms` PUBLIÉ (T5).
 
 Le nœud (noeud.py) appelle `etat(t_ms)`, `repos()`, `tic(t_ms)` (20 Hz), `audio(valeur, t_ms)`
 et `relais(valeur, t_ms)` ; il ne décide rien. Les pilotes : `pilote.audio` (PiloteAudio) et
@@ -43,9 +44,12 @@ def chemin_invalide(chemin):
 
 
 class Sono:
-    def __init__(self, pilote, reglages, manifeste):
-        """`reglages` : sono_core.reglages.valider ; `manifeste` : {chemin: durée ms ou None}."""
+    def __init__(self, pilote, reglages, manifeste, murale_ms):
+        """`reglages` : sono_core.reglages.valider ; `manifeste` : {chemin: durée ms ou None} ;
+        `murale_ms` : l'heure du PC (epoch, ms), lue seulement pour publier `debut_ms` (la page
+        scène le compare à l'heure du navigateur) — jamais pour mesurer une durée."""
         self.pilote = pilote
+        self.murale_ms = murale_ms
         self.manifeste = dict(manifeste)
         self.relais_conf = {n: c for n, c in reglages["relais"].items() if n != "pcf8574_adresse"}
         self._piste = ""
@@ -59,7 +63,9 @@ class Sono:
     def etat(self, t_ms):
         """(organes, refus) de l'enveloppe d'état (theatre_contrats.appareils)."""
         sante_audio = ERREUR if self._audio_erreur else self.pilote.audio.sante()
-        organes = [appareils.organe_audio(ORGANE_AUDIO, self._piste, self._debut_ms,
+        # `_debut_ms` est monotone : l'heure publiée = maintenant (murale) moins l'âge de la lecture.
+        debut = None if self._debut_ms is None else self.murale_ms() - (t_ms - self._debut_ms)
+        organes = [appareils.organe_audio(ORGANE_AUDIO, self._piste, debut,
                                           self._duree_ms, sante_audio)]
         sante_relais = self.pilote.relais.sante()
         organes += [appareils.organe_relais(nom, nom in self._fin_ms, sante_relais)
