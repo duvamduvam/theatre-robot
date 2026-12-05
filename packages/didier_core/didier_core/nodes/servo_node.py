@@ -55,7 +55,7 @@ class ServosNode(Node):
         # ANIMATION + DURATION alimentent le deadman servo (Servo.update) :
         # une keyframe d'animation annonce anim=True et le temps restant dans
         # time. Sans ces deux clés, l'échéance d'arrêt de secours ne s'arme pas
-        # (même motif que les roues, cf. abstract_subscriber.SubscriberNode).
+        # (même motif que nodes/message_action.py, ex-SubscriberNode supprimé en L5-5b).
         action_msg[ANIMATION] = ros_msg.anim
         if ros_msg.time != 0:
             action_msg[DURATION] = ros_msg.time

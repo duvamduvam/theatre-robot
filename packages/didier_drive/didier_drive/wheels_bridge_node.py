@@ -69,8 +69,8 @@ class WheelsBridgeNode(Node):
 
         # Sur le fil, StringTime.msg ne porte que la VALEUR de la clé WHEELS
         # (main_no_gui.publish fait json.dumps(v)). On ré-emballe {WHEELS: valeur}
-        # exactement comme abstract_subscriber.SubscriberNode côté robot, pour
-        # réutiliser payload_to_pair sans divergence.
+        # comme les nœuds du cœur (didier_core.nodes.message_action, ex-SubscriberNode
+        # supprimé en L5-5b), pour réutiliser payload_to_pair sans divergence.
         pair = payload_to_pair({WHEELS: raw})
         if pair is None:
             return
