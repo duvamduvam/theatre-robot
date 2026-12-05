@@ -156,12 +156,11 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
-from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, ReenablePolicy, VoiceMove,
-                                      cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
-                                      decide_turn_to, fader_moved,
-                                      garde_corps_sur_m, goto_order,
-                                      messages, move_reply, objects_payload, poi_name_of,
-                                      route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
+from didier_rehearsal.decisions_gestes import (cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
+                                              decide_turn_to, garde_corps_sur_m, goto_order, move_reply,
+                                              objects_payload, poi_name_of)
+from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, ReenablePolicy, VoiceMove, fader_moved,
+                                      messages, route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
 from didier_rehearsal.route import RouteConfig, RouteError, load_route, load_tours, tours_path
