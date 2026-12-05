@@ -618,6 +618,7 @@ async def _state_loop(app: web.Application) -> None:
             # Lot L3a : la tuile « Appareils », jugée ici (module pur), affichée par la page.
             appareils_lignes=lignes_appareils,
             jeu_paire=paire_jeu.etat(topics),   # L4c : la paire STOP / GO, affichage seul
+            jeu_verrouille=paire_jeu.verrouille(topics),   # T56 : l'accusé du gros STOP, affichage seul
         ))
 
 

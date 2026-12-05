@@ -79,6 +79,11 @@ VERROU_CAUSE = {VERROU_CONSOLE: (DAVID_STOP_CONSOLE, QUI_DAVID_CONSOLE),
 # et le mot qui les dit. Une seule table pour ses deux lecteurs, la paire STOP / GO de la page scène
 # (didier_web.paire_jeu) et le pied de l'écran de la télécommande (telecommande_core.logique).
 CAUSES_VERROU = {DAVID_STOP_CONSOLE: "console", DAVID_STOP_VOIX: "voix", DAVID_ROUTE_OFF: "route off"}
+# L'ACCUSÉ d'un STOP (T56, décision de David du 05/12) : les causes qui disent Didier verrouillé, sans
+# avancer jusqu'au geste de quelqu'un — un verrou de David, ou le verrou du corps sûr (la zone, elle,
+# le laisse repartir seul). Mêmes deux lecteurs : le bouton STOP du pied de la télécommande et le gros
+# STOP du panneau Jeu de la page scène (didier_web.paire_jeu.verrouille).
+CAUSES_ACCUSE_STOP = (*CAUSES_VERROU, CORPS_SUR_VERROU)
 
 # Corps sûr (`corps_sur/etat`, didier_corps_sur.moteur.etat) : littéraux GRAVÉS avec
 # didier_corps_sur.garde et .zones (test qui relit les vrais fichiers). VERROU et DEMARRAGE : rien

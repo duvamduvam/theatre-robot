@@ -27,6 +27,16 @@ const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, tot
 const CORPS_MUET_MS = 5000;
 const CORPS_INCONNU = "Tu ne sais pas où en est ton corps.";
 const corps = { brut: null, vuA: 0 };
+// L'accusé du gros STOP (T56, décision de David du 05/12) : la COULEUR du bouton le dit, le message
+// envoyé ne change pas. Rouge au repos ; cliqué, il CLIGNOTE tant qu'aucun corps/etat reçu APRÈS le
+// clic (un brut neuf : son t_ms change à chaque publication) ne dit Didier verrouillé — jugé par le
+// pont, `jeu_verrouille` du state (paire_jeu.verrouille) —, sans limite de temps ; au-delà de
+// CORPS_MUET_MS (le state ne passe que toutes les 2 s), le texte sous la paire dit STOP_NON_RECU.
+// Pas de corps/etat frais au clic : le STOP est parti dans le vide, aucun accusé (il clignote jusqu'au
+// STOP suivant). Accusé : GRIS jusqu'à ce que le pont dise Didier plus verrouillé (retour au rouge) ;
+// sans corps/etat frais, rouge. Un nouveau STOP relance le cycle.
+const STOP_NON_RECU = "STOP non reçu · retente";
+const stopJeu = { etat: null, depuis: 0, brut: null, sansJeu: false, verrouille: null, paireTexte: "" };
 
 function lireJson(brut) {
   try {
@@ -55,6 +65,7 @@ function afficherJeu(msg) {
   }
   afficherCorps(valeurTopic(msg.topics, "corps/etat"));
   afficherPaire(msg.jeu_paire);
+  suivreStopJeu(msg.jeu_verrouille);
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
   if (brutObjets !== null && brutObjets !== jeu.objets) {
     jeu.objets = brutObjets;
@@ -70,6 +81,34 @@ function afficherPaire(paire) {
   document.querySelector(".jeu-stop").classList.toggle("jeu-allume", allume === "stop");
   document.querySelector(".jeu-go").classList.toggle("jeu-allume", allume === "go");
   $("jeu-paire").textContent = paire && typeof paire.texte === "string" ? paire.texte : "";
+  stopJeu.paireTexte = $("jeu-paire").textContent;
+}
+
+function ouvrirStopJeu() {
+  // T56 : le clic sur le gros STOP ouvre (ou relance) le cycle de l'accusé.
+  const frais = corps.brut !== null && Date.now() - corps.vuA <= CORPS_MUET_MS;
+  Object.assign(stopJeu, { etat: "attente", depuis: Date.now(), brut: corps.brut, sansJeu: !frais });
+  peindreStopJeu();
+}
+
+function suivreStopJeu(verrouille) {
+  // T56 : appelé à chaque state, APRÈS afficherCorps (corps.brut est celui de ce state).
+  stopJeu.verrouille = verrouille === true || verrouille === false ? verrouille : null;
+  if (stopJeu.etat === "attente" && !stopJeu.sansJeu && stopJeu.verrouille === true
+      && corps.brut !== stopJeu.brut) {
+    stopJeu.etat = "accuse";
+  } else if (stopJeu.etat === "accuse" && stopJeu.verrouille === false) {
+    stopJeu.etat = null;
+  }
+  peindreStopJeu();
+}
+
+function peindreStopJeu() {
+  const bouton = document.querySelector(".jeu-stop");
+  bouton.classList.toggle("jeu-stop-attente", stopJeu.etat === "attente");
+  bouton.classList.toggle("jeu-stop-accuse", stopJeu.etat === "accuse" && stopJeu.verrouille === true);
+  const nonRecu = stopJeu.etat === "attente" && Date.now() - stopJeu.depuis > CORPS_MUET_MS;
+  $("jeu-paire").textContent = nonRecu ? STOP_NON_RECU : stopJeu.paireTexte;
 }
 
 function afficherCorps(brut) {
@@ -184,6 +223,13 @@ function envoyerJeu(cmd, bouton) {
 document.querySelectorAll(".jeu-bouton").forEach((bouton) => {
   bouton.addEventListener("click", () => envoyerJeu(bouton.dataset.jeu, bouton));
 });
+// T56 : le clic sur le gros STOP ouvre le cycle de l'accusé APRÈS l'envoi (écouteur posé après celui
+// d'envoyerJeu), à la même condition que lui (avoir la main) ; le chemin du STOP n'en dépend pas.
+document.querySelector(".jeu-stop").addEventListener("click", () => {
+  if (state.isWriter) {
+    ouvrirStopJeu();
+  }
+});
 
 // Battement : seulement si on a la main, si la répétition est annoncée et si
 // l'onglet est VISIBLE (un onglet caché ne surveille rien — spec A1 §5).
@@ -210,3 +256,4 @@ setInterval(() => {
 }, 200);
 
 afficherJauges({});
+setInterval(peindreStopJeu, 250);   // T56 : STOP_NON_RECU paraît sans attendre le state suivant
