@@ -1,4 +1,4 @@
-"""Journal du sélecteur — RÉUTILISE robot/diagnostic/journal.py (format boîte
+"""Journal du sélecteur — RÉUTILISE theatre_contrats/journal.py (format boîte
 noire : t_mono_ms, t_wall, source, type, payload), pas de copie.
 
 Ajout propre au jeu (porte T6) : chaque ligne porte un `pourquoi` NON VIDE —
@@ -10,7 +10,7 @@ import os
 import pathlib
 from datetime import datetime
 
-from didier_core.diagnostic.journal import JournalError, JournalWriter, make_event
+from theatre_contrats.journal import JournalError, JournalWriter, make_event
 
 SOURCE = "didier_jeu"
 

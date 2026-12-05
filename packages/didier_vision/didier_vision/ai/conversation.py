@@ -128,7 +128,7 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
        enchaîne le geste suivant — ou, sans geste, clôt la tâche. Parole ou
        texte de David, et tout "stop", la ferment aussi.
        ORIGINE (lot S1, 25/11, docs/spec-S1-ordres-propositions.md §1 ; contrat
-       didier_rehearsal.contracts, CHAT_MOVE_ORIGINES) : `on_move` reçoit TOUJOURS
+       theatre_contrats.chat_move, CHAT_MOVE_ORIGINES) : `on_move` reçoit TOUJOURS
        la forme du contrat — marche {"cmd": "stop"|"go"|"pause", "origine": …},
        geste {…, "origine": …} — et la bouche dit qui porte la demande : mot
        d'arrêt (écoute normale ou garde) -> "stop" ORIGINE_DAVID ; tour humain :
@@ -348,14 +348,14 @@ FORWARD_MAX_M = 5
 # consommateur la borne lui-même à 1000-8000 ms).
 LOOK_HOLD_MS = 4000
 # « Regarde ça » (lot « texte raccord », 18/11) : valeur de la clé "marche" ET de l'ordre publié
-# sur chat_move (contrat didier_rehearsal.contracts.CHAT_MOVE_PAUSE, gravé des deux côtés).
+# sur chat_move (contrat theatre_contrats.chat_move.CHAT_MOVE_PAUSE, gravé des deux côtés).
 PAUSE_CMD = "pause"
 # Champ OPTIONNEL de la pause (28/11, fumée conversation scène D : « une lettre sur le banc »
 # regardait devant) : l'objet nommé par David, que le sélecteur résout dans le tableau pour
-# regarder son azimut (contrat didier_rehearsal.contracts.CHAT_MOVE_PAUSE_OBJET, gravé des deux
+# regarder son azimut (contrat theatre_contrats.chat_move.CHAT_MOVE_PAUSE_OBJET, gravé des deux
 # côtés). Même clé côté LLM, sur la ligne GESTE : {"marche": "pause", "objet": "banc"}.
 PAUSE_OBJET = "objet"
-# ORIGINE d'une demande de mouvement (lot S1, 25/11) : contrat didier_rehearsal.contracts
+# ORIGINE d'une demande de mouvement (lot S1, 25/11) : contrat theatre_contrats.chat_move
 # CHAT_MOVE_ORIGINE_DAVID / CHAT_MOVE_ORIGINE_DIDIER, gravé des deux côtés (test de contrat).
 # « david » = un ordre (mot d'arrêt, demande d'un tour humain), « didier » = une proposition.
 ORIGINE_DAVID = "david"

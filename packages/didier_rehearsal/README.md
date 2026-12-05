@@ -26,7 +26,7 @@ refuse toute référence à ce package dans le code embarqué.
 | `didier_rehearsal/director.py` | ordonnanceur PUR : start/stop/skip/end, exclusion par cible, re-bornage des durées, abort |
 | `didier_rehearsal/fault_relay.py` | relais PUR : pass / drop / delay / freeze / zero, échéance, **chien de garde** (sans battement du régisseur > 1 s → passant) |
 | `didier_rehearsal/process_faults.py` | pause (SIGSTOP/SIGCONT) et kill (SIGTERM) de la **liste blanche** (`contracts.PAUSABLE/KILLABLE`) — jamais la chaîne de sécurité |
-| `didier_rehearsal/director_node.py` | node fin : exécute la timeline, bat à 5 Hz, journalise (JSONL, `robot.diagnostic.journal`) dans `/home/ros2_ws/log/rehearsal/` |
+| `didier_rehearsal/director_node.py` | node fin : exécute la timeline, bat à 5 Hz, journalise (JSONL, `theatre_contrats.journal`) dans `/home/ros2_ws/log/rehearsal/` |
 | `didier_rehearsal/fault_relay_node.py` | node fin générique : un point de relais de `contracts.RELAYS` |
 | `config/scenarios/demo.yaml` | chaque type de panne une fois, instants fixes — le scénario de V-R2 |
 
@@ -105,7 +105,7 @@ Contrat depuis le lot S1 (25/11, `docs/spec-S1-ordres-propositions.md`) :
 d'arrêt et ce que David demande, `didier` pour le `marche: stop` interprété par le
 LLM (et, en `jeu:=true`, les reprises et lubies du sélecteur) ; les anciennes formes
 (`json.dumps("go"|"stop")`, objet sans `origine`) sont lues `david`
-(`contracts.lire_chat_move`). Le régisseur décide (`director.VoiceMove`, pur) et
+(`theatre_contrats.chat_move.lire_chat_move`). Le régisseur décide (`director.VoiceMove`, pur) et
 agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journalisé
 `voice_move` avec son `origine` (`effect` : `close_lubie` | `resume` | `relaunch` |
 `hold` | `ignored` + `reason`).

@@ -1,0 +1,162 @@
+"""La forme des demandes de `rehearsal/chat_move` et de leurs réponses (`rehearsal/chat_move_reply`)
+— lot L5-2b (D4), ex-didier_rehearsal.contracts : le régisseur, le sélecteur de jeu et son relais
+dégradé les lisent ici, sans importer le régisseur. Noms des topics : topics.REHEARSAL_CHAT_MOVE,
+topics.REHEARSAL_CHAT_MOVE_REPLY (et topics.JEU_CHAT_MOVE, même payload, sélecteur -> régisseur).
+Noms des constantes repris à l'identique (préfixe CHAT_MOVE_ compris) : le déménagement ne change
+que la ligne d'import. Python PUR, stdlib seulement.
+"""
+# Mouvement à la voix (lot I1, 22/10) : ordre de marche demandé par Didier,
+# StringTime, payload JSON "go" | "stop". PRODUCTEUR : chat_node (dépôt
+# vision, seulement si CHAT_MOUVEMENT est posé — banc de répétition) ;
+# CONSOMMATEUR : le régisseur SEUL, qui décide et agit par route /
+# route_speed (jamais au-dessus de la vitesse en vigueur, jamais contre un
+# `off` de David). Sur le vrai robot il n'y a pas de régisseur : sans effet.
+# Chaîne gravée des deux côtés (CHAT_MOVE_TOPIC de chat_node).
+# ORIGINE (lot S1, 25/11, docs/spec-S1-ordres-propositions.md §1) : chaque demande dit qui la
+# porte. Marche : {"cmd": "stop"|"go"|"pause", "origine": "david"|"didier"} ; les gestes
+# (aller_voir, tourner, avancer, tour_de) gagnent le même champ. « david » = un ORDRE (mot
+# d'arrêt, console, geste né d'un tour humain) ; « didier » = une PROPOSITION (le « marche:
+# stop » interprété par le LLM ou la continuation d'une tâche, les reprises et lubies du
+# sélecteur). Seul un ordre pose ou lève le verrou du sélecteur. Le régisseur n'ignore JAMAIS un
+# « stop » ; il retient l'origine de l'arrêt vocal en cours : un « go » « didier » ne lève qu'un
+# arrêt « didier », un « go » « david » lève tout ; hors séance, il refuse seulement les GESTES
+# « didier » (règle R1 du 25/11, après la relecture adverse du lot S1).
+# Les anciennes formes (chaîne "stop"/"go"/"pause", objet sans `origine`) restent acceptées
+# et sont lues « david » (sens sûr pour un stop : il verrouille) — cf. lire_chat_move.
+# Topic : topics.REHEARSAL_CHAT_MOVE.
+CHAT_MOVE_ORIGINE_DAVID = "david"
+CHAT_MOVE_ORIGINE_DIDIER = "didier"
+CHAT_MOVE_ORIGINES = (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER)
+# Ordres de marche (valeur de `cmd`, ou ancienne forme chaîne).
+CHAT_MOVE_STOP = "stop"
+CHAT_MOVE_GO = "go"
+# Lot M1 (spec-aller-voir.md §2.2) : même topic, payload JSON OBJET
+# {"cmd": "aller_voir", "objet": "<texte>"} en plus de "go"/"stop". Chaîne
+# gravée des deux côtés.
+CHAT_MOVE_GOTO_CMD = "aller_voir"
+# Lot M2 (spec-aller-voir.md §7.2-§7.3) : gestes GÉNÉRAUX CHIFFRÉS (décision
+# de David du 31/10 : composables plus tard par un planificateur, pas de cas
+# figés). {"cmd": "tourner", "angle_deg": <signé, + = gauche>} (compat
+# {"sens": clé de didier_rehearsal.contracts.TURN_DEG_COMPAT}) ; {"cmd": "avancer", "metres": <m>}.
+# Chaînes gravées des deux côtés.
+CHAT_MOVE_TURN_CMD = "tourner"
+CHAT_MOVE_FORWARD_CMD = "avancer"
+# Lot M3 (spec-aller-voir.md §8.2) : « faire le tour de X » en UN geste
+# (David, 01/11 : pivot + 1 m + relance à chaque réplique, « super
+# laborieux »). {"cmd": "tour_de", "objet": "<texte>", "sens": "gauche"|
+# "droite"} (sens absent = "gauche"). Chaîne gravée des deux côtés.
+CHAT_MOVE_TOUR_CMD = "tour_de"
+# Lot S2c (spec-S2-le-corps-raconte.md §5, 28/11) : « se tourner vers un objet NOMMÉ ».
+# {"cmd": "tourner_vers", "objet": "<texte>", "id": "<id du tableau>"} — la régie calcule
+# l'angle depuis SA pose (x, y, cap) et la position de l'objet, puis exécute le pivot par le
+# chemin EXISTANT de « tourner » (mêmes bornes TURN_MAX_DEG, même corps sûr, même route_goto).
+# Pourquoi : séances des 25 et 26/11 — « regarde l'éléphant à droite » donnait un pivot DEVINÉ
+# de -90° (le LLM invente un angle). Le LLM ne devine plus d'angle pour un objet qu'il nomme.
+# Chaîne gravée des deux côtés.
+CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
+# Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
+# regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
+# lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),
+# puis reprendre la route. Consommateur : le sélecteur de jeu (jeu:=true), qui
+# relaie « stop » sans verrou puis « go » après un silence tiré dans [reprise.min_s, reprise.max_s]
+# (lot S1, 25/11 : une seule reprise) ; le régisseur seul (jeu:=false) et le relais dégradé la
+# prennent pour un « stop » (sens sûr, sans reprise). Chaîne gravée des deux côtés
+# (conversation.PAUSE_CMD de chat_node).
+CHAT_MOVE_PAUSE = "pause"
+# Champ OPTIONNEL de la pause (lot « réglages de parole », 28/11, fumée conversation scène D :
+# « il y a une lettre sur le banc » regardait DEVANT, le banc n'était nommé nulle part) :
+# {"cmd": "pause", "origine": …, "objet": "<nom dit par la bouche>"}. Le sélecteur le résout
+# dans le tableau des objets (theatre_contrats.objets.resoudre, la règle unique) et regarde son
+# azimut ; objet absent, inconnu ou sans azimut : il regarde devant, comme avant. Le régisseur
+# seul et le relais dégradé l'ignorent (la pause y reste un stop). Chaîne gravée des deux côtés
+# (conversation.PAUSE_OBJET de chat_node).
+CHAT_MOVE_PAUSE_OBJET = "objet"
+CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
+
+# RÉPONSE à un geste demandé (15/11, défaut vu en séance : « fais le tour de
+# l'éléphant » refusé sans tour, Didier affirmait l'avoir fait) : StringTime
+# JSON {"demande": <le dict de chat_move tel que reçu>, "effect": …,
+# "reason": <sous-raison | null>, "name": <nom de l'ordre accepté | null>,
+# "source": "director" | "jeu"}, VOLATILE. `name` (régisseur, accepted) = le
+# `name` que route_goto_result renverra : seule l'issue de CET ordre finit la
+# demande (séance du 15/11 21:21 : l'arrivée d'un ancien « aller voir
+# elephant » était prise pour la fin du « tour de elephant »).
+#  - source "director" : UNE réponse par geste arbitré (aller_voir, tour_de,
+#    tourner, avancer ; jamais go/stop), effect = celui du journal
+#    (accepted | unknown | no_position | no_tour | invalid | route_off_by_david |
+#    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
+#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené),
+#    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
+#  - source "jeu" (sélecteur didier_jeu, jeu:=true) : la demande de la bouche
+#    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
+#    ou le régisseur s'est tu (effect "no_reply"). Lot S2a (27/11, spec-S2 §3) : le
+#    sélecteur répond à TOUTE demande d'origine « david » — go, stop, pause et gestes —
+#    « accepted » (relayée ; pour un geste : transmise au régisseur, qui rend ensuite
+#    SON verdict) ou « dropped » + raison ; un refus « arrete » porte "verrou" (genre du
+#    verrou de David : CHAT_MOVE_REPLY_VERROUS). Un stop n'est jamais refusé, et sa
+#    réponse part APRÈS lui ; celle d'un geste accepté part AVANT sa transmission (elle
+#    précède donc toujours le verdict du régisseur). Demande d'origine « didier » : pas
+#    de réponse (sauf « pas_retenu » d'un geste, inchangé).
+# Consommateurs : chat_node (didier_vision.ai.move_task : un refus devient une
+# fin de geste ÉCHOUÉE, dite en personnage) et le sélecteur (fin d'engagement).
+# Le chat apparie par ÉGALITÉ de `demande` avec le geste qu'il a émis (le
+# sélecteur relaie la demande de la bouche telle quelle). Nom gravé des deux
+# côtés (CHAT_MOVE_REPLY_TOPIC de chat_node).
+# Topic : topics.REHEARSAL_CHAT_MOVE_REPLY.
+CHAT_MOVE_REPLY_ACCEPTED = "accepted"
+CHAT_MOVE_REPLY_DROPPED = "dropped"
+CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
+# Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
+# « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, geste_dabord).
+CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
+# Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
+# les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).
+# « pas_ici » / « hors_atteinte » (lot O1, 18/11 ; remplacent « trop_loin » du 15/11) :
+# aller_voir / tour_de de la bouche vers un objet du tableau des objets qui n'est pas
+# `atteignable` — connu mais ni en vue ni à portée (pas_ici), ou en vue mais trop loin ou
+# trop incertain (hors_atteinte) ; la réponse porte alors "distance_m" (m, 0,1) et "cote"
+# (devant | gauche | droite | derriere) pour que Didier dise où il est. Le chat produit les
+# MÊMES codes quand sa propre garde refuse (source "chat").
+# Lot S1 (25/11) : un ORDRE de David n'est plus refusé que pour « arrete » (verrou de David),
+# « sans_superviseur », « pas_ici » / « hors_atteinte » (impossible) — « fatigue », « trop_tot »
+# et « ignore » ne servaient qu'à pondérer une demande de la bouche : retirés. « pas_retenu » ne
+# sert plus qu'à une PROPOSITION de geste (origine « didier »), qu'aucun producteur n'émet en S1.
+# Les refus « qui donnent du jeu » (étude assainissement §8.1, réponse 2) reviendront avec le
+# régisseur LLM (lot S4), seul à pouvoir les dire.
+# Lot S2a (27/11) : « corps_sur » — le corps sûr est VERROUILLÉ (ou pas encore armé, état
+# DEMARRAGE) : un go ou un geste de David n'est ni relayé ni transmis (rien ne bougerait, et un
+# go relayé lèverait l'arrêt de David pour un départ surprise au réarmement). Pas pour une zone
+# ARRET : le corps sûr y filtre chaque consigne, un pivot pour se dégager doit rester possible.
+# « hors_seance » reste un code du RÉGISSEUR (geste « didier ») : le sélecteur ne refuse jamais
+# un ordre de David hors séance (spec-S1 R1, R5 : il part).
+CHAT_MOVE_REPLY_JEU_REASONS = ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
+                               "hors_atteinte", "corps_sur")
+# Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
+CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
+
+
+def lire_chat_move(payload):
+    """Une demande de chat_move DÉCODÉE (JSON ou brut) -> (demande, origine) — la règle de
+    lecture UNIQUE du régisseur, du sélecteur et de son relais dégradé (lot S1, 25/11).
+    - marche (chaîne "stop"/"go"/"pause", ou objet dont `cmd` en est une, casse et espaces
+      normalisés : " STOP" est un stop — sens sûr) -> demande = la chaîne normalisée ; geste
+      (tout autre objet) -> demande = l'objet TEL QUEL (`origine` comprise : la réponse au
+      geste est appariée par égalité) ; autre valeur -> elle-même (invalide) ;
+    - origine : `origine` de l'objet ; absente (ancienne forme) -> "david" ; présente mais hors
+      CHAT_MOVE_ORIGINES -> None. Au consommateur de trancher None : un « stop » est alors lu
+      « david » (un arrêt n'est jamais refusé), toute autre demande refusée."""
+    if isinstance(payload, dict):
+        origine = payload.get("origine", CHAT_MOVE_ORIGINE_DAVID)
+        origine = origine if origine in CHAT_MOVE_ORIGINES else None
+        cmd = _marche_normalisee(payload.get("cmd"))
+        if cmd in CHAT_MOVE_MARCHE:
+            return cmd, origine
+        return payload, origine
+    cmd = _marche_normalisee(payload)
+    return (cmd if cmd in CHAT_MOVE_MARCHE else payload), CHAT_MOVE_ORIGINE_DAVID
+
+
+def _marche_normalisee(valeur):
+    """Chaîne rognée et en minuscules (la marche du contrat n'a que des minuscules) ; tout
+    autre type tel quel."""
+    return valeur.strip().lower() if isinstance(valeur, str) else valeur

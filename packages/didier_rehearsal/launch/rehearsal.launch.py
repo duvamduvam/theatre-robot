@@ -98,7 +98,7 @@ def generate_launch_description():
             # Et la MÊME vitesse initiale : c'est celle qu'il rend à la fin d'un
             # speed / d'une lubie tant qu'aucun fader n'a parlé.
             _director(scenario_file, route_file, UnlessCondition(LaunchConfiguration("jeu")), []),
-            # Littéraux = didier_rehearsal.contracts.CHAT_MOVE_TOPIC et
+            # Littéraux = theatre_contrats.topics.REHEARSAL_CHAT_MOVE et
             # theatre_contrats.topics.JEU_CHAT_MOVE (le launch n'importe pas le
             # package ; égalité gravée par test_rehearsal_contract.py).
             _director(scenario_file, route_file, IfCondition(LaunchConfiguration("jeu")),

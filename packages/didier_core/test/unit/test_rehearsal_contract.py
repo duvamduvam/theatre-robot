@@ -20,6 +20,7 @@ import yaml
 from didier_core.move.follow_control import ABS_MAX_ANG as FOLLOW_MAX_ANG, ABS_MAX_LIN as FOLLOW_MAX_LIN
 from didier_rehearsal import contracts
 from didier_rehearsal.route import load_route
+from theatre_contrats import chat_move, topics
 
 ROOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
 PACKAGES = ROOT.parents[1] / "packages"          # packages/ du mono-dépôt (L1e-1)
@@ -135,14 +136,14 @@ def test_scenarios_livres_valides():
     assert {f.type for f in demo.faults} == {"relay", "pause", "kill", "speed", "instruction"}
 
 
-def test_import_robot_limite_au_journal_pur():
-    """Seule dépendance vers didier_core.* autorisée : didier_core.diagnostic.journal (pur,
-    stdlib). Tout autre import de didier_core.* (robot_config, matériel…) ferait
-    dépendre la sim du robot réel — refusé."""
+def test_aucun_import_du_coeur():
+    """Aucune dépendance vers didier_core.* : un import du cœur (robot_config, matériel…) ferait
+    dépendre la sim du robot réel. Le journal JSONL, seul import permis jusqu'à L5-2b, vit dans
+    theatre_contrats.journal."""
     import re
     for path in sorted((PKG / "didier_rehearsal").glob("*.py")):
-        for m in re.finditer(r"^\s*(?:from|import)\s+(didier_core\.[\w.]*|didier_core|robot\.[\w.]*|robot)\b", path.read_text(encoding="utf-8"), re.M):
-            assert m.group(1) == "didier_core.diagnostic.journal", (path.name, m.group(0))
+        m = re.search(r"^\s*(?:from|import)\s+(didier_core\b|robot\b)", path.read_text(encoding="utf-8"), re.M)
+        assert m is None, (path.name, m and m.group(0))
 
 
 def test_garde_fou_domaine():
@@ -213,16 +214,17 @@ def test_topics_et_ops_partages_avec_chat_node():
     assert contracts.INSTRUCTION_TOPIC == "chat_instruction"
     assert contracts.CHAT_FAULT_TOPIC == "rehearsal/chat_fault"
     assert contracts.CHAT_FAULT_OPS == ("pass", "delay", "garble", "deaf", "mute", "phantom")
-    assert contracts.POI_EVENT_TOPIC == "rehearsal/poi_event"
+    # L5-2b : poi_event et chat_move au contrat seul (theatre_contrats.topics).
+    assert topics.REHEARSAL_POI_EVENT == "rehearsal/poi_event"
     # Lot I1 : même littéral que CHAT_MOVE_TOPIC de chat_node (dépôt vision).
-    assert contracts.CHAT_MOVE_TOPIC == "rehearsal/chat_move"
+    assert topics.REHEARSAL_CHAT_MOVE == "rehearsal/chat_move"
 
 
 def test_s1_origines_et_marche_gravees_des_deux_cotes():
     """Lot S1 (25/11) : origines et ordres de marche, littéraux GRAVÉS ici et relus dans la
     bouche (didier_vision/ai/conversation.py, qui n'importe pas ce package)."""
-    assert contracts.CHAT_MOVE_ORIGINES == ("david", "didier")
-    assert (contracts.CHAT_MOVE_STOP, contracts.CHAT_MOVE_GO, contracts.CHAT_MOVE_PAUSE) == ("stop", "go", "pause")
+    assert chat_move.CHAT_MOVE_ORIGINES == ("david", "didier")
+    assert (chat_move.CHAT_MOVE_STOP, chat_move.CHAT_MOVE_GO, chat_move.CHAT_MOVE_PAUSE) == ("stop", "go", "pause")
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
            / "conversation.py").read_text(encoding="utf-8")
     for ligne in ('ORIGINE_DAVID = "david"', 'ORIGINE_DIDIER = "didier"', 'PAUSE_CMD = "pause"'):
@@ -232,12 +234,12 @@ def test_s1_origines_et_marche_gravees_des_deux_cotes():
 def test_objet_de_la_pause_grave_des_deux_cotes():
     """28/11 (fumée conversation, scène D) : champ optionnel « objet » de la pause, écrit par la
     bouche (conversation.PAUSE_OBJET), lu par le sélecteur (relais.PAUSE_OBJET)."""
-    assert contracts.CHAT_MOVE_PAUSE_OBJET == "objet"
+    assert chat_move.CHAT_MOVE_PAUSE_OBJET == "objet"
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
            / "conversation.py").read_text(encoding="utf-8")
     assert '\nPAUSE_OBJET = "objet"\n' in src
     # La pause qui nomme un objet reste une pause pour la lecture unique (régisseur, relais).
-    assert contracts.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
+    assert chat_move.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
 
 
 def test_itineraire_chantiers():
@@ -317,7 +319,7 @@ def test_launch_jeu_remappe_le_regisseur_seulement_sur_demande():
     assert len(calls) == 2
     par_condition = {c.args[2].func.id: ast.literal_eval(c.args[3]) for c in calls}
     assert par_condition == {"UnlessCondition": [],
-                             "IfCondition": [(contracts.CHAT_MOVE_TOPIC, JEU_CHAT_MOVE)]}
+                             "IfCondition": [(topics.REHEARSAL_CHAT_MOVE, JEU_CHAT_MOVE)]}
 
 
 def test_launch_jeu_demarre_le_selecteur_sous_la_meme_condition():

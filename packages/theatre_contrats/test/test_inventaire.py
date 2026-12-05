@@ -56,6 +56,10 @@ TOPICS_APPAREILS = {"SONO_AUDIO": "sono/audio", "SONO_RELAIS": "sono/relais", "S
                     "TELECOMMANDE_SIM_FIGER": "telecommande/sim/figer"}
 # Lot L4a (29/11) : la séance du régisseur, ici pour que la télécommande n'importe pas didier_rehearsal.
 TOPICS_SEANCE = {"REHEARSAL_CMD": "rehearsal/cmd", "REHEARSAL_STATE": "rehearsal/state"}
+# Lot L5-2b (D4) : la voix et les points d'intérêt du régisseur, sortis de didier_rehearsal.contracts.
+TOPICS_REGISSEUR = {"REHEARSAL_CHAT_MOVE": "rehearsal/chat_move",
+                    "REHEARSAL_CHAT_MOVE_REPLY": "rehearsal/chat_move_reply",
+                    "REHEARSAL_POI_EVENT": "rehearsal/poi_event"}
 # Lot L4a : écrits par la télécommande aux lots L4b (roues) et L4c (ticket).
 TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 # Lot L4d-1a : le signal de vie de la chaîne roues (twist_deadman), lu par la télécommande.
@@ -85,7 +89,8 @@ def test_topics():
     assert _constantes(topics) == {**ORGANES, **TOPICS_HORS_ORGANES, **TOPICS_PERCEPTION, **TOPICS_JEU,
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
-                                         **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_TELECOMMANDE, **TOPICS_ROUES}
+                                         **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_REGISSEUR, **TOPICS_TELECOMMANDE,
+                                         **TOPICS_ROUES}
 
 
 def test_cles():

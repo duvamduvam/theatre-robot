@@ -320,9 +320,11 @@ def test_les_executables_du_coeur_gardent_leur_nom():
 
 
 def test_les_dependants_du_coeur_le_declarent_sous_son_nouveau_nom():
-    for nom in ("didier_bringup", "didier_rehearsal", "didier_jeu"):
+    # L5-2b : le régisseur et le jeu ne dépendent plus du cœur (journal dans theatre_contrats) ;
+    # l'ancien nom `robot` ne doit revenir chez aucun des trois.
+    for nom, depend_du_coeur in (("didier_bringup", True), ("didier_rehearsal", False), ("didier_jeu", False)):
         deps = [d.text for d in ET.parse(PACKAGES / nom / "package.xml").getroot().iter("exec_depend")]
-        assert "didier_core" in deps and "robot" not in deps, (nom, deps)
+        assert ("didier_core" in deps) is depend_du_coeur and "robot" not in deps, (nom, deps)
 
 
 def test_chemins_retires_robot_est_la_liste_gravee_de_l_ancienne_forme():

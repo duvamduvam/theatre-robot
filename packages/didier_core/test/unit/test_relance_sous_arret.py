@@ -522,5 +522,5 @@ def test_corps_indisponible_sans_relance_armee_et_go_apres_renaissance(regisseur
 
 def test_litteral_corps_indisponible_grave():
     """Code partagé avec la bouche (move_task, geste_dabord) et l'état du corps (corps_etat)."""
-    from didier_rehearsal import contracts
-    assert contracts.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE == "corps_indisponible"
+    from theatre_contrats import chat_move
+    assert chat_move.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE == "corps_indisponible"

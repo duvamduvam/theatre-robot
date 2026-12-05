@@ -414,7 +414,7 @@ def test_on_chat_fault_passe_le_until_ms_decode_a_set_fault():
 # ---------------------------------------------------------------------------
 # Mouvement à la voix (lot I1, 2026-10-22, dadou_robot_ros/docs/
 # etude-repetition-simulee.md §13.11). CONTRAT PARTAGÉ : "rehearsal/chat_move"
-# est aussi gravé côté robot (CHAT_MOVE_TOPIC de didier_rehearsal/contracts.py,
+# est aussi gravé côté robot (theatre_contrats.topics.REHEARSAL_CHAT_MOVE,
 # test_rehearsal_contract.py). Et la vision ne commande JAMAIS le mouvement
 # directement : aucun publisher route / route_speed / cmd_vel dans ce node.
 # ---------------------------------------------------------------------------
@@ -672,12 +672,10 @@ def test_tache_et_abonnement_conditionnes_au_mouvement():
 
 
 def test_topic_reponse_au_geste_contrat_partage():
-    # Contrat didier_rehearsal/contracts.py CHAT_MOVE_REPLY_TOPIC (gravé des deux côtés).
+    # Contrat theatre_contrats.topics.REHEARSAL_CHAT_MOVE_REPLY (L5-2b ; gravé des deux côtés).
+    from theatre_contrats import topics
     consts = _module_string_constants(_chat_node_tree())
-    assert consts.get("CHAT_MOVE_REPLY_TOPIC") == "rehearsal/chat_move_reply"
-    contrat = (Path(__file__).resolve().parents[3] / "didier_rehearsal" / "didier_rehearsal"
-               / "contracts.py").read_text(encoding="utf-8")
-    assert 'CHAT_MOVE_REPLY_TOPIC = "rehearsal/chat_move_reply"' in contrat
+    assert consts.get("CHAT_MOVE_REPLY_TOPIC") == topics.REHEARSAL_CHAT_MOVE_REPLY == "rehearsal/chat_move_reply"
 
 
 def test_reponse_au_geste_illisible_ignoree_sinon_move_task():

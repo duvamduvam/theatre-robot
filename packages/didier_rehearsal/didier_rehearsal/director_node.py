@@ -21,7 +21,7 @@ sur rehearsal/cmd (autostart false par défaut), puis exécute la timeline :
                  sur-le-champ, SANS rendre de vitesse (David vient de la fixer) ;
   chat        -> panne de conversation sur rehearsal/chat_fault, « pass » à la
                  fin (sauf phantom, ponctuel : rien à lever) ;
-et JOURNALISE tout (didier_core.diagnostic.journal, JSONL) : la frise du débrief.
+et JOURNALISE tout (theatre_contrats.journal, JSONL) : la frise du débrief.
 MOUVEMENT À LA VOIX (lot I1, étude §13.11) : les ordres de marche que
 Didier demande (rehearsal/chat_move, "go"/"stop", publiés par chat_node)
 sont décidés par director.VoiceMove et journalisés `voice_move` :
@@ -43,7 +43,7 @@ sont décidés par director.VoiceMove et journalisés `voice_move` :
                  arret_de_david, origine_inconnue, route_off_par_david,
                  cause_inconnue, etat_inconnu, deja_en_marche).
 ORIGINE (lot S1, 25/11, spec-S1 §1 et §3, règle R1) : chaque demande est lue par
-contracts.lire_chat_move (anciennes formes = « david ») et `voice_move` journalise
+chat_move.lire_chat_move (anciennes formes = « david ») et `voice_move` journalise
 son `origine` ; VoiceMove retient celle de l'arrêt vocal en cours. Un « stop »
 n'est JAMAIS ignoré, séance ou non ; un « go » de Didier ne lève qu'un arrêt de
 Didier. Hors séance, seuls les GESTES d'origine « didier » sont refusés (réponse
@@ -91,7 +91,7 @@ invalid | route_off_by_david | no_pose | too_far), accepté EXACTEMENT comme
 « aller voir » (la lubie de l'objet tourné est sautée pendant le tour).
 RÉPONSE AU GESTE (15/11) : chaque aller_voir / tourner / avancer / tour_de
 arbitré publie sur rehearsal/chat_move_reply {demande, effect, reason,
-source "director"} (contracts.CHAT_MOVE_REPLY_TOPIC) — sans elle, un refus
+source "director"} (topics.REHEARSAL_CHAT_MOVE_REPLY) — sans elle, un refus
 restait muet pour le chat et Didier affirmait le geste. Le vocabulaire
 d'objets porte `tour` (True si l'objet a un tour).
 Les éléments `t: poi` partent sur l'« enter » du POI (rehearsal/poi_event) ;
@@ -145,14 +145,14 @@ from theatre_interfaces.msg import StringTime
 # même try) : chaque except est gardé tel quel, le comportement ne bouge pas.
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
+from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
+                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD,
+                                        CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
+from theatre_contrats.journal import JournalWriter, make_event
 
-from didier_core.diagnostic.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
-from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, lire_chat_move,
-                                       CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE,
-                                       CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD,
-                                       HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
-                                       OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC,
+from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
+                                       OBJECTS_TOPIC, ODOM_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
@@ -306,7 +306,7 @@ class DirectorNode(Node):
         # Réponse à CHAQUE geste arbitré (accepté ou refusé, 15/11) : le chat
         # dit le refus en personnage au lieu d'affirmer un geste qui n'a pas eu
         # lieu ; le sélecteur de jeu clôt son engagement. VOLATILE.
-        self.pub_reply = self.create_publisher(StringTime, CHAT_MOVE_REPLY_TOPIC, 10)
+        self.pub_reply = self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)
         # Vocabulaire d'objets pour chat_node : LATCHÉ (chat_node relancé après
         # nous le reçoit quand même).
         self.pub_objects = self.create_publisher(
@@ -320,7 +320,7 @@ class DirectorNode(Node):
         self.pub_journal = self.create_publisher(StringTime, JOURNAL_TOPIC, 10)
         self._last_state = None   # dernier payload publié : pas de republication identique
         self.create_subscription(StringTime, topics.REHEARSAL_CMD, self._on_cmd, 10)
-        self.create_subscription(StringTime, POI_EVENT_TOPIC, self._on_poi_event, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._on_poi_event, 10)
         # On ÉCOUTE le topic route (y compris nos propres ordres) : c'est ce qui
         # permet de ne jamais relancer la route contre un `off` de David.
         self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
@@ -337,7 +337,7 @@ class DirectorNode(Node):
                                  qos.latched())
         # Ordres de marche demandés par Didier (chat_node). VOLATILE : un
         # ordre ancien rejoué au démarrage ferait repartir Didier.
-        self.create_subscription(StringTime, CHAT_MOVE_TOPIC, self._on_chat_move, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._on_chat_move, 10)
         # Pose vérité terrain (SIM-ONLY) : seulement pour la borne de distance d'« aller voir ».
         self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
         # Tableau des objets (lot O1, 18/11) : un geste vers un objet le désigne par son `id`,
@@ -613,12 +613,12 @@ class DirectorNode(Node):
     def _on_chat_move(self, msg: StringTime):
         """Ordre de marche demandé (lot I1 ; jeu:=true, remappé sur jeu/chat_move :
         le sélecteur). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
-        contracts.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
+        chat_move.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
         brut tolérés (salve de test à la main). Tout est journalisé `voice_move`,
         ignorés compris. Un geste est d'abord jugé sur son origine (_geste_refuse)."""
         try:
             raw = msg.msg.strip()
-            cmd, origine = lire_chat_move(stringtime.decode_or_raw(raw, CHAT_MOVE_TOPIC))
+            cmd, origine = lire_chat_move(stringtime.decode_or_raw(raw, topics.REHEARSAL_CHAT_MOVE))
             gestes = {CHAT_MOVE_GOTO_CMD: self._aller_voir, CHAT_MOVE_TURN_CMD: self._geste,
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
@@ -747,7 +747,7 @@ class DirectorNode(Node):
                                              self.reenable.off_by_cmd)
 
     def _reply(self, intent: dict, effect: str, reason=None, name=None):
-        """Réponse au geste (contracts.CHAT_MOVE_REPLY_TOPIC), APRÈS le journal :
+        """Réponse au geste (topics.REHEARSAL_CHAT_MOVE_REPLY), APRÈS le journal :
         une publication en échec ne doit ni taire le journal ni empêcher la
         manœuvre acceptée (le chat borne lui-même une réponse manquante)."""
         try:

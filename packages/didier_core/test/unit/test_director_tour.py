@@ -193,7 +193,8 @@ def test_node_lubie_de_l_objet_tourne_sautee(regisseur, monkeypatch, tmp_path):
 def test_litteraux_partages_avec_chat_node():
     """Chaînes et bornes gravées des DEUX côtés (chat_node, dépôt vision)."""
     from didier_rehearsal import contracts
-    assert contracts.CHAT_MOVE_TOUR_CMD == "tour_de"
+    from theatre_contrats import chat_move
+    assert chat_move.CHAT_MOVE_TOUR_CMD == "tour_de"
     assert contracts.TOUR_SENS == {"gauche": 1, "droite": -1} and contracts.TOUR_SENS_DEFAUT == "gauche"
     assert (contracts.TOUR_CLEARANCE_M, contracts.TOUR_MIN_RADIUS_M, contracts.TOUR_MAX_RADIUS_M) == (1.0, 1.5, 6.0)
     assert (contracts.TOUR_CRUISE_MS, contracts.TOUR_MIN_MS, contracts.TOUR_MAX_DEV_M) == (0.35, 0.1, 1.0)

@@ -1,7 +1,7 @@
 """Le chemin d'ARRÊT VOCAL, réduit à l'essentiel — logique pure.
 
 Ordres et propositions (lot S1, 25/11, docs/spec-S1-ordres-propositions.md) : chaque demande
-de marche porte son ORIGINE (didier_rehearsal.contracts.lire_chat_move). Le verrou n'a plus
+de marche porte son ORIGINE (theatre_contrats.chat_move.lire_chat_move). Le verrou n'a plus
 qu'une source, David : posé par un « stop » d'origine « david » (mot d'arrêt, console), levé
 par un « go » d'origine « david » — à deux genres (R3 : la console n'est levée que par la
 console, la voix aussi par la bouche). Un « stop » d'origine « didier » arrête toujours (un arrêt
@@ -19,10 +19,10 @@ règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
-from didier_rehearsal.contracts import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                       CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_OBJET, CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED,
-                                       CHAT_MOVE_REPLY_JEU_REASONS, CHAT_MOVE_REPLY_NO_REPLY,
-                                       CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
+from theatre_contrats.chat_move import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
+                                        CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_OBJET, CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED,
+                                        CHAT_MOVE_REPLY_JEU_REASONS, CHAT_MOVE_REPLY_NO_REPLY,
+                                        CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
 
 STOP, GO = CHAT_MOVE_STOP, CHAT_MOVE_GO
 # « Regarde ça » de la bouche (lot « texte raccord », 18/11) : arrêt bref puis reprise par le
@@ -47,7 +47,7 @@ def marche(cmd: str, origine: str) -> dict:
 
 
 def lire(valeur):
-    """(demande, origine) d'un message de la bouche (contracts.lire_chat_move), origine
+    """(demande, origine) d'un message de la bouche (chat_move.lire_chat_move), origine
     inconnue tranchée ICI, une fois pour le sélecteur et le relais : un « stop » est lu
     « david » (il verrouille : un arrêt n'est jamais refusé), toute autre demande garde None
     (refusée par l'appelant)."""
@@ -58,8 +58,8 @@ def lire(valeur):
 
 
 def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou=None) -> dict:
-    """Payload de rehearsal/chat_move_reply émis par le JEU (contracts.
-    CHAT_MOVE_REPLY_TOPIC) : la demande de la bouche telle quelle (le chat
+    """Payload de rehearsal/chat_move_reply émis par le JEU (topics.
+    REHEARSAL_CHAT_MOVE_REPLY) : la demande de la bouche telle quelle (le chat
     apparie par égalité), « dropped » + code connu, « no_reply », ou — lot S2a (27/11) :
     le sélecteur répond à TOUTE demande de David — « accepted » (sans code).
     `distance_m`, `cote` (codes « pas_ici » / « hors_atteinte », lu dans le tableau des

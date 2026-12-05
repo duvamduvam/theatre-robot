@@ -20,9 +20,9 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   --ros-args -r __ns:=/didier`.
 - **Dépend de** `theatre_interfaces` (StringTime), `theatre_contrats` (contrat, codec),
   `dadou_utils_ros` (lib partagée) — tous trois dans le même `src/`.
-- **Dépendants** : `didier_bringup` (le launch importe `robot_static`/`robot_config`),
-  `didier_rehearsal` et `didier_jeu` (journal JSONL `didier_core.diagnostic.journal`, module
-  pur — seul import autorisé, gravé par leurs tests).
+- **Dépendants** : `didier_bringup` (le launch importe `robot_static`/`robot_config`).
+  `didier_rehearsal` et `didier_jeu` n'importent plus rien du cœur depuis L5-2b : le journal
+  JSONL est `theatre_contrats.journal` (gravé par leurs tests).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue

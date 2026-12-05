@@ -48,12 +48,12 @@ didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "did
 didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
                  "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
                  "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
+# L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).
 didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
-                    "didier_core",        # DETTE : journal de diagnostic (à mettre dans une lib commune)
                     "didier_corps_sur"]   # DETTE : à passer par un contrat
 didier_jeu = ["theatre_contrats", "theatre_interfaces",
-              "didier_rehearsal",         # DETTE : contrats chat_move/POI vivent dans didier_rehearsal.contracts
-              "didier_core"]              # DETTE : journal de diagnostic
+              "didier_rehearsal"]         # DETTE : route_state, route_state_cause, route_goto_result et
+                                          # check_domain (D12) ; chat_move/POI au contrat depuis L5-2b
 
 # ------------------------------------------------------------------ dépendances de lancement
 # Un launch (ou le code) qui démarre le nœud d'un voisin (`package="…"`) ou lit son share
@@ -83,7 +83,8 @@ didier_core = ["didier_bringup", "didier_corps_sur", "didier_description", "didi
                "didier_rehearsal", "didier_sim", "didier_vision", "didier_web", "sono_core",
                "telecommande_core"]       # le cœur porte les tests transverses du dépôt (L5)
 didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_web"]   # test_contrat_node.py
-didier_jeu = ["didier_vision"]
+didier_jeu = ["didier_vision",
+              "didier_core"]   # DETTE D4 : test_contrat_node relit LOOK_TOPIC de gaze_follower_node (L5-2b la montre)
 didier_perception = ["didier_rehearsal"]
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
@@ -107,8 +108,9 @@ theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L
 # 264 en L5-1 : le nom du battement se lit sur le module importé, plus dans sa source.
 # 263 en L4d-1c c-3 : le test du namespace de l'ancienne télécommande part avec elle.
 # 260 en L5-2a : battement, designate et table des causes du verrou lus au contrat (D4, D37).
+# 259 en L5-2b : le test de la vision lit le nom de chat_move_reply au contrat, plus dans contracts.py.
 [comparaisons_de_texte]
-plafond = 260
+plafond = 259
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.

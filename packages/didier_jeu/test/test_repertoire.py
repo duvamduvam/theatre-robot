@@ -99,11 +99,11 @@ def test_vocabulaire_de_deplacements_grave():
 
 
 def test_commandes_regisseur_egales_au_contrat():
-    from didier_rehearsal import contracts
+    from theatre_contrats import chat_move
     from didier_jeu.repertoire import COMMANDES_REGISSEUR
-    assert set(COMMANDES_REGISSEUR) == {contracts.CHAT_MOVE_GOTO_CMD, contracts.CHAT_MOVE_TOUR_CMD,
-                                        contracts.CHAT_MOVE_TURN_CMD, contracts.CHAT_MOVE_FORWARD_CMD,
-                                        contracts.CHAT_MOVE_TURN_TO_CMD}
+    assert set(COMMANDES_REGISSEUR) == {chat_move.CHAT_MOVE_GOTO_CMD, chat_move.CHAT_MOVE_TOUR_CMD,
+                                        chat_move.CHAT_MOVE_TURN_CMD, chat_move.CHAT_MOVE_FORWARD_CMD,
+                                        chat_move.CHAT_MOVE_TURN_TO_CMD}
 
 
 def test_reculer_refuse_comme_le_regisseur():

@@ -278,8 +278,8 @@ ASOUND_CONF = "/etc/asound.conf"
 
 # Ordre de marche demandé par Didier (lot I1, cf. docstring de module) :
 # StringTime, payload json.dumps("go"|"stop"). Le nom `rehearsal/…` EST le
-# contrat du régisseur (CHAT_MOVE_TOPIC de didier_rehearsal/contracts.py,
-# dadou_robot_ros, gravé des deux côtés). Sans régisseur (vrai robot) : sans
+# contrat du régisseur (theatre_contrats.topics.REHEARSAL_CHAT_MOVE depuis
+# L5-2b, gravé des deux côtés). Sans régisseur (vrai robot) : sans
 # effet, personne n'écoute.
 CHAT_MOVE_TOPIC = "rehearsal/chat_move"
 
@@ -324,7 +324,7 @@ ROUTE_GOTO_RESULT_TOPIC = "route_goto_result"
 # Réponse à un geste demandé (15/11) : StringTime JSON {"demande", "effect",
 # "reason", "source"} publié par le régisseur (chaque geste arbitré) et par le
 # sélecteur de jeu (demande non transmise / régisseur muet) — contrat
-# didier_rehearsal/contracts.py CHAT_MOVE_REPLY_TOPIC. Écouté SEULEMENT si le
+# theatre_contrats.topics.REHEARSAL_CHAT_MOVE_REPLY. Écouté SEULEMENT si le
 # mouvement à la voix est branché : un refus devient une fin de geste ÉCHOUÉE
 # (didier_vision.ai.move_task.MoveTask.on_reply). VOLATILE (une vieille
 # réponse rejouée ferait dire un échec hors de propos).
