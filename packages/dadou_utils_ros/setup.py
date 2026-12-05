@@ -15,7 +15,7 @@ setup(
     zip_safe=True,
     maintainer='dadou',
     maintainer_email='achats@duvam.net',
-    description='Lib partagée du parc Didier (communication, fichiers, journalisation)',
+    description='Lib partagée du parc Didier (fichiers, audio, journalisation)',
     license='MIT',
     tests_require=['pytest'],
 )

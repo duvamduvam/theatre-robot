@@ -1,8 +1,8 @@
 # dadou_utils_ros — la lib partagée du parc Didier
 
-Communication (série, WebSocket, LoRa), fichiers JSON, journalisation et
+Fichiers JSON, objet sonore, journalisation et
 utilitaires importés par le robot, la vision et la télécommande (120 fichiers l'importent).
-Python pur, importable sur le PC sans ROS. **Elle disparaît au lot L5** (59 % de code mort) :
+Python pur, importable sur le PC sans ROS. **Elle disparaît au lot L5** (L5-5d en a retiré lcd/, com/ et quatre modules sans importeur ; le reste est importé) :
 d'ici là elle garde son nom et reste stable — ne pas y ajouter de code neuf, utiliser
 `theatre_contrats` pour le contrat.
 
