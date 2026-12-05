@@ -736,7 +736,7 @@ class Selecteur:
         le seul `look` venait de la bouche, 3,1 s plus tard, au gré du LLM) : `look` publié ici,
         dans le même tick que le stop (_regard_de_pause). Un `look` de la bouche peut suivre :
         gaze_follower prend le dernier.
-        `objet` (champ optionnel de la pause, contracts.CHAT_MOVE_PAUSE_OBJET) : le regard va vers
+        `objet` (champ optionnel de la pause, chat_move.CHAT_MOVE_PAUSE_OBJET) : le regard va vers
         lui s'il est situé dans le tableau, devant sinon (_regard_de_pause)."""
         self._regard_de_pause(objet, now)
         if self.verrou_david or self.reprise is not None:

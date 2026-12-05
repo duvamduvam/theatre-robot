@@ -26,13 +26,16 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david`. Le régisseur y est remappé par `rehearsal.launch.py jeu:=true` |
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
-| `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `robot.diagnostic.journal`) par message |
+| `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
 | `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
-| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `didier_rehearsal.contracts.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
+| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
 
-Les noms `jeu/*` sont définis dans `theatre_contrats.topics`. Ceux du régisseur
-viennent de `didier_rehearsal.contracts`, qui est importé et non recopié.
+Les noms `jeu/*`, `rehearsal/chat_move`, `rehearsal/chat_move_reply` et `rehearsal/poi_event` sont
+définis dans `theatre_contrats.topics`, la forme de `chat_move` dans `theatre_contrats.chat_move` et
+le journal JSONL dans `theatre_contrats.journal` (L5-2b). Restent importés de
+`didier_rehearsal.contracts` : `route_state`, `route_state_cause`, `route_goto_result` et le
+garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
 
 ## Bugs joués (lot I0, 22/11)
 

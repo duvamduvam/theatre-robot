@@ -35,7 +35,7 @@ David, pas de pose), même acceptation (VoiceMove.accept_goto, GotoPolicy).
 « Faire le tour » (lot M3, spec §8.3) : decide_tour — objet résolu comme
 « aller voir », refus « no_tour » s'il n'a pas de tour (fichier généré),
 mêmes refus ensuite, distance jugée au CENTRE du tour ; même acceptation.
-Réponse au geste (15/11, contracts.CHAT_MOVE_REPLY_TOPIC) : move_reply
+Réponse au geste (15/11, topics.REHEARSAL_CHAT_MOVE_REPLY) : move_reply
 construit le payload que le node publie pour CHAQUE geste arbitré — le chat
 sait enfin qu'un refus a eu lieu (sinon Didier affirmait le geste).
 """
@@ -47,9 +47,9 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
+from theatre_contrats.chat_move import CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE
 
-from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                       CHAT_MOVE_PAUSE, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
+from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
                                        FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIER_RAYON_M, GOTO_EMPRISE_INCONNUE_M,
                                        GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_STANDOFF_M, INSTRUCTION_TOPIC,
                                        ROUTE_CMD_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSES, ROUTE_STATES, TOUR_SENS, TOUR_SENS_DEFAUT,
@@ -658,7 +658,7 @@ class VoiceMove:
                origine: str | None = CHAT_MOVE_ORIGINE_DAVID) -> VoiceDecision:
         """Décide l'effet d'un ordre et met l'état à jour (arrêt vocal posé
         ou levé, salve de relance armée). `lubie_active` : une lubie tient la
-        cible `speed`. `origine` : celle de contracts.lire_chat_move (None =
+        cible `speed`. `origine` : celle de chat_move.lire_chat_move (None =
         inconnue). Le node exécute : close_lubie -> close_active +
         fermeture « voix » (+ `speed` publiée seule si non None) ; hold /
         resume -> route_speed `speed` ; relance -> relaunch_due()."""
@@ -836,7 +836,7 @@ def objects_payload(pois, tours=()) -> str:
 
 
 def move_reply(demande, effect: str, reason: str | None = None, name: str | None = None) -> str:
-    """Payload de rehearsal/chat_move_reply (contracts.CHAT_MOVE_REPLY_TOPIC)
+    """Payload de rehearsal/chat_move_reply (topics.REHEARSAL_CHAT_MOVE_REPLY)
     pour un geste arbitré ICI : la demande TELLE QUE REÇUE (le chat apparie par
     égalité avec ce qu'il a émis), l'effet du journal, la sous-raison, et
     `name` = nom de l'ORDRE parti sur route_goto quand il est accepté (celui que

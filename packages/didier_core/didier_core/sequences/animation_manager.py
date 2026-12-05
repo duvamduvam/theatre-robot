@@ -13,16 +13,17 @@ from didier_core.actions.abstract_json_actions import AbstractJsonActions, signa
 from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart
 from theatre_contrats import donnees
+from theatre_contrats.domaine import est_sim
 
 # Barrière de jeu (lot L1d-2, décision 7 ter) : raison publiée sur roues_refusees.
 RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
-DOMAINE_SIM = "43"
 
 
 def exiger_validation_roues(parametre, environ):
     """Barrière roues effective : levée SEULEMENT si le paramètre la lève ET que le domaine
-    est la simulation (43). Sur le robot (42) ou un domaine inconnu, elle tient toujours."""
-    return not (parametre is False and environ.get("ROS_DOMAIN_ID", "").strip() == DOMAINE_SIM)
+    est la simulation (43, lu par theatre_contrats.domaine, D12). Sur le robot (42) ou un domaine
+    illisible, elle tient toujours."""
+    return not (parametre is False and est_sim(environ.get("ROS_DOMAIN_ID")))
 
 
 class AnimationManager(AbstractJsonActions):

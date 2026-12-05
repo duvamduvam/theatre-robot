@@ -53,9 +53,9 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import qos, stringtime
+from theatre_contrats import qos, stringtime, topics
 
-from didier_rehearsal.contracts import (CMD_VEL_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC,
+from didier_rehearsal.contracts import (CMD_VEL_TOPIC, ODOM_TOPIC,
                                        ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_RESULT_TOPIC,
                                        ROUTE_GOTO_TOPIC,
                                        ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
@@ -135,7 +135,7 @@ class RouteDriverNode(Node):
         self._last_pose = None      # (x, y, yaw, ms) : amorce la manœuvre sans attendre /odom
 
         self.cmd_pub = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
-        self.poi_pub = self.create_publisher(StringTime, POI_EVENT_TOPIC, 10)
+        self.poi_pub = self.create_publisher(StringTime, topics.REHEARSAL_POI_EVENT, 10)
         self.state_pub = self.create_publisher(StringTime, ROUTE_STATE_TOPIC, LATCHED)
         self.cause_pub = self.create_publisher(StringTime, ROUTE_STATE_CAUSE_TOPIC, LATCHED)
         self.goto_result_pub = self.create_publisher(StringTime, ROUTE_GOTO_RESULT_TOPIC, 10)

@@ -31,7 +31,7 @@ from theatre_contrats.organs import WHEELS
 # I1, sous les garanties de theatre_contrats.bugs_joues).
 DOSSIER_EXCLU = "bugs"
 DOSSIERS_EXCLUS = (DOSSIER_EXCLU, contrat_bugs.DOSSIER)
-# Commandes que le régisseur accepte sur chat_move (didier_rehearsal.contracts :
+# Commandes que le régisseur accepte sur chat_move (theatre_contrats.chat_move :
 # CHAT_MOVE_GOTO_CMD, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD,
 # CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_TURN_TO_CMD) ; égalité gravée par test_repertoire.py.
 COMMANDES_REGISSEUR = ("aller_voir", "tour_de", "tourner", "avancer", "tourner_vers")

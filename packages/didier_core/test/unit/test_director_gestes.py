@@ -178,7 +178,8 @@ def test_node_go_apres_pivot_rejoint(regisseur, monkeypatch, tmp_path):
 def test_litteraux_partages_avec_chat_node():
     """Chaînes et bornes gravées des DEUX côtés (chat_node, dépôt vision)."""
     from didier_rehearsal import contracts
-    assert (contracts.CHAT_MOVE_TURN_CMD, contracts.CHAT_MOVE_FORWARD_CMD) == ("tourner", "avancer")
+    from theatre_contrats import chat_move
+    assert (chat_move.CHAT_MOVE_TURN_CMD, chat_move.CHAT_MOVE_FORWARD_CMD) == ("tourner", "avancer")
     assert contracts.TURN_DEG_COMPAT == {"gauche": 90.0, "droite": -90.0, "demi_tour": 180.0}
     assert (contracts.TURN_MAX_DEG, contracts.TURN_TIMEOUT_S) == (180.0, 15.0)
     assert contracts.FORWARD_MIN_M == 0.1

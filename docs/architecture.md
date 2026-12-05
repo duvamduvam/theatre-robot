@@ -20,7 +20,7 @@ physical subsystems.
 | Package | Role | Depends on |
 |---|---|---|
 | `theatre_interfaces` | messages (`StringTime`, …) — **`packages/theatre_interfaces` of the theatre-robot mono-repo: single copy for robot/vision/remote since lot L1a (2026-11-02), renamed from `robot_interfaces` in lot L1e-3b (2026-11-07), message names unchanged** | nothing — the shared contract |
-| `theatre_contrats` | **`packages/theatre_contrats` (lot L1a)**: topic names (relative), payload keys, organ names, the StringTime codec, QoS profiles — pure Python | nothing (stdlib) |
+| `theatre_contrats` | **`packages/theatre_contrats` (lot L1a)**: topic names (relative), payload keys, organ names, the StringTime codec, QoS profiles, the `chat_move` request form and the black-box JSONL journal format (`chat_move.py`, `journal.py`, L5-2b) — pure Python | nothing (stdlib) |
 | `didier_drive` | cmd_vel chain (bridge, twist_mux config, deadman, kinematics) | `theatre_interfaces`, and `theatre_contrats` for the `roues/battement` name (L5-2a) |
 | `didier_sim` | Gazebo Harmonic simulation (servos + LED logic re-implemented) | `theatre_interfaces`, `theatre_contrats` (its extension-less Python scripts) |
 | `didier_description` | URDF (xacro) | — |
@@ -49,6 +49,7 @@ graph LR
   dadou_utils_ros --> theatre_contrats
   didier_bringup --> dadou_utils_ros
   didier_bringup --> didier_core
+  didier_bringup --> theatre_contrats
   didier_core --> dadou_utils_ros
   didier_core --> didier_drive
   didier_core --> theatre_contrats
@@ -57,13 +58,11 @@ graph LR
   didier_corps_sur --> theatre_interfaces
   didier_drive --> theatre_contrats
   didier_drive --> theatre_interfaces
-  didier_jeu --> didier_core
   didier_jeu --> didier_rehearsal
   didier_jeu --> theatre_contrats
   didier_jeu --> theatre_interfaces
   didier_perception --> theatre_contrats
   didier_perception --> theatre_interfaces
-  didier_rehearsal --> didier_core
   didier_rehearsal --> didier_corps_sur
   didier_rehearsal --> theatre_contrats
   didier_rehearsal --> theatre_interfaces
@@ -100,7 +99,7 @@ Dépendances de test (en plus de celles du paquet) :
 
 - `didier_core` → `didier_bringup`, `didier_corps_sur`, `didier_description`, `didier_jeu`, `didier_rehearsal`, `didier_sim`, `didier_vision`, `didier_web`, `sono_core`, `telecommande_core`
 - `didier_corps_sur` → `didier_core`, `didier_drive`, `didier_rehearsal`, `didier_web`
-- `didier_jeu` → `didier_vision`
+- `didier_jeu` → `didier_core`, `didier_vision`
 - `didier_perception` → `didier_rehearsal`
 - `telecommande_core` → `didier_core`, `didier_corps_sur`, `didier_drive`, `didier_vision`, `didier_web`
 - `theatre_contrats` → `didier_corps_sur`
@@ -111,6 +110,12 @@ Code de `machines/` :
 - `machines/sim` → `theatre_contrats`, `theatre_interfaces`
 - `machines/telecommande` → `telecommande_core`
 <!-- vue-archi:fin -->
+
+Arêtes voulues hors contrat (décision de David, ticket D4) : `didier_rehearsal` → `didier_corps_sur`
+est gardée — le régisseur lit deux nombres fixes (`caisse.x_avant`, `zones.marge_arret_m`) dans le
+fichier de réglages du corps sûr pour garer « aller voir » hors de la bande d'arrêt, et cette valeur
+doit venir du fichier même du corps sûr. Le domaine ROS (43 = sim, 42 = robot) se lit partout par
+`theatre_contrats.domaine` (D12) : une garde « simulation seulement » n'a pas d'autre source.
 
 ## Layering inside `didier_core/` (strictly downward, no cycles)
 

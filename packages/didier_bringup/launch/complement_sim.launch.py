@@ -22,15 +22,15 @@ from launch.conditions import IfCondition
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.parameter_descriptions import ParameterValue
-
-DOMAINE_SIM = "43"
+from theatre_contrats.domaine import est_sim
 
 
 def generate_launch_description():
     # Garde 43 AVANT toute action : ce fichier part sur le Pi (didier_bringup), il ne doit
     # jamais y démarrer quoi que ce soit, même lancé à la main par erreur.
-    domaine = os.environ.get("ROS_DOMAIN_ID", "").strip()
-    if domaine != DOMAINE_SIM:
+    # Domaine lu par le contrat (theatre_contrats.domaine, D12).
+    domaine = os.environ.get("ROS_DOMAIN_ID")
+    if not est_sim(domaine):
         raise RuntimeError("complement_sim.launch.py : ROS_DOMAIN_ID=%r, refusé (simulation = 43 seulement)"
                            % domaine)
 

@@ -18,8 +18,8 @@ import pytest
 
 from conftest import fabriquer
 
-from didier_rehearsal.contracts import lire_chat_move
 from didier_rehearsal.director import VoiceMove
+from theatre_contrats.chat_move import lire_chat_move
 from test_reponse_bouche import AV_ELEPHANT, bouche, jouer_regisseur, regisseur_2121, reponses
 from test_selecteur import SEANCE, boite, decisions, journal, jouer, marche, moves, _poi
 

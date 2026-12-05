@@ -10,6 +10,10 @@ sont comparables.
 Champs obligatoires : t_mono_ms (int), t_wall (str ISO), source (str), type
 (str), payload (dict, peut être vide). Tout manquement = JournalError, jamais
 une ligne « à peu près ».
+
+OÙ : dans le contrat commun depuis L5-2b (ex-didier_core.diagnostic.journal) — deux
+écrivains (le régisseur, le sélecteur de jeu) doivent écrire ce format PAREIL, et ni l'un ni
+l'autre ne doit dépendre du cœur du robot pour ça.
 """
 from __future__ import annotations
 

@@ -82,7 +82,7 @@ verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0
 echo "=== T3 reboot sous un STOP de David (t≈70 s) $(date +%T) ==="
 # voice <effet> : le régisseur a journalisé un voice_move de cet effet (hold, resume).
 voice() { grep '"type": "voice_move"' "$(J)" 2>/dev/null | grep -q "\"effect\": \"$1\""; }
-# Forme brute « stop » / « go » = origine david (contracts.lire_chat_move). Un message `-1` peut
+# Forme brute « stop » / « go » = origine david (theatre_contrats.chat_move.lire_chat_move). Un message `-1` peut
 # se perdre à la découverte : renvoyé jusqu'à ce que le journal l'ait vu (stop idempotent ;
 # go espacé de plus que l'anti-rebond de 2 s).
 for i in 1 2 3; do P rehearsal/chat_move stop; sleep 1; voice hold && break; done

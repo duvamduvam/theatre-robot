@@ -62,6 +62,7 @@ from theatre_interfaces.msg import StringTime
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
 from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
+from theatre_contrats.domaine import lire_domaine
 from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
                         video)
 from didier_web.video import DerniereFrameJpeg
@@ -192,11 +193,9 @@ class WebBridgeNode(Node):
 
         # ROS_DOMAIN_ID n'est pas exposé comme paramètre de node par rclpy :
         # c'est une variable d'environnement du PROCESSUS, lue une fois au
-        # démarrage (elle ne change jamais en cours de vie du node).
-        try:
-            self.domain_id = int(os.environ.get("ROS_DOMAIN_ID", "-1"))
-        except ValueError:
-            self.domain_id = -1
+        # démarrage (elle ne change jamais en cours de vie du node). Lue par le contrat (D12).
+        domaine = lire_domaine(os.environ.get("ROS_DOMAIN_ID"))
+        self.domain_id = -1 if domaine is None else domaine   # -1 : affiché INCONNU
 
         # Répétition : demandée ET domaine 43. Demandée sur un autre domaine = refus
         # LOGGUÉ en ERROR (jamais silencieux : l'opérateur croirait avoir les

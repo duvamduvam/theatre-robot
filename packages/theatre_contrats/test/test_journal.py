@@ -1,10 +1,10 @@
-"""Journal JSONL (didier_core.diagnostic.journal) — format unique boîte noire /
+"""Journal JSONL (theatre_contrats.journal, ex-didier_core.diagnostic.journal, L5-2b) — format unique boîte noire /
 répétition. Valeurs gravées. Mutation (2026-10-08) : retirer le contrôle
 d'ordre monotone -> test_ordre_monotone_impose ; accepter un champ manquant ->
 test_champ_manquant_refuse."""
 import pytest
 
-from didier_core.diagnostic.journal import Event, JournalError, make_event, parse_line, parse_lines
+from theatre_contrats.journal import Event, JournalError, make_event, parse_line, parse_lines
 
 
 def test_ligne_stable_et_triee():
@@ -68,7 +68,7 @@ def test_egalite_de_temps_acceptee():
 
 
 def test_writer_monotone():
-    from didier_core.diagnostic.journal import JournalWriter
+    from theatre_contrats.journal import JournalWriter
     class Sink:
         def __init__(self): self.lines = []; self.flushed = 0
         def write(self, s): self.lines.append(s)

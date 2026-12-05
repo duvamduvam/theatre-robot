@@ -5,18 +5,17 @@ commande n'arrive pendant timeout_ms, on considère la source silencieuse et on
 doit couper. L'horloge (now_ms) est passée en paramètre par l'appelant pour
 rester testable sans monkeypatch ; laquelle, c'est `choisir_horloge` (T18).
 """
-
-DOMAINE_SIM = "43"
+from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 
 def refuser_sim_hors_43(use_sim_time, ros_domain_id):
     """Lève ValueError si use_sim_time est vrai hors du domaine de la sim (T33, lot L5-1b).
 
     Sur le vrai robot (domaine 42) il n'y a pas de /clock : le temps du nœud resterait à zéro, le
-    tic ne viendrait jamais et le deadman ne couperait plus rien. Même lecture du domaine que la
-    borne 8 du corps sûr (ROS_DOMAIN_ID brut, comparé à "43" ; absent = refusé).
+    tic ne viendrait jamais et le deadman ne couperait plus rien. Domaine lu par le contrat
+    (theatre_contrats.domaine, D12), comme la borne 8 du corps sûr ; absent ou illisible = refusé.
     """
-    if use_sim_time and ros_domain_id != DOMAINE_SIM:
+    if use_sim_time and not est_sim(ros_domain_id):
         raise ValueError(f"use_sim_time refusé hors ROS_DOMAIN_ID={DOMAINE_SIM} (reçu {ros_domain_id!r}) : "
                          "sans /clock, le deadman ne couperait plus les roues (T33)")
 

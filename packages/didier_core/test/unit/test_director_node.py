@@ -1,7 +1,7 @@
 """Node `director` (didier_rehearsal.director_node) avec rclpy SIMULÉ — même
 procédé que le pont web (test_web_protocol.py, fixture `pont`) : rclpy et
 theatre_interfaces remplacés par des modules factices dans sys.modules ; tout le
-reste est RÉEL (yaml, didier_core.diagnostic.journal, scenario, director, route,
+reste est RÉEL (yaml, theatre_contrats.journal, scenario, director, route,
 process_faults). Aucun skip : le node n'importe rien d'autre.
 
 Horloge : le `time` du module est remplacé (monotonic piloté par le test) ;

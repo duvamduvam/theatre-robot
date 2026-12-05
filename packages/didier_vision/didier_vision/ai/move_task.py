@@ -126,7 +126,7 @@ ACK_TIMEOUT_S = 8.0
 EARLY_REPLY_S = 2.0
 ACCEPTED = "accepted"
 # Raisons EN CLAIR pour le LLM (2e personne : c'est Didier qui le dira).
-# Clés : effect du régisseur (contracts.CHAT_MOVE_REPLY_TOPIC) ; ("invalid",
+# Clés : effect du régisseur (topics.REHEARSAL_CHAT_MOVE_REPLY) ; ("invalid",
 # sous-raison) ; codes du sélecteur de jeu (CHAT_MOVE_REPLY_JEU_REASONS) ;
 # "no_reply" (jeu) et NO_ANSWER (ce module). Inconnu -> REFUSAL_DEFAULT.
 NO_ANSWER = "sans_reponse"
@@ -159,7 +159,7 @@ REFUSAL_REASONS = {
     NO_ANSWER: "personne n'a donné suite",
 }
 REFUSAL_DEFAULT = "le geste n'a pas pu se faire"
-# Codes « dropped » d'un objet du tableau qui n'est pas atteignable (didier_rehearsal.contracts.
+# Codes « dropped » d'un objet du tableau qui n'est pas atteignable (theatre_contrats.chat_move.
 # CHAT_MOVE_REPLY_JEU_REASONS) -> raison en clair, `où` = « à 22 m devant toi » ou "" (inconnu).
 OBJET_HORS_ATTEINTE = {
     "pas_ici": lambda ou_: (f"il n'est pas ici : il est {ou_}, tu ne le vois pas d'où tu es" if ou_

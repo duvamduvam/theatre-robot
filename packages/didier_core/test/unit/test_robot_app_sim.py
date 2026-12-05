@@ -230,13 +230,16 @@ def test_le_pi_robot_lance_le_bringup_sans_argument():
 
 
 def test_le_complement_sim_refuse_hors_43_avant_toute_action():
-    fonction = next(n for n in ast.parse(COMPLEMENT.read_text(encoding="utf-8")).body
+    # D12 (L5-2b) : le domaine se lit par le contrat (theatre_contrats.domaine, testé chez lui).
+    module = ast.parse(COMPLEMENT.read_text(encoding="utf-8"))
+    fonction = next(n for n in module.body
                     if isinstance(n, ast.FunctionDef) and n.name == "generate_launch_description")
     premiers = [ast.unparse(n).splitlines()[0] for n in fonction.body[:2]]
-    assert premiers == ["domaine = os.environ.get('ROS_DOMAIN_ID', '').strip()",
-                        "if domaine != DOMAINE_SIM:"]
+    assert premiers == ["domaine = os.environ.get('ROS_DOMAIN_ID')",
+                        "if not est_sim(domaine):"]
     assert isinstance(fonction.body[1].body[0], ast.Raise)
-    assert 'DOMAINE_SIM = "43"' in COMPLEMENT.read_text(encoding="utf-8")
+    assert any(isinstance(n, ast.ImportFrom) and n.module == "theatre_contrats.domaine"
+               and [a.name for a in n.names] == ["est_sim"] for n in module.body)
 
 
 def test_les_epreuves_attendent_le_nom_du_vrai_bringup():
