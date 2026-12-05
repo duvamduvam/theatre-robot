@@ -193,43 +193,42 @@ def test_poi_name_of():
 
 def test_accept_goto_leve_l_arret_vocal_a_la_vitesse_du_go():
     v = VoiceMove()
-    v.decide("stop", 0.0, lubie_active=False, route_on=True,
+    v.decide("stop", 0.0, route_on=True,
              relaunch_refusal=None, speed_in_effect=0.6)
-    d = v.accept_goto(lubie_active=False, speed_in_effect=0.6)
+    d = v.accept_goto(speed_in_effect=0.6)
     assert (d.effect, d.speed, v.hold_before) == ("goto", 0.6, None)
 
 
 def test_accept_goto_jamais_au_dessus_de_la_batterie():
     v = VoiceMove()
-    v.decide("stop", 0.0, lubie_active=False, route_on=True,
+    v.decide("stop", 0.0, route_on=True,
              relaunch_refusal=None, speed_in_effect=0.8)
-    assert v.accept_goto(lubie_active=False, speed_in_effect=0.4).speed == 0.4
+    assert v.accept_goto(speed_in_effect=0.4).speed == 0.4
 
 
-def test_accept_goto_sans_arret_ne_publie_aucune_vitesse_et_ferme_la_lubie():
+def test_accept_goto_sans_arret_ne_publie_aucune_vitesse():
     v = VoiceMove()
-    assert (v.accept_goto(lubie_active=False, speed_in_effect=0.6).speed) is None
-    assert v.accept_goto(lubie_active=True, speed_in_effect=0.6).effect == "close_lubie"
+    assert (v.accept_goto(speed_in_effect=0.6).speed) is None
 
 
 def test_accept_goto_annule_une_salve_de_relance():
     v = VoiceMove()
-    v.decide("go", 0.0, lubie_active=False, route_on=False,
+    v.decide("go", 0.0, route_on=False,
              relaunch_refusal=None, speed_in_effect=0.5)
     assert v.relaunching
-    v.accept_goto(lubie_active=False, speed_in_effect=0.5)
+    v.accept_goto(speed_in_effect=0.5)
     assert not v.relaunching
 
 
 def test_go_rejoin_releve_l_arret_et_relance():
     v = VoiceMove()
-    v.decide("stop", 0.0, lubie_active=False, route_on=False,
+    v.decide("stop", 0.0, route_on=False,
              relaunch_refusal=None, speed_in_effect=0.5)
-    d = v.decide("go", 5.0, lubie_active=False, route_on=False,
+    d = v.decide("go", 5.0, route_on=False,
                  relaunch_refusal="etat_inconnu", speed_in_effect=0.5, rejoin=True)
     assert (d.effect, d.speed, d.rejoin, v.relaunching) == ("resume", 0.5, True, True)
     w = VoiceMove()
-    d = w.decide("go", 5.0, lubie_active=False, route_on=False,
+    d = w.decide("go", 5.0, route_on=False,
                  relaunch_refusal="etat_inconnu", speed_in_effect=0.5, rejoin=True)
     assert (d.effect, d.rejoin) == ("rejoin", True)
 
@@ -289,27 +288,3 @@ def test_policy_fader_reprend_seulement_arrive_et_sur_un_geste():
     assert not g.fader_rejoins(0.0, "arrived", False)      # vers zéro : reste arrêté
     assert not g.fader_rejoins(0.8, "arrived", True)
     assert g.fader_rejoins(0.56, "arrived", False)
-
-
-def test_skip_poi_saute_seulement_les_lubies_en_attente_de_ce_poi():
-    from didier_rehearsal.director import Director
-    from didier_rehearsal.scenario import load_scenario
-    sc = load_scenario({"name": "e", "seed": 0, "duration_s": 300, "faults": [
-        {"id": "lubie_banc", "type": "lubie", "t": "poi", "poi": "banc", "duration_s": 60},
-        {"id": "lubie_flaque", "type": "lubie", "t": "poi", "poi": "flaque", "duration_s": 60},
-        {"id": "consigne_banc", "type": "instruction", "t": "poi", "poi": "banc", "text": "x"}]},
-        pois={"banc": "Un banc.", "flaque": "Une flaque."})
-    d = Director(sc, jeu=False)
-    assert d.skip_poi("banc") == []                         # hors séance : rien
-    d.start(0.0)
-    assert d.skip_poi("banc") == ["lubie_banc"]
-    assert d.status() == {"lubie_banc": "skipped", "lubie_flaque": "pending", "consigne_banc": "pending"}
-    assert [a.fault.id for a in d.trigger("banc", 1.0) if a.kind == "start"] == ["consigne_banc"]
-
-
-def test_policy_cible_seulement_en_goto_ou_arrive():
-    g = GotoPolicy()
-    g.accept("anneaux")
-    assert not g.is_target("anneaux", "on")
-    assert g.is_target("anneaux", "goto") and g.is_target("anneaux", "arrived")
-    assert not g.is_target("flaque", "goto")

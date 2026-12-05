@@ -3,11 +3,12 @@ Mutation (2026-10-08) : retirer l'exclusion par cible -> test_meme_cible_sautee 
 retirer l'arrêt à duration_s -> test_fin_de_scenario_arrete_tout ; retirer le
 re-bornage FAULT_MAX_DURATION_S -> test_duree_rebornee ; cancel() qui laisse la cible
 occupée -> test_cancel_libere_la_cible_sans_stop.
-Lot R3 (2026-10-14) : déclencheurs POI (trigger) et messages JSON partagés avec
-chat_node (messages) — mutations listées dans le rapport du lot.
-Revue adversariale R3 (2026-10-14) : abort avant start inerte, close_active
-(fermeture au fader), restore explicite, phantom sans « pass », vitesse en
-vigueur — mutations listées dans le rapport ; le node : test_director_node.py."""
+Lot R3 (2026-10-14) : messages JSON partagés avec chat_node (messages) — mutations
+listées dans le rapport du lot.
+Revue adversariale R3 (2026-10-14) : abort avant start inerte, phantom sans « pass »,
+vitesse en vigueur — mutations listées dans le rapport ; le node : test_director_node.py.
+L5-3b (05/12, T55) : déclencheurs POI, lubie, close_active, saut « jeu » supprimés, leurs
+tests avec."""
 from didier_rehearsal.director import Director
 from didier_rehearsal.scenario import Fault, Scenario
 
@@ -144,116 +145,10 @@ def test_etat_latche_arme_et_confirme_sans_annuler():
     assert p.note_state("n'importe quoi", 7.0) == [] and p.route_on is True
 
 
-# --- Lot R3 : déclencheurs POI (trigger) ---------------------------------------
-
-def _lubie(fid, poi, d=60.0, **params):
-    pr = {"poi": poi, "text": None, "stop": True, "restore": 1.0}
-    pr.update(params)
-    return Fault(fid, "lubie", None, d, pr, "speed", trigger_poi=poi, draw_p=0.4)
-
-
-def _speed(fid, t, d, value=0.4):
-    return Fault(fid, "speed", t, d, {"value": value, "restore": 1.0}, "speed")
-
-
-def test_tick_ne_demarre_jamais_un_declencheur_poi():
-    d = Director(_sc(_lubie("l", "banc")), jeu=False); d.start(0.0)
-    assert d.tick(0.0) == [] and d.tick(50.0) == []
-    assert d.status() == {"l": "pending"}
-
-
-def test_trigger_demarre_et_arrete_a_duree_apres_l_enter():
-    d = Director(_sc(_lubie("l", "banc"), _lubie("m", "flaque")), jeu=False); d.start(100.0)
-    assert d.trigger("lampadaire", 105.0) == []              # POI sans déclencheur : rien
-    assert _kinds(d.trigger("banc", 110.0)) == [("start", "l")]
-    assert d.status() == {"l": "active", "m": "pending"}     # seul le POI visé part
-    assert d.tick(169.9) == []                               # rel 10 + 60 = 70
-    assert _kinds(d.tick(170.0)) == [("stop", "l")]
-
-
-def test_trigger_une_seule_fois_par_seance():
-    d = Director(_sc(_lubie("l", "banc")), jeu=False); d.start(0.0)
-    assert _kinds(d.trigger("banc", 5.0)) == [("start", "l")]
-    assert d.trigger("banc", 6.0) == []                      # 2e enter pendant la lubie
-    d.tick(65.0)
-    assert d.status() == {"l": "done"}
-    assert d.trigger("banc", 70.0) == []                     # Didier repoussé en arrière : rien
-
-
-def test_exclusion_speed_contre_lubie_sans_seconde_chance():
-    d = Director(_sc(_speed("batterie", 0.0, 20.0), _lubie("l", "banc")), jeu=False); d.start(0.0)
-    assert _kinds(d.tick(0.0)) == [("start", "batterie")]
-    assert _kinds(d.trigger("banc", 5.0)) == [("skip", "l")]
-    assert d.status() == {"batterie": "active", "l": "skipped"}
-    d.tick(20.0)                                             # cible libre…
-    assert d.trigger("banc", 30.0) == []                     # …mais pas de seconde chance
-    # et dans l'autre sens : lubie active -> le bug speed est sauté
-    e = Director(_sc(_lubie("l", "banc"), _speed("batterie", 10.0, 20.0)), jeu=False); e.start(0.0)
-    e.trigger("banc", 1.0)
-    assert _kinds(e.tick(10.0)) == [("skip", "batterie")]
-
-
-def test_s1_8_jeu_lubies_du_scenario_sautees_raison_jeu():
-    """Spec S1 §5.8 : jeu=True (le défaut depuis L5-3 : le sélecteur tourne toujours) -> les
-    lubies du scénario ne partent pas (« skip », raison « jeu ») ; les autres pannes, si.
-    jeu=False (logique des lubies, plus aucun mode de lancement) : inchangé. Mutation faite à la
-    livraison : garde `self.jeu` retirée de _begin -> rouge."""
-    d = Director(_sc(_lubie("l", "banc"), _speed("batterie", 10.0, 20.0)), jeu=True); d.start(0.0)
-    sautee = d.trigger("banc", 5.0)
-    assert _kinds(sautee) == [("skip", "l")] and sautee[0].reason == "jeu"
-    assert _kinds(d.tick(10.0)) == [("start", "batterie")]        # une panne `speed` part toujours
-    assert d.status() == {"l": "skipped", "batterie": "active"}
-    e = Director(_sc(_lubie("l", "banc")), jeu=False); e.start(0.0)
-    assert _kinds(e.trigger("banc", 5.0)) == [("start", "l")]     # jeu=False : inchangé
-
-
-def test_trigger_libere_d_abord_les_arrets_echus():
-    d = Director(_sc(_speed("batterie", 0.0, 10.0), _lubie("l", "banc")), jeu=False); d.start(0.0)
-    d.tick(0.0)
-    # enter à 10.0 pile, AVANT le tick : la batterie est échue, la lubie part
-    assert _kinds(d.trigger("banc", 10.0)) == [("stop", "batterie"), ("start", "l")]
-
-
-def test_trigger_avant_start_ou_apres_la_fin():
-    d = Director(_sc(_lubie("l", "banc"), duration=20.0), jeu=False)
-    assert d.trigger("banc", 0.0) == [] and d.status() == {"l": "pending"}
-    d.start(0.0)
-    assert d.trigger("banc", 20.0) == []                     # durée atteinte, avant le tick de fin
-    assert _kinds(d.tick(20.0)) == [("end", None)]
-    assert d.status() == {"l": "skipped"}                    # jamais atteint -> skipped
-    assert d.trigger("banc", 21.0) == []
-
-
-def test_lubie_rebornee_a_120():
-    d = Director(_sc(_lubie("l", "banc", d=999.0), duration=1000.0), jeu=False); d.start(0.0)
-    d.trigger("banc", 10.0)
-    assert d.tick(129.9) == []
-    assert _kinds(d.tick(130.0)) == [("stop", "l")]
-
-
-def test_abort_saute_les_poi_jamais_atteints():
-    d = Director(_sc(_lubie("l", "banc"), _lubie("m", "flaque")), jeu=False); d.start(0.0)
-    d.trigger("banc", 1.0)
-    assert _kinds(d.abort(2.0)) == [("stop", "l"), ("end", None)]
-    assert d.status() == {"l": "done", "m": "skipped"}
-
-
 # --- Lot R3 : messages EXACTS (contrats partagés avec chat_node) ----------------
 import pytest
 
 from didier_rehearsal.director import messages
-
-
-def test_messages_lubie():
-    f = _lubie("l", "banc", restore=0.6)
-    assert messages(f, "start", "Un banc : tu veux t'asseoir.") == [
-        ("chat_instruction", '"Un banc : tu veux t\'asseoir."'),
-        ("route_speed", "0"),
-    ]
-    assert messages(f, "stop") == [("chat_instruction", '""'), ("route_speed", "0.6")]
-    g = _lubie("g", "banc", stop=False)
-    assert messages(g, "start", "Éléphant") == [("chat_instruction", '"Éléphant"')]
-    assert messages(g, "stop") == [("chat_instruction", '""')]     # vitesse jamais prise, jamais rendue
 
 
 def test_messages_instruction_bornee_ou_ponctuelle():
@@ -292,40 +187,13 @@ from didier_rehearsal.scenario import load_scenario
 def test_abort_avant_start_ne_fait_rien_et_la_seance_part_ensuite():
     """Défaut : un STOP avant START sautait toute la timeline (pending ->
     skipped) et le START suivant jouait une séance vide."""
-    d = Director(_sc(_pause("a", 1.0, 5.0), _lubie("l", "banc")), jeu=False)
+    d = Director(_sc(_pause("a", 1.0, 5.0), _pause("l", 12.0, 5.0, proc="servos_sim_node")))
     assert d.abort(0.0) == []
     assert d.status() == {"a": "pending", "l": "pending"}
     assert (d.started, d.ended) == (False, False)
     d.start(10.0)
     assert _kinds(d.tick(11.0)) == [("start", "a")]
-    assert _kinds(d.trigger("banc", 12.0)) == [("start", "l")]
-
-
-def test_close_active_ferme_une_lubie_et_libere_la_cible():
-    d = Director(_sc(_lubie("l", "banc"), _speed("batterie", 10.0, 5.0)), jeu=False); d.start(0.0)
-    d.trigger("banc", 2.0)
-    assert _kinds(d.close_active("speed", 3.0)) == [("stop", "l")]
-    assert d.status() == {"l": "done", "batterie": "pending"} and d.active() == []
-    assert _kinds(d.tick(10.0)) == [("start", "batterie")]       # cible libérée : pas sautée
-    assert _kinds(d.tick(62.0)) == [("stop", "batterie")]       # l (échéance 62) : jamais de 2e stop
-    assert d.close_active("lubie-inconnue", 63.0) == []
-
-
-def test_close_active_ne_ferme_que_le_type_demande():
-    """Une batterie faible (speed, MÊME cible) ne se ferme pas au fader."""
-    d = Director(_sc(_speed("batterie", 0.0, 20.0))); d.start(0.0)
-    d.tick(0.0)
-    assert d.close_active("speed", 1.0) == [] and d.active() == ["batterie"]
-    assert _kinds(d.close_active("speed", 1.0, only_type="speed")) == [("stop", "batterie")]
-
-
-def test_messages_lubie_restore_explicite_ou_aucun():
-    f = _lubie("l", "banc", restore=0.6)
-    assert messages(f, "stop", "x", restore_value=0.35) == [
-        ("chat_instruction", '""'), ("route_speed", "0.35")]                 # vitesse en vigueur
-    assert messages(f, "stop", "x", restore_value=None) == [("chat_instruction", '""')]   # fermée au fader
-    g = _lubie("g", "banc", stop=False)
-    assert messages(g, "stop", "x", restore_value=0.35) == [("chat_instruction", '""')]   # jamais prise
+    assert _kinds(d.tick(22.0)) == [("stop", "a"), ("start", "l")]
 
 
 def test_phantom_ne_leve_rien_et_ne_bloque_ni_n_est_bloque():
@@ -373,8 +241,7 @@ def test_speed_factor_decode_comme_route_driver():
 from didier_rehearsal.director import VoiceDecision, VoiceMove, route_cmd_kind
 
 # Contexte par défaut : en séance, en route, rien d'arrêté, vitesse en vigueur 0.7.
-_EN_ROUTE = dict(lubie_active=False,
-                 route_on=True, relaunch_refusal="route_off_par_david", speed_in_effect=0.7)
+_EN_ROUTE = dict(route_on=True, relaunch_refusal="route_off_par_david", speed_in_effect=0.7)
 _RELANCABLE = dict(route_on=False, relaunch_refusal=None)
 
 
@@ -472,26 +339,9 @@ def test_voix_stop_toujours_republie_et_garde_la_vitesse_retenue():
     assert v.hold_before == 0.4      # la 1re vitesse retenue, jamais écrasée
 
 
-def test_voix_stop_pose_l_arret_meme_pendant_une_lubie():
-    # Défaut vécu en sim le 22/10 : pendant une lubie stop, « stop » ne posait
-    # pas d'arrêt vocal — la fin de la lubie rendait la vitesse.
-    v = VoiceMove()
-    assert v.decide("stop", 0.0, **_ctx(lubie_active=True, speed_in_effect=0.6)) == HOLD
-    assert v.hold_before == 0.6
-
-
-def test_voix_go_lubie_et_arret_une_seule_vitesse():
-    v = VoiceMove(); v.decide("stop", 0.0, **_ctx(lubie_active=True, speed_in_effect=0.7))
-    assert v.decide("go", 5.0, **_ctx(lubie_active=True, speed_in_effect=0.6)) == \
-        VoiceDecision("close_lubie", speed=0.6)                 # min(retenue 0.7, en vigueur 0.6)
-    assert v.hold_before is None
-
-
 def test_voix_go_ordre_des_regles():
-    # a. lubie active : fermée, AVANT même un arrêt vocal (levé avec elle)
-    assert VoiceMove().decide("go", 0.0, **_ctx(lubie_active=True)) == VoiceDecision("close_lubie")
-    v = VoiceMove(); v.decide("stop", 0.0, **_ctx())
-    assert v.decide("go", 5.0, **_ctx(lubie_active=True)) == VoiceDecision("close_lubie", speed=0.7)
+    # (a. lubie active fermée : supprimé en L5-3b avec la lubie du scénario)
+    v = VoiceMove()
     # b. arrêt vocal : vitesse retenue rendue, arrêt levé
     v.decide("stop", 6.0, **_ctx())
     assert v.decide("go", 10.0, **_ctx()) == VoiceDecision("resume", speed=0.7)

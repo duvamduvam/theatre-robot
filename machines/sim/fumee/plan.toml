@@ -160,7 +160,7 @@ chemins = ["packages/didier_rehearsal/", "packages/didier_drive/",
 [[epreuve]]
 id = "chantiers"
 script = "validate-rehearsal-chantiers.sh"
-attendu = 21           # V-R3
+attendu = 12           # V-R3 ; L5-3b : 21 -> 12 (lubies écrites du scénario supprimées, T55)
 motif = "=== V-R3"
 delai_s = 1500
 sim = { monde = "chantiers", regie = "chantiers" }

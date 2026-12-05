@@ -65,7 +65,7 @@ def move_reply(demande, effect: str, reason: str | None = None, name: str | None
 
 
 # Préfixe des ids d'objets de CARTE dans le tableau des objets (didier_perception :
-# ObjetCarte.id = "carte/<nom du POI>") : la régie relie un id à SON POI (tours, lubie sautée).
+# ObjetCarte.id = "carte/<nom du POI>") : la régie relie un id à SON POI (tours).
 CARTE_ID_PREFIX = "carte/"
 
 
@@ -232,7 +232,7 @@ class TourDecision:
     name: str | None = None       # « tour de <poi> » — MÊME texte que route_driver (goto.tour_name)
     distance: float | None = None  # pose -> CENTRE du tour
     order: str | None = None      # payload route_goto, si accepté
-    poi: str | None = None        # nom du POI tourné (sa lubie est sautée)
+    poi: str | None = None        # nom du POI tourné (None : objet vu)
 
 
 def decide_tour(intent: dict, *, tableau, tours, pose, off_by_david: bool) -> TourDecision:

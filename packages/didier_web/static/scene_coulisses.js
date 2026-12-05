@@ -145,10 +145,12 @@ function libelleEvenement(type, p) {
   const bug = (p.id || "?") + " (" + (p.type || "?") + ")";
   const avec = (base, suite) => (suite ? base + " — " + suite : base);
   switch (type) {
+    // L5-3b : plus de `text` (lubie résolue) ni de `closed_by` (fermeture au fader / à la voix)
+    // au journal, partis avec les lubies du scénario.
     case "fault_start":
-      return "BUG " + bug + (typeof p.text === "string" ? " : « " + p.text + " »" : "");
+      return "BUG " + bug;
     case "fault_stop":
-      return avec("fin du bug " + bug, p.closed_by ? "fermé par " + p.closed_by : "");
+      return "fin du bug " + bug;
     case "fault_skip":
       return "bug " + bug + " sauté";
     case "fault_error":
@@ -159,8 +161,6 @@ function libelleEvenement(type, p) {
       return "quitte « " + p.poi + " »";
     case "poi_enter_ignored":
       return avec("arrivée à « " + p.poi + " » ignorée", p.reason);
-    case "lubie_skipped":
-      return avec("lubie sautée à « " + p.poi + " »", p.reason);
     case "scenario_start":
       return "scénario « " + p.name + " » démarré (graine " + p.seed + ")";
     case "scenario_end":

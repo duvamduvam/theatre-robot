@@ -26,9 +26,8 @@ LUBIE_BANC = "Un banc : tu veux t'asseoir. Tu n'as pas de fesses, ça t'inquièt
 ROUTE = {"name": "essai", "waypoints": [[0.0, 0.0], [20.0, 0.0]],
          "pois": [{"name": "banc", "x": 5.0, "y": 0.0, "radius": 1.0, "lubie": LUBIE_BANC},
                   {"name": "flaque", "x": 12.0, "y": 0.0, "radius": 1.0, "lubie": "Une flaque : ça rouille."}]}
-# Lubie SANS text : la consigne vient du champ `lubie` du POI de l'itinéraire.
-LUBIE = {"id": "lubie_banc", "type": "lubie", "t": "poi", "poi": "banc", "duration_s": 60}
-LUBIE_PARAMS = {"poi": "banc", "text": None, "stop": True, "restore": 1.0}
+# Les champs `lubie` des POI restent dans l'itinéraire (textes gardés, plus lus en machine :
+# L5-3b, T55) ; le type de panne `lubie` et le déclencheur POI sont supprimés.
 BATTERIE = {"id": "batterie", "type": "speed", "value": 0.4, "t": 200, "duration_s": 10}
 
 
@@ -72,10 +71,7 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
     imposes = {"scenario_file": str(scenario), "route_file": str(route),
                "journal_dir": str(tmp_path / "journal"),
                # A0-4 : le VRAI fichier du corps sûr de la sim (garde d'« aller voir »).
-               "corps_sur_config": CONF_CORPS_SUR_SIM,
-               # L5-3 : le nœud saute les lubies du scénario PAR DÉFAUT (jeu vrai). Ces tests
-               # gravent la LOGIQUE des lubies : jeu faux explicite, jeu=True pour le saut.
-               "jeu": False}
+               "corps_sur_config": CONF_CORPS_SUR_SIM}
     imposes.update(params)
     regisseur.banc_test.parametres.update(imposes)
     noeud = regisseur.DirectorNode()
@@ -129,120 +125,60 @@ def _tick_a(noeud, t):
     noeud._tick()
 
 
-# --- (a) lubie sans text : la lubie du POI, chaque topic sur SON publisher ------------
+# --- (a-b) POI en séance : journalisés (la frise du débrief, V-R3), plus rien ne part ------
 
-def test_lubie_sans_text_publie_la_lubie_du_poi_et_arrete_didier(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+def test_poi_en_seance_journalises_rien_ne_part(regisseur, monkeypatch, tmp_path):
+    """L5-3b (T55) : le déclencheur POI est supprimé ; « enter » / « exit » restent au journal
+    (V-R3 compte les poi_enter) et ne publient plus rien."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE])
     _cmd(n, "start")
     _poi(n, "banc", "enter")
-    assert _publie(n, "chat_instruction") == ['"Un banc : tu veux t\'asseoir. Tu n\'as pas de fesses, ça t\'inquiète."']
-    assert _publie(n, "route_speed") == ["0"]
-    for autre in ("rehearsal/chat_fault", "rehearsal/relay_cmd", "route"):
-        assert _publie(n, autre) == [], autre
-    assert [p for t, p in _journal(n) if t == "fault_start"] == [
-        {"id": "lubie_banc", "type": "lubie", "params": LUBIE_PARAMS, "text": LUBIE_BANC}]
-
-
-# --- (b) seul « enter » déclenche ----------------------------------------------------
-
-def test_seul_enter_declenche(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _cmd(n, "start")
     _poi(n, "banc", "exit")
-    assert _publie(n, "chat_instruction") == [] and _publie(n, "route_speed") == []
-    assert n.director.status() == {"lubie_banc": "pending"}
-    assert _journal(n)[-1] == ("poi_exit", {"poi": "banc", "distance": 1.2})
-    _poi(n, "banc", "enter")
-    assert _publie(n, "route_speed") == ["0"]
+    assert _journal(n)[-2:] == [("poi_enter", {"poi": "banc", "distance": 1.2}),
+                                ("poi_exit", {"poi": "banc", "distance": 1.2})]
+    for topic in ("chat_instruction", "route_speed", "rehearsal/chat_fault", "rehearsal/relay_cmd", "route"):
+        assert _publie(n, topic) == [], topic
+    assert n.director.status() == {"batterie": "pending"}
 
 
 # --- (c) STOP / abort avant START : rien n'est sauté ---------------------------------
 
 @pytest.mark.parametrize("cmd", ["stop", "abort"])
 def test_stop_avant_start_ne_saute_rien(regisseur, monkeypatch, tmp_path, cmd):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    # L5-3b : réécrit sur une panne temporelle (la lubie déclenchée par POI est supprimée).
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE])
     _cmd(n, cmd)
-    assert n.director.status() == {"lubie_banc": "pending"}
+    assert n.director.status() == {"batterie": "pending"}
     _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    assert _publie(n, "route_speed") == ["0"]
-    assert n.director.status() == {"lubie_banc": "active"}
+    _tick_a(n, 1200.0)
+    assert _publie(n, "route_speed") == ["0.4"]
+    assert n.director.status() == {"batterie": "active"}
     assert "fault_skip" not in _types(n) and "scenario_end" not in _types(n)
 
 
 # --- (d) START après la fin : la séance est rejouée ----------------------------------
 
 def test_start_apres_la_fin_rejoue_la_seance(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    # L5-3b : réécrit sur une panne temporelle (la lubie déclenchée par POI est supprimée).
+    lente = {"id": "lente", "type": "speed", "value": 0.4, "t": 50, "duration_s": 10}
+    n = _creer(regisseur, monkeypatch, tmp_path, [lente], duration_s=100)
     _cmd(n, "start")                               # t0 = 1000
-    _tick_a(n, 1100.0)                             # durée atteinte : fin, lubie jamais atteinte
-    assert n.director.ended and n.director.status() == {"lubie_banc": "skipped"}
+    _tick_a(n, 1100.0)                             # durée atteinte : fin (démarrée et close au même tick)
+    assert n.director.ended and n.director.status() == {"lente": "done"}
     _cmd(n, "start")
     assert _journal(n)[-2:] == [("scenario_reset", {"reason": "restart"}),
                                 ("scenario_start", {"name": "essai", "seed": 0})]
     assert (n.director.started, n.director.ended) == (True, False)
-    assert n.director.status() == {"lubie_banc": "pending"}   # même timeline, rejouable
-    _tick_a(n, 1101.0)
-    _poi(n, "banc", "enter")
-    assert _publie(n, "route_speed") == ["0"]
+    assert n.director.status() == {"lente": "pending"}        # même timeline, rejouable
+    _tick_a(n, 1150.0)
+    assert n.director.status() == {"lente": "active"}
     # déjà démarrée et pas finie : warning, pas de reset
     _cmd(n, "start")
     assert _types(n).count("scenario_reset") == 1 and _types(n).count("scenario_start") == 2
     assert ("warning", "scénario déjà démarré") in n.journal.lignes
 
 
-# --- (e) fermeture d'une lubie au fader ------------------------------------------------
-
-def test_fader_bouge_pendant_la_lubie_la_ferme_sans_rendre_de_vitesse(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.5")                               # le boîtier a parlé avant la lubie
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)                                      # NOTRE « 0 » revient : ce n'est pas le fader
-    for texte in ("0.5", "0.5", "0.53", "0.55", "0.45"):   # ré-émissions + jitter ≤ 0,05
-        _fader(n, texte)
-    assert n.director.status() == {"lubie_banc": "active"}
-    assert "fault_stop" not in _types(n)
-    _fader(n, "0.8")                               # David pousse le fader
-    assert [p for t, p in _journal(n) if t == "fault_stop"] == [
-        {"id": "lubie_banc", "type": "lubie", "params": LUBIE_PARAMS, "text": LUBIE_BANC,
-         "closed_by": "fader"}]
-    assert _publie(n, "chat_instruction")[1:] == ['""']    # consigne levée
-    assert _publie(n, "route_speed") == ["0"]               # rien rendu : David vient de fixer 0.8
-    assert n.director.status() == {"lubie_banc": "done"}
-    _tick_a(n, 1061.0)                             # l'échéance d'origine ne rejoue rien
-    assert _types(n).count("fault_stop") == 1 and _publie(n, "route_speed") == ["0"]
-
-
-def test_fader_sans_consigne_externe_prealable_reference_vitesse_du_launch(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], speed=0.4)
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _fader(n, "0.42")                              # 0,02 de la vitesse du launch : jitter
-    assert n.director.status() == {"lubie_banc": "active"}
-    _fader(n, "0.3")
-    assert n.director.status() == {"lubie_banc": "done"}
-    assert [p.get("closed_by") for t, p in _journal(n) if t == "fault_stop"] == ["fader"]
-
-
-def test_fader_ne_ferme_pas_une_lubie_sans_stop(regisseur, monkeypatch, tmp_path):
-    """Seule une lubie stop=true (qui a PRIS la vitesse) se ferme au fader —
-    même juste après une lubie stop=true : sa référence ne doit pas survivre."""
-    sans_stop = {"id": "lubie_flaque", "type": "lubie", "t": "poi", "poi": "flaque",
-                 "duration_s": 60, "stop": False}
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE, sans_stop])
-    _fader(n, "0.5")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _tick_a(n, 1060.0)                             # la lubie stop=true expire
-    _echos(n)
-    _poi(n, "flaque", "enter")
-    _fader(n, "0.9")
-    assert n.director.status() == {"lubie_banc": "done", "lubie_flaque": "active"}
-    assert _publie(n, "route_speed") == ["0", "0.5"]   # stop=false : jamais prise, jamais rendue
-
+# --- (e) le fader ne ferme pas une panne `speed` -------------------------------------
 
 def test_fader_ne_ferme_pas_une_batterie(regisseur, monkeypatch, tmp_path):
     n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE])
@@ -258,41 +194,36 @@ def test_fader_ne_ferme_pas_une_batterie(regisseur, monkeypatch, tmp_path):
 # --- (f) restore = la vitesse EN VIGUEUR, jamais le restore figé du scénario ----------
 
 def test_restore_rend_la_derniere_vitesse_externe(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE, BATTERIE])
+    # L5-3b : la première moitié (fin d'une lubie) est supprimée avec elle.
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE])
     _fader(n, "0.7")
     _cmd(n, "start")                               # t0 = 1000
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _fader(n, "0.72")                              # jitter : ne ferme pas, mais c'est la DERNIÈRE
-    _tick_a(n, 1060.0)                             # échéance de la lubie
-    assert _publie(n, "route_speed") == ["0", "0.72"]
-    assert _publie(n, "chat_instruction")[1:] == ['""']
-    assert "closed_by" not in [p for t, p in _journal(n) if t == "fault_stop"][0]
-    _echos(n)
+    _fader(n, "0.72")                              # c'est la DERNIÈRE consigne externe
     _tick_a(n, 1200.0)                             # batterie : 0.4…
     _echos(n)
     _tick_a(n, 1210.0)                             # …puis la vitesse en vigueur, pas restore 1.0
-    assert _publie(n, "route_speed") == ["0", "0.72", "0.4", "0.72"]
+    assert _publie(n, "route_speed") == ["0.4", "0.72"]
 
 
 def test_restore_sans_fader_rend_la_vitesse_du_launch(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], speed=0.25)
+    # L5-3b : réécrit sur la batterie (la lubie est supprimée).
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE], speed=0.25)
     _cmd(n, "start")
-    _poi(n, "banc", "enter")
+    _tick_a(n, 1200.0)
     _echos(n)
-    _tick_a(n, 1060.0)
-    assert _publie(n, "route_speed") == ["0", "0.25"]
+    _tick_a(n, 1210.0)
+    assert _publie(n, "route_speed") == ["0.4", "0.25"]
 
 
 # --- (g) POI franchi hors séance : journalisé, pas mémorisé ---------------------------
 
 def test_poi_hors_seance_journalise_poi_enter_ignored(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _poi(n, "banc", "enter")
     assert _journal(n)[-1] == ("poi_enter_ignored", {"poi": "banc", "reason": "before_start"})
     assert "poi_enter" not in _types(n)
     _cmd(n, "start")                               # pas de mémorisation de l'enter d'avant
-    assert _publie(n, "chat_instruction") == [] and n.director.status() == {"lubie_banc": "pending"}
+    assert _publie(n, "chat_instruction") == []
     _tick_a(n, 1100.0)                             # fin
     _poi(n, "banc", "enter")
     assert _journal(n)[-1] == ("poi_enter_ignored", {"poi": "banc", "reason": "ended"})
@@ -326,53 +257,14 @@ def _voice_moves(noeud):
 
 
 def test_voix_abonnements_qos(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     assert n.abonnements["jeu/chat_move"].qos == 10                               # pas de latch : un vieil ordre ne rejoue pas
     qos = n.abonnements["route_state_cause"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")   # latché DES DEUX côtés
 
 
-def test_s1_jeu_la_lubie_du_scenario_journalisee_fault_skip_raison_jeu(regisseur, monkeypatch, tmp_path):
-    """Lot S1 (spec §3) : paramètre `jeu` (vrai par défaut depuis L5-3) -> la lubie du
-    scénario ne part pas, le journal dit pourquoi ; rien n'est publié (ni consigne ni 0)."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], jeu=True)
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    assert [p for t, p in _journal(n) if t == "fault_skip"] == [
-        {"id": "lubie_banc", "type": "lubie", "params": LUBIE_PARAMS, "text": LUBIE_BANC, "reason": "jeu"}]
-    assert _publie(n, "route_speed") == [] and _publie(n, "chat_instruction") == []
-    assert [p["jeu"] for t, p in _journal(n) if t == "scenario_loaded"] == [True]
-
-
-def test_voix_go_ferme_la_lubie_et_rend_la_vitesse(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.7")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _voix(n, "go", t=1010.0)
-    assert _publie(n, "route_speed") == ["0", "0.7"]          # rendue, contrairement au fader
-    assert _publie(n, "chat_instruction")[1:] == ['""']       # consigne levée
-    assert _voice_moves(n) == [{"cmd": "go", "origine": "david", "effect": "close_lubie"}]
-    assert [p for t, p in _journal(n) if t == "fault_stop"] == [
-        {"id": "lubie_banc", "type": "lubie", "params": LUBIE_PARAMS, "text": LUBIE_BANC,
-         "closed_by": "voix"}]
-    assert n.director.status() == {"lubie_banc": "done"}
-
-
-def test_voix_non_regression_le_fader_ferme_toujours_sans_rendre(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.5")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _fader(n, "0.8")
-    assert _publie(n, "route_speed") == ["0"]
-    assert [p["closed_by"] for t, p in _journal(n) if t == "fault_stop"] == ["fader"]
-
-
 def test_voix_stop_puis_go_rend_la_vitesse_d_avant(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _recevoir(n, "route", "on")
     _cmd(n, "start")
@@ -404,7 +296,7 @@ def test_voix_batterie_active_sa_valeur_est_la_vitesse_en_vigueur(regisseur, mon
 
 
 def test_voix_stop_puis_fader_aucune_republication(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -418,7 +310,7 @@ def test_voix_stop_puis_fader_aucune_republication(regisseur, monkeypatch, tmp_p
 
 
 def test_voix_rebond_2_s_sur_go_seulement(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "route", "on")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -432,7 +324,7 @@ def test_voix_rebond_2_s_sur_go_seulement(regisseur, monkeypatch, tmp_path):
 def test_voix_hors_seance_un_stop_n_est_jamais_ignore(regisseur, monkeypatch, tmp_path):
     """Lot S1, règle R1 : hors séance comme en séance, un « stop » s'applique quelle que soit
     son origine ; un « go » de Didier ne lève que l'arrêt de Didier, celui de David tout."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], speed=0.4)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], speed=0.4)
     _voix(n, {"cmd": "stop", "origine": "didier"}, t=1000.0)
     assert _publie(n, "route_speed") == ["0"]               # appliqué hors séance
     _voix(n, {"cmd": "go", "origine": "didier"}, t=1003.0)  # lève SON arrêt
@@ -454,7 +346,7 @@ def test_s1_m2_stop_en_seance_fin_de_seance_go_de_david_il_repart(regisseur, mon
     """M2 (relecture adverse du 25/11) : la fin de séance GARDE l'arrêt vocal ; le « go » de
     David qui suit rend la vitesse retenue. Avant : levé en silence, le go tombait
     « deja_en_marche » et Didier restait planté à vitesse 0."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -468,7 +360,7 @@ def test_s1_m2_stop_en_seance_fin_de_seance_go_de_david_il_repart(regisseur, mon
 
 
 def test_s1_geste_de_didier_refuse_hors_seance_celui_de_david_passe(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _voix(n, {"cmd": "avancer", "metres": 1.0, "origine": "didier"}, t=1000.0)
     assert [p for t, p in _journal(n) if t == "avancer"] == [{"effect": "hors_seance", "origine": "didier"}]
     assert [json.loads(m) for m in _publie(n, "rehearsal/chat_move_reply")] == [
@@ -480,7 +372,7 @@ def test_s1_geste_de_didier_refuse_hors_seance_celui_de_david_passe(regisseur, m
 
 
 def test_voix_invalide_et_illisible_journalises(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "route", "on")
     _cmd(n, "start")
     _recevoir(n, "jeu/chat_move", "go")      # brut toléré
@@ -516,7 +408,7 @@ def test_voix_go_apres_kill_sans_relance_relance_la_route(regisseur, monkeypatch
 def test_voix_go_route_jamais_lancee_la_lance(regisseur, monkeypatch, tmp_path):
     """Accepté par David (revue I1, D1) : au démarrage la cause est « boot »,
     « go » lance donc une route que personne n'a encore lancée."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
@@ -525,7 +417,7 @@ def test_voix_go_route_jamais_lancee_la_lance(regisseur, monkeypatch, tmp_path):
 
 
 def test_voix_cause_jamais_recue_refus(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off")                          # état sans cause (route_driver ancien, latch perdu)
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
@@ -535,7 +427,7 @@ def test_voix_cause_jamais_recue_refus(regisseur, monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("off", ["off", '"off"', "false", "0", '"0"'])
 def test_voix_off_de_david_sous_tout_format_jamais_relance(regisseur, monkeypatch, tmp_path, off):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot"); _recevoir(n, "route", "on"); _etat_route(n, "on")
     _cmd(n, "start")
     _recevoir(n, "route", off); _etat_route(n, "off", cause="cmd")   # David coupe
@@ -548,7 +440,7 @@ def test_voix_off_de_david_sous_tout_format_jamais_relance(regisseur, monkeypatc
 def test_voix_off_rate_par_le_regisseur_la_cause_suffit(regisseur, monkeypatch, tmp_path):
     """Revue I1 (D1) : le `off` de David n'a PAS été vu sur `route` (perdu,
     régisseur relancé) — la cause latchée « cmd » refuse quand même."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="cmd")
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
@@ -557,7 +449,7 @@ def test_voix_off_rate_par_le_regisseur_la_cause_suffit(regisseur, monkeypatch, 
 
 def test_voix_off_vu_puis_reboot_toujours_refuse(regisseur, monkeypatch, tmp_path):
     """Ceinture : un `off` VU sur `route` tient même si un reboot redit « boot »."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot"); _recevoir(n, "route", "on"); _etat_route(n, "on")
     _cmd(n, "start")
     _recevoir(n, "route", "false"); _etat_route(n, "off", cause="cmd")
@@ -567,7 +459,7 @@ def test_voix_off_vu_puis_reboot_toujours_refuse(regisseur, monkeypatch, tmp_pat
 
 
 def test_voix_relance_sans_confirmation_expire(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
@@ -576,7 +468,7 @@ def test_voix_relance_sans_confirmation_expire(regisseur, monkeypatch, tmp_path)
 
 
 def test_voix_off_de_david_pendant_la_salve_l_annule(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
@@ -589,7 +481,7 @@ def test_voix_off_de_david_pendant_la_salve_l_annule(regisseur, monkeypatch, tmp
 
 @pytest.mark.parametrize("cmd", ["stop", "abort"])
 def test_voix_abort_garde_l_arret_le_go_de_david_rend_la_vitesse(regisseur, monkeypatch, tmp_path, cmd):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -602,7 +494,7 @@ def test_voix_abort_garde_l_arret_le_go_de_david_rend_la_vitesse(regisseur, monk
 
 
 def test_voix_fin_de_seance_garde_l_arret_sans_republier(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
     _tick_a(n, 1100.0)                             # fin par durée
@@ -611,7 +503,7 @@ def test_voix_fin_de_seance_garde_l_arret_sans_republier(regisseur, monkeypatch,
 
 
 def test_voix_fin_de_seance_annule_la_salve_en_vol(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _etat_route(n, "off", cause="boot")
     _cmd(n, "start")
     _voix(n, "go", t=1099.6)                       # relance : 1er « on »
@@ -631,7 +523,7 @@ class _PublieurCasse(rclpy_factice.Publieur):
 
 
 def test_voix_echec_de_publication_du_0_ne_pose_pas_d_arret_fantome(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "route", "on")
     _cmd(n, "start")
     sain = n.pub_speed
@@ -645,7 +537,7 @@ def test_voix_echec_de_publication_du_0_ne_pose_pas_d_arret_fantome(regisseur, m
 
 
 def test_voix_echec_d_un_0_repete_garde_l_arret_deja_pose(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _recevoir(n, "route", "on")
     _cmd(n, "start")
@@ -659,7 +551,7 @@ def test_voix_echec_d_un_0_repete_garde_l_arret_deja_pose(regisseur, monkeypatch
 
 
 def test_voix_callback_qui_leve_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _cmd(n, "start")
 
     def casse(_cmd):
@@ -676,73 +568,6 @@ def test_voix_callback_qui_leve_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_p
 
 def _faults(noeud, kind):
     return [p for t, p in _journal(noeud) if t == f"fault_{kind}"]
-
-
-def test_sim_22_10_lubie_stop_puis_stop_voix_puis_fin_par_duree(regisseur, monkeypatch, tmp_path):
-    """Séquence EXACTE vécue (journal du 22/10) : lubie stop → « stop » →
-    la lubie finit par sa DURÉE → Didier repartait. Il doit rester arrêté
-    jusqu'au « go », qui rend la vitesse en vigueur."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.6")
-    _recevoir(n, "route", "on")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")                       # lubie stop : 0
-    _echos(n)
-    _voix(n, "stop", t=1033.0)                     # 0 republié, arrêt vocal posé
-    _echos(n)
-    _tick_a(n, 1061.0)                             # fin de la lubie par sa durée
-    assert _publie(n, "route_speed") == ["0", "0"]          # AUCUNE vitesse rendue
-    assert _publie(n, "chat_instruction")[1:] == ['""']     # la consigne, elle, est levée
-    assert n.director.status() == {"lubie_banc": "done"}
-    _voix(n, "go", t=1063.0)
-    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
-    assert _publie(n, "route_speed") == ["0", "0", "0.6"]
-
-
-def test_lubie_stop_qui_demarre_pendant_l_arret_le_garde(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.6")
-    _recevoir(n, "route", "on")
-    _cmd(n, "start")
-    _voix(n, "stop", t=1001.0)
-    _echos(n)
-    _fader(n, "0.63")                              # ré-émission sous le seuil : en vigueur 0.63
-    _poi(n, "banc", "enter")                       # la lubie publie son 0
-    assert _publie(n, "route_speed") == ["0", "0"]
-    assert n.voice.hold_before == 0.6              # l'arrêt vocal N'EST PAS levé
-    assert n._speed_before_lubie == 0.6            # référence du fader = vitesse RETENUE, pas 0.63
-    _echos(n)
-    _tick_a(n, 1061.0)                             # fin par durée : rien rendu
-    assert _publie(n, "route_speed") == ["0", "0"]
-
-
-def test_go_pendant_lubie_et_arret_une_seule_publication(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.6")
-    _recevoir(n, "route", "on")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _voix(n, "stop", t=1010.0)
-    _echos(n)
-    _voix(n, "go", t=1012.0)                       # ferme la lubie ET lève l'arrêt
-    assert _publie(n, "route_speed") == ["0", "0", "0.6"]   # UNE seule vitesse
-    assert [p["closed_by"] for p in _faults(n, "stop")] == ["voix"]
-    assert n.voice.hold_before is None and n.director.status() == {"lubie_banc": "done"}
-
-
-def test_fader_pendant_lubie_et_arret_leve_les_deux_sans_publier(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.6")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _voix(n, "stop", t=1010.0)
-    _echos(n)
-    _fader(n, "0.9")                               # David : geste au-delà du seuil
-    assert n.voice.hold_before is None
-    assert [p["closed_by"] for p in _faults(n, "stop")] == ["fader"]
-    assert _publie(n, "route_speed") == ["0", "0"]          # rien publié par nous
 
 
 def test_batterie_pendant_l_arret_rien_publie_et_journalisee(regisseur, monkeypatch, tmp_path):
@@ -777,26 +602,10 @@ def test_fin_de_batterie_pendant_l_arret_rien_publie(regisseur, monkeypatch, tmp
     assert _publie(n, "route_speed") == ["0.4", "0", "0.4"]
 
 
-def test_abort_pendant_lubie_et_arret_la_lubie_rend_sa_vitesse(regisseur, monkeypatch, tmp_path):
-    """Lot S1, M2 : l'abort GARDE l'arrêt vocal ; la lubie révoquée ne rend donc RIEN (règle
-    générale : jamais de vitesse non nulle sous un arrêt vocal). Le « go » de David rend la
-    vitesse ensuite. (Avant : arrêt levé sans republier, puis la lubie rendait 0,6.)"""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.6")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _voix(n, "stop", t=1010.0)
-    _cmd(n, "abort")
-    assert _publie(n, "route_speed") == ["0", "0"]
-    _voix(n, "go", t=1013.0)
-    assert _publie(n, "route_speed") == ["0", "0", "0.6"]
-
-
 # --- rehearsal/journal : le journal en direct, pour le panneau « Coulisses » (18/11) ---
 
 def test_journal_en_direct_publie_chaque_evenement(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     # VOLATILE depth 10 (qos entier = défaut ROS) : jamais latché, un vieil événement
     # ne rejoue pas à l'ouverture de la page.
     assert n.publishers["rehearsal/journal"].qos == 10
@@ -812,7 +621,7 @@ def test_journal_en_direct_publie_chaque_evenement(regisseur, monkeypatch, tmp_p
 
 def test_journal_en_direct_une_erreur_de_publication_ne_tue_pas_le_regisseur(
         regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
 
     def casse(_msg):
         raise RuntimeError("publication impossible")
@@ -833,7 +642,7 @@ SEANCE_TERMINEE = '{"seance": "terminee", "arret_vocal": false}'
 
 
 def test_etat_seance_latche_et_publie_au_demarrage(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     # TRANSIENT_LOCAL depth 1 : une page ouverte APRÈS le START voit l'état courant.
     qos = n.publishers["rehearsal/state"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
@@ -841,7 +650,7 @@ def test_etat_seance_latche_et_publie_au_demarrage(regisseur, monkeypatch, tmp_p
 
 
 def test_etat_seance_start_fin_par_duree_et_rejeu(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _cmd(n, "start")
     _cmd(n, "start")                               # déjà démarrée : rien de nouveau
     _tick_a(n, 1100.0)                             # fin par durée
@@ -852,7 +661,7 @@ def test_etat_seance_start_fin_par_duree_et_rejeu(regisseur, monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("cmd", ["stop", "abort"])
 def test_etat_seance_stop_et_abort_terminent(regisseur, monkeypatch, tmp_path, cmd):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _cmd(n, cmd)                                   # avant START : inerte, rien publié
     assert _publie(n, "rehearsal/state") == [SEANCE_ATTENTE]
     _cmd(n, "start")
@@ -861,7 +670,7 @@ def test_etat_seance_stop_et_abort_terminent(regisseur, monkeypatch, tmp_path, c
 
 
 def test_etat_arret_vocal_pose_par_stop_leve_par_go(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -874,7 +683,7 @@ def test_etat_arret_vocal_pose_par_stop_leve_par_go(regisseur, monkeypatch, tmp_
 def test_etat_arret_vocal_pose_hors_seance_puis_go_ignore(regisseur, monkeypatch, tmp_path):
     """Le cas du 31/10 : « stop » de David hors séance retient Didier ; un « go » de Didier
     (lot S1 : celui de David, lui, s'applique) est ignoré -- la page doit pouvoir l'afficher."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _voix(n, "stop", t=1001.0)
     _voix(n, {"cmd": "go", "origine": "didier"}, t=1005.0)
@@ -883,7 +692,7 @@ def test_etat_arret_vocal_pose_hors_seance_puis_go_ignore(regisseur, monkeypatch
 
 
 def test_etat_arret_vocal_leve_par_le_fader(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
@@ -894,7 +703,7 @@ def test_etat_arret_vocal_leve_par_le_fader(regisseur, monkeypatch, tmp_path):
 
 def test_etat_arret_vocal_garde_par_abort(regisseur, monkeypatch, tmp_path):
     # Lot S1, M2 : l'arrêt vocal survit à l'abort — la page le montre toujours.
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
     _cmd(n, "abort")
@@ -903,7 +712,7 @@ def test_etat_arret_vocal_garde_par_abort(regisseur, monkeypatch, tmp_path):
 
 
 def test_etat_arret_vocal_garde_par_la_fin_de_seance(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=100)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=100)
     _cmd(n, "start")
     _voix(n, "stop", t=1001.0)
     _tick_a(n, 1100.0)                             # fin par durée
@@ -912,11 +721,10 @@ def test_etat_arret_vocal_garde_par_la_fin_de_seance(regisseur, monkeypatch, tmp
 
 
 def test_etat_ne_trahit_jamais_le_tirage(regisseur, monkeypatch, tmp_path):
-    """Une lubie (stop=true) puis une batterie démarrent et finissent : l'état
-    publié ne bouge pas, et aucun message n'en cite la panne."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE, BATTERIE])
+    """Une batterie démarre et finit : l'état publié ne bouge pas, et aucun message n'en
+    cite la panne. (L5-3b : la lubie qui la précédait est supprimée.)"""
+    n = _creer(regisseur, monkeypatch, tmp_path, [BATTERIE])
     _cmd(n, "start")
-    _poi(n, "banc", "enter")                       # lubie : route_speed 0, consigne posée
     _tick_a(n, 1200.0)                             # batterie démarre
     _tick_a(n, 1211.0)                             # batterie finie
     assert _publie(n, "rehearsal/state") == [SEANCE_ATTENTE, SEANCE_EN_COURS]

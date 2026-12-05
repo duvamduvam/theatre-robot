@@ -22,6 +22,12 @@ réglable, journalisé, lisible — pas encore avec la vraie perception (script�
 > inclut `rehearsal.launch.py` et démarre `jeu_node` (respawn), seul point d'entrée ; le cycle
 > de lancement `didier_jeu` ↔ `didier_rehearsal` est cassé. Partout où ce texte dit
 > « `jeu:=true` », lire « toujours ».
+>
+> **Lot L5-3b (05/12, T55, décidé le 05/12)** : les lubies de scénario ne sont plus sautées,
+> elles sont **supprimées** avec leur code (type `lubie`, déclencheurs `t: poi`, paramètre
+> `jeu`). Le sélecteur est le seul à produire des écarts ; là où ce texte parle des lubies du
+> régisseur ou de leur saut, lire « n'existent plus ». Les champs `lubie` / `fermeture` des POI
+> restent dans les itinéraires (matériau possible du sélecteur), plus lus en machine.
 
 ## 0. Ce que A1 prouve, et ce qu'il ne prouve pas
 

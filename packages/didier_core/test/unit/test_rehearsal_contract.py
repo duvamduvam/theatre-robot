@@ -9,7 +9,7 @@ Trois garanties :
  3. l'itinéraire livré (config/rue.yaml) est valide, reste sur le trottoir du
     monde rue.sdf, et ses POI sont exactement ceux attendus ;
  4. lot R3 « chantiers » : itinéraire (30 POI dans l'ordre de la marche, étude
-    §13.3) et scénario (20 bugs du §13.5, 30 lubies) gravés, topics et bornes
+    §13.3) et scénario (20 bugs du §13.5 ; ses 30 lubies supprimées en L5-3b) gravés, topics et bornes
     partagés avec chat_node gravés.
 """
 import pathlib
@@ -154,10 +154,11 @@ def test_garde_fou_domaine():
         with pytest.raises(RuntimeError) as exc:
             check_domain(env)
         assert "42 est le vrai robot" in str(exc.value)
-    # Gravé COMPLET (lot R3 : instruction 0 -> 120, lubie 120, chat 60 — étude §13.4).
+    # Gravé COMPLET (lot R3 : instruction 0 -> 120, chat 60 — étude §13.4 ; `lubie` supprimée
+    # en L5-3b, T55).
     assert contracts.FAULT_MAX_DURATION_S == {"relay": 60.0, "pause": 30.0, "kill": 0.0,
                                               "speed": 120.0, "instruction": 120.0,
-                                              "lubie": 120.0, "chat": 60.0}
+                                              "chat": 60.0}
 
 
 def test_launch_off_par_defaut():
@@ -255,32 +256,18 @@ def test_itineraire_chantiers():
     assert titan.radius == 6.0 and (x - titan.x) ** 2 + (y - titan.y) ** 2 < titan.radius ** 2
 
 
-def test_scenario_chantiers_20_bugs_et_30_lubies():
+def test_scenario_chantiers_20_bugs():
+    """L5-3b (T55, décidé le 05/12) : les 30 lubies écrites et leurs déclencheurs POI sont
+    supprimés ; le scénario ne porte plus que les 20 bugs, tous à instant tiré."""
     from didier_rehearsal.scenario import load_scenario
     data = _yaml("config", "scenarios", "chantiers.yaml")
     assert (data["name"], data["seed"], data["duration_s"]) == ("chantiers", 0, 900)
-    raw_bugs = [f for f in data["faults"] if f["type"] != "lubie"]
-    raw_lubies = [f for f in data["faults"] if f["type"] == "lubie"]
+    raw_bugs = data["faults"]
     assert [f["id"] for f in raw_bugs] == list(CHANTIERS_BUGS)
     assert all(f["t"] == "random" for f in raw_bugs)
-    assert len(raw_lubies) == 30
-    # une lubie par POI, dans l'ordre de la marche, id = lubie_<poi>
-    assert [f["poi"] for f in raw_lubies] == list(CHANTIERS_POI)
-    for f in raw_lubies:
-        assert f["id"] == f"lubie_{f['poi']}" and f["t"] == "poi" and "text" not in f
-        if f["poi"] == "titan_grise":
-            assert (f["p"], f["duration_s"], f["stop"]) == (1.0, 90, True)   # le final, toujours
-        else:
-            assert (f["p"], f["duration_s"]) == (0.4, 60)
-    # chargé CONTRE l'itinéraire du même nom : chaque POI existe, chaque lubie a un texte
-    route = load_route(_yaml("config", "chantiers.yaml"))
-    sc = load_scenario(data, pois={p.name: p.lubie for p in route.pois})
-    bugs = {f.id: (f.type, f.duration_s, f.params) for f in sc.faults if f.type != "lubie"}
+    sc = load_scenario(data)
+    bugs = {f.id: (f.type, f.duration_s, f.params) for f in sc.faults}
     assert bugs == CHANTIERS_BUGS
-    tirees = {f.id for f in sc.faults if f.type == "lubie"}
-    assert tirees | set(sc.undrawn) == {f"lubie_{n}" for n in CHANTIERS_POI}
-    assert not tirees & set(sc.undrawn)
-    assert "lubie_titan_grise" in tirees
 
 
 def test_launch_passe_l_itineraire_au_regisseur():
@@ -308,8 +295,8 @@ def _appels(src, nom):
 def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
     """Lot L5-3 (un seul chemin de décision, décision du 02/11 « le sélecteur seul décideur du
     corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, qui écoute jeu/chat_move
-    (le sélecteur) et jamais rehearsal/chat_move (la bouche), paramètre `jeu` vrai (lubies du
-    scénario sautées) — PAR DÉFAUT dans le nœud, sans remap ni paramètre dans le launch : un
+    (le sélecteur) et jamais rehearsal/chat_move (la bouche) — PAR DÉFAUT dans le nœud, sans
+    remap ni paramètre dans le launch (L5-3b : plus de paramètre `jeu` du tout) : un
     `ros2 run` seul se comporte pareil. Et ce launch ne démarre plus jeu_node : c'est le launch
     du sélecteur qui l'inclut (cycle de lancement supprimé)."""
     import ast
@@ -324,10 +311,10 @@ def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
     assert ecoute == "JEU_CHAT_MOVE"
     assert "REHEARSAL_CHAT_MOVE" not in [getattr(c.args[1], "attr", "") for c in appels
                                          if c.func.attr == "create_subscription"]
-    [jeu] = [ast.literal_eval(c.args[1]) for c in appels if c.func.attr == "declare_parameter"
-             and ast.literal_eval(c.args[0]) == "jeu"]
-    assert jeu is True
-    assert inspect.signature(Director).parameters["jeu"].default is True
+    # L5-3b (T55) : le paramètre `jeu`, qui ne faisait plus que sauter les lubies du scénario,
+    # est supprimé du nœud et de l'ordonnanceur.
+    assert "jeu" not in [ast.literal_eval(c.args[0]) for c in appels if c.func.attr == "declare_parameter"]
+    assert "jeu" not in inspect.signature(Director).parameters
     assert JEU_CHAT_MOVE == "jeu/chat_move"
     src = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
     declares = {c.args[0].value for c in _appels(src, "DeclareLaunchArgument")}

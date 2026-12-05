@@ -48,38 +48,39 @@ lire **après**, jamais pendant (étude §4.3).
 reboot → respawn → **aucun** `route on` et Didier immobile, GO de David → `route on` et
 Didier repart, couverture du scénario au journal).
 
-## Lot R3 — « chantiers » : 20 bugs, 30 lubies (étude §13)
+## Lot R3 — « chantiers » : 20 bugs (étude §13)
+
+**L5-3b (05/12, T55, décidé le 05/12)** : les 30 lubies écrites au scénario sont supprimées
+avec leur code — type `lubie`, déclencheur POI (`t: poi`, tirage `p`, `undrawn`), paramètre
+`jeu` qui les sautait, fermeture au fader ou à la voix, saut de la lubie de l'objet visé. Le
+sélecteur de jeu (`didier_jeu`) est le seul à produire des écarts ; un écart précis imposé à un
+endroit précis lui serait donné, pas au régisseur. Un scénario qui en porte encore est refusé.
 
 | Nouveauté | Contrat |
 |---|---|
-| déclencheur POI | `t: poi` + `poi: <nom>` : part sur l'`enter` du POI (`rehearsal/poi_event`), **une seule fois** (sauté pour cible occupée = pas de seconde chance). `p` (0..1) = tirage **au chargement** avec la graine, après les `t: random` ; les écartés sont listés `undrawn` dans `scenario_loaded`. Jamais atteint = `skipped` à la fin |
-| type `lubie` | `{poi, text?, stop?: true, restore?: 1.0}`, cible `speed`, max 120 s : consigne sur `chat_instruction` (`text`, sinon champ `lubie` du POI) + `route_speed` 0 ; à la fin `""` + la vitesse en vigueur (seulement si `stop`, voir plus bas) |
 | type `chat` | `{op: delay\|garble\|deaf\|mute\|phantom, params}`, cible `chat`, max 60 s (`phantom` ponctuel) : JSON `{"op", "params", "until_ms"}` sur `rehearsal/chat_fault`, `{"op": "pass"}` à la fin (sauf `phantom` : ponctuel, cible propre `chat:phantom`, rien à lever). Durée 0 refusée hors phantom (0 = plafond 60 s côté chat_node). Pas de chien de garde : chat_node borne aussi à 60 s |
 | `instruction` | bornée (max 120 s) : `""` publié à la fin si durée > 0 ; à 0, ponctuelle comme en R2 |
-| `route_file` (régisseur) | le MÊME itinéraire que `route_driver` : un POI inconnu ou une lubie sans texte = refus au démarrage, tirés ou non |
+| `route_file` (régisseur) | le MÊME itinéraire que `route_driver` : ses POI font le vocabulaire d'« aller voir » et les tours |
 
-Les messages EXACTS (instruction, lubie, chat) sortent de `director.messages()`,
+Les messages EXACTS (instruction, chat) sortent de `director.messages()`,
 pur et gravé par test — mêmes chaînes que les tests du dépôt vision.
 
-**Fermeture au fader, vitesse rendue, reset** (revue adversariale du 14/10, tests `test_director_node.py`) :
-- Pendant une lubie `stop`, une consigne `route_speed` EXTERNE (fader, page) qui s'écarte de plus de 0,05 de la vitesse d'avant la lubie la **ferme aussitôt** : `fault_stop` avec `closed_by: fader`, consigne levée, vitesse **non rendue** (David vient de la fixer). Ré-émissions du boîtier et jitter ≤ 0,05 ne ferment rien ; le régisseur reconnaît l'écho de ses propres publications.
-- Fin d'un `speed` ou d'une lubie : la vitesse rendue est la dernière consigne externe, sinon `speed:=` du launch, sinon `restore` du scénario (dernier recours).
+**Vitesse rendue, reset** (revue adversariale du 14/10, tests `test_director_node.py`) :
+- Le régisseur reconnaît l'écho de ses propres publications `route_speed` ; une consigne EXTERNE (fader, page) qui s'écarte de plus de 0,05 de la vitesse retenue lève un arrêt vocal (ré-émissions du boîtier et jitter ≤ 0,05 : rien).
+- Fin d'un `speed` : la vitesse rendue est la dernière consigne externe, sinon `speed:=` du launch, sinon `restore` du scénario (dernier recours).
 - `stop`/`abort` avant `start` ne fait rien ; `start` après la fin **rejoue** la séance (même timeline, `scenario_reset` au journal).
-- POI franchi hors séance : journalisé `poi_enter_ignored` (`before_start`/`ended`), pas mémorisé — envoyer `start` AVANT `route on`.
+- POI franchis : journalisés `poi_enter` / `poi_exit` en séance (V-R3 les compte), `poi_enter_ignored` (`before_start`/`ended`) hors séance ; ils ne déclenchent plus rien (L5-3b).
 
 `config/chantiers.yaml` : 30 POI dans l'ordre réel de la marche (Nefs → Titan
-grise), chacun avec `lubie` (envoyée telle quelle au chat) et `fermeture` (pour
-David au débrief, lue par personne en machine). ⚠️ Positions **provisoires**
+grise), chacun avec `lubie` et `fermeture` : textes de David gardés tels quels, **plus lus en
+machine** depuis L5-3b (matériau possible du sélecteur). ⚠️ Positions **provisoires**
 (polyligne droite) : le lot monde (`chantiers.sdf`) les recale.
-`config/scenarios/chantiers.yaml` : les 20 bugs du §13.5 en `t: random` + une
-lubie `t: poi` par POI (`p: 0.4`, la Titan grise toujours).
+`config/scenarios/chantiers.yaml` : les 20 bugs du §13.5 en `t: random`.
 
 ```bash
 ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=chantiers
 ```
 
-Depuis L5-3 (05/12) le sélecteur tourne toujours : ces lubies du scénario sont **sautées**
-(`fault_skip`, `reason: "jeu"`), seuls les bugs partent ; le sélecteur joue les siennes.
 
 ## Lot A1 — le sélecteur de jeu décide (02/11)
 
@@ -95,10 +96,9 @@ régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qu
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
 du `stop` (si le répertoire est illisible, le sélecteur ne fait que relayer stop/go), et
 plus de cycle `didier_jeu` ↔ `didier_rehearsal`. Ce sont les DÉFAUTS du nœud, sans remap
-ni paramètre dans le launch : abonné à `jeu/chat_move`, paramètre `jeu` (lot S1) vrai —
-**les lubies du scénario ne partent pas** (`fault_skip`,
-`reason: "jeu"`), le sélecteur a les siennes. `scenario:=jeu-a1` :
-scénario VIDE (0 bug, 0 lubie), qu'il faut quand même **starter** (hors séance, le
+ni paramètre dans le launch : abonné à `jeu/chat_move` ; depuis L5-3b, plus de lubie au
+scénario ni de paramètre `jeu`, le sélecteur est seul à en produire. `scenario:=jeu-a1` :
+scénario VIDE (0 bug), qu'il faut quand même **starter** (hors séance, le
 sélecteur ne prend aucune initiative et le régisseur refuse ses gestes, lot S1 R2). `rehearsal/objects` porte depuis A1 `x`, `y`
 de chaque objet (le sélecteur oriente le regard d'une lubie).
 
@@ -113,8 +113,8 @@ d'arrêt et ce que David demande, `didier` pour le `marche: stop` interprété p
 LLM (et les reprises et lubies du sélecteur) ; les anciennes formes
 (`json.dumps("go"|"stop")`, objet sans `origine`) sont lues `david`
 (`theatre_contrats.chat_move.lire_chat_move`). Le régisseur décide (`director.VoiceMove`, pur) et
-agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journalisé
-`voice_move` avec son `origine` (`effect` : `close_lubie` | `resume` | `relaunch` |
+agit par `route` / `route_speed`. Tout ordre est journalisé
+`voice_move` avec son `origine` (`effect` : `resume` | `relaunch` |
 `hold` | `ignored` + `reason`).
 
 - **Origine (lot S1, règle R1 du 25/11)** : un `stop` n'est **jamais** ignoré, séance
@@ -125,19 +125,18 @@ agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journali
   Origine inconnue : `stop` lu `david`, `go` ignoré (`origine_inconnue`). Supprimé :
   toute condition de séance sur la marche.
 
-- **go** : ferme la lubie active (`closed_by: "voix"`, la vitesse en vigueur
-  EST rendue), sinon lève l'arrêt vocal (vitesse d'avant, plafonnée), sinon
+- **go** : lève l'arrêt vocal (vitesse d'avant, plafonnée), sinon
   relance une route OFF **par reboot** — `route_state` latché `off` ET
   `route_state_cause` latchée `boot` (salve de 3 `on`, confirmée par
   `route_state`). **Jamais** après une extinction par commande (cause `cmd`,
   ou `off`/`false`/`0` vu sur `route`) : `route_off_par_david` ; cause jamais
   reçue : `cause_inconnue`. Anti-rebond 2 s.
-- **stop** : `route_speed 0` **toujours** republié (même pendant une lubie, même
+- **stop** : `route_speed 0` **toujours** republié (même
   hors séance), arrêt vocal **toujours** posé sans jamais écraser une vitesse déjà
   retenue ; pas d'anti-rebond.
 - **Règle générale** (défaut trouvé en sim le 22/10) : tant qu'un arrêt vocal
   est posé, le régisseur ne publie **jamais** de vitesse non nulle, sauf par
-  « go » ou levée au fader — une lubie qui finit ne rend rien, une panne
+  « go » ou levée au fader — une panne
   `speed` ne publie rien (`"suppressed_by": "voice_hold"` au journal).
 - Vitesse en vigueur : celle d'une panne `speed` active, sinon le fader.
   Le fader lève l'arrêt vocal sans rien publier. Abort / fin de séance le
@@ -145,8 +144,8 @@ agit par `route` / `route_speed`, comme pour les lubies. Tout ordre est journali
   qui suivait ne rendait plus rien) et annulent une salve de relance.
 - **Relance sous arrêt** (relecture adverse du 28/11 : STOP de David, reboot, Didier
   repartait à la vitesse du launch de route_driver, sans GO) : la vitesse tenue
-  (`director.vitesse_tenue`) vaut 0 sous tout arrêt vocal, quelle que soit son origine,
-  ou une lubie stop ; sous une panne `speed`, le min de sa valeur et du fader. Tant
+  (`director.vitesse_tenue`) vaut 0 sous tout arrêt vocal, quelle que soit son origine ;
+  sous une panne `speed`, le min de sa valeur et du fader. Tant
   qu'elle est nulle, ni la relance après kill ni la salve vocale n'envoient `on` ; la
   relance reste armée sans expirer (`route_reenable_held`) et part à la levée de l'arrêt.
   Une manœuvre acceptée, la fin de séance ou un `on` venu d'ailleurs l'annulent
@@ -188,7 +187,7 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   `no_position` | `route_off_by_david` | `no_pose` (pose vérité terrain > 600 ms) |
   `too_far` (> 40 m). Accepté en séance comme hors séance ; l'arrêt vocal
   est levé à la vitesse du « go » (jamais au-dessus du fader ni d'une
-  batterie), une lubie active est fermée (`closed_by: "voix"`).
+  batterie).
 - **Ordre** : `route_goto` (`{"name","x","y","standoff"}` ou `"cancel"`). **Standoff**
   (`director.standoff_pour`) = `max(1,5 ; emprise + 0,5 + 0,5 ; emprise + garde + 0,5)` du CENTRE
   de l'objet : emprise (`emprise_m` du tableau), rayon balayé de Didier (`GOTO_DIDIER_RAYON_M`,
@@ -209,10 +208,6 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   `route_state` : `on` / `off` / `goto` / `arrived`.
 - **Fader à 0** (manœuvre ET suivi d'itinéraire) : zéro franc, aucun pivot,
   publié à chaque tick (le créneau 20 du mux reste tenu).
-- **Lubie de la cible** : son « enter » arrive pendant l'approche (quand le
-  standoff est sous le rayon du POI) ; pendant la manœuvre et à l'arrivée, le régisseur la SAUTE
-  (`lubie_skipped`, `reason: goto_target`) — Didier joue l'objet lui-même.
-  Les autres lubies restent possibles.
 - **Arrêt** : « stop » vocal et abort publient `cancel` ; `cancel`,
   `route off`, `route on` -> zéro franc immédiat. Ceinture : route_driver
   refuse aussi un ordre tant que la route est OFF par David.
@@ -247,8 +242,8 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   `{"cmd": "avancer", "metres": m}` (0,1 ≤ m ≤ 5, négatif refusé : pas de recul).
   Journal `tourner` / `avancer` (`accepted`, `invalid` + `reason`
   illisible|hors_bornes|recul, `route_off_by_david`, `no_pose`).
-- **Acceptation** : exactement celle d'« aller voir » (arrêt vocal levé, lubie
-  fermée, salve annulée, `stop`/abort -> `cancel`, reprise au « go »).
+- **Acceptation** : exactement celle d'« aller voir » (arrêt vocal levé,
+  salve annulée, `stop`/abort -> `cancel`, reprise au « go »).
 - **Ordres** `route_goto` : `{"turn_rad"}` (pivot seul, rotation intégrée,
   15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m"}` (DRIVE à
   cap tenu, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
@@ -281,7 +276,7 @@ laborieux »). Même canal que M1/M2.
   `route_off_by_david`, `no_pose`, `too_far` jugé au CENTRE du tour), même
   réponse au geste que M1. `rehearsal/objects` porte `"tour": true|false`
   (15/11) : le chat dit au LLM de quels objets il peut faire le tour.
-  Acceptation : celle d'« aller voir » (lubie de l'objet tourné sautée).
+  Acceptation : celle d'« aller voir ».
 - **Ordre** `route_goto` : `{"name": "tour de <poi>", "orbit_x", "orbit_y",
   "orbit_r", "orbit_dir": 1|-1}` -> approche du point du cercle le plus proche
   (ALIGN/DRIVE), ORBIT (croisière 0,35 m/s, correction radiale, angle balayé

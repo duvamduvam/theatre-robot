@@ -16,7 +16,7 @@ import math
 
 import pytest
 
-from test_director_node import (LUBIE, _cmd, _creer, _echos, _etat_route, _fader,
+from test_director_node import (_cmd, _creer, _echos, _etat_route, _fader,
                                                  _journal, _publie, _recevoir, _voix,
                                                  regisseur)  # noqa: F401 (fixture)
 from test_director_node_goto import _odom
@@ -94,7 +94,7 @@ def _ordres(noeud):
 
 
 def test_node_tourner_accepte_hors_seance(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _odom(n, 1.0, 0.0)
     _geste(n, {"cmd": "tourner", "angle_deg": 90, "bavard": "x"})
@@ -106,7 +106,7 @@ def test_node_tourner_accepte_hors_seance(regisseur, monkeypatch, tmp_path):
 
 
 def test_node_avancer_refus_recul_rien_ne_part(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _geste(n, {"cmd": "avancer", "metres": -2})
     assert [p for t, p in _journal(n) if t == "avancer"] == [
@@ -119,7 +119,7 @@ def test_node_avancer_refus_recul_rien_ne_part(regisseur, monkeypatch, tmp_path)
 
 
 def test_node_geste_refuse_route_off_par_david(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _recevoir(n, "route", "off")                    # `off` de David VU
@@ -131,14 +131,14 @@ def test_node_geste_refuse_route_off_par_david(regisseur, monkeypatch, tmp_path)
 
 
 def test_node_geste_sans_pose_refuse(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _geste(n, {"cmd": "avancer", "metres": 1})
     assert [p["effect"] for t, p in _journal(n) if t == "avancer"] == ["no_pose"]
     assert _ordres(n) == []
 
 
 def test_node_tourner_leve_l_arret_vocal(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _odom(n, 1.0, 0.0)
@@ -153,7 +153,7 @@ def test_node_tourner_leve_l_arret_vocal(regisseur, monkeypatch, tmp_path):
 
 
 def test_node_stop_annule_le_geste(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _geste(n, {"cmd": "avancer", "metres": 3})
     _etat_route(n, "goto")
@@ -164,7 +164,7 @@ def test_node_stop_annule_le_geste(regisseur, monkeypatch, tmp_path):
 
 
 def test_node_go_apres_pivot_rejoint(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _cmd(n, "start")
     _odom(n, 1.0, 0.0, t=1001.0)

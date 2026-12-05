@@ -268,11 +268,11 @@ class Regisseur:
         if isinstance(cmd, dict):
             refus = self.voice.geste_refuse(origine, self.en_seance)
             if refus is None:
-                self.voice.accept_goto(lubie_active=False, speed_in_effect=0.7)
+                self.voice.accept_goto(speed_in_effect=0.7)
                 self.vitesse = 0.7                                        # la manœuvre roule
             self.effets.append((t, cmd["cmd"], refus or "accepted"))
             return
-        d = self.voice.decide(cmd, t, lubie_active=False, route_on=True, relaunch_refusal="route_off_par_david",
+        d = self.voice.decide(cmd, t, route_on=True, relaunch_refusal="route_off_par_david",
                               speed_in_effect=0.7, origine=origine)
         if d.speed is not None:
             self.vitesse = d.speed
@@ -306,7 +306,7 @@ def test_r5_stop_de_didier_applique_puis_il_repart(seance):
 
 def test_r5_geste_de_david_hors_seance_il_part():
     reg = Regisseur(en_seance=False)
-    reg.voice.decide("stop", 0.0, lubie_active=False, route_on=True, relaunch_refusal=None,
+    reg.voice.decide("stop", 0.0, route_on=True, relaunch_refusal=None,
                      speed_in_effect=0.7, origine="didier")            # arrêté par Didier avant
     reg.vitesse = 0
     jouer_avec_regisseur(fabriquer(pools={}), reg, 3.0, [(1.0, bouche(dict(AV_ELEPHANT_DAVID)))], seance=False)

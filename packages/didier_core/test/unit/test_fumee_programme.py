@@ -331,8 +331,9 @@ def test_valeurs_attendues_du_plan_gravees():
     # L4c : 16 -> 19 (TC15 et TC17 la paire STOP / GO de la page, TC18 le BUG ; l'arrêt devient TC19).
     # L4d-1a : 19 -> 22 (TC19 liaison perdue, TC20 le lien revient, TC21 un seul écrivain ; l'arrêt, TC22).
     # T6 (05/12) : 22 -> 24 (TC23 route off -> zéro, TC24 la télécommande écrase la route : ex-V-R1).
+    # L5-3b (05/12, T55) : chantiers 21 -> 12 (les 9 vérifications des lubies écrites du scénario).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
-                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 21, "a1": 18, "telecommande": 24,
+                       "audio": 10, "corps_sur": 25, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
                        "objets": 13, "conversation": 20}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [

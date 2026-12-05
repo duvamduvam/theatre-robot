@@ -222,13 +222,14 @@ KILLABLE = ("route_driver",)
 # 0 = ponctuelle seulement. `instruction` est passée de 0 à 120 au lot R3
 # (consigne bornée, levée par "" à la fin) — rétro-compatible : à 0 elle reste
 # ponctuelle. 120 = la péremption locale de chat_node pour une consigne.
+# `lubie` (120) supprimée en L5-3b (T55) : plus de lubie écrite au scénario.
 FAULT_MAX_DURATION_S = {"relay": 60.0, "pause": 30.0, "kill": 0.0, "speed": 120.0,
-                        "instruction": 120.0, "lubie": 120.0, "chat": 60.0}
+                        "instruction": 120.0, "chat": 60.0}
 
-# Fermeture d'une lubie AU FADER (revue adversariale R3) : pendant une lubie
-# qui a arrêté Didier, une consigne route_speed EXTERNE (fader du boîtier,
-# page scène) qui s'écarte de PLUS de ce seuil de la vitesse en vigueur avant
-# la lubie = David a bougé le fader -> la lubie se termine. Un seuil et pas
+# Geste de David AU FADER (revue adversariale R3, né pour fermer une lubie du scénario,
+# supprimée en L5-3b) : sous un arrêt vocal, une consigne route_speed EXTERNE (fader du
+# boîtier, page scène) qui s'écarte de PLUS de ce seuil de la vitesse retenue = David a bougé
+# le fader -> l'arrêt est levé (director.VoiceMove.fader). Un seuil et pas
 # l'égalité stricte : le boîtier de faders peut ré-émettre en continu sa
 # position, avec le jitter de son ADC — une ré-émission n'est pas un geste
 # (la page, elle, n'envoie qu'au changement).

@@ -17,16 +17,15 @@ Banc : celui de test_director_node.py (rclpy simulé, journal relu sur disque). 
 doivent rougir (jouées le 28/11) :
   - garde `_arret_tenu` retirée du tick -> test_stop_david_puis_reboot_aucune_vitesse_avant_le_go,
     test_stop_pendant_la_mort_de_route_driver_vitesse_0_a_la_renaissance,
-    test_stop_de_didier_retient_aussi_la_relance, test_lubie_stop_retient_la_relance ;
+    test_stop_de_didier_retient_aussi_la_relance ;
   - republication à la cause « boot » retirée -> test_stop_pendant_la_mort_…_renaissance,
     test_renaissance_rend_le_fader_de_david ;
   - republication au premier « on » retirée -> test_route_on_de_david_apres_renaissance_republie_le_0 ;
   - échéance non repoussée dans hold() -> test_hold_n_expire_pas_et_la_relance_part_a_la_levee,
-    test_stop_david_puis_reboot_…, test_stop_pendant_la_mort_…, test_lubie_stop_retient_la_relance ;
+    test_stop_david_puis_reboot_…, test_stop_pendant_la_mort_… ;
   - `held` ignoré par relaunch_due -> test_salve_retenue_ne_part_pas_et_expire,
-    test_salve_vocale_fader_a_zero_aucun_on ;
-  - lubie stop ignorée par vitesse_tenue -> test_vitesse_tenue_zero_sous_tout_arret_…,
-    test_lubie_stop_retient_la_relance.
+    test_salve_vocale_fader_a_zero_aucun_on.
+(L5-3b : la lubie stop du scénario est supprimée, son test et sa ligne de vitesse_tenue avec.)
 Relecture adverse de la PR #68 (28/11), mêmes règles, toutes rouges :
   - B2 manœuvre acceptée sans annuler la relance -> test_b2_manoeuvre_acceptee_annule_la_relance_retenue ;
   - C1 rétablissement au seul « on » -> test_c1_* (et 3 autres) ;
@@ -53,7 +52,7 @@ from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy,
 
 from test_director_node_goto import _aller_voir, _intention, _odom, _ordres
 from test_director_tour import TOUR_BANC, _tours_frere
-from test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _etat_route, _fader, _journal, _poi,
+from test_director_node import (BATTERIE, _cmd, _creer, _etat_route, _fader, _journal,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
 REBOOT = {"id": "reboot", "type": "kill", "t": 5, "process": "route_driver", "reenable": True}
@@ -66,22 +65,21 @@ GO_DAVID = {"cmd": "go", "origine": "david"}
 # --- logique pure ---------------------------------------------------------------------
 
 def test_vitesse_tenue_zero_sous_tout_arret_sinon_panne_sinon_en_vigueur():
-    assert vitesse_tenue(arret_vocal=True, lubie_stop=False, panne_speed=1.0, en_vigueur=0.5) == 0
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=True, panne_speed=None, en_vigueur=0.5) == 0
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=0.5) == 0.4
+    assert vitesse_tenue(arret_vocal=True, panne_speed=1.0, en_vigueur=0.5) == 0
+    assert vitesse_tenue(arret_vocal=False, panne_speed=0.4, en_vigueur=0.5) == 0.4
     # Panne `speed` : le MIN avec la vitesse en vigueur, le plus prudent gagne (relecture C2).
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=1.0, en_vigueur=0.5) == 0.5
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=0.3) == 0.3
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=0.4, en_vigueur=None) == 0.4
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=None, en_vigueur=0.3) == 0.3
-    assert vitesse_tenue(arret_vocal=False, lubie_stop=False, panne_speed=None, en_vigueur=None) is None
+    assert vitesse_tenue(arret_vocal=False, panne_speed=1.0, en_vigueur=0.5) == 0.5
+    assert vitesse_tenue(arret_vocal=False, panne_speed=0.4, en_vigueur=0.3) == 0.3
+    assert vitesse_tenue(arret_vocal=False, panne_speed=0.4, en_vigueur=None) == 0.4
+    assert vitesse_tenue(arret_vocal=False, panne_speed=None, en_vigueur=0.3) == 0.3
+    assert vitesse_tenue(arret_vocal=False, panne_speed=None, en_vigueur=None) is None
 
 
 def test_preuve_du_relecteur_le_stop_retient_la_relance():
     """La preuve de la relecture, rejouée : stop de David (retenue 0,5), relance armée sur la
     route latchée « on » — mais sous l'arrêt, hold() remplace due() : rien ne part."""
     voix = VoiceMove()
-    assert voix.decide("stop", 0.0, lubie_active=False, route_on=True, relaunch_refusal=None,
+    assert voix.decide("stop", 0.0, route_on=True, relaunch_refusal=None,
                        speed_in_effect=0.5).speed == 0
     assert (voix.hold_before, voix.hold_origine) == (0.5, "david")
     p = ReenablePolicy(min_delay_s=6.0, max_delay_s=30.0, retry_s=1.0)
@@ -106,7 +104,7 @@ def test_hold_n_expire_pas_et_la_relance_part_a_la_levee():
 
 def test_salve_retenue_ne_part_pas_et_expire():
     voix = VoiceMove()
-    assert voix.decide("go", 0.0, lubie_active=False, route_on=False, relaunch_refusal=None,
+    assert voix.decide("go", 0.0, route_on=False, relaunch_refusal=None,
                        speed_in_effect=0.0).effect == "relaunch"
     assert voix.relaunch_due(0.0, held=True) == (False, False)
     assert voix.relaunch_due(1.0, held=True) == (False, False)
@@ -233,23 +231,6 @@ def test_stop_de_didier_retient_aussi_la_relance(regisseur, monkeypatch, tmp_pat
     assert _publie(n, "route") == [] and _non_nulles(n) == []
     _voix(n, {"cmd": "go", "origine": "didier"}, t=1021.0)
     _tick_a(n, 1021.1)
-    assert _publie(n, "route") == ["on"]
-
-
-def test_lubie_stop_retient_la_relance(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE, REBOOT])
-    _relance_prete(regisseur, monkeypatch, n)
-    _seance_route_on(n)
-    n.horloge.t = 1003.0
-    _poi(n, "banc", "enter")                       # lubie stop : 0 publié, 60 s
-    assert _publie(n, "route_speed") == ["0"]
-    _tick_a(n, 1005.0)                             # kill pendant la lubie
-    n.horloge.t = 1010.0
-    _etat_route(n, "off", cause="boot")
-    _ticks(n, 1010.5, 1050.0)
-    assert _publie(n, "route") == [] and _non_nulles(n) == []
-    _tick_a(n, 1063.0)                             # fin de la lubie : la vitesse est rendue…
-    _tick_a(n, 1063.5)                             # …puis la relance part
     assert _publie(n, "route") == ["on"]
 
 
