@@ -1458,27 +1458,39 @@ relecture adverse.
     -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
     tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
     conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.
-76. **L'accusé du STOP se lit à la couleur du bouton** (décision de David du 05/12, ticket T56) : pas
-    de nouveau chemin, l'accusé se lit sur `corps/etat`, qui existe déjà. En jeu, David ne lit pas de
-    texte, il voit une couleur. **STOP au repos = rouge**, comme avant. **Touché et pas encore
-    accusé = le STOP clignote** (rouge), tant que l'accusé n'est pas arrivé, sans limite de temps ; le
-    délai ne crée pas de couleur, il sert seulement au texte du bandeau (« STOP non reçu · retente »
-    après 3 s sur la télécommande, 5 s sur la page scène). **Accusé reçu = le STOP passe en gris**, et
-    reste gris jusqu'à ce que Didier reparte (le verrou levé = retour au rouge). Pas d'orange ni de vert
-    (le vert pousserait à toucher GO). Accusé = un `corps/etat` reçu APRÈS le toucher qui dit Didier
-    verrouillé, quelle que soit la cause (`corps_etat.CAUSES_ACCUSE_STOP` : STOP console, mot d'arrêt,
-    route off, verrou du corps sûr ; la zone du corps sûr n'en est pas : elle le laisse repartir seul) ;
-    jeu pas `ok` au toucher = jamais d'accusé (le STOP est parti dans le vide). Un nouveau STOP relance
-    le cycle. Le bouton GO et ses règles ne changent pas ; ce que publient les STOP non plus.
+76. **L'accusé du STOP se lit à la couleur du bouton** (décisions de David du 05/12, ticket T56) :
+    pas de nouveau chemin, l'accusé se lit sur un retour qui existe déjà. En jeu, David ne lit pas de
+    texte, il voit une couleur. **STOP au repos = rouge**, comme avant. **Touché et pas encore accusé =
+    le STOP clignote** (rouge), tant que l'accusé n'est pas arrivé, sans limite de temps ; le délai ne
+    crée pas de couleur, il sert seulement au texte du bandeau (« STOP non reçu · retente » après 3 s
+    sur la télécommande, 5 s sur la page scène). **Accusé reçu = le STOP passe en gris**, et reste gris
+    jusqu'à ce que Didier reparte (le verrou levé = retour au rouge). Pas d'orange ni de vert (le vert
+    pousserait à toucher GO). Le gros STOP du panneau Jeu de la page scène suit le même code.
+    **Accusé = le verrou de David vu dans `jeu/intention`** (son champ `verrou`, booléen, republié
+    toutes les 0,5 s et publié tout de suite après un stop par `relayer_stop`), dans un message reçu
+    APRÈS le toucher. Pas `corps/etat` (relecture adverse de T56) : il dit l'état du CORPS, pas la
+    réception du STOP — sous la zone du corps sûr il disait « non reçu » à tort, sous le verrou du corps
+    sûr il donnait un faux gris (republication d'un jeu relancé). **Le cycle ne s'ouvre qu'avec un jeu
+    vivant** au toucher (`corps/etat` frais : 3 s télécommande, 5 s page) ; sans jeu (vrai robot sans
+    `didier_jeu`, mode dégradé), le STOP reste rouge, le pied dit déjà « aucun retour du robot ». **Le
+    cycle se ferme** à l'accusé (gris), sur un GO envoyé (télécommande ou page, chacune le sien) ou sur
+    un nouveau STOP. Rien ne change à ce que publient les STOP, ni au bouton GO et à ses règles.
     **Écrit en L5 (branche `l5-t56`)** : `logique.vue()["stop_bouton"]` (`rouge`, `eteint` = la
     demi-période sombre du clignotement, 500 ms, ou `gris`), dessiné par `ecran._pied` sur le bouton
-    STOP seulement ; le cycle s'ouvre si le pied montrait STOP au moment du STOP (écran, gant ou
-    « Éteindre ») ; pied déjà à GO, rien. Le pied garde sa règle (décision 65) : un verrou de David y
-    remplace STOP par GO dès l'accusé — **ce qu'on voit alors, c'est le pied « Stop » rouge plein avec
-    le bouton GO vert, le gris ne se voit pas** (aucun élément STOP ne reste à l'écran). Le gris ne se
-    voit que pour le verrou du corps sûr, où le pied garde STOP (« Go · en route », ticket T59) ; jeu
-    pas `ok` pendant le gris : rouge, le gris revient si `corps/etat` revient verrouillé. Un bandeau
-    plus récent passe 2,5 s devant « STOP non reçu · retente ». Page scène : `paire_jeu.verrouille`
-    dans `state.jeu_verrouille`, le cycle dans `scene_jeu.js` (classes `jeu-stop-attente`,
-    `jeu-stop-accuse`). Tests : `telecommande_core/test/test_accuse_stop.py`,
-    `didier_web/test/test_accuse_stop.py` (le vrai `scene_jeu.js` joué par node) ; 16 mutants rouges.
+    STOP seulement ; `_a_stop` publie exactement comme avant, puis `_suivre_accuse` lit le jeu et le
+    pied (une erreur y est journalisée, jamais levée vers le STOP) ; l'accusé est lu par
+    `Telecommande.intention`. Le pied garde sa règle (décision 65) : un verrou de David y remplace STOP
+    par GO dès que `corps/etat` le dit — **ce qu'on voit alors, c'est le pied « Stop » rouge plein avec
+    le bouton GO vert, le gris ne se voit pas** (aucun élément STOP ne reste à l'écran). Le gris se voit
+    quand le pied garde STOP : cause du corps sûr (zone ou verrou, « Go · en route », ticket T59), ou
+    tant que `corps/etat` n'a pas encore suivi l'intention. Gris et jeu plus `ok` : rouge, le gris
+    revient avec le jeu. Un bandeau plus récent passe 2,5 s devant « STOP non reçu · retente ». Page
+    scène : `jeu/intention` arrive déjà dans les topics du `state` ; le cycle dans `scene_jeu.js`
+    (écouteurs posés après celui d'`envoyerJeu`, qui reste intact ; classes `jeu-stop-attente`,
+    `jeu-stop-accuse`, rafraîchies toutes les 250 ms). **Limites acceptées** : une intention mise en
+    file avant le toucher et traitée après compte comme accusé (elle ne dit `verrou` que si David
+    l'avait déjà posé) ; un `jeu_node` relancé qui relit une route coupée par David reprend son verrou
+    et donne le gris à un STOP perdu — Didier est déjà arrêté par David, c'est accepté. Tests :
+    `telecommande_core/test/test_accuse_stop.py`, `didier_web/test/test_accuse_stop.py` (le vrai
+    `scene_jeu.js` joué par node ; sans node, sautés comme les autres tests node de la suite) ; 28
+    mutants rouges.
