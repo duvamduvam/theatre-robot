@@ -101,11 +101,6 @@ SERIAL_ID = 'serial_id'
 SRC_DIRECTORY = 'src directory'
 VISUAL_DIRECTORY = 'src path'
 
-# Plus aucun lecteur dans le code (L5-5e) : seul test_contrat_utils.py en grave la valeur.
-# Gardées en attendant que David tranche entre les supprimer et garder la valeur gravée.
-ORANGE = 'orange'
-RPI_TYPE = ['armv7l', 'aarch64']
-
 ############### Clés JSON (séquences, config, mapping) ###############
 
 JSON_AUDIOS_DATAS = "json audios datas"

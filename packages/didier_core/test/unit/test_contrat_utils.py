@@ -42,14 +42,13 @@ from theatre_contrats.keys import (
 )
 from dadou_utils_ros.constantes import JSON_DIRECTORY
 from didier_core.robot_static import (
-    AUDIOS_DIRECTORY, ORANGE, MSG_SIZE, SERIAL_ID,
+    AUDIOS_DIRECTORY, MSG_SIZE, SERIAL_ID,
     JSON_AUDIOS, JSON_CONFIG, JSON_EXPRESSIONS,
     JSON_LIGHTS, JSON_LIGHTS_BASE,
     BASE_PATH, CONFIG_DIRECTORY, LOGGING_CONFIG_FILE, LOGGING_CONFIG_TEST_FILE,
     LOGGING_DIRECTORY, LOGGING_FILE_NAME, LOGGING_TEST_FILE_NAME,
     MEDIAS_DIRECTORY, PROJECT_DIRECTORY, SEQUENCES_DIRECTORY, SRC_DIRECTORY,
     VISUAL_DIRECTORY,
-    RPI_TYPE,
 )
 
 
@@ -139,7 +138,6 @@ class TestContratClesPayload:
         assert DEFAULT == 'default'
         assert NORMAL == 'normal'
         assert RANDOM == 'random'
-        assert ORANGE == 'orange'
         assert MSG_SIZE == "msg_size"
         assert SERIAL_ID == 'serial_id'
         assert ANGLO == 'anglo'
@@ -178,9 +176,3 @@ class TestContratCheminsEtRepertoires:
         # corriger le contrat, seulement de détecter s'il bouge sans le vouloir.
         assert VISUAL_DIRECTORY == 'src path'
 
-
-class TestContratPlateforme:
-    """Identification de plateforme (Raspberry Pi vs laptop de dev)."""
-
-    def test_rpi_type(self):
-        assert RPI_TYPE == ['armv7l', 'aarch64']

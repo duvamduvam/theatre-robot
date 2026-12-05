@@ -32,7 +32,7 @@ code du parc doit avoir ce package dans son `src/`**.
 | `domaine.py` | **lot L5-2b** (05/12, D12) : LA lecture du domaine ROS — `DOMAINE_SIM` (43), `DOMAINE_ROBOT` (42), `lire_domaine` (« converti en nombre » : absent ou booléen refusé, entier ≥ 0 tel quel, sinon texte rogné en chiffres ASCII seulement, sans zéro en tête (« 043 » = octal pour rcl), puis entier ; illisible → `None`), `est_sim` | lu par toutes les gardes « simulation seulement » (deadman, corps sûr, vision, barrière de jeu, launch de sim, gabarit, pont web, régisseur) ; jamais 43 par défaut |
 
 Ce qui n'est **pas** ici (pas un contrat) et vivait dans `utils_static.py` jusqu'à L5-5e :
-chemins, fichiers JSON et logging, `SERIAL_ID`, `MSG_SIZE`, `RPI_TYPE`, `ORANGE` →
+chemins, fichiers JSON et logging, `SERIAL_ID`, `MSG_SIZE` →
 `didier_core/robot_static.py` (le cœur est leur seul lecteur) ; `JSON_DIRECTORY` et les
 broches lues par la lib → `dadou_utils_ros/constantes.py`.
 
