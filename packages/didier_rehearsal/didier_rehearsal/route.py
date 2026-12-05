@@ -42,9 +42,10 @@ class Poi:
     x: float
     y: float
     radius: float
-    # Lot R3, optionnels : `lubie` = consigne de jeu envoyée telle quelle au
-    # chat par le régisseur (type de panne `lubie` sans `text`) ; `fermeture`
-    # = indice de mise en scène, lu par PERSONNE en machine (débrief, écriture).
+    # Lot R3, optionnels : `lubie` = consigne de jeu écrite pour ce POI (envoyée au chat par
+    # le type de panne `lubie`, supprimé en L5-3b : plus lue en machine, texte gardé en
+    # attendant la décision de T55) ; `fermeture` = indice de mise en scène, lu par PERSONNE
+    # en machine (débrief, écriture).
     lubie: str = ""
     fermeture: str = ""
     # Lot M1 « aller voir », optionnels : `desc` = ce qu'on VOIT (≤ DESC_MAX_WORDS

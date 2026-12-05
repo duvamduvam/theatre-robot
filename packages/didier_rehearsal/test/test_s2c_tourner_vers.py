@@ -191,7 +191,7 @@ def test_garde_objet_pas_ici_refuse_quand_meme():
 
 # ================================================================ node (rclpy simulé)
 # Banc RÉUTILISÉ de test_director_node.py / test_director_node_goto.py.
-from test_director_node import (LUBIE, _cmd, _creer, _etat_route, _fader,  # noqa: E402
+from test_director_node import (_cmd, _creer, _etat_route, _fader,  # noqa: E402
                                           _journal, _publie, _recevoir, _tick_a, _voice_moves, _voix,
                                           regisseur)  # noqa: F401
 from test_director_node_goto import _odom, _tableau  # noqa: E402
@@ -213,7 +213,7 @@ def _ordres(noeud):
 
 
 def test_node_tourner_vers_publie_un_pivot_calcule(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "on")
     # Didier tourne le DOS au POI (cap 180) : un vrai pivot est nécessaire.
     _tourner_vers(n, n._pois[0].name, cap_deg=180.0)
@@ -266,7 +266,7 @@ def test_node_lubie_le_pivot_tourne_vraiment(regisseur, monkeypatch, tmp_path, a
     route_driver le tenait à facteur 0 (`held`) et RIEN ne tournait. Le pivot de la lubie est
     une manœuvre ordinaire : il part, tourne, et finit ARRIVÉ, face à l'objet. Même derrière un
     arrêt de Didier (une pause « regarde ça ») : il le lève, comme « tourner »."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     if apres_un_stop_de_didier:
@@ -294,7 +294,7 @@ def _pivot_en_cours(n):
 
 def test_node_go_de_reprise_apres_le_pivot_rejoint_la_route(regisseur, monkeypatch, tmp_path):
     """B2 : le « go » de la reprise trouve le pivot ARRIVÉ -> « rejoin », la route repart."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _pivot_en_cours(n)
     _etat_route(n, "arrived")
     _voix(n, {"cmd": "go", "origine": "didier"}, t=1010.0)
@@ -308,7 +308,7 @@ def test_node_a2_r1_go_pendant_le_pivot_retenu_puis_rejoin(regisseur, monkeypatc
     pendant le pivot était avalé (« deja_en_marche ») et le pivot finissait planté. R1 : le go
     de reprise du sélecteur, parti sur SON `arrived`, traité ici AVANT le nôtre, pareil.
     Retenu, il part à l'issue du pivot. Mutation : differer_go retiré -> rien ne repart."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _pivot_en_cours(n)
     _voix(n, {"cmd": "go", "origine": origine}, t=1005.0)
     assert [(m.get("reason"), m.get("differe")) for m in _voice_moves(n)] == [("deja_en_marche", True)]
@@ -327,7 +327,7 @@ def _issue(n, reason, result="aborted"):
 def test_node_a2_pivot_abandonne_off_le_go_retenu_rejoint_aussi(regisseur, monkeypatch, tmp_path, issue_d_abord):
     """Abandon de route_driver (délai) : son issue, `timeout`, est connue -> rejoin, que
     l'issue arrive avant ou après l'état `off`."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _pivot_en_cours(n)
     _voix(n, {"cmd": "go", "origine": "david"}, t=1005.0)
     if issue_d_abord:
@@ -345,7 +345,7 @@ def test_node_c1_route_off_de_david_etat_avant_cause_rien_ne_part(regisseur, mon
     commande `route off` jamais vue par la régie, état `off` reçu AVANT la cause `cmd` (et
     l'issue « route_off » de route_driver, ou aucune). Avant : rejoin go_differe puis
     `route: on` contre David. Mutation : `off` sans issue connue qui rejoint -> « on »."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _pivot_en_cours(n)
     _voix(n, {"cmd": "go", "origine": "david"}, t=1005.0)
     if issue is not None:
@@ -360,7 +360,7 @@ def test_node_c1_route_off_de_david_etat_avant_cause_rien_ne_part(regisseur, mon
 def test_node_c2_fin_de_seance_par_la_duree_oublie_le_go_retenu(regisseur, monkeypatch, tmp_path):
     """3e relecture adverse : le go retenu survivait à la fin de séance par la durée, et
     relançait Didier hors séance à l'arrivée du pivot. Mutation : purge retirée -> « on »."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE], duration_s=10)
+    n = _creer(regisseur, monkeypatch, tmp_path, [], duration_s=10)
     _pivot_en_cours(n)
     _voix(n, {"cmd": "go", "origine": "david"}, t=1005.0)
     _tick_a(n, 1011.0)                                                 # fin par durée
@@ -372,7 +372,7 @@ def test_node_c2_fin_de_seance_par_la_duree_oublie_le_go_retenu(regisseur, monke
 def test_node_a2_un_stop_apres_le_go_retenu_l_annule(regisseur, monkeypatch, tmp_path):
     """Jamais de relance contre un arrêt posé après le go retenu. Mutation : le cancel du stop
     n'oublie plus le go retenu -> « on » publié."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _pivot_en_cours(n)
     _voix(n, {"cmd": "go", "origine": "david"}, t=1005.0)
     _voix(n, {"cmd": "stop", "origine": "didier"}, t=1006.0)
@@ -385,7 +385,7 @@ def test_node_a2_un_stop_apres_le_go_retenu_l_annule(regisseur, monkeypatch, tmp
 def test_node_a2_hors_lubie_rien_ne_change(regisseur, monkeypatch, tmp_path):
     """Un pivot de DAVID (pas une lubie) : le go pendant lui reste « deja_en_marche », sans
     retenue — le go différé est borné au pivot d'une lubie."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     _odom(n, 0.0, 0.0, cap_deg=180.0)
@@ -398,7 +398,7 @@ def test_node_a2_hors_lubie_rien_ne_change(regisseur, monkeypatch, tmp_path):
 
 
 def test_node_tourner_vers_de_didier_sous_un_arret_de_david_refuse(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     _voix(n, {"cmd": "stop", "origine": "david"})
@@ -411,7 +411,7 @@ def test_node_tourner_vers_de_didier_sous_un_arret_de_david_refuse(regisseur, mo
 
 
 def test_node_stop_de_david_pendant_le_pivot_l_annule(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     _odom(n, 0.0, 0.0, cap_deg=180.0)
@@ -425,7 +425,7 @@ def test_node_stop_de_david_pendant_le_pivot_l_annule(regisseur, monkeypatch, tm
 
 
 def test_node_tourner_vers_de_didier_hors_seance_refuse(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _tableau(n)
     _odom(n, 0.0, 0.0, cap_deg=180.0)
     _voix(n, PIVOT_LUBIE(n, "banc"))
@@ -438,7 +438,7 @@ def test_node_c1_tourner_vers_de_david_sous_son_arret_meme_regle_que_tourner(reg
                                                                            tmp_path, cmd):
     """C1 : sous un arrêt vocal de David, son « tourne-toi vers le banc » était « accepted » mais
     MUET (retenu à facteur 0). Même règle que « tourner » : l'arrêt est levé, le pivot part."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     _voix(n, {"cmd": "stop", "origine": "david"})
@@ -461,7 +461,7 @@ def _odom_brut(noeud, x, y, q):
 @pytest.mark.parametrize("x, q", [(0.0, (0.0, 0.0, 0.0, 0.0)), (0.0, (0.0, 0.0, math.nan, 1.0)),
                                   (math.nan, (0.0, 0.0, 0.0, 1.0))])
 def test_node_c2_quaternion_nul_no_pose_aucun_ordre(regisseur, monkeypatch, tmp_path, x, q):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _en_seance(n)
     _tableau(n)
     _odom_brut(n, x, 0.0, q)
@@ -471,7 +471,7 @@ def test_node_c2_quaternion_nul_no_pose_aucun_ordre(regisseur, monkeypatch, tmp_
 
 
 def test_node_tourner_vers_objet_inconnu_rien_ne_part(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "on")
     _odom(n, 0.0, 0.0)
     _recevoir(n, "jeu/chat_move",

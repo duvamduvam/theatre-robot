@@ -24,8 +24,8 @@ UN SEUL DÉCIDEUR DU CORPS (lot A1, spec docs/spec-A1-selecteur-de-jeu.md §1 ; 
 de mode sans sélecteur, l'argument `jeu` est supprimé). Le régisseur écoute TOUJOURS
 `jeu/chat_move` (le sélecteur didier_jeu), jamais `rehearsal/chat_move` (la bouche, que le
 sélecteur lit par l'ORIGINE de chaque demande : ordres de David exécutés, « stop » toujours
-relayé — lot S1, 25/11). C'est le DÉFAUT du nœud, sans remap, comme son paramètre `jeu`
-(lot S1) vrai : les lubies du scénario ne partent pas, le sélecteur a les siennes.
+relayé — lot S1, 25/11). C'est le DÉFAUT du nœud, sans remap. Le sélecteur est aussi le seul à
+produire des écarts de jeu : les lubies écrites au scénario sont supprimées (L5-3b, T55).
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction
@@ -87,10 +87,9 @@ def generate_launch_description():
                 respawn=True, respawn_delay=2.0,   # relais mort = mux sans entrée = deadman ; il renaît passant
             ),
             # Régisseur : charge le scénario, attend « start ». Il lit le MÊME
-            # itinéraire que route_driver (noms de POI, textes des lubies) : un
-            # scénario qui référence un POI absent de `route` est refusé au démarrage.
+            # itinéraire que route_driver (ses POI : vocabulaire d'« aller voir », tours).
             # Et la MÊME vitesse initiale : c'est celle qu'il rend à la fin d'un
-            # speed / d'une lubie tant qu'aucun fader n'a parlé.
+            # speed tant qu'aucun fader n'a parlé.
             Node(
                 package="didier_rehearsal", executable="director", name="director", output="screen",
                 parameters=[{
@@ -103,8 +102,8 @@ def generate_launch_description():
                     # même fichier que lit le nœud corps_sur du conteneur robot ; monde monte machines/.
                     "corps_sur_config": "/home/ros2_ws/machines/sim/robot/corps_sur.yaml",
                 }],
-                # Ni remap ni `jeu` (L5-3) : le nœud écoute jeu/chat_move (le sélecteur) et saute
-                # les lubies du scénario PAR DÉFAUT — un `ros2 run` seul fait de même.
+                # Ni remap (L5-3) : le nœud écoute jeu/chat_move (le sélecteur) PAR DÉFAUT — un
+                # `ros2 run` seul fait de même.
             ),
         ]),
     ])

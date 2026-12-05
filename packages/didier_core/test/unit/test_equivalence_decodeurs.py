@@ -183,7 +183,8 @@ def test_traitements_d_echec_gardes():
         ("director_node.py", "_on_goto_result"): ["(ValueError, TypeError)"],
         # liste COMPLÈTE des except de la fonction, dans l'ordre de l'AST : un except
         # ajouté plus bas (revue du 02/11) ne passe plus inaperçu
-        ("director_node.py", "_on_poi_event"): ["(ValueError, TypeError, KeyError)", "Exception"],
+        # L5-3b : le `except Exception` gardait Director.trigger, supprimé avec les déclencheurs POI.
+        ("director_node.py", "_on_poi_event"): ["(ValueError, TypeError, KeyError)"],
         ("fault_relay_node.py", "_on_cmd"): ["ValueError", "ValueError"],
         ("web_bridge_node.py", "_on_message"): ["(TypeError, json.JSONDecodeError)"],
         ("web_bridge_node.py", "_on_feed"): ["(TypeError, json.JSONDecodeError)"],

@@ -8,8 +8,7 @@ Mutations du lot M1 (doivent rougir) :
   - min(retenue, batterie) retiré -> test_acceptation_jamais_au_dessus_de_la_batterie
   - refus route_off_by_david retiré -> test_refus_route_off_par_david_rien_ne_part
   - borne de fraîcheur de la pose retirée -> test_pose_perimee_refus_no_pose
-Revue M1 (31/10) :
-  - lubie de la cible non sautée -> test_lubie_de_la_cible_sautee_pendant_la_manoeuvre
+(Revue M1, 31/10 : le saut de la lubie de la cible est supprimé en L5-3b avec la lubie.)
 """
 import json
 import math
@@ -19,8 +18,8 @@ import pytest
 
 from theatre_contrats.objets import Objet, Tableau, encoder
 
-from test_director_node import (BATTERIE, LUBIE, _cmd, _creer, _echos, _etat_route,
-                                                 _fader, _journal, _poi, _publie, _recevoir, _tick_a,
+from test_director_node import (BATTERIE, _cmd, _creer, _echos, _etat_route,
+                                                 _fader, _journal, _publie, _recevoir, _tick_a,
                                                  _voix, regisseur)  # noqa: F401 (fixture)
 
 # Banc de ce test sans fichier de tours : taille INCONNUE -> arrêt prudent à 1,5 + 0,90 (garde du
@@ -79,7 +78,7 @@ def _reponses(noeud):
 
 
 def test_vocabulaire_latche_au_demarrage(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     qos = n.publishers["rehearsal/objects"].qos
     assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
     assert [json.loads(m) for m in _publie(n, "rehearsal/objects")] == [
@@ -91,7 +90,7 @@ def test_vocabulaire_latche_au_demarrage(regisseur, monkeypatch, tmp_path):
 
 
 def test_accepte_hors_seance_et_ordonne(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _odom(n, 1.0, 0.0)
     _aller_voir(n, "Le Banc")
@@ -105,7 +104,7 @@ def test_accepte_hors_seance_et_ordonne(regisseur, monkeypatch, tmp_path):
 def test_tableau_perime_refus_unknown_rien_ne_part(regisseur, monkeypatch, tmp_path):
     """Revue O1 (19/11) : la régie périme le tableau comme les autres lecteurs (3 s sans
     republication) — un geste vers un objet d'un tableau figé est refusé « unknown »."""
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     n.horloge.t = 1000.0
     intent = _intention(n, "aller_voir", "banc")          # tableau reçu à 1000,0
@@ -123,7 +122,7 @@ def test_tableau_perime_refus_unknown_rien_ne_part(regisseur, monkeypatch, tmp_p
 
 
 def test_refus_inconnu_rien_ne_part(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _aller_voir(n, "pigeon")
     assert _aller_voirs(n) == [{"objet": "pigeon", "effect": "unknown"}]
@@ -134,7 +133,7 @@ def test_refus_inconnu_rien_ne_part(regisseur, monkeypatch, tmp_path):
 
 
 def test_reponse_acceptee_publiee(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _aller_voir(n, "Le Banc")
     assert _reponses(n) == [{"demande": {"cmd": "aller_voir", "objet": "Le Banc", "id": "carte/banc"},
@@ -144,14 +143,14 @@ def test_reponse_acceptee_publiee(regisseur, monkeypatch, tmp_path):
 
 
 def test_go_stop_sans_reponse_au_geste(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _voix(n, "go")
     _voix(n, "stop")
     assert _reponses(n) == []                       # go/stop ne sont pas des gestes
 
 
 def test_refus_route_off_par_david_rien_ne_part(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _etat_route(n, "off", cause="cmd")              # David a coupé (son `off` raté par nous)
     _aller_voir(n, "banc")
@@ -164,7 +163,7 @@ def test_refus_route_off_par_david_rien_ne_part(regisseur, monkeypatch, tmp_path
 
 
 def test_refus_trop_loin(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 45.5, 0.0)
     _aller_voir(n, "banc")
     assert _aller_voirs(n) == [{"objet": "banc", "id": "carte/banc", "effect": "too_far", "name": "banc",
@@ -173,7 +172,7 @@ def test_refus_trop_loin(regisseur, monkeypatch, tmp_path):
 
 
 def test_pose_perimee_refus_no_pose(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _aller_voir(n, "banc")
     assert _aller_voirs(n)[-1]["effect"] == "no_pose"          # jamais reçue
     _odom(n, 1.0, 0.0, t=1000.0)
@@ -184,7 +183,7 @@ def test_pose_perimee_refus_no_pose(regisseur, monkeypatch, tmp_path):
 
 
 def test_stop_vocal_publie_cancel_avant_le_zero(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _aller_voir(n, "banc")
     _etat_route(n, "goto")
@@ -196,14 +195,14 @@ def test_stop_vocal_publie_cancel_avant_le_zero(regisseur, monkeypatch, tmp_path
 
 
 def test_abort_publie_cancel(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _cmd(n, "start")
     _cmd(n, "abort")
     assert _publie(n, "route_goto") == ['"cancel"']
 
 
 def test_acceptation_leve_l_arret_vocal_a_la_vitesse_du_go(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _odom(n, 1.0, 0.0)
@@ -232,21 +231,8 @@ def test_acceptation_jamais_au_dessus_de_la_batterie(regisseur, monkeypatch, tmp
     assert _publie(n, "route_speed") == ["0.4", "0", "0.4"]   # jamais le fader 0.9
 
 
-def test_acceptation_ferme_une_lubie_comme_go(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _fader(n, "0.7")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    _echos(n)
-    _odom(n, 1.0, 0.0, t=1010.0)
-    _aller_voir(n, "flaque")
-    assert _publie(n, "route_speed") == ["0", "0.7"]
-    assert [p["closed_by"] for t, p in _journal(n) if t == "fault_stop"] == ["voix"]
-    assert _ordres(n)[-1]["name"] == "flaque"
-
-
 def test_go_apres_arrivee_relance_la_route(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _cmd(n, "start")
     _odom(n, 1.0, 0.0, t=1001.0)
@@ -261,7 +247,7 @@ def test_go_apres_arrivee_relance_la_route(regisseur, monkeypatch, tmp_path):
 
 
 def test_go_pendant_la_manoeuvre_deja_en_marche(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _cmd(n, "start")
     _odom(n, 1.0, 0.0, t=1001.0)
@@ -272,7 +258,7 @@ def test_go_pendant_la_manoeuvre_deja_en_marche(regisseur, monkeypatch, tmp_path
 
 
 def test_fader_apres_arrivee_relance_la_route(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.5")
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _odom(n, 1.0, 0.0)
@@ -286,7 +272,7 @@ def test_fader_apres_arrivee_relance_la_route(regisseur, monkeypatch, tmp_path):
 
 
 def test_aller_voir_illisible_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "aller_voir"}))
     _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "danser"}))
     assert _aller_voirs(n) == [{"effect": "unknown"}]
@@ -294,45 +280,8 @@ def test_aller_voir_illisible_ne_tue_pas_le_node(regisseur, monkeypatch, tmp_pat
         {"cmd": {"cmd": "danser"}, "origine": "david", "effect": "ignored", "reason": "invalide"}]
 
 
-LUBIE_FLAQUE = {"id": "lubie_flaque", "type": "lubie", "t": "poi", "poi": "flaque", "duration_s": 60}
-
-
-def test_lubie_de_la_cible_sautee_pendant_la_manoeuvre(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE, LUBIE_FLAQUE])
-    _recevoir(n, "route", "on"); _etat_route(n, "on")
-    _cmd(n, "start")
-    _odom(n, 1.0, 0.0, t=1001.0)
-    _aller_voir(n, "banc")
-    _etat_route(n, "goto")
-    _poi(n, "banc", "enter")                        # à 1 m du but, standoff < rayon
-    assert ("lubie_skipped", {"poi": "banc", "ids": ["lubie_banc"], "reason": "goto_target"}) in _journal(n)
-    assert _publie(n, "chat_instruction") == [] and _publie(n, "route_speed") == []
-    assert n.director.status()["lubie_banc"] == "skipped"
-    _poi(n, "flaque", "enter")                      # les AUTRES lubies restent possibles
-    assert n.director.status()["lubie_flaque"] == "active"
-
-
-def test_lubie_de_la_cible_sautee_aussi_a_l_arrivee(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _recevoir(n, "route", "on"); _etat_route(n, "on")
-    _cmd(n, "start")
-    _odom(n, 1.0, 0.0, t=1001.0)
-    _aller_voir(n, "banc")
-    _etat_route(n, "goto"); _etat_route(n, "arrived")
-    _poi(n, "banc", "enter")
-    assert n.director.status()["lubie_banc"] == "skipped"
-
-
-def test_lubie_hors_manoeuvre_part_normalement(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _recevoir(n, "route", "on"); _etat_route(n, "on")
-    _cmd(n, "start")
-    _poi(n, "banc", "enter")
-    assert n.director.status()["lubie_banc"] == "active"
-
-
 def test_issue_detaillee_journalisee(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     resultat = {"name": "banc", "result": "aborted", "reason": "stalled", "travelled": 0.4}
     _recevoir(n, "route_goto_result", json.dumps(resultat))
     assert _journal(n)[-1] == ("goto_result", resultat)

@@ -11,13 +11,13 @@ Mutations du lot M3 (doivent rougir) :
   - refus route_off_by_david retiré -> test_node_refus_route_off_par_david
   - arrêt vocal non levé -> test_node_tour_leve_l_arret_vocal
   - « stop » sans cancel -> test_node_stop_annule_le_tour
-  - cible du tour non transmise (lubie de l'objet tourné non sautée) -> test_node_lubie_de_l_objet_tourne_sautee
+  (L5-3b : le saut de la lubie de l'objet tourné est supprimé avec la lubie)
 """
 import json
 
 import pytest
 
-from test_director_node import (LUBIE, _creer, _echos, _etat_route, _fader, _journal, _poi,
+from test_director_node import (_creer, _echos, _etat_route, _fader, _journal,
                                                  _publie, _recevoir, _voix, regisseur)  # noqa: F401 (fixture)
 from test_director_node_goto import _intention, _odom
 from didier_rehearsal.director import decide_tour
@@ -102,7 +102,7 @@ def _ordres(noeud):
 
 def test_node_tour_accepte_hors_seance(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _etat_route(n, "off", cause="boot")
     _odom(n, 1.0, 0.0)
     _tour(n, {"objet": "le banc", "sens": "droite", "bavard": "x"})
@@ -115,7 +115,7 @@ def test_node_tour_accepte_hors_seance(regisseur, monkeypatch, tmp_path):
 
 
 def test_node_sans_fichier_de_tours_no_tour(regisseur, monkeypatch, tmp_path):
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])         # pas de route_tours.yaml : pas d'erreur
+    n = _creer(regisseur, monkeypatch, tmp_path, [])         # pas de route_tours.yaml : pas d'erreur
     _odom(n, 1.0, 0.0)
     _tour(n, {"objet": "banc"})
     assert _tours_journal(n) == [{"objet": "banc", "id": "carte/banc", "effect": "no_tour", "name": "tour de banc"}]
@@ -128,7 +128,7 @@ def test_node_sans_fichier_de_tours_no_tour(regisseur, monkeypatch, tmp_path):
 
 def test_node_vocabulaire_marque_les_objets_qui_ont_un_tour(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     assert [[(o["name"], o["tour"]) for o in json.loads(m)] for m in _publie(n, "rehearsal/objects")] == [
         [("banc", True), ("flaque", False)]]
 
@@ -136,13 +136,13 @@ def test_node_vocabulaire_marque_les_objets_qui_ont_un_tour(regisseur, monkeypat
 def test_node_fichier_de_tours_invalide_refuse_au_demarrage(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, "inconnu: {x: 0, y: 0, rayon: 2}\n")
     with pytest.raises(RuntimeError) as exc:
-        _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+        _creer(regisseur, monkeypatch, tmp_path, [])
     assert "tours invalides" in str(exc.value)
 
 
 def test_node_refus_route_off_par_david(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _recevoir(n, "route", "off")                    # `off` de David VU
@@ -153,7 +153,7 @@ def test_node_refus_route_off_par_david(regisseur, monkeypatch, tmp_path):
 
 def test_node_tour_leve_l_arret_vocal(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _fader(n, "0.6")
     _recevoir(n, "route", "on"); _etat_route(n, "on")
     _odom(n, 1.0, 0.0)
@@ -169,7 +169,7 @@ def test_node_tour_leve_l_arret_vocal(regisseur, monkeypatch, tmp_path):
 
 def test_node_stop_annule_le_tour(regisseur, monkeypatch, tmp_path):
     _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
     _odom(n, 1.0, 0.0)
     _tour(n, {"objet": "banc"})
     _etat_route(n, "goto")
@@ -177,17 +177,6 @@ def test_node_stop_annule_le_tour(regisseur, monkeypatch, tmp_path):
     assert _publie(n, "route_goto")[-1] == '"cancel"'
     _etat_route(n, "off")
     assert _journal(n)[-1] == ("goto_cancelled", {"name": "tour de banc", "by": "stop"})
-
-
-def test_node_lubie_de_l_objet_tourne_sautee(regisseur, monkeypatch, tmp_path):
-    _tours_frere(tmp_path, TOUR_BANC)
-    n = _creer(regisseur, monkeypatch, tmp_path, [LUBIE])
-    _recevoir(n, "rehearsal/cmd", "start")
-    _odom(n, 1.0, 0.0, t=1001.0)
-    _tour(n, {"objet": "banc"})
-    _etat_route(n, "goto")
-    _poi(n, "banc", "enter")                        # en tournant autour, il entre dans le rayon du POI
-    assert ("lubie_skipped", {"poi": "banc", "ids": ["lubie_banc"], "reason": "goto_target"}) in _journal(n)
 
 
 def test_litteraux_partages_avec_chat_node():
