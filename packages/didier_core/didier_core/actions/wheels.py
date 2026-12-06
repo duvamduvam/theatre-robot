@@ -92,11 +92,24 @@ class Wheels:
         self.left = left_wheel
         self.right = right_wheel
 
-        self.left_pwm.duty_cycle = self.duty(left_wheel, self.max_pwm_l)
-        self.right_pwm.duty_cycle = self.duty(right_wheel, self.max_pwm_r)
-
-        self.set_direction(left_wheel, self.dir_left)
-        self.set_direction(right_wheel, self.dir_right)
+        # T79 (06/12) : jamais de couple dans l'ancien sens ni de revers dans le nouveau. Une roue
+        # qui CHANGE de sens a son PWM mis à 0 d'abord (sinon l'ancien PWM, 100 % par exemple,
+        # pousserait un instant dans le nouveau sens), puis les directions, puis les PWM. Sans
+        # changement de sens : directions (inchangées) puis PWM.
+        # T80 (06/12) : toute OSError (I²C) sur une de ces écritures = état des sorties inconnu :
+        # stop() (PWM à 0), et l'erreur remonte comme avant ; move_time n'est pas repoussé.
+        try:
+            if self.change_de_sens(left_wheel, self.dir_left):
+                self.left_pwm.duty_cycle = 0
+            if self.change_de_sens(right_wheel, self.dir_right):
+                self.right_pwm.duty_cycle = 0
+            self.set_direction(left_wheel, self.dir_left)
+            self.set_direction(right_wheel, self.dir_right)
+            self.left_pwm.duty_cycle = self.duty(left_wheel, self.max_pwm_l)
+            self.right_pwm.duty_cycle = self.duty(right_wheel, self.max_pwm_r)
+        except OSError:
+            self.stop()
+            raise
 
         self.move_time = maintenant_ms()
         logging.info("cmd left {} duty cycle {} direction {} // cmd right {} duty cycle {} direction {}".
@@ -128,6 +141,12 @@ class Wheels:
             return
 
         self.update_cmd(left_pct, right_pct)
+
+    @staticmethod
+    def change_de_sens(cmd_dir, pwm_dir):
+        """Vrai si la consigne demande l'autre sens que celui du canal de direction. Lu par le signe
+        (non nul = arrière), pas par égalité à MAX_DIR : le PCA9685 relit 65 530 en 65 520 (12 bits)."""
+        return (pwm_dir.duty_cycle != 0) != (cmd_dir < 0)
 
     def set_direction(self, cmd_dir, pwm_dir):
         if cmd_dir >= 0:

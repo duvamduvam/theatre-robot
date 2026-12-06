@@ -23,6 +23,7 @@ from didier_corps_sur.geometrie import Caisse, PoseLidar, distance_caisse, point
 RAYONS_INSUFFISANTS = "rayons_insuffisants"
 STAMP_NON_CROISSANT = "stamp_non_croissant"
 TROP_VIEUX = "trop_vieux"
+STAMP_FUTUR = "stamp_futur"
 TEMOIN_ABSENT = "temoin_absent"
 GEOMETRIE_INVALIDE = "geometrie_invalide"
 
@@ -41,6 +42,7 @@ class ParametresBalayage:
     portee_max_m: float
     rayons_min: int
     age_max_reception_s: float
+    avance_max_s: float
     masques_deg: tuple[tuple[float, float], ...]
     temoin: Temoin
 
@@ -84,7 +86,9 @@ def lire_balayage(params: ParametresBalayage, caisse: Caisse, pose: PoseLidar,
     Un point compte s'il est fini, dans [portee_min, portee_max] et hors masque.
     Le balayage est valide si : au moins `rayons_min` rayons ; `stamp` strictement
     postérieur au précédent (un republieur figé ne nourrit rien) ; âge à la
-    réception ≤ `age_max_reception_s` ; témoin présent s'il est exigé.
+    réception ≤ `age_max_reception_s` ; `stamp` en avance sur l'horloge du nœud d'au plus
+    `avance_max_s` (T86, décidé le 06/12 : 0,2 s, écart d'horloges Pi/lidar ; au-delà, refus
+    `stamp_futur`) ; témoin présent s'il est exigé.
     Tous les motifs trouvés sont rendus (diagnostic), pas seulement le premier.
     """
     motifs = []
@@ -94,6 +98,8 @@ def lire_balayage(params: ParametresBalayage, caisse: Caisse, pose: PoseLidar,
         motifs.append(STAMP_NON_CROISSANT)
     if maintenant_s - stamp_s > params.age_max_reception_s:
         motifs.append(TROP_VIEUX)
+    if stamp_s - maintenant_s > params.avance_max_s:
+        motifs.append(STAMP_FUTUR)
     if not (math.isfinite(angle_min) and math.isfinite(increment)):
         # Géométrie illisible : aucun point ne peut être placé.
         motifs.append(GEOMETRIE_INVALIDE)

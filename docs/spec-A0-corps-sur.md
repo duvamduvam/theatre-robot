@@ -236,7 +236,9 @@ et si son angle est hors masque. `inf`, `NaN`, 0 et hors bornes : ni obstacle ni
 Un **balayage** est valide, donc nourrit le chien de garde du capteur, si tout ceci est vrai :
 au moins `rayons_min` (300) rayons ; `header.stamp` strictement postérieur au précédent (un
 republieur figé ne nourrit rien) ; âge à la réception (horloge du nœud − `stamp`) ≤
-`age_max_reception_s` (0,25, à caler au banc) ; témoin présent s'il est exigé.
+`age_max_reception_s` (0,25, à caler au banc) ; `stamp` en avance sur l'horloge du nœud d'au
+plus `avance_max_s` (0,2 ; au-delà, motif `stamp_futur` ; T86, décidé le 06/12) ; témoin présent
+s'il est exigé.
 
 ## 5. Règles du filtre (logique pure)
 

@@ -164,6 +164,60 @@ def test_nourri_a_1000_rien_a_1400_un_nul_a_1401_puis_a_chaque_tic(noeud, banc, 
     assert len(_cmd_vel(noeud)) == 6 and all(nul(m) for m in _cmd_vel(noeud)[1:])
 
 
+# ---------------------------------------------------------------- T78 : un Twist non fini ne nourrit pas
+NON_FINIS = [(champ, axe, valeur) for champ, axe in
+             (("linear", "x"), ("linear", "y"), ("linear", "z"),
+              ("angular", "x"), ("angular", "y"), ("angular", "z"))
+             for valeur in (float("nan"), float("inf"), float("-inf"))]
+
+
+@pytest.mark.parametrize("champ, axe, valeur", NON_FINIS)
+def test_t78_twist_non_fini_un_nul_tout_de_suite_et_pas_de_rearmement(noeud, banc, mode, champ, axe,
+                                                                        valeur):
+    """T78 (06/12) : consigne finie à 1000, puis un Twist dont UNE composante est NaN ou infinie à
+    1100. Il ne ressort pas : un nul part à sa place dans le même rappel. Et il ne réarme pas :
+    le tic de 1401 (401 ms après la dernière consigne FINIE) publie un nul ; nourri à 1100, le
+    deadman se serait tu jusqu'à 1500. Avant T78 : republié tel quel, deadman réarmé."""
+    _avancer(banc, mode, 1000)
+    fini = _nourrir(noeud, 0.3)
+    _avancer(banc, mode, 1100)
+    casse = rclpy_factice.Twist()
+    setattr(getattr(casse, champ), axe, valeur)
+    noeud.abonnements["cmd_vel_mux"].rappel(casse)
+    assert len(_cmd_vel(noeud)) == 2
+    assert _cmd_vel(noeud)[0] is fini and nul(_cmd_vel(noeud)[1])
+    _tic(noeud, banc, mode, 1400)
+    assert len(_cmd_vel(noeud)) == 2
+    _tic(noeud, banc, mode, 1401)
+    assert len(_cmd_vel(noeud)) == 3 and nul(_cmd_vel(noeud)[2])
+
+
+def test_t78_twist_non_fini_journalise_un_avertissement_limite_a_1_s(noeud, banc, mode):
+    """T78 (relecture Fable) : le nul de remplacement n'est pas silencieux ; un avertissement,
+    limité par le throttle de rclpy à une ligne par seconde. Un Twist fini ne journalise rien."""
+    _nourrir(noeud, 0.3)
+    assert noeud.journal.lignes == []
+    casse = rclpy_factice.Twist()
+    casse.linear.x = float("nan")
+    noeud.abonnements["cmd_vel_mux"].rappel(casse)
+    assert noeud.journal.lignes == [("warning", "cmd_vel_mux : Twist non fini (NaN ou infini), "
+                                                "remplacé par un nul sans réarmer (T78)")]
+    assert noeud.journal.options == [{"throttle_duration_sec": 1.0}]
+
+
+def test_t78_twist_fini_sur_les_six_composantes_ressort_identique(noeud, banc, mode):
+    """Le contrôle T78 ne refuse pas un Twist fini : six composantes non nulles, finies, très
+    grandes ou très petites, ressortent tel quel et nourrissent (jamais nourri, le tic de 1400 publierait un nul)."""
+    _avancer(banc, mode, 1000)
+    t = rclpy_factice.Twist()
+    t.linear.x, t.linear.y, t.linear.z = 1e308, -1e-308, 0.5
+    t.angular.x, t.angular.y, t.angular.z = -2.0, 3.0, -1e308
+    noeud.abonnements["cmd_vel_mux"].rappel(t)
+    assert _cmd_vel(noeud) == [t]
+    _tic(noeud, banc, mode, 1400)
+    assert _cmd_vel(noeud) == [t]
+
+
 # ---------------------------------------------------------------- T18 : l'heure système ne compte plus hors sim
 def test_hors_sim_un_recul_de_l_heure_n_aveugle_pas_le_deadman(monkeypatch):
     """L'heure système recule d'une heure (NTP) juste après la dernière consigne : le deadman coupe

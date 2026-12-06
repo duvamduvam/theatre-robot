@@ -93,6 +93,10 @@ class Garde:
 
     def balayage_valide(self, t: float) -> str:
         """Un balayage VALIDE (§4.3) vient d'arriver : il nourrit le chien de garde."""
+        # T85 (06/12) : constater d'abord la péremption du relevé PRÉCÉDENT. Sans ce tic, un trou
+        # du lidar plus long que capteur_perime_s sans aucun tic pendant le trou (exécuteur figé)
+        # passait sans verrou : le balayage du retour rafraîchissait l'horodatage avant le tic.
+        self.tic(t)
         if not self._capteur_sain(t):
             self._sain_depuis = t
         self._balayage_t = t
