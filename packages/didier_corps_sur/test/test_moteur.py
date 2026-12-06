@@ -468,3 +468,40 @@ def test_une_consigne_refusee_ne_compte_pas_comme_mouvement():
     refus = _rouler(c, 0, 71, v=-0.4, canal="anim")            # 1,03 → 6,00
     assert {(s, z) for _, s, z in refus} == {(Sortie("anim", 0.0, 0.0, "recul_aveugle"), "LIBRE")}
     assert _rouler(c, 72, 72, v=0.4, canal="anim")[0][1:] == (Sortie("anim", 0.4, 0.0, None), "LIBRE")
+
+
+# --- T69, compléments de la relecture (06/12) : flux répétés -------------------------------------
+
+def test_second_arret_second_zero_anticipe():
+    c = corps()
+    armer(c)
+    for debut in (1.1, 1.5):
+        c.consigne("follow", round(debut - 0.05, 2), 0.3, 0.0)
+        assert balayage(c, debut, DEVANT_0_59) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+        for k in (1, 2, 3):                                     # trois balayages dégagés
+            balayage(c, round(debut + k / 10, 1))
+        assert c.consigne("follow", round(debut + 0.35, 2), 0.3, 0.0) == [Sortie("follow", 0.3, 0.0, None)]
+
+
+def test_seconde_bascule_en_verrou_second_zero_anticipe():
+    c = corps()
+    armer(c)
+    for perte, reprise in ((1.0, 2.0), (3.0, 4.0)):
+        c.consigne("follow", perte + 0.05, 0.3, 0.0)
+        assert c.tic(perte + 0.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+        armer(c, reprise, reprise + 1.0)
+        assert c.rearmer(reprise + 1.0) == (True, "réarmé")
+        assert c.etat(reprise + 1.0)["etat"] == "ARME"
+
+
+def test_le_battement_rend_ses_zeros_anticipes():
+    # Le battement réévalue la garde : si c'est lui qui voit le capteur périmé, SON appel porte
+    # le zéro anticipé (le nœud le publie), sans attendre le tic.
+    c = corps(superviseur__exige=True)
+    for k in range(0, 11):
+        c.battement(k / 10)
+        balayage(c, k / 10)
+    assert c.etat(1.0)["etat"] == "ARME"
+    c.consigne("follow", 1.05, 0.3, 0.0)
+    assert c.battement(1.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+    assert c.etat(1.35)["cause"] == "capteur_perdu"
