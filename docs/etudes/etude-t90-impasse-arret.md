@@ -1,8 +1,9 @@
 # Étude T90 — Didier doit pouvoir manœuvrer près des choses (06/12/2026)
 
 Ticket [T90](../tickets.md), séance du 06/12 ([note](../seances/2026-12-06-seance-bugs.md)).
-Étude écrite en Fable 5.2, sans code. Statut : **décisions de David le 06/12 (§2), deux
-points restent à décider (§8)**.
+Étude écrite en Fable 5.2, sans code. Statut : **décisions de David le 06/12 (§2) ; 12 s pour un
+pivot pur acceptées le 06/12 (§8, point 1) ; lot T90-a écrit le 07/12 (branche `securite-t90a`)**.
+Reste à décider : l'ouverture des pivots en public (§8, point 2).
 
 ## 0. Résumé en cinq lignes
 

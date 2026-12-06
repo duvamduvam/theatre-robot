@@ -246,7 +246,7 @@ s'il est exigé.
 
 | Zone | Condition sur `d_min` = plus petite `distance_caisse` des points valides | Effet |
 |---|---|---|
-| **ARRET** | `d_min` < `marge_arret_m` (**0,60**) : un seul point, un seul balayage suffisent | zéro sur les trois canaux, linéaire ET angulaire |
+| **ARRET** | `d_min` < `marge_arret_m` (**0,60**) : un seul point, un seul balayage suffisent | zéro sur les trois canaux, linéaire ET angulaire, **sauf le pivot pur lent quand le cercle de pivot est libre** (T90-a, ci-dessous) |
 | **RALENTI** | 0,60 ≤ `d_min` < `marge_ralenti_m` (**1,20**) | consigne multipliée par `facteur_ralenti` (**0,5**) : un palier, pas une proportion (plancher PWM, étude §3.2) |
 | **LIBRE** | sinon | plafonds seulement |
 
@@ -259,6 +259,18 @@ s'il est exigé.
   sur tout le tour », y compris pour avancer. Un obstacle derrière arrête la marche avant.
 - **Conséquence pour David** : avec un lidar qui voit l'arrière, se tenir à moins de 0,6 m du
   bout de la flèche (soit 1,2 m du centre) gèle Didier.
+- **Le cercle de pivot (T90-a, décidé le 06/12, [étude T90](etudes/etude-t90-impasse-arret.md)
+  §4)** : le disque centré sur l'essieu, de rayon `rayon_balayage` + `GARDE_PIVOT_M`
+  (0,65 + 0,05 = **0,70 m**, soit 0,50 m de vide pile devant). En zone ARRET, un **pivot pur**
+  (v = 0) passe si aucun point vu n'est dans ce cercle, plafonné à `zones.w_max_pivot_arret`
+  (**0,3 rad/s**, borne dure, sim comprise) et toujours soumis au §5.2
+  (`angulaire_aveugle_autorise`). Un point dans le cercle l'occupe sur un seul balayage ; il se
+  libère après `balayages_de_sortie` (3) balayages valides de suite sans point dedans. Arrêté
+  par sa propre avance, Didier est à 0,55 m ou plus de l'obstacle, donc à 0,75 m ou plus de
+  l'essieu : il peut toujours se retourner. Avancer, tourner en avançant et reculer restent à
+  zéro en ARRET. Ce point **remplace** la décision du 02/11 « rotation seulement si rien à
+  moins de 0,6 m sur tout le tour, sinon gel ». Le zéro anticipé part à chaque aggravation :
+  en entrant en ARRET, et quand le cercle se remplit pendant un pivot.
 
 ### 5.2 Ce que le lidar ne voit pas (choix de la spec, découle du §2)
 
@@ -284,7 +296,8 @@ fichier d'une machine est une décision de David, datée en commentaire dans le 
 1. consigne non finie (`NaN`, `inf`) → (0, 0), `consigne_invalide` ; seuls `linear.x` et
    `angular.z` sont lus, les quatre autres composantes sortent à zéro ;
 2. état global autre que ARME → (0, 0), motif = l'état ;
-3. zone ARRET → (0, 0) ;
+3. zone ARRET → (0, 0), sauf le pivot pur avec le cercle de pivot libre (§5.1), qui continue
+   aux étapes suivantes, plafonné en plus à `w_max_pivot_arret` ; puis `PAUSE_DUREE` → (0, 0) ;
 4. mouvement vers une région non vue (§5.2) → (0, 0) ;
 5. plafonds du canal : facteur `k = min(1, v_max/|v|, w_max/|ω|)` (avec `w_max_aveugle` si le
    cas du §5.2 s'applique), **appliqué aux deux composantes** ;
@@ -303,6 +316,8 @@ tourner serait une trajectoire que personne n'a demandée).
 | `anim` | 0,9, 3,2 (≥ borne des données : consigne ≤ 0,89 par roue, soit ω ≤ 2 × 0,89 / 0,58 = 3,07) | 0,25 et 0,5, provisoires |
 | `w_max_aveugle` | 1,0 (personne en sim) | **0,3, provisoire** |
 | `duree_max_mouvement_s` | 0 = désactivé (la vérité terrain tient lieu d'odométrie) | **4,0** (étude §3.2) |
+| `duree_max_pivot_s` (T90-a) | 12,0, sans effet (durée désactivée) | **12,0** (un demi-tour à 0,3 rad/s et son arrêt) |
+| `w_max_pivot_arret` (T90-a) | 0,3 | 0,3 |
 | `superviseur.exige` | faux (les épreuves existantes n'ont pas de battement) | faux **tant que le battement n'existe pas** (maison : non bloquant, étude §3.4) ; **vrai obligatoire avant la rue** |
 
 Sur le robot, un `Twist` de 1,0 vaut aujourd'hui 100 % de PWM (`max_wheel_speed` = 1,0,
@@ -317,6 +332,12 @@ Si `duree_max_mouvement_s` > 0 : dès qu'une sortie non nulle dure plus que cett
 interruption, état `PAUSE_DUREE`, zéro sur les trois canaux, jusqu'à ce que **toutes** les
 entrées soient nulles ou muettes pendant `pause_s` (1,0). Pas un verrou. Sur le robot,
 `moon-walk` et toute piste roues de plus de 4 s sont donc coupées : c'est la borne décidée.
+
+**Pivot pur (T90-a, étude T90 §6, accepté par David le 06/12)** : tant que toutes les sorties
+d'un mouvement sont des rotations pures (v = 0), la borne est `duree_max_pivot_s` (**12 s** sur
+le robot, borne dure 15 s) : un pivot ne déplace pas le robot, c'est l'angle qu'on borne. Dès
+qu'une vitesse d'avance est sortie, les 4 s valent pour tout ce mouvement, depuis son début.
+`duree_max_mouvement_s` = 0 désactive les deux.
 
 ### 5.6 États globaux et verrous
 
@@ -346,15 +367,19 @@ VERROU ──(corps_sur/rearmer ET cause disparue)──► ARME
 - **Bornes dures** (`reglages.py` refuse le fichier, le nœud ne démarre pas) :
   `marge_arret_m` ≥ 0,60 ; `marge_ralenti_m` ≥ `marge_arret_m` + 0,30 ; `capteur.perime_s` ≤
   0,30 ; `superviseur.perime_s` ≤ 1,0 ; `facteur_ralenti` ≤ 0,5 ; `v_max` ≤ 0,9 ;
-  `part_aveugle_max` ≤ 0,10 ; `terrain: sim` hors `ROS_DOMAIN_ID=43`. Une configuration ne
-  peut qu'être plus stricte que la décision.
+  `part_aveugle_max` ≤ 0,10 ; `terrain: sim` hors `ROS_DOMAIN_ID=43` ; depuis T90-a,
+  `w_max_pivot_arret` ≤ 0,3 et `duree_max_pivot_s` ≤ 15. Une configuration ne peut qu'être
+  plus stricte que la décision.
 
 ### 5.7 État publié
 
 `corps_sur/etat` (JSON dans `StringTime`, à chaque changement) :
 `{"etat": "ARME|DEMARRAGE|VERROU", "cause": "…", "zone": "LIBRE|RALENTI|ARRET|PAUSE_DUREE",
 "d_min_m": 0.72, "vue": {"avant": true, "arriere": false, "flanc_g": false, "flanc_d": false},
-"superviseur": "present|absent|non_exige", "temoin": "ok|absent|non_exige", "terrain": "sim"}`.
+"superviseur": "present|absent|non_exige", "temoin": "ok|absent|non_exige", "terrain": "sim",
+"pivot_possible": true}`. `pivot_possible` (T90-a) : un pivot pur demandé maintenant passerait le
+filtre (cercle libre, pivots permis sur cette machine, ARME, pas de pause) ; c'est lui qui dit à
+la bouche « tu peux te tourner » (`theatre_contrats.corps_etat`, étude T90 §7).
 `d_min_m` est arrondi à 5 cm pour ne pas republier à chaque balayage. `diagnostics` porte en
 plus : âge du dernier balayage, rayons reçus, points valides, dernier motif de refus par canal,
 durée du rappel `scan` (max sur 1 s). Niveau ERROR en VERROU, WARN si `superviseur` ou `temoin`
@@ -526,8 +551,8 @@ Dans `monde`, monde `stage` (plateau nu), écrites en rclpy avec `capture_topics
 perd des messages sur ce PC). Temps mesurés à l'horloge **simulée**. `T0` d'une apparition se lit
 à la **vérité terrain**, jamais à l'heure de l'appel : l'obstacle porte le système gz
 `PosePublisher` (100 Hz, pont `sim/obstacle_pose`), et `T0` est l'horodatage du DERNIER message
-qui le montre encore à l'ancienne place (erreur ≤ 10 ms, comptée contre nous). Graine fixe 20261118. `ATTENDU_CORPS_SUR=25` dans
-`fumee.sh` ; phase placée après `machines`, avant `chantiers` ; son rouge est **bloquant**.
+qui le montre encore à l'ancienne place (erreur ≤ 10 ms, comptée contre nous). Graine fixe 20261118. 29 verdicts (`attendu` de
+`machines/sim/fumee/plan.toml` ; 25 jusqu'à T90-a), ex-`ATTENDU_CORPS_SUR` de `fumee.sh` ; phase placée après `machines`, avant `chantiers` ; son rouge est **bloquant**.
 
 | N° | Épreuve | Critère chiffré | Verdicts |
 |---|---|---|---|
@@ -544,6 +569,8 @@ qui le montre encore à l'ancienne place (erreur ≤ 10 ms, comptée contre nous
 | CS11 | arrêt d'urgence | `e_stop` vrai : zéro, VERROU `e_stop` ; `e_stop` faux : la télécommande conduit, l'autonome reste à zéro ; `rearmer` : repart | 1 |
 | CS12 | **la configuration du robot réel jouée en sim** : nœud relancé avec `machines/robot/corps_sur.yaml` (pose et masques de la sim substitués par l'épreuve, tout le reste intact) | sans battement : DEMARRAGE `superviseur_absent` si exigé ; battement 5 Hz puis coupé : zéro en moins de 1,1 s et VERROU ; mouvement continu coupé à 4,0 ± 0,1 s, repris après 1 s d'entrées nulles ; vitesse plafonnée à la valeur du fichier | 3 |
 | CS13 | passant | 6 passages en travers (0,5 ; 1,0 ; 1,5 m/s, deux sens), Didier à 0,3 m/s demandés ; trajet calculé pour que la surface du passant ENTRE dans la zone d'arrêt à 0,5 ± 0,05 m devant la caisse (l'épreuve anticipe l'avance de Didier, relève l'entrée réelle à la vérité terrain et rejoue un essai hors tolérance, 3 fois au plus) : distance vraie surface-caisse ≥ 0,30 m à tout instant ; reprise moins de 1 s après la sortie de zone | 1 |
+| CS14 | cercle de pivot (T90-a) | obstacle à 0,55 m devant, pivot pur demandé 3 s : `cmd_vel` angulaire entre 0,25 et 0,30, linéaire nul ; obstacle à 0,40 m : nul ; configuration du robot : nul dans les deux cas | 3 |
+| CS15 | impasse de la table basse rejouée (T90, sans voix) | avance jusqu'à l'arrêt du corps sûr, pivot pur jusqu'au demi-tour : 180° ± 15° en moins de 25 s, marge vraie au disque balayé ≥ 0,05 m ; puis il s'éloigne d'au moins 1 m | 1 |
 
 Après chaque épreuve qui relance le nœud, la configuration de la sim est remise et vérifiée.
 
@@ -618,6 +645,9 @@ une touche entre les étapes, enregistre vidéo et journaux, écrit le compte re
 | 20-23 | télécommande avec le carton devant ; relâcher | les roues tournent (prio 100 non filtrée) ; arrêt au relâcher |
 | 23-26 | `moon-walk` | pas de recul si l'arrière n'est pas vu ; coupure à 4 s |
 | 26-28 | `kill` du nœud en marche | arrêt en moins de 0,5 s |
+| + | **T90-a, pivots ouverts pour l'essai** (`angulaire_aveugle_autorise` vrai dans une copie du fichier) : carton à 0,55 m devant, pivot demandé | les roues tournent en sens opposés, lentement |
+| + | carton à 0,40 m devant, pivot demandé | roues immobiles |
+| + | sans carton, pivot demandé 15 s | arrêt à 12 s (durée de pivot) |
 | 28-30 | si le battement existe : couper la télécommande | arrêt en moins de 1 s, verrou |
 
 Un écart = arrêt de la séance, rien au sol.
