@@ -270,3 +270,74 @@ def test_deadman_local_coupe_une_seule_fois_puis_se_tait(clock, monkeypatch, cap
     assert _canaux(pca) == (0, 0, 0, 0)
     assert appels == [1]
     assert [r.getMessage() for r in caplog.records].count("wheels stopped") == 1
+
+
+def test_deadman_local_flux_repete_rearme_et_recoupe(clock, monkeypatch, caplog):
+    """Relecture de T61/T62 : un flux, pas une consigne isolée. Chaque consigne réarme le délai
+    à SON instant (ni repoussé au-delà, ni figé à la première), et la coupure se refait après une
+    reprise (pas une seule par vie du processus). Instants et canaux gravés."""
+    caplog.set_level(logging.INFO)
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    appels = _compter_stop(wheels, monkeypatch)
+    wheels.apply_twist(0.5, 0.0)                         # T0 : consigne avant
+    assert _canaux(pca) == (0, 22159, 22159, 0)
+    clock["now"] = T0 + 300
+    wheels.apply_twist(0.29, -1.0)                       # gauche seule : réarme à T0+300
+    assert _canaux(pca) == (0, 24561, 0, 0)
+    clock["now"] = T0 + 700                              # 400 ms après la 2e consigne : roule
+    wheels.process()
+    assert _canaux(pca) == (0, 24561, 0, 0)
+    clock["now"] = T0 + 701
+    wheels.process()
+    assert (pca.channels[1].duty_cycle, pca.channels[2].duty_cycle) == (0, 0)
+    assert appels == [1]
+    clock["now"] = T0 + 702
+    wheels.apply_twist(-0.5, 0.0)                        # reprise en arrière
+    assert _canaux(pca) == (65530, 22159, 22159, 65530)
+    clock["now"] = T0 + 1102
+    wheels.process()
+    assert _canaux(pca) == (65530, 22159, 22159, 65530)
+    clock["now"] = T0 + 1103
+    wheels.process()
+    assert (pca.channels[1].duty_cycle, pca.channels[2].duty_cycle) == (0, 0)
+    assert appels == [1, 1]
+    assert [r.getMessage() for r in caplog.records].count("wheels stopped") == 2
+
+
+def test_journal_cmd_left_grave(clock, caplog):
+    """Relecture de T61/T62 : la ligne de update_cmd commence par « cmd left », que lit le protocole
+    caméra (machines/robot/scripts/validate-cmdvel-protocol.sh) pour dater chaque PWM posé ; la
+    ligne entière est gravée, valeurs comprises (consigne, rapport cyclique, direction)."""
+    caplog.set_level(logging.INFO)
+    wheels = Wheels(config, pca9685=FakePCA())
+    wheels.apply_twist(0.29, -1.0)
+    wheels.apply_twist(-0.5, 0.0)
+    lignes = [r.getMessage() for r in caplog.records if r.getMessage().startswith("cmd left")]
+    assert lignes == [
+        "cmd left 57 duty cycle 24561 direction 0 // cmd right 0 duty cycle 0 direction 0",
+        "cmd left -50 duty cycle 22159 direction 65530 // cmd right -50 duty cycle 22159 direction 65530",
+    ]
+
+
+@pytest.mark.parametrize("twist", [(float("nan"), 0.0), (0.0, float("nan")), (float("inf"), 0.0)])
+def test_twist_non_fini_leve_et_le_deadman_local_coupe_quand_meme(clock, monkeypatch, twist):
+    """Relecture de T61/T62 : un Twist NaN ou infini fait lever apply_twist (int(NaN) dans la
+    conversion en pourcents, l'infini devenant NaN à l'écrêtage) AVANT update_cmd : l'ancien PWM
+    reste posé et l'échéance n'est PAS repoussée, le deadman local coupe 401 ms après la dernière
+    consigne finie. (L'étage ROS, lui, se nourrit du NaN : ticket ouvert, pas couvert ici.)"""
+    pca = FakePCA()
+    wheels = Wheels(config, pca9685=pca)
+    appels = _compter_stop(wheels, monkeypatch)
+    wheels.apply_twist(0.5, 0.0)
+    clock["now"] = T0 + 200
+    with pytest.raises(ValueError):
+        wheels.apply_twist(*twist)
+    assert _canaux(pca) == (0, 22159, 22159, 0)
+    clock["now"] = T0 + 400
+    wheels.process()
+    assert _canaux(pca) == (0, 22159, 22159, 0)
+    clock["now"] = T0 + 401
+    wheels.process()
+    assert (pca.channels[1].duty_cycle, pca.channels[2].duty_cycle) == (0, 0)
+    assert appels == [1]
