@@ -1237,6 +1237,53 @@ def test_ventilateurs_aucun_ne_touche_rien(asus):
     assert _journal_ventilos(tmp) == ["ventilateurs : rien touché (--profil aucun ou FUMEE_PROFIL=0)"]
 
 
+
+# T88 (06/12) : fumée tuée net (SIGKILL, PC arrêté) = ni restaurer() ni finally ; la fumée suivante
+# rend d'abord l'origine relevée par la tuée (ventilateurs.json), jamais la courbe forte prise pour origine.
+REPRISE_JOURNAL = "ventilateurs : courbes laissées par une fumée tuée, origine relue dans {}"
+
+
+def test_ventilateurs_fumee_tuee_rendus_au_depart_suivant(asus):
+    env, tmp = asus
+    _ventilos(env, tmp).demarrer("balanced")            # la fumée tuée : jamais rendue
+    assert json.loads((tmp / "etat" / "ventilateurs.json").read_text()) == {
+        "cpu": ["50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99", False],
+        "gpu": ["50c:2,62c:33,66c:43,70c:51,74c:61,78c:76,82c:91,86c:112", False]}
+    v = _ventilos(env, tmp)                             # la suivante
+    v.demarrer("balanced")
+    assert v.posee is True
+    v.restaurer()
+    assert _courbes(tmp) == ORIGINE_ASUS
+    assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU + APPELS_POSE + APPELS_RENDU
+    assert not (tmp / "etat" / "ventilateurs.json").exists()   # fin normale : effacé
+    assert _journal_ventilos(tmp)[2:5] == [
+        REPRISE_JOURNAL.format(tmp / "etat" / "ventilateurs.json"),
+        "ventilateurs : courbes d'origine rendues (cpu désactivée, gpu désactivée)", ORIGINE_JOURNAL]
+
+
+def test_ventilateurs_fumee_tuee_rendus_meme_en_profil_aucun(asus):
+    env, tmp = asus
+    _ventilos(env, tmp).demarrer("balanced")
+    v = _ventilos(env, tmp)
+    v.demarrer("aucun")
+    assert _courbes(tmp) == ORIGINE_ASUS and v.posee is False
+    assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
+    assert not (tmp / "etat" / "ventilateurs.json").exists()
+
+
+def test_ventilateurs_fumee_tuee_asusctl_absent_la_fumee_continue(asus):
+    env, tmp = asus
+    _ventilos(env, tmp).demarrer("balanced")
+    (tmp / "vide").mkdir()
+    v = _ventilos(env, tmp, PATH=str(tmp / "vide"))
+    v.demarrer("balanced")                              # ne lève pas
+    assert v.posee is False and v.origine is None
+    assert (tmp / "etat" / "ventilateurs.json").exists()   # gardé : rendu à la fumée d'après
+    assert _journal_ventilos(tmp)[-1] == ("ventilateurs : courbes de la fumée tuée NON rendues : courbe forte "
+                                          "non posée, la fumée continue")
+    _ventilos(env, tmp).demarrer("aucun")               # asusctl revenu : la suivante rend l'origine
+    assert _courbes(tmp) == ORIGINE_ASUS
+
 # La fumée entière : profil et courbe rendus sur CHAQUE chemin de sortie
 
 def _banc_ppc(banc, ppc, chaud, asus=None):
@@ -1913,4 +1960,16 @@ def test_les_coeurs_reserves_sont_rendus_meme_sur_une_fumee_rouge(banc, monkeypa
     rendus = []
     monkeypatch.setattr(epreuve.Contexte, "liberer_coeurs", lambda self: rendus.append(True))
     assert programme.main(["--epreuves", "edition"], sy=sy) != 0
-    assert rendus == [True]
+    assert rendus == [True, True]   # au départ (reliquat d'une fumée tuée, T88) puis dans le finally
+
+
+def test_coeurs_d_une_fumee_tuee_rendus_au_depart_avant_la_sim(banc):
+    # T88 (06/12) : coeurs.json laissé par une fumée tuée (ses conteneurs bridés et leur cpuset
+    # d'origine) ; la fumée suivante le rend AVANT de démarrer la sim, même sans cœurs réservés.
+    sy, tmp_path = banc
+    (tmp_path / "etat").mkdir()
+    (tmp_path / "etat" / "coeurs.json").write_text('{"reserves": "8-15", "processus": {}, "conteneurs": {"x": ""}}')
+    programme.main(["--epreuves", "edition"], sy=sy)
+    liberer = ["python3", str(SIM / "coeurs_reserves.py"), "liberer", "--etat", str(tmp_path / "etat" / "coeurs.json")]
+    up = next(i for i, c in enumerate(sy.cmds) if c[:2] == ["docker", "compose"] and "up" in c)
+    assert liberer in sy.cmds[:up]

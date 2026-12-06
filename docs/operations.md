@@ -1782,10 +1782,14 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 
   `--profil performance|balanced` : autre profil fixe pour un essai (la courbe, posée sur le profil
   `balanced` d'asusctl, n'agit pas en `performance`) ; `--profil aucun` ou `FUMEE_PROFIL=0` (sans
-  l'option) : **ni profil ni ventilateurs touchés**. Seul un SIGKILL laisse profil ou courbe en
-  place : `powerprofilesctl set <origine>`, et pour chaque ventilateur de la ligne « ventilateurs :
-  origine relevée » du journal (écrite avant toute écriture) `asusctl fan-curve --mod-profile
-  balanced --fan <cpu|gpu> --data <valeurs>` puis `--enable-fan-curve <true|false>`. Le bilan thermique dit le régime
+  l'option) : **ni profil ni ventilateurs touchés**. Fumée tuée net (SIGKILL, PC arrêté, T88 du
+  06/12) : la fumée SUIVANTE rend d'abord, avant de rien prendre, les courbes d'origine notées dans
+  `~/.local/state/didier-fumee/ventilateurs.json` (effacé une fois rendues ; gardé, et courbe forte
+  non posée, si asusctl manque) et les cœurs des conteneurs que la tuée a bridés (`coeurs.json`,
+  cpuset d'origine). Le profil d'énergie, lui, reste à rendre à la main : `powerprofilesctl set
+  <origine>` ; à la main aussi, pour un ventilateur, la ligne « ventilateurs : origine relevée » du
+  journal donne `asusctl fan-curve --mod-profile balanced --fan <cpu|gpu> --data <valeurs>` puis
+  `--enable-fan-curve <true|false>`. Le bilan thermique dit le régime
   (profil, courbe posée ou non, cœurs de la sim). Tests : faux `powerprofilesctl` et faux `asusctl`
   SEULS dans le PATH, le faux système refuse le vrai (`test_fumee_programme.py`, § 10). **Limite** :
   la température n'est lue qu'aux pauses de la fumée ; une reconstruction d'image (un seul appel

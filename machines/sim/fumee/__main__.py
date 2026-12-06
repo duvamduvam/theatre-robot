@@ -158,6 +158,11 @@ def main(argv=None, sy=None) -> int:
             f.notes.append("famille {} : temps réel ni mesuré ni exigé (épreuves sans horloge simulée ni "
                            "conduite) ; le comportement se juge sur le PC".format(o.famille))
         banc.autorite_x(sy, etat, f.notes)
+        # T88 (06/12) : avant de rien prendre, rendre ce qu'une fumée tuée a laissé. Cœurs : coeurs.json
+        # nomme les conteneurs qu'ELLE a bridés et leur cpuset d'origine (aucun autre n'est touché) ;
+        # avant, ils n'étaient rendus qu'au premier épinglage, donc jamais entre deux fumées. Courbes
+        # des ventilateurs : ventilateurs.json, rendu par Ventilateurs.demarrer.
+        f.liberer_coeurs()
         # 06/12, régime sobre (décision de David) : profil fixe, `balanced` par défaut (plus de bascule
         # vers `performance` à chaud), et courbe forte des ventilateurs le temps de la fumée, rendue
         # dans `finally`. FUMEE_PROFIL=0 = aucun : ni l'un ni l'autre.

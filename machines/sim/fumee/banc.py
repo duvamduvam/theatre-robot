@@ -5,6 +5,7 @@ ventilateurs pendant la fumée (06/12), autorité X,
 arbre de travail à nous.
 """
 import fcntl
+import json
 import os
 import re
 import signal
@@ -377,13 +378,20 @@ class Ventilateurs:
     quelle que soit la sortie (verte, rouge, exception, Ctrl-C, SIGTERM, arrêt 88 °C : `finally` de
     main) : valeurs puis activation d'origine réécrites, relues et comparées ; un écart est écrit au
     journal avec la commande pour le corriger à la main. Jamais bloquant : asusctl absent ou en
-    échec = courbe non posée, une ligne au journal, la fumée continue. `--profil aucun` : rien touché."""
+    échec = courbe non posée, une ligne au journal, la fumée continue. `--profil aucun` : rien touché.
+
+    T88 (06/12) : une fumée tuée net (SIGKILL, PC arrêté, pas de `finally`) laissait la courbe forte,
+    l'origine perdue avec le processus. L'origine est donc aussi écrite dans <etat>/ventilateurs.json
+    (à côté de coeurs.json) AVANT toute écriture, effacé une fois les courbes rendues et relues. Au
+    départ suivant, s'il existe : ces courbes-là sont rendues d'abord (même en `--profil aucun`) ; non
+    rendues (asusctl absent…) : fichier gardé, courbe forte non posée, la fumée continue."""
 
     def __init__(self, sy: Systeme, etat: Path):
         self.sy, self.etat = sy, etat
         self.asusctl = sy.env.get("FUMEE_ASUSCTL", "asusctl")
         self.origine = None   # {ventilo: (data, activee)} ; non None = CETTE fumée a pu toucher
         self.posee = False    # courbe forte posée ET activée sur les deux ventilateurs (bilan)
+        self.fichier = etat / "ventilateurs.json"   # l'origine, qui survit à une fumée tuée (T88)
 
     def _cmd(self, *args):
         return self.sy.sortie([self.asusctl, "fan-curve", "--mod-profile", COURBE_PROFIL, *args], delai=10)
@@ -394,6 +402,14 @@ class Ventilateurs:
         return courbes if all(v in courbes for v in COURBE_VENTILOS) else None, texte
 
     def demarrer(self, mode) -> None:
+        if self.fichier.exists():   # T88 : reliquat d'une fumée tuée, rendu avant de rien prendre
+            self.origine = {v: tuple(c) for v, c in json.loads(self.fichier.read_text()).items()}
+            journal(self.etat, "ventilateurs : courbes laissées par une fumée tuée, origine relue dans " + str(self.fichier))
+            self.restaurer()
+            if self.fichier.exists():
+                journal(self.etat, "ventilateurs : courbes de la fumée tuée NON rendues : courbe forte non posée, "
+                                   "la fumée continue")
+                return
         if mode == "aucun":
             journal(self.etat, "ventilateurs : rien touché (--profil aucun ou FUMEE_PROFIL=0)")
             return
@@ -405,6 +421,9 @@ class Ventilateurs:
         # Mémorisée AVANT toute écriture : une sortie entre deux appels rend quand même l'origine.
         # Au journal aussi : après un SIGKILL (pas de finally), c'est la seule trace pour la remettre.
         self.origine = {v: origine[v] for v in COURBE_VENTILOS}
+        provisoire = self.fichier.with_suffix(".tmp")   # écriture atomique : jamais un fichier à moitié
+        provisoire.write_text(json.dumps(self.origine))
+        provisoire.replace(self.fichier)
         journal(self.etat, "ventilateurs : origine relevée ({}) : {}".format(COURBE_PROFIL, ", ".join(
             "{} {} {}".format(v, d, "activée" if a else "désactivée") for v, (d, a) in self.origine.items())))
         for v in COURBE_VENTILOS:
@@ -431,6 +450,7 @@ class Ventilateurs:
             self._cmd("--fan", v, "--enable-fan-curve", "true" if activee else "false")
         relue, _ = self._lire()
         if relue is not None and all(relue[v] == origine[v] for v in origine):
+            self.fichier.unlink(missing_ok=True)   # rendues et relues : plus rien à reprendre
             journal(self.etat, "ventilateurs : courbes d'origine rendues ({})".format(
                 ", ".join("{} {}".format(v, "activée" if a else "désactivée") for v, (_, a) in origine.items())))
             return
