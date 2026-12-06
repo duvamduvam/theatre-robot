@@ -578,3 +578,14 @@ def test_t82_superviseur_date_dans_le_futur_rearmement_refuse():
         c.tic(k / 10 + 0.05)
     assert c.rearmer(10.85) == (False, "cause présente : superviseur_perdu", [])
     assert c.consigne("follow", 10.85, 0.3, 0.0) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+
+
+def test_t85_trou_du_lidar_sans_tic_zero_anticipe_au_retour():
+    # T85 : ARME, consigne follow à 1,05, aucun tic ni balayage de 1,0 à 1,5 (exécuteur figé). Le
+    # balayage du retour (valide) constate la perte : il publie LUI-MÊME le zéro sur le canal
+    # actif et verrouille (avant T85 : rien, ARME, la consigne 0,3 restait au mux).
+    c = corps()
+    armer(c)
+    c.consigne("follow", 1.05, 0.3, 0.0)
+    assert balayage(c, 1.5) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+    assert (c.etat(1.5)["etat"], c.etat(1.5)["cause"]) == ("VERROU", "capteur_perdu")

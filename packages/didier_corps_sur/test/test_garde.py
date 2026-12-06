@@ -545,9 +545,10 @@ def test_t85_trou_de_perime_s_pile_sans_tic_reste_arme():
     assert g.balayage_valide(math.nextafter(1.5, 2.0)) == VERROU
 
 
-def test_t85_trou_en_demarrage_relance_la_sante():
-    # DEMARRAGE, 0,75 s sain ; trou de 0,5 s sans tic ; au retour la santé repart de 1,25 :
-    # pas d'armement à 1,5 (avant T85 : sain depuis 0,0, ARME à 1,5 malgré le trou).
+def test_t85_garde_fou_trou_en_demarrage_relance_la_sante():
+    # GARDE-FOU (vert avant et après T85 : l'ancien code relançait déjà la santé en DEMARRAGE) :
+    # DEMARRAGE, 0,75 s sain ; trou de 0,5 s sans tic ; au retour la santé repart de 1,25, pas
+    # d'armement avant 2,25. Il protège ce comportement contre une réécriture de T85.
     g = garde_exacte()
     nourrir_exact(g, 0.0, 0.75)
     assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
@@ -558,9 +559,9 @@ def test_t85_trou_en_demarrage_relance_la_sante():
     assert g.balayage_valide(2.25) == ARME
 
 
-def test_t85_premier_balayage_sans_releve_anterieur():
-    # Aucun relevé antérieur : rien à constater, la santé part du premier balayage (à 5,0, après
-    # des tics sans capteur), ARME 1 s plus tard pile.
+def test_t85_garde_fou_premier_balayage_sans_releve_anterieur():
+    # GARDE-FOU (vert avant et après T85) : aucun relevé antérieur, rien à constater ; la santé
+    # part du premier balayage (à 5,0, après des tics sans capteur), ARME 1 s plus tard pile.
     g = garde_exacte()
     assert g.tic(4.0) == DEMARRAGE and g.cause == "capteur_absent"
     assert g.balayage_valide(5.0) == DEMARRAGE
