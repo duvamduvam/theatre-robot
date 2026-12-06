@@ -342,6 +342,8 @@ def test_superviseur_exige_battement_coupe():
         balayage(c, k / 10)
         c.consigne("follow", k / 10, 0.2, 0.0)
     assert c.tic(2.95) == []
+    assert c.etat(3.0)["superviseur"] == "present"
+    assert c.etat(3.05)["superviseur"] == "absent"
     assert c.tic(3.05) == [Sortie("follow", 0.0, 0.0, "VERROU")]
     assert (c.etat(3.05)["etat"], c.etat(3.05)["cause"]) == ("VERROU", "superviseur_perdu")
 
@@ -529,3 +531,30 @@ def test_t83_rearmement_qui_voit_le_capteur_perime_rend_son_zero():
     assert c.rearmer(1.35) == (False, "cause présente : capteur_perdu",
                                [Sortie("follow", 0.0, 0.0, "VERROU")])
     assert c.etat(1.35)["etat"] == "VERROU"
+
+
+def test_t82_recul_d_horloge_verrou_puis_retablissement_complet():
+    # B1/C2 (relecture) : sim, ARME jusqu'à 10,0 ; /clock revient à 0. Verrou au premier tic ;
+    # balayages refusés (stamp non croissant) jusqu'à 10,0, tics à 20 Hz ; battements repris à
+    # l'horloge revenue. Premier balayage valide à 10,1 : réarmement refusé à 11,0 (0,9 s),
+    # ACCEPTÉ à 11,15. Avant la correction, le verrou ne se levait plus jamais.
+    c = corps(superviseur__exige=True)
+    for k in range(90, 101):
+        c.battement(k / 10)
+        balayage(c, k / 10)
+    assert c.etat(10.0)["etat"] == "ARME"
+    assert c.tic(0.0) == []
+    assert (c.etat(0.0)["etat"], c.etat(0.0)["cause"]) == ("VERROU", "capteur_perdu")
+    for k in range(1, 101):
+        c.battement(k / 10)
+        balayage(c, k / 10)
+        c.tic(k / 10 + 0.05)
+    assert c.etat(10.05)["superviseur"] == "present"
+    for k in range(101, 111):
+        c.battement(k / 10)
+        balayage(c, k / 10)
+    assert c.rearmer(11.0) == (False, "capteur sain depuis moins de 1.0 s", [])
+    c.battement(11.1)
+    balayage(c, 11.1)
+    assert c.rearmer(11.15) == (True, "réarmé", [])
+    assert c.consigne("follow", 11.15, 0.3, 0.0) == [Sortie("follow", 0.3, 0.0, None)]

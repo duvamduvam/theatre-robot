@@ -469,3 +469,33 @@ def test_t82_rearmement_refuse_superviseur_date_dans_le_futur():
         g.balayage_valide(i / 4)
     assert g.rearmer(1.0) == (False, "cause présente : superviseur_perdu")
     assert g.etat == VERROU
+
+
+def test_t82_borne_age_negatif_capteur():
+    # Un recul d'un rien (un flottant sous le dernier balayage) suffit : perdu (C1, relecture).
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    assert g.tic(1.0) == ARME                    # âge 0 : sain
+    assert g.tic(math.nextafter(1.0, 0.0)) == VERROU
+    assert g.cause == "capteur_perdu"
+
+
+def test_t82_borne_age_negatif_superviseur():
+    g = garde_exacte(exige=True)
+    g.battement(1.0)
+    assert g.superviseur_etat(1.0) == "present"
+    assert g.superviseur_etat(math.nextafter(1.0, 0.0)) == "absent"
+
+
+def test_t82_demarrage_apres_recul_s_arme_sur_balayages_frais():
+    # B1 (relecture) en DEMARRAGE : dernier balayage à 10,0, l'horloge revient à 0, plus aucun
+    # balayage valide jusqu'à 10,25 (en vrai : refusés, stamp non croissant), puis 1 s de
+    # balayages frais. Le relevé perdu est oublié : la santé repart à 10,25, ARME à 11,25.
+    g = garde_exacte()
+    nourrir_exact(g, 9.25, 10.0)                 # sain depuis 0,75 s seulement
+    assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
+    for i in range(0, 41):                       # tics 0,0 → 10,0
+        g.tic(i / 4)
+    nourrir_exact(g, 10.25, 11.0)
+    assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
+    assert g.balayage_valide(11.25) == ARME

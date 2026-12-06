@@ -123,7 +123,9 @@ class Garde:
     def tic(self, t: float) -> str:
         """Réévalue péremptions et transitions (minuterie 20 Hz du nœud) → l'état."""
         if not self._capteur_sain(t):
-            self._sain_depuis = None
+            # Un relevé jugé perdu est oublié : après un recul d'horloge, il redeviendrait
+            # « frais » et le balayage suivant ne relancerait pas la santé (verrou à vie, T82).
+            self._sain_depuis = self._balayage_t = None
         causes = self._causes(t)
         if self.etat == ARME and causes:
             self.etat, self.cause = VERROU, causes[0]
