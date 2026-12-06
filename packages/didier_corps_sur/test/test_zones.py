@@ -101,3 +101,18 @@ def test_obstacle_d_un_premier_balayage_invalide_memorise():
     z = zones()
     assert [z.observer(0.30, valide=False), z.observer(2.0), z.observer(2.0), z.observer(2.0)] == \
         [ARRET, ARRET, ARRET, LIBRE]
+
+
+# --- T87 (06/12) : une mesure illisible (NaN) arrête ; inf (aucun point) reste LIBRE ----------
+
+def test_t87_nan_arrete():
+    z = zones()
+    assert [z.observer(d) for d in (2.0, math.nan)] == [LIBRE, ARRET]
+
+
+def test_t87_nan_au_premier_balayage_arrete():
+    assert zones().observer(math.nan) == ARRET
+
+
+def test_t87_inf_garde_son_sens_libre():
+    assert zones().observer(math.inf) == LIBRE

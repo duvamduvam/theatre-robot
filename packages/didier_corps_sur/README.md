@@ -54,7 +54,7 @@ refusés (`stamp_non_croissant`), ils laissent le capteur se périmer en 0,30 s 
 | `garde` | DEMARRAGE / ARME / VERROU, péremptions, réarmement, durée bornée | `Garde(ParametresGarde(...))` : `balayage_valide(t)`, `battement(t)`, `noter_e_stop(v, t)`, `tic(t)`, `rearmer(t) → (accepté, raison)`, `noter_entree(canal, t, nulle)`, `noter_sortie(canal, t, nulle)`, `pause_duree`, `superviseur_etat(t)`, `etat`, `cause` |
 | `filtre` | transformation d'une consigne (§5.3) | `filtrer(v, w, canal, EtatFiltre(etat, zone, pause_duree, vue), ParametresFiltre(...)) → (v', w', motif)` |
 | `reglages` | YAML + bornes dures | `charger_reglages(chemin, ros_domain_id) → Reglages`, `reglages_depuis(dict, ros_domain_id)` ; refus = `ReglagesError` |
-| `moteur` (A0-4) | le corps sûr ASSEMBLÉ : séquence des appels, zéro anticipé, état, diagnostics | `CorpsSur(reglages)` : `balayage(t, stamp, angle_min, increment, ranges)`, `consigne(canal, t, v, w)`, `e_stop(v, t)`, `battement(t)`, `tic(t)` → `[Sortie(canal, v, w, motif)]` à publier DANS L'ORDRE ; `rearmer(t) → (accepté, raison)` ; `etat(t)`, `etat_json(t)`, `diagnostic(t, duree_rappel_s) → Diagnostic(niveau, message, valeurs)` ; `vue`, `couverture` |
+| `moteur` (A0-4) | le corps sûr ASSEMBLÉ : séquence des appels, zéro anticipé, état, diagnostics | `CorpsSur(reglages)` : `balayage(t, stamp, angle_min, increment, ranges)`, `consigne(canal, t, v, w)`, `e_stop(v, t)`, `battement(t)`, `tic(t)` → `[Sortie(canal, v, w, motif)]` à publier DANS L'ORDRE ; `rearmer(t) → (accepté, raison, [Sortie])` (zéros du tic du réarmement, à publier aussi, T83) ; `etat(t)`, `etat_json(t)`, `diagnostic(t, duree_rappel_s) → Diagnostic(niveau, message, valeurs)` ; `vue`, `couverture` |
 | `contrat` (A0-4) | noms, types, QoS du nœud (§3.2) | `ENTREES`, `SORTIES`, `SCAN`, `E_STOP`, `BATTEMENT`, `REARMER`, `ETAT`, `DIAGNOSTICS`, `TYPES`, `QOS`, `NOM_NOEUD`, `CONFIG_DEFAUT` |
 
 Le nœud `corps_sur_node` (rclpy) n'a aucune règle : chaque message devient un appel à `CorpsSur`,
@@ -92,11 +92,14 @@ lire l'état : `ros2 topic echo --qos-durability transient_local --qos-reliabili
   aveugle : la portée minimale et l'ombre du corps ne sont pas modélisées, et
   c'est l'ombre que les masques mesurés recouvrent.
 - **Zones** : un balayage invalide peut faire ENTRER en ARRET mais ne compte jamais pour
-  en sortir. Avant le premier balayage, la zone vaut ARRET.
+  en sortir. Avant le premier balayage, la zone vaut ARRET. `d_min` NaN (illisible) vaut ARRET ;
+  `inf` (aucun point) vaut LIBRE (T87).
 - **Garde** : le réarmement exige qu'AUCUNE cause ne soit présente, pas seulement la
   cause du verrou. En DEMARRAGE, la cause publiée est `sante_en_cours` tant que le
   capteur est sain depuis moins de `sante_s`. PAUSE_DUREE est un drapeau ; l'état
-  reste ARME.
+  reste ARME. Un balayage ou un battement daté APRÈS l'instant courant (horloge des délais
+  qui recule, `/clock` en sim) ne vaut pas fraîcheur : capteur perdu, superviseur absent (T82) ; le relevé perdu est oublié, la
+  santé repart au premier balayage valide qui suit ; le battement perdu aussi (superviseur exigé).
 - **Filtre** : le tour toléré est plafonné à `min(w_max du canal, w_max_aveugle)`.
   La pause durée met zéro, avec le motif `PAUSE_DUREE`.
 - **Moteur (A0-4)** : le zéro anticipé part au PASSAGE en blocage (état autre que ARME, zone

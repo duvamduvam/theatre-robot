@@ -128,6 +128,14 @@ def test_chaque_appel_du_journal_a_une_severite_fixe():
     assert sorted(appels) == ["self.get_logger().info", "self.get_logger().warning"]
 
 
+
+def test_le_rearmement_publie_ses_zeros_anticipes():
+    """T83 (06/12) : le zéro que rend `CorpsSur.rearmer` part sur les sorties, avant le journal."""
+    rearmer = next(f for f in ast.walk(_arbre()) if isinstance(f, ast.FunctionDef) and f.name == "_sur_rearmer")
+    lignes = [ast.unparse(n) for n in rearmer.body]
+    assert lignes[:2] == ["accepte, raison, zeros = self.corps.rearmer(self._maintenant())",
+                          "self._publier(zeros)"]
+
 def test_aucun_module_pur_n_importe_ros():
     for p in sorted((PKG / "didier_corps_sur").glob("*.py")):
         if p.name == "corps_sur_node.py":

@@ -78,11 +78,13 @@ class Garde:
 
     # --- capteur, superviseur, arrêt d'urgence -----------------------------------------
 
+    # Un âge NÉGATIF (relevé daté après t : l'horloge des délais a reculé, /clock remis à zéro en
+    # sim) ne vaut pas fraîcheur : capteur perdu, superviseur absent, donc verrou (T82).
     def _capteur_sain(self, t: float) -> bool:
-        return self._balayage_t is not None and t - self._balayage_t <= self.p.capteur_perime_s
+        return self._balayage_t is not None and 0 <= t - self._balayage_t <= self.p.capteur_perime_s
 
     def _superviseur_present(self, t: float) -> bool:
-        return self._battement_t is not None and t - self._battement_t <= self.p.superviseur_perime_s
+        return self._battement_t is not None and 0 <= t - self._battement_t <= self.p.superviseur_perime_s
 
     def superviseur_etat(self, t: float) -> str:
         if not self.p.superviseur_exige:
@@ -121,7 +123,13 @@ class Garde:
     def tic(self, t: float) -> str:
         """Réévalue péremptions et transitions (minuterie 20 Hz du nœud) → l'état."""
         if not self._capteur_sain(t):
-            self._sain_depuis = None
+            # Un relevé jugé perdu est oublié : après un recul d'horloge, il redeviendrait
+            # « frais » et le balayage suivant ne relancerait pas la santé (verrou à vie, T82).
+            self._sain_depuis = self._balayage_t = None
+        if self.p.superviseur_exige and not self._superviseur_present(t):
+            # Idem pour un battement jugé perdu : redevenu « frais », il laisserait réarmer ou
+            # armer sans superviseur (T82).
+            self._battement_t = None
         causes = self._causes(t)
         if self.etat == ARME and causes:
             self.etat, self.cause = VERROU, causes[0]
