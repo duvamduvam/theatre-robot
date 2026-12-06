@@ -128,7 +128,7 @@ les six épreuves suivantes n'ont pas été lancées et la fumée de nuit a fini
 Désormais :
 
 1. Une épreuve **bloquante rouge** est d'abord **rejouée une fois seule** (sim arrêtée, PC sous
-   80 °C, sim neuve : mêmes gardes que le rejeu d'une invalide). Verte au rejeu : la fumée continue
+   70 °C depuis le 06/12, sim neuve : mêmes gardes que le rejeu d'une invalide). Verte au rejeu : la fumée continue
    normalement, l'épreuve porte « rouge puis verte au rejeu (instable) » (détail de la page et
    note) : à voir comme instable, jamais caché. Encore rouge : le rouge reste (« rouge aussi au rejeu »).
 2. **Avec `--tout` seulement** (c'est ce que lance `dodo`), les épreuves bloquées par une bloquante
@@ -155,9 +155,13 @@ Gardiens, interrogés toutes les 5 s pendant une épreuve :
 
 - **chaleur** : paquet CPU ≥ 85 °C (`sensors`, comme aujourd'hui). Le gardien **ne met plus la
   sim en pause** : il arrête l'épreuve (le script est tué), la marque `invalide : chaleur`,
-  arrête la sim, attend que le paquet passe sous 80 °C (au plus 20 min), relance la sim de
-  l'épreuve et la rejoue. Deux rejeux au plus ; ensuite `invalide`, noté sur la page.
+  arrête la sim, attend que le paquet passe sous 70 °C (au plus 20 min ; 80 °C jusqu'au 06/12),
+  relance la sim de l'épreuve et la rejoue. Deux rejeux au plus ; ensuite `invalide`, noté sur la page.
   Jamais au-delà de 90 °C (règle de David) : à 88 °C, arrêt immédiat de toute la fumée.
+  Depuis le 06/12 aussi : pas de 1re épreuve au-dessus de 70 °C (attente sous 70 °C), et entre deux
+  épreuves au-dessus de 80 °C, sim arrêtée et attente sous 70 °C ; chaque attente plafonnée à
+  20 min (sinon `invalide`), chaque décision au journal, bilan thermique hors verdict
+  (`docs/operations.md`, « Pauses de chaleur » et « Bilan thermique »).
 - **temps réel** : sonde de 20 s avant la première épreuve de chaque sim (seuil 0,8). Sous le
   seuil : `invalide : temps réel`, une nouvelle tentative après 2 min, puis abandon.
 - **réseau** (pour `conversation` seulement) : API injoignable → `non_lance (hors ligne)`.

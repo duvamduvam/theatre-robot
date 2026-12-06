@@ -1637,10 +1637,39 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   s'il y a une invalide et aucune rouge ; une invalide n'est jamais la « dernière verte » et ne
   compte pas comme rouge dans « due ? ». Codes : 0 vert, 1 rouge, 2 refus, 3 invalide.
 - **Rejeu** : une épreuve invalidée par la chaleur ou l'enregistreur est tuée, la sim arrêtée
-  (journaux récoltés avant), le PC attendu sous 80 °C (20 min au plus), puis elle est **rejouée
-  seule** sur une sim neuve, deux fois au plus. Un rouge n'est pas rejoué, sauf celui d'une **bloquante** (T11, 30/11, ci-dessous). À **88 °C**, toute la
+  (journaux récoltés avant), le PC attendu sous 70 °C (20 min au plus ; 80 °C jusqu'au 06/12), puis
+  elle est **rejouée seule** sur une sim neuve, deux fois au plus. Un rouge n'est pas rejoué, sauf celui d'une **bloquante** (T11, 30/11, ci-dessous). À **88 °C**, toute la
   fumée s'arrête (jamais au-delà de 90 °C). `FUMEE_THERMOMETRE=<fichier>` (un nombre) remplace
   `sensors`, pour l'essai du §8 seulement.
+- **Pauses de chaleur** (06/12, décision de David : « jamais d'impasse, une étape sautée se paie
+  deux fois » ; la nuit du 06/12, partie à 73 °C, avait atteint 88 °C pendant `namespace` et tout
+  sauté). Une seule valeur de « froid », 70 °C : 60 °C au départ, d'abord retenu, était hors de
+  portée au repos (68-74 °C relevés le 06/12, T61). `gardiens.py`, `epreuve._pause` :
+
+  | Paquet CPU | Moment | Action |
+  |---|---|---|
+  | > 70 °C | avant la 1re épreuve | sim pas lancée, attente **sous 70 °C** |
+  | > 80 °C | entre deux épreuves | **sim arrêtée** (journaux récoltés), attente **sous 70 °C**, sim neuve |
+  | ≥ 85 °C | pendant une épreuve | épreuve tuée, sim arrêtée, attente sous 70 °C, **rejeu** (deux au plus) |
+  | ≥ 88 °C | n'importe quand | **arrêt de toute la fumée** (inchangé) |
+  | 20 min d'attente | toute pause | **invalide** : « PC pas redescendu sous X °C en 20 min (ventilateur en panne ?) » |
+
+  La pause arrête la sim plutôt que de mettre Gazebo en pause : la pause Gazebo figeait les horloges
+  (faux rouges, F1) et laissait tourner les nœuds ; sim arrêtée, la charge tombe vraiment, et
+  l'épreuve suivante repart sur une sim neuve sondée (temps réel). Chaque décision (départ, début et
+  fin de pause avec température et durée, interruption, rejeu et son issue, plafond, arrêt 88 °C)
+  est écrite au fil de l'eau au journal de la fumée : `chaleur HH:MM:SS : …`, même format que les
+  lignes « profil d'énergie ».
+- **Bilan thermique** (06/12, hors verdict vert/rouge) : calculé sur ces mêmes événements
+  (`gardiens.bilan`), dans `resultat.json` (`thermique`), sur la page (section « Bilan thermique »)
+  et résumé dans `historique.jsonl` (champ `thermique`, absent des fumées d'avant). Mesures :
+  température de départ et maximum, pauses (nombre, durée) au départ / entre épreuves / avant
+  rejeu, part du temps passé à refroidir, rejeux thermiques et leur issue, plafond, arrêt 88 °C,
+  profil et nombre de bascules à chaud, RTF minimal lu. Verdict : **à adapter** si arrêt 88 °C,
+  attente plafonnée ou épreuve encore invalide après ses rejeux (avec une recommandation : ventilateur
+  ou autre profil, seuil de pause plus bas ou départ plus froid, épreuve qui chauffe toujours) ;
+  **à surveiller** si un rejeu thermique a abouti ou si les pauses font ≥ 10 % de la durée ;
+  sinon **efficace** ; sans thermomètre, **non mesuré**.
 - **Un rouge n'arrête plus la fumée** : seuls `image`, `demarrage`, `rtf` et `corps_sur` bloquent
   la suite ; toutes les autres rendent leur compteur.
 - **Bloquante rouge : rejeu, puis « non probante »** (T11, 30/11 ; le 30/11 à 00:33 `corps_sur` rouge

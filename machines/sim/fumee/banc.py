@@ -292,10 +292,11 @@ class ProfilEnergie:
     désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin,
     sauf en « auto » une origine « performance » (reste d'une fumée interrompue) : fin en balanced."""
 
-    def __init__(self, sy: Systeme, etat: Path, mode: str, chaud_c: float, frais_c: float, notes=None):
+    def __init__(self, sy: Systeme, etat: Path, mode: str, chaud_c: float, frais_c: float, notes=None, evenements=None):
         self.sy, self.etat, self.mode, self.chaud_c, self.frais_c = sy, etat, mode, chaud_c, frais_c
         self.ppc = sy.env.get("FUMEE_POWERPROFILESCTL", "powerprofilesctl")
         self.notes = notes if notes is not None else []   # celles de la page (Contexte.notes)
+        self.evenements = evenements if evenements is not None else []   # bilan thermique (Contexte.evenements)
         self.origine = self.actuel = None   # origine non None = CETTE fumée a changé le profil
         self.actif = False                  # vrai = « auto » régule
 
@@ -361,6 +362,7 @@ class ProfilEnergie:
             self.actif = False
             return
         self._noter(temperature, self.actuel, voulu, pourquoi)
+        self.evenements.append({"type": "profil", "de": self.actuel, "vers": voulu, "c": temperature})   # bilan
         self.actuel = voulu
 
     def restaurer(self) -> None:

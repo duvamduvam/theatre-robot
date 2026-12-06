@@ -1139,14 +1139,15 @@ def test_fumee_invalide_par_la_chaleur_rend_le_profil(banc, ppc):
     (["--profil", "balanced"], ["get", "set balanced", "set power-saver"]),
 ])
 def test_option_profil_fixe_ou_coupe(banc, ppc, option, appels):
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0)
+    # 06/12 : la fumée ne part plus au-dessus de 70 °C ; 80 °C pendant l'épreuve seulement.
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours == "validate-data-edit.sh" else 60.0)
     assert programme.main(["--epreuves", "edition"] + option, sy=sy) == 0
     assert _appels(tmp_path) == appels
     assert _profil_ppc(tmp_path) == "power-saver"
 
 
 def test_fumee_profil_0_sans_option_ne_touche_rien(banc, ppc):
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0)
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours == "validate-data-edit.sh" else 60.0)
     sy.env["FUMEE_PROFIL"] = "0"
     assert programme.main(["--epreuves", "edition"], sy=sy) == 0
     assert _appels(tmp_path) == []

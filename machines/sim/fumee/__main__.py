@@ -25,7 +25,7 @@ from pathlib import Path
 from . import banc, minuterie, plan as plans, rapport, statut
 from .banc import Refus, Systeme
 from .epreuve import Contexte, derouler
-from .gardiens import RTF_MIN
+from .gardiens import RTF_MIN, bilan
 
 ICI = Path(__file__).resolve().parents[1]   # machines/sim du programme
 DEPOT_DEFAUT = "/home/dadou/Nextcloud/dev/didier/python/theatre-robot"
@@ -161,12 +161,14 @@ def main(argv=None, sy=None) -> int:
         # 28/11 : « performance uniquement quand nécessaire » : `auto` part en balanced et ne passe en
         # performance qu'à chaud, sondé à chaque pause (Contexte.pause). FUMEE_PROFIL=0 = aucun.
         mode = o.profil or ("auto" if env.get("FUMEE_PROFIL", "1") == "1" else "aucun")
-        profil = banc.ProfilEnergie(sy, etat, mode, chaud_c, frais_c, f.notes)
+        profil = banc.ProfilEnergie(sy, etat, mode, chaud_c, frais_c, f.notes, f.evenements)
         f.profil = profil
         profil.demarrer()
         avant = sy.sortie(["git", "-C", str(arbre), "status", "--porcelain"])[1]
         banc.journal(etat, "début fumée {} sur {} ({}) — {}".format(ident, sha[:7], o.rev, raison))
+        debut_h = sy.horloge()   # bilan thermique : pauses et durée à la même horloge
         resultats = derouler(f, choisis, tout=o.tout)
+        duree_h = int(sy.horloge() - debut_h)
         f.sim.arreter("fin")
         if o.minuterie and any(r["id"] == "rtf" and r["statut"] == "invalide" for r in resultats):
             shutil.rmtree(jdir, ignore_errors=True)
@@ -195,6 +197,8 @@ def main(argv=None, sy=None) -> int:
                 "essai": o.essai or partielle or not de_main or env.get("FUMEE_ESSAI") == "1" or rtf_min != RTF_MIN,
                 "image_reconstruite": f.image_reconstruite, "coeurs_reserves": f.coeurs or "aucun",
                 "programme": "fumee F1", "famille": o.famille, "hors_ligne": hors_ligne, "reprise_de": reprise and reprise["id"]}
+        # 06/12 : bilan thermique (page, resultat.json, historique), hors verdict vert/rouge.
+        meta["thermique"] = bilan(f.evenements, f.max_c, duree_h, f.rtf_bas, mode)
         sortie = _sortie(sy, depot, meta["essai"])
         dans_depot = sortie == depot / "docs" / "fumee"
         # T12 (30/11) : le message disait « essai … ou checkout hors main » pour toutes les causes. La vraie

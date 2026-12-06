@@ -174,6 +174,7 @@ class Sim:
             rtf = float(lu[-1]) if lu else 0.0
             if self.f.rtf is None:
                 self.f.rtf = rtf
+            self.f.rtf_bas = rtf if self.f.rtf_bas is None else min(self.f.rtf_bas, rtf)   # bilan thermique
             r = {"id": ident, "obtenu": "{:.3f}".format(rtf), "journal": "rtf.log"}
             if "messages=0" in texte:
                 return {**r, "statut": "rouge", "detail": "aucun message sur /clock en 120 s : Gazebo ne publie rien"}
