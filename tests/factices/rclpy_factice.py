@@ -213,11 +213,18 @@ class Minuteur:
 
 
 class Journal:
+    """`lignes` : (sévérité, texte) ; `options` : les options de rclpy passées avec chaque ligne
+    (throttle_duration_sec…), dans le même ordre."""
+
     def __init__(self):
         self.lignes = []
+        self.options = []
 
     def __getattr__(self, severite):
-        return lambda texte: self.lignes.append((severite, texte))
+        def journaliser(texte, **options):
+            self.lignes.append((severite, texte))
+            self.options.append(options)
+        return journaliser
 
 
 class TypeParametre(str):

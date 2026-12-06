@@ -83,6 +83,8 @@ class TwistDeadmanNode(Node):
             # garderait 400 ms la dernière consigne d'une source qu'on sait cassée), et sans
             # nourrir : si le flux ne porte plus que des NaN, le tic continue d'envoyer des nuls.
             self.publisher.publish(Twist())
+            self.get_logger().warning("cmd_vel_mux : Twist non fini (NaN ou infini), remplacé par un "
+                                      "nul sans réarmer (T78)", throttle_duration_sec=1.0)
             return
         self.deadman.feed(self.now_ms())
         self.publisher.publish(twist)

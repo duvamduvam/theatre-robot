@@ -192,6 +192,19 @@ def test_t78_twist_non_fini_un_nul_tout_de_suite_et_pas_de_rearmement(noeud, ban
     assert len(_cmd_vel(noeud)) == 3 and nul(_cmd_vel(noeud)[2])
 
 
+def test_t78_twist_non_fini_journalise_un_avertissement_limite_a_1_s(noeud, banc, mode):
+    """T78 (relecture Fable) : le nul de remplacement n'est pas silencieux ; un avertissement,
+    limité par le throttle de rclpy à une ligne par seconde. Un Twist fini ne journalise rien."""
+    _nourrir(noeud, 0.3)
+    assert noeud.journal.lignes == []
+    casse = rclpy_factice.Twist()
+    casse.linear.x = float("nan")
+    noeud.abonnements["cmd_vel_mux"].rappel(casse)
+    assert noeud.journal.lignes == [("warning", "cmd_vel_mux : Twist non fini (NaN ou infini), "
+                                                "remplacé par un nul sans réarmer (T78)")]
+    assert noeud.journal.options == [{"throttle_duration_sec": 1.0}]
+
+
 def test_t78_twist_fini_sur_les_six_composantes_ressort_identique(noeud, banc, mode):
     """Le contrôle T78 ne refuse pas un Twist fini : six composantes non nulles, finies, très
     grandes ou très petites, ressortent tel quel et nourrissent (jamais nourri, le tic de 1400 publierait un nul)."""
