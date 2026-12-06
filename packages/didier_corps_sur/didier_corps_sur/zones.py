@@ -13,6 +13,7 @@ Interprétations écrites (la spec ne les dit pas) :
   fixe directement (aucune sortie retardée : rien n'a encore été vu).
 L'arrêt de zone n'est PAS un verrou : Didier repart seul quand la voie se libère.
 """
+import math
 from dataclasses import dataclass
 
 LIBRE = "LIBRE"
@@ -42,7 +43,8 @@ class Zones:
         return ARRET if self._zone is None else self._zone
 
     def _brute(self, d_min: float) -> str:
-        if d_min < self.p.marge_arret_m:
+        # NaN = mesure illisible : elle arrête (T87) ; `inf` (aucun point) reste LIBRE.
+        if math.isnan(d_min) or d_min < self.p.marge_arret_m:
             return ARRET
         if d_min < self.p.marge_ralenti_m:
             return RALENTI

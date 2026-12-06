@@ -24,7 +24,8 @@ Choix écrits ici (la spec ne les dit pas, tous dans le sens qui arrête) :
   AUTRES canaux actifs reçoivent leur zéro avant la sortie (nulle) de la demande en cours ;
 - l'horodatage du balayage précédent ne fait que croître : un `stamp` qui recule (horloge
   remise à zéro, republieur fou) invalide les balayages jusqu'à le dépasser — le capteur est
-  alors perdu, donc verrou (sûr).
+  alors perdu, donc verrou (sûr) ; en sim, l'horloge des délais recule avec /clock : la garde
+  tient un âge négatif pour une perte (T82).
 """
 import json
 import math
@@ -170,11 +171,11 @@ class CorpsSur:
         self.garde.tic(t)
         return self._zeros_si_bascule(t)
 
-    def rearmer(self, t: float) -> tuple[bool, str]:
-        """`corps_sur/rearmer` → (accepté, raison) ; un refus est à journaliser."""
-        resultat = self.garde.rearmer(t)
-        self._zeros_si_bascule(t)
-        return resultat
+    def rearmer(self, t: float) -> tuple[bool, str, list[Sortie]]:
+        """`corps_sur/rearmer` → (accepté, raison, zéros anticipés à publier) ; un refus est à
+        journaliser. Le tic du réarmement peut voir une péremption : son zéro part (T83)."""
+        accepte, raison = self.garde.rearmer(t)
+        return accepte, raison, self._zeros_si_bascule(t)
 
     # --- sorties d'observation --------------------------------------------------------------
 
