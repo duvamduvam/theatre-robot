@@ -2182,7 +2182,9 @@ Sauvegarde de la version précédente sur le Pi :
 ## During the show
 - Stage tech monitors the GUI.
 - Wheels: remote input always overrides animations (twist_mux priority);
-  releasing all inputs stops the wheels in ≤ 400 ms (deadman). ⚠️ There is no
+  releasing all inputs stops the wheels strictly AFTER 400 ms, at the next tick (deadman):
+  within ]400, 450] ms through the ROS stage (`twist_deadman`, 20 Hz tick), within
+  ]400, 500] ms if only the local stage is left (`wheels_node`, 100 ms tick). ⚠️ There is no
   wired `e_stop` source yet — the deadman IS the emergency stop.
 - Manual overrides: `face`/`animation` `"stop"` payloads; servos return to
   rest on animation stop or deadman.
