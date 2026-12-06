@@ -343,21 +343,25 @@ def test_twist_non_fini_leve_et_le_deadman_local_coupe_quand_meme(clock, monkeyp
     assert appels == [1]
 
 
-# T79 / T80 (06/12) : ORDRE des écritures sur le PCA9685, et une direction qui échoue (I²C).
+# T79 / T80 (06/12) : ORDRE des écritures sur le PCA9685, et une écriture qui échoue (I²C).
 class CanalEspion:
-    """Canal qui note chaque écriture (canal, valeur) dans le journal commun, et lève OSError
-    (comme busio sur un I²C en panne) tant que `en_panne` est vrai, sans rien écrire."""
+    """Canal qui note chaque écriture (canal, valeur) dans le journal commun. Lève OSError (comme
+    busio sur un I²C en panne), sans rien écrire, si `en_panne` est vrai ou si la valeur est dans
+    `refuse`. Avec `douze_bits`, se relit comme le vrai PCA9685 (12 bits : 65 530 -> 65 520)."""
 
     def __init__(self, numero, journal):
-        self.numero, self.journal, self.en_panne, self._valeur = numero, journal, False, 0
+        self.numero, self.journal, self._valeur = numero, journal, 0
+        self.en_panne, self.refuse, self.douze_bits = False, set(), False
 
     @property
     def duty_cycle(self):
+        if self.douze_bits and 0 < self._valeur < 0xFFFF:
+            return (self._valeur >> 4) << 4
         return self._valeur
 
     @duty_cycle.setter
     def duty_cycle(self, valeur):
-        if self.en_panne:
+        if self.en_panne or valeur in self.refuse:
             self.journal.append((self.numero, "OSError"))
             raise OSError(121, "Remote I/O error")
         self.journal.append((self.numero, valeur))
@@ -378,15 +382,25 @@ def espion(clock):
 
 
 # Canaux : 0 = direction gauche, 1 = PWM gauche, 2 = PWM droite, 3 = direction droite.
-@pytest.mark.parametrize("avant, apres, ecritures", [
-    # inversion en marche : avant 50 % -> arrière 50 %
-    ((0.5, 0.0), (-0.5, 0.0), [(0, 65530), (3, 65530), (1, 22159), (2, 22159)]),
-    # arrière -> pivot à droite (gauche repasse en avant, droite reste en arrière)
-    ((-0.5, 0.0), (0.0, -1.0), [(0, 0), (3, 65530), (1, 14609), (2, 14609)]),
-])
-def test_t79_directions_ecrites_avant_les_pwm_a_l_inversion(espion, avant, apres, ecritures):
-    """T79 : les directions d'abord, puis les PWM ; avant T79, le nouveau PWM partait sur
-    l'ancien sens (PWM puis directions)."""
+# Une roue qui change de sens : son PWM à 0, puis les directions, puis les PWM. Sans changement de
+# sens : directions puis PWM. 6 715 = PWM de 5 %, 39 318 = 100 %.
+ORDRES = [
+    # inversion en marche, 50 % avant -> 50 % arrière : les deux PWM à 0 d'abord
+    ((0.5, 0.0), (-0.5, 0.0), [(1, 0), (2, 0), (0, 65530), (3, 65530), (1, 22159), (2, 22159)]),
+    # 100 % avant -> 5 % arrière : pas de 39 318 posé en arrière, même un instant (relecture Fable)
+    ((1.0, 0.0), (-0.05, 0.0), [(1, 0), (2, 0), (0, 65530), (3, 65530), (1, 6715), (2, 6715)]),
+    # arrière -> pivot à droite : seule la gauche change de sens, seul son PWM passe par 0
+    ((-0.5, 0.0), (0.0, -1.0), [(1, 0), (0, 0), (3, 65530), (1, 14609), (2, 14609)]),
+    # sans changement de sens (50 % -> 100 % avant) : l'ordre simple, aucun PWM à 0
+    ((0.5, 0.0), (1.0, 0.0), [(0, 0), (3, 0), (1, 39318), (2, 39318)]),
+    # sans changement de sens en arrière
+    ((-0.5, 0.0), (-1.0, 0.0), [(0, 65530), (3, 65530), (1, 39318), (2, 39318)]),
+]
+
+
+@pytest.mark.parametrize("avant, apres, ecritures", ORDRES)
+def test_t79_ordre_des_ecritures(espion, avant, apres, ecritures):
+    """T79 : jamais le nouveau PWM sur l'ancien sens, ni l'ancien PWM sur le nouveau sens."""
     pca, wheels = espion
     wheels.apply_twist(*avant)
     del pca.journal[:]
@@ -396,40 +410,64 @@ def test_t79_directions_ecrites_avant_les_pwm_a_l_inversion(espion, avant, apres
 
 def test_t79_reprise_dans_l_autre_sens_apres_stop(espion):
     """T79 : stop() ne remet que les PWM à 0 et laisse la direction arrière ; la reprise en avant
-    écrit la direction avant le PWM."""
+    est un changement de sens (PWM à 0, déjà nuls, puis directions, puis PWM)."""
     pca, wheels = espion
     wheels.apply_twist(-0.5, 0.0)
     wheels.apply_twist(0.0, 0.0)
     assert _canaux(pca) == (65530, 0, 0, 65530)
     del pca.journal[:]
     wheels.apply_twist(0.5, 0.0)
-    assert pca.journal == [(0, 0), (3, 0), (1, 22159), (2, 22159)]
+    assert pca.journal == [(1, 0), (2, 0), (0, 0), (3, 0), (1, 22159), (2, 22159)]
 
 
-@pytest.mark.parametrize("canal_en_panne, journal_attendu, canaux_apres", [
-    # direction gauche en panne : la droite n'est pas tentée, les PWM sont coupés
-    (0, [(0, "OSError"), (1, 0), (2, 0)], (0, 0, 0, 0)),
-    # direction droite en panne : la gauche est déjà passée en arrière, PWM coupés quand même
-    (3, [(0, 65530), (3, "OSError"), (1, 0), (2, 0)], (65530, 0, 0, 0)),
-])
-def test_t80_direction_en_panne_coupe_les_pwm_et_l_erreur_remonte(espion, clock, monkeypatch,
-                                                                    canal_en_panne, journal_attendu,
-                                                                    canaux_apres):
-    """T80 : en marche avant, une inversion dont une direction échoue (OSError I²C) ne laisse aucun
-    PWM non nul : stop(), puis l'OSError remonte (wheels_node la journalise, comme avant). Avant
-    T80 (et T79), le nouveau PWM restait posé sur l'ancien sens jusqu'au deadman local.
+def test_t79_marche_arriere_continue_sur_un_pca_12_bits(espion):
+    """Le vrai PCA9685 relit 65 530 en 65 520 : en marche arrière continue, aucune consigne n'est
+    prise pour un changement de sens (pas de PWM à 0 toutes les 50 ms)."""
+    pca, wheels = espion
+    for c in (0, 3):
+        pca.channels[c].douze_bits = True
+    wheels.apply_twist(-0.5, 0.0)
+    assert pca.channels[0].duty_cycle == 65520
+    del pca.journal[:]
+    wheels.apply_twist(-1.0, 0.0)
+    assert pca.journal == [(0, 65530), (3, 65530), (1, 39318), (2, 39318)]
 
-    Au tic suivant (wheels_node, 100 ms ; puis 401 ms et 1 s) : PWM déjà à 0, check_stop ne fait
-    rien, aucun stop() de plus. La consigne suivante, canal rétabli, s'applique en entier."""
+
+# T80 : une OSError sur N'IMPORTE QUELLE écriture d'update_cmd -> stop() puis l'erreur remonte.
+PANNES = [
+    # en marche avant, inversion ; direction gauche en panne : droite pas tentée
+    ((-0.5, 0.0), 0, None, [(1, 0), (2, 0), (0, "OSError"), (1, 0), (2, 0)], (0, 0, 0, 0)),
+    # direction droite en panne : la gauche est passée en arrière, PWM nuls
+    ((-0.5, 0.0), 3, None, [(1, 0), (2, 0), (0, 65530), (3, "OSError"), (1, 0), (2, 0)],
+     (65530, 0, 0, 0)),
+    # relecture Fable : 100 % avant -> 5 % arrière, le PWM gauche de 5 % refusé ; avant, le PWM
+    # droit restait à 100 % (puis, T79 première manière, en arrière)
+    ((-0.05, 0.0), 1, 6715, [(1, 0), (2, 0), (0, 65530), (3, 65530), (1, "OSError"), (1, 0), (2, 0)],
+     (65530, 0, 0, 65530)),
+    # sans changement de sens, 100 % -> 5 % avant, le PWM droit de 5 % refusé
+    ((0.05, 0.0), 2, 6715, [(0, 0), (3, 0), (1, 6715), (2, "OSError"), (1, 0), (2, 0)], (0, 0, 0, 0)),
+]
+
+
+@pytest.mark.parametrize("apres, canal, valeur_refusee, journal_attendu, canaux_apres", PANNES)
+def test_t80_ecriture_en_panne_coupe_les_pwm_et_l_erreur_remonte(espion, clock, monkeypatch, apres, canal,
+                                                                 valeur_refusee, journal_attendu,
+                                                                 canaux_apres):
+    """T80 : aucune écriture en échec ne laisse un PWM non nul ; stop() puis l'OSError remonte
+    (wheels_node la journalise, comme avant). Au tic suivant (100 ms ; puis 401 ms et 1 s) : PWM
+    déjà à 0, check_stop ne fait rien, aucun stop() de plus. La consigne suivante, canal rétabli,
+    s'applique en entier."""
     pca, wheels = espion
     appels = _compter_stop(wheels, monkeypatch)
-    wheels.apply_twist(0.5, 0.0)
-    assert _canaux(pca) == (0, 22159, 22159, 0)
+    wheels.apply_twist(1.0 if valeur_refusee else 0.5, 0.0)
     del pca.journal[:]
-    pca.channels[canal_en_panne].en_panne = True
+    if valeur_refusee is None:
+        pca.channels[canal].en_panne = True
+    else:
+        pca.channels[canal].refuse = {valeur_refusee}
     clock["now"] = T0 + 100
     with pytest.raises(OSError):
-        wheels.apply_twist(-0.5, 0.0)
+        wheels.apply_twist(*apres)
     assert pca.journal == journal_attendu
     assert _canaux(pca) == canaux_apres
     assert appels == [1]
@@ -438,7 +476,7 @@ def test_t80_direction_en_panne_coupe_les_pwm_et_l_erreur_remonte(espion, clock,
         wheels.process()
     assert _canaux(pca) == canaux_apres
     assert appels == [1]
-    pca.channels[canal_en_panne].en_panne = False
+    pca.channels[canal].en_panne, pca.channels[canal].refuse = False, set()
     wheels.apply_twist(-0.5, 0.0)
     assert _canaux(pca) == (65530, 22159, 22159, 65530)
 
@@ -451,4 +489,25 @@ def test_t80_direction_en_panne_au_repos_aucun_pwm_pose(espion):
     with pytest.raises(OSError):
         wheels.apply_twist(0.5, 0.0)
     assert pca.journal == [(0, "OSError"), (1, 0), (2, 0)]
+    assert _canaux(pca) == (0, 0, 0, 0)
+
+
+def test_t80_coupure_en_panne_aussi_l_echeance_n_est_pas_repoussee(espion, clock):
+    """T80 : si stop() échoue aussi (PWM gauche en panne totale), l'erreur remonte et move_time
+    reste celui de la dernière consigne APPLIQUÉE (T0) : canal rétabli, le deadman local coupe à
+    T0 + 401, pas 401 ms après la consigne en échec (T0 + 100)."""
+    pca, wheels = espion
+    wheels.apply_twist(1.0, 0.0)
+    assert _canaux(pca) == (0, 39318, 39318, 0)
+    pca.channels[1].en_panne = True
+    clock["now"] = T0 + 100
+    with pytest.raises(OSError):
+        wheels.apply_twist(0.5, 0.0)
+    assert _canaux(pca) == (0, 39318, 39318, 0)      # rien n'a pu être écrit sur le PWM gauche
+    pca.channels[1].en_panne = False
+    clock["now"] = T0 + 400
+    wheels.process()
+    assert _canaux(pca) == (0, 39318, 39318, 0)
+    clock["now"] = T0 + 401
+    wheels.process()
     assert _canaux(pca) == (0, 0, 0, 0)
