@@ -350,10 +350,11 @@ class ProfilEnergie:
             journal(self.etat, "ÉCHEC : profil d'énergie NON rendu ({}) — à remettre à la main".format(origine))
 
 
-# Courbe forte des ventilateurs (06/12, accord de David pour la durée de la fumée SEULEMENT) : le
-# PC est à 68-74 °C au repos, bureau ouvert, donc à plein régime pendant toute la sim ; la montée
-# sous 60 °C ne sert qu'à ne pas brusquer un PC déjà froid. 8 points, format d'asusctl.
-COURBE_FORTE = "30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%"
+# Courbe des ventilateurs pendant la fumée (06/12, accord de David pour la durée de la fumée
+# SEULEMENT). Progressive depuis le soir du 06/12 (« beaucoup mieux, garde ») : l'ancienne, à 100 %
+# dès 60 °C, était bruyante pour rien (CPU à 57-63 °C sur corps_sur) ; pleine à partir de 80 °C,
+# là où les gardes de chaleur commencent (pause 80, interruption 85). 8 points, format d'asusctl.
+COURBE_FORTE = "30c:20%,50c:30%,60c:45%,70c:70%,75c:90%,80c:100%,85c:100%,90c:100%"
 COURBE_PROFIL = "balanced"     # le profil de la plateforme dont on règle la courbe (celui de la fumée)
 COURBE_VENTILOS = ("cpu", "gpu")   # le troisième (mid) n'est jamais touché
 
