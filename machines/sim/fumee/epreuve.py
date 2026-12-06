@@ -63,8 +63,7 @@ class Contexte:
             if self.sy.sortie(["docker", "update", "--cpuset-cpus", self.coeurs, c])[0] != 0:
                 self.notes.append("cœurs réservés : épinglage de {} refusé par docker".format(c))
                 return
-        if not self._sims:
-            self._coeurs("liberer")   # reliquat d'une fumée tuée
+        if not self._sims:   # le reliquat d'une fumée tuée est rendu au départ (main, T88)
             self._coeurs("reserver", *conteneurs)
         self._sims = list(conteneurs)
 
