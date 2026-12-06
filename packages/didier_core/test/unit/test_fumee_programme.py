@@ -20,13 +20,12 @@ from fumee import __main__ as programme  # noqa: E402
 from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport, statut  # noqa: E402
 from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
 
+# D6 : services de la sim et épreuves du plan gravés UNE fois (historique des ajouts : parc_sim.py).
+from test.unit.parc_sim import (CONTENEURS_SIM, IDS, JOURNAUX_PROPRES, MACHINES_SIM,  # noqa: E402
+                                SCRIPTS, SERVICES_SIM)
+
 fp = rapport.fp
 PLAN = plans.lire()
-# L3b (28/11) : + sono, après machines, sur la même sim (spec L3 §4).
-# F2 (28/11) : + pannes (V-R2), après corps_sur, sur sa propre sim (scénario de pannes « demo »).
-# L4a-2 (29/11) : + telecommande, après a1 (même scénario, sim NEUVE : GO y lance la séance).
-IDS = ["image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-       "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
 
 
 # --- Le faux système ---------------------------------------------------------------------
@@ -172,17 +171,16 @@ def ligne(ep_id, ok, ko=0):
 # --- 1. Lecture du plan ------------------------------------------------------------------
 
 def test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier():
-    # Lot L3a (spec L3 décision 21) : plus de liste écrite à la main ; GRAVÉ à 5 depuis L3b (sono).
-    assert CONTENEURS == ("didier-sim-monde", "didier-sim-robot", "didier-sim-vision",
-                          "didier-sim-telecommande", "didier-sim-sono")
+    # Lot L3a (spec L3 décision 21) : plus de liste écrite à la main ; gravé dans parc_sim (D6).
+    assert CONTENEURS == CONTENEURS_SIM
 
 
 def test_services_et_machines_a_noeuds_attendus_deduits():
     # Lot L3b : colcon ×5 et les nœuds attendus de robot, vision ET sono (spec L3 décision 21).
     # L4d-1b : la télécommande neuve déclare son nœud (attendu par Ansible) : la fumée l'attend aussi.
     from fumee import sim
-    assert sim.SERVICES == ("monde", "robot", "vision", "telecommande", "sono")
-    assert sim.machines_a_noeuds() == ("robot", "vision", "telecommande", "sono")
+    assert sim.SERVICES == SERVICES_SIM
+    assert sim.machines_a_noeuds() == MACHINES_SIM
 
 
 def test_services_du_compose_lecteur_stdlib(tmp_path):
@@ -219,18 +217,17 @@ COMPOSE_PROJO = ("services:\n  monde:\n    x-empreinte:\n      - machines/sim\n 
                  "  outil:\n    build:\n      context: ../outil\n")
 
 
+def _image(service):
+    """Ce qui fait l'image d'un service : `monde` le dossier de la sim, une machine son dossier
+    docker/ et ses deux listes de paquets (le Dockerfile de son Pi)."""
+    if service == "monde":
+        return ("machines/sim",)
+    return tuple(f"machines/{service}/{f}" for f in ("docker", "packages-docker.txt", "requirements.txt"))
+
+
 def test_images_deduites_du_compose(tmp_path):
     """Bilan L3d : un appareil ajouté au compose a son image sans retouche du programme."""
-    assert images.PAR_IMAGE == {
-        "monde": ("machines/sim",),
-        "robot": ("machines/robot/docker", "machines/robot/packages-docker.txt", "machines/robot/requirements.txt"),
-        "vision": ("machines/vision/docker", "machines/vision/packages-docker.txt",
-                   "machines/vision/requirements.txt"),
-        # L4a-2 : la télécommande neuve, avec le Dockerfile de son futur Pi (l'ancienne n'est plus dans la sim).
-        "telecommande": ("machines/telecommande/docker", "machines/telecommande/packages-docker.txt",
-                         "machines/telecommande/requirements.txt"),
-        "sono": ("machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt"),
-    }
+    assert images.PAR_IMAGE == {s: _image(s) for s in SERVICES_SIM}
     c = tmp_path / "machines" / "sim" / "c.yml"   # les chemins du build sont relatifs au compose
     c.parent.mkdir(parents=True)
     c.write_text(COMPOSE_PROJO, encoding="utf-8")
@@ -244,9 +241,8 @@ def test_journaux_et_recolte_deduits_du_compose(tmp_path):
     """Bilan L3d : les dossiers créés avant `up` et la récolte, lus sur les montages de log/."""
     from fumee import sim
     from fumee.banc import journaux_du_compose, journaux_par_service
-    assert sim.JOURNAUX == ("log", "log-vision", "log-telecommande", "log-sono")
-    assert sim.RECOLTE == (("monde", "ros2_ws-log"), ("vision", "vision-log"), ("telecommande", "telecommande-log"),
-                           ("sono", "sono-log"))
+    assert sim.JOURNAUX == ("log",) + tuple(f"log-{s}" for s in JOURNAUX_PROPRES)
+    assert sim.RECOLTE == (("monde", "ros2_ws-log"),) + tuple((s, f"{s}-log") for s in JOURNAUX_PROPRES)
     c = tmp_path / "c.yml"
     c.write_text(COMPOSE_PROJO, encoding="utf-8")
     assert journaux_par_service(c) == {"monde": "log", "robot": "log", "projo": "log-projo"}
@@ -256,9 +252,10 @@ def test_journaux_et_recolte_deduits_du_compose(tmp_path):
     seance = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
     assert "journaux_du_compose" in seance and "log-vision" not in seance
     assert "log-vision" not in (SIM / "fumee" / "sim.py").read_text(encoding="utf-8")
+    n = len(SERVICES_SIM)
     assert fp.EPREUVES[:2] == [
-        ("image", "Images sim ×5 (reconstruites seulement si un Dockerfile/compose a changé)"),
-        ("demarrage", "Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus")]
+        ("image", f"Images sim ×{n} (reconstruites seulement si un Dockerfile/compose a changé)"),
+        ("demarrage", f"Sim headless, {n} conteneurs : domaine 43, colcon ×{n}, nœuds attendus")]
 
 
 def test_plan_dans_l_ordre_de_la_page():
@@ -317,9 +314,7 @@ def test_choisir_ajoute_le_socle_seul_et_partage_la_sim_de_la_premiere():
 def test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides():
     with pytest.raises(plans.PlanInvalide) as erreur:
         plans.choisir(PLAN, ["a1", "a2"])
-    assert str(erreur.value) == ("épreuve(s) inconnue(s) : a2 ; ids valides : image, demarrage, rtf, namespace, "
-                                 "catalogue, parle, edition, machines, sono, audio, corps_sur, pannes, chantiers, a1, telecommande, "
-                                 "objets, conversation")
+    assert str(erreur.value) == "épreuve(s) inconnue(s) : a2 ; ids valides : " + ", ".join(IDS)
 
 
 # --- 2. Valeurs gravées du plan ---------------------------------------------------------------
@@ -353,12 +348,7 @@ def test_valeurs_attendues_du_plan_gravees():
 
 
 def test_chemins_images_graves():
-    assert images.CHEMINS_IMAGES == (
-        "machines/sim", "machines/robot/docker", "machines/robot/packages-docker.txt",
-        "machines/robot/requirements.txt", "machines/vision/docker", "machines/vision/packages-docker.txt",
-        "machines/vision/requirements.txt", "machines/telecommande/docker",
-        "machines/telecommande/packages-docker.txt", "machines/telecommande/requirements.txt",
-        "machines/sono/docker", "machines/sono/packages-docker.txt", "machines/sono/requirements.txt")
+    assert images.CHEMINS_IMAGES == tuple(c for s in SERVICES_SIM for c in _image(s))
 
 
 # --- 3. Verdict d'une épreuve -------------------------------------------------------------
@@ -388,7 +378,7 @@ def test_image_absente_hors_ligne_invalide_sans_aucun_build(tmp_path):
     sy = Faux(en_ligne=False)
     r = images.phase(contexte(tmp_path, sy, hors_ligne=True))
     assert (r["statut"], r["detail"]) == ("invalide", "invalide : hors ligne, image(s) à reconstruire : "
-                                                      "monde, robot, vision, telecommande, sono")
+                                                      + ", ".join(SERVICES_SIM))
     assert sy.builds() == []
 
 
@@ -636,8 +626,7 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
 def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
-    # Le nom garde « sept » : theatre_gabarit.essais (LISTES_A_ETENDRE) le cite pour guider chaque appareil ;
-    # le compte gravé ci-dessous est celui d'aujourd'hui (8 depuis L4a-2).
+    # Le compte de sims gravé ci-dessous est celui d'aujourd'hui (8 depuis L4a-2).
     sy = Faux()
     f = contexte(tmp_path, sy)
     r = epreuve.derouler(f, PLAN)
@@ -647,10 +636,7 @@ def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
     assert len(sy.ups()) == 8 and f.sim.demarrages == 8
     # Seule la dernière (conversation) porte la surcouche de la tête.
     assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 7 + [True]
-    assert sy.lances == ["validate-namespace.sh", "validate-catalogue.sh", "validate-data-edit.sh",
-                         "validate-machines.sh", "validate-sono.sh", "validate-audio.sh", "validate-corps-sur.sh",
-                         "validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
-                         "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
+    assert sy.lances == SCRIPTS                          # dans l'ordre du plan (parc_sim, D6)
     # L5-3 : chaque régie part du launch du sélecteur (régisseur + jeu_node), jamais du régisseur seul.
     assert not [c for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
     regies = [c[-1] for c in sy.cmds if "jeu.launch.py" in " ".join(c)]
@@ -704,7 +690,8 @@ def test_image_a_jour_reutilisee_sinon_seule_reconstruite_avec_etiquette(tmp_pat
     assert sy.builds()[0][-2:] == ["build", "robot"]
     assert '  robot:\n    build:\n      labels:\n        didier.empreinte: "' in (f.tmp / "docker-compose.empreinte.yml").read_text()
     sy.etiquettes["didier-sim/robot:local"] = voulues["robot"]
-    assert images.phase(f)["detail"] == "les 5 images portent l'empreinte de cette révision : réutilisées"
+    assert images.phase(f)["detail"] == (f"les {len(SERVICES_SIM)} images portent l'empreinte de cette révision : "
+                                         "réutilisées")
     assert len(sy.builds()) == 1
 
 
@@ -801,8 +788,8 @@ def test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou(banc):
     assert list(ligne_h) == list(fp.CHAMPS_HISTORIQUE)
     assert ligne_h["epreuves"]["edition"] == "vert 13/13" and ligne_h["verdict"] == "vert"
     # Bilan L3d : les dossiers de journaux du compose, créés avant `up` (sinon Docker les crée root).
-    assert sorted(p.name for p in (tmp_path / "sim").iterdir()) == ["log", "log-sono", "log-telecommande",
-                                                                     "log-vision"]
+    assert sorted(p.name for p in (tmp_path / "sim").iterdir()) == sorted(
+        ["log"] + [f"log-{s}" for s in JOURNAUX_PROPRES])
     assert ligne_h["essai"] is True                      # partielle : jamais la « dernière verte »
     assert fp.dernier_vert(fp.lire_resultats(tmp_path / "pages")) is None
     assert not (tmp_path / "sim-occupee").exists()      # notre « fumee HH:MM », retiré à la fin
