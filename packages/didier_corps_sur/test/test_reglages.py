@@ -1,6 +1,7 @@
 """reglages : config/corps_sur.yaml GRAVÉ en entier, bornes dures (§5.6, §6.2)."""
 import copy
 import dataclasses
+import math
 import re
 
 import pytest
@@ -162,11 +163,13 @@ def test_fichier_absent_refuse(tmp_path):
         charger_reglages(str(tmp_path / "absent.yaml"), "42")
 
 
-# --- T70 (T60 suite, 06/12) : chaque borne jouée DES DEUX CÔTÉS --------------------------------
+# --- T70 (T60 suite, 06/12) : chaque borne NUMÉRIQUE jouée des deux côtés ------------------------
 # (chemin, dernière valeur acceptée, première refusée, fragment du message de refus, autres
-# réglages posés avant). Les bornes à tolérance (EPS = 1e-9, « 0,60 + 0,30 = 0,8999… ») : la
-# borne + 1e-9 est encore acceptée, + 1,5e-9 refusée. Le fragment prouve que le refus vient de
-# CE contrôle (et pas, par exemple, de l'invariant du pivot qui suit).
+# réglages posés avant), pour chaque canal. Les bornes à tolérance (EPS = 1e-9, « 0,60 + 0,30 =
+# 0,8999… ») : la borne ± 1e-9 est encore acceptée, le flottant suivant (`math.nextafter`) refusé.
+# Le fragment prouve que le refus vient de CE contrôle (pas de l'invariant du pivot qui suit).
+# Hors tableau : les contrôles de TYPE (nombre, entier, booléen, paire, liste), joués plus haut
+# et dans test_un_booleen_n_est_pas_un_nombre ; secteur_deg du témoin n'a pas de borne.
 
 TEMOIN_EXIGE = [("lidar.temoin", {"exige": True, "secteur_deg": [175.0, 185.0],
                                   "distance_m": [0.06, 0.10], "points_min": 5})]
@@ -185,22 +188,33 @@ BORNES_DEUX_COTES = [
     ("balayage.portee_min_m", 12.0 - 1e-9, 12.0, "0 ≤ portee_min_m < portee_max_m", []),
     ("balayage.rayons_min", 1, 0, "balayage.rayons_min : au moins 1", []),
     ("balayage.age_max_reception_s", 1e-9, 0.0, "balayage.age_max_reception_s : > 0", []),
-    ("zones.marge_arret_m", 0.60 - 1e-9, 0.60 - 1.5e-9, "zones.marge_arret_m : au moins 0.6 m", []),
-    ("zones.marge_ralenti_m", 0.60 + 0.30 - 1e-9, 0.90 - 1.5e-9, "zones.marge_ralenti_m : au moins", []),
+    ("zones.marge_arret_m", 0.60 - 1e-9, math.nextafter(0.60 - 1e-9, -math.inf), "zones.marge_arret_m : au moins 0.6 m", []),
+    ("zones.marge_ralenti_m", 0.60 + 0.30 - 1e-9, math.nextafter(0.60 + 0.30 - 1e-9, -math.inf), "zones.marge_ralenti_m : au moins", []),
+    ("zones.marge_ralenti_m", 0.80 + 0.30 - 1e-9, 0.95, "zones.marge_ralenti_m : au moins",
+     [("zones.marge_arret_m", 0.80)]),
     ("zones.hysteresis_m", 0.0, -1e-9, "zones.hysteresis_m : ≥ 0", []),
     ("zones.balayages_de_sortie", 1, 0, "zones.balayages_de_sortie : au moins 1", []),
     ("zones.facteur_ralenti", 0.0, -1e-9, "zones.facteur_ralenti : entre 0 et 0.5", []),
-    ("zones.facteur_ralenti", 0.5 + 1e-9, 0.5 + 1.5e-9, "zones.facteur_ralenti : entre 0 et 0.5", []),
+    ("zones.facteur_ralenti", 0.5 + 1e-9, math.nextafter(0.5 + 1e-9, math.inf), "zones.facteur_ralenti : entre 0 et 0.5", []),
     ("couverture.part_aveugle_max", 0.0, -1e-9, "couverture.part_aveugle_max : au plus 0.1", []),
-    ("couverture.part_aveugle_max", 0.10 + 1e-9, 0.10 + 1.5e-9, "couverture.part_aveugle_max : au plus 0.1", []),
+    ("couverture.part_aveugle_max", 0.10 + 1e-9, math.nextafter(0.10 + 1e-9, math.inf), "couverture.part_aveugle_max : au plus 0.1", []),
     ("couverture.w_max_aveugle", 1e-9, 0.0, "couverture.w_max_aveugle : > 0", []),
+    ("canaux.anim.v_max", 1e-9, 0.0, "canaux.anim.v_max : au plus 0.9 m/s et > 0", []),
+    ("canaux.anim.v_max", 0.9 + 1e-9, math.nextafter(0.9 + 1e-9, math.inf), "canaux.anim.v_max : au plus 0.9 m/s et > 0",
+     []),
+    ("canaux.anim.w_max", 1e-9, 0.0, "canaux.anim.w_max : > 0", []),
+    ("canaux.follow.v_max", 1e-9, 0.0, "canaux.follow.v_max : au plus 0.9 m/s et > 0", []),
+    ("canaux.follow.v_max", 0.9 + 1e-9, math.nextafter(0.9 + 1e-9, math.inf), "canaux.follow.v_max : au plus 0.9 m/s et > 0",
+     []),
+    ("canaux.follow.w_max", 1e-9, 0.0, "canaux.follow.w_max : > 0", []),
     ("canaux.web.v_max", 1e-9, 0.0, "canaux.web.v_max : au plus 0.9 m/s et > 0", []),
-    ("canaux.web.v_max", 0.9 + 1e-9, 0.9 + 1.5e-9, "canaux.web.v_max : au plus 0.9 m/s et > 0", []),
+    ("canaux.web.v_max", 0.9 + 1e-9, math.nextafter(0.9 + 1e-9, math.inf), "canaux.web.v_max : au plus 0.9 m/s et > 0",
+     []),
     ("canaux.web.w_max", 1e-9, 0.0, "canaux.web.w_max : > 0", []),
     ("capteur.perime_s", 1e-9, 0.0, "capteur.perime_s : au plus 0.3 s", []),
-    ("capteur.perime_s", 0.30 + 1e-9, 0.30 + 1.5e-9, "capteur.perime_s : au plus 0.3 s", []),
+    ("capteur.perime_s", 0.30 + 1e-9, math.nextafter(0.30 + 1e-9, math.inf), "capteur.perime_s : au plus 0.3 s", []),
     ("superviseur.perime_s", 1e-9, 0.0, "superviseur.perime_s : au plus 1.0 s", []),
-    ("superviseur.perime_s", 1.0 + 1e-9, 1.0 + 1.5e-9, "superviseur.perime_s : au plus 1.0 s", []),
+    ("superviseur.perime_s", 1.0 + 1e-9, math.nextafter(1.0 + 1e-9, math.inf), "superviseur.perime_s : au plus 1.0 s", []),
     ("capteur.sante_s", 0.0, -1e-9, "capteur.sante_s : ≥ 0", []),
     ("duree.duree_max_mouvement_s", 0.0, -1e-9, "duree : duree_max_mouvement_s et pause_s ≥ 0", []),
     ("duree.pause_s", 0.0, -1e-9, "duree : duree_max_mouvement_s et pause_s ≥ 0", []),
