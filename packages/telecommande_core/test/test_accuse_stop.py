@@ -41,6 +41,15 @@ def test_touche_il_clignote_par_demi_seconde_sans_limite():
     assert tc.vue(61500)["stop_bouton"] == "rouge" and tc.vue(62000)["stop_bouton"] == "eteint"
 
 
+def test_la_phase_part_du_stop_meme_hors_multiple_d_une_periode():
+    """T72 : STOP à 1750 ms (2 × 1750 = 7 demi-périodes : le mutant `t_ms + _stop_ms` y inverse la
+    phase) ; rouge la première demi-seconde, puis éteint, à la milliseconde."""
+    tc, _, _ = faire()
+    _stop(tc, 1750)
+    assert [tc.vue(t)["stop_bouton"] for t in (1750, 2249, 2250, 2749, 2750, 3249, 3250)] == \
+        ["rouge", "rouge", "eteint", "eteint", "rouge", "rouge", "eteint"]
+
+
 def test_le_bandeau_dit_non_recu_apres_trois_secondes():
     """« STOP envoyé » (2,5 s), puis rien jusqu'à 3,000 s, puis STOP_NON_RECU tant qu'il clignote."""
     tc, _, _ = faire()
