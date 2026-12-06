@@ -375,6 +375,18 @@ def test_ignore_vise_la_cible_de_l_intention():
                        ("jeu/console", {"cmd": "ignore"}, 0)]
 
 
+def test_ignore_refuse_une_cible_d_intention_qui_n_est_pas_une_chaine():
+    """T72 : une cible non chaîne (ou vide) n'est pas une cible ; elle efface la précédente, et
+    « Ignore » part sans cible (mutant `isinstance(...) and cible` -> `or` : cible 5 envoyée)."""
+    for cible in (5, ["banc"], {"nom": "banc"}, True, ""):
+        tc, sorties, _ = faire()
+        tc.intention(json.dumps({"action": "aller_voir", "cible": "banc"}), 1100)
+        tc.intention(json.dumps({"action": "aller_voir", "cible": cible}), 1200)
+        tc.onglet = "ordres"
+        tc.action("choisir", "ecran", 2, 1500)
+        assert sorties == [("jeu/console", {"cmd": "ignore"}, 0)], cible
+
+
 def tableau(*noms, t_ms=1000):
     return objets.encoder([objets.Objet(id=f"{n}-1", nom=n) for n in noms], None, t_ms)
 
