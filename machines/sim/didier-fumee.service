@@ -13,8 +13,9 @@ Documentation=file://@SIM@/fumee/__main__.py
 Type=oneshot
 WorkingDirectory=@SIM@
 ExecStart=/usr/bin/python3 -u -m fumee --minuterie
-# systemctl stop : SIGTERM au programme seul, qui arrête la sim et rend profil, cœurs et verrou
-# (le reste du groupe est tué ensuite) ; même réglage que les fumées lancées par systemd-run.
+# systemctl stop : SIGTERM au programme seul, qui arrête la sim et rend profil, courbe des
+# ventilateurs (06/12), cœurs et verrou (le reste du groupe est tué ensuite) ; même réglage que
+# les fumées lancées par systemd-run.
 KillMode=mixed
 # Le PC reste utilisable pendant une fumée : priorité basse pour le programme lui-même.
 Nice=10

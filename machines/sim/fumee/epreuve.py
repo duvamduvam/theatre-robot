@@ -30,9 +30,8 @@ class Contexte:
         self.notes, self.coeurs, self._sims, self._maintenu = [], sy.env.get("FUMEE_COEURS", "8-15"), [], None
         self.essais = {}          # épreuve -> nombre d'essais : un dossier de captures par essai
         self.sim = Sim(self)
-        self.profil = None   # banc.ProfilEnergie, posé par main() ; sondé à chaque pause
         # Chaleur (06/12) : chaque décision est un événement, écrit au journal au fil de l'eau ; le
-        # bilan thermique de fin (gardiens.bilan) se calcule sur cette liste. Le profil y écrit aussi.
+        # bilan thermique de fin (gardiens.bilan) se calcule sur cette liste.
         self.evenements, self.max_c, self.rtf_bas = [], None, None
         self.entamee, self.en_cours = False, None   # une épreuve déjà attaquée ; celle qui tourne
 
@@ -44,7 +43,7 @@ class Contexte:
         return t
 
     def evenement(self, genre, texte, **champs):
-        """Une décision thermique : journal de la fumée (format des lignes « profil d'énergie »),
+        """Une décision thermique : journal de la fumée (une ligne horodatée « chaleur HH:MM:SS »),
         sortie, et liste des événements du bilan."""
         self.evenements.append({"type": genre, **champs})
         ligne = "chaleur {} : {}".format(time.strftime("%H:%M:%S"), texte)
@@ -75,15 +74,12 @@ class Contexte:
         self._sims = []
 
     def pause(self, secondes):
-        """Toute attente passe ici : 88 °C arrête la fumée ; le profil d'énergie « auto » suit la
-        même lecture du paquet CPU ; les cœurs sont maintenus (15 s)."""
+        """Toute attente passe ici : 88 °C arrête la fumée ; les cœurs sont maintenus (15 s)."""
         t = self.temperature()
         if chaleur(t) == "arret":
             self.evenement("arret", "{} pendant « {} » : arrêt de toute la fumée".format(_c(t), self.en_cours),
                            id=self.en_cours, c=t)
             raise Arret("chaleur : paquet CPU ≥ 88 °C, fumée arrêtée (jamais au-delà de 90 °C)")
-        if self.profil:
-            self.profil.sonder(t)
         self.sy.dormir(secondes)
         maintenant = self.sy.horloge()
         if self._sims and (self._maintenu is None or maintenant - self._maintenu >= 15):
@@ -112,7 +108,7 @@ def verdict_script(texte, rc, ep, gardien=None) -> dict:
 
 
 def executer_script(f, ep) -> dict:
-    """Le script dans monde, gardiens interrogés toutes les 5 s ; chaud = l'épreuve est tuée."""
+    """Le script dans monde, gardiens interrogés toutes les secondes (PERIODE_S) ; chaud = l'épreuve est tuée."""
     # 30/11 : un rejeu écrivait ses mesures dans le dossier de captures du passage avorté, et les
     # comptait toutes (chantiers : 21 consignes pour 11 lubies). Un dossier par ESSAI, jamais par épreuve.
     f.essais[ep.id] = n = f.essais.get(ep.id, 0) + 1

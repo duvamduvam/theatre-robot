@@ -51,7 +51,8 @@ Format de `resultat.json` (version 1) :
     thermique   bilan thermique (06/12, gardiens.bilan ; HORS verdict) : verdict « efficace » |
                 « à surveiller » | « à adapter » | « non mesuré », recommandation, départ et
                 maximum (°C), pauses par moment (départ, entre, rejeu), part du temps passé à
-                refroidir, rejeux thermiques et leur issue, plafond, arrêt 88 °C, profil, RTF minimal
+                refroidir, rejeux thermiques et leur issue, plafond, arrêt 88 °C, régime (profil,
+                courbe forte des ventilateurs posée ou non, cœurs de la sim ; 06/12), RTF minimal
     page        nom du fichier HTML (relatif à <sortie>)
 
 Sous-commande : due (voir --help).
@@ -361,8 +362,10 @@ def _bilan_thermique(th) -> str:
     p = th["pauses"]
     rejeux = ", ".join("{} ({} rejeu(x), {})".format(r["id"], r["rejeux"], r["issue"]) for r in th["rejeux_thermiques"])
     lignes = [
-        "départ {} · maximum {} · profil d'énergie {} ({} bascule(s)) · RTF minimal lu {}".format(
-            _degres(th["depart_c"]), _degres(th["max_c"]), th["profil"], th["bascules_profil"],
+        "départ {} · maximum {} · régime : profil {}, courbe forte des ventilateurs {}, cœurs de la sim {} "
+        "· RTF minimal lu {}".format(
+            _degres(th["depart_c"]), _degres(th["max_c"]), th["regime"]["profil"],
+            "posée" if th["regime"]["courbe"] else "non posée", th["regime"]["coeurs"],
             "non mesuré" if th["rtf_min_lu"] is None else "{:.3f}".format(th["rtf_min_lu"])),
         "pauses : départ {} ({}), entre épreuves {} ({}), avant rejeu {} ({}) · temps perdu à refroidir {} ({:.0%} de la "
         "durée)".format(p["depart"]["nombre"], _duree(p["depart"]["duree_s"]) or "0 s", p["entre"]["nombre"],

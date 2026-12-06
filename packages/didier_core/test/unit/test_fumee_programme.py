@@ -18,7 +18,7 @@ sys.path.insert(0, str(SIM))
 
 from fumee import __main__ as programme  # noqa: E402
 from fumee import banc as bancs, epreuve, images, minuterie, plan as plans, rapport, statut  # noqa: E402
-from fumee.banc import CONTENEURS, ProfilEnergie, Systeme  # noqa: E402
+from fumee.banc import CONTENEURS, ProfilEnergie, Systeme, Ventilateurs  # noqa: E402
 
 # D6 : services de la sim et épreuves du plan gravés UNE fois (historique des ajouts : parc_sim.py).
 from test.unit.parc_sim import (CONTENEURS_SIM, IDS, JOURNAUX_PROPRES, MACHINES_SIM,  # noqa: E402
@@ -67,6 +67,12 @@ class Faux:
             # Jamais le vrai (il est dans /usr/bin, hors de ce PATH).
             if "FAUX_PPC_ETAT" not in self.env:
                 return 127, "powerprofilesctl absent (faux système)"
+            return Systeme(self.env).sortie(cmd)
+        if cmd[0] == "asusctl":
+            # Le faux asusctl de la fixture `asus`, SEUL dans le PATH ; sans elle : absent. Jamais le
+            # vrai : un test ne touche jamais aux ventilateurs du PC (06/12).
+            if "FAUX_ASUS_ETAT" not in self.env:
+                return 127, "asusctl absent (faux système)"
             return Systeme(self.env).sortie(cmd)
         if cmd[0] == "gh":
             # Le faux gh de la fixture `gh`, en tête du PATH ; sans elle : absent (jamais le vrai).
@@ -890,20 +896,66 @@ def test_la_recolte_garde_le_journal_vision_et_n_ecrase_rien(tmp_path):
         assert "./vision-docker.log" in tar.getnames(), "le journal du nœud chat est dans le brut"
 
 
-# --- 10. Profil d'énergie « auto » (28/11) ------------------------------------------------------
-# « performance uniquement quand nécessaire » : balanced au départ, performance à partir de 78 °C,
-# retour à balanced sous 70 °C, profil d'origine rendu à la fin. Le faux powerprofilesctl est SEUL
-# dans le PATH (le vrai, dans /usr/bin, y est introuvable) : il note ses appels et garde « son »
-# profil dans un fichier ; FAUX_PPC_ECHEC="<arguments>" fait échouer cet appel-là. N'utilise que
-# des commandes internes de bash : aucun autre chemin n'est nécessaire.
+# --- 10. Régime sobre : profil fixe et courbe forte des ventilateurs (06/12) --------------------
+# Décision de David du 06/12 : plus de bascule vers `performance` à chaud (réglage « auto » du 28/11
+# supprimé), `balanced` fixe toute la fumée, courbe forte des ventilateurs posée au départ et rendue
+# à l'identique sur CHAQUE chemin de sortie. Le faux powerprofilesctl est SEUL dans le PATH (le vrai,
+# dans /usr/bin, y est introuvable) : il note ses appels et garde « son » profil dans un fichier ;
+# FAUX_PPC_ECHEC="<arguments>" fait échouer cet appel-là. N'utilise que des commandes internes de bash.
 FAUX_PPC = ('#!/bin/bash\necho "$*" >>"$FAUX_PPC_APPELS"\n[ "${FAUX_PPC_ECHEC:-}" = "$*" ] && exit 1\n'
             'case "$1" in get) echo "$(<"$FAUX_PPC_ETAT")" ;; set) echo "$2" >"$FAUX_PPC_ETAT" ;; esac\nexit 0\n')
+
+# Le faux asusctl (même principe, en Python : la conversion % → 0-255 d'asusctl) : état des trois
+# courbes du profil balanced dans un JSON, appels notés SANS « fan-curve --mod-profile balanced »,
+# FAUX_ASUS_ECHEC="<arguments>" fait échouer cet appel-là, FAUX_ASUS_ACTIVE=1 imite un micrologiciel
+# qui active une courbe dès qu'on l'écrit. Sortie au format réel d'asusctl 6 (relevé le 06/12).
+FAUX_ASUS = r"""import json, os, sys
+a = sys.argv[1:]
+reste = " ".join(a[3:]) if a[:3] == ["fan-curve", "--mod-profile", "balanced"] else " ".join(a)
+open(os.environ["FAUX_ASUS_APPELS"], "a").write(reste + "\n")
+if os.environ.get("FAUX_ASUS_ECHEC") == reste or a[:3] != ["fan-curve", "--mod-profile", "balanced"]:
+    sys.exit(1)
+etat = json.load(open(os.environ["FAUX_ASUS_ETAT"]))
+o = dict(zip(a[3::2], a[4::2]))
+if not o:
+    print("\nFan curves for Balanced\n\n[")
+    for v, c in etat.items():
+        print("    (\n        fan: {},\n        pwm: ({}),\n        temp: ({}),\n        enabled: {},\n    ),".format(
+            v.upper(), ", ".join(map(str, c["pwm"])), ", ".join(map(str, c["temp"])), str(c["on"]).lower()))
+    print("]")
+    sys.exit(0)
+c = etat[o["--fan"]]
+if "--data" in o:
+    points = [x.split("c:") for x in o["--data"].split(",")]
+    c["temp"] = [int(t) for t, _ in points]
+    c["pwm"] = [round(int(v[:-1]) * 255 / 100) if v.endswith("%") else int(v) for _, v in points]
+    c["on"] = c["on"] or os.environ.get("FAUX_ASUS_ACTIVE") == "1"
+if "--enable-fan-curve" in o:
+    c["on"] = o["--enable-fan-curve"] == "true"
+json.dump(etat, open(os.environ["FAUX_ASUS_ETAT"], "w"))
+"""
+# Les courbes balanced du portable de David relevées le 06/12 (asusctl fan-curve --mod-profile balanced).
+ORIGINE_ASUS = {"cpu": {"pwm": [2, 22, 28, 38, 48, 63, 79, 99], "temp": [50, 62, 66, 70, 74, 78, 82, 86], "on": False},
+                "gpu": {"pwm": [2, 33, 43, 51, 61, 76, 91, 112], "temp": [50, 62, 66, 70, 74, 78, 82, 86], "on": False},
+                "mid": {"pwm": [2, 15, 33, 51, 51, 51, 71, 96], "temp": [50, 62, 66, 70, 74, 78, 82, 86], "on": False}}
+FORTE = "30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%"
+# La trace de l'origine au journal, AVANT toute écriture (seul recours après un SIGKILL).
+ORIGINE_JOURNAL = ("ventilateurs : origine relevée (balanced) : cpu 50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99 "
+                   "désactivée, gpu 50c:2,62c:33,66c:43,70c:51,74c:61,78c:76,82c:91,86c:112 désactivée")
+# Appels d'une fumée qui pose puis rend : relevé, pose (valeurs puis activation, cpu puis gpu), rendu
+# (valeurs d'origine BRUTES puis activation d'origine), relecture de contrôle.
+APPELS_POSE = ["", "--fan cpu --data " + FORTE, "--fan cpu --enable-fan-curve true",
+               "--fan gpu --data " + FORTE, "--fan gpu --enable-fan-curve true"]
+APPELS_RENDU = ["--fan cpu --data 50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99",
+                "--fan cpu --enable-fan-curve false",
+                "--fan gpu --data 50c:2,62c:33,66c:43,70c:51,74c:61,78c:76,82c:91,86c:112",
+                "--fan gpu --enable-fan-curve false", ""]
 
 
 @pytest.fixture
 def ppc(tmp_path):
     bin_ = tmp_path / "faux-bin"
-    bin_.mkdir()
+    bin_.mkdir(exist_ok=True)
     (bin_ / "powerprofilesctl").write_text(FAUX_PPC)
     (bin_ / "powerprofilesctl").chmod(0o755)
     (tmp_path / "ppc-etat").write_text("power-saver\n")
@@ -915,6 +967,20 @@ def ppc(tmp_path):
     return env, tmp_path
 
 
+@pytest.fixture
+def asus(tmp_path):
+    bin_ = tmp_path / "faux-bin"
+    bin_.mkdir(exist_ok=True)
+    (bin_ / "asusctl").write_text("#!{}\n{}".format(sys.executable, FAUX_ASUS))
+    (bin_ / "asusctl").chmod(0o755)
+    (tmp_path / "asus-etat.json").write_text(json.dumps(ORIGINE_ASUS))
+    (tmp_path / "asus-appels").write_text("")
+    (tmp_path / "etat").mkdir(exist_ok=True)
+    env = {"PATH": str(bin_), "FAUX_ASUS_ETAT": str(tmp_path / "asus-etat.json"),
+           "FAUX_ASUS_APPELS": str(tmp_path / "asus-appels")}
+    return env, tmp_path
+
+
 def _appels(tmp):
     return (tmp / "ppc-appels").read_text().splitlines()
 
@@ -923,74 +989,69 @@ def _profil_ppc(tmp):
     return (tmp / "ppc-etat").read_text().strip()
 
 
+def _appels_asus(tmp):
+    return (tmp / "asus-appels").read_text().splitlines()
+
+
+def _courbes(tmp):
+    return json.loads((tmp / "asus-etat.json").read_text())
+
+
 def _journal_profil(tmp):
     return [l.split(" ", 1)[1] for l in (tmp / "etat" / "journal.log").read_text().splitlines()]
+
+
+def _journal_ventilos(tmp):
+    return [l for l in _journal_profil(tmp) if "ventilateurs" in l]
 
 
 def _sans_heure(lignes):
     return [re.sub(r"[0-9]{2}:[0-9]{2}:[0-9]{2}", "HH:MM:SS", l) for l in lignes]
 
 
-def _regulateur(env, tmp, mode="auto", **autres):
-    sy = Systeme({**env, **autres})
-    sy.temperature = lambda: 65.0
-    return ProfilEnergie(sy, tmp / "etat", mode, 78.0, 70.0, [])
+def _regulateur(env, tmp, mode="balanced", **autres):
+    return ProfilEnergie(Systeme({**env, **autres}), tmp / "etat", mode, [])
 
 
-def test_profil_auto_hysteresis_puis_origine_rendue(ppc):
+def test_modes_du_profil_sans_auto():
+    assert bancs.MODES_PROFIL == ("balanced", "performance", "aucun")
+    assert not hasattr(ProfilEnergie, "sonder")   # plus aucune régulation pendant la fumée
+
+
+def test_profil_balanced_fixe_puis_origine_rendue(ppc):
     env, tmp = ppc
     p = _regulateur(env, tmp)
     p.demarrer()
-    for t in (60.0, 77.9, 78.0, 85.0, 75.0, 70.0, 69.5, 72.0, None):
-        p.sonder(t)
     p.restaurer()
     p.restaurer()   # idempotent : finally après un SIGTERM déjà traité
-    assert _appels(tmp) == ["get", "set balanced", "set performance", "set balanced", "set power-saver"]
+    assert _appels(tmp) == ["get", "set balanced", "set power-saver"]
     assert _profil_ppc(tmp) == "power-saver"
-    attendues = ["profil d'énergie HH:MM:SS : power-saver -> balanced (65 °C, départ, réglage auto)",
-                 "profil d'énergie HH:MM:SS : balanced -> performance (78 °C, ≥ 78 °C)",
-                 "profil d'énergie HH:MM:SS : performance -> balanced (69.5 °C, < 70 °C)"]
-    assert _sans_heure(p.notes) == attendues
-    assert _sans_heure(_journal_profil(tmp)) == attendues + ["profil d'énergie rendu : balanced -> power-saver"]
+    assert _sans_heure(p.notes) == ["profil d'énergie HH:MM:SS : power-saver -> balanced (départ, profil fixe)"]
+    assert _sans_heure(_journal_profil(tmp)) == [
+        "profil d'énergie HH:MM:SS : power-saver -> balanced (départ, profil fixe)",
+        "profil d'énergie rendu : balanced -> power-saver"]
 
 
-def test_profil_auto_origine_performance_finit_en_balanced(ppc):
-    # 29/11 : une fumée trouvait « performance » laissé par la précédente et le rendait : le PC
-    # restait en performance après chaque fumée. En auto, on finit toujours en balanced.
+def test_profil_origine_performance_rendue_telle_quelle(ppc):
+    # 06/12 : la fumée ne pose plus jamais performance d'elle-même ; un performance trouvé au départ
+    # est un choix de David, rendu à l'identique (le PC reste exactement comme avant).
     env, tmp = ppc
     (tmp / "ppc-etat").write_text("performance\n")
     p = _regulateur(env, tmp)
     p.demarrer()
-    p.sonder(80.0)
-    p.sonder(69.0)
     p.restaurer()
-    assert _appels(tmp) == ["get", "set balanced", "set performance", "set balanced"]
-    assert _profil_ppc(tmp) == "balanced"
-    assert _sans_heure(_journal_profil(tmp))[-2:] == [
-        "profil d'énergie : origine performance non rendue (réglage auto : performance seulement à "
-        "chaud), fin en balanced",
-        "profil d'énergie : balanced (celui d'origine), rien à rendre"]
+    assert _appels(tmp) == ["get", "set balanced", "set performance"]
+    assert _profil_ppc(tmp) == "performance"
 
 
-def test_profil_auto_origine_performance_finie_a_chaud_rendue_en_balanced(ppc):
-    env, tmp = ppc
-    (tmp / "ppc-etat").write_text("performance\n")
-    p = _regulateur(env, tmp)
-    p.demarrer()
-    p.sonder(85.0)          # la fumée finit à chaud, en performance
-    p.restaurer()
-    assert _appels(tmp)[-1] == "set balanced" and _profil_ppc(tmp) == "balanced"
-
-
-def test_profil_deja_balanced_et_jamais_chaud_rien_n_est_change(ppc):
+def test_profil_deja_balanced_rien_n_est_change(ppc):
     env, tmp = ppc
     (tmp / "ppc-etat").write_text("balanced\n")
     p = _regulateur(env, tmp)
     p.demarrer()
-    p.sonder(77.0)
     p.restaurer()
     assert _appels(tmp) == ["get"]
-    assert p.notes == [] and _journal_profil(tmp) == ["profil d'énergie : déjà balanced (réglage auto)"]
+    assert p.notes == [] and _journal_profil(tmp) == ["profil d'énergie : déjà balanced"]
 
 
 def test_profil_absent_desactive_sans_jamais_echouer(ppc):
@@ -998,9 +1059,8 @@ def test_profil_absent_desactive_sans_jamais_echouer(ppc):
     (tmp / "vide").mkdir()
     p = _regulateur(env, tmp, PATH=str(tmp / "vide"))
     p.demarrer()
-    p.sonder(90.0)
     p.restaurer()
-    assert p.actif is False and p.origine is None and p.notes == []
+    assert p.origine is None and p.notes == []
     (ligne_j,) = _journal_profil(tmp)
     assert ligne_j.startswith("profil d'énergie : « powerprofilesctl get » a échoué (")
     assert ligne_j.endswith(") : réglage désactivé, profil inchangé")
@@ -1010,24 +1070,22 @@ def test_profil_get_en_echec_desactive(ppc):
     env, tmp = ppc
     p = _regulateur(env, tmp, FAUX_PPC_ECHEC="get")
     p.demarrer()
-    p.sonder(90.0)
     p.restaurer()
     assert _appels(tmp) == ["get"]
     assert _journal_profil(tmp) == ["profil d'énergie : « powerprofilesctl get » a échoué (rien lu) : "
                                     "réglage désactivé, profil inchangé"]
 
 
-def test_profil_set_en_echec_pendant_la_fumee_coupe_l_auto_et_rend_l_origine(ppc):
+def test_profil_set_en_echec_au_depart_laisse_l_origine(ppc):
     env, tmp = ppc
-    p = _regulateur(env, tmp, FAUX_PPC_ECHEC="set performance")
+    p = _regulateur(env, tmp, FAUX_PPC_ECHEC="set balanced")
     p.demarrer()
-    p.sonder(80.0)
-    p.sonder(90.0)   # auto coupé : plus aucun appel
     p.restaurer()
-    assert _appels(tmp) == ["get", "set balanced", "set performance", "set power-saver"]
-    assert _profil_ppc(tmp) == "power-saver" and p.actif is False
-    assert ("profil d'énergie : « powerprofilesctl set performance » a échoué () : réglage désactivé, "
-            "profil laissé à balanced") in _journal_profil(tmp)
+    assert _appels(tmp) == ["get", "set balanced"]
+    assert _profil_ppc(tmp) == "power-saver"
+    assert _journal_profil(tmp) == [
+        "profil d'énergie : « powerprofilesctl set balanced » a échoué () : réglage désactivé, profil laissé à power-saver",
+        "profil d'énergie : power-saver (celui d'origine), rien à rendre"]
 
 
 def test_profil_sur_batterie_jamais_touche(ppc):
@@ -1035,60 +1093,169 @@ def test_profil_sur_batterie_jamais_touche(ppc):
     (tmp / "secteur").write_text("0\n")
     p = _regulateur(env, tmp)
     p.demarrer()
-    p.sonder(90.0)
     p.restaurer()
     assert _appels(tmp) == []
     assert _journal_profil(tmp) == ["profil d'énergie : pas sur secteur ('0'), profil inchangé"]
-
-
-def test_profil_fixe_performance_ne_regule_pas(ppc):
-    env, tmp = ppc
-    p = _regulateur(env, tmp, mode="performance")
-    p.demarrer()
-    p.sonder(60.0)
-    p.sonder(90.0)
-    p.restaurer()
-    assert _appels(tmp) == ["get", "set performance", "set power-saver"]
-    assert _profil_ppc(tmp) == "power-saver"
 
 
 def test_profil_aucun_ne_touche_rien(ppc):
     env, tmp = ppc
     p = _regulateur(env, tmp, mode="aucun")
     p.demarrer()
-    p.sonder(90.0)
     p.restaurer()
     assert _appels(tmp) == []
     assert _journal_profil(tmp) == ["profil d'énergie : réglage coupé (--profil aucun ou FUMEE_PROFIL=0)"]
 
 
-def test_seuils_du_profil_lus_dans_le_plan():
-    assert plans.profil() == (78.0, 70.0)
+def test_option_profil_auto_refusee():
+    with pytest.raises(SystemExit) as sortie:
+        programme.options(["--profil", "auto"])
+    assert sortie.value.code == 2
 
 
-def test_seuils_du_profil_par_defaut_sans_table(tmp_path):
-    (tmp_path / "plan.toml").write_text(PETIT_PLAN)
-    assert plans.profil(tmp_path / "plan.toml") == (78.0, 70.0)
+# Ventilateurs, seuls
+
+def test_lire_courbes_sortie_reelle_d_asusctl():
+    texte = ("\nFan curves for Balanced\n\n[\n    (\n        fan: CPU,\n        pwm: (2, 22, 28, 38, 48, 63, 79, 99),\n"
+             "        temp: (50, 62, 66, 70, 74, 78, 82, 86),\n        enabled: false,\n    ),\n    (\n        fan: GPU,\n"
+             "        pwm: (255, 255),\n        temp: (30, 40),\n        enabled: true,\n    ),\n]\n")
+    assert bancs.lire_courbes(texte) == {"cpu": ("50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99", False),
+                                         "gpu": ("30c:255,40c:255", True)}
+    assert bancs.lire_courbes("asusctl: command not found") == {}
 
 
-@pytest.mark.parametrize("table, message", [
-    ("chaud_c = 70\nfrais_c = 70\n", "plan, [profil] : frais_c (70) doit être sous chaud_c (70)"),
-    ("chaud_c = 78\nfroid_c = 60\n", "plan, [profil] : champs permis chaud_c, frais_c"),
-    ('chaud_c = "78"\n', "plan, [profil] : chaud_c et frais_c sont des nombres (°C)"),
-])
-def test_seuils_du_profil_invalides_refuses(tmp_path, table, message):
-    (tmp_path / "plan.toml").write_text("[profil]\n" + table + PETIT_PLAN)
-    with pytest.raises(plans.PlanInvalide) as erreur:
-        plans.profil(tmp_path / "plan.toml")
-    assert str(erreur.value) == message
+def test_courbe_forte_gravee():
+    assert bancs.COURBE_FORTE == FORTE and bancs.COURBE_PROFIL == "balanced"
+    assert bancs.COURBE_VENTILOS == ("cpu", "gpu")
 
 
-def _banc_ppc(banc, ppc, chaud):
+def _ventilos(env, tmp, **autres):
+    return Ventilateurs(Systeme({**env, **autres}), tmp / "etat")
+
+
+def test_ventilateurs_poses_puis_rendus_a_l_identique(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp)
+    v.demarrer("balanced")
+    assert v.posee is True
+    pendant = _courbes(tmp)
+    assert (pendant["cpu"]["on"], pendant["gpu"]["on"], pendant["cpu"]["pwm"][-1]) == (True, True, 255)
+    v.restaurer()
+    v.restaurer()   # idempotent
+    assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
+    assert _courbes(tmp) == ORIGINE_ASUS and v.posee is False
+    assert _journal_ventilos(tmp) == [ORIGINE_JOURNAL,
+                                      "ventilateurs : courbe forte posée (balanced, cpu+gpu : " + FORTE + ")",
+                                      "ventilateurs : courbes d'origine rendues (cpu désactivée, gpu désactivée)"]
+
+
+def test_ventilateurs_mid_jamais_touche(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp)
+    v.demarrer("balanced")
+    assert _courbes(tmp)["mid"] == ORIGINE_ASUS["mid"]
+    v.restaurer()
+    assert not [a for a in _appels_asus(tmp) if "mid" in a]
+
+
+def test_ventilateurs_micrologiciel_qui_active_a_l_ecriture(asus):
+    # Écrire une courbe peut l'activer : les valeurs d'abord, l'activation d'origine en dernier.
+    env, tmp = asus
+    v = _ventilos(env, tmp, FAUX_ASUS_ACTIVE="1")
+    v.demarrer("balanced")
+    v.restaurer()
+    assert _courbes(tmp) == ORIGINE_ASUS
+
+
+def test_ventilateurs_origine_activee_rendue_activee(asus):
+    env, tmp = asus
+    origine = json.loads(json.dumps(ORIGINE_ASUS))
+    origine["cpu"].update(on=True, pwm=[10, 20, 30, 40, 50, 60, 70, 80])
+    (tmp / "asus-etat.json").write_text(json.dumps(origine))
+    v = _ventilos(env, tmp)
+    v.demarrer("balanced")
+    v.restaurer()
+    assert _courbes(tmp) == origine
+    assert _journal_ventilos(tmp)[-1] == "ventilateurs : courbes d'origine rendues (cpu activée, gpu désactivée)"
+
+
+def test_ventilateurs_asusctl_absent_la_fumee_continue(asus):
+    env, tmp = asus
+    (tmp / "vide").mkdir()
+    v = _ventilos(env, tmp, PATH=str(tmp / "vide"))
+    v.demarrer("balanced")
+    v.restaurer()
+    assert v.posee is False and v.origine is None
+    (ligne_j,) = _journal_ventilos(tmp)
+    assert ligne_j.startswith("ventilateurs : courbes illisibles (") and ligne_j.endswith(
+        ") : courbe forte non posée, la fumée continue")
+
+
+def test_ventilateurs_lecture_en_echec_rien_ecrit(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp, FAUX_ASUS_ECHEC="")
+    v.demarrer("balanced")
+    v.restaurer()
+    assert _appels_asus(tmp) == [""] and _courbes(tmp) == ORIGINE_ASUS
+
+
+def test_ventilateurs_echec_a_la_pose_rend_tout_de_suite(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp, FAUX_ASUS_ECHEC="--fan gpu --enable-fan-curve true")
+    v.demarrer("balanced")
+    assert v.posee is False and v.origine is None
+    assert _courbes(tmp) == ORIGINE_ASUS
+    assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
+    assert _journal_ventilos(tmp) == [
+        ORIGINE_JOURNAL,
+        "ventilateurs : « --fan gpu --enable-fan-curve true » a échoué () : courbe d'origine rendue, la fumée continue",
+        "ventilateurs : courbes d'origine rendues (cpu désactivée, gpu désactivée)"]
+    v.restaurer()   # le finally de main : plus rien à rendre
+    assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
+
+
+def test_ventilateurs_rendu_en_echec_dit_la_commande_a_taper(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp)
+    v.demarrer("balanced")
+    v.sy.env["FAUX_ASUS_ECHEC"] = "--fan cpu --data 50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99"
+    v.restaurer()
+    assert _journal_ventilos(tmp)[-1] == (
+        "ÉCHEC : courbes des ventilateurs NON rendues — à remettre à la main : "
+        "asusctl fan-curve --mod-profile balanced --fan cpu --data 50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99"
+        " && asusctl fan-curve --mod-profile balanced --fan cpu --enable-fan-curve false ; "
+        "asusctl fan-curve --mod-profile balanced --fan gpu --data 50c:2,62c:33,66c:43,70c:51,74c:61,78c:76,82c:91,86c:112"
+        " && asusctl fan-curve --mod-profile balanced --fan gpu --enable-fan-curve false")
+
+
+def test_ventilateurs_aucun_ne_touche_rien(asus):
+    env, tmp = asus
+    v = _ventilos(env, tmp)
+    v.demarrer("aucun")
+    v.restaurer()
+    assert _appels_asus(tmp) == []
+    assert _journal_ventilos(tmp) == ["ventilateurs : rien touché (--profil aucun ou FUMEE_PROFIL=0)"]
+
+
+# La fumée entière : profil et courbe rendus sur CHAQUE chemin de sortie
+
+def _banc_ppc(banc, ppc, chaud, asus=None):
     sy, tmp_path = banc
     env, _ = ppc
     sy.env.update(env, FUMEE_PROFIL="1")
+    if asus:
+        sy.env.update({k: v for k, v in asus[0].items() if k != "PATH"})
     sy.chaud = chaud
     return sy, tmp_path
+
+
+def _rendu(tmp_path):
+    """Profil d'énergie ET courbes des ventilateurs exactement comme avant la fumée."""
+    assert _profil_ppc(tmp_path) == "power-saver"
+    assert _appels(tmp_path) == ["get", "set balanced", "set power-saver"]
+    assert _courbes(tmp_path) == ORIGINE_ASUS
+    assert _appels_asus(tmp_path) == APPELS_POSE + APPELS_RENDU
+    return True
 
 
 def _notes_profil(tmp_path):
@@ -1097,53 +1264,78 @@ def _notes_profil(tmp_path):
 
 
 @pytest.mark.parametrize("compte, code, verdict", [(None, 0, "vert"), ((ligne("edition", 12, 1), 1), 1, "rouge")])
-def test_fumee_verte_ou_rouge_bascule_a_chaud_et_rend_le_profil(banc, ppc, compte, code, verdict):
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours == "validate-data-edit.sh" else 60.0)
+def test_fumee_verte_ou_rouge_reste_en_balanced_a_chaud_et_rend_tout(banc, ppc, asus, compte, code, verdict):
+    # 84 °C pendant l'épreuve : l'ancien réglage « auto » serait passé en performance (≥ 78 °C).
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 84.0 if sy.en_cours == "validate-data-edit.sh" else 60.0, asus)
     if compte:
         sy.comptes = {"validate-data-edit.sh": [compte]}
     assert programme.main(["--epreuves", "edition"], sy=sy) == code
-    assert _appels(tmp_path) == ["get", "set balanced", "set performance", "set power-saver"]
-    assert _profil_ppc(tmp_path) == "power-saver"
+    assert _rendu(tmp_path)
     res, notes = _notes_profil(tmp_path)
     assert res["verdict"] == verdict
-    assert notes == ["profil d'énergie HH:MM:SS : power-saver -> balanced (60 °C, départ, réglage auto)",
-                     "profil d'énergie HH:MM:SS : balanced -> performance (80 °C, ≥ 78 °C)"]
-    page = (tmp_path / "pages" / res["page"]).read_text()
-    assert "balanced -&gt; performance (80 °C, ≥ 78 °C)" in page
-    assert "profil d'énergie rendu : performance -> power-saver" in _journal_profil(tmp_path)
+    assert notes == ["profil d'énergie HH:MM:SS : power-saver -> balanced (départ, profil fixe)"]
+    assert res["thermique"]["regime"] == {"profil": "balanced", "courbe": True, "coeurs": "aucun"}
 
 
-def test_fumee_invalide_par_la_chaleur_rend_le_profil(banc, ppc):
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 86.0)
+def test_fumee_invalide_par_la_chaleur_rend_tout(banc, ppc, asus):
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 86.0 if sy.en_cours else 60.0, asus)
     assert programme.main(["--epreuves", "edition"], sy=sy) == 3
-    assert _appels(tmp_path) == ["get", "set balanced", "set performance", "set power-saver"]
-    assert _profil_ppc(tmp_path) == "power-saver"
+    assert _rendu(tmp_path)
 
 
-@pytest.mark.parametrize("option, appels", [
-    (["--profil", "aucun"], []),
-    (["--profil", "performance"], ["get", "set performance", "set power-saver"]),
-    (["--profil", "balanced"], ["get", "set balanced", "set power-saver"]),
+def test_arret_88_rend_tout(banc, ppc, asus):
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 88.0 if sy.en_cours else 60.0, asus)
+    programme.main(["--epreuves", "edition"], sy=sy)
+    assert "88" in " ".join(_journal_profil(tmp_path)) and _rendu(tmp_path)
+
+
+@pytest.mark.parametrize("erreur", [RuntimeError("panne du banc"), KeyboardInterrupt()])
+def test_exception_ou_ctrl_c_pendant_l_epreuve_rend_tout(banc, ppc, asus, erreur):
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 60.0, asus)
+
+    def lancer_casse(cmd, journal):
+        raise erreur
+    sy.lancer = lancer_casse
+    with pytest.raises(type(erreur)):
+        programme.main(["--epreuves", "edition"], sy=sy)
+    assert _rendu(tmp_path)
+
+
+def test_arret_de_la_sim_qui_casse_dans_finally_rend_quand_meme_tout(banc, ppc, asus, monkeypatch):
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 60.0, asus)
+
+    def arreter_casse(self, nom):
+        raise RuntimeError("docker compose down a planté")
+    monkeypatch.setattr(epreuve.Sim, "arreter", arreter_casse)
+    with pytest.raises(RuntimeError):
+        programme.main(["--epreuves", "edition"], sy=sy)
+    assert _rendu(tmp_path)
+
+
+@pytest.mark.parametrize("option, appels, appels_asus", [
+    (["--profil", "aucun"], [], []),
+    (["--profil", "performance"], ["get", "set performance", "set power-saver"], APPELS_POSE + APPELS_RENDU),
+    (["--profil", "balanced"], ["get", "set balanced", "set power-saver"], APPELS_POSE + APPELS_RENDU),
 ])
-def test_option_profil_fixe_ou_coupe(banc, ppc, option, appels):
-    # 06/12 : la fumée ne part plus au-dessus de 70 °C ; 80 °C pendant l'épreuve seulement.
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours == "validate-data-edit.sh" else 60.0)
+def test_option_profil_fixe_ou_coupe(banc, ppc, asus, option, appels, appels_asus):
+    # 06/12 : la fumée ne part plus au-dessus de 70 °C ; 84 °C pendant l'épreuve seulement.
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 84.0 if sy.en_cours == "validate-data-edit.sh" else 60.0, asus)
     assert programme.main(["--epreuves", "edition"] + option, sy=sy) == 0
-    assert _appels(tmp_path) == appels
-    assert _profil_ppc(tmp_path) == "power-saver"
+    assert _appels(tmp_path) == appels and _appels_asus(tmp_path) == appels_asus
+    assert _profil_ppc(tmp_path) == "power-saver" and _courbes(tmp_path) == ORIGINE_ASUS
 
 
-def test_fumee_profil_0_sans_option_ne_touche_rien(banc, ppc):
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours == "validate-data-edit.sh" else 60.0)
+def test_fumee_profil_0_sans_option_ne_touche_rien(banc, ppc, asus):
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 84.0 if sy.en_cours == "validate-data-edit.sh" else 60.0, asus)
     sy.env["FUMEE_PROFIL"] = "0"
     assert programme.main(["--epreuves", "edition"], sy=sy) == 0
-    assert _appels(tmp_path) == []
+    assert _appels(tmp_path) == [] and _appels_asus(tmp_path) == []
 
 
-def test_sigterm_pendant_l_epreuve_rend_le_profil(banc, ppc):
+def test_sigterm_pendant_l_epreuve_rend_tout(banc, ppc, asus):
     import os
     import signal as signaux
-    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0)
+    sy, tmp_path = _banc_ppc(banc, ppc, lambda sy: 80.0 if sy.en_cours else 60.0, asus)
     lancer = sy.lancer
 
     def lancer_puis_sigterm(cmd, journal):
@@ -1158,8 +1350,7 @@ def test_sigterm_pendant_l_epreuve_rend_le_profil(banc, ppc):
     finally:
         signaux.signal(signaux.SIGTERM, avant)
     assert sortie.value.code == 143
-    assert _appels(tmp_path) == ["get", "set balanced", "set performance", "set power-saver"]
-    assert _profil_ppc(tmp_path) == "power-saver"
+    assert _rendu(tmp_path)
 
 
 # --- 11. Famille « logique » sans porte rtf (F2, 28/11) -----------------------------------------

@@ -1643,7 +1643,7 @@ systemd-run --user -p KillMode=mixed --working-directory=$PWD python3 -u -m fume
 python3 -m fumee --rev '#42'                          # une PR
 python3 -m fumee --reprendre                          # même sha : vertes gardées, le reste rejoué
 python3 -m fumee --hors-ligne                         # aussi détecté seul (DNS de github.com)
-python3 -m fumee --profil performance                 # profil d'énergie fixe (ou balanced ; aucun = rien touché)
+python3 -m fumee --profil performance                 # profil fixe (défaut balanced) ; aucun = ni profil ni ventilateurs touchés
 python3 -m fumee --minuterie                          # la fumée de nuit (didier-fumee.service) : seulement si due
 ```
 
@@ -1683,7 +1683,7 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   |---|---|---|
   | > 70 °C | avant la 1re épreuve | sim pas lancée, attente **sous 70 °C** |
   | > 80 °C | entre deux épreuves | **sim arrêtée** (journaux récoltés), attente **sous 70 °C**, sim neuve |
-  | ≥ 85 °C | pendant une épreuve | épreuve tuée, sim arrêtée, attente sous 70 °C, **rejeu** (deux au plus) |
+  | ≥ 85 °C | pendant une épreuve (relevé **toutes les secondes** depuis le 06/12, T76) | épreuve tuée, sim arrêtée, attente sous 70 °C, **rejeu** (deux au plus) |
   | ≥ 88 °C | n'importe quand | **arrêt de toute la fumée** (inchangé) |
   | 20 min d'attente | toute pause | **invalide** : « PC pas redescendu sous X °C en 20 min (ventilateur en panne ?) » |
 
@@ -1698,9 +1698,10 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   et résumé dans `historique.jsonl` (champ `thermique`, absent des fumées d'avant). Mesures :
   température de départ et maximum, pauses (nombre, durée) au départ / entre épreuves / avant
   rejeu, part du temps passé à refroidir, rejeux thermiques et leur issue, plafond, arrêt 88 °C,
-  profil et nombre de bascules à chaud, RTF minimal lu. Verdict : **à adapter** si arrêt 88 °C,
-  attente plafonnée ou épreuve encore invalide après ses rejeux (avec une recommandation : ventilateur
-  ou autre profil, seuil de pause plus bas ou départ plus froid, épreuve qui chauffe toujours) ;
+  **régime** (profil, courbe forte des ventilateurs posée ou non, cœurs de la sim ; 06/12, champ
+  `regime` à la place de `profil` et `bascules_profil`), RTF minimal lu. Verdict : **à adapter** si arrêt 88 °C,
+  attente plafonnée ou épreuve encore invalide après ses rejeux (avec une recommandation : ventilateurs
+  ou moins de cœurs pour la sim, seuil de pause plus bas ou départ plus froid, épreuve qui chauffe toujours) ;
   **à surveiller** si un rejeu thermique a abouti ou si les pauses font ≥ 10 % de la durée ;
   sinon **efficace** ; sans thermomètre, **non mesuré**.
 - **Un rouge n'arrête plus la fumée** : seuls `image`, `demarrage`, `rtf` et `corps_sur` bloquent
@@ -1757,22 +1758,53 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 - **Règles du banc** : domaine 43 revérifié dans chaque conteneur (sinon arrêt), sim de quelqu'un
   d'autre jamais touchée, verrou `~/tmp/didier/sim-occupee` (`--forcer-verrou`), flock, cœurs
   réservés, variables `FUMEE_*`, page et `historique.jsonl` (format : `fumee_page.py`).
-- **Profil d'énergie « auto »** (28/11, « performance uniquement quand nécessaire » ; avant :
-  `performance` pendant toute la fumée, 22/11) : au départ, le profil d'origine est noté et
-  le PC passe en `balanced` ; à chaque pause de la fumée (toutes les 5 s pendant une épreuve), la
-  température du paquet CPU lue par les gardiens (`sensors`, ou `FUMEE_THERMOMETRE`) le fait
-  passer en `performance` à partir de **78 °C** (ventilateurs plus forts, même raison que le 22/11)
-  et revenir en `balanced` sous **70 °C** (hystérésis ; `[profil]` `chaud_c` / `frais_c` de
-  `fumee/plan.toml`, celui du programme). Chaque bascule (heure, température, profils) va au
-  journal (`~/.local/state/didier-fumee/journal.log`), sur la sortie et dans les notes de la page ;
-  le profil d'origine est rendu dans le `finally` (verte, rouge, invalide, SIGTERM). Sur secteur
-  seulement ; `powerprofilesctl` absent ou en échec (CI, autre PC) : réglage désactivé, une ligne au
-  journal, jamais d'échec de fumée. `--profil balanced|performance` : profil fixe toute la fumée ;
-  `--profil aucun` ou `FUMEE_PROFIL=0` (sans l'option) : rien touché. Droits : polkit
-  `switch-profile` = `allow_active` (vérifié le 22/11) ; seul un SIGKILL laisse `performance` :
-  `powerprofilesctl set balanced` à la main. **Limite** : la température
-  n'est sondée qu'aux pauses ; une reconstruction d'image (un seul appel bloquant) n'est pas
-  régulée. Tests : faux `powerprofilesctl` SEUL dans le PATH (`test_fumee_programme.py`, § 10).
+- **Régime sobre** (06/12, décision de David : « prévenir plutôt que réagir » ; les pauses de
+  chaleur restent en filet de secours). Trois réglages FIXES pour toute la fumée, rendus dans le
+  `finally` de `main` quelle que soit la sortie (verte, rouge, invalide, exception, Ctrl-C, SIGTERM,
+  arrêt à 88 °C, et même si l'arrêt de la sim lève) :
+  - **relevé du paquet CPU toutes les secondes** pendant une épreuve (`gardiens.PERIODE_S`, 5 s
+    jusqu'au 06/12 : T76) ;
+  - **profil `balanced`** (`banc.ProfilEnergie`) : le réglage « auto » du 28/11 (`performance` à
+    partir de 78 °C) est supprimé — il donnait plus de ventilation MAIS aussi plus de puissance CPU.
+    Le profil d'origine est noté puis rendu tel quel. Sur secteur seulement ; `powerprofilesctl`
+    absent ou en échec (CI, autre PC) : une ligne au journal, jamais d'échec de fumée. Droits :
+    polkit `switch-profile` = `allow_active` (vérifié le 22/11) ;
+  - **courbe forte des ventilateurs** (`banc.Ventilateurs`, accord de David pour la durée de la
+    fumée SEULEMENT) : `30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%` sur
+    les ventilateurs `cpu` et `gpu` du profil `balanced` d'`asusctl` (`mid` jamais touché ; le PC
+    étant à 68-74 °C au repos bureau ouvert, c'est 100 % pendant toute la sim). Au départ, les
+    courbes d'origine sont relevées en valeurs BRUTES 0-255 (`asusctl fan-curve --mod-profile
+    balanced` ; `--get-enabled` arrondit en %, pas réinscriptible à l'identique) AVANT toute
+    écriture ; à la fin, valeurs puis activation d'origine réécrites (écrire une courbe peut
+    l'activer), relues et comparées. Écart : `ÉCHEC : courbes des ventilateurs NON rendues — à
+    remettre à la main : …` au journal, avec les commandes exactes. asusctl absent ou en échec : une
+    ligne au journal, la fumée continue sans courbe.
+
+  `--profil performance|balanced` : autre profil fixe pour un essai (la courbe, posée sur le profil
+  `balanced` d'asusctl, n'agit pas en `performance`) ; `--profil aucun` ou `FUMEE_PROFIL=0` (sans
+  l'option) : **ni profil ni ventilateurs touchés**. Seul un SIGKILL laisse profil ou courbe en
+  place : `powerprofilesctl set <origine>`, et pour chaque ventilateur de la ligne « ventilateurs :
+  origine relevée » du journal (écrite avant toute écriture) `asusctl fan-curve --mod-profile
+  balanced --fan <cpu|gpu> --data <valeurs>` puis `--enable-fan-curve <true|false>`. Le bilan thermique dit le régime
+  (profil, courbe posée ou non, cœurs de la sim). Tests : faux `powerprofilesctl` et faux `asusctl`
+  SEULS dans le PATH, le faux système refuse le vrai (`test_fumee_programme.py`, § 10). **Limite** :
+  la température n'est lue qu'aux pauses de la fumée ; une reconstruction d'image (un seul appel
+  bloquant) n'est pas surveillée.
+
+  **Plafond CPU de la sim : aucun nouveau** (mesure T75 du 06/12, 10:13-10:32, bureau ouvert,
+  `--epreuves namespace` = socle + namespace, courbe forte posée, relevé indépendant toutes les
+  secondes, une sim à la fois). Les cœurs réservés (`FUMEE_COEURS`, défaut `8-15` = 8 fils) sont
+  déjà un plafond ; 4 fils n'ont rien changé, sans épinglage à peine plus chaud :
+
+  | Cœurs de la sim | Départ | T max | T moyenne (sim) | RTF |
+  |---|---|---|---|---|
+  | `8-15` (défaut, 8 fils) | 67 °C / 58 °C | 81 °C (colcon, départ chaud) / 70 °C | 66,7 / 62,4 °C | 0,928 / 0,930 |
+  | `8-11` (4 fils) | 59 °C / 60 °C | 70 °C / 70 °C | 63,8 / 64,1 °C | 0,936 / 0,937 |
+  | aucun épinglage (32 fils) | 62 °C / 60 °C | 74 °C / 72 °C | 62,3 / 59,9 °C | 0,899 / 0,936 |
+  | `8-15` **sans** courbe forte (témoin) | 55 °C | 74 °C | 65,0 °C | 0,936 |
+
+  Namespace vert 5/5 partout, aucune pause, sentinelle (84 °C) jamais déclenchée. L'épreuve est
+  légère : à refaire sur une épreuve de conduite (a1) si un bilan dit « à adapter ».
 
 **Ordre du plan** (un rouge de `image`, `demarrage`, `rtf` ou `corps_sur` arrête la suite, qui reste « non lancée » sur la page) :
 les 4 images de la sim (reconstruites seulement si un chemin de `CHEMINS_IMAGES` — `machines/sim/`,

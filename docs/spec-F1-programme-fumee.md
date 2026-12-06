@@ -151,7 +151,8 @@ Désormais :
 | **rouge** | compteur faux, banc sain pendant toute l'épreuve |
 | **invalide** | un gardien a parlé pendant l'épreuve, ou l'enregistreur des captures est mort (« mesure invalide », déjà détecté), ou l'image manque hors ligne |
 
-Gardiens, interrogés toutes les 5 s pendant une épreuve :
+Gardiens, interrogés toutes les secondes pendant une épreuve (toutes les 5 s jusqu'au 06/12 : un saut
+de moins de 85 à 88 °C passait entre deux relevés, T76) :
 
 - **chaleur** : paquet CPU ≥ 85 °C (`sensors`, comme aujourd'hui). Le gardien **ne met plus la
   sim en pause** : il arrête l'épreuve (le script est tué), la marque `invalide : chaleur`,
@@ -188,9 +189,11 @@ journal), et attend son tour, au plus `FUMEE_VERROU_ATTENTE` (défaut 6 h ; 60 s
 toucher à la fumée en cours ; seul le plus ancien ticket vivant tente le verrou (premier arrivé,
 premier servi), un ticket de processus mort est retiré ; la minuterie n'attend pas et ne passe
 jamais devant un ticket (« reporté ») ; id et durée de la fumée comptent à partir du tour obtenu ; cœurs réservés (`coeurs_reserves.py`) ; profil d'énergie sur
-secteur, rendu à la fin — depuis le 28/11 réglage « auto » (`balanced`, `performance` à partir de
-78 °C, retour sous 70 °C, seuils `[profil]` du plan, `--profil` pour un profil fixe ou `aucun` ;
-`docs/operations.md`) ; X d'une session pour Gazebo ; journaux récoltés
+secteur, rendu à la fin — depuis le 06/12 régime sobre FIXE (décision de David : prévenir plutôt
+que réagir) : `balanced` toute la fumée (le réglage « auto » du 28/11, `performance` à chaud, est
+supprimé), courbe forte des ventilateurs (`asusctl`) posée au départ et rendue à l'identique dans
+le `finally`, `--profil performance|balanced` pour un essai, `aucun` pour ne rien toucher ;
+`docs/operations.md`, « Régime sobre ») ; X d'une session pour Gazebo ; journaux récoltés
 **avant** chaque arrêt de sim ; arbre de travail inchangé hors `docs/fumee` ; aucun commit
 ailleurs que `docs/fumee` (et seulement depuis le checkout de main, `FUMEE_COMMIT`). **F2 (29/11)** :
 page et historique ne s'écrivent dans `docs/fumee` du dépôt (`FUMEE_DEPOT`) que pour une référence
@@ -230,7 +233,10 @@ Valeurs gravées, jamais recalculées par le code testé :
 7. Regroupement des sims : le plan actuel donne exactement 6 démarrages de sim (7 depuis F2 : V-R2).
 8. Empreinte d'image : stable, change si un fichier de `CHEMINS_IMAGES` change.
 9. Hors ligne : aucune commande `docker compose build`, conversation `non_lance`.
-10. Profil d'énergie « auto » (28/11) : faux `powerprofilesctl` seul dans le PATH.
+10. Régime sobre (06/12) : faux `powerprofilesctl` et faux `asusctl` seuls dans le PATH (le faux
+    système refuse le vrai) ; profil et courbe rendus sur chaque sortie (vert, rouge, invalide,
+    88 °C, exception, Ctrl-C, SIGTERM, arrêt de sim qui lève) ; jamais `performance` à chaud ;
+    relevé 1 s (saut 84 → 89 °C en 5 s pris à 86 °C). 18 mutants tués (`test_fumee_programme.py` § 10).
 11. Famille `logique` (F2, 28/11) : choix sans `rtf` ni `edition` ; RTF à 0,700 → aucune sonde,
     tout vert ; les mêmes épreuves par `--epreuves` → sonde jouée deux fois, tout bloqué ;
     `main()` avec les variables du runner (cœurs vides, profil coupé, pas de `sensors`) → vert,
