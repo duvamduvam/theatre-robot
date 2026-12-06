@@ -42,13 +42,15 @@ def test_choisir_horloge_monotone_hors_sim_celle_du_noeud_en_sim():
     assert choisir_horloge(True, noeud, monotone) is noeud
 
 
-@pytest.mark.parametrize("domaine", ["42", None, "", "0", "44"])
+@pytest.mark.parametrize("domaine", ["42", None, "", "0", "44", "4_3", "+43", "43.0", "043"])
 def test_use_sim_time_refuse_hors_du_domaine_43(domaine):
     """T33 (L5-1b) : sur le vrai robot (42), sans /clock, le deadman ne couperait plus rien."""
     with pytest.raises(ValueError, match="use_sim_time refusé hors ROS_DOMAIN_ID=43"):
         refuser_sim_hors_43(True, domaine)
 
 
-@pytest.mark.parametrize("use_sim_time, domaine", [(True, "43"), (False, "42"), (False, None), (False, "43")])
+# D12 (L5-2b) : le domaine est lu par le contrat — blancs autour acceptés, « 043 » refusé (octal = 35 pour rcl).
+@pytest.mark.parametrize("use_sim_time, domaine", [(True, "43"), (True, " 43\n"), (False, "42"),
+                                                   (False, None), (False, "43")])
 def test_use_sim_time_en_43_et_horloge_monotone_partout_acceptes(use_sim_time, domaine):
     refuser_sim_hors_43(use_sim_time, domaine)

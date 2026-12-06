@@ -10,7 +10,7 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
 ## Contrat
 
 - **Nom** : `didier_core` (package et module). Code dans `didier_core/didier_core/`
-  (`nodes/`, `actions/`, `visual/`, `sequences/`, `move/`, `diagnostic/`, `db/`, `files/`,
+  (`nodes/`, `actions/`, `visual/`, `sequences/`, `move/`, `diagnostic/`, `files/`,
   `audios/`, `robot_config.py`, `robot_static.py`). Tests hôte dans `test/` (jamais installés).
 - **Exécutables** (gravés par `test/unit/test_arborescence.py`) : `animations_node`,
   `audio_node`, `face_sim` (SIM-ONLY), `gaze_follower`, `lights_node`, `person_follower`
@@ -20,9 +20,15 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   --ros-args -r __ns:=/didier`.
 - **Dépend de** `theatre_interfaces` (StringTime), `theatre_contrats` (contrat, codec),
   `dadou_utils_ros` (lib partagée) — tous trois dans le même `src/`.
-- **Dépendants** : `didier_bringup` (le launch importe `robot_static`/`robot_config`),
-  `didier_rehearsal` et `didier_jeu` (journal JSONL `didier_core.diagnostic.journal`, module
-  pur — seul import autorisé, gravé par leurs tests).
+- **Dépendants** : `didier_bringup` (le launch importe `robot_static`/`robot_config`).
+  `didier_rehearsal` et `didier_jeu` n'importent plus rien du cœur depuis L5-2b : le journal
+  JSONL est `theatre_contrats.journal` (gravé par leurs tests).
+- **Nœuds minces** (L5-5a, L5-5b) : `audio_node`, `system_node` et `relays_node` n'héritent plus de
+  `SubscriberNode` ; ils abonnent le StringTime (`audio`, `system`, `relay`, profondeur 10), appellent
+  `update`/`process` de leur action à `TICK_PERIOD_S`, et la forme du message d'action est dans le
+  module pur `nodes/message_action.py`. `SubscriberNode` (`nodes/abstract_subscriber.py`) est
+  supprimé depuis L5-5b. `servo_node` (un nœud par servo, topic = paramètre NAME) passe par le même
+  module depuis L5-5c : ANIMATION et DURATION y arment le deadman servo (`Servo.update`).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue
@@ -36,7 +42,7 @@ Hors du package, dans le dossier désigné par **`DIDIER_DATA_DIR`** (lu par `ro
 |---|---|---|
 | `json/` | séquences, expressions, lumières, couleurs, relais, mappings | animations, LED, catalogue |
 | `medias/` | `audios/`, `visuals/{mouth,eye}` (PNG du visage) | audio, visage |
-| `db/` | bases audio/séquences | `db/*.py` |
+| `db/` | anciennes bases SQLite audio/séquences | personne (le code qui les lisait, `didier_core/db/`, est supprimé en L5-5d) |
 | `conf/` | `logging/`, `DEPLOY_SHA` (posé par Ansible) | journalisation, catalogue |
 
 `json/`, `medias/` et `db/` vivent dans [`data/`](../../data/README.md) depuis L1e-4b (08/11) ;

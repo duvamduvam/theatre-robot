@@ -21,7 +21,8 @@ import types
 
 import pytest
 
-from dadou_utils_ros.utils_static import ANIMATION, FACE
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text
@@ -34,7 +35,7 @@ from didier_vision.audio.vad import VadEvent
 REFRESH_MS = 15000
 BEEPS_PCM = b"\x00\x01" * 100  # contenu bidon, seule la présence compte ici
 BEEPS_RATE = 22050
-# La marche telle que on_move la reçoit (lot S1, 25/11, contrat didier_rehearsal.contracts) :
+# La marche telle que on_move la reçoit (lot S1, 25/11, contrat theatre_contrats.chat_move) :
 # mot d'arrêt et continuation = « david », « marche »: « stop » d'un tour humain = « didier ».
 STOP_DAVID = {"cmd": "stop", "origine": "david"}
 STOP_DIDIER = {"cmd": "stop", "origine": "didier"}

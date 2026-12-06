@@ -51,6 +51,21 @@ la séance ») est refusé aussi : le doigt visait ce qui était là avant. Une 
 ne compte pas : il devient muet.
 L'horloge `t_ms` est MONOTONE (theatre_gabarit.noeud.maintenant_ms) : tous ces délais sont des durées.
 
+L'accusé du STOP (T56, décisions de David du 05/12) : aucun nouveau chemin, l'accusé se lit sur
+`jeu/intention` (son `verrou`, le verrou de David, booléen), et c'est la COULEUR du bouton STOP du
+pied qui le dit (`vue["stop_bouton"]`). Un STOP pris alors que le pied montre le bouton STOP ET que le
+jeu est `ok` ouvre un cycle, après ses envois : le bouton CLIGNOTE (rouge) tant qu'aucune intention
+traitée après le STOP ne dit `verrou` vrai, sans limite de temps ; au-delà de corps_etat.PEREMPTION_S,
+le bandeau dit STOP_NON_RECU. Jeu pas `ok` : aucun cycle, le bouton reste rouge (le pied dit déjà
+« aucun retour du robot ») ; un cycle en cours n'est ni relancé ni fermé (N1 : il clignote encore,
+le bandeau du STOP dit STOP_NON_RECU). Accusé : le bouton passe GRIS jusqu'à une intention à `verrou`
+faux (Didier repart : rouge) ; jeu pas `ok`, rouge. L'accusé, un GO envoyé ou un nouveau STOP avec un
+jeu `ok` ferment le cycle. Le pied ne change pas : un verrou de David y remplace STOP par GO
+(décision 65) et le gris ne se voit alors pas. Limites acceptées : une intention publiée AVANT le STOP
+(encore en vol, ou en file) et traitée après compte comme accusé — juste après un GO, elle peut encore
+dire `verrou` vrai, d'où un faux gris si le jeu meurt entre le GO et le STOP ; un jeu_node relancé qui
+relit une route coupée par David reprend son verrou (Didier est déjà arrêté par David).
+
 Journal (T46, essai E2 de L4d-1c c-2) : chaque contact (pixel, zone visée, écran affiché, résultat) et
 les trames du manche (toutes celles d'un tic, quand la position change ou manche armé : rien au repos)
 partent dans `journal` (le logger du nœud), pour compter par l'outil et non à l'œil.
@@ -71,6 +86,7 @@ import time
 
 from theatre_contrats import appareils, corps_etat, objets, seance
 from theatre_contrats import fils as fils_catalogue
+from theatre_contrats.corps_etat import CAUSES_VERROU
 
 from telecommande_core import contrat, ecran
 
@@ -94,14 +110,15 @@ CONFIRMATION_MS = 10000     # la confirmation d'« Éteindre » se referme seule
 # à 1,0 s — les chiffres de `superviseur/battement` (theatre_contrats/topics.py).
 LIAISON_PERIMEE_MS = 1000
 BATTEMENTS_POUR_ARMER = 3   # décision 62 (T22) : sur les cinq attendus dans la dernière seconde
-CAUSES_VERROU = {corps_etat.DAVID_STOP_CONSOLE: "console", corps_etat.DAVID_STOP_VOIX: "voix",
-                 corps_etat.DAVID_ROUTE_OFF: "route off"}
 LIBELLES_ORDRES = {"va_la": "Va là", "joue_avec": "Joue avec lui", "ignore": "Ignore",
                    "reviens": "Reviens", "plus_lent": "Plus lent"}
 # Les six tuiles de l'écran Ordres, dans l'ordre : (libellé, commande) ; la dernière est le BUG.
 TUILES = (("Va là", "va_la"), ("Joue avec lui", "joue_avec"), ("Ignore", "ignore"),
           ("Reviens", "reviens"), ("Plus lent", "plus_lent"), ("Bug", "bug"))
 MENTION_PAS_DE_JEU = "pas de jeu sur ce robot"
+# T56 : le bouton STOP clignote par demi-période de CLIGNOTE_MS tant que son accusé n'est pas arrivé.
+CLIGNOTE_MS = 500
+STOP_NON_RECU = "STOP non reçu · retente"
 
 LIAISON_PERDUE = ("liaison_perdue", "refusé : liaison perdue")
 LIAISON_ABSENTE = ("liaison_absente", "refusé : aucun retour du robot")
@@ -162,6 +179,8 @@ class Telecommande:
         self._battements = []           # les BATTEMENTS_POUR_ARMER derniers instants (décision 62)
         self._corps = None              # (EtatCorps, reçu à t_ms) ; None = jamais reçu
         self._verrou = ("", "")         # (cause, « HH:MM » où on l'a vue naître)
+        self._stop = None               # T56 : None (rouge), "attente" (clignote) ou "accuse" (gris)
+        self._stop_ms = None            # t_ms du STOP qui a ouvert le cycle
         self._seance = None
         self._objets, self._objets_ms = objets.VIDE, None
         self._cible_intention = None
@@ -235,12 +254,20 @@ class Telecommande:
             pass
 
     def intention(self, brut, t_ms):
-        """`jeu/intention` : la cible que « Ignore » vise (comme la page scène)."""
+        """`jeu/intention` : la cible que « Ignore » vise (comme la page scène) ; T56 : son `verrou`
+        (le verrou de David) est l'accusé du STOP, puis sa levée rend le rouge."""
         try:
-            cible = json.loads(brut).get("cible")
+            lue = json.loads(brut)
+            cible, verrou = lue.get("cible"), lue.get("verrou")
         except (ValueError, TypeError, AttributeError):
-            cible = None
+            cible = verrou = None
         self._cible_intention = cible if isinstance(cible, str) and cible else None
+        # T56 : « après le STOP » = traitée après lui (une intention en file avant compte aussi :
+        # limite acceptée, elle ne dit `verrou` que si David l'avait déjà posé).
+        if self._stop == "attente" and verrou is True:
+            self._stop = "accuse"
+        elif self._stop == "accuse" and verrou is False:
+            self._stop = None
 
     def catalogue(self, brut, t_ms):
         """`catalogue` : les fils (clé `playlists`), décodés par theatre_contrats.fils ; illisible ->
@@ -400,13 +427,32 @@ class Telecommande:
 
     def _a_stop(self, origine, arg, t_ms):
         """Le désarmement du manche EN PREMIER (décision 12), puis le STOP de la page scène, à
-        l'identique (`scene_stop_commands`) : son `jeu/console` stop vaut celui du désarmement."""
+        l'identique (`scene_stop_commands`) : son `jeu/console` stop vaut celui du désarmement. T56 :
+        l'accusé n'est suivi qu'APRÈS les envois (`_suivre_accuse`)."""
         if self._arme:
             self._zeros()
         self.publier(contrat.ANIMATION, False)
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
-        return self._dire("STOP envoyé", t_ms)
+        self._suivre_accuse(t_ms)
+        return self._dire(STOP_NON_RECU if self._non_recu(t_ms) else "STOP envoyé", t_ms)
+
+    def _suivre_accuse(self, t_ms):
+        """T56 : jeu `ok` -> pied à STOP, le cycle (re)part (clignote) ; pied à GO, il se ferme (rouge).
+        Jeu pas `ok` : rien ne change (N1, seconde relecture : un STOP « retente » parti lui aussi dans
+        le vide ne ferme pas l'alarme en cours ; sans cycle, il n'en ouvre pas). Une erreur ici n'est
+        qu'un affichage perdu : journalisée, jamais levée vers le STOP, le cycle inchangé."""
+        try:
+            if self._jeu(t_ms) != "ok":
+                return
+            ouvert = self._pied(t_ms)["bouton"] == "stop"
+        except Exception as erreur:  # noqa: BLE001
+            return self.journal(f"accusé du STOP non suivi : {erreur!r}")
+        self._stop, self._stop_ms = ("attente", t_ms) if ouvert else (None, None)
+
+    def _non_recu(self, t_ms):
+        """T56 : le cycle attend son accusé depuis plus de corps_etat.PEREMPTION_S."""
+        return self._stop == "attente" and t_ms - self._stop_ms > corps_etat.PEREMPTION_S * 1000
 
     def _a_go(self, origine, arg, t_ms):
         """Décision 71 : un GO touché à l'écran l'est au moins REBOND_MS après son apparition (le gant
@@ -420,6 +466,7 @@ class Telecommande:
         if attente:
             self.publier(contrat.REHEARSAL_CMD, "start")
         self.publier(contrat.JEU_CONSOLE, {"cmd": "go"})
+        self._stop = None                   # T56 : GO envoyé, le cycle de l'accusé se ferme
         return self._dire("séance lancée" if attente else "GO envoyé", t_ms)
 
     def _a_envoyer(self, origine, arg, t_ms):
@@ -704,14 +751,26 @@ class Telecommande:
         else:
             nom_ecran = self.onglet
         flash = self._flash if self._flash_ms is not None and t_ms - self._flash_ms < FLASH_MS else ""
+        if not flash and self._non_recu(t_ms):
+            flash = STOP_NON_RECU           # T56 : un bandeau plus récent passe devant, 2,5 s
         return {"ecran": nom_ecran, "onglet": self.onglet, "fil": fil["nom"] if fil else "aucun fil",
                 "lien_ok": liaison == "ok", "pied": self._pied(t_ms), "flash": flash,
-                "corps": getattr(self, "_corps_" + nom_ecran)(t_ms)}
+                "stop_bouton": self._stop_bouton(t_ms), "corps": getattr(self, "_corps_" + nom_ecran)(t_ms)}
+
+    def _stop_bouton(self, t_ms):
+        """T56 : la couleur du bouton STOP du pied — "rouge" (repos), "eteint" (la demi-période sombre
+        du clignotement, cycle sans accusé) ou "gris" (accusé, jeu `ok`). Sans effet sur un pied à GO."""
+        if self._stop == "attente":
+            return "eteint" if (t_ms - self._stop_ms) // CLIGNOTE_MS % 2 else "rouge"
+        if self._stop == "accuse" and self._jeu(t_ms) == "ok":
+            return "gris"
+        return "rouge"
 
     def _pied(self, t_ms):
         """Décision 65 : armé, « Manuel » ; sinon la lecture de la page scène (didier_web/paire_jeu.py),
         sans le battement : pas de `corps/etat` frais (jamais reçu ou périmé), puis la séance, puis le
-        verrou, sinon « Go ». Même table de cas des deux côtés (test_logique.py)."""
+        verrou de David, puis le corps sûr (T59 : « Retenu », fond d'attente, bouton STOP gardé), sinon
+        « Go ». Même table de cas des deux côtés (test_logique.py)."""
         if self._arme:
             return {"classe": "manuel", "etat": "Manuel", "texte": "manche armé", "bouton": "stop"}
         if self._jeu(t_ms) != "ok":
@@ -722,6 +781,8 @@ class Telecommande:
         if self._verrou_actif(t_ms):
             texte = f"{CAUSES_VERROU[self._verrou[0]]} · {self._verrou[1]}"
             return {"classe": "stop", "etat": "Stop", "texte": texte, "bouton": "go"}
+        if self._corps[0].cause in corps_etat.CAUSES_CORPS_SUR:
+            return {"classe": "attente", "etat": "Retenu", "texte": corps_etat.MOT_CORPS_SUR, "bouton": "stop"}
         return {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
 
     def _corps_jeu(self, t_ms):

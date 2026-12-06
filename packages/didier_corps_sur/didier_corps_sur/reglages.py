@@ -7,8 +7,8 @@ ne peut qu'être PLUS STRICTE que la décision ; les huit bornes de la spec sont
 `BORNES_DURES`, les autres contrôles ne refusent que l'absurde (signes, types,
 intervalles vides), jamais une valeur plus prudente.
 
-Le domaine ROS est passé en argument (le nœud lit ROS_DOMAIN_ID) : ce module ne
-lit pas l'environnement.
+Le domaine ROS est passé en argument (le nœud lit ROS_DOMAIN_ID) : ce module ne lit pas
+l'environnement ; il INTERPRÈTE la valeur reçue par le contrat (theatre_contrats.domaine, D12).
 """
 import math
 from dataclasses import dataclass
@@ -21,9 +21,9 @@ from didier_corps_sur.filtre import CANAUX, ParametresFiltre, Plafond
 from didier_corps_sur.garde import ParametresGarde
 from didier_corps_sur.geometrie import Caisse, PoseLidar, invariant_pivot
 from didier_corps_sur.zones import ParametresZones
+from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 TERRAINS = ("sim", "reel")
-DOMAINE_SIM = "43"
 # Les huit bornes dures du §5.6 (valeurs de la décision ; écrites aussi en dur
 # dans test/test_reglages.py).
 MARGE_ARRET_MIN_M = 0.60
@@ -103,7 +103,7 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
     terrain = _get(data, "terrain")
     _exiger(terrain in TERRAINS, f"terrain : attendu parmi {TERRAINS} (reçu {terrain!r})")
     # Borne dure 8 : la conf de sim ne tourne qu'en domaine 43.
-    _exiger(terrain != "sim" or ros_domain_id == DOMAINE_SIM,
+    _exiger(terrain != "sim" or est_sim(ros_domain_id),
             f"terrain sim refusé hors ROS_DOMAIN_ID={DOMAINE_SIM} (reçu {ros_domain_id!r})")
 
     caisse = Caisse(*(_nombre(data, f"caisse.{c}") for c in
@@ -206,7 +206,7 @@ def refuser_sim_hors_43(use_sim_time: bool, ros_domain_id: str | None) -> None:
     """use_sim_time vrai hors du domaine 43 : ReglagesError (T33, lot L5-1b). Sur le vrai robot il n'y a
     pas de /clock : le corps sûr resterait en DEMARRAGE. Même lecture du domaine que la borne 8 ;
     le terrain n'y entre pas (CS12 joue la configuration du robot en use_sim_time, domaine 43)."""
-    _exiger(not use_sim_time or ros_domain_id == DOMAINE_SIM,
+    _exiger(not use_sim_time or est_sim(ros_domain_id),
             f"use_sim_time refusé hors ROS_DOMAIN_ID={DOMAINE_SIM} (reçu {ros_domain_id!r}) : "
             "sans /clock, le corps sûr ne compterait plus ses délais (T33)")
 

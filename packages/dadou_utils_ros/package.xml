@@ -3,13 +3,12 @@
 <package format="3">
   <name>dadou_utils_ros</name>
   <version>0.1.0</version>
-  <description>Lib partagée du parc Didier (communication série/WebSocket/LoRa, fichiers JSON, LCD, journalisation, utilitaires). Python pur, importable sans ROS. Disparaît à L5 (59 % de code mort) : d'ici là elle garde son nom.</description>
+  <description>Lib partagée du parc Didier (fichiers JSON, journalisation, utilitaires). Python pur, importable sans ROS. Disparaît à L5 (L5-5d en a retiré le code sans importeur) : d'ici là elle garde son nom.</description>
   <maintainer email="achats@duvam.net">dadou</maintainer>
   <license>MIT</license>
 
   <!-- Dépendances pip (filetype, colorlog, psutil...) : voir requirements-test.txt
        et le README ; la lib se contente de ce que l'image fournit déjà. -->
-  <depend>theatre_contrats</depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

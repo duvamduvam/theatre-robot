@@ -45,6 +45,19 @@ def test_sim_fin_de_lecture_a_la_duree_du_manifeste():
     assert p.audio.en_cours() is False
 
 
+def test_sim_horloge_par_defaut_insensible_au_recul_de_l_heure_murale(monkeypatch):
+    """T5 : la durée d'une lecture sim se mesure à l'horloge monotone ; reculer l'heure du PC ne la rallonge pas."""
+    monotone = [100.0]
+    murale = [1_700_000_000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: monotone[0])
+    monkeypatch.setattr(time, "time", lambda: murale[0])
+    p = sim.fabrique((REGLAGES, {"x.wav": 2000}))
+    p.audio.jouer("x.wav")
+    murale[0] -= 3600
+    monotone[0] += 2.0
+    assert p.audio.en_cours() is False
+
+
 def test_sim_duree_inconnue_jusqu_a_l_arret():
     h = Horloge()
     p = sim.fabrique((REGLAGES, {"x.mp3": None}), h)

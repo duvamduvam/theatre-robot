@@ -15,6 +15,7 @@ import os
 
 from didier_vision.audio.live_audio_gate import LiveAudioGateConfig
 from didier_vision.audio.vad import VadConfig
+from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 # Racine des DONNÉES (conf/, db/, medias/, models/, mediamtx/) — lot L1e-3d, décision 3 de la
 # spec L1 : le code est devenu le package didier_vision (packages/ du mono-dépôt), les données
@@ -106,10 +107,8 @@ def move_enabled_from_env(environ=os.environ):
                      f"ou {'/'.join(_MOVE_FALSE)} (coupé), ou absente")
 
 
-# Domaine ROS de la SIMULATION : le seul où le mouvement à la voix a le droit
-# d'exister (revue adversariale I1, 22/10). Même valeur que SIM_DOMAIN_ID de
-# didier_rehearsal (dadou_robot_ros) ; 42 = le vrai robot.
-MOVE_DOMAIN_ID = "43"
+# Domaine ROS de la SIMULATION (DOMAINE_SIM, lu par theatre_contrats.domaine, D12) : le seul
+# où le mouvement à la voix a le droit d'exister (revue adversariale I1, 22/10) ; 42 = le vrai robot.
 
 
 # Variable d'environnement du BANC PC : modèle whisper (faster-whisper).
@@ -236,13 +235,12 @@ def trusted_mic_from_env(environ=os.environ):
 
 def camera_is_partner_from_env(environ, partner):
     """True ssi la personne vue par la caméra EST le partenaire de jeu :
-    ROS_DOMAIN_ID == MOVE_DOMAIN_ID (simulation) ET un partenaire défini.
+    ROS_DOMAIN_ID lu comme la simulation (43, D12) ET un partenaire défini.
     POURQUOI : en sim, person_tracker lit la webcam du PC devant laquelle se
     tient le comédien partenaire ; sans ça le metteur en scène intérieur le
     prend pour un passant inconnu et relance Didier vers lui (31/10). Sur le
     vrai robot (autre domaine, ou variable absente) : toujours False."""
-    domain = environ.get("ROS_DOMAIN_ID", "").strip()
-    return domain == MOVE_DOMAIN_ID and bool((partner or "").strip())
+    return est_sim(environ.get("ROS_DOMAIN_ID")) and bool((partner or "").strip())
 
 
 def chat_env_overrides(environ=os.environ):
@@ -276,20 +274,20 @@ def chat_env_overrides(environ=os.environ):
         overrides["chat_llm_provider"] = llm_provider
     warnings = []
     move = move_enabled_from_env(environ)
-    domain = environ.get("ROS_DOMAIN_ID", "").strip()
-    if move and domain != MOVE_DOMAIN_ID:
+    domain = environ.get("ROS_DOMAIN_ID")
+    if move and not est_sim(domain):
         warnings.append(
             f"{MOVE_ENV} IGNORÉ : ROS_DOMAIN_ID={domain!r}, le mouvement à la voix est "
-            f"réservé au domaine {MOVE_DOMAIN_ID} (simulation) — mouvement=False")
+            f"réservé au domaine {DOMAINE_SIM} (simulation) — mouvement=False")
         move = False
     overrides["chat_move_enabled"] = move
     # Micro de confiance : même garde-fou de domaine que le mouvement — une
     # variable oubliée sur le Pi rouvrirait la boucle sono → micro du châssis.
     trusted = trusted_mic_from_env(environ)
-    if trusted and domain != MOVE_DOMAIN_ID:
+    if trusted and not est_sim(domain):
         warnings.append(
             f"{TRUSTED_MIC_ENV} IGNORÉ : ROS_DOMAIN_ID={domain!r}, le micro de confiance est "
-            f"réservé au domaine {MOVE_DOMAIN_ID} (banc au casque) — gate conservé")
+            f"réservé au domaine {DOMAINE_SIM} (banc au casque) — gate conservé")
         trusted = False
     overrides["chat_mic_trusted"] = trusted
     return overrides, warnings

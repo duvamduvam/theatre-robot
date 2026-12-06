@@ -21,7 +21,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David).
-Écrit : jeu/chat_move (-> régisseur, remappé par rehearsal.launch.py jeu:=true),
+Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
         animation (nom de séquence), look (« regarder », gaze_follower),
@@ -36,8 +36,8 @@ journalisée dans la ligne `demarrage` pour rejouer une séance.
 
 SÉCURITÉ : AUCUN éditeur de Twist ici (gravé par test_contrat_node.py). Les
 roues ne bougent que par le régisseur, qui arbitre, puis route_driver.
-Lancement : par rehearsal.launch.py jeu:=true (respawn), jamais à part : le remap
-de la bouche n'y est actif QUE s'il lance aussi ce node (revue A1, bloquant 2).
+Lancement : par launch/jeu.launch.py (respawn), qui inclut rehearsal.launch.py — jamais de
+régisseur sans ce node, qui seul lui relaie la bouche (revue A1, bloquant 2 ; lot L5-3).
 Répertoire ou réglages illisibles -> MODE DÉGRADÉ (relais.RelaisSeul) : relais
 stop/go seul, journal `degrade`.
 """
@@ -48,9 +48,8 @@ import random
 import time
 
 # Garde-fou AVANT tout import rclpy à effet : check_domain est pur.
-from didier_rehearsal.contracts import (CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, POI_EVENT_TOPIC,
-                                       REHEARSAL_STATE_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
-                                       ROUTE_STATE_TOPIC, check_domain)
+from didier_rehearsal.contracts import (ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC, ROUTE_STATE_TOPIC,
+                                       check_domain)
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics
 
@@ -121,14 +120,14 @@ def main(args=None):
                              "sans_emploi": sans_emploi, "doublons_sans_emploi": doublons,
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
-                # MODE DÉGRADÉ (revue A1, bloquant 2) : avec jeu:=true le régisseur
+                # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
                 # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))
                 demarrage = None
 
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)
-            self.pub_reply = self.create_publisher(StringTime, CHAT_MOVE_REPLY_TOPIC, 10)
+            self.pub_reply = self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)
             self.pub_anim = self.create_publisher(StringTime, topics.ANIMATION, 10)
             self.pub_look = self.create_publisher(StringTime, LOOK_TOPIC, 10)
             self.pub_intention = self.create_publisher(StringTime, topics.JEU_INTENTION, qos.latched())
@@ -149,8 +148,8 @@ def main(args=None):
                 self._journaliser("demarrage", demarrage)
 
             self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
-            self.create_subscription(StringTime, POI_EVENT_TOPIC, self._json(self.sel.sur_poi_event), 10)
-            self.create_subscription(StringTime, CHAT_MOVE_TOPIC, self._json(self.sel.sur_chat_move_bouche), 10)
+            self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._json(self.sel.sur_poi_event), 10)
+            self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._json(self.sel.sur_chat_move_bouche), 10)
             self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console), 10)
             self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
@@ -159,9 +158,9 @@ def main(args=None):
                                      qos.latched())
             self.create_subscription(StringTime, ROUTE_GOTO_RESULT_TOPIC, self._json(self.sel.sur_goto_result), 10)
             # Séance du régisseur (R2) : LATCHÉ des deux côtés (il publie TRANSIENT_LOCAL depth 1).
-            self.create_subscription(StringTime, REHEARSAL_STATE_TOPIC, self._json(self.sel.sur_seance),
+            self.create_subscription(StringTime, topics.REHEARSAL_STATE, self._json(self.sel.sur_seance),
                                      qos.latched())
-            self.create_subscription(StringTime, CHAT_MOVE_REPLY_TOPIC, self._json(self.sel.sur_move_reply), 10)
+            self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, self._json(self.sel.sur_move_reply), 10)
             self.create_subscription(StringTime, topics.ANIMATION_STATE, self._json(self.sel.sur_animation_state),
                                      qos.latched())
             self.create_subscription(StringTime, topics.SCENE_OBJETS, self._on_scene_objets, qos.latched())

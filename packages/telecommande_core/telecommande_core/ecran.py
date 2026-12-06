@@ -20,6 +20,8 @@ Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les g
   lien_ok  : bool (le point de l'en-tête)
   pied     : {"classe": "go"|"stop"|"attente"|"liaison"|"manuel", "etat", "texte", "bouton": "stop"|"go"|None}
   flash    : texte du bandeau orange (2,5 s), "" = aucun
+  stop_bouton : "rouge" | "eteint" | "gris" — la couleur du bouton STOP du pied (T56 : l'accusé du
+             STOP ; "eteint" = la demi-période sombre du clignotement) ; sans effet sur GO
   corps    : le contenu de l'écran (voir `_corps_*`)
 """
 import pathlib
@@ -49,6 +51,8 @@ CUR_FOND = ("#3a0c15", "#24090f")
 CUR_TEXTE, CUR_N = "#fff6e8", AMBRE
 APPEL_FOND = "#111a14"
 MANUEL_TEXTE = "#1a1200"      # le pied « Manuel » (manche armé) : fond ambre
+# T56 : le bouton STOP du pied, (fond, texte) selon vue["stop_bouton"] ; "rouge" = celui d'avant T56.
+STOP_BOUTON = {"rouge": (STOP, "#ffffff"), "eteint": (BTN_FOND, STOP), "gris": (FAIT, TEXTE)}
 
 POLICES = pathlib.Path(__file__).resolve().parent / "polices"
 
@@ -304,8 +308,9 @@ def _pied(d, vue):
     _texte(d, x, CORPS_Y1 + 30, p["texte"], _police("sans", 16, 600), texte, largeur=fin - x)
     if p["bouton"]:
         stop = p["bouton"] == "stop"
-        d.rectangle([LARGEUR - BOUTON_PIED_L, CORPS_Y1 + 1, LARGEUR - 1, HAUTEUR - 1], fill=STOP if stop else GO)
-        mot, couleur = ("STOP", "#ffffff") if stop else ("GO", GO_BTN_TEXTE)
+        fond_b, couleur = STOP_BOUTON[vue["stop_bouton"]] if stop else (GO, GO_BTN_TEXTE)
+        d.rectangle([LARGEUR - BOUTON_PIED_L, CORPS_Y1 + 1, LARGEUR - 1, HAUTEUR - 1], fill=fond_b)
+        mot = "STOP" if stop else "GO"
         largeur = int(police.getlength(mot))
         x0 = LARGEUR - BOUTON_PIED_L // 2 - (largeur + 26) // 2
         _icone(d, "carre" if stop else "droite", x0 + 8, CORPS_Y1 + 30, couleur, 7)

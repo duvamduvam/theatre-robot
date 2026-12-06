@@ -191,8 +191,8 @@ def test_relais_seul_repond_dropped_degrade():
 def test_jeu_node_publie_et_ecoute_la_reponse_au_geste():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1] / "didier_jeu" / "jeu_node.py").read_text(encoding="utf-8")
-    assert "self.create_publisher(StringTime, CHAT_MOVE_REPLY_TOPIC, 10)" in src
-    assert "self.create_subscription(StringTime, CHAT_MOVE_REPLY_TOPIC, self._json(self.sel.sur_move_reply), 10)" in src
+    assert "self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)" in src
+    assert "self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, self._json(self.sel.sur_move_reply), 10)" in src
 
 
 

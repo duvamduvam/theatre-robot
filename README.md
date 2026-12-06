@@ -13,7 +13,7 @@ lumières, gants) — décidé le 2026-11-01 (`docs/etude-architecture-globale.m
 | `deploy/` | Ansible (toutes les machines) — **en place depuis L1e-4a (08/11)** : `cd deploy && ansible-playbook -i hosts deploy-pios.yml -e target_group=robot\|vision`, puis `./ecart-pi.sh <groupe>` |
 | `docs/` | documentation **vivante** (architecture, opérations, contrats, chantiers, incidents, matériel) ; `docs/etudes/` = les études, avec leur statut en tête |
 | `atelier/` | essais, firmwares des microcontrôleurs, scripts d'atelier — jamais déployé |
-| `legacy/` | **TRANSITOIRE (lot L0)** : les quatre anciens dépôts importés avec tout leur historique. Depuis L4d-1c c-3 (spec L4 décision 66, ancienne télécommande supprimée) il ne reste que des bandeaux d'archive (les règles de sécurité roues sont dans le `CLAUDE.md` de la racine) ; il disparaît au lot L5 |
+| `legacy/` | **Archive (soldé le 05/12, L5)** : les quatre anciens dépôts ont été importés avec leur historique au lot L0 ; il ne reste que des README d'archive. Les règles de sécurité roues sont dans le `CLAUDE.md` de la racine |
 
 ## État de la migration (mis à jour à chaque lot)
 
@@ -24,7 +24,7 @@ lumières, gants) — décidé le 2026-11-01 (`docs/etude-architecture-globale.m
 | L2 sim multi-conteneurs | **spec fermée écrite le 13/11** ; L2a (un Dockerfile par machine) fusionnée le 14/11 ; L2b (sim = 4 conteneurs, le vrai bringup du robot) prête sur la branche `l2` le 16/11 (2 fumées vertes de suite) — [`docs/spec-L2-sim-multi-conteneurs.md`](docs/spec-L2-sim-multi-conteneurs.md) (5 sous-étapes L2a à L2e) |
 | L3 gabarit + sono | **FAIT le 29/11** (L3a à L3d, PR #66, #69, #75) : gabarit d'appareil (`theatre_gabarit`, `tools/nouvel_appareil.py`), la sono en sim avec son épreuve, tuile « Appareils » de la page scène ; reste le déploiement du Pi de la sono — [`docs/spec-L3-gabarit-sono.md`](docs/spec-L3-gabarit-sono.md) |
 | L4 télécommande neuve | **spec fermée le 29/11** ; L4a-1 (paquet, logique, rendu), L4a-2 (service de sim, épreuve de fumée) et L4b (chemin roues : conduite armée depuis l'écran, plafond dans la conf) fusionnés (#85, #88, #90) ; L4c (paire STOP / GO allumée de la page scène, BUG par le topic `ticket`, luminosité du visage, plus de signal de présence) fusionné (#95) ; L4d coupé le 30/11 : L4d-1a fusionné (#99) après relecture adverse (logiciel en sim : signal de vie du robot `roues/battement` publié par le deadman, « liaison perdue » qui désarme sans réarmement seul, un seul écrivain sur l'entrée de la télécommande — l'ancienne ne conduit plus —, machines des gants supprimées) ; L4d-1b fusionné pour la machine, le déploiement et l'essai d'écran (#106) ; restent **L4d-1c** (les pilotes matériels : écran, toucher, faders, gant — spec écrite le 02/12, §13) et L4d-2 (le boîtier) — [`docs/spec-L4-telecommande.md`](docs/spec-L4-telecommande.md) |
-| L5 ménage | à venir |
+| L5 ménage | **en cours** (plan : [revue 3 §7](docs/revues/2026-12-01-revue-3.md)) : L5-0 et L5-1 (chaîne roues) fusionnés, L5-1b fusionné (#108), L5-2a, L5-2b et L5-6 écrits sur leurs branches ; reste L5-3 à L5-5 et L5-7 — état au jour le jour : [`docs/chantiers.md`](docs/chantiers.md) |
 
 Pendant la transition, le code vit dans `packages/`, Ansible dans `deploy/`, les données du
 robot dans `data/` et la conf des machines dans `machines/` ; la doc dans `docs/` (L1e-4e). Les dossiers cibles encore vides contiennent des

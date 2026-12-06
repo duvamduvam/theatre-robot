@@ -3,20 +3,20 @@
 Ce que deux machines (robot, télécommande, vision, sim, page scène) doivent écrire
 **pareil** pour se comprendre : noms de topics, clés de payload, noms d'organes, codec
 StringTime, profils QoS. Créé au lot L1a (2026-11-02) pour remplacer
-`dadou_utils_ros/utils_static.py` comme source du contrat ; ce dernier n'en est plus
-qu'un **shim** qui ré-exporte d'ici (il disparaît au lot L5).
+`dadou_utils_ros/utils_static.py` comme source du contrat ; ce shim de transition a été
+supprimé au lot L5-5e (05/12) : chaque consommateur importe le contrat d'ici, nom par nom.
 
 **Python pur, stdlib seulement** : s'importe sur le PC de dev sans ROS (seul `qos.py` utilise rclpy, importé à l'appel — d'où l'unique `exec_depend`). C'est un package
 ament_python pour que colcon l'installe dans chaque conteneur (sim, robot, vision,
-télécommande) — `dadou_utils_ros/utils_static.py` l'importe, donc **tout conteneur qui
-embarque la lib doit avoir ce package dans son `src/`**.
+télécommande) — les nodes l'importent directement, donc **tout conteneur qui exécute du
+code du parc doit avoir ce package dans son `src/`**.
 
 ## Ce que chaque module expose
 
 | Module | Contenu | Règle |
 |---|---|---|
 | `organs.py` | les 10 organes de Didier (`FACE`, `NECK`, `LEFT_ARM`…, tuple `ORGANS`) | critère : topic consommé par un node actionneur du robot ; chaque nom est aussi topic, piste de séquence et clé de payload |
-| `topics.py` | tous les noms de topics : organes (ré-exportés), `ANIMATION`, `ANIMATION_STATE`, `EXPRESSION`, `LIGHTS`, `SPEAK`, `SYSTEM`, `VISION_PERSON`, `VISION_PERSON_BOX`, `VISION_STATUS`, ceux du sélecteur de jeu (lot A1) `JEU_CONSOLE`, `JEU_INTENTION`, `JEU_CHAT_MOVE`, `JEU_JOURNAL`, du catalogue (L1c) `CATALOGUE`, `DEPLOY_SHA`, et de l'édition (L1d) `DATA_EDIT`, `DATA_EDIT_RESULT`, de la porte sim (L1d-2) `VALIDATION_SIM`, `VALIDATION_SIM_DEMANDE`, `ROUES_REFUSEES`, du tableau des objets (O0) `SCENE_OBJETS`, de l'improvisation (I0) `JEU_IMPRO`, `JEU_IMPRO_STATE`, `JEU_PROPOSITION`, `JEU_REPERTOIRE`, des appareils (L3a) `SONO_AUDIO`, `SONO_RELAIS`, `SONO_ETAT` | **relatifs**, jamais de `/` initial (namespace par robot au lot L1b) |
+| `topics.py` | tous les noms de topics : organes (ré-exportés), `ANIMATION`, `ANIMATION_STATE`, `EXPRESSION`, `LIGHTS`, `SPEAK`, `SYSTEM`, `VISION_PERSON`, `VISION_PERSON_BOX`, `VISION_STATUS`, ceux du sélecteur de jeu (lot A1) `JEU_CONSOLE`, `JEU_INTENTION`, `JEU_CHAT_MOVE`, `JEU_JOURNAL`, du catalogue (L1c) `CATALOGUE`, `DEPLOY_SHA`, et de l'édition (L1d) `DATA_EDIT`, `DATA_EDIT_RESULT`, de la porte sim (L1d-2) `VALIDATION_SIM`, `VALIDATION_SIM_DEMANDE`, `ROUES_REFUSEES`, du tableau des objets (O0) `SCENE_OBJETS`, de l'improvisation (I0) `JEU_IMPRO`, `JEU_IMPRO_STATE`, `JEU_PROPOSITION`, `JEU_REPERTOIRE`, des appareils (L3a) `SONO_AUDIO`, `SONO_RELAIS`, `SONO_ETAT`, de la voix et des points d'intérêt du régisseur (L5-2b) `REHEARSAL_CHAT_MOVE`, `REHEARSAL_CHAT_MOVE_REPLY`, `REHEARSAL_POI_EVENT` | **relatifs**, jamais de `/` initial (namespace par robot au lot L1b) |
 | `keys.py` | clés et valeurs de payload (`DURATION`, `KEYS`, `MODE`, `JOYSTICK`…) | valeurs de fil reprises à l'identique, incohérences historiques comprises (`UP = "UP"`) |
 | `stringtime.py` | `decode(ros_msg, topic)` / `decode_payload(raw, topic)` **stricts** (invalide → `None` + log ERROR) ; `decode_or_raw(raw, topic="")` **tolérant** (invalide → la chaîne brute, log DEBUG) ; `loads(raw)` nu (lève comme `json.loads`) ; `encode(value, time_ms=0, anim=False, msg_type=None)` | chaque site d'appel garde SA variante — voir la docstring du module |
 | `qos.py` | `volatile(depth=10)`, `latched()` (TRANSIENT_LOCAL, depth 1) | rclpy importé à l'appel ; latché = des DEUX côtés |
@@ -26,10 +26,15 @@ embarque la lib doit avoir ce package dans son `src/`**.
 | `appareils.py` | **lot L3a** (28/11) : le contrat commun des **appareils** du parc (spec `docs/spec-L3-gabarit-sono.md` décisions 9-11) — `REGISTRE` (LA liste des appareils : topic d'état + topics d'ordres par type d'organe, lue par le pont web), `topics_etat()`, `topics_ordres(type)`, l'enveloppe d'état (`encoder_etat`, `organe_audio`, `organe_relais`, `refus`, `decoder_etat`), types d'organes `audio`, `relais`, noms réservés (`nom_reserve` : liste GRAVÉE `ESPACES_RESERVES` des espaces de topics existants, qu'une inscription au registre ne change pas, préfixes `cmd_vel`, `route`, `wheels`, `chat`, `rehearsal`, `e_stop`) | même enveloppe pour tout appareil, en sim comme en réel ; `decoder_etat` ne lève JAMAIS (illisible, > 64 ko en chaîne OU en dict décodé, > 16 organes, `valeur`/`detail` > 512, `nom`/`sha` > 64, autre appareil = None) ; `encoder_etat` lève ValueError |
 | `donnees.py` | **lot L1d** : le contrat des DONNÉES du robot — `nom_valide`, `charger_references`, `verifier_sequence` (bornes roues comprises : consigne ≤ `VITESSE_ROUES_MAX` 0.89, tenue ≤ 60 000 ms, durée ≤ 300 000 ms, arrêt final `[0, 0]`), `verifier_expression`, `verifier_lumiere`, `verifier_brique`, `verifier_image` (PNG strict), `poser_entree`, empreintes (`empreinte_contenu`, `empreinte_roues`), lecture du registre `json/validations-sim.json` (`a_rejouer`, `roues_a_valider`, `roues_validees`, `orphelines`, `non_validees`, format unique `serialiser_registre` ; l'écrire est l'affaire de l'observateur de la sim, `didier_web.validation_sim`), `verdict_a_recharger` ; en ligne de commande : `python3 -m theatre_contrats.donnees non-validees <data_dir>` (code 1 si un élément attend la porte sim) | stdlib seule ; chaque `verifier_*` rend TOUTES les erreurs (liste vide = conforme) ; lu par les tests de `data/` ET par l'écrivain du robot — une règle se change ICI, jamais dans un test |
 | `fils.py` | **lot L4c** (30/11, dette D27) : la forme des **fils du catalogue** (clé `playlists` du topic `catalogue`) — un fil `{nom, repliques}`, une réplique `{label, audio?, animation?, duration?}` ; `replique_valide`, `decoder(fils) -> (valides, écartés)` | ne lève jamais ; le lecteur (la télécommande) DIT ce qui a été écarté ; l'écrivain (`didier_web.web_catalog`) y est lié par un test |
+| `console.py` | **lot L5-2a** (05/12, D4) : les ordres de `jeu/console` — `VA_LA`, `JOUE_AVEC`, `IGNORE`, `REVIENS`, `PLUS_LENT`, `STOP`, `GO`, tuple `CMDS` | lus par le sélecteur de jeu (tout autre ordre refusé), écrits par le pont web ; `scene.js` et la télécommande les écrivent encore en littéral |
+| `chat_move.py` | **lot L5-2b** (05/12, D4, ex-`didier_rehearsal.contracts`) : la forme des demandes de `rehearsal/chat_move` (origines `CHAT_MOVE_ORIGINE_*`, marche `CHAT_MOVE_STOP`/`GO`/`PAUSE`, champ `CHAT_MOVE_PAUSE_OBJET`, gestes `CHAT_MOVE_*_CMD`) et des réponses (`CHAT_MOVE_REPLY_*`, raisons du sélecteur, genres du verrou), `lire_chat_move` (LA règle de lecture : marche normalisée, origine absente = `david`) | lue par le régisseur, le sélecteur et son relais dégradé ; noms repris à l'identique ; la bouche (`didier_vision`) écrit encore ses littéraux, égalités gravées côté cœur |
+| `journal.py` | **lot L5-2b** (ex-`didier_core.diagnostic.journal`) : le format JSONL de la boîte noire (`make_event`, `Event`, `parse_line(s)`, `JournalWriter` à monotonie imposée, `JournalError`) | écrit par le régisseur et le sélecteur de jeu ; stdlib seule ; ni champ « à peu près » ni ligne hors d'ordre |
+| `domaine.py` | **lot L5-2b** (05/12, D12) : LA lecture du domaine ROS — `DOMAINE_SIM` (43), `DOMAINE_ROBOT` (42), `lire_domaine` (« converti en nombre » : absent ou booléen refusé, entier ≥ 0 tel quel, sinon texte rogné en chiffres ASCII seulement, sans zéro en tête (« 043 » = octal pour rcl), puis entier ; illisible → `None`), `est_sim` | lu par toutes les gardes « simulation seulement » (deadman, corps sûr, vision, barrière de jeu, launch de sim, gabarit, pont web, régisseur) ; jamais 43 par défaut |
 
-Ce qui n'est **pas** ici et reste dans `utils_static.py` jusqu'à L5 : chemins et
-répertoires, logging, plateforme (`RPI_TYPE`, `SERIAL_ID`, `MSG_SIZE`), couleurs
-(`ORANGE`), constantes internes à `dadou_utils_ros`.
+Ce qui n'est **pas** ici (pas un contrat) et vivait dans `utils_static.py` jusqu'à L5-5e :
+chemins, fichiers JSON et logging, `SERIAL_ID`, `MSG_SIZE` →
+`didier_core/robot_static.py` (le cœur est leur seul lecteur) ; `JSON_DIRECTORY` et les
+broches lues par la lib → `dadou_utils_ros/constantes.py`.
 
 ## Règle : ce qui est physique est typé (décidée le 2026-11-11)
 
@@ -49,12 +54,10 @@ Les topics existants ne sont pas réécrits. Origine : `docs/etudes/etude-standa
 ```bash
 # depuis la racine du mono-dépôt (n'importe quel python avec pytest) :
 .venv/bin/python -m pytest packages/theatre_contrats/test -q
-# recompter qui importe quoi (AST, imports multi-lignes compris — un grep se trompe) :
-python3 packages/theatre_contrats/tools/inventaire.py
 ```
 
 Les tests gravent les valeurs **en dur** (`test_inventaire.py` : la liste complète de ce
 qui est repris ; `test_stringtime.py` : les sorties du codec, cas invalides compris) :
-ajouter ou changer un nom du contrat exige de toucher le test. Les tests de contrat des
-consommateurs (`test_contrat_utils.py` côté robot, `test_utils_static_contract.py` côté
-télécommande) continuent de figer les mêmes valeurs à travers le shim.
+ajouter ou changer un nom du contrat exige de toucher le test. Côté robot,
+`test_contrat_utils.py` fige les mêmes valeurs en les important d'ici (depuis L5-5e ; le
+test de la télécommande est parti avec elle en L4d-1c c-3).

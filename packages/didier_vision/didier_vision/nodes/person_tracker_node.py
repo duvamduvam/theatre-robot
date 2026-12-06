@@ -29,10 +29,10 @@ import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from sensor_msgs.msg import CompressedImage, Image
-from theatre_contrats import topics
+from theatre_contrats import qos, topics
 
 from didier_vision.tracking.detector import MediaPipeDetector, open_camera
 from didier_vision.tracking.camera_source import (
@@ -79,8 +79,8 @@ VIDEO_JPEG_QUALITY = 70        # même qualité que _encode_jpeg côté web_brid
 # TargetPicker.designate/release). Même contrat StringTime que `chat`/`gaze`
 # côté robot : payload JSON "on"/true ou "off"/false, topic de COMMANDE (pas
 # latché — contrairement à animation_state, personne n'a besoin de connaître
-# l'état de désignation au démarrage tardif d'un abonné).
-DESIGNATE_TOPIC = "designate"
+# l'état de désignation au démarrage tardif d'un abonné). Nom : le contrat seul (L5-2a, D4).
+DESIGNATE_TOPIC = topics.DESIGNATE
 
 # Coupe-webcam (vie privée de l'acteur au PC + arrêter que Didier s'adresse à
 # lui) : commande `camera_enable` ("on"/"off"), état `camera_state` LATCHÉ.
@@ -231,14 +231,14 @@ class PersonTrackerNode(Node):
         self.create_subscription(StringTime, CAMERA_ENABLE_TOPIC, self._on_camera_enable, 10)
         self._camera_state_pub = self.create_publisher(
             StringTime, CAMERA_STATE_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         if self._cap is not None:
             self._publish_camera_state(CAMERA_ON)  # webcam ouverte ci-dessus
         # Source Gazebo : RIEN publié ici — « on » attend la première image
         # (_sync_camera), sinon la page annonçait une entrée qui ne produit rien.
 
         # Source d'images : commande volatile, états latchés (même raison).
-        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        latched = qos.latched()
         self.create_subscription(StringTime, CAMERA_SOURCE_TOPIC, self._on_camera_source, 10)
         self._source_state_pub = self.create_publisher(
             StringTime, CAMERA_SOURCE_STATE_TOPIC, latched)

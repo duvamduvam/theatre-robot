@@ -9,7 +9,8 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 # Contrat inter-machines (noms des topics servo) : reste sur la lib partagée.
-from dadou_utils_ros.utils_static import NAME, NECK, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE
+from theatre_contrats.organs import NECK, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE
+from theatre_contrats.keys import NAME
 # Constantes internes au robot (numéros PWM, bornes servo) : rapatriées (cf. robot_static).
 from didier_core.robot_static import HEAD_PWM_NB, DEFAULT_POS, MAX_POS, LEFT_ARM_NB, \
     RIGHT_ARM_NB, LEFT_EYE_NB, RIGHT_EYE_NB

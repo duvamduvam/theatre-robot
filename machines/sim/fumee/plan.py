@@ -9,7 +9,7 @@ from pathlib import Path
 PLAN = Path(__file__).with_name("plan.toml")
 INTERNES = ("image", "demarrage", "rtf", "parle")   # codées dans le programme (spec §3)
 SOCLE = ("image", "demarrage", "rtf")               # ajoutées seules à toute sélection
-CLES_SIM = {"monde", "regie", "jeu", "tete", "neuve"}
+CLES_SIM = {"monde", "regie", "tete", "neuve"}   # L5-3 : plus de « jeu », le sélecteur tourne toujours
 PROFIL_DEFAUT = {"chaud_c": 78.0, "frais_c": 70.0}  # [profil] absent (plan d'une révision ancienne)
 # F2 (28/11) : famille « logique » = épreuve qui ne dépend ni de l'horloge simulée ni de la conduite
 # (graphe, contrats, pont web, animations en temps mural). `--famille logique` la joue SANS la porte
@@ -40,8 +40,7 @@ class Epreuve:
 
     def __post_init__(self):
         s = self.sim or {}
-        object.__setattr__(self, "cle_sim", (s.get("monde", "chantiers"), s.get("regie"),
-                                             bool(s.get("jeu")), bool(s.get("tete"))))
+        object.__setattr__(self, "cle_sim", (s.get("monde", "chantiers"), s.get("regie"), bool(s.get("tete"))))
 
 
 def _verifier(n: int, e: dict) -> Epreuve:

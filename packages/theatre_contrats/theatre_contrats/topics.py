@@ -56,10 +56,10 @@ JEU_CONSOLE = 'jeu/console'
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
 JEU_INTENTION = 'jeu/intention'
 # StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move
-# (le régisseur y est remappé par rehearsal.launch.py jeu:=true).
+# (le régisseur y est abonné par défaut, sans remap, lot L5-3).
 JEU_CHAT_MOVE = 'jeu/chat_move'
 # StringTime volatile : une ligne du journal JSONL du sélecteur par message
-# (format boîte noire, didier_core.diagnostic.journal), pour la page scène.
+# (format boîte noire, theatre_contrats.journal), pour la page scène.
 JEU_JOURNAL = 'jeu/journal'
 # Improvisation (lot I0, étude docs/etudes/etude-improvisation.md §3.2 et §4.1) : forme des
 # payloads, encodeurs et décodeurs dans theatre_contrats/impro.py.
@@ -166,6 +166,18 @@ SONO_ETAT = 'sono/etat'
 REHEARSAL_CMD = 'rehearsal/cmd'
 REHEARSAL_STATE = 'rehearsal/state'
 
+# ---------------------------------------------------------------- voix et points d'intérêt du régisseur (L5-2b)
+# Contrat seul depuis L5-2b (D4, ex-didier_rehearsal.contracts) : le régisseur et le sélecteur de jeu
+# les lisent ici. SIM-ONLY (domaine 43). `rehearsal/chat_move` : StringTime JSON, la bouche
+# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3) ; `rehearsal/chat_move_reply` : StringTime JSON
+# VOLATILE, réponse du régisseur ou du sélecteur à une demande — forme des deux et règle de lecture dans
+# theatre_contrats/chat_move.py. `rehearsal/poi_event` : StringTime JSON {"poi": nom, "event":
+# "enter"|"exit", "distance": m}, publié par route_driver ; un « enter » déclenche les éléments de
+# scénario `t: poi` (R3), le sélecteur s'en sert aussi.
+REHEARSAL_CHAT_MOVE = 'rehearsal/chat_move'
+REHEARSAL_CHAT_MOVE_REPLY = 'rehearsal/chat_move_reply'
+REHEARSAL_POI_EVENT = 'rehearsal/poi_event'
+
 # ---------------------------------------------------------------- télécommande (lot L4a)
 # Appareil du parc (registre, theatre_contrats/appareils.py) : `telecommande/etat` = l'enveloppe
 # d'état commune, StringTime LATCHÉ ; elle ne reçoit AUCUN ordre (témoins `liaison` et `manche`).
@@ -190,6 +202,5 @@ CMD_VEL_REMOTE = 'cmd_vel_remote'
 # L4d-1a, spec L4 décision 26), publié par twist_deadman (didier_drive) toutes les 200 ms (5 Hz) sur
 # l'horloge MONOTONE, nourri ou non. Lu par la télécommande : sa liaison (périmée à 1,0 s,
 # telecommande_core.logique.LIAISON_PERIMEE_MS ; mêmes chiffres que `superviseur/battement`).
-# didier_drive ne dépend pas de theatre_contrats : le nom y est écrit en littéral, égalité gravée par
-# didier_drive/test/test_twist_deadman_node.py.
+# twist_deadman lit ce nom ici depuis L5-2a (D4) : plus de littéral recopié dans didier_drive.
 ROUES_BATTEMENT = 'roues/battement'

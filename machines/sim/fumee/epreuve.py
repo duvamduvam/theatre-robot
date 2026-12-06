@@ -9,8 +9,9 @@ import time
 from pathlib import Path
 
 from . import images, sim
+from .banc import journal
 from .plan import SOCLE
-from .gardiens import PERIODE_S, REJEUX_MAX, Arret, chaleur, refroidir, rejouable
+from .gardiens import ATTENTE_FRAIS_S, PERIODE_S, REJEUX_MAX, Arret, chaleur, pause_voulue, refroidir, rejouable
 from .sim import Sim
 
 SECRET_ANTHROPIC = Path.home() / ".config/didier/secrets.env"
@@ -30,6 +31,25 @@ class Contexte:
         self.essais = {}          # épreuve -> nombre d'essais : un dossier de captures par essai
         self.sim = Sim(self)
         self.profil = None   # banc.ProfilEnergie, posé par main() ; sondé à chaque pause
+        # Chaleur (06/12) : chaque décision est un événement, écrit au journal au fil de l'eau ; le
+        # bilan thermique de fin (gardiens.bilan) se calcule sur cette liste. Le profil y écrit aussi.
+        self.evenements, self.max_c, self.rtf_bas = [], None, None
+        self.entamee, self.en_cours = False, None   # une épreuve déjà attaquée ; celle qui tourne
+
+    def temperature(self):
+        """Le paquet CPU, retenu pour le maximum du bilan ; toute lecture des gardiens passe ici."""
+        t = self.sy.temperature()
+        if t is not None and (self.max_c is None or t > self.max_c):
+            self.max_c = t
+        return t
+
+    def evenement(self, genre, texte, **champs):
+        """Une décision thermique : journal de la fumée (format des lignes « profil d'énergie »),
+        sortie, et liste des événements du bilan."""
+        self.evenements.append({"type": genre, **champs})
+        ligne = "chaleur {} : {}".format(time.strftime("%H:%M:%S"), texte)
+        journal(self.etat, ligne)
+        print("[fumée] " + ligne, flush=True)
 
     def _coeurs(self, action, *sims):
         cmd = ["python3", str(self.ici / "coeurs_reserves.py"), action, "--etat", str(self.etat / "coeurs.json")]
@@ -57,8 +77,10 @@ class Contexte:
     def pause(self, secondes):
         """Toute attente passe ici : 88 °C arrête la fumée ; le profil d'énergie « auto » suit la
         même lecture du paquet CPU ; les cœurs sont maintenus (15 s)."""
-        t = self.sy.temperature()
+        t = self.temperature()
         if chaleur(t) == "arret":
+            self.evenement("arret", "{} pendant « {} » : arrêt de toute la fumée".format(_c(t), self.en_cours),
+                           id=self.en_cours, c=t)
             raise Arret("chaleur : paquet CPU ≥ 88 °C, fumée arrêtée (jamais au-delà de 90 °C)")
         if self.profil:
             self.profil.sonder(t)
@@ -103,9 +125,10 @@ def executer_script(f, ep) -> dict:
     gardien = None
     try:
         while proc.poll() is None:
-            t = f.sy.temperature()
+            t = f.temperature()
             if chaleur(t) == "chaud":
                 gardien = "chaleur : paquet CPU à {:.0f} °C pendant l'épreuve".format(t)
+                f.evenement("interruption", "« {} » interrompue à {}".format(ep.id, _c(t)), id=ep.id, c=t)
                 break
             f.pause(PERIODE_S)
     finally:
@@ -175,14 +198,55 @@ def resume(r: dict) -> str:
     return "{}{}{}".format(r["statut"], compte, " — " + r["detail"] if r.get("detail") else "")
 
 
+LIBELLES_PAUSE = {"depart": "au départ", "entre": "entre deux épreuves", "rejeu": "avant rejeu"}
+
+
+def _c(t) -> str:
+    """Une température au dixième, comme les lignes « profil d'énergie » (59,75 n'est pas « 60 »)."""
+    return "?" if t is None else "{:g} °C".format(round(t, 1))
+
+
+def _minutes(secondes) -> str:
+    return "{} min {:02d} s".format(int(secondes) // 60, int(secondes) % 60)
+
+
+def _pause(f, ep, quand, sous) -> bool:
+    """Une pause de chaleur (06/12) avant `ep` : la sim arrêtée (entre deux épreuves elle tournerait
+    encore, Gazebo et ses caméras compris), puis le PC attendu sous `sous` ; début, fin et plafond
+    au journal. Faux si l'attente a atteint son plafond (20 min)."""
+    t, debut = f.temperature(), f.sy.horloge()
+    attend = t is not None and t >= sous
+    if attend:
+        f.sim.arreter(ep.id)
+        f.evenement("debut_pause", "refroidissement {} avant « {} » : {} → {:g} °C".format(
+            LIBELLES_PAUSE[quand], ep.id, _c(t), sous), quand=quand, avant=ep.id, c=t, sous_c=sous)
+    ok = refroidir(f)
+    if attend:
+        duree, fin_c = int(f.sy.horloge() - debut), f.temperature()
+        f.evenement("fin_pause", "fin du refroidissement avant « {} » : {} en {}".format(
+            ep.id, _c(fin_c), _minutes(duree)),
+            quand=quand, avant=ep.id, c=fin_c, duree_s=duree, ok=ok)
+        if not ok:
+            f.evenement("plafond", "plafond d'attente atteint avant « {} » : pas sous {:g} °C en {} (ventilateur ?)".format(
+                ep.id, sous, _minutes(ATTENTE_FRAIS_S)), avant=ep.id, sous_c=sous, c=fin_c)
+    return ok
+
+
 def _jouer(f, ep, rejeu_rouge=False) -> dict:
     """L'épreuve, rejouée seule si un gardien l'a invalidée : sim arrêtée, PC refroidi, sim neuve.
-    `rejeu_rouge` : c'est le rejeu d'une bloquante rouge, mêmes gardes de température qu'un rejeu."""
-    debut = f.sy.horloge()
+    `rejeu_rouge` : c'est le rejeu d'une bloquante rouge, mêmes gardes de température qu'un rejeu.
+    Avant chaque essai, la pause que demande gardiens.pause_voulue (départ, entre deux épreuves, rejeu)."""
+    debut, thermiques = f.sy.horloge(), 0
+    f.en_cours = ep.id
     for essai in range(REJEUX_MAX + 1):
-        # Avant un rejeu, toujours sous 80 °C ; avant le premier essai, seulement si le PC est chaud.
-        if (essai or rejeu_rouge or chaleur(f.sy.temperature())) and not refroidir(f):
-            r = {"id": ep.id, "statut": "invalide", "detail": "invalide : chaleur, PC pas redescendu sous 80 °C en 20 min"}
+        t = f.temperature()
+        if not f.entamee and t is not None:
+            f.evenement("depart", "départ de la fumée à {}".format(_c(t)), c=t)
+        voulue = pause_voulue(t, f.entamee, bool(essai or rejeu_rouge))
+        f.entamee = True
+        if voulue and not _pause(f, ep, *voulue):
+            r = {"id": ep.id, "statut": "invalide", "detail": "invalide : chaleur, PC pas redescendu sous {:g} °C en "
+                                                              "20 min (ventilateur en panne ?)".format(voulue[1])}
             break
         dit("épreuve {}{}".format(ep.id, " (rejeu {})".format(essai) if essai else " (rejeu après rouge)" if rejeu_rouge else ""))
         r = une_fois(f, ep)
@@ -190,7 +254,14 @@ def _jouer(f, ep, rejeu_rouge=False) -> dict:
         if not rejouable(r) or essai == REJEUX_MAX:
             break
         f.notes.append("{} invalide ({}) : rejouée seule ({}/{})".format(ep.id, r.get("detail"), essai + 1, REJEUX_MAX))
+        if "chaleur" in r.get("detail", ""):
+            thermiques += 1
+            f.evenement("rejeu", "« {} » rejouée ({}/{}) : sim arrêtée, refroidissement puis sim neuve".format(
+                ep.id, essai + 1, REJEUX_MAX), id=ep.id)
         f.sim.arreter(ep.id)
+    if thermiques:
+        f.evenement("fin_rejeu", "« {} » après {} rejeu(x) thermique(s) : {}".format(ep.id, thermiques, r["statut"]),
+                    id=ep.id, rejeux=thermiques, issue=r["statut"])
     if essai:
         r["detail"] = "{} — après {} rejeu(x)".format(r.get("detail") or r["statut"], essai)
     r.setdefault("duree_s", int(f.sy.horloge() - debut))

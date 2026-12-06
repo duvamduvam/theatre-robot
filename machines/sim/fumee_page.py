@@ -48,6 +48,10 @@ Format de `resultat.json` (version 1) :
     verdict     « vert » (toutes vertes) | « rouge » | « invalide » (aucune rouge, au
                 moins une invalide : jamais « dernière verte », jamais comptée rouge)
     bloquant    id de la première épreuve rouge, ou null
+    thermique   bilan thermique (06/12, gardiens.bilan ; HORS verdict) : verdict « efficace » |
+                « à surveiller » | « à adapter » | « non mesuré », recommandation, départ et
+                maximum (°C), pauses par moment (départ, entre, rejeu), part du temps passé à
+                refroidir, rejeux thermiques et leur issue, plafond, arrêt 88 °C, profil, RTF minimal
     page        nom du fichier HTML (relatif à <sortie>)
 
 Sous-commande : due (voir --help).
@@ -122,8 +126,10 @@ PURGE_JOURS = 30       # brut d'une fumée VERTE (ou d'un rouge marqué TRAITE) 
 MARQUEUR_TRAITE = "TRAITE"
 # Champs d'une ligne d'historique, dans cet ordre (gravé) : de quoi décider « due ? » (sha_complet,
 # verdict, essai, fin), retrouver la page, et suivre les tendances (score de chaque épreuve, RTF).
+# 06/12 : + « thermique » (résumé du bilan thermique), écrit seulement si la fumée en a un : les
+# lignes d'avant restent telles quelles et les lecteurs (dictionnaires) ignorent ce champ.
 CHAMPS_HISTORIQUE = ("id", "debut", "fin", "sha", "sha_complet", "branche", "mode", "essai",
-                     "verdict", "bloquant", "rtf", "duree_s", "page", "epreuves")
+                     "verdict", "bloquant", "rtf", "duree_s", "page", "epreuves", "thermique")
 
 
 # --------------------------------------------------------------------------
@@ -146,12 +152,17 @@ def score(e: dict) -> str:
 def ligne_historique(res: dict) -> str:
     """La ligne d'historique d'une fumée (JSON compact, champs dans l'ordre de CHAMPS_HISTORIQUE,
     épreuves dans l'ordre canonique, toujours complètes)."""
-    ligne = {cle: res.get(cle) for cle in CHAMPS_HISTORIQUE if cle != "epreuves"}
+    ligne = {cle: res.get(cle) for cle in CHAMPS_HISTORIQUE if cle not in ("epreuves", "thermique")}
     ligne["essai"] = bool(res.get("essai"))
     epreuves = res.get("epreuves", [])
     # Une ligne déjà résumée (relue dans l'historique) garde ses scores tels quels.
     ligne["epreuves"] = dict(epreuves) if isinstance(epreuves, dict) else \
         {e["id"]: score(e) for e in completer_epreuves(epreuves)}
+    th = res.get("thermique")
+    if th:   # tendance d'une nuit à l'autre ; déjà résumé (relu dans l'historique) : tel quel
+        ligne["thermique"] = th if "rejeux" in th else {
+            "verdict": th["verdict"], "depart_c": th["depart_c"], "max_c": th["max_c"], "pause_s": th["pause_s"],
+            "part_pauses": th["part_pauses"], "rejeux": len(th["rejeux_thermiques"]), "arret_88": th["arret_88"]}
     return json.dumps(ligne, ensure_ascii=False) + "\n"
 
 
@@ -339,6 +350,32 @@ def _duree(secondes) -> str:
     return "{} min {:02d} s".format(minutes, sec) if minutes else "{} s".format(sec)
 
 
+def _degres(c) -> str:
+    return "?" if c is None else "{:.0f} °C".format(c)
+
+
+def _bilan_thermique(th) -> str:
+    """La section « Bilan thermique » (06/12) ; rien pour une fumée d'avant. Hors verdict."""
+    if not th:
+        return ""
+    p = th["pauses"]
+    rejeux = ", ".join("{} ({} rejeu(x), {})".format(r["id"], r["rejeux"], r["issue"]) for r in th["rejeux_thermiques"])
+    lignes = [
+        "départ {} · maximum {} · profil d'énergie {} ({} bascule(s)) · RTF minimal lu {}".format(
+            _degres(th["depart_c"]), _degres(th["max_c"]), th["profil"], th["bascules_profil"],
+            "non mesuré" if th["rtf_min_lu"] is None else "{:.3f}".format(th["rtf_min_lu"])),
+        "pauses : départ {} ({}), entre épreuves {} ({}), avant rejeu {} ({}) · temps perdu à refroidir {} ({:.0%} de la "
+        "durée)".format(p["depart"]["nombre"], _duree(p["depart"]["duree_s"]) or "0 s", p["entre"]["nombre"],
+                        _duree(p["entre"]["duree_s"]) or "0 s", p["rejeu"]["nombre"], _duree(p["rejeu"]["duree_s"]) or "0 s",
+                        _duree(th["pause_s"]) or "0 s", th["part_pauses"]),
+        "rejeux thermiques : " + (rejeux or "aucun") + (" · plafond d'attente atteint" if th["plafond"] else "")
+        + (" · arrêt à 88 °C" if th["arret_88"] else "")]
+    if th.get("recommandation"):
+        lignes.append("à adapter : " + th["recommandation"])
+    return "<h2>Bilan thermique : {}</h2>\n<p class=\"meta\">Hors verdict. {}</p>\n".format(
+        _e(th["verdict"]), "<br>".join(_e(l) for l in lignes))
+
+
 def _debut_lisible(res: dict) -> str:
     return datetime.fromisoformat(res["debut"]).strftime("%d/%m/%Y à %H:%M")
 
@@ -389,6 +426,7 @@ def rendre_page(res: dict) -> str:
                 compteur=_e(compteur), duree=_e(_duree(e.get("duree_s"))), journal=journal,
                 detail=('<tr><td colspan="5" class="meta">{}</td></tr>'.format(_e(e["detail"]))
                         if e.get("detail") else "")))
+    thermique = _bilan_thermique(res.get("thermique"))
     notes = ""
     if res.get("notes"):
         notes = "<h2>Notes</h2><ul>{}</ul>".format("".join("<li>{}</li>".format(_e(n)) for n in res["notes"]))
@@ -412,7 +450,7 @@ image sim reconstruite : {image}</p>
 <tr><th>Épreuve</th><th>Résultat</th><th>Vérifications</th><th>Durée</th><th>Journal</th></tr>
 {lignes}
 </table>
-{notes}
+{thermique}{notes}
 <h2>Journaux</h2>
 <p>Bruts, sur le PC de la fumée seulement (ni dans git ni sur Nextcloud) : <code>{brut}/{id}/</code>
 (<code>resultat.json</code>, journaux, captures). Vert : purgé après {purge} jours ; rouge : gardé
@@ -426,7 +464,7 @@ tant que le dossier ne porte pas le marqueur <code>TRAITE</code>. Résumé perma
         essai=essai, verdict=_e(verdict), pastille=_pastille(verdict), phrase=_e(phrase),
         rtf=_e(rtf), rtf_min=_e(res.get("rtf_min")), charge=_e(res.get("charge_1min")),
         coeurs=_e(res.get("nb_coeurs")), image="oui" if res.get("image_reconstruite") else "non",
-        lignes="\n".join(lignes), notes=notes, id=_e(res["id"]),
+        lignes="\n".join(lignes), thermique=thermique, notes=notes, id=_e(res["id"]),
         brut=_e(res.get("brut") or "~/tmp/didier/fumee-brut"), purge=PURGE_JOURS)
     return _squelette("Fumée Didier — {} — {}".format(_debut_lisible(res), verdict), corps)
 

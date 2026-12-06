@@ -49,9 +49,9 @@ Logique pure `sono_core/logique.py` (`Sono`), horloge en argument, tic à 20 Hz 
    publier ou de sortir (`theatre_gabarit.noeud`). Conteneur : `stop_signal: SIGINT` dans les deux
    compose — `ros2 launch` en PID 1 ignore SIGTERM (mesuré le 28/11 : `docker stop` = SIGKILL à
    10 s, sans repos ; avec SIGINT : repos et sortie 0 en 0,5 s). Un second signal pendant le repos est
-   ignoré (gabarit, 29/11). Horloge de la logique : MURALE (`horloge_ms=murale_ms`), seule exception au
-   gabarit monotone — `debut_ms` est une heure, comparée par la page scène à celle du navigateur ; un
-   recul de l'heure du PC allonge donc une tenue de relais (connu, non traité).
+   ignoré (gabarit, 29/11). Horloge de la logique : MONOTONE (celle du gabarit) — tenues et durées ne
+   bougent pas si l'heure du PC recule (T5). L'heure murale n'entre que pour le `debut_ms` publié, comparé par la
+   page scène à celle du navigateur : `maintenant murale − âge de la lecture`.
 5. Payload qui n'est pas une chaîne → refus `ordre_illisible`.
 
 `refus` = le dernier ordre refusé (`detail` = l'ordre, 512 caractères au plus), remis à `null`

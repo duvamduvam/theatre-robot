@@ -1,8 +1,8 @@
 # dadou_utils_ros — la lib partagée du parc Didier
 
-Communication (série, WebSocket, LoRa), fichiers JSON, écrans LCD, journalisation et
+Fichiers JSON, objet sonore, journalisation et
 utilitaires importés par le robot, la vision et la télécommande (120 fichiers l'importent).
-Python pur, importable sur le PC sans ROS. **Elle disparaît au lot L5** (59 % de code mort) :
+Python pur, importable sur le PC sans ROS. **Elle disparaît au lot L5** (L5-5d en a retiré lcd/, com/ et quatre modules sans importeur, L5-5e le shim `utils_static` ; le reste est importé) :
 d'ici là elle garde son nom et reste stable — ne pas y ajouter de code neuf, utiliser
 `theatre_contrats` pour le contrat.
 
@@ -14,10 +14,12 @@ Ces liens sont supprimés ; `conf/`, `docs/`, `scripts/` sont restés dans `lega
 ## Contrat
 
 - **Nom** : `dadou_utils_ros` (module et package). Code dans `dadou_utils_ros/dadou_utils_ros/`.
-- **Dépend de** `theatre_contrats` : `utils_static.py` en ré-exporte le contrat (shim). Sans ce
-  package dans le même `src/`, tout import de la lib échoue.
+- **Ne dépend d'aucun paquet** du dépôt depuis L5-5e (05/12) : le shim `utils_static.py`, qui
+  ré-exportait `theatre_contrats`, est supprimé ; le contrat s'importe de `theatre_contrats`,
+  les clés de config que la lib lit elle-même (`JSON_DIRECTORY`, broches de `utils/status.py`)
+  sont dans `dadou_utils_ros/constantes.py`.
 - **Données attendues** : aucune dans le package (les chemins de données — `json/`, `medias/` —
-  sont résolus par `robot_config.py`, côté cœur). Les polices LCD (`fonts/`) sont dans le module.
+  sont résolus par `robot_config.py`, côté cœur).
 - **Variables d'environnement** : aucune.
 - **Dépendances pip** non déclarées au package (`filetype`, `colorlog`, `psutil`,
   `requirements-test.txt`) : fournies par les images (voir les Dockerfiles de `legacy/`).

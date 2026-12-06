@@ -5,7 +5,7 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | Exécutable | Nœud | Rôle |
 |---|---|---|
 | `web_bridge` | `web_bridge_node` | pont HTTP + WebSocket (console `/`, page scène `/scene`) — voir `docs/interfaces.md` §API web |
-| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.js` + `scene.css`, communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
+| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et dix `scene_*.js` (L5-7c : scripts classiques, carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
 | `catalogue` | `catalogue_node` | **lot L1c** : publie le catalogue du robot et sa version |
 | `data_edit` | `data_edit_node` | **lot L1d** : le SEUL écrivain des données du robot (désactivé par défaut) |
 | `validation_sim` | `validation_sim_node` | **lot L1d-2**, SIM SEULEMENT : l'observateur de la porte sim, qui tamponne `json/validations-sim.json` |
@@ -13,9 +13,13 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | — | `apercu_lumieres` | **lot I0** : modèle pur de ce que le ruban LED afficherait (aperçu des bandes de la page scène) |
 | — | `panneau_audio` | **22/11** : verdict pur de l'onglet « Audio » de la page scène (`GET /api/audio`, sim seulement) |
 | — | `panneau_appareils` | **lot L3a** (28/11) : jugement pur de la tuile « Appareils » de la page scène (une ligne par appareil du registre `theatre_contrats.appareils`, dans `state.appareils`) |
-| — | `paire_jeu` | **lot L4c** (30/11) : la grande paire STOP / GO de la page scène, allumée selon `corps/etat` et `rehearsal/state` (dans `state.jeu_paire`) — affichage seul, le STOP ne change pas |
+| — | `paire_jeu` | **lot L4c** (30/11) : la grande paire STOP / GO de la page scène, allumée selon `corps/etat` et `rehearsal/state` (dans `state.jeu_paire`) — affichage seul, le STOP ne change pas ; **T56** (05/12) : l'accusé du gros STOP se lit dans `scene_jeu.js` sur `jeu/intention` (topics du state, champ `verrou`) — cliqué avec un jeu vivant, le bouton clignote jusqu'à une intention neuve verrouillée, puis gris jusqu'à ce que Didier reparte ; « STOP non reçu · retente » au-delà de 5 s ; GO ferme le cycle ; **T59** (06/12) : sous le corps sûr (verrou ou zone), rien d'allumé, « retenu (corps sûr) » — plus « en route » |
 | — | `tickets` | « Noter un problème » : contenu, nom, écriture atomique dans `log/tickets/`, pare-rafale de 2 s commun à la page (message WebSocket `ticket`) et, depuis **L4c**, à la télécommande (topic `ticket`, origine `telecommande`) |
 | — | `video` | **L4c** (D20) : retour vidéo sorti du pont — dernière frame JPEG par flux, `/video`, `/perception`, `/exterior` en MJPEG |
+| — | `diffusion_ws` | **L5-7a** (D11) : sorti du pont — envoi à un client, à tous, et file du flux (thread spin → asyncio, consommateur unique) |
+| — | `commandes_ws` | **L5-7a** (D11) : sorti du pont — handlers des messages clients (session, STOP, `cmd`, `drive`, ticket, données) ; la table type → handler et le réarmement du corps sûr restent dans le nœud |
+| — | `relais_audio` | **L5-7a** (D11) : sorti du pont — onglet « Audio » (sim seulement) : relais de la veille du banc PC, `GET /api/audio`, réouverture du micro de la tête |
+| — | `api_lecture` | **L5-7a** (D11) : sorti du pont — `GET /api/catalog`, `/api/data`, `/api/bugs-joues` (lecture seule) |
 
 ## `catalogue_node` (L1c)
 
@@ -37,7 +41,7 @@ depuis L2b), sous le namespace `/<ROBOT_NAME>/`.
 Le pont web lit `deploy_sha` (`TOPICS_LECTURE`) pour le badge version ; il ne lit
 PAS `catalogue` (la page garde `/api/catalog`).
 
-Tests (hôte, sans ROS) : `packages/didier_core/test/unit/test_web_catalog.py`,
+Tests (hôte, sans ROS) : la suite du paquet est chez lui depuis L5-4 (D5) — `cd packages/didier_web && ../../.venv/bin/python -m pytest -q -o addopts=` ; ici `packages/didier_web/test/test_web_catalog.py`,
 `test_catalogue_node.py` ; télécommande : `test_buttons_vs_catalogue.py`.
 Preuve sim : `machines/sim/validate-catalogue.sh`.
 
@@ -61,7 +65,7 @@ Ce qu'il écrit : la cible (séquence, entrée d'`expressions.json` / `robot_lig
 `lights_base.json`, image), la sauvegarde `json/backup/<date>/…`, une ligne du journal
 `json/backup/EDITIONS-EN-ATTENTE.jsonl` (avant l'écriture). Rien d'autre.
 
-Tests (hôte) : `packages/didier_core/test/unit/test_data_edit.py` (octets et sha gravés, un cas
+Tests (hôte) : `packages/didier_web/test/test_data_edit.py` (octets et sha gravés, un cas
 par code), `test_rechargement.py` ; contrat : `packages/theatre_contrats/test/test_donnees.py`.
 Preuve sim : `machines/sim/validate-data-edit.sh` (13 épreuves, aussi jouée par la fumée).
 
@@ -80,7 +84,7 @@ le `LOGGING_FILE_NAME` de `didier_core`, égalité gravée). Écriture atomique 
 `json/backup/.tmp/`), propriétaire de `json/` rendu, orphelines retirées à chaque écriture.
 Ne lit pas `/rosout` (règle gravée : aucun abonnement à un nom absolu).
 
-Tests (hôte) : `packages/didier_core/test/unit/test_validation_sim.py` (un tampon posé / refusé
+Tests (hôte) : `packages/didier_web/test/test_validation_sim.py` (un tampon posé / refusé
 par critère, bornes à leur valeur limite), `test_validations_sim.py` (le registre de `data/` est
 complet). Par lot : `machines/sim/rejouer-modifiees.sh`.
 
@@ -101,8 +105,8 @@ ne fait que relayer, `data_edit_node` juge et écrit.
   `data_edit.TAILLE_MAX_DEMANDE`, égalité gravée) et `_parse_valider_roues`. Le contrat n'est
   jamais recopié ici : il vit dans `theatre_contrats.donnees`.
 - Page : `scene.html` (panneau `#scene-editeur`, `hidden` par défaut) + section « Éditeur des
-  données » de `scene.js` ; styles en fin de `scene.css`. La page ne juge que la syntaxe JSON.
-- Tests (hôte) : `packages/didier_core/test/unit/test_web_protocol.py` (bloc « Édition des
+  données » de `scene_editeur.js` ; styles en fin de `scene.css`. La page ne juge que la syntaxe JSON.
+- Tests (hôte) : `packages/didier_web/test/test_web_protocol.py` (bloc « Édition des
   données ») — ⚠️ les tests qui construisent le pont exigent `aiohttp` et `Pillow`, absents du
   venv racine et de la CI : ils y sont IGNORÉS (`importorskip`). Les jouer avec un venv qui les a.
   Mode d'emploi : `docs/operations.md` § « L'éditeur de la page scène » ; protocole :
@@ -124,7 +128,7 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
   `lumieres` au changement de brique (boucle à 10 Hz).
 - Page : `static/lumieres.js` (pur, noms `lum*`) dessine chaque méthode d'après les paramètres
   de `lights_animations.py` (chase 3/6 au pas de 0,1 s, blink 0,5 s, pulse 1 s, color_cycle
-  magenta/orange/turquoise, rainbow 2 s…) ; `scene.js` peint à ~30 i/s, onglet visible. La
+  magenta/orange/turquoise, rainbow 2 s…) ; `scene_led.js` peint à ~30 i/s, onglet visible. La
   luminosité réelle du ruban (0,05) n'est pas appliquée à l'écran.
 - **Approximation assumée** : reconnaître l'animation, pas le pixel près. Le ruban virtuel
   fidèle (le vrai code Adafruit sur un tampon) reste prévu au lot L2c.
@@ -139,7 +143,7 @@ sélecteur ici (annonce, réfractaires, rétablissement : lot I1).
 Aperçu du visage (`face_sim`, port 8766) : servi normalement le 22/11 (sim `FACE=true`) ; la panne
 « port 8766 muet » du 15/11 n'a pas été reproduite, son correctif reste au lot L2c.
 
-Tests (hôte) : `packages/didier_core/test/unit/test_apercu_lumieres.py` (modèle sur les vraies
+Tests (hôte) : `packages/didier_web/test/test_apercu_lumieres.py` (modèle sur les vraies
 données, valeurs gravées ; dessin de `lumieres.js` joué par `node` quand il est installé, sinon
 ignoré) et `test_web_protocol.py` (ordre des scripts, noms globaux sans collision).
 
@@ -179,7 +183,7 @@ propre à la sono, ni dans le pont ni dans la page.
   `debut_ms`. Avec la main : liste des audios (`/api/catalog`), **Jouer**, **Stop**, impulsion par
   relais, vers le `topic_ordre` de l'organe (jamais un nom de topic écrit dans la page).
 - Captures (état factice, 28/11) : [bureau](../../docs/pictures/l3a/tuile-appareils-bureau.png), [téléphone](../../docs/pictures/l3a/tuile-appareils-telephone.png).
-- Tests : `didier_core/test/unit/test_panneau_appareils.py` (fraîcheur 4,9 / 5,1 s, version,
+- Tests : `packages/didier_web/test/test_panneau_appareils.py` (fraîcheur 4,9 / 5,1 s, version,
   textes gravés) et `test_web_protocol.py` (whitelists, `stop_all`, ids, `texteAudio` joué par node).
 
 ## Page scène : onglet « Audio » (22/11, banc PC en simulation)
@@ -222,5 +226,5 @@ flowchart LR
   OFF, rien n'est rallumé. Port de la veille : paramètre `audio_banc_port` (défaut 8767).
 - Le vumètre montre le niveau BRUT du nœud PipeWire (avant l'atténuation ×0,075 de la tête).
 
-Tests (hôte) : `packages/didier_core/test/unit/test_panneau_audio.py` (verdicts gravés, pont
+Tests (hôte) : `packages/didier_web/test/test_panneau_audio.py` (verdicts gravés, pont
 devant une fausse veille) et `packages/didier_vision/test/unit/test_audio_veille.py` (veille).

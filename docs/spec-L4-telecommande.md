@@ -159,11 +159,11 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
   - **Liaison perdue n'est pas une cause de désarmement** (décision 19 : sept causes, pas huit) : manche armé, la conduite continue si `corps/etat` se périme ; seul l'armement est refusé. **Remplacé par L4d-1a** (décisions 26 à 28 : huit causes, et la liaison ne se lit plus sur `corps/etat`).
   - **Sim** : `telecommande/sim/manche` (position d'essai ; s'en taire = manche muet) et `telecommande/sim/figer` (le prochain rendu bloque) au contrat, refusés hors domaine 43 avec le pilote `sim`.
   - **Arrêt du nœud** : le gabarit (`theatre_gabarit/noeud.py`) prend SIGINT/SIGTERM lui-même ; avec le gestionnaire de rclpy, le contexte était fermé avant le repos et les Twist nuls ne pouvaient pas partir (mesuré le 29/11). Dès le premier signal, les suivants sont ignorés jusqu'à la sortie (un second signal interrompait le repos : un zéro sur cinq).
-  - **Relecture adverse du 29/11** : anti-rebond de 1 s après un STOP ou un désarmement (armer et GO refusés : un second contact sur Lâcher ou sur le pied tombait sur Armer ou GO), bouton Armer hors de la zone de Lâcher ; armer depuis l'écran seulement ; une position illisible du manche ne compte pas (muet) ; horloge MONOTONE pour tous les délais de la logique (le gabarit ; l'enveloppe d'état garde l'heure murale, et la sono, dont le `debut_ms` est lu par la page scène, garde l'horloge murale).
+  - **Relecture adverse du 29/11** : anti-rebond de 1 s après un STOP ou un désarmement (armer et GO refusés : un second contact sur Lâcher ou sur le pied tombait sur Armer ou GO), bouton Armer hors de la zone de Lâcher ; armer depuis l'écran seulement ; une position illisible du manche ne compte pas (muet) ; horloge MONOTONE pour tous les délais de la logique (le gabarit ; l'enveloppe d'état garde l'heure murale, et la sono, dont le `debut_ms` est lu par la page scène, ne lit l'heure murale que pour le publier : T5, L5-6).
   - **Épreuve** (§4) : TC8 à 100 % de vitesse manuelle, armer et pousser (exactement le plafond, Didier avance), TC9 lâcher, TC10 rendu bloqué (repère = la demande de blocage ; dernier Twist poussé ≤ 300 ms après, `cmd_vel` nul ≤ 1 s après lui, désarmé ≤ 1,5 s), TC11 manche muet (≤ 350 ms : au pire 300 ms de tics + une période de gigue ; 274 ms mesurés), TC12 GO après la conduite ; STOP, ordre refusé et GO deviennent TC13-TC15 ; TC16, EN DERNIER, l'arrêt du service télécommande manche armé (cinq nuls reçus).
 - **L4c** (précisé le 30/11 en cours de lot, par l'implémenteur ; la spec reste fermée) :
   - **D20 d'abord** : la vidéo du pont web sort dans `didier_web/video.py` (comportement inchangé), le plafond du cliquet de `web_bridge_node.py` baisse à sa taille ; les ajouts de L4c sont compensés dans le même fichier (abonnements vidéo branchés sur `video.py`, code mort retiré).
-  - **Paire STOP / GO de la page scène** (affichage seul) : jugée par le pont (`didier_web/paire_jeu.py`, la lecture du pied de l'écran de la télécommande sur `corps/etat` et `rehearsal/state`), envoyée dans `state.jeu_paire`, peinte par la page : STOP à anneau blanc = retenu par David (console, voix, route off) jusqu'au GO ; GO vert = séance en cours sans verrou ; aucune = pas de retour du robot ou séance pas lancée. STOP ne pâlit jamais. Le chemin du STOP et le GO ne changent pas ; « séance pas lancée » n'est PAS devenu un état qui lance la séance au GO (question 7 de l'étude UX, pour la page : hors « affichage seul »).
+  - **Paire STOP / GO de la page scène** (affichage seul) : jugée par le pont (`didier_web/paire_jeu.py`, la lecture du pied de l'écran de la télécommande sur `corps/etat` et `rehearsal/state`), envoyée dans `state.jeu_paire`, peinte par la page : STOP à anneau blanc = retenu par David (console, voix, route off) jusqu'au GO ; GO vert = séance en cours sans verrou ; aucune = pas de retour du robot, séance pas lancée ou retenu par le corps sûr (T59, « retenu (corps sûr) »). STOP ne pâlit jamais. Le chemin du STOP et le GO ne changent pas ; « séance pas lancée » n'est PAS devenu un état qui lance la séance au GO (question 7 de l'étude UX, pour la page : hors « affichage seul »).
   - **BUG** (décision 15) : texte « noté depuis la télécommande (écran|gant) : onglet …, fil …, prochaine réplique n » ; refusé liaison perdue, accepté sans jeu ; le pont l'écrit par `tickets.py` (origine `telecommande`, même pare-rafale de 2 s que la page, sous verrou : deux threads) ; un texte illisible, en rafale ou non écrit est dit en ERROR au journal du pont, jamais levé.
   - **Luminosité du visage** (T8, décision 16) : le contrat EXISTANT `robot_lights` `{"brightness": x}` (aucun contrat neuf) ; 20 … 100 % = 0,06 … 0,3 (le haut de la réglette de l'ancienne télécommande) ; un envoi par appui, refusé liaison perdue. Le ruban est unique : visage ET corps.
   - **D23, décision de David du 30/11** : plus de `superviseur/battement` ni de `presence` (tic, GO, ordres). Le corps sûr garde son mécanisme superviseur (`exige: false` partout) ; le sélecteur garde le mode `exigeant` (non configuré) et la page scène sa propre présence. CS12a revient à sa forme d'avant #93 (le banc bat lui-même).
@@ -1330,7 +1330,10 @@ aucun refus (aucune règle, `test_contrat_noeud.py:145`) ; tout passe par `_refu
     répond, et un jeu périmé n'affiche plus « Go » d'un côté et « pas de retour » de l'autre. Un
     test joue la même table de cas (`corps/etat` absent, périmé, frais ; séance ; verrou) des
     deux côtés et compare ce qui est allumé. La table `CAUSES_VERROU` écrite deux fois reste à
-    verser au contrat (D37, L5-2a).
+    verser au contrat (D37, L5-2a). **T59 (branche `l5-t59`)** : après le verrou de David, une
+    cause du corps sûr (`corps_etat.CAUSES_CORPS_SUR` : verrou ou zone) donne « Retenu · corps
+    sûr », fond `attente`, bouton STOP (un GO ne lèverait pas le corps sûr) ; la page n'allume
+    rien et dit « retenu (corps sûr) ». Avant, ces deux causes donnaient « Go · en route ».
 66. **L'ancienne télécommande est supprimée à la fin de c-3** (question 3, option 1) : la ligne
     du §13.8, sans condition. Le §1 est mis à jour.
 
@@ -1458,3 +1461,50 @@ relecture adverse.
     -236 … +189, sur -1 000 … +1 000) ; zone morte 357, centre [-105, -118]. Les faders sans cran ne
     tiennent pas mieux un centre à l'aveugle ; ils restent un **secours** (décision de David) : la
     conduite principale sera un boîtier joystick (ticket T49). `ZONE_MORTE_MAX` passe de 300 à 400.
+76. **L'accusé du STOP se lit à la couleur du bouton** (décisions de David du 05/12, ticket T56) :
+    pas de nouveau chemin, l'accusé se lit sur un retour qui existe déjà. En jeu, David ne lit pas de
+    texte, il voit une couleur. **STOP au repos = rouge**, comme avant. **Touché et pas encore accusé =
+    le STOP clignote** (rouge), tant que l'accusé n'est pas arrivé, sans limite de temps ; le délai ne
+    crée pas de couleur, il sert seulement au texte du bandeau (« STOP non reçu · retente » après 3 s
+    sur la télécommande, 5 s sur la page scène). **Accusé reçu = le STOP passe en gris**, et reste gris
+    jusqu'à ce que Didier reparte (le verrou levé = retour au rouge). Pas d'orange ni de vert (le vert
+    pousserait à toucher GO). Le gros STOP du panneau Jeu de la page scène suit le même code.
+    **Accusé = le verrou de David vu dans `jeu/intention`** (son champ `verrou`, booléen, republié
+    toutes les 0,5 s et publié tout de suite après un stop par `relayer_stop`), dans un message reçu
+    APRÈS le toucher. Pas `corps/etat` (relecture adverse de T56) : il dit l'état du CORPS, pas la
+    réception du STOP — sous la zone du corps sûr il disait « non reçu » à tort, sous le verrou du corps
+    sûr il donnait un faux gris (republication d'un jeu relancé). **Le cycle ne s'ouvre qu'avec un jeu
+    vivant** au toucher (`corps/etat` frais : 3 s télécommande, 5 s page) ; sans jeu (vrai robot sans
+    `didier_jeu`, mode dégradé), le STOP reste rouge, le pied dit déjà « aucun retour du robot ». **Le
+    cycle se ferme** à l'accusé (gris), sur un GO envoyé (télécommande ou page, chacune le sien) ou sur
+    un nouveau STOP avec un jeu vivant (qui le relance). **Un nouveau STOP sans jeu vivant ne change
+    rien** (seconde relecture, N1 corrigé : le « retente » parti lui aussi dans le vide effaçait
+    l'alarme) : le cycle en cours clignote encore et « STOP non reçu · retente » reste (sur la
+    télécommande, c'est le bandeau de ce STOP) ; sans cycle, il n'en ouvre pas. Rien ne change à ce que publient les STOP, ni au bouton GO et à ses règles.
+    **Écrit en L5 (branche `l5-t56`)** : `logique.vue()["stop_bouton"]` (`rouge`, `eteint` = la
+    demi-période sombre du clignotement, 500 ms, ou `gris`), dessiné par `ecran._pied` sur le bouton
+    STOP seulement ; `_a_stop` publie exactement comme avant, puis `_suivre_accuse` lit le jeu et le
+    pied (une erreur y est journalisée, jamais levée vers le STOP) ; l'accusé est lu par
+    `Telecommande.intention`. Le pied garde sa règle (décision 65) : un verrou de David y remplace STOP
+    par GO dès que `corps/etat` le dit — **ce qu'on voit alors, c'est le pied « Stop » rouge plein avec
+    le bouton GO vert, le gris ne se voit pas** (aucun élément STOP ne reste à l'écran). Le gris se voit
+    quand le pied garde STOP : cause du corps sûr (zone ou verrou : « Retenu · corps sûr » depuis T59, branche `l5-t59`), ou
+    tant que `corps/etat` n'a pas encore suivi l'intention. Gris et jeu plus `ok` : rouge, le gris
+    revient avec le jeu. Un bandeau plus récent passe 2,5 s devant « STOP non reçu · retente ». Page
+    scène : `jeu/intention` arrive déjà dans les topics du `state` ; le cycle dans `scene_jeu.js`
+    (écouteurs posés après celui d'`envoyerJeu`, qui reste intact ; classes `jeu-stop-attente`,
+    `jeu-stop-accuse`, rafraîchies toutes les 250 ms). **Limites acceptées** : une intention publiée
+    AVANT le toucher et traitée après compte comme accusé. Fenêtre : sur la télécommande, une intention
+    encore en vol (ou en file) au moment du toucher ; sur la page, la période du `state` (2 s : le
+    `state` qui suit le clic peut porter une intention publiée avant lui). Elle dit `verrou` vrai si
+    David l'avait posé à sa publication — y compris juste avant un GO : un STOP fait juste après un GO
+    (moins d'une fenêtre) peut ainsi recevoir un faux gris si le jeu meurt entre le GO et le STOP
+    (seconde relecture, N2). Et un `jeu_node` relancé qui relit une route coupée par David reprend son verrou
+    et donne le gris à un STOP perdu — Didier est déjà arrêté par David, c'est accepté. Tests :
+    `telecommande_core/test/test_accuse_stop.py`, `didier_web/test/test_accuse_stop.py` (le vrai
+    `scene_jeu.js` joué par node ; sans node, sautés comme les autres tests node de la suite).
+    Mutants, rejoués sur le code final : 32, tous rouges — 27 écrits avec le lot (accusé, ouverture et
+    fermeture du cycle, N1 des deux côtés, bandeau, bornes 3 s / 5 s, clignotement, couleurs) et 5 des
+    relecteurs (rafraîchissement, deux règles CSS, `jeu/intention` dans le `state`, accusé suivi avant
+    le désarmement — N3). Les 17 mutants de la première version (accusé sur `corps/etat`) ne
+    s'appliquent plus : leur code est parti.

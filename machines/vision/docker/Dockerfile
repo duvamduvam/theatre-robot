@@ -35,8 +35,8 @@ COPY --from=conf --exclude=secret . /home/ros2_ws/src/vision/conf/
 COPY --from=didier_vision . /home/ros2_ws/src/didier_vision
 # didier_perception (lot O1, 18/11) : le tableau des objets (objets_node, lancé par vision.launch.py).
 COPY --from=didier_perception . /home/ros2_ws/src/didier_perception
-# Packages communs du mono-dépôt (lot L1a). theatre_contrats est OBLIGATOIRE : le shim
-# dadou_utils_ros/utils_static.py l'importe.
+# Packages communs du mono-dépôt (lot L1a). theatre_contrats est OBLIGATOIRE : les nodes
+# l'importent directement.
 COPY --from=theatre_interfaces . /home/ros2_ws/src/theatre_interfaces
 COPY --from=theatre_contrats . /home/ros2_ws/src/theatre_contrats
 # dadou_utils_ros (L1e-3a) : lib partagée, package de packages/ (plus de symlink).

@@ -1,8 +1,8 @@
 """Tests du parsing pur du payload roues (didier_drive.wheels_payload).
 
 Couvre toutes les formes `wheels` des séquences JSON (voir wheels_payload.py). L5-1 : chez
-didier_drive ; les constantes se comparent au contrat (theatre_contrats), dont
-dadou_utils_ros.utils_static n'est qu'un shim qui les ré-exporte.
+didier_drive ; les constantes se comparent au contrat (theatre_contrats), source unique
+(l'ancien shim utils_static qui les ré-exportait est supprimé).
 """
 
 import ast

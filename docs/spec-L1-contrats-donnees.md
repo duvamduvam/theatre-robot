@@ -51,7 +51,7 @@ packages/theatre_contrats/
 │   │                             # codec = rouge
 │   ├── test_inventaire.py        # la liste des constantes REPRISES (topics, clés, organes) est
 │   │                             # GRAVÉE : en ajouter/retirer une exige de toucher le test
-│   └── (tools/inventaire.py)     # le script AST qui compte les imports — rejouable, c'est lui
+│   └── (tools/inventaire.py)     # [supprimé L5-5e] le script AST qui comptait les imports — rejouable, c'est lui
 │                                 # qui a trouvé l'erreur du premier comptage
 └── README.md            # README-contrat : rôle, ce que chaque module expose, comment tester
 ```
@@ -715,7 +715,7 @@ seulement, deux barrières (décisions 7 bis, 7 ter). Cinq sous-étapes au lieu 
     `validations-sim.json`, efface ce qu'il a créé (dossier `tmp-l1d/`, image, sauvegardes, lignes
     du journal) : `git status --porcelain` identique avant et après. La barrière de jeu (7 ter) ne
     se prouve pas en sim, où elle est levée : elle est gravée en test hôte (décision 16).
-16. **Tests hôte, valeurs GRAVÉES** (`packages/didier_core/test/unit/test_data_edit.py`, sur
+16. **Tests hôte, valeurs GRAVÉES** (`packages/didier_web/test/test_data_edit.py`, sur
     `tmp_path`, horloge injectée) : octets exacts du fichier écrit et son sha256 en littéral, pour
     chacun des cinq kinds ; nom exact de la sauvegarde ; ligne exacte du journal ; un cas par code
     de la décision 2 ; rotation à 31 dossiers ; `.tmp/` vide après succès et après échec ; rien de

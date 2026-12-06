@@ -13,29 +13,19 @@ sur rehearsal/cmd (autostart false par défaut), puis exécute la timeline :
                  restore du scénario) ;
   instruction -> publie le texte sur chat_instruction (canal joué, consommé
                  par chat_node) ; si durée > 0, "" à la fin (consigne levée) ;
-  lubie       -> consigne sur chat_instruction (texte du scénario, sinon champ
-                 `lubie` du POI dans l'itinéraire `route_file`) + route_speed 0
-                 si stop ; à la fin "" + vitesse en vigueur. FERMÉE AU FADER :
-                 une consigne route_speed externe qui s'écarte de plus de
-                 EXTERNAL_SPEED_DELTA de la vitesse d'avant la lubie la termine
-                 sur-le-champ, SANS rendre de vitesse (David vient de la fixer) ;
   chat        -> panne de conversation sur rehearsal/chat_fault, « pass » à la
                  fin (sauf phantom, ponctuel : rien à lever) ;
-et JOURNALISE tout (didier_core.diagnostic.journal, JSONL) : la frise du débrief.
+et JOURNALISE tout (theatre_contrats.journal, JSONL) : la frise du débrief.
 MOUVEMENT À LA VOIX (lot I1, étude §13.11) : les ordres de marche que
-Didier demande (rehearsal/chat_move, "go"/"stop", publiés par chat_node)
+Didier demande (rehearsal/chat_move, "go"/"stop", publiés par chat_node, relayés sur jeu/chat_move)
 sont décidés par director.VoiceMove et journalisés `voice_move` :
-  close_lubie -> « go » pendant une lubie : fermée, closed_by « voix », la
-                 vitesse EN VIGUEUR est rendue (contrairement au fader) ;
-                 avec un arrêt vocal, il tombe aussi et UNE seule vitesse
-                 part : min(retenue, en vigueur) ;
   resume      -> « go » pendant un arrêt vocal : la vitesse retenue revient ;
   relaunch    -> « go », route OFF par RESPAWN : état latché route_state
                  « off » ET cause latchée route_state_cause « boot » (jamais
                  « cmd » = un `off` de David, ni cause inconnue) : salve de
                  « route on », confirmée par l'état latché ;
   hold        -> « stop » : route_speed 0 TOUJOURS republié, arrêt vocal
-                 TOUJOURS posé, même pendant une lubie (la vitesse en
+                 TOUJOURS posé (la vitesse en
                  vigueur — celle d'une panne `speed` active le cas échéant —
                  est retenue, jamais écrasée) ; jamais filtré par
                  l'anti-rebond ;
@@ -43,23 +33,21 @@ sont décidés par director.VoiceMove et journalisés `voice_move` :
                  arret_de_david, origine_inconnue, route_off_par_david,
                  cause_inconnue, etat_inconnu, deja_en_marche).
 ORIGINE (lot S1, 25/11, spec-S1 §1 et §3, règle R1) : chaque demande est lue par
-contracts.lire_chat_move (anciennes formes = « david ») et `voice_move` journalise
+chat_move.lire_chat_move (anciennes formes = « david ») et `voice_move` journalise
 son `origine` ; VoiceMove retient celle de l'arrêt vocal en cours. Un « stop »
 n'est JAMAIS ignoré, séance ou non ; un « go » de Didier ne lève qu'un arrêt de
 Didier. Hors séance, seuls les GESTES d'origine « didier » sont refusés (réponse
 et journal `hors_seance`), et sous un arrêt de David aussi (`arret_de_david`).
-La fin de séance et l'abort GARDENT l'arrêt vocal (M2). Paramètre `jeu` (rehearsal.launch.py, jeu:=true) :
-les lubies du scénario sont sautées à leur échéance (`fault_skip`, reason
-« jeu ») — le sélecteur de jeu a les siennes.
-RÈGLE GÉNÉRALE (défaut trouvé en sim le 22/10 : une lubie finie par sa
-durée rendait la vitesse, Didier repartait contre l'ordre de David) : tant
-qu'un arrêt vocal est posé, le régisseur ne publie JAMAIS de vitesse non
-nulle, sauf par « go » ou levée au fader. Une lubie qui finit ne rend rien
-(« "" » part quand même) ; une lubie stop qui démarre publie son 0 sans
-lever l'arrêt ; une panne `speed` ne publie rien (journalisée
-`"suppressed_by": "voice_hold"`, active logiquement). Le fader de David
-lève l'arrêt vocal sans rien publier (et ferme une lubie stop active) ;
-abort / fin de séance aussi (et annulent une salve de relance).
+La fin de séance et l'abort GARDENT l'arrêt vocal (M2). Plus de lubie écrite au scénario
+(L5-3b, T55, décidé le 05/12) : le sélecteur de jeu est le seul à produire des écarts, le
+régisseur ne joue que des pannes (le paramètre `jeu`, qui les sautait, est supprimé).
+RÈGLE GÉNÉRALE (défaut trouvé en sim le 22/10 : une lubie du scénario finie
+par sa durée rendait la vitesse, Didier repartait contre l'ordre de David) :
+tant qu'un arrêt vocal est posé, le régisseur ne publie JAMAIS de vitesse non
+nulle, sauf par « go » ou levée au fader. Une panne `speed` ne publie rien
+(journalisée `"suppressed_by": "voice_hold"`, active logiquement). Le fader
+de David lève l'arrêt vocal sans rien publier ; abort / fin de séance annulent
+une salve de relance.
 « ALLER VOIR » (lot M1, spec-aller-voir.md) : au démarrage, le vocabulaire
 d'objets de l'itinéraire part LATCHÉ sur rehearsal/objects (la CARTE : lue par
 didier_perception, qui en fait le tableau des objets scene/objets). Un
@@ -69,8 +57,7 @@ plus aucune résolution de nom ici), position du tableau — et journalisé `all
 (effect accepted | unknown | no_position | route_off_by_david | no_pose | too_far — la
 pose vient de /ground_truth/odom,
 SIM-ONLY). Accepté (en séance ou hors séance) : l'arrêt vocal est levé à la
-vitesse du « go », une lubie active est fermée (closed_by « voix »), puis
-l'ordre part sur route_goto — route_driver seul produit le Twist. « stop »
+vitesse du « go », puis l'ordre part sur route_goto — route_driver seul produit le Twist. « stop »
 vocal et abort publient « cancel » sur route_goto (zéro franc immédiat côté
 route_driver). Issue journalisée d'après l'état latché : goto_arrived,
 goto_cancelled, goto_abort. Reprise : « go » ou geste du fader quand Didier
@@ -80,23 +67,23 @@ GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) : {"cmd": "tourner", "angle_deg"}
 (compat "sens") et {"cmd": "avancer", "metres"} sur le même topic, arbitrés par
 director.decide_turn / decide_forward, journalisés `tourner` / `avancer`
 (effect accepted | invalid (+reason) | route_off_by_david | no_pose). Acceptés
-EXACTEMENT comme « aller voir » (hors séance compris, arrêt vocal levé, lubie
-fermée, salve annulée, GotoPolicy) ; « stop » / abort les annulent par le même
+EXACTEMENT comme « aller voir » (hors séance compris, arrêt vocal levé,
+salve annulée, GotoPolicy) ; « stop » / abort les annulent par le même
 « cancel ».
 « FAIRE LE TOUR » (lot M3, spec §8) : {"cmd": "tour_de", "objet", "sens"} arbitré
 par director.decide_tour sur les tours du fichier FRÈRE de l'itinéraire
 (<itinéraire>_tours.yaml, généré ; absent = aucun tour, tout tour_de refusé
 « no_tour »), journalisé `tour_de` (effect accepted | unknown | no_tour |
 invalid | route_off_by_david | no_pose | too_far), accepté EXACTEMENT comme
-« aller voir » (la lubie de l'objet tourné est sautée pendant le tour).
+« aller voir ».
 RÉPONSE AU GESTE (15/11) : chaque aller_voir / tourner / avancer / tour_de
 arbitré publie sur rehearsal/chat_move_reply {demande, effect, reason,
-source "director"} (contracts.CHAT_MOVE_REPLY_TOPIC) — sans elle, un refus
+source "director"} (topics.REHEARSAL_CHAT_MOVE_REPLY) — sans elle, un refus
 restait muet pour le chat et Didier affirmait le geste. Le vocabulaire
 d'objets porte `tour` (True si l'objet a un tour).
-Les éléments `t: poi` partent sur l'« enter » du POI (rehearsal/poi_event) ;
-un « enter » hors séance (avant START, après la fin) est journalisé
-`poi_enter_ignored` et PAS mémorisé : START doit précéder `route on`.
+Les « enter » / « exit » des POI (rehearsal/poi_event) sont journalisés `poi_enter` /
+`poi_exit` ; hors séance (avant START, après la fin), `poi_enter_ignored`. Ils ne
+déclenchent plus rien (déclencheurs `t: poi` supprimés en L5-3b).
 « start » après la fin REJOUE la séance (même timeline, `scenario_reset`).
 Bat à 5 Hz sur rehearsal/heartbeat : s'il meurt, les relais retombent seuls
 en passant (chien de garde côté relais, pas ici).
@@ -104,7 +91,7 @@ en passant (chien de garde côté relais, pas ici).
 RELANCE SOUS ARRÊT (relecture adverse du 28/11 : STOP de David, reboot, route_driver
 renaissait à la vitesse de son launch et la relance le rallumait — Didier roulait sous le
 verrou de David, sans GO) : la VITESSE TENUE (director.vitesse_tenue) vaut 0 sous un arrêt
-vocal, quelle que soit son origine, ou une lubie stop active ; sinon, sous une panne
+vocal, quelle que soit son origine ; sinon, sous une panne
 `speed`, le MIN de sa valeur et de la vitesse en vigueur ; sinon la vitesse en vigueur.
 Tant qu'elle est nulle, aucun « route on » ne part : la relance après kill reste armée sans
 expirer (journal `route_reenable_held`, une fois) et part à la levée de l'arrêt (le GO de
@@ -139,32 +126,31 @@ import rclpy
 import yaml
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 from theatre_interfaces.msg import StringTime
 # Codec StringTime commun (lot L1a). `loads` là où le node a SON propre
 # traitement de l'échec (strip du brut, warning + return, KeyError dans le
 # même try) : chaque except est gardé tel quel, le comportement ne bouge pas.
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import stringtime, topics
+from theatre_contrats import qos, stringtime, topics
+from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
+                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD,
+                                        CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
+from theatre_contrats.journal import JournalWriter, make_event
 
-from didier_core.diagnostic.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
-from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, lire_chat_move,
-                                       CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE,
-                                       CHAT_MOVE_REPLY_TOPIC, CHAT_MOVE_TOPIC, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD,
-                                       DIRECTOR_CMD_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
-                                       OBJECTS_TOPIC, ODOM_TOPIC, POI_EVENT_TOPIC, REHEARSAL_STATE_TOPIC,
+from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
+                                       OBJECTS_TOPIC, ODOM_TOPIC,
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
-from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, ReenablePolicy, VoiceMove,
-                                      cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
-                                      decide_turn_to, fader_moved,
-                                      garde_corps_sur_m, goto_order,
-                                      messages, move_reply, objects_payload, poi_name_of,
+from didier_rehearsal.decisions_gestes import (cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
+                                              decide_turn_to, garde_corps_sur_m, goto_order, move_reply,
+                                              objects_payload)
+from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
+from didier_rehearsal.relance_route import ReenablePolicy
 from didier_rehearsal.route import RouteConfig, RouteError, load_route, load_tours, tours_path
 from didier_rehearsal.scenario import ScenarioError, load_scenario
 
@@ -183,9 +169,8 @@ class DirectorNode(Node):
         check_domain(os.environ)   # refus hors domaine 43, AVANT tout effet
         super().__init__("director")
         self.declare_parameter("scenario_file", "")
-        # MÊME itinéraire que route_driver : les noms de POI des déclencheurs
-        # et le texte des lubies sans `text` y sont lus. Vide = aucun POI connu
-        # (un scénario qui en référence est alors refusé au démarrage).
+        # MÊME itinéraire que route_driver : ses POI font le vocabulaire d'« aller voir » et les
+        # tours. Vide = aucun POI connu.
         self.declare_parameter("route_file", "")
         self.declare_parameter("seed", -1)           # -1 = graine du fichier
         # MÊME vitesse initiale que route_driver (même substitution du launch) :
@@ -203,9 +188,6 @@ class DirectorNode(Node):
         # « Aller voir » gare Didier hors de sa bande d'arrêt (director.garde_corps_sur_m).
         # Absente ou refusée = refus AU DÉMARRAGE : jamais de standoff deviné.
         self.declare_parameter("corps_sur_config", "")
-        # Lot S1 (25/11) : true = le sélecteur de jeu tourne (rehearsal.launch.py jeu:=true) ;
-        # les lubies du scénario ne partent pas (un seul mécanisme de lubies, le sien).
-        self.declare_parameter("jeu", False)
 
         path = str(self.get_parameter("scenario_file").value)
         if not path:
@@ -219,7 +201,6 @@ class DirectorNode(Node):
         except (ReglagesError, ValueError) as e:
             raise RuntimeError(f"corps sûr illisible ({corps_sur_config}) : {e}") from e
         route_file = str(self.get_parameter("route_file").value)
-        self._poi_lubie = {}   # nom de POI -> champ lubie de l'itinéraire
         self._pois = ()        # POI de l'itinéraire : vocabulaire d'« aller voir » (lot M1)
         self._tours = {}       # nom de POI -> Tour (lot M3) ; vide = aucun « faire le tour »
         if route_file:
@@ -228,7 +209,6 @@ class DirectorNode(Node):
                     route = load_route(yaml.safe_load(f))
                 except RouteError as e:
                     raise RuntimeError(f"itinéraire invalide ({route_file}) : {e}") from e
-            self._poi_lubie = {p.name: p.lubie for p in route.pois}
             self._pois = route.pois
             # Fichier FRÈRE généré (tools/compute_tours.py). Absent = aucun
             # tour, pas une erreur (itinéraire rue) ; présent mais faux ou
@@ -244,13 +224,10 @@ class DirectorNode(Node):
             data = yaml.safe_load(f)
         seed = int(self.get_parameter("seed").value)
         try:
-            # Refus AU DÉMARRAGE d'un POI inconnu ou d'une lubie sans texte —
-            # pour tous les éléments, tirés ou non (sinon refus selon la graine).
-            self.scenario = load_scenario(data, seed=None if seed < 0 else seed, pois=self._poi_lubie)
+            self.scenario = load_scenario(data, seed=None if seed < 0 else seed)
         except ScenarioError as e:
             raise RuntimeError(f"scénario invalide ({path}, itinéraire {route_file or 'aucun'}) : {e}") from e
-        self._jeu = bool(self.get_parameter("jeu").value)
-        self.director = Director(self.scenario, jeu=self._jeu)
+        self.director = Director(self.scenario)
         self.reenable = ReenablePolicy(
             min_delay_s=float(self.get_parameter("reenable_min_delay_s").value),
             max_delay_s=float(self.get_parameter("reenable_max_delay_s").value))
@@ -260,13 +237,10 @@ class DirectorNode(Node):
         #    propres publications, leur écho ne doit pas passer pour le fader.
         #    Bornée : un écho perdu ne laisse pas une file grossir sans fin ;
         #  - _external_speed : dernière consigne EXTERNE (fader, page), None
-        #    tant qu'aucune n'a été vue ;
-        #  - _speed_before_lubie : vitesse en vigueur au start d'une lubie
-        #    stop=true (référence de la fermeture au fader), None hors lubie.
+        #    tant qu'aucune n'a été vue.
         self._initial_speed = speed_factor(self.get_parameter("speed").value)
         self._own_speed = deque(maxlen=16)
         self._external_speed = None
-        self._speed_before_lubie = None
         # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
         # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
@@ -307,38 +281,38 @@ class DirectorNode(Node):
         # Réponse à CHAQUE geste arbitré (accepté ou refusé, 15/11) : le chat
         # dit le refus en personnage au lieu d'affirmer un geste qui n'a pas eu
         # lieu ; le sélecteur de jeu clôt son engagement. VOLATILE.
-        self.pub_reply = self.create_publisher(StringTime, CHAT_MOVE_REPLY_TOPIC, 10)
+        self.pub_reply = self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)
         # Vocabulaire d'objets pour chat_node : LATCHÉ (chat_node relancé après
         # nous le reçoit quand même).
         self.pub_objects = self.create_publisher(
-            StringTime, OBJECTS_TOPIC, QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            StringTime, OBJECTS_TOPIC, qos.latched())
         # État de séance pour la page scène : LATCHÉ (TRANSIENT_LOCAL, depth 1) pour
         # qu'une page ouverte APRÈS le START voie quand même l'état courant.
         self.pub_state = self.create_publisher(
-            StringTime, REHEARSAL_STATE_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            StringTime, topics.REHEARSAL_STATE,
+            qos.latched())
         # Journal en direct pour la page scène (« Coulisses ») : VOLATILE, jamais latché.
         self.pub_journal = self.create_publisher(StringTime, JOURNAL_TOPIC, 10)
         self._last_state = None   # dernier payload publié : pas de republication identique
-        self.create_subscription(StringTime, DIRECTOR_CMD_TOPIC, self._on_cmd, 10)
-        self.create_subscription(StringTime, POI_EVENT_TOPIC, self._on_poi_event, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_CMD, self._on_cmd, 10)
+        self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._on_poi_event, 10)
         # On ÉCOUTE le topic route (y compris nos propres ordres) : c'est ce qui
         # permet de ne jamais relancer la route contre un `off` de David.
         self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
         # On ÉCOUTE route_speed : la vitesse en vigueur (rendue à la fin d'un
-        # speed / d'une lubie) et le geste de David qui ferme une lubie.
+        # speed) et le geste de David au fader qui lève un arrêt vocal.
         self.create_subscription(StringTime, ROUTE_SPEED_TOPIC, self._on_route_speed, 10)
         # État LATCHÉ publié par route_driver : la source de vérité pour armer
         # une relance (QoS TRANSIENT_LOCAL des DEUX côtés, sinon pas de latch).
         self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state,
-                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                                 qos.latched())
         # CAUSE latchée de cet état ("boot" | "cmd", revue I1) : seule source
         # qui dise si une route OFF l'est par reboot ou par David — même QoS.
         self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._on_route_cause,
-                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
-        # Ordres de marche demandés par Didier (chat_node). VOLATILE : un
-        # ordre ancien rejoué au démarrage ferait repartir Didier.
-        self.create_subscription(StringTime, CHAT_MOVE_TOPIC, self._on_chat_move, 10)
+                                 qos.latched())
+        # Ordres de marche de Didier, lus À LA SORTIE du sélecteur (L5-3 : jamais la bouche en
+        # direct, sans remap). VOLATILE : un ordre ancien rejoué au démarrage ferait repartir Didier.
+        self.create_subscription(StringTime, topics.JEU_CHAT_MOVE, self._on_chat_move, 10)
         # Pose vérité terrain (SIM-ONLY) : seulement pour la borne de distance d'« aller voir ».
         self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
         # Tableau des objets (lot O1, 18/11) : un geste vers un objet le désigne par son `id`,
@@ -346,24 +320,20 @@ class DirectorNode(Node):
         # des deux côtés (didier_perception/objets_node le publie latché).
         self.create_subscription(
             StringTime, topics.SCENE_OBJETS, self._on_scene_objets,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         # Issue détaillée d'une manœuvre (raison d'abandon) : journal seulement.
         self.create_subscription(StringTime, ROUTE_GOTO_RESULT_TOPIC, self._on_goto_result, 10)
         self.create_timer(0.2, lambda: self.pub_heartbeat.publish(StringTime(msg="1", time=0, anim=False)))
         self.create_timer(1.0 / float(self.get_parameter("tick_hz").value), self._tick)
 
-        # Les déclencheurs POI ont été tirés au CHARGEMENT (load_scenario) : le
-        # journal dit ce qui a été tiré (timeline) et ce qui ne l'a pas été.
+        # La timeline tirée au CHARGEMENT (load_scenario) : le journal la dit.
         self.log("scenario_loaded", {"name": self.scenario.name, "seed": self.scenario.seed,
-                                     "duration_s": self.scenario.duration_s, "jeu": self._jeu,
+                                     "duration_s": self.scenario.duration_s,
                                      "timeline": [{"id": f.id, "type": f.type, "t_s": f.t_s,
-                                                   "trigger_poi": f.trigger_poi, "p": f.draw_p,
                                                    "duration_s": f.duration_s, "params": f.params}
-                                                  for f in self.scenario.faults],
-                                     "undrawn": list(self.scenario.undrawn)})
+                                                  for f in self.scenario.faults]})
         self.get_logger().info(f"régisseur prêt : « {self.scenario.name} », graine {self.scenario.seed}, "
-                               f"{len(self.scenario.faults)} pannes ({len(self.scenario.undrawn)} écartées "
-                               f"au tirage), journal {self.journal_path}")
+                               f"{len(self.scenario.faults)} pannes, journal {self.journal_path}")
         self._publish_state()   # état initial (« attente ») latché dès le démarrage
         self.pub_objects.publish(StringTime(msg=objects_payload(self._pois, self._tours), time=0, anim=False))
         if bool(self.get_parameter("autostart").value):
@@ -404,7 +374,7 @@ class DirectorNode(Node):
             # Séance finie (durée, stop, abort) : « start » la REJOUE — même
             # timeline (graine et tirages du chargement), ordonnanceur neuf.
             # Avant : ignoré avec un simple warning, le START semblait perdu.
-            self.director = Director(self.scenario, jeu=self._jeu)
+            self.director = Director(self.scenario)
             self.log("scenario_reset", {"reason": "restart"})
         self.director.start(time.monotonic())
         self.log("scenario_start", {"name": self.scenario.name, "seed": self.scenario.seed})
@@ -478,12 +448,11 @@ class DirectorNode(Node):
             self._retablir_vitesse("boot")
 
     def _vitesse_tenue(self) -> float | None:
-        """director.vitesse_tenue sur l'état du node (arrêt vocal, lubie stop, panne `speed`,
-        vitesse en vigueur)."""
+        """director.vitesse_tenue sur l'état du node (arrêt vocal, panne `speed`, vitesse en
+        vigueur)."""
         fault = self.director.active_fault("speed")
         return vitesse_tenue(arret_vocal=self.voice.hold_before is not None,
-                             lubie_stop=self._speed_before_lubie is not None,
-                             panne_speed=fault.params["value"] if fault is not None and fault.type == "speed" else None,
+                             panne_speed=fault.params["value"] if fault is not None else None,
                              en_vigueur=speed_in_effect(self._external_speed, self._initial_speed, None))
 
     def _arret_tenu(self) -> bool:
@@ -542,14 +511,14 @@ class DirectorNode(Node):
         self._pose = (p.x, p.y, time.monotonic(), cap_odometrie(q.x, q.y, q.z, q.w))
 
     def _on_route_speed(self, msg: StringTime):
-        """route_speed vu sur le topic. NOS publications (speed, lubie) sont
+        """route_speed vu sur le topic. NOS publications (speed, arrêt vocal) sont
         reconnues à leur texte exact et ignorées — limite : une source externe
         qui publierait le MÊME texte pendant que notre écho est en vol serait
         prise pour lui. Les consignes EXTERNES (fader du boîtier, page scène)
-        donnent la vitesse en vigueur et peuvent FERMER une lubie : le boîtier
-        peut ré-émettre en continu sa position (jitter d'ADC compris), la page
-        n'envoie qu'au changement — seul un écart > EXTERNAL_SPEED_DELTA de la
-        vitesse d'avant la lubie est un geste de David."""
+        donnent la vitesse en vigueur et peuvent LEVER un arrêt vocal : le
+        boîtier peut ré-émettre en continu sa position (jitter d'ADC compris),
+        la page n'envoie qu'au changement — seul un écart > EXTERNAL_SPEED_DELTA
+        de la vitesse retenue est un geste de David (VoiceMove.fader)."""
         if msg.msg in self._own_speed:
             self._own_speed.remove(msg.msg)
             return
@@ -559,7 +528,7 @@ class DirectorNode(Node):
         self._external_speed = value
         if self.voice.fader(value):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
-            # vocal est levé SANS rien publier (même seuil que la lubie).
+            # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
             self.log("voice_hold_released", {"by": "fader", "value": value})
             self._publish_state()
         if self.goto_policy.fader_rejoins(value, self.reenable.latched_state, self.reenable.off_by_cmd):
@@ -567,17 +536,10 @@ class DirectorNode(Node):
             self.log("goto_rejoin", {"by": "fader", "value": value})
             self.voice.arm_relaunch(time.monotonic())
             self._voice_relaunch_step(time.monotonic())
-        if self._speed_before_lubie is None or not fader_moved(value, self._speed_before_lubie):
-            return
-        try:
-            self._execute(self.director.close_active("speed", time.monotonic(), only_type="lubie"),
-                          closed_by="fader")
-        except Exception as e:   # un callback qui lève tue le node : jamais ici
-            self.get_logger().error(f"fermeture au fader : {e!r}")
 
     def _on_poi_event(self, msg: StringTime):
         """Contrat route_driver : JSON {"poi", "event": enter|exit, "distance"}.
-        Tout est journalisé (la frise du débrief) ; seul « enter » déclenche."""
+        Journalisé seulement (la frise du débrief) : plus aucun déclencheur POI (L5-3b)."""
         try:
             ev = stringtime.loads(msg.msg)
             poi, kind = str(ev["poi"]), ev["event"]
@@ -587,39 +549,25 @@ class DirectorNode(Node):
         payload = {"poi": poi, "distance": ev.get("distance")}
         if kind == "enter":
             if not self.director.started or self.director.ended:
-                # Hors séance, Director.trigger ne déclenche rien — et on ne
-                # MÉMORISE pas l'enter (c'est au script / à la page d'envoyer
-                # START avant `route on`). Mais le journal le DIT : sinon le
-                # débrief ne saurait pas pourquoi la lubie n'est jamais partie.
+                # Hors séance : journalisé à part (frise du débrief).
                 reason = "ended" if self.director.ended else "before_start"
                 self.log("poi_enter_ignored", {"poi": poi, "reason": reason})
                 return
             self.log("poi_enter", payload)
-            if self.goto_policy.is_target(poi, self.reenable.latched_state):
-                # Lot M1 : l'objet qu'on VA VOIR — sa lubie arrêterait la
-                # manœuvre à 1 m du but (standoff < rayon). Les AUTRES
-                # déclencheurs de ce POI et les autres lubies restent possibles.
-                skipped = self.director.skip_poi(poi)
-                if skipped:
-                    self.log("lubie_skipped", {"poi": poi, "ids": skipped, "reason": "goto_target"})
-            try:
-                self._execute(self.director.trigger(poi, time.monotonic()))
-            except Exception as e:   # un callback qui lève tue le node : jamais ici
-                self.get_logger().error(f"trigger {poi} : {e!r}")
         elif kind == "exit":
             self.log("poi_exit", payload)
         else:
             self.get_logger().warning(f"poi_event : événement inconnu {kind!r}")
 
     def _on_chat_move(self, msg: StringTime):
-        """Ordre de marche demandé (lot I1 ; jeu:=true, remappé sur jeu/chat_move :
-        le sélecteur). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
-        contracts.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
+        """Ordre de marche demandé (lot I1 ; lu sur jeu/chat_move depuis L5-3 :
+        toujours le sélecteur). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
+        chat_move.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
         brut tolérés (salve de test à la main). Tout est journalisé `voice_move`,
         ignorés compris. Un geste est d'abord jugé sur son origine (_geste_refuse)."""
         try:
             raw = msg.msg.strip()
-            cmd, origine = lire_chat_move(stringtime.decode_or_raw(raw, CHAT_MOVE_TOPIC))
+            cmd, origine = lire_chat_move(stringtime.decode_or_raw(raw, topics.JEU_CHAT_MOVE))
             gestes = {CHAT_MOVE_GOTO_CMD: self._aller_voir, CHAT_MOVE_TURN_CMD: self._geste,
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
@@ -660,27 +608,27 @@ class DirectorNode(Node):
         self._reply(intent, CHAT_MOVE_REPLY_CORPS_INDISPONIBLE)
         return True
 
-    def _voice_context(self):
-        """-> (lubie active ?, vitesse EN VIGUEUR) telles que la voix et
-        l'acceptation d'un « aller voir » les raisonnent."""
+    def _voice_context(self) -> float:
+        """-> vitesse EN VIGUEUR telle que la voix et l'acceptation d'un « aller voir » la
+        raisonnent."""
         fault = self.director.active_fault("speed")
-        if fault is not None and fault.type == "speed":
+        if fault is not None:
             # Panne `speed` (batterie) active : SA valeur est la vitesse en
             # vigueur — retenue au « stop », plafond au « go » (revue I1 :
             # sinon « go » rendait le fader, au-dessus de la batterie).
-            return False, fault.params["value"]
+            return fault.params["value"]
         # Vitesse inconnue (aucune consigne, paramètre `speed` illisible) :
         # 0 — jamais de vitesse inventée.
-        return fault is not None and fault.type == "lubie", self._speed_in_effect(0.0)
+        return self._speed_in_effect(0.0)
 
     def _voice_move(self, cmd, origine):
         now = time.monotonic()
         relaunching = self.voice.relaunching
         had_hold = self.voice.hold_before is not None
-        lubie_active, in_effect = self._voice_context()
+        in_effect = self._voice_context()
         latched = self.reenable.latched_state
         decision = self.voice.decide(
-            cmd, now, lubie_active=lubie_active,
+            cmd, now,
             # Manœuvre en cours : Didier est déjà en marche (« go » sans effet).
             route_on=self.reenable.route_on or latched == "goto",
             relaunch_refusal=self.reenable.voice_relaunch_refusal(),
@@ -707,16 +655,7 @@ class DirectorNode(Node):
             self.pub_goto.publish(StringTime(msg=json.dumps(ROUTE_GOTO_CANCEL), time=0, anim=False))
         if decision.rejoin:
             self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
-        if decision.effect == "close_lubie":
-            # Comme le fader, mais Didier repart : sans arrêt vocal, la lubie
-            # rend la vitesse en vigueur (_apply) ; avec un arrêt vocal (levé
-            # par decide), elle ne rend RIEN et on publie l'UNIQUE vitesse
-            # décidée — min(retenue, en vigueur).
-            self._execute(self.director.close_active("speed", now, only_type="lubie"), closed_by="voix",
-                          give_back=decision.speed is None)
-            if decision.speed is not None:
-                self._publish(ROUTE_SPEED_TOPIC, json.dumps(decision.speed))
-        elif decision.effect in ("hold", "resume"):
+        if decision.effect in ("hold", "resume"):
             try:
                 self._publish(ROUTE_SPEED_TOPIC, json.dumps(decision.speed))
             except Exception:
@@ -748,7 +687,7 @@ class DirectorNode(Node):
                                              self.reenable.off_by_cmd)
 
     def _reply(self, intent: dict, effect: str, reason=None, name=None):
-        """Réponse au geste (contracts.CHAT_MOVE_REPLY_TOPIC), APRÈS le journal :
+        """Réponse au geste (topics.REHEARSAL_CHAT_MOVE_REPLY), APRÈS le journal :
         une publication en échec ne doit ni taire le journal ni empêcher la
         manœuvre acceptée (le chat borne lui-même une réponse manquante)."""
         try:
@@ -758,7 +697,7 @@ class DirectorNode(Node):
 
     def _aller_voir(self, intent: dict):
         """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1) : arbitré, journalisé
-        `aller_voir`, puis exécuté — arrêt vocal levé / lubie fermée, ordre sur route_goto."""
+        `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
         now = time.monotonic()
         decision = decide_goto(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose(now),
                                off_by_david=self._off_by_david())
@@ -774,8 +713,7 @@ class DirectorNode(Node):
                     name=decision.objet.nom if decision.effect == "accepted" else None)
         if decision.effect != "accepted":
             return
-        self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m), "aller_voir", now,
-                              target=poi_name_of(decision.objet))
+        self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m), "aller_voir", now)
 
     def _geste(self, intent: dict):
         """Gestes chiffrés (lot M2) : « tourner » / « avancer », arbitrés,
@@ -834,7 +772,7 @@ class DirectorNode(Node):
 
     def _tour_de(self, intent: dict):
         """« Faire le tour » (lot M3) : arbitré, journalisé `tour_de`, accepté
-        comme « aller voir » (cible = le POI : sa lubie est sautée)."""
+        comme « aller voir »."""
         now = time.monotonic()
         decision = decide_tour(intent, tableau=self._tableau_frais(now), tours=self._tours,
                                pose=self._fresh_pose(now),
@@ -852,17 +790,14 @@ class DirectorNode(Node):
         self._reply(intent, decision.effect, decision.reason,
                     name=decision.name if decision.effect == "accepted" else None)
         if decision.effect == "accepted":
-            self._accept_maneuver(decision.name, decision.order, CHAT_MOVE_TOUR_CMD, now,
-                                  target=decision.poi)
+            self._accept_maneuver(decision.name, decision.order, CHAT_MOVE_TOUR_CMD, now)
 
-    def _accept_maneuver(self, name: str, order: str, by: str, now: float, target: str | None = None,
-                         pivot_lubie: bool = False):
+    def _accept_maneuver(self, name: str, order: str, by: str, now: float, pivot_lubie: bool = False):
         """Manœuvre ACCEPTÉE (aller voir, tourner, avancer, tour, se tourner vers) : comme un
         « go » pour ce qui retient Didier, puis l'ordre part sur route_goto.
-        `target` : POI visé s'il diffère du nom ; `pivot_lubie` : cf. GotoPolicy.accept."""
+        `pivot_lubie` : cf. GotoPolicy.accept."""
         relaunching = self.voice.relaunching
-        lubie_active, in_effect = self._voice_context()
-        voice = self.voice.accept_goto(lubie_active=lubie_active, speed_in_effect=in_effect)
+        voice = self.voice.accept_goto(speed_in_effect=self._voice_context())
         if relaunching:
             self.log("voice_relaunch_cancelled", {"by": by})
         # Relance après kill (retenue sous un arrêt, ou pas encore partie) : ANNULÉE comme la
@@ -872,15 +807,10 @@ class DirectorNode(Node):
         dropped = self.reenable.abort()
         if dropped:
             self.log("route_reenable_cancelled", {"after_kill": dropped, "by": by})
-        if voice.effect == "close_lubie":
-            # Comme « go » : sans arrêt vocal, la lubie rend la vitesse en vigueur ;
-            # avec, elle ne rend rien et l'UNIQUE vitesse décidée part ci-dessous.
-            self._execute(self.director.close_active("speed", now, only_type="lubie"), closed_by="voix",
-                          give_back=voice.speed is None)
         if voice.speed is not None:
             self.log("voice_hold_released", {"by": by, "speed": voice.speed})
             self._publish(ROUTE_SPEED_TOPIC, json.dumps(voice.speed))
-        self.goto_policy.accept(name, target, pivot_lubie=pivot_lubie)
+        self.goto_policy.accept(name, pivot_lubie=pivot_lubie)
         self.pub_goto.publish(StringTime(msg=order, time=0, anim=False))
 
     def _voice_relaunch_step(self, now: float):
@@ -953,12 +883,9 @@ class DirectorNode(Node):
             self.get_logger().error(f"relance vocale : {e!r}")
 
     # --- exécution des actions ---------------------------------------------
-    def _execute(self, actions, closed_by=None, give_back=True):
-        """`closed_by` : les stops viennent d'une fermeture — journalisés
-        avec. "fader" (David) : la vitesse n'est PAS rendue ; "voix" (Didier
-        repart, lot I1) : la vitesse en vigueur EST rendue (cf. _apply), sauf
-        arrêt vocal (cf. _voice_move). Panne `speed` pendant un arrêt vocal :
-        rien publié, journalisée `"suppressed_by": "voice_hold"`."""
+    def _execute(self, actions):
+        """Panne `speed` pendant un arrêt vocal : rien publié, journalisée
+        `"suppressed_by": "voice_hold"`."""
         for a in actions:
             if a.kind == "end":
                 # Fin de séance (durée, ou abort qui l'a déjà fait) : comme
@@ -980,20 +907,13 @@ class DirectorNode(Node):
                 continue
             f = a.fault
             payload = {"id": f.id, "type": f.type, "params": f.params}
-            if f.type == "lubie":
-                # La consigne RÉSOLUE (params.text vaut null quand elle vient de l'itinéraire).
-                payload["text"] = self._lubie_text(f)
             if a.kind == "skip":
-                if a.reason is not None:
-                    payload["reason"] = a.reason     # « jeu » : lubie du scénario, le sélecteur tourne
                 self.log("fault_skip", payload)
                 continue
-            if a.kind == "stop" and closed_by is not None:
-                payload["closed_by"] = closed_by
             if f.type == "speed" and self.voice.hold_before is not None:
                 payload["suppressed_by"] = "voice_hold"   # cf. _apply, règle générale
             try:
-                self._apply(a.kind, f, closed_by, give_back)
+                self._apply(a.kind, f)
                 self.log(f"fault_{a.kind}", payload)
             except Exception as e:   # ProcessFaultError, RuntimeError, OSError (pgrep absent, PID…)
                 self.log("fault_error", dict(payload, error=repr(e)))
@@ -1001,9 +921,7 @@ class DirectorNode(Node):
                     # Jamais de fault_stop pour une panne jamais appliquée.
                     self.director.cancel(f.id, time.monotonic())
 
-    def _apply(self, kind: str, f, closed_by=None, give_back=True):
-        """`give_back` False : une lubie qui finit ne rend PAS de vitesse
-        (« go » pendant un arrêt vocal : _voice_move publie la seule vitesse)."""
+    def _apply(self, kind: str, f):
         p = f.params
         if f.type == "relay":
             if kind == "start":
@@ -1043,31 +961,10 @@ class DirectorNode(Node):
             if self.voice.hold_before is None:
                 self._publish(ROUTE_SPEED_TOPIC, json.dumps(value))
         elif f.type in MESSAGE_TYPES:
-            # instruction / lubie / chat : messages calculés par la logique pure
+            # instruction / chat : messages calculés par la logique pure
             # (director.messages, gravée par test) — ici on publie, rien d'autre.
-            text = self._lubie_text(f) if f.type == "lubie" else ""
-            restore = in_effect = None
-            if f.type == "lubie":
-                # Vitesse en vigueur : rendue au stop, sauf fermeture AU FADER
-                # (David vient de la fixer : la lui rendre l'écraserait). La
-                # fermeture À LA VOIX (closed_by "voix") la rend : Didier repart.
-                in_effect = self._speed_in_effect(p["restore"])
-                held = self.voice.hold_before
-                if held is not None:
-                    # Lubie stop qui DÉMARRE pendant un arrêt vocal : elle publie
-                    # son 0, l'arrêt reste posé, et sa référence de fermeture
-                    # au fader est la vitesse retenue.
-                    in_effect = held
-                # RÈGLE GÉNÉRALE (défaut vécu en sim le 22/10) : une lubie qui
-                # FINIT pendant un arrêt vocal (durée, fader) ne rend RIEN —
-                # sinon Didier repartait contre l'ordre. "" part quand même.
-                restore = None if closed_by == "fader" or held is not None or not give_back else in_effect
-            for topic, payload in messages(f, kind, text, restore_value=restore):
+            for topic, payload in messages(f, kind):
                 self._publish(topic, payload)
-            if f.type == "lubie" and p["stop"]:
-                # Référence de la fermeture au fader : la vitesse d'AVANT notre
-                # « 0 » ; posée APRÈS publication (un échec = pas de lubie active).
-                self._speed_before_lubie = in_effect if kind == "start" else None
 
     def _publish_state(self) -> None:
         """Publie rehearsal/state SEULEMENT s'il a changé (pas de timer : appelé
@@ -1094,10 +991,6 @@ class DirectorNode(Node):
 
     def _speed_in_effect(self, fallback: float) -> float:
         return speed_in_effect(self._external_speed, self._initial_speed, fallback)
-
-    def _lubie_text(self, f) -> str:
-        """Texte du scénario, sinon champ `lubie` du POI (existence vérifiée au chargement)."""
-        return f.params["text"] if f.params["text"] is not None else self._poi_lubie[f.params["poi"]]
 
 
 def main(args=None):

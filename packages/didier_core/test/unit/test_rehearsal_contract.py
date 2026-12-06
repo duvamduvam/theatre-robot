@@ -9,7 +9,7 @@ Trois garanties :
  3. l'itinéraire livré (config/rue.yaml) est valide, reste sur le trottoir du
     monde rue.sdf, et ses POI sont exactement ceux attendus ;
  4. lot R3 « chantiers » : itinéraire (30 POI dans l'ordre de la marche, étude
-    §13.3) et scénario (20 bugs du §13.5, 30 lubies) gravés, topics et bornes
+    §13.3) et scénario (20 bugs du §13.5 ; ses 30 lubies supprimées en L5-3b) gravés, topics et bornes
     partagés avec chat_node gravés.
 """
 import pathlib
@@ -20,6 +20,7 @@ import yaml
 from didier_core.move.follow_control import ABS_MAX_ANG as FOLLOW_MAX_ANG, ABS_MAX_LIN as FOLLOW_MAX_LIN
 from didier_rehearsal import contracts
 from didier_rehearsal.route import load_route
+from theatre_contrats import chat_move, topics
 
 ROOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
 PACKAGES = ROOT.parents[1] / "packages"          # packages/ du mono-dépôt (L1e-1)
@@ -79,7 +80,7 @@ def test_anti_fuite_aucune_reference_dans_le_code_embarque():
         for path in zone.rglob("*"):
             if not path.is_file() or path.suffix not in (".py", ".xml", ".yaml", ".yml", ".sh", ".txt", ".cfg"):
                 continue
-            if "tests" in path.parts:   # les tests ont le droit d'en parler
+            if "tests" in path.parts or "test" in path.parts:   # les tests ont le droit d'en parler (test/ des paquets depuis L5-1/L5-4)
                 continue
             if "didier_rehearsal" in path.read_text(encoding="utf-8", errors="ignore"):
                 fuites.append(str(path.relative_to(ROOT)))
@@ -135,14 +136,14 @@ def test_scenarios_livres_valides():
     assert {f.type for f in demo.faults} == {"relay", "pause", "kill", "speed", "instruction"}
 
 
-def test_import_robot_limite_au_journal_pur():
-    """Seule dépendance vers didier_core.* autorisée : didier_core.diagnostic.journal (pur,
-    stdlib). Tout autre import de didier_core.* (robot_config, matériel…) ferait
-    dépendre la sim du robot réel — refusé."""
+def test_aucun_import_du_coeur():
+    """Aucune dépendance vers didier_core.* : un import du cœur (robot_config, matériel…) ferait
+    dépendre la sim du robot réel. Le journal JSONL, seul import permis jusqu'à L5-2b, vit dans
+    theatre_contrats.journal."""
     import re
     for path in sorted((PKG / "didier_rehearsal").glob("*.py")):
-        for m in re.finditer(r"^\s*(?:from|import)\s+(didier_core\.[\w.]*|didier_core|robot\.[\w.]*|robot)\b", path.read_text(encoding="utf-8"), re.M):
-            assert m.group(1) == "didier_core.diagnostic.journal", (path.name, m.group(0))
+        m = re.search(r"^\s*(?:from|import)\s+(didier_core\b|robot\b)", path.read_text(encoding="utf-8"), re.M)
+        assert m is None, (path.name, m and m.group(0))
 
 
 def test_garde_fou_domaine():
@@ -153,10 +154,11 @@ def test_garde_fou_domaine():
         with pytest.raises(RuntimeError) as exc:
             check_domain(env)
         assert "42 est le vrai robot" in str(exc.value)
-    # Gravé COMPLET (lot R3 : instruction 0 -> 120, lubie 120, chat 60 — étude §13.4).
+    # Gravé COMPLET (lot R3 : instruction 0 -> 120, chat 60 — étude §13.4 ; `lubie` supprimée
+    # en L5-3b, T55).
     assert contracts.FAULT_MAX_DURATION_S == {"relay": 60.0, "pause": 30.0, "kill": 0.0,
                                               "speed": 120.0, "instruction": 120.0,
-                                              "lubie": 120.0, "chat": 60.0}
+                                              "chat": 60.0}
 
 
 def test_launch_off_par_defaut():
@@ -213,16 +215,17 @@ def test_topics_et_ops_partages_avec_chat_node():
     assert contracts.INSTRUCTION_TOPIC == "chat_instruction"
     assert contracts.CHAT_FAULT_TOPIC == "rehearsal/chat_fault"
     assert contracts.CHAT_FAULT_OPS == ("pass", "delay", "garble", "deaf", "mute", "phantom")
-    assert contracts.POI_EVENT_TOPIC == "rehearsal/poi_event"
+    # L5-2b : poi_event et chat_move au contrat seul (theatre_contrats.topics).
+    assert topics.REHEARSAL_POI_EVENT == "rehearsal/poi_event"
     # Lot I1 : même littéral que CHAT_MOVE_TOPIC de chat_node (dépôt vision).
-    assert contracts.CHAT_MOVE_TOPIC == "rehearsal/chat_move"
+    assert topics.REHEARSAL_CHAT_MOVE == "rehearsal/chat_move"
 
 
 def test_s1_origines_et_marche_gravees_des_deux_cotes():
     """Lot S1 (25/11) : origines et ordres de marche, littéraux GRAVÉS ici et relus dans la
     bouche (didier_vision/ai/conversation.py, qui n'importe pas ce package)."""
-    assert contracts.CHAT_MOVE_ORIGINES == ("david", "didier")
-    assert (contracts.CHAT_MOVE_STOP, contracts.CHAT_MOVE_GO, contracts.CHAT_MOVE_PAUSE) == ("stop", "go", "pause")
+    assert chat_move.CHAT_MOVE_ORIGINES == ("david", "didier")
+    assert (chat_move.CHAT_MOVE_STOP, chat_move.CHAT_MOVE_GO, chat_move.CHAT_MOVE_PAUSE) == ("stop", "go", "pause")
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
            / "conversation.py").read_text(encoding="utf-8")
     for ligne in ('ORIGINE_DAVID = "david"', 'ORIGINE_DIDIER = "didier"', 'PAUSE_CMD = "pause"'):
@@ -232,12 +235,12 @@ def test_s1_origines_et_marche_gravees_des_deux_cotes():
 def test_objet_de_la_pause_grave_des_deux_cotes():
     """28/11 (fumée conversation, scène D) : champ optionnel « objet » de la pause, écrit par la
     bouche (conversation.PAUSE_OBJET), lu par le sélecteur (relais.PAUSE_OBJET)."""
-    assert contracts.CHAT_MOVE_PAUSE_OBJET == "objet"
+    assert chat_move.CHAT_MOVE_PAUSE_OBJET == "objet"
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
            / "conversation.py").read_text(encoding="utf-8")
     assert '\nPAUSE_OBJET = "objet"\n' in src
     # La pause qui nomme un objet reste une pause pour la lecture unique (régisseur, relais).
-    assert contracts.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
+    assert chat_move.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
 
 
 def test_itineraire_chantiers():
@@ -253,32 +256,18 @@ def test_itineraire_chantiers():
     assert titan.radius == 6.0 and (x - titan.x) ** 2 + (y - titan.y) ** 2 < titan.radius ** 2
 
 
-def test_scenario_chantiers_20_bugs_et_30_lubies():
+def test_scenario_chantiers_20_bugs():
+    """L5-3b (T55, décidé le 05/12) : les 30 lubies écrites et leurs déclencheurs POI sont
+    supprimés ; le scénario ne porte plus que les 20 bugs, tous à instant tiré."""
     from didier_rehearsal.scenario import load_scenario
     data = _yaml("config", "scenarios", "chantiers.yaml")
     assert (data["name"], data["seed"], data["duration_s"]) == ("chantiers", 0, 900)
-    raw_bugs = [f for f in data["faults"] if f["type"] != "lubie"]
-    raw_lubies = [f for f in data["faults"] if f["type"] == "lubie"]
+    raw_bugs = data["faults"]
     assert [f["id"] for f in raw_bugs] == list(CHANTIERS_BUGS)
     assert all(f["t"] == "random" for f in raw_bugs)
-    assert len(raw_lubies) == 30
-    # une lubie par POI, dans l'ordre de la marche, id = lubie_<poi>
-    assert [f["poi"] for f in raw_lubies] == list(CHANTIERS_POI)
-    for f in raw_lubies:
-        assert f["id"] == f"lubie_{f['poi']}" and f["t"] == "poi" and "text" not in f
-        if f["poi"] == "titan_grise":
-            assert (f["p"], f["duration_s"], f["stop"]) == (1.0, 90, True)   # le final, toujours
-        else:
-            assert (f["p"], f["duration_s"]) == (0.4, 60)
-    # chargé CONTRE l'itinéraire du même nom : chaque POI existe, chaque lubie a un texte
-    route = load_route(_yaml("config", "chantiers.yaml"))
-    sc = load_scenario(data, pois={p.name: p.lubie for p in route.pois})
-    bugs = {f.id: (f.type, f.duration_s, f.params) for f in sc.faults if f.type != "lubie"}
+    sc = load_scenario(data)
+    bugs = {f.id: (f.type, f.duration_s, f.params) for f in sc.faults}
     assert bugs == CHANTIERS_BUGS
-    tirees = {f.id for f in sc.faults if f.type == "lubie"}
-    assert tirees | set(sc.undrawn) == {f"lubie_{n}" for n in CHANTIERS_POI}
-    assert not tirees & set(sc.undrawn)
-    assert "lubie_titan_grise" in tirees
 
 
 def test_launch_passe_l_itineraire_au_regisseur():
@@ -298,38 +287,122 @@ def test_launch_passe_la_vitesse_initiale_au_regisseur_et_seuil_du_fader():
     assert contracts.EXTERNAL_SPEED_DELTA == 0.05
 
 
-def test_launch_jeu_remappe_le_regisseur_seulement_sur_demande():
-    """Lot A1 (un seul décideur du corps) : jeu:=true remappe rehearsal/chat_move
-    -> jeu/chat_move sur le régisseur, et SEULEMENT dans ce cas (défaut false :
-    la séance Chantiers garde la bouche en direct). Littéraux du launch = les
-    contrats (le launch n'importe pas les packages)."""
+def _appels(src, nom):
     import ast
+    return [c for c in ast.walk(ast.parse(src)) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == nom]
+
+
+def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
+    """Lot L5-3 (un seul chemin de décision, décision du 02/11 « le sélecteur seul décideur du
+    corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, qui écoute jeu/chat_move
+    (le sélecteur) et jamais rehearsal/chat_move (la bouche) — PAR DÉFAUT dans le nœud, sans
+    remap ni paramètre dans le launch (L5-3b : plus de paramètre `jeu` du tout) : un
+    `ros2 run` seul se comporte pareil. Et ce launch ne démarre plus jeu_node : c'est le launch
+    du sélecteur qui l'inclut (cycle de lancement supprimé)."""
+    import ast
+    import inspect
+    from didier_rehearsal.director import Director
     from theatre_contrats.topics import JEU_CHAT_MOVE
+    arbre = ast.parse((PKG / "didier_rehearsal" / "director_node.py").read_text(encoding="utf-8"))
+    appels = [c for c in ast.walk(arbre) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)]
+    # L'ordre de marche arrive par jeu/chat_move ; aucun abonnement à la bouche.
+    [ecoute] = [c.args[1].attr for c in appels if c.func.attr == "create_subscription"
+                and getattr(c.args[2], "attr", "") == "_on_chat_move"]
+    assert ecoute == "JEU_CHAT_MOVE"
+    assert "REHEARSAL_CHAT_MOVE" not in [getattr(c.args[1], "attr", "") for c in appels
+                                         if c.func.attr == "create_subscription"]
+    # L5-3b (T55) : le paramètre `jeu`, qui ne faisait plus que sauter les lubies du scénario,
+    # est supprimé du nœud et de l'ordonnanceur.
+    assert "jeu" not in [ast.literal_eval(c.args[0]) for c in appels if c.func.attr == "declare_parameter"]
+    assert "jeu" not in inspect.signature(Director).parameters
+    assert JEU_CHAT_MOVE == "jeu/chat_move"
     src = (PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    # Défauts LITTÉRAUX seulement : robot_name (L1b) a pour défaut un appel
-    # EnvironmentVariable("ROBOT_NAME"…), pas une constante.
-    defaults = {c.args[0].value: c.keywords[0].value.value for c in ast.walk(tree)
-                if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "DeclareLaunchArgument"
-                and isinstance(c.keywords[0].value, ast.Constant)}
-    assert defaults["jeu"] == "false"
-    calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_director"]
-    assert len(calls) == 2
-    par_condition = {c.args[2].func.id: ast.literal_eval(c.args[3]) for c in calls}
-    assert par_condition == {"UnlessCondition": [],
-                             "IfCondition": [(contracts.CHAT_MOVE_TOPIC, JEU_CHAT_MOVE)]}
+    declares = {c.args[0].value for c in _appels(src, "DeclareLaunchArgument")}
+    assert "jeu" not in declares
+    assert "IfCondition" not in src and "UnlessCondition" not in src and "condition=" not in src
+    noeuds = {k.value.value: {kk.arg: kk.value for kk in c.keywords}
+              for c in _appels(src, "Node") for k in c.keywords if k.arg == "executable"}
+    assert set(noeuds) == {"route_driver", "fault_relay", "director"}
+    assert all(ast.literal_eval(kw["package"]) == "didier_rehearsal" for kw in noeuds.values())
+    director = noeuds["director"]
+    assert "remappings" not in director
+    params = {ast.literal_eval(k) for k in director["parameters"].elts[0].keys}
+    assert "jeu" not in params
 
 
-def test_launch_jeu_demarre_le_selecteur_sous_la_meme_condition():
-    """Revue A1 (bloquant 2) : avec jeu:=true le régisseur n'écoute plus la
-    bouche ; le launch démarre donc LUI-MÊME jeu_node (respawn), sous la même
-    IfCondition que le remap — jamais de remap sans relais du « stop »."""
+def test_launch_du_jeu_inclut_la_repetition_et_demarre_le_selecteur():
+    """Revue A1 (bloquant 2), tenu par L5-3 : le régisseur n'écoute plus la bouche, donc jamais
+    de régisseur sans jeu_node. Le seul launch qui démarre le régisseur est celui du sélecteur :
+    il inclut rehearsal.launch.py ET démarre jeu_node (respawn)."""
     import ast
-    tree = ast.parse((PKG / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8"))
-    noeuds = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "Node"
-              and any(k.arg == "package" and getattr(k.value, "value", None) == "didier_jeu" for k in c.keywords)]
-    assert len(noeuds) == 1
-    kw = {k.arg: k.value for k in noeuds[0].keywords}
-    assert ast.unparse(kw["condition"]) == 'IfCondition(LaunchConfiguration("jeu"))'.replace('"', "'")
-    assert kw["executable"].value == "jeu_node"
-    assert kw["respawn"].value is True and kw["respawn_delay"].value == 2.0
+    src = (PACKAGES / "didier_jeu" / "launch" / "jeu.launch.py").read_text(encoding="utf-8")
+    [inclus] = _appels(src, "IncludeLaunchDescription")
+    [chemin] = [c for c in ast.walk(inclus) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "PathJoinSubstitution"]
+    partage, *reste = chemin.args[0].elts
+    assert (partage.func.id, ast.literal_eval(partage.args[0])) == ("FindPackageShare", "didier_rehearsal")
+    assert [ast.literal_eval(e) for e in reste] == ["launch", "rehearsal.launch.py"]
+    [noeud] = _appels(src, "Node")
+    kw = {k.arg: ast.literal_eval(k.value) for k in noeud.keywords}
+    assert (kw["package"], kw["executable"]) == ("didier_jeu", "jeu_node")
+    assert kw["respawn"] is True and kw["respawn_delay"] == 2.0
+    # Aucune condition nulle part (inclusion, groupe, jeu_node) : les deux partent ensemble, toujours.
+    assert [k.arg for c in ast.walk(ast.parse(src)) if isinstance(c, ast.Call)
+            for k in c.keywords if k.arg == "condition"] == []
+    assert "IfCondition" not in src and "UnlessCondition" not in src
+
+
+# Balayage anti-contournement : tout le dépôt hors legacy/ (archives) et docs/ (récits datés), à la
+# racine seulement ; partout, ni dépôt git, ni venv, ni cache, ni sortie de colcon.
+_RACINE_IGNOREE = {"legacy", "docs", ".git"}
+_DOSSIERS_IGNORES = {".venv", "__pycache__", "node_modules", "build", "install", "log"}
+_SUFFIXES_TEXTE = {".sh", ".py", ".yml", ".yaml", ".toml", ".md", ".html", ".js", ".json", ".txt", ".cfg", ".xml", ""}
+
+
+def _fichiers_du_depot():
+    import os
+    racine = PACKAGES.parent
+    for dossier, sous, noms in os.walk(racine):
+        ignores = _DOSSIERS_IGNORES | (_RACINE_IGNOREE if pathlib.Path(dossier) == racine else set())
+        sous[:] = [d for d in sous if d not in ignores]
+        for nom in noms:
+            f = pathlib.Path(dossier, nom)
+            if f.suffix in _SUFFIXES_TEXTE and f.stat().st_size < 2_000_000:
+                yield f
+
+
+def test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur():
+    """L5-3 : partout hors legacy/ et docs/ (machines, packages, deploy, atelier, .github, README,
+    tests), le régisseur part TOUJOURS par `ros2 launch didier_jeu jeu.launch.py` : ni
+    rehearsal.launch.py seul, ni `ros2 run didier_rehearsal director`, ni un autre launch qui
+    déclare son propre Node du régisseur (il écouterait jeu/chat_move sans personne pour le
+    publier, et le « stop » de la bouche n'arriverait à personne)."""
+    import ast
+    import re
+    seul = re.compile(r"ros2 launch didier_rehearsal\b|ros2 run didier_rehearsal director\b|\bjeu:=")
+    autorise = PKG / "launch" / "rehearsal.launch.py"
+    ici = pathlib.Path(__file__).resolve()
+    fautifs = []
+    for f in _fichiers_du_depot():
+        if f.resolve() == ici:
+            continue
+        src = f.read_text(encoding="utf-8", errors="replace")
+        if seul.search(src):
+            fautifs.append(str(f))
+        if f.suffix == ".py" and f.resolve() != autorise.resolve() and '"director"' in src:
+            for c in _appels_node(src):
+                kw = {k.arg: k.value for k in c.keywords if isinstance(k.value, ast.Constant)}
+                if (getattr(kw.get("package"), "value", None), getattr(kw.get("executable"), "value", None)) \
+                        == ("didier_rehearsal", "director"):
+                    fautifs.append(f"{f} (Node du régisseur)")
+    assert fautifs == []
+
+
+def _appels_node(src):
+    """Appels `Node(...)` ou `<module>.Node(...)` d'un source Python (illisible = aucun)."""
+    import ast
+    try:
+        arbre = ast.parse(src)
+    except SyntaxError:
+        return []
+    return [c for c in ast.walk(arbre) if isinstance(c, ast.Call)
+            and (getattr(c.func, "id", None) == "Node" or getattr(c.func, "attr", None) == "Node")]

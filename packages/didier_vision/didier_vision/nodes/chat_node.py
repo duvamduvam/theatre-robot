@@ -150,12 +150,11 @@ import rclpy
 from aiohttp import web
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import stringtime, topics
+from theatre_contrats import qos, stringtime, topics
 
-from dadou_utils_ros.utils_static import ANIMATION, ANIMATION_STATE, FACE
+from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
 
 from didier_vision.ai import arbitration, geste_dabord, llm_providers, personas, reflection_contract, stage
 from didier_vision.ai.conversation import ConversationEngine
@@ -279,8 +278,8 @@ ASOUND_CONF = "/etc/asound.conf"
 
 # Ordre de marche demandé par Didier (lot I1, cf. docstring de module) :
 # StringTime, payload json.dumps("go"|"stop"). Le nom `rehearsal/…` EST le
-# contrat du régisseur (CHAT_MOVE_TOPIC de didier_rehearsal/contracts.py,
-# dadou_robot_ros, gravé des deux côtés). Sans régisseur (vrai robot) : sans
+# contrat du régisseur (theatre_contrats.topics.REHEARSAL_CHAT_MOVE depuis
+# L5-2b, gravé des deux côtés). Sans régisseur (vrai robot) : sans
 # effet, personne n'écoute.
 CHAT_MOVE_TOPIC = "rehearsal/chat_move"
 
@@ -325,7 +324,7 @@ ROUTE_GOTO_RESULT_TOPIC = "route_goto_result"
 # Réponse à un geste demandé (15/11) : StringTime JSON {"demande", "effect",
 # "reason", "source"} publié par le régisseur (chaque geste arbitré) et par le
 # sélecteur de jeu (demande non transmise / régisseur muet) — contrat
-# didier_rehearsal/contracts.py CHAT_MOVE_REPLY_TOPIC. Écouté SEULEMENT si le
+# theatre_contrats.topics.REHEARSAL_CHAT_MOVE_REPLY. Écouté SEULEMENT si le
 # mouvement à la voix est branché : un refus devient une fin de geste ÉCHOUÉE
 # (didier_vision.ai.move_task.MoveTask.on_reply). VOLATILE (une vieille
 # réponse rejouée ferait dire un échec hors de propos).
@@ -870,11 +869,11 @@ class ChatNode(Node):
         # l'état COURANT compte, pas un historique.
         self._chat_state_pub = self.create_publisher(
             StringTime, CHAT_STATE_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         # Même QoS latchée pour la personnalité active (cf. PERSONA_STATE_TOPIC).
         self._persona_state_pub = self.create_publisher(
             StringTime, PERSONA_STATE_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         # Transcript (cf. CHAT_TRANSCRIPT_TOPIC) : QoS VOLATILE depth=10 --
         # un flux de lignes, pas un état (un abonné tardif n'a pas à recevoir
         # une réplique d'il y a dix minutes comme si elle venait d'être dite).
@@ -883,7 +882,7 @@ class ChatNode(Node):
         # ouverte après le démarrage doit le voir), entendu VOLATILE (un flux).
         self._chain_pub = self.create_publisher(
             StringTime, CHAT_AUDIO_CHAIN_TOPIC,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
         self._hearing_pub = self.create_publisher(StringTime, CHAT_HEARING_TOPIC, 10)
         self._stt = stt
         try:
@@ -1017,7 +1016,7 @@ class ChatNode(Node):
             self._engine.set_objets(tableau_objets.VIDE)
             self.create_subscription(
                 StringTime, SCENE_OBJETS_TOPIC, self._on_scene_objets,
-                QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                qos.latched())
             self.create_timer(1.0, self._expire_tableau)
         # Issue des gestes (cf. ROUTE_GOTO_RESULT_TOPIC) : même condition, via
         # la tâche (créée seulement si le mouvement à la voix l'est).
@@ -1041,7 +1040,7 @@ class ChatNode(Node):
         # SEULE source de ce que la bouche dit de son corps (spec S2 §4).
         self.create_subscription(
             StringTime, topics.CORPS_ETAT, self._on_corps_etat,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
 
         # --- Arbitrage amont (2026-07-12, cf. docstring de module POURQUOI) :
         # None = jamais reçu (topic ANIMATION_STATE absent ou robot pas encore
@@ -1072,7 +1071,7 @@ class ChatNode(Node):
         # (donc potentiellement jamais avant la fin de la séquence en cours).
         self.create_subscription(
             StringTime, ANIMATION_STATE, self._on_animation_state,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
 
         # --- Thread de conversation (cf. docstring de module POURQUOI) ----
         self._stop_event = threading.Event()

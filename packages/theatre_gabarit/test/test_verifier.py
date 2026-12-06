@@ -13,12 +13,12 @@ import sys
 import pytest
 
 from conftest import MONO, PKG
-from theatre_gabarit.essais import LISTES_A_ETENDRE, Enregistreur, verifier_appareil
+from theatre_gabarit.essais import (LISTES_A_ETENDRE, PUBLIES_HORS_PREFIXE, Enregistreur, _contrat,
+                                     verifier_appareil)
 
-# Les comptes gravés des listes ({services}, {apres_socle} de LISTES_A_ETENDRE) sont lus
-# dans le compose et le plan : ceux de l'appareil complet factice ont donc les tailles du dépôt au
-# 29/11 — 5 services, 17 épreuves dont 13 à script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes ;
-# L4a-2 : + telecommande).
+# Le plan factice de l'appareil complet reprend les épreuves du dépôt au 29/11 — 17 épreuves dont 13 à
+# script (image, demarrage, rtf, parle n'en ont pas ; F2 : + pannes ; L4a-2 : + telecommande). Ses tailles
+# ne comptent plus depuis D6 (L5-4) : LISTES_A_ETENDRE n'a plus de compte lu dans le compose ou le plan.
 IDS_PLAN = ("image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
             "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation")
 PLAN_COMPLET = "".join(f'[[epreuve]]\nid = "{i}"\n' + (f'script = "validate-{i}.sh"\n' if i not in (
@@ -95,6 +95,12 @@ CAS = {
                  'TOPICS = ("sono/etat", "diagnostics", "cmd_vel_web_sur", "corps_sur/etat")\n'},
                 ["G2 contrat : topic 'cmd_vel_web_sur' hors du préfixe « sono/ »",
                  "G2 contrat : topic 'corps_sur/etat' hors du préfixe « sono/ »"]),
+    # 3 ter (D28). une publication hors du préfixe sono/, non listée ; une absolue ; sono/audio admis
+    "publies": ({"packages/sono_core/sono_core/contrat.py":
+                 'TOPICS = ("sono/etat",)\nPUBLIES = ("sono/audio", "cmd_vel_remote", "/animation")\n'},
+                ["G2 contrat : publication 'cmd_vel_remote' hors du préfixe « sono/ » et absente de "
+                 "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)",
+                 "G2 contrat : publication '/animation' absolue ou absente de theatre_contrats.topics"]),
     # 5. machine.yml sans deux clés
     "machine": ({"machines/sono/machine.yml": "packages: [a]\nlaunch_cmd: x\n"},
                 ["G8 machine : machine.yml sans noeuds_attendus, sentinelle_build"]),
@@ -223,6 +229,32 @@ def test_nom_reserve_est_un_geste(tmp_path):
         "G2 contrat : « corps_sur » absent de theatre_contrats.appareils.REGISTRE"]
 
 
+def test_publies_hors_prefixe_graves():
+    """D28 : les écritures hors préfixe permises, nom exact par appareil (la raison est à côté)."""
+    assert {a: sorted(p) for a, p in PUBLIES_HORS_PREFIXE.items()} == {"telecommande": [
+        "animation", "audio", "cmd_vel_remote", "designate", "jeu/console", "rehearsal/cmd", "robot_lights",
+        "ticket"]}
+    assert all(r.strip() for p in PUBLIES_HORS_PREFIXE.values() for r in p.values())
+
+
+def test_exception_telecommande_admise_ailleurs_refusee(tmp_path):
+    """Le Twist vers cmd_vel_remote : permis à la télécommande, refusé au même contrat sous un autre nom."""
+    contrat = tmp_path / "contrat.py"
+    contrat.write_text('TOPICS = ("diagnostics",)\nPUBLIES = ("cmd_vel_remote", "telecommande/etat")\n',
+                       encoding="utf-8")
+    assert _contrat(contrat, "telecommande") == []
+    assert _contrat(contrat, "sono") == [
+        "G2 contrat : publication 'cmd_vel_remote' hors du préfixe « sono/ » et absente de "
+        "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)",
+        "G2 contrat : publication 'telecommande/etat' hors du préfixe « sono/ » et absente de "
+        "PUBLIES_HORS_PREFIXE (theatre_gabarit/essais.py, D28)"]
+
+
+@pytest.mark.parametrize("nom", ["sono", "telecommande"])
+def test_contrats_reels_du_depot_passent(nom):
+    assert _contrat(MONO / "packages" / f"{nom}_core" / f"{nom}_core" / "contrat.py", nom) == []
+
+
 def test_fichiers_absents_sont_des_gestes(tmp_path):
     (tmp_path / "packages" / "sono_core").mkdir(parents=True)
     assert verifier_appareil(tmp_path / "packages" / "sono_core")[:1] == ["G7 README-contrat : README.md absent"]
@@ -238,6 +270,7 @@ def test_enregistreur():
 # --- le squelette généré (appareil jetable « essai ») ---------------------------------------------
 OUTIL = pathlib.Path(PKG) / "tools" / "nouvel_appareil.py"
 T = "packages/didier_core/test/unit/"
+W = "packages/didier_web/test/"          # L5-4a : les tests du pont web ont quitté le cœur
 
 GESTES_ESSAI = [
     'trou APPAREIL à remplir : packages/essai_core/README.md',
@@ -266,52 +299,34 @@ GESTES_ESSAI = [
     'G10 fumée : aucune épreuve id = « essai » dans machines/sim/fumee/plan.toml',
     'G2 liste gravée : « "essai/etat" » à ajouter à TOPICS_APPAREILS de packages/theatre_contrats/test/test_inventaire.py',
     'G2 liste gravée : « "essai/etat" » à ajouter à test_registre_grave de packages/theatre_contrats/test/test_appareils.py',
-    'G2 liste gravée : « "essai/ » à ajouter à test_whitelist_est_l_union_spectacle_technique de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « ("essai/ » à ajouter à test_stop_all_commands_liste_et_ordre_exacts de ' + T + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai/ » à ajouter à test_whitelist_est_l_union_spectacle_technique de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « ("essai/ » à ajouter à test_stop_all_commands_liste_et_ordre_exacts de ' + W + 'test_web_protocol.py',
     'G2 liste gravée : « "essai » à ajouter à test_listes_derivees_du_registre de packages/theatre_contrats/test/test_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_topics_lecture_jamais_publiables de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_stop_all_commands_repetition_route_console_seance_avant_animation de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à WHITELIST_BASE_GRAVEE de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à STOP_REPETITION de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_stop_appareils_seulement_types_connus_et_whitelistes de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ordres_hors_stop_complement_du_stop de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues de ' + T + 'test_web_protocol.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ligne_sim_gravee de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_ligne_materiel_sante_refus_version de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_fraicheur_a_cinq_secondes de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_jamais_vue_et_illisible de ' + T + 'test_panneau_appareils.py',
-    'G2 liste gravée : « "essai » à ajouter à test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception de ' + T + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_topics_lecture_jamais_publiables de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_all_commands_repetition_route_console_seance_avant_animation de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à WHITELIST_BASE_GRAVEE de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à STOP_REPETITION de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_stop_appareils_seulement_types_connus_et_whitelistes de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ordres_hors_stop_complement_du_stop de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues de ' + W + 'test_web_protocol.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_sim_gravee de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_ligne_materiel_sante_refus_version de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_fraicheur_a_cinq_secondes de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_jamais_vue_et_illisible de ' + W + 'test_panneau_appareils.py',
+    'G2 liste gravée : « "essai » à ajouter à test_etat_hostile_ou_d_un_autre_appareil_illisible_sans_exception de ' + W + 'test_panneau_appareils.py',
     'G6 liste gravée : « "packages/essai_core/launch/essai.launch.py" » à ajouter à test_les_neuf_launch_sont_inventories de ' + T + 'test_namespace_contract.py',
     'G8 liste gravée : « "essai": » à ajouter à CONTEXTES_DOCKERFILE de ' + T + 'test_arborescence.py',
     'G8 liste gravée : « "essai": » à ajouter à COPIES_EN_PLUS de ' + T + 'test_arborescence.py',
     'G8 liste gravée : « "essai/docker/arm/docker-compose-arm.yml" » à ajouter à COMPOSES_DOCKERFILE de ' + T + 'test_arborescence.py',
     'G8 liste gravée : « : "essai" » à ajouter à HOTES_MACHINES de ' + T + 'test_arborescence.py',
     'G8 liste gravée : « "essai_core" » à ajouter à test_les_huit_suites_documentees_sont_dans_la_ci de ' + T + 'test_ci_workflow.py',
-    'G9 liste gravée : « "didier-sim-essai" » à ajouter à SERVICES de ' + T + 'test_compose_sim.py',
-    'G9 liste gravée : « "essai" » à ajouter à test_espace_de_processus_partage_avec_monde_en_sim_seulement de ' + T + 'test_compose_sim.py',
-    'G9 liste gravée : « "/log-essai" » à ajouter à test_journaux_partages_par_monde_et_robot_et_colcon_par_service de ' + T + 'test_compose_sim.py',
-    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_conteneurs_deduits_du_compose_dans_l_ordre_du_fichier de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "essai" » à ajouter à test_services_et_machines_a_noeuds_attendus_deduits de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_chemins_images_graves de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « essai » à ajouter à test_image_absente_hors_ligne_invalide_sans_aucun_build de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "log-essai" » à ajouter à test_journaux_et_recolte_deduits_du_compose de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "machines/essai/docker" » à ajouter à test_images_deduites_du_compose de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "log-essai" » à ajouter à test_fumee_complete_de_bout_en_bout_ecrit_la_page_et_rend_le_verrou de ' + T + 'test_fumee_programme.py',
-    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_les_conteneurs_de_la_sim_ne_sont_jamais_pousses_ailleurs de ' + T + 'test_coeurs_reserves.py',
-    'G9 liste gravée : « "didier-sim-essai" » à ajouter à test_sim_repetable_en_ligne_de_commande de ' + T + 'test_coeurs_reserves.py',
-    'G9 liste gravée : « didier-sim-essai » à ajouter à test_les_conteneurs_de_la_fumee_sont_ceux_du_compose de ' + T + 'test_fumee.py',
-    'G10 liste gravée : « "essai" » à ajouter à IDS de ' + T + 'test_fumee_programme.py',
+    'G9 liste gravée : « "essai" » à ajouter à SERVICES_SIM de ' + T + 'parc_sim.py',
+    'G10 liste gravée : « ("essai", "validate-essai.sh") » à ajouter à EPREUVES_PLAN de ' + T + 'parc_sim.py',
     'G10 liste gravée : « "essai": » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
     'G10 liste gravée : « ("essai", "validate-essai.sh" » à ajouter à test_valeurs_attendues_du_plan_gravees de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « essai, » à ajouter à test_choisir_refuse_un_id_inconnu_avec_la_liste_des_valides de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_le_plan_actuel_donne_les_demarrages_de_sim_graves de ' + T + 'test_fumee_programme.py',
-    'G10 liste gravée : « "essai" » à ajouter à test_ordre_canonique_des_epreuves de ' + T + 'test_fumee.py',
-    'G10 liste gravée : « ("essai", "non_lance") » à ajouter à test_completer_marque_non_lancees_les_suivantes de ' + T + 'test_fumee.py',
     'G10 liste gravée : « {"id": "essai" » à ajouter à test_page_verte_porte_sha_rtf_et_verifications de ' + T + 'test_fumee.py',
     'G10 liste gravée : « "essai": "non_lance" » à ajouter à test_ligne_historique_format_grave de ' + T + 'test_fumee.py',
     'G10 liste gravée : « "validate-essai.sh" » à ajouter à test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification de ' + T + 'test_fumee.py',
-    'G10 liste gravée : « "validate-essai.sh" » à ajouter à EPREUVES de ' + T + 'test_compose_sim.py',
-    'G10 liste gravée : « "validate-essai.sh" » à ajouter à SIM_A_PLAT de ' + T + 'test_arborescence.py',
     'G10 liste gravée : « ("essai", "validate-essai.sh » à ajouter à EPREUVES de machines/sim/fumee_page.py',
 ]
 

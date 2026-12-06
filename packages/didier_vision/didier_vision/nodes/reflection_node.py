@@ -32,10 +32,10 @@ import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import topics
+from theatre_contrats import qos, topics
 from sensor_msgs.msg import CompressedImage
 
 from didier_vision.ai import llm_providers, reflection, reflection_contract as contract
@@ -81,7 +81,7 @@ TRANSCRIPT_KEEP = 30
 PERSON_REAPPEAR_S = 5.0     # absence minimale pour parler de « réapparition »
 IMAGE_MAX_AGE_S = 3.0       # au-delà, la trame est trop vieille pour être jointe
 
-LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+LATCHED = qos.latched()
 # Péremption du tableau des objets : LA valeur du contrat (objets_node republie à 1 Hz ; même
 # borne chez la bouche, le sélecteur et la régie — revue O1, 19/11).
 TABLEAU_TTL_S = tableau_objets.PEREMPTION_S

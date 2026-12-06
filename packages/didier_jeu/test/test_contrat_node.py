@@ -66,17 +66,26 @@ def test_plus_d_abonnement_au_metteur_en_scene():
 
 
 def test_le_regisseur_ecoute_ce_que_le_selecteur_publie():
-    from didier_rehearsal import contracts
     from theatre_contrats import topics
-    launch = (MONO / "packages" / "didier_rehearsal" / "launch" / "rehearsal.launch.py").read_text(encoding="utf-8")
-    assert f'("{contracts.CHAT_MOVE_TOPIC}", "{topics.JEU_CHAT_MOVE}")' in launch
+    # L5-3 : abonnement PAR DÉFAUT du nœud (plus de remap dans le launch). Lu par l'AST : le topic
+    # (attribut de theatre_contrats.topics) de chaque create_subscription / create_publisher.
+    def topics_de(chemin, methode):
+        return [c.args[1].attr for c in ast.walk(ast.parse(chemin.read_text(encoding="utf-8")))
+                if isinstance(c, ast.Call) and getattr(c.func, "attr", "") == methode
+                and len(c.args) > 1 and isinstance(c.args[1], ast.Attribute)]
+    regisseur = MONO / "packages" / "didier_rehearsal" / "didier_rehearsal" / "director_node.py"
+    assert "JEU_CHAT_MOVE" in topics_de(regisseur, "create_subscription")
+    assert "REHEARSAL_CHAT_MOVE" not in topics_de(regisseur, "create_subscription")
+    assert "JEU_CHAT_MOVE" in topics_de(NODE, "create_publisher")
+    assert topics.JEU_CHAT_MOVE == "jeu/chat_move"
 
 
-def test_import_robot_limite_au_journal_pur():
-    """Seule dépendance vers didier_core.* : didier_core.diagnostic.journal (pur, stdlib)."""
+def test_aucun_import_du_coeur():
+    """Aucune dépendance vers didier_core.* : le journal JSONL, seul import permis jusqu'à L5-2b,
+    vit dans theatre_contrats.journal."""
     for nom, src in _sources().items():
-        for m in re.finditer(r"^\s*(?:from|import)\s+(didier_core\.[\w.]*|didier_core|robot\.[\w.]*|robot)\b", src, re.M):
-            assert m.group(1) == "didier_core.diagnostic.journal", (nom, m.group(0))
+        m = re.search(r"^\s*(?:from|import)\s+(didier_core\b|robot\b)", src, re.M)
+        assert m is None, (nom, m and m.group(0))
 
 
 def test_modules_purs_sans_ros():

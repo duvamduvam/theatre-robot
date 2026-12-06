@@ -75,6 +75,14 @@ VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX = "console", "route", "voix"
 VERROU_CAUSE = {VERROU_CONSOLE: (DAVID_STOP_CONSOLE, QUI_DAVID_CONSOLE),
                 VERROU_ROUTE: (DAVID_ROUTE_OFF, QUI_DAVID_CONSOLE),
                 VERROU_VOIX: (DAVID_STOP_VOIX, QUI_DAVID)}
+# « STOP ou GO allumé » (lot L5-2a, D37) : les causes qui disent Didier RETENU PAR DAVID jusqu'au GO,
+# et le mot qui les dit. Une seule table pour ses deux lecteurs, la paire STOP / GO de la page scène
+# (didier_web.paire_jeu) et le pied de l'écran de la télécommande (telecommande_core.logique).
+CAUSES_VERROU = {DAVID_STOP_CONSOLE: "console", DAVID_STOP_VOIX: "voix", DAVID_ROUTE_OFF: "route off"}
+# T59 : les causes qui disent Didier RETENU PAR LE CORPS SÛR (verrou ou zone), et le mot qui les dit,
+# pour les deux mêmes lecteurs : ni GO (« en route » serait faux) ni STOP (un GO ne le lèverait pas).
+CAUSES_CORPS_SUR = (CORPS_SUR_VERROU, CORPS_SUR_ZONE)
+MOT_CORPS_SUR = "corps sûr"
 
 # Corps sûr (`corps_sur/etat`, didier_corps_sur.moteur.etat) : littéraux GRAVÉS avec
 # didier_corps_sur.garde et .zones (test qui relit les vrais fichiers). VERROU et DEMARRAGE : rien

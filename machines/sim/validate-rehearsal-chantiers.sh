@@ -1,24 +1,21 @@
 #!/bin/bash
 # V-R3 technique — vérification REJOUABLE de la séance « Chantiers » (étude
 # §13.8), DANS le conteneur sim : monde `chantiers`, chaîne roues +
-# rehearsal.launch.py route:=chantiers scenario:=chantiers (autostart false)
+# jeu.launch.py route:=chantiers scenario:=chantiers (autostart false)
 # déjà lancés, route OFF. Sans la tête (chat_node) : on vérifie que le
-# régisseur PUBLIE ce que chat_node consommera (chat_instruction,
-# rehearsal/chat_fault), pas la conversation elle-même. Sortie : table + code
-# retour. Durée ≈ 15 min (scénario 900 s ; l'arrivée est plus tôt, on attend la fin).
+# régisseur PUBLIE ce que chat_node consommera (rehearsal/chat_fault), pas la
+# conversation elle-même. Sortie : table + code retour. Durée ≈ 15 min
+# (scénario 900 s ; l'arrivée est plus tôt, on attend la fin).
 #
 # T1 départ + start   : téléportation à l'origine, route on, speed 1, « start »
-# T2 lubies           : la première lubie TIRÉE (journal scenario_loaded) a son
-#                       fault_start ; pendant la lubie cmd_vel_follow est nul
-#                       (route_speed 0) ; on joue la FERMETURE TÉLÉCOMMANDE
-#                       (route_speed 1.0 = le fader) -> Didier repart ; chaque
-#                       lubie publie sa consigne puis "" (chat_instruction)
+# (T2 lubies          : SUPPRIMÉ en L5-3b avec les 30 lubies écrites du scénario,
+#                       T55 décidé le 05/12 : le sélecteur est le seul à produire des
+#                       écarts ; ses lubies sont vérifiées par l'épreuve A1)
 # T3 pannes chat      : chaque panne `chat` a publié son JSON (op) puis « pass »
 # T4 arrivée + POI    : ≥ 25 poi_enter au journal, dans l'ordre du YAML ;
 #                       arrivée au pied de la Titan (x ≥ seuil gravé)
 # T5 couverture       : les 20 bugs sont tous sortis de `pending` (done/skipped,
-#                       jamais error) ; lubies non tirées = `undrawn` ;
-#                       scenario_end présent
+#                       jamais error) ; scenario_end présent
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
 # Namespace du robot (lot L1b) : les nœuds vivent sous /<ROBOT_NAME>/ (défaut
@@ -32,7 +29,7 @@ ROUTE_YAML=/home/ros2_ws/src/didier_rehearsal/config/chantiers.yaml
 SCEN_YAML=/home/ros2_ws/src/didier_rehearsal/config/scenarios/chantiers.yaml
 # MESURES (lot fiabilité des épreuves, 16/11) : plus aucune lecture par la CLI `ros2 topic
 # echo` — découverte en 2 à 4 s, best-effort, pertes sous charge (20/21 du 15/11 sur « une
-# consigne par lubie », capture introuvable ensuite). UN enregistreur rclpy (captures.sh ->
+# consigne par lubie », vérification supprimée en L5-3b). UN enregistreur rclpy (captures.sh ->
 # capture_topics.py), PRÊT (abonnements appariés) avant T1, enregistre les topics comptés en
 # JSONL et garde la dernière valeur des topics lus ponctuellement. Captures conservées :
 # log/captures/ (ou $CAPTURE_DIR, copié par la fumée dans ses journaux).
@@ -62,21 +59,20 @@ hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\"";
 # PRÉCONDITIONS : le bon monde (la Titan grise existe), les processus que le
 # scénario met en pause (un absent = fault_error légitime mais banc faux).
 for proc in face_sim leds_sim_node servos_sim_node animations_node gaze_follower route_driver fault_relay director twist_deadman; do
-  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ANIMATIONS=true ? gaze_follower lancé ? chaîne roues ? rehearsal.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
+  pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (sim avec FACE=true ANIMATIONS=true ? gaze_follower lancé ? chaîne roues ? jeu.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
 done
 timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
 # Le scénario chargé ne se lit PAS sur la ligne de commande (launch passe un
 # --params-file temporaire) : on le lit au nom du journal, qui porte le PID du
 # régisseur VIVANT (<horodatage>_<pid>_<scénario>.jsonl, cf. director_node).
 jpid=$(basename "$(J)" 2>/dev/null | cut -d_ -f3)
-[ -n "$jpid" ] && kill -0 "$jpid" 2>/dev/null || { echo "PRÉCONDITION : aucun régisseur vivant avec le scénario chantiers (rehearsal.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
+[ -n "$jpid" ] && kill -0 "$jpid" 2>/dev/null || { echo "PRÉCONDITION : aucun régisseur vivant avec le scénario chantiers (jeu.launch.py route:=chantiers scenario:=chantiers ?)"; exit 2; }
 
-# Captures : les topics que chat_node consommera (comptés à la fin, journal), et ceux qu'on lit
+# Captures : le topic que chat_node consommera (compté à la fin, journal), et ceux qu'on lit
 # ponctuellement (dernière valeur). L'épreuve ne démarre qu'enregistreur PRÊT (sinon code 2).
+# L5-3b : chat_instruction et route_speed ne sont plus comptés (lubies du scénario supprimées).
 capture_demarrer vr3 \
-  --journal $NS/chat_instruction=theatre_interfaces/msg/StringTime \
   --journal $NS/rehearsal/chat_fault=theatre_interfaces/msg/StringTime \
-  --journal $NS/route_speed=theatre_interfaces/msg/StringTime \
   --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry \
   --dernier $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
   --dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche
@@ -91,57 +87,13 @@ sleep 2; P route_speed 1.0; P rehearsal/cmd start; T0=$(date +%s); ROUTE on; sle
 # Verdict PAR L'EFFET (Didier avance), pas par l'état (route_state ne dit pas que les roues
 # tournent ; vécu le 14/10 avec la CLI qui ne voyait rien alors que les nodes se parlaient).
 # Seuil BAS (0,3 m) : le premier POI (les Nefs, rayon 4 m à 2 m du tracé) est
-# franchi à ~0,5 m du départ et, s'il est tiré, sa lubie ARRÊTE Didier là
-# (vécu au run 5 du 14/10 : x = 0,69 m, verdict faux avec un seuil à 1 m).
-# T2 vérifie ensuite l'arrêt et la reprise ; ici on ne juge que « il est parti ».
+# franchi à ~0,5 m du départ et une lubie (celle du sélecteur depuis L5-3b) peut
+# ARRÊTER Didier là (vécu au run 5 du 14/10 : x = 0,69 m, verdict faux avec un
+# seuil à 1 m) ; ici on ne juge que « il est parti ».
 sleep 6; x1=$(num $NS/ground_truth/odom pose.pose.position.x); echo "  x après 9 s : $x1"
 verdict "$(python3 -c "print(1 if '$x1'!='NaN' and float('$x1') > 0.3 else 0)")" "route on : Didier est parti (x > 0,3 m après 9 s)"
 verdict "$(has scenario_start && echo 1 || echo 0)" "journal : scenario_start"
-# Les lubies tirées (celles qui sont DANS la timeline), dans l'ordre du YAML.
-# Lubies tirées, DANS L'ORDRE DE LA MARCHE (la timeline du journal est triée
-# par (poi, id) : alphabétique — « bollard » y vient avant « nefs »).
-drawn=$(python3 - "$(J)" "$ROUTE_YAML" <<'EOF'
-import json, sys, yaml
-order = [p["name"] for p in yaml.safe_load(open(sys.argv[2]))["pois"]]
-for line in open(sys.argv[1], encoding="utf-8"):
-    ev = json.loads(line)
-    if ev.get("type") == "scenario_loaded":
-        lub = [f for f in ev["payload"]["timeline"] if f["type"] == "lubie"]
-        lub.sort(key=lambda f: order.index(f["trigger_poi"]) if f["trigger_poi"] in order else 99)
-        print(" ".join(f["id"] for f in lub))
-        break
-EOF
-)
-undrawn=$(python3 -c "
-import json,sys
-for line in open('$(J)', encoding='utf-8'):
-    ev=json.loads(line)
-    if ev.get('type')=='scenario_loaded': print(' '.join(ev['payload'].get('undrawn', []))); break")
-echo "  lubies tirées   : $drawn"
-echo "  lubies écartées : $undrawn"
-verdict "$([ -n "$drawn" ] && echo 1 || echo 0)" "au moins une lubie tirée avec la graine du fichier"
-
-echo "=== T2 première lubie : arrêt, fermeture au fader, consigne posée puis levée $(date +%T) ==="
-first=$(echo $drawn | cut -d' ' -f1)
-for i in $(seq 1 400); do hasid fault_start $first && break; sleep 1; done
-verdict "$(hasid fault_start $first && echo 1 || echo 0)" "fault_start de la première lubie tirée ($first)"
-sleep 2.5; c0=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow pendant la lubie : $c0"
-verdict "$(python3 -c "print(1 if '$c0'!='NaN' and abs(float('$c0'))<1e-6 else 0)")" "lubie : Didier s'arrête (route_speed 0 -> consigne nulle)"
-# La fermeture « télécommande » : David BOUGE le fader (revue du 14/10 : une
-# valeur externe qui diffère de > 0,05 de celle d'avant la lubie la termine
-# tout de suite — ici 1.0 -> 0.6 ; renvoyer 1.0 ne fermerait rien).
-P route_speed 0.6
-sleep 2.5; c1=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow après le fader : $c1"
-verdict "$(python3 -c "print(1 if '$c1'!='NaN' and abs(float('$c1'))>1e-3 else 0)")" "fermeture au fader : Didier repart avant la fin de la lubie"
-for i in $(seq 1 20); do hasid fault_stop $first && break; sleep 1; done
-verdict "$(hasid fault_stop $first && echo 1 || echo 0)" "fault_stop de la première lubie"
-verdict "$(grep '"type": "fault_stop"' "$(J)" | grep "\"id\": \"$first\"" | grep -q '"closed_by": "fader"' && echo 1 || echo 0)" "fermée par le fader (journal closed_by: fader), pas à l'échéance"
-# Dès maintenant, chaque lubie suivante est fermée au fader en < 6 s : on
-# ALTERNE 0.9 / 1.0 (une valeur ÉGALE à celle d'avant la lubie ne ferme pas)
-# — la vérification ne doit pas durer 12 fois 60 s (David fermerait aussi).
-( while true; do sleep 3; P route_speed 0.9; sleep 3; P route_speed 1.0; done ) & FADER=$!
-
-echo "=== T4 arrivée + POI (attente de « finished » ou 540 s) $(date +%T) ==="
+echo "=== T4 arrivée + POI (attente de l'arrivée ou 960 s) $(date +%T) ==="
 XEND=$(python3 -c "
 import yaml; r=yaml.safe_load(open('$ROUTE_YAML')); print(r['waypoints'][-1][0])")
 # Arrivée = x du DERNIER waypoint − 3 m (le quai est en biais : x croît aussi
@@ -151,9 +103,15 @@ import yaml; r=yaml.safe_load(open('$ROUTE_YAML')); print(r['waypoints'][-1][0])
 # (route on à la page / télécommande). Sans ça, Didier reste planté et le
 # 2e reboot ne relance pas non plus (politique : jamais contre une route
 # OFF) — vécu au run 6 du 14/10 : x = 131 m pendant 6 min, Titan jamais
-# atteinte. Borne par HORLOGE.
+# atteinte. Borne par HORLOGE : 960 s (T57, 05/12). Sans le va-et-vient du fader (retiré : il
+# annulait les arrêts du sélecteur et les pannes `speed`), le trajet de ~600 s (§13.2) subit
+# les pannes `speed` du scénario (batterie 20 s à 0,4 = +12 s, fader_mort 8 s à 0 = +8 s) et
+# les arrêts du sélecteur (≤ 1 par 120 s = refractaire_s.arret_didier, chacun ≤ 40 s =
+# reprise.max_s, soit ≤ 5 × 40 = 200 s au pire) : 600 + 20 + 200 = 820 s au pire, 140 s de
+# marge ; l'ancien 880 s ne laissait que 60 s. delai_s 1500 reste suffisant (960 + 920 d'attente
+# de scenario_end n'est jamais atteint : le scénario finit à 900 s).
 relance=0
-while [ $(( $(date +%s) - T0 )) -lt 880 ]; do
+while [ $(( $(date +%s) - T0 )) -lt 960 ]; do
   if [ $relance = 0 ] && hasid fault_start reboot_sans_reprise; then
     sleep 8; P route on; relance=1   # respawn 5 s, puis David relance
     echo "  reboot_sans_reprise vu -> « route on » renvoyé (David relance) $(date +%T)"
@@ -183,10 +141,9 @@ verdict "$ordered" "POI dans l'ordre du YAML"
 
 echo "=== T5 fin de scénario + couverture (attente scenario_end) $(date +%T) ==="
 for i in $(seq 1 920); do has scenario_end && break; sleep 1; done
-kill $FADER 2>/dev/null
 verdict "$(has scenario_end && echo 1 || echo 0)" "journal : scenario_end"
 bugs=$(python3 -c "
-import yaml; s=yaml.safe_load(open('$SCEN_YAML')); print(' '.join(f['id'] for f in s['faults'] if f['type']!='lubie'))")
+import yaml; s=yaml.safe_load(open('$SCEN_YAML')); print(' '.join(f['id'] for f in s['faults']))")
 nb=$(echo $bugs | wc -w); echo "  bugs du scénario : $nb"
 verdict "$([ "$nb" = 20 ] && echo 1 || echo 0)" "20 bugs déclarés"
 pend=""; for id in $bugs; do hasid fault_start $id || hasid fault_skip $id || pend="$pend $id"; done
@@ -194,8 +151,7 @@ echo "  bugs jamais partis ni sautés :${pend:- aucun}"
 verdict "$([ -z "$pend" ] && echo 1 || echo 0)" "chaque bug a fault_start ou fault_skip (plus aucun pending)"
 verdict "$(has fault_error && echo 0 || echo 1)" "aucun fault_error"
 # Statut final de chaque panne (payload de scenario_end) : done / skipped /
-# error / pending. Une lubie dont le POI n'est jamais atteint n'a PAS de
-# fault_skip au fil de l'eau : elle est « skipped » SEULEMENT ici.
+# error / pending.
 status=$(python3 - "$(J)" <<'EOF'
 import json, sys
 for line in open(sys.argv[1], encoding="utf-8"):
@@ -208,7 +164,7 @@ EOF
 echo "  statuts : $(echo $status | tr ' ' '\n' | cut -d= -f2 | sort | uniq -c | tr '\n' ';')"
 bad=$(echo $status | tr ' ' '\n' | grep -E "=(pending|error)$" | tr '\n' ' ')
 echo "  pending/error :${bad:- aucun}"
-verdict "$([ -n "$status" ] && [ -z "$bad" ] && echo 1 || echo 0)" "aucune panne ni lubie en pending/error à la fin (done ou skipped seulement)"
+verdict "$([ -n "$status" ] && [ -z "$bad" ] && echo 1 || echo 0)" "aucune panne en pending/error à la fin (done ou skipped seulement)"
 # Fin de la mesure : enregistreur arrêté proprement (FIN écrit = tout est sur disque). Mort en
 # cours de route = la mesure ne vaut rien : code 2 (banc faux), PAS un rouge de Didier.
 # Délai de garde AVANT l'arrêt (25/11, fumée rouge à tort) : la dernière panne du scénario
@@ -217,23 +173,11 @@ verdict "$([ -n "$status" ] && [ -z "$bad" ] && echo 1 || echo 0)" "aucune panne
 # Le journal est écrit dans le processus du régisseur, le topic voyage par DDS : 3 s suffisent.
 sleep 3
 capture_arreter || { echo "=== V-R3 : mesure invalide (enregistreur mort), aucun verdict $(date +%T) ==="; exit 2; }
-# Mêmes fichiers texte qu'avec la CLI (une valeur de msg par ligne) : les comptes ci-dessous
-# sont INCHANGÉS.
-capture_extraire $NS/route_speed msg > $CAP/route_speed.txt
-capture_extraire $NS/chat_instruction msg > $CAP/instruction.txt
+# Même fichier texte qu'avec la CLI (une valeur de msg par ligne) : le compte ci-dessous est
+# INCHANGÉ.
 capture_extraire $NS/rehearsal/chat_fault msg > $CAP/chat_fault.txt
-n_zero=$(grep -c '^0$' $CAP/route_speed.txt 2>/dev/null)
-n_lubie_start=$(grep '"type": "fault_start"' "$(J)" | grep -c '"type": "lubie"')
-echo "  route_speed = 0 publiés : $n_zero, lubies démarrées : $n_lubie_start"
-verdict "$([ "$n_lubie_start" -ge 1 ] && [ "$n_zero" -ge "$n_lubie_start" ] && echo 1 || echo 0)" "chaque lubie démarrée a publié route_speed 0 (arrêt devant l'objet)"
 
-echo "=== T3 (relu sur les captures) consignes et pannes chat $(date +%T) ==="
-n_set=$(grep '^"' $CAP/instruction.txt 2>/dev/null | grep -vc '^""$')
-n_clr=$(grep -c '^""$' $CAP/instruction.txt 2>/dev/null)
-n_lubie_start=$(grep '"type": "fault_start"' "$(J)" | grep -c '"type": "lubie"')
-echo "  chat_instruction : $n_set consignes posées, $n_clr levées ; lubies démarrées : $n_lubie_start"
-verdict "$([ "$n_set" -ge 1 ] && [ "$n_set" = "$n_lubie_start" ] && echo 1 || echo 0)" "une consigne publiée par lubie démarrée"
-verdict "$([ "$n_clr" = "$n_set" ] && echo 1 || echo 0)" "chaque consigne est levée (\"\")"
+echo "=== T3 (relu sur les captures) pannes chat $(date +%T) ==="
 ops=$(grep -o '"op": "[a-z]*"' $CAP/chat_fault.txt 2>/dev/null | sort | uniq -c | tr '\n' ';')
 echo "  rehearsal/chat_fault : $ops"
 n_chat=$(grep '"type": "fault_start"' "$(J)" | grep -c '"type": "chat"')

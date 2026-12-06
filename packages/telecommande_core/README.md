@@ -70,7 +70,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    perdue : pas de conduite », « aucun signal des roues : pas de conduite »), au bandeau et au témoin.
    Le **pied** juge comme la page scène (décision 65, `didier_web/paire_jeu.py`, même table de cas
    testée des deux côtés) : armé « Manuel » ; pas de `corps/etat` frais = « Liaison · aucun retour du
-   robot » (bouton STOP) ; puis la séance, le verrou, sinon « Go ». Le **jeu** se lit sur `corps/etat`
+   robot » (bouton STOP) ; puis la séance, le verrou de David, le corps sûr (T59 : « Retenu · corps sûr »,
+   fond d'attente, bouton STOP), sinon « Go ». Le **jeu** se lit sur `corps/etat`
    (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
    Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
    répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de
@@ -83,7 +84,12 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
    séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
-   scène ; toujours possible. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
+   scène ; toujours possible. **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
+   touché avec un jeu `ok`, il clignote tant qu'aucune `jeu/intention` reçue après ne dit `verrou` (le
+   verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
+   gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
+   n'est ni relancé ni fermé. GO ou un nouveau STOP avec un jeu `ok` ferment le cycle. Un verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit
+   alors pas ; sous le corps sûr (pied « Retenu »), le STOP reste et le gris se voit. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
    `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
    part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
@@ -226,7 +232,7 @@ au pied de l'écran :
 (les zones : `ecran.zones`, gravées par `test/test_ecran.py`). Conduire : onglet Conduire (188, 15),
 manche tenu au centre sur `telecommande/sim/manche` (à 20 Hz : il est muet au bout de 200 ms), ARMER
 (165, 120), puis pousser (`{"x": 0, "y": 1}`), LÂCHER (400, 150). L'épreuve de fumée `telecommande`
-(`machines/sim/validate-telecommande.sh`, TC1-TC22, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, arrêt du service en TC22) fait de même. Sans ROS :
+(`machines/sim/validate-telecommande.sh`, TC1-TC24, roues en TC8-TC12, page scène en TC15 et TC17, BUG en TC18, liaison perdue et retour du lien en TC19-TC20 (le deadman du robot gelé), un seul écrivain de `cmd_vel_remote` en TC21, la route en TC23-TC24 (T6 : zéro après `route off`, la télécommande écrase la route), arrêt du service en TC22, joué en dernier) fait de même. Sans ROS :
 `python3 test/vues.py` regénère les onze images de référence (à relire à l'œil).
 
 ## Tester

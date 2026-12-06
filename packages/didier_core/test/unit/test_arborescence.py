@@ -18,6 +18,8 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
+from test.unit.parc_sim import SCRIPTS as SCRIPTS_DU_PLAN
+
 ROBOT = pathlib.Path(__file__).resolve().parents[4] / "legacy" / "dadou_robot_ros"
 LEGACY = ROBOT.parent
 MONO = LEGACY.parent
@@ -320,9 +322,11 @@ def test_les_executables_du_coeur_gardent_leur_nom():
 
 
 def test_les_dependants_du_coeur_le_declarent_sous_son_nouveau_nom():
-    for nom in ("didier_bringup", "didier_rehearsal", "didier_jeu"):
+    # L5-2b : le régisseur et le jeu ne dépendent plus du cœur (journal dans theatre_contrats) ;
+    # l'ancien nom `robot` ne doit revenir chez aucun des trois.
+    for nom, depend_du_coeur in (("didier_bringup", True), ("didier_rehearsal", False), ("didier_jeu", False)):
         deps = [d.text for d in ET.parse(PACKAGES / nom / "package.xml").getroot().iter("exec_depend")]
-        assert "didier_core" in deps and "robot" not in deps, (nom, deps)
+        assert ("didier_core" in deps) is depend_du_coeur and "robot" not in deps, (nom, deps)
 
 
 def test_chemins_retires_robot_est_la_liste_gravee_de_l_ancienne_forme():
@@ -580,14 +584,17 @@ def test_le_nettoyage_couvre_aussi_la_vision():
 # n'appelle (nginx, ros_humble_*…), que la spec n'a pas listés : leur sort se tranche ailleurs.
 ROLES_GARDES = [
     "activate-i2c", "blinka", "colcon_build", "command_root", "config-hote", "conteneur",
-    "desktop_lunch", "dir_struct", "docker-arm64", "docker-compose", "docker-install",
-    "docker-prune", "download-install-deb-from-url", "info", "linux-package", "logging",
+    "desktop_lunch", "dir_struct", "docker-arm64",
+    "download-install-deb-from-url", "info", "linux-package", "logging",
     "python", "ros_humble_base", "ros_humble_desktop", "screen-config", "secrets", "services",
     "set-bashrc", "start-scripts", "synchronise", "usb-audio",
 ]
 ROLES_SUPPRIMES = ["activate-spi", "download-install-docker-from-url", "root_ssh",
                    "ros_dependencies", "waveshare-screen", "set-vim", "jenkins", "sonar",
-                   "nginx"]   # nginx : aucun playbook ne l'appelle (git grep, L1e-4e)
+                   "nginx",   # nginx : aucun playbook ne l'appelle (git grep, L1e-4e)
+                   # L5-6 : ni playbook (même en commentaire), ni doc, ni script ne les nomme ;
+                   # l'installation de Docker passe par les .deb de `download-install-deb-from-url`.
+                   "docker-compose", "docker-install", "docker-prune"]
 PLAYBOOKS_GARDES = ["deploy-pios.yml", "install-pios-lite.yml", "install-pios-full.yml",
                     "install-controller-ubuntu.yml",
                     # L1d-4 (13/11) : retour des éditions du robot vers data/ du PC.
@@ -825,34 +832,24 @@ def test_un_journal_de_fumee_non_suivi_ne_salit_pas_le_sha(tmp_path):
 
 # Écrits en dur. Ce que la sim prend de l'ancienne conf/ du robot (machines/sim/, à plat), le banc
 # x86 du robot et celui de la vision.
-SIM_A_PLAT = [# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
-              "capture_topics.py", "captures.sh",
-              "coeurs_reserves.py",
-              # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
-              "corps_sur_bringup.py",
-              "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
-              # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
-              # des secrets).
-              "docker-compose.tete.yml",
-              "docker-compose.yml",
-              "fumee_page.py", "installer-fumee.sh",
-              # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
-              "menage-shm.sh",
-              "pub.sh", "rejouer-modifiees.sh",
-              # 15/11 (567382b) : séance « Chantiers » en une commande.
-              "seance-chantiers.sh",
-              # 22/11 : épreuve AU de l'onglet « Audio » (fausse veille, sans casque).
-              "validate-audio.sh",
-              "validate-catalogue.sh", "validate-conversation.sh",
-              # 20/11 (A0-4) : épreuves CS du corps sûr.
-              "validate-corps-sur.sh", "validate-data-edit.sh",
-              "validate-jeu-a1.sh", "validate-machines.sh",
-              "validate-namespace.sh", "validate-objets.sh", "validate-rehearsal-chantiers.sh", "validate-rehearsal-faults.sh",
-              "validate-rehearsal-route.sh",
-              # 28/11 (L3b) : épreuve SO de la sono.
-              "validate-sono.sh",
-              # 29/11 (L4a-2) : épreuve TC de la télécommande neuve.
-              "validate-telecommande.sh"]
+SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
+                     "capture_topics.py", "captures.sh",
+                     "coeurs_reserves.py",
+                     # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
+                     "corps_sur_bringup.py",
+                     "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
+                     # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
+                     # des secrets).
+                     "docker-compose.tete.yml",
+                     "docker-compose.yml",
+                     "fumee_page.py", "installer-fumee.sh",
+                     # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
+                     "menage-shm.sh",
+                     "pub.sh", "rejouer-modifiees.sh",
+                     # 15/11 (567382b) : séance « Chantiers » en une commande.
+                     "seance-chantiers.sh",
+                     # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).
+                     *SCRIPTS_DU_PLAN])
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
 SIM_MONDE = ["Dockerfile", "entree.sh"]
 # A0-4 (20/11) : + la configuration du corps sûr pour la sim, montée dans le conteneur robot.
@@ -1606,7 +1603,21 @@ def test_chemins_retires_l5_efface_du_pi_les_scripts_de_pwm_roues_direct():
     supprimés du dépôt ET effacés du Pi (le rsync n'efface rien). Écrits en dur."""
     retires = yaml.safe_load(VARS.read_text(encoding="utf-8"))["chemins_retires_l5"]
     assert retires == ["src/didier_core/test/sandbox/elec/test_16pwm_motor.py",
-                       "src/didier_core/test/sandbox/elec/16channel_relay.py"]
+                       "src/didier_core/test/sandbox/elec/16channel_relay.py",
+                       # L5-5d (D15) : code mort supprimé du dépôt, effacé des Pi.
+                       "src/didier_core/test/sandbox",
+                       "src/didier_core/test/without-ros",
+                       "src/didier_core/didier_core/db",
+                       "src/dadou_utils_ros/dadou_utils_ros/lcd",
+                       "src/dadou_utils_ros/dadou_utils_ros/fonts",
+                       "src/dadou_utils_ros/dadou_utils_ros/com",
+                       "src/dadou_utils_ros/dadou_utils_ros/static_value.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_exception.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_trace.py",
+                       "src/dadou_utils_ros/dadou_utils_ros/utils/shutdown_restart.py",
+                       "src/dadou_utils_ros/test/test_input_messages.py",
+                       # L5-5e (D13/D15) : le shim utils_static, plus importé, effacé des Pi.
+                       "src/dadou_utils_ros/dadou_utils_ros/utils_static.py"]
     taches = yaml.safe_load((DEPLOY / "roles/synchronise/tasks/main.yml").read_text(encoding="utf-8"))
     effacement = [t for t in taches if t.get("file", {}).get("state") == "absent"
                   and "chemins_retires_l5" in str(t.get("loop", ""))]

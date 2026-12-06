@@ -5,14 +5,8 @@ d'un YAML déjà chargé, puis expansion des instants « random » avec une GRAI
 Format :
   name: str ; seed: int (optionnel, défaut 0) ; duration_s: float > 0
   faults:
-    - {id?: str, type: relay|pause|kill|speed|instruction|lubie|chat,
-       t: float|"random"|"poi", duration_s: float >= 0, ...params selon le type}
-Déclencheur POI (lot R3) : `t: poi` + `poi: <nom>` -> l'élément part sur
-l'événement « enter » de ce POI (Fault.t_s = None, Fault.trigger_poi = nom),
-au plus une fois. `p` (0..1, défaut 1) le TIRE AU CHARGEMENT avec la graine :
-gardé (Scenario.faults) ou écarté une fois pour toutes (Scenario.undrawn).
-`p` n'est accepté qu'avec `t: poi` — le `p` d'un relay drop est autre chose
-(sa probabilité de drop), et les deux ensemble sont refusés (ambigu).
+    - {id?: str, type: relay|pause|kill|speed|instruction|chat,
+       t: float|"random", duration_s: float >= 0, ...params selon le type}
 Params par type (tout le reste est refusé) :
   relay       : relay (∈ RELAYS), op (∈ RELAY_OPS), p (drop, 0..1), delay_ms (delay, >0)
   pause       : process (∈ PAUSABLE)
@@ -22,22 +16,22 @@ Params par type (tout le reste est refusé) :
                 (dernière consigne externe, sinon `speed` du launch) ; restore
                 (0..1, défaut 1.0) n'est plus que le dernier recours
   instruction : text (str non vide) ; avec duration_s > 0, levée ("") à la fin
-  lubie       : poi (str), text (str non vide, optionnel : sinon le champ
-                `lubie` du POI dans l'itinéraire), stop (bool, défaut true :
-                route_speed 0), restore (0..1, défaut 1.0 : dernier recours,
-                comme pour speed)
   chat        : op (∈ CHAT_FAULT_OPS sauf pass), params (dict, validé par op) :
                 delay -> delay_ms (entier >= 1) ; garble -> texts (liste de str,
                 optionnelle) ; phantom -> text (str, PONCTUELLE, cible
                 `chat:phantom`) ; deaf/mute -> rien. Hors phantom, duration_s > 0
                 OBLIGATOIRE (0 = plafond 60 s côté chat_node, pas « ponctuel »)
+Le type `lubie` (écart de jeu écrit devant un POI, lot R3) et le déclencheur POI (`t: poi`,
+`poi`, tirage `p`) qui ne servait qu'à lui sont SUPPRIMÉS depuis L5-3b (T55, décidé le 05/12) :
+le sélecteur de jeu est le seul à produire des écarts, y compris devant un objet ; un scénario
+qui en porte encore est refusé (type inconnu, `t` non numérique).
 """
 from __future__ import annotations
 
 import math
 import random
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, Dict, List, Tuple
 
 from didier_rehearsal.contracts import (CHAT_FAULT_OPS, FAULT_MAX_DURATION_S, KILLABLE, PAUSABLE,
                                        RELAYS, RELAY_OPS)
@@ -51,14 +45,10 @@ class ScenarioError(ValueError):
 class Fault:
     id: str
     type: str
-    t_s: float | None   # instant de début (après expansion) ; None = déclenchée par un POI
+    t_s: float          # instant de début (après expansion)
     duration_s: float   # 0 = ponctuelle
     params: Dict[str, Any]
     target: str         # clé d'exclusion : deux pannes sur la même cible ne se chevauchent pas
-    trigger_poi: str | None = None   # t: poi -> nom du POI dont l'« enter » la déclenche
-    # Probabilité de tirage d'un déclencheur POI — DÉJÀ tirée au chargement,
-    # gardée pour le journal seulement (ne pas confondre avec params["p"] d'un relay drop).
-    draw_p: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -66,11 +56,7 @@ class Scenario:
     name: str
     seed: int
     duration_s: float
-    # Temporelles triées par (t_s, id), PUIS déclencheurs POI triés par (poi, id).
-    faults: Tuple[Fault, ...]
-    # ids des déclencheurs POI écartés par le tirage (ordre du fichier) : le
-    # journal dit ce qui n'a PAS été tiré, David ne le voit pas.
-    undrawn: Tuple[str, ...] = ()
+    faults: Tuple[Fault, ...]   # triées par (t_s, id)
 
 
 def _num(v, where, *, lo=None, hi=None) -> float:
@@ -115,10 +101,9 @@ def _chat_params(op: str, raw, where: str) -> Dict[str, Any]:
     return out
 
 
-def _validate_params(ftype: str, raw: dict, where: str, trigger_keys: set) -> Tuple[Dict[str, Any], str]:
-    """-> (params validés, cible d'exclusion). `trigger_keys` : clés du
-    déclencheur POI (poi, p), validées à part par _trigger."""
-    known = {"id", "type", "t", "duration_s"} | trigger_keys
+def _validate_params(ftype: str, raw: dict, where: str) -> Tuple[Dict[str, Any], str]:
+    """-> (params validés, cible d'exclusion)."""
+    known = {"id", "type", "t", "duration_s"}
     if ftype == "relay":
         relay = raw.get("relay")
         if relay not in RELAYS:
@@ -156,24 +141,6 @@ def _validate_params(ftype: str, raw: dict, where: str, trigger_keys: set) -> Tu
         if not isinstance(text, str) or not text.strip():
             raise ScenarioError(f"{where}.text : chaîne non vide attendue")
         params = {"text": text}; known |= {"text"}; target = "instruction"
-    elif ftype == "lubie":
-        poi = raw.get("poi")
-        if not isinstance(poi, str) or not poi:
-            raise ScenarioError(f"{where}.poi : nom de POI non vide attendu")
-        # Absent = le champ `lubie` du POI dans l'itinéraire (résolu par le
-        # node). Vide est refusé : "" publié voudrait dire « consigne levée ».
-        text = raw.get("text")
-        if text is not None and (not isinstance(text, str) or not text.strip()):
-            raise ScenarioError(f"{where}.text : chaîne non vide attendue (ou absente : lubie du POI)")
-        stop = raw.get("stop", True)
-        if not isinstance(stop, bool):
-            raise ScenarioError(f"{where}.stop : booléen attendu")
-        params = {"poi": poi, "text": text, "stop": stop,
-                  "restore": _num(raw.get("restore", 1.0), f"{where}.restore", lo=0.0, hi=1.0)}
-        known |= {"poi", "text", "stop", "restore"}
-        # Cible « speed » (étude §13.4) : la lubie arrête Didier par route_speed ;
-        # une batterie faible au même moment se marcherait dessus -> sautée.
-        target = "speed"
     elif ftype == "chat":
         op = raw.get("op")
         if op not in CHAT_FAULT_OPS or op == "pass":
@@ -191,44 +158,9 @@ def _validate_params(ftype: str, raw: dict, where: str, trigger_keys: set) -> Tu
     return params, target
 
 
-def _trigger(ftype: str, raw: dict, where: str) -> Tuple[str | None, float]:
-    """-> (POI déclencheur, probabilité de tirage) ; (None, 1.0) hors `t: poi`."""
-    if raw.get("t") != "poi":
-        # Le `p` d'un relay est sa probabilité de DROP (params), pas un tirage.
-        if "p" in raw and ftype != "relay":
-            raise ScenarioError(f"{where}.p : tirage au chargement réservé aux déclencheurs « t: poi »")
-        return None, 1.0
-    poi = raw.get("poi")
-    if not isinstance(poi, str) or not poi:
-        raise ScenarioError(f"{where}.poi : nom de POI non vide attendu avec « t: poi »")
-    if ftype == "relay" and "p" in raw:
-        # Probabilité de drop OU de tirage ? On refuse plutôt que de deviner.
-        raise ScenarioError(f"{where}.p : ambigu sur un relay déclenché par POI (drop ou tirage ?), refusé")
-    return poi, _num(raw.get("p", 1.0), f"{where}.p", lo=0.0, hi=1.0)
-
-
-def _check_poi_refs(ftype: str, params: dict, trigger_poi: str | None,
-                    pois: Mapping[str, str], where: str) -> None:
-    """Références à l'itinéraire (nom de POI -> texte de sa lubie). Vérifiées
-    pour TOUS les éléments, tirés ou non : un scénario ne doit pas être
-    accepté avec une graine et refusé avec une autre."""
-    if trigger_poi is not None and trigger_poi not in pois:
-        raise ScenarioError(f"{where}.poi : POI « {trigger_poi} » absent de l'itinéraire")
-    if ftype == "lubie":
-        poi = params["poi"]
-        if poi not in pois:
-            raise ScenarioError(f"{where}.poi : POI « {poi} » absent de l'itinéraire")
-        if params["text"] is None and not pois[poi].strip():
-            raise ScenarioError(f"{where}.text : absent, et le POI « {poi} » n'a pas de champ lubie")
-
-
-def load_scenario(data: dict, *, seed: int | None = None,
-                  pois: Mapping[str, str] | None = None) -> Scenario:
+def load_scenario(data: dict, *, seed: int | None = None) -> Scenario:
     """dict -> Scenario validé et EXPANSÉ (les t: random sont tirés avec la
-    graine ; `seed` en argument écrase celle du fichier — pour rejouer).
-    `pois` (nom -> lubie, depuis l'itinéraire) : si fourni, chaque POI
-    référencé (déclencheur, lubie) doit y exister, et une lubie sans `text`
-    doit y trouver un texte. None = pas de vérification (tests, contrats)."""
+    graine ; `seed` en argument écrase celle du fichier — pour rejouer)."""
     if not isinstance(data, dict):
         raise ScenarioError("scénario : dictionnaire attendu à la racine")
     name = data.get("name")
@@ -245,20 +177,13 @@ def load_scenario(data: dict, *, seed: int | None = None,
 
     rng = random.Random(seed)
     faults: List[Fault] = []
-    triggers: List[Fault] = []   # déclencheurs POI, tirés APRÈS la boucle
     ids = set()
     for i, raw in enumerate(raw_faults):
         where = f"faults[{i}]"
         if not isinstance(raw, dict):
             raise ScenarioError(f"{where} : dictionnaire attendu")
         ftype = raw.get("type")
-        by_poi = raw.get("t") == "poi"
-        # Déclencheur d'abord : un `p` hors `t: poi` reçoit SON message, pas
-        # un « clés inconnues » qui ne dirait pas pourquoi.
-        trigger_poi, draw_p = _trigger(str(ftype), raw, where)
-        params, target = _validate_params(str(ftype), raw, where, {"poi", "p"} if by_poi else set())
-        if pois is not None:
-            _check_poi_refs(str(ftype), params, trigger_poi, pois, where)
+        params, target = _validate_params(str(ftype), raw, where)
         max_d = FAULT_MAX_DURATION_S[ftype]
         d = _num(raw.get("duration_s", 0.0), f"{where}.duration_s", lo=0.0)
         if max_d == 0.0 and d != 0.0:
@@ -274,9 +199,7 @@ def load_scenario(data: dict, *, seed: int | None = None,
         if d > max_d:
             raise ScenarioError(f"{where}.duration_s : {d} > maximum {max_d} pour {ftype}")
         t_raw = raw.get("t")
-        if by_poi:
-            t = None
-        elif t_raw == "random":
+        if t_raw == "random":
             # Tirage déterministe, dans l'ordre du fichier : la graine fixe tout.
             t = round(rng.uniform(0.0, max(0.0, duration - d)), 3)
         else:
@@ -287,23 +210,7 @@ def load_scenario(data: dict, *, seed: int | None = None,
         if fid in ids:
             raise ScenarioError(f"{where}.id : identifiant en double « {fid} »")
         ids.add(fid)
-        fault = Fault(fid, str(ftype), t, d, params, target, trigger_poi, draw_p)
-        (triggers if by_poi else faults).append(fault)
-
-    # Tirage des déclencheurs POI APRÈS toutes les expansions `random`, dans
-    # l'ordre du fichier : ajouter une lubie ne décale aucun instant tiré (les
-    # timelines R2 restent identiques). Chaque déclencheur consomme UN tirage,
-    # même à p = 1 : changer un p ne décale pas les tirages des suivants.
-    # Revers assumé : ajouter un `t: random` décale les tirages POI.
-    kept: List[Fault] = []
-    undrawn: List[str] = []
-    for f in triggers:
-        if rng.random() < f.draw_p:
-            kept.append(f)
-        else:
-            undrawn.append(f.id)
+        faults.append(Fault(fid, str(ftype), t, d, params, target))
 
     faults.sort(key=lambda f: (f.t_s, f.id))
-    kept.sort(key=lambda f: (f.trigger_poi, f.id))
-    return Scenario(name=name, seed=seed, duration_s=duration, faults=tuple(faults + kept),
-                    undrawn=tuple(undrawn))
+    return Scenario(name=name, seed=seed, duration_s=duration, faults=tuple(faults))

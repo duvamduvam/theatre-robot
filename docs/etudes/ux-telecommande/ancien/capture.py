@@ -4,7 +4,7 @@ import subprocess, sys, time
 sys.argv = ["capture"]
 from controller.gui.small_gui import SmallGui
 from controller.control_static import PLAYLIST, CONTROL, CONFIG
-from dadou_utils_ros.utils_static import MODE, DEFAULT
+from theatre_contrats.keys import MODE, DEFAULT
 
 class FauxNoeud:
     def publish(self, m): print("publierait", m)

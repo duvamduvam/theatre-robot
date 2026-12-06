@@ -7,6 +7,10 @@ récepteur. C'est exactement ce qui s'est produit avec le bug MODE (commit c08eb
 2025-09-27) : une constante partagée modifiée d'un côté a cassé le mode random des
 animations (bras/yeux inertes) sans qu'aucun test ne rougisse.
 
+L5-5e (05/12) : le shim n'existe plus ; les noms du contrat sont importés de
+theatre_contrats.organs/topics/keys, les clés non contrat de didier_core.robot_static et
+dadou_utils_ros.constantes (leurs nouvelles maisons). Les valeurs gravées ne changent pas.
+
 Ce fichier fige donc, constante par constante, la valeur LITTÉRALE de chaque nom du
 contrat partagé (topics StringTime, clés de payload JSON, directions, couleurs,
 chemins...). Si ce test rougit, c'est qu'une valeur du contrat a changé : il faut
@@ -20,25 +24,31 @@ Les constantes mono-consommateur robot ont été rapatriées dans robot/robot_st
 l'implémentation interne du robot.
 """
 
-from dadou_utils_ros.utils_static import (
+from theatre_contrats.organs import (
+    AUDIO, FACE, WHEELS, ROBOT_LIGHTS,
+    NECK, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE, RELAY,
+)
+from theatre_contrats.topics import (
+    ANIMATION, ANIMATION_STATE, LIGHTS, SYSTEM, SPEAK, EXPRESSION,
+)
+from theatre_contrats.keys import (
     A, B, X, Y, UP, DOWN, LEFT, RIGHT,
     FORWARD, BACKWARD, STOP,
-    ANGLO, AUDIO, AUDIOS, AUDIOS_DIRECTORY,
-    ANIMATION, ANIMATION_STATE, FACE, FACES,
-    WHEELS, WHEEL_LEFT, WHEEL_RIGHT,
-    LIGHTS, ROBOT_LIGHTS,
-    NECK, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE, MOUTH,
-    SYSTEM, SPEAK, RELAY,
+    ANGLO, AUDIOS, FACES,
+    WHEEL_LEFT, WHEEL_RIGHT, MOUTH,
     KEY, KEYS, NAME, TYPE, MODE, METHOD, COLOR, BRIGHTNESS,
-    DURATION, LOOP, SPEED, EXPRESSION, SEQUENCES, DEVICES, INCLINO, JOYSTICK,
-    DEFAULT, NORMAL, RANDOM, ORANGE, MSG_SIZE, SERIAL_ID,
-    JSON_AUDIOS, JSON_CONFIG, JSON_DIRECTORY, JSON_EXPRESSIONS,
+    DURATION, LOOP, SPEED, SEQUENCES, DEVICES, INCLINO, JOYSTICK,
+    DEFAULT, NORMAL, RANDOM,
+)
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import (
+    AUDIOS_DIRECTORY, MSG_SIZE, SERIAL_ID,
+    JSON_AUDIOS, JSON_CONFIG, JSON_EXPRESSIONS,
     JSON_LIGHTS, JSON_LIGHTS_BASE,
     BASE_PATH, CONFIG_DIRECTORY, LOGGING_CONFIG_FILE, LOGGING_CONFIG_TEST_FILE,
     LOGGING_DIRECTORY, LOGGING_FILE_NAME, LOGGING_TEST_FILE_NAME,
     MEDIAS_DIRECTORY, PROJECT_DIRECTORY, SEQUENCES_DIRECTORY, SRC_DIRECTORY,
     VISUAL_DIRECTORY,
-    RPI_TYPE,
 )
 
 
@@ -128,7 +138,6 @@ class TestContratClesPayload:
         assert DEFAULT == 'default'
         assert NORMAL == 'normal'
         assert RANDOM == 'random'
-        assert ORANGE == 'orange'
         assert MSG_SIZE == "msg_size"
         assert SERIAL_ID == 'serial_id'
         assert ANGLO == 'anglo'
@@ -167,9 +176,3 @@ class TestContratCheminsEtRepertoires:
         # corriger le contrat, seulement de détecter s'il bouge sans le vouloir.
         assert VISUAL_DIRECTORY == 'src path'
 
-
-class TestContratPlateforme:
-    """Identification de plateforme (Raspberry Pi vs laptop de dev)."""
-
-    def test_rpi_type(self):
-        assert RPI_TYPE == ['armv7l', 'aarch64']

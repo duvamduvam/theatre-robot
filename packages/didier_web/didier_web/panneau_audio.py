@@ -11,7 +11,7 @@ sans rien supposer :
 et en tire UN verdict (ok / attention / ko / attente), un message clair et l'action à faire.
 
 Aucun import ROS ni aiohttp (même règle que web_protocol.py) : testé par
-packages/didier_core/test/unit/test_panneau_audio.py, valeurs gravées.
+packages/didier_web/test/test_panneau_audio.py, valeurs gravées.
 """
 
 from __future__ import annotations

@@ -109,7 +109,7 @@ class Sim:
         return None
 
     def demarrer(self, ep):
-        monde, regie, jeu, self.tete = ep.cle_sim
+        monde, regie, self.tete = ep.cle_sim
         self.vivante, self.cle, self.servie, self.sondee = True, ep.cle_sim, False, False  # à nous dès le `up`
         self.servies = []
         self.demarrages += 1
@@ -130,7 +130,7 @@ class Sim:
         cause = self.attendre_pret()
         if cause:
             return cause
-        if regie and not self.lancer_corps(regie, jeu):
+        if regie and not self.lancer_corps(regie):
             return "chaîne roues absente, ou régisseur (monde) / regard (robot) non démarrés"
         return None
 
@@ -174,6 +174,7 @@ class Sim:
             rtf = float(lu[-1]) if lu else 0.0
             if self.f.rtf is None:
                 self.f.rtf = rtf
+            self.f.rtf_bas = rtf if self.f.rtf_bas is None else min(self.f.rtf_bas, rtf)   # bilan thermique
             r = {"id": ident, "obtenu": "{:.3f}".format(rtf), "journal": "rtf.log"}
             if "messages=0" in texte:
                 return {**r, "statut": "rouge", "detail": "aucun message sur /clock en 120 s : Gazebo ne publie rien"}
@@ -185,16 +186,19 @@ class Sim:
         return {**r, "statut": "invalide", "detail": "invalide : temps réel {:.3f} < {} deux fois, à 2 min "
                                                      "d'écart (PC trop occupé)".format(rtf, self.f.rtf_min)}
 
-    def lancer_corps(self, regie, jeu):
-        """Régisseur (monde) + regard (robot) ; la chaîne roues tourne déjà (vrai bringup)."""
+    def lancer_corps(self, regie):
+        """Régisseur et sélecteur de jeu (monde, toujours ensemble depuis L5-3) + regard (robot) ;
+        la chaîne roues tourne déjà (vrai bringup)."""
         self.attendre("lib/didier_rehearsal/director", False, 30)
         if not self.attendre("/twist_deadman( |$)", True, 30):
             return False
-        self.sy.sortie(["docker", "exec", "-d", dans("monde"), "bash", "-c", ROS + "ros2 launch didier_rehearsal "
-                        "rehearsal.launch.py route:=chantiers scenario:={}{}".format(regie, " jeu:=true" if jeu else "")])
+        self.sy.sortie(["docker", "exec", "-d", dans("monde"), "bash", "-c", ROS + "ros2 launch didier_jeu "
+                        "jeu.launch.py route:=chantiers scenario:={}".format(regie)])
         self.sy.sortie(["docker", "exec", "-d", dans("robot"), "bash", "-c",
                         ROS + "ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier"])
-        if not (self.attendre("lib/didier_rehearsal/director", True, 60) and self.attendre("gaze_follower", True, 60)):
+        # jeu_node aussi (L5-3) : sans lui, le régisseur n'entend plus le « stop » de la bouche.
+        if not (self.attendre("lib/didier_rehearsal/director", True, 60) and self.attendre("lib/didier_jeu/jeu_node", True, 60)
+                and self.attendre("gaze_follower", True, 60)):
             return False
         self.f.pause(20)   # les nœuds s'apparient avant que le script ne les sonde
         return True

@@ -409,6 +409,11 @@
   color: #fff;
 }
 .jeu-stop:hover { background: #ec4136; }
+/* T56 : l'accusé du gros STOP (scene_jeu.js, peindreStopJeu). Cliqué sans accusé : il clignote,
+   rouge / sombre (une seconde) ; accusé : gris, jusqu'à ce que Didier reparte. Après :hover. */
+.jeu-stop.jeu-stop-attente { animation: jeu-stop-clignote 1s steps(1, end) infinite; }
+@keyframes jeu-stop-clignote { 50% { background: #2a1214; color: var(--stop); } }
+.jeu-stop.jeu-stop-accuse { background: #5d544f; border-color: #8a7f78; color: #f4ede2; }
 /* L4c : la touche ALLUMÉE dit l'état (paire_jeu.py). STOP ne pâlit jamais (unique, toujours
    rouge) : allumé, il prend un anneau blanc ; GO allumé passe au vert plein. */
 .jeu-stop.jeu-allume { box-shadow: 0 0 0 3px #fff, 0 0 18px var(--stop); }

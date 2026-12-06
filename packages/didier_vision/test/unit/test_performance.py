@@ -1,5 +1,5 @@
 """Tests de didier_vision/ai/performance.py — logique PURE, stdlib uniquement
-(json + dadou_utils_ros.utils_static, lui-même stdlib-only : aucun rclpy).
+(json + theatre_contrats, lui-même stdlib-only : aucun rclpy).
 
 Convention : chaque test vérifie le topic ET le payload EXACTS (json.dumps
 littéral), pas seulement "quelque chose a été renvoyé" — ce sont des messages
@@ -9,7 +9,8 @@ l'animation côté robot sans lever d'erreur Python.
 """
 import json
 
-from dadou_utils_ros.utils_static import ANIMATION, FACE
+from theatre_contrats.organs import FACE
+from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai.performance import (
     RosMessage,

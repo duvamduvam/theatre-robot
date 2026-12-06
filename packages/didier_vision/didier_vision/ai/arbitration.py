@@ -1,6 +1,6 @@
 """Gate de publication AMONT sur le topic `animation_state` — logique PURE
-(stdlib uniquement, comme didier_vision.ai.performance : au plus FACE/ANIMATION de
-dadou_utils_ros.utils_static, zéro import rclpy).
+(stdlib uniquement, comme didier_vision.ai.performance : au plus ANIMATION du
+contrat theatre_contrats, zéro import rclpy).
 
 POURQUOI ce gate existe : étude d'arbitrage des actionneurs du 2026-07-12
 (dadou_robot_ros/docs/etude-arbitrage-actionneurs.md, §3/§5/§6) — sur scène,
@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from dadou_utils_ros.utils_static import ANIMATION
+from theatre_contrats.topics import ANIMATION
 
 # Seule séquence que le chat lance et possède (cf. didier_vision.ai.performance.
 # speaking_start/speaking_stop) : le stop ciblé ci-dessous ne doit jamais

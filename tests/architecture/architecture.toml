@@ -15,12 +15,12 @@ seuil = 1000
 
 [taille.plafonds]
 "packages/didier_vision/didier_vision/ai/conversation.py" = 2498
-"packages/didier_web/static/scene.js" = 1907   # entré au cliquet le 30/11 (D17 : le JS était hors champ)
-"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1588
-"packages/didier_jeu/didier_jeu/selecteur.py" = 1502
-"packages/didier_rehearsal/didier_rehearsal/director.py" = 1309
-"packages/didier_web/didier_web/web_bridge_node.py" = 1086   # L4c (30/11) : vidéo sortie dans video.py (D20)
-"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1129
+"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1587
+"packages/didier_jeu/didier_jeu/selecteur.py" = 1501
+"packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1022   # L5-3b : lubies du scénario et déclencheurs POI supprimés (T55)
+# L5-7a (05/12) : web_bridge_node.py découpé (D11), 1 085 -> sous le seuil : son plafond est retiré.
+# L5-7b (05/12) : director.py découpé (D11), 1 309 -> sous le seuil : son plafond est retiré.
+# L5-7c (05/12) : scene.js découpé en 11 scripts classiques (D11), 1 907 -> 339 : son plafond est retiré.
 
 # ------------------------------------------------------------------ dépendances entre paquets
 # Qui dépend du code de qui (code hors tests de packages/, Python sans extension compris, D35) :
@@ -32,28 +32,32 @@ seuil = 1000
 theatre_contrats = []
 theatre_interfaces = []
 theatre_gabarit = ["theatre_contrats", "theatre_interfaces",
-                   "didier_core"]         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
+                   "didier_core",         # DETTE (chemin) : essais.py lit des tests du cœur (gestes G2)
+                   "didier_web"]          # DETTE (chemin, T15) : et ceux du pont web, déménagés en L5-4a
 sono_core = ["theatre_gabarit", "theatre_contrats",
              "theatre_interfaces"]       # type cité par son nom (contrat.py), résolu par le gabarit
 telecommande_core = ["theatre_gabarit", "theatre_contrats", "theatre_interfaces"]   # L4a (29/11) : ni didier_rehearsal ni didier_web
-dadou_utils_ros = ["theatre_contrats"]
+dadou_utils_ros = []   # L5-5e : le shim utils_static (seul importeur du contrat) est supprimé
 didier_description = []
 didier_sim = ["theatre_contrats", "theatre_interfaces"]   # scripts/ sans extension (D35, 01/12)
-didier_drive = ["theatre_interfaces"]
+didier_drive = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : nom de roues/battement au contrat (D4)
 didier_corps_sur = ["theatre_contrats", "theatre_interfaces"]
 didier_perception = ["theatre_contrats", "theatre_interfaces"]
 didier_web = ["theatre_contrats", "theatre_interfaces"]
-didier_bringup = ["dadou_utils_ros", "didier_core"]
+didier_bringup = ["didier_core",
+                  "theatre_contrats"]     # L5-2b : complement_sim lit le domaine au contrat (D12)
+                                          # L5-5e : organes au contrat, plus par dadou_utils_ros
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
-didier_vision = ["theatre_contrats", "theatre_interfaces", "dadou_utils_ros",
-                 "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
-                 "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
+# L5-5e : didier_vision → dadou_utils_ros retirée (le shim utils_static ne lui servait qu'au contrat).
+didier_vision = ["theatre_contrats", "theatre_interfaces"]
+# L5 T15 (05/12) : banc_pointage.py (compute_tours, chantiers.yaml, chantiers.sdf) déménagé dans atelier/outils/ :
+# arêtes didier_vision → didier_rehearsal et → didier_sim retirées.
+# L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).
 didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
-                    "didier_core",        # DETTE : journal de diagnostic (à mettre dans une lib commune)
-                    "didier_corps_sur"]   # DETTE : à passer par un contrat
+                    "didier_corps_sur"]   # voulue (D4, décidé le 05/12) : garde « aller voir » lue dans les réglages du corps sûr
 didier_jeu = ["theatre_contrats", "theatre_interfaces",
-              "didier_rehearsal",         # DETTE : contrats chat_move/POI vivent dans didier_rehearsal.contracts
-              "didier_core"]              # DETTE : journal de diagnostic
+              "didier_rehearsal"]         # DETTE : route_state, route_state_cause, route_goto_result et
+                                          # check_domain (D12) ; chat_move/POI au contrat depuis L5-2b
 
 # ------------------------------------------------------------------ dépendances de lancement
 # Un launch (ou le code) qui démarre le nœud d'un voisin (`package="…"`) ou lit son share
@@ -64,16 +68,14 @@ didier_bringup = ["didier_core", "didier_drive", "didier_web"]
 didier_drive = ["didier_corps_sur"]      # drive.launch.py lance le corps sûr devant twist_mux (A0-4)
 didier_sim = ["didier_description"]      # monde.launch.py lit l'URDF
 didier_vision = ["didier_perception"]    # vision.launch.py lance objets_node
-didier_rehearsal = ["didier_jeu"]        # DETTE (cycle) : rehearsal.launch.py lance jeu_node
+didier_jeu = ["didier_rehearsal"]        # L5-3 : jeu.launch.py inclut rehearsal.launch.py (même sens que le code)
 
 # ------------------------------------------------------------------ cycles
 # Sur le graphe code + lancement. Un cycle déclaré est une dette NOMMÉE, à casser en L5 ; tout
 # autre cycle rougit (on le casse, on ne l'ajoute pas ici).
 [cycles]
-autorises = [
-    ["didier_jeu", "didier_rehearsal"],   # D7/L5 : jeu importe rehearsal.contracts, rehearsal lance jeu
-                                          # (exec_depend retiré pour contourner : colcon n'ordonne plus)
-]
+autorises = []   # L5-3 (05/12) : le cycle didier_jeu ↔ didier_rehearsal est cassé (le régisseur ne lance
+                 # plus jeu_node ; c'est jeu.launch.py qui inclut la répétition)
 
 # ------------------------------------------------------------------ dépendances de test
 # Ce que les tests d'un paquet importent ou lisent chez un voisin, EN PLUS de ce que son code a
@@ -83,9 +85,11 @@ didier_core = ["didier_bringup", "didier_corps_sur", "didier_description", "didi
                "didier_rehearsal", "didier_sim", "didier_vision", "didier_web", "sono_core",
                "telecommande_core"]       # le cœur porte les tests transverses du dépôt (L5)
 didier_corps_sur = ["didier_core", "didier_drive", "didier_rehearsal", "didier_web"]   # test_contrat_node.py
-didier_drive = ["theatre_contrats"]      # L5-1 : ses tests chez lui (D5) comparent au contrat
-didier_jeu = ["didier_vision"]
+didier_jeu = ["didier_vision",
+              "didier_core"]   # DETTE D4 : test_contrat_node relit LOOK_TOPIC de gaze_follower_node (L5-2b la montre)
 didier_perception = ["didier_rehearsal"]
+didier_web = ["didier_core"]   # L5-4 : validation_sim et l'aperçu des lumières lisent robot_config
+                               # (L5-5e : LOGGING_FILE_NAME lu dans robot_static, plus dans dadou_utils_ros)
 telecommande_core = ["didier_core", "didier_corps_sur", "didier_drive", "didier_vision",
                      "didier_web"]        # DETTE D25 : comparaisons de texte chez les voisins
 theatre_contrats = ["didier_corps_sur"]
@@ -97,9 +101,7 @@ theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L
 # Seuls écarts permis, des dettes NOMMÉES « dans la carte, absent du package.xml » ; exactes aussi
 # (une dette soldée rougit). Aucun écart dans l'autre sens.
 [package_xml.absents]
-didier_rehearsal = ["didier_jeu"]                  # cycle : exec_depend retiré exprès (L5-3)
-didier_vision = ["didier_rehearsal", "didier_sim"] # chemins de tools/banc_pointage.py (T15, L5-4)
-theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L5-4)
+theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, L5-4)
 
 # ------------------------------------------------------------------ comparaisons de texte (D25)
 # Assertions `"<texte ≥ 25 caractères avec ( = . ou {>" in …` des tests de packages/ : un test
@@ -107,12 +109,15 @@ theatre_gabarit = ["didier_core"]                  # chemin de essais.py (T15, L
 # baisse). 265 dans 38 fichiers le 01/12 (revue n°3) ; L5 les remplace par des imports de contrat.
 # 264 en L5-1 : le nom du battement se lit sur le module importé, plus dans sa source.
 # 263 en L4d-1c c-3 : le test du namespace de l'ancienne télécommande part avec elle.
+# 260 en L5-2a : battement, designate et table des causes du verrou lus au contrat (D4, D37).
+# 259 en L5-2b : le test de la vision lit le nom de chat_move_reply au contrat, plus dans contracts.py.
+# 258 en D6 (L5-4) : « 2 épreuves sur 17 vertes. » de test_fumee.py compte les épreuves de parc_sim.
 [comparaisons_de_texte]
-plafond = 263
+plafond = 258
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
 [machines]
-sim = ["theatre_interfaces"]
+sim = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : qos.latched() des sondes (D16)
 # L4d-1c c-1 : le calibrage appelle les pilotes du nœud (scripts/calibrer.py, lancé à la main).
 telecommande = ["telecommande_core"]

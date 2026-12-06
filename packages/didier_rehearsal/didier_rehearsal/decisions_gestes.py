@@ -1,0 +1,344 @@
+"""Arbitrage des gestes demandés au régisseur — logique PURE : « aller voir » (lot M1),
+« tourner » / « avancer » (lot M2), « faire le tour » (lot M3), « se tourner vers » (lot S2c),
+le vocabulaire latché des objets (objects_payload) et la réponse au geste (move_reply).
+
+Sorti de director.py le 05/12 (lot L5-7b, dette D11) sans rien changer : fonctions, décisions et
+constantes déplacées telles quelles (AST identique à l'original). director.py les ré-exporte
+par leur nom pour ses importeurs (tests). Ce module ne dépend que des contrats du paquet, des
+noms d'ordres de goto.py et de la géométrie de route.py : ni le Director, ni la voix, ni rclpy.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass
+
+from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIER_RAYON_M, GOTO_EMPRISE_INCONNUE_M,
+                                       GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_STANDOFF_M, TOUR_CLEARANCE_M,
+                                       TOUR_SENS, TOUR_SENS_DEFAUT, TURN_DEG_COMPAT, TURN_MAX_DEG)
+from didier_rehearsal.goto import forward_name, tour_name, turn_name
+from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
+
+
+# --- « Aller voir » (lot M1, spec-aller-voir.md) -------------------------------------
+
+def objects_payload(pois, tours=()) -> str:
+    """Payload LATCHÉ de rehearsal/objects (spec §2.1) : JSON liste
+    [{"name", "desc", "x", "y", "tour"}] dans l'ordre de l'itinéraire, desc =
+    nom si absente. Les alias n'y sont PAS : ils servent à la résolution ici,
+    pas au prompt. x, y (m, repère du monde = ANCRE du POI, pas le centre de
+    l'objet) ajoutés au lot A1 (02/11) pour que le sélecteur de jeu oriente le
+    regard vers l'objet d'une lubie (SIM-ONLY). `tour` (15/11) : True si le
+    POI a un tour dans `tours` (noms -> Tour, fichier généré) — chat_node le
+    dit au LLM, qui ne propose plus un tour que le régisseur refuserait
+    (« no_tour » : Didier annonçait le tour de l'éléphant, collé à la Loire).
+    Lot O1 (18/11) : le SEUL lecteur est désormais l'écrivain du tableau des objets
+    (didier_perception, carte_depuis_payload), qui reçoit aussi `alias` (la résolution d'un nom
+    dit vit dans le tableau, theatre_contrats.objets.resoudre) et, pour un POI qui a un tour,
+    `cx`, `cy` = CENTRE de la géométrie de collision (l'ancre du banc est à 1,1 m de l'objet,
+    « aller voir » doit viser l'objet : étude objets §4.1, épreuve 1) et `emprise` = rayon
+    d'emprise au sol autour de ce centre. Le fichier des tours ne garde que le rayon de l'ORBITE,
+    arrondi au 0,1 m SUPÉRIEUR de emprise + TOUR_CLEARANCE_M (tools/compute_tours.py) : orbite −
+    dégagement est donc un MAJORANT de l'emprise (exact à 0,1 m près) — revue O1 du 19/11 : c'est
+    l'emprise, pas l'orbite, qui règle la distance d'arrêt (standoff_pour) et la fusion caméra."""
+    out = []
+    for p in pois:
+        o = {"name": p.name, "desc": p.shown_desc, "alias": list(p.alias), "x": p.x, "y": p.y,
+             "tour": p.name in tours}
+        tour = tours.get(p.name) if isinstance(tours, dict) else None
+        if tour is not None:
+            o.update(cx=tour.x, cy=tour.y, emprise=round(tour.radius - TOUR_CLEARANCE_M, 3))
+        out.append(o)
+    return json.dumps(out, ensure_ascii=False)
+
+
+def move_reply(demande, effect: str, reason: str | None = None, name: str | None = None) -> str:
+    """Payload de rehearsal/chat_move_reply (topics.REHEARSAL_CHAT_MOVE_REPLY)
+    pour un geste arbitré ICI : la demande TELLE QUE REÇUE (le chat apparie par
+    égalité avec ce qu'il a émis), l'effet du journal, la sous-raison, et
+    `name` = nom de l'ORDRE parti sur route_goto quand il est accepté (celui que
+    route_goto_result renverra : « tour de elephant » ≠ « elephant ») — le chat
+    et le sélecteur n'attribuent à une demande que l'issue de SON ordre."""
+    return json.dumps({"demande": demande, "effect": effect, "reason": reason, "name": name,
+                       "source": "director"}, ensure_ascii=False)
+
+
+# Préfixe des ids d'objets de CARTE dans le tableau des objets (didier_perception :
+# ObjetCarte.id = "carte/<nom du POI>") : la régie relie un id à SON POI (tours).
+CARTE_ID_PREFIX = "carte/"
+
+
+def poi_name_of(objet) -> str | None:
+    """Nom du POI de la carte derrière un objet du tableau, ou None (objet vu par la caméra)."""
+    id_ = getattr(objet, "id", None)
+    return id_[len(CARTE_ID_PREFIX):] if isinstance(id_, str) and id_.startswith(CARTE_ID_PREFIX) else None
+
+
+def _target(intent, tableau):
+    """Objet du tableau visé par un geste, par son `id` SEULEMENT (lot O1, 18/11 : la régie ne
+    cherche plus de nom dans son YAML — le nom dit a été résolu UNE fois, dans le tableau, par
+    la bouche ou le sélecteur). None : id absent, inconnu, ou tableau pas encore reçu."""
+    id_ = intent.get("id") if isinstance(intent, dict) else None
+    return tableau.par_id(id_) if tableau is not None else None
+
+
+@dataclass(frozen=True)
+class GotoDecision:
+    # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
+    effect: str
+    objet: object | None = None   # theatre_contrats.objets.Objet
+    distance: float | None = None
+
+
+def decide_goto(intent, *, tableau, pose, off_by_david: bool) -> GotoDecision:
+    """Arbitrage d'un « aller voir » (spec §3, lot O1), dans cet ordre : objet introuvable
+    dans le tableau par son id -> « unknown » ; sans position en repère monde (la pose de la
+    régie est la vérité terrain) -> « no_position » ; route OFF par David ->
+    « route_off_by_david » (jamais de mouvement contre lui) ; pas de pose fraîche -> « no_pose »
+    (jamais deviné) ; distance pose -> objet > GOTO_MAX_DISTANCE_M -> « too_far » (borne PROPRE
+    de la régie ; « atteignable », la borne de 10 m, est jugée par les lecteurs du tableau).
+    `pose` : (x, y) ou None."""
+    objet = _target(intent, tableau)
+    if objet is None:
+        return GotoDecision("unknown")
+    if objet.x is None or objet.repere != "monde":
+        return GotoDecision("no_position", objet)
+    if off_by_david:
+        return GotoDecision("route_off_by_david", objet)
+    if pose is None:
+        return GotoDecision("no_pose", objet)
+    distance = math.hypot(objet.x - pose[0], objet.y - pose[1])
+    if distance > GOTO_MAX_DISTANCE_M:
+        return GotoDecision("too_far", objet, distance)
+    return GotoDecision("accepted", objet, distance)
+
+
+def garde_corps_sur_m(reglages) -> float:
+    """Ce que l'avant de Didier doit laisser libre devant un objet pour rester HORS de la bande
+    d'arrêt de son corps sûr (A0-4, décision du 22/11) : `caisse.x_avant` (de `base_link` à la
+    face avant du rectangle du corps sûr) + `zones.marge_arret_m` (la bande ARRET), lus dans les
+    réglages du corps sûr (`didier_corps_sur.reglages.Reglages`), jamais recopiés ici.
+
+    Pourquoi : CONV D5 (fumée 2026-11-21-2149). Garé par « va voir la table basse » à 0,55 m de la
+    table, Didier était DANS sa zone ARRET ; le corps sûr met alors tout à zéro, pivot compris, et
+    Didier ne repartait plus seul. Sortir de l'ARRET par recul ou pivot : non (relecture A0-8)."""
+    garde = float(reglages.caisse.x_avant) + float(reglages.zones.marge_arret_m)
+    if not (math.isfinite(garde) and garde > 0):
+        raise ValueError(f"garde du corps sûr non valide : {garde!r}")
+    return garde
+
+
+def standoff_pour(emprise_m, garde_corps_m: float) -> float:
+    """Distance d'arrêt (m, centre de Didier -> CENTRE de l'objet) d'un « aller voir » :
+    max(GOTO_STANDOFF_M,
+        emprise + GOTO_DIDIER_RAYON_M + GOTO_MARGE_M,   # revue O1 (19/11) : la roulette qui pivote
+        emprise + garde_corps_m + GOTO_MARGE_M)         # A0-4 (22/11) : hors de la bande ARRET
+    `garde_corps_m` = garde_corps_sur_m(réglages du corps sûr) ; GOTO_MARGE_M couvre la tolérance
+    d'arrivée de goto.py (0,3) + 0,2 m de jeu. Emprise inconnue (None), négative, non finie ou
+    absurde -> GOTO_EMPRISE_INCONNUE_M (borne prudente). Bornée à GOTO_MAX_DISTANCE_M (le plafond
+    de parse_order) : un objet plus gros que ça n'est de toute façon jamais approché."""
+    garde = _number(garde_corps_m)
+    if garde is None or garde <= 0:
+        raise ValueError(f"standoff_pour : garde du corps sûr manquante ou non valide ({garde_corps_m!r})")
+    emprise = _number(emprise_m)
+    if emprise is None or emprise < 0:
+        emprise = GOTO_EMPRISE_INCONNUE_M
+    return round(min(GOTO_MAX_DISTANCE_M,
+                     max(GOTO_STANDOFF_M, emprise + GOTO_DIDIER_RAYON_M + GOTO_MARGE_M,
+                         emprise + garde + GOTO_MARGE_M)), 2)
+
+
+def goto_order(objet, garde_corps_m: float) -> str:
+    """Payload route_goto (spec §2.3) : la position du TABLEAU (centre de l'objet quand la
+    carte le connaît), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde)."""
+    return json.dumps({"name": objet.nom, "x": objet.x, "y": objet.y,
+                       "standoff": standoff_pour(objet.emprise_m, garde_corps_m)})
+
+
+@dataclass(frozen=True)
+class GestureDecision:
+    # "accepted" | "invalid" | "route_off_by_david" | "no_pose"
+    effect: str
+    reason: str | None = None   # invalid : "illisible" | "hors_bornes" | "recul"
+    name: str | None = None     # nom de la manœuvre — MÊME texte que route_driver (goto.*_name)
+    order: str | None = None    # payload route_goto, si accepté
+
+
+def _number(value) -> float | None:
+    """Nombre fini (jamais un booléen), sinon None — jamais d'exception : un entier JSON de 400
+    chiffres faisait lever OverflowError à math.isfinite (revue O1, 19/11)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _gesture(name: str, order: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
+    """Refus communs à « aller voir », dans le même ordre (spec §7.2) : route
+    OFF par David, puis pas de pose fraîche (route_driver resterait à zéro,
+    mais le refus est DIT au journal plutôt que de laisser croire qu'il part)."""
+    if off_by_david:
+        return GestureDecision("route_off_by_david", name=name)
+    if not pose_known:
+        return GestureDecision("no_pose", name=name)
+    return GestureDecision("accepted", name=name, order=json.dumps(order))
+
+
+def decide_turn(intent: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
+    """« Tourner » (spec §7.2) : {"angle_deg": a} signé, + = GAUCHE (ROS), ou
+    compat {"sens": "gauche"|"droite"|"demi_tour"} (= +90 / −90 / +180).
+    "angle_deg" présent fait foi (illisible -> refus, pas de repli sur "sens").
+    0 < |a| ≤ TURN_MAX_DEG, sinon refus « hors_bornes » — jamais saturé : un
+    pivot faux ne tourne pas. Ordre : {"turn_rad": radians(a)}."""
+    if "angle_deg" in intent:
+        angle = _number(intent["angle_deg"])
+    else:
+        sens = intent.get("sens")
+        angle = TURN_DEG_COMPAT.get(sens.strip().lower()) if isinstance(sens, str) else None
+    if angle is None:
+        return GestureDecision("invalid", "illisible")
+    if not 0.0 < abs(angle) <= TURN_MAX_DEG:
+        return GestureDecision("invalid", "hors_bornes")
+    rad = math.radians(angle)
+    return _gesture(turn_name(rad), {"turn_rad": rad}, pose_known=pose_known, off_by_david=off_by_david)
+
+
+def decide_forward(intent: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
+    """« Avancer » (spec §7.3) : {"metres": m}, FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M.
+    Négatif -> refus « recul » (on ne recule pas), sous 0,1 m ou trop loin ->
+    « hors_bornes ».
+    Ordre : {"forward_m": m}."""
+    metres = _number(intent.get("metres"))
+    if metres is None:
+        return GestureDecision("invalid", "illisible")
+    if metres < 0.0:
+        return GestureDecision("invalid", "recul")
+    if not FORWARD_MIN_M <= metres <= FORWARD_MAX_M:
+        return GestureDecision("invalid", "hors_bornes")
+    return _gesture(forward_name(metres), {"forward_m": metres}, pose_known=pose_known,
+                    off_by_david=off_by_david)
+
+
+@dataclass(frozen=True)
+class TourDecision:
+    # "accepted" | "unknown" | "no_tour" | "invalid" | "route_off_by_david" | "no_pose" | "too_far"
+    effect: str
+    objet: object | None = None   # theatre_contrats.objets.Objet
+    reason: str | None = None     # invalid : "sens"
+    name: str | None = None       # « tour de <poi> » — MÊME texte que route_driver (goto.tour_name)
+    distance: float | None = None  # pose -> CENTRE du tour
+    order: str | None = None      # payload route_goto, si accepté
+    poi: str | None = None        # nom du POI tourné (None : objet vu)
+
+
+def decide_tour(intent: dict, *, tableau, tours, pose, off_by_david: bool) -> TourDecision:
+    """« Faire le tour de X » (spec §8.2-§8.3, lot O1), dans cet ordre : objet introuvable dans
+    le tableau par son id -> « unknown » ; objet sans tour (objet vu, ou POI absent du fichier
+    généré) -> « no_tour » ; sens autre que TOUR_SENS -> « invalid » (jamais deviné ; absent =
+    TOUR_SENS_DEFAUT) ; puis comme « aller voir » : route OFF par David, pas de pose fraîche,
+    centre du tour à plus de GOTO_MAX_DISTANCE_M. `tours` : {nom de POI: Tour} (la géométrie
+    de l'orbite reste à la régie : objets de carte seulement, §6.5) ; `pose` : (x, y) ou None.
+    Ordre : {"name", "orbit_x", "orbit_y", "orbit_r", "orbit_dir"}."""
+    objet = _target(intent, tableau)
+    if objet is None:
+        return TourDecision("unknown")
+    poi = poi_name_of(objet)
+    name = tour_name(poi or objet.nom)
+    tour: Tour | None = tours.get(poi) if poi is not None else None
+    if tour is None:
+        return TourDecision("no_tour", objet, name=name, poi=poi)
+    sens = intent.get("sens", TOUR_SENS_DEFAUT)
+    direction = TOUR_SENS.get(sens.strip().lower()) if isinstance(sens, str) else None
+    if direction is None:
+        return TourDecision("invalid", objet, reason="sens", name=name, poi=poi)
+    if off_by_david:
+        return TourDecision("route_off_by_david", objet, name=name, poi=poi)
+    if pose is None:
+        return TourDecision("no_pose", objet, name=name, poi=poi)
+    distance = math.hypot(tour.x - pose[0], tour.y - pose[1])
+    if distance > GOTO_MAX_DISTANCE_M:
+        return TourDecision("too_far", objet, name=name, distance=distance, poi=poi)
+    order = json.dumps({"name": name, "orbit_x": tour.x, "orbit_y": tour.y, "orbit_r": tour.radius,
+                        "orbit_dir": direction})
+    return TourDecision("accepted", objet, name=name, distance=distance, order=order, poi=poi)
+
+
+@dataclass(frozen=True)
+class TurnToDecision:
+    """« Se tourner vers <objet> » (lot S2c)."""
+    # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose"
+    # | "trop_pres" | "deja_face"
+    effect: str
+    objet: object | None = None   # theatre_contrats.objets.Objet
+    angle_deg: float | None = None  # angle calcule (signe, + = gauche), pour le journal
+    name: str | None = None       # « pivot +37° » — MÊME texte que route_driver (goto.turn_name)
+    order: str | None = None      # payload route_goto, si accepte
+
+
+# Sous cet ecart de cap, Didier regarde DEJA l'objet : pas de pivot (le corps sur interdit
+# les micro-pivots aveugles, et un pivot de 2° ne se voit pas). Memes 10° que la tolerance
+# d'ajustement de la spec S2c §5.
+TURN_TO_TOL_DEG = 10.0
+# Objet à moins de cette distance du CENTRE de Didier (m) : refus « trop_pres » (relecture
+# adverse S2c, 28/11). Le cap vers un point quasi confondu avec la pose tient au bruit de
+# l'odométrie — à 5 cm près, l'angle calculé peut valoir n'importe quoi. 0,3 m = la tolérance
+# d'arrivée de goto.py (arrive_tol_m) : en deçà, la régie ne sait déjà plus où est l'objet.
+TURN_TO_MIN_DISTANCE_M = 0.3
+# Écart toléré à la norme 1 du quaternion de l'odométrie : au-delà (quaternion nul, abîmé), le
+# cap qu'on en tirerait est faux SANS le dire (un quaternion nul donne un cap de 0) — refus.
+QUATERNION_NORM_TOL = 0.01
+
+
+def cap_odometrie(qx, qy, qz, qw) -> float | None:
+    """Cap (rad) d'un quaternion de l'odométrie, par la MÊME formule que route_driver
+    (route.yaw_from_quaternion), ou None s'il n'est pas un quaternion unitaire fini : nul,
+    NaN, infini, de norme ≠ 1 à QUATERNION_NORM_TOL près (relecture adverse S2c, 28/11 :
+    « se tourner vers » publiait un pivot calculé sur un cap inventé)."""
+    q = [_number(v) for v in (qx, qy, qz, qw)]
+    if any(v is None for v in q):
+        return None
+    norme = math.sqrt(sum(v * v for v in q))
+    if not abs(norme - 1.0) <= QUATERNION_NORM_TOL:
+        return None
+    return yaw_from_quaternion(*q)
+
+
+def decide_turn_to(intent: dict, *, tableau, pose, off_by_david: bool) -> TurnToDecision:
+    """« Se tourner vers un objet NOMMÉ » (spec S2c §5), dans l'ordre de `decide_goto` :
+    objet introuvable par son id -> « unknown » ; sans position FINIE en repère monde ->
+    « no_position » ; route OFF par David -> « route_off_by_david » ; pas de pose fraîche, ou
+    pose / cap non finis ou absents (quaternion refusé par cap_odometrie) -> « no_pose » (jamais
+    un angle deviné : c'est TOUT le point du lot, et jamais de `turn_rad: NaN` publié) ; objet à
+    moins de TURN_TO_MIN_DISTANCE_M du centre de Didier -> « trop_pres ».
+
+    L'angle est CALCULÉ depuis la pose (x, y, cap) et la position de l'objet, jamais lu dans
+    l'intention : le LLM nomme l'objet, il n'invente plus de valeur (séance du 25/11, « regarde
+    l'éléphant à droite » -> pivot fixe de −90°). Déjà face à moins de TURN_TO_TOL_DEG ->
+    « deja_face » (aucun ordre). Pas de refus « hors bornes » : l'angle, replié dans ]−180°,
+    180°], est toujours dans TURN_MAX_DEG (180°) — la branche, inatteignable, est retirée.
+
+    `pose` : (x, y, cap_rad) ou None ; cap_rad None = cap refusé — la SEULE décision qui a
+    besoin du cap. Ordre : {"turn_rad": ...}, celui de `decide_turn` (même chemin, mêmes bornes)."""
+    objet = _target(intent, tableau)
+    if objet is None:
+        return TurnToDecision("unknown")
+    if objet.repere != "monde" or _number(objet.x) is None or _number(objet.y) is None:
+        return TurnToDecision("no_position", objet)
+    if off_by_david:
+        return TurnToDecision("route_off_by_david", objet)
+    pose = tuple(_number(v) for v in pose) if pose is not None else None
+    if pose is None or len(pose) != 3 or any(v is None for v in pose):
+        return TurnToDecision("no_pose", objet)
+    x, y, yaw = pose
+    if math.hypot(objet.x - x, objet.y - y) < TURN_TO_MIN_DISTANCE_M:
+        return TurnToDecision("trop_pres", objet)
+    rad = wrap_angle(math.atan2(objet.y - y, objet.x - x) - yaw)
+    angle_deg = round(math.degrees(rad), 1)
+    if abs(angle_deg) < TURN_TO_TOL_DEG:
+        return TurnToDecision("deja_face", objet, angle_deg=angle_deg)
+    return TurnToDecision("accepted", objet, angle_deg=angle_deg, name=turn_name(rad),
+                          order=json.dumps({"turn_rad": rad}))

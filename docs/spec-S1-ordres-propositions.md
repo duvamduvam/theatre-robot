@@ -95,6 +95,14 @@ séance, ne lance aucune initiative (R2). La fin de séance et l'abort GARDENT l
 `lubie` du scénario ne partent pas (`fault_skip`, raison `jeu`), un seul mécanisme de lubies
 reste : celui du sélecteur. `jeu:=false` : inchangé (la fumée `validate-rehearsal-chantiers.sh`
 tourne en `jeu:=false` et doit rester verte, à vérifier).
+*Amendé par L5-3 (05/12)* : `jeu:=false` n'existe plus, le sélecteur tourne toujours ; les lubies
+du scénario sont donc toujours sautées, et V-R3 (qui les vérifiait) est à reprendre
+(`docs/tickets.md`, T55).
+*Amendé par L5-3b (05/12, T55, décidé le 05/12)* : les lubies écrites du scénario sont
+**supprimées** avec leur code (type `lubie`, déclencheur `t: poi`, paramètre `jeu`, saut
+`fault_skip` raison `jeu`) ; le sélecteur est le seul à produire des écarts. Le point 8 des
+vérifications ci-dessous n'a plus d'objet. Pour l'instant : un écart précis imposé à un endroit
+précis (mise en scène) serait donné au sélecteur, pas au régisseur.
 
 ## 4. Ce qui ne bouge pas
 
@@ -117,7 +125,8 @@ jamais refusé, R1 : plus d'exception). Aucun topic de mouvement publié sur le 
 5. Tour spontané : aucune émission sur `on_move`, quelles que soient les clés.
 6. Mot d'arrêt : `stop` `david` émis avant tout appel LLM (test existant, origine ajoutée).
 7. Régisseur hors séance : `didier` ignoré (stop et go), `david` appliqué (stop et go).
-8. `jeu:=true` : lubies du scénario en `fault_skip` raison `jeu`.
+8. `jeu:=true` : lubies du scénario en `fault_skip` raison `jeu`. *(Sans objet depuis L5-3b :
+   lubies du scénario supprimées.)*
 9. Anciennes formes (chaîne `"stop"`) lues comme `david`.
 
 Épreuves sim à réécrire si elles testent l'ancien comportement : `validate-jeu-a1.sh`,

@@ -295,7 +295,7 @@ def test_corps_sur_illisible_le_precedent_reste():
 
 def test_genres_du_verrou_egaux_entre_le_relais_et_le_contrat():
     from didier_jeu import relais
-    from didier_rehearsal.contracts import CHAT_MOVE_REPLY_VERROUS
+    from theatre_contrats.chat_move import CHAT_MOVE_REPLY_VERROUS
     from theatre_contrats import corps_etat
     assert (relais.VERROU_CONSOLE, relais.VERROU_ROUTE, relais.VERROU_VOIX) == \
         (corps_etat.VERROU_CONSOLE, corps_etat.VERROU_ROUTE, corps_etat.VERROU_VOIX) == ("console", "route", "voix")

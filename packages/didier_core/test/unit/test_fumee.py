@@ -14,6 +14,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+# D6 : services de la sim et épreuves du plan gravés UNE fois (parc_sim.py).
+from test.unit.parc_sim import CONTENEURS_SIM, IDS
+
 # L1e-4c (11/11) : la fumée et les scripts de la sim vivent dans machines/sim/ du mono-dépôt.
 SCRIPTS = pathlib.Path(__file__).resolve().parents[4] / "machines" / "sim"
 FUMEE_PY = SCRIPTS / "fumee_page.py"
@@ -92,18 +95,13 @@ def test_dernier_vert_ignore_les_rouges_et_les_essais():
 # --- compteurs et verdict ---------------------------------------------------------
 
 def test_ordre_canonique_des_epreuves():
-    assert [i for i, _ in fp.EPREUVES] == [
-        "image", "demarrage", "rtf", "namespace", "catalogue", "parle", "edition", "machines", "sono", "audio",
-        "corps_sur", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
+    assert [i for i, _ in fp.EPREUVES] == IDS
 
 
 def test_completer_marque_non_lancees_les_suivantes():
     complet = fp.completer_epreuves([{"id": "image", "statut": "vert"}, {"id": "rtf", "statut": "rouge"}])
     assert [(e["id"], e["statut"]) for e in complet] == [
-        ("image", "vert"), ("demarrage", "non_lance"), ("rtf", "rouge"), ("namespace", "non_lance"),
-        ("catalogue", "non_lance"), ("parle", "non_lance"), ("edition", "non_lance"), ("machines", "non_lance"),
-        ("sono", "non_lance"), ("audio", "non_lance"), ("corps_sur", "non_lance"), ("pannes", "non_lance"), ("chantiers", "non_lance"), ("a1", "non_lance"),
-        ("telecommande", "non_lance"), ("objets", "non_lance"), ("conversation", "non_lance")]
+        (i, {"image": "vert", "rtf": "rouge"}.get(i, "non_lance")) for i in IDS]
 
 
 # --- git : les commits de docs/fumee ne rendent pas une fumée due ------------------
@@ -380,10 +378,9 @@ def test_page_rouge_dit_ou_et_ce_qui_n_a_pas_ete_lance():
                 {"id": "rtf", "statut": "rouge", "obtenu": "0.49", "detail": "RTF 0.49 < 0.8"}]
     page = fp.rendre_page(resultat(epreuves, verdict="rouge", bloquant="rtf", rtf=0.49))
     assert "ROUGE à l&#x27;épreuve « Sonde du facteur temps réel (20 s) » : les suivantes n&#x27;ont pas été lancées." in page
-    # namespace, catalogue, parle, edition (L1d), machines (L2b), corps_sur (A0-4), chantiers, a1,
-    # audio (onglet Audio, 22/11), objets (O1), conversation, sono (L3b), pannes (V-R2, F2), telecommande (L4a-2)
-    assert page.count("non lancée") == 14
-    assert "2 épreuves sur 17 vertes." in page
+    # Toutes les épreuves après image, demarrage et rtf (le plan : parc_sim.EPREUVES_PLAN, D6).
+    assert page.count("non lancée") == len(IDS[3:])
+    assert f"2 épreuves sur {len(IDS)} vertes." in page
     assert "RTF 0.49 &lt; 0.8" in page                      # échappé
 
 
@@ -423,8 +420,10 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     assert re.findall(r'^\s*verdict\(.*?"(SO\d+) ', sono, re.M | re.S) == ["SO%d" % n for n in range(1, 13)]
     # validate-telecommande.sh (L4a-2 + L4b + L4c + L4d-1a, spec L4 §4 et §12.1) : TC1-TC22, un verdict()
     # chacun, dans l'ordre (L4d-1a : TC19 liaison perdue, TC20 le lien revient, TC21 un seul écrivain).
+    # T6 (05/12) : TC23 et TC24 (ex-V-R1) se jouent AVANT TC22, l'arrêt du service, qui reste le dernier.
     tc = (SCRIPTS / "validate-telecommande.sh").read_text(encoding="utf-8")
-    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == ["TC%d" % n for n in range(1, 23)]
+    assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == (
+        ["TC%d" % n for n in range(1, 22)] + ["TC23", "TC24", "TC22"])
     # validate-objets.sh (O1) : E1a-e, E2a-e, E4a-c, un verdict() chacun (13 ; E2e = la garde de
     # la bouche éprouvée en sim, revue O1 du 19/11).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
@@ -484,9 +483,8 @@ def test_aucun_tube_docker_vers_grep_q_dans_les_scripts_sous_pipefail():
 def test_les_conteneurs_de_la_fumee_sont_ceux_du_compose():
     import yaml
     compose = yaml.safe_load((SCRIPTS / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
-    # L3b (28/11) : + sono, le 5e service.
-    assert [compose[s]["container_name"] for s in ("monde", "robot", "vision", "telecommande", "sono")] == [
-        "didier-sim-monde", "didier-sim-robot", "didier-sim-vision", "didier-sim-telecommande", "didier-sim-sono"]
+    # Tous les services du compose, dans l'ordre du fichier (parc_sim.SERVICES_SIM, D6).
+    assert [s["container_name"] for s in compose.values()] == list(CONTENEURS_SIM)
 
 
 def test_le_programme_ne_commite_que_docs_fumee_et_n_eteint_jamais_le_pc():

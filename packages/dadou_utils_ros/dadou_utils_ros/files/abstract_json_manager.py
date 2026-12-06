@@ -2,7 +2,7 @@
 import json
 import logging
 
-from dadou_utils_ros.utils_static import JSON_DIRECTORY, BASE_PATH
+from dadou_utils_ros.constantes import JSON_DIRECTORY
 
 
 class AbstractJsonManager:
@@ -15,14 +15,6 @@ class AbstractJsonManager:
 
     def get_json_file(self, name):
         return self.json_files[name]
-
-    def get_json_keys_list(self, json_file):
-        return self.json_files[json_file].keys()
-
-    def get_element_from_key(self, json_file, key, value):
-        for result in self.json_files[json_file]:
-            if value in result[key]:
-                return result
 
     #TODO simplify with the fileUtils.open_json
     def open_json(self, file_name, directory=""):

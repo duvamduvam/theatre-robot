@@ -29,11 +29,10 @@ if not os.environ.get("DIDIER_VISION_DATA_DIR"):
 
 for chemin in (
     PKG,
-    # theatre_contrats : le shim dadou_utils_ros/utils_static.py en ré-exporte le contrat —
-    # sans ce chemin, tout import de la lib échoue sur l'hôte (pas de colcon build en dev).
+    # theatre_contrats : le contrat (noms de topics, clés), importé directement depuis L5-5e —
+    # sans ce chemin, l'import échoue sur l'hôte (pas de colcon build en dev). dadou_utils_ros
+    # n'est plus importé par la vision (L5-5e) : son chemin est retiré.
     os.path.join(PACKAGES, "theatre_contrats"),
-    # dadou_utils_ros (lib partagée, package de packages/ depuis L1e-3a).
-    os.path.join(PACKAGES, "dadou_utils_ros"),
 ):
     if chemin not in sys.path:
         sys.path.insert(0, chemin)

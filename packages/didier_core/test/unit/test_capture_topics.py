@@ -365,7 +365,7 @@ def test_aucune_epreuve_ne_mesure_avec_la_cli_echo():
 
 @pytest.mark.parametrize("script,epreuve", [
     ("validate-rehearsal-chantiers.sh", "vr3"), ("validate-rehearsal-faults.sh", "vr2"),
-    ("validate-rehearsal-route.sh", "vr1"), ("validate-catalogue.sh", "catalogue")])
+    ("validate-catalogue.sh", "catalogue")])   # T6 (05/12) : V-R1 (vr1) versé dans validate-telecommande.sh
 def test_les_epreuves_sourcent_la_bibliotheque_et_la_demarrent(script, epreuve):
     code = "\n".join(_code(SIM / script))
     assert "source /home/ros2_ws/captures.sh" in code
@@ -373,16 +373,16 @@ def test_les_epreuves_sourcent_la_bibliotheque_et_la_demarrent(script, epreuve):
     assert "capture_arreter ||" in code                    # enregistreur mort = mesure invalide, pas un verdict
 
 
-def test_v_r3_garde_ses_21_verdicts_et_ses_captures():
+def test_v_r3_garde_ses_12_verdicts_et_ses_captures():
+    # L5-3b (T55) : 21 -> 12 verdicts ; chat_instruction et route_speed ne sont plus comptés
+    # (ils ne servaient qu'aux lubies écrites du scénario, supprimées).
     src = (SIM / "validate-rehearsal-chantiers.sh").read_text(encoding="utf-8")
-    assert len(re.findall(r'^verdict "', src, re.M)) == 21
-    for topic in ("$NS/chat_instruction=theatre_interfaces/msg/StringTime",
-                  "$NS/rehearsal/chat_fault=theatre_interfaces/msg/StringTime",
-                  "$NS/route_speed=theatre_interfaces/msg/StringTime"):
+    assert len(re.findall(r'^verdict "', src, re.M)) == 12
+    for topic in ("$NS/rehearsal/chat_fault=theatre_interfaces/msg/StringTime",):
         assert f"--journal {topic}" in src
     assert "--dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche" in src
     # Les captures sont arrêtées (FIN) AVANT d'être relues.
-    assert src.index("capture_arreter ||") < src.index("capture_extraire $NS/chat_instruction msg")
+    assert src.index("capture_arreter ||") < src.index("capture_extraire $NS/rehearsal/chat_fault msg")
 
 
 def test_compose_monte_l_enregistreur_dans_monde_en_lecture_seule():

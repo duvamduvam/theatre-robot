@@ -48,10 +48,9 @@ import time
 import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, DurabilityPolicy
 from std_msgs.msg import Float64
 from theatre_interfaces.msg import StringTime
-from theatre_contrats import stringtime, topics
+from theatre_contrats import qos, stringtime, topics
 
 from didier_core.move.gaze_control import GazeControl, LookGovernor, consigne_to_radians, look_course_deg, parse_look
 
@@ -71,7 +70,7 @@ LEFT_EYE_TOPIC = "left_eye"        # StringTime : consigne 0-99 (servo œil gauc
 RIGHT_EYE_TOPIC = "right_eye"      # StringTime : consigne 0-99 (servo œil droit)
 # StringTime latché : json.dumps(nom séquence) ou "" (contrat animations_node,
 # cf. docs/etude-arbitrage-actionneurs.md lot B). Constante LITTÉRALE (et non
-# importée de dadou_utils_ros.utils_static.ANIMATION_STATE) : ce node reste
+# importée du contrat theatre_contrats, ANIMATION_STATE) : ce node reste
 # VOLONTAIREMENT autonome (cf. docstring de module) pour tourner tel quel dans
 # le conteneur de simulation, qui n'a pas la dépendance dadou_utils_ros.
 ANIMATION_STATE_TOPIC = "animation_state"
@@ -220,7 +219,7 @@ class GazeFollowerNode(Node):
         # justement l'information que le latch devait lui garantir.
         self.create_subscription(
             StringTime, ANIMATION_STATE_TOPIC, self._on_animation_state,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            qos.latched())
 
         # Timer de tick à cadence fixe.
         self.create_timer(1.0 / tick_hz, self._on_tick)

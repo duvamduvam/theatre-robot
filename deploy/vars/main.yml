@@ -27,7 +27,7 @@ chemins_deployes:
 # Packages du mono-dépôt (rôle synchronise) : rsync vers ros2_ws/src/<package> de la
 # machine. Liste PAR MACHINE : variable `packages` de l'hôte dans `hosts`, à défaut
 # `packages_default` ci-dessous = les COMMUNS (lot L1a + dadou_utils_ros au lot L1e-3a),
-# obligatoires partout (le shim utils_static.py importe theatre_contrats ; theatre_interfaces
+# obligatoires partout (les nodes importent le contrat theatre_contrats ; theatre_interfaces
 # porte StringTime ; dadou_utils_ros est la lib partagée que tous les nodes importent —
 # elle n'arrive plus par le symlink des 3 dépôts, supprimé en L1e-3a).
 # Il n'y a plus de liste « sim-only à exclure » : un package sim-only (didier_jeu) n'est
@@ -227,6 +227,21 @@ chemins_retires_l2:
 chemins_retires_l5:
   - src/didier_core/test/sandbox/elec/test_16pwm_motor.py
   - src/didier_core/test/sandbox/elec/16channel_relay.py
+  # L5-5d (05/12, D15) : code mort supprimé du dépôt ; le rsync n'efface rien, les copies
+  # restaient sur les Pi (robot, vision, télécommande pour dadou_utils_ros).
+  - src/didier_core/test/sandbox
+  - src/didier_core/test/without-ros
+  - src/didier_core/didier_core/db
+  - src/dadou_utils_ros/dadou_utils_ros/lcd
+  - src/dadou_utils_ros/dadou_utils_ros/fonts
+  - src/dadou_utils_ros/dadou_utils_ros/com
+  - src/dadou_utils_ros/dadou_utils_ros/static_value.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_exception.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/thread_with_trace.py
+  - src/dadou_utils_ros/dadou_utils_ros/utils/shutdown_restart.py
+  - src/dadou_utils_ros/test/test_input_messages.py
+  # L5-5e (05/12, D13/D15) : le shim utils_static.py n'est plus importé, supprimé du dépôt.
+  - src/dadou_utils_ros/dadou_utils_ros/utils_static.py
 
 # Déchets que l'ancien rsync a poussés dans ros2_ws/src/<projet>/ (relevé du 07/11) : venv de
 # test du PC (269 Mo robot, 342 Mo vision) et workspace colcon du banc x86 de la vision (50 Mo).

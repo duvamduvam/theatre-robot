@@ -1,0 +1,45 @@
+"""La forme de rehearsal/chat_move et de ses réponses (L5-2b, D4, ex-didier_rehearsal.contracts),
+gravée en dur : la bouche (didier_vision) écrit ces chaînes en littéral, le régisseur et le
+sélecteur les lisent ici. Les égalités avec la bouche restent gravées côté cœur
+(test_rehearsal_contract.py, test_director_gestes.py, test_director_tour.py)."""
+from theatre_contrats import chat_move as cm
+
+
+def test_origines_et_marche_gravees():
+    assert (cm.CHAT_MOVE_ORIGINE_DAVID, cm.CHAT_MOVE_ORIGINE_DIDIER) == ("david", "didier")
+    assert cm.CHAT_MOVE_ORIGINES == ("david", "didier")
+    assert cm.CHAT_MOVE_MARCHE == ("stop", "go", "pause")
+    assert cm.CHAT_MOVE_PAUSE_OBJET == "objet"
+
+
+def test_gestes_graves():
+    assert (cm.CHAT_MOVE_GOTO_CMD, cm.CHAT_MOVE_TURN_CMD, cm.CHAT_MOVE_FORWARD_CMD, cm.CHAT_MOVE_TOUR_CMD,
+            cm.CHAT_MOVE_TURN_TO_CMD) == ("aller_voir", "tourner", "avancer", "tour_de", "tourner_vers")
+
+
+def test_reponses_gravees():
+    assert (cm.CHAT_MOVE_REPLY_ACCEPTED, cm.CHAT_MOVE_REPLY_DROPPED, cm.CHAT_MOVE_REPLY_NO_REPLY,
+            cm.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE) == ("accepted", "dropped", "no_reply", "corps_indisponible")
+    assert cm.CHAT_MOVE_REPLY_JEU_REASONS == ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
+                                              "hors_atteinte", "corps_sur")
+    assert cm.CHAT_MOVE_REPLY_VERROUS == ("console", "route", "voix")
+
+
+def test_lecture_marche_normalisee_et_origine():
+    # Casse et espaces normalisés (sens sûr : « STOP » est un stop), origine lue telle quelle.
+    assert cm.lire_chat_move({"cmd": " STOP", "origine": "didier"}) == ("stop", "didier")
+    assert cm.lire_chat_move({"cmd": "go", "origine": "david"}) == ("go", "david")
+    # Anciennes formes : chaîne nue ou objet sans origine -> « david ».
+    assert cm.lire_chat_move("Pause ") == ("pause", "david")
+    assert cm.lire_chat_move({"cmd": "stop"}) == ("stop", "david")
+    # Origine hors contrat -> None (au consommateur de trancher).
+    assert cm.lire_chat_move({"cmd": "stop", "origine": "inconnu"}) == ("stop", None)
+
+
+def test_lecture_geste_rendu_tel_quel():
+    geste = {"cmd": "aller_voir", "objet": "banc", "origine": "didier"}
+    demande, origine = cm.lire_chat_move(geste)
+    assert demande is geste and origine == "didier"
+    # Valeur ni marche ni objet : rendue elle-même (invalide), origine « david ».
+    assert cm.lire_chat_move("recule") == ("recule", "david")
+    assert cm.lire_chat_move(7) == (7, "david")

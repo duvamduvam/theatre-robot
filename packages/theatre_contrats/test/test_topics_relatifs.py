@@ -24,7 +24,7 @@ def test_topics_de_la_vision_graves():
 
 def test_topics_du_jeu_graves():
     # Lot A1 (sélecteur de jeu) : valeurs DE FIL, partagées avec la page scène
-    # (didier_web) et le remap du régisseur (rehearsal.launch.py jeu:=true).
+    # (didier_web) et le remap du régisseur (rehearsal.launch.py, toujours depuis L5-3).
     assert topics.JEU_CONSOLE == "jeu/console"
     assert topics.JEU_INTENTION == "jeu/intention"
     assert topics.JEU_CHAT_MOVE == "jeu/chat_move"
@@ -64,6 +64,10 @@ def test_topics_seance_et_telecommande_graves():
     # cœur, test_rehearsal_state.py) ; telecommande/etat par telecommande_core.
     assert topics.REHEARSAL_CMD == "rehearsal/cmd"
     assert topics.REHEARSAL_STATE == "rehearsal/state"
+    # L5-2b : la voix et les points d'intérêt du régisseur (contrat seul).
+    assert topics.REHEARSAL_CHAT_MOVE == "rehearsal/chat_move"
+    assert topics.REHEARSAL_CHAT_MOVE_REPLY == "rehearsal/chat_move_reply"
+    assert topics.REHEARSAL_POI_EVENT == "rehearsal/poi_event"
     assert topics.TELECOMMANDE_ETAT == "telecommande/etat"
     assert topics.TELECOMMANDE_SIM_TOUCHER == "telecommande/sim/toucher"
     assert topics.TELECOMMANDE_SIM_MANCHE == "telecommande/sim/manche"
@@ -100,4 +104,5 @@ def test_nombre_de_topics_grave():
     # + 1 designate (lot L4a-2, 29/11 : topic ancien de la vision, nommé pour que la télécommande l'écrive).
     # + 2 (lot L4b, 29/11 : telecommande/sim/manche, telecommande/sim/figer — sim seulement).
     # + 1 roues/battement (lot L4d-1a, 30/11 : le signal de vie de twist_deadman).
-    assert len(_noms_de_topics()) == 56
+    # + 3 (lot L5-2b, 05/12 : rehearsal/chat_move, rehearsal/chat_move_reply, rehearsal/poi_event).
+    assert len(_noms_de_topics()) == 59

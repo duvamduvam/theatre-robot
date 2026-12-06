@@ -8,21 +8,19 @@ Garanties (testées) :
    SAUTÉE (action "skip"), jamais empilée ;
  - abort() arrête tout ce qui est actif, en une fois — et AVANT start() ne
    fait RIEN (un STOP égaré ne doit pas tuer la séance qui n'a pas commencé) ;
- - close_active() termine sur-le-champ la panne active d'une cible (fermeture
-   d'une lubie au fader par David) ;
- - la fin du scénario (duration_s) arrête tout ce qui reste actif ;
- - un déclencheur POI (t_s None) ne part QUE par trigger(), une seule fois ;
-   jamais atteint -> « skipped » à la fin (ou à l'abort), comme un pending.
+ - la fin du scénario (duration_s) arrête tout ce qui reste actif.
 Le node exécute les actions ; ce module ne touche à rien. messages() donne,
 pour les types purement messagers du lot R3, les messages EXACTS à publier
 (contrats partagés avec chat_node, gravés par test). speed_factor /
 speed_in_effect / fader_moved : la vitesse de cheminement telle que le
-régisseur la raisonne (rendue à la fin, référence de la fermeture au fader).
+régisseur la raisonne (rendue à la fin, référence du geste au fader).
 VoiceMove (lot I1) : les ordres de marche demandés par Didier (« go » /
 « stop »), décidés ici, exécutés par le node via route / route_speed ; lot S1
 (25/11) : chacun porte son ORIGINE, et hors séance seule la marche de David
-s'applique. Director(jeu=True) (lot S1) : les lubies du scénario ne partent
-pas quand le sélecteur de jeu tourne (« skip », raison « jeu »).
+s'applique. Les lubies écrites au scénario (type `lubie`, sautées depuis L5-3 quand le
+sélecteur tournait) et leur déclencheur POI (`t: poi`, trigger()) sont SUPPRIMÉS depuis L5-3b
+(T55, décidé le 05/12) : le sélecteur de jeu est le seul à produire des écarts ; le régisseur
+ne joue plus que des pannes, à leur instant.
 « Aller voir » (lot M1, spec-aller-voir.md) : objects_payload (vocabulaire
 latché pour chat_node), decide_goto (arbitrage : objet inconnu, route OFF par
 David, trop loin), goto_order (l'ordre à route_driver), GotoPolicy (la
@@ -35,9 +33,12 @@ David, pas de pose), même acceptation (VoiceMove.accept_goto, GotoPolicy).
 « Faire le tour » (lot M3, spec §8.3) : decide_tour — objet résolu comme
 « aller voir », refus « no_tour » s'il n'a pas de tour (fichier généré),
 mêmes refus ensuite, distance jugée au CENTRE du tour ; même acceptation.
-Réponse au geste (15/11, contracts.CHAT_MOVE_REPLY_TOPIC) : move_reply
+Réponse au geste (15/11, topics.REHEARSAL_CHAT_MOVE_REPLY) : move_reply
 construit le payload que le node publie pour CHAQUE geste arbitré — le chat
 sait enfin qu'un refus a eu lieu (sinon Didier affirmait le geste).
+Depuis L5-7b (05/12, D11) : l'arbitrage des gestes (objects_payload, move_reply, decide_*,
+goto_order, cap_odometrie…) vit dans decisions_gestes.py, la relance de la route après un kill
+(ReenablePolicy) dans relance_route.py ; les deux sont ré-exportés ici par leur nom.
 """
 from __future__ import annotations
 
@@ -47,16 +48,19 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
+from theatre_contrats.chat_move import CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE
 
-from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                       CHAT_MOVE_PAUSE, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
-                                       FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIER_RAYON_M, GOTO_EMPRISE_INCONNUE_M,
-                                       GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_STANDOFF_M, INSTRUCTION_TOPIC,
-                                       ROUTE_CMD_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSES, ROUTE_STATES, TOUR_SENS, TOUR_SENS_DEFAUT,
-                                       TOUR_CLEARANCE_M, TURN_DEG_COMPAT, TURN_MAX_DEG)
-from didier_rehearsal.goto import forward_name, tour_name, turn_name
-from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
+from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
+                                       INSTRUCTION_TOPIC, ROUTE_CMD_TOPIC, ROUTE_SPEED_TOPIC)
 from didier_rehearsal.scenario import Fault, Scenario
+
+# Ré-export (L5-7b, 05/12) : l'arbitrage des gestes vit dans decisions_gestes.py, la relance de
+# la route après un kill dans relance_route.py ; leurs importeurs (tests du paquet et d'autres
+# paquets) les lisent encore ici, par ces noms.
+from didier_rehearsal.decisions_gestes import (cap_odometrie, decide_forward, decide_goto, decide_tour,  # noqa: F401
+                                              decide_turn, decide_turn_to, garde_corps_sur_m, goto_order,
+                                              move_reply, objects_payload, poi_name_of, standoff_pour)
+from didier_rehearsal.relance_route import ReenablePolicy  # noqa: F401
 
 
 @dataclass(frozen=True)
@@ -64,20 +68,11 @@ class Action:
     kind: str     # "start" | "stop" | "skip" | "end"
     fault: Fault | None
     t_s: float
-    reason: str | None = None   # pourquoi un « skip » (None = cible occupée, la règle historique)
-
-
-# Raison du « skip » d'une lubie du scénario quand le sélecteur de jeu tourne (lot S1).
-SKIP_LUBIE_JEU = "jeu"
 
 
 class Director:
-    def __init__(self, scenario: Scenario, *, jeu: bool = False):
-        """`jeu` (lot S1, 25/11, spec-S1 §3) : le sélecteur de jeu tourne (jeu:=true) — il a
-        SES lubies ; celles du scénario sont SAUTÉES à leur échéance (« skip », raison
-        SKIP_LUBIE_JEU) : un seul mécanisme de lubies. Les autres pannes ne changent pas."""
+    def __init__(self, scenario: Scenario):
         self.scenario = scenario
-        self.jeu = jeu
         self._status: Dict[str, str] = {f.id: "pending" for f in scenario.faults}
         self._stop_at: Dict[str, float] = {}
         self._active_targets: Dict[str, str] = {}   # cible -> id de la panne active
@@ -101,8 +96,8 @@ class Director:
         return sorted(self._active_targets.values())
 
     def active_fault(self, target: str) -> Fault | None:
-        """Panne active sur `target`, ou None (mouvement à la voix : y a-t-il
-        une lubie à fermer sur la cible `speed` ?)."""
+        """Panne active sur `target`, ou None (vitesse tenue : une panne `speed` est-elle
+        active ?)."""
         fid = self._active_targets.get(target)
         return None if fid is None else next(f for f in self.scenario.faults if f.id == fid)
 
@@ -139,19 +134,6 @@ class Director:
             self._active_targets.pop(fault.target, None)
         self._stop_at.pop(fid, None)
 
-    def close_active(self, target: str, now_s: float, only_type: str = "lubie") -> List[Action]:
-        """Termine TOUT DE SUITE la panne active sur `target` si elle est du
-        type `only_type` (-> [stop]) ; sinon, ou si la cible est libre : [].
-        Usage : David bouge le fader pendant une lubie -> elle se ferme ; une
-        batterie faible (speed, même cible) ne se ferme PAS au fader."""
-        fid = self._active_targets.get(target)
-        if fid is None:
-            return []
-        fault = next(f for f in self.scenario.faults if f.id == fid)
-        if fault.type != only_type:
-            return []
-        return [self._stop(fid, now_s)]
-
     def _stop(self, fid: str, now_s: float) -> Action:
         fault = next(f for f in self.scenario.faults if f.id == fid)
         self._status[fid] = "done"
@@ -167,11 +149,7 @@ class Director:
 
     def _begin(self, f: Fault, now_s: float, start_rel: float) -> List[Action]:
         """Démarre f (fin prévue à start_rel + durée) — ou la SAUTE si sa cible
-        est occupée, jamais empilée, ou si c'est une lubie et que le jeu tourne
-        (lot S1). Dans tous les cas elle quitte « pending »."""
-        if self.jeu and f.type == "lubie":
-            self._status[f.id] = "skipped"
-            return [Action("skip", f, now_s, reason=SKIP_LUBIE_JEU)]
+        est occupée, jamais empilée. Dans tous les cas elle quitte « pending »."""
         if f.target in self._active_targets:
             self._status[f.id] = "skipped"
             return [Action("skip", f, now_s)]
@@ -186,49 +164,15 @@ class Director:
             self._stop_at[f.id] = start_rel + dur
         return actions
 
-    def trigger(self, poi_name: str, now_s: float) -> List[Action]:
-        """Événement « enter » d'un POI : démarre les déclencheurs `t: poi` de
-        ce POI encore pending, avec la même exclusion par cible que tick()
-        (arrêts échus d'abord, pour ne pas sauter une lubie à 50 ms d'une
-        cible libérée). UN SEUL déclenchement par séance, PAS de seconde
-        chance : sauté pour cible occupée, il passe « skipped » ; un 2e enter
-        (Didier repoussé en arrière par la télécommande) ne rejoue rien — la
-        lubie est liée au PASSAGE devant l'objet, pas à l'objet.
-        Avant start / après la fin : rien (le déclencheur reste pending)."""
-        if not self._started or self._ended:
-            return []
-        rel = now_s - self._t0
-        if rel >= self.scenario.duration_s:
-            return []   # le prochain tick clôt le scénario et le saute
-        actions = self._due_stops(rel, now_s)
-        for f in self.scenario.faults:
-            if f.trigger_poi == poi_name and self._status[f.id] == "pending":
-                actions.extend(self._begin(f, now_s, rel))
-        return actions
-
-    def skip_poi(self, poi_name: str, only_type: str = "lubie") -> List[str]:
-        """Saute (« skipped », définitif) les déclencheurs `t: poi` de ce POI
-        encore pending et du type `only_type` -> leurs ids. Lot M1 : la lubie
-        de l'objet qu'on VA VOIR ne part pas (son « enter » arrive pendant
-        l'approche, standoff < rayon) — Didier joue l'objet lui-même à
-        l'arrivée. Hors séance : rien (comme trigger)."""
-        if not self._started or self._ended:
-            return []
-        ids = [f.id for f in self.scenario.faults
-               if f.trigger_poi == poi_name and f.type == only_type and self._status[f.id] == "pending"]
-        for fid in ids:
-            self._status[fid] = "skipped"
-        return ids
-
     def tick(self, now_s: float) -> List[Action]:
         if not self._started or self._ended:
             return []
         rel = now_s - self._t0
         # 1. arrêts dus (avant les démarrages : libère les cibles)
         actions = self._due_stops(rel, now_s)
-        # 2. démarrages dus — les déclencheurs POI (t_s None) ne partent que par trigger()
+        # 2. démarrages dus
         for f in self.scenario.faults:
-            if f.t_s is None or self._status[f.id] != "pending" or rel < f.t_s:
+            if self._status[f.id] != "pending" or rel < f.t_s:
                 continue
             actions.extend(self._begin(f, now_s, f.t_s))
         # 3. fin de scénario
@@ -243,21 +187,12 @@ class Director:
         return actions
 
 
-MESSAGE_TYPES = ("instruction", "lubie", "chat")
-
-# Sentinelle de messages() : restore_value non fourni -> `restore` du scénario
-# (dernier recours, rétro-compatible). None, lui, veut dire « ne rien rendre ».
-SCENARIO_RESTORE = object()
+MESSAGE_TYPES = ("instruction", "chat")
 
 
-def messages(f: Fault, kind: str, lubie_text: str = "",
-             restore_value=SCENARIO_RESTORE) -> List[Tuple[str, str]]:
+def messages(f: Fault, kind: str) -> List[Tuple[str, str]]:
     """-> [(topic, payload StringTime)] d'un « start »/« stop » pour les types
-    MESSAGE_TYPES. Pur : le node publie, rien d'autre. `lubie_text` = consigne
-    RÉSOLUE de la lubie (texte du scénario ou champ `lubie` du POI).
-    `restore_value` = vitesse rendue au stop d'une lubie stop=true : le node
-    passe la vitesse EN VIGUEUR (speed_in_effect), ou None quand la lubie est
-    fermée AU FADER (David vient de fixer la vitesse : pas de route_speed).
+    MESSAGE_TYPES. Pur : le node publie, rien d'autre.
     Contrats : chat_instruction = chaîne JSON, "" = consigne levée ;
     rehearsal/chat_fault = {"op", "params", "until_ms"} — mêmes chaînes que
     les tests du dépôt vision."""
@@ -268,21 +203,6 @@ def messages(f: Fault, kind: str, lubie_text: str = "",
         # Consigne BORNÉE (R3) : levée à la fin. Ponctuelle (R2) : rien à lever,
         # chat_node la périme seul (120 s).
         return [(INSTRUCTION_TOPIC, json.dumps(""))] if f.duration_s > 0 else []
-    if f.type == "lubie":
-        if kind == "start":
-            out = [(INSTRUCTION_TOPIC, json.dumps(lubie_text, ensure_ascii=False))]
-            if p["stop"]:
-                # Didier s'arrête devant l'objet : la télécommande (prio 100), le
-                # fader ou l'expiration le font repartir.
-                out.append((ROUTE_SPEED_TOPIC, "0"))
-            return out
-        out = [(INSTRUCTION_TOPIC, json.dumps(""))]
-        # On ne rend la vitesse QUE si on l'a prise : une lubie stop=false ne
-        # doit pas écraser le fader de David en finissant.
-        value = p["restore"] if restore_value is SCENARIO_RESTORE else restore_value
-        if p["stop"] and value is not None:
-            out.append((ROUTE_SPEED_TOPIC, json.dumps(value)))
-        return out
     if f.type == "chat":
         if kind == "start":
             # Re-borné ici aussi : ce canal n'a PAS de chien de garde.
@@ -333,8 +253,7 @@ def speed_in_effect(external: float | None, initial: float | None, fallback: flo
     """Vitesse EN VIGUEUR côté route : la dernière consigne EXTERNE (fader,
     page) si connue, sinon la vitesse initiale du launch, sinon `fallback`
     (restore du scénario, dernier recours). C'est elle qu'on rend à la fin
-    d'un speed / d'une lubie — rendre le restore figé du scénario écrasait le
-    fader de David — et elle sert de référence à la fermeture au fader."""
+    d'un speed — rendre le restore figé du scénario écrasait le fader de David."""
     if external is not None:
         return external
     if initial is not None:
@@ -351,189 +270,21 @@ def fader_moved(value: float, reference: float) -> bool:
     return round(abs(value - reference), 6) > EXTERNAL_SPEED_DELTA
 
 
-def vitesse_tenue(*, arret_vocal: bool, lubie_stop: bool, panne_speed: float | None,
+def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
                   en_vigueur: float | None) -> float | None:
     """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,
-    28/11) : 0 sous un arrêt vocal (quelle que soit son origine) ou une lubie stop active ;
+    28/11) : 0 sous un arrêt vocal (quelle que soit son origine) ;
     sinon, sous une panne `speed` active, le MIN de sa valeur et de la vitesse en vigueur (le
     plus prudent gagne : un fader de David plus récent et plus bas n'est jamais écrasé,
     relecture du 28/11) ; sinon la vitesse en vigueur (fader, sinon vitesse du launch) ; None
     si elle est inconnue (jamais de vitesse inventée).
     Un route_driver qui renaît repart à la vitesse de SON launch, pas à celle-ci : le
     régisseur la rétablit, et ne rallume jamais la route tant qu'elle vaut 0."""
-    if arret_vocal or lubie_stop:
+    if arret_vocal:
         return 0
     if panne_speed is not None:
         return panne_speed if en_vigueur is None else min(panne_speed, en_vigueur)
     return en_vigueur
-
-
-@dataclass
-class Reenable:
-    fault_id: str
-    not_before_s: float
-    deadline_s: float
-    last_sent_s: float | None = None
-    held: bool = False   # déjà retenue par un arrêt (journalisé une fois)
-
-
-class ReenablePolicy:
-    """Relance de la route après un `kill` de route_driver — logique PURE, en
-    BOUCLE FERMÉE (revue du 08/10 + bug vécu le même jour). Règles :
-     - on n'arme une relance QUE si la route était ON au moment du kill
-       (état latché `route_state` OU commande `route on` vue) ;
-     - tout ordre `off` arrivé depuis l'ANNULE — jamais de « route on » contre
-       l'ordre de David ;
-     - une fois `min_delay_s` passé et le consommateur prêt, `due()` demande
-       d'envoyer « on » puis de RÉ-ESSAYER toutes les `retry_s` : un message
-       DDS unique peut se perdre pendant que les deux bouts se découvrent
-       (vécu : « on » publié 300 ms après le respawn, jamais reçu) ;
-     - la relance n'est CONFIRMÉE que par l'état latché « on » reçu après
-       `not_before` (note_state) — c'est seulement là qu'on journalise
-       route_reenable ; passé `max_delay_s` sans confirmation, elle EXPIRE et
-       le journal le dit ;
-     - SOUS UN ARRÊT (relecture adverse du 28/11 : STOP de David, reboot, la
-       relance rallumait la route et route_driver renaissait à la vitesse de
-       son launch — Didier roulait sous le verrou de David) : tant que le node
-       appelle hold() (vitesse tenue nulle), rien ne part et rien n'expire ;
-       l'échéance glisse et la relance part à la LEVÉE de l'arrêt (le « go »
-       de David pour un arrêt de David) ;
-     - abort() vide tout.
-    """
-
-    def __init__(self, *, min_delay_s: float = 6.0, max_delay_s: float = 30.0, retry_s: float = 1.0):
-        self.min_delay_s = float(min_delay_s)
-        self.max_delay_s = float(max_delay_s)
-        self.retry_s = float(retry_s)
-        self._route_on = False
-        # Le dernier ordre vu sur `route` est-il un `off` (David, page, STOP
-        # contenus) ? CEINTURE de la cause latchée ci-dessous (revue I1) : un
-        # `off` peut échapper à l'écoute et un régisseur relancé l'oublie,
-        # mais quand il a été vu, il interdit la relance vocale même après
-        # un reboot. Inchangé par note_state.
-        self._off_by_cmd = False
-        # BRETELLES (revue I1, 22/10) : état et cause LATCHÉS publiés par
-        # route_driver (None = jamais reçus). Seuls « off » + « boot » (route
-        # éteinte par un respawn) autorisent la relance vocale.
-        self._latched_state: str | None = None
-        self._cause: str | None = None
-        self._pending: List[Reenable] = []
-        # Relances rendues inutiles par un « on » venu d'ailleurs AVANT tout envoi de notre
-        # part (relecture du 28/11 : jamais de route_reenable quand rien n'est parti).
-        self._superseded: List[str] = []
-
-    @property
-    def route_on(self) -> bool:
-        return self._route_on
-
-    @property
-    def off_by_cmd(self) -> bool:
-        return self._off_by_cmd
-
-    @property
-    def cause(self) -> str | None:
-        return self._cause
-
-    @property
-    def latched_state(self) -> str | None:
-        return self._latched_state
-
-    def note_cause(self, cause) -> None:
-        """Cause latchée de l'état (route_state_cause) ; valeur hors
-        ROUTE_STATE_CAUSES ignorée (la dernière connue tient)."""
-        if cause in ROUTE_STATE_CAUSES:
-            self._cause = cause
-
-    def voice_relaunch_refusal(self) -> str | None:
-        """La voix (« go ») peut-elle relancer la route ? -> None si oui,
-        sinon la raison du refus. Seulement si l'état latché est « off » ET
-        sa cause latchée « boot » (respawn), et qu'aucun `off` n'a été vu sur
-        `route` : jamais de « route on » vocal contre l'ordre de David."""
-        if self._off_by_cmd or self._cause == "cmd":
-            return "route_off_par_david"
-        if self._cause is None:
-            return "cause_inconnue"
-        if self._latched_state != "off":
-            return "etat_inconnu"
-        return None
-
-    def voice_may_relaunch(self) -> bool:
-        return self.voice_relaunch_refusal() is None
-
-    def note_state(self, state: str, now_s: float) -> List[str]:
-        """État latché de route_driver. « on » reçu après not_before CONFIRME
-        les relances en attente (-> leurs ids). « off » (route_driver respawné
-        qui démarre éteint) n'annule RIEN. « goto » / « arrived » (lot M1) :
-        mémorisés, la route n'est PAS on (un kill pendant une manœuvre n'arme
-        aucune relance : Didier reste arrêté)."""
-        if state not in ROUTE_STATES:
-            return []
-        self._latched_state = state
-        self._route_on = state == "on"
-        if state != "on":
-            return []
-        due = [r for r in self._pending if now_s >= r.not_before_s]
-        self._pending = [r for r in self._pending if now_s < r.not_before_s]
-        # Confirmée = NOUS avons envoyé « on » ; sinon la route a été rallumée par un autre
-        # (David) : la relance tombe, sans route_reenable (pop_superseded la dit).
-        self._superseded += [r.fault_id for r in due if r.last_sent_s is None]
-        return [r.fault_id for r in due if r.last_sent_s is not None]
-
-    def pop_superseded(self) -> List[str]:
-        """Ids des relances tombées sur un « on » qu'elles n'avaient pas envoyé (note_state)."""
-        ids, self._superseded = self._superseded, []
-        return ids
-
-    def note_route_cmd(self, cmd: str) -> None:
-        """Commande vue sur `route` : seul un `off` ANNULE les relances."""
-        if cmd == "on":
-            self._route_on = True
-            self._off_by_cmd = False
-        elif cmd == "off":
-            self._route_on = False
-            self._off_by_cmd = True
-            self._pending.clear()
-
-    def arm(self, fault_id: str, now_s: float) -> bool:
-        """-> True si une relance est armée (route ON au moment du kill)."""
-        if not self._route_on:
-            return False
-        self._pending.append(Reenable(fault_id, now_s + self.min_delay_s, now_s + self.max_delay_s))
-        return True
-
-    def abort(self) -> List[str]:
-        ids = [r.fault_id for r in self._pending]
-        self._pending.clear()
-        return ids
-
-    def pending(self) -> List[str]:
-        return [r.fault_id for r in self._pending]
-
-    def hold(self, now_s: float) -> List[str]:
-        """Appelé À LA PLACE de due() tant que la vitesse tenue est nulle : aucun envoi,
-        aucune expiration ; chaque échéance est repoussée à au moins
-        now + (max_delay_s - min_delay_s), le temps de confirmer une fois l'arrêt levé.
-        -> ids retenus pour la PREMIÈRE fois (le journal le dit une fois)."""
-        fresh = []
-        for r in self._pending:
-            r.deadline_s = max(r.deadline_s, now_s + self.max_delay_s - self.min_delay_s)
-            if not r.held:
-                r.held = True
-                fresh.append(r.fault_id)
-        return fresh
-
-    def due(self, now_s: float, ready: bool) -> tuple:
-        """-> (envoyer « on » maintenant ?, ids expirés). Envoi au plus tous
-        les retry_s tant qu'une relance due n'est pas confirmée."""
-        expired = [r.fault_id for r in self._pending if now_s >= r.deadline_s]
-        self._pending = [r for r in self._pending if now_s < r.deadline_s]
-        send = False
-        if ready:
-            for r in self._pending:
-                if now_s >= r.not_before_s and (r.last_sent_s is None or now_s - r.last_sent_s >= self.retry_s):
-                    send = True
-                    r.last_sent_s = now_s
-        return send, expired
 
 
 # --- Mouvement à la voix (lot I1, 22/10, étude §13.11) ------------------------------
@@ -556,7 +307,7 @@ VOICE_ORIGINES = (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER)
 
 @dataclass(frozen=True)
 class VoiceDecision:
-    # "close_lubie" | "resume" | "relaunch" | "hold" | "ignored" ; lot M1 :
+    # "resume" | "relaunch" | "hold" | "ignored" ; lot M1 :
     # "rejoin" (« go » après une manœuvre, rien d'autre à lever) | "goto"
     # (acceptation d'un « aller voir », cf. accept_goto)
     effect: str
@@ -584,22 +335,19 @@ class VoiceMove:
        David lève tout. Origine inconnue : « stop » lu « david », « go » ignoré
        (« origine_inconnue »). La séance ne compte plus pour la marche : hors
        séance, seuls les GESTES « didier » sont refusés (geste_refuse) ;
-     - RÈGLE GÉNÉRALE (défaut trouvé en sim le 22/10 : une lubie qui finissait
-       par sa durée rendait la vitesse et Didier repartait contre l'ordre de
-       David) : tant qu'un ARRÊT VOCAL est posé, le régisseur ne publie
-       JAMAIS de vitesse non nulle, sauf par « go » (voix) ou levée au fader
-       (David). Le node l'applique aux lubies et aux pannes `speed` ;
+     - RÈGLE GÉNÉRALE (défaut trouvé en sim le 22/10 : une lubie du scénario
+       qui finissait par sa durée rendait la vitesse et Didier repartait contre
+       l'ordre de David) : tant qu'un ARRÊT VOCAL est posé, le régisseur ne
+       publie JAMAIS de vitesse non nulle, sauf par « go » (voix) ou levée au
+       fader (David). Le node l'applique aux pannes `speed` ;
      - « stop » : route_speed 0 TOUJOURS republié (idempotent, revue I1 :
        un 0 perdu ou écrasé ne doit pas rendre « stop » inopérant). Pose
-       TOUJOURS l'ARRÊT VOCAL s'il n'y en a pas, même pendant une lubie stop
-       (qui reste intacte) — vitesse retenue = vitesse en vigueur, jamais
-       notre propre 0 ; la vitesse déjà retenue n'est jamais écrasée. Annule
+       TOUJOURS l'ARRÊT VOCAL s'il n'y en a pas — vitesse retenue = vitesse
+       en vigueur, jamais notre propre 0 ; la vitesse déjà retenue n'est
+       jamais écrasée. Annule
        une relance vocale en cours ;
-     - « go », dans cet ordre : lubie active -> la fermer (closed_by
-       « voix ») ; sans arrêt vocal, la lubie rend la vitesse EN VIGUEUR ;
-       avec un arrêt vocal, il est levé aussi et `speed` porte l'UNIQUE
-       vitesse à publier, min(retenue, en vigueur) ; sinon arrêt vocal -> rendre
-       la vitesse retenue (jamais plus que la vitesse en vigueur) ; sinon
+     - « go », dans cet ordre : arrêt vocal -> rendre la vitesse retenue
+       (jamais plus que la vitesse en vigueur) ; sinon
        route OFF -> relance « route on » si `relaunch_refusal` est None (état
        latché off + cause latchée boot), sinon ignoré avec cette raison
        (« route_off_par_david », « cause_inconnue », « etat_inconnu ») ;
@@ -607,14 +355,14 @@ class VoiceMove:
      - lot M1 : `rejoin` (le node le calcule par GotoPolicy.rejoin_allowed :
        Didier arrêté par une manœuvre que nous avons ordonnée, jamais contre
        un `off` de David) -> « go » relance AUSSI la route (salve), en plus
-       de la lubie fermée / de l'arrêt vocal levé ; seul, effet « rejoin » ;
+       de l'arrêt vocal levé ; seul, effet « rejoin » ;
      - le fader reste maître : une consigne externe qui s'écarte de plus de
        EXTERNAL_SPEED_DELTA de la vitesse retenue LÈVE l'arrêt vocal sans
-       rien publier (le node ferme aussi une lubie stop active). Abort et fin
+       rien publier. Abort et fin
        de séance le GARDENT (lot S1, M2 : avant, ils le levaient en silence et
        le « go » de David qui suivait ne trouvait plus de vitesse à rendre —
        Didier restait planté) ; ils n'annulent que la salve de relance
-       (fin_de_seance). Le scénario (lubie, `speed`) ne le lève JAMAIS.
+       (fin_de_seance). Le scénario (`speed`) ne le lève JAMAIS.
     """
 
     def __init__(self, *, debounce_s: float = VOICE_MOVE_DEBOUNCE_S):
@@ -652,20 +400,18 @@ class VoiceMove:
             return "arret_de_david"
         return None
 
-    def decide(self, cmd, now_s: float, *, lubie_active: bool,
+    def decide(self, cmd, now_s: float, *,
                route_on: bool, relaunch_refusal: str | None,
                speed_in_effect: float, rejoin: bool = False,
                origine: str | None = CHAT_MOVE_ORIGINE_DAVID) -> VoiceDecision:
         """Décide l'effet d'un ordre et met l'état à jour (arrêt vocal posé
-        ou levé, salve de relance armée). `lubie_active` : une lubie tient la
-        cible `speed`. `origine` : celle de contracts.lire_chat_move (None =
-        inconnue). Le node exécute : close_lubie -> close_active +
-        fermeture « voix » (+ `speed` publiée seule si non None) ; hold /
+        ou levé, salve de relance armée). `origine` : celle de
+        chat_move.lire_chat_move (None = inconnue). Le node exécute : hold /
         resume -> route_speed `speed` ; relance -> relaunch_due()."""
         if cmd == CHAT_MOVE_PAUSE:
-            # « Regarde ça » (lot « texte raccord », 18/11) : sans sélecteur de jeu
-            # (jeu:=false), personne ne relancera la route — c'est un « stop »,
-            # sens sûr, jamais une reprise automatique.
+            # « Regarde ça » (lot « texte raccord », 18/11) : le sélecteur la traite lui-même ;
+            # si une pause arrive jusqu'ici, personne ne relancera la route — c'est un
+            # « stop », sens sûr, jamais une reprise automatique.
             cmd = "stop"
         if cmd not in VOICE_COMMANDS:
             return VoiceDecision("ignored", "invalide")
@@ -689,16 +435,10 @@ class VoiceMove:
                 self._hold_before = speed_in_effect
             if self._hold_origine != CHAT_MOVE_ORIGINE_DAVID:
                 self._hold_origine = origine   # David l'emporte, jamais l'inverse
-            # 0 entier : même texte « 0 » que l'arrêt d'une lubie.
+            # 0 entier : le texte publié est « 0 ».
             return VoiceDecision("hold", speed=0)
         if rejoin:
             self._arm_relaunch(now_s)
-        if lubie_active:
-            if self._hold_before is None:
-                return VoiceDecision("close_lubie", rejoin=rejoin)
-            # Lubie ET arrêt vocal : les deux tombent, UNE seule vitesse part.
-            speed = min(self.release_hold(), speed_in_effect)
-            return VoiceDecision("close_lubie", speed=speed, rejoin=rejoin)
         if self._hold_before is not None:
             # Jamais plus vite que la vitesse en vigueur : le jitter du boîtier
             # (sous le seuil, donc arrêt maintenu) a pu la baisser un peu.
@@ -713,12 +453,11 @@ class VoiceMove:
             return VoiceDecision("relaunch")
         return VoiceDecision("ignored", "deja_en_marche")
 
-    def accept_goto(self, *, lubie_active: bool, speed_in_effect: float) -> VoiceDecision:
+    def accept_goto(self, *, speed_in_effect: float) -> VoiceDecision:
         """« Aller voir » ACCEPTÉ par le régisseur (lot M1, spec §3) : comme un
         « go » pour ce qui retient Didier — l'arrêt vocal est levé avec la
         MÊME vitesse que « go » (min(retenue, en vigueur) : jamais au-dessus
-        du fader ni d'une panne batterie) et une lubie active est fermée
-        (« close_lubie », closed_by « voix ») ; sinon effet « goto ». Une salve
+        du fader ni d'une panne batterie) ; effet « goto ». Une salve
         de relance en vol est ANNULÉE : son « route on » abandonnerait la
         manœuvre. Pas d'anti-rebond ; l'origine est jugée AVANT (geste_refuse :
         un geste « didier » n'arrive ici ni hors séance ni sous un arrêt de David)."""
@@ -726,7 +465,7 @@ class VoiceMove:
         speed = None
         if self._hold_before is not None:
             speed = min(self.release_hold(), speed_in_effect)
-        return VoiceDecision("close_lubie" if lubie_active else "goto", speed=speed)
+        return VoiceDecision("goto", speed=speed)
 
     def arm_relaunch(self, now_s: float) -> None:
         """Arme la salve de relance (reprise au fader après une manœuvre, lot M1)."""
@@ -747,7 +486,7 @@ class VoiceMove:
 
     def fader(self, value: float) -> bool:
         """Consigne route_speed EXTERNE : -> True si elle LÈVE l'arrêt vocal
-        (geste de David, même seuil que la fermeture d'une lubie au fader).
+        (geste de David : écart > EXTERNAL_SPEED_DELTA, cf. fader_moved).
         Rien n'est publié : David vient de fixer la vitesse."""
         if self._hold_before is None or not fader_moved(value, self._hold_before):
             return False
@@ -803,329 +542,6 @@ class VoiceMove:
         self._relaunch_last = None
 
 
-# --- « Aller voir » (lot M1, spec-aller-voir.md) -------------------------------------
-
-def objects_payload(pois, tours=()) -> str:
-    """Payload LATCHÉ de rehearsal/objects (spec §2.1) : JSON liste
-    [{"name", "desc", "x", "y", "tour"}] dans l'ordre de l'itinéraire, desc =
-    nom si absente. Les alias n'y sont PAS : ils servent à la résolution ici,
-    pas au prompt. x, y (m, repère du monde = ANCRE du POI, pas le centre de
-    l'objet) ajoutés au lot A1 (02/11) pour que le sélecteur de jeu oriente le
-    regard vers l'objet d'une lubie (SIM-ONLY). `tour` (15/11) : True si le
-    POI a un tour dans `tours` (noms -> Tour, fichier généré) — chat_node le
-    dit au LLM, qui ne propose plus un tour que le régisseur refuserait
-    (« no_tour » : Didier annonçait le tour de l'éléphant, collé à la Loire).
-    Lot O1 (18/11) : le SEUL lecteur est désormais l'écrivain du tableau des objets
-    (didier_perception, carte_depuis_payload), qui reçoit aussi `alias` (la résolution d'un nom
-    dit vit dans le tableau, theatre_contrats.objets.resoudre) et, pour un POI qui a un tour,
-    `cx`, `cy` = CENTRE de la géométrie de collision (l'ancre du banc est à 1,1 m de l'objet,
-    « aller voir » doit viser l'objet : étude objets §4.1, épreuve 1) et `emprise` = rayon
-    d'emprise au sol autour de ce centre. Le fichier des tours ne garde que le rayon de l'ORBITE,
-    arrondi au 0,1 m SUPÉRIEUR de emprise + TOUR_CLEARANCE_M (tools/compute_tours.py) : orbite −
-    dégagement est donc un MAJORANT de l'emprise (exact à 0,1 m près) — revue O1 du 19/11 : c'est
-    l'emprise, pas l'orbite, qui règle la distance d'arrêt (standoff_pour) et la fusion caméra."""
-    out = []
-    for p in pois:
-        o = {"name": p.name, "desc": p.shown_desc, "alias": list(p.alias), "x": p.x, "y": p.y,
-             "tour": p.name in tours}
-        tour = tours.get(p.name) if isinstance(tours, dict) else None
-        if tour is not None:
-            o.update(cx=tour.x, cy=tour.y, emprise=round(tour.radius - TOUR_CLEARANCE_M, 3))
-        out.append(o)
-    return json.dumps(out, ensure_ascii=False)
-
-
-def move_reply(demande, effect: str, reason: str | None = None, name: str | None = None) -> str:
-    """Payload de rehearsal/chat_move_reply (contracts.CHAT_MOVE_REPLY_TOPIC)
-    pour un geste arbitré ICI : la demande TELLE QUE REÇUE (le chat apparie par
-    égalité avec ce qu'il a émis), l'effet du journal, la sous-raison, et
-    `name` = nom de l'ORDRE parti sur route_goto quand il est accepté (celui que
-    route_goto_result renverra : « tour de elephant » ≠ « elephant ») — le chat
-    et le sélecteur n'attribuent à une demande que l'issue de SON ordre."""
-    return json.dumps({"demande": demande, "effect": effect, "reason": reason, "name": name,
-                       "source": "director"}, ensure_ascii=False)
-
-
-# Préfixe des ids d'objets de CARTE dans le tableau des objets (didier_perception :
-# ObjetCarte.id = "carte/<nom du POI>") : la régie relie un id à SON POI (tours, lubie sautée).
-CARTE_ID_PREFIX = "carte/"
-
-
-def poi_name_of(objet) -> str | None:
-    """Nom du POI de la carte derrière un objet du tableau, ou None (objet vu par la caméra)."""
-    id_ = getattr(objet, "id", None)
-    return id_[len(CARTE_ID_PREFIX):] if isinstance(id_, str) and id_.startswith(CARTE_ID_PREFIX) else None
-
-
-def _target(intent, tableau):
-    """Objet du tableau visé par un geste, par son `id` SEULEMENT (lot O1, 18/11 : la régie ne
-    cherche plus de nom dans son YAML — le nom dit a été résolu UNE fois, dans le tableau, par
-    la bouche ou le sélecteur). None : id absent, inconnu, ou tableau pas encore reçu."""
-    id_ = intent.get("id") if isinstance(intent, dict) else None
-    return tableau.par_id(id_) if tableau is not None else None
-
-
-@dataclass(frozen=True)
-class GotoDecision:
-    # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
-    effect: str
-    objet: object | None = None   # theatre_contrats.objets.Objet
-    distance: float | None = None
-
-
-def decide_goto(intent, *, tableau, pose, off_by_david: bool) -> GotoDecision:
-    """Arbitrage d'un « aller voir » (spec §3, lot O1), dans cet ordre : objet introuvable
-    dans le tableau par son id -> « unknown » ; sans position en repère monde (la pose de la
-    régie est la vérité terrain) -> « no_position » ; route OFF par David ->
-    « route_off_by_david » (jamais de mouvement contre lui) ; pas de pose fraîche -> « no_pose »
-    (jamais deviné) ; distance pose -> objet > GOTO_MAX_DISTANCE_M -> « too_far » (borne PROPRE
-    de la régie ; « atteignable », la borne de 10 m, est jugée par les lecteurs du tableau).
-    `pose` : (x, y) ou None."""
-    objet = _target(intent, tableau)
-    if objet is None:
-        return GotoDecision("unknown")
-    if objet.x is None or objet.repere != "monde":
-        return GotoDecision("no_position", objet)
-    if off_by_david:
-        return GotoDecision("route_off_by_david", objet)
-    if pose is None:
-        return GotoDecision("no_pose", objet)
-    distance = math.hypot(objet.x - pose[0], objet.y - pose[1])
-    if distance > GOTO_MAX_DISTANCE_M:
-        return GotoDecision("too_far", objet, distance)
-    return GotoDecision("accepted", objet, distance)
-
-
-def garde_corps_sur_m(reglages) -> float:
-    """Ce que l'avant de Didier doit laisser libre devant un objet pour rester HORS de la bande
-    d'arrêt de son corps sûr (A0-4, décision du 22/11) : `caisse.x_avant` (de `base_link` à la
-    face avant du rectangle du corps sûr) + `zones.marge_arret_m` (la bande ARRET), lus dans les
-    réglages du corps sûr (`didier_corps_sur.reglages.Reglages`), jamais recopiés ici.
-
-    Pourquoi : CONV D5 (fumée 2026-11-21-2149). Garé par « va voir la table basse » à 0,55 m de la
-    table, Didier était DANS sa zone ARRET ; le corps sûr met alors tout à zéro, pivot compris, et
-    Didier ne repartait plus seul. Sortir de l'ARRET par recul ou pivot : non (relecture A0-8)."""
-    garde = float(reglages.caisse.x_avant) + float(reglages.zones.marge_arret_m)
-    if not (math.isfinite(garde) and garde > 0):
-        raise ValueError(f"garde du corps sûr non valide : {garde!r}")
-    return garde
-
-
-def standoff_pour(emprise_m, garde_corps_m: float) -> float:
-    """Distance d'arrêt (m, centre de Didier -> CENTRE de l'objet) d'un « aller voir » :
-    max(GOTO_STANDOFF_M,
-        emprise + GOTO_DIDIER_RAYON_M + GOTO_MARGE_M,   # revue O1 (19/11) : la roulette qui pivote
-        emprise + garde_corps_m + GOTO_MARGE_M)         # A0-4 (22/11) : hors de la bande ARRET
-    `garde_corps_m` = garde_corps_sur_m(réglages du corps sûr) ; GOTO_MARGE_M couvre la tolérance
-    d'arrivée de goto.py (0,3) + 0,2 m de jeu. Emprise inconnue (None), négative, non finie ou
-    absurde -> GOTO_EMPRISE_INCONNUE_M (borne prudente). Bornée à GOTO_MAX_DISTANCE_M (le plafond
-    de parse_order) : un objet plus gros que ça n'est de toute façon jamais approché."""
-    garde = _number(garde_corps_m)
-    if garde is None or garde <= 0:
-        raise ValueError(f"standoff_pour : garde du corps sûr manquante ou non valide ({garde_corps_m!r})")
-    emprise = _number(emprise_m)
-    if emprise is None or emprise < 0:
-        emprise = GOTO_EMPRISE_INCONNUE_M
-    return round(min(GOTO_MAX_DISTANCE_M,
-                     max(GOTO_STANDOFF_M, emprise + GOTO_DIDIER_RAYON_M + GOTO_MARGE_M,
-                         emprise + garde + GOTO_MARGE_M)), 2)
-
-
-def goto_order(objet, garde_corps_m: float) -> str:
-    """Payload route_goto (spec §2.3) : la position du TABLEAU (centre de l'objet quand la
-    carte le connaît), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde)."""
-    return json.dumps({"name": objet.nom, "x": objet.x, "y": objet.y,
-                       "standoff": standoff_pour(objet.emprise_m, garde_corps_m)})
-
-
-@dataclass(frozen=True)
-class GestureDecision:
-    # "accepted" | "invalid" | "route_off_by_david" | "no_pose"
-    effect: str
-    reason: str | None = None   # invalid : "illisible" | "hors_bornes" | "recul"
-    name: str | None = None     # nom de la manœuvre — MÊME texte que route_driver (goto.*_name)
-    order: str | None = None    # payload route_goto, si accepté
-
-
-def _number(value) -> float | None:
-    """Nombre fini (jamais un booléen), sinon None — jamais d'exception : un entier JSON de 400
-    chiffres faisait lever OverflowError à math.isfinite (revue O1, 19/11)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    try:
-        value = float(value)
-    except OverflowError:
-        return None
-    return value if math.isfinite(value) else None
-
-
-def _gesture(name: str, order: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
-    """Refus communs à « aller voir », dans le même ordre (spec §7.2) : route
-    OFF par David, puis pas de pose fraîche (route_driver resterait à zéro,
-    mais le refus est DIT au journal plutôt que de laisser croire qu'il part)."""
-    if off_by_david:
-        return GestureDecision("route_off_by_david", name=name)
-    if not pose_known:
-        return GestureDecision("no_pose", name=name)
-    return GestureDecision("accepted", name=name, order=json.dumps(order))
-
-
-def decide_turn(intent: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
-    """« Tourner » (spec §7.2) : {"angle_deg": a} signé, + = GAUCHE (ROS), ou
-    compat {"sens": "gauche"|"droite"|"demi_tour"} (= +90 / −90 / +180).
-    "angle_deg" présent fait foi (illisible -> refus, pas de repli sur "sens").
-    0 < |a| ≤ TURN_MAX_DEG, sinon refus « hors_bornes » — jamais saturé : un
-    pivot faux ne tourne pas. Ordre : {"turn_rad": radians(a)}."""
-    if "angle_deg" in intent:
-        angle = _number(intent["angle_deg"])
-    else:
-        sens = intent.get("sens")
-        angle = TURN_DEG_COMPAT.get(sens.strip().lower()) if isinstance(sens, str) else None
-    if angle is None:
-        return GestureDecision("invalid", "illisible")
-    if not 0.0 < abs(angle) <= TURN_MAX_DEG:
-        return GestureDecision("invalid", "hors_bornes")
-    rad = math.radians(angle)
-    return _gesture(turn_name(rad), {"turn_rad": rad}, pose_known=pose_known, off_by_david=off_by_david)
-
-
-def decide_forward(intent: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
-    """« Avancer » (spec §7.3) : {"metres": m}, FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M.
-    Négatif -> refus « recul » (on ne recule pas), sous 0,1 m ou trop loin ->
-    « hors_bornes ».
-    Ordre : {"forward_m": m}."""
-    metres = _number(intent.get("metres"))
-    if metres is None:
-        return GestureDecision("invalid", "illisible")
-    if metres < 0.0:
-        return GestureDecision("invalid", "recul")
-    if not FORWARD_MIN_M <= metres <= FORWARD_MAX_M:
-        return GestureDecision("invalid", "hors_bornes")
-    return _gesture(forward_name(metres), {"forward_m": metres}, pose_known=pose_known,
-                    off_by_david=off_by_david)
-
-
-@dataclass(frozen=True)
-class TourDecision:
-    # "accepted" | "unknown" | "no_tour" | "invalid" | "route_off_by_david" | "no_pose" | "too_far"
-    effect: str
-    objet: object | None = None   # theatre_contrats.objets.Objet
-    reason: str | None = None     # invalid : "sens"
-    name: str | None = None       # « tour de <poi> » — MÊME texte que route_driver (goto.tour_name)
-    distance: float | None = None  # pose -> CENTRE du tour
-    order: str | None = None      # payload route_goto, si accepté
-    poi: str | None = None        # nom du POI tourné (sa lubie est sautée)
-
-
-def decide_tour(intent: dict, *, tableau, tours, pose, off_by_david: bool) -> TourDecision:
-    """« Faire le tour de X » (spec §8.2-§8.3, lot O1), dans cet ordre : objet introuvable dans
-    le tableau par son id -> « unknown » ; objet sans tour (objet vu, ou POI absent du fichier
-    généré) -> « no_tour » ; sens autre que TOUR_SENS -> « invalid » (jamais deviné ; absent =
-    TOUR_SENS_DEFAUT) ; puis comme « aller voir » : route OFF par David, pas de pose fraîche,
-    centre du tour à plus de GOTO_MAX_DISTANCE_M. `tours` : {nom de POI: Tour} (la géométrie
-    de l'orbite reste à la régie : objets de carte seulement, §6.5) ; `pose` : (x, y) ou None.
-    Ordre : {"name", "orbit_x", "orbit_y", "orbit_r", "orbit_dir"}."""
-    objet = _target(intent, tableau)
-    if objet is None:
-        return TourDecision("unknown")
-    poi = poi_name_of(objet)
-    name = tour_name(poi or objet.nom)
-    tour: Tour | None = tours.get(poi) if poi is not None else None
-    if tour is None:
-        return TourDecision("no_tour", objet, name=name, poi=poi)
-    sens = intent.get("sens", TOUR_SENS_DEFAUT)
-    direction = TOUR_SENS.get(sens.strip().lower()) if isinstance(sens, str) else None
-    if direction is None:
-        return TourDecision("invalid", objet, reason="sens", name=name, poi=poi)
-    if off_by_david:
-        return TourDecision("route_off_by_david", objet, name=name, poi=poi)
-    if pose is None:
-        return TourDecision("no_pose", objet, name=name, poi=poi)
-    distance = math.hypot(tour.x - pose[0], tour.y - pose[1])
-    if distance > GOTO_MAX_DISTANCE_M:
-        return TourDecision("too_far", objet, name=name, distance=distance, poi=poi)
-    order = json.dumps({"name": name, "orbit_x": tour.x, "orbit_y": tour.y, "orbit_r": tour.radius,
-                        "orbit_dir": direction})
-    return TourDecision("accepted", objet, name=name, distance=distance, order=order, poi=poi)
-
-
-@dataclass(frozen=True)
-class TurnToDecision:
-    """« Se tourner vers <objet> » (lot S2c)."""
-    # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose"
-    # | "trop_pres" | "deja_face"
-    effect: str
-    objet: object | None = None   # theatre_contrats.objets.Objet
-    angle_deg: float | None = None  # angle calcule (signe, + = gauche), pour le journal
-    name: str | None = None       # « pivot +37° » — MÊME texte que route_driver (goto.turn_name)
-    order: str | None = None      # payload route_goto, si accepte
-
-
-# Sous cet ecart de cap, Didier regarde DEJA l'objet : pas de pivot (le corps sur interdit
-# les micro-pivots aveugles, et un pivot de 2° ne se voit pas). Memes 10° que la tolerance
-# d'ajustement de la spec S2c §5.
-TURN_TO_TOL_DEG = 10.0
-# Objet à moins de cette distance du CENTRE de Didier (m) : refus « trop_pres » (relecture
-# adverse S2c, 28/11). Le cap vers un point quasi confondu avec la pose tient au bruit de
-# l'odométrie — à 5 cm près, l'angle calculé peut valoir n'importe quoi. 0,3 m = la tolérance
-# d'arrivée de goto.py (arrive_tol_m) : en deçà, la régie ne sait déjà plus où est l'objet.
-TURN_TO_MIN_DISTANCE_M = 0.3
-# Écart toléré à la norme 1 du quaternion de l'odométrie : au-delà (quaternion nul, abîmé), le
-# cap qu'on en tirerait est faux SANS le dire (un quaternion nul donne un cap de 0) — refus.
-QUATERNION_NORM_TOL = 0.01
-
-
-def cap_odometrie(qx, qy, qz, qw) -> float | None:
-    """Cap (rad) d'un quaternion de l'odométrie, par la MÊME formule que route_driver
-    (route.yaw_from_quaternion), ou None s'il n'est pas un quaternion unitaire fini : nul,
-    NaN, infini, de norme ≠ 1 à QUATERNION_NORM_TOL près (relecture adverse S2c, 28/11 :
-    « se tourner vers » publiait un pivot calculé sur un cap inventé)."""
-    q = [_number(v) for v in (qx, qy, qz, qw)]
-    if any(v is None for v in q):
-        return None
-    norme = math.sqrt(sum(v * v for v in q))
-    if not abs(norme - 1.0) <= QUATERNION_NORM_TOL:
-        return None
-    return yaw_from_quaternion(*q)
-
-
-def decide_turn_to(intent: dict, *, tableau, pose, off_by_david: bool) -> TurnToDecision:
-    """« Se tourner vers un objet NOMMÉ » (spec S2c §5), dans l'ordre de `decide_goto` :
-    objet introuvable par son id -> « unknown » ; sans position FINIE en repère monde ->
-    « no_position » ; route OFF par David -> « route_off_by_david » ; pas de pose fraîche, ou
-    pose / cap non finis ou absents (quaternion refusé par cap_odometrie) -> « no_pose » (jamais
-    un angle deviné : c'est TOUT le point du lot, et jamais de `turn_rad: NaN` publié) ; objet à
-    moins de TURN_TO_MIN_DISTANCE_M du centre de Didier -> « trop_pres ».
-
-    L'angle est CALCULÉ depuis la pose (x, y, cap) et la position de l'objet, jamais lu dans
-    l'intention : le LLM nomme l'objet, il n'invente plus de valeur (séance du 25/11, « regarde
-    l'éléphant à droite » -> pivot fixe de −90°). Déjà face à moins de TURN_TO_TOL_DEG ->
-    « deja_face » (aucun ordre). Pas de refus « hors bornes » : l'angle, replié dans ]−180°,
-    180°], est toujours dans TURN_MAX_DEG (180°) — la branche, inatteignable, est retirée.
-
-    `pose` : (x, y, cap_rad) ou None ; cap_rad None = cap refusé — la SEULE décision qui a
-    besoin du cap. Ordre : {"turn_rad": ...}, celui de `decide_turn` (même chemin, mêmes bornes)."""
-    objet = _target(intent, tableau)
-    if objet is None:
-        return TurnToDecision("unknown")
-    if objet.repere != "monde" or _number(objet.x) is None or _number(objet.y) is None:
-        return TurnToDecision("no_position", objet)
-    if off_by_david:
-        return TurnToDecision("route_off_by_david", objet)
-    pose = tuple(_number(v) for v in pose) if pose is not None else None
-    if pose is None or len(pose) != 3 or any(v is None for v in pose):
-        return TurnToDecision("no_pose", objet)
-    x, y, yaw = pose
-    if math.hypot(objet.x - x, objet.y - y) < TURN_TO_MIN_DISTANCE_M:
-        return TurnToDecision("trop_pres", objet)
-    rad = wrap_angle(math.atan2(objet.y - y, objet.x - x) - yaw)
-    angle_deg = round(math.degrees(rad), 1)
-    if abs(angle_deg) < TURN_TO_TOL_DEG:
-        return TurnToDecision("deja_face", objet, angle_deg=angle_deg)
-    return TurnToDecision("accepted", objet, angle_deg=angle_deg, name=turn_name(rad),
-                          order=json.dumps({"turn_rad": rad}))
-
-
 # Issues de route_goto_result qui sont un ABANDON par route_driver lui-même (goto.py, `_end(ABORTED,
 # …)`), pas une décision de quelqu'un : seules elles autorisent le rejoin d'un go retenu sur un
 # `off`. Les autres raisons (« route_off », « route_on », « cancel », « goto_suivant ») viennent
@@ -1169,7 +585,6 @@ class GotoPolicy:
         self._pivot_lubie = False           # la manœuvre est le pivot d'une lubie (go différé permis)
         self._go_differe: str | None = None  # origine du « go » retenu, None = aucun
         self._issue: str | None = None      # raison de route_goto_result pour NOTRE manœuvre
-        self._target: str | None = None   # POI visé (aller voir, tour) — sa lubie est sautée
         self._seen_goto = False
         self._cancel_by: str | None = None
         self._arrival_speed: float | None = None
@@ -1179,12 +594,9 @@ class GotoPolicy:
         """Nom de l'objet de la manœuvre ordonnée, None si aucune."""
         return self._name
 
-    def accept(self, name: str, target: str | None = None, *, pivot_lubie: bool = False) -> None:
-        """`target` : POI visé s'il diffère du nom (tour : « tour de X » vise
-        X) ; défaut = le nom (aller voir : le nom EST le POI). `pivot_lubie` : la
-        manœuvre est le pivot d'une lubie (cf. GO DIFFÉRÉ)."""
+    def accept(self, name: str, *, pivot_lubie: bool = False) -> None:
+        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur (cf. GO DIFFÉRÉ)."""
         self._reset(name)
-        self._target = name if target is None else target
         self._pivot_lubie = pivot_lubie
 
     def cancel(self, by: str) -> None:
@@ -1239,7 +651,6 @@ class GotoPolicy:
         self._pivot_lubie = False
         self._go_differe = None
         self._issue = None
-        self._target = name
         self._seen_goto = False
         self._cancel_by = None
         self._arrival_speed = None
@@ -1278,11 +689,6 @@ class GotoPolicy:
 
     def note_cause(self) -> None:
         self.release()
-
-    def is_target(self, poi_name: str, latched_state: str | None) -> bool:
-        """`poi_name` est-il l'objet de NOTRE manœuvre, en cours ou atteint
-        (état latché « goto » / « arrived ») ? Sa lubie ne doit pas partir."""
-        return self._name is not None and self._target == poi_name and latched_state in ("goto", "arrived")
 
     def rejoin_allowed(self, latched_state: str | None, off_by_cmd: bool) -> bool:
         """« go » / fader peuvent-ils relancer la route ? Seulement si Didier

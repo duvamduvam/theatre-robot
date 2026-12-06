@@ -8,10 +8,11 @@ import os
 
 import pytest
 
-from dadou_utils_ros.utils_static import (
-    ANIMATION, DEFAULT, FACE, JSON_DIRECTORY, JSON_EXPRESSIONS, JSON_LIGHTS, KEYS, NAME, ROBOT_LIGHTS,
-    SEQUENCES_DIRECTORY,
-)
+from theatre_contrats.organs import FACE, ROBOT_LIGHTS
+from theatre_contrats.topics import ANIMATION
+from theatre_contrats.keys import DEFAULT, KEYS, NAME
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.robot_static import JSON_EXPRESSIONS, JSON_LIGHTS, SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions
 from didier_core.actions.face import Face
 from didier_core.actions.lights import Lights

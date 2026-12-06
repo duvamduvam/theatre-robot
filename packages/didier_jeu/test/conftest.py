@@ -1,8 +1,8 @@
 """Tests hôte de didier_jeu (sans ROS ni colcon build).
 
 Chemins : le package lui-même, theatre_contrats (contrat commun), dadou_utils_ros (lib partagée),
-packages/didier_core (didier_core.diagnostic.journal, module PUR ; ex-robot, L1e-3c) et
-didier_rehearsal (garde-fou check_domain + contrats du régisseur, purs).
+packages/didier_core (sources relues par test_contrat_node.py) et didier_rehearsal (garde-fou
+check_domain du jeu ; VoiceMove du régisseur pour test_ordres_propositions.py).
 Lancer : .venv/bin/python -m pytest packages/didier_jeu/test -q
 """
 import copy

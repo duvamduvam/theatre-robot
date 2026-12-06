@@ -63,8 +63,9 @@ from didier_vision.ai.reflection_contract import SITUATION_TTL_S
 # Elle se périme, la réflexion en proposera une neuve.
 PROMPT_TTL_S = 8.0
 
-# Péremption LOCALE de la consigne (s) : la lubie la plus longue du régisseur
-# dure 120 s (FAULT_MAX_DURATION_S["lubie"], §13.4) — au-delà, une consigne
+# Péremption LOCALE de la consigne (s) : la consigne la plus longue du régisseur
+# dure 120 s (FAULT_MAX_DURATION_S["instruction"], §13.4 ; la `lubie` du scénario,
+# même borne, est supprimée en L5-3b) — au-delà, une consigne
 # encore posée signifie que le "" de levée s'est perdu (régisseur mort) : elle
 # tombe seule, Didier ne reste pas coincé dans un délire pour toute la séance.
 INSTRUCTION_TTL_S = 120.0

@@ -34,6 +34,11 @@ Les deux communiquent par trois canaux, chacun protégé pour son usage :
    garantit l'ORDRE des répliques d'une conversation.
 `SessionManager`, lui, n'est touché QUE depuis le thread asyncio (tous les
 handlers WS + le timer de diffusion y tournent) : pas besoin de le protéger.
+
+Découpage (lot L5-7a, D11) : ce fichier garde le nœud (paramètres, publishers, abonnements),
+la table des messages clients et le serveur (boucles de fond, routes, main). Hors rclpy, à
+côté : diffusion_ws.py (envoi aux WebSockets, file du flux), commandes_ws.py (handlers des
+messages, STOP compris), relais_audio.py (onglet « Audio »), api_lecture.py (GET /api/...).
 """
 
 import asyncio
@@ -47,13 +52,12 @@ import uuid
 from datetime import datetime, timezone
 from functools import partial
 
-import aiohttp
 import rclpy
 from aiohttp import web, WSMsgType
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Empty
 
@@ -61,18 +65,24 @@ from theatre_interfaces.msg import StringTime
 # Codec StringTime commun (lot L1a) : `loads` et non decode_or_raw — le pont
 # n'attrape que TypeError/JSONDecodeError (pas tout ValueError) et sa
 # sémantique générique est gardée à l'identique.
-from theatre_contrats import donnees, qos, stringtime, topics as contrats_topics
-from didier_web import (apercu_lumieres, lecture_donnees, paire_jeu, panneau_appareils, panneau_audio, tickets,
-                        video)
+from theatre_contrats import qos, stringtime, topics as contrats_topics
+from theatre_contrats.domaine import lire_domaine
+from didier_web import apercu_lumieres, paire_jeu, panneau_appareils, tickets, video
+from didier_web.api_lecture import bugs_joues_handler, catalog_handler, data_handler
+from didier_web.commandes_ws import (
+    ERR_LECTURE_SEULE, _handle_auth, _handle_cmd, _handle_data_edit, _handle_drive, _handle_hb,
+    _handle_scene_stop, _handle_stop_all, _handle_take_control, _handle_ticket, _handle_valider_roues,
+)
+from didier_web.diffusion_ws import FEED_QUEUE_MAX, _broadcast, _feed_loop, _make_feed_sink, _send_json_safe
+from didier_web.relais_audio import _audio_http_ctx, _handle_audio_banc, audio_handler
 from didier_web.video import DerniereFrameJpeg
-from didier_web.web_catalog import build_catalog
 from didier_web.web_protocol import (
     DATA_EDIT_TOPIC, DRIVE_TIMEOUT_S, TOPICS_FLUX, TOPICS_LECTURE,
     VALIDATION_SIM_DEMANDE_TOPIC, WRITE_TIMEOUT_S, DriveFlow,
     ProtocolError, SessionManager, build_ack, build_err, build_feed,
-    build_hb_ack, build_hello, build_lumieres, build_state, drive_to_twist,
+    build_hello, build_lumieres, build_state, drive_to_twist,
     effective_whitelist, mode_from_domain_id, parse_client_message,
-    ordres_hors_stop, rehearsal_allowed, scene_stop_commands, snapshot_visible, stop_all_commands, texte_ticket,
+    ordres_hors_stop, rehearsal_allowed, snapshot_visible, texte_ticket,
 )
 
 STATE_PERIOD_S = 2.0  # cadence de diffusion du message "state" à tous les clients
@@ -90,23 +100,6 @@ NODES_REFRESH_PERIOD_S = 5.0  # get_node_names_and_namespaces() : évite de le r
 # Boucle de zéro pilotage : 20 Hz, comme le twist_deadman des roues -- assez
 # fin pour publier l'arrêt franc peu après DRIVE_TIMEOUT_S (0.3 s) de silence.
 DRIVE_TICK_S = 0.05
-# Profondeur de la file de flux (thread spin -> boucle asyncio). Une conversation
-# produit quelques messages par minute : 256 ne sature que si la boucle asyncio
-# est bloquée ; on jette alors (avec un WARNING) plutôt que de grossir sans fin.
-FEED_QUEUE_MAX = 256
-# Raison de refus commune aux messages qui exigent l'écriture (cmd/drive/stop) :
-# l'UI s'en sert telle quelle dans son journal d'erreurs.
-ERR_LECTURE_SEULE = "écriture non détenue"
-# Onglet « Audio » (22/11) : la veille audio du banc PC (machines/sim/banc-vision/audio_veille.py)
-# répond en local ; au-delà de ce délai elle est déclarée injoignable (la page le dit en rouge).
-AUDIO_BANC_TIMEOUT_S = 0.8
-AUDIO_BANC_ACTION_TIMEOUT_S = 12.0   # > délai du bip côté veille (10 s)
-# Re-détection : `audio_banc.py choisir auto` essaie chaque casque (~8 s) et écoute chaque micro
-# (2 s) ; le pont attend sa fin (sondage 1 s) au plus ce temps avant de rouvrir le micro.
-AUDIO_BANC_REDETECTION_MAX_S = 200.0
-AUDIO_BANC_SONDE_S = 1.0
-# Parole OFF -> ON : le temps que le arecord de la tête meure avant d'en relancer un.
-AUDIO_BANC_PAUSE_MICRO_S = 0.5
 
 
 class WebBridgeNode(Node):
@@ -192,11 +185,9 @@ class WebBridgeNode(Node):
 
         # ROS_DOMAIN_ID n'est pas exposé comme paramètre de node par rclpy :
         # c'est une variable d'environnement du PROCESSUS, lue une fois au
-        # démarrage (elle ne change jamais en cours de vie du node).
-        try:
-            self.domain_id = int(os.environ.get("ROS_DOMAIN_ID", "-1"))
-        except ValueError:
-            self.domain_id = -1
+        # démarrage (elle ne change jamais en cours de vie du node). Lue par le contrat (D12).
+        domaine = lire_domaine(os.environ.get("ROS_DOMAIN_ID"))
+        self.domain_id = -1 if domaine is None else domaine   # -1 : affiché INCONNU
 
         # Répétition : demandée ET domaine 43. Demandée sur un autre domaine = refus
         # LOGGUÉ en ERROR (jamais silencieux : l'opérateur croirait avoir les
@@ -238,7 +229,7 @@ class WebBridgeNode(Node):
         for topic in sorted(TOPICS_LECTURE):
             self.create_subscription(
                 StringTime, topic, self._make_listener(topic),
-                QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+                qos.latched())
 
         # Topics de FLUX (chat_transcript) : chaque message est diffusé tel quel
         # à tous les clients, sans passer par last_topics (qui n'en garde que le
@@ -507,213 +498,6 @@ class WebBridgeNode(Node):
 
 # --- Serveur HTTP / WebSocket (thread asyncio) ------------------------------
 
-async def _send_json_safe(ws: web.WebSocketResponse, payload: dict) -> None:
-    """Best-effort : un client qui a fermé sa socket entre-temps ne doit pas
-    faire planter le diffuseur d'état ni un handler de commande."""
-    if ws.closed:
-        return
-    try:
-        await ws.send_json(payload)
-    except ConnectionResetError:
-        pass
-
-
-async def catalog_handler(request: web.Request) -> web.Response:
-    node = request.app["node"]
-    # CORS ouvert : la console est UNE page (souvent servie par le pont de la
-    # sim sur le PC) qui peut viser un AUTRE pont via son sélecteur de cible --
-    # le fetch du catalogue est alors cross-origin. Les WebSocket et <img>
-    # n'y sont pas soumis ; seul ce fetch l'exige. Pas de donnée sensible ici
-    # (liste de noms), l'écriture reste protégée par la session WS.
-    return web.json_response(build_catalog(node.json_dir),
-                             headers={"Access-Control-Allow-Origin": "*"})
-
-
-async def data_handler(request: web.Request) -> web.Response:
-    """GET /api/data?kind=<kind>[&name=<nom>] (L1d-3) : LECTURE SEULE des données
-    éditables, pour l'éditeur de la page scène. Sans name : liste triée des noms avec
-    leurs états de porte sim ; avec name : {name, content, sha256}. Kind hors liste ou
-    nom hors forme/absent = 404. Pas de CORS : la page scène reste sur son origine."""
-    node = request.app["node"]
-    kind = request.query.get("kind", "")
-    if kind not in donnees.KINDS:
-        return web.Response(status=404, text="kind inconnu")
-    try:
-        if "name" not in request.query:
-            return web.json_response(lecture_donnees.lister(node.data_dir, kind))
-        element = lecture_donnees.lire(node.data_dir, kind, request.query["name"])
-    except (OSError, ValueError) as e:
-        node.get_logger().warning("lecture /api/data {} : {}".format(kind, e))
-        return web.Response(status=500, text="lecture impossible : {}".format(e))
-    if element is None:
-        return web.Response(status=404, text="absent ou nom hors forme")
-    return web.json_response(element)
-
-
-async def bugs_joues_handler(request: web.Request) -> web.Response:
-    """GET /api/bugs-joues (lot I0) : la liste des bugs joués pour les boutons de la page scène.
-    Relue à chaque appel (une retouche se voit au rechargement de la page)."""
-    node = request.app["node"]
-    try:
-        return web.json_response(lecture_donnees.bugs_joues(node.data_dir))
-    except (OSError, ValueError) as e:
-        node.get_logger().warning("lecture /api/bugs-joues : {}".format(e))
-        return web.Response(status=500, text="lecture impossible : {}".format(e))
-
-
-async def _handle_auth(node, app, client_id, ws, msg):
-    if not node.sessions.authenticate(client_id, msg["token"], time.monotonic()):
-        node.get_logger().warning("auth web refusée id={} (mauvais token)".format(client_id))
-        await _send_json_safe(ws, build_err("token invalide"))
-        return
-    node.get_logger().info("auth web acceptée id={} writer={}".format(
-        client_id, node.sessions.is_writer(client_id)))
-    await _send_json_safe(ws, node.hello_message(client_id))
-
-
-async def _handle_hb(node, app, client_id, ws, msg):
-    node.sessions.heartbeat(client_id, time.monotonic())
-    await _send_json_safe(ws, build_hb_ack(msg["t"]))
-
-
-async def _handle_take_control(node, app, client_id, ws, msg):
-    previous_writer = node.sessions.writer_id
-    if not node.sessions.take_control(client_id, time.monotonic()):
-        await _send_json_safe(ws, build_err("non authentifié"))
-        return
-    node.get_logger().info("prise de main écriture id={}".format(client_id))
-    # Passation d'écriture = perte d'écriture pour l'ancien writer : on coupe
-    # tout mouvement web en cours par prudence (cf. spec §3, "zéro immédiat").
-    node.publish_drive_zero()
-    await _send_json_safe(ws, node.hello_message(client_id))
-    # L'ancien writer (autre onglet/opérateur) doit voir son bandeau repasser
-    # en lecture seule sans attendre le prochain "state".
-    if previous_writer and previous_writer != client_id and previous_writer in app["clients"]:
-        await _send_json_safe(app["clients"][previous_writer], node.hello_readonly())
-
-
-def _envoyer_stop(node, commands) -> list:
-    """Roues d'abord (décision de David du 28/11) : le Twist nul en tout premier, puis
-    `commands` dans leur ordre. Chaque envoi isolé : un envoi qui lève est journalisé et
-    n'empêche pas les suivants. Rend les topics ratés (le Twist nul : `cmd_vel_web`), que l'ack
-    porte à la page."""
-    rates = []
-    try:
-        node.publish_drive_zero()
-    except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
-        node.get_logger().error("STOP : Twist nul impossible : {!r}".format(erreur))
-        rates.append("cmd_vel_web")
-    for topic, value in commands:
-        try:
-            node.publish_cmd(topic, value)
-        except Exception as erreur:  # noqa: BLE001 — le STOP doit aller au bout
-            node.get_logger().error("STOP : arrêt de {} impossible : {!r}".format(topic, erreur))
-            rates.append(topic)
-    return rates
-
-
-async def _handle_stop_all(node, app, client_id, ws, msg):
-    """STOP général de la régie (page `/`) : stop_all_commands, cf. sa docstring."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("stop_all refusé (lecture seule) id={}".format(client_id))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    rates = _envoyer_stop(node, stop_all_commands(node.rehearsal_enabled, node.whitelist))
-    node.get_logger().info("STOP déclenché id={} ratés={}".format(client_id, rates))
-    await _send_json_safe(ws, build_ack("stop_all", rates))
-
-
-async def _handle_scene_stop(node, app, client_id, ws, msg):
-    """Gros STOP du panneau « Jeu » de la page scène : scene_stop_commands, cf. sa docstring
-    (pas un arrêt général : un GO console fait repartir Didier, règle S1)."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("scene_stop refusé (lecture seule) id={}".format(client_id))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    rates = _envoyer_stop(node, scene_stop_commands(node.rehearsal_enabled))
-    node.get_logger().info("STOP de la scène déclenché id={} ratés={}".format(client_id, rates))
-    await _send_json_safe(ws, build_ack("scene_stop", rates))
-
-
-async def _handle_cmd(node, app, client_id, ws, msg):
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("cmd web refusée (lecture seule) id={} topic={}".format(
-            client_id, msg["topic"]))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    node.publish_cmd(msg["topic"], msg["value"], msg["time"])
-    node.get_logger().info("cmd web id={} topic={} payload={!r}".format(
-        client_id, msg["topic"], msg["value"]))
-    await _send_json_safe(ws, build_ack(msg["topic"]))
-
-
-async def _handle_drive(node, app, client_id, ws, msg):
-    """Consigne de pilotage roues (SIM-ONLY). Refusée si non-writer (WARNING) ou
-    si le pilotage est désactivé (err "pilotage désactivé"). PAS d'ack ni de log
-    par message : 15 Hz de drive spammeraient le journal ET la WebSocket -- le
-    node log seulement début/fin de salve (on_drive_received/publish_drive_zero),
-    et l'UI affiche localement la consigne qu'elle envoie."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("drive web refusé (lecture seule) id={}".format(client_id))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    if not node.drive_enabled:
-        await _send_json_safe(ws, build_err("pilotage désactivé"))
-        return
-    node.on_drive_received(msg["x"], msg["z"], time.monotonic())
-
-
-async def _handle_ticket(node, app, client_id, ws, msg):
-    """Ticket de la page scène. Accepté SANS la main (lecture seule comprise) : il
-    n'actionne rien. Refus d'une rafale et échec d'écriture répondent un err (le
-    bouton flashe rouge) : un ticket perdu en silence serait pire que pas de bouton."""
-    if not node.pare_rafale_tickets.admettre(time.monotonic()):
-        await _send_json_safe(ws, build_err("ticket refusé : un autre vient d'être noté"))
-        return
-    try:
-        chemin = node.ecrire_ticket(msg["texte"])
-    except OSError as e:
-        node.get_logger().error("ticket NON écrit id={} : {}".format(client_id, e))
-        await _send_json_safe(ws, build_err("ticket non écrit : {}".format(e)))
-        return
-    node.get_logger().info("ticket noté id={} : {}".format(client_id, chemin))
-    await _send_json_safe(ws, build_ack("ticket"))
-
-
-async def _handle_data_edit(node, app, client_id, ws, msg):
-    """Retouche de données (L1d-3) : writer seul, publisher présent seulement si
-    data_edit_enabled. L'ack dit « demande publiée », PAS « acceptée » : le verdict
-    du robot arrive par le flux data_edit_result, corrélé par l'id. Journal : id,
-    kind, nom -- jamais le contenu (même règle que data_edit_node)."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("data_edit refusé (lecture seule) id={}".format(client_id))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    if node.data_edit_pub is None:
-        await _send_json_safe(ws, build_err("édition des données désactivée (DATA_EDIT)"))
-        return
-    node.publier_brut(node.data_edit_pub, msg["brut"])
-    node.get_logger().info("data_edit relayé client={} demande={} {} {}".format(
-        client_id, msg["id"], msg["kind"], msg["name"]))
-    await _send_json_safe(ws, build_ack("data_edit"))
-
-
-async def _handle_valider_roues(node, app, client_id, ws, msg):
-    """« Valider les roues pour le robot » (L1d-3) : writer seul, domaine 43 seul
-    (publisher absent ailleurs). Verdict par le flux validation_sim, même id."""
-    if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("valider_roues refusé (lecture seule) id={}".format(client_id))
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    if node.validation_demande_pub is None:
-        await _send_json_safe(ws, build_err("validation des roues : simulation seulement (domaine 43)"))
-        return
-    node.publier_brut(node.validation_demande_pub, msg["brut"])
-    node.get_logger().info("valider_roues relayé client={} demande={} {}".format(
-        client_id, msg["id"], msg["name"]))
-    await _send_json_safe(ws, build_ack("valider_roues"))
-
-
 async def _handle_corps_sur_rearmer(node, app, client_id, ws, msg):
     """« Réarmer » le corps sûr (lot A0-5) : writer seul (il rend le mouvement autonome
     possible), robot ET sim. L'ack dit « demande publiée » ; le verdict se lit dans
@@ -725,99 +509,6 @@ async def _handle_corps_sur_rearmer(node, app, client_id, ws, msg):
     node.rearmer_pub.publish(Empty())
     node.get_logger().info("corps_sur_rearmer relayé client={}".format(client_id))
     await _send_json_safe(ws, build_ack("corps_sur_rearmer"))
-
-
-# --- Onglet « Audio » (22/11, SIM-ONLY) : relais de la veille audio du banc PC ---------
-
-async def _veille_audio(app: web.Application, methode: str, chemin: str,
-                        delai_s: float = AUDIO_BANC_TIMEOUT_S) -> dict | None:
-    """Appel à la veille audio de l'hôte ; None si elle est injoignable ou répond mal."""
-    node = app["node"]
-    try:
-        async with app["audio_http"].request(methode, node.audio_banc_url + chemin,
-                                             timeout=aiohttp.ClientTimeout(total=delai_s)) as rep:
-            corps = await rep.json(content_type=None)
-            return corps if isinstance(corps, dict) else None
-    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-        return None
-
-
-async def audio_handler(request: web.Request) -> web.Response:
-    """GET /api/audio : le verdict de l'onglet « Audio » (panneau_audio.synthese). 404 hors
-    simulation. Lecture seule : la page l'interroge ~4 fois/s, onglet ouvert."""
-    node = request.app["node"]
-    if not node.audio_banc:
-        return web.Response(status=404, text="onglet audio : banc PC en simulation seulement")
-    hote = await _veille_audio(request.app, "GET", "/etat")
-    chat_state, entendu, age = node.tete_audio()
-    return web.json_response(panneau_audio.synthese(hote, chat_state, entendu, age))
-
-
-async def _rouvrir_micro_apres_redetection(node: WebBridgeNode, app: web.Application) -> None:
-    """Attend la fin de `choisir auto`, puis coupe et rouvre le micro de la tête (Parole OFF ->
-    ON) : son arecord suivant relit asound.conf, sans redémarrer la tête (personnalité,
-    conversation et vision gardées). Rien si la parole était coupée. Le drapeau
-    redetection_en_cours est levé par le handler, baissé ici."""
-    try:
-        debut = time.monotonic()
-        while time.monotonic() - debut < AUDIO_BANC_REDETECTION_MAX_S:
-            await asyncio.sleep(AUDIO_BANC_SONDE_S)
-            etat = await _veille_audio(app, "GET", "/etat")
-            if etat is not None and not (etat.get("redetection") or {}).get("en_cours"):
-                break
-        else:
-            node.get_logger().warning("re-détection audio : pas finie après {:.0f} s".format(
-                AUDIO_BANC_REDETECTION_MAX_S))
-            return
-        chat_state, _entendu, _age = node.tete_audio()
-        if not panneau_audio.faut_rouvrir_micro(chat_state):
-            node.get_logger().info("re-détection audio finie ; micro non rouvert (parole {})".format(chat_state))
-            return
-        node.publish_cmd("chat", "off")
-        await asyncio.sleep(AUDIO_BANC_PAUSE_MICRO_S)
-        node.publish_cmd("chat", "on")
-        node.get_logger().info("re-détection audio finie : micro de la tête rouvert (Parole OFF -> ON)")
-    finally:
-        node.redetection_en_cours = False
-
-
-async def _handle_audio_banc(node, app, client_id, ws, msg):
-    """« Tester le son » / « Re-détecter » : writer seul, simulation seule. Relayé dans une
-    TÂCHE à part : la boucle de réception du writer ne doit jamais attendre la veille (le bip
-    passe par `docker exec`, jusqu'à 10 s), sinon ses battements de cœur prendraient du retard
-    et l'écriture serait libérée (WRITE_TIMEOUT_S = 3 s)."""
-    if not node.sessions.is_writer(client_id):
-        await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
-        return
-    if not node.audio_banc:
-        await _send_json_safe(ws, build_err("onglet audio : simulation seulement (domaine 43)"))
-        return
-    if msg["action"] == "redetecter":
-        if node.redetection_en_cours:
-            await _send_json_safe(ws, build_err("re-détection déjà en cours"))
-            return
-        node.redetection_en_cours = True   # levé ICI (synchrone) : un double clic est refusé
-    tache = asyncio.ensure_future(_relayer_audio_banc(node, app, ws, msg["action"]))
-    app["audio_taches"].add(tache)
-    tache.add_done_callback(app["audio_taches"].discard)
-
-
-async def _relayer_audio_banc(node, app, ws, action: str) -> None:
-    """Relaie l'action à la veille ; ack = bip joué / re-détection lancée, err sinon. Le
-    résultat détaillé arrive par /api/audio. Re-détection lancée : attend sa fin et rouvre
-    le micro de la tête (_rouvrir_micro_apres_redetection baisse le drapeau)."""
-    rep = await _veille_audio(app, "POST", "/" + action, delai_s=AUDIO_BANC_ACTION_TIMEOUT_S)
-    if rep is None or not rep.get("ok"):
-        if action == "redetecter":
-            node.redetection_en_cours = False
-        raison = (rep or {}).get("message") or "veille audio du banc injoignable"
-        node.get_logger().warning("audio_banc {} refusé : {}".format(action, raison))
-        await _send_json_safe(ws, build_err("audio : {}".format(raison)))
-        return
-    node.get_logger().info("audio_banc {} : {}".format(action, rep.get("message")))
-    await _send_json_safe(ws, build_ack("audio_banc"))
-    if action == "redetecter":
-        await _rouvrir_micro_apres_redetection(node, app)
 
 
 # Dispatch par type : chaque handler applique et répond son propre message.
@@ -884,14 +575,6 @@ async def websocket_handler(request: web.Request) -> web.WebSocketResponse:
             client_id, released))
 
     return ws
-
-
-async def _broadcast(app: web.Application, payload: dict) -> None:
-    # list() volontaire (pas une scorie) : chaque send est un point d'await où
-    # un client peut se (dé)connecter et muter app["clients"] -- itérer le
-    # dict vivant lèverait RuntimeError, on fige donc un instantané.
-    for ws in list(app["clients"].values()):
-        await _send_json_safe(ws, payload)
 
 
 async def _state_loop(app: web.Application) -> None:
@@ -967,45 +650,6 @@ async def _drive_zero_loop(app: web.Application) -> None:
             node.publish_drive_zero()
 
 
-def _enqueue_feed(node: WebBridgeNode, queue: asyncio.Queue, payload: dict) -> None:
-    """Dépose un message de flux dans la file. Tourne DANS la boucle asyncio
-    (appelé via call_soon_threadsafe) : la file n'est donc jamais touchée
-    depuis deux threads. File pleine = boucle asyncio bloquée : on jette."""
-    try:
-        queue.put_nowait(payload)
-    except asyncio.QueueFull:
-        node.get_logger().warning("flux web saturé : message {} jeté".format(payload["topic"]))
-
-
-def _make_feed_sink(node: WebBridgeNode, loop: asyncio.AbstractEventLoop, queue: asyncio.Queue):
-    """Puits thread-safe appelé par les callbacks d'abonnement (thread SPIN).
-    PIÈGE : asyncio.Queue n'est PAS thread-safe -- put_nowait depuis le thread
-    rclpy ne réveillerait pas la boucle (et corromprait la file). Seul
-    loop.call_soon_threadsafe passe d'un thread à l'autre : il planifie
-    _enqueue_feed dans la boucle ET la réveille, d'où une diffusion immédiate."""
-    def _sink(payload: dict) -> None:
-        try:
-            loop.call_soon_threadsafe(_enqueue_feed, node, queue, payload)
-        except RuntimeError:
-            pass  # boucle déjà fermée (arrêt du process) : plus personne à servir
-    return _sink
-
-
-async def _feed_loop(app: web.Application, queue: asyncio.Queue) -> None:
-    """Consommateur UNIQUE de la file de flux : diffuse chaque message à tous
-    les clients, dans l'ordre d'arrivée. Une erreur d'envoi ne doit pas tuer la
-    boucle (les répliques suivantes seraient perdues en silence) : loggée, puis
-    on continue."""
-    node = app["node"]
-    while True:
-        payload = await queue.get()
-        try:
-            await _broadcast(app, payload)
-        except Exception as e:  # noqa: BLE001 -- la boucle de flux doit survivre
-            node.get_logger().warning("diffusion du flux {} échouée : {}".format(
-                payload["topic"], e))
-
-
 async def _background_loops_ctx(app: web.Application):
     """cleanup_ctx aiohttp : démarre les boucles de fond au premier `up`, les
     coupe proprement au `cleanup` (sinon les tasks fuient au redémarrage)."""
@@ -1022,16 +666,6 @@ async def _background_loops_ctx(app: web.Application):
     node.feed_sink = None  # d'abord couper l'alimentation, puis les consommateurs
     for task in tasks:
         task.cancel()
-
-
-async def _audio_http_ctx(app: web.Application):
-    """Client HTTP de la veille audio (une session pour toutes les requêtes, délai court)."""
-    app["audio_http"] = aiohttp.ClientSession()
-    app["audio_taches"] = set()
-    yield
-    for task in list(app["audio_taches"]):
-        task.cancel()
-    await app["audio_http"].close()
 
 
 def build_app(node: WebBridgeNode) -> web.Application:
