@@ -429,11 +429,13 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
     assert re.findall(r'f?"(E\d[a-e]) ', objets_) == ["E1a", "E1b", "E1c", "E1d", "E1e", "E2a", "E2b", "E2c",
                                                       "E2d", "E2e", "E4a", "E4b", "E4c"]
-    # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5.
+    # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
+    # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29.
     cs = (SCRIPTS / "validate-corps-sur.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?f"(CS\d+[a-d]?) ', cs, re.M | re.S) == [
         "CS1a", "CS1b", "CS1c", "CS2a", "CS2b", "CS2c", "CS2d", "CS3", "CS4a", "CS4b", "CS5", "CS6", "CS7",
-        "CS8a", "CS8b", "CS8c", "CS9a", "CS9b", "CS10a", "CS10b", "CS11", "CS12a", "CS12b", "CS12c", "CS13"]
+        "CS8a", "CS8b", "CS8c", "CS9a", "CS9b", "CS10a", "CS10b", "CS11", "CS12a", "CS12b", "CS12c", "CS13",
+        "CS14a", "CS14b", "CS14c", "CS15"]
     # validate-rehearsal-faults.sh (V-R2, au plan depuis F2, 28/11) : 12 verdict(), T3 « relance retenue
     # sous un STOP » compris (PR #68) : 1 (T1) + 2 (T2) + 6 (T3) + 3 (T4).
     pannes = (SCRIPTS / "validate-rehearsal-faults.sh").read_text(encoding="utf-8")

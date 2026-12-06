@@ -129,7 +129,7 @@ chemins = ["packages/didier_web/"]
 [[epreuve]]
 id = "corps_sur"
 script = "validate-corps-sur.sh"
-attendu = 25           # CS, lot A0-4 : CS1-CS13, spec A0 §8.5
+attendu = 29           # CS, lot A0-4 : CS1-CS13, spec A0 §8.5 ; T90-a : CS14 a-c, CS15 (impasse rejouée)
 motif = "=== CS"
 delai_s = 1800
 sim = { monde = "stage" }
