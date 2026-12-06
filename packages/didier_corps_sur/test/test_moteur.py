@@ -140,7 +140,7 @@ def test_verrou_ne_se_leve_que_par_rearmement():
     armer(c, 2.0, 3.5)
     assert c.etat(3.5)["etat"] == "VERROU"
     assert c.consigne("follow", 3.55, 0.3, 0.0) == [Sortie("follow", 0.0, 0.0, "VERROU")]
-    assert c.rearmer(3.56) == (True, "réarmé")
+    assert c.rearmer(3.56) == (True, "réarmé", [])
     assert c.consigne("follow", 3.57, 0.3, 0.0) == [Sortie("follow", 0.3, 0.0, None)]
 
 
@@ -149,7 +149,7 @@ def test_rearmement_refuse_capteur_sain_depuis_0_9_s():
     armer(c)
     c.tic(1.35)
     armer(c, 2.0, 2.9)
-    assert c.rearmer(2.9) == (False, "capteur sain depuis moins de 1.0 s")
+    assert c.rearmer(2.9) == (False, "capteur sain depuis moins de 1.0 s", [])
 
 
 def test_e_stop_zero_verrou_puis_rearmement_apres_relache():
@@ -158,10 +158,10 @@ def test_e_stop_zero_verrou_puis_rearmement_apres_relache():
     c.consigne("web", 1.05, 0.2, 0.0)
     assert c.e_stop(True, 1.06) == [Sortie("web", 0.0, 0.0, "VERROU")]
     assert c.etat(1.06)["cause"] == "e_stop"
-    assert c.rearmer(1.07) == (False, "cause présente : e_stop")
+    assert c.rearmer(1.07) == (False, "cause présente : e_stop", [])
     c.e_stop(False, 1.08)
     assert c.consigne("web", 1.09, 0.2, 0.0) == [Sortie("web", 0.0, 0.0, "VERROU")]
-    assert c.rearmer(1.09) == (True, "réarmé")
+    assert c.rearmer(1.09) == (True, "réarmé", [])
 
 
 def test_le_zero_part_aux_autres_canaux_quand_le_blocage_nait_pendant_une_demande():
@@ -337,7 +337,8 @@ def test_superviseur_exige_battement_coupe():
         balayage(c, k / 10)
     assert c.etat(2.0)["etat"] == "ARME"
     # Battement coupé à 2,0 : le capteur vit, la source demande ; présent jusqu'à 3,0 inclus.
-    for k in range(21, 31):
+    # L'horloge ne fait qu'avancer (avant T82, la boucle allait à 3,0 puis le tic reculait à 2,95).
+    for k in range(21, 30):
         balayage(c, k / 10)
         c.consigne("follow", k / 10, 0.2, 0.0)
     assert c.tic(2.95) == []
@@ -490,7 +491,7 @@ def test_seconde_bascule_en_verrou_second_zero_anticipe():
         c.consigne("follow", perte + 0.05, 0.3, 0.0)
         assert c.tic(perte + 0.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
         armer(c, reprise, reprise + 1.0)
-        assert c.rearmer(reprise + 1.0) == (True, "réarmé")
+        assert c.rearmer(reprise + 1.0) == (True, "réarmé", [])
         assert c.etat(reprise + 1.0)["etat"] == "ARME"
 
 
@@ -505,3 +506,26 @@ def test_le_battement_rend_ses_zeros_anticipes():
     c.consigne("follow", 1.05, 0.3, 0.0)
     assert c.battement(1.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
     assert c.etat(1.35)["cause"] == "capteur_perdu"
+
+
+# --- T82 / T83 (06/12) : horloge des délais qui recule, zéro du réarmement ---------------------
+
+def test_t82_horloge_qui_recule_verrouille_capteur_mort():
+    # Sim : /clock remis à zéro sans relancer corps_sur, lidar mort. Le dernier balayage (10,0)
+    # est daté dans le FUTUR de l'horloge revenue à 0,5 : capteur perdu, zéro et verrou.
+    c = corps()
+    armer(c, 9.0, 10.0)
+    c.consigne("follow", 10.0, 0.3, 0.0)
+    assert c.tic(0.5) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+    assert (c.etat(0.5)["etat"], c.etat(0.5)["cause"]) == ("VERROU", "capteur_perdu")
+
+
+def test_t83_rearmement_qui_voit_le_capteur_perime_rend_son_zero():
+    # Aucun tic entre 1,05 et 1,35 : c'est le réarmement qui voit le capteur périmé ; son zéro
+    # anticipé part tout de suite (avant T83, il était jeté et la consigne 0,3 restait au mux).
+    c = corps()
+    armer(c)
+    c.consigne("follow", 1.05, 0.3, 0.0)
+    assert c.rearmer(1.35) == (False, "cause présente : capteur_perdu",
+                               [Sortie("follow", 0.0, 0.0, "VERROU")])
+    assert c.etat(1.35)["etat"] == "VERROU"

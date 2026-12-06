@@ -51,7 +51,7 @@ def test_capteur_perdu():
 def test_superviseur_perdu():
     g = garde(exige=True)
     nourrir(g, 0.0, 5.0, battement=True)
-    nourrir(g, 5.1, 6.0)
+    nourrir(g, 5.1, 5.9)                   # l'horloge ne fait qu'avancer (T82)
     assert g.tic(5.95) == ARME
     g.balayage_valide(6.05)
     assert g.tic(6.05) == VERROU
@@ -256,10 +256,9 @@ def test_rearmement_vide_la_cause_flux_repete():
 
 
 def test_recul_d_horloge_juste_apres_une_perte_refus_immediat_seulement():
-    """MOITIÉ SÛRE SEULEMENT : l'horloge des délais recule juste après une perte du capteur ; le
-    réarmement immédiat est refusé (le balayage « d'avant » ne vaut pas santé retrouvée). Le
-    recul d'horloge n'est PAS couvert en général : un âge négatif passe pour frais (capteur et
-    superviseur morts non vus, réarmement sans balayage) — ticket T82, sans correctif ici."""
+    """L'horloge des délais recule juste après une perte du capteur ; le réarmement immédiat est
+    refusé (le balayage « d'avant » ne vaut pas santé retrouvée). Le recul en général (âge
+    négatif) est couvert depuis T82 : voir les tests T82 plus bas."""
     g = garde_exacte()
     nourrir_exact(g, 0.0, 1.0)
     assert g.tic(1.5) == VERROU
@@ -418,3 +417,55 @@ def test_sante_d_une_seconde_exigee_au_second_rearmement():
         assert g.rearmer(perte + 1.75) == (False, "capteur sain depuis moins de 1.0 s")
         nourrir_exact(g, perte + 2.0, perte + 2.0)             # 1,0 s pile
         assert g.rearmer(perte + 2.0) == (True, "réarmé")
+
+
+# --- T82 (06/12) : un âge NÉGATIF (horloge des délais qui recule) vaut perte, pas fraîcheur -----
+
+def test_t82_balayage_date_dans_le_futur_capteur_perdu():
+    g = garde_exacte()
+    nourrir_exact(g, 9.0, 10.0)
+    assert g.etat == ARME
+    assert g.tic(0.5) == VERROU                  # dernier balayage à 10,0 > 0,5 : perdu
+    assert g.cause == "capteur_perdu"
+
+
+def test_t82_battement_date_dans_le_futur_superviseur_absent():
+    g = garde_exacte(exige=True)
+    g.battement(10.0)
+    assert g.superviseur_etat(0.5) == "absent"
+    assert g.superviseur_etat(10.0) == "present"
+
+
+def test_t82_superviseur_date_dans_le_futur_verrouille():
+    # Le capteur vit à l'horloge revenue (balayage à 0,5), le superviseur s'est tu à 10,0.
+    g = garde_exacte(exige=True)
+    for i in range(36, 41):                      # 9,0 → 10,0 : battement + balayage
+        g.battement(i / 4)
+        g.balayage_valide(i / 4)
+    assert g.etat == ARME
+    assert g.balayage_valide(0.5) == VERROU
+    assert g.cause == "superviseur_perdu"
+
+
+def test_t82_rearmement_refuse_capteur_date_dans_le_futur():
+    # Verrou (e_stop) relâché ; puis l'horloge recule sous le dernier balayage (10,0), plus aucun
+    # balayage : le réarmement est refusé, capteur perdu.
+    g = garde_exacte()
+    nourrir_exact(g, 9.0, 10.0)
+    g.noter_e_stop(True, 10.0)
+    g.noter_e_stop(False, 10.0)
+    assert g.rearmer(0.5) == (False, "cause présente : capteur_perdu")
+    assert g.etat == VERROU
+
+
+def test_t82_rearmement_refuse_superviseur_date_dans_le_futur():
+    g = garde_exacte(exige=True)
+    for i in range(36, 41):
+        g.battement(i / 4)
+        g.balayage_valide(i / 4)
+    g.noter_e_stop(True, 10.0)
+    g.noter_e_stop(False, 10.0)
+    for i in range(0, 5):                        # horloge revenue : balayages 0,0 → 1,0, sans battement
+        g.balayage_valide(i / 4)
+    assert g.rearmer(1.0) == (False, "cause présente : superviseur_perdu")
+    assert g.etat == VERROU

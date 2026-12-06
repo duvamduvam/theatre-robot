@@ -159,7 +159,8 @@ class CorpsSurNode(Node):
         self._publier_etat()
 
     def _sur_rearmer(self, _msg: Any) -> None:
-        accepte, raison = self.corps.rearmer(self._maintenant())
+        accepte, raison, zeros = self.corps.rearmer(self._maintenant())
+        self._publier(zeros)
         # UN site d'appel par sévérité : rclpy refuse qu'une même ligne journalise tantôt en info,
         # tantôt en warning (ValueError « Logger severity cannot be changed between calls »). Le
         # 21/11 en sim, un refus après un réarmement accepté a ainsi TUÉ le nœud (zéro et sortie).

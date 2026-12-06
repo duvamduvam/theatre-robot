@@ -78,11 +78,13 @@ class Garde:
 
     # --- capteur, superviseur, arrêt d'urgence -----------------------------------------
 
+    # Un âge NÉGATIF (relevé daté après t : l'horloge des délais a reculé, /clock remis à zéro en
+    # sim) ne vaut pas fraîcheur : capteur perdu, superviseur absent, donc verrou (T82).
     def _capteur_sain(self, t: float) -> bool:
-        return self._balayage_t is not None and t - self._balayage_t <= self.p.capteur_perime_s
+        return self._balayage_t is not None and 0 <= t - self._balayage_t <= self.p.capteur_perime_s
 
     def _superviseur_present(self, t: float) -> bool:
-        return self._battement_t is not None and t - self._battement_t <= self.p.superviseur_perime_s
+        return self._battement_t is not None and 0 <= t - self._battement_t <= self.p.superviseur_perime_s
 
     def superviseur_etat(self, t: float) -> str:
         if not self.p.superviseur_exige:
