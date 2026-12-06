@@ -258,3 +258,56 @@ def test_temoin_juste_au_minimum_puis_un_de_moins_flux_repete():
                        stamp=stamp, precedent=stamp - 0.1, maintenant=stamp + 0.05)
         attendus.append((lecture.temoin_points, lecture.motifs))
     assert attendus == [(5, ()), (4, ("temoin_absent",)), (5, ()), (6, ())]
+
+
+# --- Relecture du lot corps sûr A (06/12) : mutants écrits à la main, comportement gravé ------
+
+# Lidar décalé à gauche (y = 0,10) et tourné de +90° : son « devant » regarde la gauche de Didier.
+POSE_TOURNEE = PoseLidar(0.33, 0.10, math.pi / 2)
+
+
+def test_lidar_decale_et_tourne_obstacles_masques_et_temoin_dans_laser_frame():
+    # Rayon 0 (devant le LIDAR) à 0,50 m → (0,33 ; 0,60) dans base_link : dx 0,03, dy 0,20 →
+    # 0,202237. Lacet ignoré : (0,83 ; 0,10) → 0,53 ; y ignoré : (0,33 ; 0,50) → 0,104403.
+    # Rayon 125 (+90° du lidar = l'arrière de Didier), 0,50 m : masqué par [80 ; 100], pris
+    # dans laser_frame (dans base_link il serait à 180°, hors masque, et dans la caisse).
+    # Témoin [175 ; 185] du LIDAR (= la droite de Didier), 5 points à 0,08 m, masqués [170 ; 190].
+    d = vide()
+    d[0] = 0.50
+    d[125] = 0.50
+    for i in range(248, 253):
+        d[i] = 0.08
+    p = params(masques=[(80.0, 100.0), (170.0, 190.0)], temoin=TEMOIN)
+    lecture = lire_balayage(p, CAISSE, POSE_TOURNEE, 10.0, 9.9, 10.05, 0.0, INC, d)
+    assert lecture.motifs == ()
+    assert lecture.temoin_points == 5
+    assert lecture.points_valides == 1
+    assert lecture.d_min_m == pytest.approx(0.202237, abs=1e-6)
+    assert lecture.retour_dans_caisse is False
+
+
+def test_temoin_secteur_dissymetrique():
+    # Secteur [100 ; 120] : rayons 150 à 154 (108,0° à 110,9°) ; en miroir (−110°) il serait vide.
+    temoin = Temoin(True, (100.0, 120.0), (0.06, 0.10), 5)
+    d = vide()
+    for i in range(150, 155):
+        d[i] = 0.08
+    lecture = lire(d, params(masques=[(95.0, 125.0)], temoin=temoin))
+    assert (lecture.temoin_points, lecture.motifs) == (5, ())
+
+
+def test_temoin_plus_proche_que_la_portee_minimale_compte():
+    # Comportement actuel gravé : le témoin est cherché parmi les rayons BRUTS, portée non
+    # appliquée ; à 0,03 m (< portee_min 0,05) il compte, et n'est pas un obstacle.
+    temoin = Temoin(True, (175.0, 185.0), (0.02, 0.10), 5)
+    d = vide()
+    for i in range(248, 253):
+        d[i] = 0.03
+    lecture = lire(d, params(temoin=temoin))
+    assert (lecture.temoin_points, lecture.points_valides, lecture.motifs) == (5, 0, ())
+
+
+def test_balayage_date_dans_le_futur_valide_comportement_actuel():
+    # Comportement ACTUEL gravé (T86, à spécifier) : stamp 1 s APRÈS l'horloge du nœud, âge
+    # négatif, jamais « trop vieux » : le balayage est valide.
+    assert lire(vide(), stamp=10.0, precedent=9.9, maintenant=9.0).motifs == ()
