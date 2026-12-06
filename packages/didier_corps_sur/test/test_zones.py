@@ -41,6 +41,28 @@ def test_seuils_exacts():
     assert z.observer(1.20) == LIBRE
 
 
+def test_sortie_d_arret_a_la_limite_exacte_de_l_hysteresis():
+    # 0,60 + 0,05 = 0,65 pile en flottant : d = 0,65 compte pour sortir (`≥`, §5.1, T64),
+    # au 3e balayage valide de suite, pas avant ; 0,6499 ne fait jamais sortir.
+    z = zones()
+    assert [z.observer(d) for d in (0.50, 0.65, 0.65, 0.65, 0.65)] == \
+        [ARRET, ARRET, ARRET, RALENTI, RALENTI]
+    z = zones()
+    assert [z.observer(d) for d in (0.50, 0.6499, 0.6499, 0.6499, 0.6499, 0.6499)] == [ARRET] * 6
+
+
+def test_sortie_de_ralenti_a_la_limite_exacte_de_l_hysteresis():
+    # 1,20 + 0,05 = 1,25 pile : d = 1,25 compte (`≥`) ; 1,2499 jamais.
+    z = zones()
+    assert [z.observer(d) for d in (1.10, 1.25, 1.25, 1.25, 1.25)] == \
+        [RALENTI, RALENTI, RALENTI, LIBRE, LIBRE]
+    z = zones()
+    assert [z.observer(d) for d in (1.10, 1.2499, 1.2499, 1.2499, 1.2499)] == [RALENTI] * 5
+    # Depuis ARRET, à la limite exacte des deux seuils à la fois : directement LIBRE.
+    z = zones()
+    assert [z.observer(d) for d in (0.50, 1.25, 1.25, 1.25)] == [ARRET, ARRET, ARRET, LIBRE]
+
+
 def test_un_balayage_invalide_coupe_la_sortie():
     z = zones()
     z.observer(0.50)
