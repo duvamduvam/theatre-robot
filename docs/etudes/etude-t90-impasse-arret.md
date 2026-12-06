@@ -1,190 +1,202 @@
-# Étude T90 — Didier coincé dans sa propre zone d'arrêt (06/12/2026)
+# Étude T90 — Didier doit pouvoir manœuvrer près des choses (06/12/2026)
 
 Ticket [T90](../tickets.md), séance du 06/12 ([note](../seances/2026-12-06-seance-bugs.md)).
-Étude écrite en Fable 5.2, sans code. Statut : **quatre réponses de David le 06/12 (§5),
-deux décisions restent à prendre (§9)**.
+Étude écrite en Fable 5.2, sans code. Statut : **cinq décisions de David le 06/12 (§2),
+trois points restent à décider (§8)**.
 
 ## 0. Résumé en cinq lignes
 
-1. Didier s'arrête de lui-même à 60 cm d'un obstacle (mesurés depuis l'avant de sa caisse).
-   Une fois là, sa sécurité lui interdit tout, même de tourner : il ne sort plus seul.
-2. Ce qui empêche *physiquement* de tourner, c'est sa flèche arrière : dans un demi-tour
-   elle vient passer devant. Il lui faut **45 cm de vide devant la caisse**, 50 avec la garde.
-3. Je propose donc qu'il **reste à 55-60 cm comme aujourd'hui** (les 80 cm sont
-   abandonnés) et qu'un **pivot lent sur place** soit permis quand rien de vu n'est dans le
-   cercle que sa caisse balaie. D'abord en sim ; sur le vrai robot après les cotes mesurées.
-4. **Pas de recul** : derrière, il ne voit rien. S'il est vraiment coincé, il le dit au
-   bout de 10 s et demande ton aide (décidé le 06/12).
-5. Pour un demi-tour sur le vrai robot, il faut aussi allonger la durée permise d'un pivot
-   (4 s aujourd'hui, un demi-tour en prend 10,5).
+1. Didier s'arrête de lui-même à 55-60 cm d'un obstacle (mesurés depuis l'avant de sa
+   caisse). Aujourd'hui, une fois là, il ne peut plus rien faire, même pas tourner.
+2. Décidé le 06/12 : **il doit pouvoir pivoter et se retourner près des choses.** Il ne
+   recule pas : derrière, il ne voit rien.
+3. La règle proposée : **un pivot lent sur place est permis tant que rien de ce que le
+   lidar voit n'est dans le cercle que sa caisse balaie en tournant** (70 cm autour de
+   l'essieu, soit 50 cm de vide pile devant). Il garde donc ses 55-60 cm, sans s'arrêter
+   plus loin.
+4. Si quelque chose entre dans ce cercle, il ne tourne pas : c'est presque toujours
+   quelqu'un qui s'est approché. Au bout de 10 s il dit qu'il est coincé.
+5. Limite à connaître : en tournant, sa flèche arrière passe par les côtés, qu'il ne voit
+   pas. Acceptable chez toi ; **pas en public** tant que le lidar ne voit que devant.
 
 ## 1. Ce qui se passe, relu dans le code
 
-- **Le piège est dans la construction, pas dans un réglage.** Toute avance vers un obstacle
-  finit au même endroit : le corps sûr ralentit à 1,20 m, coupe à 0,60 m (`zones.py`), et ne
-  relâche qu'à 0,65 m vus trois fois de suite. Didier s'arrête donc toujours juste *à
-  l'intérieur* de la zone ARRET (0,55-0,60 m). Dans cette zone, `filtre.py` (étape 3) met
-  zéro sur tout, rotation comprise. Le recul est refusé par ailleurs (`recul_aveugle`).
+- **Le piège est dans la construction.** Toute avance vers un obstacle finit au même
+  endroit : le corps sûr ralentit à 1,20 m, coupe à 0,60 m (`zones.py`), et ne relâche qu'à
+  0,65 m vus trois fois de suite. Didier s'arrête donc toujours juste *à l'intérieur* de la
+  zone ARRET (0,55-0,60 m). Dans cette zone, `filtre.py` (étape 3) met zéro sur tout,
+  rotation comprise. Le recul est refusé par ailleurs (`recul_aveugle`).
 - **Le garage du 22/11** (`standoff_pour`) ne protège que « va voir X ». « Avance »,
   « approche-toi » et la route n'ont pas cette retenue : c'est par là que le cas est revenu.
 - **Ce que le lidar voit** (calculé avec `couverture.py`, pose face avant, masque
-  `[90, 270]`) : `avant` vrai, `arriere` faux, `flanc_g` faux, `flanc_d` faux. Un ARRET
-  vient donc toujours de quelque chose **devant**.
-- **Ce que le lidar ne voit pas** : il n'a qu'une nappe, à 25 cm du sol. Invisibles : le
-  plateau d'une table qui déborde de ses pieds, un objet couché ou une bordure sous 25 cm,
-  ce qui est plus haut (guidon, bras tendu), une flaque (T93), une vitre, le vide. Et tout
-  ce qui est sur les flancs et derrière. Sa précision annoncée est de ± 3 cm (spec A0 §1).
+  `[90, 270]`) : `avant` vrai, `arriere` faux, `flanc_g` faux, `flanc_d` faux.
+- **Ce qu'il ne voit pas** : il n'a qu'une nappe, à 25 cm du sol, précise à ± 3 cm (spec A0
+  §1). Invisibles : le plateau d'une table qui déborde de ses pieds, un objet couché ou une
+  bordure sous 25 cm, ce qui est plus haut (guidon, bras tendu), une flaque (T93), une
+  vitre, le vide. Et tout ce qui est sur les flancs et derrière.
 
-## 2. Les options de départ
-
-| # | Option | Sûreté | Coût | Ce qu'elle supprime ou modifie |
-|---|---|---|---|---|
-| A | **Le jeu s'arrête avant la zone** (à 80 cm dans la première version de l'étude) ; un pivot pur passe | Aucune règle de sécurité touchée | Petit, côté régisseur | Didier n'approche plus aussi près. **Refusée à 80 cm le 06/12** ; plancher réel 70-75 cm (§6) |
-| B | **Pivot lent permis en ARRET** quand la caisse peut tourner sans rien toucher de ce qu'elle voit | Une règle de sécurité s'assouplit ; instruite au §7 | Moyen : corps sûr, tests gravés, mutants, épreuves, relecture adverse | **Amende la décision du 02/11** (« rotation seulement si rien à moins de 0,6 m sur tout le tour, sinon gel ») et la ligne ARRET de la spec §5.1 |
-| C | **Petit recul lent à l'aveugle** | **Non.** L'arrière n'est pas vu ; c'est ta place et celle des enfants qui suivent ; un trottoir derrière = chute ; pas d'odométrie pour borner la distance | Petit | **Contredit** « refus de tout mouvement vers ce que le lidar ne voit pas » (spec §2, §5.2) et « pas de recul autonome » (18/11) |
-| D | **Recul « par où il est venu »**, sur la mémoire de ce qu'il a vu en arrivant | Fausse dès que quelqu'un le suit, et c'est le cas normal en rue | Gros : mémoire de trajectoire, odométrie absente. Usine à gaz | Même contradiction que C |
-| E | **Sortie sur ton ordre seulement** | Sûre : c'est l'existant, la télécommande ne passe pas par le filtre | Nul | Rien |
-
-C et D restent écartées. E reste la sortie de dernier recours.
-
-## 3. Ce que la bouche dit (lien avec T91) — décidé le 06/12
-
-Aujourd'hui l'état du corps dit, en zone ARRET : « Tu ne peux pas avancer : ta sécurité te
-retient. Tu repars dès qu'elle te laisse. » C'est faux devant un meuble. Deux cas, sur un
-seul fait nouveau (« retenu depuis N secondes sans pouvoir ni avancer ni tourner ») :
-
-| Cas | Ce que la bouche reçoit | Exemple de réplique |
-|---|---|---|
-| depuis moins de 10 s | « Quelque chose est trop près devant toi. Tu attends que ça s'écarte. » | « Oh, pardon. Après vous. » |
-| depuis 10 s ou plus | « Tu es coincé : quelque chose à moins de 60 cm devant toi ne bouge pas. Tu ne peux ni avancer, ni tourner, ni reculer. Demande à David de te dégager. Ne promets aucun mouvement. » | « Je suis collé à cette table. David, tu me sors de là ? » |
-
-Un ordre de roues impossible est **refusé tout de suite** par le sélecteur (il connaît déjà
-la zone, `corps_etat.CorpsSur.retient`), au lieu d'être accepté puis de caler 2 s plus tard.
-T91 (S4) garantit que tout refus atteint la bouche ; la réplique n'annonce jamais un geste (T92).
-
-## 4. Pourquoi Didier ne peut-il pas faire demi-tour ? (réponse simple)
-
-Aujourd'hui, quatre choses l'en empêchent, dans cet ordre :
-
-1. **Près d'un obstacle, tout est coupé.** À moins de 60 cm, la sécurité ne fait pas de
-   différence entre avancer et tourner. C'est le sujet de cette étude (§7).
-2. **Sur le vrai robot, tourner seul est fermé** par un réglage
-   (`angulaire_aveugle_autorise` faux). Raison : en tournant, sa flèche arrière balaie les
-   côtés, qu'il ne voit pas. **Décidé le 06/12 : on l'ouvre à la maison après le premier
-   roulage au sol**, à 0,3 rad/s (soit 20 cm/s au bout de la flèche), comme prévu le 18/11.
-3. **Un mouvement seul dure 4 s au plus** sur le vrai robot (il n'a pas d'odométrie : on
-   borne le temps faute de pouvoir borner la distance). Un demi-tour à 0,3 rad/s dure
-   10,5 s : il serait coupé à 70°, pause d'une seconde, et ainsi de suite (§8).
-4. **Le jeu ne tourne pas encore sur le vrai robot** (chantier 10), et il n'a jamais roulé.
-
-Ce qu'il faut pour un demi-tour sûr : rien de vu dans le cercle balayé par la caisse (§6),
-personne sur les côtés (donc à la maison seulement, tant que le lidar ne voit que devant),
-une vitesse lente, et une durée de pivot qui laisse finir le geste.
-
-## 5. Décisions du 06/12
+## 2. Décisions du 06/12
 
 | # | Sujet | Décidé le 06/12 |
 |---|---|---|
-| 1 | S'arrêter à 80 cm | **Refusé pour l'instant** : trop loin, pénible en pratique. Repris au §6 |
-| 2 | Pivot lent entre 50 et 60 cm (option B) | **À instruire dès maintenant**, sans attendre A0-8. Fait au §7 |
-| 3 | Pivots autonomes sur le vrai robot | **Ouverts à la maison après le premier roulage au sol**, 0,3 rad/s. La durée bornée de 4 s est à corriger pour les pivots (§8) |
-| 4 | « Je suis coincé » | **10 s, et les deux textes du §3, validés** |
+| 1 | S'arrêter de lui-même à 80 cm (première version de cette étude) | **Refusé** : trop loin, pénible en pratique. Remplacé par la règle de pivot du §4 |
+| 2 | Pivoter près d'un obstacle | **Didier doit pouvoir pivoter et se retourner près des choses ; il ne recule pas, il faut donc qu'il manœuvre.** Cette décision **remplace celle du 02/11** sur ce point (« rotation seulement si rien à moins de 0,6 m sur tout le tour, sinon gel »). Le reste du 02/11 tient : arrêt à 60 cm, filtre avant le mux, verrous |
+| 3 | Pivots autonomes sur le vrai robot | **Ouverts à la maison après le premier roulage au sol**, 0,3 rad/s (`angulaire_aveugle_autorise` vrai à la maison, comme prévu le 18/11) |
+| 4 | Durée d'un pivot | La durée bornée de 4 s couperait un demi-tour : à corriger (§6) |
+| 5 | « Je suis coincé » | **10 s, et les deux textes du §7, validés** |
 
-## 6. Les distances, concrètement
+Restent exclus : **le recul** (l'arrière n'est pas vu) et les options de recul « par où il
+est venu » (mémoire de trajectoire sans odométrie : usine à gaz, et fausse dès que
+quelqu'un le suit).
 
-**D'où se mesurent 60 et 80 cm ?** Du **bord de la caisse**, pas du centre ni du lidar
+## 3. Les distances, concrètement
+
+**D'où se mesurent les 60 cm ?** Du **bord de la caisse**, pas du centre ni du lidar
 (`geometrie.distance_caisse`). 60 cm, c'est 60 cm de vide entre l'avant de la caisse et
 l'objet. La caisse du calcul est un rectangle un peu plus grand que le robot (face avant à
-30 cm du centre, 27,5 dans le modèle 3D) : le vide réel est donc de 60 à 62 cm. Vu du
-centre du robot, cela fait 90 cm ; le lidar, lui, dépasse de 3 cm et lit 57.
+30 cm du centre, 27,5 dans le modèle 3D) : le vide réel est de 60 à 62 cm. Vu du centre du
+robot, cela fait 90 cm ; le lidar, lui, dépasse de 3 cm et lit 57.
 
-**Ce qui est physique.** Didier pivote autour de l'essieu des roues motrices, qui est à
-20 cm derrière sa face avant. Son point le plus éloigné de l'essieu est le bout de la
-flèche arrière : 65 cm (`rayon_balayage`, cote estimée). Dans un demi-tour, cette flèche
-passe devant et atteint 65 − 20 = **45 cm devant la face avant**. C'est la seule limite
-physique : un objet à plus de 65 cm de l'essieu n'est jamais touché, quel que soit l'angle
-du pivot, parce que tourner sur place ne change pas la distance d'un objet à l'essieu.
+**Ce qui est physique.** Didier pivote autour de l'essieu des roues motrices, à 20 cm
+derrière sa face avant. Son point le plus éloigné de l'essieu est le bout de la flèche
+arrière : 65 cm (`rayon_balayage`, cote estimée). Dans un demi-tour, cette flèche passe
+devant et atteint 65 − 20 = **45 cm devant la face avant**. C'est la seule limite
+physique. Et elle est simple : tourner sur place ne change pas la distance d'un objet à
+l'essieu, donc un objet à plus de 65 cm de l'essieu n'est jamais touché, quel que soit
+l'angle du pivot.
 
-| Où est l'objet | Vide nécessaire entre caisse et objet pour un tour complet |
+| Où est l'objet | Vide nécessaire entre caisse et objet pour tourner librement |
 |---|---|
 | pile devant | **45 cm** (le pire cas : l'essieu est près de l'avant) |
 | en diagonale d'un coin avant | 20 cm |
 | sur un flanc, à hauteur de l'essieu | 25 cm (mais le flanc n'est pas vu) |
 
-Un objet pile devant gêne donc *plus* qu'un objet au coin, à l'inverse de l'intuition. Les
-coins avant, eux, ne balaient que 25 cm devant la face : un quart de tour passerait à
-30 cm d'un mur, mais il faudrait savoir de combien on a tourné, et le robot n'a pas
-d'odométrie. Je ne le propose pas.
-
 **Ce qui n'est qu'une marge réglable.**
 
 | Marge | Valeur | Statut |
 |---|---|---|
-| garde autour du cercle balayé | 5 cm | réglable (`GARDE_PIVOT_M`) ; à confronter aux ± 3 cm du lidar et au pivot réel |
-| arrêt à 60 cm | 60 cm | **borne dure décidée le 02/11**, pas re-tranchée ici. Elle couvre la distance d'arrêt, ce qui bouge et ce que la nappe ne voit pas |
-| retenue du jeu | 20 cm dans ma première version | c'était mon ajout, et il était large |
+| garde autour du cercle balayé | 5 cm | réglable (`GARDE_PIVOT_M`, déjà dans le code) |
+| arrêt de l'avance à 60 cm | 60 cm | borne dure du 02/11, non touchée : elle couvre la distance d'arrêt, ce qui bouge et ce que la nappe ne voit pas |
 
-**Comment s'arrêter plus près sans impasse.**
+**La marge d'approche, en chiffres.** Didier s'arrête à **55-60 cm entre la caisse et
+l'objet**, comme aujourd'hui, et de là il peut tourner (il lui faut 50). C'est la plus
+petite marge possible sans toucher à l'arrêt à 60 cm. Le plancher physique, avec cette
+flèche, est de 50 cm : on n'y descendrait qu'en baissant la borne de 60, ce que je ne
+propose pas avant d'avoir mesuré la distance d'arrêt au sol.
 
-- *Sans toucher à la sécurité* : la retenue du jeu peut descendre à **70 cm**, 75 si la sim
-  montre des entrées en ARRET (arrondi de 5 cm de l'état publié, retard de la chaîne, ± 3 cm
-  du lidar). Pas mieux : en dessous, il retombe dans le piège.
-- *Avec le pivot du §7* : plus aucune retenue. Il s'arrête où il s'arrête déjà, à
-  **55-60 cm**, et il peut tourner puisque 55 > 50.
-- *Cotes réelles (A0-7)* : si la flèche mesure moins de 65 cm depuis l'essieu, le seuil du
-  pivot baisse d'autant. Cela ne rapproche pas l'arrêt (toujours 60), mais donne de l'air.
-- *Petit capteur arrière (ToF ou ultrason)* : il rendrait possible un court recul **vu**.
-  Ce serait une nouveauté matérielle (support, câblage, pilote, masque) et une nouvelle
-  règle, car aujourd'hui la zone ARRET coupe aussi le recul. Un tel capteur ne voit pas une
-  marche derrière lui. Prix : non relevé. Je ne le propose pas pour T90 : le pivot suffit.
-- *Descendre sous 60 cm* : seulement en baissant la borne du 02/11. Pas avant d'avoir
-  mesuré la distance d'arrêt au sol.
+## 4. La règle de pivot
 
-**Ma recommandation, en chiffres : 55 à 60 cm entre la caisse et l'objet** (ce que tu as vu
-en séance), pivot permis à partir de **50 cm pile devant**. Si le pivot du §7 est refusé :
-70 cm, avec repli à 75.
-
-## 7. Le pivot en zone d'arrêt (option B), instruit
-
-**La règle, en une phrase.** Un pivot pur et lent est permis si aucun point vu par le lidar
+**En une phrase.** Un pivot sur place, lent, est permis si aucun point vu par le lidar
 n'est dans le **cercle de pivot** : le disque centré sur l'essieu, de rayon
-`rayon_balayage` + garde (65 + 5 = 70 cm). Pile devant, cela donne 50 cm de vide.
+`rayon_balayage` + garde (65 + 5 = **70 cm**). Sinon, zéro.
 
-C'est l'invariant du pivot déjà dans la spec (§4.1), appliqué au vrai point mesuré au lieu
-de son pire cas. Aucun chiffre nouveau.
+Pour un pivot pur, ce test **remplace** celui de la zone ARRET. Pour tout le reste (avancer,
+tourner en avançant), rien ne change : zéro à moins de 60 cm.
 
-**Les conditions, toutes nécessaires.**
+| Condition | Valeur | Pourquoi |
+|---|---|---|
+| rotation pure demandée (v = 0) | — | le filtre ne transforme jamais un arc en pivot (règle gravée de la courbure) |
+| cercle de pivot libre de tout point vu | 70 cm autour de l'essieu | la caisse ne touche rien de ce qu'elle voit, sur tout le tour |
+| un point y entre : zéro tout de suite | un point, un balayage | même sévérité que l'entrée en ARRET ; reprise après 3 balayages libres |
+| vitesse en zone ARRET | 0,3 rad/s au plus, sim comprise | 20 cm/s au bout de la flèche ; la sim répète ce que fera le vrai robot |
+| pivots autorisés sur cette machine | `angulaire_aveugle_autorise` | inchangé : sim, et maison après le premier roulage. Aucun réglage nouveau pour ouvrir ou fermer |
+| état ARME, pas de pause de durée | — | inchangé |
 
-| Condition | Pourquoi |
-|---|---|
-| rotation pure demandée (v = 0) | le filtre ne transforme jamais un arc en pivot (règle gravée de la courbure) |
-| état ARME, pas de pause de durée | inchangé |
-| pivots aveugles autorisés sur cette machine, et avant vu | inchangé : sim et maison seulement |
-| vitesse plafonnée à `w_max_aveugle` (0,3 rad/s au réel) | 20 cm/s au bout de la flèche |
-| un point entre dans le cercle pendant le pivot : zéro tout de suite, un seul balayage suffit | même sévérité que l'entrée en ARRET |
-| un réglage `pivot_en_arret_autorise`, **faux par défaut** et faux sur le robot | même mécanisme que `angulaire_aveugle_autorise` : l'ouvrir est une décision datée dans le fichier |
+**Pourquoi cette règle est la plus petite.**
 
-**Ce que la règle ne couvre pas, à accepter en connaissance de cause.**
+- **Aucun chiffre nouveau** : c'est l'invariant du pivot de la spec (§4.1), appliqué au
+  point réellement mesuré au lieu de son pire cas.
+- **Elle suffit toujours quand c'est lui qui s'est approché.** Arrêté par sa propre avance,
+  tout ce qu'il voit est à 55 cm ou plus de sa caisse, donc à 75 cm ou plus de l'essieu :
+  le cercle est libre, il peut toujours se retourner. Aucune retenue à ajouter dans le jeu.
+- **Elle le fige quand il faut.** Le cercle n'est occupé que si quelque chose est venu à
+  lui après son arrêt. C'est presque toujours une personne : c'est le cas où il ne doit
+  pas tourner.
 
-- **La flèche tourne toujours dans le noir.** Elle balaie d'abord un quart de tour jamais
-  vu, puis une zone vue au départ mais plus regardée. C'est déjà vrai de tout pivot à la
-  maison ; la nouveauté, c'est qu'on le fait en sachant qu'un objet est tout près.
-- **Le lidar ne distingue pas une table d'un enfant.** Un objet immobile reste hors du
-  cercle. Quelqu'un qui s'approche par le côté pendant le pivot n'est pas vu.
-- **Marge mince** : garé à 55 cm, la flèche passe à 10 cm de l'objet, à ± 3 cm près, et
-  moins encore si le plateau d'une table déborde de ses pieds.
-- **Pas en rue** : les pivots aveugles y restent fermés.
+**« Pivoter du côté où le coin s'éloigne » : écarté, voici pourquoi.** Chez Didier, ce qui
+touche n'est pas un coin avant (ils ne balaient que 25 cm devant la face) mais la flèche
+arrière, qui revient par le côté opposé quel que soit le sens choisi. Selon le sens, elle
+arrive sur l'objet après 150° ou après 210° : on gagne de l'angle, pas de la sûreté. Pour
+s'arrêter avant, il faudrait savoir de combien on a tourné (pas d'odométrie) ou se
+souvenir de l'objet une fois sorti du champ (mémoire dans le filtre). Le lidar, lui, ne
+regarde jamais du côté de la flèche. Cercle occupé : il ne tourne pas, et il le dit.
 
-**Ce que la règle modifie.** Spec A0 §5.1 (ligne ARRET) et §5.3 (étape 3), `filtre.py`,
-`balayage.py` (distance à l'essieu du point le plus proche), `geometrie.py`, `moteur.py`
-(le zéro anticipé doit partir aussi quand le cercle se remplit), `reglages.py`, les trois
-`corps_sur.yaml`, l'état publié. Elle **amende la phrase du 02/11** sur la rotation : c'est
-à toi de le dire (§9). Elle ne touche ni la marge de 60 cm, ni l'avance, ni le recul.
+## 5. Le risque, dit honnêtement
 
-**Ce que les cotes d'A0-7 trancheront.** Avec 65 cm de rayon, la règle tient. Si les coins
-arrière de la caisse sont pleins, le rayon est de 78 cm, le seuil pile devant monte à
-63 cm : il dépasse la zone d'arrêt, le pivot en ARRET n'a plus de sens, et la configuration
-actuelle serait de toute façon refusée (relecture du 19/11, point 1). À mesurer :
+**Un meuble.** À 0,3 rad/s, le bout de la flèche va à 20 cm/s. Garé à 55 cm, elle passe à
+10 cm de l'objet, à ± 3 cm près. Si le plateau d'une table basse déborde de ses pieds de
+plus de 10 cm à la hauteur de la flèche, elle le frôle ou le pousse. C'est un contact
+lent contre un objet : gênant, pas grave.
+
+**Une personne devant.** À 25 cm du sol, le lidar voit les tibias d'un adulte et les
+jambes d'un enfant debout : une dizaine de points par jambe à 70 cm, un seul suffit à
+arrêter. Il ne voit **pas** : les pieds (les orteils sont 10 à 15 cm plus près que le tibia
+mesuré), un bébé à quatre pattes ou un animal couché sous la nappe, une main ou un buste
+penchés au-dessus. La garde de 5 cm ne couvre pas les orteils.
+
+**Une personne sur le côté ou derrière : le vrai risque.** Tout pivot fait passer la
+flèche par les flancs, que le lidar ne voit pas du tout. Le choc à 20 cm/s est faible ; le
+danger sérieux est un enfant **pris entre la flèche et un mur ou un meuble**. La force des
+moteurs à cette vitesse n'est pas mesurée. Donc, en clair :
+
+- **à la maison, toi seul présent** : accepté (décision 3) ;
+- **en public** : les pivots autonomes restent fermés tant que les flancs ne sont pas vus.
+  Ce n'est pas tranché par les décisions du 06/12 et ce n'est pas à trancher aujourd'hui,
+  mais c'est ce qui manquera pour la rue (autre pose du lidar, second capteur, ou ta
+  présence acceptée par écrit comme seule protection des flancs).
+
+## 6. La durée d'un pivot sur le vrai robot
+
+Les 4 s existent parce que, sans odométrie, un mouvement qui dure est un mouvement dont on
+ne connaît pas la longueur : 4 s à 0,25 m/s, c'est 1 m au plus. Un pivot pur ne déplace pas
+le robot ; ce qu'il faut borner, c'est l'angle. Un demi-tour à 0,3 rad/s dure 10,5 s : avec
+4 s, il serait coupé tous les 70°.
+
+**Proposition minimale** : un réglage, `duree.duree_max_pivot_s` = **12 s** sur le robot
+(un demi-tour et son arrêt), appliqué tant que la sortie est une rotation pure ; dès qu'une
+vitesse d'avance sort, les 4 s s'appliquent. Borne dure à 15 s : jamais beaucoup plus d'un
+demi-tour d'un seul geste. Modifie `garde.py`, `reglages.py`, le fichier du robot et la
+spec §5.5 ; la sim garde sa durée non bornée.
+
+Écarté : découper le demi-tour en tranches de 4 s côté jeu (12,5 s saccadées, une règle de
+plus dans le jeu) ; tourner plus vite (0,3 rad/s est la vitesse décidée).
+
+## 7. Ce que la bouche dit (lien avec T91) — décidé le 06/12
+
+Aujourd'hui l'état du corps dit, en zone ARRET : « Tu ne peux pas avancer : ta sécurité te
+retient. Tu repars dès qu'elle te laisse. » C'est faux devant un meuble. Avec la règle du
+§4, trois situations :
+
+| Situation | Ce que la bouche reçoit | Exemple |
+|---|---|---|
+| retenu devant, cercle libre | « Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. » | « Bon. Demi-tour. » |
+| cercle occupé depuis moins de 10 s | « Quelque chose est trop près de toi. Tu attends que ça s'écarte. » | « Oh, pardon. Après vous. » |
+| cercle occupé depuis 10 s ou plus | « Tu es coincé : quelque chose tout près de toi ne bouge pas. Tu ne peux ni avancer, ni tourner, ni reculer. Demande à David de te dégager. Ne promets aucun mouvement. » | « Je suis collé à cette table. David, tu me sors de là ? » |
+
+La première ligne est ajoutée par la règle de pivot ; les deux autres sont les textes
+validés. Un ordre de roues impossible est **refusé tout de suite** par le sélecteur, au
+lieu d'être accepté puis de caler 2 s plus tard. T91 (S4) garantit que tout refus atteint
+la bouche ; la réplique n'annonce jamais un geste qui n'a pas lieu (T92). T95 (« regarde
+X » derrière lui) suit la même règle, sans rien ajouter.
+
+## 8. Ce qui reste à décider
+
+1. **Accordes-tu 12 s aux pivots purs sur le vrai robot** (au lieu de 4 s) ? Sans réponse :
+   4 s, donc un demi-tour en trois morceaux.
+2. **La garde du cercle reste-t-elle à 5 cm ?** Avec 5 cm, il peut toujours se retourner
+   après s'être approché, mais les orteils de quelqu'un debout juste au bord du cercle ne
+   sont pas couverts. Avec 15 cm ils le seraient, mais il resterait coincé une fois sur
+   deux à 55-60 cm. Mon avis : 5 cm en sim maintenant ; pour le vrai robot, on fixe la
+   garde sur les cotes mesurées. Sans réponse : 5 cm.
+3. **Avant la rue, pas maintenant** : comment les flancs seront protégés pendant un pivot
+   en public (§5).
+
+**Préalable sur le vrai robot, sans décision à prendre** : la règle repose sur un rayon de
+65 cm *estimé*. Si les coins arrière de la caisse sont pleins, il vaut 78 cm : il faudrait
+63 cm de vide pile devant, plus que la zone d'arrêt, et le pivot près d'un objet n'aurait
+plus lieu d'être (la configuration actuelle serait d'ailleurs refusée, relecture du 19/11,
+point 1). Les cotes mesurées entrent dans `machines/robot/corps_sur.yaml` **avant**
+d'ouvrir les pivots à la maison. À mesurer en A0-7 :
 
 1. de l'essieu à la face avant (20 cm estimés) ;
 2. de l'essieu au bout de la flèche arrière, et la largeur de la flèche à cet endroit ;
@@ -196,57 +208,35 @@ actuelle serait de toute façon refusée (relecture du 19/11, point 1). À mesur
 8. au sol, le centre réel du pivot : marquer l'essieu, faire un tour à 0,3 rad/s, mesurer
    de combien il s'est déplacé ; et l'angle encore parcouru après l'ordre d'arrêt.
 
-Les cotes 1 à 4 étaient déjà prévues en A0-7 ; 5, 7 et 8 sont ajoutées par cette étude.
+Les cotes 1 à 4 étaient déjà prévues ; 5, 7 et 8 sont ajoutées par cette étude.
 
-**Mon avis.** La règle est défendable **en sim tout de suite** (les cotes du modèle y sont
-connues) et **à la maison après A0-7 et le premier roulage**, aux mêmes conditions que les
-pivots ordinaires. Pas en rue. Elle est plus petite que la retenue du jeu, qu'elle remplace.
+## 9. Le lot proposé, et comment on le vérifie
 
-## 8. La durée d'un pivot sur le vrai robot
+**T90-a — le cercle de pivot.** Modèle **Opus** (roues : jamais Sonnet ni Haiku),
+**relecture adverse Fable** avant fusion. Durée estimée : une journée d'agent, une à deux
+heures de relecture, une fumée de nuit. Avant T95.
 
-Les 4 s existent parce que, sans odométrie, un mouvement qui dure est un mouvement dont on
-ne connaît pas la longueur : 4 s à 0,25 m/s, c'est 1 m au plus. Un pivot pur ne déplace pas
-le robot ; ce qu'il faut borner, c'est l'angle.
-
-**Proposition minimale** : un réglage de plus, `duree.duree_max_pivot_s` = **12 s** sur le
-robot (un demi-tour de 10,5 s et son arrêt), appliqué tant que la sortie est une rotation
-pure ; dès qu'une vitesse d'avance sort, les 4 s s'appliquent. Borne dure à 15 s : jamais
-plus d'un demi-tour d'un seul geste. Modifie `garde.py`, `reglages.py`, le fichier du robot
-et la spec §5.5 ; la sim n'est pas touchée (durée non bornée).
-
-Écarté : découper le demi-tour en trois tranches de 4 s côté jeu (aucun code de sécurité,
-mais 12,5 s saccadées, et une règle de plus dans le jeu) ; tourner plus vite (le plafond
-de 0,3 rad/s est une décision du 18/11).
-
-## 9. Ce qui reste à décider
-
-1. **Ouvre-t-on le pivot du §7 en sim maintenant**, réglage fermé par défaut et sur le
-   robot ? Cela amende la décision du 02/11 sur la rotation près d'un obstacle. Sans
-   réponse : non, et le jeu retient l'avance à 70 cm (repli 75).
-2. **Accordes-tu 12 s aux pivots purs sur le vrai robot** (au lieu de 4 s) ? Sans réponse :
-   4 s, donc pas de demi-tour d'un seul geste.
-
-L'ouverture du pivot en ARRET **sur le vrai robot** n'est pas demandée aujourd'hui : elle
-se décidera sur les cotes d'A0-7 et le premier roulage, avec la relecture A0-8.
-
-## 10. Le lot proposé, et comment on le vérifie
-
-**T90-a — pivot dans le cercle libre, et la bouche qui dit vrai.** Modèle **Opus** (roues :
-jamais Sonnet ni Haiku), **relecture adverse Fable** avant fusion. Durée estimée : une
-journée d'agent, une à deux heures de relecture, une fumée de nuit. Avant T95, qui suit la
-même règle sans rien ajouter. Si la décision 1 est « non », le lot se réduit au jeu
-(retenue à 70 cm, refus d'emblée, textes) : une demi-journée, aucun fichier du corps sûr.
+**Ce que le lot modifie** : spec A0 §5.1 (ligne ARRET), §5.3 (étape 3) et §5.5 ;
+`geometrie.py` (distance à l'essieu), `balayage.py` (point vu le plus proche de l'essieu),
+`filtre.py`, `moteur.py` (le zéro anticipé part aussi quand le cercle se remplit pendant un
+pivot), `garde.py` et `reglages.py` (durée de pivot, plafond de 0,3 rad/s en borne dure),
+les trois `corps_sur.yaml`, l'état publié (cercle libre ou non), `corps_etat.py` (les
+trois textes), le sélecteur (refus d'emblée). **Ce qu'il supprime** : le gel de la rotation
+en zone ARRET quand le cercle est libre. **Ce qu'il ne touche pas** : l'arrêt de l'avance à
+60 cm, le refus du recul, les verrous, la télécommande.
 
 | Niveau | Quoi | Attendu, gravé en dur |
 |---|---|---|
-| Tests du corps sûr | cercle de pivot | objet pile devant à 0,55 m de la caisse, pivot pur : passe, plafonné ; à 0,45 m : zéro ; arc (v et ω) à 0,55 m : zéro sur les deux ; avance à 0,55 m : zéro ; réglage fermé : zéro partout en ARRET, comme aujourd'hui |
+| Tests du corps sûr | cercle de pivot | objet pile devant à 0,55 m de la caisse (0,75 de l'essieu), pivot pur : passe, plafonné à 0,3 ; à 0,49 m (0,69) : zéro ; à 0,50 m (0,70) : passe ; arc (v et ω) à 0,55 m : zéro sur les deux ; avance à 0,55 m : zéro ; recul : zéro partout |
+| Tests du corps sûr | entrée pendant le pivot | un point à 0,60 de l'essieu sur un balayage : zéro anticipé sur les canaux actifs ; reprise au 3e balayage libre, pas au 2e |
 | Tests du corps sûr | durée de pivot | pivot pur de 11 s : passe ; de 13 s : pause ; avance de 5 s : pause, comme aujourd'hui |
-| Tests des configurations | les trois fichiers | robot : pivot en ARRET fermé ; sim : ouvert ; défaut du package : fermé |
-| Tests du sélecteur et de l'état du corps | refus d'emblée, deux textes | ordre impossible refusé, cause `corps_sur_zone`, aucun ordre publié ; 9 s : « attends » ; 10 s : « coincé » |
-| Mutation | chaque règle retirée une à une | au moins un test rougit : cercle ignoré, garde à zéro, arc accepté, réglage ignoré, durée de pivot appliquée à l'avance |
-| Fumée, phase `corps_sur` | **CS14, trois verdicts** (25 → 28) | a. obstacle à 0,55 m, pivot pur 3 s : `cmd_vel` angulaire non nul et plafonné, linéaire nul. b. obstacle à 0,40 m : `cmd_vel` nul. c. configuration du robot : nul dans les deux cas |
-| Fumée, phase conversation | **l'impasse du 06/12 rejouée** | « approche-toi de la table », puis « fais demi-tour » : cap tourné de 180° ± 15°, distance vraie à la table jamais sous 5 cm, aucune issue « stalled » |
-| Protocole caméra hors sol (spec A0 §10.2, avec A0-7) | deux gestes ajoutés, roues levées, filmés | carton à 0,55 m devant, demande de pivot : roues immobiles (pivot en ARRET fermé sur le robot) ; sans carton, pivot demandé 15 s : arrêt à 12 s |
+| Tests des configurations | les trois fichiers | robot : pivots fermés tant que `angulaire_aveugle_autorise` est faux, durée de pivot 12 s ; sim : ouverts, 0,3 rad/s en zone ARRET ; plafond au-dessus de 0,3 refusé au chargement |
+| Tests du sélecteur et de l'état du corps | refus d'emblée, trois textes | avance demandée à 0,55 m : refusée, cause `corps_sur_zone`, aucun ordre publié ; pivot demandé, cercle libre : accepté ; cercle occupé 9 s : « attends » ; 10 s : « coincé » |
+| Mutation | chaque règle retirée une à une | au moins un test rougit : cercle ignoré, garde à zéro, distance prise à la caisse au lieu de l'essieu, arc accepté, plafond de 0,3 ignoré, durée de pivot appliquée à l'avance |
+| Fumée, phase `corps_sur` | **CS14, trois verdicts** (25 → 28) | a. obstacle à 0,55 m, pivot pur demandé 3 s : `cmd_vel` angulaire entre 0,25 et 0,30, linéaire nul. b. obstacle à 0,40 m : `cmd_vel` nul. c. configuration du robot : nul dans les deux cas |
+| Fumée, phase conversation | **l'impasse de la table basse rejouée : il s'en sort seul** | « approche-toi de la table » (arrêt à 0,55-0,60 m), puis « fais demi-tour » : cap tourné de 180° ± 15°, distance vraie de la caisse à la table jamais sous 5 cm, aucune issue « stalled » ; puis la route reprend et il s'éloigne de 1 m au moins, sans geste de David |
+| Protocole caméra hors sol (spec A0 §10.2, avec A0-7) | trois gestes ajoutés, roues levées, filmés | pivots ouverts pour l'essai : carton à 0,55 m devant, pivot demandé : les roues tournent en sens opposés, lentement ; carton à 0,40 m : immobiles ; sans carton, pivot demandé 15 s : arrêt à 12 s |
 
-Documentation dans le même lot : spec A0 (§5.1, §5.3, §5.5), README de `didier_corps_sur`
-(point 7 clos, renvoi ici), `docs/tickets.md`, `docs/chantiers.md`.
+Documentation dans le même lot : spec A0, README de `didier_corps_sur` (point 7 clos,
+renvoi ici), étude autonomie-improvisation (§3.2 : renvoi à la décision du 06/12),
+`docs/tickets.md`, `docs/chantiers.md`.
