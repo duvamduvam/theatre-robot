@@ -17,7 +17,7 @@ les rayons BRUTS : distance finie dans `distance_m`, angle dans `secteur_deg`
 import math
 from dataclasses import dataclass
 
-from didier_corps_sur.geometrie import Caisse, PoseLidar, distance_caisse, point_dans_base
+from didier_corps_sur.geometrie import Caisse, PoseLidar, distance_caisse, distance_essieu, point_dans_base
 
 # Motifs d'invalidité d'un balayage (§4.3), dans l'ordre où ils sont examinés.
 RAYONS_INSUFFISANTS = "rayons_insuffisants"
@@ -52,13 +52,16 @@ class Lecture:
     """Résultat d'un balayage. `valide` = il nourrit le chien de garde du
     capteur ; `d_min_m` = plus petite distance à la caisse des points valides
     (`inf` s'il n'y en a aucun) — calculée même pour un balayage invalide, pour
-    que l'appelant puisse appliquer l'entrée immédiate en ARRET (§5.1)."""
+    que l'appelant puisse appliquer l'entrée immédiate en ARRET (§5.1) ;
+    `d_essieu_m` = plus petite distance à l'ESSIEU des mêmes points (cercle de
+    pivot, T90-a), même règle."""
     motifs: tuple[str, ...]
     d_min_m: float
     retour_dans_caisse: bool
     rayons: int
     points_valides: int
     temoin_points: int
+    d_essieu_m: float
 
     @property
     def valide(self) -> bool:
@@ -103,9 +106,9 @@ def lire_balayage(params: ParametresBalayage, caisse: Caisse, pose: PoseLidar,
     if not (math.isfinite(angle_min) and math.isfinite(increment)):
         # Géométrie illisible : aucun point ne peut être placé.
         motifs.append(GEOMETRIE_INVALIDE)
-        return Lecture(tuple(motifs), math.inf, False, len(distances), 0, 0)
+        return Lecture(tuple(motifs), math.inf, False, len(distances), 0, 0, math.inf)
 
-    d_min = math.inf
+    d_min = d_essieu = math.inf
     valides = 0
     temoin = 0
     t = params.temoin
@@ -124,8 +127,9 @@ def lire_balayage(params: ParametresBalayage, caisse: Caisse, pose: PoseLidar,
         valides += 1
         x, y = point_dans_base(pose, angle, r)
         d_min = min(d_min, distance_caisse(caisse, x, y))
+        d_essieu = min(d_essieu, distance_essieu(caisse, x, y))
     if t.exige and temoin < t.points_min:
         motifs.append(TEMOIN_ABSENT)
     # Un retour hors masque DANS la caisse = obstacle (motif retour_dans_caisse) :
     # des masques faux se voient tout de suite, Didier ne bouge pas (§4.2).
-    return Lecture(tuple(motifs), d_min, d_min == 0.0, len(distances), valides, temoin)
+    return Lecture(tuple(motifs), d_min, d_min == 0.0, len(distances), valides, temoin, d_essieu)

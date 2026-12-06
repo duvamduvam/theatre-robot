@@ -3,7 +3,10 @@
 `filtrer(v, w, canal, etat, params) → (v', w', motif)`, dans cet ordre :
 1. consigne non finie → zéro, `consigne_invalide` ;
 2. état global autre que ARME → zéro, motif = l'état ;
-3. zone ARRET → zéro, `ARRET` ; puis PAUSE_DUREE → zéro, `PAUSE_DUREE` ;
+3. zone ARRET → zéro, `ARRET`, SAUF le pivot pur (v = 0, ω ≠ 0) quand le cercle de
+   pivot est libre (T90-a, étude T90 §4) : il continue aux étapes suivantes, plafonné à
+   `w_max_pivot_arret` (0,3 rad/s au plus, borne dure) ; puis PAUSE_DUREE → zéro,
+   `PAUSE_DUREE` ;
 4. mouvement vers une région non vue → zéro (`avant_aveugle`, `recul_aveugle`,
    `tour_aveugle`), sauf le tour toléré (autorisé ET avant vue) ;
 5. plafonds du canal : k = min(1, v_max/|v|, w_max/|ω|), appliqué aux DEUX ;
@@ -45,16 +48,19 @@ class ParametresFiltre:
     facteur_ralenti: float
     w_max_aveugle: float
     angulaire_aveugle_autorise: bool
+    w_max_pivot_arret: float
 
 
 @dataclass(frozen=True)
 class EtatFiltre:
     """Photographie de la situation au moment de filtrer. `vue` : {région: bool}
-    (forme de `couverture.vue_de`) ; une région absente compte NON vue."""
+    (forme de `couverture.vue_de`) ; une région absente compte NON vue. `cercle_libre` :
+    aucun point vu dans le cercle de pivot (`zones.CerclePivot`), lu en zone ARRET seulement."""
     etat: str
     zone: str
     pause_duree: bool
     vue: Mapping[str, bool]
+    cercle_libre: bool
 
 
 def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
@@ -67,8 +73,9 @@ def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
     # 2.
     if etat.etat != ARME:
         return 0.0, 0.0, etat.etat
-    # 3.
-    if etat.zone == ARRET:
+    # 3. Le pivot pur ne transforme jamais un arc en pivot : un arc (v ≠ 0) est coupé ici.
+    pivot_en_arret = etat.zone == ARRET and v == 0.0 and w != 0.0 and etat.cercle_libre
+    if etat.zone == ARRET and not pivot_en_arret:
         return 0.0, 0.0, ARRET
     if etat.pause_duree:
         return 0.0, 0.0, MOTIF_PAUSE
@@ -87,6 +94,8 @@ def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
             w_max = min(w_max, params.w_max_aveugle)
         else:
             return 0.0, 0.0, TOUR_AVEUGLE
+    if pivot_en_arret:
+        w_max = min(w_max, params.w_max_pivot_arret)
     # 5.
     k = 1.0
     if v != 0:

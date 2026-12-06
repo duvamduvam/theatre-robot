@@ -11,7 +11,8 @@ from didier_corps_sur.garde import (ARME, DEMARRAGE, VERROU, Garde, ParametresGa
 
 def garde(exige=False, duree=0.0):
     return Garde(ParametresGarde(capteur_perime_s=0.30, sante_s=1.0, superviseur_exige=exige,
-                                 superviseur_perime_s=1.0, duree_max_mouvement_s=duree, pause_s=1.0))
+                                 superviseur_perime_s=1.0, duree_max_mouvement_s=duree, pause_s=1.0,
+                                 duree_max_pivot_s=12.0))
 
 
 def nourrir(g, de, a, battement=False):
@@ -198,7 +199,8 @@ def test_duree_bornee_deux_canaux_relayes(canal):
 
 def garde_exacte(exige=False, duree=0.0, pause=0.5):
     return Garde(ParametresGarde(capteur_perime_s=0.25, sante_s=1.0, superviseur_exige=exige,
-                                 superviseur_perime_s=0.5, duree_max_mouvement_s=duree, pause_s=pause))
+                                 superviseur_perime_s=0.5, duree_max_mouvement_s=duree, pause_s=pause,
+                                 duree_max_pivot_s=12.0))
 
 
 def nourrir_exact(g, de, a):
@@ -221,7 +223,7 @@ def test_etat_initial_grave():
 
 
 def test_parametres_figes():
-    p = ParametresGarde(0.25, 1.0, False, 0.5, 0.0, 0.5)
+    p = ParametresGarde(0.25, 1.0, False, 0.5, 0.0, 0.5, 12.0)
     with pytest.raises(dataclasses.FrozenInstanceError):
         p.capteur_perime_s = 10.0
 

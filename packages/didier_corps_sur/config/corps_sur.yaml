@@ -49,6 +49,10 @@ zones:
   facteur_ralenti: 0.5
   hysteresis_m: 0.05
   balayages_de_sortie: 3
+  # Pivot pur en zone ARRET, permis si le cercle de pivot (rayon_balayage + 5 cm autour de
+  # l'essieu) est libre (T90-a, étude T90 §4, décidé le 06/12) : 0,3 rad/s au plus, borne dure,
+  # sim comprise. Les pivots restent soumis à couverture.angulaire_aveugle_autorise.
+  w_max_pivot_arret: 0.3
 
 couverture:
   part_aveugle_max: 0.10
@@ -77,3 +81,6 @@ superviseur:
 duree:
   duree_max_mouvement_s: 4.0  # pas d'odométrie sur le robot (§5.5)
   pause_s: 1.0
+  # Pivot pur (v = 0) : un demi-tour à 0,3 rad/s dure 10,5 s (T90-a, étude T90 §6, accepté par
+  # David le 06/12) ; borne dure 15 s. Dès qu'une avance sort, les 4 s valent pour le mouvement.
+  duree_max_pivot_s: 12.0

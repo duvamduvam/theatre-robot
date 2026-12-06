@@ -195,8 +195,11 @@ def test_balayage_trop_vieux_ne_nourrit_pas_mais_arrete():
     d = [math.inf] * N
     d[0] = 0.56
     assert c.balayage(1.1, 0.80, 0.0, INC, d, heure_s=1.1) == [Sortie("follow", 0.0, 0.0, "ARRET")]
-    assert c.tic(1.35) == []                   # déjà bloqué : aucun second zéro
-    assert c.etat(1.35)["etat"] == "VERROU"    # 1,35 − 1,0 > 0,30 : le balayage trop vieux n'a rien nourri
+    # 1,35 − 1,0 > 0,30 : le balayage trop vieux n'a rien nourri, VERROU. Le point (0,89 ; 0) est à
+    # 0,79 m de l'essieu : l'ARRET laissait encore passer un pivot (cercle libre, T90-a) ; le VERROU
+    # aggrave le blocage, d'où un SECOND zéro (le premier ne coupait que l'avance).
+    assert c.tic(1.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+    assert c.etat(1.35)["etat"] == "VERROU"
 
 
 def test_l_age_a_la_reception_se_lit_a_l_heure_du_noeud_pas_a_la_monotone():
@@ -300,7 +303,7 @@ def test_etat_publie_sim_arme():
     assert json.loads(c.etat_json(1.0)) == {
         "etat": "ARME", "cause": "", "zone": "LIBRE", "d_min_m": None,
         "vue": {"avant": True, "arriere": False, "flanc_g": False, "flanc_d": False},
-        "superviseur": "non_exige", "temoin": "non_exige", "terrain": "sim"}
+        "superviseur": "non_exige", "temoin": "non_exige", "terrain": "sim", "pivot_possible": True}
     balayage(c, 1.1, [(0, 0.87)])
     assert c.etat(1.1)["d_min_m"] == 0.9
     assert c.etat(1.1)["zone"] == "RALENTI"
@@ -398,8 +401,9 @@ def test_sortie_nulle_arrete_le_compte_de_duree():
 
 
 def test_un_tour_sur_place_compte_comme_mouvement():
-    # Sim : le tour est toléré (w plafonné) ; v nul, w non nul = mouvement, la durée le borne.
-    c = corps(duree__duree_max_mouvement_s=4.0)
+    # Sim : le tour est toléré (w plafonné) ; v nul, w non nul = mouvement, la durée DE PIVOT le
+    # borne (T90-a) — posée ici à 4,0 s pour garder les chiffres d'A0-4.
+    c = corps(duree__duree_max_mouvement_s=4.0, duree__duree_max_pivot_s=4.0)
     armer(c)
     suite = _rouler(c, 0, 61, v=0.0, w=0.5)
     passes = [t for t, s, _ in suite if s == Sortie("follow", 0.0, 0.5, None)]
@@ -440,7 +444,7 @@ def test_diagnostic_complet_avant_tout_balayage():
     assert d.valeurs == (
         ("etat", '"DEMARRAGE"'), ("cause", '"capteur_absent"'), ("zone", '"ARRET"'),
         ("d_min_m", "null"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
-        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'), ("pivot_possible", "false"),
         ("age_dernier_balayage_s", "null"), ("rayons", "0"), ("points_valides", "0"),
         ("motifs_balayage", '["aucun_balayage"]'), ("duree_rappel_scan_max_ms", "null"),
         ("refus_anim", ""), ("refus_follow", ""), ("refus_web", ""))
@@ -457,7 +461,7 @@ def test_diagnostic_complet_arme():
     assert d.valeurs == (
         ("etat", '"ARME"'), ("cause", '""'), ("zone", '"LIBRE"'),
         ("d_min_m", "2.05"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
-        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'), ("pivot_possible", "true"),
         ("age_dernier_balayage_s", "0.150"), ("rayons", "500"), ("points_valides", "1"),
         ("motifs_balayage", "[]"), ("duree_rappel_scan_max_ms", "500.00"),
         ("refus_anim", "recul_aveugle"), ("refus_follow", ""), ("refus_web", ""))

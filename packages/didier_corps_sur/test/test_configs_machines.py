@@ -21,7 +21,7 @@ COMMUN = {
     "balayage": {"portee_min_m": 0.05, "portee_max_m": 12.0, "rayons_min": 300, "age_max_reception_s": 0.25,
                  "avance_max_s": 0.2},
     "zones": {"marge_arret_m": 0.60, "marge_ralenti_m": 1.20, "facteur_ralenti": 0.5, "hysteresis_m": 0.05,
-              "balayages_de_sortie": 3},
+              "balayages_de_sortie": 3, "w_max_pivot_arret": 0.3},
     "capteur": {"perime_s": 0.30, "sante_s": 1.0},
 }
 ATTENDU_SIM = {
@@ -30,7 +30,7 @@ ATTENDU_SIM = {
     "canaux": {"anim": {"v_max": 0.9, "w_max": 3.2}, "follow": {"v_max": 0.5, "w_max": 1.0},
                "web": {"v_max": 0.5, "w_max": 1.0}},
     "superviseur": {"exige": False, "perime_s": 1.0},
-    "duree": {"duree_max_mouvement_s": 0.0, "pause_s": 1.0},
+    "duree": {"duree_max_mouvement_s": 0.0, "pause_s": 1.0, "duree_max_pivot_s": 12.0},
 }
 ATTENDU_ROBOT = {
     "terrain": "reel", **copy.deepcopy(COMMUN),
@@ -38,7 +38,7 @@ ATTENDU_ROBOT = {
     "canaux": {"anim": {"v_max": 0.25, "w_max": 0.5}, "follow": {"v_max": 0.25, "w_max": 0.5},
                "web": {"v_max": 0.25, "w_max": 0.5}},
     "superviseur": {"exige": False, "perime_s": 1.0},
-    "duree": {"duree_max_mouvement_s": 4.0, "pause_s": 1.0},
+    "duree": {"duree_max_mouvement_s": 4.0, "pause_s": 1.0, "duree_max_pivot_s": 12.0},
 }
 
 

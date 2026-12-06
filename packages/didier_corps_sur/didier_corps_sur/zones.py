@@ -79,3 +79,32 @@ class Zones:
         elif self._zone == RALENTI and self._sortie_ralenti >= n:
             self._zone = LIBRE
         return self._zone
+
+
+class CerclePivot:
+    """Le CERCLE DE PIVOT (T90-a, étude T90 §4) : le disque centré sur l'essieu, de rayon
+    `rayon_balayage` + garde (0,70 m par défaut), que la caisse balaie en tournant sur place.
+    Libre = aucun point vu dedans. Même sévérité que l'ARRET : un point, un balayage, et il est
+    OCCUPÉ tout de suite ; il ne redevient libre qu'après `balayages_de_sortie` balayages VALIDES
+    de suite sans aucun point dedans (un invalide remet le compte à zéro, comme `Zones`). Aucune
+    hystérésis de distance : le seuil est déjà la caisse plus sa garde. Occupé avant le premier
+    balayage. NaN (mesure illisible) l'occupe, `inf` (aucun point) non."""
+
+    def __init__(self, rayon_m: float, balayages_de_sortie: int):
+        self.rayon_m = rayon_m
+        self.balayages_de_sortie = balayages_de_sortie
+        self.libre = False
+        self._libres_de_suite = 0
+
+    def observer(self, d_essieu: float, valide: bool = True) -> bool:
+        """Un balayage de plus (plus petite distance à l'essieu des points valides) → libre ?"""
+        # Tolérance du nanomètre : 0,65 + 0,05 vaut 0,7000000000000001, un point à 0,70 est dehors.
+        if math.isnan(d_essieu) or d_essieu < self.rayon_m - 1e-9:
+            self.libre, self._libres_de_suite = False, 0
+        elif not valide:
+            self._libres_de_suite = 0
+        else:
+            self._libres_de_suite += 1
+            if self._libres_de_suite >= self.balayages_de_sortie:
+                self.libre = True
+        return self.libre

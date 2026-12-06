@@ -48,6 +48,10 @@ zones:
   facteur_ralenti: 0.5
   hysteresis_m: 0.05
   balayages_de_sortie: 3
+  # Pivot pur en zone ARRET, permis si le cercle de pivot (rayon_balayage + 5 cm autour de
+  # l'essieu) est libre (T90-a, étude T90 §4, décidé le 06/12) : 0,3 rad/s au plus, borne dure,
+  # sim comprise. Les pivots restent soumis à couverture.angulaire_aveugle_autorise.
+  w_max_pivot_arret: 0.3
 
 couverture:
   part_aveugle_max: 0.10
@@ -76,3 +80,6 @@ duree:
   # 0 = désactivée : en sim, la vérité terrain tient lieu d'odométrie (§5.4).
   duree_max_mouvement_s: 0.0
   pause_s: 1.0
+  # Sans effet ici (duree_max_mouvement_s = 0 désactive aussi celle des pivots), écrite pour
+  # que CS12 et les tests la lisent comme sur le robot (T90-a).
+  duree_max_pivot_s: 12.0

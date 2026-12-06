@@ -10,14 +10,16 @@ TOUT_VU = {"avant": True, "arriere": True, "flanc_g": True, "flanc_d": True}
 AVANT_SEUL = {"avant": True, "arriere": False, "flanc_g": False, "flanc_d": False}
 
 
-def params(autorise=False, w_aveugle=0.3):
+def params(autorise=False, w_aveugle=0.3, w_pivot_arret=0.3):
     p = Plafond(v_max=0.25, w_max=0.5)
     return ParametresFiltre(plafonds={"anim": p, "follow": p, "web": p}, facteur_ralenti=0.5,
-                            w_max_aveugle=w_aveugle, angulaire_aveugle_autorise=autorise)
+                            w_max_aveugle=w_aveugle, angulaire_aveugle_autorise=autorise,
+                            w_max_pivot_arret=w_pivot_arret)
 
 
-def etat(zone="LIBRE", vue=None, global_="ARME", pause=False):
-    return EtatFiltre(etat=global_, zone=zone, pause_duree=pause, vue=TOUT_VU if vue is None else vue)
+def etat(zone="LIBRE", vue=None, global_="ARME", pause=False, cercle_libre=False):
+    return EtatFiltre(etat=global_, zone=zone, pause_duree=pause, vue=TOUT_VU if vue is None else vue,
+                      cercle_libre=cercle_libre)
 
 
 def test_libre_plafonne():

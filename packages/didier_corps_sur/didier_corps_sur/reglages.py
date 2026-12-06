@@ -3,8 +3,8 @@
 Un fichier incomplet, mal typé ou hors bornes est REFUSÉ (le nœud ne démarre
 pas : plus aucune sortie, donc aucun mouvement autonome). Aucune valeur par
 défaut cachée dans le code : tout chiffre vit dans le YAML. Une configuration
-ne peut qu'être PLUS STRICTE que la décision ; les huit bornes de la spec sont
-`BORNES_DURES`, les autres contrôles ne refusent que l'absurde (signes, types,
+ne peut qu'être PLUS STRICTE que la décision ; les huit bornes de la spec (et les
+deux du pivot, T90-a) sont les constantes ci-dessous, les autres contrôles ne refusent que l'absurde (signes, types,
 intervalles vides), jamais une valeur plus prudente.
 
 Le domaine ROS est passé en argument (le nœud lit ROS_DOMAIN_ID) : ce module ne lit pas
@@ -33,6 +33,10 @@ SUPERVISEUR_PERIME_MAX_S = 1.0
 FACTEUR_RALENTI_MAX = 0.5
 V_MAX_MAX = 0.9
 PART_AVEUGLE_MAX_MAX = 0.10
+# T90-a (étude T90 §4 et §6, décidé le 06/12) : pivot pur en zone ARRET à 0,3 rad/s au plus
+# (20 cm/s au bout de la flèche arrière), et jamais plus de 15 s d'un seul geste de pivot.
+W_MAX_PIVOT_ARRET_MAX = 0.3
+DUREE_MAX_PIVOT_MAX_S = 15.0
 # Tolérance des comparaisons de bornes : 0,60 + 0,30 vaut 0,8999999999999999.
 EPS = 1e-9
 
@@ -154,6 +158,9 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
             f"(reçu {zones.marge_ralenti_m})")
     _exiger(zones.hysteresis_m >= 0, "zones.hysteresis_m : ≥ 0 attendu")
     _exiger(zones.balayages_de_sortie >= 1, "zones.balayages_de_sortie : au moins 1")
+    w_pivot_arret = _nombre(data, "zones.w_max_pivot_arret")
+    _exiger(0 < w_pivot_arret <= W_MAX_PIVOT_ARRET_MAX + EPS,
+            f"zones.w_max_pivot_arret : au plus {W_MAX_PIVOT_ARRET_MAX} rad/s et > 0 (reçu {w_pivot_arret})")
 
     facteur = _nombre(data, "zones.facteur_ralenti")
     # Borne dure 5 (un facteur négatif inverserait le sens : refusé aussi).
@@ -177,7 +184,7 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
         _exiger(w_max > 0, f"canaux.{canal}.w_max : > 0 attendu (reçu {w_max})")
         plafonds[canal] = Plafond(v_max, w_max)
     filtre = ParametresFiltre(plafonds, facteur, w_aveugle,
-                              _booleen(data, "couverture.angulaire_aveugle_autorise"))
+                              _booleen(data, "couverture.angulaire_aveugle_autorise"), w_pivot_arret)
 
     garde = ParametresGarde(
         capteur_perime_s=_nombre(data, "capteur.perime_s"),
@@ -185,7 +192,8 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
         superviseur_exige=_booleen(data, "superviseur.exige"),
         superviseur_perime_s=_nombre(data, "superviseur.perime_s"),
         duree_max_mouvement_s=_nombre(data, "duree.duree_max_mouvement_s"),
-        pause_s=_nombre(data, "duree.pause_s"))
+        pause_s=_nombre(data, "duree.pause_s"),
+        duree_max_pivot_s=_nombre(data, "duree.duree_max_pivot_s"))
     # Bornes dures 3 et 4.
     _exiger(0 < garde.capteur_perime_s <= CAPTEUR_PERIME_MAX_S + EPS,
             f"capteur.perime_s : au plus {CAPTEUR_PERIME_MAX_S} s (reçu {garde.capteur_perime_s})")
@@ -195,6 +203,8 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
     _exiger(garde.sante_s >= 0, "capteur.sante_s : ≥ 0 attendu")
     _exiger(garde.duree_max_mouvement_s >= 0 and garde.pause_s >= 0,
             "duree : duree_max_mouvement_s et pause_s ≥ 0 attendus (0 = durée non bornée)")
+    _exiger(0 < garde.duree_max_pivot_s <= DUREE_MAX_PIVOT_MAX_S + EPS,
+            f"duree.duree_max_pivot_s : au plus {DUREE_MAX_PIVOT_MAX_S} s et > 0 (reçu {garde.duree_max_pivot_s})")
 
     # Invariant du pivot (§4.1) : refus d'une caisse qui balaierait hors de la zone d'arrêt.
     respecte, ecart = invariant_pivot(caisse, zones.marge_arret_m)

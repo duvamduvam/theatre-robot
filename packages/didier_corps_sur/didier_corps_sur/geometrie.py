@@ -16,7 +16,8 @@ from dataclasses import dataclass
 # des multiples exacts de ce pas, donc toujours évalués.
 PAS_PIVOT_DEG = 0.1
 # Garde de l'invariant du pivot : le disque balayé tient dans la zone d'arrêt
-# avec 5 cm de marge (§4.1).
+# avec 5 cm de marge (§4.1). Depuis T90-a (06/12), c'est aussi la garde du CERCLE
+# DE PIVOT : elle couvre la précision du lidar (± 3 cm), rien de plus.
 GARDE_PIVOT_M = 0.05
 
 
@@ -53,6 +54,18 @@ def distance_caisse(caisse: Caisse, x: float, y: float) -> float:
     dx = max(caisse.x_arriere - x, 0.0, x - caisse.x_avant)
     dy = max(abs(y) - caisse.demi_largeur, 0.0)
     return math.hypot(dx, dy)
+
+
+def distance_essieu(caisse: Caisse, x: float, y: float) -> float:
+    """Distance du point (x, y) au centre d'un pivot, (x_essieu, 0). Tourner sur place ne la
+    change pas : un point à plus de `rayon_balayage` n'est jamais touché par un pivot (T90-a)."""
+    return math.hypot(x - caisse.x_essieu, y)
+
+
+def rayon_cercle_pivot(caisse: Caisse) -> float:
+    """Rayon du CERCLE DE PIVOT (T90-a, étude T90 §4) : `rayon_balayage` + garde. Défauts :
+    0,65 + 0,05 = 0,70 m autour de l'essieu, soit 0,50 m de vide pile devant la caisse."""
+    return caisse.rayon_balayage + GARDE_PIVOT_M
 
 
 def point_dans_base(pose: PoseLidar, angle_rad: float, distance_m: float) -> tuple[float, float]:
