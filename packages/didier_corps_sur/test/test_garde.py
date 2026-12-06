@@ -255,9 +255,11 @@ def test_rearmement_vide_la_cause_flux_repete():
         assert (g.etat, g.cause) == (ARME, "")
 
 
-def test_recul_de_l_horloge_apres_une_perte_reste_verrouille():
-    # L'horloge des délais recule (temps simulé remis en arrière) juste après une perte du
-    # capteur : le balayage « d'avant » ne compte pas comme une santé retrouvée.
+def test_recul_d_horloge_juste_apres_une_perte_refus_immediat_seulement():
+    """MOITIÉ SÛRE SEULEMENT : l'horloge des délais recule juste après une perte du capteur ; le
+    réarmement immédiat est refusé (le balayage « d'avant » ne vaut pas santé retrouvée). Le
+    recul d'horloge n'est PAS couvert en général : un âge négatif passe pour frais (capteur et
+    superviseur morts non vus, réarmement sans balayage) — ticket T82, sans correctif ici."""
     g = garde_exacte()
     nourrir_exact(g, 0.0, 1.0)
     assert g.tic(1.5) == VERROU
@@ -356,3 +358,63 @@ def test_pause_levee_malgre_un_canal_sans_entree():
     _pas(g, 3.0, nulle=True)
     g.tic(3.5)
     assert g.pause_duree is False
+
+
+# --- T67, compléments de la relecture (06/12) : flux répétés -------------------------------------
+
+def test_capteur_perdu_rearme_puis_reperdu():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for perte, reprise in ((1.0, 2.0), (3.0, 4.0)):
+        assert g.tic(perte + 0.25) == ARME                     # 0,25 s pile : encore sain
+        assert g.tic(perte + 0.5) == VERROU
+        assert g.cause == "capteur_perdu"
+        nourrir_exact(g, reprise, reprise + 1.0)
+        assert g.etat == VERROU                                # le capteur revenu ne réarme pas
+        assert g.rearmer(reprise + 1.0) == (True, "réarmé")
+        assert (g.etat, g.cause) == (ARME, "")
+
+
+def test_superviseur_perdu_revenu_reperdu():
+    g = garde_exacte(exige=True)
+    for i in range(0, 5):                                      # 0,0 → 1,0 : battement + balayage
+        g.battement(i / 4)
+        g.balayage_valide(i / 4)
+    assert g.etat == ARME
+    for dernier in (1.0, 3.0):
+        g.balayage_valide(dernier + 0.25)
+        g.balayage_valide(dernier + 0.5)                       # 0,5 s pile : encore présent
+        assert (g.etat, g.superviseur_etat(dernier + 0.5)) == (ARME, "present")
+        g.balayage_valide(dernier + 0.75)
+        assert (g.etat, g.cause) == (VERROU, "superviseur_perdu")
+        assert g.superviseur_etat(dernier + 0.75) == "absent"
+        for i in range(round((dernier + 1.0) * 4), round((dernier + 2.0) * 4) + 1):
+            g.battement(i / 4)
+            g.balayage_valide(i / 4)
+        assert g.superviseur_etat(dernier + 2.0) == "present"
+        assert g.etat == VERROU                                # revenu ne réarme pas seul
+        assert g.rearmer(dernier + 2.0) == (True, "réarmé")
+
+
+def test_e_stop_verrouille_encore_apres_deux_rearmements():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for debut in (1.25, 2.25, 3.25):                           # le troisième suit deux réarmements
+        assert g.noter_e_stop(True, debut) == VERROU
+        assert g.cause == "e_stop"
+        assert g.rearmer(debut) == (False, "cause présente : e_stop")
+        g.noter_e_stop(False, debut)
+        nourrir_exact(g, debut, debut + 0.75)
+        assert g.rearmer(debut + 0.75) == (True, "réarmé")
+
+
+def test_sante_d_une_seconde_exigee_au_second_rearmement():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for perte in (1.0, 4.0):
+        g.tic(perte + 0.5)
+        assert g.etat == VERROU
+        nourrir_exact(g, perte + 1.0, perte + 1.75)            # sain depuis perte + 1,0
+        assert g.rearmer(perte + 1.75) == (False, "capteur sain depuis moins de 1.0 s")
+        nourrir_exact(g, perte + 2.0, perte + 2.0)             # 1,0 s pile
+        assert g.rearmer(perte + 2.0) == (True, "réarmé")
