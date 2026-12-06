@@ -1,8 +1,8 @@
 # Étude T90 — Didier doit pouvoir manœuvrer près des choses (06/12/2026)
 
 Ticket [T90](../tickets.md), séance du 06/12 ([note](../seances/2026-12-06-seance-bugs.md)).
-Étude écrite en Fable 5.2, sans code. Statut : **cinq décisions de David le 06/12 (§2),
-trois points restent à décider (§8)**.
+Étude écrite en Fable 5.2, sans code. Statut : **décisions de David le 06/12 (§2), deux
+points restent à décider (§8)**.
 
 ## 0. Résumé en cinq lignes
 
@@ -17,7 +17,7 @@ trois points restent à décider (§8)**.
 4. Si quelque chose entre dans ce cercle, il ne tourne pas : c'est presque toujours
    quelqu'un qui s'est approché. Au bout de 10 s il dit qu'il est coincé.
 5. Limite à connaître : en tournant, sa flèche arrière passe par les côtés, qu'il ne voit
-   pas. Acceptable chez toi ; **pas en public** tant que le lidar ne voit que devant.
+   pas. Là, c'est toi qui veilles, télécommande et STOP en main ; lui tourne lentement.
 
 ## 1. Ce qui se passe, relu dans le code
 
@@ -44,6 +44,7 @@ trois points restent à décider (§8)**.
 | 3 | Pivots autonomes sur le vrai robot | **Ouverts à la maison après le premier roulage au sol**, 0,3 rad/s (`angulaire_aveugle_autorise` vrai à la maison, comme prévu le 18/11) |
 | 4 | Durée d'un pivot | La durée bornée de 4 s couperait un demi-tour : à corriger (§6) |
 | 5 | « Je suis coincé » | **10 s, et les deux textes du §7, validés** |
+| 6 | Le cadre du risque | **Didier n'est jamais seul : tu veilles, à côté de lui, avec la télécommande et le STOP.** C'est le cadre du 02/11 (marge d'erreur de décision large, aucune sur le contact). Le corps sûr protège du contact rapide et des personnes ; il n'a pas à rendre Didier infaillible à lui seul |
 
 Restent exclus : **le recul** (l'arrière n'est pas vu) et les options de recul « par où il
 est venu » (mémoire de trajectoire sans odométrie : usine à gaz, et fausse dès que
@@ -75,7 +76,7 @@ l'angle du pivot.
 
 | Marge | Valeur | Statut |
 |---|---|---|
-| garde autour du cercle balayé | 5 cm | réglable (`GARDE_PIVOT_M`, déjà dans le code) |
+| garde autour du cercle balayé | 5 cm | réglable (`GARDE_PIVOT_M`, déjà dans le code) ; elle couvre la précision du lidar (± 3 cm), rien de plus |
 | arrêt de l'avance à 60 cm | 60 cm | borne dure du 02/11, non touchée : elle couvre la distance d'arrêt, ce qui bouge et ce que la nappe ne voit pas |
 
 **La marge d'approche, en chiffres.** Didier s'arrête à **55-60 cm entre la caisse et
@@ -102,16 +103,24 @@ tourner en avançant), rien ne change : zéro à moins de 60 cm.
 | pivots autorisés sur cette machine | `angulaire_aveugle_autorise` | inchangé : sim, et maison après le premier roulage. Aucun réglage nouveau pour ouvrir ou fermer |
 | état ARME, pas de pause de durée | — | inchangé |
 
-**Pourquoi cette règle est la plus petite.**
+**Permissive pour les objets, prudente pour les personnes : comment, sans rien ajouter.**
+Le lidar ne sait pas distinguer une table d'une jambe, et je ne propose aucun mécanisme
+pour le lui faire deviner. La règle sépare les deux cas par construction :
+
+| | Ce que fait la règle | Ce qui le garantit |
+|---|---|---|
+| **Meubles, objets** | le maximum physique : il tourne dès que la caisse passe. En dessous de 65 cm de l'essieu, ce n'est plus une marge, c'est le robot qui touche | la seule marge est la garde de 5 cm ; aucune retenue dans le jeu, aucune zone de plus |
+| **Personnes** | lenteur (20 cm/s au bout de la flèche), et arrêt au premier point qui entre dans le cercle, sur un seul balayage | un meuble n'entre pas dans le cercle, une personne si : ce qui *arrive* près de lui l'arrête toujours |
+| **Ce que ni l'un ni l'autre ne couvre** | les flancs et l'arrière pendant le pivot | toi (§5) |
 
 - **Aucun chiffre nouveau** : c'est l'invariant du pivot de la spec (§4.1), appliqué au
   point réellement mesuré au lieu de son pire cas.
 - **Elle suffit toujours quand c'est lui qui s'est approché.** Arrêté par sa propre avance,
   tout ce qu'il voit est à 55 cm ou plus de sa caisse, donc à 75 cm ou plus de l'essieu :
-  le cercle est libre, il peut toujours se retourner. Aucune retenue à ajouter dans le jeu.
-- **Elle le fige quand il faut.** Le cercle n'est occupé que si quelque chose est venu à
-  lui après son arrêt. C'est presque toujours une personne : c'est le cas où il ne doit
-  pas tourner.
+  le cercle est libre, il peut toujours se retourner.
+- **La garde reste à 5 cm.** L'élargir pour couvrir les orteils (15 cm) le coincerait une
+  fois sur deux devant un simple meuble, pour un cas que tu surveilles et qui se joue à
+  20 cm/s. Ce serait de la prudence au mauvais endroit.
 
 **« Pivoter du côté où le coin s'éloigne » : écarté, voici pourquoi.** Chez Didier, ce qui
 touche n'est pas un coin avant (ils ne balaient que 25 cm devant la face) mais la flèche
@@ -123,27 +132,30 @@ regarde jamais du côté de la flèche. Cercle occupé : il ne tourne pas, et il
 
 ## 5. Le risque, dit honnêtement
 
-**Un meuble.** À 0,3 rad/s, le bout de la flèche va à 20 cm/s. Garé à 55 cm, elle passe à
-10 cm de l'objet, à ± 3 cm près. Si le plateau d'une table basse déborde de ses pieds de
-plus de 10 cm à la hauteur de la flèche, elle le frôle ou le pousse. C'est un contact
-lent contre un objet : gênant, pas grave.
+**Le cadre (décidé le 06/12, dans la ligne du 02/11).** Didier n'est jamais seul : tu es à
+côté de lui, télécommande et STOP en main. Tu rattrapes ses erreurs de *décision* ; le
+corps sûr, lui, ne laisse aucune marge sur le *contact* rapide et sur les personnes qu'il
+peut voir. Il n'a pas à être infaillible à lui seul, et cette étude ne lui demande pas de
+l'être.
 
-**Une personne devant.** À 25 cm du sol, le lidar voit les tibias d'un adulte et les
-jambes d'un enfant debout : une dizaine de points par jambe à 70 cm, un seul suffit à
-arrêter. Il ne voit **pas** : les pieds (les orteils sont 10 à 15 cm plus près que le tibia
-mesuré), un bébé à quatre pattes ou un animal couché sous la nappe, une main ou un buste
-penchés au-dessus. La garde de 5 cm ne couvre pas les orteils.
+| Situation | Ce que fait le corps sûr | Ce qui reste, et qui le tient |
+|---|---|---|
+| **Un meuble devant** | il tourne si la caisse passe ; garé à 55 cm, la flèche passe à 10 cm, à ± 3 cm près | un plateau de table qui déborde de plus de 10 cm à la hauteur de la flèche est frôlé ou poussé, à 20 cm/s : gênant, pas grave |
+| **Une personne devant** | à 25 cm du sol il voit les tibias d'un adulte, les jambes d'un enfant debout (une dizaine de points par jambe à 70 cm, un seul suffit) : zéro dès qu'elle entre dans le cercle | il ne voit pas les pieds (10 à 15 cm plus près que le tibia), un bébé à quatre pattes, un animal couché, une main ou un buste penchés : contact lent possible, **toi** |
+| **Une personne sur le côté ou derrière** | rien : le lidar ne voit pas les flancs. Sa seule protection est la lenteur | **toi**. Le cas sérieux n'est pas le choc à 20 cm/s mais un enfant pris entre la flèche et un mur |
 
-**Une personne sur le côté ou derrière : le vrai risque.** Tout pivot fait passer la
-flèche par les flancs, que le lidar ne voit pas du tout. Le choc à 20 cm/s est faible ; le
-danger sérieux est un enfant **pris entre la flèche et un mur ou un meuble**. La force des
-moteurs à cette vitesse n'est pas mesurée. Donc, en clair :
+Ce dernier cas est le seul où un humain peut être touché sans que le robot le sache. Deux
+conséquences, et pas davantage :
 
-- **à la maison, toi seul présent** : accepté (décision 3) ;
-- **en public** : les pivots autonomes restent fermés tant que les flancs ne sont pas vus.
-  Ce n'est pas tranché par les décisions du 06/12 et ce n'est pas à trancher aujourd'hui,
-  mais c'est ce qui manquera pour la rue (autre pose du lidar, second capteur, ou ta
-  présence acceptée par écrit comme seule protection des flancs).
+- **la vitesse de pivot ne se négocie pas** : 0,3 rad/s au plus près d'un obstacle, borne
+  dure ;
+- **la force de la flèche à cette vitesse se mesure** avant d'ouvrir les pivots (cote 9
+  du §8) : c'est elle qui dit si « pris contre un mur » est un inconfort ou une blessure.
+
+**En public.** Avec toi à côté, les flancs sont ta zone : c'est déjà ce que dit ta réponse
+du 18/11. Le cadre rend donc le pivot en rue acceptable dans son principe. L'ouvrir reste
+un geste daté dans le fichier du robot, à faire avant la rue et pas avant W1 (le STOP
+matériel), sur lequel ce cadre repose.
 
 ## 6. La durée d'un pivot sur le vrai robot
 
@@ -183,13 +195,8 @@ X » derrière lui) suit la même règle, sans rien ajouter.
 
 1. **Accordes-tu 12 s aux pivots purs sur le vrai robot** (au lieu de 4 s) ? Sans réponse :
    4 s, donc un demi-tour en trois morceaux.
-2. **La garde du cercle reste-t-elle à 5 cm ?** Avec 5 cm, il peut toujours se retourner
-   après s'être approché, mais les orteils de quelqu'un debout juste au bord du cercle ne
-   sont pas couverts. Avec 15 cm ils le seraient, mais il resterait coincé une fois sur
-   deux à 55-60 cm. Mon avis : 5 cm en sim maintenant ; pour le vrai robot, on fixe la
-   garde sur les cotes mesurées. Sans réponse : 5 cm.
-3. **Avant la rue, pas maintenant** : comment les flancs seront protégés pendant un pivot
-   en public (§5).
+2. **Avant la rue, pas maintenant** : dater dans le fichier du robot l'ouverture des pivots
+   en public, flancs sous ta veille (§5), une fois W1 en place.
 
 **Préalable sur le vrai robot, sans décision à prendre** : la règle repose sur un rayon de
 65 cm *estimé*. Si les coins arrière de la caisse sont pleins, il vaut 78 cm : il faudrait
@@ -208,7 +215,10 @@ d'ouvrir les pivots à la maison. À mesurer en A0-7 :
 8. au sol, le centre réel du pivot : marquer l'essieu, faire un tour à 0,3 rad/s, mesurer
    de combien il s'est déplacé ; et l'angle encore parcouru après l'ordre d'arrêt.
 
-Les cotes 1 à 4 étaient déjà prévues ; 5, 7 et 8 sont ajoutées par cette étude.
+9. la force au bout de la flèche, robot calé, pivot demandé à 0,3 rad/s (un pèse-personne
+   tenu contre la flèche suffit).
+
+Les cotes 1 à 4 étaient déjà prévues ; 5, 7, 8 et 9 sont ajoutées par cette étude.
 
 ## 9. Le lot proposé, et comment on le vérifie
 
