@@ -269,13 +269,60 @@ def test_3_corps_sur_verrouille_go_et_geste_refuses_le_stop_jamais():
     assert [p["code"] for _, p in journal(out, "refus")] == ["corps_sur", "corps_sur"]
 
 
-def test_3_zone_arret_du_corps_sur_le_geste_part():
-    """Zone ARRET : le corps sûr filtre chaque consigne ; un pivot pour se dégager doit partir."""
+ARRET_PIVOT = dict(ARME, zone="ARRET", d_min_m=0.55, pivot_possible=True)
+ARRET_IMMOBILE = dict(ARME, zone="ARRET", d_min_m=0.4, pivot_possible=False)
+
+
+def test_3_zone_arret_du_corps_sur_le_pivot_part():
+    """Zone ARRET, cercle de pivot libre (T90-a) : un pivot pour se dégager part."""
     out = jouer_corps(fabriquer(pools={}), 0.0, 2.0, [
-        (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(dict(ARME, zone="ARRET"), t)), (1.0, bouche(TOURNER))])
+        (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(TOURNER))])
     assert [(t, r["effect"]) for t, r in reponses(out)] == [(1.0, "accepted")]
     assert moves(out) == [(1.0, TOURNER)]
     assert corps(out)[1][1]["cause"] == "corps_sur_zone"
+    assert corps(out)[1][1]["phrase"] == ("Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te "
+                                          "tourner. " + AUTOUR)
+
+
+def test_t90_avance_a_0_55_refusee_d_emblee_le_pivot_accepte():
+    """Étude T90 §9 : avance demandée à 0,55 m refusée tout de suite, cause corps_sur_zone, aucun
+    ordre publié (avant : acceptée, puis « stalled » 2 s plus tard) ; pivot accepté."""
+    out = jouer_corps(fabriquer(pools={}), 0.0, 3.0, [
+        (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AVANCER)),
+        (2.0, bouche(TOURNER))])
+    assert [(t, r["effect"], r["reason"]) for t, r in reponses(out)] == [
+        (1.0, "dropped", "corps_sur_zone"), (2.0, "accepted", None)]
+    assert moves(out) == [(2.0, TOURNER)]
+    assert [p["code"] for _, p in journal(out, "refus")] == ["corps_sur_zone"]
+
+
+def test_t90_cercle_occupe_attends_a_9_s_coince_a_10_s_tout_geste_refuse():
+    out = jouer_corps(fabriquer(pools={}), 0.0, 12.0, [
+        (0.0, scene), (1.0, lambda s, t: s.sur_corps_sur(ARRET_IMMOBILE, t)),
+        # Une republication du corps sûr (d_min qui glisse) ne relance pas le compte des 10 s.
+        (5.0, lambda s, t: s.sur_corps_sur(dict(ARRET_IMMOBILE, d_min_m=0.45), t)),
+        (2.0, bouche(TOURNER)), (11.5, bouche(TOURNER))])
+    assert [(t, r["effect"], r["reason"]) for t, r in reponses(out)] == [
+        (2.0, "dropped", "corps_sur_attente"), (11.5, "dropped", "corps_sur_coince")]
+    assert moves(out) == []
+    # Jusqu'à 9,9 s après l'arrêt : « attends » ; à 10 s pile : « coincé », republié dès le changement.
+    assert {p["cause"] for t, p in corps(out) if 1.0 <= t < 11.0} == {"corps_sur_attente"}
+    assert [(t, c) for t, _, c in causes(out)] == [(0.0, "aucune"), (1.0, "corps_sur_attente"),
+                                                   (11.0, "corps_sur_coince")]
+    coince = [p for t, p in corps(out) if t == 11.0][0]
+    assert (coince["qui_relance"], coince["phrase"]) == ("david", (
+        "Tu es coincé : quelque chose tout près de toi ne bouge pas. Tu ne peux ni avancer, ni tourner, "
+        "ni reculer. Demande à David de te dégager. Ne promets aucun mouvement."))
+
+
+def test_t90_le_cercle_se_libere_le_compte_repart_de_zero():
+    sel = fabriquer(pools={})
+    jouer_corps(sel, 0.0, 0.0, [(0.0, scene)])
+    sel.sur_corps_sur(ARRET_IMMOBILE, 1.0)
+    sel.sur_corps_sur(ARRET_PIVOT, 6.0)
+    sel.sur_corps_sur(ARRET_IMMOBILE, 7.0)
+    assert sel.etat_corps(16.9).cause == "corps_sur_attente"      # 9,9 s depuis 7,0, pas 15,9
+    assert sel.etat_corps(17.0).cause == "corps_sur_coince"
 
 
 def test_3_une_demande_de_didier_n_a_pas_de_reponse():

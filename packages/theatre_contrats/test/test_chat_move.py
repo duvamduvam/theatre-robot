@@ -21,7 +21,8 @@ def test_reponses_gravees():
     assert (cm.CHAT_MOVE_REPLY_ACCEPTED, cm.CHAT_MOVE_REPLY_DROPPED, cm.CHAT_MOVE_REPLY_NO_REPLY,
             cm.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE) == ("accepted", "dropped", "no_reply", "corps_indisponible")
     assert cm.CHAT_MOVE_REPLY_JEU_REASONS == ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
-                                              "hors_atteinte", "corps_sur")
+                                              "hors_atteinte", "corps_sur", "corps_sur_zone",
+                                              "corps_sur_attente", "corps_sur_coince")
     assert cm.CHAT_MOVE_REPLY_VERROUS == ("console", "route", "voix")
 
 

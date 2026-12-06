@@ -115,6 +115,11 @@ test/test_ordres_propositions.py pour le lot S1) :
   toujours le verdict du régisseur (la bouche actuelle prend le `name` de la DERNIÈRE réponse
   acceptée — l'inverse le lui ferait perdre). Corps sûr VERROUILLÉ (ou pas encore armé) : go
   et gestes de David refusés « corps_sur », ni relayés ni transmis ;
+- ZONE ARRET DU CORPS SÛR (T90-a, 06/12, étude T90 §7) : un geste de David que le corps sûr
+  couperait est refusé TOUT DE SUITE (au lieu de caler 2 s plus tard), code = la cause de
+  corps/etat : « avancer » quand seul le pivot passe (corps_sur_zone) ; tout geste quand
+  aucun pivot ne passe (corps_sur_attente, puis corps_sur_coince après 10 s). Le pivot, lui,
+  part. Les autres gestes (aller voir, tour de) partent : le régisseur commence par tourner ;
 - Supprimés au lot S1 : les mots-clés du metteur en scène (sur_situation, et
   l'indication de mission_state) — « fragiles, sans identifiant ni retour »
   (étude improvisation) ; jeu/proposition les remplacera (I3).
@@ -248,6 +253,8 @@ class Selecteur:
         # corps_sur/etat LISIBLE (None = jamais reçu) ; `seance_connue` : rehearsal/state lu
         # (sinon l'état du corps est INCONNU, jamais deviné) ; `arret_vocal` : son badge.
         self.corps_sur: Optional[corps_etat.CorpsSur] = None
+        # T90-a : depuis quand le corps sûr le retient en zone ARRET sans pivot possible (None sinon).
+        self.immobile_t: Optional[float] = None
         self.seance_connue = False
         self.arret_vocal = False
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
@@ -380,6 +387,13 @@ class Selecteur:
         if self._corps_verrouille():
             self._refus_corps_sur(demande, phrases.demande(demande), geste=True, now=now)
             return
+        code = self._retenu_par_le_corps(demande, now)
+        if code is not None:
+            self._repondre(demande, "dropped", code)
+            self._noter_geste(demande, corps_etat.GESTE_REFUSE, code, 0.0, now)
+            self._journal("refus", f"David voulait {phrases.demande(demande)}, mais non : sa sécurité le retient "
+                          f"({code})", source="bouche", demande=demande, code=code)
+            return
         if self._hors_atteinte(demande, now):
             return
         self._ordre_bouche(demande, now, repondre=True)
@@ -392,6 +406,16 @@ class Selecteur:
         """Le corps sûr est VERROUILLÉ ou pas encore armé : rien ne bougera (lot S2a). Jamais
         reçu : on ne refuse rien (ses règles s'appliquent quand même aux roues)."""
         return self.corps_sur is not None and self.corps_sur.verrouille
+
+    def _retenu_par_le_corps(self, demande: dict, now: float) -> Optional[str]:
+        """T90-a : la cause de corps/etat si le corps sûr couperait ce geste en zone ARRET, sinon
+        None. Pivot possible : seul « avancer » est refusé ; sinon tout geste de roues."""
+        cs = self.corps_sur
+        if cs is None or cs.etat != "ARME" or cs.zone != "ARRET":
+            return None
+        if cs.pivot_possible and demande.get("cmd") != "avancer":
+            return None
+        return corps_etat.cause_zone(cs, None if self.immobile_t is None else now - self.immobile_t)
 
     def _refus_corps_sur(self, demande, quoi: str, geste: bool = False, now: float = 0.0) -> None:
         """Go ou geste de David sous le corps sûr verrouillé : ni relayé ni transmis, dit au chat."""
@@ -610,6 +634,11 @@ class Selecteur:
             self._journal("corps_sur", f"état du corps sûr illisible ({str(payload)[:80]!r}) : le précédent est gardé")
             return
         self.corps_sur = lu
+        immobile = lu.etat == "ARME" and lu.zone == "ARRET" and not lu.pivot_possible
+        if not immobile:
+            self.immobile_t = None
+        elif self.immobile_t is None:
+            self.immobile_t = now
 
     def sur_goto_result(self, payload, now: float) -> None:
         e = self.en_cours
@@ -976,7 +1005,8 @@ class Selecteur:
             reprise_cible=rep["cible"] if rep is not None else None,
             repart_dans_s=rep["delai"] - (now - rep["silence_depuis"]) if rep is not None else None,
             geste_en_cours=e is not None and e.candidat.deplacement and e.candidat.action != "repartir",
-            geste=geste, ici=corps_etat.ici_depuis(self.tableau(now))))
+            geste=geste, ici=corps_etat.ici_depuis(self.tableau(now)),
+            immobile_depuis_s=None if self.immobile_t is None else now - self.immobile_t))
 
     def rafraichir_corps(self, now: float) -> None:
         """Republie corps/etat s'il a CHANGÉ (corps_etat.cle) ou s'il date de PERIODE_MAX_S ; un

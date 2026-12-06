@@ -110,6 +110,11 @@ REFUS_PHRASES = {
     "arrete": "tu es arrêté par David, et seul son GO à la console te relance",
     "arret_de_david": "tu es arrêté par David, et seul son GO à la console te relance",
     "corps_sur": "ta sécurité te retient : tu ne peux pas avancer là",
+    # T90-a (06/12) : refus d'emblée en zone ARRET (theatre_contrats.chat_move), textes de l'étude T90 §7.
+    "corps_sur_zone": "quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner",
+    "corps_sur_attente": "quelque chose est trop près de toi : tu attends que ça s'écarte",
+    "corps_sur_coince": ("tu es coincé : tu ne peux ni avancer, ni tourner, ni reculer ; demande à David "
+                         "de te dégager"),
     "hors_seance": "la séance n'est pas lancée : tu ne pars pas de toi-même",
     "sans_superviseur": "personne ne te surveille : tu ne peux pas bouger",
     "pas_ici": "cet objet n'est pas ici",
