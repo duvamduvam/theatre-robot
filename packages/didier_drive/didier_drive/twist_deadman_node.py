@@ -9,6 +9,8 @@ le plugin DiffDrive de Gazebo (comme le vrai hardware) garde la dernière
 consigne reçue, donc il faut insister pour être sûr que le robot s'arrête et
 le reste. Sans ce nœud, un twist_mux ou un client qui se fige laisse le robot
 foncer indéfiniment sur sa dernière consigne — voir feedback sécurité roues.
+Seule exception au « tel quel » (T78, 06/12) : un Twist NaN ou infini ne ressort pas et ne
+nourrit pas le deadman ; un Twist nul est publié à sa place, dans le même rappel.
 
 Signal de vie (lot L4d-1a, spec L4 décision 26) : `roues/battement`, un std_msgs/Empty toutes les
 200 ms (5 Hz), best effort, profondeur 1, nourri ou non, expiré ou non. Son minuteur est sur l'horloge
@@ -38,7 +40,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Empty
 
-from didier_drive.deadman import TwistDeadman, choisir_horloge, refuser_sim_hors_43
+from didier_drive.deadman import TwistDeadman, choisir_horloge, refuser_sim_hors_43, twist_fini
 from theatre_contrats import topics
 
 CMD_VEL_MUX_TOPIC = "cmd_vel_mux"
@@ -75,6 +77,13 @@ class TwistDeadmanNode(Node):
         return self.horloge.now().nanoseconds // 1_000_000
 
     def listener_callback(self, twist):
+        if not twist_fini(twist):
+            # T78 (06/12) : un Twist NaN ou infini ne réarme pas le deadman et ne ressort pas ; un
+            # nul part TOUT DE SUITE à sa place. Plus sûr que l'ignorer seulement (le robot
+            # garderait 400 ms la dernière consigne d'une source qu'on sait cassée), et sans
+            # nourrir : si le flux ne porte plus que des NaN, le tic continue d'envoyer des nuls.
+            self.publisher.publish(Twist())
+            return
         self.deadman.feed(self.now_ms())
         self.publisher.publish(twist)
 

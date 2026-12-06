@@ -5,6 +5,8 @@ commande n'arrive pendant timeout_ms, on considère la source silencieuse et on
 doit couper. L'horloge (now_ms) est passée en paramètre par l'appelant pour
 rester testable sans monkeypatch ; laquelle, c'est `choisir_horloge` (T18).
 """
+import math
+
 from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 
@@ -27,6 +29,17 @@ def choisir_horloge(use_sim_time, horloge_du_noeud, horloge_monotone):
     MONOTONE, jamais l'heure système, qu'un recul (NTP) figerait pendant toute sa durée.
     """
     return horloge_du_noeud if use_sim_time else horloge_monotone
+
+
+def twist_fini(twist) -> bool:
+    """Vrai si les six composantes du Twist sont finies (T78, 06/12).
+
+    Un Twist NaN ou infini ne nourrit pas le deadman : la source qui l'envoie est cassée, elle
+    compte comme muette. Les six composantes, pas seulement linear.x et angular.z (les seules que
+    lisent les roues) : un message partiellement illisible ne vaut pas mieux.
+    """
+    return all(math.isfinite(v) for v in (twist.linear.x, twist.linear.y, twist.linear.z,
+                                          twist.angular.x, twist.angular.y, twist.angular.z))
 
 
 class TwistDeadman:

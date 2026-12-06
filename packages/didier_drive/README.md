@@ -15,7 +15,7 @@ Tous les noms sont relatifs : le launch pousse le namespace `/<ROBOT_NAME>/`.
 |---|---|
 | `config/twist_mux.yaml` | entrées, priorités (100 / 50 / 20 / 10), délai 0,5 s, verrou `e_stop` (255) |
 | `launch/drive.launch.py` | twist_mux, corps sûr (sans relance), twist_deadman, wheels_bridge ; `use_sim_time` passé à chacun |
-| `didier_drive/twist_deadman_node.py` | le maillon de sécurité : republie `cmd_vel_mux` sur `cmd_vel` ; 400 ms sans consigne → un Twist nul à chaque tic de 50 ms ; publie `roues/battement` (5 Hz, monotone) |
+| `didier_drive/twist_deadman_node.py` | le maillon de sécurité : republie `cmd_vel_mux` sur `cmd_vel` (un Twist NaN ou infini ne passe pas : un nul à sa place, sans réarmer, T78) ; 400 ms sans consigne → un Twist nul à chaque tic de 50 ms ; publie `roues/battement` (5 Hz, monotone) |
 | `didier_drive/deadman.py` | `TwistDeadman` (pur), `choisir_horloge` et `refuser_sim_hors_43` |
 | `didier_drive/wheels_bridge_node.py` | `wheels` des séquences (`anim` vrai, ou `"stop"`) → `cmd_vel_anim` |
 | `didier_drive/diff_drive.py`, `wheels_payload.py` | cinématique différentielle, formes `wheels` des séquences (purs) |

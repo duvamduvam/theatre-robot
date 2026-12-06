@@ -325,7 +325,7 @@ def test_twist_non_fini_leve_et_le_deadman_local_coupe_quand_meme(clock, monkeyp
     """Relecture de T61/T62 : un Twist NaN ou infini fait lever apply_twist (int(NaN) dans la
     conversion en pourcents, l'infini devenant NaN à l'écrêtage) AVANT update_cmd : l'ancien PWM
     reste posé et l'échéance n'est PAS repoussée, le deadman local coupe 401 ms après la dernière
-    consigne finie. (L'étage ROS, lui, se nourrit du NaN : ticket ouvert, pas couvert ici.)"""
+    consigne finie. (L'étage ROS ne s'en nourrit plus depuis T78 : test_twist_deadman_node.py.)"""
     pca = FakePCA()
     wheels = Wheels(config, pca9685=pca)
     appels = _compter_stop(wheels, monkeypatch)
