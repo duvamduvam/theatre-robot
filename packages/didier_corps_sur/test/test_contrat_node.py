@@ -51,6 +51,19 @@ def test_qos_gravees():
     assert (contrat.PERIODE_TIC_S, contrat.TICS_PAR_DIAGNOSTIC) == (0.05, 20)
 
 
+def test_seul_l_etat_est_latche():
+    # T71 : `test_qos_gravees` construit ses attendus avec le défaut de Qos, il ne voit donc pas
+    # ce défaut changer. Écrit en dur ici : une QoS sans `latche` est VOLATILE, et seul l'état
+    # du corps sûr est latché (TRANSIENT_LOCAL) — une consigne latchée rejouerait le dernier
+    # mouvement à tout nouvel abonné.
+    assert Qos(fiable=True, profondeur=1).latche is False
+    assert {nom: q.latche for nom, q in contrat.QOS.items()} == {
+        "scan": False, "e_stop": False, "superviseur/battement": False, "corps_sur/rearmer": False,
+        "corps_sur/etat": True, "diagnostics": False,
+        "cmd_vel_anim": False, "cmd_vel_follow": False, "cmd_vel_web": False,
+        "cmd_vel_anim_sur": False, "cmd_vel_follow_sur": False, "cmd_vel_web_sur": False}
+
+
 def test_l_etat_latche_est_celui_de_theatre_contrats():
     """latched() = TRANSIENT_LOCAL profondeur 1, fiable par défaut (theatre_contrats/qos.py)."""
     src = (MONO / "packages" / "theatre_contrats" / "theatre_contrats" / "qos.py").read_text(encoding="utf-8")

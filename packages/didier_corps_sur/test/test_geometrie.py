@@ -33,6 +33,13 @@ def test_invariant_du_pivot_defauts_accepte():
     assert ecart == pytest.approx(0.45, abs=1e-9)
 
 
+def test_invariant_du_pivot_borne_exacte_incluse():
+    # Défauts : écart 0,45 ; marge 0,50 − garde 0,05 = 0,45 pile (égalité exacte en flottant,
+    # relevée le 06/12) : accepté, la règle §4.1 est `≤` (T63). Un cheveu en dessous : refusé.
+    assert invariant_pivot(CAISSE, 0.50) == (True, pytest.approx(0.45, abs=1e-12))
+    assert invariant_pivot(CAISSE, 0.4999) == (False, pytest.approx(0.45, abs=1e-12))
+
+
 def test_invariant_du_pivot_essieu_avance_refuse():
     caisse = Caisse(0.30, -0.57, 0.40, 0.30, 0.65)
     ok, ecart = invariant_pivot(caisse, 0.60)

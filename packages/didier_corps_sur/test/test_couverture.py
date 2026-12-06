@@ -19,7 +19,7 @@ import math
 
 import pytest
 
-from didier_corps_sur.couverture import calculer_couverture, vue_de
+from didier_corps_sur.couverture import calculer_couverture, region_de, relevement_deg, vue_de
 from didier_corps_sur.geometrie import Caisse, PoseLidar
 
 CAISSE = Caisse(0.30, -0.57, 0.40, 0.10, 0.65)
@@ -97,3 +97,55 @@ def test_serialisable_en_json():
 def test_pas_nul_refuse():
     with pytest.raises(ValueError):
         calculer_couverture(CAISSE, POSE_A, [], pas_m=0.0)
+
+
+# --- T66 : survivants de la mutation (T60), comportement gravé ------------------------------
+# Les comptes ci-dessous viennent de la même seconde méthode que plus haut (grille recomptée en
+# entiers, millimètres, script jetable hors dépôt, 06/12).
+
+@pytest.mark.parametrize("x, y, attendu", [
+    (0.30, 0.20, "flanc_g"),        # x = x_avant : encore le flanc (x_arriere ≤ x ≤ x_avant)
+    (0.3001, 0.20, "avant"),
+    (-0.57, -0.20, "flanc_d"),      # x = x_arriere : encore le flanc
+    (-0.5701, -0.20, "arriere"),
+    (0.0, 0.025, "flanc_g"),
+    (0.0, -0.025, "flanc_d"),
+])
+def test_region_bornes_comprises_dans_les_flancs(x, y, attendu):
+    assert region_de(CAISSE, x, y) == attendu
+
+
+@pytest.mark.parametrize("pose, x, y, attendu", [
+    (PoseLidar(0.10, 0.20, 0.0), 1.10, 0.20, 0.0),          # droit devant le lidar décalé en y
+    (PoseLidar(0.10, 0.20, 0.0), 0.10, 1.20, 90.0),         # à sa gauche
+    (PoseLidar(0.10, -0.20, 0.0), 0.10, -1.20, -90.0),      # à sa droite
+    (PoseLidar(0.10, 0.20, math.pi / 2), 0.10, 1.20, 0.0),  # tourné de +90° : devant LUI
+])
+def test_relevement_depuis_la_position_du_lidar(pose, x, y, attendu):
+    assert relevement_deg(pose, x, y) == pytest.approx(attendu, abs=1e-9)
+
+
+def test_echantillon_pile_a_la_marge_hors_de_la_bande():
+    # Marge 0,625 : la colonne x = 0,925 est à 0,625 pile de l'avant (exact en flottant) et la
+    # bande est 0 < d < marge, strict : elle n'y est pas. Seconde méthode : 434 / 462 / 204.
+    couv = calculer_couverture(CAISSE, POSE_A, [], marge_arret_m=0.625)
+    assert resume(couv) == {"avant": (0, 434), "arriere": (0, 462), "flanc_g": (0, 204), "flanc_d": (0, 204)}
+
+
+def test_region_sans_echantillon_comptee_aveugle():
+    # Marge 1 cm : aucun centre de case à moins de 1 cm, sauf la colonne x = −0,575 derrière
+    # (0,005 de l'arrière) : 16 échantillons à l'arrière, aucun ailleurs → part 1,0, non vue.
+    couv = calculer_couverture(CAISSE, POSE_A, [], marge_arret_m=0.01)
+    vide = {"part_aveugle": 1.0, "vue": False, "echantillons": 0, "aveugles": 0}
+    assert couv == {"avant": vide, "arriere": {"part_aveugle": 0.0, "vue": True, "echantillons": 16,
+                                              "aveugles": 0},
+                    "flanc_g": vide, "flanc_d": vide}
+
+
+def test_part_aveugle_egale_au_maximum_vue():
+    # 40/416 aveugles à l'avant (masque [90 ; 270]) : vue quand le maximum vaut exactement
+    # cette part (`≤`, §5.2), non vue un cheveu en dessous.
+    assert calculer_couverture(CAISSE, POSE_A, [[90.0, 270.0]],
+                               part_aveugle_max=40 / 416)["avant"]["vue"] is True
+    assert calculer_couverture(CAISSE, POSE_A, [[90.0, 270.0]],
+                               part_aveugle_max=40 / 416 - 1e-9)["avant"]["vue"] is False
