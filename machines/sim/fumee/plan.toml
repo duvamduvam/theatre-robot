@@ -25,11 +25,6 @@
 # neuve (jamais une sim qui a déjà servi à une épreuve : OBJ ne doit pas hériter d'A1).
 # Deux épreuves consécutives de même `sim` partagent la sim ; sinon elle est relancée.
 #
-# [profil] : seuils du profil d'énergie « auto » (28/11, banc.ProfilEnergie), paquet CPU lu comme
-# les gardiens. `performance` (ventilateurs plus forts) à partir de chaud_c, retour à `balanced`
-# sous frais_c : l'écart évite de basculer à chaque pause. Lus dans le plan du PROGRAMME (le banc),
-# pas dans celui de la révision testée.
-
 # [selection] (F2, 28/11) : une fumée de BRANCHE (--rev autre que origin/main, sans --tout ni
 # sélection) ne joue que les épreuves que demandent les fichiers touchés depuis origin/main
 # (fumee/plan.py, par_chemins). Pour chaque fichier : le script d'une épreuve → elle seule ; `tout`
@@ -43,10 +38,6 @@ neutres = ["docs/", "README.md", "CLAUDE.md", "packages/README.md", ".claude/", 
            "atelier/", "requirements-test.txt"]
 tout = ["machines/sim/", "machines/robot/docker/", "machines/vision/docker/", "packages/didier_sim/",
         "machines/telecommande/docker/"]
-
-[profil]
-chaud_c = 78.0
-frais_c = 70.0
 
 [[epreuve]]
 id = "image"

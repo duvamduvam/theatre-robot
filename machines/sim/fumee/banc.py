@@ -1,10 +1,12 @@
 """Le banc (F1, 25/11) : la SEULE porte vers le système (classe Systeme, remplacée par un faux en
 test), et les règles de l'ancien fumee.sh reprises sans changement : flock, verrou « sim occupée », sim de
-quelqu'un d'autre jamais touchée, profil d'énergie (réglage « auto » depuis le 28/11), autorité X,
+quelqu'un d'autre jamais touchée, profil d'énergie (fixe, `balanced`, depuis le 06/12), courbe forte des
+ventilateurs pendant la fumée (06/12), autorité X,
 arbre de travail à nous.
 """
 import fcntl
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -279,42 +281,24 @@ def autorite_x(sy: Systeme, etat: Path, notes: list) -> None:
     notes.append("aucune autorité X de session trouvée : Gazebo risque de ne pas démarrer")
 
 
-MODES_PROFIL = ("auto", "balanced", "performance", "aucun")
+MODES_PROFIL = ("balanced", "performance", "aucun")
 
 
 class ProfilEnergie:
-    """Profil d'énergie pendant la fumée (22/11, réglage « auto » du 28/11) : la courbe des
-    ventilateurs du portable suit le profil de power-profiles-daemon. « auto » : `balanced` au
-    départ, `performance` seulement quand le paquet CPU chauffe (≥ chaud_c), retour à `balanced`
-    sous frais_c (hystérésis, seuils dans plan.toml [profil]). `balanced` / `performance` : profil
-    fixe toute la fumée ; `aucun` : rien touché. SUR SECTEUR seulement (sur batterie on ne vide pas
-    le pack pour un test). Jamais bloquant : `powerprofilesctl` absent ou en échec = réglage
-    désactivé, une ligne au journal, la fumée continue. Le profil d'origine est rendu à la fin,
-    sauf en « auto » une origine « performance » (reste d'une fumée interrompue) : fin en balanced."""
+    """Profil d'énergie pendant la fumée (22/11) : la courbe des ventilateurs du portable suit le
+    profil de power-profiles-daemon. Profil FIXE toute la fumée, `balanced` par défaut (06/12,
+    décision de David : le réglage « auto » du 28/11 passait en `performance` à chaud, donc plus de
+    ventilation MAIS aussi plus de puissance CPU — il se contredisait ; la ventilation forte vient
+    désormais de Ventilateurs). `performance` sur demande (--profil) ; `aucun` : rien touché. SUR
+    SECTEUR seulement (sur batterie on ne vide pas le pack pour un test). Jamais bloquant :
+    `powerprofilesctl` absent ou en échec = réglage désactivé, une ligne au journal, la fumée
+    continue. Le profil d'origine est rendu à la fin."""
 
-    def __init__(self, sy: Systeme, etat: Path, mode: str, chaud_c: float, frais_c: float, notes=None, evenements=None):
-        self.sy, self.etat, self.mode, self.chaud_c, self.frais_c = sy, etat, mode, chaud_c, frais_c
+    def __init__(self, sy: Systeme, etat: Path, mode: str, notes=None):
+        self.sy, self.etat, self.mode = sy, etat, mode
         self.ppc = sy.env.get("FUMEE_POWERPROFILESCTL", "powerprofilesctl")
         self.notes = notes if notes is not None else []   # celles de la page (Contexte.notes)
-        self.evenements = evenements if evenements is not None else []   # bilan thermique (Contexte.evenements)
         self.origine = self.actuel = None   # origine non None = CETTE fumée a changé le profil
-        self.actif = False                  # vrai = « auto » régule
-
-    def _set(self, profil) -> bool:
-        rc, texte = self.sy.sortie([self.ppc, "set", profil], delai=10)
-        if rc != 0:
-            journal(self.etat, "profil d'énergie : « {} set {} » a échoué ({}) : réglage désactivé, "
-                               "profil laissé à {}".format(self.ppc, profil, texte.strip()[:120], self.actuel))
-        return rc == 0
-
-    def _noter(self, temperature, avant, apres, pourquoi) -> None:
-        """Une bascule : journal de la fumée, sortie et page (heure, température, profils)."""
-        t = "?" if temperature is None else "{:g} °C".format(round(temperature, 1))
-        texte = "profil d'énergie {} : {} -> {} ({}, {})".format(
-            datetime.now().strftime("%H:%M:%S"), avant, apres, t, pourquoi)
-        journal(self.etat, texte)
-        self.notes.append(texte)
-        print("[fumée] " + texte, flush=True)
 
     def demarrer(self) -> None:
         if self.mode == "aucun":
@@ -334,50 +318,28 @@ class ProfilEnergie:
                                "inchangé".format(self.ppc, actuel[:120] or "rien lu"))
             return
         self.actuel = actuel
-        voulu = "balanced" if self.mode == "auto" else self.mode
-        if voulu != actuel:
-            # Mémorisée AVANT le set : un SIGTERM entre les deux rend quand même le profil d'origine.
-            self.origine = actuel
-            if not self._set(voulu):
-                return
-            self.actuel = voulu
-            self._noter(self.sy.temperature(), actuel, voulu, "départ, réglage {}".format(self.mode))
-        else:
-            journal(self.etat, "profil d'énergie : déjà {} (réglage {})".format(actuel, self.mode))
-        self.actif = self.mode == "auto"
-
-    def sonder(self, temperature) -> None:
-        """Appelé à chaque pause de la fumée, avec la température que les gardiens viennent de lire."""
-        if not self.actif or temperature is None:
+        if self.mode == actuel:
+            journal(self.etat, "profil d'énergie : déjà {}".format(actuel))
             return
-        if self.actuel != "performance" and temperature >= self.chaud_c:
-            voulu, pourquoi = "performance", "≥ {:g} °C".format(self.chaud_c)
-        elif self.actuel == "performance" and temperature < self.frais_c:
-            voulu, pourquoi = "balanced", "< {:g} °C".format(self.frais_c)
-        else:
+        # Mémorisée AVANT le set : un SIGTERM entre les deux rend quand même le profil d'origine.
+        self.origine = actuel
+        rc, texte = self.sy.sortie([self.ppc, "set", self.mode], delai=10)
+        if rc != 0:
+            journal(self.etat, "profil d'énergie : « {} set {} » a échoué ({}) : réglage désactivé, "
+                               "profil laissé à {}".format(self.ppc, self.mode, texte.strip()[:120], actuel))
             return
-        if self.origine is None:
-            self.origine = self.actuel
-        if not self._set(voulu):
-            self.actif = False
-            return
-        self._noter(temperature, self.actuel, voulu, pourquoi)
-        self.evenements.append({"type": "profil", "de": self.actuel, "vers": voulu, "c": temperature})   # bilan
-        self.actuel = voulu
+        self.actuel = self.mode
+        texte = "profil d'énergie {} : {} -> {} (départ, profil fixe)".format(
+            datetime.now().strftime("%H:%M:%S"), actuel, self.mode)
+        journal(self.etat, texte)
+        self.notes.append(texte)
+        print("[fumée] " + texte, flush=True)
 
     def restaurer(self) -> None:
         """Idempotent : ne rend que ce que CETTE fumée a changé (verte, rouge, invalide, SIGTERM)."""
-        self.actif = False
         if self.origine is None:
             return
         origine, self.origine = self.origine, None
-        if self.mode == "auto" and origine == "performance":
-            # 29/11 : un « performance » trouvé au départ est le reste d'une fumée interrompue (ou
-            # de l'ancien fumee.sh), pas un choix de David : le rendre l'entretenait de fumée en
-            # fumée. En auto, la performance ne sert qu'à chaud : on finit TOUJOURS en balanced.
-            journal(self.etat, "profil d'énergie : origine performance non rendue (réglage auto : "
-                               "performance seulement à chaud), fin en balanced")
-            origine = "balanced"
         if origine == self.actuel:
             journal(self.etat, "profil d'énergie : {} (celui d'origine), rien à rendre".format(origine))
         elif self.sy.sortie([self.ppc, "set", origine], delai=10)[0] == 0:
@@ -385,6 +347,94 @@ class ProfilEnergie:
             self.actuel = origine
         else:
             journal(self.etat, "ÉCHEC : profil d'énergie NON rendu ({}) — à remettre à la main".format(origine))
+
+
+# Courbe forte des ventilateurs (06/12, accord de David pour la durée de la fumée SEULEMENT) : le
+# PC est à 68-74 °C au repos, bureau ouvert, donc à plein régime pendant toute la sim ; la montée
+# sous 60 °C ne sert qu'à ne pas brusquer un PC déjà froid. 8 points, format d'asusctl.
+COURBE_FORTE = "30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%"
+COURBE_PROFIL = "balanced"     # le profil de la plateforme dont on règle la courbe (celui de la fumée)
+COURBE_VENTILOS = ("cpu", "gpu")   # le troisième (mid) n'est jamais touché
+
+
+def lire_courbes(texte):
+    """La sortie de « asusctl fan-curve --mod-profile <profil> » → {ventilo: (data, activee)}, data au
+    format de --data en valeurs BRUTES 0-255 (« 50c:2,62c:22,… »), seule forme qui se réécrit à
+    l'identique (« --get-enabled » arrondit en %). {} si rien n'est lisible."""
+    courbes = {}
+    for nom, pwm, temp, active in re.findall(
+            r"fan:\s*(\w+),\s*pwm:\s*\(([^)]*)\),\s*temp:\s*\(([^)]*)\),\s*enabled:\s*(true|false)", texte):
+        pwm, temp = [int(v) for v in pwm.split(",") if v.strip()], [int(v) for v in temp.split(",") if v.strip()]
+        if len(pwm) == len(temp) and pwm:
+            courbes[nom.lower()] = (",".join("{}c:{}".format(t, v) for t, v in zip(temp, pwm)), active == "true")
+    return courbes
+
+
+class Ventilateurs:
+    """Courbe forte des ventilateurs pendant la fumée (06/12, régime sobre : prévenir plutôt que
+    réagir). Au départ : relevé des courbes cpu et gpu du profil `balanced` (valeurs et activation)
+    AVANT toute écriture, puis courbe forte posée et activée sur ces deux ventilateurs. À la fin,
+    quelle que soit la sortie (verte, rouge, exception, Ctrl-C, SIGTERM, arrêt 88 °C : `finally` de
+    main) : valeurs puis activation d'origine réécrites, relues et comparées ; un écart est écrit au
+    journal avec la commande pour le corriger à la main. Jamais bloquant : asusctl absent ou en
+    échec = courbe non posée, une ligne au journal, la fumée continue. `--profil aucun` : rien touché."""
+
+    def __init__(self, sy: Systeme, etat: Path):
+        self.sy, self.etat = sy, etat
+        self.asusctl = sy.env.get("FUMEE_ASUSCTL", "asusctl")
+        self.origine = None   # {ventilo: (data, activee)} ; non None = CETTE fumée a pu toucher
+        self.posee = False    # courbe forte posée ET activée sur les deux ventilateurs (bilan)
+
+    def _cmd(self, *args):
+        return self.sy.sortie([self.asusctl, "fan-curve", "--mod-profile", COURBE_PROFIL, *args], delai=10)
+
+    def _lire(self):
+        rc, texte = self._cmd()
+        courbes = lire_courbes(texte) if rc == 0 else {}
+        return courbes if all(v in courbes for v in COURBE_VENTILOS) else None, texte
+
+    def demarrer(self, mode) -> None:
+        if mode == "aucun":
+            journal(self.etat, "ventilateurs : rien touché (--profil aucun ou FUMEE_PROFIL=0)")
+            return
+        origine, texte = self._lire()
+        if origine is None:
+            journal(self.etat, "ventilateurs : courbes illisibles ({}) : courbe forte non posée, la fumée "
+                               "continue".format(texte.strip()[:120] or "rien lu"))
+            return
+        # Mémorisée AVANT toute écriture : une sortie entre deux appels rend quand même l'origine.
+        self.origine = {v: origine[v] for v in COURBE_VENTILOS}
+        for v in COURBE_VENTILOS:
+            for args in (("--fan", v, "--data", COURBE_FORTE), ("--fan", v, "--enable-fan-curve", "true")):
+                rc, texte = self._cmd(*args)
+                if rc != 0:
+                    journal(self.etat, "ventilateurs : « {} » a échoué ({}) : courbe d'origine rendue, la fumée "
+                                       "continue".format(" ".join(args), texte.strip()[:120]))
+                    self.restaurer()
+                    return
+        self.posee = True
+        texte = "ventilateurs : courbe forte posée ({}, {} : {})".format(
+            COURBE_PROFIL, "+".join(COURBE_VENTILOS), COURBE_FORTE)
+        journal(self.etat, texte)
+        print("[fumée] " + texte, flush=True)
+
+    def restaurer(self) -> None:
+        """Idempotent ; ne lève jamais (appelé dans `finally`)."""
+        if self.origine is None:
+            return
+        origine, self.origine, self.posee = self.origine, None, False
+        for v, (data, activee) in origine.items():
+            self._cmd("--fan", v, "--data", data)   # les valeurs d'abord : écrire une courbe peut l'activer
+            self._cmd("--fan", v, "--enable-fan-curve", "true" if activee else "false")
+        relue, _ = self._lire()
+        if relue is not None and all(relue[v] == origine[v] for v in origine):
+            journal(self.etat, "ventilateurs : courbes d'origine rendues ({})".format(
+                ", ".join("{} {}".format(v, "activée" if a else "désactivée") for v, (_, a) in origine.items())))
+            return
+        journal(self.etat, "ÉCHEC : courbes des ventilateurs NON rendues — à remettre à la main : " + " ; ".join(
+            "{0} fan-curve --mod-profile {1} --fan {2} --data {3} && {0} fan-curve --mod-profile {1} --fan {2} "
+            "--enable-fan-curve {4}".format(self.asusctl, COURBE_PROFIL, v, d, "true" if a else "false")
+            for v, (d, a) in origine.items()))
 
 
 def preparer_arbre(sy: Systeme, depot: Path, arbre: Path, rev: str, hors_ligne: bool):

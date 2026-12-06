@@ -2,7 +2,7 @@
 
     python3 -m fumee [--rev <branche|sha|#PR>] [--epreuves a1,objets | --famille logique | --tout | --reprendre]
                      [--hors-ligne] [--minuterie] [--forcer-verrou] [--essai]
-                     [--profil auto|balanced|performance|aucun]
+                     [--profil balanced|performance|aucun]
 
 Codes : 0 vert (ou reporté, ou pas due) ; 1 rouge ; 2 refus ; 3 invalide. Spec :
 docs/spec-F1-programme-fumee.md ; mode d'emploi : docs/operations.md, « Fumée automatique ».
@@ -50,8 +50,9 @@ def options(argv):
     p.add_argument("--forcer-verrou", action="store_true", help="passe outre ~/tmp/didier/sim-occupee")
     p.add_argument("--essai", action="store_true", help="jamais référence, jamais commitée")
     p.add_argument("--profil", choices=banc.MODES_PROFIL,
-                   help="profil d'énergie : auto (défaut : balanced, performance quand le PC chauffe), "
-                        "un profil fixe, ou aucun (rien touché ; FUMEE_PROFIL=0 sans l'option)")
+                   help="profil d'énergie fixe de toute la fumée (défaut balanced, courbe forte des "
+                        "ventilateurs posée), ou aucun (ni profil ni ventilateurs touchés ; FUMEE_PROFIL=0 "
+                        "sans l'option)")
     o = p.parse_args(argv)
     if o.minuterie and o.forcer_verrou:
         p.error("--forcer-verrou ne vaut que pour une fumée lancée à la main")
@@ -82,7 +83,6 @@ def main(argv=None, sy=None) -> int:
     try:
         le_plan = plans.lire()
         choisis = _choisir(le_plan, o)
-        chaud_c, frais_c = plans.profil()
         # F2 (28/11) : une fumée demandée pendant qu'une autre tourne attend son tour (file, banc.py).
         verrou = banc.prendre_flock(etat, 0 if o.minuterie else float(env.get("FUMEE_VERROU_ATTENTE", banc.ATTENTE_FILE_S)),
                                     dire=lambda texte: (print("fumée : " + texte, file=sys.stderr, flush=True),
@@ -115,7 +115,7 @@ def main(argv=None, sy=None) -> int:
             return 0 if rc == 1 else _refus(etat, Refus("décision « due ? » en erreur : " + ligne.strip()))
         raison = "due : " + raison_due
         rappel = (depuis, raison_due) if rappel_du == "oui" else None
-    tmp, contenu_verrou, profil, f = Path(tempfile.mkdtemp(prefix="didier-fumee.")), None, None, None
+    tmp, contenu_verrou, profil, ventilateurs, f = Path(tempfile.mkdtemp(prefix="didier-fumee.")), None, None, None, None
     try:
         charge = float(Path("/proc/loadavg").read_text().split()[0])
         if o.minuterie and charge > float(env.get("FUMEE_CHARGE_MAX", (os.cpu_count() or 1) * 0.5)):
@@ -158,12 +158,14 @@ def main(argv=None, sy=None) -> int:
             f.notes.append("famille {} : temps réel ni mesuré ni exigé (épreuves sans horloge simulée ni "
                            "conduite) ; le comportement se juge sur le PC".format(o.famille))
         banc.autorite_x(sy, etat, f.notes)
-        # 28/11 : « performance uniquement quand nécessaire » : `auto` part en balanced et ne passe en
-        # performance qu'à chaud, sondé à chaque pause (Contexte.pause). FUMEE_PROFIL=0 = aucun.
-        mode = o.profil or ("auto" if env.get("FUMEE_PROFIL", "1") == "1" else "aucun")
-        profil = banc.ProfilEnergie(sy, etat, mode, chaud_c, frais_c, f.notes, f.evenements)
-        f.profil = profil
+        # 06/12, régime sobre (décision de David) : profil fixe, `balanced` par défaut (plus de bascule
+        # vers `performance` à chaud), et courbe forte des ventilateurs le temps de la fumée, rendue
+        # dans `finally`. FUMEE_PROFIL=0 = aucun : ni l'un ni l'autre.
+        mode = o.profil or ("balanced" if env.get("FUMEE_PROFIL", "1") == "1" else "aucun")
+        profil = banc.ProfilEnergie(sy, etat, mode, f.notes)
         profil.demarrer()
+        ventilateurs = banc.Ventilateurs(sy, etat)
+        ventilateurs.demarrer(mode)
         avant = sy.sortie(["git", "-C", str(arbre), "status", "--porcelain"])[1]
         banc.journal(etat, "début fumée {} sur {} ({}) — {}".format(ident, sha[:7], o.rev, raison))
         debut_h = sy.horloge()   # bilan thermique : pauses et durée à la même horloge
@@ -198,7 +200,8 @@ def main(argv=None, sy=None) -> int:
                 "image_reconstruite": f.image_reconstruite, "coeurs_reserves": f.coeurs or "aucun",
                 "programme": "fumee F1", "famille": o.famille, "hors_ligne": hors_ligne, "reprise_de": reprise and reprise["id"]}
         # 06/12 : bilan thermique (page, resultat.json, historique), hors verdict vert/rouge.
-        meta["thermique"] = bilan(f.evenements, f.max_c, duree_h, f.rtf_bas, mode)
+        meta["thermique"] = bilan(f.evenements, f.max_c, duree_h, f.rtf_bas,
+                                  {"profil": mode, "courbe": ventilateurs.posee, "coeurs": f.coeurs or "aucun"})
         sortie = _sortie(sy, depot, meta["essai"])
         dans_depot = sortie == depot / "docs" / "fumee"
         # T12 (30/11) : le message disait « essai … ou checkout hors main » pour toutes les causes. La vraie
@@ -228,14 +231,19 @@ def main(argv=None, sy=None) -> int:
             return 0
         return _refus(etat, refus)
     finally:
-        if f is not None:
-            if interrompu:
-                f.sim.arreter_sans_recolte()
-            else:
-                f.sim.arreter("fin")   # idempotent : journaux récoltés avant l'arrêt
-            f.liberer_coeurs()
-        if profil is not None:
-            profil.restaurer()
+        try:
+            if f is not None:
+                if interrompu:
+                    f.sim.arreter_sans_recolte()
+                else:
+                    f.sim.arreter("fin")   # idempotent : journaux récoltés avant l'arrêt
+                f.liberer_coeurs()
+        finally:
+            # 06/12 : rendus même si l'arrêt de la sim lève — le PC de David reste comme avant la fumée.
+            if profil is not None:
+                profil.restaurer()
+            if ventilateurs is not None:
+                ventilateurs.restaurer()
         banc.liberer_verrou_sim(occupee, contenu_verrou)
         shutil.rmtree(tmp, ignore_errors=True)
         os.close(verrou)
