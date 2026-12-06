@@ -127,3 +127,41 @@ def test_propriete_courbure_1000_tirages():
             assert v2 == 0.0
         if w == 0:
             assert w2 == 0.0
+
+
+# --- T68 : survivants de la mutation (T60), comportement gravé ------------------------------
+
+@pytest.mark.parametrize("v, w, attendu", [
+    (1.0, 0.0, (0.25, 0.0, None)),      # 1 m/s pile : plafonné, pas mis à zéro
+    (0.0, 1.0, (0.0, 0.5, None)),       # 1 rad/s pile : plafonné
+    (-1.0, 0.0, (-0.25, 0.0, None)),
+    (0.0, 0.0, (0.0, 0.0, None)),       # Twist nul : nul, sans motif
+])
+def test_valeurs_unite_plafonnees_et_twist_nul(v, w, attendu):
+    assert filtrer(v, w, "web", etat(), params()) == attendu
+
+
+def test_twist_nul_sans_motif_meme_aveugle():
+    assert filtrer(0.0, 0.0, "web", etat(vue={}), params(autorise=True)) == (0.0, 0.0, None)
+
+
+def test_arriere_absent_de_vue_recul_refuse():
+    vue = {"avant": True, "flanc_g": True, "flanc_d": True}
+    assert filtrer(-0.2, 0.0, "anim", etat(vue=vue), params()) == (0.0, 0.0, "recul_aveugle")
+
+
+def test_flancs_absents_de_vue_tour_refuse():
+    vue = {"avant": True, "arriere": True}
+    assert filtrer(0.0, 0.6, "follow", etat(vue=vue), params()) == (0.0, 0.0, "tour_aveugle")
+
+
+def test_flancs_absents_de_vue_tour_tolere_au_plafond_aveugle():
+    vue = {"avant": True, "arriere": True}
+    v, w, motif = filtrer(0.0, 0.6, "follow", etat(vue=vue), params(autorise=True))
+    assert (v, w, motif) == (0.0, pytest.approx(0.3, abs=1e-12), None)
+
+
+def test_avant_absent_de_vue_tour_jamais_tolere():
+    vue = {"arriere": True, "flanc_g": True, "flanc_d": True}
+    assert filtrer(0.0, 0.3, "follow", etat(vue=vue), params(autorise=True)) == \
+        (0.0, 0.0, "tour_aveugle")
