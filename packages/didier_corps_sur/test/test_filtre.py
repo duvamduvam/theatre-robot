@@ -165,3 +165,40 @@ def test_avant_absent_de_vue_tour_jamais_tolere():
     vue = {"arriere": True, "flanc_g": True, "flanc_d": True}
     assert filtrer(0.0, 0.3, "follow", etat(vue=vue), params(autorise=True)) == \
         (0.0, 0.0, "tour_aveugle")
+
+
+# --- Relecture du lot corps sûr A (06/12) : mutants écrits à la main, comportement gravé ------
+
+def test_pivot_pur_en_arret_coupe():
+    assert filtrer(0.0, 0.4, "follow", etat("ARRET"), params()) == (0.0, 0.0, "ARRET")
+
+
+def test_pivot_pur_en_ralenti_divise_aussi_omega():
+    assert filtrer(0.0, 0.4, "follow", etat("RALENTI"), params()) == (0.0, 0.2, None)
+
+
+@pytest.mark.parametrize("aveugle", ["flanc_d", "flanc_g", "arriere"])
+@pytest.mark.parametrize("v, w", [
+    (0.0, 0.3), (0.0, -0.3),        # pivot à gauche, à droite
+    (0.2, 0.01), (0.0, -0.01),      # rotation minuscule : refusée quand même
+])
+def test_tour_refuse_si_une_seule_region_est_aveugle(aveugle, v, w):
+    vue = dict(TOUT_VU, **{aveugle: False})
+    assert filtrer(v, w, "follow", etat(vue=vue), params()) == (0.0, 0.0, "tour_aveugle")
+
+
+def test_recul_en_arc_arriere_aveugle_refuse_meme_tour_tolere():
+    # Tour toléré (autorisé, avant vu) : un recul en arc exige quand même l'arrière vu.
+    assert filtrer(-0.2, 0.3, "follow", etat(vue=AVANT_SEUL), params(autorise=True)) == \
+        (0.0, 0.0, "recul_aveugle")
+
+
+def test_avance_en_arc_avant_aveugle_motif_avant():
+    vue = {"avant": False, "arriere": True, "flanc_g": True, "flanc_d": True}
+    assert filtrer(0.2, 0.3, "follow", etat(vue=vue), params(autorise=True)) == \
+        (0.0, 0.0, "avant_aveugle")
+
+
+def test_pause_en_ralenti():
+    assert filtrer(0.1, 0.0, "follow", etat("RALENTI", pause=True), params()) == \
+        (0.0, 0.0, "PAUSE_DUREE")
