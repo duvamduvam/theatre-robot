@@ -403,7 +403,10 @@ class Ventilateurs:
                                "continue".format(texte.strip()[:120] or "rien lu"))
             return
         # Mémorisée AVANT toute écriture : une sortie entre deux appels rend quand même l'origine.
+        # Au journal aussi : après un SIGKILL (pas de finally), c'est la seule trace pour la remettre.
         self.origine = {v: origine[v] for v in COURBE_VENTILOS}
+        journal(self.etat, "ventilateurs : origine relevée ({}) : {}".format(COURBE_PROFIL, ", ".join(
+            "{} {} {}".format(v, d, "activée" if a else "désactivée") for v, (d, a) in self.origine.items())))
         for v in COURBE_VENTILOS:
             for args in (("--fan", v, "--data", COURBE_FORTE), ("--fan", v, "--enable-fan-curve", "true")):
                 rc, texte = self._cmd(*args)

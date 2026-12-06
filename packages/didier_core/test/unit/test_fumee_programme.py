@@ -939,6 +939,9 @@ ORIGINE_ASUS = {"cpu": {"pwm": [2, 22, 28, 38, 48, 63, 79, 99], "temp": [50, 62,
                 "gpu": {"pwm": [2, 33, 43, 51, 61, 76, 91, 112], "temp": [50, 62, 66, 70, 74, 78, 82, 86], "on": False},
                 "mid": {"pwm": [2, 15, 33, 51, 51, 51, 71, 96], "temp": [50, 62, 66, 70, 74, 78, 82, 86], "on": False}}
 FORTE = "30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%"
+# La trace de l'origine au journal, AVANT toute écriture (seul recours après un SIGKILL).
+ORIGINE_JOURNAL = ("ventilateurs : origine relevée (balanced) : cpu 50c:2,62c:22,66c:28,70c:38,74c:48,78c:63,82c:79,86c:99 "
+                   "désactivée, gpu 50c:2,62c:33,66c:43,70c:51,74c:61,78c:76,82c:91,86c:112 désactivée")
 # Appels d'une fumée qui pose puis rend : relevé, pose (valeurs puis activation, cpu puis gpu), rendu
 # (valeurs d'origine BRUTES puis activation d'origine), relecture de contrôle.
 APPELS_POSE = ["", "--fan cpu --data " + FORTE, "--fan cpu --enable-fan-curve true",
@@ -1141,7 +1144,8 @@ def test_ventilateurs_poses_puis_rendus_a_l_identique(asus):
     v.restaurer()   # idempotent
     assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
     assert _courbes(tmp) == ORIGINE_ASUS and v.posee is False
-    assert _journal_ventilos(tmp) == ["ventilateurs : courbe forte posée (balanced, cpu+gpu : " + FORTE + ")",
+    assert _journal_ventilos(tmp) == [ORIGINE_JOURNAL,
+                                      "ventilateurs : courbe forte posée (balanced, cpu+gpu : " + FORTE + ")",
                                       "ventilateurs : courbes d'origine rendues (cpu désactivée, gpu désactivée)"]
 
 
@@ -1203,6 +1207,7 @@ def test_ventilateurs_echec_a_la_pose_rend_tout_de_suite(asus):
     assert _courbes(tmp) == ORIGINE_ASUS
     assert _appels_asus(tmp) == APPELS_POSE + APPELS_RENDU
     assert _journal_ventilos(tmp) == [
+        ORIGINE_JOURNAL,
         "ventilateurs : « --fan gpu --enable-fan-curve true » a échoué () : courbe d'origine rendue, la fumée continue",
         "ventilateurs : courbes d'origine rendues (cpu désactivée, gpu désactivée)"]
     v.restaurer()   # le finally de main : plus rien à rendre

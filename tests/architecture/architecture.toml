@@ -112,8 +112,10 @@ theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, 
 # 260 en L5-2a : battement, designate et table des causes du verrou lus au contrat (D4, D37).
 # 259 en L5-2b : le test de la vision lit le nom de chat_move_reply au contrat, plus dans contracts.py.
 # 258 en D6 (L5-4) : « 2 épreuves sur 17 vertes. » de test_fumee.py compte les épreuves de parc_sim.
+# 256 au régime sobre (06/12) : les deux tests de page du réglage « auto » de la fumée (bascule vers
+# performance) partent avec lui.
 [comparaisons_de_texte]
-plafond = 258
+plafond = 256
 
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
