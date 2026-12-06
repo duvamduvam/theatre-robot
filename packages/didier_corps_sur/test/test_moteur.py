@@ -6,6 +6,7 @@ pas 0,72° ; horloge du nœud injectée ; un balayage toutes les 0,1 s, stamp = 
 moins 0,02 s (âge 20 ms, sous la borne de 0,25 s).
 """
 import copy
+import dataclasses
 import json
 import math
 
@@ -342,3 +343,128 @@ def test_superviseur_exige_battement_coupe():
     assert c.tic(2.95) == []
     assert c.tic(3.05) == [Sortie("follow", 0.0, 0.0, "VERROU")]
     assert (c.etat(3.05)["etat"], c.etat(3.05)["cause"]) == ("VERROU", "superviseur_perdu")
+
+
+# --- T69 (T60 suite, 06/12) : survivants de la mutation de moteur.py ----------------------------
+
+def test_sortie_et_diagnostic_figes():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        Sortie("follow", 0.0, 0.0, None).v = 0.5
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        corps().diagnostic(0.0, None).niveau = 0
+
+
+def test_canal_inconnu_message():
+    with pytest.raises(ValueError) as e:
+        corps().consigne("remote", 0.0, 0.1, 0.0)
+    assert str(e.value) == "corps_sur : canal inconnu 'remote'"
+
+
+def test_canal_actif_borne_exacte_une_seconde_pile():
+    # Demande à 1,0, blocage à 2,0 : 1,0 s PILE, le canal n'est plus actif (« moins de 1,0 s »).
+    c = corps()
+    armer(c)
+    c.consigne("follow", 1.0, 0.3, 0.0)
+    for k in range(11, 20):
+        balayage(c, k / 10)
+    assert balayage(c, 2.0, DEVANT_0_59) == []
+
+
+def _rouler(c, de_k, a_k, v=0.2, w=0.0, canal="follow"):
+    """Balayage vide puis consigne toutes les 0,07 s à partir de 1,03 (k de `de_k` à `a_k`
+    inclus) → [(t, sortie, zone publiée après la consigne)]."""
+    suite = []
+    for k in range(de_k, a_k + 1):
+        t = round(1.03 + 0.07 * k, 2)
+        balayage(c, t)
+        s = c.consigne(canal, t, v, w)[-1]
+        suite.append((t, s, c.etat(t)["zone"]))
+    return suite
+
+
+def test_sortie_nulle_arrete_le_compte_de_duree():
+    # Une consigne nulle (donc une sortie nulle) n'est pas du mouvement : 2 s de marche puis 3 s
+    # de zéros ne font jamais PAUSE_DUREE (4,0 s), et la marche reprend aussitôt.
+    c = corps(duree__duree_max_mouvement_s=4.0)
+    armer(c)
+    marche = _rouler(c, 0, 28)                                 # 1,03 → 2,99
+    assert {(s, z) for _, s, z in marche} == {(Sortie("follow", 0.2, 0.0, None), "LIBRE")}
+    arret = _rouler(c, 29, 71, v=0.0)                          # 3,06 → 6,00
+    assert {(s, z) for _, s, z in arret} == {(Sortie("follow", 0.0, 0.0, None), "LIBRE")}
+    assert _rouler(c, 72, 72)[0][1:] == (Sortie("follow", 0.2, 0.0, None), "LIBRE")
+
+
+def test_un_tour_sur_place_compte_comme_mouvement():
+    # Sim : le tour est toléré (w plafonné) ; v nul, w non nul = mouvement, la durée le borne.
+    c = corps(duree__duree_max_mouvement_s=4.0)
+    armer(c)
+    suite = _rouler(c, 0, 61, v=0.0, w=0.5)
+    passes = [t for t, s, _ in suite if s == Sortie("follow", 0.0, 0.5, None)]
+    coupees = [t for t, s, _ in suite if s.motif == "PAUSE_DUREE"]
+    assert (passes[0], passes[-1], coupees[0], len(passes)) == (1.03, 5.02, 5.09, 58)
+
+
+def test_le_zero_anticipe_compte_comme_sortie_nulle():
+    # 3,85 s de marche, ARRET à 4,95 : le zéro anticipé est noté comme sortie NULLE, le compte de
+    # durée s'arrête là ; à 5,1 la zone publiée reste ARRET (pas PAUSE_DUREE).
+    c = corps(duree__duree_max_mouvement_s=4.0)
+    armer(c)
+    _rouler(c, 0, 55)                                          # 1,03 → 4,88
+    assert balayage(c, 4.95, DEVANT_0_59) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+    assert c.tic(5.1) == []
+    assert c.etat(5.1)["zone"] == "ARRET"
+
+
+def test_temoin_exige_absent_puis_ok_a_la_borne_puis_perdu():
+    # Témoin dans le masque arrière (rayons 249-251, autour de 180°) à 0,30 m ; 3 points exigés.
+    c = corps(lidar__temoin__exige=True, lidar__temoin__secteur_deg=[170.0, 190.0],
+              lidar__temoin__distance_m=[0.2, 0.4], lidar__temoin__points_min=3)
+    assert c.etat(0.0)["temoin"] == "absent"                   # aucun balayage encore
+    balayage(c, 0.0, [(249, 0.3), (250, 0.3)])
+    assert c.etat(0.0)["temoin"] == "absent"                   # 2 points < 3
+    balayage(c, 0.1, [(249, 0.3), (250, 0.3), (251, 0.3)])
+    assert c.etat(0.1)["temoin"] == "ok"                       # 3 points pile
+    balayage(c, 0.2)
+    assert c.etat(0.2)["temoin"] == "absent"                   # perdu de nouveau
+
+
+VUE_SIM = '{"avant": true, "arriere": false, "flanc_g": false, "flanc_d": false}'
+
+
+def test_diagnostic_complet_avant_tout_balayage():
+    d = corps().diagnostic(0.0, None)
+    assert (d.niveau, d.message) == (1, "DEMARRAGE capteur_absent, zone ARRET")   # ARRET avant tout balayage
+    assert d.valeurs == (
+        ("etat", '"DEMARRAGE"'), ("cause", '"capteur_absent"'), ("zone", '"ARRET"'),
+        ("d_min_m", "null"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("age_dernier_balayage_s", "null"), ("rayons", "0"), ("points_valides", "0"),
+        ("motifs_balayage", '["aucun_balayage"]'), ("duree_rappel_scan_max_ms", "null"),
+        ("refus_anim", ""), ("refus_follow", ""), ("refus_web", ""))
+
+
+def test_diagnostic_complet_arme():
+    c = corps()
+    armer(c)
+    c.consigne("anim", 1.05, -0.4, 0.0)                        # refusé : recul_aveugle
+    # Un point à 2,00 m devant le lidar : (2,33 ; 0), à 2,03 m de la caisse → 2,05 publié.
+    balayage(c, 1.1, [(0, 2.0)])
+    d = c.diagnostic(1.25, 0.5)
+    assert (d.niveau, d.message) == (0, "ARME, zone LIBRE")
+    assert d.valeurs == (
+        ("etat", '"ARME"'), ("cause", '""'), ("zone", '"LIBRE"'),
+        ("d_min_m", "2.05"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("age_dernier_balayage_s", "0.150"), ("rayons", "500"), ("points_valides", "1"),
+        ("motifs_balayage", "[]"), ("duree_rappel_scan_max_ms", "500.00"),
+        ("refus_anim", "recul_aveugle"), ("refus_follow", ""), ("refus_web", ""))
+
+
+def test_une_consigne_refusee_ne_compte_pas_comme_mouvement():
+    # Recul demandé 5 s (refusé en sim : arrière non vu) : la sortie est NULLE alors que l'entrée
+    # insiste ; ce n'est pas du mouvement, aucune PAUSE_DUREE, la marche avant passe aussitôt.
+    c = corps(duree__duree_max_mouvement_s=4.0)
+    armer(c)
+    refus = _rouler(c, 0, 71, v=-0.4, canal="anim")            # 1,03 → 6,00
+    assert {(s, z) for _, s, z in refus} == {(Sortie("anim", 0.0, 0.0, "recul_aveugle"), "LIBRE")}
+    assert _rouler(c, 72, 72, v=0.4, canal="anim")[0][1:] == (Sortie("anim", 0.4, 0.0, None), "LIBRE")
