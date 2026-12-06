@@ -82,3 +82,22 @@ def test_avant_tout_balayage_valide(d, attendu):
     z = zones()
     assert z.zone == ARRET
     assert z.observer(d, valide=False) == attendu
+
+
+# --- Relecture du lot corps sûr A (06/12) : mutants écrits à la main, comportement gravé ------
+
+def test_balayages_invalides_vides_tiennent_ralenti():
+    # Obstacle à 1,0 m (RALENTI), puis trois balayages invalides sans aucun point (d = inf) :
+    # ils ne comptent pas pour sortir. LIBRE au 3e balayage VALIDE seulement (zones.py:59).
+    z = zones()
+    suite = [(1.0, True), (math.inf, False), (math.inf, False), (math.inf, False),
+             (1.30, True), (1.30, True), (1.30, True)]
+    assert [z.observer(d, v) for d, v in suite] == [RALENTI] * 6 + [LIBRE]
+
+
+def test_obstacle_d_un_premier_balayage_invalide_memorise():
+    # Avant tout balayage valide, un obstacle vu sur un balayage invalide fixe ARRET ; la sortie
+    # est ensuite RETARDÉE (3 balayages valides), pas fixée d'office par le premier valide.
+    z = zones()
+    assert [z.observer(0.30, valide=False), z.observer(2.0), z.observer(2.0), z.observer(2.0)] == \
+        [ARRET, ARRET, ARRET, LIBRE]
