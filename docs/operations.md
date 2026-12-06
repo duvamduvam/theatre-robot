@@ -801,6 +801,39 @@ Pas de build colcon ni de sim : la fumée nocturne s'en charge.
 - Les anciens `legacy/*/.github/workflows/tests.yml` sont supprimés : GitHub ne lit que la
   racine, ils ne tournaient plus depuis le lot L0 (02/11).
 
+## Mutation du code de sécurité (T60, étape 1, 06/12)
+
+Un test affaibli après coup ne se voit pas : les mutants (casser une ligne exprès, un test doit
+rougir) n'étaient faits qu'à la main, à l'écriture d'un lot. `tests/mutation/mutation_securite.py`
+les rejoue avec `mutmut` (2.5.1, épinglé dans `tests/mutation/requirements.txt`, à poser dans le
+venv de test en plus de `requirements-test.txt`, dont la liste est gravée) sur une **liste fermée** :
+`tests/mutation/securite.toml` (les deux étages de l'homme-mort des roues, les modules purs du corps
+sûr, le STOP de la télécommande avec son accusé et le désarmement ; ce qui est hors liste y est dit).
+
+```bash
+nice -n 15 .venv/bin/python tests/mutation/mutation_securite.py              # toute la liste, sur HEAD
+.venv/bin/python tests/mutation/mutation_securite.py --rev origin/main      # une autre révision
+.venv/bin/python tests/mutation/mutation_securite.py --module "corps sûr : garde (verrous, e_stop, superviseur)"
+```
+
+- **Où** : `~/tmp/didier/mutation/<date_heure>/rapport.md` (par module : mutants, tués,
+  **survivants** avec `fichier:ligne` et diff) et `mutmut.log` (sortie brute). mutmut mute EN
+  PLACE : il travaille dans `copie/`, la révision entière extraite par `git archive` (des tests
+  lisent `machines/`, `atelier/`, `.github/`), effacée à la fin ; jamais dans l'arbre de travail,
+  dont les modifications non commitées ne sont donc pas lues. Rien dans le dépôt.
+- **Garde-fous** : chaque mutmut sous `nice -n 15` ; plafond par module (`plafond_min`) et global
+  (`plafond_global_min`, 60 min) ; arrêt de tout à 85 °C du paquet CPU (`sensors`, comme la fumée).
+  Les mutants non joués sont comptés comme tels.
+- **Codes** : 0 = tout joué, aucun survivant ; 1 = au moins un survivant ; 2 = incomplet sans
+  survivant (plafond, chaleur, suite rouge sans mutant).
+- **Lire un survivant** : soit un test manque (une ligne de ticket, lot « T60 suite »), soit le
+  mutant est équivalent (le comportement ne change pas) et se justifie dans le ticket. Ajouter un
+  module à la liste = une entrée `[[module]]` (paquet, fichier, fonctions, commande de tests).
+- Premier passage (06/12, `634c667`) : ≈ 16 min sur le PC (paquet CPU ≤ 79 °C), 1 204 mutants,
+  235 survivants dont 137 réels ; tickets T61 à T72 de [`tickets.md`](tickets.md). Le code de
+  sortie restera 1 tant qu'ils sont ouverts (les équivalents comptent aussi : liste dans T60).
+  Pas encore branché sur la fumée de nuit (T60, étape 2).
+
 ## Avant le premier roulage au sol (liste unique, D38, 01/12 ; réécrite en L5-1b, D39, 02/12)
 
 La SEULE liste de ce qui doit passer avant que Didier roule au sol, **dans cet ordre** ; chaque
@@ -1644,7 +1677,7 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 - **Pauses de chaleur** (06/12, décision de David : « jamais d'impasse, une étape sautée se paie
   deux fois » ; la nuit du 06/12, partie à 73 °C, avait atteint 88 °C pendant `namespace` et tout
   sauté). Une seule valeur de « froid », 70 °C : 60 °C au départ, d'abord retenu, était hors de
-  portée au repos (68-74 °C relevés le 06/12, T61). `gardiens.py`, `epreuve._pause` :
+  portée au repos (68-74 °C relevés le 06/12, T73). `gardiens.py`, `epreuve._pause` :
 
   | Paquet CPU | Moment | Action |
   |---|---|---|

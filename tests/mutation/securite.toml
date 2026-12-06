@@ -1,0 +1,125 @@
+# Mutation automatique du code de SÉCURITÉ (T60, étape 1, 06/12) — liste FERMÉE.
+# Lancée par mutation_securite.py (même dossier) ; mode d'emploi : docs/operations.md, « Mutation ».
+#
+# Un module = un fichier Python PUR (sans ROS : il s'importe sous pytest sur l'hôte) du chemin
+# d'arrêt, muté par mutmut dans une COPIE du dépôt (git archive), jamais dans l'arbre de travail.
+#   paquet    : dossier depuis la racine du dépôt ; mutmut et les tests y tournent (cwd).
+#   fichier   : le fichier muté, relatif au paquet.
+#   fonctions : vide = tout le fichier ; sinon seules ces fonctions/méthodes (par nom) sont mutées.
+#   tests     : la commande de ses tests, lancée depuis `paquet` ; `{python}` = le Python du venv.
+#   plafond_min : au-delà, le module est arrêté et ses mutants restants comptés « non joués ».
+# Ajouter ou retirer un module se dit dans le lot qui le fait (T60) ; « tout le robot » = étape 3.
+#
+# HORS liste, et pourquoi (relu le 06/12) :
+#   - didier_drive/twist_deadman_node.py, didier_corps_sur/corps_sur_node.py : nœuds ROS (rclpy
+#     factice), pas des modules purs ; leur logique est dans deadman.py et moteur.py, mutés ici.
+#   - didier_vision/ai/emergency.py (« Stop ! » vocal) : se déclare lui-même PAS un arrêt de
+#     sécurité (il ne touche que le régisseur) ; venv de la vision à part. Étape 3.
+#   - e_stop : aucune source à ce jour (W1) ; son verrou est tenu par le corps sûr (garde.py,
+#     moteur.py), muté ici. L'arrêt d'urgence EFFECTIF est le deadman (400 ms, deux étages).
+#   - didier_web/web_protocol.py (gros STOP de la page scène), didier_rehearsal (relance sous
+#     arrêt) : chemins d'arrêt de l'intention, pas des roues. Étape 3.
+
+plafond_global_min = 60     # tout compris ; les modules restants sont « non joués »
+
+# --- homme-mort des roues, étage ROS : zéros à 20 Hz après 400 ms de silence sur cmd_vel ------
+[[module]]
+nom = "homme-mort cmd_vel (twist_deadman)"
+paquet = "packages/didier_drive"
+fichier = "didier_drive/deadman.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 5
+
+# --- homme-mort des roues, étage local : le dernier maillon avant le PWM ----------------------
+[[module]]
+nom = "homme-mort local des roues (Wheels)"
+paquet = "packages/didier_core"
+fichier = "didier_core/actions/wheels.py"
+fonctions = ["apply_twist", "stop", "check_stop", "process"]
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider test/unit/test_wheels.py test/unit/test_wheels_node.py test/unit/test_faders_au_pwm.py test/unit/test_action_contract.py"
+plafond_min = 5
+
+# --- corps sûr : le filtre des roues autonomes (spec A0), tous ses modules purs ---------------
+[[module]]
+nom = "corps sûr : géométrie"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/geometrie.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : zones"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/zones.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : balayage"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/balayage.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : couverture"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/couverture.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : garde (verrous, e_stop, superviseur)"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/garde.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : filtre"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/filtre.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : moteur"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/moteur.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 10
+
+[[module]]
+nom = "corps sûr : réglages (bornes, domaine 43)"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/reglages.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 8
+
+[[module]]
+nom = "corps sûr : contrat du nœud"
+paquet = "packages/didier_corps_sur"
+fichier = "didier_corps_sur/contrat.py"
+fonctions = []
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 5
+
+# --- télécommande : le STOP, son accusé (T56) et le désarmement du manche ---------------------
+[[module]]
+nom = "télécommande : STOP, accusé, désarmement"
+paquet = "packages/telecommande_core"
+fichier = "telecommande_core/logique.py"
+fonctions = ["intention", "_verrou_actif", "_toucher", "_a_stop", "_suivre_accuse", "_non_recu",
+             "_a_go", "_a_lacher", "_a_eteindre", "_rebond", "_surveiller", "_zeros", "_desarmer",
+             "_stop_bouton", "_pied"]
+tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider"
+plafond_min = 20
