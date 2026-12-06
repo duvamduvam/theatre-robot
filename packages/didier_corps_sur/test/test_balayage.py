@@ -142,3 +142,119 @@ def test_un_balayage_invalide_porte_quand_meme_son_obstacle():
 ])
 def test_convention_des_masques(angle, debut, fin, attendu):
     assert dans_arc(angle, debut, fin) is attendu
+
+
+# --- T65 : survivants de la mutation (T60), comportement gravé ------------------------------
+
+@pytest.mark.parametrize("angle, debut, fin, attendu", [
+    (10.0, 350.0, 10.0, True),      # étendue 20° (−340 modulo 360), borne comprise
+    (10.5, 350.0, 10.0, False),     # un demi-degré au-delà : hors de l'arc
+    (-100.0, 100.0, -100.0, True),  # étendue 160°
+    (-99.5, 100.0, -100.0, False),
+])
+def test_etendue_d_un_arc_qui_traverse_zero_ou_180(angle, debut, fin, attendu):
+    assert dans_arc(angle, debut, fin) is attendu
+
+
+def test_age_exactement_au_maximum_valide():
+    # 10,25 − 10,0 = 0,25 pile : « âge ≤ age_max » (§4.3) ; un cheveu au-delà, trop vieux.
+    assert lire(vide(), stamp=10.0, maintenant=10.25).valide
+    assert lire(vide(), stamp=10.0, maintenant=10.2501).motifs == ("trop_vieux",)
+
+
+@pytest.mark.parametrize("angle_min, increment", [
+    (math.nan, INC), (-math.inf, INC), (0.0, math.nan), (0.0, math.inf),
+])
+def test_geometrie_illisible_invalide_sans_aucun_point(angle_min, increment):
+    # Un seul des deux non fini suffit ; le balayage est invalide, rien n'est placé, même
+    # pas le point à 0,56 m, ni compté (ni obstacle, ni témoin, ni retour dans la caisse).
+    d = vide()
+    d[0] = 0.56
+    for i in range(248, 253):
+        d[i] = 0.08
+    lecture = lire_balayage(params(temoin=TEMOIN), CAISSE, POSE, 10.0, 9.9, 10.05,
+                            angle_min, increment, d)
+    assert lecture.motifs == ("geometrie_invalide",)
+    assert not lecture.valide
+    assert lecture.d_min_m == math.inf
+    assert lecture.retour_dans_caisse is False
+    assert (lecture.rayons, lecture.points_valides, lecture.temoin_points) == (N, 0, 0)
+
+
+@pytest.mark.parametrize("angle_min, gauche, droite", [
+    (0.0, N // 4, 3 * N // 4),          # rayon 0 devant : 125 = +90°, 375 = 270°
+    (-math.pi, 3 * N // 4, N // 4),     # LaserScan de −180° : 375 = +90°, 125 = −90°
+])
+def test_les_angles_des_rayons_croissent_avec_l_indice(angle_min, gauche, droite):
+    # Masque à GAUCHE seulement [80 ; 100] : le point de gauche (0,70 m) est masqué, celui de
+    # droite (1,00 m) compte : (0,33 ; −1,00), dx 0,03, dy 0,60 → 0,60075. Un sens des rayons
+    # inversé masquerait la droite et verrait la gauche à 0,30150.
+    d = vide()
+    d[gauche] = 0.70
+    d[droite] = 1.00
+    lecture = lire_balayage(params(masques=[(80.0, 100.0)]), CAISSE, POSE, 10.0, 9.9, 10.05,
+                            angle_min, INC, d)
+    assert lecture.points_valides == 1
+    assert lecture.d_min_m == pytest.approx(0.60075, abs=1e-5)
+
+
+def test_un_point_hors_portee_n_arrete_pas_la_lecture_des_suivants():
+    d = vide()
+    d[0] = 0.04                  # trop près : sauté
+    d[1] = 12.5                  # trop loin : sauté
+    d[N // 2] = 2.0              # derrière, (−1,67 ; 0) : 1,10 de l'arrière
+    d[N - 1] = 0.56              # dernier rayon, −0,72° : (0,889956 ; −0,00704) → 0,589956
+    lecture = lire(d)
+    assert lecture.points_valides == 2
+    assert lecture.d_min_m == pytest.approx(0.589956, abs=1e-6)
+
+
+@pytest.mark.parametrize("r", [0.06, 0.10])
+def test_temoin_bornes_de_distance_comprises(r):
+    d = vide()
+    for i in range(248, 253):      # 5 points (178,6° à 181,4°), pile le minimum
+        d[i] = r
+    lecture = lire(d, params(masques=[(90.0, 270.0)], temoin=TEMOIN))
+    assert lecture.temoin_points == 5
+    assert lecture.valide
+
+
+@pytest.mark.parametrize("r", [0.0599, 0.1001])
+def test_temoin_hors_bornes_de_distance_absent(r):
+    d = vide()
+    for i in range(248, 253):
+        d[i] = r
+    lecture = lire(d, params(masques=[(90.0, 270.0)], temoin=TEMOIN))
+    assert lecture.temoin_points == 0
+    assert lecture.motifs == ("temoin_absent",)
+
+
+def test_temoin_ne_compte_que_son_secteur_et_sa_distance():
+    # 4 vrais points du témoin (< 5) ; autour, des retours qui n'en sont pas : à 0,08 m hors
+    # du secteur (devant, côtés), à 0,50 m dans le secteur, et des obstacles lointains.
+    d = vide()
+    for i in range(248, 252):
+        d[i] = 0.08
+    for i in (0, N // 4, 3 * N // 4, 240, 260):    # 0°, 90°, 270°, 172,8°, 187,2°
+        d[i] = 0.08
+    d[250 + 3] = 0.50                               # 182,2°, dans le secteur, trop loin
+    for i in range(100, 110):
+        d[i] = 3.0
+    lecture = lire(d, params(masques=[(90.0, 270.0)], temoin=TEMOIN))
+    assert lecture.temoin_points == 4
+    assert lecture.motifs == ("temoin_absent",)
+
+
+def test_temoin_juste_au_minimum_puis_un_de_moins_flux_repete():
+    # Balayages successifs (stamps croissants) : 5, 4, 5, 6 points du témoin → valide,
+    # absent, valide, valide : le seuil est `≥ points_min`, rejugé à chaque balayage.
+    attendus = []
+    for k, n in enumerate((5, 4, 5, 6)):
+        d = vide()
+        for i in range(248, 248 + n):
+            d[i] = 0.08
+        stamp = 10.0 + 0.1 * k
+        lecture = lire(d, params(masques=[(90.0, 270.0)], temoin=TEMOIN),
+                       stamp=stamp, precedent=stamp - 0.1, maintenant=stamp + 0.05)
+        attendus.append((lecture.temoin_points, lecture.motifs))
+    assert attendus == [(5, ()), (4, ("temoin_absent",)), (5, ()), (6, ())]
