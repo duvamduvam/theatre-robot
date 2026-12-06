@@ -437,14 +437,20 @@ def test_t82_battement_date_dans_le_futur_superviseur_absent():
 
 
 def test_t82_superviseur_date_dans_le_futur_verrouille():
-    # Le capteur vit à l'horloge revenue (balayage à 0,5), le superviseur s'est tu à 10,0.
+    # Le capteur vit à l'horloge revenue (balayages dès 0,5), le superviseur s'est tu à 10,0.
+    # Depuis T85, le balayage de 0,5 constate D'ABORD la perte du relevé de 10,0 (âge négatif) :
+    # la cause du verrou est capteur_perdu ; le superviseur, lui, reste perdu une fois le capteur
+    # de nouveau sain depuis 1 s, et le réarmement est refusé à cause de lui.
     g = garde_exacte(exige=True)
     for i in range(36, 41):                      # 9,0 → 10,0 : battement + balayage
         g.battement(i / 4)
         g.balayage_valide(i / 4)
     assert g.etat == ARME
     assert g.balayage_valide(0.5) == VERROU
-    assert g.cause == "superviseur_perdu"
+    assert g.cause == "capteur_perdu"
+    nourrir_exact(g, 0.75, 1.5)
+    assert g.superviseur_etat(1.5) == "absent"
+    assert g.rearmer(1.5) == (False, "cause présente : superviseur_perdu")
 
 
 def test_t82_rearmement_refuse_capteur_date_dans_le_futur():
@@ -512,3 +518,53 @@ def test_t82_superviseur_date_dans_le_futur_n_arme_pas_le_demarrage():
     nourrir_exact(g, 9.0, 10.0)
     assert (g.etat, g.cause) == (DEMARRAGE, "superviseur_absent")
     assert g.superviseur_etat(10.0) == "absent"
+
+
+# --- T85 (06/12) : la péremption du capteur se constate AVANT que le balayage du retour la rafraîchisse
+
+def test_t85_trou_du_lidar_sans_tic_verrouille_au_retour():
+    # ARME, dernier balayage à 1,0 ; aucun tic ni balayage pendant 0,5 s (> 0,25 s) : l'exécuteur
+    # était figé. Le balayage du retour à 1,5 verrouille (avant T85 : ARME, trou invisible).
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    assert g.etat == ARME
+    assert g.balayage_valide(1.5) == VERROU
+    assert g.cause == "capteur_perdu"
+    # Et la santé repart du retour : réarmement refusé avant 1 s saine, accepté à 2,5.
+    nourrir_exact(g, 1.75, 2.25)
+    assert g.rearmer(2.25) == (False, "capteur sain depuis moins de 1.0 s")
+    nourrir_exact(g, 2.5, 2.5)
+    assert g.rearmer(2.5) == (True, "réarmé")
+
+
+def test_t85_trou_de_perime_s_pile_sans_tic_reste_arme():
+    # Borne : 0,25 s pile depuis le dernier balayage, encore sain (≤), pas de verrou.
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    assert g.balayage_valide(1.25) == ARME
+    assert g.balayage_valide(math.nextafter(1.5, 2.0)) == VERROU
+
+
+def test_t85_trou_en_demarrage_relance_la_sante():
+    # DEMARRAGE, 0,75 s sain ; trou de 0,5 s sans tic ; au retour la santé repart de 1,25 :
+    # pas d'armement à 1,5 (avant T85 : sain depuis 0,0, ARME à 1,5 malgré le trou).
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 0.75)
+    assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
+    g.balayage_valide(1.25)
+    assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
+    nourrir_exact(g, 1.5, 2.0)
+    assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
+    assert g.balayage_valide(2.25) == ARME
+
+
+def test_t85_premier_balayage_sans_releve_anterieur():
+    # Aucun relevé antérieur : rien à constater, la santé part du premier balayage (à 5,0, après
+    # des tics sans capteur), ARME 1 s plus tard pile.
+    g = garde_exacte()
+    assert g.tic(4.0) == DEMARRAGE and g.cause == "capteur_absent"
+    assert g.balayage_valide(5.0) == DEMARRAGE
+    assert g.cause == "sante_en_cours"
+    nourrir_exact(g, 5.25, 5.75)
+    assert g.etat == DEMARRAGE
+    assert g.balayage_valide(6.0) == ARME
