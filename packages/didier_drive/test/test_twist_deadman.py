@@ -27,6 +27,17 @@ def test_expired_after_timeout():
     assert deadman.is_expired(1401) is True
 
 
+def test_delai_par_defaut_400_ms_strict():
+    """T61 (T60 suite) : `TwistDeadman()` sans argument (le nœud passe son propre paramètre, 400
+    aussi, mais le défaut de la classe est le contrat de MOVE_TIMEOUT). Délai 400 ms STRICT :
+    encore vivant à 400, coupé à 401 (un défaut passé à 401 survivait à la mutation du 06/12)."""
+    deadman = TwistDeadman()
+    assert deadman.timeout_ms == 400
+    deadman.feed(1000)
+    assert deadman.is_expired(1400) is False
+    assert deadman.is_expired(1401) is True
+
+
 def test_re_feed_rearms():
     deadman = TwistDeadman(timeout_ms=400)
     deadman.feed(1000)

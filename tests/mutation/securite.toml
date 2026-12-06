@@ -36,7 +36,7 @@ plafond_min = 5
 nom = "homme-mort local des roues (Wheels)"
 paquet = "packages/didier_core"
 fichier = "didier_core/actions/wheels.py"
-fonctions = ["apply_twist", "stop", "check_stop", "process"]
+fonctions = ["apply_twist", "update_cmd", "stop", "check_stop", "process"]
 tests = "{python} -m pytest -x -q -o addopts= -p no:cacheprovider test/unit/test_wheels.py test/unit/test_wheels_node.py test/unit/test_faders_au_pwm.py test/unit/test_action_contract.py"
 plafond_min = 5
 
