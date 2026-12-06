@@ -1,4 +1,5 @@
 """balayage : validité des points et des balayages, masques, témoin (§4.2-4.3, §6.2)."""
+import dataclasses
 import math
 
 import pytest
@@ -18,7 +19,7 @@ INC = 2 * math.pi / N   # 0,72°, rayon 0 = angle 0 (devant)
 
 def params(masques=(), temoin=SANS_TEMOIN):
     return ParametresBalayage(portee_min_m=0.05, portee_max_m=12.0, rayons_min=300,
-                              age_max_reception_s=0.25, masques_deg=tuple(masques), temoin=temoin)
+                              age_max_reception_s=0.25, avance_max_s=0.2, masques_deg=tuple(masques), temoin=temoin)
 
 
 def lire(distances, p=None, stamp=10.0, precedent=9.9, maintenant=10.05):
@@ -307,7 +308,30 @@ def test_temoin_plus_proche_que_la_portee_minimale_compte():
     assert (lecture.temoin_points, lecture.points_valides, lecture.motifs) == (5, 0, ())
 
 
-def test_balayage_date_dans_le_futur_valide_comportement_actuel():
-    # Comportement ACTUEL gravé (T86, à spécifier) : stamp 1 s APRÈS l'horloge du nœud, âge
-    # négatif, jamais « trop vieux » : le balayage est valide.
-    assert lire(vide(), stamp=10.0, precedent=9.9, maintenant=9.0).motifs == ()
+# T86 (décidé le 06/12) : un stamp en avance sur l'horloge du nœud est accepté jusqu'à 0,2 s
+# (avance_max_s), refusé au-delà avec son propre motif. Avant T86 : toujours valide (1 s d'avance
+# passait). Bornes en puissances de deux, exactes en binaire : 10,0 − 9,8 n'est pas 0,2 pile.
+@pytest.mark.parametrize("maintenant, motifs", [
+    (9.0, ("stamp_futur",)),                         # 1 s d'avance
+    (9.75, ("stamp_futur",)),                        # 0,25 s d'avance
+    (9.8125, ()),                                    # 0,1875 s d'avance : accepté
+    (10.0, ()),                                      # pile à l'heure
+])
+def test_t86_balayage_date_dans_le_futur(maintenant, motifs):
+    assert lire(vide(), stamp=10.0, precedent=9.9, maintenant=maintenant).motifs == motifs
+
+
+def test_t86_borne_d_avance_incluse():
+    # La borne elle-même, avec une avance exacte : avance_max_s 0,25 (représentable) pour la
+    # tester sans arrondi ; 0,25 pile passe (≤), un flottant de plus est refusé.
+    p = dataclasses.replace(params(), avance_max_s=0.25)
+    assert lire(vide(), p=p, stamp=10.0, precedent=9.0, maintenant=9.75).motifs == ()
+    assert lire(vide(), p=p, stamp=math.nextafter(10.0, 11.0), precedent=9.0,
+                maintenant=9.75).motifs == ("stamp_futur",)
+
+
+def test_t86_avance_max_nulle_refuse_toute_avance():
+    p = dataclasses.replace(params(), avance_max_s=0.0)
+    assert lire(vide(), p=p, stamp=10.0, precedent=9.0, maintenant=10.0).motifs == ()
+    assert lire(vide(), p=p, stamp=math.nextafter(10.0, 11.0), precedent=9.0,
+                maintenant=10.0).motifs == ("stamp_futur",)

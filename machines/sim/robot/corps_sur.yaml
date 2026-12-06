@@ -40,6 +40,7 @@ balayage:
   # 720 rayons depuis le 24/11 (ceux du pilote réel ; 500 en A0-2) : 300 au moins, inchangé.
   rayons_min: 300
   age_max_reception_s: 0.25
+  avance_max_s: 0.2
 
 zones:
   marge_arret_m: 0.60

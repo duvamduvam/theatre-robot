@@ -1102,7 +1102,8 @@ diff-drive et les contacts ne changent pas. Mesuré sur une sim chantiers au rep
 minuterie sur horloge simulée part donc jusqu'à 5 ms en retard. C'est le cas du tic de 50 ms du
 corps sûr, de son chien de garde de 0,30 s, du deadman de 0,40 s et des chronos des épreuves
 (porte de l'étude : 200 ms). Les horodatages des capteurs gz restent exacts : un `scan` peut
-paraître jusqu'à 5 ms « en avance » sur l'horloge du nœud, ce qui est sans effet sur `trop_vieux`.
+paraître jusqu'à 5 ms « en avance » sur l'horloge du nœud, ce qui est sans effet sur `trop_vieux`
+ni sur `stamp_futur` (avance tolérée jusqu'à 0,2 s, T86).
 
 - Le relais est **facultatif à la construction** : didier_sim se construit aussi dans le
   conteneur robot et sur le Pi, qui n'ont pas gz-transport. Le CMakeLists le saute alors. Sans le

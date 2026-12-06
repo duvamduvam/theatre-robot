@@ -133,11 +133,13 @@ def reglages_depuis(data: Any, ros_domain_id: str | None) -> Reglages:
         portee_max_m=_nombre(data, "balayage.portee_max_m"),
         rayons_min=_entier(data, "balayage.rayons_min"),
         age_max_reception_s=_nombre(data, "balayage.age_max_reception_s"),
+        avance_max_s=_nombre(data, "balayage.avance_max_s"),
         masques_deg=masques, temoin=temoin)
     _exiger(0 <= balayage.portee_min_m < balayage.portee_max_m,
             "balayage : 0 ≤ portee_min_m < portee_max_m attendu")
     _exiger(balayage.rayons_min >= 1, "balayage.rayons_min : au moins 1")
     _exiger(balayage.age_max_reception_s > 0, "balayage.age_max_reception_s : > 0 attendu")
+    _exiger(balayage.avance_max_s >= 0, "balayage.avance_max_s : ≥ 0 attendu")
 
     zones = ParametresZones(
         marge_arret_m=_nombre(data, "zones.marge_arret_m"),

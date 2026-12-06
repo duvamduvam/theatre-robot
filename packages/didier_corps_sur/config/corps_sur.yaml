@@ -41,6 +41,7 @@ balayage:
   portee_max_m: 12.0
   rayons_min: 300
   age_max_reception_s: 0.25   # à caler au banc (§10.1)
+  avance_max_s: 0.2           # stamp en avance toléré (T86, décidé le 06/12)
 
 zones:
   marge_arret_m: 0.60

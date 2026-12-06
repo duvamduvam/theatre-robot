@@ -108,7 +108,8 @@ lire l'état : `ros2 topic echo --qos-durability transient_local --qos-reliabili
   source plus basse, jamais la télécommande. Blocage né pendant une demande : les AUTRES canaux
   actifs reçoivent leur zéro avant la sortie (nulle) de la demande. L'horodatage du balayage
   précédent ne fait que croître : un `stamp` qui recule invalide les balayages (capteur perdu,
-  verrou). Diagnostics : ERROR en VERROU, WARN en DEMARRAGE et, sur `terrain: reel`, tant que le
+  verrou). Un `stamp` en avance sur l'horloge du nœud de plus de `balayage.avance_max_s` (0,2 s)
+  invalide aussi le balayage (`stamp_futur`, T86, décidé le 06/12). Diagnostics : ERROR en VERROU, WARN en DEMARRAGE et, sur `terrain: reel`, tant que le
   superviseur ou le témoin ne sont pas exigés.
 
 ## Configuration
