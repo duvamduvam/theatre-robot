@@ -558,3 +558,23 @@ def test_t82_recul_d_horloge_verrou_puis_retablissement_complet():
     balayage(c, 11.1)
     assert c.rearmer(11.15) == (True, "réarmé", [])
     assert c.consigne("follow", 11.15, 0.3, 0.0) == [Sortie("follow", 0.3, 0.0, None)]
+
+
+def test_t82_superviseur_date_dans_le_futur_rearmement_refuse():
+    # A1 (relecture) en VERROU : dernier balayage 9,7, dernier battement 10,0 ; /clock revient
+    # à 0 et le superviseur ne bat plus. Balayages refusés (stamp non croissant) puis valides
+    # dès 9,8 ; santé acquise à 10,8. Le battement perdu est oublié : réarmement REFUSÉ à 10,85
+    # (avant, le battement de 10,0 paraissait frais et le réarmement passait).
+    c = corps(superviseur__exige=True)
+    for k in range(80, 98):                     # 8,0 → 9,7 : battement + balayage
+        c.battement(k / 10)
+        balayage(c, k / 10)
+    for k in (98, 99, 100):
+        c.battement(k / 10)
+    assert c.etat(10.0)["etat"] == "VERROU"
+    c.tic(0.0)
+    for k in range(1, 109):                     # 0,1 → 10,8 : balayages seuls, tics à 20 Hz
+        balayage(c, k / 10)
+        c.tic(k / 10 + 0.05)
+    assert c.rearmer(10.85) == (False, "cause présente : superviseur_perdu", [])
+    assert c.consigne("follow", 10.85, 0.3, 0.0) == [Sortie("follow", 0.0, 0.0, "VERROU")]

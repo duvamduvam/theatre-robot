@@ -499,3 +499,16 @@ def test_t82_demarrage_apres_recul_s_arme_sur_balayages_frais():
     nourrir_exact(g, 10.25, 11.0)
     assert (g.etat, g.cause) == (DEMARRAGE, "sante_en_cours")
     assert g.balayage_valide(11.25) == ARME
+
+
+def test_t82_superviseur_date_dans_le_futur_n_arme_pas_le_demarrage():
+    # A1 (relecture) en DEMARRAGE : battement daté 10,0, l'horloge revient à 0 et le superviseur
+    # ne bat plus ; le lidar donne 1 s de santé de 9,0 à 10,0. Le battement perdu est oublié :
+    # pas d'armement (avant, il paraissait frais à 10,0 et le corps s'armait seul).
+    g = garde_exacte(exige=True)
+    g.battement(10.0)
+    for i in range(0, 36):                       # tics 0,0 → 8,75
+        g.tic(i / 4)
+    nourrir_exact(g, 9.0, 10.0)
+    assert (g.etat, g.cause) == (DEMARRAGE, "superviseur_absent")
+    assert g.superviseur_etat(10.0) == "absent"

@@ -126,6 +126,10 @@ class Garde:
             # Un relevé jugé perdu est oublié : après un recul d'horloge, il redeviendrait
             # « frais » et le balayage suivant ne relancerait pas la santé (verrou à vie, T82).
             self._sain_depuis = self._balayage_t = None
+        if self.p.superviseur_exige and not self._superviseur_present(t):
+            # Idem pour un battement jugé perdu : redevenu « frais », il laisserait réarmer ou
+            # armer sans superviseur (T82).
+            self._battement_t = None
         causes = self._causes(t)
         if self.etat == ARME and causes:
             self.etat, self.cause = VERROU, causes[0]

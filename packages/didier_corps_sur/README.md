@@ -99,7 +99,7 @@ lire l'état : `ros2 topic echo --qos-durability transient_local --qos-reliabili
   capteur est sain depuis moins de `sante_s`. PAUSE_DUREE est un drapeau ; l'état
   reste ARME. Un balayage ou un battement daté APRÈS l'instant courant (horloge des délais
   qui recule, `/clock` en sim) ne vaut pas fraîcheur : capteur perdu, superviseur absent (T82) ; le relevé perdu est oublié, la
-  santé repart au premier balayage valide qui suit.
+  santé repart au premier balayage valide qui suit ; le battement perdu aussi (superviseur exigé).
 - **Filtre** : le tour toléré est plafonné à `min(w_max du canal, w_max_aveugle)`.
   La pause durée met zéro, avec le motif `PAUSE_DUREE`.
 - **Moteur (A0-4)** : le zéro anticipé part au PASSAGE en blocage (état autre que ARME, zone
