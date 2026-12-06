@@ -391,6 +391,11 @@ ORDRES = [
     ((1.0, 0.0), (-0.05, 0.0), [(1, 0), (2, 0), (0, 65530), (3, 65530), (1, 6715), (2, 6715)]),
     # arrière -> pivot à droite : seule la gauche change de sens, seul son PWM passe par 0
     ((-0.5, 0.0), (0.0, -1.0), [(1, 0), (0, 0), (3, 65530), (1, 14609), (2, 14609)]),
+    # arrière -> pivot sur la roue gauche (gauche à 0 = sens avant) : la gauche change de sens,
+    # son ancien PWM tombe à 0 AVANT que sa direction repasse en avant
+    ((-0.5, 0.0), (0.29, 1.0), [(1, 0), (2, 0), (0, 0), (3, 0), (1, 0), (2, 24561)]),
+    # avant -> pivot sur la roue gauche : une roue à 0 ne change pas de sens, aucun PWM à 0 d'abord
+    ((0.5, 0.0), (0.29, 1.0), [(0, 0), (3, 0), (1, 0), (2, 24561)]),
     # sans changement de sens (50 % -> 100 % avant) : l'ordre simple, aucun PWM à 0
     ((0.5, 0.0), (1.0, 0.0), [(0, 0), (3, 0), (1, 39318), (2, 39318)]),
     # sans changement de sens en arrière
