@@ -1770,9 +1770,10 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
     absent ou en échec (CI, autre PC) : une ligne au journal, jamais d'échec de fumée. Droits :
     polkit `switch-profile` = `allow_active` (vérifié le 22/11) ;
   - **courbe forte des ventilateurs** (`banc.Ventilateurs`, accord de David pour la durée de la
-    fumée SEULEMENT) : `30c:30%,40c:40%,50c:60%,55c:80%,60c:100%,70c:100%,80c:100%,90c:100%` sur
-    les ventilateurs `cpu` et `gpu` du profil `balanced` d'`asusctl` (`mid` jamais touché ; le PC
-    étant à 68-74 °C au repos bureau ouvert, c'est 100 % pendant toute la sim). Au départ, les
+    fumée SEULEMENT) : `30c:20%,50c:30%,60c:45%,70c:70%,75c:90%,80c:100%,85c:100%,90c:100%` sur
+    les ventilateurs `cpu` et `gpu` du profil `balanced` d'`asusctl` (`mid` jamais touché ;
+    progressive depuis le 06/12 au soir, l'ancienne à 100 % dès 60 °C était bruyante pour rien :
+    pleine à partir de 80 °C, seuil de la première garde de chaleur). Au départ, les
     courbes d'origine sont relevées en valeurs BRUTES 0-255 (`asusctl fan-curve --mod-profile
     balanced` ; `--get-enabled` arrondit en %, pas réinscriptible à l'identique) AVANT toute
     écriture ; à la fin, valeurs puis activation d'origine réécrites (écrire une courbe peut
