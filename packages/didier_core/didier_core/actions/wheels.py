@@ -92,11 +92,21 @@ class Wheels:
         self.left = left_wheel
         self.right = right_wheel
 
+        # T79 (06/12) : les directions AVANT les PWM. Dans l'autre ordre, une reprise dans l'autre
+        # sens (stop() laisse l'ancienne direction) ou une inversion en marche posait le nouveau
+        # PWM sur l'ancien sens pendant quelques ms. Ainsi, entre les deux écritures, l'ancien PWM
+        # pousse déjà dans le NOUVEAU sens, jamais dans l'ancien.
+        try:
+            self.set_direction(left_wheel, self.dir_left)
+            self.set_direction(right_wheel, self.dir_right)
+        except OSError:
+            # T80 (06/12) : direction non écrite (I²C) = sens inconnu : aucun PWM non nul, on
+            # coupe, et l'erreur remonte comme avant. La consigne suivante réessaie.
+            self.stop()
+            raise
+
         self.left_pwm.duty_cycle = self.duty(left_wheel, self.max_pwm_l)
         self.right_pwm.duty_cycle = self.duty(right_wheel, self.max_pwm_r)
-
-        self.set_direction(left_wheel, self.dir_left)
-        self.set_direction(right_wheel, self.dir_right)
 
         self.move_time = maintenant_ms()
         logging.info("cmd left {} duty cycle {} direction {} // cmd right {} duty cycle {} direction {}".
