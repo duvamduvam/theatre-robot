@@ -49,9 +49,9 @@ didier_bringup = ["didier_core",
                                           # L5-5e : organes au contrat, plus par dadou_utils_ros
 didier_core = ["dadou_utils_ros", "theatre_contrats", "theatre_interfaces", "didier_drive"]
 # L5-5e : didier_vision → dadou_utils_ros retirée (le shim utils_static ne lui servait qu'au contrat).
-didier_vision = ["theatre_contrats", "theatre_interfaces",
-                 "didier_rehearsal",      # DETTE (chemin) : tools/banc_pointage.py, compute_tours + chantiers.yaml
-                 "didier_sim"]            # DETTE (chemin) : tools/banc_pointage.py lit chantiers.sdf
+didier_vision = ["theatre_contrats", "theatre_interfaces"]
+# L5 T15 (05/12) : banc_pointage.py (compute_tours, chantiers.yaml, chantiers.sdf) déménagé dans atelier/outils/ :
+# arêtes didier_vision → didier_rehearsal et → didier_sim retirées.
 # L5-2b : le journal de diagnostic est theatre_contrats.journal (arêtes vers didier_core retirées).
 didier_rehearsal = ["theatre_contrats", "theatre_interfaces",
                     "didier_corps_sur"]   # voulue (D4, décidé le 05/12) : garde « aller voir » lue dans les réglages du corps sûr
@@ -101,7 +101,6 @@ theatre_gabarit = ["sono_core"]          # le gabarit se vérifie sur la sono (L
 # Seuls écarts permis, des dettes NOMMÉES « dans la carte, absent du package.xml » ; exactes aussi
 # (une dette soldée rougit). Aucun écart dans l'autre sens.
 [package_xml.absents]
-didier_vision = ["didier_rehearsal", "didier_sim"] # chemins de tools/banc_pointage.py (T15, L5-4)
 theatre_gabarit = ["didier_core", "didier_web"]    # chemins de essais.py (T15, L5-4)
 
 # ------------------------------------------------------------------ comparaisons de texte (D25)
