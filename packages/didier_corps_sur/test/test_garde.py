@@ -1,5 +1,9 @@
 """garde : DEMARRAGE / ARME / VERROU, péremptions, réarmement, durée bornée (§5.5-5.6, §6.2).
-Les tics ne tombent jamais pile sur un seuil (arrondi flottant)."""
+Les tics ne tombent jamais pile sur un seuil (arrondi flottant), sauf dans la section T67 qui
+vise exprès chaque borne avec des valeurs exactes en binaire."""
+import dataclasses
+import math
+
 import pytest
 
 from didier_corps_sur.garde import (ARME, DEMARRAGE, VERROU, Garde, ParametresGarde)
@@ -186,3 +190,231 @@ def test_duree_bornee_deux_canaux_relayes(canal):
         g.noter_entree(canal, t, nulle=False)
         g.noter_sortie(canal, t, nulle=g.pause_duree)
     assert g.pause_duree
+
+
+# --- T67 (T60 suite, 06/12) : survivants de la mutation de garde.py -----------------------------
+# Pas de 0,25 / 0,5 s : valeurs EXACTES en binaire, pour tomber PILE sur chaque borne (les tests
+# ci-dessus l'évitent exprès) ; `math.nextafter` donne le premier instant au-delà.
+
+def garde_exacte(exige=False, duree=0.0, pause=0.5):
+    return Garde(ParametresGarde(capteur_perime_s=0.25, sante_s=1.0, superviseur_exige=exige,
+                                 superviseur_perime_s=0.5, duree_max_mouvement_s=duree, pause_s=pause))
+
+
+def nourrir_exact(g, de, a):
+    """Balayages valides tous les 0,25 s de `de` à `a` inclus."""
+    for i in range(round(de * 4), round(a * 4) + 1):
+        g.balayage_valide(i / 4)
+
+
+def _pas(g, t, canal="follow", nulle=False):
+    """Une consigne sur `canal` et sa sortie (nulle pendant la pause, comme le filtre)."""
+    g.noter_entree(canal, t, nulle=nulle)
+    g.noter_sortie(canal, t, nulle=nulle or g.pause_duree)
+
+
+def test_etat_initial_grave():
+    g = garde_exacte()
+    assert g.etat == "DEMARRAGE"
+    assert g.cause == "capteur_absent"           # avant tout tic, la cause est déjà publiable
+    assert g.pause_duree is False
+
+
+def test_parametres_figes():
+    p = ParametresGarde(0.25, 1.0, False, 0.5, 0.0, 0.5)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        p.capteur_perime_s = 10.0
+
+
+def test_capteur_perime_borne_exacte():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    assert g.etat == ARME                        # sain depuis 0,0 : 1,0 s pile suffit
+    assert g.tic(1.25) == ARME                   # 0,25 s pile : encore sain
+    assert g.tic(math.nextafter(1.25, 2.0)) == VERROU
+    assert g.cause == "capteur_perdu"
+
+
+def test_superviseur_present_borne_exacte():
+    g = garde_exacte(exige=True)
+    g.battement(0.0)
+    assert g.superviseur_etat(0.5) == "present"
+    assert g.superviseur_etat(math.nextafter(0.5, 1.0)) == "absent"
+
+
+def test_rearmement_vide_la_cause_flux_repete():
+    # Verrou posé, levé, reposé, relevé : chaque réarmement rend ARME avec une cause VIDE.
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for debut in (1.25, 2.25):
+        assert g.noter_e_stop(True, debut) == VERROU
+        assert g.cause == "e_stop"
+        g.noter_e_stop(False, debut)
+        nourrir_exact(g, debut, debut + 0.75)
+        assert g.rearmer(debut + 0.75) == (True, "réarmé")
+        assert (g.etat, g.cause) == (ARME, "")
+
+
+def test_recul_d_horloge_juste_apres_une_perte_refus_immediat_seulement():
+    """MOITIÉ SÛRE SEULEMENT : l'horloge des délais recule juste après une perte du capteur ; le
+    réarmement immédiat est refusé (le balayage « d'avant » ne vaut pas santé retrouvée). Le
+    recul d'horloge n'est PAS couvert en général : un âge négatif passe pour frais (capteur et
+    superviseur morts non vus, réarmement sans balayage) — ticket T82, sans correctif ici."""
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    assert g.tic(1.5) == VERROU
+    g.balayage_valide(1.125)                     # recul : 0,125 s après le dernier balayage
+    ok, raison = g.rearmer(1.125)
+    assert not ok and raison == "capteur sain depuis moins de 1.0 s"
+    assert g.etat == VERROU
+
+
+def test_duree_bornee_bornes_exactes():
+    # Consignes toutes les 0,5 s : la sortie précédente a PILE le délai du mux (0,5 s), le canal
+    # compte encore en mouvement ; la durée pile (2,0 s) ne met pas en pause, au-delà oui.
+    g = garde_exacte(duree=2.0)
+    for i in range(5):                           # 0,0 → 2,0
+        _pas(g, i * 0.5)
+    assert g.pause_duree is False
+    _pas(g, 2.5)
+    assert g.pause_duree is True
+
+
+def test_duree_bornee_sous_une_seconde():
+    g = garde_exacte(duree=0.5)
+    for i in range(3):                           # 0,0 → 0,5
+        _pas(g, i * 0.25)
+    assert g.pause_duree is False
+    _pas(g, 0.75)
+    assert g.pause_duree is True
+
+
+def test_duree_desactivee_drapeau_faux():
+    g = garde_exacte(duree=0.0)
+    for i in range(41):                          # 10 s de mouvement
+        _pas(g, i * 0.25)
+    assert g.pause_duree is False
+
+
+def test_compte_depuis_la_premiere_sortie_non_nulle():
+    # Sans entrée notée avant (appel direct du module), la première sortie non nulle ouvre le compte.
+    g = garde_exacte(duree=0.5)
+    for i in range(3):
+        g.noter_sortie("follow", i * 0.25, nulle=False)
+    assert g.pause_duree is False
+    g.noter_sortie("follow", 0.75, nulle=False)
+    assert g.pause_duree is True
+
+
+def _jusqu_a_la_pause(g):
+    """Consignes 0,0 → 2,0 puis 2,5 (duree 2,0) : pause posée à 2,5, sortie nulle à 2,5."""
+    for i in range(6):
+        _pas(g, i * 0.5)
+    assert g.pause_duree is True
+
+
+def test_pause_levee_borne_exacte():
+    g = garde_exacte(duree=2.0, pause=0.5)
+    _jusqu_a_la_pause(g)
+    _pas(g, 3.0, nulle=True)                     # calme depuis 3,0 (muette ET nulle à 3,0)
+    g.tic(3.25)
+    assert g.pause_duree is True
+    g.tic(3.5)                                   # 0,5 s pile
+    assert g.pause_duree is False
+
+
+def test_pause_nulle_levee_quand_la_source_devient_muette_puis_reprise_recomptee():
+    # pause_s = 0 est accepté par les réglages. Pause posée par un TIC (la dernière sortie est
+    # restée non nulle), source muette à 2,5 pile → pause levée à cet instant ; la source reprend
+    # à 2,5 : le compte repart de 2,5, nouvelle pause seulement après 2,0 s de plus.
+    g = garde_exacte(duree=2.0, pause=0.0)
+    for i in range(5):                           # 0,0 → 2,0
+        _pas(g, i * 0.5)
+    g.tic(2.25)
+    assert g.pause_duree is True
+    g.tic(2.5)
+    assert g.pause_duree is False
+    for i in range(5, 10):                       # 2,5 → 4,5
+        _pas(g, i * 0.5)
+    assert g.pause_duree is False
+    _pas(g, 5.0)
+    assert g.pause_duree is True
+
+
+def test_pause_levee_malgre_un_canal_qui_n_envoie_que_des_zeros():
+    g = garde_exacte(duree=2.0, pause=0.5)
+    _jusqu_a_la_pause(g)
+    _pas(g, 3.0, nulle=True)
+    _pas(g, 3.0, canal="web", nulle=True)        # web n'a jamais rien demandé d'autre que zéro
+    g.tic(3.5)
+    assert g.pause_duree is False
+
+
+def test_pause_levee_malgre_un_canal_sans_entree():
+    # Une sortie notée sur un canal qui n'a reçu aucune entrée ne retient pas la pause.
+    g = garde_exacte(duree=2.0, pause=0.5)
+    _jusqu_a_la_pause(g)
+    g.noter_sortie("anim", 2.75, nulle=True)
+    _pas(g, 3.0, nulle=True)
+    g.tic(3.5)
+    assert g.pause_duree is False
+
+
+# --- T67, compléments de la relecture (06/12) : flux répétés -------------------------------------
+
+def test_capteur_perdu_rearme_puis_reperdu():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for perte, reprise in ((1.0, 2.0), (3.0, 4.0)):
+        assert g.tic(perte + 0.25) == ARME                     # 0,25 s pile : encore sain
+        assert g.tic(perte + 0.5) == VERROU
+        assert g.cause == "capteur_perdu"
+        nourrir_exact(g, reprise, reprise + 1.0)
+        assert g.etat == VERROU                                # le capteur revenu ne réarme pas
+        assert g.rearmer(reprise + 1.0) == (True, "réarmé")
+        assert (g.etat, g.cause) == (ARME, "")
+
+
+def test_superviseur_perdu_revenu_reperdu():
+    g = garde_exacte(exige=True)
+    for i in range(0, 5):                                      # 0,0 → 1,0 : battement + balayage
+        g.battement(i / 4)
+        g.balayage_valide(i / 4)
+    assert g.etat == ARME
+    for dernier in (1.0, 3.0):
+        g.balayage_valide(dernier + 0.25)
+        g.balayage_valide(dernier + 0.5)                       # 0,5 s pile : encore présent
+        assert (g.etat, g.superviseur_etat(dernier + 0.5)) == (ARME, "present")
+        g.balayage_valide(dernier + 0.75)
+        assert (g.etat, g.cause) == (VERROU, "superviseur_perdu")
+        assert g.superviseur_etat(dernier + 0.75) == "absent"
+        for i in range(round((dernier + 1.0) * 4), round((dernier + 2.0) * 4) + 1):
+            g.battement(i / 4)
+            g.balayage_valide(i / 4)
+        assert g.superviseur_etat(dernier + 2.0) == "present"
+        assert g.etat == VERROU                                # revenu ne réarme pas seul
+        assert g.rearmer(dernier + 2.0) == (True, "réarmé")
+
+
+def test_e_stop_verrouille_encore_apres_deux_rearmements():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for debut in (1.25, 2.25, 3.25):                           # le troisième suit deux réarmements
+        assert g.noter_e_stop(True, debut) == VERROU
+        assert g.cause == "e_stop"
+        assert g.rearmer(debut) == (False, "cause présente : e_stop")
+        g.noter_e_stop(False, debut)
+        nourrir_exact(g, debut, debut + 0.75)
+        assert g.rearmer(debut + 0.75) == (True, "réarmé")
+
+
+def test_sante_d_une_seconde_exigee_au_second_rearmement():
+    g = garde_exacte()
+    nourrir_exact(g, 0.0, 1.0)
+    for perte in (1.0, 4.0):
+        g.tic(perte + 0.5)
+        assert g.etat == VERROU
+        nourrir_exact(g, perte + 1.0, perte + 1.75)            # sain depuis perte + 1,0
+        assert g.rearmer(perte + 1.75) == (False, "capteur sain depuis moins de 1.0 s")
+        nourrir_exact(g, perte + 2.0, perte + 2.0)             # 1,0 s pile
+        assert g.rearmer(perte + 2.0) == (True, "réarmé")
