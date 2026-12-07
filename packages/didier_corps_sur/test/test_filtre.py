@@ -19,7 +19,7 @@ def params(autorise=False, w_aveugle=0.3, w_pivot_arret=0.3):
 
 def etat(zone="LIBRE", vue=None, global_="ARME", pause=False, cercle_libre=False):
     return EtatFiltre(etat=global_, zone=zone, pause_duree=pause, vue=TOUT_VU if vue is None else vue,
-                      cercle_libre=cercle_libre)
+                      cercle_libre=cercle_libre, pivot_lent=False)
 
 
 def test_libre_plafonne():

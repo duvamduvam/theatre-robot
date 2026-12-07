@@ -100,7 +100,7 @@ tourner en avançant), rien ne change : zéro à moins de 60 cm.
 | rotation pure demandée (v = 0) | — | le filtre ne transforme jamais un arc en pivot (règle gravée de la courbure) |
 | cercle de pivot libre de tout point vu | 70 cm autour de l'essieu | la caisse ne touche rien de ce qu'elle voit, sur tout le tour |
 | un point y entre : zéro tout de suite | un point, un balayage | même sévérité que l'entrée en ARRET ; reprise après 3 balayages libres |
-| vitesse en zone ARRET | 0,3 rad/s au plus, sim comprise | 20 cm/s au bout de la flèche ; la sim répète ce que fera le vrai robot |
+| vitesse en zone ARRET | 0,3 rad/s au plus, sim comprise | 20 cm/s au bout de la flèche ; la sim répète ce que fera le vrai robot. Lot T90-a (relecture Fable C4, 07/12) : un pivot commencé en ARRET garde ce plafond jusqu'à sa fin (sortie qui n'est plus un pivot pur, ou arrêt), même si l'obstacle sort du champ et que la zone repasse LIBRE |
 | pivots autorisés sur cette machine | `angulaire_aveugle_autorise` | inchangé : sim, et maison après le premier roulage. Aucun réglage nouveau pour ouvrir ou fermer |
 | état ARME, pas de pause de durée | — | inchangé |
 

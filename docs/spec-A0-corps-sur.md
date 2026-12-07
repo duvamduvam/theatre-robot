@@ -270,7 +270,10 @@ s'il est exigé.
   l'essieu : il peut toujours se retourner. Avancer, tourner en avançant et reculer restent à
   zéro en ARRET. Ce point **remplace** la décision du 02/11 « rotation seulement si rien à
   moins de 0,6 m sur tout le tour, sinon gel ». Le zéro anticipé part à chaque aggravation :
-  en entrant en ARRET, et quand le cercle se remplit pendant un pivot.
+  en entrant en ARRET, et quand le cercle se remplit pendant un pivot. **Un pivot commencé en
+  ARRET garde 0,3 rad/s jusqu'à sa fin** (relecture Fable C4, 07/12) : une sortie qui n'est plus
+  un pivot pur, ou un arrêt (zéro anticipé compris). Il le garde même si la zone repasse LIBRE
+  parce que l'obstacle sort du champ du lidar : 0,3 rad/s près d'un obstacle, décision de David.
 
 ### 5.2 Ce que le lidar ne voit pas (choix de la spec, découle du §2)
 
@@ -337,7 +340,10 @@ entrées soient nulles ou muettes pendant `pause_s` (1,0). Pas un verrou. Sur le
 d'un mouvement sont des rotations pures (v = 0), la borne est `duree_max_pivot_s` (**12 s** sur
 le robot, borne dure 15 s) : un pivot ne déplace pas le robot, c'est l'angle qu'on borne. Dès
 qu'une vitesse d'avance est sortie, les 4 s valent pour tout ce mouvement, depuis son début.
-`duree_max_mouvement_s` = 0 désactive les deux.
+`duree_max_mouvement_s` = 0 désactive les deux. Un mouvement ne finit qu'après `pause_s`
+(1,0 s) sans aucune sortie non nulle (relecture Fable C1, 07/12) : un zéro anticipé suivi de la
+reprise aussitôt ne relance pas le compte. Sinon, une zone qui oscille entre RALENTI et ARRET
+laissait tourner sans fin.
 
 ### 5.6 États globaux et verrous
 

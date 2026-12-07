@@ -6,7 +6,9 @@
 3. zone ARRET → zéro, `ARRET`, SAUF le pivot pur (v = 0, ω ≠ 0) quand le cercle de
    pivot est libre (T90-a, étude T90 §4) : il continue aux étapes suivantes, plafonné à
    `w_max_pivot_arret` (0,3 rad/s au plus, borne dure) ; puis PAUSE_DUREE → zéro,
-   `PAUSE_DUREE` ;
+   `PAUSE_DUREE`. Ce plafond suit le pivot jusqu'à SA FIN (revue Fable C4, 07/12) : un pivot
+   pur commencé en ARRET le garde même si la zone repasse LIBRE parce que la table sort du
+   champ du lidar (`EtatFiltre.pivot_lent`, mémoire tenue par le moteur, règle `pivot_lent_apres`) ;
 4. mouvement vers une région non vue → zéro (`avant_aveugle`, `recul_aveugle`,
    `tour_aveugle`), sauf le tour toléré (autorisé ET avant vue) ;
 5. plafonds du canal : k = min(1, v_max/|v|, w_max/|ω|), appliqué aux DEUX ;
@@ -55,12 +57,14 @@ class ParametresFiltre:
 class EtatFiltre:
     """Photographie de la situation au moment de filtrer. `vue` : {région: bool}
     (forme de `couverture.vue_de`) ; une région absente compte NON vue. `cercle_libre` :
-    aucun point vu dans le cercle de pivot (`zones.CerclePivot`), lu en zone ARRET seulement."""
+    aucun point vu dans le cercle de pivot (`zones.CerclePivot`), lu en zone ARRET seulement ;
+    `pivot_lent` : ce canal poursuit un pivot pur commencé en zone ARRET (`pivot_lent_apres`)."""
     etat: str
     zone: str
     pause_duree: bool
     vue: Mapping[str, bool]
     cercle_libre: bool
+    pivot_lent: bool
 
 
 def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
@@ -94,7 +98,7 @@ def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
             w_max = min(w_max, params.w_max_aveugle)
         else:
             return 0.0, 0.0, TOUR_AVEUGLE
-    if pivot_en_arret:
+    if pivot_en_arret or (etat.pivot_lent and v == 0.0):
         w_max = min(w_max, params.w_max_pivot_arret)
     # 5.
     k = 1.0
@@ -108,3 +112,10 @@ def filtrer(v: float, w: float, canal: str, etat: EtatFiltre,
         v_sortie *= params.facteur_ralenti
         w_sortie *= params.facteur_ralenti
     return v_sortie, w_sortie, None
+
+
+def pivot_lent_apres(v_sortie: float, w_sortie: float, zone: str, pivot_lent: bool) -> bool:
+    """La mémoire du pivot lent après une sortie (revue Fable C4) : vraie tant que la sortie est
+    un pivot pur NON NUL commencé en zone ARRET (ou qui l'était déjà) ; une sortie qui n'est plus
+    un pivot pur, ou un arrêt, la termine."""
+    return v_sortie == 0.0 and w_sortie != 0.0 and (zone == ARRET or pivot_lent)

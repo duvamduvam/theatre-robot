@@ -68,7 +68,7 @@ def _params(w_pivot=0.3):
 
 def _arret(cercle_libre):
     return EtatFiltre("ARME", "ARRET", False, {"avant": True, "arriere": False, "flanc_g": False,
-                                                "flanc_d": False}, cercle_libre)
+                                                "flanc_d": False}, cercle_libre, False)
 
 
 def test_filtre_pivot_pur_en_arret_cercle_libre_plafonne_a_0_3():
@@ -81,7 +81,8 @@ def test_filtre_cercle_occupe_tout_a_zero(v, w):
     assert filtrer(v, w, "follow", _arret(False), _params()) == (0.0, 0.0, "ARRET")
 
 
-@pytest.mark.parametrize("v, w", [(0.2, 0.0), (0.2, 0.5), (0.01, 0.5), (-0.2, 0.0), (-0.2, 0.5)])
+@pytest.mark.parametrize("v, w", [(0.2, 0.0), (0.2, 0.5), (0.01, 0.5), (5e-4, 0.5), (-5e-4, 0.5),
+                                  (-0.2, 0.0), (-0.2, 0.5)])
 def test_filtre_en_arret_seul_le_pivot_pur_passe(v, w):
     """Règle gravée de la courbure : un arc n'est jamais transformé en pivot, il est coupé."""
     assert filtrer(v, w, "follow", _arret(True), _params()) == (0.0, 0.0, "ARRET")
@@ -218,3 +219,107 @@ def test_duree_desactivee_en_sim_pivot_et_avance():
     armer(c)
     suite = _rouler(c, 0, 200, 0.0, 0.3)
     assert {s for _, s in suite} == {Sortie("follow", 0.0, 0.3, None)}
+
+
+# --- revue Fable C4 : le pivot commencé en ARRET garde 0,3 rad/s jusqu'à sa fin ----------------
+
+def _libre(pivot_lent):
+    return EtatFiltre("ARME", "LIBRE", False, {"avant": True, "arriere": True, "flanc_g": True,
+                                                "flanc_d": True}, True, pivot_lent)
+
+
+def test_c4_filtre_pivot_lent_plafonne_meme_en_libre():
+    assert filtrer(0.0, 0.5, "follow", _libre(True), _params()) == (0.0, 0.3, None)
+    assert filtrer(0.0, 0.5, "follow", _libre(False), _params()) == (0.0, 0.5, None)
+    assert filtrer(0.2, 0.5, "follow", _libre(True), _params()) == (0.2, 0.5, None)   # plus un pivot
+
+
+def test_c4_memoire_du_pivot_lent():
+    from didier_corps_sur.filtre import pivot_lent_apres
+    assert pivot_lent_apres(0.0, 0.3, "ARRET", False) is True        # commencé en ARRET
+    assert pivot_lent_apres(0.0, 0.3, "LIBRE", True) is True         # il continue
+    assert pivot_lent_apres(0.0, 0.3, "LIBRE", False) is False       # commencé hors ARRET
+    assert pivot_lent_apres(0.0, 0.0, "LIBRE", True) is False        # un arrêt le termine
+    assert pivot_lent_apres(0.0, 0.0, "ARRET", True) is False
+    assert pivot_lent_apres(0.1, 0.3, "ARRET", True) is False        # plus un pivot pur
+
+
+def test_c4_la_table_sort_du_champ_le_pivot_reste_a_0_3_jusqu_a_sa_fin():
+    c = corps_arret()
+    assert c.consigne("follow", 1.15, 0.0, 1.0) == [Sortie("follow", 0.0, 0.3, None)]
+    for t in (1.2, 1.3, 1.4):                                         # la table sort du champ
+        balayage(c, t)
+    assert c.etat(1.4)["zone"] == "LIBRE"
+    assert c.consigne("follow", 1.45, 0.0, 1.0) == [Sortie("follow", 0.0, 0.3, None)]
+    # Un autre canal, qui n'a pas commencé en ARRET : plafond de la sim (w_max_aveugle 1,0).
+    assert c.consigne("web", 1.46, 0.0, 1.0) == [Sortie("web", 0.0, 1.0, None)]
+    # Fin du pivot par un arrêt : le suivant, commencé en LIBRE, n'est plus bridé.
+    assert c.consigne("follow", 1.5, 0.0, 0.0) == [Sortie("follow", 0.0, 0.0, None)]
+    assert c.consigne("follow", 1.55, 0.0, 1.0) == [Sortie("follow", 0.0, 1.0, None)]
+
+
+def test_c4_fin_du_pivot_par_un_arc():
+    c = corps_arret()
+    c.consigne("follow", 1.15, 0.0, 1.0)
+    for t in (1.2, 1.3, 1.4):
+        balayage(c, t)
+    assert c.consigne("follow", 1.45, 0.2, 0.2) == [Sortie("follow", 0.2, 0.2, None)]
+    assert c.consigne("follow", 1.5, 0.0, 1.0) == [Sortie("follow", 0.0, 1.0, None)]
+
+
+def test_c4_un_zero_anticipe_termine_le_pivot_lent():
+    c = corps_arret()
+    c.consigne("follow", 1.15, 0.0, 1.0)
+    for t in (1.2, 1.3, 1.4):
+        balayage(c, t)
+    assert c.etat(1.4)["zone"] == "LIBRE"
+    c.e_stop(True, 1.42)                                             # zéro anticipé : un arrêt
+    assert c._pivot_lent == set()
+
+
+# --- revue Fable C2 : les mutants survivants ---------------------------------------------------
+
+def test_c2_un_balayage_invalide_occupe_quand_meme_le_cercle():
+    """Trop vieux (0,30 s > 0,25) : il ne nourrit pas le capteur, mais le point qu'il montre dans
+    le cercle (0,60 m de l'essieu) coupe le pivot tout de suite, comme l'ARRET (§5.1)."""
+    c = corps_arret()
+    assert c.consigne("follow", 1.15, 0.0, 0.3) == [Sortie("follow", 0.0, 0.3, None)]
+    d = [math.inf] * 500
+    d[0] = 0.37
+    assert c.balayage(1.2, 0.9, 0.0, 2 * math.pi / 500, d, heure_s=1.2) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+    assert c.consigne("follow", 1.25, 0.0, 0.3) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+
+
+def test_c2_avance_puis_pivot_la_borne_reste_4_s():
+    c = _robot_pivots_ouverts()
+    avance = _rouler(c, 0, 42, 0.2, 0.0)                        # 1,03 → 3,97 : 2,94 s d'avance
+    assert {s for _, s in avance} == {Sortie("follow", 0.2, 0.0, None)}
+    pivot = _rouler(c, 43, 58, 0.0, 0.3)                       # 4,04 → 5,09
+    passes = [t for t, s in pivot if s == Sortie("follow", 0.0, 0.3, None)]
+    coupees = [t for t, s in pivot if s.motif == "PAUSE_DUREE"]
+    assert (passes[-1], coupees) == (5.02, [5.09])              # 4,06 s depuis 1,03 : 4 s, pas 12
+
+
+def test_c2_le_rayon_du_cercle_suit_rayon_balayage():
+    """rayon_balayage 0,60 : cercle de 0,65 m. Point pile devant à 0,67 m de l'essieu (r = 0,44) :
+    hors du cercle, le pivot passe (il serait coupé avec 0,70)."""
+    c = corps_arret(objet=[(0, 0.44)], caisse__rayon_balayage=0.60)
+    assert c.consigne("follow", 1.15, 0.0, 0.3) == [Sortie("follow", 0.0, 0.3, None)]
+
+
+def test_c2_l_essieu_suit_x_essieu():
+    """x_essieu 0,0 : point pile devant en x = 0,73 (r = 0,40), à 0,73 m de l'essieu, hors du
+    cercle (0,70) ; mesuré depuis 0,10, il serait à 0,63, dedans."""
+    c = corps_arret(objet=[(0, 0.40)], caisse__x_essieu=0.0)
+    assert c.etat(1.1)["zone"] == "ARRET"
+    assert c.consigne("follow", 1.15, 0.0, 0.3) == [Sortie("follow", 0.0, 0.3, None)]
+
+
+def test_c2_le_cercle_suit_balayages_de_sortie():
+    c = corps_arret(zones__balayages_de_sortie=2)
+    c.consigne("follow", 1.15, 0.0, 0.3)
+    balayage(c, 1.2, A_0_40)
+    balayage(c, 1.3, A_0_55)
+    assert c.consigne("follow", 1.31, 0.0, 0.3) == [Sortie("follow", 0.0, 0.0, "ARRET")]
+    balayage(c, 1.4, A_0_55)                                      # 2e balayage libre : reprise
+    assert c.consigne("follow", 1.41, 0.0, 0.3) == [Sortie("follow", 0.0, 0.3, None)]

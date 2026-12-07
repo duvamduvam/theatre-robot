@@ -38,7 +38,7 @@ from dataclasses import dataclass
 
 from didier_corps_sur.balayage import Lecture, lire_balayage
 from didier_corps_sur.couverture import RegionCouverte, calculer_couverture, vue_de
-from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer
+from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer, pivot_lent_apres
 from didier_corps_sur.garde import ARME, DELAI_MUX_S, PAUSE_DUREE, VERROU, DEMARRAGE, Garde
 from didier_corps_sur.geometrie import rayon_cercle_pivot
 from didier_corps_sur.reglages import Reglages
@@ -98,6 +98,8 @@ class CorpsSur:
         self._balayage_recu_t: float | None = None
         self._entree_t: dict[str, float] = {}
         self._refus: dict[str, str] = {}
+        # Canaux qui poursuivent un pivot pur commencé en zone ARRET (plafond lent, revue Fable C4).
+        self._pivot_lent: set[str] = set()
         # Au démarrage, le corps est bloqué (DEMARRAGE) : aucun zéro anticipé à émettre.
         self._niveau = BLOQUE
 
@@ -125,9 +127,9 @@ class CorpsSur:
             return ARRET
         return PAUSE_DUREE
 
-    def _etat_filtre(self) -> EtatFiltre:
+    def _etat_filtre(self, canal: str | None = None) -> EtatFiltre:
         return EtatFiltre(self.garde.etat, self.zones.zone, self.garde.pause_duree, self.vue,
-                          self.cercle.libre)
+                          self.cercle.libre, canal in self._pivot_lent)
 
     def _zeros_si_bascule(self, t: float, sauf: str | None = None) -> list[Sortie]:
         """Zéro anticipé : seulement à l'AGGRAVATION du blocage, sur les canaux actifs."""
@@ -139,6 +141,7 @@ class CorpsSur:
                 t_entree = self._entree_t.get(canal)
                 if canal != sauf and t_entree is not None and t - t_entree < FENETRE_ACTIF_S:
                     self.garde.noter_sortie(canal, t, True)
+                    self._pivot_lent.discard(canal)
                     zeros.append(Sortie(canal, 0.0, 0.0, motif))
         self._niveau = niveau
         return zeros
@@ -174,7 +177,12 @@ class CorpsSur:
         self.garde.noter_entree(canal, t, v == 0.0 and w == 0.0)
         self.garde.tic(t)
         sorties = self._zeros_si_bascule(t, sauf=canal)
-        v_sortie, w_sortie, motif = filtrer(v, w, canal, self._etat_filtre(), self.reglages.filtre)
+        etat = self._etat_filtre(canal)
+        v_sortie, w_sortie, motif = filtrer(v, w, canal, etat, self.reglages.filtre)
+        if pivot_lent_apres(v_sortie, w_sortie, etat.zone, etat.pivot_lent):
+            self._pivot_lent.add(canal)
+        else:
+            self._pivot_lent.discard(canal)
         self.garde.noter_sortie(canal, t, v_sortie == 0.0 and w_sortie == 0.0, avance=v_sortie != 0.0)
         if motif is not None:
             self._refus[canal] = motif
