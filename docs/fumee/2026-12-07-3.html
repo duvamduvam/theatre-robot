@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fumée Didier — 07/12/2026 à 00:32 — vert</title>
+<style>
+  :root { --fond:#fbfaf7; --texte:#1f2328; --doux:#5b636b; --trait:#e3e0d8;
+          --vert:#1a7f37; --rouge:#cf222e; --orange:#9a6700; --gris:#57606a; --lien:#0b5cad; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte);
+         font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:2rem 1.25rem 4rem; }
+  header p { color:var(--doux); margin:.2rem 0; }
+  h1 { font-size:1.7rem; margin:0 0 .3rem; }
+  h2 { font-size:1.25rem; margin:2.2rem 0 .8rem; padding-bottom:.3rem; border-bottom:2px solid var(--trait); }
+  a { color:var(--lien); }
+  .bandeau { background:#fff; border:1px solid var(--trait); border-left:5px solid var(--gris);
+             border-radius:6px; padding:.8rem 1.1rem; margin:1rem 0; }
+  .bandeau.b-vert { border-left-color:var(--vert); } .bandeau.b-rouge { border-left-color:var(--rouge); }
+  .bandeau.b-invalide { border-left-color:var(--orange); }
+  .carte { background:#fff; border:1px solid var(--trait); border-radius:6px; padding:.8rem 1rem; margin:.7rem 0; }
+  .carte h3 { margin:0 0 .3rem; font-size:1rem; }
+  .meta { font-size:.85rem; color:var(--doux); margin:.2rem 0; }
+  .verdict { display:inline-block; font-size:.75rem; font-weight:600; text-transform:uppercase;
+             letter-spacing:.03em; padding:.1rem .5rem; border-radius:99px; color:#fff; margin-left:.4rem; vertical-align:middle; }
+  .vert { background:var(--vert); } .rouge { background:var(--rouge); }
+  .orange, .invalide { background:var(--orange); } .non_lance, .non_probante { background:var(--gris); }
+  table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--trait); }
+  .doux { color:var(--doux); }
+  footer { margin-top:3rem; font-size:.85rem; color:var(--doux); border-top:1px solid var(--trait); padding-top:1rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Fumée nocturne — Didier</h1>
+  <p><strong>07/12/2026 à 00:32</strong> · sha testé <code>ec207f1</code> (branche main)</p>
+  <p>Durée 71 min 38 s · mode force · lancée à la main</p>
+</header>
+
+<div class="bandeau b-vert"><strong><span class="verdict vert">vert</span></strong> 17 épreuves sur 17 vertes, aux valeurs gravées.</div>
+
+<p class="meta">Facteur temps réel (sonde 20 s) : <strong>0.99</strong> (seuil 0.8) ·
+charge 1 min au départ : <strong>3.1</strong> sur 32 cœurs ·
+image sim reconstruite : non</p>
+
+<h2>Épreuves</h2>
+<table>
+<tr><th>Épreuve</th><th>Résultat</th><th>Vérifications</th><th>Durée</th><th>Journal</th></tr>
+<tr><td>Images sim ×5 (reconstruites seulement si un Dockerfile/compose a changé)</td><td><span class="verdict vert">vert</span></td><td></td><td>0 s</td><td><code>image.log</code></td></tr><tr><td colspan="5" class="meta">les 5 images portent l&#x27;empreinte de cette révision : réutilisées</td></tr>
+<tr><td>Sim headless, 5 conteneurs : domaine 43, colcon ×5, nœuds attendus</td><td><span class="verdict vert">vert</span></td><td></td><td>46 s</td><td><code>demarrage.log</code></td></tr><tr><td colspan="5" class="meta">5 conteneurs, domaine 43 dans chacun, colcon ×5, nœuds attendus, monde chantiers, headless</td></tr>
+<tr><td>Sonde du facteur temps réel (20 s)</td><td><span class="verdict vert">vert</span></td><td>0.995</td><td>21 s</td><td><code>rtf.log</code></td></tr><tr><td colspan="5" class="meta">seuil 0.8</td></tr>
+<tr><td>validate-namespace.sh</td><td><span class="verdict vert">vert</span></td><td>5 vérifications sur 5</td><td>49 s</td><td><code>namespace.log</code></td></tr>
+<tr><td>validate-catalogue.sh</td><td><span class="verdict vert">vert</span></td><td>4 vérifications sur 4</td><td>13 s</td><td><code>catalogue.log</code></td></tr>
+<tr><td>Animation « parle » (animation_state &quot;&quot; → &quot;parle&quot; → &quot;&quot;)</td><td><span class="verdict vert">vert</span></td><td>3 vérifications sur 3</td><td>4 s</td><td><code>parle.log</code></td></tr><tr><td colspan="5" class="meta">ETATS=[&quot;&quot;, &quot;parle&quot;, &quot;&quot;]</td></tr>
+<tr><td>validate-data-edit.sh (édition à travers le robot, L1d)</td><td><span class="verdict vert">vert</span></td><td>13 vérifications sur 13</td><td>39 s</td><td><code>edition.log</code></td></tr>
+<tr><td>validate-machines.sh (les machines de la sim, vues depuis le monde, L2b)</td><td><span class="verdict vert">vert</span></td><td>6 vérifications sur 6</td><td>21 s</td><td><code>machines.log</code></td></tr>
+<tr><td>validate-sono.sh (la sono de la sim, pilote simulé, tuile « Appareils », L3b)</td><td><span class="verdict vert">vert</span></td><td>12 vérifications sur 12</td><td>14 s</td><td><code>sono.log</code></td></tr>
+<tr><td>validate-audio.sh (onglet « Audio » de la page scène, fausse veille, 22/11)</td><td><span class="verdict vert">vert</span></td><td>10 vérifications sur 10</td><td>7 s</td><td><code>audio.log</code></td></tr>
+<tr><td>Sim relancée (monde stage), validate-corps-sur.sh (CS : corps sûr, lot A0-4)</td><td><span class="verdict vert">vert</span></td><td>25 vérifications sur 25</td><td>8 min 00 s</td><td><code>corps_sur.log</code></td></tr>
+<tr><td>Sim relancée (monde chantiers, scénario de pannes « demo »), validate-rehearsal-faults.sh (V-R2 : régisseur de pannes, relance retenue sous un STOP)</td><td><span class="verdict vert">vert</span></td><td>12 vérifications sur 12</td><td>6 min 23 s</td><td><code>pannes.log</code></td></tr>
+<tr><td>Sim relancée (monde chantiers), régisseur + regard (chaîne roues du bringup), puis validate-rehearsal-chantiers.sh (V-R3)</td><td><span class="verdict vert">vert</span></td><td>12 vérifications sur 12</td><td>18 min 30 s</td><td><code>chantiers.log</code></td></tr>
+<tr><td>Sim relancée, validate-jeu-a1.sh (A1)</td><td><span class="verdict vert">vert</span></td><td>18 vérifications sur 18</td><td>18 min 13 s</td><td><code>a1.log</code></td></tr>
+<tr><td>validate-telecommande.sh (la télécommande neuve : écran simulé, GO, envoyer, conduite — armer, pousser, lâcher, rendu bloqué, manche muet —, STOP, ordre refusé, arrêt du service ; sim neuve, L4a-2 et L4b)</td><td><span class="verdict vert">vert</span></td><td>24 vérifications sur 24</td><td>3 min 52 s</td><td><code>telecommande.log</code></td></tr>
+<tr><td>Sim relancée, validate-objets.sh (OBJ : tableau des objets, lot O1)</td><td><span class="verdict vert">vert</span></td><td>13 vérifications sur 13</td><td>5 min 59 s</td><td><code>objets.log</code></td></tr>
+<tr><td>Sim relancée avec la tête (Claude Haiku, Anthropic direct), validate-conversation.sh (CONV)</td><td><span class="verdict vert">vert</span></td><td>20 vérifications sur 20</td><td>5 min 28 s</td><td><code>conversation.log</code></td></tr>
+</table>
+<h2>Bilan thermique : efficace</h2>
+<p class="meta">Hors verdict. départ 67 °C · maximum 74 °C · régime : profil balanced, courbe forte des ventilateurs posée, cœurs de la sim 8-15 · RTF minimal lu 0.993<br>pauses : départ 0 (0 s), entre épreuves 0 (0 s), avant rejeu 0 (0 s) · temps perdu à refroidir 0 s (0% de la durée)<br>rejeux thermiques : aucun</p>
+
+<h2>Journaux</h2>
+<p>Bruts, sur le PC de la fumée seulement (ni dans git ni sur Nextcloud) : <code>~/tmp/didier/fumee-brut/2026-12-07-0032/</code>
+(<code>resultat.json</code>, journaux, captures). Vert : purgé après 30 jours ; rouge : gardé
+tant que le dossier ne porte pas le marqueur <code>TRAITE</code>. Résumé permanent :
+<code>historique.jsonl</code>.</p>
+
+<footer>Générée par <code>python3 -m fumee</code> (lot F, zéro token) · <a href="index.html">toutes les fumées</a></footer>
+</main>
+</body>
+</html>
