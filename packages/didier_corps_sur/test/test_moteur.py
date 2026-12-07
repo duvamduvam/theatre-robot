@@ -412,14 +412,44 @@ def test_un_tour_sur_place_compte_comme_mouvement():
 
 
 def test_le_zero_anticipe_compte_comme_sortie_nulle():
-    # 3,85 s de marche, ARRET à 4,95 : le zéro anticipé est noté comme sortie NULLE, le compte de
-    # durée s'arrête là ; à 5,1 la zone publiée reste ARRET (pas PAUSE_DUREE).
+    # 3,85 s de marche, ARRET à 4,95 : le zéro anticipé est noté comme sortie NULLE ; à 5,1 la zone
+    # publiée reste ARRET (pas PAUSE_DUREE : à l'arrêt, la durée ne coupe rien).
+    # Revue Fable C1 (07/12), CHANGÉ en connaissance de cause : ce zéro ne remet PLUS le compte à
+    # zéro. Avant, toute reprise après lui recommençait 4 s neuves : une zone qui oscille laissait
+    # rouler (ou tourner) sans fin. Le compte ne repart qu'après pause_s (1,0 s) immobile ; une
+    # reprise à 5,25 (voie libre au 3e balayage) est donc à 4,22 s du début : PAUSE_DUREE.
     c = corps(duree__duree_max_mouvement_s=4.0)
     armer(c)
     _rouler(c, 0, 55)                                          # 1,03 → 4,88
     assert balayage(c, 4.95, DEVANT_0_59) == [Sortie("follow", 0.0, 0.0, "ARRET")]
     assert c.tic(5.1) == []
     assert c.etat(5.1)["zone"] == "ARRET"
+    for t in (5.0, 5.1, 5.2):
+        balayage(c, t)
+    # La consigne passe, sa sortie relance le compte de durée, déjà à 4,22 s : zéro aussitôt après.
+    assert c.consigne("follow", 5.25, 0.2, 0.0) == [Sortie("follow", 0.2, 0.0, None),
+                                                    Sortie("follow", 0.0, 0.0, "PAUSE_DUREE")]
+
+
+def test_c1_zone_qui_oscille_le_pivot_reste_borne_a_12_s():
+    """Revue Fable C1 : obstacle tantôt à 0,55 m (ARRET, cercle libre), tantôt à 0,87 m (RALENTI),
+    toutes les 4 s ; pivot pur demandé sans arrêt (robot, pivots ouverts). Chaque entrée en ARRET
+    émet un zéro anticipé, suivi de la reprise à la consigne d'après : ce zéro ne relance pas le
+    compte. Pause au-delà de 12 s du début (1,03 + 12,04 = 13,07). Avant : 1013° en 60 s (relecture,
+    oscillation de 8 s) ; ici, sans la correction, aucune pause avant 21,96."""
+    c = corps(ROBOT_YAML, couverture__angulaire_aveugle_autorise=True)
+    armer(c)
+    coupees, zeros = [], 0
+    for k in range(0, 300):                                    # 1,03 → 21,96
+        t = round(1.03 + 0.07 * k, 2)
+        proche = int((t - 1.03) // 4) % 2 == 0
+        z = balayage(c, t, [(0, 0.52)] if proche else [(0, 0.84)])
+        zeros += len(z) if t < 13.07 else 0
+        s = c.consigne("follow", t, 0.0, 0.3)[-1]
+        if s.motif == "PAUSE_DUREE":
+            coupees.append(t)
+    assert zeros == 1                                          # l'entrée en ARRET de 9,08, pivot actif
+    assert coupees[0] == 13.07
 
 
 def test_temoin_exige_absent_puis_ok_a_la_borne_puis_perdu():

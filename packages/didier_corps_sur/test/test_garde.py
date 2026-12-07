@@ -168,11 +168,26 @@ def test_duree_bornee_source_muette():
 
 
 def test_duree_bornee_interrompue_ne_compte_pas():
+    # Revue Fable C1 (07/12) : l'interruption doit durer pause_s (1,0 s) pour remettre le compte à
+    # zéro — avant, une seule sortie nulle (30 ms) suffisait. Sorties nulles de 3,02 à 4,05 (1,03 s).
     g = garde(duree=4.0)
     _bouger(g, 0.0, 3.0)
     g.noter_sortie("follow", 3.02, nulle=True)
-    _bouger(g, 3.05, 6.5)
+    _bouger(g, 3.05, 4.05, entree_nulle=True)
+    _bouger(g, 4.1, 6.5)
     assert not g.pause_duree
+
+
+def test_duree_bornee_un_zero_bref_ne_remet_pas_le_compte_a_zero():
+    """Revue Fable C1 : un zéro anticipé (une sortie nulle) puis la reprise aussitôt — le
+    mouvement continue de compter depuis 0,0 : pause au-delà de 4,0 s, à 4,05."""
+    g = garde(duree=4.0)
+    _bouger(g, 0.0, 3.0)
+    g.noter_sortie("follow", 3.02, nulle=True)
+    _bouger(g, 3.05, 4.0)
+    assert not g.pause_duree
+    _bouger(g, 4.05, 4.05)
+    assert g.pause_duree
 
 
 def test_duree_desactivee():

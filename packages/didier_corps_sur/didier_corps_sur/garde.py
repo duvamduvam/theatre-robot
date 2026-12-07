@@ -23,7 +23,10 @@ Interprétations écrites (la spec ne les dit pas) :
   demi-tour à 0,3 rad/s et son arrêt) ; dès qu'une vitesse d'avance est sortie, la borne
   `duree_max_mouvement_s` (4 s) vaut pour TOUT ce mouvement, depuis son début (un pivot de
   6 s suivi d'une avance est coupé aussitôt : sens qui arrête). `duree_max_mouvement_s` = 0
-  désactive les deux (sim).
+  désactive les deux (sim) ;
+- un mouvement ne finit qu'après `pause_s` sans aucune sortie non nulle (revue Fable C1, 07/12) :
+  un zéro anticipé suivi d'une reprise aussitôt ne relance pas le compte (sinon une zone qui
+  oscille entre RALENTI et ARRET laissait tourner sans fin).
 """
 import math
 from dataclasses import dataclass
@@ -84,6 +87,8 @@ class Garde:
         self._mouvement_depuis: float | None = None
         # Une vitesse d'avance est sortie pendant le mouvement en cours (borne de 4 s, T90-a).
         self._mouvement_avance = False
+        # Depuis quand plus rien ne sort (un mouvement en cours ne se clôt qu'après pause_s).
+        self._arret_depuis: float | None = None
         self.pause_duree = False
 
     # --- capteur, superviseur, arrêt d'urgence -----------------------------------------
@@ -233,9 +238,16 @@ class Garde:
                 self._mouvement_avance = False
             return
         if not self._en_mouvement(t):
-            self._mouvement_depuis = None
-            self._mouvement_avance = False
+            # Revue Fable C1 (07/12) : un arrêt de moins de pause_s (le zéro anticipé d'une entrée
+            # en ARRET, suivi de la consigne d'après) ne relance PAS le compte ; il ne repart de
+            # zéro qu'après pause_s immobile, comme la levée de la pause de durée.
+            if self._arret_depuis is None:
+                self._arret_depuis = t
+            if t - self._arret_depuis >= self.p.pause_s:
+                self._mouvement_depuis = None
+                self._mouvement_avance = False
             return
+        self._arret_depuis = None
         if self._mouvement_depuis is None:
             self._mouvement_depuis = t
         if any(c.sortie_avance and self._bouge(c, t) for c in self._canaux.values()):
