@@ -1,0 +1,333 @@
+{
+ "date": "2026-12-07",
+ "objet": "banc d'orientation S4 : premier mot de la bouche avec et sans outils (19 appels, un soir, un seul prompt)",
+ "modele": "claude-haiku-5-5 (API Anthropic en direct ; condition E : même modèle par OpenRouter)",
+ "prompt": "personas.compose_system_prompt('bougon', partner='David', move=False) + 5 lignes (corps par outils, entourage fictif) ; 6 outils stricts",
+ "temps": "secondes depuis l'envoi de la requête ; flux streamé",
+ "appels": [
+  {
+   "cond": "A sans outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 0.64,
+   "premier_mot": 0.64,
+   "fin": 1.09,
+   "stop": "end_turn",
+   "texte": "Ah, tu veux savoir ce que je fais dans la vie ? *se redresse* Moi, c'est Didier, artiste de rue ! J'ai été recalé à l'Eurovision avec ma chanson \"Chanson pour boulons\", mais bon, ça va repartir, c'est",
+   "outils": [],
+   "usage_in": 2327
+  },
+  {
+   "cond": "A sans outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 0.49,
+   "premier_mot": 0.49,
+   "fin": 1.13,
+   "stop": "end_turn",
+   "texte": "Ah, tu veux savoir ce que je fais dans la vie ? Figure-toi que je suis artiste, mon gars ! J'ai failli représenter le pays à l'Eurovision avec ma « Chanson pour boulons », mais le jury n'a rien compri",
+   "outils": [],
+   "usage_in": 2327
+  },
+  {
+   "cond": "A sans outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 0.71,
+   "premier_mot": 0.71,
+   "fin": 1.7,
+   "stop": "end_turn",
+   "texte": "Ah, tu veux savoir ce que je fais dans la vie ? *se redresse avec fierté* Je suis artiste, mon grand ! J'ai failli représenter le pays à l'Eurovision avec ma chanson \"Chanson pour boulons\", mais le ju",
+   "outils": [],
+   "usage_in": 2327
+  },
+  {
+   "cond": "B outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 2.9,
+   "premier_mot": 2.9,
+   "fin": 3.9,
+   "stop": "end_turn",
+   "texte": "David me demande ce que je fais dans la vie. Réponse courte, gouaille, en Didier le bougon, avec une émotion. Pas besoin d'outil ici.\n\nBen tu vois, je suis artiste, moi ! J'ai raté l'Eurovision avec m",
+   "outils": [],
+   "usage_in": 3298
+  },
+  {
+   "cond": "B outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 2.58,
+   "premier_mot": 2.58,
+   "fin": 3.19,
+   "stop": "end_turn",
+   "texte": "Didier répond en restant dans son personnage de râleur, en une ou deux phrases courtes, sans geste nécessaire ici.\n\n*réfléchit* Dans la vie ? J'ai été recalé aux sélections de l'Eurovision avec ma \"Ch",
+   "outils": [],
+   "usage_in": 3298
+  },
+  {
+   "cond": "B outils, question",
+   "ordre": [
+    "text"
+   ],
+   "debut_text": 1.2,
+   "premier_mot": 1.2,
+   "fin": 1.81,
+   "stop": "end_turn",
+   "texte": "Ah, David, tu me demandes ça comme si j'avais le temps de faire autre chose ! Je suis artiste, moi, recalé aux sélections de l'Eurovision avec ma « Chanson pour boulons ». Je fais la rue en attendant ",
+   "outils": [],
+   "usage_in": 3298
+  },
+  {
+   "cond": "C outils, geste",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 1.11,
+   "premier_mot": 1.11,
+   "debut_tool_use": 1.29,
+   "outil_complet": 1.34,
+   "fin": 1.34,
+   "stop": "tool_use",
+   "texte": "Je roule vers la grue jaune.",
+   "outils": [
+    [
+     "aller_voir",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3283
+  },
+  {
+   "cond": "C outils, geste",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 1.0,
+   "premier_mot": 1.0,
+   "debut_tool_use": 1.19,
+   "outil_complet": 1.26,
+   "fin": 1.26,
+   "stop": "tool_use",
+   "texte": "Je roule vers la grue jaune, c'est parti.",
+   "outils": [
+    [
+     "aller_voir",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3283
+  },
+  {
+   "cond": "C outils, geste",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 1.11,
+   "premier_mot": 1.11,
+   "debut_tool_use": 1.27,
+   "outil_complet": 1.32,
+   "fin": 1.32,
+   "stop": "tool_use",
+   "texte": "Je roule vers la grue jaune.",
+   "outils": [
+    [
+     "aller_voir",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3283
+  },
+  {
+   "cond": "C outils, geste",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 0.9,
+   "premier_mot": 0.9,
+   "debut_tool_use": 1.12,
+   "outil_complet": 1.13,
+   "fin": 1.13,
+   "stop": "tool_use",
+   "texte": "Je fonce vers la grue.",
+   "outils": [
+    [
+     "aller_voir",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3283
+  },
+  {
+   "cond": "D suite après refus",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 0.99,
+   "premier_mot": 0.99,
+   "debut_tool_use": 1.26,
+   "outil_complet": 1.37,
+   "fin": 1.37,
+   "stop": "tool_use",
+   "texte": "Hé, quelque chose me bouche la route, impossible d'avancer. Je me tourne vers la grue à la place.",
+   "outils": [
+    [
+     "tourner_vers",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3406
+  },
+  {
+   "cond": "D suite après refus",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 1.0,
+   "premier_mot": 1.01,
+   "debut_tool_use": 1.41,
+   "outil_complet": 1.53,
+   "fin": 1.53,
+   "stop": "tool_use",
+   "texte": "Ah, la grue me bloque le passage, la coquine ! Je ne peux pas avancer, mais je peux au moins me tourner vers elle.\n\n*réfléchit*",
+   "outils": [
+    [
+     "tourner_vers",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3406
+  },
+  {
+   "cond": "D suite après refus",
+   "ordre": [
+    "text",
+    "tool_use"
+   ],
+   "debut_text": 0.47,
+   "premier_mot": 0.47,
+   "debut_tool_use": 1.0,
+   "outil_complet": 1.11,
+   "fin": 1.11,
+   "stop": "tool_use",
+   "texte": "Ah, la grue me bloque le passage, quelle impolitesse de la part d'un tas de ferraille ! Je me tourne vers elle quand même, pour la regarder de travers.",
+   "outils": [
+    [
+     "tourner_vers",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3406
+  },
+  {
+   "cond": "E OpenRouter outils, geste",
+   "texte": "David me demande d'aller voir la grue jaune. Je dois appeler l'outil avant de parler.",
+   "args": "{\"objet\": \"grue_jaune\"}",
+   "nom": "aller_voir",
+   "premier_mot": 0.63,
+   "debut_outil": 0.88,
+   "stop": "tool_calls",
+   "fin": 0.95,
+   "args_json_ok": true
+  },
+  {
+   "cond": "E OpenRouter outils, geste",
+   "texte": "Je dois appeler l'outil pour rouler vers la grue.",
+   "args": "{\"objet\": \"grue_jaune\"}",
+   "nom": "aller_voir",
+   "premier_mot": 0.46,
+   "debut_outil": 0.73,
+   "stop": "tool_calls",
+   "fin": 0.75,
+   "args_json_ok": true
+  },
+  {
+   "cond": "E OpenRouter outils, geste",
+   "texte": "David m'envoie vers la grue : je dois appeler l'outil aller_voir avant de parler.",
+   "args": "{\"objet\": \"grue_jaune\"}",
+   "nom": "aller_voir",
+   "premier_mot": 0.54,
+   "debut_outil": 0.69,
+   "stop": "tool_calls",
+   "fin": 0.81,
+   "args_json_ok": true
+  },
+  {
+   "cond": "F adaptatif bas, outils, question",
+   "ordre": [
+    "thinking",
+    "text"
+   ],
+   "debut_thinking": 3.13,
+   "debut_text": 5.11,
+   "premier_mot": 5.11,
+   "fin": 5.34,
+   "stop": "end_turn",
+   "texte": "*sourit* Artiste, David ! J'ai été recalé à l'Eurovision avec ma Chanson pour boulons, alors je fais la rue en attendant que ça reparte.\n\n{\"emotion\": \"happy\"}",
+   "outils": [],
+   "usage_in": 3299
+  },
+  {
+   "cond": "F adaptatif bas, outils, question",
+   "ordre": [
+    "thinking",
+    "text"
+   ],
+   "debut_thinking": 1.06,
+   "debut_text": 3.4,
+   "premier_mot": 3.4,
+   "fin": 3.47,
+   "stop": "end_turn",
+   "texte": "*sourit* Moi, David ? Artiste, mon vieux, recalé à l'Eurovision avec ma Chanson pour boulons. Le jury n'a rien compris.\n\n{\"emotion\": \"happy\"}",
+   "outils": [],
+   "usage_in": 3299
+  },
+  {
+   "cond": "F adaptatif bas, outils, geste",
+   "ordre": [
+    "thinking",
+    "tool_use"
+   ],
+   "debut_thinking": 0.44,
+   "debut_tool_use": 1.03,
+   "outil_complet": 1.12,
+   "fin": 1.12,
+   "stop": "tool_use",
+   "texte": "",
+   "outils": [
+    [
+     "aller_voir",
+     {
+      "objet": "grue_jaune"
+     }
+    ]
+   ],
+   "usage_in": 3284
+  }
+ ]
+}

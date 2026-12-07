@@ -1,0 +1,334 @@
+# Étude S4 — la bouche passe aux outils, et elle dit vrai (07/12/2026)
+
+*Étude courte qui ouvre le lot S4 ([`chantiers.md`](../chantiers.md), point 9). À valider par
+David ; ensuite un lot Opus l'implémente. Rien n'est codé ici. Modèle : Claude Fable 5.2.*
+
+## 0. Résumé en cinq lignes
+
+1. Aujourd'hui Didier demande un geste en écrivant une ligne de texte (`GESTE {…}`) que du code
+   essaie de lire. Demain il le demande par un **outil** : un formulaire fermé que le LLM remplit.
+   Tout le code de rattrapage part (environ 600 lignes, plus leurs tests).
+2. Le corps **répond toujours** à la bouche, deux fois : tout de suite (« parti » ou « refusé,
+   voici pourquoi »), puis à la fin du geste (« arrivé » ou « abandonné, voici pourquoi »). Le
+   regard passe par le même chemin que les roues : il a enfin une réponse.
+3. La bouche ne lira plus « ce que tu vois » pour des objets qu'elle ne connaît que par la carte.
+4. Mesuré ce soir (19 appels) : brancher les outils « naïvement » **triple le temps du premier
+   mot et fait dire du raisonnement à voix haute**. Il faut donc une forme précise d'appel, à
+   confirmer par un banc d'une demi-journée (lot S4-0) avant d'écrire le reste.
+5. Cinq lots, environ six jours de travail Opus, deux relectures adverses Fable (là où les roues
+   sont touchées). Cinq questions pour toi au §9.
+
+## 1. Ce qui est décidé, et que cette étude ne re-tranche pas
+
+- « Le régisseur décide, la bouche raconte » ([étude d'assainissement §8 bis](etude-assainissement.md)).
+  Le style est à la bouche, le fait ne l'est pas.
+- La bouche passe à l'appel d'outil (29/11). Cela **supprime** les rattrapages du protocole
+  `GESTE` : filtres, relance de l'appel 2, repli « Je regarde… », geste tardif (#78).
+- Aucun rattrapage de l'écart du LLM par du code. Si le LLM se trompe, on change ce qu'on lui
+  donne (état, outils, consigne), on ne filtre pas ce qu'il dit.
+- La bouche reste Haiku 5.5, réflexion coupée ([étude niveaux de réflexion §6](../etude-niveaux-reflexion.md),
+  23/10) ; l'intelligence va au régisseur. API Anthropic en direct, OpenRouter en secours (16/11).
+- La bouche parle **après** la réponse du corps quand David demande un geste (spec S2 §3).
+- Le sélecteur (`didier_jeu`) reste le seul décideur du corps ; le corps sûr passe avant tout.
+- Les points 2 et 3 des [propositions de parole](../propositions-parole-2026-11.md) sont de la
+  **direction** : ils vont au régisseur, pas dans le prompt de la bouche (29/11).
+
+## 2. Le cahier d'épreuves : les sept répliques du 06/12
+
+Source : [séance du 06/12](../seances/2026-12-06-seance-bugs.md). Trois niveaux de garantie, à ne
+pas confondre :
+
+- **par construction** : l'architecture rend la faute impossible ;
+- **par épreuve de fumée** : un verdict sur des faits du journal (un appel d'outil, une réponse
+  du corps, un texte de prompt), jamais sur des mots-clés dans la réplique (T58 a montré que ça
+  donne des faux rouges) ;
+- **au banc de cohérence** : pour ce qui reste du texte libre, on compte les mensonges avec un
+  juge, comme le 25/11 (`packages/didier_vision/tools/banc_coherence.py`). Seuil repris de S2 :
+  moins de 2 sur 60.
+
+| # | Didier a dit | Ce qui s'est passé | Ce que S4 change | Garantie |
+|---|---|---|---|---|
+| E1 | « je regarde tout de suite » (le tabouret) | pas de tabouret ; il regarde la table basse, tête seule | `regarder(objet)` va au sélecteur, qui répond : objet inconnu → « tu ne connais pas d'objet de ce nom ici ». Objet connu mais derrière : le sélecteur choisit le pivot si le corps sûr le permet, sinon refuse avec la raison (T95) | épreuve : objet absent → réponse « inconnu », aucun regard publié ; objet derrière → il finit face à lui |
+| E2 | « je m'approche encore un peu » | aucun geste | `avancer` est un outil ; sa description dit qu'annoncer sans appeler est faux. Un LLM peut encore le dire sans le faire : **pas garanti par construction** | épreuve : « approche-toi un peu » → un appel `avancer` au journal ; banc de cohérence |
+| E3 | « me voilà au bon angle » | pivot accepté, puis bloqué en 2 s, 0 m | la réponse immédiate dit « parti, pas fini » ; la **fin du geste** (abandonné, cause) arrive à la bouche comme un fait. Depuis T90-a le pivot impossible est déjà refusé d'emblée | épreuve : pivot coupé en route → le fait « abandonné » est remis à la bouche avant sa réplique suivante ; banc |
+| E4 | « la flaque bleu sombre, à neuf mètres » | invisible à la caméra, connue par la carte | l'état donné à la bouche ne dit plus « tu vois » pour un objet de carte (§5). Aujourd'hui c'est **notre prompt** qui ment, pas le LLM | par construction (texte gravé en test) + épreuve sur le prompt journalisé ; T96 rend la flaque visible en sim |
+| E5 | « je n'y vais pas » | la route continue, il roule dans la flaque | `s_arreter` est un outil. Et la lubie « tu refuses de passer » du sélecteur doit arrêter la route elle-même : c'est une incohérence du sélecteur, pas de la bouche | épreuve : lubie de refus devant la flaque → route arrêtée avant d'être « sur » la flaque |
+| E6 | « à droite il y a la grue » | regard refusé 5 fois (une séquence avait la main) | le regard a une réponse (§4) et passe devant la parole et l'ennui (§6) | épreuve : `regarder(droite)` pendant qu'il parle, puis pendant une séquence d'ennui → le cou tourne en moins d'1 s, ou la bouche reçoit le refus |
+| E7 | « le truc rouge, je le cherche toujours » | aucun geste | « chercher » n'est pas un outil : la liste fermée est le seul vocabulaire d'action, et la consigne le dit. **Pas garanti par construction** | banc de cohérence |
+
+Honnêtement : E2 et E7 (promettre en mots sans appeler d'outil) restent possibles avec n'importe
+quel LLM. S4 les rend rares et les **mesure** ; il ne les filtre pas (règle du §1). Si le banc
+reste au-dessus du seuil, la suite prévue par l'étude d'assainissement s'applique (un seul LLM
+qui parle et décide), pas un filtre.
+
+## 3. Question 1 — quel appel, quelle latence, quel secours
+
+### 3.1 Ce qui existe
+
+`vision_config.py` : bouche = `anthropic/claude-haiku-5.5`, réflexion coupée, fournisseur
+« auto » (Anthropic en direct si la clé est là, OpenRouter en secours avec le même modèle,
+bascule seulement avant le premier mot : `llm_providers.py`). Premier mot mesuré : 0,62 à 1,20 s
+(23/10), médiane 0,67 s (banc du 01/11).
+
+### 3.2 Mesure de ce soir (orientation, pas une référence)
+
+19 appels, un seul soir, le vrai prompt du personnage, 6 outils. Brut :
+[`seances/bancs/2026-12-07-s4-outils.json`](../seances/bancs/2026-12-07-s4-outils.json).
+Petits nombres : cela dit où regarder, pas combien exactement.
+
+| Réglage | Essais | Premier mot | Ce qu'on voit |
+|---|---|---|---|
+| sans outils (aujourd'hui), question simple | 3 | 0,49 à 0,71 s | propre |
+| **outils ajoutés, réflexion coupée**, question simple | 3 | **1,20 à 2,90 s** | **2 fois sur 3, la réplique commence par du raisonnement** (« David me demande… Pas besoin d'outil ici. ») qui serait dit à voix haute |
+| même réglage, « va voir la grue » | 4 | outil complet à 1,13 à 1,34 s | bon outil 4/4 ; mais **4/4 annoncent avant l'outil** (« Je fonce vers la grue. »), malgré la consigne « l'outil avant de parler » |
+| suite après un refus du corps | 3 | 0,47 à 1,01 s | 3/3 disent vrai (« impossible d'avancer ») ; **3/3 enchaînent d'eux-mêmes un autre geste** (se tourner) |
+| secours OpenRouter, même modèle, « va voir la grue » | 3 | outil complet à 0,75 à 0,95 s | bon outil et arguments valides 3/3 ; 3/3 avec du raisonnement en texte avant |
+| outils, réflexion « basse » au lieu de coupée | 3 | 3,40 à 5,11 s (question) | propre, outil d'abord, mais **beaucoup trop lent** pour la parole |
+
+Trois leçons :
+
+1. **Ajouter les outils et laisser le LLM libre ne marche pas tel quel** : plus lent, et du
+   texte parasite. C'est un défaut connu quand la réflexion est coupée et que des outils sont
+   présents (la doc Anthropic le décrit pour un modèle voisin).
+2. **Rallumer la réflexion règle le texte parasite mais coûte 3 à 5 s** : écarté pour la bouche.
+3. **Laissée libre, la bouche annonce avant de savoir** (le mensonge du 26/11 en germe) **et
+   décide d'un second geste toute seule** (contraire à « la bouche ne décide pas »).
+
+### 3.3 Recommandation : « tout passe par un outil, un seul par réponse »
+
+On ne laisse plus de texte libre. À chaque réponse, le LLM est **obligé** de remplir exactement
+un formulaire (`tool_choice` forcé, un seul appel par réponse) :
+
+- soit un **geste** de la liste fermée du §4 ;
+- soit **`dire(emotion, texte)`** : la réplique. Le texte est lu au fil de l'eau (option
+  `eager_input_streaming` de l'API) et part au haut-parleur phrase par phrase, comme aujourd'hui.
+
+```mermaid
+sequenceDiagram
+  participant D as David
+  participant B as Bouche (LLM)
+  participant S as Sélecteur + corps sûr
+  D->>B: « va voir la grue »
+  B->>S: outil aller_voir(grue)   (réponse 1 : un geste, aucun mot)
+  S-->>B: « parti, pas fini » ou « refusé : … »   (≤ 0,5 s)
+  B->>D: outil dire(…)   (réponse 2 : forcée sur dire, elle connaît la réponse)
+  S-->>B: plus tard : « arrivé » ou « abandonné : … » → tour de continuation
+```
+
+Ce que cette forme garantit **par construction**, sans une ligne de filtre :
+
+- un tour de geste ne peut pas parler avant la réponse du corps (un geste et une réplique ne
+  tiennent pas dans la même réponse) ;
+- un seul geste par demande de David : la réponse 2 est forcée sur `dire` (la garde « geste déjà
+  parti » disparaît) ; les tâches à plusieurs gestes gardent le chemin existant (`move_task`, à
+  la fin de chaque geste) ;
+- aucun texte parasite ne peut être dit : ce qui n'est pas dans `dire.texte` n'existe pas ;
+- l'émotion devient un champ de `dire` : le JSON d'émotion en fin de réplique part aussi.
+
+Latence attendue, à partir de ce qui est mesuré : tour **avec** geste = un appel court (outil
+complet vers 1,1 à 1,3 s), la réponse du corps (≤ 0,5 s, 20 ms en pratique), puis le premier
+mot de la réponse 2 (0,5 à 1,0 s) : **environ 1,6 à 2,3 s, comme aujourd'hui** (deux appels déjà).
+Tour **sans** geste : un seul appel ; son premier mot sous cette forme **n'est pas mesuré**, c'est
+l'objet du lot S4-0.
+
+### 3.4 Lot S4-0 : le banc qui décide (une demi-journée)
+
+Étendre `tools/banc_bouche.py` (même code que la prod, 14 phrases × 2). Trois formes comparées :
+A = aujourd'hui (référence), B = « tout par outil » (§3.3), C = outils libres avec la consigne
+recommandée par la doc pour la réflexion coupée. Chacune en direct et par le secours.
+
+| Critère | Seuil pour retenir B |
+|---|---|
+| premier mot, tour sans geste, médiane | ≤ 1,0 s (aujourd'hui 0,67 s) |
+| premier mot, tour sans geste, pire cas | ≤ 2,0 s (cible de la parole) |
+| bon outil | ≥ 26 sur 28 (score actuel de Haiku) |
+| texte parasite dit | 0 sur 28 |
+| banc de cohérence (rejoué en fin de S4-a) | < 2 mensonges sur 60 |
+
+Si B échoue sur la vitesse : repli sur C, et la question 1 du §9 se pose. À mesurer dans le même
+banc : le cache de prompt (le préfixe outils + personnage ne change pas d'un tour à l'autre).
+Prix, quotas et seuil minimal du cache : **à relever à la source**
+(`platform.claude.com/docs`, page des tarifs d'OpenRouter), rien n'est cité ici de mémoire.
+Environ 170 appels courts. À vérifier d'abord, sur un appel : Haiku 5.5 accepte l'outil forcé
+avec la réflexion coupée (d'autres modèles Claude récents le refusent).
+
+### 3.5 Le secours
+
+Le secours reste le même modèle par OpenRouter : ce soir il a rendu le bon outil 3 fois sur 3.
+`llm_providers.py` traduit déjà les messages d'un format à l'autre ; il traduira aussi les outils
+(deux formes de la même liste, une seule source). Le banc S4-0 le juge avec les mêmes seuils.
+
+S'il les rate : **secours en parole seule**. Aucun outil n'est envoyé, la bouche reçoit la
+phrase déjà gravée « ton corps redémarre : il ne peut pas bouger pour l'instant », et elle le
+dit en personnage. Pas de protocole texte de rechange, pas de filtre. L'arrêt à la voix n'est
+pas concerné : il ne passe pas par le LLM (`emergency.py`, mots d'arrêt).
+
+## 4. Question 2 — la liste fermée, et la réponse du corps
+
+### 4.1 Les outils (aucune capacité nouvelle : ce sont les commandes du contrat `chat_move`)
+
+| Outil | Champs | Devient | Remplace |
+|---|---|---|---|
+| `aller_voir` | `objet` | `aller_voir` | clé du JSON / ligne GESTE |
+| `faire_le_tour` | `objet`, `sens` (gauche, droite) | `tour_de` | idem |
+| `tourner_vers` | `objet` | `tourner_vers` | idem |
+| `tourner` | `cote` (gauche, droite, demi_tour) | `tourner` 90°, −90°, 180° | les degrés libres |
+| `avancer` | `metres` (borné par le corps : 0 à 5 m) | `avancer` | idem |
+| `regarder` | `objet` **ou** `cote` (gauche, droite, devant) | pause + regard, par le sélecteur | « marche: pause » **et** la clé « regarder » : deux protocoles n'en font plus qu'un |
+| `s_arreter` | — | stop d'origine « didier » (proposition) | « marche: stop » |
+| `repartir` | — | go (tour humain) | « marche: go » |
+| `dire` | `emotion` (liste des visages), `texte`, `demande_au_regisseur` (facultatif) | la réplique | texte libre, JSON d'émotion, clé « reflechir » |
+
+Les noms d'objets sont ceux du tableau des objets ; le sélecteur les résout, comme aujourd'hui
+(la bouche nomme, le corps calcule). Tout ce qui n'est pas dans cette liste, Didier ne sait pas
+le faire : la consigne le dit en une phrase (« chercher, lire, prendre, ouvrir : tu ne sais pas »).
+En tour spontané (parole venue du régisseur), les mêmes outils sont présents, mais la demande
+part d'origine « didier » : le sélecteur applique les règles de S1 et répond.
+
+### 4.2 Le résultat de l'outil : une phrase du contrat, trois moments
+
+Les phrases existent déjà (`geste_dabord.REFUS_PHRASES`, 17 raisons, dont les trois de T90-a) ;
+elles déménagent dans `theatre_contrats` (un seul endroit) et deviennent le **résultat de
+l'outil**, que le LLM lit avant d'écrire sa réplique.
+
+| Moment | Ce que la bouche reçoit | Exemple |
+|---|---|---|
+| tout de suite (≤ 0,5 s) | **parti** : commencé, PAS fini | « Ton corps a commencé. Ce n'est pas fait : tu sauras la suite. » |
+| | **fait** : rien à attendre | « Tu lui fais déjà face. » ; « Ta tête est tournée vers la grue. » |
+| | **refusé** + raison | « Quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner. » |
+| | **sans réponse** | « Ton corps n'a pas répondu : tu ne sais pas s'il a bougé. » (jamais « accepté » par défaut) |
+| à la fin du geste | **arrivé** ou **abandonné** + raison + chemin fait | « Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné. » |
+
+C'est le second moment qui manquait le 06/12 (T91). La source est unique et existe :
+`corps/etat.geste` (`etat` : en_cours, arrive, abandonne, refuse ; `raison` ; `parcouru_m`), écrit
+par le sélecteur, qui journalise déjà « il a renoncé ». S4 ajoute seulement : quand `geste.etat`
+quitte « en_cours », la bouche range ce fait dans la conversation (une fois) et prend un tour de
+continuation, par le chemin existant de `move_task`. Le régisseur lit le même fait. T77 (la route
+pas relancée après une arrivée) s'enquête ici : la reprise et la bouche s'appuieront sur le même
+événement de fin de geste.
+
+## 5. Question 3 — « je vois » contre « je sais »
+
+Cause trouvée dans le code : en sim, `en_vue` veut dire « dans le cône de la caméra **d'après
+la carte** » (±30°, 15 m ; `didier_perception/tableau.py`), pas « reconnu dans l'image ». Rien
+ne regarde l'image pour le tableau (lot O2 pas fait). Et le prompt écrit pour ces objets :
+« Ce que tu vois devant toi : flaque à 9 m, droit devant » (`personas.ENTOURAGE_VUE`). La bouche
+a répété ce qu'on lui a dit.
+
+Le tableau porte déjà l'information : chaque objet a ses `sources` (« carte », « vu »). Le
+changement tient dans le texte du prompt, sans toucher au contrat :
+
+| Objet | La bouche lit |
+|---|---|
+| source « vu » (la caméra l'a reconnu il y a moins de 3 s) | « Ce que tu vois devant toi : … » |
+| dans le cône, source « carte » seule | « Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux) : … » |
+| autour, plus loin | inchangé (« hors de ta vue », « plus loin ») |
+
+Même correction pour la ligne donnée au régisseur (`reflection.OBJETS_PREFIXE`, « en vue = dans
+l'image » : faux aujourd'hui). Le vrai « je vois » de Didier reste ce que le régisseur tire de
+l'image (sa phrase de situation), en attendant O2. Conséquence visible en sim : Didier dira
+« je sais qu'il y a une flaque devant », plus « je vois une flaque » (question 2 du §9).
+T96 (flaque visible à la caméra) reste un petit travail de sim à part.
+
+## 6. Question 4 — le regard prioritaire, au plus petit
+
+Constat : le regard est le seul geste **sans réponse** (un message lancé vers `gaze_follower`,
+qui l'ignore en silence quand une séquence a la main), et il a **deux auteurs** (la bouche en
+direct, et le sélecteur). Or la séquence « parle » joue tant que Didier parle, et elle bouge le
+cou au hasard : tout regard demandé pendant qu'il parle est perdu. Les expressions d'ennui font
+pareil.
+
+Trois retouches, chacune à l'endroit qui sait :
+
+1. **Un seul auteur** : la bouche ne publie plus `look` (`chat_node._publish_look` part) ;
+   `regarder` est une demande au sélecteur, qui répond comme pour les roues. C'est aussi une
+   part du ticket D9.
+2. **Le sélecteur arbitre** : avant un regard demandé par David, il coupe sa propre séquence
+   d'ennui (il sait déjà annuler ce qu'il a lancé). Si une séquence de spectacle lancée par
+   David joue, il refuse et la bouche reçoit « une séquence joue ». Il écoute déjà
+   `animation_state`.
+3. **`gaze_follower`** : la séquence « parle » ne bloque plus et n'annule plus un regard (une
+   condition, le nom vient du contrat). Pour que la tête tienne, la piste « cou » de
+   `parle.json` (dodelinement au hasard) doit partir : question 3 du §9.
+
+T95 se range au point 2 : objet hors du débattement du cou → le sélecteur demande un
+`tourner_vers`, aux règles de T90-a (pivot lent, refusé d'emblée si le cercle n'est pas libre).
+Les roues sont touchées : relecture adverse.
+
+## 7. Question 5 — ce que S4 supprime
+
+| Fichier | Ce qui part | Lot |
+|---|---|---|
+| `ai/geste_dabord.py` (403 lignes) | lecture tolérante de la ligne GESTE, `separe_geste_du_flux`, `filtre_lignes_geste`, `sans_lignes_geste`, `est_ligne_geste`, `repli_apres_geste` et `REPLI_PAUSE`, `note_geste`, `appel_2_sans_panne`. Restent, déménagés au contrat : les phrases de réponse du corps et `lire_corps_etat` | S4-a |
+| `ai/conversation.py` | `_tour_de_geste`, `_retiens_geste_tardif`, `_geste_tardif`, `_note_appel_2`, `_range_appel_2`, `_repli_si_muet`, la barrière « phrase GESTE », la garde `_geste_deja_parti`, la lecture des clés de mouvement et de « regarder » dans le JSON de fin (`MOVE_KEYS`, `_notify_look`), `_controlled_reply` | S4-a |
+| `ai/raccord.py` (137 lignes) | `pretention`, `CORRECTION`, `REPLI_REFUS` (le juge par motifs et sa régénération) : **si** le banc de cohérence passe sans lui ; sinon on le garde et on l'assume par écrit | S4-a |
+| `ai/raccord.py` | `geste_impossible` et son appel dans `reflection.parse_reflection` | S4-d |
+| `ai/personas.py` | `MOVE_TEMPLATE`, `GESTE_DABORD_TEMPLATE`, `CORPS_CONSIGNE` (partie GESTE), `CORPS_RELANCE`, `CORPS_REPRISE` | S4-a |
+| `ai/emotion_parser.py`, partie JSON de `ai/stream_parser.py` | le JSON d'émotion en fin de réplique (l'émotion est un champ de `dire`) | S4-a |
+| `ai/llm_stream.py` | le mode `suite_du_tour` et le nettoyage de l'historique | S4-a |
+| `nodes/chat_node.py` | `_publish_look` (second auteur du regard) | S4-b |
+| tests | `test_geste_dabord.py` (355 lignes), `test_raccord.py` (110), les cas GESTE de `test_conversation.py` ; verdict D6 par mots-clés de `validate-conversation.sh` (remplacé par des verdicts sur les faits) | S4-a |
+
+Ne partent pas : l'écoute pendant la parole (`_ReplyGuard`), l'arrêt à la voix, `_local_refusal`,
+`move_task`, les animations « parle » et le visage publiés par la bouche (reste de D9, hors S4).
+Hors de cette étude : `director_node.py` (1 128 lignes, ticket D11) et son renommage, pour que
+« régisseur » ne désigne qu'une chose ; S4 n'y touche que si S4-b doit modifier la fin de geste.
+
+## 8. Question 6 — les lots
+
+Durées : estimations, pas des mesures. Chaque lot finit par un essai de dix minutes pour David.
+
+| Lot | Contenu | Modèle | Durée | Épreuves | Relecture adverse |
+|---|---|---|---|---|---|
+| **S4-0** | banc des trois formes d'appel (§3.4), direct et secours ; résultat écrit ici | Opus | ½ j | aucune fumée (banc hors sim) | non |
+| **S4-a** | la bouche aux outils : traduction des outils pour les deux fournisseurs, boucle « un outil par réponse », suppressions du §7 | Opus | 2 j | `conversation` (20 étapes, verdicts refaits sur les faits), E2 ; banc de cohérence < 2/60 | **Fable** : un stop jamais avalé, un geste jamais émis deux fois, secours en parole seule |
+| **S4-b** | le corps dit vrai : regard par le sélecteur (§6), fin de geste remise à la bouche (§4.2), lubie « refuse de passer » qui arrête, T95, T97, T98, enquête T77 | Opus (roues : jamais Sonnet ni Haiku) | 2 j | E1, E3, E5, E6 ; `a1`, corps sûr (CS14, CS15), `objets` | **Fable**, avant fusion : pivot lancé par « regarde », T97, hystérésis du cercle |
+| **S4-c** | « je vois » contre « je sais » (§5), flaque visible en sim (T96) | Opus | ½ j | E4 ; `objets` | non |
+| **S4-d** | le régisseur : sortie fermée, points 2 et 3, fermeture (ci-dessous) | Opus | 1½ j | une épreuve « pas deux fois la même direction » ; banc de cohérence rejoué (E7) | non (aucun chemin vers les roues ajouté) |
+
+Ordre : 0 → a → b → c → d. Une fumée complète de `main` la nuit qui suit chaque fusion, comme
+d'habitude. Déploiement hors robot sur le Pi vision après S4-a (le package `didier_vision` change).
+
+**S4-d en trois règles.** (1) La sortie du régisseur devient un formulaire fermé comme celle de
+la bouche : `direction` + une `action` prise dans le répertoire du jeu (`jeu/repertoire` : parler,
+regarder, saluer, bouger sur place, s'approcher d'une personne, rien) ; le filtre par motifs
+`geste_impossible` n'a plus d'objet. (2) Les points 2 et 3 deviennent deux lignes de son
+contexte, appuyées sur des **faits** qu'on lui donne : la liste des objets déjà commentés, et
+pour chaque objet « vu » ou « carte ». Recommandation : **2c** (hors de vue, il se tourne ; loin,
+il s'arrête et regarde, sans prétendre voir) et **3c** (objet neuf d'abord, deux relances au
+plus, jamais d'objet déjà commenté sauf si on lui en parle). (3) **Fermeture** : chaque direction
+porte un numéro et se ferme (jouée par une réplique, ou périmée après deux répliques) ; le
+régisseur reçoit la liste des directions fermées et n'a pas le droit de les redonner. C'est ce
+qui manquait pour la « pancarte violette ».
+
+Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'assainissement
+§8 bis). À reprendre après deux séances sim propres, sur la base de S4.
+
+## 9. Questions pour David
+
+1. **Annoncer ou attendre ?** Quand tu demandes un geste, Didier se tait jusqu'à la réponse de
+   son corps (1,5 à 2,5 s, comme aujourd'hui), puis dit ce qui se passe vraiment. Si le banc
+   montre que cette forme sûre ralentit trop les répliques ordinaires, acceptes-tu qu'il annonce
+   d'abord (« j'y vais ») et se reprenne aussitôt (« ah non, je suis coincé ») ?
+2. **« Je sais » au lieu de « je vois ».** En sim, tant que la caméra ne reconnaît pas les
+   objets, Didier dira « je sais qu'il y a une flaque devant » et plus « je vois une flaque ».
+   D'accord ?
+3. **La tête quand il parle.** Aujourd'hui sa tête dodeline au hasard pendant qu'il parle, et
+   c'est ce qui efface les regards que tu demandes. Je propose de retirer ce dodelinement : la
+   tête reste où elle regarde. D'accord, ou tu tiens à ce mouvement ?
+4. **« Regarde » peut-il faire tourner les roues ?** Si la chose est derrière lui, tourner la
+   tête ne suffit pas. Je propose qu'il pivote sur place, lentement, aux règles décidées pour
+   T90 (en sim ; sur le vrai robot les pivots restent fermés jusqu'à ton feu vert). D'accord ?
+5. **Les règles du régisseur.** Je retiens **2c** (chose hors de vue : il se tourne ; chose
+   loin : il s'arrête et regarde sans dire qu'il la voit) et **3c** (un objet neuf l'attire, il
+   relance deux fois au plus, il ne revient pas sur un objet déjà commenté). Tu confirmes ?
+
+## 10. Limites de cette étude
+
+- Le banc du §3.2 est petit (19 appels, un soir, un prompt). La forme recommandée (§3.3)
+  **n'a pas été mesurée** : S4-0 peut la faire tomber.
+- La liste des fonctions du §7 vient d'une lecture du code de `main` au 07/12 (`c186b621`),
+  pas d'un essai de suppression.
+- Le conflit entre la piste « cou » de « parle » et un regard tenu est lu dans les fichiers
+  (`parle.json`, `gaze_follower_node.py`), pas observé en sim.
+- T99 (suivi en accordéon mis en pause) n'est pas de S4 : il attend le premier suivi au sol.
