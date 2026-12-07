@@ -430,8 +430,11 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     assert re.findall(r'f?"(E\d[a-e]) ', objets_) == ["E1a", "E1b", "E1c", "E1d", "E1e", "E2a", "E2b", "E2c",
                                                       "E2d", "E2e", "E4a", "E4b", "E4c"]
     # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
-    # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29.
+    # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29, dans
+    # corps_sur_pivot.py, appelé par le script après CS13 (cliquet de taille).
     cs = (SCRIPTS / "validate-corps-sur.sh").read_text(encoding="utf-8")
+    assert "import corps_sur_pivot" in cs.split('if faire("CS13")')[1]
+    cs += (SCRIPTS / "corps_sur_pivot.py").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?f"(CS\d+[a-d]?) ', cs, re.M | re.S) == [
         "CS1a", "CS1b", "CS1c", "CS2a", "CS2b", "CS2c", "CS2d", "CS3", "CS4a", "CS4b", "CS5", "CS6", "CS7",
         "CS8a", "CS8b", "CS8c", "CS9a", "CS9b", "CS10a", "CS10b", "CS11", "CS12a", "CS12b", "CS12c", "CS13",

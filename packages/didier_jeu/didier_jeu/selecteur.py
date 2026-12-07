@@ -113,16 +113,10 @@ test/test_ordres_propositions.py pour le lot S1) :
   « hors_atteinte », « corps_sur »). Un stop n'est jamais refusé ni retardé : sa réponse part
   APRÈS lui. Celle d'un geste accepté part AVANT sa transmission au régisseur : elle précède
   toujours le verdict du régisseur (la bouche actuelle prend le `name` de la DERNIÈRE réponse
-  acceptée — l'inverse le lui ferait perdre). Corps sûr VERROUILLÉ (ou pas encore armé) : go
-  et gestes de David refusés « corps_sur », ni relayés ni transmis ;
-- ZONE ARRET DU CORPS SÛR (T90-a, 06/12, étude T90 §7) : un geste de David que le corps sûr
-  couperait est refusé TOUT DE SUITE (au lieu de caler 2 s plus tard), code = la cause de
-  corps/etat : « avancer » quand seul le pivot passe (corps_sur_zone) ; tout geste quand
-  aucun pivot ne passe (corps_sur_attente, puis corps_sur_coince après 10 s). Le pivot, lui,
-  part. Les autres gestes (aller voir, tour de) partent : le régisseur commence par tourner ;
-- Supprimés au lot S1 : les mots-clés du metteur en scène (sur_situation, et
-  l'indication de mission_state) — « fragiles, sans identifiant ni retour »
-  (étude improvisation) ; jeu/proposition les remplacera (I3).
+  acceptée — l'inverse le lui ferait perdre). Ce que le corps sûr ne laisserait pas faire (verrou,
+  zone ARRET : T90-a) est refusé d'emblée, ni relayé ni transmis : didier_jeu.retenue ;
+- Supprimés au lot S1 : les mots-clés du metteur en scène (sur_situation, et l'indication de
+  mission_state) — « fragiles, sans identifiant ni retour » (étude improvisation) ; jeu/proposition les remplacera (I3).
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -130,7 +124,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from didier_jeu import arbre, phrases
+from didier_jeu import arbre, phrases, retenue
 from theatre_contrats import corps_etat
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
@@ -253,8 +247,7 @@ class Selecteur:
         # corps_sur/etat LISIBLE (None = jamais reçu) ; `seance_connue` : rehearsal/state lu
         # (sinon l'état du corps est INCONNU, jamais deviné) ; `arret_vocal` : son badge.
         self.corps_sur: Optional[corps_etat.CorpsSur] = None
-        # T90-a : depuis quand le corps sûr le retient en zone ARRET sans pivot possible (None sinon).
-        self.immobile_t: Optional[float] = None
+        self.retenue = retenue.Retenue()                # T90-a : refus d'emblée, « coincé » après 10 s
         self.seance_connue = False
         self.arret_vocal = False
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
@@ -384,15 +377,9 @@ class Selecteur:
                           "non retenue — la bouche ne décide aucun mouvement", source="bouche",
                           demande=demande, code="pas_retenu", origine=origine)
             return
-        if self._corps_verrouille():
-            self._refus_corps_sur(demande, phrases.demande(demande), geste=True, now=now)
-            return
-        code = self._retenu_par_le_corps(demande, now)
+        code = self.retenue.refus(self.corps_sur, demande, now)
         if code is not None:
-            self._repondre(demande, "dropped", code)
-            self._noter_geste(demande, corps_etat.GESTE_REFUSE, code, 0.0, now)
-            self._journal("refus", f"David voulait {phrases.demande(demande)}, mais non : sa sécurité le retient "
-                          f"({code})", source="bouche", demande=demande, code=code)
+            self._refus_corps_sur(demande, phrases.demande(demande), geste=True, now=now, code=code)
             return
         if self._hors_atteinte(demande, now):
             return
@@ -403,28 +390,16 @@ class Selecteur:
         self.sorties.append(("chat_move_reply", reponse_bouche(demande, effet, code, **extra)))
 
     def _corps_verrouille(self) -> bool:
-        """Le corps sûr est VERROUILLÉ ou pas encore armé : rien ne bougera (lot S2a). Jamais
-        reçu : on ne refuse rien (ses règles s'appliquent quand même aux roues)."""
+        """Corps sûr VERROUILLÉ ou pas encore armé : rien ne bougera (S2a). Jamais reçu : rien."""
         return self.corps_sur is not None and self.corps_sur.verrouille
 
-    def _retenu_par_le_corps(self, demande: dict, now: float) -> Optional[str]:
-        """T90-a : la cause de corps/etat si le corps sûr couperait ce geste en zone ARRET, sinon
-        None. Pivot possible : seul « avancer » est refusé ; sinon tout geste de roues."""
-        cs = self.corps_sur
-        if cs is None or cs.etat != "ARME" or cs.zone != "ARRET":
-            return None
-        if cs.pivot_possible and demande.get("cmd") != "avancer":
-            return None
-        return corps_etat.cause_zone(cs, None if self.immobile_t is None else now - self.immobile_t)
-
-    def _refus_corps_sur(self, demande, quoi: str, geste: bool = False, now: float = 0.0) -> None:
-        """Go ou geste de David sous le corps sûr verrouillé : ni relayé ni transmis, dit au chat."""
-        self._repondre(demande, "dropped", "corps_sur")
+    def _refus_corps_sur(self, demande, quoi: str, geste=False, now=0.0, code=retenue.VERROUILLE) -> None:
+        """Go ou geste de David que le corps sûr ne laisserait pas faire : dit au chat (T90-a)."""
+        self._repondre(demande, "dropped", code)
         if geste:
-            self._noter_geste(demande, corps_etat.GESTE_REFUSE, "corps_sur", 0.0, now)
-        self._journal("refus", f"David voulait {quoi}, mais non : son corps est verrouillé par sécurité "
-                      f"({self.corps_sur.etat}{' ' + self.corps_sur.cause if self.corps_sur.cause else ''})",
-                      source="bouche", demande=demande, code="corps_sur")
+            self._noter_geste(demande, corps_etat.GESTE_REFUSE, code, 0.0, now)
+        self._journal("refus", f"David voulait {quoi}, mais non : {retenue.pourquoi(self.corps_sur, code)}",
+                      source="bouche", demande=demande, code=code)
 
     def _ordre_bouche(self, demande: dict, now: float, t_ordre: Optional[float] = None,
                       repondre: bool = False) -> None:
@@ -627,18 +602,13 @@ class Selecteur:
                           "hors séance : aucune initiative de mouvement (ni lubie, ni approche)", en_seance=en)
 
     def sur_corps_sur(self, payload, now: float) -> None:
-        """corps_sur/etat (latché, nœud corps_sur, publié à chaque changement) : retenu pour
-        l'état du corps et le refus « corps_sur » (lot S2a). Illisible : le précédent est gardé."""
+        """corps_sur/etat (latché) : état du corps et refus (S2a, T90-a). Illisible : le précédent reste."""
         lu = corps_etat.lire_corps_sur(payload)
         if lu is None:
             self._journal("corps_sur", f"état du corps sûr illisible ({str(payload)[:80]!r}) : le précédent est gardé")
             return
         self.corps_sur = lu
-        immobile = lu.etat == "ARME" and lu.zone == "ARRET" and not lu.pivot_possible
-        if not immobile:
-            self.immobile_t = None
-        elif self.immobile_t is None:
-            self.immobile_t = now
+        self.retenue.observer(lu, now)
 
     def sur_goto_result(self, payload, now: float) -> None:
         e = self.en_cours
@@ -1006,7 +976,7 @@ class Selecteur:
             repart_dans_s=rep["delai"] - (now - rep["silence_depuis"]) if rep is not None else None,
             geste_en_cours=e is not None and e.candidat.deplacement and e.candidat.action != "repartir",
             geste=geste, ici=corps_etat.ici_depuis(self.tableau(now)),
-            immobile_depuis_s=None if self.immobile_t is None else now - self.immobile_t))
+            immobile_depuis_s=self.retenue.immobile_depuis_s(now)))
 
     def rafraichir_corps(self, now: float) -> None:
         """Republie corps/etat s'il a CHANGÉ (corps_etat.cle) ou s'il date de PERIODE_MAX_S ; un
