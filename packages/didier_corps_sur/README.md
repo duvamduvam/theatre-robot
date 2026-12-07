@@ -3,14 +3,16 @@
 Filtre déterministe placé AVANT `twist_mux` sur les trois entrées autonomes des
 roues (`cmd_vel_anim`, `cmd_vel_follow`, `cmd_vel_web`). Il met zéro dès qu'un
 obstacle est à moins de 0,6 m de la caisse ; entre 0,6 et 1,2 m, il ralentit
-par palier. Il met zéro **et se verrouille** si le lidar se tait, si le
+par palier. Depuis T90-a (06/12), un pivot pur lent (0,3 rad/s) reste permis dans la zone
+d'arrêt tant qu'aucun point vu n'est dans le **cercle de pivot** (0,70 m autour de l'essieu) :
+garé devant un meuble, Didier peut se retourner. Il met zéro **et se verrouille** si le lidar se tait, si le
 superviseur disparaît ou si `e_stop` tombe. Il refuse tout mouvement vers ce
 que le lidar ne voit pas. La télécommande (`cmd_vel_remote`, prio 100) n'y
 passe pas. Spec FERMÉE : `docs/spec-A0-corps-sur.md`.
 
 **État (A0-4, 20/11)** : logique pure (A0-3) + le nœud `corps_sur_node`, EN LIGNE devant
 `twist_mux` (lancé par `didier_drive/launch/drive.launch.py`, `respawn` faux), les contrats de
-topics (`theatre_contrats.topics`) et les 25 épreuves de sim CS1-CS13
+topics (`theatre_contrats.topics`) et les épreuves de sim CS1-CS13 (25 ; 29 avec CS14-CS15 de T90-a)
 (`machines/sim/validate-corps-sur.sh`, phase `corps_sur` de la fumée, rouge bloquant). Le package
 est dans la liste `packages:` du robot (`machines/robot/machine.yml`) : le PROCHAIN déploiement
 du Pi le portera. **A0-6 (23/11)** : le pilote du lidar `sllidar_ros2` est compilé dans l'image
@@ -47,12 +49,12 @@ refusés (`stamp_non_croissant`), ils laissent le capteur se périmer en 0,30 s 
 
 | Module | Rôle | API |
 |---|---|---|
-| `geometrie` | caisse, pose du lidar, distance à la caisse, invariant du pivot | `Caisse(x_avant, x_arriere, demi_largeur, x_essieu, rayon_balayage)` (sans argument = défauts §4.1), `PoseLidar(x, y, lacet_rad)`, `distance_caisse(caisse, x, y)`, `point_dans_base(pose, angle_rad, r)`, `points_dans_base(pose, angle_min, increment, distances)` (saute les non finis), `ecart_pivot(caisse)`, `invariant_pivot(caisse, marge_arret_m) → (ok, ecart)` |
-| `balayage` | validité des points et d'un balayage, masques, témoin | `lire_balayage(params, caisse, pose, stamp_s, stamp_precedent_s, maintenant_s, angle_min, increment, distances) → Lecture(motifs, d_min_m, retour_dans_caisse, rayons, points_valides, temoin_points)`, `.valide` ; `dans_arc`, `dans_masque` |
+| `geometrie` | caisse, pose du lidar, distance à la caisse, invariant du pivot | `Caisse(x_avant, x_arriere, demi_largeur, x_essieu, rayon_balayage)` (sans argument = défauts §4.1), `PoseLidar(x, y, lacet_rad)`, `distance_caisse(caisse, x, y)`, `point_dans_base(pose, angle_rad, r)`, `points_dans_base(pose, angle_min, increment, distances)` (saute les non finis), `ecart_pivot(caisse)`, `invariant_pivot(caisse, marge_arret_m) → (ok, ecart)` ; T90-a : `distance_essieu(caisse, x, y)`, `rayon_cercle_pivot(caisse)` (0,70) |
+| `balayage` | validité des points et d'un balayage, masques, témoin | `lire_balayage(params, caisse, pose, stamp_s, stamp_precedent_s, maintenant_s, angle_min, increment, distances) → Lecture(motifs, d_min_m, retour_dans_caisse, rayons, points_valides, temoin_points, d_essieu_m)`, `.valide` ; `dans_arc`, `dans_masque` |
 | `couverture` | régions vues / aveugles | `calculer_couverture(caisse, pose, masques_deg, marge_arret_m=0.60, pas_m=0.05, part_aveugle_max=0.10) → {"avant"\|"arriere"\|"flanc_g"\|"flanc_d": {"part_aveugle", "vue", "echantillons", "aveugles"}}` (JSON tel quel) ; `vue_de(couv) → {région: bool}` |
-| `zones` | LIBRE / RALENTI / ARRET, hystérésis | `Zones(ParametresZones(...)).observer(d_min, valide=True) → zone` |
-| `garde` | DEMARRAGE / ARME / VERROU, péremptions, réarmement, durée bornée | `Garde(ParametresGarde(...))` : `balayage_valide(t)`, `battement(t)`, `noter_e_stop(v, t)`, `tic(t)`, `rearmer(t) → (accepté, raison)`, `noter_entree(canal, t, nulle)`, `noter_sortie(canal, t, nulle)`, `pause_duree`, `superviseur_etat(t)`, `etat`, `cause` |
-| `filtre` | transformation d'une consigne (§5.3) | `filtrer(v, w, canal, EtatFiltre(etat, zone, pause_duree, vue), ParametresFiltre(...)) → (v', w', motif)` |
+| `zones` | LIBRE / RALENTI / ARRET, hystérésis ; cercle de pivot (T90-a) | `Zones(ParametresZones(...)).observer(d_min, valide=True) → zone` ; `CerclePivot(rayon_m, balayages_de_sortie).observer(d_essieu, valide=True) → libre` |
+| `garde` | DEMARRAGE / ARME / VERROU, péremptions, réarmement, durée bornée | `Garde(ParametresGarde(...))` : `balayage_valide(t)`, `battement(t)`, `noter_e_stop(v, t)`, `tic(t)`, `rearmer(t) → (accepté, raison)`, `noter_entree(canal, t, nulle)`, `noter_sortie(canal, t, nulle, avance=True)` (durée de pivot pur, T90-a), `pause_duree`, `superviseur_etat(t)`, `etat`, `cause` |
+| `filtre` | transformation d'une consigne (§5.3) | `filtrer(v, w, canal, EtatFiltre(etat, zone, pause_duree, vue, cercle_libre), ParametresFiltre(...)) → (v', w', motif)` |
 | `reglages` | YAML + bornes dures | `charger_reglages(chemin, ros_domain_id) → Reglages`, `reglages_depuis(dict, ros_domain_id)` ; refus = `ReglagesError` |
 | `moteur` (A0-4) | le corps sûr ASSEMBLÉ : séquence des appels, zéro anticipé, état, diagnostics | `CorpsSur(reglages)` : `balayage(t, stamp, angle_min, increment, ranges)`, `consigne(canal, t, v, w)`, `e_stop(v, t)`, `battement(t)`, `tic(t)` → `[Sortie(canal, v, w, motif)]` à publier DANS L'ORDRE ; `rearmer(t) → (accepté, raison, [Sortie])` (zéros du tic du réarmement, à publier aussi, T83) ; `etat(t)`, `etat_json(t)`, `diagnostic(t, duree_rappel_s) → Diagnostic(niveau, message, valeurs)` ; `vue`, `couverture` |
 | `contrat` (A0-4) | noms, types, QoS du nœud (§3.2) | `ENTREES`, `SORTIES`, `SCAN`, `E_STOP`, `BATTEMENT`, `REARMER`, `ETAT`, `DIAGNOSTICS`, `TYPES`, `QOS`, `NOM_NOEUD`, `CONFIG_DEFAUT` |
@@ -269,6 +271,14 @@ max 301 ms ; 20 Hz : max 155 ms, encore sous la porte). Sans mutant, la même pa
    (`test_route_reprise.py`), le centre de Didier reste à au moins 1,43 m de la table (1,4 exigé)
    au lieu de 0,63, et la caisse à au moins 0,95 m au lieu de 0,23. Aucune règle du corps sûr
    n'a bougé. Reste pour A0-8 : sortir d'une zone ARRET par recul ou pivot.
+   **CLOS par T90-a (06-07/12)** : revenu en séance le 06/12 par une approche à la voix (T90),
+   tranché par David le 06/12 ([étude T90](../../docs/etudes/etude-t90-impasse-arret.md)) :
+   **pivot pur lent permis en ARRET si le cercle de pivot est libre** (0,70 m autour de
+   l'essieu, 0,3 rad/s, borne dure), **pas de recul**. Durée de pivot 12 s sur le robot (4 s dès
+   qu'il avance). Les pivots autonomes du robot restent fermés (`angulaire_aveugle_autorise`
+   faux) jusqu'au premier roulage, puis à la maison ; les cotes mesurées en A0-7 (étude §8)
+   entrent dans `machines/robot/corps_sur.yaml` avant. Tests : `test/test_pivot_t90.py` ; fumée :
+   CS14, CS15.
 
 ## Relecture critique d'A0-3 (19/11) — points ouverts, documentés, pas tranchés
 

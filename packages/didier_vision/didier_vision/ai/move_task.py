@@ -146,6 +146,10 @@ REFUSAL_REASONS = {
     "trop_pres": "tu es presque dessus, tu ne peux pas te tourner vers lui",
     "arrete": "tu es arrêté jusqu'à ce qu'on te dise de repartir",
     "sans_superviseur": "personne ne te surveille, tu ne te déplaces pas seul",
+    # Sélecteur, T90-a (06/12) : refus d'emblée en zone ARRET du corps sûr (étude T90 §7).
+    "corps_sur_zone": "quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner",
+    "corps_sur_attente": "quelque chose est trop près de toi : tu attends que ça s'écarte",
+    "corps_sur_coince": "tu es coincé, tu ne peux ni avancer ni tourner : demande à David de te dégager",
     "pas_retenu": "ton corps ne t'a pas suivi",
     # Régisseur, lot S1 (25/11) : geste d'origine « didier » refusé (didier_rehearsal.director.
     # VoiceMove.geste_refuse). (Retirés au même lot : fatigue, trop_tot, ignore — un ordre de

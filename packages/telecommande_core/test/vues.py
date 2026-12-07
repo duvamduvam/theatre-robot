@@ -30,7 +30,7 @@ FILS = [
     {"nom": "maker_fair", "repliques": [{"label": "intro", "audio": "m/0.mp3"}] * 66},
     {"nom": "pub1", "repliques": [{"label": "voulez vous finir", "audio": "p/0.mp3"}] * 6},
 ]
-CORPS = {"v": 1, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None, "repart_dans_s": None,
+CORPS = {"v": 2, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None, "repart_dans_s": None,
          "geste": None, "ici": {"sur": None, "proches": []}, "phrase": "ok"}
 T = 1500
 

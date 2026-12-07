@@ -17,7 +17,16 @@ Interprétations écrites (la spec ne les dit pas) :
   `e_stop`, `capteur_absent` (capteur pas sain maintenant), `superviseur_absent`,
   puis `sante_en_cours` (capteur sain depuis moins de `sante_s`) ;
 - PAUSE_DUREE est un drapeau à part (`pause_duree`), pas un état : l'état reste
-  ARME, la zone publiée devient PAUSE_DUREE et `filtre` met zéro.
+  ARME, la zone publiée devient PAUSE_DUREE et `filtre` met zéro ;
+- durée d'un PIVOT PUR (T90-a, étude T90 §6) : tant que toutes les sorties d'un mouvement
+  sont des rotations pures (v = 0), la borne est `duree_max_pivot_s` (12 s sur le robot : un
+  demi-tour à 0,3 rad/s et son arrêt) ; dès qu'une vitesse d'avance est sortie, la borne
+  `duree_max_mouvement_s` (4 s) vaut pour TOUT ce mouvement, depuis son début (un pivot de
+  6 s suivi d'une avance est coupé aussitôt : sens qui arrête). `duree_max_mouvement_s` = 0
+  désactive les deux (sim) ;
+- un mouvement ne finit qu'après `pause_s` sans aucune sortie non nulle (revue Fable C1, 07/12) :
+  un zéro anticipé suivi d'une reprise aussitôt ne relance pas le compte (sinon une zone qui
+  oscille entre RALENTI et ARRET laissait tourner sans fin).
 """
 import math
 from dataclasses import dataclass
@@ -49,6 +58,7 @@ class ParametresGarde:
     superviseur_perime_s: float
     duree_max_mouvement_s: float
     pause_s: float
+    duree_max_pivot_s: float
 
 
 class _Canal:
@@ -57,6 +67,7 @@ class _Canal:
     def __init__(self) -> None:
         self.sortie_t: float | None = None
         self.sortie_non_nulle = False
+        self.sortie_avance = False
         self.entree_non_nulle_t: float | None = None
         self.entree_nulle_depuis: float | None = None
 
@@ -74,6 +85,10 @@ class Garde:
         self._e_stop = False
         self._canaux: dict[str, _Canal] = {}
         self._mouvement_depuis: float | None = None
+        # Une vitesse d'avance est sortie pendant le mouvement en cours (borne de 4 s, T90-a).
+        self._mouvement_avance = False
+        # Depuis quand plus rien ne sort (un mouvement en cours ne se clôt qu'après pause_s).
+        self._arret_depuis: float | None = None
         self.pause_duree = False
 
     # --- capteur, superviseur, arrêt d'urgence -----------------------------------------
@@ -178,16 +193,21 @@ class Garde:
             c.entree_nulle_depuis = None
         self._evaluer_duree(t)
 
-    def noter_sortie(self, canal: str, t: float, nulle: bool) -> None:
-        """Le filtre a publié sur la sortie de `canal`."""
+    def noter_sortie(self, canal: str, t: float, nulle: bool, avance: bool = True) -> None:
+        """Le filtre a publié sur la sortie de `canal` (`avance` : sa vitesse linéaire est non
+        nulle ; faux seulement pour un pivot pur — par défaut vrai, la borne la plus courte)."""
         c = self._canal(canal)
         c.sortie_t = t
         c.sortie_non_nulle = not nulle
+        c.sortie_avance = not nulle and avance
         self._evaluer_duree(t)
 
     def _en_mouvement(self, t: float) -> bool:
-        return any(c.sortie_non_nulle and c.sortie_t is not None and t - c.sortie_t <= DELAI_MUX_S
-                   for c in self._canaux.values())
+        return any(self._bouge(c, t) for c in self._canaux.values())
+
+    @staticmethod
+    def _bouge(c: _Canal, t: float) -> bool:
+        return c.sortie_non_nulle and c.sortie_t is not None and t - c.sortie_t <= DELAI_MUX_S
 
     def _calme_depuis(self, t: float) -> float | None:
         """Instant depuis lequel TOUTES les entrées sont nulles ou muettes, None
@@ -215,11 +235,23 @@ class Garde:
             if calme is not None and t - calme >= self.p.pause_s:
                 self.pause_duree = False
                 self._mouvement_depuis = None
+                self._mouvement_avance = False
             return
         if not self._en_mouvement(t):
-            self._mouvement_depuis = None
+            # Revue Fable C1 (07/12) : un arrêt de moins de pause_s (le zéro anticipé d'une entrée
+            # en ARRET, suivi de la consigne d'après) ne relance PAS le compte ; il ne repart de
+            # zéro qu'après pause_s immobile, comme la levée de la pause de durée.
+            if self._arret_depuis is None:
+                self._arret_depuis = t
+            if t - self._arret_depuis >= self.p.pause_s:
+                self._mouvement_depuis = None
+                self._mouvement_avance = False
             return
+        self._arret_depuis = None
         if self._mouvement_depuis is None:
             self._mouvement_depuis = t
-        if t - self._mouvement_depuis > self.p.duree_max_mouvement_s:
+        if any(c.sortie_avance and self._bouge(c, t) for c in self._canaux.values()):
+            self._mouvement_avance = True
+        borne = self.p.duree_max_mouvement_s if self._mouvement_avance else self.p.duree_max_pivot_s
+        if t - self._mouvement_depuis > borne:
             self.pause_duree = True

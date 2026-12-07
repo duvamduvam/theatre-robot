@@ -14,7 +14,11 @@ compare son `stamp` (heure du pilote, ou temps simulé) à cette heure-là, jama
 LE ZÉRO ANTICIPÉ (§3.3) : à l'instant où le corps passe en BLOCAGE (état global autre que ARME,
 zone ARRET ou pause de durée), un Twist NUL part sur chaque canal ACTIF, sans attendre la
 prochaine consigne de la source (jusqu'à 200 ms à 5 Hz). C'est la seule publication qui ne
-répond pas à une entrée ; elle ne peut être que nulle.
+répond pas à une entrée ; elle ne peut être que nulle. Depuis T90-a (06/12) le blocage a deux
+NIVEAUX : zone ARRET avec le cercle de pivot libre (seul un pivot pur passe), puis blocage
+TOTAL (pas ARME, pause de durée, ou ARRET avec le cercle occupé). Le zéro part à chaque
+AGGRAVATION : en entrant en ARRET (même un pivot en cours reçoit son zéro, la consigne
+suivante le relance), et quand le cercle se remplit PENDANT un pivot en zone ARRET.
 
 Choix écrits ici (la spec ne les dit pas, tous dans le sens qui arrête) :
 - un canal est ACTIF s'il a reçu une demande depuis moins de `FENETRE_ACTIF_S` = 1,0 s, le
@@ -34,16 +38,20 @@ from dataclasses import dataclass
 
 from didier_corps_sur.balayage import Lecture, lire_balayage
 from didier_corps_sur.couverture import RegionCouverte, calculer_couverture, vue_de
-from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer
+from didier_corps_sur.filtre import CANAUX, EtatFiltre, filtrer, pivot_lent_apres
 from didier_corps_sur.garde import ARME, DELAI_MUX_S, PAUSE_DUREE, VERROU, DEMARRAGE, Garde
+from didier_corps_sur.geometrie import rayon_cercle_pivot
 from didier_corps_sur.reglages import Reglages
-from didier_corps_sur.zones import ARRET, Zones
+from didier_corps_sur.zones import ARRET, CerclePivot, Zones
 
 # Pas de la grille de couverture (§5.2 : « au pas de 5 cm »).
 PAS_COUVERTURE_M = 0.05
 # Arrondi de `d_min_m` dans l'état publié (§5.7 : 5 cm, pour ne pas republier à chaque balayage).
 ARRONDI_D_MIN_M = 0.05
 FENETRE_ACTIF_S = 2 * DELAI_MUX_S
+
+# Niveaux de blocage (T90-a), dans l'ordre d'aggravation : le zéro anticipé part quand il monte.
+LIBRE_ROUES, PIVOT_SEUL, BLOQUE = 0, 1, 2
 
 # Niveaux de diagnostic_msgs/DiagnosticStatus (OK, WARN, ERROR), sans importer ROS.
 OK, WARN, ERROR = 0, 1, 2
@@ -84,18 +92,33 @@ class CorpsSur:
         self.vue = vue_de(self.couverture)
         self.garde = Garde(r.garde)
         self.zones = Zones(r.zones)
+        self.cercle = CerclePivot(rayon_cercle_pivot(r.caisse), r.zones.balayages_de_sortie)
         self._stamp_precedent: float | None = None
         self._lecture: Lecture | None = None
         self._balayage_recu_t: float | None = None
         self._entree_t: dict[str, float] = {}
         self._refus: dict[str, str] = {}
+        # Canaux qui poursuivent un pivot pur commencé en zone ARRET (plafond lent, revue Fable C4).
+        self._pivot_lent: set[str] = set()
         # Au démarrage, le corps est bloqué (DEMARRAGE) : aucun zéro anticipé à émettre.
-        self._bloque = True
+        self._niveau = BLOQUE
 
     # --- état -------------------------------------------------------------------------------
 
-    def bloque(self) -> bool:
-        return self.garde.etat != ARME or self.zones.zone == ARRET or self.garde.pause_duree
+    def niveau_blocage(self) -> int:
+        """LIBRE_ROUES (rien ne bloque), PIVOT_SEUL (zone ARRET, cercle de pivot libre) ou BLOQUE."""
+        if self.garde.etat != ARME or self.garde.pause_duree:
+            return BLOQUE
+        if self.zones.zone == ARRET:
+            return PIVOT_SEUL if self.cercle.libre else BLOQUE
+        return LIBRE_ROUES
+
+    def pivot_possible(self) -> bool:
+        """Un pivot pur demandé maintenant passerait-il le filtre (cercle libre, pivots permis sur
+        cette machine, état ARME, pas de pause) ? Publié dans l'état (T90-a) : la bouche ne dit
+        « tu peux te tourner » que si c'est vrai. Même filtre, canal quelconque (seuls les
+        plafonds diffèrent d'un canal à l'autre)."""
+        return filtrer(0.0, 1.0, CANAUX[0], self._etat_filtre(), self.reglages.filtre)[2] is None
 
     def _motif_blocage(self) -> str:
         if self.garde.etat != ARME:
@@ -104,21 +127,23 @@ class CorpsSur:
             return ARRET
         return PAUSE_DUREE
 
-    def _etat_filtre(self) -> EtatFiltre:
-        return EtatFiltre(self.garde.etat, self.zones.zone, self.garde.pause_duree, self.vue)
+    def _etat_filtre(self, canal: str | None = None) -> EtatFiltre:
+        return EtatFiltre(self.garde.etat, self.zones.zone, self.garde.pause_duree, self.vue,
+                          self.cercle.libre, canal in self._pivot_lent)
 
     def _zeros_si_bascule(self, t: float, sauf: str | None = None) -> list[Sortie]:
-        """Zéro anticipé : seulement au PASSAGE en blocage, sur les canaux actifs."""
-        bloque = self.bloque()
+        """Zéro anticipé : seulement à l'AGGRAVATION du blocage, sur les canaux actifs."""
+        niveau = self.niveau_blocage()
         zeros = []
-        if bloque and not self._bloque:
+        if niveau > self._niveau:
             motif = self._motif_blocage()
             for canal in CANAUX:
                 t_entree = self._entree_t.get(canal)
                 if canal != sauf and t_entree is not None and t - t_entree < FENETRE_ACTIF_S:
                     self.garde.noter_sortie(canal, t, True)
+                    self._pivot_lent.discard(canal)
                     zeros.append(Sortie(canal, 0.0, 0.0, motif))
-        self._bloque = bloque
+        self._niveau = niveau
         return zeros
 
     # --- entrées ----------------------------------------------------------------------------
@@ -135,6 +160,7 @@ class CorpsSur:
         self._lecture = lecture
         self._balayage_recu_t = t
         self.zones.observer(lecture.d_min_m, lecture.valide)
+        self.cercle.observer(lecture.d_essieu_m, lecture.valide)
         if lecture.valide:
             self.garde.balayage_valide(t)
         else:
@@ -147,12 +173,21 @@ class CorpsSur:
         blocage naissait après elle."""
         if canal not in CANAUX:
             raise ValueError(f"corps_sur : canal inconnu {canal!r}")
+        precedente = self._entree_t.get(canal)
+        if precedente is None or t - precedente >= FENETRE_ACTIF_S:
+            # Canal redevenu inactif (source tue sans zéro) : son pivot lent est fini (revue Fable N1).
+            self._pivot_lent.discard(canal)
         self._entree_t[canal] = t
         self.garde.noter_entree(canal, t, v == 0.0 and w == 0.0)
         self.garde.tic(t)
         sorties = self._zeros_si_bascule(t, sauf=canal)
-        v_sortie, w_sortie, motif = filtrer(v, w, canal, self._etat_filtre(), self.reglages.filtre)
-        self.garde.noter_sortie(canal, t, v_sortie == 0.0 and w_sortie == 0.0)
+        etat = self._etat_filtre(canal)
+        v_sortie, w_sortie, motif = filtrer(v, w, canal, etat, self.reglages.filtre)
+        if pivot_lent_apres(v_sortie, w_sortie, etat.zone, etat.pivot_lent):
+            self._pivot_lent.add(canal)
+        else:
+            self._pivot_lent.discard(canal)
+        self.garde.noter_sortie(canal, t, v_sortie == 0.0 and w_sortie == 0.0, avance=v_sortie != 0.0)
         if motif is not None:
             self._refus[canal] = motif
         sorties.append(Sortie(canal, v_sortie, w_sortie, motif))
@@ -199,6 +234,7 @@ class CorpsSur:
             "superviseur": self.garde.superviseur_etat(t),
             "temoin": self._temoin(),
             "terrain": self.reglages.terrain,
+            "pivot_possible": self.pivot_possible(),
         }
 
     def etat_json(self, t: float) -> str:

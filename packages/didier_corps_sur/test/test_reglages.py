@@ -22,13 +22,13 @@ ATTENDU = {
     "balayage": {"portee_min_m": 0.05, "portee_max_m": 12.0, "rayons_min": 300, "age_max_reception_s": 0.25,
                  "avance_max_s": 0.2},
     "zones": {"marge_arret_m": 0.60, "marge_ralenti_m": 1.20, "facteur_ralenti": 0.5, "hysteresis_m": 0.05,
-              "balayages_de_sortie": 3},
+              "balayages_de_sortie": 3, "w_max_pivot_arret": 0.3},
     "couverture": {"part_aveugle_max": 0.10, "angulaire_aveugle_autorise": False, "w_max_aveugle": 0.3},
     "canaux": {"anim": {"v_max": 0.25, "w_max": 0.5}, "follow": {"v_max": 0.25, "w_max": 0.5},
                "web": {"v_max": 0.25, "w_max": 0.5}},
     "capteur": {"perime_s": 0.30, "sante_s": 1.0},
     "superviseur": {"exige": True, "perime_s": 1.0},
-    "duree": {"duree_max_mouvement_s": 4.0, "pause_s": 1.0},
+    "duree": {"duree_max_mouvement_s": 4.0, "pause_s": 1.0, "duree_max_pivot_s": 12.0},
 }
 
 
@@ -220,6 +220,13 @@ BORNES_DEUX_COTES = [
     ("capteur.sante_s", 0.0, -1e-9, "capteur.sante_s : ≥ 0", []),
     ("duree.duree_max_mouvement_s", 0.0, -1e-9, "duree : duree_max_mouvement_s et pause_s ≥ 0", []),
     ("duree.pause_s", 0.0, -1e-9, "duree : duree_max_mouvement_s et pause_s ≥ 0", []),
+    # T90-a (06/12) : pivot pur en zone ARRET à 0,3 rad/s au plus ; pivot d'au plus 15 s.
+    ("zones.w_max_pivot_arret", 1e-9, 0.0, "zones.w_max_pivot_arret : au plus 0.3 rad/s et > 0", []),
+    ("zones.w_max_pivot_arret", 0.3 + 1e-9, math.nextafter(0.3 + 1e-9, math.inf),
+     "zones.w_max_pivot_arret : au plus 0.3 rad/s et > 0", []),
+    ("duree.duree_max_pivot_s", 1e-9, 0.0, "duree.duree_max_pivot_s : au plus 15.0 s et > 0", []),
+    ("duree.duree_max_pivot_s", 15.0 + 1e-9, math.nextafter(15.0 + 1e-9, math.inf),
+     "duree.duree_max_pivot_s : au plus 15.0 s et > 0", []),
 ]
 
 

@@ -837,6 +837,8 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
                      "coeurs_reserves.py",
                      # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
                      "corps_sur_bringup.py",
+                     # 07/12 (T90-a) : CS14 et CS15 de validate-corps-sur.sh (cliquet de taille).
+                     "corps_sur_pivot.py",
                      "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
                      # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
                      # des secrets).

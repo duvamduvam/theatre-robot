@@ -129,8 +129,12 @@ CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # ARRET : le corps sûr y filtre chaque consigne, un pivot pour se dégager doit rester possible.
 # « hors_seance » reste un code du RÉGISSEUR (geste « didier ») : le sélecteur ne refuse jamais
 # un ordre de David hors séance (spec-S1 R1, R5 : il part).
+# T90-a (06/12, étude T90 §7) : en zone ARRET, un geste que le corps sûr couperait est refusé
+# D'EMBLÉE, code = la cause de corps/etat : « corps_sur_zone » (avancer, le pivot reste permis),
+# « corps_sur_attente » / « corps_sur_coince » (aucun pivot possible). Le pivot, lui, part.
 CHAT_MOVE_REPLY_JEU_REASONS = ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
-                               "hors_atteinte", "corps_sur")
+                               "hors_atteinte", "corps_sur", "corps_sur_zone", "corps_sur_attente",
+                               "corps_sur_coince")
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
 

@@ -12,7 +12,7 @@ phrase (`composer`, textes GRAVÉS en test) et l'encodage du topic `corps/etat`
 (topics.CORPS_ETAT). L'écrivain ne fait que rassembler les faits (`Faits`) ; il ne compose rien.
 
 Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), msg = JSON
-    {"v": 1, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
+    {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
      "geste": null | {"demande", "etat", "raison", "parcouru_m"},
      "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}, "phrase"}
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
@@ -42,7 +42,7 @@ from typing import Optional, Tuple
 
 from theatre_contrats import objets
 
-VERSION = 1
+VERSION = 2   # T90-a (07/12) : causes corps_sur_attente|coince|pause, phrase de corps_sur_zone
 
 # ---------------------------------------------------------------- valeurs du contrat
 EN_ROUTE, ARRETE, GESTE, EMPECHE = "en_route", "arrete", "geste", "empeche"
@@ -57,10 +57,18 @@ DIDIER_STOP = "didier_stop"
 GESTE_FINI = "geste_fini"
 CORPS_SUR_VERROU = "corps_sur_verrou"
 CORPS_SUR_ZONE = "corps_sur_zone"
+# T90-a (06/12, étude T90 §7) : la zone ARRET n'est plus une seule situation. CORPS_SUR_ZONE = retenu
+# devant, il peut se tourner ; ATTENTE = rien ne bouge (cercle de pivot occupé, ou pivots fermés sur
+# cette machine) depuis moins de COINCE_APRES_S ; COINCE = depuis plus, seul David le sort ;
+# PAUSE = la durée bornée d'un mouvement (une seconde de calme le relance).
+CORPS_SUR_ATTENTE = "corps_sur_attente"
+CORPS_SUR_COINCE = "corps_sur_coince"
+CORPS_SUR_PAUSE = "corps_sur_pause"
 SEANCE_NON_LANCEE = "seance_non_lancee"
 AUCUNE = "aucune"
 CAUSES = (DAVID_STOP_VOIX, DAVID_STOP_CONSOLE, DAVID_ROUTE_OFF, DIDIER_LUBIE, DIDIER_PAUSE, DIDIER_STOP,
-          GESTE_FINI, CORPS_SUR_VERROU, CORPS_SUR_ZONE, SEANCE_NON_LANCEE, AUCUNE)
+          GESTE_FINI, CORPS_SUR_VERROU, CORPS_SUR_ZONE, CORPS_SUR_ATTENTE, CORPS_SUR_COINCE, CORPS_SUR_PAUSE,
+          SEANCE_NON_LANCEE, AUCUNE)
 # Causes d'une REPRISE armée du sélecteur (Didier s'est arrêté de lui-même et repartira seul).
 REPRISES = (DIDIER_LUBIE, DIDIER_PAUSE, DIDIER_STOP, GESTE_FINI)
 
@@ -81,7 +89,7 @@ VERROU_CAUSE = {VERROU_CONSOLE: (DAVID_STOP_CONSOLE, QUI_DAVID_CONSOLE),
 CAUSES_VERROU = {DAVID_STOP_CONSOLE: "console", DAVID_STOP_VOIX: "voix", DAVID_ROUTE_OFF: "route off"}
 # T59 : les causes qui disent Didier RETENU PAR LE CORPS SÛR (verrou ou zone), et le mot qui les dit,
 # pour les deux mêmes lecteurs : ni GO (« en route » serait faux) ni STOP (un GO ne le lèverait pas).
-CAUSES_CORPS_SUR = (CORPS_SUR_VERROU, CORPS_SUR_ZONE)
+CAUSES_CORPS_SUR = (CORPS_SUR_VERROU, CORPS_SUR_ZONE, CORPS_SUR_ATTENTE, CORPS_SUR_COINCE, CORPS_SUR_PAUSE)
 MOT_CORPS_SUR = "corps sûr"
 
 # Corps sûr (`corps_sur/etat`, didier_corps_sur.moteur.etat) : littéraux GRAVÉS avec
@@ -92,6 +100,8 @@ CORPS_SUR_ETATS = ("DEMARRAGE", "ARME", "VERROU")
 CORPS_SUR_ETATS_VERROU = ("DEMARRAGE", "VERROU")
 CORPS_SUR_ZONES = ("LIBRE", "RALENTI", "ARRET", "PAUSE_DUREE")
 CORPS_SUR_ZONES_ARRET = ("ARRET", "PAUSE_DUREE")
+# « Je suis coincé » : retenu en zone ARRET sans pivot possible depuis 10 s (décidé le 06/12).
+COINCE_APRES_S = 10.0
 
 # Chiffres du contrat (spec §2).
 PHRASE_MAX_CHARS = 300
@@ -130,10 +140,13 @@ class Geste:
 
 @dataclass(frozen=True)
 class CorpsSur:
-    """Ce que le sélecteur retient de `corps_sur/etat`."""
+    """Ce que le sélecteur retient de `corps_sur/etat`. `pivot_possible` (T90-a) : un pivot pur
+    passerait maintenant (cercle de pivot libre, pivots permis sur cette machine) ; absent ou
+    illisible = faux (on ne promet jamais un geste)."""
     etat: str
     zone: Optional[str] = None
     cause: str = ""
+    pivot_possible: bool = False
 
     @property
     def verrouille(self) -> bool:
@@ -151,7 +164,8 @@ class Faits:
     `route_state` None = jamais reçu ; `corps_sur` None = jamais reçu ou illisible ;
     `seance_connue` False = rehearsal/state jamais reçu ou illisible ; `verrou` = genre du verrou
     de David (VERROU_*) ou None ; `reprise` = cause de la reprise armée (REPRISES) ou None ;
-    `geste_en_cours` = un déplacement engagé roule ou attend sa réponse."""
+    `geste_en_cours` = un déplacement engagé roule ou attend sa réponse ; `immobile_depuis_s` (T90-a) =
+    depuis combien de secondes le corps sûr le retient en zone ARRET SANS pivot possible (None sinon)."""
     route_state: Optional[str] = None
     corps_sur: Optional[CorpsSur] = None
     seance_connue: bool = False
@@ -164,6 +178,7 @@ class Faits:
     geste_en_cours: bool = False
     geste: Optional[Geste] = None
     ici: Ici = Ici()
+    immobile_depuis_s: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -203,7 +218,9 @@ def etablir(f: Faits) -> EtatCorps:
     if f.corps_sur.verrouille:
         marche, cause, qui = EMPECHE, CORPS_SUR_VERROU, QUI_PERSONNE
     elif f.corps_sur.retient:
-        marche, cause, qui = EMPECHE, CORPS_SUR_ZONE, QUI_PERSONNE
+        marche, cause, qui = EMPECHE, cause_zone(f.corps_sur, f.immobile_depuis_s), QUI_PERSONNE
+        if cause == CORPS_SUR_COINCE:
+            qui = QUI_DAVID
     elif f.verrou is not None:
         if f.verrou not in VERROU_CAUSE:
             raise ValueError(f"genre de verrou hors contrat : {f.verrou!r}")
@@ -223,6 +240,19 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
     phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible)
     return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase)
+
+
+def cause_zone(corps_sur: CorpsSur, immobile_depuis_s: Optional[float]) -> str:
+    """Retenu par le corps sûr armé (`retient` vrai ; T90-a, étude T90 §7) : pause de durée ;
+    retenu devant mais libre de se tourner ; tout près depuis moins de 10 s ; coincé depuis 10 s
+    ou plus. Lue aussi par le sélecteur pour refuser d'emblée un geste que le corps couperait."""
+    if corps_sur.zone == "PAUSE_DUREE":
+        return CORPS_SUR_PAUSE
+    if corps_sur.pivot_possible:
+        return CORPS_SUR_ZONE
+    if immobile_depuis_s is not None and immobile_depuis_s >= COINCE_APRES_S:
+        return CORPS_SUR_COINCE
+    return CORPS_SUR_ATTENTE
 
 
 def ici_depuis(tableau) -> Ici:
@@ -260,7 +290,16 @@ PHRASES_CAUSE = {
     GESTE_FINI: ("Tu es arrêté : ton geste est fini.", REPART),
     CORPS_SUR_VERROU: ("Tu ne peux pas bouger : ton corps est verrouillé par sécurité.",
                        "Il faut le réarmer avant tout."),
-    CORPS_SUR_ZONE: ("Tu ne peux pas avancer : ta sécurité te retient.", "Tu repars dès qu'elle te laisse."),
+    # T90-a (06/12, étude T90 §7) : « Tu repars dès qu'elle te laisse » était FAUX devant un meuble
+    # (rien ne s'écarte, il attendait pour rien). Les textes d'ATTENTE et de COINCE sont ceux validés
+    # par David ; la pause de durée garde l'ancien sens, vrai pour elle.
+    CORPS_SUR_ZONE: ("Tu ne peux pas avancer, quelque chose est trop près devant.", "Tu peux te tourner."),
+    CORPS_SUR_ATTENTE: ("Quelque chose est trop près de toi.", "Tu attends que ça s'écarte."),
+    CORPS_SUR_COINCE: ("Tu es coincé : quelque chose tout près de toi ne bouge pas.",
+                       "Tu ne peux ni avancer, ni tourner, ni reculer.",
+                       "Demande à David de te dégager. Ne promets aucun mouvement."),
+    CORPS_SUR_PAUSE: ("Tu ne peux pas bouger : ta sécurité t'arrête un instant, tu as bougé trop longtemps "
+                      "d'un coup.", "Tu repars dès qu'elle te laisse."),
     # Séance du 29/11 : « tu ne peux pas bouger » était FAUX — hors séance, le sélecteur accepte
     # les ordres de David (aller voir, tour, go) ; il ne prend seulement aucune initiative (R2).
     SEANCE_NON_LANCEE: ("Tu es arrêté : la séance n'est pas lancée.",
@@ -274,6 +313,9 @@ PHRASE_ARRETE = ("Tu es arrêté.", "Seul un go de David te relance.")
 # sélecteur : « annule », « sans_suite », « timeout ») ; inconnue -> RAISON_INCONNUE.
 RAISONS_GESTE = {
     "corps_sur": "ton corps est verrouillé par sécurité",
+    CORPS_SUR_ZONE: "quelque chose était trop près devant toi",
+    CORPS_SUR_ATTENTE: "quelque chose était trop près de toi",
+    CORPS_SUR_COINCE: "tu étais coincé",
     "arrete": "tu étais arrêté par David",
     "arret_de_david": "tu étais arrêté par David",
     "sans_superviseur": "personne ne te surveillait",
@@ -464,4 +506,4 @@ def lire_corps_sur(payload) -> Optional[CorpsSur]:
         return None
     zone = payload.get("zone") if payload.get("zone") in CORPS_SUR_ZONES else None
     cause = payload.get("cause") if isinstance(payload.get("cause"), str) else ""
-    return CorpsSur(payload["etat"], zone, cause)
+    return CorpsSur(payload["etat"], zone, cause, payload.get("pivot_possible") is True)

@@ -11,7 +11,8 @@ from didier_corps_sur.garde import (ARME, DEMARRAGE, VERROU, Garde, ParametresGa
 
 def garde(exige=False, duree=0.0):
     return Garde(ParametresGarde(capteur_perime_s=0.30, sante_s=1.0, superviseur_exige=exige,
-                                 superviseur_perime_s=1.0, duree_max_mouvement_s=duree, pause_s=1.0))
+                                 superviseur_perime_s=1.0, duree_max_mouvement_s=duree, pause_s=1.0,
+                                 duree_max_pivot_s=12.0))
 
 
 def nourrir(g, de, a, battement=False):
@@ -167,11 +168,26 @@ def test_duree_bornee_source_muette():
 
 
 def test_duree_bornee_interrompue_ne_compte_pas():
+    # Revue Fable C1 (07/12) : l'interruption doit durer pause_s (1,0 s) pour remettre le compte à
+    # zéro — avant, une seule sortie nulle (30 ms) suffisait. Sorties nulles de 3,02 à 4,05 (1,03 s).
     g = garde(duree=4.0)
     _bouger(g, 0.0, 3.0)
     g.noter_sortie("follow", 3.02, nulle=True)
-    _bouger(g, 3.05, 6.5)
+    _bouger(g, 3.05, 4.05, entree_nulle=True)
+    _bouger(g, 4.1, 6.5)
     assert not g.pause_duree
+
+
+def test_duree_bornee_un_zero_bref_ne_remet_pas_le_compte_a_zero():
+    """Revue Fable C1 : un zéro anticipé (une sortie nulle) puis la reprise aussitôt — le
+    mouvement continue de compter depuis 0,0 : pause au-delà de 4,0 s, à 4,05."""
+    g = garde(duree=4.0)
+    _bouger(g, 0.0, 3.0)
+    g.noter_sortie("follow", 3.02, nulle=True)
+    _bouger(g, 3.05, 4.0)
+    assert not g.pause_duree
+    _bouger(g, 4.05, 4.05)
+    assert g.pause_duree
 
 
 def test_duree_desactivee():
@@ -198,7 +214,8 @@ def test_duree_bornee_deux_canaux_relayes(canal):
 
 def garde_exacte(exige=False, duree=0.0, pause=0.5):
     return Garde(ParametresGarde(capteur_perime_s=0.25, sante_s=1.0, superviseur_exige=exige,
-                                 superviseur_perime_s=0.5, duree_max_mouvement_s=duree, pause_s=pause))
+                                 superviseur_perime_s=0.5, duree_max_mouvement_s=duree, pause_s=pause,
+                                 duree_max_pivot_s=12.0))
 
 
 def nourrir_exact(g, de, a):
@@ -221,7 +238,7 @@ def test_etat_initial_grave():
 
 
 def test_parametres_figes():
-    p = ParametresGarde(0.25, 1.0, False, 0.5, 0.0, 0.5)
+    p = ParametresGarde(0.25, 1.0, False, 0.5, 0.0, 0.5, 12.0)
     with pytest.raises(dataclasses.FrozenInstanceError):
         p.capteur_perime_s = 10.0
 

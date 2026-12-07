@@ -1,6 +1,6 @@
 """Lot S2a (27/11) — contrat `corps/etat` (theatre_contrats/corps_etat.py, spec-S2 §2, §7 tests 1 et 2).
 
-Phrases GRAVÉES à la main, une par cause (11) : un test qui recomposerait l'attendu avec `composer`
+Phrases GRAVÉES à la main, une par cause (14 depuis T90-a) : un test qui recomposerait l'attendu avec `composer`
 ne testerait rien (mémoire « graver la valeur attendue », 14/09).
 """
 import itertools
@@ -47,8 +47,17 @@ AV_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": 
      "Tu es arrêté : ton geste est fini. Tu repars dans 10 s si personne ne parle."),
     (faits(corps_sur=ce.CorpsSur("VERROU", "LIBRE", "capteur_perdu")), "empeche", "corps_sur_verrou", "personne",
      "Tu ne peux pas bouger : ton corps est verrouillé par sécurité. Il faut le réarmer avant tout."),
-    (faits(corps_sur=ce.CorpsSur("ARME", "ARRET")), "empeche", "corps_sur_zone", "personne",
-     "Tu ne peux pas avancer : ta sécurité te retient. Tu repars dès qu'elle te laisse."),
+    # T90-a (06/12, étude T90 §7) : « Tu repars dès qu'elle te laisse » était faux devant un meuble.
+    (faits(corps_sur=ce.CorpsSur("ARME", "ARRET", pivot_possible=True)), "empeche", "corps_sur_zone", "personne",
+     "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner."),
+    (faits(corps_sur=ce.CorpsSur("ARME", "ARRET"), immobile_depuis_s=9.9), "empeche", "corps_sur_attente",
+     "personne", "Quelque chose est trop près de toi. Tu attends que ça s'écarte."),
+    (faits(corps_sur=ce.CorpsSur("ARME", "ARRET"), immobile_depuis_s=10.0), "empeche", "corps_sur_coince", "david",
+     "Tu es coincé : quelque chose tout près de toi ne bouge pas. Tu ne peux ni avancer, ni tourner, ni reculer. "
+     "Demande à David de te dégager. Ne promets aucun mouvement."),
+    (faits(corps_sur=ce.CorpsSur("ARME", "PAUSE_DUREE")), "empeche", "corps_sur_pause", "personne",
+     "Tu ne peux pas bouger : ta sécurité t'arrête un instant, tu as bougé trop longtemps d'un coup. "
+     "Tu repars dès qu'elle te laisse."),
     (faits(en_seance=False, route_state="off"), "arrete", "seance_non_lancee", "david_console",
      "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande."),
     (faits(), "en_route", "aucune", None, "Tu roules sur ta route."),
@@ -58,11 +67,13 @@ def test_1_une_phrase_gravee_par_cause(f, marche, cause, qui, phrase):
     assert (e.marche, e.cause, e.qui_relance, e.phrase) == (marche, cause, qui, phrase)
 
 
-def test_1_les_onze_causes_sont_couvertes():
-    assert len(ce.CAUSES) == 11
+def test_1_les_quatorze_causes_sont_couvertes():
+    assert len(ce.CAUSES) == 14
     assert ce.CAUSES == ("david_stop_voix", "david_stop_console", "david_route_off", "didier_lubie", "didier_pause",
-                         "didier_stop", "geste_fini", "corps_sur_verrou", "corps_sur_zone", "seance_non_lancee",
-                         "aucune")
+                         "didier_stop", "geste_fini", "corps_sur_verrou", "corps_sur_zone", "corps_sur_attente",
+                         "corps_sur_coince", "corps_sur_pause", "seance_non_lancee", "aucune")
+    assert ce.CAUSES_CORPS_SUR == ("corps_sur_verrou", "corps_sur_zone", "corps_sur_attente", "corps_sur_coince",
+                                   "corps_sur_pause")
     assert ce.MARCHES == ("en_route", "arrete", "geste", "empeche")
     assert ce.QUI_RELANCE == ("david_console", "david", "didier", "personne")
 
@@ -124,7 +135,7 @@ def test_1_corps_sur_passe_avant_tout_le_reste():
     e = ce.etablir(faits(corps_sur=ce.CorpsSur("DEMARRAGE", "LIBRE", "sante_en_cours"), **tout))
     assert e.cause == "corps_sur_verrou"
     e = ce.etablir(faits(corps_sur=ce.CorpsSur("ARME", "PAUSE_DUREE"), **tout))
-    assert (e.marche, e.cause) == ("empeche", "corps_sur_zone")
+    assert (e.marche, e.cause) == ("empeche", "corps_sur_pause")
     # RALENTI ne retient pas : il roule (plus lentement), le verrou de David reprend la main.
     e = ce.etablir(faits(corps_sur=ce.CorpsSur("ARME", "RALENTI"), **tout))
     assert e.cause == "david_stop_console"
@@ -234,7 +245,7 @@ def test_encodage_aller_retour():
                          geste=ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0),
                          ici=ce.Ici("flaque", (ce.Proche("banc", "devant", 6.2),))))
     v = json.loads(ce.encoder(e, 1234))
-    assert v == {"v": 1, "t_ms": 1234, "marche": "arrete", "cause": "didier_lubie", "qui_relance": "didier",
+    assert v == {"v": 2, "t_ms": 1234, "marche": "arrete", "cause": "didier_lubie", "qui_relance": "didier",
                  "repart_dans_s": 12.0,
                  "geste": {"demande": AV_BANC, "etat": "refuse", "raison": "pas_ici", "parcouru_m": 0.0},
                  "ici": {"sur": "flaque", "proches": [{"nom": "banc", "cote": "devant", "distance_m": 6.2}]},
@@ -245,15 +256,16 @@ def test_encodage_aller_retour():
     assert ce.decoder(ce.encoder(e, 1234)) == e
 
 
-@pytest.mark.parametrize("raw", ["", "pas du json", "[]", json.dumps({"v": 2, "marche": "arrete", "cause": "aucune"}),
-                                 json.dumps({"v": 1, "marche": "vole", "cause": "aucune"}),
-                                 json.dumps({"v": 1, "marche": "arrete", "cause": "lune"}), None, 12])
+# Version 1 (avant T90-a, 07/12) : refusée — un écrivain pas encore déployé n'est jamais lu de travers.
+@pytest.mark.parametrize("raw", ["", "pas du json", "[]", json.dumps({"v": 1, "marche": "arrete", "cause": "aucune"}),
+                                 json.dumps({"v": 2, "marche": "vole", "cause": "aucune"}),
+                                 json.dumps({"v": 2, "marche": "arrete", "cause": "lune"}), None, 12])
 def test_decodeur_tolerant_illisible_inconnu(raw):
     assert ce.decoder(raw) == ce.INCONNU
 
 
 def test_decodeur_tolerant_champs_faux_valeur_sure():
-    raw = json.dumps({"v": 1, "marche": "arrete", "cause": "didier_stop", "qui_relance": "le pape",
+    raw = json.dumps({"v": 2, "marche": "arrete", "cause": "didier_stop", "qui_relance": "le pape",
                       "repart_dans_s": 10 ** 400, "geste": {"etat": "vole"},
                       "ici": {"sur": 3, "proches": [{"nom": "banc", "cote": "dessous", "distance_m": 1.0},
                                                     {"nom": "grue", "cote": "gauche", "distance_m": float("nan")},
@@ -300,3 +312,31 @@ def test_causes_du_verrou_de_david_gravees():
     scène et le pied de la télécommande lisent cette table, plus de copie chez eux."""
     assert ce.CAUSES_VERROU == {"david_stop_console": "console", "david_stop_voix": "voix",
                                 "david_route_off": "route off"}
+
+
+# ---------------------------------------------------------------- T90-a : ce que la bouche reçoit en zone ARRET
+def test_t90_lecture_de_pivot_possible_dans_corps_sur_etat():
+    """`pivot_possible` publié par le corps sûr (T90-a) : seul un vrai `true` vaut vrai."""
+    base = {"etat": "ARME", "cause": "", "zone": "ARRET"}
+    assert ce.lire_corps_sur(dict(base, pivot_possible=True)) == ce.CorpsSur("ARME", "ARRET", "", True)
+    for faux in (False, None, "true", 1):
+        assert ce.lire_corps_sur(dict(base, pivot_possible=faux)).pivot_possible is False
+    assert ce.lire_corps_sur(base).pivot_possible is False
+
+
+def test_t90_coince_a_10_s_pile_et_jamais_si_le_pivot_passe():
+    arret = ce.CorpsSur("ARME", "ARRET")
+    assert [ce.cause_zone(arret, d) for d in (None, 0.0, 9.99, 10.0, 60.0)] == [
+        "corps_sur_attente", "corps_sur_attente", "corps_sur_attente", "corps_sur_coince", "corps_sur_coince"]
+    libre = ce.CorpsSur("ARME", "ARRET", pivot_possible=True)
+    assert ce.cause_zone(libre, 60.0) == "corps_sur_zone"
+    assert ce.cause_zone(ce.CorpsSur("ARME", "PAUSE_DUREE"), 60.0) == "corps_sur_pause"
+
+
+def test_t90_raisons_d_un_geste_refuse_en_zone_arret():
+    refus = ce.Geste({"cmd": "avancer", "metres": 1.0, "origine": "david"}, "refuse", "corps_sur_zone", 0.0)
+    assert ce.etablir(faits(route_state="off", geste=refus)).phrase.endswith(
+        "Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près "
+        "devant toi.")
+    assert ce.RAISONS_GESTE["corps_sur_attente"] == "quelque chose était trop près de toi"
+    assert ce.RAISONS_GESTE["corps_sur_coince"] == "tu étais coincé"

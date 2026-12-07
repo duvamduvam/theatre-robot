@@ -195,8 +195,11 @@ def test_balayage_trop_vieux_ne_nourrit_pas_mais_arrete():
     d = [math.inf] * N
     d[0] = 0.56
     assert c.balayage(1.1, 0.80, 0.0, INC, d, heure_s=1.1) == [Sortie("follow", 0.0, 0.0, "ARRET")]
-    assert c.tic(1.35) == []                   # déjà bloqué : aucun second zéro
-    assert c.etat(1.35)["etat"] == "VERROU"    # 1,35 − 1,0 > 0,30 : le balayage trop vieux n'a rien nourri
+    # 1,35 − 1,0 > 0,30 : le balayage trop vieux n'a rien nourri, VERROU. Le point (0,89 ; 0) est à
+    # 0,79 m de l'essieu : l'ARRET laissait encore passer un pivot (cercle libre, T90-a) ; le VERROU
+    # aggrave le blocage, d'où un SECOND zéro (le premier ne coupait que l'avance).
+    assert c.tic(1.35) == [Sortie("follow", 0.0, 0.0, "VERROU")]
+    assert c.etat(1.35)["etat"] == "VERROU"
 
 
 def test_l_age_a_la_reception_se_lit_a_l_heure_du_noeud_pas_a_la_monotone():
@@ -300,7 +303,7 @@ def test_etat_publie_sim_arme():
     assert json.loads(c.etat_json(1.0)) == {
         "etat": "ARME", "cause": "", "zone": "LIBRE", "d_min_m": None,
         "vue": {"avant": True, "arriere": False, "flanc_g": False, "flanc_d": False},
-        "superviseur": "non_exige", "temoin": "non_exige", "terrain": "sim"}
+        "superviseur": "non_exige", "temoin": "non_exige", "terrain": "sim", "pivot_possible": True}
     balayage(c, 1.1, [(0, 0.87)])
     assert c.etat(1.1)["d_min_m"] == 0.9
     assert c.etat(1.1)["zone"] == "RALENTI"
@@ -398,8 +401,9 @@ def test_sortie_nulle_arrete_le_compte_de_duree():
 
 
 def test_un_tour_sur_place_compte_comme_mouvement():
-    # Sim : le tour est toléré (w plafonné) ; v nul, w non nul = mouvement, la durée le borne.
-    c = corps(duree__duree_max_mouvement_s=4.0)
+    # Sim : le tour est toléré (w plafonné) ; v nul, w non nul = mouvement, la durée DE PIVOT le
+    # borne (T90-a) — posée ici à 4,0 s pour garder les chiffres d'A0-4.
+    c = corps(duree__duree_max_mouvement_s=4.0, duree__duree_max_pivot_s=4.0)
     armer(c)
     suite = _rouler(c, 0, 61, v=0.0, w=0.5)
     passes = [t for t, s, _ in suite if s == Sortie("follow", 0.0, 0.5, None)]
@@ -408,14 +412,44 @@ def test_un_tour_sur_place_compte_comme_mouvement():
 
 
 def test_le_zero_anticipe_compte_comme_sortie_nulle():
-    # 3,85 s de marche, ARRET à 4,95 : le zéro anticipé est noté comme sortie NULLE, le compte de
-    # durée s'arrête là ; à 5,1 la zone publiée reste ARRET (pas PAUSE_DUREE).
+    # 3,85 s de marche, ARRET à 4,95 : le zéro anticipé est noté comme sortie NULLE ; à 5,1 la zone
+    # publiée reste ARRET (pas PAUSE_DUREE : à l'arrêt, la durée ne coupe rien).
+    # Revue Fable C1 (07/12), CHANGÉ en connaissance de cause : ce zéro ne remet PLUS le compte à
+    # zéro. Avant, toute reprise après lui recommençait 4 s neuves : une zone qui oscille laissait
+    # rouler (ou tourner) sans fin. Le compte ne repart qu'après pause_s (1,0 s) immobile ; une
+    # reprise à 5,25 (voie libre au 3e balayage) est donc à 4,22 s du début : PAUSE_DUREE.
     c = corps(duree__duree_max_mouvement_s=4.0)
     armer(c)
     _rouler(c, 0, 55)                                          # 1,03 → 4,88
     assert balayage(c, 4.95, DEVANT_0_59) == [Sortie("follow", 0.0, 0.0, "ARRET")]
     assert c.tic(5.1) == []
     assert c.etat(5.1)["zone"] == "ARRET"
+    for t in (5.0, 5.1, 5.2):
+        balayage(c, t)
+    # La consigne passe, sa sortie relance le compte de durée, déjà à 4,22 s : zéro aussitôt après.
+    assert c.consigne("follow", 5.25, 0.2, 0.0) == [Sortie("follow", 0.2, 0.0, None),
+                                                    Sortie("follow", 0.0, 0.0, "PAUSE_DUREE")]
+
+
+def test_c1_zone_qui_oscille_le_pivot_reste_borne_a_12_s():
+    """Revue Fable C1 : obstacle tantôt à 0,55 m (ARRET, cercle libre), tantôt à 0,87 m (RALENTI),
+    toutes les 4 s ; pivot pur demandé sans arrêt (robot, pivots ouverts). Chaque entrée en ARRET
+    émet un zéro anticipé, suivi de la reprise à la consigne d'après : ce zéro ne relance pas le
+    compte. Pause au-delà de 12 s du début (1,03 + 12,04 = 13,07). Avant : 1013° en 60 s (relecture,
+    oscillation de 8 s) ; ici, sans la correction, aucune pause avant 21,96."""
+    c = corps(ROBOT_YAML, couverture__angulaire_aveugle_autorise=True)
+    armer(c)
+    coupees, zeros = [], 0
+    for k in range(0, 300):                                    # 1,03 → 21,96
+        t = round(1.03 + 0.07 * k, 2)
+        proche = int((t - 1.03) // 4) % 2 == 0
+        z = balayage(c, t, [(0, 0.52)] if proche else [(0, 0.84)])
+        zeros += len(z) if t < 13.07 else 0
+        s = c.consigne("follow", t, 0.0, 0.3)[-1]
+        if s.motif == "PAUSE_DUREE":
+            coupees.append(t)
+    assert zeros == 1                                          # l'entrée en ARRET de 9,08, pivot actif
+    assert coupees[0] == 13.07
 
 
 def test_temoin_exige_absent_puis_ok_a_la_borne_puis_perdu():
@@ -440,7 +474,7 @@ def test_diagnostic_complet_avant_tout_balayage():
     assert d.valeurs == (
         ("etat", '"DEMARRAGE"'), ("cause", '"capteur_absent"'), ("zone", '"ARRET"'),
         ("d_min_m", "null"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
-        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'), ("pivot_possible", "false"),
         ("age_dernier_balayage_s", "null"), ("rayons", "0"), ("points_valides", "0"),
         ("motifs_balayage", '["aucun_balayage"]'), ("duree_rappel_scan_max_ms", "null"),
         ("refus_anim", ""), ("refus_follow", ""), ("refus_web", ""))
@@ -457,7 +491,7 @@ def test_diagnostic_complet_arme():
     assert d.valeurs == (
         ("etat", '"ARME"'), ("cause", '""'), ("zone", '"LIBRE"'),
         ("d_min_m", "2.05"), ("vue", VUE_SIM), ("superviseur", '"non_exige"'),
-        ("temoin", '"non_exige"'), ("terrain", '"sim"'),
+        ("temoin", '"non_exige"'), ("terrain", '"sim"'), ("pivot_possible", "true"),
         ("age_dernier_balayage_s", "0.150"), ("rayons", "500"), ("points_valides", "1"),
         ("motifs_balayage", "[]"), ("duree_rappel_scan_max_ms", "500.00"),
         ("refus_anim", "recul_aveugle"), ("refus_follow", ""), ("refus_web", ""))

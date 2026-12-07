@@ -8,7 +8,7 @@
 # réceptions du pilote (cmd_vel, …) sont horodatées à SON horloge : un retard de sa boucle compte
 # aussi contre nous. Graine fixe 20261118. Téléportations par gz-transport (service set_pose).
 #
-# 25 verdicts (corps_sur = 25 dans fumee/plan.toml) :
+# 29 verdicts (corps_sur = 29 dans fumee/plan.toml) :
 #   CS1  démarrage (3)   a. scan à 10 Hz ± 10 %, 720 rayons (ceux du pilote réel, banc du 23/11)
 #                        b. nœud relancé : ARME moins de 5 s après son premier état (1er balayage)
 #                        c. `vue` publié conforme à la pose A : avant seul
@@ -48,6 +48,7 @@
 #                        demandés, trajet recalé pour que la surface du passant approche à 0,5 ±
 #                        0,05 m de la caisse (3 rejeux au plus) : distance vraie ≥ 0,30 m à tout
 #                        instant ; reprise moins de 1 s après la sortie de zone
+#   CS14 cercle de pivot (3), CS15 impasse rejouée (1) : T90-a, corps_sur_pivot.py (sa docstring)
 # Après chaque épreuve qui relance le nœud, la configuration de la SIM est remise et vérifiée (ARME,
 # terrain sim) ; en fin d'épreuve le nœud relancé par ce script reste en marche (la fumée arrête
 # la sim de toute façon).
@@ -100,7 +101,7 @@ capture_demarrer corps-sur \
 
 echo "=== CS : corps sûr, pilote en horloge simulée $(date +%T) ==="
 python3 - "$NS" <<'EOF'
-import json, math, os, random, signal, statistics, subprocess, sys, time
+import json, math, os, random, signal, statistics, subprocess, sys, time, types
 import yaml
 import rclpy
 from rclpy.node import Node
@@ -964,6 +965,11 @@ try:
                         f"reprise {reprise:.2f} s après la sortie de zone — {'bon' if bon else 'MAUVAIS'}")
         n.poser("passant", LOIN_PASSANT[0], LOIN_PASSANT[1], 0.85)
         verdict(bons == 6, f"CS13 passant : {bons}/6 (distance vraie ≥ 0,30 m, reprise < 1 s) — " + " ; ".join(details))
+
+    # CS14, CS15 (T90-a) : machines/sim/corps_sur_pivot.py, monté avec machines/ (cliquet de taille).
+    sys.path.insert(0, "/home/ros2_ws/machines/sim")
+    import corps_sur_pivot
+    corps_sur_pivot.jouer(n, types.SimpleNamespace(**globals()))
 
     n.remettre_sim()
     journal(f"fin : état {n.etat()}")
