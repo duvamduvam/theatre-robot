@@ -1,6 +1,6 @@
 # Étude : conduire et manipuler Didier à l'inclinaison de la main (BNO055 au gant)
 
-Étude du 07/12/2026, née du ticket T49 (employer la centrale 9 DOF). **Rien d'acté.**
+Étude du 07/12/2026, née du ticket T49 (employer la centrale 9 DOF). **Deux décisions prises le 07/12 (§10) ; rien de fabriqué ni de codé.**
 Question posée : la carte Adafruit BNO055, plaquée sur le gant, peut-elle servir de manette pour
 déplacer le robot et le manipuler ?
 
@@ -156,8 +156,14 @@ est un essai d'établi sans robot.
 | **G1, sim** | trame `I` dans `telecommande_core` (protocole gravé par test), tête à la main, puis modèle de manche `inclinaison` en simulation seulement | aucun (sim) | si David aime conduire ainsi, et les réglages |
 | **G2, vraies roues** | décision écrite sur le contact tenu, amendement de la spec L4, relecture adverse, protocole caméra roues hors sol | **oui** | la mise en service |
 
-## 10. À décider
+## 10. Décidé le 07/12
 
-1. Le contact tenu (pouce pincé = la main conduit) est-il accepté pour ce mode de conduite ?
-   Sans lui, l'étude s'arrête à la tête (§7).
-2. « Manipuler » : la tête et le regard seulement, ou aussi d'autres organes (bras, buste) ?
+1. **Le contact tenu est retenu** pour ce mode de conduite : pouce pincé sur l'index = la main
+   conduit, la pose à l'instant du pincement fait le centre, relâcher = arrêt. La décision du
+   29/11 (pas d'homme-mort, armement à l'écran) reste celle des modèles `boitier` et `faders`.
+2. **« Manipuler » = tout bouger, roues comprises** (tête, regard, bras, buste, roues). Une main
+   ne donne que deux ou trois axes à la fois : il faut donc choisir l'organe commandé. Piste à
+   essayer en G1 : un pincement par organe (pouce-index pour les roues, pouce-majeur pour la tête),
+   chacun lu sur sa broche, dans la même trame que la centrale.
+
+Reste à faire avant toute roue réelle : l'amendement de la spec L4 et la relecture adverse du lot G2.
