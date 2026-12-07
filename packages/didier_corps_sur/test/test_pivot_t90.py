@@ -323,3 +323,14 @@ def test_c2_le_cercle_suit_balayages_de_sortie():
     assert c.consigne("follow", 1.31, 0.0, 0.3) == [Sortie("follow", 0.0, 0.0, "ARRET")]
     balayage(c, 1.4, A_0_55)                                      # 2e balayage libre : reprise
     assert c.consigne("follow", 1.41, 0.0, 0.3) == [Sortie("follow", 0.0, 0.3, None)]
+
+
+def test_n1_source_tue_sans_zero_le_pivot_lent_expire():
+    """Revue Fable N1 : pivot commencé en ARRET, puis la source se tait sans zéro ; 10 s plus tard,
+    en zone LIBRE, un nouveau pivot n'est plus bridé (1,0, plafond de la sim)."""
+    c = corps_arret()
+    assert c.consigne("follow", 1.15, 0.0, 1.0) == [Sortie("follow", 0.0, 0.3, None)]
+    for k in range(12, 112):                                      # 1,2 → 11,1 : obstacle parti
+        balayage(c, k / 10)
+    assert c.etat(11.1)["zone"] == "LIBRE"
+    assert c.consigne("follow", 11.15, 0.0, 1.0) == [Sortie("follow", 0.0, 1.0, None)]

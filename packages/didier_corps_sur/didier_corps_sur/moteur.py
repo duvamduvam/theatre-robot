@@ -173,6 +173,10 @@ class CorpsSur:
         blocage naissait après elle."""
         if canal not in CANAUX:
             raise ValueError(f"corps_sur : canal inconnu {canal!r}")
+        precedente = self._entree_t.get(canal)
+        if precedente is None or t - precedente >= FENETRE_ACTIF_S:
+            # Canal redevenu inactif (source tue sans zéro) : son pivot lent est fini (revue Fable N1).
+            self._pivot_lent.discard(canal)
         self._entree_t[canal] = t
         self.garde.noter_entree(canal, t, v == 0.0 and w == 0.0)
         self.garde.tic(t)
