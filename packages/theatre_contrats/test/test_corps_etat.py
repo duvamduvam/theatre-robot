@@ -245,7 +245,7 @@ def test_encodage_aller_retour():
                          geste=ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0),
                          ici=ce.Ici("flaque", (ce.Proche("banc", "devant", 6.2),))))
     v = json.loads(ce.encoder(e, 1234))
-    assert v == {"v": 1, "t_ms": 1234, "marche": "arrete", "cause": "didier_lubie", "qui_relance": "didier",
+    assert v == {"v": 2, "t_ms": 1234, "marche": "arrete", "cause": "didier_lubie", "qui_relance": "didier",
                  "repart_dans_s": 12.0,
                  "geste": {"demande": AV_BANC, "etat": "refuse", "raison": "pas_ici", "parcouru_m": 0.0},
                  "ici": {"sur": "flaque", "proches": [{"nom": "banc", "cote": "devant", "distance_m": 6.2}]},
@@ -256,15 +256,16 @@ def test_encodage_aller_retour():
     assert ce.decoder(ce.encoder(e, 1234)) == e
 
 
-@pytest.mark.parametrize("raw", ["", "pas du json", "[]", json.dumps({"v": 2, "marche": "arrete", "cause": "aucune"}),
-                                 json.dumps({"v": 1, "marche": "vole", "cause": "aucune"}),
-                                 json.dumps({"v": 1, "marche": "arrete", "cause": "lune"}), None, 12])
+# Version 1 (avant T90-a, 07/12) : refusée — un écrivain pas encore déployé n'est jamais lu de travers.
+@pytest.mark.parametrize("raw", ["", "pas du json", "[]", json.dumps({"v": 1, "marche": "arrete", "cause": "aucune"}),
+                                 json.dumps({"v": 2, "marche": "vole", "cause": "aucune"}),
+                                 json.dumps({"v": 2, "marche": "arrete", "cause": "lune"}), None, 12])
 def test_decodeur_tolerant_illisible_inconnu(raw):
     assert ce.decoder(raw) == ce.INCONNU
 
 
 def test_decodeur_tolerant_champs_faux_valeur_sure():
-    raw = json.dumps({"v": 1, "marche": "arrete", "cause": "didier_stop", "qui_relance": "le pape",
+    raw = json.dumps({"v": 2, "marche": "arrete", "cause": "didier_stop", "qui_relance": "le pape",
                       "repart_dans_s": 10 ** 400, "geste": {"etat": "vole"},
                       "ici": {"sur": 3, "proches": [{"nom": "banc", "cote": "dessous", "distance_m": 1.0},
                                                     {"nom": "grue", "cote": "gauche", "distance_m": float("nan")},

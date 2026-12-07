@@ -72,7 +72,7 @@ def pwm(faders, vitesse):
     sorties = []
     pilotes = types.SimpleNamespace(ecran=Famille(), toucher=Famille(), gant=Famille(), manche=Famille())
     tc = logique.Telecommande(pilotes, cfg, lambda t, v, d=0: sorties.append((t, v)), heure=lambda t: "20:31")
-    tc.corps(json.dumps({"v": 1, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None,
+    tc.corps(json.dumps({"v": 2, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None,
                          "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []},
                          "phrase": "ok"}), 1000)
     tc.action("onglet", "ecran", "conduire", 0)

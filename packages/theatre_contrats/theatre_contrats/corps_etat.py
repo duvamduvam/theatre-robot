@@ -12,7 +12,7 @@ phrase (`composer`, textes GRAVÉS en test) et l'encodage du topic `corps/etat`
 (topics.CORPS_ETAT). L'écrivain ne fait que rassembler les faits (`Faits`) ; il ne compose rien.
 
 Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), msg = JSON
-    {"v": 1, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
+    {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
      "geste": null | {"demande", "etat", "raison", "parcouru_m"},
      "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}, "phrase"}
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
@@ -42,7 +42,7 @@ from typing import Optional, Tuple
 
 from theatre_contrats import objets
 
-VERSION = 1
+VERSION = 2   # T90-a (07/12) : causes corps_sur_attente|coince|pause, phrase de corps_sur_zone
 
 # ---------------------------------------------------------------- valeurs du contrat
 EN_ROUTE, ARRETE, GESTE, EMPECHE = "en_route", "arrete", "geste", "empeche"

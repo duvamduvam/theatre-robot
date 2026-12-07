@@ -23,7 +23,7 @@ FILS = [
 
 
 def corps(cause="aucune", marche="en_route"):
-    return json.dumps({"v": 1, "t_ms": 0, "marche": marche, "cause": cause, "qui_relance": None,
+    return json.dumps({"v": 2, "t_ms": 0, "marche": marche, "cause": cause, "qui_relance": None,
                        "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []},
                        "phrase": "ok"})
 

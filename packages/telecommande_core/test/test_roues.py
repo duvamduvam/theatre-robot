@@ -21,7 +21,7 @@ FADERS = dict(CONFIG, manche=dict(CONFIG["manche"], modele="faders"))
 ZERO = ("cmd_vel_remote", (0.0, 0.0), 0)
 STOP_CONSOLE = ("jeu/console", {"cmd": "stop"}, 0)
 DESARME = [ZERO] * 5 + [STOP_CONSOLE]
-CORPS = json.dumps({"v": 1, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None,
+CORPS = json.dumps({"v": 2, "t_ms": 0, "marche": "en_route", "cause": "aucune", "qui_relance": None,
                     "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []}, "phrase": "ok"})
 
 

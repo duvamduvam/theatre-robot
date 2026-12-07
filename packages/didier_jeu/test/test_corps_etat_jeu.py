@@ -67,7 +67,7 @@ def test_inconnu_tant_qu_une_source_manque_puis_republie_toutes_les_2_s():
     pubs = corps(out)
     assert [t for t, _ in pubs] == [0.0, 1.0, 3.0, 5.0]       # changement à 1,0 s, puis toutes les 2 s
     assert pubs[0][1]["phrase"] == "Tu ne sais pas où en est ton corps."
-    assert pubs[1][1] == {"v": 1, "t_ms": 1000, "marche": "en_route", "cause": "aucune", "qui_relance": None,
+    assert pubs[1][1] == {"v": 2, "t_ms": 1000, "marche": "en_route", "cause": "aucune", "qui_relance": None,
                           "repart_dans_s": None, "geste": None,
                           "ici": {"sur": None, "proches": [{"nom": "elephant", "cote": "gauche", "distance_m": 2.2},
                                                            {"nom": "banc", "cote": "devant", "distance_m": 5.0}]},

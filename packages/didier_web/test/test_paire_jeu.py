@@ -14,7 +14,7 @@ STATIC = pathlib.Path(paire_jeu.__file__).parent.parent / "static"
 
 
 def corps(cause="aucune", marche="en_route"):
-    return {"v": 1, "t_ms": 0, "marche": marche, "cause": cause, "qui_relance": None,
+    return {"v": 2, "t_ms": 0, "marche": marche, "cause": cause, "qui_relance": None,
             "repart_dans_s": None, "geste": None, "ici": {"sur": None, "proches": []}, "phrase": "ok"}
 
 
