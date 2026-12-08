@@ -199,7 +199,7 @@ chemins = ["packages/didier_perception/", "packages/didier_jeu/"]
 [[epreuve]]
 id = "conversation"
 script = "validate-conversation.sh"
-attendu = 20           # CONV : P1, T0, A1-A3, B1-B6, C1-C3, D1-D6
+attendu = 22           # CONV : P1, T0, A1-A3, B1-B6, C1-C3, D1-D6, E1-E2 (S4-a)
 motif = "=== CONV"
 delai_s = 600
 sim = { monde = "chantiers", regie = "jeu-a1", tete = true }
