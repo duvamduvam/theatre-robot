@@ -323,6 +323,29 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
    loin : il s'arrête et regarde sans dire qu'il la voit) et **3c** (un objet neuf l'attire, il
    relance deux fois au plus, il ne revient pas sur un objet déjà commenté). Tu confirmes ?
 
+### Décisions du 08/12
+
+1. **Annoncer puis se reprendre** : accepté si le banc S4-0 montre que l'attente de la réponse du
+   corps ralentit trop les répliques ; sinon la forme sûre (se taire puis dire vrai) reste.
+2. **« Je sais » au lieu de « je vois »** en sim : accepté.
+3. **Le dodelinement de « parle » est GARDÉ.** La caméra est fixée sur le buste, pas sur la tête :
+   tourner la tête ne change pas ce que Didier voit. Conséquences :
+   - T94 (§6, point 3) : un regard demandé passe au-dessus de la piste « cou » de `parle` le
+     temps de son maintien (4 s), puis le dodelinement reprend ; `parle.json` n'est pas modifié.
+   - « Regarder pour voir » (l'image) veut dire orienter le BUSTE, donc pivoter (règles T90-a).
+     Tourner la tête reste du jeu et ne donne jamais lieu à « je vois ».
+4. **« Regarde » peut pivoter** sur place, aux règles T90-a (pivots du vrai robot fermés jusqu'au
+   feu vert de David) : accepté.
+5. **Régisseur 2c + 3c** : accepté.
+6. **Un peu de réflexion ?** Le banc S4-0 mesure deux variantes de plus, appliquées SEULEMENT aux
+   tours qui demandent un geste (on y attend déjà 1,5 à 2,5 s la réponse du corps) :
+   (a) réflexion courte (budget minimal) ; (b) modèle plus gros sans réflexion (Sonnet 5.5).
+   Mesures : premier mot et banc de cohérence (60 cas, cible < 2 promesses sans outil). Les tours
+   de simple parole restent sur Haiku 5.5 réflexion coupée. La réflexion ne remplace pas le
+   retour du corps : la plupart des répliques fausses du 06/12 venaient d'une information
+   absente (échec du corps non dit, « tu vois » écrit par notre prompt), pas d'un manque de
+   raisonnement.
+
 ## 10. Limites de cette étude
 
 - Le banc du §3.2 est petit (19 appels, un soir, un prompt). La forme recommandée (§3.3)
