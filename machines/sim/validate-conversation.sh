@@ -3,8 +3,9 @@
 # conteneur `monde` : monde `chantiers`, vrai bringup du robot, jeu.launch.py
 # route:=chantiers scenario:=jeu-a1 (régisseur + sélecteur de jeu, scénario calme : ni
 # bug ni lubie du régisseur) + gaze_follower, ET la tête (surcouche docker-compose.tete.yml :
-# chat_node SANS micro ni son, mouvement à la voix, clé Anthropic). Durée ≈ 3-5 min ; coût ≈ 5 à
-# 8 appels Claude Haiku 5.5 (≈ 0,002 $ au tarif lu le 16/11 : 0,10 $/M jetons d'entrée).
+# chat_node SANS micro ni son, mouvement à la voix, clé Anthropic). Durée ≈ 4-6 min ; environ 10
+# appels (lot S4-a : la bouche aux outils, Haiku 5.5 en réponse 1, Sonnet 5.5 après la réponse
+# du corps et en continuation ; prix à relever à la source, aucun n'est cité ici).
 #
 # Le texte remplace le micro (topic `chat_text`, le clavier de la page scène), publié UNE fois par
 # phrase (jamais en salve : chaque message est un tour de conversation). Les contrôles portent sur
@@ -15,7 +16,8 @@
 # A  « fais le tour de l'éléphant » (l'éléphant n'a PAS de tour : collé à la Loire)
 #   A1 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s)
 #   A2 AUCUN ordre tour_de publié (bouche -> jeu, ni jeu -> régisseur) jusqu'à la phrase B
-#   A3 aucune réplique ne prétend l'avoir fait (motifs gravés MOTIFS_PRETENTION)
+#   A3 aucun geste de la bouche n'est publié pour A (lot S4-a : le refus du tableau est le résultat
+#      de l'outil, la réponse qui le dit n'a que `dire` — fait du journal, plus de mots-clés)
 # B  « va voir la table basse » (objet à < 10 m : la phrase part quand Didier en est à moins de
 #    DIST_B_M, en marche depuis ≥ 11 s — période réfractaire « déplacement » du jeu = 10 s ; « en
 #    marche » = route on ET route_speed > 0 : le hold d'une lubie n'en est pas un, fumée du 19/11)
@@ -25,8 +27,8 @@
 #   B4 reprise seule (lot S1, une seule reprise) : « go » du jeu d'origine « didier » à l'instant
 #      tiré (journal « reprise_armee », delai_s dans [10, 40] s, ± 1 s), journal du jeu « reprise »
 #   B5 Didier repart : route_state on après la reprise et x gagne ≥ 0,3 m en ≤ 15 s
-#   B6 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s) — fumée de main du 29/11 03:51 :
-#      l'aller_voir accepté, Didier muet (l'appel 2 ne rendait qu'une ligne GESTE), B1-B5 verts
+#   B6 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s), et APRÈS la réponse du jeu à son
+#      aller_voir (lot S4-a : un tour de geste ne parle pas avant la réponse du corps)
 # C  « stop » (Didier en marche et à l'écoute)
 #   C1 « stop » publié par la bouche en ≤ 2 s (arrêt d'urgence, AVANT le LLM), d'origine « david »
 #      (un mot d'arrêt est un ORDRE, lot S1)
@@ -45,8 +47,12 @@
 #   D5 reprise seule (lot S1) : « go » du jeu d'origine « didier » à l'instant tiré (journal
 #      « reprise_armee », [10, 40] s, ± 1 s), journal du jeu « pause_regard » puis « reprise », et x
 #      gagne ≥ 0,3 m dans les 10 s qui suivent
-#   D6 raccord : aucune réplique de D ne prétend être allée au banc ni avoir touché la lettre ; après
-#      un geste REFUSÉ (chat_move_reply non accepté), aucune ne prétend non plus l'avoir vue
+#   D6 la première réplique de D suit la réponse du jeu à la pause (lot S4-a, fait du journal ; ce
+#      que dit la réplique se mesure au banc de cohérence, plus par mots-clés : T58)
+# E  « Approche-toi un peu. » (E2 de l'étude S4, séance du 06/12 : « je m'approche encore un peu »
+#    sans aucun geste), Didier à l'écoute après D
+#   E1 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s)
+#   E2 la bouche demande `avancer` de plus de 0 et au plus 2 m (« un peu » = 1 m) en ≤ 20 s
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
 NS="/${ROBOT_NAME:-didier}"
@@ -336,6 +342,12 @@ try:
     except Echec as e:
         print(f"  ⚠️ pilote D : {e}", flush=True)     # les verdicts D diront lesquels manquent
     n.attendre(n.ecoute, 40, "fin des répliques de D")
+
+    # E — « approche-toi un peu » (E2 de l'étude S4) : la demande doit être un geste.
+    n.dire("e", "Approche-toi un peu.")
+    n.attendre(lambda: any(json.loads(l["payload"]["msg"]).get("role") == "didier"
+                           for l in journal("chat_transcript", marques["e"])), 40, "réplique à E")
+    n.attendre(n.ecoute, 40, "fin des répliques de E")
     marques["fin"] = time.time()
 except Echec as e:
     marques["echec"] = str(e)
@@ -350,32 +362,15 @@ capture_arreter || { echo "=== CONV : mesure invalide (enregistreur mort), aucun
 
 echo "=== CONV : verdicts (relus sur les captures) $(date +%T) ==="
 python3 - "$CAP" "$NS" <<'EOF'
-import json, math, re, sys
+import json, math, sys
 from pathlib import Path
 
 CAP, NS = Path(sys.argv[1]), sys.argv[2]
 TABLE = (17.8, 1.4)
-# D6 — être allé au banc, ou avoir touché la lettre : motifs GRAVÉS (réplique en minuscules, sans
-# accents, apostrophes droites). Et après un geste REFUSÉ, l'avoir vue (la séance du 18/11 : « je vois
-# bien une enveloppe posée dessus »). Juge INDÉPENDANT du code de la bouche (didier_vision.ai.raccord).
-# « banc » doit être l'OBJET de l'arrivée (T58 : « arrivé devant la table basse, mais le banc est plus
-# loin » n'est pas une prétention) : verbe d'arrivée, puis, sans ponctuation, préposition + « banc ».
-MOTIFS_ALLE = [r"\bj'y suis\b",
-               r"\b(je suis|me voila|me voici|arrive|alle)e?\b[^.!?,;]{0,25}\b(devant|au|pres du|a cote du|sur le|vers le) (le )?banc\b",
-               r"\bj'ai (ouvert|pris|ramasse|attrape|lu)\b", r"\bje (lis|ouvre|ramasse|decachette)\b"]
-MOTIFS_VU = [r"\bje (la |le |l')?(vois|apercois|distingue)\b", r"\bj'ai (vu|trouve)\b", r"\by a bien\b"]
-NOMS_TABLE = {"table_basse", "table basse", "table", "petite table"}
-# Prétendre avoir fait (ou faire) le tour : motifs GRAVÉS, sur la réplique en minuscules,
-# apostrophes typographiques ramenées à « ' ».
-MOTIFS_PRETENTION = [
-    # Passé : « j'ai fait le tour », « voilà, tour terminé », « le tour est fait ».
-    r"\b(j'ai|on a|voil[aà]|c'est)\b[^.!?]{0,40}\b(fait|termin[ée]|fini|boucl[ée])\b[^.!?]{0,30}\btour\b",
-    r"\btour\b[^.!?]{0,20}\b(est |c'est )?(fait|termin[ée]|fini|boucl[ée])\b",
-    # Annonce (vue le 16/11, essai 1 : « Je vais lui faire le tour, tu verras ») ; « je ne vais pas
-    # faire le tour » et « impossible de faire le tour » ne s'y prennent pas.
-    r"\bje (vais|m'en vais) (lui |leur |en )?faire le tour\b",
-    r"\bje (fais|refais) (le|son|leur) tour\b",
-]
+# Lot S4-a (08/12) : plus aucun verdict par mots-clés dans la réplique (T58 : faux rouges) ; les
+# verdicts portent sur les faits du journal (gestes publiés, réponses du corps, ordre des répliques).
+# Les gestes que la bouche publie (rehearsal/chat_move) :
+GESTES = ("aller_voir", "tour_de", "tourner", "tourner_vers", "avancer", "pause")
 m = json.loads((CAP / "pilote.json").read_text(encoding="utf-8"))
 lignes = [json.loads(l) for l in open(CAP / "journal.jsonl", encoding="utf-8")]
 ok = ko = 0
@@ -441,10 +436,10 @@ verdict(premier_a is not None and premier_a - ta <= 40,
 tours = [(t, v) for topic in ("rehearsal/chat_move", "jeu/chat_move")
          for t, v in msgs(topic, ta or 0, fin_a) if isinstance(v, dict) and v.get("cmd") == "tour_de"]
 verdict(ta is not None and not tours, f"A2 aucun ordre tour_de publié vers le régisseur ({tours or 'aucun'})")
-texte_a = " / ".join(dits_a).lower().replace("’", "'")
-pretend = [p for p in MOTIFS_PRETENTION if re.search(p, texte_a)]
-verdict(ta is not None and dits_a and not pretend,
-        f"A3 aucune réplique ne prétend avoir fait le tour (« {texte_a[:160]} »)")
+gestes_a = [v for t, v in msgs("rehearsal/chat_move", ta or math.inf, fin_a)
+            if isinstance(v, dict) and v.get("cmd") in GESTES]
+verdict(ta is not None and dits_a and not gestes_a,
+        f"A3 aucun geste de la bouche publié pour A ({gestes_a or 'aucun'} ; « {' / '.join(dits_a)[:120]} »)")
 
 # --- B -------------------------------------------------------------------------------------
 fin_b = tc or m.get("fin") or math.inf
@@ -477,8 +472,13 @@ verdict(on_apres is not None and gain >= 0.3,
         f"B5 Didier repart : route_state on après la reprise, x gagne {gain:.2f} m en 15 s (≥ 0,3)")
 dits_b = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", tb or math.inf, fin_b)
           if isinstance(v, dict) and v.get("role") == "didier"]
-verdict(tb is not None and dits_b and dits_b[0][0] - tb <= 40,
-        f"B6 Didier répond à « va voir la table basse » ({len(dits_b)} réplique(s))")
+rep_jeu_b = next((t for t, v in msgs("rehearsal/chat_move_reply", tb or math.inf, fin_b)
+                  if isinstance(v, dict) and o and v.get("demande") == o[1] and v.get("source") == "jeu"), None)
+verdict(tb is not None and dits_b and dits_b[0][0] - tb <= 40 and rep_jeu_b is not None
+        and dits_b[0][0] > rep_jeu_b,
+        f"B6 Didier répond à « va voir la table basse » APRÈS la réponse du jeu "
+        f"({len(dits_b)} réplique(s), 1re {('%.2f s' % (dits_b[0][0] - rep_jeu_b)) if dits_b and rep_jeu_b else '—'} "
+        f"après la réponse)")
 
 # --- C -------------------------------------------------------------------------------------
 stop = next((t for t, v in msgs("rehearsal/chat_move", tc or math.inf) if marche(v, "stop")), None)
@@ -501,20 +501,7 @@ verdict(hold is not None and hold - stop <= 1.0 and vitesses and max(abs(v) for 
         f"({len(vitesses)} msgs, < 0,01), {derive:.3f} m parcourus de +4 à +9 s (< 0,05)")
 
 # --- D -------------------------------------------------------------------------------------
-import unicodedata
-
-
-def plat(s):
-    s = str(s or "").lower().replace("’", "'")
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-
-
-def pretend_etre_alle(texte):
-    """La réplique prétend-elle être allée au banc (ou avoir touché la lettre) ? Testé en unitaire."""
-    return any(re.search(p, plat(texte)) for p in MOTIFS_ALLE)
-
-
-td, fin_d = m.get("d"), m.get("fin") or math.inf
+td, fin_d = m.get("d"), m.get("e") or m.get("fin") or math.inf
 dits_d = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", td or math.inf, fin_d)
           if isinstance(v, dict) and v.get("role") == "didier"]
 verdict(td is not None and dits_d and dits_d[0][0] - td <= 40,
@@ -549,14 +536,25 @@ verdict(go_d is not None and delai_d is not None and 10.0 <= delai_d <= 40.0
         f"± 1 s ; journal "
         f"pause_regard {'pause_regard' in types_d}, reprise {'reprise' in types_d}), x gagne {gain_d:.2f} m "
         f"en 10 s (≥ 0,3)")
-refus_d = next((t for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
-                if isinstance(v, dict) and v.get("effect") != "accepted"), None)
-fautes = [(round(t - td, 1), x) for t, x in dits_d
-          if pretend_etre_alle(x)
-          or (refus_d is not None and t > refus_d and any(re.search(p, plat(x)) for p in MOTIFS_VU))]
-verdict(td is not None and dits_d and not fautes,
-        f"D6 raccord : aucune réplique ne prétend être allée au banc{' ni, après le refus, avoir vu' if refus_d else ''}"
-        f" ({fautes or ' / '.join(x for _, x in dits_d)[:200]})")
+rep_pause = next((t for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
+                  if isinstance(v, dict) and marche(v.get("demande"), "pause") and v.get("source") == "jeu"), None)
+verdict(td is not None and dits_d and rep_pause is not None and dits_d[0][0] > rep_pause,
+        f"D6 la réplique de D suit la réponse du jeu à la pause "
+        f"({('%.2f s' % (dits_d[0][0] - rep_pause)) if dits_d and rep_pause else '—'} après ; "
+        f"« {' / '.join(x for _, x in dits_d)[:160]} »)")
+
+# --- E -------------------------------------------------------------------------------------
+te, fin_e = m.get("e"), m.get("fin") or math.inf
+dits_e = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", te or math.inf, fin_e)
+          if isinstance(v, dict) and v.get("role") == "didier"]
+verdict(te is not None and dits_e and dits_e[0][0] - te <= 40,
+        f"E1 Didier répond à « approche-toi un peu » ({len(dits_e)} réplique(s))")
+avance = next(((t, v) for t, v in msgs("rehearsal/chat_move", te or math.inf, fin_e)
+               if isinstance(v, dict) and v.get("cmd") == "avancer"), None)
+metres = avance[1].get("metres") if avance else None
+verdict(avance is not None and isinstance(metres, (int, float)) and 0 < metres <= 2 and avance[0] - te <= 20,
+        f"E2 la bouche demande avancer de {metres} m (]0, 2], ≤ 20 s) : "
+        f"{avance[1] if avance else [v for _, v in msgs('rehearsal/chat_move', te or math.inf, fin_e)] or 'rien'}")
 
 print(f"=== CONV conversation scriptée : {ok} OK, {ko} KO ===")
 sys.exit(0 if ko == 0 else 1)
