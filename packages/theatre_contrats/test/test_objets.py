@@ -187,3 +187,24 @@ def test_ou_dit():
     assert objets.ou(22.34, "derriere") == "à 22 m derrière toi"
     assert [objets.ou(*a) for a in ((None, "devant"), (3, "haut"), (True, "devant"), (-1, "devant"),
                                     (float("nan"), "devant"))] == ["", "", "", "", ""]
+
+
+# --- Regard vers un objet (lot S4-a, outil `regarder` = pause nommée) ------------------------
+# Séance du 06/12 (E1) : « regarde le tabouret » faisait regarder la table basse. Un regard vers
+# un objet que le tableau ne connaît pas est REFUSÉ, jamais remplacé ; connu, il passe où qu'il
+# soit (la tête ne déplace rien).
+
+def test_regard_vers_un_objet_inconnu_refuse():
+    t = Tableau(objets=(Objet(id="poi_table", nom="table_basse", distance_m=0.8),))
+    g = objets.garde_geste(t, {"cmd": "pause", "objet": "tabouret", "origine": "david"})
+    assert (g.effect, g.reason, g.objet) == ("unknown", None, None)
+
+
+def test_regard_vers_un_objet_connu_loin_passe():
+    loin = Objet(id="poi_grue", nom="grue_jaune", distance_m=40.0, atteignable=False)
+    g = objets.garde_geste(Tableau(objets=(loin,)), {"cmd": "pause", "objet": "grue_jaune"})
+    assert (g.effect, g.objet) == (None, loin)
+
+
+def test_pause_sans_objet_passe_toujours():
+    assert objets.garde_geste(Tableau(), {"cmd": "pause", "origine": "david"}).effect is None

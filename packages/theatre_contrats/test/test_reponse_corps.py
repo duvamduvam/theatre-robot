@@ -1,0 +1,41 @@
+"""La réponse du corps en clair (lot S4-a, 08/12) : le résultat de l'outil que la bouche lit avant
+de parler (étude etude-s4-regisseur-bouche.md §4.2). Phrases gravées en dur."""
+import pytest
+
+from theatre_contrats import reponse_corps as rc
+
+
+@pytest.mark.parametrize("cmd, reponse, phrase", [
+    ("aller_voir", {"effect": "accepted"}, "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
+    ("avancer", {"effect": "accepted"}, "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
+    ("pause", {"effect": "accepted"},
+     "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."),
+    ("go", {"effect": "accepted"}, "Parti : tu reprends ta route."),
+    ("tourner_vers", {"effect": "deja_face"}, "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."),
+    # Jamais « accepté » par défaut : sans nouvelle, la bouche doute.
+    ("aller_voir", None, "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."),
+    # Refus : `reason` d'abord (code du sélecteur, sous-raison du régisseur), puis `effect`.
+    ("avancer", {"effect": "dropped", "reason": "corps_sur_zone"},
+     "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."),
+    ("tour_de", {"effect": "no_tour", "reason": None}, "Refusé : il n'y a pas la place d'en faire le tour."),
+    ("pause", {"effect": "unknown", "reason": None}, "Refusé : tu ne connais pas d'objet de ce nom ici."),
+    ("avancer", {"effect": "invalid", "reason": "recul"}, "Refusé : tu ne sais pas reculer."),
+    ("aller_voir", {"effect": "corps_indisponible", "reason": None},
+     "Refusé : ton corps redémarre : il ne peut pas bouger pour l'instant."),
+    ("aller_voir", {"effect": "dropped", "reason": "raison_de_demain"},
+     "Refusé : ton corps a refusé, pour une raison que tu ne connais pas."),
+])
+def test_resultat_grave(cmd, reponse, phrase):
+    assert rc.resultat(cmd, reponse) == phrase
+
+
+def test_les_refus_du_contrat_ont_tous_une_phrase():
+    """Chaque code de refus du sélecteur (chat_move) se dit en clair."""
+    from theatre_contrats.chat_move import CHAT_MOVE_REPLY_JEU_REASONS
+    sans = [r for r in CHAT_MOVE_REPLY_JEU_REASONS if r not in rc.REFUS_PHRASES
+            and r not in ("pas_retenu", "degrade")]
+    assert sans == []
+
+
+def test_arret_grave():
+    assert rc.ARRETE == "Fait : tu t'arrêtes."
