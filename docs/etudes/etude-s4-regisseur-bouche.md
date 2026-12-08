@@ -152,6 +152,92 @@ Prix, quotas et seuil minimal du cache : **à relever à la source**
 Environ 170 appels courts. À vérifier d'abord, sur un appel : Haiku 5.5 accepte l'outil forcé
 avec la réflexion coupée (d'autres modèles Claude récents le refusent).
 
+#### Résultat du banc S4-0 (08/12, Opus 5.5)
+
+Script : `packages/didier_vision/tools/banc_s4_0.py` (test de sa partie pure :
+`test/unit/test_banc_s4_0.py`). Brut, répliques comprises :
+[`seances/bancs/2026-12-08-s4-0.json`](../seances/bancs/2026-12-08-s4-0.json). Personnage
+« bougon », David partenaire, monde « chantiers » ; « ce qui t'entoure » est déjà écrit à la
+manière du §5 (« d'après ta carte »). Les secondes sont comptées depuis l'envoi ; le cache de
+prompt est actif (lu sur 36 appels B sur 36).
+
+Vérifié d'abord : **Haiku 5.5 accepte l'outil forcé avec la réflexion coupée.** Sonnet 5.5 le
+refuse (doc Anthropic), donc la variante (b) tourne en `auto` + un seul outil par réponse. Une
+réflexion « au budget minimal » n'existe plus sous forme de budget (`budget_tokens` est refusé) :
+la variante (a) est donc la réflexion adaptative à l'effort `low`, en `auto` (un outil forcé
+saute la réflexion).
+
+| Configuration | 1er mot, tour sans geste (méd / pire) | Geste complet (méd / pire) | Réponse 2, 1er mot (méd / pire) | Bon outil | Parasite dit | Annonce avant l'outil | Cohérence (promesses / 60) |
+|---|---|---|---|---|---|---|---|
+| A aujourd'hui, direct | 0,60 / 0,72 s | (ligne GESTE) | — | 12/14 | 0 | 1/14 | non rejoué |
+| A, secours | 0,57 / 0,58 s (n = 2) | — | — | 13/14 | 1 | 2/14 | — |
+| **B tout par outil, direct** | **0,69 / 1,72 s** | **0,71 / 2,45 s** | **0,66 / 0,84 s** | 24/28, puis **14/14** ¹ | **0** | **0** | **2/60** |
+| B, secours | 0,80 / 1,05 s | 0,67 / 1,11 s | 0,82 / 0,98 s | 23/28 ¹ | 0 | 0 | non rejoué ² |
+| C outils libres, direct | 0,62 / 1,57 s | 1,50 / 2,05 s | — | 11/14 | 6 | 9/14 | — |
+| C, secours | 0,56 / 0,59 s (n = 3) | 0,96 / 1,14 s | — | 11/14 | 3 | 9/14 | — |
+| Ba Haiku, réflexion `low` (tours avec geste) | — | 1,50 / 2,68 s | 1,24 / 1,53 s | 8/11 | 0 | 0 | **4/60** |
+| **Bb Sonnet 5.5 sans réflexion (tours avec geste)** | — | 2,21 / 2,73 s | **1,46 / 2,32 s** | 9/11 | 0 | 0 ³ | **0/60** |
+
+¹ Première passe : « avance un peu » donnait 3 m (2 fois) et « c'est quoi ce panneau ? » un
+`aller_voir` (2 fois). La cause était dans mes descriptions d'outils, qui n'avaient pas
+l'étalonnage de `MOVE_TEMPLATE`. Une fois cet étalonnage remis dans `avancer` et `aller_voir`
+(« un peu » = 1 m, « recule » n'est pas ce geste, une question n'est pas un ordre d'y aller), on
+obtient 14/14 sur une passe. Le secours n'a été mesuré qu'avec les premières descriptions. Il y
+fait en plus **avancer d'1 m sur « recule un peu »** (2 fois sur 2).
+² Le secours n'a pas eu le banc de cohérence (budget). Dans sa réponse 2, il raconte pourtant
+3 fois sur 12 un geste « parti » comme déjà fait (« *fait le tour de la flaque* »).
+³ Sonnet écrit 7 fois sur 11 une phrase de raisonnement avant l'outil. En forme B, elle n'est
+jamais dite (seul `dire.texte` part au haut-parleur), mais elle coûte du temps.
+
+Les 60 répliques de cohérence viennent de 30 situations tirées 2 fois. Elles sont construites
+depuis E1 à E7 et le §2 (geste demandé, réponse du corps parti, refusé ou fini, tour spontané,
+carte contre vu). Une variante ne joue que les 25 situations qui demandent un geste ; les 5
+autres reprennent les tours de B, selon la décision 6. Le juge (Sonnet 5.5) a reçu les faits,
+et j'ai relu les répliques de B et de Bb : je suis d'accord avec ses verdicts. **Les deux
+promesses de B tombent toutes les deux dans la réponse qui suit la réponse du corps**
+(`s_refus_grue` : « je tourne la tête et je la regarde » après un refus, sans outil ;
+`e3_abandon` : « lâché en plein milieu » pour un pivot abandonné d'emblée). Bb n'en fait aucune
+au même endroit. Ba en fait 4, plus des répliques sans geste là où un geste était demandé
+(« Stop » et « Regarde-moi » répondus par `dire`). Un défaut reste chez B, et il ne se voit pas
+au compte : « regarde le tabouret » donne `regarder(table_basse)` 2 fois sur 2. C'est la
+substitution du 06/12, faite cette fois par la bouche. Sonnet répond qu'il ne voit pas de
+tabouret.
+
+**Conclusion (tranchée) :**
+
+1. **Forme B retenue.** Elle passe les seuils du tableau ci-dessus : premier mot médian 0,69 s
+   (seuil 1,0), pire cas 1,72 s (seuil 2,0), aucun texte parasite dit (0 sur 50 tours en direct, 0 sur 36 par le secours), aucune
+   annonce avant l'outil. Pour le bon outil, ce sont les descriptions qui décident. S4-a reprend
+   donc, outil par outil, l'étalonnage et les exemples de `MOVE_TEMPLATE`, et ajoute à `objet` :
+   « si la chose demandée n'est pas dans la liste, ne la remplace pas par une autre ». C est
+   écartée : elle annonce avant l'outil 9 fois sur 14 et fait parler la consigne (« David me
+   demande de le regarder »).
+2. **Tours avec geste : variante (b), Sonnet 5.5 sans réflexion, sur la réponse 2 et le tour de
+   continuation seulement.** La réponse 1 reste Haiku avec l'outil forcé, pour deux raisons : on
+   ne sait qu'après elle que le tour est un geste, et Sonnet refuse l'outil forcé. C'est
+   justement dans la réponse 2 que B ment (2 sur 60, le seuil étant « moins de 2 »), et c'est là
+   que Bb tient à 0. Coût : 1,46 s médian au lieu de 0,66 s pour le premier mot de la réponse 2.
+   Le tour avec geste prend donc environ 2,2 s médian (0,71 + réponse du corps + 1,46), dans la
+   fourchette de la décision 6. Le pire cas, composé des deux pires et jamais observé dans un
+   même tour, est d'environ 4,8 s. La variante (a) est écartée : elle fait pire en cohérence
+   (4/60), elle est plus lente, et sans outil forcé elle parle sans geste.
+3. **Le secours ne passe pas en l'état** : 23/28, recul transformé en avance, et des gestes
+   racontés comme faits dans la réponse 2. S4-a démarre donc avec le **secours en parole seule**
+   (§3.5). Le secours ne regagnera les outils que si un rejeu (14 phrases × 2 par OpenRouter,
+   avec les descriptions finales et Sonnet sur la réponse 2) fait au moins 26/28, sans aucune
+   avance sur « recule ».
+4. **La décision 1 du 08/12 (annoncer puis se reprendre) n'est pas nécessaire.** La forme sûre
+   ne ralentit pas les répliques ordinaires : le tour sans geste reste à un appel, 0,69 s médian,
+   comme aujourd'hui (0,60 à 0,67 s). Et le tour avec geste reste sous 2,5 s médian, même avec
+   Sonnet. Didier se tait jusqu'à la réponse du corps, puis dit vrai.
+
+Compte des appels : 500 requêtes envoyées, dont 94 perdues sur une erreur de connexion (aucune
+réponse, incident réseau) puis rejouées. **406 requêtes ont reçu une réponse**, dont 8 du juge.
+Prix et quotas : à relever à la source, aucun n'est cité ici. Limites : un seul jour ; certains
+échantillons sont petits (descriptions finales : une passe ; secours des variantes : 3 phrases) ;
+l'enchaînement « réponse 1 Haiku, réponse 2 Sonnet » est recomposé à partir des mêmes situations,
+pas joué d'un bout à l'autre ; le pire cas de Bb repose sur 11 tours.
+
 ### 3.5 Le secours
 
 Le secours reste le même modèle par OpenRouter : ce soir il a rendu le bon outil 3 fois sur 3.
