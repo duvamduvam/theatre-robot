@@ -422,7 +422,17 @@ config = {
     # réplique sur 4 du banc s'est fait couper à 200 en plein JSON d'émotion
     # (émotion perdue). 300 = marge sans ouvrir la porte aux tirades
     # (la longueur reste tenue par AI_REALTIME_RULES, pas par ce plafond).
-    "chat_llm_max_tokens": 300,
+    # 400 depuis S4-a (08/12) : la réplique est l'entrée JSON de l'outil `dire` (banc S4-0, forme
+    # B : 400).
+    "chat_llm_max_tokens": 400,
+    # Réponse qui suit la réponse du CORPS, et tour de continuation d'une tâche (lot S4-a, banc
+    # S4-0 du 08/12, variante Bb) : Sonnet 5.5 sans réflexion (« minimal » -> réflexion coupée
+    # `between_tools` + effort low, llm_providers.anthropic_thinking_options). 0 promesse sur 60
+    # au banc de cohérence contre 2 pour Haiku, toutes deux dans cette réponse-là ; premier mot
+    # 1,46 s médian (0,66 s pour Haiku), payé seulement aux tours de geste. Sonnet refuse l'outil
+    # forcé : il ne reçoit que `dire` (llm_providers.OUTIL_FORCE_REFUSE).
+    "chat_llm_apres_corps_model": "anthropic/claude-sonnet-5.5",
+    "chat_llm_apres_corps_extra_body": {"reasoning": {"effort": "minimal"}},
 
     # STT local (didier_vision/ai/stt.py, FasterWhisperStt) : "base" retenu comme
     # meilleur compromis précision/latence au 10/07. Repli documenté : "tiny"

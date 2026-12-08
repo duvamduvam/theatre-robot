@@ -1,0 +1,151 @@
+"""Tests de didier_vision/ai/outils.py — les outils de la bouche (lot S4-a, 08/12). Module PUR.
+
+Gravé : la liste fermée (§4.1 de l'étude S4), son étalonnage (banc S4-0, note ¹), la traduction
+de chaque appel en demande du contrat chat_move, la lecture au fil de l'eau de `dire.texte`, et
+l'historique au format de l'API. Valeurs attendues écrites en dur.
+"""
+import json
+
+import pytest
+
+from didier_vision.ai import outils
+
+
+def test_liste_fermee_des_outils():
+    assert [o["name"] for o in outils.OUTILS_GESTES] == [
+        "aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer", "regarder",
+        "s_arreter", "repartir"]
+    assert outils.EMOTIONS == ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
+    for o in outils.OUTILS_GESTES + [outils.outil_dire(True)]:
+        assert o["input_schema"]["additionalProperties"] is False
+
+
+def test_etalonnage_repris_du_prompt_de_prod():
+    """Banc S4-0, note ¹ : sans l'étalonnage de l'ex-MOVE_TEMPLATE, « avance un peu » donnait 3 m
+    et « c'est quoi ce panneau ? » un aller_voir."""
+    desc = {o["name"]: o["description"] for o in outils.OUTILS_GESTES}
+    assert "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3" in desc["avancer"]
+    assert "« recule » n'est PAS ce geste" in desc["avancer"]
+    assert "n'est pas un ordre d'y aller" in desc["aller_voir"]
+
+
+def test_un_objet_absent_ne_se_remplace_pas():
+    """Banc S4-0 : « regarde le tabouret » donnait regarder(table_basse). La consigne est dans le
+    champ de chaque outil qui nomme un objet."""
+    interdit = "ne la remplace JAMAIS par un autre objet"
+    champs = [o["input_schema"]["properties"].get("objet") or o["input_schema"]["properties"].get("cible")
+              for o in outils.OUTILS_GESTES if o["name"] in
+              ("aller_voir", "faire_le_tour", "tourner_vers", "regarder")]
+    assert len(champs) == 4 and all(interdit in c["description"] for c in champs)
+
+
+@pytest.mark.parametrize("nom, entree, attendu", [
+    ("aller_voir", {"objet": " anneaux "}, {"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}),
+    ("faire_le_tour", {"objet": "poubelle_tri", "sens": "droite"},
+     {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "droite", "origine": "david"}),
+    ("tourner_vers", {"objet": "banc"}, {"cmd": "tourner_vers", "objet": "banc", "origine": "david"}),
+    ("tourner", {"cote": "gauche"}, {"cmd": "tourner", "angle_deg": 90, "origine": "david"}),
+    ("tourner", {"cote": "droite"}, {"cmd": "tourner", "angle_deg": -90, "origine": "david"}),
+    ("tourner", {"cote": "demi_tour"}, {"cmd": "tourner", "angle_deg": 180, "origine": "david"}),
+    ("avancer", {"metres": 1}, {"cmd": "avancer", "metres": 1, "origine": "david"}),
+    ("avancer", {"metres": 5}, {"cmd": "avancer", "metres": 5, "origine": "david"}),
+    ("repartir", {}, {"cmd": "go", "origine": "david"}),
+    ("regarder", {"cible": "banc"}, {"cmd": "pause", "origine": "david", "objet": "banc"}),
+    ("regarder", {"cible": "tabouret"}, {"cmd": "pause", "origine": "david", "objet": "tabouret"}),
+    # Un arrêt de la bouche est une PROPOSITION (lot S1), quelle que soit l'origine du tour.
+    ("s_arreter", {}, {"cmd": "stop", "origine": "didier"}),
+])
+def test_appel_vers_demande_du_contrat(nom, entree, attendu):
+    d = outils.demande(nom, entree, "david")
+    assert (d.payload, d.refus, d.regard_deg) == (attendu, None, None)
+
+
+@pytest.mark.parametrize("cible, angle", [("droite", -60), ("gauche", 60), ("devant", 0), ("Droite", -60)])
+def test_regarder_un_cote_pause_et_regard_de_la_bouche(cible, angle):
+    d = outils.demande("regarder", {"cible": cible}, "david")
+    assert (d.payload, d.regard_deg) == ({"cmd": "pause", "origine": "david"}, angle)
+
+
+@pytest.mark.parametrize("nom, entree, raison", [
+    ("avancer", {"metres": 0}, "recul"),
+    ("avancer", {"metres": -2}, "recul"),
+    ("avancer", {"metres": 6}, "hors_bornes"),
+    ("avancer", {"metres": True}, "illisible"),
+    ("avancer", {"metres": float("nan")}, "illisible"),
+    ("aller_voir", {"objet": "  "}, "illisible"),
+    ("tourner", {"cote": "derriere"}, "illisible"),
+    ("regarder", {}, "illisible"),
+    ("voler", {}, "illisible"),
+])
+def test_appel_hors_contrat_devient_un_refus_jamais_un_geste(nom, entree, raison):
+    d = outils.demande(nom, entree, "david")
+    assert d.payload is None
+    assert d.refus == {"effect": "invalid", "reason": raison, "name": None, "source": "chat"}
+
+
+def test_tour_sans_sens_par_la_gauche():
+    assert outils.demande("faire_le_tour", {"objet": "banc"}, "david").payload["sens"] == "gauche"
+
+
+def _par_morceaux(json_brut, taille):
+    lecteur, sortie = outils.TexteEnFlux(), []
+    for i in range(0, len(json_brut), taille):
+        sortie.append(lecteur.feed(json_brut[i:i + taille]))
+    return sortie
+
+
+@pytest.mark.parametrize("taille", [1, 2, 3, 7, 1000])
+def test_texte_au_fil_de_l_eau_echappements_coupes(taille):
+    brut = json.dumps({"emotion": "happy", "texte": "Il a dit \"non\".\nÇa, c'est 😀 *rit* !"},
+                      ensure_ascii=True)
+    assert "".join(_par_morceaux(brut, taille)) == "Il a dit \"non\".\nÇa, c'est 😀 *rit* !"
+
+
+def test_texte_rendu_des_qu_il_arrive():
+    lecteur = outils.TexteEnFlux()
+    assert lecteur.feed('{"emotion": "sad", "te') == ""
+    assert lecteur.feed('xte": "Bon') == "Bon"
+    assert lecteur.feed('jour.\\') == "jour."
+    assert lecteur.feed('u00e9"}') == "é"
+    assert lecteur.feed(' "apres": "rien"') == ""
+
+
+def test_tronque_jamais_un_resultat_ni_didier_en_tete():
+    h = [{"role": "user", "content": "A"},
+         {"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "avancer", "input": {}}]},
+         {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "1", "content": "PARTI"}]},
+         {"role": "assistant", "content": [{"type": "tool_use", "id": "2", "name": "dire", "input": {}}]},
+         {"role": "user", "content": "B"}]
+    assert outils.tronque(h, 4) == [{"role": "user", "content": "B"}]
+    assert outils.tronque(h, 5) == h
+    assert outils.tronque(h, 0) == []
+
+
+def test_vers_api_resultat_dit_et_fusion():
+    messages = [{"role": "user", "content": "A"},
+                {"role": "assistant", "content": [{"type": "tool_use", "id": "d1", "name": "dire",
+                                                   "input": {"texte": "x"}}]},
+                {"role": "user", "content": "B"},
+                {"role": "user", "content": "C"}]
+    assert outils.vers_api(messages) == [
+        {"role": "user", "content": [{"type": "text", "text": "A"}]},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "d1", "name": "dire",
+                                           "input": {"texte": "x"}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "d1", "content": "Dit."},
+                                     {"type": "text", "text": "B"}, {"type": "text", "text": "C"}]}]
+
+
+def test_vers_openai_messages():
+    tours = [{"role": "user", "content": [{"type": "text", "text": "Va."}]},
+             {"role": "assistant", "content": [{"type": "tool_use", "id": "g", "name": "aller_voir",
+                                                "input": {"objet": "banc"}}]},
+             {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "g", "content": "PARTI"},
+                                          {"type": "text", "text": "(rappel)"}]}]
+    assert outils.vers_openai_messages("SYS", tours) == [
+        {"role": "system", "content": "SYS"},
+        {"role": "user", "content": "Va."},
+        {"role": "assistant", "content": None, "tool_calls": [
+            {"id": "g", "type": "function", "function": {"name": "aller_voir",
+                                                         "arguments": '{"objet": "banc"}'}}]},
+        {"role": "tool", "tool_call_id": "g", "content": "PARTI"},
+        {"role": "user", "content": "(rappel)"}]

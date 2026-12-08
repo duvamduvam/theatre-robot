@@ -51,14 +51,13 @@ CORRÉLATION (15/11 21:21, séance : « aller voir l'éléphant » roulait encor
        l'ordre (director_node._reply puis _accept_maneuver).
 ÉCHEC (18/11 21:35, séance de la lettre sur le banc : « aller voir banc » refusé, la réplique
        qui le disait n'avait pas de geste et la tâche se fermait « fini ») : la continuation
-       servie dit si le geste a ÉCHOUÉ (`pop_suite` -> Suite.echec) — la conversation contrôle
-       alors la réplique (didier_vision.ai.raccord) — et une réplique sans geste ferme la tâche
+       servie dit si le geste a ÉCHOUÉ (`pop_suite` -> Suite.echec) — et une réplique sans geste ferme la tâche
        par `close_without_gesture`, qui rend « échec » après un geste refusé, « fini » sinon.
 REFUS DIT UNE FOIS (lot « réglages de parole », 28/11) : depuis S2b, le refus du JEU (et celui
-       du tableau des objets) est donné à l'appel 2 de la bouche, qui le dit tout de suite. En
+       du tableau des objets) est le résultat de l'outil de la bouche (S4-a), qui le dit tout de suite. En
        faire AUSSI une continuation le faisait redire au silence suivant. La bouche le signale
        (`refus_deja_dit`, AVANT que la réponse n'atteigne `on_reply`) : ce refus-là ferme la
-       tâche (CLOSE_FAILED_DIT) sans continuation. L'appel 2 ne porte aucun geste : la tâche ne
+       tâche (CLOSE_FAILED_DIT) sans continuation. La réponse qui le dit n'a que `dire` : la tâche ne
        peut pas enchaîner, la fermer est le seul état vrai. Un refus que la bouche n'a PAS reçu
        (verdict tardif du régisseur, réponse après le délai de garde) reste dit par ici.
 """
@@ -99,7 +98,7 @@ CONTINUE_REASONS = {
 # EXACTS gravés en test (ils sont dans le journal du chat, relu au débrief).
 CLOSE_DONE = "fini"
 CLOSE_FAILED = "échec : geste refusé"
-# Refus DÉJÀ dit par l'appel 2 de la bouche (lot « réglages de parole », 28/11) : la tâche se
+# Refus DÉJÀ dit par la bouche (résultat de son outil) (lot « réglages de parole », 28/11) : la tâche se
 # ferme sans continuation (cf. refus_deja_dit).
 CLOSE_FAILED_DIT = "échec : refus déjà dit"
 
@@ -107,7 +106,9 @@ CLOSE_FAILED_DIT = "échec : refus déjà dit"
 @dataclass(frozen=True)
 class Suite:
     """Continuation servie à la conversation : la direction, et si elle annonce un geste ÉCHOUÉ
-    (refusé ou resté sans réponse) — la réplique qui suit est alors contrôlée."""
+    (refusé ou resté sans réponse). Lot S4-a : plus aucune réplique n'est « contrôlée » (le juge
+    par motifs est parti) : `echec` n'a plus de lecteur dans la conversation ; il est gardé pour
+    S4-b, qui remet la fin du geste à la bouche (étude S4 §4.2)."""
     texte: str
     echec: bool
 
@@ -115,7 +116,7 @@ class Suite:
 # Fin commune du texte de continuation (spec §9.1, texte EXACT).
 _TASK_TAIL = ("Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie, "
               "dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
-              "finie, dis-le en une phrase, SANS clé de geste.")
+              "finie, dis-le en une phrase, avec `dire` seul.")
 
 # Geste REFUSÉ ou resté sans réponse (15/11, spec §9.6) — textes gravés dans
 # les tests. Délai au-delà duquel un geste ni accepté ni refusé est déclaré
@@ -173,9 +174,9 @@ OBJET_HORS_ATTEINTE = {
 }
 _REFUSED_TAIL = ("Ta tâche, demandée par David : « {request} ». Dis-le en personnage, en une "
                  "phrase : ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là ; si un "
-                 "autre geste sert la tâche, fais-le, sinon dis que tu ne peux pas, SANS clé de geste.")
+                 "autre geste sert la tâche, fais-le, sinon dis que tu ne peux pas, avec `dire` seul.")
 _REFUSED_FINAL_TAIL = ("Ta tâche, demandée par David : « {request} », s'arrête là. Dis-le en "
-                       "personnage, en une phrase : ne prétends JAMAIS l'avoir fait, et SANS clé de geste.")
+                       "personnage, en une phrase : ne prétends JAMAIS l'avoir fait ; réponds avec `dire` seul.")
 
 
 def refusal_reason(payload) -> str:
@@ -274,7 +275,7 @@ class MoveTask:
         self._last_failed = False
         # Raison de la dernière fermeture (journal, tests) ; None = aucune encore.
         self.last_close: Optional[str] = None
-        # Refus déjà dit par l'appel 2 (cf. refus_deja_dit) : (demande, instant), ou None.
+        # Refus déjà dit par la bouche (cf. refus_deja_dit) : (demande, instant), ou None.
         self._dit: Optional[tuple] = None
 
     @property
@@ -400,7 +401,7 @@ class MoveTask:
             return self._apply_reply_locked(payload, now)
 
     def refus_deja_dit(self, payload, now: float) -> None:
-        """La bouche vient de donner ce refus à son appel 2 (conversation.note_reponse_corps) :
+        """La bouche vient de recevoir ce refus comme résultat de son outil (conversation) :
         quand il atteindra `on_reply` (juste après, même thread de chat_node ; ou déjà rangé en
         réponse précoce), il fermera la tâche sans continuation. Apparié par ÉGALITÉ de
         `demande`, valable EARLY_REPLY_S."""

@@ -900,7 +900,9 @@ def test_la_conf_des_machines_a_quitte_legacy():
                  "robot/systemd/avahi-alias-didier.service", "vision/docker/Dockerfile",
                  "vision/rpi/asound.conf", "vision/secret.example", "vision/mediamtx/mediamtx.yml"):
         assert (MACHINES / neuf).is_file(), neuf
-    assert (PACKAGES / "didier_vision" / "tools" / "banc_bouche.py").is_file()
+    # S4-a (08/12) : banc_bouche.py et banc_coherence.py (protocole GESTE) sont partis ;
+    # banc_s4_0.py les remplace (mêmes phrases, rejeu de la cohérence sur le code de prod).
+    assert (PACKAGES / "didier_vision" / "tools" / "banc_s4_0.py").is_file()
 
 
 def test_la_sim_vit_dans_machines_sim():

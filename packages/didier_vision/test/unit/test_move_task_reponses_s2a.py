@@ -15,7 +15,7 @@ DEMANDE = "fais le tour de l'éléphant"
 CONTINUATION = (
     "Ton geste « tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
     "« fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais "
-    "le geste suivant ; si elle est finie, dis-le en une phrase, SANS clé de geste.")
+    "le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
 
 
 def _jeu(demande, effect, reason=None, **extra):

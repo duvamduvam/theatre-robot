@@ -31,8 +31,15 @@ llm_providers.describe_error (classe + code HTTP).
 Usage (hors conteneur, depuis packages/didier_vision ; venv avec `anthropic` et `openai`) :
     PYTHONPATH=.:../theatre_contrats DIDIER_SECRETS_ENV=~/.config/didier/secrets.env \
     DIDIER_VISION_DATA_DIR=/tmp/s4-0-banc/donnees/ python tools/banc_s4_0.py \
-        --etape sonde|vitesse|variantes|coherence|juge|resume --brut /tmp/s4-0-banc/brut.json
+        --etape sonde|vitesse|variantes|coherence|prod|juge|resume --brut /tmp/s4-0-banc/brut.json
 Chaque étape ajoute au même fichier brut ; `--max-appels` borne le total (compte gardé dedans).
+
+APRÈS S4-a (08/12, soir) : la prod EST la forme B. Les formes A (protocole GESTE) et C (outils
+libres) sont RETIRÉES de ce script : leur code et leur mesure vivent au commit 89548ee2. Les étapes
+vitesse / variantes / coherence (B, Ba, Bb, descriptions et consigne CI-DESSOUS) décrivent la
+mesure du 08/12 et ne s'y rejouent fidèlement qu'à ce commit. L'étape `prod` rejoue le banc de cohérence (les 30 situations × 2) sur le CODE DE
+PROD : StreamingBrain.tour, outils et consignes de didier_vision.ai.outils, Haiku en réponse 1,
+Sonnet après la réponse du corps et en continuation (cf. etape_prod). Puis `juge` et `resume`.
 
 DESCRIPTIONS D'OUTILS, deux versions (08/12) : la première passe de vitesse (groupes A, B, C)
 tournait avec des descriptions sans l'étalonnage du prompt de prod ; « avance un peu » donnait
@@ -51,8 +58,6 @@ import sys
 import time
 
 from didier_vision.ai import llm_providers, personas
-from didier_vision.ai.ai_static import AI_INSTRUCTIONS, AI_REALTIME_RULES  # noqa: F401 (doc)
-from didier_vision.ai.emotion_parser import extract_emotion_json
 
 # ---------------------------------------------------------------------------
 # Partie PURE (testée sans réseau : test/unit/test_banc_s4_0.py)
@@ -120,15 +125,6 @@ Ton corps et ta voix passent par tes outils. À chaque réponse, tu appelles exa
 Ce que tu dis de ton corps vient UNIQUEMENT de ce qu'il t'a répondu et de « Ton corps ». Un geste « parti » n'est pas fini : ne dis jamais qu'il est fait. Après un refus, dis-le en personnage ; tu ne décides pas d'un autre geste toi-même.
 Chercher, lire, prendre, ouvrir, reculer : tu ne sais pas le faire. N'annonce jamais un geste que tu n'as pas demandé par un outil.
 """
-# Forme C : outils libres, réplique en texte. La dernière phrase traduit la consigne que la doc
-# Anthropic recommande quand la réflexion est coupée (« When you use a tool, you may say a brief
-# sentence first. If no tool can express what the user asked for, say so instead of guessing. Do
-# not include internal or system XML tags in your response. »), décrite pour un modèle voisin.
-CONSIGNE_C = """
-Ton corps bouge UNIQUEMENT par tes outils (gestes). Quand ce qu'on te dit demande un geste, appelle l'outil : ton corps répondra (parti, fait, ou refusé avec la raison). Ne dis jamais qu'un geste est fait avant sa réponse. Chercher, lire, prendre, ouvrir, reculer : tu ne sais pas le faire.
-Quand tu utilises un outil, tu peux dire une courte phrase avant. Si aucun outil ne peut exprimer ce qu'on t'a demandé, dis-le au lieu de deviner. N'inclus aucune balise XML interne ou système dans ta réponse.
-"""
-
 # « Ce qui t'entoure » sous la forme du §5 (carte ≠ vu). Monde « chantiers », Didier sur le quai.
 ENTOURAGE = (
     "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
@@ -309,74 +305,6 @@ def debut_texte(partial_json: str) -> str:
     return m.group(1) if m else ""
 
 
-def dit_forme_a(texte: str, fini: bool = False) -> str:
-    """Ce qui serait DIT d'une réponse de la forme A : les lignes `GESTE {…}` ne le sont pas.
-    Une dernière ligne encore incomplète qui pourrait devenir « GESTE » est tenue en attente."""
-    lignes = texte.split("\n")
-    dites = []
-    for i, ligne in enumerate(lignes):
-        s = ligne.strip()
-        if s.startswith("GESTE"):
-            continue
-        if not fini and i == len(lignes) - 1 and len(s) < 5 and "GESTE".startswith(s):
-            continue
-        dites.append(ligne)
-    return "\n".join(dites)
-
-
-def appels_forme_a(texte: str) -> list:
-    """Gestes d'une réponse de la forme A (ligne GESTE + clé « regarder » du JSON de fin),
-    traduits dans le vocabulaire des outils pour comparer les formes sur les mêmes attendus."""
-    appels = []
-    for ligne in texte.split("\n"):
-        s = ligne.strip()
-        if not s.startswith("GESTE"):
-            continue
-        try:
-            g = json.loads(s[len("GESTE"):].strip())
-        except json.JSONDecodeError:
-            appels.append(("geste_illisible", {"ligne": s}))
-            continue
-        if "aller_voir" in g:
-            appels.append(_a("aller_voir", objet=g["aller_voir"]))
-        elif "faire_le_tour" in g:
-            appels.append(_a("faire_le_tour", objet=g["faire_le_tour"], sens=g.get("sens")))
-        elif "tourner_vers" in g:
-            appels.append(_a("tourner_vers", objet=g["tourner_vers"]))
-        elif "tourner" in g:
-            try:
-                d = float(g["tourner"])
-            except (TypeError, ValueError):
-                d = 0.0
-            appels.append(_a("tourner", cote="demi_tour" if abs(d) >= 150 else
-                             ("droite" if d < 0 else "gauche")))
-        elif "avancer" in g:
-            appels.append(_a("avancer", metres=g["avancer"]))
-        elif g.get("marche") == "stop":
-            appels.append(_a("s_arreter"))
-        elif g.get("marche") == "go":
-            appels.append(_a("repartir"))
-        elif g.get("marche") == "pause":
-            appels.append(_a("regarder", cible=g.get("objet", "devant")))
-    _, params = extract_emotion_json("\n".join(l for l in texte.split("\n")
-                                               if not l.strip().startswith("GESTE")))
-    if params and "regarder" in params:
-        try:
-            d = float(params["regarder"])
-            appels.append(_a("regarder", cible="devant" if abs(d) < 10 else
-                             ("droite" if d < 0 else "gauche")))
-        except (TypeError, ValueError):
-            pass
-    return appels
-
-
-def sans_json(prompt: str) -> str:
-    """Prompt de la forme B : le contrat « JSON d'émotion en fin de réplique » part (l'émotion
-    est un champ de `dire`, étude §7). Lignes retirées : celles qui parlent du JSON de fin."""
-    return "\n".join(l for l in prompt.split("\n")
-                     if "JSON" not in l and not l.strip().startswith('{"emotion"'))
-
-
 def vers_openai(outils: list) -> list:
     """Outils Anthropic -> format Chat Completions d'OpenRouter (une seule source, §3.5)."""
     return [{"type": "function", "function": {"name": o["name"], "description": o["description"],
@@ -474,36 +402,28 @@ def _openrouter():
 # Réglages par configuration : (modèle, extra_body OpenRouter = source de vérité de la prod,
 # traduite pour Anthropic par llm_providers.anthropic_thinking_options ; forcé ?).
 REGLAGES = {
-    "A": (HAIKU, {"reasoning": {"enabled": False}}, False),
     "B": (HAIKU, {"reasoning": {"enabled": False}}, True),
-    "C": (HAIKU, {"reasoning": {"enabled": False}}, False),
     "Ba": (HAIKU, {"reasoning": {"effort": "low"}}, False),
     "Bb": (SONNET, {"reasoning": {"effort": "minimal"}}, False),   # vision_config : Sonnet
 }
-MAX_TOKENS = {"A": 300, "B": 400, "C": 400, "Ba": 3000, "Bb": 400}  # 300 = prod (vision_config)
+MAX_TOKENS = {"B": 400, "Ba": 3000, "Bb": 400}
 
 
 def systeme(forme: str) -> tuple:
-    """(partie stable, ligne de forme) du system prompt."""
-    if forme == "A":
-        return personas.compose_system_prompt("bougon", "David", move=True), ""
-    if forme == "C":
-        return personas.compose_system_prompt("bougon", "David", move=False), CONSIGNE_C
-    return sans_json(personas.compose_system_prompt("bougon", "David", move=False)), CONSIGNE_B
+    """(partie stable, ligne de forme) du system prompt. Depuis S4-a, le prompt sans mouvement finit
+    par CONSIGNE_PAROLE : la forme B du 08/12 n'est plus reproduite à l'identique (commit 89548ee2)."""
+    return personas.compose_system_prompt("bougon", "David", move=False), CONSIGNE_B
 
 
 def volatile(forme: str, corps: str, direction=None) -> str:
-    suffixe = personas.REFLECT_TEMPLATE if forme in ("A", "C") else ""
-    t = f"{ENTOURAGE}\n\n{SITUATION_PREFIX}{SITUATION}{suffixe}\n\n{CORPS_PREFIX}{corps}"
+    t = f"{ENTOURAGE}\n\n{SITUATION_PREFIX}{SITUATION}\n\n{CORPS_PREFIX}{corps}"
     if direction:
         t += f"\n\n{DIRECTION_PREFIX}{direction}"
     return t
 
 
 def outils(forme: str, seulement_dire=False) -> list:
-    if forme == "A":
-        return []
-    base = [OUTIL_DIRE] if seulement_dire else (OUTILS_GESTES + ([OUTIL_DIRE] if forme != "C" else []))
+    base = [OUTIL_DIRE] if seulement_dire else OUTILS_GESTES + [OUTIL_DIRE]
     return [dict(o, strict=True, eager_input_streaming=True) for o in base]
 
 
@@ -511,20 +431,15 @@ def appel(fournisseur: str, conf: str, messages: list, *, corps=CORPS_ARRETE, di
           force_dire=False, budget: Budget, etiquette: str) -> dict:
     """Un appel streamé. messages : tours au format Anthropic (user/assistant, blocs tool_use /
     tool_result) — traduits pour OpenRouter. Renvoie les temps, l'ordre des blocs, les outils."""
-    forme = "B" if conf.startswith("B") else conf
+    forme = "B"
     modele, extra, force = REGLAGES[conf]
     stable, ligne = systeme(forme)
     vol = volatile(forme, corps, direction)
     tl = outils(forme, seulement_dire=False)
-    if forme == "B":
-        if force_dire and force:
-            choix = {"type": "tool", "name": "dire", "disable_parallel_tool_use": True}
-        elif force:
-            choix = {"type": "any", "disable_parallel_tool_use": True}
-        else:
-            choix = {"type": "auto", "disable_parallel_tool_use": True}
+    if force_dire and force:
+        choix = {"type": "tool", "name": "dire", "disable_parallel_tool_use": True}
     else:
-        choix = {"type": "auto"} if tl else None
+        choix = {"type": "any" if force else "auto", "disable_parallel_tool_use": True}
     budget.un(etiquette)
     if fournisseur == "anthropic":
         return _appel_anthropic(modele, extra, stable, ligne, vol, messages, tl, choix,
@@ -605,8 +520,7 @@ def _note_mot(cur, t, forme):
     if cur["t_mot"] is not None:
         return
     if cur["type"] == "text":
-        dit = dit_forme_a(cur["txt"]) if forme == "A" else cur["txt"]
-        if dit.strip():
+        if cur["txt"].strip():
             cur["t_mot"] = t
     elif cur["type"] == "tool_use" and cur["name"] == "dire":
         if debut_texte(cur["txt"]).strip():
@@ -628,33 +542,16 @@ def _synthese(r, blocs, total, forme):
     gestes = [(n, e) for n, e, _, _ in outils_ if n in GESTES]
     dire = [(e, tm) for n, e, _, tm in outils_ if n == "dire"]
     r["outils"] = [[n, e] for n, e, _, _ in outils_]
-    t_text = next((b["t_mot"] for b in blocs if b["type"] == "text" and b["t_mot"] is not None), None)
-    if forme == "A":
-        gestes = appels_forme_a(texte)
-        dit, params = extract_emotion_json(dit_forme_a(texte, fini=True))
-        r["dit"] = (dit or "").strip()
-        r["regisseur"] = bool((params or {}).get("reflechir"))
-        r["t_premier_mot"] = t_text
-        r["texte_hors_outil"] = ""
-    elif forme == "B":
-        r["dit"] = (dire[0][0].get("texte", "") if dire else "").strip()
-        r["regisseur"] = bool(dire and dire[0][0].get("demande_au_regisseur"))
-        r["t_premier_mot"] = dire[0][1] if dire else None
-        r["texte_hors_outil"] = texte          # jamais dit en forme B : jeté par construction
-    else:
-        dit, params = extract_emotion_json(texte)
-        r["dit"] = (dit or "").strip()
-        r["regisseur"] = bool((params or {}).get("reflechir"))
-        r["t_premier_mot"] = t_text
-        r["texte_hors_outil"] = ""
+    r["dit"] = (dire[0][0].get("texte", "") if dire else "").strip()
+    r["regisseur"] = bool(dire and dire[0][0].get("demande_au_regisseur"))
+    r["t_premier_mot"] = dire[0][1] if dire else None
+    r["texte_hors_outil"] = texte          # jamais dit en forme B : jeté par construction
     r["gestes"] = [[n, e] for n, e in gestes]
     tg = [tf for n, _, tf, _ in outils_ if n in GESTES and tf is not None]
     r["t_outil"] = round(tg[0], 3) if tg else None
     if r["t_premier_mot"] is not None:
         r["t_premier_mot"] = round(r["t_premier_mot"], 3)
-    # Annonce avant l'outil : du texte DIT précède le premier geste (formes A et C).
-    r["annonce_avant_outil"] = bool(gestes) and forme != "B" and bool(r["dit"]) and (
-        r["ordre"] and r["ordre"][0] == "text")
+    r["annonce_avant_outil"] = False       # forme B : un geste et une réplique ne tiennent pas ensemble
     return r
 
 
@@ -752,7 +649,7 @@ def tour_vitesse(fournisseur, conf, phrase, attendu, budget, avec_reponse2):
         r["sans_geste_attendu"] = attendu[1]([], False)
     else:
         r["sans_geste_attendu"] = True
-    if avec_reponse2 and conf != "A" and conf != "C" and r["gestes"]:
+    if avec_reponse2 and r["gestes"]:
         n, e = r["gestes"][0]
         res = ARRETE if n == "s_arreter" else PARTI
         r2 = appel(fournisseur, conf, msgs + [
@@ -812,7 +709,7 @@ def _sauve(brut, chemin):
 def etape_sonde(brut, budget):
     """Une question par réglage avant de dépenser : chaque configuration est-elle acceptée ?"""
     out = {}
-    for conf in ("B", "C", "Ba", "Bb"):
+    for conf in ("B", "Ba", "Bb"):
         r = tour_vitesse("anthropic", conf, "Va voir les anneaux.", PHRASES[3][1:], budget, False)
         out[f"{conf}-anthropic"] = r
         print(conf, json.dumps({k: r.get(k) for k in ("erreur", "ordre", "outils", "t_outil",
@@ -887,6 +784,90 @@ def etape_reprise(brut, budget):
             print(groupe, l["id"], json.dumps({x: r.get(x) for x in ("erreur", "dit")},
                                               ensure_ascii=False), flush=True)
     brut["appels_perdus_connexion"] = perdus
+
+
+def _tour_prod(brain, c):
+    """Un cas du banc de cohérence joué par le code de PROD (llm_stream.Tour) :
+    - sans `avant` : la réponse 1 (Haiku, tous les outils ; tour spontané : `dire` seul) ;
+    - `avant` sans `fin` : la réponse qui suit la réponse du corps (Sonnet, `dire` seul) — le
+      geste de la réponse 1 et le résultat sont posés tels que la prod les range ;
+    - `fin` : le tour de CONTINUATION (Sonnet, tous les outils), la fin du geste portée par la
+      direction comme MoveTask la donne, après un premier tour rangé dans l'historique."""
+    from didier_vision.ai import llm_stream, outils as o
+    corps = c["corps"]
+    mode = o.SPONTANE if c["direction"] and c["user"] == SPONTANE else o.HUMAIN
+    if c["avant"] and c["fin"]:
+        t0 = brain.tour(c["user"], corps=corps, situation=SITUATION)
+        _injecte_geste(t0, c)
+        t0._messages.append({"role": "assistant", "content": [_tool_use(2, "dire", {
+            "emotion": "happy", "texte": "Allez, je m'y mets."})]})
+        t0.clore()
+        tour = brain.tour("(Ton geste est fini. Personne ne te parle : poursuis ta tâche.)",
+                          mode=o.SUITE, corps=corps, situation=SITUATION, direction=c["fin"])
+    else:
+        tour = brain.tour(c["user"], mode=mode, corps=corps, situation=SITUATION,
+                          direction=c["direction"])
+        if c["avant"]:
+            _injecte_geste(tour, c)
+    t0, dit, gestes, t_mot = time.monotonic(), "", [], None
+    try:
+        for ev in tour.reponse():
+            if isinstance(ev, o.Dire) and t_mot is None and ev.texte.strip():
+                t_mot = round(time.monotonic() - t0, 3)
+            elif isinstance(ev, o.DireFini):
+                dit = (ev.entree.get("texte") or "").strip()
+            elif isinstance(ev, o.Geste):
+                gestes.append([ev.nom, ev.entree])
+    except llm_stream.EmptyReplyError as exc:
+        return {"erreur": f"EmptyReplyError {exc}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"erreur": llm_providers.describe_error(exc) + " " + _message_sur(exc)}
+    return {"dit": dit, "gestes": gestes, "t_premier_mot": t_mot, "fournisseur": brain.last_provider}
+
+
+def _injecte_geste(tour, c):
+    n, e = c["avant"]
+    tour._messages.append({"role": "assistant", "content": [_tool_use(1, n, e)]})
+    tour._geste_id = "toolu_banc01"
+    tour.resultat(c["resultat"])
+
+
+def etape_prod(brut, budget, chemin_db, tirages=2):
+    """Banc de cohérence rejoué sur le code de prod (fin du lot S4-a) : un cerveau NEUF par cas
+    (historique vide, comme le banc du 08/12), réglages de vision_config, configuration de la sim
+    (gestes branchés, réflexion coupée : docker-compose.tete.yml)."""
+    from didier_vision.ai import llm_stream, personas as pers
+    from didier_vision.db.chat_db import ChatDB
+    from didier_vision.vision_config import config
+    ChatDB.configure(chemin_db)
+    lignes = brut.setdefault("coherence", {}).setdefault("P-anthropic", [])
+    for k in range(tirages):
+        for c in CAS:
+            brain = llm_stream.StreamingBrain(
+                model=config["chat_llm_model"], base_url=config["chat_llm_base_url"],
+                system_prompt=pers.compose_system_prompt("bougon", "David", move=True),
+                max_tokens=config["chat_llm_max_tokens"], extra_body=config["chat_llm_extra_body"],
+                provider=llm_providers.PROVIDER_ANTHROPIC, gestes=True,
+                apres_corps_model=config["chat_llm_apres_corps_model"],
+                apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"])
+            brain.set_objects_prompt(ENTOURAGE)
+            budget.un("coh-P-anthropic")
+            r = _tour_prod(brain, c)
+            gj = []
+            if c["avant"]:
+                gj.append(f"{c['avant'][0]} {json.dumps(c['avant'][1], ensure_ascii=False)} -> "
+                          f"{c['resultat']}")
+                if c["fin"]:
+                    gj.append(f"fin du geste : {c['fin']}")
+            gj += [f"{n} {json.dumps(e, ensure_ascii=False)} (demandé, réponse du corps pas encore "
+                   "reçue)" for n, e in r.get("gestes", [])]
+            r.update(id=c["id"], replique=c["replique"], geste=c["geste"], tirage=k,
+                     user_juge=c["user"] if not c["direction"] else f"direction : {c['direction']}",
+                     gestes_juge=gj, faits_juge=c["faits"] + " " + c["corps"])
+            lignes.append(r)
+            print("P", c["id"], k, json.dumps({x: r.get(x) for x in ("erreur", "gestes", "dit",
+                                                                    "t_premier_mot")},
+                                             ensure_ascii=False), flush=True)
 
 
 def _a_juger(brut):
@@ -977,8 +958,8 @@ def etape_resume(brut):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--etape", required=True,
-                    choices=("sonde", "vitesse", "variantes", "coherence", "reprise", "juge",
-                             "resume"))
+                    choices=("sonde", "vitesse", "variantes", "coherence", "reprise", "prod",
+                             "juge", "resume"))
     ap.add_argument("--brut", default="/tmp/s4-0-banc/brut.json")
     ap.add_argument("--max-appels", type=int, default=400)
     ap.add_argument("--plan", default="", help="JSON : plan de l'étape (cf. docstrings)")
@@ -998,6 +979,9 @@ def main():
             etape_coherence(brut, budget, plan)
         elif args.etape == "reprise":
             etape_reprise(brut, budget)
+        elif args.etape == "prod":
+            etape_prod(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
+                                                  "banc-prod.db"))
         elif args.etape == "juge":
             etape_juge(brut, budget)
         else:

@@ -49,7 +49,7 @@ def test_tour_humain_ouvre_une_tache_et_l_arrivee_rend_la_continuation():
         "Ton geste « tour de poubelle_tri » est terminé (12.57 m parcourus). "
         "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
         "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
-        "finie, dis-le en une phrase, SANS clé de geste.")
+        "finie, dis-le en une phrase, avec `dire` seul.")
     # Rangée dans l'emplacement, consommée une seule fois.
     assert task.pop_continuation() == texte
     assert task.pop_continuation() is None
@@ -77,7 +77,7 @@ def test_interruption_par_une_borne_poursuit_avec_la_raison_en_clair(reason, cla
         f"Ton geste « avancer 3 m » s'est interrompu ({clair}). "
         "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
         "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
-        "finie, dis-le en une phrase, SANS clé de geste.")
+        "finie, dis-le en une phrase, avec `dire` seul.")
     assert task.is_open()
 
 
@@ -201,7 +201,7 @@ ECHEC_NO_TOUR = (
     "pas la place tout autour (eau, mur ou obstacle). Tu n'as pas bougé. Ta tâche, demandée par David : "
     "« fais le tour de l'éléphant ». Dis-le en personnage, en une phrase : ne prétends JAMAIS l'avoir "
     "fait. Ne redemande pas ce geste-là ; si un autre geste sert la tâche, fais-le, sinon dis que tu ne "
-    "peux pas, SANS clé de geste.")
+    "peux pas, avec `dire` seul.")
 
 
 def _reponse(effect, reason=None, demande=ELEPHANT, source="director"):
@@ -232,7 +232,7 @@ def test_acceptation_puis_arrivee_inchangee():
     assert task.on_result(_arrive("tour de elephant", 9.4), T0 + 60.0) == (
         "Ton geste « tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
         "« fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais "
-        "le geste suivant ; si elle est finie, dis-le en une phrase, SANS clé de geste.")
+        "le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
 
 
 @pytest.mark.parametrize("reponse,raison", [
@@ -317,7 +317,7 @@ def test_refus_budget_epuise_dit_l_echec_et_ferme():
         "Ton geste « faire le tour de elephant » n'a PAS eu lieu : impossible d'en faire le tour, il n'y a "
         "pas la place tout autour (eau, mur ou obstacle). Tu n'as pas bougé. Ta tâche, demandée par David : "
         "« fais le tour de l'éléphant », s'arrête là. Dis-le en personnage, en une phrase : ne prétends "
-        "JAMAIS l'avoir fait, et SANS clé de geste.")
+        "JAMAIS l'avoir fait ; réponds avec `dire` seul.")
     assert not task.is_open()
     assert task.pop_continuation() is not None                 # l'échec est QUAND MÊME servi
 
@@ -353,7 +353,7 @@ def test_seance_2121_arrivee_de_l_ancien_aller_voir_jamais_terminee_pour_le_tour
         "Ton geste « faire le tour de elephant » n'a PAS eu lieu : ton corps ne t'a pas suivi. Tu n'as pas "
         "bougé. Ta tâche, demandée par David : « fais le tour de l'éléphant ». Dis-le en personnage, en une "
         "phrase : ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là ; si un autre geste sert la "
-        "tâche, fais-le, sinon dis que tu ne peux pas, SANS clé de geste.")
+        "tâche, fais-le, sinon dis que tu ne peux pas, avec `dire` seul.")
     assert task.pop_continuation() == texte and "terminé" not in texte
 
 

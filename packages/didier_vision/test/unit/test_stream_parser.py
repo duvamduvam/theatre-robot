@@ -11,7 +11,6 @@ contraire explicite dans un test.
 """
 from didier_vision.ai.stream_parser import (
     Didascalie,
-    Emotion,
     Sentence,
     StreamPerformanceParser,
 )
@@ -85,55 +84,15 @@ def test_didascalie_across_sentence_boundary():
     ]
 
 
-# --------------------------------------------------------------------------
-# JSON d'émotion (holdback dès le premier '{' hors didascalie).
-# --------------------------------------------------------------------------
-
-def test_json_complete_in_one_delta():
-    events = _run('Bonjour ! {"emotion": "happy"}')
-    assert events == [Sentence(text="Bonjour !"), Emotion(params={"emotion": "happy"})]
+# Lot S4-a (08/12) : plus de JSON d'émotion en fin de réplique (l'émotion est un champ de
+# l'outil `dire`) : une accolade est du texte comme un autre.
 
 
-def test_json_split_across_three_deltas():
-    events = _run('Content de te voir. {"emo', 'tion": ', '"happy"}')
-    assert events == [
-        Sentence(text="Content de te voir."),
-        Emotion(params={"emotion": "happy"}),
-    ]
+def test_accolade_est_du_texte():
+    events = _run('Regarde { là-bas. ', '{"emotion": "happy"}')
+    assert events == [Sentence(text="Regarde { là-bas."), Sentence(text='{"emotion": "happy"}')]
 
 
-def test_incomplete_json_at_flush_becomes_sentence_not_emotion():
-    # Flux coupé en plein milieu du JSON (jamais de '}') : le texte retenu,
-    # accolade comprise, redevient une Sentence — pas d'Emotion. Pas de
-    # ponctuation de phrase avant le '{' (volontaire) : "Salut " n'a jamais
-    # été confirmé comme phrase complète, il reste donc attaché au texte
-    # retenu plutôt que d'être émis à part.
-    events = _run('Salut {"emotion": "hap')
-    assert events == [Sentence(text='Salut {"emotion": "hap')]
-    assert not any(isinstance(e, Emotion) for e in events)
-
-
-def test_stray_brace_in_text_followed_by_real_final_json():
-    # Une accolade parlée (pas du JSON) déclenche quand même le holdback (on
-    # ne peut pas savoir à l'avance que ce n'est pas le début du JSON final),
-    # mais extract_emotion_json ne garde que le DERNIER bloc {...} valide : le
-    # vrai JSON final est donc correctement extrait, l'accolade parlée reste
-    # dans le texte de la Sentence.
-    events = _run('Regarde { là-bas, incroyable non ? {"emotion": "surprise"}')
-    assert events == [
-        Sentence(text="Regarde { là-bas, incroyable non ?"),
-        Emotion(params={"emotion": "surprise"}),
-    ]
-
-
-def test_brace_inside_didascalie_does_not_trigger_holdback():
-    # Un '{' à l'intérieur d'une didascalie ne doit PAS déclencher le
-    # holdback (règle explicite : "hors didascalie" uniquement) — la
-    # didascalie doit rester purement de la didascalie, et le texte qui suit
-    # doit être traité normalement, y compris le vrai JSON de fin.
-    events = _run('*bug { grésille}* Tout va bien. {"emotion": "neutral"}')
-    assert events == [
-        Didascalie(action="bug { grésille}"),
-        Sentence(text="Tout va bien."),
-        Emotion(params={"emotion": "neutral"}),
-    ]
+def test_accolade_dans_une_didascalie():
+    events = _run('*bug { grésille}* Tout va bien.')
+    assert events == [Didascalie(action="bug { grésille}"), Sentence(text="Tout va bien.")]

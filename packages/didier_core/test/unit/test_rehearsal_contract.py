@@ -223,21 +223,21 @@ def test_topics_et_ops_partages_avec_chat_node():
 
 def test_s1_origines_et_marche_gravees_des_deux_cotes():
     """Lot S1 (25/11) : origines et ordres de marche, littéraux GRAVÉS ici et relus dans la
-    bouche (didier_vision/ai/conversation.py, qui n'importe pas ce package)."""
+    bouche (didier_vision/ai/outils.py depuis S4-a, qui n'importe pas ce package)."""
     assert chat_move.CHAT_MOVE_ORIGINES == ("david", "didier")
     assert (chat_move.CHAT_MOVE_STOP, chat_move.CHAT_MOVE_GO, chat_move.CHAT_MOVE_PAUSE) == ("stop", "go", "pause")
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
-           / "conversation.py").read_text(encoding="utf-8")
+           / "outils.py").read_text(encoding="utf-8")
     for ligne in ('ORIGINE_DAVID = "david"', 'ORIGINE_DIDIER = "didier"', 'PAUSE_CMD = "pause"'):
         assert f"\n{ligne}\n" in src, ligne
 
 
 def test_objet_de_la_pause_grave_des_deux_cotes():
     """28/11 (fumée conversation, scène D) : champ optionnel « objet » de la pause, écrit par la
-    bouche (conversation.PAUSE_OBJET), lu par le sélecteur (relais.PAUSE_OBJET)."""
+    bouche (outils.PAUSE_OBJET depuis S4-a), lu par le sélecteur (relais.PAUSE_OBJET)."""
     assert chat_move.CHAT_MOVE_PAUSE_OBJET == "objet"
     src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
-           / "conversation.py").read_text(encoding="utf-8")
+           / "outils.py").read_text(encoding="utf-8")
     assert '\nPAUSE_OBJET = "objet"\n' in src
     # La pause qui nomme un objet reste une pause pour la lecture unique (régisseur, relais).
     assert chat_move.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")

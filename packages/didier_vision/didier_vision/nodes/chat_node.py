@@ -96,41 +96,26 @@ POURQUOI les topics de RÉGIE (lot R3 « Chantiers », 2026-10-14, spec fermée
        pourquoi l'argument « affectation atomique sous le GIL » d'
        _animation_state ne suffit pas là). CHAT_TRANSCRIPT est publié depuis
        le thread de conversation (callback on_transcript), comme _publish.
-POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 2026-10-22, spec
-       fermée dadou_robot_ros/docs/etude-repetition-simulee.md §13.11) :
-       Didier peut demander à repartir / s'arrêter par la clé "marche" de son
-       JSON de fin — et, depuis le 31/10 (lot M1, dadou_robot_ros/docs/
-       spec-aller-voir.md), aller voir un objet NOMMÉ par la clé "aller_voir"
-       (objets lus dans le TABLEAU DES OBJETS, SCENE_OBJETS_TOPIC, latché, depuis
-       le lot O1 du 18/11). Ce node
-       publie l'intention ("go"/"stop"/aller_voir) et RIEN d'autre --
-       jamais route, route_speed ni cmd_vel (cf. CLAUDE.md : la vision ne
-       commande jamais les moteurs). Seul consommateur : le régisseur de la
-       répétition simulée (domaine 43), qui décide. Publisher créé SEULEMENT
-       si config["chat_move_enabled"] (CHAT_MOUVEMENT, banc de répétition,
-       ET ROS_DOMAIN_ID=43 — forcé à False avec un warning sinon, cf.
-       vision_config.chat_env_overrides) : sur le Pi, ni bloc de prompt, ni
-       topic.
-       Lot M2 (31/10, spec-aller-voir.md §7, gestes CHIFFRÉS) : clés
-       "tourner" ({"cmd": "tourner", "angle_deg": …}) et "avancer" ({"cmd":
-       "avancer", "metres": …}) sur le même topic, et clé "regarder" ->
-       LOOK_TOPIC (tête seule, consommé par gaze_follower_node côté robot).
-       Lot M4 (01/11, spec §9, tâche en cours) : abonnement
-       ROUTE_GOTO_RESULT_TOPIC (même condition) -> didier_vision.ai.move_task : la
-       fin d'un geste redonne la main à Didier, qui enchaîne le suivant.
-       15/11 (séance : « j'ai fait le tour de l'éléphant » sans avoir bougé) :
-       abonnement CHAT_MOVE_REPLY_TOPIC (même condition) — un geste refusé
-       (régisseur ou sélecteur de jeu) ou resté sans réponse
-       (MoveTask.check_ack, timer MOVE_ACK_PERIOD_S) devient une fin de geste
-       ÉCHOUÉE, dite en personnage ; les objets dont on peut faire le tour
-       (champ `tour` du tableau des objets) sont dits au LLM.
+POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 22/10 ; gestes M1-M4, S2c ; OUTILS de
+       la bouche depuis le lot S4-a, didier_vision.ai.outils) : Didier demande un geste (aller voir
+       un objet NOMMÉ du tableau des objets, SCENE_OBJETS_TOPIC, faire le tour, pivoter, avancer,
+       regarder = pause, s'arrêter, repartir) ; ce node publie l'intention au contrat chat_move et
+       RIEN d'autre -- jamais route, route_speed ni cmd_vel (la vision ne commande jamais les
+       moteurs). Consommateurs : le sélecteur de jeu et le régisseur (domaine 43), qui décident.
+       Publisher (et LOOK_TOPIC, regard d'un côté) créé SEULEMENT si config["chat_move_enabled"]
+       (CHAT_MOUVEMENT ET ROS_DOMAIN_ID=43, cf. vision_config.chat_env_overrides) : sur le Pi, ni
+       outil de geste, ni topic. Abonnements (même condition) : ROUTE_GOTO_RESULT_TOPIC ->
+       MoveTask (lot M4 : la fin d'un geste redonne la main) ; CHAT_MOVE_REPLY_TOPIC (15/11) : la
+       réponse du JEU est le résultat de l'outil de la bouche (ConversationEngine.
+       note_reponse_corps), et un refus ou un silence (MoveTask.check_ack, MOVE_ACK_PERIOD_S)
+       devient une fin de geste ÉCHOUÉE, dite en personnage.
 POURQUOI les topics du METTEUR EN SCÈNE INTÉRIEUR (lot P, 2026-10-23, spec
        fermée dadou_robot_ros/docs/spec-metteur-en-scene.md) : la parole
        relit le tableau de situation (SITUATION_TOPIC) à chaque tour, sert
        les tours spontanés (PROMPT_TOPIC) et délègue les demandes complexes
-       (REFLECT_TOPIC, clé "reflechir"). Noms et payloads dans
+       (REFLECT_TOPIC, champ `demande_au_regisseur` de `dire`). Noms et payloads dans
        didier_vision.ai.reflection_contract (jamais recopiés ici). Abonnements,
-       publisher et bloc « reflechir » (accroché au tableau de situation
+       publisher et bloc REFLECT_TEMPLATE (accroché au tableau de situation
        frais, jamais au system prompt — StreamingBrain(situation_suffix),
        revue adversariale du 23/10, I5) créés SEULEMENT si
        config["chat_reflection_enabled"] (CHAT_REFLEXION) : sinon le chat est
@@ -152,11 +137,11 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import qos, stringtime, topics
+from theatre_contrats import corps_etat, qos, stringtime, topics
 
 from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
 
-from didier_vision.ai import arbitration, geste_dabord, llm_providers, personas, reflection_contract, stage
+from didier_vision.ai import arbitration, llm_providers, personas, reflection_contract, stage
 from didier_vision.ai.conversation import ConversationEngine
 from didier_vision.ai.llm_stream import StreamingBrain
 from didier_vision.ai.move_task import TASK_MAX_STEPS, MoveTask
@@ -797,7 +782,7 @@ class ChatNode(Node):
                 api_key_name=LLM_API_KEY_NAME, system_prompt=persona_prompt,
                 max_tokens=config["chat_llm_max_tokens"],
                 extra_body=config["chat_llm_extra_body"],
-                # Demande de réflexion (clé "reflechir") : accrochée au
+                # Demande de réflexion (REFLECT_TEMPLATE) : accrochée au
                 # tableau de situation, donc proposée SEULEMENT quand un
                 # tableau frais prouve que reflection_node est vivant (revue
                 # adversariale du 23/10, I5 — réflexion morte, Didier
@@ -805,6 +790,9 @@ class ChatNode(Node):
                 situation_suffix=(personas.REFLECT_TEMPLATE
                                   if config["chat_reflection_enabled"] else ""),
                 provider=llm_provider,
+                gestes=config["chat_move_enabled"], regisseur=config["chat_reflection_enabled"],
+                apres_corps_model=config["chat_llm_apres_corps_model"],          # lot S4-a
+                apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
             )
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(
@@ -908,7 +896,7 @@ class ChatNode(Node):
                           if config["chat_move_enabled"] else None)
         # Demandes de réflexion (cf. docstring de module, metteur en scène) :
         # créé SEULEMENT si la réflexion est activée, comme le bloc de prompt
-        # qui apprend la clé "reflechir" au LLM.
+        # qui apprend `demande_au_regisseur` au LLM.
         self._reflect_pub = (
             self.create_publisher(StringTime, reflection_contract.REFLECT_TOPIC, 10)
             if config["chat_reflection_enabled"] else None)
@@ -965,8 +953,7 @@ class ChatNode(Node):
             # se déroule comme avant (seules les lignes du transcript
             # s'ajoutent ; le backoff micro mort garde sa durée, en sondant).
             stage=self._stage, on_transcript=self._publish_transcript,
-            # Mouvement à la voix (cf. CHAT_MOVE_TOPIC) : None si désactivé
-            # = comportement historique (la clé "marche" n'est pas lue).
+            # Mouvement à la voix (cf. CHAT_MOVE_TOPIC) : None si désactivé.
             on_move=self._publish_move if self._move_pub is not None else None,
             # Écoute garde pendant les répliques (31/10, cf. didier_vision.ai.conversation
             # ÉCOUTE GARDE) : « Stop ! » entendu même quand Didier parle. Même
@@ -975,11 +962,9 @@ class ChatNode(Node):
             # instance, MÊME config que `vad` : jamais partagée entre threads.
             guard_vad=(EnergyVad(config["chat_vad"], frame_ms=MIC_FRAME_MS)
                        if self._move_pub is not None else None),
-            # Demande de réflexion : None si désactivée (la clé "reflechir"
-            # n'est pas lue).
+            # Demande de réflexion : None si désactivée.
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
-            # Regard (cf. LOOK_TOPIC) : None si désactivé (la clé "regarder"
-            # n'est pas lue).
+            # Regard d'un côté (cf. LOOK_TOPIC) : None si désactivé.
             on_look=self._publish_look if self._look_pub is not None else None,
             # Tâche en cours (cf. ROUTE_GOTO_RESULT_TOPIC) : None si désactivé.
             move_task=self._move_task,
@@ -1093,7 +1078,9 @@ class ChatNode(Node):
 
         self.get_logger().info(
             f"chat démarré (llm_model={llm_model}, llm="
-            f"{' puis '.join(f'{nom}:{modele}' for nom, modele in brain.providers)}, stt={stt_backend}"
+            f"{' puis '.join(f'{nom}:{modele}' for nom, modele in brain.providers)}, après le corps="
+            f"{' puis '.join(f'{nom}:{modele}' for nom, modele in brain.providers_apres_corps)}, "
+            f"outils={'gestes+dire' if config['chat_move_enabled'] else 'dire'}, stt={stt_backend}"
             f"{'/' + stt_remote_model if stt_backend == 'openrouter' else ''}, whisper_model={whisper_model}, "
             f"mic_device={mic_device}, out_device={out_device}, "
             f"persona={persona_name}, partenaire={config['chat_partner']}, "
@@ -1330,8 +1317,8 @@ class ChatNode(Node):
         except (ValueError, TypeError):
             self.get_logger().warning(f"{CHAT_MOVE_REPLY_TOPIC} illisible : {ros_msg.msg!r}")
             return
-        # Lot S2b (§3) : la réponse du JEU débloque l'appel 2 (la bouche attend de savoir
-        # ce que le corps a fait avant de parler). Le chemin MoveTask ne change pas.
+        # S2b, S4-a : la réponse du JEU est le résultat de l'outil de la bouche (elle attend de
+        # savoir ce que le corps a fait avant de parler). Le chemin MoveTask ne change pas.
         if payload.get("source") == "jeu":
             self._engine.note_reponse_corps(payload)
         if self._move_task.on_reply(payload, time.monotonic()) is not None:
@@ -1351,7 +1338,7 @@ class ChatNode(Node):
         lève JAMAIS : un état illisible rend INCONNU, dont la phrase dit l'ignorance — la bouche
         parle alors sans savoir, jamais avec un état faux. Fumée du 27/11 : un appel à `lire()`
         avec un seul argument tuait le nœud chat à la première publication."""
-        phrase, lisible = geste_dabord.lire_corps_etat(ros_msg.msg)
+        phrase, lisible = corps_etat.phrase_lisible(ros_msg.msg)
         if not lisible:
             self.get_logger().warning(f"{topics.CORPS_ETAT} illisible : {ros_msg.msg!r:.200}")
         self._stage.set_corps_phrase(phrase, time.monotonic())
