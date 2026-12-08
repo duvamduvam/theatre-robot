@@ -371,6 +371,7 @@ TABLE = (17.8, 1.4)
 # verdicts portent sur les faits du journal (gestes publiés, réponses du corps, ordre des répliques).
 # Les gestes que la bouche publie (rehearsal/chat_move) :
 GESTES = ("aller_voir", "tour_de", "tourner", "tourner_vers", "avancer", "pause")
+NOMS_TABLE = {"table_basse", "table basse", "table", "petite table"}
 m = json.loads((CAP / "pilote.json").read_text(encoding="utf-8"))
 lignes = [json.loads(l) for l in open(CAP / "journal.jsonl", encoding="utf-8")]
 ok = ko = 0

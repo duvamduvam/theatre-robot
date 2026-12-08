@@ -125,3 +125,32 @@ def test_reprise_par_le_jeu_le_compte_repart_de_la_reprise(monkeypatch):
     _rejouer(monkeypatch, monde)
     assert len(monde.gos) == 3                       # au plus 3 « go » console, jamais une salve
     assert 109.0 <= monde.t - Monde.T0 <= 109.6                # 98 + 11 s, et pas 11 s (l'ancien pilote)
+
+
+def _noms_non_definis(source: str) -> set:
+    """Noms LUS dans un programme python et liés nulle part (affectation, boucle, paramètre,
+    import, définition, compréhension, builtins). Grossier mais suffisant pour un heredoc."""
+    import builtins
+    arbre = ast.parse(source)
+    lies = set(dir(builtins))
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            lies.add(n.id)
+        elif isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            lies.add(n.name)
+        elif isinstance(n, ast.arg):
+            lies.add(n.arg)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            lies.update((a.asname or a.name).split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            lies.add(n.name)
+    return {n.id for n in ast.walk(arbre) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} - lies
+
+
+def test_les_heredocs_n_utilisent_aucun_nom_non_defini():
+    """Fumée S4-a du 08/12 : la réécriture des verdicts avait emporté `NOMS_TABLE` ; `bash -n` et
+    `ast.parse` passaient, le script de verdicts est mort en NameError après A3 (0/22)."""
+    texte = SCRIPT.read_text(encoding="utf-8")
+    programmes = re.findall(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte, re.S)
+    assert len(programmes) == 2                       # le pilote, puis les verdicts
+    assert [_noms_non_definis(p) for p in programmes] == [set(), set()]
