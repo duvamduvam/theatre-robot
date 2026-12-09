@@ -296,3 +296,12 @@ def test_seance_09_12_didier_n_a_pas_de_carte():
         prompt = personas.compose_system_prompt(nom)
         assert regle in prompt, nom
         assert "carte" not in prompt.replace(regle, "").lower(), nom
+
+
+def test_seance_09_12_ni_roulements_ni_boulons_dans_le_socle_et_le_naif():
+    """Séance du 09/12 : 14 répliques sur 71 sur sa mécanique (« boulons », entendu « boutons »).
+    La source est retirée du socle (roulements, comparaison à sa mécanique) et du naïf (visser des
+    boulons) ; aucun filtre de sortie."""
+    for texte in (personas.PERSONA_SOCLE, personas.PERSONAS["naif"]):
+        assert "roulement" not in texte and "boulon" not in texte and "ta mécanique" not in texte
+    assert "sans en faire ton sujet" in personas.compose_system_prompt("naif")

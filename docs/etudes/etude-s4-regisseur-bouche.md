@@ -703,6 +703,10 @@ sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
   spontané → demande, Didier parlait à l'éléphant sans s'arrêter. Tests :
   `test_seance_09_12_ni_demande_inventee_ni_david_qui_parle`,
   `test_seance_09_12_pas_de_demande_au_regisseur_depuis_un_tour_spontane`.
+- **Tic mécanique** (retour 9, « boulons » entendu « boutons » : 14 répliques sur 71) : le socle
+  ne lui donne plus ses roulements ni la comparaison des humains à sa mécanique (« robot assumé,
+  sans en faire ton sujet »), le naïf n'est plus « conçu pour visser des boulons ». Aucun filtre par
+  motifs. Reste la « Chanson pour boulons » du bougon (non touchée, à regarder avec T113).
 
 ## 10. Limites de cette étude
 
