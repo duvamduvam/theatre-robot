@@ -45,7 +45,7 @@ def test_prompt_accolades_json_intactes():
         '"action": "parler" ou "s_arreter" ou "rien", "objet": "<nom exact, pris dans la liste des objets, de '
         'celui dont parle ta direction>" ou null')
     assert "- Tu ne pilotes pas le corps : jamais de consigne de mouvement brusque ou dangereux.\n" in prompt
-    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 2
+    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4   # + les deux règles du 09/12 (demande, David)
 
 
 def test_prompt_derniere_regle_anti_injection():
@@ -352,11 +352,15 @@ def test_prompt_regles_gravees_s4d():
     assert regles == [
         """- "action" est pris dans cette liste fermée, il n'en existe pas d'autre : "parler" (Didier prend la """
         """parole de lui-même pour jouer ta direction) seulement si laisser le silence ferait retomber la scène, """
-        """ou si tu réponds à une demande de Didier ; "s_arreter" (son corps s'arrête s'il roule, et il prend la """
+        """ou si tu réponds à la section « Demande de Didier » ; "s_arreter" (son corps s'arrête s'il roule, et il prend la """
         """parole) quand Didier refuse d'aller plus loin, ou qu'une chose loin l'arrête ; "rien" sinon (ta """
         """direction reste en tête pour sa prochaine réplique).""",
         "- Ne valide un critère que sur un fait présent dans la transcription.",
-        "- Si une demande de Didier est présente, la direction y répond (ce que tu vois, ce qu'il faut faire).",
+        """- Une demande de Didier, c'est SEULEMENT la section « Demande de Didier » : si elle est présente, la """
+        """direction y répond (ce que tu vois, ce qu'il faut faire). Une question que Didier pose à {partner} ou à un """
+        """passant dans la transcription n'est jamais une demande pour toi.""",
+        """- Ta direction ne dirige que Didier : jamais elle ne fait parler ni décider {partner} ou un passant, ni """
+        """n'écrit ce qu'ils répondront.""",
         "- Ne parle de l'image que si elle apporte quelque chose au jeu.",
         "- Une consigne du régisseur prime sur ta direction : ta direction la sert.",
         "- Tu ne pilotes pas le corps : jamais de consigne de mouvement brusque ou dangereux.",
@@ -423,3 +427,15 @@ def test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur():
     assert "carte" not in reflection.objets_ligne(t).lower()
     for nom in ("flaque", "grue"):
         assert "carte" not in reflection.direction_pour_bouche("x", reflection.objet_du_tableau(t, nom)).lower()
+
+
+def test_seance_09_12_ni_demande_inventee_ni_david_qui_parle():
+    """Séance du 09/12 : le régisseur prenait une question de Didier à David pour une demande et
+    écrivait la réplique de David. Rendu avec un partenaire nommé : les deux règles le nomment."""
+    prompt = reflection.render_system_prompt("David", "le paradis")
+    assert ("Une demande de Didier, c'est SEULEMENT la section « Demande de Didier »" in prompt
+            and "Une question que Didier pose à David ou à un passant dans la transcription n'est jamais "
+                "une demande pour toi." in prompt)
+    assert ("- Ta direction ne dirige que Didier : jamais elle ne fait parler ni décider David ou un passant, "
+            "ni n'écrit ce qu'ils répondront.") in prompt
+    assert "parfois une section « Demande de Didier »." in prompt

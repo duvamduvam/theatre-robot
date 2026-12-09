@@ -695,6 +695,14 @@ sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
   socle de la bouche (« Tu n'as pas de carte : tu ne parles jamais de carte. ») et au régisseur
   (« Didier n'a pas de carte, il ne parle jamais de carte »). Tests :
   `test_seance_09_12_didier_n_a_pas_de_carte`, `test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur`.
+- **Le régisseur ne fait plus parler David** (retour 2) : il prenait une question de Didier à
+  David (transcription) pour une « demande de Didier » et écrivait la réponse de David. La demande
+  est SEULEMENT la section « Demande de Didier » ; une direction ne dirige que Didier, jamais elle
+  ne fait parler ni décider le partenaire ou un passant. Et un tour spontané n'envoie plus de
+  demande au régisseur (`ConversationManager._notify_reflect`) : demande → régisseur → tour
+  spontané → demande, Didier parlait à l'éléphant sans s'arrêter. Tests :
+  `test_seance_09_12_ni_demande_inventee_ni_david_qui_parle`,
+  `test_seance_09_12_pas_de_demande_au_regisseur_depuis_un_tour_spontane`.
 
 ## 10. Limites de cette étude
 

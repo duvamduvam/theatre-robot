@@ -245,6 +245,20 @@ def test_demande_au_regisseur_transmise():
     assert demandes == ["Que voit-il à droite ?"]
 
 
+def test_seance_09_12_pas_de_demande_au_regisseur_depuis_un_tour_spontane():
+    """Séance du 09/12 (Didier parle à l'éléphant sans s'arrêter) : la demande d'un tour spontané
+    relançait le régisseur, qui relançait un tour spontané. Ignorée ; un tour humain qui suit la
+    transmet de nouveau."""
+    demandes = []
+    brain = _Brain(_dire("L'éléphant !", demande_au_regisseur="Que pense David de l'éléphant ?"),
+                   _dire("Je réfléchis.", demande_au_regisseur="Que voit-il à droite ?"))
+    moteur, _ = _moteur(brain, on_reflect=demandes.append)
+    moteur._speak_reply("(Silence.)", direction="Parle de l'éléphant.", spontaneous=True)
+    assert demandes == []
+    moteur._speak_reply("Qu'est-ce qu'il y a à droite ?")
+    assert demandes == ["Que voit-il à droite ?"]
+
+
 # --- Relecture Fable de S4-a ---------------------------------------------------------------
 
 def test_c3_l_accepted_d_un_stop_ne_passe_pas_pour_la_reponse_au_geste():
