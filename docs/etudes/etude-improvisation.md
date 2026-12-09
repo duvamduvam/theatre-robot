@@ -425,5 +425,6 @@ les 20 pannes ; les 30 lubies du monde `chantiers`.
   verte, une rouge ; (d) aucun son n'est audible en sim (`audio_node` sans carte son) : les wav
   s'écoutent à part.
 - **2026-12-08** — Réorientation (encadré en tête) : scénariste qui invente sur l'instant, plus de
-  lubies ni de listes écrites d'avance ; I3 au cœur, I1-I2 réduits au cadre. Reste ouvert : quels
-  bugs du corps (cou, bras, yeux) entrent en sim dès I1.
+  lubies ni de listes écrites d'avance ; I3 au cœur, I1-I2 réduits au cadre.
+- **2026-12-09** — Les bugs du corps entier (cou, bras, yeux), pas seulement du visage, entrent
+  en sim dès I1 (classe M jouée en sim, le réel attend toujours I5 et le protocole caméra hors sol).
