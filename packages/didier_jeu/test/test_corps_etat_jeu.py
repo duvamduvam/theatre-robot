@@ -296,18 +296,22 @@ def test_t90_avance_a_0_55_refusee_d_emblee_le_pivot_accepte():
     assert [p["code"] for _, p in journal(out, "refus")] == ["corps_sur_zone"]
 
 
-def test_t97_aller_voir_ou_tour_d_une_cible_devant_refuse_d_emblee():
-    """T97 (relecture Fable de T90-a) : zone ARRET, pivot possible, cible DEVANT (le banc, 5 m,
-    0°) : le régisseur avancerait sans tourner et le corps sûr couperait — refusé tout de suite,
-    corps_sur_zone. Cible de côté (l'éléphant, à gauche) : le régisseur tourne d'abord, il part.
-    Mutation (doit rougir) : _vers_cible_devant qui rend toujours False."""
+def test_t97_aller_voir_ou_tour_d_une_cible_a_distance_refuse_d_emblee():
+    """T97 (relecture Fable de T90-a) : zone ARRET, pivot possible, cible pas tout contre : le
+    régisseur devra avancer et le corps sûr couperait — refusé tout de suite, corps_sur_zone.
+    DE TOUT CÔTÉ (relecture Fable de S4-b) : l'éléphant à gauche aussi, car la zone ARRET ne
+    dépend pas du cap (d_min tout autour de la caisse) ; avant, il partait, pivotait, puis calait.
+    Le pivot seul, lui, part. Mutations (doivent rougir) : _vers_cible_a_distance qui rend
+    toujours False ; condition « cote == devant » remise."""
     tour_banc = dict(TOUR_ELEPHANT, objet="banc", id="carte/banc")
-    out = jouer_corps(fabriquer(pools={}), 0.0, 4.0, [
+    pivot = {"cmd": "tourner_vers", "objet": "elephant", "id": "carte/elephant", "origine": "david"}
+    out = jouer_corps(fabriquer(pools={}), 0.0, 5.0, [
         (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AV_BANC)),
-        (2.0, bouche(tour_banc)), (3.0, bouche(TOUR_ELEPHANT))])
+        (2.0, bouche(tour_banc)), (3.0, bouche(TOUR_ELEPHANT)), (4.0, bouche(pivot))])
     assert [(t, r["effect"], r["reason"]) for t, r in reponses(out)] == [
-        (1.0, "dropped", "corps_sur_zone"), (2.0, "dropped", "corps_sur_zone"), (3.0, "accepted", None)]
-    assert moves(out) == [(3.0, TOUR_ELEPHANT)]
+        (1.0, "dropped", "corps_sur_zone"), (2.0, "dropped", "corps_sur_zone"),
+        (3.0, "dropped", "corps_sur_zone"), (4.0, "accepted", None)]
+    assert moves(out) == [(4.0, pivot)]
 
 
 def test_t97_cible_devant_mais_tout_contre_part():

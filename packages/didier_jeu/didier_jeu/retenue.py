@@ -5,10 +5,13 @@ tard en « stalled »), avec pour code la cause de corps/etat :
 - corps sûr VERROUILLÉ (ou pas encore armé) : « corps_sur » (lot S2a) ;
 - zone ARRET, pivot possible : « avancer » est refusé (« corps_sur_zone ») ; le pivot part, et
   les autres gestes aussi (aller voir, tour de : le régisseur tourne d'abord) — sauf, depuis S4-b
-  (T97), un aller voir ou un tour de vers une cible DEVANT (côté du tableau des objets, |azimut| ≤
-  45°) et pas déjà tout contre : le régisseur avancerait presque sans tourner et le corps sûr le
-  couperait (« stalled » 2 s plus tard) ; refusé d'emblée, même code. Tout contre (distance ≤
-  emprise + corps_etat.SUR_MARGE_M) : la régie ne fait que se tourner face à lui, il part ;
+  (T97), un aller voir ou un tour de vers une cible du tableau des objets pas déjà tout contre,
+  QUEL QUE SOIT SON CÔTÉ : le régisseur devra avancer, et la zone ARRET ne dépend pas du cap
+  (d_min = distance à la caisse, tout autour : didier_corps_sur.balayage), donc le corps sûr le
+  couperait même après le pivot (« stalled » 2 s plus tard) ; refusé d'emblée, même code
+  (relecture Fable de S4-b : la première version ne refusait que les cibles DEVANT). Tout contre
+  (distance ≤ emprise + corps_etat.SUR_MARGE_M) : la régie ne fait que se tourner face à lui, il
+  part ;
 - zone ARRET sans pivot possible : tout geste de roues, « corps_sur_attente », puis
   « corps_sur_coince » après corps_etat.COINCE_APRES_S.
 `Retenue` compte aussi depuis quand Didier est retenu sans pivot possible : une republication
@@ -47,18 +50,18 @@ class Retenue:
             return VERROUILLE
         if cs.etat != "ARME" or cs.zone != "ARRET":
             return None
-        if cs.pivot_possible and demande.get("cmd") != "avancer" and not _vers_cible_devant(demande, tableau):
+        if cs.pivot_possible and demande.get("cmd") != "avancer" and not _vers_cible_a_distance(demande, tableau):
             return None
         return corps_etat.cause_zone(cs, self.immobile_depuis_s(now))
 
 
-def _vers_cible_devant(demande: dict, tableau) -> bool:
-    """T97 : aller voir / tour de vers un objet du tableau (son `id`) situé devant et pas tout
-    contre — le régisseur avancerait d'abord."""
+def _vers_cible_a_distance(demande: dict, tableau) -> bool:
+    """T97 : aller voir / tour de vers un objet du tableau (son `id`) pas tout contre, de
+    n'importe quel côté — le régisseur devra avancer."""
     if demande.get("cmd") not in ("aller_voir", "tour_de") or tableau is None:
         return False
     o = tableau.par_id(demande.get("id"))
-    if o is None or o.cote != "devant" or o.distance_m is None:
+    if o is None or o.distance_m is None:
         return False
     return o.distance_m > (o.emprise_m or 0.0) + corps_etat.SUR_MARGE_M
 
