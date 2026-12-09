@@ -168,7 +168,7 @@ X14 = Tableau((CARROUSEL, TABLE, ELEPHANT, POSTER, NEFS, POUBELLE, BANC))
 def test_entourage_seance_15_11_texte_grave():
     assert personas.entourage_prompt(X14) == (
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
+        "Devant toi, pas vu de tes yeux (tu sais qu'il y a, tu ne dis jamais "
         "que tu le vois ni qu'on se regarde) : table_basse (table très basse) à 4 m, un peu à gauche; "
         "poster_bizarre à 9 m, un peu à droite; poubelle_tri à 13 m, un peu à gauche, trop loin pour y aller. "
         "Autour de toi, hors de ta vue : carrousel (manège) à 2 m sur ta droite; elephant à 6 m derrière toi. "
@@ -184,14 +184,14 @@ def test_entourage_droit_devant_et_moins_d_un_metre():
     o = Objet(id="a", nom="plot", distance_m=0.6, azimut_deg=-4.9, cote="devant", en_vue=True, atteignable=True)
     assert personas.entourage_prompt(Tableau((o,))) == (
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
+        "Devant toi, pas vu de tes yeux (tu sais qu'il y a, tu ne dis jamais "
         "que tu le vois ni qu'on se regarde) : plot à moins d'un mètre, droit devant. "
         "Tu ne peux PAS faire le tour de : plot" + personas.TOURS_REFUS)
 
 
 def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
     """Lot S4-c (T93, étude S4 §5) : « tu vois » = reconnu par la caméra il y a moins de 3 s ;
-    un objet de carte dans le champ se dit « d'après ta carte ». Avant, la flaque connue par la
+    un objet de carte dans le champ se dit « pas vu de tes yeux » (09/12 : sans le mot « carte »). Avant, la flaque connue par la
     seule carte était écrite « Ce que tu vois devant toi » (séance du 06/12)."""
     flaque = Objet(id="carte/flaque", nom="flaque", desc="flaque d'eau au sol", distance_m=9.0, azimut_deg=0.0,
                    cote="devant", en_vue=True, tour=True, atteignable=True)
@@ -199,7 +199,7 @@ def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
                  cote="devant", en_vue=True, vu_il_y_a_s=0.4, atteignable=True)
     assert personas.entourage_prompt(Tableau((plot, flaque))) == (
         "Ce que tu vois de tes yeux en ce moment : plot à 3 m, un peu à droite. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
+        "Devant toi, pas vu de tes yeux (tu sais qu'il y a, tu ne dis jamais "
         "que tu le vois ni qu'on se regarde) : flaque (flaque d'eau au sol) à 9 m, droit devant. "
         "Tu peux faire le tour de : flaque. "
         "Tu ne peux PAS faire le tour de : plot" + personas.TOURS_REFUS)
@@ -207,7 +207,7 @@ def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
     vieux = Objet(id="vu/plot", nom="plot", sources=("vu",), repere="odom", distance_m=3.2, azimut_deg=-12.0,
                   cote="devant", en_vue=True, vu_il_y_a_s=3.0, atteignable=True)
     assert personas.entourage_prompt(Tableau((vieux,))).startswith(
-        "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi d'après ta carte")
+        "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, pas vu de tes yeux")
 
 
 def test_entourage_vide_ou_rien_autour():
@@ -281,3 +281,18 @@ def _exemples_json(texte):
     return [e for e in out if isinstance(e, dict)]
 
 
+
+
+def test_seance_09_12_didier_n_a_pas_de_carte():
+    """Séance du 09/12 : Didier disait « sur ma carte » (repris de « d'après ta carte »). La rue
+    n'aura pas de carte : le mot n'apparaît plus dans ce que lit la bouche, sauf dans la règle qui
+    l'interdit, présente dans toutes les personnalités."""
+    regle = "Tu n'as pas de carte : tu ne parles jamais de carte."
+    flaque = Objet(id="carte/flaque", nom="flaque", desc="flaque d'eau au sol", distance_m=9.0, azimut_deg=0.0,
+                   cote="devant", en_vue=True, tour=True, atteignable=True)
+    for t in (X14, Tableau((flaque,))):
+        assert "carte" not in personas.entourage_prompt(t).lower()
+    for nom in personas.persona_names():
+        prompt = personas.compose_system_prompt(nom)
+        assert regle in prompt, nom
+        assert "carte" not in prompt.replace(regle, "").lower(), nom

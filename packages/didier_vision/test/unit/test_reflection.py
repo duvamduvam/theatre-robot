@@ -317,9 +317,9 @@ def test_objets_ligne_graves_seance_15_11():
                       atteignable=True)
     banc = Objet(id="carte/banc", nom="banc", distance_m=22.3, azimut_deg=6.4, cote="devant")
     assert reflection.objets_ligne(Tableau((carrousel, table, banc))) == (
-        "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, carte » = "
-        "dans le champ d'après la carte, pas vu) : carrousel (2 m); "
-        "table_basse (devant, carte, 4 m). Plus loin, hors de vue : banc (22 m).")
+        "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = "
+        "dans son champ, il sait qu'il est là sans l'avoir vu) : carrousel (2 m); "
+        "table_basse (devant, pas vu, 4 m). Plus loin, hors de vue : banc (22 m).")
     # Lot S4-c (T93) : « vu » seulement pour ce que la caméra a reconnu il y a moins de 3 s.
     vue = Objet(id="carte/table_basse", nom="table_basse", sources=("carte", "vu"), distance_m=4.3,
                 azimut_deg=28.9, cote="devant", en_vue=True, vu_il_y_a_s=1.0, atteignable=True)
@@ -364,9 +364,10 @@ def test_prompt_regles_gravees_s4d():
         """chercher, aller quelque part, se tourner, regarder une chose, lire, prendre, ouvrir, fouiller ni """
         """ramasser : il ne le fera pas, et il dirait le faire. Ce dont on lui parle sans qu'il l'ait vu (une """
         """lettre, un objet loin), il ne l'a pas vu.""",
-        """- Un objet « devant, carte » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction """
+        """- Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction """
         """ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin qui l'intrigue : """
         """"s_arreter", et il en parle sans prétendre la voir.""",
+        "- Didier n'a pas de carte, il ne parle jamais de carte : ta direction ne dit jamais « carte ».",
         """- Objet neuf d'abord : préfère un objet absent des « objets déjà commentés ». Deux relances au plus """
         """sur un même objet ; un objet « assez commenté », n'y reviens que si quelqu'un en parle dans la """
         """transcription.""",
@@ -398,8 +399,8 @@ def test_t112_direction_porte_carte_ou_vu():
     t = _objets()
     flaque, grue = reflection.objet_du_tableau(t, "flaque"), reflection.objet_du_tableau(t, "grue")
     assert reflection.direction_pour_bouche("Une remarque sur la flaque.", flaque) == (
-        "Une remarque sur la flaque. (flaque : tu sais qu'il est là d'après ta carte ; tu ne le vois pas, "
-        "et lui ne te regarde pas.)")
+        "Une remarque sur la flaque. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le "
+        "vois pas, et lui ne te regarde pas.)")
     assert reflection.direction_pour_bouche("Admire la grue.", grue) == "Admire la grue. (grue : tu le vois de tes yeux.)"
     assert reflection.direction_pour_bouche("Chante.", None) == "Chante."
 
@@ -410,3 +411,15 @@ def test_t112_objet_hors_tableau_aucun():
     assert reflection.objet_du_tableau(t, "Flaque") is None          # nom EXACT
     assert reflection.objet_du_tableau(None, "flaque") is None
     assert reflection.objet_du_tableau(t, None) is None
+
+
+def test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur():
+    """Séance du 09/12 : les directions disaient « Didier, sur sa carte, annonce… » (repris de
+    « devant, carte ») et la bouche le répétait. Le mot ne reste que dans la règle qui l'interdit."""
+    regle = "- Didier n'a pas de carte, il ne parle jamais de carte : ta direction ne dit jamais « carte »."
+    prompt = reflection.render_system_prompt(None, "le paradis")
+    assert regle in prompt and "carte" not in prompt.replace(regle, "").lower()
+    t = _objets()
+    assert "carte" not in reflection.objets_ligne(t).lower()
+    for nom in ("flaque", "grue"):
+        assert "carte" not in reflection.direction_pour_bouche("x", reflection.objet_du_tableau(t, nom)).lower()

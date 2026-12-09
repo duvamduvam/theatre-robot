@@ -683,6 +683,19 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
    regard le disent (`reponse_corps.REGARDE` : « tu n'en vois pas plus » ; `PIVOTE` : c'est la
    caméra du buste qui le verra à la fin du pivot).
 
+### Corrections après la séance sim du 09/12 (S4-d suite)
+
+Séance [`seances/2026-12-09-seance-s4.md`](../seances/2026-12-09-seance-s4.md), non propre ; corrigé
+sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
+
+- **Didier n'a pas de carte** (retour 6) : « d'après ta carte » (bouche) et « devant, carte »
+  (régisseur) étaient repris tels quels (« Didier, sur sa carte, annonce… »). La distinction du §5
+  reste sans le mot : « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) », « devant, pas vu »,
+  et la direction porte « tu sais qu'il est là, sans l'avoir vu de tes yeux ». Règle ajoutée au
+  socle de la bouche (« Tu n'as pas de carte : tu ne parles jamais de carte. ») et au régisseur
+  (« Didier n'a pas de carte, il ne parle jamais de carte »). Tests :
+  `test_seance_09_12_didier_n_a_pas_de_carte`, `test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur`.
+
 ## 10. Limites de cette étude
 
 - Le banc du §3.2 est petit (19 appels, un soir, un prompt). La forme recommandée (§3.3)
