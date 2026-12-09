@@ -146,6 +146,10 @@ GESTES_REJOUABLES = ("aller_voir", "tour_de")
 # « reviens » pendant une manœuvre : attente maximale (s) que le régisseur ait confirmé
 # l'annulation (route_state quitte « goto ») avant d'envoyer le « go ».
 REVIENS_ATTENTE_MAX_S = 5.0
+# Reprise après un geste : attente maximale (s) que route_state sorte de « goto » (T77 : l'état
+# « arrived » suit l'issue de 0,7 ms). Au-delà, l'état est figé (route_driver muet) : la reprise
+# tombe et le dit, au lieu de rester armée sans fin (relecture Fable de S4-b, C1).
+REPRISE_GOTO_MAX_S = 2.0
 # Angle sous lequel « se tourner vers » une piste est inutile avant d'avancer (°).
 ANGLE_MIN_TOURNER_DEG = 5.0
 # Tolérance des comparaisons d'échéances : 5,6 − 5,0 vaut 0,5999… en flottant,
@@ -520,6 +524,12 @@ class Selecteur:
         (ses propres envies attendront) et rendus si le régisseur refuse."""
         if self.en_cours is not None:
             self._annuler(now, annulation)
+        if c.deplacement and self.reprise is not None and self.reprise["apres_geste"]:
+            # Relecture Fable de S4-b (C1) : la reprise d'un geste FINI ne survit pas à un nouvel
+            # ordre de déplacement (« va là banc ») — à son arrivée, le « go » d'origine
+            # « didier » partait aussitôt et lui faisait quitter le banc. Une reprise de la
+            # bouche se ré-arme à la fin du nouveau geste (_finir) ; celle de la console non.
+            self._desarmer_reprise("David donne un nouvel ordre de déplacement")
         self.leader = None
         avant = {cat: self.derniers.get(cat) for cat in c.categories}
         self._executer(c, now, DAVID)
@@ -1240,7 +1250,10 @@ class Selecteur:
         if rep["apres_geste"] and self.route_state == "goto":
             # T77 (fumée du 06/12, 01:59) : route_driver publie l'issue du geste AVANT l'état
             # « arrived » ; entre les deux, l'état « goto » du geste fini est encore là. Il
-            # l'annulait (« la route a repris »), en silence, et Didier restait planté. On attend.
+            # l'annulait (« la route a repris »), en silence, et Didier restait planté. On attend,
+            # le temps de l'issue seulement : un « goto » figé (route_driver muet) la fait tomber.
+            if now - rep["t"] > REPRISE_GOTO_MAX_S + EPS:
+                self._desarmer_reprise(f"la route reste en manœuvre {REPRISE_GOTO_MAX_S:g} s après la fin du geste")
             return
         if rep["apres_geste"] and not self.en_seance:
             self._desarmer_reprise("la séance s'est arrêtée")      # R2

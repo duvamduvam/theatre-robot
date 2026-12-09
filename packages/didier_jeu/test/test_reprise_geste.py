@@ -16,7 +16,8 @@ Mutations (doivent rougir) :
 from conftest import fabriquer
 
 from test_reponse_bouche import AV_ELEPHANT, ELEPHANT, bouche, jouer_regisseur, regisseur_2121
-from test_selecteur import GO_DAVID, GO_DIDIER, journal, marche, moves
+from test_selecteur import GO_DAVID, GO_DIDIER, jouer, journal, marche, moves
+from test_tableau_objets import scene_x14
 
 ARRIVEE = {"name": "elephant", "result": "arrived", "reason": "arrived", "travelled": 3.17}
 
@@ -110,3 +111,55 @@ def test_route_repartie_sans_lui_la_reprise_tombe_et_le_dit():
     assert gos(out) == []
     assert [(t, p["pourquoi"]) for t, p in journal(out, "reprise_annulee")] == [
         (8.0, "la route a repris sans lui → rien à relancer")]
+
+
+# --- relecture Fable de S4-b (C1) ------------------------------------------------------------
+# Mutations (doivent rougir) :
+#  - désarmement retiré de _executer_ordre -> test_c1_va_la_console_apres_un_geste_ne_repart_pas_seul
+#  - borne REPRISE_GOTO_MAX_S retirée de _reprise_due -> test_c1_goto_fige_la_reprise_tombe_et_le_dit
+
+AV_TABLE = {"cmd": "aller_voir", "objet": "table_basse", "id": "carte/table_basse"}
+VA_BANC = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"}
+
+
+def _accepte(demande, nom):
+    return lambda s, t: s.sur_move_reply({"demande": demande, "effect": "accepted", "reason": None, "name": nom,
+                                          "source": "director"}, t)
+
+
+def _arrive(nom):
+    def f(s, t):
+        s.sur_goto_result({"name": nom, "result": "arrived", "reason": "arrived", "travelled": 3.0}, t)
+        s.sur_route_state("arrived", t)
+    return f
+
+
+def _goto(s, t):
+    s.sur_route_state("goto", t)
+
+
+def test_c1_va_la_console_apres_un_geste_ne_repart_pas_seul():
+    """Geste de la bouche arrivé à 3 s (reprise armée, 17,1 s), puis « va là banc » de la console
+    à 5 s, arrivé à 30 s. Avant : à l'arrivée au banc, la reprise du premier geste (silence déjà
+    écoulé) lançait aussitôt un « go » didier, et Didier quittait le banc où David l'avait mis."""
+    out = jouer(fabriquer(pools={}), 0.0, 60.0, [
+        (0.0, scene_x14), (1.0, bouche(AV_TABLE)), (1.1, _goto), (1.1, _accepte(AV_TABLE, "table_basse")),
+        (3.0, _arrive("table_basse")),
+        (5.0, lambda s, t: s.sur_console({"cmd": "va_la", "cible": "le banc"}, t)),
+        (5.1, _goto), (5.1, _accepte(VA_BANC, "banc")), (30.0, _arrive("banc"))])
+    assert [m for _, m in moves(out)] == [AV_TABLE, VA_BANC]
+    assert gos(out) == []
+    assert [(t, p["pourquoi"]) for t, p in journal(out, "reprise_annulee")] == [
+        (5.0, "David donne un nouvel ordre de déplacement → il ne repartira pas de lui-même")]
+
+
+def test_c1_goto_fige_la_reprise_tombe_et_le_dit():
+    """L'issue arrive à 3 s mais route_state reste « goto » (route_driver muet) : la reprise
+    attend 2 s (T77), puis tombe en le disant — avant, elle restait armée sans fin."""
+    out = jouer(fabriquer(pools={}), 0.0, 40.0, [
+        (0.0, scene_x14), (1.0, bouche(AV_TABLE)), (1.1, _goto), (1.1, _accepte(AV_TABLE, "table_basse")),
+        (3.0, lambda s, t: s.sur_goto_result({"name": "table_basse", "result": "arrived", "reason": "arrived",
+                                               "travelled": 3.0}, t))])
+    assert gos(out) == []
+    assert [(t, p["pourquoi"]) for t, p in journal(out, "reprise_annulee")] == [
+        (5.1, "la route reste en manœuvre 2 s après la fin du geste → il ne repartira pas de lui-même")]
