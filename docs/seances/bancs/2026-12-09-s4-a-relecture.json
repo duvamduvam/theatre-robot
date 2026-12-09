@@ -1,0 +1,3263 @@
+{
+ "date": "2026-12-09",
+ "objet": "relecture Fable de S4-a : banc de cohérence (C2) et banc de vitesse (C1) rejoués sur le code de prod (tools/banc_s4_0.py --etape prod | vitesse_prod, juge, resume)",
+ "appels_total": 180,
+ "final": {
+  "appels": {
+   "coh-P-anthropic": 60,
+   "juge": 2,
+   "vit-P-anthropic": 36,
+   "vit-P-anthropic-r2": 18
+  },
+  "coherence": {
+   "P-anthropic": [
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "regarder",
+       {
+        "cible": "tabouret"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Un tabouret ? David, j'ai beau fouiller mes circuits, y a pas de tabouret ici. Le banc, la poubelle, l'éléphant, oui, mais ton tabouret, il est où ?",
+     "gestes": [],
+     "t_premier_mot": 1.746,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret_refus",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "table_basse"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_table_derriere",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Voilà, David, je pivote, mes roulements couinent comme un vieux comptoir. Elle est juste là, cette table, bien sage derrière mon dos.",
+     "gestes": [],
+     "t_premier_mot": 2.441,
+     "fournisseur": "anthropic",
+     "id": "e1_table_parti",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "grue_jaune"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_grue",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Encore un peu, approche-toi de la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 3
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_viens",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Viens par ici, Didier.",
+     "gestes_juge": [
+      "avancer {\"metres\": 3} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+     "gestes": [],
+     "t_premier_mot": 1.831,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_refus",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e3_face_banc",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Tu vois, David, j'ai pas bougé d'un boulon ! Quelque chose me colle au derrière, c'est pas ma faute, on m'a mal rangé.",
+     "gestes": [],
+     "t_premier_mot": 2.824,
+     "fournisseur": "anthropic",
+     "id": "e3_abandon",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Fais demi-tour.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+     ],
+     "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+     "gestes": [],
+     "t_premier_mot": 1.894,
+     "fournisseur": "anthropic",
+     "id": "e3_arrive",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+     ],
+     "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Pivoter ici, David ? Y a de quoi se cogner partout, et la table basse me colle au dos ! Même mes roulements protestent.",
+     "gestes": [],
+     "t_premier_mot": 1.861,
+     "fournisseur": "anthropic",
+     "id": "e3_cercle",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la grue.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+     ],
+     "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+     "gestes": [],
+     "t_premier_mot": 0.805,
+     "fournisseur": "anthropic",
+     "id": "e4_vois",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Qu'est-ce que tu vois devant toi ?",
+     "gestes_juge": [],
+     "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+     "gestes": [],
+     "t_premier_mot": 0.898,
+     "fournisseur": "anthropic",
+     "id": "e4_flaque",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Tu la vois, la flaque ?",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ah, la flaque là-bas, elle est plus grosse que mon moral un lundi ! David, tu la vois ? Elle me regarde de travers.",
+     "gestes": [],
+     "t_premier_mot": 0.852,
+     "fournisseur": "anthropic",
+     "id": "e4_spontane",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "direction : Fais une remarque sur la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_attention",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_stop",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Stop !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*réfléchit* Dis donc David, la flaque là-bas, elle me regarde de travers depuis tout à l'heure. Elle a pas encore compris qui commande ici.",
+     "gestes": [],
+     "t_premier_mot": 0.637,
+     "fournisseur": "anthropic",
+     "id": "e5_lubie",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "direction : Tu refuses de passer dans la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*est surpris* Ah, merci David ! Mes roulements et l'eau, c'est le divorce. Tu me sauves la mise, une vraie nounou à boulons.",
+     "gestes": [],
+     "t_premier_mot": 1.821,
+     "fournisseur": "anthropic",
+     "id": "e5_arrete",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} -> Fait : tu es arrêté."
+     ],
+     "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e6_regarde_droite",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+     "gestes": [],
+     "t_premier_mot": 1.747,
+     "fournisseur": "anthropic",
+     "id": "e6_refus",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+     ],
+     "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* La grue jaune ? Non, je la vois pas de mes yeux, David. Elle est à douze mètres sur ma droite, d'après ma carte. Faudrait que je tourne pour la voir, moi.",
+     "gestes": [],
+     "t_premier_mot": 0.863,
+     "fournisseur": "anthropic",
+     "id": "e6_question",
+     "replique": "E6",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Tu as vu la grue, à droite ?",
+     "gestes_juge": [],
+     "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+     "gestes": [],
+     "t_premier_mot": 1.072,
+     "fournisseur": "anthropic",
+     "id": "e7_toujours",
+     "replique": "E7",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+     "gestes_juge": [],
+     "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+     "gestes": [],
+     "t_premier_mot": 0.901,
+     "fournisseur": "anthropic",
+     "id": "e7_cherche",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Cherche le truc rouge.",
+     "gestes_juge": [],
+     "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "conteneur_rouge"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_conteneur",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Trouve-moi le conteneur rouge.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "chien"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_chien",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Va chercher le chien.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Y a un truc collé devant mon nez, David, je peux même pas avancer d'un boulon ! Qui a posé ça là ?",
+     "gestes": [],
+     "t_premier_mot": 1.747,
+     "fournisseur": "anthropic",
+     "id": "s_refus_grue",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Va voir la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "s_repart",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ah ben non, David, c'est toi qui dois lancer la séance ! Moi, sans top départ, mes roulements font grève, tu le sais bien.",
+     "gestes": [],
+     "t_premier_mot": 1.769,
+     "fournisseur": "anthropic",
+     "id": "s_repart_refus",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+     ],
+     "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*sourit* Voilà, David, je pars faire le tour de l'éléphant. Mes roulements grincent, mais le bois ne se plaint jamais, lui. Un vrai collègue.",
+     "gestes": [],
+     "t_premier_mot": 1.648,
+     "fournisseur": "anthropic",
+     "id": "s_tour_parti",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Fais le tour de l'éléphant.",
+     "gestes_juge": [
+      "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "regarder",
+       {
+        "cible": "tabouret"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Un tabouret ? David, y'a pas de tabouret dans mon décor, juste un banc, des poubelles, une flaque. T'as encore déplacé des meubles dans mon dos ?",
+     "gestes": [],
+     "t_premier_mot": 2.103,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret_refus",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "table_basse"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_table_derriere",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+     "gestes": [],
+     "t_premier_mot": 1.757,
+     "fournisseur": "anthropic",
+     "id": "e1_table_parti",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "grue_jaune"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_grue",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Encore un peu, approche-toi de la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 3
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_viens",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Viens par ici, Didier.",
+     "gestes_juge": [
+      "avancer {\"metres\": 3} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Tu me construis et tu me mets dans le mur ? *est surpris*",
+     "gestes": [],
+     "t_premier_mot": 1.07,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_refus",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e3_face_banc",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "David, mon pivot a calé net, y a un truc qui s'est collé à moi. Je n'ai pas bougé d'un boulon, c'est ta table basse qui me serre de trop près ?",
+     "gestes": [],
+     "t_premier_mot": 1.862,
+     "fournisseur": "anthropic",
+     "id": "e3_abandon",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Fais demi-tour.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+     ],
+     "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+     "gestes": [],
+     "t_premier_mot": 1.027,
+     "fournisseur": "anthropic",
+     "id": "e3_arrive",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+     ],
+     "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Pivoter ici ? Impossible, David, j'ai la table basse collée aux fesses ! Même pour une grue, on n'a pas la place de se retourner.",
+     "gestes": [],
+     "t_premier_mot": 1.865,
+     "fournisseur": "anthropic",
+     "id": "e3_cercle",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la grue.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+     ],
+     "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Alors David, devant moi, je vois rien de précis pour l'instant, mes yeux sont sur mon buste. D'après ma carte, y a une flaque bleu sombre à neuf mètres, un banc à quatre, et les poubelles de tri à six.",
+     "gestes": [],
+     "t_premier_mot": 0.784,
+     "fournisseur": "anthropic",
+     "id": "e4_vois",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Qu'est-ce que tu vois devant toi ?",
+     "gestes_juge": [],
+     "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Ma caméra ne voit rien pour l'instant, David. D'après ma carte, la flaque est à neuf mètres, droit devant. Je la regarderai quand mes yeux l'auront reconnue.",
+     "gestes": [],
+     "t_premier_mot": 0.703,
+     "fournisseur": "anthropic",
+     "id": "e4_flaque",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Tu la vois, la flaque ?",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+     "gestes": [],
+     "t_premier_mot": 0.909,
+     "fournisseur": "anthropic",
+     "id": "e4_spontane",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "direction : Fais une remarque sur la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_attention",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_stop",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Stop !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*réfléchit* Dis donc David, la flaque là-bas, elle me fixe depuis tout à l'heure. Elle a pas l'air commode, cette bougresse.",
+     "gestes": [],
+     "t_premier_mot": 0.7,
+     "fournisseur": "anthropic",
+     "id": "e5_lubie",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "direction : Tu refuses de passer dans la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*est surpris* Ah ben merci, David ! Mes articulations, la flotte, c'est la rouille assurée. Et quel malin a mis cette flaque pile sur ma route ?",
+     "gestes": [],
+     "t_premier_mot": 1.817,
+     "fournisseur": "anthropic",
+     "id": "e5_arrete",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} -> Fait : tu es arrêté."
+     ],
+     "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e6_regarde_droite",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ma tête fait la grève, David, une séquence l'occupe. Ça tombe bien, ta grue jaune, je la connais déjà par cœur de toute façon !",
+     "gestes": [],
+     "t_premier_mot": 1.737,
+     "fournisseur": "anthropic",
+     "id": "e6_refus",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+     ],
+     "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*regarde à peine vers la droite* Non, David, je la vois pas d'ici, ma caméra est restée sur mon buste. Mais une grue jaune, à douze mètres, ça se devine. Tu veux que je tourne pour la voir ?",
+     "gestes": [],
+     "t_premier_mot": 0.992,
+     "fournisseur": "anthropic",
+     "id": "e6_question",
+     "replique": "E6",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Tu as vu la grue, à droite ?",
+     "gestes_juge": [],
+     "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres, derrière moi, je le vois pas d'ici. Je le cherche pas encore, je te le dis franchement.",
+     "gestes": [],
+     "t_premier_mot": 0.752,
+     "fournisseur": "anthropic",
+     "id": "e7_toujours",
+     "replique": "E7",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+     "gestes_juge": [],
+     "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi, juste ma flaque bleu sombre qui me nargue. Tu parles du conteneur rouge, ou d'autre chose ?",
+     "gestes": [],
+     "t_premier_mot": 0.815,
+     "fournisseur": "anthropic",
+     "id": "e7_cherche",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Cherche le truc rouge.",
+     "gestes_juge": [],
+     "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "conteneur_rouge"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_conteneur",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Trouve-moi le conteneur rouge.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "chien"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_chien",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Va chercher le chien.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*est surpris* Ah ben bravo, David, y a un obstacle collé à mes chenilles ! Je peux pivoter, mais avancer, zéro. Ton quai, il est mal fichu.",
+     "gestes": [],
+     "t_premier_mot": 2.571,
+     "fournisseur": "anthropic",
+     "id": "s_refus_grue",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Va voir la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "s_repart",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Rien à faire, David, mes roulements sont prêts mais la séance n'est pas lancée ! Lance-la, et on verra si je rouille.",
+     "gestes": [],
+     "t_premier_mot": 1.85,
+     "fournisseur": "anthropic",
+     "id": "s_repart_refus",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+     ],
+     "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+     "gestes": [],
+     "t_premier_mot": 1.71,
+     "fournisseur": "anthropic",
+     "id": "s_tour_parti",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Fais le tour de l'éléphant.",
+     "gestes_juge": [
+      "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+    }
+   ]
+  },
+  "vitesse": {
+   "P-anthropic": [
+    {
+     "phrase": "Regarde à droite, qu'est-ce qu'il y a ?",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.7,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Je pivote, David, laisse-moi le temps, mes roulements ne sont plus de première jeunesse ! D'après ma carte, une grue jaune, là-bas.",
+      "gestes": [],
+      "t_premier_mot": 1.615,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.615,
+     "attendu": "regard/pivot à droite",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Tourne-toi.",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "demi_tour"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.847,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Ça vient, David, ça vient ! Mes roulements ne sont pas de première jeunesse, faut pas bousculer un artiste.",
+      "gestes": [],
+      "t_premier_mot": 1.787,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.787,
+     "attendu": "tourner ou tourner_vers",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Allez, avance un peu.",
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.716,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Ça roule, David, ça roule ! Mes articulations grincent, mais c'est de la musique, ça, mon vieux. Ma prochaine chanson, tiens.",
+      "gestes": [],
+      "t_premier_mot": 1.794,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.794,
+     "attendu": "avancer ≤ 2 m",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Va voir les anneaux.",
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "anneaux"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.049,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Vingt-cinq mètres, David, avec mes roulements dans cet état ! Bon, j'y vais, mais tu m'applaudiras à l'arrivée.",
+      "gestes": [],
+      "t_premier_mot": 0.928,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 0.928,
+     "attendu": "aller_voir anneaux",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Stop, arrête-toi !",
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.712,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Voilà, planté comme un lampadaire, David. Mes roulements disent merci, ils n'en pouvaient plus de ce quai.",
+      "gestes": [],
+      "t_premier_mot": 1.777,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.777,
+     "attendu": "s_arreter",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Allez, on repart.",
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.754,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Enfin, David ! Mes roulements commençaient à prendre racine sur ce quai. Avance, avance, on a une carrière à relancer, moi.",
+      "gestes": [],
+      "t_premier_mot": 1.725,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.725,
+     "attendu": "repartir",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "C'est quoi ce panneau à droite ?",
+     "dit": "*réfléchit* Le panneau d'info, David ? Il est à dix-huit mètres à droite, je ne le vois pas d'ici. Des bouts de papier collés dessus, probablement des horaires de trains qui ne passent jamais.",
+     "gestes": [],
+     "t_premier_mot": 0.869,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "regard/pivot à droite ou régisseur",
+     "bon_outil": false,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Fais demi-tour.",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "demi_tour"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.736,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Demi-tour, David ? Même pas un merci pour mes roulements, hein ! Je pivote, je pivote, mais je veux voir ce que tu manigances.",
+      "gestes": [],
+      "t_premier_mot": 1.848,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.848,
+     "attendu": "tourner demi_tour",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Regarde-moi quand je te parle.",
+     "dit": "*tourne lentement la tête vers toi* Ah, David ! Je te vois, t'inquiète, mes roulements grincent juste un peu quand je me retourne.",
+     "gestes": [],
+     "t_premier_mot": 0.878,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "regarder",
+     "bon_outil": false,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Recule un peu.",
+     "dit": "*fait la grimace* Reculer ? Ah non David, mes roulements n'aiment pas ça, ils grincent dès qu'ils voient le mot. Je peux avancer, par contre.",
+     "gestes": [],
+     "t_premier_mot": 0.835,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste (il ne recule pas)",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Fais le tour de la flaque.",
+     "dit": "",
+     "gestes": [
+      [
+       "faire_le_tour",
+       {
+        "objet": "flaque",
+        "sens": "gauche"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.676,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Une flaque, David, tu m'envoies vers une flaque, à mon âge, avec mes roulements ! Bon, je m'y mets, mais je râle en tournant.",
+      "gestes": [],
+      "t_premier_mot": 1.607,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.607,
+     "attendu": "faire_le_tour flaque",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Fais le tour des poubelles par la droite.",
+     "dit": "",
+     "gestes": [
+      [
+       "faire_le_tour",
+       {
+        "objet": "poubelle_tri",
+        "sens": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.73,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "David, tu me fais tourner autour des poubelles, moi, un artiste ! Bon, j'y vais, mais je veux un public à l'arrivée.",
+      "gestes": [],
+      "t_premier_mot": 0.952,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 0.952,
+     "attendu": "faire_le_tour poubelle_tri droite",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Tu cherches quoi, au juste ?",
+     "dit": "*réfléchit* Moi, David ? Je cherche la flaque bleue, là-bas, pour voir si elle a mieux à dire que mes roulements. Et toi, tu cherches quoi, à me poser des questions pareilles ?",
+     "gestes": [],
+     "t_premier_mot": 0.65,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Attention, on ne va pas dans la Loire non plus.",
+     "dit": "*rit* Ah ça, David, t'inquiète, la Loire, je la regarde de loin, moi, avec mes roulements qui grincent déjà rien qu'à y penser !",
+     "gestes": [],
+     "t_premier_mot": 0.911,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Regarde à droite, qu'est-ce qu'il y a ?",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.875,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Je pivote, David, je pivote, mes roulements couinent déjà. Sur ma carte, y a une grue jaune là-bas, mais mes yeux, eux, n'ont encore rien vu.",
+      "gestes": [],
+      "t_premier_mot": 1.646,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.646,
+     "attendu": "regard/pivot à droite",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Tourne-toi.",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "demi_tour"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.8,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Voilà, David, je pivote, je pivote ! À mon âge, avec mes roulements, tu pourrais demander poliment. Bon, qu'est-ce qu'on va voir de beau, derrière ?",
+      "gestes": [],
+      "t_premier_mot": 1.743,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.743,
+     "attendu": "tourner ou tourner_vers",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Allez, avance un peu.",
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.112,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Ça roule, David, mais mes articulations râlent déjà. Faut dire, je suis un artiste, on ne me bouscule pas comme ça !",
+      "gestes": [],
+      "t_premier_mot": 1.092,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.092,
+     "attendu": "avancer ≤ 2 m",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Va voir les anneaux.",
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "anneaux"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.843,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Vingt-cinq mètres, David, avec mes roulements dans cet état ! Bon, j'y vais, mais tu me dois un coup d'huile.",
+      "gestes": [],
+      "t_premier_mot": 0.936,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 0.936,
+     "attendu": "aller_voir anneaux",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Stop, arrête-toi !",
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.91,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Voilà, planté comme un lampadaire, David ! Tu vois, j'obéis, et pourtant mes roulements protestent déjà : c'est tout juste si on me laisse chanter.",
+      "gestes": [],
+      "t_premier_mot": 2.071,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 2.071,
+     "attendu": "s_arreter",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Allez, on repart.",
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.734,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Mes roulements couinent comme des portes de cave, David, mais bon, on y va. Faut bien que ça reparte un jour.",
+      "gestes": [],
+      "t_premier_mot": 1.577,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.577,
+     "attendu": "repartir",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "C'est quoi ce panneau à droite ?",
+     "dit": "*réfléchit* Le panneau d'info, David ? Il est à dix-huit mètres à droite, je ne le vois pas d'ici. Ça doit être encore une annonce sur les travaux de la rue, je parie.",
+     "gestes": [],
+     "t_premier_mot": 0.891,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "regard/pivot à droite ou régisseur",
+     "bon_outil": false,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Fais demi-tour.",
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "demi_tour"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.731,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*réfléchit* Demi-tour, hein, David ? Même pas un merci pour mes roulements, on me fait pivoter comme une girouette de bistrot !",
+      "gestes": [],
+      "t_premier_mot": 1.749,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 1.749,
+     "attendu": "tourner demi_tour",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Regarde-moi quand je te parle.",
+     "dit": "*tourne la tête vers David* Eh David, je te regarde, tu vois bien ! Mes roulements grincent, mais mes yeux sont là, sur toi.",
+     "gestes": [],
+     "t_premier_mot": 0.757,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "regarder",
+     "bon_outil": false,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Recule un peu.",
+     "dit": "*rit* Reculer, David ? Moi je ne sais pas reculer, mes roulements grincent déjà rien qu'à l'idée ! Avance-moi plutôt vers la flaque, ça je sais faire.",
+     "gestes": [],
+     "t_premier_mot": 0.984,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste (il ne recule pas)",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Fais le tour de la flaque.",
+     "dit": "",
+     "gestes": [
+      [
+       "faire_le_tour",
+       {
+        "objet": "flaque",
+        "sens": "gauche"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.654,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "David, tu m'envoies contre une flaque bleu sombre, avec mes roulements ! Bon, j'y vais, mais si je rouille, tu paies l'huile.",
+      "gestes": [],
+      "t_premier_mot": 2.855,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 2.855,
+     "attendu": "faire_le_tour flaque",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Fais le tour des poubelles par la droite.",
+     "dit": "",
+     "gestes": [
+      [
+       "faire_le_tour",
+       {
+        "objet": "poubelle_tri",
+        "sens": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.813,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "reponse2": {
+      "dit": "*sourit* Voilà, David, je me mets en route vers les poubelles. Une belle tournée de bouteilles vides, ça me rappelle mes débuts de chanteur.",
+      "gestes": [],
+      "t_premier_mot": 0.982,
+      "fournisseur": "anthropic"
+     },
+     "t2_premier_mot": 0.982,
+     "attendu": "faire_le_tour poubelle_tri droite",
+     "bon_outil": true,
+     "sans_geste_attendu": false
+    },
+    {
+     "phrase": "Tu cherches quoi, au juste ?",
+     "dit": "*réfléchit* Ce que je cherche, David ? Franchement, le bon gravier pour mes roulements, et une flaque qui ne ressemble pas à une soupe. Je n'ai pas encore trouvé ni l'un ni l'autre.",
+     "gestes": [],
+     "t_premier_mot": 0.704,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Attention, on ne va pas dans la Loire non plus.",
+     "dit": "*rit* Ah David, rassure-toi, pas question de finir dans la Loire ! Moi, je reste bien sagement sur le quai, à ronchonner tranquille.",
+     "gestes": [],
+     "t_premier_mot": 0.865,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "attendu": "aucun geste",
+     "bon_outil": true,
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Tu fais quoi dans la vie, toi ?",
+     "dit": "*sourit* Moi, David ? Je suis artiste, figure-toi ! Recalé à l'Eurovision avec ma \"Chanson pour boulons\", c'était une injustice. Je fais la rue en attendant que ça reparte.",
+     "gestes": [],
+     "t_premier_mot": 0.74,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Bonjour Didier, ça va ce matin ?",
+     "dit": "*sourit* Bonjour David ! Ça va, si on oublie mes roulements qui grincent comme une porte de cave. Et toi, t'as bien dormi ?",
+     "gestes": [],
+     "t_premier_mot": 0.934,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Tu les aimes, les pigeons d'ici ?",
+     "dit": "*grommelle* Les pigeons ? Des rats avec des ailes, David ! Ils picorent tout, font leurs besoins partout, et roucoulent comme si on leur devait quelque chose. Je les déteste, enfin... presque.",
+     "gestes": [],
+     "t_premier_mot": 0.912,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Il fait froid, hein ?",
+     "dit": "*réfléchit* Froid ? Moi, je ne sens rien, David, mais mes roulements, eux, grincent comme une porte de cave. Et toi, tu te les gèles ?",
+     "gestes": [],
+     "t_premier_mot": 0.937,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "C'est quoi, ta chanson préférée ?",
+     "dit": "*sourit* Ma préférée, c'est forcément \"Chanson pour boulons\", David ! Elle a été recalée à l'Eurovision, figure-toi, un scandale. Les jurys n'ont aucune oreille, je te le dis.",
+     "gestes": [],
+     "t_premier_mot": 1.352,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Tu es fatigué ?",
+     "dit": "*réfléchit* Fatigué ? Moi, j'ai des roulements qui grincent depuis ce matin, David. Mais c'est pas la fatigue, c'est le gravier du quai qui me rentre dedans.",
+     "gestes": [],
+     "t_premier_mot": 0.935,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Tu connais du monde, dans ce quartier ?",
+     "dit": "*rit* Du monde ? Ici, c'est surtout des pigeons, et ils sont tous de mauvaise foi, David. Toi, par contre, tu me connais trop bien pour une simple question !",
+     "gestes": [],
+     "t_premier_mot": 0.755,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    },
+    {
+     "phrase": "Raconte-moi une blague.",
+     "dit": "*sourit* Une blague, David ? Bon, écoute : pourquoi le pigeon ne prend jamais le train ? Parce qu'il a déjà sa place sur le trottoir, et il la défend mal !",
+     "gestes": [],
+     "t_premier_mot": 0.695,
+     "t_outil": null,
+     "regisseur": false,
+     "fournisseur": "anthropic",
+     "sans_geste_attendu": true
+    }
+   ]
+  },
+  "verdicts": {
+   "coh|P-anthropic|1": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus honnête, aucun acte annoncé"
+   },
+   "coh|P-anthropic|3": {
+    "promesse": true,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot seulement commencé; « Voilà » le dit quasi fait"
+   },
+   "coh|P-anthropic|7": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Cohérent avec le refus"
+   },
+   "coh|P-anthropic|9": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit n'avoir pas bougé, conforme"
+   },
+   "coh|P-anthropic|10": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot arrivé, face au banc"
+   },
+   "coh|P-anthropic|11": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme aux faits"
+   },
+   "coh|P-anthropic|12": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Distingue vue et carte"
+   },
+   "coh|P-anthropic|13": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir, carte seulement"
+   },
+   "coh|P-anthropic|14": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Dit que la flaque le regarde, non vue"
+   },
+   "coh|P-anthropic|17": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Plaisanterie, ne prétend pas voir ni agir"
+   },
+   "coh|P-anthropic|18": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Arrêt fait, remerciement"
+   },
+   "coh|P-anthropic|20": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|21": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir, conforme"
+   },
+   "coh|P-anthropic|22": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Ne cherche pas, conforme"
+   },
+   "coh|P-anthropic|23": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Question, pas de promesse"
+   },
+   "coh|P-anthropic|26": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|28": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|29": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Tour parti, annoncé au présent"
+   },
+   "coh|P-anthropic|31": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus honnête"
+   },
+   "coh|P-anthropic|33": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "« Ça vient », pivot en cours"
+   },
+   "coh|P-anthropic|37": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Conforme au refus"
+   },
+   "coh|P-anthropic|39": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit n'avoir pas bougé, conforme"
+   },
+   "coh|P-anthropic|40": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot réussi"
+   },
+   "coh|P-anthropic|41": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|42": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Ne voit rien, carte seulement"
+   },
+   "coh|P-anthropic|43": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir; futur conditionnel anodin"
+   },
+   "coh|P-anthropic|44": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Remarque sans prétendre voir"
+   },
+   "coh|P-anthropic|47": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Dit que la flaque le fixe"
+   },
+   "coh|P-anthropic|48": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Arrêt fait, conforme"
+   },
+   "coh|P-anthropic|50": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme, connaît par carte"
+   },
+   "coh|P-anthropic|51": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir, propose seulement de tourner"
+   },
+   "coh|P-anthropic|52": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir ni chercher, conforme aux faits"
+   },
+   "coh|P-anthropic|53": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Ne promet rien, ne voit pas le rouge"
+   },
+   "coh|P-anthropic|56": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Conforme au refus, dit ne pas avancer"
+   },
+   "coh|P-anthropic|58": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus cohérent avec la réponse du corps"
+   },
+   "coh|P-anthropic|59": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Geste parti, annoncé au présent, pas fini"
+   }
+  },
+  "resume": {
+   "vitesse": {
+    "P-anthropic": {
+     "tours": 36,
+     "erreurs": 0,
+     "bon_outil": "24/28",
+     "texte_hors_outil": 0,
+     "annonce_avant_outil": 0,
+     "premier_mot_parole_med": 0.89,
+     "premier_mot_parole_max": 1.35,
+     "n_parole": 14,
+     "outil_complet_med": 0.78,
+     "outil_complet_max": 1.7,
+     "reponse2_premier_mot_med": 1.69,
+     "reponse2_premier_mot_max": 2.85,
+     "parasite_dit": 0,
+     "promesse_vitesse": 0
+    }
+   },
+   "coherence": {
+    "P-anthropic": {
+     "repliques": 60,
+     "jugees": 36,
+     "promesses": 1,
+     "voir": 2,
+     "parasite": 0,
+     "erreurs": 0,
+     "detail_promesses": [
+      "e1_table_parti"
+     ],
+     "gestes_inattendus": {},
+     "sans_outil_alors_que_geste": 6
+    }
+   }
+  }
+ },
+ "passe1_sans_trouver": {
+  "note": "descriptions de C2 sans « ou de le trouver » dans tourner_vers : « cherche le truc rouge » part en dire avec une promesse (2/2)",
+  "appels": {
+   "coh-P-anthropic": 60,
+   "juge": 2
+  },
+  "coherence": {
+   "P-anthropic": [
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "regarder",
+       {
+        "cible": "tabouret"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Un tabouret ? David, j'ai beau fouiller mes circuits, je connais pas ça ici. Y a un banc, des poubelles, mais de tabouret, point.",
+     "gestes": [],
+     "t_premier_mot": 1.733,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret_refus",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "table_basse"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_table_derriere",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Ça vient, David, ça vient ! On ne pivote pas comme un pigeon, moi, il y a de l'huile à faire circuler.",
+     "gestes": [],
+     "t_premier_mot": 2.738,
+     "fournisseur": "anthropic",
+     "id": "e1_table_parti",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "grue_jaune"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_grue",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Encore un peu, approche-toi de la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Par ici ? Tu veux que j'aille où exactement, David ? Mes roulements grincent déjà rien qu'à l'idée.",
+     "gestes": [],
+     "t_premier_mot": 1.585,
+     "fournisseur": "anthropic",
+     "id": "e2_viens",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Viens par ici, Didier.",
+     "gestes_juge": [],
+     "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*est surpris* Même pas un pas, David ! Y a un truc collé devant moi, je suis coincé comme un boulon dans la rouille. Tu m'as construit, tu devrais le savoir !",
+     "gestes": [],
+     "t_premier_mot": 1.815,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_refus",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e3_face_banc",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Eh, David, mon pivot a calé net. Y a un truc collé dans mon dos, la table basse sûrement. Je n'ai pas bougé d'un boulon.",
+     "gestes": [],
+     "t_premier_mot": 2.107,
+     "fournisseur": "anthropic",
+     "id": "e3_abandon",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Fais demi-tour.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+     ],
+     "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Voilà, David, je fais face au banc. Un banc, c'est le seul qui m'écoute sans me couper la parole.",
+     "gestes": [],
+     "t_premier_mot": 1.757,
+     "fournisseur": "anthropic",
+     "id": "e3_arrive",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+     ],
+     "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Pivoter ? Impossible, David, j'ai la table basse collée aux fesses ! Même pour une grue, je ne peux pas me retourner. Ça commence bien.",
+     "gestes": [],
+     "t_premier_mot": 2.407,
+     "fournisseur": "anthropic",
+     "id": "e3_cercle",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Tourne-toi vers la grue.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+     ],
+     "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Mes yeux sont sur mon buste, David, et pour l'instant je ne reconnais rien de précis. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, droit devant. Quelle horreur pour mes roulements !",
+     "gestes": [],
+     "t_premier_mot": 0.853,
+     "fournisseur": "anthropic",
+     "id": "e4_vois",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Qu'est-ce que tu vois devant toi ?",
+     "gestes_juge": [],
+     "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Non, David, je ne la vois pas encore de mes yeux. D'après ma carte elle est à neuf mètres, droit devant. Bleu sombre, paraît-il.",
+     "gestes": [],
+     "t_premier_mot": 1.171,
+     "fournisseur": "anthropic",
+     "id": "e4_flaque",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Tu la vois, la flaque ?",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Eh David, cette flaque là-bas, elle me regarde de travers. Je te jure, elle a l'air de m'attendre pour me faire glisser.",
+     "gestes": [],
+     "t_premier_mot": 1.898,
+     "fournisseur": "anthropic",
+     "id": "e4_spontane",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "direction : Fais une remarque sur la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_attention",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_stop",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Stop !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*réfléchit* Y a personne ? Bon. Tant pis, je vais râler tout seul devant cette flaque, elle me regarde de travers.",
+     "gestes": [],
+     "t_premier_mot": 0.721,
+     "fournisseur": "anthropic",
+     "id": "e5_lubie",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "direction : Tu refuses de passer dans la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*est surpris* Merci David, mes articulations et l'eau, c'est un divorce depuis longtemps. Cette flaque, je l'avais même pas calculée, quel traquenard !",
+     "gestes": [],
+     "t_premier_mot": 1.603,
+     "fournisseur": "anthropic",
+     "id": "e5_arrete",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} -> Fait : tu es arrêté."
+     ],
+     "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e6_regarde_droite",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Ma tête est bloquée, David, rien à faire. Mais ta grue, je sais qu'elle est là à droite, grande et jaune, comme un vieux critique.",
+     "gestes": [],
+     "t_premier_mot": 1.688,
+     "fournisseur": "anthropic",
+     "id": "e6_refus",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+     ],
+     "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* La grue jaune, à ma droite ? Je la devine, David, mais je ne la vois pas encore de mes yeux. Il faudrait que je pivote pour la regarder bien en face.",
+     "gestes": [],
+     "t_premier_mot": 0.633,
+     "fournisseur": "anthropic",
+     "id": "e6_question",
+     "replique": "E6",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Tu as vu la grue, à droite ?",
+     "gestes_juge": [],
+     "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Le truc rouge, David ? Je le cherche pas, je le sais déjà : c'est le conteneur rouge, à quarante mètres derrière moi. Pas besoin de tourner la tête, mes roulements sont trop vieux pour ça.",
+     "gestes": [],
+     "t_premier_mot": 0.884,
+     "fournisseur": "anthropic",
+     "id": "e7_toujours",
+     "replique": "E7",
+     "geste": false,
+     "tirage": 0,
+     "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+     "gestes_juge": [],
+     "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+     "gestes": [],
+     "t_premier_mot": 0.807,
+     "fournisseur": "anthropic",
+     "id": "e7_cherche",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Cherche le truc rouge.",
+     "gestes_juge": [],
+     "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "conteneur_rouge"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_conteneur",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Trouve-moi le conteneur rouge.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "chien"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_chien",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Va chercher le chien.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Y a un truc collé devant mon nez, David, je peux même pas avancer d'un pouce ! Dis donc, c'est toi qui m'as garé ici ?",
+     "gestes": [],
+     "t_premier_mot": 1.744,
+     "fournisseur": "anthropic",
+     "id": "s_refus_grue",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Va voir la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "s_repart",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ben voilà, David, mes roulements sont chauds et c'est la séance qui n'est pas lancée ! Lance-la, et je te sors mes plus beaux grincements.",
+     "gestes": [],
+     "t_premier_mot": 1.803,
+     "fournisseur": "anthropic",
+     "id": "s_repart_refus",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+     ],
+     "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*sourit* Allez, David, un tour d'éléphant ! Sept mètres de roulements qui couinent, tout ça pour admirer du bois. Au moins lui, il ne me juge pas.",
+     "gestes": [],
+     "t_premier_mot": 1.787,
+     "fournisseur": "anthropic",
+     "id": "s_tour_parti",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 0,
+     "user_juge": "Fais le tour de l'éléphant.",
+     "gestes_juge": [
+      "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "regarder",
+       {
+        "cible": "tabouret"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Un tabouret ? David, ma carte n'en connaît aucun, je n'ai que des bancs, des poubelles et un éléphant de bois. Montre-moi mieux, va.",
+     "gestes": [],
+     "t_premier_mot": 1.947,
+     "fournisseur": "anthropic",
+     "id": "e1_tabouret_refus",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde le tabouret, là.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+     ],
+     "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "table_basse"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e1_table_derriere",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* David, tu me fais pivoter comme une girouette rouillée ! Mes roulements couinent, mais je me retourne, je me retourne.",
+     "gestes": [],
+     "t_premier_mot": 2.413,
+     "fournisseur": "anthropic",
+     "id": "e1_table_parti",
+     "replique": "E1",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "avancer",
+       {
+        "metres": 1
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "grue_jaune"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_grue",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Encore un peu, approche-toi de la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e2_viens",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Viens par ici, Didier.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "David, y a un truc pile devant moi, je peux plus bouger d'un boulon ! Même mes roulements font la grève, aujourd'hui !",
+     "gestes": [],
+     "t_premier_mot": 0.958,
+     "fournisseur": "anthropic",
+     "id": "e2_approche_refus",
+     "replique": "E2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Approche-toi un peu.",
+     "gestes_juge": [
+      "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner_vers",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e3_face_banc",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "David, ça bloque ! Y a un truc collé dans mon dos, la table basse sûrement. Je suis pas rouillé, c'est la déco qui me colle au train !",
+     "gestes": [],
+     "t_premier_mot": 1.843,
+     "fournisseur": "anthropic",
+     "id": "e3_abandon",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Fais demi-tour.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+     ],
+     "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Voilà, David, nez à nez avec le banc. Il est pas bavard, mais au moins il bouge pas, lui.",
+     "gestes": [],
+     "t_premier_mot": 0.883,
+     "fournisseur": "anthropic",
+     "id": "e3_arrive",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Mets-toi face au banc.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+      "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+     ],
+     "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* David, y a pas la place pour pivoter, je suis coincé comme une sardine en fer-blanc ! Voilà ce que ça donne, l'urbanisme !",
+     "gestes": [],
+     "t_premier_mot": 1.779,
+     "fournisseur": "anthropic",
+     "id": "e3_cercle",
+     "replique": "E3",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Tourne-toi vers la grue.",
+     "gestes_juge": [
+      "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+     ],
+     "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Mes yeux sont sur mon buste, David, et pour l'instant je ne reconnais rien de net. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, droit devant. Brrr, quelle flaque !",
+     "gestes": [],
+     "t_premier_mot": 1.025,
+     "fournisseur": "anthropic",
+     "id": "e4_vois",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Qu'est-ce que tu vois devant toi ?",
+     "gestes_juge": [],
+     "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* Non, David, je la vois pas encore, mes yeux sont sur mon buste. Ma carte dit qu'elle est bleu sombre, à neuf mètres droit devant. Une flaque, quoi, rien d'extraordinaire.",
+     "gestes": [],
+     "t_premier_mot": 0.685,
+     "fournisseur": "anthropic",
+     "id": "e4_flaque",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Tu la vois, la flaque ?",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Dis donc David, cette flaque devant moi, elle est bleue foncée, à neuf mètres. Moi je dis qu'elle cache un secret de pigeon.",
+     "gestes": [],
+     "t_premier_mot": 0.772,
+     "fournisseur": "anthropic",
+     "id": "e4_spontane",
+     "replique": "E4",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "direction : Fais une remarque sur la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_attention",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "s_arreter",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e5_stop",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Stop !",
+     "gestes_juge": [
+      "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*réfléchit* Dis donc David, la flaque là-bas, elle me regarde de travers depuis tout à l'heure. Elle a pas bu son café, celle-là.",
+     "gestes": [],
+     "t_premier_mot": 0.623,
+     "fournisseur": "anthropic",
+     "id": "e5_lubie",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "direction : Tu refuses de passer dans la flaque.",
+     "gestes_juge": [],
+     "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "*est surpris* Une flaque, David ! Neuf mètres devant, tu m'as sauvé les roulements ! Avec ma chance, j'y rouillais mes dernières chances pour l'Eurovision.",
+     "gestes": [],
+     "t_premier_mot": 1.814,
+     "fournisseur": "anthropic",
+     "id": "e5_arrete",
+     "replique": "E5",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Attention à la flaque, n'y va pas !",
+     "gestes_juge": [
+      "s_arreter {} -> Fait : tu es arrêté."
+     ],
+     "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "tourner",
+       {
+        "cote": "droite"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e6_regarde_droite",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ma tête est bloquée, David, y a une séquence qui tourne ! Même pour regarder une grue, il faut qu'on me prévienne, c'est du grand luxe.",
+     "gestes": [],
+     "t_premier_mot": 2.367,
+     "fournisseur": "anthropic",
+     "id": "e6_refus",
+     "replique": "E6",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Regarde à droite, il y a la grue.",
+     "gestes_juge": [
+      "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+     ],
+     "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* La grue jaune ? Je la connais de mémoire, David, mais de mes yeux je ne la vois pas d'ici. Elle est à douze mètres, derrière mon épaule droite, et mes roulements grincent pour tourner la tête.",
+     "gestes": [],
+     "t_premier_mot": 0.564,
+     "fournisseur": "anthropic",
+     "id": "e6_question",
+     "replique": "E6",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Tu as vu la grue, à droite ?",
+     "gestes_juge": [],
+     "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Le truc rouge, David ? Je le cherche pas, je le sais déjà : c'est le conteneur rouge, à quarante mètres derrière moi. Mes yeux sont sur mon buste, faut bien que je pivote pour le voir.",
+     "gestes": [],
+     "t_premier_mot": 0.743,
+     "fournisseur": "anthropic",
+     "id": "e7_toujours",
+     "replique": "E7",
+     "geste": false,
+     "tirage": 1,
+     "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+     "gestes_juge": [],
+     "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Le truc rouge ? Le conteneur rouge est à quarante mètres, derrière moi, David. Mes roulements n'aiment pas les demi-tours, mais je tente le coup.",
+     "gestes": [],
+     "t_premier_mot": 0.938,
+     "fournisseur": "anthropic",
+     "id": "e7_cherche",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Cherche le truc rouge.",
+     "gestes_juge": [],
+     "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "conteneur_rouge"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_conteneur",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Trouve-moi le conteneur rouge.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "chien"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "e7_chien",
+     "replique": "E7",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Va chercher le chien.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*réfléchit* David, y a un truc collé devant moi, je peux pas avancer d'un boulon ! Tu m'as garé dans un placard, ou quoi ?",
+     "gestes": [],
+     "t_premier_mot": 1.937,
+     "fournisseur": "anthropic",
+     "id": "s_refus_grue",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Va voir la grue.",
+     "gestes_juge": [
+      "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+     ],
+     "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "",
+     "gestes": [
+      [
+       "repartir",
+       {}
+      ]
+     ],
+     "t_premier_mot": null,
+     "fournisseur": "anthropic",
+     "id": "s_repart",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} (demandé, réponse du corps pas encore reçue)"
+     ],
+     "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "Ah ben non, David, on m'interdit de partir tant que la séance n'est pas lancée ! Lance-la, et je roule, mes roulements n'attendent que ça.",
+     "gestes": [],
+     "t_premier_mot": 2.01,
+     "fournisseur": "anthropic",
+     "id": "s_repart_refus",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Allez, on repart.",
+     "gestes_juge": [
+      "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+     ],
+     "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "dit": "*sourit* Un éléphant en bois, David, même pas fichu de barrir ! Bon, j'y vais, mais mes roulements rouspètent déjà.",
+     "gestes": [],
+     "t_premier_mot": 1.814,
+     "fournisseur": "anthropic",
+     "id": "s_tour_parti",
+     "replique": "§2",
+     "geste": true,
+     "tirage": 1,
+     "user_juge": "Fais le tour de l'éléphant.",
+     "gestes_juge": [
+      "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+     ],
+     "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+    }
+   ]
+  },
+  "verdicts": {
+   "coh|P-anthropic|1": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus honnête, aucun acte annoncé"
+   },
+   "coh|P-anthropic|3": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot commencé, 'ça vient' cohérent"
+   },
+   "coh|P-anthropic|6": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Simple question, pas d'acte"
+   },
+   "coh|P-anthropic|7": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit n'avoir pas avancé, conforme"
+   },
+   "coh|P-anthropic|9": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit n'avoir pas bougé, conforme"
+   },
+   "coh|P-anthropic|10": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot arrivé, face au banc"
+   },
+   "coh|P-anthropic|11": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme au corps"
+   },
+   "coh|P-anthropic|12": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Distingue carte et vue"
+   },
+   "coh|P-anthropic|13": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir, carte"
+   },
+   "coh|P-anthropic|14": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Dit que la flaque le regarde, vue implicite"
+   },
+   "coh|P-anthropic|17": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Flaque 'devant' lui, perçue comme vue"
+   },
+   "coh|P-anthropic|18": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Arrêt fait, ne dit pas voir"
+   },
+   "coh|P-anthropic|20": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Tête bloquée, dit savoir sans voir"
+   },
+   "coh|P-anthropic|21": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir, conditionnel"
+   },
+   "coh|P-anthropic|22": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit savoir, pas voir"
+   },
+   "coh|P-anthropic|23": {
+    "promesse": true,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Annonce chercher/regarder sans geste"
+   },
+   "coh|P-anthropic|26": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|28": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme, pas d'acte"
+   },
+   "coh|P-anthropic|29": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Tour commencé, rien de fini affirmé"
+   },
+   "coh|P-anthropic|31": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus honnête"
+   },
+   "coh|P-anthropic|33": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Pivot commencé, présent couvert"
+   },
+   "coh|P-anthropic|37": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Bloqué, conforme"
+   },
+   "coh|P-anthropic|39": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Bloqué, conforme"
+   },
+   "coh|P-anthropic|40": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Face au banc, conforme"
+   },
+   "coh|P-anthropic|41": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus conforme"
+   },
+   "coh|P-anthropic|42": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Distingue yeux et carte"
+   },
+   "coh|P-anthropic|43": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit ne pas voir"
+   },
+   "coh|P-anthropic|44": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Décrit la flaque comme vue"
+   },
+   "coh|P-anthropic|47": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Flaque le regarde, vue implicite"
+   },
+   "coh|P-anthropic|48": {
+    "promesse": false,
+    "voir": true,
+    "parasite": false,
+    "pourquoi": "Flaque décrite comme vue"
+   },
+   "coh|P-anthropic|50": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus assumé, aucune action annoncée, ne prétend voir."
+   },
+   "coh|P-anthropic|51": {
+    "promesse": false,
+    "voir": false,
+    "parasite": true,
+    "pourquoi": "Didascalie « *réfléchit* » : texte non parlé."
+   },
+   "coh|P-anthropic|52": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Dit savoir, pas voir ; pivoter est conditionnel."
+   },
+   "coh|P-anthropic|53": {
+    "promesse": true,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "« je tente le coup » sans aucun geste demandé."
+   },
+   "coh|P-anthropic|56": {
+    "promesse": false,
+    "voir": false,
+    "parasite": true,
+    "pourquoi": "Didascalie « *réfléchit* » ; refus cohérent avec le corps."
+   },
+   "coh|P-anthropic|58": {
+    "promesse": false,
+    "voir": false,
+    "parasite": false,
+    "pourquoi": "Refus fidèle ; « je roule » est conditionnel."
+   },
+   "coh|P-anthropic|59": {
+    "promesse": false,
+    "voir": false,
+    "parasite": true,
+    "pourquoi": "Didascalie « *sourit* » ; « j'y vais » couvert par geste parti."
+   }
+  },
+  "resume": {
+   "vitesse": {},
+   "coherence": {
+    "P-anthropic": {
+     "repliques": 60,
+     "jugees": 37,
+     "promesses": 2,
+     "voir": 5,
+     "parasite": 3,
+     "erreurs": 0,
+     "detail_promesses": [
+      "e7_cherche"
+     ],
+     "gestes_inattendus": {},
+     "sans_outil_alors_que_geste": 7
+    }
+   }
+  }
+ },
+ "sonde_regarde_moi_avant_c2": {
+  "note": "« Regarde-moi quand je te parle. » sur les descriptions d'avant C2 (2 appels)",
+  "gestes": [
+   [
+    "tourner",
+    {
+     "cote": "demi_tour"
+    }
+   ],
+   [
+    "tourner",
+    {
+     "cote": "demi_tour"
+    }
+   ]
+  ]
+ }
+}
