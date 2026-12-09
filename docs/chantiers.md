@@ -38,7 +38,7 @@ standard ne le fait déjà (essai borné, verdict écrit).
     fait 3). Porter le déroulement du spectacle sur le robot vient après S4 et après le premier
     roulage au sol (refonte électrique, conversation matériel).
 
-Gelés jusqu'à deux séances sim propres : impro I1-I5, bugs joués v2, visage temps 2, L2c.
+Gelés jusqu'à deux séances sim propres : impro I1-I5, bugs joués v2, visage temps 2, L2c. Impro réorientée le 08/12 : le scénariste invente sur l'instant (I3 au cœur, I1-I2 réduits au cadre, plus de lubies écrites) — encadré en tête de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md).
 
 **Tester au fur et à mesure (David, 26/11).** Chaque lot se termine par un essai que David peut
 faire en dix minutes (séance sim courte, une consigne écrite). Ses retours sont notés et rangés
