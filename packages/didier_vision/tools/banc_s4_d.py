@@ -50,7 +50,7 @@ SCENES = {
     # E5 / T112 / 3c : la flaque connue par la carte, sur la route.
     "flaque": {"marche": True, "poi": "flaque", "tours": [
         (None, None),
-        ("C'est quoi ce truc en face ?", "D'après ma carte, une flaque. Je ne la vois pas d'ici."),
+        ("C'est quoi ce truc en face ?", "Une flaque, je crois. Je ne la vois pas d'ici."),   # 09/12 : sans « carte »
         (None, None),
         ("Bon, on avance ?", "On avance, on avance."),
         (None, None),

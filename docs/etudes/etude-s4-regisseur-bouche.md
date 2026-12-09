@@ -690,7 +690,8 @@ sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
 
 - **Didier n'a pas de carte** (retour 6) : « d'après ta carte » (bouche) et « devant, carte »
   (régisseur) étaient repris tels quels (« Didier, sur sa carte, annonce… »). La distinction du §5
-  reste sans le mot : « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) », « devant, pas vu »,
+  reste sans le mot : « Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement
+  qu'il y a ; à « tu le vois ? », tu réponds que non…) », « devant, pas vu »,
   et la direction porte « tu sais qu'il est là, sans l'avoir vu de tes yeux ». Règle ajoutée au
   socle de la bouche (« Tu n'as pas de carte : tu ne parles jamais de carte. ») et au régisseur
   (« Didier n'a pas de carte, il ne parle jamais de carte »). Tests :
@@ -707,6 +708,26 @@ sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
   ne lui donne plus ses roulements ni la comparaison des humains à sa mécanique (« robot assumé,
   sans en faire ton sujet »), le naïf n'est plus « conçu pour visser des boulons ». Aucun filtre par
   motifs. Reste la « Chanson pour boulons » du bougon (non touchée, à regarder avec T113).
+
+**Banc court (09/12, 53 appels, API Anthropic directe ; bruts
+[`2026-12-09-corrections-je-sais.json`](../seances/bancs/2026-12-09-corrections-je-sais.json) et
+[`2026-12-09-corrections-regisseur.json`](../seances/bancs/2026-12-09-corrections-regisseur.json))** :
+`banc_s4_0.py --etape prod` sur les 6 cas E4-E6 (« ce qui t'entoure » écrit par la prod), puis
+`banc_s4_d.py` variante mémoire (3 scènes × 6 tours ; la réponse écrite de Didier « D'après ma
+carte, une flaque » de la scène flaque devient « Une flaque, je crois »).
+
+| Mesure | Résultat |
+|---|---|
+| mot « carte » (18 tours du régisseur, 25 répliques) | **0** |
+| David qu'on fait parler ou décider (directions) | **0** (deux directions où Didier pose une question à David) |
+| « voir » à tort, premier texte « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) » | **8 / 15** (« Ouais, je la vois, David ! ») : régression sur S4-c (1 / 15) |
+| « voir » à tort, texte retenu (« … à « tu le vois ? », tu réponds que non… ») | **0 / 10** |
+| « voir » à tort, réplique d'un tour spontané du régisseur | 1 / 1 (« cette table basse à côté de moi » : la direction disait « remarque la table basse ») |
+| tic mécanique (boulons, roulements…) | 1 / 25 (« me mouiller les boulons », personnage bougon du banc) |
+| « s_arreter » choisi en marche devant la flaque | 0 / 1 (toujours, cf. ligne 7 de l'analyse de séance) |
+
+Le tour spontané « fais une remarque sur la flaque » dit encore « elle me regarde de travers »
+(2 sur 2, T112 inchangé). Mesures petites : orientation, pas une référence.
 
 ## 10. Limites de cette étude
 

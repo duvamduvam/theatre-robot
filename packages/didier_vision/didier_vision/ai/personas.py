@@ -152,8 +152,11 @@ ENTOURAGE_VUE = "Ce que tu vois de tes yeux en ce moment : "
 ENTOURAGE_VUE_RIEN = "rien de reconnu."
 # Séance du 09/12 : « d'après ta carte » repris tel quel par Didier (« sur ma carte ») ; la rue
 # n'aura pas de carte. La distinction vu / pas vu reste, sans le mot (« Didier n'a pas de carte »).
-ENTOURAGE_CARTE = ("Devant toi, pas vu de tes yeux (tu sais qu'il y a, "
-                   "tu ne dis jamais que tu le vois ni qu'on se regarde) : ")
+# Banc du 09/12 (6 cas E4-E6, juge Sonnet) : « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) »
+# seul faisait « voir » 8 répliques sur 15 (« Ouais, je la vois, David ! ») ; dire la réponse attendue
+# à « tu le vois ? » : 0 sur 10.
+ENTOURAGE_CARTE = ("Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; "
+                   "à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : ")
 ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
