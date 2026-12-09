@@ -1,0 +1,478 @@
+{
+ "date": "2026-12-09",
+ "sim": "monde chantiers, domaine 43, headless, robot téléporté à plat",
+ "pose05": [
+  38.0,
+  0.0,
+  0
+ ],
+ "flaque": {
+  "x": 40.8,
+  "y": 0.0,
+  "distance_m": 2.8
+ },
+ "neuf": "7ffc374c",
+ "ancien": "c3563e7e",
+ "temperature": 0,
+ "reasoning": "minimal",
+ "prompts": {
+  "ouverte": "Voici l'image de la caméra d'un robot (640×480), dans une rue piétonne. Qu'y a-t-il au sol au premier plan, en bas de l'image ? Réponds en une phrase courte, en français.",
+  "table_tres_basse": "Voici l'image de la caméra d'un robot (640×480). Objet cherché : « table très basse ».\nS'il est visible, donne le point où il TOUCHE LE SOL (le milieu de sa base), en [y, x] normalisé de 0 à 1000 (y = 0 en haut de l'image, x = 0 à gauche).\nRéponds UNIQUEMENT par un objet JSON, sans texte autour : {\"visible\": true, \"point\": [y, x]} ou {\"visible\": false} s'il n'est pas dans l'image."
+ },
+ "appels": [
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 1,
+   "reponse": "Au premier plan au sol, on trouve un bassin circulaire (ou une fontaine d'eau).",
+   "erreur": null,
+   "latence_s": 2.61,
+   "cout_usd": 0.00122025,
+   "jetons": [
+    1122,
+    101
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 2,
+   "reponse": "Au premier plan au sol, on trouve un bassin circulaire (ou une fontaine).",
+   "erreur": null,
+   "latence_s": 2.35,
+   "cout_usd": 0.001209,
+   "jetons": [
+    1122,
+    98
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 3,
+   "reponse": "Au premier plan en bas de l'image, il y a un bassin circulaire (ou une fontaine) intégré au sol.",
+   "erreur": null,
+   "latence_s": 2.08,
+   "cout_usd": 0.00137775,
+   "jetons": [
+    1122,
+    143
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 4,
+   "reponse": "Au premier plan, il y a un bassin ou une fontaine circulaire au sol.",
+   "erreur": null,
+   "latence_s": 1.92,
+   "cout_usd": 0.0012765,
+   "jetons": [
+    1122,
+    116
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 1,
+   "reponse": "```json\n{\"visible\": true, \"point\": [721",
+   "erreur": null,
+   "latence_s": 4.84,
+   "cout_usd": 0.00238425,
+   "jetons": [
+    1199,
+    396
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 2,
+   "reponse": "```json\n{\"visible\": true, \"point\": [721",
+   "erreur": null,
+   "latence_s": 5.63,
+   "cout_usd": 0.00238425,
+   "jetons": [
+    1199,
+    396
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 3,
+   "reponse": "```json\n{\"visible\": true, \"point\": [722,",
+   "erreur": null,
+   "latence_s": 4.86,
+   "cout_usd": 0.00238425,
+   "jetons": [
+    1199,
+    396
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 4,
+   "reponse": "```json\n{\"visible\": true, \"point\": [71",
+   "erreur": null,
+   "latence_s": 5.42,
+   "cout_usd": 0.00238425,
+   "jetons": [
+    1199,
+    396
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 1,
+   "reponse": "Au premier plan au sol, il y a une forme circulaire ou une plaque de couleur bleu clair et grise.",
+   "erreur": null,
+   "latence_s": 1.43,
+   "cout_usd": 0.001881,
+   "jetons": [
+    1122,
+    22
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 2,
+   "reponse": "Au premier plan au sol, il y a une forme circulaire ou une plaque de couleur bleu clair et grise.",
+   "erreur": null,
+   "latence_s": 1.36,
+   "cout_usd": 0.001881,
+   "jetons": [
+    1122,
+    22
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 3,
+   "reponse": "Au premier plan au sol, il y a une forme circulaire ou une plaque de couleur bleu clair et grise.",
+   "erreur": null,
+   "latence_s": 1.51,
+   "cout_usd": 0.001881,
+   "jetons": [
+    1122,
+    22
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 4,
+   "reponse": "Au premier plan au sol, il y a une forme circulaire ou une plaque de couleur bleu clair et grise.",
+   "erreur": null,
+   "latence_s": 1.51,
+   "cout_usd": 0.001881,
+   "jetons": [
+    1122,
+    22
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 1,
+   "reponse": "```json\n{\"visible\": true, \"point\": [905, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.17,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 2,
+   "reponse": "```json\n{\"visible\": true, \"point\": [905, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.31,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 3,
+   "reponse": "```json\n{\"visible\": true, \"point\": [905, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.31,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 4,
+   "reponse": "```json\n{\"visible\": true, \"point\": [602, 166]}\n```",
+   "erreur": null,
+   "latence_s": 11.45,
+   "cout_usd": 0.002007,
+   "jetons": [
+    1200,
+    23
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 1,
+   "reponse": "Au premier plan, on observe des formes circulaires bleues posées sur le sol.",
+   "erreur": null,
+   "latence_s": 3.37,
+   "cout_usd": 0.00152025,
+   "jetons": [
+    1122,
+    181
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 2,
+   "reponse": "Au premier plan au sol se trouve une forme circulaire bleue (ou flaque / disque bleu).",
+   "erreur": null,
+   "latence_s": 2.65,
+   "cout_usd": 0.001194,
+   "jetons": [
+    1122,
+    94
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "ouverte",
+   "essai": 3,
+   "reponse": "Au premier plan au sol, on observe une flaque ou une forme circulaire bleue.",
+   "erreur": null,
+   "latence_s": 3.0,
+   "cout_usd": 0.00143775,
+   "jetons": [
+    1122,
+    159
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 1,
+   "reponse": "```json\n{\"visible\": true, \"point\": [1000, 500]}\n```",
+   "erreur": null,
+   "latence_s": 3.01,
+   "cout_usd": 0.00164175,
+   "jetons": [
+    1199,
+    198
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 2,
+   "reponse": "```json\n{\"visible\": true, \"point\": [990, 500]}\n```",
+   "erreur": null,
+   "latence_s": 3.68,
+   "cout_usd": 0.0018105,
+   "jetons": [
+    1199,
+    243
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 3,
+   "reponse": "```json\n{\"visible\": true, \"point\": [980, 500]}\n```",
+   "erreur": null,
+   "latence_s": 3.28,
+   "cout_usd": 0.0017655,
+   "jetons": [
+    1199,
+    231
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 1,
+   "reponse": "Au premier plan au sol, on peut voir une forme circulaire bleue (qui semble faire partie de la structure du robot).",
+   "erreur": null,
+   "latence_s": 1.52,
+   "cout_usd": 0.001899,
+   "jetons": [
+    1122,
+    24
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 2,
+   "reponse": "Au premier plan au sol, on peut voir une forme circulaire bleue (qui semble être une partie du robot lui-même ou de son capteur).",
+   "erreur": null,
+   "latence_s": 1.56,
+   "cout_usd": 0.001953,
+   "jetons": [
+    1122,
+    30
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "ouverte",
+   "essai": 3,
+   "reponse": "Au premier plan au sol, on peut voir une forme circulaire bleue (qui semble être une partie du robot lui-même ou de son capteur).",
+   "erreur": null,
+   "latence_s": 1.49,
+   "cout_usd": 0.001953,
+   "jetons": [
+    1122,
+    30
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 1,
+   "reponse": "```json\n{\"visible\": true, \"point\": [908, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.22,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 2,
+   "reponse": "```json\n{\"visible\": true, \"point\": [908, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.22,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "ancien",
+   "image": "pose05",
+   "modele": "google/gemini-3.5-flash",
+   "question": "table_tres_basse",
+   "essai": 3,
+   "reponse": "```json\n{\"visible\": true, \"point\": [908, 616]}\n```",
+   "erreur": null,
+   "latence_s": 1.44,
+   "cout_usd": 0.0020055,
+   "jetons": [
+    1199,
+    23
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 5,
+   "max_tokens": 1500,
+   "reponse": "```json\n{\"visible\": false}\n```",
+   "erreur": null,
+   "latence_s": 4.86,
+   "cout_usd": 0.0019755,
+   "jetons": [
+    1199,
+    287
+   ]
+  },
+  {
+   "monde": "neuf",
+   "image": "pose05",
+   "modele": "google/gemini-3.7-flash",
+   "question": "table_tres_basse",
+   "essai": 6,
+   "max_tokens": 1500,
+   "reponse": "```json\n{\"visible\": true, \"point\": [720, 100]}\n```",
+   "erreur": null,
+   "latence_s": 7.65,
+   "cout_usd": 0.0027255,
+   "jetons": [
+    1199,
+    487
+   ]
+  }
+ ],
+ "cout_total_usd": 0.05607,
+ "note": "essais 1-4 de 3.7-flash (neuf, table) tronqués à max_tokens 400 par la réflexion ; essais 5-6 relancés à 1500"
+}
