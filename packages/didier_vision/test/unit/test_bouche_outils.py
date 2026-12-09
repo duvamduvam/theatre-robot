@@ -257,13 +257,17 @@ def test_c3_l_accepted_d_un_stop_ne_passe_pas_pour_la_reponse_au_geste():
     refus = {"effect": "dropped", "reason": "corps_sur_zone", "source": "jeu"}
     brain = _Brain([outils.Geste("avancer", {"metres": 3})], _dire("Bloqué."))
     moteur, journal = _moteur(brain)
+    retenues = []
 
     def on_move(demande):
+        # Aucune assertion ici : _emit_move avale les exceptions du callback (ordre perdu, jamais
+        # le tour) — on relève, on vérifie après.
         journal.append(("ordre", demande))
-        assert moteur.note_reponse_corps({"effect": "accepted", "source": "jeu", "demande": stop}) is False
-        assert moteur.note_reponse_corps(dict(refus, demande=demande)) is True
+        retenues.append(moteur.note_reponse_corps({"effect": "accepted", "source": "jeu", "demande": stop}))
+        retenues.append(moteur.note_reponse_corps(dict(refus, demande=demande)))
     moteur._on_move = on_move
     moteur._speak_reply("Avance.")
+    assert retenues == [False, True]
     assert brain.tours[0][2].resultats == [
         "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."]
 
@@ -336,11 +340,15 @@ def test_c9_s_arreter_ferme_la_tache():
     assert not tache.is_open() and tache.last_close == "stop"
 
 
-def test_c9_le_mot_d_arret_ferme_la_tache():
+def test_c9_le_mot_d_arret_reel_part_et_la_tache_est_close():
+    """Par le chemin réel du mot d'arrêt (_reply_with_stage -> is_emergency_stop) : le stop de
+    David part AVANT le LLM, et la tâche est close — par la parole de David, qui la ferme d'abord
+    (« tour humain », lot M4) ; le stop la trouverait déjà close."""
     tache = MoveTask()
     brain = _Brain(_dire("D'accord."))
     moteur, journal = _moteur(brain, move_task=tache)
     _tache_ouverte(moteur)
-    moteur._emit_move("stop", conv.ORIGINE_DAVID)       # même point que le mot d'arrêt et la garde
-    assert not tache.is_open() and tache.last_close == "stop"
+    moteur._reply_with_stage("Stop !")
+    assert not tache.is_open() and tache.last_close == "tour humain"
     assert _ordres(journal) == [{"cmd": "stop", "origine": "david"}]
+    assert journal.index(("ordre", {"cmd": "stop", "origine": "david"})) < journal.index(("dit", "D'accord."))
