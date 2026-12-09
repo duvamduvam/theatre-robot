@@ -71,6 +71,14 @@ CHAT_MOVE_PAUSE = "pause"
 # seul et le relais dégradé l'ignorent (la pause y reste un stop). Chaîne gravée des deux côtés
 # (conversation.PAUSE_OBJET de chat_node).
 CHAT_MOVE_PAUSE_OBJET = "objet"
+# Second champ OPTIONNEL de la pause (lot S4-b, 09/12, étude S4 §6 : le regard n'a plus qu'un
+# auteur, le sélecteur) : {"cmd": "pause", "origine": …, "cote": "gauche"|"droite"|"devant"|
+# "personne"}. Avant S4-b, la bouche publiait elle-même le `look` d'un côté et le sélecteur
+# répondait à la pause sans objet par son regard « devant », qui pouvait l'écraser (T100).
+# « personne » = la personne que Didier voit (« regarde-moi ») : refusée « personne_absente »
+# s'il ne voit personne. Chaîne gravée des deux côtés (outils.PAUSE_COTE de la bouche).
+CHAT_MOVE_PAUSE_COTE = "cote"
+CHAT_MOVE_PAUSE_COTES = ("gauche", "droite", "devant", "personne")
 CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 
 # RÉPONSE à un geste demandé (15/11, défaut vu en séance : « fais le tour de
@@ -132,9 +140,23 @@ CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # T90-a (06/12, étude T90 §7) : en zone ARRET, un geste que le corps sûr couperait est refusé
 # D'EMBLÉE, code = la cause de corps/etat : « corps_sur_zone » (avancer, le pivot reste permis),
 # « corps_sur_attente » / « corps_sur_coince » (aucun pivot possible). Le pivot, lui, part.
+# Lot S4-b (09/12, étude S4 §6) : refus d'un REGARD (pause) par le sélecteur — « sequence » (une
+# séquence de spectacle que Didier n'a pas lancée a la main sur la tête), « personne_absente »
+# (« regarde-moi », personne en vue).
 CHAT_MOVE_REPLY_JEU_REASONS = ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
                                "hors_atteinte", "corps_sur", "corps_sur_zone", "corps_sur_attente",
-                               "corps_sur_coince")
+                               "corps_sur_coince", "sequence", "personne_absente")
+# Lot S4-b (T95, étude S4 §6) : une pause vers un objet HORS du débattement du cou (derrière lui)
+# devient un pivot du corps vers lui. La réponse « accepted » du sélecteur porte alors ce geste
+# sous "geste" (le `tourner_vers` tel qu'il part au régisseur) : la bouche suit sa fin comme celle
+# de tout geste (MoveTask), et ne dit pas « je regarde » d'un pivot pas fini.
+CHAT_MOVE_REPLY_GESTE = "geste"
+# NUMÉRO de demande (lot S4-b, T105) : champ OPTIONNEL "n" (entier) de toute demande de la bouche.
+# Les réponses (chat_move_reply), l'issue du geste dans corps/etat et les ré-émissions du sélecteur
+# répètent la demande TELLE QUELLE, numéro compris : deux demandes identiques successives (deux
+# « avance d'un mètre ») ne se confondent plus à l'appariement par égalité. Les consommateurs
+# l'ignorent (régisseur, relais dégradé). Chaîne gravée des deux côtés (outils.NUMERO de la bouche).
+CHAT_MOVE_NUMERO = "n"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
 

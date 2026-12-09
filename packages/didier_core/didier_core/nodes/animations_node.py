@@ -18,10 +18,14 @@ from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.nodes.payload import decode
 from didier_core.robot_config import config
 from didier_core.robot_static import TICK_PERIOD_S
+from didier_core.move.gaze_control import parse_look
 from didier_core.sequences.animation_manager import AnimationManager, exiger_validation_roues
 from theatre_interfaces.msg._string_time import StringTime
 from theatre_contrats import donnees, qos, topics
 
+
+# Regard demandé (lot M2, contrat `look` de gaze_follower_node : même littéral).
+LOOK_TOPIC = "look"
 
 PUBLISHER_LIST = [AUDIO, FACE, ROBOT_LIGHTS, RELAY, NECK, LEFT_EYE, RIGHT_EYE, LEFT_ARM, RIGHT_ARM, WHEELS]
 
@@ -86,6 +90,11 @@ class AnimationsNode(Node):
         self.create_subscription(StringTime, topics.DATA_EDIT_RESULT, self.data_edit_callback,
                                  qos.volatile(10))
 
+        # Lot S4-b (T94) : un regard demandé passe au-dessus de la séquence de PAROLE (cou et yeux
+        # rendus au regard le temps de sa tenue, AnimationManager.regard_demande). VOLATILE, comme
+        # gaze_follower : un vieux regard rejoué n'a plus de sens scénique.
+        self.create_subscription(StringTime, LOOK_TOPIC, self.look_callback, 10)
+
         self.timer = self.create_timer(TICK_PERIOD_S, self.timer_callback)
 
         # Publie l'état de repos "" dès le boot : un abonné latché voit
@@ -110,6 +119,15 @@ class AnimationsNode(Node):
         # façon deadman si ce node meurt en pleine séquence) — sans
         # re-publication, leur garde-fou expirerait en pleine séquence vivante.
         self._publish_state(force=True)
+
+    def look_callback(self, ros_msg):
+        # Seule la tenue compte ici (l'angle est l'affaire de gaze_follower) : course quelconque.
+        try:
+            ordre = parse_look(ros_msg.msg, 1.0)
+            if ordre is not None:
+                self.send_msgs(self.animations_manager.regard_demande(ordre.hold_ms))
+        except Exception as e:   # un callback qui lève tue le node de PROD : jamais ici
+            logging.error("look {!r} : {!r}".format(ros_msg.msg, e))
 
     def _publier_refus_roues(self):
         while self.animations_manager.refus_roues:

@@ -97,7 +97,7 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
        compris ("david", après garble) et chaque phrase qu'il dit ("didier")
        -- jamais les consignes ni les pannes (David ignore le tirage).
 
-       MOUVEMENT (lot I1, 22/10 ; gestes M1-M4, S2c) : kwargs OPTIONNELS `on_move`, `on_look`
+       MOUVEMENT (lot I1, 22/10 ; gestes M1-M4, S2c) : kwargs OPTIONNELS `on_move`
        et `move_task` (défaut None = rien ne bouge, comportement historique). Cette brique ne
        sait RIEN du mouvement : chat_node publie, le sélecteur de jeu et le régisseur décident.
        OUTILS (lot S4-a, 08/12, étude etude-s4-regisseur-bouche.md §3-§4) : la bouche demande un
@@ -297,9 +297,6 @@ GUARD_POLL_S = 0.05
 # Didier s'arrête — sens sûr.
 GUARD_LATE_GO_WAIT_S = 5.0
 
-# Durée de tenue du regard (ms) envoyée sur `look` (spec-aller-voir §7.1 ; le consommateur la
-# borne lui-même à 1000-8000 ms). Angles des côtés : outils.REGARD_DEG (+ = gauche).
-LOOK_HOLD_MS = 4000
 # ORIGINE d'une demande de mouvement (lot S1, 25/11) : contrat theatre_contrats.chat_move
 # CHAT_MOVE_ORIGINE_DAVID / CHAT_MOVE_ORIGINE_DIDIER, gravé des deux côtés (test de contrat).
 # « david » = un ordre (mot d'arrêt, demande d'un tour humain), « didier » = une proposition.
@@ -621,7 +618,6 @@ class ConversationEngine:
                  on_move: Optional[Callable[[Union[str, dict]], None]] = None,
                  on_reflect: Optional[Callable[[str], None]] = None,
                  guard_vad=None,
-                 on_look: Optional[Callable[[dict], None]] = None,
                  move_task: Optional[MoveTask] = None):
         self._mic = mic
         self._vad = vad
@@ -677,8 +673,6 @@ class ConversationEngine:
         # Mouvement à la voix (lot I1, cf. docstring de module MOUVEMENT) :
         # None = aucun geste ne part (outils de geste non offerts par chat_node).
         self._on_move = on_move
-        # Regard d'un côté (outil `regarder`, cf. _regarder) : None = non publié.
-        self._on_look = on_look
         # Tâche en cours (lot M4, cf. didier_vision.ai.move_task) : None = aucune
         # continuation, comportement M3 inchangé. Partagée avec chat_node, qui
         # y range les issues de geste depuis le thread rclpy.spin (verrou
@@ -883,12 +877,16 @@ class ConversationEngine:
             return None
         if de_corps:
             self._note_gesture(intent)
-        if d.regard_deg is not None:
-            self._regarder(d.regard_deg)
         if self._reply_interrupted():
             self._desarmer_attente_corps()
             return None
-        return reponse_corps.resultat(cmd, self._attendre_corps(attente))
+        reponse = self._attendre_corps(attente)
+        pivot = reponse.get(outils.REPONSE_GESTE) if isinstance(reponse, dict) else None
+        if cmd == "pause" and isinstance(pivot, dict) and reponse.get("effect") == "accepted":
+            # T95 (S4-b) : l'objet était derrière lui, le sélecteur fait pivoter le corps à la place
+            # du regard. La bouche suit la fin de ce geste comme celle de tout geste (MoveTask).
+            self._note_gesture(pivot)
+        return reponse_corps.resultat(cmd, reponse)
 
     # ---------------------------------------------------------------------------------
     # Lot S2b (§3), S4-a : la réponse du corps, avant que la bouche parle
@@ -1049,20 +1047,6 @@ class ConversationEngine:
             self._on_move(payload)
         except Exception:
             logger.exception("Callback on_move en échec (ordre %r perdu).", payload)
-
-    def _regarder(self, angle) -> None:
-        """Regard vers un côté (outil `regarder`, cible gauche/droite/devant) -> `on_look({
-        "angle_deg", "hold_ms": LOOK_HOLD_MS})`, publié avec la pause. Un regard vers un objet
-        nommé est celui du sélecteur (il résout l'objet) : la bouche n'en publie pas, un « devant »
-        publié après l'écraserait. Second auteur du regard jusqu'au lot S4-b (étude §6). Callback
-        qui lève = regard perdu, jamais le tour."""
-        if self._on_look is None:
-            return
-        payload = {"angle_deg": angle, "hold_ms": LOOK_HOLD_MS}
-        try:
-            self._on_look(payload)
-        except Exception:
-            logger.exception("Callback on_look en échec (regard %r perdu).", payload)
 
     def _notify_reflect(self, demande) -> None:
         """Champ `demande_au_regisseur` de `dire` -> `on_reflect(demande)` (cf.

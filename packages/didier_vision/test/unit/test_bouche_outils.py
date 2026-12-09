@@ -94,7 +94,7 @@ def _moteur(brain, *, reponse_du_corps=None, move_task=None, tableau=None, on_re
     moteur = ConversationEngine(
         mic=_Mic(), vad=None, stt=None, brain=brain, tts=_Tts(journal), player=_Player(),
         publish=lambda msg: journal.append(("pub", msg.topic, msg.payload)),
-        on_move=on_move, on_look=lambda p: journal.append(("regard", p)),
+        on_move=on_move,
         on_reflect=on_reflect, move_task=move_task)
     if tableau is not None:
         moteur.set_objets(tableau)
@@ -179,26 +179,24 @@ def test_e1_regarder_un_objet_absent_est_refuse_jamais_remplace():
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
     moteur._speak_reply("Regarde le tabouret, là.")
     assert _ordres(journal) == []
-    assert not any(e[0] == "regard" for e in journal)
     assert brain.tours[0][2].resultats == ["Refusé : tu ne connais pas d'objet de ce nom ici."]
 
 
-def test_regarder_un_objet_connu_pause_nommee_sans_regard_de_la_bouche():
+def test_regarder_un_objet_connu_pause_nommee():
     brain = _Brain([outils.Geste("regarder", {"cible": "banc"})], _dire("Je regarde."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
     moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
     assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc"}]
-    assert not any(e[0] == "regard" for e in journal)
     assert brain.tours[0][2].resultats == [
         "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
 
 
-def test_regarder_a_droite_pause_et_regard():
+def test_regarder_a_droite_une_pause_avec_son_cote():
+    # S4-b (T100) : le côté va au sélecteur, seul auteur du regard ; la bouche ne tourne plus la tête.
     brain = _Brain([outils.Geste("regarder", {"cible": "droite"})], _dire("Tiens."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
     moteur._speak_reply("Regarde à droite.")
-    assert _ordres(journal) == [{"cmd": "pause", "origine": "david"}]
-    assert ("regard", {"angle_deg": -60, "hold_ms": 4000}) in journal
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "cote": "droite"}]
 
 
 def test_avancer_en_arriere_refuse_sans_rien_publier():
@@ -291,11 +289,11 @@ def test_c3_seule_une_reponse_a_une_autre_demande_le_corps_reste_muet(monkeypatc
 ])
 def test_c5_tour_spontane_n_emet_jamais_aucun_geste(geste):
     """Lot S1 (« le régisseur décide, la bouche raconte ») : même si un cerveau rendait un geste
-    en tour spontané, rien ne part — ni ordre, ni regard — et rien n'est raconté."""
+    en tour spontané, rien ne part — aucun ordre, regard compris — et rien n'est raconté."""
     brain = _Brain([geste], _dire("Je bouge !"))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
     moteur._speak_reply("(Silence.)", direction="Bouge.", spontaneous=True)
-    assert [e for e in journal if e[0] in ("ordre", "regard", "dit")] == []
+    assert [e for e in journal if e[0] in ("ordre", "dit")] == []
     assert brain.tours[0][2].resultats == []
 
 

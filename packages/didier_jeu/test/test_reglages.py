@@ -33,7 +33,7 @@ ATTENDU = {
     "emplois": {"bonjour": "accueil", "random": "spontanee", "little move": "spontanee"},
     "durees_s": {"regarder": 3.0, "expression_defaut": 5.0, "expression_marge": 2.0,
                  "deplacement_max": 70.0, "deplacement_plafond": 480.0, "deplacement_accuse": 3.0, "arret": 3.0, "relais": 2.0},
-    "regard": {"demi_champ_deg": 30.0},
+    "regard": {"demi_champ_deg": 30.0, "cote_deg": 60.0, "course_cou_deg": 36.4, "attente_sequence_s": 1.0},
 }
 
 

@@ -226,3 +226,37 @@ def test_registre_illisible_aucune_roue(barriere, clock):
     assert m.registre == donnees.registre_vide()
     m.update({ANIMATION: "roule"})
     assert m.wheels_animation.has_data is False
+
+
+# --- lot S4-b (T94, décision du 08/12) : un regard demandé passe au-dessus de « parle » -------
+# Mutations (doivent rougir) :
+#  - fill_event qui ne tait pas les pistes du regard -> test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue
+#  - regard accepté hors de « parle »                -> test_regard_hors_parole_ne_change_rien
+
+def test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue(real_manager, clock):
+    m = real_manager
+    m.get_animation({ANIMATION: "parle", DURATION: 15000})
+    premiers = m.process()
+    assert set(premiers) >= {"neck", "left_eye", "right_eye", "left_arm"}   # random armé au début
+    clock["now"] = T0 + 500
+    # Le regard (tenue 4 s) : un « stop » aux trois servos du regard, rien aux bras.
+    assert m.regard_demande(4000) == {"neck": "stop", "left_eye": "stop", "right_eye": "stop"}
+    # Pendant tenue + approche (4 000 + 2 000 ms) : la parole ne rend pas le cou.
+    for dt in (600, 3000, 6499):
+        clock["now"] = T0 + dt
+        assert not set(m.process()) & {"neck", "left_eye", "right_eye"}, dt
+    # Ensuite le dodelinement reprend : la keyframe random est rejouée.
+    clock["now"] = T0 + 6500
+    reprise = m.process()
+    assert reprise["neck"] == premiers["neck"] and reprise["left_eye"] == premiers["left_eye"]
+    m.stop()
+
+
+def test_regard_hors_parole_ne_change_rien(real_manager, clock):
+    m = real_manager
+    m.stop()
+    assert m.regard_demande(4000) == {}
+    m.get_animation({ANIMATION: "speak", DURATION: 15000})
+    assert m.state_name() == "speak"
+    assert m.regard_demande(4000) == {} and m.regard_jusqu_a == 0
+    m.stop()

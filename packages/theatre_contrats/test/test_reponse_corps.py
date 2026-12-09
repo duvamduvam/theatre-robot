@@ -11,6 +11,12 @@ from theatre_contrats import reponse_corps as rc
     ("pause", {"effect": "accepted"},
      "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."),
     ("go", {"effect": "accepted"}, "Parti : tu reprends ta route."),
+    # T95 (S4-b) : la pause vers un objet derrière lui est devenue un pivot, pas fini.
+    ("pause", {"effect": "accepted", "geste": {"cmd": "tourner_vers", "objet": "grue"}},
+     "Parti : ta tête n'y suffit pas, ton corps pivote pour lui faire face. Ce n'est pas fait : tu sauras la suite."),
+    ("pause", {"effect": "dropped", "reason": "sequence"},
+     "Refusé : une séquence de spectacle joue et tient ta tête : tu ne peux pas regarder ailleurs."),
+    ("pause", {"effect": "dropped", "reason": "personne_absente"}, "Refusé : tu ne vois personne devant toi."),
     ("tourner_vers", {"effect": "deja_face"}, "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."),
     # Jamais « accepté » par défaut : sans nouvelle, la bouche doute.
     ("aller_voir", None, "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."),

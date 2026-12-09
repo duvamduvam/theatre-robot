@@ -62,6 +62,13 @@ MOTIF_NOM_FICHIER = r"[a-z0-9][a-z0-9_-]{0,63}"
 
 # ---------------------------------------------------------------- séquences
 PISTES_SERVOS = ("neck", "left_arm", "right_arm", "left_eye", "right_eye")
+# La séquence de PAROLE (json/sequences/didier/parle.json), lancée par la bouche tant que Didier
+# parle (didier_vision.ai.performance) : la seule que ni le regard ni l'arbitrage ne traitent
+# comme une séquence de spectacle. Lot S4-b (décision du 08/12, T94) : un regard demandé passe
+# au-dessus de ses pistes « cou » et « yeux » le temps de son maintien (gaze_follower,
+# animations_node : PISTES_DU_REGARD), puis le dodelinement reprend ; parle.json n'est pas modifié.
+SEQUENCE_PAROLE = "parle"
+PISTES_DU_REGARD = ("neck", "left_eye", "right_eye")
 AUTRES_PISTES = ("audios", "faces", "wheels", "robot_lights")
 COMMANDES_SERVO = ("up", "down", "stop")
 # Sentinelle de commande audio (utils_static.STOP) : AudioManager.update() l'intercepte

@@ -102,7 +102,7 @@ POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 22/10 ; gestes M1-M
        regarder = pause, s'arrêter, repartir) ; ce node publie l'intention au contrat chat_move et
        RIEN d'autre -- jamais route, route_speed ni cmd_vel (la vision ne commande jamais les
        moteurs). Consommateurs : le sélecteur de jeu et le régisseur (domaine 43), qui décident.
-       Publisher (et LOOK_TOPIC, regard d'un côté) créé SEULEMENT si config["chat_move_enabled"]
+       Publisher (et LOOK_TOPIC, coups d'œil du jeu de réflexion) créé SEULEMENT si config["chat_move_enabled"]
        (CHAT_MOUVEMENT ET ROS_DOMAIN_ID=43, cf. vision_config.chat_env_overrides) : sur le Pi, ni
        outil de geste, ni topic. Abonnements (même condition) : ROUTE_GOTO_RESULT_TOPIC ->
        MoveTask (lot M4 : la fin d'un geste redonne la main) ; CHAT_MOVE_REPLY_TOPIC (15/11) : la
@@ -284,10 +284,10 @@ CHAT_MOVE_TOPIC = "rehearsal/chat_move"
 SCENE_OBJETS_TOPIC = topics.SCENE_OBJETS
 TABLEAU_TTL_S = tableau_objets.PEREMPTION_S
 
-# Regard demandé par Didier (lot M2, dadou_robot_ros/docs/spec-aller-voir.md
-# §7.1) : StringTime, payload json.dumps({"angle_deg": <degrés, + = gauche,
-# 0 = devant>, "hold_ms": 4000}) (construit et validé par
-# ConversationEngine._regarder, regard d'un côté ; la course du cou est bornée côté robot).
+# Coups d'œil du JEU DE RÉFLEXION (thinking_show, David 01/11 ; contrat `look` du lot M2,
+# dadou_robot_ros/docs/spec-aller-voir.md §7.1) : StringTime, payload json.dumps({"angle_deg":
+# <degrés, + = gauche>, "hold_ms"}). Depuis S4-b (étude S4 §6, T100) ce n'est PLUS le chemin du
+# regard demandé : l'outil `regarder` est une pause au sélecteur, seul auteur du regard demandé.
 # Consommateur : gaze_follower_node (dadou_robot_ros, PROD) — tête seule,
 # jamais de roues. Nom gravé des deux côtés. QoS VOLATILE : un regard périmé
 # rejoué à un abonné tardif tournerait la tête hors de propos.
@@ -891,7 +891,7 @@ class ChatNode(Node):
         # un ordre périmé rejoué à un abonné tardif ferait repartir Didier.
         self._move_pub = (self.create_publisher(StringTime, CHAT_MOVE_TOPIC, 10)
                           if config["chat_move_enabled"] else None)
-        # Regard (cf. LOOK_TOPIC) : même condition, choix prudent du lot M2.
+        # Coups d'œil du jeu de réflexion (cf. LOOK_TOPIC) : même condition, choix prudent du lot M2.
         self._look_pub = (self.create_publisher(StringTime, LOOK_TOPIC, 10)
                           if config["chat_move_enabled"] else None)
         # Demandes de réflexion (cf. docstring de module, metteur en scène) :
@@ -964,8 +964,6 @@ class ChatNode(Node):
                        if self._move_pub is not None else None),
             # Demande de réflexion : None si désactivée.
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
-            # Regard d'un côté (cf. LOOK_TOPIC) : None si désactivé.
-            on_look=self._publish_look if self._look_pub is not None else None,
             # Tâche en cours (cf. ROUTE_GOTO_RESULT_TOPIC) : None si désactivé.
             move_task=self._move_task,
         )
@@ -1254,11 +1252,10 @@ class ChatNode(Node):
         self.get_logger().info(f"ordre de marche publié : {cmd}")
 
     def _publish_look(self, payload: dict) -> None:
-        """Callback `on_look` de ConversationEngine (thread de conversation) :
-        {"angle_deg", "hold_ms"} déjà validé par le moteur, publié en JSON sur
-        LOOK_TOPIC. Journalisé comme l'ordre de marche (trace de débrief).
-        PAS d'arbitrage ici : gaze_follower_node se tait lui-même tant
-        qu'une animation a la main (animation_state)."""
+        """Coup d'œil du jeu de réflexion (cf. LOOK_TOPIC, _thinking_play) : {"angle_deg",
+        "hold_ms"} déjà borné par thinking_show, publié en JSON sur LOOK_TOPIC. Journalisé (trace
+        de débrief). PAS d'arbitrage ici : gaze_follower_node se tait lui-même tant qu'une
+        animation a la main (animation_state). Le regard DEMANDÉ ne passe plus par ici (S4-b)."""
         self._look_pub.publish(StringTime(msg=json.dumps(payload), time=0, anim=False))
         self.get_logger().info(f"regard publié : {payload}")
 

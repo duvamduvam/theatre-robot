@@ -72,7 +72,7 @@ class _Muet:
 @pytest.mark.parametrize("geste, publie, phrase", [
     (outils.Geste("avancer", {"metres": 2}), {"cmd": "avancer", "metres": 2, "origine": "david"},
      "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
-    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david"},
+    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david", "cote": "droite"},
      "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."),
 ])
 def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, publie, phrase):
@@ -94,7 +94,7 @@ def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, pu
 
     moteur = ConversationEngine(
         mic=_Muet(), vad=None, stt=None, brain=brain, tts=_Muet(), player=_Muet(),
-        publish=lambda msg: None, on_move=on_move, on_look=lambda p: None)
+        publish=lambda msg: None, on_move=on_move)
     moteur._speak_reply("Vas-y.")
     assert publies == [publie]
     assert reponses == [True]

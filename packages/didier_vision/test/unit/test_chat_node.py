@@ -517,11 +517,16 @@ def test_topic_de_regard_a_la_valeur_du_contrat():
     assert _module_string_constants(_chat_node_tree()).get("LOOK_TOPIC") == "look"
 
 
-def test_publisher_de_regard_conditionne_au_mouvement_et_branche_sur_on_look():
+def test_publisher_de_regard_conditionne_au_mouvement_et_reserve_au_jeu_de_reflexion():
     init_source = ast.unparse(_chat_node_method(_chat_node_tree(), "__init__"))
     assert ("self._look_pub = self.create_publisher(StringTime, LOOK_TOPIC, 10) "
             "if config['chat_move_enabled'] else None") in init_source
-    assert "on_look=self._publish_look if self._look_pub is not None else None" in init_source
+    # S4-b (étude S4 §6, T100) : le regard DEMANDÉ a un seul auteur, le sélecteur ; la bouche ne
+    # reçoit plus de callback de regard, seul le jeu de réflexion publie encore ses coups d'œil.
+    assert "on_look" not in CHAT_NODE_SOURCE.read_text(encoding="utf-8")
+    appelants = [n.name for n in ast.walk(_chat_node_tree()) if isinstance(n, ast.FunctionDef)
+                 and "self._publish_look" in ast.unparse(n) and n.name != "_publish_look"]
+    assert appelants == ["_thinking_play"]
 
 
 def test_publish_look_publie_par_le_publisher_dedie_et_journalise():

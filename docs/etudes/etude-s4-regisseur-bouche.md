@@ -411,6 +411,28 @@ T95 se range au point 2 : objet hors du débattement du cou → le sélecteur de
 `tourner_vers`, aux règles de T90-a (pivot lent, refusé d'emblée si le cercle n'est pas libre).
 Les roues sont touchées : relecture adverse.
 
+**Fait en S4-b (09/12, Opus 5.5), décisions du 08/12 appliquées** :
+
+1. Un seul auteur : la bouche ne publie plus `look` (`ConversationEngine._regarder` et `on_look`
+   supprimés). `regarder(gauche|droite|devant)` devient une pause avec `cote` (contrat
+   `chat_move.CHAT_MOVE_PAUSE_COTE`), `regarder(moi)` une pause `cote: personne` (la piste vue ;
+   refus « personne_absente » sinon) : T100. `chat_node._publish_look` reste, pour les seuls coups
+   d'œil du jeu de réflexion (`thinking_show`, décidé le 01/11).
+2. Le sélecteur répond et arbitre (`didier_jeu/regard.py`, `selecteur._pause`) : sa propre
+   séquence (ennui, accueil) est coupée et le `look` attend qu'`animation_state` la dise finie
+   (1 s au plus) ; une séquence qu'il n'a pas lancée refuse le regard (« sequence ») ; la parole
+   ne compte pas. Objet au-delà de la course du cou (36,4°) : `tourner_vers` d'origine « david »
+   aux règles T90-a, réponse « accepted » qui porte le geste, que la bouche suit comme tout geste
+   (T95).
+3. `parle.json` est gardé (décision 3) : `gaze_follower` accepte un regard pendant « parle » et
+   ne le coupe plus quand elle est reproclamée ; `animations_node` coupe le random du cou et des
+   yeux (« stop ») et tait ces pistes le temps de la tenue plus 2 s d'approche, puis les rejoue
+   (`AnimationManager.regard_demande`) : T94. Le suivi des personnes reste muet pendant la parole.
+
+Non vu en sim (aucune sim lancée dans ce lot) : en sim, `gaze_follower` écrit directement le joint
+du cou et le relais des servos aussi ; c'est le « stop » qui coupe le random du relais, à vérifier
+à l'épreuve E6.
+
 ## 7. Question 5 — ce que S4 supprime
 
 | Fichier | Ce qui part | Lot |
@@ -422,7 +444,7 @@ Les roues sont touchées : relecture adverse.
 | `ai/personas.py` | `MOVE_TEMPLATE`, `GESTE_DABORD_TEMPLATE`, `CORPS_CONSIGNE` (partie GESTE), `CORPS_RELANCE`, `CORPS_REPRISE` | S4-a |
 | `ai/emotion_parser.py`, partie JSON de `ai/stream_parser.py` | le JSON d'émotion en fin de réplique (l'émotion est un champ de `dire`) | S4-a |
 | `ai/llm_stream.py` | le mode `suite_du_tour` et le nettoyage de l'historique | S4-a |
-| `nodes/chat_node.py` | `_publish_look` (second auteur du regard) | S4-b |
+| `nodes/chat_node.py` | `_publish_look` (second auteur du regard) ; **S4-b** : c'est `on_look` / `_regarder` de la bouche qui sont partis, `_publish_look` reste aux coups d'œil du jeu de réflexion | S4-b |
 | tests | `test_geste_dabord.py` (355 lignes), `test_raccord.py` (110), les cas GESTE de `test_conversation.py` ; verdict D6 par mots-clés de `validate-conversation.sh` (remplacé par des verdicts sur les faits) | S4-a |
 
 Ne partent pas : l'écoute pendant la parole (`_ReplyGuard`), l'arrêt à la voix, `_local_refusal`,

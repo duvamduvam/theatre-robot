@@ -35,8 +35,10 @@ EMOTIONS = ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
 DIRE = "dire"
 GESTES = ("aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer", "regarder",
           "s_arreter", "repartir")
+# Côtés du regard (champ `cote` de la pause, lot S4-b) : le sélecteur, seul auteur du regard
+# demandé, en fait l'angle (T100). « moi » (« regarde-moi ») = la personne qu'il voit.
+REGARD_COTES = {"gauche": "gauche", "droite": "droite", "devant": "devant", "moi": "personne"}
 # Côtés en degrés, + = GAUCHE (convention commune des gestes chiffrés, lot M2).
-REGARD_DEG = {"gauche": 60, "droite": -60, "devant": 0}
 PIVOT_DEG = {"gauche": 90, "droite": -90, "demi_tour": 180}
 AVANCER_MAX_M = 5
 # Littéraux du contrat theatre_contrats.chat_move, gravés des deux côtés (didier_core,
@@ -45,6 +47,13 @@ ORIGINE_DAVID = "david"
 ORIGINE_DIDIER = "didier"
 PAUSE_CMD = "pause"
 PAUSE_OBJET = "objet"
+PAUSE_COTE = "cote"
+# Numéro de demande (T105) : chaque demande de la bouche porte "n", unique dans la session ; les
+# réponses la répètent telle quelle (appariement par égalité sans confusion entre deux demandes
+# identiques successives).
+NUMERO = "n"
+# Champ de la réponse du sélecteur à une pause devenue pivot (T95) : le geste parti à sa place.
+REPONSE_GESTE = "geste"
 # Modes d'un tour (llm_stream.StreamingBrain.tour) : ce que la réponse 1 peut faire.
 HUMAIN = "humain"        # David parle : un geste ou `dire`
 SUITE = "suite"          # continuation d'une tâche (lot M4) : un geste ou `dire`, modèle « après le corps »
@@ -87,16 +96,17 @@ OUTILS_GESTES = [
            "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3 ; « avance encore » ou « continue » -> 3 à 5. Tu "
            "ne sais pas reculer : « recule » n'est PAS ce geste, dis-le avec `dire`.",
            {"metres": {"type": "number"}}, ("metres",)),
-    _outil("regarder", "T'arrêter un instant pour regarder un objet nommé ou un côté, puis repartir "
-           "tout seul : « regarde ça », « il y a une lettre sur le banc, tu pourrais "
-           "regarder » (cible : banc). Tu n'y vas PAS. C'est ta tête qui tourne, pour jouer : ta "
-           "caméra reste sur ton buste. Une chose qu'on t'invente (une lettre, un oiseau) : tu "
-           "regardes, sans jamais dire que tu l'as vue, prise ou lue.",
+    _outil("regarder", "T'arrêter un instant pour regarder un objet nommé, un côté ou la personne "
+           "qui te parle, puis repartir tout seul : « regarde ça », « il y a une lettre sur le banc, "
+           "tu pourrais regarder » (cible : banc), « regarde-moi » (cible : moi). Tu n'y vas PAS. "
+           "C'est ta tête qui tourne, pour jouer : ta caméra reste sur ton buste ; si la chose est "
+           "derrière toi, ton corps pivote et te le dira. Une chose qu'on t'invente (une lettre, un "
+           "oiseau) : tu regardes, sans jamais dire que tu l'as vue, prise ou lue.",
            {"cible": {"type": "string", "description": (
-               "nom exact d'un objet de « ce qui t'entoure », ou gauche, droite, devant. Une chose "
-               "absente de cette liste : écris son nom tel qu'on te l'a dit (« regarde le tabouret » "
-               "-> tabouret), ne la remplace JAMAIS par un autre objet ni par un côté ; ton corps te "
-               "dira qu'il ne la connaît pas.")}}, ("cible",)),
+               "nom exact d'un objet de « ce qui t'entoure », ou gauche, droite, devant, ou moi (la "
+               "personne qui te parle). Une chose absente de cette liste : écris son nom tel qu'on te "
+               "l'a dit (« regarde le tabouret » -> tabouret), ne la remplace JAMAIS par un autre "
+               "objet ni par un côté ; ton corps te dira qu'il ne la connaît pas.")}}, ("cible",)),
     _outil("s_arreter", "T'arrêter sur ta route : quand on te demande de t'arrêter ou d'attendre, ou "
            "pour une chose qui mérite VRAIMENT que tu t'arrêtes ; jamais par simple prudence ni pour "
            "commenter ce que tu vois."),
@@ -176,11 +186,10 @@ class Geste:
 @dataclass(frozen=True)
 class Demande:
     """Un appel de geste traduit : `payload` (contrat chat_move) à publier, ou `refus` (réponse au
-    contrat chat_move_reply, source « chat ») quand l'appel ne peut pas être une demande ;
-    `regard_deg` : la tête à tourner par la bouche (regard vers un côté)."""
+    contrat chat_move_reply, source « chat ») quand l'appel ne peut pas être une demande. (Depuis
+    S4-b la bouche ne tourne plus la tête elle-même : le regard est une demande au sélecteur.)"""
     payload: Optional[dict] = None
     refus: Optional[dict] = None
-    regard_deg: Optional[float] = None
 
 
 def _refus(raison: str) -> Demande:
@@ -220,8 +229,8 @@ def demande(nom: str, entree, origine: str) -> Demande:
         return Demande({"cmd": "avancer", "metres": m, "origine": origine})
     if nom == "regarder":
         cible = e.get("cible").strip() if isinstance(e.get("cible"), str) else ""
-        if cible.lower() in REGARD_DEG:
-            return Demande({"cmd": PAUSE_CMD, "origine": origine}, regard_deg=REGARD_DEG[cible.lower()])
+        if cible.lower() in REGARD_COTES:
+            return Demande({"cmd": PAUSE_CMD, "origine": origine, PAUSE_COTE: REGARD_COTES[cible.lower()]})
         return Demande({"cmd": PAUSE_CMD, "origine": origine, PAUSE_OBJET: cible}) if cible \
             else _refus("illisible")
     return _refus("illisible")

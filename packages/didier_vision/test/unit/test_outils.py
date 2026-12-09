@@ -74,13 +74,16 @@ def test_un_objet_absent_ne_se_remplace_pas():
 ])
 def test_appel_vers_demande_du_contrat(nom, entree, attendu):
     d = outils.demande(nom, entree, "david")
-    assert (d.payload, d.refus, d.regard_deg) == (attendu, None, None)
+    assert (d.payload, d.refus) == (attendu, None)
 
 
-@pytest.mark.parametrize("cible, angle", [("droite", -60), ("gauche", 60), ("devant", 0), ("Droite", -60)])
-def test_regarder_un_cote_pause_et_regard_de_la_bouche(cible, angle):
+@pytest.mark.parametrize("cible, cote", [("droite", "droite"), ("gauche", "gauche"), ("devant", "devant"),
+                                         ("Droite", "droite"), ("moi", "personne")])
+def test_regarder_un_cote_est_une_pause_avec_son_cote(cible, cote):
+    # S4-b (T100) : la bouche ne tourne plus la tête elle-même ; le sélecteur, seul auteur du
+    # regard demandé, lit le côté (« moi » = la personne qu'il voit).
     d = outils.demande("regarder", {"cible": cible}, "david")
-    assert (d.payload, d.regard_deg) == ({"cmd": "pause", "origine": "david"}, angle)
+    assert (d.payload, d.refus) == ({"cmd": "pause", "origine": "david", "cote": cote}, None)
 
 
 @pytest.mark.parametrize("nom, entree, raison", [

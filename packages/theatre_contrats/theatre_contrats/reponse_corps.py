@@ -5,10 +5,11 @@ un OUTIL, et le résultat de cet outil est une phrase que le LLM lit AVANT d'éc
 phrases vivaient dans la bouche (didier_vision.ai.geste_dabord.REFUS_PHRASES, lot S2b) ; elles
 sont ici, un seul endroit, pour que la bouche, le régisseur et les épreuves lisent les mêmes.
 
-Trois moments (§4.2) ; S4-a porte le premier, la fin du geste reste à S4-b :
+Trois moments (§4.2) ; S4-a porte le premier, S4-b la fin du geste :
 - tout de suite : PARTI (commencé, PAS fini), FAIT (rien à attendre), REFUSÉ + raison, ou SANS
   RÉPONSE (jamais « accepté » par défaut : sans nouvelle, la bouche doute) ;
-- à la fin du geste : arrivé ou abandonné (S4-b, par `corps/etat.geste`).
+- à la fin du geste : arrivé ou abandonné (S4-b : `corps/etat.geste`, lu par la bouche dans
+  didier_vision.ai.move_task.MoveTask.on_fin_geste).
 
 Les raisons sont les codes du contrat chat_move (réponse du sélecteur, du régisseur, ou de la garde
 de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py). Python PUR.
@@ -21,6 +22,10 @@ PARTI = "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
 ARRETE = "Fait : tu t'arrêtes."
 # « Regarde » (pause du sélecteur) acceptée : il s'arrête, regarde, et la reprise est la sienne.
 REGARDE = "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."
+# « Regarde » vers un objet DERRIÈRE lui (lot S4-b, T95) : le sélecteur a demandé un pivot du corps
+# (réponse « accepted » qui porte le geste, chat_move.CHAT_MOVE_REPLY_GESTE). Pas fini : la fin du
+# pivot arrive à la bouche comme celle de tout geste.
+PIVOTE = "Parti : ta tête n'y suffit pas, ton corps pivote pour lui faire face. Ce n'est pas fait : tu sauras la suite."
 # « Repars » (go) accepté.
 REPART = "Parti : tu reprends ta route."
 SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
@@ -54,6 +59,9 @@ REFUS_PHRASES = {
     "recul": "tu ne sais pas reculer",
     "hors_bornes": "c'est plus que ce que ton corps sait faire en un geste",
     "corps_indisponible": "ton corps redémarre : il ne peut pas bouger pour l'instant",
+    # Regard refusé par le sélecteur (lot S4-b, étude S4 §6).
+    "sequence": "une séquence de spectacle joue et tient ta tête : tu ne peux pas regarder ailleurs",
+    "personne_absente": "tu ne vois personne devant toi",
     # Refus propres à la bouche (lot M4 : une tâche close n'enchaîne plus ; la reprise après un
     # geste est celle du sélecteur, un « repars » de continuation n'en ajoute pas).
     "tache_close": "ta tâche est finie : tu ne fais plus de geste pour elle",
@@ -82,7 +90,7 @@ def resultat(cmd, reponse) -> str:
     if effet != "accepted":
         return REFUSE.format(raison=raison(reponse))
     if cmd == "pause":
-        return REGARDE
+        return PIVOTE if isinstance(reponse.get("geste"), dict) else REGARDE
     if cmd == "go":
         return REPART
     return PARTI

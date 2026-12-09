@@ -20,7 +20,8 @@ de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
 from theatre_contrats.chat_move import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                        CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_OBJET, CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED,
+                                        CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
+                                        CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED, CHAT_MOVE_REPLY_GESTE,
                                         CHAT_MOVE_REPLY_JEU_REASONS, CHAT_MOVE_REPLY_NO_REPLY,
                                         CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
 
@@ -30,6 +31,8 @@ STOP, GO = CHAT_MOVE_STOP, CHAT_MOVE_GO
 PAUSE = CHAT_MOVE_PAUSE
 # Champ optionnel de la pause (28/11) : l'objet à regarder, résolu par le sélecteur ; ignoré ici.
 PAUSE_OBJET = CHAT_MOVE_PAUSE_OBJET
+# Côté du regard (lot S4-b) : le sélecteur est le seul auteur du regard demandé ; ignoré ici.
+PAUSE_COTE = CHAT_MOVE_PAUSE_COTE
 DAVID, DIDIER = CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER
 # Genres du verrou de David (règle R3, 25/11) : la CONSOLE (STOP console, Route OFF), levée
 # par un GO console seulement ; la VOIX (mot d'arrêt), levée aussi par un go de David en tour
@@ -57,14 +60,15 @@ def lire(valeur):
     return demande, origine
 
 
-def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou=None) -> dict:
+def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou=None, geste=None) -> dict:
     """Payload de rehearsal/chat_move_reply émis par le JEU (topics.
     REHEARSAL_CHAT_MOVE_REPLY) : la demande de la bouche telle quelle (le chat
     apparie par égalité), « dropped » + code connu, « no_reply », ou — lot S2a (27/11) :
     le sélecteur répond à TOUTE demande de David — « accepted » (sans code).
     `distance_m`, `cote` (codes « pas_ici » / « hors_atteinte », lu dans le tableau des
     objets) : ajoutés au payload s'ils sont connus ; `verrou` (code « arrete ») : le genre
-    du verrou de David (VERROU_*), pour que Didier dise QUI le relance."""
+    du verrou de David (VERROU_*), pour que Didier dise QUI le relance. `geste` (lot S4-b, T95 :
+    pause acceptée devenue un pivot) : le geste parti à sa place, que la bouche suivra."""
     if effet == CHAT_MOVE_REPLY_DROPPED and code not in CHAT_MOVE_REPLY_JEU_REASONS:
         raise ValueError(f"code de refus inconnu : {code!r}")
     if effet not in (CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED, CHAT_MOVE_REPLY_NO_REPLY) \
@@ -79,6 +83,10 @@ def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou
         out["cote"] = cote
     if verrou is not None:
         out["verrou"] = verrou
+    if geste is not None:
+        if effet != CHAT_MOVE_REPLY_ACCEPTED or not isinstance(geste, dict):
+            raise ValueError(f"geste hors contrat : {geste!r} (effet {effet!r})")
+        out[CHAT_MOVE_REPLY_GESTE] = geste
     return out
 
 
