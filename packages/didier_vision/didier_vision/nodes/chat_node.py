@@ -104,8 +104,9 @@ POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 22/10 ; gestes M1-M
        moteurs). Consommateurs : le sélecteur de jeu et le régisseur (domaine 43), qui décident.
        Publisher (et LOOK_TOPIC, coups d'œil du jeu de réflexion) créé SEULEMENT si config["chat_move_enabled"]
        (CHAT_MOUVEMENT ET ROS_DOMAIN_ID=43, cf. vision_config.chat_env_overrides) : sur le Pi, ni
-       outil de geste, ni topic. Abonnements (même condition) : ROUTE_GOTO_RESULT_TOPIC ->
-       MoveTask (lot M4 : la fin d'un geste redonne la main) ; CHAT_MOVE_REPLY_TOPIC (15/11) : la
+       outil de geste, ni topic. Abonnements (même condition) : la FIN d'un geste, lue dans
+       corps/etat (lot S4-b : MoveTask.on_fin_geste, la fin redonne la main, l'abandon est dit) ;
+       CHAT_MOVE_REPLY_TOPIC (15/11) : la
        réponse du JEU est le résultat de l'outil de la bouche (ConversationEngine.
        note_reponse_corps), et un refus ou un silence (MoveTask.check_ack, MOVE_ACK_PERIOD_S)
        devient une fin de geste ÉCHOUÉE, dite en personnage.
@@ -297,14 +298,8 @@ TABLEAU_TTL_S = tableau_objets.PEREMPTION_S
 # CHAT_MOUVEMENT) est une décision à prendre plus tard, après essai réel.
 LOOK_TOPIC = "look"
 
-# Issue d'un geste (lot M4, dadou_robot_ros/docs/spec-aller-voir.md §9.3) :
-# StringTime JSON {"name", "result", "reason", "travelled"} publié par
-# route_driver — contrat didier_rehearsal/contracts.py ROUTE_GOTO_RESULT_TOPIC
-# (dadou_robot_ros), aucun changement côté robot. Écouté SEULEMENT si le
-# mouvement à la voix est branché : c'est lui qui fait enchaîner la tâche en
-# cours (didier_vision.ai.move_task). QoS VOLATILE (comme côté robot) : une vieille
-# issue rejouée relancerait une tâche hors de propos.
-ROUTE_GOTO_RESULT_TOPIC = "route_goto_result"
+# (Lot S4-b, 09/12 : `route_goto_result` n'est plus écouté ici. La fin d'un geste vient de
+# corps/etat.geste, écrit par le sélecteur — source unique, étude S4 §4.2, T91.)
 
 # Réponse à un geste demandé (15/11) : StringTime JSON {"demande", "effect",
 # "reason", "source"} publié par le régisseur (chaque geste arbitré) et par le
@@ -917,7 +912,7 @@ class ChatNode(Node):
         # --- Régie du chat (cf. docstring de module POURQUOI les topics de
         # RÉGIE) : créé AVANT ConversationEngine, qui le reçoit en kwarg.
         self._stage = stage.StageState()
-        # Tâche en cours (lot M4, cf. ROUTE_GOTO_RESULT_TOPIC) : même condition
+        # Tâche en cours (lot M4, cf. _on_corps_etat) : même condition
         # que le mouvement à la voix — None = aucune continuation possible.
         self._move_task = MoveTask() if self._move_pub is not None else None
 
@@ -964,7 +959,7 @@ class ChatNode(Node):
                        if self._move_pub is not None else None),
             # Demande de réflexion : None si désactivée.
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
-            # Tâche en cours (cf. ROUTE_GOTO_RESULT_TOPIC) : None si désactivé.
+            # Tâche en cours (cf. _on_corps_etat) : None si désactivé.
             move_task=self._move_task,
         )
         self._mic = mic
@@ -1001,12 +996,9 @@ class ChatNode(Node):
                 StringTime, SCENE_OBJETS_TOPIC, self._on_scene_objets,
                 qos.latched())
             self.create_timer(1.0, self._expire_tableau)
-        # Issue des gestes (cf. ROUTE_GOTO_RESULT_TOPIC) : même condition, via
+        # Réponse au geste (cf. CHAT_MOVE_REPLY_TOPIC) + borne du silence : même condition, via
         # la tâche (créée seulement si le mouvement à la voix l'est).
         if self._move_task is not None:
-            self.create_subscription(
-                StringTime, ROUTE_GOTO_RESULT_TOPIC, self._on_goto_result, 10)
-            # Réponse au geste (cf. CHAT_MOVE_REPLY_TOPIC) + borne du silence.
             self.create_subscription(
                 StringTime, CHAT_MOVE_REPLY_TOPIC, self._on_move_reply, 10)
             self.create_timer(MOVE_ACK_PERIOD_S, self._check_move_ack)
@@ -1020,7 +1012,8 @@ class ChatNode(Node):
                 StringTime, reflection_contract.PROMPT_TOPIC, self._on_prompt, 10)
 
         # Lot S2b : l'état du corps écrit par le sélecteur (corps/etat, latché) — la
-        # SEULE source de ce que la bouche dit de son corps (spec S2 §4).
+        # SEULE source de ce que la bouche dit de son corps (spec S2 §4), et depuis S4-b
+        # de la fin de ses gestes (MoveTask.on_fin_geste).
         self.create_subscription(
             StringTime, topics.CORPS_ETAT, self._on_corps_etat,
             qos.latched())
@@ -1279,22 +1272,6 @@ class ChatNode(Node):
         if premier:
             self.get_logger().info(f"tableau des objets reçu : {len(tableau.objets)} objet(s)")
 
-    def _on_goto_result(self, ros_msg):
-        """Issue d'un geste (cf. ROUTE_GOTO_RESULT_TOPIC) : JSON illisible =
-        warning, ignoré ; sinon MoveTask.on_result décide (continuation rangée
-        dans SON emplacement, servie par le moteur pendant l'écoute — jamais
-        de mic.stop() depuis ce thread, même règle que _on_prompt). La
-        fermeture est journalisée par MoveTask lui-même."""
-        try:
-            # `loads` : refus PROPRE à ce node (warning + return), gardé tel quel (lot L1a).
-            payload = stringtime.loads(ros_msg.msg)
-        except (ValueError, TypeError):
-            self.get_logger().warning(f"{ROUTE_GOTO_RESULT_TOPIC} illisible : {ros_msg.msg!r}")
-            return
-        if self._move_task.on_result(payload, time.monotonic()) is not None:
-            self.get_logger().info(
-                f"tâche : continuation (geste {self._move_task.steps}/{TASK_MAX_STEPS})")
-
     def _expire_tableau(self):
         """Flux muet depuis TABLEAU_TTL_S : la section tombe et la garde passe sur un tableau
         VIDE (tout geste vers un objet refusé « unknown ») — jamais une position périmée."""
@@ -1308,7 +1285,7 @@ class ChatNode(Node):
         """Réponse au geste (cf. CHAT_MOVE_REPLY_TOPIC) : JSON illisible =
         warning, ignoré ; sinon MoveTask.on_reply (direction d'échec rangée
         dans SON emplacement, servie par le moteur pendant l'écoute — jamais
-        de mic.stop() depuis ce thread, même règle que _on_goto_result)."""
+        de mic.stop() depuis ce thread, même règle que _on_prompt)."""
         try:
             payload = stringtime.loads(ros_msg.msg)
         except (ValueError, TypeError):
@@ -1335,10 +1312,15 @@ class ChatNode(Node):
         lève JAMAIS : un état illisible rend INCONNU, dont la phrase dit l'ignorance — la bouche
         parle alors sans savoir, jamais avec un état faux. Fumée du 27/11 : un appel à `lire()`
         avec un seul argument tuait le nœud chat à la première publication."""
-        phrase, lisible = corps_etat.phrase_lisible(ros_msg.msg)
-        if not lisible:
+        etat = corps_etat.decoder(ros_msg.msg)
+        if etat is corps_etat.INCONNU:
             self.get_logger().warning(f"{topics.CORPS_ETAT} illisible : {ros_msg.msg!r:.200}")
-        self._stage.set_corps_phrase(phrase, time.monotonic())
+        self._stage.set_corps_phrase(etat.phrase, time.monotonic())
+        # Lot S4-b (T91, étude S4 §4.2) : la FIN du geste de la tâche (arrivé, abandonné) redonne
+        # la main à la bouche — rangée dans SON emplacement, servie pendant l'écoute (jamais de
+        # mic.stop() depuis ce thread, même règle que _on_prompt).
+        if self._move_task is not None and self._move_task.on_fin_geste(etat.geste, time.monotonic()) is not None:
+            self.get_logger().info(f"tâche : fin de geste ({etat.geste.etat}, {etat.geste.raison})")
 
     def _on_situation(self, ros_msg):
         """Tableau de situation (reflection_contract.SITUATION_TOPIC) : rangé

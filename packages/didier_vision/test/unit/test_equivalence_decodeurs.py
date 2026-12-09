@@ -4,7 +4,6 @@
 - reflection_contract._load_object : décodage STRICT (décision du 02/11) —
   mêmes sorties qu'avant pour toute entrée, entier JSON géant compris ; seul
   ajout : un log ERROR avec le topic quand le payload est invalide.
-- chat_node._on_goto_result : `loads` nu, son except et son warning gardés.
 Même méthode que le test homonyme de dadou_robot_ros : extrait d'AVANT
 recopié tel quel, issue comparée, puis l'AST prouve l'appel fait par le site.
 """
@@ -66,15 +65,6 @@ def _fonction(chemin, nom):
     trouvees = [n for n in ast.walk(arbre) if isinstance(n, ast.FunctionDef) and n.name == nom]
     assert len(trouvees) == 1
     return trouvees[0]
-
-
-def test_chat_node_goto_result_passe_par_loads():
-    f = _fonction("didier_vision/nodes/chat_node.py", "_on_goto_result")
-    appels = [ast.unparse(n) for n in ast.walk(f) if isinstance(n, ast.Call)]
-    assert "stringtime.loads(ros_msg.msg)" in appels
-    assert not [a for a in appels if a.startswith("json.loads(")]
-    gestionnaires = [ast.unparse(h.type) for h in ast.walk(f) if isinstance(h, ast.ExceptHandler)]
-    assert gestionnaires == ["(ValueError, TypeError)"]
 
 
 def test_reflection_contract_passe_par_le_strict():

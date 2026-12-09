@@ -29,6 +29,7 @@ from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai import outils
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text
 from didier_vision.ai.move_task import MoveTask
+from theatre_contrats.corps_etat import Geste
 from theatre_contrats.objets import Objet, Tableau
 from didier_vision.ai.performance import RosMessage
 from didier_vision.ai.stage import StageState
@@ -3164,11 +3165,11 @@ def test_regarder_jete_apres_une_interruption_ne_part_pas(timeline):
 # --------------------------------------------------------------------------
 
 TACHE = "fais le tour de la place"
-FIN_DU_TOUR = {"name": "tour de poubelle_tri", "result": "arrived", "reason": "arrived",
-               "travelled": 12.57}
+# La fin du geste lue dans corps/etat depuis S4-b (T91).
+FIN_DU_TOUR = Geste(TOUR_GAUCHE, "arrive", None, 12.6)
 # Direction rendue par MoveTask pour FIN_DU_TOUR (texte GRAVÉ, spec §9.1).
 CONTINUATION = (
-    "Ton geste « tour de poubelle_tri » est terminé (12.57 m parcourus). "
+    "Ton geste « faire le tour de poubelle_tri » est terminé (12.6 m parcourus). "
     "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
     "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
     "finie, dis-le en une phrase, avec `dire` seul.")
@@ -3184,7 +3185,7 @@ def _tache_en_attente(now):
     """Tâche ouverte par David, premier geste fini : continuation rangée."""
     task = MoveTask()
     task.gesture_emitted(TACHE, False, now)
-    assert task.on_result(FIN_DU_TOUR, now) == CONTINUATION
+    assert task.on_fin_geste(FIN_DU_TOUR, now) == CONTINUATION
     return task
 
 
@@ -3216,7 +3217,7 @@ def test_tour_humain_avec_geste_ouvre_la_tache(timeline):
     # 15/11 21:21 : seule l'issue de l'ordre ACCEPTÉ (nommé) finit le geste.
     task.on_reply({"demande": TOUR_GAUCHE, "effect": "accepted", "reason": None,
                    "name": "tour de poubelle_tri", "source": "director"}, time.monotonic())
-    assert task.on_result(FIN_DU_TOUR, time.monotonic()) == CONTINUATION
+    assert task.on_fin_geste(FIN_DU_TOUR, time.monotonic()) == CONTINUATION
 
 
 def test_tour_humain_avec_go_seul_n_ouvre_pas_de_tache(timeline):
@@ -3411,7 +3412,7 @@ def test_continuation_garde_armee_stop_crie_arrete_et_ferme(timeline):
     holder["player"] = player
     task = MoveTask()
     task.gesture_emitted(TACHE, False, time.monotonic())
-    task.on_result(FIN_DU_TOUR, time.monotonic())
+    task.on_fin_geste(FIN_DU_TOUR, time.monotonic())
     engine._move_task = task
     assert engine._serve_continuation(task.pop_continuation()) is False
     assert ordres == [STOP_DAVID]
@@ -3456,7 +3457,7 @@ def test_continuation_d_une_tache_close_ne_bouge_pas(timeline, clock):
                 "name": "tour de poubelle_tri", "source": "director"}
     for k in range(2, 9):
         task.on_reply(acceptee, clock.t)
-        assert task.on_result(FIN_DU_TOUR, clock.t) is not None
+        assert task.on_fin_geste(Geste(TOUR_ELEPHANT, "arrive", None, 9.4), clock.t) is not None
         task.pop_continuation()
         task.gesture_emitted(TACHE, True, clock.t, gesture=dict(TOUR_ELEPHANT))
     refus = {"demande": TOUR_ELEPHANT, "effect": "no_tour", "reason": None, "source": "director"}
@@ -3536,8 +3537,8 @@ def test_seance_2121_tour_hors_liste_jamais_publie_et_jamais_termine(timeline, c
     assert task.last_close == "échec : refus déjà dit"
     assert not task.is_open() and task.pop_continuation() is None
     # 21:21:19 : l'ancien aller_voir arrive — ce n'est pas la fin du tour, et rien ne se redit.
-    assert task.on_result({"name": "elephant", "result": "arrived", "reason": "arrived", "travelled": 3.17},
-                          time.monotonic()) is None
+    assert task.on_fin_geste(Geste({"cmd": "aller_voir", "objet": "elephant"}, "arrive", None, 3.2),
+                             time.monotonic()) is None
 
 
 def test_aller_voir_hors_des_objets_jamais_publie(timeline):

@@ -363,6 +363,16 @@ continuation, par le chemin existant de `move_task`. Le régisseur lit le même 
 pas relancée après une arrivée) s'enquête ici : la reprise et la bouche s'appuieront sur le même
 événement de fin de geste.
 
+**Fait en S4-b (09/12)** : `chat_node._on_corps_etat` décode `corps/etat` une fois (phrase pour la
+bouche, geste pour `MoveTask.on_fin_geste`) ; la bouche n'écoute plus `route_goto_result`.
+Appariement par égalité de la demande (numérotée, T105). Arrivée et bornes de manœuvre
+(`CONTINUE_REASONS`) : la continuation d'avant. **Tout autre abandon** (annulé en route, corps sûr,
+raison inconnue), qui fermait la tâche en silence, est désormais dit une fois (« Ton geste … a été
+abandonné après 0,4 m : … ; ta tâche s'arrête là »), puis la tâche est close. Raison en clair :
+`corps_etat.RAISONS_GESTE`, la table du contrat. Supprimés : `MoveTask.on_result`,
+`SUPERSEDED_REASON`, l'appariement par `name`, `chat_node._on_goto_result`, et
+`corps_etat.phrase_lisible`, qui n'avait plus de lecteur.
+
 ## 5. Question 3 — « je vois » contre « je sais »
 
 Cause trouvée dans le code : en sim, `en_vue` veut dire « dans le cône de la caméra **d'après
