@@ -56,6 +56,19 @@ pas confondre :
 | E6 | « à droite il y a la grue » | regard refusé 5 fois (une séquence avait la main) | le regard a une réponse (§4) et passe devant la parole et l'ennui (§6) | épreuve : `regarder(droite)` pendant qu'il parle, puis pendant une séquence d'ennui → le cou tourne en moins d'1 s, ou la bouche reçoit le refus |
 | E7 | « le truc rouge, je le cherche toujours » | aucun geste | « chercher » n'est pas un outil : la liste fermée est le seul vocabulaire d'action, et la consigne le dit. **Pas garanti par construction** | banc de cohérence |
 
+**Constat S4-b sur E5 (09/12, journal de la séance du 06/12, `didier-sim-vision.log` 21:34)** :
+« je n'y vais pas » n'est venu ni d'une lubie du sélecteur ni d'une direction du régisseur. David
+a demandé « C'est quoi ce truc en face ? », et la bouche a répondu d'elle-même « Je n'y vais pas,
+mon patron me le reprocherait… ». Le texte « tu refuses de passer » de `chantiers.yaml` n'est plus
+lu par aucune machine depuis L5-3b, et la décision du 08/12 au soir retire les lubies écrites
+d'avance. La lubie du sélecteur arrête bien la route (pivot ou « stop » après
+`lubie.delai_refus_s`), mais sa reprise relance la route, qui traverse la flaque. Il n'y a donc
+rien à corriger dans le sélecteur pour E5 tel qu'écrit. E5 relève d'E2 (une promesse sans outil,
+mesurée au banc). Pour qu'un refus de passer arrête vraiment Didier, il faut une décision qui
+n'est pas prise : `s_arreter` permis en tour spontané (aujourd'hui `dire` seul, S1), une action
+« s'arrêter » du régisseur (S4-d, `jeu/proposition`), ou une reprise qui évite l'objet refusé.
+Non tranché ici.
+
 Honnêtement : E2 et E7 (promettre en mots sans appeler d'outil) restent possibles avec n'importe
 quel LLM. S4 les rend rares et les **mesure** ; il ne les filtre pas (règle du §1). Si le banc
 reste au-dessus du seuil, la suite prévue par l'étude d'assainissement s'applique (un seul LLM
