@@ -232,6 +232,7 @@ def test_registre_illisible_aucune_roue(barriere, clock):
 # Mutations (doivent rougir) :
 #  - fill_event qui ne tait pas les pistes du regard -> test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue
 #  - regard accepté hors de « parle »                -> test_regard_hors_parole_ne_change_rien
+#  - fenêtre sans le retour du cou (2 000 ms)        -> test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue
 
 def test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue(real_manager, clock):
     m = real_manager
@@ -241,12 +242,12 @@ def test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue(real_manager,
     clock["now"] = T0 + 500
     # Le regard (tenue 4 s) : un « stop » aux trois servos du regard, rien aux bras.
     assert m.regard_demande(4000) == {"neck": "stop", "left_eye": "stop", "right_eye": "stop"}
-    # Pendant tenue + approche (4 000 + 2 000 ms) : la parole ne rend pas le cou.
-    for dt in (600, 3000, 6499):
+    # Pendant tenue + aller et retour du cou (4 000 + 3 500 ms) : la parole ne rend pas le cou.
+    for dt in (600, 3000, 6499, 7999):
         clock["now"] = T0 + dt
         assert not set(m.process()) & {"neck", "left_eye", "right_eye"}, dt
     # Ensuite le dodelinement reprend : la keyframe random est rejouée.
-    clock["now"] = T0 + 6500
+    clock["now"] = T0 + 8000
     reprise = m.process()
     assert reprise["neck"] == premiers["neck"] and reprise["left_eye"] == premiers["left_eye"]
     m.stop()

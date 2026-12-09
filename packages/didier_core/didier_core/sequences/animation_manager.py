@@ -20,10 +20,12 @@ from theatre_contrats.domaine import est_sim
 
 # Lot S4-b (T94, décision du 08/12 : le dodelinement de « parle » est GARDÉ, un regard demandé passe
 # au-dessus) : un `look` reçu pendant la séquence de parole fait taire ses pistes cou et yeux
-# (donnees.PISTES_DU_REGARD) le temps de la tenue, plus l'approche du cou (gaze_follower : 1,5
-# consigne par tick à 10 Hz, une trentaine de consignes ≈ 2 s). Ensuite la piste est rejouée depuis
-# son début : le dodelinement reprend.
-REGARD_APPROCHE_MS = 2000
+# (donnees.PISTES_DU_REGARD) le temps de la tenue, plus l'aller ET le retour du cou (gaze_follower,
+# réglages validés : course 50 ± 20 au gain 20 ; aller à 1,5 consigne par tick à 10 Hz ≈ 1,4 s, la
+# tenue comptée dès l'arrivée ; retour à 1,0 par tick ≈ 2,0 s). Ensuite la piste est rejouée depuis
+# son début : le dodelinement reprend. Relecture Fable de S4-b : 2 s ne couvraient que l'aller,
+# le dodelinement tiraillait le cou pendant son retour.
+REGARD_APPROCHE_MS = 3500
 
 # Barrière de jeu (lot L1d-2, décision 7 ter) : raison publiée sur roues_refusees.
 RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
