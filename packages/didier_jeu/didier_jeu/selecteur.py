@@ -117,6 +117,8 @@ test/test_ordres_propositions.py pour le lot S1) :
   zone ARRET : T90-a) est refusé d'emblée, ni relayé ni transmis : didier_jeu.retenue ;
 - Supprimés au lot S1 : les mots-clés du metteur en scène (sur_situation, et l'indication de
   mission_state) — « fragiles, sans identifiant ni retour » (étude improvisation) ; jeu/proposition les remplacera (I3).
+- PROPOSITION DU RÉGISSEUR (S4-d, T111) : « s_arreter » seule, un arrêt, jamais un départ
+  (sur_proposition, test/test_proposition_arret.py) ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -125,7 +127,8 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from didier_jeu import arbre, phrases, regard, retenue
-from theatre_contrats import corps_etat
+from theatre_contrats import corps_etat, impro
+from theatre_contrats.impro import PROPOSITION_ARRET
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
 from didier_jeu.offres import Offre, Offres
@@ -845,6 +848,38 @@ class Selecteur:
         self._armer_reprise(now, "regard terminé", genre=corps_etat.DIDIER_PAUSE)
         self.pourquoi_courant = "il s'arrête pour regarder ; il repartira seul"
         self._publier_intention(now)
+
+    def sur_proposition(self, raw, now: float) -> None:
+        """jeu/proposition du régisseur (S4-d, T111, décision du 09/12 sur E5) : « s_arreter » seule
+        est retenue, relayée comme un « stop » d'origine « didier » (sans verrou, LA reprise s'arme)
+        si la route ROULE, en séance, sans arrêt déjà posé ni ordre de David engagé (une idée du
+        régisseur ne coupe jamais une demande d'un humain, étude improvisation §3.2). Tout autre
+        `quoi` est refusé et journalisé : il n'a pas d'exécuteur ici."""
+        p = impro.decoder_proposition(raw)
+        if p is None:
+            self._journal("refus", f"proposition du régisseur illisible ({raw!r}) : ignorée", source="regisseur")
+            return
+        if p.quoi != PROPOSITION_ARRET:
+            self._journal("refus", f"proposition du régisseur « {p.quoi} » : inconnue, seule « {PROPOSITION_ARRET} »"
+                          " est retenue", source="regisseur", quoi=p.quoi, code=impro.REFUS_INCONNU)
+            return
+        raison = None
+        if not self.en_seance:
+            raison = "hors séance"
+        elif self.verrou_david or self.reprise is not None:
+            raison = "il est déjà arrêté"
+        elif self.route_state != "on":
+            raison = f"la route ne roule pas ({self.route_state or 'inconnue'})"
+        elif self.en_cours is not None and self.en_cours.origine == DAVID:
+            raison = "un ordre de David est en cours"
+        if raison is not None:
+            self._journal("refus", f"le régisseur propose de s'arrêter ({p.pourquoi or 'sans raison'}) : {raison}"
+                          " → rien", source="regisseur", quoi=p.quoi, cible=p.cible)
+            return
+        self.relayer_stop(DIDIER, "regisseur", now)
+        self.derniers[ARRET_DIDIER] = now      # un arrêt de route qu'il cause (une lubie ne suit pas aussitôt)
+        self._journal("arret_didier", f"le régisseur l'arrête ({p.pourquoi or 'sans raison'})", cible=p.cible,
+                      kind="regisseur")
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de

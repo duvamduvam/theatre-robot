@@ -151,6 +151,10 @@ def main(args=None):
             self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._json(self.sel.sur_poi_event), 10)
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._json(self.sel.sur_chat_move_bouche), 10)
             self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console), 10)
+            # Proposition du régisseur (lot S4-d, T111) : le payload BRUT, décodé par le contrat
+            # (theatre_contrats.impro.decoder_proposition) ; seule « s_arreter » est retenue.
+            self.create_subscription(StringTime, topics.JEU_PROPOSITION,
+                                     self._json(self.sel.sur_proposition, brut=True), 10)
             self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
@@ -172,12 +176,14 @@ def main(args=None):
             self._vider()
 
         # --- entrées ------------------------------------------------------
-        def _json(self, handler):
-            """Callback StringTime -> handler(valeur JSON ou brute, now). Un
-            callback qui lève tuerait le node : jamais ici."""
+        def _json(self, handler, brut=False):
+            """Callback StringTime -> handler(valeur JSON ou brute, now) ; `brut` : le texte
+            du message tel quel (le handler décode par son contrat). Un callback qui lève
+            tuerait le node : jamais ici."""
             def cb(msg):
                 try:
-                    handler(stringtime.decode_or_raw(msg.msg.strip()), time.monotonic())
+                    valeur = msg.msg if brut else stringtime.decode_or_raw(msg.msg.strip())
+                    handler(valeur, time.monotonic())
                 except Exception as e:  # noqa: BLE001
                     self.get_logger().error(f"{handler.__name__} {msg.msg!r} : {e!r}")
                 self._vider()

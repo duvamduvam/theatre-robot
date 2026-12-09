@@ -1,0 +1,133 @@
+"""« S'arrêter », la proposition du régisseur (lot S4-d, T111 ; décision du 09/12 sur E5).
+
+Séance du 06/12 : « je n'y vais pas, mon patron me le reprocherait », et la route continuait dans
+la flaque. Décidé le 09/12 : un refus de passer arrête Didier par une action « s'arrêter » du
+régisseur (jeu/proposition), pas par `s_arreter` en tour spontané ni par une reprise qui
+contourne. Le sélecteur la relaie comme un « stop » d'origine « didier » (sans verrou, LA
+reprise s'arme) — un ARRÊT, jamais un départ. Valeurs et instants GRAVÉS, ticks de 0,1 s
+(silence de reprise tiré : 17,1 s avec la graine des tests).
+
+Mutations (doivent rougir) :
+  - proposition jamais relayée                       -> test_route_qui_roule_stop_didier_puis_reprise
+  - relayée d'origine « david » (verrou posé)         -> idem (STOP_DIDIER gravé, pas de verrou)
+  - un autre `quoi` qui fait bouger                   -> test_autre_proposition_refusee_aucun_mouvement
+  - relayée hors route (le « go » de la reprise
+    LANCERAIT alors un mouvement)                     -> test_route_arretee_rien_ne_part_jamais
+  - relayée par-dessus un arrêt de David              -> test_deja_arrete_par_david_rien
+  - relayée pendant un ordre de David                 -> test_ordre_de_david_en_cours_pas_coupe
+  - relayée hors séance                               -> test_hors_seance_rien
+  - pas comptée comme arrêt de Didier                 -> test_compte_comme_arret_de_didier
+"""
+import json
+
+from conftest import fabriquer
+
+from test_reponse_bouche import AV_ELEPHANT, bouche, jouer_regisseur, regisseur_2121
+from test_selecteur import GO_DIDIER, STOP_DAVID, STOP_DIDIER, journal, marche, moves
+from theatre_contrats import impro
+from didier_jeu.scores import ARRET_DIDIER
+
+ARRETE_TOI = impro.encoder_proposition("s_arreter", "flaque", "il refuse de passer dans la flaque")
+
+
+def propose(raw):
+    return lambda s, t: s.sur_proposition(raw, t)
+
+
+def scene(evenements, t1=40.0, debut=marche):
+    evs = ([(0.0, debut)] if debut else []) + evenements
+    return jouer_regisseur(fabriquer(pools={}), t1, evs, regisseur_2121)
+
+
+def test_contrat_la_seule_proposition_retenue_est_un_arret():
+    assert impro.PROPOSITION_ARRET == "s_arreter"
+
+
+def test_route_qui_roule_stop_didier_puis_reprise():
+    out = scene([(2.0, propose(ARRETE_TOI))])
+    # Le stop part au tick de la réception ; la reprise de la route (la même que pour tout arrêt
+    # de Didier) après 17,1 s de silence : 2,0 + 17,1 = 19,1 s.
+    assert moves(out) == [(2.0, STOP_DIDIER), (19.1, GO_DIDIER)]
+    assert [(t, p["pourquoi"]) for t, p in journal(out, "arret_didier")] == [
+        (2.0, "le régisseur l'arrête (il refuse de passer dans la flaque)")]
+    assert [p["source"] for _, p in journal(out, "relais_stop")] == ["regisseur"]
+
+
+def test_sans_verrou_david_peut_toujours_le_relancer():
+    sel = fabriquer(pools={})
+    marche(sel, 0.0)
+    sel.sur_proposition(ARRETE_TOI, 1.0)
+    assert not sel.verrou_david and sel.reprise is not None
+
+
+def test_autre_proposition_refusee_aucun_mouvement():
+    for quoi in ("aller_voir", "lubie", "repartir", "go", "avancer"):
+        out = scene([(2.0, propose(impro.encoder_proposition(quoi, "flaque", "x")))], t1=5.0)
+        assert moves(out) == [], quoi
+        assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+            f"proposition du régisseur « {quoi} » : inconnue, seule « s_arreter » est retenue"]
+
+
+def test_proposition_illisible_ignoree():
+    for raw in ("", "s_arreter", "{", json.dumps({"cible": "flaque"}), None):
+        out = scene([(2.0, propose(raw))], t1=5.0)
+        assert moves(out) == [], raw
+        assert len(journal(out, "refus")) == 1
+
+
+def test_route_arretee_rien_ne_part_jamais():
+    # Route jamais lancée : ni stop, ni (surtout) le « go » d'une reprise qui ferait PARTIR Didier.
+    def seance_sans_route(sel, t):
+        marche(sel, t)
+        sel.sur_route_state("off", t)
+    out = scene([(2.0, propose(ARRETE_TOI))], debut=seance_sans_route)
+    assert moves(out) == []
+    assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+        "le régisseur propose de s'arrêter (il refuse de passer dans la flaque) : la route ne roule pas (off) → rien"]
+
+
+def test_manoeuvre_en_cours_rien():
+    def en_manoeuvre(sel, t):
+        marche(sel, t)
+        sel.sur_route_state("goto", t)
+    out = scene([(2.0, propose(ARRETE_TOI))], t1=5.0, debut=en_manoeuvre)
+    assert moves(out) == []
+
+
+def test_deja_arrete_par_david_rien():
+    out = scene([(1.0, bouche("stop")), (2.0, propose(ARRETE_TOI))])
+    assert moves(out) == [(1.0, STOP_DAVID)]
+    assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+        "le régisseur propose de s'arrêter (il refuse de passer dans la flaque) : il est déjà arrêté → rien"]
+
+
+def test_ordre_de_david_en_cours_pas_coupe():
+    out = scene([(1.0, bouche(AV_ELEPHANT)), (2.0, propose(ARRETE_TOI))], t1=5.0)
+    assert [m for _, m in moves(out) if m.get("cmd") == "stop"] == []
+    assert [p["pourquoi"] for _, p in journal(out, "refus")][-1] == (
+        "le régisseur propose de s'arrêter (il refuse de passer dans la flaque) : un ordre de David est en cours"
+        " → rien")
+
+
+def test_hors_seance_rien():
+    def route_sans_seance(sel, t):
+        sel.sur_route_state("on", t)
+    out = scene([(2.0, propose(ARRETE_TOI))], t1=5.0, debut=route_sans_seance)
+    assert moves(out) == []
+    assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+        "le régisseur propose de s'arrêter (il refuse de passer dans la flaque) : hors séance → rien"]
+
+
+def test_compte_comme_arret_de_didier():
+    sel = fabriquer(pools={})
+    marche(sel, 0.0)
+    sel.sur_proposition(ARRETE_TOI, 3.5)
+    assert sel.derniers[ARRET_DIDIER] == 3.5
+
+
+def test_mode_degrade_ignore_la_proposition():
+    from didier_jeu.relais import RelaisSeul
+    r = RelaisSeul("test")
+    r.vider_sorties()
+    r.sur_proposition(ARRETE_TOI, 1.0)
+    assert r.vider_sorties() == []
