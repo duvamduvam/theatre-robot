@@ -296,6 +296,36 @@ def test_t90_avance_a_0_55_refusee_d_emblee_le_pivot_accepte():
     assert [p["code"] for _, p in journal(out, "refus")] == ["corps_sur_zone"]
 
 
+def test_t97_aller_voir_ou_tour_d_une_cible_a_distance_refuse_d_emblee():
+    """T97 (relecture Fable de T90-a) : zone ARRET, pivot possible, cible pas tout contre : le
+    régisseur devra avancer et le corps sûr couperait — refusé tout de suite, corps_sur_zone.
+    DE TOUT CÔTÉ (relecture Fable de S4-b) : l'éléphant à gauche aussi, car la zone ARRET ne
+    dépend pas du cap (d_min tout autour de la caisse) ; avant, il partait, pivotait, puis calait.
+    Le pivot seul, lui, part. Mutations (doivent rougir) : _vers_cible_a_distance qui rend
+    toujours False ; condition « cote == devant » remise."""
+    tour_banc = dict(TOUR_ELEPHANT, objet="banc", id="carte/banc")
+    pivot = {"cmd": "tourner_vers", "objet": "elephant", "id": "carte/elephant", "origine": "david"}
+    out = jouer_corps(fabriquer(pools={}), 0.0, 5.0, [
+        (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AV_BANC)),
+        (2.0, bouche(tour_banc)), (3.0, bouche(TOUR_ELEPHANT)), (4.0, bouche(pivot))])
+    assert [(t, r["effect"], r["reason"]) for t, r in reponses(out)] == [
+        (1.0, "dropped", "corps_sur_zone"), (2.0, "dropped", "corps_sur_zone"),
+        (3.0, "dropped", "corps_sur_zone"), (4.0, "accepted", None)]
+    assert moves(out) == [(4.0, pivot)]
+
+
+def test_t97_cible_devant_mais_tout_contre_part():
+    """Tout contre la cible (distance ≤ emprise + 0,5 m, la règle de « sur » de corps/etat) : la
+    régie ne fait que se tourner face à elle, rien n'avance — pas de refus de plus."""
+    from theatre_contrats.objets import Objet, Tableau
+    banc_contre = Objet(id="carte/banc", nom="banc", x=0.9, y=0.0, distance_m=0.9, azimut_deg=0.0,
+                        cote="devant", emprise_m=0.5, atteignable=True)
+    out = jouer_corps(fabriquer(pools={}), 0.0, 2.0, [
+        (0.0, scene), (0.0, lambda s, t: s.sur_tableau(Tableau((banc_contre,)), t)),
+        (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AV_BANC))])
+    assert [(t, r["effect"]) for t, r in reponses(out)] == [(1.0, "accepted")]
+
+
 def test_t90_cercle_occupe_attends_a_9_s_coince_a_10_s_tout_geste_refuse():
     out = jouer_corps(fabriquer(pools={}), 0.0, 12.0, [
         (0.0, scene), (1.0, lambda s, t: s.sur_corps_sur(ARRET_IMMOBILE, t)),

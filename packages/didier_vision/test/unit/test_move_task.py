@@ -1,6 +1,8 @@
 """Tests de didier_vision/ai/move_task.py (lot M4, 01/11, dadou_robot_ros/docs/
 spec-aller-voir.md §9.1) — tâche en cours : ouverture, continuation, budget
-8 gestes / 180 s, goto_suivant ignoré, défaut SÛR des raisons inconnues.
+8 gestes / 180 s, fin d'un autre geste ignorée, défaut SÛR des raisons inconnues
+(dites une fois puis tâche close, lot S4-b). Depuis S4-b (T91) la fin d'un geste est
+lue dans corps/etat (corps_etat.Geste), plus dans route_goto_result.
 Horloge injectée (`now`) : tout se joue à la seconde près, sans ROS. Les
 textes de continuation sont GRAVÉS en dur (jamais recalculés avec la
 fonction testée)."""
@@ -8,17 +10,23 @@ import pytest
 
 from didier_vision.ai import move_task as move_task_module
 from didier_vision.ai.move_task import CLOSE_FAILED_DIT, EARLY_REPLY_S, MoveTask
+from theatre_contrats.corps_etat import Geste
 
 DEMANDE = "fais le tour de la place"
 T0 = 100.0
 
 
-def _arrive(name="tour de poubelle_tri", travelled=12.57):
-    return {"name": name, "result": "arrived", "reason": "arrived", "travelled": travelled}
+TOUR_POUBELLE = {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche"}
+AVANCER_3 = {"cmd": "avancer", "metres": 3}
 
 
-def _abort(reason, name="avancer 3 m", travelled=0.4):
-    return {"name": name, "result": "aborted", "reason": reason, "travelled": travelled}
+def _arrive(travelled=12.6, demande=TOUR_POUBELLE):
+    """La fin d'un geste ARRIVÉ telle que corps/etat la porte (sélecteur, S4-b)."""
+    return Geste(demande, "arrive", None, travelled)
+
+
+def _abort(reason, travelled=0.4, demande=AVANCER_3):
+    return Geste(demande, "abandonne", reason, travelled)
 
 
 def _tache_ouverte(now=T0):
@@ -36,7 +44,7 @@ def test_budget_grave():
 
 def test_sans_tache_aucune_continuation():
     task = MoveTask()
-    assert task.on_result(_arrive(), T0) is None
+    assert task.on_fin_geste(_arrive(), T0) is None
     assert task.pop_continuation() is None
     assert task.steps == 0
 
@@ -44,9 +52,9 @@ def test_sans_tache_aucune_continuation():
 def test_tour_humain_ouvre_une_tache_et_l_arrivee_rend_la_continuation():
     task = _tache_ouverte()
     assert task.is_open() and task.steps == 1
-    texte = task.on_result(_arrive(), T0 + 30)
+    texte = task.on_fin_geste(_arrive(), T0 + 30)
     assert texte == (
-        "Ton geste « tour de poubelle_tri » est terminé (12.57 m parcourus). "
+        "Ton geste « faire le tour de poubelle_tri » est terminé (12.6 m parcourus). "
         "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
         "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
         "finie, dis-le en une phrase, avec `dire` seul.")
@@ -57,11 +65,11 @@ def test_tour_humain_ouvre_une_tache_et_l_arrivee_rend_la_continuation():
 
 def test_distance_entiere_et_illisible():
     task = _tache_ouverte()
-    assert task.on_result(_arrive(travelled=3.0), T0).startswith(
-        "Ton geste « tour de poubelle_tri » est terminé (3 m parcourus). ")
+    assert task.on_fin_geste(_arrive(travelled=3.0), T0).startswith(
+        "Ton geste « faire le tour de poubelle_tri » est terminé (3 m parcourus). ")
     task.gesture_emitted("", True, T0)
-    assert task.on_result(_arrive(travelled=None), T0).startswith(
-        "Ton geste « tour de poubelle_tri » est terminé (? m parcourus). ")
+    assert task.on_fin_geste(_arrive(travelled=None), T0).startswith(
+        "Ton geste « faire le tour de poubelle_tri » est terminé (? m parcourus). ")
 
 
 @pytest.mark.parametrize("reason, clair", [
@@ -73,8 +81,8 @@ def test_distance_entiere_et_illisible():
 ])
 def test_interruption_par_une_borne_poursuit_avec_la_raison_en_clair(reason, clair):
     task = _tache_ouverte()
-    assert task.on_result(_abort(reason), T0 + 1) == (
-        f"Ton geste « avancer 3 m » s'est interrompu ({clair}). "
+    assert task.on_fin_geste(_abort(reason), T0 + 1) == (
+        f"Ton geste « avancer de 3 m » s'est interrompu ({clair}). "
         "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
         "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
         "finie, dis-le en une phrase, avec `dire` seul.")
@@ -83,63 +91,76 @@ def test_interruption_par_une_borne_poursuit_avec_la_raison_en_clair(reason, cla
 
 def test_continuation_compte_les_gestes_de_la_meme_tache():
     task = _tache_ouverte()
-    task.on_result(_arrive(), T0 + 1)
+    task.on_fin_geste(_arrive(), T0 + 1)
     task.gesture_emitted("texte ignoré en continuation", True, T0 + 2)
     assert task.steps == 2
     # La demande d'origine reste celle de David.
-    assert "« fais le tour de la place »" in task.on_result(_arrive(), T0 + 3)
+    assert "« fais le tour de la place »" in task.on_fin_geste(_arrive(), T0 + 3)
 
 
 def test_nouveau_tour_humain_remplace_la_tache():
     task = _tache_ouverte()
-    task.on_result(_arrive(), T0 + 1)
+    task.on_fin_geste(_arrive(), T0 + 1)
     task.gesture_emitted("va voir les anneaux", False, T0 + 2)
     assert task.steps == 1
     assert task.pop_continuation() is None     # l'ancienne continuation tombe
-    assert "« va voir les anneaux »" in task.on_result(_arrive(), T0 + 3)
+    assert "« va voir les anneaux »" in task.on_fin_geste(_arrive(), T0 + 3)
 
 
 def test_continuation_sans_tache_ne_rouvre_rien():
     task = MoveTask()
     task.gesture_emitted("", True, T0)
     assert not task.is_open()
-    assert task.on_result(_arrive(), T0) is None
+    assert task.on_fin_geste(_arrive(), T0) is None
 
 
 def test_issue_sans_geste_en_vol_ignoree():
     # Continuation déjà rendue, aucun nouveau geste : une seconde issue
     # (doublon, geste d'avant) ne relance rien.
     task = _tache_ouverte()
-    assert task.on_result(_arrive(), T0 + 1) is not None
+    assert task.on_fin_geste(_arrive(), T0 + 1) is not None
     task.pop_continuation()
-    assert task.on_result(_arrive(), T0 + 2) is None
+    assert task.on_fin_geste(_arrive(), T0 + 2) is None
     assert task.is_open()
 
 
-# --- goto_suivant ---------------------------------------------------------------
+# --- La fin d'un AUTRE geste ----------------------------------------------------------
 
-def test_goto_suivant_ignore_la_tache_attend_le_sien():
-    task = _tache_ouverte()
-    assert task.on_result(_abort("goto_suivant"), T0 + 1) is None
-    assert task.is_open()
-    assert task.pop_continuation() is None
-    # L'issue du NOUVEL ordre arrive ensuite : continuation.
-    assert task.on_result(_arrive(), T0 + 2) is not None
+def test_fin_d_un_autre_geste_ignoree_la_tache_attend_la_sienne():
+    task = MoveTask()
+    task.gesture_emitted(DEMANDE, False, T0, gesture=dict(TOUR_POUBELLE, n=2))
+    # Même demande, autre numéro (T105) : un geste antérieur identique ; puis un en cours, un refusé.
+    for autre in (_arrive(demande=dict(TOUR_POUBELLE, n=1)), Geste(dict(TOUR_POUBELLE, n=2), "en_cours"),
+                  Geste(dict(TOUR_POUBELLE, n=2), "refuse", "arrete", 0.0), None):
+        assert task.on_fin_geste(autre, T0 + 1) is None
+    assert task.is_open() and task.pop_continuation() is None
+    assert task.on_fin_geste(_arrive(demande=dict(TOUR_POUBELLE, n=2)), T0 + 2) is not None
 
 
-# --- Défaut SÛR -------------------------------------------------------------------
+# --- Défaut SÛR : un abandon d'une raison qui ne poursuit pas est DIT une fois (S4-b) ----
 
-@pytest.mark.parametrize("payload", [
-    _abort("cancel"), _abort("cancelled"), _abort("stop"), _abort("on"), _abort("off"),
-    _abort("raison_inventee_demain"), _abort(None),
-    {"name": "x", "result": "aborted"},
-    "pas un dict", None, ["arrived"],
+@pytest.mark.parametrize("raison, clair", [
+    ("annule", "on t'a arrêté en route"),
+    ("corps_sur", "ton corps est verrouillé par sécurité"),
+    ("route_off_by_david", "David a coupé ta route"),
+    ("raison_inventee_demain", "pour une raison que tu ne connais pas"),
+    (None, "pour une raison que tu ne connais pas"),
 ])
-def test_raison_inconnue_ferme_la_tache(payload):
+def test_abandon_hors_bornes_dit_une_fois_puis_ferme_la_tache(raison, clair):
     task = _tache_ouverte()
-    assert task.on_result(payload, T0 + 1) is None
-    assert not task.is_open()
-    assert task.on_result(_arrive(), T0 + 2) is None
+    texte = task.on_fin_geste(_abort(raison), T0 + 1)
+    assert texte == (
+        f"Ton geste « avancer de 3 m » a été abandonné après 0.4 m : {clair}. Ta tâche, demandée par "
+        "David : « fais le tour de la place », s'arrête là. Dis-le en personnage, en une phrase : ne "
+        "prétends JAMAIS l'avoir fini ; réponds avec `dire` seul.")
+    assert not task.is_open() and task.pop_suite() == move_task_module.Suite(texte, True)
+    assert task.on_fin_geste(_abort(raison), T0 + 2) is None        # republié 2 s plus tard : rien
+    assert task.on_fin_geste(_arrive(), T0 + 3) is None
+
+
+def test_abandon_sans_distance_connue():
+    texte = _tache_ouverte().on_fin_geste(_abort("annule", travelled=None), T0 + 1)
+    assert texte.startswith("Ton geste « avancer de 3 m » a été abandonné : on t'a arrêté en route.")
 
 
 # --- Budget ---------------------------------------------------------------------
@@ -147,28 +168,28 @@ def test_raison_inconnue_ferme_la_tache(payload):
 def test_budget_huit_gestes():
     task = _tache_ouverte()
     for step in range(2, 9):
-        assert task.on_result(_arrive(), T0 + step) is not None
+        assert task.on_fin_geste(_arrive(), T0 + step) is not None
         task.gesture_emitted("", True, T0 + step)
     assert task.steps == 8
     # Issue du 8e geste : budget épuisé, tâche close, rien à dire.
-    assert task.on_result(_arrive(), T0 + 9) is None
+    assert task.on_fin_geste(_arrive(), T0 + 9) is None
     assert not task.is_open()
 
 
 def test_septieme_geste_encore_dans_le_budget():
     task = _tache_ouverte()
     for step in range(2, 8):
-        task.on_result(_arrive(), T0 + step)
+        task.on_fin_geste(_arrive(), T0 + step)
         task.gesture_emitted("", True, T0 + step)
     assert task.steps == 7
-    assert task.on_result(_arrive(), T0 + 8) is not None
+    assert task.on_fin_geste(_arrive(), T0 + 8) is not None
 
 
 def test_budget_180_s():
     task = _tache_ouverte()
-    assert task.on_result(_arrive(), T0 + 179.9) is not None
+    assert task.on_fin_geste(_arrive(), T0 + 179.9) is not None
     task.gesture_emitted("", True, T0 + 179.9)
-    assert task.on_result(_arrive(), T0 + 180.0) is None
+    assert task.on_fin_geste(_arrive(), T0 + 180.0) is None
     assert not task.is_open()
 
 
@@ -176,7 +197,7 @@ def test_budget_180_s():
 
 def test_close_vide_l_emplacement_et_journalise(caplog):
     task = _tache_ouverte()
-    task.on_result(_arrive(), T0 + 1)
+    task.on_fin_geste(_arrive(), T0 + 1)
     with caplog.at_level("INFO", logger="didier_vision.ai.move_task"):
         assert task.close("stop") is True
     assert task.pop_continuation() is None
@@ -229,8 +250,8 @@ def test_acceptation_puis_arrivee_inchangee():
     acceptee = dict(_reponse("accepted"), name="tour de elephant")    # nom de l'ORDRE parti
     assert task.on_reply(acceptee, T0 + 0.1) is None
     assert task.check_ack(T0 + 60.0) is None                  # accepté : seule l'issue le finit
-    assert task.on_result(_arrive("tour de elephant", 9.4), T0 + 60.0) == (
-        "Ton geste « tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
+    assert task.on_fin_geste(_arrive(9.4, demande=ELEPHANT), T0 + 60.0) == (
+        "Ton geste « faire le tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
         "« fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais "
         "le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
 
@@ -309,7 +330,7 @@ def test_refus_budget_epuise_dit_l_echec_et_ferme():
     acceptee = dict(_reponse("accepted"), name="tour de poubelle_tri")
     for k in range(2, move_task_module.TASK_MAX_STEPS + 1):     # gestes 2..8, tous arrivés
         task.on_reply(acceptee, T0 + k)
-        assert task.on_result(_arrive(), T0 + k) is not None
+        assert task.on_fin_geste(_arrive(demande=ELEPHANT), T0 + k) is not None
         task.pop_continuation()
         task.gesture_emitted(DEMANDE_ELEPHANT, True, T0 + k, gesture=dict(ELEPHANT))
     assert task.steps == 8
@@ -333,20 +354,20 @@ def test_close_oublie_le_geste_en_vol():
 # --- Séance du 15/11 21:21 : l'arrivée d'un ANCIEN geste n'est jamais la fin du nouveau ---
 
 AV_ELEPHANT = {"cmd": "aller_voir", "objet": "elephant"}
-ARRIVEE_ANCIEN = {"name": "elephant", "result": "arrived", "reason": "arrived", "travelled": 3.17}
+ARRIVEE_ANCIEN = Geste(AV_ELEPHANT, "arrive", None, 3.2)
 
 
 def test_seance_2121_arrivee_de_l_ancien_aller_voir_jamais_terminee_pour_le_tour():
     """EXACTEMENT la séquence : aller_voir elephant accepté et en route ->
     David demande le tour (tour humain) -> tour_de émis -> l'ancien aller_voir
-    arrive (« elephant », 3,17 m) -> le sélecteur répond « pas_retenu ».
+    arrive (« elephant », 3,2 m) -> le sélecteur répond « pas_retenu ».
     Avant : « Ton geste « elephant » est terminé (3.17 m parcourus) »."""
     task = MoveTask()
     task.gesture_emitted("va voir l'éléphant", False, T0, gesture=dict(AV_ELEPHANT))
     task.on_reply(_reponse("accepted", demande=AV_ELEPHANT) | {"name": "elephant"}, T0 + 0.01)
     task.close("tour humain")                                       # 21:21:16
     task.gesture_emitted(DEMANDE_ELEPHANT, False, T0 + 21.0, gesture=dict(ELEPHANT))   # 21:21:17
-    assert task.on_result(ARRIVEE_ANCIEN, T0 + 23.0) is None        # 21:21:19 : pas la sienne
+    assert task.on_fin_geste(ARRIVEE_ANCIEN, T0 + 23.0) is None        # 21:21:19 : pas la sienne
     assert task.pop_continuation() is None
     texte = task.on_reply(_reponse("dropped", "pas_retenu", source="jeu"), T0 + 24.0)   # 21:21:20
     assert texte == (
@@ -357,12 +378,12 @@ def test_seance_2121_arrivee_de_l_ancien_aller_voir_jamais_terminee_pour_le_tour
     assert task.pop_continuation() == texte and "terminé" not in texte
 
 
-def test_issue_d_un_autre_nom_ignoree_apres_acceptation():
+def test_fin_d_un_autre_geste_ignoree_apres_acceptation():
     task = _tache_elephant()
     task.on_reply(dict(_reponse("accepted"), name="tour de elephant"), T0 + 0.1)
-    assert task.on_result(ARRIVEE_ANCIEN, T0 + 5.0) is None             # « elephant » ≠ « tour de elephant »
-    assert task.on_result(_arrive("tour de elephant", 9.4), T0 + 30.0).startswith(
-        "Ton geste « tour de elephant » est terminé (9.4 m parcourus).")
+    assert task.on_fin_geste(ARRIVEE_ANCIEN, T0 + 5.0) is None             # aller voir ≠ tour de
+    assert task.on_fin_geste(_arrive(9.4, demande=ELEPHANT), T0 + 30.0).startswith(
+        "Ton geste « faire le tour de elephant » est terminé (9.4 m parcourus).")
 
 
 def test_pas_ici_dit_la_distance_et_le_cote():
@@ -413,7 +434,7 @@ def test_refus_suite_en_echec_puis_close_echec():
 def test_arrivee_suite_sans_echec_puis_close_fini():
     task = MoveTask()
     task.gesture_emitted("va voir la table", False, 0.0)
-    task.on_result({"name": "table", "result": "arrived", "reason": "arrived", "travelled": 4.0}, 1.0)
+    task.on_fin_geste(_arrive(4.0, demande={"cmd": "aller_voir", "objet": "table"}), 1.0)
     assert task.pop_suite().echec is False
     assert task.close_without_gesture() == "fini"
 
@@ -427,7 +448,7 @@ def test_geste_reussi_apres_un_echec_efface_l_echec():
     tourner = {"cmd": "tourner", "angle_deg": 10}
     task.gesture_emitted("lettre", True, 1.0, gesture=dict(tourner))
     task.on_reply({"demande": tourner, "effect": "accepted", "name": "tourner 10", "source": "director"}, 1.1)
-    task.on_result({"name": "tourner 10", "result": "arrived", "reason": "arrived", "travelled": 0}, 2.0)
+    task.on_fin_geste(_arrive(0.0, demande=tourner), 2.0)
     assert task.pop_suite().echec is False
     assert task.close_without_gesture() == "fini"
 

@@ -70,10 +70,10 @@ class _Muet:
 
 
 @pytest.mark.parametrize("geste, publie, phrase", [
-    (outils.Geste("avancer", {"metres": 2}), {"cmd": "avancer", "metres": 2, "origine": "david"},
+    (outils.Geste("avancer", {"metres": 2}), {"cmd": "avancer", "metres": 2, "origine": "david", "n": 1},
      "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
-    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david"},
-     "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."),
+    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david", "cote": "droite", "n": 1},
+     "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."),
 ])
 def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, publie, phrase):
     monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.05)   # un raté se verrait en SANS_REPONSE
@@ -94,7 +94,7 @@ def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, pu
 
     moteur = ConversationEngine(
         mic=_Muet(), vad=None, stt=None, brain=brain, tts=_Muet(), player=_Muet(),
-        publish=lambda msg: None, on_move=on_move, on_look=lambda p: None)
+        publish=lambda msg: None, on_move=on_move)
     moteur._speak_reply("Vas-y.")
     assert publies == [publie]
     assert reponses == [True]

@@ -172,5 +172,16 @@ durees_s:
 regard:
   # Azimut normalisé ±1 = bord de l'image = ± demi-champ caméra (60° -> 30°).
   demi_champ_deg: 30.0
+  # Lot S4-b (étude S4 §6) : « regarde à gauche / à droite » (champ `cote` de la pause), en degrés
+  # du `look` (+ = gauche) ; gaze_follower le sature à la course du cou.
+  cote_deg: 60.0
+  # T95 : course utile du cou (gaze_follower, gain 20 : 20 × 180 / 99 = 36,4°, voir
+  # didier_core.move.gaze_control.look_course_deg). Un objet nommé AU-DELÀ n'est pas regardé de la
+  # tête : il est derrière ou de côté, le corps pivote vers lui (règles T90-a). À changer avec le
+  # gain du cou.
+  course_cou_deg: 36.4
+  # La séquence d'ennui que le sélecteur coupe pour un regard demandé : le `look` attend que
+  # animation_state la dise finie (sinon gaze_follower l'ignorerait), au plus ce délai.
+  attente_sequence_s: 1.0
 # (Lot S1 : section metteur_en_scene — mots-clés, ttl_s, pas_par_piste — supprimée avec
 # les mots-clés du metteur en scène ; jeu/proposition les remplacera au lot I3.)

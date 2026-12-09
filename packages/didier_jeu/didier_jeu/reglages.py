@@ -27,7 +27,8 @@ REQUIS = (
     "immobilite.base", "immobilite.pente_ennui", "gains", "emplois",
     "durees_s.regarder", "durees_s.expression_defaut", "durees_s.expression_marge",
     "durees_s.deplacement_max", "durees_s.deplacement_plafond", "durees_s.deplacement_accuse", "durees_s.arret",
-    "durees_s.relais", "regard.demi_champ_deg", "approche.hauteur_max",
+    "durees_s.relais", "regard.demi_champ_deg", "regard.cote_deg", "regard.course_cou_deg",
+    "regard.attente_sequence_s", "approche.hauteur_max",
 )
 MODES_SUPERVISEUR = ("suppose", "exigeant")
 

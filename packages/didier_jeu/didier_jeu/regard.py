@@ -1,0 +1,93 @@
+"""Le REGARD demandé par la bouche, vu du sélecteur (lot S4-b, 09/12, étude S4 §6) — pur, sans ROS.
+
+Avant S4-b, le regard avait deux auteurs (la bouche publiait `look` pour un côté, le sélecteur pour
+la pause) et aucune réponse : le regard « devant » du sélecteur écrasait celui de la bouche (T100),
+un objet derrière Didier n'était jamais regardé (T95), une séquence avalait le regard en silence
+(T94). Le sélecteur est désormais le seul auteur ; ce module dit, pour une pause de la bouche :
+- vers où regarder (`cible`) : `cote` (gauche, droite, devant ; « personne » = la piste vue),
+  sinon `objet` résolu dans le tableau, sinon devant ;
+- si la tête suffit : au-delà de regard.course_cou_deg, c'est le CORPS qui pivote (T95 ; décisions
+  du 08/12 : « regarder pour voir » = orienter le buste, « regarde » peut pivoter, règles T90-a) ;
+- si la tête est libre (`tete`) : repos ou parole (T94 : gaze_follower laisse passer le regard
+  au-dessus de « parle ») oui ; une séquence lancée par le sélecteur se coupe ; une autre
+  (spectacle de David) refuse le regard.
+`Attente` retient le `look` d'un regard dont la séquence coupée n'est pas encore finie :
+gaze_follower l'ignorerait tant qu'animation_state la dit en cours.
+"""
+from dataclasses import dataclass
+from typing import Optional
+
+from theatre_contrats.donnees import SEQUENCE_PAROLE
+
+PERSONNE = "personne"
+LIBRE, COUPER, OCCUPEE = "libre", "couper", "sequence"
+
+
+@dataclass(frozen=True)
+class Cible:
+    """Ce que la pause demande : `angle_deg` (regard de la tête, + = gauche) ; `objet` (T95 : objet
+    du tableau hors de la course du cou, vers lequel le corps pivote) ; `code` (refus) ; `piste`
+    (la personne regardée) ; `non_situe` (nom demandé que le tableau ne situe pas : devant)."""
+    angle_deg: float = 0.0
+    objet: object = None
+    code: Optional[str] = None
+    piste: Optional[str] = None
+    non_situe: Optional[str] = None
+
+
+def cible(objet, cote, tableau, piste, r) -> Cible:
+    """La cible d'une pause (champs `objet` et `cote` du contrat chat_move) ; `piste` = la piste vue
+    (ou None), `r` = les réglages (regard.*)."""
+    if cote == PERSONNE:
+        if piste is None:
+            return Cible(code="personne_absente")
+        return Cible(angle_deg=round(-piste.azimut * r.get("regard.demi_champ_deg"), 1), piste=piste.id)
+    if cote in ("gauche", "droite"):
+        return Cible(angle_deg=r.get("regard.cote_deg") * (1 if cote == "gauche" else -1))
+    if not isinstance(objet, str):
+        return Cible()
+    o = tableau.resoudre(objet).objet
+    if o is None or o.azimut_deg is None:
+        return Cible(non_situe=objet)
+    angle = round(o.azimut_deg, 1)
+    if abs(angle) > r.get("regard.course_cou_deg") + 1e-6:
+        return Cible(angle_deg=angle, objet=o)
+    return Cible(angle_deg=angle)
+
+
+def tete(animation_state: str, sa_sequence: Optional[str]) -> str:
+    """LIBRE (repos, parole), COUPER (la séquence en cours est celle que le sélecteur a lancée,
+    `sa_sequence`), ou OCCUPEE (une séquence que Didier n'a pas lancée : spectacle de David)."""
+    if not animation_state or animation_state == SEQUENCE_PAROLE:
+        return LIBRE
+    return COUPER if animation_state == sa_sequence else OCCUPEE
+
+
+class Attente:
+    """Le `look` d'un regard qui attend la fin de la séquence que le sélecteur vient de couper."""
+
+    def __init__(self) -> None:
+        self._t: Optional[float] = None
+        self._look: Optional[dict] = None
+
+    def armer(self, now: float) -> None:
+        self._t, self._look = now, None
+
+    def oublier(self) -> None:
+        self._t, self._look = None, None
+
+    def retenir(self, look: dict) -> bool:
+        """-> True si `look` est retenu (une attente est armée), False s'il part tout de suite."""
+        if self._t is None or self._look is not None:
+            return False
+        self._look = look
+        return True
+
+    def due(self, now: float, fini: bool, delai_s: float) -> Optional[dict]:
+        """Le `look` retenu, à publier maintenant : la séquence est finie (`fini`), ou elle dure
+        depuis plus de `delai_s` (il part quand même) ; sinon None."""
+        if self._look is None or (not fini and now - self._t < delai_s - 1e-6):
+            return None
+        look = self._look
+        self.oublier()
+        return look

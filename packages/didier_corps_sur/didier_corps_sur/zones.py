@@ -86,13 +86,18 @@ class CerclePivot:
     `rayon_balayage` + garde (0,70 m par défaut), que la caisse balaie en tournant sur place.
     Libre = aucun point vu dedans. Même sévérité que l'ARRET : un point, un balayage, et il est
     OCCUPÉ tout de suite ; il ne redevient libre qu'après `balayages_de_sortie` balayages VALIDES
-    de suite sans aucun point dedans (un invalide remet le compte à zéro, comme `Zones`). Aucune
-    hystérésis de distance : le seuil est déjà la caisse plus sa garde. Occupé avant le premier
-    balayage. NaN (mesure illisible) l'occupe, `inf` (aucun point) non."""
+    de suite sans aucun point à moins de `rayon_m + hysteresis_m` (un invalide remet le compte à
+    zéro, comme `Zones`, et avec la MÊME hystérésis de distance, `zones.hysteresis_m`). Lot S4-b
+    (T98, relecture Fable de T90-a) : sans elle, un objet à 0,70 m ± 3 cm (bruit du lidar) faisait
+    battre `pivot_possible` jusqu'à 3 fois par seconde, et chaque battement remettait à zéro le
+    compte des 10 s de « je suis coincé ». L'entrée ne change pas : un point dans le cercle
+    l'occupe tout de suite. Occupé avant le premier balayage. NaN (mesure illisible) l'occupe,
+    `inf` (aucun point) non."""
 
-    def __init__(self, rayon_m: float, balayages_de_sortie: int):
+    def __init__(self, rayon_m: float, balayages_de_sortie: int, hysteresis_m: float):
         self.rayon_m = rayon_m
         self.balayages_de_sortie = balayages_de_sortie
+        self.hysteresis_m = hysteresis_m
         self.libre = False
         self._libres_de_suite = 0
 
@@ -101,7 +106,9 @@ class CerclePivot:
         # Tolérance du nanomètre : 0,65 + 0,05 vaut 0,7000000000000001, un point à 0,70 est dehors.
         if math.isnan(d_essieu) or d_essieu < self.rayon_m - 1e-9:
             self.libre, self._libres_de_suite = False, 0
-        elif not valide:
+        elif not valide or d_essieu < self.rayon_m + self.hysteresis_m - 1e-9:
+            # Invalide, ou dans la bande d'hystérésis : ne compte pas pour LIBÉRER (déjà libre, il
+            # le reste : aucun point n'est dans le cercle).
             self._libres_de_suite = 0
         else:
             self._libres_de_suite += 1

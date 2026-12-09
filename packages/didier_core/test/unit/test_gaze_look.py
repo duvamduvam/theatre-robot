@@ -247,7 +247,7 @@ def test_node_angle_sature_journalise(fabrique):
 
 def test_node_look_ignore_pendant_une_animation(fabrique):
     n = fabrique()
-    _recevoir(n, "animation_state", json.dumps("parle"), time=5000)
+    _recevoir(n, "animation_state", json.dumps("danse"), time=5000)
     _recevoir(n, "look", json.dumps({"dir": "droite"}))
     _ticks(n, 0, 1000)
     assert n.publies == []
@@ -257,10 +257,49 @@ def test_node_animation_coupe_le_geste_en_vol(fabrique):
     n = fabrique()
     _recevoir(n, "look", json.dumps({"dir": "droite", "hold_ms": 8000}))
     _ticks(n, 0, 300)
-    _recevoir(n, "animation_state", json.dumps("parle"), time=5000)
+    _recevoir(n, "animation_state", json.dumps("danse"), time=5000)
     n.publies.clear()
     _ticks(n, 300, 3000)
     assert n.publies == []                            # silence : la séquence a la main
+
+
+# --- lot S4-b (T94, décision du 08/12) : la PAROLE laisse passer le regard demandé ----------
+# Mutations (doivent rougir) :
+#  - exception « parle » retirée de _look -> test_node_look_passe_au_dessus_de_la_parole
+#  - exception « parle » retirée de _on_animation_state -> test_node_parle_reproclamee_ne_coupe_pas_le_regard
+#  - échéance remise sous l'exception « parle » (B1) -> test_node_parle_garde_le_suivi_en_pause
+
+def test_node_look_passe_au_dessus_de_la_parole(fabrique):
+    n = fabrique()
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 1000}))
+    _ticks(n, 0, 800)
+    assert _dernier(n, "neck") == "61"               # mêmes consignes qu'au repos (20° à droite)
+    # Le SUIVI des personnes reste muet pendant la parole (arbitrage inchangé).
+    assert n.gaze.enabled is False
+
+
+def test_node_parle_reproclamee_ne_coupe_pas_le_regard(fabrique):
+    n = fabrique()
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 4000}))
+    _ticks(n, 0, 300)
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)   # phrase suivante
+    _ticks(n, 300, 800)
+    assert n.gaze.looking is True and _dernier(n, "neck") == "61"
+
+
+def test_node_parle_garde_le_suivi_en_pause(fabrique):
+    # Relecture S4-b (B1) : suivi ON ; « parle » doit poser son échéance comme toute
+    # séquence, sinon le tick de 100 ms la juge périmée et rallume le suivi contre
+    # le dodelinement (WARN « périmé » à chaque phrase).
+    n = fabrique(enabled=True)
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
+    _ticks(n, 0, 3000)
+    assert n.gaze.enabled is False and n.eyes.enabled is False
+    assert not any("périmé" in l for _, l in n.journal.lignes)
+    _ticks(n, 3000, 17200)                          # 15 s + marge 2 s : péremption normale à 17 100
+    assert n.gaze.enabled is True
 
 
 def test_node_repos_republie_ne_coupe_pas_le_geste(fabrique):

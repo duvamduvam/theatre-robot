@@ -154,6 +154,16 @@ lui-même un `look` devant (angle 0, `durees_s.regarder`) dans le même tick (fu
 regard ne venait que de la bouche, au gré du LLM). Mode dégradé : un `stop`. Tests :
 `test/test_pause_regard.py`.
 
+**Le regard demandé** (lot S4-b, 09/12, étude S4 §6) : le sélecteur en est le SEUL auteur, la
+bouche ne publie plus `look`. La pause porte `objet` ou `cote` (gauche, droite, devant ;
+`personne` = la piste vue) ; règles pures dans `regard.py`. Il répond toujours : `accepted`, ou
+`dropped` + `sequence` (une séquence qu'il n'a pas lancée tient la tête) / `personne_absente`.
+Sa propre séquence d'ennui est coupée, et le `look` attend sa fin (au plus
+`regard.attente_sequence_s`) ; la parole (« parle ») laisse passer le regard (T94). Un objet
+au-delà de `regard.course_cou_deg` (36,4°) fait pivoter le corps : `tourner_vers` d'origine
+`david`, mêmes refus d'emblée qu'un geste de David (T90-a), réponse `accepted` qui porte le
+geste (T95). Tests : `test/test_regard_s4b.py`.
+
 **Objets** (lot O1, 18/11 ; remplace les « distances » du 15/11) : le sélecteur LIT le
 tableau des objets `scene/objets` (écrit par `didier_perception`) ; il n'a plus ni pose ni
 carte. Un `aller_voir` ou `tour_de` de la bouche dont l'objet (désigné par son `id`) n'est

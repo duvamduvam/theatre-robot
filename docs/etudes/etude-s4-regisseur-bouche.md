@@ -56,6 +56,20 @@ pas confondre :
 | E6 | « à droite il y a la grue » | regard refusé 5 fois (une séquence avait la main) | le regard a une réponse (§4) et passe devant la parole et l'ennui (§6) | épreuve : `regarder(droite)` pendant qu'il parle, puis pendant une séquence d'ennui → le cou tourne en moins d'1 s, ou la bouche reçoit le refus |
 | E7 | « le truc rouge, je le cherche toujours » | aucun geste | « chercher » n'est pas un outil : la liste fermée est le seul vocabulaire d'action, et la consigne le dit. **Pas garanti par construction** | banc de cohérence |
 
+**Constat S4-b sur E5 (09/12, journal de la séance du 06/12, `didier-sim-vision.log` 21:34)** :
+« je n'y vais pas » n'est venu ni d'une lubie du sélecteur ni d'une direction du régisseur. David
+a demandé « C'est quoi ce truc en face ? », et la bouche a répondu d'elle-même « Je n'y vais pas,
+mon patron me le reprocherait… ». Le texte « tu refuses de passer » de `chantiers.yaml` n'est plus
+lu par aucune machine depuis L5-3b, et la décision du 08/12 au soir retire les lubies écrites
+d'avance. La lubie du sélecteur arrête bien la route (pivot ou « stop » après
+`lubie.delai_refus_s`), mais sa reprise relance la route, qui traverse la flaque. Il n'y a donc
+rien à corriger dans le sélecteur pour E5 tel qu'écrit. E5 relève d'E2 (une promesse sans outil,
+mesurée au banc). Pour qu'un refus de passer arrête vraiment Didier, il faut une décision qui
+n'est pas prise : `s_arreter` permis en tour spontané (aujourd'hui `dire` seul, S1), une action
+« s'arrêter » du régisseur (S4-d, `jeu/proposition`), ou une reprise qui évite l'objet refusé.
+**Tranché le 09/12 : l'action « s'arrêter » du régisseur, en S4-d** (§9, « Décisions du 09/12 »,
+ticket T111).
+
 Honnêtement : E2 et E7 (promettre en mots sans appeler d'outil) restent possibles avec n'importe
 quel LLM. S4 les rend rares et les **mesure** ; il ne les filtre pas (règle du §1). Si le banc
 reste au-dessus du seuil, la suite prévue par l'étude d'assainissement s'applique (un seul LLM
@@ -363,6 +377,23 @@ continuation, par le chemin existant de `move_task`. Le régisseur lit le même 
 pas relancée après une arrivée) s'enquête ici : la reprise et la bouche s'appuieront sur le même
 événement de fin de geste.
 
+**Fait en S4-b (09/12)** : `chat_node._on_corps_etat` décode `corps/etat` une fois (phrase pour la
+bouche, geste pour `MoveTask.on_fin_geste`) ; la bouche n'écoute plus `route_goto_result`.
+Appariement par égalité de la demande (numérotée, T105). Arrivée et bornes de manœuvre
+(`CONTINUE_REASONS`) : la continuation d'avant. **Tout autre abandon** (annulé en route, corps sûr,
+raison inconnue), qui fermait la tâche en silence, est désormais dit une fois (« Ton geste … a été
+abandonné après 0,4 m : … ; ta tâche s'arrête là »), puis la tâche est close. Raison en clair :
+`corps_etat.RAISONS_GESTE`, la table du contrat. Supprimés : `MoveTask.on_result`,
+`SUPERSEDED_REASON`, l'appariement par `name`, `chat_node._on_goto_result`, et
+`corps_etat.phrase_lisible`, qui n'avait plus de lecteur.
+
+**T77, enquête faite en S4-b** : la reprise après l'arrivée était armée, puis jetée en silence au
+tick suivant, parce que `route_goto_result` arrive avant `route_state` « arrived » et que l'état
+« goto » du geste fini passait pour une route repartie. C'est une course entre deux abonnements,
+d'où l'intermittence. Désormais « goto » fait attendre la reprise et seul « on » l'annule, avec
+une ligne au journal. La fin du geste (`corps/etat.geste`) et la reprise partent bien du même
+événement, l'issue lue par le sélecteur.
+
 ## 5. Question 3 — « je vois » contre « je sais »
 
 Cause trouvée dans le code : en sim, `en_vue` veut dire « dans le cône de la caméra **d'après
@@ -411,6 +442,28 @@ T95 se range au point 2 : objet hors du débattement du cou → le sélecteur de
 `tourner_vers`, aux règles de T90-a (pivot lent, refusé d'emblée si le cercle n'est pas libre).
 Les roues sont touchées : relecture adverse.
 
+**Fait en S4-b (09/12, Opus 5.5), décisions du 08/12 appliquées** :
+
+1. Un seul auteur : la bouche ne publie plus `look` (`ConversationEngine._regarder` et `on_look`
+   supprimés). `regarder(gauche|droite|devant)` devient une pause avec `cote` (contrat
+   `chat_move.CHAT_MOVE_PAUSE_COTE`), `regarder(moi)` une pause `cote: personne` (la piste vue ;
+   refus « personne_absente » sinon) : T100. `chat_node._publish_look` reste, pour les seuls coups
+   d'œil du jeu de réflexion (`thinking_show`, décidé le 01/11).
+2. Le sélecteur répond et arbitre (`didier_jeu/regard.py`, `selecteur._pause`) : sa propre
+   séquence (ennui, accueil) est coupée et le `look` attend qu'`animation_state` la dise finie
+   (1 s au plus) ; une séquence qu'il n'a pas lancée refuse le regard (« sequence ») ; la parole
+   ne compte pas. Objet au-delà de la course du cou (36,4°) : `tourner_vers` d'origine « david »
+   aux règles T90-a, réponse « accepted » qui porte le geste, que la bouche suit comme tout geste
+   (T95).
+3. `parle.json` est gardé (décision 3) : `gaze_follower` accepte un regard pendant « parle » et
+   ne le coupe plus quand elle est reproclamée ; `animations_node` coupe le random du cou et des
+   yeux (« stop ») et tait ces pistes le temps de la tenue plus 2 s d'approche, puis les rejoue
+   (`AnimationManager.regard_demande`) : T94. Le suivi des personnes reste muet pendant la parole.
+
+Non vu en sim (aucune sim lancée dans ce lot) : en sim, `gaze_follower` écrit directement le joint
+du cou et le relais des servos aussi ; c'est le « stop » qui coupe le random du relais, à vérifier
+à l'épreuve E6.
+
 ## 7. Question 5 — ce que S4 supprime
 
 | Fichier | Ce qui part | Lot |
@@ -422,7 +475,7 @@ Les roues sont touchées : relecture adverse.
 | `ai/personas.py` | `MOVE_TEMPLATE`, `GESTE_DABORD_TEMPLATE`, `CORPS_CONSIGNE` (partie GESTE), `CORPS_RELANCE`, `CORPS_REPRISE` | S4-a |
 | `ai/emotion_parser.py`, partie JSON de `ai/stream_parser.py` | le JSON d'émotion en fin de réplique (l'émotion est un champ de `dire`) | S4-a |
 | `ai/llm_stream.py` | le mode `suite_du_tour` et le nettoyage de l'historique | S4-a |
-| `nodes/chat_node.py` | `_publish_look` (second auteur du regard) | S4-b |
+| `nodes/chat_node.py` | `_publish_look` (second auteur du regard) ; **S4-b** : c'est `on_look` / `_regarder` de la bouche qui sont partis, `_publish_look` reste aux coups d'œil du jeu de réflexion | S4-b |
 | tests | `test_geste_dabord.py` (355 lignes), `test_raccord.py` (110), les cas GESTE de `test_conversation.py` ; verdict D6 par mots-clés de `validate-conversation.sh` (remplacé par des verdicts sur les faits) | S4-a |
 
 Ne partent pas : l'écoute pendant la parole (`_ReplyGuard`), l'arrêt à la voix, `_local_refusal`,
@@ -507,6 +560,20 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
    retour du corps : la plupart des répliques fausses du 06/12 venaient d'une information
    absente (échec du corps non dit, « tu vois » écrit par notre prompt), pas d'un manque de
    raisonnement.
+
+### Décisions du 09/12 (après la relecture adverse Fable de S4-b)
+
+1. **T98 (hystérésis du cercle de pivot, corps sûr) gardé tel quel.** Plus strict, jamais assoupli.
+   Conséquence acceptée : dans les passages étroits, l'opérateur pourra devoir prendre la main à
+   la télécommande. Note seulement, pas de code.
+2. **E5 : un refus de passer arrête Didier par une action « s'arrêter » du régisseur**, en S4-d
+   (T111) ; ni `s_arreter` en tour spontané, ni reprise qui contourne.
+3. **« Regarde-moi » = la tête vers la personne vue : validé.** Rappel : la caméra est sur le
+   BUSTE. Tourner la tête ne fait rien voir, et une personne hors du champ du buste n'est pas
+   « vue » : « regarde-moi » est alors refusé (`personne_absente`, test gravé
+   `test_regarde_moi_personne_sortie_du_champ_du_buste_refuse`). Les phrases de résultat du
+   regard le disent (`reponse_corps.REGARDE` : « tu n'en vois pas plus » ; `PIVOTE` : c'est la
+   caméra du buste qui le verra à la fin du pivot).
 
 ## 10. Limites de cette étude
 

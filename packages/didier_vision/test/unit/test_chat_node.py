@@ -517,11 +517,16 @@ def test_topic_de_regard_a_la_valeur_du_contrat():
     assert _module_string_constants(_chat_node_tree()).get("LOOK_TOPIC") == "look"
 
 
-def test_publisher_de_regard_conditionne_au_mouvement_et_branche_sur_on_look():
+def test_publisher_de_regard_conditionne_au_mouvement_et_reserve_au_jeu_de_reflexion():
     init_source = ast.unparse(_chat_node_method(_chat_node_tree(), "__init__"))
     assert ("self._look_pub = self.create_publisher(StringTime, LOOK_TOPIC, 10) "
             "if config['chat_move_enabled'] else None") in init_source
-    assert "on_look=self._publish_look if self._look_pub is not None else None" in init_source
+    # S4-b (étude S4 §6, T100) : le regard DEMANDÉ a un seul auteur, le sélecteur ; la bouche ne
+    # reçoit plus de callback de regard, seul le jeu de réflexion publie encore ses coups d'œil.
+    assert "on_look" not in CHAT_NODE_SOURCE.read_text(encoding="utf-8")
+    appelants = [n.name for n in ast.walk(_chat_node_tree()) if isinstance(n, ast.FunctionDef)
+                 and "self._publish_look" in ast.unparse(n) and n.name != "_publish_look"]
+    assert appelants == ["_thinking_play"]
 
 
 def test_publish_look_publie_par_le_publisher_dedie_et_journalise():
@@ -644,13 +649,13 @@ def test_on_prompt_decode_refuse_ou_range_sans_toucher_au_micro():
     assert not any("_mic" in call for call in calls)
 
 
-# --- Tâche en cours (lot M4, 01/11, spec-aller-voir.md §9.3) : chat_node
-# lit route_goto_result (contrat didier_rehearsal/contracts.py
-# ROUTE_GOTO_RESULT_TOPIC) SEULEMENT si le mouvement à la voix est branché.
+# --- Tâche en cours (lot M4, 01/11, spec-aller-voir.md §9.3) : SEULEMENT si le mouvement à la
+# voix est branché. Depuis S4-b (T91) la fin d'un geste vient de corps/etat (sélecteur), plus de
+# route_goto_result.
 
-def test_topic_d_issue_de_geste_a_la_valeur_du_contrat():
-    assert (_module_string_constants(_chat_node_tree()).get("ROUTE_GOTO_RESULT_TOPIC")
-            == "route_goto_result")
+def test_route_goto_result_n_est_plus_ecoute():
+    source = CHAT_NODE_SOURCE.read_text(encoding="utf-8")
+    assert "_on_goto_result" not in source and 'ROUTE_GOTO_RESULT_TOPIC = ' not in source
 
 
 def test_tache_et_abonnement_conditionnes_au_mouvement():
@@ -662,11 +667,9 @@ def test_tache_et_abonnement_conditionnes_au_mouvement():
     blocs = [node for node in ast.walk(init) if isinstance(node, ast.If)
              and ast.unparse(node.test) == "self._move_task is not None"]
     # 15/11 : la réponse au geste (refus -> échec dit) sous la MÊME condition.
-    attendu = [("StringTime", "ROUTE_GOTO_RESULT_TOPIC", "self._on_goto_result"),
-               ("StringTime", "CHAT_MOVE_REPLY_TOPIC", "self._on_move_reply")]
+    attendu = [("StringTime", "CHAT_MOVE_REPLY_TOPIC", "self._on_move_reply")]
     assert len(blocs) == 1 and _subscriptions(blocs[0]) == attendu
-    assert [a for a in _subscriptions(init) if a[1] == "ROUTE_GOTO_RESULT_TOPIC"] == attendu[:1]
-    assert [a for a in _subscriptions(init) if a[1] == "CHAT_MOVE_REPLY_TOPIC"] == attendu[1:]
+    assert [a for a in _subscriptions(init) if a[1] == "CHAT_MOVE_REPLY_TOPIC"] == attendu
     # Borne du geste sans réponse : timer DANS le même bloc conditionnel.
     assert "self.create_timer(MOVE_ACK_PERIOD_S, self._check_move_ack)" in ast.unparse(blocs[0])
 
@@ -721,13 +724,15 @@ def test_chat_node_construit_son_gate_par_construire_gate():
 # POURQUOI. Les tests ci-dessus lisent la SOURCE (noms d'appels, chaînes). Le 27/11,
 # `_on_corps_etat` appelait `corps_etat.lire(payload)` — un argument au lieu de trois : tous
 # les tests de source restaient verts et le nœud `chat` MOURAIT (TypeError) à la première
-# publication de `corps/etat` en sim. La logique vit dans le contrat (corps_etat.phrase_lisible,
-# module pur, lot S4-a) et elle y est testée en l'APPELANT (theatre_contrats/test/test_corps_etat.py).
+# publication de `corps/etat` en sim. La logique vit dans des modules purs testés en les APPELANT :
+# le décodage (corps_etat.decoder, theatre_contrats/test/test_corps_etat.py) et, depuis S4-b, la
+# fin du geste (MoveTask.on_fin_geste, test_move_task.py).
 
-def test_on_corps_etat_delegue_au_module_pur_et_range_la_phrase():
+def test_on_corps_etat_delegue_aux_modules_purs():
     calls = _calls_in_method(CHAT_NODE_SOURCE, "_on_corps_etat")
-    assert "corps_etat.phrase_lisible" in calls
+    assert "corps_etat.decoder" in calls
     assert "self._stage.set_corps_phrase" in calls
+    assert "self._move_task.on_fin_geste" in calls
     assert "self.get_logger().warning" in calls
 
 

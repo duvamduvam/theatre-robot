@@ -124,15 +124,16 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from didier_jeu import arbre, phrases, retenue
+from didier_jeu import arbre, phrases, regard, retenue
 from theatre_contrats import corps_etat
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
 from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
-from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX, lire,
-                               marche, reponse_bouche)
+from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
+                               VERROU_VOIX, lire, marche, reponse_bouche)
+from theatre_contrats.chat_move import CHAT_MOVE_NUMERO
 from theatre_contrats import seance
 from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -145,6 +146,10 @@ GESTES_REJOUABLES = ("aller_voir", "tour_de")
 # « reviens » pendant une manœuvre : attente maximale (s) que le régisseur ait confirmé
 # l'annulation (route_state quitte « goto ») avant d'envoyer le « go ».
 REVIENS_ATTENTE_MAX_S = 5.0
+# Reprise après un geste : attente maximale (s) que route_state sorte de « goto » (T77 : l'état
+# « arrived » suit l'issue de 0,7 ms). Au-delà, l'état est figé (route_driver muet) : la reprise
+# tombe et le dit, au lieu de rester armée sans fin (relecture Fable de S4-b, C1).
+REPRISE_GOTO_MAX_S = 2.0
 # Angle sous lequel « se tourner vers » une piste est inutile avant d'avancer (°).
 ANGLE_MIN_TOURNER_DEG = 5.0
 # Tolérance des comparaisons d'échéances : 5,6 − 5,0 vaut 0,5999… en flottant,
@@ -242,6 +247,8 @@ class Selecteur:
         self.joue_avec: Optional[dict] = None      # {"cible", "fin"}
         self.plus_lent_fin: Optional[float] = None
         self.piste_regardee: Optional[str] = None
+        # Regard demandé qui attend la fin de la séquence que le sélecteur vient de couper (S4-b).
+        self._attente_regard = regard.Attente()
         self.reaction_due: List[dict] = []         # [{"cible", "kind", "t"}] : offres nées sans réponse
         # État du corps (lot S2a) : faits que seul le sélecteur rassemble. `corps_sur` : dernier
         # corps_sur/etat LISIBLE (None = jamais reçu) ; `seance_connue` : rehearsal/state lu
@@ -362,10 +369,7 @@ class Selecteur:
                     self._repondre(valeur, "dropped", "arrete", verrou=genre)
             return
         if demande == PAUSE:
-            self.pause_regard(origine, now, objet=valeur.get(PAUSE_OBJET) if isinstance(valeur, dict) else None)
-            if origine == DAVID:
-                # Toujours tenue : en marche il s'arrête pour regarder, déjà arrêté il regarde.
-                self._repondre(valeur, "accepted")
+            self._pause(valeur, origine, now)
             return
         if not isinstance(demande, dict) or demande.get("cmd") not in COMMANDES_REGISSEUR:
             self._journal("refus", f"demande de mouvement incompréhensible ({valeur!r})", source="bouche")
@@ -377,13 +381,92 @@ class Selecteur:
                           "non retenue — la bouche ne décide aucun mouvement", source="bouche",
                           demande=demande, code="pas_retenu", origine=origine)
             return
-        code = self.retenue.refus(self.corps_sur, demande, now)
+        code = self.retenue.refus(self.corps_sur, demande, now, self.tableau(now))
         if code is not None:
             self._refus_corps_sur(demande, phrases.demande(demande), geste=True, now=now, code=code)
             return
         if self._hors_atteinte(demande, now):
             return
         self._ordre_bouche(demande, now, repondre=True)
+
+    def _pause(self, valeur, origine: str, now: float) -> None:
+        """« Regarde » de la bouche (lot S4-b, étude S4 §6 ; règles dans didier_jeu.regard) : le
+        sélecteur est le SEUL auteur du regard demandé et répond comme pour les roues (David :
+        « accepted », ou « dropped » + raison). Objet hors de la course du cou : le corps pivote
+        (_pause_pivot, T95). Sa propre séquence (ennui, accueil) est coupée, le regard attend sa fin ;
+        une séquence de spectacle refuse (« sequence ») ; « regarde-moi » sans personne en vue,
+        « personne_absente ». Sinon : pause_regard (regard, arrêt sans verrou, reprise)."""
+        champs = valeur if isinstance(valeur, dict) else {}
+        self._attente_regard.oublier()          # un regard plus ancien, encore en attente, est périmé
+        c = regard.cible(champs.get(PAUSE_OBJET), champs.get(PAUSE_COTE), self.tableau(now),
+                         self.pistes.courante(now), self.r)
+        if c.non_situe is not None:
+            self._journal("pause_regard", f"« regarde » vers « {c.non_situe} » : objet non situé dans le tableau "
+                          "→ il regarde devant", objet=c.non_situe)
+        if c.objet is not None:
+            self._pause_pivot(valeur, origine, c.objet, c.angle_deg, now)
+            return
+        code = c.code
+        e = self.en_cours
+        sienne = e.candidat.detail.get("sequence") if e is not None and e.candidat.action in (
+            "accueil", "spontanee") else None
+        tete = regard.tete(self.animation_state, sienne) if code is None else None
+        if tete == regard.OCCUPEE:
+            code = "sequence"
+        if code is not None:
+            if origine == DAVID:
+                self._repondre(valeur, "dropped", code)
+            self._journal("refus", f"« regarde » refusé ({code})", source="bouche", demande=valeur, code=code)
+            return
+        if tete == regard.COUPER:
+            self.sorties.append(("animation", False))
+            self._annuler(now, f"« regarde » : il coupe sa séquence « {sienne} » pour regarder")
+            self._attente_regard.armer(now)
+        if c.piste is not None:
+            self.piste_regardee = c.piste
+        self.pause_regard(origine, now, {"angle_deg": c.angle_deg,
+                                         "hold_ms": int(self.r.get("durees_s.regarder") * 1000)})
+        if origine == DAVID:
+            # Toujours tenue : en marche il s'arrête pour regarder, déjà arrêté il regarde.
+            self._repondre(valeur, "accepted")
+
+    def _pause_pivot(self, valeur, origine: str, o, angle: float, now: float) -> None:
+        """T95 : l'objet nommé est hors de la course du cou — le corps pivote pour lui faire face.
+        Un ORDRE de David comme un geste de la bouche : mêmes refus d'emblée (corps sûr T90-a,
+        verrou, superviseur), même engagement, même reprise à sa fin ; la réponse porte le geste
+        (la bouche suit sa fin), la demande porte le numéro de la pause (T105). D'une autre
+        origine que « david » : rien ne bouge."""
+        if origine != DAVID:
+            self._journal("refus", f"« regarde » vers « {o.nom} » derrière lui, d'origine {origine!r} : "
+                          "pas de pivot (seul un ordre de David fait pivoter)", source="bouche", demande=valeur)
+            return
+        pivot = dict(commande(self.deplacements, "tourner_vers", objet=o.nom, id=o.id), origine=DAVID)
+        if isinstance(valeur, dict) and CHAT_MOVE_NUMERO in valeur:
+            pivot[CHAT_MOVE_NUMERO] = valeur[CHAT_MOVE_NUMERO]
+        code, verrou = self.retenue.refus(self.corps_sur, pivot, now), {}
+        if code is None and self.verrou_david:
+            code, verrou = "arrete", {"verrou": self.verrou}
+        elif code is None and self.superviseur_absent():
+            code = "sans_superviseur"
+        if code is not None:
+            self._repondre(valeur, "dropped", code, **verrou)
+            self._journal("refus", f"« regarde » vers « {o.nom} » ({angle:g}°, hors de la course du cou) : "
+                          f"il faudrait pivoter, mais non ({code})", source="bouche", demande=valeur, code=code)
+            return
+        self._repondre(valeur, "accepted", geste=pivot)
+        self._journal("pause_regard", f"« regarde » vers « {o.nom} » ({angle:g}°) : hors de la course du cou → "
+                      "il pivote pour lui faire face", objet=o.nom, angle_deg=angle, demande=pivot)
+        self._ordre_bouche(pivot, now)
+
+    def _regard_du(self, now: float, fini: bool) -> None:
+        """Le regard retenu part : séquence coupée finie, ou après regard.attente_sequence_s."""
+        look = self._attente_regard.due(now, fini, self.r.get("regard.attente_sequence_s"))
+        if look is None:
+            return
+        if not fini:
+            self._journal("pause_regard", f"la séquence coupée joue encore ({self.animation_state}) : le regard "
+                          "part quand même", sequence=self.animation_state)
+        self.sorties.append(("look", look))
 
     def _repondre(self, demande, effet: str, code=None, **extra) -> None:
         """Réponse du sélecteur à une demande de la bouche (rehearsal/chat_move_reply)."""
@@ -441,6 +524,12 @@ class Selecteur:
         (ses propres envies attendront) et rendus si le régisseur refuse."""
         if self.en_cours is not None:
             self._annuler(now, annulation)
+        if c.deplacement and self.reprise is not None and self.reprise["apres_geste"]:
+            # Relecture Fable de S4-b (C1) : la reprise d'un geste FINI ne survit pas à un nouvel
+            # ordre de déplacement (« va là banc ») — à son arrivée, le « go » d'origine
+            # « didier » partait aussitôt et lui faisait quitter le banc. Une reprise de la
+            # bouche se ré-arme à la fin du nouveau geste (_finir) ; celle de la console non.
+            self._desarmer_reprise("David donne un nouvel ordre de déplacement")
         self.leader = None
         avant = {cat: self.derniers.get(cat) for cat in c.categories}
         self._executer(c, now, DAVID)
@@ -668,6 +757,7 @@ class Selecteur:
 
     def sur_animation_state(self, nom, now: float) -> None:
         self.animation_state = nom if isinstance(nom, str) else ""
+        self._regard_du(now, fini=regard.tete(self.animation_state, None) == regard.LIBRE)
         e = self.en_cours
         if e is None or e.candidat.action not in ("accueil", "spontanee"):
             return
@@ -724,7 +814,7 @@ class Selecteur:
             self.pourquoi_courant = f"Didier « stop » : arrêté{reste or ', il repartira seul'}"
         self._publier_intention(now)
 
-    def pause_regard(self, origine: str, now: float, objet=None) -> None:
+    def pause_regard(self, origine: str, now: float, look: dict) -> None:
         """« Regarde ça » de la bouche (cf. docstring de module) : en marche, « stop » relayé
         tout de suite SANS verrou (ce n'est pas un ordre d'arrêt : il repartira seul), puis la
         reprise s'arme. Le stop part d'origine « didier » (révision R1 du 25/11) : c'est un arrêt
@@ -732,12 +822,11 @@ class Selecteur:
         au régisseur. Ce n'est pas un arrêt « de Didier » au sens du réfractaire de 120 s : la
         demande vient d'un humain, comme un geste de la bouche.
         Dans les trois cas il REGARDE, et c'est le corps qui le fait (fumée du 28/11, D4 rouge :
-        le seul `look` venait de la bouche, 3,1 s plus tard, au gré du LLM) : `look` publié ici,
-        dans le même tick que le stop (_regard_de_pause). Un `look` de la bouche peut suivre :
-        gaze_follower prend le dernier.
-        `objet` (champ optionnel de la pause, chat_move.CHAT_MOVE_PAUSE_OBJET) : le regard va vers
-        lui s'il est situé dans le tableau, devant sinon (_regard_de_pause)."""
-        self._regard_de_pause(objet, now)
+        le seul `look` venait de la bouche, 3,1 s plus tard, au gré du LLM) : `look` (calculé par
+        _pause) publié ici, dans le même tick que le stop. Depuis S4-b, c'est le seul regard
+        demandé : la bouche n'en publie plus (T100)."""
+        if not self._attente_regard.retenir(look):
+            self.sorties.append(("look", look))
         if self.verrou_david or self.reprise is not None:
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
@@ -756,21 +845,6 @@ class Selecteur:
         self._armer_reprise(now, "regard terminé", genre=corps_etat.DIDIER_PAUSE)
         self.pourquoi_courant = "il s'arrête pour regarder ; il repartira seul"
         self._publier_intention(now)
-
-    def _regard_de_pause(self, objet, now: float) -> None:
-        """Le regard d'un « regarde ça », tenu durees_s.regarder comme le « regarder » d'une piste
-        (_executer). Vers l'azimut de l'objet nommé par la bouche s'il est RÉSOLU dans le tableau
-        (règle unique tableau_objets.resoudre, ici ou loin : c'est un regard, pas un déplacement ;
-        même lecture que le regard d'une lubie) ; devant (angle 0) sinon — pause sans objet, nom
-        inconnu, objet sans azimut, tableau périmé. Fumée du 28/11, scène D : « une lettre sur le
-        banc » regardait devant, le banc n'étant nommé nulle part."""
-        hold = self.r.get("durees_s.regarder")
-        o = self.tableau(now).resoudre(objet).objet if isinstance(objet, str) else None
-        angle = round(o.azimut_deg, 1) if o is not None and o.azimut_deg is not None else 0.0
-        if isinstance(objet, str) and (o is None or o.azimut_deg is None):
-            self._journal("pause_regard", f"« regarde » vers « {objet} » : objet non situé dans le tableau "
-                          "→ il regarde devant", objet=objet)
-        self.sorties.append(("look", {"angle_deg": angle, "hold_ms": int(hold * 1000)}))
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
@@ -1010,6 +1084,7 @@ class Selecteur:
         else:
             self.pulsions.pression_route = 0.0
         self._expirer(now)
+        self._regard_du(now, fini=False)
         self.tableau(now)          # péremption du tableau journalisée à l'heure, pas à la 1re lecture
         self._suivre_engagement(now)
         self._ordre_console(now)
@@ -1168,8 +1243,17 @@ class Selecteur:
         rep = self.reprise
         if rep is None:
             return
-        if rep["apres_geste"] and self.route_state in ("on", "goto"):
+        if rep["apres_geste"] and self.route_state == "on":
             self.reprise = None        # la route a repris sans lui : rien à relancer
+            self._journal("reprise_annulee", "la route a repris sans lui → rien à relancer")
+            return
+        if rep["apres_geste"] and self.route_state == "goto":
+            # T77 (fumée du 06/12, 01:59) : route_driver publie l'issue du geste AVANT l'état
+            # « arrived » ; entre les deux, l'état « goto » du geste fini est encore là. Il
+            # l'annulait (« la route a repris »), en silence, et Didier restait planté. On attend,
+            # le temps de l'issue seulement : un « goto » figé (route_driver muet) la fait tomber.
+            if now - rep["t"] > REPRISE_GOTO_MAX_S + EPS:
+                self._desarmer_reprise(f"la route reste en manœuvre {REPRISE_GOTO_MAX_S:g} s après la fin du geste")
             return
         if rep["apres_geste"] and not self.en_seance:
             self._desarmer_reprise("la séance s'est arrêtée")      # R2

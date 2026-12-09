@@ -243,6 +243,22 @@ def test_objet_de_la_pause_grave_des_deux_cotes():
     assert chat_move.lire_chat_move({"cmd": "pause", "origine": "david", "objet": "banc"}) == ("pause", "david")
 
 
+def test_champs_s4b_graves_des_deux_cotes():
+    """Lot S4-b (09/12) : côté du regard (« cote » de la pause, T100), numéro de demande (« n »,
+    T105) et pivot porté par la réponse à une pause (« geste », T95) — écrits ou lus par la bouche
+    en littéral (outils.py), lus ou écrits par le sélecteur depuis le contrat."""
+    assert (chat_move.CHAT_MOVE_PAUSE_COTE, chat_move.CHAT_MOVE_NUMERO, chat_move.CHAT_MOVE_REPLY_GESTE) == (
+        "cote", "n", "geste")
+    src = (pathlib.Path(__file__).resolve().parents[4] / "packages" / "didier_vision" / "didier_vision" / "ai"
+           / "outils.py").read_text(encoding="utf-8")
+    for ligne in ('PAUSE_COTE = "cote"', 'NUMERO = "n"', 'REPONSE_GESTE = "geste"'):
+        assert f"\n{ligne}\n" in src, ligne
+    # Les côtés que la bouche écrit sont ceux que le sélecteur lit (« moi » = « personne »).
+    assert chat_move.CHAT_MOVE_PAUSE_COTES == ("gauche", "droite", "devant", "personne")
+    assert ('REGARD_COTES = {"gauche": "gauche", "droite": "droite", "devant": "devant", "moi": "personne"}'
+            in src)
+
+
 def test_itineraire_chantiers():
     route = load_route(_yaml("config", "chantiers.yaml"))
     assert route.name == "nefs-titan-grise"

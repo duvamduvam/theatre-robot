@@ -3,10 +3,17 @@
 QUOI : MoveTask suit UNE tâche de mouvement ouverte par une demande HUMAINE
        (« fais le tour de la place », « va aux anneaux puis reviens ») : le
        nombre de gestes déjà faits, l'âge de la tâche, et si un geste est en
-       vol (`awaiting`). Quand route_driver publie l'issue du geste
-       (`route_goto_result`), `on_result` rend la DIRECTION de continuation
-       et la range dans l'emplacement unique que le moteur de conversation
-       sert pendant l'écoute (dadou_robot_ros/docs/spec-aller-voir.md §9).
+       vol (`awaiting`). Quand le geste FINIT (arrivé ou abandonné), `on_fin_geste`
+       rend la DIRECTION de continuation et la range dans l'emplacement unique que
+       le moteur de conversation sert pendant l'écoute (dadou_robot_ros/docs/
+       spec-aller-voir.md §9).
+FIN DU GESTE (lot S4-b, 09/12, étude S4 §4.2, T91) : la source est `corps/etat.geste`, écrite
+       par le sélecteur (seul à apparier l'issue de la régie à SON ordre, et à savoir que le corps
+       sûr était la cause), et non plus `route_goto_result` lu en direct. Appariée par ÉGALITÉ de
+       `demande` (numérotée, T105). Avant S4-b, un abandon d'une raison hors CONTINUE_REASONS
+       (annulé, corps sûr, raison inconnue) fermait la tâche EN SILENCE : la bouche ne savait pas
+       que son geste « parti » n'avait pas fini (« me voilà au bon angle », séance du 06/12). Il
+       est désormais DIT une fois (fin d'échec, tâche close), jamais deviné.
 POURQUOI : chaque geste finit par un arrêt et Didier ne reprenait JAMAIS la
        main à ce moment — un tour spontané ne peut pas le remettre en
        mouvement (revue B1 du 23/10, cf. ConversationEngine._faire_geste).
@@ -16,7 +23,7 @@ POURQUOI : chaque geste finit par un arrêt et Didier ne reprenait JAMAIS la
 POURQUOI un module PUR (aucun rclpy, horloge INJECTÉE par `now`) : les
        bornes (budget, défaut sûr des raisons) se testent en CI à la seconde
        près, sans ROS (cf. test/unit/test_move_task.py).
-POURQUOI un verrou : `on_result` est appelé par le thread rclpy.spin
+POURQUOI un verrou : `on_fin_geste` est appelé par le thread rclpy.spin
        (chat_node), `gesture_emitted`/`close`/`pop_continuation` par le
        thread de conversation, et `close("stop")` aussi par le thread STT de
        l'écoute garde. L'état tient en plusieurs champs liés (tâche, steps,
@@ -25,8 +32,8 @@ POURQUOI un verrou : `on_result` est appelé par le thread rclpy.spin
        une continuation servie après coup.
 PIÈGE (défaut SÛR) : seule une issue CONNUE poursuit la tâche (arrivée, ou
        abandon par une borne de manœuvre listée dans CONTINUE_REASONS) ; toute
-       autre raison (cancel, stop, route on/off, raison inventée demain côté
-       robot) FERME la tâche — ce qu'on ne connaît pas arrête Didier.
+       autre raison (annulé, corps sûr, raison inventée demain) FERME la tâche —
+       ce qu'on ne connaît pas arrête Didier — après l'avoir dite (S4-b).
 GESTE REFUSÉ (15/11, séance : « fais le tour de l'éléphant », refusé faute
        de tour ; la tâche restait ouverte, la réflexion imaginait le tour
        fini et Didier affirmait « j'ai fait le tour de l'éléphant » sans avoir
@@ -43,12 +50,10 @@ GESTE REFUSÉ (15/11, séance : « fais le tour de l'éléphant », refusé faut
        est gardée EARLY_REPLY_S et appliquée à la notation.
 CORRÉLATION (15/11 21:21, séance : « aller voir l'éléphant » roulait encore
        quand David a demandé le tour ; l'ARRIVÉE de l'ancien aller_voir a été
-       prise pour la fin du tour -> « Ton geste « elephant » est terminé » ->
-       « j'ai fait le tour ») : un geste noté AVEC son dict n'est fini que par
-       l'issue de SON ordre — le `name` que le régisseur a rendu en l'acceptant
-       (« tour de elephant » ≠ « elephant »). Pas encore accepté, ou autre nom :
-       issue ignorée (journalisée). La réponse d'acceptation part AVANT
-       l'ordre (director_node._reply puis _accept_maneuver).
+       prise pour la fin du tour -> « j'ai fait le tour ») : un geste noté AVEC son
+       dict n'est fini que par la fin de CE geste — `corps/etat.geste.demande` égale
+       au geste émis (le sélecteur ne l'écrit que pour l'issue de SON ordre, appariée
+       au `name` rendu par la régie). Autre demande : ignorée.
 ÉCHEC (18/11 21:35, séance de la lettre sur le banc : « aller voir banc » refusé, la réplique
        qui le disait n'avait pas de geste et la tâche se fermait « fini ») : la continuation
        servie dit si le geste a ÉCHOUÉ (`pop_suite` -> Suite.echec) — et une réplique sans geste ferme la tâche
@@ -69,6 +74,7 @@ import threading
 from dataclasses import dataclass
 from typing import Optional
 
+from theatre_contrats import corps_etat
 from theatre_contrats.objets import ou
 
 logger = logging.getLogger(__name__)
@@ -78,10 +84,6 @@ logger = logging.getLogger(__name__)
 # qui ne dit jamais « c'est fini » ne fait pas tourner Didier indéfiniment.
 TASK_MAX_STEPS = 8
 TASK_MAX_S = 180.0
-
-# Raison du geste remplacé par un ordre plus récent (route_driver,
-# _abandon_goto) : la tâche attend l'issue du SIEN, rien à faire.
-SUPERSEDED_REASON = "goto_suivant"
 
 # Abandons par une borne de manœuvre (didier_rehearsal/goto.py) qui POURSUIVENT
 # la tâche : Didier dit où il en est et tente la suite — avec la raison en
@@ -232,16 +234,29 @@ def _format_travelled(raw) -> str:
     return f"{raw:g}"
 
 
-def continuation_text(name, result, reason, travelled, request: str) -> str:
+def continuation_text(gesture, arrived: bool, reason, travelled, request: str) -> str:
     """Direction de continuation (spec §9.1, texte EXACT gravé dans les tests).
-    `result` "arrived" -> « est terminé (N m parcourus) » ; sinon `reason`
-    doit être une clé de CONTINUE_REASONS (l'appelant l'a vérifié)."""
-    name = name.strip() if isinstance(name, str) and name.strip() else "?"
-    if result == "arrived":
-        head = f"Ton geste « {name} » est terminé ({_format_travelled(travelled)} m parcourus)."
+    `arrived` -> « est terminé (N m parcourus) » ; sinon `reason` doit être une
+    clé de CONTINUE_REASONS (l'appelant l'a vérifié)."""
+    if arrived:
+        head = f"Ton geste « {gesture_label(gesture)} » est terminé ({_format_travelled(travelled)} m parcourus)."
     else:
-        head = f"Ton geste « {name} » s'est interrompu ({CONTINUE_REASONS[reason]})."
+        head = f"Ton geste « {gesture_label(gesture)} » s'est interrompu ({CONTINUE_REASONS[reason]})."
     return head + " " + _TASK_TAIL.format(request=request)
+
+
+_ABANDON_TAIL = ("Ta tâche, demandée par David : « {request} », s'arrête là. Dis-le en personnage, en une "
+                 "phrase : ne prétends JAMAIS l'avoir fini ; réponds avec `dire` seul.")
+
+
+def abandoned_text(gesture, reason, travelled, request: str) -> str:
+    """Direction d'un geste ABANDONNÉ pour une raison qui ne poursuit pas la tâche (S4-b, texte
+    EXACT gravé dans les tests) ; raison en clair du contrat (corps_etat.RAISONS_GESTE)."""
+    clair = corps_etat.RAISONS_GESTE.get(reason, corps_etat.RAISON_INCONNUE) if isinstance(reason, str) \
+        else corps_etat.RAISON_INCONNUE
+    apres = "" if _format_travelled(travelled) == "?" else f" après {_format_travelled(travelled)} m"
+    return (f"Ton geste « {gesture_label(gesture)} » a été abandonné{apres} : {clair}. "
+            + _ABANDON_TAIL.format(request=request))
 
 
 class MoveTask:
@@ -260,13 +275,11 @@ class MoveTask:
         # Emplacement de continuation (spec §9.2) : UN seul, la plus récente
         # remplace ; vidé par close().
         self._continuation: Optional[str] = None
-        # Geste en vol (dict du contrat, apparié aux réponses), quand il est
-        # parti, et s'il a été ACCEPTÉ (alors seule route_goto_result le finit).
+        # Geste en vol (dict du contrat, apparié aux réponses et à sa fin), quand il
+        # est parti, et s'il a été ACCEPTÉ (alors seule sa fin le finit).
         self._gesture: Optional[dict] = None
         self._emitted_at = 0.0
         self._acked = False
-        # `name` de l'ordre accepté (route_goto_result de CE geste seulement).
-        self._expected_name: Optional[str] = None
         # Réponse arrivée avant la notation de son geste : (payload, instant).
         self._early: Optional[tuple] = None
         # La continuation rangée annonce-t-elle un ÉCHEC ? Et le DERNIER geste de la tâche a-t-il
@@ -312,7 +325,6 @@ class MoveTask:
             self._awaiting = True
             self._last_failed = False
             self._gesture, self._emitted_at, self._acked = gesture, now, False
-            self._expected_name = None
             early, self._early = self._early, None
             if (early is not None and gesture is not None and now - early[1] <= EARLY_REPLY_S
                     and early[0].get("demande") == gesture):
@@ -348,40 +360,32 @@ class MoveTask:
         self._gesture = None
         return had_task
 
-    def on_result(self, payload, now: float) -> Optional[str]:
-        """Issue d'un geste (route_goto_result {name, result, reason,
-        travelled}). -> texte de continuation (aussi RANGÉ dans
-        l'emplacement, sous le même verrou) ou None. Règles (spec §9.1) :
-        aucune tâche / pas de geste en vol / "goto_suivant" -> None sans rien
-        changer ; arrivée ou raison de CONTINUE_REASONS -> continuation si le
-        budget le permet, sinon close("budget") ; tout le reste -> close."""
+    def on_fin_geste(self, geste, now: float) -> Optional[str]:
+        """Fin d'un geste lue dans `corps/etat` (corps_etat.Geste, cf. docstring FIN DU GESTE ;
+        republié toutes les 2 s : seule la première lecture compte). -> texte rangé dans
+        l'emplacement, sous le même verrou, ou None. Règles (spec §9.1, S4-b) : aucune tâche, pas
+        de geste en vol, autre geste, geste en cours ou refusé (le refus vient par on_reply) ->
+        None sans rien changer ; arrivée ou abandon de CONTINUE_REASONS -> continuation si le
+        budget le permet, sinon close("budget") ; tout autre abandon -> dit une fois, tâche close."""
         with self._lock:
-            if self._request is None or not self._awaiting:
+            if self._request is None or not self._awaiting or geste is None:
                 return None
-            if not isinstance(payload, dict):
-                self._close_locked("résultat illisible")
+            if geste.etat not in (corps_etat.GESTE_ARRIVE, corps_etat.GESTE_ABANDONNE):
                 return None
-            if self._gesture is not None and (not self._acked
-                                              or payload.get("name") != self._expected_name):
-                # Issue d'un AUTRE ordre (antérieur, ou du sélecteur) : pas celle
-                # du geste de la tâche (cf. docstring CORRÉLATION).
-                logger.info("Tâche : issue de %r ignorée (attendu %r).",
-                            payload.get("name"), self._expected_name)
-                return None
-            reason = payload.get("reason")
-            if reason == SUPERSEDED_REASON:
-                return None
-            result = payload.get("result")
-            if result != "arrived" and reason not in CONTINUE_REASONS:
-                # Défaut SÛR : cancel, stop, route on/off, raison inconnue.
-                self._close_locked(f"geste {result} : {reason}")
-                return None
+            if self._gesture is not None and geste.demande != self._gesture:
+                return None   # la fin d'un AUTRE geste (antérieur, ou du sélecteur)
+            arrived = geste.etat == corps_etat.GESTE_ARRIVE
+            gesture = self._gesture if self._gesture is not None else geste.demande
+            if not arrived and geste.raison not in CONTINUE_REASONS:
+                text = abandoned_text(gesture, geste.raison, geste.parcouru_m, self._request)
+                self._close_locked(f"geste abandonné : {geste.raison}")
+                self._continuation, self._continuation_failed = text, True
+                return text
             if self._steps >= TASK_MAX_STEPS or now - self._opened_at >= TASK_MAX_S:
                 self._close_locked("budget")
                 return None
             self._awaiting = False
-            text = continuation_text(payload.get("name"), result, reason,
-                                     payload.get("travelled"), self._request)
+            text = continuation_text(gesture, arrived, geste.raison, geste.parcouru_m, self._request)
             self._continuation, self._continuation_failed = text, False
             return text
 
@@ -422,8 +426,6 @@ class MoveTask:
     def _apply_reply_locked(self, payload: dict, now: float) -> Optional[str]:
         if payload.get("effect") == ACCEPTED:
             self._acked = True
-            name = payload.get("name")
-            self._expected_name = name if isinstance(name, str) else None
             return None
         dit, self._dit = self._dit, None
         if dit is not None and now - dit[1] <= EARLY_REPLY_S and dit[0] == payload.get("demande"):

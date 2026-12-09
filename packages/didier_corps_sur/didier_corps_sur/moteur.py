@@ -92,7 +92,7 @@ class CorpsSur:
         self.vue = vue_de(self.couverture)
         self.garde = Garde(r.garde)
         self.zones = Zones(r.zones)
-        self.cercle = CerclePivot(rayon_cercle_pivot(r.caisse), r.zones.balayages_de_sortie)
+        self.cercle = CerclePivot(rayon_cercle_pivot(r.caisse), r.zones.balayages_de_sortie, r.zones.hysteresis_m)
         self._stamp_precedent: float | None = None
         self._lecture: Lecture | None = None
         self._balayage_recu_t: float | None = None

@@ -29,6 +29,7 @@ from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai import outils
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text
 from didier_vision.ai.move_task import MoveTask
+from theatre_contrats.corps_etat import Geste
 from theatre_contrats.objets import Objet, Tableau
 from didier_vision.ai.performance import RosMessage
 from didier_vision.ai.stage import StageState
@@ -41,8 +42,9 @@ BEEPS_RATE = 22050
 # mot d'arrêt et continuation = « david », « marche »: « stop » d'un tour humain = « didier ».
 STOP_DAVID = {"cmd": "stop", "origine": "david"}
 STOP_DIDIER = {"cmd": "stop", "origine": "didier"}
-GO_DAVID = {"cmd": "go", "origine": "david"}
-PAUSE_DAVID = {"cmd": "pause", "origine": "david"}
+# Une demande publiée par la bouche porte son numéro (T105, S4-b) : la première d'un moteur neuf a 1.
+GO_DAVID = {"cmd": "go", "origine": "david", "n": 1}
+PAUSE_DAVID = {"cmd": "pause", "origine": "david", "n": 1}
 # Résultats de l'outil d'un geste (ce que la bouche lit avant de parler), GRAVÉS ici : l'attendu ne
 # se recalcule jamais avec le code testé (theatre_contrats.reponse_corps).
 RESULTAT_SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
@@ -301,8 +303,7 @@ class FakeGate:
 def _make_engine(timeline, *, frames, vad_events, stt_text, brain_deltas,
                   brain_raises=False, beeps=True, on_state=None,
                   initial_state=None, gate=None, show_audio_active=None,
-                  on_meter=None, on_timing=None, on_move=None, on_reflect=None,
-                  on_look=None):
+                  on_meter=None, on_timing=None, on_move=None, on_reflect=None):
     """Assemble un ConversationEngine avec des fakes câblés sur la même
     timeline — factorise le câblage répété par les tests ci-dessous.
     L'appelant est responsable de _cleanup_beeps(engine) en fin de test.
@@ -331,7 +332,6 @@ def _make_engine(timeline, *, frames, vad_events, stt_text, brain_deltas,
         on_timing=on_timing,
         on_move=on_move,
         on_reflect=on_reflect,
-        on_look=on_look,
     )
 
 
@@ -1657,10 +1657,10 @@ def test_erreur_stt_abandonne_le_tour_sans_tuer_le_moteur(timeline):
 # --------------------------------------------------------------------------
 
 # Les demandes telles que on_move les reçoit : GRAVÉES (la chaîne que le régisseur décode).
-ANNEAUX = {"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}
-TOURNE_DROITE = {"cmd": "tourner", "angle_deg": -90, "origine": "david"}
-AVANCE_UN = {"cmd": "avancer", "metres": 1, "origine": "david"}
-TOUR_GAUCHE = {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david"}
+ANNEAUX = {"cmd": "aller_voir", "objet": "anneaux", "origine": "david", "n": 1}
+TOURNE_DROITE = {"cmd": "tourner", "angle_deg": -90, "origine": "david", "n": 1}
+AVANCE_UN = {"cmd": "avancer", "metres": 1, "origine": "david", "n": 1}
+TOUR_GAUCHE = {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david", "n": 1}
 REGARDE_DROITE = {"angle_deg": -60, "hold_ms": 4000}
 # Les gestes de MISE EN MOUVEMENT (soumis à la barrière des stops tardifs et au verrou de la garde)
 # avec la demande publiée.
@@ -1677,7 +1677,7 @@ def _geste_puis_dire(nom, dire='Voilà. {"emotion": "happy"}', **entree):
     return Reponses([outils.Geste(nom, entree), [dire]])
 
 
-def _tour_geste(timeline, reponses, *, on_move=None, on_look=None, reponse_du_corps=None,
+def _tour_geste(timeline, reponses, *, on_move=None, reponse_du_corps=None,
                 stt_text="avance"):
     """Un tour humain complet joué sur `reponses` -> (résultat de run_once, moteur).
     `reponse_du_corps` : payload que le « corps » renvoie dès que la demande est publiée."""
@@ -1690,7 +1690,7 @@ def _tour_geste(timeline, reponses, *, on_move=None, on_look=None, reponse_du_co
             # Appariée à la demande publiée (C3) : le corps répond à CE geste.
             engine.note_reponse_corps(dict(reponse_du_corps, demande=cmd))
     engine = _make_engine(timeline, frames=frames, vad_events=events, stt_text=stt_text,
-                          brain_deltas=reponses, on_move=publie, on_look=on_look)
+                          brain_deltas=reponses, on_move=publie)
     try:
         return engine.run_once(), engine
     finally:
@@ -1816,46 +1816,46 @@ def test_aller_voir_emis_au_format_du_contrat(timeline):
     assert ordres == [ANNEAUX]
     # Payload publié par chat_node (json.dumps de l'intention) : GRAVÉ, c'est la chaîne que le
     # régisseur décode.
-    assert json.dumps(ordres[0]) == '{"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "aller_voir", "objet": "anneaux", "origine": "david", "n": 1}'
 
 
 def test_aller_voir_garde_la_casse(timeline):
     # La résolution (minuscules, accents, articles) est l'affaire du régisseur.
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("aller_voir", objet="La Grue"), on_move=ordres.append)
-    assert ordres == [{"cmd": "aller_voir", "objet": "La Grue", "origine": "david"}]
+    assert ordres == [{"cmd": "aller_voir", "objet": "La Grue", "origine": "david", "n": 1}]
 
 
 def test_tourner_vers_emis_au_format_du_contrat(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner_vers", objet="anneaux"), on_move=ordres.append)
-    assert ordres == [{"cmd": "tourner_vers", "objet": "anneaux", "origine": "david"}]
+    assert ordres == [{"cmd": "tourner_vers", "objet": "anneaux", "origine": "david", "n": 1}]
 
 
 @pytest.mark.parametrize("cote, angle", [("gauche", 90), ("droite", -90), ("demi_tour", 180)])
 def test_tourner_emis_au_format_du_contrat(timeline, cote, angle):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner", cote=cote), on_move=ordres.append)
-    assert ordres == [{"cmd": "tourner", "angle_deg": angle, "origine": "david"}]
+    assert ordres == [{"cmd": "tourner", "angle_deg": angle, "origine": "david", "n": 1}]
 
 
 def test_tourner_payload_publie_grave(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner", cote="droite"), on_move=ordres.append)
-    assert json.dumps(ordres[0]) == '{"cmd": "tourner", "angle_deg": -90, "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "tourner", "angle_deg": -90, "origine": "david", "n": 1}'
 
 
 @pytest.mark.parametrize("metres", [1, 0.5, 5, 2.25])
 def test_avancer_emis_au_format_du_contrat(timeline, metres):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("avancer", metres=metres), on_move=ordres.append)
-    assert ordres == [{"cmd": "avancer", "metres": metres, "origine": "david"}]
+    assert ordres == [{"cmd": "avancer", "metres": metres, "origine": "david", "n": 1}]
 
 
 def test_avancer_payload_publie_grave(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("avancer", metres=1.5), on_move=ordres.append)
-    assert json.dumps(ordres[0]) == '{"cmd": "avancer", "metres": 1.5, "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "avancer", "metres": 1.5, "origine": "david", "n": 1}'
 
 
 @pytest.mark.parametrize("sens", ["gauche", "droite"])
@@ -1863,7 +1863,7 @@ def test_faire_le_tour_emis_au_format_du_contrat(timeline, sens):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("faire_le_tour", objet="poubelle_tri", sens=sens),
                 on_move=ordres.append)
-    assert ordres == [{"cmd": "tour_de", "objet": "poubelle_tri", "sens": sens, "origine": "david"}]
+    assert ordres == [{"cmd": "tour_de", "objet": "poubelle_tri", "sens": sens, "origine": "david", "n": 1}]
 
 
 def test_faire_le_tour_payload_publie_grave(timeline):
@@ -1872,44 +1872,81 @@ def test_faire_le_tour_payload_publie_grave(timeline):
                 on_move=ordres.append)
     assert ordres == [TOUR_GAUCHE]
     assert json.dumps(ordres[0]) == (
-        '{"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david"}')
+        '{"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david", "n": 1}')
 
 
-# --- « Regarder » : la pause du sélecteur, et la tête de la bouche pour un côté ----------------
+# --- « Regarder » : une pause au sélecteur, seul auteur du regard demandé (S4-b, T100) ---------
 
-@pytest.mark.parametrize("cible, angle", [("gauche", 60), ("droite", -60), ("devant", 0)])
-def test_regarder_un_cote_pause_et_tourne_la_tete(timeline, cible, angle):
-    ordres, regards = [], []
-    result, _engine = _tour_geste(timeline, _geste_puis_dire("regarder", cible=cible),
-                                  on_move=ordres.append, on_look=regards.append)
+@pytest.mark.parametrize("cible, cote", [("gauche", "gauche"), ("droite", "droite"), ("devant", "devant"),
+                                         ("moi", "personne")])
+def test_regarder_un_cote_est_une_pause_avec_son_cote(timeline, cible, cote):
+    ordres = []
+    result, _engine = _tour_geste(timeline, _geste_puis_dire("regarder", cible=cible), on_move=ordres.append)
     assert result is True
-    assert ordres == [PAUSE_DAVID]               # l'angle ne passe jamais par on_move
-    assert regards == [{"angle_deg": angle, "hold_ms": 4000}]
+    assert ordres == [dict(PAUSE_DAVID, cote=cote)]      # la tête, c'est le sélecteur qui la tourne
     assert [e[1] for e in timeline if e[0] == "publish"][-1] == JOIE
 
 
-def test_regarder_payload_publie_grave(timeline):
-    regards = []
-    _tour_geste(timeline, _geste_puis_dire("regarder", cible="droite"),
-                on_move=lambda _c: None, on_look=regards.append)
-    # Chaîne que gaze_follower_node décode (json.dumps de chat_node._publish_look).
-    assert json.dumps(regards[0]) == '{"angle_deg": -60, "hold_ms": 4000}'
-
-
-def test_regarder_un_objet_nomme_laisse_la_tete_au_selecteur(timeline):
-    ordres, regards = [], []
-    _tour_geste(timeline, _geste_puis_dire("regarder", cible="anneaux"),
-                on_move=ordres.append, on_look=regards.append)
-    assert ordres == [{"cmd": "pause", "origine": "david", "objet": "anneaux"}]
-    assert regards == []
-
-
-def test_regarder_sans_on_look_la_pause_part_quand_meme(timeline):
+def test_regarder_un_objet_nomme_est_une_pause_avec_son_objet(timeline):
     ordres = []
-    result, _engine = _tour_geste(timeline, _geste_puis_dire("regarder", cible="droite"),
-                                  on_move=ordres.append, on_look=None)
+    _tour_geste(timeline, _geste_puis_dire("regarder", cible="anneaux"), on_move=ordres.append)
+    assert ordres == [{"cmd": "pause", "origine": "david", "objet": "anneaux", "n": 1}]
+
+
+PIVOT_GRUE = {"cmd": "tourner_vers", "objet": "grue", "id": "carte/grue", "origine": "david"}
+
+
+def test_regarder_derriere_lui_le_pivot_est_suivi_comme_un_geste(timeline):
+    # T95 : le sélecteur répond à la pause par un pivot (réponse « accepted » + geste) ; la bouche
+    # le dit parti, pas fini (MoveTask le suit jusqu'à sa fin : test suivant).
+    result, engine = _tour_geste(timeline, _geste_puis_dire("regarder", cible="grue"), on_move=lambda _c: None,
+                                 reponse_du_corps={"effect": "accepted", "geste": PIVOT_GRUE})
     assert result is True
-    assert ordres == [PAUSE_DAVID]
+    assert engine._brain.resultats == [
+        "Parti : ton corps pivote pour lui faire face ; ta caméra, sur ton buste, le verra à la fin. Ce n'est pas fait : tu sauras la suite."]
+
+
+def test_regarder_derriere_lui_ouvre_la_tache_du_pivot(timeline):
+    task = MoveTask()
+    frames, events = _speech_frames_and_events()
+    engine = _make_engine(timeline, frames=frames, vad_events=events, stt_text="regarde la grue",
+                          brain_deltas=_geste_puis_dire("regarder", cible="grue"),
+                          on_move=lambda cmd: engine.note_reponse_corps(
+                              {"demande": cmd, "effect": "accepted", "geste": PIVOT_GRUE, "source": "jeu"}))
+    engine._move_task = task
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert task.is_open() and task._gesture == PIVOT_GRUE
+
+
+def test_c2_pivot_accepte_pendant_un_autre_geste_n_est_pas_perdu(timeline):
+    """Relecture Fable de S4-b (C2) : un geste est en vol quand « regarde la grue » donne un pivot.
+    Comme chat_node, la réponse du jeu passe par note_reponse_corps PUIS MoveTask.on_reply, et le
+    régisseur accepte le pivot aussitôt (avant le réveil du tour). Avant : le pivot n'était noté
+    qu'au réveil, l'« accepted » du régisseur était jeté (autre geste en vol) et 8 s plus tard
+    « ton geste n'a PAS eu lieu ». Mutation : noter le pivot dans _faire_geste -> rouge."""
+    task = MoveTask()
+    avant = {"cmd": "avancer", "metres": 1.0, "origine": "david", "n": 7}
+    task.gesture_emitted("avance", False, 0.0, gesture=avant)
+
+    def corps(cmd):
+        jeu = {"demande": cmd, "effect": "accepted", "geste": PIVOT_GRUE, "source": "jeu"}
+        engine.note_reponse_corps(jeu)
+        task.on_reply(jeu, 0.1)
+        task.on_reply({"demande": PIVOT_GRUE, "effect": "accepted", "reason": None, "source": "director"}, 0.2)
+
+    frames, events = _speech_frames_and_events()
+    engine = _make_engine(timeline, frames=frames, vad_events=events, stt_text="regarde la grue",
+                          brain_deltas=_geste_puis_dire("regarder", cible="grue"), on_move=corps)
+    engine._move_task = task
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert (task._gesture, task._acked) == (PIVOT_GRUE, True)
+    assert task.check_ack(1e9) is None                  # pas de « n'a PAS eu lieu »
 
 
 def test_regarder_la_pause_obtient_la_phrase_du_corps(timeline):
@@ -1918,18 +1955,7 @@ def test_regarder_la_pause_obtient_la_phrase_du_corps(timeline):
         reponse_du_corps={"effect": "accepted"})
     assert result is True
     assert engine._brain.resultats == [
-        "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
-
-
-def test_on_look_qui_leve_ne_casse_pas_le_tour(timeline, caplog):
-    def explose(_payload):
-        raise RuntimeError("publish KO")
-    with caplog.at_level("ERROR", logger="didier_vision.ai.conversation"):
-        result, _engine = _tour_geste(timeline, _geste_puis_dire("regarder", cible="droite"),
-                                      on_move=lambda _c: None, on_look=explose)
-    assert result is True
-    assert [e[1] for e in timeline if e[0] == "publish"][-1] == JOIE
-    assert any("on_look" in r.message for r in caplog.records)
+        "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."]
 
 
 # --------------------------------------------------------------------------
@@ -2390,23 +2416,22 @@ def test_tour_spontane_jamais_pendant_un_son_de_spectacle(timeline, clock):
 def test_tour_spontane_n_ouvre_qu_un_tour_spontane_et_aucun_mouvement(timeline, clock, caplog):
     # B1 (bloquant, revue du 23/10) + lot S1 : un tour spontané ne met jamais Didier en mouvement ni
     # ne tourne sa tête. Depuis S4-a la garantie est de construction : le moteur ouvre un tour de
-    # mode « spontane », qui n'offre que `dire` (llm_stream.Tour) ; rien ne passe par on_move ni
-    # on_look, et le tour va au bout.
+    # mode « spontane », qui n'offre que `dire` (llm_stream.Tour) ; rien ne passe par on_move (le
+    # regard aussi, depuis S4-b), et le tour va au bout.
     stage = StageState()
     stage.push_prompt("Reprends la route.", clock.t)
-    ordres, regards = [], []
+    ordres = []
     engine, brain = _spontane_engine(
         timeline, stage, clock, frames=[b"f0", b"f1", b"f2"],
         brain_deltas=['On repart ! {"emotion": "happy"}'])
     engine._on_move = ordres.append
-    engine._on_look = regards.append
     try:
         with caplog.at_level("WARNING", logger="didier_vision.ai.conversation"):
             assert engine.run_once() is True
     finally:
         _cleanup_beeps(engine)
     assert brain.modes == ["spontane"]
-    assert ordres == [] and regards == []
+    assert ordres == []
     assert brain.resultats == []
     assert caplog.records == []
     # Le reste du tour est intact (la réplique est dite, l'émotion jouée).
@@ -2837,7 +2862,8 @@ def test_garde_stop_tardif_part_avant_le_geste_du_tour_suivant(timeline, geste, 
     finally:
         timer.cancel()
         hold.set()
-    assert ordres == [ordre, STOP_DAVID, ordre]  # la nouvelle intention de David gagne
+    # La nouvelle intention de David gagne ; c'est une NOUVELLE demande, numérotée 2 (T105).
+    assert ordres == [ordre, STOP_DAVID, dict(ordre, n=2)]
 
 
 # --- I2 : file STT bornée, les tranches récentes d'abord --------------------
@@ -2924,7 +2950,8 @@ def test_geste_jamais_emis_apres_une_interruption_de_la_meme_replique(timeline, 
     interrupted = threading.Event()
     interrupted.set()
     engine._guard = types.SimpleNamespace(lock=threading.Lock(), interrupted=interrupted)
-    assert engine._faire_geste(geste) is None         # jeté : rien ne sera dit
+    # Jeté : rien ne sera dit, et l'historique dira que rien n'est parti (T106).
+    assert engine._faire_geste(geste) == "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
     # Un arrêt, lui, n'est jamais avalé, même après l'interruption.
     assert engine._faire_geste(outils.Geste("s_arreter", {})) == RESULTAT_ARRETE
     assert ordres == [STOP_DIDIER]
@@ -2948,7 +2975,7 @@ def test_geste_pris_sous_le_verrou_de_la_garde(timeline, geste, _ordre):
         guard.interrupted.set()                  # l'urgence tombe entre-temps
     worker.join(WAIT_S)
     assert ordres == []
-    assert resultat == [None]
+    assert resultat == ["Rien n'est parti : ce geste n'a pas été envoyé à ton corps."]   # T106
 
 
 def test_arret_vocal_avant_le_geste_le_geste_est_jete_et_rien_n_est_dit(timeline):
@@ -3148,17 +3175,16 @@ def test_source_stt_du_tour_dans_le_dict_de_timing(timeline):
     assert timings[0]["stt_source"] == "distant"
 
 
-def test_regarder_jete_apres_une_interruption_ne_tourne_pas_la_tete(timeline):
-    # Le regard d'un côté est publié AVEC la pause (_emit_start : barrière et verrou de la garde) :
-    # une pause jetée par l'arrêt vocal ne laisse pas la tête partir seule.
-    regards = []
-    engine, *_ = _guard_engine(timeline, stt=GuardStt(), on_move=lambda cmd: None)
-    engine._on_look = regards.append
+def test_regarder_jete_apres_une_interruption_ne_part_pas(timeline):
+    # La pause passe par _emit_start (barrière et verrou de la garde) : jetée par l'arrêt vocal,
+    # elle ne part pas, et rien ne tourne la tête (le sélecteur ne l'a jamais reçue).
+    ordres = []
+    engine, *_ = _guard_engine(timeline, stt=GuardStt(), on_move=ordres.append)
     interrupted = threading.Event()
     interrupted.set()
     engine._guard = types.SimpleNamespace(lock=threading.Lock(), interrupted=interrupted)
-    assert engine._faire_geste(outils.Geste("regarder", {"cible": "devant"})) is None
-    assert regards == []
+    assert engine._faire_geste(outils.Geste("regarder", {"cible": "devant"})) == "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
+    assert ordres == []
 
 
 # --------------------------------------------------------------------------
@@ -3170,11 +3196,11 @@ def test_regarder_jete_apres_une_interruption_ne_tourne_pas_la_tete(timeline):
 # --------------------------------------------------------------------------
 
 TACHE = "fais le tour de la place"
-FIN_DU_TOUR = {"name": "tour de poubelle_tri", "result": "arrived", "reason": "arrived",
-               "travelled": 12.57}
+# La fin du geste lue dans corps/etat depuis S4-b (T91).
+FIN_DU_TOUR = Geste(TOUR_GAUCHE, "arrive", None, 12.6)
 # Direction rendue par MoveTask pour FIN_DU_TOUR (texte GRAVÉ, spec §9.1).
 CONTINUATION = (
-    "Ton geste « tour de poubelle_tri » est terminé (12.57 m parcourus). "
+    "Ton geste « faire le tour de poubelle_tri » est terminé (12.6 m parcourus). "
     "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
     "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
     "finie, dis-le en une phrase, avec `dire` seul.")
@@ -3190,7 +3216,7 @@ def _tache_en_attente(now):
     """Tâche ouverte par David, premier geste fini : continuation rangée."""
     task = MoveTask()
     task.gesture_emitted(TACHE, False, now)
-    assert task.on_result(FIN_DU_TOUR, now) == CONTINUATION
+    assert task.on_fin_geste(FIN_DU_TOUR, now) == CONTINUATION
     return task
 
 
@@ -3222,7 +3248,7 @@ def test_tour_humain_avec_geste_ouvre_la_tache(timeline):
     # 15/11 21:21 : seule l'issue de l'ordre ACCEPTÉ (nommé) finit le geste.
     task.on_reply({"demande": TOUR_GAUCHE, "effect": "accepted", "reason": None,
                    "name": "tour de poubelle_tri", "source": "director"}, time.monotonic())
-    assert task.on_result(FIN_DU_TOUR, time.monotonic()) == CONTINUATION
+    assert task.on_fin_geste(FIN_DU_TOUR, time.monotonic()) == CONTINUATION
 
 
 def test_tour_humain_avec_go_seul_n_ouvre_pas_de_tache(timeline):
@@ -3417,7 +3443,7 @@ def test_continuation_garde_armee_stop_crie_arrete_et_ferme(timeline):
     holder["player"] = player
     task = MoveTask()
     task.gesture_emitted(TACHE, False, time.monotonic())
-    task.on_result(FIN_DU_TOUR, time.monotonic())
+    task.on_fin_geste(FIN_DU_TOUR, time.monotonic())
     engine._move_task = task
     assert engine._serve_continuation(task.pop_continuation()) is False
     assert ordres == [STOP_DAVID]
@@ -3432,7 +3458,7 @@ def test_continuation_garde_armee_stop_crie_arrete_et_ferme(timeline):
 # régisseur) ; une continuation dont la tâche est déjà close ne bouge pas.
 # --------------------------------------------------------------------------
 
-TOUR_ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}
+TOUR_ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david", "n": 1}
 
 
 def test_geste_emis_apparie_au_refus_du_regisseur(timeline):
@@ -3462,7 +3488,7 @@ def test_continuation_d_une_tache_close_ne_bouge_pas(timeline, clock):
                 "name": "tour de poubelle_tri", "source": "director"}
     for k in range(2, 9):
         task.on_reply(acceptee, clock.t)
-        assert task.on_result(FIN_DU_TOUR, clock.t) is not None
+        assert task.on_fin_geste(Geste(TOUR_ELEPHANT, "arrive", None, 9.4), clock.t) is not None
         task.pop_continuation()
         task.gesture_emitted(TACHE, True, clock.t, gesture=dict(TOUR_ELEPHANT))
     refus = {"demande": TOUR_ELEPHANT, "effect": "no_tour", "reason": None, "source": "director"}
@@ -3487,7 +3513,7 @@ def test_continuation_d_une_tache_close_ne_bouge_pas(timeline, clock):
 # le TABLEAU DES OBJETS et joint l'id de l'objet résolu au geste publié.
 # --------------------------------------------------------------------------
 
-AV_ELEPHANT = {"cmd": "aller_voir", "objet": "elephant", "origine": "david"}
+AV_ELEPHANT = {"cmd": "aller_voir", "objet": "elephant", "origine": "david", "n": 1}
 
 
 # Tableau de la séance du 15/11 vu de x = 14 (valeurs gravées dans didier_perception).
@@ -3542,8 +3568,8 @@ def test_seance_2121_tour_hors_liste_jamais_publie_et_jamais_termine(timeline, c
     assert task.last_close == "échec : refus déjà dit"
     assert not task.is_open() and task.pop_continuation() is None
     # 21:21:19 : l'ancien aller_voir arrive — ce n'est pas la fin du tour, et rien ne se redit.
-    assert task.on_result({"name": "elephant", "result": "arrived", "reason": "arrived", "travelled": 3.17},
-                          time.monotonic()) is None
+    assert task.on_fin_geste(Geste({"cmd": "aller_voir", "objet": "elephant"}, "arrive", None, 3.2),
+                             time.monotonic()) is None
 
 
 def test_aller_voir_hors_des_objets_jamais_publie(timeline):
@@ -3583,7 +3609,7 @@ def test_tour_possible_publie_avec_l_id_du_tableau(timeline):
         timeline, "fais le tour des poubelles",
         _geste_puis_dire("faire_le_tour", "Allons-y.", objet="les poubelles", sens="gauche"), task)
     assert ordres == [{"cmd": "tour_de", "objet": "les poubelles", "sens": "gauche",
-                       "id": "carte/poubelle_tri", "origine": "david"}]
+                       "id": "carte/poubelle_tri", "origine": "david", "n": 1}]
     assert task.pop_continuation() is None
 
 
@@ -3615,7 +3641,7 @@ def test_garde_non_branchee_le_geste_part_sans_id(timeline):
     ordres, _engine = _tour_humain(
         timeline, "fais le tour de l'éléphant",
         _geste_puis_dire("faire_le_tour", "Hop.", objet="elephant", sens="gauche"), task, vocab=None)
-    assert ordres == [{"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}]
+    assert ordres == [{"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david", "n": 1}]
 
 
 def test_garde_locale_est_celle_du_contrat():

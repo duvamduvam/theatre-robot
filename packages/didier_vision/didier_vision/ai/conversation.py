@@ -97,7 +97,7 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
        compris ("david", après garble) et chaque phrase qu'il dit ("didier")
        -- jamais les consignes ni les pannes (David ignore le tirage).
 
-       MOUVEMENT (lot I1, 22/10 ; gestes M1-M4, S2c) : kwargs OPTIONNELS `on_move`, `on_look`
+       MOUVEMENT (lot I1, 22/10 ; gestes M1-M4, S2c) : kwargs OPTIONNELS `on_move`
        et `move_task` (défaut None = rien ne bouge, comportement historique). Cette brique ne
        sait RIEN du mouvement : chat_node publie, le sélecteur de jeu et le régisseur décident.
        OUTILS (lot S4-a, 08/12, étude etude-s4-regisseur-bouche.md §3-§4) : la bouche demande un
@@ -297,9 +297,6 @@ GUARD_POLL_S = 0.05
 # Didier s'arrête — sens sûr.
 GUARD_LATE_GO_WAIT_S = 5.0
 
-# Durée de tenue du regard (ms) envoyée sur `look` (spec-aller-voir §7.1 ; le consommateur la
-# borne lui-même à 1000-8000 ms). Angles des côtés : outils.REGARD_DEG (+ = gauche).
-LOOK_HOLD_MS = 4000
 # ORIGINE d'une demande de mouvement (lot S1, 25/11) : contrat theatre_contrats.chat_move
 # CHAT_MOVE_ORIGINE_DAVID / CHAT_MOVE_ORIGINE_DIDIER, gravé des deux côtés (test de contrat).
 # « david » = un ordre (mot d'arrêt, demande d'un tour humain), « didier » = une proposition.
@@ -621,7 +618,6 @@ class ConversationEngine:
                  on_move: Optional[Callable[[Union[str, dict]], None]] = None,
                  on_reflect: Optional[Callable[[str], None]] = None,
                  guard_vad=None,
-                 on_look: Optional[Callable[[dict], None]] = None,
                  move_task: Optional[MoveTask] = None):
         self._mic = mic
         self._vad = vad
@@ -677,8 +673,6 @@ class ConversationEngine:
         # Mouvement à la voix (lot I1, cf. docstring de module MOUVEMENT) :
         # None = aucun geste ne part (outils de geste non offerts par chat_node).
         self._on_move = on_move
-        # Regard d'un côté (outil `regarder`, cf. _regarder) : None = non publié.
-        self._on_look = on_look
         # Tâche en cours (lot M4, cf. didier_vision.ai.move_task) : None = aucune
         # continuation, comportement M3 inchangé. Partagée avec chat_node, qui
         # y range les issues de geste depuis le thread rclpy.spin (verrou
@@ -700,6 +694,8 @@ class ConversationEngine:
         # La demande attendue : seule SA réponse est retenue (appariée par égalité de `demande`,
         # comme MoveTask ; relecture Fable de S4-a, C3).
         self._corps_demande: Optional[dict] = None
+        # Numéro de la dernière demande publiée (T105, outils.NUMERO) ; 0 = aucune.
+        self._numero = 0
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_spontane = False
@@ -834,8 +830,10 @@ class ConversationEngine:
 
     def _faire_geste(self, geste: "outils.Geste") -> Optional[str]:
         """Un appel de geste de la bouche -> la demande au corps, puis le RÉSULTAT de l'outil
-        (phrase de theatre_contrats.reponse_corps) que la réponse suivante lira. None si un arrêt
-        vocal a interrompu la demande (rien ne sera dit).
+        (phrase de theatre_contrats.reponse_corps) que la réponse suivante lira.
+        reponse_corps.NON_ENVOYE si rien n'est parti (arrêt vocal avant la publication, ceinture du
+        tour spontané) : rangé dans l'historique, rien n'est dit (T106). None si l'arrêt vocal est
+        tombé APRÈS la publication (rien ne sera dit ; l'historique dira le corps muet).
 
         Règles (S1, M4, S2b, inchangées ; seul le chemin change : un outil au lieu d'une clé) :
         - `s_arreter` : un stop d'ORIGINE_DIDIER (proposition, sans verrou), émis tout de suite et
@@ -851,7 +849,7 @@ class ConversationEngine:
         logger.info("Outil %s %s", geste.nom, json.dumps(geste.entree, ensure_ascii=False))
         if self._turn_spontane:      # lot S1 : un tour spontané ne bouge jamais (ceinture, Fable C5)
             logger.warning("Tour spontané : geste %s ignoré, rien n'est publié.", geste.nom)
-            return None
+            return reponse_corps.NON_ENVOYE
         d = outils.demande(geste.nom, geste.entree, ORIGINE_DAVID)
         if d.refus is not None:
             return reponse_corps.resultat(None, d.refus)
@@ -859,6 +857,10 @@ class ConversationEngine:
         if cmd == "stop":
             self._emit_move("stop", ORIGINE_DIDIER)
             return reponse_corps.ARRETE
+        # T105 (S4-b) : chaque demande porte son numéro ; réponses et fin du geste la répètent telle
+        # quelle — deux demandes identiques successives ne se confondent plus à l'appariement.
+        self._numero += 1
+        intent[outils.NUMERO] = self._numero
         if self._turn_continuation and cmd == "go":
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "reprise_du_corps"})
         if (self._turn_continuation and self._move_task is not None
@@ -880,15 +882,14 @@ class ConversationEngine:
         attente = self._armer_attente_corps(intent)
         if not self._emit_start(intent, f"Outil {geste.nom}"):
             self._desarmer_attente_corps()
-            return None
+            return reponse_corps.NON_ENVOYE
         if de_corps:
             self._note_gesture(intent)
-        if d.regard_deg is not None:
-            self._regarder(d.regard_deg)
         if self._reply_interrupted():
             self._desarmer_attente_corps()
             return None
-        return reponse_corps.resultat(cmd, self._attendre_corps(attente))
+        reponse = self._attendre_corps(attente)
+        return reponse_corps.resultat(cmd, reponse)
 
     # ---------------------------------------------------------------------------------
     # Lot S2b (§3), S4-a : la réponse du corps, avant que la bouche parle
@@ -915,7 +916,16 @@ class ConversationEngine:
                     or payload.get("demande") != self._corps_demande):
                 return False
             self._corps_reponse = payload
-            attente.set()
+        pivot = payload.get(outils.REPONSE_GESTE)
+        if (payload.get("effect") == "accepted" and isinstance(pivot, dict)
+                and payload["demande"].get("cmd") == "pause"):
+            # T95 (S4-b) : l'objet était derrière lui, le sélecteur fait pivoter le corps à la place
+            # du regard ; MoveTask suit ce geste comme tout geste. Noté ICI, dans le thread rclpy,
+            # AVANT que la réponse du régisseur au pivot arrive (relecture Fable de S4-b, C2) :
+            # noté au réveil du tour, un « accepted » arrivé pendant qu'un autre geste était en
+            # vol était jeté, et 8 s plus tard « ton geste n'a PAS eu lieu », vraie fin ignorée.
+            self._note_gesture(pivot)
+        attente.set()
         if self._move_task is not None and payload.get("effect") != "accepted":
             self._move_task.refus_deja_dit(payload, time.monotonic())
         return True
@@ -1049,20 +1059,6 @@ class ConversationEngine:
             self._on_move(payload)
         except Exception:
             logger.exception("Callback on_move en échec (ordre %r perdu).", payload)
-
-    def _regarder(self, angle) -> None:
-        """Regard vers un côté (outil `regarder`, cible gauche/droite/devant) -> `on_look({
-        "angle_deg", "hold_ms": LOOK_HOLD_MS})`, publié avec la pause. Un regard vers un objet
-        nommé est celui du sélecteur (il résout l'objet) : la bouche n'en publie pas, un « devant »
-        publié après l'écraserait. Second auteur du regard jusqu'au lot S4-b (étude §6). Callback
-        qui lève = regard perdu, jamais le tour."""
-        if self._on_look is None:
-            return
-        payload = {"angle_deg": angle, "hold_ms": LOOK_HOLD_MS}
-        try:
-            self._on_look(payload)
-        except Exception:
-            logger.exception("Callback on_look en échec (regard %r perdu).", payload)
 
     def _notify_reflect(self, demande) -> None:
         """Champ `demande_au_regisseur` de `dire` -> `on_reflect(demande)` (cf.
@@ -1622,6 +1618,9 @@ class ConversationEngine:
         if geste is None or self._reply_interrupted():
             return dire
         phrase = self._faire_geste(geste)
+        if phrase == reponse_corps.NON_ENVOYE:
+            tour.resultat(phrase)        # l'historique dit vrai : rien n'est parti (T106)
+            return None
         if phrase is None or self._reply_interrupted():
             return None
         logger.info("Réponse du corps : %s", phrase)

@@ -9,7 +9,7 @@ from didier_core.robot_static import STOP_ANIMATION_KEYS, TYPES, RANDOM_ANIMATIO
 from theatre_contrats.organs import AUDIO, NECK, FACE, WHEELS, LEFT_ARM, RIGHT_ARM, LEFT_EYE, RIGHT_EYE, \
     ROBOT_LIGHTS
 from theatre_contrats.topics import ANIMATION, LIGHTS
-from theatre_contrats.keys import AUDIOS, KEY, KEYS, FACES, NAME, DURATION, RANDOM, TYPE
+from theatre_contrats.keys import AUDIOS, KEY, KEYS, FACES, NAME, DURATION, RANDOM, STOP, TYPE
 from dadou_utils_ros.constantes import JSON_DIRECTORY
 from didier_core.robot_static import SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
@@ -17,6 +17,15 @@ from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart
 from theatre_contrats import donnees
 from theatre_contrats.domaine import est_sim
+
+# Lot S4-b (T94, décision du 08/12 : le dodelinement de « parle » est GARDÉ, un regard demandé passe
+# au-dessus) : un `look` reçu pendant la séquence de parole fait taire ses pistes cou et yeux
+# (donnees.PISTES_DU_REGARD) le temps de la tenue, plus l'aller ET le retour du cou (gaze_follower,
+# réglages validés : course 50 ± 20 au gain 20 ; aller à 1,5 consigne par tick à 10 Hz ≈ 1,4 s, la
+# tenue comptée dès l'arrivée ; retour à 1,0 par tick ≈ 2,0 s). Ensuite la piste est rejouée depuis
+# son début : le dodelinement reprend. Relecture Fable de S4-b : 2 s ne couvraient que l'aller,
+# le dodelinement tiraillait le cou pendant son retour.
+REGARD_APPROCHE_MS = 3500
 
 # Barrière de jeu (lot L1d-2, décision 7 ter) : raison publiée sur roues_refusees.
 RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
@@ -58,6 +67,8 @@ class AnimationManager(AbstractJsonActions):
         # paramètre exiger_validation_roues (faux en sim seulement, voir exiger_validation_roues).
         self.exiger_validation_roues = True
         self.refus_roues = []  # {name, raison} à publier sur roues_refusees, vidé par le nœud
+        # Fin (ms) du regard demandé qui passe au-dessus de la parole (regard_demande) ; 0 = aucun.
+        self.regard_jusqu_a = 0
 
         self.config = config
         super().__init__(config=config, json_manager=json_manager, action_type=ANIMATION, sequence_dir=self.config[SEQUENCES_DIRECTORY])
@@ -204,6 +215,8 @@ class AnimationManager(AbstractJsonActions):
 
         self.current_animation = animation
         logging.info('start animation {}'.format(self.current_animation[NAME]))
+        if animation[NAME] != donnees.SEQUENCE_PAROLE:
+            self.regard_jusqu_a = 0   # une séquence de spectacle reprend la tête (arbitrage inchangé)
 
         self.playing = True
         self.start = True
@@ -241,6 +254,33 @@ class AnimationManager(AbstractJsonActions):
             logging.warning("piste roues de %s NON JOUÉE : non validée en sim (registre des validations)",
                             self.current_animation[NAME])
         self.wheels_animation = Track.emissions(roues, self.duration, now)
+
+    def regard_demande(self, hold_ms):
+        """Un regard demandé (topic `look`) pendant la séquence de PAROLE (T94) : ses pistes cou et
+        yeux se taisent hold_ms + REGARD_APPROCHE_MS, puis sont rejouées depuis leur début (le
+        dodelinement reprend). -> les messages à publier tout de suite : un « stop » à ces servos,
+        qui coupe leur mode random déjà armé (sinon il continuerait de tirer contre le regard ;
+        un « stop » les recentre, le regard de gaze_follower suit dans le même instant). Hors de
+        « parle » : rien (une séquence de spectacle garde la tête, gaze_follower ignore le regard)."""
+        if self.state_name() != donnees.SEQUENCE_PAROLE:
+            return {}
+        now = TimeUtils.current_milli_time()
+        if now < self.regard_jusqu_a:
+            # Un regard tient déjà la tête (relecture Fable de S4-b) : la fenêtre s'allonge, sans
+            # nouveau « stop » — il recentrerait le cou pendant la tenue du regard en cours. Le
+            # random est déjà coupé et les pistes déjà rembobinées.
+            self.regard_jusqu_a = max(self.regard_jusqu_a, now + int(hold_ms) + REGARD_APPROCHE_MS)
+            return {}
+        self.regard_jusqu_a = now + int(hold_ms) + REGARD_APPROCHE_MS
+        # Pistes rembobinées sur le début de la séquence : leurs keyframes déjà émises redeviennent
+        # dues, et partiront à la fin du regard (fill_event).
+        self.necks_animation = Track.emissions(self.current_animation.get(NECK), self.duration, self.last_time)
+        self.left_eye_animation = Track.emissions(self.current_animation.get(LEFT_EYE), self.duration, self.last_time)
+        self.right_eye_animation = Track.emissions(self.current_animation.get(RIGHT_EYE), self.duration,
+                                                   self.last_time)
+        logging.info("regard demandé pendant la parole : cou et yeux rendus au regard %d ms",
+                     self.regard_jusqu_a - now)
+        return {piste: STOP for piste in donnees.PISTES_DU_REGARD}
 
     def stop(self):
         if self.playing:
@@ -296,6 +336,8 @@ class AnimationManager(AbstractJsonActions):
     def fill_event(self, events, key, track):
         if not track or not track.has_data:
             return
+        if key in donnees.PISTES_DU_REGARD and TimeUtils.current_milli_time() < self.regard_jusqu_a:
+            return   # T94 : le regard demandé a la tête ; la keyframe attend (Track la garde due)
         event_action = track.poll(TimeUtils.current_milli_time())
         # `if event_action:` (et non `is not None`) : on conserve exactement le
         # comportement historique — une valeur falsy (servo 0.0, roues [0, 0])

@@ -10,6 +10,10 @@ def test_origines_et_marche_gravees():
     assert cm.CHAT_MOVE_ORIGINES == ("david", "didier")
     assert cm.CHAT_MOVE_MARCHE == ("stop", "go", "pause")
     assert cm.CHAT_MOVE_PAUSE_OBJET == "objet"
+    # S4-b : le côté du regard (le sélecteur est son seul auteur) et le numéro de demande (T105).
+    assert cm.CHAT_MOVE_PAUSE_COTE == "cote"
+    assert cm.CHAT_MOVE_PAUSE_COTES == ("gauche", "droite", "devant", "personne")
+    assert cm.CHAT_MOVE_NUMERO == "n"
 
 
 def test_gestes_graves():
@@ -22,7 +26,9 @@ def test_reponses_gravees():
             cm.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE) == ("accepted", "dropped", "no_reply", "corps_indisponible")
     assert cm.CHAT_MOVE_REPLY_JEU_REASONS == ("arrete", "sans_superviseur", "pas_retenu", "degrade", "pas_ici",
                                               "hors_atteinte", "corps_sur", "corps_sur_zone",
-                                              "corps_sur_attente", "corps_sur_coince")
+                                              "corps_sur_attente", "corps_sur_coince", "sequence",
+                                              "personne_absente")
+    assert cm.CHAT_MOVE_REPLY_GESTE == "geste"
     assert cm.CHAT_MOVE_REPLY_VERROUS == ("console", "route", "voix")
 
 

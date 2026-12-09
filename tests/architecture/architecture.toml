@@ -14,10 +14,10 @@
 seuil = 1000
 
 [taille.plafonds]
-"packages/didier_vision/didier_vision/ai/conversation.py" = 1963   # S4-a (08/12) : protocole GESTE et ses rattrapages supprimés ; +10 à la relecture Fable (09/12) : réponse du corps appariée à SA demande (C3), aucun geste en tour spontané (C5)
+"packages/didier_vision/didier_vision/ai/conversation.py" = 1962   # S4-b (09/12) : +4 relecture Fable C2 (pivot d'un regard noté dès la réponse du jeu) ; la bouche ne tourne plus la tête (on_look, _regarder, -16) ; +11 : numéro de demande (T105), « rien n'est parti » rangé dans l'historique (T106) ; S4-a (08/12) : protocole GESTE et ses rattrapages supprimés ; +10 à la relecture Fable (09/12) : réponse du corps appariée à SA demande (C3), aucun geste en tour spontané (C5)
 "packages/didier_vision/tools/banc_s4_0.py" = 1081   # banc S4-0, outil hors prod ; +86 à la relecture Fable de S4-a (09/12) : étape vitesse_prod (vitesse rejouée sur le code de prod) et compte des gestes inattendus
-"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1574   # S4-a : docstring du mouvement resserrée
-"packages/didier_jeu/didier_jeu/selecteur.py" = 1501
+"packages/didier_vision/didier_vision/nodes/chat_node.py" = 1553   # S4-a : docstring du mouvement resserrée ; S4-b : on_look parti, route_goto_result plus écouté (fin de geste par corps/etat)
+"packages/didier_jeu/didier_jeu/selecteur.py" = 1585   # S4-b (09/12) : +65, le regard demandé passe par lui (étude S4 §6 : _pause, _pause_pivot T95) ; ses règles pures dans didier_jeu/regard.py ; +6 T77 (reprise après un geste : « goto » attend, l'annulation est journalisée) ; +13 relecture Fable C1 (reprise après geste désarmée par un ordre de déplacement, « goto » borné à 2 s)
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1022   # L5-3b : lubies du scénario et déclencheurs POI supprimés (T55)
 # L5-7a (05/12) : web_bridge_node.py découpé (D11), 1 085 -> sous le seuil : son plafond est retiré.
 # L5-7b (05/12) : director.py découpé (D11), 1 309 -> sous le seuil : son plafond est retiré.

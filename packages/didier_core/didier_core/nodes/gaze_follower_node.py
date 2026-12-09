@@ -33,8 +33,11 @@ l'angle — saturé à la course utile du cou, journalisé —, tenue hold_ms (b
 1000-8000 ms dans gaze_control) en ignorant les personnes, puis
 retour lent au centre — interrompu par la première détection si le suivi est ON
 (reprise du suivi). Fonctionne suivi ON comme OFF : c'est un geste demandé, pas
-du suivi. ARBITRAGE INCHANGÉ : ordre ignoré tant qu'une animation a la main, et
-geste coupé net quand une séquence démarre. Aucun réglage d'amorti/gain touché :
+du suivi. ARBITRAGE : ordre ignoré tant qu'une animation a la main, et geste
+coupé net quand une séquence démarre — SAUF la séquence de parole (lot S4-b, T94,
+décision du 08/12 : la caméra est sur le buste, le dodelinement de « parle » est
+gardé et un regard demandé passe au-dessus le temps de sa tenue ; animations_node
+lui rend le cou et les yeux, le SUIVI des personnes reste muet pendant la parole). Aucun réglage d'amorti/gain touché :
 même mapping, même slew que le suivi. Cou et yeux seulement — pas de roues.
 Revue M2 : « gaze off » explicite coupe aussi le geste (télécommande > autonome) ;
 au plus 3 réarmements de suite sans retour au suivi, au-delà tenue coupée et
@@ -51,6 +54,7 @@ from rclpy.node import Node
 from std_msgs.msg import Float64
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import qos, stringtime, topics
+from theatre_contrats.donnees import SEQUENCE_PAROLE
 
 from didier_core.move.gaze_control import GazeControl, LookGovernor, consigne_to_radians, look_course_deg, parse_look
 
@@ -153,6 +157,7 @@ class GazeFollowerNode(Node):
         # unique de vérité — jamais de set_enabled direct ailleurs).
         self._user_enabled = bool(enabled)
         self._animation_active = False
+        self._animation_name = ""      # séquence en cours ("" au repos) : la PAROLE laisse passer le look (T94)
         self._animation_expiry_ms = 0  # échéance de péremption (cf. STATE_EXPIRY_MARGIN_MS)
 
         # gain <= 0 : refus EXPLICITE au démarrage (revue M2) — c'est l'échelle
@@ -255,14 +260,23 @@ class GazeFollowerNode(Node):
 
         was_active = self._animation_active
         self._animation_active = bool(name)
-        if self._animation_active:
+        self._animation_name = name
+        if self._animation_active and name != SEQUENCE_PAROLE:
             # La séquence a la main : un « regarder » en vol tombe (sinon il
             # irait au bout, set_enabled(False) le laissant finir exprès).
+            # Sauf la PAROLE (lot S4-b, T94, décision du 08/12) : un regard demandé
+            # passe au-dessus de son dodelinement (animations_node lui rend le cou
+            # et les yeux le temps de la tenue) ; « parle » est reproclamée à
+            # chaque phrase, elle ne doit pas couper le regard en vol.
             self.gaze.cancel_look()
             self.eyes.cancel_look()
-            # ros_msg.time = remaining_ms au (re)démarrage (contrat
-            # animations_node). time <= 0 (producteur hors contrat) : seule la
-            # marge protège — 2 s de pause au pire, jamais muet pour toujours.
+        if self._animation_active:
+            # Échéance posée pour TOUTE séquence, « parle » comprise (S4-b, B1) :
+            # sans elle, le tick suivant jugeait « parle » périmée et rallumait le
+            # suivi contre le dodelinement. ros_msg.time = remaining_ms au
+            # (re)démarrage (contrat animations_node). time <= 0 (producteur hors
+            # contrat) : seule la marge protège — 2 s de pause au pire, jamais
+            # muet pour toujours.
             self._animation_expiry_ms = _now_ms() + max(int(ros_msg.time), 0) + STATE_EXPIRY_MARGIN_MS
 
         # Log UNIQUEMENT sur transition : ce topic peut recevoir un message à
@@ -320,8 +334,9 @@ class GazeFollowerNode(Node):
         if order is None:
             self.get_logger().warn("look : ordre illisible, ignoré : {!r}".format(ros_msg.msg))
             return
-        if self._animation_active:
-            # Arbitrage : une séquence scriptée a la main sur cou/yeux.
+        if self._animation_active and self._animation_name != SEQUENCE_PAROLE:
+            # Arbitrage : une séquence scriptée a la main sur cou/yeux (la parole,
+            # elle, laisse passer le regard demandé : T94).
             self.get_logger().info("look ignoré : une séquence a la main")
             return
         now = _now_ms()

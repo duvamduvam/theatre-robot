@@ -346,12 +346,15 @@ def test_t90_raisons_d_un_geste_refuse_en_zone_arret():
 # Fumée du 27/11 : un appel à `lire()` avec un seul argument tuait le nœud chat à la première
 # publication ; la logique est ici, pure, testée en l'APPELANT.
 
-def test_phrase_lisible_d_un_etat_valide():
+def test_decoder_un_etat_valide_rend_sa_phrase():
+    # Ce que chat_node._on_corps_etat lit (S4-b : phrase pour la bouche, geste pour MoveTask).
     brut = ce.encoder(ce.EtatCorps(ce.EMPECHE, "seance_non_lancee", "david_console", None, None,
                                    ce.Ici(), "Tu es arrêté : la séance n'est pas lancée."), 0)
-    assert ce.phrase_lisible(brut) == ("Tu es arrêté : la séance n'est pas lancée.", True)
+    etat = ce.decoder(brut)
+    assert etat is not ce.INCONNU and etat.phrase == "Tu es arrêté : la séance n'est pas lancée."
 
 
 @pytest.mark.parametrize("brut", ['{"pas": "un etat"}', "pas du json", "", "{}", None])
-def test_phrase_lisible_illisible_ne_leve_jamais_et_dit_l_ignorance(brut):
-    assert ce.phrase_lisible(brut) == ("Tu ne sais pas où en est ton corps.", False)
+def test_decoder_illisible_ne_leve_jamais_et_dit_l_ignorance(brut):
+    etat = ce.decoder(brut)
+    assert etat is ce.INCONNU and etat.phrase == "Tu ne sais pas où en est ton corps." and etat.geste is None

@@ -265,7 +265,10 @@ s'il est exigé.
   (v = 0) passe si aucun point vu n'est dans ce cercle, plafonné à `zones.w_max_pivot_arret`
   (**0,3 rad/s**, borne dure, sim comprise) et toujours soumis au §5.2
   (`angulaire_aveugle_autorise`). Un point dans le cercle l'occupe sur un seul balayage ; il se
-  libère après `balayages_de_sortie` (3) balayages valides de suite sans point dedans. Arrêté
+  libère après `balayages_de_sortie` (3) balayages valides de suite sans point à moins de
+  0,70 + `zones.hysteresis_m` (**0,75 m**) de l'essieu (T98, lot S4-b : sans cette hystérésis, un
+  objet au bord, bruit du lidar ± 3 cm, faisait battre `pivot_possible` jusqu'à 3 fois par
+  seconde ; libre, un point dans la bande ne l'occupe pas). Arrêté
   par sa propre avance, Didier est à 0,55 m ou plus de l'obstacle, donc à 0,75 m ou plus de
   l'essieu : il peut toujours se retourner. Avancer, tourner en avançant et reculer restent à
   zéro en ARRET. Ce point **remplace** la décision du 02/11 « rotation seulement si rien à

@@ -8,12 +8,13 @@ donc avant le verdict du régisseur), « dropped » + raison sinon — dont le n
 tests gravent qu'il reste sur ses rails.
 """
 from didier_vision.ai.move_task import MoveTask
+from theatre_contrats.corps_etat import Geste
 
 T0 = 100.0
 ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}
 DEMANDE = "fais le tour de l'éléphant"
 CONTINUATION = (
-    "Ton geste « tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
+    "Ton geste « faire le tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
     "« fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais "
     "le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
 
@@ -28,7 +29,8 @@ def _regisseur_accepte(demande=ELEPHANT):
 
 
 def _arrivee():
-    return {"name": "tour de elephant", "result": "arrived", "reason": "arrived", "travelled": 9.4}
+    # La fin du geste lue dans corps/etat depuis S4-b (T91).
+    return Geste(ELEPHANT, "arrive", None, 9.4)
 
 
 def test_accepted_du_jeu_puis_verdict_du_regisseur_la_tache_continue_comme_avant():
@@ -36,7 +38,7 @@ def test_accepted_du_jeu_puis_verdict_du_regisseur_la_tache_continue_comme_avant
     task.gesture_emitted(DEMANDE, False, T0, gesture=dict(ELEPHANT))
     assert task.on_reply(_jeu(ELEPHANT, "accepted"), T0 + 0.01) is None
     assert task.on_reply(_regisseur_accepte(), T0 + 0.02) is None      # le `name` vient du régisseur
-    assert task.on_result(_arrivee(), T0 + 30.0) == CONTINUATION
+    assert task.on_fin_geste(_arrivee(), T0 + 30.0) == CONTINUATION
 
 
 def test_accepted_du_jeu_arrive_avant_la_notation_du_geste():
@@ -45,7 +47,7 @@ def test_accepted_du_jeu_arrive_avant_la_notation_du_geste():
     assert task.on_reply(_jeu(ELEPHANT, "accepted"), T0) is None
     task.gesture_emitted(DEMANDE, False, T0 + 0.01, gesture=dict(ELEPHANT))
     assert task.on_reply(_regisseur_accepte(), T0 + 0.02) is None
-    assert task.on_result(_arrivee(), T0 + 30.0) == CONTINUATION
+    assert task.on_fin_geste(_arrivee(), T0 + 30.0) == CONTINUATION
 
 
 def test_regisseur_muet_apres_l_accepted_du_jeu_le_no_reply_du_jeu_dit_encore_l_echec():
@@ -65,7 +67,7 @@ def test_reponses_a_go_stop_pause_sans_effet_sur_la_tache():
         assert task.on_reply(_jeu(demande, "dropped", "arrete", verrou="console"), T0 + 0.6) is None
     assert task.pop_continuation() is None and task.is_open()
     task.on_reply(_regisseur_accepte(), T0 + 0.7)
-    assert task.on_result(_arrivee(), T0 + 30.0) == CONTINUATION
+    assert task.on_fin_geste(_arrivee(), T0 + 30.0) == CONTINUATION
 
 
 def test_refus_corps_sur_et_arrete_avec_verrou_restent_des_echecs():
