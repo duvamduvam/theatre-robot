@@ -134,8 +134,7 @@ def allow_message(topic: str, payload: str, animation_state: Optional[str]) -> b
       repos ("") un stop est un no-op NOCIF : animations_node y répond par un
       arrêt GLOBAL sur TOUTES les pistes (face, servos, roues, audio) ;
     - payload ANIMATION illisible (ni `false` ni nom JSON valide) : refusé
-      par défaut — même philosophie défensive que le reste du dépôt (cf.
-      extract_emotion_json) : on ne peut pas distinguer un stop d'un
+      par défaut — même philosophie défensive que le reste du dépôt : on ne peut pas distinguer un stop d'un
       lancement, mieux vaut refuser que risquer un stop global déguisé ;
     - tout le reste (FACE, lancement/refresh de "parle") : passe si l'état
       est "" (repos, personne d'autre n'a la main) ou déjà CHAT_ANIMATION (le

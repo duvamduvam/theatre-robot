@@ -378,7 +378,7 @@ config = {
     "db_directory": os.path.join(DATA_DIR, "db") + os.sep,
     "chat_db": "chat.db",
 
-    # Captures caméra (didier_vision/ai/camera.py)
+    # Dossier des photos (aucun lecteur depuis le lot S4-a : ai/camera.py, sans importeur, supprimé)
     "pictures_folder": os.path.join(DATA_DIR, "medias", "pictures") + os.sep,
 
     # --- Brique conversation temps réel (V2 streaming) ---------------------

@@ -28,8 +28,8 @@ def test_load_secrets_missing_file_raises_clear_error(tmp_path):
 
 def test_load_secrets_parses_example_file():
     secrets = vision_config.load_secrets(SECRET_EXAMPLE)
-    assert "chatgpt_key" in secrets
-    assert secrets["chatgpt_key"]  # valeur factice non vide
+    assert "chatgpt_key" not in secrets          # lot S4-a : la brique GPT-4o est supprimée
+    assert secrets["openrouter_key"]  # valeur factice non vide
 
 
 def test_load_secrets_ignores_comments_and_blank_lines(tmp_path):
