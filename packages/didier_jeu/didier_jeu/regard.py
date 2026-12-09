@@ -17,7 +17,7 @@ gaze_follower l'ignorerait tant qu'animation_state la dit en cours.
 from dataclasses import dataclass
 from typing import Optional
 
-from theatre_contrats.donnees import SEQUENCE_PAROLE
+from theatre_contrats.donnees import LOOK_DEMANDE, SEQUENCE_PAROLE
 
 PERSONNE = "personne"
 LIBRE, COUPER, OCCUPEE = "libre", "couper", "sequence"
@@ -53,6 +53,12 @@ def cible(objet, cote, tableau, piste, r) -> Cible:
     if abs(angle) > r.get("regard.course_cou_deg") + 1e-6:
         return Cible(angle_deg=angle, objet=o)
     return Cible(angle_deg=angle)
+
+
+def look(angle_deg: float, hold_ms: int) -> dict:
+    """Le payload `look` d'un regard DEMANDÉ (T107) : marqué LOOK_DEMANDE, il est le seul à passer
+    au-dessus de « parle » (gaze_follower le joue, animations_node lui rend le cou et les yeux)."""
+    return {"angle_deg": angle_deg, "hold_ms": hold_ms, LOOK_DEMANDE: True}
 
 
 def tete(animation_state: str, sa_sequence: Optional[str]) -> str:

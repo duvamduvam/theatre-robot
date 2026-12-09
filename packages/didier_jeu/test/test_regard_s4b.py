@@ -39,7 +39,7 @@ def test_cote_gauche_droite_regarde_de_ce_cote():
     for cote, angle in (("gauche", 60.0), ("droite", -60.0), ("devant", 0.0)):
         out = scene([(2.0, bouche(pause(cote=cote)))])
         # UN seul regard (T100 : plus de « devant » qui écrase le côté), et l'arrêt de la pause.
-        assert looks(out) == [(2.0, {"angle_deg": angle, "hold_ms": 3000})], cote
+        assert looks(out) == [(2.0, {"angle_deg": angle, "hold_ms": 3000, "demande": True})], cote
         assert stops_gos(out)[0] == (2.0, STOP_DIDIER)
         assert reponses(out) == [(2.0, {"demande": pause(cote=cote), "effect": "accepted", "reason": None,
                                         "source": "jeu"})]
@@ -50,7 +50,7 @@ def test_regarde_moi_vers_la_piste_vue_sinon_refuse():
     vu = scene(boites + [(2.0, bouche(pause(cote="personne")))])
     # Azimut -0,5 (à gauche dans l'image) × demi-champ 30° -> +15° (gauche).
     # (À 1,3 s le sélecteur a regardé la piste de lui-même ; seul compte le regard demandé à 2 s.)
-    assert [x for x in looks(vu) if x[0] == 2.0] == [(2.0, {"angle_deg": 15.0, "hold_ms": 3000})]
+    assert [x for x in looks(vu) if x[0] == 2.0] == [(2.0, {"angle_deg": 15.0, "hold_ms": 3000, "demande": True})]
     personne = scene([(2.0, bouche(pause(cote="personne")))])
     assert looks(personne) == [] and stops_gos(personne) == []
     assert reponses(personne) == [(2.0, {"demande": pause(cote="personne"), "effect": "dropped",
@@ -83,7 +83,7 @@ def test_objet_derriere_le_corps_pivote_sans_look():
         "« regarde » vers « elephant » (72.5°) : hors de la course du cou → il pivote pour lui faire face"]
     # Le banc, à 6,4° : la tête suffit (aucun pivot).
     out = scene([(0.5, avec_tableau), (2.0, bouche(pause(objet="banc")))])
-    assert looks(out) == [(2.0, {"angle_deg": 6.4, "hold_ms": 3000})]
+    assert looks(out) == [(2.0, {"angle_deg": 6.4, "hold_ms": 3000, "demande": True})]
     assert [m for _, m in moves(out) if m.get("cmd") == "tourner_vers"] == []
 
 
@@ -137,7 +137,7 @@ def test_sequence_de_spectacle_refuse_le_regard():
 def test_pendant_la_parole_le_regard_part_tout_de_suite():
     # T94 : gaze_follower laisse passer le regard au-dessus de « parle » (décision du 08/12).
     out = scene([(1.0, _sequence("parle")), (2.0, bouche(pause(cote="droite")))])
-    assert looks(out) == [(2.0, {"angle_deg": -60.0, "hold_ms": 3000})]
+    assert looks(out) == [(2.0, {"angle_deg": -60.0, "hold_ms": 3000, "demande": True})]
     assert [o for o in out if o[1] == "animation"] == []
 
 
@@ -153,10 +153,10 @@ def test_sa_sequence_d_ennui_est_coupee_et_le_regard_attend():
     # Fin de séquence vue à 2,3 s : le regard part à ce moment-là, pas avant.
     out = scene([(1.0, ennui_en_cours), (2.0, bouche(pause(cote="gauche"))), (2.3, _sequence(""))])
     assert [(o[0], o[2]) for o in out if o[1] == "animation"] == [(2.0, False)]
-    assert looks(out) == [(2.3, {"angle_deg": 60.0, "hold_ms": 3000})]
+    assert looks(out) == [(2.3, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
     assert reponses(out)[0][1]["effect"] == "accepted"
     # Fin jamais vue : il part quand même à 2,0 + 1,0 s, journalisé.
     out = scene([(1.0, ennui_en_cours), (2.0, bouche(pause(cote="gauche")))])
-    assert looks(out) == [(3.0, {"angle_deg": 60.0, "hold_ms": 3000})]
+    assert looks(out) == [(3.0, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
     assert [p["pourquoi"] for _, p in journal(out, "pause_regard")][-1] == (
         "la séquence coupée joue encore (spont-a) : le regard part quand même")

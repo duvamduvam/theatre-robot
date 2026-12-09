@@ -424,8 +424,8 @@ class Selecteur:
             self._attente_regard.armer(now)
         if c.piste is not None:
             self.piste_regardee = c.piste
-        self.pause_regard(origine, now, {"angle_deg": c.angle_deg,
-                                         "hold_ms": int(self.r.get("durees_s.regarder") * 1000)})
+        self.pause_regard(origine, now, regard.look(c.angle_deg,
+                                                    int(self.r.get("durees_s.regarder") * 1000)))
         if origine == DAVID:
             # Toujours tenue : en marche il s'arrête pour regarder, déjà arrêté il regarde.
             self._repondre(valeur, "accepted")
