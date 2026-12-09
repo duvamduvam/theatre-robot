@@ -42,8 +42,9 @@ BEEPS_RATE = 22050
 # mot d'arrêt et continuation = « david », « marche »: « stop » d'un tour humain = « didier ».
 STOP_DAVID = {"cmd": "stop", "origine": "david"}
 STOP_DIDIER = {"cmd": "stop", "origine": "didier"}
-GO_DAVID = {"cmd": "go", "origine": "david"}
-PAUSE_DAVID = {"cmd": "pause", "origine": "david"}
+# Une demande publiée par la bouche porte son numéro (T105, S4-b) : la première d'un moteur neuf a 1.
+GO_DAVID = {"cmd": "go", "origine": "david", "n": 1}
+PAUSE_DAVID = {"cmd": "pause", "origine": "david", "n": 1}
 # Résultats de l'outil d'un geste (ce que la bouche lit avant de parler), GRAVÉS ici : l'attendu ne
 # se recalcule jamais avec le code testé (theatre_contrats.reponse_corps).
 RESULTAT_SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
@@ -1656,10 +1657,10 @@ def test_erreur_stt_abandonne_le_tour_sans_tuer_le_moteur(timeline):
 # --------------------------------------------------------------------------
 
 # Les demandes telles que on_move les reçoit : GRAVÉES (la chaîne que le régisseur décode).
-ANNEAUX = {"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}
-TOURNE_DROITE = {"cmd": "tourner", "angle_deg": -90, "origine": "david"}
-AVANCE_UN = {"cmd": "avancer", "metres": 1, "origine": "david"}
-TOUR_GAUCHE = {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david"}
+ANNEAUX = {"cmd": "aller_voir", "objet": "anneaux", "origine": "david", "n": 1}
+TOURNE_DROITE = {"cmd": "tourner", "angle_deg": -90, "origine": "david", "n": 1}
+AVANCE_UN = {"cmd": "avancer", "metres": 1, "origine": "david", "n": 1}
+TOUR_GAUCHE = {"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david", "n": 1}
 REGARDE_DROITE = {"angle_deg": -60, "hold_ms": 4000}
 # Les gestes de MISE EN MOUVEMENT (soumis à la barrière des stops tardifs et au verrou de la garde)
 # avec la demande publiée.
@@ -1815,46 +1816,46 @@ def test_aller_voir_emis_au_format_du_contrat(timeline):
     assert ordres == [ANNEAUX]
     # Payload publié par chat_node (json.dumps de l'intention) : GRAVÉ, c'est la chaîne que le
     # régisseur décode.
-    assert json.dumps(ordres[0]) == '{"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "aller_voir", "objet": "anneaux", "origine": "david", "n": 1}'
 
 
 def test_aller_voir_garde_la_casse(timeline):
     # La résolution (minuscules, accents, articles) est l'affaire du régisseur.
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("aller_voir", objet="La Grue"), on_move=ordres.append)
-    assert ordres == [{"cmd": "aller_voir", "objet": "La Grue", "origine": "david"}]
+    assert ordres == [{"cmd": "aller_voir", "objet": "La Grue", "origine": "david", "n": 1}]
 
 
 def test_tourner_vers_emis_au_format_du_contrat(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner_vers", objet="anneaux"), on_move=ordres.append)
-    assert ordres == [{"cmd": "tourner_vers", "objet": "anneaux", "origine": "david"}]
+    assert ordres == [{"cmd": "tourner_vers", "objet": "anneaux", "origine": "david", "n": 1}]
 
 
 @pytest.mark.parametrize("cote, angle", [("gauche", 90), ("droite", -90), ("demi_tour", 180)])
 def test_tourner_emis_au_format_du_contrat(timeline, cote, angle):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner", cote=cote), on_move=ordres.append)
-    assert ordres == [{"cmd": "tourner", "angle_deg": angle, "origine": "david"}]
+    assert ordres == [{"cmd": "tourner", "angle_deg": angle, "origine": "david", "n": 1}]
 
 
 def test_tourner_payload_publie_grave(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner", cote="droite"), on_move=ordres.append)
-    assert json.dumps(ordres[0]) == '{"cmd": "tourner", "angle_deg": -90, "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "tourner", "angle_deg": -90, "origine": "david", "n": 1}'
 
 
 @pytest.mark.parametrize("metres", [1, 0.5, 5, 2.25])
 def test_avancer_emis_au_format_du_contrat(timeline, metres):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("avancer", metres=metres), on_move=ordres.append)
-    assert ordres == [{"cmd": "avancer", "metres": metres, "origine": "david"}]
+    assert ordres == [{"cmd": "avancer", "metres": metres, "origine": "david", "n": 1}]
 
 
 def test_avancer_payload_publie_grave(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("avancer", metres=1.5), on_move=ordres.append)
-    assert json.dumps(ordres[0]) == '{"cmd": "avancer", "metres": 1.5, "origine": "david"}'
+    assert json.dumps(ordres[0]) == '{"cmd": "avancer", "metres": 1.5, "origine": "david", "n": 1}'
 
 
 @pytest.mark.parametrize("sens", ["gauche", "droite"])
@@ -1862,7 +1863,7 @@ def test_faire_le_tour_emis_au_format_du_contrat(timeline, sens):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("faire_le_tour", objet="poubelle_tri", sens=sens),
                 on_move=ordres.append)
-    assert ordres == [{"cmd": "tour_de", "objet": "poubelle_tri", "sens": sens, "origine": "david"}]
+    assert ordres == [{"cmd": "tour_de", "objet": "poubelle_tri", "sens": sens, "origine": "david", "n": 1}]
 
 
 def test_faire_le_tour_payload_publie_grave(timeline):
@@ -1871,7 +1872,7 @@ def test_faire_le_tour_payload_publie_grave(timeline):
                 on_move=ordres.append)
     assert ordres == [TOUR_GAUCHE]
     assert json.dumps(ordres[0]) == (
-        '{"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david"}')
+        '{"cmd": "tour_de", "objet": "poubelle_tri", "sens": "gauche", "origine": "david", "n": 1}')
 
 
 # --- « Regarder » : une pause au sélecteur, seul auteur du regard demandé (S4-b, T100) ---------
@@ -1889,7 +1890,7 @@ def test_regarder_un_cote_est_une_pause_avec_son_cote(timeline, cible, cote):
 def test_regarder_un_objet_nomme_est_une_pause_avec_son_objet(timeline):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("regarder", cible="anneaux"), on_move=ordres.append)
-    assert ordres == [{"cmd": "pause", "origine": "david", "objet": "anneaux"}]
+    assert ordres == [{"cmd": "pause", "origine": "david", "objet": "anneaux", "n": 1}]
 
 
 PIVOT_GRUE = {"cmd": "tourner_vers", "objet": "grue", "id": "carte/grue", "origine": "david"}
@@ -2833,7 +2834,8 @@ def test_garde_stop_tardif_part_avant_le_geste_du_tour_suivant(timeline, geste, 
     finally:
         timer.cancel()
         hold.set()
-    assert ordres == [ordre, STOP_DAVID, ordre]  # la nouvelle intention de David gagne
+    # La nouvelle intention de David gagne ; c'est une NOUVELLE demande, numérotée 2 (T105).
+    assert ordres == [ordre, STOP_DAVID, dict(ordre, n=2)]
 
 
 # --- I2 : file STT bornée, les tranches récentes d'abord --------------------
@@ -2920,7 +2922,8 @@ def test_geste_jamais_emis_apres_une_interruption_de_la_meme_replique(timeline, 
     interrupted = threading.Event()
     interrupted.set()
     engine._guard = types.SimpleNamespace(lock=threading.Lock(), interrupted=interrupted)
-    assert engine._faire_geste(geste) is None         # jeté : rien ne sera dit
+    # Jeté : rien ne sera dit, et l'historique dira que rien n'est parti (T106).
+    assert engine._faire_geste(geste) == "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
     # Un arrêt, lui, n'est jamais avalé, même après l'interruption.
     assert engine._faire_geste(outils.Geste("s_arreter", {})) == RESULTAT_ARRETE
     assert ordres == [STOP_DIDIER]
@@ -2944,7 +2947,7 @@ def test_geste_pris_sous_le_verrou_de_la_garde(timeline, geste, _ordre):
         guard.interrupted.set()                  # l'urgence tombe entre-temps
     worker.join(WAIT_S)
     assert ordres == []
-    assert resultat == [None]
+    assert resultat == ["Rien n'est parti : ce geste n'a pas été envoyé à ton corps."]   # T106
 
 
 def test_arret_vocal_avant_le_geste_le_geste_est_jete_et_rien_n_est_dit(timeline):
@@ -3152,7 +3155,7 @@ def test_regarder_jete_apres_une_interruption_ne_part_pas(timeline):
     interrupted = threading.Event()
     interrupted.set()
     engine._guard = types.SimpleNamespace(lock=threading.Lock(), interrupted=interrupted)
-    assert engine._faire_geste(outils.Geste("regarder", {"cible": "devant"})) is None
+    assert engine._faire_geste(outils.Geste("regarder", {"cible": "devant"})) == "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
     assert ordres == []
 
 
@@ -3427,7 +3430,7 @@ def test_continuation_garde_armee_stop_crie_arrete_et_ferme(timeline):
 # régisseur) ; une continuation dont la tâche est déjà close ne bouge pas.
 # --------------------------------------------------------------------------
 
-TOUR_ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}
+TOUR_ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david", "n": 1}
 
 
 def test_geste_emis_apparie_au_refus_du_regisseur(timeline):
@@ -3482,7 +3485,7 @@ def test_continuation_d_une_tache_close_ne_bouge_pas(timeline, clock):
 # le TABLEAU DES OBJETS et joint l'id de l'objet résolu au geste publié.
 # --------------------------------------------------------------------------
 
-AV_ELEPHANT = {"cmd": "aller_voir", "objet": "elephant", "origine": "david"}
+AV_ELEPHANT = {"cmd": "aller_voir", "objet": "elephant", "origine": "david", "n": 1}
 
 
 # Tableau de la séance du 15/11 vu de x = 14 (valeurs gravées dans didier_perception).
@@ -3578,7 +3581,7 @@ def test_tour_possible_publie_avec_l_id_du_tableau(timeline):
         timeline, "fais le tour des poubelles",
         _geste_puis_dire("faire_le_tour", "Allons-y.", objet="les poubelles", sens="gauche"), task)
     assert ordres == [{"cmd": "tour_de", "objet": "les poubelles", "sens": "gauche",
-                       "id": "carte/poubelle_tri", "origine": "david"}]
+                       "id": "carte/poubelle_tri", "origine": "david", "n": 1}]
     assert task.pop_continuation() is None
 
 
@@ -3610,7 +3613,7 @@ def test_garde_non_branchee_le_geste_part_sans_id(timeline):
     ordres, _engine = _tour_humain(
         timeline, "fais le tour de l'éléphant",
         _geste_puis_dire("faire_le_tour", "Hop.", objet="elephant", sens="gauche"), task, vocab=None)
-    assert ordres == [{"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}]
+    assert ordres == [{"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david", "n": 1}]
 
 
 def test_garde_locale_est_celle_du_contrat():

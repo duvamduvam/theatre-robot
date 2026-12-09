@@ -29,6 +29,10 @@ PIVOTE = "Parti : ta tête n'y suffit pas, ton corps pivote pour lui faire face.
 # « Repars » (go) accepté.
 REPART = "Parti : tu reprends ta route."
 SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
+# Rien n'est parti (lot S4-b, T106) : la bouche n'a PAS publié la demande (arrêt vocal tombé avant,
+# ou ceinture « aucun geste en tour spontané »). Rangé dans l'historique à la place de
+# SANS_REPONSE, qui y aurait laissé croire qu'un geste avait été demandé au corps ; rien n'est dit.
+NON_ENVOYE = "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
 # « Se tourner vers » un objet auquel il fait DÉJÀ face (lot S2c) : un succès sans mouvement.
 DEJA_FACE = "deja_face"
 DEJA_FACE_PHRASE = "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."

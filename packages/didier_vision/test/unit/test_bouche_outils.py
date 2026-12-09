@@ -126,7 +126,7 @@ def test_le_geste_part_avant_toute_parole_et_le_corps_repond_au_llm():
     moteur._speak_reply("Va voir les anneaux.")
     tour = brain.tours[0][2]
     assert tour.resultats == [PARTI]
-    i_ordre = journal.index(("ordre", {"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}))
+    i_ordre = journal.index(("ordre", {"cmd": "aller_voir", "objet": "anneaux", "origine": "david", "n": 1}))
     i_dit = journal.index(("dit", "J'y vais."))
     assert i_ordre < i_dit
     assert [e for e in journal if e[0] == "dit"] == [("dit", "J'y vais.")]
@@ -152,7 +152,7 @@ def test_corps_muet_la_bouche_doute(monkeypatch):
     brain = _Brain([outils.Geste("tourner", {"cote": "droite"})], _dire("Hm."))
     moteur, journal = _moteur(brain)
     moteur._speak_reply("Tourne à droite.")
-    assert _ordres(journal) == [{"cmd": "tourner", "angle_deg": -90, "origine": "david"}]
+    assert _ordres(journal) == [{"cmd": "tourner", "angle_deg": -90, "origine": "david", "n": 1}]
     assert brain.tours[0][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
 
 
@@ -186,7 +186,7 @@ def test_regarder_un_objet_connu_pause_nommee():
     brain = _Brain([outils.Geste("regarder", {"cible": "banc"})], _dire("Je regarde."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
     moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
-    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc"}]
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc", "n": 1}]
     assert brain.tours[0][2].resultats == [
         "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
 
@@ -196,7 +196,7 @@ def test_regarder_a_droite_une_pause_avec_son_cote():
     brain = _Brain([outils.Geste("regarder", {"cible": "droite"})], _dire("Tiens."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
     moteur._speak_reply("Regarde à droite.")
-    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "cote": "droite"}]
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "cote": "droite", "n": 1}]
 
 
 def test_avancer_en_arriere_refuse_sans_rien_publier():
@@ -280,6 +280,31 @@ def test_c3_seule_une_reponse_a_une_autre_demande_le_corps_reste_muet(monkeypatc
     assert brain.tours[0][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
 
 
+def test_t105_deux_demandes_identiques_ne_se_confondent_plus(monkeypatch):
+    """T105 (seconde relecture Fable de S4-a) : deux « avance d'un mètre » de suite. La réponse
+    TARDIVE à la première arrive pendant l'attente de la seconde : avant le numéro, l'égalité de
+    `demande` la faisait passer pour la réponse à la seconde. Chaque demande porte son numéro
+    (« n », gravé des deux côtés du contrat), les réponses le répètent telles quelles.
+    Mutation (doit rougir) : numéro retiré des demandes."""
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.01)
+    brain = _Brain([outils.Geste("avancer", {"metres": 1})], _dire("Un."),
+                   [outils.Geste("avancer", {"metres": 1})], _dire("Deux."))
+    moteur, journal = _moteur(brain, reponse_du_corps=None)
+    publiees = []
+
+    def on_move(demande):
+        publiees.append(demande)
+        if len(publiees) == 2:                     # tardive : la réponse à la PREMIÈRE
+            moteur.note_reponse_corps({"effect": "dropped", "reason": "arrete", "source": "jeu",
+                                       "demande": publiees[0]})
+    moteur._on_move = on_move
+    moteur._speak_reply("Avance d'un mètre.")
+    moteur._speak_reply("Encore un mètre.")
+    assert publiees == [{"cmd": "avancer", "metres": 1, "origine": "david", "n": 1},
+                        {"cmd": "avancer", "metres": 1, "origine": "david", "n": 2}]
+    assert brain.tours[1][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
+
+
 @pytest.mark.parametrize("geste", [
     outils.Geste("repartir", {}), outils.Geste("aller_voir", {"objet": "banc"}),
     outils.Geste("tourner", {"cote": "gauche"}), outils.Geste("avancer", {"metres": 2}),
@@ -289,12 +314,14 @@ def test_c3_seule_une_reponse_a_une_autre_demande_le_corps_reste_muet(monkeypatc
 ])
 def test_c5_tour_spontane_n_emet_jamais_aucun_geste(geste):
     """Lot S1 (« le régisseur décide, la bouche raconte ») : même si un cerveau rendait un geste
-    en tour spontané, rien ne part — aucun ordre, regard compris — et rien n'est raconté."""
+    en tour spontané, rien ne part — aucun ordre, regard compris — et rien n'est raconté. T106
+    (S4-b) : l'historique le dit (« rien n'est parti »), jamais « ton corps n'a pas répondu »,
+    qui laisserait croire qu'un geste a été demandé. Mutation (doit rougir) : ceinture qui rend None."""
     brain = _Brain([geste], _dire("Je bouge !"))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
     moteur._speak_reply("(Silence.)", direction="Bouge.", spontaneous=True)
     assert [e for e in journal if e[0] in ("ordre", "dit")] == []
-    assert brain.tours[0][2].resultats == []
+    assert brain.tours[0][2].resultats == ["Rien n'est parti : ce geste n'a pas été envoyé à ton corps."]
 
 
 class _GardeArretee:
@@ -316,7 +343,7 @@ def test_c9_stop_vocal_entre_le_geste_parti_et_la_reponse_du_corps():
         moteur._guard = _GardeArretee()        # l'arrêt vocal, juste après la publication
     moteur._on_move = on_move
     moteur._speak_reply("Va voir le banc.")
-    assert _ordres(journal) == [{"cmd": "aller_voir", "objet": "banc", "origine": "david", "id": "poi_banc"}]
+    assert _ordres(journal) == [{"cmd": "aller_voir", "objet": "banc", "origine": "david", "id": "poi_banc", "n": 1}]
     assert [e for e in journal if e[0] == "dit"] == []
     assert brain.tours[0][2].resultats == []
     assert brain._reponses == [_dire("J'y vais !")]          # la réponse 2 n'a jamais été demandée

@@ -43,5 +43,10 @@ def test_les_refus_du_contrat_ont_tous_une_phrase():
     assert sans == []
 
 
+def test_non_envoye_grave():
+    # T106 (S4-b) : ce que l'historique garde d'un geste que la bouche n'a pas publié.
+    assert rc.NON_ENVOYE == "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
+
+
 def test_arret_grave():
     assert rc.ARRETE == "Fait : tu t'arrêtes."

@@ -70,9 +70,9 @@ class _Muet:
 
 
 @pytest.mark.parametrize("geste, publie, phrase", [
-    (outils.Geste("avancer", {"metres": 2}), {"cmd": "avancer", "metres": 2, "origine": "david"},
+    (outils.Geste("avancer", {"metres": 2}), {"cmd": "avancer", "metres": 2, "origine": "david", "n": 1},
      "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
-    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david", "cote": "droite"},
+    (outils.Geste("regarder", {"cible": "droite"}), {"cmd": "pause", "origine": "david", "cote": "droite", "n": 1},
      "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."),
 ])
 def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, publie, phrase):

@@ -694,6 +694,8 @@ class ConversationEngine:
         # La demande attendue : seule SA réponse est retenue (appariée par égalité de `demande`,
         # comme MoveTask ; relecture Fable de S4-a, C3).
         self._corps_demande: Optional[dict] = None
+        # Numéro de la dernière demande publiée (T105, outils.NUMERO) ; 0 = aucune.
+        self._numero = 0
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_spontane = False
@@ -828,8 +830,10 @@ class ConversationEngine:
 
     def _faire_geste(self, geste: "outils.Geste") -> Optional[str]:
         """Un appel de geste de la bouche -> la demande au corps, puis le RÉSULTAT de l'outil
-        (phrase de theatre_contrats.reponse_corps) que la réponse suivante lira. None si un arrêt
-        vocal a interrompu la demande (rien ne sera dit).
+        (phrase de theatre_contrats.reponse_corps) que la réponse suivante lira.
+        reponse_corps.NON_ENVOYE si rien n'est parti (arrêt vocal avant la publication, ceinture du
+        tour spontané) : rangé dans l'historique, rien n'est dit (T106). None si l'arrêt vocal est
+        tombé APRÈS la publication (rien ne sera dit ; l'historique dira le corps muet).
 
         Règles (S1, M4, S2b, inchangées ; seul le chemin change : un outil au lieu d'une clé) :
         - `s_arreter` : un stop d'ORIGINE_DIDIER (proposition, sans verrou), émis tout de suite et
@@ -845,7 +849,7 @@ class ConversationEngine:
         logger.info("Outil %s %s", geste.nom, json.dumps(geste.entree, ensure_ascii=False))
         if self._turn_spontane:      # lot S1 : un tour spontané ne bouge jamais (ceinture, Fable C5)
             logger.warning("Tour spontané : geste %s ignoré, rien n'est publié.", geste.nom)
-            return None
+            return reponse_corps.NON_ENVOYE
         d = outils.demande(geste.nom, geste.entree, ORIGINE_DAVID)
         if d.refus is not None:
             return reponse_corps.resultat(None, d.refus)
@@ -853,6 +857,10 @@ class ConversationEngine:
         if cmd == "stop":
             self._emit_move("stop", ORIGINE_DIDIER)
             return reponse_corps.ARRETE
+        # T105 (S4-b) : chaque demande porte son numéro ; réponses et fin du geste la répètent telle
+        # quelle — deux demandes identiques successives ne se confondent plus à l'appariement.
+        self._numero += 1
+        intent[outils.NUMERO] = self._numero
         if self._turn_continuation and cmd == "go":
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "reprise_du_corps"})
         if (self._turn_continuation and self._move_task is not None
@@ -874,7 +882,7 @@ class ConversationEngine:
         attente = self._armer_attente_corps(intent)
         if not self._emit_start(intent, f"Outil {geste.nom}"):
             self._desarmer_attente_corps()
-            return None
+            return reponse_corps.NON_ENVOYE
         if de_corps:
             self._note_gesture(intent)
         if self._reply_interrupted():
@@ -1606,6 +1614,9 @@ class ConversationEngine:
         if geste is None or self._reply_interrupted():
             return dire
         phrase = self._faire_geste(geste)
+        if phrase == reponse_corps.NON_ENVOYE:
+            tour.resultat(phrase)        # l'historique dit vrai : rien n'est parti (T106)
+            return None
         if phrase is None or self._reply_interrupted():
             return None
         logger.info("Réponse du corps : %s", phrase)
