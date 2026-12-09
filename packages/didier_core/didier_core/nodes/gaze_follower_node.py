@@ -270,9 +270,13 @@ class GazeFollowerNode(Node):
             # chaque phrase, elle ne doit pas couper le regard en vol.
             self.gaze.cancel_look()
             self.eyes.cancel_look()
-            # ros_msg.time = remaining_ms au (re)démarrage (contrat
-            # animations_node). time <= 0 (producteur hors contrat) : seule la
-            # marge protège — 2 s de pause au pire, jamais muet pour toujours.
+        if self._animation_active:
+            # Échéance posée pour TOUTE séquence, « parle » comprise (S4-b, B1) :
+            # sans elle, le tick suivant jugeait « parle » périmée et rallumait le
+            # suivi contre le dodelinement. ros_msg.time = remaining_ms au
+            # (re)démarrage (contrat animations_node). time <= 0 (producteur hors
+            # contrat) : seule la marge protège — 2 s de pause au pire, jamais
+            # muet pour toujours.
             self._animation_expiry_ms = _now_ms() + max(int(ros_msg.time), 0) + STATE_EXPIRY_MARGIN_MS
 
         # Log UNIQUEMENT sur transition : ce topic peut recevoir un message à
