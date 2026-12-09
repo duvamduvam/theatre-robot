@@ -197,3 +197,12 @@ def test_persona_changed_premier_message_ou_identique_nest_pas_un_changement():
     assert persona_changed("bougon", "bougon") is False  # re-publication identique
     assert persona_changed("bougon", "") is False        # payload vide ignoré
     assert persona_changed("bougon", "naif") is True
+
+
+def test_direction_fermee_retiree_du_tableau():
+    # Lot S4-d : une direction fermée (jouée ou périmée) quitte le tableau, la bouche ne la rejoue pas.
+    board = SituationBoard()
+    board.set_reflection(None, "Didier boude.", 10.0)
+    assert board.compose(11.0, "").split("\n")[-1] == "[Direction pour tes prochaines répliques] Didier boude."
+    board.retirer_direction()
+    assert [ligne for ligne in board.compose(11.0, "").split("\n") if ligne.startswith("[Direction")] == []

@@ -13,8 +13,11 @@ POURQUOI un node SÉPARÉ de chat_node (cf. dadou_robot_ros/docs/etude-niveaux-
        attendre la réflexion (3-7 s) ; les deux ne se parlent que par des
        topics asynchrones (didier_vision/ai/reflection_contract.py).
 SÉCURITÉ : ce node ne publie JAMAIS sur cmd_vel* ni sur un topic de
-       mouvement. Réflexion morte = Didier parle moins bien (le tableau expire
-       côté parole en SITUATION_TTL_S), rien de plus.
+       mouvement. Sa seule sortie vers le corps (lot S4-d, T111) est une
+       PROPOSITION sur jeu/proposition, « s_arreter » seule, que le sélecteur
+       (seul décideur du corps) relaie comme un stop d'origine « didier » ou
+       refuse : un arrêt, jamais un départ. Réflexion morte = Didier parle moins
+       bien (le tableau expire côté parole en SITUATION_TTL_S), rien de plus.
 THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        dans un callback rclpy (ils bloqueraient les abonnements 5-7 s). L'état
        partagé (tableau, mission, ordonnanceur, transcript) est protégé par
@@ -35,12 +38,13 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import qos, topics
+from theatre_contrats import impro, qos, topics
 from sensor_msgs.msg import CompressedImage
 
 from didier_vision.ai import llm_providers, reflection, reflection_contract as contract
 from didier_vision.ai.mission import MissionState
-from didier_vision.ai.reflection_policy import DeepRequests, Flights, ReflectionScheduler, SpontaneousPolicy
+from didier_vision.ai.reflection_policy import (DeepRequests, Flights, MemoireDirections, ReflectionScheduler,
+                                                SpontaneousPolicy)
 from didier_vision.ai.situation import (SituationBoard, decode_poi_event, decode_speed,
                                  decode_transcript_line, persona_changed)
 from didier_vision.ai.stage import decode_text_payload
@@ -119,6 +123,7 @@ class ReflectionNode(Node):
         self._mission = MissionState(self._destination)
         self._scheduler = ReflectionScheduler()
         self._policy = SpontaneousPolicy()
+        self._directions = MemoireDirections()   # lot S4-d : numéros, fermeture, objets commentés
         self._transcript = collections.deque(maxlen=TRANSCRIPT_KEEP)
         self._instruction = None
         self._deep = DeepRequests()    # demande "reflechir" + son nouvel essai unique
@@ -152,6 +157,8 @@ class ReflectionNode(Node):
         self._situation_pub = self.create_publisher(StringTime, contract.SITUATION_TOPIC, 10)
         self._prompt_pub = self.create_publisher(StringTime, contract.PROMPT_TOPIC, 10)
         self._mission_pub = self.create_publisher(StringTime, contract.MISSION_STATE_TOPIC, LATCHED)
+        # Lot S4-d (T111) : « s_arreter », proposée au sélecteur (volatile, contrat impro).
+        self._proposition_pub = self.create_publisher(StringTime, topics.JEU_PROPOSITION, 10)
 
         self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
         self.create_subscription(StringTime, POI_EVENT_TOPIC, self._on_poi_event, 10)
@@ -203,10 +210,17 @@ class ReflectionNode(Node):
             self.get_logger().warning(f"chat_transcript refusé : {msg.msg!r}")
             return
         now = time.monotonic()
+        fermee = None
         with self._lock:
             self._transcript.append(line)
             self._last_transcript_s = now
             self._scheduler.notify(line["role"], now)
+            if line["role"] == "didier":
+                fermee = self._directions.replique_didier()
+                if fermee is not None:
+                    self._board.retirer_direction()
+        if fermee is not None:
+            self.get_logger().info(f"direction n°{fermee[0]} fermée ({fermee[1]})")
 
     def _on_poi_event(self, msg):
         decoded = decode_poi_event(msg.msg)
@@ -230,7 +244,8 @@ class ReflectionNode(Node):
             return
         with self._lock:
             self._policy.reset_remarks()
-        self.get_logger().info("route restart : objets commentés en marche oubliés")
+            self._directions.oublier_objets()
+        self.get_logger().info("route restart : objets commentés oubliés")
 
     def _on_route_state(self, msg):
         with self._lock:
@@ -296,6 +311,7 @@ class ReflectionNode(Node):
             if changed:
                 self._transcript.clear()
                 self._board.reset_understanding()
+                self._directions.reset()
         if changed:
             self.get_logger().info(
                 f"persona {previous!r} -> {name!r} : transcript et direction de jeu effacés")
@@ -353,11 +369,12 @@ class ReflectionNode(Node):
                 (p for p in reversed(pois) if not self._policy.already_remarked(p)), None)
         # Tableau des objets FRAIS seulement (objets_node republie à 1 Hz) : jamais une
         # position périmée dans la perception.
-        objets = ""
+        objets, tableau = "", None
         if self._tableau is not None and now - self._tableau[1] <= TABLEAU_TTL_S:
-            objets = reflection.objets_ligne(self._tableau[0])
+            tableau = self._tableau[0]
+            objets = reflection.objets_ligne(tableau)
         return dict(
-            objets=objets,
+            objets=objets, tableau=tableau, memoire=self._directions.texte(),
             transcript=list(self._transcript), perception=self._board.perception_text(now),
             mission_summary=self._mission.summary(), instruction=self._instruction,
             demande=demande, demande_retry=demande_retry, image=image, used_image=used_image,
@@ -373,6 +390,7 @@ class ReflectionNode(Node):
                 inputs["instruction"], inputs["demande"], inputs["image"],
                 partner=self._partner, destination=self._destination,
                 persona=inputs["persona"], passing_poi=inputs["passing_poi"], objets=inputs["objets"],
+                memoire=inputs["memoire"],
                 camera_is_partner=camera_is_partner_effective(
                     self._camera_is_partner, self._camera_source))
             if job.deep:
@@ -420,15 +438,19 @@ class ReflectionNode(Node):
                 f"réflexion ({job.reason}) devancée par une demande profonde : "
                 f"résultat jeté ({duration:.1f} s)")
             return
+        # Lot S4-d : l'objet nommé n'existe que s'il est DANS le tableau (sinon aucun : ni compté
+        # commenté, ni « vu »/« carte » joint à la direction, T112).
+        objet = reflection.objet_du_tableau(inputs["tableau"], result.objet)
+        numero = None
         with self._lock:
             # Appel parti sous l'ANCIENNE persona et revenu après le changement :
             # son « compris »/sa direction décrivent l'ancien personnage, on les jette.
             if inputs["persona"] == self._persona:
                 self._board.set_reflection(result.situation, result.direction, now)
+                if result.direction:
+                    numero, remplacee = self._directions.ouvrir(result.direction, objet.nom if objet else None)
             changes = self._mission.apply(result.mission_update)
-            # Direction jetée (geste impossible, lot « texte raccord ») : pas de relance sur la
-            # situation à sa place — la scène qu'elle voulait jouer n'est pas jouable.
-            text = None if result.direction_rejetee else (result.direction or result.situation)
+            text = result.direction or result.situation
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler.
             speak = bool(text) and self._policy.allow(
@@ -437,10 +459,19 @@ class ReflectionNode(Node):
                 moving=self._board.moving(), passing_poi=inputs["passing_poi"])
             if speak:
                 self._last_spontaneous_s = now
-        if result.direction_rejetee:
-            self.get_logger().warning(
-                f"direction jetée : geste impossible « {result.direction_rejetee[1]} » dans "
-                f"{result.direction_rejetee[0]!r}")
+                if numero is not None:
+                    self._directions.servie(numero)
+        if numero is not None:
+            self.get_logger().info(
+                f"direction n°{numero} ouverte (action={result.action}, objet="
+                f"{objet.nom if objet else None!r})" + (f", n°{remplacee} remplacée" if remplacee else ""))
+        if result.action == reflection.ACTION_ARRET:
+            # T111 : PROPOSÉE au sélecteur, qui seul décide (route qui roule, séance, ni verrou
+            # ni ordre de David) ; publiée AVANT la parole, pour que l'état du corps la précède.
+            self._proposition_pub.publish(StringTime(msg=impro.encoder_proposition(
+                impro.PROPOSITION_ARRET, objet.nom if objet else None,
+                result.raison or result.direction or ""), time=0, anim=False))
+            self.get_logger().info(f"proposition au sélecteur : s'arrêter ({result.raison!r})")
         for change in changes:
             self.get_logger().info(f"mission : {change}")
         if changes:
@@ -449,11 +480,13 @@ class ReflectionNode(Node):
             f"réflexion ({job.reason}) : {'profonde' if job.deep else 'ordinaire'}, "
             f"{duration:.1f} s, image={'oui' if inputs['used_image'] else 'non'}, "
             f"objet croisé={inputs['passing_poi']!r}, "
-            f"direction={result.direction!r}, parler={result.parler} "
+            f"direction={result.direction!r}, action={result.action} "
             f"(envoyé={speak}, raison={result.raison!r})")
         if speak:
+            # T112 : la direction porte ce que Didier sait de son objet (« vu » ou « carte »).
             self._prompt_pub.publish(StringTime(
-                msg=contract.encode_prompt(text, result.raison), time=0, anim=False))
+                msg=contract.encode_prompt(reflection.direction_pour_bouche(text, objet), result.raison),
+                time=0, anim=False))
 
     def _publish_mission(self):
         with self._lock:
