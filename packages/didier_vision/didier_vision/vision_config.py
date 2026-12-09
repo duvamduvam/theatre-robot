@@ -80,8 +80,8 @@ def partner_from_env(environ=os.environ):
 
 
 # Variable d'environnement du BANC de répétition (docker-compose-x86.yml) :
-# Didier peut demander à repartir / s'arrêter par la clé "marche" de son JSON
-# de fin (lot I1 « mouvement à la voix », 22/10, cf. personas.MOVE_TEMPLATE).
+# Didier peut demander ses gestes par les outils de la bouche (lot I1 « mouvement à la voix »,
+# 22/10 ; outils depuis S4-a, cf. didier_vision.ai.outils).
 # chat_node publie alors rehearsal/chat_move, consommé par le SEUL régisseur
 # de la répétition simulée (domaine 43). Jamais posée sur le Pi : absente =
 # aucun bloc de prompt, aucun publisher (comportement historique).
@@ -193,7 +193,7 @@ def whisper_model_from_env(environ=os.environ):
 # Variable d'environnement : branche la PAROLE sur le metteur en scène
 # intérieur (reflection_node, étude dadou_robot_ros/docs/etude-niveaux-
 # reflexion.md) — chat_node lit le tableau de situation, accepte les tours
-# spontanés et peut demander une réflexion (clé "reflechir"). Pas de garde de
+# spontanés et peut demander une réflexion (champ `demande_au_regisseur` de `dire`). Pas de garde de
 # domaine : rien de tout ça ne commande le corps (le mouvement reste derrière
 # CHAT_MOUVEMENT, domaine 43). Absente = comportement historique.
 REFLECTION_ENV = "CHAT_REFLEXION"
@@ -371,21 +371,14 @@ def get_secret(key):
 # --- Valeurs par défaut saines (aucune donnée sensible ici) --------------
 
 config = {
-    # Brique GPT (didier_vision/ai/interactions.py)
-    "gpt_model": "gpt-4o",
-    "max_tokens": 70,
     "wake_up_word": "didier",
-
-    # Brique TTS (didier_vision/ai/tts.py)
-    "gpt_voice": "alloy",
-    "alsa_channel": 1,
 
     # Historique de conversation (didier_vision/db/chat_db.py) — db/ gardé sur
     # disque (utile V2/streaming) mais gitignoré, jamais commité.
     "db_directory": os.path.join(DATA_DIR, "db") + os.sep,
     "chat_db": "chat.db",
 
-    # Captures caméra (didier_vision/ai/camera.py)
+    # Dossier des photos (aucun lecteur depuis le lot S4-a : ai/camera.py, sans importeur, supprimé)
     "pictures_folder": os.path.join(DATA_DIR, "medias", "pictures") + os.sep,
 
     # --- Brique conversation temps réel (V2 streaming) ---------------------
@@ -422,7 +415,17 @@ config = {
     # réplique sur 4 du banc s'est fait couper à 200 en plein JSON d'émotion
     # (émotion perdue). 300 = marge sans ouvrir la porte aux tirades
     # (la longueur reste tenue par AI_REALTIME_RULES, pas par ce plafond).
-    "chat_llm_max_tokens": 300,
+    # 400 depuis S4-a (08/12) : la réplique est l'entrée JSON de l'outil `dire` (banc S4-0, forme
+    # B : 400).
+    "chat_llm_max_tokens": 400,
+    # Réponse qui suit la réponse du CORPS, et tour de continuation d'une tâche (lot S4-a, banc
+    # S4-0 du 08/12, variante Bb) : Sonnet 5.5 sans réflexion (« minimal » -> réflexion coupée
+    # `between_tools` + effort low, llm_providers.anthropic_thinking_options). 0 promesse sur 60
+    # au banc de cohérence contre 2 pour Haiku, toutes deux dans cette réponse-là ; premier mot
+    # 1,46 s médian (0,66 s pour Haiku), payé seulement aux tours de geste. Sonnet refuse l'outil
+    # forcé : il ne reçoit que `dire` (llm_providers.OUTIL_FORCE_REFUSE).
+    "chat_llm_apres_corps_model": "anthropic/claude-sonnet-5.5",
+    "chat_llm_apres_corps_extra_body": {"reasoning": {"effort": "minimal"}},
 
     # STT local (didier_vision/ai/stt.py, FasterWhisperStt) : "base" retenu comme
     # meilleur compromis précision/latence au 10/07. Repli documenté : "tiny"
@@ -513,7 +516,7 @@ config = {
     # Réflexion ordinaire (événements + battement de fond) : Haiku, peu cher.
     "reflection_model": "anthropic/claude-haiku-5.5",
     "reflection_extra_body": {"reasoning": {"effort": "medium"}},
-    # Demande explicite de Didier (clé "reflechir" = instruction complexe de
+    # Demande explicite de Didier (`demande_au_regisseur` = instruction complexe de
     # David) : rare, c'est là que l'intelligence compte → Sonnet.
     "reflection_deep_model": "anthropic/claude-sonnet-5.5",
     "reflection_deep_extra_body": {"reasoning": {"effort": "medium"}},

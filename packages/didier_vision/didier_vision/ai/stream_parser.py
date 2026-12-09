@@ -1,43 +1,26 @@
-"""Découpage d'un flux LLM (deltas de streaming) en événements de jeu :
-phrases à dire, didascalies (*...*) à jouer, émotion JSON de fin de message.
+"""Découpage d'un flux de texte (la réplique de `dire`, au fil de l'eau) en événements de jeu :
+phrases à dire, didascalies (*...*) à jouer.
 
-QUOI : logique PURE, stdlib uniquement (re/dataclasses) + réutilise
-       didier_vision.ai.emotion_parser.extract_emotion_json (déjà stdlib-only) pour
-       ne PAS dupliquer le contrat "dernier bloc {...} valide gagne" — ce
-       module ne fait qu'orchestrer QUAND appeler extract_emotion_json (au
-       flush, sur le texte retenu) plutôt que de réimplémenter le parsing JSON.
-POURQUOI en streaming : le TTS doit pouvoir commencer à parler dès la première
-       phrase complète reçue de l'API, sans attendre la fin de la réponse —
-       mais les didascalies (*rit*) et le JSON d'émotion de fin ne doivent
-       JAMAIS être lus à voix haute, et peuvent être coupés n'importe où par
-       les frontières de deltas de l'API (un delta peut s'arrêter au milieu
-       d'un mot, d'une astérisque, ou d'un caractère JSON).
+QUOI : logique PURE, stdlib uniquement.
+POURQUOI en streaming : le TTS doit pouvoir commencer à parler dès la première phrase complète
+       reçue, sans attendre la fin de la réponse — mais les didascalies (*rit*) ne doivent JAMAIS
+       être lues à voix haute, et peuvent être coupées n'importe où par les frontières de morceaux.
 
-Machine à états à 3 régimes, mutuellement exclusifs :
-  - NORMAL      : les caractères s'accumulent dans le buffer de phrase, une
-                  frontière de phrase (SENTENCE_BOUNDARY) déclenche l'émission
-                  d'une Sentence dès qu'elle est vue (pas besoin d'attendre le
-                  flush).
-  - DIDASCALIE  : entre deux '*', les caractères s'accumulent à part (jamais
-                  mêlés au texte à dire) ; le '*' fermant émet la Didascalie.
-  - HOLDBACK    : dès qu'un '{' apparaît HORS didascalie, tout ce qui suit
-                  (dans le delta courant ET tous les suivants) est retenu tel
-                  quel, sans plus AUCUNE détection de phrase/didascalie — on
-                  ne sait pas encore si c'est vraiment le JSON de fin ou juste
-                  une accolade parlée, seul le flush (fin de flux garantie)
-                  peut trancher via extract_emotion_json (qui gère déjà le cas
-                  "plusieurs blocs {...} : seul le dernier compte", donc une
-                  accolade parlée AVANT le vrai JSON final ne pose pas
-                  problème : elle finit simplement dans le texte de la Sentence
-                  retournée par extract_emotion_json).
+Machine à deux régimes, mutuellement exclusifs :
+  - NORMAL      : les caractères s'accumulent dans le buffer de phrase, une frontière de phrase
+                  (SENTENCE_BOUNDARY) émet une Sentence dès qu'elle est vue.
+  - DIDASCALIE  : entre deux '*', les caractères s'accumulent à part (jamais mêlés au texte à
+                  dire) ; le '*' fermant émet la Didascalie.
+
+Lot S4-a (08/12) : le troisième régime (HOLDBACK, le JSON d'émotion en fin de réplique) est parti
+avec ce JSON — l'émotion est un champ de l'outil `dire` (didier_vision.ai.outils). Une accolade
+est désormais du texte comme un autre.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from typing import List
-
-from didier_vision.ai.emotion_parser import extract_emotion_json
 
 # Frontière de phrase : un ou plusieurs espaces PRÉCÉDÉS d'un terminateur de
 # phrase (., !, ?, …). Lookbehind (pas consommé par le split) : le
@@ -55,37 +38,23 @@ class Didascalie:
     action: str  # sans les astérisques
 
 
-@dataclass(frozen=True)
-class Emotion:
-    params: dict
-
-
 class StreamPerformanceParser:
     """Consomme un flux LLM delta par delta. Pas de recharge possible après
     flush() : instancier un nouveau parser pour un nouveau message (le flux
     de conversation en crée un par tour, cf. chat_node V2)."""
 
     def __init__(self):
-        # Texte en attente : buffer de phrase en régime NORMAL, ou texte
-        # retenu tel quel (accolade comprise) une fois en régime HOLDBACK.
         self._buffer = ""
         self._in_didascalie = False
         self._didascalie_buffer = ""
-        self._holdback = False
 
     def feed(self, delta: str) -> List[object]:
         """Traite un nouveau fragment de texte reçu du LLM. Retourne la liste
         des événements (Sentence/Didascalie) que ce fragment a permis de
-        conclure — jamais d'Emotion ici, elle n'est produite qu'au flush()."""
+        conclure."""
         events: List[object] = []
 
-        for idx, ch in enumerate(delta):
-            if self._holdback:
-                # Régime HOLDBACK déjà actif (reliquat d'un delta précédent) :
-                # plus aucune interprétation, tout le reste part tel quel.
-                self._buffer += delta[idx:]
-                break
-
+        for ch in delta:
             if self._in_didascalie:
                 self._consume_didascalie_char(ch, events)
                 continue
@@ -101,21 +70,9 @@ class StreamPerformanceParser:
                 self._didascalie_buffer = ""
                 continue
 
-            if ch == "{":
-                # Bascule en HOLDBACK : même raison de vider d'abord les
-                # phrases complètes (ordre chronologique). Seul le reliquat
-                # incomplet de self._buffer (pas de frontière de phrase vue)
-                # part avec le '{' et la suite dans le holdback — le texte
-                # déjà confirmé comme phrase a été émis juste avant.
-                events.extend(self._extract_sentences())
-                self._holdback = True
-                self._buffer += delta[idx:]
-                break
-
             self._buffer += ch
 
-        if not self._holdback:
-            events.extend(self._extract_sentences())
+        events.extend(self._extract_sentences())
 
         return events
 
@@ -130,9 +87,8 @@ class StreamPerformanceParser:
             self._didascalie_buffer += ch
 
     def flush(self) -> List[object]:
-        """Fin de flux : vide tout ce qui reste en attente. Une didascalie
-        jamais refermée ou un JSON incomplet/invalide dégradent proprement en
-        texte parlé plutôt que d'être perdus silencieusement."""
+        """Fin de flux : vide tout ce qui reste en attente (une didascalie jamais refermée reste
+        une didascalie, le reliquat de texte une phrase)."""
         events: List[object] = []
 
         if self._in_didascalie:
@@ -143,24 +99,9 @@ class StreamPerformanceParser:
             self._didascalie_buffer = ""
             self._in_didascalie = False
 
-        if self._holdback:
-            text, params = extract_emotion_json(self._buffer)
-            if params is not None:
-                if text.strip():
-                    events.append(Sentence(text=text.strip()))
-                events.append(Emotion(params=params))
-            else:
-                # Pas de JSON valide (absent, incomplet ou invalide) : le
-                # texte retenu — accolade comprise — redevient une Sentence
-                # normale plutôt que d'être perdu.
-                if self._buffer.strip():
-                    events.append(Sentence(text=self._buffer.strip()))
-            self._buffer = ""
-            self._holdback = False
-        else:
-            if self._buffer.strip():
-                events.append(Sentence(text=self._buffer.strip()))
-            self._buffer = ""
+        if self._buffer.strip():
+            events.append(Sentence(text=self._buffer.strip()))
+        self._buffer = ""
 
         return events
 

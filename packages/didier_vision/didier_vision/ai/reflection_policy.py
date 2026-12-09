@@ -237,7 +237,7 @@ class SpontaneousPolicy:
         jamais de remarque en marche dessus) — l'appelant ne doit donc
         appeler allow() que s'il a de quoi envoyer."""
         if deep:
-            # Réponse à une DEMANDE de Didier (clé "reflechir") : TOUJOURS
+            # Réponse à une DEMANDE de Didier (`demande_au_regisseur`) : TOUJOURS
             # envoyée, quoi qu'en dise le LLM — Didier a promis « je reprends
             # la parole quand j'ai la réponse » (personas.REFLECT_TEMPLATE) et
             # David attend. Vu au banc ROS du 23/10 : parler=False rendu sur

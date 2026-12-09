@@ -340,3 +340,18 @@ def test_t90_raisons_d_un_geste_refuse_en_zone_arret():
         "devant toi.")
     assert ce.RAISONS_GESTE["corps_sur_attente"] == "quelque chose était trop près de toi"
     assert ce.RAISONS_GESTE["corps_sur_coince"] == "tu étais coincé"
+
+
+# --- Lecture par la bouche (ex-didier_vision geste_dabord.lire_corps_etat, lot S4-a) ---------
+# Fumée du 27/11 : un appel à `lire()` avec un seul argument tuait le nœud chat à la première
+# publication ; la logique est ici, pure, testée en l'APPELANT.
+
+def test_phrase_lisible_d_un_etat_valide():
+    brut = ce.encoder(ce.EtatCorps(ce.EMPECHE, "seance_non_lancee", "david_console", None, None,
+                                   ce.Ici(), "Tu es arrêté : la séance n'est pas lancée."), 0)
+    assert ce.phrase_lisible(brut) == ("Tu es arrêté : la séance n'est pas lancée.", True)
+
+
+@pytest.mark.parametrize("brut", ['{"pas": "un etat"}', "pas du json", "", "{}", None])
+def test_phrase_lisible_illisible_ne_leve_jamais_et_dit_l_ignorance(brut):
+    assert ce.phrase_lisible(brut) == ("Tu ne sais pas où en est ton corps.", False)

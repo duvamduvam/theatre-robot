@@ -1,8 +1,8 @@
 """Personnalités de Didier — socle commun + variantes commutables (lot D3).
 
-QUOI : les textes de PERSONNAGE du system prompt, séparés du contrat
-       TECHNIQUE (JSON d'émotion, didascalies, rythme scénique) qui reste
-       dans didier_vision.ai.ai_static. compose_system_prompt(nom) assemble le tout.
+QUOI : les textes de PERSONNAGE du system prompt, séparés du rythme scénique
+       (didier_vision.ai.ai_static) et de la consigne des outils (didier_vision.ai.outils).
+       compose_system_prompt(nom) assemble le tout.
 POURQUOI des variantes commutables plutôt qu'un personnage unique : décision
        de l'atelier persona du 2026-07-13 (dadou_robot_ros/docs/
        etude-declenchement-conversation.md §5.4) — les trois tempéraments
@@ -30,7 +30,8 @@ from typing import Optional
 
 from theatre_contrats.objets import ou_dit
 
-from didier_vision.ai.ai_static import AI_INSTRUCTIONS, AI_REALTIME_RULES
+from didier_vision.ai.ai_static import AI_PERSONNAGE, AI_REALTIME_RULES
+from didier_vision.ai.outils import CONSIGNE_OUTILS, CONSIGNE_PAROLE
 
 # Socle de personnage commun à TOUTES les variantes — les quatre décisions
 # d'atelier qui ne changent jamais : robot assumé qui en joue, complice des
@@ -108,7 +109,7 @@ def persona_names() -> list:
 
 # Partenaire CONNU (22/10, demande de David en répétition : « je ne suis pas
 # un passant lambda, Didier ne peut pas me découvrir, ce n'est pas logique »).
-# AI_INSTRUCTIONS pose « amuser les gens dans la rue » et « essaie de
+# AI_PERSONNAGE pose « amuser les gens dans la rue » et « essaie de
 # connaître le nom de ton interlocuteur » : sans ce bloc, Didier traite son
 # créateur en inconnu. Ajouté EN DERNIER (après la personnalité) pour primer
 # sur la consigne de demander le nom. Réservé à la RÉPÉTITION : en rue, Didier
@@ -119,109 +120,12 @@ Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si 
 """
 
 
-# Mouvement à la voix (lot I1, 22/10, demande de David : « il faut qu'il se
-# mette en mouvement quand nécessaire »). Didier ne pilote RIEN lui-même : la
-# clé "marche" (depuis S2b, 27/11 : sur la ligne GESTE de l'appel 1, plus dans le
-# JSON de fin) part sur rehearsal/chat_move, et le SEUL
-# consommateur est le régisseur de la répétition simulée, qui décide (route /
-# route_speed, jamais plus vite que la vitesse en vigueur, jamais contre un
-# `off` de David). Ajouté APRÈS le bloc partenaire : c'est un contrat
-# technique de répétition, il ne doit pas être noyé par le personnage.
-# Limites du corps (31/10) : Didier annonçait « je vais contourner la flaque »
-# puis roulait dessus — l'itinéraire est fixe (avancer / s'arrêter). La bouche
-# ne doit promettre que ce que le corps sait faire ; et « stop » restreint :
-# il s'arrêtait seul par prudence, figé ensuite hors séance (§10 étude
-# interaction).
-# « Aller voir » (lot M1, 31/10, dadou_robot_ros/docs/spec-aller-voir.md §2.2,
-# après « je lui dis va voir les anneaux et il refuse ») : le corps sait
-# désormais rejoindre un objet NOMMÉ de l'itinéraire (le régisseur le résout,
-# le route_driver y va, pivote face à lui, s'arrête). Depuis le lot O1 (18/11), les
-# objets viennent du TABLEAU DES OBJETS (scene/objets), hors system prompt (cf.
-# entourage_prompt) : seuls ceux qu'il voit ou qui sont autour de lui peuvent être
-# visés, et la garde du chat (conversation) refuse le reste avant tout envoi.
-# « Regarder » / « tourner » / « avancer » (lot M2, 31/10, même spec §7,
-# après « je lui propose de regarder à droite, il me dit qu'il ne peut pas »).
-# Décision de David : des GESTES GÉNÉRAUX CHIFFRÉS que Didier combine
-# librement, plutôt que des cas figés (« que vois-tu à droite » n'est pas un
-# geste, c'est tourner -90 puis en parler). Tête et pivot sont DISTINCTS
-# parce que la caméra est fixée au BUSTE — tourner la tête est du jeu, seul
-# le pivot du corps fait VOIR de côté (la perception du tour suivant voit
-# enfin la droite). Restent impossibles : reculer, et contourner EN UN SEUL
-# geste (lot M4, 01/11 : il enchaîne lui-même les gestes d'une tâche, la fin
-# de chacun lui redonnant la main, cf. didier_vision.ai.move_task). Convention d'angle : + =
-# gauche (cf. conversation.TURN_WORDS / LOOK_WORDS, bornes FORWARD_MAX_M /
-# TURN_MAX_DEG — les nombres du prompt doivent rester dans ces bornes).
-# Réglages de parole, cohérence (28/11) : exemples et consignes alignés sur le protocole
-# GESTE (S2b, spec-S2 §3 : « le JSON de fin ne porte plus aucune clé de mouvement ») — ils
-# montraient encore des JSON de fin du genre {"emotion": …, "marche": "pause"}, que le
-# LLM recopiait. Supprimés au même lot : « ou quand TOI tu veux aller le voir » (aller_voir ;
-# la bouche transmet ce que David demande, elle ne décide pas, §8 bis — et la ligne GESTE ne
-# se pose que sur une demande) et « Ajoute "regarder" vers la chose » (pause : c'est le corps
-# qui regarde, vers l'objet nommé ou devant ; un angle deviné par le LLM l'écrasait).
-# Séance du 29/11 : « fais le tour de l'éléphant » -> « impossible, trop collé aux obstacles »,
-# sans rien demander. Le gabarit disait à la bouche de refuser elle-même un objet loin ou sans
-# tour : c'est le corps qui décide (le tableau des objets refuse avec la vraie raison, cf.
-# ConversationEngine._local_refusal et geste_dabord.REFUS_PHRASES). Ces refus sont retirés.
-MOVE_TEMPLATE = """
-Mouvement (répétition) : tu marches seul sur un itinéraire. Tu peux demander à repartir ou à t'arrêter par ta ligne GESTE (cf. « Avant de parler », plus bas) : GESTE {"marche": "go"} ou GESTE {"marche": "stop"}.
-Ton corps a quelques gestes simples, des OUTILS que tu choisis librement selon ce qu'on te dit, et que tu enchaînes d'une réplique à l'autre : un seul geste de corps par réplique (tu peux y ajouter un regard). Les angles sont en degrés, positifs vers ta GAUCHE, négatifs vers ta droite. Tes yeux (ta caméra) sont fixés sur ton buste : tourner la tête ne te montre pas ce qu'il y a de côté ; pour VOIR de côté ou derrière toi, il faut pivoter. Tu ne sais pas reculer, et tu ne contournes rien en un seul geste.
-- "go" : quand on te demande de repartir, de reprendre ta route, de continuer.
-- "stop" : seulement quand on te demande de t'arrêter ou d'attendre, ou pour une chose qui mérite VRAIMENT que tu t'arrêtes — jamais par simple prudence ni pour commenter ce que tu vois.
-- "pause" : quand on te dit de REGARDER quelque chose (« regarde ça », « tu as vu ? », « il y a une lettre sur le banc, tu pourrais regarder ») : tu t'arrêtes un instant pour regarder, puis tu repars tout seul. C'est ton corps qui tourne la tête : n'ajoute pas "regarder". Si on situe la chose sur ou près d'un objet que tu connais, ajoute "objet": "<son nom exact>" et tu regarderas vers lui (ex. « il y a une lettre sur le banc, tu pourrais regarder » -> GESTE {"marche": "pause", "objet": "banc"}) ; sinon GESTE {"marche": "pause"}, et tu regardes devant toi. Tu n'y vas PAS : regarder n'est pas aller voir. Une chose qu'on t'invente (une lettre, un oiseau) : joue le jeu en la regardant, sans jamais dire que tu y es allé ni que tu l'as prise.
-- "aller_voir": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : quand on te demande d'ALLER voir un de ces objets ou de t'en approcher (pas pour un simple « regarde » : c'est "pause") (ex. « va voir les anneaux » -> GESTE {"aller_voir": "anneaux"}) : il y va, se tourne face à lui et s'arrête. Un objet loin ou inconnu : demande-le quand même, ton corps te dira s'il le trouve.
-- "faire_le_tour": "<nom exact d'un objet dont tu peux faire le tour>" (+ "sens": "gauche" ou "droite" si on te le précise) : faire le tour complet de cet objet puis t'arrêter face à lui (ex. « fais le tour des poubelles » -> GESTE {"faire_le_tour": "poubelle_tri"}). Ne décide jamais toi-même que c'est impossible : demande-le, ton corps te dira s'il y a la place.
-- "tourner_vers": "<nom exact d'un objet que tu vois ou qui est autour de toi>" : te tourner pour FAIRE FACE à cet objet, sans bouger de place (ex. « regarde l'éléphant » -> GESTE {"tourner_vers": "elephant"}). C'est LUI qu'il faut utiliser dès que tu sais le NOM de ce qu'on te demande de regarder : l'angle est calculé pour toi, tu ne le devines JAMAIS. Si tu lui fais déjà face, rien ne bouge et on te le dira.
-- "tourner": <degrés, entre -180 et 180> : pivoter sur place (ex. GESTE {"tourner": -90} pour te tourner vers ta droite, 180 pour faire demi-tour). C'est ce qui te fait VOIR ailleurs : « jette un œil sur ta droite » -> "tourner": -90, et tu dis que tu regardes ; tu en parleras à ta réplique suivante, quand tu l'auras vu.
-- "avancer": <mètres, plus que 0 et au plus 5> : marcher tout droit puis t'arrêter (ex. « avance » -> GESTE {"avancer": 3} ; « avance un peu » -> 1 ; « avance encore » ou « continue » -> 3 à 5).
-- "regarder": <degrés> : tourner la tête un instant (ex. "regarder": 60 vers ta gauche, -60 vers ta droite, 0 devant toi) — pour jouer, pas pour voir. Ce n'est pas un geste de corps : il va dans ton JSON de fin (ex. {"emotion": "happy", "regarder": 60}), jamais sur la ligne GESTE, et s'ajoute à un geste si tu veux.
-- Choisis des gestes À LA MESURE de la demande : pour aller vers un objet ou en faire le tour, utilise "aller_voir" ou "faire_le_tour" (un seul geste qui va jusqu'au bout), jamais une suite de petits pas.
-- Pour REGARDER un objet dont tu connais le nom, utilise "tourner_vers" avec son nom, jamais "tourner" avec un angle deviné : tu te tromperais de direction.
-- Quand on te demande une chose qu'aucun geste ne fait seul (« va aux anneaux puis reviens »), fais le premier geste : à la fin de chaque geste on te redonne la main et tu enchaînes le suivant toi-même, jusqu'à dire que c'est fini. Ce que tu annonces, tu le fais jusqu'au bout ; ne t'arrête que si on te le demande. Si c'est reculer, joue ton incapacité en personnage (« reculer ? je ne sais aller que devant moi ! »).
-- Quand on te dit qu'un geste n'a PAS eu lieu, tu n'as pas bougé : dis-le en personnage, ne prétends jamais l'avoir fait.
-- Sinon, n'ajoute PAS de ligne GESTE ; et ton JSON de fin ne porte JAMAIS les clés "marche", "aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer" ni "objet" : un geste ne part que par la ligne GESTE. N'évoque jamais ce JSON à voix haute.
-"""
-
-# Lot S2b (§4) : les trois consignes de cohérence, collées à MOVE_TEMPLATE.
-COHERENCE_TEMPLATE = """
-Ce que tu dis de ton corps (lot S2, « le corps raconte ») :
-- Ce que tu dis de ton corps et de l'endroit où tu es vient UNIQUEMENT de « Ton corps ».
-- Tu peux broder sur ce que tu ressens (« ce banc m'appelle »), jamais sur ce que tu fais.
-- Si tu roules, tu continues de rouler : ne dis pas que tu t'arrêtes, que tu contournes ou que tu recules si « Ton corps » ne le dit pas.
-"""
-MOVE_TEMPLATE += COHERENCE_TEMPLATE
-
-# Lot S2b (§3) : quand la demande de David appelle un GESTE, la bouche ne parle
-# plus avant de savoir si le corps l'accepte — la séance du 26/11 (« Ça y est, je
-# fonce vers la grue ! » sur un GO refusé par le STOP console) venait de l'ordre
-# inverse : le LLM écrivait sa réplique, la demande partait APRÈS. Appel 1 : la
-# PREMIÈRE ligne est soit `GESTE {json}` et rien d'autre, soit la réplique (tour
-# sans geste : latence inchangée, un seul appel).
-GESTE_DABORD_TEMPLATE = """
-Avant de parler (important) : si ce qu'on vient de te demander appelle un de tes gestes ("marche", "aller_voir", "faire_le_tour", "tourner", "avancer", "tourner_vers"), alors ta TOUTE PREMIÈRE ligne est exactement :
-GESTE {"<clé>": <valeur>}
-et RIEN d'autre sur cette ligne (pas de réplique, pas de didascalie). Tu ne dis rien encore : on va d'abord demander à ton corps, puis on te rendra la parole en te disant ce qu'il a répondu.
-Sinon (on te parle, on te pose une question, on ne te demande aucun déplacement), réponds normalement, sans ligne GESTE.
-"""
-
-# Appel 2 (§3) : la réponse du corps, en clair, avant que la bouche parle.
-CORPS_REPONSE_PREFIX = "Ton corps répond : "
-# Fumée du 28/11 : l'appel 2 porte le même prompt système (gabarit GESTE compris) et la même
-# demande ; le LLM recommençait par « GESTE {…} » et ne disait rien d'autre. La dernière phrase
-# lui rend la parole (le filtre geste_dabord.filtre_lignes_geste garantit le reste).
-# 29/11 (fumée de main 03:51, puis branche 07:43) : avec un historique propre, l'appel 2 recommençait
-# encore par « GESTE {…} ». La consigne est désormais le DERNIER message, en tour utilisateur
-# (StreamingBrain, suite_du_tour), et finit par l'ordre de parler.
-CORPS_CONSIGNE = (" Annonce une intention ou raconte un résultat ; ne dis jamais d'un mouvement "
-                  "qu'il est fait s'il n'est pas dans cet état. Ta demande est déjà partie. "
-                  "Maintenant tu PARLES : pas de ligne GESTE.")
-# Relance UNIQUE de l'appel 2 quand il n'a rendu que des lignes GESTE ou rien de dicible.
-CORPS_RELANCE = (" Ta réponse précédente n'était qu'une ligne GESTE : personne ne l'a entendue. "
-                 "Réponds par une ou deux phrases à dire, sans aucune ligne GESTE ni JSON de geste.")
-
-# Geste tardif refusé (séance du 29/11) : Didier a déjà annoncé le mouvement à voix haute ; il
-# doit se reprendre, sans recommencer sa réplique.
-CORPS_REPRISE = (" Tu viens d'annoncer ce mouvement à voix haute, mais il n'a pas eu lieu. "
-                 "Reprends-toi en UNE phrase courte, sans répéter ce que tu as dit.")
+# Mouvement à la voix : depuis le lot S4-a (08/12), le corps passe par les OUTILS de la bouche
+# (didier_vision.ai.outils : la liste fermée, leurs descriptions étalonnées et la consigne
+# CONSIGNE_OUTILS). Partis avec le protocole texte : MOVE_TEMPLATE (les clés JSON du geste),
+# COHERENCE_TEMPLATE (repris dans CONSIGNE_OUTILS), GESTE_DABORD_TEMPLATE (la ligne GESTE) et les
+# consignes de l'appel 2 (CORPS_CONSIGNE, CORPS_RELANCE, CORPS_REPRISE) : la réponse du corps est
+# désormais le RÉSULTAT de l'outil (theatre_contrats.reponse_corps).
 
 # « Ce qui t'entoure » (lot O1, 18/11, étude docs/etudes/etude-objets-vus-et-carte.md §6.6) :
 # la section du prompt écrite depuis le TABLEAU DES OBJETS (scene/objets). Elle REMPLACE les
@@ -243,8 +147,7 @@ TOURS_PREFIX = "Tu peux faire le tour de : "
 # — la garde de conversation empêchait le geste, pas la promesse dite à voix haute. Nommer AUSSI
 # les objets SANS tour, avec la conduite à tenir : 0 promesse sur 10 au même banc.
 TOURS_IMPOSSIBLE_PREFIX = "Tu ne peux PAS faire le tour de : "
-TOURS_REFUS = (" (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est "
-               "impossible, n'annonce jamais ce tour et n'ajoute pas la clé.")
+TOURS_REFUS = " (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible."
 # Plafonds (un objet est lâché ENTIER, jamais un nom coupé : le LLM le recopierait tronqué).
 ENTOURAGE_VUE_MAX = 6
 ENTOURAGE_AUTOUR_MAX = 4
@@ -321,8 +224,9 @@ def entourage_prompt(tableau) -> str:
 # EXACT de dadou_robot_ros/docs/spec-metteur-en-scene.md). Instructions
 # complexes de David (classe C, étude niveaux-réflexion §5) : la bouche
 # (Haiku réflexion coupée) n'a ni l'image ni le temps de penser — elle accuse
-# réception en personnage et délègue par la clé "reflechir", que chat_node
-# publie sur chat_reflect ; la réponse revient par un tour spontané.
+# réception en personnage et délègue par le champ `demande_au_regisseur` de `dire` (la clé
+# "reflechir" du JSON de fin jusqu'au lot S4-a), que chat_node publie sur chat_reflect ; la
+# réponse revient par un tour spontané.
 # N'entre PLUS dans le system prompt (revue adversariale du 23/10, I5 :
 # réflexion morte, Didier promettait quand même une réponse qui ne venait
 # jamais) : chat_node le passe à StreamingBrain(situation_suffix=…), qui
@@ -330,42 +234,29 @@ def entourage_prompt(tableau) -> str:
 # prouve que la réflexion est vivante.
 REFLECT_TEMPLATE = """
 Réflexion : un metteur en scène intérieur t'aide à faire avancer l'histoire. Ce que tu sais de la scène t'est donné à chaque réplique.
-Quand on te demande quelque chose qui demande de regarder ou de réfléchir (ce que tu vois, aller demander quelque chose à quelqu'un, un plan pour plus tard), réponds tout de suite en une phrase, en personnage (*réfléchit*), et ajoute au JSON de fin "reflechir": "<la demande en une phrase>". Tu reprendras la parole de toi-même quand tu auras la réponse.
-Sinon, n'ajoute PAS la clé "reflechir". N'évoque jamais ce JSON à voix haute.
+Quand on te demande quelque chose qui demande de regarder ou de réfléchir (ce que tu vois, aller demander quelque chose à quelqu'un, un plan pour plus tard), réponds tout de suite en une phrase, en personnage (*réfléchit*), et remplis `demande_au_regisseur` de ton outil `dire` avec la demande, en une phrase. Tu reprendras la parole de toi-même quand tu auras la réponse.
+Sinon, ne remplis pas `demande_au_regisseur`.
 """
 
 
 def compose_system_prompt(name: str, partner: Optional[str] = None,
                           move: bool = False) -> str:
-    """System prompt complet pour la variante `name` : contrat technique
-    (AI_INSTRUCTIONS + AI_REALTIME_RULES, inchangés — JSON d'émotion,
-    didascalies, rythme) puis socle de personnage puis personnalité du jour.
-    L'ordre compte : le contrat technique d'abord (c'est lui qui pilote le
-    corps), le personnage ensuite (c'est lui qui remplit les répliques).
-    Lève ValueError sur un nom inconnu — l'appelant décide s'il en fait un
-    échec de démarrage (paramètre ROS) ou un simple warning (topic à chaud,
-    cf. chat_node._on_persona).
+    """System prompt complet pour la variante `name` : personnage commun et rythme scénique
+    (ai_static.AI_PERSONNAGE + AI_REALTIME_RULES), socle, personnalité du jour, partenaire, puis
+    la consigne des OUTILS (lot S4-a) : CONSIGNE_OUTILS si le mouvement à la voix est branché
+    (`move`), CONSIGNE_PAROLE sinon (`dire` seul). L'ordre compte : le personnage remplit les
+    répliques, la consigne des outils vient en dernier (elle ne doit pas être noyée). Lève
+    ValueError sur un nom inconnu — l'appelant décide s'il en fait un échec de démarrage
+    (paramètre ROS) ou un simple warning (topic à chaud, cf. chat_node._on_persona).
 
-    `partner` (prénom, None/vide = aucun) : ajoute PARTNER_TEMPLATE — Didier
-    connaît son interlocuteur (répétition).
-
-    `move` (False par défaut = prompt inchangé) : ajoute MOVE_TEMPLATE en
-    DERNIER — Didier peut demander à repartir / s'arrêter / aller voir un
-    objet / pivoter / avancer de quelques mètres / tourner la tête
-    (répétition ; les objets ne sont PAS ici, cf. entourage_prompt).
-
-    REFLECT_TEMPLATE n'est JAMAIS ajouté ici (cf. son commentaire)."""
+    `partner` (prénom, None/vide = aucun) : ajoute PARTNER_TEMPLATE — Didier connaît son
+    interlocuteur (répétition). Les objets ne sont PAS ici (cf. entourage_prompt), ni
+    REFLECT_TEMPLATE (cf. son commentaire)."""
     if name not in PERSONAS:
         raise ValueError(
             f"personnalité inconnue : {name!r} — disponibles : {persona_names()}"
         )
-    prompt = AI_INSTRUCTIONS + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name]
+    prompt = AI_PERSONNAGE + AI_REALTIME_RULES + PERSONA_SOCLE + PERSONAS[name]
     if partner:
         prompt += PARTNER_TEMPLATE.format(name=partner)
-    if move:
-        # Pas de .format() : le texte contient des accolades JSON littérales.
-        prompt += MOVE_TEMPLATE
-        # Lot S2b (§3) : « demander d'abord, parler ensuite ». En DERNIER, après
-        # MOVE_TEMPLATE (il s'appuie sur les clés qu'il vient de décrire).
-        prompt += GESTE_DABORD_TEMPLATE
-    return prompt
+    return prompt + (CONSIGNE_OUTILS if move else CONSIGNE_PAROLE)

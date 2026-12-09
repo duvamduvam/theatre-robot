@@ -31,8 +31,7 @@ class RosMessage:
     time_ms: int = 0
 
 
-# Émotion GPT (didier_vision.ai.ai_static.AI_INSTRUCTIONS demande explicitement une
-# valeur parmi ["anger", "disgust", "happy", "surprise", "neutral"], mais on
+# Émotion de `dire` (didier_vision.ai.outils.EMOTIONS : une valeur de la liste fermée), mais on
 # tolère aussi "sad"/"sadness"/"love" ici — plus permissif que le prompt
 # actuel, pour ne pas avoir à retoucher ce mapping si le prompt évolue) ->
 # nom d'expression dans json/expressions.json (repo dadou_robot_ros).
@@ -94,15 +93,15 @@ def speaking_stop() -> List[RosMessage]:
 
 
 def emotion(params: Optional[dict]) -> List[RosMessage]:
-    """Traduit les paramètres d'émotion extraits par
-    didier_vision.ai.emotion_parser.extract_emotion_json en expression faciale.
+    """Traduit l'émotion de l'outil `dire` (entrée {"emotion": …}, didier_vision.ai.outils) en
+    expression faciale.
     - params vide/None : rien à jouer, liste vide (pas d'erreur : c'est l'état
-      normal quand GPT n'a pas mis de clé "emotion" dans son JSON de fin).
+      normal quand la réplique n'a pas d'émotion).
     - "neutral" : cas spécial, face "stop" (pas d'expression figée, retour à
       l'état neutre du visage — différent de idle() ci-dessous seulement par
       intention documentée, même payload en pratique).
     - valeur inconnue du mapping : liste vide (on ignore plutôt que planter —
-      même philosophie défensive que extract_emotion_json)."""
+      même philosophie défensive que le reste de la bouche)."""
     if not params:
         return []
     key = params.get("emotion") if isinstance(params, dict) else None

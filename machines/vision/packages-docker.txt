@@ -4,8 +4,7 @@
 # Outils pip dans le conteneur
 python3-pip
 
-# Audio : lecture TTS (didier_vision/ai/tts.py, PyAudio) + diagnostic ALSA
-# (aplay/arecord). V2 (chat_node) : arecord/aplay ne sont PLUS juste du
+# Audio : arecord/aplay. V2 (chat_node) : ils ne sont PLUS juste du
 # diagnostic — didier_vision/audio/mic.py et didier_vision/audio/playback.py les lancent
 # en subprocess pour de vrai (capture micro + lecture TTS/bips), cf.
 # docker-compose-arm.yml (montage /etc/asound.conf + /dev/snd).
@@ -22,6 +21,7 @@ portaudio19-dev
 libasound2-plugins
 
 # Build helper requis pour compiler le binding C de PyAudio contre portaudio
+# (PyAudio et portaudio19-dev SANS importeur depuis le lot S4-a : ticket T104)
 python3-dev
 
 # Diagnostic caméra USB (v4l2-ctl) — la capture elle-même passe par opencv (pip)

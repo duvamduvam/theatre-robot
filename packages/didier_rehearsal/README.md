@@ -104,12 +104,13 @@ de chaque objet (le sélecteur oriente le regard d'une lubie).
 
 ## Lot I1 — mouvement à la voix (étude §13.11, 22/10)
 
-Didier peut demander à repartir ou à s'arrêter : la clé `"marche": "go"|"stop"`
-de son JSON de fin part de `chat_node` (dépôt vision, seulement si
+Didier peut demander à repartir ou à s'arrêter : depuis le lot S4-a (08/12), par les outils
+`repartir` / `s_arreter` de la bouche (`didier_vision.ai.outils` ; avant : la clé `"marche"`
+de son JSON de fin), publiés par `chat_node` (dépôt vision, seulement si
 `CHAT_MOUVEMENT` est posé — banc de répétition) sur **`rehearsal/chat_move`**.
 Contrat depuis le lot S1 (25/11, `docs/spec-S1-ordres-propositions.md`) :
 `{"cmd": "go"|"stop"|"pause", "origine": "david"|"didier"}` — `david` pour un mot
-d'arrêt et ce que David demande, `didier` pour le `marche: stop` interprété par le
+d'arrêt et ce que David demande, `didier` pour le `s_arreter` décidé par le
 LLM (et les reprises et lubies du sélecteur) ; les anciennes formes
 (`json.dumps("go"|"stop")`, objet sans `origine`) sont lues `david`
 (`theatre_contrats.chat_move.lire_chat_move`). Le régisseur décide (`director.VoiceMove`, pur) et

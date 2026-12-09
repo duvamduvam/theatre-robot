@@ -1,0 +1,354 @@
+"""La bouche aux outils dans le moteur de conversation (lot S4-a, 08/12).
+
+CE QUE CES TESTS GRAVENT (étude etude-s4-regisseur-bouche.md §3.3, §4) : un geste demandé par
+outil part au corps AVANT toute parole, et la réponse du corps est le RÉSULTAT de l'outil, en
+clair, que la réponse suivante lit ; le regard vers un objet absent est refusé, jamais remplacé
+(E1, séance du 06/12) ; un stop n'attend rien ; une continuation ne relance pas la route. Le
+cerveau est un faux qui rend des événements d'outils scriptés (aucun réseau).
+"""
+import pytest
+
+from didier_vision.ai import conversation as conv
+from didier_vision.ai import outils
+from didier_vision.ai.conversation import ConversationEngine
+from didier_vision.ai.move_task import CLOSE_FAILED_DIT, MoveTask
+from theatre_contrats.objets import Objet, Tableau
+
+PARTI = "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+
+
+def _dire(texte, **entree):
+    return [outils.Dire(texte), outils.DireFini(dict({"emotion": "happy", "texte": texte}, **entree))]
+
+
+class _Tour:
+    def __init__(self, reponses):
+        self._reponses = reponses
+        self.resultats = []
+        self.clos = False
+
+    def reponse(self):
+        yield from (self._reponses.pop(0) if self._reponses else [])
+
+    def resultat(self, phrase):
+        self.resultats.append(phrase)
+
+    def clore(self):
+        self.clos = True
+
+
+class _Brain:
+    def __init__(self, *reponses):
+        self._reponses = list(reponses)
+        self.tours = []
+
+    def tour(self, texte, **kwargs):
+        t = _Tour(self._reponses)
+        self.tours.append((texte, kwargs, t))
+        return t
+
+
+class _Mic:
+    sample_rate = 16000
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+class _Tts:
+    def __init__(self, journal):
+        self._journal = journal
+
+    def synthesize(self, texte):
+        self._journal.append(("dit", texte))
+        return b"", 22050
+
+
+class _Player:
+    def play(self, pcm, rate):
+        pass
+
+    def drain(self):
+        pass
+
+    def interrupt(self):
+        pass
+
+
+def _moteur(brain, *, reponse_du_corps=None, move_task=None, tableau=None, on_reflect=None):
+    """Moteur de test : le corps répond `reponse_du_corps(demande)` (None = muet) DANS on_move,
+    comme le sélecteur en ~20 ms ; tout est noté dans un seul journal ordonné."""
+    journal = []
+    moteur = None
+
+    def on_move(demande):
+        journal.append(("ordre", demande))
+        if reponse_du_corps is not None:
+            r = reponse_du_corps(demande)
+            if r is not None:
+                moteur.note_reponse_corps(dict(r, demande=demande))
+
+    moteur = ConversationEngine(
+        mic=_Mic(), vad=None, stt=None, brain=brain, tts=_Tts(journal), player=_Player(),
+        publish=lambda msg: journal.append(("pub", msg.topic, msg.payload)),
+        on_move=on_move, on_look=lambda p: journal.append(("regard", p)),
+        on_reflect=on_reflect, move_task=move_task)
+    if tableau is not None:
+        moteur.set_objets(tableau)
+    return moteur, journal
+
+
+def _accepte(demande):
+    return {"effect": "accepted", "source": "jeu"}
+
+
+def _ordres(journal):
+    return [e[1] for e in journal if e[0] == "ordre"]
+
+
+def test_tour_sans_geste_une_reponse_dite_et_rangee():
+    brain = _Brain(_dire("Salut David."))
+    moteur, journal = _moteur(brain)
+    assert moteur._speak_reply("Bonjour") is True
+    texte, kwargs, tour = brain.tours[0]
+    assert (texte, kwargs["mode"]) == ("Bonjour", "humain")
+    assert ("dit", "Salut David.") in journal
+    assert tour.resultats == [] and tour.clos
+    assert [e for e in journal if e[:2] == ("pub", "face")][-1] == ("pub", "face", '"joie"')
+
+
+def test_le_geste_part_avant_toute_parole_et_le_corps_repond_au_llm():
+    brain = _Brain([outils.Geste("aller_voir", {"objet": "anneaux"})], _dire("J'y vais."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._speak_reply("Va voir les anneaux.")
+    tour = brain.tours[0][2]
+    assert tour.resultats == [PARTI]
+    i_ordre = journal.index(("ordre", {"cmd": "aller_voir", "objet": "anneaux", "origine": "david"}))
+    i_dit = journal.index(("dit", "J'y vais."))
+    assert i_ordre < i_dit
+    assert [e for e in journal if e[0] == "dit"] == [("dit", "J'y vais.")]
+
+
+@pytest.mark.parametrize("reponse, phrase", [
+    ({"effect": "dropped", "reason": "corps_sur_zone", "source": "jeu"},
+     "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."),
+    ({"effect": "dropped", "reason": "arrete", "verrou": "console", "source": "jeu"},
+     "Refusé : tu es arrêté par David, et seul son GO à la console te relance."),
+    ({"effect": "corps_indisponible", "reason": None, "source": "director"},
+     "Refusé : ton corps redémarre : il ne peut pas bouger pour l'instant."),
+])
+def test_refus_du_corps_donne_en_clair(reponse, phrase):
+    brain = _Brain([outils.Geste("avancer", {"metres": 3})], _dire("Non."))
+    moteur, _ = _moteur(brain, reponse_du_corps=lambda d: reponse)
+    moteur._speak_reply("Avance.")
+    assert brain.tours[0][2].resultats == [phrase]
+
+
+def test_corps_muet_la_bouche_doute(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.01)
+    brain = _Brain([outils.Geste("tourner", {"cote": "droite"})], _dire("Hm."))
+    moteur, journal = _moteur(brain)
+    moteur._speak_reply("Tourne à droite.")
+    assert _ordres(journal) == [{"cmd": "tourner", "angle_deg": -90, "origine": "david"}]
+    assert brain.tours[0][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
+
+
+def test_s_arreter_part_tout_de_suite_sans_attendre(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 30.0)       # une attente ici bloquerait le test
+    brain = _Brain([outils.Geste("s_arreter", {})], _dire("Je m'arrête."))
+    moteur, journal = _moteur(brain)
+    moteur._speak_reply("Stop, attends.")
+    assert _ordres(journal) == [{"cmd": "stop", "origine": "didier"}]
+    assert brain.tours[0][2].resultats == ["Fait : tu t'arrêtes."]
+
+
+TABLEAU = Tableau(objets=(
+    Objet(id="poi_table", nom="table_basse", distance_m=0.8, azimut_deg=180.0, cote="derriere",
+          atteignable=True),
+    Objet(id="poi_banc", nom="banc", distance_m=4.0, azimut_deg=20.0, cote="gauche", en_vue=True,
+          atteignable=True, tour=True)))
+
+
+def test_e1_regarder_un_objet_absent_est_refuse_jamais_remplace():
+    """Séance du 06/12 : « regarde le tabouret » -> regard vers la table basse. Le tabouret n'est
+    pas dans le tableau : la demande n'est pas publiée et la bouche lit le refus."""
+    brain = _Brain([outils.Geste("regarder", {"cible": "tabouret"})], _dire("Quel tabouret ?"))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
+    moteur._speak_reply("Regarde le tabouret, là.")
+    assert _ordres(journal) == []
+    assert not any(e[0] == "regard" for e in journal)
+    assert brain.tours[0][2].resultats == ["Refusé : tu ne connais pas d'objet de ce nom ici."]
+
+
+def test_regarder_un_objet_connu_pause_nommee_sans_regard_de_la_bouche():
+    brain = _Brain([outils.Geste("regarder", {"cible": "banc"})], _dire("Je regarde."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
+    moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc"}]
+    assert not any(e[0] == "regard" for e in journal)
+    assert brain.tours[0][2].resultats == [
+        "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
+
+
+def test_regarder_a_droite_pause_et_regard():
+    brain = _Brain([outils.Geste("regarder", {"cible": "droite"})], _dire("Tiens."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._speak_reply("Regarde à droite.")
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david"}]
+    assert ("regard", {"angle_deg": -60, "hold_ms": 4000}) in journal
+
+
+def test_avancer_en_arriere_refuse_sans_rien_publier():
+    brain = _Brain([outils.Geste("avancer", {"metres": -1})], _dire("Je ne sais pas reculer."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._speak_reply("Recule un peu.")
+    assert _ordres(journal) == []
+    assert brain.tours[0][2].resultats == ["Refusé : tu ne sais pas reculer."]
+
+
+def test_refus_du_tableau_ferme_la_tache_sans_le_redire():
+    """Lot « réglages de parole » (28/11), gardé : le refus local est déjà dit par la bouche (il est
+    le résultat de son outil) ; la tâche se ferme sans continuation qui le redirait."""
+    tache = MoveTask()
+    brain = _Brain([outils.Geste("faire_le_tour", {"objet": "table_basse", "sens": "gauche"})],
+                   _dire("Pas de place."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU, move_task=tache)
+    moteur._reply_with_stage("Fais le tour de la table basse.")
+    assert _ordres(journal) == []
+    assert brain.tours[0][2].resultats == ["Refusé : il n'y a pas la place d'en faire le tour."]
+    assert not tache.is_open() and tache.pop_suite() is None
+    assert tache.last_close == CLOSE_FAILED_DIT
+
+
+def test_continuation_ne_relance_pas_la_route():
+    brain = _Brain([outils.Geste("repartir", {})], _dire("C'est fini."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._serve_continuation("Ton geste est fini.")
+    assert brain.tours[0][1]["mode"] == "suite"
+    assert _ordres(journal) == []
+    assert brain.tours[0][2].resultats == ["Refusé : ta route reprendra d'elle-même après ton geste."]
+
+
+def test_tour_spontane_mode_dire_seul():
+    brain = _Brain(_dire("Il fait beau."))
+    moteur, _ = _moteur(brain)
+    moteur._speak_reply("(Silence.)", direction="Parle du temps.", spontaneous=True)
+    assert brain.tours[0][1] == {"mode": "spontane", "direction": "Parle du temps."}
+
+
+def test_demande_au_regisseur_transmise():
+    demandes = []
+    brain = _Brain(_dire("Je réfléchis.", demande_au_regisseur="  Que voit-il à droite ?  "))
+    moteur, _ = _moteur(brain, on_reflect=demandes.append)
+    moteur._speak_reply("Qu'est-ce qu'il y a à droite ?")
+    assert demandes == ["Que voit-il à droite ?"]
+
+
+# --- Relecture Fable de S4-a ---------------------------------------------------------------
+
+def test_c3_l_accepted_d_un_stop_ne_passe_pas_pour_la_reponse_au_geste():
+    """La réponse du corps est appariée à SA demande : un « accepted » du jeu à un stop (tardif,
+    d'une garde précédente) arrivé pendant l'attente n'est pas la réponse au geste ; le vrai
+    refus qui suit, si."""
+    stop = {"cmd": "stop", "origine": "david"}
+    refus = {"effect": "dropped", "reason": "corps_sur_zone", "source": "jeu"}
+    brain = _Brain([outils.Geste("avancer", {"metres": 3})], _dire("Bloqué."))
+    moteur, journal = _moteur(brain)
+    retenues = []
+
+    def on_move(demande):
+        # Aucune assertion ici : _emit_move avale les exceptions du callback (ordre perdu, jamais
+        # le tour) — on relève, on vérifie après.
+        journal.append(("ordre", demande))
+        retenues.append(moteur.note_reponse_corps({"effect": "accepted", "source": "jeu", "demande": stop}))
+        retenues.append(moteur.note_reponse_corps(dict(refus, demande=demande)))
+    moteur._on_move = on_move
+    moteur._speak_reply("Avance.")
+    assert retenues == [False, True]
+    assert brain.tours[0][2].resultats == [
+        "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."]
+
+
+def test_c3_seule_une_reponse_a_une_autre_demande_le_corps_reste_muet(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.01)
+    brain = _Brain([outils.Geste("avancer", {"metres": 1})], _dire("Hm."))
+    moteur, _ = _moteur(brain, reponse_du_corps=None)
+    moteur._on_move = lambda d: moteur.note_reponse_corps(
+        {"effect": "accepted", "source": "jeu", "demande": {"cmd": "go", "origine": "david"}})
+    moteur._speak_reply("Avance un peu.")
+    assert brain.tours[0][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
+
+
+@pytest.mark.parametrize("geste", [
+    outils.Geste("repartir", {}), outils.Geste("aller_voir", {"objet": "banc"}),
+    outils.Geste("tourner", {"cote": "gauche"}), outils.Geste("avancer", {"metres": 2}),
+    outils.Geste("faire_le_tour", {"objet": "banc", "sens": "gauche"}),
+    outils.Geste("tourner_vers", {"objet": "banc"}), outils.Geste("regarder", {"cible": "droite"}),
+    outils.Geste("s_arreter", {}),
+])
+def test_c5_tour_spontane_n_emet_jamais_aucun_geste(geste):
+    """Lot S1 (« le régisseur décide, la bouche raconte ») : même si un cerveau rendait un geste
+    en tour spontané, rien ne part — ni ordre, ni regard — et rien n'est raconté."""
+    brain = _Brain([geste], _dire("Je bouge !"))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
+    moteur._speak_reply("(Silence.)", direction="Bouge.", spontaneous=True)
+    assert [e for e in journal if e[0] in ("ordre", "regard", "dit")] == []
+    assert brain.tours[0][2].resultats == []
+
+
+class _GardeArretee:
+    """Écoute garde dont l'arrêt vocal vient de tomber."""
+    def __init__(self):
+        import threading
+        self.interrupted, self.lock = threading.Event(), threading.Lock()
+        self.interrupted.set()
+
+
+def test_c9_stop_vocal_entre_le_geste_parti_et_la_reponse_du_corps():
+    """Le geste est parti, un « Stop ! » tombe avant la réponse du corps : la bouche ne lit rien,
+    ne parle pas, et aucune réponse 2 n'est demandée."""
+    brain = _Brain([outils.Geste("aller_voir", {"objet": "banc"})], _dire("J'y vais !"))
+    moteur, journal = _moteur(brain, tableau=TABLEAU)
+
+    def on_move(demande):
+        journal.append(("ordre", demande))
+        moteur._guard = _GardeArretee()        # l'arrêt vocal, juste après la publication
+    moteur._on_move = on_move
+    moteur._speak_reply("Va voir le banc.")
+    assert _ordres(journal) == [{"cmd": "aller_voir", "objet": "banc", "origine": "david", "id": "poi_banc"}]
+    assert [e for e in journal if e[0] == "dit"] == []
+    assert brain.tours[0][2].resultats == []
+    assert brain._reponses == [_dire("J'y vais !")]          # la réponse 2 n'a jamais été demandée
+
+
+def _tache_ouverte(moteur):
+    moteur._turn_request = "Va voir le banc."
+    moteur._move_task.gesture_emitted("Va voir le banc.", False, 0.0,
+                                      gesture={"cmd": "aller_voir", "objet": "banc"})
+    assert moteur._move_task.is_open()
+
+
+def test_c9_s_arreter_ferme_la_tache():
+    tache = MoveTask()
+    brain = _Brain([outils.Geste("s_arreter", {})], _dire("Je m'arrête."))
+    moteur, _ = _moteur(brain, move_task=tache)
+    _tache_ouverte(moteur)
+    moteur._speak_reply("Attends.")
+    assert not tache.is_open() and tache.last_close == "stop"
+
+
+def test_c9_le_mot_d_arret_reel_part_et_la_tache_est_close():
+    """Par le chemin réel du mot d'arrêt (_reply_with_stage -> is_emergency_stop) : le stop de
+    David part AVANT le LLM, et la tâche est close — par la parole de David, qui la ferme d'abord
+    (« tour humain », lot M4) ; le stop la trouverait déjà close."""
+    tache = MoveTask()
+    brain = _Brain(_dire("D'accord."))
+    moteur, journal = _moteur(brain, move_task=tache)
+    _tache_ouverte(moteur)
+    moteur._reply_with_stage("Stop !")
+    assert not tache.is_open() and tache.last_close == "tour humain"
+    assert _ordres(journal) == [{"cmd": "stop", "origine": "david"}]
+    assert journal.index(("ordre", {"cmd": "stop", "origine": "david"})) < journal.index(("dit", "D'accord."))

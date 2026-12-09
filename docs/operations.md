@@ -589,7 +589,7 @@ cite encore l'ancien nom.
 ## La vision `didier_vision` (lot L1e-3d, 08/11)
 
 L'ex-package `vision` est `packages/didier_vision/` (code `didier_vision/`, tests `test/`,
-launch `launch/vision.launch.py`, outil `tools/banc_bouche.py` depuis L1e-4c) ; exécutables,
+launch `launch/vision.launch.py`, outil `tools/banc_s4_0.py` — ex-`banc_bouche.py`, parti au lot S4-a) ; exécutables,
 nœuds et topics inchangés. Sa conf (ex `conf/` et `mediamtx/`) est `machines/vision/` depuis
 L1e-4c (copiée dans `src/vision/conf/` du Pi) ; `DIDIER_VISION_DATA_DIR` des tests hôte vise
 toujours `legacy/dadou_vision_ros/` (`db/`, `medias/` d'exécution, non suivis). Il exige SON venv (le venv robot n'a pas `sqlobject`) :
@@ -651,7 +651,8 @@ fournisseur de ce qu'Anthropic ne fait pas (STT Voxtral, modèles non Claude). C
   étendu (champ `image`), qui doit trouver l'image SANS `/run/secrets/didier.env`. À vérifier
   ensuite : ligne `chat démarré (… llm=anthropic:claude-haiku-5-5 puis openrouter:…)` dans le
   journal du conteneur, page scène « Anthropic, secours OpenRouter », `ecart-pi.sh vision` vert.
-- **Latence mesurée** (16/11, `tools/banc_bouche.py --fournisseur openrouter|anthropic`, persona
+- **Latence mesurée** (16/11, ex-`tools/banc_bouche.py` — protocole GESTE, parti au lot S4-a ; la mesure
+  de la forme à outils est celle du banc S4-0, `tools/banc_s4_0.py`, étude S4 §3.4 —, persona
   bougon, 15 scénarios × 2, Haiku 5.5, hors conteneur) : premier mot médian **0,62 s** (max 1,74 s)
   par OpenRouter, **0,53 s** (max 0,59 s) en direct ; mêmes gestes 27/30, JSON 30/30.
   Hors conteneur : `PYTHONPATH=packages/didier_vision:packages/dadou_utils_ros:packages/theatre_contrats`,

@@ -210,6 +210,9 @@ GESTES_VERS_UN_OBJET = ("aller_voir", "tour_de", "tourner_vers")
 # n'irait pas voir. La garde « atteignable » (10 m) ne s'y applique donc pas — seules
 # « inconnu » et « pas ici » valent (on ne se tourne pas vers ce qu'on ne situe pas).
 GESTES_SANS_DEPLACEMENT = ("tourner_vers",)
+# « Regarde <objet> » = la pause du sélecteur, objet nommé (chat_move.CHAT_MOVE_PAUSE, champ
+# CHAT_MOVE_PAUSE_OBJET) : seule la garde « inconnu » s'y applique (lot S4-a).
+REGARD_VERS_UN_OBJET = "pause"
 
 
 @dataclass(frozen=True)
@@ -230,6 +233,14 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     validate-objets.sh : l'épreuve éprouve CE code, pas une copie (revue O1, 19/11). Les autres
     commandes passent (Garde() sans objet)."""
     cmd = intent.get("cmd") if isinstance(intent, dict) else None
+    if cmd == REGARD_VERS_UN_OBJET and intent.get("objet"):
+        # Lot S4-a (outil `regarder`) : un regard vers un objet que le tableau ne connaît pas est
+        # REFUSÉ (« unknown »), jamais remplacé par un autre (séance du 06/12 : « regarde le
+        # tabouret » regardait la table basse). Connu, il passe, où qu'il soit : se tourner la
+        # tête ne déplace rien.
+        r = resoudre(tableau, intent.get("objet"))
+        return Garde("unknown", None, r.objet) if r.statut == INCONNU or r.objet is None \
+            else Garde(None, None, r.objet)
     if cmd not in GESTES_VERS_UN_OBJET:
         return Garde()
     r = resoudre(tableau, intent.get("objet"))

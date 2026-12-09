@@ -36,11 +36,34 @@ Hors du package, dans le dossier désigné par **`DIDIER_VISION_DATA_DIR`** (lu 
 
 `conf/` (et l'ancien flux vidéo `conf/mediamtx/`) = `machines/vision/` du dépôt depuis L1e-4c (11/11),
 copié par Ansible ; `medias/` et `db/` sont des fichiers d'exécution du Pi (voix téléchargée,
-historique), absents du dépôt. L'outil `tools/banc_bouche.py` (banc des modèles de la bouche) vit dans ce
-package, non installé. `banc_pointage.py` (17/11 : un modèle de vision sait-il montrer l'objet nommé, et où
+historique), absents du dépôt. L'outil `tools/banc_s4_0.py` (banc de la bouche : formes d'appel du
+08/12, et rejeu du banc de cohérence sur le code de prod, étape `prod`) vit dans ce package, non
+installé ; `banc_bouche.py` et `banc_coherence.py` (protocole GESTE) sont partis au lot S4-a. `banc_pointage.py` (17/11 : un modèle de vision sait-il montrer l'objet nommé, et où
 tombe-t-il au sol ? — `docs/etudes/etude-objets-vus-et-carte.md` §4 et §14) en est sorti en L5 (T15) :
 il lit les fichiers de `didier_rehearsal` et `didier_sim`, c'est donc un outil d'assemblage,
 `atelier/outils/banc_pointage.py` ; son test reste ici.
+
+## La bouche aux outils (lot S4-a, 08/12)
+
+La bouche (`ai/conversation.py`, `ai/llm_stream.py`) ne rend plus de texte libre : à chaque réponse,
+le LLM remplit UN outil de la liste fermée de `ai/outils.py` — un geste (`aller_voir`, `faire_le_tour`,
+`tourner_vers`, `tourner`, `avancer`, `regarder`, `s_arreter`, `repartir`), ou `dire` (la réplique, lue
+au fil de l'eau, et l'émotion). Étude : `docs/etudes/etude-s4-regisseur-bouche.md` §3-§4, banc S4-0.
+
+| Réponse | Modèle | Outils offerts | Choix |
+|---|---|---|---|
+| 1, David parle | Haiku 5.5, réflexion coupée (`chat_llm_model`) | gestes + `dire` | outil forcé (`any`) |
+| après la réponse du corps | Sonnet 5.5 sans réflexion (`chat_llm_apres_corps_model`) | `dire` seul | `auto` (Sonnet refuse l'outil forcé) |
+| continuation d'une tâche (M4) | Sonnet 5.5 | gestes + `dire` | `auto` |
+| tour spontané | Haiku 5.5 | `dire` seul | `dire` forcé |
+| secours OpenRouter, réponse 1 | même modèle | `dire` seul + « ton corps redémarre » | `dire` forcé |
+
+Un geste part au corps (`rehearsal/chat_move`) AVANT toute parole ; la bouche attend la réponse du
+jeu (0,5 s au plus) et la lit comme RÉSULTAT de l'outil (phrases de `theatre_contrats.reponse_corps` :
+parti / fait / refusé + raison / sans réponse). Sans mouvement à la voix (vrai robot), `dire` seul.
+L'historique garde les appels d'outils. Interface d'attente pour S4-b (fin du geste remise à la
+bouche) : `llm_stream.Tour.resultat(phrase)` pour un geste du tour, et le tour de continuation
+(`mode=SUITE`) servi par `MoveTask` pour la fin d'un geste — rien d'autre n'est ajouté ici.
 
 ## Variables d'environnement
 

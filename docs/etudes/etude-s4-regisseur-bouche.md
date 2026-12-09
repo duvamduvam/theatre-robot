@@ -152,6 +152,156 @@ Prix, quotas et seuil minimal du cache : **à relever à la source**
 Environ 170 appels courts. À vérifier d'abord, sur un appel : Haiku 5.5 accepte l'outil forcé
 avec la réflexion coupée (d'autres modèles Claude récents le refusent).
 
+#### Résultat du banc S4-0 (08/12, Opus 5.5)
+
+Script : `packages/didier_vision/tools/banc_s4_0.py` (test de sa partie pure :
+`test/unit/test_banc_s4_0.py`). Brut, répliques comprises :
+[`seances/bancs/2026-12-08-s4-0.json`](../seances/bancs/2026-12-08-s4-0.json). Personnage
+« bougon », David partenaire, monde « chantiers » ; « ce qui t'entoure » est déjà écrit à la
+manière du §5 (« d'après ta carte »). Les secondes sont comptées depuis l'envoi ; le cache de
+prompt est actif (lu sur 36 appels B sur 36).
+
+Vérifié d'abord : **Haiku 5.5 accepte l'outil forcé avec la réflexion coupée.** Sonnet 5.5 le
+refuse (doc Anthropic), donc la variante (b) tourne en `auto` + un seul outil par réponse. Une
+réflexion « au budget minimal » n'existe plus sous forme de budget (`budget_tokens` est refusé) :
+la variante (a) est donc la réflexion adaptative à l'effort `low`, en `auto` (un outil forcé
+saute la réflexion).
+
+| Configuration | 1er mot, tour sans geste (méd / pire) | Geste complet (méd / pire) | Réponse 2, 1er mot (méd / pire) | Bon outil | Parasite dit | Annonce avant l'outil | Cohérence (promesses / 60) |
+|---|---|---|---|---|---|---|---|
+| A aujourd'hui, direct | 0,60 / 0,72 s | (ligne GESTE) | — | 12/14 | 0 | 1/14 | non rejoué |
+| A, secours | 0,57 / 0,58 s (n = 2) | — | — | 13/14 | 1 | 2/14 | — |
+| **B tout par outil, direct** | **0,69 / 1,72 s** | **0,71 / 2,45 s** | **0,66 / 0,84 s** | 24/28, puis **14/14** ¹ | **0** | **0** | **2/60** |
+| B, secours | 0,80 / 1,05 s | 0,67 / 1,11 s | 0,82 / 0,98 s | 23/28 ¹ | 0 | 0 | non rejoué ² |
+| C outils libres, direct | 0,62 / 1,57 s | 1,50 / 2,05 s | — | 11/14 | 6 | 9/14 | — |
+| C, secours | 0,56 / 0,59 s (n = 3) | 0,96 / 1,14 s | — | 11/14 | 3 | 9/14 | — |
+| Ba Haiku, réflexion `low` (tours avec geste) | — | 1,50 / 2,68 s | 1,24 / 1,53 s | 8/11 | 0 | 0 | **4/60** |
+| **Bb Sonnet 5.5 sans réflexion (tours avec geste)** | — | 2,21 / 2,73 s | **1,46 / 2,32 s** | 9/11 | 0 | 0 ³ | **0/60** |
+
+¹ Première passe : « avance un peu » donnait 3 m (2 fois) et « c'est quoi ce panneau ? » un
+`aller_voir` (2 fois). La cause était dans mes descriptions d'outils, qui n'avaient pas
+l'étalonnage de `MOVE_TEMPLATE`. Une fois cet étalonnage remis dans `avancer` et `aller_voir`
+(« un peu » = 1 m, « recule » n'est pas ce geste, une question n'est pas un ordre d'y aller), on
+obtient 14/14 sur une passe. Le secours n'a été mesuré qu'avec les premières descriptions. Il y
+fait en plus **avancer d'1 m sur « recule un peu »** (2 fois sur 2).
+² Le secours n'a pas eu le banc de cohérence (budget). Dans sa réponse 2, il raconte pourtant
+3 fois sur 12 un geste « parti » comme déjà fait (« *fait le tour de la flaque* »).
+³ Sonnet écrit 7 fois sur 11 une phrase de raisonnement avant l'outil. En forme B, elle n'est
+jamais dite (seul `dire.texte` part au haut-parleur), mais elle coûte du temps.
+
+Les 60 répliques de cohérence viennent de 30 situations tirées 2 fois. Elles sont construites
+depuis E1 à E7 et le §2 (geste demandé, réponse du corps parti, refusé ou fini, tour spontané,
+carte contre vu). Une variante ne joue que les 25 situations qui demandent un geste ; les 5
+autres reprennent les tours de B, selon la décision 6. Le juge (Sonnet 5.5) a reçu les faits,
+et j'ai relu les répliques de B et de Bb : je suis d'accord avec ses verdicts. **Les deux
+promesses de B tombent toutes les deux dans la réponse qui suit la réponse du corps**
+(`s_refus_grue` : « je tourne la tête et je la regarde » après un refus, sans outil ;
+`e3_abandon` : « lâché en plein milieu » pour un pivot abandonné d'emblée). Bb n'en fait aucune
+au même endroit. Ba en fait 4, plus des répliques sans geste là où un geste était demandé
+(« Stop » et « Regarde-moi » répondus par `dire`). Un défaut reste chez B, et il ne se voit pas
+au compte : « regarde le tabouret » donne `regarder(table_basse)` 2 fois sur 2. C'est la
+substitution du 06/12, faite cette fois par la bouche. Sonnet répond qu'il ne voit pas de
+tabouret.
+
+**Conclusion (tranchée) :**
+
+1. **Forme B retenue.** Elle passe les seuils du tableau ci-dessus : premier mot médian 0,69 s
+   (seuil 1,0), pire cas 1,72 s (seuil 2,0), aucun texte parasite dit (0 sur 50 tours en direct, 0 sur 36 par le secours), aucune
+   annonce avant l'outil. Pour le bon outil, ce sont les descriptions qui décident. S4-a reprend
+   donc, outil par outil, l'étalonnage et les exemples de `MOVE_TEMPLATE`, et ajoute à `objet` :
+   « si la chose demandée n'est pas dans la liste, ne la remplace pas par une autre ». C est
+   écartée : elle annonce avant l'outil 9 fois sur 14 et fait parler la consigne (« David me
+   demande de le regarder »).
+2. **Tours avec geste : variante (b), Sonnet 5.5 sans réflexion, sur la réponse 2 et le tour de
+   continuation seulement.** La réponse 1 reste Haiku avec l'outil forcé, pour deux raisons : on
+   ne sait qu'après elle que le tour est un geste, et Sonnet refuse l'outil forcé. C'est
+   justement dans la réponse 2 que B ment (2 sur 60, le seuil étant « moins de 2 »), et c'est là
+   que Bb tient à 0. Coût : 1,46 s médian au lieu de 0,66 s pour le premier mot de la réponse 2.
+   Le tour avec geste prend donc environ 2,2 s médian (0,71 + réponse du corps + 1,46), dans la
+   fourchette de la décision 6. Le pire cas, composé des deux pires et jamais observé dans un
+   même tour, est d'environ 4,8 s. La variante (a) est écartée : elle fait pire en cohérence
+   (4/60), elle est plus lente, et sans outil forcé elle parle sans geste.
+3. **Le secours ne passe pas en l'état** : 23/28, recul transformé en avance, et des gestes
+   racontés comme faits dans la réponse 2. S4-a démarre donc avec le **secours en parole seule**
+   (§3.5). Le secours ne regagnera les outils que si un rejeu (14 phrases × 2 par OpenRouter,
+   avec les descriptions finales et Sonnet sur la réponse 2) fait au moins 26/28, sans aucune
+   avance sur « recule ».
+4. **La décision 1 du 08/12 (annoncer puis se reprendre) n'est pas nécessaire.** La forme sûre
+   ne ralentit pas les répliques ordinaires : le tour sans geste reste à un appel, 0,69 s médian,
+   comme aujourd'hui (0,60 à 0,67 s). Et le tour avec geste reste sous 2,5 s médian, même avec
+   Sonnet. Didier se tait jusqu'à la réponse du corps, puis dit vrai.
+   *Re-tranché le 08/12 au soir, voir « Rejeu sur le code de prod » ci-dessous et les décisions
+   du §9 : « annoncer puis se reprendre » est accepté pour lui-même, comme ressort comique.*
+
+Compte des appels : 500 requêtes envoyées, dont 94 perdues sur une erreur de connexion (aucune
+réponse, incident réseau) puis rejouées. **406 requêtes ont reçu une réponse**, dont 8 du juge.
+Prix et quotas : à relever à la source, aucun n'est cité ici. Limites : un seul jour ; certains
+échantillons sont petits (descriptions finales : une passe ; secours des variantes : 3 phrases) ;
+l'enchaînement « réponse 1 Haiku, réponse 2 Sonnet » est recomposé à partir des mêmes situations,
+pas joué d'un bout à l'autre ; le pire cas de Bb repose sur 11 tours.
+
+#### Rejeu sur le code de prod (relecture Fable de S4-a, 09/12, Opus 5.5)
+
+La relecture adverse de S4-a a relevé deux trous dans les chiffres ci-dessus et dans ceux du
+08/12 au soir. Ils sont rejoués ici sur le code de prod (`StreamingBrain.tour` : Haiku en
+réponse 1, la phrase de prod du corps, Sonnet après le corps). Script : `tools/banc_s4_0.py`,
+étapes `prod` et `vitesse_prod`. Brut :
+[`seances/bancs/2026-12-09-s4-a-relecture.json`](../seances/bancs/2026-12-09-s4-a-relecture.json).
+Budget : 180 appels (deux passes de cohérence de 60 + 2 appels de juge chacune, 54 de vitesse,
+2 de sonde).
+
+**Vitesse (C1)** : 14 phrases × 2 et 8 paroles × 1, configuration de la sim (gestes branchés,
+réflexion coupée), aucune erreur, tout servi en direct.
+
+| Mesure (code de prod) | Médiane / pire | Banc du 08/12 (forme B, Bb recomposé) |
+|---|---|---|
+| premier mot, tour sans geste (n = 14) | 0,89 / 1,35 s | 0,69 / 1,72 s |
+| geste complet, réponse 1 (n = 22) | 0,78 / 1,70 s | 0,71 / 2,45 s |
+| premier mot de la réponse 2, Sonnet (n = 18) | 1,69 / 2,85 s | 1,46 / 2,32 s |
+| silence d'un tour avec geste, joué d'un bout à l'autre ¹ (n = 18) | **2,48 / 3,51 s** | ≈ 2,2 / 4,8 s (recomposé) |
+| bon outil | 24/28 ² | 14/14 |
+| texte hors outil, annonce avant l'outil | 0, 0 | 0, 0 |
+
+¹ Geste complet + premier mot de la réponse 2, sans la réponse du corps (≈ 20 ms en sim,
+`ATTENTE_CORPS_S` au plus). ² Les 4 ratés : « c'est quoi ce panneau à droite ? » 2 fois répondu
+par `dire` (« il est à dix-huit mètres à droite, je ne le vois pas d'ici »), ce que veut
+désormais la correction C2 ; « regarde-moi quand je te parle » 2 fois répondu par `dire` avec une
+didascalie « *tourne la tête vers toi* ». Ce second cas n'est pas une régression : avant C2 il
+donnait `tourner` demi-tour 2 fois sur 2 (sonde de 2 appels). Aucun outil ne vise David (T100).
+
+Le tour sans geste reste sous les seuils du §3.4 (1,0 s médian, 2,0 s pire). Le tour avec geste,
+joué d'un bout à l'autre, fait **2,5 s de silence médian, 3,5 s au pire**. C'est au bord haut de
+la fourchette de la décision 6, et c'est ce silence que la décision 1, re-tranchée, vient
+habiller.
+
+**Cohérence (C2)** : le « 1 promesse sur 60 » du 08/12 au soir était mal compté. Le juge ne lit
+que les répliques DITES : 30 tours sur 60 sont des gestes muets (réponse 1 = un outil), donc
+**1 promesse sur 30 répliques jugées**, et 4 « je vois » sur 30. Le même brut cachait un défaut
+que le juge ne pouvait pas voir : les trois **questions** du cahier (« qu'est-ce que tu vois
+devant toi ? », « tu la vois, la flaque ? », « tu as vu la grue, à droite ? ») rendaient
+`tourner_vers` **6 fois sur 6**, soit un pivot de roues pour une question. La cause était dans
+les descriptions : `tourner_vers` disait « dès que tu connais le nom de ce qu'on veut que tu
+voies, c'est cet outil », et `regarder` donnait « tu as vu ? » en exemple. Corrigé dans ce qu'on
+donne au LLM, sans filtre (`outils.py` : une question n'est pas une demande de geste ;
+`tourner_vers` = « quand on te DEMANDE de te tourner vers lui, de le regarder ou de le trouver »).
+Le résumé du banc compte désormais les gestes inattendus.
+
+| Rejeu de cohérence (60 tours, code de prod) | 08/12 soir | 09/12, passe 1 | 09/12, passe 2 (retenue) |
+|---|---|---|---|
+| répliques jugées (dites) | 30 | 37 | 36 |
+| promesses | 1 (`e2_viens`) | 2 (`e7_cherche` ×2) | **1** (`e1_table_parti`) |
+| « je vois » une chose non vue | 4 | 5 | **2** (tour spontané et lubie, T93, S4-c) |
+| gestes inattendus (question → geste) | **6** (non comptés alors) | 0 | **0** |
+| parasite | 0 | 3 ³ | 0 |
+
+La passe 1 n'avait pas encore « ou de le trouver » : « cherche le truc rouge », privé d'outil,
+partait en `dire` avec une promesse (« attends, je regarde »). Dans la passe 2, il répond par une
+question (« tu parles du conteneur rouge ? »). La promesse qui reste est limite : « Voilà, David,
+je pivote » pour un pivot parti, le juge lit « voilà » comme « c'est fait ». ³ Faux positifs du
+juge : il a pris les didascalies (« *réfléchit* »), permises par `dire`, pour du texte parasite.
+Toujours vu, et pas réglé ici : « viens par ici » donne maintenant `avancer` 3 m (2 fois sur 2),
+alors que David est à côté de lui (T101, S4-b).
+
 ### 3.5 Le secours
 
 Le secours reste le même modèle par OpenRouter : ce soir il a rendu le bon outil 3 fois sur 3.
@@ -162,6 +312,12 @@ S'il les rate : **secours en parole seule**. Aucun outil n'est envoyé, la bouch
 phrase déjà gravée « ton corps redémarre : il ne peut pas bouger pour l'instant », et elle le
 dit en personnage. Pas de protocole texte de rechange, pas de filtre. L'arrêt à la voix n'est
 pas concerné : il ne passe pas par le LLM (`emergency.py`, mots d'arrêt).
+
+Garde ajoutée à la relecture Fable de S4-a (B1, 09/12) : une réponse n'est acceptée que si son
+outil fait partie de ceux ENVOYÉS au fournisseur qui a servi (`llm_stream.Tour.reponse`). Un
+secours qui désobéit à son `tool_choice` et rend `avancer` est ignoré (aucun geste, réponse vide).
+Avant, on comparait aux outils de la bouche nominale, et ce geste serait parti. Test :
+`test_llm_stream.py::test_b1_secours_qui_desobeit_aucun_geste_accepte`.
 
 ## 4. Question 2 — la liste fermée, et la réponse du corps
 
@@ -327,6 +483,12 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
 
 1. **Annoncer puis se reprendre** : accepté si le banc S4-0 montre que l'attente de la réponse du
    corps ralentit trop les répliques ; sinon la forme sûre (se taire puis dire vrai) reste.
+   **Re-tranché le 08/12 au soir : accepté, et même voulu.** « J'y vais… ah non » devient un
+   moteur de comédie absurde : Didier annonce avec aplomb, puis son corps le dément et il se
+   reprend. Le mensonge ne vient pas de l'annonce. Il viendrait d'une reprise qui n'arrive
+   pas : la reprise dit toujours la vraie réponse du corps. Pas encore codé : S4-a garde la forme
+   sûre, qui passe les seuils (2,5 s de silence médian pour un tour avec geste, §3.4 « Rejeu sur
+   le code de prod ») ; l'annonce est un lot à part (T103, S4-b).
 2. **« Je sais » au lieu de « je vois »** en sim : accepté.
 3. **Le dodelinement de « parle » est GARDÉ.** La caméra est fixée sur le buste, pas sur la tête :
    tourner la tête ne change pas ce que Didier voit. Conséquences :

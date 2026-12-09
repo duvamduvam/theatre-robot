@@ -4,7 +4,7 @@ QUOI : is_emergency_stop(texte) dit si un énoncé compris par Didier est un
        ordre d'arrêt d'URGENCE (« Stop ! », « Didier, arrête ! »). Branché par
        ConversationEngine AVANT l'appel LLM : l'intention "stop" part sur
        rehearsal/chat_move dès la fin du STT, sans attendre la génération de
-       la réplique (le chemin LLM, clé "marche" du JSON de FIN, mettait
+       la réplique (le chemin LLM, alors la clé "marche" du JSON de fin, mettait
        ~1,5-2 s de plus — dadou_robot_ros/docs/etude-niveaux-reflexion.md §1).
 POURQUOI des mots-clés et pas le LLM : décision de David du 23/10 (étude
        §10, point 3) — mots-clés pour l'URGENCE SEULEMENT. Règle stricte :

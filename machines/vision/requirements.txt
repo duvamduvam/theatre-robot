@@ -1,9 +1,9 @@
 # Requirements MINIMAL — chaque ligne justifiée (V0 socle sain, cf. ARCHITECTURE.md).
 # Rien d'autre ne doit être ajouté sans raison documentée ici.
 
-# Client officiel OpenAI : GPT-4o (didier_vision/ai/interactions.py) et TTS
-# streaming (didier_vision/ai/tts.py). Version récente pour l'API Chat Completions
-# et le client audio streaming actuels.
+# Client officiel openai, pour OpenRouter (API compatible) : secours de la bouche
+# (didier_vision/ai/llm_providers.py) et STT distant (didier_vision/ai/stt.py).
+# Version récente pour l'API Chat Completions et /audio/transcriptions.
 openai>=1.50.0
 
 # SDK officiel Anthropic (16/11, décision de David) : la bouche et la réflexion parlent à
@@ -23,8 +23,9 @@ sqlobject
 # diag_port=0 : aucun thread/socket créé, cf. docstring du node).
 aiohttp
 
-# Lecture de la réponse TTS sur la sortie audio ALSA (didier_vision/ai/tts.py,
-# PyAudio.open + player_stream.write)
+# SANS IMPORTEUR depuis le lot S4-a (son seul lecteur, didier_vision/ai/tts.py, est
+# supprimé ; micro et lecture passent par arecord/aplay). Gardé jusqu'à un lot qui
+# reconstruit l'image vision et la vérifie sur le Pi (ticket T104).
 pyaudio~=0.2.14
 
 # Suivi de personne V1 (didier_vision/tracking/detector.py) : ObjectDetector
@@ -38,16 +39,16 @@ pyaudio~=0.2.14
 # On ne liste donc PAS opencv-python-headless ici : avoir les deux variantes
 # d'opencv dans le même conteneur provoque un conflit de FICHIERS à
 # l'installation (les deux paquets installent le même module cv2). Un seul
-# opencv dans le conteneur = celui apporté par mediapipe. didier_vision/ai/camera.py
-# continue de fonctionner à l'identique (même API cv2.VideoCapture/imwrite).
+# opencv dans le conteneur = celui apporté par mediapipe (didier_vision/tracking s'en sert).
 mediapipe==0.10.18
 
-# Capture caméra USB (didier_vision/ai/camera.py) : PLUS de ligne opencv-python-headless
+# cv2 (didier_vision/tracking) : PLUS de ligne opencv-python-headless
 # explicite (cf. commentaire mediapipe ci-dessus) — cv2 est fourni
 # transitivement par opencv-contrib-python (dépendance de mediapipe).
 
-# Traitement du signal pour l'effet de voix robotique (resample + tremolo),
-# didier_vision/ai/tts.py — gardé tel quel de la version historique.
+# numpy : effets de voix (didier_vision/audio/effects.py). scipy : SANS IMPORTEUR depuis
+# le lot S4-a (son seul lecteur, didier_vision/ai/tts.py, est supprimé) ; gardé
+# jusqu'au lot qui reconstruit et vérifie l'image vision (ticket T104).
 # numpy<2 : ÉPINGLÉ explicitement (pas juste laissé au résolveur pip) car
 # mediapipe 0.10.18 downgrade de toute façon numpy vers 1.26.4 — épingler ici
 # rend cette contrainte visible et documentée plutôt que subie silencieusement
@@ -76,7 +77,7 @@ av==14.2.0
 # V2 streaming : TTS local, voix DÉDIÉE à Didier (didier_vision/ai/tts_piper.py,
 # PiperTts) — même logique que faster-whisper ci-dessus : local, pas de
 # latence réseau, personnage propre plutôt que la voix OpenAI générique de
-# didier_vision/ai/tts.py. >=1.3 : version où l'API Python (PiperVoice.load +
+# l'ancien didier_vision/ai/tts.py (supprimé au lot S4-a). >=1.3 : version où l'API Python (PiperVoice.load +
 # synthesize_wav) est stable ; PIÈGE À SURVEILLER au build conteneur : wheel
 # cp312/aarch64 requis pour le Pi 5, comme faster-whisper — non testé en CI
 # (import différé dans tts_piper.py, requirements-test.txt ne l'installe pas).

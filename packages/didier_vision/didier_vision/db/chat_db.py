@@ -59,8 +59,8 @@ class ChatDB(SQLObject):
         # Compat descendante (bug corrigé le 2026-09-13, cf. add_assistant_text) :
         # les bases écrites avant la correction contiennent d'anciennes répliques
         # de Didier enregistrées à tort avec le rôle SYSTEM. Le VRAI prompt système
-        # n'est JAMAIS stocké ici — il est injecté à la volée par stream_reply()/
-        # generate_request() à chaque appel — donc toute entrée SYSTEM trouvée en
+        # n'est JAMAIS stocké ici — il est injecté à la volée par StreamingBrain.tour
+        # à chaque appel — donc toute entrée SYSTEM trouvée en
         # base ne peut être qu'une ancienne réplique du robot. On la requalifie en
         # ASSISTANT À LA LECTURE : sans ça, une session déjà ouverte au moment de
         # la mise à jour continuerait d'envoyer ces répliques au LLM comme des

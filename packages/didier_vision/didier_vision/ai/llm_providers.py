@@ -5,7 +5,12 @@ QUOI : choix du fournisseur (`resolve_provider`), traduction d'une requête au
       reflection.build_messages) vers l'API Messages d'Anthropic
       (`to_anthropic_request`), classement des erreurs qui justifient la
       bascule de secours (`is_fallback_error`), et deux adaptateurs aux mêmes
-      méthodes (`stream` streamé pour la bouche, `complete` pour la réflexion).
+      méthodes (`stream_outils` streamé pour la bouche, `complete` pour la réflexion).
+OUTILS (lot S4-a, 08/12, banc S4-0) : la bouche ne rend plus de texte libre, elle appelle
+      UN outil par réponse (didier_vision.ai.outils). `stream_outils` rend, des deux
+      fournisseurs, les mêmes événements normalisés : ("debut", nom, id), ("json", morceau),
+      ("fin",). Le texte hors outil n'est jamais lu (il ne peut pas être dit). Le préfixe
+      stable du system (outils + personnage) est mis en cache chez Anthropic.
 POURQUOI (décision de David du 16/11) : les modèles Claude passent DIRECTEMENT
       par l'API Anthropic (clé de David, crédit prépayé) ; OpenRouter reste (a)
       le SECOURS automatique quand Anthropic échoue — bascule journalisée, la
@@ -35,6 +40,8 @@ from __future__ import annotations
 import logging
 from typing import Callable, Iterator, Optional
 
+from didier_vision.ai import outils
+
 logger = logging.getLogger(__name__)
 
 PROVIDER_AUTO = "auto"
@@ -54,6 +61,9 @@ _THINKING_OFF = {
     "claude-haiku-5-5": {"type": "disabled"},
     "claude-sonnet-5-5": {"type": "between_tools"},
 }
+# Modèles qui REFUSENT l'outil forcé (doc Anthropic, banc S4-0 du 08/12 : Sonnet 5.5) : leur
+# `tool_choice` forcé devient `auto`, un seul outil par réponse. Clé : identifiant de config.
+OUTIL_FORCE_REFUSE = ("anthropic/claude-sonnet-5.5",)
 # reasoning.effort d'OpenRouter -> output_config.effort d'Anthropic (pas de
 # « minimal » chez Anthropic : réflexion coupée + effort low, le plus proche).
 _EFFORTS = {"minimal": "low", "low": "low", "medium": "medium", "high": "high"}
@@ -210,6 +220,7 @@ class AnthropicBackend:
         OpenRouter, pas trois essais qui retarderaient la parole.
         `api_key_loader` n'est appelé qu'à la construction du vrai client."""
         self.model = ANTHROPIC_MODEL_IDS[model]
+        self.config_model = model
         self._options = anthropic_thinking_options(self.model, extra_body)
         self._api_key_loader = api_key_loader
         self._timeout_s = timeout_s
@@ -237,13 +248,37 @@ class AnthropicBackend:
             request["system"] = system
         return request
 
-    def stream(self, messages: list, max_tokens: int) -> Iterator[str]:
-        """Deltas de texte, au fil de l'eau (blocs de réflexion ignorés)."""
+    def stream_outils(self, system: list, tours: list, declares: list, choix: dict,
+                      max_tokens: int) -> Iterator[tuple]:
+        """Un appel streamé AVEC outils. `system` : [partie stable, partie volatile…] — la
+        première est mise en cache (outils + personnage ne changent pas d'un tour à l'autre) ;
+        `tours` au format de l'API Messages (outils.vers_api) ; `declares` : les outils
+        offerts (format Anthropic, outils.OUTILS_GESTES / outil_dire) ; `choix` : {"type": "any" |
+        "auto"} ou {"type": "tool", "name": …}, un seul outil par réponse. Rend les événements
+        normalisés (cf. docstring de module) ; texte et réflexion ignorés."""
         self.last_stop_reason = None
-        with self._get_client().messages.stream(**self._request(messages, max_tokens)) as stream:
-            for text in stream.text_stream:
-                if text:
-                    yield text
+        blocs = [{"type": "text", "text": system[0], "cache_control": {"type": "ephemeral"}}]
+        if len(system) > 1 and "\n\n".join(system[1:]).strip():
+            blocs.append({"type": "text", "text": "\n\n".join(system[1:])})
+        request = dict(model=self.model, max_tokens=max_tokens, messages=tours, system=blocs,
+                       tools=[dict(o, strict=True, eager_input_streaming=True) for o in declares],
+                       tool_choice=dict(_choix(self.config_model, choix),
+                                        disable_parallel_tool_use=True),
+                       **self._options)
+        with self._get_client().messages.stream(**request) as stream:
+            dans_outil = False
+            for event in stream:
+                if event.type == "content_block_start":
+                    bloc = event.content_block
+                    dans_outil = bloc.type == "tool_use"
+                    if dans_outil:
+                        yield ("debut", bloc.name, bloc.id)
+                elif event.type == "content_block_delta" and dans_outil:
+                    if event.delta.type == "input_json_delta" and event.delta.partial_json:
+                        yield ("json", event.delta.partial_json)
+                elif event.type == "content_block_stop" and dans_outil:
+                    dans_outil = False
+                    yield ("fin",)
             self.last_stop_reason = stream.get_final_message().stop_reason
 
     def complete(self, messages: list, max_tokens: int) -> tuple:
@@ -292,20 +327,36 @@ class OpenRouterBackend:
             request["extra_body"] = self._extra_body
         return request
 
-    def stream(self, messages: list, max_tokens: int) -> Iterator[str]:
+    def stream_outils(self, system: list, tours: list, declares: list, choix: dict,
+                      max_tokens: int) -> Iterator[tuple]:
+        """Même contrat que AnthropicBackend.stream_outils, au format Chat Completions : outils
+        et tours traduits (outils.vers_openai, outils.vers_openai_messages). Pas d'événement de
+        fin par outil chez OpenRouter : un outil finit quand le suivant commence, ou au flux."""
         self.last_stop_reason = None
-        stream = self._get_client().chat.completions.create(
-            **self._request(messages, max_tokens, stream=True))
+        c = _choix(self.model, choix)
+        tool_choice = ("required" if c["type"] == "any" else "auto" if c["type"] == "auto"
+                       else {"type": "function", "function": {"name": c["name"]}})
+        stream = self._get_client().chat.completions.create(**self._request(
+            outils.vers_openai_messages("\n\n".join(p for p in system if p), tours), max_tokens,
+            stream=True, tools=outils.vers_openai(declares), tool_choice=tool_choice,
+            parallel_tool_calls=False))
+        courant = None
         for chunk in stream:
             if not chunk.choices:
-                # Chunk sans choix (ex. chunk final d'usage d'OpenRouter) :
-                # rien à lire, et choices[0] lèverait IndexError.
-                continue
-            self.last_stop_reason = (getattr(chunk.choices[0], "finish_reason", None)
-                                     or self.last_stop_reason)
-            delta = chunk.choices[0].delta.content
-            if delta:
-                yield delta
+                continue            # chunk final d'usage d'OpenRouter : rien à lire
+            choix0 = chunk.choices[0]
+            self.last_stop_reason = getattr(choix0, "finish_reason", None) or self.last_stop_reason
+            for appel in (getattr(choix0.delta, "tool_calls", None) or []):
+                if appel.index != courant:
+                    if courant is not None:
+                        yield ("fin",)
+                    courant = appel.index
+                    nom = appel.function.name if appel.function else None
+                    yield ("debut", nom, appel.id)
+                if appel.function and appel.function.arguments:
+                    yield ("json", appel.function.arguments)
+        if courant is not None:
+            yield ("fin",)
 
     def complete(self, messages: list, max_tokens: int) -> tuple:
         response = self._get_client().chat.completions.create(**self._request(messages, max_tokens))
@@ -315,22 +366,31 @@ class OpenRouterBackend:
         return choices[0].message.content or "", getattr(choices[0], "finish_reason", None)
 
 
-def stream_with_fallback(backends: list, messages: list, max_tokens: int,
-                         used: Optional[list] = None) -> Iterator[str]:
-    """Deltas du premier fournisseur qui répond. Bascule sur le suivant SEULEMENT
-    si l'échec arrive AVANT le premier delta (après, des mots sont déjà partis
-    au haut-parleur : on ne recommence pas une réplique) et si
-    is_fallback_error l'autorise ; journalisée en WARNING sans contenu.
-    `used` (liste) reçoit le fournisseur (objet) qui a effectivement servi."""
+def _choix(model: str, choix: dict) -> dict:
+    """`tool_choice` effectif : un choix forcé (« any » ou un outil nommé) devient « auto » pour
+    un modèle qui le refuse (OUTIL_FORCE_REFUSE) — l'appelant ne déclare alors que les outils
+    permis (la réponse qui suit la réponse du corps n'a que `dire`)."""
+    if model in OUTIL_FORCE_REFUSE and choix.get("type") != "auto":
+        return {"type": "auto"}
+    return dict(choix)
+
+
+def stream_with_fallback(backends: list, ouvrir: Callable, used: Optional[list] = None) -> Iterator:
+    """Événements du premier fournisseur qui répond ; `ouvrir(backend)` rend son itérateur (la
+    requête peut différer d'un fournisseur à l'autre : le secours est en parole seule). Bascule
+    sur le suivant SEULEMENT si l'échec arrive AVANT le premier événement (après, des mots sont
+    peut-être déjà partis au haut-parleur, ou un geste au corps : on ne recommence pas) et si
+    is_fallback_error l'autorise ; journalisée en WARNING sans contenu. `used` (liste) reçoit le
+    fournisseur (objet) qui a effectivement servi."""
     for index, backend in enumerate(backends):
         produced = False
-        deltas = backend.stream(messages, max_tokens)
+        events = ouvrir(backend)
         try:
-            for delta in deltas:
+            for event in events:
                 if not produced and used is not None:
                     used.append(backend)
                 produced = True
-                yield delta
+                yield event
             if not produced and used is not None:
                 used.append(backend)
             return
@@ -342,9 +402,9 @@ def stream_with_fallback(backends: list, messages: list, max_tokens: int,
                            backend.name, backend.model, describe_error(exc),
                            backends[index + 1].name, backends[index + 1].model)
         finally:
-            # Réplique interrompue (« stop » : ConversationEngine ferme le flux) ou
-            # échec : le flux HTTP du fournisseur est fermé tout de suite.
-            deltas.close()
+            # Réplique interrompue (« stop » : le moteur ferme le flux) ou échec : le flux HTTP
+            # du fournisseur est fermé tout de suite.
+            events.close()
 
 
 def complete_with_fallback(backends: list, messages: list, max_tokens: int) -> tuple:

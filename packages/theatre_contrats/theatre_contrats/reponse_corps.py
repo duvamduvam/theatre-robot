@@ -1,0 +1,88 @@
+"""La RÉPONSE DU CORPS à un geste de la bouche, en clair (lot S4-a, 08/12).
+
+Étude docs/etudes/etude-s4-regisseur-bouche.md §4.2 : depuis S4-a, la bouche demande un geste par
+un OUTIL, et le résultat de cet outil est une phrase que le LLM lit AVANT d'écrire sa réplique. Ces
+phrases vivaient dans la bouche (didier_vision.ai.geste_dabord.REFUS_PHRASES, lot S2b) ; elles
+sont ici, un seul endroit, pour que la bouche, le régisseur et les épreuves lisent les mêmes.
+
+Trois moments (§4.2) ; S4-a porte le premier, la fin du geste reste à S4-b :
+- tout de suite : PARTI (commencé, PAS fini), FAIT (rien à attendre), REFUSÉ + raison, ou SANS
+  RÉPONSE (jamais « accepté » par défaut : sans nouvelle, la bouche doute) ;
+- à la fin du geste : arrivé ou abandonné (S4-b, par `corps/etat.geste`).
+
+Les raisons sont les codes du contrat chat_move (réponse du sélecteur, du régisseur, ou de la garde
+de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py). Python PUR.
+"""
+
+# Réponse d'un geste parti : commencé, pas fini (banc S4-0, 08/12 : la forme qui ne fait pas
+# raconter le geste comme fait).
+PARTI = "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+# « Arrête-toi » (outil s_arreter) : un stop n'est jamais refusé ni ignoré (contrat chat_move).
+ARRETE = "Fait : tu t'arrêtes."
+# « Regarde » (pause du sélecteur) acceptée : il s'arrête, regarde, et la reprise est la sienne.
+REGARDE = "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."
+# « Repars » (go) accepté.
+REPART = "Parti : tu reprends ta route."
+SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
+# « Se tourner vers » un objet auquel il fait DÉJÀ face (lot S2c) : un succès sans mouvement.
+DEJA_FACE = "deja_face"
+DEJA_FACE_PHRASE = "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."
+REFUSE = "Refusé : {raison}."
+REFUS_INCONNU = "ton corps a refusé, pour une raison que tu ne connais pas"
+
+# Une phrase par raison de refus (codes de chat_move : réponse du jeu, du régisseur, ou de la garde
+# de la bouche). Données AU LLM, pas dites telles quelles : il les rejoue en personnage.
+REFUS_PHRASES = {
+    "arrete": "tu es arrêté par David, et seul son GO à la console te relance",
+    "arret_de_david": "tu es arrêté par David, et seul son GO à la console te relance",
+    "corps_sur": "ta sécurité te retient : tu ne peux pas avancer là",
+    # T90-a (06/12) : refus d'emblée en zone ARRET, textes de l'étude T90 §7.
+    "corps_sur_zone": "quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner",
+    "corps_sur_attente": "quelque chose est trop près de toi : tu attends que ça s'écarte",
+    "corps_sur_coince": ("tu es coincé : tu ne peux ni avancer, ni tourner, ni reculer ; demande à David "
+                         "de te dégager"),
+    "hors_seance": "la séance n'est pas lancée : tu ne pars pas de toi-même",
+    "sans_superviseur": "personne ne te surveille : tu ne peux pas bouger",
+    "pas_ici": "cet objet n'est pas ici",
+    "hors_atteinte": "cet objet est trop loin pour un seul geste",
+    "unknown": "tu ne connais pas d'objet de ce nom ici",
+    "no_position": "tu ne sais pas où il est",
+    "no_tour": "il n'y a pas la place d'en faire le tour",
+    "no_pose": "tu ne sais pas où tu es",
+    "invalid": "la demande est incompréhensible",
+    "illisible": "la demande est incompréhensible",
+    "recul": "tu ne sais pas reculer",
+    "hors_bornes": "c'est plus que ce que ton corps sait faire en un geste",
+    "corps_indisponible": "ton corps redémarre : il ne peut pas bouger pour l'instant",
+    # Refus propres à la bouche (lot M4 : une tâche close n'enchaîne plus ; la reprise après un
+    # geste est celle du sélecteur, un « repars » de continuation n'en ajoute pas).
+    "tache_close": "ta tâche est finie : tu ne fais plus de geste pour elle",
+    "reprise_du_corps": "ta route reprendra d'elle-même après ton geste",
+}
+
+
+def raison(reponse) -> str:
+    """Réponse de refus (contrat chat_move_reply) -> raison en clair. `reason` d'abord (sous-raison
+    du régisseur ou code du sélecteur), puis `effect` (refus du régisseur ou de la garde de la
+    bouche : « unknown », « no_tour »…). Inconnue -> REFUS_INCONNU (défaut sûr : un refus)."""
+    for cle in (reponse.get("reason"), reponse.get("effect")):
+        if isinstance(cle, str) and cle in REFUS_PHRASES:
+            return REFUS_PHRASES[cle]
+    return REFUS_INCONNU
+
+
+def resultat(cmd, reponse) -> str:
+    """Résultat de l'outil d'un geste `cmd` (« aller_voir », « pause », « go »…) pour la `reponse`
+    du corps (dict du contrat chat_move_reply, ou None si rien n'est venu à temps)."""
+    if not isinstance(reponse, dict):
+        return SANS_REPONSE
+    effet = reponse.get("effect")
+    if effet == DEJA_FACE:
+        return DEJA_FACE_PHRASE
+    if effet != "accepted":
+        return REFUSE.format(raison=raison(reponse))
+    if cmd == "pause":
+        return REGARDE
+    if cmd == "go":
+        return REPART
+    return PARTI

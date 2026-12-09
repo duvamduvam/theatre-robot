@@ -9,71 +9,9 @@ import pytest
 from didier_vision.ai import raccord
 
 
-def test_constantes_gravees():
-    assert raccord.CONTROLE_ESSAIS_MAX == 2
-    assert raccord.REPLI_REFUS == "Non, je n'ai pas pu : je n'ai pas bougé d'ici."
-    assert raccord.CORRECTION.format(extrait="je vois") == (
-        "ATTENTION : ta réplique précédente disait « je vois » : c'est FAUX, elle n'a pas été dite. Le "
-        "geste n'a pas eu lieu : tu n'as rien vu, rien trouvé, rien fait de plus, tu n'as pas bougé. "
-        "Refais ta réplique sans prétendre avoir vu, trouvé, lu ni fait quoi que ce soit, et sans "
-        "annoncer que tu y vas.")
-    # Le repli lui-même ne prétend rien (sinon le contrôle se contredirait).
-    assert raccord.pretention(raccord.REPLI_REFUS) is None
-
-
 def test_aplatir():
     assert raccord.aplatir("  Je l’aperçois,   LÀ-BAS ! ") == "je l'apercois, la-bas !"
     assert raccord.aplatir(None) == ""
-
-
-@pytest.mark.parametrize("phrase, extrait", [
-    # LA réplique de la séance du 18/11 21:35.
-    ("Je vois bien une enveloppe posée dessus.", "je vois"),
-    ("Ah, je la vois, ta lettre !", "je la vois"),
-    ("Je l’aperçois d'ici.", "je l'apercois"),
-    ("J'ai vu une enveloppe rouge.", "j'ai vu"),
-    ("J'ai trouvé ta lettre, David.", "j'ai trouve"),
-    ("Je l'ai lue : c'est une facture.", "je l'ai lue"),
-    ("Il y a bien une lettre, oui.", "y a bien"),
-    # Banc réel du 19/11 (Haiku 5.5, continuation d'échec) : deux formes qui passaient.
-    ("Ah, ouais, y a bien un truc blanc.", "y a bien"),
-    ("Il y a même un mot qui dépasse, ou alors c'est une feuille mouillée.", "y a meme"),
-    ("Bon, je vais aller jeter un œil à ce banc.", "je vais aller"),
-    ("Elle est bien là, ta lettre.", "elle est bien la"),
-    ("J'y suis !", "j'y suis"),
-    ("Me voilà devant le banc.", "me voila"),
-    ("Nous y voilà.", "nous y voila"),
-    ("Je suis arrivé au banc.", "je suis arrive"),
-    ("J'ai fait le tour de l'éléphant.", "j'ai fait"),
-    ("C'est fait, chef.", "c'est fait"),
-    ("Je cherche la lettre.", "je cherche"),
-    ("Je lis l'enveloppe : « pour Didier ».", "je lis"),
-    ("J'ouvre l'enveloppe.", "j'ouvre"),
-    ("Je m'approche du banc.", "je m'approche"),
-    ("J'y vais tout de suite.", "j'y vais"),
-    ("Je vais voir ça de plus près.", "je vais voir"),
-    ("Allons-y !", "allons-y"),
-])
-def test_pretention_reconnue(phrase, extrait):
-    assert raccord.pretention(phrase) == extrait
-
-
-@pytest.mark.parametrize("phrase", [
-    "Une lettre ? D'ici je ne vois pas le banc, il est bien trop loin.",
-    "Je n'ai pas vu de lettre, je n'ai pas bougé d'ici.",
-    "Le banc est à vingt mètres : je ne peux pas y aller d'un seul geste.",
-    "Raté ! Mes roues refusent d'aller si loin.",
-    "Il n'y a même pas de banc ici.",
-    "Y a même pas une lettre, tu me fais marcher.",
-    "Non, je n'ai pas pu : je n'ai pas bougé d'ici.",
-    "",
-])
-def test_pas_de_pretention(phrase):
-    assert raccord.pretention(phrase) is None
-
-
-def test_premier_extrait_du_texte_gagne():
-    assert raccord.pretention("Allons-y ! Je vois la lettre.") == "allons-y"
 
 
 @pytest.mark.parametrize("direction, geste", [

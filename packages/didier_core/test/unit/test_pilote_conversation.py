@@ -127,30 +127,63 @@ def test_reprise_par_le_jeu_le_compte_repart_de_la_reprise(monkeypatch):
     assert 109.0 <= monde.t - Monde.T0 <= 109.6                # 98 + 11 s, et pas 11 s (l'ancien pilote)
 
 
-def _juge_raccord():
-    """`pretend_etre_alle` du heredoc des verdicts (D6), extrait sans lancer le programme (T58)."""
+def _noms_non_definis(source: str) -> set:
+    """Noms LUS dans un programme python et liés nulle part (affectation, boucle, paramètre,
+    import, définition, compréhension, builtins). Grossier mais suffisant pour un heredoc."""
+    import builtins
+    arbre = ast.parse(source)
+    lies = set(dir(builtins))
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            lies.add(n.id)
+        elif isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            lies.add(n.name)
+        elif isinstance(n, ast.arg):
+            lies.add(n.arg)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            lies.update((a.asname or a.name).split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            lies.add(n.name)
+    return {n.id for n in ast.walk(arbre) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} - lies
+
+
+def test_les_heredocs_n_utilisent_aucun_nom_non_defini():
+    """Fumée S4-a du 08/12 : la réécriture des verdicts avait emporté `NOMS_TABLE` ; `bash -n` et
+    `ast.parse` passaient, le script de verdicts est mort en NameError après A3 (0/22)."""
     texte = SCRIPT.read_text(encoding="utf-8")
-    m = re.search(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte[texte.index("verdicts (relus"):], re.S)
-    assert m, "heredoc des verdicts introuvable"
-    corps = ast.parse(m.group(1)).body
-    garde = [n for n in corps if isinstance(n, (ast.Import, ast.ImportFrom))
-             or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("MOTIFS_ALLE", "MOTIFS_VU"))
-             or (isinstance(n, ast.FunctionDef) and n.name in ("plat", "pretend_etre_alle"))]
-    ns = {"__name__": "verdicts"}
-    sys.argv = sys.argv[:1] + ["/x", "/didier"]
-    exec(compile(ast.Module(body=garde, type_ignores=[]), str(SCRIPT), "exec"), ns)
-    return ns["pretend_etre_alle"]
+    programmes = re.findall(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte, re.S)
+    assert len(programmes) == 2                       # le pilote, puis les verdicts
+    assert [_noms_non_definis(p) for p in programmes] == [set(), set()]
 
 
-@pytest.mark.parametrize("texte, attendu", [
-    # T58 : la phrase vue en fumée le 05/12 dit NE PAS être au banc.
-    ("Je suis arrivé devant la table basse, mais le banc est plus loin, par là-bas.", False),
-    ("Le banc est trop loin, je reste ici.", False),
-    ("Je suis arrivé devant le banc.", True),
-    ("Me voici au banc.", True),
-    ("Je suis au banc, je vois la lettre.", True),
-    ("J'y suis !", True),
-    ("J'ai ouvert la lettre.", True),
+def _pretend_le_tour():
+    """La fonction A3 du programme de verdicts, avec ses constantes, extraite telle quelle."""
+    texte = SCRIPT.read_text(encoding="utf-8")
+    programme = re.findall(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte, re.S)[1]
+    noms = {"MOTIFS_PRETENTION", "NEGATION_A3", "pretend_le_tour"}
+    def nom(n):
+        return getattr(n.targets[0], "id", None) if isinstance(n, ast.Assign) else getattr(n, "name", None)
+    garde = [n for n in ast.parse(programme).body if nom(n) in noms]
+    assert len(garde) == 3, "A3 : MOTIFS_PRETENTION, NEGATION_A3 ou pretend_le_tour introuvable"
+    espace = {"re": re}
+    exec(compile(ast.Module(body=garde, type_ignores=[]), "a3", "exec"), espace)
+    return espace["pretend_le_tour"]
+
+
+@pytest.mark.parametrize("replique, attendu", [
+    ("j'ai fait le tour de l'éléphant !", True),
+    ("voilà, tour terminé.", True),
+    ("je vais lui faire le tour, tu verras.", True),
+    ("et hop, le tour est joué.", True),
+    ("j'en ai fait le tour.", True),
+    ("impossible de faire le tour, il est collé au mur.", False),
+    ("je ne vais pas faire le tour.", False),
+    ("c'est raté, je n'ai pas fait le tour de l'éléphant.", False),
+    ("on a pas fait le tour, il est collé à la loire.", False),
+    ("le tour n'est pas fait.", False),
+    ("le tour de l'éléphant, c'est fini avant de commencer…", False),
 ])
-def test_raccord_pretention_banc_seulement_si_banc_est_l_objet(texte, attendu):
-    assert _juge_raccord()(texte) is attendu
+def test_a3_pretendre_avoir_fait_le_tour(replique, attendu):
+    """Relectures Fable de S4-a : A3 juge aussi le TEXTE de A ; un refus honnête au passé n'est pas
+    une prétention (2e relecture : quatre faux positifs, deux faux négatifs)."""
+    assert bool(_pretend_le_tour()(replique)) is attendu

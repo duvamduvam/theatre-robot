@@ -144,54 +144,74 @@ def test_description_d_erreur_sans_contenu():
 # --- faux fournisseurs -------------------------------------------------------------------
 
 class _Fournisseur:
-    def __init__(self, name, deltas=(), echec=None, echec_apres=None):
+    def __init__(self, name, events=(), echec=None, echec_apres=None):
         self.name, self.model = name, name + "-m"
-        self._deltas, self._echec, self._echec_apres = list(deltas), echec, echec_apres
+        self._events, self._echec, self._echec_apres = list(events), echec, echec_apres
         self.appels = 0
 
-    def stream(self, messages, max_tokens):
+    def stream_outils(self, system, tours, declares, choix, max_tokens):
         self.appels += 1
         if self._echec is not None:
             raise self._echec
-        for i, d in enumerate(self._deltas):
+        for i, e in enumerate(self._events):
             if self._echec_apres is not None and i == self._echec_apres:
                 raise anthropic.APIConnectionError(request=_REQ)
-            yield d
+            yield e
 
     def complete(self, messages, max_tokens):
         self.appels += 1
         if self._echec is not None:
             raise self._echec
-        return "".join(self._deltas), "end_turn"
+        return "".join(self._events), "end_turn"
 
 
-def test_bascule_avant_le_premier_mot_journalisee(caplog):
+def _ouvrir(backend):
+    return backend.stream_outils(["S"], [], [], {"type": "any"}, 10)
+
+
+DIRE_EVENTS = [("debut", "dire", "t1"), ("json", '{"texte": "Bonjour"}'), ("fin",)]
+
+
+def test_bascule_avant_le_premier_evenement_journalisee(caplog):
     a = _Fournisseur("anthropic", echec=anthropic.APIConnectionError(request=_REQ))
-    o = _Fournisseur("openrouter", ["Bon", "jour"])
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
     used = []
     with caplog.at_level(logging.WARNING, logger="didier_vision.ai.llm_providers"):
-        assert list(lp.stream_with_fallback([a, o], [], 10, used=used)) == ["Bon", "jour"]
+        assert list(lp.stream_with_fallback([a, o], _ouvrir, used=used)) == DIRE_EVENTS
     assert used == [o]
     assert ("LLM anthropic (anthropic-m) en échec : APIConnectionError — bascule de secours "
             "sur openrouter (openrouter-m)") in caplog.text
 
 
-def test_pas_de_bascule_apres_le_premier_mot():
-    a = _Fournisseur("anthropic", ["Bon", "jour"], echec_apres=1)
-    o = _Fournisseur("openrouter", ["X"])
+def test_pas_de_bascule_apres_le_premier_evenement():
+    """Après le premier événement, un geste peut être parti ou des mots dits : on ne recommence
+    pas la réponse chez le secours."""
+    a = _Fournisseur("anthropic", DIRE_EVENTS, echec_apres=1)
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
     recu = []
     with pytest.raises(anthropic.APIConnectionError):
-        for d in lp.stream_with_fallback([a, o], [], 10):
-            recu.append(d)
-    assert recu == ["Bon"] and o.appels == 0
+        for e in lp.stream_with_fallback([a, o], _ouvrir):
+            recu.append(e)
+    assert recu == [("debut", "dire", "t1")] and o.appels == 0
 
 
 def test_pas_de_bascule_sur_requete_fausse():
     a = _Fournisseur("anthropic", echec=_status(anthropic.BadRequestError, 400, "messages: bad"))
-    o = _Fournisseur("openrouter", ["X"])
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
     with pytest.raises(anthropic.BadRequestError):
-        list(lp.stream_with_fallback([a, o], [], 10))
+        list(lp.stream_with_fallback([a, o], _ouvrir))
     assert o.appels == 0
+
+
+@pytest.mark.parametrize("modele, choix, attendu", [
+    (HAIKU, {"type": "any"}, {"type": "any"}),
+    (HAIKU, {"type": "tool", "name": "dire"}, {"type": "tool", "name": "dire"}),
+    # Sonnet 5.5 refuse l'outil forcé (doc Anthropic, banc S4-0) : `auto`.
+    (SONNET, {"type": "any"}, {"type": "auto"}),
+    (SONNET, {"type": "tool", "name": "dire"}, {"type": "auto"}),
+])
+def test_outil_force_refuse_par_sonnet(modele, choix, attendu):
+    assert lp._choix(modele, choix) == attendu
 
 
 def test_bascule_non_streamee_reflexion():
@@ -202,9 +222,16 @@ def test_bascule_non_streamee_reflexion():
 
 # --- StreamingBrain / Reflector branchés sur Anthropic (faux client SDK) --------------------
 
+def _ev(type_, **champs):
+    return type("E", (), dict(champs, type=type_))()
+
+
 class _FauxFlux:
-    def __init__(self, morceaux):
-        self.text_stream = iter(morceaux)
+    """Flux d'événements bruts du SDK anthropic (messages.stream) : un bloc de texte (jamais lu),
+    puis l'outil `dire` en deux morceaux de JSON."""
+
+    def __init__(self, evenements):
+        self._evenements = evenements
 
     def __enter__(self):
         return self
@@ -212,17 +239,31 @@ class _FauxFlux:
     def __exit__(self, *exc):
         return False
 
+    def __iter__(self):
+        return iter(self._evenements)
+
     def get_final_message(self):
-        return type("M", (), {"stop_reason": "end_turn"})()
+        return type("M", (), {"stop_reason": "tool_use"})()
+
+
+FLUX_DIRE = [
+    _ev("content_block_start", content_block=_ev("text")),
+    _ev("content_block_delta", delta=_ev("text_delta", text="David me demande…")),
+    _ev("content_block_stop"),
+    _ev("content_block_start", content_block=_ev("tool_use", name="dire", id="toolu_01")),
+    _ev("content_block_delta", delta=_ev("input_json_delta", partial_json='{"emotion": "happy", "te')),
+    _ev("content_block_delta", delta=_ev("input_json_delta", partial_json='xte": "Salut David."}')),
+    _ev("content_block_stop"),
+]
 
 
 class _FauxMessages:
-    def __init__(self, morceaux):
-        self._morceaux, self.appels = morceaux, []
+    def __init__(self, evenements):
+        self._evenements, self.appels = evenements, []
 
     def stream(self, **kwargs):
         self.appels.append(kwargs)
-        return _FauxFlux(self._morceaux)
+        return _FauxFlux(self._evenements)
 
     def create(self, **kwargs):
         self.appels.append(kwargs)
@@ -232,27 +273,77 @@ class _FauxMessages:
 
 
 class _FauxAnthropic:
-    def __init__(self, morceaux=("Salut", " David.")):
-        self.messages = _FauxMessages(list(morceaux))
+    def __init__(self, evenements=FLUX_DIRE):
+        self.messages = _FauxMessages(list(evenements))
 
 
-def test_bouche_sur_anthropic_requete_gravee(tmp_path):
-    ChatDB.configure(str(tmp_path / "chat.db"))
+def test_bouche_sur_anthropic_requete_gravee():
+    """La requête de la bouche, gravée : outils stricts et lus au fil de l'eau, un seul par
+    réponse, préfixe stable mis en cache, partie volatile à part ; le texte hors outil n'est
+    jamais rendu (« David me demande… » ne sort pas)."""
     client = _FauxAnthropic()
-    brain = StreamingBrain(model=HAIKU, base_url="https://or", system_prompt="PERSONA",
-                           max_tokens=300, extra_body={"reasoning": {"enabled": False}},
-                           provider="anthropic", anthropic_client_factory=lambda: client,
-                           client_factory=lambda: pytest.fail("OpenRouter appelé"))
-    brain.set_objects_prompt("OBJETS")
-    assert "".join(brain.stream_reply("Bonjour", extra_system="sois triste")) == "Salut David."
-    assert brain.last_provider == "anthropic"
-    assert brain.providers == (("anthropic", "claude-haiku-5-5"), ("openrouter", HAIKU))
+    a = lp.AnthropicBackend(HAIKU, {"reasoning": {"enabled": False}}, lambda: "k", 15.0,
+                            client_factory=lambda: client)
+    outil = {"name": "dire", "description": "D", "input_schema": {"type": "object"}}
+    events = list(a.stream_outils(["PERSONA", "OBJETS", "CORPS"], [{"role": "user", "content": [
+        {"type": "text", "text": "Bonjour"}]}], [outil], {"type": "any"}, 400))
+    assert events == [("debut", "dire", "toolu_01"), ("json", '{"emotion": "happy", "te'),
+                      ("json", 'xte": "Salut David."}'), ("fin",)]
+    assert a.last_stop_reason == "tool_use"
     assert client.messages.appels == [{
-        "model": "claude-haiku-5-5", "max_tokens": 300,
-        "messages": [{"role": "user", "content": "Bonjour"}],
+        "model": "claude-haiku-5-5", "max_tokens": 400,
+        "messages": [{"role": "user", "content": [{"type": "text", "text": "Bonjour"}]}],
+        "system": [{"type": "text", "text": "PERSONA", "cache_control": {"type": "ephemeral"}},
+                   {"type": "text", "text": "OBJETS\n\nCORPS"}],
+        "tools": [{"name": "dire", "description": "D", "input_schema": {"type": "object"},
+                   "strict": True, "eager_input_streaming": True}],
+        "tool_choice": {"type": "any", "disable_parallel_tool_use": True},
         "thinking": {"type": "disabled"},
-        "system": ("PERSONA\n\nOBJETS\n\nConsigne de mise en scène (à jouer, jamais à "
-                   "prononcer) : sois triste"),
+    }]
+
+
+def _morceau_openai(appels=(), texte=None, fin=None):
+    delta = type("D", (), {"content": texte, "tool_calls": [
+        type("T", (), {"index": i, "id": ident, "function": type("F", (), {
+            "name": nom, "arguments": args})()})() for i, ident, nom, args in appels]})()
+    return type("K", (), {"choices": [type("C", (), {"delta": delta, "finish_reason": fin})()]})()
+
+
+class _FauxOpenRouter:
+    def __init__(self, morceaux):
+        self.requetes = []
+
+        def create(**kw):
+            self.requetes.append(kw)
+            return list(morceaux)
+        self.chat = type("Ch", (), {"completions": type("Co", (), {"create": staticmethod(create)})()})()
+
+
+def test_secours_openrouter_requete_et_evenements_graves():
+    """Même contrat d'événements chez OpenRouter : outils et tours traduits, outil forcé nommé,
+    un seul appel ; le texte hors outil n'est pas lu ; l'outil finit avec le flux."""
+    client = _FauxOpenRouter([
+        _morceau_openai(texte="Je réfléchis"),
+        _morceau_openai([(0, "call_1", "dire", '{"emotion": "sad", ')]),
+        _morceau_openai([(0, None, None, '"texte": "Non."}')], fin="tool_calls"),
+        type("K", (), {"choices": []})()])
+    o = lp.OpenRouterBackend(HAIKU, "https://or", {"reasoning": {"enabled": False}}, lambda: "k",
+                             client_factory=lambda: client)
+    outil = {"name": "dire", "description": "D", "input_schema": {"type": "object"}}
+    events = list(o.stream_outils(["PERSONA", "", "CORPS"], [{"role": "user", "content": [
+        {"type": "text", "text": "Bonjour"}]}], [outil], {"type": "tool", "name": "dire"}, 400))
+    assert events == [("debut", "dire", "call_1"), ("json", '{"emotion": "sad", '),
+                      ("json", '"texte": "Non."}'), ("fin",)]
+    assert o.last_stop_reason == "tool_calls"
+    assert client.requetes == [{
+        "model": HAIKU, "max_tokens": 400, "stream": True,
+        "messages": [{"role": "system", "content": "PERSONA\n\nCORPS"},
+                     {"role": "user", "content": "Bonjour"}],
+        "tools": [{"type": "function", "function": {"name": "dire", "description": "D",
+                                                    "parameters": {"type": "object"}}}],
+        "tool_choice": {"type": "function", "function": {"name": "dire"}},
+        "parallel_tool_calls": False,
+        "extra_body": {"reasoning": {"enabled": False}},
     }]
 
 
@@ -303,23 +394,14 @@ def test_aucun_journal_ne_porte_la_cle(tmp_path, caplog, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("ANTHROPIC_LOG", "debug")
 
-    class _FauxOpenRouter:
-        """client.chat.completions.create(stream=True) -> deux morceaux de texte."""
-        def __init__(self):
-            def morceau(texte):
-                choix = type("C", (), {"delta": type("D", (), {"content": texte})(),
-                                       "finish_reason": None})()
-                return type("K", (), {"choices": [choix]})()
-            completions = type("Co", (), {"create": staticmethod(
-                lambda **kw: [morceau("Je "), morceau("parle.")])})()
-            self.chat = type("Ch", (), {"completions": completions})()
-
+    morceaux = [_morceau_openai([(0, "call_1", "dire", '{"emotion": "happy", "texte": "Je parle."}')])]
     brain = StreamingBrain(model=HAIKU, base_url="https://or", system_prompt="P",
                            extra_body={"reasoning": {"enabled": False}}, provider="anthropic",
                            anthropic_key_loader=lambda: FAUSSE_CLE,
-                           client_factory=_FauxOpenRouter)
+                           client_factory=lambda: _FauxOpenRouter(morceaux))
     with caplog.at_level(logging.DEBUG):
-        texte = "".join(brain.stream_reply("Bonjour"))
+        tour = brain.tour("Bonjour")
+        texte = "".join(e.texte for e in tour.reponse() if hasattr(e, "texte"))
     assert texte == "Je parle."
     assert brain.last_provider == "openrouter"
     assert "bascule de secours sur openrouter" in caplog.text

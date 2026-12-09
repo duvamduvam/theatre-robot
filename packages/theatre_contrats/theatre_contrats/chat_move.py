@@ -107,7 +107,7 @@ CHAT_MOVE_REPLY_ACCEPTED = "accepted"
 CHAT_MOVE_REPLY_DROPPED = "dropped"
 CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
-# « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, geste_dabord).
+# « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
 # les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).

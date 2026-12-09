@@ -490,6 +490,15 @@ def decoder(raw) -> EtatCorps:
     return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase)
 
 
+def phrase_lisible(raw) -> tuple:
+    """Payload brut de `corps/etat` -> `(phrase à donner à la bouche, lisible)`. Ne lève jamais :
+    un état illisible rend la phrase d'INCONNU (la bouche parle sans savoir, jamais avec un état
+    faux). Déménagée de la bouche au lot S4-a (ex-geste_dabord.lire_corps_etat, fumée du 27/11 :
+    la logique vit dans un module pur, le nœud n'en est qu'un branchement)."""
+    etat = decoder(raw)
+    return etat.phrase, etat is not INCONNU
+
+
 def lire(raw, recu_t: Optional[float], now: float) -> EtatCorps:
     """Ce qu'un LECTEUR doit croire à `now` : le dernier `corps/etat` reçu à `recu_t` s'il a
     moins de PEREMPTION_S (l'écrivain republie au plus tard toutes les PERIODE_MAX_S), sinon
