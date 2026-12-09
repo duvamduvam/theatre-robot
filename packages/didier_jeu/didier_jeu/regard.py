@@ -9,15 +9,16 @@ un objet derrière Didier n'était jamais regardé (T95), une séquence avalait 
 - si la tête suffit : au-delà de regard.course_cou_deg, c'est le CORPS qui pivote (T95 ; décisions
   du 08/12 : « regarder pour voir » = orienter le buste, « regarde » peut pivoter, règles T90-a) ;
 - si la tête est libre (`tete`) : repos ou parole (T94 : gaze_follower laisse passer le regard
-  au-dessus de « parle ») oui ; une séquence lancée par le sélecteur se coupe ; une autre
-  (spectacle de David) refuse le regard.
+  au-dessus de « parle ») oui ; une séquence lancée par le sélecteur se coupe (T110 : même pas
+  encore dite par animation_state, ou finie pour lui mais pas encore pour animation_state) ; une
+  autre (spectacle de David) refuse le regard.
 `Attente` retient le `look` d'un regard dont la séquence coupée n'est pas encore finie :
 gaze_follower l'ignorerait tant qu'animation_state la dit en cours.
 """
 from dataclasses import dataclass
 from typing import Optional
 
-from theatre_contrats.donnees import SEQUENCE_PAROLE
+from theatre_contrats.donnees import LOOK_DEMANDE, SEQUENCE_PAROLE
 
 PERSONNE = "personne"
 LIBRE, COUPER, OCCUPEE = "libre", "couper", "sequence"
@@ -55,12 +56,22 @@ def cible(objet, cote, tableau, piste, r) -> Cible:
     return Cible(angle_deg=angle)
 
 
+def look(angle_deg: float, hold_ms: int) -> dict:
+    """Le payload `look` d'un regard DEMANDÉ (T107) : marqué LOOK_DEMANDE, il est le seul à passer
+    au-dessus de « parle » (gaze_follower le joue, animations_node lui rend le cou et les yeux)."""
+    return {"angle_deg": angle_deg, "hold_ms": hold_ms, LOOK_DEMANDE: True}
+
+
 def tete(animation_state: str, sa_sequence: Optional[str]) -> str:
     """LIBRE (repos, parole), COUPER (la séquence en cours est celle que le sélecteur a lancée,
-    `sa_sequence`), ou OCCUPEE (une séquence que Didier n'a pas lancée : spectacle de David)."""
+    `sa_sequence`), ou OCCUPEE (une séquence que Didier n'a pas lancée : spectacle de David).
+    T110 : sa séquence lancée mais pas encore dite par animation_state (repos, ~100 ms) est déjà à
+    couper — sinon le regard partait, puis la séquence le coupait."""
+    if sa_sequence is not None and animation_state in ("", sa_sequence):
+        return COUPER
     if not animation_state or animation_state == SEQUENCE_PAROLE:
         return LIBRE
-    return COUPER if animation_state == sa_sequence else OCCUPEE
+    return OCCUPEE
 
 
 class Attente:

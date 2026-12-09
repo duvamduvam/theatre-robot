@@ -158,6 +158,7 @@ class GazeFollowerNode(Node):
         self._user_enabled = bool(enabled)
         self._animation_active = False
         self._animation_name = ""      # séquence en cours ("" au repos) : la PAROLE laisse passer le look (T94)
+        self._look_demande = False     # le dernier regard joué était-il demandé (T107) ? Seul lui survit à « parle »
         self._animation_expiry_ms = 0  # échéance de péremption (cf. STATE_EXPIRY_MARGIN_MS)
 
         # gain <= 0 : refus EXPLICITE au démarrage (revue M2) — c'est l'échelle
@@ -261,13 +262,14 @@ class GazeFollowerNode(Node):
         was_active = self._animation_active
         self._animation_active = bool(name)
         self._animation_name = name
-        if self._animation_active and name != SEQUENCE_PAROLE:
+        if self._animation_active and (name != SEQUENCE_PAROLE or not self._look_demande):
             # La séquence a la main : un « regarder » en vol tombe (sinon il
             # irait au bout, set_enabled(False) le laissant finir exprès).
-            # Sauf la PAROLE (lot S4-b, T94, décision du 08/12) : un regard demandé
+            # Sauf la PAROLE (lot S4-b, T94, décision du 08/12) : un regard DEMANDÉ
             # passe au-dessus de son dodelinement (animations_node lui rend le cou
             # et les yeux le temps de la tenue) ; « parle » est reproclamée à
-            # chaque phrase, elle ne doit pas couper le regard en vol.
+            # chaque phrase, elle ne doit pas couper le regard en vol. Un autre
+            # regard (piste, réflexion) n'a pas le cou rendu (T107) : il tombe.
             self.gaze.cancel_look()
             self.eyes.cancel_look()
         if self._animation_active:
@@ -334,9 +336,9 @@ class GazeFollowerNode(Node):
         if order is None:
             self.get_logger().warn("look : ordre illisible, ignoré : {!r}".format(ros_msg.msg))
             return
-        if self._animation_active and self._animation_name != SEQUENCE_PAROLE:
+        if self._animation_active and (self._animation_name != SEQUENCE_PAROLE or not order.demande):
             # Arbitrage : une séquence scriptée a la main sur cou/yeux (la parole,
-            # elle, laisse passer le regard demandé : T94).
+            # elle, laisse passer le seul regard demandé : T94, T107).
             self.get_logger().info("look ignoré : une séquence a la main")
             return
         now = _now_ms()
@@ -353,6 +355,7 @@ class GazeFollowerNode(Node):
         if order.saturated:
             self.get_logger().warn("look : angle au-delà de la course du cou (±{:.0f}°), saturé : {!r}".format(
                 look_course_deg(self.gaze.gain), ros_msg.msg))
+        self._look_demande = order.demande
         self.gaze.look(order.azimuth, order.hold_ms, now)
         if self.eyes_enabled:
             self.eyes.look(order.azimuth, order.hold_ms, now)

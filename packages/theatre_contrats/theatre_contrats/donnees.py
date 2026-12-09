@@ -69,6 +69,10 @@ PISTES_SERVOS = ("neck", "left_arm", "right_arm", "left_eye", "right_eye")
 # animations_node : PISTES_DU_REGARD), puis le dodelinement reprend ; parle.json n'est pas modifié.
 SEQUENCE_PAROLE = "parle"
 PISTES_DU_REGARD = ("neck", "left_eye", "right_eye")
+# T107 (S4-c) : seul le regard DEMANDÉ (la pause de la bouche, que le sélecteur traduit en `look`)
+# passe au-dessus de « parle ». Il porte {LOOK_DEMANDE: true} dans son payload `look` ; les autres
+# `look` (pistes du sélecteur, coups d'œil de la réflexion) restent sous la séquence, comme avant S4-b.
+LOOK_DEMANDE = "demande"
 AUTRES_PISTES = ("audios", "faces", "wheels", "robot_lights")
 COMMANDES_SERVO = ("up", "down", "stop")
 # Sentinelle de commande audio (utils_static.STOP) : AudioManager.update() l'intercepte

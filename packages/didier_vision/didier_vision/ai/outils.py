@@ -48,7 +48,8 @@ ORIGINE_DIDIER = "didier"
 PAUSE_CMD = "pause"
 PAUSE_OBJET = "objet"
 PAUSE_COTE = "cote"
-# Numéro de demande (T105) : chaque demande de la bouche porte "n", unique dans la session ; les
+# Numéro de demande (T105) : chaque demande de la bouche porte "n", unique même d'un démarrage à
+# l'autre (T108 : il part de l'horloge en ms, ConversationEngine) ; les
 # réponses la répètent telle quelle (appariement par égalité sans confusion entre deux demandes
 # identiques successives).
 NUMERO = "n"

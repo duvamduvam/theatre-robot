@@ -216,6 +216,7 @@ class Selecteur:
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
         self.animation_state = ""
+        self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
         self.joues: Dict[str, float] = {}      # séquence -> dernier t joué (rotation)
         self.en_cours: Optional[Engagement] = None
         self.courante = (RIEN, None)           # (action, cible) affichée
@@ -393,12 +394,12 @@ class Selecteur:
         self._ordre_bouche(demande, now, repondre=True)
 
     def _pause(self, valeur, origine: str, now: float) -> None:
-        """« Regarde » de la bouche (lot S4-b, étude S4 §6 ; règles dans didier_jeu.regard) : le
-        sélecteur est le SEUL auteur du regard demandé et répond comme pour les roues (David :
-        « accepted », ou « dropped » + raison). Objet hors de la course du cou : le corps pivote
-        (_pause_pivot, T95). Sa propre séquence (ennui, accueil) est coupée, le regard attend sa fin ;
-        une séquence de spectacle refuse (« sequence ») ; « regarde-moi » sans personne en vue,
-        « personne_absente ». Sinon : pause_regard (regard, arrêt sans verrou, reprise)."""
+        """« Regarde » de la bouche (lot S4-b, étude S4 §6 ; règles dans didier_jeu.regard) : le sélecteur est le
+        SEUL auteur du regard demandé et répond comme pour les roues (David : « accepted », ou « dropped » +
+        raison). Objet hors de la course du cou : le corps pivote (_pause_pivot, T95). Sa séquence (ennui, accueil ;
+        T110 : même pas encore dite, ou finie pour lui) est coupée, le regard attend sa fin ; une séquence de
+        spectacle refuse (« sequence ») ; « regarde-moi » sans personne en vue, « personne_absente ». Sinon :
+        pause_regard (regard, arrêt sans verrou, reprise)."""
         champs = valeur if isinstance(valeur, dict) else {}
         self._attente_regard.oublier()          # un regard plus ancien, encore en attente, est périmé
         c = regard.cible(champs.get(PAUSE_OBJET), champs.get(PAUSE_COTE), self.tableau(now),
@@ -410,10 +411,7 @@ class Selecteur:
             self._pause_pivot(valeur, origine, c.objet, c.angle_deg, now)
             return
         code = c.code
-        e = self.en_cours
-        sienne = e.candidat.detail.get("sequence") if e is not None and e.candidat.action in (
-            "accueil", "spontanee") else None
-        tete = regard.tete(self.animation_state, sienne) if code is None else None
+        tete = regard.tete(self.animation_state, self._sa_sequence) if code is None else None
         if tete == regard.OCCUPEE:
             code = "sequence"
         if code is not None:
@@ -423,12 +421,13 @@ class Selecteur:
             return
         if tete == regard.COUPER:
             self.sorties.append(("animation", False))
-            self._annuler(now, f"« regarde » : il coupe sa séquence « {sienne} » pour regarder")
+            if self.en_cours is not None and self.en_cours.candidat.action in ("accueil", "spontanee"):   # T110
+                self._annuler(now, f"« regarde » : il coupe sa séquence « {self._sa_sequence} » pour regarder")
             self._attente_regard.armer(now)
         if c.piste is not None:
             self.piste_regardee = c.piste
-        self.pause_regard(origine, now, {"angle_deg": c.angle_deg,
-                                         "hold_ms": int(self.r.get("durees_s.regarder") * 1000)})
+        self.pause_regard(origine, now, regard.look(c.angle_deg,
+                                                    int(self.r.get("durees_s.regarder") * 1000)))
         if origine == DAVID:
             # Toujours tenue : en marche il s'arrête pour regarder, déjà arrêté il regarde.
             self._repondre(valeur, "accepted")
@@ -520,13 +519,13 @@ class Selecteur:
 
     def _executer_ordre(self, c: Candidat, now: float, pourquoi: str, annulation: str,
                         t_ordre: Optional[float] = None, **journal) -> None:
-        """Un ORDRE de David part (geste de la bouche, ordre de la console au tick) : il passe
-        devant toute initiative — l'action engagée cède — sans score, sans hystérésis ni écart
-        minimal entre décisions (règle R6, fumée du 26/11 : « va_la p1 » mort de vieillesse
-        derrière une expression spontanée). Fatigue et réfractaire « deplacement » sont COMPTÉS
-        (ses propres envies attendront) et rendus si le régisseur refuse."""
+        """Un ORDRE de David part (geste de la bouche, ordre de la console au tick) : il passe devant toute
+        initiative — l'action engagée cède — sans score, sans hystérésis ni écart minimal entre décisions (règle
+        R6, fumée du 26/11 : « va_la p1 » mort de vieillesse derrière une expression spontanée). Fatigue et
+        réfractaire « deplacement » sont COMPTÉS (ses propres envies attendront) et rendus si le régisseur refuse."""
         if self.en_cours is not None:
             self._annuler(now, annulation)
+            self.rafraichir_corps(now)   # T109 : l'abandon dit à corps/etat AVANT le geste neuf, qui l'effacerait
         if c.deplacement and self.reprise is not None and self.reprise["apres_geste"]:
             # Relecture Fable de S4-b (C1) : la reprise d'un geste FINI ne survit pas à un nouvel
             # ordre de déplacement (« va là banc ») — à son arrivée, le « go » d'origine
@@ -760,6 +759,8 @@ class Selecteur:
 
     def sur_animation_state(self, nom, now: float) -> None:
         self.animation_state = nom if isinstance(nom, str) else ""
+        if self.animation_state != self._sa_sequence:   # T110 : finie, ou remplacée (parole, spectacle)
+            self._sa_sequence = None
         self._regard_du(now, fini=regard.tete(self.animation_state, None) == regard.LIBRE)
         e = self.en_cours
         if e is None or e.candidat.action not in ("accueil", "spontanee"):
@@ -818,16 +819,14 @@ class Selecteur:
         self._publier_intention(now)
 
     def pause_regard(self, origine: str, now: float, look: dict) -> None:
-        """« Regarde ça » de la bouche (cf. docstring de module) : en marche, « stop » relayé
-        tout de suite SANS verrou (ce n'est pas un ordre d'arrêt : il repartira seul), puis la
-        reprise s'arme. Le stop part d'origine « didier » (révision R1 du 25/11) : c'est un arrêt
-        que Didier relancera lui-même — d'origine « david », son propre « go » ne le lèverait pas
-        au régisseur. Ce n'est pas un arrêt « de Didier » au sens du réfractaire de 120 s : la
-        demande vient d'un humain, comme un geste de la bouche.
-        Dans les trois cas il REGARDE, et c'est le corps qui le fait (fumée du 28/11, D4 rouge :
-        le seul `look` venait de la bouche, 3,1 s plus tard, au gré du LLM) : `look` (calculé par
-        _pause) publié ici, dans le même tick que le stop. Depuis S4-b, c'est le seul regard
-        demandé : la bouche n'en publie plus (T100)."""
+        """« Regarde ça » de la bouche (cf. docstring de module) : en marche, « stop » relayé tout de suite SANS
+        verrou (ce n'est pas un ordre d'arrêt : il repartira seul), puis la reprise s'arme. Le stop part d'origine
+        « didier » (révision R1 du 25/11) : c'est un arrêt que Didier relancera lui-même — d'origine « david »,
+        son propre « go » ne le lèverait pas au régisseur. Ce n'est pas un arrêt « de Didier » au sens du
+        réfractaire de 120 s : la demande vient d'un humain, comme un geste de la bouche. Dans les trois cas il
+        REGARDE, et c'est le corps qui le fait (fumée du 28/11, D4 rouge : le seul `look` venait de la bouche, 3,1
+        s plus tard, au gré du LLM) : `look` (calculé par _pause) publié ici, dans le même tick que le stop.
+        Depuis S4-b, c'est le seul regard demandé : la bouche n'en publie plus (T100)."""
         if not self._attente_regard.retenir(look):
             self.sorties.append(("look", look))
         if self.verrou_david or self.reprise is not None:
@@ -1567,6 +1566,7 @@ class Selecteur:
             seq = self._prochaine_sequence(c.action)
             c.detail["sequence"] = seq.nom
             self.joues[seq.nom] = now
+            self._sa_sequence = seq.nom
             self.sorties.append(("animation", seq.nom))
             duree = (seq.duree_s or r.get("durees_s.expression_defaut")) + r.get("durees_s.expression_marge")
             self.en_cours = Engagement(c, now, now + duree, origine)

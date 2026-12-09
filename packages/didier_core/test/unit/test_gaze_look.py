@@ -72,6 +72,18 @@ def test_parse_look_refuse(raw):
     assert parse_look(raw, COURSE) is None
 
 
+@pytest.mark.parametrize("raw, demande", [
+    ('{"angle_deg": 20, "demande": true}', True),
+    ('{"angle_deg": 20}', False),                       # piste du sélecteur, coup d'œil de la réflexion
+    ('{"angle_deg": 20, "demande": 1}', False),         # vrai JSON seulement
+    ('{"angle_deg": 20, "demande": "true"}', False),
+    ('{"dir": "gauche", "demande": true}', False),      # compat « dir » : jamais un regard demandé
+])
+def test_parse_look_regard_demande(raw, demande):
+    # T107 : seul {"demande": true} (theatre_contrats.donnees.LOOK_DEMANDE) passe au-dessus de « parle ».
+    assert parse_look(raw, COURSE).demande is demande
+
+
 # --- logique pure ------------------------------------------------------------------
 
 def _cou(**kw):
@@ -272,7 +284,7 @@ def test_node_animation_coupe_le_geste_en_vol(fabrique):
 def test_node_look_passe_au_dessus_de_la_parole(fabrique):
     n = fabrique()
     _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
-    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 1000}))
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 1000, "demande": True}))
     _ticks(n, 0, 800)
     assert _dernier(n, "neck") == "61"               # mêmes consignes qu'au repos (20° à droite)
     # Le SUIVI des personnes reste muet pendant la parole (arbitrage inchangé).
@@ -282,11 +294,51 @@ def test_node_look_passe_au_dessus_de_la_parole(fabrique):
 def test_node_parle_reproclamee_ne_coupe_pas_le_regard(fabrique):
     n = fabrique()
     _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
-    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 4000}))
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 4000, "demande": True}))
     _ticks(n, 0, 300)
     _recevoir(n, "animation_state", json.dumps("parle"), time=15000)   # phrase suivante
     _ticks(n, 300, 800)
     assert n.gaze.looking is True and _dernier(n, "neck") == "61"
+
+
+# --- T107 (S4-c) : seul le regard DEMANDÉ passe au-dessus de « parle » ------------------------
+# Mutations (doivent rougir) :
+#  - « or not order.demande » retiré de _look            -> test_node_look_non_demande_ignore_pendant_la_parole
+#  - « or not self._look_demande » retiré de l'état     -> test_node_parle_coupe_un_regard_non_demande_en_vol
+#  - « and ordre.demande » retiré de look_callback      -> test_animations_node_ne_rend_le_cou_qu_au_regard_demande
+
+def test_node_look_non_demande_ignore_pendant_la_parole(fabrique):
+    n = fabrique()
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 1000}))   # piste, réflexion
+    _ticks(n, 0, 800)
+    assert n.publies == [] and n.gaze.looking is False
+
+
+def test_node_parle_coupe_un_regard_non_demande_en_vol(fabrique):
+    n = fabrique()
+    _recevoir(n, "look", json.dumps({"angle_deg": -20, "hold_ms": 4000}))   # au repos : il part
+    _ticks(n, 0, 300)
+    _recevoir(n, "animation_state", json.dumps("parle"), time=15000)
+    n.publies.clear()
+    _ticks(n, 300, 3000)
+    assert n.gaze.looking is False and n.publies == []   # la parole garde le cou
+
+
+def test_animations_node_ne_rend_le_cou_qu_au_regard_demande(monkeypatch):
+    banc = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setattr(sys.modules["std_msgs.msg"], "String", rclpy_factice.Message, raising=False)
+    monkeypatch.setitem(sys.modules, "theatre_interfaces.msg._string_time",
+                        rclpy_factice._module("theatre_interfaces.msg._string_time",
+                                              StringTime=rclpy_factice.StringTime))
+    module = banc.importer("didier_core.nodes.animations_node")
+    tenues, envois = [], []
+    faux = type("Faux", (), {})()
+    faux.animations_manager = type("M", (), {"regard_demande": lambda self, ms: tenues.append(ms) or {"neck": "stop"}})()
+    faux.send_msgs = envois.append
+    for payload in ({"angle_deg": -20, "hold_ms": 3000}, {"angle_deg": 20, "hold_ms": 3000, "demande": True}):
+        module.AnimationsNode.look_callback(faux, rclpy_factice.StringTime(msg=json.dumps(payload)))
+    assert tenues == [3000] and envois == [{"neck": "stop"}]
 
 
 def test_node_parle_garde_le_suivi_en_pause(fabrique):

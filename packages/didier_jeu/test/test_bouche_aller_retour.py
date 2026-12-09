@@ -92,7 +92,7 @@ def test_la_reponse_du_selecteur_est_le_resultat_du_geste(monkeypatch, geste, pu
                 if payload.get("source") == "jeu":
                     reponses.append(moteur.note_reponse_corps(payload))
 
-    moteur = ConversationEngine(
+    moteur = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=_Muet(), vad=None, stt=None, brain=brain, tts=_Muet(), player=_Muet(),
         publish=lambda msg: None, on_move=on_move)
     moteur._speak_reply("Vas-y.")

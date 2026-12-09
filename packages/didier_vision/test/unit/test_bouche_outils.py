@@ -78,7 +78,7 @@ class _Player:
         pass
 
 
-def _moteur(brain, *, reponse_du_corps=None, move_task=None, tableau=None, on_reflect=None):
+def _moteur(brain, *, reponse_du_corps=None, move_task=None, tableau=None, on_reflect=None, numero_depart=0):
     """Moteur de test : le corps répond `reponse_du_corps(demande)` (None = muet) DANS on_move,
     comme le sélecteur en ~20 ms ; tout est noté dans un seul journal ordonné."""
     journal = []
@@ -91,7 +91,7 @@ def _moteur(brain, *, reponse_du_corps=None, move_task=None, tableau=None, on_re
             if r is not None:
                 moteur.note_reponse_corps(dict(r, demande=demande))
 
-    moteur = ConversationEngine(
+    moteur = ConversationEngine(numero_depart=numero_depart,   # T108 : 0 → premier « n » = 1
         mic=_Mic(), vad=None, stt=None, brain=brain, tts=_Tts(journal), player=_Player(),
         publish=lambda msg: journal.append(("pub", msg.topic, msg.payload)),
         on_move=on_move,
@@ -303,6 +303,23 @@ def test_t105_deux_demandes_identiques_ne_se_confondent_plus(monkeypatch):
     assert publiees == [{"cmd": "avancer", "metres": 1, "origine": "david", "n": 1},
                         {"cmd": "avancer", "metres": 1, "origine": "david", "n": 2}]
     assert brain.tours[1][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
+
+
+def test_t108_le_numero_part_de_l_horloge_et_ne_se_repete_pas_au_redemarrage(monkeypatch):
+    """T108 (relecture Fable de S4-b) : `corps/etat` garde le dernier geste 60 s ; si le numéro
+    repartait de 1 au redémarrage de chat_node, la première demande neuve (« n » = 1) pouvait être
+    appariée à la fin d'un geste d'avant. En prod (numero_depart absent), il part de l'horloge en ms.
+    Mutation (doit rougir) : départ remis à 0."""
+    horloge = {"s": 1765300000.123}
+    monkeypatch.setattr(conv.time, "time", lambda: horloge["s"])
+    publiees = []
+    for _ in range(2):                             # un moteur, puis le même après un redémarrage 5 s plus tard
+        brain = _Brain([outils.Geste("avancer", {"metres": 1})], _dire("Un."))
+        moteur, _ = _moteur(brain, numero_depart=None)
+        moteur._on_move = publiees.append
+        moteur._speak_reply("Avance d'un mètre.")
+        horloge["s"] += 5.0
+    assert [d["n"] for d in publiees] == [1765300000124, 1765300005124]
 
 
 @pytest.mark.parametrize("geste", [

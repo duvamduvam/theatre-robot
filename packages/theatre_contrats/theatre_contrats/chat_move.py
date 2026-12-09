@@ -156,6 +156,8 @@ CHAT_MOVE_REPLY_GESTE = "geste"
 # répètent la demande TELLE QUELLE, numéro compris : deux demandes identiques successives (deux
 # « avance d'un mètre ») ne se confondent plus à l'appariement par égalité. Les consommateurs
 # l'ignorent (régisseur, relais dégradé). Chaîne gravée des deux côtés (outils.NUMERO de la bouche).
+# T108 (S4-c) : un entier qui ne se répète pas d'un démarrage de la bouche à l'autre (il part de
+# l'horloge en ms) : corps/etat garde le dernier geste 60 s, un « n » neuf ne doit jamais le rejoindre.
 CHAT_MOVE_NUMERO = "n"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
