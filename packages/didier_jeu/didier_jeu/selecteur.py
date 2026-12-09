@@ -1233,8 +1233,14 @@ class Selecteur:
         rep = self.reprise
         if rep is None:
             return
-        if rep["apres_geste"] and self.route_state in ("on", "goto"):
+        if rep["apres_geste"] and self.route_state == "on":
             self.reprise = None        # la route a repris sans lui : rien à relancer
+            self._journal("reprise_annulee", "la route a repris sans lui → rien à relancer")
+            return
+        if rep["apres_geste"] and self.route_state == "goto":
+            # T77 (fumée du 06/12, 01:59) : route_driver publie l'issue du geste AVANT l'état
+            # « arrived » ; entre les deux, l'état « goto » du geste fini est encore là. Il
+            # l'annulait (« la route a repris »), en silence, et Didier restait planté. On attend.
             return
         if rep["apres_geste"] and not self.en_seance:
             self._desarmer_reprise("la séance s'est arrêtée")      # R2

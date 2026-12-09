@@ -11,6 +11,7 @@ Mutations (doivent rougir) :
   - reprise jamais armée dans _finir -> test_aller_voir_arrivee_repart_au_silence_tire
   - stop de David qui ne désarme pas -> test_stop_de_david_ne_repart_pas
   - « go » de David repassé par le score -> test_en_route_dit_par_david_repart_tout_de_suite
+  - « goto » du geste fini pris pour une route repartie (T77) -> test_t77_issue_avant_l_etat_arrived_repart_quand_meme
 """
 from conftest import fabriquer
 
@@ -88,3 +89,24 @@ def test_en_route_dit_par_david_repart_tout_de_suite():
 def test_geste_refuse_sans_quitter_la_route_pas_de_go():
     out = jouer_regisseur(fabriquer(pools={}), 40.0, [(0.0, marche), (1.0, bouche(ELEPHANT))], regisseur_2121)
     assert gos(out) == []                                       # route_state « on » : déjà en route
+
+
+def test_t77_issue_avant_l_etat_arrived_repart_quand_meme():
+    """T77 (fumée de nuit du 06/12, 01:59, épreuve conversation B4) : route_driver publie
+    route_goto_result PUIS route_state « arrived » (0,7 ms plus tard). Si le tick du jeu passe
+    entre les deux, l'état vaut encore « goto » : la reprise armée par l'arrivée était jetée en
+    silence (« la route a repris sans lui »), aucun « go » ne partait, Didier restait planté.
+    Désormais elle attend la fin du « goto », puis part au silence tiré."""
+    out = jouer_regisseur(fabriquer(pools={}), 30.0, [
+        (0.0, marche), (1.0, bouche(AV_ELEPHANT)), (1.1, lambda s, t: s.sur_route_state("goto", t)),
+        (5.0, lambda s, t: s.sur_goto_result(ARRIVEE, t)),            # l'issue d'abord, tick…
+        (5.1, lambda s, t: s.sur_route_state("arrived", t))], regisseur_2121)   # …puis l'état
+    assert gos(out) == [(22.1, GO_DIDIER)]                       # arrivée 5,0 + 17,1 s
+    assert journal(out, "reprise_annulee") == []
+
+
+def test_route_repartie_sans_lui_la_reprise_tombe_et_le_dit():
+    out = scene([(8.0, lambda s, t: s.sur_route_state("on", t))])
+    assert gos(out) == []
+    assert [(t, p["pourquoi"]) for t, p in journal(out, "reprise_annulee")] == [
+        (8.0, "la route a repris sans lui → rien à relancer")]

@@ -386,6 +386,13 @@ abandonné après 0,4 m : … ; ta tâche s'arrête là »), puis la tâche est 
 `SUPERSEDED_REASON`, l'appariement par `name`, `chat_node._on_goto_result`, et
 `corps_etat.phrase_lisible`, qui n'avait plus de lecteur.
 
+**T77, enquête faite en S4-b** : la reprise après l'arrivée était armée, puis jetée en silence au
+tick suivant, parce que `route_goto_result` arrive avant `route_state` « arrived » et que l'état
+« goto » du geste fini passait pour une route repartie. C'est une course entre deux abonnements,
+d'où l'intermittence. Désormais « goto » fait attendre la reprise et seul « on » l'annule, avec
+une ligne au journal. La fin du geste (`corps/etat.geste`) et la reprise partent bien du même
+événement, l'issue lue par le sélecteur.
+
 ## 5. Question 3 — « je vois » contre « je sais »
 
 Cause trouvée dans le code : en sim, `en_vue` veut dire « dans le cône de la caméra **d'après
