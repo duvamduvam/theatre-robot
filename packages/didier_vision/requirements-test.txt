@@ -1,6 +1,6 @@
 pytest
 # Nécessaire pour importer didier_vision.db.chat_db (test_chat_db.py) — pas d'autre
-# dépendance lourde : vision_config.py et didier_vision.ai.emotion_parser sont
+# dépendance lourde : vision_config.py est
 # volontairement stdlib-only pour rester testables sans conf/secret ni
 # openai/opencv/pyaudio installés.
 sqlobject
