@@ -296,6 +296,32 @@ def test_t90_avance_a_0_55_refusee_d_emblee_le_pivot_accepte():
     assert [p["code"] for _, p in journal(out, "refus")] == ["corps_sur_zone"]
 
 
+def test_t97_aller_voir_ou_tour_d_une_cible_devant_refuse_d_emblee():
+    """T97 (relecture Fable de T90-a) : zone ARRET, pivot possible, cible DEVANT (le banc, 5 m,
+    0°) : le régisseur avancerait sans tourner et le corps sûr couperait — refusé tout de suite,
+    corps_sur_zone. Cible de côté (l'éléphant, à gauche) : le régisseur tourne d'abord, il part.
+    Mutation (doit rougir) : _vers_cible_devant qui rend toujours False."""
+    tour_banc = dict(TOUR_ELEPHANT, objet="banc", id="carte/banc")
+    out = jouer_corps(fabriquer(pools={}), 0.0, 4.0, [
+        (0.0, scene), (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AV_BANC)),
+        (2.0, bouche(tour_banc)), (3.0, bouche(TOUR_ELEPHANT))])
+    assert [(t, r["effect"], r["reason"]) for t, r in reponses(out)] == [
+        (1.0, "dropped", "corps_sur_zone"), (2.0, "dropped", "corps_sur_zone"), (3.0, "accepted", None)]
+    assert moves(out) == [(3.0, TOUR_ELEPHANT)]
+
+
+def test_t97_cible_devant_mais_tout_contre_part():
+    """Tout contre la cible (distance ≤ emprise + 0,5 m, la règle de « sur » de corps/etat) : la
+    régie ne fait que se tourner face à elle, rien n'avance — pas de refus de plus."""
+    from theatre_contrats.objets import Objet, Tableau
+    banc_contre = Objet(id="carte/banc", nom="banc", x=0.9, y=0.0, distance_m=0.9, azimut_deg=0.0,
+                        cote="devant", emprise_m=0.5, atteignable=True)
+    out = jouer_corps(fabriquer(pools={}), 0.0, 2.0, [
+        (0.0, scene), (0.0, lambda s, t: s.sur_tableau(Tableau((banc_contre,)), t)),
+        (0.5, lambda s, t: s.sur_corps_sur(ARRET_PIVOT, t)), (1.0, bouche(AV_BANC))])
+    assert [(t, r["effect"]) for t, r in reponses(out)] == [(1.0, "accepted")]
+
+
 def test_t90_cercle_occupe_attends_a_9_s_coince_a_10_s_tout_geste_refuse():
     out = jouer_corps(fabriquer(pools={}), 0.0, 12.0, [
         (0.0, scene), (1.0, lambda s, t: s.sur_corps_sur(ARRET_IMMOBILE, t)),

@@ -377,7 +377,7 @@ class Selecteur:
                           "non retenue — la bouche ne décide aucun mouvement", source="bouche",
                           demande=demande, code="pas_retenu", origine=origine)
             return
-        code = self.retenue.refus(self.corps_sur, demande, now)
+        code = self.retenue.refus(self.corps_sur, demande, now, self.tableau(now))
         if code is not None:
             self._refus_corps_sur(demande, phrases.demande(demande), geste=True, now=now, code=code)
             return
