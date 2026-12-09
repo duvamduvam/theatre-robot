@@ -233,6 +233,7 @@ def test_registre_illisible_aucune_roue(barriere, clock):
 #  - fill_event qui ne tait pas les pistes du regard -> test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue
 #  - regard accepté hors de « parle »                -> test_regard_hors_parole_ne_change_rien
 #  - fenêtre sans le retour du cou (2 000 ms)        -> test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue
+#  - « stop » renvoyé par un second regard en cours  -> test_second_regard_pendant_le_premier_sans_stop_qui_recentre
 
 def test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue(real_manager, clock):
     m = real_manager
@@ -250,6 +251,23 @@ def test_regard_pendant_la_parole_tait_cou_et_yeux_puis_les_rejoue(real_manager,
     clock["now"] = T0 + 8000
     reprise = m.process()
     assert reprise["neck"] == premiers["neck"] and reprise["left_eye"] == premiers["left_eye"]
+    m.stop()
+
+
+def test_second_regard_pendant_le_premier_sans_stop_qui_recentre(real_manager, clock):
+    # Relecture Fable de S4-b : un second regard 2 s après le premier ne renvoie pas « stop » (qui
+    # recentrerait le cou en pleine tenue) ; il allonge la fenêtre : 2 500 + 4 000 + 3 500.
+    m = real_manager
+    m.regard_jusqu_a = 0          # gestionnaire partagé entre tests : aucun regard d'un test précédent
+    m.get_animation({ANIMATION: "parle", DURATION: 15000})
+    m.process()
+    clock["now"] = T0 + 500
+    assert m.regard_demande(4000) == {"neck": "stop", "left_eye": "stop", "right_eye": "stop"}
+    clock["now"] = T0 + 2500
+    assert m.regard_demande(4000) == {}
+    assert m.regard_jusqu_a == T0 + 10000
+    clock["now"] = T0 + 9999
+    assert not set(m.process()) & {"neck", "left_eye", "right_eye"}
     m.stop()
 
 

@@ -265,6 +265,12 @@ class AnimationManager(AbstractJsonActions):
         if self.state_name() != donnees.SEQUENCE_PAROLE:
             return {}
         now = TimeUtils.current_milli_time()
+        if now < self.regard_jusqu_a:
+            # Un regard tient déjà la tête (relecture Fable de S4-b) : la fenêtre s'allonge, sans
+            # nouveau « stop » — il recentrerait le cou pendant la tenue du regard en cours. Le
+            # random est déjà coupé et les pistes déjà rembobinées.
+            self.regard_jusqu_a = max(self.regard_jusqu_a, now + int(hold_ms) + REGARD_APPROCHE_MS)
+            return {}
         self.regard_jusqu_a = now + int(hold_ms) + REGARD_APPROCHE_MS
         # Pistes rembobinées sur le début de la séquence : leurs keyframes déjà émises redeviennent
         # dues, et partiront à la fin du regard (fill_event).
