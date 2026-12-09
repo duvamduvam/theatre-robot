@@ -67,7 +67,8 @@ rien à corriger dans le sélecteur pour E5 tel qu'écrit. E5 relève d'E2 (une 
 mesurée au banc). Pour qu'un refus de passer arrête vraiment Didier, il faut une décision qui
 n'est pas prise : `s_arreter` permis en tour spontané (aujourd'hui `dire` seul, S1), une action
 « s'arrêter » du régisseur (S4-d, `jeu/proposition`), ou une reprise qui évite l'objet refusé.
-Non tranché ici.
+**Tranché le 09/12 : l'action « s'arrêter » du régisseur, en S4-d** (§9, « Décisions du 09/12 »,
+ticket T111).
 
 Honnêtement : E2 et E7 (promettre en mots sans appeler d'outil) restent possibles avec n'importe
 quel LLM. S4 les rend rares et les **mesure** ; il ne les filtre pas (règle du §1). Si le banc
@@ -559,6 +560,20 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
    retour du corps : la plupart des répliques fausses du 06/12 venaient d'une information
    absente (échec du corps non dit, « tu vois » écrit par notre prompt), pas d'un manque de
    raisonnement.
+
+### Décisions du 09/12 (après la relecture adverse Fable de S4-b)
+
+1. **T98 (hystérésis du cercle de pivot, corps sûr) gardé tel quel.** Plus strict, jamais assoupli.
+   Conséquence acceptée : dans les passages étroits, l'opérateur pourra devoir prendre la main à
+   la télécommande. Note seulement, pas de code.
+2. **E5 : un refus de passer arrête Didier par une action « s'arrêter » du régisseur**, en S4-d
+   (T111) ; ni `s_arreter` en tour spontané, ni reprise qui contourne.
+3. **« Regarde-moi » = la tête vers la personne vue : validé.** Rappel : la caméra est sur le
+   BUSTE. Tourner la tête ne fait rien voir, et une personne hors du champ du buste n'est pas
+   « vue » : « regarde-moi » est alors refusé (`personne_absente`, test gravé
+   `test_regarde_moi_personne_sortie_du_champ_du_buste_refuse`). Les phrases de résultat du
+   regard le disent (`reponse_corps.REGARDE` : « tu n'en vois pas plus » ; `PIVOTE` : c'est la
+   caméra du buste qui le verra à la fin du pivot).
 
 ## 10. Limites de cette étude
 
