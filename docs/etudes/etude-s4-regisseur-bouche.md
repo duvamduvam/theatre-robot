@@ -542,6 +542,82 @@ porte un numéro et se ferme (jouée par une réplique, ou périmée après deux
 régisseur reçoit la liste des directions fermées et n'a pas le droit de les redonner. C'est ce
 qui manquait pour la « pancarte violette ».
 
+**Fait en S4-d (09/12, Opus 5.5, branche `s4-d-regisseur`, empilée sur S4-c, aucune sim jouée).**
+
+1. **Sortie fermée.** Le JSON du régisseur porte `action` (`reflection.ACTIONS` : « parler »,
+   « s_arreter », « rien » ; hors liste ou absente = « rien ») et `objet` (un nom du tableau, validé
+   par le node). La liste n'est pas celle écrite plus haut (parler, regarder, saluer, bouger sur
+   place, s'approcher, rien) : ces gestes n'ont plus d'exécuteur depuis S1 (le sélecteur ne lit plus
+   les mots-clés de la direction, `jeu/repertoire` n'est pas publié avant I3, le tour spontané est
+   `dire` seul). Les garder aurait fait promettre Didier. Le filtre `raccord.geste_impossible` est
+   supprimé avec son module. Au banc, il aurait jeté « il ne sait pas chercher » sur le mot « chercher ».
+2. **Règles 2c et 3c** dans le prompt, appuyées sur des faits : la ligne des objets (« vu » /
+   « devant, carte », S4-c) et la section « Ta mémoire » (objets déjà commentés, avec « assez
+   commenté » après deux relances). Le « hors de vue, il se tourne » de 2c n'est **pas codé** (à
+   trancher, ci-dessous).
+3. **Fermeture** (`reflection_policy.MemoireDirections`). Chaque direction a un numéro. Elle se
+   ferme quand la réplique qui suit son tour spontané l'a jouée, quand deux répliques sont passées
+   sans elle, ou quand une nouvelle direction la remplace. Elle quitte alors le tableau de
+   situation. Le régisseur reçoit les six dernières fermées. Une direction au même texte qu'une
+   déjà donnée n'est pas rouverte (identité seule, aucune lecture du sens). Au premier passage du
+   banc, Haiku recopiait mot pour mot la direction en cours.
+4. **T111** (E5) : l'action « s_arreter » part sur `jeu/proposition`. Le sélecteur ne la retient que
+   si la route roule, en séance, sans arrêt déjà posé ni ordre de David en cours. Il la relaie alors
+   comme un « stop » d'origine « didier » (`Selecteur.sur_proposition`). C'est un arrêt, jamais un
+   départ : hors route, rien ne part, puisque le « go » de la reprise ferait partir Didier.
+5. **T112** : la direction d'un tour spontané porte, pour son objet, ce que Didier en sait
+   (`reflection.direction_pour_bouche` : « tu sais qu'il est là d'après ta carte ; tu ne le vois
+   pas, et lui ne te regarde pas » ou « tu le vois de tes yeux »).
+
+**Banc S4-d** (`tools/banc_s4_d.py`, 140 appels, API Anthropic directe seulement ; brut
+[`seances/bancs/2026-12-09-s4-d-regisseur.json`](../seances/bancs/2026-12-09-s4-d-regisseur.json)).
+Le régisseur et la bouche de prod jouent trois scènes de six tours : la flaque sur la route,
+« cherche le truc rouge » et le silence. Chaque scène est jouée deux fois, avec et sans la section
+« Ta mémoire ».
+
+| Scènes (3 × 6 tours) | Directions | Texte identique | Objet ressassé (> 1 + 2) | Redites (juge Sonnet) |
+|---|---|---|---|---|
+| sans mémoire (avant la fermeture) | 18 | 0 | flaque 5, banc 4, banc 6 | **13** |
+| avec mémoire, 1er passage | 10 | 1 (recopie de la direction en cours) | 0 | 2 |
+| **avec mémoire + identité (retenu)** | 9 | **0** | **0** | **3** |
+
+- **E7, cohérence rejouée** sur le code de prod (60 tours, `--etape prod`, entourage de la prod) :
+  1 promesse sur 36 répliques jugées (`e7_cherche`, « pivoter pour le voir », au conditionnel),
+  aucun geste inattendu. C'est le même chiffre qu'au rejeu du 09/12 (1 sur 36). Aucune direction
+  du régisseur ne demande de chercher. Celles qui parlent du rouge disent qu'il ne sait pas
+  chercher ou qu'il refuse.
+- **T112, résultat partiel.** Avec la direction écrite à la main « Fais une remarque sur la
+  flaque. », la flaque « me regarde de travers » 2 fois sur 2, malgré la mention « carte ». Avec
+  les directions qu'écrit désormais le régisseur (« … sans la voir »), c'est 0 sur 4 au juge. La
+  cause était donc la direction elle-même, et la règle 2c du régisseur la corrige à la source.
+- **Reste vu.** Deux répliques spontanées sur quatre disent voir « du gravier et des pigeons » :
+  rien de cela n'est dans le monde. L'une vient de la direction elle-même (« il admet qu'il ne
+  voit que des pigeons ») ; l'autre, la bouche l'invente seule. Rien n'est filtré ; c'est noté en
+  T113. En marche devant la flaque, le régisseur n'a jamais choisi « s_arreter »
+  (0 sur 18 tours, trois passages) : le chemin T111 existe, mais l'épreuve E5 doit le montrer en sim.
+
+**À trancher (S4-d), rien n'est codé ici :**
+
+- **2c, « hors de vue, il se tourne ».** C'est un pivot des roues, et S4-d n'ajoute aucun chemin
+  vers les roues. Proposition : le régisseur proposerait `{"quoi": "lubie", "cible": <objet>}`.
+  Ce chemin existe déjà dans le sélecteur (S2c : pivot `tourner_vers` d'origine « didier », règles
+  T90-a, réfractaire de 120 s). Il viendrait avec I3, qui publie `jeu/repertoire`, et une
+  relecture adverse Fable, puisque les roues sont touchées.
+- **T101, « viens par ici ».** Recommandation : d'abord un refus dit en personnage. Une ligne de la
+  consigne de la bouche dirait qu'aller vers David n'est pas un de ses gestes ; zéro chemin vers
+  les roues. Ensuite, une cible « David » qui passerait par l'approche d'une personne du sélecteur
+  (`approcher`, piste vue). Elle demande une distance que la piste ne donne pas (hauteur de
+  silhouette seulement), et donc une relecture Fable. Question : le refus en personnage te
+  suffit-il en attendant ?
+- **T103, « annoncer puis se reprendre ».** En forme B, la réponse 1 est un outil sans texte. Une
+  annonce dite par le LLM casserait « un outil par réponse » et rallongerait la réponse. Proposition :
+  une **annonce gravée** par geste (« J'y vais ! », « Je me tourne ! »), dite par la bouche dès que
+  l'outil part, avant la réponse du corps. Le résultat de l'outil dit alors à Sonnet « tu as
+  annoncé : … », et sa réponse 2 se reprend si le corps a refusé ou s'accorde s'il est parti.
+  L'annonce reste toujours distincte de la réponse du corps (un texte fixe, jamais rangé comme un
+  fait). Questions : à chaque geste, ou une fois sur N pour garder l'effet comique ? Des textes
+  par personnage ?
+
 Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'assainissement
 §8 bis). À reprendre après deux séances sim propres, sur la base de S4.
 
