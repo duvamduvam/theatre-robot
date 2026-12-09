@@ -188,7 +188,7 @@ def test_regarder_un_objet_connu_pause_nommee():
     moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
     assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc", "n": 1}]
     assert brain.tours[0][2].resultats == [
-        "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
+        "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."]
 
 
 def test_regarder_a_droite_une_pause_avec_son_cote():

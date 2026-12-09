@@ -1903,7 +1903,7 @@ def test_regarder_derriere_lui_le_pivot_est_suivi_comme_un_geste(timeline):
                                  reponse_du_corps={"effect": "accepted", "geste": PIVOT_GRUE})
     assert result is True
     assert engine._brain.resultats == [
-        "Parti : ta tête n'y suffit pas, ton corps pivote pour lui faire face. Ce n'est pas fait : tu sauras la suite."]
+        "Parti : ton corps pivote pour lui faire face ; ta caméra, sur ton buste, le verra à la fin. Ce n'est pas fait : tu sauras la suite."]
 
 
 def test_regarder_derriere_lui_ouvre_la_tache_du_pivot(timeline):
@@ -1955,7 +1955,7 @@ def test_regarder_la_pause_obtient_la_phrase_du_corps(timeline):
         reponse_du_corps={"effect": "accepted"})
     assert result is True
     assert engine._brain.resultats == [
-        "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."]
+        "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."]
 
 
 # --------------------------------------------------------------------------

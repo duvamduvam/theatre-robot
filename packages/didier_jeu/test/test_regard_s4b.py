@@ -18,6 +18,7 @@ Mutations vérifiées (doivent rougir) :
   - séquence de spectacle non refusée               -> test_sequence_de_spectacle_refuse_le_regard
   - look publié sans attendre la fin de SA séquence -> test_sa_sequence_d_ennui_est_coupee_et_le_regard_attend
   - « parle » traitée comme un spectacle            -> test_pendant_la_parole_le_regard_part_tout_de_suite
+  - piste périmée prise pour vue (« regarde-moi »)  -> test_regarde_moi_personne_sortie_du_champ_du_buste_refuse
   - garde « origine != david » de _pause_pivot      -> test_c3_objet_derriere_pause_d_origine_didier_aucun_pivot
   - refus « sans_superviseur » du pivot retiré      -> test_c3_objet_derriere_sans_superviseur_refuse
 """
@@ -54,6 +55,18 @@ def test_regarde_moi_vers_la_piste_vue_sinon_refuse():
     assert looks(personne) == [] and stops_gos(personne) == []
     assert reponses(personne) == [(2.0, {"demande": pause(cote="personne"), "effect": "dropped",
                                          "reason": "personne_absente", "source": "jeu"})]
+
+
+def test_regarde_moi_personne_sortie_du_champ_du_buste_refuse():
+    """Décision du 09/12 : « regarde-moi » = la tête vers la personne VUE. La caméra est sur le
+    BUSTE : une personne sortie de son champ (plus de boîte depuis plus de pistes.perte_s = 0,6 s)
+    n'est pas vue, même si la tête pourrait se tourner vers elle — refus « personne_absente »,
+    ni regard ni arrêt. Vue jusqu'à 2,0 s, demandé à 2,7 s (0,7 s sans boîte)."""
+    boites = [(round(1.0 + k / 10, 1), lambda s, t: s.sur_person_box(-0.5, 0.4, 0.9, t)) for k in range(11)]
+    out = scene(boites + [(2.7, bouche(pause(cote="personne")))])
+    assert [x for x in looks(out) if x[0] >= 2.7] == [] and stops_gos(out) == []
+    assert reponses(out) == [(2.7, {"demande": pause(cote="personne"), "effect": "dropped",
+                                    "reason": "personne_absente", "source": "jeu"})]
 
 
 PIVOT_ELEPHANT = {"cmd": "tourner_vers", "objet": "elephant", "id": "carte/elephant", "origine": "david", "n": 7}

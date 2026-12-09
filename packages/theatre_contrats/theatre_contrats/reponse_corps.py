@@ -20,12 +20,15 @@ de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py)
 PARTI = "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
 # « Arrête-toi » (outil s_arreter) : un stop n'est jamais refusé ni ignoré (contrat chat_move).
 ARRETE = "Fait : tu t'arrêtes."
-# « Regarde » (pause du sélecteur) acceptée : il s'arrête, regarde, et la reprise est la sienne.
-REGARDE = "Fait : tu t'arrêtes un instant pour regarder ; ta route reprendra d'elle-même."
+# « Regarde » (pause du sélecteur) acceptée : il s'arrête, tourne la TÊTE, et la reprise est la sienne.
+# La caméra est sur le BUSTE : tourner la tête ne fait rien voir, la phrase le dit (09/12).
+REGARDE = ("Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, "
+           "tu n'en vois pas plus. Ta route reprendra d'elle-même.")
 # « Regarde » vers un objet DERRIÈRE lui (lot S4-b, T95) : le sélecteur a demandé un pivot du corps
 # (réponse « accepted » qui porte le geste, chat_move.CHAT_MOVE_REPLY_GESTE). Pas fini : la fin du
 # pivot arrive à la bouche comme celle de tout geste.
-PIVOTE = "Parti : ta tête n'y suffit pas, ton corps pivote pour lui faire face. Ce n'est pas fait : tu sauras la suite."
+PIVOTE = ("Parti : ton corps pivote pour lui faire face ; ta caméra, sur ton buste, le verra à la fin. "
+          "Ce n'est pas fait : tu sauras la suite.")
 # « Repars » (go) accepté.
 REPART = "Parti : tu reprends ta route."
 SANS_REPONSE = "Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."
