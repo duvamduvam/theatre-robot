@@ -35,11 +35,15 @@ def test_une_question_n_est_pas_une_demande_de_geste():
     tourner_vers disait « dès que tu connais le nom de ce qu'on veut que tu voies », regarder
     donnait « tu as vu ? » en exemple."""
     desc = {o["name"]: o["description"] for o in outils.OUTILS_GESTES}
-    assert "Une question (« qu'est-ce que tu vois ? », « tu la vois, la flaque ? ») n'est pas cette demande." \
-        in desc["tourner_vers"]
+    assert desc["tourner_vers"] == (
+        "Pivoter sur place pour FAIRE FACE à un objet nommé, quand on te DEMANDE de te tourner vers lui, "
+        "de le regarder ou de le trouver (ta caméra est sur ton buste : c'est ce qui te le fait voir). "
+        "Objet nommé : cet outil, jamais `tourner` avec un côté deviné. Une question (« qu'est-ce que tu "
+        "vois ? », « tu la vois, la flaque ? ») n'est pas cette demande.")
     assert "tu as vu" not in desc["regarder"]
-    assert ("Une QUESTION (« qu'est-ce que tu vois ? », « tu as vu la grue ? ») n'est pas une demande de "
-            "geste : tu y réponds par `dire`, avec ce que tu sais.") in outils.CONSIGNE_OUTILS
+    assert [ligne for ligne in outils.CONSIGNE_OUTILS.splitlines() if ligne.startswith("- sinon")] == [
+        "- sinon `dire` : ta réplique et ton émotion. Une QUESTION (« qu'est-ce que tu vois ? », « tu as "
+        "vu la grue ? ») n'est pas une demande de geste : tu y réponds par `dire`, avec ce que tu sais."]
 
 
 def test_un_objet_absent_ne_se_remplace_pas():

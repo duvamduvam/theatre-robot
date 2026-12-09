@@ -14,7 +14,8 @@
 seuil = 1000
 
 [taille.plafonds]
-"packages/didier_vision/didier_vision/ai/conversation.py" = 1953   # S4-a (08/12) : protocole GESTE et ses rattrapages supprimés
+"packages/didier_vision/didier_vision/ai/conversation.py" = 1963   # S4-a (08/12) : protocole GESTE et ses rattrapages supprimés ; +10 à la relecture Fable (09/12) : réponse du corps appariée à SA demande (C3), aucun geste en tour spontané (C5)
+"packages/didier_vision/tools/banc_s4_0.py" = 1081   # banc S4-0, outil hors prod ; +86 à la relecture Fable de S4-a (09/12) : étape vitesse_prod (vitesse rejouée sur le code de prod) et compte des gestes inattendus
 "packages/didier_vision/didier_vision/nodes/chat_node.py" = 1574   # S4-a : docstring du mouvement resserrée
 "packages/didier_jeu/didier_jeu/selecteur.py" = 1501
 "packages/didier_rehearsal/didier_rehearsal/director_node.py" = 1022   # L5-3b : lubies du scénario et déclencheurs POI supprimés (T55)
