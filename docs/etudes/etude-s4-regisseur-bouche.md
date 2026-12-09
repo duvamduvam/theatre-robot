@@ -441,7 +441,13 @@ mais illisible comme eau : deux disques bleu sombre sur béton clair, pris pour 
 basse ». Elle devient de l'eau bleu pâle (le ciel) avec un reflet plus clair, cernée d'un bord de
 béton mouillé, plus sombre que la dalle ; toujours visuels seuls sous 5 mm, donc ni collision ni
 écho du lidar (plan à 25 cm) : une vraie flaque ne se voit pas au lidar, et le corps sûr n'a pas à
-s'arrêter devant. Reste à voir en sim : l'image embarquée à 9 m de la flaque.
+s'arrêter devant. Vue en sim le même jour (pose 5 du banc, flaque à 2,8 m) : deux cercles parfaits
+se lisaient « bassin, fontaine circulaire ». Deuxième passe : chaque couche (béton humide, béton
+mouillé, eau, reflets) est une grappe de disques qui se chevauchent, contour en lobes : « flaque
+d'eau » 8 fois sur 8 (3.7-flash et 3.5-flash), et le piège « table très basse » ne la pointe plus
+(0/8, avant 3/4). Au même banc, le plot de chantier (pose 18), pile de cylindres pointée 4 fois sur
+4 pour « bagues géantes », devient un cône effilé orange fluo : 0/8, ses collisions inchangées
+([brut](../seances/bancs/2026-12-09-s4-c-rendus.json)).
 
 ## 6. Question 4 — le regard prioritaire, au plus petit
 
