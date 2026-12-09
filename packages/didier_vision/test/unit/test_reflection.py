@@ -431,11 +431,8 @@ def test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur():
 
 def test_seance_09_12_ni_demande_inventee_ni_david_qui_parle():
     """Séance du 09/12 : le régisseur prenait une question de Didier à David pour une demande et
-    écrivait la réplique de David. Rendu avec un partenaire nommé : les deux règles le nomment."""
-    prompt = reflection.render_system_prompt("David", "le paradis")
-    assert ("Une demande de Didier, c'est SEULEMENT la section « Demande de Didier »" in prompt
-            and "Une question que Didier pose à David ou à un passant dans la transcription n'est jamais "
-                "une demande pour toi." in prompt)
-    assert ("- Ta direction ne dirige que Didier : jamais elle ne fait parler ni décider David ou un passant, "
-            "ni n'écrit ce qu'ils répondront.") in prompt
-    assert "parfois une section « Demande de Didier »." in prompt
+    écrivait la réplique de David. Les deux règles (texte gravé dans test_prompt_regles_gravees_s4d)
+    nomment le partenaire : rendues avec « David », elles disent David."""
+    assert reflection.render_system_prompt("David", "x") == (
+        REFLECTION_SYSTEM_PROMPT.replace("{partner}", "David").replace("{destination}", "x"))
+    assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4

@@ -1063,13 +1063,8 @@ class ConversationEngine:
     def _notify_reflect(self, demande) -> None:
         """Champ `demande_au_regisseur` de `dire` -> `on_reflect(demande)` (cf.
         personas.REFLECT_TEMPLATE). Seule une chaîne non vide passe (rognée). Même garde que
-        _emit_move. Jamais depuis un tour spontané (séance du 09/12) : il joue déjà une direction du
-        régisseur, et sa demande relançait le régisseur, qui relançait un tour spontané — Didier
-        parlait à l'éléphant sans s'arrêter."""
-        if self._on_reflect is None or not isinstance(demande, str) or not demande.strip():
-            return
-        if self._turn_spontane:
-            logger.info("Tour spontané : demande au régisseur ignorée (%r).", demande.strip())
+        _emit_move. Jamais d'un tour spontané (séance du 09/12 : régisseur et tours spontanés s'y relançaient)."""
+        if self._on_reflect is None or self._turn_spontane or not isinstance(demande, str) or not demande.strip():
             return
         demande = demande.strip()
         logger.info("Demande de réflexion : %r", demande)

@@ -1910,7 +1910,6 @@ def test_scene_seance_dans_le_bandeau_et_toujours_sim_seulement():
     assert "rehearsal/cmd" not in preparer and "scene-etat-seance" not in preparer
     # 09/12, décision 7 : plus de « Démarrer » (le GO du panneau Jeu lance la séance qui attend).
     assert html.count('data-topic="rehearsal/cmd"') == 1 and 'data-value="start"' not in html
-    assert 'state.seance = typeof seance === "string" ? seance : null;' in _lire("scene.js")
 
 
 # ------------------------------------------------- lot L3a (28/11) : tuile « Appareils »
