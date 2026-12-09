@@ -148,6 +148,7 @@ def test_sa_sequence_d_ennui_est_coupee_et_le_regard_attend():
     def ennui_en_cours(sel, t):
         c = Candidat("spontanee", None, None, "ennui", {"sequence": "spont-a"})
         sel.en_cours = Engagement(c, t, t + 6.0, "didier")
+        sel._sa_sequence = "spont-a"          # ce que fait _executer en la lançant (T110)
         sel.sur_animation_state("spont-a", t)
 
     # Fin de séquence vue à 2,3 s : le regard part à ce moment-là, pas avant.
@@ -160,3 +161,52 @@ def test_sa_sequence_d_ennui_est_coupee_et_le_regard_attend():
     assert looks(out) == [(3.0, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
     assert [p["pourquoi"] for _, p in journal(out, "pause_regard")][-1] == (
         "la séquence coupée joue encore (spont-a) : le regard part quand même")
+
+
+# --- T110 (S4-c, relecture Fable de S4-b) : SA séquence, même quand animation_state est en retard ------
+# Mutations (doivent rougir) :
+#  - règle « pas encore dite » retirée de regard.tete      -> test_t110_regard_pendant_le_lancement_de_sa_sequence
+#  - `_sa_sequence` pas posée au lancement (_executer)    -> les deux premiers
+#  - `_sa_sequence` jamais oubliée (sur_animation_state)  -> test_t110_sa_sequence_finie_et_dite_finie_la_tete_est_libre
+
+def _lance_ennui(s, t):
+    """Le sélecteur lance LUI-MÊME une séquence d'ennui (chemin réel : _executer) ; le répertoire
+    n'existe que le temps de ce lancement (sinon l'arbre en relancerait d'autres pendant le test)."""
+    from didier_jeu.repertoire import Sequence
+    from didier_jeu.scores import Candidat
+    pools, s.pools = s.pools, {"spontanee": [Sequence("spont-a", ("random",), 4.0, "s1.json", False, True)]}
+    assert s._executer(Candidat("spontanee", None, None, "ennui", {}), t, "didier")
+    s.pools = pools
+
+
+def _animations(out):
+    return [(o[0], o[2]) for o in out if o[1] == "animation"]
+
+
+def test_t110_regard_pendant_le_lancement_de_sa_sequence():
+    # Lancée à 1,0 s, animation_state ne la dit qu'à 1,1 s : la pause tombe entre les deux. Avant :
+    # tête jugée libre, `look` à 1,0 s, puis la séquence partait et gaze_follower le coupait.
+    out = scene([(1.0, _lance_ennui), (1.0, bouche(pause(cote="gauche"))), (1.1, _sequence("spont-a")),
+                 (1.2, _sequence(""))])
+    assert _animations(out) == [(1.0, "spont-a"), (1.0, False)]
+    assert looks(out) == [(1.2, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
+    assert reponses(out)[0] == (1.0, {"demande": pause(cote="gauche"), "effect": "accepted", "reason": None,
+                                      "source": "jeu"})
+
+
+def test_t110_sa_sequence_finie_pour_lui_mais_pas_pour_animation_state():
+    # Lancée à 1,0 s (4 s + marge 2 s) : finie pour lui à 7,0 s, animation_state la dit encore. Avant :
+    # refus « sequence », comme pour un spectacle de David.
+    out = scene([(1.0, _lance_ennui), (1.1, _sequence("spont-a")), (7.5, bouche(pause(cote="gauche"))),
+                 (7.6, _sequence(""))])
+    assert [(t, p["pourquoi"]) for t, p in journal(out, "fin")] == [(7.0, "une expression spontanée : c'est fini")]
+    assert _animations(out) == [(1.0, "spont-a"), (7.5, False)]
+    assert looks(out) == [(7.6, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
+    assert reponses(out)[0][1]["effect"] == "accepted"
+
+
+def test_t110_sa_sequence_finie_et_dite_finie_la_tete_est_libre():
+    out = scene([(1.0, _lance_ennui), (1.1, _sequence("spont-a")), (2.0, _sequence("")),
+                 (3.0, bouche(pause(cote="gauche")))])
+    assert _animations(out) == [(1.0, "spont-a")]
+    assert looks(out) == [(3.0, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
