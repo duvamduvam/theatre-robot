@@ -418,7 +418,9 @@ les 20 pannes ; les 30 lubies du monde `chantiers`.
   boutons « Bugs joués » et aperçu des bandes LED sur la page scène. Relevés en le faisant :
   (a) le vrai code du visage prend pour repos toute expression marquée `"default": true` qu'on lui
   joue (`off`, `fuzz`) : un bug qui joue `off` doit rejouer `default` avant sa fin, sinon Didier
-  reste au visage noir — garantie ajoutée au contrat (« repos rétabli ») ; (b) `trip` ne montre
+  reste au visage noir — garantie ajoutée au contrat (« repos rétabli ») ; **09/12** (séance du 09/12,
+  « visage toujours noir » : un bug coupé avant sa fin laissait `off` au repos) : `"default": true`
+  retiré de `off` et `fuzz`, seule `default` est le repos (`test_off_et_fuzz_ne_deviennent_jamais_le_repos`) ; (b) `trip` ne montre
   que sa première brique (`sea colorcycle`, 10 s) dans un bug de 3 s : `glitch_visage` et
   `lumieres_folles` ont la même lumière (le cycle magenta, orange, turquoise) — à trier au visuel ;
   (c) `scan` et `transfer` ne montrent pas leur arc-en-ciel (brique de durée nulle) : une pulsation

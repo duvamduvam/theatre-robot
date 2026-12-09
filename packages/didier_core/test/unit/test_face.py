@@ -172,3 +172,17 @@ def test_expression_inconnue_ne_change_rien(json_manager):
     assert strip.pixels == before
     assert strip.show_calls == show_before
     assert result == {FACE: "nexistepas"}  # msg renvoyé tel quel
+
+
+# --- séance du 09/12 : visage noir ---
+
+def test_off_et_fuzz_ne_deviennent_jamais_le_repos(json_manager, clock):
+    """Séance du 09/12 (« visage toujours noir ») : `off` et `fuzz` (bugs joués, I0) portaient
+    `"default": true` ; joués une fois, ils devenaient le visage de repos et tout STOP rendait un
+    visage noir. Seule `default` est le repos ; un STOP après `off` ou `fuzz` y revient."""
+    for nom in ("off", "fuzz"):
+        face = make_face(json_manager, FakeStrip())
+        face.update({FACE: nom})
+        assert face.current_face == nom
+        face.update({FACE: "stop"})
+        assert face.default == "default" and face.current_face == "default", nom
