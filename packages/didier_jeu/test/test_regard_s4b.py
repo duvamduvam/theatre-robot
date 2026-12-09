@@ -18,6 +18,8 @@ Mutations vérifiées (doivent rougir) :
   - séquence de spectacle non refusée               -> test_sequence_de_spectacle_refuse_le_regard
   - look publié sans attendre la fin de SA séquence -> test_sa_sequence_d_ennui_est_coupee_et_le_regard_attend
   - « parle » traitée comme un spectacle            -> test_pendant_la_parole_le_regard_part_tout_de_suite
+  - garde « origine != david » de _pause_pivot      -> test_c3_objet_derriere_pause_d_origine_didier_aucun_pivot
+  - refus « sans_superviseur » du pivot retiré      -> test_c3_objet_derriere_sans_superviseur_refuse
 """
 from conftest import fabriquer
 
@@ -85,6 +87,27 @@ def test_objet_derriere_pivot_refuse_par_le_corps_sur():
     out = scene([(0.5, avec_tableau), (1.0, bouche("stop")), (2.0, bouche(pause(objet="elephant")))])
     assert reponses(out)[-1] == (2.0, {"demande": pause(objet="elephant"), "effect": "dropped", "reason": "arrete",
                                        "source": "jeu", "verrou": "voix"})
+
+
+def test_c3_objet_derriere_pause_d_origine_didier_aucun_pivot():
+    # Relecture Fable de S4-b (C3) : seul un ordre de David fait pivoter le corps ; une pause
+    # d'origine « didier » (réflexion, lubie) vers un objet derrière lui ne bouge rien.
+    didier = dict(pause(objet="elephant"), origine="didier")
+    out = scene([(0.5, avec_tableau), (2.0, bouche(didier))])
+    assert [m for _, m in moves(out) if m.get("cmd") == "tourner_vers"] == []
+    assert looks(out) == [] and reponses(out) == []
+    assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+        "« regarde » vers « elephant » derrière lui, d'origine 'didier' : pas de pivot (seul un ordre "
+        "de David fait pivoter)"]
+
+
+def test_c3_objet_derriere_sans_superviseur_refuse():
+    out = jouer_regisseur(fabriquer({"superviseur.mode": "exigeant"}, pools={}), 4.0,
+                          [(0.0, marche), (0.5, avec_tableau), (2.0, bouche(pause(objet="elephant")))],
+                          regisseur_2121)
+    assert [m for _, m in moves(out) if m.get("cmd") == "tourner_vers"] == []
+    assert reponses(out) == [(2.0, {"demande": pause(objet="elephant"), "effect": "dropped",
+                                    "reason": "sans_superviseur", "source": "jeu"})]
 
 
 def _sequence(nom):
