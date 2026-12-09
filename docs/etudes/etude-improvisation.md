@@ -7,6 +7,17 @@ du 17/11 (bugs JOUÉS sur le vrai robot) et du 18/11 (Didier joue de lui-même, 
 Coulisses) : elle ne les re-tranche pas (§10). Tout ce qui est dit « existe » a été relu dans le
 code le 21/11 (§1).*
 
+> **Réorientation du 08/12 (après la séance sim des bugs, avant S4).** Le scénariste **invente
+> sur l'instant** : plus de lubies écrites d'avance, plus de listes d'objets ou de textes préparés.
+> Une matière écrite fige Didier dans des schémas qui sonnent faux et lui fait perdre l'instant.
+> Conséquences : **I3 devient le cœur** de l'impro ; **I1 et I2 se réduisent au cadre** (STOP IMPRO,
+> annonce, calme après une coupure, bloc « Didier s'apprête à… ») ; les 30 lubies du monde
+> `chantiers` et l'offre `lubie` ne sont plus étendues (lot O2 compris). Ce qui reste fermé, c'est
+> ce que le **corps** sait faire et ses garde-fous (§2.1, §4) : l'invention porte sur quoi dire et
+> quoi jouer parmi les gestes permis, jamais sur une commande nouvelle. La forme technique d'I3
+> (ce qui remplace le champ `jouer` limité au répertoire, §3.2) est à re-concevoir après S4,
+> relecture adverse Fable comprise. Le §0 et le §7 ci-dessous gardent la version du 22/11.
+
 ## 0. Réponse courte
 
 1. **Un bug joué est une entrée du répertoire**, pas une panne : une séquence courte (15 s au
@@ -413,3 +424,6 @@ les 20 pannes ; les 30 lubies du monde `chantiers`.
   (c) `scan` et `transfer` ne montrent pas leur arc-en-ciel (brique de durée nulle) : une pulsation
   verte, une rouge ; (d) aucun son n'est audible en sim (`audio_node` sans carte son) : les wav
   s'écoutent à part.
+- **2026-12-08** — Réorientation (encadré en tête) : scénariste qui invente sur l'instant, plus de
+  lubies ni de listes écrites d'avance ; I3 au cœur, I1-I2 réduits au cadre. Reste ouvert : quels
+  bugs du corps (cou, bras, yeux) entrent en sim dès I1.
