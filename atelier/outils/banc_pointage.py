@@ -16,8 +16,9 @@ défaut ~/tmp/didier/travaux/banc-pointage/) :
   capturer   (conteneur didier-sim-monde, rclpy + cv2 + gz) téléporte le robot
              à chaque pose, prend l'image de camera/image_raw et la pose vraie
   interroger (PC, stdlib)  une question par (image, objet, modèle, variante),
-             via OpenRouter ; clé lue dans la variable OPENROUTER_API_KEY,
-             jamais affichée ni écrite ; plafond de dépense dur (--budget-usd)
+             via OpenRouter (clé OPENROUTER_API_KEY), Claude par l'API Anthropic
+             en direct (clé ANTHROPIC_API_KEY) ; clés lues dans l'environnement,
+             jamais affichées ni écrites ; plafond de dépense dur (--budget-usd)
   mesurer    (PC, stdlib)  projection au sol, comparaison à la vérité, tableau
 
     python3 atelier/outils/banc_pointage.py preparer --depot <racine du dépôt>
@@ -99,6 +100,16 @@ XY_NATIVE_MODELS = frozenset({"qwen/qwen3-vl-30b-a3b-instruct"})
 XY_SUFFIX = " (relu en [x, y])"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 KEY_ENV = "OPENROUTER_API_KEY"
+# Claude (09/12) : JAMAIS par OpenRouter — l'API Anthropic en direct, comme la tête (lot 16-17/11).
+ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_KEY_ENV = "ANTHROPIC_API_KEY"
+# $ par million de jetons (entrée, sortie), référence de l'API Anthropic (tarifs du 03/11/2026) ;
+# l'API ne rend pas de coût, on le calcule sur `usage`.
+ANTHROPIC_PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0)}
+# Réflexion coupée, l'équivalent du « minimal » de Gemini : Haiku 5.5 accepte `disabled` (effort
+# medium par défaut), Sonnet 5.5 le refuse (400) et prend `between_tools`. Pas de `temperature` :
+# ces modèles refusent toute valeur non par défaut.
+ANTHROPIC_NO_THINKING = {"claude-haiku-5-5": {"type": "disabled"}, "claude-sonnet-5-5": {"type": "between_tools"}}
 REQUEST_TIMEOUT_S = 40.0
 MAX_TOKENS = 400
 
@@ -411,10 +422,16 @@ def parse_answer(text: str):
     return value if isinstance(value, dict) else None
 
 
+def key_env(model: str) -> str:
+    return ANTHROPIC_KEY_ENV if model.startswith("claude-") else KEY_ENV
+
+
 def ask(model: str, prompt: str, jpeg: bytes, key: str, max_tokens: int = MAX_TOKENS) -> dict:
     """Un appel non streamé. Rend {text, latency_s, cost_usd, tokens, error}."""
     import urllib.error
     import urllib.request
+    if model.startswith("claude-"):
+        return ask_anthropic(model, prompt, jpeg, key, max_tokens)
     body = {
         "model": model, "max_tokens": max_tokens, "temperature": 0,
         "usage": {"include": True},
@@ -444,10 +461,43 @@ def ask(model: str, prompt: str, jpeg: bytes, key: str, max_tokens: int = MAX_TO
             "tokens": [usage.get("prompt_tokens"), usage.get("completion_tokens")]}
 
 
+def ask_anthropic(model: str, prompt: str, jpeg: bytes, key: str, max_tokens: int) -> dict:
+    """Même contrat que ask(), sur l'API Messages d'Anthropic (image en base64, même consigne)."""
+    import urllib.error
+    import urllib.request
+    body = {
+        "model": model, "max_tokens": max_tokens, "thinking": ANTHROPIC_NO_THINKING[model],
+        "messages": [{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                         "data": base64.b64encode(jpeg).decode()}},
+            {"type": "text", "text": prompt}]}]}
+    request = urllib.request.Request(
+        ANTHROPIC_URL, data=json.dumps(body).encode(),
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    start = time.monotonic()
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_S) as response:
+            payload = json.loads(response.read())
+    except urllib.error.HTTPError as exc:
+        return {"error": f"HTTP {exc.code}: {exc.read()[:300].decode(errors='replace')}",
+                "latency_s": time.monotonic() - start, "cost_usd": 0.0}
+    except Exception as exc:  # réseau, délai, JSON : une ligne d'erreur, le banc continue
+        return {"error": f"{type(exc).__name__}: {exc}", "latency_s": time.monotonic() - start, "cost_usd": 0.0}
+    latency = time.monotonic() - start
+    usage = payload.get("usage") or {}
+    tokens_in, tokens_out = usage.get("input_tokens") or 0, usage.get("output_tokens") or 0
+    price_in, price_out = ANTHROPIC_PRICES[model]
+    text = "".join(b.get("text", "") for b in payload.get("content", []) if b.get("type") == "text")
+    return {"text": text, "latency_s": latency, "cost_usd": (tokens_in * price_in + tokens_out * price_out) / 1e6,
+            "tokens": [tokens_in, tokens_out], "stop_reason": payload.get("stop_reason")}
+
+
 def cmd_interroger(args) -> int:
-    key = os.environ.get(KEY_ENV)
-    if not key:
-        print(f"interroger : variable {KEY_ENV} absente (jamais en argument, jamais affichée)")
+    models = args.models.split(",") if args.models else MODELS
+    keys = {model: os.environ.get(key_env(model)) for model in models}
+    if not all(keys.values()):
+        missing = sorted({key_env(m) for m, k in keys.items() if not k})
+        print(f"interroger : variable(s) {', '.join(missing)} absente(s) (jamais en argument, jamais affichée)")
         return 2
     folder = pathlib.Path(args.dir)
     plan = json.loads((folder / "plan.json").read_text())
@@ -459,7 +509,6 @@ def cmd_interroger(args) -> int:
             spent += row.get("cost_usd", 0.0)
             if not row.get("error"):
                 known.add((row["image"], row["object"], row["model"], row["variant"]))
-    models = args.models.split(",") if args.models else MODELS
     calls = 0
     with results_path.open("a") as out:
         for item in plan["images"]:
@@ -480,10 +529,10 @@ def cmd_interroger(args) -> int:
                             print(f"limite de {args.limit} appels atteinte ({spent:.4f} $)")
                             return 0
                         if variant == INVENTORY:
-                            answer = ask(model, INVENTORY_PROMPT, jpeg, key, INVENTORY_MAX_TOKENS)
+                            answer = ask(model, INVENTORY_PROMPT, jpeg, keys[model], INVENTORY_MAX_TOKENS)
                         else:
                             answer = ask(model, PROMPTS[variant].format(desc=plan["objects"][name]["desc"]),
-                                         jpeg, key)
+                                         jpeg, keys[model])
                         calls += 1
                         spent += answer.get("cost_usd", 0.0)
                         row = {"image": item["image"], "object": name, "present": present,

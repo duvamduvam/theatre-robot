@@ -341,10 +341,45 @@ Limites à garder en tête :
   pointer n'a pas été mesuré — les trois modèles étaient ceux décidés le 16/11. La vision des
   objets passerait donc par OpenRouter, qui reste déjà en secours de la tête : aucun secret
   nouveau, mais un second fournisseur dans le chemin de la parole. À mesurer en tête d'O2
-  (40 appels) avant de figer le client ;
+  (40 appels) avant de figer le client — **mesuré depuis, §4.7 (09/12)** ;
 - **latences mesurées depuis le PC en fibre** ; le Pi 5 en 4G ajoutera son réseau ;
 - la « bonne désignation » est jugée sur l'azimut : un point posé sur un autre objet aligné
   derrière la cible compterait bon (cas non observé à l'œil sur les planches de contrôle).
+
+### 4.7 Claude au banc, 09/12
+
+Même plan (20 poses, 35 cibles, 17 pièges), images **recapturées** sur le monde aux rendus
+corrigés du 09/12 (flaque et plot changés, arbre `s4-c`, d80516bf), et les deux Gemini
+reposés sur **les mêmes images** pour comparer à armes égales. Claude passe par l'API
+Anthropic **en direct** (jamais OpenRouter), réflexion coupée (`disabled` pour Haiku,
+`between_tools` pour Sonnet, qui refuse `disabled`), sans `temperature` (refusée) ; coût
+Claude calculé sur `usage` × tarif public, Gemini = facturé. Un seul passage, question
+« pied » pour tous, « boîte » pour Haiku seulement (plafond de 200 appels).
+
+| Modèle (09/12, mêmes images) | Question | Bon objet | Azimut médian | Absent déclaré visible | Erreur au sol < 6 / 6-12 / > 12 m | Latence médiane (p90) | Coût par appel |
+|---|---|---|---|---|---|---|---|
+| gemini-3.7-flash | pied | **35/35** | 0,19° | 1/17 | **0,06** / 0,25 / 0,50 m | 2,9 s (3,7 s) | 0,0017 $ |
+| gemini-3.5-flash | pied | 34/35 | 0,19° | 2/17 | 0,36 / 0,28 / 0,47 m | 1,7 s (2,7 s) | 0,0020 $ |
+| claude-sonnet-5-5 | pied | 32/35 | 0,25° | **5/17** | 0,11 / 0,30 / 1,19 m | 1,1 s (2,1 s) | 0,0018 $ |
+| **claude-haiku-5-5** | pied | 31/35 | 0,27° | **0/17** | 0,38 / 0,31 / 0,87 m | **1,2 s (1,6 s)** | **0,00011 $** |
+| claude-haiku-5-5 | boîte | 31/35 | 0,21° | 2/17 | 0,53 / 0,77 / 1,36 m | 1,3 s (1,8 s) | 0,00012 $ |
+
+Lecture : Claude rend bien `[y, x]` normalisé comme demandé (pas de relecture à la Qwen ; un
+seul écart, Sonnet recopiant des pixels en pose 14). **Pour pointer, gemini-3.7-flash reste
+devant** (100 %, la meilleure projection sous 6 m). **Haiku 5.5** vise aussi juste quand il
+désigne (0,27°), est le seul sans aucun piège en « pied », deux fois plus rapide et
+quinze fois moins cher — mais il manque 4 cibles (vélo à 21 m et flaque à 19 m jugés
+absents, pelouse, lampadaire dont le globe sort du cadre) et **bavarde avant son JSON**
+(41 réponses sur 52 : il convertit des pixels 640×480 à voix haute ; le JSON final reste
+lisible). **Sonnet 5.5 n'apporte rien** sur Haiku pour pointer et tombe dans 5 pièges
+(l'« éléphant » trois fois, les tabourets pris pour la « table très basse » deux fois) ;
+une réponse à deux JSON (le premier faux) compte non visible. Question ouverte « que
+vois-tu ? » sur 5 poses : les quatre modèles décrivent juste et retrouvent 8/8 cibles en
+inventaire ; Sonnet donne les distances les moins fausses (3 m pour des objets à 4,1-4,7 m,
+les autres disent 1-2 m) et dit si la voie est libre, mais ne nomme pas la flaque (« motif
+gris en nuage ») ; Haiku dit l'essentiel pour 0,16 m$ contre 2-4 m$. Bruts :
+`docs/seances/bancs/2026-12-09-banc-vision-claude.json` (300 appels, 0,141 $ Claude,
+0,248 $ Gemini).
 
 ## 5. Les trois voies comparées
 
@@ -629,6 +664,7 @@ docker exec -i didier-sim-monde bash -c 'source /opt/ros/jazzy/setup.bash; \
     python3 /tmp/b.py capturer --plan /home/ros2_ws/log/banc/plan.json \
     --sortie /home/ros2_ws/log/banc' < atelier/outils/banc_pointage.py
 OPENROUTER_API_KEY=… python3 atelier/outils/banc_pointage.py interroger --budget-usd 0.7
+ANTHROPIC_API_KEY=… python3 atelier/outils/banc_pointage.py interroger --models claude-haiku-5-5   # API Anthropic directe
 python3 atelier/outils/banc_pointage.py mesurer
 ```
 
