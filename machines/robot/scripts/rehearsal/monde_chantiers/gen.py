@@ -66,9 +66,15 @@ def geom_xml(g):
 
 
 def material(col, emi=False):
+    """emi : False, True (blanc plein, lampes) ou une couleur (lueur d'un fluo)."""
     amb = " ".join(f"{c * 0.7:.2f}" for c in col)
     dif = " ".join(f"{c:.2f}" for c in col)
-    e = "<emissive>1 1 1 1</emissive>" if emi else ""
+    if emi is True:
+        e = "<emissive>1 1 1 1</emissive>"
+    elif emi:
+        e = "<emissive>" + " ".join(f"{c:.2f}" for c in emi) + " 1</emissive>"
+    else:
+        e = ""
     return f"<material><ambient>{amb} 1</ambient><diffuse>{dif} 1</diffuse>{e}</material>"
 
 
@@ -84,21 +90,24 @@ class Model:
             self.x = self.y = self.yaw = 0.0
 
     # ---- ajout d'un lien en coordonnées CHEMIN (modèle ancré) ou MONDE (décor)
-    def add(self, nm, geom, pos, rpy=(0, 0, 0), col=(0.7, 0.7, 0.7), coll=True, emi=False):
+    def add(self, nm, geom, pos, rpy=(0, 0, 0), col=(0.7, 0.7, 0.7), coll=True, emi=False, vis=True):
+        """coll=False : visuel seul (flaque) ; vis=False : collision seule (le corps que voit le
+        lidar reste celui d'origine quand la peau vue par la caméra change de forme)."""
         assert nm not in [l[0] for l in self.links], (self.name, nm)
+        assert coll or vis, (self.name, nm)
         if self.s is not None:
             du, v, z = pos
             pose = (du, SGN * (v - self.va), z) + tuple(rpy)
         else:
             pose = tuple(pos) + tuple(rpy)
-        self.links.append((nm, geom, pose, col, coll, emi))
+        self.links.append((nm, geom, pose, col, coll, emi, vis))
 
     def add_world(self, nm, geom, w, wyaw, col, coll=True):
         """Lien défini en coordonnées MONDE (x, y, z) + lacet, dans un modèle ancré."""
         dx, dy = w[0] - self.x, w[1] - self.y
         c, s_ = math.cos(self.yaw), math.sin(self.yaw)
         lx, ly = dx * c + dy * s_, -dx * s_ + dy * c
-        self.links.append((nm, geom, (lx, ly, w[2], 0, 0, wyaw - self.yaw), col, coll, False))
+        self.links.append((nm, geom, (lx, ly, w[2], 0, 0, wyaw - self.yaw), col, coll, False, True))
 
     def box(self, nm, size, du, v, z, col, **kw):
         self.add(nm, ("box", size), (du, v, z), col=col, **kw)
@@ -117,13 +126,14 @@ class Model:
         out.append("      <static>true</static>")
         if self.s is not None:
             out.append(f"      <pose>{fnum(self.x)} {fnum(self.y)} 0 0 0 {fnum(self.yaw)}</pose>")
-        for nm, geom, pose, col, coll, emi in self.links:
+        for nm, geom, pose, col, coll, emi, vis in self.links:
             g = geom_xml(geom)
             out.append(f'      <link name="{nm}">')
             out.append("        <pose>" + " ".join(fnum(p) for p in pose) + "</pose>")
             if coll:
                 out.append(f'        <collision name="collision"><geometry>{g}</geometry>{FRICTION}</collision>')
-            out.append(f'        <visual name="visual"><geometry>{g}</geometry>{material(col, emi)}</visual>')
+            if vis:
+                out.append(f'        <visual name="visual"><geometry>{g}</geometry>{material(col, emi)}</visual>')
             out.append("      </link>")
         out.append("    </model>")
         return "\n".join(out)
@@ -244,13 +254,32 @@ for i, sg in enumerate((1, -1)):
 
 # ---- 9 flaque ----------------------------------------------------------------
 # T96 (lot S4-c, 09/12) : deux disques bleu SOMBRE sur béton clair se lisaient comme une ombre ou
-# un objet plat (au banc de vision du 19/11, la « table très basse » 8 fois sur 8) : l'eau prend
-# le ciel (bleu pâle, reflet plus clair) et le béton mouillé l'entoure d'un bord sombre. Visuels
-# seuls, sous 5 mm : ni collision ni écho du lidar (plan à 25 cm), Didier roule dedans comme avant.
-m = obj("flaque", f"9. Flaque : eau bleu pâle (reflet du ciel) cernée de béton mouillé, POSÉE SUR le tracé, SANS collision (visuels de 1 à 4 mm du sol : Didier roule dedans). {anchor_txt('flaque')}.")
-m.cyl("mouille", 1.35, 0.001, 0, 0, 0.0005, (0.40, 0.40, 0.39), coll=False)
-m.cyl("grande", 1.1, 0.002, 0, 0, 0.002, (0.55, 0.70, 0.85), coll=False)
-m.cyl("petite", 0.7, 0.002, 0.5, 0.4, 0.003, (0.72, 0.84, 0.94), coll=False)
+# un objet plat (au banc de vision du 19/11, la « table très basse » 8 fois sur 8) ; repeints en
+# eau bleu pâle cernée d'un anneau sombre, ce furent deux cercles parfaits, lus « bassin, fontaine
+# circulaire » (banc du 09/12). Une vraie flaque n'a pas de bord régulier : l'eau, le béton
+# mouillé qui la cerne et le béton humide autour sont chacun une GRAPPE de disques qui se
+# chevauchent (contour en lobes, plus large ici que là, éclaboussures détachées), le ciel s'y
+# reflète par taches. Visuels seuls, de 1 à 4,5 mm : ni collision ni écho du lidar (plan à 25 cm),
+# Didier roule dedans comme avant. Tout tient dans 1,35 m du centre (emprise inchangée).
+m = obj("flaque", f"9. Flaque : eau gris-bleu à contour irrégulier (disques qui se chevauchent), reflets du ciel par taches, bord de béton mouillé puis humide irréguliers, POSÉE SUR le tracé, SANS collision (visuels de 1 à 4,5 mm du sol : Didier roule dedans). {anchor_txt('flaque')}.")
+FLAQUE = (  # couche, couleur, z du dessus (épaisseur 1 mm, 0,5 pour le reflet), disques (r, du, v)
+    ("humide", (0.58, 0.58, 0.57), 0.002, ((0.88, 0.08, 0.0), (0.58, 0.70, 0.30), (0.56, -0.66, -0.32),
+                                           (0.30, 1.05, 0.0), (0.25, -1.10, 0.0), (0.20, 0.30, 1.11),
+                                           (0.18, -0.20, -1.13))),
+    ("mouille", (0.44, 0.44, 0.43), 0.003, ((0.76, 0.04, 0.02), (0.54, 0.66, 0.28), (0.48, -0.62, -0.28),
+                                            (0.38, 0.14, -0.68), (0.34, -0.30, 0.64), (0.26, 1.0, -0.06),
+                                            (0.22, -0.98, 0.18), (0.18, 0.84, -0.66), (0.15, -0.05, 0.88))),
+    ("eau", (0.60, 0.66, 0.72), 0.004, ((0.62, 0.0, 0.0), (0.42, 0.62, 0.25), (0.36, -0.58, -0.24),
+                                        (0.28, 0.10, -0.60), (0.25, -0.26, 0.55), (0.17, 0.98, -0.05),
+                                        (0.14, -0.95, 0.15), (0.10, 0.80, -0.60))),
+    ("reflet", (0.84, 0.87, 0.90), 0.0045, ((0.26, 0.15, 0.08), (0.16, 0.62, 0.30), (0.12, -0.50, -0.20))),
+)
+for couche, col, z_haut, disques in FLAQUE:
+    ep = 0.0005 if couche == "reflet" else 0.001
+    for k, (r, du, v) in enumerate(disques):
+        # le grand disque d'eau garde son nom : c'est lui qui coupe le tracé (test du monde).
+        nm = "grande" if (couche, k) == ("eau", 0) else f"{couche}_{k + 1}"
+        m.cyl(nm, r, ep, du, v, z_haut - ep / 2, col, coll=False)
 
 # ---- 10 terrasse -------------------------------------------------------------
 m = obj("terrasse", f"10. Terrasse de café : 2 tables, 6 chaises, 2 parasols rouge et blanc, côté bâtiments (tables à v = -3,3). {anchor_txt('terrasse')}.")
@@ -377,13 +406,28 @@ qx, qy = quai_world((d0 + d1) / 2, 6.3 + 55)
 m.add_world("eau_quai", ("box", (d1 - d0, 110, 0.5)), (qx, qy, -1.25), QUAI_YAW, EAU)
 
 # ---- 20 plot_chantier --------------------------------------------------------
-m = obj("plot_chantier", f"20. Plot de chantier : socle noir + 3 étages de cylindres (cône empilé), orange à bande blanche, côté bâtiments (v = -2,3). {anchor_txt('plot_chantier')}.")
+# T96 (09/12) : l'ancienne pile de 3 cylindres + bande se lisait « bagues géantes » (7 fois sur 8 au
+# banc de vision) : une pile d'anneaux, pas un cône. Le CORPS (collisions, ce que voit le lidar et
+# ce dont dépendent les tours) reste ces cylindres-là, sans visuel ; la PEAU vue par la caméra est
+# un vrai cône effilé (16 tranches fines, pas de marche visible à 4 m), orange fluo (légère lueur
+# propre) à une bande blanche, sur son socle noir carré.
+m = obj("plot_chantier", f"20. Plot de chantier : socle noir carré + cône orange fluo effilé (16 tranches) à bande blanche ; collisions = 3 étages de cylindres sans visuel, côté bâtiments (v = -2,3). {anchor_txt('plot_chantier')}.")
 vv = -2.3
 m.box("socle", (0.5, 0.5, 0.04), 0, vv, 0.02, NOIR)
-m.cyl("etage_1", 0.2, 0.25, 0, vv, 0.165, ORANGE)
-m.cyl("bande", 0.155, 0.12, 0, vv, 0.35, BLANC)
-m.cyl("etage_2", 0.115, 0.25, 0, vv, 0.535, ORANGE)
-m.cyl("pointe", 0.06, 0.12, 0, vv, 0.72, ORANGE)
+m.cyl("etage_1", 0.2, 0.25, 0, vv, 0.165, ORANGE, vis=False)
+m.cyl("bande", 0.155, 0.12, 0, vv, 0.35, BLANC, vis=False)
+m.cyl("etage_2", 0.115, 0.25, 0, vv, 0.535, ORANGE, vis=False)
+m.cyl("pointe", 0.06, 0.12, 0, vv, 0.72, ORANGE, vis=False)
+CONE_Z0, CONE_Z1, CONE_R0, CONE_R1, CONE_N = 0.04, 0.75, 0.185, 0.035, 16
+CONE_BANDE = (0.40, 0.53)             # bande blanche rétroréfléchissante, au-dessus du milieu
+FLUO = (1.0, 0.42, 0.05)
+h = (CONE_Z1 - CONE_Z0) / CONE_N
+for k in range(CONE_N):
+    zc = CONE_Z0 + (k + 0.5) * h
+    r = CONE_R0 + (CONE_R1 - CONE_R0) * (zc - CONE_Z0) / (CONE_Z1 - CONE_Z0)
+    blanc = CONE_BANDE[0] <= zc <= CONE_BANDE[1]
+    m.cyl(f"cone_{k + 1:02d}", round(r, 4), round(h, 4), 0, vv, round(zc, 4), BLANC if blanc else FLUO,
+          coll=False, emi=False if blanc else (0.35, 0.12, 0.0))
 
 # ---- 21 chien ----------------------------------------------------------------
 m = obj("chien", f"21. Chien en plastique (Boulon) : corps orange, 4 pattes, tête sphère, museau, oreilles, queue, côté Loire (v = 2,4). {anchor_txt('chien')}.")
@@ -491,8 +535,8 @@ mbox(esp, "mail_beton", MAIL_X0, MAIL_X1, -LARG, LARG, -0.12, 0.0, (0.70, 0.70, 
 # dalle du quai : collision z de -0,12 à 0 ; visuel de -0,12 à +0,003 (voir ci-dessus)
 xq, yq = quai_world((Q_D0 + Q_D1) / 2, 0)
 LQ = Q_D1 - Q_D0
-esp.links.append(("quai_dalles", ("box", (LQ, 2 * LARG, 0.12)), (xq, yq, -0.06, 0, 0, QUAI_YAW), (0.68, 0.64, 0.58), True, False))
-QV = ("quai_dalles_visuel", ("box", (LQ, 2 * LARG, 0.123)), (xq, yq, -0.0585, 0, 0, QUAI_YAW), (0.68, 0.64, 0.58), False, False)
+esp.links.append(("quai_dalles", ("box", (LQ, 2 * LARG, 0.12)), (xq, yq, -0.06, 0, 0, QUAI_YAW), (0.68, 0.64, 0.58), True, False, True))
+QV = ("quai_dalles_visuel", ("box", (LQ, 2 * LARG, 0.123)), (xq, yq, -0.0585, 0, 0, QUAI_YAW), (0.68, 0.64, 0.58), False, False, True)
 esp.links.append(QV)
 for k in range(0, 12):
     x = 6.0 * k

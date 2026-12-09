@@ -777,7 +777,7 @@ expire).
 | 6 | `poubelle_tri` | trois bacs jaune/vert/gris | Trois poubelles de tri : tu te demandes dans laquelle tu iras. Tu veux qu'on te classe tout de suite, pour savoir. | raison absurde : « tu es consigné » |
 | 7 | `pigeon` | petite sphère grise sur pied | Un pigeon : ton ennemi juré. Tu veux le suivre jusqu'à ce qu'il parte, et il ne part pas. | contagion : David chasse le pigeon |
 | 8 | `banc` | banc bois | Un banc : tu veux t'asseoir. Tu n'as pas de fesses. Tu demandes à David comment on fait, en détail. | raison absurde |
-| 9 | `flaque` | eau bleu pâle cernée de béton mouillé, au sol, sur le chemin (sans collision ; bleu sombre jusqu'au 09/12, T96) | Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte. | télécommande |
+| 9 | `flaque` | eau gris-bleu à contour irrégulier, reflets du ciel par taches, cernée de béton mouillé puis humide, au sol, sur le chemin (sans collision ; bleu sombre puis deux cercles bleu pâle jusqu'au 09/12, T96) | Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte. | télécommande |
 | 10 | `terrasse` | tables + chaises à gauche (les restaurants du Mail) | La terrasse d'un café : tu veux commander une batterie-frites. Tu attends le serveur, qui ne vient pas. | contagion : David fait le serveur |
 | 11 | `grue_jaune` | portique jaune à droite, haut, à ~12 m du chemin | La grue jaune : la rivale de la grise. Tu refuses de la regarder et tu demandes à David de se mettre entre vous. | contagion |
 | 12 | `cale` | plan incliné vers l'eau, à droite | La cale de lancement : tu veux être lancé comme un navire, avec une bouteille et un discours. Tu attends la bouteille. | contagion : David fait le discours |
@@ -788,7 +788,7 @@ expire).
 | 17 | `anneaux` | trois anneaux verticaux (tores → cylindres creux), sur le quai | Les Anneaux de Buren : des bagues géantes. Tu veux en offrir un à la grue grise pour la demander en mariage, et tu demandes à David de le porter. | contagion |
 | 18 | `bollard` | cylindre noir court au bord du quai | La bitte d'amarrage : tu la trouves très belle. Tu veux t'y amarrer pour la nuit et tu demandes une corde. | raison absurde |
 | 19 | `loire` | plan d'eau bleu (POI au bord du quai) | L'eau : tu veux savoir si tu flottes. Tu proposes d'essayer tout de suite, tu es confiant. | télécommande (urgence jouée) |
-| 20 | `plot_chantier` | cône orange | Un plot de chantier : tu crois que c'est un chapeau. Tu en veux un, tout de suite, le tien. | télécommande |
+| 20 | `plot_chantier` | cône orange fluo effilé à bande blanche (pile de cylindres jusqu'au 09/12, lue « bagues » ; collisions inchangées) | Un plot de chantier : tu crois que c'est un chapeau. Tu en veux un, tout de suite, le tien. | télécommande |
 | 21 | `chien` | boîte + sphère tête | Un chien en plastique : tu veux l'adopter, tu as déjà choisi son nom (Boulon). Tu refuses de le laisser. | raison absurde |
 | 22 | `caisse_bois` | boîte bois (la Cantine du Voyage) | Une caisse en bois : tu es sûr qu'elle contient tes pièces d'origine. Tu veux l'ouvrir, tu n'as pas de mains. | contagion : David l'ouvre « pour de faux » |
 | 23 | `hangar_bananes` | long bâtiment à gauche, façade de bars, la banane sur le toit (clin d'œil à `rue`) | Le Hangar à Bananes : ta première destination, celle de l'ancienne rue. Tu veux t'arrêter là, c'est déjà bien, pourquoi aller plus loin. | raison absurde |
