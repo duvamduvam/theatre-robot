@@ -517,13 +517,13 @@ class Selecteur:
 
     def _executer_ordre(self, c: Candidat, now: float, pourquoi: str, annulation: str,
                         t_ordre: Optional[float] = None, **journal) -> None:
-        """Un ORDRE de David part (geste de la bouche, ordre de la console au tick) : il passe
-        devant toute initiative — l'action engagée cède — sans score, sans hystérésis ni écart
-        minimal entre décisions (règle R6, fumée du 26/11 : « va_la p1 » mort de vieillesse
-        derrière une expression spontanée). Fatigue et réfractaire « deplacement » sont COMPTÉS
-        (ses propres envies attendront) et rendus si le régisseur refuse."""
+        """Un ORDRE de David part (geste de la bouche, ordre de la console au tick) : il passe devant toute
+        initiative — l'action engagée cède — sans score, sans hystérésis ni écart minimal entre décisions (règle
+        R6, fumée du 26/11 : « va_la p1 » mort de vieillesse derrière une expression spontanée). Fatigue et
+        réfractaire « deplacement » sont COMPTÉS (ses propres envies attendront) et rendus si le régisseur refuse."""
         if self.en_cours is not None:
             self._annuler(now, annulation)
+            self.rafraichir_corps(now)   # T109 : l'abandon dit à corps/etat AVANT le geste neuf, qui l'effacerait
         if c.deplacement and self.reprise is not None and self.reprise["apres_geste"]:
             # Relecture Fable de S4-b (C1) : la reprise d'un geste FINI ne survit pas à un nouvel
             # ordre de déplacement (« va là banc ») — à son arrivée, le « go » d'origine
