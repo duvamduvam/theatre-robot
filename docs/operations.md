@@ -1453,8 +1453,9 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   jeu »), et sept boutons : va là
   (objet, ou dernière piste vue), joue avec lui, ignore, reviens, plus lent,
   STOP et GO (deux boutons distincts ; depuis L4c, la touche **allumée** dit l'état : STOP à
-  anneau blanc = retenu par David jusqu'au GO, GO vert = en route, aucune = pas de retour du
-  robot ou séance pas lancée — affichage seul, `didier_web/paire_jeu.py`). La page envoie un battement (`presence`)
+  anneau blanc = retenu par David jusqu'au GO, GO vert = en route ou en plein geste, aucune = pas
+  de retour du robot, séance pas lancée (« GO la lance »), retenu par le corps sûr, ou **arrêté par
+  Didier** avec sa raison et « repart seul dans N s » (09/12 : c'était « en route ») — affichage seul, `didier_web/paire_jeu.py`). La page envoie un battement (`presence`)
   tant que l'onglet est visible et qu'elle a la main (la télécommande n'en envoie plus : D23). **Deux boutons STOP, à ne pas
   confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
   `stop_all` et `scene_stop`) :

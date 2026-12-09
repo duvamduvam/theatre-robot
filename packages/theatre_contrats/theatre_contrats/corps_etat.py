@@ -91,6 +91,10 @@ CAUSES_VERROU = {DAVID_STOP_CONSOLE: "console", DAVID_STOP_VOIX: "voix", DAVID_R
 # pour les deux mêmes lecteurs : ni GO (« en route » serait faux) ni STOP (un GO ne le lèverait pas).
 CAUSES_CORPS_SUR = (CORPS_SUR_VERROU, CORPS_SUR_ZONE, CORPS_SUR_ATTENTE, CORPS_SUR_COINCE, CORPS_SUR_PAUSE)
 MOT_CORPS_SUR = "corps sûr"
+# Séance du 09/12 : un arrêt DÉCIDÉ PAR DIDIER (reprise armée) s'affichait « en route » sur la paire et au
+# pied ; le mot de sa raison, pour les deux mêmes lecteurs (`arret_de_didier`).
+MOTS_REPRISE = {DIDIER_LUBIE: "lubie", DIDIER_PAUSE: "pause", DIDIER_STOP: "il s'est arrêté",
+                GESTE_FINI: "geste fini"}
 
 # Corps sûr (`corps_sur/etat`, didier_corps_sur.moteur.etat) : littéraux GRAVÉS avec
 # didier_corps_sur.garde et .zones (test qui relit les vrais fichiers). VERROU et DEMARRAGE : rien
@@ -240,6 +244,18 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
     phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible)
     return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase)
+
+
+def arret_de_didier(etat: EtatCorps) -> Optional[str]:
+    """Didier arrêté DE LUI-MÊME (cause de REPRISES) -> « par Didier (lubie) · repart seul dans 4 s »
+    (« · repart seul » sans délai connu, rien si personne ne le relance), sinon None. Lu par la paire
+    STOP / GO de la page scène et le pied de la télécommande : jamais « en route » quand il est arrêté."""
+    if etat.cause not in MOTS_REPRISE:
+        return None
+    texte = "par Didier (" + MOTS_REPRISE[etat.cause] + ")"
+    if etat.qui_relance == QUI_DIDIER:
+        texte += " · repart seul" + ("" if etat.repart_dans_s is None else f" dans {math.ceil(etat.repart_dans_s)} s")
+    return texte
 
 
 def cause_zone(corps_sur: CorpsSur, immobile_depuis_s: Optional[float]) -> str:

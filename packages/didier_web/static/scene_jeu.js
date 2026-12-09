@@ -77,9 +77,9 @@ function afficherJeu(msg) {
 
 function afficherPaire(paire) {
   // Grande paire STOP / GO (L4c) : AFFICHAGE SEUL, jugé par le pont (paire_jeu.py) sur corps/etat
-  // et rehearsal/state. STOP allumé = retenu par David jusqu'au GO ; GO allumé = en route ; aucune
-  // allumée = pas de retour du robot, séance pas lancée ou retenu par le corps sûr (T59). Ni l'envoi
-  // ni le STOP n'en dépendent.
+  // et rehearsal/state. STOP allumé = retenu par David jusqu'au GO ; GO allumé = en route ou en geste ;
+  // aucune allumée = pas de retour du robot, séance pas lancée, retenu par le corps sûr (T59) ou
+  // arrêté par Didier (09/12, le texte dit sa raison). Ni l'envoi ni le STOP n'en dépendent.
   const allume = paire && typeof paire === "object" ? paire.allume : null;
   document.querySelector(".jeu-stop").classList.toggle("jeu-allume", allume === "stop");
   document.querySelector(".jeu-go").classList.toggle("jeu-allume", allume === "go");
