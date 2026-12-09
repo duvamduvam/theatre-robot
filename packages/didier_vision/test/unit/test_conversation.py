@@ -1921,6 +1921,34 @@ def test_regarder_derriere_lui_ouvre_la_tache_du_pivot(timeline):
     assert task.is_open() and task._gesture == PIVOT_GRUE
 
 
+def test_c2_pivot_accepte_pendant_un_autre_geste_n_est_pas_perdu(timeline):
+    """Relecture Fable de S4-b (C2) : un geste est en vol quand « regarde la grue » donne un pivot.
+    Comme chat_node, la réponse du jeu passe par note_reponse_corps PUIS MoveTask.on_reply, et le
+    régisseur accepte le pivot aussitôt (avant le réveil du tour). Avant : le pivot n'était noté
+    qu'au réveil, l'« accepted » du régisseur était jeté (autre geste en vol) et 8 s plus tard
+    « ton geste n'a PAS eu lieu ». Mutation : noter le pivot dans _faire_geste -> rouge."""
+    task = MoveTask()
+    avant = {"cmd": "avancer", "metres": 1.0, "origine": "david", "n": 7}
+    task.gesture_emitted("avance", False, 0.0, gesture=avant)
+
+    def corps(cmd):
+        jeu = {"demande": cmd, "effect": "accepted", "geste": PIVOT_GRUE, "source": "jeu"}
+        engine.note_reponse_corps(jeu)
+        task.on_reply(jeu, 0.1)
+        task.on_reply({"demande": PIVOT_GRUE, "effect": "accepted", "reason": None, "source": "director"}, 0.2)
+
+    frames, events = _speech_frames_and_events()
+    engine = _make_engine(timeline, frames=frames, vad_events=events, stt_text="regarde la grue",
+                          brain_deltas=_geste_puis_dire("regarder", cible="grue"), on_move=corps)
+    engine._move_task = task
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert (task._gesture, task._acked) == (PIVOT_GRUE, True)
+    assert task.check_ack(1e9) is None                  # pas de « n'a PAS eu lieu »
+
+
 def test_regarder_la_pause_obtient_la_phrase_du_corps(timeline):
     result, engine = _tour_geste(
         timeline, _geste_puis_dire("regarder", cible="droite"), on_move=lambda _c: None,

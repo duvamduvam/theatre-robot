@@ -889,11 +889,6 @@ class ConversationEngine:
             self._desarmer_attente_corps()
             return None
         reponse = self._attendre_corps(attente)
-        pivot = reponse.get(outils.REPONSE_GESTE) if isinstance(reponse, dict) else None
-        if cmd == "pause" and isinstance(pivot, dict) and reponse.get("effect") == "accepted":
-            # T95 (S4-b) : l'objet était derrière lui, le sélecteur fait pivoter le corps à la place
-            # du regard. La bouche suit la fin de ce geste comme celle de tout geste (MoveTask).
-            self._note_gesture(pivot)
         return reponse_corps.resultat(cmd, reponse)
 
     # ---------------------------------------------------------------------------------
@@ -921,7 +916,16 @@ class ConversationEngine:
                     or payload.get("demande") != self._corps_demande):
                 return False
             self._corps_reponse = payload
-            attente.set()
+        pivot = payload.get(outils.REPONSE_GESTE)
+        if (payload.get("effect") == "accepted" and isinstance(pivot, dict)
+                and payload["demande"].get("cmd") == "pause"):
+            # T95 (S4-b) : l'objet était derrière lui, le sélecteur fait pivoter le corps à la place
+            # du regard ; MoveTask suit ce geste comme tout geste. Noté ICI, dans le thread rclpy,
+            # AVANT que la réponse du régisseur au pivot arrive (relecture Fable de S4-b, C2) :
+            # noté au réveil du tour, un « accepted » arrivé pendant qu'un autre geste était en
+            # vol était jeté, et 8 s plus tard « ton geste n'a PAS eu lieu », vraie fin ignorée.
+            self._note_gesture(pivot)
+        attente.set()
         if self._move_task is not None and payload.get("effect") != "accepted":
             self._move_task.refus_deja_dit(payload, time.monotonic())
         return True
