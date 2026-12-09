@@ -283,3 +283,27 @@ def test_config_prod_bouche_et_apres_corps():
 
 def test_modes_graves():
     assert llm_stream.MODES == ("humain", "suite", "spontane")
+
+
+def test_b1_secours_qui_desobeit_aucun_geste_accepte(brain):
+    """Relecture Fable de S4-a (B1) : le secours ne reçoit que `dire` ; s'il rend quand même
+    `avancer`, rien n'est accepté — aucun Geste, réponse vide."""
+    import anthropic
+    import httpx2
+    panne = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+    secours = _Fournisseur("openrouter", _geste("avancer", '{"metres": 3}'))
+    brain.backends = [_Fournisseur("anthropic", echec=panne), secours]
+    tour = brain.tour("Avance.")
+    recu = []
+    with pytest.raises(EmptyReplyError):
+        for e in tour.reponse():
+            recu.append(e)
+    assert secours.requetes[0]["outils"] == ["dire"]
+    assert recu == []
+    assert tour._messages == [{"role": "user", "content": "Avance."}]
+
+
+def test_b1_ce_qui_est_accepte_du_fournisseur_nominal(brain):
+    """Ce qui est ACCEPTÉ en retour : exactement les outils envoyés à CE fournisseur."""
+    brain.bouche._reponses = [_geste("avancer", '{"metres": 3}')]
+    assert _joue(brain.tour("Avance.")) == [outils.Geste("avancer", {"metres": 3})]

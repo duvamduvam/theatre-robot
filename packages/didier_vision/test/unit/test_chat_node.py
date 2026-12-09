@@ -729,3 +729,14 @@ def test_on_corps_etat_delegue_au_module_pur_et_range_la_phrase():
     assert "corps_etat.phrase_lisible" in calls
     assert "self._stage.set_corps_phrase" in calls
     assert "self.get_logger().warning" in calls
+
+
+def test_seule_la_reponse_du_jeu_va_a_la_bouche():
+    """Relecture Fable de S4-a (C9) : `_on_move_reply` ne remet à la bouche (note_reponse_corps)
+    que la réponse de source « jeu » ; celle du régisseur arrive plus tard et va à MoveTask."""
+    tree = ast.parse(CHAT_NODE_SOURCE.read_text(encoding="utf-8"))
+    methode = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_on_move_reply")
+    gardes = [n for n in ast.walk(methode) if isinstance(n, ast.If)
+              and any(isinstance(c, ast.Call) and ast.unparse(c.func) == "self._engine.note_reponse_corps"
+                      for c in ast.walk(n))]
+    assert [ast.unparse(g.test) for g in gardes] == ["payload.get('source') == 'jeu'"]

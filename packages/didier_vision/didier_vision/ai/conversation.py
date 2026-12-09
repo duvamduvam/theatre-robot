@@ -537,7 +537,7 @@ class _ReplyGuard:
         ÉCHO ÉCARTÉ (seconde revue du 31/10, important 1) : un mot d'arrêt
         déjà prononcé par Didier dans CETTE réplique ne compte pas — sur les
         tours de marche, le prompt le pousse à dire « je m'arrête » /
-        « stop » (personas.MOVE_TEMPLATE) ; sans ce filtre, son propre écho
+        « stop » ; sans ce filtre, son propre écho
         coupait sa réplique et émettait un stop après son "go". Comparaison
         sur la forme normalisée EXACTE (didier_vision.ai.emergency.normalized_words).
         FAUX NÉGATIF ACCEPTÉ : David qui crie « Stop ! » pendant une réplique
@@ -675,11 +675,9 @@ class ConversationEngine:
         # Transcript (même lot) : None = personne n'écoute.
         self._on_transcript = on_transcript
         # Mouvement à la voix (lot I1, cf. docstring de module MOUVEMENT) :
-        # None = comportement historique STRICTEMENT inchangé (la clé
-        # "marche" n'est même pas lue).
+        # None = aucun geste ne part (outils de geste non offerts par chat_node).
         self._on_move = on_move
-        # Regard (lot M2, cf. docstring de module MOUVEMENT) : None = la clé
-        # "regarder" n'est pas lue.
+        # Regard d'un côté (outil `regarder`, cf. _regarder) : None = non publié.
         self._on_look = on_look
         # Tâche en cours (lot M4, cf. didier_vision.ai.move_task) : None = aucune
         # continuation, comportement M3 inchangé. Partagée avec chat_node, qui
@@ -699,8 +697,12 @@ class ConversationEngine:
         self._corps_lock = threading.Lock()
         self._corps_attente: Optional[threading.Event] = None
         self._corps_reponse: Optional[dict] = None
+        # La demande attendue : seule SA réponse est retenue (appariée par égalité de `demande`,
+        # comme MoveTask ; relecture Fable de S4-a, C3).
+        self._corps_demande: Optional[dict] = None
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
+        self._turn_spontane = False
         self._turn_gesture = False
         # Demande de réflexion (cf. docstring de module METTEUR EN SCÈNE) :
         # None = le champ `demande_au_regisseur` n'est pas lu.
@@ -846,8 +848,11 @@ class ConversationEngine:
           refus est la réponse du corps, et MoveTask le sait déjà dit (refus_deja_dit) ;
         - sinon la demande part et la bouche attend la réponse du jeu au plus ATTENTE_CORPS_S.
         Un geste de corps (pas un regard, pas la marche) est signalé à MoveTask (_note_gesture)."""
-        d = outils.demande(geste.nom, geste.entree, ORIGINE_DAVID)
         logger.info("Outil %s %s", geste.nom, json.dumps(geste.entree, ensure_ascii=False))
+        if self._turn_spontane:      # lot S1 : un tour spontané ne bouge jamais (ceinture, Fable C5)
+            logger.warning("Tour spontané : geste %s ignoré, rien n'est publié.", geste.nom)
+            return None
+        d = outils.demande(geste.nom, geste.entree, ORIGINE_DAVID)
         if d.refus is not None:
             return reponse_corps.resultat(None, d.refus)
         intent, cmd = d.payload, d.payload["cmd"]
@@ -872,7 +877,7 @@ class ConversationEngine:
                     self._move_task.on_reply(refus, time.monotonic())
             return reponse_corps.resultat(cmd, refus)
         # L'emplacement d'attente est posé AVANT la publication : le sélecteur répond en ~20 ms.
-        attente = self._armer_attente_corps()
+        attente = self._armer_attente_corps(intent)
         if not self._emit_start(intent, f"Outil {geste.nom}"):
             self._desarmer_attente_corps()
             return None
@@ -894,8 +899,10 @@ class ConversationEngine:
         par chat_node EN PLUS de MoveTask (dont le chemin ne change pas). -> True si un tour
         l'attendait (elle le réveille), False sinon (réponse hors attente : ignorée ici).
 
-        La première réponse gagne : celle du JEU (source « jeu », posée par S2a à TOUTE demande
-        de David) arrive avant le verdict du régisseur.
+        Seule la réponse à la demande ATTENDUE est retenue (égalité de `demande`, comme MoveTask :
+        relecture Fable de S4-a, C3 — l'« accepted » d'un stop tardif ne doit pas passer pour la
+        réponse au geste). La première qui lui répond gagne : celle du JEU (source « jeu », posée
+        par S2a à TOUTE demande de David) arrive avant le verdict du régisseur.
 
         Un refus retenu ici est le résultat de l'outil, que la bouche dit : MoveTask en est prévenu AVANT de le
         recevoir (chat_node appelle cette méthode d'abord), pour ne pas le redire en
@@ -904,7 +911,8 @@ class ConversationEngine:
             return False
         with self._corps_lock:
             attente = self._corps_attente
-            if attente is None or self._corps_reponse is not None:
+            if (attente is None or self._corps_reponse is not None
+                    or payload.get("demande") != self._corps_demande):
                 return False
             self._corps_reponse = payload
             attente.set()
@@ -912,13 +920,14 @@ class ConversationEngine:
             self._move_task.refus_deja_dit(payload, time.monotonic())
         return True
 
-    def _armer_attente_corps(self) -> threading.Event:
+    def _armer_attente_corps(self, demande: dict) -> threading.Event:
         """Pose l'emplacement d'attente AVANT de publier la demande (sinon une réponse très
         rapide serait perdue). -> l'événement à attendre."""
         attente = threading.Event()
         with self._corps_lock:
             self._corps_attente = attente
             self._corps_reponse = None
+            self._corps_demande = demande
         return attente
 
     def _desarmer_attente_corps(self) -> None:
@@ -992,7 +1001,7 @@ class ConversationEngine:
         faire_le_tour, tourner ou avancer) — toujours d'ORIGINE_DAVID (lot S1 : seul
         un tour humain ou la continuation de sa tâche en émet) — en
         respectant l'écoute garde (cf. docstring de module ÉCOUTE GARDE).
-        `label` (« Clé "marche" : go ») ne sert qu'aux journaux. -> False si
+        `label` (« Outil repartir ») ne sert qu'aux journaux. -> False si
         l'ordre a été JETÉ (réplique interrompue par un arrêt vocal) : un
         geste jeté n'ouvre aucune tâche."""
         # Un stop TARDIF de la réplique précédente (B1) doit partir AVANT cet
@@ -1373,7 +1382,7 @@ class ConversationEngine:
             # l'INCOMPRÉHENSION de la conversation, jamais la surdité à
             # l'urgence ; « Stop ! » crié pendant une panne deaf de 60 s ne
             # partait pas. Le tour continue ensuite normalement : le LLM joue
-            # l'arrêt en personnage ; s'il ajoute aussi "marche": "stop", le
+            # l'arrêt en personnage ; s'il appelle aussi `s_arreter`, le
             # régisseur est idempotent.
             if self._on_move is None:
                 # Mouvement à la voix désactivé (vrai robot : aucun régisseur)
@@ -1660,6 +1669,7 @@ class ConversationEngine:
 
         mode = (outils.SPONTANE if spontaneous
                 else outils.SUITE if self._turn_continuation else outils.HUMAIN)
+        self._turn_spontane = spontaneous
         tour = None
         try:
             tour = self._ouvrir_tour(text, direction, mode)

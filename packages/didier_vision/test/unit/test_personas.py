@@ -227,11 +227,11 @@ def test_colere_rare_et_emotions_positives_en_tete():
     assez de colère et de peur ». La consigne d'émotion met les émotions positives en tête,
     déclare la colère RARE et brève, et ne donne plus « anger » en exemple ; le bougon râle
     sans vraie colère."""
-    from didier_vision.ai.ai_static import AI_INSTRUCTIONS
+    from didier_vision.ai.ai_static import AI_PERSONNAGE
+    from didier_vision.ai.outils import EMOTIONS
     from didier_vision.ai.personas import PERSONAS
-    assert '["happy", "love", "surprise", "neutral", "sad", "disgust", "anger"]' in AI_INSTRUCTIONS
-    assert "La colère (\"anger\") est RARE" in AI_INSTRUCTIONS
-    assert '"emotion": "anger"}' not in AI_INSTRUCTIONS
+    assert EMOTIONS == ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
+    assert "La colère (\"anger\") est RARE" in AI_PERSONNAGE
     assert "jamais une vraie colère" in PERSONAS["bougon"]
 
 

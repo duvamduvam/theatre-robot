@@ -9,7 +9,7 @@ QUOI : MoveTask suit UNE tâche de mouvement ouverte par une demande HUMAINE
        sert pendant l'écoute (dadou_robot_ros/docs/spec-aller-voir.md §9).
 POURQUOI : chaque geste finit par un arrêt et Didier ne reprenait JAMAIS la
        main à ce moment — un tour spontané ne peut pas le remettre en
-       mouvement (revue B1 du 23/10, cf. ConversationEngine._notify_move).
+       mouvement (revue B1 du 23/10, cf. ConversationEngine._faire_geste).
        Décision de David (01/11) : assouplissement BORNÉ de B1 — seule une
        tâche ouverte par un humain enchaîne, et dans un budget fixe
        (TASK_MAX_STEPS gestes, TASK_MAX_S secondes).

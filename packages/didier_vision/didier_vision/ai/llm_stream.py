@@ -12,8 +12,7 @@ OUTILS (lot S4-a, 08/12, banc S4-0, étude etude-s4-regisseur-bouche.md §3.3) :
       Le secours OpenRouter est en PAROLE SEULE (§3.5) : `dire` forcé, et la phrase du corps
       indisponible. L'historique garde les appels d'outils (outils.vers_api).
 
-QUOI : contrairement à didier_vision.ai.interactions (GPT-4o, réponse complète
-      d'un coup, TTS déclenché APRÈS la réponse entière), ce module streame
+QUOI : ce module streame
       les deltas au fil de l'eau — c'est ce qui permet à didier_vision.ai.
       conversation de faire parler le TTS dès la première phrase complète
       reçue, sans attendre la fin de la génération (cf. didier_vision.ai.
@@ -137,12 +136,19 @@ class Tour:
         stable, volatile = b.system_prompt, [b.objects_prompt] + self._volatile
         gestes_offerts = any(o["name"] != outils.DIRE for o in declares)
 
+        # Outils RÉELLEMENT envoyés à chaque fournisseur : seuls ceux-là sont acceptés en retour
+        # (relecture Fable de S4-a, B1 : un secours qui désobéit à son `tool_choice` et rend
+        # `avancer` ne doit pas faire partir un geste qu'on ne lui a pas offert).
+        offerts: dict = {}
+
         def ouvrir(backend):
             if backend.name == llm_providers.PROVIDER_OPENROUTER and gestes_offerts:
                 # Secours en parole seule (§3.5) : aucun geste ne peut partir, et Didier le sait.
+                offerts[id(backend)] = {outils.DIRE}
                 return backend.stream_outils([stable] + volatile + [outils.PAROLE_SEULE], tours,
                                              [b.outil_dire], {"type": "tool", "name": outils.DIRE},
                                              b.max_tokens)
+            offerts[id(backend)] = {o["name"] for o in declares}
             return backend.stream_outils([stable] + volatile, tours, declares, choix, b.max_tokens)
 
         used: list = []
@@ -160,7 +166,7 @@ class Tour:
                     if texte:
                         yield outils.Dire(texte)
                 elif event[0] == "fin" and nom is not None:
-                    if nom not in {o["name"] for o in declares}:
+                    if not used or nom not in offerts.get(id(used[0]), ()):
                         logger.warning("Outil %r non offert à cette réponse : ignoré.", nom)
                         nom = None
                         continue

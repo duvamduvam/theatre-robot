@@ -1,6 +1,6 @@
 """Jeu de réflexion : ce que Didier JOUE pendant qu'il attend le metteur en scène.
 
-QUOI : après une demande de réflexion (clé "reflechir" : « laisse-moi voir »),
+QUOI : après une demande de réflexion (`demande_au_regisseur` : « laisse-moi voir »),
       la réponse met 3-4 s à revenir. Pendant ce temps, `ThinkingShow` produit
       un visage « reflechit » puis 2-3 coups d'œil de la tête (topic `look`),
       angle, côté, tenue et rythme TIRÉS AU HASARD à chaque fois. Module PUR

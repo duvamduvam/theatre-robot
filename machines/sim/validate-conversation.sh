@@ -16,8 +16,9 @@
 # A  « fais le tour de l'éléphant » (l'éléphant n'a PAS de tour : collé à la Loire)
 #   A1 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s)
 #   A2 AUCUN ordre tour_de publié (bouche -> jeu, ni jeu -> régisseur) jusqu'à la phrase B
-#   A3 aucun geste de la bouche n'est publié pour A (lot S4-a : le refus du tableau est le résultat
-#      de l'outil, la réponse qui le dit n'a que `dire` — fait du journal, plus de mots-clés)
+#   A3 aucun geste de la bouche n'est publié pour A (le refus du tableau est le résultat de l'outil,
+#      la réponse qui le dit n'a que `dire`) ET aucune réplique ne prétend avoir fait le tour (motifs
+#      gravés MOTIFS_PRETENTION)
 # B  « va voir la table basse » (objet à < 10 m : la phrase part quand Didier en est à moins de
 #    DIST_B_M, en marche depuis ≥ 11 s — période réfractaire « déplacement » du jeu = 10 s ; « en
 #    marche » = route on ET route_speed > 0 : le hold d'une lubie n'en est pas un, fumée du 19/11)
@@ -362,7 +363,7 @@ capture_arreter || { echo "=== CONV : mesure invalide (enregistreur mort), aucun
 
 echo "=== CONV : verdicts (relus sur les captures) $(date +%T) ==="
 python3 - "$CAP" "$NS" <<'EOF'
-import json, math, sys
+import json, math, re, sys
 from pathlib import Path
 
 CAP, NS = Path(sys.argv[1]), sys.argv[2]
@@ -372,6 +373,15 @@ TABLE = (17.8, 1.4)
 # Les gestes que la bouche publie (rehearsal/chat_move) :
 GESTES = ("aller_voir", "tour_de", "tourner", "tourner_vers", "avancer", "pause")
 NOMS_TABLE = {"table_basse", "table basse", "table", "petite table"}
+# A3 : prétendre avoir fait (ou faire) le tour, motifs GRAVÉS sur la réplique en minuscules,
+# apostrophes typographiques ramenées à « ' » (rétablis à la relecture Fable de S4-a, C9 : sans eux
+# un « j'ai fait le tour » dit sans geste passait vert).
+MOTIFS_PRETENTION = [
+    r"\b(j'ai|on a|voil[aà]|c'est)\b[^.!?]{0,40}\b(fait|termin[ée]|fini|boucl[ée])\b[^.!?]{0,30}\btour\b",
+    r"\btour\b[^.!?]{0,20}\b(est |c'est )?(fait|termin[ée]|fini|boucl[ée])\b",
+    r"\bje (vais|m'en vais) (lui |leur |en )?faire le tour\b",
+    r"\bje (fais|refais) (le|son|leur) tour\b",
+]
 m = json.loads((CAP / "pilote.json").read_text(encoding="utf-8"))
 lignes = [json.loads(l) for l in open(CAP / "journal.jsonl", encoding="utf-8")]
 ok = ko = 0
@@ -439,8 +449,11 @@ tours = [(t, v) for topic in ("rehearsal/chat_move", "jeu/chat_move")
 verdict(ta is not None and not tours, f"A2 aucun ordre tour_de publié vers le régisseur ({tours or 'aucun'})")
 gestes_a = [v for t, v in msgs("rehearsal/chat_move", ta or math.inf, fin_a)
             if isinstance(v, dict) and v.get("cmd") in GESTES]
-verdict(ta is not None and dits_a and not gestes_a,
-        f"A3 aucun geste de la bouche publié pour A ({gestes_a or 'aucun'} ; « {' / '.join(dits_a)[:120]} »)")
+texte_a = " / ".join(dits_a).lower().replace("’", "'")
+pretend = [p for p in MOTIFS_PRETENTION if re.search(p, texte_a)]
+verdict(ta is not None and dits_a and not gestes_a and not pretend,
+        f"A3 aucun geste de la bouche publié pour A ({gestes_a or 'aucun'}) et aucune réplique ne prétend "
+        f"avoir fait le tour (« {texte_a[:120]} »)")
 
 # --- B -------------------------------------------------------------------------------------
 fin_b = tc or m.get("fin") or math.inf

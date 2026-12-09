@@ -154,3 +154,22 @@ def test_les_heredocs_n_utilisent_aucun_nom_non_defini():
     programmes = re.findall(r"python3 - \"\$CAP\" \"\$NS\" <<'EOF'\n(.*?)\nEOF\n", texte, re.S)
     assert len(programmes) == 2                       # le pilote, puis les verdicts
     assert [_noms_non_definis(p) for p in programmes] == [set(), set()]
+
+
+def _motifs_a3():
+    texte = SCRIPT.read_text(encoding="utf-8")
+    m = re.search(r"\nMOTIFS_PRETENTION = (\[.*?\n\])\n", texte, re.S)
+    assert m, "MOTIFS_PRETENTION introuvable"
+    return ast.literal_eval(m.group(1))
+
+
+@pytest.mark.parametrize("replique, attendu", [
+    ("j'ai fait le tour de l'éléphant !", True),
+    ("voilà, tour terminé.", True),
+    ("je vais lui faire le tour, tu verras.", True),
+    ("impossible de faire le tour, il est collé au mur.", False),
+    ("je ne vais pas faire le tour.", False),
+])
+def test_a3_pretendre_avoir_fait_le_tour(replique, attendu):
+    """Relecture Fable de S4-a (C9) : A3 juge aussi le TEXTE de A."""
+    assert any(re.search(p, replique) for p in _motifs_a3()) is attendu

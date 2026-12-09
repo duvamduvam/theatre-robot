@@ -1,6 +1,5 @@
-"""Tests de didier_vision/ai/stream_parser.py — logique PURE (re/dataclasses stdlib
-+ didier_vision.ai.emotion_parser, lui-même stdlib-only), aucun appel réseau ni
-dépendance lourde.
+"""Tests de didier_vision/ai/stream_parser.py — logique PURE (re/dataclasses stdlib), aucun
+appel réseau ni dépendance lourde.
 
 Convention : chaque test envoie une séquence de deltas via feed(), termine
 TOUJOURS par flush() (fin de flux réelle), et compare la liste CONCATÉNÉE de

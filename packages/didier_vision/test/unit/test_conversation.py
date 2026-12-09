@@ -1687,7 +1687,8 @@ def _tour_geste(timeline, reponses, *, on_move=None, on_look=None, reponse_du_co
         def publie(cmd):
             if on_move is not None:
                 on_move(cmd)
-            engine.note_reponse_corps(reponse_du_corps)
+            # Appariée à la demande publiée (C3) : le corps répond à CE geste.
+            engine.note_reponse_corps(dict(reponse_du_corps, demande=cmd))
     engine = _make_engine(timeline, frames=frames, vad_events=events, stt_text=stt_text,
                           brain_deltas=reponses, on_move=publie, on_look=on_look)
     try:

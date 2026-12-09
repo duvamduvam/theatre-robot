@@ -54,8 +54,7 @@ def test_get_secret_missing_key_raises_key_error(tmp_path, monkeypatch):
 def test_default_config_has_no_hardcoded_secret():
     # Le dict `config` ne doit contenir que des valeurs par défaut publiques.
     assert "chatgpt_key" not in vision_config.config
-    assert vision_config.config["gpt_model"] == "gpt-4o"
-    assert vision_config.config["gpt_voice"] == "alloy"
+    assert "gpt_model" not in vision_config.config      # brique GPT historique supprimée (S4-a)
 
 
 # --- Facteur VAD surchargeable au banc (CHAT_VAD_FACTOR, 22/10) ---------------

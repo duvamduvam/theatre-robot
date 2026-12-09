@@ -287,7 +287,7 @@ TABLEAU_TTL_S = tableau_objets.PEREMPTION_S
 # Regard demandé par Didier (lot M2, dadou_robot_ros/docs/spec-aller-voir.md
 # §7.1) : StringTime, payload json.dumps({"angle_deg": <degrés, + = gauche,
 # 0 = devant>, "hold_ms": 4000}) (construit et validé par
-# ConversationEngine._notify_look ; la course du cou est bornée côté robot).
+# ConversationEngine._regarder, regard d'un côté ; la course du cou est bornée côté robot).
 # Consommateur : gaze_follower_node (dadou_robot_ros, PROD) — tête seule,
 # jamais de roues. Nom gravé des deux côtés. QoS VOLATILE : un regard périmé
 # rejoué à un abonné tardif tournerait la tête hors de propos.
@@ -775,7 +775,7 @@ class ChatNode(Node):
         # --- Cerveau LLM streamé (Anthropic + secours OpenRouter, ou OpenRouter)
         try:
             # system_prompt = contrat technique + socle + personnalité (lot
-            # D3, cf. didier_vision.ai.personas — realtime_instructions() seul ne
+            # D3, cf. didier_vision.ai.personas — le rythme scénique seul ne
             # portait aucun personnage), recomposé à chaud par _on_persona.
             brain = StreamingBrain(
                 model=llm_model, base_url=llm_base_url,
@@ -994,7 +994,7 @@ class ChatNode(Node):
         self.create_subscription(StringTime, CHAT_FAULT_TOPIC, self._on_chat_fault, 10)
         # Tableau des objets (cf. SCENE_OBJETS_TOPIC) : rien n'est écouté sans
         # mouvement à la voix — le prompt ne propose alors aucun objet (et
-        # MOVE_TEMPLATE n'est pas dans le system prompt non plus). Thread rclpy seul.
+        # aucun outil de geste n'est offert non plus). Thread rclpy seul.
         self._tableau_at = None
         if config["chat_move_enabled"]:
             # Jamais reçu = muet (cf. TABLEAU_TTL_S) : garde sur le tableau VIDE d'entrée.

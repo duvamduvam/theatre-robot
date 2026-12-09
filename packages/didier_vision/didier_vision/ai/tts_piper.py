@@ -1,8 +1,7 @@
 """Synthèse vocale (TTS) locale via Piper — voix de Didier (V2 streaming).
 
-POURQUOI Piper plutôt que le TTS OpenAI existant (didier_vision/ai/tts.py) : ce
-      dernier reste utilisé par le mode GPT-4o non-streamé (didier_vision.ai.
-      interactions) ; le mode conversation temps réel (V2) veut une voix
+POURQUOI Piper plutôt que l'ancien TTS OpenAI (ai/tts.py, supprimé au lot S4-a avec la
+      brique GPT-4o non streamée) : le mode conversation temps réel (V2) veut une voix
       LOCALE, sans latence réseau ni coût par phrase, dédiée au personnage
       Didier — Piper tourne sur le Pi 5 (proto validé du 10/07).
 POURQUOI l'instance PiperVoice est chargée UNE SEULE FOIS, au constructeur

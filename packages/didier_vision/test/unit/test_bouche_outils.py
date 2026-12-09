@@ -245,3 +245,102 @@ def test_demande_au_regisseur_transmise():
     moteur, _ = _moteur(brain, on_reflect=demandes.append)
     moteur._speak_reply("Qu'est-ce qu'il y a à droite ?")
     assert demandes == ["Que voit-il à droite ?"]
+
+
+# --- Relecture Fable de S4-a ---------------------------------------------------------------
+
+def test_c3_l_accepted_d_un_stop_ne_passe_pas_pour_la_reponse_au_geste():
+    """La réponse du corps est appariée à SA demande : un « accepted » du jeu à un stop (tardif,
+    d'une garde précédente) arrivé pendant l'attente n'est pas la réponse au geste ; le vrai
+    refus qui suit, si."""
+    stop = {"cmd": "stop", "origine": "david"}
+    refus = {"effect": "dropped", "reason": "corps_sur_zone", "source": "jeu"}
+    brain = _Brain([outils.Geste("avancer", {"metres": 3})], _dire("Bloqué."))
+    moteur, journal = _moteur(brain)
+
+    def on_move(demande):
+        journal.append(("ordre", demande))
+        assert moteur.note_reponse_corps({"effect": "accepted", "source": "jeu", "demande": stop}) is False
+        assert moteur.note_reponse_corps(dict(refus, demande=demande)) is True
+    moteur._on_move = on_move
+    moteur._speak_reply("Avance.")
+    assert brain.tours[0][2].resultats == [
+        "Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."]
+
+
+def test_c3_seule_une_reponse_a_une_autre_demande_le_corps_reste_muet(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.01)
+    brain = _Brain([outils.Geste("avancer", {"metres": 1})], _dire("Hm."))
+    moteur, _ = _moteur(brain, reponse_du_corps=None)
+    moteur._on_move = lambda d: moteur.note_reponse_corps(
+        {"effect": "accepted", "source": "jeu", "demande": {"cmd": "go", "origine": "david"}})
+    moteur._speak_reply("Avance un peu.")
+    assert brain.tours[0][2].resultats == ["Ton corps n'a pas répondu : tu ne sais pas s'il a bougé."]
+
+
+@pytest.mark.parametrize("geste", [
+    outils.Geste("repartir", {}), outils.Geste("aller_voir", {"objet": "banc"}),
+    outils.Geste("tourner", {"cote": "gauche"}), outils.Geste("avancer", {"metres": 2}),
+    outils.Geste("faire_le_tour", {"objet": "banc", "sens": "gauche"}),
+    outils.Geste("tourner_vers", {"objet": "banc"}), outils.Geste("regarder", {"cible": "droite"}),
+    outils.Geste("s_arreter", {}),
+])
+def test_c5_tour_spontane_n_emet_jamais_aucun_geste(geste):
+    """Lot S1 (« le régisseur décide, la bouche raconte ») : même si un cerveau rendait un geste
+    en tour spontané, rien ne part — ni ordre, ni regard — et rien n'est raconté."""
+    brain = _Brain([geste], _dire("Je bouge !"))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
+    moteur._speak_reply("(Silence.)", direction="Bouge.", spontaneous=True)
+    assert [e for e in journal if e[0] in ("ordre", "regard", "dit")] == []
+    assert brain.tours[0][2].resultats == []
+
+
+class _GardeArretee:
+    """Écoute garde dont l'arrêt vocal vient de tomber."""
+    def __init__(self):
+        import threading
+        self.interrupted, self.lock = threading.Event(), threading.Lock()
+        self.interrupted.set()
+
+
+def test_c9_stop_vocal_entre_le_geste_parti_et_la_reponse_du_corps():
+    """Le geste est parti, un « Stop ! » tombe avant la réponse du corps : la bouche ne lit rien,
+    ne parle pas, et aucune réponse 2 n'est demandée."""
+    brain = _Brain([outils.Geste("aller_voir", {"objet": "banc"})], _dire("J'y vais !"))
+    moteur, journal = _moteur(brain, tableau=TABLEAU)
+
+    def on_move(demande):
+        journal.append(("ordre", demande))
+        moteur._guard = _GardeArretee()        # l'arrêt vocal, juste après la publication
+    moteur._on_move = on_move
+    moteur._speak_reply("Va voir le banc.")
+    assert _ordres(journal) == [{"cmd": "aller_voir", "objet": "banc", "origine": "david", "id": "poi_banc"}]
+    assert [e for e in journal if e[0] == "dit"] == []
+    assert brain.tours[0][2].resultats == []
+    assert brain._reponses == [_dire("J'y vais !")]          # la réponse 2 n'a jamais été demandée
+
+
+def _tache_ouverte(moteur):
+    moteur._turn_request = "Va voir le banc."
+    moteur._move_task.gesture_emitted("Va voir le banc.", False, 0.0,
+                                      gesture={"cmd": "aller_voir", "objet": "banc"})
+    assert moteur._move_task.is_open()
+
+
+def test_c9_s_arreter_ferme_la_tache():
+    tache = MoveTask()
+    brain = _Brain([outils.Geste("s_arreter", {})], _dire("Je m'arrête."))
+    moteur, _ = _moteur(brain, move_task=tache)
+    _tache_ouverte(moteur)
+    moteur._speak_reply("Attends.")
+    assert not tache.is_open() and tache.last_close == "stop"
+
+
+def test_c9_le_mot_d_arret_ferme_la_tache():
+    tache = MoveTask()
+    brain = _Brain(_dire("D'accord."))
+    moteur, journal = _moteur(brain, move_task=tache)
+    _tache_ouverte(moteur)
+    moteur._emit_move("stop", conv.ORIGINE_DAVID)       # même point que le mot d'arrêt et la garde
+    assert not tache.is_open() and tache.last_close == "stop"
+    assert _ordres(journal) == [{"cmd": "stop", "origine": "david"}]
