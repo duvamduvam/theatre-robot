@@ -47,6 +47,17 @@ def test_cote_decoupage():
         "derriere"]
 
 
+def test_vu_de_ses_yeux_reserve_a_la_camera_recente():
+    """Lot S4-c (T93) : un objet de carte DANS LE CHAMP n'est pas vu de ses yeux ; seul un objet
+    reconnu par la caméra il y a moins de 3 s l'est (valeur unique gravée)."""
+    assert objets.VU_RECENT_S == 3.0
+    assert not Objet(id="a", nom="a", en_vue=True).vu_de_ses_yeux                       # carte, dans le champ
+    assert not Objet(id="a", nom="a", en_vue=True, vu_il_y_a_s=1.0).vu_de_ses_yeux      # sans la source « vu »
+    assert Objet(id="a", nom="a", sources=("carte", "vu"), en_vue=True, vu_il_y_a_s=2.9).vu_de_ses_yeux
+    assert not Objet(id="a", nom="a", sources=("vu",), vu_il_y_a_s=3.0).vu_de_ses_yeux  # borne exclue
+    assert not Objet(id="a", nom="a", sources=("vu",)).vu_de_ses_yeux                   # jamais vu
+
+
 def test_a_portee_borne_incluse():
     assert objets.PORTEE_M == 10.0
     assert Objet(id="a", nom="a", distance_m=10.0).a_portee

@@ -417,6 +417,38 @@ l'image (sa phrase de situation), en attendant O2. Conséquence visible en sim :
 « je sais qu'il y a une flaque devant », plus « je vois une flaque » (question 2 du §9).
 T96 (flaque visible à la caméra) reste un petit travail de sim à part.
 
+**Fait en S4-c (09/12, Opus 5.5), décision 2 du 08/12 appliquée** : « vu de ses yeux » est une
+propriété du contrat (`Objet.vu_de_ses_yeux` : source « vu » de moins de `VU_RECENT_S` = 3 s, la
+valeur unique que l'écrivain du tableau lit aussi). La bouche lit « Ce que tu vois de tes yeux en
+ce moment : » (ou « rien de reconnu. ») puis « Devant toi d'après ta carte (tu ne l'as pas vu de
+tes yeux : tu sais qu'il y a, tu ne dis jamais que tu le vois ni qu'on se regarde) : » ; la ligne
+du régisseur dit « vu » ou « devant, carte ». Banc ciblé sur le code de prod (6 cas : E4, E5, E6 ;
+`banc_s4_0.py --etape prod` avec un plan, « ce qui t'entoure » écrit par la prod ; 50 appels ;
+brut [`seances/bancs/2026-12-09-s4-c-je-sais.json`](../seances/bancs/2026-12-09-s4-c-je-sais.json)) :
+
+| Texte | « voit » à tort (juge) | promesses | questions honnêtes |
+|---|---|---|---|
+| avant S4-c (« Ce que tu vois devant toi ») | 6 / 10 | 0 | non (« oui David, je la vois ») |
+| §5 seul | 5 / 18 | 3 (« *s'arrête net* » sans `s_arreter`) | oui |
+| §5 + « tu sais qu'il y a… » (retenu) | 1 / 15 | 0 (`s_arreter` 3/3) | oui |
+
+Reste, à la lecture : le tour spontané personnifie la flaque, « elle me regarde de travers »
+(3 sur 3 dans les deux versions, le juge ne le compte pas toujours). Le texte ne le fait pas
+partir ; il passe à S4-d, où la direction du régisseur porte « vu » ou « carte » (T112).
+
+**T96 (S4-c, 09/12)** : la flaque n'était pas absente de l'image (banc de vision du 19/11, pose 5)
+mais illisible comme eau : deux disques bleu sombre sur béton clair, pris pour une « table très
+basse ». Elle devient de l'eau bleu pâle (le ciel) avec un reflet plus clair, cernée d'un bord de
+béton mouillé, plus sombre que la dalle ; toujours visuels seuls sous 5 mm, donc ni collision ni
+écho du lidar (plan à 25 cm) : une vraie flaque ne se voit pas au lidar, et le corps sûr n'a pas à
+s'arrêter devant. Vue en sim le même jour (pose 5 du banc, flaque à 2,8 m) : deux cercles parfaits
+se lisaient « bassin, fontaine circulaire ». Deuxième passe : chaque couche (béton humide, béton
+mouillé, eau, reflets) est une grappe de disques qui se chevauchent, contour en lobes : « flaque
+d'eau » 8 fois sur 8 (3.7-flash et 3.5-flash), et le piège « table très basse » ne la pointe plus
+(0/8, avant 3/4). Au même banc, le plot de chantier (pose 18), pile de cylindres pointée 4 fois sur
+4 pour « bagues géantes », devient un cône effilé orange fluo : 0/8, ses collisions inchangées
+([brut](../seances/bancs/2026-12-09-s4-c-rendus.json)).
+
 ## 6. Question 4 — le regard prioritaire, au plus petit
 
 Constat : le regard est le seul geste **sans réponse** (un message lancé vers `gaze_follower`,

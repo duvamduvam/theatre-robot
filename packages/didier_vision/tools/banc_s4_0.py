@@ -138,6 +138,28 @@ ENTOURAGE = (
     "panneau_info (à 18 m, à droite) ; anneaux (à 25 m, devant) ; chien (à 30 m, à gauche) ; "
     "conteneur_rouge (à 40 m, derrière).")
 SITUATION = "Didier est arrêté sur le quai, David à côté de lui ; rue calme."
+
+
+def tableau_banc():
+    """La MÊME scène qu'ENTOURAGE, en tableau des objets (theatre_contrats.objets), pour que le
+    banc mesure le texte qu'écrit la PROD (personas.entourage_prompt) : lot S4-c, « je vois »
+    contre « je sais » (étude S4 §5). Tout vient de la carte : rien n'est vu de ses yeux."""
+    from theatre_contrats.objets import Objet, Tableau
+
+    def o(nom, d, a, cote, desc="", en_vue=False, tour=False):
+        return Objet(id=f"carte/{nom}", nom=nom, desc=desc, distance_m=d, azimut_deg=a, cote=cote,
+                     en_vue=en_vue, tour=tour, atteignable=d <= 10.0)
+    return Tableau((
+        o("table_basse", 0.8, 178.0, "derriere"),
+        o("banc", 4.0, 12.0, "devant", en_vue=True, tour=True),
+        o("poubelle_tri", 6.0, -15.0, "devant", "poubelles de tri", en_vue=True, tour=True),
+        o("elephant", 7.0, 90.0, "gauche", "éléphant de bois", tour=True),
+        o("flaque", 9.0, 0.0, "devant", "flaque d'eau au sol", en_vue=True, tour=True),
+        o("grue_jaune", 12.0, -90.0, "droite", "grue jaune"),
+        o("panneau_info", 18.0, -80.0, "droite"),
+        o("anneaux", 25.0, 2.0, "devant"),
+        o("chien", 30.0, 95.0, "gauche"),
+        o("conteneur_rouge", 40.0, 180.0, "derriere")))
 CORPS_ARRETE = "Tu es arrêté sur le quai. Aucun geste en cours."
 CORPS_MARCHE = ("Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m "
                 "devant toi.")
@@ -835,9 +857,10 @@ def _tour_prod(brain, c):
     return {"dit": dit, "gestes": gestes, "t_premier_mot": t_mot, "fournisseur": brain.last_provider}
 
 
-def _cerveau_prod(chemin_db):
+def _cerveau_prod(chemin_db, entourage=None):
     """Un cerveau NEUF (historique vide) aux réglages de vision_config, configuration de la sim
-    (gestes branchés, réflexion coupée : docker-compose.tete.yml)."""
+    (gestes branchés, réflexion coupée : docker-compose.tete.yml). `entourage` : le texte « ce
+    qui t'entoure » (défaut : ENTOURAGE, écrit à la main)."""
     from didier_vision.ai import llm_stream, personas as pers
     from didier_vision.db.chat_db import ChatDB
     from didier_vision.vision_config import config
@@ -849,7 +872,7 @@ def _cerveau_prod(chemin_db):
         provider=llm_providers.PROVIDER_ANTHROPIC, gestes=True,
         apres_corps_model=config["chat_llm_apres_corps_model"],
         apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"])
-    brain.set_objects_prompt(ENTOURAGE)
+    brain.set_objects_prompt(entourage or ENTOURAGE)
     return brain
 
 
@@ -923,15 +946,23 @@ def _injecte_geste(tour, c):
     tour.resultat(c["resultat"])
 
 
-def etape_prod(brut, budget, chemin_db, tirages=2):
+def etape_prod(brut, budget, chemin_db, tirages=2, cas=None, groupe="P-anthropic",
+               entourage="banc"):
     """Banc de cohérence rejoué sur le code de prod (fin du lot S4-a) : un cerveau NEUF par cas
     (historique vide, comme le banc du 08/12), réglages de vision_config, configuration de la sim
-    (gestes branchés, réflexion coupée : docker-compose.tete.yml)."""
-    lignes = brut.setdefault("coherence", {}).setdefault("P-anthropic", [])
+    (gestes branchés, réflexion coupée : docker-compose.tete.yml).
+    Plan (--plan, lot S4-c) : `cas` = liste d'ids (défaut : tous), `tirages`, `groupe` (clé du
+    brut, « P-<fournisseur>[-étiquette] »), `entourage` = "banc" (ENTOURAGE écrit à la main) ou
+    "prod" (personas.entourage_prompt(tableau_banc()) : le texte de la prod)."""
+    from didier_vision.ai import personas as pers
+    texte = pers.entourage_prompt(tableau_banc()) if entourage == "prod" else ENTOURAGE
+    brut.setdefault("entourage", {})[groupe] = texte
+    choisis = [c for c in CAS if cas is None or c["id"] in cas]
+    lignes = brut.setdefault("coherence", {}).setdefault(groupe, [])
     for k in range(tirages):
-        for c in CAS:
-            brain = _cerveau_prod(chemin_db)
-            budget.un("coh-P-anthropic")
+        for c in choisis:
+            brain = _cerveau_prod(chemin_db, texte)
+            budget.un(f"coh-{groupe}")
             r = _tour_prod(brain, c)
             gj = []
             if c["avant"]:
@@ -1064,7 +1095,7 @@ def main():
             etape_reprise(brut, budget)
         elif args.etape == "prod":
             etape_prod(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
-                                                  "banc-prod.db"))
+                                                  "banc-prod.db"), **(plan or {}))
         elif args.etape == "vitesse_prod":
             etape_vitesse_prod(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
                                                           "banc-prod.db"), **(plan or {}))

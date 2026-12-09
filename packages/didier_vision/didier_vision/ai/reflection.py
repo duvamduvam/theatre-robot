@@ -99,7 +99,10 @@ def render_system_prompt(partner: Optional[str], destination: str) -> str:
 # Objets du TABLEAU DES OBJETS (lot O1, 18/11) donnés à la réflexion : les MÊMES noms que la
 # bouche, pour que sa phrase de situation dise « la table_basse » et non « une table » que la
 # bouche rapprocherait au jugé d'un nom de liste (la panne du 15/11). Texte EXACT gravé.
-OBJETS_PREFIXE = "Objets autour de Didier (emploie CES noms ; « en vue » = dans l'image) : "
+# Lot S4-c (T93, étude S4 §5) : « en vue » disait « dans l'image », faux en sim (dans le champ
+# d'après la carte). « vu » = reconnu par la caméra ; « devant, carte » = dans le champ, pas vu.
+OBJETS_PREFIXE = ("Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, "
+                  "« devant, carte » = dans le champ d'après la carte, pas vu) : ")
 OBJETS_LOIN = " Plus loin, hors de vue : "
 OBJETS_ICI_MAX = 8
 OBJETS_LOIN_MAX = 3
@@ -115,7 +118,9 @@ def objets_ligne(tableau) -> str:
 
     def metres(o):
         return "moins d'un mètre" if o.distance_m < 1.0 else f"{round(o.distance_m):d} m"
-    items = [f"{o.nom} ({'en vue, ' if o.en_vue else ''}{metres(o)})" for o in ici if o.distance_m is not None]
+    def vue(o):
+        return "vu, " if o.vu_de_ses_yeux else ("devant, carte, " if o.en_vue else "")
+    items = [f"{o.nom} ({vue(o)}{metres(o)})" for o in ici if o.distance_m is not None]
     texte = OBJETS_PREFIXE + ("; ".join(items) if items else "aucun") + "."
     if loin:
         texte += OBJETS_LOIN + "; ".join(f"{o.nom} ({metres(o)})" for o in loin) + "."

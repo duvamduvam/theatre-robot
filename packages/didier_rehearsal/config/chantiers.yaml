@@ -117,7 +117,7 @@ pois:
     x: 40.8
     y: -0.0
     radius: 2.5
-    desc: "flaque bleu sombre au sol"
+    desc: "flaque d'eau au sol"
     alias: ["flaque", "flaque d'eau"]
     lubie: "Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte."
     fermeture: "télécommande"

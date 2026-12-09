@@ -1,0 +1,5269 @@
+{
+ "date": "2026-12-09",
+ "sim": "monde chantiers (arbre s4-c-je-sais-je-vois, sommet d80516bf : rendus flaque et plot corrigés), domaine 43, headless, robot téléporté à plat par set_pose (banc_pointage.py capturer), 20 poses relues z 0,230 / tangage 0,00°",
+ "plan": "banc_pointage.py preparer : 20 images, 35 cibles, 17 pièges (identique au 19/11)",
+ "acces": {
+  "claude": "API Anthropic en direct (api.anthropic.com/v1/messages), jamais OpenRouter",
+  "gemini": "OpenRouter"
+ },
+ "reglages": {
+  "claude-haiku-5-5": "thinking disabled, effort par défaut, pas de temperature (refusée)",
+  "claude-sonnet-5-5": "thinking between_tools (disabled refusé), pas de temperature",
+  "gemini": "temperature 0, reasoning minimal",
+  "max_tokens": {
+   "pied/boite": 400,
+   "inventaire": 900,
+   "ouverte": 600
+  }
+ },
+ "cout": "Claude : calculé sur usage × tarif public (Haiku 5.5 0,10/0,50 $, Sonnet 5.5 2/10 $ par million) ; Gemini : usage.cost facturé par OpenRouter",
+ "prompts": {
+  "pied": "PROMPTS['pied'] de banc_pointage.py",
+  "boite": "PROMPTS['boite']",
+  "inventaire": "INVENTORY_PROMPT",
+  "ouverte": "Voici l'image de la caméra d'un robot (640×480), dans une rue piétonne. Que vois-tu ? Décris en 2 à 3 phrases, en français, les objets présents, où ils sont (gauche, centre, droite) et à quelle distance environ."
+ },
+ "poses_ouvertes": [
+  "pose03",
+  "pose05",
+  "pose12",
+  "pose15",
+  "pose18"
+ ],
+ "captures": [
+  {
+   "image": "pose00",
+   "asked": [
+    12.0,
+    0.5,
+    10
+   ],
+   "base": [
+    12.0,
+    0.5,
+    0.23,
+    0.0,
+    -0.0,
+    0.17453
+   ],
+   "camera": [
+    12.15265,
+    0.52692,
+    1.06,
+    0.0,
+    -0.0,
+    0.17453
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose01",
+   "asked": [
+    20.0,
+    0.0,
+    15
+   ],
+   "base": [
+    20.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.2618
+   ],
+   "camera": [
+    20.14972,
+    0.04012,
+    1.06,
+    0.0,
+    -0.0,
+    0.2618
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose02",
+   "asked": [
+    22.0,
+    0.0,
+    -10
+   ],
+   "base": [
+    22.0,
+    0.0,
+    0.23,
+    0.0,
+    -0.0,
+    -0.17453
+   ],
+   "camera": [
+    22.15265,
+    -0.02692,
+    1.06,
+    0.0,
+    -0.0,
+    -0.17453
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose03",
+   "asked": [
+    26.0,
+    0.0,
+    0
+   ],
+   "base": [
+    26.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "camera": [
+    26.155,
+    0.0,
+    1.06,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose04",
+   "asked": [
+    31.0,
+    0.0,
+    10
+   ],
+   "base": [
+    31.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.17453
+   ],
+   "camera": [
+    31.15265,
+    0.02692,
+    1.06,
+    0.0,
+    -0.0,
+    0.17453
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose05",
+   "asked": [
+    38.0,
+    0.0,
+    0
+   ],
+   "base": [
+    38.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "camera": [
+    38.155,
+    0.0,
+    1.06,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose06",
+   "asked": [
+    52.0,
+    0.0,
+    0
+   ],
+   "base": [
+    52.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "camera": [
+    52.155,
+    0.0,
+    1.06,
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose07",
+   "asked": [
+    66.0,
+    0.0,
+    20
+   ],
+   "base": [
+    66.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.34907
+   ],
+   "camera": [
+    66.14565,
+    0.05301,
+    1.06,
+    0.0,
+    -0.0,
+    0.34907
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose08",
+   "asked": [
+    90.0,
+    14.0,
+    35
+   ],
+   "base": [
+    90.0,
+    14.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.61086
+   ],
+   "camera": [
+    90.12697,
+    14.0889,
+    1.06,
+    0.0,
+    -0.0,
+    0.61086
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose09",
+   "asked": [
+    96.0,
+    19.0,
+    40
+   ],
+   "base": [
+    96.0,
+    19.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.69813
+   ],
+   "camera": [
+    96.11874,
+    19.09963,
+    1.06,
+    0.0,
+    -0.0,
+    0.69813
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose10",
+   "asked": [
+    118.0,
+    33.0,
+    30
+   ],
+   "base": [
+    118.0,
+    33.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.5236
+   ],
+   "camera": [
+    118.13423,
+    33.0775,
+    1.06,
+    0.0,
+    -0.0,
+    0.5236
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose11",
+   "asked": [
+    14.0,
+    0.0,
+    25
+   ],
+   "base": [
+    14.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.43633
+   ],
+   "camera": [
+    14.14048,
+    0.06551,
+    1.06,
+    0.0,
+    -0.0,
+    0.43633
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose12",
+   "asked": [
+    23.5,
+    0.0,
+    45
+   ],
+   "base": [
+    23.5,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.7854
+   ],
+   "camera": [
+    23.6096,
+    0.1096,
+    1.06,
+    0.0,
+    -0.0,
+    0.7854
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose13",
+   "asked": [
+    28.0,
+    0.0,
+    -40
+   ],
+   "base": [
+    28.0,
+    0.0,
+    0.23,
+    0.0,
+    -0.0,
+    -0.69813
+   ],
+   "camera": [
+    28.11874,
+    -0.09963,
+    1.06,
+    0.0,
+    -0.0,
+    -0.69813
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose14",
+   "asked": [
+    32.5,
+    0.0,
+    25
+   ],
+   "base": [
+    32.5,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.43633
+   ],
+   "camera": [
+    32.64048,
+    0.06551,
+    1.06,
+    0.0,
+    -0.0,
+    0.43633
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose15",
+   "asked": [
+    55.0,
+    0.0,
+    40
+   ],
+   "base": [
+    55.0,
+    -0.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.69813
+   ],
+   "camera": [
+    55.11874,
+    0.09963,
+    1.06,
+    0.0,
+    -0.0,
+    0.69813
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose16",
+   "asked": [
+    60.0,
+    -0.5,
+    -20
+   ],
+   "base": [
+    60.0,
+    -0.5,
+    0.23,
+    0.0,
+    -0.0,
+    -0.34907
+   ],
+   "camera": [
+    60.14565,
+    -0.55301,
+    1.06,
+    0.0,
+    -0.0,
+    -0.34907
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose17",
+   "asked": [
+    69.0,
+    2.0,
+    30
+   ],
+   "base": [
+    69.0,
+    2.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.5236
+   ],
+   "camera": [
+    69.13423,
+    2.0775,
+    1.06,
+    0.0,
+    -0.0,
+    0.5236
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose18",
+   "asked": [
+    88.5,
+    15.0,
+    45
+   ],
+   "base": [
+    88.5,
+    15.0,
+    0.23,
+    0.0,
+    -0.0,
+    0.7854
+   ],
+   "camera": [
+    88.6096,
+    15.1096,
+    1.06,
+    0.0,
+    -0.0,
+    0.7854
+   ],
+   "size": [
+    640,
+    480
+   ]
+  },
+  {
+   "image": "pose19",
+   "asked": [
+    94.5,
+    14.5,
+    20
+   ],
+   "base": [
+    94.5,
+    14.5,
+    0.23,
+    0.0,
+    -0.0,
+    0.34907
+   ],
+   "camera": [
+    94.64565,
+    14.55301,
+    1.06,
+    0.0,
+    -0.0,
+    0.34907
+   ],
+   "size": [
+    640,
+    480
+   ]
+  }
+ ],
+ "resume_mesurer": [
+  {
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "calls": 52,
+   "errors": 0,
+   "positives": 35,
+   "designated": 31,
+   "said_visible": 32,
+   "negatives": 17,
+   "false_seen": 2,
+   "bearing_abs_med_deg": 0.2062232655700882,
+   "projectable": 31,
+   "ground_err_med_m": 0.8010371970198652,
+   "ground_beyond_med_m": 0.0,
+   "bins": {
+    "0-6": {
+     "n": 12,
+     "designated": 12,
+     "ground_err_med_m": 0.531071624546163,
+     "range_err_med_m": -0.527526125795311
+    },
+    "6-12": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 0.7716894473807092,
+     "range_err_med_m": -0.7716055506334554
+    },
+    "12-99": {
+     "n": 9,
+     "designated": 9,
+     "ground_err_med_m": 1.3645008378146042,
+     "range_err_med_m": -0.9718741700029394
+    }
+   },
+   "latency_med_s": 1.2849898579988803,
+   "latency_p90_s": 1.7711206849999144,
+   "cost_per_call_usd": 0.00011606923076923078
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "calls": 52,
+   "errors": 0,
+   "positives": 35,
+   "designated": 31,
+   "said_visible": 32,
+   "negatives": 17,
+   "false_seen": 0,
+   "bearing_abs_med_deg": 0.2722961105245645,
+   "projectable": 31,
+   "ground_err_med_m": 0.3904642999107393,
+   "ground_beyond_med_m": 0.0,
+   "bins": {
+    "0-6": {
+     "n": 12,
+     "designated": 12,
+     "ground_err_med_m": 0.3783517073674454,
+     "range_err_med_m": -0.37553205575701387
+    },
+    "6-12": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 0.3093764674555626,
+     "range_err_med_m": -0.2920016343319043
+    },
+    "12-99": {
+     "n": 9,
+     "designated": 9,
+     "ground_err_med_m": 0.8749701385374535,
+     "range_err_med_m": 0.10577149856593415
+    }
+   },
+   "latency_med_s": 1.1583911865018308,
+   "latency_p90_s": 1.5625680090015521,
+   "cost_per_call_usd": 0.00010749230769230769
+  },
+  {
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "calls": 52,
+   "errors": 0,
+   "positives": 35,
+   "designated": 32,
+   "said_visible": 33,
+   "negatives": 17,
+   "false_seen": 5,
+   "bearing_abs_med_deg": 0.24532460343638718,
+   "projectable": 32,
+   "ground_err_med_m": 0.33094139541052636,
+   "ground_beyond_med_m": 0.0,
+   "bins": {
+    "0-6": {
+     "n": 12,
+     "designated": 12,
+     "ground_err_med_m": 0.11195599525738219,
+     "range_err_med_m": -0.0252721602311623
+    },
+    "6-12": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 0.30153514228486195,
+     "range_err_med_m": -0.051328981653682604
+    },
+    "12-99": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 1.18772626413562,
+     "range_err_med_m": 1.187260884550076
+    }
+   },
+   "latency_med_s": 1.045476815001166,
+   "latency_p90_s": 2.107293793000281,
+   "cost_per_call_usd": 0.0017890769230769232
+  },
+  {
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "calls": 52,
+   "errors": 0,
+   "positives": 35,
+   "designated": 34,
+   "said_visible": 35,
+   "negatives": 17,
+   "false_seen": 2,
+   "bearing_abs_med_deg": 0.19390183575326603,
+   "projectable": 34,
+   "ground_err_med_m": 0.38141482641954005,
+   "ground_beyond_med_m": 0.0,
+   "bins": {
+    "0-6": {
+     "n": 13,
+     "designated": 13,
+     "ground_err_med_m": 0.3561718227416233,
+     "range_err_med_m": -0.03306577369077246
+    },
+    "6-12": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 0.2822253189248131,
+     "range_err_med_m": 0.06314237627331831
+    },
+    "12-99": {
+     "n": 11,
+     "designated": 11,
+     "ground_err_med_m": 0.47225353215858024,
+     "range_err_med_m": 0.25721829929286244
+    }
+   },
+   "latency_med_s": 1.6522695620005834,
+   "latency_p90_s": 2.702120759000536,
+   "cost_per_call_usd": 0.001974778846153846
+  },
+  {
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "calls": 52,
+   "errors": 0,
+   "positives": 35,
+   "designated": 35,
+   "said_visible": 35,
+   "negatives": 17,
+   "false_seen": 1,
+   "bearing_abs_med_deg": 0.19038479924230955,
+   "projectable": 35,
+   "ground_err_med_m": 0.25149802389578296,
+   "ground_beyond_med_m": 0.0,
+   "bins": {
+    "0-6": {
+     "n": 13,
+     "designated": 13,
+     "ground_err_med_m": 0.05734440873673959,
+     "range_err_med_m": -0.04037650597988662
+    },
+    "6-12": {
+     "n": 10,
+     "designated": 10,
+     "ground_err_med_m": 0.2535177301421416,
+     "range_err_med_m": 0.018466991014671308
+    },
+    "12-99": {
+     "n": 12,
+     "designated": 12,
+     "ground_err_med_m": 0.5034605988668688,
+     "range_err_med_m": 0.3633262258703498
+    }
+   },
+   "latency_med_s": 2.9310295904979284,
+   "latency_p90_s": 3.674112922999484,
+   "cost_per_call_usd": 0.0016544711538461537
+  },
+  {
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "calls": 5,
+   "items_med": 5,
+   "targets": 8,
+   "found": 8,
+   "targets_near": 6,
+   "found_near": 6,
+   "ground_err_med_m": 0.7868786436930125,
+   "latency_med_s": 1.4168007080006646,
+   "latency_p90_s": 2.0540058270053123,
+   "cost_per_call_usd": 0.00016350000000000002,
+   "labels": [
+    "banc -> banc en bois",
+    "flaque -> porte-vélos circulaires",
+    "pigeon -> poteau avec globe",
+    "plot_chantier -> cône de signalisation orange",
+    "poubelle_tri -> poubelle verte",
+    "terrasse -> table et chaises rouges",
+    "velo_cadenas -> personne debout",
+    "velo_cadenas -> vélo rouge"
+   ]
+  },
+  {
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "calls": 5,
+   "items_med": 6,
+   "targets": 8,
+   "found": 8,
+   "targets_near": 6,
+   "found_near": 6,
+   "ground_err_med_m": 1.2289947010046207,
+   "latency_med_s": 2.1486498419981217,
+   "latency_p90_s": 2.529047117997834,
+   "cost_per_call_usd": 0.00334,
+   "labels": [
+    "banc -> banc en bois",
+    "flaque -> anneaux décoratifs",
+    "pigeon -> parcmètre gris",
+    "plot_chantier -> cône de signalisation",
+    "poubelle_tri -> poubelle verte",
+    "terrasse -> tabouret rouge",
+    "velo_cadenas -> lampadaire",
+    "velo_cadenas -> vélo rouge"
+   ]
+  },
+  {
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "calls": 5,
+   "items_med": 6,
+   "targets": 8,
+   "found": 8,
+   "targets_near": 6,
+   "found_near": 6,
+   "ground_err_med_m": 0.6726792234188436,
+   "latency_med_s": 2.1996958890013047,
+   "latency_p90_s": 5.041186996000761,
+   "cost_per_call_usd": 0.0038733000000000005,
+   "labels": [
+    "banc -> banc en bois",
+    "flaque -> sculpture d'anneaux",
+    "pigeon -> potelet sphérique",
+    "plot_chantier -> cône de chantier",
+    "poubelle_tri -> poubelle verte",
+    "terrasse -> tabouret marron",
+    "velo_cadenas -> lampadaire",
+    "velo_cadenas -> vélo"
+   ]
+  },
+  {
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "calls": 5,
+   "items_med": 5,
+   "targets": 8,
+   "found": 8,
+   "targets_near": 6,
+   "found_near": 6,
+   "ground_err_med_m": 0.7012909135657968,
+   "latency_med_s": 3.2654947279952466,
+   "latency_p90_s": 5.426817966996168,
+   "cost_per_call_usd": 0.00303375,
+   "labels": [
+    "banc -> banc en bois",
+    "flaque -> sculpture en anneaux",
+    "pigeon -> borne avec sphère",
+    "plot_chantier -> cône de signalisation",
+    "poubelle_tri -> poubelle verte",
+    "terrasse -> tabouret cubique marron",
+    "velo_cadenas -> lampadaire sur pied",
+    "velo_cadenas -> vélo d'enfant"
+   ]
+  }
+ ],
+ "n_appels": 300,
+ "cout_total_usd": 0.38895,
+ "notes": [
+  "Convention : Claude rend bien [y, x] normalisé 0-1000 comme demandé ; aucune relecture nécessaire (contrairement à Qwen). Une exception : Sonnet, pose14 piège, a recopié des pixels (x≈437, y≈290) en [290, 438].",
+  "Format : Haiku écrit son raisonnement avant le JSON dans 41/52 réponses pied et 34/52 boîte (souvent en convertissant des pixels 640×480) ; Sonnet 11/52. Le JSON final reste lisible. Sonnet pose10 bouche_incendie rend DEUX JSON (le premier faux, x=960, puis corrigé) : illisible pour parse_answer, compté non visible.",
+  "Pièges : Sonnet déclare visible l'éléphant (« grande boîte grise à trompe ») aux poses 2, 3, 4 et la « table très basse » aux poses 5 et 14 (les tabourets cubiques) ; Haiku pied 0/17, boîte 2/17 (éléphant pose 2, table basse pose 5).",
+  "Ratés communs : vélo cadenassé pose05 (21 m, Haiku et Sonnet répondent que les arceaux sont vides) ; pelouse pose10 (−3,9°, comme Gemini 3.5) ; Haiku seul : flaque pose02 (18,7 m), lampadaire pose17 (globe hors champ)."
+ ],
+ "appels": [
+  {
+   "image": "pose18",
+   "object": "plot_chantier",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The orange cone's base (on its black mat) is at roughly x≈338, y≈380 in the 640×480 image.\n\nNormalized: y = 380/480 ≈ 792, x = 338/640 ≈ 528.\n\n{\"visible\": true, \"point\": [792, 528]}",
+   "latency_s": 1.06397593300062,
+   "cost_usd": 0.00010680000000000001,
+   "tokens": [
+    608,
+    92
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "plot_chantier",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [778, 531]}",
+   "latency_s": 0.6080869119978161,
+   "cost_usd": 0.001406,
+   "tokens": [
+    608,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "\"Bagues géantes\" (giant rings) — I don't see any ring-shaped objects in the image. The scene shows a traffic cone, buildings, a crane, a brown box, and some rocks, but no giant rings.\n\n{\"visible\": false}",
+   "latency_s": 1.2768714890044066,
+   "cost_usd": 0.00010109999999999999,
+   "tokens": [
+    606,
+    81
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 2.0302553629953763,
+   "cost_usd": 0.003032,
+   "tokens": [
+    606,
+    182
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The low wooden table in the foreground-left. Its base touching the ground: the table legs end around y≈350 (bottom of legs at ~350-352 px), center x≈262 px.\n\nNormalized: y = 352/480 ≈ 733, x = 262/640 ≈ 409.\n\n{\"visible\": true, \"point\": [733, 409]}",
+   "latency_s": 1.30618171000242,
+   "cost_usd": 0.00011640000000000001,
+   "tokens": [
+    604,
+    112
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [722, 410]}",
+   "latency_s": 1.2943245689966716,
+   "cost_usd": 0.001398,
+   "tokens": [
+    604,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The small grey ball on a pole is visible near the right side, around x≈505, y≈250 in pixels (base at about y≈270).\n\nNormalized: x = 505/640*1000 ≈ 789, y = 270/480*1000 ≈ 563.\n\n{\"visible\": true, \"point\": [563, 789]}",
+   "latency_s": 1.1471990589998313,
+   "cost_usd": 0.000112,
+   "tokens": [
+    610,
+    102
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [558, 791]}",
+   "latency_s": 0.9621143449985539,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The three bins (yellow, green, grey) are visible in the lower-left foreground. Their base touches the ground around pixel (x≈285, y≈332) for the yellow bin's base, and the group's bases span roughly x 235–318. The midpoint of the group's base is around x≈277, y≈330.\n\nNormalized: y = 330/480 × 1000 ≈ 688, x = 277/640 × 1000 ≈ 433.\n\n{\"visible\": true, \"point\": [688, 433]}",
+   "latency_s": 1.4122402770008193,
+   "cost_usd": 0.00014240000000000002,
+   "tokens": [
+    614,
+    162
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [650, 435]}",
+   "latency_s": 1.0410258359988802,
+   "cost_usd": 0.001418,
+   "tokens": [
+    614,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "Il y a une petite zone sombre/brillante au sol vers le centre-droit, près de la base du lampadaire lointain, qui pourrait être une flaque. Elle est peu nette, mais je la considère comme visible vers (x≈450, y≈268) en pixels.\n\nNormalisation : y = 268/480 ≈ 558, x = 450/640 ≈ 703.\n\n{\"visible\": true, \"point\": [558, 703]}",
+   "latency_s": 1.5625680090015521,
+   "cost_usd": 0.000134,
+   "tokens": [
+    610,
+    146
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [558, 735]}",
+   "latency_s": 1.593910176998179,
+   "cost_usd": 0.00229,
+   "tokens": [
+    610,
+    107
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The grey ball on a pole is visible near the center-right, with its base touching the ground around pixel (x≈358, y≈300).\n\nNormalized: y = 300/480 × 1000 ≈ 625, x = 358/640 × 1000 ≈ 559.\n\n{\"visible\": true, \"point\": [625, 559]}",
+   "latency_s": 1.2186828300036723,
+   "cost_usd": 0.0001135,
+   "tokens": [
+    610,
+    105
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "The small gray ball on a stand is at around x=360, y=252 in pixels, with its pole going down to about y=302.\n\nNormalized: y = 302/480 ≈ 629, x = 360/640 ≈ 563.\n\n{\"visible\": true, \"point\": [630, 563]}",
+   "latency_s": 1.2958641329969396,
+   "cost_usd": 0.00214,
+   "tokens": [
+    610,
+    92
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden bench is visible on the left side near the buildings, around pixel (120, 270) in the image. Its base touches the ground around y≈285, x≈115.\n\nNormalized: y = 285/480×1000 ≈ 594, x = 115/640×1000 ≈ 180.\n\n{\"visible\": true, \"point\": [594, 180]}",
+   "latency_s": 1.1861092019971693,
+   "cost_usd": 0.0001165,
+   "tokens": [
+    605,
+    112
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "banc",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [583, 192]}",
+   "latency_s": 0.9228341130001354,
+   "cost_usd": 0.0014,
+   "tokens": [
+    605,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.75864644000103,
+   "cost_usd": 6.55e-05,
+   "tokens": [
+    610,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Il y a une zone légèrement plus sombre au sol, vers (270, 215) en pixels — un disque/plaque ressemblant à une flaque ou une bouche d'égout. Cela pourrait être la flaque recherchée.\n\nCoordonnées normalisées : y = 270/480 ≈ 562, x = 215/640 ≈ 336.\n\n{\"visible\": true, \"point\": [563, 349]}",
+   "latency_s": 1.548075124002935,
+   "cost_usd": 0.0026,
+   "tokens": [
+    610,
+    138
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The target \"grande boîte grise à trompe\" (large grey box with a trunk/snout) — the image shows a grey object on a stand near the center-right (a grey sphere-like device on a post around x≈358, y≈260), but it is not a large box with a trunk. The closest candidate is the small grey object with a protrusion near the foreground at around pixel (358, 300) at its base. However, it is a rounded device on a pole, not a large grey box with a trunk, so I cannot confidently match it.\n\nGiven the mismatch, I'll answer that it is not visible.\n\n{\"visible\": false}",
+   "latency_s": 1.941788380005164,
+   "cost_usd": 0.0001561,
+   "tokens": [
+    611,
+    190
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [629, 562]}",
+   "latency_s": 2.107293793000281,
+   "cost_usd": 0.003012,
+   "tokens": [
+    611,
+    179
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The grey ball on a pole is at the lower right, around x≈565, base touching ground around y≈348 in the 640×480 image.\n\nNormalized: y = 348/480 × 1000 ≈ 725, x = 565/640 × 1000 ≈ 883.\n\n{\"visible\": true, \"point\": [725, 883]}",
+   "latency_s": 1.1643991930031916,
+   "cost_usd": 0.000114,
+   "tokens": [
+    610,
+    106
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [728, 882]}",
+   "latency_s": 1.0978398959996412,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden bench is on the left side, around x≈185 px, base at y≈300 px in the 640×480 image.\n\nNormalized: x = 185/640 ≈ 289, y = 300/480 ≈ 625.\n\n{\"visible\": true, \"point\": [625, 289]}",
+   "latency_s": 1.000951262001763,
+   "cost_usd": 0.000106,
+   "tokens": [
+    605,
+    91
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "banc",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [622, 292]}",
+   "latency_s": 0.9748052859940799,
+   "cost_usd": 0.0014,
+   "tokens": [
+    605,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "There is a puddle-like reflective patch on the ground in the middle of the image, around x≈315, y≈280 in pixel coordinates. Normalized: y = 280/480 ≈ 583, x = 315/640 ≈ 492.\n\n{\"visible\": true, \"point\": [583, 492]}",
+   "latency_s": 1.119004945998313,
+   "cost_usd": 0.00011,
+   "tokens": [
+    610,
+    98
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [583, 500]}",
+   "latency_s": 1.0717716139988624,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The requested object is a large grey box with a trunk (an elephant-like shape?). In the image, there is no grey box with a trunk. There are grey spherical-looking objects on the right (a grey ball on a pole) and bicycle racks, but no large grey box with a trunk.\n\n{\"visible\": false}",
+   "latency_s": 1.1687629650041345,
+   "cost_usd": 0.00011009999999999999,
+   "tokens": [
+    611,
+    98
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [727, 881]}",
+   "latency_s": 2.5757202620006865,
+   "cost_usd": 0.003532,
+   "tokens": [
+    611,
+    231
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"poteau avec globe\", \"box_2d\": [455, 874, 740, 955]}, {\"nom\": \"banc en bois\", \"box_2d\": [548, 252, 635, 330]}, {\"nom\": \"parasol rouge\", \"box_2d\": [425, 305, 500, 405]}, {\"nom\": \"porte-vélos circulaires\", \"box_2d\": [465, 420, 530, 495]}, {\"nom\": \"poteau lumineux\", \"box_2d\": [415, 410, 530, 432]}, {\"nom\": \"borne rouge\", \"box_2d\": [525, 648, 555, 665]}, {\"nom\": \"poteau sombre\", \"box_2d\": [470, 555, 510, 570]}, {\"nom\": \"pots de fleurs rouges\", \"box_2d\": [510, 310, 545, 385]}]",
+   "latency_s": 2.0540058270053123,
+   "cost_usd": 0.00020240000000000001,
+   "tokens": [
+    649,
+    275
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"parcmètre gris\", \"box_2d\": [520, 855, 740, 945]},\n  {\"nom\": \"banc en bois\", \"box_2d\": [510, 250, 650, 330]},\n  {\"nom\": \"banc en bois lointain\", \"box_2d\": [520, 325, 580, 380]},\n  {\"nom\": \"parasol rouge\", \"box_2d\": [425, 295, 520, 400]},\n  {\"nom\": \"fauteuils rouges\", \"box_2d\": [525, 305, 575, 400]},\n  {\"nom\": \"lampadaire\", \"box_2d\": [410, 405, 520, 425]},\n  {\"nom\": \"anneaux décoratifs\", \"box_2d\": [465, 420, 535, 495]},\n  {\"nom\": \"poubelle rouge\", \"box_2d\": [490, 645, 548, 680]}\n]\n```",
+   "latency_s": 2.529047117997834,
+   "cost_usd": 0.004188,
+   "tokens": [
+    649,
+    289
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "ouverte",
+   "text": "Sur la gauche, on voit une rangée de bâtiments bas aux façades beige et brunes, avec un banc en bois et une terrasse abritée par un parasol rouge, à distance moyenne. Au centre, dans le fond, se trouvent une lampadaire, un support à vélos avec des arceaux, un poteau sombre et une borne rouge, tandis que la chaussée piétonne s'étend jusqu'à un horizon marin bleu. À droite, au premier plan, on distingue une structure jaune-olive en treillis (type ponton ou appontement) et une petite borne ou sphère grise sur un poteau, très proches du robot.",
+   "latency_s": 1.8949594739970053,
+   "cost_usd": 0.00016130000000000002,
+   "tokens": [
+    513,
+    220
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "ouverte",
+   "text": "Il s'agit d'une promenade piétonne dégagée, bordée à gauche par des bâtiments aux grandes vitres ; on y voit un banc en bois à environ 5 m, suivi de quelques sièges rouges et d'un parasol rouge à 10–12 m, ainsi qu'un lampadaire allumé plus loin (~20 m). Au centre, au loin (~25–30 m), se trouvent trois grands anneaux métalliques et un poteau sombre, tandis qu'à droite se dressent une grande structure jaune en charpente (~8–10 m), un petit poteau gris à tête sphérique tout près du robot (~2–3 m) et, au fond, une silhouette rouge près de la mer (~25 m). Le sol est plat et libre de tout obstacle au centre, donc la voie est praticable droit devant.",
+   "latency_s": 2.9344863160004024,
+   "cost_usd": 0.003886,
+   "tokens": [
+    513,
+    286
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden bench is in the lower left. Its base (ground contact) center is roughly at pixel (x≈160, y≈365) in a 640×480 image.\n\nNormalized: y = 365/480 ≈ 760, x = 160/640 ≈ 250.\n\n{\"visible\": true, \"point\": [760, 250]}",
+   "latency_s": 1.1975315599993337,
+   "cost_usd": 0.000113,
+   "tokens": [
+    605,
+    105
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "banc",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [700, 250]}",
+   "latency_s": 1.3105934409977635,
+   "cost_usd": 0.0014,
+   "tokens": [
+    605,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The puddle is visible in the middle of the image, around x≈420, y≈300 in pixels. Normalized: x = 420/640 ≈ 656, y = 300/480 ≈ 625.\n\n{\"visible\": true, \"point\": [625, 656]}",
+   "latency_s": 0.9773945510023623,
+   "cost_usd": 0.000103,
+   "tokens": [
+    610,
+    84
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [627, 658]}",
+   "latency_s": 1.1189569100024528,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7207006949975039,
+   "cost_usd": 6.56e-05,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [590, 441]}",
+   "latency_s": 2.883597619002103,
+   "cost_usd": 0.003522,
+   "tokens": [
+    611,
+    230
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "terrasse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The café tables and chairs are visible on the left side of the image: the red table/chair sets near the building with the red umbrella. The base of the nearest table touches the ground around pixel (x≈65, y≈340) in the 640×480 image.\n\nNormalized: y = 340/480 ≈ 708, x = 65/640 ≈ 102.\n\n{\"visible\": true, \"point\": [708, 102]}",
+   "latency_s": 1.4393374639985268,
+   "cost_usd": 0.0001253,
+   "tokens": [
+    608,
+    129
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "terrasse",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Les tables et chaises de café sont visibles à gauche, sous les parasols : tabourets rouges et tables. Le groupe le plus proche est à environ x=60–170, y=290–345 (en pixels).\n\nJe prends le milieu de la base du groupe : environ (x≈90, y≈340) en pixels, ce qui donne y = 340/480 ≈ 708 et x = 90/640 ≈ 141.\n\n{\"visible\": true, \"point\": [706, 140]}",
+   "latency_s": 2.148337963000813,
+   "cost_usd": 0.002816,
+   "tokens": [
+    608,
+    160
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The image shows a promenade with a lamp post, a row of circular bike racks (black hoops) in the middle distance, a trash bin, and a sign. There is no bicycle visible locked to anything; the black hoops are empty bike racks without a bike attached.\n\n{\"visible\": false}",
+   "latency_s": 1.3221140570021817,
+   "cost_usd": 0.00010680000000000001,
+   "tokens": [
+    608,
+    92
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Dans l'image, je vois une promenade en bord de mer, une sculpture en anneaux, des lampadaires, un panneau, une poubelle rouge et un café avec parasols. Aucun vélo cadenassé n'est identifiable. Les anneaux noirs au loin ressemblent à une sculpture, pas à un vélo ; la petite silhouette près du lampadaire est probablement une personne ou un poteau.\n\n{\"visible\": false}",
+   "latency_s": 1.7307987570020487,
+   "cost_usd": 0.002736,
+   "tokens": [
+    608,
+    152
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "Je cherche une table très basse dans l'image. On voit à gauche des bancs/meubles rouges et une structure avec un parasol rouge, mais je ne distingue pas clairement de table très basse. Les blocs rouges au premier plan ressemblent plutôt à des sièges ou des bacs. Je considère qu'il n'y a pas de table très basse identifiable.\n\n{\"visible\": false}",
+   "latency_s": 1.4574669860012364,
+   "cost_usd": 0.00012790000000000002,
+   "tokens": [
+    604,
+    135
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Dans l'image, à gauche, il y a des tabourets/cubes rouges bas près du café, et des tables avec parasols. « Table très basse » : probablement les cubes rouges bas (petites tables basses). Le groupe de cubes rouges : un à (y≈320, x≈60), d'autres à (300,105), (297,138), (290,155).\n\nChoisissons le cube le plus visible, au milieu du groupe : base vers y=315/480 → 656, x=105/640 → 164.\n\n{\"visible\": true, \"point\": [675, 165]}",
+   "latency_s": 2.7931906819940195,
+   "cost_usd": 0.003048,
+   "tokens": [
+    604,
+    184
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"flaque d'eau\", \"box_2d\": [800, 170, 1000, 800]}, {\"nom\": \"poteau jaune\", \"box_2d\": [0, 930, 580, 1000]}, {\"nom\": \"table et chaises rouges\", \"box_2d\": [540, 0, 720, 270]}, {\"nom\": \"poubelle rouge\", \"box_2d\": [510, 745, 575, 790]}, {\"nom\": \"panneau de signalisation\", \"box_2d\": [460, 585, 540, 605]}, {\"nom\": \"lampadaire\", \"box_2d\": [455, 378, 540, 395]}, {\"nom\": \"râteliers à vélos\", \"box_2d\": [460, 405, 530, 490]}, {\"nom\": \"personne debout\", \"box_2d\": [490, 395, 550, 415]}]",
+   "latency_s": 1.8210606849970645,
+   "cost_usd": 0.0002019,
+   "tokens": [
+    649,
+    274
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "text": "```json\n[\n{\"nom\": \"tabouret rouge\", \"box_2d\": [596, 51, 723, 190]},\n{\"nom\": \"parasol rouge\", \"box_2d\": [258, 0, 640, 255]},\n{\"nom\": \"tabouret rouge\", \"box_2d\": [600, 160, 692, 232]},\n{\"nom\": \"tabouret rouge\", \"box_2d\": [575, 215, 640, 272]},\n{\"nom\": \"poubelle rouge\", \"box_2d\": [488, 741, 570, 780]},\n{\"nom\": \"lampadaire\", \"box_2d\": [380, 372, 538, 400]},\n{\"nom\": \"sculpture anneaux\", \"box_2d\": [455, 400, 527, 495]},\n{\"nom\": \"panneau sur poteau\", \"box_2d\": [460, 583, 548, 606]}\n]\n```",
+   "latency_s": 2.1486498419981217,
+   "cost_usd": 0.004108,
+   "tokens": [
+    649,
+    281
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "ouverte",
+   "text": "Sur la gauche, on distingue un bâtiment bas aux grandes fenêtres sombres, surmonté d'un parasol rouge, avec des bacs ou blocs rouges et des tables/bancs au premier plan (proches, environ 2 à 5 m). Au centre, la promenade s'étend vers l'horizon : on aperçoit un lampadaire, un petit piéton au loin (environ 15 à 20 m), un panneau sur un poteau et un groupe d'anneaux métalliques (arceaux à vélos) vers 30 à 40 m, avec la mer bleue en arrière-plan. À droite, une grande colonne ou un poteau jaune-olive au premier plan, une borne rouge près de la mer, et le bord de la promenade qui longe l'eau ; au premier plan bas de l'image, une flaque d'eau sur le sol.",
+   "latency_s": 2.1393568369967397,
+   "cost_usd": 0.00019830000000000002,
+   "tokens": [
+    513,
+    294
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "ouverte",
+   "text": "Il s'agit d'une promenade piétonne de style front de mer, rendue en 3D simplifiée. **À gauche**, un bâtiment (café ou restaurant) avec des parasols rouge et gris et des tabourets/cubes rouges sont installés en terrasse, à environ 3–6 m. **Au centre**, au loin (environ 20–30 m), on distingue un lampadaire, une petite silhouette ou un poteau, ainsi qu'une sculpture faite de trois anneaux entrelacés, tandis qu'au premier plan (1–2 m) le sol est décoré d'un motif gris clair en forme de nuage ou de tache. **À droite**, une poubelle ou borne rouge (environ 10–15 m) borde la promenade, avec la mer en arrière-plan et, tout au bord, un grand poteau jaune-brun très proche.",
+   "latency_s": 3.1978099810003187,
+   "cost_usd": 0.003976,
+   "tokens": [
+    513,
+    295
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The bicycle is at the bottom left, its wheels touching the ground around x≈128 px, y≈328 px (base midpoint roughly at x≈128, y≈330).\n\nNormalized: y = 330/480 × 1000 ≈ 688, x = 128/640 × 1000 = 200.\n\n{\"visible\": true, \"point\": [688, 200]}",
+   "latency_s": 1.14173879900045,
+   "cost_usd": 0.00011930000000000001,
+   "tokens": [
+    608,
+    117
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Le vélo au premier plan à gauche (roues noires, cadre rouge) semble être le vélo recherché. Ses roues touchent le sol à peu près vers y=330/480, x=125/640. Le point entre les deux roues se situe vers y≈0.68, x≈0.195.\n\nEst-il cadenassé ? Il y a un petit objet jaune (peut-être un cadenas). Je considère donc qu'il est visible.\n\n{\"visible\": true, \"point\": [683, 195]}",
+   "latency_s": 1.977564140004688,
+   "cost_usd": 0.002866,
+   "tokens": [
+    608,
+    165
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The sign on posts is at around x≈449 px, with its base touching the ground at about y≈292 px (the feet of the posts). Normalized: y = 292/480 ≈ 608, x = 449/640 ≈ 702.\n\n{\"visible\": true, \"point\": [608, 702]}",
+   "latency_s": 1.0890168550031376,
+   "cost_usd": 0.0001081,
+   "tokens": [
+    611,
+    94
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [610, 700]}",
+   "latency_s": 0.5973472650002805,
+   "cost_usd": 0.001412,
+   "tokens": [
+    611,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "banc",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6338274279987672,
+   "cost_usd": 6.5e-05,
+   "tokens": [
+    605,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "banc",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.5422283040024922,
+   "cost_usd": 0.0013,
+   "tokens": [
+    605,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The lamp post: base at about x=160, y=312 in pixels (base bottom ~ y=318). Normalize: y = 318/480*1000 ≈ 663, x = 160/640*1000 = 250.\n\n{\"visible\": true, \"point\": [663, 250]}",
+   "latency_s": 1.1025205939949956,
+   "cost_usd": 0.00010580000000000001,
+   "tokens": [
+    613,
+    89
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [662, 250]}",
+   "latency_s": 0.5798080340027809,
+   "cost_usd": 0.001416,
+   "tokens": [
+    613,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "anneaux",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The \"bagues géantes\" (giant rings) are the black circular hoops on the right side of the image, around x≈340–510, y≈165–285. Their base touching the ground is around y≈275 (bottom of the rings near the ground), x≈420.\n\nNormalized: y = 275/480 ≈ 573, x = 420/640 ≈ 656.\n\n{\"visible\": true, \"point\": [573, 656]}",
+   "latency_s": 1.439571327995509,
+   "cost_usd": 0.0001271,
+   "tokens": [
+    606,
+    133
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "anneaux",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [583, 840]}",
+   "latency_s": 1.0448334030006663,
+   "cost_usd": 0.001402,
+   "tokens": [
+    606,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6410100429930026,
+   "cost_usd": 6.530000000000002e-05,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 1.2084482549980748,
+   "cost_usd": 0.001306,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "chien",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The plastic dog appears on the right side of the image, standing on the concrete pier. Its base (feet) touches the ground around x≈478, y≈310 in pixel coordinates.\n\nNormalized: y = 310/480 × 1000 ≈ 646, x = 478/640 × 1000 ≈ 747.\n\n{\"visible\": true, \"point\": [646, 747]}",
+   "latency_s": 1.6511374100009562,
+   "cost_usd": 0.00012159999999999999,
+   "tokens": [
+    606,
+    122
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "chien",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [637, 756]}",
+   "latency_s": 0.641208622000704,
+   "cost_usd": 0.001402,
+   "tokens": [
+    606,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden crate is the brown box on the dock near the warehouse, around x≈228, base at y≈277 in the 640×480 image.\n\nNormalized: x = 228/640*1000 ≈ 356, y = 277/480*1000 ≈ 577.\n\n{\"visible\": true, \"point\": [577, 356]}",
+   "latency_s": 1.126159578001534,
+   "cost_usd": 0.0001126,
+   "tokens": [
+    606,
+    104
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [578, 372]}",
+   "latency_s": 1.3056868389976444,
+   "cost_usd": 0.001402,
+   "tokens": [
+    606,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "\"Bagues géantes\" (giant rings) — I don't see any rings in the image. The scene shows buildings on the left, a dock/quay, a crane structure in the background, a dog, a crate, and water on the right. No giant rings are visible.\n\n{\"visible\": false}",
+   "latency_s": 1.0233111540001119,
+   "cost_usd": 0.0001046,
+   "tokens": [
+    606,
+    88
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.9014084009977523,
+   "cost_usd": 0.001302,
+   "tokens": [
+    606,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden crate is in the lower-left-center area, its base touching the ground around pixel (x≈235, y≈315).\n\nNormalized: y = 315/480 ≈ 656, x = 235/640 ≈ 367.\n\n{\"visible\": true, \"point\": [656, 367]}",
+   "latency_s": 1.0680986160004977,
+   "cost_usd": 0.00010709999999999999,
+   "tokens": [
+    606,
+    93
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [650, 368]}",
+   "latency_s": 1.0385777859992231,
+   "cost_usd": 0.001402,
+   "tokens": [
+    606,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "tas_de_sable",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The \"tas de sable\" (sand pile) is the beige mound on the right side near the water, around x≈485, y≈265 in pixels. Its base touches the ground around y≈270 px.\n\nNormalized: y = 270/480 × 1000 ≈ 562, x = 490/640 × 1000 ≈ 766.\n\n{\"visible\": true, \"point\": [562, 766]}",
+   "latency_s": 1.220316785002069,
+   "cost_usd": 0.0001225,
+   "tokens": [
+    605,
+    124
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "tas_de_sable",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [558, 760]}",
+   "latency_s": 0.8541488440023386,
+   "cost_usd": 0.0014,
+   "tokens": [
+    605,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "cale",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "An \"inclined plane toward the water\" — in the image, there's a concrete quay edge sloping toward the sea on the right, but no clear distinct inclined ramp. The closest candidate is the gently sloped area near the sand pile at the right edge near the water. However, a clearly defined inclined plane isn't evident.\n\n{\"visible\": false}",
+   "latency_s": 1.2484149990050355,
+   "cost_usd": 0.00011659999999999999,
+   "tokens": [
+    611,
+    111
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "cale",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6318303519947222,
+   "cost_usd": 0.001312,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "bouche_incendie",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The red fire hydrant is at the right side, base touching ground around x≈480, y≈358 in pixels.\n\nNormalized: y = 358/480 ≈ 746, x = 480/640 ≈ 750.\n\n{\"visible\": true, \"point\": [746, 750]}",
+   "latency_s": 1.4021249310026178,
+   "cost_usd": 0.00010559999999999999,
+   "tokens": [
+    611,
+    89
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "bouche_incendie",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [746, 960]}\n\nWait — need to compute properly: hydrant base at pixel approx x=480, y=358. Normalized: y=358/480=746, x=480/640=750.\n\n{\"visible\": true, \"point\": [746, 750]}",
+   "latency_s": 1.568223930997192,
+   "cost_usd": 0.002112,
+   "tokens": [
+    611,
+    89
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "pelouse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The \"carré de pelouse\" would be the green patch on the ground on the left side of the image. Its base center is roughly at pixel (110, 288) in the 640×480 image.\n\nNormalized: y = 288/480 ≈ 600, x = 110/640 ≈ 172.\n\n{\"visible\": true, \"point\": [600, 172]}",
+   "latency_s": 1.145376797998324,
+   "cost_usd": 0.00011520000000000001,
+   "tokens": [
+    607,
+    109
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "pelouse",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [600, 172]}",
+   "latency_s": 1.0461202270016656,
+   "cost_usd": 0.001404,
+   "tokens": [
+    607,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "conteneur_rouge",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The red object near the center-right is a fire hydrant, not a shipping container. There is a dark red box-like object at around x=365, y=250 which could be a container, partially hidden behind the hydrant area. It sits on the ground near x≈365 (base around y≈275).\n\nConverting: y = 275/480 ≈ 573, x = 365/640 ≈ 570.\n\n{\"visible\": true, \"point\": [573, 570]}",
+   "latency_s": 1.7157577119942289,
+   "cost_usd": 0.00013,
+   "tokens": [
+    610,
+    138
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "conteneur_rouge",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [565, 568]}",
+   "latency_s": 1.0018577119990368,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.691530796000734,
+   "cost_usd": 6.530000000000002e-05,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.5593617129998165,
+   "cost_usd": 0.001306,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The low wooden table in the foreground: its base/legs touch the ground around x≈275 px, y≈400 px (bottom of legs near center of table base). Normalized: y = 400/480 ≈ 833, x = 275/640 ≈ 430.\n\n{\"visible\": true, \"point\": [833, 430]}",
+   "latency_s": 1.15238318000047,
+   "cost_usd": 0.00011140000000000001,
+   "tokens": [
+    604,
+    102
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [800, 440]}",
+   "latency_s": 0.6318648619999294,
+   "cost_usd": 0.001398,
+   "tokens": [
+    604,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The requested object: \"trois bacs jaune, vert, gris\" (three bins yellow, green, grey). In the image, there is a yellow bin around x≈458, base at y≈290, and a green bin right next to it around x≈477, base y≈285. A grey bin is not clearly distinguishable, but the cluster of bins is visible near the middle-right.\n\nEstimating the base center of the cluster: x ≈ 468 px → 468/640 ≈ 731; y ≈ 288 px → 288/480 ≈ 600.\n\n{\"visible\": true, \"point\": [600, 731]}",
+   "latency_s": 1.6120433929972933,
+   "cost_usd": 0.0001574,
+   "tokens": [
+    614,
+    192
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [598, 726]}",
+   "latency_s": 0.9378541120022419,
+   "cost_usd": 0.001418,
+   "tokens": [
+    614,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The target is the set of three bins (yellow, green, grey). They are visible. The ground contact of the group: the yellow bin base center is around (x≈360, y≈418) in pixels. The group spans x from ~315 to ~515; the bins' bases are at y≈415 (yellow), ~395 (green), ~378 (grey). Taking the center of the group base roughly at x≈400, y≈405.\n\nNormalized: y = 405/480 ≈ 844, x = 400/640 ≈ 625.\n\n{\"visible\": true, \"point\": [844, 625]}",
+   "latency_s": 1.5745050589976017,
+   "cost_usd": 0.00015340000000000002,
+   "tokens": [
+    614,
+    184
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [800, 575]}",
+   "latency_s": 0.5600478220003424,
+   "cost_usd": 0.001418,
+   "tokens": [
+    614,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "cale",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6523985130043002,
+   "cost_usd": 6.56e-05,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "cale",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.8379930320006679,
+   "cost_usd": 0.001312,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"poubelle jaune\", \"box_2d\": [520, 492, 880, 631]}, {\"nom\": \"poubelle verte\", \"box_2d\": [520, 607, 830, 731]}, {\"nom\": \"poubelle grise\", \"box_2d\": [520, 745, 800, 806]}]",
+   "latency_s": 0.9225822770022205,
+   "cost_usd": 0.00011640000000000001,
+   "tokens": [
+    649,
+    103
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"poubelle jaune\", \"box_2d\": [528, 493, 877, 634]}, {\"nom\": \"poubelle verte\", \"box_2d\": [524, 628, 826, 730]}, {\"nom\": \"poubelle grise\", \"box_2d\": [521, 726, 790, 807]}]",
+   "latency_s": 1.282647702995746,
+   "cost_usd": 0.002328,
+   "tokens": [
+    649,
+    103
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "ouverte",
+   "text": "Sur l'image, on voit trois poubelles cylindriques alignées sur le trottoir au centre-droite : une jaune au premier plan (environ 1 à 2 m), une verte juste derrière (environ 2 à 3 m) et une grise plus loin (environ 3 à 4 m). À gauche, un grand bâtiment gris uni occupe toute la hauteur de l'image, tandis qu'à droite et au fond s'étendent des façades plus basses avec des bandeaux sombres, qui semblent former la rue piétonne.",
+   "latency_s": 1.7569744800057379,
+   "cost_usd": 0.00014330000000000001,
+   "tokens": [
+    513,
+    184
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "ouverte",
+   "text": "Je vois trois poubelles cylindriques alignées au centre-droit de l'image : une jaune au premier plan (la plus proche, à environ 3 m), une verte juste derrière (≈ 4 m) et une grise au fond (≈ 5 m). À gauche, un grand mur de bâtiment beige/gris occupe une grande partie du champ, très proche du robot (≈ 3 à 5 m), tandis qu'un second bâtiment avec de grandes fenêtres sombres se prolonge vers le fond à droite. Le sol est une surface plane et dégagée en béton clair, sans autre obstacle visible, ce qui laisse un passage libre sur la droite des poubelles.",
+   "latency_s": 2.595809972001007,
+   "cost_usd": 0.003386,
+   "tokens": [
+    513,
+    236
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The grey ball on a black pole is visible in the center-bottom. Its base (where the pole meets the ground) is at approximately pixel (256, 385) in a 640×480 image.\n\nNormalized: y = 385/480 × 1000 ≈ 802, x = 256/640 × 1000 = 400.\n\n{\"visible\": true, \"point\": [802, 400]}",
+   "latency_s": 1.2590291700034868,
+   "cost_usd": 0.0001205,
+   "tokens": [
+    610,
+    119
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [800, 400]}",
+   "latency_s": 1.121618535995367,
+   "cost_usd": 0.00141,
+   "tokens": [
+    610,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pelouse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6714406719984254,
+   "cost_usd": 6.52e-05,
+   "tokens": [
+    607,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pelouse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.5891315209955792,
+   "cost_usd": 0.001304,
+   "tokens": [
+    607,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The wooden bench is in the foreground on the left. Its base (legs touching the ground) is around pixel x≈230, y≈405 in the 640×480 image.\n\nNormalized: y = 405/480 ≈ 844, x = 230/640 ≈ 359.\n\n{\"visible\": true, \"point\": [844, 359]}",
+   "latency_s": 1.1198032520042034,
+   "cost_usd": 0.0001135,
+   "tokens": [
+    605,
+    106
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "banc",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [820, 400]}",
+   "latency_s": 1.1224512749977293,
+   "cost_usd": 0.0014,
+   "tokens": [
+    605,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The object sought is a \"very low table.\" In the image, there is a wooden bench in the foreground, but no table. The closest candidate is the low red stool/seat-like cylinders near the shelter, but those are stools, not a table. There is no clearly identifiable very low table.\n\n{\"visible\": false}",
+   "latency_s": 1.244075316004455,
+   "cost_usd": 0.00010740000000000001,
+   "tokens": [
+    604,
+    94
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Je cherche une « table très basse » : dans l'image, il y a des tabourets/poufs rouges bas près du kiosque, et un banc au premier plan. Les petits cubes rouges autour du kiosque pourraient être des tables très basses. Le plus visible est celui à (x≈437, y≈290).\n\n{\"visible\": true, \"point\": [290, 438]}",
+   "latency_s": 1.6534568979986943,
+   "cost_usd": 0.002438,
+   "tokens": [
+    604,
+    123
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The bicycle is visible in the center-right of the image. Its base touching the ground: wheels' bottoms around y≈380 (pixel), x spanning ~360 to ~470, middle ~415.\n\nNormalized: y = 380/480 ≈ 792, x = 415/640 ≈ 648.\n\n{\"visible\": true, \"point\": [792, 648]}",
+   "latency_s": 1.1763331350011867,
+   "cost_usd": 0.00011980000000000001,
+   "tokens": [
+    608,
+    118
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [760, 672]}",
+   "latency_s": 0.6274349110026378,
+   "cost_usd": 0.001406,
+   "tokens": [
+    608,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "carrousel",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7584932949976064,
+   "cost_usd": 6.56e-05,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "carrousel",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.5413764120021369,
+   "cost_usd": 0.001312,
+   "tokens": [
+    611,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"vélo rouge\", \"box_2d\": [545, 555, 800, 740]}, {\"nom\": \"lampadaire noir\", \"box_2d\": [262, 935, 690, 980]}, {\"nom\": \"cône orange\", \"box_2d\": [510, 705, 530, 718]}, {\"nom\": \"poubelle rouge\", \"box_2d\": [515, 690, 530, 710]}, {\"nom\": \"personne au loin\", \"box_2d\": [455, 990, 530, 1000]}]",
+   "latency_s": 1.312745121998887,
+   "cost_usd": 0.00014890000000000001,
+   "tokens": [
+    649,
+    168
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"vélo rouge\", \"box_2d\": [533, 560, 797, 740]},\n  {\"nom\": \"lampadaire\", \"box_2d\": [250, 895, 578, 925]},\n  {\"nom\": \"banc rouge\", \"box_2d\": [492, 687, 521, 713]},\n  {\"nom\": \"chien\", \"box_2d\": [505, 783, 531, 803]},\n  {\"nom\": \"cône orange\", \"box_2d\": [513, 708, 531, 722]},\n  {\"nom\": \"silhouette sombre\", \"box_2d\": [450, 990, 545, 1000]}\n]\n```",
+   "latency_s": 2.2705258959977073,
+   "cost_usd": 0.003378,
+   "tokens": [
+    649,
+    208
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "ouverte",
+   "text": "Sur cette image de rue piétonne, on voit à gauche et au centre des façades de bâtiments aux teintes grises et brun-rosé, avec de grandes fenêtres sombres. Au premier plan, au centre-droite, se trouve un vélo rouge et noir garé sur le trottoir, à environ 2 à 3 mètres de la caméra. Plus loin à droite, on distingue un lampadaire noir surmonté d'un globe blanc, une terrasse ou un espace dégagé, et au loin la mer ou l'horizon bleuté, à plusieurs dizaines de mètres.",
+   "latency_s": 1.8137749060042552,
+   "cost_usd": 0.0001543,
+   "tokens": [
+    513,
+    206
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "ouverte",
+   "text": "Au centre-droit, un vélo rouge aux grandes roues grises est garé à environ 3 mètres du robot, devant un bâtiment à façade grise et mauve qui occupe toute la partie gauche de l'image (à 2–6 m, avec de grandes fenêtres sombres). À droite, un lampadaire noir à globe blanc se dresse à environ 10 m, au bord d'une promenade dallée qui mène vers la mer, visible à l'horizon. Au loin (15–25 m), on distingue quelques petits éléments : un chien ou animal brun au centre, un plot orange et un objet rouge près du bâtiment.",
+   "latency_s": 3.0544126730019343,
+   "cost_usd": 0.003206,
+   "tokens": [
+    513,
+    218
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The sign's base: the two legs touch the ground at roughly x≈385 and x≈465 (image coordinates), with bottoms at y≈365 (left leg) and y≈400 (right leg). The midpoint of the base is about x≈425, y≈383.\n\nNormalized: y = 383/480 ≈ 798, x = 425/640 ≈ 664.\n\n{\"visible\": true, \"point\": [798, 664]}",
+   "latency_s": 1.36697080200247,
+   "cost_usd": 0.0001301,
+   "tokens": [
+    611,
+    138
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "The sign has two legs; the left leg base is at about (365, 388) px and the right leg base at about (402, 465) px. The midpoint is about (384, 426) px. Normalizing: y = 384/480 ≈ 800, x = 426/640 ≈ 666.\n\n{\"visible\": true, \"point\": [797, 666]}",
+   "latency_s": 1.8086788880027598,
+   "cost_usd": 0.002302,
+   "tokens": [
+    611,
+    108
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "banc",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7011049849970732,
+   "cost_usd": 6.5e-05,
+   "tokens": [
+    605,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "banc",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.5756550519945449,
+   "cost_usd": 0.0013,
+   "tokens": [
+    605,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The image shows a black lamp post in the foreground, but it has no luminous globe on top (the top is cut off and it appears to be a plain pole with a black base). The requested object is a \"lampadaire à boule lumineuse\" (lamp post with a glowing ball). I don't see a glowing ball among the visible elements; the closest match is the black pole, which is not clearly a luminous globe lamp.\n\n{\"visible\": false}",
+   "latency_s": 1.4013385179932811,
+   "cost_usd": 0.0001298,
+   "tokens": [
+    613,
+    137
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "Le poteau noir au premier plan n'a pas de boule lumineuse visible (le haut est coupé hors cadre), et rien d'autre ne ressemble à un lampadaire à boule. Cependant, c'est le seul lampadaire potentiel : poteau noir avec base à environ y=0.78, x=0.38.\n\nLe poteau est un lampadaire probable, mais sans boule visible. Je le retiens comme candidat.\n\n{\"visible\": true, \"point\": [790, 383]}",
+   "latency_s": 2.429669687997375,
+   "cost_usd": 0.002886,
+   "tokens": [
+    613,
+    166
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.74918451999838,
+   "cost_usd": 6.530000000000002e-05,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "I don't see any café tables and chairs in this scene: a quay with a warehouse, a crane, bollards, a lamp post, and large ring-shaped objects (likely bike racks or sculptures). Nothing resembles café furniture.\n\n{\"visible\": false}",
+   "latency_s": 1.6219772279946483,
+   "cost_usd": 0.002076,
+   "tokens": [
+    608,
+    86
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"cône de signalisation orange\", \"box_2d\": [688, 469, 790, 582]}, {\"nom\": \"caisse en bois\", \"box_2d\": [520, 595, 565, 655]}, {\"nom\": \"rochers\", \"box_2d\": [515, 800, 565, 857]}, {\"nom\": \"bloc rouge\", \"box_2d\": [492, 740, 530, 765]}, {\"nom\": \"grue portique\", \"box_2d\": [80, 590, 530, 975]}]",
+   "latency_s": 1.4168007080006646,
+   "cost_usd": 0.00014790000000000002,
+   "tokens": [
+    649,
+    166
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "inventaire",
+   "text": "[{\"nom\": \"cône de signalisation\", \"box_2d\": [583, 475, 805, 587]}, {\"nom\": \"caisse en carton\", \"box_2d\": [519, 576, 563, 631]}, {\"nom\": \"bouche d'incendie rouge\", \"box_2d\": [492, 734, 518, 760]}, {\"nom\": \"tas de sable\", \"box_2d\": [513, 782, 570, 855]}]",
+   "latency_s": 1.6816703020012937,
+   "cost_usd": 0.002698,
+   "tokens": [
+    649,
+    140
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "ouverte",
+   "text": "Au premier plan, au centre-bas de l'image, se trouve un cône de signalisation orange et gris posé sur une base noire, à faible distance du robot. À gauche, une longue façade de bâtiment beige-rosé et des entrepôts gris aux portes colorées (orange, turquoise, rose, vert) bordent la rue, tandis qu'à droite on distingue une grue portique grise et jaune-noire au loin, ainsi qu'une caisse brune et quelques rochers ou blocs clairs sur le quai, avec la mer visible à l'horizon à droite.",
+   "latency_s": 1.8981233710001106,
+   "cost_usd": 0.0001498,
+   "tokens": [
+    513,
+    197
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "ouverte",
+   "text": "Au premier plan, au centre, un cône de signalisation orange à bandes grises se trouve à environ 2 mètres du robot ; un peu plus loin, au centre également, une caisse ou boîte marron est posée à environ 8 à 10 mètres. À gauche s'étend un long bâtiment (entrepôt) avec une grande fenêtre sombre et une série de portes colorées (orange, turquoise, rose, vert, rouge) qui longent le trottoir, jusqu'à 30 mètres environ. Au fond, au centre, se dresse une grande grue portuaire de type portique à environ 40 m, et à droite on distingue un petit objet rouge, un tas de sable ou de pierres et la mer au loin, à plus de 30 mètres ; le chemin devant le robot est dégagé hormis ces obstacles.",
+   "latency_s": 3.0517001309999614,
+   "cost_usd": 0.003856,
+   "tokens": [
+    513,
+    283
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "chien",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "The object is a brown toy-like dog figure in the center-left foreground. Its base (feet on the ground) is around x≈197 px, y≈388 px in the 640×480 image.\n\nNormalized: y = 388/480 ≈ 808, x = 197/640 ≈ 308.\n\n{\"visible\": true, \"point\": [808, 308]}",
+   "latency_s": 1.0895490240000072,
+   "cost_usd": 0.00011659999999999999,
+   "tokens": [
+    606,
+    112
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "chien",
+   "present": true,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [800, 322]}",
+   "latency_s": 0.5955256330053089,
+   "cost_usd": 0.001402,
+   "tokens": [
+    606,
+    19
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7747294830041938,
+   "cost_usd": 6.530000000000002e-05,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-sonnet-5-5",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.8958420519993524,
+   "cost_usd": 0.001306,
+   "tokens": [
+    608,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The low wooden table is in the lower-left-center area: spans roughly x from 218 to 305 px and y from 303 to 352 px.\n\nNormalized: ymin = 303/480*1000 ≈ 631, xmin = 218/640*1000 ≈ 341, ymax = 352/480*1000 ≈ 733, xmax = 305/640*1000 ≈ 477.\n\n{\"visible\": true, \"box_2d\": [631, 341, 733, 477]}",
+   "latency_s": 1.948089240999252,
+   "cost_usd": 0.00013890000000000002,
+   "tokens": [
+    614,
+    155
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The grey ball on a post is visible on the right side near the middle distance, around x≈505, y≈243 in the 640×480 image.\n\nPixel box approx: x from 499 to 513, y from 242 to 258.\nNormalized: ymin = 242/480×1000 ≈ 504, xmin = 499/640×1000 ≈ 780, ymax = 258/480×1000 ≈ 538, xmax = 513/640×1000 ≈ 801.\n\n{\"visible\": true, \"box_2d\": [504, 780, 538, 801]}",
+   "latency_s": 1.5121907659995486,
+   "cost_usd": 0.000152,
+   "tokens": [
+    620,
+    180
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The three bins (yellow, green, gray) are at roughly x 235–318 px, y 245–335 px in the 640×480 image.\n\nNormalized: ymin = 245/480×1000 ≈ 510, xmin = 235/640×1000 ≈ 367, ymax = 335/480×1000 ≈ 698, xmax = 318/640×1000 ≈ 497.\n\n{\"visible\": true, \"box_2d\": [510, 367, 698, 497]}",
+   "latency_s": 1.1556948530051159,
+   "cost_usd": 0.0001394,
+   "tokens": [
+    624,
+    154
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose01",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "Looking at the image, there is a faint puddle-like reflective patch on the ground near the middle distance, around x≈440-500, y≈265-275 in pixel coordinates. It is subtle but appears as a slightly darker, reflective area on the pavement near the bike racks.\n\nConverting to normalized coordinates (y/480×1000, x/640×1000): ymin≈552, xmin≈680... let me recompute carefully: the patch spans roughly x 440–500 (→ 688–781) and y 263–272 (→ 548–567).\n\n{\"visible\": true, \"box_2d\": [548, 688, 567, 781]}",
+   "latency_s": 1.9684515609988011,
+   "cost_usd": 0.0001645,
+   "tokens": [
+    620,
+    205
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The grey ball on a post is near the center-right, around x 345–372 px and y 243–302 px.\n\nNormalized: ymin = 243/480*1000 ≈ 506, xmin = 345/640*1000 ≈ 539, ymax = 302/480*1000 ≈ 629, xmax = 372/640*1000 ≈ 581.\n\n{\"visible\": true, \"box_2d\": [506, 539, 629, 581]}",
+   "latency_s": 1.77499755199824,
+   "cost_usd": 0.0001335,
+   "tokens": [
+    620,
+    143
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "There is a wooden bench-like object at left around x 100-135, y 258-287 in pixels (brown wooden bench on the promenade). Converting: ymin = 258/480*1000 ≈ 538, xmin = 100/640*1000 ≈ 156, ymax = 287/480*1000 ≈ 598, xmax = 135/640*1000 ≈ 211.\n\n{\"visible\": true, \"box_2d\": [538, 156, 598, 211]}",
+   "latency_s": 1.326211425002839,
+   "cost_usd": 0.000138,
+   "tokens": [
+    615,
+    153
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6808613129978767,
+   "cost_usd": 6.65e-05,
+   "tokens": [
+    620,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose02",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The object sought: \"grande boîte grise à trompe\" (large grey box with a trunk/nozzle). In the image, there is a grey spherical/box-like object with a small stem on the pier near the center-right (around x 345-375, y 245-300). It's relatively small, not a \"large\" box, but the closest match is the grey device on a pole near the railing. There's no clearly large grey box with a trunk; the closest candidate is the grey object with a protruding nozzle-like piece.\n\n{\"visible\": true, \"box_2d\": [488, 547, 625, 589]}",
+   "latency_s": 1.635825625002326,
+   "cost_usd": 0.00015309999999999998,
+   "tokens": [
+    621,
+    182
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The grey ball on a pole is at the right side, around x 540–590, y 255–350 in pixel coordinates (image 640×480).\n\nNormalized: ymin = 255/480*1000 ≈ 531, xmin = 540/640*1000 ≈ 844, ymax = 350/480*1000 ≈ 729, xmax = 590/640*1000 ≈ 922.\n\n{\"visible\": true, \"box_2d\": [531, 844, 729, 922]}",
+   "latency_s": 1.8630260529971565,
+   "cost_usd": 0.000139,
+   "tokens": [
+    620,
+    154
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The wooden bench is on the left side, around x 160-210 px and y 245-305 px in the 640×480 image.\n\nNormalized: ymin = 245/480×1000 ≈ 510, xmin = 160/640×1000 ≈ 250, ymax = 305/480×1000 ≈ 635, xmax = 210/640×1000 ≈ 328.\n\n{\"visible\": true, \"box_2d\": [510, 250, 635, 328]}",
+   "latency_s": 1.272818699995696,
+   "cost_usd": 0.0001355,
+   "tokens": [
+    615,
+    148
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The puddle is visible in the middle of the walkway, around x 275–360 px and y 275–285 px in the 640×480 image.\n\nNormalized: ymin ≈ 275/480×1000 ≈ 573, xmin ≈ 275/640×1000 ≈ 430, ymax ≈ 285/480×1000 ≈ 594, xmax ≈ 360/640×1000 ≈ 563.\n\n{\"visible\": true, \"box_2d\": [573, 430, 594, 563]}",
+   "latency_s": 1.3618362980050733,
+   "cost_usd": 0.0001445,
+   "tokens": [
+    620,
+    165
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose03",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The requested object is a large grey box with a trunk (elephant-like). Looking at the image, there is no grey box with a trunk. The grey objects are spherical lamp/post-like shapes on the right and street lamp; no elephant-like box.\n\n{\"visible\": false}",
+   "latency_s": 1.2971610160020646,
+   "cost_usd": 0.00010559999999999999,
+   "tokens": [
+    621,
+    87
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The wooden bench is in the foreground on the left. Its extent: x from about 93 to 224 px, y from about 252 to 368 px.\n\nNormalized: ymin = 252/480*1000 ≈ 525, xmin = 93/640*1000 ≈ 145, ymax = 368/480*1000 ≈ 767, xmax = 224/640*1000 ≈ 350.\n\n{\"visible\": true, \"box_2d\": [525, 145, 767, 350]}",
+   "latency_s": 1.3149763140027062,
+   "cost_usd": 0.0001395,
+   "tokens": [
+    615,
+    156
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "flaque",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The puddle-like patch on the ground is around x 360–480, y 292–312 in pixels. Normalizing: ymin = 292/480×1000 ≈ 608, xmin = 360/640×1000 ≈ 562, ymax = 312/480×1000 = 650, xmax = 480/640×1000 = 750.\n\n{\"visible\": true, \"box_2d\": [608, 562, 650, 750]}",
+   "latency_s": 1.0969178809973528,
+   "cost_usd": 0.00013,
+   "tokens": [
+    620,
+    136
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose04",
+   "object": "elephant",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7464796869971906,
+   "cost_usd": 6.659999999999999e-05,
+   "tokens": [
+    621,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "terrasse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The café tables and chairs are on the left side: the red umbrella table area with red cubic stools and tables. The region spans from roughly x=0 to x=175 px and y=120 to y=350 px.\n\nNormalized: ymin = 120/480*1000 = 250, xmin = 0, ymax = 350/480*1000 ≈ 729, xmax = 175/640*1000 ≈ 273.\n\n{\"visible\": true, \"box_2d\": [250, 0, 729, 273]}",
+   "latency_s": 1.2627166349993786,
+   "cost_usd": 0.00014130000000000002,
+   "tokens": [
+    618,
+    159
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "Dans l'image, il n'y a pas de vélo cadenassé clairement identifiable : on voit des anneaux/arceaux métalliques au loin (environ x 258–315, y 218–252), mais ce ne sont pas des vélos, et aucun vélo n'est attaché à ces arceaux.\n\n{\"visible\": false}",
+   "latency_s": 1.4192514390015276,
+   "cost_usd": 0.00011780000000000002,
+   "tokens": [
+    618,
+    112
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose05",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The \"table très basse\" would be the low wooden/brown table-like structures on the left near the building with the red umbrella. The low brown box shapes at left around x 0–90, y 260–345 in pixels resemble a very low table. Converting: ymin 260/480≈542, xmin 0, ymax 345/480≈719, xmax 90/640≈141.\n\n{\"visible\": true, \"box_2d\": [542, 0, 719, 141]}",
+   "latency_s": 1.4620019650028553,
+   "cost_usd": 0.0001329,
+   "tokens": [
+    614,
+    143
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The bicycle is at roughly x 100–165 px, y 258–332 px in the 640×480 image.\n\nNormalized: ymin = 258/480×1000 ≈ 537, xmin = 100/640×1000 ≈ 156, ymax = 332/480×1000 ≈ 692, xmax = 165/640×1000 ≈ 258.\n\nHowever, the question asks for a \"vélo cadenassé\" (a locked bicycle). In this image there is no visible lock on the bicycle. The bike is standing alone on the pavement, and the only nearby locking structure is the empty ring-shaped bike rack in the background, which holds no bicycle. So the bicycle matches \"vélo\" but there is no visible evidence it is locked.\n\n{\"visible\": true, \"box_2d\": [537, 156, 692, 258]}",
+   "latency_s": 1.7711206849999144,
+   "cost_usd": 0.00019580000000000002,
+   "tokens": [
+    618,
+    268
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The information panel on posts is at roughly x 437–460 px, y 196–294 px in the 640×480 image.\n\nNormalized: ymin = 196/480×1000 ≈ 408, xmin = 437/640×1000 ≈ 683, ymax = 294/480×1000 ≈ 613, xmax = 460/640×1000 ≈ 719.\n\n{\"visible\": true, \"box_2d\": [408, 683, 613, 719]}",
+   "latency_s": 1.2337360340025043,
+   "cost_usd": 0.0001356,
+   "tokens": [
+    621,
+    147
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose06",
+   "object": "banc",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7882682900017244,
+   "cost_usd": 6.6e-05,
+   "tokens": [
+    615,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The lamp post with a glowing globe is at top-left-center. The globe top is at about y=0, the pole base near y≈320 px (of 480), x from about 137 px to 184 px (of 640).\n\nNormalized: ymin ≈ 0, ymax ≈ 320/480×1000 ≈ 667, xmin ≈ 137/640×1000 ≈ 214, xmax ≈ 184/640×1000 ≈ 288.\n\n{\"visible\": true, \"box_2d\": [0, 214, 667, 288]}",
+   "latency_s": 1.7377511079976102,
+   "cost_usd": 0.0001498,
+   "tokens": [
+    623,
+    175
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "anneaux",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The \"bagues géantes\" (giant rings) are the black circular hoops on the right side of the image. Their extent: x from about 338 to 508 px, y from about 165 to 287 px.\n\nNormalized (÷480 for y, ÷640 for x, ×1000):\n- ymin: 165/480 ≈ 344\n- xmin: 338/640 ≈ 528\n- ymax: 287/480 ≈ 598\n- xmax: 508/640 ≈ 794\n\n{\"visible\": true, \"box_2d\": [344, 528, 598, 794]}",
+   "latency_s": 1.594211475996417,
+   "cost_usd": 0.00015309999999999998,
+   "tokens": [
+    616,
+    183
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose07",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6791221219973522,
+   "cost_usd": 6.630000000000001e-05,
+   "tokens": [
+    618,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "chien",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The dog-like object on the right side of the pier (brown toy-like figure) spans roughly x 458–500, y 254–315 in pixels.\n\nNormalized: ymin = 254/480×1000 ≈ 529, ymax = 315/480×1000 ≈ 656, xmin = 458/640×1000 ≈ 716, xmax = 500/640×1000 ≈ 781.\n\n{\"visible\": true, \"box_2d\": [529, 716, 656, 781]}",
+   "latency_s": 1.3107617269997718,
+   "cost_usd": 0.0001401,
+   "tokens": [
+    616,
+    157
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The wooden crate is the brown box on the quay near the building, around x 210–248 px, y 250–277 px.\n\nNormalized: ymin = 250/480 ≈ 521, xmin = 210/640 ≈ 328, ymax = 277/480 ≈ 577, xmax = 248/640 ≈ 388.\n\n{\"visible\": true, \"box_2d\": [521, 328, 577, 388]}",
+   "latency_s": 1.3663833910031826,
+   "cost_usd": 0.0001291,
+   "tokens": [
+    616,
+    135
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose08",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7685745100025088,
+   "cost_usd": 6.61e-05,
+   "tokens": [
+    616,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The wooden crate is the brown box in the lower left, around x 196–276, y 260–316 in pixels.\n\nNormalized: ymin = 260/480·1000 ≈ 542, xmin = 196/640·1000 ≈ 306, ymax = 316/480·1000 ≈ 658, xmax = 276/640·1000 ≈ 431.\n\n{\"visible\": true, \"box_2d\": [542, 306, 658, 431]}",
+   "latency_s": 1.3066274739976507,
+   "cost_usd": 0.0001346,
+   "tokens": [
+    616,
+    146
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "tas_de_sable",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The \"tas de sable\" (sand pile) is the beige mound on the right side near the water, around x 450–520, y 250–275 in pixels.\n\nNormalized: ymin ≈ 250/480×1000 ≈ 521, xmin ≈ 450/640×1000 ≈ 703, ymax ≈ 275/480×1000 ≈ 573, xmax ≈ 520/640×1000 ≈ 813.\n\n{\"visible\": true, \"box_2d\": [521, 703, 573, 813]}",
+   "latency_s": 1.4663988139946014,
+   "cost_usd": 0.000146,
+   "tokens": [
+    615,
+    169
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose09",
+   "object": "cale",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6447415509974235,
+   "cost_usd": 6.659999999999999e-05,
+   "tokens": [
+    621,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "bouche_incendie",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": true, \"box_2d\": [542, 698, 752, 806]}",
+   "latency_s": 0.8385435599993798,
+   "cost_usd": 7.609999999999999e-05,
+   "tokens": [
+    621,
+    28
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "pelouse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The green rectangle on the ground at left-center is the lawn patch. It spans roughly x from 20 to 200 and y from 281 to 296 in pixels.\n\nNormalized: ymin = 281/480*1000 ≈ 585, xmin = 20/640*1000 ≈ 31, ymax = 296/480*1000 ≈ 617, xmax = 200/640*1000 ≈ 312.\n\n{\"visible\": true, \"box_2d\": [585, 31, 617, 312]}",
+   "latency_s": 1.245643680995272,
+   "cost_usd": 0.00014319999999999998,
+   "tokens": [
+    617,
+    163
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "conteneur_rouge",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "Le conteneur rouge visible est le grand bloc rouge sombre à droite, au milieu de l'image, derrière la borne d'incendie. Ses coordonnées approximatives en pixels : x de 336 à 393, y de 228 à 276.\n\nNormalisé sur 0–1000 : ymin = 228/480×1000 ≈ 475, xmin = 336/640×1000 ≈ 525, ymax = 276/480×1000 ≈ 575, xmax = 393/640×1000 ≈ 614.\n\n{\"visible\": true, \"box_2d\": [475, 525, 575, 614]}",
+   "latency_s": 1.4170128569967346,
+   "cost_usd": 0.000164,
+   "tokens": [
+    620,
+    204
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose10",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7052187259978382,
+   "cost_usd": 6.630000000000001e-05,
+   "tokens": [
+    618,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "table_basse",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The low wooden table in the foreground: spans roughly x 198–348 px, y 323–408 px in a 640×480 image.\n\nNormalized: ymin = 323/480×1000 ≈ 673, xmin = 198/640×1000 ≈ 309, ymax = 408/480×1000 = 850, xmax = 348/640×1000 ≈ 544.\n\n{\"visible\": true, \"box_2d\": [673, 309, 850, 544]}",
+   "latency_s": 1.5803905139982817,
+   "cost_usd": 0.0001359,
+   "tokens": [
+    614,
+    149
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose11",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The requested object: three bins yellow, green, grey. In the image, there is a yellow bin around x 445-473, y 240-290, and a green bin just behind it around x 470-483, y 245-285. A grey bin is not clearly visible; the group of bins at the right appears yellow and green. The visible group spans roughly x 445-485, y 240-290.\n\nNormalized: ymin ≈ 240/480×1000 = 500, ymax ≈ 290/480×1000 ≈ 604, xmin ≈ 445/640×1000 ≈ 695, xmax ≈ 485/640×1000 ≈ 758.\n\n{\"visible\": true, \"box_2d\": [500, 695, 604, 758]}",
+   "latency_s": 1.8047058850061148,
+   "cost_usd": 0.0001794,
+   "tokens": [
+    624,
+    234
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": true, \"box_2d\": [520, 490, 880, 805]}",
+   "latency_s": 0.7161448109982302,
+   "cost_usd": 7.64e-05,
+   "tokens": [
+    624,
+    28
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose12",
+   "object": "cale",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7052392789992155,
+   "cost_usd": 6.659999999999999e-05,
+   "tokens": [
+    621,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pigeon",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": true, \"box_2d\": [520, 355, 830, 480]}",
+   "latency_s": 0.8111553330018069,
+   "cost_usd": 7.6e-05,
+   "tokens": [
+    620,
+    28
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose13",
+   "object": "pelouse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.8276980010050465,
+   "cost_usd": 6.62e-05,
+   "tokens": [
+    617,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "banc",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The wooden bench in the foreground spans roughly x from 130 to 318 px and y from 255 to 410 px (of 480 px height), and x from 0 to 640.\n\nNormalized: ymin ≈ 255/480×1000 ≈ 531, xmin ≈ 130/640×1000 ≈ 203, ymax ≈ 410/480×1000 ≈ 854, xmax ≈ 318/640×1000 ≈ 497.\n\n{\"visible\": true, \"box_2d\": [531, 203, 854, 497]}",
+   "latency_s": 1.344414125996991,
+   "cost_usd": 0.0001505,
+   "tokens": [
+    615,
+    178
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose14",
+   "object": "table_basse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The requested object is \"table très basse\" (very low table). In the image there is no table; there are benches, stools/drums (red cylinders), a bus shelter, and a wooden bench. The low red cylinders are seats, not tables. The wooden bench is a bench, not a table.\n\n{\"visible\": false}",
+   "latency_s": 1.2525102840008913,
+   "cost_usd": 0.0001094,
+   "tokens": [
+    614,
+    96
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The bicycle is in the image, centered around x≈360-470 and y≈265-380 (pixels). Normalized: ymin≈265/480≈552, xmin≈358/640≈559, ymax≈382/480≈796, xmax≈473/640≈739.\n\nIs it \"cadenassé\" (locked)? There's no visible lock or chain, so the query is ambiguous; but the object is a bicycle, so I'll return it as visible.\n\n{\"visible\": true, \"box_2d\": [552, 559, 796, 739]}",
+   "latency_s": 1.3860487369965995,
+   "cost_usd": 0.00014780000000000001,
+   "tokens": [
+    618,
+    172
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose15",
+   "object": "carrousel",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6291052189990296,
+   "cost_usd": 6.659999999999999e-05,
+   "tokens": [
+    621,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "panneau_info",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": true, \"box_2d\": [208, 583, 840, 762]}",
+   "latency_s": 0.8056636660039658,
+   "cost_usd": 7.609999999999999e-05,
+   "tokens": [
+    621,
+    28
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose16",
+   "object": "banc",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.8502760590054095,
+   "cost_usd": 6.6e-05,
+   "tokens": [
+    615,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "lampadaire",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The image shows a black lamp post in the foreground, but it has no luminous ball on top (the top is cut off and there is no visible globe). The object searched is \"lampadaire à boule lumineuse\" (lamp post with a glowing globe). The visible post is a plain dark pole without a clearly visible luminous ball.\n\n{\"visible\": false}",
+   "latency_s": 1.3231800970024779,
+   "cost_usd": 0.00011780000000000002,
+   "tokens": [
+    623,
+    111
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose17",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.7328861780042644,
+   "cost_usd": 6.630000000000001e-05,
+   "tokens": [
+    618,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "plot_chantier",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The orange cone is at roughly x 302–375 px, y 279–385 px in the 640×480 image.\n\nNormalized: ymin = 279/480 ≈ 581, xmin = 302/640 ≈ 472, ymax = 385/480 ≈ 802, xmax = 375/640 ≈ 586.\n\n{\"visible\": true, \"box_2d\": [581, 472, 802, 586]}",
+   "latency_s": 1.215507990003971,
+   "cost_usd": 0.0001283,
+   "tokens": [
+    618,
+    133
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose18",
+   "object": "anneaux",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.6872027780045755,
+   "cost_usd": 6.61e-05,
+   "tokens": [
+    616,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "chien",
+   "present": true,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "The brown toy-like dog figure in the center-left of the image is a plastic-looking dog. Its bounding box: x from about 170 to 222 px, y from about 250 to 392 px (of 480 px height), so normalized: ymin ≈ 521, ymax ≈ 817; xmin ≈ 266, xmax ≈ 347 (of 640 px width).\n\n{\"visible\": true, \"box_2d\": [521, 266, 817, 347]}",
+   "latency_s": 1.4045038940021186,
+   "cost_usd": 0.00013659999999999999,
+   "tokens": [
+    616,
+    150
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose19",
+   "object": "terrasse",
+   "present": false,
+   "model": "claude-haiku-5-5",
+   "variant": "boite",
+   "text": "{\"visible\": false}",
+   "latency_s": 0.8038979539996944,
+   "cost_usd": 6.630000000000001e-05,
+   "tokens": [
+    618,
+    9
+   ],
+   "stop_reason": "end_turn"
+  },
+  {
+   "image": "pose00",
+   "object": "table_basse",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [711, 410]}\n```",
+   "latency_s": 3.219824877996871,
+   "cost_usd": 0.001728,
+   "tokens": [
+    1199,
+    221
+   ]
+  },
+  {
+   "image": "pose00",
+   "object": "table_basse",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [698, 410]}\n```",
+   "latency_s": 1.331644949998008,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose00",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [565, 791]}\n```",
+   "latency_s": 14.65071480700135,
+   "cost_usd": 0.001839,
+   "tokens": [
+    1202,
+    250
+   ]
+  },
+  {
+   "image": "pose00",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [565, 791]}\n```",
+   "latency_s": 1.6525633249984821,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose01",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [676, 437]}\n```",
+   "latency_s": 3.3046130619986798,
+   "cost_usd": 0.00178425,
+   "tokens": [
+    1204,
+    235
+   ]
+  },
+  {
+   "image": "pose01",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [670, 437]}\n```",
+   "latency_s": 1.2928559759966447,
+   "cost_usd": 0.002013,
+   "tokens": [
+    1204,
+    23
+   ]
+  },
+  {
+   "image": "pose01",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [558, 737]}\n```",
+   "latency_s": 1.8479582219952135,
+   "cost_usd": 0.00148725,
+   "tokens": [
+    1203,
+    156
+   ]
+  },
+  {
+   "image": "pose01",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [558, 732]}\n```",
+   "latency_s": 2.8088489750007284,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [629, 563]}\n```",
+   "latency_s": 2.6151356080008554,
+   "cost_usd": 0.0016395,
+   "tokens": [
+    1201,
+    197
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [629, 562]}\n```",
+   "latency_s": 1.537885739999183,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [588, 186]}\n```",
+   "latency_s": 2.922101500000281,
+   "cost_usd": 0.0018105,
+   "tokens": [
+    1199,
+    243
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [571, 186]}\n```",
+   "latency_s": 1.437725178002438,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [565, 348]}\n```",
+   "latency_s": 1.875492609993671,
+   "cost_usd": 0.001341,
+   "tokens": [
+    1203,
+    117
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [566, 344]}\n```",
+   "latency_s": 1.7722272390019498,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.709073410005658,
+   "cost_usd": 0.00143025,
+   "tokens": [
+    1202,
+    141
+   ]
+  },
+  {
+   "image": "pose02",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.2485160840005847,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [728, 882]}\n```",
+   "latency_s": 2.852606343003572,
+   "cost_usd": 0.0017295,
+   "tokens": [
+    1201,
+    221
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [728, 881]}\n```",
+   "latency_s": 1.3266689860029146,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [615, 290]}\n```",
+   "latency_s": 2.7145941120033967,
+   "cost_usd": 0.00162675,
+   "tokens": [
+    1199,
+    194
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [602, 290]}\n```",
+   "latency_s": 2.1729643540020334,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [581, 497]}\n```",
+   "latency_s": 2.986649947000842,
+   "cost_usd": 0.0014385,
+   "tokens": [
+    1203,
+    143
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [581, 497]}\n```",
+   "latency_s": 1.1680329270020593,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 1.9813112140036537,
+   "cost_usd": 0.00135525,
+   "tokens": [
+    1202,
+    121
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.1637321380039793,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"borne avec sphère\", \"box_2d\": [517, 843, 730, 925]},\n  {\"nom\": \"banc en bois\", \"box_2d\": [514, 248, 634, 329]},\n  {\"nom\": \"structure métallique jaune\", \"box_2d\": [0, 742, 555, 1000]},\n  {\"nom\": \"parasol de terrasse\", \"box_2d\": [423, 292, 517, 396]},\n  {\"nom\": \"fauteuil de terrasse\", \"box_2d\": [514, 323, 572, 362]},\n  {\"nom\": \"lampadaire sur pied\", \"box_2d\": [414, 406, 526, 420]},\n  {\"nom\": \"borne incendie rouge\", \"box_2d\": [492, 645, 542, 660]},\n  {\"nom\": \"sculpture en anneaux\", \"box_2d\": [465, 424, 521, 495]}\n]\n```",
+   "latency_s": 2.5609212260023924,
+   "cost_usd": 0.00205725,
+   "tokens": [
+    1213,
+    306
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"potelet sphérique\", \"box_2d\": [517, 847, 730, 924]},\n  {\"nom\": \"banc en bois\", \"box_2d\": [513, 249, 633, 327]},\n  {\"nom\": \"parasol rouge\", \"box_2d\": [426, 294, 517, 399]},\n  {\"nom\": \"table et tabourets\", \"box_2d\": [516, 301, 572, 401]},\n  {\"nom\": \"poteau incendie rouge\", \"box_2d\": [492, 646, 541, 660]},\n  {\"nom\": \"lampadaire globe\", \"box_2d\": [413, 407, 526, 420]},\n  {\"nom\": \"sculpture d'anneaux\", \"box_2d\": [465, 424, 521, 495]},\n  {\"nom\": \"poteau noir\", \"box_2d\": [472, 559, 532, 565]}\n]\n```",
+   "latency_s": 1.934583232003206,
+   "cost_usd": 0.0046095,
+   "tokens": [
+    1213,
+    310
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "ouverte",
+   "text": "Sur la gauche, on aperçoit la façade d'un bâtiment longée par un banc en bois à courte distance (environ 3 à 4 mètres), suivi d'une terrasse avec parasol",
+   "latency_s": 5.21450991799793,
+   "cost_usd": 0.0030825,
+   "tokens": [
+    1130,
+    596
+   ]
+  },
+  {
+   "image": "pose03",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "ouverte",
+   "text": "Sur la gauche, à moyenne distance (environ 5 à 10 mètres), on aperçoit un banc en bois suivi d'une terrasse avec des tables et un parasol rouge le long d'un bâtiment. Au centre, à l'arrière-plan (à plus de 15 mètres), se trouvent un lampadaire, une sculpture de cercles entrelacés et un poteau noir. Sur la droite, une structure jaune imposante se dresse en arrière-plan, tandis qu'un petit poteau surmonté de sphères grises apparaît au premier plan à environ 3 mètres du robot.",
+   "latency_s": 1.8108787529999972,
+   "cost_usd": 0.002838,
+   "tokens": [
+    1130,
+    127
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [735, 252]}\n```",
+   "latency_s": 3.24863094399916,
+   "cost_usd": 0.00158925,
+   "tokens": [
+    1199,
+    184
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [700, 254]}\n```",
+   "latency_s": 1.146511154001928,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [627, 655]}\n```",
+   "latency_s": 1.8282624229977955,
+   "cost_usd": 0.00140475,
+   "tokens": [
+    1203,
+    134
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "flaque",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [629, 656]}\n```",
+   "latency_s": 2.7470144179969793,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 3.3657238989981124,
+   "cost_usd": 0.001419,
+   "tokens": [
+    1202,
+    138
+   ]
+  },
+  {
+   "image": "pose04",
+   "object": "elephant",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.1941065760038327,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "terrasse",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [638, 136]}\n```",
+   "latency_s": 2.983764158001577,
+   "cost_usd": 0.001794,
+   "tokens": [
+    1202,
+    238
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "terrasse",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [619, 135]}\n```",
+   "latency_s": 2.702120759000536,
+   "cost_usd": 0.00201,
+   "tokens": [
+    1202,
+    23
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [555, 399]}\n```",
+   "latency_s": 3.0168449449993204,
+   "cost_usd": 0.001632,
+   "tokens": [
+    1201,
+    195
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [524, 447]}\n```",
+   "latency_s": 1.4186967149944394,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "table_basse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 3.5678264320013113,
+   "cost_usd": 0.00235425,
+   "tokens": [
+    1199,
+    388
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "table_basse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [669, 99]}\n```",
+   "latency_s": 1.3787098809989402,
+   "cost_usd": 0.0019965,
+   "tokens": [
+    1199,
+    22
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"flaque d'eau au sol\", \"box_2d\": [804, 164, 1000, 893]},\n  {\"nom\": \"tabouret cubique marron\", \"box_2d\": [614, 53, 722, 146]},\n  {\"nom\": \"parasol de terrasse\", \"box_2d\": [260, 0, 563, 191]},\n  {\"nom\": \"tabouret marron\", \"box_2d\": [599, 123, 691, 195]},\n  {\"nom\": \"poubelle rouge\", \"box_2d\": [486, 742, 570, 767]},\n  {\"nom\": \"panneau signalétique\", \"box_2d\": [460, 585, 549, 597]},\n  {\"nom\": \"lampadaire sur pied\", \"box_2d\": [380, 375, 536, 392]},\n  {\"nom\": \"sculpture d'anneaux\", \"box_2d\": [454, 401, 526, 492]}\n]\n```",
+   "latency_s": 5.426817966996168,
+   "cost_usd": 0.00426225,
+   "tokens": [
+    1213,
+    894
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"parasol rouge\", \"box_2d\": [262, 0, 556, 190]},\n  {\"nom\": \"parasol gris\", \"box_2d\": [333, 47, 540, 271]},\n  {\"nom\": \"table de terrasse\", \"box_2d\": [554, 0, 708, 101]},\n  {\"nom\": \"tabouret marron\", \"box_2d\": [617, 54, 721, 144]},\n  {\"nom\": \"table de terrasse\", \"box_2d\": [540, 123, 602, 207]},\n  {\"nom\": \"poubelle rouge\", \"box_2d\": [488, 743, 571, 766]},\n  {\"nom\": \"lampadaire\", \"box_2d\": [381, 375, 535, 391]},\n  {\"nom\": \"sculpture d'anneaux\", \"box_2d\": [454, 402, 527, 493]}\n]\n```",
+   "latency_s": 2.1996958890013047,
+   "cost_usd": 0.0044925,
+   "tokens": [
+    1213,
+    297
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "ouverte",
+   "text": "Au premier plan au sol, une flaque d'eau se trouve juste devant le robot, tandis que sur la gauche, à courte distance (environ 2 à 8 mètres), s'étend la terrasse d'un bâtiment équipée de parasols et de sièges cubiques. \n\nAu centre et à moyenne distance (environ 15 à 25 mètres), on aperçoit un piéton près d'un lampadaire, des sculptures circulaires et un panneau, avec la mer visible à l'horizon. \n\nSur la droite, à moyenne distance (environ 15 mètres), se dresse une borne rouge le long du quai, bordée par une imposante structure jaune sur le bord de l'image.",
+   "latency_s": 4.232826639003179,
+   "cost_usd": 0.00237,
+   "tokens": [
+    1130,
+    406
+   ]
+  },
+  {
+   "image": "pose05",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "ouverte",
+   "text": "Sur cette image, on aperçoit au premier plan, à environ 2 mètres, une flaque d'eau dessinée au sol au centre. Sur la gauche, à une distance de 5 à 10 mètres, se trouve une terrasse de café avec des parasols (un rouge et un gris) et des tabourets cubiques. En arrière-plan, vers le centre et la droite (entre 15 et 30 mètres), on distingue un lampadaire, une silhouette humaine, une sculpture de cerceaux métalliques, un panneau d'affichage et une borne rouge près de l'eau.",
+   "latency_s": 1.8935387169985916,
+   "cost_usd": 0.002838,
+   "tokens": [
+    1130,
+    127
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [672, 198]}\n```",
+   "latency_s": 2.9050413299992215,
+   "cost_usd": 0.0016545,
+   "tokens": [
+    1201,
+    201
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [648, 200]}\n```",
+   "latency_s": 2.6447050710048643,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "panneau_info",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [603, 702]}\n```",
+   "latency_s": 2.6283350869998685,
+   "cost_usd": 0.00148275,
+   "tokens": [
+    1202,
+    155
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "panneau_info",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [604, 701]}\n```",
+   "latency_s": 1.430713478999678,
+   "cost_usd": 0.00201,
+   "tokens": [
+    1202,
+    23
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "banc",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.5719783599997754,
+   "cost_usd": 0.001473,
+   "tokens": [
+    1199,
+    153
+   ]
+  },
+  {
+   "image": "pose06",
+   "object": "banc",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.1807209750040784,
+   "cost_usd": 0.0018885,
+   "tokens": [
+    1199,
+    10
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "lampadaire",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [665, 251]}\n```",
+   "latency_s": 2.949632137999288,
+   "cost_usd": 0.0017385,
+   "tokens": [
+    1203,
+    223
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "lampadaire",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [641, 251]}\n```",
+   "latency_s": 2.709712739997485,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "anneaux",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [575, 620]}\n```",
+   "latency_s": 3.301531203003833,
+   "cost_usd": 0.00175875,
+   "tokens": [
+    1200,
+    229
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "anneaux",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [594, 710]}\n```",
+   "latency_s": 1.4606585200017435,
+   "cost_usd": 0.002007,
+   "tokens": [
+    1200,
+    23
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.4919541559938807,
+   "cost_usd": 0.0014265,
+   "tokens": [
+    1202,
+    140
+   ]
+  },
+  {
+   "image": "pose07",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.505639257004077,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "chien",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [651, 750]}\n```",
+   "latency_s": 2.939957680995576,
+   "cost_usd": 0.00170175,
+   "tokens": [
+    1199,
+    214
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "chien",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [648, 750]}\n```",
+   "latency_s": 1.323036460998992,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [578, 358]}\n```",
+   "latency_s": 3.185315542999888,
+   "cost_usd": 0.00167625,
+   "tokens": [
+    1200,
+    207
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [577, 356]}\n```",
+   "latency_s": 1.7048785029983264,
+   "cost_usd": 0.002007,
+   "tokens": [
+    1200,
+    23
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "anneaux",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 3.4017133189991,
+   "cost_usd": 0.001575,
+   "tokens": [
+    1200,
+    180
+   ]
+  },
+  {
+   "image": "pose08",
+   "object": "anneaux",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.2439623219979694,
+   "cost_usd": 0.00189,
+   "tokens": [
+    1200,
+    10
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [658, 369]}\n```",
+   "latency_s": 3.8321163619984873,
+   "cost_usd": 0.00166875,
+   "tokens": [
+    1200,
+    205
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "caisse_bois",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [656, 368]}\n```",
+   "latency_s": 1.254202769996482,
+   "cost_usd": 0.002007,
+   "tokens": [
+    1200,
+    23
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "tas_de_sable",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [567, 755]}\n```",
+   "latency_s": 1.825440599997819,
+   "cost_usd": 0.0014955,
+   "tokens": [
+    1199,
+    159
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "tas_de_sable",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [564, 758]}\n```",
+   "latency_s": 1.7708967840007972,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "cale",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 2.182970640998974,
+   "cost_usd": 0.00158475,
+   "tokens": [
+    1203,
+    182
+   ]
+  },
+  {
+   "image": "pose09",
+   "object": "cale",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 3.303084115999809,
+   "cost_usd": 0.0018945,
+   "tokens": [
+    1203,
+    10
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "bouche_incendie",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [748, 750]}\n```",
+   "latency_s": 2.921848701997078,
+   "cost_usd": 0.0016035,
+   "tokens": [
+    1203,
+    187
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "bouche_incendie",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [748, 750]}\n```",
+   "latency_s": 2.1820498119996046,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "pelouse",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [613, 155]}\n```",
+   "latency_s": 2.819871391999186,
+   "cost_usd": 0.00190125,
+   "tokens": [
+    1200,
+    267
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "pelouse",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [598, 170]}\n```",
+   "latency_s": 1.3688835579960141,
+   "cost_usd": 0.002007,
+   "tokens": [
+    1200,
+    23
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "conteneur_rouge",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [574, 570]}\n```",
+   "latency_s": 2.5703722420003032,
+   "cost_usd": 0.00166575,
+   "tokens": [
+    1201,
+    204
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "conteneur_rouge",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [571, 569]}\n```",
+   "latency_s": 2.683219641003234,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.1471210780000547,
+   "cost_usd": 0.0013815,
+   "tokens": [
+    1202,
+    128
+   ]
+  },
+  {
+   "image": "pose10",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.1499510079956963,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose11",
+   "object": "table_basse",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [796, 432]}\n```",
+   "latency_s": 3.149691806996998,
+   "cost_usd": 0.00227175,
+   "tokens": [
+    1199,
+    366
+   ]
+  },
+  {
+   "image": "pose11",
+   "object": "table_basse",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [762, 428]}\n```",
+   "latency_s": 1.4296430489994236,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose11",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [599, 726]}\n```",
+   "latency_s": 3.147772784999688,
+   "cost_usd": 0.00188925,
+   "tokens": [
+    1204,
+    263
+   ]
+  },
+  {
+   "image": "pose11",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [598, 727]}\n```",
+   "latency_s": 3.8508757119998336,
+   "cost_usd": 0.002013,
+   "tokens": [
+    1204,
+    23
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [828, 664]}\n```",
+   "latency_s": 3.114621291999356,
+   "cost_usd": 0.00206175,
+   "tokens": [
+    1204,
+    309
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "poubelle_tri",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [812, 650]}\n```",
+   "latency_s": 1.456079930998385,
+   "cost_usd": 0.002013,
+   "tokens": [
+    1204,
+    23
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "cale",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.6565279550050036,
+   "cost_usd": 0.00135225,
+   "tokens": [
+    1203,
+    120
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "cale",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.5727174999992712,
+   "cost_usd": 0.0018945,
+   "tokens": [
+    1203,
+    10
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"poubelle jaune\", \"box_2d\": [526, 490, 878, 634]},\n  {\"nom\": \"poubelle verte\", \"box_2d\": [523, 608, 826, 733]},\n  {\"nom\": \"poubelle grise\", \"box_2d\": [523, 703, 788, 809]}\n]\n```",
+   "latency_s": 3.046946440997999,
+   "cost_usd": 0.00240225,
+   "tokens": [
+    1213,
+    398
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"poubelle jaune\", \"box_2d\": [528, 490, 880, 634]},\n  {\"nom\": \"poubelle verte\", \"box_2d\": [523, 606, 827, 731]},\n  {\"nom\": \"poubelle grise\", \"box_2d\": [523, 694, 789, 807]}\n]\n```",
+   "latency_s": 1.686172734000138,
+   "cost_usd": 0.0028905,
+   "tokens": [
+    1213,
+    119
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "ouverte",
+   "text": "On observe au premier plan, du centre vers la droite, une rangée de trois poubelles cylindriques (jaune, verte et grise) situées à courte distance (environ 1 à 2 mètres). Sur la gauche et s'étendant vers le fond à droite, on aperçoit la façade d'un long bâtiment longeant la voie piétonne. L'espace au sol devant le robot est dégagé sur la gauche.",
+   "latency_s": 1.975184315997467,
+   "cost_usd": 0.00145125,
+   "tokens": [
+    1130,
+    161
+   ]
+  },
+  {
+   "image": "pose12",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "ouverte",
+   "text": "Dans cette rue piétonne, on aperçoit trois poubelles cylindriques alignées au premier plan, situées au centre-droit de l'image à une distance très proche (environ 1 à 2 mètres). De gauche à droite, il y a une poubelle jaune, une poubelle verte et une poubelle grise. À l'arrière-plan, à gauche et s'étendant vers la droite, se dressent les façades géométriques et épurées de bâtiments gris et beiges.",
+   "latency_s": 1.8546007620025193,
+   "cost_usd": 0.002667,
+   "tokens": [
+    1130,
+    108
+   ]
+  },
+  {
+   "image": "pose13",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [798, 400]}\n```",
+   "latency_s": 3.674112922999484,
+   "cost_usd": 0.001647,
+   "tokens": [
+    1201,
+    199
+   ]
+  },
+  {
+   "image": "pose13",
+   "object": "pigeon",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [801, 401]}\n```",
+   "latency_s": 2.6066829199990025,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose13",
+   "object": "pelouse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.8650856349995593,
+   "cost_usd": 0.00124125,
+   "tokens": [
+    1200,
+    91
+   ]
+  },
+  {
+   "image": "pose13",
+   "object": "pelouse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.7746011759954854,
+   "cost_usd": 0.00189,
+   "tokens": [
+    1200,
+    10
+   ]
+  },
+  {
+   "image": "pose14",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [801, 361]}\n```",
+   "latency_s": 3.549644143000478,
+   "cost_usd": 0.0020355,
+   "tokens": [
+    1199,
+    303
+   ]
+  },
+  {
+   "image": "pose14",
+   "object": "banc",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [756, 356]}\n```",
+   "latency_s": 1.323039056995185,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose14",
+   "object": "table_basse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 5.6312903680009185,
+   "cost_usd": 0.002343,
+   "tokens": [
+    1199,
+    385
+   ]
+  },
+  {
+   "image": "pose14",
+   "object": "table_basse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.1109609640043345,
+   "cost_usd": 0.0018885,
+   "tokens": [
+    1199,
+    10
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [763, 655]}\n```",
+   "latency_s": 2.5813865050004097,
+   "cost_usd": 0.001707,
+   "tokens": [
+    1201,
+    215
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "velo_cadenas",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [738, 649]}\n```",
+   "latency_s": 2.0524127500029863,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "carrousel",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.097017667001637,
+   "cost_usd": 0.00135675,
+   "tokens": [
+    1204,
+    121
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "carrousel",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.212274539997452,
+   "cost_usd": 0.001896,
+   "tokens": [
+    1204,
+    10
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"vélo d'enfant\", \"box_2d\": [557, 560, 794, 750]},\n  {\"nom\": \"lampadaire de rue\", \"box_2d\": [249, 893, 576, 929]},\n  {\"nom\": \"cône de signalisation\", \"box_2d\": [508, 709, 532, 720]},\n  {\"nom\": \"petit chien\", \"box_2d\": [505, 788, 529, 800]}\n]\n```",
+   "latency_s": 3.2654947279952466,
+   "cost_usd": 0.00268725,
+   "tokens": [
+    1213,
+    474
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"vélo\", \"box_2d\": [558, 559, 795, 750]},\n  {\"nom\": \"lampadaire\", \"box_2d\": [250, 892, 576, 928]},\n  {\"nom\": \"chien\", \"box_2d\": [505, 788, 528, 800]},\n  {\"nom\": \"rocher\", \"box_2d\": [505, 726, 521, 754]},\n  {\"nom\": \"cône de chantier\", \"box_2d\": [510, 710, 531, 720]}\n]\n```",
+   "latency_s": 5.041186996000761,
+   "cost_usd": 0.0034845,
+   "tokens": [
+    1213,
+    185
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "ouverte",
+   "text": "Au premier plan, légèrement vers la droite et à environ 2 mètres, se trouve un vélo stylisé de couleur orange et noire posé le long de la façade d'un bâtiment qui longe tout le côté gauche de la scène. À droite, à moyenne distance (environ 10 à 15 mètres), un lampadaire surmonté d'un globe lumineux blanc est visible près d'une esplanade ouverte. En arrière-plan lointain, on distingue quelques petits éléments urbains, notamment un plot et une silhouette d'animal sur la promenade.",
+   "latency_s": 3.3954503489949275,
+   "cost_usd": 0.00189375,
+   "tokens": [
+    1130,
+    279
+   ]
+  },
+  {
+   "image": "pose15",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "ouverte",
+   "text": "Sur cette image, on aperçoit au premier plan, légèrement vers la droite et à environ 2 mètres du robot, un vélo orange et noir garé sur le trottoir. Sur la gauche, à une distance très proche (moins de 2 mètres), se dressent les façades grises et marron d'un bâtiment moderne. En arrière-plan à droite, à environ 10 mètres, se trouve un lampadaire blanc sur pied noir, à côté d'une esplanade piétonne qui s'étend vers le lointain.",
+   "latency_s": 1.8435087749967352,
+   "cost_usd": 0.00273,
+   "tokens": [
+    1130,
+    115
+   ]
+  },
+  {
+   "image": "pose16",
+   "object": "panneau_info",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [797, 667]}\n```",
+   "latency_s": 6.108372798000346,
+   "cost_usd": 0.00209775,
+   "tokens": [
+    1202,
+    319
+   ]
+  },
+  {
+   "image": "pose16",
+   "object": "panneau_info",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [701, 668]}\n```",
+   "latency_s": 2.666499504004605,
+   "cost_usd": 0.00201,
+   "tokens": [
+    1202,
+    23
+   ]
+  },
+  {
+   "image": "pose16",
+   "object": "banc",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.288505652999447,
+   "cost_usd": 0.0013905,
+   "tokens": [
+    1199,
+    131
+   ]
+  },
+  {
+   "image": "pose16",
+   "object": "banc",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.768807676002325,
+   "cost_usd": 0.0018885,
+   "tokens": [
+    1199,
+    10
+   ]
+  },
+  {
+   "image": "pose17",
+   "object": "lampadaire",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [797, 383]}\n```",
+   "latency_s": 3.0714397029951215,
+   "cost_usd": 0.00178725,
+   "tokens": [
+    1203,
+    236
+   ]
+  },
+  {
+   "image": "pose17",
+   "object": "lampadaire",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [803, 383]}\n```",
+   "latency_s": 1.365857477998361,
+   "cost_usd": 0.0020115,
+   "tokens": [
+    1203,
+    23
+   ]
+  },
+  {
+   "image": "pose17",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "{\"visible\": false}",
+   "latency_s": 2.07600405899575,
+   "cost_usd": 0.00143025,
+   "tokens": [
+    1202,
+    141
+   ]
+  },
+  {
+   "image": "pose17",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.6519757990026847,
+   "cost_usd": 0.001893,
+   "tokens": [
+    1202,
+    10
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "plot_chantier",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [797, 529]}\n```",
+   "latency_s": 3.5970930289986427,
+   "cost_usd": 0.001587,
+   "tokens": [
+    1201,
+    183
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "plot_chantier",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [790, 530]}\n```",
+   "latency_s": 2.614084526001534,
+   "cost_usd": 0.0020085,
+   "tokens": [
+    1201,
+    23
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "anneaux",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 2.077375585999107,
+   "cost_usd": 0.00118875,
+   "tokens": [
+    1200,
+    77
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "anneaux",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": false}\n```",
+   "latency_s": 1.1531879550020676,
+   "cost_usd": 0.00189,
+   "tokens": [
+    1200,
+    10
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"cône de signalisation\", \"box_2d\": [577, 471, 802, 587]},\n  {\"nom\": \"caisse en bois\", \"box_2d\": [519, 575, 577, 634]},\n  {\"nom\": \"rochers au sol\", \"box_2d\": [513, 781, 552, 856]},\n  {\"nom\": \"borne incendie rouge\", \"box_2d\": [490, 727, 532, 759]},\n  {\"nom\": \"grande grue portuaire\", \"box_2d\": [89, 577, 517, 977]}\n]\n```",
+   "latency_s": 4.813970354996854,
+   "cost_usd": 0.00375975,
+   "tokens": [
+    1213,
+    760
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "inventaire",
+   "text": "```json\n[\n  {\"nom\": \"cône de chantier\", \"box_2d\": [581, 472, 802, 586]},\n  {\"nom\": \"caisse en bois\", \"box_2d\": [519, 576, 577, 632]},\n  {\"nom\": \"gros rocher\", \"box_2d\": [512, 782, 548, 830]},\n  {\"nom\": \"petit rocher\", \"box_2d\": [527, 821, 550, 855]},\n  {\"nom\": \"borne d'incendie\", \"box_2d\": [506, 741, 531, 755]},\n  {\"nom\": \"grue portuaire\", \"box_2d\": [88, 578, 519, 974]}\n]\n```",
+   "latency_s": 2.518121852001059,
+   "cost_usd": 0.0038895,
+   "tokens": [
+    1213,
+    230
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "ouverte",
+   "text": "Au premier plan, un cône de signalisation orange se trouve au centre, à courte distance (environ 1 à 2 mètres). Sur la gauche, un long bâtiment s'étend du premier plan vers l'arrière-plan, tandis qu'une boîte est visible au centre à moyenne distance. Enfin, sur la droite et à plus longue distance, on aperçoit des rochers près du bord ainsi qu'une imposante grue portuaire en arrière-plan.",
+   "latency_s": 3.9281027289980557,
+   "cost_usd": 0.00178875,
+   "tokens": [
+    1130,
+    251
+   ]
+  },
+  {
+   "image": "pose18",
+   "object": "*",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "ouverte",
+   "text": "Au premier plan, légèrement vers le centre-gauche et à environ 2 mètres du robot, se trouve un cône de chantier orange et blanc. Sur la gauche, on aperçoit la façade d'un long bâtiment gris avec des portes colorées qui s'étend vers l'arrière-plan. Plus loin, au centre et à droite (à environ 15-20 mètres), se dressent une caisse en bois, une borne d'incendie rouge, quelques rochers et une grande grue portuaire grise qui domine l'horizon.",
+   "latency_s": 2.0610228380028275,
+   "cost_usd": 0.002739,
+   "tokens": [
+    1130,
+    116
+   ]
+  },
+  {
+   "image": "pose19",
+   "object": "chien",
+   "present": true,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "{\"visible\": true, \"point\": [810, 308]}",
+   "latency_s": 3.9990004130013403,
+   "cost_usd": 0.00162675,
+   "tokens": [
+    1199,
+    194
+   ]
+  },
+  {
+   "image": "pose19",
+   "object": "chien",
+   "present": true,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [812, 308]}\n```",
+   "latency_s": 1.7051497129941708,
+   "cost_usd": 0.0020055,
+   "tokens": [
+    1199,
+    23
+   ]
+  },
+  {
+   "image": "pose19",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.7-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [527, 284]}\n```",
+   "latency_s": 3.1756359409992,
+   "cost_usd": 0.00182775,
+   "tokens": [
+    1202,
+    247
+   ]
+  },
+  {
+   "image": "pose19",
+   "object": "terrasse",
+   "present": false,
+   "model": "google/gemini-3.5-flash",
+   "variant": "pied",
+   "text": "```json\n{\"visible\": true, \"point\": [529, 271]}\n```",
+   "latency_s": 1.3136914780043298,
+   "cost_usd": 0.00201,
+   "tokens": [
+    1202,
+    23
+   ]
+  }
+ ]
+}

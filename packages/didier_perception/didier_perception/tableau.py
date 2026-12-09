@@ -30,7 +30,7 @@ CHAMP_DEMI_DEG = 30.0
 VUE_MAX_M = 15.0
 # Un objet VU est « en vue » s'il a été observé il y a moins de 3 s (§6.2), cible possible
 # s'il l'a été il y a moins de 10 s (§6.5).
-EN_VUE_VU_S = 3.0
+EN_VUE_VU_S = contrat.VU_RECENT_S   # la valeur unique vit au contrat (lot S4-c)
 ATTEIGNABLE_VU_S = 10.0
 # Incertitude : cible si ≤ 1 m (§6.5) ; au-delà de 2 m l'objet vu tombe (§6.4).
 SIGMA_ATTEIGNABLE_M = 1.0

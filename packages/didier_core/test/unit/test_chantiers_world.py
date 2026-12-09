@@ -535,6 +535,114 @@ def test_flaque_rails_et_pelouse_sont_sans_collision_et_au_ras_du_sol(sdf, colli
     assert sans <= set(NOMS)
 
 
+def _liens_cyl(sdf, nom_modele, tag="visual"):
+    """{lien: (x, y, z, rayon, longueur, diffuse rgb, emissive rgb ou None)} des cylindres d'un modèle,
+    dans le repère du MODÈLE (distances et rayons ne dépendent pas de son lacet)."""
+    modele = next(m for m in sdf.find("world").findall("model") if m.get("name") == nom_modele)
+    out = {}
+    for l in modele.findall("link"):
+        el = l.find(tag)
+        cyl = el.find("geometry/cylinder") if el is not None else None
+        if cyl is None:
+            continue
+        x, y, z = _floats(l.find("pose").text, 6)[:3]
+        mat = el.find("material")
+        dif = tuple(_floats(mat.find("diffuse").text, 4))[:3] if mat is not None else None
+        emi = mat.find("emissive") if mat is not None else None
+        out[l.get("name")] = (x, y, z, float(cyl.find("radius").text), float(cyl.find("length").text), dif,
+                              tuple(_floats(emi.text, 4))[:3] if emi is not None else None)
+    return out
+
+
+def _couche(lien):
+    return "eau" if lien == "grande" else lien.rsplit("_", 1)[0]
+
+
+def test_flaque_se_lit_comme_de_l_eau(sdf, visuels):
+    """T96 (lot S4-c, 09/12). 1re repeinte : deux disques bleu sombre, lus « table très basse »
+    (banc du 19/11). 2e : eau bleu pâle cernée d'un anneau sombre, deux CERCLES parfaits lus
+    « bassin, fontaine circulaire ». 3e (celle-ci, lue « flaque d'eau » 8 fois sur 8 au banc du
+    09/12) : chaque couche est une grappe de disques qui se chevauchent — contour en lobes, bord
+    mouillé d'épaisseur inégale, reflets du ciel par taches. Couleurs, nombres et rayons gravés ;
+    empilement humide < mouillé < eau < reflet ; tout tient dans l'emprise de 1,35 m."""
+    liens = _liens_cyl(sdf, "flaque")
+    flaque = next(m for m in sdf.find("world").findall("model") if m.get("name") == "flaque")
+    assert len(liens) == len(flaque.findall("link")) == 27                    # que des cylindres
+    couleurs = {}
+    for nom, (*_, dif, emi) in liens.items():
+        couleurs.setdefault(_couche(nom), set()).add(dif)
+        assert emi is None, nom                                            # rien ne luit dans une flaque
+    assert couleurs == {"humide": {(0.58, 0.58, 0.57)}, "mouille": {(0.44, 0.44, 0.43)},
+                        "eau": {(0.60, 0.66, 0.72)}, "reflet": {(0.84, 0.87, 0.90)}}
+    rayons = {c: sorted(r for n, (_, _, _, r, *_) in liens.items() if _couche(n) == c) for c in couleurs}
+    assert rayons == {"humide": [0.18, 0.2, 0.25, 0.3, 0.56, 0.58, 0.88],
+                      "mouille": [0.15, 0.18, 0.22, 0.26, 0.34, 0.38, 0.48, 0.54, 0.76],
+                      "eau": [0.1, 0.14, 0.17, 0.25, 0.28, 0.36, 0.42, 0.62],
+                      "reflet": [0.12, 0.16, 0.26]}
+    # PAS concentrique : les disques d'eau ont tous des centres distincts, écartés d'au moins 15 cm.
+    eau = [v for n, v in liens.items() if _couche(n) == "eau"]
+    assert min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(eau) for b in eau[i + 1:]) >= 0.15
+    # contour irrégulier : le bord de l'eau est à des distances très inégales du centre.
+    bords = [math.hypot(x, y) + r for x, y, _, r, *_ in eau]
+    assert max(bords) - min(bords) >= 0.4
+
+    def dedans(pt, disques, marge=0.0):
+        return any(math.hypot(pt[0] - d[0], pt[1] - d[1]) <= d[3] - marge + 1e-9 for d in disques)
+
+    def contour(d, n=24):
+        return [(d[0] + d[3] * math.cos(2 * math.pi * k / n), d[1] + d[3] * math.sin(2 * math.pi * k / n))
+                for k in range(n)]
+    mouille = [v for n, v in liens.items() if _couche(n) == "mouille"]
+    humide = [v for n, v in liens.items() if _couche(n) == "humide"]
+    reflet = [v for n, v in liens.items() if _couche(n) == "reflet"]
+    # l'eau est cernée de mouillé (au plus juste : 8 mm, sur la plus petite éclaboussure)
+    assert all(dedans(p, mouille, 0.005) for d in eau for p in contour(d))
+    assert all(dedans((d[0], d[1]), eau) for d in reflet)                       # le reflet est SUR l'eau
+    assert all(math.hypot(d[0], d[1]) + d[3] <= 1.35 + 1e-9 for d in eau + mouille + humide + reflet)
+    beton = next(l for m in sdf.find("world").findall("model") for l in m.findall("link")
+                 if l.get("name") == "mail_beton")
+    gris = _floats(beton.find("visual/material/diffuse").text, 4)[0]
+    teinte = {c: next(iter(v))[0] for c, v in couleurs.items()}
+    assert teinte["mouille"] < teinte["humide"] < gris                       # mouillé < humide < dalle
+    z = {}
+    for v in visuels:
+        if v.modele == "flaque":
+            lo, hi = z.get(_couche(v.lien), (1.0, -1.0))
+            z[_couche(v.lien)] = (min(lo, v.zmin), max(hi, v.zmax))
+    assert z["humide"][0] >= 0.001 - 1e-9                       # au-dessus des joints du Mail (0 à 1 mm)
+    assert z["humide"][1] < z["mouille"][1] < z["eau"][1] < z["reflet"][1] <= 0.005
+
+
+def test_plot_corps_d_origine_peau_en_cone(sdf, visuels, collisions):
+    """T96 (09/12) : la pile de 3 cylindres se lisait « bagues géantes » (au banc du 09/12 : 4 fois
+    sur 4 pointée pour ce nom, 0 sur 8 après). Le CORPS ne bouge pas (lidar, tours, épreuves) : mêmes
+    5 collisions, gravées ; les 3 étages n'ont plus de visuel. La PEAU est un cône de 16 tranches,
+    rayon décroissant par pas de moins de 1,2 cm, jointives, orange fluo (lueur) à bande blanche,
+    jamais plus large que le corps."""
+    corps = {c.lien for c in collisions if c.modele == "plot_chantier"}
+    assert corps == {"socle", "etage_1", "bande", "etage_2", "pointe"}
+    cyl = _liens_cyl(sdf, "plot_chantier", "collision")
+    assert {n: (round(v[3], 3), round(v[4], 3), round(v[2], 3)) for n, v in cyl.items()} == {
+        "etage_1": (0.2, 0.25, 0.165), "bande": (0.155, 0.12, 0.35),
+        "etage_2": (0.115, 0.25, 0.535), "pointe": (0.06, 0.12, 0.72)}
+    peau = _liens_cyl(sdf, "plot_chantier")
+    assert set(peau) == {f"cone_{k:02d}" for k in range(1, 17)}               # socle = boîte, à part
+    assert {v.lien for v in visuels if v.modele == "plot_chantier"} == set(peau) | {"socle"}
+    tranches = sorted(peau.values(), key=lambda v: v[2])
+    assert tranches[0][2] - tranches[0][4] / 2 == pytest.approx(0.04)           # posé sur le socle
+    assert tranches[-1][2] + tranches[-1][4] / 2 == pytest.approx(0.75, abs=1e-3)
+    for bas, haut in zip(tranches, tranches[1:]):
+        assert haut[2] - haut[4] / 2 == pytest.approx(bas[2] + bas[4] / 2, abs=1e-3)   # jointives
+        assert 0 < bas[3] - haut[3] <= 0.012                                         # effilé, sans marche
+    assert all(v[3] <= 0.2 for v in tranches)                                     # peau dans le corps
+    fluo = [v for v in tranches if v[5] == (1.0, 0.42, 0.05)]
+    blanc = [v for v in tranches if v[5] == (0.95, 0.95, 0.92)]
+    assert len(fluo) + len(blanc) == 16 and len(blanc) == 3
+    assert all(v[6] == (0.35, 0.12, 0.0) for v in fluo) and all(v[6] is None for v in blanc)
+    zb = [v[2] for v in blanc]
+    assert 0.40 <= min(zb) and max(zb) <= 0.53 and max(zb) - min(zb) == pytest.approx(2 * 0.71 / 16, abs=1e-3)
+
+
 def test_chaque_modele_poi_a_un_element_pres_du_trace(visuels):
     """Garde-fou contre un modèle dont les liens auraient dérivé loin de son ancre."""
     for nom in NOMS:
