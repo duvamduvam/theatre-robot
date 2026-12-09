@@ -248,6 +248,7 @@ function afficherEtatRegisseur(brut) {
     logErreur("état de séance illisible");
   }
   const seance = etat !== null && typeof etat === "object" ? etat.seance : null;
+  state.seance = typeof seance === "string" ? seance : null;   // lu par le GO (scene_jeu.js)
   majBadgeEtat("scene-etat-seance", LIBELLE_ETAT_SEANCE, typeof seance === "string" ? seance : null,
                seance === "en_cours");
   $("scene-arret-vocal").hidden = !(etat !== null && typeof etat === "object" && etat.arret_vocal === true);

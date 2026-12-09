@@ -76,7 +76,7 @@ const state = { isWriter: true, attenteAck: {}, rehearsal: true };
 const envois = [];
 function envoyer(m) { envois.push(m); }
 function envoyerSaisie(t, v) { envois.push([t, v]); }
-function envoyerCmd() {}
+function envoyerCmd(t, v) { envois.push(["cmd", t, v]); }
 function logErreur() {}
 function remplirCibles() {}
 function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
@@ -91,6 +91,7 @@ const vus = [];
 for (const [quoi, arg] of ETAPES) {
   if (quoi === "t") { maintenant = arg; }
   else if (quoi === "ecrivain") { state.isWriter = arg; }
+  else if (quoi === "seance") { state.seance = arg; }
   else if (quoi === "clic") { $(arg).cliquer(); }
   else if (quoi === "state") { afficherJeu(arg); }
   else if (quoi === "voir") {
@@ -225,3 +226,16 @@ def test_lecture_seule_rien_ne_part_rien_ne_change():
     assert r["vus"] == [["rouge", "en route"]] and r["envois"] == []
     r = jouer([["t", 0], etat(0), ["t", 100], STOP, ["ecrivain", False], GO, VOIR])
     assert [v[0] for v in r["vus"]] == ["clignote"]
+
+
+@node
+def test_go_lance_la_seance_qui_attend():
+    """Décision 7 (étude UX télécommande, 29/11), codée sur la page le 09/12 : séance en attente ou
+    terminée (plus de « Démarrer » pour la relancer), GO envoie `rehearsal/cmd start` PUIS le GO du
+    jeu ; en cours ou inconnue (vrai robot, régisseur muet) : le GO seul."""
+    go = ["jeu/console", {"cmd": "go", "presence": True}]
+    for lancer in ("attente", "terminee"):
+        assert jouer([["seance", lancer], GO])["envois"] == [["cmd", "rehearsal/cmd", "start"], go], lancer
+    for autre in ("en_cours", None):
+        assert jouer([["seance", autre], GO])["envois"] == [go], autre
+    assert jouer([["ecrivain", False], ["seance", "attente"], GO])["envois"] == []

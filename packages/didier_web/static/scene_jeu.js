@@ -226,6 +226,14 @@ function envoyerJeu(cmd, bouton) {
     state.dernierBouton = bouton;
     return;
   }
+  if (cmd === "go" && (state.seance === "attente" || state.seance === "terminee")) {
+    // Décision 7 de l'étude UX télécommande (29/11) : GO lance la séance qui ne tourne pas, comme la
+    // télécommande (telecommande_core/logique.py, _a_go) ; plus de bouton « Démarrer » à part
+    // (séance du 09/12 : 3e soirée jouée sans séance lancée, lubies et arrêts coupés). « terminee »
+    // aussi : sans « Démarrer », c'est le seul moyen de relancer après Finir ou le STOP de la régie
+    // (le régisseur rejoue alors la séance, director_node._start).
+    envoyerCmd("rehearsal/cmd", "start");
+  }
   const ordre = { cmd: cmd, presence: true };
   if (cmd === "va_la") {
     ordre.cible = $("jeu-cible-va-la").value;

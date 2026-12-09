@@ -58,6 +58,7 @@ const state = {
   maxLinear: 0,             // plafond serveur affiché (m/s)
   maxAngular: 0,            // plafond serveur affiché (rad/s)
   rehearsal: false,         // hello.rehearsal : topics de répétition acceptés (SIM-ONLY)
+  seance: null,             // rehearsal/state.seance du régisseur (null : inconnu) ; GO la lance si "attente" ou "terminee"
   perception: false,        // hello.perception : le serveur sert /perception (lecture seule)
   exterior: false,          // hello.exterior : le serveur sert /exterior (caméra de poursuite sim)
   dataEdit: false,          // hello.data_edit : le pont relaie les retouches (L1d-3, drapeau DATA_EDIT)
