@@ -413,3 +413,17 @@ def test_fermees_bornees_et_tronquees():
     assert FERMEES_MAX == 6 and texte.count("(remplacée)") == 6
     assert "n°3 «" not in texte and "n°4 «" in texte and "n°9 «" in texte
     assert "x" * 121 not in texte
+
+
+def test_direction_deja_donnee_pas_rouverte():
+    # Banc S4-d du 09/12 : Haiku recopiait mot pour mot la direction en cours de sa mémoire.
+    m = MemoireDirections()
+    assert m.ouvrir("Didier boude la flaque.", "flaque") == (1, None)
+    assert m.ouvrir("  didier BOUDE la flaque ", "flaque") == (None, None)     # l'ouverte
+    assert m.ouverte == 1 and not m.assez_commente("flaque")
+    assert m.texte().startswith("Objets déjà commentés : flaque (1 fois).")
+    m.ouvrir("Autre chose.", None)
+    assert m.ouvrir("Didier boude la flaque!", None) == (None, None)          # une fermée
+    assert m.ouverte == 2
+    m.reset()
+    assert m.ouvrir("Didier boude la flaque.", None) == (3, None)             # nouveau personnage

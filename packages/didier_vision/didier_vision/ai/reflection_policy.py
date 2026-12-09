@@ -281,24 +281,38 @@ FERMEE_MAX_CHARS = 120        # chacune tronquée : le contexte du régisseur re
 JOUEE, PERIMEE, REMPLACEE = "jouée", "périmée", "remplacée"
 
 
+def _meme_texte(texte: str) -> str:
+    return " ".join(texte.casefold().split()).strip(" .!?…")
+
+
 class MemoireDirections:
     """Les directions du régisseur, numérotées, et les objets qu'elles ont nommés. Au plus une
     direction OUVERTE (celle du tableau de situation) ; toute nouvelle direction ferme la
-    précédente (« remplacée »). Non thread-safe : le verrou est celui du node."""
+    précédente (« remplacée »). Une direction au MÊME texte (casse, espaces et ponctuation finale
+    près) que l'ouverte ou qu'une déjà donnée n'est pas neuve : elle ne prend pas de numéro, ne se
+    rouvre pas (banc S4-d du 09/12 : Haiku recopiait mot pour mot la direction en cours de sa
+    mémoire). Seule l'identité compte : aucune lecture du sens. Non thread-safe : le verrou est
+    celui du node."""
 
     def __init__(self):
         self._numero = 0
         self._ouverte: Optional[dict] = None
         self._fermees: list = []        # [(numéro, texte, comment)], la plus ancienne d'abord
         self._commentes: dict = {}      # objet -> nombre de directions qui l'ont nommé
+        self._donnees: set = set()      # textes (_meme_texte) de toutes les directions numérotées
 
     @property
     def ouverte(self) -> Optional[int]:
         return self._ouverte["n"] if self._ouverte else None
 
     def ouvrir(self, texte: str, objet: Optional[str]) -> tuple:
-        """Nouvelle direction -> (son numéro, numéro de celle qu'elle remplace ou None).
-        `objet` : un nom DU TABLEAU (validé par l'appelant), compté comme commenté."""
+        """Nouvelle direction -> (son numéro, numéro de celle qu'elle remplace ou None) ;
+        (None, None) si elle n'est pas neuve (même texte qu'une direction déjà donnée) : rien ne
+        change, l'appelant la traite comme `null`. `objet` : un nom DU TABLEAU (validé par
+        l'appelant), compté comme commenté."""
+        if _meme_texte(texte) in self._donnees:
+            return None, None
+        self._donnees.add(_meme_texte(texte))
         remplacee = self._fermer(REMPLACEE)
         self._numero += 1
         self._ouverte = {"n": self._numero, "texte": texte.strip(), "servie": False, "repliques": 0}
@@ -343,6 +357,7 @@ class MemoireDirections:
         self._ouverte = None
         self._fermees = []
         self._commentes.clear()
+        self._donnees.clear()
 
     def texte(self) -> str:
         """Section « Ta mémoire » du message du régisseur ; "" si vide. Texte EXACT gravé."""

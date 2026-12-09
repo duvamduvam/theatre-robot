@@ -441,16 +441,19 @@ class ReflectionNode(Node):
         # Lot S4-d : l'objet nommé n'existe que s'il est DANS le tableau (sinon aucun : ni compté
         # commenté, ni « vu »/« carte » joint à la direction, T112).
         objet = reflection.objet_du_tableau(inputs["tableau"], result.objet)
-        numero = None
+        numero = remplacee = None
+        direction, redonnee = result.direction, False
         with self._lock:
             # Appel parti sous l'ANCIENNE persona et revenu après le changement :
             # son « compris »/sa direction décrivent l'ancien personnage, on les jette.
             if inputs["persona"] == self._persona:
-                self._board.set_reflection(result.situation, result.direction, now)
-                if result.direction:
-                    numero, remplacee = self._directions.ouvrir(result.direction, objet.nom if objet else None)
+                if direction:
+                    numero, remplacee = self._directions.ouvrir(direction, objet.nom if objet else None)
+                    if numero is None:
+                        direction, redonnee = None, True    # déjà donnée (même texte) : « rien ne change »
+                self._board.set_reflection(result.situation, direction, now)
             changes = self._mission.apply(result.mission_update)
-            text = result.direction or result.situation
+            text = direction or result.situation
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
             # un tour en marche — un résultat sans texte ne doit pas le brûler.
             speak = bool(text) and self._policy.allow(
@@ -461,6 +464,8 @@ class ReflectionNode(Node):
                 self._last_spontaneous_s = now
                 if numero is not None:
                     self._directions.servie(numero)
+        if redonnee:
+            self.get_logger().info(f"direction déjà donnée, pas rouverte : {result.direction!r}")
         if numero is not None:
             self.get_logger().info(
                 f"direction n°{numero} ouverte (action={result.action}, objet="
