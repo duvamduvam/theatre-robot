@@ -48,7 +48,7 @@ def test_cercle_de_pivot_70_cm_autour_de_l_essieu():
 # --- le cercle, seul ------------------------------------------------------------------------
 
 def test_cercle_occupe_tout_de_suite_libre_au_troisieme_balayage_valide():
-    c = CerclePivot(0.70, 3)
+    c = CerclePivot(0.70, 3, 0.05)
     assert c.libre is False                                      # occupé avant tout balayage
     assert [c.observer(d) for d in (0.80, 0.80, 0.80)] == [False, False, True]
     assert c.observer(0.69) is False                             # un point, un balayage
@@ -57,6 +57,22 @@ def test_cercle_occupe_tout_de_suite_libre_au_troisieme_balayage_valide():
     assert [c.observer(d) for d in (math.inf, 0.80, 0.80)] == [False, False, True]
     assert c.observer(0.75, valide=False) is True                # libre : un invalide ne l'occupe pas
     assert c.observer(math.nan) is False                         # illisible = occupé
+
+
+def test_t98_hysteresis_un_objet_au_bord_ne_fait_plus_battre_le_cercle():
+    """T98 (relecture Fable de T90-a) : un objet à 0,70 m ± 3 cm de l'essieu (bruit du lidar). Une
+    fois OCCUPÉ, le cercle ne se libère qu'après 3 balayages valides de suite à ≥ 0,75 m (rayon +
+    zones.hysteresis_m, la même hystérésis que les zones) ; l'entrée reste immédiate (< 0,70).
+    Sans hystérésis il se libérait au 3e balayage à 0,72-0,73 et rebattait au suivant à 0,68.
+    Mutation (doit rougir) : la bande [0,70 ; 0,75[ comptée pour libérer."""
+    c = CerclePivot(0.70, 3, 0.05)
+    assert [c.observer(d) for d in (0.80, 0.80, 0.80)] == [False, False, True]
+    assert c.observer(0.68) is False                              # entrée : tout de suite
+    bruit = (0.72, 0.73, 0.72, 0.69, 0.73, 0.71, 0.73, 0.72)
+    assert [c.observer(d) for d in bruit] == [False] * len(bruit)  # il ne bat plus
+    assert [c.observer(d) for d in (0.75, 0.76, 0.75)] == [False, False, True]
+    # Libre, un point dans la bande ne l'occupe pas (aucun point n'est DANS le cercle).
+    assert [c.observer(d) for d in (0.71, 0.70)] == [True, True]
 
 
 # --- le filtre ------------------------------------------------------------------------------
