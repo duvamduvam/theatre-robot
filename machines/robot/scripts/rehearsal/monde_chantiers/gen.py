@@ -243,9 +243,14 @@ for i, sg in enumerate((1, -1)):
     m.box(f"pied_{i + 1}", (0.08, 0.4, 0.45), sg * 0.75, vv, 0.225, (0.30, 0.20, 0.10))
 
 # ---- 9 flaque ----------------------------------------------------------------
-m = obj("flaque", f"9. Flaque : deux disques bleu sombre POSÉS SUR le tracé, SANS collision (visuel à 1 mm du sol : Didier roule dedans). {anchor_txt('flaque')}.")
-m.cyl("grande", 1.1, 0.002, 0, 0, 0.001, (0.05, 0.14, 0.38), coll=False)
-m.cyl("petite", 0.7, 0.002, 0.5, 0.4, 0.002, (0.10, 0.24, 0.55), coll=False)
+# T96 (lot S4-c, 09/12) : deux disques bleu SOMBRE sur béton clair se lisaient comme une ombre ou
+# un objet plat (au banc de vision du 19/11, la « table très basse » 8 fois sur 8) : l'eau prend
+# le ciel (bleu pâle, reflet plus clair) et le béton mouillé l'entoure d'un bord sombre. Visuels
+# seuls, sous 5 mm : ni collision ni écho du lidar (plan à 25 cm), Didier roule dedans comme avant.
+m = obj("flaque", f"9. Flaque : eau bleu pâle (reflet du ciel) cernée de béton mouillé, POSÉE SUR le tracé, SANS collision (visuels de 1 à 4 mm du sol : Didier roule dedans). {anchor_txt('flaque')}.")
+m.cyl("mouille", 1.35, 0.001, 0, 0, 0.0005, (0.40, 0.40, 0.39), coll=False)
+m.cyl("grande", 1.1, 0.002, 0, 0, 0.002, (0.55, 0.70, 0.85), coll=False)
+m.cyl("petite", 0.7, 0.002, 0.5, 0.4, 0.003, (0.72, 0.84, 0.94), coll=False)
 
 # ---- 10 terrasse -------------------------------------------------------------
 m = obj("terrasse", f"10. Terrasse de café : 2 tables, 6 chaises, 2 parasols rouge et blanc, côté bâtiments (tables à v = -3,3). {anchor_txt('terrasse')}.")

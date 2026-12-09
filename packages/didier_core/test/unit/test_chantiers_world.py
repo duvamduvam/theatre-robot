@@ -535,6 +535,24 @@ def test_flaque_rails_et_pelouse_sont_sans_collision_et_au_ras_du_sol(sdf, colli
     assert sans <= set(NOMS)
 
 
+def test_flaque_se_lit_comme_de_l_eau(sdf, visuels):
+    """T96 (lot S4-c, 09/12) : deux disques bleu SOMBRE sur béton clair se lisaient comme une ombre
+    ou un objet plat (« table très basse » au banc de vision du 19/11). L'eau prend le ciel (bleu
+    pâle, reflet plus clair) et un bord de béton mouillé, plus sombre que la dalle, la cerne.
+    Couleurs gravées (diffuse) ; empilement : bord dessous, eau, reflet dessus."""
+    flaque = next(m for m in sdf.find("world").findall("model") if m.get("name") == "flaque")
+    diffuse = {l.get("name"): tuple(_floats(l.find("visual/material/diffuse").text, 4))[:3]
+               for l in flaque.findall("link")}
+    assert diffuse == {"mouille": (0.40, 0.40, 0.39), "grande": (0.55, 0.70, 0.85), "petite": (0.72, 0.84, 0.94)}
+    beton = next(l for m in sdf.find("world").findall("model") for l in m.findall("link")
+                 if l.get("name") == "mail_beton")
+    gris = _floats(beton.find("visual/material/diffuse").text, 4)[0]
+    assert diffuse["mouille"][0] < gris                                   # le bord est plus sombre que la dalle
+    assert all(c[2] > c[0] for c in (diffuse["grande"], diffuse["petite"]))   # l'eau est bleue
+    z = {v.lien: (v.zmin, v.zmax) for v in visuels if v.modele == "flaque"}
+    assert z["mouille"][1] <= z["grande"][0] + 1e-9 and z["grande"][1] <= z["petite"][1]
+
+
 def test_chaque_modele_poi_a_un_element_pres_du_trace(visuels):
     """Garde-fou contre un modèle dont les liens auraient dérivé loin de son ancre."""
     for nom in NOMS:

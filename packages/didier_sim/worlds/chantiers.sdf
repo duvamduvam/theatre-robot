@@ -656,17 +656,21 @@
       </link>
     </model>
 
-    <!-- 9. Flaque : deux disques bleu sombre POSÉS SUR le tracé, SANS collision (visuel à 1 mm du sol : Didier roule dedans). ancre = POI (40.8, 0), rayon 2.5. -->
+    <!-- 9. Flaque : eau bleu pâle (reflet du ciel) cernée de béton mouillé, POSÉE SUR le tracé, SANS collision (visuels de 1 à 4 mm du sol : Didier roule dedans). ancre = POI (40.8, 0), rayon 2.5. -->
     <model name="flaque">
       <static>true</static>
       <pose>40.8 0 0 0 0 0</pose>
+      <link name="mouille">
+        <pose>0 0 0.0005 0 0 0</pose>
+        <visual name="visual"><geometry><cylinder><radius>1.35</radius><length>0.001</length></cylinder></geometry><material><ambient>0.28 0.28 0.27 1</ambient><diffuse>0.40 0.40 0.39 1</diffuse></material></visual>
+      </link>
       <link name="grande">
-        <pose>0 0 0.001 0 0 0</pose>
-        <visual name="visual"><geometry><cylinder><radius>1.1</radius><length>0.002</length></cylinder></geometry><material><ambient>0.03 0.10 0.27 1</ambient><diffuse>0.05 0.14 0.38 1</diffuse></material></visual>
+        <pose>0 0 0.002 0 0 0</pose>
+        <visual name="visual"><geometry><cylinder><radius>1.1</radius><length>0.002</length></cylinder></geometry><material><ambient>0.39 0.49 0.59 1</ambient><diffuse>0.55 0.70 0.85 1</diffuse></material></visual>
       </link>
       <link name="petite">
-        <pose>0.5 -0.4 0.002 0 0 0</pose>
-        <visual name="visual"><geometry><cylinder><radius>0.7</radius><length>0.002</length></cylinder></geometry><material><ambient>0.07 0.17 0.39 1</ambient><diffuse>0.10 0.24 0.55 1</diffuse></material></visual>
+        <pose>0.5 -0.4 0.003 0 0 0</pose>
+        <visual name="visual"><geometry><cylinder><radius>0.7</radius><length>0.002</length></cylinder></geometry><material><ambient>0.50 0.59 0.66 1</ambient><diffuse>0.72 0.84 0.94 1</diffuse></material></visual>
       </link>
     </model>
 

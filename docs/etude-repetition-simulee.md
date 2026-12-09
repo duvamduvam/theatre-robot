@@ -777,7 +777,7 @@ expire).
 | 6 | `poubelle_tri` | trois bacs jaune/vert/gris | Trois poubelles de tri : tu te demandes dans laquelle tu iras. Tu veux qu'on te classe tout de suite, pour savoir. | raison absurde : « tu es consigné » |
 | 7 | `pigeon` | petite sphère grise sur pied | Un pigeon : ton ennemi juré. Tu veux le suivre jusqu'à ce qu'il parte, et il ne part pas. | contagion : David chasse le pigeon |
 | 8 | `banc` | banc bois | Un banc : tu veux t'asseoir. Tu n'as pas de fesses. Tu demandes à David comment on fait, en détail. | raison absurde |
-| 9 | `flaque` | disque bleu sombre au sol, sur le chemin (sans collision) | Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte. | télécommande |
+| 9 | `flaque` | eau bleu pâle cernée de béton mouillé, au sol, sur le chemin (sans collision ; bleu sombre jusqu'au 09/12, T96) | Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte. | télécommande |
 | 10 | `terrasse` | tables + chaises à gauche (les restaurants du Mail) | La terrasse d'un café : tu veux commander une batterie-frites. Tu attends le serveur, qui ne vient pas. | contagion : David fait le serveur |
 | 11 | `grue_jaune` | portique jaune à droite, haut, à ~12 m du chemin | La grue jaune : la rivale de la grise. Tu refuses de la regarder et tu demandes à David de se mettre entre vous. | contagion |
 | 12 | `cale` | plan incliné vers l'eau, à droite | La cale de lancement : tu veux être lancé comme un navire, avec une bouteille et un discours. Tu attends la bouteille. | contagion : David fait le discours |

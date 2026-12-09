@@ -436,6 +436,13 @@ Reste, à la lecture : le tour spontané personnifie la flaque, « elle me regar
 (3 sur 3 dans les deux versions, le juge ne le compte pas toujours). Le texte ne le fait pas
 partir ; il passe à S4-d, où la direction du régisseur porte « vu » ou « carte » (T112).
 
+**T96 (S4-c, 09/12)** : la flaque n'était pas absente de l'image (banc de vision du 19/11, pose 5)
+mais illisible comme eau : deux disques bleu sombre sur béton clair, pris pour une « table très
+basse ». Elle devient de l'eau bleu pâle (le ciel) avec un reflet plus clair, cernée d'un bord de
+béton mouillé, plus sombre que la dalle ; toujours visuels seuls sous 5 mm, donc ni collision ni
+écho du lidar (plan à 25 cm) : une vraie flaque ne se voit pas au lidar, et le corps sûr n'a pas à
+s'arrêter devant. Reste à voir en sim : l'image embarquée à 9 m de la flaque.
+
 ## 6. Question 4 — le regard prioritaire, au plus petit
 
 Constat : le regard est le seul geste **sans réponse** (un message lancé vers `gaze_follower`,
