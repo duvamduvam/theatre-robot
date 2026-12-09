@@ -136,7 +136,18 @@ Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si 
 # (objets vus par la caméra, lot O2) : un seul code de prompt pour les deux.
 # Envoyée par StreamingBrain comme message system à CHAQUE tour (jamais dans le system
 # prompt : elle change sans réinitialiser la session LLM). Textes EXACTS gravés en test.
-ENTOURAGE_VUE = "Ce que tu vois devant toi : "
+# Lot S4-c (09/12, T93, étude S4 §5 ; « je sais » plutôt que « je vois » en sim, décidé le 08/12) :
+# « tu vois » est réservé à ce que la caméra a RECONNU (Objet.vu_de_ses_yeux) ; un objet de carte
+# dans le champ se dit « d'après ta carte ». Avant, tout objet `en_vue` (dans le cône d'après la
+# carte, rien ne regarde l'image en sim) était écrit « Ce que tu vois devant toi » et la bouche
+# répétait « je la vois, droit devant ». Banc S4-c (09/12, 6 cas flaque/grue, juge Sonnet) : « voit »
+# à tort 6 sur 10 répliques avant, 5 sur 18 avec le seul texte du §5, 1 sur 15 avec la parenthèse
+# « tu sais qu'il y a… » (questions : 0) ; reste le tour spontané, « elle me regarde de travers »
+# (la flaque personnifiée), que le texte ne fait pas partir (T112, S4-d).
+ENTOURAGE_VUE = "Ce que tu vois de tes yeux en ce moment : "
+ENTOURAGE_VUE_RIEN = "rien de reconnu."
+ENTOURAGE_CARTE = ("Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, "
+                   "tu ne dis jamais que tu le vois ni qu'on se regarde) : ")
 ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
@@ -184,8 +195,9 @@ def _liste(prefixe: str, items, budget: int) -> str:
 def entourage_prompt(tableau) -> str:
     """Tableau des objets (theatre_contrats.objets.Tableau, trié par distance) -> section
     « ce qui t'entoure », ≤ ENTOURAGE_MAX_CHARS ; "" si le tableau est vide (rue sans
-    caméra, ou rien reçu). Ordre : en vue (≤ 6), autour hors de vue (≤ 4), tours possibles et
-    impossibles parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches)."""
+    caméra, ou rien reçu). Ordre : en vue (≤ 6 : vus de ses yeux, sinon « rien de reconnu », puis
+    ceux du champ connus par la carte), autour hors de vue (≤ 4), tours possibles et impossibles
+    parmi eux, puis le résumé de ce qui est plus loin (les 6 plus proches)."""
     objets_ = list(tableau.objets) if tableau is not None else []
     if not objets_:
         return ""
@@ -193,9 +205,15 @@ def entourage_prompt(tableau) -> str:
     autour = [o for o in objets_ if o.a_portee and not o.en_vue][:ENTOURAGE_AUTOUR_MAX]
     ici = vue + autour
     loin = [o for o in objets_ if o not in ici and not o.ici and o.distance_m is not None][:ENTOURAGE_LOIN_MAX]
+    vus = [o for o in vue if o.vu_de_ses_yeux]
+    carte = [o for o in vue if not o.vu_de_ses_yeux]
     morceaux = []
-    if vue:
-        morceaux.append(_liste(ENTOURAGE_VUE, [_dans_le_champ(o) for o in vue], 400))
+    if vus:
+        morceaux.append(_liste(ENTOURAGE_VUE, [_dans_le_champ(o) for o in vus], 400))
+    elif carte:
+        morceaux.append(ENTOURAGE_VUE + ENTOURAGE_VUE_RIEN)
+    if carte:
+        morceaux.append(_liste(ENTOURAGE_CARTE, [_dans_le_champ(o) for o in carte], 400))
     if autour:
         morceaux.append(_liste(ENTOURAGE_AUTOUR, [f"{_nom_desc(o)} {ou_dit(o)}" for o in autour], 300))
     if not ici:

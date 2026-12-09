@@ -52,6 +52,13 @@ COTES = ("devant", "gauche", "droite", "derriere")
 # ENDROIT (§6.5) — l'écrivain s'en sert pour `atteignable`, `resoudre` pour « à portée ».
 PORTEE_M = 10.0
 
+# « Vu de ses yeux » (§6.2) : observé par la caméra il y a moins de VU_RECENT_S secondes. LA valeur
+# unique : l'écrivain en tire `en_vue` pour un objet vu (didier_perception.tableau.EN_VUE_VU_S), les
+# lecteurs `Objet.vu_de_ses_yeux` — la bouche ne dit « tu vois » QUE de ceux-là (lot S4-c, T93 :
+# en sim, `en_vue` d'un objet de carte veut dire « dans le cône de la caméra d'après la carte »,
+# pas « reconnu dans l'image »).
+VU_RECENT_S = 3.0
+
 # Statuts de `resoudre` (§6.3).
 ICI = "ici"            # en vue ou à portée : on peut en parler comme de « celui-là »
 PAS_ICI = "pas_ici"    # connu (carte, ou vu plus tôt) mais ni en vue ni à portée
@@ -130,6 +137,12 @@ class Objet:
     @property
     def ici(self) -> bool:
         return self.en_vue or self.a_portee
+
+    @property
+    def vu_de_ses_yeux(self) -> bool:
+        """Reconnu par la caméra il y a moins de VU_RECENT_S s ; un objet de carte « en vue »
+        (dans le champ d'après la carte) ne l'est PAS (lot S4-c, T93)."""
+        return "vu" in self.sources and self.vu_il_y_a_s is not None and self.vu_il_y_a_s < VU_RECENT_S
 
     def cles(self) -> frozenset:
         """Clés normalisées par lesquelles on peut le désigner (nom + alias)."""

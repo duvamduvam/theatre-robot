@@ -304,8 +304,13 @@ def test_objets_ligne_graves_seance_15_11():
                       atteignable=True)
     banc = Objet(id="carte/banc", nom="banc", distance_m=22.3, azimut_deg=6.4, cote="devant")
     assert reflection.objets_ligne(Tableau((carrousel, table, banc))) == (
-        "Objets autour de Didier (emploie CES noms ; « en vue » = dans l'image) : carrousel (2 m); "
-        "table_basse (en vue, 4 m). Plus loin, hors de vue : banc (22 m).")
+        "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, carte » = "
+        "dans le champ d'après la carte, pas vu) : carrousel (2 m); "
+        "table_basse (devant, carte, 4 m). Plus loin, hors de vue : banc (22 m).")
+    # Lot S4-c (T93) : « vu » seulement pour ce que la caméra a reconnu il y a moins de 3 s.
+    vue = Objet(id="carte/table_basse", nom="table_basse", sources=("carte", "vu"), distance_m=4.3,
+                azimut_deg=28.9, cote="devant", en_vue=True, vu_il_y_a_s=1.0, atteignable=True)
+    assert "table_basse (vu, 4 m)" in reflection.objets_ligne(Tableau((vue,)))
     assert reflection.objets_ligne(Tableau()) == "" and reflection.objets_ligne(None) == ""
     assert reflection.objets_ligne(Tableau((banc,))).startswith(reflection.OBJETS_PREFIXE + "aucun.")
 
