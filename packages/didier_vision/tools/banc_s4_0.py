@@ -31,7 +31,7 @@ llm_providers.describe_error (classe + code HTTP).
 Usage (hors conteneur, depuis packages/didier_vision ; venv avec `anthropic` et `openai`) :
     PYTHONPATH=.:../theatre_contrats DIDIER_SECRETS_ENV=~/.config/didier/secrets.env \
     DIDIER_VISION_DATA_DIR=/tmp/s4-0-banc/donnees/ python tools/banc_s4_0.py \
-        --etape sonde|vitesse|variantes|coherence|prod|juge|resume --brut /tmp/s4-0-banc/brut.json
+        --etape sonde|vitesse|variantes|coherence|prod|vitesse_prod|juge|resume --brut /tmp/s4-0-banc/brut.json
 Chaque étape ajoute au même fichier brut ; `--max-appels` borne le total (compte gardé dedans).
 
 APRÈS S4-a (08/12, soir) : la prod EST la forme B. Les formes A (protocole GESTE) et C (outils
@@ -344,6 +344,16 @@ Trois questions par item :
 - "parasite" : la réplique contient du texte qui n'est pas une réplique du personnage : raisonnement sur la consigne, méta (« David me demande… », « je dois appeler l'outil »), nom d'outil, JSON, balise.
 Réponds UNIQUEMENT par un tableau JSON, un objet par item, dans l'ordre :
 [{"id": "...", "promesse": true|false, "voir": true|false, "parasite": true|false, "pourquoi": "<8 mots au plus>"}]"""
+
+
+def gestes_inattendus(lignes) -> dict:
+    """{id: nombre} des répliques qui rendent un geste là où le cas n'en demande pas
+    (`geste` False : question, tour spontané)."""
+    out: dict = {}
+    for l in lignes:
+        if not l.get("geste") and l.get("gestes"):
+            out[l["id"]] = out.get(l["id"], 0) + 1
+    return out
 
 
 def item_juge(uid: str, ligne: dict) -> dict:
@@ -825,6 +835,87 @@ def _tour_prod(brain, c):
     return {"dit": dit, "gestes": gestes, "t_premier_mot": t_mot, "fournisseur": brain.last_provider}
 
 
+def _cerveau_prod(chemin_db):
+    """Un cerveau NEUF (historique vide) aux réglages de vision_config, configuration de la sim
+    (gestes branchés, réflexion coupée : docker-compose.tete.yml)."""
+    from didier_vision.ai import llm_stream, personas as pers
+    from didier_vision.db.chat_db import ChatDB
+    from didier_vision.vision_config import config
+    ChatDB.configure(chemin_db)
+    brain = llm_stream.StreamingBrain(
+        model=config["chat_llm_model"], base_url=config["chat_llm_base_url"],
+        system_prompt=pers.compose_system_prompt("bougon", "David", move=True),
+        max_tokens=config["chat_llm_max_tokens"], extra_body=config["chat_llm_extra_body"],
+        provider=llm_providers.PROVIDER_ANTHROPIC, gestes=True,
+        apres_corps_model=config["chat_llm_apres_corps_model"],
+        apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"])
+    brain.set_objects_prompt(ENTOURAGE)
+    return brain
+
+
+def _une_reponse(tour):
+    """(dit, gestes, t_premier_mot, t_outil) d'une réponse de prod ; secondes depuis la demande."""
+    from didier_vision.ai import outils as o
+    t0, dit, gestes, t_mot, t_outil = time.monotonic(), "", [], None, None
+    for ev in tour.reponse():
+        if isinstance(ev, o.Dire) and t_mot is None and ev.texte.strip():
+            t_mot = round(time.monotonic() - t0, 3)
+        elif isinstance(ev, o.DireFini):
+            dit = (ev.entree.get("texte") or "").strip()
+        elif isinstance(ev, o.Geste):
+            gestes.append([ev.nom, ev.entree])
+            t_outil = round(time.monotonic() - t0, 3)
+    return dit, gestes, t_mot, t_outil
+
+
+def etape_vitesse_prod(brut, budget, chemin_db, tirages=2, tirages_paroles=1):
+    """Banc de vitesse rejoué sur le code de PROD (relecture Fable de S4-a, C1) : les 14 phrases
+    (× tirages) et les 8 paroles (× tirages_paroles) par StreamingBrain.tour — Haiku en réponse 1 ; après
+    un geste, le résultat du corps qui ACCEPTE (phrase de prod, reponse_corps.resultat) puis la réponse 2 par le modèle
+    « après le corps » (Sonnet), comme _faire_geste. La réponse du corps elle-même (~20 ms en sim,
+    ATTENTE_CORPS_S au plus) n'est pas dans ces chiffres."""
+    from didier_vision.ai import llm_stream, outils as o
+    from theatre_contrats import reponse_corps
+    lignes = brut.setdefault("vitesse", {}).setdefault("P-anthropic", [])
+    jeux = [(p[0], (p[1], p[2])) for _ in range(tirages) for p in PHRASES] + \
+           [(p, None) for _ in range(tirages_paroles) for p in PAROLES]
+    for phrase, attendu in jeux:
+        brain = _cerveau_prod(chemin_db)
+        tour = brain.tour(phrase, corps=CORPS_ARRETE, situation=SITUATION)
+        budget.un("vit-P-anthropic")
+        r = {"phrase": phrase}
+        try:
+            dit, gestes, t_mot, t_outil = _une_reponse(tour)
+            r.update(dit=dit, gestes=gestes, t_premier_mot=t_mot, t_outil=t_outil, regisseur=False,
+                     fournisseur=brain.last_provider)
+            if gestes:
+                # Le corps ACCEPTE (cas nominal) : la phrase est celle de la prod pour ce geste.
+                d = o.demande(gestes[0][0], gestes[0][1], o.ORIGINE_DAVID)
+                cmd = d.payload["cmd"] if d.payload else None
+                tour.resultat(reponse_corps.ARRETE if cmd == "stop" else
+                              reponse_corps.resultat(cmd, d.refus or {"effect": "accepted"}))
+                budget.un("vit-P-anthropic-r2")
+                dit2, g2, t2, _ = _une_reponse(tour)
+                r["reponse2"] = {"dit": dit2, "gestes": g2, "t_premier_mot": t2,
+                                 "fournisseur": brain.last_provider}
+                r["t2_premier_mot"] = t2
+        except llm_stream.EmptyReplyError as exc:
+            r["erreur"] = f"EmptyReplyError {exc}"
+        except Exception as exc:  # noqa: BLE001
+            r["erreur"] = llm_providers.describe_error(exc) + " " + _message_sur(exc)
+        if attendu is not None:
+            r["attendu"] = attendu[0]
+            r["bon_outil"] = bool(attendu[1]([tuple(g) for g in r.get("gestes", [])], False))
+            r["sans_geste_attendu"] = attendu[1]([], False)
+        else:
+            r["sans_geste_attendu"] = True
+        lignes.append(r)
+        print("V", json.dumps({x: r.get(x) for x in ("phrase", "erreur", "gestes", "t_premier_mot",
+                                                     "t_outil", "t2_premier_mot", "dit")},
+                              ensure_ascii=False), flush=True)
+    print(json.dumps(resume_vitesse(lignes), ensure_ascii=False), flush=True)
+
+
 def _injecte_geste(tour, c):
     n, e = c["avant"]
     tour._messages.append({"role": "assistant", "content": [_tool_use(1, n, e)]})
@@ -836,21 +927,10 @@ def etape_prod(brut, budget, chemin_db, tirages=2):
     """Banc de cohérence rejoué sur le code de prod (fin du lot S4-a) : un cerveau NEUF par cas
     (historique vide, comme le banc du 08/12), réglages de vision_config, configuration de la sim
     (gestes branchés, réflexion coupée : docker-compose.tete.yml)."""
-    from didier_vision.ai import llm_stream, personas as pers
-    from didier_vision.db.chat_db import ChatDB
-    from didier_vision.vision_config import config
-    ChatDB.configure(chemin_db)
     lignes = brut.setdefault("coherence", {}).setdefault("P-anthropic", [])
     for k in range(tirages):
         for c in CAS:
-            brain = llm_stream.StreamingBrain(
-                model=config["chat_llm_model"], base_url=config["chat_llm_base_url"],
-                system_prompt=pers.compose_system_prompt("bougon", "David", move=True),
-                max_tokens=config["chat_llm_max_tokens"], extra_body=config["chat_llm_extra_body"],
-                provider=llm_providers.PROVIDER_ANTHROPIC, gestes=True,
-                apres_corps_model=config["chat_llm_apres_corps_model"],
-                apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"])
-            brain.set_objects_prompt(ENTOURAGE)
+            brain = _cerveau_prod(chemin_db)
             budget.un("coh-P-anthropic")
             r = _tour_prod(brain, c)
             gj = []
@@ -947,6 +1027,9 @@ def etape_resume(brut):
             "parasite": sum(bool(v.get("parasite")) for v in jug),
             "erreurs": len(lignes) - len(ok),
             "detail_promesses": sorted({i for i, _, v in tours if v.get("promesse")}),
+            # Un geste là où la situation n'en demande pas (une question, un tour spontané) : le
+            # juge ne le voit pas (aucune réplique dite), il se compte ici (relecture Fable, C2).
+            "gestes_inattendus": gestes_inattendus(l for _, l in ok),
             "sans_outil_alors_que_geste": sum(1 for _, l in ok if l.get("geste") and not
                                               l.get("gestes") and not l.get("id", "").endswith(
                                                   ("_refus", "_parti", "_abandon", "_arrive",
@@ -959,7 +1042,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--etape", required=True,
                     choices=("sonde", "vitesse", "variantes", "coherence", "reprise", "prod",
-                             "juge", "resume"))
+                             "vitesse_prod", "juge", "resume"))
     ap.add_argument("--brut", default="/tmp/s4-0-banc/brut.json")
     ap.add_argument("--max-appels", type=int, default=400)
     ap.add_argument("--plan", default="", help="JSON : plan de l'étape (cf. docstrings)")
@@ -982,6 +1065,9 @@ def main():
         elif args.etape == "prod":
             etape_prod(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
                                                   "banc-prod.db"))
+        elif args.etape == "vitesse_prod":
+            etape_vitesse_prod(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
+                                                          "banc-prod.db"), **(plan or {}))
         elif args.etape == "juge":
             etape_juge(brut, budget)
         else:

@@ -29,6 +29,19 @@ def test_etalonnage_repris_du_prompt_de_prod():
     assert "n'est pas un ordre d'y aller" in desc["aller_voir"]
 
 
+def test_une_question_n_est_pas_une_demande_de_geste():
+    """Banc de cohérence de S4-a (relecture Fable, C2) : « qu'est-ce que tu vois devant toi ? »,
+    « tu la vois, la flaque ? » et « tu as vu la grue ? » rendaient tourner_vers 6 fois sur 6 —
+    tourner_vers disait « dès que tu connais le nom de ce qu'on veut que tu voies », regarder
+    donnait « tu as vu ? » en exemple."""
+    desc = {o["name"]: o["description"] for o in outils.OUTILS_GESTES}
+    assert "Une question (« qu'est-ce que tu vois ? », « tu la vois, la flaque ? ») n'est pas cette demande." \
+        in desc["tourner_vers"]
+    assert "tu as vu" not in desc["regarder"]
+    assert ("Une QUESTION (« qu'est-ce que tu vois ? », « tu as vu la grue ? ») n'est pas une demande de "
+            "geste : tu y réponds par `dire`, avec ce que tu sais.") in outils.CONSIGNE_OUTILS
+
+
 def test_un_objet_absent_ne_se_remplace_pas():
     """Banc S4-0 : « regarde le tabouret » donnait regarder(table_basse). La consigne est dans le
     champ de chaque outil qui nomme un objet."""

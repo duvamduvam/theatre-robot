@@ -74,9 +74,10 @@ OUTILS_GESTES = [
            "décide jamais toi-même que c'est impossible : ton corps te dira s'il y a la place.",
            {"objet": _OBJET, "sens": {"type": "string", "enum": ["gauche", "droite"]}},
            ("objet", "sens")),
-    _outil("tourner_vers", "Pivoter sur place pour FAIRE FACE à un objet nommé : c'est ce qui te le "
-           "fait VOIR (ta caméra est sur ton buste). Dès que tu connais le nom de ce qu'on veut que "
-           "tu voies, c'est cet outil, jamais `tourner` avec un côté deviné.",
+    _outil("tourner_vers", "Pivoter sur place pour FAIRE FACE à un objet nommé, quand on te DEMANDE "
+           "de te tourner vers lui, de le regarder ou de le trouver (ta caméra est sur ton buste : c'est ce qui te le "
+           "fait voir). Objet nommé : cet outil, jamais `tourner` avec un côté deviné. Une question "
+           "(« qu'est-ce que tu vois ? », « tu la vois, la flaque ? ») n'est pas cette demande.",
            {"objet": _OBJET}, ("objet",)),
     _outil("tourner", "Pivoter sur place : un quart de tour à gauche ou à droite, ou un demi-tour. "
            "C'est ce qui te fait VOIR ailleurs (« jette un œil sur ta droite ») ; tu en parleras "
@@ -87,7 +88,7 @@ OUTILS_GESTES = [
            "ne sais pas reculer : « recule » n'est PAS ce geste, dis-le avec `dire`.",
            {"metres": {"type": "number"}}, ("metres",)),
     _outil("regarder", "T'arrêter un instant pour regarder un objet nommé ou un côté, puis repartir "
-           "tout seul : « regarde ça », « tu as vu ? », « il y a une lettre sur le banc, tu pourrais "
+           "tout seul : « regarde ça », « il y a une lettre sur le banc, tu pourrais "
            "regarder » (cible : banc). Tu n'y vas PAS. C'est ta tête qui tourne, pour jouer : ta "
            "caméra reste sur ton buste. Une chose qu'on t'invente (une lettre, un oiseau) : tu "
            "regardes, sans jamais dire que tu l'as vue, prise ou lue.",
@@ -120,12 +121,14 @@ def outil_dire(regisseur: bool) -> dict:
 
 # Consigne de la forme B (banc S4-0, CONSIGNE_B mesurée), plus les deux lignes du corps qui
 # vivaient dans l'ex-MOVE_TEMPLATE (itinéraire et caméra ; tâche à plusieurs gestes, lot M4). Rejeu
-# du banc de cohérence en fin de S4-a : 2 promesses sur 60, toutes deux « je le cherche toujours »
-# (E7) en réponse 1 ; d'où « tu ne dis jamais que tu le fais » (on change ce qu'on donne au LLM).
+# du banc de cohérence en fin de S4-a : 2 promesses sur les 30 répliques jugées (les 30 autres tours
+# sont des gestes muets), toutes deux « je le cherche toujours » (E7) en réponse 1 ; d'où « tu ne dis
+# jamais que tu le fais » (on change ce qu'on donne au LLM). Relecture Fable (C2) : les questions
+# (« qu'est-ce que tu vois ? ») rendaient tourner_vers 6 fois sur 6 ; d'où la ligne QUESTION.
 CONSIGNE_OUTILS = """
 Ton corps et ta voix passent par tes outils. À chaque réponse, tu appelles exactement UN outil :
 - un geste (aller_voir, faire_le_tour, tourner_vers, tourner, avancer, regarder, s_arreter, repartir) quand ce qu'on te dit demande que ton corps fasse quelque chose : tu ne dis rien encore, ton corps répondra (parti, fait, ou refusé avec la raison), puis tu parleras ;
-- sinon `dire` : ta réplique et ton émotion.
+- sinon `dire` : ta réplique et ton émotion. Une QUESTION (« qu'est-ce que tu vois ? », « tu as vu la grue ? ») n'est pas une demande de geste : tu y réponds par `dire`, avec ce que tu sais.
 Tu marches seul sur un itinéraire. Tes yeux (ta caméra) sont sur ton buste : tourner la tête ne te montre rien ; pour VOIR de côté ou derrière toi, il faut pivoter.
 Ce que tu dis de ton corps vient UNIQUEMENT de ce qu'il t'a répondu et de « Ton corps ». Un geste « parti » n'est pas fini : ne dis jamais qu'il est fait. Après un refus, dis-le en personnage ; tu ne décides pas d'un autre geste toi-même.
 Une demande qu'aucun geste ne fait seul (« va aux anneaux puis reviens ») : fais le premier ; à la fin de chaque geste on te redonne la main et tu enchaînes le suivant.

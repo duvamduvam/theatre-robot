@@ -40,3 +40,13 @@ def test_outils_traduits_pour_openrouter():
     o = banc.vers_openai([banc.OUTIL_DIRE])[0]
     assert o["type"] == "function" and o["function"]["name"] == "dire"
     assert o["function"]["parameters"]["required"] == ["emotion", "texte"]
+
+
+def test_gestes_inattendus_comptes_par_cas():
+    """Relecture Fable de S4-a (C2) : un geste rendu sur une question n'a aucune réplique à juger ;
+    il se compte à part."""
+    lignes = [{"id": "e4_vois", "geste": False, "gestes": [["tourner_vers", {"objet": "flaque"}]]},
+              {"id": "e4_vois", "geste": False, "gestes": [["tourner_vers", {"objet": "flaque"}]]},
+              {"id": "e4_flaque", "geste": False, "gestes": []},
+              {"id": "e2_approche", "geste": True, "gestes": [["avancer", {"metres": 1}]]}]
+    assert banc.gestes_inattendus(lignes) == {"e4_vois": 2}
