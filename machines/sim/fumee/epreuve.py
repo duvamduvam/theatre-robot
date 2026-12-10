@@ -16,7 +16,7 @@ from .sim import Sim
 
 SECRET_ANTHROPIC = Path.home() / ".config/didier/secrets.env"
 SECRET_OPENROUTER = Path.home() / ".config/didier/vision-conf-secret"
-# Client web extérieur (10/12, T115) : une page scène restée ouverte dans un navigateur se reconnecte
+# Client web extérieur (10/12, T116) : une page scène restée ouverte dans un navigateur se reconnecte
 # seule au pont web dès le démarrage de la sim et prend l'écriture ; les épreuves qui en ont besoin
 # (sono, audio) le disent par cette marque et sortent sans compteur. Pas un défaut de Didier : invalide.
 MARQUE_CLIENT_EXTERIEUR = "CLIENT WEB EXTÉRIEUR"

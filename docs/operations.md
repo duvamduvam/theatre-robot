@@ -1668,7 +1668,7 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
 - **Trois verdicts** par épreuve : **vert** (compteur = valeur gravée, code 0), **rouge** (compteur
   faux, banc sain : c'est Didier), **invalide** (pastille orange : un gardien a parlé — paquet CPU
   ≥ 85 °C, temps réel < 0,8 deux fois à 2 min d'écart, enregistreur des captures mort, image à
-  reconstruire hors ligne, registre Docker injoignable, page scène ouverte — T115 : un client web
+  reconstruire hors ligne, registre Docker injoignable, page scène ouverte — T116 : un client web
   extérieur tient l'écriture du pont web, sono et audio sortent « invalide : une page scène est
   ouverte (… connecté à HH:MM) », sans rejeu, et la fumée l'annonce dès le démarrage). Une fumée est rouge dès une rouge, invalide
   s'il y a une invalide et aucune rouge ; une invalide n'est jamais la « dernière verte » et ne

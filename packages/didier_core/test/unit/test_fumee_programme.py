@@ -455,7 +455,7 @@ def test_invalide_par_la_chaleur_rejouee_seule_puis_verte(tmp_path):
     assert len(sy.ups()) == 4   # sim du démarrage (partagée par a1), puis une sim neuve par rejeu, puis objets
 
 
-# T115 (10/12) : une page scène restée ouverte prend l'écriture du pont web dès le démarrage de la
+# T116 (10/12) : une page scène restée ouverte prend l'écriture du pont web dès le démarrage de la
 # sim ; sono et audio sortaient ROUGES (fumées du 09/12 22:14 et 23:30). C'est le banc, pas Didier.
 AUTH_PAGE = ("[web_bridge-12] [INFO] [1796855640.123456789] [didier.web_bridge_node]: "
              "auth web acceptée id=7 writer=True\n")   # 1796855640 = 2026-12-09 22:34 UTC
