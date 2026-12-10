@@ -161,6 +161,9 @@ ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
 ENTOURAGE_HORS_ATTEINTE = ", trop loin pour y aller"
+# S4-d suite (séance du 09/12 : « rapproche-toi du banc » -> « trop loin ») : un objet connu au-delà
+# de la portée, position sûre (`par_etapes`), n'est plus « trop loin » : Didier y va par étapes.
+ENTOURAGE_PAR_ETAPES = ", loin : si on te le demande, tu y vas par étapes"
 TOURS_PREFIX = "Tu peux faire le tour de : "
 # 16/11 (épreuve CONV de la fumée, banc 10/10) : avec la seule liste des tours possibles, Haiku
 # (réflexion coupée) annonçait quand même « je fais le tour de l'éléphant » et émettait la clé
@@ -186,7 +189,8 @@ def _dans_le_champ(o) -> str:
     a = o.azimut_deg or 0.0
     sens = "droit devant" if abs(a) < DROIT_DEVANT_DEG else ("un peu à gauche" if a > 0 else "un peu à droite")
     loin = "à moins d'un mètre" if (o.distance_m or 0.0) < 1.0 else f"à {round(o.distance_m):d} m"
-    return f"{_nom_desc(o)} {loin}, {sens}" + ("" if o.atteignable else ENTOURAGE_HORS_ATTEINTE)
+    return f"{_nom_desc(o)} {loin}, {sens}" + ("" if o.atteignable else ENTOURAGE_PAR_ETAPES if o.par_etapes
+                                              else ENTOURAGE_HORS_ATTEINTE)
 
 
 def _liste(prefixe: str, items, budget: int) -> str:

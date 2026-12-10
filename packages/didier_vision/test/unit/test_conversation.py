@@ -3594,6 +3594,21 @@ def test_aller_voir_le_banc_a_22_m_jamais_publie_et_dit_ou_il_est(timeline, capl
     assert engine._brain.resultats == ["Refusé : cet objet n'est pas ici."]
 
 
+def test_aller_voir_le_banc_par_etapes_publie_avec_son_id(timeline, caplog):
+    # S4-d suite (séance du 09/12, « rapproche-toi » -> « trop loin ») : le banc à 22 m, position
+    # sûre (`par_etapes`, écrit par l'écrivain du tableau), n'est plus refusé par la bouche ; le
+    # sélecteur l'approchera par étapes. Un tour de lui reste refusé.
+    import dataclasses
+    loin = Tableau((ELEPHANT_O, POUBELLE_O, LOINTAINE_O, dataclasses.replace(BANC_O, par_etapes=True)))
+    ordres, _engine = _tour_humain(timeline, "rapproche-toi du banc",
+                                   _geste_puis_dire("aller_voir", "J'y vais.", objet="le banc"), MoveTask(), vocab=loin)
+    assert ordres == [{"cmd": "aller_voir", "objet": "le banc", "id": "carte/banc", "origine": "david", "n": 1}]
+    ordres, engine = _tour_humain(timeline, "fais le tour du banc",
+                                  _geste_puis_dire("faire_le_tour", "Oui.", objet="le banc", sens="gauche"),
+                                  MoveTask(), vocab=loin)
+    assert ordres == [] and engine._brain.resultats == ["Refusé : cet objet n'est pas ici."]
+
+
 def test_tour_en_vue_mais_hors_atteinte_jamais_publie(timeline):
     task = MoveTask()
     ordres, engine = _tour_humain(

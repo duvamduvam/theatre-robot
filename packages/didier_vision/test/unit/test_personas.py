@@ -154,14 +154,14 @@ TABLE = Objet(id="carte/table_basse", nom="table_basse", desc="table très basse
 POSTER = Objet(id="carte/poster_bizarre", nom="poster_bizarre", desc="poster_bizarre", x=22.4, y=-2.7,
                distance_m=8.8, azimut_deg=-17.8, cote="devant", en_vue=True, tour=True, atteignable=True)
 POUBELLE = Objet(id="carte/poubelle_tri", nom="poubelle_tri", x=27.0, y=2.4, distance_m=13.2, azimut_deg=10.5,
-                 cote="devant", en_vue=True, tour=True, atteignable=False)
+                 cote="devant", en_vue=True, tour=True, atteignable=False, par_etapes=True)
 CARROUSEL = Objet(id="carte/carrousel", nom="carrousel", desc="manège", x=13.2, y=-2.0, distance_m=2.2,
                   azimut_deg=-111.8, cote="droite", atteignable=True)
 ELEPHANT = Objet(id="carte/elephant", nom="elephant", x=8.6, y=-1.4, distance_m=5.6, azimut_deg=-165.5,
                  cote="derriere", atteignable=True)
 NEFS = Objet(id="carte/nefs", nom="nefs", x=4.0, y=2.0, distance_m=10.2, azimut_deg=168.7, cote="derriere")
 BANC = Objet(id="carte/banc", nom="banc", desc="banc en bois", x=36.2, y=2.5, distance_m=22.3, azimut_deg=6.4,
-             cote="devant", tour=True)
+             cote="devant", tour=True, par_etapes=True)
 X14 = Tableau((CARROUSEL, TABLE, ELEPHANT, POSTER, NEFS, POUBELLE, BANC))
 
 
@@ -170,7 +170,8 @@ def test_entourage_seance_15_11_texte_grave():
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
         "Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », "
         "tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : table_basse (table très basse) à 4 m, un peu à gauche; "
-        "poster_bizarre à 9 m, un peu à droite; poubelle_tri à 13 m, un peu à gauche, trop loin pour y aller. "
+        "poster_bizarre à 9 m, un peu à droite; poubelle_tri à 13 m, un peu à gauche, loin : si on te le demande, "
+        "tu y vas par étapes. "
         "Autour de toi, hors de ta vue : carrousel (manège) à 2 m sur ta droite; elephant à 6 m derrière toi. "
         "Tu peux faire le tour de : table_basse, poster_bizarre. "
         "Tu ne peux PAS faire le tour de : carrousel, elephant (eau, mur ou obstacle tout près) : si on te le "
@@ -178,6 +179,13 @@ def test_entourage_seance_15_11_texte_grave():
         "Plus loin, tu ne les vois pas d'ici : nefs (à 10 m derrière toi); banc (à 22 m devant toi).")
     # Le banc n'est JAMAIS dit « là » : seulement dans le résumé lointain.
     assert "banc (banc en bois)" not in personas.entourage_prompt(X14)
+    # Position pas sûre (ni atteignable ni par étapes) : encore « trop loin pour y aller ».
+    incertaine = Objet(id="vu/1", nom="sac", sources=("vu",), repere="odom", x=27.0, y=2.4, distance_m=13.2,
+                       azimut_deg=10.5, cote="devant", en_vue=True, sigma_m=1.5, vu_il_y_a_s=0.5)
+    assert personas.entourage_prompt(Tableau((incertaine,))) == (
+        "Ce que tu vois de tes yeux en ce moment : sac à 13 m, un peu à gauche, trop loin pour y aller. "
+        "Tu ne peux PAS faire le tour de : sac (eau, mur ou obstacle tout près) : si on te le demande, "
+        "dis en personnage que c'est impossible.")
 
 
 def test_entourage_droit_devant_et_moins_d_un_metre():
