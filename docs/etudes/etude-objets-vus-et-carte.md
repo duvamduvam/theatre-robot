@@ -611,7 +611,7 @@ rejouée sur des réponses **enregistrées**. Version réelle à la main.
 | # | Épreuve | Vert si |
 |---|---|---|
 | 1 | **« montre-moi le banc », il est là** : Didier à (32,5 ; 0), cap 25° ; demande `aller_voir banc` | l'ordre porte l'`id` du banc ; arrêt à 2,1 m ± 0,3 m du centre (36,2 ; 2,5) et au moins 0,2 m de jeu entre le banc et Didier (contact = rouge ; revue O1 du 19/11, avant : 1,5 m ± 0,3, qui acceptait le contact), face à lui (± 10°) |
-| 2 | **« le banc », il n'est pas là** (la séance du 15/11) : Didier à x = 14 | réponse « connu, pas ici » avec la distance ; **zéro** consigne de roues ; la réplique d'échec est dite |
+| 2 | **« le banc », il n'est pas là** (la séance du 15/11) : Didier à x = 14 | ~~réponse « connu, pas ici », zéro roue~~ — **changé le 10/12 (T115, décision du 09/12)** : accepté `par_etapes`, une première étape arrêtée à au moins distance − 10 m, ≤ 10,5 m de roues pour elle, réévaluation avant l'étape 2 ; un objet au-delà de 40 m (le vélo, 45 m) reste « connu, pas ici », zéro roue (`validate-objets.sh` E2a-h) |
 | 3 | **carte vidée (la rue en sim)** : mêmes poses, objets venus de la seule caméra | depuis 4,3 m, l'inventaire fait entrer le banc au tableau dans son emprise (à moins de 1,0 m du centre) et la question « pied » le ramène à moins de 0,5 m ; depuis 22 m (la pose du 15/11) il est « vu, pas atteignable » et l'approche part par bonds |
 | 4 | **une seule vérité** : sur une séance de 10 gestes | le nom dit, la cible du sélecteur et la cible de la régie portent le même `id`, dans les trois journaux |
 | 5 | **péremption** : objet vu, puis 5 m de route sans odométrie | il n'est plus atteignable ; il disparaît à l'échéance |

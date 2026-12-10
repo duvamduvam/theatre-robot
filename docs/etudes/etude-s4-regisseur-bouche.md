@@ -766,7 +766,8 @@ Ce qui est codé (branche `s4-d-regisseur`, commits locaux, aucune sim jouée) :
 
   Sinon le geste est abandonné et la bouche le dit (`corps/etat.geste` : abandonné, raison en
   clair, chemin cumulé). Une étape refusée ou laissée sans suite par le régisseur abandonne aussi.
-  Une réponse sans `derniere` vaut dernière : aucune étape de plus.
+  Une réponse sans `derniere` vaut dernière : aucune étape de plus, et la suite finit
+  **abandonnée** (« derniere_inconnue »), jamais « arrivé » (relecture Fable, 10/12).
 - **Coupure** : tout ce qui annule un geste coupe toute la suite (stop de David, de la console ou
   de la télécommande, e_stop et corps sûr qui font échouer l'étape, Route OFF, nouvel ordre). Un
   stop de Didier ne la suspend jamais : pas de reprise R4 d'une suite, ni de suite lancée par une
@@ -793,12 +794,46 @@ comme avant, sauf avec le lidar. Rien de cela ne roule en rue avant le corps sû
 Hors du lot : le « va là » de la console (ordre direct de David) reste un seul `aller_voir`
 jusqu'à 40 m, comme avant.
 
+**Relecture adverse Fable (10/12) et corrections** (rien de bloquant : stop, verrou, e_stop tenaient) :
+
+1. **Une étape abandonnée par la route relançait la suite.** Les raisons de `goto.py` (« stalled »,
+   « timeout », « off_track », « max_travel », « too_far ») sont celles qui POURSUIVENT la tâche
+   de la bouche (`MoveTask.CONTINUE_REASONS`) : le LLM réémettait « aller voir », ordre neuf de David
+   pour le sélecteur, et une suite repartait seule, compteurs (5 étapes, 300 s) remis à zéro.
+   **Corrigé** : l'abandon ou le refus d'une étape par le régisseur porte la raison **préfixée**
+   (`corps_etat.raison_etape` : « etape_stalled »), qui ferme la tâche ; le texte dit reste celui
+   de la raison d'origine (`corps_etat.raison_dite`). Test croisé : sélecteur et `MoveTask`.
+2. **Au-delà de 40 m, « j'y vais » puis « too_far » en boucle.** **Corrigé** : `par_etapes`
+   seulement jusqu'à la borne du régisseur, désormais **source unique**
+   (`theatre_contrats.objets.GOTO_MAX_DISTANCE_M`, reprise telle quelle par
+   `didier_rehearsal.contracts` ; `goto.py` inchangé). Plus loin : « pas_ici » d'emblée.
+3. **Retour seul vers la route depuis 30-40 m.** `_finir` armait la reprise « après geste » à la
+   fin d'une suite. **Décidé (prudence roues)** : aucune reprise automatique après une suite par
+   étapes, arrivée ou abandon ; David dit go. **Codé** : `Selecteur.loin_de_sa_route`, posé au départ
+   de la suite (la reprise déjà armée tombe), levé quand la route revient à « on ». Tant qu'il est
+   posé, aucune reprise ne s'arme : ni à la fin de la suite, ni après un stop de Didier ou un
+   « regarde » qui la coupe, ni à la fin d'un geste qui la suit (pivot T95 compris).
+
+Mineurs : `derniere` non dite = abandon (ci-dessus) ; tests ajoutés pour un stop de Didier ou un
+« regarde » suivi d'une issue « arrived » non finale de l'étape coupée, un nouvel ordre de David et
+un pivot T95 en cours de suite, un objet à 55 m et à 40 m pile au tableau. **Non fait** : couper une
+étape en vol à 300 s. La borne est lue au départ de chaque étape ; une suite dure donc au plus
+300 s plus une étape, elle-même bornée à 60 s par `goto.py`. Couper en vol demanderait un « stop »
+de plus, sans gain de sécurité. **Garde « séance »** : laissée telle quelle. Un ordre de David passe
+hors séance (R2 ne vise que les initiatives) ; une suite aussi, ses étapes comprises.
+
+**Risque à mesurer en sim** : une étape de 10 m à la vitesse du sim doit tenir dans les 60 s de
+`goto.py`. Mesuré à la fumée du 10/12 : 3,2 m en 10 s, donc environ 35 s. Une vitesse réduite
+(fader, rue) peut la faire finir en « etape_timeout ». C'est un abandon sûr, mais la suite
+s'arrête.
+
 Tests gravés, et une mutation par garde qui les fait rougir :
 
-- `didier_jeu/test/test_approche_par_etapes.py` (17 tests) ;
-- `didier_rehearsal/test/test_director_etapes.py` (13) ;
-- `theatre_contrats/test/test_objets.py` (+4) ;
-- `didier_perception/test/test_tableau.py` (+2).
+- `didier_jeu/test/test_approche_par_etapes.py` (24 tests depuis la relecture Fable) ;
+- `didier_rehearsal/test/test_director_etapes.py` (14) ;
+- `theatre_contrats/test/test_objets.py` (+4) et `test_corps_etat.py` (+1) ;
+- `didier_perception/test/test_tableau.py` (+3) ;
+- `didier_vision/test/unit/test_move_task.py` (+5, le test croisé du point 1).
 
 **Réplique vérifiée** (10/12, 8 appels, API Anthropic directe ; brut
 [`2026-12-10-t115-approche.json`](../seances/bancs/2026-12-10-t115-approche.json)) : code de prod, personnage
@@ -811,8 +846,17 @@ Tests gravés, et une mutation par garde qui les fait rougir :
 - jamais « trop loin », jamais d'arrivée prétendue ;
 - « boulons » une fois (bougon, T114).
 
-Épreuves à rejouer en sim : `objets`, `a1`, `conversation`, `corps_sur`. Il n'existe pas encore
-d'épreuve « rapproche-toi du banc à 22 m » : à écrire.
+Épreuves à rejouer en sim : `objets`, `a1`, `conversation`, `corps_sur`. L'épreuve `objets` grave
+le nouveau contrat depuis le 10/12 (elle était rouge 9/13 sur `d2ea0815` : son E2 testait encore le
+refus). **E2a-e**, banc à 22 m :
+
+- accepté `par_etapes`, la garde de la bouche le laisse passer ;
+- une première étape arrêtée à au moins la distance moins 10 m (12,3 m attendus) ;
+- roues : au plus 10,5 m pour cette étape, arrivée en 75 s au plus ;
+- étape 2 envoyée seulement après la fin de l'étape 1.
+
+**E2f-h**, vélo à 45 m : refusé « pas_ici » par la bouche et par le sélecteur, sans « j'y vais » ;
+aucun ordre, aucune roue.
 
 ## 10. Limites de cette étude
 
