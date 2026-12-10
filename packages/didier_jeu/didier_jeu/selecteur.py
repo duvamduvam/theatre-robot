@@ -121,7 +121,8 @@ test/test_ordres_propositions.py pour le lot S1) :
   (sur_proposition, test/test_proposition_arret.py) ;
 - APPROCHE PAR ÉTAPES (S4-d suite, 10/12) : un « aller voir » de David vers un objet `par_etapes`
   passe (« accepted » + par_etapes) puis part en étapes, tableau relu à chaque arrêt ; règles dans
-  didier_jeu/approche.py, tests dans test/test_approche_par_etapes.py ;
+  didier_jeu/approche.py, tests dans test/test_approche_par_etapes.py ; après une suite, aucune
+  reprise automatique tant que la route n'est pas revenue à « on » (loin_de_sa_route) ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -252,6 +253,11 @@ class Selecteur:
         # (_reprise_due) ; `ordre` : le geste de David suspendu par son arrêt (règle R4), ré-émis
         # à la place du « go ».
         self.reprise: Optional[dict] = None
+        # Une approche PAR ÉTAPES l'a mené loin de sa route (relecture Fable T115, point 3, décision
+        # prudence roues) : aucune reprise automatique (ni après la suite, arrivée ou abandon, ni après
+        # un arrêt de lui-même ou un geste qui suit) tant que la route n'est pas revenue à « on » —
+        # c'est David qui le relance. Posé au départ de la suite, levé par sur_route_state.
+        self.loin_de_sa_route = False
         self.presence_t: Optional[float] = None
         self.ordre: Optional[dict] = None          # {"action", "cible", "cmd"} : ordre de la console, part au tick (R6)
         self.ignores: Dict[str, float] = {}        # cible -> t de fin
@@ -651,6 +657,9 @@ class Selecteur:
             # David — l'effacer là rendrait R4 inopérant ; la Route OFF de David arrive par sa
             # cause, sur_route_cause.)
             self._oublier_suspendu("la route repart")
+            if self.loin_de_sa_route:
+                self.loin_de_sa_route = False
+                self._journal("approche", "la route repart : il peut de nouveau reprendre de lui-même")
         self.route_state = etat
         e = self.en_cours
         if e is not None and etat == "goto":
@@ -743,10 +752,21 @@ class Selecteur:
             # S4-d suite : ce qu'a fait la suite entière ; une étape arrivée qui n'est pas la
             # dernière (dit par le régisseur, False explicite) -> réévaluation, étape suivante.
             e.approche["parcouru"] += parcouru or 0.0
-            parcouru = e.approche["parcouru"]
             if resultat == "arrived" and e.approche["derniere"] is False:
                 self._approche_suivante(e, now)
-                return
+            elif resultat == "arrived" and e.approche["derniere"] is True:
+                self._issue_geste(corps_etat.GESTE_ARRIVE, None, e.approche["parcouru"], now)
+                self._finir(now, "il est arrivé")
+            elif resultat == "arrived":
+                # Relecture Fable T115 : « dernière » jamais dite -> abandon, jamais « arrivé ».
+                self._abandonner_approche(e, "derniere_inconnue", now, f"étape {e.approche['rang']} arrivée sans "
+                                          "que le régisseur dise si c'était la dernière")
+            else:
+                # Étape abandonnée par la route : raison PRÉFIXÉE, la bouche ferme sa tâche (point 1).
+                code = "corps_sur" if self._corps_verrouille() else corps_etat.raison_etape(raison or resultat)
+                self._abandonner_approche(e, code, now, f"étape {e.approche['rang']} abandonnée en route "
+                                          f"({raison or resultat})")
+            return
         if resultat == "arrived":
             self._issue_geste(corps_etat.GESTE_ARRIVE, None, parcouru, now)
         else:
@@ -786,7 +806,7 @@ class Selecteur:
         raison = payload.get("reason")
         if e.approche is not None:
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
-            self._abandonner_approche(e, effet if isinstance(effet, str) else None, now,
+            self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
                                       f"le régisseur refuse l'étape {e.approche['rang']} ({effet})")
             return
         self._issue_geste(corps_etat.GESTE_REFUSE, effet if isinstance(effet, str) else None, 0.0, now)
@@ -848,7 +868,9 @@ class Selecteur:
                           "de David", source=source, origine=origine)
             self.pourquoi_courant = "David « stop » : arrêté jusqu'à son go"
         else:
-            reste = " ; David a déjà posé le verrou : il attend son go" if self.verrou_david else ""
+            reste = " ; David a déjà posé le verrou : il attend son go" if self.verrou_david else (
+                " ; loin de sa route après une approche par étapes : il attend le go de David"
+                if self.loin_de_sa_route else "")
             self._journal("relais_stop", f"Didier « stop » → il s'arrête tout de suite, sans verrou{reste}",
                           source=source, origine=origine)
             self._armer_reprise(now, "il s'est arrêté de lui-même", genre=corps_etat.DIDIER_STOP)
@@ -875,6 +897,7 @@ class Selecteur:
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
                           "de lui-même", arrete=True)
             return
+        loin = self.loin_de_sa_route     # point 3 (relecture Fable T115) : il ne repartira pas seul
         if self.route_state not in ("on", "goto"):
             self._journal("pause_regard", f"« regarde » : il n'est pas en route ({self.route_state or 'inconnu'})"
                           " → il regarde sur place", arrete=True)
@@ -884,10 +907,11 @@ class Selecteur:
         e = self.en_cours
         if e is not None and (e.candidat.deplacement or e.candidat.action == "lubie"):
             self._annuler(now, "« regarde » : il s'arrête pour regarder")
-        self._journal("pause_regard", "« regarde » → il s'arrête et regarde, il repartira seul", arrete=False,
+        suite = ", David le relancera (loin de sa route)" if loin else ", il repartira seul"
+        self._journal("pause_regard", f"« regarde » → il s'arrête et regarde{suite}", arrete=False,
                       origine=origine)
         self._armer_reprise(now, "regard terminé", genre=corps_etat.DIDIER_PAUSE)
-        self.pourquoi_courant = "il s'arrête pour regarder ; il repartira seul"
+        self.pourquoi_courant = f"il s'arrête pour regarder{suite.replace(',', ' ;', 1)}"
         self._publier_intention(now)
 
     def sur_proposition(self, raw, now: float) -> None:
@@ -1272,6 +1296,13 @@ class Selecteur:
         de fin de déplacement — si la route a repris entre-temps, rien à relancer. `genre` : la
         cause de l'arrêt dans l'état du corps (corps_etat.REPRISES, lot S2a)."""
         if self.verrou_david:
+            return
+        if self.loin_de_sa_route:
+            # Point 3 (relecture Fable T115) : loin de sa route après une approche par étapes, il ne
+            # repart jamais seul vers elle (30-40 m d'une traite) — David le relance.
+            self.reprise = None
+            self._journal("reprise_annulee", f"{pourquoi}, loin de sa route après une approche par étapes → "
+                          "il ne repartira pas de lui-même, David le relance")
             return
         if apres_geste and not self.en_seance:
             # R2 : l'arrêt de fin de geste n'est pas le sien — hors séance, David relance. La
@@ -1669,6 +1700,8 @@ class Selecteur:
         e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
                                                        "derniere": None})
         self.en_cours = e
+        self._desarmer_reprise("approche par étapes : seul David le relancera")
+        self.loin_de_sa_route = True
         self._noter_geste(c.detail["demande"], corps_etat.GESTE_EN_COURS, None, None, now)
         self._journal("approche", f"« {o.nom} » est {tableau_objets.ou_dit(o) or 'loin'}, au-delà de "
                       f"{tableau_objets.PORTEE_M:g} m : il y va par étapes d'au plus {tableau_objets.ETAPE_MAX_M:g} m, "
@@ -1705,7 +1738,10 @@ class Selecteur:
 
     def _abandonner_approche(self, e: Engagement, raison: Optional[str], now: float, pourquoi: str) -> None:
         """Fin d'une suite sans arriver : ABANDONNÉE (la bouche l'a crue partie, elle a pu rouler),
-        avec ce qu'elle a parcouru ; réfractaires et fatigue rendus si rien n'a roulé (1re étape)."""
+        avec ce qu'elle a parcouru ; réfractaires et fatigue rendus si rien n'a roulé (1re étape).
+        `raison` ne poursuit JAMAIS la tâche de la bouche : codes de la suite (approche.raison_d_arret,
+        « sans_suite », « derniere_inconnue », « corps_sur ») ou raison du régisseur préfixée
+        (corps_etat.raison_etape). Aucune reprise ne s'arme (loin_de_sa_route)."""
         if e.approche["rang"] <= 1 and not e.approche["parcouru"]:
             self._rendre_refractaires(e)
         self._issue_geste(corps_etat.GESTE_ABANDONNE, raison, e.approche["parcouru"], now)

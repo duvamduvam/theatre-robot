@@ -21,13 +21,24 @@ Mutants vérifiés à la main (10/12), chacun rougit :
   - suite suspendue par un stop de Didier (R4) et rejouée         -> test_stop_de_didier_coupe_la_suite_sans_reprise
   - `derniere` absent lu comme « pas la dernière »                -> test_derniere_non_dite_vaut_derniere
   - ré-émission R4 qui lance une suite                            -> test_reemission_r4_ne_lance_jamais_une_suite
+Relecture Fable T115 (10/12), mutants vérifiés à la main, chacun rougit :
+  - raison du régisseur NON préfixée (point 1 : la bouche poursuivait sa tâche)
+                                       -> test_etape_abandonnee_par_la_route_ferme_la_tache_de_la_bouche,
+                                          test_regisseur_refuse_une_etape_abandon_avec_le_parcouru
+  - reprise armée après la suite (point 3, _finir / _armer_reprise sans loin_de_sa_route)
+                                       -> test_arrivee_finale_aucune_reprise_vers_la_route,
+                                          test_stop_de_didier_coupe_la_suite_sans_reprise,
+                                          test_regarde_pendant_une_etape_coupe_la_suite_sans_reprise
+  - loin_de_sa_route jamais levé       -> test_route_revenue_a_on_la_reprise_revient
+  - reprise d'avant la suite gardée    -> test_reprise_armee_avant_la_suite_tombe
+  - `derniere` absent lu comme arrivée -> test_derniere_non_dite_abandon_jamais_arrive
 """
 from conftest import fabriquer
 
 from theatre_contrats import corps_etat
 from theatre_contrats.objets import Objet, Tableau
 
-from test_selecteur import GO_DIDIER, STOP_DAVID, STOP_DIDIER, jouer, journal, moves
+from test_selecteur import GO_DAVID, GO_DIDIER, STOP_DAVID, STOP_DIDIER, jouer, journal, moves
 from test_corps_etat_jeu import ARME, VERROU
 from test_reponse_bouche import bouche, reponses
 
@@ -200,20 +211,138 @@ def test_stop_de_david_coupe_toute_la_suite():
 
 
 def test_stop_de_didier_coupe_la_suite_sans_reprise():
-    """Un stop de Didier pendant une étape coupe la suite : jamais suspendue (R4) ni rejouée ; la
-    reprise de SA route (go après le silence tiré, 17,1 s) seulement."""
-    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte(2)),
-                                     (25.0, bouche(STOP_DIDIER)), (25.2, arrive(2.0, "cancelled"))], t1=60.0)
-    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, STOP_DIDIER), (42.1, GO_DIDIER)]
-    assert [p["pourquoi"] for _, p in journal(out, "ordre_suspendu")] == [
-        "suite d'étapes coupée (aller voir « le banc », étape 2) : jamais reprise seule"]
+    """Un stop de Didier pendant une étape coupe la suite : jamais suspendue (R4) ni rejouée, et
+    — point 3 de la relecture Fable (décision prudence roues) — AUCUNE reprise de sa route : il est
+    loin d'elle, David le relance. (Avant : « go » d'origine didier à 42,1 s.) Une issue « arrived »
+    non finale de l'étape coupée, arrivée APRÈS le stop, ne relance rien."""
+    for issue in (arrive(2.0, "cancelled"), arrive(2.0)):
+        s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte(2)),
+                                         (25.0, bouche(STOP_DIDIER)), (25.2, issue)], t1=60.0)
+        assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, STOP_DIDIER)]
+        assert geste(s) == {"demande": AV, "etat": "abandonne", "raison": "annule", "parcouru_m": None}
+        assert s.reprise is None
+        assert [p["pourquoi"] for _, p in journal(out, "ordre_suspendu")] == [
+            "suite d'étapes coupée (aller voir « le banc », étape 2) : jamais reprise seule"]
+        assert [p["pourquoi"] for _, p in journal(out, "relais_stop")] == [
+            "Didier « stop » → il s'arrête tout de suite, sans verrou ; loin de sa route après une approche "
+            "par étapes : il attend le go de David"]
 
 
 def test_regisseur_refuse_une_etape_abandon_avec_le_parcouru():
-    refus = lambda s, t: s.sur_move_reply({"demande": etape(2), "effect": "no_pose", "reason": None,  # noqa: E731
-                                           "name": None, "source": "director"}, t)
-    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, refus)])
-    assert geste(s) == {"demande": AV, "etat": "abandonne", "raison": "no_pose", "parcouru_m": 10.0}
+    """Refus d'une étape par le régisseur : abandon, raison PRÉFIXÉE (point 1 : « too_far » ou
+    « no_pose » nus auraient pu poursuivre la tâche de la bouche), texte de la raison d'origine."""
+    for effet in ("no_pose", "too_far"):
+        refus = lambda s, t, effet=effet: s.sur_move_reply({"demande": etape(2), "effect": effet,  # noqa: E731
+                                                            "reason": None, "name": None, "source": "director"}, t)
+        s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, refus)],
+                                        t1=60.0)
+        assert geste(s) == {"demande": AV, "etat": "abandonne", "raison": f"etape_{effet}", "parcouru_m": 10.0}
+        assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
+    assert corps_etat.raison_dite("etape_no_pose") == "tu ne savais pas où tu étais"
+    assert corps_etat.raison_dite("etape_too_far") == "c'est trop loin"
+
+
+def test_etape_abandonnee_par_la_route_ferme_la_tache_de_la_bouche():
+    """Point 1 de la relecture Fable : une étape abandonnée par goto (calage, délai, détour, sortie de
+    trajectoire, trop loin) finit la suite avec la raison PRÉFIXÉE — hors des raisons qui poursuivent
+    la tâche de la bouche (didier_vision MoveTask.CONTINUE_REASONS : le LLM réémettait « aller voir »,
+    ordre neuf, compteurs remis à zéro). Pas d'étape de plus, pas de reprise."""
+    for raison in ("stalled", "timeout", "max_travel", "off_track", "too_far"):
+        s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(4.0, "aborted", raison))],
+                                        t1=60.0)
+        assert moves(out) == [(1.0, etape(1))], raison
+        assert geste(s) == {"demande": AV, "etat": "abandonne", "raison": f"etape_{raison}", "parcouru_m": 4.0}
+        assert s.reprise is None and s.en_cours is None
+    assert corps_etat.raison_etape("stalled") == "etape_stalled"
+    assert corps_etat.raison_etape(None) == "etape_inconnue"
+    assert corps_etat.raison_dite("etape_stalled") == "tu étais bloqué"
+    assert corps_etat.raison_dite("etape_off_track") == corps_etat.RAISON_INCONNUE
+
+
+def test_arrivee_finale_aucune_reprise_vers_la_route():
+    """Point 3 (décision prudence roues) : arrivé au bout d'une suite, il est loin de sa route — il
+    n'y repart JAMAIS seul (avant : « go » d'origine didier après le silence tiré). David le relance."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 90.0, DEBUT + [
+        (20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte(2, derniere=True)),
+        (30.0, tableau(banc(2.5))), (30.0, arrive(9.8))])
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
+    assert geste(s)["etat"] == "arrive" and s.reprise is None and s.loin_de_sa_route
+    assert [p["pourquoi"] for _, p in journal(out, "reprise_annulee")] == [
+        "geste terminé, loin de sa route après une approche par étapes → il ne repartira pas de lui-même, "
+        "David le relance"]
+
+
+def test_route_revenue_a_on_la_reprise_revient():
+    """Le go de David remet la route à « on » : loin_de_sa_route tombe, un stop de Didier ré-arme
+    sa reprise comme avant (17,1 s de silence tiré)."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 80.0, DEBUT + [
+        (20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte(2, derniere=True)),
+        (30.0, tableau(banc(2.5))), (30.0, arrive(9.8)),
+        (40.0, bouche(GO_DAVID)), (40.5, lambda s, t: s.sur_route_state("on", t)),
+        (50.0, bouche(STOP_DIDIER))])
+    assert not s.loin_de_sa_route
+    assert [m for t, m in moves(out) if t >= 40.0] == [GO_DAVID, STOP_DIDIER, GO_DIDIER]
+
+
+def test_reprise_armee_avant_la_suite_tombe():
+    """Une reprise déjà armée (stop de Didier) ne survit pas au départ d'une suite (sinon un geste
+    qui coupe la suite sans réarmer — ordre de la console — la laisserait partir de loin) : à la fin
+    de la suite, aucun « go » de lui-même."""
+    s = fabriquer(pools={})
+    jouer(s, 0.0, 1.05, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV))])
+    assert s.reprise is None and s.en_cours is not None
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 60.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)), (1.1, accepte(1)),
+                               (5.0, tableau(banc(12.3))), (5.0, arrive(10.0, "aborted", "stalled"))])
+    assert moves(out) == [(0.5, STOP_DIDIER), (1.0, etape(1))]
+    assert s.reprise is None
+
+
+def test_regarde_pendant_une_etape_coupe_la_suite_sans_reprise():
+    """« Regarde » de la bouche pendant une étape : arrêt sans verrou, la suite tombe (« annule »),
+    il regarde, et ne repart pas seul (point 3) ; l'issue « arrived » non finale de l'étape coupée,
+    arrivée après, ne relance rien."""
+    regarde = {"cmd": "pause", "origine": "david", "cote": "gauche"}
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte(2)),
+                                     (25.0, bouche(regarde)), (25.2, arrive(2.0))], t1=60.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, STOP_DIDIER)]
+    assert geste(s)["raison"] == "annule" and s.reprise is None and s.en_cours is None
+    assert [p["pourquoi"] for _, p in journal(out, "pause_regard")] == [
+        "« regarde » → il s'arrête et regarde, David le relancera (loin de sa route)"]
+
+
+def test_nouvel_ordre_de_david_pendant_une_suite():
+    """Un nouvel « aller voir » de David pendant une étape : la suite tombe (« annule »), le nouvel
+    ordre part ; l'issue tardive de l'étape coupée n'enchaîne aucune étape de l'ancienne suite."""
+    proche = Objet(id="carte/table", nom="table", alias=("table",), x=17.0, y=0.0, distance_m=3.0,
+                   azimut_deg=0.0, cote="devant", atteignable=True)
+    av_table = {"cmd": "aller_voir", "objet": "table", "id": "carte/table", "origine": "david", "n": 8}
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3), proche)), (20.0, arrive(10.0)),
+                                     (20.1, accepte(2)), (25.0, bouche(av_table)), (25.2, arrive(2.0))], t1=40.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, av_table)]
+    assert [p["pourquoi"] for _, p in journal(out, "annulation")][-1].startswith("David demande : aller voir")
+
+
+def test_pivot_t95_pendant_une_suite():
+    """« Regarde l'éléphant » (derrière lui, hors de la course du cou) pendant une étape : le corps
+    pivote (ordre de David, T95), la suite tombe, et la fin du pivot n'arme aucune reprise (il est
+    loin de sa route)."""
+    elephant = Objet(id="carte/elephant", nom="elephant", alias=("éléphant",), x=12.0, y=3.0, distance_m=3.6,
+                     azimut_deg=120.0, cote="gauche", atteignable=True)
+    regarde = {"cmd": "pause", "origine": "david", "objet": "éléphant", "n": 9}
+    pivot = {"cmd": "tourner_vers", "objet": "elephant", "id": "carte/elephant", "origine": "david", "n": 9}
+    fin_pivot = lambda s, t: s.sur_goto_result({"name": "vers elephant", "result": "arrived",  # noqa: E731
+                                                "reason": "arrived", "travelled": 0.0}, t)
+    acc_pivot = lambda s, t: s.sur_move_reply({"demande": pivot, "effect": "accepted", "reason": None,  # noqa: E731
+                                               "name": "vers elephant", "source": "director"}, t)
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3), elephant)), (20.0, arrive(10.0)),
+                                     (20.1, accepte(2)), (25.0, bouche(regarde)), (25.1, acc_pivot),
+                                     (25.2, arrive(2.0, "aborted", "goto_suivant")), (30.0, fin_pivot)], t1=70.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2)), (25.0, pivot)]
+    assert geste(s) == {"demande": pivot, "etat": "arrive", "raison": None, "parcouru_m": 0.0}
+    assert s.reprise is None
 
 
 def test_regisseur_muet_sur_une_etape():
@@ -223,13 +352,16 @@ def test_regisseur_muet_sur_une_etape():
     assert [r for t, r in reponses(out) if t > 1.0] == []      # la bouche l'apprend par corps/etat
 
 
-def test_derniere_non_dite_vaut_derniere():
-    """Une réponse acceptée sans `derniere` (régisseur d'avant) : sens sûr, aucune étape de plus."""
+def test_derniere_non_dite_abandon_jamais_arrive():
+    """Une réponse acceptée sans `derniere` (régisseur d'avant) : sens sûr, aucune étape de plus, et
+    la suite finit ABANDONNÉE (relecture Fable T115) — jamais « arrivé » devant un objet qu'il n'a
+    peut-être pas atteint."""
     s2 = fabriquer(pools={})
     out = jouer(s2, 0.0, 25.0, [(0.0, scene), (1.0, bouche(AV)), (1.1, accepte(1, derniere=None)),
                                 (20.0, tableau(banc(12.3))), (20.0, arrive(10.0))])
     assert moves(out) == [(1.0, etape(1))]
-    assert geste(s2)["etat"] == "arrive"
+    assert geste(s2) == {"demande": AV, "etat": "abandonne", "raison": "derniere_inconnue", "parcouru_m": 10.0}
+    assert corps_etat.raison_dite("derniere_inconnue") == "tu ne savais plus si tu étais arrivé"
 
 
 def test_reemission_r4_ne_lance_jamais_une_suite():

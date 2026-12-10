@@ -18,6 +18,15 @@ de l'objet et dit si c'est la dernière (`derniere`). Ce module dit seulement :
 Ce qui coupe la suite AILLEURS (le sélecteur) : tout ce qui annule un geste (stop de David ou de
 Didier, nouvel ordre, Route OFF qui fait échouer l'étape…) — et un stop de Didier ne la suspend
 jamais (pas de reprise R4 d'une suite : elle ne repart jamais seule).
+Relecture Fable T115 (10/12) : une étape abandonnée par la route ou refusée par le régisseur finit
+la suite avec une raison PRÉFIXÉE (corps_etat.raison_etape) — la bouche ferme alors sa tâche au
+lieu de réémettre l'« aller voir » (ordre neuf, compteurs remis à zéro) ; une étape arrivée sans
+`derniere` dit finit en abandon (« derniere_inconnue »), jamais en « arrivé » ; et, décision de
+prudence roues, AUCUNE reprise automatique vers la route après une suite (arrivée ou abandon,
+ni après un arrêt de lui-même ensuite) tant que la route n'est pas revenue à « on » : David le
+relance (selecteur.loin_de_sa_route). La borne de durée (ETAPES_DUREE_MAX_S) est lue au départ de
+chaque étape : la suite dure au plus cette borne plus UNE étape, elle-même bornée par goto.py
+(GOTO_TIMEOUT_S, 60 s) — couper une étape en vol demanderait un « stop » de plus, non retenu.
 """
 from typing import Optional
 

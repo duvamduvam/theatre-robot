@@ -357,8 +357,34 @@ RAISONS_GESTE = {
     "sans_progres": "tu ne t'en rapprochais plus",
     "etapes_max": "c'était plus loin que prévu, tu t'es arrêté en route",
     "etapes_duree": "c'était plus loin que prévu, tu t'es arrêté en route",
+    # Le régisseur n'a pas dit si l'étape arrivée était la dernière (relecture Fable T115) : sens
+    # sûr, la suite s'arrête là, jamais « arrivé ».
+    "derniere_inconnue": "tu ne savais plus si tu étais arrivé",
 }
 RAISON_INCONNUE = "pour une raison que tu ne connais pas"
+# Abandon d'une ÉTAPE d'approche par le régisseur ou la route (relecture Fable T115, point 1) : la
+# raison du régisseur (« stalled », « timeout », « too_far »…) est PRÉFIXÉE. Sans préfixe, la bouche
+# (didier_vision MoveTask.CONTINUE_REASONS) poursuivait sa tâche : le LLM réémettait « aller voir »,
+# lu comme un ordre neuf de David, et la suite repartait seule, compteurs (étapes, durée) remis à
+# zéro. Préfixée, la raison FERME la tâche (abandon dit une fois) ; son texte reste celui de la
+# raison d'origine (raison_dite).
+PREFIXE_ETAPE = "etape_"
+
+
+def raison_etape(raison) -> str:
+    """La raison d'abandon d'une suite par étapes pour une raison venue du régisseur ou de la
+    route : « stalled » -> « etape_stalled » ; illisible -> « etape_inconnue »."""
+    return PREFIXE_ETAPE + (raison if isinstance(raison, str) and raison else "inconnue")
+
+
+def raison_dite(code) -> str:
+    """Une raison de fin de geste en clair (RAISONS_GESTE), préfixe d'étape compris (raison_etape :
+    le texte de la raison d'origine) ; inconnue -> RAISON_INCONNUE."""
+    if not isinstance(code, str):
+        return RAISON_INCONNUE
+    if code.startswith(PREFIXE_ETAPE) and code not in RAISONS_GESTE:
+        code = code[len(PREFIXE_ETAPE):]
+    return RAISONS_GESTE.get(code, RAISON_INCONNUE)
 COTES_TETE = {"devant": "devant toi", "gauche": "sur ta gauche", "droite": "sur ta droite",
               "derriere": "derrière toi"}
 
@@ -404,7 +430,7 @@ def geste_dit(demande) -> str:
 def _phrase_geste(g: Geste) -> Optional[str]:
     """Le dernier geste FINI en une phrase (le geste en cours est dit par la marche)."""
     quoi = f"Ton dernier geste ({geste_dit(g.demande)})"
-    raison = RAISONS_GESTE.get(g.raison, RAISON_INCONNUE) if isinstance(g.raison, str) else RAISON_INCONNUE
+    raison = raison_dite(g.raison)
     apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
     if g.etat == GESTE_ARRIVE:
         return f"{quoi} est fini : tu es arrivé{apres}."
