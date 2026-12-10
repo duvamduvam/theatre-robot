@@ -220,7 +220,8 @@ class TableauObjets:
                     and b["sigma_m"] <= SIGMA_ATTEIGNABLE_M
                     and ("carte" in b["sources"] or b["age"] < ATTEIGNABLE_VU_S))
             atteignable = sure and d <= contrat.PORTEE_M
-            par_etapes = sure and d > contrat.PORTEE_M
+            # Pas au-delà de la borne du régisseur (relecture Fable T115, point 2) : plus loin, « pas ici ».
+            par_etapes = sure and contrat.PORTEE_M < d <= contrat.GOTO_MAX_DISTANCE_M
             sortie.append(Objet(
                 id=b["id"], nom=nom, desc=b["desc"], alias=tuple(b["alias"]), sources=b["sources"],
                 repere=b["repere"], x=_arrondi(b["x"], 3), y=_arrondi(b["y"], 3),

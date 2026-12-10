@@ -240,6 +240,8 @@ def test_bornes_d_approche_gravees():
     assert objets.ETAPES_MAX == 5
     assert objets.ETAPES_DUREE_MAX_S == 300.0
     assert objets.ETAPE_PROGRES_MIN_M == 1.0
+    # Relecture Fable T115, point 2 : la borne du régisseur, source unique (au-delà, pas par étapes).
+    assert objets.GOTO_MAX_DISTANCE_M == 40.0
 
 
 def test_decoder_par_etapes():

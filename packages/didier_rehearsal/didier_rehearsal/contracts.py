@@ -8,6 +8,7 @@ structurellement SOUS la télécommande (100) et le web (50) ; le twist_deadman
 (400 ms) reste derrière. Il n'existe AUCUN autre chemin de ce package vers les
 roues : /cmd_vel final n'est jamais publié ici.
 """
+from theatre_contrats import objets as _objets
 from theatre_contrats.domaine import DOMAINE_SIM, lire_domaine
 
 # --- Topics -----------------------------------------------------------------
@@ -146,7 +147,8 @@ GOTO_EMPRISE_INCONNUE_M = 1.5
 GOTO_MIN_STANDOFF_M = 0.8
 # Bornes de sûreté (spec §3-§4, tests gravés + mutation) :
 #  - refus au-delà de cette distance pose -> objet (régisseur ET route_driver) ;
-GOTO_MAX_DISTANCE_M = 40.0
+#    (valeur au contrat theatre_contrats.objets, source unique : l'écrivain du tableau s'en sert aussi) ;
+GOTO_MAX_DISTANCE_M = _objets.GOTO_MAX_DISTANCE_M
 #  - abandon au-delà de cette durée de manœuvre ;
 GOTO_TIMEOUT_S = 60.0
 #  - abandon au-delà de ce multiple de la distance initiale parcouru (détour,

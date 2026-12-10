@@ -31,7 +31,8 @@ Un objet (§6.2) : {"id", "nom", "desc", "alias", "sources", "repere", "x", "y",
 sol de l'objet autour de (x, y) — majorant de sa géométrie de collision — ; null = taille
 inconnue (la régie prend alors une borne prudente pour s'arrêter devant, revue O1 du 19/11).
 `atteignable` = position sûre ET à portée (≤ PORTEE_M) : un seul geste ; `par_etapes` (S4-d suite,
-10/12) = position sûre mais AU-DELÀ de la portée : on y va par étapes (cf. ETAPE_MAX_M). Les deux
+10/12) = position sûre, AU-DELÀ de la portée et pas plus loin que GOTO_MAX_DISTANCE_M : on y va par
+étapes (cf. ETAPE_MAX_M). Les deux
 s'excluent ; absents ou faux sur le fil -> False (défaut sûr : refusé comme avant).
 
 Robustesse du décodeur (revue O1, 19/11) : le payload vient d'un autre processus ; un nombre
@@ -65,6 +66,11 @@ PORTEE_M = 10.0
 # 1, 2…) : le régisseur s'arrête alors à max(arrêt normal, distance − ETAPE_MAX_M) de l'objet —
 # une étape avance d'au plus ETAPE_MAX_M, la dernière finit devant lui. Le sélecteur est seul
 # à enchaîner (didier_jeu.selecteur, `approche`) ; ces bornes sont lues là, jamais recopiées.
+# Borne de distance d'un « aller voir » au régisseur (m) : au-delà, goto.py refuse (« too_far »).
+# SOURCE UNIQUE (relecture Fable T115, point 2) : didier_rehearsal.contracts.GOTO_MAX_DISTANCE_M la
+# reprend telle quelle, et l'écrivain du tableau ne dit `par_etapes` qu'en deçà — un objet plus
+# loin est refusé d'emblée (« pas_ici ») au lieu d'un « j'y vais » suivi de « too_far » en boucle.
+GOTO_MAX_DISTANCE_M = 40.0
 ETAPE_MAX_M = PORTEE_M        # une étape avance d'au plus 10 m
 ETAPES_MAX = 5                # déplacements d'une suite, la dernière étape comprise (40 m / 10 + 1)
 ETAPES_DUREE_MAX_S = 300.0    # aucune étape ne part plus de 300 s après le début de la suite

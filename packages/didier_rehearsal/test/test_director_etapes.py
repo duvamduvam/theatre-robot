@@ -109,3 +109,11 @@ def test_etape_aller_voir_pur():
     assert etape_aller_voir(banc, 4.0, GARDE) == (2.5, True)
     # Jamais plus long qu'un aller voir ordinaire : le standoff n'est jamais sous l'arrêt normal.
     assert all(etape_aller_voir(banc, d / 10, GARDE)[0] >= 2.5 for d in range(0, 400))
+
+
+def test_borne_de_distance_source_unique():
+    """Relecture Fable T115, point 2 : la borne de 40 m de goto.py est CELLE du contrat des objets,
+    que l'écrivain du tableau lit pour `par_etapes` — une seule valeur, jamais deux qui divergent."""
+    from didier_rehearsal import contracts
+    from theatre_contrats import objets
+    assert contracts.GOTO_MAX_DISTANCE_M == objets.GOTO_MAX_DISTANCE_M == 40.0

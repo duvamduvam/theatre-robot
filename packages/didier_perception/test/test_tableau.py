@@ -278,3 +278,21 @@ def test_par_etapes_vu_doit_etre_revu():
     s.poser_pose("monde", 0.0, 0.0, 0.0)
     s.observer("vélo", "monde", 14.0, 0.0, 1.2, 0.0)        # sigma 1,2 > 1 m : pas une cible
     assert [o.par_etapes for o in s.instantane(1.0)] == [False]
+
+
+def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
+    """Relecture Fable T115, point 2 : au-delà de 40 m (GOTO_MAX_DISTANCE_M, la borne de goto.py), le
+    régisseur refuse (« too_far ») — l'écrivain ne dit donc PAS `par_etapes` : la bouche refuse
+    d'emblée (« pas_ici ») au lieu de « j'y vais » suivi de « too_far » en boucle. Depuis (14 ; 0) :
+    la grue jaune à 36,1 m l'est, le vélo à 45,3 m non."""
+    lu = _tableau_a(14.0, 0.0, 0.0)
+    par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
+    assert par_id["carte/grue_jaune"] == (36.1, False, True)
+    assert par_id["carte/velo_cadenas"] == (45.3, False, False)
+    assert objets.GOTO_MAX_DISTANCE_M == 40.0
+    # Vu à 55 m (repère fixe, revu) : pas par étapes ; 40 m pile l'est, 40,1 m non.
+    for d, attendu in ((55.0, False), (40.0, True), (40.1, False)):
+        t = TableauObjets()
+        t.poser_pose("monde", 0.0, 0.0, 0.0)
+        t.observer("vélo", "monde", d, 0.0, 0.3, 0.0)
+        assert [(o.distance_m, o.par_etapes) for o in t.instantane(1.0)] == [(d, attendu)], d
