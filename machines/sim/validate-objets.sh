@@ -23,17 +23,30 @@
 #       Pose FINALE : goto.py ne recule jamais et finit par un pivot sur place (FACE) — le centre
 #       de Didier n'est jamais plus près de l'objet qu'à l'arrêt.
 #   E1e face à lui (± 10°)
-# E2 « le banc », il n'est pas là (la séance du 15/11) : Didier à (14 ; 0), cap 0 ; la demande part
-#    quand même sur rehearsal/chat_move (une bouche dont la garde aurait sauté : on éprouve la
-#    SECONDE ligne, le sélecteur ; la garde du chat est éprouvée par les tests unitaires de
-#    didier_vision, test_aller_voir_le_banc_a_22_m_jamais_publie_et_dit_ou_il_est)
-#   E2a le tableau dit le banc PAS ICI, 22,3 m (± 0,3) devant, ni en vue ni atteignable
-#   E2b réponse du sélecteur : dropped / pas_ici, distance_m 22,3 (± 0,3), côté devant, en ≤ 1 s
-#   E2c zéro ordre : rien sur jeu/chat_move ni route_goto pour ce geste
-#   E2d zéro roue : cmd_vel_follow nul et moins de 0,05 m parcourus en 8 s
-#   E2e la GARDE de la bouche (garde_geste, le code de chat_node), sur le tableau de la sim, refuse
-#       « le banc » : dropped / pas_ici, 22,3 m devant — la PREMIÈRE ligne, celle qu'on contourne
-#       ensuite pour éprouver la seconde
+# E2 « le banc », il est loin (séance du 15/11, puis du 09/12) : Didier à (14 ; 0), cap 0. Jusqu'au
+#    09/12 le banc à 22 m était refusé « connu, pas ici », zéro roue. DÉCISION DU 09/12 AU SOIR (T115,
+#    étude S4 §9) : plus de refus a priori, Didier y va PAR ÉTAPES d'au plus 10 m et réévalue à chaque
+#    arrêt. E2 grave ce contrat-là ; les roues restent bornées par étape et par goto.py, inchangés.
+#   E2a le tableau dit le banc connu, PAS ICI, 22,3 m (± 0,3) devant, ni en vue ni atteignable, mais
+#       `par_etapes` (position sûre, au-delà de 10 m, en deçà de 40 m)
+#   E2b la GARDE de la bouche (garde_geste, le code de chat_node) le laisse passer (id carte/banc) ; le
+#       sélecteur répond « accepted » + par_etapes, distance_m 22,3 (± 0,3), en ≤ 1 s — jamais « dropped »
+#   E2c UNE première étape : aller_voir carte/banc marqué etape 1 au régisseur, accepté avec
+#       derniere = false ; route_goto vise la position du TABLEAU avec un arrêt ≥ distance − 10 m
+#       (12,3 ± 0,3 attendu) — une étape ne fait que RACCOURCIR le geste ; un seul ordre de roues
+#       jusqu'à la fin de cette étape
+#   E2d roues bornées POUR CETTE ÉTAPE : arrivée (route_goto_result « arrived ») en ≤ 75 s, Didier
+#       s'est rapproché du banc de 5 à 10,5 m (10 m + tolérance d'arrivée 0,3 + lecture 0,2), déplacé
+#       d'au plus 10,5 m, parcours de goto ≤ 10,5 m, et reste au moins à l'arrêt visé − 0,5 m du banc
+#   E2e réévaluation : l'étape 2 (etape 2) ne part qu'APRÈS la fin de l'étape 1 (tableau relu), en
+#       ≤ 3 s. (E4 la coupe ensuite par un nouvel ordre.)
+#   E2f-E2h AU-DELÀ DE 40 m (relecture Fable T115, point 2 : la borne de goto.py) — « le vélo »,
+#       45,3 m devant, depuis (14 ; 0) ; la demande part quand même sur rehearsal/chat_move (une
+#       bouche dont la garde aurait sauté : on éprouve la SECONDE ligne, le sélecteur) :
+#   E2f le tableau le dit connu, pas ici, ni atteignable NI par_etapes ; la garde de la bouche refuse :
+#       dropped / pas_ici (jamais « j'y vais »)
+#   E2g réponse du sélecteur : dropped / pas_ici, distance_m 45,3 (± 0,3), en ≤ 1 s, jamais accepted
+#   E2h zéro ordre (jeu/chat_move, route_goto) et zéro roue : cmd_vel_follow nul, < 0,05 m en 8 s
 # E4 une seule vérité, 10 gestes (aller_voir et tour_de, noms et alias), Didier replacé à (14 ; 0)
 #    avant chacun, un geste toutes les 12 s (lot S1 : un geste de la bouche est un ordre, sans
 #    réfractaire ; l'écart de 12 s est gardé)
@@ -118,6 +131,26 @@ def tableau():
     return objets.decoder(d["payload"]["msg"]) if d else None
 
 
+def issues(nom, depuis):
+    """Les route_goto_result de `nom` depuis `depuis`, lus dans le journal de l'enregistreur (vidé à
+    chaque ligne) : [(stamp, payload)]."""
+    out = []
+    try:
+        with open(CAP / "journal.jsonl", encoding="utf-8") as f:
+            for l in f:
+                try:
+                    d = json.loads(l)
+                    v = json.loads(d["payload"]["msg"])
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if d["topic"] == NS + "/route_goto_result" and d["stamp"] >= depuis and isinstance(v, dict) \
+                        and v.get("name") == nom:
+                    out.append((d["stamp"], v))
+    except OSError:
+        pass
+    return out
+
+
 class Pilote(Node):
     def __init__(self):
         super().__init__("validate_objets", namespace=NS)
@@ -175,8 +208,8 @@ def resolu(texte, cmd, sens=None):
         intent["id"] = o.id
     return intent, {"statut": t.resoudre(texte).statut, "garde": [garde.effect, garde.reason],
                     "id": o and o.id, "distance_m": o and o.distance_m, "cote": o and o.cote,
-                    "en_vue": o and o.en_vue, "atteignable": o and o.atteignable, "tour": o and o.tour,
-                    "emprise_m": o and o.emprise_m}
+                    "en_vue": o and o.en_vue, "atteignable": o and o.atteignable, "par_etapes": o and o.par_etapes,
+                    "tour": o and o.tour, "emprise_m": o and o.emprise_m}
 
 
 rclpy.init()
@@ -198,16 +231,30 @@ try:
     marques["e1_pose"] = pose()
     marques["e1_fin"] = time.time()
 
-    # E2 — le banc n'est pas là (x = 14).
+    # E2f-h — au-delà de 40 m : « le vélo » (45 m), refusé d'emblée, zéro roue (x = 14).
     n.dormir(max(0.0, ESPACEMENT_S - (time.time() - marques["e1"])))
     n.placer(14.0, 0.0, 0.0)
+    _intent, vu = resolu("le vélo", "aller_voir")
+    marques["e2_loin_tableau"] = vu
+    marques["e2_loin_p0"] = pose()
+    marques["e2_loin"] = n.bouche({"cmd": "aller_voir", "objet": "le vélo", "id": "carte/velo_cadenas"})
+    print(f"  {time.strftime('%T')} E2 aller_voir le vélo publié depuis x = 14 ({vu})", flush=True)
+    n.dormir(8.0)
+    marques["e2_loin_p8"] = pose()
+    marques["e2_loin_fin"] = time.time()
+
+    # E2a-e — le banc à 22 m : par étapes (x = 14, Didier n'a pas bougé).
     _intent, vu = resolu("le banc", "aller_voir")
     marques["e2_tableau"] = vu
     marques["e2_p0"] = pose()
     marques["e2"] = n.bouche({"cmd": "aller_voir", "objet": "le banc", "id": "carte/banc"})
     print(f"  {time.strftime('%T')} E2 aller_voir le banc publié depuis x = 14 ({vu})", flush=True)
-    n.dormir(8.0)
-    marques["e2_p8"] = pose()
+    try:
+        n.attendre(lambda: issues("banc", marques["e2"]), 75, "fin de la première étape vers le banc")
+        marques["e2_p1"] = pose()          # lue au plus 0,2 s après l'issue (l'étape 2 démarre à peine)
+    except Echec as e:
+        print(f"  ⚠️ pilote : {e}", flush=True)
+    n.dormir(3.0)                          # l'étape 2 part (tableau relu) ; E4 la coupera
     marques["e2_fin"] = time.time()
 
     # E4 — dix gestes, une seule vérité.
@@ -315,31 +362,75 @@ ecart = abs((math.degrees(math.atan2(BANC[1] - p[1], BANC[0] - p[0])) - p[2] + 1
 verdict(p is not None and ecart <= 10.0, f"E1e face au banc : écart de cap {ecart:.1f}° (≤ 10)")
 
 # --- E2 -------------------------------------------------------------------------------------
+# Le banc à 22 m, PAR ÉTAPES (décision du 09/12 au soir, T115).
+ETAPE_MAX = 10.0              # objets.ETAPE_MAX_M : une étape avance d'au plus 10 m
+ROUES_TOL = 0.5               # tolérance d'arrivée de goto.py (0,3) + lecture de la pose (0,2)
 t2, f2 = m.get("e2", math.inf), m.get("e2_fin", math.inf)
 v2 = m.get("e2_tableau") or {}
 verdict(v2.get("statut") == "pas_ici" and proche(v2.get("distance_m"), 22.3, 0.3) and v2.get("cote") == "devant"
-        and not v2.get("en_vue") and not v2.get("atteignable"),
-        f"E2a le tableau dit le banc connu, pas ici : {v2}")
-rep2 = next(((t, v) for t, v in msgs("rehearsal/chat_move_reply", t2, f2) if isinstance(v, dict)), None)
-verdict(rep2 is not None and rep2[1].get("source") == "jeu" and rep2[1].get("effect") == "dropped"
-        and rep2[1].get("reason") == "pas_ici" and proche(rep2[1].get("distance_m"), 22.3, 0.3)
-        and rep2[1].get("cote") == "devant" and rep2[0] - t2 <= 1.0,
-        f"E2b réponse « connu, pas ici » du sélecteur : {rep2 and rep2[1]} "
+        and not v2.get("en_vue") and not v2.get("atteignable") and v2.get("par_etapes") is True,
+        f"E2a le tableau dit le banc connu, pas ici, par étapes : {v2}")
+reps_jeu = [(t, v) for t, v in msgs("rehearsal/chat_move_reply", t2, f2) if isinstance(v, dict) and v.get("source") == "jeu"]
+rep2 = reps_jeu[0] if reps_jeu else None
+verdict(v2.get("garde") == [None, None] and v2.get("id") == "carte/banc"
+        and rep2 is not None and rep2[1].get("effect") == "accepted" and rep2[1].get("par_etapes") is True
+        and proche(rep2[1].get("distance_m"), 22.3, 0.3) and rep2[0] - t2 <= 1.0
+        and not any(v.get("effect") == "dropped" for _, v in reps_jeu),
+        f"E2b la garde de la bouche le laisse passer ({v2.get('garde')}) ; le sélecteur : {rep2 and rep2[1]} "
         f"({('%.2f s' % (rep2[0] - t2)) if rep2 else '—'}, ≤ 1 s)")
+fin1 = next(((t, v) for t, v in msgs("route_goto_result", t2, f2) if isinstance(v, dict) and v.get("name") == "banc"),
+            None)
+t_fin1 = fin1[0] if fin1 else f2
+etapes2 = [(t, v) for t, v in msgs("jeu/chat_move", t2, f2) if isinstance(v, dict) and v.get("cmd") == "aller_voir"]
+e1_ordre = etapes2[0][1] if etapes2 else None
+rep_e1 = next((v for _, v in msgs("rehearsal/chat_move_reply", t2, f2) if isinstance(v, dict)
+               and v.get("source") == "director" and (v.get("demande") or {}).get("etape") == 1), None)
+gotos1 = [v for _, v in msgs("route_goto", t2, t_fin1) if isinstance(v, dict)]
+p0, p1 = m.get("e2_p0"), m.get("e2_p1")
+d0 = math.dist(p0[:2], BANC) if p0 else math.nan
+arret = gotos1[0].get("standoff") if gotos1 else None
+verdict(e1_ordre is not None and e1_ordre.get("id") == "carte/banc" and e1_ordre.get("etape") == 1
+        and rep_e1 is not None and rep_e1.get("effect") == "accepted" and rep_e1.get("derniere") is False
+        and len(gotos1) == 1 and gotos1[0].get("name") == "banc" and proche(gotos1[0].get("x"), BANC[0], 0.01)
+        and proche(gotos1[0].get("y"), BANC[1], 0.01) and isinstance(arret, (int, float))
+        and arret >= d0 - ETAPE_MAX - 0.01 and proche(arret, 12.3, 0.3),
+        f"E2c première étape : {e1_ordre} ; régisseur {rep_e1 and (rep_e1.get('effect'), rep_e1.get('derniere'))} ; "
+        f"ordres de roues {gotos1} (arrêt ≥ {d0:.2f} − 10 m, 12,3 ± 0,3)")
+rapproche = d0 - math.dist(p1[:2], BANC) if p0 and p1 else math.nan
+deplace = math.dist(p0[:2], p1[:2]) if p0 and p1 else math.nan
+fait = fin1[1].get("travelled") if fin1 else None
+verdict(fin1 is not None and fin1[1].get("result") == "arrived" and fin1[0] - t2 <= 75
+        and 5.0 <= rapproche <= ETAPE_MAX + ROUES_TOL and deplace <= ETAPE_MAX + ROUES_TOL
+        and isinstance(fait, (int, float)) and fait <= ETAPE_MAX + ROUES_TOL
+        and isinstance(arret, (int, float)) and math.dist(p1[:2], BANC) >= arret - ROUES_TOL,
+        f"E2d roues bornées pour l'étape 1 : {fin1 and fin1[1]} en {('%.1f s' % (fin1[0] - t2)) if fin1 else '—'} "
+        f"(≤ 75 s) ; rapproché de {rapproche:.2f} m (5 à {ETAPE_MAX + ROUES_TOL:g}), déplacé de {deplace:.2f} m, "
+        f"parcours {fait} (≤ {ETAPE_MAX + ROUES_TOL:g})")
+e2_ordre = [(t, v) for t, v in etapes2 if v.get("etape") == 2]
+verdict(fin1 is not None and len(etapes2) == 2 and len(e2_ordre) == 1 and fin1[0] <= e2_ordre[0][0] <= fin1[0] + 3.0,
+        f"E2e réévaluation : étape 2 {('%.2f s après la fin de l’étape 1' % (e2_ordre[0][0] - fin1[0])) if fin1 and e2_ordre else '—'} "
+        f"(≤ 3 s) ; aller voir envoyés : {[v.get('etape') for _, v in etapes2]}")
+# Au-delà de 40 m : « le vélo » (relecture Fable T115, point 2).
+tl, fl = m.get("e2_loin", math.inf), m.get("e2_loin_fin", math.inf)
+vl = m.get("e2_loin_tableau") or {}
+verdict(vl.get("statut") == "pas_ici" and vl.get("id") == "carte/velo_cadenas" and proche(vl.get("distance_m"), 45.3, 0.3)
+        and not vl.get("atteignable") and vl.get("par_etapes") is False and vl.get("garde") == ["dropped", "pas_ici"],
+        f"E2f au-delà de 40 m : le tableau dit le vélo ni atteignable ni par étapes, la garde de la bouche refuse : {vl}")
+repl = [(t, v) for t, v in msgs("rehearsal/chat_move_reply", tl, fl) if isinstance(v, dict) and v.get("source") == "jeu"]
+verdict(len(repl) == 1 and repl[0][1].get("effect") == "dropped" and repl[0][1].get("reason") == "pas_ici"
+        and proche(repl[0][1].get("distance_m"), 45.3, 0.3) and repl[0][0] - tl <= 1.0,
+        f"E2g réponse du sélecteur au-delà de 40 m : {repl and repl[0][1]} "
+        f"({('%.2f s' % (repl[0][0] - tl)) if repl else '—'}, ≤ 1 s, jamais accepted)")
 # Ordres de GESTE seulement : le « go » de reprise du sélecteur (10 s après l'arrivée d'E1) peut
-# tomber ici ; hors séance le régisseur l'ignore (E2d le prouve : aucune roue ne tourne).
-ordres2 = [v for _, v in msgs("jeu/chat_move", t2, f2) if isinstance(v, dict)] + \
-          [v for _, v in msgs("route_goto", t2, f2) if isinstance(v, dict)]
-verdict(not ordres2, f"E2c zéro ordre de geste parti (jeu/chat_move, route_goto) : {ordres2 or 'aucun'}")
-vit = [max(abs(v["linear"]["x"]), abs(v["angular"]["z"])) for _, v in msgs("cmd_vel_follow", t2, f2)]
-p0, p8 = m.get("e2_p0"), m.get("e2_p8")
-derive = math.dist(p0[:2], p8[:2]) if p0 and p8 else math.inf
-verdict(max(vit, default=0.0) < 0.01 and derive < 0.05,
-        f"E2d zéro roue : cmd_vel_follow max {max(vit, default=0.0):.3f} ({len(vit)} msgs, < 0,01), "
-        f"{derive:.3f} m parcourus en 8 s (< 0,05)")
-verdict(v2.get("garde") == ["dropped", "pas_ici"] and v2.get("id") == "carte/banc"
-        and proche(v2.get("distance_m"), 22.3, 0.3) and v2.get("cote") == "devant",
-        f"E2e la garde de la bouche (garde_geste, le code de chat_node) refuse « le banc » : {v2.get('garde')}")
+# tomber ici ; hors séance le régisseur l'ignore (la mesure des roues le prouve).
+ordresl = [v for _, v in msgs("jeu/chat_move", tl, fl) if isinstance(v, dict)] + \
+          [v for _, v in msgs("route_goto", tl, fl) if isinstance(v, dict)]
+vit = [max(abs(v["linear"]["x"]), abs(v["angular"]["z"])) for _, v in msgs("cmd_vel_follow", tl, fl)]
+pl0, pl8 = m.get("e2_loin_p0"), m.get("e2_loin_p8")
+derive = math.dist(pl0[:2], pl8[:2]) if pl0 and pl8 else math.inf
+verdict(not ordresl and max(vit, default=0.0) < 0.01 and derive < 0.05,
+        f"E2h au-delà de 40 m, zéro ordre ({ordresl or 'aucun'}) et zéro roue : cmd_vel_follow max "
+        f"{max(vit, default=0.0):.3f} ({len(vit)} msgs, < 0,01), {derive:.3f} m en 8 s (< 0,05)")
 
 # --- E4 -------------------------------------------------------------------------------------
 gestes = m.get("gestes", [])

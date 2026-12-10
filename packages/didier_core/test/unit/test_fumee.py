@@ -424,11 +424,12 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     tc = (SCRIPTS / "validate-telecommande.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(TC\d+) ', tc, re.M | re.S) == (
         ["TC%d" % n for n in range(1, 22)] + ["TC23", "TC24", "TC22"])
-    # validate-objets.sh (O1) : E1a-e, E2a-e, E4a-c, un verdict() chacun (13 ; E2e = la garde de
-    # la bouche éprouvée en sim, revue O1 du 19/11).
+    # validate-objets.sh (O1) : E1a-e, E2a-h, E4a-c, un verdict() chacun (16). T115 (10/12) : E2a-e =
+    # le banc à 22 m PAR ÉTAPES (décision du 09/12 au soir), E2f-h = un objet au-delà de 40 m refusé,
+    # zéro roue (relecture Fable T115, point 2 ; la garde de la bouche éprouvée en sim en E2b et E2f).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
-    assert re.findall(r'f?"(E\d[a-e]) ', objets_) == ["E1a", "E1b", "E1c", "E1d", "E1e", "E2a", "E2b", "E2c",
-                                                      "E2d", "E2e", "E4a", "E4b", "E4c"]
+    assert re.findall(r'f?"(E\d[a-h]) ', objets_) == ["E1a", "E1b", "E1c", "E1d", "E1e", "E2a", "E2b", "E2c",
+                                                      "E2d", "E2e", "E2f", "E2g", "E2h", "E4a", "E4b", "E4c"]
     # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
     # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29, dans
     # corps_sur_pivot.py, appelé par le script après CS13 (cliquet de taille).
