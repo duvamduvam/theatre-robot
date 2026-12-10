@@ -463,7 +463,8 @@ Règle unique, déterministe, dans `objets_node` (`resoudre(nom)`) :
 
 1. correspondance normalisée exacte (celle de `route.normalize_name`, déjà gravée des deux
    côtés) sur `nom` et alias, **parmi les objets `en_vue` ou à portée** ; plusieurs candidats →
-   le plus proche de l'axe du regard ;
+   ceux **à portée** d'abord (10/12, T115 : « regarde le banc » visait un banc lointain seulement
+   dans le champ d'après la carte), puis le plus proche de l'axe du regard ;
 2. sinon, **désignation à la demande** : une image, une question par nom ; le point trouvé
    crée (ou confirme) un objet `vu` ; garde contre le sosie : l'objet désigné doit coïncider
    avec une ligne de l'inventaire dont l'étiquette est compatible, sinon il est refusé ;
@@ -513,6 +514,15 @@ désormais à un seul endroit) ; objet de carte, ou vu il y a moins de 10 s.
   cours (`MoveTask`, lot M4) sait déjà enchaîner des gestes jusqu'au bout ; chaque bond garde
   ses bornes. C'est robuste à l'erreur de distance : on ne s'engage jamais sur un chiffre
   qu'on n'a pas.
+- **Connu au-delà de la portée, position sûre** (décision du 09/12 au soir, codée le 10/12,
+  T115) : plus de refus. Le tableau le dit `par_etapes` (mêmes conditions qu'`atteignable`, sauf la
+  distance > 10 m), et Didier y va **par étapes** : des `aller_voir` ordinaires marqués `etape`,
+  chacun arrêté par le régisseur à au plus 10 m plus près de l'objet. Le sélecteur relit le tableau
+  à chaque arrêt : 5 étapes et 300 s au plus, au moins 1 m de gagné par étape. La borne de
+  10 m reste celle d'un geste unique : c'était une précaution de visée, pas de sécurité. Les bornes
+  de `goto.py` (40 m, 60 s) ne changent pas. Détail : étude S4 §9, « Décision du 09/12 au soir ».
+  Sans carte, un objet vu doit être revu depuis moins de 10 s à chaque étape. Sinon la suite
+  s'arrête : « objet_perdu ».
 - **Faire le tour** : objets de carte seulement. Un objet vu n'a pas de géométrie de
   collision ; le tour d'un objet vu attendra le lidar.
 - Quand le lidar sera là (lot A0, décidé) : la distance d'un objet vu devient la mesure du

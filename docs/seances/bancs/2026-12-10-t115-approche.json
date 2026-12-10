@@ -1,0 +1,90 @@
+[
+ {
+  "phrase": "Rapproche-toi du banc.",
+  "r1": {
+   "dit": "",
+   "gestes": [
+    [
+     "aller_voir",
+     {
+      "objet": "banc"
+     }
+    ]
+   ],
+   "t_premier_mot": null,
+   "fournisseur": "anthropic"
+  },
+  "r2": {
+   "dit": "*sourit* Vingt-deux mètres, David, et toi tu restes planté là ! Allez, je pars en éclaireur, mes roulettes ont plus de cran que ton dos.",
+   "gestes": [],
+   "t_premier_mot": 2.128,
+   "fournisseur": "anthropic"
+  }
+ },
+ {
+  "phrase": "Rapproche-toi du banc.",
+  "r1": {
+   "dit": "",
+   "gestes": [
+    [
+     "aller_voir",
+     {
+      "objet": "banc"
+     }
+    ]
+   ],
+   "t_premier_mot": null,
+   "fournisseur": "anthropic"
+  },
+  "r2": {
+   "dit": "*sourit* Vingt-deux mètres, David, pour un banc ! Même mes boulons ont protesté. Bon, j'y vais, mais je te préviens, je râle en chemin.",
+   "gestes": [],
+   "t_premier_mot": 1.233,
+   "fournisseur": "anthropic"
+  }
+ },
+ {
+  "phrase": "Va voir le banc, là-bas.",
+  "r1": {
+   "dit": "",
+   "gestes": [
+    [
+     "aller_voir",
+     {
+      "objet": "banc"
+     }
+    ]
+   ],
+   "t_premier_mot": null,
+   "fournisseur": "anthropic"
+  },
+  "r2": {
+   "dit": "Vingt-deux mètres, David, pour regarder un banc ! *sourit* Enfin, avec toi je râle mais j'y vais, on verra bien ce qu'il a dans le ventre.",
+   "gestes": [],
+   "t_premier_mot": 2.105,
+   "fournisseur": "anthropic"
+  }
+ },
+ {
+  "phrase": "Va voir le banc, là-bas.",
+  "r1": {
+   "dit": "",
+   "gestes": [
+    [
+     "aller_voir",
+     {
+      "objet": "banc"
+     }
+    ]
+   ],
+   "t_premier_mot": null,
+   "fournisseur": "anthropic"
+  },
+  "r2": {
+   "dit": "*sourit* Vingt-deux mètres, David, pour un banc ! Bon, j'y vais, mais tu me dois un siège avec coussin.",
+   "gestes": [],
+   "t_premier_mot": 1.998,
+   "fournisseur": "anthropic"
+  }
+ }
+]

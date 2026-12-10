@@ -729,6 +729,91 @@ carte, une flaque » de la scène flaque devient « Une flaque, je crois »).
 Le tour spontané « fais une remarque sur la flaque » dit encore « elle me regarde de travers »
 (2 sur 2, T112 inchangé). Mesures petites : orientation, pas une référence.
 
+### Décision du 09/12 au soir : un objet lointain, Didier y va par étapes (codé le 10/12, T115)
+
+Séance du 09/12, point 3 : « rapproche-toi » du banc à ~22 m était refusé « pas_ici »
+(`objets.garde_geste`, puis le sélecteur), et la bouche disait « le banc est trop loin ».
+**Décision** : pas de refus a priori. Un objet connu au-delà de la portée (10 m,
+`objets.PORTEE_M`), Didier y va quand même, par étapes bornées, et réévalue à chaque étape jusqu'à
+l'atteindre. La borne de 10 m était une précaution de précision de visée, pas de sécurité.
+
+Ce qui est codé (branche `s4-d-regisseur`, commits locaux, aucune sim jouée) :
+
+- **Le tableau** dit `par_etapes` : position sûre (repère `monde` ou `odom`, jamais `robot` ;
+  `sigma_m` ≤ 1 m ; objet de carte ou vu il y a moins de 10 s) et distance > 10 m. Il exclut
+  `atteignable`. Il est calculé par l'écrivain seul (`didier_perception/tableau.py`) ; absent du fil,
+  il vaut faux (sens sûr : refus comme avant).
+- **La bouche** laisse passer un `aller_voir` vers un objet `par_etapes` (`garde_geste`). Le sélecteur
+  répond « accepted » avec `par_etapes`, et le résultat de l'outil devient « Ton corps est parti :
+  c'est loin, il y va par étapes et s'arrête en route pour voir où il en est » (`PARTI_LOIN`,
+  `reponse_corps`). « Ce qui t'entoure » ne dit plus « trop loin pour y aller » d'un tel objet.
+  « Faire le tour » d'un objet lointain reste refusé.
+- **Le sélecteur**, seul décideur du corps, enchaîne des `aller_voir` ordinaires marqués `etape`
+  (rang 1, 2…). Chaque étape passe par le même chemin qu'un geste : régisseur, `goto.py`, corps sûr.
+  **Le régisseur** arrête une étape à max(arrêt normal, distance − 10 m) : une étape ne peut que
+  raccourcir un aller voir, jamais l'allonger (`decisions_gestes.etape_aller_voir`). Il dit aussi
+  `derniere` (l'arrêt normal l'emporte). Ses bornes ne changent pas : 40 m (`too_far`), 60 s,
+  1,5 × le chemin. Un rang illisible est refusé `invalid`.
+- **Réévaluation** à l'arrivée d'une étape qui n'est pas la dernière : le tableau est relu et les
+  gardes passent dans cet ordre (`didier_jeu/approche.py`) :
+  1. verrou de David : « arrete » ;
+  2. superviseur absent ;
+  3. refus du corps sûr ;
+  4. objet absent ou plus ciblable : « objet_perdu » ;
+  5. 5 étapes (`ETAPES_MAX`) : « etapes_max » ;
+  6. 300 s depuis le début (`ETAPES_DUREE_MAX_S`) : « etapes_duree » ;
+  7. rapproché de moins de 1 m (`ETAPE_PROGRES_MIN_M`) : « sans_progres ».
+
+  Sinon le geste est abandonné et la bouche le dit (`corps/etat.geste` : abandonné, raison en
+  clair, chemin cumulé). Une étape refusée ou laissée sans suite par le régisseur abandonne aussi.
+  Une réponse sans `derniere` vaut dernière : aucune étape de plus.
+- **Coupure** : tout ce qui annule un geste coupe toute la suite (stop de David, de la console ou
+  de la télécommande, e_stop et corps sûr qui font échouer l'étape, Route OFF, nouvel ordre). Un
+  stop de Didier ne la suspend jamais : pas de reprise R4 d'une suite, ni de suite lancée par une
+  ré-émission R4 (`_hors_atteinte(…, par_etapes_permis=False)`).
+- **« Regarde le banc »** (même séance) : la résolution d'un nom préfère désormais l'objet à
+  portée à un objet lointain seulement « dans le champ » d'après la carte (`objets.resoudre`).
+  Dans `chantiers`, il n'y a qu'un banc (36,2 ; 2,5). Le banc « proche » de la séance n'existe donc
+  pas dans le monde : le pivot visait bien le seul banc. **À trancher** : entre deux objets à portée,
+  la règle du §6.3 de l'étude objets (le plus proche de l'axe du regard) est gardée. « Préférer le
+  plus proche » n'a été appliqué qu'entre à portée et lointain.
+
+**Dans le réel, sans carte**, seul un objet vu peut être `par_etapes`, et il doit avoir été revu
+depuis moins de 10 s à chaque réévaluation. Sinon c'est « objet_perdu ». La caméra, fixée au buste,
+regarde l'objet en fin d'étape (FACE de `goto.py`). Pas codé, à faire avec le premier objet vu au
+sol (O2 et suivants) :
+
+- une courte attente de redétection avant la réévaluation ;
+- l'approche par bonds pour un objet vu trop incertain (`sigma_m` > 1 m : étude objets §6.5).
+
+Aujourd'hui, un objet vu entre 10 et 20 m dépasse souvent `sigma_m` 1 m. Il reste donc refusé
+comme avant, sauf avec le lidar. Rien de cela ne roule en rue avant le corps sûr et l'odométrie
+(préalables du 02/11).
+
+Hors du lot : le « va là » de la console (ordre direct de David) reste un seul `aller_voir`
+jusqu'à 40 m, comme avant.
+
+Tests gravés, et une mutation par garde qui les fait rougir :
+
+- `didier_jeu/test/test_approche_par_etapes.py` (17 tests) ;
+- `didier_rehearsal/test/test_director_etapes.py` (13) ;
+- `theatre_contrats/test/test_objets.py` (+4) ;
+- `didier_perception/test/test_tableau.py` (+2).
+
+**Réplique vérifiée** (10/12, 8 appels, API Anthropic directe ; brut
+[`2026-12-10-t115-approche.json`](../seances/bancs/2026-12-10-t115-approche.json)) : code de prod, personnage
+« bougon », banc à 22 m `par_etapes`, « Rapproche-toi du banc » et « Va voir le banc, là-bas »,
+2 tirages chacun. Résultats :
+
+- `aller_voir` émis 4 fois sur 4 ;
+- après `PARTI_LOIN`, Didier dit qu'il y va 4 fois sur 4 (« Vingt-deux mètres, David, pour un banc !
+  Bon, j'y vais… ») ;
+- jamais « trop loin », jamais d'arrivée prétendue ;
+- « boulons » une fois (bougon, T114).
+
+Épreuves à rejouer en sim : `objets`, `a1`, `conversation`, `corps_sur`. Il n'existe pas encore
+d'épreuve « rapproche-toi du banc à 22 m » : à écrire.
+
 ## 10. Limites de cette étude
 
 - Le banc du §3.2 est petit (19 appels, un soir, un prompt). La forme recommandée (§3.3)
