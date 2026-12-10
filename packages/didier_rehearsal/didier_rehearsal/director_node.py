@@ -63,6 +63,10 @@ route_driver). Issue journalisée d'après l'état latché : goto_arrived,
 goto_cancelled, goto_abort. Reprise : « go » ou geste du fader quand Didier
 est arrêté par la manœuvre -> salve « route on » (GotoPolicy, jamais contre
 un `off` de David).
+ÉTAPE D'APPROCHE (S4-d suite, 10/12) : un « aller voir » qui porte "etape" (rang ≥ 1, posé par le
+sélecteur seul) est arbitré pareil, puis s'arrête à max(arrêt normal, distance − 10 m)
+(decisions_gestes.etape_aller_voir : une étape ne fait que RACCOURCIR le geste) ; la réponse
+« accepted » porte "derniere" (cette étape finit devant l'objet). "etape" illisible -> « invalid ».
 GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) : {"cmd": "tourner", "angle_deg"}
 (compat "sens") et {"cmd": "avancer", "metres"} sur le même topic, arbitrés par
 director.decide_turn / decide_forward, journalisés `tourner` / `avancer`
@@ -143,9 +147,10 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
-from didier_rehearsal.decisions_gestes import (cap_odometrie, decide_forward, decide_goto, decide_tour, decide_turn,
-                                              decide_turn_to, garde_corps_sur_m, goto_order, move_reply,
-                                              objects_payload)
+from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
+                                              decide_tour, decide_turn, decide_turn_to, etape_aller_voir,
+                                              garde_corps_sur_m, goto_order, move_reply, objects_payload,
+                                              rang_etape)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
@@ -686,12 +691,12 @@ class DirectorNode(Node):
         return self.goto_policy.off_by_david(self.reenable.latched_state, self.reenable.cause,
                                              self.reenable.off_by_cmd)
 
-    def _reply(self, intent: dict, effect: str, reason=None, name=None):
+    def _reply(self, intent: dict, effect: str, reason=None, name=None, **extra):
         """Réponse au geste (topics.REHEARSAL_CHAT_MOVE_REPLY), APRÈS le journal :
         une publication en échec ne doit ni taire le journal ni empêcher la
         manœuvre acceptée (le chat borne lui-même une réponse manquante)."""
         try:
-            self.pub_reply.publish(StringTime(msg=move_reply(intent, effect, reason, name), time=0, anim=False))
+            self.pub_reply.publish(StringTime(msg=move_reply(intent, effect, reason, name, **extra), time=0, anim=False))
         except Exception as e:   # noqa: BLE001 — jamais fatal (cf. docstring)
             self.get_logger().error(f"chat_move_reply : {e!r}")
 
@@ -699,21 +704,29 @@ class DirectorNode(Node):
         """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1) : arbitré, journalisé
         `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
         now = time.monotonic()
+        rang = rang_etape(intent)
         decision = decide_goto(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose(now),
-                               off_by_david=self._off_by_david())
+                               off_by_david=self._off_by_david()) if rang is not False \
+            else GotoDecision("invalid")
         # Champs du CONTRAT seulement (le producteur est un LLM).
-        payload = {k: intent[k] for k in ("objet", "id") if k in intent}
+        payload = {k: intent[k] for k in ("objet", "id", ETAPE) if k in intent}
         payload["effect"] = decision.effect
         if decision.objet is not None:
             payload["name"] = decision.objet.nom
         if decision.distance is not None:
             payload["distance"] = round(decision.distance, 2)
+        # Étape d'une approche par étapes (S4-d suite) : arrêt raccourci, jamais allongé.
+        standoff = derniere = None
+        if decision.effect == "accepted" and rang is not None:
+            standoff, derniere = etape_aller_voir(decision.objet, decision.distance, self._garde_corps_m)
+            payload.update({"standoff": standoff, DERNIERE: derniere})
         self.log("aller_voir", payload)
-        self._reply(intent, decision.effect,
-                    name=decision.objet.nom if decision.effect == "accepted" else None)
+        self._reply(intent, decision.effect, name=decision.objet.nom if decision.effect == "accepted" else None,
+                    **({} if derniere is None else {DERNIERE: derniere}))
         if decision.effect != "accepted":
             return
-        self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m), "aller_voir", now)
+        self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m, standoff),
+                              "aller_voir", now)
 
     def _geste(self, intent: dict):
         """Gestes chiffrés (lot M2) : « tourner » / « avancer », arbitrés,

@@ -175,6 +175,16 @@ Le tableau est PÉRIMÉ après `theatre_contrats.objets.PEREMPTION_S` (3 s) sans
 (`Selecteur.tableau(now)`, revue O1 du 19/11) : ni regard ni « va là » sur une donnée figée ;
 l'oubli et le retour sont journalisés (type `tableau`).
 
+**Approche par étapes** (S4-d suite, 10/12, T115 ; étude S4 §9 « Décision du 09/12 au soir ») : un
+`aller_voir` de David vers un objet `par_etapes` (connu, position sûre, au-delà de 10 m) n'est plus
+refusé. Réponse `accepted` + `par_etapes`, puis des `aller_voir` marqués `etape` (rang 1, 2…) au
+régisseur, qui les arrête à au plus 10 m plus près de l'objet et dit `derniere`. À chaque arrivée
+d'une étape qui n'est pas la dernière, le tableau est relu. Gardes dans l'ordre, règles pures dans
+`approche.py` : verrou de David, superviseur, corps sûr, objet encore ciblable, 5 étapes, 300 s,
+1 m de progrès. Sinon le geste est abandonné, avec le chemin cumulé. Tout ce qui annule un geste
+coupe la suite. Un stop de Didier ne la suspend jamais (pas de R4). `tour_de` d'un objet lointain
+reste refusé. Tests : `test/test_approche_par_etapes.py`.
+
 **Réponse à la bouche** (15/11, séance « fais le tour de l'éléphant ») : toute
 demande de GESTE de la bouche a une issue que le chat apprend. Transmise, le
 sélecteur répond `accepted` (lot S2a) et le régisseur rend son verdict. Non transmise (offre morte au bout de ses 3 s), une
