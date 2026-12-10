@@ -14,10 +14,16 @@ Trois moments (§4.2) ; S4-a porte le premier, S4-b la fin du geste :
 Les raisons sont les codes du contrat chat_move (réponse du sélecteur, du régisseur, ou de la garde
 de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py). Python PUR.
 """
+from theatre_contrats.chat_move import CHAT_MOVE_REPLY_PAR_ETAPES
 
 # Réponse d'un geste parti : commencé, pas fini (banc S4-0, 08/12 : la forme qui ne fait pas
 # raconter le geste comme fait).
 PARTI = "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+# « Aller voir » un objet connu au-delà de la portée (S4-d suite, 10/12 ; réponse « accepted » +
+# chat_move.CHAT_MOVE_REPLY_PAR_ETAPES) : il y va quand même, par étapes — la bouche dit « j'y vais,
+# c'est loin », jamais « trop loin ». Pas fini, comme PARTI.
+PARTI_LOIN = ("Ton corps est parti : c'est loin, il y va par étapes et s'arrête en route pour voir où il en "
+              "est. Ce n'est pas fait : tu sauras la suite.")
 # « Arrête-toi » (outil s_arreter) : un stop n'est jamais refusé ni ignoré (contrat chat_move).
 ARRETE = "Fait : tu t'arrêtes."
 # « Regarde » (pause du sélecteur) acceptée : il s'arrête, tourne la TÊTE, et la reprise est la sienne.
@@ -100,4 +106,6 @@ def resultat(cmd, reponse) -> str:
         return PIVOTE if isinstance(reponse.get("geste"), dict) else REGARDE
     if cmd == "go":
         return REPART
+    if reponse.get(CHAT_MOVE_REPLY_PAR_ETAPES) is True:
+        return PARTI_LOIN
     return PARTI

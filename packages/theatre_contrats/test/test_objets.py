@@ -13,6 +13,12 @@ Revue O1 (19/11) :
   - nombres absurdes non comptés (rien à journaliser)              -> test_decoder_nombre_geant_jamais_d_exception
   - emprise négative gardée                                        -> test_decoder_emprise
   - garde_geste : pas_ici / hors_atteinte confondus, no_tour sauté -> test_garde_geste
+S4-d suite (10/12, approche par étapes) — mutants vérifiés à la main, chacun rougit :
+  - garde_geste : par_etapes ignoré (refus pas_ici gardé)           -> test_garde_geste_par_etapes
+  - garde_geste : par_etapes laissé passer pour tour_de             -> test_garde_geste_par_etapes
+  - _objet : par_etapes lu sans distance, ou avec atteignable       -> test_decoder_par_etapes
+  - resoudre : préférence « à portée » retirée                      -> test_resoudre_prefere_a_portee
+  - une borne d'approche changée                                    -> test_bornes_d_approche_gravees
 """
 import json
 
@@ -105,7 +111,7 @@ def test_encoder_decoder_aller_retour():
         "id": "carte/banc", "nom": "banc", "desc": "banc en bois", "alias": ["banc", "banc en bois"],
         "sources": ["carte"], "repere": "monde", "x": 36.2, "y": 2.496, "sigma_m": 0.0, "emprise_m": None,
         "azimut_deg": 6.4, "distance_m": 22.3, "cote": "devant", "en_vue": False, "vu_il_y_a_s": None,
-        "tour": True, "atteignable": False}
+        "tour": True, "atteignable": False, "par_etapes": False}
     t = decoder(raw)
     assert t.objets == (TABLE, BANC) and t.pose == pose and t.rejetes == 0 and t.anomalies == 0
     assert objets.avertissement(t) is None
@@ -219,3 +225,56 @@ def test_regard_vers_un_objet_connu_loin_passe():
 
 def test_pause_sans_objet_passe_toujours():
     assert objets.garde_geste(Tableau(), {"cmd": "pause", "origine": "david"}).effect is None
+
+
+# ================================================================ approche par étapes (S4-d suite)
+BANC_LOIN = Objet(id="carte/banc", nom="banc", desc="banc en bois", alias=("banc", "banc en bois"),
+                  x=36.2, y=2.496, azimut_deg=6.4, distance_m=22.3, cote="devant", en_vue=False,
+                  tour=True, atteignable=False, par_etapes=True)
+
+
+def test_bornes_d_approche_gravees():
+    """Décision du 09/12 au soir : étapes d'au plus 10 m (la portée d'un geste), bornées en nombre
+    et en durée ; une étape qui ne rapproche pas d'au moins 1 m arrête la suite."""
+    assert objets.ETAPE_MAX_M == 10.0 == objets.PORTEE_M
+    assert objets.ETAPES_MAX == 5
+    assert objets.ETAPES_DUREE_MAX_S == 300.0
+    assert objets.ETAPE_PROGRES_MIN_M == 1.0
+
+
+def test_decoder_par_etapes():
+    raw = encoder([BANC_LOIN], None, 0)
+    assert json.loads(raw)["objets"][0]["par_etapes"] is True
+    assert decoder(raw).objets == (BANC_LOIN,)
+    # Défauts SÛRS : absent, non booléen, sans position ou sans distance, ou dit avec
+    # « atteignable » (contradictoire : un seul geste) -> False.
+    d = BANC_LOIN.en_dict()
+    for faux in ({k: v for k, v in d.items() if k != "par_etapes"}, {**d, "par_etapes": 1},
+                 {**d, "x": None}, {**d, "distance_m": None}, {**d, "atteignable": True}):
+        assert decoder(json.dumps({"v": 1, "objets": [faux]})).objets[0].par_etapes is False
+
+
+def test_garde_geste_par_etapes():
+    """Séance du 09/12 : « rapproche-toi du banc » (22 m) était refusé « pas_ici » et la bouche
+    disait « trop loin ». Un objet `par_etapes` : « aller voir » passe ; « faire le tour » non."""
+    t = Tableau((TABLE, BANC_LOIN, MANEGE))
+    g = objets.garde_geste
+    assert g(t, {"cmd": "aller_voir", "objet": "le banc"}) == objets.Garde(None, None, BANC_LOIN)
+    assert g(t, {"cmd": "tour_de", "objet": "le banc"}) == objets.Garde("dropped", "pas_ici", BANC_LOIN)
+    # En vue mais loin : même chose (hors_atteinte avant).
+    vu = Objet(id="carte/grue", nom="grue", x=30.0, y=0.0, azimut_deg=0.0, distance_m=13.0, cote="devant",
+               en_vue=True, tour=True, par_etapes=True)
+    assert g(Tableau((vu,)), {"cmd": "aller_voir", "objet": "grue"}) == objets.Garde(None, None, vu)
+    assert g(Tableau((vu,)), {"cmd": "tour_de", "objet": "grue"}) == objets.Garde("dropped", "hors_atteinte", vu)
+
+
+def test_resoudre_prefere_a_portee():
+    """Séance du 09/12 : « regarde le banc » visait le banc LOINTAIN, seulement « dans le champ »
+    d'après la carte, alors qu'un banc était à portée : celui à portée gagne, même hors de l'axe."""
+    proche = Objet(id="carte/banc_2", nom="banc 2", alias=("banc",), azimut_deg=-70.0, distance_m=4.0,
+                   cote="droite", atteignable=True)
+    lointain_dans_l_axe = Objet(id="carte/banc", nom="banc", azimut_deg=2.0, distance_m=14.0, cote="devant",
+                                en_vue=True, par_etapes=True)
+    assert resoudre(Tableau((proche, lointain_dans_l_axe)), "le banc") == objets.Resolution(ICI, proche)
+    # Le lointain seul reste résolu (ICI : il est dans le champ).
+    assert resoudre(Tableau((lointain_dans_l_axe,)), "le banc").objet is lointain_dans_l_axe

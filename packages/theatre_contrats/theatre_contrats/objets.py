@@ -24,11 +24,15 @@ typées en amont de l'écrivain. Un message typé imposerait de reconstruire the
 partout pour un état que personne ne trace. À rouvrir si un outil doit le tracer.
 
 Un objet (§6.2) : {"id", "nom", "desc", "alias", "sources", "repere", "x", "y", "sigma_m",
-"emprise_m", "azimut_deg", "distance_m", "cote", "en_vue", "vu_il_y_a_s", "tour", "atteignable"} ;
+"emprise_m", "azimut_deg", "distance_m", "cote", "en_vue", "vu_il_y_a_s", "tour", "atteignable",
+"par_etapes"} ;
 `x`, `y`, `emprise_m`, `azimut_deg`, `distance_m`, `cote`, `vu_il_y_a_s` peuvent valoir null
 (position tombée, taille inconnue, pose inconnue, jamais vu). `emprise_m` = rayon d'EMPRISE au
 sol de l'objet autour de (x, y) — majorant de sa géométrie de collision — ; null = taille
 inconnue (la régie prend alors une borne prudente pour s'arrêter devant, revue O1 du 19/11).
+`atteignable` = position sûre ET à portée (≤ PORTEE_M) : un seul geste ; `par_etapes` (S4-d suite,
+10/12) = position sûre mais AU-DELÀ de la portée : on y va par étapes (cf. ETAPE_MAX_M). Les deux
+s'excluent ; absents ou faux sur le fil -> False (défaut sûr : refusé comme avant).
 
 Robustesse du décodeur (revue O1, 19/11) : le payload vient d'un autre processus ; un nombre
 absurde (entier de 400 chiffres : `math.isfinite` lève OverflowError ; NaN, infini ; au-delà de
@@ -51,6 +55,20 @@ COTES = ("devant", "gauche", "droite", "derriere")
 # Portée d'un déplacement vers un objet (m) : la borne posée le 15/11, désormais À UN SEUL
 # ENDROIT (§6.5) — l'écrivain s'en sert pour `atteignable`, `resoudre` pour « à portée ».
 PORTEE_M = 10.0
+
+# Approche PAR ÉTAPES d'un objet connu au-delà de la portée (S4-d suite, 10/12 ; étude S4 §10).
+# Décision du 09/12 au soir : plus de refus a priori — Didier y va, par étapes bornées, et
+# RÉÉVALUE à chaque étape (le tableau relu : objet toujours là, position toujours sûre, plus
+# proche qu'avant). La borne de 10 m était une précaution de précision de visée, pas de sécurité :
+# les roues restent gardées par le corps sûr et par les bornes de goto.py (40 m, 60 s, 1,5 ×),
+# inchangées. Chaque étape est un « aller voir » ordinaire au régisseur, marqué `etape` (son rang,
+# 1, 2…) : le régisseur s'arrête alors à max(arrêt normal, distance − ETAPE_MAX_M) de l'objet —
+# une étape avance d'au plus ETAPE_MAX_M, la dernière finit devant lui. Le sélecteur est seul
+# à enchaîner (didier_jeu.selecteur, `approche`) ; ces bornes sont lues là, jamais recopiées.
+ETAPE_MAX_M = PORTEE_M        # une étape avance d'au plus 10 m
+ETAPES_MAX = 5                # déplacements d'une suite, la dernière étape comprise (40 m / 10 + 1)
+ETAPES_DUREE_MAX_S = 300.0    # aucune étape ne part plus de 300 s après le début de la suite
+ETAPE_PROGRES_MIN_M = 1.0     # une étape qui ne rapproche pas d'au moins 1 m arrête la suite
 
 # « Vu de ses yeux » (§6.2) : observé par la caméra il y a moins de VU_RECENT_S secondes. LA valeur
 # unique : l'écrivain en tire `en_vue` pour un objet vu (didier_perception.tableau.EN_VUE_VU_S), les
@@ -128,6 +146,7 @@ class Objet:
     vu_il_y_a_s: Optional[float] = None
     tour: bool = False
     atteignable: bool = False
+    par_etapes: bool = False          # position sûre, au-delà de PORTEE_M : par étapes (S4-d suite)
 
     @property
     def a_portee(self) -> bool:
@@ -153,7 +172,7 @@ class Objet:
                 "sources": list(self.sources), "repere": self.repere, "x": self.x, "y": self.y,
                 "sigma_m": self.sigma_m, "emprise_m": self.emprise_m, "azimut_deg": self.azimut_deg, "distance_m": self.distance_m,
                 "cote": self.cote, "en_vue": self.en_vue, "vu_il_y_a_s": self.vu_il_y_a_s,
-                "tour": self.tour, "atteignable": self.atteignable}
+                "tour": self.tour, "atteignable": self.atteignable, "par_etapes": self.par_etapes}
 
 
 @dataclass(frozen=True)
@@ -196,7 +215,9 @@ def resoudre(tableau: Tableau, texte) -> Resolution:
     """Règle UNIQUE « le banc dont on parle, c'est lequel ? » (§6.3, étapes 1, 3 et 4 ; l'étape 2,
     la désignation à la demande par la caméra, arrive avec O2) :
       1. correspondance normalisée EXACTE sur le nom et les alias (ou l'`id` tel quel), parmi les
-         objets en vue ou à portée ; plusieurs -> le plus proche de l'axe du regard ;
+         objets en vue ou à portée ; plusieurs -> ceux À PORTÉE d'abord (S4-d suite, séance du
+         09/12 : « regarde le banc » visait un banc lointain seulement « dans le champ » d'après
+         la carte), puis le plus proche de l'axe du regard ;
       3. sinon, connu mais loin ou hors champ -> PAS_ICI avec le plus proche (sa distance et son
          côté sont dans l'objet : Didier peut le DIRE, il ne part pas) ;
       4. sinon INCONNU. Rien de flou : un nom mal compris n'est jamais deviné."""
@@ -211,8 +232,8 @@ def resoudre(tableau: Tableau, texte) -> Resolution:
         return Resolution(INCONNU)
     ici = [o for o in candidats if o.ici]
     if ici:
-        return Resolution(ICI, min(ici, key=lambda o: (abs(o.azimut_deg) if o.azimut_deg is not None
-                                                        else 999.0, o.id)))
+        return Resolution(ICI, min(ici, key=lambda o: (not o.a_portee, abs(o.azimut_deg) if o.azimut_deg
+                                                        is not None else 999.0, o.id)))
     return Resolution(PAS_ICI, min(candidats, key=lambda o: (o.distance_m if o.distance_m is not None
                                                              else math.inf, o.id)))
 
@@ -242,6 +263,8 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     """LA garde déterministe de la bouche (séance du 15/11 21:21 ; lot O1) : un aller_voir /
     tour_de vers un objet inconnu (« unknown »), pas ici (« dropped »/« pas_ici »), sans tour
     (« no_tour ») ou hors d'atteinte (« dropped »/« hors_atteinte ») n'est jamais publié.
+    S4-d suite (10/12) : un aller_voir vers un objet `par_etapes` (connu, position sûre, au-delà
+    de la portée) PASSE — le sélecteur l'approche par étapes ; « faire le tour » reste refusé.
     Appelée par chat_node (ConversationEngine._local_refusal) ET par l'épreuve sim
     validate-objets.sh : l'épreuve éprouve CE code, pas une copie (revue O1, 19/11). Les autres
     commandes passent (Garde() sans objet)."""
@@ -260,6 +283,8 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     o = r.objet
     if r.statut == INCONNU or o is None:
         return Garde("unknown", None, o)
+    if cmd == "aller_voir" and o.par_etapes:
+        return Garde(None, None, o)
     if r.statut == PAS_ICI:
         return Garde("dropped", "pas_ici", o)
     if cmd == "tour_de" and not o.tour:
@@ -341,7 +366,10 @@ def _objet(d, compteur: _Compteur) -> Optional[Objet]:
                  en_vue=d.get("en_vue") is True, vu_il_y_a_s=vu if vu is not None and vu >= 0 else None,
                  tour=d.get("tour") is True,
                  # Défaut SÛR : atteignable exige une position et une distance lisibles.
-                 atteignable=d.get("atteignable") is True and x is not None and distance is not None)
+                 atteignable=d.get("atteignable") is True and x is not None and distance is not None,
+                 # Idem, et jamais avec `atteignable` (un écrivain qui dirait les deux : un seul geste).
+                 par_etapes=d.get("par_etapes") is True and x is not None and distance is not None
+                 and d.get("atteignable") is not True)
 
 
 def decoder(raw) -> Tableau:

@@ -352,6 +352,11 @@ RAISONS_GESTE = {
     "timeout": "il a duré trop longtemps",
     "stalled": "tu étais bloqué",
     "max_travel": "tu as fait trop de chemin sans arriver",
+    # Approche par étapes d'un objet lointain (S4-d suite, 10/12) : la suite s'arrête en route.
+    "objet_perdu": "tu ne sais plus où il est",
+    "sans_progres": "tu ne t'en rapprochais plus",
+    "etapes_max": "c'était plus loin que prévu, tu t'es arrêté en route",
+    "etapes_duree": "c'était plus loin que prévu, tu t'es arrêté en route",
 }
 RAISON_INCONNUE = "pour une raison que tu ne connais pas"
 COTES_TETE = {"devant": "devant toi", "gauche": "sur ta gauche", "droite": "sur ta droite",

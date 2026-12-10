@@ -11,6 +11,11 @@ from theatre_contrats import reponse_corps as rc
     ("pause", {"effect": "accepted"},
      "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."),
     ("go", {"effect": "accepted"}, "Parti : tu reprends ta route."),
+    # S4-d suite (séance du 09/12 : « le banc est trop loin ») : un objet lointain, il y va par étapes.
+    ("aller_voir", {"effect": "accepted", "par_etapes": True, "distance_m": 22.3},
+     "Ton corps est parti : c'est loin, il y va par étapes et s'arrête en route pour voir où il en est. "
+     "Ce n'est pas fait : tu sauras la suite."),
+    ("aller_voir", {"effect": "accepted", "par_etapes": 1}, "Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."),
     # T95 (S4-b) : la pause vers un objet derrière lui est devenue un pivot, pas fini.
     ("pause", {"effect": "accepted", "geste": {"cmd": "tourner_vers", "objet": "grue"}},
      "Parti : ton corps pivote pour lui faire face ; ta caméra, sur ton buste, le verra à la fin. Ce n'est pas fait : tu sauras la suite."),
