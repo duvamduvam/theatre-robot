@@ -847,7 +847,9 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
                      "fumee_page.py", "installer-fumee.sh",
                      # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
                      "menage-shm.sh",
-                     "pub.sh", "rejouer-modifiees.sh",
+                     # 11/12 (D29) : ordres des épreuves pannes/chantiers publiés une fois par rclpy ;
+                     # pub.sh (CLI, plus aucun appelant) supprimé.
+                     "publier_ordre.py", "rejouer-modifiees.sh",
                      # 15/11 (567382b) : séance « Chantiers » en une commande.
                      "seance-chantiers.sh",
                      # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).

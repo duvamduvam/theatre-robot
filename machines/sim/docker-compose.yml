@@ -127,6 +127,8 @@ services:
       # captures vont sous log/captures/ ($DIDIER_SIM_JOURNAUX/log/captures/ du PC), elles survivent.
       - ./capture_topics.py:/home/ros2_ws/capture_topics.py:ro
       - ./captures.sh:/home/ros2_ws/captures.sh:ro
+      # D29 : les ordres de pannes et chantiers (un envoi, quand l'abonné est découvert).
+      - ./publier_ordre.py:/home/ros2_ws/publier_ordre.py:ro
       # La conf des machines, en lecture seule : validate-machines lit les noeuds_attendus.
       - ..:/home/ros2_ws/machines:ro
       # Données du dépôt aux chemins que lisent les nœuds de sim (leds_sim_node : /home/ros2_ws/json)
