@@ -15,7 +15,6 @@
         file: "{{ machines_dir }}/{{ machine }}/machine.yml"
 
   roles:
-    #- role: info
     - role: dir_struct
       directories:
           - "{{ ros2_ws }}/build"
@@ -42,17 +41,14 @@
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-ce_29.6.1-1~debian.13~trixie_arm64.deb"
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-buildx-plugin_0.35.0-1~debian.13~trixie_arm64.deb"
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-compose-plugin_5.3.0-1~debian.13~trixie_arm64.deb"
-    #- role: docker-arm64
     - role: set-bashrc
       vars:
         set_bashrc_project_file: "{{ conf_machine_dir }}/rpi/project_bash"
     - role: start-scripts
     - role: desktop_lunch
-    #- role: screen-config
     - role: command_root
       vars:
         command: "reboot"
 
 
 
-#    - role: screen-config

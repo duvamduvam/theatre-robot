@@ -1,0 +1,7 @@
+# Déclenché par la pose de /etc/docker/daemon.json (T51) ; vidé tout de suite par un
+# `meta: flush_handlers` dans les tâches (sinon il partirait après le rôle conteneur).
+- name: Restart Docker
+  become: yes
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
