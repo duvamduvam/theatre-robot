@@ -335,9 +335,10 @@ def test_valeurs_attendues_du_plan_gravees():
     # L5-3b (05/12, T55) : chantiers 21 -> 12 (les 9 vérifications des lubies écrites du scénario).
     # T90-a (07/12) : corps_sur 25 -> 29 (CS14a-c le cercle de pivot, CS15 l'impasse de la table basse).
     # S4-a (08/12) : conversation 20 -> 22 (scène E : E1 réponse, E2 « approche-toi un peu » -> avancer).
+    # T115 (10-11/12) : objets 13 -> 16 (E2 réécrite : approche par étapes à 22 m, refus au-delà de 40 m).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 29, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
-                       "objets": 13, "conversation": 22}
+                       "objets": 16, "conversation": 22}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),
