@@ -583,10 +583,10 @@ def test_le_nettoyage_couvre_aussi_la_vision():
 # après le ménage décidé par l'étude (§5.8) — y compris des rôles que plus aucun playbook courant
 # n'appelle (nginx, ros_humble_*…), que la spec n'a pas listés : leur sort se tranche ailleurs.
 ROLES_GARDES = [
-    "activate-i2c", "blinka", "colcon_build", "command_root", "config-hote", "conteneur",
-    "desktop_lunch", "dir_struct", "docker-arm64",
-    "download-install-deb-from-url", "info", "linux-package", "logging",
-    "python", "ros_humble_base", "ros_humble_desktop", "screen-config", "secrets", "services",
+    "activate-i2c", "colcon_build", "command_root", "config-hote", "conteneur",
+    "desktop_lunch", "dir_struct",
+    "download-install-deb-from-url", "linux-package", "logging",
+    "python", "ros_humble_base", "ros_humble_desktop", "secrets", "services",
     "set-bashrc", "start-scripts", "synchronise", "usb-audio",
 ]
 ROLES_SUPPRIMES = ["activate-spi", "download-install-docker-from-url", "root_ssh",
@@ -594,7 +594,9 @@ ROLES_SUPPRIMES = ["activate-spi", "download-install-docker-from-url", "root_ssh
                    "nginx",   # nginx : aucun playbook ne l'appelle (git grep, L1e-4e)
                    # L5-6 : ni playbook (même en commentaire), ni doc, ni script ne les nomme ;
                    # l'installation de Docker passe par les .deb de `download-install-deb-from-url`.
-                   "docker-compose", "docker-install", "docker-prune"]
+                   "docker-compose", "docker-install", "docker-prune",
+                   # D44 : seules des lignes en commentaire des install-pios-*.yml les nommaient.
+                   "blinka", "docker-arm64", "info", "screen-config"]
 PLAYBOOKS_GARDES = ["deploy-pios.yml", "install-pios-lite.yml", "install-pios-full.yml",
                     "install-controller-ubuntu.yml",
                     # L1d-4 (13/11) : retour des éditions du robot vers data/ du PC.

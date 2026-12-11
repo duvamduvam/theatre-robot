@@ -258,6 +258,13 @@ Spec L4 décisions 60 et 61, revue 4 §1 (D40, D41).
   `usb-audio` (liste noire de `vc4`) ; `deploy-pios.yml` rejoue l'annonce en `post_tasks`, dernière
   ligne du déploiement ; `ecart-pi.sh` a un volet **(e)**, rouge tant que le témoin existe (apt
   le pose aussi : un noyau mis à jour attend son redémarrage, c'est voulu).
+- **D48** : le témoin est posé juste après l'écriture de `config.txt` (tâche propre), avant le calcul
+  de `cmdline.txt` qui peut refuser ; la tâche qui suit l'écriture de `cmdline.txt` ne garde que lui.
+- **T51** (partie Ansible) : `config-hote` pose `/etc/docker/daemon.json` (`json-file`, `max-size`
+  10m, `max-file` 3), FUSIONNÉ avec les clés déjà présentes, là où `/etc/docker` existe ; le
+  redémarrage de Docker (handler) est vidé avant le rôle `conteneur`, dont le `up --force-recreate`
+  applique le plafond (les options ne valent que pour les conteneurs créés après). Contrôle :
+  `docker inspect --format '{{.HostConfig.LogConfig}}' <conteneur>`.
 
 Gravé par `test_cmdline_txt.py` et `test_redemarrage_du.py` (volet (e) joué avec un faux `ansible` ;
 douze mutations rouges). **Porte, sur le Pi `c`** : un redémarrage dû rend `./ecart-pi.sh control`

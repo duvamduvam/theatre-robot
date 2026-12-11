@@ -16,7 +16,6 @@
         file: "{{ machines_dir }}/{{ machine }}/machine.yml"
 
   roles:
-      #- role: info
       - role: dir_struct
         vars:
           directories:
@@ -33,7 +32,6 @@
       - role: linux-package
         vars:
           package_file: "packages.txt"
-      #- role: blinka
       - role: download-install-deb-from-url
         vars:
           # Docker CE épinglé pour Debian 13 TRIXIE (aligné sur install-pios-full,
@@ -46,7 +44,6 @@
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-ce_29.6.1-1~debian.13~trixie_arm64.deb"
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-buildx-plugin_0.35.0-1~debian.13~trixie_arm64.deb"
             - "https://download.docker.com/linux/debian/dists/trixie/pool/stable/arm64/docker-compose-plugin_5.3.0-1~debian.13~trixie_arm64.deb"
-      #- role: docker-arm64
       - role: logging
       - role: usb-audio
       - role: set-bashrc
