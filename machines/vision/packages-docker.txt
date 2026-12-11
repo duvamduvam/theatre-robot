@@ -10,7 +10,6 @@ python3-pip
 # docker-compose-arm.yml (montage /etc/asound.conf + /dev/snd).
 alsa-utils
 libasound2-dev
-portaudio19-dev
 
 # Plugin ALSA -> PulseAudio/PipeWire (`pcm.type pulse`). Requis par le BANC PC
 # x86 (conf/docker/x86/) pour atteindre un casque BLUETOOTH : le Bluetooth
@@ -19,10 +18,6 @@ portaudio19-dev
 # Neutre sur le Pi (il attaque ses cartes USB en hw direct, aucun serveur
 # audio n'y tourne) : le paquet est présent mais jamais sollicité.
 libasound2-plugins
-
-# Build helper requis pour compiler le binding C de PyAudio contre portaudio
-# (PyAudio et portaudio19-dev SANS importeur depuis le lot S4-a : ticket T104)
-python3-dev
 
 # Diagnostic caméra USB (v4l2-ctl) — la capture elle-même passe par opencv (pip)
 v4l-utils

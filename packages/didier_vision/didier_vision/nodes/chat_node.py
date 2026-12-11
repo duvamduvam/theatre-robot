@@ -661,13 +661,25 @@ class ChatNode(Node):
         persona_name = str(self.get_parameter("persona").value)
         diag_port = int(self.get_parameter("diag_port").value)
 
+        # --- Fournisseur du cerveau (16/11) : API Anthropic en direct si la clé
+        # est montée (OpenRouter en secours), sinon OpenRouter seul -----------
+        try:
+            llm_provider = llm_providers.resolve_provider(
+                config["chat_llm_provider"], llm_model, anthropic_key_present())
+        except llm_providers.ProviderConfigError as exc:
+            self.get_logger().error(f"Fournisseur LLM : {exc}")
+            raise ChatStartupError("fournisseur LLM impossible") from exc
+
+        # T102 : gestes seulement avec Anthropic ; OpenRouter seul = parole seule.
+        self._gestes_bouche = llm_providers.gestes_offerts(config["chat_move_enabled"], llm_provider)
+
         # --- Personnalité de démarrage : validée ICI, échec de démarrage
         # EXPLICITE sur un nom inconnu (une faute de frappe dans un launch/
         # YAML doit se voir tout de suite, pas au premier tour de parole
         # avec un Didier sans personnage) -------------------------------------
         try:
             persona_prompt = personas.compose_system_prompt(
-                persona_name, config["chat_partner"], move=config["chat_move_enabled"])
+                persona_name, config["chat_partner"], move=self._gestes_bouche)
         except ValueError as exc:
             self.get_logger().error(f"Paramètre persona invalide : {exc}")
             raise ChatStartupError("personnalité inconnue") from exc
@@ -758,15 +770,6 @@ class ChatNode(Node):
                 f"stt_backend={stt_backend!r} inconnu : attendu 'openrouter' ou 'local'")
             raise ChatStartupError("stt_backend inconnu")
 
-        # --- Fournisseur du cerveau (16/11) : API Anthropic en direct si la clé
-        # est montée (OpenRouter en secours), sinon OpenRouter seul -----------
-        try:
-            llm_provider = llm_providers.resolve_provider(
-                config["chat_llm_provider"], llm_model, anthropic_key_present())
-        except llm_providers.ProviderConfigError as exc:
-            self.get_logger().error(f"Fournisseur LLM : {exc}")
-            raise ChatStartupError("fournisseur LLM impossible") from exc
-
         # --- Cerveau LLM streamé (Anthropic + secours OpenRouter, ou OpenRouter)
         try:
             # system_prompt = contrat technique + socle + personnalité (lot
@@ -785,7 +788,7 @@ class ChatNode(Node):
                 situation_suffix=(personas.REFLECT_TEMPLATE
                                   if config["chat_reflection_enabled"] else ""),
                 provider=llm_provider,
-                gestes=config["chat_move_enabled"], regisseur=config["chat_reflection_enabled"],
+                gestes=self._gestes_bouche, regisseur=config["chat_reflection_enabled"],
                 apres_corps_model=config["chat_llm_apres_corps_model"],          # lot S4-a
                 apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
             )
@@ -1071,7 +1074,7 @@ class ChatNode(Node):
             f"chat démarré (llm_model={llm_model}, llm="
             f"{' puis '.join(f'{nom}:{modele}' for nom, modele in brain.providers)}, après le corps="
             f"{' puis '.join(f'{nom}:{modele}' for nom, modele in brain.providers_apres_corps)}, "
-            f"outils={'gestes+dire' if config['chat_move_enabled'] else 'dire'}, stt={stt_backend}"
+            f"outils={'gestes+dire' if self._gestes_bouche else 'dire'}, stt={stt_backend}"
             f"{'/' + stt_remote_model if stt_backend == 'openrouter' else ''}, whisper_model={whisper_model}, "
             f"mic_device={mic_device}, out_device={out_device}, "
             f"persona={persona_name}, partenaire={config['chat_partner']}, "
@@ -1132,7 +1135,7 @@ class ChatNode(Node):
             return
         try:
             prompt = personas.compose_system_prompt(
-                name, config["chat_partner"], move=config["chat_move_enabled"])
+                name, config["chat_partner"], move=self._gestes_bouche)
         except ValueError as exc:
             self.get_logger().warning(f"commande persona refusée : {exc}")
             return

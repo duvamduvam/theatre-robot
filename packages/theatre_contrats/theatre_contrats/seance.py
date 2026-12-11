@@ -8,3 +8,10 @@ ATTENTE = "attente"
 EN_COURS = "en_cours"
 TERMINEE = "terminee"
 SEANCES = (ATTENTE, EN_COURS, TERMINEE)
+
+# Les séances que GO lance (`rehearsal/cmd` "start" avant `jeu/console` go) : la séance qui attend et
+# celle qui est terminée (Finir, STOP de la régie : sans bouton « Démarrer », GO est le seul moyen de
+# la relancer ; le régisseur la rejoue, director_node._start). Décision 7 de l'étude UX télécommande,
+# T114 : UNE règle pour la télécommande (logique._a_go) et la page scène (scene_jeu.js, envoyerJeu,
+# qui la recopie ; test_contrat_noeud vérifie la copie).
+LANCEES_PAR_GO = (ATTENTE, TERMINEE)

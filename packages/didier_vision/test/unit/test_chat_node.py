@@ -546,11 +546,13 @@ def test_regard_publie_mais_toujours_aucun_topic_de_roues():
 
 @pytest.mark.parametrize("methode", ["__init__", "_on_persona"])
 def test_les_deux_compositions_du_prompt_passent_move(methode):
+    # T102 : `move` suit les gestes réellement offerts à la bouche (fournisseur résolu), pas le
+    # seul réglage du mouvement à la voix.
     source = ast.unparse(_chat_node_method(_chat_node_tree(), methode))
     composes = [line for line in source.splitlines() if "compose_system_prompt" in line]
 
     assert len(composes) == 1, composes
-    assert "move=config['chat_move_enabled']" in composes[0]
+    assert "move=self._gestes_bouche" in composes[0]
     # Revue adversariale du 23/10 (I5) : la demande de réflexion n'entre plus
     # dans le system prompt (ni au démarrage, ni au changement de persona).
     assert "reflect" not in composes[0]

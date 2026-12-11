@@ -462,12 +462,12 @@ class Telecommande:
                  else GO_TROP_TOT if trop_tot else self._refus_jeu(t_ms))
         if refus:
             return self._refuser(*refus, t_ms)
-        attente = self._seance == seance.ATTENTE
-        if attente:
+        lance = self._seance in seance.LANCEES_PAR_GO     # T114 : terminée aussi, comme la page scène
+        if lance:
             self.publier(contrat.REHEARSAL_CMD, "start")
         self.publier(contrat.JEU_CONSOLE, {"cmd": "go"})
         self._stop = None                   # T56 : GO envoyé, le cycle de l'accusé se ferme
-        return self._dire("séance lancée" if attente else "GO envoyé", t_ms)
+        return self._dire("séance lancée" if lance else "GO envoyé", t_ms)
 
     def _a_envoyer(self, origine, arg, t_ms):
         fil = self._fil()
@@ -812,7 +812,7 @@ class Telecommande:
                            ["gant", self.pilotes.gant.sante() == "ok"],
                            ["corps sûr", corps is not None and corps.cause != corps_etat.CORPS_SUR_VERROU],
                            ["séance", False]],
-                "titre": "GO", "ligne": "séance terminée" if self._seance == seance.TERMINEE else "lance la séance",
+                "titre": "GO", "ligne": "relance la séance" if self._seance == seance.TERMINEE else "lance la séance",
                 "aide": "touche ici, ou GO en bas"}
 
     def _corps_ordres(self, t_ms):

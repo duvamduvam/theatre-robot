@@ -264,14 +264,17 @@ def test_stop_part_meme_sans_jeu_ni_liaison():
         assert sorties == [("animation", False), ("jeu/console", {"cmd": "stop"})]
 
 
-def test_go_lance_la_seance_en_attente_puis_go():
-    tc, sorties, _ = faire(seance="attente")
+@pytest.mark.parametrize("seance", ["attente", "terminee"])
+def test_go_lance_la_seance_en_attente_ou_terminee_puis_go(seance):
+    """T114 : une séance terminée (Finir, STOP de la régie) est relancée par GO, comme sur la page scène
+    (scene_jeu.js, envoyerJeu) : même `rehearsal/cmd` "start" puis le même `jeu/console` go."""
+    tc, sorties, _ = faire(seance=seance)
     assert tc.action("go", "ecran", None, 1500) == ""
     assert sorties == [("rehearsal/cmd", "start", 0), ("jeu/console", {"cmd": "go"}, 0)]
     assert tc.vue(1600)["flash"] == "séance lancée"
 
 
-@pytest.mark.parametrize("seance", ["en_cours", "terminee", None])
+@pytest.mark.parametrize("seance", ["en_cours", None])
 def test_go_sans_start_hors_attente(seance):
     tc, sorties, _ = faire(seance=seance)
     tc.action("go", "gant", None, 1500)
@@ -589,6 +592,8 @@ def test_pret_la_seance_pas_lancee():
                             "titre": "GO", "ligne": "lance la séance", "aide": "touche ici, ou GO en bas"}
     tc.corps(corps("corps_sur_verrou", "empeche"), 1400)
     assert tc.vue(1500)["corps"]["coches"][2] == ["corps sûr", False]
+    tc.seance(json.dumps({"seance": "terminee"}), 1400)
+    assert tc.vue(1500)["corps"]["ligne"] == "relance la séance"           # T114 : GO la relance
 
 
 # ---------------------------------------------------------------- tic : entrées, rendu, aucune présence

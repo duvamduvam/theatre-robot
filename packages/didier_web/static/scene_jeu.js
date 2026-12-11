@@ -231,7 +231,9 @@ function envoyerJeu(cmd, bouton) {
     // télécommande (telecommande_core/logique.py, _a_go) ; plus de bouton « Démarrer » à part
     // (séance du 09/12 : 3e soirée jouée sans séance lancée, lubies et arrêts coupés). « terminee »
     // aussi : sans « Démarrer », c'est le seul moyen de relancer après Finir ou le STOP de la régie
-    // (le régisseur rejoue alors la séance, director_node._start).
+    // (le régisseur rejoue alors la séance, director_node._start). Copie de
+    // theatre_contrats.seance.LANCEES_PAR_GO, la règle de la télécommande aussi (T114, vérifiée par
+    // telecommande_core/test/test_contrat_noeud.py).
     envoyerCmd("rehearsal/cmd", "start");
   }
   const ordre = { cmd: cmd, presence: true };

@@ -98,6 +98,15 @@ def resolve_provider(setting: str, model: str, anthropic_key_present: bool) -> s
     return PROVIDER_OPENROUTER
 
 
+def gestes_offerts(mouvement_branche: bool, provider: str) -> bool:
+    """La bouche reçoit-elle les outils de geste ? Oui seulement si le mouvement à la voix est
+    branché ET que son fournisseur EFFECTIF est Anthropic (T102 : les gestes d'OpenRouter ne
+    passent pas les seuils du banc S4-0, étude §3.4). OpenRouter seul = parole seule, avec la
+    consigne de parole vraie : jamais « ton corps redémarre » (réservée au secours en cours de
+    séance, `llm_stream.Tour.reponse`). Décidé UNE fois, là où le fournisseur est résolu."""
+    return mouvement_branche and provider == PROVIDER_ANTHROPIC
+
+
 def anthropic_thinking_options(anthropic_model: str, extra_body: Optional[dict]) -> dict:
     """Traduit l'extra_body OpenRouter de vision_config en champs de l'API
     Messages (`thinking`, `output_config`). Sans « reasoning » : {} (défauts

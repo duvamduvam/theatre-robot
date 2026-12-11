@@ -23,11 +23,6 @@ sqlobject
 # diag_port=0 : aucun thread/socket créé, cf. docstring du node).
 aiohttp
 
-# SANS IMPORTEUR depuis le lot S4-a (son seul lecteur, didier_vision/ai/tts.py, est
-# supprimé ; micro et lecture passent par arecord/aplay). Gardé jusqu'à un lot qui
-# reconstruit l'image vision et la vérifie sur le Pi (ticket T104).
-pyaudio~=0.2.14
-
 # Suivi de personne V1 (didier_vision/tracking/detector.py) : ObjectDetector
 # EfficientDet-Lite0 int8, backend retenu par le bench sur le Pi 5 réel
 # (16,7 Hz à ~24% CPU, cf. ARCHITECTURE.md). 0.10.18 = dernière version
@@ -46,16 +41,14 @@ mediapipe==0.10.18
 # explicite (cf. commentaire mediapipe ci-dessus) — cv2 est fourni
 # transitivement par opencv-contrib-python (dépendance de mediapipe).
 
-# numpy : effets de voix (didier_vision/audio/effects.py). scipy : SANS IMPORTEUR depuis
-# le lot S4-a (son seul lecteur, didier_vision/ai/tts.py, est supprimé) ; gardé
-# jusqu'au lot qui reconstruit et vérifie l'image vision (ticket T104).
+# numpy : effets de voix (didier_vision/audio/effects.py). (pyaudio et scipy retirés en S4-e,
+# T104 : plus aucun importeur depuis S4-a ; micro et lecture passent par arecord/aplay.)
 # numpy<2 : ÉPINGLÉ explicitement (pas juste laissé au résolveur pip) car
 # mediapipe 0.10.18 downgrade de toute façon numpy vers 1.26.4 — épingler ici
 # rend cette contrainte visible et documentée plutôt que subie silencieusement
 # au moment de l'install de mediapipe. Rien d'autre dans requirements.txt
-# n'exige numpy>=2 (vérifié : openai/sqlobject/pyaudio/scipy s'en accommodent).
+# n'exige numpy>=2 (vérifié : openai/sqlobject s'en accommodent).
 numpy<2
-scipy
 
 # V2 streaming (conversation temps réel, cf. ARCHITECTURE.md) : STT local
 # (didier_vision/ai/stt.py, FasterWhisperStt) — pas d'appel réseau/latence API pour
