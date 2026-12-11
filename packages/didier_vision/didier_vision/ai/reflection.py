@@ -165,9 +165,13 @@ def build_messages(transcript, perception: str, mission_summary: str,
     SpontaneousPolicy) ajoute sous la perception la consigne de la remarque
     en marche (décision de David du 31/10, étude-interaction §10.2) : une
     seule phrase courte. Lot S1 (25/11) : plus « arrêt réclamable » — servie en tour
-    spontané, la demande d'arrêt est ignorée (la bouche ne décide aucun mouvement), et
-    Didier aurait annoncé un arrêt qui n'a pas lieu ; ses arrêts d'initiative sont les
-    lubies du sélecteur. `objets` (objets_ligne, lot O1) : la ligne
+    spontané, la demande d'arrêt est ignorée (la bouche ne décide aucun mouvement). Lot S4-e
+    (11/12, ligne 7 de la séance du 09/12) : la ligne disait encore « sans annoncer qu'il
+    s'arrête », écrit quand le régisseur n'avait aucun moyen d'arrêter Didier ; depuis S4-d
+    (T111) il a l'action « s_arreter », et la ligne la lui interdisait justement au tour où
+    Didier croise l'objet (le seul où il parle de lui-même en marche). Banc S4-e, Didier vient de dire « je
+    n'y vais pas » : « s_arreter » 0 fois sur 3 avant (une direction recopie « sans annoncer
+    qu'il s'arrête »), 2 sur 3 après. `objets` (objets_ligne, lot O1) : la ligne
     des objets du tableau, ajoutée sous la perception. `memoire` (lot S4-d,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
     mémoire ». Image jointe en data-URL JPEG base64."""
@@ -183,8 +187,9 @@ def build_messages(transcript, perception: str, mission_summary: str,
     if objets:
         perception_text += "\n" + objets
     if passing_poi:
-        perception_text += (f"\nDidier passe devant : {passing_poi} — s'il en parle, une "
-                            "seule phrase courte, en marchant, sans annoncer qu'il s'arrête")
+        perception_text += (f"\nDidier passe devant : {passing_poi} — s'il en parle en "
+                            "marchant, une seule phrase courte ; s'il s'arrête, c'est l'action "
+                            "\"s_arreter\"")
     sections = [
         "Transcription récente :\n" + ("\n".join(lines) if lines else "(rien de dit pour l'instant)"),
         "Perception :\n" + perception_text,
