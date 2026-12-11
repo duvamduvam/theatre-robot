@@ -178,3 +178,11 @@ def test_gz_lidar_pose_egale_a_celle_du_corps_sur_de_la_sim(gz_urdf):
     assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.33, 0.0, 0.0)
     # Plan de balayage : z du lidar + 0,23 (base_link au-dessus du sol) = 0,25 m.
     assert lidar["hauteur_plan_m"] == round(z + 0.23, 2) == 0.25
+
+
+def test_yeux_en_lacet_comme_le_vrai_robot(urdf):
+    """T36 : les yeux tournent autour de z (gauche-droite), pas de y (haut-bas)."""
+    joints = {j.get("name"): j for j in urdf.findall("joint")}
+    for nom in ("left_eye", "right_eye"):
+        axe = [float(v) for v in joints[nom].find("axis").get("xyz").split()]
+        assert axe == [0.0, 0.0, 1.0], "{} : axe {}".format(nom, axe)
