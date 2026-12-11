@@ -22,7 +22,7 @@ PERIODE_S = 1           # interrogation des gardiens pendant une épreuve (5 s j
 REJEUX_MAX = 2
 RTF_MIN = 0.8
 ATTENTE_RTF_S = 120     # une seconde sonde 2 min après une première sous le seuil
-NON_REJOUABLES = ("hors ligne", "temps réel", "panne réseau")   # rejouer n'y changerait rien
+NON_REJOUABLES = ("hors ligne", "temps réel", "panne réseau", "page scène")   # rejouer n'y changerait rien
 PART_PAUSES_MAX = 0.10  # bilan : au-delà de 10 % de la durée passés à refroidir, « à surveiller »
 
 
