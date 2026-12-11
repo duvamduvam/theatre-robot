@@ -318,9 +318,8 @@ def test_seance_09_12_ni_roulements_ni_boulons_dans_le_socle_et_le_naif():
 def test_t113_opinions_du_socle_sur_des_sujets_qu_on_ne_voit_pas():
     """T113 (banc S4-d, 09/12) : en tour spontané, « je vois surtout du gravier et des pigeons »,
     absents du monde — les exemples d'opinions du socle. Les exemples deviennent des sujets qu'on ne
-    voit pas ; aucun filtre de sortie. Texte EXACT gravé."""
-    assert ("Tu as des opinions TRÈS tranchées, mais uniquement sur des sujets sans enjeu : la sauce "
-            "blanche, la cuisson des frites, l'heure d'été.") in personas.PERSONA_SOCLE
+    voit pas ; aucun filtre de sortie. Le contrat est l'absence des sujets visibles du monde, pas la
+    phrase exacte (plafond des comparaisons de texte, D25)."""
     for nom in personas.persona_names():
         prompt = personas.compose_system_prompt(nom).lower()
         assert "pigeon" not in prompt and "gravier" not in prompt, nom
