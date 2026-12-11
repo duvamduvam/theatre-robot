@@ -8,6 +8,11 @@ annoncée autour de 10 A. Fusible et section viennent de cahier-cablage.csv.
 Le moins est regroupé par domaine, puis un seul fil par domaine va à l'étoile : c'est la règle
 de l'étude §6 (une cosse par domaine), et cela évite de saturer la barre.
 
+Un seul point de distribution (David, 03/12) : la boîte du bas du torse reçoit un câble par
+convertisseur et porte tous les départs ; la caisse garde la barre 24 V permanente (fils courts
+vers les convertisseurs) et le 24 V moteurs. Sur le 12 V contrôle, le fusible amont 15 A est
+sur l'entrée (P17) : P18 part du rail sans second fusible.
+
 Usage : python3 schema_bornier.py
 """
 import csv
@@ -19,21 +24,28 @@ LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 SECTION_MAX_VERT = 2.5
 R, M, J, A, B = "#c00000", "#e07000", "#a08a00", "#7a2fb0", "#1f5fd0"
-RANGEES = (
-    ("24 V PERMANENT", R, ["Depuis le pack"], (("P10", "SD-50B-5", "contrôle"), ("P11", "SD-50B-5", "vision"),
-     ("P12", "SD-50B-12", ""), ("P13", "SD-150B-12", "audio"), ("P14", "Routeur", ""),
-     ("P15", "Carte", "Puissance"), None, None)),
+BOITE = (                                # (nom, couleur, entrée, sorties) ; None = emplacement libre
+    ("24 V", R, ["P40, barre caisse"], (("P14", "Routeur", ""), ("P37", "Carte Puissance", "amont 24 V"),
+     None, None)),
+    ("12 V CONTRÔLE", J, ["P17, amont 15 A"], (("P18", "Carte Puissance", "J20"),
+     ("P25", "Carte Puissance", "J28"), ("P36", "Carte Puissance", "J21 sécurité"), None)),
+    ("12 V AUDIO", A, ["P42, SD-150B-12"], (("P28", "Ampli", "Focal"), ("P29", "Carte", "Audio"),
+     ("P30", "VoiceTone", ""), None)),
+    ("5 V CONTRÔLE", B, ["P19, SD-50B-5 n°2"], (("P20", "Carte Puissance", "J20"),)),
+    ("5 V VISION", B, ["P41, SD-50B-5 n°1"], (("P21", "Pi 5", ""),)),
+)
+CAISSE = (
+    ("24 V CAISSE", R, ["P02, fusible général"], (("P10", "SD-50B-5", "contrôle"), ("P11", "SD-50B-5", "vision"),
+     ("P12", "SD-50B-12", ""), ("P13", "SD-150B-12", "audio"), ("P40", "Boîte", "rail 24 V"), None, None, None)),
     ("24 V MOTEURS", M, ["Après le relais"], (("P05", "SmartDrive", "gauche"), ("P06", "SmartDrive", "droit"),
      ("P07", "ASME", "bras gauche"), ("P08", "ASME", "bras droit"), ("P09", "ASME", "cou"), None)),
-    ("12 V CONTRÔLE", J, ["SD-50B-12"], (("P18", "Carte Puissance", "J20"), ("P25", "Carte Puissance", "J28"), None)),
-    ("12 V AUDIO", A, ["SD-150B-12"], (("P28", "Ampli", "Focal"), ("P29", "Carte", "Audio"),
-     ("P30", "VoiceTone", ""), None)),
-    ("5 V CONTRÔLE", B, ["SD-50B-5 contrôle"], (("P20", "Carte Puissance", "J20"),)),
-    ("5 V VISION", B, ["SD-50B-5 vision"], (("P21", "Pi 5", ""),)),
 )
-ENTREE_COSSE = {"24 V PERMANENT", "24 V MOTEURS", "12 V AUDIO"}   # 6 mm², ou 12,5 A de la SD-150
-LARG, HAUT_R, X0, PAS = 1420, 128, 400, 124
-HAUT = 112 + HAUT_R * (len(RANGEES) + 1) + 40
+ENTREE_COSSE = {"24 V", "24 V CAISSE", "24 V MOTEURS", "12 V AUDIO"}   # 6 mm², ou 4 mm² de la SD-150
+SANS_FUSIBLE = {"P18": "amont", "P40": "général"}   # protégés par un fusible déjà en amont du rail
+LARG, HAUT_R, X0, PAS, TITRE = 1420, 128, 400, 124, 30
+Y_BOITE = 112 + TITRE
+Y_CAISSE = Y_BOITE + HAUT_R * (len(BOITE) + 1) + TITRE
+HAUT = Y_CAISSE + HAUT_R * len(CAISSE) + 30
 svg = []
 
 
@@ -64,8 +76,12 @@ texte(458, 99, "cosse à vis : câble trop gros pour le bornier vert", 14, "star
 rect(850, 84, 30, 18, "#fff", "#999")
 texte(888, 99, "emplacement libre", 14, "start")
 
-for i, (nom, c, entree, sorties) in enumerate(RANGEES):
-    y = 118 + i * HAUT_R
+texte(30, Y_BOITE - 6, "BOÎTE DE DISTRIBUTION (bas du torse) : un câble par convertisseur arrive, tous les départs partent",
+      16, "start", True, "#555")
+texte(30, Y_CAISSE - 6, "CAISSE : fils courts vers les convertisseurs, et 24 V moteurs après le relais", 16, "start", True,
+      "#555")
+for y, (nom, c, entree, sorties) in [(Y_BOITE + 6 + i * HAUT_R, r) for i, r in enumerate(BOITE)] + \
+                                    [(Y_CAISSE + 6 + i * HAUT_R, r) for i, r in enumerate(CAISSE)]:
     rect(30, y, LARG - 60, HAUT_R - 12, "#fafaf6", "#ccc", 8)
     rect(30, y, 12, HAUT_R - 12, c, c, 3)
     texte(54, y + 62, nom, 17, "start", True, c)
@@ -85,14 +101,18 @@ for i, (nom, c, entree, sorties) in enumerate(RANGEES):
             continue
         rep, l1, l2 = s
         ligne = LIGNES[rep]
-        rect(x + 22, y + 22, 44, 20, "#fff", c, 2)
-        texte(x + 44, y + 37, f"{ligne['fusible_A'].replace('.', ',')} A", 13, gras=True)
+        if rep in SANS_FUSIBLE:                   # pas de second fusible sur ce départ
+            rect(x + 12, y + 22, 64, 20, "#fff", "#fff", 2)
+            texte(x + 44, y + 37, SANS_FUSIBLE[rep], 12, couleur=c)
+        else:
+            rect(x + 22, y + 22, 44, 20, "#fff", c, 2)
+            texte(x + 44, y + 37, f"{ligne['fusible_A'].replace('.', ',')} A", 13, gras=True)
         borne(x, y + 44, float(ligne["section_mm2"]) > SECTION_MAX_VERT)
         texte(x + 44, y + 100, l1, 13, gras=True)
         if l2:
             texte(x + 44, y + 114, l2, 12)
 
-y = 118 + len(RANGEES) * HAUT_R
+y = Y_BOITE + 6 + len(BOITE) * HAUT_R
 rect(30, y, LARG - 60, HAUT_R - 12, "#f0f0f0", "#ccc", 8)
 rect(30, y, 12, HAUT_R - 12, "#000", "#000", 3)
 texte(54, y + 62, "MASSE", 17, "start", True)

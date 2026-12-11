@@ -1,0 +1,50 @@
+# Plan 3D du nouvel agencement intérieur (21/11)
+
+**Généré** par [`../cablage/agencement_3d.py`](../cablage/agencement_3d.py) : ne pas éditer
+`agencement.scad` à la main. Source unique = les points et trajets de
+[`../cablage/longueurs.py`](../cablage/longueurs.py) — le dessin montre exactement ce qui a servi
+à calculer les longueurs du cahier de câblage.
+
+Ouvrir `agencement.scad` dans OpenSCAD pour tourner autour. En tête de fichier :
+`MONTRER_TORSE`, `MONTRER_PORTE` (false par défaut = porte audio ouverte), `EQUIPEMENT_PORTE`
+(ce qui est vissé sur la porte), `MONTRER_FILS`, `ZMAX`.
+Pas de `difference()` dans le générateur : dans la fenêtre d'OpenSCAD 2021, les faces creusées
+perdent couleur et transparence et cachent l'intérieur (vu le 21/11).
+
+| Vue | Ce qu'elle montre |
+|---|---|
+| `agencement-porte-ouverte.png` | ce qu'on voit porte audio ouverte (sans l'équipement de la porte, parti avec elle) |
+| `agencement-arriere-sans-pans.png` | colonnes COL-P et COL-C (rouges, pan diagonal droit), COL-D (bleue, gauche), ceintures, étages, caisse |
+| `agencement-cote-droit-sans-pans.png` | les hauteurs : caisse, distribution, étages 320/430, tablette 560, tête |
+| `agencement-caisse-vue-de-dessus.png` | l'implantation de la caisse (pack, convertisseurs, SmartDrive, lidar) |
+
+Couleurs des fils : rouge puissance, bleu logique, violet audio, noir masse. Chemins de câbles
+(étude intérieur §12.3, codes COL-P, CEINT-B, LIS-G320…) : volumes translucides, rouges à droite
+(force et commande), bleus à gauche (données et audio) ; gaines et attaches en trait fin.
+
+**Les fils suivent les chemins nommés** (depuis le 04/12) : la colonne `chemin` du cahier donne
+la suite des codes, `longueurs.trace()` en tire le trajet qui sert à la longueur ET au dessin.
+Le générateur refuse d'écrire le plan (code de sortie 1) si deux volumes se chevauchent
+(appareils et goulottes droites) ou si un fil perce une plaque hors lumière, traverse le volume
+central du torse, passe dans l'ouverture de la porte ou traverse un pan hors passe-fil
+(`fils_hors_chemins()`).
+
+**Mesuré** (David, 08-21/11) : torse 320 entre pans × 560, étages 320 et 430 (plaques reculées
+de 30 le long des pans diagonaux arrière, étude §12.1), caisse 400 × 400 × 150 ouverte sur le torse, épaules 480, cou 720, arceau 780, ampli 200, mixette 440
+(dans la porte), armement 510, coup-de-poing 520, klaxon 300, roues motrices à l'avant, pack
+280 × 100 × 75, routeur 105 × 45 × 100, SD-150 160 de haut debout.
+Fiches : boîte de distribution 126 × 133 × 30, SmartDrive 105 × 106 × 38, SD-50 159 × 97 × 38,
+SD-150 199 × 110 × 50, chargeur 190 × 95 × 47, VoiceTone 140 × 90 × 60.
+**Hypothèses** (≈ dans `TAILLES`, H dans `longueurs.py`) : **H1 servos des bras, H2 place
+entre pack et moteurs, H3 hauteur au-dessus du pack — à confirmer par David** (tableau en tête
+de l'étude §12) ; gros HP central et ampli (boîte englobante) ; côté du coup-de-poing ; roues
+et tête schématiques.
+
+## Version FreeCAD, par calques (21/11)
+
+`agencement.FCStd` — généré par [`../cablage/agencement_freecad.py`](../cablage/agencement_freecad.py)
+(FreeCAD 1.1.4 sans fenêtre, via [`../cablage/fc_construire.py`](../cablage/fc_construire.py)).
+Dans l'arbre : un groupe par calque (01 Caisse … 13 Tête et bras avec les servos, 14 Chemins
+de câbles, 20-23 Fils par famille) ;
+sélectionner un groupe puis **Espace** pour l'afficher ou le masquer. Chaque fil porte son repère
+du cahier et sa longueur de coupe. Ne pas modifier le fichier à la main : relancer le script.

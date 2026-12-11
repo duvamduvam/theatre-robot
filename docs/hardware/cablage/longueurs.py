@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+"""Longueurs de coupe du cahier de câblage, CALCULÉES sur le modèle (David, 21/11 : pas de
+gabarit carton, pas de mesure au ruban des fils).
+
+Méthode (étude intérieur §12, 04/12 : les fils suivent des CHEMINS NOMMÉS)
+--------------------------------------------------------------------------
+Chaque extrémité du cahier est un point (x, y, z) en mm dans le repère du robot :
+  origine = centre du torse, au niveau du HAUT DU CADRE MÉTALLIQUE (la référence de toutes
+  les cotes de David) ; x vers l'avant (la porte audio, côté roues motrices), y vers la
+  gauche du robot, z vers le haut. La caisse est en dessous (z de −150 à 0).
+Chaque chemin de câbles du §12.3 (goulottes des pans, colonnes, ceintures, lisses, passages de
+charnière, chemins de la caisse) est une polyligne de CHEMINS ci-dessous. La colonne `chemin`
+du cahier donne, de `de` vers `a`, la suite des codes que le fil emprunte. Le fil :
+  1. quitte son appareil par un BOUT LIBRE jusqu'au point le plus proche du premier chemin ;
+  2. suit chaque chemin, passe au suivant là où les deux sont le plus proches ;
+  3. rejoint l'appareil d'arrivée par un second bout libre.
+Un bout libre va en angles droits ; parmi les six ordres x/y/z (même longueur), le tracé prend
+le premier qui ne traverse ni le volume central du torse ni une plaque hors lumière (contrôle
+de agencement_3d.py, mêmes règles : `defauts_segment`). « PLAQUE » et « DIRECT » = aucun chemin
+de goulotte : un seul bout libre (fil qui ne quitte pas sa plaque, ou court sur un pan).
+Longueur de coupe = trajet × 1,20 + 10 cm (boucle de service, dénudage, erreurs de mon
+modèle), arrondie aux 5 cm SUPÉRIEURS. Couper à cette longueur puis raccourcir sur place :
+un fil trop long se replie, un fil trop court se jette.
+
+Cotes MESURÉES (étude §7 bis) : largeur entre pans 320 ; étages 320 et 430 ; tablette 560 ;
+caisse 400 × 400 × 150 ouverte sur le torse ; épaules 480, cou 720, arceau 780, ampli 200,
+mixette 440, armement 510, coup-de-poing 520 ; roues motrices à l'avant.
+HYPOTHÈSES : marquées « H » ; celles qui attendent une cote de David sont marquées
+« H — à confirmer par David » (H1 servos des bras, H2 pack ↔ moteurs, H3 au-dessus du pack,
+étude §12.7). Une erreur d'hypothèse de 10 cm reste couverte par la marge sur un fil de plus
+de 50 cm.
+
+Usage : python3 longueurs.py           → affiche le tableau
+        python3 longueurs.py --ecrire  → (ré)écrit longueur_cm de tous les fils à couper, sauf MESUREES
+"""
+from __future__ import annotations
+
+import csv
+import functools
+import itertools
+import math
+import sys
+from pathlib import Path
+
+CAHIER = Path(__file__).with_name("cahier-cablage.csv")
+MARGE_RELATIVE = 1.20
+MARGE_CM = 10
+PAS_CM = 5
+# seuls les fils à fabriquer reçoivent une longueur ; les câbles existants (antennes, HP…) restent
+A_COUPER = {"a_cabler", "a_commander"}
+# longueurs relevées sur un objet réel : jamais écrasées par le calcul
+MESUREES = {"L02"}   # nappe de la pile, 5 cm
+
+# --- Torse et étages (mm) ----------------------------------------------------------------
+R2 = math.sqrt(2)
+DEMI = 160                       # demi-largeur intérieure du torse (320 mesurés)
+PROF_DIAG = 91.9                 # etage.scad : profondeur d'un pan diagonal (octogone régulier)
+XB = DEMI - PROF_DIAG            # 68,1 : bout d'un pan diagonal (arête avec le pan latéral)
+K_DIAG = DEMI + XB               # pan diagonal arrière : |y| − x = 228,1 ; de porte : |y| + x = 228,1
+MILIEU_DIAG = (DEMI + XB) / 2    # 114,05 : milieu d'un pan diagonal
+RETRAIT = 12.5                   # axe d'une goulotte de 25 de profondeur vissée sur un pan
+RECUL = 30                       # §12.1 point 3 : la plaque recule de 30 le long des pans diagonaux arrière
+K_PLAQUE = K_DIAG - RECUL * R2   # bord de plaque coupé : |y| − x ≤ 185,7
+X_PLAQUE = (-157, 62)            # plaque : 3 de jeu au pan arrière ; bord avant au bout des pans latéraux
+Y_PLAQUE = 159                   # 318 de large (1 de jeu par côté)
+# contour d'une plaque d'étage (5 pans, recul de 30 le long des pans diagonaux arrière)
+ETAGE_CONTOUR = [(X_PLAQUE[0], -(K_PLAQUE + X_PLAQUE[0])), (Y_PLAQUE - K_PLAQUE, -Y_PLAQUE),
+                 (X_PLAQUE[1], -Y_PLAQUE), (X_PLAQUE[1], Y_PLAQUE), (Y_PLAQUE - K_PLAQUE, Y_PLAQUE),
+                 (X_PLAQUE[0], K_PLAQUE + X_PLAQUE[0])]
+ETAGES = {320: (315, 320), 430: (425, 430)}    # dessus de plaque → (dessous, dessus), PMMA 5 mm
+
+Z_ETAGE_MILIEU = 320 + 20        # dessus des cartes posées sur l'étage 320
+Z_ETAGE_HAUT = 430 + 20
+Z_PI = 430 - 5 - 4 - 10           # Pi suspendus sous l'étage haut (plaque 5 + support 4 + demi-Pi)
+X_CARTES = -32                   # cartes 100 × 100 « au fond » : le plus loin possible sans déborder du
+                                 # recul (coin arrière de la carte Audio, |y| = 103 : 103 + 82 ≤ 185,7)
+Z_CAISSE = -100                  # barres et relais de la caisse
+
+
+def diag(cote: int, s: float, retrait: float = RETRAIT) -> tuple[float, float]:
+    """Point d'un pan diagonal ARRIÈRE (cote +1 gauche, −1 droit) : s mm depuis son milieu, vers
+    le pan latéral si s > 0 ; `retrait` mm vers l'intérieur du torse."""
+    x = -MILIEU_DIAG + s / R2 + retrait / R2
+    y = cote * (MILIEU_DIAG + s / R2 - retrait / R2)
+    return (x, y)
+
+
+def _a(xy: tuple[float, float], z: float) -> tuple[float, float, float]:
+    return (xy[0], xy[1], z)
+
+
+# --- Chemins de câbles nommés (étude §12.3) ------------------------------------------------
+# points = polyligne suivie par le fil ; goulotte = dessinée comme volume (section 25) ;
+# boite = ses tronçons droits (axe x, y ou z) entrent dans le contrôle des chevauchements
+# (les colonnes et la porte, posées sur des pans à 45°, n'y entrent pas : boîte englobante fausse).
+Y_LAT = DEMI - RETRAIT                       # 147,5 : axe d'une goulotte d'un pan latéral
+X_AR = -DEMI + RETRAIT                       # −147,5 : axe d'une goulotte du pan arrière
+K_PORTE = K_DIAG - RETRAIT * R2              # 210,4 : axe d'une goulotte d'un pan diagonal de porte
+CHARN = (XB + 20 / R2 - RETRAIT / R2, DEMI - 20 / R2 - RETRAIT / R2)   # sur la porte, à 20 de l'arête
+
+COL_P = diag(-1, 27.5)                       # colonne puissance (25 × 40), côté pan droit
+COL_C = diag(-1, -35)                        # colonne commande, à 30 de COL-P, côté pan arrière
+COL_D = diag(+1, 0)                          # colonne données, pan diagonal arrière gauche
+
+
+def _ceinture(z: float) -> list:
+    return [_a(diag(-1, 60), z), _a(diag(-1, -60), z), _a(diag(+1, -60), z), _a(diag(+1, 60), z)]
+
+
+def _lisse(cote: int, z: float) -> list:
+    # part du pan diagonal (là où passent les colonnes), longe le pan latéral jusqu'au bord avant
+    return [_a(diag(cote, -50), z), _a(diag(cote, 60), z), (X_PLAQUE[1], cote * Y_LAT, z)]
+
+
+# Lumières des plaques : code → (étage, x, y, longueur x, largeur y). Seuls endroits où un fil
+# traverse une plaque (hors cheminées du recul) ; chacune est aussi un chemin (verticale).
+LUMIERES = {
+    "LUM-320": (320, 30, 60, 30, 40),      # §12.8 point 11 : A02 et A03 vers le VoiceTone, devant la carte Audio
+    "LUM-430": (430, -40, 35, 12, 60),     # nappe GPIO du Pi 4 (L01) et son 5 V (P22), derrière le Pi 4 (H : à caler sur le support)
+    "LUM-430D": (430, -32, -104, 26, 8),   # H : nappe L03 « verticale à l'aplomb, à droite » de la pile (§12.4) — passage à valider
+}
+
+CHEMINS: dict[str, dict] = {
+    "COL-P": {"points": [_a(COL_P, 0), _a(COL_P, 560)], "goulotte": True},
+    "COL-C": {"points": [_a(COL_C, 0), _a(COL_C, 560)], "goulotte": True},
+    "COL-D": {"points": [_a(COL_D, 0), _a(COL_D, 560)], "goulotte": True},
+    "CEINT-B": {"points": _ceinture(57.5), "goulotte": True, "boite": True},     # de 45 à 70
+    "CEINT-H": {"points": _ceinture(532.5), "goulotte": True, "boite": True},    # de 520 à 545
+    "LIS-D320": {"points": _lisse(-1, 357.5), "goulotte": True, "boite": True},  # de 345 à 370
+    "LIS-G320": {"points": _lisse(+1, 357.5), "goulotte": True, "boite": True},
+    "LIS-D430": {"points": _lisse(-1, 397.5), "goulotte": True, "boite": True},  # de 385 à 410
+    "LIS-G430": {"points": _lisse(+1, 397.5), "goulotte": True, "boite": True},
+    "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "goulotte": True, "boite": True},
+    "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 150)], "goulotte": True, "boite": True},
+    # gaines tressées de charnière, ancrées sur le pan gauche, arrivée sur la goulotte de porte
+    "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)]},                    # entre 150 et 220
+    "CHARN-H": {"points": [(50, Y_LAT, 397.5), (*CHARN, 397.5)]},                # entre 380 et 415
+    # porte : horizontale basse vers l'ampli (pan diagonal droit de la porte), verticale près de
+    # la charnière, horizontale haute vers la mixette
+    "PORTE": {"points": [(130, -(K_PORTE - 130), 150), (DEMI - RETRAIT, -(K_PORTE - DEMI + RETRAIT), 150),
+                         (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 150), (*CHARN, 150), (*CHARN, 440),
+                         (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 440), (DEMI - RETRAIT, 55, 440)],
+              "goulotte": True},
+    # bord avant de la plaque 430, dessous (serre-câbles) : les prises des Pi y arrivent
+    "BORD-430": {"points": [(58, -Y_LAT, 420), (58, Y_LAT, 420)]},
+    "DOS": {"points": [(-185, 45, 345), (-145, 45, 345)], "traversee": True},   # œillets du pan arrière
+    "TETE-D": {"points": [_a(COL_P, 560), _a(COL_P, 600), (-20, -40, 640), (-20, -40, 700)]},
+    "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
+    # caisse
+    "CAI-24": {"points": [(-43.5, -10, -70), (-43.5, -150, -70)]},              # épine 24 V, au-dessus des barres
+    "CAI-CONV": {"points": [(-85, -20, 12), (-85, 135, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
+    "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
+    "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "goulotte": True, "boite": True},  # sous le rebord gauche
+    "CAI-AR": {"points": [(-185, -60, -20), (-185, 60, -20)]},                  # au-dessus du pack : 230 V et charge
+}
+for _code, (_z, _x, _y, _dx, _dy) in LUMIERES.items():
+    CHEMINS[_code] = {"points": [(_x, _y, _z + 10), (_x, _y, _z - 5 - 10)]}
+# la nappe L03 ne fait pas que traverser l'étage 430 : elle descend à la verticale jusqu'à la carte
+# Moteurs, collée au bord droit de la pile. Seul chemin PERMIS dans le volume central (déclaré ici,
+# visible au dessin) : le contrôle l'accepte parce qu'il est nommé, pas parce qu'il est court.
+CHEMINS["LUM-430D"] = {"points": [(-32, -104, 440), (-32, -104, Z_ETAGE_MILIEU + 10)], "permis": True}
+# codes du cahier qui ne sont pas des goulottes : le fil reste sur sa plaque ou court sur un pan
+SANS_CHEMIN = {"PLAQUE", "DIRECT", "—", ""}
+ALIAS = {"TÊTE-D": "TETE-D", "TÊTE-G": "TETE-G"}
+
+# --- Volume central (étude §12.1 point 2 : le centre reste vide, c'est le puits de la main) ---
+# Prisme du milieu du torse, au-dessus du cadre et sous la tablette, hors pans et porte. Seules
+# exceptions : les NAPPES, épaisseurs collées à une plaque (un fil posé sur sa plaque ou tenu
+# dessous suit la plaque), et l'abord immédiat (20 mm) de l'appareil au bout du fil.
+VOLUME_CENTRAL = {"x": (-100, 118), "y_abs": 105, "z": (20, 555), "porte": 195}   # porte : |y| + x ≤ 195
+NAPPES = [(285, 350), (395, 460)]
+ABORD = 20
+# Ouverture de la porte (§12.3, « rien dans l'ouverture de la porte ») : entre le bord avant des
+# plaques et ce qui est vissé sur la porte (goulottes de 25), aux hauteurs balayées par une plaque
+# qui sort.
+OUVERTURE_PORTE = {"x": (X_PLAQUE[1], DEMI - 25), "porte": K_DIAG - 25 * R2, "z": [(230, 370), (420, 440)]}
+
+# --- Points du modèle (mm) -------------------------------------------------------------
+PTS: dict[str, tuple[float, float, float]] = {
+    # caisse (§12.2) : ce qu'on entretient est DEVANT ou face au puits ; le pack, qu'on ne touche
+    # jamais, au FOND. D'arrière en avant : pack (et chargeur dessus), rangée des convertisseurs
+    # debout, allée des SmartDrive, moteurs contre la paroi avant.
+    # H2 — à confirmer par David : ≈ 190 libres entre le pack (avant à −95) et l'arrière des
+    # moteurs (90) : convertisseurs 97 + SmartDrive 38 + jeux.
+    "moteur_g": (140, 120, -85),
+    "moteur_d": (140, -120, -85),
+    "smartdrive_g": (49, 60, -97),       # debout, en travers, bornier en haut (§12.2, H2)
+    "smartdrive_d": (49, -60, -97),
+    "odometrie": (149.5, 0, -30),        # debout entre les moteurs, en RETRAIT de 40 de la paroi avant (§12.2, §12.6 point 9)
+    "roue_g": (150, 190, -112),
+    "roue_d": (150, -190, -112),
+    "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
+    "conv_150": (-10.5, 172, -95),       # SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
+    "conv_12v": (-43.5, 120, -70.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
+    "conv_5v_vision": (-43.5, 72, -70.5),
+    "conv_5v_ctrl": (-43.5, 24, -70.5),
+    # épine 24 V à droite, en ligne de la sortie du pack : fusible, barre permanente, relais, barre moteurs
+    "fusible_general": (-43.5, -25, Z_CAISSE),
+    "barre_caisse": (-43.5, -60, Z_CAISSE),  # barre 24 V permanente de la CAISSE : alimente les convertisseurs
+    "relais": (-43.5, -95, Z_CAISSE),
+    "barre_moteurs": (-43.5, -140, Z_CAISSE),
+    "pack": (-145, 0, -112),
+    # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
+    # pack (§12.2) ; H3 — à confirmer par David : ≥ 55 libres au-dessus du pack, patte comprise
+    "pont_chargeur": (-147, 0, -72.5),
+    "chargeur": (-147, 0, -47),
+    "prise_230": (-215, 0, -75),          # prise 230 V + interrupteur à l'ARRIÈRE de la caisse, dehors (David 22/11)
+    # bas du torse : boîte de distribution (126 × 133 × 30, plan bornier-distribution) à plat
+    # contre le pan DROIT, de 75 à 208 ; ses bornes sur sa face intérieure (y = −130)
+    "boite_distribution": (0, -145, 141.5),
+    "barre_24v": (-30, -130, 110),
+    "fusibles_amont": (25, -130, 170),
+    "etoile": (-45, -130, 95),            # barre de masse en étoile, dans la boîte
+    "dist_audio": (20, 145, 182.5),       # rail 12 V AUDIO + sa barre « − » : pan GAUCHE, moitié avant, de 150 à 215
+    # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
+    "routeur": (-112.5, 0, 92.5),
+    # étages — pile Puissance-sur-Sécurité au fond de 430, cartes Moteurs et Audio au fond de 320
+    "securite": (X_CARTES, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
+    "puissance": (X_CARTES, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
+    "securite_j52": (X_CARTES, -100, Z_ETAGE_HAUT),       # H : nappe vers la carte Moteurs, bord droit de la pile
+    # Pi 4 et Pi 5 CÔTE À CÔTE, suspendus sous l'étage haut, prises vers la porte (David 21/11)
+    "pi4": (15, 35, Z_PI),
+    "pi5": (15, -35, Z_PI),
+    "moteurs": (X_CARTES, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
+    "moteurs_j53": (X_CARTES, -101, Z_ETAGE_MILIEU),      # H : arrivée de la nappe L03, bord droit
+    "audio": (X_CARTES, 53, Z_ETAGE_MILIEU),
+    # VoiceTone (140 × 90 × 60) pendu sous la plaque 320, bord avant, molettes vers la porte,
+    # prises vers la gauche (à 15 du pan gauche : 10 cm de câble d'alimentation)
+    "voicetone": (17, 75, 285),
+    # servos des bras (ASME) à l'intérieur, sous la tablette, contre les pans latéraux (§12.2) :
+    # H1 — à confirmer par David : 50 vers l'intérieur, 100 de long centrés sur l'épaule, 60 de haut
+    "servo_bras_g": (0, DEMI - 25, 470),
+    "servo_bras_d": (0, -DEMI + 25, 470),
+    "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos (David 21/11) ; hauteur H
+    # porte audio (intérieur) : mixette en haut au centre, gros HP central, ampli EN BAS sur le pan
+    # diagonal de porte opposé à la charnière (inside-view.jpg, §12.2)
+    "ampli": (100, -100, 200),
+    "mixette": (140, 0, 440),
+    "isolateur": (150, 0, 345),           # H : entre le HP central et la mixette
+    "hp": (130, 0, 255),                  # gros HP central (≈, diamètre non mesuré)
+    # hors torse (cotes de David depuis le haut du cadre)
+    "cou": (0, 0, 720),
+    "tete_led": (60, 0, 740),
+    "yeux": (60, 0, 760),
+    "arceau": (0, 0, 780),
+    "webcam": (DEMI, 0, 545),             # H : buste, devant la bouche, sous la tablette (H5 : voir L18)
+    "camera_csi": (40, 0, 575),           # H : plaque sous la tête
+    "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
+    "coup_de_poing": (0, DEMI, 520),      # H : flanc gauche (§12.2 recommande le droit)
+    "klaxon": (-DEMI - 18 - 30, 0, 300),  # sur le pan ARRIÈRE (David 03/12), dehors supposé
+    "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
+}
+
+# Dimensions des boîtes (x profondeur vers la porte, y largeur, z hauteur), en mm : servent au
+# dessin (agencement_3d.py, agencement_freecad.py), aux chevauchements et à l'abord des fils.
+TAILLES = {
+    "pack": (100, 280, 75),             # mesuré (280 × 100 × ≈75), couché en travers
+    "fusible_general": (60, 30, 60),    # ≈
+    "relais": (40, 40, 40),             # ≈ (relais 40 A pas encore choisi)
+    "barre_moteurs": (100, 20, 40),     # ≈
+    "moteur_g": (100, 151, 110),        # MY1016Z2 SANS pattes (David 21/11) : 133 + arbre 18, Ø ≈ 100, réducteur ≈ 110
+    "moteur_d": (100, 151, 110),
+    "smartdrive_g": (38, 105, 106),     # SmartDrive40 105 × 106 × 38 (fiche lue le 08/11), debout en travers
+    "smartdrive_d": (38, 105, 106),
+    "conv_5v_ctrl": (97, 38, 159),      # SD-50B : 159 × 97 × 38 (fiche), DEBOUT : dépasse du cadre de 9 (David 20/11)
+    "conv_5v_vision": (97, 38, 159),
+    "conv_12v": (97, 38, 159),
+    "conv_150": (199, 50, 110),         # SD-150B-12 : 199 × 110 × 50 (fiche), sur la tranche
+    "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
+    "boite_distribution": (126, 30, 133),   # plan bornier-distribution : 126 × 133 × 30, à plat sur le pan droit
+    "dist_audio": (90, 30, 65),         # rail 12 V audio + barre « − » (≈), de 150 à 215
+    "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
+    "prise_230": (30, 50, 30),          # ≈ embase secteur avec interrupteur
+    "pont_chargeur": (100, 210, 3),     # ≈ pont vissé au-dessus du pack
+    "chargeur": (95, 190, 47),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 (fiche), à plat
+    "securite": (100, 100, 20),
+    "puissance": (100, 100, 20),
+    "pi4": (85, 56, 20),
+    "pi5": (85, 56, 20),
+    "moteurs": (100, 100, 20),
+    "audio": (100, 100, 20),
+    "odometrie": (15, 70, 50),          # ≈ debout
+    "voicetone": (90, 140, 60),         # VoiceTone C1 : 140 × 90 × 60
+    "servo_bras_g": (100, 50, 60),      # H1 — à confirmer par David
+    "servo_bras_d": (100, 50, 60),      # H1 — à confirmer par David
+    "blx4": (60, 100, 40),              # ≈
+    "ampli": (60, 60, 180),             # 70 × 180 × ≈40 posé sur un pan à 45° : boîte englobante ≈
+    "mixette": (40, 100, 140),          # David 21/11 : 100 × 140, debout sur le pan ; épaisseur ≈
+    "isolateur": (20, 50, 25),
+    "hp": (60, 130, 130),               # ≈ gros HP central (non mesuré)
+    "lidar": (60, 60, 45),              # ≈
+    "armement": (30, 25, 25),
+    "coup_de_poing": (30, 40, 40),
+    "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
+    "dos": (10, 60, 30),
+}
+
+
+def point(nom: str) -> tuple[float, float, float]:
+    return PTS[nom]
+
+
+# Extrémités du cahier → point du modèle (premier motif qui correspond). None = pas de fil.
+EXTREMITES = [
+    ("Pack", "pack"), ("Fusible général", "fusible_general"),
+    ("Relais 40 A", "relais"), ("Bobine du relais", "relais"),
+    ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "barre_24v"),
+    ("Distribution : rail 24 V", "barre_24v"), ("Distribution : rail 12 V audio", "dist_audio"),
+    ("Distribution : rail 12 V contrôle", "fusibles_amont"), ("Distribution : rail 5 V vision", "fusibles_amont"),
+    ("SmartDrive40 gauche", "smartdrive_g"), ("SmartDrive40 droit", "smartdrive_d"),
+    ("SmartDrive40 ×2", "smartdrive_g"),
+    ("ASME bras gauche", "servo_bras_g"), ("ASME bras droit", "servo_bras_d"), ("ASME cou", "cou"),
+    ("SD-50B-5 n°2", "conv_5v_ctrl"), ("SD-50B-5 n°1", "conv_5v_vision"),
+    ("SD-50B-12", "conv_12v"), ("SD-150B-12", "conv_150"),
+    ("Routeur", "routeur"), ("Antennes 4G", "routeur"),
+    ("Fusible amont", "fusibles_amont"), ("Barre de masse", "etoile"),
+    ("Carte Puissance", "puissance"), ("Carte Sécurité J52", "securite_j52"), ("Carte Sécurité", "securite"),
+    ("Carte Moteurs J53", "moteurs_j53"), ("Carte Moteurs", "moteurs"),
+    ("Carte Audio", "audio"), ("Carte Odométrie", "odometrie"),
+    ("Pi 5", "pi5"), ("Pi 4", "pi4"),
+    ("Ruban LED", "tete_led"), ("Servo œil", "yeux"),
+    ("Ampli Focal", "ampli"), ("Haut-parleurs", "hp"), ("Isolateur", "isolateur"),
+    ("Mixette", "mixette"), ("VoiceTone", "voicetone"), ("TC Helicon VoiceTone", "voicetone"),
+    ("Récepteur Shure", "blx4"), ("Récepteur BLX4", "blx4"), ("Antenne BLX4", "blx4"),
+    ("Moteur de roue gauche", "moteur_g"), ("Moteur de roue droite", "moteur_d"),
+    ("Capteur inductif roue gauche", "roue_g"), ("Capteur inductif roue droite", "roue_d"),
+    ("Webcam", "webcam"), ("ReSpeaker", "arceau"), ("Caméra OV5647", "camera_csi"),
+    ("Lidar", "lidar"), ("Bouton coup-de-poing", "coup_de_poing"),
+    ("Bouton d'armement", "armement"), ("Dos", "dos"),
+    ("Chargeur Victron", "chargeur"), ("Prise 230 V", "prise_230"), ("Klaxon", "klaxon"), ("—", None),
+]
+
+
+def localiser(texte: str) -> str | None:
+    for motif, nom in EXTREMITES:
+        if texte.startswith(motif):
+            return nom
+    raise KeyError(f"extrémité inconnue du modèle : {texte!r}")
+
+
+def codes(chemin: str) -> list[str]:
+    """Suite des chemins nommés d'une ligne du cahier (« COL-P → TÊTE-D »)."""
+    sortie = []
+    for brut in chemin.split("→"):
+        code = ALIAS.get(brut.strip(), brut.strip())
+        if code in SANS_CHEMIN:
+            continue
+        if code not in CHEMINS:
+            raise KeyError(f"chemin inconnu : {code!r} (codes du §12.3 : {', '.join(sorted(CHEMINS))})")
+        sortie.append(code)
+    return sortie
+
+
+# --- Règles de tracé (les mêmes servent au contrôle de agencement_3d.py) --------------------
+Boite = tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
+
+
+def abord(nom: str) -> Boite:
+    """Volume de l'appareil élargi de ABORD : un fil y entre forcément."""
+    p, t = PTS[nom], TAILLES.get(nom, (0, 0, 0))
+    return tuple((p[i] - t[i] / 2 - ABORD, p[i] + t[i] / 2 + ABORD) for i in range(3))
+
+
+def dans(c, b: Boite) -> bool:
+    return all(b[i][0] <= c[i] <= b[i][1] for i in range(3))
+
+
+def dans_volume_central(c) -> bool:
+    v = VOLUME_CENTRAL
+    if not (v["x"][0] <= c[0] <= v["x"][1] and abs(c[1]) <= v["y_abs"] and v["z"][0] <= c[2] <= v["z"][1]):
+        return False
+    if abs(c[1]) + c[0] > v["porte"]:
+        return False
+    return not any(a <= c[2] <= b for a, b in NAPPES)
+
+
+def dans_ouverture_porte(c) -> bool:
+    o = OUVERTURE_PORTE
+    return (o["x"][0] < c[0] < o["x"][1] and abs(c[1]) < Y_PLAQUE and abs(c[1]) + c[0] < o["porte"]
+            and any(a <= c[2] <= b for a, b in o["z"]))
+
+
+def dans_torse(c) -> bool:
+    """Intérieur de l'octogone (faces intérieures des pans, porte fermée), cadre → tablette."""
+    x, y = c[0], abs(c[1])
+    return abs(x) <= DEMI + 0.5 and y <= DEMI + 0.5 and y - x <= K_DIAG + 0.5 and y + x <= K_DIAG + 0.5
+
+
+TRAVERSEES = [c for c, ch in CHEMINS.items() if ch.get("traversee")]
+
+
+def dans_plaque(x: float, y: float) -> bool:
+    return X_PLAQUE[0] <= x <= X_PLAQUE[1] and abs(y) <= Y_PLAQUE and abs(y) - x <= K_PLAQUE
+
+
+def dans_lumiere(etage: int, x: float, y: float) -> bool:
+    return any(z == etage and abs(x - lx) <= dx / 2 and abs(y - ly) <= dy / 2
+               for z, lx, ly, dx, dy in LUMIERES.values())
+
+
+def defauts_segment(p, q, abords: list[Boite]) -> list[str]:
+    """Ce qu'un tronçon de fil n'a pas le droit de faire : percer une plaque hors lumière (la
+    plaque coulisse : un fil qui la traverse l'empêche de sortir), traverser le volume central
+    (le puits de la main) hors nappe et hors abord de son appareil, passer dans l'ouverture de
+    la porte (hors abord de son appareil), traverser un pan ailleurs qu'à un passe-fil prévu ou
+    à l'abord de son appareil (bouton, klaxon… fixés sur le pan)."""
+    defauts = []
+    for etage, (dessous, dessus) in ETAGES.items():
+        zm = (dessous + dessus) / 2
+        if (p[2] - zm) * (q[2] - zm) < 0:
+            t = (zm - p[2]) / (q[2] - p[2])
+            x, y = p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])
+            if dans_plaque(x, y) and not dans_lumiere(etage, x, y):
+                defauts.append(f"perce l'étage {etage} en ({x:.0f}, {y:.0f})")
+    n = max(1, math.ceil(math.dist(p, q) / 5))
+    for k in range(n + 1):
+        c = tuple(p[i] + (q[i] - p[i]) * k / n for i in range(3))
+        if dans_volume_central(c) and not any(dans(c, b) for b in abords):
+            defauts.append(f"traverse le volume central en ({c[0]:.0f}, {c[1]:.0f}, {c[2]:.0f})")
+            break
+    for k in range(n + 1):
+        c = tuple(p[i] + (q[i] - p[i]) * k / n for i in range(3))
+        if dans_ouverture_porte(c) and not any(dans(c, b) for b in abords):
+            defauts.append(f"passe dans l'ouverture de la porte en ({c[0]:.0f}, {c[1]:.0f}, {c[2]:.0f})")
+            break
+    permis = abords + [_emprise(t) for t in TRAVERSEES]
+    for k in range(n):
+        c1 = tuple(p[i] + (q[i] - p[i]) * k / n for i in range(3))
+        c2 = tuple(p[i] + (q[i] - p[i]) * (k + 1) / n for i in range(3))
+        if (0 < c1[2] < 560 and 0 < c2[2] < 560 and dans_torse(c1) != dans_torse(c2)
+                and not any(dans(c1, b) or dans(c2, b) for b in permis)):
+            defauts.append(f"traverse un pan en ({c2[0]:.0f}, {c2[1]:.0f}, {c2[2]:.0f})")
+            break
+    return defauts
+
+
+# --- Tracé ------------------------------------------------------------------------------
+PAS_ECH = 5
+
+
+@functools.lru_cache(maxsize=None)
+def _echantillons(code: str) -> list[tuple[tuple, float]]:
+    """Points de la polyligne tous les ≤ 5 mm, avec leur abscisse curviligne."""
+    pts, sortie, s = CHEMINS[code]["points"], [], 0.0
+    for a, b in zip(pts, pts[1:]):
+        d = math.dist(a, b)
+        n = max(1, math.ceil(d / PAS_ECH))
+        for k in range(n):
+            sortie.append((tuple(a[i] + (b[i] - a[i]) * k / n for i in range(3)), s + d * k / n))
+        s += d
+    sortie.append((tuple(pts[-1]), s))
+    return sortie
+
+
+def _plus_proche(code: str, c) -> tuple[tuple, float]:
+    return min(_echantillons(code), key=lambda e: math.dist(e[0], c))
+
+
+@functools.lru_cache(maxsize=None)
+def _jonction(a: str, b: str) -> tuple[tuple, float, tuple, float]:
+    """Là où le fil passe du chemin a au chemin b : la paire de points la plus proche."""
+    ea, eb = _echantillons(a), _echantillons(b)
+    pa, pb = min(itertools.product(ea, eb), key=lambda ab: math.dist(ab[0][0], ab[1][0]))
+    return pa[0], pa[1], pb[0], pb[1]
+
+
+def _emprise(code: str) -> Boite:
+    pts = CHEMINS[code]["points"]
+    return tuple((min(p[i] for p in pts) - 1, max(p[i] for p in pts) + 1) for i in range(3))
+
+
+def _le_long(code: str, s1: float, s2: float) -> list[tuple]:
+    """Morceau de la polyligne entre deux abscisses, dans le sens de parcours."""
+    pts = CHEMINS[code]["points"]
+    cumul = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        cumul.append(cumul[-1] + math.dist(a, b))
+
+    def en(s):
+        for k in range(len(pts) - 1):
+            if s <= cumul[k + 1] or k == len(pts) - 2:
+                d = cumul[k + 1] - cumul[k]
+                t = 0 if d == 0 else (s - cumul[k]) / d
+                return tuple(pts[k][i] + (pts[k + 1][i] - pts[k][i]) * t for i in range(3))
+
+    lo, hi = sorted((s1, s2))
+    morceau = [en(lo)] + [tuple(pts[k]) for k in range(len(pts)) if lo < cumul[k] < hi] + [en(hi)]
+    return morceau if s1 <= s2 else morceau[::-1]
+
+
+ORDRES = ["xyz", "yxz", "zxy", "zyx", "xzy", "yzx"]
+
+
+def bout(p, q, abords: list[Boite]) -> list[tuple]:
+    """Bout libre en angles droits : premier ordre d'axes qui respecte defauts_segment (sinon le
+    moins mauvais, que le contrôle signalera)."""
+    candidats = []
+    for ordre in ORDRES:
+        pts, cur = [tuple(p)], list(p)
+        for axe in ordre:
+            i = "xyz".index(axe)
+            if cur[i] != q[i]:
+                cur[i] = q[i]
+                pts.append(tuple(cur))
+        n = sum(len(defauts_segment(a, b, abords)) for a, b in zip(pts, pts[1:]))
+        if n == 0:
+            return pts
+        candidats.append((n, pts))
+    return min(candidats, key=lambda c: c[0])[1]
+
+
+def trace_detaille(de: str, a: str, chemin: str) -> list[tuple[list[tuple], list[Boite]]]:
+    """Trajet d'un fil en morceaux (points, abords permis) : bout libre, chemins et passages
+    de l'un à l'autre, bout libre. Sert au calcul des longueurs, au dessin ET au contrôle."""
+    pa, pb = point(de), point(a)
+    za, zb = abord(de), abord(a)
+    suite = codes(chemin)
+    if not suite:
+        return [(bout(pa, pb, [za, zb]), [za, zb])]
+    morceaux = []
+    entree, s_in = _plus_proche(suite[0], pa)
+    morceaux.append((bout(pa, entree, [za]), [za]))
+    for k, code in enumerate(suite):
+        if k + 1 < len(suite):
+            sortie, s_out, entree_suiv, s_in_suiv = _jonction(code, suite[k + 1])
+        else:
+            sortie, s_out = _plus_proche(code, pb)
+        morceaux.append((_le_long(code, s_in, s_out), [_emprise(code)] if CHEMINS[code].get("permis") else []))
+        if k + 1 < len(suite):
+            morceaux.append((bout(sortie, entree_suiv, []), []))
+            s_in = s_in_suiv
+    morceaux.append((bout(sortie, pb, [zb]), [zb]))
+    return morceaux
+
+
+def trace(de: str, a: str, chemin: str) -> list[tuple]:
+    """Points successifs du trajet d'un fil (sans doublons)."""
+    pts: list[tuple] = []
+    for morceau, _ in trace_detaille(de, a, chemin):
+        for p in morceau:
+            if not pts or math.dist(pts[-1], p) > 0.01:
+                pts.append(p)
+    return pts
+
+
+def chemin_mm(de: str, a: str, chemin: str) -> float:
+    pts = trace(de, a, chemin)
+    return sum(math.dist(p, q) for p, q in zip(pts, pts[1:]))
+
+
+def longueur_coupe_cm(mm: float) -> int:
+    cm = mm / 10 * MARGE_RELATIVE + MARGE_CM
+    return int(math.ceil(cm / PAS_CM) * PAS_CM)
+
+
+def main() -> int:
+    ecrire = "--ecrire" in sys.argv[1:]
+    with CAHIER.open(encoding="utf-8", newline="") as f:
+        lecteur = csv.DictReader(f, delimiter=";")
+        champs = lecteur.fieldnames
+        lignes = list(lecteur)
+    total, remplis, sans = 0, 0, []
+    for ligne in lignes:
+        codes(ligne["chemin"])            # un code inconnu arrête tout, même sur une ligne non tracée
+        de, a = localiser(ligne["de"]), localiser(ligne["a"])
+        if de is None or a is None:
+            sans.append(ligne["repere"])
+            continue
+        if ligne["statut"] not in A_COUPER:
+            continue
+        mm = chemin_mm(de, a, ligne["chemin"])
+        cm = longueur_coupe_cm(mm)
+        deja = ligne["longueur_cm"].strip()
+        garde = ligne["repere"] in MESUREES
+        print(f"{ligne['repere']:4} {mm/10:6.0f} cm de chemin → coupe {cm:4d} cm"
+              f"{'   (mesuré ' + deja + ' cm, gardé)' if garde else ''}   {ligne['de'][:30]} → {ligne['a'][:30]}")
+        if not garde:
+            total += cm
+            if ecrire:
+                ligne["longueur_cm"] = str(cm)
+                remplis += 1
+    print(f"\nSans place connue (pas de longueur) : {', '.join(sans)}")
+    print(f"Total à couper (fils sans longueur) : {total / 100:.1f} m")
+    if ecrire:
+        with CAHIER.open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=champs, delimiter=";", lineterminator="\n")
+            w.writeheader()
+            w.writerows(lignes)
+        print(f"{remplis} longueur(s) écrite(s) dans {CAHIER.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
