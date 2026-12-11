@@ -463,7 +463,7 @@ def test_micro_coupe_avant_la_parole_et_redemarre_apres(timeline):
 # après, surtout pas d'appel LLM payant.
 # --------------------------------------------------------------------------
 
-@pytest.mark.parametrize("stt_text", ["", "a", "... ... ... ...", " ?! . "])
+@pytest.mark.parametrize("stt_text", ["", "a", "... ... ... ...", " ?! . ", "Thank you."])
 def test_stt_inexploitable_publie_thinking_puis_idle(timeline, stt_text):
     frames, events = _speech_frames_and_events()
 
@@ -632,6 +632,16 @@ def test_flux_micro_mort_abandonne_le_tour_proprement(timeline, caplog):
     ("ça", True),                    # 2 alphanumériques (accentué compris)
     ("Salut Didier !", True),
     ("a1", True),
+    # Fantômes du STT distant (T41) : phrase entière seulement.
+    ("Thank you.", False),
+    ("Yeah.", False),
+    ("There you go.", False),
+    ("Sous-titres réalisés par la communauté d'Amara.org", False),
+    ("Merci.", True),
+    ("Oui.", True),
+    ("Thank you, Didier, avance.", True),
+    ("Allez, go.", True),
+    ("Stop.", True),
 ])
 def test_has_usable_text(text, expected):
     assert has_usable_text(text) is expected

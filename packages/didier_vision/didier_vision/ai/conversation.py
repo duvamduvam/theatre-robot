@@ -586,15 +586,31 @@ def utterance_level(speech: bytes, sample_rate: int) -> dict:
     return {"duree_ms": duree_ms, "crete": int(frame_peak(speech[:2 * n]))}
 
 
+# Transcriptions « fantômes » du STT distant : phrases de génériques inventées
+# sur du bruit ou du silence malgré language="fr" (T41, 11/12/2026 : « Thank you. »
+# ×5, « Yeah. » ×2, « There you go. » ×1 dans 5 séances sim où personne ne parlait ;
+# les deux familles whisper : ai/stage.py GARBLE_TEXTS, ai/stt.py). Correspondance
+# sur la PHRASE ENTIÈRE (ensemble des mots normalisés, ai.emergency), jamais une
+# sous-chaîne. Un nouveau fantôme constaté en séance s'ajoute ici.
+_FANTOMES_STT = frozenset(frozenset(normalized_words(phrase)) for phrase in (
+    "thank you", "thank you very much", "thanks for watching", "there you go",
+    "yeah", "you", "bye",
+    "sous-titres réalisés par la communauté d'amara.org", "sous-titrage st' 501",
+    "merci d'avoir regardé cette vidéo", "n'oubliez pas de vous abonner à la chaîne",
+))
+
+
 def has_usable_text(text: Optional[str]) -> bool:
     """Un texte STT est exploitable s'il contient au moins 2 caractères
-    alphanumériques. POURQUOI pas un simple len(strip()) : whisper transcrit
+    alphanumériques ET n'est pas une transcription fantôme connue
+    (_FANTOMES_STT). POURQUOI pas un simple len(strip()) : whisper transcrit
     le bruit pur en ponctuation ("... ... ..."), qui passait l'ancien filtre
     et déclenchait un appel LLM payant + une réplique de Didier sans que
     personne n'ait parlé (constaté au premier test micro caméra, 2026-07-11)."""
     if not text:
         return False
-    return sum(1 for ch in text if ch.isalnum()) >= 2
+    return (sum(1 for ch in text if ch.isalnum()) >= 2
+            and frozenset(normalized_words(text)) not in _FANTOMES_STT)
 
 
 class ConversationEngine:
