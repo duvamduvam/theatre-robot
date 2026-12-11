@@ -196,7 +196,9 @@ async def main():
         ws, hello = await client(s)
         hb = asyncio.ensure_future(battre(ws))
         if hello.get("writer") is not True:
-            print("PRÉCONDITION : le 1er client n'a pas la main (une page scène est ouverte ?)", flush=True)
+            # Marque lue par la fumée (T115) : verdict « invalide », pas rouge.
+            print("PRÉCONDITION : CLIENT WEB EXTÉRIEUR, le 1er client n'a pas la main (une page scène est ouverte ?)",
+                  flush=True)
             sys.exit(2)
         # SO10 : l'audio dure 2,16 s et l'état part à la page toutes les 2 s : rejoué jusqu'à 3 fois.
         vu = None

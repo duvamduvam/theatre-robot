@@ -118,6 +118,11 @@ async def main():
     async with aiohttp.ClientSession() as s:
         ws, hello = await client(s)
         hb = asyncio.ensure_future(battre(ws))
+        if hello.get("writer") is not True:
+            # AU8-AU10 exigent l'écriture ; marque lue par la fumée (T115) : verdict « invalide », pas rouge.
+            print("PRÉCONDITION : CLIENT WEB EXTÉRIEUR, le 1er client n'a pas la main (une page scène est ouverte ?)",
+                  flush=True)
+            sys.exit(2)
         verdict(hello.get("audio_banc") is True and hello.get("writer") is True,
                 "AU1 hello : audio_banc=%s, writer=%s" % (hello.get("audio_banc"), hello.get("writer")))
         a = await audio(s)
