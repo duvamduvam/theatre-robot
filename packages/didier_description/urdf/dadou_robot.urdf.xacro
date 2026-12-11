@@ -502,7 +502,11 @@
       <parent link="torso_link"/>
       <child link="${side}_eye_link"/>
       <origin xyz="0 ${y_sign*eye_offset_y} ${torso_height + eye_offset_z}"/>
-      <axis xyz="0 1 0"/>
+      <!-- LACET (z), comme le cou : sur le vrai robot les yeux vont de gauche à droite
+           (T36 : l'axe y les faisait monter/descendre en sim). Consigne servo haute =
+           +z = regard à GAUCHE : c'est le sens du vrai robot (yeux miroir du cou,
+           eye_direction_sign=-1 du gaze_follower, validé au protocole du 12/07). -->
+      <axis xyz="0 0 1"/>
       <limit lower="${servo_lower}" upper="${servo_upper}" effort="0.5" velocity="5.0"/>
     </joint>
   </xacro:macro>
