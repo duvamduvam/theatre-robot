@@ -22,8 +22,8 @@ source /home/ros2_ws/install/setup.bash
 # Namespace du robot (lot L1b) : les nœuds vivent sous /<ROBOT_NAME>/ (défaut
 # /didier/). Un nom RELATIF tapé dans la CLI se résout à la RACINE, pas dans ce
 # namespace : chaque topic est donc préfixé par $NS, placé JUSTE APRÈS le verbe
-# (`ros2 topic pub $NS/x …`, options après) — forme gravée par
-# robot/tests/unit/test_namespace_contract.py.
+# (les ordres partent par publier_ordre.py, rclpy ; pas de `ros2 topic pub/echo`) — contrat
+# gravé par test_namespace_contract.py.
 NS="/${ROBOT_NAME:-didier}"
 JDIR=/home/ros2_ws/log/rehearsal
 # MESURES (lot fiabilité des épreuves, 16/11) : lectures par un enregistreur rclpy PRÊT avant
@@ -33,13 +33,12 @@ source /home/ros2_ws/captures.sh
 # num <topic préfixé $NS/…, enregistré en --dernier> <champ> : première valeur reçue APRÈS
 # l'appel, 12 s au plus (budget des 3 essais CLI d'avant), sinon NaN.
 num() { local v; v=$(capture_lire "$1" "$2" 12 | grep -E -m1 '^-?[0-9]'); echo "${v:-NaN}"; }
-# P <topic RELATIF au robot (route, rehearsal/cmd…)> <msg> : préfixé ici. DIX envois sur 5 s, la
-# forme de V-R3 (validate-rehearsal-chantiers.sh), jamais `-1` : mesuré le 29/11, un envoi unique
-# n'arrive que si le processus vit encore au battement de découverte suivant (toutes les 3 s) —
-# 10 reçus sur 16, et trois fumées rouges de suite (route jamais « on », start jamais vu) sans
-# que Didier y soit pour rien. Tout ce qui part d'ici est idempotent (on/off/restart/vitesse/
-# start/stop ; les « go » en double tombent dans l'anti-rebond de 2 s du régisseur).
-P() { timeout 20 ros2 topic pub $NS/$1 theatre_interfaces/msg/StringTime "{msg: \"$2\"}" -t 10 -r 2 >/dev/null 2>&1; }
+# P <topic RELATIF au robot (route, rehearsal/cmd…)> <msg> : UN seul envoi (publier_ordre.py, rclpy, D29),
+# parti quand l'abonné est découvert ; échec explicite sur stderr (code 1) s'il n'en vient aucun en 10 s.
+# Plus de salve `-t 10 -r 2` : elle masquait les défauts d'idempotence des nœuds. Les renvois qui
+# restent (ROUTE, START, les « stop »/« go » de T3) sont des BOUCLES FERMÉES : l'ordre n'est renvoyé que
+# tant que l'effet n'est pas lu (état latché, journal, voice_move), jamais en aveugle.
+P() { python3 /home/ros2_ws/publier_ordre.py "$NS" "$1" "$2"; }
 ok=0; ko=0
 # PRÉCONDITIONS (vérifiées avant de dérouler : un processus absent donnerait un
 # fault_error légitime du régisseur, mais ce serait le banc qui est faux, pas

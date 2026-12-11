@@ -583,10 +583,10 @@ def test_le_nettoyage_couvre_aussi_la_vision():
 # après le ménage décidé par l'étude (§5.8) — y compris des rôles que plus aucun playbook courant
 # n'appelle (nginx, ros_humble_*…), que la spec n'a pas listés : leur sort se tranche ailleurs.
 ROLES_GARDES = [
-    "activate-i2c", "blinka", "colcon_build", "command_root", "config-hote", "conteneur",
-    "desktop_lunch", "dir_struct", "docker-arm64",
-    "download-install-deb-from-url", "info", "linux-package", "logging",
-    "python", "ros_humble_base", "ros_humble_desktop", "screen-config", "secrets", "services",
+    "activate-i2c", "colcon_build", "command_root", "config-hote", "conteneur",
+    "desktop_lunch", "dir_struct",
+    "download-install-deb-from-url", "linux-package", "logging",
+    "python", "ros_humble_base", "ros_humble_desktop", "secrets", "services",
     "set-bashrc", "start-scripts", "synchronise", "usb-audio",
 ]
 ROLES_SUPPRIMES = ["activate-spi", "download-install-docker-from-url", "root_ssh",
@@ -594,7 +594,9 @@ ROLES_SUPPRIMES = ["activate-spi", "download-install-docker-from-url", "root_ssh
                    "nginx",   # nginx : aucun playbook ne l'appelle (git grep, L1e-4e)
                    # L5-6 : ni playbook (même en commentaire), ni doc, ni script ne les nomme ;
                    # l'installation de Docker passe par les .deb de `download-install-deb-from-url`.
-                   "docker-compose", "docker-install", "docker-prune"]
+                   "docker-compose", "docker-install", "docker-prune",
+                   # D44 : seules des lignes en commentaire des install-pios-*.yml les nommaient.
+                   "blinka", "docker-arm64", "info", "screen-config"]
 PLAYBOOKS_GARDES = ["deploy-pios.yml", "install-pios-lite.yml", "install-pios-full.yml",
                     "install-controller-ubuntu.yml",
                     # L1d-4 (13/11) : retour des éditions du robot vers data/ du PC.
@@ -847,7 +849,9 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
                      "fumee_page.py", "installer-fumee.sh",
                      # 18/11 : ménage des ports SHM Fast DDS morts, appelé par les entrées monde et robot.
                      "menage-shm.sh",
-                     "pub.sh", "rejouer-modifiees.sh",
+                     # 11/12 (D29) : ordres des épreuves pannes/chantiers publiés une fois par rclpy ;
+                     # pub.sh (CLI, plus aucun appelant) supprimé.
+                     "publier_ordre.py", "rejouer-modifiees.sh",
                      # 15/11 (567382b) : séance « Chantiers » en une commande.
                      "seance-chantiers.sh",
                      # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).
