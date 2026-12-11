@@ -350,3 +350,80 @@ def test_flights_refuse_les_doublons():
         f.start(Job(deep=True, reason="reflect"))
     with pytest.raises(ValueError):
         f.start(Job(deep=False, reason="david"))
+
+
+# -- MemoireDirections (lot S4-d : fermeture des directions, objets commentés) -----------------
+# Mutations (doivent rougir) : direction jamais fermée ; fermée dès la 1re réplique sans avoir été
+# servie ; « assez commenté » à 2 au lieu de 3 ; fermées non transmises ; numéros qui repartent.
+
+from didier_vision.ai.reflection_policy import FERMEES_MAX, MemoireDirections  # noqa: E402
+
+
+def test_direction_servie_fermee_par_sa_replique():
+    m = MemoireDirections()
+    assert m.ouvrir("Didier vante la grue.", "grue") == (1, None)
+    m.servie(1)
+    assert m.replique_didier() == (1, "jouée")
+    assert m.ouverte is None and m.replique_didier() is None
+    assert m.texte() == ("Objets déjà commentés : grue (1 fois).\n"
+                         "Directions fermées, ne les redonne pas : n°1 « Didier vante la grue. » (jouée).")
+
+
+def test_direction_non_servie_perimee_apres_deux_repliques():
+    m = MemoireDirections()
+    m.ouvrir("Didier boude.", None)
+    assert m.replique_didier() is None
+    assert m.texte() == "Direction en cours, n°1 : « Didier boude. » (rends null si elle tient toujours)."
+    assert m.replique_didier() == (1, "périmée")
+
+
+def test_nouvelle_direction_remplace_et_numeros_croissants():
+    m = MemoireDirections()
+    m.ouvrir("A.", None)
+    assert m.ouvrir("B.", None) == (2, 1)
+    m.reset()
+    assert m.ouvrir("C.", None) == (3, None)       # les numéros ne repartent jamais
+    assert "n°1" not in m.texte()
+
+
+def test_servie_d_une_autre_direction_sans_effet():
+    m = MemoireDirections()
+    m.ouvrir("A.", None)
+    m.servie(7)
+    assert m.replique_didier() is None
+
+
+def test_trois_c_deux_relances_au_plus():
+    m = MemoireDirections()
+    for k in range(3):
+        assert not m.assez_commente("flaque")
+        m.ouvrir(f"Flaque {k}.", "flaque")
+    assert m.assez_commente("flaque")
+    assert m.texte().startswith("Objets déjà commentés : flaque (3 fois, assez commenté).")
+    m.oublier_objets()
+    assert not m.assez_commente("flaque") and "Objets déjà commentés" not in m.texte()
+
+
+def test_fermees_bornees_et_tronquees():
+    m = MemoireDirections()
+    for k in range(FERMEES_MAX + 3):
+        m.ouvrir(f"D{k} " + "x" * 200, None)
+    m.ouvrir("fin", None)
+    texte = m.texte()
+    assert FERMEES_MAX == 6 and texte.count("(remplacée)") == 6
+    assert "n°3 «" not in texte and "n°4 «" in texte and "n°9 «" in texte
+    assert "x" * 121 not in texte
+
+
+def test_direction_deja_donnee_pas_rouverte():
+    # Banc S4-d du 09/12 : Haiku recopiait mot pour mot la direction en cours de sa mémoire.
+    m = MemoireDirections()
+    assert m.ouvrir("Didier boude la flaque.", "flaque") == (1, None)
+    assert m.ouvrir("  didier BOUDE la flaque ", "flaque") == (None, None)     # l'ouverte
+    assert m.ouverte == 1 and not m.assez_commente("flaque")
+    assert m.texte().startswith("Objets déjà commentés : flaque (1 fois).")
+    m.ouvrir("Autre chose.", None)
+    assert m.ouvrir("Didier boude la flaque!", None) == (None, None)          # une fermée
+    assert m.ouverte == 2
+    m.reset()
+    assert m.ouvrir("Didier boude la flaque.", None) == (3, None)             # nouveau personnage

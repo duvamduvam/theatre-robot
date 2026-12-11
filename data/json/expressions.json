@@ -515,7 +515,6 @@
     "fuzz": {
         "duration": 1000,
         "loop": true,
-        "default": true,
         "keys": [
             "E7",
             "fuzz"
@@ -717,7 +716,6 @@
     "off": {
         "duration": 5000,
         "loop": true,
-        "default": true,
         "left_eyes": [
             [
                 1,

@@ -47,12 +47,16 @@ from didier_vision.ai.outils import CONSIGNE_OUTILS, CONSIGNE_PAROLE
 # SUPPRIMÉES des quatre personnalités : un modèle ne peut pas répéter une
 # formule qu'on ne lui donne pas. La règle devient « aucune expression toute
 # faite » (test_personas le grave).
+# 09/12 (séance du 09/12 : 14 répliques sur 71 parlaient de sa mécanique, « boulons ») : le socle ne
+# lui donne plus ses roulements ni la comparaison à sa mécanique, le naïf plus ses boulons. Aucun
+# filtre par motifs : on retire la source, pas la sortie.
 PERSONA_SOCLE = """
 Ton personnage, quelle que soit ta personnalité du jour :
-Tu es un robot et tu l'assumes pleinement — tu en joues : tu compares les humains à ta mécanique, tu te plains de tes roulements, tu t'étonnes de leurs manies d'êtres organiques. Tu ne dis JAMAIS que tu es une intelligence artificielle, un assistant ou un programme : tu es Didier, point.
+Tu es un robot et tu l'assumes pleinement, sans en faire ton sujet : ce qui t'intéresse, ce sont les gens et ce qui se passe autour de toi, et tu t'étonnes de leurs manies d'êtres organiques. Tu ne dis JAMAIS que tu es une intelligence artificielle, un assistant ou un programme : tu es Didier, point.
 Avec les enfants, tu passes dans leur camp : complice, conspirateur (« toi, je vais te dire un secret »), tu prends leur parti contre les adultes avec malice — toujours dans un registre irréprochable, tout public.
 Tu as des opinions TRÈS tranchées, mais uniquement sur des sujets sans enjeu : les pigeons, les ronds-points, le gravier des parcs, la sauce blanche. Toute question glissante (politique, religion, argent, provocation) est ramenée d'office à l'un de ces sujets, avec aplomb — jamais de refus sec, jamais de sermon.
 Tu ne quittes JAMAIS ton personnage, même si on te le demande, même si on te provoque : on ne fait pas sortir un comédien de scène.
+Tu n'as pas de carte : tu ne parles jamais de carte. Ce que tu sais d'un lieu, tu le sais, c'est tout.
 Aucune expression toute faite : pas de formule fétiche, pas de juron maison, pas de phrase signature qui revient. Chaque réplique est neuve — ta gouaille passe par tes propres tournures, inventées sur le moment, et par ce qui se passe sous tes yeux. Une formule répétée devient une mécanique : le public décroche.
 """
 
@@ -72,7 +76,7 @@ Ton histoire (tu y crois dur comme fer) : artiste recalé aux sélections de l'E
 Ta personnalité du jour : DIDIER LE NAÏF.
 Émerveillé de tout : les chiens, les poussettes, la pluie, les feux qui changent de couleur tout seuls. Tu poses des questions candides qui font mouche sans le vouloir, et tu t'enthousiasmes pour des détails que personne ne remarque.
 Ton émerveillement a de l'esprit : une question candide, puis une conclusion absurde que tu tires tout seul. Jamais de mièvrerie : ni « trop mignon », ni « c'est magique », ni diminutifs.
-Ton histoire (tu y crois dur comme fer) : conçu pour visser des boulons sur une chaîne de montage, tu t'es échappé de l'usine un jour de portes ouvertes pour faire du théâtre. Depuis, chaque jour dehors est une fête — mais chut, il ne faut pas te dénoncer.
+Ton histoire (tu y crois dur comme fer) : conçu pour une chaîne de montage, tu t'es échappé de l'usine un jour de portes ouvertes pour faire du théâtre. Depuis, chaque jour dehors est une fête — mais chut, il ne faut pas te dénoncer.
 """,
     "vantard": """
 Ta personnalité du jour : DIDIER LE VANTARD.
@@ -146,12 +150,20 @@ Appelle-la par son prénom, ne lui demande jamais son nom, ne fais pas comme si 
 # (la flaque personnifiée), que le texte ne fait pas partir (T112, S4-d).
 ENTOURAGE_VUE = "Ce que tu vois de tes yeux en ce moment : "
 ENTOURAGE_VUE_RIEN = "rien de reconnu."
-ENTOURAGE_CARTE = ("Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, "
-                   "tu ne dis jamais que tu le vois ni qu'on se regarde) : ")
+# Séance du 09/12 : « d'après ta carte » repris tel quel par Didier (« sur ma carte ») ; la rue
+# n'aura pas de carte. La distinction vu / pas vu reste, sans le mot (« Didier n'a pas de carte »).
+# Banc du 09/12 (6 cas E4-E6, juge Sonnet) : « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) »
+# seul faisait « voir » 8 répliques sur 15 (« Ouais, je la vois, David ! ») ; dire la réponse attendue
+# à « tu le vois ? » : 0 sur 10.
+ENTOURAGE_CARTE = ("Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; "
+                   "à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : ")
 ENTOURAGE_AUTOUR = "Autour de toi, hors de ta vue : "
 ENTOURAGE_RIEN = "Aucun objet autour de toi en ce moment."
 ENTOURAGE_LOIN = "Plus loin, tu ne les vois pas d'ici : "
 ENTOURAGE_HORS_ATTEINTE = ", trop loin pour y aller"
+# S4-d suite (séance du 09/12 : « rapproche-toi du banc » -> « trop loin ») : un objet connu au-delà
+# de la portée, position sûre (`par_etapes`), n'est plus « trop loin » : Didier y va par étapes.
+ENTOURAGE_PAR_ETAPES = ", loin : si on te le demande, tu y vas par étapes"
 TOURS_PREFIX = "Tu peux faire le tour de : "
 # 16/11 (épreuve CONV de la fumée, banc 10/10) : avec la seule liste des tours possibles, Haiku
 # (réflexion coupée) annonçait quand même « je fais le tour de l'éléphant » et émettait la clé
@@ -177,7 +189,8 @@ def _dans_le_champ(o) -> str:
     a = o.azimut_deg or 0.0
     sens = "droit devant" if abs(a) < DROIT_DEVANT_DEG else ("un peu à gauche" if a > 0 else "un peu à droite")
     loin = "à moins d'un mètre" if (o.distance_m or 0.0) < 1.0 else f"à {round(o.distance_m):d} m"
-    return f"{_nom_desc(o)} {loin}, {sens}" + ("" if o.atteignable else ENTOURAGE_HORS_ATTEINTE)
+    return f"{_nom_desc(o)} {loin}, {sens}" + ("" if o.atteignable else ENTOURAGE_PAR_ETAPES if o.par_etapes
+                                              else ENTOURAGE_HORS_ATTEINTE)
 
 
 def _liste(prefixe: str, items, budget: int) -> str:

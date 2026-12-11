@@ -618,7 +618,8 @@ class ConversationEngine:
                  on_move: Optional[Callable[[Union[str, dict]], None]] = None,
                  on_reflect: Optional[Callable[[str], None]] = None,
                  guard_vad=None,
-                 move_task: Optional[MoveTask] = None):
+                 move_task: Optional[MoveTask] = None,
+                 numero_depart: Optional[int] = None):
         self._mic = mic
         self._vad = vad
         # Écoute garde (cf. docstring de module ÉCOUTE GARDE) : une SECONDE
@@ -673,12 +674,10 @@ class ConversationEngine:
         # Mouvement à la voix (lot I1, cf. docstring de module MOUVEMENT) :
         # None = aucun geste ne part (outils de geste non offerts par chat_node).
         self._on_move = on_move
-        # Tâche en cours (lot M4, cf. didier_vision.ai.move_task) : None = aucune
-        # continuation, comportement M3 inchangé. Partagée avec chat_node, qui
-        # y range les issues de geste depuis le thread rclpy.spin (verrou
-        # interne). Contexte du tour EN COURS, posé à son entrée (humain :
-        # _apply_fault_and_reply ; continuation : _serve_continuation ;
-        # spontané : _serve_prompt) et lu par _note_gesture.
+        # Tâche en cours (lot M4, cf. didier_vision.ai.move_task) : None = aucune continuation,
+        # comportement M3 inchangé. Partagée avec chat_node, qui y range les issues de geste depuis
+        # le thread rclpy.spin (verrou interne). Contexte du tour EN COURS, posé à son entrée (humain :
+        # _apply_fault_and_reply ; continuation : _serve_continuation ; spontané : _serve_prompt), lu par _note_gesture.
         self._move_task = move_task
         # Tableau des objets pour la GARDE des gestes (15/11 21:21 ; tableau depuis le lot
         # O1, cf. set_objets) : None = garde NON BRANCHÉE (moteur sans tableau : tests, outils).
@@ -694,8 +693,9 @@ class ConversationEngine:
         # La demande attendue : seule SA réponse est retenue (appariée par égalité de `demande`,
         # comme MoveTask ; relecture Fable de S4-a, C3).
         self._corps_demande: Optional[dict] = None
-        # Numéro de la dernière demande publiée (T105, outils.NUMERO) ; 0 = aucune.
-        self._numero = 0
+        # Numéro de la dernière demande publiée (T105, outils.NUMERO). T108 : il part de l'horloge (ms),
+        # pas de 0 — après un redémarrage, corps/etat (gardé 60 s) ne rend jamais un « n » neuf déjà vu.
+        self._numero = int(time.time() * 1000) if numero_depart is None else int(numero_depart)
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
         self._turn_spontane = False
@@ -1063,8 +1063,8 @@ class ConversationEngine:
     def _notify_reflect(self, demande) -> None:
         """Champ `demande_au_regisseur` de `dire` -> `on_reflect(demande)` (cf.
         personas.REFLECT_TEMPLATE). Seule une chaîne non vide passe (rognée). Même garde que
-        _emit_move."""
-        if self._on_reflect is None or not isinstance(demande, str) or not demande.strip():
+        _emit_move. Jamais d'un tour spontané (séance du 09/12 : régisseur et tours spontanés s'y relançaient)."""
+        if self._on_reflect is None or self._turn_spontane or not isinstance(demande, str) or not demande.strip():
             return
         demande = demande.strip()
         logger.info("Demande de réflexion : %r", demande)

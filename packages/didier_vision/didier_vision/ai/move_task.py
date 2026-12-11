@@ -34,6 +34,10 @@ PIÈGE (défaut SÛR) : seule une issue CONNUE poursuit la tâche (arrivée, ou
        abandon par une borne de manœuvre listée dans CONTINUE_REASONS) ; toute
        autre raison (annulé, corps sûr, raison inventée demain) FERME la tâche —
        ce qu'on ne connaît pas arrête Didier — après l'avoir dite (S4-b).
+APPROCHE PAR ÉTAPES (S4-d suite, relecture Fable T115, point 1) : l'abandon d'une étape par une
+       borne de manœuvre arrive PRÉFIXÉ (corps_etat.raison_etape : « etape_stalled »), donc hors
+       CONTINUE_REASONS : la tâche se FERME. Sinon le LLM réémettait « aller voir », ordre neuf de
+       David pour le sélecteur, et la suite repartait seule avec des compteurs remis à zéro.
 GESTE REFUSÉ (15/11, séance : « fais le tour de l'éléphant », refusé faute
        de tour ; la tâche restait ouverte, la réflexion imaginait le tour
        fini et Didier affirmait « j'ai fait le tour de l'éléphant » sans avoir
@@ -251,9 +255,9 @@ _ABANDON_TAIL = ("Ta tâche, demandée par David : « {request} », s'arrête l�
 
 def abandoned_text(gesture, reason, travelled, request: str) -> str:
     """Direction d'un geste ABANDONNÉ pour une raison qui ne poursuit pas la tâche (S4-b, texte
-    EXACT gravé dans les tests) ; raison en clair du contrat (corps_etat.RAISONS_GESTE)."""
-    clair = corps_etat.RAISONS_GESTE.get(reason, corps_etat.RAISON_INCONNUE) if isinstance(reason, str) \
-        else corps_etat.RAISON_INCONNUE
+    EXACT gravé dans les tests) ; raison en clair du contrat (corps_etat.raison_dite : l'abandon d'une
+    étape d'approche, préfixé, dit la raison d'origine)."""
+    clair = corps_etat.raison_dite(reason)
     apres = "" if _format_travelled(travelled) == "?" else f" après {_format_travelled(travelled)} m"
     return (f"Ton geste « {gesture_label(gesture)} » a été abandonné{apres} : {clair}. "
             + _ABANDON_TAIL.format(request=request))

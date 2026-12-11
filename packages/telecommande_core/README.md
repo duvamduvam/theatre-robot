@@ -71,7 +71,9 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    Le **pied** juge comme la page scène (décision 65, `didier_web/paire_jeu.py`, même table de cas
    testée des deux côtés) : armé « Manuel » ; pas de `corps/etat` frais = « Liaison · aucun retour du
    robot » (bouton STOP) ; puis la séance, le verrou de David, le corps sûr (T59 : « Retenu · corps sûr »,
-   fond d'attente, bouton STOP), sinon « Go ». Le **jeu** se lit sur `corps/etat`
+   fond d'attente, bouton STOP), « Go » s'il roule (« en route ») ou fait un geste (« en plein geste ») ;
+   arrêté de lui-même (09/12) « Arrêté · par Didier (lubie) · repart seul dans 4 s », bouton STOP ;
+   arrêté sans autre cause « Arrêté · GO le relance ». Le **jeu** se lit sur `corps/etat`
    (périmé à 3 s) : `absent` et séance inconnue = « pas de jeu sur ce robot » (ordres et GO refusés,
    Ordres grisé ; le fil reste disponible) ; `perdu` = ordres et GO refusés (`jeu_perdu`, « le jeu ne
    répond plus »). Armer et Envoyer ne dépendent pas du jeu. Le témoin `liaison` et la coche « robot » de

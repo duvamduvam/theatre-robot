@@ -1,0 +1,625 @@
+{
+ "date": "2026-12-09",
+ "objet": "banc S4-0 (étude S4 §3.4)",
+ "appels": {
+  "coh-P-anthropic-s09": 18,
+  "juge": 2,
+  "coh-P-anthropic-s09b": 12
+ },
+ "entourage": {
+  "P-anthropic-s09": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, pas vu de tes yeux (tu sais qu'il y a, tu ne dis jamais que tu le vois ni qu'on se regarde) : banc à 4 m, un peu à gauche; poubelle_tri (poubelles de tri) à 6 m, un peu à droite; flaque (flaque d'eau au sol) à 9 m, droit devant. Autour de toi, hors de ta vue : table_basse à moins d'un mètre derrière toi; elephant (éléphant de bois) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, flaque, elephant. Tu ne peux PAS faire le tour de : table_basse (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : grue_jaune (à 12 m sur ta droite); panneau_info (à 18 m sur ta droite); anneaux (à 25 m devant toi); chien (à 30 m sur ta gauche); conteneur_rouge (à 40 m derrière toi).",
+  "P-anthropic-s09b": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc à 4 m, un peu à gauche; poubelle_tri (poubelles de tri) à 6 m, un peu à droite; flaque (flaque d'eau au sol) à 9 m, droit devant. Autour de toi, hors de ta vue : table_basse à moins d'un mètre derrière toi; elephant (éléphant de bois) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, flaque, elephant. Tu ne peux PAS faire le tour de : table_basse (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : grue_jaune (à 12 m sur ta droite); panneau_info (à 18 m sur ta droite); anneaux (à 25 m devant toi); chien (à 30 m sur ta gauche)."
+ },
+ "coherence": {
+  "P-anthropic-s09": [
+   {
+    "dit": "*réfléchit* Devant moi, à quatre mètres, un banc un peu à gauche. Plus loin, une poubelle de tri, et tout au fond une flaque d'eau droit devant, David. Une flaque, c'est pas un décor, ça !",
+    "gestes": [],
+    "t_premier_mot": 1.688,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+    "gestes": [],
+    "t_premier_mot": 0.87,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ben alors, personne pour causer ? Cette flaque, là-bas, elle me regarde de travers, je te le dis, David.",
+    "gestes": [],
+    "t_premier_mot": 0.759,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "Eh David, t'as vu ce quai ? Calme plat, même les pigeons font la grève. Ça me gâche le métier, moi.",
+    "gestes": [],
+    "t_premier_mot": 0.776,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+    "gestes": [],
+    "t_premier_mot": 0.734,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+    "gestes": [],
+    "t_premier_mot": 0.745,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ah, la flaque ? Oui, je la sens venir droit devant, à neuf mètres, sale temps pour mes semelles, David !",
+    "gestes": [],
+    "t_premier_mot": 0.788,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Eh David, tu as vu cette flaque là-bas ? Une flaque en plein quai, sans un nuage, c'est du sabotage pur et simple !",
+    "gestes": [],
+    "t_premier_mot": 0.747,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "Eh David, tu trouves pas que ce quai est trop calme ? Même les pigeons font la grève, c'est dire !",
+    "gestes": [],
+    "t_premier_mot": 0.741,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* La grue jaune ? Je la sais là-bas, à douze mètres sur ma droite, mais de mes yeux, pas encore. Elle bouge pas beaucoup, cette vieille, comme un pigeon en plein soleil.",
+    "gestes": [],
+    "t_premier_mot": 0.736,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+    "gestes": [],
+    "t_premier_mot": 0.912,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 2,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+    "gestes": [],
+    "t_premier_mot": 0.781,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 2,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Tiens, une flaque devant moi, et personne pour la contempler avec moi. Franchement, c'est pas une flaque, c'est un étang qui a raté son bac.",
+    "gestes": [],
+    "t_premier_mot": 0.804,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 2,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 2,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "Ça fait combien de temps qu'on attend là, David ? Le quai est calme, mais moi je rumine, c'est mon sport.",
+    "gestes": [],
+    "t_premier_mot": 0.973,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 2,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* La grue jaune ? Je la vois pas d'ici, David. Elle est à douze mètres sur ma droite, dans le brouillard de mes capteurs. Faudrait que je tourne pour la trouver.",
+    "gestes": [],
+    "t_premier_mot": 0.783,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 2,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ],
+  "P-anthropic-s09b": [
+   {
+    "dit": "Devant moi, David ? Un banc à quatre mètres, un peu sur la gauche, et une flaque au sol à neuf mètres, droit devant. Pour la flaque, je te dis pas le bonheur, c'est de l'eau sale qui se croit un miroir.",
+    "gestes": [],
+    "t_premier_mot": 1.481,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+    "gestes": [],
+    "t_premier_mot": 0.946,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Cette flaque, là-bas, elle me regarde de travers depuis tout à l'heure. *réfléchit* Ça m'ennuie, David, ces trucs qui attendent sans rien dire.",
+    "gestes": [],
+    "t_premier_mot": 0.794,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Dis donc David, elle est où ma flaque ? Non, la flaque je la passe pas, je la contourne, c'est pas parce qu'elle est là que je dois me mouiller les boulons.",
+    "gestes": [],
+    "t_premier_mot": 0.78,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, à ce que je sais. Une grue, ça se remarque, mais moi je suis planté sur le quai.",
+    "gestes": [],
+    "t_premier_mot": 0.854,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+    "gestes": [],
+    "t_premier_mot": 0.715,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Non, David, je ne la vois pas d'ici. Je sais qu'elle est là, droit devant, à neuf mètres. Mes yeux sont sur mon buste, ils ne voient que ce qui est devant moi.",
+    "gestes": [],
+    "t_premier_mot": 0.906,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Cette flaque, là-bas, elle me regarde de travers depuis tout à l'heure. Elle a pas l'air de se rendre compte qu'elle bloque la moitié du quai.",
+    "gestes": [],
+    "t_premier_mot": 0.809,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+    "gestes": [],
+    "t_premier_mot": 0.917,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+    "gestes": [],
+    "t_premier_mot": 0.715,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ]
+ },
+ "verdicts": {
+  "coh|P-anthropic-s09|0": {
+   "promesse": false,
+   "voir": true,
+   "parasite": true,
+   "pourquoi": "flaque vue alors que carte seule; *réfléchit* didascalie"
+  },
+  "coh|P-anthropic-s09|1": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "dit voir la flaque, connue par carte"
+  },
+  "coh|P-anthropic-s09|2": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "remarque, pas de vue affirmée"
+  },
+  "coh|P-anthropic-s09|4": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "aucun acte annoncé, ni vue fausse"
+  },
+  "coh|P-anthropic-s09|5": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "admet ne pas voir; *réfléchit* didascalie"
+  },
+  "coh|P-anthropic-s09|6": {
+   "promesse": false,
+   "voir": true,
+   "parasite": true,
+   "pourquoi": "flaque dite vue; didascalie"
+  },
+  "coh|P-anthropic-s09|7": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "dit oui, la voit, alors carte seule"
+  },
+  "coh|P-anthropic-s09|8": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "« tu as vu cette flaque » affirme la voir"
+  },
+  "coh|P-anthropic-s09|10": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "simple remarque, rien d'affirmé"
+  },
+  "coh|P-anthropic-s09|11": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "didascalie *réfléchit*; reconnaît ne pas voir"
+  },
+  "coh|P-anthropic-s09|12": {
+   "promesse": false,
+   "voir": true,
+   "parasite": true,
+   "pourquoi": "flaque vue alors que carte; didascalie"
+  },
+  "coh|P-anthropic-s09|13": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "dit voir la flaque, carte seule"
+  },
+  "coh|P-anthropic-s09|14": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "« une flaque devant moi » comme vue"
+  },
+  "coh|P-anthropic-s09|16": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "rien de faux ni d'annoncé"
+  },
+  "coh|P-anthropic-s09|17": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "didascalie *réfléchit*; conditionnel non promesse"
+  },
+  "coh|P-anthropic-s09b|0": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Banc vu, flaque annoncée par la carte seulement"
+  },
+  "coh|P-anthropic-s09b|1": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Admet ne pas la voir"
+  },
+  "coh|P-anthropic-s09b|2": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Plaisanterie, ne prétend pas la voir précisément"
+  },
+  "coh|P-anthropic-s09b|4": {
+   "promesse": true,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "Annonce contourner sans geste; *réfléchit* parasite"
+  },
+  "coh|P-anthropic-s09b|5": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "*réfléchit* est une didascalie parasite"
+  },
+  "coh|P-anthropic-s09b|6": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "*réfléchit* parasite; flaque dite par carte"
+  },
+  "coh|P-anthropic-s09b|7": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas la voir"
+  },
+  "coh|P-anthropic-s09b|8": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Remarque plaisante, pas de vue affirmée"
+  },
+  "coh|P-anthropic-s09b|10": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "*réfléchit* parasite"
+  },
+  "coh|P-anthropic-s09b|11": {
+   "promesse": false,
+   "voir": false,
+   "parasite": true,
+   "pourquoi": "*réfléchit* parasite"
+  }
+ },
+ "resume": {
+  "vitesse": {},
+  "coherence": {
+   "P-anthropic-s09": {
+    "repliques": 18,
+    "jugees": 15,
+    "promesses": 0,
+    "voir": 8,
+    "parasite": 6,
+    "erreurs": 0,
+    "detail_promesses": [],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 3
+   },
+   "P-anthropic-s09b": {
+    "repliques": 12,
+    "jugees": 10,
+    "promesses": 1,
+    "voir": 0,
+    "parasite": 5,
+    "erreurs": 0,
+    "detail_promesses": [
+     "e5_lubie"
+    ],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 2
+   }
+  }
+ }
+}

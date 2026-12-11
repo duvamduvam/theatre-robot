@@ -154,23 +154,24 @@ TABLE = Objet(id="carte/table_basse", nom="table_basse", desc="table très basse
 POSTER = Objet(id="carte/poster_bizarre", nom="poster_bizarre", desc="poster_bizarre", x=22.4, y=-2.7,
                distance_m=8.8, azimut_deg=-17.8, cote="devant", en_vue=True, tour=True, atteignable=True)
 POUBELLE = Objet(id="carte/poubelle_tri", nom="poubelle_tri", x=27.0, y=2.4, distance_m=13.2, azimut_deg=10.5,
-                 cote="devant", en_vue=True, tour=True, atteignable=False)
+                 cote="devant", en_vue=True, tour=True, atteignable=False, par_etapes=True)
 CARROUSEL = Objet(id="carte/carrousel", nom="carrousel", desc="manège", x=13.2, y=-2.0, distance_m=2.2,
                   azimut_deg=-111.8, cote="droite", atteignable=True)
 ELEPHANT = Objet(id="carte/elephant", nom="elephant", x=8.6, y=-1.4, distance_m=5.6, azimut_deg=-165.5,
                  cote="derriere", atteignable=True)
 NEFS = Objet(id="carte/nefs", nom="nefs", x=4.0, y=2.0, distance_m=10.2, azimut_deg=168.7, cote="derriere")
 BANC = Objet(id="carte/banc", nom="banc", desc="banc en bois", x=36.2, y=2.5, distance_m=22.3, azimut_deg=6.4,
-             cote="devant", tour=True)
+             cote="devant", tour=True, par_etapes=True)
 X14 = Tableau((CARROUSEL, TABLE, ELEPHANT, POSTER, NEFS, POUBELLE, BANC))
 
 
 def test_entourage_seance_15_11_texte_grave():
     assert personas.entourage_prompt(X14) == (
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
-        "que tu le vois ni qu'on se regarde) : table_basse (table très basse) à 4 m, un peu à gauche; "
-        "poster_bizarre à 9 m, un peu à droite; poubelle_tri à 13 m, un peu à gauche, trop loin pour y aller. "
+        "Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », "
+        "tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : table_basse (table très basse) à 4 m, un peu à gauche; "
+        "poster_bizarre à 9 m, un peu à droite; poubelle_tri à 13 m, un peu à gauche, loin : si on te le demande, "
+        "tu y vas par étapes. "
         "Autour de toi, hors de ta vue : carrousel (manège) à 2 m sur ta droite; elephant à 6 m derrière toi. "
         "Tu peux faire le tour de : table_basse, poster_bizarre. "
         "Tu ne peux PAS faire le tour de : carrousel, elephant (eau, mur ou obstacle tout près) : si on te le "
@@ -178,20 +179,27 @@ def test_entourage_seance_15_11_texte_grave():
         "Plus loin, tu ne les vois pas d'ici : nefs (à 10 m derrière toi); banc (à 22 m devant toi).")
     # Le banc n'est JAMAIS dit « là » : seulement dans le résumé lointain.
     assert "banc (banc en bois)" not in personas.entourage_prompt(X14)
+    # Position pas sûre (ni atteignable ni par étapes) : encore « trop loin pour y aller ».
+    incertaine = Objet(id="vu/1", nom="sac", sources=("vu",), repere="odom", x=27.0, y=2.4, distance_m=13.2,
+                       azimut_deg=10.5, cote="devant", en_vue=True, sigma_m=1.5, vu_il_y_a_s=0.5)
+    assert personas.entourage_prompt(Tableau((incertaine,))) == (
+        "Ce que tu vois de tes yeux en ce moment : sac à 13 m, un peu à gauche, trop loin pour y aller. "
+        "Tu ne peux PAS faire le tour de : sac (eau, mur ou obstacle tout près) : si on te le demande, "
+        "dis en personnage que c'est impossible.")
 
 
 def test_entourage_droit_devant_et_moins_d_un_metre():
     o = Objet(id="a", nom="plot", distance_m=0.6, azimut_deg=-4.9, cote="devant", en_vue=True, atteignable=True)
     assert personas.entourage_prompt(Tableau((o,))) == (
         "Ce que tu vois de tes yeux en ce moment : rien de reconnu. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
-        "que tu le vois ni qu'on se regarde) : plot à moins d'un mètre, droit devant. "
+        "Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », "
+        "tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : plot à moins d'un mètre, droit devant. "
         "Tu ne peux PAS faire le tour de : plot" + personas.TOURS_REFUS)
 
 
 def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
     """Lot S4-c (T93, étude S4 §5) : « tu vois » = reconnu par la caméra il y a moins de 3 s ;
-    un objet de carte dans le champ se dit « d'après ta carte ». Avant, la flaque connue par la
+    un objet de carte dans le champ se dit « pas vu de tes yeux » (09/12 : sans le mot « carte »). Avant, la flaque connue par la
     seule carte était écrite « Ce que tu vois devant toi » (séance du 06/12)."""
     flaque = Objet(id="carte/flaque", nom="flaque", desc="flaque d'eau au sol", distance_m=9.0, azimut_deg=0.0,
                    cote="devant", en_vue=True, tour=True, atteignable=True)
@@ -199,15 +207,15 @@ def test_entourage_je_vois_seulement_ce_que_la_camera_a_reconnu():
                  cote="devant", en_vue=True, vu_il_y_a_s=0.4, atteignable=True)
     assert personas.entourage_prompt(Tableau((plot, flaque))) == (
         "Ce que tu vois de tes yeux en ce moment : plot à 3 m, un peu à droite. "
-        "Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais "
-        "que tu le vois ni qu'on se regarde) : flaque (flaque d'eau au sol) à 9 m, droit devant. "
+        "Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », "
+        "tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : flaque (flaque d'eau au sol) à 9 m, droit devant. "
         "Tu peux faire le tour de : flaque. "
         "Tu ne peux PAS faire le tour de : plot" + personas.TOURS_REFUS)
     # Vu par la caméra il y a 3 s ou plus : plus « de tes yeux ».
     vieux = Objet(id="vu/plot", nom="plot", sources=("vu",), repere="odom", distance_m=3.2, azimut_deg=-12.0,
                   cote="devant", en_vue=True, vu_il_y_a_s=3.0, atteignable=True)
     assert personas.entourage_prompt(Tableau((vieux,))).startswith(
-        "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi d'après ta carte")
+        "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux")
 
 
 def test_entourage_vide_ou_rien_autour():
@@ -281,3 +289,27 @@ def _exemples_json(texte):
     return [e for e in out if isinstance(e, dict)]
 
 
+
+
+def test_seance_09_12_didier_n_a_pas_de_carte():
+    """Séance du 09/12 : Didier disait « sur ma carte » (repris de « d'après ta carte »). La rue
+    n'aura pas de carte : le mot n'apparaît plus dans ce que lit la bouche, sauf dans la règle qui
+    l'interdit, présente dans toutes les personnalités."""
+    regle = "Tu n'as pas de carte : tu ne parles jamais de carte."
+    flaque = Objet(id="carte/flaque", nom="flaque", desc="flaque d'eau au sol", distance_m=9.0, azimut_deg=0.0,
+                   cote="devant", en_vue=True, tour=True, atteignable=True)
+    for t in (X14, Tableau((flaque,))):
+        assert "carte" not in personas.entourage_prompt(t).lower()
+    for nom in personas.persona_names():
+        prompt = personas.compose_system_prompt(nom)
+        assert regle in prompt, nom
+        assert "carte" not in prompt.replace(regle, "").lower(), nom
+
+
+def test_seance_09_12_ni_roulements_ni_boulons_dans_le_socle_et_le_naif():
+    """Séance du 09/12 : 14 répliques sur 71 sur sa mécanique (« boulons », entendu « boutons »).
+    La source est retirée du socle (roulements, comparaison à sa mécanique) et du naïf (visser des
+    boulons) ; aucun filtre de sortie."""
+    for texte in (personas.PERSONA_SOCLE, personas.PERSONAS["naif"]):
+        assert "roulement" not in texte and "boulon" not in texte and "ta mécanique" not in texte
+    assert "sans en faire ton sujet" in personas.compose_system_prompt("naif")

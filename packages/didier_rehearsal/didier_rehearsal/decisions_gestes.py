@@ -19,6 +19,8 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
                                        TOUR_SENS, TOUR_SENS_DEFAUT, TURN_DEG_COMPAT, TURN_MAX_DEG)
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
+from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE
+from theatre_contrats.objets import ETAPE_MAX_M
 
 
 # --- « Aller voir » (lot M1, spec-aller-voir.md) -------------------------------------
@@ -53,15 +55,16 @@ def objects_payload(pois, tours=()) -> str:
     return json.dumps(out, ensure_ascii=False)
 
 
-def move_reply(demande, effect: str, reason: str | None = None, name: str | None = None) -> str:
+def move_reply(demande, effect: str, reason: str | None = None, name: str | None = None, **extra) -> str:
     """Payload de rehearsal/chat_move_reply (topics.REHEARSAL_CHAT_MOVE_REPLY)
     pour un geste arbitré ICI : la demande TELLE QUE REÇUE (le chat apparie par
     égalité avec ce qu'il a émis), l'effet du journal, la sous-raison, et
     `name` = nom de l'ORDRE parti sur route_goto quand il est accepté (celui que
     route_goto_result renverra : « tour de elephant » ≠ « elephant ») — le chat
-    et le sélecteur n'attribuent à une demande que l'issue de SON ordre."""
+    et le sélecteur n'attribuent à une demande que l'issue de SON ordre. `extra` : champs de plus
+    (S4-d suite : "derniere" d'une étape d'approche acceptée, cf. etape_aller_voir)."""
     return json.dumps({"demande": demande, "effect": effect, "reason": reason, "name": name,
-                       "source": "director"}, ensure_ascii=False)
+                       "source": "director", **extra}, ensure_ascii=False)
 
 
 # Préfixe des ids d'objets de CARTE dans le tableau des objets (didier_perception :
@@ -86,6 +89,7 @@ def _target(intent, tableau):
 @dataclass(frozen=True)
 class GotoDecision:
     # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
+    # | "invalid" (rang d'étape illisible, décidé par director_node avant decide_goto)
     effect: str
     objet: object | None = None   # theatre_contrats.objets.Objet
     distance: float | None = None
@@ -149,11 +153,40 @@ def standoff_pour(emprise_m, garde_corps_m: float) -> float:
                          emprise + garde + GOTO_MARGE_M)), 2)
 
 
-def goto_order(objet, garde_corps_m: float) -> str:
+def goto_order(objet, garde_corps_m: float, standoff: float | None = None) -> str:
     """Payload route_goto (spec §2.3) : la position du TABLEAU (centre de l'objet quand la
-    carte le connaît), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde)."""
+    carte le connaît), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde) —
+    ou à `standoff` (étape d'approche, cf. etape_aller_voir)."""
     return json.dumps({"name": objet.nom, "x": objet.x, "y": objet.y,
-                       "standoff": standoff_pour(objet.emprise_m, garde_corps_m)})
+                       "standoff": standoff_pour(objet.emprise_m, garde_corps_m) if standoff is None else standoff})
+
+
+# Champ OPTIONNEL d'un « aller voir » (S4-d suite, 10/12) : rang de l'ÉTAPE d'une approche par
+# étapes (entier ≥ 1), posé par le sélecteur seul (theatre_contrats.objets, ETAPE_MAX_M), et le
+# champ "derniere" de la réponse acceptée (contrat chat_move).
+ETAPE, DERNIERE = CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE
+
+
+def rang_etape(intent) -> int | None | bool:
+    """Rang d'étape d'un « aller voir » : None = aller voir ordinaire (champ absent) ; un entier
+    ≥ 1 ; False = champ PRÉSENT mais illisible (booléen, flottant, ≤ 0) -> refus « invalid »."""
+    if not isinstance(intent, dict) or ETAPE not in intent:
+        return None
+    v = intent[ETAPE]
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 1 else False
+
+
+def etape_aller_voir(objet, distance: float, garde_corps_m: float) -> tuple[float, bool]:
+    """Arrêt d'une ÉTAPE d'approche (S4-d suite) : (standoff, derniere).
+    standoff = max(arrêt normal de l'objet, distance − ETAPE_MAX_M) — Didier vise toujours le
+    même point qu'un « aller voir » ordinaire, mais s'arrête au plus ETAPE_MAX_M plus près qu'au
+    départ : une étape ne peut que RACCOURCIR un aller voir, jamais l'allonger. `derniere` : cette
+    étape finit devant l'objet (l'arrêt normal l'emporte) ; le sélecteur n'en enchaîne plus.
+    Bornes de goto.py inchangées : distance ≤ GOTO_MAX_DISTANCE_M (sinon « too_far » avant), donc
+    standoff ≤ GOTO_MAX_DISTANCE_M − ETAPE_MAX_M."""
+    final = standoff_pour(objet.emprise_m, garde_corps_m)
+    etape = round(distance - ETAPE_MAX_M, 2)
+    return (final, True) if etape <= final else (etape, False)
 
 
 @dataclass(frozen=True)

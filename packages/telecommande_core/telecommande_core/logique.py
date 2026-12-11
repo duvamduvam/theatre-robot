@@ -769,8 +769,9 @@ class Telecommande:
     def _pied(self, t_ms):
         """Décision 65 : armé, « Manuel » ; sinon la lecture de la page scène (didier_web/paire_jeu.py),
         sans le battement : pas de `corps/etat` frais (jamais reçu ou périmé), puis la séance, puis le
-        verrou de David, puis le corps sûr (T59 : « Retenu », fond d'attente, bouton STOP gardé), sinon
-        « Go ». Même table de cas des deux côtés (test_logique.py)."""
+        verrou de David, puis le corps sûr (T59 : « Retenu », fond d'attente, bouton STOP gardé), puis
+        « Go » s'il roule ou fait un geste ; arrêté par Didier (09/12) : « Arrêté », sa raison, bouton
+        STOP ; arrêté sans autre cause : « Arrêté · GO le relance ». Même table des deux côtés (test_logique.py)."""
         if self._arme:
             return {"classe": "manuel", "etat": "Manuel", "texte": "manche armé", "bouton": "stop"}
         if self._jeu(t_ms) != "ok":
@@ -783,7 +784,14 @@ class Telecommande:
             return {"classe": "stop", "etat": "Stop", "texte": texte, "bouton": "go"}
         if self._corps[0].cause in corps_etat.CAUSES_CORPS_SUR:
             return {"classe": "attente", "etat": "Retenu", "texte": corps_etat.MOT_CORPS_SUR, "bouton": "stop"}
-        return {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
+        if self._corps[0].marche == corps_etat.EN_ROUTE:
+            return {"classe": "go", "etat": "Go", "texte": "en route", "bouton": "stop"}
+        if self._corps[0].marche == corps_etat.GESTE:
+            return {"classe": "go", "etat": "Go", "texte": "en plein geste", "bouton": "stop"}
+        didier = corps_etat.arret_de_didier(self._corps[0])     # 09/12 : jamais « en route » à l'arrêt
+        if didier:
+            return {"classe": "attente", "etat": "Arrêté", "texte": didier, "bouton": "stop"}
+        return {"classe": "attente", "etat": "Arrêté", "texte": "GO le relance", "bouton": "go"}
 
     def _corps_jeu(self, t_ms):
         fil = self._fil()

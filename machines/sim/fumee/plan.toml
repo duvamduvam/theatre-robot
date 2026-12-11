@@ -189,7 +189,7 @@ chemins = ["packages/telecommande_core/", "packages/theatre_gabarit/", "machines
 [[epreuve]]
 id = "objets"
 script = "validate-objets.sh"
-attendu = 13           # OBJ, lot O1 : E1a-e, E2a-e, E4a-c
+attendu = 16           # OBJ, lot O1 : E1a-e, E2 (T115 : banc 22 m par étapes, vélo 45 m refusé), E4a-c ; 16 depuis T115
 motif = "=== OBJ"
 delai_s = 900
 sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }

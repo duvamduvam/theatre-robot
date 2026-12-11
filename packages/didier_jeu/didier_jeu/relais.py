@@ -23,7 +23,7 @@ from theatre_contrats.chat_move import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, C
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED, CHAT_MOVE_REPLY_GESTE,
                                         CHAT_MOVE_REPLY_JEU_REASONS, CHAT_MOVE_REPLY_NO_REPLY,
-                                        CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
+                                        CHAT_MOVE_REPLY_PAR_ETAPES, CHAT_MOVE_REPLY_VERROUS, CHAT_MOVE_STOP, lire_chat_move)
 
 STOP, GO = CHAT_MOVE_STOP, CHAT_MOVE_GO
 # « Regarde ça » de la bouche (lot « texte raccord », 18/11) : arrêt bref puis reprise par le
@@ -60,7 +60,8 @@ def lire(valeur):
     return demande, origine
 
 
-def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou=None, geste=None) -> dict:
+def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou=None, geste=None,
+                   par_etapes=False) -> dict:
     """Payload de rehearsal/chat_move_reply émis par le JEU (topics.
     REHEARSAL_CHAT_MOVE_REPLY) : la demande de la bouche telle quelle (le chat
     apparie par égalité), « dropped » + code connu, « no_reply », ou — lot S2a (27/11) :
@@ -68,7 +69,9 @@ def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou
     `distance_m`, `cote` (codes « pas_ici » / « hors_atteinte », lu dans le tableau des
     objets) : ajoutés au payload s'ils sont connus ; `verrou` (code « arrete ») : le genre
     du verrou de David (VERROU_*), pour que Didier dise QUI le relance. `geste` (lot S4-b, T95 :
-    pause acceptée devenue un pivot) : le geste parti à sa place, que la bouche suivra."""
+    pause acceptée devenue un pivot) : le geste parti à sa place, que la bouche suivra.
+    `par_etapes` (S4-d suite) : « aller voir » accepté vers un objet au-delà de la portée, que le
+    sélecteur approche par étapes (chat_move.CHAT_MOVE_REPLY_PAR_ETAPES)."""
     if effet == CHAT_MOVE_REPLY_DROPPED and code not in CHAT_MOVE_REPLY_JEU_REASONS:
         raise ValueError(f"code de refus inconnu : {code!r}")
     if effet not in (CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DROPPED, CHAT_MOVE_REPLY_NO_REPLY) \
@@ -87,6 +90,10 @@ def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou
         if effet != CHAT_MOVE_REPLY_ACCEPTED or not isinstance(geste, dict):
             raise ValueError(f"geste hors contrat : {geste!r} (effet {effet!r})")
         out[CHAT_MOVE_REPLY_GESTE] = geste
+    if par_etapes:
+        if effet != CHAT_MOVE_REPLY_ACCEPTED:
+            raise ValueError(f"par_etapes hors contrat (effet {effet!r})")
+        out[CHAT_MOVE_REPLY_PAR_ETAPES] = True
     return out
 
 

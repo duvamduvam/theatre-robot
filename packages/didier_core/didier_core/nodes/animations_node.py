@@ -122,9 +122,11 @@ class AnimationsNode(Node):
 
     def look_callback(self, ros_msg):
         # Seule la tenue compte ici (l'angle est l'affaire de gaze_follower) : course quelconque.
+        # Seul le regard DEMANDÉ rend le cou (T107) : une piste ou un coup d'œil de la réflexion
+        # laisse « parle » dodeliner (gaze_follower les ignore pendant la parole).
         try:
             ordre = parse_look(ros_msg.msg, 1.0)
-            if ordre is not None:
+            if ordre is not None and ordre.demande:
                 self.send_msgs(self.animations_manager.regard_demande(ordre.hold_ms))
         except Exception as e:   # un callback qui lève tue le node de PROD : jamais ici
             logging.error("look {!r} : {!r}".format(ros_msg.msg, e))

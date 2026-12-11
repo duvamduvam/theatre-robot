@@ -312,7 +312,7 @@ def _make_engine(timeline, *, frames, vad_events, stt_text, brain_deltas,
     gate/show_audio_active/on_meter/on_timing : None par défaut (cf. les
     tests dédiés plus bas), pour ne rien changer aux appels existants de
     cette factory."""
-    return ConversationEngine(
+    return ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMic(timeline, frames),
         vad=FakeVad(vad_events, timeline=timeline),
         stt=FakeStt(timeline, stt_text),
@@ -840,7 +840,7 @@ def test_trame_bloquee_par_le_gate_n_atteint_jamais_la_vad(timeline):
     vad = FakeVad([None, None])
     gate = FakeGate(timeline, blocked_sequence=[False, True, False])
 
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMic(timeline, frames),
         vad=vad,
         stt=FakeStt(timeline, "jamais utilisé"),
@@ -914,7 +914,7 @@ def test_gate_none_laisse_le_chemin_gate_totalement_inerte(timeline):
             raise AssertionError("vad.reset() appelé alors que gate=None")
 
     frames, events = _speech_frames_and_events()
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=PoisonedMic(timeline, frames),
         vad=PoisonedVad(events),
         stt=FakeStt(timeline, "salut"),
@@ -989,7 +989,7 @@ def test_show_audio_active_est_transmis_au_gate_a_chaque_trame(timeline):
     frames = [b"f0", b"f1"]
     gate = FakeGate(timeline, blocked_sequence=[False, False])
 
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMic(timeline, frames),
         vad=FakeVad([None, None]),
         stt=FakeStt(timeline, "jamais utilisé"),
@@ -1028,7 +1028,7 @@ def test_on_meter_appele_pour_chaque_trame_avec_blocage_gate(timeline):
     gate = FakeGate(timeline, blocked_sequence=[False, True, False])
     meter_calls = []
 
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMic(timeline, frames),
         vad=vad,
         stt=FakeStt(timeline, "jamais utilisé"),
@@ -1287,7 +1287,7 @@ def _make_stage_engine(timeline, stage, *, brain_deltas, frames=(), vad_events=(
     intacte) : renvoie (engine, brain) pour lire brain.extra_systems.
     `move_task` : tâche en cours (lot M4), None par défaut."""
     brain = FakeStageBrain(timeline, brain_deltas)
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=mic if mic is not None else FakeMic(timeline, frames),
         vad=FakeVad(vad_events, timeline=timeline),
         stt=FakeStt(timeline, stt_text),
@@ -1587,7 +1587,7 @@ def test_transcript_sans_stage_et_appel_brain_historique(timeline):
     # appelé SANS extra_system (FakeBrain historique ne l'accepte même pas).
     frames, events = _speech_frames_and_events()
     lines, on_transcript = _transcript_recorder()
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMic(timeline, frames), vad=FakeVad(events, timeline=timeline),
         stt=FakeStt(timeline, "salut"), brain=FakeBrain(timeline, ["Salut. Ça va ?"]),
         tts=FakeTts(timeline), player=FakePlayer(timeline), publish=_make_publish(timeline),
@@ -2694,7 +2694,7 @@ def _guard_engine(timeline, *, stt, pause=lambda: None, on_move, guard=True,
     player = player if player is not None else InterruptiblePlayer(timeline, mic)
     lines, on_transcript = _transcript_recorder()
     states = []
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=mic, vad=main_vad, stt=stt,
         brain=PausingBrain(timeline, deltas, pause, raise_after_pause, pause_avant_geste),
         tts=tts if tts is not None else FakeTts(timeline), player=player,
@@ -3418,7 +3418,7 @@ def test_continuation_sans_regie_transmet_la_direction(timeline, clock):
     # laquelle le LLM ignorerait l'issue du geste et la tâche.
     task = _tache_en_attente(clock.t)
     brain = FakeStageBrain(timeline, ["C'est fini."])
-    engine = ConversationEngine(
+    engine = ConversationEngine(numero_depart=0,   # T108 : premier « n » = 1 (la prod part de l'horloge)
         mic=FakeMicHorloge(timeline, [b"f0", b"f1"], clock, 1.0),
         vad=FakeVad([], timeline=timeline), stt=FakeStt(timeline, "x"), brain=brain,
         tts=FakeTts(timeline), player=FakePlayer(timeline), publish=_make_publish(timeline),
@@ -3592,6 +3592,21 @@ def test_aller_voir_le_banc_a_22_m_jamais_publie_et_dit_ou_il_est(timeline, capl
     assert _refus_non_publies(caplog) == [
         "Outil aller_voir non publié : pas_ici (tableau des objets)."]
     assert engine._brain.resultats == ["Refusé : cet objet n'est pas ici."]
+
+
+def test_aller_voir_le_banc_par_etapes_publie_avec_son_id(timeline, caplog):
+    # S4-d suite (séance du 09/12, « rapproche-toi » -> « trop loin ») : le banc à 22 m, position
+    # sûre (`par_etapes`, écrit par l'écrivain du tableau), n'est plus refusé par la bouche ; le
+    # sélecteur l'approchera par étapes. Un tour de lui reste refusé.
+    import dataclasses
+    loin = Tableau((ELEPHANT_O, POUBELLE_O, LOINTAINE_O, dataclasses.replace(BANC_O, par_etapes=True)))
+    ordres, _engine = _tour_humain(timeline, "rapproche-toi du banc",
+                                   _geste_puis_dire("aller_voir", "J'y vais.", objet="le banc"), MoveTask(), vocab=loin)
+    assert ordres == [{"cmd": "aller_voir", "objet": "le banc", "id": "carte/banc", "origine": "david", "n": 1}]
+    ordres, engine = _tour_humain(timeline, "fais le tour du banc",
+                                  _geste_puis_dire("faire_le_tour", "Oui.", objet="le banc", sens="gauche"),
+                                  MoveTask(), vocab=loin)
+    assert ordres == [] and engine._brain.resultats == ["Refusé : cet objet n'est pas ici."]
 
 
 def test_tour_en_vue_mais_hors_atteinte_jamais_publie(timeline):

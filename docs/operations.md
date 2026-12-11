@@ -1253,8 +1253,9 @@ Tout sur le domaine **43**.
 **En une commande (15/11)** : `machines/sim/seance-chantiers.sh` lance corps, tête (chat ON,
 surcouche banc), régie (régisseur + sélecteur, `didier_jeu jeu.launch.py`) et regard ; `--stop` garde d'abord les journaux des
 conteneurs, de la régie et du regard dans `~/tmp/didier/sim/seances/<date_heure>/` (25/11), puis éteint tout. Puis page scène
-http://localhost:8765/scene : **Route ON**, **Séance → Démarrer** — sans séance démarrée, le
-régisseur ignore « go » et tout geste demandé (`hors_seance`). Le détail pas à pas suit.
+http://localhost:8765/scene : **Route ON**, puis **GO** (panneau Jeu) — depuis le 09/12 (décision 7 de
+l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente ou terminée) ; sans séance lancée, le régisseur ignore
+« go » et tout geste demandé (`hors_seance`). Le détail pas à pas suit.
 
 **1. Le corps + la régie** (`machines/sim/`, HEADLESS recommandé ; la chaîne roues tourne dans le
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :
@@ -1355,18 +1356,18 @@ dans l'écran (refonte du 12/11, `docs/spec-refonte-page-scene.md`, captures
 - **à droite** : la conversation (ce que Didier a *compris* et ce qu'il dit),
   le champ « Souffler » pour lui parler au clavier, la consigne de jeu à la
   main, et l'« Oreille de Didier » repliée (diagnostic du son) ;
-- **bandeau** : mode, connexion, prise de main, **Séance** (Démarrer / Finir et son
-  badge, sim seulement — dans le bandeau depuis le 28/11, lot S3, pour l'avoir sans
+- **bandeau** : mode, connexion, prise de main, **Séance** (Finir et son
+  badge — depuis le 09/12, c'est le **GO** du panneau Jeu qui lance la séance qui attend, sim seulement — dans le bandeau depuis le 28/11, lot S3, pour l'avoir sans
   défiler), un **⚠ n** quand des erreurs récentes existent (clic = liste), et le ticket ;
 - sur **téléphone** : une colonne (vues, Jeu, conversation, « Préparer »
   replié en bas) et **STOP collé en bas de l'écran**.
 
 Puis **Route ON**, vitesse au curseur (ou au fader de la vraie télécommande en
-`ROS_DOMAIN_ID=43 SLIDERS_PROFILE=repetition`), **Séance → Démarrer**. La page
+`ROS_DOMAIN_ID=43 SLIDERS_PROFILE=repetition`), **GO** (il lance la séance, 09/12). La page
 n'affiche **pas** les pannes tirées : David joue sans savoir.
 - **Badges de retour (31/10)** : à côté de Séance (bandeau), « séance : en attente /
   en cours / terminée » (topic latché `rehearsal/state`, publié par le
-  régisseur) — inutile de recliquer « Démarrer » tant qu'il ne dit pas « en cours ».
+  régisseur) — inutile de recliquer GO tant qu'il ne dit pas « en cours ».
   À côté de « route en marche », un badge orange **« arrêt vocal — bouger le
   curseur ou dire « avance » en séance »** apparaît quand un « stop » dit à voix
   haute retient Didier (route_speed 0) : le « go » vocal est ignoré hors
@@ -1444,16 +1445,17 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   l'arrêt vocal passe toujours.
 - L'image `monde` contient `ros-jazzy-py-trees` ; le code de `didier_jeu` est monté en volume et
   rebâti à chaque démarrage.
-- Page scène http://localhost:8765/scene : **Route ON**, **Séance → Démarrer**. La séance
-  doit être startée, car le régisseur ignore un « go » hors séance, et c'est par
+- Page scène http://localhost:8765/scene : **Route ON**, **GO** (lance la séance qui attend, 09/12). La séance
+  doit être lancée, car le régisseur ignore un « go » hors séance, et c'est par
   ce « go » que Didier repart après SES arrêts. Le panneau **« Jeu »** (sim
   seulement) montre l'intention en cours avec son pourquoi et le temps restant,
   les jauges, les 20 dernières lignes du journal (repliées sous « Journal du
   jeu »), et sept boutons : va là
   (objet, ou dernière piste vue), joue avec lui, ignore, reviens, plus lent,
   STOP et GO (deux boutons distincts ; depuis L4c, la touche **allumée** dit l'état : STOP à
-  anneau blanc = retenu par David jusqu'au GO, GO vert = en route, aucune = pas de retour du
-  robot ou séance pas lancée — affichage seul, `didier_web/paire_jeu.py`). La page envoie un battement (`presence`)
+  anneau blanc = retenu par David jusqu'au GO, GO vert = en route ou en plein geste, aucune = pas
+  de retour du robot, séance pas lancée (« GO la lance »), retenu par le corps sûr, ou **arrêté par
+  Didier** avec sa raison et « repart seul dans N s » (09/12 : c'était « en route ») — affichage seul, `didier_web/paire_jeu.py`). La page envoie un battement (`presence`)
   tant que l'onglet est visible et qu'elle a la main (la télécommande n'en envoie plus : D23). **Deux boutons STOP, à ne pas
   confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
   `stop_all` et `scene_stop`) :
@@ -1464,7 +1466,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
     seul GO le fait ;
   - le **STOP de la régie** (page `/`, `stop_all`) : arrêt GÉNÉRAL — Twist nul, Route OFF,
     stop du sélecteur, fin de séance, `animation=false`, puis audio, visage, servos et
-    appareils. Pour repartir : Route ON, Séance → Démarrer, GO.
+    appareils. Pour repartir : Route ON, GO (la séance est « terminée » : GO de la page la rejoue).
   Si un envoi rate, le bouton flashe en échec et le journal d'erreurs nomme les topics.
 - **Reprise** : après un arrêt de sa part, Didier repart seul après **90 s de
   silence**, et toute parole entendue relance le compte. Jamais après un stop ni

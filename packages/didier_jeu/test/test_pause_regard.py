@@ -90,7 +90,7 @@ def test_pause_pendant_un_aller_voir_l_annule_puis_rejoint_la_route():
               "(aller voir « elephant »)")]
 
 
-REGARD_DEVANT = {"angle_deg": 0.0, "hold_ms": 3000}   # durees_s.regarder = 3,0 s
+REGARD_DEVANT = {"angle_deg": 0.0, "hold_ms": 3000, "demande": True}   # durees_s.regarder = 3,0 s
 
 
 def looks(out):
@@ -142,7 +142,7 @@ def avec_tableau(sel, t):
 def test_pause_avec_objet_regarde_son_azimut():
     # Loin et hors champ (le banc) : on le regarde quand même, c'est un regard, pas un déplacement.
     out = scene([(0.5, avec_tableau), (2.0, bouche(pause_vers("banc")))])
-    assert looks(out) == [(2.0, {"angle_deg": 6.4, "hold_ms": 3000})]
+    assert looks(out) == [(2.0, {"angle_deg": 6.4, "hold_ms": 3000, "demande": True})]
     assert stops_gos(out)[0] == (2.0, STOP_DIDIER)
     # (L'éléphant, à 72,5° sur la gauche, est hors de la course du cou : il fait pivoter le corps
     # depuis S4-b, T95 — test_regard_s4b.py.)

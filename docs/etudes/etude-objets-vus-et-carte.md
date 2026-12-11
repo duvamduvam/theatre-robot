@@ -463,7 +463,8 @@ Règle unique, déterministe, dans `objets_node` (`resoudre(nom)`) :
 
 1. correspondance normalisée exacte (celle de `route.normalize_name`, déjà gravée des deux
    côtés) sur `nom` et alias, **parmi les objets `en_vue` ou à portée** ; plusieurs candidats →
-   le plus proche de l'axe du regard ;
+   ceux **à portée** d'abord (10/12, T115 : « regarde le banc » visait un banc lointain seulement
+   dans le champ d'après la carte), puis le plus proche de l'axe du regard ;
 2. sinon, **désignation à la demande** : une image, une question par nom ; le point trouvé
    crée (ou confirme) un objet `vu` ; garde contre le sosie : l'objet désigné doit coïncider
    avec une ligne de l'inventaire dont l'étiquette est compatible, sinon il est refusé ;
@@ -513,6 +514,15 @@ désormais à un seul endroit) ; objet de carte, ou vu il y a moins de 10 s.
   cours (`MoveTask`, lot M4) sait déjà enchaîner des gestes jusqu'au bout ; chaque bond garde
   ses bornes. C'est robuste à l'erreur de distance : on ne s'engage jamais sur un chiffre
   qu'on n'a pas.
+- **Connu au-delà de la portée, position sûre** (décision du 09/12 au soir, codée le 10/12,
+  T115) : plus de refus. Le tableau le dit `par_etapes` (mêmes conditions qu'`atteignable`, sauf la
+  distance > 10 m), et Didier y va **par étapes** : des `aller_voir` ordinaires marqués `etape`,
+  chacun arrêté par le régisseur à au plus 10 m plus près de l'objet. Le sélecteur relit le tableau
+  à chaque arrêt : 5 étapes et 300 s au plus, au moins 1 m de gagné par étape. La borne de
+  10 m reste celle d'un geste unique : c'était une précaution de visée, pas de sécurité. Les bornes
+  de `goto.py` (40 m, 60 s) ne changent pas. Détail : étude S4 §9, « Décision du 09/12 au soir ».
+  Sans carte, un objet vu doit être revu depuis moins de 10 s à chaque étape. Sinon la suite
+  s'arrête : « objet_perdu ».
 - **Faire le tour** : objets de carte seulement. Un objet vu n'a pas de géométrie de
   collision ; le tour d'un objet vu attendra le lidar.
 - Quand le lidar sera là (lot A0, décidé) : la distance d'un objet vu devient la mesure du
@@ -601,7 +611,7 @@ rejouée sur des réponses **enregistrées**. Version réelle à la main.
 | # | Épreuve | Vert si |
 |---|---|---|
 | 1 | **« montre-moi le banc », il est là** : Didier à (32,5 ; 0), cap 25° ; demande `aller_voir banc` | l'ordre porte l'`id` du banc ; arrêt à 2,1 m ± 0,3 m du centre (36,2 ; 2,5) et au moins 0,2 m de jeu entre le banc et Didier (contact = rouge ; revue O1 du 19/11, avant : 1,5 m ± 0,3, qui acceptait le contact), face à lui (± 10°) |
-| 2 | **« le banc », il n'est pas là** (la séance du 15/11) : Didier à x = 14 | réponse « connu, pas ici » avec la distance ; **zéro** consigne de roues ; la réplique d'échec est dite |
+| 2 | **« le banc », il n'est pas là** (la séance du 15/11) : Didier à x = 14 | ~~réponse « connu, pas ici », zéro roue~~ — **changé le 10/12 (T115, décision du 09/12)** : accepté `par_etapes`, une première étape arrêtée à au moins distance − 10 m, ≤ 10,5 m de roues pour elle, réévaluation avant l'étape 2 ; un objet au-delà de 40 m (le vélo, 45 m) reste « connu, pas ici », zéro roue (`validate-objets.sh` E2a-h) |
 | 3 | **carte vidée (la rue en sim)** : mêmes poses, objets venus de la seule caméra | depuis 4,3 m, l'inventaire fait entrer le banc au tableau dans son emprise (à moins de 1,0 m du centre) et la question « pied » le ramène à moins de 0,5 m ; depuis 22 m (la pose du 15/11) il est « vu, pas atteignable » et l'approche part par bonds |
 | 4 | **une seule vérité** : sur une séance de 10 gestes | le nom dit, la cible du sélecteur et la cible de la régie portent le même `id`, dans les trois journaux |
 | 5 | **péremption** : objet vu, puis 5 m de route sans odométrie | il n'est plus atteignable ; il disparaît à l'échéance |

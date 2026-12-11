@@ -7,10 +7,13 @@ chose qu'elle dans le message `state`.
 
 Même lecture que le pied de l'écran de la télécommande (telecommande_core.logique._pied), sur les
 mêmes topics latchés : `corps/etat` (périmé à corps_etat.PEREMPTION_S) et `rehearsal/state`.
-- rien d'allumé : pas de `corps/etat` frais (« pas de retour du robot »), ou séance pas en cours ;
+- rien d'allumé : pas de `corps/etat` frais (« pas de retour du robot »), ou séance pas en cours
+  (« séance pas lancée · GO la lance » : le GO de la page la lance, décision 7, 09/12) ;
 - STOP allumé : Didier est retenu par David (STOP console, mot d'arrêt, route off) jusqu'au GO ;
 - rien d'allumé non plus, « retenu (corps sûr) » : le corps sûr retient Didier (T59, verrou ou zone) ;
-- GO allumé : séance en cours, sans verrou de David ni du corps sûr.
+- rien d'allumé, « arrêté par Didier (lubie) · repart seul dans 4 s » : Didier s'est arrêté de
+  lui-même (09/12 : c'était « en route ») ; « arrêté · GO le relance » : arrêté sans autre cause ;
+- GO allumé : séance en cours et Didier roule (« en route ») ou fait un geste (« en plein geste »).
 Ne lève jamais : un topic illisible vaut absent.
 """
 import json
@@ -30,9 +33,15 @@ def etat(topics: dict) -> dict:
     brut = (topics.get(contrats_topics.REHEARSAL_STATE) or {}).get("msg")
     valeur = brut.get("seance") if isinstance(brut, dict) else None
     if valeur != seance.EN_COURS:
-        return {"allume": None, "texte": "séance terminée" if valeur == seance.TERMINEE else "séance pas lancée"}
+        return {"allume": None, "texte": "séance terminée · GO la relance" if valeur == seance.TERMINEE
+                else "séance pas lancée · GO la lance"}
     if lu.cause in corps_etat.CAUSES_VERROU:   # la table de la télécommande aussi (L5-2a, D37)
         return {"allume": "stop", "texte": "arrêté (" + corps_etat.CAUSES_VERROU[lu.cause] + ") jusqu'au GO"}
     if lu.cause in corps_etat.CAUSES_CORPS_SUR:    # T59 : ni GO (pas en route) ni STOP (un GO ne le lève pas)
         return {"allume": None, "texte": "retenu (" + corps_etat.MOT_CORPS_SUR + ")"}
-    return {"allume": "go", "texte": "en route"}
+    if lu.marche == corps_etat.EN_ROUTE:
+        return {"allume": "go", "texte": "en route"}
+    if lu.marche == corps_etat.GESTE:
+        return {"allume": "go", "texte": "en plein geste"}
+    didier = corps_etat.arret_de_didier(lu)
+    return {"allume": None, "texte": "arrêté " + didier if didier else "arrêté · GO le relance"}

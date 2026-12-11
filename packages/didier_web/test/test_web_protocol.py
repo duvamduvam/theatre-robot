@@ -996,9 +996,9 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
 
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
-    # 3 route + 2 séance + 2 webcam + 2 source + 1 curseur + 7 boutons du panneau « Jeu »
+    # 3 route + 1 séance (« Finir » ; GO lance, 09/12) + 2 webcam + 2 source + 1 curseur + 7 boutons du panneau « Jeu »
     # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts).
-    assert len(analyse.trouves) == 17
+    assert len(analyse.trouves) == 16
     assert [x[0] for x in analyse.trouves[-7:]] == ["va_la", "joue_avec", "ignore", "reviens",
                                                     "plus_lent", "stop", "go"]
     assert [x for x in analyse.trouves if not x[1]] == []
@@ -1903,13 +1903,13 @@ def test_scene_seance_dans_le_bandeau_et_toujours_sim_seulement():
     assert seance.startswith('<span id="scene-seance" class="scene-seance scene-repetition" hidden>')
     assert bandeau.index('id="btn-prendre-main"') < bandeau.index('id="scene-seance"') \
         < bandeau.index('id="audio-bandeau"')
-    for attendu in ('data-topic="rehearsal/cmd" data-value="start">Démarrer</button>',
-                    'data-topic="rehearsal/cmd" data-value="stop">Finir</button>',
+    for attendu in ('data-topic="rehearsal/cmd" data-value="stop">Finir</button>',
                     'id="scene-etat-seance"'):
         assert attendu in seance
     preparer = html[html.index('<details id="scene-preparer"'):html.index("</details>", html.index('<details id="scene-preparer"'))]
     assert "rehearsal/cmd" not in preparer and "scene-etat-seance" not in preparer
-    assert html.count('data-topic="rehearsal/cmd"') == 2
+    # 09/12, décision 7 : plus de « Démarrer » (le GO du panneau Jeu lance la séance qui attend).
+    assert html.count('data-topic="rehearsal/cmd"') == 1 and 'data-value="start"' not in html
 
 
 # ------------------------------------------------- lot L3a (28/11) : tuile « Appareils »

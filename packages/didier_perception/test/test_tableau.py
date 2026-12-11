@@ -20,6 +20,9 @@ Revue O1 (19/11) :
   - emprise lue sur le rayon d'orbite / perdue à la publication       -> test_carte_depuis_payload_centre,
                                                                          test_emprise_publiee
   - _fini qui laisse passer l'OverflowError                            -> test_carte_depuis_payload_nombre_geant
+S4-d suite (10/12, approche par étapes) :
+  - par_etapes sans la position sûre (repère, sigma, âge du vu)        -> test_par_etapes_au_dela_de_la_portee,
+                                                                         test_par_etapes_vu_doit_etre_revu
 """
 import json
 import math
@@ -245,3 +248,51 @@ def test_constantes_gravees():
     assert (tb.CHAMP_DEMI_DEG, tb.VUE_MAX_M, tb.EN_VUE_VU_S, tb.ATTEIGNABLE_VU_S, tb.SIGMA_ATTEIGNABLE_M,
             tb.SIGMA_MAX_M, tb.SIGMA_PAR_METRE, tb.VU_PEREMPTION_S, tb.NOM_APRES_MOUVEMENT_S) == (
         30.0, 15.0, 3.0, 10.0, 1.0, 2.0, 0.05, 120.0, 30.0)
+
+
+# ================================================================ approche par étapes (S4-d suite)
+def test_par_etapes_au_dela_de_la_portee():
+    """Séance du 09/12 : le banc à 22,3 m (carte) n'est pas atteignable d'un geste mais l'est par
+    étapes ; la poubelle en vue à 13,2 m aussi ; la table basse à 4,3 m est atteignable, pas « par
+    étapes » (les deux s'excluent)."""
+    lu = _tableau_a(14.0, 0.0, 0.0)
+    par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
+    assert par_id["carte/banc"] == (22.3, False, True)
+    assert par_id["carte/poubelle_tri"] == (13.2, False, True)
+    assert par_id["carte/table_basse"] == (4.3, True, False)
+    assert not any(o.atteignable and o.par_etapes for o in lu.objets)
+
+
+def test_par_etapes_vu_doit_etre_revu():
+    """Un objet VU au-delà de la portée n'est « par étapes » que revu depuis moins de 10 s
+    (ATTEIGNABLE_VU_S) et en repère fixe : sans carte, il devra être revu à chaque étape."""
+    t = TableauObjets()
+    t.poser_pose("monde", 0.0, 0.0, 0.0)
+    t.observer("vélo", "monde", 14.0, 0.0, 0.3, 0.0)
+    assert [(o.atteignable, o.par_etapes) for o in t.instantane(9.9)] == [(False, True)]
+    assert [(o.atteignable, o.par_etapes) for o in t.instantane(10.0)] == [(False, False)]
+    r = TableauObjets()
+    r.observer("vélo", "robot", 14.0, 0.0, 0.3, 0.0)        # repère robot : jamais une cible
+    assert [(o.distance_m, o.atteignable, o.par_etapes) for o in r.instantane(1.0)] == [(14.0, False, False)]
+    s = TableauObjets()
+    s.poser_pose("monde", 0.0, 0.0, 0.0)
+    s.observer("vélo", "monde", 14.0, 0.0, 1.2, 0.0)        # sigma 1,2 > 1 m : pas une cible
+    assert [o.par_etapes for o in s.instantane(1.0)] == [False]
+
+
+def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
+    """Relecture Fable T115, point 2 : au-delà de 40 m (GOTO_MAX_DISTANCE_M, la borne de goto.py), le
+    régisseur refuse (« too_far ») — l'écrivain ne dit donc PAS `par_etapes` : la bouche refuse
+    d'emblée (« pas_ici ») au lieu de « j'y vais » suivi de « too_far » en boucle. Depuis (14 ; 0) :
+    la grue jaune à 36,1 m l'est, le vélo à 45,3 m non."""
+    lu = _tableau_a(14.0, 0.0, 0.0)
+    par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
+    assert par_id["carte/grue_jaune"] == (36.1, False, True)
+    assert par_id["carte/velo_cadenas"] == (45.3, False, False)
+    assert objets.GOTO_MAX_DISTANCE_M == 40.0
+    # Vu à 55 m (repère fixe, revu) : pas par étapes ; 40 m pile l'est, 40,1 m non.
+    for d, attendu in ((55.0, False), (40.0, True), (40.1, False)):
+        t = TableauObjets()
+        t.poser_pose("monde", 0.0, 0.0, 0.0)
+        t.observer("vélo", "monde", d, 0.0, 0.3, 0.0)
+        assert [(o.distance_m, o.par_etapes) for o in t.instantane(1.0)] == [(d, attendu)], d

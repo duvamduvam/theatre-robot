@@ -115,6 +115,12 @@ class SituationBoard:
             self._direction = direction.strip()
             self._direction_t = now_s
 
+    def retirer_direction(self) -> None:
+        """La direction est FERMÉE (lot S4-d, reflection_policy.MemoireDirections) : jouée ou
+        périmée, elle quitte le tableau — la bouche ne la rejoue pas pendant DIRECTION_FRESH_S."""
+        self._direction = None
+        self._direction_t = 0.0
+
     def reset_understanding(self) -> None:
         """Efface le « compris » et la direction de jeu, PAS la perception ni
         la route (faits du monde, valables quel que soit le personnage).

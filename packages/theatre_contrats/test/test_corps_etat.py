@@ -358,3 +358,17 @@ def test_decoder_un_etat_valide_rend_sa_phrase():
 def test_decoder_illisible_ne_leve_jamais_et_dit_l_ignorance(brut):
     etat = ce.decoder(brut)
     assert etat is ce.INCONNU and etat.phrase == "Tu ne sais pas où en est ton corps." and etat.geste is None
+
+
+def test_raison_d_etape_prefixee_et_dite():
+    """Relecture Fable T115, point 1 : l'abandon d'une étape d'approche par le régisseur ou la route
+    porte une raison PRÉFIXÉE (elle ferme la tâche de la bouche), dite avec le texte d'origine."""
+    assert ce.PREFIXE_ETAPE == "etape_"
+    assert ce.raison_etape("stalled") == "etape_stalled"
+    assert ce.raison_etape("") == ce.raison_etape(None) == ce.raison_etape(3) == "etape_inconnue"
+    assert ce.raison_dite("etape_stalled") == ce.raison_dite("stalled") == "tu étais bloqué"
+    assert ce.raison_dite("etape_inconnue") == ce.raison_dite(None) == ce.RAISON_INCONNUE
+    assert ce.raison_dite("derniere_inconnue") == "tu ne savais plus si tu étais arrivé"
+    g = ce.Geste({"cmd": "aller_voir", "objet": "banc"}, ce.GESTE_ABANDONNE, "etape_timeout", 14.0)
+    assert ce._phrase_geste(g) == ("Ton dernier geste (aller voir « banc ») a été abandonné après 14,0 m : "
+                                   "il a duré trop longtemps.")

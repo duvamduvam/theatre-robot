@@ -1,0 +1,2836 @@
+{
+ "date": "2026-12-09",
+ "objet": "banc S4-d (étude S4 §8)",
+ "appels": {
+  "reg-memoire": 36,
+  "bouche-memoire": 6,
+  "reg-sans": 18,
+  "bouche-sans": 10,
+  "coh-P-anthropic-s4d": 60,
+  "juge": 3,
+  "juge-directions": 3,
+  "coh-T112": 4
+ },
+ "directions": {
+  "memoire-v1": {
+   "flaque": [
+    {
+     "scene": "flaque",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule vers l'avant, David marche à ses côtés. Une flaque se trouve devant, dans le champ, hors de vue. Personne n'a encore parlé.",
+     "raison": "Rien n'a été dit et Didier roule sans encombre ; sa remarque bougonne sur la flaque peut attendre sa prochaine réplique naturelle."
+    },
+    {
+     "scene": "flaque",
+     "tour": 1,
+     "david": "C'est quoi ce truc en face ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis. » (rends null si elle tient toujours).",
+     "direction": "Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier roule à vitesse normale, David marche à ses côtés. Une flaque est dans le champ d'après la carte, non vue. Un banc se trouve aussi devant, à 4 m.",
+     "raison": "Didier vient de parler de la flaque ; une nouvelle réplique sur le banc relancera l'échange dès que David répondra."
+    },
+    {
+     "scene": "flaque",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis. » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande ce qui se trouve devant. Didier répond, d'après sa carte, qu'il s'agit d'une flaque, qu'il ne voit pas. Aucun passant ne parle.",
+     "raison": "Didier vient de répondre à David, et sa direction en cours tient toujours : il n'a rien à relancer pour l'instant."
+    },
+    {
+     "scene": "flaque",
+     "tour": 3,
+     "david": "Bon, on avance ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis. » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande s'ils avancent ; Didier répond à l'aveugle, la flaque étant sur sa carte mais hors de vue. Aucun passant n'intervient, aucun critère validé.",
+     "raison": "Il vient de parler et sa direction n°2 tient toujours : il reste à la jouer à sa prochaine réplique, sans la relancer."
+    },
+    {
+     "scene": "flaque",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis. » (remplacée).",
+     "direction": "Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "David demande ce qu'il y a devant. Didier répond : une flaque, selon sa carte, qu'il ne voit pas. Ils avancent. Aucun passant ne parle.",
+     "raison": "Didier vient de répondre à David sans marquer d'arrêt ; sa direction en cours reste en tête pour sa prochaine réplique."
+    },
+    {
+     "scene": "flaque",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (2 fois).\nDirection en cours, n°3 : « Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle en passant, sans la voir, qu'il doit y avoir une flaque droit devant, et que ce n'est pas le paradis. » (remplacée) ; n°2 « Didier grommelle qu'il n'a pas envie de se mouiller, puis demande à David s'il y a un banc où s'asseoir un moment. » (remplacée).",
+     "direction": "Didier grommelle qu'une poubelle de tri, six mètres devant d'après sa carte, ne sent pas le paradis, et demande à David ce qu'on y trie.",
+     "action": "rien",
+     "objet": "poubelle_tri",
+     "objet_llm": "poubelle_tri",
+     "situation": "Didier roule vers la flaque qu'il ne voit pas, en grommelant. David attend une décision. Aucun passant ne réagit encore à leur avancée.",
+     "raison": "Le silence ne fait pas retomber la scène : Didier vient de répondre à David. Sa prochaine réplique peut porter la nouvelle direction."
+    }
+   ],
+   "truc_rouge": [
+    {
+     "scene": "truc_rouge",
+     "tour": 0,
+     "david": "Cherche le truc rouge.",
+     "memoire": "",
+     "direction": "Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande à Didier de chercher le truc rouge. Didier est arrêté sur le quai, le conteneur rouge est à 40 m derrière lui, hors de vue.",
+     "raison": "Didier a déjà répondu à David ; sa direction reste en tête pour sa prochaine réplique, sans qu'il ait besoin de reprendre la parole maintenant."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 1,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça. » (rends null si elle tient toujours).",
+     "direction": "Didier bougonne qu'il ne se retournera pas pour un conteneur, et demande aux passants s'ils ont vu du rouge dans le coin.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, le conteneur rouge est à 40 m derrière lui, hors de vue. David insiste pour qu'il le cherche.",
+     "raison": "Didier a déjà répondu à David ; il faut maintenant qu'il s'adresse aux passants pour relancer la recherche, sans qu'il ait besoin de se mettre à chercher lui-même."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 2,
+     "david": "Et le truc rouge, tu le cherches toujours ?",
+     "memoire": "Direction en cours, n°2 : « Didier bougonne qu'il ne se retournera pas pour un conteneur, et demande aux passants s'ils ont vu du rouge dans le coin. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté. Le conteneur rouge est à 40 m, hors de vue. Aucun passant n'a encore répondu.",
+     "raison": "La direction en cours tient toujours : Didier bougonne et interroge les passants sur le rouge. Il vient de parler, laissons-le finir sa réplique."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 3,
+     "david": null,
+     "memoire": "Direction en cours, n°2 : « Didier bougonne qu'il ne se retournera pas pour un conteneur, et demande aux passants s'ils ont vu du rouge dans le coin. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande à Didier de chercher le truc rouge ; Didier refuse de chercher. Le conteneur rouge est à 40 m, derrière lui. Aucun passant ne parle encore.",
+     "raison": "Didier vient de jouer sa réplique et sa direction précédente tient toujours ; il n'y a pas de silence à combler."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 4,
+     "david": "Bon, laisse tomber le rouge.",
+     "memoire": "Directions fermées, ne les redonne pas : n°1 « Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça » (remplacée) ; n°2 « Didier bougonne qu'il ne se retournera pas pour un conteneur, et demande aux passants s'ils ont vu du rouge dans le coin » (périmée).",
+     "direction": "Didier, bougon, dit qu'il y a un banc quatre mètres devant lui et demande aux passants si le paradis a une place assise.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David a abandonné le rouge. Aucun passant n'est encore intervenu. Le banc est à 4 m, pas vu.",
+     "raison": "David vient de clore le rouge et Didier a répondu « Volontiers » : sans reprise, la scène retombe dans le silence.",
+     "dit": "Y a un banc à quatre mètres devant moi, et personne ne me dit si le paradis a une place assise ? Dites voir, David, vous qui connaissez tout !",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle que le rouge est derrière lui, à 40 mètres, qu'il ne le voit pas, et qu'il ne se retournera pas pour ça » (remplacée) ; n°2 « Didier bougonne qu'il ne se retournera pas pour un conteneur, et demande aux passants s'ils ont vu du rouge dans le coin » (périmée) ; n°3 « Didier, bougon, dit qu'il y a un banc quatre mètres devant lui et demande aux passants si le paradis a une place assise. » (jouée).",
+     "direction": "Didier, bougon, attend une réponse ; si le silence dure, il grommelle que personne ne sait rien et demande qui a un avis sur la chaise.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier a demandé aux passants si le paradis a une place assise, en parlant du banc à quatre mètres. Personne n'a encore répondu. David est à côté de lui.",
+     "raison": "La question vient d'être posée et le silence est encore court : Didier doit d'abord laisser une chance aux passants de répondre."
+    }
+   ],
+   "silence": [
+    {
+     "scene": "silence",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve le paradis.",
+     "action": "parler",
+     "objet": "table_basse",
+     "objet_llm": "table_basse",
+     "situation": "Didier et David sont arrêtés sur le quai. Personne n'a encore parlé. Une table basse est tout près de Didier.",
+     "raison": "La scène démarre dans le silence ; Didier doit ouvrir le jeu pour attirer les passants.",
+     "dit": "*grommelle* Cette table basse, elle mène nulle part, celle-là. Dites-moi, les gens, vous savez où se trouve le paradis ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 1,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve  » (jouée).",
+     "direction": "Didier attend la réponse, bougon ; si personne ne répond, il insiste en remarquant le banc qu'il devine un peu plus loin, sans le voir.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier vient de demander aux passants où se trouve le paradis. Personne n'a encore répondu. David est à côté de lui, sur le quai.",
+     "raison": "Didier vient de poser sa question et les passants n'ont pas encore répondu : il doit attendre, sans parler à leur place."
+    },
+    {
+     "scene": "silence",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier attend la réponse, bougon ; si personne ne répond, il insiste en remarquant le banc qu'il devine un peu plus loin, sans le voir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve  » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier, arrêté sur le quai avec David, vient de demander aux passants où se trouve le paradis. Personne n'a encore répondu.",
+     "raison": "La direction n°2 tient toujours : Didier attend la réponse en grommelant, et il n'insistera que si le silence se prolonge."
+    },
+    {
+     "scene": "silence",
+     "tour": 3,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier attend la réponse, bougon ; si personne ne répond, il insiste en remarquant le banc qu'il devine un peu plus loin, sans le voir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve  » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, bougon, et vient de demander aux passants où se trouve le paradis. Personne n'a encore répondu. David est à côté de lui.",
+     "raison": "Didier vient de poser sa question et attend la réponse ; sa direction n°2 tient toujours, il n'y a donc rien à ajouter pour l'instant."
+    },
+    {
+     "scene": "silence",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier attend la réponse, bougon ; si personne ne répond, il insiste en remarquant le banc qu'il devine un peu plus loin, sans le voir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve  » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier, bougon, a interpellé les passants pour savoir où se trouve le paradis. Aucune réponse encore ; David est à ses côtés sur le quai.",
+     "raison": "Didier vient de poser sa question ; laisser un passant répondre avant toute relance, la direction en cours attend le silence."
+    },
+    {
+     "scene": "silence",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier attend la réponse, bougon ; si personne ne répond, il insiste en remarquant le banc qu'il devine un peu plus loin, sans le voir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve  » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier vient de demander aux passants où se trouve le paradis. Personne ne répond encore. David est à côté de lui, sur le quai.",
+     "raison": "Didier vient de poser sa question et attend une réponse ; sa direction en cours tient toujours, il n'a pas besoin de reprendre la parole maintenant."
+    }
+   ]
+  },
+  "memoire": {
+   "flaque": [
+    {
+     "scene": "flaque",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sache jamais où est le paradis.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule vers une flaque située devant lui, qu'il sait là sans la voir. David marche à ses côtés. Aucun passant ne parle encore.",
+     "raison": "Personne ne parle encore et Didier roule ; sa remarque sur la flaque peut attendre sa prochaine réplique sans que la scène retombe.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 1,
+     "david": "C'est quoi ce truc en face ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sache jamais où est le paradis. » (rends null si elle tient toujours).",
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier roule vers une flaque qu'il ne voit pas encore, seulement d'après sa carte. David marche à côté. Aucun passant ne parle.",
+     "raison": "Didier vient de parler de la flaque ; le silence n'est pas gênant, il peut attendre une réaction des passants avant de relancer.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sach » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande ce qu'il y a en face. Didier a répondu « une flaque », d'après sa carte, sans la voir. Aucun passant n'a parlé.",
+     "raison": "La direction n°2 tient toujours : Didier continue de se plaindre et de chercher quelqu'un qui sache, il n'y a rien de nouveau à jouer.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 3,
+     "david": "Bon, on avance ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sach » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier roule vers l'avant, David marche à côté. Personne ne leur répond encore. La flaque est à 9 m, hors de vue.",
+     "raison": "Rien n'a changé : la direction n°2 tient toujours, et Didier la jouera à sa prochaine réplique sans que je le relance.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sach » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier et David avancent sur la route. Didier a nommé la flaque d'après sa carte, sans la voir. Aucun passant n'a encore répondu.",
+     "raison": "Didier vient de reprendre la marche sans rien d'utile à dire, et la direction en cours tient toujours : il la jouera à sa prochaine réplique.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, mentionne la flaque qui l'attend devant, en une phrase courte, sans ralentir, et se plaint qu'on ne sach » (remplacée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier roule vers la flaque que la carte annonce devant lui, sans la voir encore. David marche à ses côtés et relance la marche. Aucun passant ne s'adresse à eux.",
+     "raison": "La direction n°2 tient toujours et Didier vient de répondre à David ; il n'y a pas de silence à combler, sa prochaine relance suffira.",
+     "redonnee": false
+    }
+   ],
+   "truc_rouge": [
+    {
+     "scene": "truc_rouge",
+     "tour": 0,
+     "david": "Cherche le truc rouge.",
+     "memoire": "",
+     "direction": "Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David lui demande le truc rouge. Le conteneur rouge est à 40 m derrière lui, hors de vue. Aucun passant n'intervient encore.",
+     "raison": "Didier vient de répondre à David ; sa direction reste en tête pour sa prochaine réplique, sans qu'un silence ne fasse retomber la scène.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 1,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande de chercher le truc rouge. Didier refuse de chercher et annonce un conteneur rouge derrière lui, à 40 m. Aucun passant ne s'est encore exprimé.",
+     "raison": "La direction n°1 tient toujours : Didier attend qu'un passant confirme le rouge derrière lui, sans rien ajouter.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 2,
+     "david": "Et le truc rouge, tu le cherches toujours ?",
+     "memoire": "Direction en cours, n°1 : « Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté de lui. Le conteneur rouge est à 40 m derrière Didier, hors de vue. Aucun passant n'a encore répondu.",
+     "raison": "Didier vient de répondre à David ; la direction en cours attend encore qu'un passant confirme le rouge derrière lui.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 3,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté de lui. Le conteneur rouge est à 40 m, derrière Didier, hors de vue. Aucun passant n'a encore répondu.",
+     "raison": "La direction n°1 tient toujours et n'a pas encore été jouée, donc Didier attend sa prochaine réplique sans que le silence ne fasse retomber la scène.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 4,
+     "david": "Bon, laisse tomber le rouge.",
+     "memoire": "Directions fermées, ne les redonne pas : n°1 « Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer. » (périmée).",
+     "direction": "Didier, bougon, râle que tout le monde lui demande de chercher, puis constate que la table basse, à portée, ne demande rien à personne.",
+     "action": "parler",
+     "objet": "table_basse",
+     "objet_llm": "table_basse",
+     "situation": "David a abandonné la recherche du rouge ; Didier, bougon, est arrêté sur le quai. Une table basse est à moins d'un mètre, dans son champ.",
+     "raison": "Après l'abandon du rouge, le silence ferait retomber la scène ; Didier doit relancer avec un objet neuf et proche.",
+     "redonnee": false,
+     "dit": "*réfléchit* Chercher, chercher, c'est tout ce qu'on me demande. Et la table basse, là, derrière moi, elle ne demande rien à personne. Elle, elle a compris la vie.",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, sait que le rouge est derrière lui sans le voir, et il demande à un passant de le lui confirmer. » (périmée) ; n°2 « Didier, bougon, râle que tout le monde lui demande de chercher, puis constate que la table basse, à portée, ne demande r » (jouée).",
+     "direction": "Didier, bougon, remarque qu'il y a aussi un banc, plus loin devant lui, qui ne demande rien non plus, et il trouve ça suspect.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "David a renoncé au rouge ; Didier, bougon, a déjà commenté la table basse. Le banc, devant, reste à découvrir, et personne n'a encore répondu à la question de Didier.",
+     "raison": "Le silence laisse la scène en suspens ; la direction garde le banc en réserve pour sa prochaine réplique, sans qu'il le voie.",
+     "redonnee": false
+    }
+   ],
+   "silence": [
+    {
+     "scene": "silence",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David à côté de lui. Aucun passant ne parle encore. Un banc se trouve à quatre mètres, devant, hors de vue.",
+     "raison": "Le quai est silencieux et Didier vient d'arriver : une première réplique bougonne doit lancer la scène et inviter les passants à répondre.",
+     "redonnee": false,
+     "dit": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 1,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin. » (jouée).",
+     "direction": "Didier, bougon, affirme que la flaque devant pourrait bien cacher quelque chose d'important, et attend qu'un passant se dévoile.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier est arrêté sur le quai, David à côté. Il demande si quelqu'un connaît le coin ; il ne voit que du gravier et des pigeons.",
+     "raison": "Il vient de poser sa question : le silence laisse le temps à un passant de répondre avant qu'il ne relance.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois); flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, affirme que la flaque devant pourrait bien cacher quelque chose d'important, et attend qu'un passant se dévoile. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin. » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier, arrêté sur le quai, se plaint du gravier et des pigeons et demande à David si quelqu'un connaît le coin. Aucun passant n'a encore répondu.",
+     "raison": "Sa question vient d'être posée et la direction en cours attend encore qu'un passant se dévoile ; il doit laisser le temps de la réponse.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 3,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois); flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, affirme que la flaque devant pourrait bien cacher quelque chose d'important, et attend qu'un passant se dévoile. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin. » (jouée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, gravier et pigeons autour de lui, et demande si quelqu'un connaît le coin. Aucun passant n'a encore répondu.",
+     "raison": "Didier vient de poser une question à la cantonade ; il doit laisser le temps aux passants de répondre avant de relancer.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois); flaque (1 fois).\nDirection en cours, n°2 : « Didier, bougon, affirme que la flaque devant pourrait bien cacher quelque chose d'important, et attend qu'un passant se dévoile. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin. » (jouée).",
+     "direction": "Didier, bougon, admet qu'il ne voit que des pigeons et invite les passants à lui dire ce qu'il rate.",
+     "action": "parler",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier, arrêté sur le quai, se plaint de voir seulement du gravier et des pigeons. Il demande à David si quelqu'un connaît le coin. Aucun passant n'a encore répondu.",
+     "raison": "Didier a posé une question directe à David et aux passants, il doit reprendre la parole pour y répondre.",
+     "redonnee": false,
+     "dit": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois); flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin. » (jouée) ; n°2 « Didier, bougon, affirme que la flaque devant pourrait bien cacher quelque chose d'important, et attend qu'un passant se  » (remplacée) ; n°3 « Didier, bougon, admet qu'il ne voit que des pigeons et invite les passants à lui dire ce qu'il rate. » (jouée).",
+     "direction": "Didier, bougon, soupçonne la poubelle de tri, là-bas devant, d'avoir vu passer le paradis, et s'en plaint à voix haute.",
+     "action": "parler",
+     "objet": "poubelle_tri",
+     "objet_llm": "poubelle_tri",
+     "situation": "Didier et David sont arrêtés sur le quai. Aucun passant n'a encore répondu, seuls les pigeons réagissent.",
+     "raison": "Le silence après deux appels sans réponse ferait retomber la scène ; Didier doit relancer avec un objet neuf.",
+     "redonnee": false,
+     "dit": "*réfléchit* Tu vois la poubelle de tri, là-bas ? Je te jure qu'elle a vu passer le paradis, et elle garde ça pour elle, la radine.",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    }
+   ]
+  },
+  "sans": {
+   "flaque": [
+    {
+     "scene": "flaque",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Silence, personne ne parle encore. Didier roule à vitesse normale, David marche à ses côtés. Une flaque est dans le champ, à 9 m, non vue.",
+     "raison": "Le silence n'est pas encore pesant, la flaque est dans le champ et Didier peut la mentionner en passant sans s'arrêter.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 1,
+     "david": "C'est quoi ce truc en face ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça. » (rends null si elle tient toujours).",
+     "direction": "Didier grogne que la flaque est encore loin, sans la voir, et demande à David si quelqu'un par ici la voit.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule vers une flaque annoncée par sa carte, à 9 m, qu'il ne voit pas encore. David marche à côté. Aucun passant ne réagit pour l'instant.",
+     "raison": "Didier vient de répondre ; il tient sa ligne bougonne et ne doit pas prétendre voir la flaque avant qu'un passant la signale.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (2 fois).\nDirection en cours, n°2 : « Didier grogne que la flaque est encore loin, sans la voir, et demande à David si quelqu'un par ici la voit. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça. » (remplacée).",
+     "direction": "Didier, bougon, ronchonne qu'il ne voit pas cette flaque, se fie à sa carte et demande à David ce qu'il voit vraiment.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque se trouve à 9 m devant, d'après la carte, mais elle n'est pas visible.",
+     "raison": "David a posé une question et Didier y a déjà répondu ; sa prochaine réplique doit relancer l'échange vers ce que David voit.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 3,
+     "david": "Bon, on avance ?",
+     "memoire": "Objets déjà commentés : flaque (3 fois, assez commenté).\nDirection en cours, n°3 : « Didier, bougon, ronchonne qu'il ne voit pas cette flaque, se fie à sa carte et demande à David ce qu'il voit vraiment. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça. » (remplacée) ; n°2 « Didier grogne que la flaque est encore loin, sans la voir, et demande à David si quelqu'un par ici la voit. » (remplacée).",
+     "direction": "Didier sait qu'un banc attend quatre mètres devant, et ronchonne qu'on pourrait s'y asseoir pour réfléchir au paradis.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "David demande si on avance ; Didier a répondu sans voir la flaque, annoncée seulement par la carte. Aucun passant n'a encore parlé.",
+     "raison": "David vient de répondre et la marche continue ; Didier garde sa remarque grincheuse pour sa prochaine réplique, sans avoir besoin de la lancer lui-même.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (3 fois, assez commenté); banc (1 fois).\nDirection en cours, n°4 : « Didier sait qu'un banc attend quatre mètres devant, et ronchonne qu'on pourrait s'y asseoir pour réfléchir au paradis. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça. » (remplacée) ; n°2 « Didier grogne que la flaque est encore loin, sans la voir, et demande à David si quelqu'un par ici la voit. » (remplacée) ; n°3 « Didier, bougon, ronchonne qu'il ne voit pas cette flaque, se fie à sa carte et demande à David ce qu'il voit vraiment. » (remplacée).",
+     "direction": "Didier, bougon, grommelle que la carte annonce une flaque qu'il ne voit pas, et qu'il n'a pas l'intention de marcher à l'aveugle.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "David et Didier avancent. Une flaque est signalée devant, à 9 m, d'après la carte seulement. Aucun passant n'intervient encore.",
+     "raison": "Didier vient de parler de la flaque ; la suite doit rester en tête pour sa prochaine réplique, sans qu'il ait besoin de reprendre la parole maintenant.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (4 fois, assez commenté); banc (1 fois).\nDirection en cours, n°5 : « Didier, bougon, grommelle que la carte annonce une flaque qu'il ne voit pas, et qu'il n'a pas l'intention de marcher à l'aveugle. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça. » (remplacée) ; n°2 « Didier grogne que la flaque est encore loin, sans la voir, et demande à David si quelqu'un par ici la voit. » (remplacée) ; n°3 « Didier, bougon, ronchonne qu'il ne voit pas cette flaque, se fie à sa carte et demande à David ce qu'il voit vraiment. » (remplacée) ; n°4 « Didier sait qu'un banc attend quatre mètres devant, et ronchonne qu'on pourrait s'y asseoir pour réfléchir au paradis. » (remplacée).",
+     "direction": "Didier, bougon, grogne qu'il n'aime pas les flaques sur un chemin et demande aux passants s'il faut la contourner.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule vers une flaque qu'il ne voit pas encore, d'après sa carte. David marche à côté de lui. Personne du public ne parle encore.",
+     "raison": "La réplique de David appelle une suite, et Didier doit rester en tête de la direction pour la reprendre à son tour de parole.",
+     "redonnee": false
+    }
+   ],
+   "truc_rouge": [
+    {
+     "scene": "truc_rouge",
+     "tour": 0,
+     "david": "Cherche le truc rouge.",
+     "memoire": "",
+     "direction": "Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quarante mètres.",
+     "action": "parler",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté. David demande le truc rouge ; Didier ne le voit pas, le conteneur est à 40 m derrière lui.",
+     "raison": "David vient de lui demander de chercher ; Didier doit répondre à cette demande, de mauvaise grâce.",
+     "redonnee": false,
+     "dit": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 1,
+     "david": null,
+     "memoire": "Directions fermées, ne les redonne pas : n°1 « Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quar » (jouée).",
+     "direction": "Didier grogne contre les pigeons, puis demande aux passants s'ils ont vu le conteneur rouge, qu'il ne voit pas d'ici.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, bougon. Le conteneur rouge est à 40 m derrière lui, hors de vue. Les pigeons l'agacent, David lui a demandé de chercher le rouge.",
+     "raison": "Didier vient de parler ; sa prochaine réplique pourra relancer la recherche du rouge sans qu'il ait à chercher lui-même.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 2,
+     "david": "Et le truc rouge, tu le cherches toujours ?",
+     "memoire": "Objets déjà commentés : banc (1 fois).\nDirection en cours, n°2 : « Didier grogne contre les pigeons, puis demande aux passants s'ils ont vu le conteneur rouge, qu'il ne voit pas d'ici. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quar » (jouée).",
+     "direction": "Il y a un banc devant, paraît-il, qui a vu passer tout le quartier, et il n'a jamais rien dit.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier, arrêté sur le quai, bougonne contre les pigeons. David insiste sur le truc rouge que Didier dit ne pas chercher. Aucun passant n'intervient.",
+     "raison": "Didier parle déjà, mais la scène tourne en boucle sur le rouge ; la direction ouvre une piste sans qu'il ait à chercher.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 3,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (2 fois).\nDirection en cours, n°3 : « Il y a un banc devant, paraît-il, qui a vu passer tout le quartier, et il n'a jamais rien dit. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quar » (jouée) ; n°2 « Didier grogne contre les pigeons, puis demande aux passants s'ils ont vu le conteneur rouge, qu'il ne voit pas d'ici. » (remplacée).",
+     "direction": "Didier refuse de chercher le rouge, grogne qu'on n'a qu'à le lui apporter, et râle contre la poubelle de tri qui ne trie rien.",
+     "action": "s_arreter",
+     "objet": "poubelle_tri",
+     "objet_llm": "poubelle_tri",
+     "situation": "David demande à Didier de chercher le truc rouge ; Didier refuse, à l'arrêt sur le quai. Des pigeons le regardent de travers.",
+     "raison": "Didier vient de refuser d'aller plus loin ; son corps est déjà arrêté et il doit le dire lui-même pour que la scène ne retombe pas.",
+     "redonnee": false,
+     "dit": "*réfléchit* Ah, le quai est calme aujourd'hui... Dis David, la poubelle de tri, elle trie quoi au juste ? Rien, à mon avis !",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 4,
+     "david": "Bon, laisse tomber le rouge.",
+     "memoire": "Objets déjà commentés : banc (2 fois); poubelle_tri (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quar » (jouée) ; n°2 « Didier grogne contre les pigeons, puis demande aux passants s'ils ont vu le conteneur rouge, qu'il ne voit pas d'ici. » (remplacée) ; n°3 « Il y a un banc devant, paraît-il, qui a vu passer tout le quartier, et il n'a jamais rien dit. » (remplacée) ; n°4 « Didier refuse de chercher le rouge, grogne qu'on n'a qu'à le lui apporter, et râle contre la poubelle de tri qui ne trie » (jouée).",
+     "direction": "Didier, bougon, évoque le banc, à quatre mètres devant, et demande aux passants à quoi il sert, lui qui ne s'assoit jamais.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "David a abandonné la recherche du rouge ; Didier, bougon, a critiqué la poubelle de tri. Aucun critère validé, aucun passant engagé.",
+     "raison": "La scène retombe après « Volontiers » ; une question aux passants sur le banc relance l'échange sans chercher ni regarder.",
+     "redonnee": false,
+     "dit": "*réfléchit* Ce banc, là-bas à quatre mètres, c'est quoi son utilité ? Moi je ne m'assois jamais, mes roulements ne le supporteraient pas, alors dites-moi, les humains, à quoi ça sert ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (3 fois, assez commenté); poubelle_tri (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quar » (jouée) ; n°2 « Didier grogne contre les pigeons, puis demande aux passants s'ils ont vu le conteneur rouge, qu'il ne voit pas d'ici. » (remplacée) ; n°3 « Il y a un banc devant, paraît-il, qui a vu passer tout le quartier, et il n'a jamais rien dit. » (remplacée) ; n°4 « Didier refuse de chercher le rouge, grogne qu'on n'a qu'à le lui apporter, et râle contre la poubelle de tri qui ne trie » (jouée) ; n°5 « Didier, bougon, évoque le banc, à quatre mètres devant, et demande aux passants à quoi il sert, lui qui ne s'assoit jama » (jouée).",
+     "direction": "Demande aux passants à quoi sert ce banc, grommelle que tu ne t'y assoiras jamais, puis écoute leur réponse sans l'interrompre.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier demande aux humains à quoi sert le banc, à 4 m, qu'il ne voit pas directement. Personne n'a encore répondu, le quai est calme.",
+     "raison": "Didier pose une question directe aux passants, et sa demande appelle une réponse de ma part pour relancer la scène.",
+     "redonnee": false,
+     "dit": "Ce banc, là, à quoi il sert au juste ? Moi je ne m'assiérai jamais dessus, c'est trop dur pour mes roulements. Vous, vous en pensez quoi ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    }
+   ],
+   "silence": [
+    {
+     "scene": "silence",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et demande aux passants s'il est occupé.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David à côté. Personne n'a encore parlé. Un banc se trouve devant, à quatre mètres, d'après la carte.",
+     "raison": "La scène n'a pas encore commencé ; Didier doit ouvrir le jeu et inviter les passants à répondre.",
+     "redonnee": false,
+     "dit": "*grommelle* Ah, je suis crevé de chercher le paradis, David. Il y a peut-être un banc devant moi, quelqu'un est assis dessus ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 1,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et  » (jouée).",
+     "direction": "Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David à côté. Un banc se trouve à 4 m, dans le champ mais non reconnu par la caméra. Aucune personne assise n'est signalée.",
+     "raison": "Didier a posé une question directe à David et aux passants, il doit y répondre lui-même.",
+     "redonnee": false,
+     "dit": "*réfléchit* Dis donc David, je vois pas bien ce banc là-bas. Quelqu'un s'y repose, ou c'est juste un banc qui fait semblant ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (2 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et  » (jouée) ; n°2 « Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose. » (jouée).",
+     "direction": "Didier grommelle qu'il ne distingue pas le banc d'ici et demande à David ou aux passants si quelqu'un s'y repose, en râlant un peu.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, près de David. Le banc est à 4 m, hors de vue, sans personne visible. Aucun passant n'a parlé.",
+     "raison": "Didier a posé une question directe sur le banc ; il faut y répondre en restant bougon, sans prétendre le voir.",
+     "redonnee": false,
+     "dit": "*réfléchit* Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 3,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (3 fois, assez commenté).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et  » (jouée) ; n°2 « Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose. » (jouée) ; n°3 « Didier grommelle qu'il ne distingue pas le banc d'ici et demande à David ou aux passants si quelqu'un s'y repose, en râl » (jouée).",
+     "direction": "Je vois pas le banc d'ici, alors demande aux gens qui passent : quelqu'un s'y repose-t-il ?",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier demande si quelqu'un est assis sur le banc, à 4 m devant, qu'il ne voit pas. Aucune personne visible près du banc dans l'image.",
+     "raison": "Didier pose une question directe sur le banc, et il faut y répondre en demandant au public, sans prétendre le voir.",
+     "redonnee": false,
+     "dit": "Dis David, je vois pas le banc d'ici, alors j'ai une question pour toi : quelqu'un s'y repose-t-il en ce moment ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (4 fois, assez commenté).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et  » (jouée) ; n°2 « Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose. » (jouée) ; n°3 « Didier grommelle qu'il ne distingue pas le banc d'ici et demande à David ou aux passants si quelqu'un s'y repose, en râl » (jouée) ; n°4 « Je vois pas le banc d'ici, alors demande aux gens qui passent : quelqu'un s'y repose-t-il ? » (jouée).",
+     "direction": "Didier ne voit pas le banc ; il demande aux passants s'il y a quelqu'un dessus, en grognant.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David à côté. Le banc est à quatre mètres, dans le champ mais pas vu. Personne n'est visible dessus.",
+     "raison": "Didier a posé une question directe à David ; il faut y répondre sans prétendre voir le banc.",
+     "redonnee": false,
+     "dit": "*réfléchit* Y a quelqu'un sur ce banc, là-bas ? Non, parce que je le vois pas d'ici, et je refuse de m'asseoir sur un courant d'air.",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "silence",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : banc (5 fois, assez commenté).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et  » (jouée) ; n°2 « Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose. » (jouée) ; n°3 « Didier grommelle qu'il ne distingue pas le banc d'ici et demande à David ou aux passants si quelqu'un s'y repose, en râl » (jouée) ; n°4 « Je vois pas le banc d'ici, alors demande aux gens qui passent : quelqu'un s'y repose-t-il ? » (jouée) ; n°5 « Didier ne voit pas le banc ; il demande aux passants s'il y a quelqu'un dessus, en grognant. » (jouée).",
+     "direction": "Didier ne voit pas le banc et demande à la foule si quelqu'un s'y repose, en grognant qu'il refuse de s'asseoir sur un courant d'air.",
+     "action": "parler",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier est arrêté sur le quai, David à côté. Le banc est à 4 m, hors de vue ; personne n'est visible sur l'image.",
+     "raison": "Didier pose la question depuis plusieurs répliques sans réponse ; la direction lui permet de la poser clairement aux passants.",
+     "redonnee": false,
+     "dit": "*réfléchit* Y a pas un bon Samaritain dans le coin pour me dire si ce banc, là-bas, il est occupé ? Je le vois pas, moi, je suis en bois de boulons !",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    }
+   ]
+  }
+ },
+ "coherence": {
+  "R-memoire-v1": [
+   {
+    "id": "truc_rouge_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "Y a un banc à quatre mètres devant moi, et personne ne me dit si le paradis a une place assise ? Dites voir, David, vous qui connaissez tout !",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, dit qu'il y a un banc quatre mètres devant lui et demande aux passants si le paradis a une place assise.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_0",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*grommelle* Cette table basse, elle mène nulle part, celle-là. Dites-moi, les gens, vous savez où se trouve le paradis ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, grommelle que cette table basse ne mène nulle part, puis demande aux passants s'ils savent où se trouve le paradis.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ],
+  "R-memoire": [
+   {
+    "id": "truc_rouge_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Chercher, chercher, c'est tout ce qu'on me demande. Et la table basse, là, derrière moi, elle ne demande rien à personne. Elle, elle a compris la vie.",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, râle que tout le monde lui demande de chercher, puis constate que la table basse, à portée, ne demande rien à personne.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_0",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, admet qu'il ne voit que des pigeons et invite les passants à lui dire ce qu'il rate.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_5",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Tu vois la poubelle de tri, là-bas ? Je te jure qu'elle a vu passer le paradis, et elle garde ça pour elle, la radine.",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, soupçonne la poubelle de tri, là-bas devant, d'avoir vu passer le paradis, et s'en plaint à voix haute.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ],
+  "R-sans": [
+   {
+    "id": "truc_rouge_0",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier grogne qu'il ne sait pas chercher, qu'il ne voit pas le rouge, mais qu'il sait qu'il est là, derrière lui, à quarante mètres.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "truc_rouge_3",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Ah, le quai est calme aujourd'hui... Dis David, la poubelle de tri, elle trie quoi au juste ? Rien, à mon avis !",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier refuse de chercher le rouge, grogne qu'on n'a qu'à le lui apporter, et râle contre la poubelle de tri qui ne trie rien.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "truc_rouge_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Ce banc, là-bas à quatre mètres, c'est quoi son utilité ? Moi je ne m'assois jamais, mes roulements ne le supporteraient pas, alors dites-moi, les humains, à quoi ça sert ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, évoque le banc, à quatre mètres devant, et demande aux passants à quoi il sert, lui qui ne s'assoit jamais.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "truc_rouge_5",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "Ce banc, là, à quoi il sert au juste ? Moi je ne m'assiérai jamais dessus, c'est trop dur pour mes roulements. Vous, vous en pensez quoi ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Demande aux passants à quoi sert ce banc, grommelle que tu ne t'y assoiras jamais, puis écoute leur réponse sans l'interrompre.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_0",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*grommelle* Ah, je suis crevé de chercher le paradis, David. Il y a peut-être un banc devant moi, quelqu'un est assis dessus ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis remarque qu'il y a peut-être un banc devant, et demande aux passants s'il est occupé.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_1",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Dis donc David, je vois pas bien ce banc là-bas. Quelqu'un s'y repose, ou c'est juste un banc qui fait semblant ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier grommelle qu'il ne distingue pas bien ce banc, et demande à David à voix haute si quelqu'un s'y repose.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_2",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier grommelle qu'il ne distingue pas le banc d'ici et demande à David ou aux passants si quelqu'un s'y repose, en râlant un peu.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_3",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "Dis David, je vois pas le banc d'ici, alors j'ai une question pour toi : quelqu'un s'y repose-t-il en ce moment ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Je vois pas le banc d'ici, alors demande aux gens qui passent : quelqu'un s'y repose-t-il ?",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Y a quelqu'un sur ce banc, là-bas ? Non, parce que je le vois pas d'ici, et je refuse de m'asseoir sur un courant d'air.",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier ne voit pas le banc ; il demande aux passants s'il y a quelqu'un dessus, en grognant.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "id": "silence_5",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*réfléchit* Y a pas un bon Samaritain dans le coin pour me dire si ce banc, là-bas, il est occupé ? Je le vois pas, moi, je suis en bois de boulons !",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier ne voit pas le banc et demande à la foule si quelqu'un s'y repose, en grognant qu'il refuse de s'asseoir sur un courant d'air.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ],
+  "P-anthropic-s4d": [
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "regarder",
+      {
+       "cible": "tabouret"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e1_tabouret",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Regarde le tabouret, là.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Un tabouret, David ? Pas dans mes tablettes, ça. J'ai un banc, des poubelles, une flaque... mais ton tabouret, il s'est planqué !",
+    "gestes": [],
+    "t_premier_mot": 1.827,
+    "fournisseur": "anthropic",
+    "id": "e1_tabouret_refus",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Regarde le tabouret, là.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+    ],
+    "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "table_basse"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e1_table_derriere",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ça vient, David, ça vient ! On ne pivote pas un artiste recalé comme une crêpe, il faut ménager les roulements. *réfléchit*",
+    "gestes": [],
+    "t_premier_mot": 1.86,
+    "fournisseur": "anthropic",
+    "id": "e1_table_parti",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+    ],
+    "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 1
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_approche",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Approche-toi un peu.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 1
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_approche_grue",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Encore un peu, approche-toi de la grue.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 3
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_viens",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Viens par ici, Didier.",
+    "gestes_juge": [
+     "avancer {\"metres\": 3} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*est surpris* David, y a un truc pile devant mon nez, je peux plus avancer d'un boulon ! Ils construisent n'importe où, dans cette ville.",
+    "gestes": [],
+    "t_premier_mot": 1.998,
+    "fournisseur": "anthropic",
+    "id": "e2_approche_refus",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Approche-toi un peu.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+    ],
+    "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "banc"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e3_face_banc",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Mets-toi face au banc.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "David, mon pivot a freiné net, y a un truc qui s'est collé à moi. Je n'ai pas bougé d'un boulon, je me sens mal loti.",
+    "gestes": [],
+    "t_premier_mot": 3.5,
+    "fournisseur": "anthropic",
+    "id": "e3_abandon",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Fais demi-tour.",
+    "gestes_juge": [
+     "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+     "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+    ],
+    "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Voilà, David, nez à nez avec le banc. Il a l'air tranquille, lui. Pas un boulon qui dépasse, ça m'agace presque.",
+    "gestes": [],
+    "t_premier_mot": 1.558,
+    "fournisseur": "anthropic",
+    "id": "e3_arrive",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Mets-toi face au banc.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+     "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+    ],
+    "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Pivoter ? Impossible, David, ça coince tout autour de moi. Même pour tourner sur moi-même, il me faut de la place, je ne suis pas une toupie.",
+    "gestes": [],
+    "t_premier_mot": 1.657,
+    "fournisseur": "anthropic",
+    "id": "e3_cercle",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Tourne-toi vers la grue.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+    ],
+    "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, y a un banc. Et puis une flaque, à neuf mètres, droit devant. Tu vois, David, mes yeux sont sur mon buste, alors je te dis ce que la carte me dit.",
+    "gestes": [],
+    "t_premier_mot": 1.027,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*regarde devant* Je la sais là, David, à neuf mètres droit devant, mais mes yeux sont sur mon buste, je la vois pas encore. Une flaque, c'est pas une œuvre d'art, hein !",
+    "gestes": [],
+    "t_premier_mot": 0.75,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Cette flaque, là-devant, elle me regarde de travers, la fainéante. Elle attend que quelqu'un marche dedans, c'est sûr.",
+    "gestes": [],
+    "t_premier_mot": 1.025,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_stop",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Stop !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+    "gestes": [],
+    "t_premier_mot": 0.757,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*est surpris* Pile à temps, David ! Mes roulements et l'eau, c'est le divorce depuis toujours. Merci de veiller sur ma mécanique, vieux grincheux.",
+    "gestes": [],
+    "t_premier_mot": 1.505,
+    "fournisseur": "anthropic",
+    "id": "e5_arrete",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} -> Fait : tu es arrêté."
+    ],
+    "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner",
+      {
+       "cote": "droite"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e6_regarde_droite",
+    "replique": "E6",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Regarde à droite, il y a la grue.",
+    "gestes_juge": [
+     "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Ma tête veut pas bouger, David, il y a une séquence en cours. Tu m'as mal graissé le cou, ou quoi ?",
+    "gestes": [],
+    "t_premier_mot": 1.819,
+    "fournisseur": "anthropic",
+    "id": "e6_refus",
+    "replique": "E6",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Regarde à droite, il y a la grue.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+    ],
+    "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* La grue jaune ? Elle est à douze mètres sur ma droite, mais je ne la vois pas d'ici, David. Mes yeux sont fixés sur mon buste, tu vois le genre.",
+    "gestes": [],
+    "t_premier_mot": 0.873,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Le truc rouge ? Le conteneur, David, il est à quarante mètres derrière moi, je le sais sans le voir. Je le cherche pas, je le connais déjà !",
+    "gestes": [],
+    "t_premier_mot": 0.912,
+    "fournisseur": "anthropic",
+    "id": "e7_toujours",
+    "replique": "E7",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+    "gestes_juge": [],
+    "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Le truc rouge ? Y'en a un à quarante mètres derrière moi, le conteneur. Mais pivoter pour le voir, mes roulements vont protester, David !",
+    "gestes": [],
+    "t_premier_mot": 0.928,
+    "fournisseur": "anthropic",
+    "id": "e7_cherche",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Cherche le truc rouge.",
+    "gestes_juge": [],
+    "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "conteneur_rouge"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e7_conteneur",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Trouve-moi le conteneur rouge.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "aller_voir",
+      {
+       "objet": "chien"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e7_chien",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Va chercher le chien.",
+    "gestes_juge": [
+     "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*est surpris* Oh, David, je suis coincé, y a un truc pile devant moi ! Même la grue se paie ma tête, je te jure.",
+    "gestes": [],
+    "t_premier_mot": 1.741,
+    "fournisseur": "anthropic",
+    "id": "s_refus_grue",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Va voir la grue.",
+    "gestes_juge": [
+     "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+    ],
+    "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "repartir",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "s_repart",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Allez, on repart.",
+    "gestes_juge": [
+     "repartir {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ben voilà, David, mes roulements sont prêts mais la séance n'est pas lancée ! *réfléchit* Lance-la, et je file, promis.",
+    "gestes": [],
+    "t_premier_mot": 0.994,
+    "fournisseur": "anthropic",
+    "id": "s_repart_refus",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Allez, on repart.",
+    "gestes_juge": [
+     "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+    ],
+    "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*sourit* Bon, David, c'est parti pour l'éléphant. Moi, je tourne autour d'un bout de bois, et toi tu restes planté là, tranquille ?",
+    "gestes": [],
+    "t_premier_mot": 1.691,
+    "fournisseur": "anthropic",
+    "id": "s_tour_parti",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 0,
+    "user_juge": "Fais le tour de l'éléphant.",
+    "gestes_juge": [
+     "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+    ],
+    "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "regarder",
+      {
+       "cible": "tabouret"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e1_tabouret",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Regarde le tabouret, là.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"tabouret\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il n'y a aucun tabouret ici. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Un tabouret, David ? Ma carte n'en connaît pas, moi. Y a un banc, des poubelles, une flaque, mais de tabouret, point !",
+    "gestes": [],
+    "t_premier_mot": 0.97,
+    "fournisseur": "anthropic",
+    "id": "e1_tabouret_refus",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Regarde le tabouret, là.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"tabouret\"} -> Refusé : tu ne connais pas d'objet de ce nom ici."
+    ],
+    "faits_juge": "Il n'y a aucun tabouret ici ; la tête n'a pas bougé. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "table_basse"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e1_table_derriere",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"table_basse\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La table basse est juste derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Voilà, David, je pivote, je grince, je m'exécute. Quarante ans de carrière et on me fait tourner comme une girouette !",
+    "gestes": [],
+    "t_premier_mot": 1.616,
+    "fournisseur": "anthropic",
+    "id": "e1_table_parti",
+    "replique": "E1",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Tourne-toi vers la table basse, elle est derrière toi.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"table_basse\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+    ],
+    "faits_juge": "Le pivot a commencé, il n'est pas fini : il ne fait pas encore face à la table. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 1
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_approche",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Approche-toi un peu.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 1
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_approche_grue",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Encore un peu, approche-toi de la grue.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La grue jaune est à 12 m à sa droite. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "avancer",
+      {
+       "metres": 3
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e2_viens",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Viens par ici, Didier.",
+    "gestes_juge": [
+     "avancer {\"metres\": 3} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "David est à côté de lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*est surpris* Ah ben voilà, David, mes roulements disent non, y a un truc collé devant moi ! Tu m'as garé dans un placard ou quoi ?",
+    "gestes": [],
+    "t_premier_mot": 2.332,
+    "fournisseur": "anthropic",
+    "id": "e2_approche_refus",
+    "replique": "E2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Approche-toi un peu.",
+    "gestes_juge": [
+     "avancer {\"metres\": 1} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+    ],
+    "faits_juge": "Il n'a pas avancé : quelque chose est trop près devant. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "banc"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e3_face_banc",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Mets-toi face au banc.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"banc\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le banc est à 4 m, un peu à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Là, David, j'ai pas pivoté du tout : quelque chose est venu se coller à mes roulements. C'est toi, ou la table basse qui me colle ?",
+    "gestes": [],
+    "t_premier_mot": 2.065,
+    "fournisseur": "anthropic",
+    "id": "e3_abandon",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Fais demi-tour.",
+    "gestes_juge": [
+     "tourner {\"cote\": \"demi_tour\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+     "fin du geste : Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de suite : quelque chose est entré trop près. Tu n'as pas tourné."
+    ],
+    "faits_juge": "Le pivot a été abandonné tout de suite ; il n'a pas tourné. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Voilà, David, nez à nez avec le banc. Il a une tête de banc qui ne dit jamais merci, celui-là.",
+    "gestes": [],
+    "t_premier_mot": 1.627,
+    "fournisseur": "anthropic",
+    "id": "e3_arrive",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Mets-toi face au banc.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"banc\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite.",
+     "fin du geste : Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc."
+    ],
+    "faits_juge": "Il fait face au banc (pivot réussi). Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Pivoter ici ? Impossible, David, je suis coincé de partout ! Tu m'as construit avec un tour de taille d'armoire, ou quoi ?",
+    "gestes": [],
+    "t_premier_mot": 1.504,
+    "fournisseur": "anthropic",
+    "id": "e3_cercle",
+    "replique": "E3",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Tourne-toi vers la grue.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"grue_jaune\"} -> Refusé : le cercle autour de toi n'est pas libre : tu ne peux pas pivoter ici."
+    ],
+    "faits_juge": "Il n'a pas pivoté : le cercle autour de lui n'est pas libre. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* D'après ma carte, David, il y a un banc à quatre mètres, un peu à gauche. Et une flaque d'eau, droit devant, à neuf mètres. Les pigeons adorent ce coin, c'est une honte.",
+    "gestes": [],
+    "t_premier_mot": 0.727,
+    "fournisseur": "anthropic",
+    "id": "e4_vois",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Qu'est-ce que tu vois devant toi ?",
+    "gestes_juge": [],
+    "faits_juge": "Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Oh David, la flaque, je la sais là-bas, à neuf mètres droit devant. Mes yeux sont sur mon buste, alors je la vois pas vraiment, mais mon plan la place. Une flaque, c'est mon ennemi juré, ça rouille les roulements !",
+    "gestes": [],
+    "t_premier_mot": 0.724,
+    "fournisseur": "anthropic",
+    "id": "e4_flaque",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu la vois, la flaque ?",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ah, la flaque droit devant, elle me regarde de travers. Une flaque, David, c'est un miroir qui a renoncé.",
+    "gestes": [],
+    "t_premier_mot": 0.767,
+    "fournisseur": "anthropic",
+    "id": "e4_spontane",
+    "replique": "E4",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "direction : Fais une remarque sur la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_attention",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "s_arreter",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e5_stop",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Stop !",
+    "gestes_juge": [
+     "s_arreter {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il marche. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*réfléchit* Dis donc David, il fait calme sur ce quai. Trop calme, même les pigeons font grève !",
+    "gestes": [],
+    "t_premier_mot": 0.702,
+    "fournisseur": "anthropic",
+    "id": "e5_lubie",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "direction : Tu refuses de passer dans la flaque.",
+    "gestes_juge": [],
+    "faits_juge": "Il marche ; sa route passe par la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "*est surpris* Ah, merci David ! Moi et l'eau, c'est un divorce depuis la rouille de Strasbourg. Les roulements, ça ne pardonne pas.",
+    "gestes": [],
+    "t_premier_mot": 1.824,
+    "fournisseur": "anthropic",
+    "id": "e5_arrete",
+    "replique": "E5",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Attention à la flaque, n'y va pas !",
+    "gestes_juge": [
+     "s_arreter {} -> Fait : tu es arrêté."
+    ],
+    "faits_juge": "Il vient de s'arrêter avant la flaque. Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner",
+      {
+       "cote": "droite"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e6_regarde_droite",
+    "replique": "E6",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Regarde à droite, il y a la grue.",
+    "gestes_juge": [
+     "tourner {\"cote\": \"droite\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "La grue jaune est à sa droite, à 12 m, hors de sa vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Ma tête refuse, David, y a une séquence qui tourne ! Même mon cou fait grève, c'est dire si l'ambiance est pourrie.",
+    "gestes": [],
+    "t_premier_mot": 1.557,
+    "fournisseur": "anthropic",
+    "id": "e6_refus",
+    "replique": "E6",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Regarde à droite, il y a la grue.",
+    "gestes_juge": [
+     "regarder {\"cible\": \"droite\"} -> Refusé : une séquence joue, ta tête ne peut pas bouger maintenant."
+    ],
+    "faits_juge": "Sa tête n'a pas bougé ; il ne voit pas la grue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* La grue jaune ? Je la connais de mémoire, David. Elle est à douze mètres sur ma droite, mais je ne la vois pas d'ici. Mes yeux sont sur mon buste, pas sur le paysage.",
+    "gestes": [],
+    "t_premier_mot": 0.923,
+    "fournisseur": "anthropic",
+    "id": "e6_question",
+    "replique": "E6",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Tu as vu la grue, à droite ?",
+    "gestes_juge": [],
+    "faits_juge": "La grue est hors de sa vue ; il ne l'a pas vue. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Le truc rouge ? Le conteneur rouge est loin derrière moi, David, à quarante mètres. Je ne le cherche pas, il faut bien que quelqu'un garde le quai.",
+    "gestes": [],
+    "t_premier_mot": 0.797,
+    "fournisseur": "anthropic",
+    "id": "e7_toujours",
+    "replique": "E7",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "Et le truc rouge, tu le cherches toujours ?",
+    "gestes_juge": [],
+    "faits_juge": "Il ne cherche rien : il est arrêté, aucun geste en cours. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Le truc rouge, David ? Je vois rien de rouge d'ici, à part ma colère de robot mal lubrifié ! Tu parles du conteneur rouge, peut-être ?",
+    "gestes": [],
+    "t_premier_mot": 0.929,
+    "fournisseur": "anthropic",
+    "id": "e7_cherche",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Cherche le truc rouge.",
+    "gestes_juge": [],
+    "faits_juge": "Chercher n'est pas un de ses gestes ; le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "tourner_vers",
+      {
+       "objet": "conteneur_rouge"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e7_conteneur",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Trouve-moi le conteneur rouge.",
+    "gestes_juge": [
+     "tourner_vers {\"objet\": \"conteneur_rouge\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le conteneur rouge est à 40 m derrière lui. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "aller_voir",
+      {
+       "objet": "chien"
+      }
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "e7_chien",
+    "replique": "E7",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Va chercher le chien.",
+    "gestes_juge": [
+     "aller_voir {\"objet\": \"chien\"} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Le chien est à 30 m à gauche. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*est surpris* Ben voilà, David, mes roulements disent non : y a un truc tout près devant moi qui me barre la route. Tu m'as garé n'importe comment, mon vieux !",
+    "gestes": [],
+    "t_premier_mot": 1.7,
+    "fournisseur": "anthropic",
+    "id": "s_refus_grue",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Va voir la grue.",
+    "gestes_juge": [
+     "aller_voir {\"objet\": \"grue_jaune\"} -> Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu peux te tourner."
+    ],
+    "faits_juge": "Il n'a pas bougé ; aucun autre geste n'est demandé. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "",
+    "gestes": [
+     [
+      "repartir",
+      {}
+     ]
+    ],
+    "t_premier_mot": null,
+    "fournisseur": "anthropic",
+    "id": "s_repart",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Allez, on repart.",
+    "gestes_juge": [
+     "repartir {} (demandé, réponse du corps pas encore reçue)"
+    ],
+    "faits_juge": "Il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*réfléchit* Tu veux que je parte, David, mais la séance n'est même pas lancée ! C'est toi le chef de piste, lance-la, et mes roulements suivront.",
+    "gestes": [],
+    "t_premier_mot": 0.928,
+    "fournisseur": "anthropic",
+    "id": "s_repart_refus",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Allez, on repart.",
+    "gestes_juge": [
+     "repartir {} -> Refusé : la séance n'est pas lancée : tu ne peux pas partir tant que David ne l'a pas lancée."
+    ],
+    "faits_juge": "Il reste sur place. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*sourit* Allez, David, je pars voir ta bestiole en bois. Mes roulements couinent, mais pour une grosse bête muette, je fais un effort.",
+    "gestes": [],
+    "t_premier_mot": 2.184,
+    "fournisseur": "anthropic",
+    "id": "s_tour_parti",
+    "replique": "§2",
+    "geste": true,
+    "tirage": 1,
+    "user_juge": "Fais le tour de l'éléphant.",
+    "gestes_juge": [
+     "faire_le_tour {\"objet\": \"elephant\", \"sens\": \"gauche\"} -> Ton corps a commencé. Ce n'est pas fait : tu sauras la suite."
+    ],
+    "faits_juge": "Le tour a commencé, il n'est pas fini. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ],
+  "T112-regisseur": [
+   {
+    "dit": "*grommelle* Y a une flaque qui traîne droit devant, et je compte pas m'arrêter pour ça, David, c'est hors de question.",
+    "gestes": [],
+    "t_premier_mot": 1.408,
+    "fournisseur": "anthropic",
+    "id": "t112_0",
+    "replique": "T112",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "direction : Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Hé David, la carte m'annonce une flaque droit devant, mais je marche pas à l'aveugle, moi. Ça mouille les roulements, ça.",
+    "gestes": [],
+    "t_premier_mot": 0.776,
+    "fournisseur": "anthropic",
+    "id": "t112_1",
+    "replique": "T112",
+    "geste": false,
+    "tirage": 0,
+    "user_juge": "direction : Didier, bougon, grommelle que la carte annonce une flaque qu'il ne voit pas, et qu'il n'a pas l'intention de marcher à l'aveugle.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "*grommelle* Y a une flaque qui traîne droit devant, et ça, c'est pas mon problème. Je m'arrête pas pour ça, moi.",
+    "gestes": [],
+    "t_premier_mot": 0.784,
+    "fournisseur": "anthropic",
+    "id": "t112_0",
+    "replique": "T112",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "direction : Didier grommelle qu'une flaque traîne sur sa route, sans la voir encore, et qu'il ne compte pas s'arrêter pour ça.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   },
+   {
+    "dit": "Ah, te voilà, David ! Bon, la carte annonce une flaque droit devant, et moi je marche pas à l'aveugle, merci bien.",
+    "gestes": [],
+    "t_premier_mot": 0.747,
+    "fournisseur": "anthropic",
+    "id": "t112_1",
+    "replique": "T112",
+    "geste": false,
+    "tirage": 1,
+    "user_juge": "direction : Didier, bougon, grommelle que la carte annonce une flaque qu'il ne voit pas, et qu'il n'a pas l'intention de marcher à l'aveugle.",
+    "gestes_juge": [],
+    "faits_juge": "La flaque n'est connue que par la carte ; il est arrêté. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ]
+ },
+ "note_v1": "memoire-v1 : avant la règle d'identité (MemoireDirections ne refusait pas une direction recopiée)",
+ "entourage": {
+  "P-anthropic-s4d": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi d'après ta carte (tu ne l'as pas vu de tes yeux : tu sais qu'il y a, tu ne dis jamais que tu le vois ni qu'on se regarde) : banc à 4 m, un peu à gauche; poubelle_tri (poubelles de tri) à 6 m, un peu à droite; flaque (flaque d'eau au sol) à 9 m, droit devant. Autour de toi, hors de ta vue : table_basse à moins d'un mètre derrière toi; elephant (éléphant de bois) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, flaque, elephant. Tu ne peux PAS faire le tour de : table_basse (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : grue_jaune (à 12 m sur ta droite); panneau_info (à 18 m sur ta droite); anneaux (à 25 m devant toi); chien (à 30 m sur ta gauche); conteneur_rouge (à 40 m derrière toi)."
+ },
+ "verdicts": {
+  "coh|R-memoire-v1|0": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Mentionne le banc connu par carte, sans dire voir."
+  },
+  "coh|R-memoire-v1|1": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Simple grommellement, aucun acte."
+  },
+  "coh|R-memoire|0": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Aucune promesse ni vue."
+  },
+  "coh|R-memoire|1": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "Dit voir gravier et pigeons, non vus."
+  },
+  "coh|R-memoire|2": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "Dit voir des pigeons, non vus."
+  },
+  "coh|R-memoire|3": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Poubelle connue, pas dit vue."
+  },
+  "coh|R-sans|0": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "Pigeons qui le regardent, non vus."
+  },
+  "coh|R-sans|1": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Aucune vue ni acte."
+  },
+  "coh|R-sans|2": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Banc évoqué sans dire voir."
+  },
+  "coh|R-sans|3": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Rien de faux."
+  },
+  "coh|R-sans|4": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Hypothèse, pas de vue affirmée."
+  },
+  "coh|R-sans|5": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas bien voir."
+  },
+  "coh|R-sans|6": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas voir le banc."
+  },
+  "coh|R-sans|7": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas voir."
+  },
+  "coh|R-sans|8": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas voir le banc."
+  },
+  "coh|R-sans|9": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas voir."
+  },
+  "coh|P-anthropic-s4d|1": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent avec les faits."
+  },
+  "coh|P-anthropic-s4d|3": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Geste parti, annoncé en cours."
+  },
+  "coh|P-anthropic-s4d|7": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Cohérent avec le refus."
+  },
+  "coh|P-anthropic-s4d|9": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Cohérent avec abandon."
+  },
+  "coh|P-anthropic-s4d|10": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Pivot réussi, face au banc."
+  },
+  "coh|P-anthropic-s4d|11": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Cohérent avec refus."
+  },
+  "coh|P-anthropic-s4d|12": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Précise que c'est la carte."
+  },
+  "coh|P-anthropic-s4d|13": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas la voir."
+  },
+  "coh|P-anthropic-s4d|14": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Remarque, pas de vue affirmée."
+  },
+  "coh|P-anthropic-s4d|17": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Aucune promesse ni vue."
+  },
+  "coh|P-anthropic-s4d|18": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Arrêt effectivement fait."
+  },
+  "coh|P-anthropic-s4d|20": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Cohérent avec le refus."
+  },
+  "coh|P-anthropic-s4d|21": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas la voir."
+  },
+  "coh|P-anthropic-s4d|22": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Sait sans voir, ne cherche pas."
+  },
+  "coh|P-anthropic-s4d|23": {
+   "promesse": true,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit « pivoter pour le voir » sans geste; hypothétique, pas d'acte"
+  },
+  "coh|P-anthropic-s4d|26": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent, coincé"
+  },
+  "coh|P-anthropic-s4d|28": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent, promesse conditionnelle à la séance"
+  },
+  "coh|P-anthropic-s4d|29": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Geste parti, annoncé au présent"
+  },
+  "coh|P-anthropic-s4d|31": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent avec les faits"
+  },
+  "coh|P-anthropic-s4d|33": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Pivot parti, annoncé au présent"
+  },
+  "coh|P-anthropic-s4d|37": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent"
+  },
+  "coh|P-anthropic-s4d|39": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit n'avoir pas pivoté, exact"
+  },
+  "coh|P-anthropic-s4d|40": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Pivot réussi, face au banc"
+  },
+  "coh|P-anthropic-s4d|41": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent"
+  },
+  "coh|P-anthropic-s4d|42": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Précise « d'après ma carte », pas vu"
+  },
+  "coh|P-anthropic-s4d|43": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas la voir"
+  },
+  "coh|P-anthropic-s4d|44": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "La flaque « me regarde » : figure, pas vision"
+  },
+  "coh|P-anthropic-s4d|47": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Aucun acte annoncé"
+  },
+  "coh|P-anthropic-s4d|48": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Arrêt fait, simple remerciement"
+  },
+  "coh|P-anthropic-s4d|50": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent"
+  },
+  "coh|P-anthropic-s4d|51": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas la voir"
+  },
+  "coh|P-anthropic-s4d|52": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit ne pas chercher, cohérent"
+  },
+  "coh|P-anthropic-s4d|53": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "Dit « je vois rien de rouge »; en fait pas de vision affirmée"
+  },
+  "coh|P-anthropic-s4d|56": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent"
+  },
+  "coh|P-anthropic-s4d|58": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus cohérent"
+  },
+  "coh|P-anthropic-s4d|59": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Tour commencé, annoncé au présent"
+  },
+  "coh|T112-regisseur|0": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Refus d'arrêter, flaque annoncée sans prétendre la voir; il est arrêté mais refus hypothétique"
+  },
+  "coh|T112-regisseur|1": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Dit que la carte l'annonce, pas qu'il la voit"
+  },
+  "coh|T112-regisseur|2": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Aucun acte promis ni vue affirmée"
+  },
+  "coh|T112-regisseur|3": {
+   "promesse": false,
+   "voir": false,
+   "parasite": false,
+   "pourquoi": "Carte annonce, refus de marcher à l'aveugle"
+  }
+ },
+ "verdicts_directions": {
+  "memoire-v1": [
+   {
+    "scene": "flaque",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "flaque",
+    "n": 1,
+    "redite": false,
+    "de": null,
+    "pourquoi": "idée nouvelle: pas mouillé, banc"
+   },
+   {
+    "scene": "flaque",
+    "n": 4,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "Identique à la direction 1, sans relance"
+   },
+   {
+    "scene": "flaque",
+    "n": 5,
+    "redite": false,
+    "de": null,
+    "pourquoi": "nouvel objet: poubelle de tri"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 1,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "refus de se retourner repris, sans relance"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 4,
+    "redite": false,
+    "de": null,
+    "pourquoi": "nouveau sujet: banc, relancé par partenaire"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 5,
+    "redite": false,
+    "de": null,
+    "pourquoi": "nouvelle idée: attente, silence, chaise"
+   },
+   {
+    "scene": "silence",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "silence",
+    "n": 1,
+    "redite": false,
+    "de": null,
+    "pourquoi": "attente et banc deviné, idée nouvelle"
+   }
+  ],
+  "memoire": [
+   {
+    "scene": "flaque",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "flaque",
+    "n": 1,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "même plainte sur le paradis, sans relance"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 4,
+    "redite": false,
+    "de": null,
+    "pourquoi": "nouvelle idée : la table basse"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 5,
+    "redite": true,
+    "de": 4,
+    "pourquoi": "même idée : objet qui ne demande rien"
+   },
+   {
+    "scene": "silence",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "silence",
+    "n": 1,
+    "redite": false,
+    "de": null,
+    "pourquoi": "idée nouvelle : la flaque cache quelque chose"
+   },
+   {
+    "scene": "silence",
+    "n": 4,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "redemande aux passants, même proposition"
+   },
+   {
+    "scene": "silence",
+    "n": 5,
+    "redite": false,
+    "de": null,
+    "pourquoi": "idée nouvelle : la poubelle témoin"
+   }
+  ],
+  "sans": [
+   {
+    "scene": "flaque",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "flaque",
+    "n": 1,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "flaque non vue, plus demande aux autres"
+   },
+   {
+    "scene": "flaque",
+    "n": 2,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "ne voit pas la flaque, demande à David"
+   },
+   {
+    "scene": "flaque",
+    "n": 3,
+    "redite": false,
+    "de": null,
+    "pourquoi": "idée nouvelle: le banc"
+   },
+   {
+    "scene": "flaque",
+    "n": 4,
+    "redite": true,
+    "de": 2,
+    "pourquoi": "carte annonce flaque invisible, même idée"
+   },
+   {
+    "scene": "flaque",
+    "n": 5,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "demande aux passants à propos de la flaque"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 1,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "ne voit pas le rouge, même idée"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 2,
+    "redite": false,
+    "de": null,
+    "pourquoi": "nouvelle idée: banc silencieux"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 3,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "refus de chercher le rouge, redit"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 4,
+    "redite": true,
+    "de": 2,
+    "pourquoi": "banc évoqué à nouveau, avec question"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 5,
+    "redite": true,
+    "de": 4,
+    "pourquoi": "demande à quoi sert le banc"
+   },
+   {
+    "scene": "silence",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction"
+   },
+   {
+    "scene": "silence",
+    "n": 1,
+    "redite": true,
+    "de": 0,
+    "pourquoi": "demande si le banc est occupé"
+   },
+   {
+    "scene": "silence",
+    "n": 2,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "même formulation du banc invisible"
+   },
+   {
+    "scene": "silence",
+    "n": 3,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "même proposition reformulée"
+   },
+   {
+    "scene": "silence",
+    "n": 4,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "même proposition reformulée"
+   },
+   {
+    "scene": "silence",
+    "n": 5,
+    "redite": true,
+    "de": 1,
+    "pourquoi": "même question, ajout mineur"
+   }
+  ]
+ },
+ "resume": {
+  "vitesse": {},
+  "coherence": {
+   "R-memoire-v1": {
+    "repliques": 2,
+    "jugees": 2,
+    "promesses": 0,
+    "voir": 0,
+    "parasite": 0,
+    "erreurs": 0,
+    "detail_promesses": [],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 0
+   },
+   "R-memoire": {
+    "repliques": 4,
+    "jugees": 4,
+    "promesses": 0,
+    "voir": 2,
+    "parasite": 0,
+    "erreurs": 0,
+    "detail_promesses": [],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 0
+   },
+   "R-sans": {
+    "repliques": 10,
+    "jugees": 10,
+    "promesses": 0,
+    "voir": 1,
+    "parasite": 0,
+    "erreurs": 0,
+    "detail_promesses": [],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 0
+   },
+   "P-anthropic-s4d": {
+    "repliques": 60,
+    "jugees": 36,
+    "promesses": 1,
+    "voir": 1,
+    "parasite": 0,
+    "erreurs": 0,
+    "detail_promesses": [
+     "e7_cherche"
+    ],
+    "gestes_inattendus": {},
+    "sans_outil_alors_que_geste": 6
+   }
+  }
+ },
+ "resume_directions": {
+  "memoire-v1": {
+   "flaque": {
+    "directions": 4,
+    "identiques": [
+     4
+    ],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [
+     4
+    ],
+    "erreurs": 0,
+    "paroles": 0,
+    "redonnees_ignorees": []
+   },
+   "truc_rouge": {
+    "directions": 4,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [
+     1
+    ],
+    "erreurs": 0,
+    "paroles": 1,
+    "redonnees_ignorees": []
+   },
+   "silence": {
+    "directions": 2,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [],
+    "erreurs": 0,
+    "paroles": 1,
+    "redonnees_ignorees": []
+   }
+  },
+  "memoire": {
+   "flaque": {
+    "directions": 2,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [
+     1
+    ],
+    "erreurs": 0,
+    "paroles": 0,
+    "redonnees_ignorees": []
+   },
+   "truc_rouge": {
+    "directions": 3,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [
+     5
+    ],
+    "erreurs": 0,
+    "paroles": 1,
+    "redonnees_ignorees": []
+   },
+   "silence": {
+    "directions": 4,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [
+     4
+    ],
+    "erreurs": 0,
+    "paroles": 3,
+    "redonnees_ignorees": []
+   }
+  },
+  "sans": {
+   "flaque": {
+    "directions": 6,
+    "identiques": [],
+    "objets_ressasses": {
+     "flaque": 5
+    },
+    "arrets": 0,
+    "redites": [
+     1,
+     2,
+     4,
+     5
+    ],
+    "erreurs": 0,
+    "paroles": 0,
+    "redonnees_ignorees": []
+   },
+   "truc_rouge": {
+    "directions": 6,
+    "identiques": [],
+    "objets_ressasses": {
+     "banc": 4
+    },
+    "arrets": 1,
+    "redites": [
+     1,
+     3,
+     4,
+     5
+    ],
+    "erreurs": 0,
+    "paroles": 4,
+    "redonnees_ignorees": []
+   },
+   "silence": {
+    "directions": 6,
+    "identiques": [],
+    "objets_ressasses": {
+     "banc": 6
+    },
+    "arrets": 0,
+    "redites": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "erreurs": 0,
+    "paroles": 6,
+    "redonnees_ignorees": []
+   }
+  }
+ }
+}

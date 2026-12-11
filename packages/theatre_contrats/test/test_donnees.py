@@ -130,6 +130,7 @@ def test_sequence_de_parole_et_pistes_du_regard_gravees():
     # de ces pistes-là, et le fichier existe sous ce nom (data/json/sequences/didier/parle.json).
     assert donnees.SEQUENCE_PAROLE == "parle"
     assert donnees.PISTES_DU_REGARD == ("neck", "left_eye", "right_eye")
+    assert donnees.LOOK_DEMANDE == "demande"          # T107 : gravé, lu par gaze_follower et animations_node
 
 
 # ================================================================ séquences

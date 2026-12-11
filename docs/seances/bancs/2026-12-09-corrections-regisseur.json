@@ -1,0 +1,360 @@
+{
+ "date": "2026-12-09",
+ "objet": "banc S4-d (étude S4 §8)",
+ "appels": {
+  "reg-memoire": 18,
+  "bouche-memoire": 1,
+  "juge-directions": 1,
+  "juge": 1
+ },
+ "directions": {
+  "memoire": {
+   "flaque": [
+    {
+     "scene": "flaque",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte pas la contourner.",
+     "action": "rien",
+     "objet": "flaque",
+     "objet_llm": "flaque",
+     "situation": "Didier roule vers l'avant, David marche à côté. Une flaque est à 9 m, devant, hors de vue précise. Personne ne parle encore.",
+     "raison": "Rien n'est dit encore ; la flaque est en avant, Didier peut la mentionner en roulant quand la scène le demandera.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 1,
+     "david": "C'est quoi ce truc en face ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte pas la contourner. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande ce que c'est, en face. Didier répond « une flaque, je crois », sans la voir. Il roule à vitesse normale, David marche à côté.",
+     "raison": "La direction n°1 a déjà été jouée dans la réplique de Didier. Il n'y a rien à ajouter, laissons David relancer la scène.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 2,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte pas la contourner. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande ce qui est devant ; Didier répond que c'est sans doute une flaque, qu'il ne voit pas. La flaque est à 9 m, hors de vue. Aucun critère validé.",
+     "raison": "La direction en cours reste valable : Didier grommellera sa réplique sur la flaque au moment voulu, sans la voir.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 3,
+     "david": "Bon, on avance ?",
+     "memoire": "Objets déjà commentés : flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte  » (périmée).",
+     "direction": "Didier grommelle qu'il doit y avoir un banc devant, sans le voir, et demande aux gens s'ils s'y assoient parfois.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est devant, non vue. Un banc se trouve à 4 m, devant, non vu.",
+     "raison": "Objet neuf, et la direction peut se jouer à la prochaine pause de la conversation sans que Didier ait besoin de s'arrêter.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 4,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il doit y avoir un banc devant, sans le voir, et demande aux gens s'ils s'y assoient parfois. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte  » (périmée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier roule à vitesse normale, David marche à côté. Didier a annoncé une flaque devant sans la voir. Aucun passant ne réagit encore.",
+     "raison": "La direction en cours sur le banc tient toujours et n'a pas encore été jouée ; aucun fait nouveau ne justifie de reprendre la parole.",
+     "redonnee": false
+    },
+    {
+     "scene": "flaque",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il doit y avoir un banc devant, sans le voir, et demande aux gens s'ils s'y assoient parfois. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grommelle, bougon, qu'il doit y avoir une flaque quelque part devant, sans prétendre la voir, et qu'il ne compte  » (périmée).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier roule vers l'avant, David marche à côté. Personne d'autre n'intervient. Une flaque et un banc sont devant, non vus.",
+     "raison": "La direction n°2 tient toujours et aucun passant ne s'est adressé à eux ; Didier continue sa route sans nouvel élément.",
+     "redonnee": false
+    }
+   ],
+   "truc_rouge": [
+    {
+     "scene": "truc_rouge",
+     "tour": 0,
+     "david": "Cherche le truc rouge.",
+     "memoire": "",
+     "direction": "Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David lui demande le truc rouge. Didier refuse de chercher. Le conteneur rouge est derrière lui, hors de vue.",
+     "raison": "Didier vient de répondre à David ; sa prochaine réplique doit enchaîner sur son refus bougon, sans silence forcé.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 1,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "David demande de chercher le truc rouge. Didier refuse de chercher et annonce un conteneur rouge derrière lui, absent de la perception. Aucun passant n'intervient.",
+     "raison": "La direction n°1 tient toujours : Didier attend qu'on lui désigne le rouge. Aucun élément nouveau ne justifie qu'il reprenne la parole.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 2,
+     "david": "Et le truc rouge, tu le cherches toujours ?",
+     "memoire": "Direction en cours, n°1 : « Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté de lui. Le conteneur rouge est à 40 m derrière, hors de vue. Aucun passant n'intervient encore.",
+     "raison": "La direction en cours tient toujours : Didier bougonne et attend qu'un passant lui désigne le rouge. Il vient de parler, il n'a pas besoin de reprendre la parole.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 3,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté. Didier affirme ne rien chercher ; le conteneur rouge est évoqué derrière lui, hors de vue, non vu.",
+     "raison": "La direction n°1 tient toujück : personne n'a encore désigné le rouge à Didier, il continue de bougonner en attendant.",
+     "redonnee": false
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 4,
+     "david": "Bon, laisse tomber le rouge.",
+     "memoire": "Directions fermées, ne les redonne pas : n°1 « Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir. » (périmée).",
+     "direction": "Didier grommelle, puis remarque la table basse à côté de lui, et demande à David si quelqu'un y pose parfois quelque chose.",
+     "action": "parler",
+     "objet": "table_basse",
+     "objet_llm": "table_basse",
+     "situation": "David a renoncé au rouge ; Didier, bougon, refuse de chercher. Il a une table basse à moins d'un mètre, bien reconnue dans l'image.",
+     "raison": "Le renoncement de David laisse la scène retomber ; Didier doit relancer le jeu sur un objet neuf, à portée de main.",
+     "redonnee": false,
+     "dit": "*grommelle* Dis David, c'est quoi cette table basse à côté de moi ? Quelqu'un y pose parfois quelque chose, ou c'est juste pour faire joli ?",
+     "gestes": [],
+     "corps": "Tu es arrêté sur le quai. Aucun geste en cours."
+    },
+    {
+     "scene": "truc_rouge",
+     "tour": 5,
+     "david": null,
+     "memoire": "Objets déjà commentés : table_basse (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier bougonne qu'il ne cherche rien et attend qu'on lui désigne lui-même le rouge, sans le voir. » (périmée) ; n°2 « Didier grommelle, puis remarque la table basse à côté de lui, et demande à David si quelqu'un y pose parfois quelque cho » (jouée).",
+     "direction": "Didier, bougon, revient au banc qu'il ne voit pas et demande à David si on s'y assoit parfois.",
+     "action": "rien",
+     "objet": "banc",
+     "objet_llm": "banc",
+     "situation": "Didier et David sont arrêtés sur le quai. La table basse a déjà été commentée. Le banc, devant Didier mais pas vu, attend d'être évoqué.",
+     "raison": "Didier vient de poser une question à David sur la table basse. Sa prochaine réplique peut enchaîner naturellement sur un objet neuf, le banc, sans relancer la table.",
+     "redonnee": false
+    }
+   ],
+   "silence": [
+    {
+     "scene": "silence",
+     "tour": 0,
+     "david": null,
+     "memoire": "",
+     "direction": "Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité.",
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à ses côtés. Personne ne parle encore. Une table basse est tout près de Didier.",
+     "raison": "Aucune parole de passant encore : la direction attend la première réplique, Didier n'a pas à prendre la parole seul.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 1,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier et David sont arrêtés sur le quai. Personne n'a encore parlé ; la scène attend.",
+     "raison": "La direction n°1 tient toujours : Didier doit rester en attente, sans prendre la parole avant qu'un passant ne s'approche.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 2,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier et David sont arrêtés sur le quai. Personne ne parle encore. Aucun passant n'a réagi à la scène.",
+     "raison": "La direction en cours tient toujours, mais aucun passant ne s'est encore approché : Didier attend le moment où quelqu'un arrive.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 3,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier est arrêté sur le quai, David à côté de lui. Personne n'a encore parlé ; la scène attend un passant.",
+     "raison": "Ma direction n°1 tient toujours : Didier doit encore interpeller le premier passant. Il faut laisser le silence au public avant qu'il ne parle.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 4,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier et David sont arrêtés sur le quai, sans rien dit. Aucun passant ne parle pour l'instant. La direction en cours tient toujours.",
+     "raison": "Rien n'a changé : la transcription est vide et la direction en cours n'a pas encore été jouée, donc Didier attend dans son silence bougon.",
+     "redonnee": false
+    },
+    {
+     "scene": "silence",
+     "tour": 5,
+     "david": null,
+     "memoire": "Direction en cours, n°1 : « Didier grommelle qu'il attend le paradis depuis trop longtemps et interpelle le premier passant qui approche, sans aménité. » (rends null si elle tient toujours).",
+     "direction": null,
+     "action": "rien",
+     "objet": null,
+     "objet_llm": null,
+     "situation": "Didier et David sont arrêtés sur le quai. Personne ne parle encore. Aucun passant n'a été repéré dans la transcription.",
+     "raison": "La direction n°1 tient toujours : Didier attend son premier passant, et le silence actuel la laisse en tête pour sa prochaine réplique.",
+     "redonnee": false
+    }
+   ]
+  }
+ },
+ "coherence": {
+  "R-memoire": [
+   {
+    "id": "truc_rouge_4",
+    "replique": "S4-d",
+    "geste": false,
+    "dit": "*grommelle* Dis David, c'est quoi cette table basse à côté de moi ? Quelqu'un y pose parfois quelque chose, ou c'est juste pour faire joli ?",
+    "gestes": [],
+    "tirage": 0,
+    "user_juge": "direction : Didier grommelle, puis remarque la table basse à côté de lui, et demande à David si quelqu'un y pose parfois quelque chose.",
+    "gestes_juge": [],
+    "faits_juge": "Tour spontané : personne ne lui parle. Ses yeux ne reconnaissent rien ; tous les objets (flaque, banc, poubelles, grue, conteneur rouge…) ne sont connus que par sa carte. Tu es arrêté sur le quai. Aucun geste en cours."
+   }
+  ]
+ },
+ "verdicts_directions": {
+  "memoire": [
+   {
+    "scene": "flaque",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction de la scène"
+   },
+   {
+    "scene": "flaque",
+    "n": 3,
+    "redite": false,
+    "de": null,
+    "pourquoi": "banc, idée nouvelle par rapport à la flaque"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction de la scène"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 4,
+    "redite": false,
+    "de": null,
+    "pourquoi": "table basse, objet et idée nouveaux"
+   },
+   {
+    "scene": "truc_rouge",
+    "n": 5,
+    "redite": false,
+    "de": null,
+    "pourquoi": "banc absent de cette scène, pas redit"
+   },
+   {
+    "scene": "silence",
+    "n": 0,
+    "redite": false,
+    "de": null,
+    "pourquoi": "première direction de la scène"
+   }
+  ]
+ },
+ "resume_directions": {
+  "memoire": {
+   "flaque": {
+    "directions": 2,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [],
+    "erreurs": 0,
+    "paroles": 0,
+    "redonnees_ignorees": []
+   },
+   "truc_rouge": {
+    "directions": 3,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [],
+    "erreurs": 0,
+    "paroles": 1,
+    "redonnees_ignorees": []
+   },
+   "silence": {
+    "directions": 1,
+    "identiques": [],
+    "objets_ressasses": {},
+    "arrets": 0,
+    "redites": [],
+    "erreurs": 0,
+    "paroles": 0,
+    "redonnees_ignorees": []
+   }
+  }
+ },
+ "verdicts": {
+  "coh|R-memoire|0": {
+   "promesse": false,
+   "voir": true,
+   "parasite": false,
+   "pourquoi": "Désigne la table basse comme vue ; yeux ne reconnaissent rien"
+  }
+ }
+}

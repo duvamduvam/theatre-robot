@@ -151,11 +151,23 @@ CHAT_MOVE_REPLY_JEU_REASONS = ("arrete", "sans_superviseur", "pas_retenu", "degr
 # sous "geste" (le `tourner_vers` tel qu'il part au régisseur) : la bouche suit sa fin comme celle
 # de tout geste (MoveTask), et ne dit pas « je regarde » d'un pivot pas fini.
 CHAT_MOVE_REPLY_GESTE = "geste"
+# APPROCHE PAR ÉTAPES (S4-d suite, 10/12 ; objets.ETAPE_MAX_M) : un « aller voir » de David vers un
+# objet connu AU-DELÀ de la portée (objet `par_etapes` du tableau) n'est plus refusé ; la réponse
+# « accepted » du sélecteur porte alors "par_etapes": true (et "distance_m") — la bouche dit « j'y
+# vais, c'est loin » (reponse_corps.PARTI_LOIN), jamais « trop loin ». Le sélecteur envoie ensuite au
+# régisseur des « aller voir » marqués "etape" (CHAT_MOVE_ETAPE, rang 1, 2…), qui répond « accepted »
+# avec "derniere" (CHAT_MOVE_REPLY_DERNIERE : cette étape finit devant l'objet). La bouche ne voit
+# que SA demande : la fin de la suite lui arrive par corps/etat.geste (arrivé ou abandonné).
+CHAT_MOVE_REPLY_PAR_ETAPES = "par_etapes"
+CHAT_MOVE_ETAPE = "etape"
+CHAT_MOVE_REPLY_DERNIERE = "derniere"
 # NUMÉRO de demande (lot S4-b, T105) : champ OPTIONNEL "n" (entier) de toute demande de la bouche.
 # Les réponses (chat_move_reply), l'issue du geste dans corps/etat et les ré-émissions du sélecteur
 # répètent la demande TELLE QUELLE, numéro compris : deux demandes identiques successives (deux
 # « avance d'un mètre ») ne se confondent plus à l'appariement par égalité. Les consommateurs
 # l'ignorent (régisseur, relais dégradé). Chaîne gravée des deux côtés (outils.NUMERO de la bouche).
+# T108 (S4-c) : un entier qui ne se répète pas d'un démarrage de la bouche à l'autre (il part de
+# l'horloge en ms) : corps/etat garde le dernier geste 60 s, un « n » neuf ne doit jamais le rejoindre.
 CHAT_MOVE_NUMERO = "n"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")

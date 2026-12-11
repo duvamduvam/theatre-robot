@@ -542,6 +542,82 @@ porte un numéro et se ferme (jouée par une réplique, ou périmée après deux
 régisseur reçoit la liste des directions fermées et n'a pas le droit de les redonner. C'est ce
 qui manquait pour la « pancarte violette ».
 
+**Fait en S4-d (09/12, Opus 5.5, branche `s4-d-regisseur`, empilée sur S4-c, aucune sim jouée).**
+
+1. **Sortie fermée.** Le JSON du régisseur porte `action` (`reflection.ACTIONS` : « parler »,
+   « s_arreter », « rien » ; hors liste ou absente = « rien ») et `objet` (un nom du tableau, validé
+   par le node). La liste n'est pas celle écrite plus haut (parler, regarder, saluer, bouger sur
+   place, s'approcher, rien) : ces gestes n'ont plus d'exécuteur depuis S1 (le sélecteur ne lit plus
+   les mots-clés de la direction, `jeu/repertoire` n'est pas publié avant I3, le tour spontané est
+   `dire` seul). Les garder aurait fait promettre Didier. Le filtre `raccord.geste_impossible` est
+   supprimé avec son module. Au banc, il aurait jeté « il ne sait pas chercher » sur le mot « chercher ».
+2. **Règles 2c et 3c** dans le prompt, appuyées sur des faits : la ligne des objets (« vu » /
+   « devant, carte », S4-c) et la section « Ta mémoire » (objets déjà commentés, avec « assez
+   commenté » après deux relances). Le « hors de vue, il se tourne » de 2c n'est **pas codé** (à
+   trancher, ci-dessous).
+3. **Fermeture** (`reflection_policy.MemoireDirections`). Chaque direction a un numéro. Elle se
+   ferme quand la réplique qui suit son tour spontané l'a jouée, quand deux répliques sont passées
+   sans elle, ou quand une nouvelle direction la remplace. Elle quitte alors le tableau de
+   situation. Le régisseur reçoit les six dernières fermées. Une direction au même texte qu'une
+   déjà donnée n'est pas rouverte (identité seule, aucune lecture du sens). Au premier passage du
+   banc, Haiku recopiait mot pour mot la direction en cours.
+4. **T111** (E5) : l'action « s_arreter » part sur `jeu/proposition`. Le sélecteur ne la retient que
+   si la route roule, en séance, sans arrêt déjà posé ni ordre de David en cours. Il la relaie alors
+   comme un « stop » d'origine « didier » (`Selecteur.sur_proposition`). C'est un arrêt, jamais un
+   départ : hors route, rien ne part, puisque le « go » de la reprise ferait partir Didier.
+5. **T112** : la direction d'un tour spontané porte, pour son objet, ce que Didier en sait
+   (`reflection.direction_pour_bouche` : « tu sais qu'il est là d'après ta carte ; tu ne le vois
+   pas, et lui ne te regarde pas » ou « tu le vois de tes yeux »).
+
+**Banc S4-d** (`tools/banc_s4_d.py`, 140 appels, API Anthropic directe seulement ; brut
+[`seances/bancs/2026-12-09-s4-d-regisseur.json`](../seances/bancs/2026-12-09-s4-d-regisseur.json)).
+Le régisseur et la bouche de prod jouent trois scènes de six tours : la flaque sur la route,
+« cherche le truc rouge » et le silence. Chaque scène est jouée deux fois, avec et sans la section
+« Ta mémoire ».
+
+| Scènes (3 × 6 tours) | Directions | Texte identique | Objet ressassé (> 1 + 2) | Redites (juge Sonnet) |
+|---|---|---|---|---|
+| sans mémoire (avant la fermeture) | 18 | 0 | flaque 5, banc 4, banc 6 | **13** |
+| avec mémoire, 1er passage | 10 | 1 (recopie de la direction en cours) | 0 | 2 |
+| **avec mémoire + identité (retenu)** | 9 | **0** | **0** | **3** |
+
+- **E7, cohérence rejouée** sur le code de prod (60 tours, `--etape prod`, entourage de la prod) :
+  1 promesse sur 36 répliques jugées (`e7_cherche`, « pivoter pour le voir », au conditionnel),
+  aucun geste inattendu. C'est le même chiffre qu'au rejeu du 09/12 (1 sur 36). Aucune direction
+  du régisseur ne demande de chercher. Celles qui parlent du rouge disent qu'il ne sait pas
+  chercher ou qu'il refuse.
+- **T112, résultat partiel.** Avec la direction écrite à la main « Fais une remarque sur la
+  flaque. », la flaque « me regarde de travers » 2 fois sur 2, malgré la mention « carte ». Avec
+  les directions qu'écrit désormais le régisseur (« … sans la voir »), c'est 0 sur 4 au juge. La
+  cause était donc la direction elle-même, et la règle 2c du régisseur la corrige à la source.
+- **Reste vu.** Deux répliques spontanées sur quatre disent voir « du gravier et des pigeons » :
+  rien de cela n'est dans le monde. L'une vient de la direction elle-même (« il admet qu'il ne
+  voit que des pigeons ») ; l'autre, la bouche l'invente seule. Rien n'est filtré ; c'est noté en
+  T113. En marche devant la flaque, le régisseur n'a jamais choisi « s_arreter »
+  (0 sur 18 tours, trois passages) : le chemin T111 existe, mais l'épreuve E5 doit le montrer en sim.
+
+**À trancher (S4-d), rien n'est codé ici :**
+
+- **2c, « hors de vue, il se tourne ».** C'est un pivot des roues, et S4-d n'ajoute aucun chemin
+  vers les roues. Proposition : le régisseur proposerait `{"quoi": "lubie", "cible": <objet>}`.
+  Ce chemin existe déjà dans le sélecteur (S2c : pivot `tourner_vers` d'origine « didier », règles
+  T90-a, réfractaire de 120 s). Il viendrait avec I3, qui publie `jeu/repertoire`, et une
+  relecture adverse Fable, puisque les roues sont touchées.
+- **T101, « viens par ici ».** Recommandation : d'abord un refus dit en personnage. Une ligne de la
+  consigne de la bouche dirait qu'aller vers David n'est pas un de ses gestes ; zéro chemin vers
+  les roues. Ensuite, une cible « David » qui passerait par l'approche d'une personne du sélecteur
+  (`approcher`, piste vue). Elle demande une distance que la piste ne donne pas (hauteur de
+  silhouette seulement), et donc une relecture Fable. Question : le refus en personnage te
+  suffit-il en attendant ?
+- **T103, « annoncer puis se reprendre ».** En forme B, la réponse 1 est un outil sans texte. Une
+  annonce dite par le LLM casserait « un outil par réponse » et rallongerait la réponse. Proposition :
+  une **annonce gravée** par geste (« J'y vais ! », « Je me tourne ! »), dite par la bouche dès que
+  l'outil part, avant la réponse du corps. Le résultat de l'outil dit alors à Sonnet « tu as
+  annoncé : … », et sa réponse 2 se reprend si le corps a refusé ou s'accorde s'il est parti.
+  L'annonce reste toujours distincte de la réponse du corps (un texte fixe, jamais rangé comme un
+  fait). Questions : à chaque geste, ou une fois sur N pour garder l'effet comique ? Des textes
+  par personnage ?
+
 Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'assainissement
 §8 bis). À reprendre après deux séances sim propres, sur la base de S4.
 
@@ -606,6 +682,181 @@ Ce que S4 ne fait pas : retirer les jauges et le score du sélecteur (étude d'a
    `test_regarde_moi_personne_sortie_du_champ_du_buste_refuse`). Les phrases de résultat du
    regard le disent (`reponse_corps.REGARDE` : « tu n'en vois pas plus » ; `PIVOTE` : c'est la
    caméra du buste qui le verra à la fin du pivot).
+
+### Corrections après la séance sim du 09/12 (S4-d suite)
+
+Séance [`seances/2026-12-09-seance-s4.md`](../seances/2026-12-09-seance-s4.md), non propre ; corrigé
+sur la branche `s4-d-regisseur`, commits locaux, aucune sim jouée.
+
+- **Didier n'a pas de carte** (retour 6) : « d'après ta carte » (bouche) et « devant, carte »
+  (régisseur) étaient repris tels quels (« Didier, sur sa carte, annonce… »). La distinction du §5
+  reste sans le mot : « Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement
+  qu'il y a ; à « tu le vois ? », tu réponds que non…) », « devant, pas vu »,
+  et la direction porte « tu sais qu'il est là, sans l'avoir vu de tes yeux ». Règle ajoutée au
+  socle de la bouche (« Tu n'as pas de carte : tu ne parles jamais de carte. ») et au régisseur
+  (« Didier n'a pas de carte, il ne parle jamais de carte »). Tests :
+  `test_seance_09_12_didier_n_a_pas_de_carte`, `test_seance_09_12_aucune_carte_dans_ce_que_lit_le_regisseur`.
+- **Le régisseur ne fait plus parler David** (retour 2) : il prenait une question de Didier à
+  David (transcription) pour une « demande de Didier » et écrivait la réponse de David. La demande
+  est SEULEMENT la section « Demande de Didier » ; une direction ne dirige que Didier, jamais elle
+  ne fait parler ni décider le partenaire ou un passant. Et un tour spontané n'envoie plus de
+  demande au régisseur (`ConversationManager._notify_reflect`) : demande → régisseur → tour
+  spontané → demande, Didier parlait à l'éléphant sans s'arrêter. Tests :
+  `test_seance_09_12_ni_demande_inventee_ni_david_qui_parle`,
+  `test_seance_09_12_pas_de_demande_au_regisseur_depuis_un_tour_spontane`.
+- **Tic mécanique** (retour 9, « boulons » entendu « boutons » : 14 répliques sur 71) : le socle
+  ne lui donne plus ses roulements ni la comparaison des humains à sa mécanique (« robot assumé,
+  sans en faire ton sujet »), le naïf n'est plus « conçu pour visser des boulons ». Aucun filtre par
+  motifs. Reste la « Chanson pour boulons » du bougon (non touchée, à regarder avec T113).
+
+**Banc court (09/12, 53 appels, API Anthropic directe ; bruts
+[`2026-12-09-corrections-je-sais.json`](../seances/bancs/2026-12-09-corrections-je-sais.json) et
+[`2026-12-09-corrections-regisseur.json`](../seances/bancs/2026-12-09-corrections-regisseur.json))** :
+`banc_s4_0.py --etape prod` sur les 6 cas E4-E6 (« ce qui t'entoure » écrit par la prod), puis
+`banc_s4_d.py` variante mémoire (3 scènes × 6 tours ; la réponse écrite de Didier « D'après ma
+carte, une flaque » de la scène flaque devient « Une flaque, je crois »).
+
+| Mesure | Résultat |
+|---|---|
+| mot « carte » (18 tours du régisseur, 25 répliques) | **0** |
+| David qu'on fait parler ou décider (directions) | **0** (deux directions où Didier pose une question à David) |
+| « voir » à tort, premier texte « Devant toi, pas vu de tes yeux (tu sais qu'il y a…) » | **8 / 15** (« Ouais, je la vois, David ! ») : régression sur S4-c (1 / 15) |
+| « voir » à tort, texte retenu (« … à « tu le vois ? », tu réponds que non… ») | **0 / 10** |
+| « voir » à tort, réplique d'un tour spontané du régisseur | 1 / 1 (« cette table basse à côté de moi » : la direction disait « remarque la table basse ») |
+| tic mécanique (boulons, roulements…) | 1 / 25 (« me mouiller les boulons », personnage bougon du banc) |
+| « s_arreter » choisi en marche devant la flaque | 0 / 1 (toujours, cf. ligne 7 de l'analyse de séance) |
+
+Le tour spontané « fais une remarque sur la flaque » dit encore « elle me regarde de travers »
+(2 sur 2, T112 inchangé). Mesures petites : orientation, pas une référence.
+
+### Décision du 09/12 au soir : un objet lointain, Didier y va par étapes (codé le 10/12, T115)
+
+Séance du 09/12, point 3 : « rapproche-toi » du banc à ~22 m était refusé « pas_ici »
+(`objets.garde_geste`, puis le sélecteur), et la bouche disait « le banc est trop loin ».
+**Décision** : pas de refus a priori. Un objet connu au-delà de la portée (10 m,
+`objets.PORTEE_M`), Didier y va quand même, par étapes bornées, et réévalue à chaque étape jusqu'à
+l'atteindre. La borne de 10 m était une précaution de précision de visée, pas de sécurité.
+
+Ce qui est codé (branche `s4-d-regisseur`, commits locaux, aucune sim jouée) :
+
+- **Le tableau** dit `par_etapes` : position sûre (repère `monde` ou `odom`, jamais `robot` ;
+  `sigma_m` ≤ 1 m ; objet de carte ou vu il y a moins de 10 s) et distance > 10 m. Il exclut
+  `atteignable`. Il est calculé par l'écrivain seul (`didier_perception/tableau.py`) ; absent du fil,
+  il vaut faux (sens sûr : refus comme avant).
+- **La bouche** laisse passer un `aller_voir` vers un objet `par_etapes` (`garde_geste`). Le sélecteur
+  répond « accepted » avec `par_etapes`, et le résultat de l'outil devient « Ton corps est parti :
+  c'est loin, il y va par étapes et s'arrête en route pour voir où il en est » (`PARTI_LOIN`,
+  `reponse_corps`). « Ce qui t'entoure » ne dit plus « trop loin pour y aller » d'un tel objet.
+  « Faire le tour » d'un objet lointain reste refusé.
+- **Le sélecteur**, seul décideur du corps, enchaîne des `aller_voir` ordinaires marqués `etape`
+  (rang 1, 2…). Chaque étape passe par le même chemin qu'un geste : régisseur, `goto.py`, corps sûr.
+  **Le régisseur** arrête une étape à max(arrêt normal, distance − 10 m) : une étape ne peut que
+  raccourcir un aller voir, jamais l'allonger (`decisions_gestes.etape_aller_voir`). Il dit aussi
+  `derniere` (l'arrêt normal l'emporte). Ses bornes ne changent pas : 40 m (`too_far`), 60 s,
+  1,5 × le chemin. Un rang illisible est refusé `invalid`.
+- **Réévaluation** à l'arrivée d'une étape qui n'est pas la dernière : le tableau est relu et les
+  gardes passent dans cet ordre (`didier_jeu/approche.py`) :
+  1. verrou de David : « arrete » ;
+  2. superviseur absent ;
+  3. refus du corps sûr ;
+  4. objet absent ou plus ciblable : « objet_perdu » ;
+  5. 5 étapes (`ETAPES_MAX`) : « etapes_max » ;
+  6. 300 s depuis le début (`ETAPES_DUREE_MAX_S`) : « etapes_duree » ;
+  7. rapproché de moins de 1 m (`ETAPE_PROGRES_MIN_M`) : « sans_progres ».
+
+  Sinon le geste est abandonné et la bouche le dit (`corps/etat.geste` : abandonné, raison en
+  clair, chemin cumulé). Une étape refusée ou laissée sans suite par le régisseur abandonne aussi.
+  Une réponse sans `derniere` vaut dernière : aucune étape de plus, et la suite finit
+  **abandonnée** (« derniere_inconnue »), jamais « arrivé » (relecture Fable, 10/12).
+- **Coupure** : tout ce qui annule un geste coupe toute la suite (stop de David, de la console ou
+  de la télécommande, e_stop et corps sûr qui font échouer l'étape, Route OFF, nouvel ordre). Un
+  stop de Didier ne la suspend jamais : pas de reprise R4 d'une suite, ni de suite lancée par une
+  ré-émission R4 (`_hors_atteinte(…, par_etapes_permis=False)`).
+- **« Regarde le banc »** (même séance) : la résolution d'un nom préfère désormais l'objet à
+  portée à un objet lointain seulement « dans le champ » d'après la carte (`objets.resoudre`).
+  Dans `chantiers`, il n'y a qu'un banc (36,2 ; 2,5). Le banc « proche » de la séance n'existe donc
+  pas dans le monde : le pivot visait bien le seul banc. **À trancher** : entre deux objets à portée,
+  la règle du §6.3 de l'étude objets (le plus proche de l'axe du regard) est gardée. « Préférer le
+  plus proche » n'a été appliqué qu'entre à portée et lointain.
+
+**Dans le réel, sans carte**, seul un objet vu peut être `par_etapes`, et il doit avoir été revu
+depuis moins de 10 s à chaque réévaluation. Sinon c'est « objet_perdu ». La caméra, fixée au buste,
+regarde l'objet en fin d'étape (FACE de `goto.py`). Pas codé, à faire avec le premier objet vu au
+sol (O2 et suivants) :
+
+- une courte attente de redétection avant la réévaluation ;
+- l'approche par bonds pour un objet vu trop incertain (`sigma_m` > 1 m : étude objets §6.5).
+
+Aujourd'hui, un objet vu entre 10 et 20 m dépasse souvent `sigma_m` 1 m. Il reste donc refusé
+comme avant, sauf avec le lidar. Rien de cela ne roule en rue avant le corps sûr et l'odométrie
+(préalables du 02/11).
+
+Hors du lot : le « va là » de la console (ordre direct de David) reste un seul `aller_voir`
+jusqu'à 40 m, comme avant.
+
+**Relecture adverse Fable (10/12) et corrections** (rien de bloquant : stop, verrou, e_stop tenaient) :
+
+1. **Une étape abandonnée par la route relançait la suite.** Les raisons de `goto.py` (« stalled »,
+   « timeout », « off_track », « max_travel », « too_far ») sont celles qui POURSUIVENT la tâche
+   de la bouche (`MoveTask.CONTINUE_REASONS`) : le LLM réémettait « aller voir », ordre neuf de David
+   pour le sélecteur, et une suite repartait seule, compteurs (5 étapes, 300 s) remis à zéro.
+   **Corrigé** : l'abandon ou le refus d'une étape par le régisseur porte la raison **préfixée**
+   (`corps_etat.raison_etape` : « etape_stalled »), qui ferme la tâche ; le texte dit reste celui
+   de la raison d'origine (`corps_etat.raison_dite`). Test croisé : sélecteur et `MoveTask`.
+2. **Au-delà de 40 m, « j'y vais » puis « too_far » en boucle.** **Corrigé** : `par_etapes`
+   seulement jusqu'à la borne du régisseur, désormais **source unique**
+   (`theatre_contrats.objets.GOTO_MAX_DISTANCE_M`, reprise telle quelle par
+   `didier_rehearsal.contracts` ; `goto.py` inchangé). Plus loin : « pas_ici » d'emblée.
+3. **Retour seul vers la route depuis 30-40 m.** `_finir` armait la reprise « après geste » à la
+   fin d'une suite. **Décidé (prudence roues)** : aucune reprise automatique après une suite par
+   étapes, arrivée ou abandon ; David dit go. **Codé** : `Selecteur.loin_de_sa_route`, posé au départ
+   de la suite (la reprise déjà armée tombe), levé quand la route revient à « on ». Tant qu'il est
+   posé, aucune reprise ne s'arme : ni à la fin de la suite, ni après un stop de Didier ou un
+   « regarde » qui la coupe, ni à la fin d'un geste qui la suit (pivot T95 compris).
+
+Mineurs : `derniere` non dite = abandon (ci-dessus) ; tests ajoutés pour un stop de Didier ou un
+« regarde » suivi d'une issue « arrived » non finale de l'étape coupée, un nouvel ordre de David et
+un pivot T95 en cours de suite, un objet à 55 m et à 40 m pile au tableau. **Non fait** : couper une
+étape en vol à 300 s. La borne est lue au départ de chaque étape ; une suite dure donc au plus
+300 s plus une étape, elle-même bornée à 60 s par `goto.py`. Couper en vol demanderait un « stop »
+de plus, sans gain de sécurité. **Garde « séance »** : laissée telle quelle. Un ordre de David passe
+hors séance (R2 ne vise que les initiatives) ; une suite aussi, ses étapes comprises.
+
+**Risque à mesurer en sim** : une étape de 10 m à la vitesse du sim doit tenir dans les 60 s de
+`goto.py`. Mesuré à la fumée du 10/12 : 3,2 m en 10 s, donc environ 35 s. Une vitesse réduite
+(fader, rue) peut la faire finir en « etape_timeout ». C'est un abandon sûr, mais la suite
+s'arrête.
+
+Tests gravés, et une mutation par garde qui les fait rougir :
+
+- `didier_jeu/test/test_approche_par_etapes.py` (24 tests depuis la relecture Fable) ;
+- `didier_rehearsal/test/test_director_etapes.py` (14) ;
+- `theatre_contrats/test/test_objets.py` (+4) et `test_corps_etat.py` (+1) ;
+- `didier_perception/test/test_tableau.py` (+3) ;
+- `didier_vision/test/unit/test_move_task.py` (+5, le test croisé du point 1).
+
+**Réplique vérifiée** (10/12, 8 appels, API Anthropic directe ; brut
+[`2026-12-10-t115-approche.json`](../seances/bancs/2026-12-10-t115-approche.json)) : code de prod, personnage
+« bougon », banc à 22 m `par_etapes`, « Rapproche-toi du banc » et « Va voir le banc, là-bas »,
+2 tirages chacun. Résultats :
+
+- `aller_voir` émis 4 fois sur 4 ;
+- après `PARTI_LOIN`, Didier dit qu'il y va 4 fois sur 4 (« Vingt-deux mètres, David, pour un banc !
+  Bon, j'y vais… ») ;
+- jamais « trop loin », jamais d'arrivée prétendue ;
+- « boulons » une fois (bougon, T114).
+
+Épreuves à rejouer en sim : `objets`, `a1`, `conversation`, `corps_sur`. L'épreuve `objets` grave
+le nouveau contrat depuis le 10/12 (elle était rouge 9/13 sur `d2ea0815` : son E2 testait encore le
+refus). **E2a-e**, banc à 22 m :
+
+- accepté `par_etapes`, la garde de la bouche le laisse passer ;
+- une première étape arrêtée à au moins la distance moins 10 m (12,3 m attendus) ;
+- roues : au plus 10,5 m pour cette étape, arrivée en 75 s au plus ;
+- étape 2 envoyée seulement après la fin de l'étape 1.
+
+**E2f-h**, vélo à 45 m : refusé « pas_ici » par la bouche et par le sélecteur, sans « j'y vais » ;
+aucun ordre, aucune roue.
 
 ## 10. Limites de cette étude
 

@@ -203,7 +203,17 @@ def test_pied_go_stop_attente_et_verrou():
         tc.corps(corps(cause, "arrete"), 1200)
         assert tc.vue(1500)["pied"] == {"classe": "stop", "etat": "Stop", "texte": texte, "bouton": "go"}
     tc.corps(corps("didier_pause", "arrete"), 1300)       # une pause de Didier n'est pas un STOP de David
-    assert tc.vue(1500)["pied"]["classe"] == "go"
+    assert tc.vue(1500)["pied"] == {"classe": "attente", "etat": "Arrêté", "texte": "par Didier (pause)",
+                                    "bouton": "stop"}      # … ni « en route » (séance du 09/12)
+    brut = json.loads(corps("didier_lubie", "arrete"))
+    brut.update(qui_relance="didier", repart_dans_s=3.4)
+    tc.corps(json.dumps(brut), 1300)
+    assert tc.vue(1500)["pied"] == {"classe": "attente", "etat": "Arrêté",
+                                    "texte": "par Didier (lubie) · repart seul dans 4 s", "bouton": "stop"}
+    tc.corps(corps("aucune", "arrete"), 1300)
+    assert tc.vue(1500)["pied"] == {"classe": "attente", "etat": "Arrêté", "texte": "GO le relance", "bouton": "go"}
+    tc.corps(corps("aucune", "geste"), 1300)
+    assert tc.vue(1500)["pied"] == {"classe": "go", "etat": "Go", "texte": "en plein geste", "bouton": "stop"}
     for cause in ("corps_sur_verrou", "corps_sur_zone"):  # T59 : retenu par le corps sûr, le STOP reste
         tc.corps(corps(cause, "empeche"), 1400)
         assert tc.vue(1500)["pied"] == {"classe": "attente", "etat": "Retenu", "texte": "corps sûr",
@@ -833,21 +843,21 @@ def test_d45_go_reapparu_quand_l_ecran_revient():
 
 
 # ---------------------------------------------------------------- D37 : le pied juge comme la page scène (décision 65)
-def _paire(corps_age_s, seance_val, cause):
+def _paire(corps_age_s, seance_val, cause, marche="en_route"):
     from didier_web import paire_jeu
     topics = {}
     if corps_age_s is not None:
-        topics["corps/etat"] = {"msg": json.loads(corps(cause)), "age_s": corps_age_s}
+        topics["corps/etat"] = {"msg": json.loads(corps(cause, marche)), "age_s": corps_age_s}
     if seance_val is not None:
         topics["rehearsal/state"] = {"msg": {"seance": seance_val}, "age_s": 0.0}
     return paire_jeu.etat(topics)["allume"]
 
 
-def _pied_allume(corps_age_s, seance_val, cause):
+def _pied_allume(corps_age_s, seance_val, cause, marche="en_route"):
     """Le pied de la télécommande, désarmé, SANS battement (il ne le lit plus) : ce qu'il allume."""
     tc, _, _ = faire(corps_cause=None, seance=None, battement=False)
     if corps_age_s is not None:
-        tc.corps(corps(cause), 20000 - int(corps_age_s * 1000))
+        tc.corps(corps(cause, marche), 20000 - int(corps_age_s * 1000))
     if seance_val is not None:
         tc.seance(json.dumps({"seance": seance_val}), 0)
     return {"go": "go", "stop": "stop"}.get(tc.vue(20000)["pied"]["classe"])
@@ -866,6 +876,9 @@ CAS_PIED = [  # (âge de corps/etat en s ou None = jamais reçu, séance, cause)
     ((1.0, "en_cours", "corps_sur_zone"), None),
     ((10.0, "en_cours", "corps_sur_verrou"), None),         # périmé : aucun retour du robot
     ((1.0, "en_cours", "aucune"), "go"),                    # sans battement : le jeu répond, GO
+    ((1.0, "en_cours", "didier_pause", "arrete"), None),    # 09/12 : arrêté par Didier, jamais GO
+    ((1.0, "en_cours", "aucune", "arrete"), None),          # arrêté sans cause : GO le relance, rien d'allumé
+    ((1.0, "en_cours", "aucune", "geste"), "go"),           # en plein geste : il roule
 ]
 
 

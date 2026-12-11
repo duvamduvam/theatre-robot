@@ -266,3 +266,110 @@ class SpontaneousPolicy:
         if moving:
             self._remarked.add(passing_poi)
         return True
+
+
+# ---------------------------------------------------------------- mémoire des directions (S4-d)
+# Étude S4 §8, « S4-d en trois règles » : (2) la règle 3c s'appuie sur un FAIT donné au régisseur,
+# la liste des objets déjà commentés ; (3) FERMETURE : chaque direction porte un numéro et se ferme,
+# jouée par une réplique, ou périmée après deux ; le régisseur reçoit les directions fermées et n'a
+# pas le droit de les redonner (la « pancarte violette » du 06/12, redonnée tour après tour).
+# Rien n'est filtré ici : ce sont des faits pour son contexte, le banc mesure ce qu'il en fait.
+DIRECTION_REPLIQUES_MAX = 2   # une direction non servie est périmée après deux répliques de Didier
+RELANCES_MAX = 2              # 3c : deux relances au plus -> au-delà de 1 + 2 directions, « assez commenté »
+FERMEES_MAX = 6               # directions fermées données au régisseur (les plus récentes)
+FERMEE_MAX_CHARS = 120        # chacune tronquée : le contexte du régisseur reste court
+JOUEE, PERIMEE, REMPLACEE = "jouée", "périmée", "remplacée"
+
+
+def _meme_texte(texte: str) -> str:
+    return " ".join(texte.casefold().split()).strip(" .!?…")
+
+
+class MemoireDirections:
+    """Les directions du régisseur, numérotées, et les objets qu'elles ont nommés. Au plus une
+    direction OUVERTE (celle du tableau de situation) ; toute nouvelle direction ferme la
+    précédente (« remplacée »). Une direction au MÊME texte (casse, espaces et ponctuation finale
+    près) que l'ouverte ou qu'une déjà donnée n'est pas neuve : elle ne prend pas de numéro, ne se
+    rouvre pas (banc S4-d du 09/12 : Haiku recopiait mot pour mot la direction en cours de sa
+    mémoire). Seule l'identité compte : aucune lecture du sens. Non thread-safe : le verrou est
+    celui du node."""
+
+    def __init__(self):
+        self._numero = 0
+        self._ouverte: Optional[dict] = None
+        self._fermees: list = []        # [(numéro, texte, comment)], la plus ancienne d'abord
+        self._commentes: dict = {}      # objet -> nombre de directions qui l'ont nommé
+        self._donnees: set = set()      # textes (_meme_texte) de toutes les directions numérotées
+
+    @property
+    def ouverte(self) -> Optional[int]:
+        return self._ouverte["n"] if self._ouverte else None
+
+    def ouvrir(self, texte: str, objet: Optional[str]) -> tuple:
+        """Nouvelle direction -> (son numéro, numéro de celle qu'elle remplace ou None) ;
+        (None, None) si elle n'est pas neuve (même texte qu'une direction déjà donnée) : rien ne
+        change, l'appelant la traite comme `null`. `objet` : un nom DU TABLEAU (validé par
+        l'appelant), compté comme commenté."""
+        if _meme_texte(texte) in self._donnees:
+            return None, None
+        self._donnees.add(_meme_texte(texte))
+        remplacee = self._fermer(REMPLACEE)
+        self._numero += 1
+        self._ouverte = {"n": self._numero, "texte": texte.strip(), "servie": False, "repliques": 0}
+        if objet:
+            self._commentes[objet] = self._commentes.get(objet, 0) + 1
+        return self._numero, remplacee
+
+    def servie(self, numero: int) -> None:
+        """La direction est partie en tour spontané : la prochaine réplique de Didier la joue."""
+        if self._ouverte is not None and self._ouverte["n"] == numero:
+            self._ouverte["servie"] = True
+
+    def replique_didier(self) -> Optional[tuple]:
+        """Didier vient de dire une réplique -> (numéro, comment) de la direction qu'elle ferme,
+        ou None."""
+        o = self._ouverte
+        if o is None:
+            return None
+        o["repliques"] += 1
+        comment = JOUEE if o["servie"] else (PERIMEE if o["repliques"] >= DIRECTION_REPLIQUES_MAX else None)
+        if comment is None:
+            return None
+        self._fermer(comment)
+        return o["n"], comment
+
+    def _fermer(self, comment: str) -> Optional[int]:
+        o, self._ouverte = self._ouverte, None
+        if o is None:
+            return None
+        self._fermees = (self._fermees + [(o["n"], o["texte"], comment)])[-FERMEES_MAX:]
+        return o["n"]
+
+    def assez_commente(self, objet: str) -> bool:
+        return self._commentes.get(objet, 0) > RELANCES_MAX
+
+    def oublier_objets(self) -> None:
+        """Nouvelle traversée (route restart) : chaque objet redevient neuf."""
+        self._commentes.clear()
+
+    def reset(self) -> None:
+        """Changement de personnage : sa mémoire part avec le transcript (les numéros continuent)."""
+        self._ouverte = None
+        self._fermees = []
+        self._commentes.clear()
+        self._donnees.clear()
+
+    def texte(self) -> str:
+        """Section « Ta mémoire » du message du régisseur ; "" si vide. Texte EXACT gravé."""
+        lignes = []
+        if self._commentes:
+            lignes.append("Objets déjà commentés : " + "; ".join(
+                f"{nom} ({n} fois{', assez commenté' if n > RELANCES_MAX else ''})"
+                for nom, n in self._commentes.items()) + ".")
+        if self._ouverte is not None:
+            lignes.append(f"Direction en cours, n°{self._ouverte['n']} : « {self._ouverte['texte']} » "
+                          "(rends null si elle tient toujours).")
+        if self._fermees:
+            lignes.append("Directions fermées, ne les redonne pas : " + " ; ".join(
+                f"n°{n} « {t[:FERMEE_MAX_CHARS]} » ({c})" for n, t, c in self._fermees) + ".")
+        return "\n".join(lignes)

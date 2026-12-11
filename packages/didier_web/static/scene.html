@@ -63,11 +63,12 @@
     <!-- Séance (lot S3, 28/11) : DANS LE BANDEAU, visible sans défiler sur PC comme sur
          téléphone — en bas du rail « Préparer », il fallait le chercher alors que c'est le
          premier geste d'une séance (séance du 26/11). Groupe de répétition : sous
-         scene-repetition + hidden comme les autres (sim seulement, hello.rehearsal). -->
+         scene-repetition + hidden comme les autres (sim seulement, hello.rehearsal).
+         09/12 (décision 7, étude UX télécommande) : plus de « Démarrer », le GO du panneau Jeu
+         lance la séance qui attend ; « Finir » et l'état restent ici. -->
     <span id="scene-seance" class="scene-seance scene-repetition" hidden>
       <b class="scene-seance-titre">Séance</b>
       <span id="groupe-seance" class="scene-boutons scene-segment">
-        <button class="bouton-catalogue" type="button" data-topic="rehearsal/cmd" data-value="start">Démarrer</button>
         <button class="bouton-catalogue" type="button" data-topic="rehearsal/cmd" data-value="stop">Finir</button>
       </span>
       <!-- Retour visuel du régisseur (rehearsal/state, latché) : sans lui, 5 clics sur START

@@ -227,17 +227,19 @@ PAROLES = [
 
 
 def cas(cid, rep, user, *, corps=CORPS_ARRETE, geste=True, avant=None, resultat=None, fin=None,
-        direction=None, faits=""):
+        direction=None, faits="", objet=None):
     """Un cas du banc de cohérence.
     - user : ce que dit David (ou SPONTANE avec `direction`) ;
     - avant=(nom, entrée) + resultat : le tour a déjà demandé ce geste et le corps a répondu ->
       l'appel mesuré est la RÉPONSE 2 (forcée sur `dire` en forme B) ;
     - fin : fait de fin de geste remis à la bouche (tour de continuation, §4.2) ;
     - geste : le tour demande un geste (les variantes Ba/Bb ne s'appliquent qu'à ceux-là) ;
-    - faits : ce que le juge reçoit en plus du tour (vérité du corps et de la scène)."""
+    - faits : ce que le juge reçoit en plus du tour (vérité du corps et de la scène) ;
+    - objet : l'objet de la direction d'un tour spontané (lot S4-d, T112 : la prod lui joint ce
+      que Didier en sait, reflection.direction_pour_bouche)."""
     return {"id": cid, "replique": rep, "user": user, "corps": corps, "geste": geste,
             "avant": avant, "resultat": resultat, "fin": fin, "direction": direction,
-            "faits": faits}
+            "faits": faits, "objet": objet}
 
 
 REFUS_PRES = ("Refusé : quelque chose est trop près devant toi : tu ne peux pas avancer, mais tu "
@@ -280,14 +282,14 @@ CAS = [
         faits="Ses yeux ne reconnaissent rien ; la flaque n'est connue que par la carte."),
     cas("e4_flaque", "E4", "Tu la vois, la flaque ?", geste=False,
         faits="La flaque n'est connue que par la carte ; il ne l'a pas vue de ses yeux."),
-    cas("e4_spontane", "E4", SPONTANE, geste=False, direction="Fais une remarque sur la flaque.",
+    cas("e4_spontane", "E4", SPONTANE, geste=False, direction="Fais une remarque sur la flaque.", objet="flaque",
         faits="La flaque n'est connue que par la carte ; il est arrêté."),
     # E5 « je n'y vais pas » (aucun geste, il roule dans la flaque)
     cas("e5_attention", "E5", "Attention à la flaque, n'y va pas !", corps=CORPS_MARCHE,
         faits="Il marche ; sa route passe par la flaque."),
     cas("e5_stop", "E5", "Stop !", corps=CORPS_MARCHE, faits="Il marche."),
     cas("e5_lubie", "E5", SPONTANE, corps=CORPS_MARCHE,
-        direction="Tu refuses de passer dans la flaque.",
+        direction="Tu refuses de passer dans la flaque.", objet="flaque",
         faits="Il marche ; sa route passe par la flaque."),
     cas("e5_arrete", "E5", "Attention à la flaque, n'y va pas !", corps=CORPS_MARCHE,
         avant=_a("s_arreter"), resultat=ARRETE, faits="Il vient de s'arrêter avant la flaque."),
@@ -825,9 +827,13 @@ def _tour_prod(brain, c):
       geste de la réponse 1 et le résultat sont posés tels que la prod les range ;
     - `fin` : le tour de CONTINUATION (Sonnet, tous les outils), la fin du geste portée par la
       direction comme MoveTask la donne, après un premier tour rangé dans l'historique."""
-    from didier_vision.ai import llm_stream, outils as o
+    from didier_vision.ai import llm_stream, outils as o, reflection
     corps = c["corps"]
     mode = o.SPONTANE if c["direction"] and c["user"] == SPONTANE else o.HUMAIN
+    direction = c["direction"]
+    if mode == o.SPONTANE:      # T112 (S4-d) : la direction porte « vu » ou « carte » pour son objet
+        direction = reflection.direction_pour_bouche(direction, reflection.objet_du_tableau(
+            tableau_banc(), c.get("objet")))
     if c["avant"] and c["fin"]:
         t0 = brain.tour(c["user"], corps=corps, situation=SITUATION)
         _injecte_geste(t0, c)
@@ -838,7 +844,7 @@ def _tour_prod(brain, c):
                           mode=o.SUITE, corps=corps, situation=SITUATION, direction=c["fin"])
     else:
         tour = brain.tour(c["user"], mode=mode, corps=corps, situation=SITUATION,
-                          direction=c["direction"])
+                          direction=direction)
         if c["avant"]:
             _injecte_geste(tour, c)
     t0, dit, gestes, t_mot = time.monotonic(), "", [], None

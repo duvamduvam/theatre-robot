@@ -28,6 +28,7 @@ import math
 from dataclasses import dataclass
 
 from theatre_contrats import stringtime
+from theatre_contrats.donnees import LOOK_DEMANDE
 
 # Bornes matérielles de la consigne servo (voir robot/actions/servo.py :
 # INPUT_MIN=0, INPUT_MAX=99, mappés 0->0°, 99->max_pos=180°). On ne sort JAMAIS
@@ -103,6 +104,7 @@ class LookOrder:
     azimuth: float      # azimut équivalent, borné [-1, 1]
     hold_ms: int        # tenue bornée [LOOK_HOLD_MIN_MS, LOOK_HOLD_MAX_MS]
     saturated: bool     # angle demandé au-delà de la course (saturé)
+    demande: bool = False   # T107 : regard demandé (LOOK_DEMANDE vrai), le seul qui passe au-dessus de « parle »
 
 
 def parse_look(raw, course_deg):
@@ -112,6 +114,7 @@ def parse_look(raw, course_deg):
     sur "dir"). Compat : {"dir": "gauche"|"droite"|"devant"}, ou le nom seul
     (JSON ou brut, salve de test à la main) — casse et blancs ignorés. Tenue
     absente ou illisible -> défaut. `course_deg` : look_course_deg(gain du cou).
+    `LOOK_DEMANDE: true` (avec "angle_deg" seulement) : regard demandé (T107).
     JAMAIS d'exception (revue M2 : un payload hostile tuait le node de PROD) :
     entier JSON géant (OverflowError de math.isfinite / de la division),
     imbrication profonde (RecursionError de json), course nulle -> refus."""
@@ -130,7 +133,8 @@ def _parse_look(raw, course_deg):
             if isinstance(angle, bool) or not isinstance(angle, (int, float)) or not math.isfinite(angle):
                 return None
             raw_az = -angle / course_deg
-            return LookOrder(max(-1.0, min(1.0, raw_az)), _bounded_hold(hold_ms), abs(raw_az) > 1.0)
+            return LookOrder(max(-1.0, min(1.0, raw_az)), _bounded_hold(hold_ms), abs(raw_az) > 1.0,
+                             value.get(LOOK_DEMANDE) is True)
         direction = value.get("dir")
     else:
         direction, hold_ms = value, None

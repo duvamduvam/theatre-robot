@@ -11,7 +11,7 @@ l'écrivain calcule et que les lecteurs ne refont jamais :
   - le NOM UNIQUE à un instant (deux bancs : « banc » le plus proche, « banc 2 ») ;
   - la PÉREMPTION des objets vus (§6.4) : une vieille position est pire qu'aucune ;
   - la géométrie vue de Didier MAINTENANT (distance, azimut, côté, « dans le champ ») ;
-  - la règle `atteignable` (§6.5), à un seul endroit.
+  - la règle `atteignable` (§6.5), à un seul endroit, et sa sœur `par_etapes` (S4-d suite).
 Horloge injectée (secondes, monotone) : aucun sleep dans les tests.
 """
 import math
@@ -212,15 +212,23 @@ class TableauObjets:
         sortie = []
         for b, nom in zip(bruts, noms):
             d, a = b["distance"], b["azimut"]
-            atteignable = (b["repere"] in ("monde", "odom") and b["x"] is not None and d is not None
-                           and b["sigma_m"] <= SIGMA_ATTEIGNABLE_M and d <= contrat.PORTEE_M
-                           and ("carte" in b["sources"] or b["age"] < ATTEIGNABLE_VU_S))
+            # Position SÛRE : repère fixe (jamais `robot`), incertitude bornée, vu récemment ou
+            # connu de la carte. À portée -> `atteignable` (un geste) ; au-delà -> `par_etapes`
+            # (S4-d suite, 10/12 : Didier y va par étapes et réévalue à chaque arrêt ; un objet
+            # vu doit avoir été REVU depuis moins de ATTEIGNABLE_VU_S à chaque réévaluation).
+            sure = (b["repere"] in ("monde", "odom") and b["x"] is not None and d is not None
+                    and b["sigma_m"] <= SIGMA_ATTEIGNABLE_M
+                    and ("carte" in b["sources"] or b["age"] < ATTEIGNABLE_VU_S))
+            atteignable = sure and d <= contrat.PORTEE_M
+            # Pas au-delà de la borne du régisseur (relecture Fable T115, point 2) : plus loin, « pas ici ».
+            par_etapes = sure and contrat.PORTEE_M < d <= contrat.GOTO_MAX_DISTANCE_M
             sortie.append(Objet(
                 id=b["id"], nom=nom, desc=b["desc"], alias=tuple(b["alias"]), sources=b["sources"],
                 repere=b["repere"], x=_arrondi(b["x"], 3), y=_arrondi(b["y"], 3),
                 sigma_m=round(b["sigma_m"], 2), emprise_m=_arrondi(b["emprise"], 2), azimut_deg=_arrondi(a, 1), distance_m=_arrondi(d, 1),
                 cote=None if a is None else contrat.cote(a), en_vue=b["en_vue"],
-                vu_il_y_a_s=_arrondi(b["age"], 1), tour=b["tour"], atteignable=atteignable))
+                vu_il_y_a_s=_arrondi(b["age"], 1), tour=b["tour"], atteignable=atteignable,
+                par_etapes=par_etapes))
         return sortie
 
 

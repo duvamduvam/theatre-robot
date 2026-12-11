@@ -10,6 +10,7 @@ import pytest
 
 from didier_vision.ai import move_task as move_task_module
 from didier_vision.ai.move_task import CLOSE_FAILED_DIT, EARLY_REPLY_S, MoveTask
+from theatre_contrats import corps_etat
 from theatre_contrats.corps_etat import Geste
 
 DEMANDE = "fais le tour de la place"
@@ -156,6 +157,29 @@ def test_abandon_hors_bornes_dit_une_fois_puis_ferme_la_tache(raison, clair):
     assert not task.is_open() and task.pop_suite() == move_task_module.Suite(texte, True)
     assert task.on_fin_geste(_abort(raison), T0 + 2) is None        # republié 2 s plus tard : rien
     assert task.on_fin_geste(_arrive(), T0 + 3) is None
+
+
+ETAPE_BANC = {"cmd": "aller_voir", "objet": "le banc", "id": "carte/banc", "origine": "david", "n": 7}
+
+
+@pytest.mark.parametrize("raison", sorted(move_task_module.CONTINUE_REASONS))
+def test_etape_d_approche_abandonnee_ferme_la_tache(raison):
+    """Relecture Fable T115, point 1 (croisé avec le sélecteur, didier_jeu test_approche_par_etapes) :
+    une ÉTAPE d'approche par étapes abandonnée par une borne de manœuvre arrive PRÉFIXÉE
+    (corps_etat.raison_etape). Aucune de ces raisons ne poursuit la tâche : sans quoi le LLM
+    réémettait « aller voir », ordre neuf pour le sélecteur, et la suite repartait seule."""
+    task = MoveTask()
+    task.gesture_emitted("rapproche-toi du banc", False, T0, ETAPE_BANC)
+    code = corps_etat.raison_etape(raison)
+    assert code == "etape_" + raison and code not in move_task_module.CONTINUE_REASONS
+    texte = task.on_fin_geste(Geste(ETAPE_BANC, "abandonne", code, 14.0), T0 + 40)
+    assert texte == (
+        f"Ton geste « aller voir le banc » a été abandonné après 14 m : {corps_etat.raison_dite(raison)}. "
+        "Ta tâche, demandée par David : « rapproche-toi du banc », s'arrête là. Dis-le en personnage, en une "
+        "phrase : ne prétends JAMAIS l'avoir fini ; réponds avec `dire` seul.")
+    assert not task.is_open() and task.pop_suite() == move_task_module.Suite(texte, True)
+    # Le texte dit la raison d'origine (« tu étais bloqué »), pas « une raison inconnue ».
+    assert corps_etat.raison_dite("etape_stalled") == "tu étais bloqué"
 
 
 def test_abandon_sans_distance_connue():

@@ -77,9 +77,9 @@ function afficherJeu(msg) {
 
 function afficherPaire(paire) {
   // Grande paire STOP / GO (L4c) : AFFICHAGE SEUL, jugé par le pont (paire_jeu.py) sur corps/etat
-  // et rehearsal/state. STOP allumé = retenu par David jusqu'au GO ; GO allumé = en route ; aucune
-  // allumée = pas de retour du robot, séance pas lancée ou retenu par le corps sûr (T59). Ni l'envoi
-  // ni le STOP n'en dépendent.
+  // et rehearsal/state. STOP allumé = retenu par David jusqu'au GO ; GO allumé = en route ou en geste ;
+  // aucune allumée = pas de retour du robot, séance pas lancée, retenu par le corps sûr (T59) ou
+  // arrêté par Didier (09/12, le texte dit sa raison). Ni l'envoi ni le STOP n'en dépendent.
   const allume = paire && typeof paire === "object" ? paire.allume : null;
   document.querySelector(".jeu-stop").classList.toggle("jeu-allume", allume === "stop");
   document.querySelector(".jeu-go").classList.toggle("jeu-allume", allume === "go");
@@ -225,6 +225,14 @@ function envoyerJeu(cmd, bouton) {
     state.attenteAck.scene_stop = bouton;
     state.dernierBouton = bouton;
     return;
+  }
+  if (cmd === "go" && (state.seance === "attente" || state.seance === "terminee")) {
+    // Décision 7 de l'étude UX télécommande (29/11) : GO lance la séance qui ne tourne pas, comme la
+    // télécommande (telecommande_core/logique.py, _a_go) ; plus de bouton « Démarrer » à part
+    // (séance du 09/12 : 3e soirée jouée sans séance lancée, lubies et arrêts coupés). « terminee »
+    // aussi : sans « Démarrer », c'est le seul moyen de relancer après Finir ou le STOP de la régie
+    // (le régisseur rejoue alors la séance, director_node._start).
+    envoyerCmd("rehearsal/cmd", "start");
   }
   const ordre = { cmd: cmd, presence: true };
   if (cmd === "va_la") {

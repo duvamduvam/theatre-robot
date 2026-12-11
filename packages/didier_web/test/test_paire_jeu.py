@@ -30,7 +30,6 @@ def topics(cause="aucune", seance="en_cours", age_s=0.5, marche="en_route"):
     ("david_stop_voix", {"allume": "stop", "texte": "arrêté (voix) jusqu'au GO"}),
     ("david_route_off", {"allume": "stop", "texte": "arrêté (route off) jusqu'au GO"}),
     ("aucune", {"allume": "go", "texte": "en route"}),
-    ("didier_pause", {"allume": "go", "texte": "en route"}),        # Didier s'arrête de lui-même : pas un STOP
     ("corps_sur_verrou", {"allume": None, "texte": "retenu (corps sûr)"}),   # T59 : ni GO ni STOP
     ("corps_sur_zone", {"allume": None, "texte": "retenu (corps sûr)"}),
 ])
@@ -38,8 +37,34 @@ def test_seance_en_cours_stop_si_david_retient_sinon_go(cause, attendu):
     assert paire_jeu.etat(topics(cause)) == attendu
 
 
-@pytest.mark.parametrize("seance, texte", [("attente", "séance pas lancée"), ("terminee", "séance terminée"),
-                                           (None, "séance pas lancée"), ("n'importe", "séance pas lancée")])
+def corps_arrete(cause, qui, repart):
+    c = corps(cause, "arrete")
+    c.update(qui_relance=qui, repart_dans_s=repart)
+    return {"corps/etat": {"msg": c, "age_s": 0.5}, "rehearsal/state": {"msg": {"seance": "en_cours"}, "age_s": 1}}
+
+
+@pytest.mark.parametrize("cause, qui, repart, texte", [
+    ("didier_lubie", "didier", 4.2, "arrêté par Didier (lubie) · repart seul dans 5 s"),
+    ("didier_pause", "didier", None, "arrêté par Didier (pause) · repart seul"),
+    ("didier_stop", "didier", 0.0, "arrêté par Didier (il s'est arrêté) · repart seul dans 0 s"),
+    ("geste_fini", "didier", 3.0, "arrêté par Didier (geste fini) · repart seul dans 3 s"),
+    ("didier_pause", None, None, "arrêté par Didier (pause)"),
+    ("aucune", "david", None, "arrêté · GO le relance"),
+])
+def test_seance_du_09_12_un_arret_de_didier_n_est_jamais_en_route(cause, qui, repart, texte):
+    """Séance du 09/12 : un arrêt de Didier (pause, lubie, stop d'origine didier, geste fini) était
+    peint GO « en route ». Ni GO ni STOP : sa raison, et « repart seul » si c'est lui qui repart."""
+    assert paire_jeu.etat(corps_arrete(cause, qui, repart)) == {"allume": None, "texte": texte}
+
+
+def test_en_plein_geste_go_allume():
+    assert paire_jeu.etat(topics("aucune", marche="geste")) == {"allume": "go", "texte": "en plein geste"}
+
+
+@pytest.mark.parametrize("seance, texte", [("attente", "séance pas lancée · GO la lance"),
+                                           ("terminee", "séance terminée · GO la relance"),
+                                           (None, "séance pas lancée · GO la lance"),
+                                           ("n'importe", "séance pas lancée · GO la lance")])
 def test_seance_pas_en_cours_rien_d_allume_meme_sous_stop(seance, texte):
     assert paire_jeu.etat(topics("david_stop_console", seance)) == {"allume": None, "texte": texte}
 
@@ -62,7 +87,7 @@ def test_illisible_ou_absent_ne_leve_pas_et_n_allume_rien(t):
 def test_rehearsal_state_illisible_vaut_pas_lancee():
     t = topics()
     t["rehearsal/state"] = {"msg": "en_cours", "age_s": 0.1}
-    assert paire_jeu.etat(t) == {"allume": None, "texte": "séance pas lancée"}
+    assert paire_jeu.etat(t) == {"allume": None, "texte": "séance pas lancée · GO la lance"}
 
 
 def test_build_state_porte_la_paire():

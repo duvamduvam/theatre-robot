@@ -132,6 +132,11 @@ def impro_allumee(etat: Optional[EtatImpro]) -> bool:
 
 
 # ================================================================ jeu/proposition (scénariste)
+# Lot S4-d (T111, décision du 09/12 sur E5) : la seule proposition que le sélecteur retient
+# aujourd'hui, « s'arrêter » — un ARRÊT de la route, relayé comme un « stop » d'origine
+# « didier ». Jamais un départ. Les autres `quoi` (bugs, lubies : lot I3) sont refusés.
+PROPOSITION_ARRET = "s_arreter"
+
 @dataclass(frozen=True)
 class Proposition:
     quoi: str
