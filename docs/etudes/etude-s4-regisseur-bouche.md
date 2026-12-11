@@ -729,6 +729,51 @@ carte, une flaque » de la scène flaque devient « Une flaque, je crois »).
 Le tour spontané « fais une remarque sur la flaque » dit encore « elle me regarde de travers »
 (2 sur 2, T112 inchangé). Mesures petites : orientation, pas une référence.
 
+### Corrections S4-e (11/12) : trois défauts de cohérence de la parole
+
+Branche `s4-e-coherence`, empilée sur `s4-d-regisseur`, commits locaux, aucune sim jouée. Banc
+`tools/banc_s4_d.py --etape s4e` sur le code de prod (régisseur `Reflector` et bouche
+`StreamingBrain`, API Anthropic directe, Haiku seul), 81 appels ; brut
+[`seances/bancs/2026-12-11-s4-e-coherence.json`](../seances/bancs/2026-12-11-s4-e-coherence.json).
+
+- **T113, « du gravier et des pigeons ».** La source est le socle de la bouche : « des opinions
+  TRÈS tranchées sur des sujets sans enjeu : les pigeons, les ronds-points, le gravier des
+  parcs… ». En tour spontané, sans rien à dire, la bouche pose ces exemples autour d'elle. Au
+  banc, le nouvel exemple revient de la même façon (« plus calme qu'un dimanche à la sauce
+  blanche »), ce qui confirme le mécanisme. Correction : les exemples deviennent des sujets qu'on
+  ne voit pas (la sauce blanche, la cuisson des frites, l'heure d'été). La règle des opinions
+  absurdes, décidée en atelier, ne change pas (`personas.PERSONA_SOCLE`). La bouche seule, sur les
+  trois directions sans objet qui avaient donné les pigeons le 09/12 : 0 sur 9 avant comme après.
+  L'invention est rare (3 sur 14 le 09/12), et cet échantillon ne la départage pas.
+  **Le relais reste ouvert** : le régisseur qui lit « je vois surtout du gravier et des pigeons »
+  dans la transcription en fait un fait de sa situation (« un quai de gravier, entouré de
+  pigeons ») et le sujet de sa direction, 3 fois sur 3. Une règle de prompt (« ce que Didier dit
+  voir n'en devient pas un fait ») a été essayée : toujours 3 sur 3. Elle est retirée. Aucun filtre.
+- **T112, « la flaque me regarde de travers ».** La direction écrite à la main n'existe plus en
+  prod : `chat_prompt` n'est publié que par `reflection_node`, depuis la direction du régisseur,
+  à laquelle `direction_pour_bouche` ajoute ce que Didier sait de l'objet. Seul le cas
+  `e4_spontane` de `banc_s4_0.py` emprunte encore ce chemin. En prod, un texte écrit à la main
+  passe par la **consigne de la régie** (`chat_instruction`, page scène). Le régisseur la lit, et
+  la bouche aussi. Mesuré sur ce chemin (« Fais une remarque sur la flaque. », 6 tours) :
+  « regarde » 0 fois sur 6. Il reste une personnification légère, que le régisseur écrit lui-même
+  dans sa direction (« comme si elle l'agaçait », « elle attend quelqu'un ») : « elle me nargue »
+  2 fois, « elle m'attend » ou « elle attend quelqu'un » 2 fois. Ce n'est pas un « voir », et rien
+  n'est codé pour ça. Une seule réplique est ambiguë : « je la vois pas bien ».
+- **Ligne 7 (T114), « s_arreter » jamais choisi en marche.** La ligne que reçoit le régisseur
+  quand Didier croise un objet disait encore « s'il en parle, une seule phrase courte, en
+  marchant, **sans annoncer qu'il s'arrête** » (lot S1, avant que l'action existe). C'est le seul
+  tour où Didier parle de lui-même en marche, et la ligne y interdisait l'arrêt. Une direction du
+  banc la recopie mot pour mot. Correction : « s'il en parle en marchant, une seule phrase
+  courte ; s'il s'arrête, c'est l'action "s_arreter" » (`reflection.build_messages`). Scène E5
+  (Didier vient de dire « je n'y vais pas », la flaque entre) : **0 sur 3 avant, 2 sur 3 après**.
+  Dans la scène « flaque » sans refus, c'est toujours 0 sur 12, et c'est cohérent : aucune de ces
+  directions ne le fait refuser, il grogne et avance. Une phrase de plus (« il repart de lui-même
+  peu après ») a été essayée : 0 sur 12 dans la scène « flaque », 3 sur 3 en E5, soit un écart
+  dans le bruit avec la ligne seule. Elle est retirée. Vus au banc, non corrigés : pour « le truc
+  en face », le régisseur choisit l'éléphant, qui est à gauche. Après l'arrêt, la bouche du banc
+  ignore souvent la direction : le banc ne lui donne ni la question de David ni sa réponse, et
+  une fois elle dit voir l'éléphant.
+
 ### Décision du 09/12 au soir : un objet lointain, Didier y va par étapes (codé le 10/12, T115)
 
 Séance du 09/12, point 3 : « rapproche-toi » du banc à ~22 m était refusé « pas_ici »
