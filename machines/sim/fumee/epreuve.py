@@ -16,6 +16,11 @@ from .sim import Sim
 
 SECRET_ANTHROPIC = Path.home() / ".config/didier/secrets.env"
 SECRET_OPENROUTER = Path.home() / ".config/didier/vision-conf-secret"
+# Client web extérieur (10/12, T116) : une page scène restée ouverte dans un navigateur se reconnecte
+# seule au pont web dès le démarrage de la sim et prend l'écriture ; les épreuves qui en ont besoin
+# (sono, audio) le disent par cette marque et sortent sans compteur. Pas un défaut de Didier : invalide.
+MARQUE_CLIENT_EXTERIEUR = "CLIENT WEB EXTÉRIEUR"
+AUTH_ECRIVAIN = re.compile(r"\[([0-9]+)\.[0-9]+\] \[[^\]]*web_bridge[^\]]*\]: auth web acceptée id=\S+ writer=True")
 
 
 class Contexte:
@@ -86,13 +91,23 @@ class Contexte:
             self._maintenu = maintenant
 
 
-def verdict_script(texte, rc, ep, gardien=None) -> dict:
+def heure_client_exterieur(journal_robot: str):
+    """« HH:MM » (heure locale) de la dernière prise d'écriture du pont web au journal du robot, ou None."""
+    t = AUTH_ECRIVAIN.findall(journal_robot)
+    return time.strftime("%H:%M", time.localtime(int(t[-1]))) if t else None
+
+
+def verdict_script(texte, rc, ep, gardien=None, heure_exterieur=None) -> dict:
     """Verdict d'une épreuve script à partir de son journal (motif de la ligne « N OK, M KO »)."""
     r = {"id": ep.id, "attendu": ep.attendu, "ok": 0, "ko": 0, "journal": ep.id + ".log"}
     lignes = [l for l in texte.splitlines() if re.search(ep.motif, l)]
     compte = re.findall(r" ([0-9]+) OK, ([0-9]+) KO", lignes[-1]) if lignes else []
     if gardien:
         return {**r, "statut": "invalide", "detail": "invalide : " + gardien}
+    if not compte and MARQUE_CLIENT_EXTERIEUR in texte:
+        return {**r, "statut": "invalide", "detail": "invalide : une page scène est ouverte (client web extérieur "
+                "connecté {}) — fermer l'onglet et rejouer".format("à " + heure_exterieur if heure_exterieur
+                                                                    else "avant l'épreuve")}
     if not compte and "mesure invalide" in texte.lower():
         return {**r, "statut": "invalide", "detail": "invalide : enregistreur des captures mort (MESURE INVALIDE, "
                                                      "code {}) — défaut du banc, pas de Didier".format(rc)}
@@ -130,7 +145,10 @@ def executer_script(f, ep) -> dict:
         if proc.poll() is None:
             f.sy.tuer(proc)
     f.sim.copier_captures(ident, cap)
-    return verdict_script(journal.read_text(encoding="utf-8", errors="replace"), proc.poll(), ep, gardien)
+    texte = journal.read_text(encoding="utf-8", errors="replace")
+    heure = (heure_client_exterieur(f.sy.sortie(["docker", "logs", sim.dans("robot")])[1])
+             if MARQUE_CLIENT_EXTERIEUR in texte else None)
+    return verdict_script(texte, proc.poll(), ep, gardien, heure)
 
 
 def tete_possible(f):
@@ -148,7 +166,14 @@ def une_fois(f, ep) -> dict:
     if ep.id == "image":
         return images.phase(f)
     if ep.id == "demarrage":
-        return f.sim.preparer(ep, sonder=False) or {"id": ep.id, "statut": "vert", "journal": "demarrage.log",
+        panne = f.sim.preparer(ep, sonder=False)
+        if not panne and (heure := heure_client_exterieur(f.sy.sortie(["docker", "logs", sim.dans("robot")])[1])):
+            # Avant toute épreuve, personne d'autre ne devrait tenir l'écriture du pont web.
+            avis = ("client web extérieur connecté au pont web à {} avant toute épreuve (page scène ouverte ?) : "
+                    "sono et audio seront invalides — fermer l'onglet".format(heure))
+            f.notes.append(avis)
+            dit("⚠️ " + avis)
+        return panne or {"id": ep.id, "statut": "vert", "journal": "demarrage.log",
                                                     "detail": "{n} conteneurs, domaine 43 dans chacun, colcon ×{n}, "
                                                               "nœuds attendus, monde {m}, headless".format(
                                                                   n=len(sim.SERVICES), m=ep.cle_sim[0])}

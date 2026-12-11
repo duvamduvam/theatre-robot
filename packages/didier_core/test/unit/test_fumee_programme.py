@@ -456,6 +456,59 @@ def test_invalide_par_la_chaleur_rejouee_seule_puis_verte(tmp_path):
     assert len(sy.ups()) == 4   # sim du démarrage (partagée par a1), puis une sim neuve par rejeu, puis objets
 
 
+# T116 (10/12) : une page scène restée ouverte prend l'écriture du pont web dès le démarrage de la
+# sim ; sono et audio sortaient ROUGES (fumées du 09/12 22:14 et 23:30). C'est le banc, pas Didier.
+AUTH_PAGE = ("[web_bridge-12] [INFO] [1796855640.123456789] [didier.web_bridge_node]: "
+             "auth web acceptée id=7 writer=True\n")   # 1796855640 = 2026-12-09 22:34 UTC
+PAGE_OUVERTE = "PRÉCONDITION : CLIENT WEB EXTÉRIEUR, le 1er client n'a pas la main (une page scène est ouverte ?)\n"
+
+
+class FauxPageOuverte(Faux):
+    """Le journal du robot montre une page scène qui a pris l'écriture avant toute épreuve."""
+
+    def sortie(self, cmd, *a, **k):
+        if list(cmd[:2]) == ["docker", "logs"] and cmd[-1] == "didier-sim-robot":
+            self.cmds.append(list(cmd))
+            return 0, "Summary: 5 packages finished [1min]\n" + AUTH_PAGE
+        return super().sortie(cmd, *a, **k)
+
+
+@pytest.fixture
+def utc(monkeypatch):
+    monkeypatch.setenv("TZ", "UTC")
+    import time
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_heure_du_client_exterieur_lue_au_journal_du_robot(utc):
+    script = "[web_bridge-12] [INFO] [1796855700.5] [didier.web_bridge_node]: auth web acceptée id=9 writer=False\n"
+    assert epreuve.heure_client_exterieur(AUTH_PAGE + script) == "22:34"
+    assert epreuve.heure_client_exterieur(script) is None
+
+
+@pytest.mark.parametrize("script", ["validate-sono.sh", "validate-audio.sh"])
+def test_page_scene_ouverte_invalide_jamais_rouge_ni_rejouee(tmp_path, utc, script):
+    ep_id = next(e.id for e in PLAN if e.script == script)
+    sy = FauxPageOuverte(comptes={script: [(PAGE_OUVERTE, 2)]})
+    f = contexte(tmp_path, sy)
+    r = epreuve.derouler(f, plans.choisir(PLAN, [ep_id]))
+    assert r[-1]["id"] == ep_id and r[-1]["statut"] == "invalide"
+    assert r[-1]["detail"] == ("invalide : une page scène est ouverte (client web extérieur connecté à 22:34) "
+                               "— fermer l'onglet et rejouer")
+    assert sy.lances == [script]   # rejouer n'y changerait rien : la page se reconnecte seule
+    assert f.notes.count("client web extérieur connecté au pont web à 22:34 avant toute épreuve (page scène "
+                         "ouverte ?) : sono et audio seront invalides — fermer l'onglet") == 1
+    assert rapport.verdict(r)[0] == "invalide"
+
+
+def test_les_deux_scripts_portent_la_marque_de_la_page_ouverte():
+    for script in ("validate-sono.sh", "validate-audio.sh"):
+        assert epreuve.MARQUE_CLIENT_EXTERIEUR in (SIM / script).read_text(encoding="utf-8")
+
+
 def test_un_rejeu_ecrit_ses_captures_dans_son_propre_dossier(tmp_path):
     """30/11 : le rejeu écrivait dans le dossier du passage avorté et comptait ses mesures (chantiers
     19/21 : 21 consignes pour 11 lubies). Un dossier de captures par ESSAI, jamais par épreuve."""
