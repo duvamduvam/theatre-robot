@@ -327,6 +327,12 @@ phrase déjà gravée « ton corps redémarre : il ne peut pas bouger pour l'ins
 dit en personnage. Pas de protocole texte de rechange, pas de filtre. L'arrêt à la voix n'est
 pas concerné : il ne passe pas par le LLM (`emergency.py`, mots d'arrêt).
 
+Fournisseur OpenRouter SEUL (`chat_llm_provider` = openrouter, ou pas de clé Anthropic ; T102,
+11/12) : ce n'est pas un secours, c'est la configuration. La bouche ne reçoit alors AUCUN outil de
+geste, son prompt porte `CONSIGNE_PAROLE` et jamais « ton corps redémarre » (réservée au vrai
+secours, quand Anthropic échoue en cours de séance). Choix fait une fois au démarrage, là où le
+fournisseur est résolu (`llm_providers.gestes_offerts`, `chat_node`).
+
 Garde ajoutée à la relecture Fable de S4-a (B1, 09/12) : une réponse n'est acceptée que si son
 outil fait partie de ceux ENVOYÉS au fournisseur qui a servi (`llm_stream.Tour.reponse`). Un
 secours qui désobéit à son `tool_choice` et rend `avancer` est ignoré (aucun geste, réponse vide).

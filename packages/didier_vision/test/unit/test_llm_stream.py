@@ -307,3 +307,29 @@ def test_b1_ce_qui_est_accepte_du_fournisseur_nominal(brain):
     """Ce qui est ACCEPTÉ en retour : exactement les outils envoyés à CE fournisseur."""
     brain.bouche._reponses = [_geste("avancer", '{"metres": 3}')]
     assert _joue(brain.tour("Avance.")) == [outils.Geste("avancer", {"metres": 3})]
+
+
+def test_t102_openrouter_seul_parole_seule_sans_phrase_de_redemarrage(tmp_path):
+    """T102 : fournisseur OpenRouter SEUL = aucun outil de geste, consigne de parole vraie, et
+    jamais « ton corps redémarre » (réservée au secours en cours de séance, test plus haut)."""
+    from didier_vision.ai import llm_providers, personas
+    gestes = llm_providers.gestes_offerts(True, llm_providers.PROVIDER_OPENROUTER)
+    prompt = personas.compose_system_prompt("naif", move=gestes)
+    ChatDB.configure(str(tmp_path / "t102.db"))
+    b = StreamingBrain(model="anthropic/claude-haiku-5.5", base_url="https://or",
+                       system_prompt=prompt, gestes=gestes, provider="openrouter",
+                       client_factory=lambda: pytest.fail("vrai client appelé"))
+    b.backends = [_Fournisseur("openrouter", _dire("Je ne bouge pas."))]
+    _joue(b.tour("Avance."))
+    requete = b.backends[0].requetes[0]
+    assert requete["outils"] == ["dire"]
+    assert "redémarre" not in " ".join(requete["system"])
+    assert outils.CONSIGNE_PAROLE in prompt
+    assert outils.CONSIGNE_OUTILS not in prompt
+
+
+def test_t102_les_gestes_restent_offerts_avec_anthropic_et_le_mouvement_branche():
+    from didier_vision.ai import llm_providers as lp
+    assert lp.gestes_offerts(True, "anthropic") is True
+    assert lp.gestes_offerts(False, "anthropic") is False
+    assert lp.gestes_offerts(True, "openrouter") is False
