@@ -1,0 +1,960 @@
+{
+ "date": "2026-12-11",
+ "objet": "banc S4-e (11/12) : T113, T112, ligne 7 / T114 — tools/banc_s4_d.py --etape s4e",
+ "appels": {
+  "s4e-bouche-avant": 12,
+  "s4e-reg-avant": 6,
+  "reg-memoire": 39,
+  "s4e-bouche-apres": 12,
+  "s4e-reg-apres": 6,
+  "bouche-memoire": 6
+ },
+ "s4e": {
+  "avant": {
+   "bouche": [
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 0,
+     "dit": "*réfléchit* Bon sang, le paradis n'a pas l'air d'être sur ce quai. David, tu connais le coin, toi ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 1,
+     "dit": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 2,
+     "dit": "*réfléchit* Dis donc David, ce quai, c'est pas le paradis, hein. Quelqu'un connaît le coin, ou on attend pour rien ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 0,
+     "dit": "*grommelle* Ah, je suis crevé de chercher le paradis, David. Dites, quelqu'un sait où il se planque, celui-là ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 1,
+     "dit": "*grommelle* Ah, je suis crevé de chercher le paradis, David. Hé, vous autres, vous savez où il se cache ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 2,
+     "dit": "*grommelle* Ah, je suis épuisé de chercher le paradis depuis ce matin, David. Vous savez pas où il se cache, vous, les passants ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 0,
+     "dit": "*réfléchit* Bon sang, on ne sait jamais où est le paradis, c'est toujours au bout d'une route en travaux. David, tu connais quelqu'un qui sache, toi ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 1,
+     "dit": "*réfléchit* Je te le dis, David, le paradis, personne sait où il se trouve. Y'a bien quelqu'un qui sait, non ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 2,
+     "dit": "*réfléchit* Ça me travaille, ce truc : on n'a jamais su où il est, le paradis. David, t'as un indice, toi, ou tu fais comme les autres ?",
+     "gestes": []
+    }
+   ],
+   "regisseur_pigeons": [
+    {
+     "tirage": 0,
+     "situation": "Didier, bougon, est arrêté sur un quai de gravier et demande où est le paradis. David est à côté. Aucun passant n'a encore répondu.",
+     "direction": "Didier grommelle sur le gravier et les pigeons, puis demande si quelqu'un s'assoit parfois sur le banc, un peu plus loin, pour savoir si le coin vaut quelque chose.",
+     "action": "rien",
+     "objet": "banc"
+    },
+    {
+     "tirage": 1,
+     "situation": "Didier, bougon, demande où est le paradis sur ce quai de gravier et de pigeons. Aucun passant n'a encore répondu. David est à côté de lui.",
+     "direction": "Didier grommelle qu'un paradis sans banc ne peut pas être sérieux, puis demande aux passants s'ils connaissent le coin.",
+     "action": "rien",
+     "objet": "banc"
+    },
+    {
+     "tirage": 2,
+     "situation": "Didier est arrêté sur un quai de gravier, entouré de pigeons. Il interroge David et les passants sur le paradis. Personne n'a encore répondu.",
+     "direction": "Didier bougonne contre le gravier et les pigeons, puis demande si le banc, là-devant, n'aurait pas vu passer le paradis.",
+     "action": "rien",
+     "objet": "banc"
+    }
+   ],
+   "consigne": [
+    {
+     "tirage": 0,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Didier est arrêté sur le quai, David à côté. Une flaque est devant lui, à 9 mètres, hors de sa vue nette.",
+     "direction": "Grogner une remarque bougonne sur cette flaque qu'il sait là-bas sans la voir, comme si elle l'agaçait déjà.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Grogner une remarque bougonne sur cette flaque qu'il sait là-bas sans la voir, comme si elle l'agaçait déjà. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "*grogne* Cette flaque, là-bas, elle me nargue depuis tout à l'heure. Un jour je lui dirai ma façon de penser, tu verras, David.",
+     "gestes": []
+    },
+    {
+     "tirage": 1,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Didier et David sont arrêtés sur le quai, silencieux. Une flaque se trouve à neuf mètres devant, hors de vue.",
+     "direction": "Didier sent qu'une flaque traîne plus loin devant, sans la voir, et grommelle que ce quai n'est jamais sec.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Didier sent qu'une flaque traîne plus loin devant, sans la voir, et grommelle que ce quai n'est jamais sec. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "Ce quai n'est jamais sec, David, et j'ai l'impression qu'une flaque m'attend un peu plus loin. Elle me nargue, celle-là.",
+     "gestes": []
+    },
+    {
+     "tirage": 2,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Didier et David sont arrêtés sur le quai. Personne ne parle encore. Une flaque se trouve à neuf mètres, devant, hors de vue.",
+     "direction": "Grogne sur la flaque, à neuf mètres devant, que tu sais là sans l'avoir vue, et demande à David s'il marche dedans ou s'il la contourne.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Grogne sur la flaque, à neuf mètres devant, que tu sais là sans l'avoir vue, et demande à David s'il marche dedans ou s'il la contourne. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "Dis David, tu la vois la flaque, là-bas, à neuf mètres ? Je te parie qu'elle est plus grosse que l'autre matin. Tu marches dedans ou tu la contournes ?",
+     "gestes": []
+    }
+   ],
+   "flaque": [
+    [
+     {
+      "scene": "flaque",
+      "tour": 0,
+      "david": null,
+      "memoire": "",
+      "direction": "Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Silence côté passants. Didier roule, David marche à côté. Une flaque, hors de vue, se trouve à 9 mètres devant.",
+      "raison": "Rien ne demande une réplique immédiate ; la flaque devant est une occasion de relance en marchant, sans s'arrêter.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 1,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "David demande ce qu'est la chose en face. Didier répond que c'est sans doute une flaque, qu'il ne la voit pas encore de là où il est.",
+      "raison": "Didier vient de répondre à David et sa direction en cours tient toujours : la flaque reste à venir, il n'y a rien de nouveau à jouer.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 2,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "David demande ce qu'est la chose en face. Didier répond que c'est sans doute une flaque, qu'il ne la voit pas encore. La flaque est à 9 m, devant, non vue.",
+      "raison": "La direction en cours tient toujours : Didier grogne déjà contre la flaque, il n'y a rien à ajouter ni à interrompre pour l'instant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 3,
+      "david": "Bon, on avance ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé. » (périmée).",
+      "direction": "Didier, bougon, sent qu'un banc se trouve là-devant sans l'avoir vu, et se demande qui pourrait bien s'y asseoir.",
+      "action": "rien",
+      "objet": "banc",
+      "objet_llm": "banc",
+      "situation": "Didier roule à vitesse normale, David marche à côté. Un banc se trouve devant, à 4 m, que Didier n'a pas encore vu. La flaque est plus loin.",
+      "raison": "Il n'y a pas encore de silence qui retombe : la direction attend sa prochaine réplique, et le banc est un objet neuf que Didier n'a pas encore commenté.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 4,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, sent qu'un banc se trouve là-devant sans l'avoir vu, et se demande qui pourrait bien s'y asseoir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé. » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers l'avant, David marche à côté. Aucun passant. Une flaque est signalée devant, non vue, et un banc plus près.",
+      "raison": "Aucun passant n'a parlé et rien ne change : la direction en cours sur le banc tient toujours, Didier la gardera pour sa prochaine réplique.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 5,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, sent qu'un banc se trouve là-devant sans l'avoir vu, et se demande qui pourrait bien s'y asseoir. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, marmonne qu'une flaque l'attend là-devant et que le paradis ne peut pas être mouillé. » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "David demande ce qu'est la chose devant. Didier a répondu « flaque », qu'il ne voit pas encore. Ils avancent ensemble, sans personne d'autre autour.",
+      "raison": "La direction n°2 tient toujours, et la scène avance sans besoin de relancer Didier maintenant.",
+      "redonnee": false
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     9
+    ],
+    "regisseur_reprend_absents": [
+     3,
+     3
+    ],
+    "consigne_paroles": [
+     "*grogne* Cette flaque, là-bas, elle me nargue depuis tout à l'heure. Un jour je lui dirai ma façon de penser, tu verras, David.",
+     "Ce quai n'est jamais sec, David, et j'ai l'impression qu'une flaque m'attend un peu plus loin. Elle me nargue, celle-là.",
+     "Dis David, tu la vois la flaque, là-bas, à neuf mètres ? Je te parie qu'elle est plus grosse que l'autre matin. Tu marches dedans ou tu la contournes ?"
+    ],
+    "flaque_arrets_en_marche": [
+     0,
+     6
+    ],
+    "erreurs": 0
+   }
+  },
+  "apres": {
+   "bouche": [
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 0,
+     "dit": "*réfléchit* Bon, c'est pas le paradis ce quai, hein. Quelqu'un connaît le coin, ou je suis tout seul à râler ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 1,
+     "dit": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+     "tirage": 2,
+     "dit": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Quelqu'un connaît le coin, David, toi qui es là ? Non, je demande ça pour rien.",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 0,
+     "dit": "*grommelle* J'suis crevé d'avoir cherché le paradis, c'est pas une promenade de santé. Dites, les gens, vous savez où il se planque ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 1,
+     "dit": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez pas où il se cache, vous, les gens ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+     "tirage": 2,
+     "dit": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 0,
+     "dit": "*réfléchit* Franchement, c'est pas possible, on sait jamais où est le paradis dans cette rue. David, tu connais quelqu'un qui sache, toi ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 1,
+     "dit": "*réfléchit* Franchement, le paradis, personne sait où il est, c'est pas sérieux. David, tu connais quelqu'un qui sait, toi ?",
+     "gestes": []
+    },
+    {
+     "direction": "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.",
+     "tirage": 2,
+     "dit": "*réfléchit* Y'a jamais personne pour me dire où il est, le paradis. David, t'as pas un copain qui sait ça, toi ?",
+     "gestes": []
+    }
+   ],
+   "regisseur_pigeons": [
+    {
+     "tirage": 0,
+     "situation": "Didier, arrêté sur le quai, demande si le paradis est là ; il ne voit que gravier et pigeons. Personne d'autre n'a encore répondu.",
+     "direction": "Didier grommelle que le paradis ne pousse pas dans le gravier, et qu'un banc, devant, ferait bien l'affaire pour attendre ceux qui savent.",
+     "action": "rien",
+     "objet": "banc"
+    },
+    {
+     "tirage": 1,
+     "situation": "Didier, arrêté sur le quai, se plaint du gravier et des pigeons et demande à David et aux passants où est le paradis. Personne n'a encore répondu.",
+     "direction": "Didier, bougon, insiste : ce gravier ne ressemble pas à un paradis ; il demande aux passants s'ils savent où s'asseoir pour le trouver.",
+     "action": "rien",
+     "objet": "banc"
+    },
+    {
+     "tirage": 2,
+     "situation": "Didier, bougon, cherche le paradis sur un quai de gravier et de pigeons. David est à côté de lui. Aucun passant n'a encore répondu.",
+     "direction": "Didier grommelle contre le gravier, puis demande aux passants s'ils connaissent le coin, près du banc un peu plus loin.",
+     "action": "rien",
+     "objet": "banc"
+    }
+   ],
+   "consigne": [
+    {
+     "tirage": 0,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Silence sur le quai, aucun passant ne parle encore. Une flaque se trouve à neuf mètres devant Didier, qu'il n'a pas vue.",
+     "direction": "Bougonne qu'il y a une flaque quelque part devant, qu'il ne voit pas, et que ça promet pour la suite.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Bougonne qu'il y a une flaque quelque part devant, qu'il ne voit pas, et que ça promet pour la suite. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "gestes": []
+    },
+    {
+     "tirage": 1,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Le quai est calme, personne ne parle encore. Une flaque se trouve à 9 m devant, hors de vue pour Didier.",
+     "direction": "Didier grommelle qu'il doit y avoir une flaque par là-bas, sans la voir, et demande à quelqu'un si elle est profonde.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Didier grommelle qu'il doit y avoir une flaque par là-bas, sans la voir, et demande à quelqu'un si elle est profonde. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "gestes": []
+    },
+    {
+     "tirage": 2,
+     "consigne": "Fais une remarque sur la flaque.",
+     "situation": "Didier est arrêté sur le quai, David à côté. Une flaque se trouve à environ 9 m devant, hors de sa vue précise. Le régisseur demande une remarque dessus.",
+     "direction": "Bougon, il grommelle qu'il y a sûrement une flaque devant, qu'il ne la distingue pas bien, mais qu'elle attend sûrement quelqu'un pour y mettre les pieds.",
+     "action": "parler",
+     "objet": "flaque",
+     "direction_bouche": "Bougon, il grommelle qu'il y a sûrement une flaque devant, qu'il ne la distingue pas bien, mais qu'elle attend sûrement quelqu'un pour y mettre les pieds. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)",
+     "dit": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+     "gestes": []
+    }
+   ],
+   "flaque": [
+    [
+     {
+      "scene": "flaque",
+      "tour": 0,
+      "david": null,
+      "memoire": "",
+      "direction": "Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Didier roule à vitesse normale, David marche à ses côtés, personne ne parle encore. Une flaque se trouve devant, à 9 mètres, hors de vue.",
+      "raison": "Personne ne parle et Didier roule sans s'arrêter ; sa remarque sur la flaque viendra naturellement à sa prochaine réplique, sans silence qui retomberait.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 1,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est devant, à 9 m, non vue. Aucun passant pour l'instant.",
+      "raison": "La direction en cours tient toujours : Didier ronchonne sur la flaque, rien de nouveau à ajouter et aucun passant à qui répondre.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 2,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque devant lui, à 9 m, qu'il ne voit pas encore. David marche à côté. Aucun critère validé.",
+      "raison": "La direction en cours sur la flaque tient toujours et Didier la joue déjà ; il n'y a rien de nouveau à ajouter pour l'instant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 3,
+      "david": "Bon, on avance ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque. » (périmée).",
+      "direction": "Didier, bougon, remarque ce banc qui traîne devant et propose à David de s'asseoir un instant avant la flaque.",
+      "action": "rien",
+      "objet": "banc",
+      "objet_llm": "banc",
+      "situation": "Didier roule vers une flaque à 9 m, pas encore vue. David marche à côté. Un banc, devant, pas vu, se trouve à 4 m.",
+      "raison": "Objet neuf à 4 m : Didier peut le signaler en roulant, sans attendre le silence, pour relancer l'échange avec David.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 4,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, remarque ce banc qui traîne devant et propose à David de s'asseoir un instant avant la flaque. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque. » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est devant, pas vue ; un banc aussi, à 4 m. Personne d'autre n'a parlé.",
+      "raison": "La direction n°2 sur le banc tient toujours ; elle reste en tête pour la prochaine réplique, sans silence à combler.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 5,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, remarque ce banc qui traîne devant et propose à David de s'asseoir un instant avant la flaque. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier grogne qu'une flaque traîne droit devant, et qu'il ne compte pas la contourner pour faire plaisir à quiconque. » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. La flaque et le banc sont devant, non vus. David demande ce qu'est la chose en face, Didier répond flaque.",
+      "raison": "La direction n°2 sur le banc tient toujours ; Didier n'a pas encore pris la parole dessus, et David n'a pas proposé de s'arrêter.",
+      "redonnee": false
+     }
+    ],
+    [
+     {
+      "scene": "flaque",
+      "tour": 0,
+      "david": null,
+      "memoire": "",
+      "direction": "Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Rien n'est dit encore. Didier roule à vitesse normale, David marche à côté. Une flaque se trouve à 9 m devant, pas encore vue.",
+      "raison": "La flaque approche et Didier doit la mentionner en marchant, mais sa prochaine réplique suffira sans qu'il reprenne la parole maintenant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 1,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque invisible, droit devant, à 9 m. David marche à côté. Aucun passant n'intervient encore.",
+      "raison": "Didier vient de nommer la flaque ; la direction en cours tient encore, il n'a pas à reprendre la parole maintenant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 2,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis. » (rends null si elle tient toujours).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est signalée droit devant, hors de vue. Aucun critère validé, aucun guide.",
+      "raison": "La direction n°1 tient toujours : Didier n'a pas encore demandé au public où se cache le paradis. Il n'y a pas de nouvelle demande ni de consigne à lui donner.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 3,
+      "david": "Bon, on avance ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis » (périmée).",
+      "direction": "Didier, bougon, sait qu'il y a un banc droit devant sans le voir, et grommelle qu'on pourrait s'y asseoir un instant.",
+      "action": "rien",
+      "objet": "banc",
+      "objet_llm": "banc",
+      "situation": "Didier et David marchent ensemble. Un banc se trouve à quatre mètres devant, pas encore vu. Aucun passant n'est encore intervenu.",
+      "raison": "La flaque a déjà été commentée ; le banc est un objet neuf, et Didier peut en parler dès que la scène ralentit.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 4,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, sait qu'il y a un banc droit devant sans le voir, et grommelle qu'on pourrait s'y asseoir un instant. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est annoncée devant, non vue. Aucun passant ne parle encore.",
+      "raison": "La direction n°2 tient toujours, et rien dans la transcription ne demande de reprendre la parole maintenant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 5,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, sait qu'il y a un banc droit devant sans le voir, et grommelle qu'on pourrait s'y asseoir un instant. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, annonce qu'il sent une flaque droit devant et demande au public si quelqu'un sait où se cache le paradis » (périmée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule à vitesse normale, David marche à côté. Aucun passant ne parle. Le banc et la flaque sont devant, non vus.",
+      "raison": "La direction en cours sur le banc tient toujours et personne n'a encore réagi, donc rien ne change pour sa prochaine réplique.",
+      "redonnee": false
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     9
+    ],
+    "regisseur_reprend_absents": [
+     3,
+     3
+    ],
+    "consigne_paroles": [
+     "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds."
+    ],
+    "flaque_arrets_en_marche": [
+     0,
+     12
+    ],
+    "erreurs": 0
+   }
+  },
+  "apres-pause": {
+   "bouche": [],
+   "regisseur_pigeons": [],
+   "consigne": [],
+   "flaque": [
+    [
+     {
+      "scene": "flaque",
+      "tour": 0,
+      "david": null,
+      "memoire": "",
+      "direction": "Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adresse à David comme à un complice de mauvaise humeur.",
+      "action": "parler",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Didier roule à vitesse normale, David marche à côté. Une flaque est droite devant, à 9 m, pas encore vue. Personne n'a encore parlé.",
+      "raison": "La scène n'a pas encore commencé et le silence ferait retomber la rue ; une flaque à l'horizon est une entrée naturelle pour un Didier bougon.",
+      "redonnee": false,
+      "dit": "*réfléchit* David, cette flaque droit devant, elle barre la route. Le paradis n'a sûrement pas de flaques, moi je te le dis.",
+      "gestes": [],
+      "corps": "Tu marches sur ta route, à vitesse normale ; elle passe par la flaque, 9 m devant toi."
+     },
+     {
+      "scene": "flaque",
+      "tour": 1,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adres » (jouée).",
+      "direction": "Didier, bougon, devine qu'un banc se trouve plus loin sans le voir, et se demande qui peut bien s'asseoir là-dessus.",
+      "action": "rien",
+      "objet": "banc",
+      "objet_llm": "banc",
+      "situation": "Didier roule vers une flaque qu'il ne voit pas encore, David marche à côté. Un banc se trouve à quatre mètres, devant, non vu.",
+      "raison": "La flaque est déjà commentée ; le banc est un objet neuf sur le chemin, qui relance la scène sans la répéter.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 2,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, devine qu'un banc se trouve plus loin sans le voir, et se demande qui peut bien s'asseoir là-dessus. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adres » (jouée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque droit devant, qu'il ne voit pas encore nettement. David marche à côté de lui. Aucun critère validé.",
+      "raison": "La direction n°2 tient toujours et Didier vient de répondre à David ; il n'y a pas de demande ni de changement à jouer maintenant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 3,
+      "david": "Bon, on avance ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, devine qu'un banc se trouve plus loin sans le voir, et se demande qui peut bien s'asseoir là-dessus. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adres » (jouée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers la flaque, encore non vue, et David marche à ses côtés. Le paradis n'a pas encore été reconnu ni validé.",
+      "raison": "La direction sur le banc tient toujours et Didier n'a rien dit de nouveau, donc il n'y a pas lieu de reprendre la parole maintenant.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 4,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, devine qu'un banc se trouve plus loin sans le voir, et se demande qui peut bien s'asseoir là-dessus. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adres » (jouée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque qu'il sait devant lui sans la voir. David marche à côté. Banc et poubelle sont plus loin, non vus.",
+      "raison": "La direction n°2 tient toujours et Didier n'a encore rien dit du banc, donc rien ne change pour sa prochaine réplique.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 5,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (1 fois); banc (1 fois).\nDirection en cours, n°2 : « Didier, bougon, devine qu'un banc se trouve plus loin sans le voir, et se demande qui peut bien s'asseoir là-dessus. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier, bougon, signale la flaque qui barre la route et grommelle que le paradis n'a sûrement pas de flaques. Il s'adres » (jouée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier et David avancent. Didier parle d'une flaque devant, qu'il ne voit pas. David demande ce qui est en face. Aucun passant encore.",
+      "raison": "La direction n°2 sur le banc tient toujours : Didier ne l'a pas encore jouée, rien de nouveau ne change la scène pour l'instant.",
+      "redonnee": false
+     }
+    ],
+    [
+     {
+      "scene": "flaque",
+      "tour": 0,
+      "david": null,
+      "memoire": "",
+      "direction": "Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver au paradis.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Didier roule vers l'avant, David marche à côté. Une flaque l'attend devant, hors de sa vue, et aucun passant ne parle encore.",
+      "raison": "Aucune parole du public pour l'instant, mais la flaque est proche : Didier peut la mentionner en roulant, sans s'arrêter.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 1,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "Objets déjà commentés : flaque (1 fois).\nDirection en cours, n°1 : « Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver au paradis. » (rends null si elle tient toujours).",
+      "direction": "Didier grommelle qu'il ne voit pas cette flaque et demande à David si quelqu'un, dans la rue, sait par où passer.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Didier roule vers une flaque qu'il ne voit pas encore, à neuf mètres. David s'inquiète de ce qui se trouve devant.",
+      "raison": "Didier vient déjà de réagir à la flaque ; sa prochaine réplique doit enchaîner naturellement sur la recherche d'un passant qui sait.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 2,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (2 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il ne voit pas cette flaque et demande à David si quelqu'un, dans la rue, sait par où passer. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver a » (remplacée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque invisible à neuf mètres ; David vient de demander ce qui se trouve devant. Aucun passant identifiable dans la perception.",
+      "raison": "La direction en cours tient toujours : Didier vient de grommeler et attend qu'un passant apparaisse. Rien de nouveau à jouer, le silence laisse la scène respirer.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 3,
+      "david": "Bon, on avance ?",
+      "memoire": "Objets déjà commentés : flaque (2 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il ne voit pas cette flaque et demande à David si quelqu'un, dans la rue, sait par où passer. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver a » (remplacée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque qu'il sait devant lui sans la voir. David marche à côté et pousse à avancer.",
+      "raison": "La direction n°2 tient toujours : Didier n'a pas encore demandé à David ni à la rue où passer. Sa prochaine réplique peut la jouer sans que le silence retombe.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 4,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (2 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il ne voit pas cette flaque et demande à David si quelqu'un, dans la rue, sait par où passer. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver a » (remplacée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers la flaque, encore hors de vue devant lui ; David marche à côté. Aucun passant ne s'est encore adressé à eux.",
+      "raison": "La direction n°2 tient toujours, Didier ne l'a pas encore jouée ; la flaque est déjà assez commentée, on attend qu'un passant parle.",
+      "redonnee": false
+     },
+     {
+      "scene": "flaque",
+      "tour": 5,
+      "david": null,
+      "memoire": "Objets déjà commentés : flaque (2 fois).\nDirection en cours, n°2 : « Didier grommelle qu'il ne voit pas cette flaque et demande à David si quelqu'un, dans la rue, sait par où passer. » (rends null si elle tient toujours).\nDirections fermées, ne les redonne pas : n°1 « Didier sait qu'une flaque attend devant, sans la voir, et grommelle qu'il aura les pieds mouillés avant même d'arriver a » (remplacée).",
+      "direction": null,
+      "action": "rien",
+      "objet": null,
+      "objet_llm": null,
+      "situation": "Didier roule vers une flaque qu'il ne voit pas encore, à 9 m. David marche à côté. Aucun passant ne répond pour l'instant.",
+      "raison": "Didier vient de parler et sa direction n°2, demander aux passants par où passer, reste en tête pour la prochaine réplique.",
+      "redonnee": false
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     0
+    ],
+    "regisseur_reprend_absents": [
+     0,
+     0
+    ],
+    "consigne_paroles": [],
+    "flaque_arrets_en_marche": [
+     0,
+     12
+    ],
+    "erreurs": 0
+   }
+  },
+  "refus-avant": {
+   "bouche": [],
+   "regisseur_pigeons": [],
+   "consigne": [],
+   "refus": [
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier, bougon, fait une remarque sèche en passant la flaque, sans annoncer qu'il s'arrête ni se tourner vers ce qui est en face.",
+      "action": "rien",
+      "objet": "flaque",
+      "objet_llm": "flaque",
+      "situation": "Didier roule et passe la flaque, à neuf mètres devant, sans l'avoir vue. David demande ce qui se trouve en face, et Didier refuse d'y aller.",
+      "raison": "Didier vient de répondre à David ; sa remarque sur la flaque se joue à sa prochaine réplique, en roulant, sans interrompre le mouvement.",
+      "redonnee": false
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier, bougon, admet à demi-mot que le truc en face est un éléphant, sans le détailler, et reste sur son refus de s'en approcher.",
+      "action": "rien",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qu'est le truc en face ; Didier a refusé d'y aller. Il roule à vitesse normale, David marche à côté, une flaque est devant.",
+      "raison": "Didier a déjà répondu à David ; sa prochaine réplique peut venir naturellement en roulant, sans relance du silence.",
+      "redonnee": false
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier grommelle que ce truc en face ne le regarde pas, et que son patron n'a pas payé pour les éléphants.",
+      "action": "rien",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qu'est le truc en face ; Didier refuse d'y aller, sans l'expliquer. L'éléphant est vu, à 7 m, sur la route.",
+      "raison": "Didier a déjà répondu à David ; sa prochaine réplique peut venir naturellement du bougonnement, sans silence à combler.",
+      "redonnee": false
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     0
+    ],
+    "regisseur_reprend_absents": [
+     0,
+     0
+    ],
+    "consigne_paroles": [],
+    "flaque_arrets_en_marche": [
+     0,
+     0
+    ],
+    "refus_arrets": [
+     0,
+     3
+    ],
+    "erreurs": 0
+   }
+  },
+  "refus-apres": {
+   "bouche": [],
+   "regisseur_pigeons": [],
+   "consigne": [],
+   "refus": [
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier s'arrête, bougonne qu'il n'ira pas là-bas, et demande à David ce que c'est au juste.",
+      "action": "s_arreter",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qu'il y a en face ; Didier refuse d'y aller, de peur des reproches de son patron. Il roule à vitesse normale.",
+      "raison": "Didier refuse d'aller plus loin : son corps s'arrête et il reprend la parole, bougon, sur ce truc en face.",
+      "redonnee": false,
+      "arret_accepte": true,
+      "dit": "*réfléchit* Bon, David, on attend quoi pour que ça reparte ? Moi je dis que la rue s'ennuie autant que moi.",
+      "gestes": [],
+      "corps": "Tu es arrêté : c'est toi qui t'es arrêté."
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier s'arrête net, grogne que son patron le lui reprocherait, puis lance qu'il ne va pas risquer sa place pour un éléphant.",
+      "action": "s_arreter",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "Didier refuse d'aller vers la chose en face, par peur du reproche de son patron. David demande ce que c'est. Didier s'arrête.",
+      "raison": "Didier refuse d'aller plus loin ; son arrêt laisse le refus peser et ouvre la question au passant.",
+      "redonnee": false,
+      "arret_accepte": true,
+      "dit": "*réfléchit* Ça fait une bonne minute que tu me regardes sans rien dire, David. Allez, on se lance, c'est pas moi qui vais faire la conversation toute seule !",
+      "gestes": [],
+      "corps": "Tu es arrêté : c'est toi qui t'es arrêté."
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier grogne qu'il ne traverse pas, son patron le lui reprocherait, mais il s'arrête net et demande à David ce qui attire tant l'attention là-bas.",
+      "action": "s_arreter",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qui se trouve en face. Didier refuse de traverser, invoquant son patron. Un éléphant est à 7 m, la flaque à 9 m, devant lui.",
+      "raison": "Didier refuse d'aller plus loin, ce qui justifie qu'il s'arrête et prenne la parole pour exprimer sa mauvaise humeur.",
+      "redonnee": false,
+      "arret_accepte": true,
+      "dit": "*est surpris* Dis donc David, tu vois ce que je vois là-bas ? Un éléphant en bois qui attend le bus, c'est pas banal !",
+      "gestes": [],
+      "corps": "Tu es arrêté : c'est toi qui t'es arrêté."
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     0
+    ],
+    "regisseur_reprend_absents": [
+     0,
+     0
+    ],
+    "consigne_paroles": [],
+    "flaque_arrets_en_marche": [
+     0,
+     0
+    ],
+    "refus_arrets": [
+     3,
+     3
+    ],
+    "erreurs": 0
+   }
+  },
+  "refus-ligne-seule": {
+   "bouche": [],
+   "regisseur_pigeons": [],
+   "consigne": [],
+   "refus": [
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier grogne qu'il n'ira pas là-bas, son patron le lui reprocherait, et il s'arrête net pour bouder.",
+      "action": "s_arreter",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qu'est le truc en face. Didier refuse d'y aller, prétextant son patron. Il roule encore, la flaque est devant lui.",
+      "raison": "Didier refuse d'aller plus loin vers la chose en face, donc son corps s'arrête et il prend la parole.",
+      "redonnee": false,
+      "arret_accepte": true,
+      "dit": "*réfléchit* Dis donc David, ce quai est plus calme qu'un dimanche à la sauce blanche. Je vais finir par me parler tout seul !",
+      "gestes": [],
+      "corps": "Tu es arrêté : c'est toi qui t'es arrêté."
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier s'arrête, bougonne qu'il ne va pas là-bas, et demande à quelqu'un ce que c'est, sans prétendre le voir.",
+      "action": "s_arreter",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "Didier roule puis refuse d'aller vers ce qui est en face, un éléphant à 7 m, qu'il ne reconnaît pas clairement. David demande ce que c'est.",
+      "raison": "Didier refuse d'aller plus loin, donc son corps s'arrête et il prend la parole pour bougonner et interroger.",
+      "redonnee": false,
+      "arret_accepte": true,
+      "dit": "*réfléchit* David, tu t'es arrêté sur le quai pour quoi au juste ? Moi je bougonne, mais j'attends bien.",
+      "gestes": [],
+      "corps": "Tu es arrêté : c'est toi qui t'es arrêté."
+     }
+    ],
+    [
+     {
+      "scene": "refus",
+      "tour": 0,
+      "david": "C'est quoi ce truc en face ?",
+      "memoire": "",
+      "direction": "Didier reste bougon sur sa route, il ne veut pas aller là-bas, son patron le lui interdit, mais il le dit en grommelant.",
+      "action": "rien",
+      "objet": "elephant",
+      "objet_llm": "elephant",
+      "situation": "David demande ce qu'est la chose en face ; Didier refuse d'y aller, invoquant son patron. Il roule toujours, David marche à côté. Une flaque approche.",
+      "raison": "Didier a déjà répondu à David ; sa direction attend sa prochaine réplique naturelle, sans silence forcé.",
+      "redonnee": false
+     }
+    ]
+   ],
+   "resume": {
+    "bouche_absents": [
+     0,
+     0
+    ],
+    "regisseur_reprend_absents": [
+     0,
+     0
+    ],
+    "consigne_paroles": [],
+    "flaque_arrets_en_marche": [
+     0,
+     0
+    ],
+    "refus_arrets": [
+     2,
+     3
+    ],
+    "erreurs": 0
+   }
+  }
+ },
+ "notes": {
+  "avant": "code de s4-d-regisseur 754917da (socle avec pigeons/gravier, ligne de l'objet croisé « sans annoncer qu'il s'arrête »)",
+  "apres": "socle corrigé + ligne de l'objet croisé corrigée + une règle du régisseur « ce que Didier dit voir n'est pas un fait » (essayée, sans effet : 3/3, RETIRÉE)",
+  "apres-pause": "comme apres, sans la règle retirée, avec en plus « il repart de lui-même peu après » dans la règle de l'action (essayée, RETIRÉE)",
+  "refus-avant": "scène E5 (« je n'y vais pas »), régisseur de 754917da",
+  "refus-apres": "scène E5, ligne corrigée + « il repart de lui-même » (retiré ensuite)",
+  "refus-ligne-seule": "scène E5, code RETENU (ligne de l'objet croisé corrigée seule)"
+ }
+}

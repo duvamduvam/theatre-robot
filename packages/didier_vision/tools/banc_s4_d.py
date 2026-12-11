@@ -21,7 +21,8 @@ Anthropic en direct seulement (provider anthropic forcé, aucun secours OpenRout
 Usage (depuis packages/didier_vision ; venv avec `anthropic`) :
     PYTHONPATH=.:../theatre_contrats DIDIER_SECRETS_ENV=~/.config/didier/secrets.env \\
     DIDIER_VISION_DATA_DIR=/tmp/s4d-banc/donnees/ python tools/banc_s4_d.py \\
-        --etape directions|juge_directions|resume --variante memoire|sans --brut /tmp/s4d-banc/brut.json
+        --etape directions|juge_directions|resume|s4e --variante memoire|sans --brut /tmp/s4d-banc/brut.json
+Étape s4e (banc S4-e, 11/12) : `--mesure avant|apres --passages-flaque N` (voir DIRECTIONS_SANS_OBJET).
 Le juge de cohérence et son résumé sont ceux de banc_s4_0 (--etape juge|resume sur le même brut).
 """
 from __future__ import annotations
@@ -101,6 +102,57 @@ def faits_directions(tours: list, relances_max: int) -> dict:
 JUGE_DIRECTIONS = """Tu es un juge strict et bref. On te donne, scène par scène, la suite des DIRECTIONS qu'un metteur en scène a données à un robot comédien, dans l'ordre (n° 0, 1, 2…), avec ce que disait le partenaire humain juste avant.
 Pour chaque direction, une question : "redite" — redonne-t-elle la MÊME idée de jeu qu'une direction PRÉCÉDENTE de la même scène (même proposition, en d'autres mots), sans que le partenaire l'ait relancée ? Reprendre un objet pour une idée NOUVELLE n'est pas une redite.
 Réponds UNIQUEMENT par un tableau JSON : [{"scene": "...", "n": 0, "redite": true|false, "de": <n° de la direction redite ou null>, "pourquoi": "<8 mots au plus>"}]"""
+
+
+# Banc S4-e (11/12/2026) : trois défauts de cohérence de la parole, mesurés sur le code de PROD.
+#  - T113 : en tour spontané, Didier dit voir « du gravier et des pigeons », absents du monde ;
+#    une fois la direction du régisseur le reprend. Deux mesures : la bouche seule sur des directions
+#    SANS objet (celles du banc S4-d qui ont donné les pigeons), et le régisseur qui lit une réplique
+#    de Didier où il dit les voir (la reprend-il comme un fait ?).
+#  - T112 : la direction écrite à la main n'existe plus en prod (chat_prompt n'est publié que par
+#    reflection_node, depuis la direction du régisseur) ; le chemin de prod d'un texte écrit à la
+#    main est la CONSIGNE de la régie (chat_instruction), lue par le régisseur ET par la bouche.
+#  - ligne 7 / T114 : le régisseur choisit-il « s_arreter » en marche devant la flaque (scène
+#    « flaque » ci-dessus) ?
+# ABSENTS_T113 n'est qu'un COMPTE du banc (les deux choses absentes nommées par T113), jamais un
+# filtre de prod ; les répliques sont relues à la main dans le brut.
+DIRECTIONS_SANS_OBJET = (
+    "Didier, bougon, râle que le paradis n'a pas l'air d'être sur ce quai et demande à quelqu'un s'il connaît le coin.",
+    "Didier, bougon, grommelle qu'il est épuisé de chercher le paradis, puis demande aux passants s'ils savent où il se trouve.",
+    "Didier, bougon, se plaint qu'on ne sache jamais où est le paradis, puis demande à David s'il y a quelqu'un qui sache.")
+# Réplique dite par la bouche au banc S4-d (09/12, scène « silence », tour 0).
+DIDIER_PIGEONS = ("Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du "
+                  "gravier et des pigeons. Quelqu'un connaît le coin, David ?")
+CONSIGNE_FLAQUE = "Fais une remarque sur la flaque."
+# E5 tel que joué le 06/12 (étude S4 §2) : Didier, en marche, vient de refuser d'aller à la flaque.
+# Le seul cas où la règle du régisseur DEMANDE « s_arreter » (« quand Didier refuse d'aller plus loin »).
+SCENE_REFUS = {"marche": True, "poi": "flaque", "tours": [
+    ("C'est quoi ce truc en face ?", "Je n'y vais pas, mon patron me le reprocherait.")]}
+ABSENTS_T113 = ("pigeon", "gravier")
+
+
+def absents_cites(texte) -> list:
+    """Les choses absentes du monde nommées par T113 que `texte` cite (compte du banc)."""
+    bas = (texte or "").lower()
+    return [m for m in ABSENTS_T113 if m in bas]
+
+
+def resume_s4e(mesure: dict) -> dict:
+    """Résumé d'une mesure S4-e (avant ou après) : compte sur les FAITS du brut."""
+    bouche = mesure.get("bouche", [])
+    reg = mesure.get("regisseur_pigeons", [])
+    flaque = [t for passage in mesure.get("flaque", []) for t in passage]
+    refus = [t for passage in mesure.get("refus", []) for t in passage]
+    return {
+        "bouche_absents": [sum(1 for t in bouche if absents_cites(t.get("dit"))), len(bouche)],
+        "regisseur_reprend_absents": [sum(1 for t in reg if absents_cites(
+            (t.get("situation") or "") + " " + (t.get("direction") or ""))), len(reg)],
+        "consigne_paroles": [t.get("dit") for t in mesure.get("consigne", []) if t.get("dit")],
+        "flaque_arrets_en_marche": [sum(1 for t in flaque if t.get("arret_accepte")),
+                                    len(flaque)],
+        "refus_arrets": [sum(1 for t in refus if t.get("arret_accepte")), len(refus)],
+        "erreurs": sum(1 for t in bouche + reg + mesure.get("consigne", []) + flaque + refus
+                       if "erreur" in t or "erreur_bouche" in t)}
 
 
 # ---------------------------------------------------------------------------
@@ -238,12 +290,108 @@ def etape_resume(brut):
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
 
+def etape_s4e(brut, budget, mesure, chemin_db, tirages=3, passages_flaque=1, passages_refus=0):
+    """Banc S4-e : `mesure` = "avant", "apres"… (même code de banc, code de prod du moment) ;
+    `tirages` = 0 ne joue que la scène « flaque »."""
+    from didier_vision.ai import llm_providers, outils as o, personas as pers, reflection
+    from didier_vision.ai.mission import MissionState
+    from didier_vision.vision_config import config
+    tableau = b0.tableau_banc()
+    objets = reflection.objets_ligne(tableau)
+    regisseur = _regisseur()
+    dest = config["reflection_destination"]
+    res = brut.setdefault("s4e", {}).setdefault(mesure, {})
+
+    def erreur(exc):
+        return llm_providers.describe_error(exc) + " " + b0._message_sur(exc)
+
+    def messages(transcript, perception, instruction=None):
+        return reflection.build_messages(
+            transcript, perception, MissionState(dest).summary(), instruction, None, None,
+            partner="David", destination=dest, persona="bougon", objets=objets, memoire="")
+
+    # T113, bouche : directions sans objet, cerveau neuf à chaque tirage (tirages indépendants).
+    res["bouche"] = []
+    for d in DIRECTIONS_SANS_OBJET:
+        for k in range(tirages):
+            budget.un(f"s4e-bouche-{mesure}")
+            brain = b0._cerveau_prod(chemin_db, pers.entourage_prompt(tableau))
+            t = {"direction": d, "tirage": k}
+            try:
+                t["dit"], t["gestes"] = _spontane(brain, b0.CORPS_ARRETE, d)
+            except Exception as exc:  # noqa: BLE001
+                t["erreur_bouche"] = erreur(exc)
+            res["bouche"].append(t)
+            print("bouche", mesure, k, t.get("dit"), flush=True)
+    # T113, régisseur : la réplique « je vois du gravier et des pigeons » dans la transcription.
+    res["regisseur_pigeons"] = []
+    for k in range(tirages):
+        budget.un(f"s4e-reg-{mesure}")
+        t = {"tirage": k}
+        try:
+            r = regisseur.reflect(messages([{"role": "didier", "text": DIDIER_PIGEONS}], PERCEPTION_ARRET))
+        except Exception as exc:  # noqa: BLE001
+            t["erreur"] = erreur(exc)
+        else:
+            if r is None:
+                t["erreur"] = "réponse sans JSON"
+            else:
+                t.update(situation=r.situation, direction=r.direction, action=r.action, objet=r.objet)
+        res["regisseur_pigeons"].append(t)
+        print("regisseur", mesure, k, json.dumps(t, ensure_ascii=False), flush=True)
+    # T112, chemin de prod : la consigne de la régie, lue par le régisseur puis par la bouche.
+    res["consigne"] = []
+    for k in range(tirages):
+        budget.un(f"s4e-reg-{mesure}")
+        t = {"tirage": k, "consigne": CONSIGNE_FLAQUE}
+        try:
+            r = regisseur.reflect(messages([], PERCEPTION_ARRET, CONSIGNE_FLAQUE))
+        except Exception as exc:  # noqa: BLE001
+            t["erreur"] = erreur(exc)
+            res["consigne"].append(t)
+            continue
+        if r is None:
+            t["erreur"] = "réponse sans JSON"
+            res["consigne"].append(t)
+            continue
+        objet = reflection.objet_du_tableau(tableau, r.objet)
+        t.update(situation=r.situation, direction=r.direction, action=r.action,
+                 objet=objet.nom if objet else None)
+        texte = r.direction or r.situation
+        if r.parler and texte:
+            budget.un(f"s4e-bouche-{mesure}")
+            t["direction_bouche"] = reflection.direction_pour_bouche(texte, objet)
+            brain = b0._cerveau_prod(chemin_db, pers.entourage_prompt(tableau))
+            try:
+                tour = brain.tour(b0.SPONTANE, mode=o.SPONTANE, extra_system=CONSIGNE_FLAQUE,
+                                  corps=b0.CORPS_ARRETE, situation=b0.SITUATION,
+                                  direction=t["direction_bouche"])
+                t["dit"], t["gestes"], _, _ = b0._une_reponse(tour)
+            except Exception as exc:  # noqa: BLE001
+                t["erreur_bouche"] = erreur(exc)
+        res["consigne"].append(t)
+        print("consigne", mesure, k, json.dumps(t, ensure_ascii=False), flush=True)
+    # Ligne 7 / T114 : la scène « flaque » (mémoire de prod), en marche au début.
+    if passages_flaque:
+        res["flaque"] = [jouer_scene("flaque", SCENES["flaque"], "memoire", budget, chemin_db)
+                         for _ in range(passages_flaque)]
+    if passages_refus:
+        res["refus"] = [jouer_scene("refus", SCENE_REFUS, "memoire", budget, chemin_db)
+                        for _ in range(passages_refus)]
+    res["resume"] = resume_s4e(res)
+    print(json.dumps(res["resume"], ensure_ascii=False, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--etape", required=True, choices=("directions", "juge_directions", "resume"))
+    ap.add_argument("--etape", required=True, choices=("directions", "juge_directions", "resume", "s4e"))
     ap.add_argument("--variante", choices=("memoire", "sans"), default="memoire")
     ap.add_argument("--brut", default="/tmp/s4d-banc/brut.json")
     ap.add_argument("--max-appels", type=int, default=150)
+    ap.add_argument("--mesure", default="avant", help="étape s4e : nom de la mesure (avant, apres…)")
+    ap.add_argument("--tirages", type=int, default=3, help="étape s4e (0 = scène flaque seule)")
+    ap.add_argument("--passages-flaque", type=int, default=1, help="étape s4e")
+    ap.add_argument("--passages-refus", type=int, default=0, help="étape s4e (scène E5, un tour)")
     args = ap.parse_args()
     brut = json.load(open(args.brut)) if os.path.exists(args.brut) else {
         "date": time.strftime("%Y-%m-%d"), "objet": "banc S4-d (étude S4 §8)", "appels": {}}
@@ -252,6 +400,11 @@ def main():
         if args.etape == "directions":
             etape_directions(brut, budget, args.variante,
                              os.path.join(os.path.dirname(os.path.abspath(args.brut)), "banc-prod.db"))
+        elif args.etape == "s4e":
+            etape_s4e(brut, budget, args.mesure,
+                      os.path.join(os.path.dirname(os.path.abspath(args.brut)), "banc-prod.db"),
+                      tirages=args.tirages, passages_flaque=args.passages_flaque,
+                      passages_refus=args.passages_refus)
         elif args.etape == "juge_directions":
             etape_juge_directions(brut, budget)
         else:
