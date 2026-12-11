@@ -269,7 +269,7 @@ def _scripts_cli():
 
 def test_scripts_attendus_couverts():
     noms = {p.name for p in _scripts_cli()}
-    assert {"pub.sh", "validate-rehearsal-faults.sh",
+    assert {"validate-rehearsal-faults.sh",
             "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh", "validate-cmdvel-protocol.sh",
             "validate-namespace.sh", "collect-incident.sh", "calibre-distance.sh"} <= noms
 

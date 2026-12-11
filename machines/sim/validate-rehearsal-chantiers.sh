@@ -21,8 +21,8 @@ source /home/ros2_ws/install/setup.bash
 # Namespace du robot (lot L1b) : les nœuds vivent sous /<ROBOT_NAME>/ (défaut
 # /didier/). Un nom RELATIF tapé dans la CLI se résout à la RACINE, pas dans ce
 # namespace : chaque topic est donc préfixé par $NS, placé JUSTE APRÈS le verbe
-# (`ros2 topic pub $NS/x …`, options après) — forme gravée par
-# robot/tests/unit/test_namespace_contract.py.
+# (les ordres partent par publier_ordre.py, rclpy ; pas de `ros2 topic pub/echo`) — contrat
+# gravé par test_namespace_contract.py.
 NS="/${ROBOT_NAME:-didier}"
 JDIR=/home/ros2_ws/log/rehearsal
 ROUTE_YAML=/home/ros2_ws/src/didier_rehearsal/config/chantiers.yaml
@@ -37,19 +37,17 @@ source /home/ros2_ws/captures.sh
 # num <topic préfixé $NS/…, enregistré en --dernier> <champ> : la PREMIÈRE valeur reçue après
 # l'appel (fraîche), 12 s au plus (même budget que les 3 essais CLI d'avant), sinon NaN.
 num() { local v; v=$(capture_lire "$1" "$2" 12 | grep -E -m1 '^-?[0-9]'); echo "${v:-NaN}"; }
-# SALVE de 5 s (10 envois à 2 Hz) et pas `-1` : sur le PC de dev, un CLI ros2
-# fraîchement lancé met 2 à 4 s à être découvert (erreurs multicast
-# IP_ADD_MEMBERSHIP, ~50 conteneurs) — un message unique, et même une salve
-# de 1 s, partent dans le vide (vécu le 14/10 : `route on` et `start` perdus,
-# Didier immobile 4 min). Toutes les commandes envoyées ici sont idempotentes
-# (on/off/restart/vitesse/start) : les doublons ne font que des warnings.
-# P <topic RELATIF au robot (route, route_speed, rehearsal/cmd)> <msg> : préfixé ici.
-P() { timeout 20 ros2 topic pub $NS/$1 theatre_interfaces/msg/StringTime "{msg: \"$2\"}" -t 10 -r 2 >/dev/null 2>&1; }
+# P <topic RELATIF au robot (route, route_speed, rehearsal/cmd)> <msg> : UN seul envoi
+# (publier_ordre.py, rclpy, D29), parti quand l'abonné est découvert ; échec explicite sur stderr
+# (code 1) s'il n'en vient aucun en 10 s. Plus de salve `-t 10 -r 2` : la CLI se perdait à la
+# découverte (vécu le 14/10 : `route on` et `start` perdus, Didier immobile 4 min) et la répétition
+# masquait les défauts d'idempotence. Le seul renvoi qui reste est ROUTE (ci-dessous), en boucle fermée.
+P() { python3 /home/ros2_ws/publier_ordre.py "$NS" "$1" "$2"; }
 # Route en BOUCLE FERMÉE : on renvoie `on`/`off` jusqu'à ce que l'état latché
 # route_state le confirme (même logique que la relance du régisseur après kill). L'état est
 # enregistré reliable + transient_local (latché des DEUX côtés, piège du 06/11) : n'importe
 # quelle réception vaut (--tout-age), on attend 6 s au plus qu'il vaille la consigne.
-ROUTE() { local st; for i in 1 2; do P route "$1"; capture_lire $NS/route_state msg 6 --tout-age --valeur "$1" >/dev/null && return 0; done; st=$(capture_lire $NS/route_state msg 0 --tout-age); echo "  ⚠️ route_state ≠ $1 après 2 salves (dernier : ${st:-aucun})"; return 1; }
+ROUTE() { local st; for i in 1 2; do P route "$1"; capture_lire $NS/route_state msg 6 --tout-age --valeur "$1" >/dev/null && return 0; done; st=$(capture_lire $NS/route_state msg 0 --tout-age); echo "  ⚠️ route_state ≠ $1 après 2 envois (dernier : ${st:-aucun})"; return 1; }
 ok=0; ko=0
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_chantiers.jsonl 2>/dev/null | head -1; }
