@@ -39,7 +39,7 @@ que l'état et le diagnostic.
 | `audio`, `animation` | `StringTime` | sortie | `volatile(10)` | `topics.AUDIO`, `ANIMATION` — « Envoyer » (avec `time` = la durée en ms) et « Coupe » |
 | `designate` | `StringTime` | sortie | `volatile(10)` | `topics.DESIGNATE` — le topic EXISTANT de la vision (`person_tracker_node`) : `"on"` (C'EST MOI) ou `"off"` (REGARD LIBRE), touches du gant |
 | `jeu/console` | `StringTime` | sortie | `volatile(10)` | `topics.JEU_CONSOLE` — les ordres, STOP et GO, payloads de la page scène SANS `presence` (D23) |
-| `rehearsal/cmd` | `StringTime` | sortie | `volatile(10)` | `topics.REHEARSAL_CMD` — `"start"` (GO d'une séance en attente) |
+| `rehearsal/cmd` | `StringTime` | sortie | `volatile(10)` | `topics.REHEARSAL_CMD` — `"start"` (GO d'une séance en attente ou terminée, T114) |
 | `ticket` | `StringTime` | sortie | `volatile(10)` | `topics.TICKET` — « Noter un problème » (tuile Bug, touche du gant) : un texte, que le pont web écrit dans `log/tickets/` (origine `telecommande`) |
 | `robot_lights` | `StringTime` | sortie | `volatile(10)` | `topics.ROBOT_LIGHTS` — `{"brightness": x}` de Réglages (T8) : 20 … 100 % = 0,06 … 0,3, le ruban entier (visage et corps) |
 | `corps/etat`, `rehearsal/state`, `scene/objets`, `catalogue`, `jeu/intention` | `StringTime` | entrées | latché | `CORPS_ETAT`, `REHEARSAL_STATE`, `SCENE_OBJETS`, `CATALOGUE` (clé `playlists`), `JEU_INTENTION` |
@@ -91,8 +91,8 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
    gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
    n'est ni relancé ni fermé. GO ou un nouveau STOP avec un jeu `ok` ferment le cycle. Un verrou de David remplace STOP par GO au pied (décision 65) : le gris ne se voit
-   alors pas ; sous le corps sûr (pied « Retenu »), le STOP reste et le gris se voit. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente`, puis
-   `jeu/console` `{"cmd": "go"}`.
+   alors pas ; sous le corps sûr (pied « Retenu »), le STOP reste et le gris se voit. **GO** : `rehearsal/cmd` `"start"` si la séance est `attente` ou `terminee`
+   (T114 : la même règle que la page scène, `theatre_contrats.seance.LANCEES_PAR_GO`), puis `jeu/console` `{"cmd": "go"}`.
 6. **BUG** (L4c, décision 15) : un texte sur `ticket` (d'où, l'onglet, le fil, la prochaine réplique) ;
    part sans liaison (décision 63) et sans jeu (le pont tourne aussi sur le vrai robot). **Catalogue** : un
    fil ou une réplique mal formés sont ignorés et dits (refus `catalogue_mal_forme`) ; jamais une

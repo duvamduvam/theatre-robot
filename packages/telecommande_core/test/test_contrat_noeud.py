@@ -114,6 +114,17 @@ def test_les_messages_sont_ceux_de_la_page_scene():
     assert ("audio", "stop") in stop_all_commands() and ("animation", False) in stop_all_commands()
 
 
+def test_go_de_la_page_lance_les_memes_seances_que_la_telecommande():
+    """T114 : le GO de la page scène lance la séance dans les mêmes états que celui de la télécommande
+    (theatre_contrats.seance.LANCEES_PAR_GO), valeurs gravées : attente et terminée."""
+    import re
+    from theatre_contrats import seance
+    assert seance.LANCEES_PAR_GO == ("attente", "terminee")
+    bloc = re.search(r'if \(cmd === "go" && \(([^)]*)\)\) \{(.*?)\n  \}', _src(SCENE_JS), re.S)
+    assert tuple(re.findall(r'state\.seance === "(\w+)"', bloc.group(1))) == seance.LANCEES_PAR_GO
+    assert bloc.group(2).rstrip().endswith('envoyerCmd("rehearsal/cmd", "start");')
+
+
 def test_ticket_est_celui_que_le_pont_ecoute():
     """L4c : le pont web s'abonne à `ticket` en volatile(10), la QoS de l'éditeur (ros.py)."""
     pont = _src(MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.py")

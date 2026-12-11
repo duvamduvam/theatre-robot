@@ -126,7 +126,7 @@ supprimer ; c'est requalifié ici. Sa branche vers `cmd_vel_remote` part en L4d-
 12. **STOP de la télécommande** (écran ou gant) : désarmement du manche, puis les messages du STOP
     de la page scène (`animation` `false`, `jeu/console` `stop`). La page scène n'est pas modifiée
     (David, 29/11 : le STOP du gant suffit, inutile de toucher le STOP des autres écrans).
-13. **GO** : `rehearsal/cmd` `"start"` si la séance est en `attente`, puis `jeu/console` `go`.
+13. **GO** : `rehearsal/cmd` `"start"` si la séance est en `attente` ou `terminee` (T114, 11/12 : comme la page scène, règle unique `theatre_contrats.seance.LANCEES_PAR_GO`), puis `jeu/console` `go`.
 14. ~~**Battement** : `superviseur/battement` à 5 Hz et `jeu/console` `presence` à 2 Hz, tant que
     le cœur tourne et que l'écran est rafraîchi.~~ **Retirée le 30/11 par David (D23)** : « on a
     enlevé le bouton homme-mort, Didier n'est quand même pas une arme mortelle ». La télécommande
