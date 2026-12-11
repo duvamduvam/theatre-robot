@@ -498,8 +498,8 @@ def test_page_scene_ouverte_invalide_jamais_rouge_ni_rejouee(tmp_path, utc, scri
     assert r[-1]["detail"] == ("invalide : une page scène est ouverte (client web extérieur connecté à 22:34) "
                                "— fermer l'onglet et rejouer")
     assert sy.lances == [script]   # rejouer n'y changerait rien : la page se reconnecte seule
-    assert ("client web extérieur connecté au pont web à 22:34 avant toute épreuve (page scène ouverte ?) : "
-            "sono et audio seront invalides — fermer l'onglet") in f.notes
+    assert f.notes.count("client web extérieur connecté au pont web à 22:34 avant toute épreuve (page scène "
+                         "ouverte ?) : sono et audio seront invalides — fermer l'onglet") == 1
     assert rapport.verdict(r)[0] == "invalide"
 
 
