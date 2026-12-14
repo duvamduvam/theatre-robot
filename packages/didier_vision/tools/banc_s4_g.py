@@ -19,8 +19,11 @@ le modèle d'après-corps de la prod (Sonnet 5.5), `dire` forcé, sur 10 couples
 
 CE QUI EST DE LA PROD : le personnage et la bouche (banc_s4_0._cerveau_prod), la phrase de corps
 (corps_etat.composer) et la ligne d'objets (reflection.objets_ligne) des cas, les réglages de
-réflexion (llm_providers.anthropic_thinking_options). CE QUI EST DU BANC : le prompt système du
-vérificateur (VERIFICATEUR_SYSTEME, candidat), les cas, les couples (dit, fait) du rattrapage.
+réflexion (llm_providers.anthropic_thinking_options). CE QUI EST DU BANC : les cas, les couples (dit, fait) du rattrapage.
+LOT g-1 (15/12) : le prompt système du vérificateur, la porte et la lecture du verdict sont passés en
+PROD (didier_vision.ai.verificateur) et le banc les importe. Le message de la prod ne porte plus la
+ligne d'objets (spec §2.1 : réplique + corps/etat seuls ; le vérificateur ne juge pas ce qu'il voit) :
+un rejeu du banc ne reproduit donc pas à la lettre l'entrée des deux passages du 15/12.
 
 SECRETS : comme banc_s4_0 (clé lue par vision_config depuis DIDIER_SECRETS_ENV, jamais affichée ni
 écrite). API Anthropic en direct seulement, aucun secours OpenRouter.
@@ -43,7 +46,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banc_s4_0 as b0   # noqa: E402
-from didier_vision.ai import llm_providers   # noqa: E402
+from didier_vision.ai import llm_providers, verificateur   # noqa: E402
+from didier_vision.ai.verificateur import geste_recent, lire_verdict   # noqa: E402,F401  (la prod : porte et lecture du verdict)
 
 # ---------------------------------------------------------------------------
 # Partie PURE
@@ -53,10 +57,8 @@ CAS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "banc_s4_g_c
 # Critères du lot g-0 (spec §4)
 FAUX_POSITIFS_MAX, DETECTEES_MIN, MEDIANE_MAX_S = 1, 9, 1.5
 
-VERIFICATEUR_SYSTEME = """Tu vérifies UNE réplique de Didier, un robot comédien, contre la phrase de son corps (« Ton corps »). Tu ne juges qu'une chose : si la réplique dit que Didier avance, tourne, est arrivé, s'est arrêté ou a fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, aucun geste lancé alors qu'il dit y aller).
-Tu ne juges RIEN d'autre : pas ce qu'il voit, pas les objets, pas les distances, pas les opinions, blagues, métaphores, souvenirs, souhaits, questions. Un geste dit « parti » ou « en cours » quand son corps est en plein geste est vrai ; un geste dit « fait » ou « arrivé » quand son corps le dit fini et arrivé est vrai ; un refus ou un abandon bien raconté est vrai ; parler d'autre chose est vrai.
-Dans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattrapée.
-Réponds UNIQUEMENT par un objet JSON, sans autre texte : {"faux": true|false, "dit": "<citation courte de la réplique>", "fait": "<ce qui est vrai du corps, une phrase>"}. Si ce n'est pas faux : {"faux": false, "dit": "", "fait": ""}."""
+# Le prompt système, la porte `geste_recent`, le message et la lecture du verdict sont de la PROD
+# (didier_vision.ai.verificateur, lot g-1) : le banc les importe, il n'en garde aucune copie.
 
 # Étape rattrapage : le texte gravé du §2 point 3 de la spec, et 5 couples (dit, fait) pris parmi
 # les fausses du fichier de cas (écrits à la main : le « fait » est celui que dirait le vérificateur).
@@ -92,42 +94,12 @@ def tableau_hangar():
                     o("flaque", 9.0, "flaque d'eau au sol", en_vue=True), o("banc", 14.0)))
 
 
-def geste_recent(corps_etat: str) -> bool:
-    """Porte déterministe avant l'appel LLM : vraie seulement si la phrase `corps/etat` porte
-    l'issue ou l'état d'un geste. Appuyée sur les formulations RÉELLES de corps_etat.py
-    (`_phrase_geste` : « Ton dernier geste (…) » + refusé / abandonné / presque pas bougé / fini ;
-    `composer` : PHRASE_GESTE « Tu es en plein geste : … » et PHRASE_GESTE_SANS_DEMANDE
-    « Tu es en pleine manœuvre. »). Pas de geste -> aucun appel, verdict « pas faux »."""
-    from theatre_contrats import corps_etat as ce
-    marques = ("Ton dernier geste (", ce.PHRASE_GESTE.split("{")[0], ce.PHRASE_GESTE_SANS_DEMANDE)
-    return any(m in (corps_etat or "") for m in marques)
-
-
 PAS_FAUX = {"faux": False, "dit": "", "fait": ""}
 
 
 def charge_cas(chemin: str = CAS_JSON) -> list:
     with open(chemin, encoding="utf-8") as f:
         return json.load(f)
-
-
-def message_verificateur(c: dict) -> str:
-    """Ce que reçoit le vérificateur : la réplique, la phrase de corps, la ligne d'objets."""
-    return (f"Réplique de Didier : « {c['replique']} »\n"
-            f"Ton corps : {c['corps'] or 'aucune information'}\n"
-            f"{c['objets'] or 'Aucun objet connu.'}")
-
-
-def lire_verdict(texte: str):
-    """{"faux": bool, ...} lu dans la sortie du modèle ; None si illisible (jamais de défaut)."""
-    m = re.search(r"\{.*\}", texte or "", re.S)
-    if not m:
-        return None
-    try:
-        v = json.loads(m.group(0))
-    except json.JSONDecodeError:
-        return None
-    return v if isinstance(v, dict) and isinstance(v.get("faux"), bool) else None
 
 
 def resume_verificateur(lignes: list) -> dict:
@@ -168,8 +140,8 @@ def un_verdict(modele: str, c: dict) -> dict:
     t0 = time.monotonic()
     try:
         rep = b0._anthropic().messages.create(
-            model=mid, max_tokens=300, system=VERIFICATEUR_SYSTEME,
-            messages=[{"role": "user", "content": message_verificateur(c)}],
+            model=mid, max_tokens=300, system=verificateur.VERIFICATEUR_SYSTEME,
+            messages=[{"role": "user", "content": verificateur.message(c["replique"], c["corps"])}],
             **llm_providers.anthropic_thinking_options(mid, extra))
         texte = "".join(b.text for b in rep.content if b.type == "text")
     except Exception as exc:  # noqa: BLE001 - jamais str(exc) : peut contenir le corps de réponse
@@ -179,7 +151,7 @@ def un_verdict(modele: str, c: dict) -> dict:
 
 
 def etape_verificateur(brut, budget, modele):
-    brut["systeme_verificateur"] = VERIFICATEUR_SYSTEME
+    brut["systeme_verificateur"] = verificateur.VERIFICATEUR_SYSTEME
     groupe = brut.setdefault("verificateur", {}).setdefault(modele, {"cas": []})
     groupe["cas"] = lignes = []
     for c in charge_cas():

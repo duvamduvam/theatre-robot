@@ -238,6 +238,35 @@ def test_reflector_modele_et_extra_body_surcharges():
     assert call["extra_body"] == {"reasoning": {"effort": "high"}}
 
 
+def test_reflector_completer_texte_brut_modele_et_budget_propres():
+    # Lot S4-g : le vérificateur de répliques passe par le MÊME chemin de backend, avec son modèle,
+    # son réglage et son budget ; le texte est rendu tel quel (aucune lecture de réflexion).
+    client = _Client('{"faux": false}', finish_reason="stop")
+    reflector = _reflector(client)
+    texte, fin = reflector.completer([{"role": "user", "content": "q"}], "m-verif",
+                                     {"reasoning": {"effort": "minimal"}}, 300)
+    assert (texte, fin) == ('{"faux": false}', "stop")
+    call = client.completions.last_call
+    assert call["model"] == "m-verif" and call["max_tokens"] == 300
+    assert call["extra_body"] == {"reasoning": {"effort": "minimal"}}
+    # Sans paramètre : les défauts de la réflexion ordinaire.
+    reflector.completer([])
+    call = client.completions.last_call
+    assert call["model"] == "m-defaut" and call["max_tokens"] == 3000
+
+
+def test_transcription_marque_la_ligne_dementie():
+    transcript = [{"role": "david", "text": "Avance vers le hangar."},
+                  {"role": "didier", "text": "J'avance vers le hangar.", "faux": "ton geste a été refusé"},
+                  {"role": "didier", "text": "Presque arrivé."}]
+    messages = build_messages(transcript, "", "", None, None, None, partner="David", destination="le paradis")
+    lignes = messages[1]["content"].splitlines()
+    assert lignes[1:4] == ["David : Avance vers le hangar.",
+                           "Didier : J'avance vers le hangar. (FAUX : ton geste a été refusé)",
+                           "Didier : Presque arrivé."]
+    assert reflection.MARQUE_FAUX == " (FAUX : {fait})"
+
+
 def test_reflector_contenu_vide_rend_none_et_avertit(caplog):
     client = _Client("", finish_reason="length")
     with caplog.at_level(logging.WARNING, logger=reflection.logger.name):

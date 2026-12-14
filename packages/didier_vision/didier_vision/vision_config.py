@@ -526,6 +526,13 @@ config = {
     # Images de la caméra envoyées au LLM : DÉCIDÉ par David le 23/10 (oui,
     # y compris en rue). Seule une trame de moins de 3 s est jointe.
     "reflection_use_image": True,
+    # Vérificateur de répliques (lot S4-g, spec docs/spec-S4-g-rattrapage.md §2) : un appel court
+    # par réplique de Didier qui suit un geste, dans reflection_node. Sonnet 5.5 effort minimal
+    # (banc du 15/12 : 0 rattrapage à tort sur 72, 9 fausses sur 12, médiane 0,79 s ; Haiku
+    # réflexion coupée : 6 à tort sur 72). Sortie = un petit JSON : budget court.
+    "verificateur_model": "anthropic/claude-sonnet-5.5",
+    "verificateur_extra_body": {"reasoning": {"effort": "minimal"}},
+    "verificateur_max_tokens": 300,
     # But de la déambulation (note de création : ils cherchent le paradis).
     # Surchargé par paramètre ROS pour une répétition (ex. le Titan gris).
     "reflection_destination": "le paradis",

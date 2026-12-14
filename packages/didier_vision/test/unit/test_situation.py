@@ -160,6 +160,40 @@ def test_decode_transcript_line():
         assert decode_transcript_line(bad) is None
 
 
+def test_decode_transcript_extras():
+    from didier_vision.ai.situation import decode_transcript_extras
+    assert decode_transcript_extras('{"role": "didier", "text": "x", "t_ms": 1760000000123}') == (1760000000123, False)
+    assert decode_transcript_extras('{"role": "didier", "text": "x", "t_ms": 5, "rattrapage": true}') == (5, True)
+    # Ni date, ni rattrapage « presque vrai » : sens sûr (non daté = jamais vérifié ; faux = ligne ordinaire).
+    assert decode_transcript_extras('{"role": "didier", "text": "x"}') == (None, False)
+    assert decode_transcript_extras('{"t_ms": -1, "rattrapage": "true"}') == (None, False)
+    assert decode_transcript_extras('{"t_ms": true, "rattrapage": 1}') == (None, False)
+    assert decode_transcript_extras('{"t_ms": 1.5}') == (None, False)
+    for bad in ("pas du json", "[1]", None, '"x"'):
+        assert decode_transcript_extras(bad) == (None, False)
+
+
+def test_marquer_faux_remplace_la_ligne_datee_par_un_dict_neuf():
+    from collections import deque
+    from didier_vision.ai.situation import marquer_faux
+    avant = {"role": "didier", "text": "J'avance", "t_ms": 100}
+    transcript = deque([{"role": "david", "text": "Avance", "t_ms": 100}, avant,
+                        {"role": "didier", "text": "Je fonce", "t_ms": 200}])
+    copie = list(transcript)               # copie prise par un job en vol
+    assert marquer_faux(transcript, 100, "ton geste a été refusé") is True
+    # La ligne « didier » de t_ms 100 (pas la ligne « david » du même instant), les autres intactes.
+    assert transcript[1] == {"role": "didier", "text": "J'avance", "t_ms": 100, "faux": "ton geste a été refusé"}
+    assert "faux" not in transcript[0] and "faux" not in transcript[2]
+    assert "faux" not in copie[1] and "faux" not in avant
+
+
+def test_marquer_faux_ligne_absente():
+    from didier_vision.ai.situation import marquer_faux
+    transcript = [{"role": "didier", "text": "x", "t_ms": 1}, {"role": "didier", "text": "sans date"}]
+    assert marquer_faux(transcript, 2, "f") is False
+    assert transcript == [{"role": "didier", "text": "x", "t_ms": 1}, {"role": "didier", "text": "sans date"}]
+
+
 def test_decode_poi_event():
     assert decode_poi_event('{"poi": "pont", "event": "enter", "distance": 1.5}') == ("pont", "enter")
     assert decode_poi_event('{"poi": "pont", "event": "exit"}') == ("pont", "exit")

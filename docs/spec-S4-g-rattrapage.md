@@ -89,6 +89,12 @@ ne dit rien.
     courtes au lieu d'une, **accepté** (critère ramené à « deux phrases courtes au plus »).
 - **g-1.** Contrat `chat_dementi`, vérificateur dans `reflection_node` (module pur + appel),
   marquage de la transcription du metteur en scène.
+  **Fait (15/12)** : `theatre_contrats/dementi.py` (payload `{dit, fait, t_ms}`, `t_ms` = heure de la
+  ligne `chat_transcript` démentie, horloge de la bouche), `didier_vision/ai/verificateur.py` (porte,
+  prompt, lecture stricte ; le banc l'importe), appel par `Reflector.completer` (même chaîne de
+  backends, config `verificateur_*`), thread dédié dans `reflection_node`, ligne marquée
+  `faux` puis rendue « (FAUX : … ) » par `reflection.build_messages`. Le vérificateur juge CHAQUE
+  ligne `didier` de la transcription (la transcription est par phrase, pas par réplique).
 - **g-2.** Tour de rattrapage dans la bouche (`conversation.py`), gardes du §3.
 - **g-3.** Épreuve de fumée conversation (une scène : réplique fausse forcée, rattrapage
   attendu ; une réplique vraie, aucun rattrapage), doc, tickets.

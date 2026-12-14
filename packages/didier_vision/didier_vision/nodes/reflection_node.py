@@ -22,6 +22,13 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        dans un callback rclpy (ils bloqueraient les abonnements 5-7 s). L'état
        partagé (tableau, mission, ordonnanceur, transcript) est protégé par
        self._lock ; aucun appel réseau ni publication ne s'exécute sous verrou.
+       Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
+       réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
+VÉRIFICATEUR (lot S4-g, docs/spec-S4-g-rattrapage.md) : chaque ligne « didier » de chat_transcript,
+       quand `corps/etat` porte un geste, est comparée à ce corps par un appel court (Sonnet,
+       didier_vision.ai.verificateur). Faux : la ligne est marquée « (FAUX : … ) » dans la
+       transcription donnée au metteur en scène, et un démenti part sur chat_dementi (la bouche se
+       rattrape). Jamais de démenti sur une ligne de rattrapage (champ `rattrapage` de la ligne).
 """
 import collections
 import json
@@ -38,15 +45,16 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import impro, qos, topics
+from theatre_contrats import corps_etat, dementi as contrat_dementi, impro, qos, topics
 from sensor_msgs.msg import CompressedImage
 
-from didier_vision.ai import llm_providers, reflection, reflection_contract as contract
+from didier_vision.ai import llm_providers, reflection, reflection_contract as contract, verificateur
 from didier_vision.ai.mission import MissionState
 from didier_vision.ai.reflection_policy import (DeepRequests, Flights, MemoireDirections, ReflectionScheduler,
                                                 SpontaneousPolicy)
 from didier_vision.ai.situation import (SituationBoard, decode_poi_event, decode_speed,
-                                 decode_transcript_line, persona_changed)
+                                 decode_transcript_extras, decode_transcript_line, marquer_faux,
+                                 persona_changed)
 from didier_vision.ai.stage import decode_text_payload
 from didier_vision.tracking.camera_source import (
     SOURCE_WEBCAM, camera_is_partner_effective, decode_camera_source)
@@ -73,6 +81,8 @@ PERSON_BOX_TOPIC = topics.VISION_PERSON_BOX   # relatif depuis le lot L1a
 VIDEO_TOPIC = "camera/image_raw/compressed"
 INSTRUCTION_TOPIC = "chat_instruction"
 CHAT_STATE_TOPIC = "chat_state"
+# État du corps (écrit par le sélecteur, latché des DEUX côtés) : la même source que la bouche.
+CORPS_ETAT_TOPIC = topics.CORPS_ETAT
 # Personnalité ACTIVE de Didier, publiée par chat_node en TRANSIENT_LOCAL (msg
 # brut) : l'abonnement DOIT être latché lui aussi, sinon rien n'arrive.
 PERSONA_STATE_TOPIC = "persona_state"
@@ -138,6 +148,7 @@ class ReflectionNode(Node):
         # Au plus un ordinaire + un profond en vol (cf. reflection_policy.Flights).
         self._flights = Flights()
         self._last_published = None    # (texte, heure) du dernier tableau publié
+        self._corps = None             # (phrase de corps/etat, heure de réception) — lot S4-g
 
         # Fournisseur (16/11) : même réglage que la bouche (chat_llm_provider,
         # CHAT_LLM_FOURNISSEUR) ; anthropic demandé sans clé = échec explicite.
@@ -153,12 +164,16 @@ class ReflectionNode(Node):
             max_tokens=config["reflection_max_tokens"], provider=provider)
         # 2 fils : une demande profonde part pendant un ordinaire en vol (01/11).
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="reflection")
+        # Lot S4-g : le vérificateur de répliques, à part (cf. THREADS).
+        self._executor_verificateur = ThreadPoolExecutor(max_workers=1, thread_name_prefix="verificateur")
 
         self._situation_pub = self.create_publisher(StringTime, contract.SITUATION_TOPIC, 10)
         self._prompt_pub = self.create_publisher(StringTime, contract.PROMPT_TOPIC, 10)
         self._mission_pub = self.create_publisher(StringTime, contract.MISSION_STATE_TOPIC, LATCHED)
         # Lot S4-d (T111) : « s_arreter », proposée au sélecteur (volatile, contrat impro).
         self._proposition_pub = self.create_publisher(StringTime, topics.JEU_PROPOSITION, 10)
+        # Lot S4-g : « ce que Didier vient de dire est faux » (volatile, contrat theatre_contrats.dementi).
+        self._dementi_pub = self.create_publisher(StringTime, contrat_dementi.TOPIC, 10)
 
         self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
         self.create_subscription(StringTime, POI_EVENT_TOPIC, self._on_poi_event, 10)
@@ -179,6 +194,8 @@ class ReflectionNode(Node):
         self.create_subscription(StringTime, contract.REFLECT_TOPIC, self._on_reflect, 10)
         # Tableau des objets (lot O1) : les MÊMES noms que la bouche ; LATCHÉ des deux côtés.
         self.create_subscription(StringTime, topics.SCENE_OBJETS, self._on_scene_objets, LATCHED)
+        # État du corps (lot S4-g) : la porte du vérificateur ; latché des deux côtés comme la bouche.
+        self.create_subscription(StringTime, CORPS_ETAT_TOPIC, self._on_corps_etat, LATCHED)
 
         self._publish_mission()
         self.create_timer(TICK_PERIOD_S, self._tick)
@@ -204,15 +221,29 @@ class ReflectionNode(Node):
         with self._lock:
             self._tableau = (tableau, time.monotonic())
 
+    def _on_corps_etat(self, msg):
+        """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
+        comme côté bouche). `decoder` ne lève jamais : un état illisible rend INCONNU, dont la phrase
+        ne porte aucun geste (porte du vérificateur fermée)."""
+        etat = corps_etat.decoder(msg.msg)
+        with self._lock:
+            self._corps = (etat.phrase, time.monotonic())
+
     def _on_transcript(self, msg):
         line = decode_transcript_line(msg.msg)
         if line is None:
             self.get_logger().warning(f"chat_transcript refusé : {msg.msg!r}")
             return
+        t_ms, rattrapage = decode_transcript_extras(msg.msg)
+        if t_ms is not None:
+            line["t_ms"] = t_ms     # clé qui rattache un démenti à sa ligne (contrat dementi)
         now = time.monotonic()
         fermee = None
+        corps = None
         with self._lock:
             self._transcript.append(line)
+            if self._corps is not None and now - self._corps[1] <= corps_etat.PEREMPTION_S:
+                corps = self._corps[0]
             self._last_transcript_s = now
             self._scheduler.notify(line["role"], now)
             if line["role"] == "didier":
@@ -221,6 +252,10 @@ class ReflectionNode(Node):
                     self._board.retirer_direction()
         if fermee is not None:
             self.get_logger().info(f"direction n°{fermee[0]} fermée ({fermee[1]})")
+        # Lot S4-g : une réplique de Didier, datée, qui n'est pas elle-même un rattrapage (jamais de
+        # boucle), est comparée au corps du moment — dans le thread du vérificateur, jamais ici.
+        if line["role"] == "didier" and not rattrapage and t_ms is not None and corps is not None:
+            self._executor_verificateur.submit(self._verifier, t_ms, line["text"], corps)
 
     def _on_poi_event(self, msg):
         decoded = decode_poi_event(msg.msg)
@@ -413,6 +448,33 @@ class ReflectionNode(Node):
             with self._lock:
                 self._flights.finish(job)
 
+    def _completer_verificateur(self, messages):
+        """Appel LLM du vérificateur : le chemin de backend de la réflexion (Reflector), modèle,
+        réglage et budget propres (vision_config « verificateur_* »)."""
+        texte, _ = self._reflector.completer(
+            messages, config["verificateur_model"], config["verificateur_extra_body"],
+            config["verificateur_max_tokens"])
+        return texte
+
+    def _verifier(self, t_ms, replique, corps):
+        """Thread du vérificateur. Faux : la ligne est marquée pour le metteur en scène, PUIS le
+        démenti part (la bouche se rattrape). Pas faux, porte fermée, panne ou sortie illisible :
+        rien — jamais de rattrapage par défaut."""
+        started = time.monotonic()
+        try:
+            verdict = verificateur.verifier(self._completer_verificateur, replique, corps)
+        except Exception as exc:  # noqa: BLE001 - le spectacle continue ; une panne n'est pas un démenti
+            self.get_logger().warning(f"vérificateur en échec : {llm_providers.describe_error(exc)}")
+            return
+        if verdict is None:
+            return
+        with self._lock:
+            marquer_faux(self._transcript, t_ms, verdict["fait"])
+        self._dementi_pub.publish(StringTime(
+            msg=contrat_dementi.encoder(verdict["dit"], verdict["fait"], t_ms), time=0, anim=False))
+        self.get_logger().info(
+            f"démenti ({time.monotonic() - started:.1f} s) : dit={verdict['dit']!r}, fait={verdict['fait']!r}")
+
     def _deep_failed(self, job, inputs):
         """Job profond en échec (exception ou résultat None) : demande remise
         en attente UNE fois (revue adversariale du 23/10, I5 — Didier a promis
@@ -502,6 +564,7 @@ class ReflectionNode(Node):
         # Pas d'attente de l'appel LLM en vol (jusqu'à REQUEST_TIMEOUT_S) :
         # le process s'arrête, le thread est abandonné.
         self._executor.shutdown(wait=False, cancel_futures=True)
+        self._executor_verificateur.shutdown(wait=False, cancel_futures=True)
         super().destroy_node()
 
 
