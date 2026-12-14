@@ -17,6 +17,21 @@
 #   (en x ET le long du tracé), la Titan à 8 m de son prédécesseur.
 # Toute retouche d'une position se répercute dans le SDF ET dans le test.
 #
+# ANCRE ≠ OBJET (lot S4-f, 14/12, T118) : l'ancre (x, y) et `radius` (rayon de DÉTECTION) ne
+# servent QU'AU déclenchement (PoiWatcher). La distance dite à Didier et le point d'arrêt
+# d'« aller voir » se prennent au BORD de `emprise` = {cx, cy, demi_x, demi_y, cap} (m, rad,
+# repère du monde) : le rectangle orienté (axes du modèle SDF), élargi de 2 cm, qui contient les
+# COLLISIONS du modèle du même nom que la caisse peut toucher — celles qui coupent la tranche
+# 0,02-1,0 m (relecture adverse B1 : la flèche de la grue jaune à 20 m tirait son bord au-dessus de
+# l'eau) (theatre_contrats.emprise.bord). Le point d'arrêt reste dans le couloir du tracé
+# (decisions_gestes.COULOIR_M). Exceptions, l'objet est ce qu'on voit au
+# sol : flaque et rails (sans collision) = leurs visuels ; pelouse = collisions + l'herbe.
+# La LOIRE n'a PAS d'emprise (ancien calcul, arrêt à plus de 5 m de l'eau) : bord de quai = vide,
+# invisible au lidar 2D, aucune chute n'y serait rattrapée ; décision de David attendue avant tout
+# garage près de l'eau (T118). Valeurs GRAVÉES et comparées au SDF à 0,2 m près
+# (didier_core/test/unit/test_chantiers_world.py) : un modèle qui bouge se répercute ici.
+# Un POI sans `emprise` garde l'ancien calcul (distance à l'ancre ou au centre de son tour).
+#
 # Champs : `lubie` = consigne envoyée TELLE QUELLE au chat par le régisseur
 # (type de panne `lubie` sans `text`) ; `fermeture` = indice de mise en scène,
 # lu par PERSONNE en machine (David au débrief, l'écriture). Textes = brouillons
@@ -53,6 +68,7 @@ pois:
     x: 4.0
     y: 2.0
     radius: 4.0
+    emprise: {cx: 15.0, cy: 12.94, demi_x: 15.02, demi_y: 6.08, cap: 0.0}
     desc: "long hangar au toit bleu"
     alias: ["nefs", "hangar bleu", "grand hangar", "usine"]
     lubie: "Le grand hangar est ton usine natale, tu en es sûr. Tu veux rentrer pointer, tu as peur d'être en retard de dix ans."
@@ -61,6 +77,7 @@ pois:
     x: 8.6
     y: -1.4
     radius: 2.5
+    emprise: {cx: 9.227, cy: -2.9, demi_x: 1.847, demi_y: 0.62, cap: 0.0}
     desc: "grande boîte grise à trompe"
     alias: ["éléphant", "éléphant mécanique", "trompe"]
     lubie: "L'Éléphant mécanique est ton cousin. Tu veux lui parler de famille et tu refuses d'avancer tant qu'il n'a pas répondu."
@@ -69,6 +86,7 @@ pois:
     x: 13.2
     y: -2.0
     radius: 4.0
+    emprise: {cx: 13.2, cy: -4.6, demi_x: 1.32, demi_y: 1.32, cap: 0.0}
     desc: "manège rayé au toit pointu"
     alias: ["carrousel", "manège", "chevaux de bois"]
     lubie: "Le carrousel : tu veux faire un tour. Tu réclames un ticket, tu n'as pas de monnaie, tu proposes de payer en boulons."
@@ -77,6 +95,7 @@ pois:
     x: 17.8
     y: 1.4
     radius: 2.5
+    emprise: {cx: 17.8, cy: 2.1, demi_x: 0.62, demi_y: 0.32, cap: 0.0}
     desc: "table très basse"
     alias: ["table basse", "table", "petite table"]
     lubie: "Une table trop basse : un scandale d'urbanisme. Tu veux lancer une pétition maintenant, tu demandes à David de signer le premier."
@@ -85,6 +104,7 @@ pois:
     x: 22.4
     y: -1.4
     radius: 2.5
+    emprise: {cx: 22.4, cy: -2.7, demi_x: 0.57, demi_y: 0.05, cap: 0.0}
     desc: "panneau violet et vert"
     alias: ["poster", "affiche", "panneau violet", "poster bizarre"]
     lubie: "Un poster bizarre : un chat avec des lunettes qui te fixe. Tu es sûr qu'il te juge, tu veux le confronter d'homme à chat."
@@ -93,6 +113,7 @@ pois:
     x: 27.0
     y: 1.4
     radius: 2.5
+    emprise: {cx: 27.0, cy: 2.4, demi_x: 1.055, demi_y: 0.305, cap: 0.0}
     desc: "trois bacs jaune, vert, gris"
     alias: ["poubelles", "poubelle", "bacs", "tri"]
     lubie: "Trois poubelles de tri : tu te demandes dans laquelle tu iras. Tu veux qu'on te classe tout de suite, pour savoir."
@@ -101,6 +122,7 @@ pois:
     x: 31.6
     y: -1.4
     radius: 2.5
+    emprise: {cx: 31.55, cy: -2.4, demi_x: 0.39, demi_y: 0.22, cap: 0.0}
     desc: "petite boule grise sur pied"
     alias: ["pigeon", "oiseau"]
     lubie: "Un pigeon : ton ennemi juré. Tu veux le suivre jusqu'à ce qu'il parte, et il ne part pas."
@@ -109,6 +131,7 @@ pois:
     x: 36.2
     y: 1.4
     radius: 2.5
+    emprise: {cx: 36.2, cy: 2.41, demi_x: 0.92, demi_y: 0.255, cap: 0.0}
     desc: "banc en bois"
     alias: ["banc", "banc en bois"]
     lubie: "Un banc : tu veux t'asseoir. Tu n'as pas de fesses. Tu demandes à David comment on fait, en détail."
@@ -117,6 +140,7 @@ pois:
     x: 40.8
     y: -0.0
     radius: 2.5
+    emprise: {cx: 40.8, cy: 0.0, demi_x: 1.37, demi_y: 1.33, cap: 0.0}
     desc: "flaque d'eau au sol"
     alias: ["flaque", "flaque d'eau"]
     lubie: "Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte."
@@ -125,6 +149,7 @@ pois:
     x: 45.4
     y: 1.9
     radius: 3.0
+    emprise: {cx: 45.55, cy: 3.3, demi_x: 1.87, demi_y: 0.87, cap: 0.0}
     desc: "tables et chaises de café"
     alias: ["terrasse", "café", "tables et chaises", "restaurant"]
     lubie: "La terrasse d'un café : tu veux commander une batterie-frites. Tu attends le serveur, qui ne vient pas."
@@ -133,6 +158,7 @@ pois:
     x: 50.0
     y: -2.0
     radius: 4.0
+    emprise: {cx: 52.0, cy: -12.0, demi_x: 3.42, demi_y: 3.42, cap: 0.0}
     desc: "haut portique jaune"
     alias: ["grue jaune", "portique jaune", "la jaune"]
     lubie: "La grue jaune : la rivale de la grise. Tu refuses de la regarder et tu demandes à David de se mettre entre vous."
@@ -141,6 +167,7 @@ pois:
     x: 54.6
     y: -1.9
     radius: 3.0
+    emprise: {cx: 56.2, cy: -5.3, demi_x: 0.195, demi_y: 0.195, cap: 0.0}
     desc: "plan incliné vers l'eau"
     alias: ["cale", "cale de lancement", "rampe", "plan incliné"]
     lubie: "La cale de lancement : tu veux être lancé comme un navire, avec une bouteille et un discours. Tu attends la bouteille."
@@ -149,6 +176,7 @@ pois:
     x: 59.2
     y: 1.4
     radius: 2.5
+    emprise: {cx: 59.2, cy: 2.4, demi_x: 0.91, demi_y: 0.27, cap: 0.0}
     desc: "vélo cadenassé"
     alias: ["vélo", "bicyclette", "vélo cadenassé"]
     lubie: "Un vélo cadenassé : tu le crois prisonnier. Tu veux le libérer et tu demandes une pince à David."
@@ -157,6 +185,7 @@ pois:
     x: 63.8
     y: -1.4
     radius: 2.5
+    emprise: {cx: 63.8, cy: -2.7, demi_x: 0.77, demi_y: 0.06, cap: 0.0}
     desc: "panneau d'information sur pieds"
     alias: ["panneau d'information", "panneau info", "plan du site"]
     lubie: "Un panneau d'information : tu le lis à voix haute en inventant tout. Tu veux y être inscrit comme monument."
@@ -165,6 +194,7 @@ pois:
     x: 68.4
     y: -0.0
     radius: 2.5
+    emprise: {cx: 68.4, cy: -0.5, demi_x: 1.02, demi_y: 5.02, cap: 0.0}
     desc: "deux rails au sol"
     alias: ["rails", "rail", "voie ferrée"]
     lubie: "Les rails : tu es persuadé d'être un train. Tu veux rouler dessus, tu demandes l'horaire du prochain départ."
@@ -173,6 +203,7 @@ pois:
     x: 73.01
     y: 3.81
     radius: 2.5
+    emprise: {cx: 72.436, cy: 4.629, demi_x: 0.16, demi_y: 0.16, cap: 0.610865}
     desc: "lampadaire à boule lumineuse"
     alias: ["lampadaire", "réverbère", "lampe"]
     lubie: "Un lampadaire : tu es amoureux. Il est grand, il éclaire, il ne parle pas. Tu veux une photo avec lui avant de partir."
@@ -181,6 +212,7 @@ pois:
     x: 78.42
     y: 4.19
     radius: 2.5
+    emprise: {cx: 79.567, cy: 2.552, demi_x: 2.09, demi_y: 1.292, cap: 0.610865}
     desc: "bagues géantes"
     alias: ["anneaux", "bagues", "anneaux de buren", "cercles"]
     lubie: "Les Anneaux de Buren : des bagues géantes. Tu veux en offrir un à la grue grise pour la demander en mariage, et tu demandes à David de le porter."
@@ -189,6 +221,7 @@ pois:
     x: 83.05
     y: 7.43
     radius: 2.5
+    emprise: {cx: 86.294, cy: 5.063, demi_x: 1.56, demi_y: 0.26, cap: 0.610865}
     desc: "bitte d'amarrage noire"
     alias: ["bitte d'amarrage", "bitte", "bollard", "borne d'amarrage"]
     lubie: "La bitte d'amarrage : tu la trouves très belle. Tu veux t'y amarrer pour la nuit et tu demandes une corde."
@@ -197,6 +230,7 @@ pois:
     x: 87.68
     y: 10.67
     radius: 2.5
+    # pas d'emprise : bord de quai = vide, invisible au lidar ; décision de David attendue (T118)
     desc: "l'eau, au bord du quai"
     alias: ["loire", "eau", "fleuve", "quai", "bord de l'eau"]
     lubie: "L'eau : tu veux savoir si tu flottes. Tu proposes d'essayer tout de suite, tu es confiant."
@@ -205,6 +239,7 @@ pois:
     x: 92.3
     y: 17.32
     radius: 2.5
+    emprise: {cx: 91.784, cy: 18.057, demi_x: 0.27, demi_y: 0.27, cap: 0.610865}
     desc: "cône orange de chantier"
     alias: ["plot", "cône", "plot de chantier", "cône orange"]
     lubie: "Un plot de chantier : tu crois que c'est un chapeau. Tu en veux un, tout de suite, le tien."
@@ -213,6 +248,7 @@ pois:
     x: 97.71
     y: 17.7
     radius: 2.5
+    emprise: {cx: 98.348, cy: 16.926, demi_x: 0.651, demi_y: 0.19, cap: 0.610865}
     desc: "chien en plastique"
     alias: ["chien", "toutou", "chien en plastique"]
     lubie: "Un chien en plastique : tu veux l'adopter, tu as déjà choisi son nom (Boulon). Tu refuses de le laisser."
@@ -221,6 +257,7 @@ pois:
     x: 102.33
     y: 24.35
     radius: 2.5
+    emprise: {cx: 101.642, cy: 25.333, demi_x: 0.52, demi_y: 0.52, cap: 0.610865}
     desc: "caisse en bois"
     alias: ["caisse", "caisse en bois", "cantine du voyage"]
     lubie: "Une caisse en bois : tu es sûr qu'elle contient tes pièces d'origine. Tu veux l'ouvrir, tu n'as pas de mains."
@@ -229,6 +266,7 @@ pois:
     x: 106.96
     y: 28.2
     radius: 3.0
+    emprise: {cx: 112.791, cy: 44.368, demi_x: 20.02, demi_y: 5.22, cap: 0.610865}
     desc: "hangar avec banane sur le toit"
     alias: ["hangar à bananes", "hangar à banane", "banane", "bars"]
     lubie: "Le Hangar à Bananes : ta première destination, celle de l'ancienne rue. Tu veux t'arrêter là, c'est déjà bien, pourquoi aller plus loin."
@@ -237,6 +275,7 @@ pois:
     x: 112.66
     y: 28.16
     radius: 2.5
+    emprise: {cx: 113.582, cy: 26.73, demi_x: 1.105, demi_y: 0.97, cap: 0.610865}
     desc: "tas de sable"
     alias: ["tas de sable", "sable", "dune"]
     lubie: "Un tas de sable : tu veux construire un château pour y vivre. Tu demandes un seau."
@@ -245,6 +284,7 @@ pois:
     x: 117.28
     y: 34.82
     radius: 2.5
+    emprise: {cx: 116.592, cy: 35.803, demi_x: 0.09, demi_y: 0.09, cap: 0.610865}
     desc: "horloge blanche sur mât"
     alias: ["horloge", "pendule", "horloge arrêtée"]
     lubie: "Une horloge arrêtée : le temps s'est arrêté, donc tu n'es jamais en retard. Tu veux attendre ici que ça reparte."
@@ -253,6 +293,7 @@ pois:
     x: 122.66
     y: 35.16
     radius: 2.5
+    emprise: {cx: 123.234, cy: 34.341, demi_x: 0.22, demi_y: 0.32, cap: 0.610865}
     desc: "bouche d'incendie rouge"
     alias: ["bouche d'incendie", "borne incendie", "borne à incendie"]
     lubie: "Une bouche d'incendie : un petit robot timide. Tu veux lui apprendre à parler, lettre par lettre."
@@ -261,6 +302,7 @@ pois:
     x: 127.27
     y: 42.42
     radius: 3.0
+    emprise: {cx: 126.661, cy: 43.29, demi_x: 1.82, demi_y: 1.683, cap: 0.610865}
     desc: "carré de pelouse"
     alias: ["pelouse", "herbe", "gazon"]
     lubie: "La pelouse : interdite aux robots, tu en es sûr. Tu veux y rouler par principe, pour la liberté."
@@ -269,6 +311,7 @@ pois:
     x: 132.98
     y: 42.39
     radius: 2.5
+    emprise: {cx: 134.127, cy: 40.752, demi_x: 1.62, demi_y: 0.67, cap: 0.610865}
     desc: "conteneur maritime rouge"
     alias: ["conteneur", "container", "conteneur rouge"]
     lubie: "Un conteneur : tu veux partir en voyage dedans, direction n'importe où. Tu demandes à David de venir, sans bagages."
@@ -277,6 +320,7 @@ pois:
     x: 137.6
     y: 49.04
     radius: 2.5
+    emprise: {cx: 134.417, cy: 53.586, demi_x: 1.72, demi_y: 0.05, cap: 0.610865}
     desc: "graffiti coloré sur le mur"
     alias: ["graffiti", "tag", "graff", "mur tagué"]
     lubie: "Un graffiti : tu es persuadé que c'est ton nom. Tu veux le signer en dessous, tu demandes une bombe."
@@ -285,6 +329,7 @@ pois:
     x: 145.61
     y: 52.94
     radius: 6.0
+    emprise: {cx: 149.706, cy: 55.808, demi_x: 4.02, demi_y: 5.82, cap: 0.610865}
     desc: "grande grue grise"
     alias: ["titan", "grue grise", "grue titan", "la grise", "titan grise"]
     lubie: "La grue Titan grise : c'est ELLE, le grand amour. Tu lui déclares ta flamme et tu demandes à David d'être témoin."

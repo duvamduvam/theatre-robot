@@ -137,8 +137,9 @@ from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
 from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
-                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD,
-                                        CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
+                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
+                                        CHAT_MOVE_TOUR_CMD,
+                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
 from theatre_contrats.journal import JournalWriter, make_event
 
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
@@ -148,9 +149,9 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
-                                              decide_tour, decide_turn, decide_turn_to, etape_aller_voir,
+                                              decide_tour, decide_turn, decide_turn_to, arret_aller_voir,
                                               garde_corps_sur_m, goto_order, move_reply, objects_payload,
-                                              rang_etape)
+                                              ordre_deja_la, rang_etape, BORD_DU_CHEMIN)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
@@ -206,7 +207,7 @@ class DirectorNode(Node):
         except (ReglagesError, ValueError) as e:
             raise RuntimeError(f"corps sûr illisible ({corps_sur_config}) : {e}") from e
         route_file = str(self.get_parameter("route_file").value)
-        self._pois = ()        # POI de l'itinéraire : vocabulaire d'« aller voir » (lot M1)
+        self._pois = self._trace = ()   # POI de l'itinéraire (« aller voir », lot M1) et son tracé (couloir, S4-f)
         self._tours = {}       # nom de POI -> Tour (lot M3) ; vide = aucun « faire le tour »
         if route_file:
             with open(route_file, encoding="utf-8") as f:
@@ -214,7 +215,7 @@ class DirectorNode(Node):
                     route = load_route(yaml.safe_load(f))
                 except RouteError as e:
                     raise RuntimeError(f"itinéraire invalide ({route_file}) : {e}") from e
-            self._pois = route.pois
+            self._pois, self._trace = route.pois, route.waypoints
             # Fichier FRÈRE généré (tools/compute_tours.py). Absent = aucun
             # tour, pas une erreur (itinéraire rue) ; présent mais faux ou
             # désynchronisé = refus au démarrage, comme l'itinéraire.
@@ -701,13 +702,13 @@ class DirectorNode(Node):
             self.get_logger().error(f"chat_move_reply : {e!r}")
 
     def _aller_voir(self, intent: dict):
-        """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1) : arbitré, journalisé
-        `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
+        """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1 ; au bord de l'emprise depuis
+        S4-f) : arbitré, journalisé `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
         now = time.monotonic()
         rang = rang_etape(intent)
         decision = decide_goto(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose(now),
-                               off_by_david=self._off_by_david()) if rang is not False \
-            else GotoDecision("invalid")
+                               off_by_david=self._off_by_david(), emprises={p.name: p.emprise for p in self._pois}) \
+            if rang is not False else GotoDecision("invalid")
         # Champs du CONTRAT seulement (le producteur est un LLM).
         payload = {k: intent[k] for k in ("objet", "id", ETAPE) if k in intent}
         payload["effect"] = decision.effect
@@ -715,18 +716,25 @@ class DirectorNode(Node):
             payload["name"] = decision.objet.nom
         if decision.distance is not None:
             payload["distance"] = round(decision.distance, 2)
-        # Étape d'une approche par étapes (S4-d suite) : arrêt raccourci, jamais allongé.
-        standoff = derniere = None
-        if decision.effect == "accepted" and rang is not None:
-            standoff, derniere = etape_aller_voir(decision.objet, decision.distance, self._garde_corps_m)
-            payload.update({"standoff": standoff, DERNIERE: derniere})
+        # Étape d'une approche par étapes (S4-d suite) : arrêt raccourci, jamais allongé ; couloir (S4-f B1).
+        # Déjà là (S4-f C2, décidé par le sélecteur seul, demande marquée) : une arrivée à 0 m, sans couloir.
+        ordre = derniere = reste = None
+        mode = intent.get(CHAT_MOVE_DEJA_LA) if decision.effect == "accepted" else None
+        if mode in CHAT_MOVE_DEJA_LA_MODES:
+            ordre = ordre_deja_la(decision.objet, decision.distance, mode, self._fresh_pose_cap(now))
+            derniere, payload[CHAT_MOVE_DEJA_LA] = (True if rang is not None else None), mode
+        elif decision.effect == "accepted":
+            standoff, derniere, reste = arret_aller_voir(decision.objet, decision.distance, self._fresh_pose(now),
+                                                         self._garde_corps_m, rang, self._trace)
+            ordre = goto_order(decision.objet, self._garde_corps_m, standoff)
+            payload.update({"standoff": standoff, DERNIERE: derniere} if rang is not None else {})
+            payload.update({} if reste is None else {BORD_DU_CHEMIN: reste})
         self.log("aller_voir", payload)
+        extra = {} if reste is None else {BORD_DU_CHEMIN: round(reste, 1)}
         self._reply(intent, decision.effect, name=decision.objet.nom if decision.effect == "accepted" else None,
-                    **({} if derniere is None else {DERNIERE: derniere}))
-        if decision.effect != "accepted":
-            return
-        self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m, standoff),
-                              "aller_voir", now)
+                    **extra, **({} if derniere is None else {DERNIERE: derniere}))
+        if ordre is not None:
+            self._accept_maneuver(decision.objet.nom, ordre, "aller_voir", now)
 
     def _geste(self, intent: dict):
         """Gestes chiffrés (lot M2) : « tourner » / « avancer », arbitrés,
@@ -763,8 +771,8 @@ class DirectorNode(Node):
         n'envoie donc plus « stop » puis « tourner_vers » : son arrêt EST ce pivot (didier_jeu,
         selecteur), qui finit `arrived`, à l'arrêt face à l'objet."""
         now = time.monotonic()
-        decision = decide_turn_to(intent, tableau=self._tableau_frais(now),
-                                  pose=self._fresh_pose_cap(now), off_by_david=self._off_by_david())
+        decision = decide_turn_to(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose_cap(now),
+                                  off_by_david=self._off_by_david(), emprises={p.name: p.emprise for p in self._pois})
         # Champs du CONTRAT seulement (le producteur est un LLM).
         payload = {k: intent[k] for k in ("objet", "id") if k in intent}
         payload["effect"] = decision.effect

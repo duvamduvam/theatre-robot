@@ -93,7 +93,8 @@ CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 #    tourner, avancer ; jamais go/stop), effect = celui du journal
 #    (accepted | unknown | no_position | no_tour | invalid | route_off_by_david |
 #    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
-#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené),
+#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené
+#    — S4-f : un aller_voir marqué CHAT_MOVE_DEJA_LA est « accepted », arrivée à 0 m),
 #    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
 #  - source "jeu" (sélecteur didier_jeu) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
@@ -117,6 +118,18 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
+# « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »
+# puis « je suis tout contre » après 0,24 m ; relecture adverse C2 et décision du 14/12) : UN SEUL
+# endroit en décide, le SÉLECTEUR, sur le tableau (objets.deja_la). Il répond alors à la bouche
+# CHAT_MOVE_REPLY_DEJA_LA au lieu de « accepted » — avec "distance_m" (m, au cm : distance au bord) et
+# "pivot" (bool : il se tourne seulement vers lui) — et transmet QUAND MÊME la demande au régisseur,
+# marquée CHAT_MOVE_DEJA_LA = "pivot" | "devant" : le régisseur en fait une ARRIVÉE à 0 m (la route
+# qui roulait s'arrête, pivot face au bord si "pivot", issue « arrived », reprise comme après toute
+# arrivée). Jamais un trajet, jamais « tu n'as pas bougé » pendant qu'il roule.
+# Codes gravés des deux côtés (reponse_corps, corps_etat, move_task, sélecteur, régisseur).
+CHAT_MOVE_REPLY_DEJA_LA = "deja_la"
+CHAT_MOVE_DEJA_LA = "deja_la"
+CHAT_MOVE_DEJA_LA_MODES = ("pivot", "devant")
 # Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
 # les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).
 # « pas_ici » / « hors_atteinte » (lot O1, 18/11 ; remplacent « trop_loin » du 15/11) :
@@ -161,6 +174,12 @@ CHAT_MOVE_REPLY_GESTE = "geste"
 CHAT_MOVE_REPLY_PAR_ETAPES = "par_etapes"
 CHAT_MOVE_ETAPE = "etape"
 CHAT_MOVE_REPLY_DERNIERE = "derniere"
+# AU BORD DU CHEMIN (lot S4-f, relecture adverse B1, 14/12) : le point d'arrêt d'un « aller voir » reste
+# dans le couloir du tracé (didier_rehearsal.decisions_gestes.COULOIR_M) ; s'il en sortait, Didier
+# s'arrête au dernier point du couloir. La réponse « accepted » du régisseur porte alors
+# "bord_du_chemin" = sa distance à l'objet à l'arrêt (m, 0,1) : la fin du geste le dit (« tu t'es arrêté
+# au bord du chemin, il est encore à X m »), jamais « tu es arrivé ».
+CHAT_MOVE_REPLY_BORD_DU_CHEMIN = "bord_du_chemin"
 # NUMÉRO de demande (lot S4-b, T105) : champ OPTIONNEL "n" (entier) de toute demande de la bouche.
 # Les réponses (chat_move_reply), l'issue du geste dans corps/etat et les ré-émissions du sélecteur
 # répètent la demande TELLE QUELLE, numéro compris : deux demandes identiques successives (deux

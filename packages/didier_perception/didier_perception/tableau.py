@@ -10,7 +10,10 @@ l'écrivain calcule et que les lecteurs ne refont jamais :
     (EMPRISE_FUSION_DEFAUT_M) ; cf. observer ;
   - le NOM UNIQUE à un instant (deux bancs : « banc » le plus proche, « banc 2 ») ;
   - la PÉREMPTION des objets vus (§6.4) : une vieille position est pire qu'aucune ;
-  - la géométrie vue de Didier MAINTENANT (distance, azimut, côté, « dans le champ ») ;
+  - la géométrie vue de Didier MAINTENANT (distance, azimut, côté, « dans le champ ») ; distance au
+    BORD de l'emprise rectangle d'un objet de carte qui en a une (lot S4-f, T118 :
+    theatre_contrats.emprise.bord, la fonction unique), azimut, côté et « dans le champ » vers le
+    point de ce bord le plus proche (dessus : vers sa position), au centre sinon ;
   - la règle `atteignable` (§6.5), à un seul endroit, et sa sœur `par_etapes` (S4-d suite).
 Horloge injectée (secondes, monotone) : aucun sleep dans les tests.
 """
@@ -19,6 +22,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from theatre_contrats import objets as contrat
+from theatre_contrats.emprise import EMPRISE_RECT, Emprise, bord, emprise_depuis
 from theatre_contrats.objets import Objet, Pose, normaliser_nom
 
 # Champ horizontal de la caméra, demi-angle (°) : 60° en sim (dadou_robot_gz.urdf.xacro,
@@ -69,7 +73,8 @@ def azimut_relatif(pose: Pose, x: float, y: float) -> float:
 class ObjetCarte:
     """Un objet de la carte (POI de la régie) : `x`, `y` = CENTRE de l'objet quand la
     géométrie de collision est connue (fichier des tours), sinon l'ancre du POI ; `emprise_m` =
-    rayon d'emprise au sol autour de ce centre (majorant de la collision), None = inconnue."""
+    rayon d'emprise au sol autour de ce centre (majorant de la collision), None = inconnue ;
+    `rect` (lot S4-f) = emprise rectangle de l'objet : distance publiée à son bord, emprise_m 0."""
     nom: str
     x: float
     y: float
@@ -77,6 +82,7 @@ class ObjetCarte:
     alias: Tuple[str, ...] = ()
     tour: bool = False
     emprise_m: Optional[float] = None
+    rect: Optional[Emprise] = None
 
     @property
     def id(self) -> str:
@@ -193,13 +199,20 @@ class TableauObjets:
         bruts = []
         for o in self.carte.values():
             d, a = self._geometrie("monde", o.x, o.y)
+            emprise = o.emprise_m
+            if o.rect is not None and d is not None:
+                # Au BORD (S4-f) : rien ne reste à retrancher, emprise publiée 0 (contrat objets). La
+                # direction aussi (relecture adverse C1) : vers le point du bord le plus proche, pas vers
+                # l'ancre (en (20 ; 0) cap nord, la porte des Nefs, droit devant, était dite « à gauche »).
+                d, px, py = bord(o.rect, self.pose.x, self.pose.y)
+                a, emprise = azimut_relatif(self.pose, px, py) if d > 0 else a, 0.0
             vu_t = self._vu_carte.get(o.id)
             age = None if vu_t is None else max(0.0, t - vu_t)
             en_vue = self._dans_le_champ(d, a) or (age is not None and age < EN_VUE_VU_S)
             bruts.append(dict(id=o.id, nom=o.nom, desc=o.desc, alias=o.alias,
                               sources=("carte", "vu") if age is not None else ("carte",),
                               repere="monde", x=o.x, y=o.y, sigma_m=0.0, distance=d, azimut=a,
-                              en_vue=en_vue, age=age, tour=o.tour, emprise=o.emprise_m))
+                              en_vue=en_vue, age=age, tour=o.tour, emprise=emprise))
         for v in self.vus.values():
             d, a = self._geometrie(v.repere, v.x, v.y)
             age = max(0.0, t - v.t_obs)
@@ -225,7 +238,7 @@ class TableauObjets:
             sortie.append(Objet(
                 id=b["id"], nom=nom, desc=b["desc"], alias=tuple(b["alias"]), sources=b["sources"],
                 repere=b["repere"], x=_arrondi(b["x"], 3), y=_arrondi(b["y"], 3),
-                sigma_m=round(b["sigma_m"], 2), emprise_m=_arrondi(b["emprise"], 2), azimut_deg=_arrondi(a, 1), distance_m=_arrondi(d, 1),
+                sigma_m=round(b["sigma_m"], 2), emprise_m=_arrondi(b["emprise"], 2), azimut_deg=_arrondi(a, 1), distance_m=_arrondi(d, 2),
                 cote=None if a is None else contrat.cote(a), en_vue=b["en_vue"],
                 vu_il_y_a_s=_arrondi(b["age"], 1), tour=b["tour"], atteignable=atteignable,
                 par_etapes=par_etapes))
@@ -253,7 +266,8 @@ def carte_depuis_payload(valeur) -> List[ObjetCarte]:
     """Payload décodé de `rehearsal/objects` (liste, director.objects_payload) -> objets de carte.
     Position : le CENTRE (`cx`, `cy`, géométrie de collision des tours) s'il est donné, sinon
     l'ancre (`x`, `y`) ; `emprise` (m, > 0) = rayon d'emprise autour du centre, absent ou faux =
-    inconnue. Un élément illisible est sauté ; ValueError si ce n'est pas une liste."""
+    inconnue ; EMPRISE_RECT (S4-f) = le rectangle de l'objet, absent ou faux = aucun (distance au
+    centre, comme avant). Un élément illisible est sauté ; ValueError si ce n'est pas une liste."""
     if not isinstance(valeur, list):
         raise ValueError(f"rehearsal/objects : liste attendue, reçu {valeur!r:.80}")
     sortie, noms = [], set()
@@ -270,7 +284,8 @@ def carte_depuis_payload(valeur) -> List[ObjetCarte]:
         sortie.append(ObjetCarte(
             nom=nom, x=x, y=y, desc=d["desc"].strip() if isinstance(d.get("desc"), str) else "",
             alias=tuple(a for a in alias if isinstance(a, str) and a.strip()) if isinstance(alias, list) else (),
-            tour=d.get("tour") is True, emprise_m=emprise if emprise is not None and emprise > 0 else None))
+            tour=d.get("tour") is True, emprise_m=emprise if emprise is not None and emprise > 0 else None,
+            rect=emprise_depuis(d.get(EMPRISE_RECT))))
     return sortie
 
 

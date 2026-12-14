@@ -30,6 +30,10 @@ Un objet (§6.2) : {"id", "nom", "desc", "alias", "sources", "repere", "x", "y",
 (position tombée, taille inconnue, pose inconnue, jamais vu). `emprise_m` = rayon d'EMPRISE au
 sol de l'objet autour de (x, y) — majorant de sa géométrie de collision — ; null = taille
 inconnue (la régie prend alors une borne prudente pour s'arrêter devant, revue O1 du 19/11).
+Lot S4-f (14/12, T118) : un objet de carte qui a une emprise RECTANGLE (theatre_contrats.emprise)
+a `distance_m` prise à son BORD (0 dessus) et `emprise_m` = 0 : il ne reste rien à retrancher —
+les lecteurs qui jugent « sur l'objet » par distance_m ≤ emprise_m + marge restent justes.
+`distance_m` est publiée au cm (relecture adverse C2 : le sélecteur juge « déjà là » dessus, `deja_la`).
 `atteignable` = position sûre ET à portée (≤ PORTEE_M) : un seul geste ; `par_etapes` (S4-d suite,
 10/12) = position sûre, AU-DELÀ de la portée et pas plus loin que GOTO_MAX_DISTANCE_M : on y va par
 étapes (cf. ETAPE_MAX_M). Les deux
@@ -46,6 +50,7 @@ import math
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
+
 
 VERSION = 1
 SOURCES = ("carte", "vu")
@@ -75,6 +80,17 @@ ETAPE_MAX_M = PORTEE_M        # une étape avance d'au plus 10 m
 ETAPES_MAX = 5                # déplacements d'une suite, la dernière étape comprise (40 m / 10 + 1)
 ETAPES_DUREE_MAX_S = 300.0    # aucune étape ne part plus de 300 s après le début de la suite
 ETAPE_PROGRES_MIN_M = 1.0     # une étape qui ne rapproche pas d'au moins 1 m arrête la suite
+
+# « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; chat_move.CHAT_MOVE_REPLY_DEJA_LA) : la règle
+# UNIQUE (`deja_la`), lue par le sélecteur seul (décision du 14/12, plus de garde dans la bouche). Bord à
+# DEJA_LA_M au plus = l'arrêt d'« aller voir » le plus court (didier_rehearsal.contracts.GOTO_STANDOFF_M,
+# 1,5 m) + DEJA_LA_MARGE_M (il roulerait moins de 0,5 m) ; égalité gravée en test. Pas devant lui (azimut
+# au-delà de DEJA_LA_FACE_DEG) : il se tourne seulement vers lui ; à moins de DEJA_LA_DESSUS_M du bord
+# (dessus), aucun cap n'a de sens : pas de pivot.
+DEJA_LA_MARGE_M = 0.5
+DEJA_LA_M = 2.0
+DEJA_LA_FACE_DEG = 30.0
+DEJA_LA_DESSUS_M = 0.3
 
 # « Vu de ses yeux » (§6.2) : observé par la caméra il y a moins de VU_RECENT_S secondes. LA valeur
 # unique : l'écrivain en tire `en_vue` pour un objet vu (didier_perception.tableau.EN_VUE_VU_S), les
@@ -263,6 +279,15 @@ class Garde:
     effect: Optional[str] = None
     reason: Optional[str] = None
     objet: Optional[Objet] = None
+
+
+def deja_la(o: Objet) -> Optional[str]:
+    """« Aller voir » `o` alors qu'il y est déjà (cf. DEJA_LA_M) : "pivot" (pas devant lui) ou "devant" ;
+    None s'il doit y aller (ou distance inconnue). LA règle, lue par le sélecteur seul (S4-f, C2)."""
+    if o.distance_m is None or o.distance_m > DEJA_LA_M:
+        return None
+    pas_devant = o.azimut_deg is not None and abs(o.azimut_deg) > DEJA_LA_FACE_DEG
+    return "pivot" if pas_devant and o.distance_m >= DEJA_LA_DESSUS_M else "devant"
 
 
 def garde_geste(tableau: Tableau, intent) -> Garde:

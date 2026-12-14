@@ -12,7 +12,9 @@ de vérification humaine sur ce qui casserait la séance sans bruit :
    Didier qui suit la polyligne ne déclenche l'enter que si
    distance(centre, tracé) <= rayon - 1 m (marge sur l'écart latéral du suiveur) ;
  - la Loire d'un côté (eau 1 m plus bas derrière un ressaut de 12 cm), les bâtiments de
-   l'autre ; le côté est LA seule orientation gravée (COTE_LOIRE), le reste en dérive.
+   l'autre ; le côté est LA seule orientation gravée (COTE_LOIRE), le reste en dérive ;
+ - chaque POI a une EMPRISE (rectangle de son objet, lot S4-f) qui colle à son modèle à 0,2 m :
+   distances dites et arrêt d'« aller voir » se prennent à son bord.
 
 Les valeurs sont GRAVÉES ici (pas recalculées par le code testé) : toute retouche
 du monde ou de l'itinéraire doit être répercutée ici, en connaissance de cause.
@@ -746,3 +748,126 @@ def test_yaml_brut_meme_ordre_que_la_route_validee(route):
     brut = yaml.safe_load(YAML.read_text(encoding="utf-8"))
     assert [p["name"] for p in brut["pois"]] == list(NOMS)
     assert len(route.pois) == 30
+
+
+# ------------------------------------------------------------------ 7. emprises des objets (S4-f)
+# Lot S4-f (14/12, T118) : distances dites et arrêt d'« aller voir » se prennent au BORD de
+# l'emprise de chaque POI (rectangle orienté (cx, cy, demi_x, demi_y, cap), m et rad, repère du
+# monde, axes du modèle SDF), plus à l'ancre. Relecture adverse (B1) : seules comptent les
+# collisions que la caisse peut toucher, celles qui coupent la tranche 0,02-1,0 m (`obstacles`) —
+# la flèche d'une grue à 20 m ne fait pas son bord. Rectangle élargi de EMPRISE_JEU de chaque côté
+# (l'échantillonnage des cylindres est un peu en dedans). Valeurs GRAVÉES (relevées le 14/12 par un
+# script jetable hors dépôt) : égales au YAML ; chaque rectangle CONTIENT la géométrie retenue du SDF et
+# ne la dépasse de plus de TOL_EMPRISE d'aucun côté (C3) — un modèle qui bouge sans que l'itinéraire
+# suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
+EMPRISES = {
+    "nefs": (15.0, 12.94, 15.02, 6.08, 0.0),
+    "elephant": (9.227, -2.9, 1.847, 0.62, 0.0),
+    "carrousel": (13.2, -4.6, 1.32, 1.32, 0.0),
+    "table_basse": (17.8, 2.1, 0.62, 0.32, 0.0),
+    "poster_bizarre": (22.4, -2.7, 0.57, 0.05, 0.0),
+    "poubelle_tri": (27.0, 2.4, 1.055, 0.305, 0.0),
+    "pigeon": (31.55, -2.4, 0.39, 0.22, 0.0),
+    "banc": (36.2, 2.41, 0.92, 0.255, 0.0),
+    "flaque": (40.8, 0.0, 1.37, 1.33, 0.0),
+    "terrasse": (45.55, 3.3, 1.87, 0.87, 0.0),
+    "grue_jaune": (52.0, -12.0, 3.42, 3.42, 0.0),
+    "cale": (56.2, -5.3, 0.195, 0.195, 0.0),
+    "velo_cadenas": (59.2, 2.4, 0.91, 0.27, 0.0),
+    "panneau_info": (63.8, -2.7, 0.77, 0.06, 0.0),
+    "rails": (68.4, -0.5, 1.02, 5.02, 0.0),
+    "lampadaire": (72.436, 4.629, 0.16, 0.16, 0.610865),
+    "anneaux": (79.567, 2.552, 2.09, 1.292, 0.610865),
+    "bollard": (86.294, 5.063, 1.56, 0.26, 0.610865),
+    "plot_chantier": (91.784, 18.057, 0.27, 0.27, 0.610865),
+    "chien": (98.348, 16.926, 0.651, 0.19, 0.610865),
+    "caisse_bois": (101.642, 25.333, 0.52, 0.52, 0.610865),
+    "hangar_bananes": (112.791, 44.368, 20.02, 5.22, 0.610865),
+    "tas_de_sable": (113.582, 26.73, 1.105, 0.97, 0.610865),
+    "horloge_arretee": (116.592, 35.803, 0.09, 0.09, 0.610865),
+    "bouche_incendie": (123.234, 34.341, 0.22, 0.32, 0.610865),
+    "pelouse": (126.661, 43.29, 1.82, 1.683, 0.610865),
+    "conteneur_rouge": (134.127, 40.752, 1.62, 0.67, 0.610865),
+    "tag_mur": (134.417, 53.586, 1.72, 0.05, 0.610865),
+    "titan_grise": (149.706, 55.808, 4.02, 5.82, 0.610865),
+}
+TOL_EMPRISE = 0.2          # m, excès permis du rectangle sur chaque côté (il CONTIENT toujours, C3)
+EMPRISE_JEU = 0.02         # m, élargissement de chaque côté
+TOL_CAP = 0.01             # rad
+# Ce qui fait l'objet (commentaire de tête du YAML) : les collisions du modèle, sauf ce qu'on voit au
+# sol — flaque et rails sans collision (visuels), la pelouse (collisions + son herbe).
+EMPRISE_SOURCES = {"flaque": (("visual", None),), "rails": (("visual", None),),
+                   "pelouse": (("collision", None), ("visual", "herbe"))}
+# SANS emprise, exprès (décision du coordinateur, 14/12, T118) : la Loire. Son bord est un bord de quai,
+# un vide que le lidar 2D ne voit pas ; garer Didier à 1,5 m de l'eau, c'est une chute que rien ne
+# rattrape. Elle garde l'ancien calcul (ancre, arrêt prudent à plus de 5 m de l'eau) jusqu'à la
+# décision de David.
+SANS_EMPRISE = ("loire",)
+
+
+def points_emprise(racine, nom, sources=(("collision", None),)):
+    """(cap du modèle, points 3D des formes `sources` du modèle `nom` qui font son emprise) — collisions :
+    celles que la caisse peut toucher (`obstacles`) ; visuels : tous."""
+    modele = next(m for m in racine.find("world").findall("model") if m.get("name") == nom)
+    return _pose(modele)[5], [p for tag, lien in sources
+                              for f in (obstacles(formes(racine, tag)) if tag == "collision" else formes(racine, tag))
+                              if f.modele == nom and (lien is None or f.lien == lien) for p in f.pts3d]
+
+
+def emprise_mesuree(racine, nom, sources=(("collision", None),)):
+    """Rectangle (cx, cy, demi_x, demi_y, cap) contenant les formes `sources` du modèle `nom`, dans les
+    axes de ce modèle (cap = son lacet). Collisions : seulement celles que la caisse peut toucher
+    (`obstacles` : au-dessus de la dalle, sous HAUTEUR_DIDIER) ; visuels : tous."""
+    cap, pts = points_emprise(racine, nom, sources)
+    c, s = math.cos(cap), math.sin(cap)
+    us, vs = [x * c + y * s for x, y, _ in pts], [-x * s + y * c for x, y, _ in pts]
+    u, v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    return (u * c - v * s, u * s + v * c, (max(us) - min(us)) / 2, (max(vs) - min(vs)) / 2, cap)
+
+
+def test_helper_emprise_mesuree():
+    # Un modèle tourné de 90° en (10 ; 0) : une boîte 2 x 1 décalée de (1 ; 0) dans SON repère, et un
+    # cylindre de rayon 0,5 en (−1 ; 0), et une flèche haute ignorée. Dans ses axes : u de −1,5 à 2, v de −0,5 à 0,5 -> centre
+    # local (0,25 ; 0), soit (10 ; 0,25) dans le monde, demi 1,75 x 0,5, cap π/2.
+    racine = ET.fromstring(
+        "<sdf><world name='w'><model name='m'><pose>10 0 0 0 0 1.5707963267948966</pose>"
+        "<link name='a'><pose>1 0 0 0 0 0</pose><collision name='c'><geometry><box><size>2 1 1</size></box>"
+        "</geometry></collision></link>"
+        "<link name='b'><pose>-1 0 0 0 0 0</pose><collision name='c'><geometry><cylinder><radius>0.5</radius>"
+        "<length>1</length></cylinder></geometry></collision><visual name='v'><geometry><box><size>9 9 1</size>"
+        "</box></geometry></visual></link>"
+        # Une flèche à 5 m (z de 4,5 à 5,5) : la caisse ne la touche pas, elle ne compte pas.
+        "<link name='fleche'><pose>0 0 5 0 0 0</pose><collision name='c'><geometry><box><size>20 20 1</size>"
+        "</box></geometry></collision></link></model></world></sdf>")
+    cx, cy, dx, dy, cap = emprise_mesuree(racine, "m")
+    assert (round(cx, 6), round(cy, 6), round(dx, 6), round(dy, 6), round(cap, 6)) == (10.0, 0.25, 1.75, 0.5, 1.570796)
+    # Un visuel n'entre que si on le demande.
+    assert round(emprise_mesuree(racine, "m", (("visual", None),))[2], 6) == 4.5
+
+
+def test_emprises_du_yaml_gravees(route):
+    assert {p.name: (p.emprise.cx, p.emprise.cy, p.emprise.demi_x, p.emprise.demi_y, p.emprise.cap)
+            for p in route.pois if p.emprise is not None} == EMPRISES
+    assert list(EMPRISES) == [n for n in NOMS if n not in SANS_EMPRISE]
+
+
+def test_la_loire_n_a_pas_d_emprise(route):
+    # Bord de quai = vide invisible au lidar : jamais de garage au bord de l'eau sans décision de David.
+    assert [p.name for p in route.pois if p.emprise is None] == ["loire"]
+
+
+@pytest.mark.parametrize("nom", list(EMPRISES))
+def test_emprise_contient_le_modele_sdf(sdf, nom):
+    """Relecture adverse C3 : tolérance UNILATÉRALE. Le rectangle gravé CONTIENT toutes les formes retenues
+    du modèle (au mm près : valeurs arrondies au mm), et ne les dépasse de plus de TOL_EMPRISE d'aucun côté.
+    Une tolérance de ± 0,2 m laissait un rectangle trop petit de 0,2 m passer : un bord de l'objet hors de
+    son emprise, une distance dite trop longue, un arrêt trop près (mutant vérifié : Nefs demi_y 6,0)."""
+    cx, cy, dx, dy, cap = EMPRISES[nom]
+    cap_modele, pts = points_emprise(sdf, nom, EMPRISE_SOURCES.get(nom, (("collision", None),)))
+    c, s = math.cos(cap), math.sin(cap)
+    us = [(x - cx) * c + (y - cy) * s for x, y, _ in pts]
+    vs = [-(x - cx) * s + (y - cy) * c for x, y, _ in pts]
+    contient = -dx - 1e-3 <= min(us) and max(us) <= dx + 1e-3 and -dy - 1e-3 <= min(vs) and max(vs) <= dy + 1e-3
+    exces = max(dx - max(us), min(us) + dx, dy - max(vs), min(vs) + dy)
+    assert contient and exces <= TOL_EMPRISE and abs(cap - cap_modele) <= TOL_CAP, (nom, min(us), max(us), min(vs),
+                                                                                     max(vs), exces)

@@ -514,3 +514,42 @@ def test_refus_dit_pour_un_autre_geste_ou_perime_reste_une_continuation():
         assert texte is not None and texte.startswith("Ton geste « aller voir banc » n'a PAS eu lieu : "
                                                       "tu es arrêté jusqu'à ce qu'on te dise de repartir.")
         assert t.pop_suite().echec
+
+
+# --- Lot S4-f (14/12, T118) : trajet très court, « aller voir » déjà à portée -------------------
+# Séance du 14/12 : « aller voir » les Nefs arrivé après 0,24 m, Didier a dit « je suis tout contre
+# le hangar ». Mutations : seuil corps_etat.PRESQUE_IMMOBILE_M ignoré, « avancer » compris, raison
+# « deja_la » absente -> rougissent ci-dessous.
+AV_NEFS = {"cmd": "aller_voir", "objet": "nefs", "id": "carte/nefs"}
+
+
+def test_s4f_aller_voir_presque_immobile_jamais_dit_termine():
+    task = MoveTask()
+    task.gesture_emitted("va voir le hangar", False, T0, AV_NEFS)
+    assert task.on_fin_geste(_arrive(travelled=0.2, demande=AV_NEFS), T0 + 3) == (
+        "Ton geste « aller voir nefs » est fini, mais tu n'as presque pas bougé (0.2 m parcourus). "
+        "Ta tâche, demandée par David : « va voir le hangar ». Si elle n'est pas finie, dis où tu en es "
+        "en quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
+
+
+@pytest.mark.parametrize("demande, travelled, tete", [
+    (AV_NEFS, 0.3, "Ton geste « aller voir nefs » est terminé (0.3 m parcourus)."),
+    ({"cmd": "avancer", "metres": 0.2}, 0.2, "Ton geste « avancer de 0.2 m » est terminé (0.2 m parcourus)."),
+])
+def test_s4f_trajet_normal_ou_avancer_court_reste_termine(demande, travelled, tete):
+    texte = move_task_module.continuation_text(demande, True, None, travelled, "r")
+    assert texte.split(" Ta tâche")[0] == tete
+
+
+def test_s4f_deja_la_raison_en_clair():
+    assert move_task_module.refusal_reason({"effect": "deja_la", "distance_m": 1.5}) == (
+        "tu y es déjà, tu n'avais pas à bouger")
+
+
+def test_s4f_bord_du_chemin_dit_tel_quel():
+    """Relecture adverse B1 : arrêté au bord du chemin (couloir du tracé), l'objet encore à 2 m. Mutant :
+    `reste` ignoré -> « est terminé », rougit."""
+    texte = move_task_module.continuation_text(AV_NEFS, True, None, 4.9, "r", 2.0)
+    assert texte.split(" Ta tâche")[0] == (
+        "Ton geste « aller voir nefs » est fini : tu t'es arrêté au bord du chemin (4.9 m parcourus), "
+        "il est encore à 2 m.")

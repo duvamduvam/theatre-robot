@@ -140,7 +140,8 @@ from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
-from theatre_contrats.chat_move import CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_DERNIERE
+from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
+                                        CHAT_MOVE_REPLY_DERNIERE)
 from theatre_contrats import seance
 from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -188,6 +189,7 @@ class Engagement:
     t_pivot: float = 0.0
     etape: Optional[dict] = None      # chat_move de l'étape EN COURS (appariement des réponses)
     nom_ordre: Optional[str] = None   # `name` de l'ordre ACCEPTÉ (seule son issue finit l'étape)
+    reste_m: Optional[float] = None   # S4-f : arrêt au bord du chemin, l'objet encore à reste_m (régisseur)
     # Instant de l'ordre de David D'ORIGINE (R4, 3e relecture) : l'âge d'un ordre suspendu se
     # compte depuis lui, jamais remis à zéro par une ré-émission ou une nouvelle suspension.
     t_ordre: Optional[float] = None
@@ -521,7 +523,11 @@ class Selecteur:
             self._journal("refus", f"David voulait {phrases.demande(demande)}, mais non : {texte}",
                           source="bouche", demande=demande, code=code)
             return
-        if repondre:
+        mode = approche.deja_la(demande, self.tableau(now)) if repondre else None
+        if mode is not None:   # S4-f (C2) : déjà là, dit tel quel ; transmis quand même (arrivée à 0 m, _executer)
+            self._repondre(demande, CHAT_MOVE_REPLY_DEJA_LA, distance_m=self.tableau(now).par_id(demande["id"]).distance_m,
+                           pivot=mode == "pivot")
+        elif repondre:
             loin = self._objet_par_etapes(demande, now)
             self._repondre(demande, "accepted", **({} if loin is None else
                                                    {"par_etapes": True, "distance_m": loin.distance_m}))
@@ -799,6 +805,7 @@ class Selecteur:
             e.accuse = True
             nom = payload.get("name")
             e.nom_ordre = nom if isinstance(nom, str) else None
+            e.reste_m = tableau_objets.nombre_fini(payload.get(CHAT_MOVE_REPLY_BORD_DU_CHEMIN))
             if e.approche is not None:
                 derniere = payload.get(CHAT_MOVE_REPLY_DERNIERE)
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
@@ -1133,7 +1140,8 @@ class Selecteur:
         gagne (une annulation suivie de l'issue « cancelled » du même ordre ne la réécrit pas)."""
         g = self.geste_corps
         if g is not None and g["etat"] == corps_etat.GESTE_EN_COURS:
-            g.update(etat=etat, raison=raison, parcouru_m=None if parcouru_m is None else round(parcouru_m, 1), t=now)
+            g.update(etat=etat, raison=raison, parcouru_m=None if parcouru_m is None else round(parcouru_m, 1), t=now,
+                     reste_m=self.en_cours.reste_m if etat == corps_etat.GESTE_ARRIVE and self.en_cours else None)
 
     def etat_corps(self, now: float) -> corps_etat.EtatCorps:
         """Les FAITS du sélecteur, tels quels, donnés à la règle unique (corps_etat.etablir)."""
@@ -1141,7 +1149,7 @@ class Selecteur:
         geste = None
         if g is not None and (g["etat"] == corps_etat.GESTE_EN_COURS
                               or now - g["t"] <= corps_etat.GESTE_MEMOIRE_S + EPS):
-            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"])
+            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"))
         return corps_etat.etablir(corps_etat.Faits(
             route_state=self.route_state, corps_sur=self.corps_sur, seance_connue=self.seance_connue,
             en_seance=self.en_seance, arret_vocal=self.arret_vocal, verrou=self.verrou,
@@ -1687,6 +1695,7 @@ class Selecteur:
         if c.action != "bouche":
             # Lot S1 : la demande au régisseur porte l'origine de qui la fait.
             etapes = [dict(etape, origine=origine) for etape in etapes]
+        etapes = [approche.marquer_deja_la(etape, self.tableau(now)) for etape in etapes]
         # Une reprise déjà armée ATTEND la fin du geste (_reprise_due) ; sa fin la ré-arme.
         e = Engagement(c, now, now + r.get("durees_s.deplacement_max") * len(etapes), origine, etapes=etapes)
         self.en_cours = e
@@ -1713,7 +1722,7 @@ class Selecteur:
         a = e.approche
         a["rang"] += 1
         a["distance"], a["derniere"] = o.distance_m, None
-        etape = approche.etape(e.candidat.detail["demande"], a["rang"])
+        etape = approche.marquer_deja_la(approche.etape(e.candidat.detail["demande"], a["rang"]), self.tableau(now))
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))

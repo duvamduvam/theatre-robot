@@ -26,6 +26,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from theatre_contrats.emprise import Emprise, emprise_depuis
 from theatre_contrats.objets import ARTICLES, normaliser_nom
 
 from didier_rehearsal.contracts import (ABS_MAX_ANG, ABS_MAX_LIN, POI_EXIT_FACTOR, TOUR_MAX_RADIUS_M,
@@ -53,6 +54,10 @@ class Poi:
     # Poi.shown_desc) ; `alias` = mots que David peut dire pour le désigner.
     desc: str = ""
     alias: Tuple[str, ...] = ()
+    # Lot S4-f (T118), optionnelle : emprise au sol de l'OBJET (rectangle orienté,
+    # theatre_contrats.emprise) — distances dites et arrêt d'« aller voir » au bord ; None =
+    # calcul d'avant (ancre, ou centre du tour).
+    emprise: Optional[Emprise] = None
 
     @property
     def shown_desc(self) -> str:
@@ -94,7 +99,8 @@ def load_route(data: dict) -> Route:
     """dict (YAML déjà chargé) -> Route validée. Clés : name (str), waypoints
     (liste de [x, y], au moins 2), pois (liste de {name, x, y, radius > 0,
     lubie?: str, fermeture?: str, desc?: str ≤ DESC_MAX_WORDS mots,
-    alias?: [str]}, noms uniques ; optionnelle). Lot M1 : les noms ET alias
+    alias?: [str], emprise?: {cx, cy, demi_x > 0, demi_y > 0, cap}}, noms uniques ;
+    optionnelle). Lot M1 : les noms ET alias
     normalisés (normalize_name) désignent UN SEUL POI — un mot partagé par
     deux objets enverrait Didier au hasard, refusé ici."""
     if not isinstance(data, dict):
@@ -153,9 +159,15 @@ def load_route(data: dict) -> Route:
             key = normalize_name(word)
             if owner.setdefault(key, pname) != pname:
                 raise RouteError(f"pois[{i}] : « {word} » désigne déjà « {owner[key]} » (nom ou alias)")
+        emprise = None
+        if "emprise" in p:
+            emprise = emprise_depuis(p["emprise"])
+            if emprise is None:
+                raise RouteError(f"pois[{i}].emprise : {{cx, cy, demi_x > 0, demi_y > 0, cap}} finis "
+                                 f"attendus, reçu {p['emprise']!r}")
         pois.append(Poi(pname, _finite(p.get("x"), f"pois[{i}].x"),
                         _finite(p.get("y"), f"pois[{i}].y"), radius, **texts,
-                        desc=desc, alias=tuple(raw_alias)))
+                        desc=desc, alias=tuple(raw_alias), emprise=emprise))
 
     return Route(name=name, waypoints=tuple(waypoints), pois=tuple(pois))
 
