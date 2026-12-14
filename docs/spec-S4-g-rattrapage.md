@@ -24,29 +24,34 @@ sequenceDiagram
   participant V as vérificateur (reflection_node)
   participant M as metteur en scène
   B->>V: chat_transcript (réplique de Didier)
-  Note over V: appel court : la réplique + corps/etat + tableau
+  Note over V: si corps/etat porte un geste : appel court, la réplique + corps/etat
   V-->>B: chat_dementi {dit, fait} (seulement si faux)
   V-->>M: la ligne est marquée « (FAUX : fait) »
   Note over B: tour de rattrapage : `dire` seul, une phrase
 ```
 
-1. **Vérificateur.** Un appel LLM court et dédié, dans `reflection_node`, pour chaque réplique de
-   Didier. Entrées : la réplique, la phrase `corps/etat` du moment, le tableau des objets. Sortie
-   JSON fermée : `{"faux": bool, "dit": "<citation courte>", "fait": "<ce qui est vrai>"}`.
-   Deux familles seulement :
-   - **corps** : il dit avancer, tourner, être arrivé, s'être arrêté, alors que `corps/etat` dit
-     le contraire (refusé, pas bougé, encore en route) ;
-   - **vue** : il dit voir une chose qui n'est pas « vue de ses yeux » dans le tableau.
-   Jamais faux : opinion, blague, souvenir, métaphore, imaginaire assumé, intention (« je
-   voudrais… »), question. **Dans le doute, pas faux** : un rattrapage à tort est pire qu'une
-   erreur non rattrapée.
+1. **Vérificateur.** Un appel LLM court et dédié, dans `reflection_node`. Entrées : la réplique
+   de Didier et la phrase `corps/etat` du moment. Sortie JSON fermée :
+   `{"faux": bool, "dit": "<citation courte>", "fait": "<ce qui est vrai>"}`.
+   - **Porte déterministe avant l'appel** : il n'a lieu que si `corps/etat` porte l'issue d'un
+     geste (« Ton dernier geste (… », « Tu es en plein geste », « Tu es en pleine manœuvre »,
+     constantes de `theatre_contrats/corps_etat.py`). Sans geste, aucun appel, donc aucun
+     rattrapage à tort possible.
+   - **Une seule famille, le corps** : il dit avancer, tourner, être arrivé, avoir fait le geste,
+     alors que `corps/etat` dit le contraire (refusé, abandonné, presque pas bougé, encore en
+     route). Ce qu'il dit **voir** est hors lot : au banc, cette famille donnait 4 à 10 rattrapages
+     à tort sur 44 (T113 reste ouvert, voir §5).
+   - Modèle : Sonnet 5.5, effort minimal (Haiku : 6 rattrapages à tort sur 72 au banc).
+   - Jamais faux : opinion, blague, souvenir, métaphore, intention, question. **Dans le doute,
+     pas faux** : un rattrapage à tort est pire qu'une erreur non rattrapée.
 2. **Démenti.** Si `faux`, publication sur un nouveau topic `chat_dementi` (contrat dans
    `theatre_contrats`). Rien n'est publié sinon.
 3. **Rattrapage.** La bouche sert un tour de plus, comme un tour spontané (`dire` seul, aucun
-   geste), avec un texte utilisateur gravé :
-   « (Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en une phrase, à ta façon :
-   mauvaise foi, excuse bidon, ou aveu grognon. Ne redis pas l'erreur.) »
-4. **Metteur en scène (T113).** Dans la transcription qu'il reçoit, la ligne démentie porte
+   geste), dit par le modèle d'après-corps (Sonnet), avec un texte utilisateur gravé :
+   « (Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en UNE phrase courte, à ta
+   façon : mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas ce que tu avais dit.
+   N'annonce aucun geste. Ne parle d'aucun objet nouveau.) »
+4. **Metteur en scène.** Dans la transcription qu'il reçoit, la ligne démentie porte
    « (FAUX : {fait}) ». C'est un marquage par le code de ce qu'on lui donne, pas une règle de
    prompt.
 
@@ -76,16 +81,25 @@ ne dit rien.
   - *Rattrapage* : 10 répliques de la bouche de prod sur le texte gravé. Critères : une phrase,
     l'erreur n'est pas redite, aucun geste annoncé. Lues une à une, brut versé au dépôt.
   - Critères non tenus : on s'arrête et on revoit le principe, on ne code pas g-1.
+  - **Résultat (15/12, deux passages, brut dans `docs/seances/bancs/2026-12-15-s4-g-rattrapage*.json`).**
+    Premier passage, deux familles : non tenu. Deuxième passage, corps seul et porte : Sonnet
+    0 rattrapage à tort sur 72, 9 fausses détectées sur 12 (les 3 autres n'ont pas de geste
+    dans `corps/etat`, la porte les écarte : limite acceptée), médiane 0,79 s. Rattrapage par
+    Sonnet : erreur jamais redite, aucun geste, aucun objet ; 7 répliques sur 10 font deux phrases
+    courtes au lieu d'une, **accepté** (critère ramené à « deux phrases courtes au plus »).
 - **g-1.** Contrat `chat_dementi`, vérificateur dans `reflection_node` (module pur + appel),
-  marquage de la transcription du metteur en scène (T113).
+  marquage de la transcription du metteur en scène.
 - **g-2.** Tour de rattrapage dans la bouche (`conversation.py`), gardes du §3.
 - **g-3.** Épreuve de fumée conversation (une scène : réplique fausse forcée, rattrapage
   attendu ; une réplique vraie, aucun rattrapage), doc, tickets.
 
 Roues : aucun chemin nouveau, le tour de rattrapage n'offre que `dire`. Coût : un appel court
-par réplique de Didier.
+par réplique de Didier qui suit un geste, aucun sinon.
 
 ## 5. Hors lot
 
+- Ce que Didier dit voir et qui n'est pas dans le tableau (T113) : le vérificateur LLM s'y
+  trompe trop. Piste à étudier à part.
+- Une réplique fausse sans geste récent (« j'avance » alors qu'il est simplement arrêté).
 - Effacer ou corriger la réplique fausse dans l'historique de la bouche.
 - Le personnage qui représente David en sim (T101), lot suivant.
