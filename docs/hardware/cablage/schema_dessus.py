@@ -183,7 +183,7 @@ FILS.clear()                             # la légende ne croise rien
 
 R, M, J, A, B, K = COUL["24V"], COUL["24V_MOT"], COUL["12V"], COUL["12V_AUDIO"], COUL["5V"], "#000"
 CH_X, CH_L = 1600, 210                   # charges alimentées par la boîte
-P40_X, G04_X, G05_X = 1998, 2040, 2052   # couloirs du bord droit : P40, masses vision et audio
+P40_X, G04_X, G05_X, G31_X = 1998, 2040, 2052, 2064   # couloirs du bord droit : P40, masses vision et audio
 G10_X, G20_X, G18_X = 2030, 2018, 2008   # couloirs des masses de la barre « − », du Pi 5 et du routeur
 SEP = 1110                               # limite boîte / caisse sur le dessin
 
@@ -370,8 +370,11 @@ for i, (rep, dest) in enumerate((("G02", "SD-50B-5 n°2, sortie −"), ("G03", "
                                  ("G07", "carte Puissance J20 GND ×2"))):
     texte(100, 150 + i * 16, nom(rep) + "  ← " + dest, 11, couleur=K)
 # Côté droit : couloirs du bord droit (le plus bas prend le couloir le plus à l'extérieur)
-vers_barre("G05", [(1290, 1264), (1290, 1272), (G05_X, 1272), (G05_X, 130)], 5, 130)
+# Audio (§12.6 point 4) : le − du SD-150B-12 va à la barre « − » du rail audio (G05), et cette
+# barre rejoint l'étoile par UN fil (G31), dans le couloir le plus extérieur.
+cable("G05", [(1290, 1264), (1290, 1272), (G05_X, 1272), (G05_X, 404), (bva[9], 404), (bva[9], bya)])
 texte(P40_X - 6, 1255, nom("G05"), 11, "end", couleur=K)
+vers_barre("G31", [(bva[8], bya), (bva[8], 392), (G31_X, 392), (G31_X, 130)], 5, 130, (1260, 388))
 vers_barre("G04", [(1530, 1222), (G04_X, 1222), (G04_X, 134)], 6, 134)
 texte(P40_X - 6, 1215, nom("G04"), 11, "end", couleur=K)
 vers_barre("G10", [(bv5[5], by5), (bv5[5], 1124), (G10_X, 1124), (G10_X, 138)], 7, 138, (1180, 1137))

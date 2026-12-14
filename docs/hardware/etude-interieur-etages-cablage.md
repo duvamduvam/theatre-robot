@@ -374,11 +374,11 @@ Les domaines, et leur unique cosse chacun : pack ; **contrôle** (SD-50B-5 n° 2
 seul câble vers l'étoile). Le bois ne conduit pas ; l'arceau d'acier de la tête et la tôle de la
 caisse ne sont reliés à rien et doivent le rester.
 
-**Retours ajoutés le 14/12 (G08-G30).** Le cahier ne comptait que 7 fils de masse : le « − »
+**Retours ajoutés le 14/12 (G08-G31).** Le cahier ne comptait que 7 fils de masse : le « − »
 de chaque charge (ASME, entrées des convertisseurs, routeur, Pi, ampli, VoiceTone, BLX4,
 klaxon, cartes) n'avait ni repère, ni longueur, ni étiquette — vu par David sur le plan 3D
 (« très peu de câbles noirs »). Chaque retour est maintenant une ligne `G`, même section et
-même chemin que son « + », avec « paire avec Pxx » en note. Deux choix en découlent, **à
+même chemin que son « + », avec « paire avec Pxx » en note. Trois choix en découlent, **à
 relire avec le reste de ce §** :
 
 - **une barre « − » dans la caisse**, à côté de la barre 24 V permanente : le pack y arrive
@@ -389,6 +389,10 @@ relire avec le reste de ce §** :
 - **retours parallèles vers la carte Puissance** (G22 par J28, G30 par J21, en plus de G07 par
   J20) : même domaine contrôle, même goulotte COL-P, boucle de surface quasi nulle ; à défaut,
   il faudrait laisser ces broches GND en l'air.
+- **une barre « − » dans le rail 12 V audio** (§12.6 point 4, appliqué le 14/12) : le − du
+  SD-150B-12 y arrive à côté de son + (G05, qui allait avant directement à l'étoile), l'ampli,
+  la carte Audio et le VoiceTone en repartent (G25-G27), et **un seul fil** la relie à
+  l'étoile (G31, par CEINT-B). Sans G31, cette barre ne rejoignait rien.
 
 Ne demandent pas de ligne : les câbles qui portent déjà leur retour (rubans LED P23/P24 en
 3 fils, moteurs P38/P39 M+/M−, secteur S01, fiches servo 3 fils, USB, nappes) et le 24 V de
@@ -769,7 +773,8 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | P16, S01 | CAI-AR |
 | P40, G01 | CAI-24 → MONT-D → boîte |
 | P17, G03, P19, G02, P41, G04 | CAI-CONV → MONT-D → boîte (chaque « + » avec son « − ») |
-| P42, G05 | CAI-CONV → MONT-G → rail audio ; puis **un seul fil** de la barre « − » audio à l'étoile par CEINT-B (voir §12.6, point 4) |
+| P42, G05 | CAI-CONV → MONT-G → rail audio (barre « − » du rail pour G05) |
+| G31 | CEINT-B : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
 | P37 | dans la boîte |
 | P14 | boîte → CEINT-B → routeur |
 | P15, P18, P20, P25, P36, G07 | boîte → COL-P → pile |
@@ -860,7 +865,7 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 | 1 | `longueurs.py`, `trace()` | un fil sans « colonne » ni « charnière » dans son chemin est tracé en ligne droite. Contrôle rapide sur les 74 fils tracés : 6 percent une plaque hors de tout passage (P26, L16, L17, L19, A01, A05), 7 traversent le milieu du torse (P07, P14, P27, P30, L12, L13, A04) | chemins nommés du §12.3 |
 | 2 | `longueurs.py`, point `CHARN` | la charnière est placée au milieu du pan diagonal avant gauche, qui fait partie de la porte ; elle est à l'arête entre le pan gauche et la porte | deux points, bas et haut, sur l'arête |
 | 3 | `etage.scad` | encoches de 14 mm de rayon : trop petites pour ce que portent les colonnes (deux câbles réseau, quatre USB, une dizaine de paires) | recul de 30 mm le long des pans diagonaux |
-| 4 | cahier G05 | depuis le 04/12 le « + » de l'ampli part du rail audio à gauche, mais son « − » revient à l'étoile à droite : grande boucle, et un câble de 4 mm² qui traverse | barre « − » dans le rail audio, la SD-150 y arrive, un seul fil vers l'étoile par CEINT-B. **Touche à la masse en étoile : à faire relire avant câblage (§6)** |
+| 4 | cahier G05 | depuis le 04/12 le « + » de l'ampli part du rail audio à gauche, mais son « − » revient à l'étoile à droite : grande boucle, et un câble de 4 mm² qui traverse | barre « − » dans le rail audio, la SD-150 y arrive, un seul fil vers l'étoile par CEINT-B. **Appliqué le 14/12 (G05, G31)** ; touche à la masse en étoile : à faire relire avant câblage (§6) |
 | 5 | cahier, colonnes `chemin` et `note` | quinze lignes parlent encore du « coffre » (P17, P19, P27, P36, L13 à L17, A10, G01 à G05) alors que les convertisseurs sont dans la caisse et l'Odométrie devant | codes du §12.3 |
 | 6 | cahier P33, P34, P35 | passent par la colonne de gauche alors que la carte Sécurité, le relais et l'armement sont à droite ; les notes de P34 et L21 disent « emplacement à choisir » alors que c'est décidé | COL-C ; notes à jour |
 | 7 | `agencement_3d.py`, `TAILLES` | boîte de distribution 90 × 40 × 60 au lieu de 126 × 133 × 30 (plan `bornier-distribution`) ; SmartDrive 85 × 25 × 60 au lieu de 105 × 106 × 38 (fiche lue le 08/11) : dessinés à leur taille, ils ne tiennent pas entre les moteurs | tailles réelles ; SmartDrive dans l'allée |

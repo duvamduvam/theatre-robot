@@ -226,13 +226,12 @@ E = Y0 + 150                                  # hauteur de l'étoile
 trait([(330, E), (1640, E)], "#000", 10)
 texte(335, E + 26, "Barre de masse en étoile (boîte de distribution)", 14, gras=True)
 HAUT = (("G02", "SD-50B-5 n°2 sortie −", 340), ("G03", "SD-50B-12 sortie −", 540),
-        ("G04", "SD-50B-5 n°1 sortie −", 760), ("G05", "SD-150B-12 sortie −", 960),
-        ("G07", "Carte Puissance J20 GND ×2", 1180))
+        ("G04", "SD-50B-5 n°1 sortie −", 760), ("G07", "Carte Puissance J20 GND ×2", 1180))
 for rep, nom, x in HAUT:
     boite(x, Y0 + 30, 190, 44, [nom])
     cable(rep, [(x + 95, Y0 + 74), (x + 95, E)], x + 102, Y0 + 100)
 texte(435, Y0 + 24, "domaine contrôle", 12, couleur="#666")
-texte(855, Y0 + 24, "domaine vision et audio", 12, couleur="#666")
+texte(855, Y0 + 24, "domaine vision", 12, couleur="#666")
 
 
 def barre_moins(x1, x2, y, nom, x_nom):
@@ -273,13 +272,18 @@ for rep, x, lignes in (("G06", 1070, ["SmartDrive40", "gauche, B−"]), ("G08", 
                        ("G13", 1670, ["ASME cou", "(tambour bouche) −"])):
     descente(rep, x, BC, BC + 90, lignes)
 
-# Rail 12 V audio : sa barre − alimente les trois charges audio. Le cahier ne dit pas comment
-# elle rejoint l'étoile (G05 y va directement depuis la sortie du SD-150B-12, §12.6 point 4).
+# Rail 12 V audio : sa barre − reçoit le − du SD-150B-12 (G05, à côté du + P42), alimente les
+# trois charges audio et rejoint l'étoile par UN fil, G31 (§12.6 point 4). Tracé de G31 par la
+# droite, sous les barres de la caisse, pour ne croiser aucun autre câble.
 BA = E + 370
 barre_moins(330, 760, BA, "Barre − du rail 12 V audio (boîte)", 545)
+boite(40, BA - 28, 150, 56, ["SD-150B-12", "sortie −"])
+cable("G05", [(190, BA), (330, BA)], 196, BA - 6)
 for rep, x, lignes in (("G25", 400, ["Ampli Focal", "−"]), ("G26", 550, ["Carte Audio", "J1 GND"]),
                        ("G27", 700, ["TC Helicon", "VoiceTone C1 −"])):
     descente(rep, x, BA, BA + 70, lignes)
+cable("G31", [(760, BA), (1780, BA), (1780, E), (1640, E)], 1700, BA - 6)
+texte(1000, BA - 8, "domaine audio : un seul fil vers l'étoile", 12, couleur="#666")
 
 # Le schéma n'a pas le droit d'oublier une ligne du cahier.
 attendues = {r for r, l in LIGNES.items() if l["famille"] in ("puissance", "masse")}
