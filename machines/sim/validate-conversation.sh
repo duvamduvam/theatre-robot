@@ -97,7 +97,6 @@ capture_demarrer conversation \
   --journal $NS/route_speed=theatre_interfaces/msg/StringTime \
   --journal $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
   --journal $NS/look=theatre_interfaces/msg/StringTime \
-  --journal $NS/chat_dementi=theatre_interfaces/msg/StringTime \
   --dernier $NS/chat_audio_chain=theatre_interfaces/msg/StringTime,latche \
   --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry
 
