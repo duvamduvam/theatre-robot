@@ -12,7 +12,8 @@ l'écrivain calcule et que les lecteurs ne refont jamais :
   - la PÉREMPTION des objets vus (§6.4) : une vieille position est pire qu'aucune ;
   - la géométrie vue de Didier MAINTENANT (distance, azimut, côté, « dans le champ ») ; distance au
     BORD de l'emprise rectangle d'un objet de carte qui en a une (lot S4-f, T118 :
-    theatre_contrats.emprise.bord, la fonction unique), au centre sinon ;
+    theatre_contrats.emprise.bord, la fonction unique), azimut, côté et « dans le champ » vers le
+    point de ce bord le plus proche (dessus : vers sa position), au centre sinon ;
   - la règle `atteignable` (§6.5), à un seul endroit, et sa sœur `par_etapes` (S4-d suite).
 Horloge injectée (secondes, monotone) : aucun sleep dans les tests.
 """
@@ -200,8 +201,11 @@ class TableauObjets:
             d, a = self._geometrie("monde", o.x, o.y)
             emprise = o.emprise_m
             if o.rect is not None and d is not None:
-                # Au BORD (S4-f) : rien ne reste à retrancher, emprise publiée 0 (contrat objets).
-                d, emprise = bord(o.rect, self.pose.x, self.pose.y)[0], 0.0
+                # Au BORD (S4-f) : rien ne reste à retrancher, emprise publiée 0 (contrat objets). La
+                # direction aussi (relecture adverse C1) : vers le point du bord le plus proche, pas vers
+                # l'ancre (en (20 ; 0) cap nord, la porte des Nefs, droit devant, était dite « à gauche »).
+                d, px, py = bord(o.rect, self.pose.x, self.pose.y)
+                a, emprise = azimut_relatif(self.pose, px, py) if d > 0 else a, 0.0
             vu_t = self._vu_carte.get(o.id)
             age = None if vu_t is None else max(0.0, t - vu_t)
             en_vue = self._dans_le_champ(d, a) or (age is not None and age < EN_VUE_VU_S)

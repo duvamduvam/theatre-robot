@@ -69,7 +69,7 @@ def test_seance_15_11_banc_pas_ici():
     r = lu.resoudre("le banc")
     assert r.statut == PAS_ICI
     o = r.objet
-    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 21.4, 6.4, "devant")
+    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 21.4, 5.8, "devant")
     assert (o.en_vue, o.atteignable) == (False, False)
     assert objets.ou_dit(o) == "à 21 m devant toi"
 
@@ -81,10 +81,14 @@ def test_seance_15_11_en_vue():
     # poubelle (25,945 ; 2,095) -> 12,13 ; carrousel : x dans [11,88 ; 14,52], bord y = -3,28 -> 3,28 ;
     # éléphant (11,074 ; -2,28) -> 3,71 ; Nefs : x dans [-0,02 ; 30,02], porte y = 6,86 -> 6,86 (10,2 à
     # l'ancre : hors de portée avant S4-f).
-    assert en_vue == [("table_basse", 3.6, 28.9, True), ("poster_bizarre", 8.3, -17.8, True),
-                      ("poubelle_tri", 12.1, 10.5, False)]
+    # Azimut vers ce même point du bord (relecture adverse C1) : table atan2(1,78 ; 3,18) = 29,2° ; poster
+    # atan2(-2,65 ; 7,83) = -18,7° ; poubelle atan2(2,095 ; 11,945) = 9,9° ; carrousel (14 ; -3,28) : -90° ;
+    # éléphant atan2(-2,28 ; -2,926) = -142,1° ; Nefs (14 ; 6,86) : 90°, à GAUCHE (vers l'ancre : derrière).
+    assert en_vue == [("table_basse", 3.6, 29.2, True), ("poster_bizarre", 8.3, -18.7, True),
+                      ("poubelle_tri", 12.1, 9.9, False)]
     a_portee = [(o.nom, o.distance_m, o.cote) for o in lu.objets if o.a_portee and not o.en_vue]
-    assert a_portee == [("carrousel", 3.3, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.9, "derriere")]
+    assert a_portee == [("carrousel", 3.3, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.9, "gauche")]
+    assert [round(o.azimut_deg, 1) for o in lu.objets if o.nom in ("carrousel", "elephant")] == [-90.0, -142.1]
     # Ce que David regardait à gauche : la table basse, à portée, résolue par un alias.
     assert lu.resoudre("la table").statut == ICI
     assert lu.resoudre("la table").objet.id == "carte/table_basse"
@@ -331,3 +335,14 @@ def test_s4f_rectangle_lu_du_payload_et_faux_ignore():
     t.poser_pose("monde", 0.0, 0.0, 0.0)
     # « a » au bord (x = 4,5) ; « b » sans rectangle valide : au centre, comme avant.
     assert {o.nom: (o.distance_m, o.emprise_m) for o in t.instantane(0.0)} == {"a": (4.5, 0.0), "b": (5.0, None)}
+
+
+def test_c1_direction_vers_le_bord_pas_vers_l_ancre():
+    """Relecture adverse de S4-f (C1) : en (20 ; 0), cap nord, face à la porte des Nefs (y = 6,86), on
+    disait « à gauche » (azimut vers l'ancre (4 ; 2) : atan2(2 ; -16) − 90° = 82,9°). Vers le point du bord
+    le plus proche, (20 ; 6,86) : droit devant, en vue, à 6,9 m. Mutant : azimut vers l'ancre -> rougit."""
+    n = _tableau_a(20.0, 0.0, 90.0).par_id("carte/nefs")
+    assert (n.distance_m, n.azimut_deg, n.cote, n.en_vue) == (6.9, 0.0, "devant", True)
+    # Dans la flaque (sur elle) : vers sa position, pas un azimut au hasard.
+    f = _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque")
+    assert (f.distance_m, f.azimut_deg) == (0.0, -90.0)

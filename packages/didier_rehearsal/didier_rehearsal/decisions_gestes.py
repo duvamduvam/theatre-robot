@@ -423,7 +423,7 @@ def cap_odometrie(qx, qy, qz, qw) -> float | None:
     return yaw_from_quaternion(*q)
 
 
-def decide_turn_to(intent: dict, *, tableau, pose, off_by_david: bool) -> TurnToDecision:
+def decide_turn_to(intent: dict, *, tableau, pose, off_by_david: bool, emprises=None) -> TurnToDecision:
     """« Se tourner vers un objet NOMMÉ » (spec S2c §5), dans l'ordre de `decide_goto` :
     objet introuvable par son id -> « unknown » ; sans position FINIE en repère monde ->
     « no_position » ; route OFF par David -> « route_off_by_david » ; pas de pose fraîche, ou
@@ -450,9 +450,13 @@ def decide_turn_to(intent: dict, *, tableau, pose, off_by_david: bool) -> TurnTo
     if pose is None or len(pose) != 3 or any(v is None for v in pose):
         return TurnToDecision("no_pose", objet)
     x, y, yaw = pose
-    if math.hypot(objet.x - x, objet.y - y) < TURN_TO_MIN_DISTANCE_M:
+    # Relecture adverse de S4-f (C1) : un objet à emprise se vise au point de son BORD le plus proche,
+    # comme « aller voir » (decide_goto), pas à son ancre — la façade des Nefs, pas un point devant elle.
+    emprise = (emprises or {}).get(poi_name_of(objet))
+    cx, cy = (objet.x, objet.y) if emprise is None else bord(emprise, x, y)[1:]
+    if math.hypot(cx - x, cy - y) < TURN_TO_MIN_DISTANCE_M:
         return TurnToDecision("trop_pres", objet)
-    rad = wrap_angle(math.atan2(objet.y - y, objet.x - x) - yaw)
+    rad = wrap_angle(math.atan2(cy - y, cx - x) - yaw)
     angle_deg = round(math.degrees(rad), 1)
     if abs(angle_deg) < TURN_TO_TOL_DEG:
         return TurnToDecision("deja_face", objet, angle_deg=angle_deg)

@@ -769,8 +769,8 @@ class DirectorNode(Node):
         n'envoie donc plus « stop » puis « tourner_vers » : son arrêt EST ce pivot (didier_jeu,
         selecteur), qui finit `arrived`, à l'arrêt face à l'objet."""
         now = time.monotonic()
-        decision = decide_turn_to(intent, tableau=self._tableau_frais(now),
-                                  pose=self._fresh_pose_cap(now), off_by_david=self._off_by_david())
+        decision = decide_turn_to(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose_cap(now),
+                                  off_by_david=self._off_by_david(), emprises={p.name: p.emprise for p in self._pois})
         # Champs du CONTRAT seulement (le producteur est un LLM).
         payload = {k: intent[k] for k in ("objet", "id") if k in intent}
         payload["effect"] = decision.effect

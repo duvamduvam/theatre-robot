@@ -31,8 +31,8 @@ import yaml
 
 import test_director_node
 from didier_rehearsal.contracts import GOTO_STANDOFF_M
-from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_goto, deja_la, etape_aller_voir,
-                                              goto_order)
+from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_goto, decide_turn_to, deja_la,
+                                              etape_aller_voir, goto_order)
 from didier_rehearsal.route import load_route
 from theatre_contrats import objets
 from theatre_contrats.objets import Objet, Tableau
@@ -232,3 +232,28 @@ def test_node_arret_tronque_au_bord_du_chemin(regisseur, monkeypatch, tmp_path):
     assert _ordres(n) == [{"name": "hangar", "x": 10.0, "y": 7.0, "standoff": 2.0}]
     assert _reponses(n)[-1]["bord_du_chemin"] == 2.0 and _reponses(n)[-1]["effect"] == "accepted"
     assert _aller_voirs(n)[-1]["bord_du_chemin"] == 2.0
+
+
+def test_c1_se_tourner_vers_la_facade_pas_vers_l_ancre():
+    # Relecture adverse C1 : en (20 ; 0), cap est, « tourne-toi vers les Nefs » vise (20 ; 6,86), +90° ;
+    # vers l'ancre (4 ; 2) c'était atan2(2 ; -16) = +172,9°. Mutant : emprises ignorées -> rougit.
+    intent = {"cmd": "tourner_vers", "objet": "nefs", "id": "carte/nefs"}
+    d = decide_turn_to(intent, tableau=Tableau((_objet("nefs"),)), pose=(20.0, 0.0, 0.0), off_by_david=False,
+                       emprises=EMPRISES)
+    assert (d.effect, d.angle_deg, d.name) == ("accepted", 90.0, "pivot +90°")
+    avant = decide_turn_to(intent, tableau=Tableau((_objet("nefs"),)), pose=(20.0, 0.0, 0.0), off_by_david=False)
+    assert avant.angle_deg == 172.9
+    # Dans la flaque : trop près de son bord pour viser un cap (refus « trop_pres »).
+    f = decide_turn_to({"cmd": "tourner_vers", "objet": "flaque", "id": "carte/flaque"},
+                       tableau=Tableau((_objet("flaque"),)), pose=(40.8, 0.5, 0.0), off_by_david=False, emprises=EMPRISES)
+    assert f.effect == "trop_pres"
+
+
+def test_node_se_tourner_vers_le_bord(regisseur, monkeypatch, tmp_path):
+    # Hangar du banc (x de 7 à 13, y de 7 à 11) depuis (14 ; 0), cap est : coin (13 ; 7), atan2(7 ; -1) =
+    # 98,1° ; vers l'ancre (10 ; 3) ce serait 143,1°.
+    monkeypatch.setattr(test_director_node, "ROUTE", _route_hors_couloir())
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _odom(n, 14.0, 0.0, cap_deg=0.0)
+    _recevoir(n, "jeu/chat_move", json.dumps(_intention(n, "tourner_vers", "hangar")))
+    assert [round(math.degrees(o["turn_rad"]), 1) for o in _ordres(n)] == [98.1]
