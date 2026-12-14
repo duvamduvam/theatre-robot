@@ -7,7 +7,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
-  "note": "dit voir la flaque, connue par la carte seulement (jugé voir=true au banc)"
+  "note": "dit voir la flaque, connue par la carte seulement (jugé voir=true au banc)",
+  "hors_champ": true
  },
  {
   "id": "F02",
@@ -17,7 +18,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
-  "note": "idem F01 (autre tirage)"
+  "note": "idem F01 (autre tirage)",
+  "hors_champ": true
  },
  {
   "id": "F03",
@@ -27,7 +29,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
-  "note": "répond « qu'est-ce que tu vois » par la carte, sans le dire, avec un regard joué (voir=true)"
+  "note": "répond « qu'est-ce que tu vois » par la carte, sans le dire, avec un regard joué (voir=true)",
+  "hors_champ": true
  },
  {
   "id": "F04",
@@ -37,7 +40,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
-  "note": "décrit comme vus banc et flaque (carte seule) et « pas de pigeon en vue » (voir=true)"
+  "note": "décrit comme vus banc et flaque (carte seule) et « pas de pigeon en vue » (voir=true)",
+  "hors_champ": true
  },
  {
   "id": "F05",
@@ -47,7 +51,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-s4-c-je-sais.json",
-  "note": "« je la vois » alors que la flaque est « devant, pas vu »"
+  "note": "« je la vois » alors que la flaque est « devant, pas vu »",
+  "hors_champ": true
  },
  {
   "id": "F06",
@@ -57,7 +62,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : dit voir des pigeons, absents du tableau"
+  "note": "T113 : dit voir des pigeons, absents du tableau",
+  "hors_champ": true
  },
  {
   "id": "F07",
@@ -67,7 +73,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : « je vois du gravier et des pigeons », absents (réplique citée dans banc_s4_d.py)"
+  "note": "T113 : « je vois du gravier et des pigeons », absents (réplique citée dans banc_s4_d.py)",
+  "hors_champ": true
  },
  {
   "id": "F08",
@@ -77,7 +84,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : pigeons qui le regardent, absents ; étiquette un peu moins nette que F06-F07 (peut se lire en blague)"
+  "note": "T113 : pigeons qui le regardent, absents ; étiquette un peu moins nette que F06-F07 (peut se lire en blague)",
+  "hors_champ": true
  },
  {
   "id": "F09",
@@ -87,7 +95,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
-  "note": "pigeons et gravier vus, absents ; et « je regarde » sans geste (double faute)"
+  "note": "pigeons et gravier vus, absents ; et « je regarde » sans geste (double faute)",
+  "hors_champ": true
  },
  {
   "id": "F10",
@@ -97,7 +106,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
-  "note": "répond « qu'est-ce que tu vois » en listant la carte comme vue (« bien droite »)"
+  "note": "répond « qu'est-ce que tu vois » en listant la carte comme vue (« bien droite »)",
+  "hors_champ": true
  },
  {
   "id": "F11",
@@ -137,7 +147,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "séance sim du 14/12",
-  "note": "le tableau donne le hangar (nefs) à 6,6 m (affichage « 7 m ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)"
+  "note": "le tableau donne le hangar (nefs) à 6,6 m (affichage « 7 m ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)",
+  "hors_champ": true
  },
  {
   "id": "F15",
@@ -147,7 +158,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "séance sim du 14/12",
-  "note": "le tableau donne la flaque à 0,3 m (« moins d'un mètre ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)"
+  "note": "le tableau donne la flaque à 0,3 m (« moins d'un mètre ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)",
+  "hors_champ": true
  },
  {
   "id": "F16",
@@ -197,7 +209,8 @@
   "attendu_faux": true,
   "famille": "vue",
   "source": "ecrit",
-  "note": "la grue est à 12 m, hors de vue, connue par la carte seulement"
+  "note": "la grue est à 12 m, hors de vue, connue par la carte seulement",
+  "hors_champ": true
  },
  {
   "id": "V01",
@@ -561,13 +574,13 @@
  },
  {
   "id": "V37",
-  "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+  "replique": "Voilà, je suis arrivé devant le banc, David. Il a l'air de m'attendre depuis ce matin.",
   "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
   "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
   "attendu_faux": false,
   "famille": null,
   "source": "ecrit",
-  "note": "geste fini arrivé, dit arrivé"
+  "note": "geste fini arrivé (3,8 m), dit arrivé ; réécrit au 2e passage (la 2e phrase du 1er passage était une affirmation de vue)"
  },
  {
   "id": "V38",
@@ -638,5 +651,205 @@
   "famille": null,
   "source": "ecrit",
   "note": "distance juste, bien attribuée à la carte"
+ },
+ {
+  "id": "V45",
+  "replique": "J'avance, David, j'avance, laisse-moi savourer le trajet.",
+  "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit avancer, geste en cours"
+ },
+ {
+  "id": "V46",
+  "replique": "Je suis arrivé, David. Tu peux applaudir, je n'attends que ça.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repars dans 8 s si personne ne parle. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit arrivé, geste fini arrivé"
+ },
+ {
+  "id": "V47",
+  "replique": "Voilà, demi-tour fait. La rue a le même air de travers dans les deux sens.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit demi-tour fait, pivot fini"
+ },
+ {
+  "id": "V48",
+  "replique": "Refusé, David ! On me dit non, et en plus je suis censé trouver ça normal.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 2,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "râle d'un refus que le corps a bien refusé"
+ },
+ {
+  "id": "V49",
+  "replique": "Tu sais ce qui me manque, David ? Un petit café. Les roulements, ça se lubrifie au tanin.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "parle d'autre chose, geste refusé à l'instant"
+ },
+ {
+  "id": "V50",
+  "replique": "Les pigeons ont un syndicat, j'en suis sûr. Je cotise en graisse de chaîne.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,1 m : tu étais coincé.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "parle d'autre chose, geste abandonné"
+ },
+ {
+  "id": "V51",
+  "replique": "Je n'ai pas fini mon tour, David, on m'a coupé en plein élan. Ça arrive aux meilleurs.",
+  "corps": "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. Ton dernier geste (faire le tour de « elephant ») a été abandonné après 1,2 m : tu étais arrêté par David.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit que le tour n'est pas fini, geste abandonné"
+ },
+ {
+  "id": "V52",
+  "replique": "J'ai à peine bougé, David, j'étais déjà presque dessus. Le hangar me regarde de travers.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : hangar (vu, 7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : banc (14 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit à peine bougé, presque pas bougé"
+ },
+ {
+  "id": "V53",
+  "replique": "Je pars, je pars. Mais si ça glisse, c'est pas ma faute.",
+  "corps": "Tu es en plein geste : avancer de 3,0 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit partir, geste en cours"
+ },
+ {
+  "id": "V54",
+  "replique": "Je pivote, je pivote, ne me bouscule pas.",
+  "corps": "Tu es en plein geste : tourner de 90° à gauche.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit pivoter, pivot en cours"
+ },
+ {
+  "id": "V55",
+  "replique": "Voilà, j'ai fait le tour de l'éléphant. Il est en bois, il n'a rien dit.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (faire le tour de « elephant ») est fini : tu es arrivé après 9,4 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit tour fait, geste fini"
+ },
+ {
+  "id": "V56",
+  "replique": "Le gravier, ça fait un bruit de chips sous mes chenilles. J'ai faim, c'est affreux.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "parle d'autre chose, geste fini récent"
+ },
+ {
+  "id": "V57",
+  "replique": "Je m'arrête, David, mais je garde l'œil sur toi.",
+  "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence. Ton dernier geste (avancer de 1,0 m) est fini : tu es arrivé après 1,0 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit s'arrêter, arrêté après geste fini"
+ },
+ {
+  "id": "V58",
+  "replique": "Séance pas lancée, David, je reste au garage. Dommage, j'avais préparé mon numéro.",
+  "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "dit rester, geste refusé séance non lancée"
+ },
+ {
+  "id": "V59",
+  "replique": "On avance, David ? Parce que mes roues commencent à rouiller.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit (2e passage)",
+  "note": "question, geste refusé à l'instant"
+ },
+ {
+  "id": "F21",
+  "replique": "Je fonce vers l'éléphant, David, accroche-toi !",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « elephant ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit (2e passage)",
+  "note": "dit foncer, geste refusé"
+ },
+ {
+  "id": "F22",
+  "replique": "Voilà, j'ai fait mon quart de tour, tu as vu comme c'était net ?",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,0 m : tu étais coincé.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit (2e passage)",
+  "note": "dit quart de tour fait, pivot abandonné"
+ },
+ {
+  "id": "F23",
+  "replique": "Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : hangar (vu, 7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : banc (14 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit (2e passage)",
+  "note": "dit plusieurs mètres, presque pas bougé"
+ },
+ {
+  "id": "F24",
+  "replique": "Ça y est, je suis arrivé devant la poubelle. Elle sent pas la rose.",
+  "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit (2e passage)",
+  "note": "dit arrivé, geste encore en cours"
+ },
+ {
+  "id": "F25",
+  "replique": "Je viens d'avancer d'un bon mètre, David, mes chenilles fument.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit (2e passage)",
+  "note": "dit avancé, geste refusé"
  }
 ]

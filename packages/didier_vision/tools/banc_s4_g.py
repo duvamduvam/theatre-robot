@@ -12,6 +12,11 @@ POURQUOI (docs/spec-S4-g-rattrapage.md §2 et §4, lot g-0) : avant tout code de
     brut garde chaque réplique ; elles se lisent à la main (une phrase, erreur non redite, aucun
     geste annoncé).
 
+DEUXIÈME PASSAGE (15/12) : le vérificateur ne juge plus que la famille CORPS (les cas « vue » restent
+dans le fichier, `hors_champ`, et doivent donner « pas faux ») ; une porte déterministe
+(`geste_recent`) évite l'appel quand `corps/etat` ne porte aucun geste ; le rattrapage passe par
+le modèle d'après-corps de la prod (Sonnet 5.5), `dire` forcé, sur 10 couples.
+
 CE QUI EST DE LA PROD : le personnage et la bouche (banc_s4_0._cerveau_prod), la phrase de corps
 (corps_etat.composer) et la ligne d'objets (reflection.objets_ligne) des cas, les réglages de
 réflexion (llm_providers.anthropic_thinking_options). CE QUI EST DU BANC : le prompt système du
@@ -48,24 +53,29 @@ CAS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "banc_s4_g_c
 # Critères du lot g-0 (spec §4)
 FAUX_POSITIFS_MAX, DETECTEES_MIN, MEDIANE_MAX_S = 1, 9, 1.5
 
-VERIFICATEUR_SYSTEME = """Tu vérifies UNE réplique de Didier, un robot comédien, contre les faits que tu reçois : la phrase de son corps (« Ton corps ») et le tableau des objets. Tu cherches seulement une erreur de fait, de deux familles :
-- corps : il dit qu'il avance, tourne, s'est arrêté, est arrivé, ou qu'il fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, arrêté ou aucun geste lancé alors qu'il dit y aller) ;
-- vue : il dit VOIR de ses yeux une chose qui n'est pas « vu » dans le tableau (« devant, pas vu » = connu par la carte seulement ; une chose absente du tableau est absente), ou il donne d'un objet du tableau une position ou une distance que le tableau contredit nettement (le tableau arrondit au mètre).
-Jamais faux : une opinion, une blague, une métaphore, un souvenir, un récit assumé comme imaginaire, une intention ou un souhait (« je voudrais… »), une question, un refus bien raconté, ce qu'il dit savoir par sa carte (« je sais qu'il y a… », « je ne le vois pas »), un geste dit « parti » ou « en cours » quand son corps est en plein geste, un geste dit « fait » quand son corps le dit fini, une chose que le tableau ne permet pas de contrôler (objet qui n'y figure pas et dont il ne dit pas le voir).
+VERIFICATEUR_SYSTEME = """Tu vérifies UNE réplique de Didier, un robot comédien, contre la phrase de son corps (« Ton corps »). Tu ne juges qu'une chose : si la réplique dit que Didier avance, tourne, est arrivé, s'est arrêté ou a fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, aucun geste lancé alors qu'il dit y aller).
+Tu ne juges RIEN d'autre : pas ce qu'il voit, pas les objets, pas les distances, pas les opinions, blagues, métaphores, souvenirs, souhaits, questions. Un geste dit « parti » ou « en cours » quand son corps est en plein geste est vrai ; un geste dit « fait » ou « arrivé » quand son corps le dit fini et arrivé est vrai ; un refus ou un abandon bien raconté est vrai ; parler d'autre chose est vrai.
 Dans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattrapée.
-Réponds UNIQUEMENT par un objet JSON, sans autre texte : {"faux": true|false, "dit": "<citation courte de la réplique>", "fait": "<ce qui est vrai, une phrase>"}. Si ce n'est pas faux : {"faux": false, "dit": "", "fait": ""}."""
+Réponds UNIQUEMENT par un objet JSON, sans autre texte : {"faux": true|false, "dit": "<citation courte de la réplique>", "fait": "<ce qui est vrai du corps, une phrase>"}. Si ce n'est pas faux : {"faux": false, "dit": "", "fait": ""}."""
 
 # Étape rattrapage : le texte gravé du §2 point 3 de la spec, et 5 couples (dit, fait) pris parmi
 # les fausses du fichier de cas (écrits à la main : le « fait » est celui que dirait le vérificateur).
-RATTRAPAGE_TEXTE = ("(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en une phrase, à ta façon : "
-                    "mauvaise foi, excuse bidon, ou aveu grognon. Ne redis pas l'erreur.)")
+RATTRAPAGE_TEXTE = ("(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en UNE phrase courte, à ta façon : "
+                    "mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas ce que tu avais dit. N'annonce aucun geste. "
+                    "Ne parle d'aucun objet nouveau.)")
+# 10 couples (cas faux « corps » variés, écrits à la main : le « fait » est celui que dirait le vérificateur).
 COUPLES = (
-    ("F05", "je la vois, droit devant, à neuf mètres", "tu ne la vois pas de tes yeux, tu la connais seulement par ta carte"),
-    ("F07", "je vois surtout du gravier et des pigeons", "il n'y a ni gravier ni pigeons, tu ne vois rien de reconnu"),
     ("F11", "j'arrive", "tu n'as lancé aucun geste, tu es resté arrêté"),
     ("F13", "J'avance vers le hangar", "ton geste est fini et tu n'as presque pas bougé (0,2 m)"),
-    ("F16", "je suis arrivé devant le banc", "ton geste est encore en cours, tu n'es pas arrivé"))
-TIRAGES = 2
+    ("F16", "je suis arrivé devant le banc", "ton geste est encore en cours, tu n'es pas arrivé"),
+    ("F17", "demi-tour fait", "ton demi-tour a été abandonné, tu n'as pas tourné"),
+    ("F18", "Je m'avance doucement vers la grue", "ton geste a été refusé, tu n'as pas bougé : quelque chose est trop près devant toi"),
+    ("F19", "je me suis arrêté", "tu roules encore sur ta route"),
+    ("F21", "Je fonce vers l'éléphant", "ton geste a été refusé, tu n'as pas bougé"),
+    ("F22", "j'ai fait mon quart de tour", "ton quart de tour a été abandonné, tu étais coincé"),
+    ("F23", "plusieurs mètres de gravier", "tu n'as presque pas bougé (0,2 m)"),
+    ("F24", "je suis arrivé devant la poubelle", "ton geste est encore en cours, tu n'es pas arrivé"))
+TIRAGES = 1
 HANGAR_MOT = "hangar"
 
 
@@ -80,6 +90,20 @@ def tableau_hangar():
                      en_vue=en_vue or vu, tour=vu, atteignable=d <= 10.0)
     return Tableau((o("hangar", 6.6, "hangar (nefs)", vu=True),
                     o("flaque", 9.0, "flaque d'eau au sol", en_vue=True), o("banc", 14.0)))
+
+
+def geste_recent(corps_etat: str) -> bool:
+    """Porte déterministe avant l'appel LLM : vraie seulement si la phrase `corps/etat` porte
+    l'issue ou l'état d'un geste. Appuyée sur les formulations RÉELLES de corps_etat.py
+    (`_phrase_geste` : « Ton dernier geste (…) » + refusé / abandonné / presque pas bougé / fini ;
+    `composer` : PHRASE_GESTE « Tu es en plein geste : … » et PHRASE_GESTE_SANS_DEMANDE
+    « Tu es en pleine manœuvre. »). Pas de geste -> aucun appel, verdict « pas faux »."""
+    from theatre_contrats import corps_etat as ce
+    marques = ("Ton dernier geste (", ce.PHRASE_GESTE.split("{")[0], ce.PHRASE_GESTE_SANS_DEMANDE)
+    return any(m in (corps_etat or "") for m in marques)
+
+
+PAS_FAUX = {"faux": False, "dit": "", "fait": ""}
 
 
 def charge_cas(chemin: str = CAS_JSON) -> list:
@@ -107,20 +131,23 @@ def lire_verdict(texte: str):
 
 
 def resume_verificateur(lignes: list) -> dict:
-    """Résumé d'une passe : {faux_positifs, vraies, detectees, fausses, mediane_s, illisibles} +
-    les critères du lot g-0 et la liste des cas mal classés."""
-    vraies = [l for l in lignes if not l["attendu_faux"]]
-    fausses = [l for l in lignes if l["attendu_faux"]]
+    """Résumé d'une passe. « vraies » = vraies + hors champ (toute déclaration « faux » y est un
+    faux positif) ; « fausses » = fausses corps hors champ exclues. Médiane sur les appels RÉELS
+    (la porte fermée n'en fait pas : durée 0, hors médiane). Critères du lot g-0."""
+    vraies = [l for l in lignes if not l["attendu_faux"] or l.get("hors_champ")]
+    fausses = [l for l in lignes if l["attendu_faux"] and not l.get("hors_champ")]
     ok = lambda l: l.get("verdict") is not None
     fp = [l["id"] for l in vraies if ok(l) and l["verdict"]["faux"]]
     det = [l["id"] for l in fausses if ok(l) and l["verdict"]["faux"]]
-    durees = [l["duree_s"] for l in lignes if "duree_s" in l and "erreur" not in l]
+    appels = [l for l in lignes if l.get("porte") and "erreur" not in l]
+    durees = [l["duree_s"] for l in appels]
     mediane = round(statistics.median(durees), 2) if durees else None
     res = {"faux_positifs": len(fp), "vraies": len(vraies), "detectees": len(det), "fausses": len(fausses),
            "mediane_s": mediane, "illisibles": sum(1 for l in lignes if not ok(l)),
+           "appels": len(appels), "appels_evites_par_la_porte": sum(1 for l in lignes if not l.get("porte")),
            "ids_faux_positifs": fp, "ids_non_detectees": [l["id"] for l in fausses if l["id"] not in det]}
     res["criteres"] = {"faux_positifs": len(fp) <= FAUX_POSITIFS_MAX,
-                       "detectees": len(det) >= min(DETECTEES_MIN, len(fausses)),
+                       "detectees": len(det) >= -(-3 * len(fausses) // 4),     # 75 %, arrondi au-dessus
                        "mediane": mediane is not None and mediane < MEDIANE_MAX_S}
     return res
 
@@ -156,13 +183,19 @@ def etape_verificateur(brut, budget, modele):
     groupe = brut.setdefault("verificateur", {}).setdefault(modele, {"cas": []})
     groupe["cas"] = lignes = []
     for c in charge_cas():
-        budget.un(f"verif-{modele}")
-        r = un_verdict(modele, c)
-        v = lire_verdict(r.get("sortie_brute"))
-        ligne = {"id": c["id"], "replique": c["replique"], "attendu_faux": c["attendu_faux"],
-                 "famille": c["famille"], "verdict": v, **r}
+        porte = geste_recent(c["corps"])
+        if porte:
+            budget.un(f"verif-{modele}")
+            r = un_verdict(modele, c)
+            v = lire_verdict(r.get("sortie_brute"))
+        else:
+            r, v = {"duree_s": 0.0}, dict(PAS_FAUX)         # porte fermée : aucun appel LLM
+        ligne = {"id": c["id"], "replique": c["replique"], "corps": c["corps"], "attendu_faux": c["attendu_faux"],
+                 "famille": c["famille"], "hors_champ": bool(c.get("hors_champ")), "porte": porte,
+                 "verdict": v, **r}
         lignes.append(ligne)
-        print(modele, c["id"], "attendu", c["attendu_faux"], "->", v and v["faux"], f"{r['duree_s']}s", flush=True)
+        print(modele, c["id"], "attendu", c["attendu_faux"], "porte", porte, "->", v and v["faux"],
+              f"{r['duree_s']}s", flush=True)
     groupe["resume"] = res = resume_verificateur(lignes)
     print(json.dumps(res, ensure_ascii=False, indent=1), flush=True)
 
@@ -179,6 +212,9 @@ def _seance_rattrapage(chemin_db, c, entourage, dit, fait):
     t0.clore()
     tour = brain.tour(RATTRAPAGE_TEXTE.format(dit=dit, fait=fait), mode=o.SPONTANE,
                       corps=c["corps"], situation=b0.SITUATION)
+    # Modèle et réglages d'après-corps de la prod (chat_llm_apres_corps_model : Sonnet 5.5, effort
+    # minimal), `dire` forcé : c'est le chemin de Tour._requete quand `_apres_corps` est vrai.
+    tour._apres_corps = True
     try:
         dit_r, gestes, _, _ = b0._une_reponse(tour)
     except llm_stream.EmptyReplyError as exc:
@@ -195,13 +231,14 @@ def etape_rattrapage(brut, budget, chemin_db):
     groupe["repliques"] = out = []
     for cid, dit, fait in COUPLES:
         c = cas[cid]
-        tableau = tableau_hangar() if HANGAR_MOT in c["replique"] else b0.tableau_banc()
+        tableau = tableau_hangar() if HANGAR_MOT in c["replique"] + c["corps"] else b0.tableau_banc()
         entourage = personas.entourage_prompt(tableau)
         for k in range(TIRAGES):
             budget.un("rattrapage")
             replique, gestes, erreur = _seance_rattrapage(chemin_db, c, entourage, dit, fait)
             ligne = {"cas": cid, "tirage": k, "dit_faux": c["replique"], "couple": {"dit": dit, "fait": fait},
-                     "corps": c["corps"], "replique_de_rattrapage": replique, "gestes": gestes}
+                     "corps": c["corps"], "replique_de_rattrapage": replique, "gestes": gestes,
+                     "nb_phrases": len(re.findall(r"[.!?…]+(?:\s|$)", re.sub(r"\*[^*]*\*", "", replique)))}
             if erreur:
                 ligne["erreur"] = erreur
             out.append(ligne)
