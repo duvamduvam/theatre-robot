@@ -130,7 +130,9 @@ CHEMINS: dict[str, dict] = {
     "LIS-G320": {"points": _lisse(+1, 357.5), "goulotte": True, "boite": True},
     "LIS-D430": {"points": _lisse(-1, 397.5), "goulotte": True, "boite": True},  # de 385 à 410
     "LIS-G430": {"points": _lisse(+1, 397.5), "goulotte": True, "boite": True},
-    "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "goulotte": True, "boite": True},
+    # MONT-D monte le long du bout AVANT de la boîte de distribution : chaque câble venu de la
+    # caisse en sort à la hauteur de sa barrette (entrées à l'avant, sorties à l'arrière, 15/12)
+    "MONT-D": {"points": [(78, -Y_LAT, 0), (78, -Y_LAT, 200)], "goulotte": True, "boite": True},
     "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 150)], "goulotte": True, "boite": True},
     # gaines tressées de charnière, ancrées sur le pan gauche, arrivée sur la goulotte de porte
     "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)]},                    # entre 150 et 220
@@ -208,9 +210,13 @@ PTS: dict[str, tuple[float, float, float]] = {
     # bas du torse : boîte de distribution (126 × 133 × 30, plan bornier-distribution) à plat
     # contre le pan DROIT, de 75 à 208 ; ses bornes sur sa face intérieure (y = −130)
     "boite_distribution": (0, -145, 141.5),
-    "barre_24v": (-30, -130, 110),
-    "fusibles_amont": (25, -130, 170),
-    "etoile": (-45, -130, 95),            # barre de masse en étoile, dans la boîte
+    # cinq barrettes ALIGNÉES, une par ligne, au même pas de 26 (David 15/12 : « simple, cohérent ») ;
+    # entrées par le bout avant (MONT-D), sorties par le bout arrière (COL-P, CEINT-B)
+    "barre_24v": (0, -130, 190),          # rail 24 V
+    "fusibles_amont": (0, -130, 164),     # fusibles amont : 24 V 1 A, 12 V 15 A, 5 V 10 A
+    "rail_12v": (0, -130, 138),           # rail 12 V contrôle
+    "rail_5v_vision": (0, -130, 112),     # rail 5 V vision
+    "etoile": (0, -130, 86),              # barre de masse en étoile
     "dist_audio": (20, 145, 182.5),       # rail 12 V AUDIO + sa barre « − » : pan GAUCHE, moitié avant, de 150 à 215
     # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
     "routeur": (-112.5, 0, 92.5),
@@ -294,9 +300,11 @@ TAILLES = {
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "dos": (10, 60, 30),
     # pièces de la boîte de distribution, sur sa face intérieure (≈, plan bornier-distribution)
-    "barre_24v": (50, 10, 14),          # rail 24 V : embases 2 points en ligne
-    "fusibles_amont": (50, 10, 20),     # porte-fusibles des rails 12 V contrôle et 5 V
-    "etoile": (50, 10, 12),             # barre de masse en étoile (laiton)
+    "barre_24v": (100, 10, 14),         # rail 24 V : embases 2 points en ligne
+    "fusibles_amont": (100, 10, 14),    # porte-fusibles amont (24 V carte, 12 V, 5 V contrôle)
+    "rail_12v": (100, 10, 14),          # rail 12 V contrôle
+    "rail_5v_vision": (100, 10, 14),    # rail 5 V vision
+    "etoile": (100, 10, 14),            # barre de masse en étoile (laiton)
 }
 
 
@@ -388,6 +396,35 @@ def _rangs() -> dict:
     return rangs
 
 
+BARRETTES = ("barre_24v", "fusibles_amont", "rail_12v", "rail_5v_vision", "etoile")
+
+
+@functools.lru_cache(maxsize=None)
+def _rangs_barrette() -> dict:
+    """Rang de chaque fil parmi ceux qui arrivent au MÊME bout d'une barrette (avant ou arrière),
+    dans l'ordre de leur chemin : les lignes restent parallèles, sans se croiser."""
+    with CAHIER.open(encoding="utf-8") as f:
+        lignes = [l for l in csv.DictReader(f, delimiter=";") if l["statut"] in A_COUPER]
+    bouts: dict[tuple, list] = {}
+    for l in lignes:
+        for cote in ("de", "a"):
+            nom = localiser(l[cote])
+            if nom not in BARRETTES:
+                continue
+            suite = codes(l["chemin"])
+            autre = point(localiser(l["a" if cote == "de" else "de"]) or nom)
+            vise = (suite[0] if cote == "de" else suite[-1]) if suite else None
+            v = _plus_proche(vise, PTS[nom])[0] if vise else autre
+            bout_ = 1 if v[0] > PTS[nom][0] + 1 else -1
+            bouts.setdefault((nom, bout_), []).append((autre[2], l["repere"], cote))
+    rangs = {}
+    for liste in bouts.values():
+        liste.sort()
+        for k, (_, rep, cote) in enumerate(liste):
+            rangs[(rep, cote)] = (k, len(liste))
+    return rangs
+
+
 def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") -> tuple:
     """Point où le fil se branche : connecteur de carte (KiCad) si le texte le nomme, sinon une
     borne sur la face de l'appareil tournée vers `vers`, rangée selon `_rangs`."""
@@ -401,6 +438,13 @@ def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") 
     p, t = PTS[nom], TAILLES.get(nom)
     if not t:
         return p
+    if nom in BARRETTES:
+        # barrette de la boîte : borne sur le bout tourné vers le chemin (avant ou arrière), les
+        # fils d'un même bout empilés au même pas, sur la face intérieure
+        s = 1 if vers[0] > p[0] + 1 else -1
+        rang, n = _rangs_barrette().get((rep, cote), (0, 1))
+        pas = min(3.0, (t[2] - 2) / max(n - 1, 1))
+        return (p[0] + s * t[0] / 2, p[1] + t[1] / 2, p[2] + (rang - (n - 1) / 2) * pas)
     d = [vers[i] - p[i] for i in range(3)]
     i = max(range(3), key=lambda k: abs(d[k]) / (t[k] / 2 + 1))
     q = list(p)
@@ -418,6 +462,9 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
     broches et vers le bord le plus proche, jusqu'à 5 mm au-delà du bord, puis CONTOURNE la carte
     jusqu'au côté tourné vers `vers` : il ne passe jamais par-dessus les composants (vu le 14/12
     sur le premier dessin des connecteurs)."""
+    if nom in BARRETTES:                     # barrette : sort à l'horizontale, au-delà de la boîte
+        s = 1 if q[0] > PTS[nom][0] else -1
+        return [q, (PTS[nom][0] + s * (TAILLES["boite_distribution"][0] / 2 + 3), q[1], q[2])]
     carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
     if carte not in CONNECTEURS:
         return [q]
@@ -454,7 +501,7 @@ EXTREMITES = [
     ("Relais 40 A", "relais"), ("Bobine du relais", "relais"),
     ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "barre_24v"),
     ("Distribution : rail 24 V", "barre_24v"), ("Distribution : rail 12 V audio", "dist_audio"),
-    ("Distribution : rail 12 V contrôle", "fusibles_amont"), ("Distribution : rail 5 V vision", "fusibles_amont"),
+    ("Distribution : rail 12 V contrôle", "rail_12v"), ("Distribution : rail 5 V vision", "rail_5v_vision"),
     ("SmartDrive40 gauche", "smartdrive_g"), ("SmartDrive40 droit", "smartdrive_d"),
     ("SmartDrive40 ×2", "smartdrive_g"),
     ("ASME bras gauche", "servo_bras_g"), ("ASME bras droit", "servo_bras_d"), ("ASME cou", "cou"),
@@ -601,7 +648,17 @@ def _echantillons(code: str) -> list[tuple[tuple, float]]:
 
 
 def _plus_proche(code: str, c) -> tuple[tuple, float]:
-    return min(_echantillons(code), key=lambda e: math.dist(e[0], c))
+    """Projection exacte de c sur la polyligne (pas sur un échantillon : sinon le fil fait un
+    crochet de quelques mm pour rejoindre le point de grille, vu le 15/12 sur la boîte)."""
+    pts, meilleur, s = CHEMINS[code]["points"], None, 0.0
+    for a, b in zip(pts, pts[1:]):
+        d = math.dist(a, b)
+        t = 0.0 if d == 0 else max(0.0, min(1.0, sum((c[i] - a[i]) * (b[i] - a[i]) for i in range(3)) / d ** 2))
+        q = tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+        if meilleur is None or math.dist(q, c) < math.dist(meilleur[0], c) - 1e-9:
+            meilleur = (q, s + d * t)
+        s += d
+    return meilleur
 
 
 @functools.lru_cache(maxsize=None)

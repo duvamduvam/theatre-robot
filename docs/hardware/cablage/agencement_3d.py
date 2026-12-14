@@ -40,7 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "etoile": "#b8860b"}
+COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "rail_12v": "#a08a00", "rail_5v_vision": "#1f5fd0", "etoile": "#b8860b"}
 
 COULEURS_BOITE = {
     "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
@@ -207,7 +207,8 @@ VUES = {
 
 # Paires qui se touchent VOLONTAIREMENT (pile de cartes, borniers d'une même boîte…)
 CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"), ("boite_distribution", "barre_24v"),
-                                          ("boite_distribution", "fusibles_amont"), ("boite_distribution", "etoile"))}
+                                          ("boite_distribution", "fusibles_amont"), ("boite_distribution", "etoile"),
+                                          ("boite_distribution", "rail_12v"), ("boite_distribution", "rail_5v_vision"))}
 
 
 def boites_goulottes() -> dict[str, list]:

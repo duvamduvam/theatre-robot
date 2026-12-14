@@ -398,6 +398,13 @@ Ne demandent pas de ligne : les câbles qui portent déjà leur retour (rubans L
 3 fils, moteurs P38/P39 M+/M−, secteur S01, fiches servo 3 fils, USB, nappes) et le 24 V de
 J20 (P15), qui revient par G07.
 
+**Rangement de la boîte (15/12, demande de David : « simple, cohérent »).** Cinq barrettes
+alignées au même pas de 26 mm, de haut en bas : rail 24 V, fusibles amont (24 V carte, 12 V,
+5 V contrôle), rail 12 V contrôle, rail 5 V vision, étoile. Tout câble **entre par le bout
+avant** (MONT-D monte le long de la boîte) et **sort par le bout arrière** dans la colonne COL-P,
+à l'horizontale, à la hauteur de sa barrette : une échelle, sans croisement. Coût : +1,7 m de
+câble au total.
+
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
 sujets où une bonne intention refait la boucle qu'elle voulait supprimer. **À mesurer après** :
 le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais mesuré.
@@ -735,7 +742,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
 | **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
 | **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |
-| **MONT-D** | montée droite | pan droit, du cadre à la boîte (0 à 75) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
+| **MONT-D** | montée droite | pan droit, le long du bout AVANT de la boîte (0 à 200 ; 15/12) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
 | **MONT-G** | montée audio | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
 | **CHARN-B** | charnière basse | gaine tressée souple, entre 150 et 220 | 12 V et télécommande (REM) de l'ampli | gaine 12 |
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
@@ -774,9 +781,9 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | P40, G01 | CAI-24 → MONT-D → boîte |
 | P17, G03, P19, G02, P41, G04 | CAI-CONV → MONT-D → boîte (chaque « + » avec son « − ») |
 | P42, G05 | CAI-CONV → MONT-G → rail audio (barre « − » du rail pour G05) |
-| G31 | CEINT-B : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
+| G31 | CEINT-B → COL-P : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
 | P37 | dans la boîte |
-| P14 | boîte → CEINT-B → routeur |
+| P14, G18 | boîte → COL-P → CEINT-B → routeur |
 | P15, P18, P20, P25, P36, G07 | boîte → COL-P → pile |
 | P21 | boîte → COL-P → LIS-D430 → Pi 5 |
 | P22, L01 | PLAQUE (étage 430, par la lumière de la plaque) |

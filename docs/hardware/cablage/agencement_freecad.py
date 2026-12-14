@@ -47,7 +47,7 @@ CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
-    "boite_distribution": 4, "dist_audio": 4, "barre_24v": 4, "fusibles_amont": 4, "etoile": 4, "barre_caisse": 2, "chargeur": 2, "pont_chargeur": 2, "prise_230": 2,
+    "boite_distribution": 4, "dist_audio": 4, "barre_24v": 4, "fusibles_amont": 4, "rail_12v": 4, "rail_5v_vision": 4, "etoile": 4, "barre_caisse": 2, "chargeur": 2, "pont_chargeur": 2, "prise_230": 2,
     "ampli": 6, "mixette": 6, "isolateur": 6, "hp": 6, "servo_bras_g": 12, "servo_bras_d": 12,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
@@ -71,9 +71,9 @@ NOMS_LONGS = {
     "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
     "klaxon": "Klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
-    "barre_24v": "Rail 24 V (embases)", "fusibles_amont": "Fusibles amont 12 V / 5 V", "etoile": "Etoile de masse",
+    "barre_24v": "Rail 24 V (embases)", "fusibles_amont": "Fusibles amont 24 V / 12 V / 5 V", "rail_12v": "Rail 12 V controle", "rail_5v_vision": "Rail 5 V vision", "etoile": "Etoile de masse",
 }
-COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "etoile": "#b8860b"}
+COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "rail_12v": "#a08a00", "rail_5v_vision": "#1f5fd0", "etoile": "#b8860b"}
 CALQUE_FIL = {"puissance": 17, "logique": 18, "audio": 19, "masse": 20}
 CARTES = set(L.CONNECTEURS)
 
