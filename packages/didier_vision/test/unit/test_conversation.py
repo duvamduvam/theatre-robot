@@ -1842,7 +1842,8 @@ def test_tourner_vers_emis_au_format_du_contrat(timeline):
     assert ordres == [{"cmd": "tourner_vers", "objet": "anneaux", "origine": "david", "n": 1}]
 
 
-@pytest.mark.parametrize("cote, angle", [("gauche", 90), ("droite", -90), ("demi_tour", 180)])
+@pytest.mark.parametrize("cote, angle", [("un_peu_gauche", 30), ("un_peu_droite", -30),
+                                        ("gauche", 90), ("droite", -90), ("demi_tour", 180)])
 def test_tourner_emis_au_format_du_contrat(timeline, cote, angle):
     ordres = []
     _tour_geste(timeline, _geste_puis_dire("tourner", cote=cote), on_move=ordres.append)

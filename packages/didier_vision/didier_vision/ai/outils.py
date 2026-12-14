@@ -39,7 +39,8 @@ GESTES = ("aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer", "
 # demandé, en fait l'angle (T100). « moi » (« regarde-moi ») = la personne qu'il voit.
 REGARD_COTES = {"gauche": "gauche", "droite": "droite", "devant": "devant", "moi": "personne"}
 # Côtés en degrés, + = GAUCHE (convention commune des gestes chiffrés, lot M2).
-PIVOT_DEG = {"gauche": 90, "droite": -90, "demi_tour": 180}
+# « Un peu » = 30° (séance du 14/12 : « un peu à droite » tournait de 90°).
+PIVOT_DEG = {"un_peu_gauche": 30, "un_peu_droite": -30, "gauche": 90, "droite": -90, "demi_tour": 180}
 AVANCER_MAX_M = 5
 # Littéraux du contrat theatre_contrats.chat_move, gravés des deux côtés (didier_core,
 # test_rehearsal_contract.py) : la bouche n'importe pas le contrat pour écrire une demande.
@@ -89,9 +90,12 @@ OUTILS_GESTES = [
            "fait voir). Objet nommé : cet outil, jamais `tourner` avec un côté deviné. Une question "
            "(« qu'est-ce que tu vois ? », « tu la vois, la flaque ? ») n'est pas cette demande.",
            {"objet": _OBJET}, ("objet",)),
-    _outil("tourner", "Pivoter sur place : un quart de tour à gauche ou à droite, ou un demi-tour. "
-           "C'est ce qui te fait VOIR ailleurs (« jette un œil sur ta droite ») ; tu en parleras "
-           "quand tu l'auras vu.",
+    _outil("tourner", "Pivoter sur place, côté à choisir selon ce qu'on te dit : `un_peu_gauche` / "
+           "`un_peu_droite` (30°) pour « un peu », « encore un peu », « légèrement » ; `gauche` / `droite` "
+           "(quart de tour, 90°) seulement si on te le demande (« tourne à droite », « quart de tour ») ; "
+           "`demi_tour` seulement sur « demi-tour » ou « retourne-toi ». « Tourne tes roues » n'est pas "
+           "un demi-tour. C'est ce qui te fait VOIR ailleurs (« jette un œil sur ta droite ») ; tu en "
+           "parleras quand tu l'auras vu.",
            {"cote": {"type": "string", "enum": list(PIVOT_DEG)}}, ("cote",)),
     _outil("avancer", "Marcher tout droit de quelques mètres (plus de 0, au plus 5) puis t'arrêter : "
            "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3 ; « avance encore » ou « continue » -> 3 à 5. Tu "

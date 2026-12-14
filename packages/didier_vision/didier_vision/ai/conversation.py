@@ -869,7 +869,8 @@ class ConversationEngine:
         d = outils.demande(geste.nom, geste.entree, ORIGINE_DAVID)
         if d.refus is not None:
             return reponse_corps.resultat(None, d.refus)
-        intent, cmd = d.payload, d.payload["cmd"]
+        intent = self._regard_en_pivot(d.payload)
+        cmd = intent["cmd"]
         if cmd == "stop":
             self._emit_move("stop", ORIGINE_DIDIER)
             return reponse_corps.ARRETE
@@ -986,6 +987,17 @@ class ConversationEngine:
         jamais publié sans id.
         Affectation d'un objet immuable : atomique pour le lecteur."""
         self._tableau = tableau
+
+    def _regard_en_pivot(self, intent: dict) -> dict:
+        """« Regarde le banc », objet CONNU et ICI (en vue ou à portée) : la tête ne montre rien
+        (caméra sur le buste), le corps se tourne vers lui (`tourner_vers`, séance du 14/12).
+        Inconnu, connu mais pas ici (`tourner_vers` y serait refusé : on ne se tourne pas vers ce
+        qu'on ne situe pas), côtés et « moi » : inchangés. Résolution : objets.resoudre."""
+        objet = intent.get(outils.PAUSE_OBJET)
+        if (self._tableau is None or intent["cmd"] != outils.PAUSE_CMD or not objet
+                or objets.resoudre(self._tableau, objet).statut != objets.ICI):
+            return intent
+        return {"cmd": "tourner_vers", "objet": objet, "origine": intent["origine"]}
 
     def _local_refusal(self, intent: dict) -> Optional[dict]:
         """Réponse de refus (contrat rehearsal/chat_move_reply, source « chat ») si le geste
