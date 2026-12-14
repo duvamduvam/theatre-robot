@@ -63,6 +63,8 @@ def test_un_objet_absent_ne_se_remplace_pas():
     ("tourner_vers", {"objet": "banc"}, {"cmd": "tourner_vers", "objet": "banc", "origine": "david"}),
     ("tourner", {"cote": "gauche"}, {"cmd": "tourner", "angle_deg": 90, "origine": "david"}),
     ("tourner", {"cote": "droite"}, {"cmd": "tourner", "angle_deg": -90, "origine": "david"}),
+    ("tourner", {"cote": "un_peu_droite"}, {"cmd": "tourner", "angle_deg": -30, "origine": "david"}),
+    ("tourner", {"cote": "un_peu_gauche"}, {"cmd": "tourner", "angle_deg": 30, "origine": "david"}),
     ("tourner", {"cote": "demi_tour"}, {"cmd": "tourner", "angle_deg": 180, "origine": "david"}),
     ("avancer", {"metres": 1}, {"cmd": "avancer", "metres": 1, "origine": "david"}),
     ("avancer", {"metres": 5}, {"cmd": "avancer", "metres": 5, "origine": "david"}),
