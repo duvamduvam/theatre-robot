@@ -989,12 +989,13 @@ class ConversationEngine:
         self._tableau = tableau
 
     def _regard_en_pivot(self, intent: dict) -> dict:
-        """« Regarde le banc », objet CONNU du tableau : la tête ne montre rien (caméra sur le
-        buste), le corps se tourne vers lui (`tourner_vers`, séance du 14/12). Inconnu, côtés et
-        « moi » : inchangés. Même résolution que les autres gestes (objets.resoudre)."""
+        """« Regarde le banc », objet CONNU et ICI (en vue ou à portée) : la tête ne montre rien
+        (caméra sur le buste), le corps se tourne vers lui (`tourner_vers`, séance du 14/12).
+        Inconnu, connu mais pas ici (`tourner_vers` y serait refusé : on ne se tourne pas vers ce
+        qu'on ne situe pas), côtés et « moi » : inchangés. Résolution : objets.resoudre."""
         objet = intent.get(outils.PAUSE_OBJET)
         if (self._tableau is None or intent["cmd"] != outils.PAUSE_CMD or not objet
-                or objets.resoudre(self._tableau, objet).objet is None):
+                or objets.resoudre(self._tableau, objet).statut != objets.ICI):
             return intent
         return {"cmd": "tourner_vers", "objet": objet, "origine": intent["origine"]}
 

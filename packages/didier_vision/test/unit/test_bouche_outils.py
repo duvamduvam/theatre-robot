@@ -192,6 +192,16 @@ def test_regarder_un_objet_connu_pivote_le_corps():
         {"cmd": "tourner_vers", "objet": "banc", "origine": "david", "n": 1, "id": "poi_banc"}]
 
 
+def test_regarder_un_objet_connu_mais_loin_reste_un_regard():
+    # Connu, ni en vue ni à portée : `tourner_vers` y serait refusé (« pas ici »), le regard passe.
+    loin = Tableau(objets=(Objet(id="poi_banc", nom="banc", distance_m=17.0, azimut_deg=20.0,
+                                 cote="gauche", en_vue=False, atteignable=False),))
+    brain = _Brain([outils.Geste("regarder", {"cible": "banc"})], _dire("Je regarde."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=loin)
+    moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
+    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc", "n": 1}]
+
+
 def test_tourner_un_peu_a_droite_et_a_gauche():
     for cote, angle in (("un_peu_droite", -30), ("un_peu_gauche", 30)):
         brain = _Brain([outils.Geste("tourner", {"cote": cote})], _dire("Hm."))

@@ -95,7 +95,7 @@ OUTILS_GESTES = [
            "(quart de tour, 90°) seulement si on te le demande (« tourne à droite », « quart de tour ») ; "
            "`demi_tour` seulement sur « demi-tour » ou « retourne-toi ». « Tourne tes roues » n'est pas "
            "un demi-tour. C'est ce qui te fait VOIR ailleurs (« jette un œil sur ta droite ») ; tu en "
-           "parleras quand tu l'auras vu. Un objet nommé : `tourner_vers`, jamais ce geste.",
+           "parleras quand tu l'auras vu.",
            {"cote": {"type": "string", "enum": list(PIVOT_DEG)}}, ("cote",)),
     _outil("avancer", "Marcher tout droit de quelques mètres (plus de 0, au plus 5) puis t'arrêter : "
            "« avance un peu » ou « approche-toi un peu » -> 1 ; « avance » -> 3 ; « avance encore » ou « continue » -> 3 à 5. Tu "
@@ -104,9 +104,8 @@ OUTILS_GESTES = [
     _outil("regarder", "T'arrêter un instant pour regarder un objet nommé, un côté ou la personne "
            "qui te parle, puis repartir tout seul : « regarde ça », « il y a une lettre sur le banc, "
            "tu pourrais regarder » (cible : banc), « regarde-moi » (cible : moi). Tu n'y vas PAS. "
-           "Un objet nommé (« regarde le banc ») : ton corps pivote pour lui faire face ; seuls un côté "
-           "(gauche, droite, devant) ou « moi » font tourner ta tête, pour jouer (ta caméra reste sur ton "
-           "buste). Une chose qu'on t'invente (une lettre, un "
+           "C'est ta tête qui tourne, pour jouer : ta caméra reste sur ton buste ; si la chose est "
+           "derrière toi, ton corps pivote et te le dira. Une chose qu'on t'invente (une lettre, un "
            "oiseau) : tu regardes, sans jamais dire que tu l'as vue, prise ou lue.",
            {"cible": {"type": "string", "description": (
                "nom exact d'un objet de « ce qui t'entoure », ou gauche, droite, devant, ou moi (la "
