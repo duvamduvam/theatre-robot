@@ -757,8 +757,9 @@ def test_yaml_brut_meme_ordre_que_la_route_validee(route):
 # collisions que la caisse peut toucher, celles qui coupent la tranche 0,02-1,0 m (`obstacles`) —
 # la flèche d'une grue à 20 m ne fait pas son bord. Rectangle élargi de EMPRISE_JEU de chaque côté
 # (l'échantillonnage des cylindres est un peu en dedans). Valeurs GRAVÉES (relevées le 14/12 par un
-# script jetable hors dépôt) : égales au YAML, et à TOL_EMPRISE près de la géométrie du SDF — un
-# modèle qui bouge sans que l'itinéraire suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
+# script jetable hors dépôt) : égales au YAML ; chaque rectangle CONTIENT la géométrie retenue du SDF et
+# ne la dépasse de plus de TOL_EMPRISE d'aucun côté (C3) — un modèle qui bouge sans que l'itinéraire
+# suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
 EMPRISES = {
     "nefs": (15.0, 12.94, 15.02, 6.08, 0.0),
     "elephant": (9.227, -2.9, 1.847, 0.62, 0.0),
@@ -790,7 +791,7 @@ EMPRISES = {
     "tag_mur": (134.417, 53.586, 1.72, 0.05, 0.610865),
     "titan_grise": (149.706, 55.808, 4.02, 5.82, 0.610865),
 }
-TOL_EMPRISE = 0.2          # m, sur cx, cy, demi_x, demi_y
+TOL_EMPRISE = 0.2          # m, excès permis du rectangle sur chaque côté (il CONTIENT toujours, C3)
 EMPRISE_JEU = 0.02         # m, élargissement de chaque côté
 TOL_CAP = 0.01             # rad
 # Ce qui fait l'objet (commentaire de tête du YAML) : les collisions du modèle, sauf ce qu'on voit au
@@ -804,15 +805,20 @@ EMPRISE_SOURCES = {"flaque": (("visual", None),), "rails": (("visual", None),),
 SANS_EMPRISE = ("loire",)
 
 
+def points_emprise(racine, nom, sources=(("collision", None),)):
+    """(cap du modèle, points 3D des formes `sources` du modèle `nom` qui font son emprise) — collisions :
+    celles que la caisse peut toucher (`obstacles`) ; visuels : tous."""
+    modele = next(m for m in racine.find("world").findall("model") if m.get("name") == nom)
+    return _pose(modele)[5], [p for tag, lien in sources
+                              for f in (obstacles(formes(racine, tag)) if tag == "collision" else formes(racine, tag))
+                              if f.modele == nom and (lien is None or f.lien == lien) for p in f.pts3d]
+
+
 def emprise_mesuree(racine, nom, sources=(("collision", None),)):
     """Rectangle (cx, cy, demi_x, demi_y, cap) contenant les formes `sources` du modèle `nom`, dans les
     axes de ce modèle (cap = son lacet). Collisions : seulement celles que la caisse peut toucher
     (`obstacles` : au-dessus de la dalle, sous HAUTEUR_DIDIER) ; visuels : tous."""
-    modele = next(m for m in racine.find("world").findall("model") if m.get("name") == nom)
-    cap = _pose(modele)[5]
-    pts = [p for tag, lien in sources
-           for f in (obstacles(formes(racine, tag)) if tag == "collision" else formes(racine, tag))
-           if f.modele == nom and (lien is None or f.lien == lien) for p in f.pts3d]
+    cap, pts = points_emprise(racine, nom, sources)
     c, s = math.cos(cap), math.sin(cap)
     us, vs = [x * c + y * s for x, y, _ in pts], [-x * s + y * c for x, y, _ in pts]
     u, v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
@@ -851,8 +857,17 @@ def test_la_loire_n_a_pas_d_emprise(route):
 
 
 @pytest.mark.parametrize("nom", list(EMPRISES))
-def test_emprise_colle_au_modele_sdf(sdf, nom):
-    mesure = emprise_mesuree(sdf, nom, EMPRISE_SOURCES.get(nom, (("collision", None),)))
-    grave = EMPRISES[nom]
-    ecarts = [abs(a - b) for a, b in zip(mesure[:4], grave[:4])]
-    assert max(ecarts) <= TOL_EMPRISE and abs(mesure[4] - grave[4]) <= TOL_CAP, (nom, mesure, grave)
+def test_emprise_contient_le_modele_sdf(sdf, nom):
+    """Relecture adverse C3 : tolérance UNILATÉRALE. Le rectangle gravé CONTIENT toutes les formes retenues
+    du modèle (au mm près : valeurs arrondies au mm), et ne les dépasse de plus de TOL_EMPRISE d'aucun côté.
+    Une tolérance de ± 0,2 m laissait un rectangle trop petit de 0,2 m passer : un bord de l'objet hors de
+    son emprise, une distance dite trop longue, un arrêt trop près (mutant vérifié : Nefs demi_y 6,0)."""
+    cx, cy, dx, dy, cap = EMPRISES[nom]
+    cap_modele, pts = points_emprise(sdf, nom, EMPRISE_SOURCES.get(nom, (("collision", None),)))
+    c, s = math.cos(cap), math.sin(cap)
+    us = [(x - cx) * c + (y - cy) * s for x, y, _ in pts]
+    vs = [-(x - cx) * s + (y - cy) * c for x, y, _ in pts]
+    contient = -dx - 1e-3 <= min(us) and max(us) <= dx + 1e-3 and -dy - 1e-3 <= min(vs) and max(vs) <= dy + 1e-3
+    exces = max(dx - max(us), min(us) + dx, dy - max(vs), min(vs) + dy)
+    assert contient and exces <= TOL_EMPRISE and abs(cap - cap_modele) <= TOL_CAP, (nom, min(us), max(us), min(vs),
+                                                                                     max(vs), exces)
