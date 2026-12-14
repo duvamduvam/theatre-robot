@@ -185,24 +185,28 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   Ses refus propres restent (route coupée par David, pose, 40 m).
 - **Emprise des objets (lot S4-f, 14/12, T118)** : chaque POI de `config/chantiers.yaml` porte
   `emprise: {cx, cy, demi_x, demi_y, cap}`, le rectangle orienté qui contient les collisions de son
-  modèle SDF (gravé et comparé au monde à 0,2 m près, `test_chantiers_world.py`) — sauf la Loire,
+  modèle SDF que la caisse peut toucher (tranche 0,02-1,0 m, + 2 cm ; il les CONTIENT, au plus 0,2 m
+  d'excès, `test_chantiers_world.py`) — sauf la Loire,
   sans emprise (bord de quai = vide invisible au lidar, décision de David attendue). L'ancre et `radius`
   ne servent plus qu'au déclenchement. `rehearsal/objects` le porte (`emprise_rect`) : le tableau
-  donne toutes les distances au **bord** (`theatre_contrats.emprise.bord`, la fonction unique),
-  `emprise_m` 0. Séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à 6,6 m de la façade,
+  donne toutes les distances au **bord** (`theatre_contrats.emprise.bord`, la fonction unique), au cm,
+  `emprise_m` 0, et la direction vers le point de ce bord le plus proche (« se tourner vers » aussi). Séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à 6,6 m de la façade,
   « aller voir » s'arrêtait après 0,24 m et il disait « tout contre le hangar ».
 - **Demande** : `rehearsal/chat_move` porte aussi `{"cmd": "aller_voir",
   "objet": …, "id": …}`. Arbitrage journalisé `aller_voir` (avec l'`id`) : `accepted` | `unknown` |
   `no_position` | `route_off_by_david` | `no_pose` (pose vérité terrain > 600 ms) |
-  `too_far` (> 40 m) | `deja_la` (S4-f : le bord est déjà à l'arrêt normal + 0,5 m au plus —
-  AUCUN geste, réponse `deja_la` avec `distance_m`, « tu y es déjà, tu n'as pas bougé » ; la garde
-  de la bouche refuse avant publication sous 2,0 m, le plancher de ce seuil). Accepté en séance comme hors séance ; l'arrêt vocal
+  `too_far` (> 40 m). Demande marquée `deja_la` (S4-f, relecture adverse C2 : « déjà là » est décidé par
+  le SÉLECTEUR seul, bord à 2,0 m au plus) : acceptée, exécutée en ARRIVÉE à 0 m
+  (`decisions_gestes.ordre_deja_la` : route_goto à la distance actuelle, pivot face au bord si « pivot »,
+  droit devant sinon). Accepté en séance comme hors séance ; l'arrêt vocal
   est levé à la vitesse du « go » (jamais au-dessus du fader ni d'une
   batterie).
 - **Ordre** : `route_goto` (`{"name","x","y","standoff"}` ou `"cancel"`). **Standoff**
   (`director.standoff_pour`) = `max(1,5 ; emprise + 0,5 + 0,5 ; emprise + garde + 0,5)` du CENTRE
   de l'objet — pour un objet à emprise rectangle (S4-f), du point de son **bord** le plus proche,
   emprise 0 : `max(1,5 ; garde + 0,5)` = 1,5 m en sim (`decide_goto` rend l'objet ramené à ce point) ;
+  **couloir** (S4-f B1) : le point d'arrêt reste à `COULOIR_M` = 5,0 m du tracé, sinon Didier s'arrête au
+  dernier point du couloir et la réponse porte `bord_du_chemin` (`arret_aller_voir`) ;
   emprise (`emprise_m` du tableau), rayon balayé de Didier (`GOTO_DIDIER_RAYON_M`,
   roulette arrière, revue O1), **garde du corps sûr** (A0-4, 22/11 : `caisse.x_avant` +
   `zones.marge_arret_m`, lus au démarrage dans le fichier du corps sûr de la machine,

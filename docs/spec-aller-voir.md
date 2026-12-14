@@ -43,6 +43,16 @@ tire la section « ce qui t'entoure » (`personas.entourage_prompt` : ce qu'il v
 autour, un résumé du lointain, ≤ 900 caractères), qui remplace les deux listes (30 objets,
 tours) et la ligne des objets proches du 15/11. La session LLM n'est PAS réinitialisée.
 
+**Lot S4-f (14/12, T118) — l'objet a une EMPRISE, l'ancre ne sert qu'au déclenchement.** Chaque POI
+porte `emprise: {cx, cy, demi_x, demi_y, cap}` (m, rad, repère du monde) : le rectangle orienté, élargi
+de 2 cm, qui contient les collisions de son modèle SDF que la caisse peut toucher (tranche 0,02-1,0 m ;
+flaque et rails : leurs visuels ; pelouse : + l'herbe ; la Loire n'en a PAS, bord de quai = vide
+invisible au lidar, décision de David attendue). `rehearsal/objects` le porte sous `emprise_rect`.
+Le tableau en tire, par UNE fonction (`theatre_contrats.emprise.bord`), toutes les distances dites
+(`distance_m` au BORD, au cm ; `emprise_m` 0) et la direction (azimut, côté, « en vue » vers le point
+du bord le plus proche). Séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à 6,86 m de leur
+porte, « aller voir » s'arrêtait après 0,24 m et il disait « tout contre le hangar ».
+
 ### 2.2 Intention — `rehearsal/chat_move` (chat_node → régisseur), étendu
 
 Le payload actuel reste valide (`"go"` / `"stop"`, JSON chaîne). Ajout :
@@ -72,6 +82,16 @@ présumée 1,5 m, soit 2,5 m ; borné à 40 m. Avant : 1,5 m du centre pour tout
 basse 1,7 m, pigeon 1,5 m, anneaux (pas de tour, taille inconnue) 2,5 m. Le route_driver est le SEUL à produire le Twist (créneau
 `cmd_vel_follow`, prio 20) ; le régisseur ne fait qu'ordonner.
 
+**Lot S4-f (14/12)** — objet à emprise : `x`, `y` = le point de son BORD le plus proche de la pose, et
+le standoff se compte depuis lui (`decide_goto`, emprise 0) : `max(1,5 ; garde + 0,5)` = 1,5 m en sim.
+**Couloir** (relecture adverse B1) : le point d'arrêt d'un « aller voir » et de chaque étape reste à
+`COULOIR_M` = 5,0 m au plus du tracé (`decisions_gestes.arret_aller_voir`) ; si le trajet en sortait,
+Didier s'arrête au dernier point du couloir (standoff allongé d'autant, étape devenue la dernière) et la
+réponse « accepted » porte `bord_du_chemin` (m) ; la fin le dit : « tu t'es arrêté au bord du chemin, il
+est encore à X m ». Pourquoi : viser la façade d'un gros objet garait Didier à 0,1-0,4 m du bord des
+dalles (le vide, ressaut du quai). Règle générique, tout itinéraire. Gravé par un balayage (tous les POI,
+départs tous les 2 m sur le tracé) : ≥ 0,8 m entre le centre de Didier et le bord des dalles (1,0 mesuré).
+
 ### 2.4 État — `route_state` étendu
 
 Valeurs : `on` / `off` (inchangées) + `goto` (manœuvre en cours) +
@@ -90,6 +110,16 @@ Valeurs : `on` / `off` (inchangées) + `goto` (manœuvre en cours) +
   §10.2 : « David arrête et relance quand il veut »).
 - Un arrêt vocal en cours est levé par l'acceptation (même vitesse retenue
   rendue que le « go », jamais au-dessus du fader ni d'une panne batterie).
+- **Déjà là (lot S4-f, relecture adverse C2, décision du 14/12)** : UN SEUL endroit en décide, le
+  sélecteur, sur le tableau (`objets.deja_la`) : bord à 2,0 m au plus. Il répond à la bouche `deja_la`
+  (`distance_m`, `pivot`) au lieu de « accepted » — jamais un trajet annoncé — et transmet QUAND MÊME la
+  demande, marquée `"deja_la": "pivot" | "devant"`. Le régisseur en fait une ARRIVÉE à 0 m
+  (`ordre_deja_la` : route_goto à la distance actuelle ; goto.py ne roule pas, pivote face au bord si
+  « pivot », vise droit devant sinon) : la route qui roulait s'arrête, « arrived », reprise comme après
+  toute arrivée. Phrases : « Tu y es déjà : X est à N m de toi. Tu n'avances pas, tu t'arrêtes là [et tu
+  te tournes seulement vers lui]. » ; fin : « tu y étais déjà[, tu t'es seulement tourné vers lui] ».
+- Trajet court : un « aller voir » arrivé après moins de 0,3 m se dit « tu n'as presque pas bougé ».
+- Non corrigé (M3, noté T118) : un trajet qui coupe un AUTRE objet est laissé au corps sûr.
 
 ## 4. Manœuvre (route_driver, logique PURE dans `robot_rehearsal/goto.py`)
 
