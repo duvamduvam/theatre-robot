@@ -775,7 +775,6 @@ EMPRISES = {
     "lampadaire": (72.436, 4.629, 0.3, 0.3, 0.610865),
     "anneaux": (79.567, 2.552, 2.07, 1.272, 0.610865),
     "bollard": (86.294, 5.063, 1.54, 0.24, 0.610865),
-    "loire": (162.214, -10.264, 72.65, 55.0, 0.610865),
     "plot_chantier": (91.784, 18.057, 0.25, 0.25, 0.610865),
     "chien": (98.348, 16.926, 0.631, 0.17, 0.610865),
     "caisse_bois": (101.642, 25.333, 0.5, 0.5, 0.610865),
@@ -791,10 +790,14 @@ EMPRISES = {
 TOL_EMPRISE = 0.2          # m, sur cx, cy, demi_x, demi_y
 TOL_CAP = 0.01             # rad
 # Ce qui fait l'objet (commentaire de tête du YAML) : les collisions du modèle, sauf ce qu'on voit au
-# sol — flaque et rails sans collision (visuels), la pelouse (collisions + son herbe), la Loire (le
-# seul plan d'eau du quai : les deux plans en L ne tiennent pas dans un rectangle sans couvrir le Mail).
+# sol — flaque et rails sans collision (visuels), la pelouse (collisions + son herbe).
 EMPRISE_SOURCES = {"flaque": (("visual", None),), "rails": (("visual", None),),
-                   "pelouse": (("collision", None), ("visual", "herbe")), "loire": (("collision", "eau_quai"),)}
+                   "pelouse": (("collision", None), ("visual", "herbe"))}
+# SANS emprise, exprès (décision du coordinateur, 14/12, T118) : la Loire. Son bord est un bord de quai,
+# un vide que le lidar 2D ne voit pas ; garer Didier à 1,5 m de l'eau, c'est une chute que rien ne
+# rattrape. Elle garde l'ancien calcul (ancre, arrêt prudent à plus de 5 m de l'eau) jusqu'à la
+# décision de David.
+SANS_EMPRISE = ("loire",)
 
 
 def emprise_mesuree(racine, nom, sources=(("collision", None),)):
@@ -829,11 +832,16 @@ def test_helper_emprise_mesuree():
 
 def test_emprises_du_yaml_gravees(route):
     assert {p.name: (p.emprise.cx, p.emprise.cy, p.emprise.demi_x, p.emprise.demi_y, p.emprise.cap)
-            for p in route.pois} == EMPRISES
-    assert list(EMPRISES) == list(NOMS)
+            for p in route.pois if p.emprise is not None} == EMPRISES
+    assert list(EMPRISES) == [n for n in NOMS if n not in SANS_EMPRISE]
 
 
-@pytest.mark.parametrize("nom", NOMS)
+def test_la_loire_n_a_pas_d_emprise(route):
+    # Bord de quai = vide invisible au lidar : jamais de garage au bord de l'eau sans décision de David.
+    assert [p.name for p in route.pois if p.emprise is None] == ["loire"]
+
+
+@pytest.mark.parametrize("nom", list(EMPRISES))
 def test_emprise_colle_au_modele_sdf(sdf, nom):
     mesure = emprise_mesuree(sdf, nom, EMPRISE_SOURCES.get(nom, (("collision", None),)))
     grave = EMPRISES[nom]

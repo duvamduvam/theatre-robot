@@ -22,9 +22,10 @@
 # d'« aller voir » se prennent au BORD de `emprise` = {cx, cy, demi_x, demi_y, cap} (m, rad,
 # repère du monde) : le rectangle orienté (axes du modèle SDF) qui contient les COLLISIONS du
 # modèle du même nom (theatre_contrats.emprise.bord). Exceptions, l'objet est ce qu'on voit au
-# sol : flaque et rails (sans collision) = leurs visuels ; pelouse = collisions + l'herbe ;
-# loire = le seul plan d'eau du quai (`eau_quai` : les deux plans en L ne tiennent pas dans un
-# rectangle sans couvrir le Mail). Valeurs GRAVÉES et comparées au SDF à 0,2 m près
+# sol : flaque et rails (sans collision) = leurs visuels ; pelouse = collisions + l'herbe.
+# La LOIRE n'a PAS d'emprise (ancien calcul, arrêt à plus de 5 m de l'eau) : bord de quai = vide,
+# invisible au lidar 2D, aucune chute n'y serait rattrapée ; décision de David attendue avant tout
+# garage près de l'eau (T118). Valeurs GRAVÉES et comparées au SDF à 0,2 m près
 # (didier_core/test/unit/test_chantiers_world.py) : un modèle qui bouge se répercute ici.
 # Un POI sans `emprise` garde l'ancien calcul (distance à l'ancre ou au centre de son tour).
 #
@@ -226,7 +227,7 @@ pois:
     x: 87.68
     y: 10.67
     radius: 2.5
-    emprise: {cx: 162.214, cy: -10.264, demi_x: 72.65, demi_y: 55.0, cap: 0.610865}
+    # pas d'emprise : bord de quai = vide, invisible au lidar ; décision de David attendue (T118)
     desc: "l'eau, au bord du quai"
     alias: ["loire", "eau", "fleuve", "quai", "bord de l'eau"]
     lubie: "L'eau : tu veux savoir si tu flottes. Tu proposes d'essayer tout de suite, tu es confiant."

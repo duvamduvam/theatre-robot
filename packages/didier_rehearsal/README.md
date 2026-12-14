@@ -185,7 +185,8 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   Ses refus propres restent (route coupée par David, pose, 40 m).
 - **Emprise des objets (lot S4-f, 14/12, T118)** : chaque POI de `config/chantiers.yaml` porte
   `emprise: {cx, cy, demi_x, demi_y, cap}`, le rectangle orienté qui contient les collisions de son
-  modèle SDF (gravé et comparé au monde à 0,2 m près, `test_chantiers_world.py`). L'ancre et `radius`
+  modèle SDF (gravé et comparé au monde à 0,2 m près, `test_chantiers_world.py`) — sauf la Loire,
+  sans emprise (bord de quai = vide invisible au lidar, décision de David attendue). L'ancre et `radius`
   ne servent plus qu'au déclenchement. `rehearsal/objects` le porte (`emprise_rect`) : le tableau
   donne toutes les distances au **bord** (`theatre_contrats.emprise.bord`, la fonction unique),
   `emprise_m` 0. Séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à 6,6 m de la façade,
