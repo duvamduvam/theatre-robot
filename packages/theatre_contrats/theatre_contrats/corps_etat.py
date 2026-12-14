@@ -13,7 +13,7 @@ phrase (`composer`, textes GRAVÉS en test) et l'encodage du topic `corps/etat`
 
 Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), msg = JSON
     {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
-     "geste": null | {"demande", "etat", "raison", "parcouru_m"},
+     "geste": null | {"demande", "etat", "raison", "parcouru_m"[, "reste_m"]},
      "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}, "phrase"}
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
 n'a rien reçu depuis PEREMPTION_S tient l'état pour INCONNU (`lire`), jamais pour le dernier vu.
@@ -144,6 +144,9 @@ class Geste:
     etat: str                       # GESTE_ETATS
     raison: Optional[str] = None
     parcouru_m: Optional[float] = None
+    # Lot S4-f (B1) : arrivé au BORD DU CHEMIN (couloir du tracé), l'objet est encore à reste_m (m) ;
+    # absent du fil sinon (chat_move.CHAT_MOVE_REPLY_BORD_DU_CHEMIN).
+    reste_m: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -204,7 +207,8 @@ class EtatCorps:
         return {"marche": self.marche, "cause": self.cause, "qui_relance": self.qui_relance,
                 "repart_dans_s": self.repart_dans_s,
                 "geste": None if g is None else {"demande": g.demande, "etat": g.etat, "raison": g.raison,
-                                                 "parcouru_m": g.parcouru_m},
+                                                 "parcouru_m": g.parcouru_m,
+                                                 **({} if g.reste_m is None else {"reste_m": g.reste_m})},
                 "ici": {"sur": self.ici.sur, "proches": [{"nom": p.nom, "cote": p.cote, "distance_m": p.distance_m}
                                                          for p in self.ici.proches]},
                 "phrase": self.phrase}
@@ -446,6 +450,9 @@ def _phrase_geste(g: Geste) -> Optional[str]:
     quoi = f"Ton dernier geste ({geste_dit(g.demande)})"
     raison = raison_dite(g.raison)
     apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
+    if g.etat == GESTE_ARRIVE and g.reste_m is not None:
+        # S4-f (B1) : arrêté au bord du couloir du tracé, l'objet est plus loin — jamais « arrivé ».
+        return f"{quoi} est fini : tu t'es arrêté au bord du chemin{apres}, il est encore à {_metres(g.reste_m)}."
     if g.etat == GESTE_ARRIVE and presque_immobile(g.demande, g.parcouru_m):
         return f"{quoi} est fini : tu n'as presque pas bougé ({_metres(g.parcouru_m)})."
     if g.etat == GESTE_ARRIVE:
@@ -513,8 +520,9 @@ def _geste_lu(d) -> Optional[Geste]:
     if not isinstance(d, dict) or d.get("etat") not in GESTE_ETATS:
         return None
     raison = d.get("raison") if isinstance(d.get("raison"), str) else None
-    parcouru = _nombre(d.get("parcouru_m"))
-    return Geste(d.get("demande"), d["etat"], raison, parcouru if parcouru is not None and parcouru >= 0 else None)
+    parcouru, reste = _nombre(d.get("parcouru_m")), _nombre(d.get("reste_m"))
+    return Geste(d.get("demande"), d["etat"], raison, parcouru if parcouru is not None and parcouru >= 0 else None,
+                 reste if reste is not None and reste >= 0 else None)
 
 
 def _ici_lu(d) -> Ici:

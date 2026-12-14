@@ -240,12 +240,16 @@ def _format_travelled(raw) -> str:
     return f"{raw:g}"
 
 
-def continuation_text(gesture, arrived: bool, reason, travelled, request: str) -> str:
+def continuation_text(gesture, arrived: bool, reason, travelled, request: str, reste=None) -> str:
     """Direction de continuation (spec §9.1, texte EXACT gravé dans les tests).
     `arrived` -> « est terminé (N m parcourus) », ou « presque pas bougé » pour un « aller voir »
     sous corps_etat.PRESQUE_IMMOBILE_M (S4-f) ; sinon `reason` doit être une clé de
-    CONTINUE_REASONS (l'appelant l'a vérifié)."""
-    if arrived and corps_etat.presque_immobile(gesture, travelled):
+    CONTINUE_REASONS (l'appelant l'a vérifié). `reste` (S4-f, B1) : arrêté au bord du chemin, l'objet
+    encore à `reste` m — jamais « terminé » tout court."""
+    if arrived and reste is not None:
+        head = (f"Ton geste « {gesture_label(gesture)} » est fini : tu t'es arrêté au bord du chemin "
+                f"({_format_travelled(travelled)} m parcourus), il est encore à {_format_travelled(reste)} m.")
+    elif arrived and corps_etat.presque_immobile(gesture, travelled):
         # S4-f (T118) : jamais « terminé » tout court pour 0,24 m (« tout contre le hangar », 14/12).
         head = (f"Ton geste « {gesture_label(gesture)} » est fini, mais tu n'as presque pas bougé "
                 f"({_format_travelled(travelled)} m parcourus).")
@@ -396,7 +400,7 @@ class MoveTask:
                 self._close_locked("budget")
                 return None
             self._awaiting = False
-            text = continuation_text(gesture, arrived, geste.raison, geste.parcouru_m, self._request)
+            text = continuation_text(gesture, arrived, geste.raison, geste.parcouru_m, self._request, geste.reste_m)
             self._continuation, self._continuation_failed = text, False
             return text
 

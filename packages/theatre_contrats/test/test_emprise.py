@@ -99,3 +99,14 @@ AV = {"cmd": "aller_voir", "objet": "nefs", "origine": "david"}
 def test_presque_pas_bouge(demande, parcouru, phrase):
     assert ce._phrase_geste(ce.Geste(demande, "arrive", None, parcouru)) == phrase
     assert ce.PRESQUE_IMMOBILE_M == 0.3
+
+
+def test_bord_du_chemin_jamais_arrive():
+    """Relecture adverse B1 : arrêté au bord du couloir du tracé, l'objet encore à reste_m — la fin le dit,
+    jamais « tu es arrivé ». reste_m n'est sur le fil que s'il existe (mutant : phrase d'arrivée gardée)."""
+    g = ce.Geste(AV, "arrive", None, 4.9, 2.0)
+    assert ce._phrase_geste(g) == (
+        "Ton dernier geste (aller voir « nefs ») est fini : tu t'es arrêté au bord du chemin après 4,9 m, "
+        "il est encore à 2,0 m.")
+    assert ce._geste_lu({"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9, "reste_m": 2.0}) == g
+    assert ce._geste_lu({"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9}).reste_m is None

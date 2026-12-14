@@ -4,8 +4,8 @@ du banc, dont l'emprise vaut 1,1 m et Didier balaie 0,5 m). On exécute le bloc 
 TEL QU'IL EST dans le script (extrait du heredoc), sur une pose d'arrêt donnée.
 
 Lot S4-f (14/12, T118) : l'arrêt se mesure au BORD de l'emprise rectangle du banc (chantiers.yaml :
-x de 35,3 à 37,1, y de 2,175 à 2,645), plus au centre (36,2 ; 2,496) avec un rayon d'emprise de 1,1 m.
-Les poses sont posées depuis le coin (35,3 ; 2,175) vers le sud-ouest : leur distance au bord est
+x de 35,28 à 37,12, y de 2,155 à 2,665), plus au centre (36,2 ; 2,496) avec un rayon d'emprise de 1,1 m.
+Les poses sont posées depuis le coin (35,28 ; 2,155) vers le sud-ouest : leur distance au bord est
 celle au coin. Mêmes trois familles qu'avant, valeurs déplacées de 1,1 m (l'ancien rayon d'emprise).
 
 Mutations (doivent rougir) :
@@ -26,7 +26,7 @@ import sys
 import pytest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[4] / "machines" / "sim" / "validate-objets.sh"
-BANC_COIN = (35.3, 2.175)     # coin du rectangle du banc, point du bord le plus proche au sud-ouest
+BANC_COIN = (35.28, 2.155)     # coin du rectangle du banc, point du bord le plus proche au sud-ouest
 
 
 def _bloc_verdicts() -> str:

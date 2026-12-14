@@ -12,11 +12,11 @@
 #
 # E1 « montre-moi le banc », il est là : Didier à (32,5 ; 0), cap 25° ; aller_voir banc
 #   Lot S4-f (14/12, T118) : distances et arrêt se prennent au BORD de l'emprise rectangle du banc
-#   (chantiers.yaml : x de 35,3 à 37,1, y de 2,175 à 2,645) ; vu de (32,5 ; 0) comme de (14 ; 0), le
-#   point du bord le plus proche est son coin (35,3 ; 2,175). Avant : au centre (36,2 ; 2,496).
+#   (chantiers.yaml : x de 35,28 à 37,12, y de 2,155 à 2,665) ; vu de (32,5 ; 0) comme de (14 ; 0), le
+#   point du bord le plus proche est son coin (35,28 ; 2,155). Avant : au centre (36,2 ; 2,496).
 #   E1a le tableau dit le banc ICI, atteignable, à 3,5 m (± 0,3) de son bord, emprise publiée 0
 #   E1b la garde de la bouche le laisse passer ; l'ordre du sélecteur (jeu/chat_move) et la réponse
-#       du régisseur portent l'id « carte/banc », accepté ; route_goto vise le coin (35,3 ; 2,175),
+#       du régisseur portent l'id « carte/banc », accepté ; route_goto vise le coin (35,28 ; 2,155),
 #       standoff 1,5 = max(plancher 1,5 ; garde du corps sûr 0,90 + marge 0,5) depuis le bord
 #       (A0-4, 22/11 : hors de la bande ARRET)
 #   E1c arrivée (route_goto_result « arrived » du même ordre) en ≤ 60 s
@@ -43,11 +43,11 @@
 #   E2e réévaluation : l'étape 2 (etape 2) ne part qu'APRÈS la fin de l'étape 1 (tableau relu), en
 #       ≤ 3 s. (E4 la coupe ensuite par un nouvel ordre.)
 #   E2f-E2h AU-DELÀ DE 40 m (relecture Fable T115, point 2 : la borne de goto.py) — « le vélo »,
-#       44,4 m devant (au bord), depuis (14 ; 0) ; la demande part quand même sur rehearsal/chat_move (une
+#       44,3 m devant (au bord), depuis (14 ; 0) ; la demande part quand même sur rehearsal/chat_move (une
 #       bouche dont la garde aurait sauté : on éprouve la SECONDE ligne, le sélecteur) :
 #   E2f le tableau le dit connu, pas ici, ni atteignable NI par_etapes ; la garde de la bouche refuse :
 #       dropped / pas_ici (jamais « j'y vais »)
-#   E2g réponse du sélecteur : dropped / pas_ici, distance_m 44,4 (± 0,3), en ≤ 1 s, jamais accepted
+#   E2g réponse du sélecteur : dropped / pas_ici, distance_m 44,3 (± 0,3), en ≤ 1 s, jamais accepted
 #   E2h zéro ordre (jeu/chat_move, route_goto) et zéro roue : cmd_vel_follow nul, < 0,05 m en 8 s
 # E4 une seule vérité, 10 gestes (aller_voir et tour_de, noms et alias), Didier replacé à (14 ; 0)
 #    avant chacun, un geste toutes les 12 s (lot S1 : un geste de la bouche est un ordre, sans
@@ -289,8 +289,8 @@ from pathlib import Path
 
 CAP, NS, RJ = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 # Lot S4-f (14/12, T118) : le banc est son EMPRISE rectangle (chantiers.yaml, gravée ici, cap 0).
-BANC_X, BANC_Y = (35.3, 37.1), (2.175, 2.645)
-BANC_COIN = (35.3, 2.175)     # point du bord le plus proche, vu de (32,5 ; 0) comme de (14 ; 0)
+BANC_X, BANC_Y = (35.28, 37.12), (2.155, 2.665)
+BANC_COIN = (35.28, 2.155)     # point du bord le plus proche, vu de (32,5 ; 0) comme de (14 ; 0)
 RAYON_DIDIER = 0.5            # contracts.GOTO_DIDIER_RAYON_M (roulette arrière à 0,45 m)
 # A0-4 (22/11), depuis le BORD : max(GOTO_STANDOFF_M 1,5 ; garde du corps sûr (x_avant 0,30 + bande
 # ARRET 0,60, lus par le régisseur dans machines/sim/robot/corps_sur.yaml) + GOTO_MARGE_M 0,5) — gravé.
@@ -422,12 +422,12 @@ verdict(fin1 is not None and len(etapes2) == 2 and len(e2_ordre) == 1 and fin1[0
 # Au-delà de 40 m : « le vélo » (relecture Fable T115, point 2).
 tl, fl = m.get("e2_loin", math.inf), m.get("e2_loin_fin", math.inf)
 vl = m.get("e2_loin_tableau") or {}
-verdict(vl.get("statut") == "pas_ici" and vl.get("id") == "carte/velo_cadenas" and proche(vl.get("distance_m"), 44.4, 0.3)
+verdict(vl.get("statut") == "pas_ici" and vl.get("id") == "carte/velo_cadenas" and proche(vl.get("distance_m"), 44.3, 0.3)
         and not vl.get("atteignable") and vl.get("par_etapes") is False and vl.get("garde") == ["dropped", "pas_ici"],
         f"E2f au-delà de 40 m : le tableau dit le vélo ni atteignable ni par étapes, la garde de la bouche refuse : {vl}")
 repl = [(t, v) for t, v in msgs("rehearsal/chat_move_reply", tl, fl) if isinstance(v, dict) and v.get("source") == "jeu"]
 verdict(len(repl) == 1 and repl[0][1].get("effect") == "dropped" and repl[0][1].get("reason") == "pas_ici"
-        and proche(repl[0][1].get("distance_m"), 44.4, 0.3) and repl[0][0] - tl <= 1.0,
+        and proche(repl[0][1].get("distance_m"), 44.3, 0.3) and repl[0][0] - tl <= 1.0,
         f"E2g réponse du sélecteur au-delà de 40 m : {repl and repl[0][1]} "
         f"({('%.2f s' % (repl[0][0] - tl)) if repl else '—'}, ≤ 1 s, jamais accepted)")
 # Ordres de GESTE seulement : le « go » de reprise du sélecteur (10 s après l'arrivée d'E1) peut

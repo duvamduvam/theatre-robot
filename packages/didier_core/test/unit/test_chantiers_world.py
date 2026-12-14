@@ -753,41 +753,45 @@ def test_yaml_brut_meme_ordre_que_la_route_validee(route):
 # ------------------------------------------------------------------ 7. emprises des objets (S4-f)
 # Lot S4-f (14/12, T118) : distances dites et arrêt d'« aller voir » se prennent au BORD de
 # l'emprise de chaque POI (rectangle orienté (cx, cy, demi_x, demi_y, cap), m et rad, repère du
-# monde, axes du modèle SDF), plus à l'ancre. Valeurs GRAVÉES (relevées le 14/12 par un script
-# jetable hors dépôt) : égales au YAML, et à TOL_EMPRISE près de la géométrie du SDF — un modèle
-# qui bouge sans que l'itinéraire suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
+# monde, axes du modèle SDF), plus à l'ancre. Relecture adverse (B1) : seules comptent les
+# collisions que la caisse peut toucher, celles qui coupent la tranche 0,02-1,0 m (`obstacles`) —
+# la flèche d'une grue à 20 m ne fait pas son bord. Rectangle élargi de EMPRISE_JEU de chaque côté
+# (l'échantillonnage des cylindres est un peu en dedans). Valeurs GRAVÉES (relevées le 14/12 par un
+# script jetable hors dépôt) : égales au YAML, et à TOL_EMPRISE près de la géométrie du SDF — un
+# modèle qui bouge sans que l'itinéraire suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
 EMPRISES = {
-    "nefs": (15.0, 13.0, 15.4, 6.4, 0.0),
-    "elephant": (9.227, -2.9, 1.827, 0.7, 0.0),
-    "carrousel": (13.2, -4.6, 1.5, 1.5, 0.0),
-    "table_basse": (17.8, 2.1, 0.6, 0.3, 0.0),
-    "poster_bizarre": (22.4, -2.7, 0.55, 0.03, 0.0),
-    "poubelle_tri": (27.0, 2.4, 1.035, 0.285, 0.0),
-    "pigeon": (31.55, -2.4, 0.37, 0.2, 0.0),
-    "banc": (36.2, 2.41, 0.9, 0.235, 0.0),
-    "flaque": (40.8, 0.0, 1.35, 1.31, 0.0),
-    "terrasse": (45.55, 3.3, 2.15, 1.0, 0.0),
-    "grue_jaune": (58.514, -11.0, 14.814, 5.0, 0.0),
-    "cale": (54.688, -8.217, 1.688, 3.092, 0.0),
-    "velo_cadenas": (59.2, 2.4, 0.89, 0.25, 0.0),
-    "panneau_info": (63.8, -2.7, 0.75, 0.04, 0.0),
-    "rails": (68.4, -0.5, 1.0, 5.0, 0.0),
-    "lampadaire": (72.436, 4.629, 0.3, 0.3, 0.610865),
-    "anneaux": (79.567, 2.552, 2.07, 1.272, 0.610865),
-    "bollard": (86.294, 5.063, 1.54, 0.24, 0.610865),
-    "plot_chantier": (91.784, 18.057, 0.25, 0.25, 0.610865),
-    "chien": (98.348, 16.926, 0.631, 0.17, 0.610865),
-    "caisse_bois": (101.642, 25.333, 0.5, 0.5, 0.610865),
-    "hangar_bananes": (112.705, 44.491, 20.3, 5.35, 0.610865),
-    "tas_de_sable": (113.582, 26.73, 1.085, 0.95, 0.610865),
-    "horloge_arretee": (116.592, 35.803, 0.62, 0.07, 0.610865),
-    "bouche_incendie": (123.234, 34.341, 0.2, 0.3, 0.610865),
-    "pelouse": (126.661, 43.29, 1.8, 1.663, 0.610865),
-    "conteneur_rouge": (134.127, 40.752, 1.6, 0.65, 0.610865),
-    "tag_mur": (134.417, 53.586, 1.7, 0.03, 0.610865),
-    "titan_grise": (154.055, 49.597, 4.8, 15.382, 0.610865),
+    "nefs": (15.0, 12.94, 15.02, 6.08, 0.0),
+    "elephant": (9.227, -2.9, 1.847, 0.62, 0.0),
+    "carrousel": (13.2, -4.6, 1.32, 1.32, 0.0),
+    "table_basse": (17.8, 2.1, 0.62, 0.32, 0.0),
+    "poster_bizarre": (22.4, -2.7, 0.57, 0.05, 0.0),
+    "poubelle_tri": (27.0, 2.4, 1.055, 0.305, 0.0),
+    "pigeon": (31.55, -2.4, 0.39, 0.22, 0.0),
+    "banc": (36.2, 2.41, 0.92, 0.255, 0.0),
+    "flaque": (40.8, 0.0, 1.37, 1.33, 0.0),
+    "terrasse": (45.55, 3.3, 1.87, 0.87, 0.0),
+    "grue_jaune": (52.0, -12.0, 3.42, 3.42, 0.0),
+    "cale": (56.2, -5.3, 0.195, 0.195, 0.0),
+    "velo_cadenas": (59.2, 2.4, 0.91, 0.27, 0.0),
+    "panneau_info": (63.8, -2.7, 0.77, 0.06, 0.0),
+    "rails": (68.4, -0.5, 1.02, 5.02, 0.0),
+    "lampadaire": (72.436, 4.629, 0.16, 0.16, 0.610865),
+    "anneaux": (79.567, 2.552, 2.09, 1.292, 0.610865),
+    "bollard": (86.294, 5.063, 1.56, 0.26, 0.610865),
+    "plot_chantier": (91.784, 18.057, 0.27, 0.27, 0.610865),
+    "chien": (98.348, 16.926, 0.651, 0.19, 0.610865),
+    "caisse_bois": (101.642, 25.333, 0.52, 0.52, 0.610865),
+    "hangar_bananes": (112.791, 44.368, 20.02, 5.22, 0.610865),
+    "tas_de_sable": (113.582, 26.73, 1.105, 0.97, 0.610865),
+    "horloge_arretee": (116.592, 35.803, 0.09, 0.09, 0.610865),
+    "bouche_incendie": (123.234, 34.341, 0.22, 0.32, 0.610865),
+    "pelouse": (126.661, 43.29, 1.82, 1.683, 0.610865),
+    "conteneur_rouge": (134.127, 40.752, 1.62, 0.67, 0.610865),
+    "tag_mur": (134.417, 53.586, 1.72, 0.05, 0.610865),
+    "titan_grise": (149.706, 55.808, 4.02, 5.82, 0.610865),
 }
 TOL_EMPRISE = 0.2          # m, sur cx, cy, demi_x, demi_y
+EMPRISE_JEU = 0.02         # m, élargissement de chaque côté
 TOL_CAP = 0.01             # rad
 # Ce qui fait l'objet (commentaire de tête du YAML) : les collisions du modèle, sauf ce qu'on voit au
 # sol — flaque et rails sans collision (visuels), la pelouse (collisions + son herbe).
@@ -802,10 +806,12 @@ SANS_EMPRISE = ("loire",)
 
 def emprise_mesuree(racine, nom, sources=(("collision", None),)):
     """Rectangle (cx, cy, demi_x, demi_y, cap) contenant les formes `sources` du modèle `nom`, dans les
-    axes de ce modèle (cap = son lacet)."""
+    axes de ce modèle (cap = son lacet). Collisions : seulement celles que la caisse peut toucher
+    (`obstacles` : au-dessus de la dalle, sous HAUTEUR_DIDIER) ; visuels : tous."""
     modele = next(m for m in racine.find("world").findall("model") if m.get("name") == nom)
     cap = _pose(modele)[5]
-    pts = [p for tag, lien in sources for f in formes(racine, tag)
+    pts = [p for tag, lien in sources
+           for f in (obstacles(formes(racine, tag)) if tag == "collision" else formes(racine, tag))
            if f.modele == nom and (lien is None or f.lien == lien) for p in f.pts3d]
     c, s = math.cos(cap), math.sin(cap)
     us, vs = [x * c + y * s for x, y, _ in pts], [-x * s + y * c for x, y, _ in pts]
@@ -815,7 +821,7 @@ def emprise_mesuree(racine, nom, sources=(("collision", None),)):
 
 def test_helper_emprise_mesuree():
     # Un modèle tourné de 90° en (10 ; 0) : une boîte 2 x 1 décalée de (1 ; 0) dans SON repère, et un
-    # cylindre de rayon 0,5 en (−1 ; 0). Dans ses axes : u de −1,5 à 2, v de −0,5 à 0,5 -> centre
+    # cylindre de rayon 0,5 en (−1 ; 0), et une flèche haute ignorée. Dans ses axes : u de −1,5 à 2, v de −0,5 à 0,5 -> centre
     # local (0,25 ; 0), soit (10 ; 0,25) dans le monde, demi 1,75 x 0,5, cap π/2.
     racine = ET.fromstring(
         "<sdf><world name='w'><model name='m'><pose>10 0 0 0 0 1.5707963267948966</pose>"
@@ -823,7 +829,10 @@ def test_helper_emprise_mesuree():
         "</geometry></collision></link>"
         "<link name='b'><pose>-1 0 0 0 0 0</pose><collision name='c'><geometry><cylinder><radius>0.5</radius>"
         "<length>1</length></cylinder></geometry></collision><visual name='v'><geometry><box><size>9 9 1</size>"
-        "</box></geometry></visual></link></model></world></sdf>")
+        "</box></geometry></visual></link>"
+        # Une flèche à 5 m (z de 4,5 à 5,5) : la caisse ne la touche pas, elle ne compte pas.
+        "<link name='fleche'><pose>0 0 5 0 0 0</pose><collision name='c'><geometry><box><size>20 20 1</size>"
+        "</box></geometry></collision></link></model></world></sdf>")
     cx, cy, dx, dy, cap = emprise_mesuree(racine, "m")
     assert (round(cx, 6), round(cy, 6), round(dx, 6), round(dy, 6), round(cap, 6)) == (10.0, 0.25, 1.75, 0.5, 1.570796)
     # Un visuel n'entre que si on le demande.

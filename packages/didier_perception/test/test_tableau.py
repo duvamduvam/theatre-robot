@@ -2,7 +2,8 @@
 config/chantiers.yaml et chantiers_tours.yaml : hypot/atan2 à la calculette, pas par le code testé).
 Lot S4-f (14/12, T118) : distances au BORD de l'emprise rectangle (chantiers.yaml), recalculées à la
 main : point du rectangle le plus proche (bornage de x et y sur ses côtés, cap 0 sur le Mail), puis
-hypot. Ex. banc depuis (14 ; 0) : (35,3 ; 2,175) -> hypot(21,3 ; 2,175) = 21,41 (22,3 au centre).
+hypot. Ex. banc depuis (14 ; 0) : (35,28 ; 2,155) -> hypot(21,28 ; 2,155) = 21,39 (22,3 au centre).
+Relecture adverse B1 : emprises « basses » (collisions coupant 0,02-1,0 m, élargies de 2 cm).
 
 Porte du lot O0 : la séance du 15/11 rejouée en test pur — Didier à x = 14, « banc » -> « connu,
 pas ici, 21 m » (test_seance_15_11_banc_pas_ici).
@@ -76,14 +77,14 @@ def test_seance_15_11_banc_pas_ici():
 def test_seance_15_11_en_vue():
     lu = _tableau_a(14.0, 0.0, 0.0)
     en_vue = [(o.nom, o.distance_m, o.azimut_deg, o.atteignable) for o in lu.objets if o.en_vue]
-    # Au bord (S4-f) : table (17,2 ; 1,8) -> 3,67 ; poster (21,85 ; -2,67) -> 8,29 ; poubelle
-    # (25,965 ; 2,115) -> 12,15 ; carrousel : x dans [11,7 ; 14,7], bord y = -3,1 -> 3,1 ; éléphant
-    # (11,054 ; -2,2) -> 3,68 ; Nefs : x dans [-0,4 ; 30,4], façade (toit) y = 6,6 -> 6,6 (10,2 à l'ancre :
-    # hors de portée avant S4-f).
-    assert en_vue == [("table_basse", 3.7, 28.9, True), ("poster_bizarre", 8.3, -17.8, True),
-                      ("poubelle_tri", 12.2, 10.5, False)]
+    # Au bord (S4-f, emprises basses B1) : table (17,18 ; 1,78) -> 3,64 ; poster (21,83 ; -2,65) -> 8,27 ;
+    # poubelle (25,945 ; 2,095) -> 12,13 ; carrousel : x dans [11,88 ; 14,52], bord y = -3,28 -> 3,28 ;
+    # éléphant (11,074 ; -2,28) -> 3,71 ; Nefs : x dans [-0,02 ; 30,02], porte y = 6,86 -> 6,86 (10,2 à
+    # l'ancre : hors de portée avant S4-f).
+    assert en_vue == [("table_basse", 3.6, 28.9, True), ("poster_bizarre", 8.3, -17.8, True),
+                      ("poubelle_tri", 12.1, 10.5, False)]
     a_portee = [(o.nom, o.distance_m, o.cote) for o in lu.objets if o.a_portee and not o.en_vue]
-    assert a_portee == [("carrousel", 3.1, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.6, "derriere")]
+    assert a_portee == [("carrousel", 3.3, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.9, "derriere")]
     # Ce que David regardait à gauche : la table basse, à portée, résolue par un alias.
     assert lu.resoudre("la table").statut == ICI
     assert lu.resoudre("la table").objet.id == "carte/table_basse"
@@ -260,13 +261,13 @@ def test_constantes_gravees():
 # ================================================================ approche par étapes (S4-d suite)
 def test_par_etapes_au_dela_de_la_portee():
     """Séance du 09/12 : le banc à 21,4 m (bord, S4-f) n'est pas atteignable d'un geste mais l'est par
-    étapes ; la poubelle en vue à 12,2 m aussi ; la table basse à 3,7 m est atteignable, pas « par
+    étapes ; la poubelle en vue à 12,1 m aussi ; la table basse à 3,6 m est atteignable, pas « par
     étapes » (les deux s'excluent)."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
     assert par_id["carte/banc"] == (21.4, False, True)
-    assert par_id["carte/poubelle_tri"] == (12.2, False, True)
-    assert par_id["carte/table_basse"] == (3.7, True, False)
+    assert par_id["carte/poubelle_tri"] == (12.1, False, True)
+    assert par_id["carte/table_basse"] == (3.6, True, False)
     assert not any(o.atteignable and o.par_etapes for o in lu.objets)
 
 
@@ -291,12 +292,12 @@ def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
     """Relecture Fable T115, point 2 : au-delà de 40 m (GOTO_MAX_DISTANCE_M, la borne de goto.py), le
     régisseur refuse (« too_far ») — l'écrivain ne dit donc PAS `par_etapes` : la bouche refuse
     d'emblée (« pas_ici ») au lieu de « j'y vais » suivi de « too_far » en boucle. Depuis (14 ; 0),
-    au bord (S4-f) : la grue jaune, coin (43,7 ; -6) -> 30,3 m, l'est ; le vélo, (58,31 ; 2,15) ->
-    44,4 m, non."""
+    au bord (S4-f, emprises basses B1) : la grue jaune — ses pieds seuls —, coin (48,58 ; -8,58) ->
+    35,6 m, l'est ; le vélo, (58,29 ; 2,13) -> 44,3 m, non."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
-    assert par_id["carte/grue_jaune"] == (30.3, False, True)
-    assert par_id["carte/velo_cadenas"] == (44.4, False, False)
+    assert par_id["carte/grue_jaune"] == (35.6, False, True)
+    assert par_id["carte/velo_cadenas"] == (44.3, False, False)
     assert objets.GOTO_MAX_DISTANCE_M == 40.0
     # Vu à 55 m (repère fixe, revu) : pas par étapes ; 40 m pile l'est, 40,1 m non.
     for d, attendu in ((55.0, False), (40.0, True), (40.1, False)):
@@ -309,12 +310,12 @@ def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
 # ================================================================ distance au BORD (S4-f, T118)
 def test_s4f_flaque_dite_a_son_bord():
     """Séance du 14/12 : la flaque dite « à deux mètres », bord mouillé vu à 30 cm. Didier à 2,0 m
-    de son centre (40,8 ; 0), en (38,8 ; 0) : bord mouillé en x = 39,45 -> 0,65 m, « à moins d'un
+    de son centre (40,8 ; 0), en (38,8 ; 0) : bord mouillé en x = 39,43 -> 0,63 m, « à moins d'un
     mètre » ; emprise publiée 0 (rien à retrancher : « sur » = distance ≤ 0,5). Mutant : distance au
     centre gardée -> 2,0, rougit."""
     lu = _tableau_a(38.8, 0.0, 0.0)
     f = lu.par_id("carte/flaque")
-    # Dans le repère du rectangle : |38,8 − 40,8| − 1,35 = 0,6499… en flottant, arrondi au 0,1 : 0,6.
+    # Dans le repère du rectangle : |38,8 − 40,8| − 1,37 = 0,63, arrondi au 0,1 : 0,6.
     assert (f.distance_m, f.emprise_m, objets.ou_dit(f)) == (0.6, 0.0, "à moins d'un mètre devant toi")
     # Dedans : 0, il roule dedans.
     assert _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque").distance_m == 0.0

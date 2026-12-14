@@ -148,9 +148,9 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
-                                              decide_tour, decide_turn, decide_turn_to, deja_la, etape_aller_voir,
+                                              decide_tour, decide_turn, decide_turn_to, deja_la, arret_aller_voir,
                                               garde_corps_sur_m, goto_order, move_reply, objects_payload,
-                                              rang_etape)
+                                              rang_etape, BORD_DU_CHEMIN)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
@@ -206,7 +206,7 @@ class DirectorNode(Node):
         except (ReglagesError, ValueError) as e:
             raise RuntimeError(f"corps sûr illisible ({corps_sur_config}) : {e}") from e
         route_file = str(self.get_parameter("route_file").value)
-        self._pois = ()        # POI de l'itinéraire : vocabulaire d'« aller voir » (lot M1)
+        self._pois = self._trace = ()   # POI de l'itinéraire (« aller voir », lot M1) et son tracé (couloir, S4-f)
         self._tours = {}       # nom de POI -> Tour (lot M3) ; vide = aucun « faire le tour »
         if route_file:
             with open(route_file, encoding="utf-8") as f:
@@ -214,7 +214,7 @@ class DirectorNode(Node):
                     route = load_route(yaml.safe_load(f))
                 except RouteError as e:
                     raise RuntimeError(f"itinéraire invalide ({route_file}) : {e}") from e
-            self._pois = route.pois
+            self._pois, self._trace = route.pois, route.waypoints
             # Fichier FRÈRE généré (tools/compute_tours.py). Absent = aucun
             # tour, pas une erreur (itinéraire rue) ; présent mais faux ou
             # désynchronisé = refus au démarrage, comme l'itinéraire.
@@ -717,13 +717,16 @@ class DirectorNode(Node):
             payload["name"] = decision.objet.nom
         if decision.distance is not None:
             payload["distance"] = round(decision.distance, 2)
-        # Étape d'une approche par étapes (S4-d suite) : arrêt raccourci, jamais allongé.
-        standoff = derniere = None
-        if decision.effect == "accepted" and rang is not None:
-            standoff, derniere = etape_aller_voir(decision.objet, decision.distance, self._garde_corps_m)
-            payload.update({"standoff": standoff, DERNIERE: derniere})
+        # Étape d'une approche par étapes (S4-d suite) : arrêt raccourci, jamais allongé ; couloir (S4-f B1).
+        standoff = derniere = reste = None
+        if decision.effect == "accepted":
+            standoff, derniere, reste = arret_aller_voir(decision.objet, decision.distance, self._fresh_pose(now),
+                                                         self._garde_corps_m, rang, self._trace)
+            payload.update({"standoff": standoff, DERNIERE: derniere} if rang is not None else {})
+            payload.update({} if reste is None else {BORD_DU_CHEMIN: reste})
         self.log("aller_voir", payload)
         extra = {"distance_m": round(decision.distance, 1)} if decision.effect == CHAT_MOVE_REPLY_DEJA_LA else {}
+        extra.update({} if reste is None else {BORD_DU_CHEMIN: round(reste, 1)})
         self._reply(intent, decision.effect, name=decision.objet.nom if decision.effect == "accepted" else None,
                     **extra, **({} if derniere is None else {DERNIERE: derniere}))
         if decision.effect != "accepted":

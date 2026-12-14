@@ -544,3 +544,12 @@ def test_s4f_trajet_normal_ou_avancer_court_reste_termine(demande, travelled, te
 def test_s4f_deja_la_raison_en_clair():
     assert move_task_module.refusal_reason({"effect": "deja_la", "distance_m": 1.5}) == (
         "tu y es déjà, tu n'avais pas à bouger")
+
+
+def test_s4f_bord_du_chemin_dit_tel_quel():
+    """Relecture adverse B1 : arrêté au bord du chemin (couloir du tracé), l'objet encore à 2 m. Mutant :
+    `reste` ignoré -> « est terminé », rougit."""
+    texte = move_task_module.continuation_text(AV_NEFS, True, None, 4.9, "r", 2.0)
+    assert texte.split(" Ta tâche")[0] == (
+        "Ton geste « aller voir nefs » est fini : tu t'es arrêté au bord du chemin (4.9 m parcourus), "
+        "il est encore à 2 m.")

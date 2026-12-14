@@ -397,3 +397,17 @@ def test_s4f_etape_deja_la_vaut_arrivee():
     assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
     assert geste(s) == {"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 10.0}
     assert s.en_cours is None
+
+
+def test_s4f_arrivee_au_bord_du_chemin_dite_avec_ce_qui_reste():
+    """Relecture adverse B1 : le régisseur a tronqué l'arrêt au bord du couloir (réponse « accepted » +
+    bord_du_chemin = 2,0 m) ; l'arrivée garde ce reste, que corps/etat dit. Mutant : reste_m non retenu
+    à l'acceptation -> rougit."""
+    s = fabriquer(pools={})
+    acc = lambda s, t: s.sur_move_reply({"demande": AV, "effect": "accepted", "reason": None, "name": "banc",  # noqa: E731
+                                         "source": "director", "bord_du_chemin": 2.0}, t)
+    jouer(s, 0.0, 12.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, acc),
+                         (1.1, lambda s, t: s.sur_route_state("goto", t)), (10.0, arrive(4.9))])
+    assert geste(s) == {"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9}
+    assert s.geste_corps["reste_m"] == 2.0
+    assert s.etat_corps(11.0).geste == corps_etat.Geste(AV, "arrive", None, 4.9, 2.0)

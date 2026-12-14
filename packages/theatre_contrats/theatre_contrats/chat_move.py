@@ -169,6 +169,12 @@ CHAT_MOVE_REPLY_GESTE = "geste"
 CHAT_MOVE_REPLY_PAR_ETAPES = "par_etapes"
 CHAT_MOVE_ETAPE = "etape"
 CHAT_MOVE_REPLY_DERNIERE = "derniere"
+# AU BORD DU CHEMIN (lot S4-f, relecture adverse B1, 14/12) : le point d'arrêt d'un « aller voir » reste
+# dans le couloir du tracé (didier_rehearsal.decisions_gestes.COULOIR_M) ; s'il en sortait, Didier
+# s'arrête au dernier point du couloir. La réponse « accepted » du régisseur porte alors
+# "bord_du_chemin" = sa distance à l'objet à l'arrêt (m, 0,1) : la fin du geste le dit (« tu t'es arrêté
+# au bord du chemin, il est encore à X m »), jamais « tu es arrivé ».
+CHAT_MOVE_REPLY_BORD_DU_CHEMIN = "bord_du_chemin"
 # NUMÉRO de demande (lot S4-b, T105) : champ OPTIONNEL "n" (entier) de toute demande de la bouche.
 # Les réponses (chat_move_reply), l'issue du geste dans corps/etat et les ré-émissions du sélecteur
 # répètent la demande TELLE QUELLE, numéro compris : deux demandes identiques successives (deux

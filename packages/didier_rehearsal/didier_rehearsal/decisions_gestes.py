@@ -19,7 +19,7 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
                                        TOUR_SENS, TOUR_SENS_DEFAUT, TURN_DEG_COMPAT, TURN_MAX_DEG)
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
-from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE
+from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DERNIERE
 from theatre_contrats.emprise import EMPRISE_RECT, bord
 from theatre_contrats.objets import DEJA_LA_MARGE_M, ETAPE_MAX_M
 
@@ -193,7 +193,7 @@ def goto_order(objet, garde_corps_m: float, standoff: float | None = None) -> st
 # Champ OPTIONNEL d'un « aller voir » (S4-d suite, 10/12) : rang de l'ÉTAPE d'une approche par
 # étapes (entier ≥ 1), posé par le sélecteur seul (theatre_contrats.objets, ETAPE_MAX_M), et le
 # champ "derniere" de la réponse acceptée (contrat chat_move).
-ETAPE, DERNIERE = CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE
+ETAPE, DERNIERE, BORD_DU_CHEMIN = CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_BORD_DU_CHEMIN
 
 
 def rang_etape(intent) -> int | None | bool:
@@ -216,6 +216,60 @@ def etape_aller_voir(objet, distance: float, garde_corps_m: float) -> tuple[floa
     final = standoff_pour(objet.emprise_m, garde_corps_m)
     etape = round(distance - ETAPE_MAX_M, 2)
     return (final, True) if etape <= final else (etape, False)
+
+
+# COULOIR DU TRACÉ (relecture adverse de S4-f, B1, 14/12) : le point d'arrêt d'un « aller voir » (et
+# de chaque étape) reste à COULOIR_M au plus de la polyligne de l'itinéraire. Viser le bord d'un gros
+# objet (Nefs, hangar à bananes, grue jaune) garait Didier à 0,1-0,4 m du bord des dalles : au-delà,
+# le vide (ressaut du quai, monde sans sol), qu'aucun lidar 2D ne voit. Les dalles de `chantiers` font
+# 12 m de large autour du tracé : 5,0 m laisse au moins 0,8 m entre le centre de Didier et leur bord
+# (gravé par le balayage de test_aller_voir_bord.py). Règle générique : tout itinéraire (rue compris).
+COULOIR_M = 5.0
+COULOIR_PAS_M = 0.05        # pas de l'examen du trajet (m)
+
+
+def distance_au_trace(trace, x: float, y: float) -> float:
+    """Distance (m) du point (x, y) à la polyligne `trace` ([(x, y), …], au moins 2 points)."""
+    meilleure = math.inf
+    for (ax, ay), (bx, by) in zip(trace, trace[1:]):
+        dx, dy = bx - ax, by - ay
+        t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+        meilleure = min(meilleure, math.hypot(x - ax - t * dx, y - ay - t * dy))
+    return meilleure
+
+
+def arret_dans_le_couloir(pose, objet, standoff: float, trace) -> tuple[float, bool]:
+    """(standoff, tronqué) : Didier va tout droit de `pose` vers (objet.x, objet.y) et s'arrête à
+    `standoff` m de lui (goto.py) ; si ce trajet sort du couloir, il s'arrête au DERNIER point qui y
+    reste (décision du 14/12, troncature) : standoff allongé d'autant, tronqué True. Limite = COULOIR_M,
+    ou la distance de départ au tracé si Didier en est déjà plus loin (il ne s'en éloigne jamais plus).
+    Sans tracé (moins de 2 points) : inchangé."""
+    d = math.hypot(objet.x - pose[0], objet.y - pose[1])
+    trajet = d - standoff
+    if len(trace) < 2 or trajet <= 0:
+        return standoff, False
+    ux, uy = (objet.x - pose[0]) / d, (objet.y - pose[1]) / d
+    limite = max(COULOIR_M, distance_au_trace(trace, pose[0], pose[1]))
+    fait = 0.0
+    while fait < trajet:
+        t = min(trajet, fait + COULOIR_PAS_M)
+        if distance_au_trace(trace, pose[0] + t * ux, pose[1] + t * uy) > limite:
+            return round(d - fait, 2), True
+        fait = t
+    return standoff, False
+
+
+def arret_aller_voir(objet, distance: float, pose, garde_corps_m: float, rang, trace):
+    """(standoff, derniere, reste_au_bord_du_chemin) d'un « aller voir » accepté : arrêt normal
+    (standoff_pour) ou d'étape (etape_aller_voir, `rang` non None), puis le couloir. Tronqué : il ne
+    s'approchera pas plus (l'étape est la DERNIÈRE) et `reste` = sa distance à l'objet à l'arrêt, que
+    la phrase de fin dit (« tu t'es arrêté au bord du chemin ») ; sinon None."""
+    if rang is None:
+        standoff, derniere = standoff_pour(objet.emprise_m, garde_corps_m), None
+    else:
+        standoff, derniere = etape_aller_voir(objet, distance, garde_corps_m)
+    standoff, tronque = arret_dans_le_couloir(pose, objet, standoff, trace)
+    return standoff, (True if tronque and derniere is False else derniere), (standoff if tronque else None)
 
 
 @dataclass(frozen=True)
