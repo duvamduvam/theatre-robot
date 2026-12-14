@@ -460,19 +460,6 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
         "P1", "T0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "B6", "C1", "C2", "C3"]
 
 
-def test_validate_conversation_scene_f_rattrapage_par_injection():
-    """Lot S4-g g-3 : la scène F publie un démenti (la tête CONV n'a pas de réflexion ; `chat_dementi`
-    n'est PAS journalisé : sans éditeur avant l'injection, l'enregistreur ne serait jamais prêt,
-    fumée du 15/12), trois verdicts F1-F3 en fin de script, et ces trois lignes disent
-    clairement que le vérificateur n'est pas exercé."""
-    conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
-    assert re.findall(r'^verdict\(.*?\n?\s*f?"(F\d) ', conv, re.M | re.S) == ["F1", "F2", "F3"]
-    assert "--journal $NS/chat_dementi" not in conv
-    for gravé in ('n.publier_une_fois("chat_dementi", dementi())',
-                  "le vérificateur de répliques n'est donc PAS exercé ici", 'get("rattrapage") is True'):
-        assert conv.count(gravé) >= 1, gravé
-
-
 def test_validate_namespace_lit_le_graphe_sans_demon_et_avec_reprises():
     """Fumées du 19/11 07:50 et 07:52 : « bridge gz namespacé » KO (0 publisher lu PAR LE DÉMON)
     alors que le pont avait créé ground_truth/odom ; même image verte 2 min plus tard. Toute

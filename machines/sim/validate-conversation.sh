@@ -54,17 +54,6 @@
 #    sans aucun geste), Didier à l'écoute après D
 #   E1 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s)
 #   E2 la bouche demande `avancer` de plus de 0 et au plus 2 m (« un peu » = 1 m) en ≤ 20 s
-# F  RATTRAPAGE (lot S4-g g-3, spec-S4-g-rattrapage.md), par INJECTION : la tête de cette épreuve
-#    tourne SANS réflexion (CHAT_REFLEXION=false, docker-compose.tete.yml) et la fumée ne sait pas
-#    forcer une réplique fausse du LLM ; le vérificateur de répliques n'est donc PAS exercé ici. Le
-#    pilote publie lui-même un démenti sur `chat_dementi` (Didier à l'écoute) : seul le chemin de la
-#    BOUCHE est contrôlé, sur des faits.
-#   F1 une ligne de Didier portant `rattrapage: true` sur chat_transcript en ≤ 40 s
-#   F2 le tour est `dire` seul : aucune demande de mouvement de la bouche (rehearsal/chat_move)
-#      depuis l'injection, et toutes les lignes de Didier de ce tour sont marquées `rattrapage`
-#      (jeu/chat_move n'est pas lu : le jeu y relaie sa propre reprise après le geste de E)
-#   F3 un 2e démenti injecté dès la fin du rattrapage n'est PAS rattrapé (écart de 20 s, puis
-#      démenti périmé) : aucune ligne de Didier dans les 25 s qui suivent
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
 NS="/${ROBOT_NAME:-didier}"
@@ -100,7 +89,7 @@ capture_demarrer conversation \
   --dernier $NS/chat_audio_chain=theatre_interfaces/msg/StringTime,latche \
   --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry
 
-echo "=== CONV : pilote (route, phrases A B C D E, démenti injecté F) $(date +%T) ==="
+echo "=== CONV : pilote (route, phrases A B C) $(date +%T) ==="
 python3 - "$CAP" "$NS" <<'EOF'
 """Pilote : AGIT seulement (publie) ; il lit les captures de l'enregistreur pour décider QUAND
 agir (état de route, pose, état du chat), jamais par une souscription à lui."""
@@ -192,8 +181,7 @@ class Pilote(Node):
     def __init__(self):
         super().__init__("validate_conversation", namespace=NS)
         self.pubs = {t: self.create_publisher(StringTime, t, 10)
-                     for t in ("route", "route_speed", "rehearsal/cmd", "chat", "chat_text", "jeu/console",
-                                  "chat_dementi")}
+                     for t in ("route", "route_speed", "rehearsal/cmd", "chat", "chat_text", "jeu/console")}
         self.apparies = set()
 
     def dormir(self, s):
@@ -361,22 +349,6 @@ try:
     n.attendre(lambda: any(json.loads(l["payload"]["msg"]).get("role") == "didier"
                            for l in journal("chat_transcript", marques["e"])), 40, "réplique à E")
     n.attendre(n.ecoute, 40, "fin des répliques de E")
-
-    # F — rattrapage par INJECTION d'un démenti (cf. en-tête : pas de réflexion dans cette tête).
-    def dementi():
-        return {"dit": "J'avance vers le hangar", "fait": "ton geste a été refusé, tu n'as pas bougé",
-                "t_ms": int(time.time() * 1000)}
-
-    def lignes_rattrapage(depuis):
-        return [l for l in journal("chat_transcript", depuis)
-                if json.loads(l["payload"]["msg"]).get("role") == "didier"
-                and json.loads(l["payload"]["msg"]).get("rattrapage") is True]
-    marques["f"] = n.publier_une_fois("chat_dementi", dementi())
-    n.attendre(lambda: lignes_rattrapage(marques["f"]), 40, "rattrapage de F")
-    n.attendre(n.ecoute, 40, "fin du rattrapage de F")
-    marques["f_fin"] = time.time()
-    marques["f2"] = n.publier_une_fois("chat_dementi", dementi())
-    n.dormir(25.0)
     marques["fin"] = time.time()
 except Echec as e:
     marques["echec"] = str(e)
@@ -608,23 +580,6 @@ metres = avance[1].get("metres") if avance else None
 verdict(avance is not None and isinstance(metres, (int, float)) and 0 < metres <= 2 and avance[0] - te <= 20,
         f"E2 la bouche demande avancer de {metres} m (]0, 2], ≤ 20 s) : "
         f"{avance[1] if avance else [v for _, v in msgs('rehearsal/chat_move', te or math.inf, fin_e)] or 'rien'}")
-
-# --- F : rattrapage par injection d'un démenti (le vérificateur n'est pas exercé, cf. en-tête) --
-tf, tf2, fin_f = m.get("f"), m.get("f2"), m.get("fin") or math.inf
-dits_f = [(t, v) for t, v in msgs("chat_transcript", tf or math.inf, tf2 or fin_f)
-          if isinstance(v, dict) and v.get("role") == "didier"]
-rat_f = [t for t, v in dits_f if v.get("rattrapage") is True]
-verdict(tf is not None and rat_f and rat_f[0] - tf <= 40,
-        f"F1 rattrapage : ligne de Didier marquée rattrapage {('%.1f s' % (rat_f[0] - tf)) if rat_f else '—'} "
-        f"après le démenti injecté (≤ 40 s)")
-bouge_f = msgs("rehearsal/chat_move", tf or math.inf)
-verdict(tf is not None and dits_f and all(v.get("rattrapage") is True for _, v in dits_f) and not bouge_f,
-        f"F2 tour `dire` seul : {len(dits_f)} ligne(s), toutes marquées rattrapage ; "
-        f"demandes de mouvement de la bouche depuis l'injection : {len(bouge_f)}")
-apres_f = [t for t, v in msgs("chat_transcript", tf2 or math.inf, fin_f)
-           if isinstance(v, dict) and v.get("role") == "didier"]
-verdict(tf2 is not None and m.get("f_fin") is not None and not apres_f,
-        f"F3 2e démenti injecté juste après : aucune ligne de Didier dans les 25 s ({len(apres_f)})")
 
 print(f"=== CONV conversation scriptée : {ok} OK, {ko} KO ===")
 sys.exit(0 if ko == 0 else 1)

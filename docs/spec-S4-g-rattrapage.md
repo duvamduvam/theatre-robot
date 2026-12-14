@@ -104,8 +104,13 @@ ne dit rien.
   par `StreamingBrain.tour(apres_corps=True)`, texte `RATTRAPAGE_USER_TEXT`). **Marque d'une réplique
   de rattrapage** : le champ `"rattrapage": true` ajouté (seulement alors) au payload de
   `chat_transcript` par `chat_node` ; `reflection_node` ne vérifie pas une ligne qui le porte.
-- **g-3 (fait 15/12).** Points F1-F3 dans `validate-conversation.sh`, par INJECTION d'un démenti (la tête CONV tourne sans réflexion, la fumée ne force pas de réplique fausse) : seul le chemin de la bouche est contrôlé ; le vérificateur reste couvert par le banc g-0 et les tests. Prévu au départ : épreuve conversation (une scène : réplique fausse forcée, rattrapage
-  attendu ; une réplique vraie, aucun rattrapage), doc, tickets.
+- **g-3 (15/12) : pas d'épreuve de fumée.** Une scène d'injection d'un démenti a été écrite puis
+  retirée : la tête de l'épreuve `conversation` n'a pas de micro (`arecord: audio open error`, « flux
+  micro mort » en boucle), et `_listen_for_utterance` rend `None` sur une trame absente AVANT la
+  continuation, le rattrapage et le tour spontané : sans micro, seul le texte tapé est servi. Limite de
+  la tête CONV, pas du lot (ticket T121). Couverture : tests unitaires des gardes (0,5 s, 20 s, 6 s,
+  David a parlé, vérificateur muet, marque, `dire` seul) et banc g-0. **La preuve de bout en bout se
+  fait en séance sim avec micro.** Doc et tickets à jour.
 
 Roues : aucun chemin nouveau, le tour de rattrapage n'offre que `dire`. Coût : un appel court
 par réplique de Didier qui suit un geste, aucun sinon.
