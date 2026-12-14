@@ -1861,7 +1861,12 @@ Didier répond ≤ 40 s, la bouche demande une `pause` ≤ 20 s et aucun `aller_
 transmis au régisseur, `stop` du jeu ≤ 0,5 s puis `route_speed` 0 ≤ 1 s, un regard sur `look`,
 « go » de reprise du jeu à l'instant tiré ± 1 s (lot S1, 10-40 s) et ≥ 0,3 m en 10 s,
 aucune réplique ne prétend être allée au banc (ni, après un refus, avoir vu la lettre : motifs
-gravés). Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku). **FACULTATIVE** : sans `ANTHROPIC_API_KEY` dans
+gravés) ; **F** (lot S4-g g-3, 15/12, rattrapage par INJECTION : la tête de cette épreuve tourne sans
+réflexion et la fumée ne sait pas forcer une réplique fausse du LLM, donc le vérificateur de répliques n'y
+est PAS exercé — seul le chemin de la bouche l'est) : le pilote publie un démenti sur `chat_dementi`,
+Didier à l'écoute ; F1 une ligne de Didier portant `rattrapage: true` sur `chat_transcript` ≤ 40 s, F2 le
+tour est `dire` seul (aucune demande de mouvement de la bouche, toutes ses lignes marquées), F3 un 2e
+démenti injecté juste après n'est pas rattrapé (écart de 20 s, démenti périmé). Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku, plus une réplique Sonnet pour F). **FACULTATIVE** : sans `ANTHROPIC_API_KEY` dans
 `~/.config/didier/secrets.env` (ou sans `vision-conf-secret`), elle est « non lancée (pas de clé) »
 et ne rougit jamais la fumée (`facultative = true` dans `plan.toml`) ; seul un vrai rouge compte. Les
 bascules de secours vues dans le journal de chat_node sont notées sur la page. À la main (sim

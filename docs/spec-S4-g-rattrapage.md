@@ -104,7 +104,7 @@ ne dit rien.
   par `StreamingBrain.tour(apres_corps=True)`, texte `RATTRAPAGE_USER_TEXT`). **Marque d'une réplique
   de rattrapage** : le champ `"rattrapage": true` ajouté (seulement alors) au payload de
   `chat_transcript` par `chat_node` ; `reflection_node` ne vérifie pas une ligne qui le porte.
-- **g-3.** Épreuve de fumée conversation (une scène : réplique fausse forcée, rattrapage
+- **g-3 (fait 15/12).** Points F1-F3 dans `validate-conversation.sh`, par INJECTION d'un démenti (la tête CONV tourne sans réflexion, la fumée ne force pas de réplique fausse) : seul le chemin de la bouche est contrôlé ; le vérificateur reste couvert par le banc g-0 et les tests. Prévu au départ : épreuve conversation (une scène : réplique fausse forcée, rattrapage
   attendu ; une réplique vraie, aucun rattrapage), doc, tickets.
 
 Roues : aucun chemin nouveau, le tour de rattrapage n'offre que `dire`. Coût : un appel court
