@@ -1587,7 +1587,7 @@ class ConversationEngine:
                     and now - listen_started_at >= RATTRAPAGE_MIN_SILENCE_S
                     and (self._last_rattrapage_at is None
                          or now - self._last_rattrapage_at >= RATTRAPAGE_MIN_GAP_S)):
-                dementi = self._stage.pop_dementi(now)
+                dementi = self._stage.pop_dementi(now, listen_started_at)
                 if dementi is not None:
                     self._mic.stop()
                     self._vad.reset()

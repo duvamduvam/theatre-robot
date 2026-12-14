@@ -3802,7 +3802,7 @@ def test_rattrapage_ecart_minimal_de_20_s(timeline, clock):
     assert len(brain.calls) == 2
 
 
-def test_dementi_perime_6_s_apres_la_replique_n_est_pas_dit(timeline, clock):
+def test_dementi_perime_6_s_apres_la_fin_de_la_replique_n_est_pas_dit(timeline, clock):
     from didier_vision.ai import stage as stage_module
     assert stage_module.DEMENTI_TTL_S == 6.0
     stage = StageState()
@@ -3811,14 +3811,22 @@ def test_dementi_perime_6_s_apres_la_replique_n_est_pas_dit(timeline, clock):
     stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 6.01)
     assert stage.pop_dementi(clock.t) is None                   # 6,01 s : périmé, jeté
     assert stage.pop_dementi(clock.t) is None
-    # Côté moteur : la réplique date de 5,9 s, le silence de 0,5 s la fait passer à 6,15 s -> périmé.
-    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 5.9)
+    # Côté moteur (péremption comptée depuis la FIN de la réplique, début de l'écoute) : une ligne
+    # vieille de 9 s est servie si l'écoute ne date que de 0,5 s…
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 9.0)
     engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2"])
     try:
+        assert engine.run_once() is True
+        # …mais jeté si l'écoute dure depuis plus de 6 s sans que les gardes le laissent passer
+        # (écart de 20 s : écoute de 25 trames d'1 s, démenti encore là mais périmé à l'ouverture).
+        stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+        engine._mic._frames = [b"g%d" % k for k in range(25)]
+        engine._mic._step = 1.0
         assert engine.run_once() is False
     finally:
         _cleanup_beeps(engine)
-    assert brain.calls == []
+    assert len(brain.calls) == 1
+    assert stage.pop_dementi(clock.t) is None
 
 
 def test_david_a_parle_depuis_la_replique_rattrapage_abandonne(timeline, clock):

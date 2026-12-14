@@ -61,7 +61,7 @@ sequenceDiagram
 |---|---|---|
 | Une réplique de rattrapage n'est jamais vérifiée | — | pas de boucle |
 | Écart minimal entre deux rattrapages | 20 s | l'effet comique s'use |
-| Péremption du démenti | 6 s après la réplique | un rattrapage tardif n'a plus de sens |
+| Péremption du démenti | 6 s après la FIN de la réplique (début de l'écoute qui suit ; au plus tôt l'heure de la ligne) | un rattrapage tardif n'a plus de sens ; le transcript est par phrase, la ligne fausse peut être la première d'une réplique longue |
 | David a parlé depuis la réplique | rattrapage abandonné | sa parole passe avant |
 | Silence avant de servir | 0,5 s (comme une continuation) | il enchaîne |
 | Vérificateur en panne ou JSON illisible | rien | jamais de rattrapage par défaut |
@@ -97,7 +97,7 @@ ne dit rien.
   ligne `didier` de la transcription (la transcription est par phrase, pas par réplique).
 - **g-2.** Tour de rattrapage dans la bouche (`conversation.py`), gardes du §3.
   **Fait (15/12)** : `StageState.push_dementi` / `pop_dementi` / `david_a_parle` (un emplacement ;
-  péremption `DEMENTI_TTL_S` = 6 s depuis la réplique, mesurée en horloge monotone : `chat_node`
+  péremption `DEMENTI_TTL_S` = 6 s depuis la fin de la réplique (corrigé après relecture : `pop_dementi(now_s, depuis_s)`, `depuis_s` = début de l'écoute), mesurée en horloge monotone : `chat_node`
   convertit l'âge de `t_ms`, qu'il a lui-même écrit), `Rattrapage` rendu par `_listen_for_utterance`
   (silence `RATTRAPAGE_MIN_SILENCE_S` = 0,5 s, écart `RATTRAPAGE_MIN_GAP_S` = 20 s, jamais en parole
   ni sous un son de spectacle), `_serve_rattrapage` (tour spontané, `dire` seul, modèle d'après-corps

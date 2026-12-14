@@ -63,8 +63,8 @@ from didier_vision.ai.reflection_contract import SITUATION_TTL_S
 # Elle se périme, la réflexion en proposera une neuve.
 PROMPT_TTL_S = 8.0
 
-# Péremption d'un DÉMENTI (s, topic chat_dementi, lot S4-g, spec §3), comptée depuis la réplique
-# démentie : un rattrapage tardif n'a plus de sens, la scène a bougé. Périmé, il n'est pas dit ;
+# Péremption d'un DÉMENTI (s, topic chat_dementi, lot S4-g, spec §3), comptée depuis la FIN de la
+# réplique démentie (début de l'écoute qui suit, StageState.pop_dementi) : un rattrapage tardif n'a plus de sens, la scène a bougé. Périmé, il n'est pas dit ;
 # la ligne démentie reste marquée pour le metteur en scène (côté réflexion).
 DEMENTI_TTL_S = 6.0
 
@@ -335,16 +335,20 @@ class StageState:
         with self._lock:
             self._dementi = (dit, fait, replique_at_s)
 
-    def pop_dementi(self, now_s: float) -> Optional[Tuple[str, str]]:
+    def pop_dementi(self, now_s: float, depuis_s: Optional[float] = None) -> Optional[Tuple[str, str]]:
         """Consomme le démenti en attente : (dit, fait), ou None s'il n'y en a pas, s'il est plus
-        vieux que DEMENTI_TTL_S depuis la réplique, ou si David a parlé depuis la réplique (sa
-        parole passe avant) — auquel cas il est jeté pour de bon."""
+        vieux que DEMENTI_TTL_S, ou si David a parlé depuis la réplique (sa parole passe avant) —
+        auquel cas il est jeté pour de bon. L'âge se compte depuis la FIN de la réplique : le
+        transcript est par phrase, la ligne démentie peut être la première d'une réplique longue ;
+        `depuis_s` (début de l'écoute en cours, Didier a fini de parler) borne donc l'âge :
+        max(heure de la ligne, depuis_s)."""
         with self._lock:
             dementi, self._dementi = self._dementi, None
             if dementi is None:
                 return None
             dit, fait, replique_at_s = dementi
-            if now_s - replique_at_s > DEMENTI_TTL_S:
+            debut_s = replique_at_s if depuis_s is None else max(replique_at_s, depuis_s)
+            if now_s - debut_s > DEMENTI_TTL_S:
                 return None
             if self._david_a_parle_s is not None and replique_at_s <= self._david_a_parle_s:
                 return None
