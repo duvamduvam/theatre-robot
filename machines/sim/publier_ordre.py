@@ -3,8 +3,12 @@
 
 POURQUOI : la CLI `ros2 topic pub -t 10 -r 2` (dix envois répétés) se perdait à la découverte
 quand le processus mourait trop tôt, et la répétition masquait les défauts d'idempotence des
-nœuds. Ici : un nœud rclpy, on attend `get_subscription_count() >= 1` (délai borné), on publie
-UNE fois, on attend l'accusé de réception (reliable). Échec EXPLICITE (stderr, code 1) si
+nœuds. Ici : un nœud rclpy, on attend `get_subscription_count() >= 1` (délai borné), PUIS que ce
+compte ne bouge plus pendant CALME_S, on publie UNE fois, on attend l'accusé de réception (reliable).
+Le calme : un topic a souvent PLUSIEURS abonnés (`route` : route_driver ET le régisseur, qui
+écoute les ON/OFF de David) ; publier au premier découvert perdait l'ordre pour les suivants,
+l'accusé n'attendant que les lecteurs déjà appariés (vécu le 14/12 : `route on` lu par le seul
+régisseur, route_driver jamais allumé, Didier à x = 0 pendant toute l'épreuve chantiers). Échec EXPLICITE (stderr, code 1) si
 personne n'écoute ou si l'ordre n'est pas acquitté : le banc est faux, pas Didier.
 
 Usage : publier_ordre.py <namespace /didier> <topic relatif> <msg> [délai s, défaut 10]
@@ -17,6 +21,7 @@ import time
 from rclpy.duration import Duration
 
 ACCUSE_S = 3.0   # attente de l'accusé de réception après l'envoi
+CALME_S = 1.5    # compte d'abonnés inchangé aussi longtemps avant d'envoyer (découverte DDS ≈ 1 s)
 
 
 def attendre(condition, delai, pas=0.05):
@@ -29,10 +34,24 @@ def attendre(condition, delai, pas=0.05):
     return True
 
 
-def publier(pub, msg, delai, message):
-    """Attend un abonné puis publie une fois. Rend None si tout va bien, sinon la raison de l'échec."""
+def compte_stable(pub, calme, fin, pas=0.05):
+    """Attend que le compte d'abonnés reste le même `calme` secondes (borné par `fin`, horloge
+    monotone) : les abonnés encore en découverte reçoivent l'ordre eux aussi."""
+    vu, depuis = pub.get_subscription_count(), time.monotonic()
+    while time.monotonic() - depuis < calme and time.monotonic() < fin:
+        time.sleep(pas)
+        n = pub.get_subscription_count()
+        if n != vu:
+            vu, depuis = n, time.monotonic()
+
+
+def publier(pub, msg, delai, message, calme=CALME_S):
+    """Attend un abonné, puis que leur compte se stabilise, et publie une fois. Rend None si tout
+    va bien, sinon la raison de l'échec."""
+    debut = time.monotonic()
     if not attendre(lambda: pub.get_subscription_count() >= 1, delai):
         return f"aucun abonné sur {pub.topic_name} après {delai:g} s"
+    compte_stable(pub, calme, debut + delai + calme)
     pub.publish(message)
     if not pub.wait_for_all_acked(Duration(seconds=ACCUSE_S)):
         return f"ordre « {msg} » non acquitté sur {pub.topic_name} après {ACCUSE_S:g} s"
