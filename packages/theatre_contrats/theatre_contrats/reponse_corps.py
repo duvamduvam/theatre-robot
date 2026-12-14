@@ -14,7 +14,8 @@ Trois moments (§4.2) ; S4-a porte le premier, S4-b la fin du geste :
 Les raisons sont les codes du contrat chat_move (réponse du sélecteur, du régisseur, ou de la garde
 de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py). Python PUR.
 """
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_PAR_ETAPES
+from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_PAR_ETAPES
+from theatre_contrats.corps_etat import nom_plat
 
 # Réponse d'un geste parti : commencé, pas fini (banc S4-0, 08/12 : la forme qui ne fait pas
 # raconter le geste comme fait).
@@ -45,6 +46,10 @@ NON_ENVOYE = "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
 # « Se tourner vers » un objet auquel il fait DÉJÀ face (lot S2c) : un succès sans mouvement.
 DEJA_FACE = "deja_face"
 DEJA_FACE_PHRASE = "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."
+# « Aller voir » un objet DÉJÀ À PORTÉE (lot S4-f, T118 ; effet chat_move.CHAT_MOVE_REPLY_DEJA_LA, du
+# régisseur ou de la garde de la bouche) : aucun geste n'est parti. Ce n'est pas un trajet (séance
+# du 14/12 : « j'avance vers le hangar », puis « tout contre » après 0,24 m).
+DEJA_LA_PHRASE = "Rien n'est parti : tu y es déjà, {objet} est {loin} de toi ; tu n'as pas bougé."
 REFUSE = "Refusé : {raison}."
 REFUS_INCONNU = "ton corps a refusé, pour une raison que tu ne connais pas"
 
@@ -92,6 +97,20 @@ def raison(reponse) -> str:
     return REFUS_INCONNU
 
 
+def deja_la(reponse: dict) -> str:
+    """DEJA_LA_PHRASE pour une réponse « deja_la » : l'objet tel que la bouche l'a nommé, la distance
+    au bord (`distance_m`) ; illisibles -> « cet objet », « tout près »."""
+    demande = reponse.get("demande")
+    objet = demande.get("objet") if isinstance(demande, dict) else None
+    d = reponse.get("distance_m")
+    if isinstance(d, bool) or not isinstance(d, (int, float)) or not 0 <= d < 1e6:
+        loin = "tout près"
+    else:
+        loin = "à moins d'un mètre" if d < 1.0 else f"à {round(d):d} m"
+    return DEJA_LA_PHRASE.format(objet=nom_plat(objet) if isinstance(objet, str) and objet.strip()
+                                 else "cet objet", loin=loin)
+
+
 def resultat(cmd, reponse) -> str:
     """Résultat de l'outil d'un geste `cmd` (« aller_voir », « pause », « go »…) pour la `reponse`
     du corps (dict du contrat chat_move_reply, ou None si rien n'est venu à temps)."""
@@ -100,6 +119,8 @@ def resultat(cmd, reponse) -> str:
     effet = reponse.get("effect")
     if effet == DEJA_FACE:
         return DEJA_FACE_PHRASE
+    if effet == CHAT_MOVE_REPLY_DEJA_LA:
+        return deja_la(reponse)
     if effet != "accepted":
         return REFUSE.format(raison=raison(reponse))
     if cmd == "pause":

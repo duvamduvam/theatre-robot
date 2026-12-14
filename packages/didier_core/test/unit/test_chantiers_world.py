@@ -12,7 +12,9 @@ de vérification humaine sur ce qui casserait la séance sans bruit :
    Didier qui suit la polyligne ne déclenche l'enter que si
    distance(centre, tracé) <= rayon - 1 m (marge sur l'écart latéral du suiveur) ;
  - la Loire d'un côté (eau 1 m plus bas derrière un ressaut de 12 cm), les bâtiments de
-   l'autre ; le côté est LA seule orientation gravée (COTE_LOIRE), le reste en dérive.
+   l'autre ; le côté est LA seule orientation gravée (COTE_LOIRE), le reste en dérive ;
+ - chaque POI a une EMPRISE (rectangle de son objet, lot S4-f) qui colle à son modèle à 0,2 m :
+   distances dites et arrêt d'« aller voir » se prennent à son bord.
 
 Les valeurs sont GRAVÉES ici (pas recalculées par le code testé) : toute retouche
 du monde ou de l'itinéraire doit être répercutée ici, en connaissance de cause.
@@ -746,3 +748,94 @@ def test_yaml_brut_meme_ordre_que_la_route_validee(route):
     brut = yaml.safe_load(YAML.read_text(encoding="utf-8"))
     assert [p["name"] for p in brut["pois"]] == list(NOMS)
     assert len(route.pois) == 30
+
+
+# ------------------------------------------------------------------ 7. emprises des objets (S4-f)
+# Lot S4-f (14/12, T118) : distances dites et arrêt d'« aller voir » se prennent au BORD de
+# l'emprise de chaque POI (rectangle orienté (cx, cy, demi_x, demi_y, cap), m et rad, repère du
+# monde, axes du modèle SDF), plus à l'ancre. Valeurs GRAVÉES (relevées le 14/12 par un script
+# jetable hors dépôt) : égales au YAML, et à TOL_EMPRISE près de la géométrie du SDF — un modèle
+# qui bouge sans que l'itinéraire suive rougit (mutation vérifiée : nefs décalé de 0,3 m).
+EMPRISES = {
+    "nefs": (15.0, 13.0, 15.4, 6.4, 0.0),
+    "elephant": (9.227, -2.9, 1.827, 0.7, 0.0),
+    "carrousel": (13.2, -4.6, 1.5, 1.5, 0.0),
+    "table_basse": (17.8, 2.1, 0.6, 0.3, 0.0),
+    "poster_bizarre": (22.4, -2.7, 0.55, 0.03, 0.0),
+    "poubelle_tri": (27.0, 2.4, 1.035, 0.285, 0.0),
+    "pigeon": (31.55, -2.4, 0.37, 0.2, 0.0),
+    "banc": (36.2, 2.41, 0.9, 0.235, 0.0),
+    "flaque": (40.8, 0.0, 1.35, 1.31, 0.0),
+    "terrasse": (45.55, 3.3, 2.15, 1.0, 0.0),
+    "grue_jaune": (58.514, -11.0, 14.814, 5.0, 0.0),
+    "cale": (54.688, -8.217, 1.688, 3.092, 0.0),
+    "velo_cadenas": (59.2, 2.4, 0.89, 0.25, 0.0),
+    "panneau_info": (63.8, -2.7, 0.75, 0.04, 0.0),
+    "rails": (68.4, -0.5, 1.0, 5.0, 0.0),
+    "lampadaire": (72.436, 4.629, 0.3, 0.3, 0.610865),
+    "anneaux": (79.567, 2.552, 2.07, 1.272, 0.610865),
+    "bollard": (86.294, 5.063, 1.54, 0.24, 0.610865),
+    "loire": (162.214, -10.264, 72.65, 55.0, 0.610865),
+    "plot_chantier": (91.784, 18.057, 0.25, 0.25, 0.610865),
+    "chien": (98.348, 16.926, 0.631, 0.17, 0.610865),
+    "caisse_bois": (101.642, 25.333, 0.5, 0.5, 0.610865),
+    "hangar_bananes": (112.705, 44.491, 20.3, 5.35, 0.610865),
+    "tas_de_sable": (113.582, 26.73, 1.085, 0.95, 0.610865),
+    "horloge_arretee": (116.592, 35.803, 0.62, 0.07, 0.610865),
+    "bouche_incendie": (123.234, 34.341, 0.2, 0.3, 0.610865),
+    "pelouse": (126.661, 43.29, 1.8, 1.663, 0.610865),
+    "conteneur_rouge": (134.127, 40.752, 1.6, 0.65, 0.610865),
+    "tag_mur": (134.417, 53.586, 1.7, 0.03, 0.610865),
+    "titan_grise": (154.055, 49.597, 4.8, 15.382, 0.610865),
+}
+TOL_EMPRISE = 0.2          # m, sur cx, cy, demi_x, demi_y
+TOL_CAP = 0.01             # rad
+# Ce qui fait l'objet (commentaire de tête du YAML) : les collisions du modèle, sauf ce qu'on voit au
+# sol — flaque et rails sans collision (visuels), la pelouse (collisions + son herbe), la Loire (le
+# seul plan d'eau du quai : les deux plans en L ne tiennent pas dans un rectangle sans couvrir le Mail).
+EMPRISE_SOURCES = {"flaque": (("visual", None),), "rails": (("visual", None),),
+                   "pelouse": (("collision", None), ("visual", "herbe")), "loire": (("collision", "eau_quai"),)}
+
+
+def emprise_mesuree(racine, nom, sources=(("collision", None),)):
+    """Rectangle (cx, cy, demi_x, demi_y, cap) contenant les formes `sources` du modèle `nom`, dans les
+    axes de ce modèle (cap = son lacet)."""
+    modele = next(m for m in racine.find("world").findall("model") if m.get("name") == nom)
+    cap = _pose(modele)[5]
+    pts = [p for tag, lien in sources for f in formes(racine, tag)
+           if f.modele == nom and (lien is None or f.lien == lien) for p in f.pts3d]
+    c, s = math.cos(cap), math.sin(cap)
+    us, vs = [x * c + y * s for x, y, _ in pts], [-x * s + y * c for x, y, _ in pts]
+    u, v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    return (u * c - v * s, u * s + v * c, (max(us) - min(us)) / 2, (max(vs) - min(vs)) / 2, cap)
+
+
+def test_helper_emprise_mesuree():
+    # Un modèle tourné de 90° en (10 ; 0) : une boîte 2 x 1 décalée de (1 ; 0) dans SON repère, et un
+    # cylindre de rayon 0,5 en (−1 ; 0). Dans ses axes : u de −1,5 à 2, v de −0,5 à 0,5 -> centre
+    # local (0,25 ; 0), soit (10 ; 0,25) dans le monde, demi 1,75 x 0,5, cap π/2.
+    racine = ET.fromstring(
+        "<sdf><world name='w'><model name='m'><pose>10 0 0 0 0 1.5707963267948966</pose>"
+        "<link name='a'><pose>1 0 0 0 0 0</pose><collision name='c'><geometry><box><size>2 1 1</size></box>"
+        "</geometry></collision></link>"
+        "<link name='b'><pose>-1 0 0 0 0 0</pose><collision name='c'><geometry><cylinder><radius>0.5</radius>"
+        "<length>1</length></cylinder></geometry></collision><visual name='v'><geometry><box><size>9 9 1</size>"
+        "</box></geometry></visual></link></model></world></sdf>")
+    cx, cy, dx, dy, cap = emprise_mesuree(racine, "m")
+    assert (round(cx, 6), round(cy, 6), round(dx, 6), round(dy, 6), round(cap, 6)) == (10.0, 0.25, 1.75, 0.5, 1.570796)
+    # Un visuel n'entre que si on le demande.
+    assert round(emprise_mesuree(racine, "m", (("visual", None),))[2], 6) == 4.5
+
+
+def test_emprises_du_yaml_gravees(route):
+    assert {p.name: (p.emprise.cx, p.emprise.cy, p.emprise.demi_x, p.emprise.demi_y, p.emprise.cap)
+            for p in route.pois} == EMPRISES
+    assert list(EMPRISES) == list(NOMS)
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_emprise_colle_au_modele_sdf(sdf, nom):
+    mesure = emprise_mesuree(sdf, nom, EMPRISE_SOURCES.get(nom, (("collision", None),)))
+    grave = EMPRISES[nom]
+    ecarts = [abs(a - b) for a, b in zip(mesure[:4], grave[:4])]
+    assert max(ecarts) <= TOL_EMPRISE and abs(mesure[4] - grave[4]) <= TOL_CAP, (nom, mesure, grave)

@@ -183,20 +183,32 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   aucun nom. Sans `id` connu, ou tableau muet depuis 3 s (`theatre_contrats.objets.PEREMPTION_S`,
   la péremption commune aux lecteurs) : `unknown` ; objet sans position en repère monde : `no_position`.
   Ses refus propres restent (route coupée par David, pose, 40 m).
+- **Emprise des objets (lot S4-f, 14/12, T118)** : chaque POI de `config/chantiers.yaml` porte
+  `emprise: {cx, cy, demi_x, demi_y, cap}`, le rectangle orienté qui contient les collisions de son
+  modèle SDF (gravé et comparé au monde à 0,2 m près, `test_chantiers_world.py`). L'ancre et `radius`
+  ne servent plus qu'au déclenchement. `rehearsal/objects` le porte (`emprise_rect`) : le tableau
+  donne toutes les distances au **bord** (`theatre_contrats.emprise.bord`, la fonction unique),
+  `emprise_m` 0. Séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à 6,6 m de la façade,
+  « aller voir » s'arrêtait après 0,24 m et il disait « tout contre le hangar ».
 - **Demande** : `rehearsal/chat_move` porte aussi `{"cmd": "aller_voir",
   "objet": …, "id": …}`. Arbitrage journalisé `aller_voir` (avec l'`id`) : `accepted` | `unknown` |
   `no_position` | `route_off_by_david` | `no_pose` (pose vérité terrain > 600 ms) |
-  `too_far` (> 40 m). Accepté en séance comme hors séance ; l'arrêt vocal
+  `too_far` (> 40 m) | `deja_la` (S4-f : le bord est déjà à l'arrêt normal + 0,5 m au plus —
+  AUCUN geste, réponse `deja_la` avec `distance_m`, « tu y es déjà, tu n'as pas bougé » ; la garde
+  de la bouche refuse avant publication sous 2,0 m, le plancher de ce seuil). Accepté en séance comme hors séance ; l'arrêt vocal
   est levé à la vitesse du « go » (jamais au-dessus du fader ni d'une
   batterie).
 - **Ordre** : `route_goto` (`{"name","x","y","standoff"}` ou `"cancel"`). **Standoff**
   (`director.standoff_pour`) = `max(1,5 ; emprise + 0,5 + 0,5 ; emprise + garde + 0,5)` du CENTRE
-  de l'objet : emprise (`emprise_m` du tableau), rayon balayé de Didier (`GOTO_DIDIER_RAYON_M`,
+  de l'objet — pour un objet à emprise rectangle (S4-f), du point de son **bord** le plus proche,
+  emprise 0 : `max(1,5 ; garde + 0,5)` = 1,5 m en sim (`decide_goto` rend l'objet ramené à ce point) ;
+  emprise (`emprise_m` du tableau), rayon balayé de Didier (`GOTO_DIDIER_RAYON_M`,
   roulette arrière, revue O1), **garde du corps sûr** (A0-4, 22/11 : `caisse.x_avant` +
   `zones.marge_arret_m`, lus au démarrage dans le fichier du corps sûr de la machine,
   paramètre `corps_sur_config` du régisseur, 0,30 + 0,60 = 0,90 en sim), marge (`GOTO_MARGE_M` :
   tolérance d'arrivée 0,3 + 0,2 de jeu). Taille inconnue : emprise présumée
-  `GOTO_EMPRISE_INCONNUE_M` = 1,5 m, soit 2,9 m ; borné à 40 m. Banc 2,5 m, table basse 2,1 m.
+  `GOTO_EMPRISE_INCONNUE_M` = 1,5 m, soit 2,9 m ; borné à 40 m. Objets de `chantiers` : 1,5 m de leur
+  bord (avant S4-f : banc 2,5 m, table basse 2,1 m du centre).
   Garé plus près (1,7 m, CONV D5 du 21/11), Didier était dans sa propre bande ARRET et ne
   repartait plus. Configuration absente ou refusée : le régisseur ne démarre pas.
   `route_driver` reste la SEULE sortie Twist (`cmd_vel_follow`, prio 20) :

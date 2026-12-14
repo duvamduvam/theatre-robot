@@ -30,6 +30,9 @@ Un objet (§6.2) : {"id", "nom", "desc", "alias", "sources", "repere", "x", "y",
 (position tombée, taille inconnue, pose inconnue, jamais vu). `emprise_m` = rayon d'EMPRISE au
 sol de l'objet autour de (x, y) — majorant de sa géométrie de collision — ; null = taille
 inconnue (la régie prend alors une borne prudente pour s'arrêter devant, revue O1 du 19/11).
+Lot S4-f (14/12, T118) : un objet de carte qui a une emprise RECTANGLE (theatre_contrats.emprise)
+a `distance_m` prise à son BORD (0 dessus) et `emprise_m` = 0 : il ne reste rien à retrancher —
+les lecteurs qui jugent « sur l'objet » par distance_m ≤ emprise_m + marge restent justes.
 `atteignable` = position sûre ET à portée (≤ PORTEE_M) : un seul geste ; `par_etapes` (S4-d suite,
 10/12) = position sûre, AU-DELÀ de la portée et pas plus loin que GOTO_MAX_DISTANCE_M : on y va par
 étapes (cf. ETAPE_MAX_M). Les deux
@@ -46,6 +49,8 @@ import math
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
+
+from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA
 
 VERSION = 1
 SOURCES = ("carte", "vu")
@@ -75,6 +80,15 @@ ETAPE_MAX_M = PORTEE_M        # une étape avance d'au plus 10 m
 ETAPES_MAX = 5                # déplacements d'une suite, la dernière étape comprise (40 m / 10 + 1)
 ETAPES_DUREE_MAX_S = 300.0    # aucune étape ne part plus de 300 s après le début de la suite
 ETAPE_PROGRES_MIN_M = 1.0     # une étape qui ne rapproche pas d'au moins 1 m arrête la suite
+
+# « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; chat_move.CHAT_MOVE_REPLY_DEJA_LA) : le
+# régisseur ne fait aucun geste quand distance ≤ son arrêt normal + DEJA_LA_MARGE_M (il roulerait
+# moins de 0,5 m et Didier dirait « j'avance »). La garde de la bouche (garde_geste) refuse avant
+# publication sous DEJA_LA_M = le PLANCHER de ce seuil (arrêt normal au moins
+# didier_rehearsal.contracts.GOTO_STANDOFF_M = 1,5 m, égalité gravée en test) : elle ne refuse
+# jamais un geste que le régisseur accepterait ; entre les deux, c'est le régisseur qui le dit.
+DEJA_LA_MARGE_M = 0.5
+DEJA_LA_M = 2.0
 
 # « Vu de ses yeux » (§6.2) : observé par la caméra il y a moins de VU_RECENT_S secondes. LA valeur
 # unique : l'écrivain en tire `en_vue` pour un objet vu (didier_perception.tableau.EN_VUE_VU_S), les
@@ -269,6 +283,7 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     """LA garde déterministe de la bouche (séance du 15/11 21:21 ; lot O1) : un aller_voir /
     tour_de vers un objet inconnu (« unknown »), pas ici (« dropped »/« pas_ici »), sans tour
     (« no_tour ») ou hors d'atteinte (« dropped »/« hors_atteinte ») n'est jamais publié.
+    S4-f (14/12) : un aller_voir vers un objet déjà à DEJA_LA_M au plus -> « deja_la » (aucun geste).
     S4-d suite (10/12) : un aller_voir vers un objet `par_etapes` (connu, position sûre, au-delà
     de la portée) PASSE — le sélecteur l'approche par étapes ; « faire le tour » reste refusé.
     Appelée par chat_node (ConversationEngine._local_refusal) ET par l'épreuve sim
@@ -289,6 +304,8 @@ def garde_geste(tableau: Tableau, intent) -> Garde:
     o = r.objet
     if r.statut == INCONNU or o is None:
         return Garde("unknown", None, o)
+    if cmd == "aller_voir" and o.distance_m is not None and o.distance_m <= DEJA_LA_M:
+        return Garde(CHAT_MOVE_REPLY_DEJA_LA, None, o)     # S4-f : aucun geste, jamais un trajet
     if cmd == "aller_voir" and o.par_etapes:
         return Garde(None, None, o)
     if r.statut == PAS_ICI:

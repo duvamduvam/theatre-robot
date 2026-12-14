@@ -1,8 +1,11 @@
 """L'écrivain du tableau des objets (lot O0) — valeurs GRAVÉES (relevées à la main le 18/11 sur
 config/chantiers.yaml et chantiers_tours.yaml : hypot/atan2 à la calculette, pas par le code testé).
+Lot S4-f (14/12, T118) : distances au BORD de l'emprise rectangle (chantiers.yaml), recalculées à la
+main : point du rectangle le plus proche (bornage de x et y sur ses côtés, cap 0 sur le Mail), puis
+hypot. Ex. banc depuis (14 ; 0) : (35,3 ; 2,175) -> hypot(21,3 ; 2,175) = 21,41 (22,3 au centre).
 
 Porte du lot O0 : la séance du 15/11 rejouée en test pur — Didier à x = 14, « banc » -> « connu,
-pas ici, 22 m » (test_seance_15_11_banc_pas_ici).
+pas ici, 21 m » (test_seance_15_11_banc_pas_ici).
 
 Mutants vérifiés à la main (18/11), chacun fait rougir au moins un test :
   - VUE_MAX_M ignoré (en vue = seulement l'angle)            -> test_seance_15_11_banc_pas_ici
@@ -65,18 +68,22 @@ def test_seance_15_11_banc_pas_ici():
     r = lu.resoudre("le banc")
     assert r.statut == PAS_ICI
     o = r.objet
-    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 22.3, 6.4, "devant")
+    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 21.4, 6.4, "devant")
     assert (o.en_vue, o.atteignable) == (False, False)
-    assert objets.ou_dit(o) == "à 22 m devant toi"
+    assert objets.ou_dit(o) == "à 21 m devant toi"
 
 
 def test_seance_15_11_en_vue():
     lu = _tableau_a(14.0, 0.0, 0.0)
     en_vue = [(o.nom, o.distance_m, o.azimut_deg, o.atteignable) for o in lu.objets if o.en_vue]
-    assert en_vue == [("table_basse", 4.3, 28.9, True), ("poster_bizarre", 8.8, -17.8, True),
-                      ("poubelle_tri", 13.2, 10.5, False)]
+    # Au bord (S4-f) : table (17,2 ; 1,8) -> 3,67 ; poster (21,85 ; -2,67) -> 8,29 ; poubelle
+    # (25,965 ; 2,115) -> 12,15 ; carrousel : x dans [11,7 ; 14,7], bord y = -3,1 -> 3,1 ; éléphant
+    # (11,054 ; -2,2) -> 3,68 ; Nefs : x dans [-0,4 ; 30,4], façade (toit) y = 6,6 -> 6,6 (10,2 à l'ancre :
+    # hors de portée avant S4-f).
+    assert en_vue == [("table_basse", 3.7, 28.9, True), ("poster_bizarre", 8.3, -17.8, True),
+                      ("poubelle_tri", 12.2, 10.5, False)]
     a_portee = [(o.nom, o.distance_m, o.cote) for o in lu.objets if o.a_portee and not o.en_vue]
-    assert a_portee == [("carrousel", 2.2, "droite"), ("elephant", 5.6, "derriere")]
+    assert a_portee == [("carrousel", 3.1, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.6, "derriere")]
     # Ce que David regardait à gauche : la table basse, à portée, résolue par un alias.
     assert lu.resoudre("la table").statut == ICI
     assert lu.resoudre("la table").objet.id == "carte/table_basse"
@@ -252,14 +259,14 @@ def test_constantes_gravees():
 
 # ================================================================ approche par étapes (S4-d suite)
 def test_par_etapes_au_dela_de_la_portee():
-    """Séance du 09/12 : le banc à 22,3 m (carte) n'est pas atteignable d'un geste mais l'est par
-    étapes ; la poubelle en vue à 13,2 m aussi ; la table basse à 4,3 m est atteignable, pas « par
+    """Séance du 09/12 : le banc à 21,4 m (bord, S4-f) n'est pas atteignable d'un geste mais l'est par
+    étapes ; la poubelle en vue à 12,2 m aussi ; la table basse à 3,7 m est atteignable, pas « par
     étapes » (les deux s'excluent)."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
-    assert par_id["carte/banc"] == (22.3, False, True)
-    assert par_id["carte/poubelle_tri"] == (13.2, False, True)
-    assert par_id["carte/table_basse"] == (4.3, True, False)
+    assert par_id["carte/banc"] == (21.4, False, True)
+    assert par_id["carte/poubelle_tri"] == (12.2, False, True)
+    assert par_id["carte/table_basse"] == (3.7, True, False)
     assert not any(o.atteignable and o.par_etapes for o in lu.objets)
 
 
@@ -283,12 +290,13 @@ def test_par_etapes_vu_doit_etre_revu():
 def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
     """Relecture Fable T115, point 2 : au-delà de 40 m (GOTO_MAX_DISTANCE_M, la borne de goto.py), le
     régisseur refuse (« too_far ») — l'écrivain ne dit donc PAS `par_etapes` : la bouche refuse
-    d'emblée (« pas_ici ») au lieu de « j'y vais » suivi de « too_far » en boucle. Depuis (14 ; 0) :
-    la grue jaune à 36,1 m l'est, le vélo à 45,3 m non."""
+    d'emblée (« pas_ici ») au lieu de « j'y vais » suivi de « too_far » en boucle. Depuis (14 ; 0),
+    au bord (S4-f) : la grue jaune, coin (43,7 ; -6) -> 30,3 m, l'est ; le vélo, (58,31 ; 2,15) ->
+    44,4 m, non."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
-    assert par_id["carte/grue_jaune"] == (36.1, False, True)
-    assert par_id["carte/velo_cadenas"] == (45.3, False, False)
+    assert par_id["carte/grue_jaune"] == (30.3, False, True)
+    assert par_id["carte/velo_cadenas"] == (44.4, False, False)
     assert objets.GOTO_MAX_DISTANCE_M == 40.0
     # Vu à 55 m (repère fixe, revu) : pas par étapes ; 40 m pile l'est, 40,1 m non.
     for d, attendu in ((55.0, False), (40.0, True), (40.1, False)):
@@ -296,3 +304,29 @@ def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
         t.poser_pose("monde", 0.0, 0.0, 0.0)
         t.observer("vélo", "monde", d, 0.0, 0.3, 0.0)
         assert [(o.distance_m, o.par_etapes) for o in t.instantane(1.0)] == [(d, attendu)], d
+
+
+# ================================================================ distance au BORD (S4-f, T118)
+def test_s4f_flaque_dite_a_son_bord():
+    """Séance du 14/12 : la flaque dite « à deux mètres », bord mouillé vu à 30 cm. Didier à 2,0 m
+    de son centre (40,8 ; 0), en (38,8 ; 0) : bord mouillé en x = 39,45 -> 0,65 m, « à moins d'un
+    mètre » ; emprise publiée 0 (rien à retrancher : « sur » = distance ≤ 0,5). Mutant : distance au
+    centre gardée -> 2,0, rougit."""
+    lu = _tableau_a(38.8, 0.0, 0.0)
+    f = lu.par_id("carte/flaque")
+    # Dans le repère du rectangle : |38,8 − 40,8| − 1,35 = 0,6499… en flottant, arrondi au 0,1 : 0,6.
+    assert (f.distance_m, f.emprise_m, objets.ou_dit(f)) == (0.6, 0.0, "à moins d'un mètre devant toi")
+    # Dedans : 0, il roule dedans.
+    assert _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque").distance_m == 0.0
+
+
+def test_s4f_rectangle_lu_du_payload_et_faux_ignore():
+    rect = {"cx": 5.0, "cy": 0.0, "demi_x": 0.5, "demi_y": 0.5, "cap": 0.0}
+    bon, faux = carte_depuis_payload([{"name": "a", "x": 5.0, "y": 0.0, "emprise_rect": rect},
+                                      {"name": "b", "x": 5.0, "y": 0.0, "emprise_rect": {**rect, "demi_x": 0}}])
+    assert (bon.rect is not None, faux.rect) == (True, None)
+    t = TableauObjets()
+    t.poser_carte([bon, faux])
+    t.poser_pose("monde", 0.0, 0.0, 0.0)
+    # « a » au bord (x = 4,5) ; « b » sans rectangle valide : au centre, comme avant.
+    assert {o.nom: (o.distance_m, o.emprise_m) for o in t.instantane(0.0)} == {"a": (4.5, 0.0), "b": (5.0, None)}

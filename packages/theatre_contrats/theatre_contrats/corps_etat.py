@@ -115,6 +115,10 @@ PERIODE_MAX_S = 2.0         # écrivain : republication au plus tard
 GESTE_MEMOIRE_S = 60.0      # le dernier geste fini reste dit pendant
 SUR_MARGE_M = 0.5           # « sur » un objet : distance ≤ emprise + marge
 PROCHES_MAX = 2
+# Un « aller voir » ARRIVÉ après moins de ce trajet (m) n'est pas dit « arrivé » mais « tu n'as
+# presque pas bougé (X m) » (lot S4-f, T118 ; séance du 14/12 : « tout contre le hangar » après
+# 0,24 m). « avancer » de 0,2 m demandé n'est pas concerné : il a fait ce qu'on lui demandait.
+PRESQUE_IMMOBILE_M = 0.3
 
 PHRASE_INCONNU = "Tu ne sais pas où en est ton corps."
 
@@ -360,6 +364,8 @@ RAISONS_GESTE = {
     # Le régisseur n'a pas dit si l'étape arrivée était la dernière (relecture Fable T115) : sens
     # sûr, la suite s'arrête là, jamais « arrivé ».
     "derniere_inconnue": "tu ne savais plus si tu étais arrivé",
+    # « Aller voir » déjà à portée (S4-f, chat_move.CHAT_MOVE_REPLY_DEJA_LA) : aucun geste n'est parti.
+    "deja_la": "tu y étais déjà",
 }
 RAISON_INCONNUE = "pour une raison que tu ne connais pas"
 # Abandon d'une ÉTAPE d'approche par le régisseur ou la route (relecture Fable T115, point 1) : la
@@ -427,11 +433,21 @@ def geste_dit(demande) -> str:
     return "un geste"
 
 
+def presque_immobile(demande, parcouru_m) -> bool:
+    """Un « aller voir » arrivé après moins de PRESQUE_IMMOBILE_M (S4-f) : à dire comme tel, jamais
+    comme une arrivée simple. Parcours inconnu ou autre geste : False."""
+    return (isinstance(demande, dict) and demande.get("cmd") == "aller_voir"
+            and isinstance(parcouru_m, (int, float)) and not isinstance(parcouru_m, bool)
+            and 0 <= parcouru_m < PRESQUE_IMMOBILE_M)
+
+
 def _phrase_geste(g: Geste) -> Optional[str]:
     """Le dernier geste FINI en une phrase (le geste en cours est dit par la marche)."""
     quoi = f"Ton dernier geste ({geste_dit(g.demande)})"
     raison = raison_dite(g.raison)
     apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
+    if g.etat == GESTE_ARRIVE and presque_immobile(g.demande, g.parcouru_m):
+        return f"{quoi} est fini : tu n'as presque pas bougé ({_metres(g.parcouru_m)})."
     if g.etat == GESTE_ARRIVE:
         return f"{quoi} est fini : tu es arrivé{apres}."
     if g.etat == GESTE_ABANDONNE:

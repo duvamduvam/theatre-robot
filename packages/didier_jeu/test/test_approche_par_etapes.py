@@ -383,3 +383,17 @@ def test_corps_etat_dit_l_abandon_en_clair():
     assert corps_etat.RAISONS_GESTE["sans_progres"] == "tu ne t'en rapprochais plus"
     assert corps_etat.RAISONS_GESTE["etapes_max"] == corps_etat.RAISONS_GESTE["etapes_duree"] == \
         "c'était plus loin que prévu, tu t'es arrêté en route"
+
+
+def test_s4f_etape_deja_la_vaut_arrivee():
+    """Lot S4-f (14/12, T118) : le régisseur répond « deja_la » à une étape (le bord de l'objet est
+    déjà à portée après les étapes roulées) : AUCUN geste ne part, la suite finit ARRIVÉE avec le
+    parcours cumulé — jamais « abandonnée », jamais une étape de plus. Mutant : branche deja_la
+    retirée -> abandon « etape_deja_la », rougit."""
+    deja = lambda s, t: s.sur_move_reply({"demande": etape(2), "effect": "deja_la", "reason": None,  # noqa: E731
+                                          "name": None, "source": "director", "distance_m": 1.8}, t)
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(11.8))), (20.0, arrive(10.0)), (20.1, deja)],
+                                    t1=40.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
+    assert geste(s) == {"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 10.0}
+    assert s.en_cours is None

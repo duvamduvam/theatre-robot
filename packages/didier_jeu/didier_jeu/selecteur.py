@@ -140,7 +140,7 @@ from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
-from theatre_contrats.chat_move import CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_DERNIERE
+from theatre_contrats.chat_move import CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE
 from theatre_contrats import seance
 from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -804,6 +804,10 @@ class Selecteur:
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
             return
         raison = payload.get("reason")
+        if e.approche is not None and effet == CHAT_MOVE_REPLY_DEJA_LA and e.approche["parcouru"]:
+            self._issue_geste(corps_etat.GESTE_ARRIVE, None, e.approche["parcouru"], now)   # S4-f : déjà devant
+            self._finir(now, "il est arrivé")
+            return
         if e.approche is not None:
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,

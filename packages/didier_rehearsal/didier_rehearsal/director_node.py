@@ -137,8 +137,8 @@ from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
 from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
-                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_TOUR_CMD, CHAT_MOVE_TURN_CMD,
-                                        CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
+                                        CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_TOUR_CMD,
+                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
 from theatre_contrats.journal import JournalWriter, make_event
 
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
@@ -148,7 +148,7 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
-                                              decide_tour, decide_turn, decide_turn_to, etape_aller_voir,
+                                              decide_tour, decide_turn, decide_turn_to, deja_la, etape_aller_voir,
                                               garde_corps_sur_m, goto_order, move_reply, objects_payload,
                                               rang_etape)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
@@ -701,13 +701,15 @@ class DirectorNode(Node):
             self.get_logger().error(f"chat_move_reply : {e!r}")
 
     def _aller_voir(self, intent: dict):
-        """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1) : arbitré, journalisé
-        `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
+        """« Aller voir » (lot M1 ; cible par `id` du tableau depuis O1 ; au bord de l'emprise depuis
+        S4-f) : arbitré, journalisé `aller_voir`, puis exécuté — arrêt vocal levé, ordre sur route_goto."""
         now = time.monotonic()
         rang = rang_etape(intent)
         decision = decide_goto(intent, tableau=self._tableau_frais(now), pose=self._fresh_pose(now),
-                               off_by_david=self._off_by_david()) if rang is not False \
-            else GotoDecision("invalid")
+                               off_by_david=self._off_by_david(), emprises={p.name: p.emprise for p in self._pois}) \
+            if rang is not False else GotoDecision("invalid")
+        if decision.effect == "accepted" and deja_la(decision.objet, decision.distance, self._garde_corps_m):
+            decision = GotoDecision(CHAT_MOVE_REPLY_DEJA_LA, decision.objet, decision.distance)   # S4-f : aucun geste
         # Champs du CONTRAT seulement (le producteur est un LLM).
         payload = {k: intent[k] for k in ("objet", "id", ETAPE) if k in intent}
         payload["effect"] = decision.effect
@@ -721,8 +723,9 @@ class DirectorNode(Node):
             standoff, derniere = etape_aller_voir(decision.objet, decision.distance, self._garde_corps_m)
             payload.update({"standoff": standoff, DERNIERE: derniere})
         self.log("aller_voir", payload)
+        extra = {"distance_m": round(decision.distance, 1)} if decision.effect == CHAT_MOVE_REPLY_DEJA_LA else {}
         self._reply(intent, decision.effect, name=decision.objet.nom if decision.effect == "accepted" else None,
-                    **({} if derniere is None else {DERNIERE: derniere}))
+                    **extra, **({} if derniere is None else {DERNIERE: derniere}))
         if decision.effect != "accepted":
             return
         self._accept_maneuver(decision.objet.nom, goto_order(decision.objet, self._garde_corps_m, standoff),

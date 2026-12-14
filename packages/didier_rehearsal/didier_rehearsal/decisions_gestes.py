@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIER_RAYON_M, GOTO_EMPRISE_INCONNUE_M,
                                        GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_STANDOFF_M, TOUR_CLEARANCE_M,
@@ -20,7 +20,8 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
 from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_DERNIERE
-from theatre_contrats.objets import ETAPE_MAX_M
+from theatre_contrats.emprise import EMPRISE_RECT, bord
+from theatre_contrats.objets import DEJA_LA_MARGE_M, ETAPE_MAX_M
 
 
 # --- « Aller voir » (lot M1, spec-aller-voir.md) -------------------------------------
@@ -43,7 +44,9 @@ def objects_payload(pois, tours=()) -> str:
     d'emprise au sol autour de ce centre. Le fichier des tours ne garde que le rayon de l'ORBITE,
     arrondi au 0,1 m SUPÉRIEUR de emprise + TOUR_CLEARANCE_M (tools/compute_tours.py) : orbite −
     dégagement est donc un MAJORANT de l'emprise (exact à 0,1 m près) — revue O1 du 19/11 : c'est
-    l'emprise, pas l'orbite, qui règle la distance d'arrêt (standoff_pour) et la fusion caméra."""
+    l'emprise, pas l'orbite, qui règle la distance d'arrêt (standoff_pour) et la fusion caméra.
+    Lot S4-f (T118) : `EMPRISE_RECT` = le rectangle de l'objet (Poi.emprise), pour un POI qui en a
+    un : l'écrivain du tableau prend alors toutes les distances à son BORD."""
     out = []
     for p in pois:
         o = {"name": p.name, "desc": p.shown_desc, "alias": list(p.alias), "x": p.x, "y": p.y,
@@ -51,6 +54,8 @@ def objects_payload(pois, tours=()) -> str:
         tour = tours.get(p.name) if isinstance(tours, dict) else None
         if tour is not None:
             o.update(cx=tour.x, cy=tour.y, emprise=round(tour.radius - TOUR_CLEARANCE_M, 3))
+        if p.emprise is not None:
+            o[EMPRISE_RECT] = p.emprise.en_dict()
         out.append(o)
     return json.dumps(out, ensure_ascii=False)
 
@@ -90,19 +95,27 @@ def _target(intent, tableau):
 class GotoDecision:
     # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
     # | "invalid" (rang d'étape illisible, décidé par director_node avant decide_goto)
+    # | "deja_la" (S4-f : posé par director_node quand deja_la() le dit, aucun geste)
     effect: str
     objet: object | None = None   # theatre_contrats.objets.Objet
     distance: float | None = None
 
 
-def decide_goto(intent, *, tableau, pose, off_by_david: bool) -> GotoDecision:
+def decide_goto(intent, *, tableau, pose, off_by_david: bool, emprises=None) -> GotoDecision:
     """Arbitrage d'un « aller voir » (spec §3, lot O1), dans cet ordre : objet introuvable
     dans le tableau par son id -> « unknown » ; sans position en repère monde (la pose de la
     régie est la vérité terrain) -> « no_position » ; route OFF par David ->
     « route_off_by_david » (jamais de mouvement contre lui) ; pas de pose fraîche -> « no_pose »
     (jamais deviné) ; distance pose -> objet > GOTO_MAX_DISTANCE_M -> « too_far » (borne PROPRE
     de la régie ; « atteignable », la borne de 10 m, est jugée par les lecteurs du tableau).
-    `pose` : (x, y) ou None."""
+    `pose` : (x, y) ou None.
+
+    Lot S4-f (14/12, T118) : `emprises` = {nom de POI: theatre_contrats.emprise.Emprise}. Pour un
+    objet de carte qui en a une, la distance est prise à son BORD et l'objet rendu est l'objet
+    RAMENÉ au point du bord le plus proche (x, y) avec une emprise nulle : goto_order,
+    etape_aller_voir et standoff_pour visent alors ce point, arrêt compté depuis le bord, sans autre
+    changement (séance du 14/12 : à 3,43 m de l'ancre des Nefs, Didier était à plus de 5 m de la
+    façade et « aller voir » s'arrêtait à 2,9 m de l'ancre). Sans emprise : calcul d'avant."""
     objet = _target(intent, tableau)
     if objet is None:
         return GotoDecision("unknown")
@@ -112,10 +125,24 @@ def decide_goto(intent, *, tableau, pose, off_by_david: bool) -> GotoDecision:
         return GotoDecision("route_off_by_david", objet)
     if pose is None:
         return GotoDecision("no_pose", objet)
-    distance = math.hypot(objet.x - pose[0], objet.y - pose[1])
+    emprise = (emprises or {}).get(poi_name_of(objet))
+    if emprise is not None:
+        distance, px, py = bord(emprise, pose[0], pose[1])
+        objet = replace(objet, x=round(px, 3), y=round(py, 3), emprise_m=0.0)   # au mm, comme le tableau
+    else:
+        distance = math.hypot(objet.x - pose[0], objet.y - pose[1])
     if distance > GOTO_MAX_DISTANCE_M:
         return GotoDecision("too_far", objet, distance)
     return GotoDecision("accepted", objet, distance)
+
+
+def deja_la(objet, distance: float, garde_corps_m: float) -> bool:
+    """« Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; contrat chat_move.CHAT_MOVE_REPLY_DEJA_LA) :
+    la distance (au bord, cf. decide_goto) ne dépasse pas l'arrêt normal de l'objet de plus de
+    DEJA_LA_MARGE_M. Le geste ferait rouler Didier de moins de 0,5 m ; il n'en part aucun, et la
+    réponse le dit (« tu y es déjà »). Règle de David (14/12) : il ne dit JAMAIS qu'il avance ou
+    qu'il est arrivé s'il ne bouge pas."""
+    return distance <= standoff_pour(objet.emprise_m, garde_corps_m) + DEJA_LA_MARGE_M
 
 
 def garde_corps_sur_m(reglages) -> float:
@@ -134,7 +161,8 @@ def garde_corps_sur_m(reglages) -> float:
 
 
 def standoff_pour(emprise_m, garde_corps_m: float) -> float:
-    """Distance d'arrêt (m, centre de Didier -> CENTRE de l'objet) d'un « aller voir » :
+    """Distance d'arrêt (m, centre de Didier -> CENTRE de l'objet, ou -> point de son BORD avec
+    une emprise nulle pour un objet à emprise rectangle, S4-f) d'un « aller voir » :
     max(GOTO_STANDOFF_M,
         emprise + GOTO_DIDIER_RAYON_M + GOTO_MARGE_M,   # revue O1 (19/11) : la roulette qui pivote
         emprise + garde_corps_m + GOTO_MARGE_M)         # A0-4 (22/11) : hors de la bande ARRET
@@ -155,7 +183,8 @@ def standoff_pour(emprise_m, garde_corps_m: float) -> float:
 
 def goto_order(objet, garde_corps_m: float, standoff: float | None = None) -> str:
     """Payload route_goto (spec §2.3) : la position du TABLEAU (centre de l'objet quand la
-    carte le connaît), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde) —
+    carte le connaît ; point du BORD le plus proche, emprise 0, pour un objet à emprise rectangle :
+    decide_goto, S4-f), nommée comme l'objet du tableau, arrêt à standoff_pour(emprise, garde) —
     ou à `standoff` (étape d'approche, cf. etape_aller_voir)."""
     return json.dumps({"name": objet.nom, "x": objet.x, "y": objet.y,
                        "standoff": standoff_pour(objet.emprise_m, garde_corps_m) if standoff is None else standoff})

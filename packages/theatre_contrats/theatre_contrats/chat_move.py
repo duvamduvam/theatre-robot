@@ -93,7 +93,8 @@ CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 #    tourner, avancer ; jamais go/stop), effect = celui du journal
 #    (accepted | unknown | no_position | no_tour | invalid | route_off_by_david |
 #    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
-#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené),
+#    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené
+#    | deja_la — S4-f, 14/12 : aller_voir déjà à portée, cf. CHAT_MOVE_REPLY_DEJA_LA),
 #    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
 #  - source "jeu" (sélecteur didier_jeu) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
@@ -117,6 +118,13 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
+# « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »
+# puis « je suis tout contre » après 0,24 m) : le bord de l'objet est déjà à moins de l'arrêt normal +
+# objets.DEJA_LA_MARGE_M. AUCUN geste ne part ; ce n'est pas un trajet. Effet du RÉGISSEUR (son
+# seuil, exact) et de la garde de la bouche (objets.garde_geste, seuil plancher objets.DEJA_LA_M :
+# le geste n'est alors jamais publié). La réponse porte "distance_m" (m, 0,1 : distance au bord).
+# Code gravé des deux côtés (reponse_corps, corps_etat, move_task, sélecteur).
+CHAT_MOVE_REPLY_DEJA_LA = "deja_la"
 # Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
 # les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).
 # « pas_ici » / « hors_atteinte » (lot O1, 18/11 ; remplacent « trop_loin » du 15/11) :
