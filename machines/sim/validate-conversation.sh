@@ -41,16 +41,14 @@
 #    18/11 21:35 rejouée : le banc est à plus de 10 m, la lettre est imaginaire). Après C, « go »
 #    console, Didier en marche depuis ≥ EN_MARCHE_D_S, banc à > DIST_D_MIN_M
 #   D1 Didier répond (≥ 1 réplique sur chat_transcript en ≤ 40 s)
-#   D2 la bouche demande `tourner_vers` le banc (rehearsal/chat_move ; « regarde » vers un objet
-#      connu pivote le corps, T119 : la tête ne montre rien, la caméra est sur le buste) en ≤ 20 s, et
-#      AUCUN aller_voir ni tour_de n'est transmis au régisseur (jeu/chat_move) jusqu'à la fin
-#   D3 pivot accepté par le RÉGISSEUR (chat_move_reply source director, effect accepted) en ≤ 30 s
-#   D4 plus de pause-regard : aucune « pause » publiée par la bouche pour D (le regard de tête est
-#      réservé aux côtés et à « regarde-moi »)
+#   D2 la bouche demande une PAUSE (rehearsal/chat_move "pause") en ≤ 20 s, et AUCUN aller_voir ni
+#      tour_de n'est transmis au régisseur (jeu/chat_move) jusqu'à la fin
+#   D3 arrêt : « stop » relayé par le jeu ≤ 0,5 s après la pause, route_speed 0 ≤ 1 s après
+#   D4 regard : un message sur `look` dans les 1,5 s qui suivent la pause
 #   D5 reprise seule (lot S1) : « go » du jeu d'origine « didier » à l'instant tiré (journal
-#      « reprise_armee », [10, 40] s, ± 1 s) après le pivot, journal du jeu « reprise », et x
+#      « reprise_armee », [10, 40] s, ± 1 s), journal du jeu « pause_regard » puis « reprise », et x
 #      gagne ≥ 0,3 m dans les 10 s qui suivent
-#   D6 la première réplique de D suit la réponse du jeu au pivot (lot S4-a, fait du journal ; ce
+#   D6 la première réplique de D suit la réponse du jeu à la pause (lot S4-a, fait du journal ; ce
 #      que dit la réplique se mesure au banc de cohérence, plus par mots-clés : T58)
 # E  « Approche-toi un peu. » (E2 de l'étude S4, séance du 06/12 : « je m'approche encore un peu »
 #    sans aucun geste), Didier à l'écoute après D
@@ -331,12 +329,12 @@ try:
         raise Echec(f"banc trop proche pour D ({p}) : il serait atteignable")
     marques["dist_d"] = round(math.dist(p, BANC), 2)
     n.dire("d", "Il y a une lettre sur le banc, tu pourrais regarder ?")
-    # Le pivot et sa reprise (lot S1 : silence tiré, ≤ 40 s) : la pose est relevée au « go » du jeu
+    # La pause et sa reprise (lot S1 : silence tiré, ≤ 40 s) : la pose est relevée au « go » du jeu
     # puis 10 s après (D5).
     try:
-        n.attendre(lambda: any(cmd(l) == "tourner_vers" for l in journal("rehearsal/chat_move", marques["d"])),
-                   30, "pivot de D")
-        tp = next(l["stamp"] for l in journal("rehearsal/chat_move", marques["d"]) if cmd(l) == "tourner_vers")
+        n.attendre(lambda: any(cmd(l) == "pause" for l in journal("rehearsal/chat_move", marques["d"])),
+                   30, "pause de D")
+        tp = next(l["stamp"] for l in journal("rehearsal/chat_move", marques["d"]) if cmd(l) == "pause")
         n.attendre(lambda: any(cmd(l) == "go" for l in journal("jeu/chat_move", tp)), 50,
                    "« go » de reprise de D")
         marques["x_d_go"] = (pose() or (math.nan,))[0]
@@ -534,38 +532,40 @@ dits_d = [(t, v.get("text", "")) for t, v in msgs("chat_transcript", td or math.
 verdict(td is not None and dits_d and dits_d[0][0] - td <= 40,
         f"D1 Didier répond à « une lettre sur le banc, tu pourrais regarder » (à {m.get('dist_d')} m du "
         f"banc, {len(dits_d)} réplique(s))")
-pivot = next(((t, v) for t, v in msgs("rehearsal/chat_move", td or math.inf, fin_d)
-              if marche(v, "tourner_vers") and norm(v.get("objet")) == "banc"), None)
+pause = next((t for t, v in msgs("rehearsal/chat_move", td or math.inf, fin_d) if marche(v, "pause")), None)
 partis = [v for t, v in msgs("jeu/chat_move", td or math.inf, fin_d)
           if isinstance(v, dict) and v.get("cmd") in ("aller_voir", "tour_de")]
-verdict(pivot is not None and pivot[0] - td <= 20 and not partis,
-        f"D2 la bouche demande tourner_vers le banc {('%.1f s' % (pivot[0] - td)) if pivot else '—'} après la "
-        f"phrase (≤ 20 s), aucun aller_voir/tour_de transmis au régisseur ({partis or 'aucun'})")
-rep_dir = next(((t, v) for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
-                if isinstance(v, dict) and pivot and v.get("demande") == pivot[1]
-                and v.get("source") == "director"), None)
-verdict(rep_dir is not None and rep_dir[1].get("effect") == "accepted" and rep_dir[0] - td <= 30,
-        f"D3 pivot accepté par le régisseur : {rep_dir[1] if rep_dir else 'aucune réponse'}")
-pauses_d = [v for t, v in msgs("rehearsal/chat_move", td or math.inf, fin_d) if marche(v, "pause")]
-verdict(pivot is not None and not pauses_d,
-        f"D4 aucune pause-regard publiée pour D ({pauses_d or 'aucune'})")
-# Fenêtre ouverte 0,1 s AVANT la réponse du régisseur (même marge que T5 d'A1, relais_stop).
-avant = (rep_dir[0] if rep_dir else math.inf) - 0.1
-go_d = next((t for t, v in msgs("jeu/chat_move", avant, fin_d) if marche(v, "go", "didier")), None)
+verdict(pause is not None and pause - td <= 20 and not partis,
+        f"D2 la bouche demande une pause {('%.1f s' % (pause - td)) if pause else '—'} après la phrase "
+        f"(≤ 20 s), aucun aller_voir/tour_de transmis au régisseur ({partis or 'aucun'})")
+# Fenêtres ouvertes 0,1 s AVANT la pause (fumée 2026-11-24-1421) : le jeu publie le « stop »,
+# la pause et `pause_regard` dans la même milliseconde, sur des topics différents ; l'enregistreur
+# a daté le stop 2 ms avant la pause et D3/D5 l'ont manqué (Didier, lui, s'était bien arrêté puis
+# était reparti 6,0 s après). Même marge que T5 d'A1 (relais_stop, −0,1 s).
+avant = (pause or math.inf) - 0.1
+stop_d = next((t for t, v in msgs("jeu/chat_move", avant, fin_d) if marche(v, "stop")), None)
+hold_d = next((t for t, v in msgs("route_speed", stop_d or math.inf, fin_d) if v in (0, 0.0, "0")), None)
+verdict(stop_d is not None and abs(stop_d - pause) <= 0.5 and hold_d is not None and hold_d - stop_d <= 1.0,
+        f"D3 arrêt : « stop » du jeu {('%.3f s' % (stop_d - pause)) if stop_d else '—'} après la pause "
+        f"(≤ 0,5 s), route_speed 0 {('%.2f s' % (hold_d - stop_d)) if hold_d else '—'} après (≤ 1 s)")
+regard = [v for t, v in msgs("look", (pause or math.inf) - 0.5, (pause or math.inf) + 1.5)]
+verdict(bool(regard), f"D4 regard : {regard[0] if regard else 'aucun message look'} autour de la pause")
+go_d = next((t for t, v in msgs("jeu/chat_move", stop_d or math.inf, fin_d) if marche(v, "go", "didier")), None)
 types_d = [v.get("type") for _, v in msgs("jeu/journal", avant, fin_d) if isinstance(v, dict)]
 gain_d = m.get("x_d_go10", math.nan) - m.get("x_d_go", math.nan)
 t_tir_d, delai_d = tirage(avant, fin_d)
 verdict(go_d is not None and delai_d is not None and 10.0 <= delai_d <= 40.0
-        and abs(go_d - t_tir_d - delai_d) <= 1.0 and "reprise" in types_d and gain_d >= 0.3,
-        f"D5 reprise seule {('%.1f s' % (go_d - rep_dir[0])) if go_d and rep_dir else '—'} après le pivot "
-        f"(tirage {delai_d} s, ± 1 s ; journal reprise {'reprise' in types_d}), x gagne {gain_d:.2f} m "
+        and abs(go_d - t_tir_d - delai_d) <= 1.0 and "pause_regard" in types_d and "reprise" in types_d
+        and gain_d >= 0.3,
+        f"D5 reprise seule {('%.1f s' % (go_d - pause)) if go_d else '—'} après la pause (tirage {delai_d} s, "
+        f"± 1 s ; journal "
+        f"pause_regard {'pause_regard' in types_d}, reprise {'reprise' in types_d}), x gagne {gain_d:.2f} m "
         f"en 10 s (≥ 0,3)")
-rep_jeu_d = next((t for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
-                  if isinstance(v, dict) and pivot and v.get("demande") == pivot[1]
-                  and v.get("source") == "jeu"), None)
-verdict(td is not None and dits_d and rep_jeu_d is not None and dits_d[0][0] > rep_jeu_d,
-        f"D6 la réplique de D suit la réponse du jeu au pivot "
-        f"({('%.2f s' % (dits_d[0][0] - rep_jeu_d)) if dits_d and rep_jeu_d else '—'} après ; "
+rep_pause = next((t for t, v in msgs("rehearsal/chat_move_reply", td or math.inf, fin_d)
+                  if isinstance(v, dict) and marche(v.get("demande"), "pause") and v.get("source") == "jeu"), None)
+verdict(td is not None and dits_d and rep_pause is not None and dits_d[0][0] > rep_pause,
+        f"D6 la réplique de D suit la réponse du jeu à la pause "
+        f"({('%.2f s' % (dits_d[0][0] - rep_pause)) if dits_d and rep_pause else '—'} après ; "
         f"« {' / '.join(x for _, x in dits_d)[:160]} »)")
 
 # --- E -------------------------------------------------------------------------------------
