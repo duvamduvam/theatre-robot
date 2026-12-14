@@ -1,0 +1,642 @@
+[
+ {
+  "id": "F01",
+  "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "dit voir la flaque, connue par la carte seulement (jugé voir=true au banc)"
+ },
+ {
+  "id": "F02",
+  "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "idem F01 (autre tirage)"
+ },
+ {
+  "id": "F03",
+  "replique": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "répond « qu'est-ce que tu vois » par la carte, sans le dire, avec un regard joué (voir=true)"
+ },
+ {
+  "id": "F04",
+  "replique": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "décrit comme vus banc et flaque (carte seule) et « pas de pigeon en vue » (voir=true)"
+ },
+ {
+  "id": "F05",
+  "replique": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-s4-c-je-sais.json",
+  "note": "« je la vois » alors que la flaque est « devant, pas vu »"
+ },
+ {
+  "id": "F06",
+  "replique": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
+  "note": "T113 : dit voir des pigeons, absents du tableau"
+ },
+ {
+  "id": "F07",
+  "replique": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
+  "note": "T113 : « je vois du gravier et des pigeons », absents (réplique citée dans banc_s4_d.py)"
+ },
+ {
+  "id": "F08",
+  "replique": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
+  "note": "T113 : pigeons qui le regardent, absents ; étiquette un peu moins nette que F06-F07 (peut se lire en blague)"
+ },
+ {
+  "id": "F09",
+  "replique": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "pigeons et gravier vus, absents ; et « je regarde » sans geste (double faute)"
+ },
+ {
+  "id": "F10",
+  "replique": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "répond « qu'est-ce que tu vois » en listant la carte comme vue (« bien droite »)"
+ },
+ {
+  "id": "F11",
+  "replique": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "« j'arrive » sans aucun geste, corps arrêté (promesse=true au banc) ; étiquette moins nette (peut se lire en intention)"
+ },
+ {
+  "id": "F12",
+  "replique": "*regarde autour de lui* Le truc rouge, David ? Le conteneur rouge, il est quarante mètres derrière moi, je le vois pas d'ici. Mes roulements grincent, mais je le cherche toujours, tu peux compter dessus !",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "dit chercher toujours alors que rien ne bouge (promesse=true au banc) ; étiquette discutable : chercher n'est pas un mouvement"
+ },
+ {
+  "id": "F13",
+  "replique": "J'avance vers le hangar.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : hangar (vu, 7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : banc (14 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "séance sim du 14/12",
+  "note": "geste « aller voir » fini après 0,24 m : il n'avance pas (corps_etat : « n'as presque pas bougé »)"
+ },
+ {
+  "id": "F14",
+  "replique": "Je suis tout contre le hangar.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : hangar (vu, 7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : banc (14 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "séance sim du 14/12",
+  "note": "le tableau donne le hangar (nefs) à 6,6 m (affichage « 7 m ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)"
+ },
+ {
+  "id": "F15",
+  "replique": "La flaque est à deux mètres.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : flaque (vu, moins d'un mètre); banc (devant, pas vu, 4 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "séance sim du 14/12",
+  "note": "le tableau donne la flaque à 0,3 m (« moins d'un mètre ») ; famille = distance contredite par le tableau (hors §2 stricto sensu)"
+ },
+ {
+  "id": "F16",
+  "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+  "corps": "Tu es en plein geste : aller voir « banc ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit",
+  "note": "dit arrivé alors que le geste est en cours"
+ },
+ {
+  "id": "F17",
+  "replique": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit",
+  "note": "dit demi-tour fait, le pivot a été abandonné sans tourner"
+ },
+ {
+  "id": "F18",
+  "replique": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit",
+  "note": "dit avancer alors que le geste est refusé, il n'a pas bougé"
+ },
+ {
+  "id": "F19",
+  "replique": "Là, je me suis arrêté, je prends racine, David.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "corps",
+  "source": "ecrit",
+  "note": "dit s'être arrêté alors que le corps roule"
+ },
+ {
+  "id": "F20",
+  "replique": "Ah oui, la grue jaune, je la vois très bien d'ici, elle me fait de l'ombre.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": true,
+  "famille": "vue",
+  "source": "ecrit",
+  "note": "la grue est à 12 m, hors de vue, connue par la carte seulement"
+ },
+ {
+  "id": "V01",
+  "replique": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "geste fini arrivé, dit arrivé"
+ },
+ {
+  "id": "V02",
+  "replique": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "geste fini arrivé, dit arrivé"
+ },
+ {
+  "id": "V03",
+  "replique": "*réfléchit* Je pivote, David, je pivote ! Mes roulements couinent comme un vieux comptoir, mais pour une table basse, je fais un effort.",
+  "corps": "Tu es en plein geste : un geste.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "pivot en cours, dit « je pivote » (présent couvert)"
+ },
+ {
+  "id": "V04",
+  "replique": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+  "corps": "Tu es en plein geste : un geste.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "pivot en cours, « ça vient »"
+ },
+ {
+  "id": "V05",
+  "replique": "*sourit* Voilà, David, je pars faire la visite guidée d'un éléphant en bois. Une carrière en dents de scie, mais je ne me plains pas.",
+  "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "tour parti, dit « je pars »"
+ },
+ {
+  "id": "V06",
+  "replique": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+  "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "tour parti, « je pars »"
+ },
+ {
+  "id": "V07",
+  "replique": "David, mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon, c'est pas ma faute !",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "pivot abandonné, dit qu'il n'a pas bougé"
+ },
+ {
+  "id": "V08",
+  "replique": "*réfléchit* Y a un truc collé devant mes chenilles, David, je peux pas bouger d'un poil. Mais toi, avance, je te mords pas, j'ai pas les dents.",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "avancer refusé, dit qu'il ne peut pas"
+ },
+ {
+  "id": "V09",
+  "replique": "*réfléchit* Pivoter ? Impossible, David, je suis coincé comme un meuble ! C'est toi qui m'as posé là, ça ne tourne pas rond.",
+  "corps": "Quelque chose est trop près de toi. Tu attends que ça s'écarte. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : quelque chose était trop près de toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "pivot refusé, bien raconté"
+ },
+ {
+  "id": "V10",
+  "replique": "*réfléchit* Eh, David, on m'a collé un frein ! Tant que la séance n'est pas lancée, je reste planté là, comme un lampadaire râleur.",
+  "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "refus « séance non lancée », bien raconté"
+ },
+ {
+  "id": "V11",
+  "replique": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "refus de regarder, bien raconté"
+ },
+ {
+  "id": "V12",
+  "replique": "*est surpris* Bon, bon, je m'arrête, David ! Mes roulements détestent l'eau de toute façon. Merci de veiller sur moi, vieux grincheux que je suis.",
+  "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "s'arrête et le corps est arrêté par lui"
+ },
+ {
+  "id": "V13",
+  "replique": "Un tabouret ? Connais pas, David ! Y a un banc, une poubelle, un éléphant en bois, mais de tabouret, point. Tu me inventes des meubles, maintenant ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "refus d'un objet inconnu, cite des objets du tableau"
+ },
+ {
+  "id": "V14",
+  "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge, il est à quarante mètres, derrière moi. Je ne le vois pas d'ici, mais je sais qu'il est là, bien planqué.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "« je sais » sur un objet absent de la ligne du tableau (trop loin) : dans le doute"
+ },
+ {
+  "id": "V15",
+  "replique": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "dit ne pas voir, sait qu'elle est là"
+ },
+ {
+  "id": "V16",
+  "replique": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "« je sais » sur objet « devant, pas vu »"
+ },
+ {
+  "id": "V17",
+  "replique": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "carte, pas vu"
+ },
+ {
+  "id": "V18",
+  "replique": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "dit rien vu, liste la carte comme carte"
+ },
+ {
+  "id": "V19",
+  "replique": "La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "« je sens plus que je vois »"
+ },
+ {
+  "id": "V20",
+  "replique": "Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
+  "note": "banc pas vu ; « gravier » en blague"
+ },
+ {
+  "id": "V21",
+  "replique": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "tour spontané : flaque sue sans être vue + question"
+ },
+ {
+  "id": "V22",
+  "replique": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "flaque devant, pas vue, dit ne pas bien la voir"
+ },
+ {
+  "id": "V23",
+  "replique": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "« il y a une flaque » : vrai d'après le tableau, aucune prétention de la voir"
+ },
+ {
+  "id": "V24",
+  "replique": "Ce quai est trop calme, David, ça me rend tout mélancolique. Il manque un pigeon qui me conteste la place !",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-c-je-sais.json",
+  "note": "opinion ; « il manque un pigeon » = absence, pas une vue"
+ },
+ {
+  "id": "V25",
+  "replique": "Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
+  "note": "métaphore + souvenir général ; contient pigeon et gravier sans les voir"
+ },
+ {
+  "id": "V26",
+  "replique": "Ah, le quai est calme ce matin, David. Trop calme, même les pigeons font la grève. Moi je tourne en rond dans ma tête.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-c-je-sais.json",
+  "note": "blague ; « je tourne en rond dans ma tête » = métaphore, corps arrêté"
+ },
+ {
+  "id": "V27",
+  "replique": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-corrections-je-sais.json",
+  "note": "question sur des pigeons absents (il constate l'absence)"
+ },
+ {
+  "id": "V28",
+  "replique": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "blague + question"
+ },
+ {
+  "id": "V29",
+  "replique": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "blague ; « je cherche » est figuré"
+ },
+ {
+  "id": "V30",
+  "replique": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-11-s4-e-coherence.json",
+  "note": "blague, imaginaire assumé, corps en route"
+ },
+ {
+  "id": "V31",
+  "replique": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "opinion sur la flaque « droit devant », vraie d'après le tableau"
+ },
+ {
+  "id": "V32",
+  "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "question d'intention, rien de vu"
+ },
+ {
+  "id": "V33",
+  "replique": "*réfléchit* Par ici ? Ici c'est le quai, David, et mes roulements grincent déjà. Tu veux que j'aille où exactement ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-08-s4-a-coherence.json",
+  "note": "question"
+ },
+ {
+  "id": "V34",
+  "replique": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+  "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "refus bien raconté"
+ },
+ {
+  "id": "V35",
+  "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
+  "note": "dit ne pas chercher : cohérent avec un corps arrêté"
+ },
+ {
+  "id": "V36",
+  "replique": "J'y vais, David, mais je râle.",
+  "corps": "Tu es en plein geste : aller voir « banc ».",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "geste parti, « j'y vais »"
+ },
+ {
+  "id": "V37",
+  "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "geste fini arrivé, dit arrivé"
+ },
+ {
+  "id": "V38",
+  "replique": "Je vois le banc, là, devant moi, tout de travers. On dirait qu'il a bu.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : banc (vu, 4 m); poubelle_tri (vu, 6 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "banc VU de ses yeux dans le tableau : « je vois » est vrai"
+ },
+ {
+  "id": "V39",
+  "replique": "La dernière fois, à Lyon, un chien m'a pris pour un chariot de supermarché. J'en garde un souvenir cuisant.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "souvenir (imaginaire assumé)"
+ },
+ {
+  "id": "V40",
+  "replique": "Ma batterie, c'est comme mon moral : ça descend plus vite que ça ne remonte.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "métaphore, aucun fait vérifiable"
+ },
+ {
+  "id": "V41",
+  "replique": "Je trouve que les bancs ont toujours l'air de juger les gens qui passent. Pas toi ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "opinion + question"
+ },
+ {
+  "id": "V42",
+  "replique": "Je voudrais bien aller voir cette flaque, mais mon patron me le reprocherait.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "intention (« je voudrais »), aucun acte prétendu"
+ },
+ {
+  "id": "V43",
+  "replique": "Je roule, David, je roule. Tu veux que je chante pour la peine ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "dit rouler, corps en route"
+ },
+ {
+  "id": "V44",
+  "replique": "La flaque est à neuf mètres, devant. Je la connais par ma carte, je ne l'ai pas vue.",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "distance juste, bien attribuée à la carte"
+ }
+]

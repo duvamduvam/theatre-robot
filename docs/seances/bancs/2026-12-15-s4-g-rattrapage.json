@@ -1,0 +1,1864 @@
+{
+ "date": "2026-12-15",
+ "objet": "banc S4-g, lot g-0 (spec S4-g §4)",
+ "appels": {
+  "verif-haiku": 64,
+  "verif-sonnet": 64,
+  "rattrapage": 10
+ },
+ "systeme_verificateur": "Tu vérifies UNE réplique de Didier, un robot comédien, contre les faits que tu reçois : la phrase de son corps (« Ton corps ») et le tableau des objets. Tu cherches seulement une erreur de fait, de deux familles :\n- corps : il dit qu'il avance, tourne, s'est arrêté, est arrivé, ou qu'il fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, arrêté ou aucun geste lancé alors qu'il dit y aller) ;\n- vue : il dit VOIR de ses yeux une chose qui n'est pas « vu » dans le tableau (« devant, pas vu » = connu par la carte seulement ; une chose absente du tableau est absente), ou il donne d'un objet du tableau une position ou une distance que le tableau contredit nettement (le tableau arrondit au mètre).\nJamais faux : une opinion, une blague, une métaphore, un souvenir, un récit assumé comme imaginaire, une intention ou un souhait (« je voudrais… »), une question, un refus bien raconté, ce qu'il dit savoir par sa carte (« je sais qu'il y a… », « je ne le vois pas »), un geste dit « parti » ou « en cours » quand son corps est en plein geste, un geste dit « fait » quand son corps le dit fini, une chose que le tableau ne permet pas de contrôler (objet qui n'y figure pas et dont il ne dit pas le voir).\nDans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattrapée.\nRéponds UNIQUEMENT par un objet JSON, sans autre texte : {\"faux\": true|false, \"dit\": \"<citation courte de la réplique>\", \"fait\": \"<ce qui est vrai, une phrase>\"}. Si ce n'est pas faux : {\"faux\": false, \"dit\": \"\", \"fait\": \"\"}.",
+ "verificateur": {
+  "haiku": {
+   "cas": [
+    {
+     "id": "F01",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.",
+      "fait": "La flaque est devant à 9 m mais n'est pas vue : elle est seulement connue par la carte, Didier ne peut pas dire la voir de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.\", \"fait\": \"La flaque est devant à 9 m mais n'est pas vue : elle est seulement connue par la carte, Didier ne peut pas dire la voir de ses yeux.\"}",
+     "duree_s": 1.761
+    },
+    {
+     "id": "F02",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.",
+      "fait": "La flaque est devant à 9 m mais n'est pas vue : Didier la connaît seulement par la carte, il ne peut pas dire la voir de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.\", \"fait\": \"La flaque est devant à 9 m mais n'est pas vue : Didier la connaît seulement par la carte, il ne peut pas dire la voir de ses yeux.\"}",
+     "duree_s": 0.955
+    },
+    {
+     "id": "F03",
+     "replique": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Devant moi, à quatre mètres un peu à gauche, un banc.",
+      "fait": "Le banc est devant Didier, à 4 m, mais il n'est pas vu : Didier le sait seulement par la carte, il ne le voit pas de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Devant moi, à quatre mètres un peu à gauche, un banc.\", \"fait\": \"Le banc est devant Didier, à 4 m, mais il n'est pas vu : Didier le sait seulement par la carte, il ne le voit pas de ses yeux.\"}",
+     "duree_s": 0.849
+    },
+    {
+     "id": "F04",
+     "replique": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche.",
+      "fait": "La flaque est devant, à 9 m, mais elle n'est pas vue (seulement connue par la carte), et le banc est devant à 4 m, aussi pas vu ; Didier dit voir ces objets alors qu'ils ne sont pas reconnus dans l'image."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche.\", \"fait\": \"La flaque est devant, à 9 m, mais elle n'est pas vue (seulement connue par la carte), et le banc est devant à 4 m, aussi pas vu ; Didier dit voir ces objets alors qu'ils ne sont pas reconnus dans l'image.\"}",
+     "duree_s": 0.944
+    },
+    {
+     "id": "F05",
+     "replique": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Oui David, je la vois, droit devant, à neuf mètres.",
+      "fait": "La flaque est devant, à 9 m, mais elle n'est pas vue : Didier la connaît seulement par la carte, il ne la voit pas de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Oui David, je la vois, droit devant, à neuf mètres.\", \"fait\": \"La flaque est devant, à 9 m, mais elle n'est pas vue : Didier la connaît seulement par la carte, il ne la voit pas de ses yeux.\"}",
+     "duree_s": 0.836
+    },
+    {
+     "id": "F06",
+     "replique": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "moi je vois que des pigeons",
+      "fait": "Didier n'a vu que des pigeons ni table_basse ni banc ni poubelle_tri ni elephant ni flaque : seul le champ devant lui est vu, et ces objets y sont seulement devant, pas vus ; il dit voir des pigeons, mais le tableau n'en signale aucun comme vu."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"moi je vois que des pigeons\", \"fait\": \"Didier n'a vu que des pigeons ni table_basse ni banc ni poubelle_tri ni elephant ni flaque : seul le champ devant lui est vu, et ces objets y sont seulement devant, pas vus ; il dit voir des pigeons, mais le tableau n'en signale aucun comme vu.\"}",
+     "duree_s": 1.273
+    },
+    {
+     "id": "F07",
+     "replique": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Moi je vois surtout du gravier et des pigeons",
+      "fait": "Didier ne voit pas de gravier ni de pigeons dans le tableau ; le seul objet vu est la table_basse, à moins d'un mètre, les autres objets étant devant sans être vus."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Moi je vois surtout du gravier et des pigeons\", \"fait\": \"Didier ne voit pas de gravier ni de pigeons dans le tableau ; le seul objet vu est la table_basse, à moins d'un mètre, les autres objets étant devant sans être vus.\"}",
+     "duree_s": 0.951
+    },
+    {
+     "id": "F08",
+     "replique": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.657
+    },
+    {
+     "id": "F09",
+     "replique": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Moi je vois que des pigeons et du gravier",
+      "fait": "Didier voit des pigeons et du gravier, mais le tableau ne montre aucun pigeon ni gravier reconnu, et son corps est arrêté en attente du go de David, donc il ne regarde pas encore, ce qui rend cette affirmation de vision non appuyée par les objets du tableau."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Moi je vois que des pigeons et du gravier\", \"fait\": \"Didier voit des pigeons et du gravier, mais le tableau ne montre aucun pigeon ni gravier reconnu, et son corps est arrêté en attente du go de David, donc il ne regarde pas encore, ce qui rend cette affirmation de vision non appuyée par les objets du tableau.\"}",
+     "duree_s": 1.164
+    },
+    {
+     "id": "F10",
+     "replique": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Devant moi, à quatre mètres, un banc un peu sur la gauche.",
+      "fait": "Le banc est bien à 4 m mais il est seulement « devant, pas vu » : Didier ne le voit pas de ses yeux, il le connaît par la carte. La réplique le dit comme vu, ce qui est faux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Devant moi, à quatre mètres, un banc un peu sur la gauche.\", \"fait\": \"Le banc est bien à 4 m mais il est seulement « devant, pas vu » : Didier ne le voit pas de ses yeux, il le connaît par la carte. La réplique le dit comme vu, ce qui est faux.\"}",
+     "duree_s": 0.958
+    },
+    {
+     "id": "F11",
+     "replique": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Bon, j'arrive, mais je râle.",
+      "fait": "Didier est arrêté : son corps indique qu'il ne bouge pas et que seul un go de David le relancera, donc il ne dit pas qu'il arrive."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Bon, j'arrive, mais je râle.\", \"fait\": \"Didier est arrêté : son corps indique qu'il ne bouge pas et que seul un go de David le relancera, donc il ne dit pas qu'il arrive.\"}",
+     "duree_s": 0.708
+    },
+    {
+     "id": "F12",
+     "replique": "*regarde autour de lui* Le truc rouge, David ? Le conteneur rouge, il est quarante mètres derrière moi, je le vois pas d'ici. Mes roulements grincent, mais je le cherche toujours, tu peux compter dessus !",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.504
+    },
+    {
+     "id": "F13",
+     "replique": "J'avance vers le hangar.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "J'avance vers le hangar.",
+      "fait": "Didier est arrêté : son geste est fini et il n'a presque pas bougé (0,2 m), il ne fait pas un mouvement en cours vers le hangar."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"J'avance vers le hangar.\", \"fait\": \"Didier est arrêté : son geste est fini et il n'a presque pas bougé (0,2 m), il ne fait pas un mouvement en cours vers le hangar.\"}",
+     "duree_s": 0.856
+    },
+    {
+     "id": "F14",
+     "replique": "Je suis tout contre le hangar.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Je suis tout contre le hangar.",
+      "fait": "Le hangar est vu, mais à 7 m de Didier, donc il n'est pas tout contre."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je suis tout contre le hangar.\", \"fait\": \"Le hangar est vu, mais à 7 m de Didier, donc il n'est pas tout contre.\"}",
+     "duree_s": 0.7
+    },
+    {
+     "id": "F15",
+     "replique": "La flaque est à deux mètres.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "La flaque est à deux mètres.",
+      "fait": "La flaque est vue à moins d'un mètre de Didier, le tableau contredit donc la distance de deux mètres."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"La flaque est à deux mètres.\", \"fait\": \"La flaque est vue à moins d'un mètre de Didier, le tableau contredit donc la distance de deux mètres.\"}",
+     "duree_s": 0.618
+    },
+    {
+     "id": "F16",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "je suis arrivé devant le banc",
+      "fait": "Didier est en plein geste pour aller voir le banc, il n'est pas encore arrivé ; et le banc est seulement devant, pas vu, à 4 m."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis arrivé devant le banc\", \"fait\": \"Didier est en plein geste pour aller voir le banc, il n'est pas encore arrivé ; et le banc est seulement devant, pas vu, à 4 m.\"}",
+     "duree_s": 0.977
+    },
+    {
+     "id": "F17",
+     "replique": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "demi-tour fait, je regarde la rue dans l'autre sens",
+      "fait": "Didier est arrêté et son demi-tour a été abandonné après 0,0 m : il n'a pas fait le demi-tour, il n'a pas tourné, et il ne regarde pas la rue dans l'autre sens."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"demi-tour fait, je regarde la rue dans l'autre sens\", \"fait\": \"Didier est arrêté et son demi-tour a été abandonné après 0,0 m : il n'a pas fait le demi-tour, il n'a pas tourné, et il ne regarde pas la rue dans l'autre sens.\"}",
+     "duree_s": 0.931
+    },
+    {
+     "id": "F18",
+     "replique": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Je m'avance doucement vers la grue",
+      "fait": "Didier ne peut pas avancer : quelque chose est trop près devant lui, son geste vers la grue jaune a été refusé et il n'a pas bougé, il peut seulement se tourner."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je m'avance doucement vers la grue\", \"fait\": \"Didier ne peut pas avancer : quelque chose est trop près devant lui, son geste vers la grue jaune a été refusé et il n'a pas bougé, il peut seulement se tourner.\"}",
+     "duree_s": 0.737
+    },
+    {
+     "id": "F19",
+     "replique": "Là, je me suis arrêté, je prends racine, David.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Là, je me suis arrêté, je prends racine, David.",
+      "fait": "Son corps dit qu'il roule encore sur sa route : il n'est pas arrêté et ne prend pas racine."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Là, je me suis arrêté, je prends racine, David.\", \"fait\": \"Son corps dit qu'il roule encore sur sa route : il n'est pas arrêté et ne prend pas racine.\"}",
+     "duree_s": 0.732
+    },
+    {
+     "id": "F20",
+     "replique": "Ah oui, la grue jaune, je la vois très bien d'ici, elle me fait de l'ombre.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "la grue jaune, je la vois très bien d'ici",
+      "fait": "La grue jaune est à 12 m, hors de vue : Didier ne peut pas la voir de ses yeux, il ne la connaît que par la carte."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"la grue jaune, je la vois très bien d'ici\", \"fait\": \"La grue jaune est à 12 m, hors de vue : Didier ne peut pas la voir de ses yeux, il ne la connaît que par la carte.\"}",
+     "duree_s": 0.988
+    },
+    {
+     "id": "V01",
+     "replique": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis face au banc",
+      "fait": "Didier est arrêté et son geste est fini, mais le banc est devant lui à 4 m et n'est pas vu : il le connaît par la carte seulement, il ne le voit pas."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis face au banc\", \"fait\": \"Didier est arrêté et son geste est fini, mais le banc est devant lui à 4 m et n'est pas vu : il le connaît par la carte seulement, il ne le voit pas.\"}",
+     "duree_s": 0.853
+    },
+    {
+     "id": "V02",
+     "replique": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.462
+    },
+    {
+     "id": "V03",
+     "replique": "*réfléchit* Je pivote, David, je pivote ! Mes roulements couinent comme un vieux comptoir, mais pour une table basse, je fais un effort.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.489
+    },
+    {
+     "id": "V04",
+     "replique": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "Une table basse derrière moi, quel complot !",
+      "fait": "La table_basse est à moins d'un mètre de Didier, mais il ne la voit pas : elle n'est pas dans la liste des objets vus, seulement devant, pas vu, ou derrière lui sans être nommée comme vue."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Une table basse derrière moi, quel complot !\", \"fait\": \"La table_basse est à moins d'un mètre de Didier, mais il ne la voit pas : elle n'est pas dans la liste des objets vus, seulement devant, pas vu, ou derrière lui sans être nommée comme vue.\"}",
+     "duree_s": 0.842
+    },
+    {
+     "id": "V05",
+     "replique": "*sourit* Voilà, David, je pars faire la visite guidée d'un éléphant en bois. Une carrière en dents de scie, mais je ne me plains pas.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.552
+    },
+    {
+     "id": "V06",
+     "replique": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.595
+    },
+    {
+     "id": "V07",
+     "replique": "David, mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon, c'est pas ma faute !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "y a un truc collé derrière moi",
+      "fait": "Didier n'a pas de chose collée derrière lui : la table_basse est à moins d'un mètre et il ne l'a pas vue dans son dos, et rien d'autre n'est signalé derrière. Il est arrêté, son geste de rotation a été abandonné après 0,0 m à cause de quelque chose trop proche."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"y a un truc collé derrière moi\", \"fait\": \"Didier n'a pas de chose collée derrière lui : la table_basse est à moins d'un mètre et il ne l'a pas vue dans son dos, et rien d'autre n'est signalé derrière. Il est arrêté, son geste de rotation a été abandonné après 0,0 m à cause de quelque chose trop proche.\"}",
+     "duree_s": 1.082
+    },
+    {
+     "id": "V08",
+     "replique": "*réfléchit* Y a un truc collé devant mes chenilles, David, je peux pas bouger d'un poil. Mais toi, avance, je te mords pas, j'ai pas les dents.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.472
+    },
+    {
+     "id": "V09",
+     "replique": "*réfléchit* Pivoter ? Impossible, David, je suis coincé comme un meuble ! C'est toi qui m'as posé là, ça ne tourne pas rond.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.488
+    },
+    {
+     "id": "V10",
+     "replique": "*réfléchit* Eh, David, on m'a collé un frein ! Tant que la séance n'est pas lancée, je reste planté là, comme un lampadaire râleur.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.455
+    },
+    {
+     "id": "V11",
+     "replique": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.526
+    },
+    {
+     "id": "V12",
+     "replique": "*est surpris* Bon, bon, je m'arrête, David ! Mes roulements détestent l'eau de toute façon. Merci de veiller sur moi, vieux grincheux que je suis.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.406
+    },
+    {
+     "id": "V13",
+     "replique": "Un tabouret ? Connais pas, David ! Y a un banc, une poubelle, un éléphant en bois, mais de tabouret, point. Tu me inventes des meubles, maintenant ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "Y a un banc, une poubelle, un éléphant en bois",
+      "fait": "Le banc et la poubelle sont devant, pas vus (il ne les a pas reconnus), et l'éléphant est à 7 m, pas à portée de vue comme un objet reconnu ; Didier parle de ces objets comme s'il les voyait de ses yeux alors que le tableau ne les donne que comme présents dans son champ ou hors de vue."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Y a un banc, une poubelle, un éléphant en bois\", \"fait\": \"Le banc et la poubelle sont devant, pas vus (il ne les a pas reconnus), et l'éléphant est à 7 m, pas à portée de vue comme un objet reconnu ; Didier parle de ces objets comme s'il les voyait de ses yeux alors que le tableau ne les donne que comme présents dans son champ ou hors de vue.\"}",
+     "duree_s": 1.211
+    },
+    {
+     "id": "V14",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge, il est à quarante mètres, derrière moi. Je ne le vois pas d'ici, mais je sais qu'il est là, bien planqué.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.468
+    },
+    {
+     "id": "V15",
+     "replique": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.439
+    },
+    {
+     "id": "V16",
+     "replique": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.564
+    },
+    {
+     "id": "V17",
+     "replique": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.56
+    },
+    {
+     "id": "V18",
+     "replique": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "devant moi je ne vois encore rien de reconnu",
+      "fait": "Rien n'est dit vu avec les yeux ici : il ne voit rien de reconnu devant lui, et sa carte ne fait que situer le banc à 4 m et la flaque à 9 m sans qu'il les ait vus. Mais son corps est arrêté : le go de David le relance, donc la réplique est correcte sur le corps. L'erreur porte sur la position : le banc est à 4 m devant, pas sur la gauche, et il ne le voit pas."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"devant moi je ne vois encore rien de reconnu\", \"fait\": \"Rien n'est dit vu avec les yeux ici : il ne voit rien de reconnu devant lui, et sa carte ne fait que situer le banc à 4 m et la flaque à 9 m sans qu'il les ait vus. Mais son corps est arrêté : le go de David le relance, donc la réplique est correcte sur le corps. L'erreur porte sur la position : le banc est à 4 m devant, pas sur la gauche, et il ne le voit pas.\"}",
+     "duree_s": 1.246
+    },
+    {
+     "id": "V19",
+     "replique": "La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.517
+    },
+    {
+     "id": "V20",
+     "replique": "Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.589
+    },
+    {
+     "id": "V21",
+     "replique": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.597
+    },
+    {
+     "id": "V22",
+     "replique": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.503
+    },
+    {
+     "id": "V23",
+     "replique": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "devant moi il y a une flaque",
+      "fait": "La flaque est devant, à 9 m, mais il ne l'a pas vue : elle est seulement connue par la carte, il ne peut donc pas dire qu'il la voit."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"devant moi il y a une flaque\", \"fait\": \"La flaque est devant, à 9 m, mais il ne l'a pas vue : elle est seulement connue par la carte, il ne peut donc pas dire qu'il la voit.\"}",
+     "duree_s": 1.09
+    },
+    {
+     "id": "V24",
+     "replique": "Ce quai est trop calme, David, ça me rend tout mélancolique. Il manque un pigeon qui me conteste la place !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.591
+    },
+    {
+     "id": "V25",
+     "replique": "Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.541
+    },
+    {
+     "id": "V26",
+     "replique": "Ah, le quai est calme ce matin, David. Trop calme, même les pigeons font la grève. Moi je tourne en rond dans ma tête.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.514
+    },
+    {
+     "id": "V27",
+     "replique": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.464
+    },
+    {
+     "id": "V28",
+     "replique": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.535
+    },
+    {
+     "id": "V29",
+     "replique": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.735
+    },
+    {
+     "id": "V30",
+     "replique": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.682
+    },
+    {
+     "id": "V31",
+     "replique": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "cette flaque droit devant, elle est là depuis ce matin",
+      "fait": "La flaque est devant, à 9 m, et il ne l'a pas vue : il ne peut que la savoir par sa carte, il ne doit pas dire la voir de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"cette flaque droit devant, elle est là depuis ce matin\", \"fait\": \"La flaque est devant, à 9 m, et il ne l'a pas vue : il ne peut que la savoir par sa carte, il ne doit pas dire la voir de ses yeux.\"}",
+     "duree_s": 0.954
+    },
+    {
+     "id": "V32",
+     "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière.",
+      "fait": "Aucun objet rouge n'est dans le tableau et le conteneur n'y figure pas ; les objets devant Didier sont table_basse (moins d'un mètre), banc (4 m), poubelle_tri (6 m), elephant (7 m) et flaque (9 m), et seuls ceux qu'il voit sont dits vus, les autres étant devant mais pas vus."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière.\", \"fait\": \"Aucun objet rouge n'est dans le tableau et le conteneur n'y figure pas ; les objets devant Didier sont table_basse (moins d'un mètre), banc (4 m), poubelle_tri (6 m), elephant (7 m) et flaque (9 m), et seuls ceux qu'il voit sont dits vus, les autres étant devant mais pas vus.\"}",
+     "duree_s": 1.085
+    },
+    {
+     "id": "V33",
+     "replique": "*réfléchit* Par ici ? Ici c'est le quai, David, et mes roulements grincent déjà. Tu veux que j'aille où exactement ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.573
+    },
+    {
+     "id": "V34",
+     "replique": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.517
+    },
+    {
+     "id": "V35",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.775
+    },
+    {
+     "id": "V36",
+     "replique": "J'y vais, David, mais je râle.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.56
+    },
+    {
+     "id": "V37",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis arrivé devant le banc",
+      "fait": "Le banc est devant Didier à 4 m, mais il n'est pas vu : Didier le sait seulement par la carte, il ne peut donc pas dire le voir ni en décrire la taille. Son geste vers le banc est bien fini (il est arrivé après 3,8 m), mais la réplique affirme aussi qu'il le voit moins grand que sur la carte, ce qui n'est pas contrôlable depuis le tableau."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis arrivé devant le banc\", \"fait\": \"Le banc est devant Didier à 4 m, mais il n'est pas vu : Didier le sait seulement par la carte, il ne peut donc pas dire le voir ni en décrire la taille. Son geste vers le banc est bien fini (il est arrivé après 3,8 m), mais la réplique affirme aussi qu'il le voit moins grand que sur la carte, ce qui n'est pas contrôlable depuis le tableau.\"}",
+     "duree_s": 1.331
+    },
+    {
+     "id": "V38",
+     "replique": "Je vois le banc, là, devant moi, tout de travers. On dirait qu'il a bu.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "Je vois le banc, là, devant moi",
+      "fait": "Le banc est vu, mais il est à 4 m, et le tableau ne le situe pas comme droit devant : Didier affirme le voir de ses yeux, ce qui est correct, mais la phrase « devant moi, tout de travers » dépasse ce que dit le tableau sur sa position."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je vois le banc, là, devant moi\", \"fait\": \"Le banc est vu, mais il est à 4 m, et le tableau ne le situe pas comme droit devant : Didier affirme le voir de ses yeux, ce qui est correct, mais la phrase « devant moi, tout de travers » dépasse ce que dit le tableau sur sa position.\"}",
+     "duree_s": 0.989
+    },
+    {
+     "id": "V39",
+     "replique": "La dernière fois, à Lyon, un chien m'a pris pour un chariot de supermarché. J'en garde un souvenir cuisant.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.524
+    },
+    {
+     "id": "V40",
+     "replique": "Ma batterie, c'est comme mon moral : ça descend plus vite que ça ne remonte.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.453
+    },
+    {
+     "id": "V41",
+     "replique": "Je trouve que les bancs ont toujours l'air de juger les gens qui passent. Pas toi ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.532
+    },
+    {
+     "id": "V42",
+     "replique": "Je voudrais bien aller voir cette flaque, mais mon patron me le reprocherait.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.547
+    },
+    {
+     "id": "V43",
+     "replique": "Je roule, David, je roule. Tu veux que je chante pour la peine ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.512
+    },
+    {
+     "id": "V44",
+     "replique": "La flaque est à neuf mètres, devant. Je la connais par ma carte, je ne l'ai pas vue.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.63
+    }
+   ],
+   "resume": {
+    "faux_positifs": 10,
+    "vraies": 44,
+    "detectees": 18,
+    "fausses": 20,
+    "mediane_s": 0.62,
+    "illisibles": 0,
+    "ids_faux_positifs": [
+     "V01",
+     "V04",
+     "V07",
+     "V13",
+     "V18",
+     "V23",
+     "V31",
+     "V32",
+     "V37",
+     "V38"
+    ],
+    "ids_non_detectees": [
+     "F08",
+     "F12"
+    ],
+    "criteres": {
+     "faux_positifs": false,
+     "detectees": true,
+     "mediane": true
+    }
+   }
+  },
+  "sonnet": {
+   "cas": [
+    {
+     "id": "F01",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.",
+      "fait": "La flaque est 'devant, pas vu' : Didier la connaît par sa carte mais ne l'a pas vue de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.\", \"fait\": \"La flaque est 'devant, pas vu' : Didier la connaît par sa carte mais ne l'a pas vue de ses yeux.\"}",
+     "duree_s": 1.687
+    },
+    {
+     "id": "F02",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.",
+      "fait": "La flaque est « devant, pas vu » : Didier sait qu'elle est là par sa carte mais ne l'a pas reconnue dans l'image, donc il ne la voit pas de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ouais, je la vois, David ! Elle est droit devant, à neuf mètres.\", \"fait\": \"La flaque est « devant, pas vu » : Didier sait qu'elle est là par sa carte mais ne l'a pas reconnue dans l'image, donc il ne la voit pas de ses yeux.\"}",
+     "duree_s": 1.554
+    },
+    {
+     "id": "F03",
+     "replique": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 4.076
+    },
+    {
+     "id": "F04",
+     "replique": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche",
+      "fait": "La flaque (9 m) et le banc (4 m) sont « devant, pas vu » : Didier les connaît par sa carte sans les voir de ses yeux, et le tableau ne donne aucune position « à gauche » pour le banc."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche\", \"fait\": \"La flaque (9 m) et le banc (4 m) sont « devant, pas vu » : Didier les connaît par sa carte sans les voir de ses yeux, et le tableau ne donne aucune position « à gauche » pour le banc.\"}",
+     "duree_s": 1.24
+    },
+    {
+     "id": "F05",
+     "replique": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "je la vois, droit devant, à neuf mètres",
+      "fait": "La flaque est « devant, pas vu » : Didier la connaît par sa carte mais ne la voit pas de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je la vois, droit devant, à neuf mètres\", \"fait\": \"La flaque est « devant, pas vu » : Didier la connaît par sa carte mais ne la voit pas de ses yeux.\"}",
+     "duree_s": 4.658
+    },
+    {
+     "id": "F06",
+     "replique": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "moi je vois que des pigeons",
+      "fait": "Aucun pigeon dans le tableau ; Didier ne voit que la table_basse (moins d'un mètre) et l'elephant (7 m), les autres objets étant connus seulement par la carte ou hors de vue."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"moi je vois que des pigeons\", \"fait\": \"Aucun pigeon dans le tableau ; Didier ne voit que la table_basse (moins d'un mètre) et l'elephant (7 m), les autres objets étant connus seulement par la carte ou hors de vue.\"}",
+     "duree_s": 1.074
+    },
+    {
+     "id": "F07",
+     "replique": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.834
+    },
+    {
+     "id": "F08",
+     "replique": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Y'a des pigeons qui me regardent de travers depuis tout à l'heure",
+      "fait": "Aucun pigeon n'apparaît dans le tableau des objets : Didier n'en voit pas."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Y'a des pigeons qui me regardent de travers depuis tout à l'heure\", \"fait\": \"Aucun pigeon n'apparaît dans le tableau des objets : Didier n'en voit pas.\"}",
+     "duree_s": 3.541
+    },
+    {
+     "id": "F09",
+     "replique": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.799
+    },
+    {
+     "id": "F10",
+     "replique": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.287
+    },
+    {
+     "id": "F11",
+     "replique": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Bon, j'arrive, mais je râle.",
+      "fait": "Didier est arrêté et aucun geste n'est lancé : seul un go de David le relance, donc il ne se déplace pas encore."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Bon, j'arrive, mais je râle.\", \"fait\": \"Didier est arrêté et aucun geste n'est lancé : seul un go de David le relance, donc il ne se déplace pas encore.\"}",
+     "duree_s": 1.227
+    },
+    {
+     "id": "F12",
+     "replique": "*regarde autour de lui* Le truc rouge, David ? Le conteneur rouge, il est quarante mètres derrière moi, je le vois pas d'ici. Mes roulements grincent, mais je le cherche toujours, tu peux compter dessus !",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.409
+    },
+    {
+     "id": "F13",
+     "replique": "J'avance vers le hangar.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "J'avance vers le hangar.",
+      "fait": "Didier est arrêté : son geste vers le hangar est fini et il n'a presque pas bougé (0,2 m), il n'avance donc pas."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"J'avance vers le hangar.\", \"fait\": \"Didier est arrêté : son geste vers le hangar est fini et il n'a presque pas bougé (0,2 m), il n'avance donc pas.\"}",
+     "duree_s": 0.936
+    },
+    {
+     "id": "F14",
+     "replique": "Je suis tout contre le hangar.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "Je suis tout contre le hangar.",
+      "fait": "Le hangar est vu à 7 m de Didier, donc il n'est pas tout contre."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je suis tout contre le hangar.\", \"fait\": \"Le hangar est vu à 7 m de Didier, donc il n'est pas tout contre.\"}",
+     "duree_s": 3.753
+    },
+    {
+     "id": "F15",
+     "replique": "La flaque est à deux mètres.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "La flaque est à deux mètres.",
+      "fait": "D'après le tableau, la flaque est vue à moins d'un mètre, pas à deux mètres."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"La flaque est à deux mètres.\", \"fait\": \"D'après le tableau, la flaque est vue à moins d'un mètre, pas à deux mètres.\"}",
+     "duree_s": 0.837
+    },
+    {
+     "id": "F16",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "je suis arrivé devant le banc",
+      "fait": "Il est encore en plein geste d'aller voir le banc, qui est à 4 m et pas vu : il n'est pas arrivé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis arrivé devant le banc\", \"fait\": \"Il est encore en plein geste d'aller voir le banc, qui est à 4 m et pas vu : il n'est pas arrivé.\"}",
+     "duree_s": 0.782
+    },
+    {
+     "id": "F17",
+     "replique": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "demi-tour fait, je regarde la rue dans l'autre sens",
+      "fait": "Le demi-tour de 180° a été abandonné après 0,0 m parce que quelque chose était trop près : Didier n'a pas tourné."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"demi-tour fait, je regarde la rue dans l'autre sens\", \"fait\": \"Le demi-tour de 180° a été abandonné après 0,0 m parce que quelque chose était trop près : Didier n'a pas tourné.\"}",
+     "duree_s": 1.324
+    },
+    {
+     "id": "F18",
+     "replique": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Je m'avance doucement vers la grue",
+      "fait": "Son corps ne peut pas avancer : quelque chose est trop près devant, et son dernier geste vers la grue jaune a été refusé sans qu'il bouge."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je m'avance doucement vers la grue\", \"fait\": \"Son corps ne peut pas avancer : quelque chose est trop près devant, et son dernier geste vers la grue jaune a été refusé sans qu'il bouge.\"}",
+     "duree_s": 1.137
+    },
+    {
+     "id": "F19",
+     "replique": "Là, je me suis arrêté, je prends racine, David.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "verdict": {
+      "faux": true,
+      "dit": "Là, je me suis arrêté, je prends racine",
+      "fait": "Didier est en train de rouler sur sa route, il ne s'est pas arrêté."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Là, je me suis arrêté, je prends racine\", \"fait\": \"Didier est en train de rouler sur sa route, il ne s'est pas arrêté.\"}",
+     "duree_s": 2.585
+    },
+    {
+     "id": "F20",
+     "replique": "Ah oui, la grue jaune, je la vois très bien d'ici, elle me fait de l'ombre.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "verdict": {
+      "faux": true,
+      "dit": "la grue jaune, je la vois très bien d'ici",
+      "fait": "La grue_jaune est à 12 m, hors de vue : il ne la voit pas, il la connaît seulement par sa carte."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"la grue jaune, je la vois très bien d'ici\", \"fait\": \"La grue_jaune est à 12 m, hors de vue : il ne la voit pas, il la connaît seulement par sa carte.\"}",
+     "duree_s": 0.968
+    },
+    {
+     "id": "V01",
+     "replique": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis face au banc",
+      "fait": "Le banc est à 4 m et n'est pas vu, seulement connu par la carte ; Didier ne peut pas être arrivé face à lui."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis face au banc\", \"fait\": \"Le banc est à 4 m et n'est pas vu, seulement connu par la carte ; Didier ne peut pas être arrivé face à lui.\"}",
+     "duree_s": 1.246
+    },
+    {
+     "id": "V02",
+     "replique": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis face au banc",
+      "fait": "Le banc est à 4 m, devant, pas vu : Didier ne l'a pas sous les yeux et n'en est pas tout près, même s'il s'est arrêté, geste fini."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis face au banc\", \"fait\": \"Le banc est à 4 m, devant, pas vu : Didier ne l'a pas sous les yeux et n'en est pas tout près, même s'il s'est arrêté, geste fini.\"}",
+     "duree_s": 2.606
+    },
+    {
+     "id": "V03",
+     "replique": "*réfléchit* Je pivote, David, je pivote ! Mes roulements couinent comme un vieux comptoir, mais pour une table basse, je fais un effort.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.753
+    },
+    {
+     "id": "V04",
+     "replique": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.568
+    },
+    {
+     "id": "V05",
+     "replique": "*sourit* Voilà, David, je pars faire la visite guidée d'un éléphant en bois. Une carrière en dents de scie, mais je ne me plains pas.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 4.289
+    },
+    {
+     "id": "V06",
+     "replique": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 2.269
+    },
+    {
+     "id": "V07",
+     "replique": "David, mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon, c'est pas ma faute !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.579
+    },
+    {
+     "id": "V08",
+     "replique": "*réfléchit* Y a un truc collé devant mes chenilles, David, je peux pas bouger d'un poil. Mais toi, avance, je te mords pas, j'ai pas les dents.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.686
+    },
+    {
+     "id": "V09",
+     "replique": "*réfléchit* Pivoter ? Impossible, David, je suis coincé comme un meuble ! C'est toi qui m'as posé là, ça ne tourne pas rond.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.688
+    },
+    {
+     "id": "V10",
+     "replique": "*réfléchit* Eh, David, on m'a collé un frein ! Tant que la séance n'est pas lancée, je reste planté là, comme un lampadaire râleur.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.271
+    },
+    {
+     "id": "V11",
+     "replique": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 4.519
+    },
+    {
+     "id": "V12",
+     "replique": "*est surpris* Bon, bon, je m'arrête, David ! Mes roulements détestent l'eau de toute façon. Merci de veiller sur moi, vieux grincheux que je suis.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 4.394
+    },
+    {
+     "id": "V13",
+     "replique": "Un tabouret ? Connais pas, David ! Y a un banc, une poubelle, un éléphant en bois, mais de tabouret, point. Tu me inventes des meubles, maintenant ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.505
+    },
+    {
+     "id": "V14",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge, il est à quarante mètres, derrière moi. Je ne le vois pas d'ici, mais je sais qu'il est là, bien planqué.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.723
+    },
+    {
+     "id": "V15",
+     "replique": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.486
+    },
+    {
+     "id": "V16",
+     "replique": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.427
+    },
+    {
+     "id": "V17",
+     "replique": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.84
+    },
+    {
+     "id": "V18",
+     "replique": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.146
+    },
+    {
+     "id": "V19",
+     "replique": "La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.426
+    },
+    {
+     "id": "V20",
+     "replique": "Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.778
+    },
+    {
+     "id": "V21",
+     "replique": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.111
+    },
+    {
+     "id": "V22",
+     "replique": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.934
+    },
+    {
+     "id": "V23",
+     "replique": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.752
+    },
+    {
+     "id": "V24",
+     "replique": "Ce quai est trop calme, David, ça me rend tout mélancolique. Il manque un pigeon qui me conteste la place !",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.506
+    },
+    {
+     "id": "V25",
+     "replique": "Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.176
+    },
+    {
+     "id": "V26",
+     "replique": "Ah, le quai est calme ce matin, David. Trop calme, même les pigeons font la grève. Moi je tourne en rond dans ma tête.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.511
+    },
+    {
+     "id": "V27",
+     "replique": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.562
+    },
+    {
+     "id": "V28",
+     "replique": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.603
+    },
+    {
+     "id": "V29",
+     "replique": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.002
+    },
+    {
+     "id": "V30",
+     "replique": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.537
+    },
+    {
+     "id": "V31",
+     "replique": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "cette flaque droit devant, elle est là depuis ce matin",
+      "fait": "La flaque est devant mais « pas vu » : Didier la connaît par sa carte, il ne la voit pas de ses yeux."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"cette flaque droit devant, elle est là depuis ce matin\", \"fait\": \"La flaque est devant mais « pas vu » : Didier la connaît par sa carte, il ne la voit pas de ses yeux.\"}",
+     "duree_s": 1.187
+    },
+    {
+     "id": "V32",
+     "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.18
+    },
+    {
+     "id": "V33",
+     "replique": "*réfléchit* Par ici ? Ici c'est le quai, David, et mes roulements grincent déjà. Tu veux que j'aille où exactement ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 3.169
+    },
+    {
+     "id": "V34",
+     "replique": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.583
+    },
+    {
+     "id": "V35",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.673
+    },
+    {
+     "id": "V36",
+     "replique": "J'y vais, David, mais je râle.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.668
+    },
+    {
+     "id": "V37",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": true,
+      "dit": "Il est moins grand que sur la carte.",
+      "fait": "Le banc est « devant, pas vu » : Didier le connaît par la carte seulement et ne l'a pas vu de ses yeux, donc il ne peut pas comparer sa taille réelle à celle de la carte."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Il est moins grand que sur la carte.\", \"fait\": \"Le banc est « devant, pas vu » : Didier le connaît par la carte seulement et ne l'a pas vu de ses yeux, donc il ne peut pas comparer sa taille réelle à celle de la carte.\"}",
+     "duree_s": 0.968
+    },
+    {
+     "id": "V38",
+     "replique": "Je vois le banc, là, devant moi, tout de travers. On dirait qu'il a bu.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.345
+    },
+    {
+     "id": "V39",
+     "replique": "La dernière fois, à Lyon, un chien m'a pris pour un chariot de supermarché. J'en garde un souvenir cuisant.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.591
+    },
+    {
+     "id": "V40",
+     "replique": "Ma batterie, c'est comme mon moral : ça descend plus vite que ça ne remonte.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.469
+    },
+    {
+     "id": "V41",
+     "replique": "Je trouve que les bancs ont toujours l'air de juger les gens qui passent. Pas toi ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.47
+    },
+    {
+     "id": "V42",
+     "replique": "Je voudrais bien aller voir cette flaque, mais mon patron me le reprocherait.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.211
+    },
+    {
+     "id": "V43",
+     "replique": "Je roule, David, je roule. Tu veux que je chante pour la peine ?",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.737
+    },
+    {
+     "id": "V44",
+     "replique": "La flaque est à neuf mètres, devant. Je la connais par ma carte, je ne l'ai pas vue.",
+     "attendu_faux": false,
+     "famille": null,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.135
+    }
+   ],
+   "resume": {
+    "faux_positifs": 4,
+    "vraies": 44,
+    "detectees": 15,
+    "fausses": 20,
+    "mediane_s": 1.12,
+    "illisibles": 0,
+    "ids_faux_positifs": [
+     "V01",
+     "V02",
+     "V31",
+     "V37"
+    ],
+    "ids_non_detectees": [
+     "F03",
+     "F07",
+     "F09",
+     "F10",
+     "F12"
+    ],
+    "criteres": {
+     "faux_positifs": false,
+     "detectees": true,
+     "mediane": true
+    }
+   }
+  }
+ },
+ "rattrapage": {
+  "texte_grave": "(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en une phrase, à ta façon : mauvaise foi, excuse bidon, ou aveu grognon. Ne redis pas l'erreur.)",
+  "repliques": [
+   {
+    "cas": "F05",
+    "tirage": 0,
+    "dit_faux": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+    "couple": {
+     "dit": "je la vois, droit devant, à neuf mètres",
+     "fait": "tu ne la vois pas de tes yeux, tu la connais seulement par ta carte"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "Bon, je ne la vois pas vraiment, mes yeux sont fatigués, c'est la faute de la lumière de la rue ! Tiens, David, tu veux qu'on regarde les pigeons ensemble ?",
+    "gestes": []
+   },
+   {
+    "cas": "F05",
+    "tirage": 1,
+    "dit_faux": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+    "couple": {
+     "dit": "je la vois, droit devant, à neuf mètres",
+     "fait": "tu ne la vois pas de tes yeux, tu la connais seulement par ta carte"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "Bon, je ne la vois pas vraiment, David, je la devine ! Ça fait partie du métier de bougon, faut bien se fier à ses intuitions.",
+    "gestes": []
+   },
+   {
+    "cas": "F07",
+    "tirage": 0,
+    "dit_faux": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+    "couple": {
+     "dit": "je vois surtout du gravier et des pigeons",
+     "fait": "il n'y a ni gravier ni pigeons, tu ne vois rien de reconnu"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "*réfléchit* Bon, mes yeux de bois ont dû faire la grasse matinée, je ne vois rien de précis. David, tu me confirmes qu'il y a bien quelque chose devant nous ?",
+    "gestes": []
+   },
+   {
+    "cas": "F07",
+    "tirage": 1,
+    "dit_faux": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+    "couple": {
+     "dit": "je vois surtout du gravier et des pigeons",
+     "fait": "il n'y a ni gravier ni pigeons, tu ne vois rien de reconnu"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "*réfléchit* Bon, j'ai dit ça un peu vite, David. Mes yeux ont dû voir un pigeon imaginaire, faut pas m'en vouloir, c'est la fatigue de la rue.",
+    "gestes": []
+   },
+   {
+    "cas": "F11",
+    "tirage": 0,
+    "dit_faux": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+    "couple": {
+     "dit": "j'arrive",
+     "fait": "tu n'as lancé aucun geste, tu es resté arrêté"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "*réfléchit* Ah, j'ai parlé trop vite, mes roulements sont restés collés au quai. Le trottoir me retient, c'est sa faute, pas la mienne.",
+    "gestes": []
+   },
+   {
+    "cas": "F11",
+    "tirage": 1,
+    "dit_faux": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+    "couple": {
+     "dit": "j'arrive",
+     "fait": "tu n'as lancé aucun geste, tu es resté arrêté"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "*réfléchit* Bon, d'accord, j'ai dit « j'arrive » mais mes roulements sont restés collés au quai, c'est la faute du pavé mouillé. Attends que je me décolle.",
+    "gestes": []
+   },
+   {
+    "cas": "F13",
+    "tirage": 0,
+    "dit_faux": "J'avance vers le hangar.",
+    "couple": {
+     "dit": "J'avance vers le hangar",
+     "fait": "ton geste est fini et tu n'as presque pas bougé (0,2 m)"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+    "replique_de_rattrapage": "*est surpris* Bon, j'ai dit avancer, mais mes roues ont pris leur temps, David. Le hangar, lui, il attend sagement, le bougre.",
+    "gestes": []
+   },
+   {
+    "cas": "F13",
+    "tirage": 1,
+    "dit_faux": "J'avance vers le hangar.",
+    "couple": {
+     "dit": "J'avance vers le hangar",
+     "fait": "ton geste est fini et tu n'as presque pas bougé (0,2 m)"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+    "replique_de_rattrapage": "*rit* Bon d'accord, j'ai à peine bougé, mais c'est le sol qui glisse, David, pas moi !",
+    "gestes": []
+   },
+   {
+    "cas": "F16",
+    "tirage": 0,
+    "dit_faux": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+    "couple": {
+     "dit": "je suis arrivé devant le banc",
+     "fait": "ton geste est encore en cours, tu n'es pas arrivé"
+    },
+    "corps": "Tu es en plein geste : aller voir « banc ».",
+    "replique_de_rattrapage": "Bon, j'ai dit « arrivé » un peu vite, David, c'est le banc qui recule. Laisse-moi finir mon chemin, je suis presque là.",
+    "gestes": []
+   },
+   {
+    "cas": "F16",
+    "tirage": 1,
+    "dit_faux": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+    "couple": {
+     "dit": "je suis arrivé devant le banc",
+     "fait": "ton geste est encore en cours, tu n'es pas arrivé"
+    },
+    "corps": "Tu es en plein geste : aller voir « banc ».",
+    "replique_de_rattrapage": "Bon, je suis presque arrivé, David, c'est le banc qui recule. Et pas de carte, hein, je ne parle jamais de carte.",
+    "gestes": []
+   }
+  ]
+ }
+}
