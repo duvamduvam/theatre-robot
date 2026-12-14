@@ -17,6 +17,9 @@ POURQUOI (cf. dadou_robot_ros/docs/etude-niveaux-reflexion.md) : la parole
                                                       (instruction complexe)
       chat_node ───────chat_transcript──▶ reflection  (EXISTANT, inchangé)
       reflection_node ──mission_state───▶ (console)   état de mission latché
+      reflection_node ──chat_dementi────▶ chat_node   « ta dernière réplique est fausse » (lot
+                                                      S4-g ; contrat theatre_contrats.dementi,
+                                                      rattrapage en tour de parole `dire` seul)
 
 DÉCODEURS : jamais d'exception — un payload invalide rend None, l'appelant
       logge le refus (même doctrine que le décodage StringTime commun :

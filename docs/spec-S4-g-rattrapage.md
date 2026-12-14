@@ -96,6 +96,14 @@ ne dit rien.
   `faux` puis rendue « (FAUX : … ) » par `reflection.build_messages`. Le vérificateur juge CHAQUE
   ligne `didier` de la transcription (la transcription est par phrase, pas par réplique).
 - **g-2.** Tour de rattrapage dans la bouche (`conversation.py`), gardes du §3.
+  **Fait (15/12)** : `StageState.push_dementi` / `pop_dementi` / `david_a_parle` (un emplacement ;
+  péremption `DEMENTI_TTL_S` = 6 s depuis la réplique, mesurée en horloge monotone : `chat_node`
+  convertit l'âge de `t_ms`, qu'il a lui-même écrit), `Rattrapage` rendu par `_listen_for_utterance`
+  (silence `RATTRAPAGE_MIN_SILENCE_S` = 0,5 s, écart `RATTRAPAGE_MIN_GAP_S` = 20 s, jamais en parole
+  ni sous un son de spectacle), `_serve_rattrapage` (tour spontané, `dire` seul, modèle d'après-corps
+  par `StreamingBrain.tour(apres_corps=True)`, texte `RATTRAPAGE_USER_TEXT`). **Marque d'une réplique
+  de rattrapage** : le champ `"rattrapage": true` ajouté (seulement alors) au payload de
+  `chat_transcript` par `chat_node` ; `reflection_node` ne vérifie pas une ligne qui le porte.
 - **g-3.** Épreuve de fumée conversation (une scène : réplique fausse forcée, rattrapage
   attendu ; une réplique vraie, aucun rattrapage), doc, tickets.
 

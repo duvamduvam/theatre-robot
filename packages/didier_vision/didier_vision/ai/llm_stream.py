@@ -101,14 +101,17 @@ class Tour:
     d'un geste entre les deux (`resultat`), enfin le rangement dans l'historique (`clore`).
     Créé par StreamingBrain.tour ; jamais réutilisé."""
 
-    def __init__(self, brain: "StreamingBrain", user_text: str, mode: str, volatile: list):
+    def __init__(self, brain: "StreamingBrain", user_text: str, mode: str, volatile: list,
+                 apres_corps: bool = False):
         if mode not in MODES:
             raise ValueError(f"mode de tour inconnu : {mode!r}")
         self._brain = brain
         self.mode = mode
         self._volatile = volatile
         self._messages = [{"role": "user", "content": user_text}]
-        self._apres_corps = False
+        # Vrai dès la création pour un tour de RATTRAPAGE (lot S4-g) : `dire` seul, servi par le modèle
+        # « après le corps » ; sinon le passage à vrai se fait par `resultat` (réponse du corps).
+        self._apres_corps = apres_corps
         self._geste_id: Optional[str] = None
 
     def _requete(self):
@@ -294,12 +297,13 @@ class StreamingBrain:
 
     def tour(self, user_text: str, *, mode: str = HUMAIN, extra_system: Optional[str] = None,
              situation: Optional[str] = None, direction: Optional[str] = None,
-             corps: Optional[str] = None) -> Tour:
+             corps: Optional[str] = None, apres_corps: bool = False) -> Tour:
         """Ouvre un tour pour `user_text` (parole de David, ou texte d'un tour spontané ou d'une
         continuation). `extra_system` (consigne de la régie), `situation` (tableau du metteur en
         scène), `corps` (phrase de `corps/etat`) et `direction` (tour spontané, continuation) vont
         dans la partie VOLATILE du system, dans cet ordre, jamais dans l'historique : une consigne
-        ou un tableau périmés ne doivent pas survivre à leur levée. Rien n'est rangé avant
+        ou un tableau périmés ne doivent pas survivre à leur levée. `apres_corps` (lot S4-g, tour de
+        rattrapage) : la réponse est `dire` seul, par le modèle d'après-corps. Rien n'est rangé avant
         `Tour.clore`."""
         volatile = []
         if extra_system:
@@ -310,4 +314,4 @@ class StreamingBrain:
             volatile.append(CORPS_PREFIX + corps)
         if direction:
             volatile.append(DIRECTION_PREFIX + direction)
-        return Tour(self, user_text, mode, volatile)
+        return Tour(self, user_text, mode, volatile, apres_corps)

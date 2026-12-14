@@ -610,6 +610,24 @@ def test_abonnements_reflexion_conditionnes_et_bien_branches():
     assert [a for a in tous if a[1].startswith("reflection_contract.")] == attendus
 
 
+def test_abonnement_au_dementi_et_rangement_dans_la_regie():
+    # Lot S4-g g-2 : le démenti de la réflexion est SEULEMENT rangé (StageState), le moteur le sert.
+    init = _chat_node_method(_chat_node_tree(), "__init__")
+    assert ("StringTime", "dementi.TOPIC", "self._on_dementi") in _subscriptions(init)
+    calls = _calls_in_method(CHAT_NODE_SOURCE, "_on_dementi")
+    assert "dementi.decoder" in calls
+    assert "self._stage.push_dementi" in calls
+    # Jamais de mic.stop() depuis le thread rclpy (même règle que _on_prompt).
+    assert not [c for c in calls if c.startswith("self._mic")]
+
+
+def test_la_marque_de_rattrapage_passe_jusqu_au_payload_du_transcript():
+    calls = _calls_in_method(CHAT_NODE_SOURCE, "_publish_transcript")
+    assert "stage.encode_transcript" in calls
+    source = ast.unparse(_chat_node_method(_chat_node_tree(), "_publish_transcript"))
+    assert "rattrapage" in source.split("encode_transcript")[1]
+
+
 def test_publisher_de_reflexion_conditionne_et_branche_sur_on_reflect():
     init_source = ast.unparse(_chat_node_method(_chat_node_tree(), "__init__"))
     assert ("self._reflect_pub = self.create_publisher(StringTime, "

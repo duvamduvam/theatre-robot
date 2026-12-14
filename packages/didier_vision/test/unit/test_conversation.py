@@ -3719,3 +3719,189 @@ def test_jetes_de_suite_compte_puis_repart_a_zero_au_tour_compris(timeline):
     assert jetes == [1, 2, 3, 1]
     assert all(isinstance(t["crete"], int) and isinstance(t["duree_ms"], int)
                for t in timings if t.get("abandoned"))
+
+
+# --------------------------------------------------------------------------
+# Lot S4-g g-2 : tour de RATTRAPAGE (docs/spec-S4-g-rattrapage.md §2 point 3 et §3). Chaque garde du
+# tableau §3 est gravée avec sa valeur EN DUR : 0,5 s, 20 s, 6 s, David a parlé, vérificateur muet,
+# jamais de boucle. L'horloge est celle du moteur (monotone, pas de 0,25 s par trame).
+# --------------------------------------------------------------------------
+
+TEXTE_RATTRAPAGE = ("(Tu viens de dire : « J'avance vers le hangar ». C'est faux : ton geste a été "
+                    "refusé, tu n'as pas bougé. Rattrape-toi en UNE phrase courte, à ta façon : "
+                    "mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas ce que tu avais dit. "
+                    "N'annonce aucun geste. Ne parle d'aucun objet nouveau.)")
+DIT_FAUX, FAIT_VRAI = "J'avance vers le hangar", "ton geste a été refusé, tu n'as pas bougé"
+
+
+def _rattrapage_engine(timeline, stage, clock, *, frames, step=0.25, brain_deltas=("Je réchauffais mes pneus.",)):
+    return _spontane_engine(timeline, stage, clock, frames=frames, step=step, brain_deltas=brain_deltas)
+
+
+def test_rattrapage_servi_apres_0_5_s_de_silence_texte_grave_et_dire_seul(timeline, clock):
+    assert conversation_module.RATTRAPAGE_MIN_SILENCE_S == 0.5
+    assert conversation_module.RATTRAPAGE_USER_TEXT.format(dit=DIT_FAUX, fait=FAIT_VRAI) == TEXTE_RATTRAPAGE
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    lignes = []
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    engine._on_transcript = lambda role, text, **kw: lignes.append((role, text, kw))
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    # 2 trames lues (+0,25 s, +0,5 s) : servi à la 2e, pas avant.
+    assert engine._mic._frames == [b"f2", b"f3"]
+    # Le texte « user » est celui de la spec ; tour spontané (`dire` seul), modèle d'après-corps.
+    assert brain.calls[0]["user_text"] == TEXTE_RATTRAPAGE
+    assert brain.modes == ["spontane"]
+    assert brain.calls[0]["apres_corps"] is True
+    # La phrase est publiée sur le transcript MARQUÉE rattrapage, sans ligne « david ».
+    assert lignes == [("didier", "Je réchauffais mes pneus.", {"rattrapage": True})]
+    assert stage.pop_dementi(clock.t) is None          # consommé
+
+
+def test_rattrapage_pas_avant_0_5_s(timeline, clock):
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    # 2 trames de 0,245 s (0,49 s), puis flux épuisé : le silence n'a jamais atteint 0,5 s AVEC une trame.
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1"], step=0.245)
+    try:
+        assert engine.run_once() is False
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls == []
+    assert stage.pop_dementi(clock.t) == (DIT_FAUX, FAIT_VRAI)      # pas consommé pour rien
+
+
+def test_rattrapage_ecart_minimal_de_20_s(timeline, clock):
+    assert conversation_module.RATTRAPAGE_MIN_GAP_S == 20.0
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"a0", b"a1", b"a2"])
+    try:
+        assert engine.run_once() is True                  # servi à t = 100,5
+        servi_a = engine._last_rattrapage_at
+        assert servi_a == 100.5
+        # Un 2e démenti, frais, mais le silence de 0,5 s tombe à 19,5 s du précédent (et 19,75 s à la
+        # trame suivante) : pas servi, et PAS consommé.
+        clock.t = servi_a + 19.0
+        stage.push_dementi("Je fonce", "tu n'as pas bougé", clock.t)
+        engine._mic._frames = [b"b0", b"b1", b"b2"]
+        assert engine.run_once() is False                 # trop tôt : moins de 20 s depuis le précédent
+        assert len(brain.calls) == 1
+        assert stage.pop_dementi(clock.t) == ("Je fonce", "tu n'as pas bougé")
+        # Un nouveau démenti, frais, 20 s pile après le précédent : servi.
+        clock.t = servi_a + 19.5                          # la 2e trame lira t = servi_a + 20,0
+        stage.push_dementi("Je fonce", "tu n'as pas bougé", clock.t)
+        engine._mic._frames = [b"c0", b"c1", b"c2", b"c3"]
+        assert engine.run_once() is True
+        assert engine._last_rattrapage_at == servi_a + 20.0
+    finally:
+        _cleanup_beeps(engine)
+    assert len(brain.calls) == 2
+
+
+def test_dementi_perime_6_s_apres_la_replique_n_est_pas_dit(timeline, clock):
+    from didier_vision.ai import stage as stage_module
+    assert stage_module.DEMENTI_TTL_S == 6.0
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 6.0)      # réplique d'il y a 6 s, vue à t
+    assert stage.pop_dementi(clock.t) == (DIT_FAUX, FAIT_VRAI)  # pile 6 s : encore valable
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 6.01)
+    assert stage.pop_dementi(clock.t) is None                   # 6,01 s : périmé, jeté
+    assert stage.pop_dementi(clock.t) is None
+    # Côté moteur : la réplique date de 5,9 s, le silence de 0,5 s la fait passer à 6,15 s -> périmé.
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t - 5.9)
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2"])
+    try:
+        assert engine.run_once() is False
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls == []
+
+
+def test_david_a_parle_depuis_la_replique_rattrapage_abandonne(timeline, clock):
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    stage.david_a_parle(clock.t + 1.0)
+    assert stage.pop_dementi(clock.t + 1.5) is None             # rangé avant sa parole : abandonné
+    # Un démenti qui ARRIVE après la parole de David, pour une réplique d'avant, est abandonné aussi
+    # (la vérification prend ~1 s) ; celui d'une réplique d'après est conservé.
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    assert stage.pop_dementi(clock.t + 1.5) is None
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t + 2.0)
+    assert stage.pop_dementi(clock.t + 2.5) == (DIT_FAUX, FAIT_VRAI)
+
+
+def test_enonce_de_david_abandonne_le_rattrapage_en_attente(timeline):
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, time.monotonic())
+    stage.push_text("Dis donc, tu as bougé ?")
+    engine, brain = _make_stage_engine(timeline, stage, brain_deltas=["Oui, un peu."])
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.modes == ["humain"]
+    assert "apres_corps" not in brain.calls[0]
+    assert stage.pop_dementi(time.monotonic()) is None
+
+
+def test_pas_de_dementi_pas_de_rattrapage_verificateur_muet(timeline, clock):
+    # Vérificateur en panne, muet ou JSON illisible : rien n'est publié sur chat_dementi, l'emplacement
+    # est vide, la bouche n'invente jamais un rattrapage.
+    stage = StageState()
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    try:
+        assert engine.run_once() is False
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls == []
+
+
+def test_rattrapage_jamais_pendant_un_son_de_spectacle(timeline, clock):
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    engine._show_audio_active = lambda: True
+    try:
+        assert engine.run_once() is False
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls == []
+
+
+def test_rattrapage_n_offre_que_dire_aucun_geste_ne_part(timeline, clock):
+    # Même si le LLM répondait par un geste, le tour est SPONTANÉ : l'unique réponse attendue est
+    # `dire`, rien ne passe par on_move (aucun chemin vers les roues ni vers les gestes).
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    ordres = []
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2"],
+                                       brain_deltas=['Je repars ! {"emotion": "happy"}'])
+    engine._on_move = ordres.append
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.modes == ["spontane"]
+    assert ordres == []
+    assert brain.resultats == []
+    assert engine._turn_spontane is True
+
+
+def test_les_lignes_hors_rattrapage_ne_sont_pas_marquees(timeline, clock):
+    # Le marquage est propre au tour de rattrapage : le tour d'après publie une ligne ordinaire.
+    stage = StageState()
+    stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+    lignes = []
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2"])
+    engine._on_transcript = lambda role, text, **kw: lignes.append((role, kw))
+    try:
+        assert engine.run_once() is True
+        assert engine._turn_rattrapage is False
+        engine._notify_transcript("didier", "Une phrase ordinaire.")
+    finally:
+        _cleanup_beeps(engine)
+    assert lignes == [("didier", {"rattrapage": True}), ("didier", {})]

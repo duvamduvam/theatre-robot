@@ -286,7 +286,9 @@ tests, `conf/ros2/setup.py` (entrée `'reflection = vision.nodes.reflection_node
 ### R5 — `reflection_node.py` (I/O seulement)
 
 - Abonnements : `chat_transcript` (payload JSON `{role, text, t_ms}`, rôles
-  `david`/`didier`, décodage tolérant, garder les 30 dernières lignes),
+  `david`/`didier`, décodage tolérant, garder les 30 dernières lignes ; **lot S4-g (15/12)** : chaque
+  ligne garde son `t_ms`, et une ligne démentie par le vérificateur de répliques porte `faux` — le prompt la
+  montre « (FAUX : … ) » ; `corps/etat` est aussi lu, voir [`spec-S4-g-rattrapage.md`](spec-S4-g-rattrapage.md)),
   `rehearsal/poi_event` (`{poi, event, distance}`), `route_state`
   (TRANSIENT_LOCAL, `"on"`/`"off"`), `/vision/person_box` (PointStamped),
   `camera/image_raw/compressed` (garder la dernière trame + son heure

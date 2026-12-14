@@ -114,6 +114,27 @@ def test_tour_spontane_dire_seul_force(brain):
     assert brain.bouche.requetes[0]["choix"] == {"type": "tool", "name": "dire"}
 
 
+def test_tour_de_rattrapage_dire_seul_force_par_le_modele_apres_corps(brain):
+    """Lot S4-g : un tour ouvert `apres_corps` (rattrapage) n'offre que `dire`, forcé, au modèle
+    d'après-corps — jamais au modèle de la bouche — avec le rappel du banc ; sa réplique est rangée."""
+    brain.apres._reponses = [_dire("Je chauffais mes pneus.", ident="toolu_r1")]
+    tour = brain.tour("(Tu viens de dire : « j'avance ». C'est faux : tu n'as pas bougé.)",
+                      mode=outils.SPONTANE, corps="Tu es arrêté.", apres_corps=True)
+    assert _joue(tour)[-1] == outils.DireFini({"emotion": "happy", "texte": "Je chauffais mes pneus."})
+    assert brain.bouche.requetes == []
+    r = brain.apres.requetes[0]
+    assert r["outils"] == ["dire"]
+    assert r["choix"] == {"type": "tool", "name": "dire"}
+    assert r["tours"][-1]["content"][-1] == {
+        "type": "text", "text": "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"}
+
+
+def test_tour_sans_apres_corps_garde_le_modele_de_la_bouche(brain):
+    brain.bouche._reponses = [_dire("Salut.")]
+    _joue(brain.tour("(Silence.)", mode=outils.SPONTANE))
+    assert brain.apres.requetes == [] and len(brain.bouche.requetes) == 1
+
+
 def test_continuation_par_le_modele_apres_corps_avec_tous_les_outils(brain):
     brain.apres._reponses = [_geste("tourner", '{"cote": "gauche"}')]
     assert _joue(brain.tour("(Ton geste est fini.)", mode=outils.SUITE)) == [
