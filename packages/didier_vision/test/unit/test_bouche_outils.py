@@ -182,13 +182,22 @@ def test_e1_regarder_un_objet_absent_est_refuse_jamais_remplace():
     assert brain.tours[0][2].resultats == ["Refusé : tu ne connais pas d'objet de ce nom ici."]
 
 
-def test_regarder_un_objet_connu_pause_nommee():
+def test_regarder_un_objet_connu_pivote_le_corps():
+    # Séance du 14/12 : « regarde le banc » tournait la tête, inutile (caméra sur le buste) ;
+    # un objet connu du tableau devient un `tourner_vers`, pas une pause.
     brain = _Brain([outils.Geste("regarder", {"cible": "banc"})], _dire("Je regarde."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte, tableau=TABLEAU)
-    moteur._speak_reply("Il y a une lettre sur le banc, tu pourrais regarder ?")
-    assert _ordres(journal) == [{"cmd": "pause", "origine": "david", "objet": "banc", "n": 1}]
-    assert brain.tours[0][2].resultats == [
-        "Fait : tu t'arrêtes un instant et tu tournes la tête ; ta caméra est sur ton buste, tu n'en vois pas plus. Ta route reprendra d'elle-même."]
+    moteur._speak_reply("Ah, regarde le banc.")
+    assert _ordres(journal) == [
+        {"cmd": "tourner_vers", "objet": "banc", "origine": "david", "n": 1, "id": "poi_banc"}]
+
+
+def test_tourner_un_peu_a_droite_et_a_gauche():
+    for cote, angle in (("un_peu_droite", -30), ("un_peu_gauche", 30)):
+        brain = _Brain([outils.Geste("tourner", {"cote": cote})], _dire("Hm."))
+        moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+        moteur._speak_reply("Tourne un peu.")
+        assert _ordres(journal) == [{"cmd": "tourner", "angle_deg": angle, "origine": "david", "n": 1}]
 
 
 def test_regarder_a_droite_une_pause_avec_son_cote():
