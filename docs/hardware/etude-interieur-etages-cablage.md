@@ -16,7 +16,7 @@ Pièces jointes :
 | [`cablage/bornier-distribution.png`](cablage/bornier-distribution.png) | **le plan simple** : une ligne par tension, borniers verts 5,08 et cosses à vis, généré par `cablage/schema_bornier.py` depuis le cahier ; demandé par David le 07/11, à préférer pour lire la distribution ; depuis le 03/12 : rangées de la boîte de distribution puis de la caisse |
 | [`cablage/schema-alim.svg`](cablage/schema-alim.svg) | la distribution d'énergie câble par câble, plus et masses, générée depuis le cahier par `cablage/schema_alim.py`, en trois colonnes caisse / boîte de distribution / charges (un seul point de distribution, 03/12) ; pointillés = câbles absents du cahier, proposés le 07/11 |
 | [`cablage/schema-dessus.svg`](cablage/schema-dessus.svg) | les platines vues de dessus, à l'échelle : boîte de distribution (rail 24 V + étoile, rails 12 V / 5 V) et caisse (barre 24 V permanente, 24 V moteurs), avec les 47 lignes de puissance et de masse ; croisements dessinés en pont ; générée par `cablage/schema_dessus.py` (chemin de `bloc-24v.scad` en argument hors de l'arbre principal) |
-| [`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) | **le cahier de câblage** : 82 fils (04/12), un par ligne ; `cablage/check_cablage.py` vérifie section contre fusible (0 erreur) ; longueurs calculées par `cablage/longueurs.py`, aucune à mesurer |
+| [`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) | **le cahier de câblage** : 105 lignes (14/12, retours de masse compris), une par fil ; `cablage/check_cablage.py` vérifie section contre fusible (0 erreur) ; longueurs calculées par `cablage/longueurs.py`, aucune à mesurer |
 | `~/Nextcloud/dev/didier/plans/elec/etages/` (dépôt `didier`, hors de ce dépôt) | le modèle paramétrique OpenSCAD des plaques et des rails, rendus et DXF de démonstration |
 
 ---
@@ -321,7 +321,7 @@ longueur mesurée dépasse 25 cm, D5 (échange des broches 7 et 8) se fait avant
 
 ### 5.3 Le cahier de câblage
 
-[`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) : **74 lignes**, une par fil,
+[`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) : **105 lignes** (14/12), une par fil,
 colonnes du plan (repère, de, à, famille, tension, section, fusible, connecteur, chemin,
 longueur, couleur, statut, note). Les fils viennent des connecteurs des cinq cartes KiCad
 (relevés fichier par fichier le 06/11) et des appareils du relevé. Repères : `P` puissance,
@@ -373,6 +373,26 @@ Les domaines, et leur unique cosse chacun : pack ; **contrôle** (SD-50B-5 n° 2
 **vision-audio** (SD-50B-5 n° 1, SD-150B-12) ; **moteurs** (barre « − » des SmartDrive, un
 seul câble vers l'étoile). Le bois ne conduit pas ; l'arceau d'acier de la tête et la tôle de la
 caisse ne sont reliés à rien et doivent le rester.
+
+**Retours ajoutés le 14/12 (G08-G30).** Le cahier ne comptait que 7 fils de masse : le « − »
+de chaque charge (ASME, entrées des convertisseurs, routeur, Pi, ampli, VoiceTone, BLX4,
+klaxon, cartes) n'avait ni repère, ni longueur, ni étiquette — vu par David sur le plan 3D
+(« très peu de câbles noirs »). Chaque retour est maintenant une ligne `G`, même section et
+même chemin que son « + », avec « paire avec Pxx » en note. Deux choix en découlent, **à
+relire avec le reste de ce §** :
+
+- **une barre « − » dans la caisse**, à côté de la barre 24 V permanente : le pack y arrive
+  (G01, qui allait avant directement à l'étoile), la barre « − » des moteurs la rejoint au plus
+  court (G09), les entrées « − » des convertisseurs en partent (G14-G17), et **un seul câble**
+  la relie à l'étoile (G10). Le domaine pack garde donc sa cosse unique, et le courant des
+  moteurs ne monte plus dans le torse ;
+- **retours parallèles vers la carte Puissance** (G22 par J28, G30 par J21, en plus de G07 par
+  J20) : même domaine contrôle, même goulotte COL-P, boucle de surface quasi nulle ; à défaut,
+  il faudrait laisser ces broches GND en l'air.
+
+Ne demandent pas de ligne : les câbles qui portent déjà leur retour (rubans LED P23/P24 en
+3 fils, moteurs P38/P39 M+/M−, secteur S01, fiches servo 3 fils, USB, nappes) et le 24 V de
+J20 (P15), qui revient par G07.
 
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
 sujets où une bonne intention refait la boucle qu'elle voulait supprimer. **À mesurer après** :

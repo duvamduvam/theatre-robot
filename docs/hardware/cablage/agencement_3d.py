@@ -40,6 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
+COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "etoile": "#b8860b"}
 
 COULEURS_BOITE = {
     "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
@@ -152,9 +153,19 @@ def scad() -> str:
         t = TAILLES.get(nom)
         if not t:
             continue
-        col = COULEURS_BOITE[famille_boite(nom)]
+        col = COULEURS_PIECE.get(nom) or COULEURS_BOITE[famille_boite(nom)]
         si = "if (EQUIPEMENT_PORTE) " if nom in SUR_LA_PORTE else ""
-        o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\");")
+        if nom in L.CONNECTEURS:          # carte : plaque + connecteurs à leur place KiCad (14/12)
+            z0 = p[2] - t[2] / 2
+            o.append(f"boite([{p[0]}, {p[1]}, {z0 + L.EP_PCB / 2:.1f}], [{t[0]}, {t[1]}, {L.EP_PCB}], \"#1e8449\");")
+            for j in L.CONNECTEURS[nom]:
+                c = L.connecteur(nom, j)
+                tc = (c["long"], c["larg"]) if abs(c["axe"][0]) > 0.5 else (c["larg"], c["long"])
+                cc = {"BOR": "#27ae60", "IDC": "#2c3e50", "HDR": "#34495e", "RCA": "#d4ac0d"}[L.CONNECTEURS[nom][j][3]]
+                o.append(f"boite([{c['centre'][0]:.1f}, {c['centre'][1]:.1f}, {c['centre'][2]:.1f}], "
+                         f"[{tc[0]:.1f}, {tc[1]:.1f}, {c['haut']}], \"{cc}\");")
+        else:
+            o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\"{', 0.3' if nom == 'boite_distribution' else ''});")
         if nom in NOMS:
             o.append(f"{si}etiquette([{p[0] + t[0]/2 + 2}, {p[1]}, {p[2] + t[2]/2 + 4}], \"{NOMS[nom]}\");")
     # tête, bras, cou : repères schématiques
@@ -171,10 +182,13 @@ def scad() -> str:
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
             if de is None or a is None or ligne["statut"] not in L.A_COUPER:
                 continue
-            pts = L.trace(de, a, ligne["chemin"])
+            pts = L.trace(de, a, ligne["chemin"], ligne)
             col = COULEURS_FIL.get(ligne["famille"], "#000")
             r = 3 if ligne["section_mm2"] in ("4", "6") else 1.6
             o.append(f"  // {ligne['repere']} : {ligne['de'][:40]} → {ligne['a'][:40]}")
+            for nom, q in ((de, pts[0]), (a, pts[-1])):     # borne de l'appareil (les cartes ont leurs connecteurs)
+                if nom not in L.CONNECTEURS and nom not in ("securite_j52", "moteurs_j53"):
+                    o.append(f"  boite([{q[0]:.1f},{q[1]:.1f},{q[2]:.1f}], [7, 7, 7], \"#2c3e50\");")
             for p, q in zip(pts, pts[1:]):
                 if p != q:
                     o.append(f"  fil([{p[0]:.0f},{p[1]:.0f},{p[2]:.0f}], [{q[0]:.0f},{q[1]:.0f},{q[2]:.0f}], {r}, \"{col}\");")
@@ -192,7 +206,8 @@ VUES = {
 
 
 # Paires qui se touchent VOLONTAIREMENT (pile de cartes, borniers d'une même boîte…)
-CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"),)}
+CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"), ("boite_distribution", "barre_24v"),
+                                          ("boite_distribution", "fusibles_amont"), ("boite_distribution", "etoile"))}
 
 
 def boites_goulottes() -> dict[str, list]:
@@ -245,7 +260,7 @@ def fils_hors_chemins(trace_detaille=None, abord=None) -> list[str]:
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
             if de is None or a is None or ligne["statut"] not in L.A_COUPER:
                 continue
-            for morceau, abords in trace_detaille(de, a, ligne["chemin"]):
+            for morceau, abords in trace_detaille(de, a, ligne["chemin"], ligne):
                 for p, q in zip(morceau, morceau[1:]):
                     for d in L.defauts_segment(p, q, abords):
                         defauts.append(f"{ligne['repere']} : {d}")

@@ -45,6 +45,15 @@ et tête schématiques.
 `agencement.FCStd` — généré par [`../cablage/agencement_freecad.py`](../cablage/agencement_freecad.py)
 (FreeCAD 1.1.4 sans fenêtre, via [`../cablage/fc_construire.py`](../cablage/fc_construire.py)).
 Dans l'arbre : un groupe par calque (01 Caisse … 13 Tête et bras avec les servos, 14 Chemins
-de câbles, 20-23 Fils par famille) ;
+de câbles, 15 Connecteurs des cartes, 16 Bornes des appareils, 17 Repères des fils, 20-23 Fils
+par famille) ;
 sélectionner un groupe puis **Espace** pour l'afficher ou le masquer. Chaque fil porte son repère
 du cahier et sa longueur de coupe. Ne pas modifier le fichier à la main : relancer le script.
+
+**Bornes (14/12).** Un fil ne part plus du centre de sa boîte. Sur une carte, il part de son
+connecteur, à sa place relevée dans KiCad (rév. C, `CONNECTEURS` de `longueurs.py`), sort à plat
+vers le bord le plus proche et contourne la carte : jamais par-dessus les composants.
+Orientation des cartes : Sécurité et Moteurs nappe à droite, Puissance tournée de 180° dessus ;
+Audio RCA vers la porte (**H**). Ailleurs, il arrive sur une borne de la face tournée vers son
+chemin, les bornes côte à côte et chaque « − » à côté de son « + ». La boîte de distribution
+montre ses trois pièces : rail 24 V, fusibles amont, étoile de masse.

@@ -20,7 +20,7 @@ LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COULEUR = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
            "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
-LARGEUR, HAUTEUR = 1870, 1490
+LARGEUR, HAUTEUR = 1870, 1890
 svg, dessines = [], set()
 
 
@@ -92,9 +92,9 @@ CONV_X, CONV_L = 460, 130  # convertisseurs, dans la caisse
 RX = 850                   # rails de la boîte de distribution
 CH_X, CH_L = 1240, 230     # charges alimentées par la boîte
 SC_X, SC_L = 1650, 180     # charges alimentées par une carte
-zone(20, 120, 585, 990, "CAISSE")
-zone(620, 470, 585, 640, "BOÎTE DE DISTRIBUTION (bas du torse)")
-zone(1220, 120, 630, 990, "CHARGES")
+zone(20, 120, 585, 1050, "CAISSE")
+zone(620, 470, 585, 700, "BOÎTE DE DISTRIBUTION (bas du torse)")
+zone(1220, 120, 630, 1050, "CHARGES")
 
 # Pack, charge, fusible général : en colonne à gauche de la barre
 boite(30, 150, 120, 40, ["Prise 230 V", "+ interrupteur"])   # arrière de la caisse (David 22/11)
@@ -183,12 +183,16 @@ cable("P20", [(RX, 795), (CH_X, 795)], RX + 78)   # départ direct : son fusible
 
 boite(CH_X, 555, CH_L, 280, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V", "J21 12V-SECU", "J28 VSERVO-IN-EXT"],
       "#e7f5e7")
+RETOURS_CARTE = {"P22": "G21", "P26": "G23", "P27": "G24"}   # J26, J29, J25 : GND de la carte, à côté du +
 for rep, nom, y in (("P22", "Pi 4", 575), ("P23", "Ruban LED bas", 625), ("P24", "Ruban LED yeux", 675),
                     ("P26", "Carte Moteurs V+ (yeux)", 725), ("P27", "Carte Odométrie J5", 775)):
     cable(rep, [(CH_X + CH_L, y), (SC_X, y)], CH_X + CH_L + 6)
     boite(SC_X, y - 20, SC_L, 40, [nom])
+    retour = RETOURS_CARTE.get(rep)        # le retour appairé, tracé 10 px sous son plus
+    if retour:
+        cable(retour, [(CH_X + CH_L, y + 10), (SC_X, y + 10)], CH_X + CH_L + 6, y + 23)
 trait([(CH_X + CH_L, 815), (SC_X, 815)], COULEUR["24V"])
-texte(CH_X + CH_L + 6, 809, "J32, sous F5 de la carte", 12, couleur=COULEUR["24V"])
+texte(CH_X + CH_L + 6, 829, "J32, sous F5 de la carte", 12, couleur=COULEUR["24V"])
 boite(SC_X, 795, SC_L, 40, ["Mini-voltmètre"])
 
 # Rail 5 V vision
@@ -198,45 +202,84 @@ depart("P21", 885)
 boite(CH_X, 865, CH_L, 40, ["Pi 5 (USB-C)"])
 
 # Rail 12 V audio, séparé des autres 12 V
-rail("rail 12 V audio (séparé)", COULEUR["12V_AUDIO"], 965, 1065)
+rail("rail 12 V audio (séparé)", COULEUR["12V_AUDIO"], 965, 1130)
 cable("P42", [(CONV_X + CONV_L, 965), (RX, 965)], CONV_X + CONV_L + 6)
 depart("P28", 965)
 boite(CH_X, 945, CH_L, 40, ["Ampli Focal (+12 V, REM)"])
-depart("P29", 1015)
-boite(CH_X, 995, CH_L, 40, ["Carte Audio", "J1, J7, J8"], "#e7f5e7")
-cable("P31", [(CH_X + CH_L, 1005), (SC_X, 1005)], CH_X + CH_L + 6)
-boite(SC_X, 985, SC_L, 40, ["Klaxon"])
-cable("P32", [(CH_X + CH_L, 1027), (1600, 1027), (1600, 1055), (SC_X, 1055)], CH_X + CH_L + 6, 1047)
-boite(SC_X, 1035, SC_L, 40, ["Récepteur Shure BLX4"])
-depart("P30", 1065)
-boite(CH_X, 1045, CH_L, 40, ["TC Helicon VoiceTone C1"])
+depart("P29", 1045)
+boite(CH_X, 1000, CH_L, 90, ["Carte Audio", "J1, J7, J8"], "#e7f5e7")
+# Klaxon et BLX4 : chacun reçoit son plus et son retour appairé (G28 sous P31, G29 sous P32)
+for plus, retour, y, nom, y_boite in (("P31", "G28", 1015, "Klaxon", 1005), ("P32", "G29", 1060, "Récepteur Shure BLX4", 1050)):
+    cable(plus, [(CH_X + CH_L, y), (SC_X, y)], CH_X + CH_L + 6)
+    cable(retour, [(CH_X + CH_L, y + 20), (SC_X, y + 20)], CH_X + CH_L + 6, y + 14)
+    boite(SC_X, y_boite, SC_L, 40, [nom])
+depart("P30", 1130)
+boite(CH_X, 1110, CH_L, 40, ["TC Helicon VoiceTone C1"])
 
 # --- Partie 2 : les retours de masse
-Y0 = 1160
+# Domaine pack : pack − → barre − de la caisse → UN câble (G10) vers l'étoile de la boîte ;
+# les moteurs, les ASME et les entrées des convertisseurs en dérivent. Domaine contrôle et
+# charges du torse : l'étoile, qui les alimente directement.
+Y0 = 1220
 texte(30, Y0, "2. Les retours de masse", 18, gras=True)
-ETOILE_Y = Y0 + 150
-trait([(330, ETOILE_Y), (1500, ETOILE_Y)], "#000", 10)
-texte(915, ETOILE_Y + 26, "Barre de masse en étoile (boîte de distribution)", 14, "middle", True)
+E = Y0 + 150                                  # hauteur de l'étoile
+trait([(330, E), (1640, E)], "#000", 10)
+texte(335, E + 26, "Barre de masse en étoile (boîte de distribution)", 14, gras=True)
 HAUT = (("G02", "SD-50B-5 n°2 sortie −", 340), ("G03", "SD-50B-12 sortie −", 540),
         ("G04", "SD-50B-5 n°1 sortie −", 760), ("G05", "SD-150B-12 sortie −", 960),
         ("G07", "Carte Puissance J20 GND ×2", 1180))
 for rep, nom, x in HAUT:
     boite(x, Y0 + 30, 190, 44, [nom])
-    cable(rep, [(x + 95, Y0 + 74), (x + 95, ETOILE_Y)], x + 102, Y0 + 100)
+    cable(rep, [(x + 95, Y0 + 74), (x + 95, E)], x + 102, Y0 + 100)
 texte(435, Y0 + 24, "domaine contrôle", 12, couleur="#666")
 texte(855, Y0 + 24, "domaine vision et audio", 12, couleur="#666")
-boite(40, Y0 + 30, 250, 44, ["À ajouter : moins d'entrée des", "4 convertisseurs et du routeur"], "#ffffff")
-trait([(165, Y0 + 74), (165, ETOILE_Y), (330, ETOILE_Y)], "#000", 2.5, True)
 
-BAS_Y = ETOILE_Y + 80
-boite(600, BAS_Y, 170, 56, ["Pack −", "sortie BMS"], "#ffe9e9")
-cable("G01", [(685, BAS_Y), (685, ETOILE_Y)], 692, BAS_Y - 34)
-boite(1000, BAS_Y, 210, 56, ["Barre moins moteurs", "caisse"], "#ffe9e9")
-boite(1330, BAS_Y, 340, 56, ["SmartDrive40 ×2 B−", "ASME ×3 : retour à ajouter"])
-cable("G06", [(1330, BAS_Y + 28), (1210, BAS_Y + 28)], 1216)
-trait([(1000, BAS_Y + 28), (770, BAS_Y + 28)], "#000", 4, True)
-texte(885, BAS_Y + 20, "À ajouter", 12, "middle")
-texte(885, BAS_Y + 48, "avis : vers le pack, l'étude dit vers l'étoile", 12, "middle")
+
+def barre_moins(x1, x2, y, nom, x_nom):
+    """Une barre « − » : trait noir épais, son nom juste au-dessus."""
+    trait([(x1, y), (x2, y)], "#000", 8)
+    texte(x_nom, y - 15, nom, 12, "middle", True)
+
+
+def descente(rep, x, y_barre, y_boite, lignes, haut=False, l=140):
+    """Un câble de masse entre une barre et sa boîte, étiqueté à côté du trait."""
+    cable(rep, [(x, y_barre), (x, y_boite)], x + 6, y_barre + 40)
+    boite(x - l / 2, y_boite, l, 44, lignes)
+
+
+# Charges du torse, alimentées en − depuis l'étoile (une branche par charge)
+for rep, x, lignes in (("G18", 1075, ["Routeur RUT955", "fiche verte −"]), ("G20", 1245, ["Pi 5 (USB-C)", "−"]),
+                       ("G22", 1415, ["Carte Puissance", "J28 GND"]), ("G30", 1585, ["Carte Puissance", "J21 GND"])):
+    descente(rep, x, E, E + 70, lignes, l=150)
+
+# Barre − de la caisse : reçoit le pack, donne les entrées − des convertisseurs, UN câble vers l'étoile
+BC = E + 150
+barre_moins(330, 900, BC, "Barre 24 V permanente (caisse) −", 590)
+boite(40, BC - 28, 150, 56, ["Pack −", "sortie BMS"], "#ffe9e9")
+cable("G01", [(190, BC), (330, BC)], 196, BC - 6)
+boite(40, BC + 90, 150, 56, ["Chargeur Victron", "sortie −"])
+cable("G19", [(115, BC + 90), (115, BC + 28)], 122, BC + 66)
+cable("G10", [(780, BC), (780, E)], 786, E + 100)
+for rep, x, lignes in (("G14", 400, ["SD-50B-5 n°2", "entrée −"]), ("G15", 550, ["SD-50B-5 n°1", "entrée −"]),
+                       ("G16", 700, ["SD-50B-12", "entrée −"]), ("G17", 850, ["SD-150B-12", "entrée −"])):
+    descente(rep, x, BC, BC + 90, lignes)
+texte(335, BC + 160, "entrées isolées des sorties : pas de boucle avec G02 à G05", 12, couleur="#666")
+
+# Barre − des moteurs : reliée au plus court à la barre − de la caisse (le relais ne coupe pas le −)
+barre_moins(1000, 1700, BC, "Barre 24 V moteurs −", 1350)
+cable("G09", [(900, BC), (1000, BC)], 904, BC - 6)
+for rep, x, lignes in (("G06", 1070, ["SmartDrive40", "gauche, B−"]), ("G08", 1220, ["SmartDrive40", "droit, B−"]),
+                       ("G11", 1370, ["ASME bras gauche", "−"]), ("G12", 1520, ["ASME bras droit", "−"]),
+                       ("G13", 1670, ["ASME cou", "(tambour bouche) −"])):
+    descente(rep, x, BC, BC + 90, lignes)
+
+# Rail 12 V audio : sa barre − alimente les trois charges audio. Le cahier ne dit pas comment
+# elle rejoint l'étoile (G05 y va directement depuis la sortie du SD-150B-12, §12.6 point 4).
+BA = E + 370
+barre_moins(330, 760, BA, "Barre − du rail 12 V audio (boîte)", 545)
+for rep, x, lignes in (("G25", 400, ["Ampli Focal", "−"]), ("G26", 550, ["Carte Audio", "J1 GND"]),
+                       ("G27", 700, ["TC Helicon", "VoiceTone C1 −"])):
+    descente(rep, x, BA, BA + 70, lignes)
 
 # Le schéma n'a pas le droit d'oublier une ligne du cahier.
 attendues = {r for r, l in LIGNES.items() if l["famille"] in ("puissance", "masse")}

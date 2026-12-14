@@ -40,13 +40,14 @@ CALQUES = [
     "07 PORTE (tout ce qui est dessus)", "08 Etages et rails", "09 Cartes",
     "10 Pi et reseau", "11 Audio de l'etage", "12 Securite et facade", "13 Tete et bras",
     "14 Chemins de cables (goulottes)",
+    "15 Connecteurs des cartes (KiCad, reperes J)", "16 Bornes des appareils", "17 Reperes des fils (aux deux bouts)",
     "20 Fils puissance", "21 Fils logique", "22 Fils audio", "23 Fils masse",
 ]
 CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
-    "boite_distribution": 4, "dist_audio": 4, "barre_caisse": 2, "chargeur": 2, "pont_chargeur": 2, "prise_230": 2,
+    "boite_distribution": 4, "dist_audio": 4, "barre_24v": 4, "fusibles_amont": 4, "etoile": 4, "barre_caisse": 2, "chargeur": 2, "pont_chargeur": 2, "prise_230": 2,
     "ampli": 6, "mixette": 6, "isolateur": 6, "hp": 6, "servo_bras_g": 12, "servo_bras_d": 12,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
@@ -70,8 +71,11 @@ NOMS_LONGS = {
     "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
     "klaxon": "Klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
+    "barre_24v": "Rail 24 V (embases)", "fusibles_amont": "Fusibles amont 12 V / 5 V", "etoile": "Etoile de masse",
 }
-CALQUE_FIL = {"puissance": 14, "logique": 15, "audio": 16, "masse": 17}
+COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "etoile": "#b8860b"}
+CALQUE_FIL = {"puissance": 17, "logique": 18, "audio": 19, "masse": 20}
+CARTES = set(L.CONNECTEURS)
 
 
 def boite(calque, nom, centre, taille, couleur, alpha=0.0):
@@ -102,8 +106,12 @@ def scene() -> list[dict]:
         t = A.TAILLES.get(nom)
         if not t or nom not in CALQUE_APPAREIL:
             continue
+        if nom in CARTES:
+            o.extend(carte(nom))
+            continue
+        alpha = 70 if nom == "boite_distribution" else 0     # on voit ses rails à travers
         o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
-                       A.COULEURS_BOITE[A.famille_boite(nom)]))
+                       COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)]), alpha))
         o[-1]["etiquette"] = NOMS_LONGS.get(nom, nom)      # nom écrit dans la vue (David 03/12)
     # 06 torse : 5 pans fixes + tablette + tasseaux à 30 ; 07 : 3 pans de porte
     larg = 2 * 178 * math.tan(math.radians(22.5))
@@ -142,18 +150,45 @@ def scene() -> list[dict]:
                   "type": "fil", "points": [list(p) for p in ch["points"]],
                   "rayon": 12.5 if ch.get("goulotte") else 3, "couleur": A.COULEUR_CHEMIN(code),
                   "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30]})
-    # fils du cahier
+    # fils du cahier, avec leur borne (hors cartes : les cartes ont leurs connecteurs) et leur
+    # repère écrit aux deux bouts
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
         for ligne in csv.DictReader(f, delimiter=";"):
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
             if de is None or a is None or ligne["statut"] not in L.A_COUPER:
                 continue
-            pts = L.trace(de, a, ligne["chemin"])
+            pts = L.trace(de, a, ligne["chemin"], ligne)
+            for nom, q, texte in ((de, pts[0], ligne["de"]), (a, pts[-1], ligne["a"])):
+                if nom not in CARTES and nom not in ("securite_j52", "moteurs_j53"):
+                    o.append(boite(15, f"Borne {ligne['repere']} sur {texte[:40]}", q, (7, 7, 7), "#2c3e50"))
+                o.append({"calque": CALQUES[16], "nom": f"Repere {ligne['repere']} ({texte[:40]})", "type": "point",
+                          "etiquette": ligne["repere"], "etiquette_pos": [q[0], q[1], q[2] + 6], "taille_texte": 15})
             o.append({"calque": CALQUES[CALQUE_FIL.get(ligne["famille"], 15)],
                       "nom": f"{ligne['repere']} {ligne['de'][:28]} -> {ligne['a'][:28]} ({ligne['longueur_cm']} cm)",
                       "type": "fil", "points": [list(p) for p in pts],
                       "rayon": 3 if ligne["section_mm2"] in ("4", "6") else 1.6,
                       "couleur": A.COULEURS_FIL.get(ligne["famille"], "#000000"), "transparence": 0})
+    return o
+
+
+def carte(nom: str) -> list[dict]:
+    """Une carte = sa plaque (100 × 100 × 1,6) sur entretoises et ses connecteurs à leur place
+    KiCad, chacun avec son repère J (calque 15)."""
+    p, t = L.PTS[nom], A.TAILLES[nom]
+    z0 = p[2] - t[2] / 2
+    o = [boite(CALQUE_APPAREIL[nom], NOMS_LONGS[nom], (p[0], p[1], z0 + L.EP_PCB / 2), (t[0], t[1], L.EP_PCB), "#1e8449")]
+    o[-1]["etiquette"] = NOMS_LONGS[nom]
+    o[-1]["etiquette_pos"] = [p[0] - t[0] / 2, p[1], z0 + 30]
+    for j in L.CONNECTEURS[nom]:
+        c = L.connecteur(nom, j)
+        long_x = abs(c["axe"][0]) > 0.5
+        taille = (c["long"], c["larg"], c["haut"]) if long_x else (c["larg"], c["long"], c["haut"])
+        genre = L.CONNECTEURS[nom][j][3]
+        couleur = {"BOR": "#27ae60", "IDC": "#2c3e50", "HDR": "#34495e", "RCA": "#d4ac0d"}[genre]
+        o.append(boite(14, f"{NOMS_LONGS[nom]} {j}", c["centre"], taille, couleur))
+        o[-1]["etiquette"] = j
+        o[-1]["etiquette_pos"] = [c["centre"][0], c["centre"][1], c["dessus"] + 4]
+        o[-1]["taille_texte"] = 15
     return o
 
 

@@ -293,11 +293,159 @@ TAILLES = {
     "coup_de_poing": (30, 40, 40),
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "dos": (10, 60, 30),
+    # pièces de la boîte de distribution, sur sa face intérieure (≈, plan bornier-distribution)
+    "barre_24v": (50, 10, 14),          # rail 24 V : embases 2 points en ligne
+    "fusibles_amont": (50, 10, 20),     # porte-fusibles des rails 12 V contrôle et 5 V
+    "etoile": (50, 10, 12),             # barre de masse en étoile (laiton)
 }
 
 
 def point(nom: str) -> tuple[float, float, float]:
     return PTS[nom]
+
+
+# --- Bornes : là où le fil se branche sur l'appareil (14/12) ------------------------------
+# Avant le 14/12 chaque fil partait du CENTRE de sa boîte (« on voit juste des boîtes »). Il
+# arrive maintenant sur un connecteur de carte, à sa place relevée dans KiCad, ou sur une borne
+# de la face de l'appareil tournée vers son chemin.
+#
+# Connecteurs des cartes, relevés dans pcb/kicad rév. C (dépôt didier, daf2be9) le 14/12 :
+# repère → (x, y, rotation, genre, nombre de broches), en mm dans le repère KiCad de la carte
+# (0 à 100, y vers le bas), (x, y) = broche 1. Genre : BOR bornier 5,08 ; IDC nappe ; HDR
+# barrette 2,54 / JST ; RCA.
+CONNECTEURS = {
+    "puissance": {"J29": (89.4, 60, 90, "BOR", 2), "J40": (80, 29, 0, "BOR", 2), "J37": (70, 10.6, 180, "BOR", 2),
+                  "J33": (60, 89.4, 0, "BOR", 3), "J35": (58, 79, 0, "BOR", 2), "J20": (42, 10.6, 180, "BOR", 6),
+                  "J27": (40, 89.4, 0, "BOR", 3), "J30": (89.4, 76, 90, "BOR", 2), "J32": (93, 38, 0, "HDR", 2),
+                  "J28": (19, 47, 0, "BOR", 2), "J26": (22, 89.4, 0, "BOR", 2), "J36": (56, 10.6, 180, "BOR", 2),
+                  "J34": (24, 79, 0, "BOR", 2), "J50": (9, 84, 180, "IDC", 8), "J38": (84, 10.6, 180, "BOR", 2),
+                  "J39": (90, 29, 0, "BOR", 2), "J21": (10.6, 50, -90, "BOR", 2), "J25": (80, 89.4, 0, "BOR", 2)},
+    "securite": {"J42": (48, 10.6, 180, "BOR", 2), "J41": (30, 10.6, 180, "BOR", 2), "J52": (91, 50, 0, "IDC", 8),
+                 "J13": (50, 80, 0, "HDR", 4), "J10": (24, 90, 180, "HDR", 4), "J1": (10.5, 22, 0, "IDC", 20),
+                 "J14": (62, 80, 0, "HDR", 4), "J51": (91, 16, 0, "IDC", 8), "J43": (66, 10.6, 180, "BOR", 2),
+                 "J12": (36, 85.62, 180, "HDR", 4)},
+    "moteurs": {"J53": (91, 50, 0, "IDC", 8), "J11": (86, 76, 0, "HDR", 4)},
+    "audio": {"J4": (6, 30, 0, "RCA", 2), "J1": (56, 10.6, 180, "BOR", 2), "J7": (56, 89.4, 0, "BOR", 2),
+              "J2": (87, 10.6, 180, "BOR", 4), "J8": (73, 89.4, 0, "BOR", 2), "J5": (6, 42, 0, "RCA", 2),
+              "J3": (6, 18, 0, "RCA", 2), "J6": (6, 80, 0, "RCA", 2), "J9": (28, 89.4, 0, "BOR", 2)},
+}
+GENRES = {  # pas entre broches, largeur, hauteur au-dessus de la carte ; axe des broches à rotation 0
+    "BOR": (5.08, 10, 12, (1, 0)), "IDC": (2.54, 9, 9, (0, 1)), "HDR": (2.54, 5, 8.5, (0, 1)), "RCA": (0, 13, 13, (1, 0)),
+}
+# Orientation des cartes sur leur étage, composants en haut : (u, v) = position KiCad − 50 →
+# décalage (x, y) dans le modèle. Sécurité et Moteurs : J52 / J53 au bord droit (nappe L03,
+# §12.4) ; Puissance : tournée de 180° sur la Sécurité (J50 au-dessus de J51, check_stack.py).
+# Il en sort : borniers de puissance (J20, J36-J38) côté pan arrière, près de COL-P.
+# Audio : H, RCA vers la porte (lumière LUM-320 devant la carte).
+ORIENT_CARTE = {
+    "securite": lambda u, v: (-v, -u), "moteurs": lambda u, v: (-v, -u),
+    "puissance": lambda u, v: (v, u), "audio": lambda u, v: (-u, v),
+}
+EP_PCB = 1.6
+
+
+def connecteur(carte: str, j: str) -> dict:
+    """Centre, axe des broches, taille et dessus d'un connecteur de carte, dans le modèle."""
+    xk, yk, rot, genre, n = CONNECTEURS[carte][j]
+    pas, larg, haut, axe0 = GENRES[genre]
+    c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    ax = (axe0[0] * c + axe0[1] * s, -axe0[0] * s + axe0[1] * c)    # rotation KiCad (y vers le bas)
+    mx, my = xk + ax[0] * (n - 1) * pas / 2, yk + ax[1] * (n - 1) * pas / 2
+    f = ORIENT_CARTE[carte]
+    dx, dy = f(mx - 50, my - 50)
+    axe = f(*ax)
+    p, t = PTS[carte], TAILLES[carte]
+    z0 = p[2] - t[2] / 2 + EP_PCB
+    return {"centre": (p[0] + dx, p[1] + dy, z0 + haut / 2), "axe": axe, "haut": haut,
+            "long": max((n - 1) * pas + 5, larg), "larg": larg, "dessus": z0 + haut}
+
+
+def _masse(texte: str) -> bool:
+    return "−" in texte or "GND" in texte or texte.startswith("Barre de masse")
+
+
+@functools.lru_cache(maxsize=None)
+def _rangs() -> dict:
+    """Rang de chaque bout de fil parmi ceux qui arrivent au même appareil : les bornes se
+    rangent côte à côte, un retour « − » juste à côté de son « + » (« paire avec Pxx »)."""
+    import re
+    bouts: dict[str, list] = {}
+    with CAHIER.open(encoding="utf-8", newline="") as f:
+        for ligne in csv.DictReader(f, delimiter=";"):
+            if ligne["statut"] not in A_COUPER:
+                continue
+            m = re.search(r"paire avec (P\d+)", ligne["note"])
+            cle = (m.group(1) + "~" if m else ligne["repere"])
+            for bout_ in ("de", "a"):
+                nom = localiser(ligne[bout_])
+                if nom:
+                    bouts.setdefault(nom, []).append((cle, ligne["repere"], bout_))
+    rangs = {}
+    for nom, liste in bouts.items():
+        liste.sort()
+        for k, (_, rep, bout_) in enumerate(liste):
+            rangs[(rep, bout_)] = (k, len(liste))
+    return rangs
+
+
+def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") -> tuple:
+    """Point où le fil se branche : connecteur de carte (KiCad) si le texte le nomme, sinon une
+    borne sur la face de l'appareil tournée vers `vers`, rangée selon `_rangs`."""
+    import re
+    carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
+    m = re.search(r"\b(J\d+)\b", texte)
+    if carte in CONNECTEURS and m and m.group(1) in CONNECTEURS[carte]:
+        c = connecteur(carte, m.group(1))
+        d = 2.54 if _masse(texte) else -2.54          # « − » et « + » sur deux broches voisines
+        return (c["centre"][0] + c["axe"][0] * d, c["centre"][1] + c["axe"][1] * d, c["dessus"])
+    p, t = PTS[nom], TAILLES.get(nom)
+    if not t:
+        return p
+    d = [vers[i] - p[i] for i in range(3)]
+    i = max(range(3), key=lambda k: abs(d[k]) / (t[k] / 2 + 1))
+    q = list(p)
+    q[i] += math.copysign(t[i] / 2, d[i] or 1)
+    autres = [k for k in range(3) if k != i]
+    k = max(autres, key=lambda k: (k != 2, t[k]))      # bornes en ligne, à l'horizontale si possible
+    rang, n = _rangs().get((rep, cote), (0, 1)) if rep else (0, 1)
+    pas = min(10.0, max(t[k] - 10, 0) / max(n - 1, 1))
+    q[k] += (rang - (n - 1) / 2) * pas
+    return tuple(q)
+
+
+def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
+    """Sur une carte, le fil quitte son connecteur à plat, perpendiculairement à la rangée de
+    broches et vers le bord le plus proche, jusqu'à 5 mm au-delà du bord, puis CONTOURNE la carte
+    jusqu'au côté tourné vers `vers` : il ne passe jamais par-dessus les composants (vu le 14/12
+    sur le premier dessin des connecteurs)."""
+    carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
+    if carte not in CONNECTEURS:
+        return [q]
+    j = min(CONNECTEURS[carte], key=lambda j: math.dist(connecteur(carte, j)["centre"][:2], q[:2]))
+    ax = connecteur(carte, j)["axe"]
+    perp = (-ax[1], ax[0])
+    c, t = PTS[carte], TAILLES[carte]
+    rel = (q[0] - c[0]) * perp[0] + (q[1] - c[1]) * perp[1]
+    s = 1 if rel >= 0 else -1
+    i = 0 if abs(perp[0]) > 0.5 else 1
+    bord = c[i] + s * perp[i] * (t[i] / 2 + 5)
+    sortie = list(q)
+    sortie[i] = bord
+    pts = [q, tuple(sortie)]
+    # pourtour de la carte, 5 mm au large ; côté tourné vers la destination
+    lim = [(c[k] - t[k] / 2 - 5, c[k] + t[k] / 2 + 5) for k in (0, 1)]
+    dehors = [(lim[k][0] - vers[k], k, 0) for k in (0, 1)] + [(vers[k] - lim[k][1], k, 1) for k in (0, 1)]
+    _, k_vise, s_vise = max(dehors)
+    cote = (i, 0 if s * perp[i] < 0 else 1)
+    if cote != (k_vise, s_vise):
+        autre = 1 - k_vise
+        if cote[0] == k_vise:          # côté opposé : deux coins, par le côté le plus proche de la destination
+            via = 0 if abs(vers[autre] - lim[autre][0]) < abs(vers[autre] - lim[autre][1]) else 1
+            coin1 = list(pts[-1]); coin1[autre] = lim[autre][via]
+            pts.append(tuple(coin1))
+        coin = list(pts[-1]); coin[k_vise] = lim[k_vise][s_vise]
+        pts.append(tuple(coin))
+    return pts
 
 
 # Extrémités du cahier → point du modèle (premier motif qui correspond). None = pas de fil.
@@ -509,12 +657,30 @@ def bout(p, q, abords: list[Boite]) -> list[tuple]:
     return min(candidats, key=lambda c: c[0])[1]
 
 
-def trace_detaille(de: str, a: str, chemin: str) -> list[tuple[list[tuple], list[Boite]]]:
+def trace_detaille(de: str, a: str, chemin: str, ligne: dict | None = None) -> list[tuple[list[tuple], list[Boite]]]:
     """Trajet d'un fil en morceaux (points, abords permis) : bout libre, chemins et passages
-    de l'un à l'autre, bout libre. Sert au calcul des longueurs, au dessin ET au contrôle."""
+    de l'un à l'autre, bout libre. Sert au calcul des longueurs, au dessin ET au contrôle.
+    Avec la `ligne` du cahier, le fil part de sa borne (`borne`) au lieu du centre de la boîte."""
     pa, pb = point(de), point(a)
     za, zb = abord(de), abord(a)
     suite = codes(chemin)
+    if ligne is not None:
+        va = _plus_proche(suite[0], pa)[0] if suite else pb
+        vb = _plus_proche(suite[-1], pb)[0] if suite else pa
+        pa = borne(de, ligne["de"], va, ligne["repere"], "de")
+        pb = borne(a, ligne["a"], vb, ligne["repere"], "a")
+        ext_a, ext_b = depart(de, pa, va), depart(a, pb, vb)[::-1]
+        morceaux = trace_detaille_points(ext_a[-1], ext_b[0], za, zb, suite)
+        if len(ext_a) > 1:
+            morceaux.insert(0, (ext_a, [za]))
+        if len(ext_b) > 1:
+            morceaux.append((ext_b, [zb]))
+        return morceaux
+    return trace_detaille_points(pa, pb, za, zb, suite)
+
+
+def trace_detaille_points(pa, pb, za, zb, suite) -> list[tuple[list[tuple], list[Boite]]]:
+    """Cœur de trace_detaille, entre deux points donnés."""
     if not suite:
         return [(bout(pa, pb, [za, zb]), [za, zb])]
     morceaux = []
@@ -533,18 +699,18 @@ def trace_detaille(de: str, a: str, chemin: str) -> list[tuple[list[tuple], list
     return morceaux
 
 
-def trace(de: str, a: str, chemin: str) -> list[tuple]:
+def trace(de: str, a: str, chemin: str, ligne: dict | None = None) -> list[tuple]:
     """Points successifs du trajet d'un fil (sans doublons)."""
     pts: list[tuple] = []
-    for morceau, _ in trace_detaille(de, a, chemin):
+    for morceau, _ in trace_detaille(de, a, chemin, ligne):
         for p in morceau:
             if not pts or math.dist(pts[-1], p) > 0.01:
                 pts.append(p)
     return pts
 
 
-def chemin_mm(de: str, a: str, chemin: str) -> float:
-    pts = trace(de, a, chemin)
+def chemin_mm(de: str, a: str, chemin: str, ligne: dict | None = None) -> float:
+    pts = trace(de, a, chemin, ligne)
     return sum(math.dist(p, q) for p, q in zip(pts, pts[1:]))
 
 
@@ -568,7 +734,7 @@ def main() -> int:
             continue
         if ligne["statut"] not in A_COUPER:
             continue
-        mm = chemin_mm(de, a, ligne["chemin"])
+        mm = chemin_mm(de, a, ligne["chemin"], ligne)
         cm = longueur_coupe_cm(mm)
         deja = ligne["longueur_cm"].strip()
         garde = ligne["repere"] in MESUREES

@@ -51,6 +51,8 @@ def forme(o):
                  c[1] + o["rayon"] * math.sin(math.radians(o["rotation"] + k * 360 / o["cotes"])), c[2])
                for k in range(o["cotes"])]
         return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, o["hauteur"]))
+    if t == "point":                    # porteur d'une étiquette seule
+        return Part.Vertex(V(*o["etiquette_pos"]))
     if t == "fil":
         morceaux = []
         pts = [V(*p) for p in o["points"]]
@@ -65,6 +67,16 @@ def forme(o):
 
 
 for o in scene["objets"]:
+    if o["type"] == "point":            # étiquette seule, sans objet 3D
+        et = doc.addObject("App::Annotation", "Etiquette")
+        et.Label = o["nom"]
+        et.LabelText = [o["etiquette"]]
+        et.Position = App.Vector(*o["etiquette_pos"])
+        groupes[o["calque"]].addObject(et)
+        et.ViewObject.FontSize = o.get("taille_texte", 26)
+        et.ViewObject.TextColor = (0.0, 0.0, 0.0)
+        et.ViewObject.DisplayMode = "Screen"
+        continue
     obj = doc.addObject("Part::Feature", "Objet")
     obj.Label = o["nom"]
     obj.Shape = forme(o)
@@ -89,7 +101,7 @@ for o in scene["objets"]:
         et.Position = pos
         groupes[o["calque"]].addObject(et)
         ve = et.ViewObject
-        ve.FontSize = 26
+        ve.FontSize = o.get("taille_texte", 26)
         ve.TextColor = (0.0, 0.0, 0.0)
         ve.DisplayMode = "Screen"
 
