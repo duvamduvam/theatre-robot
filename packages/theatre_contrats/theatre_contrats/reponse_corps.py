@@ -47,9 +47,11 @@ NON_ENVOYE = "Rien n'est parti : ce geste n'a pas été envoyé à ton corps."
 DEJA_FACE = "deja_face"
 DEJA_FACE_PHRASE = "Fait : tu lui fais déjà face : rien n'a bougé, et c'est normal."
 # « Aller voir » un objet DÉJÀ À PORTÉE (lot S4-f, T118 ; effet chat_move.CHAT_MOVE_REPLY_DEJA_LA, du
-# régisseur ou de la garde de la bouche) : aucun geste n'est parti. Ce n'est pas un trajet (séance
-# du 14/12 : « j'avance vers le hangar », puis « tout contre » après 0,24 m).
-DEJA_LA_PHRASE = "Rien n'est parti : tu y es déjà, {objet} est {loin} de toi ; tu n'as pas bougé."
+# sélecteur seul) : une arrivée à 0 m — il n'avance pas, il s'arrête là et, si l'objet n'est pas devant,
+# se tourne seulement vers lui (`pivot`). Ce n'est pas un trajet (séance du 14/12 : « j'avance vers le
+# hangar », puis « tout contre » après 0,24 m).
+DEJA_LA_PHRASE = "Tu y es déjà : {objet} est {loin} de toi. Tu n'avances pas, tu t'arrêtes là{tourne}."
+DEJA_LA_TOURNE = " et tu te tournes seulement vers lui"
 REFUSE = "Refusé : {raison}."
 REFUS_INCONNU = "ton corps a refusé, pour une raison que tu ne connais pas"
 
@@ -99,7 +101,7 @@ def raison(reponse) -> str:
 
 def deja_la(reponse: dict) -> str:
     """DEJA_LA_PHRASE pour une réponse « deja_la » : l'objet tel que la bouche l'a nommé, la distance
-    au bord (`distance_m`) ; illisibles -> « cet objet », « tout près »."""
+    au bord (`distance_m`), `pivot` ; illisibles -> « cet objet », « tout près », sans pivot."""
     demande = reponse.get("demande")
     objet = demande.get("objet") if isinstance(demande, dict) else None
     d = reponse.get("distance_m")
@@ -108,7 +110,8 @@ def deja_la(reponse: dict) -> str:
     else:
         loin = "à moins d'un mètre" if d < 1.0 else f"à {round(d):d} m"
     return DEJA_LA_PHRASE.format(objet=nom_plat(objet) if isinstance(objet, str) and objet.strip()
-                                 else "cet objet", loin=loin)
+                                 else "cet objet", loin=loin,
+                                 tourne=DEJA_LA_TOURNE if reponse.get("pivot") is True else "")
 
 
 def resultat(cmd, reponse) -> str:

@@ -523,7 +523,11 @@ class Selecteur:
             self._journal("refus", f"David voulait {phrases.demande(demande)}, mais non : {texte}",
                           source="bouche", demande=demande, code=code)
             return
-        if repondre:
+        mode = approche.deja_la(demande, self.tableau(now)) if repondre else None
+        if mode is not None:   # S4-f (C2) : déjà là, dit tel quel ; transmis quand même (arrivée à 0 m, _executer)
+            self._repondre(demande, CHAT_MOVE_REPLY_DEJA_LA, distance_m=self.tableau(now).par_id(demande["id"]).distance_m,
+                           pivot=mode == "pivot")
+        elif repondre:
             loin = self._objet_par_etapes(demande, now)
             self._repondre(demande, "accepted", **({} if loin is None else
                                                    {"par_etapes": True, "distance_m": loin.distance_m}))
@@ -807,10 +811,6 @@ class Selecteur:
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
             return
         raison = payload.get("reason")
-        if e.approche is not None and effet == CHAT_MOVE_REPLY_DEJA_LA and e.approche["parcouru"]:
-            self._issue_geste(corps_etat.GESTE_ARRIVE, None, e.approche["parcouru"], now)   # S4-f : déjà devant
-            self._finir(now, "il est arrivé")
-            return
         if e.approche is not None:
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
@@ -1695,6 +1695,7 @@ class Selecteur:
         if c.action != "bouche":
             # Lot S1 : la demande au régisseur porte l'origine de qui la fait.
             etapes = [dict(etape, origine=origine) for etape in etapes]
+        etapes = [approche.marquer_deja_la(etape, self.tableau(now)) for etape in etapes]
         # Une reprise déjà armée ATTEND la fin du geste (_reprise_due) ; sa fin la ré-arme.
         e = Engagement(c, now, now + r.get("durees_s.deplacement_max") * len(etapes), origine, etapes=etapes)
         self.en_cours = e
@@ -1721,7 +1722,7 @@ class Selecteur:
         a = e.approche
         a["rang"] += 1
         a["distance"], a["derniere"] = o.distance_m, None
-        etape = approche.etape(e.candidat.detail["demande"], a["rang"])
+        etape = approche.marquer_deja_la(approche.etape(e.candidat.detail["demande"], a["rang"]), self.tableau(now))
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))

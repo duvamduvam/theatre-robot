@@ -15,13 +15,14 @@ import math
 from dataclasses import dataclass, replace
 
 from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIER_RAYON_M, GOTO_EMPRISE_INCONNUE_M,
-                                       GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_STANDOFF_M, TOUR_CLEARANCE_M,
+                                       GOTO_MARGE_M, GOTO_MAX_DISTANCE_M, GOTO_MIN_STANDOFF_M, GOTO_STANDOFF_M,
+                                       TOUR_CLEARANCE_M,
                                        TOUR_SENS, TOUR_SENS_DEFAUT, TURN_DEG_COMPAT, TURN_MAX_DEG)
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
 from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DERNIERE
 from theatre_contrats.emprise import EMPRISE_RECT, bord
-from theatre_contrats.objets import DEJA_LA_MARGE_M, ETAPE_MAX_M
+from theatre_contrats.objets import ETAPE_MAX_M
 
 
 # --- « Aller voir » (lot M1, spec-aller-voir.md) -------------------------------------
@@ -95,7 +96,6 @@ def _target(intent, tableau):
 class GotoDecision:
     # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
     # | "invalid" (rang d'étape illisible, décidé par director_node avant decide_goto)
-    # | "deja_la" (S4-f : posé par director_node quand deja_la() le dit, aucun geste)
     effect: str
     objet: object | None = None   # theatre_contrats.objets.Objet
     distance: float | None = None
@@ -136,13 +136,19 @@ def decide_goto(intent, *, tableau, pose, off_by_david: bool, emprises=None) -> 
     return GotoDecision("accepted", objet, distance)
 
 
-def deja_la(objet, distance: float, garde_corps_m: float) -> bool:
-    """« Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; contrat chat_move.CHAT_MOVE_REPLY_DEJA_LA) :
-    la distance (au bord, cf. decide_goto) ne dépasse pas l'arrêt normal de l'objet de plus de
-    DEJA_LA_MARGE_M. Le geste ferait rouler Didier de moins de 0,5 m ; il n'en part aucun, et la
-    réponse le dit (« tu y es déjà »). Règle de David (14/12) : il ne dit JAMAIS qu'il avance ou
-    qu'il est arrivé s'il ne bouge pas."""
-    return distance <= standoff_pour(objet.emprise_m, garde_corps_m) + DEJA_LA_MARGE_M
+def ordre_deja_la(objet, distance: float, mode: str, pose_cap) -> str:
+    """route_goto d'un « aller voir » DÉJÀ LÀ (lot S4-f, relecture adverse C2 ; décidé par le sélecteur seul,
+    demande marquée chat_move.CHAT_MOVE_DEJA_LA) : une ARRIVÉE à 0 m. Arrêt = la distance actuelle (au
+    moins GOTO_MIN_STANDOFF_M) : goto.py, déjà à distance de jeu, ne roule pas, pivote face à la cible
+    (FACE) puis finit « arrived » — la route qui roulait s'arrête, la reprise suit comme après toute
+    arrivée. "pivot" : cible = le point du bord (objet visé par decide_goto) ; "devant" (il lui fait déjà
+    face à 30° près, ou il est dessus) : cible droit devant, au même éloignement, aucun pivot. Sans cap
+    frais : cible = le bord (un pivot plutôt qu'un cap deviné)."""
+    arret = round(min(GOTO_MAX_DISTANCE_M, max(GOTO_MIN_STANDOFF_M, distance)), 2)
+    x, y = objet.x, objet.y
+    if mode == "devant" and pose_cap is not None and all(_number(v) is not None for v in pose_cap):
+        x, y = round(pose_cap[0] + arret * math.cos(pose_cap[2]), 3), round(pose_cap[1] + arret * math.sin(pose_cap[2]), 3)
+    return json.dumps({"name": objet.nom, "x": x, "y": y, "standoff": arret})
 
 
 def garde_corps_sur_m(reglages) -> float:

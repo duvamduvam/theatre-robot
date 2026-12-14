@@ -238,7 +238,7 @@ class TableauObjets:
             sortie.append(Objet(
                 id=b["id"], nom=nom, desc=b["desc"], alias=tuple(b["alias"]), sources=b["sources"],
                 repere=b["repere"], x=_arrondi(b["x"], 3), y=_arrondi(b["y"], 3),
-                sigma_m=round(b["sigma_m"], 2), emprise_m=_arrondi(b["emprise"], 2), azimut_deg=_arrondi(a, 1), distance_m=_arrondi(d, 1),
+                sigma_m=round(b["sigma_m"], 2), emprise_m=_arrondi(b["emprise"], 2), azimut_deg=_arrondi(a, 1), distance_m=_arrondi(d, 2),
                 cote=None if a is None else contrat.cote(a), en_vue=b["en_vue"],
                 vu_il_y_a_s=_arrondi(b["age"], 1), tour=b["tour"], atteignable=atteignable,
                 par_etapes=par_etapes))

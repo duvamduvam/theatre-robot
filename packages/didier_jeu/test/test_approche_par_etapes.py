@@ -33,6 +33,8 @@ Relecture Fable T115 (10/12), mutants vérifiés à la main, chacun rougit :
   - reprise d'avant la suite gardée    -> test_reprise_armee_avant_la_suite_tombe
   - `derniere` absent lu comme arrivée -> test_derniere_non_dite_abandon_jamais_arrive
 """
+import pytest
+
 from conftest import fabriquer
 
 from theatre_contrats import corps_etat
@@ -385,18 +387,19 @@ def test_corps_etat_dit_l_abandon_en_clair():
         "c'était plus loin que prévu, tu t'es arrêté en route"
 
 
-def test_s4f_etape_deja_la_vaut_arrivee():
-    """Lot S4-f (14/12, T118) : le régisseur répond « deja_la » à une étape (le bord de l'objet est
-    déjà à portée après les étapes roulées) : AUCUN geste ne part, la suite finit ARRIVÉE avec le
-    parcours cumulé — jamais « abandonnée », jamais une étape de plus. Mutant : branche deja_la
-    retirée -> abandon « etape_deja_la », rougit."""
-    deja = lambda s, t: s.sur_move_reply({"demande": etape(2), "effect": "deja_la", "reason": None,  # noqa: E731
-                                          "name": None, "source": "director", "distance_m": 1.8}, t)
-    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(11.8))), (20.0, arrive(10.0)), (20.1, deja)],
-                                    t1=40.0)
-    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
-    assert geste(s) == {"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 10.0}
-    assert s.en_cours is None
+def test_s4f_etape_deja_la_part_marquee_et_finit_arrivee():
+    """Lot S4-f (C2, décision du 14/12) : après l'étape 1, le tableau relu met le banc à 1,8 m (« déjà là »,
+    décidé ICI seulement) : l'étape 2 part MARQUÉE deja_la (droit devant : « devant »), le régisseur en
+    fait une arrivée à 0 m, la suite finit ARRIVÉE avec le parcours cumulé. Mutant : marquage oublié dans
+    _envoyer_etape -> l'étape 2 part nue, rougit."""
+    marquee = dict(etape(2), deja_la="devant")
+    acc = lambda s, t: (s.sur_move_reply({"demande": marquee, "effect": "accepted", "reason": None,  # noqa: E731
+                                          "name": "banc", "source": "director", "derniere": True}, t),
+                        s.sur_route_state("goto", t))
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(1.8))), (20.0, arrive(10.0)), (20.1, acc),
+                                     (25.0, arrive(0.0))], t1=40.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, marquee)]
+    assert s.geste_corps["etat"] == "arrive" and s.geste_corps["parcouru_m"] == 10.0
 
 
 def test_s4f_arrivee_au_bord_du_chemin_dite_avec_ce_qui_reste():
@@ -411,3 +414,39 @@ def test_s4f_arrivee_au_bord_du_chemin_dite_avec_ce_qui_reste():
     assert geste(s) == {"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9}
     assert s.geste_corps["reste_m"] == 2.0
     assert s.etat_corps(11.0).geste == corps_etat.Geste(AV, "arrive", None, 4.9, 2.0)
+
+
+def _proche(distance, azimut):
+    return Objet(id="carte/banc", nom="banc", alias=("banc",), x=36.2, y=2.496, distance_m=distance,
+                 azimut_deg=azimut, cote="devant", tour=True, atteignable=True)
+
+
+def test_s4f_bouche_deja_la_repond_et_transmet_marque():
+    """Relecture adverse C2 (décision du 14/12) : le sélecteur, SEUL juge, voit le banc à 1,8 m et à 60° :
+    il répond « deja_la » (pivot) à la bouche au lieu de « accepted » — jamais un trajet annoncé — et
+    transmet QUAND MÊME la demande, marquée « pivot » : le régisseur en fait une arrivée à 0 m (pivot face),
+    dont l'issue finit le geste ARRIVÉ, dit « tu y étais déjà, tu t'es seulement tourné vers lui ».
+    Mutants : réponse « accepted » gardée, demande transmise nue -> rougissent."""
+    marquee = dict(AV, deja_la="pivot")
+    acc = lambda s, t: (s.sur_move_reply({"demande": marquee, "effect": "accepted", "reason": None,  # noqa: E731
+                                          "name": "banc", "source": "director"}, t), s.sur_route_state("goto", t))
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 12.0, [(0.0, scene), (0.5, tableau(_proche(1.8, 60.0))), (1.0, bouche(AV)), (1.1, acc),
+                               (5.0, arrive(0.0))])
+    assert reponses(out) == [(1.0, {"demande": AV, "effect": "deja_la", "reason": None, "source": "jeu",
+                                    "distance_m": 1.8, "pivot": True})]
+    assert moves(out) == [(1.0, marquee)]
+    assert geste(s) == {"demande": marquee, "etat": "arrive", "raison": None, "parcouru_m": 0.0}
+    assert corps_etat._phrase_geste(s.etat_corps(6.0).geste) == (
+        "Ton dernier geste (aller voir « le banc ») est fini : tu y étais déjà, tu t'es seulement tourné vers lui.")
+
+
+@pytest.mark.parametrize("distance, azimut, effet, marque", [
+    (2.0, 30.0, "deja_la", "devant"),      # à 2,0 m pile, à 30° : déjà là, droit devant (pas de pivot)
+    (2.01, 0.0, "accepted", None),         # au-delà de 2,0 m (distance au cm) : il y va
+])
+def test_s4f_seuil_deja_la_au_cm(distance, azimut, effet, marque):
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 2.0, [(0.0, scene), (0.5, tableau(_proche(distance, azimut))), (1.0, bouche(AV))])
+    assert reponses(out)[0][1]["effect"] == effet
+    assert moves(out) == [(1.0, AV if marque is None else dict(AV, deja_la=marque))]

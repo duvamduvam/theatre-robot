@@ -31,7 +31,7 @@ chaque étape : la suite dure au plus cette borne plus UNE étape, elle-même bo
 from typing import Optional
 
 from theatre_contrats import objets
-from theatre_contrats.chat_move import CHAT_MOVE_ETAPE
+from theatre_contrats.chat_move import CHAT_MOVE_DEJA_LA, CHAT_MOVE_ETAPE
 
 EPS = 1e-6
 
@@ -39,6 +39,23 @@ EPS = 1e-6
 def etape(demande: dict, rang: int) -> dict:
     """La demande au régisseur de l'étape `rang` (1, 2…) : celle de David, plus son rang."""
     return dict(demande, **{CHAT_MOVE_ETAPE: rang})
+
+
+def deja_la(demande, tableau) -> Optional[str]:
+    """« Aller voir » d'un objet du tableau DÉJÀ À PORTÉE (lot S4-f, relecture adverse C2, décision du 14/12 :
+    le sélecteur est le SEUL à en décider, sur le tableau, par la règle du contrat objets.deja_la) :
+    "pivot" | "devant" ; None pour tout autre geste ou un objet absent du tableau."""
+    if not isinstance(demande, dict) or demande.get("cmd") != "aller_voir":
+        return None
+    o = tableau.par_id(demande.get("id"))
+    return None if o is None else objets.deja_la(o)
+
+
+def marquer_deja_la(demande, tableau):
+    """La demande au régisseur, marquée CHAT_MOVE_DEJA_LA si l'objet est déjà à portée (il en fait une
+    arrivée à 0 m : arrêt de la route, pivot face au bord si "pivot") ; sinon telle quelle."""
+    mode = deja_la(demande, tableau)
+    return demande if mode is None else dict(demande, **{CHAT_MOVE_DEJA_LA: mode})
 
 
 def raison_d_arret(*, verrou: bool, superviseur_absent: bool, code_corps_sur: Optional[str], objet,

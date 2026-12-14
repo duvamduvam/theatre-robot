@@ -1,5 +1,6 @@
 """L'écrivain du tableau des objets (lot O0) — valeurs GRAVÉES (relevées à la main le 18/11 sur
 config/chantiers.yaml et chantiers_tours.yaml : hypot/atan2 à la calculette, pas par le code testé).
+Distances publiées au cm depuis S4-f (C2 : le sélecteur juge « déjà là » dessus, à 2,00 m pile).
 Lot S4-f (14/12, T118) : distances au BORD de l'emprise rectangle (chantiers.yaml), recalculées à la
 main : point du rectangle le plus proche (bornage de x et y sur ses côtés, cap 0 sur le Mail), puis
 hypot. Ex. banc depuis (14 ; 0) : (35,28 ; 2,155) -> hypot(21,28 ; 2,155) = 21,39 (22,3 au centre).
@@ -69,7 +70,7 @@ def test_seance_15_11_banc_pas_ici():
     r = lu.resoudre("le banc")
     assert r.statut == PAS_ICI
     o = r.objet
-    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 21.4, 5.8, "devant")
+    assert (o.id, o.x, o.y, o.distance_m, o.azimut_deg, o.cote) == ("carte/banc", 36.2, 2.496, 21.39, 5.8, "devant")
     assert (o.en_vue, o.atteignable) == (False, False)
     assert objets.ou_dit(o) == "à 21 m devant toi"
 
@@ -84,10 +85,10 @@ def test_seance_15_11_en_vue():
     # Azimut vers ce même point du bord (relecture adverse C1) : table atan2(1,78 ; 3,18) = 29,2° ; poster
     # atan2(-2,65 ; 7,83) = -18,7° ; poubelle atan2(2,095 ; 11,945) = 9,9° ; carrousel (14 ; -3,28) : -90° ;
     # éléphant atan2(-2,28 ; -2,926) = -142,1° ; Nefs (14 ; 6,86) : 90°, à GAUCHE (vers l'ancre : derrière).
-    assert en_vue == [("table_basse", 3.6, 29.2, True), ("poster_bizarre", 8.3, -18.7, True),
-                      ("poubelle_tri", 12.1, 9.9, False)]
+    assert en_vue == [("table_basse", 3.64, 29.2, True), ("poster_bizarre", 8.27, -18.7, True),
+                      ("poubelle_tri", 12.13, 9.9, False)]
     a_portee = [(o.nom, o.distance_m, o.cote) for o in lu.objets if o.a_portee and not o.en_vue]
-    assert a_portee == [("carrousel", 3.3, "droite"), ("elephant", 3.7, "derriere"), ("nefs", 6.9, "gauche")]
+    assert a_portee == [("carrousel", 3.28, "droite"), ("elephant", 3.71, "derriere"), ("nefs", 6.86, "gauche")]
     assert [round(o.azimut_deg, 1) for o in lu.objets if o.nom in ("carrousel", "elephant")] == [-90.0, -142.1]
     # Ce que David regardait à gauche : la table basse, à portée, résolue par un alias.
     assert lu.resoudre("la table").statut == ICI
@@ -269,9 +270,9 @@ def test_par_etapes_au_dela_de_la_portee():
     étapes » (les deux s'excluent)."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
-    assert par_id["carte/banc"] == (21.4, False, True)
-    assert par_id["carte/poubelle_tri"] == (12.1, False, True)
-    assert par_id["carte/table_basse"] == (3.6, True, False)
+    assert par_id["carte/banc"] == (21.39, False, True)
+    assert par_id["carte/poubelle_tri"] == (12.13, False, True)
+    assert par_id["carte/table_basse"] == (3.64, True, False)
     assert not any(o.atteignable and o.par_etapes for o in lu.objets)
 
 
@@ -300,8 +301,8 @@ def test_par_etapes_jamais_au_dela_de_la_borne_du_regisseur():
     35,6 m, l'est ; le vélo, (58,29 ; 2,13) -> 44,3 m, non."""
     lu = _tableau_a(14.0, 0.0, 0.0)
     par_id = {o.id: (o.distance_m, o.atteignable, o.par_etapes) for o in lu.objets}
-    assert par_id["carte/grue_jaune"] == (35.6, False, True)
-    assert par_id["carte/velo_cadenas"] == (44.3, False, False)
+    assert par_id["carte/grue_jaune"] == (35.63, False, True)
+    assert par_id["carte/velo_cadenas"] == (44.34, False, False)
     assert objets.GOTO_MAX_DISTANCE_M == 40.0
     # Vu à 55 m (repère fixe, revu) : pas par étapes ; 40 m pile l'est, 40,1 m non.
     for d, attendu in ((55.0, False), (40.0, True), (40.1, False)):
@@ -319,8 +320,8 @@ def test_s4f_flaque_dite_a_son_bord():
     centre gardée -> 2,0, rougit."""
     lu = _tableau_a(38.8, 0.0, 0.0)
     f = lu.par_id("carte/flaque")
-    # Dans le repère du rectangle : |38,8 − 40,8| − 1,37 = 0,63, arrondi au 0,1 : 0,6.
-    assert (f.distance_m, f.emprise_m, objets.ou_dit(f)) == (0.6, 0.0, "à moins d'un mètre devant toi")
+    # Dans le repère du rectangle : |38,8 − 40,8| − 1,37 = 0,63 (au cm depuis C2).
+    assert (f.distance_m, f.emprise_m, objets.ou_dit(f)) == (0.63, 0.0, "à moins d'un mètre devant toi")
     # Dedans : 0, il roule dedans.
     assert _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque").distance_m == 0.0
 
@@ -342,7 +343,7 @@ def test_c1_direction_vers_le_bord_pas_vers_l_ancre():
     disait « à gauche » (azimut vers l'ancre (4 ; 2) : atan2(2 ; -16) − 90° = 82,9°). Vers le point du bord
     le plus proche, (20 ; 6,86) : droit devant, en vue, à 6,9 m. Mutant : azimut vers l'ancre -> rougit."""
     n = _tableau_a(20.0, 0.0, 90.0).par_id("carte/nefs")
-    assert (n.distance_m, n.azimut_deg, n.cote, n.en_vue) == (6.9, 0.0, "devant", True)
+    assert (n.distance_m, n.azimut_deg, n.cote, n.en_vue) == (6.86, 0.0, "devant", True)
     # Dans la flaque (sur elle) : vers sa position, pas un azimut au hasard.
     f = _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque")
     assert (f.distance_m, f.azimut_deg) == (0.0, -90.0)

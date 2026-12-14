@@ -7,9 +7,9 @@ Mutations vérifiées à la main (14/12), chacune fait rougir au moins un test :
   - bord : distance au centre au lieu du bord                -> test_bord_rectangle_aligne
   - bord : point le plus proche = centre                     -> test_bord_rectangle_aligne
   - emprise_depuis accepte une demi-longueur nulle / un bool -> test_emprise_depuis_refuse_le_faux
-  - garde_geste : deja_la retiré                             -> test_garde_geste_deja_la
-  - garde_geste : seuil < au lieu de <=                      -> test_garde_geste_deja_la
-  - reponse_corps : deja_la lu comme un refus                -> test_phrase_deja_la
+  - deja_la : seuil < au lieu de <=, 30° ou dessus oubliés   -> test_regle_deja_la
+  - reponse_corps : deja_la lu comme un refus, pivot tu      -> test_phrase_deja_la
+  - corps_etat : fin d'un deja_la dite « presque pas bougé »  -> test_fin_d_un_deja_la_jamais_presque_pas_bouge
   - presque_immobile : seuil 0,3 oublié / « avancer » compris -> test_presque_pas_bouge
 """
 import math
@@ -63,27 +63,46 @@ def _objet(distance_m):
                  azimut_deg=0.0, cote="devant", en_vue=True, atteignable=True)
 
 
-def test_garde_geste_deja_la():
-    # Bord à 2,0 m (DEJA_LA_M, plancher du seuil du régisseur) : aucun geste publié ; à 2,1 m, il part.
-    g = objets.garde_geste
-    pres, loin = _objet(2.0), _objet(2.1)
-    assert g(Tableau((pres,)), {"cmd": "aller_voir", "objet": "flaque"}) == objets.Garde("deja_la", None, pres)
-    assert g(Tableau((loin,)), {"cmd": "aller_voir", "objet": "flaque"}) == objets.Garde(None, None, loin)
-    # Les autres gestes vers un objet ne sont pas concernés (se tourner, en faire le tour).
-    assert g(Tableau((pres,)), {"cmd": "tourner_vers", "objet": "flaque"}) == objets.Garde(None, None, pres)
-    assert (objets.DEJA_LA_M, objets.DEJA_LA_MARGE_M) == (2.0, 0.5)
+def test_garde_geste_ne_tranche_plus_deja_la():
+    # Décision du 14/12 (C2) : la bouche ne décide plus « déjà là » (un seul endroit : le sélecteur).
+    pres = _objet(1.0)
+    assert objets.garde_geste(Tableau((pres,)), {"cmd": "aller_voir", "objet": "flaque"}) == objets.Garde(None, None, pres)
+
+
+def _vu(distance, azimut):
+    return Objet(id="carte/banc", nom="banc", x=0.0, y=0.0, distance_m=distance, azimut_deg=azimut)
+
+
+def test_regle_deja_la():
+    """LA règle (objets.deja_la, lue par le sélecteur seul) : bord à 2,0 m au plus ; pas devant lui
+    (|azimut| > 30°) -> pivot ; dessus (< 0,3 m) -> jamais de pivot ; distance inconnue -> il y va."""
+    r = objets.deja_la
+    assert [r(_vu(d, a)) for d, a in ((2.0, 0.0), (2.01, 0.0), (2.0, 30.0), (2.0, -30.1), (0.29, 90.0),
+                                      (0.3, 90.0), (1.0, None), (None, 0.0))] == [
+        "devant", None, "devant", "pivot", "devant", "pivot", "devant", None]
+    assert (objets.DEJA_LA_M, objets.DEJA_LA_MARGE_M, objets.DEJA_LA_FACE_DEG, objets.DEJA_LA_DESSUS_M) == (
+        2.0, 0.5, 30.0, 0.3)
 
 
 def test_phrase_deja_la():
     demande = {"cmd": "aller_voir", "objet": "hangar_bleu"}
-    assert rc.resultat("aller_voir", {"demande": demande, "effect": "deja_la", "distance_m": 1.6}) == (
-        "Rien n'est parti : tu y es déjà, hangar bleu est à 2 m de toi ; tu n'as pas bougé.")
-    assert rc.resultat("aller_voir", {"demande": demande, "effect": "deja_la", "distance_m": 0.0}) == (
-        "Rien n'est parti : tu y es déjà, hangar bleu est à moins d'un mètre de toi ; tu n'as pas bougé.")
+    assert rc.resultat("aller_voir", {"demande": demande, "effect": "deja_la", "distance_m": 1.6, "pivot": True}) == (
+        "Tu y es déjà : hangar bleu est à 2 m de toi. Tu n'avances pas, tu t'arrêtes là et tu te tournes "
+        "seulement vers lui.")
+    assert rc.resultat("aller_voir", {"demande": demande, "effect": "deja_la", "distance_m": 0.0, "pivot": False}) == (
+        "Tu y es déjà : hangar bleu est à moins d'un mètre de toi. Tu n'avances pas, tu t'arrêtes là.")
     assert rc.resultat("aller_voir", {"effect": "deja_la"}) == (
-        "Rien n'est parti : tu y es déjà, cet objet est tout près de toi ; tu n'as pas bougé.")
-    # Fin de geste refusée au tableau de bord du corps (corps/etat) : la raison en clair.
+        "Tu y es déjà : cet objet est tout près de toi. Tu n'avances pas, tu t'arrêtes là.")
     assert ce.raison_dite("deja_la") == "tu y étais déjà"
+
+
+def test_fin_d_un_deja_la_jamais_presque_pas_bouge():
+    """C2 : l'arrivée à 0 m d'une demande marquée deja_la se dit « tu y étais déjà » (+ pivot)."""
+    av = {"cmd": "aller_voir", "objet": "nefs"}
+    assert ce._phrase_geste(ce.Geste(dict(av, deja_la="pivot"), "arrive", None, 0.0)) == (
+        "Ton dernier geste (aller voir « nefs ») est fini : tu y étais déjà, tu t'es seulement tourné vers lui.")
+    assert ce._phrase_geste(ce.Geste(dict(av, deja_la="devant"), "arrive", None, 0.0)) == (
+        "Ton dernier geste (aller voir « nefs ») est fini : tu y étais déjà.")
 
 
 AV = {"cmd": "aller_voir", "objet": "nefs", "origine": "david"}

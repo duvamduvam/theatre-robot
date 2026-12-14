@@ -2,17 +2,17 @@
 à la main sur les emprises de config/chantiers.yaml (point du rectangle le plus proche par bornage de
 x et de y sur ses côtés — cap 0 sur le Mail —, puis hypot), jamais par theatre_contrats.emprise.bord.
 
-Séance du 14/12 : à 3,43 m de l'ANCRE des Nefs (4 ; 2), Didier était à 6,86 m de leur porte (y = 6,86) ; « aller voir » visait l'ancre, arrêt à 2,9 m : 0,24 m parcourus, « je suis tout contre le
-hangar ». Depuis S4-f : distance et point visé au bord, arrêt compté depuis le bord, et un objet déjà
-à portée ne fait partir AUCUN geste (« deja_la »).
+Séance du 14/12 : à 3,43 m de l'ANCRE des Nefs (4 ; 2), Didier était à 6,86 m de leur porte (y = 6,86) ;
+« aller voir » visait l'ancre, arrêt à 2,9 m : 0,24 m parcourus, « je suis tout contre le hangar ».
+Depuis S4-f : distance et point visé au bord, arrêt compté depuis le bord. « Déjà là » est décidé par le
+sélecteur seul (relecture adverse C2) : le régisseur exécute la demande marquée en arrivée à 0 m.
 
 Mutations vérifiées à la main (14/12), chacune fait rougir au moins un test :
   - decide_goto ignore les emprises (centre / ancre)          -> test_nefs_a_3_43_m_de_l_ancre_avance_vers_la_facade
   - objet visé non ramené au bord (x, y du tableau gardés)     -> test_nefs_a_3_43_m_de_l_ancre_avance_vers_la_facade
   - emprise de l'objet visé gardée (arrêt 2,9 au lieu de 1,5)  -> test_objet_loin_arret_au_bord_plus_marge
-  - deja_la : marge 0,5 oubliée                                -> test_deja_la_seuil_arret_plus_un_demi_metre
-  - deja_la jamais vrai (ou non branché dans director_node)    -> test_flaque_a_2_m_de_son_centre_deja_la,
-                                                                  test_node_deja_la_aucun_ordre_reponse_dediee
+  - deja_la marqué ignoré (trajet normal)                      -> test_node_deja_la_marque_arrivee_a_0_m
+  - ordre_deja_la : arrêt plancher oublié, « devant » qui pivote -> test_ordre_deja_la_arrivee_a_0_m
   - garde du corps sûr oubliée depuis le bord                  -> test_garantie_hors_bande_d_arret_depuis_le_bord
 Relecture adverse (B1, 14/12) : le point d'arrêt reste dans le COULOIR du tracé (COULOIR_M), sinon
 Didier se garait à 0,1-0,4 m du bord des dalles (le vide). Mutants vérifiés, chacun rougit :
@@ -31,8 +31,8 @@ import yaml
 
 import test_director_node
 from didier_rehearsal.contracts import GOTO_STANDOFF_M
-from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_goto, decide_turn_to, deja_la,
-                                              etape_aller_voir, goto_order)
+from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_goto, decide_turn_to,
+                                              etape_aller_voir, goto_order, ordre_deja_la)
 from didier_rehearsal.route import load_route
 from theatre_contrats import objets
 from theatre_contrats.objets import Objet, Tableau
@@ -66,7 +66,6 @@ def test_nefs_a_3_43_m_de_l_ancre_avance_vers_la_facade():
     d = _goto("nefs", (1.21, 0.0))
     assert (d.effect, round(d.distance, 3), d.objet.x, round(d.objet.y, 3), d.objet.emprise_m) == (
         "accepted", 6.86, 1.21, 6.86, 0.0)
-    assert not deja_la(d.objet, d.distance, GARDE)
     # Couloir (B1) : arrêt normal à 1,5 m de la porte, en (1,21 ; 5,36), à hypot(0,79 ; 5,36) = 5,42 m du
     # tracé (qui commence en (2 ; 0)) — hors couloir. Il s'arrête au dernier point à 5,0 m au plus :
     # hypot(0,79 ; t) ≤ 5 -> t ≤ 4,937, soit 4,90 au pas de 0,05 ; arrêt à 6,86 − 4,90 = 1,96 m de la porte,
@@ -79,15 +78,13 @@ def test_nefs_a_3_43_m_de_l_ancre_avance_vers_la_facade():
     assert (round(avant.distance, 2), avant.objet.x, avant.objet.y) == (3.43, 4.0, 2.0)
 
 
-def test_flaque_a_2_m_de_son_centre_deja_la():
+def test_flaque_a_2_m_de_son_centre_au_bord():
     # Flaque centrée en (40,8 ; 0), bord mouillé 1,35 m devant (+ 2 cm) : x de 39,43 à 42,17. Didier à 2,0 m
-    # du centre, en (38,8 ; 0) : le bord est à 0,63 m. Arrêt normal 1,5 + 0,5 : aucun geste.
+    # du centre, en (38,8 ; 0) : le bord est à 0,63 m (le sélecteur dira « déjà là », règle objets.deja_la).
     d = _goto("flaque", (38.8, 0.0))
     assert (d.effect, round(d.distance, 3), d.objet.x, d.objet.y) == ("accepted", 0.63, 39.43, 0.0)
-    assert deja_la(d.objet, d.distance, GARDE)
-    # Dans la flaque (Didier roule dedans) : distance 0, déjà là.
-    dedans = _goto("flaque", (40.8, 0.5))
-    assert (dedans.distance, deja_la(dedans.objet, dedans.distance, GARDE)) == (0.0, True)
+    # Dans la flaque (Didier roule dedans) : distance 0.
+    assert _goto("flaque", (40.8, 0.5)).distance == 0.0
 
 
 def test_objet_loin_arret_au_bord_plus_marge():
@@ -111,18 +108,23 @@ def test_garantie_hors_bande_d_arret_depuis_le_bord(garde, attendu):
     assert arret == attendu and arret >= garde + 0.5
 
 
-def test_deja_la_seuil_arret_plus_un_demi_metre():
-    banc = _goto("banc", (20.0, 0.0)).objet         # ramené au bord, emprise 0
-    assert (deja_la(banc, 2.0, GARDE), deja_la(banc, 2.01, GARDE)) == (True, False)
-    assert (deja_la(banc, 2.2, 1.2), deja_la(banc, 2.21, 1.2)) == (True, False)   # arrêt 1,7 + 0,5
-    # Objet sans emprise de taille inconnue (objet vu) : arrêt prudent 2,9 du centre, + 0,5.
-    vu = Objet(id="vu/1", nom="vélo", sources=("vu",), x=3.0, y=0.0)
-    assert (deja_la(vu, 3.4, GARDE), deja_la(vu, 3.41, GARDE)) == (True, False)
+def test_ordre_deja_la_arrivee_a_0_m():
+    # C2 : arrêt = la distance actuelle (au moins 0,8 m, plancher de route_driver) : goto.py ne roule pas,
+    # pivote (FACE) et finit « arrived ». « pivot » vise le point du bord ; « devant », droit devant au même
+    # éloignement : (10 ; 0) cap 90°, 1,8 m -> (10 ; 1,8), aucun pivot.
+    banc = Objet(id="carte/banc", nom="banc", x=11.0, y=1.5, emprise_m=0.0)
+    assert json.loads(ordre_deja_la(banc, 1.8, "pivot", (10.0, 0.0, 0.0))) == {
+        "name": "banc", "x": 11.0, "y": 1.5, "standoff": 1.8}
+    assert json.loads(ordre_deja_la(banc, 1.8, "devant", (10.0, 0.0, math.pi / 2))) == {
+        "name": "banc", "x": 10.0, "y": 1.8, "standoff": 1.8}
+    assert json.loads(ordre_deja_la(banc, 0.2, "devant", (10.0, 0.0, 0.0))) == {
+        "name": "banc", "x": 10.8, "y": 0.0, "standoff": 0.8}
+    # Sans cap frais : le bord (un pivot plutôt qu'un cap deviné).
+    assert json.loads(ordre_deja_la(banc, 1.8, "devant", None))["x"] == 11.0
 
 
-def test_plancher_de_la_garde_de_la_bouche():
-    # La garde de la bouche (objets.DEJA_LA_M) ne refuse jamais ce que le régisseur accepterait : elle
-    # vaut le PLANCHER de son seuil, arrêt minimal 1,5 + marge 0,5.
+def test_seuil_deja_la_egal_a_l_arret_le_plus_court_plus_marge():
+    # objets.DEJA_LA_M (règle du sélecteur) = arrêt d'« aller voir » le plus court (1,5) + 0,5.
     assert objets.DEJA_LA_M == GOTO_STANDOFF_M + objets.DEJA_LA_MARGE_M == 2.0
 
 
@@ -133,21 +135,22 @@ def _route_avec_emprise():
     return route
 
 
-def test_node_deja_la_aucun_ordre_reponse_dediee(regisseur, monkeypatch, tmp_path):
+def test_node_deja_la_marque_arrivee_a_0_m(regisseur, monkeypatch, tmp_path):
+    # Demande marquée par le sélecteur (C2) : acceptée, ordre d'arrivée à 0 m — pivot face au bord (4,5 ; 0),
+    # arrêt = 1,5 m (la distance actuelle), pas de trajet ni de couloir ; journal et réponse le portent.
     monkeypatch.setattr(test_director_node, "ROUTE", _route_avec_emprise())
     n = _creer(regisseur, monkeypatch, tmp_path, [])
-    _odom(n, 3.0, 0.0)                                   # bord du banc en x = 4,5 : 1,5 m
-    intent = _intention(n, "aller_voir", "banc")
+    _odom(n, 3.0, 0.0, cap_deg=90.0)                     # bord du banc en x = 4,5 : 1,5 m
+    intent = dict(_intention(n, "aller_voir", "banc"), deja_la="pivot")
     _recevoir(n, "jeu/chat_move", json.dumps(intent))
-    assert _aller_voirs(n) == [{"objet": "banc", "id": "carte/banc", "effect": "deja_la", "name": "banc",
-                                "distance": 1.5}]
-    assert _ordres(n) == []                              # AUCUN geste
-    assert _reponses(n) == [{"demande": intent, "effect": "deja_la", "reason": None, "name": None,
-                             "source": "director", "distance_m": 1.5}]
-    # Plus loin : il part, vers le bord (4,5 ; 0), arrêt 1,5.
-    _odom(n, 0.0, 0.0)                                   # bord à 4,5 m
-    _recevoir(n, "jeu/chat_move", json.dumps(intent))
+    assert _aller_voirs(n) == [{"objet": "banc", "id": "carte/banc", "effect": "accepted", "name": "banc",
+                                "distance": 1.5, "deja_la": "pivot"}]
     assert _ordres(n) == [{"name": "banc", "x": 4.5, "y": 0.0, "standoff": 1.5}]
+    assert _reponses(n) == [{"demande": intent, "effect": "accepted", "reason": None, "name": "banc",
+                             "source": "director"}]
+    # « devant » : cible droit devant (cap 90° : (3 ; 1,5)), aucun pivot.
+    _recevoir(n, "jeu/chat_move", json.dumps(dict(intent, deja_la="devant")))
+    assert _ordres(n)[-1] == {"name": "banc", "x": 3.0, "y": 1.5, "standoff": 1.5}
 
 
 # ================================================================ balayage (relecture adverse B1)

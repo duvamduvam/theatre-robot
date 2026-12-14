@@ -94,7 +94,7 @@ CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 #    (accepted | unknown | no_position | no_tour | invalid | route_off_by_david |
 #    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
 #    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené
-#    | deja_la — S4-f, 14/12 : aller_voir déjà à portée, cf. CHAT_MOVE_REPLY_DEJA_LA),
+#    — S4-f : un aller_voir marqué CHAT_MOVE_DEJA_LA est « accepted », arrivée à 0 m),
 #    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
 #  - source "jeu" (sélecteur didier_jeu) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
@@ -119,12 +119,17 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »
-# puis « je suis tout contre » après 0,24 m) : le bord de l'objet est déjà à moins de l'arrêt normal +
-# objets.DEJA_LA_MARGE_M. AUCUN geste ne part ; ce n'est pas un trajet. Effet du RÉGISSEUR (son
-# seuil, exact) et de la garde de la bouche (objets.garde_geste, seuil plancher objets.DEJA_LA_M :
-# le geste n'est alors jamais publié). La réponse porte "distance_m" (m, 0,1 : distance au bord).
-# Code gravé des deux côtés (reponse_corps, corps_etat, move_task, sélecteur).
+# puis « je suis tout contre » après 0,24 m ; relecture adverse C2 et décision du 14/12) : UN SEUL
+# endroit en décide, le SÉLECTEUR, sur le tableau (objets.deja_la). Il répond alors à la bouche
+# CHAT_MOVE_REPLY_DEJA_LA au lieu de « accepted » — avec "distance_m" (m, au cm : distance au bord) et
+# "pivot" (bool : il se tourne seulement vers lui) — et transmet QUAND MÊME la demande au régisseur,
+# marquée CHAT_MOVE_DEJA_LA = "pivot" | "devant" : le régisseur en fait une ARRIVÉE à 0 m (la route
+# qui roulait s'arrête, pivot face au bord si "pivot", issue « arrived », reprise comme après toute
+# arrivée). Jamais un trajet, jamais « tu n'as pas bougé » pendant qu'il roule.
+# Codes gravés des deux côtés (reponse_corps, corps_etat, move_task, sélecteur, régisseur).
 CHAT_MOVE_REPLY_DEJA_LA = "deja_la"
+CHAT_MOVE_DEJA_LA = "deja_la"
+CHAT_MOVE_DEJA_LA_MODES = ("pivot", "devant")
 # Raisons d'un « dropped » du sélecteur (codes gravés des deux côtés : le chat
 # les traduit en clair, didier_vision.ai.move_task.REFUSAL_REASONS).
 # « pas_ici » / « hors_atteinte » (lot O1, 18/11 ; remplacent « trop_loin » du 15/11) :

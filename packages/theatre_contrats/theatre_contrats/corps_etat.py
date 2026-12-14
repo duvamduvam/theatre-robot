@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 
 from theatre_contrats import objets
+from theatre_contrats.chat_move import CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES
 
 VERSION = 2   # T90-a (07/12) : causes corps_sur_attente|coince|pause, phrase de corps_sur_zone
 
@@ -119,6 +120,8 @@ PROCHES_MAX = 2
 # presque pas bougé (X m) » (lot S4-f, T118 ; séance du 14/12 : « tout contre le hangar » après
 # 0,24 m). « avancer » de 0,2 m demandé n'est pas concerné : il a fait ce qu'on lui demandait.
 PRESQUE_IMMOBILE_M = 0.3
+# Fin d'un « aller voir » déjà à portée avec pivot (S4-f, C2 : chat_move.CHAT_MOVE_DEJA_LA = "pivot").
+DEJA_LA_TOURNE = ", tu t'es seulement tourné vers lui"
 
 PHRASE_INCONNU = "Tu ne sais pas où en est ton corps."
 
@@ -368,7 +371,7 @@ RAISONS_GESTE = {
     # Le régisseur n'a pas dit si l'étape arrivée était la dernière (relecture Fable T115) : sens
     # sûr, la suite s'arrête là, jamais « arrivé ».
     "derniere_inconnue": "tu ne savais plus si tu étais arrivé",
-    # « Aller voir » déjà à portée (S4-f, chat_move.CHAT_MOVE_REPLY_DEJA_LA) : aucun geste n'est parti.
+    # « Aller voir » déjà à portée (S4-f, chat_move.CHAT_MOVE_REPLY_DEJA_LA).
     "deja_la": "tu y étais déjà",
 }
 RAISON_INCONNUE = "pour une raison que tu ne connais pas"
@@ -450,6 +453,10 @@ def _phrase_geste(g: Geste) -> Optional[str]:
     quoi = f"Ton dernier geste ({geste_dit(g.demande)})"
     raison = raison_dite(g.raison)
     apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
+    mode = g.demande.get(CHAT_MOVE_DEJA_LA) if isinstance(g.demande, dict) else None
+    if g.etat == GESTE_ARRIVE and mode in CHAT_MOVE_DEJA_LA_MODES:
+        # S4-f (C2) : « aller voir » déjà à portée, une arrivée à 0 m — jamais « tu n'as presque pas bougé ».
+        return f"{quoi} est fini : tu y étais déjà{DEJA_LA_TOURNE if mode == 'pivot' else ''}."
     if g.etat == GESTE_ARRIVE and g.reste_m is not None:
         # S4-f (B1) : arrêté au bord du couloir du tracé, l'objet est plus loin — jamais « arrivé ».
         return f"{quoi} est fini : tu t'es arrêté au bord du chemin{apres}, il est encore à {_metres(g.reste_m)}."
