@@ -61,6 +61,12 @@ ROUTE() { for i in 1 2 3; do P route "$1"; capture_lire $NS/route_state msg 6 --
   echo "  ⚠️ route_state ≠ $1 après 3 envois (dernier : $(capture_lire $NS/route_state msg 0 --tout-age))"; }
 START() { for i in 1 2 3; do P rehearsal/cmd start; for j in 1 2 3; do has scenario_start && return 0; sleep 1; done; done; }
 hasid() { grep "\"type\": \"$1\"" "$(J)" 2>/dev/null | grep -q "\"id\": \"$2\""; }
+# DIDIER ARRÊTÉ PAR LE JEU (fumée du 15/12 : 7/12 sans défaut de Didier). Le sélecteur tire ses lubies
+# au hasard : s'il arrête Didier devant un objet au moment d'une panne, T2 n'a plus de cmd_vel_follow
+# à lire (deux lectures de 12 s, régisseur gelé 14,5 s au lieu de 2,5) et le kill de T3 n'arme aucune
+# relance (route pas ON : `route_reenable_skipped`). L'épreuve ne peut alors rien dire : MESURE
+# INVALIDE, sans compteur, et la fumée la rejoue seule (verdict_script, marque ci-dessous).
+INVALIDE() { capture_arreter >/dev/null 2>&1; echo "=== V-R2 : MESURE INVALIDE, DIDIER ARRÊTÉ PAR LE JEU ($1), aucun verdict $(date +%T) ==="; exit 2; }
 
 echo "=== T1 départ + start $(date +%T) ==="
 ROUTE off; P route restart
@@ -71,6 +77,7 @@ verdict "$(has scenario_start && echo 1 || echo 0)" "journal : scenario_start"
 
 echo "=== T2 chien de garde (attente de zero1, t≈50 s) $(date +%T) ==="
 for i in $(seq 1 70); do hasid fault_start zero1 && break; sleep 1; done
+capture_lire $NS/route_state msg 0 --tout-age --valeur on >/dev/null || INVALIDE "route pas ON à zero1 : $(capture_lire $NS/route_state msg 0 --tout-age)"
 sleep 1.5; c0=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow pendant zero : $c0"
 pkill -STOP -f "[d]irector$|[d]irector "; echo "  régisseur gelé $(date +%T.%3N)"
 sleep 2.5; c1=$(num $NS/cmd_vel_follow linear.x); echo "  cmd_vel_follow 2,5 s après gel : $c1"
@@ -90,6 +97,7 @@ for i in 1 2 3; do P rehearsal/chat_move stop; sleep 1; voice hold && break; don
 verdict "$(voice hold && echo 1 || echo 0)" "STOP de David reçu (voice_move hold)"
 hasid fault_start reboot && echo "  STOP arrivé APRÈS le kill (variante « STOP pendant la mort »)"
 for i in $(seq 1 30); do hasid fault_start reboot && break; sleep 1; done
+has route_reenable_skipped && INVALIDE "route pas ON au kill de reboot"
 for i in $(seq 1 15); do pgrep -f '/route_driver$|/route_driver ' >/dev/null && break; sleep 1; done
 sleep 8   # au-delà de reenable_min_delay_s (6 s) : la relance serait partie
 x0=$(num $NS/ground_truth/odom pose.pose.position.x); sleep 10; x1=$(num $NS/ground_truth/odom pose.pose.position.x)

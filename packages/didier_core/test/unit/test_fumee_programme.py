@@ -374,6 +374,9 @@ A1 = next(e for e in PLAN if e.id == "a1")
                                            "délai dépassé ou crash — voir le journal"),
     ("MESURE INVALIDE : capture_topics mort\n", 3, None, "invalide", 0, 0,
      "invalide : enregistreur des captures mort (MESURE INVALIDE, code 3) — défaut du banc, pas de Didier"),
+    ("=== V-R2 : MESURE INVALIDE, DIDIER ARRÊTÉ PAR LE JEU (route pas ON au kill de reboot), aucun verdict\n", 2, None,
+     "invalide", 0, 0, "invalide : Didier arrêté par une lubie du jeu au moment d'une panne (tirage du sélecteur) — "
+                       "pas un défaut, à rejouer"),
     ("=== A1 : 3 OK, 0 KO\n", -15, "chaleur : paquet CPU à 86 °C pendant l'épreuve", "invalide", 0, 0,
      "invalide : chaleur : paquet CPU à 86 °C pendant l'épreuve"),
 ])
