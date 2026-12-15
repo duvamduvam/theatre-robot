@@ -78,6 +78,9 @@ WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 # vers partenaire_sim_node (refus hors domaine 43) ; le partenaire de scène n'existe qu'en sim.
 WHITELIST_REPETITION = {"route", "route_speed", contrats_topics.REHEARSAL_CMD, "camera_enable",
                         "camera_source", contrats_topics.JEU_CONSOLE, contrats_topics.SIM_PARTENAIRE_CMD}
+# Commandes SILENCIEUSES : publiées sans ligne de journal ni accusé (pas de clignotement du badge) — un flot
+# à 10 Hz tant qu'une flèche est tenue noierait le journal du pont et ferait clignoter la page en séance.
+TOPICS_SILENCIEUX = frozenset({contrats_topics.SIM_PARTENAIRE_CMD})
 
 # Topics MASQUÉS dans le message `state` (2026-10-14, étude §13.1 « David ne
 # voit pas le tirage ») : publiables depuis le web (ils restent dans la

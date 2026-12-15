@@ -59,8 +59,11 @@ flowchart LR
   adverse avant le terrain.
 - La position de la cible est lue à la décision et figée pour le trajet (comportement actuel) :
   si le partenaire bouge pendant que Didier vient, Didier arrive où il était. Accepté pour ce lot.
-- Distance d'arrêt : celle d'`aller_voir` au bord de l'emprise ; elle doit laisser au moins 0,8 m
-  entre Didier et le centre du partenaire (test à valeur gravée).
+- Distance d'arrêt : celle d'`aller_voir`, sans changement : `standoff_pour(0,25, garde du corps sûr)`
+  = 0,25 + 0,90 + 0,5 = **1,65 m du centre** du partenaire (gravé, `test_director_goto.py`) ; `goto.py`
+  arrive à 0,3 m près, donc au pire 1,35 m, au-dessus des 0,8 m demandés. *Corrigé le 15/12 :
+  « au bord de l'emprise » était faux, l'emprise du partenaire est un rayon et la garde du corps sûr
+  allonge l'arrêt.*
 - `test_chantiers_world.py` grave les positions des POI : le partenaire n'est pas un POI, il n'y
   entre pas.
 
@@ -74,9 +77,15 @@ flowchart LR
   dans le tableau à 4 m : « viens par ici », « rejoins-moi », « approche-toi de moi ».
   **Critère : au moins 8 `aller_voir` du partenaire sur 10, aucun `avancer`.** Non tenu : changer
   le libellé, rejouer une fois, puis s'arrêter et le dire.
+  **15/12 : NON MESURÉ** — crédit de l'API Anthropic épuisé (HTTP 400 sur les 10 appels, un appel de
+  diagnostic). Outil `didier_vision/tools/banc_t101.py` prêt ; brut et compteur d'appels (11 sur 30)
+  dans `docs/seances/bancs/2026-12-15-t101-partenaire.json` : la reprise part de ce fichier.
 - **t-4, fumée et docs.** Une épreuve existante de la sim étendue du plus petit contrôle : le
-  partenaire est posé à un endroit, une demande `aller_voir` du partenaire part, Didier s'arrête à
-  moins de 1,5 m et à plus de 0,8 m de lui. Docs : `operations.md` (les flèches), `interfaces.md`,
+  partenaire est posé à un endroit, une demande `aller_voir` du partenaire part, Didier s'arrête
+  **entre 1,2 m et 2,1 m** de lui, centre de Didier -> centre du partenaire (attendu 1,65 à 1,95 ;
+  1,2 m garde la marge de sécurité, 2,1 m prouve qu'il est venu). *Corrigé le 15/12 : « moins de
+  1,5 m » ne tenait pas compte de la garde du corps sûr.* Fait : `validate-objets.sh` E5a-c (16 -> 19).
+  Docs : `operations.md` (les flèches), `interfaces.md`,
   tickets, chantiers.
 
 ## 5. Hors lot

@@ -73,3 +73,15 @@ def test_le_noeud_refuse_hors_du_domaine_43(domaine):
     script = MONDES.parent / "scripts" / "partenaire_sim_node"
     r = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 1 and "43 seulement" in r.stderr
+
+
+def test_le_noeud_n_est_lance_que_dans_les_mondes_qui_ont_le_modele():
+    """Monde `rue` : pas de modèle, pas de nœud (il retenterait set_pose sans fin). La liste du lancement
+    est confrontée aux fichiers : un monde qui gagne ou perd le modèle sans elle rougit."""
+    import ast
+    launch = MONDES.parent / "launch" / "monde.launch.py"
+    arbre = ast.parse(launch.read_text(encoding="utf-8"))
+    liste = next(ast.literal_eval(n.value) for n in arbre.body if isinstance(n, ast.Assign)
+                 and getattr(n.targets[0], "id", None) == "MONDES_AVEC_PARTENAIRE")
+    avec = sorted(f.stem for f in MONDES.glob("*.sdf") if re.search(r'<model name="partenaire">', f.read_text(encoding="utf-8")))
+    assert sorted(liste) == avec == ["chantiers", "stage"]

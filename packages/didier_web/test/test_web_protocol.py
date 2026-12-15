@@ -1297,6 +1297,40 @@ def test_flux_charge_non_json_transmise_brute(pont, monkeypatch):
 
 
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_pont_fleches_du_partenaire_silencieuses(pont, monkeypatch):
+    """T101 : une flèche tenue = 10 commandes/s. Publiées, mais ni ligne de journal ni accusé (le badge
+    de la page ne clignote qu'à l'accusé). Mutant : condition retirée -> un ack et une ligne -> rougit."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
+
+    async def lire(ws, type_attendu):
+        for _ in range(10):
+            msg = await asyncio.wait_for(ws.receive_json(), timeout=2)
+            if msg["type"] == type_attendu:
+                return msg
+        raise AssertionError("message {!r} jamais reçu".format(type_attendu))
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            ws = await client.ws_connect("/ws")
+            await lire(ws, "hello")
+            await ws.send_json({"type": "auth", "token": None})
+            assert (await lire(ws, "hello"))["writer"] is True
+            avant = len(noeud.journal.lignes)
+            for _ in range(3):
+                await ws.send_json({"type": "cmd", "topic": "sim/partenaire_cmd", "value": {"dx": 1, "dy": 0}})
+            await ws.send_json({"type": "cmd", "topic": "route", "value": "on"})
+            # Le premier accusé reçu est celui de `route` : aucun pour les trois flèches.
+            assert (await lire(ws, "ack"))["topic"] == "route"
+            assert [m.msg for m in noeud.publishers["sim/partenaire_cmd"].messages] == ['{"dx": 1, "dy": 0}'] * 3
+            assert not [t for _, t in noeud.journal.lignes[avant:] if "partenaire" in t]
+            await ws.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
 def test_pont_de_bout_en_bout_scene_cmd_et_flux(pont, monkeypatch):
     """Vrai serveur aiohttp, vrai WebSocket : /scene est servie, le hello annonce
     la répétition, une cmd `route` est publiée (valeur nue en JSON), une cmd de

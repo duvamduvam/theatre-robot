@@ -57,6 +57,13 @@
 #       régisseur, pour les 10
 #   E4c même id dans le journal du sélecteur (ordre, lot S1 ; « offre » avant) et celui du régisseur
 #       (aller_voir / tour_de)
+# E5 « viens par ici » (lot T101, 15/12) : le partenaire de scène mené en (4 ; -3) par sim/partenaire_cmd
+#    (le chemin des flèches de la page), Didier en (0 ; 0) cap 0, aller_voir « moi » par la garde de la bouche
+#   E5a le tableau porte l'objet `partenaire` (emprise 0,25, atteignable) à la position PUBLIÉE sur
+#       scene/partenaire (± 0,05), « moi » résolu, garde passée
+#   E5b id `partenaire` porté par le sélecteur et le régisseur (accepted) ; route_goto vers sa position,
+#       arrêt 1,65 m (0,25 + garde du corps sûr 0,90 + 0,5)
+#   E5c arrivée en ≤ 60 s, centre de Didier à 1,2 à 2,1 m du centre du partenaire (attendu 1,65 à 1,95)
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
 NS="/${ROBOT_NAME:-didier}"
@@ -64,10 +71,12 @@ source /home/ros2_ws/captures.sh
 RDIR=/home/ros2_ws/log/rehearsal
 
 # --- PRÉCONDITIONS (banc faux = code 2, jamais un verdict) ------------------------------------
-for proc in jeu_node route_driver director twist_deadman objets_node; do
+for proc in jeu_node route_driver director twist_deadman objets_node partenaire_sim_node; do
   pgrep -f "/$proc\$|/$proc " >/dev/null || { echo "PRÉCONDITION : processus « $proc » absent (jeu.launch.py ? vision.launch.py ?)"; exit 2; }
 done
-timeout 10 gz model --list 2>/dev/null | grep -q titan_grise || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
+MODELES=$(timeout 10 gz model --list 2>/dev/null)
+grep -q titan_grise <<<"$MODELES" || { echo "PRÉCONDITION : modèle titan_grise absent (WORLD=chantiers ?)"; exit 2; }
+grep -q partenaire <<<"$MODELES" || { echo "PRÉCONDITION : modèle partenaire absent (monde d'avant T101 ?)"; exit 2; }
 RJ=$(ls -t $RDIR/*_jeu-a1.jsonl 2>/dev/null | head -1)
 rpid=$(basename "$RJ" 2>/dev/null | cut -d_ -f3)
 [ -n "$rpid" ] && kill -0 "$rpid" 2>/dev/null || { echo "PRÉCONDITION : aucun régisseur vivant avec le scénario jeu-a1"; exit 2; }
@@ -80,10 +89,11 @@ capture_demarrer objets \
   --journal $NS/jeu/journal=theatre_interfaces/msg/StringTime \
   --journal $NS/cmd_vel_follow=geometry_msgs/msg/Twist \
   --dernier $NS/scene/objets=theatre_interfaces/msg/StringTime,latche \
+  --dernier $NS/scene/partenaire=theatre_interfaces/msg/StringTime \
   --dernier $NS/route_state=theatre_interfaces/msg/StringTime,latche \
   --dernier $NS/ground_truth/odom=nav_msgs/msg/Odometry
 
-echo "=== OBJ : pilote (E1, E2, E4) $(date +%T) ==="
+echo "=== OBJ : pilote (E1, E2, E4, E5) $(date +%T) ==="
 python3 - "$CAP" "$NS" <<'EOF'
 """Pilote : AGIT seulement (téléporte, publie comme la bouche) ; il lit les captures de
 l'enregistreur pour décider QUAND agir, jamais par une souscription à lui."""
@@ -93,6 +103,7 @@ import rclpy
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets
+from theatre_contrats import partenaire as partenaire_contrat
 
 CAP, NS = Path(sys.argv[1]), sys.argv[2]
 ESPACEMENT_S = 12.0          # > refractaire_s.deplacement (10 s) du sélecteur
@@ -103,6 +114,12 @@ GESTES = [("aller_voir", "carrousel", None), ("aller_voir", "la table basse", No
           ("aller_voir", "poster", None), ("tour_de", "poster_bizarre", "droite"),
           ("aller_voir", "manège", None), ("aller_voir", "petite table", None),
           ("aller_voir", "affiche", None), ("tour_de", "la table basse", "droite")]
+# E5 (T101) : le partenaire part de (-3 ; -3) (partenaire_logic.DEPART) et longe y = -3 jusqu'ici : 5 m
+# devant-droite de Didier en (0 ; 0), à 3 m du tracé (couloir 5 m), loin des autres objets, jamais sur Didier.
+PARTENAIRE_CIBLE = (4.0, -3.0)
+# 0,5 m : la position lue a jusqu'à ~0,35 s de retard (5 Hz + capture) ; plus serré, il oscillerait. La
+# mesure se fait contre la position PUBLIÉE, pas contre la cible.
+PARTENAIRE_TOL_M = 0.5
 marques = {"gestes": []}
 
 
@@ -133,6 +150,12 @@ def tableau():
     return objets.decoder(d["payload"]["msg"]) if d else None
 
 
+def partenaire():
+    """Dernière position PUBLIÉE du partenaire (scene/partenaire : ce que son nœud vient de poser)."""
+    d = dernier("scene/partenaire")
+    return list(partenaire_contrat.lire_position(d["payload"]["msg"])) if d else None
+
+
 def issues(nom, depuis):
     """Les route_goto_result de `nom` depuis `depuis`, lus dans le journal de l'enregistreur (vidé à
     chaque ligne) : [(stamp, payload)]."""
@@ -157,6 +180,7 @@ class Pilote(Node):
     def __init__(self):
         super().__init__("validate_objets", namespace=NS)
         self.pub = self.create_publisher(StringTime, "rehearsal/chat_move", 10)
+        self.fleches = self.create_publisher(StringTime, "sim/partenaire_cmd", 10)
         self.pret = False
 
     def dormir(self, s):
@@ -180,6 +204,24 @@ class Pilote(Node):
             self.pret = True
         self.pub.publish(StringTime(msg=json.dumps(intent, ensure_ascii=False), time=0, anim=False))
         return time.time()
+
+    def mener_partenaire(self, x, y, delai=40.0):
+        """Le partenaire mené en (x ; y) comme aux flèches de la page (10 Hz, direction par axe), en
+        relisant la position qu'il PUBLIE ; arrivé à PARTENAIRE_TOL_M près : {0, 0}, arrêt immédiat."""
+        self.attendre(lambda: self.fleches.get_subscription_count() >= 1 and partenaire() is not None, 10,
+                      f"partenaire_sim_node abonné à {NS}/sim/partenaire_cmd et scene/partenaire publié")
+        fin = time.monotonic() + delai
+        while True:
+            px, py = partenaire()
+            dx = 0 if abs(x - px) <= PARTENAIRE_TOL_M else (1 if x > px else -1)
+            dy = 0 if abs(y - py) <= PARTENAIRE_TOL_M else (1 if y > py else -1)
+            self.fleches.publish(StringTime(msg=partenaire_contrat.encoder_commande(dx, dy), time=0, anim=False))
+            if dx == dy == 0:
+                break
+            if time.monotonic() > fin:
+                raise Echec(f"partenaire pas mené en ({x} ; {y}) en {delai:g} s (il est en ({px} ; {py}))")
+            self.dormir(0.1)
+        self.dormir(1.5)        # le tableau republie (1 Hz) la position posée
 
     def placer(self, x, y, cap_deg):
         """Téléporte Didier puis attend que la pose ET le tableau l'aient vu (≤ 10 s)."""
@@ -209,7 +251,7 @@ def resolu(texte, cmd, sens=None):
     if garde.effect is None:
         intent["id"] = o.id
     return intent, {"statut": t.resoudre(texte).statut, "garde": [garde.effect, garde.reason],
-                    "id": o and o.id, "distance_m": o and o.distance_m, "cote": o and o.cote,
+                    "id": o and o.id, "nom": o and o.nom, "x": o and o.x, "y": o and o.y, "distance_m": o and o.distance_m, "cote": o and o.cote,
                     "en_vue": o and o.en_vue, "atteignable": o and o.atteignable, "par_etapes": o and o.par_etapes,
                     "tour": o and o.tour, "emprise_m": o and o.emprise_m}
 
@@ -271,6 +313,22 @@ try:
         n.dormir(max(0.0, ESPACEMENT_S - (time.time() - t)))
     n.dormir(4.0)
     marques["fin"] = time.time()
+
+    # E5 — « viens par ici » (T101) : le partenaire mené aux flèches en PARTENAIRE_CIBLE, puis Didier en
+    # (0 ; 0) cap 0, aller_voir « moi ». Le partenaire marche par sim/partenaire_cmd (le chemin de la page) :
+    # un set_pose direct ne changerait pas la position que publie son nœud.
+    n.mener_partenaire(*PARTENAIRE_CIBLE)
+    n.placer(0.0, 0.0, 0.0)
+    intent, vu = resolu("moi", "aller_voir")
+    marques["e5_tableau"], marques["e5_partenaire"] = vu, partenaire()
+    if "id" not in intent:
+        raise Echec(f"E5 « moi » : la garde de la bouche le refuse ({vu})")
+    marques["e5"] = n.bouche(intent)
+    print(f"  {time.strftime('%T')} E5 aller_voir moi publié ({vu}, partenaire en {marques['e5_partenaire']})", flush=True)
+    n.attendre(lambda: issues(vu["nom"], marques["e5"]), 70, "fin de l'aller voir du partenaire")
+    n.dormir(2.0)
+    marques["e5_pose"], marques["e5_partenaire_fin"] = pose(), partenaire()
+    marques["e5_fin"] = time.time()
 except Echec as e:
     marques["echec"] = str(e)
     print(f"  ⚠️ pilote : {e}", flush=True)
@@ -466,6 +524,37 @@ for i, g in enumerate(gestes):
 verdict(len(gestes) == 10 and acceptes == 10, f"E4a {acceptes}/10 gestes acceptés par le régisseur")
 verdict(len(gestes) == 10 and verites == 10, f"E4b {verites}/10 : même id bouche, sélecteur, régisseur")
 verdict(len(gestes) == 10 and journaux == 10, f"E4c {journaux}/10 : même id au journal du sélecteur et du régisseur")
+
+# --- E5 (T101) ------------------------------------------------------------------------------
+# Arrêt d'« aller voir » le partenaire, gravé : emprise 0,25 (theatre_contrats.partenaire) + garde du corps
+# sûr 0,90 + marge 0,5 = 1,65 m de son CENTRE. Bornes de l'épreuve, centre de Didier -> centre du
+# partenaire (décision du 15/12) : au moins 1,2 m (marge de sécurité), au plus 2,1 m (il est bien venu).
+STANDOFF_PARTENAIRE = 1.65
+PARTENAIRE_MIN_M, PARTENAIRE_MAX_M = 1.2, 2.1
+t5, f5 = m.get("e5", math.inf), m.get("e5_fin", math.inf)
+v5, pp = m.get("e5_tableau") or {}, m.get("e5_partenaire")
+verdict(v5.get("id") == "partenaire" and v5.get("garde") == [None, None] and v5.get("atteignable")
+        and v5.get("emprise_m") == 0.25 and pp is not None
+        and proche(v5.get("x"), pp[0], 0.05) and proche(v5.get("y"), pp[1], 0.05),
+        f"E5a le tableau porte le partenaire là où il est publié ({pp}), « moi » résolu, garde passée : {v5}")
+ordre5 = next((v for _, v in msgs("jeu/chat_move", t5, f5) if isinstance(v, dict) and v.get("cmd") == "aller_voir"), None)
+rep5 = next((v for _, v in msgs("rehearsal/chat_move_reply", t5, f5)
+             if isinstance(v, dict) and v.get("source") == "director"), None)
+goto5 = next((v for _, v in msgs("route_goto", t5, f5) if isinstance(v, dict)), None)
+verdict(ordre5 is not None and ordre5.get("id") == "partenaire" and rep5 is not None
+        and rep5.get("effect") == "accepted" and goto5 is not None and goto5.get("name") == v5.get("nom")
+        and proche(goto5.get("x"), v5.get("x"), 0.01) and proche(goto5.get("y"), v5.get("y"), 0.01)
+        and goto5.get("standoff") == STANDOFF_PARTENAIRE,
+        f"E5b id porté par le sélecteur ({ordre5}) et le régisseur ({rep5 and rep5.get('effect')}), ordre vers le "
+        f"partenaire, arrêt {STANDOFF_PARTENAIRE:g} m ({goto5})")
+arr5 = next(((t, v) for t, v in msgs("route_goto_result", t5, f5) if isinstance(v, dict) and v.get("name") == v5.get("nom")),
+            None)
+p5 = m.get("e5_pose")
+d5 = math.dist(p5[:2], pp) if p5 and pp else math.nan
+verdict(arr5 is not None and arr5[1].get("result") == "arrived" and arr5[0] - t5 <= 60
+        and PARTENAIRE_MIN_M <= d5 <= PARTENAIRE_MAX_M,
+        f"E5c arrivée {arr5 and arr5[1]} en {('%.1f s' % (arr5[0] - t5)) if arr5 else '—'} (≤ 60 s), arrêt à {d5:.2f} m "
+        f"du centre du partenaire ({PARTENAIRE_MIN_M:g} à {PARTENAIRE_MAX_M:g})")
 
 print(f"=== OBJ tableau des objets : {ok} OK, {ko} KO ===")
 sys.exit(0 if ko == 0 else 1)

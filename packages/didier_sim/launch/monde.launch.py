@@ -20,6 +20,7 @@ import os
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (Command, EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution,
                                   PythonExpression)
@@ -37,6 +38,10 @@ SPAWN_Z = "0.24"
 # avant, plan à 0,25 m du sol). Sert à comparer les emplacements candidats
 # (didier_corps_sur/tools/couverture_poses.py) sans toucher au fichier.
 POSE_LIDAR_DEFAUT = ("0.33", "0.0", "0.02", "0.0")
+
+# Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
+# l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.
+MONDES_AVEC_PARTENAIRE = ("chantiers", "stage")
 
 
 def _pose_lidar():
@@ -182,12 +187,14 @@ def generate_launch_description():
 
             # Partenaire de scène simulé (lot T101) : déplace le cylindre `partenaire` à la direction
             # tenue aux flèches de la page scène (sim/partenaire_cmd), publie sa position sur
-            # scene/partenaire. Refus hors domaine 43 dans le nœud.
+            # scene/partenaire. Refus hors domaine 43 dans le nœud. Seulement dans un monde qui a le modèle.
             Node(
                 package="didier_sim",
                 executable="partenaire_sim_node",
                 parameters=[{"use_sim_time": True}],
                 output="screen",
+                condition=IfCondition(PythonExpression(
+                    ["'", LaunchConfiguration("world"), "' in ", repr(MONDES_AVEC_PARTENAIRE)])),
             ),
 
             # Matériel simulé — LED (matériaux émissifs gz, cf. didier_sim_lib/leds_logic.py) :
