@@ -398,12 +398,45 @@ Ne demandent pas de ligne : les câbles qui portent déjà leur retour (rubans L
 3 fils, moteurs P38/P39 M+/M−, secteur S01, fiches servo 3 fils, USB, nappes) et le 24 V de
 J20 (P15), qui revient par G07.
 
-**Rangement de la boîte (15/12, demande de David : « simple, cohérent »).** Cinq barrettes
-alignées au même pas de 26 mm, de haut en bas : rail 24 V, fusibles amont (24 V carte, 12 V,
-5 V contrôle), rail 12 V contrôle, rail 5 V vision, étoile. Tout câble **entre par le bout
-avant** (MONT-D monte le long de la boîte) et **sort par le bout arrière** dans la colonne COL-P,
-à l'horizontale, à la hauteur de sa barrette : une échelle, sans croisement. Coût : +1,7 m de
-câble au total.
+**Boîtes de distribution du torse : les vraies pièces imprimées (15/12).** David, sur le plan
+3D : « un peu bizarre l'agencement », « pourquoi des éléments si grands, pourquoi tant de
+vide », puis « des pièces 3D cohérentes et ajustées où je peux visser des gros JST ». Cause
+trouvée : **deux conceptions coexistaient**. Le plan 3D gardait l'enveloppe de la boîte unique
+du 07/11 (126 × 133) remplie de pièces inventées, et `schema-dessus.svg` dessine encore les
+platines Blue Sea de `plans/elec/bloc-24v`, **remplacées le 07/11** par le support imprimé
+(choix de David : embases vertes 2 points à brides, porte-fusibles 5×20, fils soudés au dos).
+Depuis, la topologie a changé (03/12 : un câble par convertisseur ; 04/12 : rail audio à gauche)
+sans que la pièce suive.
+
+Ce qui est fait : `plans/elec/bornier-distribution/boite-bornier.scad` produit maintenant deux
+boîtes de la même famille (même grille : rangées au pas de 20, colonnes C1 départ, F1 fusible,
+C2 départ, F2 fusible, C3 entrée), **ajustées à leur contenu** :
+
+| Boîte | Où | Taille | Rangées |
+|---|---|---|---|
+| `controle` | pan droit, de 75 à 208 | 106,2 × 133,25 × 30 | 24 V · 12 V contrôle · 12 V sécurité · 5 V contrôle · 5 V vision ; vis M6 d'étoile sur la paroi du haut |
+| `audio` | pan gauche, de 100 à 233 | 46,2 × 133,25 × 30 | 12 V audio : carte Audio et VoiceTone sur fiche verte, entrée SD-150, ampli et fil d'étoile (G31) sur vis M5 (4 mm²) |
+
+Chaque départ est UNE fiche verte qui porte son « + » et son « − » ; les « − » se rejoignent
+au dos, un seul fil par boîte va à l'étoile. Rangées verticales, **entrées en bas** (au-dessus
+de MONT-D / MONT-G, qui s'arrêtent sous la boîte), **départs par le haut** vers COL-P.
+L'emplacement de chaque fil est dans `longueurs.py` (`GRILLE`, `PLACES`) : le plan 3D dessine
+embases, fusibles et vis à leur place, et chaque fil part de sa fiche.
+
+Conséquences au cahier : **P40 et G10 passent de 6 à 2,5 mm²**, avec un départ fusiblé 5 A à
+la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la carte Puissance,
+1 A ; la fiche verte n'accepte pas plus de 2,5 mm²) ; P37 est un fil soudé au dos.
+
+**Reste ouvert** (à ranger dans `docs/tickets.md` à la fusion) :
+
+1. `schema-dessus.svg` dessine encore des platines Blue Sea : à redessiner sur les boîtes imprimées ;
+2. la caisse garde ses barres schématiques : boîte `permanent` (départs des 4 convertisseurs
+   et de P40, entrée et relais sur vis M5) à dessiner dans la même famille, `moteurs` existe ;
+3. fusible amont 12 V de **15 A** (cahier P17) dans un porte-fusible 5×20 donné pour **10 A** :
+   le README de la boîte propose 10 A (la SD-50B-12 ne sort que 4,2 A) — à trancher ;
+4. `plan-boites.png` (ce qui se branche où) à régénérer pour `controle` et `audio` ;
+5. cotes encore en hypothèse dans le `.scad` : `DEMI_EMBASE`, `FUS_D`, `FUS_TETE` (à mesurer sur
+   les pièces), et la fixation de la boîte au pan.
 
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
 sujets où une bonne intention refait la boucle qu'elle voulait supprimer. **À mesurer après** :
@@ -742,7 +775,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
 | **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
 | **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |
-| **MONT-D** | montée droite | pan droit, le long du bout AVANT de la boîte (0 à 200 ; 15/12) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
+| **MONT-D** | montée droite | pan droit, du cadre au bas de la boîte contrôle (0 à 75) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
 | **MONT-G** | montée audio | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
 | **CHARN-B** | charnière basse | gaine tressée souple, entre 150 et 220 | 12 V et télécommande (REM) de l'ampli | gaine 12 |
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |

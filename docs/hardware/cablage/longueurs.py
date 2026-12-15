@@ -130,10 +130,9 @@ CHEMINS: dict[str, dict] = {
     "LIS-G320": {"points": _lisse(+1, 357.5), "goulotte": True, "boite": True},
     "LIS-D430": {"points": _lisse(-1, 397.5), "goulotte": True, "boite": True},  # de 385 à 410
     "LIS-G430": {"points": _lisse(+1, 397.5), "goulotte": True, "boite": True},
-    # MONT-D monte le long du bout AVANT de la boîte de distribution : chaque câble venu de la
-    # caisse en sort à la hauteur de sa barrette (entrées à l'avant, sorties à l'arrière, 15/12)
-    "MONT-D": {"points": [(78, -Y_LAT, 0), (78, -Y_LAT, 200)], "goulotte": True, "boite": True},
-    "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 150)], "goulotte": True, "boite": True},
+    # les deux montées s'arrêtent SOUS leur boîte : les entrées (colonne C3) sont en bas des boîtes
+    "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "goulotte": True, "boite": True},
+    "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 100)], "goulotte": True, "boite": True},
     # gaines tressées de charnière, ancrées sur le pan gauche, arrivée sur la goulotte de porte
     "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)]},                    # entre 150 et 220
     "CHARN-H": {"points": [(50, Y_LAT, 397.5), (*CHARN, 397.5)]},                # entre 380 et 415
@@ -207,17 +206,12 @@ PTS: dict[str, tuple[float, float, float]] = {
     "pont_chargeur": (-147, 0, -72.5),
     "chargeur": (-147, 0, -47),
     "prise_230": (-215, 0, -75),          # prise 230 V + interrupteur à l'ARRIÈRE de la caisse, dehors (David 22/11)
-    # bas du torse : boîte de distribution (126 × 133 × 30, plan bornier-distribution) à plat
-    # contre le pan DROIT, de 75 à 208 ; ses bornes sur sa face intérieure (y = −130)
-    "boite_distribution": (0, -145, 141.5),
-    # cinq barrettes ALIGNÉES, une par ligne, au même pas de 26 (David 15/12 : « simple, cohérent ») ;
-    # entrées par le bout avant (MONT-D), sorties par le bout arrière (COL-P, CEINT-B)
-    "barre_24v": (0, -130, 190),          # rail 24 V
-    "fusibles_amont": (0, -130, 164),     # fusibles amont : 24 V 1 A, 12 V 15 A, 5 V 10 A
-    "rail_12v": (0, -130, 138),           # rail 12 V contrôle
-    "rail_5v_vision": (0, -130, 112),     # rail 5 V vision
-    "etoile": (0, -130, 86),              # barre de masse en étoile
-    "dist_audio": (20, 145, 182.5),       # rail 12 V AUDIO + sa barre « − » : pan GAUCHE, moitié avant, de 150 à 215
+    # bas du torse : les deux boîtes IMPRIMÉES (plans/elec/bornier-distribution, choix de David du
+    # 07/11 : embases vertes 2 points à brides, fusibles 5×20, cosses M5), à plat contre un pan,
+    # rangées verticales, entrées en bas. Contrôle : pan DROIT, 5 rangées, de 75 à 208.
+    # Audio : pan GAUCHE, 2 rangées, de 100 à 233 (rail séparé, §12.6 point 4).
+    "boite_distribution": (0, -145, 141.6),
+    "dist_audio": (20, 145, 166.6),
     # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
     "routeur": (-112.5, 0, 92.5),
     # étages — pile Puissance-sur-Sécurité au fond de 430, cartes Moteurs et Audio au fond de 320
@@ -273,8 +267,8 @@ TAILLES = {
     "conv_12v": (97, 38, 159),
     "conv_150": (199, 50, 110),         # SD-150B-12 : 199 × 110 × 50 (fiche), sur la tranche
     "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
-    "boite_distribution": (126, 30, 133),   # plan bornier-distribution : 126 × 133 × 30, à plat sur le pan droit
-    "dist_audio": (90, 30, 65),         # rail 12 V audio + barre « − » (≈), de 150 à 215
+    "boite_distribution": (106.2, 30, 133.25),   # boite-bornier.scad, BOITE="controle" : 5 rangées
+    "dist_audio": (46.2, 30, 133.25),            # boite-bornier.scad, BOITE="audio" : 2 rangées
     "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
     "prise_230": (30, 50, 30),          # ≈ embase secteur avec interrupteur
     "pont_chargeur": (100, 210, 3),     # ≈ pont vissé au-dessus du pack
@@ -299,12 +293,6 @@ TAILLES = {
     "coup_de_poing": (30, 40, 40),
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "dos": (10, 60, 30),
-    # pièces de la boîte de distribution, sur sa face intérieure (≈, plan bornier-distribution)
-    "barre_24v": (100, 10, 14),         # rail 24 V : embases 2 points en ligne
-    "fusibles_amont": (100, 10, 14),    # porte-fusibles amont (24 V carte, 12 V, 5 V contrôle)
-    "rail_12v": (100, 10, 14),          # rail 12 V contrôle
-    "rail_5v_vision": (100, 10, 14),    # rail 5 V vision
-    "etoile": (100, 10, 14),            # barre de masse en étoile (laiton)
 }
 
 
@@ -396,33 +384,100 @@ def _rangs() -> dict:
     return rangs
 
 
-BARRETTES = ("barre_24v", "fusibles_amont", "rail_12v", "rail_5v_vision", "etoile")
+# --- Boîtes de distribution imprimées -------------------------------------------------------
+# Cotes de plans/elec/bornier-distribution/boite-bornier.scad (relevées le 07/11 sur la boîte
+# grise d'origine) : une grille, rangées au pas de 20, cinq colonnes. C1 et C2 = embases vertes
+# 2 points à brides (un départ : + et − dans la même fiche), F1 et F2 = porte-fusibles 5×20,
+# C3 = entrée (embase, ou deux vis M5 à cosses au-delà de 2,5 mm²).
+G_PAS, G_PAROI, G_HAUT = 20, 3, 30
+G_FENTE_X0, G_FUS_X0, G_COSSE_ECART, G_BROCHE = 13.5, 11, 16, 5.08
+G_COL = {"C1": 17, "F1": 38.5, "C2": 60, "F2": 81.5, "C3": 103}
+G_ETOILE_X, G_ETOILE_PROF = 70, 17.5          # vis M6 d'étoile, sur la paroi du haut
+# boîte : sens de la face visible sur l'axe y (+1 = pan droit, face vers l'intérieur), rangées
+BOITES = {"boite_distribution": {"face": +1, "rangees": ("24 V", "12 V CONTROLE", "12 V SECURITE", "5 V CONTROLE", "5 V VISION")},
+          "dist_audio": {"face": -1, "rangees": ("12 V AUDIO", "12 V AUDIO")}}
+# (rangée, colonne) → (genre, libellé) ; genre : embase | fusible | cosses | libre
+GRILLE = {
+    "boite_distribution": {
+        (0, "C1"): ("embase", "Routeur"), (0, "F1"): ("fusible", "3 A"),
+        (0, "C2"): ("embase", "Puissance 24 V"), (0, "F2"): ("fusible", "1 A"), (0, "C3"): ("embase", "ENTREE 24 V"),
+        (1, "C1"): ("embase", "Puissance J28"), (1, "F1"): ("fusible", "10 A"),
+        (1, "C2"): ("embase", "Puissance J20 12 V"), (1, "F2"): ("fusible", "15 A"), (1, "C3"): ("embase", "ENTREE 12 V"),
+        (2, "C1"): ("embase", "Puissance J21"), (2, "F1"): ("fusible", "3 A"),
+        (3, "C2"): ("embase", "Puissance J20 5 V"), (3, "F2"): ("fusible", "10 A"), (3, "C3"): ("embase", "ENTREE 5 V"),
+        (4, "C2"): ("embase", "Pi 5"), (4, "F2"): ("fusible", "10 A"), (4, "C3"): ("embase", "ENTREE 5 V"),
+    },
+    "dist_audio": {
+        (0, "C1"): ("embase", "Carte Audio"), (0, "F1"): ("fusible", "2 A"),
+        (0, "C2"): ("embase", "VoiceTone"), (0, "F2"): ("fusible", "2 A"), (0, "C3"): ("cosses", "ENTREE SD-150"),
+        (1, "C2"): ("cosses", "vers ETOILE"), (1, "C3"): ("cosses", "Ampli"),
+    },
+}
+# (repère, boîte) → (rangée, colonne, pôle) ; "ETOILE" = la vis M6 ; "DOS" = fil soudé au dos
+_BD, _DA = "boite_distribution", "dist_audio"
+PLACES = {
+    ("P14", _BD): (0, "C1", "+"), ("G18", _BD): (0, "C1", "-"), ("P15", _BD): (0, "C2", "+"),
+    ("P40", _BD): (0, "C3", "+"), ("G10", _BD): (0, "C3", "-"),
+    ("P25", _BD): (1, "C1", "+"), ("G22", _BD): (1, "C1", "-"), ("P18", _BD): (1, "C2", "+"), ("G07", _BD): (1, "C2", "-"),
+    ("P17", _BD): (1, "C3", "+"), ("G03", _BD): (1, "C3", "-"),
+    ("P36", _BD): (2, "C1", "+"), ("G30", _BD): (2, "C1", "-"),
+    ("P20", _BD): (3, "C2", "+"), ("P19", _BD): (3, "C3", "+"), ("G02", _BD): (3, "C3", "-"),
+    ("P21", _BD): (4, "C2", "+"), ("G20", _BD): (4, "C2", "-"), ("P41", _BD): (4, "C3", "+"), ("G04", _BD): (4, "C3", "-"),
+    ("G31", _BD): (0, "ETOILE", "-"), ("P37", _BD): (0, "DOS", "+"),
+    ("P29", _DA): (0, "C1", "+"), ("G26", _DA): (0, "C1", "-"), ("P30", _DA): (0, "C2", "+"), ("G27", _DA): (0, "C2", "-"),
+    ("P42", _DA): (0, "C3", "+"), ("G05", _DA): (0, "C3", "-"),
+    ("P28", _DA): (1, "C3", "+"), ("G25", _DA): (1, "C3", "-"), ("G31", _DA): (1, "C2", "-"),
+}
 
 
-@functools.lru_cache(maxsize=None)
-def _rangs_barrette() -> dict:
-    """Rang de chaque fil parmi ceux qui arrivent au MÊME bout d'une barrette (avant ou arrière),
-    dans l'ordre de leur chemin : les lignes restent parallèles, sans se croiser."""
-    with CAHIER.open(encoding="utf-8") as f:
-        lignes = [l for l in csv.DictReader(f, delimiter=";") if l["statut"] in A_COUPER]
-    bouts: dict[tuple, list] = {}
-    for l in lignes:
-        for cote in ("de", "a"):
-            nom = localiser(l[cote])
-            if nom not in BARRETTES:
-                continue
-            suite = codes(l["chemin"])
-            autre = point(localiser(l["a" if cote == "de" else "de"]) or nom)
-            vise = (suite[0] if cote == "de" else suite[-1]) if suite else None
-            v = _plus_proche(vise, PTS[nom])[0] if vise else autre
-            bout_ = 1 if v[0] > PTS[nom][0] + 1 else -1
-            bouts.setdefault((nom, bout_), []).append((autre[2], l["repere"], cote))
-    rangs = {}
-    for liste in bouts.values():
-        liste.sort()
-        for k, (_, rep, cote) in enumerate(liste):
-            rangs[(rep, cote)] = (k, len(liste))
-    return rangs
+def place_boite(nom: str, r: int, col: str, pole: str = "+") -> dict:
+    """Centre d'un emplacement de la grille dans le modèle, et point où le fil s'y branche.
+    Rangée 0 côté porte ; colonnes de haut (C1) en bas (C3) ; face visible vers l'intérieur."""
+    p, t, f = PTS[nom], TAILLES[nom], BOITES[nom]["face"]
+    face = p[1] + f * t[1] / 2
+    if col == "ETOILE":
+        q = (p[0] + t[0] / 2 - G_PAROI - G_ETOILE_X, face - f * G_ETOILE_PROF, p[2] + t[2] / 2)
+        return {"centre": q, "borne": q}
+    if col == "DOS":
+        q = (p[0], p[1], p[2])
+        return {"centre": q, "borne": q}
+    genre = GRILLE[nom][(r, col)][0]
+    x = p[0] + t[0] / 2 - G_PAROI - ((G_FENTE_X0 if genre == "embase" else G_FUS_X0) + G_PAS * r)
+    z = p[2] + t[2] / 2 - G_PAROI - G_COL[col]
+    dz = (G_COSSE_ECART if genre == "cosses" else G_BROCHE) / 2 * (1 if pole == "+" else -1)
+    return {"centre": (x, face, z), "borne": (x, face + f * 10, z + dz), "genre": genre, "col": col}
+
+
+def pieces_boite(nom: str) -> list[dict]:
+    """Ce qui est monté sur la face d'une boîte, pour le dessin : embases vertes (bride de 28),
+    porte-fusibles (tête de 15), paires de vis M5, vis d'étoile. Tailles ≈, positions = le plan."""
+    f, sortie = BOITES[nom]["face"], []
+    for (r, col), (genre, libelle) in GRILLE[nom].items():
+        x, y, z = place_boite(nom, r, col)["centre"]
+        nom_piece = f"{BOITES[nom]['rangees'][r]} : {libelle}"
+        if genre == "embase":
+            sortie.append({"nom": nom_piece, "libelle": libelle, "centre": (x, y + f * 6, z), "taille": (9, 12, 28), "couleur": "#27ae60"})
+        elif genre == "fusible":
+            sortie.append({"nom": nom_piece, "libelle": libelle, "centre": (x, y + f * 4, z), "taille": (15, 8, 15), "couleur": "#c0392b"})
+        elif genre == "cosses":
+            for k, s in enumerate((1, -1)):
+                sortie.append({"nom": nom_piece + (" +" if s > 0 else " −"), "libelle": libelle if k == 0 else "",
+                               "centre": (x, y + f * 4, z + s * G_COSSE_ECART / 2), "taille": (10, 8, 10), "couleur": "#b8860b"})
+    if any(c == "ETOILE" for (_, b), (_, c, _) in PLACES.items() if b == nom):
+        x, y, z = place_boite(nom, 0, "ETOILE")["centre"]
+        sortie.append({"nom": "Etoile de masse (vis M6)", "libelle": "ETOILE M6", "centre": (x, y, z + 5), "taille": (12, 12, 10), "couleur": "#b8860b"})
+    return sortie
+
+
+def _depart_boite(nom: str, q: tuple) -> list[tuple]:
+    p, t, f = PTS[nom], TAILLES[nom], BOITES[nom]["face"]
+    face = p[1] + f * t[1] / 2
+    if abs(q[1] - (face + f * 10)) > 0.01:                 # étoile, dos : pas de fiche
+        return [q]
+    col = min(G_COL, key=lambda c: abs(p[2] + t[2] / 2 - G_PAROI - G_COL[c] - q[2]))
+    y = face + f * (22 if col == "C2" else 14)             # C2 passe devant C1 : deux nappes
+    z = p[2] - t[2] / 2 - 8 if col == "C3" else p[2] + t[2] / 2 + 8
+    return [q, (q[0], y, q[2]), (q[0], y, z)]
 
 
 def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") -> tuple:
@@ -438,13 +493,8 @@ def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") 
     p, t = PTS[nom], TAILLES.get(nom)
     if not t:
         return p
-    if nom in BARRETTES:
-        # barrette de la boîte : borne sur le bout tourné vers le chemin (avant ou arrière), les
-        # fils d'un même bout empilés au même pas, sur la face intérieure
-        s = 1 if vers[0] > p[0] + 1 else -1
-        rang, n = _rangs_barrette().get((rep, cote), (0, 1))
-        pas = min(3.0, (t[2] - 2) / max(n - 1, 1))
-        return (p[0] + s * t[0] / 2, p[1] + t[1] / 2, p[2] + (rang - (n - 1) / 2) * pas)
+    if (rep, nom) in PLACES:                 # boîte imprimée : le fil a SON emplacement sur la grille
+        return place_boite(nom, *PLACES[(rep, nom)])["borne"]
     d = [vers[i] - p[i] for i in range(3)]
     i = max(range(3), key=lambda k: abs(d[k]) / (t[k] / 2 + 1))
     q = list(p)
@@ -462,9 +512,8 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
     broches et vers le bord le plus proche, jusqu'à 5 mm au-delà du bord, puis CONTOURNE la carte
     jusqu'au côté tourné vers `vers` : il ne passe jamais par-dessus les composants (vu le 14/12
     sur le premier dessin des connecteurs)."""
-    if nom in BARRETTES:                     # barrette : sort à l'horizontale, au-delà de la boîte
-        s = 1 if q[0] > PTS[nom][0] else -1
-        return [q, (PTS[nom][0] + s * (TAILLES["boite_distribution"][0] / 2 + 3), q[1], q[2])]
+    if nom in BOITES:                        # boîte imprimée : la fiche sort droit de la plaque, puis
+        return _depart_boite(nom, q)         # le fil file à la verticale (départs en haut, entrées en bas)
     carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
     if carte not in CONNECTEURS:
         return [q]
@@ -499,16 +548,15 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
 EXTREMITES = [
     ("Pack", "pack"), ("Fusible général", "fusible_general"),
     ("Relais 40 A", "relais"), ("Bobine du relais", "relais"),
-    ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "barre_24v"),
-    ("Distribution : rail 24 V", "barre_24v"), ("Distribution : rail 12 V audio", "dist_audio"),
-    ("Distribution : rail 12 V contrôle", "rail_12v"), ("Distribution : rail 5 V vision", "rail_5v_vision"),
+    ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "boite_distribution"),
+    ("Distribution : rail 12 V audio", "dist_audio"), ("Distribution", "boite_distribution"),
     ("SmartDrive40 gauche", "smartdrive_g"), ("SmartDrive40 droit", "smartdrive_d"),
     ("SmartDrive40 ×2", "smartdrive_g"),
     ("ASME bras gauche", "servo_bras_g"), ("ASME bras droit", "servo_bras_d"), ("ASME cou", "cou"),
     ("SD-50B-5 n°2", "conv_5v_ctrl"), ("SD-50B-5 n°1", "conv_5v_vision"),
     ("SD-50B-12", "conv_12v"), ("SD-150B-12", "conv_150"),
     ("Routeur", "routeur"), ("Antennes 4G", "routeur"),
-    ("Fusible amont", "fusibles_amont"), ("Barre de masse", "etoile"),
+    ("Fusible amont", "boite_distribution"), ("Barre de masse", "boite_distribution"),
     ("Carte Puissance", "puissance"), ("Carte Sécurité J52", "securite_j52"), ("Carte Sécurité", "securite"),
     ("Carte Moteurs J53", "moteurs_j53"), ("Carte Moteurs", "moteurs"),
     ("Carte Audio", "audio"), ("Carte Odométrie", "odometrie"),

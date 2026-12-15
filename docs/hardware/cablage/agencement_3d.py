@@ -32,7 +32,7 @@ TAILLES = L.TAILLES
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Rail 12V audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
     "servo_bras_g": "Servo bras G", "servo_bras_d": "Servo bras D", "hp": "HP central",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
@@ -40,7 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {"barre_24v": "#c0392b", "fusibles_amont": "#f1c40f", "rail_12v": "#a08a00", "rail_5v_vision": "#1f5fd0", "etoile": "#b8860b"}
+COULEURS_PIECE = {}
 
 COULEURS_BOITE = {
     "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
@@ -164,8 +164,13 @@ def scad() -> str:
                 cc = {"BOR": "#27ae60", "IDC": "#2c3e50", "HDR": "#34495e", "RCA": "#d4ac0d"}[L.CONNECTEURS[nom][j][3]]
                 o.append(f"boite([{c['centre'][0]:.1f}, {c['centre'][1]:.1f}, {c['centre'][2]:.1f}], "
                          f"[{tc[0]:.1f}, {tc[1]:.1f}, {c['haut']}], \"{cc}\");")
+        elif nom in L.BOITES:             # boîte imprimée : coque + embases, fusibles, cosses à leur place
+            o.append(f"boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"#bdc3c7\");")
+            for pc in L.pieces_boite(nom):
+                c, tt = pc["centre"], pc["taille"]
+                o.append(f"boite([{c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}], [{tt[0]}, {tt[1]}, {tt[2]}], \"{pc['couleur']}\");")
         else:
-            o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\"{', 0.3' if nom == 'boite_distribution' else ''});")
+            o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\");")
         if nom in NOMS:
             o.append(f"{si}etiquette([{p[0] + t[0]/2 + 2}, {p[1]}, {p[2] + t[2]/2 + 4}], \"{NOMS[nom]}\");")
     # tête, bras, cou : repères schématiques
@@ -187,7 +192,7 @@ def scad() -> str:
             r = 3 if ligne["section_mm2"] in ("4", "6") else 1.6
             o.append(f"  // {ligne['repere']} : {ligne['de'][:40]} → {ligne['a'][:40]}")
             for nom, q in ((de, pts[0]), (a, pts[-1])):     # borne de l'appareil (les cartes ont leurs connecteurs)
-                if nom not in L.CONNECTEURS and nom not in ("securite_j52", "moteurs_j53"):
+                if nom not in L.CONNECTEURS and nom not in L.BOITES and nom not in ("securite_j52", "moteurs_j53"):
                     o.append(f"  boite([{q[0]:.1f},{q[1]:.1f},{q[2]:.1f}], [7, 7, 7], \"#2c3e50\");")
             for p, q in zip(pts, pts[1:]):
                 if p != q:
@@ -206,9 +211,7 @@ VUES = {
 
 
 # Paires qui se touchent VOLONTAIREMENT (pile de cartes, borniers d'une même boîte…)
-CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"), ("boite_distribution", "barre_24v"),
-                                          ("boite_distribution", "fusibles_amont"), ("boite_distribution", "etoile"),
-                                          ("boite_distribution", "rail_12v"), ("boite_distribution", "rail_5v_vision"))}
+CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"),)}
 
 
 def boites_goulottes() -> dict[str, list]:
