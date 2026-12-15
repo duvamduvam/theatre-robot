@@ -48,6 +48,11 @@ P() { python3 /home/ros2_ws/publier_ordre.py "$NS" "$1" "$2"; }
 # enregistré reliable + transient_local (latché des DEUX côtés, piège du 06/11) : n'importe
 # quelle réception vaut (--tout-age), on attend 6 s au plus qu'il vaille la consigne.
 ROUTE() { local st; for i in 1 2; do P route "$1"; capture_lire $NS/route_state msg 6 --tout-age --valeur "$1" >/dev/null && return 0; done; st=$(capture_lire $NS/route_state msg 0 --tout-age); echo "  ⚠️ route_state ≠ $1 après 2 envois (dernier : ${st:-aucun})"; return 1; }
+# « start » en BOUCLE FERMÉE (T124, même règle que validate-rehearsal-faults.sh) : renvoyé tant que
+# le journal ne porte pas scenario_start (idempotent : « scénario déjà démarré »). Vécu le 15/12 :
+# un « start » parti vers un abonné découvert, jamais reçu par le régisseur, épreuve rouge à tort.
+# Le renvoi est DIT (⚠️) ; un start jamais vu reste ❌.
+START() { for i in 1 2 3; do P rehearsal/cmd start; for j in 1 2 3; do has scenario_start && return 0; sleep 1; done; echo "  ⚠️ scenario_start absent 3 s après l'envoi n° $i de « start »"; done; }
 ok=0; ko=0
 verdict() { if [ "$1" = 1 ]; then echo "  ✅ $2"; ok=$((ok+1)); else echo "  ❌ $2"; ko=$((ko+1)); fi; }
 J() { ls -t $JDIR/*_chantiers.jsonl 2>/dev/null | head -1; }
@@ -81,7 +86,7 @@ timeout 10 gz service -s /world/stage/set_pose --reqtype gz.msgs.Pose --reptype 
   --req 'name: "dadou_robot", position: {x: 0, y: 0, z: 0.3}, orientation: {w: 1}' >/dev/null 2>&1
 # START AVANT route on : un POI franchi avant le start est ignoré (front « enter »,
 # pas un niveau) — Didier entre dans le rayon des Nefs à 0,5 m du départ.
-sleep 2; P route_speed 1.0; P rehearsal/cmd start; T0=$(date +%s); ROUTE on; sleep 3
+sleep 2; P route_speed 1.0; START; T0=$(date +%s); ROUTE on; sleep 3
 # Verdict PAR L'EFFET (Didier avance), pas par l'état (route_state ne dit pas que les roues
 # tournent ; vécu le 14/10 avec la CLI qui ne voyait rien alors que les nodes se parlaient).
 # Seuil BAS (0,3 m) : le premier POI (les Nefs, rayon 4 m à 2 m du tracé) est
