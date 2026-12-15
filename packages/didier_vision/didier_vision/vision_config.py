@@ -530,6 +530,8 @@ config = {
     # par réplique de Didier qui suit un geste, dans reflection_node. Sonnet 5.5 effort minimal
     # (banc du 15/12 : 0 rattrapage à tort sur 72, 9 fausses sur 12, médiane 0,79 s ; Haiku
     # réflexion coupée : 6 à tort sur 72). Sortie = un petit JSON : budget court.
+    # Repli OpenRouter gardé (décision de David du 15/12) : tarifs lus le 15/12 sur openrouter.ai,
+    # identiques à l'API directe (Sonnet 5.5 : 2 $ et 10 $ par million de tokens, entrée et sortie).
     "verificateur_model": "anthropic/claude-sonnet-5.5",
     "verificateur_extra_body": {"reasoning": {"effort": "minimal"}},
     "verificateur_max_tokens": 300,
