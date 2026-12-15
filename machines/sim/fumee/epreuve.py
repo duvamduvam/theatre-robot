@@ -20,6 +20,9 @@ SECRET_OPENROUTER = Path.home() / ".config/didier/vision-conf-secret"
 # seule au pont web dès le démarrage de la sim et prend l'écriture ; les épreuves qui en ont besoin
 # (sono, audio) le disent par cette marque et sortent sans compteur. Pas un défaut de Didier : invalide.
 MARQUE_CLIENT_EXTERIEUR = "CLIENT WEB EXTÉRIEUR"
+# Lubie du sélecteur (15/12) : Didier arrêté par le jeu au moment d'une panne, l'épreuve pannes ne peut
+# rien mesurer et le dit par cette marque (validate-rehearsal-faults.sh). Tirage, pas défaut : invalide.
+MARQUE_ARRET_DU_JEU = "DIDIER ARRÊTÉ PAR LE JEU"
 AUTH_ECRIVAIN = re.compile(r"\[([0-9]+)\.[0-9]+\] \[[^\]]*web_bridge[^\]]*\]: auth web acceptée id=\S+ writer=True")
 
 
@@ -108,6 +111,9 @@ def verdict_script(texte, rc, ep, gardien=None, heure_exterieur=None) -> dict:
         return {**r, "statut": "invalide", "detail": "invalide : une page scène est ouverte (client web extérieur "
                 "connecté {}) — fermer l'onglet et rejouer".format("à " + heure_exterieur if heure_exterieur
                                                                     else "avant l'épreuve")}
+    if not compte and MARQUE_ARRET_DU_JEU in texte:
+        return {**r, "statut": "invalide", "detail": "invalide : Didier arrêté par une lubie du jeu au moment d'une "
+                                                     "panne (tirage du sélecteur) — pas un défaut, à rejouer"}
     if not compte and "mesure invalide" in texte.lower():
         return {**r, "statut": "invalide", "detail": "invalide : enregistreur des captures mort (MESURE INVALIDE, "
                                                      "code {}) — défaut du banc, pas de Didier".format(rc)}
