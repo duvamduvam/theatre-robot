@@ -416,6 +416,73 @@ def test_voix_relance_annulee_par_off_ou_par_stop():
     assert not w.relaunching and w.relaunch_due(0.5) == (False, False)
 
 
+# --- T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route ---------------
+# Défaut : Didier arrêté par une manœuvre, route_driver tué puis rené (off/boot), STOP puis GO
+# de David -> « resume » seul, Didier planté ; il fallait un second « go ». Mutations jouées
+# le 15/12 : condition retirée -> test_t123_go_sous_arret_relance_aussi ;
+# `corps_mort` ignoré -> test_t123_salve_attend_la_renaissance.
+
+def test_t123_go_sous_arret_relance_aussi():
+    v = VoiceMove()
+    v.decide("stop", 0.0, **_ctx(speed_in_effect=0.6, **_RELANCABLE))
+    assert v.decide("go", 5.0, relance_a_la_levee=True, **_ctx(**_RELANCABLE)) == \
+        VoiceDecision("resume", speed=0.6, rejoin=True)
+    assert v.relaunching is True and v.hold_before is None
+
+
+def test_t123_sans_permission_du_node_comportement_d_avant():
+    v = VoiceMove()
+    v.decide("stop", 0.0, **_ctx(speed_in_effect=0.6, **_RELANCABLE))
+    assert v.decide("go", 5.0, **_ctx(**_RELANCABLE)) == VoiceDecision("resume", speed=0.6)
+    assert v.relaunching is False
+
+
+@pytest.mark.parametrize("refus", ["route_off_par_david", "cause_inconnue", "etat_inconnu"])
+def test_t123_refus_de_relance_resume_seul(refus):
+    v = VoiceMove()
+    v.decide("stop", 0.0, **_ctx(speed_in_effect=0.6, route_on=False, relaunch_refusal=refus))
+    assert v.decide("go", 5.0, relance_a_la_levee=True,
+                    **_ctx(route_on=False, relaunch_refusal=refus)) == VoiceDecision("resume", speed=0.6)
+    assert v.relaunching is False
+
+
+def test_t123_route_on_resume_seul():
+    v = VoiceMove()
+    v.decide("stop", 0.0, **_ctx(speed_in_effect=0.6, route_on=True, relaunch_refusal=None))
+    assert v.decide("go", 5.0, relance_a_la_levee=True,
+                    **_ctx(route_on=True, relaunch_refusal=None)) == VoiceDecision("resume", speed=0.6)
+    assert v.relaunching is False
+
+
+def test_t123_go_de_didier_sous_arret_de_david_toujours_ignore():
+    v = VoiceMove()
+    v.decide("stop", 0.0, origine="david", **_ctx(speed_in_effect=0.6, **_RELANCABLE))
+    assert v.decide("go", 5.0, origine="didier", relance_a_la_levee=True, **_ctx(**_RELANCABLE)) == \
+        VoiceDecision("ignored", "arret_de_david")
+    assert v.relaunching is False and v.hold_before == 0.6
+
+
+def test_t123_salve_attend_la_renaissance():
+    v = VoiceMove()
+    v.arm_relaunch(0.0)
+    assert v.relaunch_due(1.0, corps_mort=True) == (False, False)
+    assert v.relaunch_due(5.0, corps_mort=True) == (False, False)   # au-delà de 3 s : pas expirée
+    assert v.relaunch_due(5.1) == (True, False)                     # renaissance : la salve part
+    assert v.relaunch_due(5.6) == (True, False)
+    assert v.relaunch_due(6.1) == (True, False)
+    assert v.relaunch_due(7.9) == (False, False)
+    assert v.relaunch_due(8.0) == (False, True)                     # 3,0 s après le dernier « mort »
+    # Des « on » partis avant la mort : la salve complète repart à la renaissance.
+    w = VoiceMove()
+    w.arm_relaunch(0.0)
+    assert w.relaunch_due(0.0) == (True, False)
+    assert w.relaunch_due(0.5) == (True, False)
+    assert w.relaunch_due(1.0, corps_mort=True) == (False, False)
+    assert [w.relaunch_due(t) for t in (1.1, 1.6, 2.1, 2.6)] == [
+        (True, False), (True, False), (True, False), (False, False)]
+    assert w.relaunch_due(4.0) == (False, True)
+
+
 @pytest.mark.parametrize("raw,attendu", [
     ("on", "on"), ('"on"', "on"), ("true", "on"), ("1", "on"), ('"1"', "on"),
     ("off", "off"), ('"off"', "off"), ("false", "off"), ("0", "off"), ('"0"', "off"),

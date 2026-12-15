@@ -640,7 +640,13 @@ class DirectorNode(Node):
             relaunch_refusal=self.reenable.voice_relaunch_refusal(),
             speed_in_effect=in_effect,
             rejoin=self.goto_policy.rejoin_allowed(latched, self.reenable.off_by_cmd),
-            origine=origine)
+            origine=origine,
+            # T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route, EN SÉANCE
+            # seulement — après la fin, le GO ne rallume rien (test du 28/11,
+            # test_fin_de_seance_vide_la_relance_retenue) ; hors séance, la question reste
+            # ouverte dans T123. Et pas si une relance après kill attend : elle part d'elle-même
+            # à la levée, une salve en plus la ferait tomber en « superseded ».
+            relance_a_la_levee=self._en_seance() and not self.reenable.pending())
         payload = {"cmd": cmd, "origine": origine, "effect": decision.effect}
         if decision.reason is not None:
             payload["reason"] = decision.reason
@@ -836,7 +842,9 @@ class DirectorNode(Node):
 
     def _voice_relaunch_step(self, now: float):
         """Salve de relance vocale : envoie « on » quand c'est dû, journalise l'expiration."""
-        send, expired = self.voice.relaunch_due(now, held=self._arret_tenu())
+        # T123 : route_driver mort -> la salve attend sa renaissance (ni envoi ni expiration).
+        send, expired = self.voice.relaunch_due(now, held=self._arret_tenu(),
+                                                corps_mort=self._route_driver_mort)
         if send:
             self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
             self.get_logger().info("relance vocale : « on » envoyé")

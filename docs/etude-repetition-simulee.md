@@ -1033,6 +1033,12 @@ révisées par la revue adversariale du 22/10, décisions D1-D7 du coordinateur)
 | go | route OFF, cause jamais reçue / état latché pas « off » | `ignored` / `cause_inconnue` / `etat_inconnu` |
 | go | en route, rien d'arrêté | `ignored` / `deja_en_marche` |
 
+**T123 (15/12)** : en séance, le « go » qui lève un arrêt vocal relance AUSSI la route
+(`resume` + `rejoin`, salve) si elle est OFF et relançable (mêmes conditions que la ligne
+`relaunch`) et qu'aucune relance après kill n'attend (elle part seule à la levée) ; hors
+séance, le premier « go » rend seulement la vitesse (question ouverte, T123). Une salve armée
+pendant la mort de route_driver attend sa renaissance, sans envoi ni expiration.
+
 **Cause latchée (D1)** : route_driver publie `route_state_cause`
 (TRANSIENT_LOCAL des deux côtés, JSON `"boot"` | `"cmd"`) — « boot » au
 démarrage du node, « cmd » à CHAQUE extinction par commande, quel que soit le
