@@ -589,3 +589,20 @@ def test_t123_apres_la_fin_de_seance_go_sans_relance(regisseur, monkeypatch, tmp
     assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
     _ticks(n, 1040.5, 1050.0)
     assert _publie(n, "route") == []
+
+
+def test_t123_attente_bornee_dite_une_fois_puis_expiree(regisseur, monkeypatch, tmp_path):
+    """Relecture adverse du 15/12 : GO pendant la mort, route_driver ne renaît pas avant 30 s ->
+    l'attente est journalisée une fois, la salve expire, et la renaissance tardive ne relance
+    rien. Mutation (borne retirée) -> rouge."""
+    n = _arrive_puis_kill(regisseur, monkeypatch, tmp_path)
+    _voix(n, GO_DAVID, t=1006.0)
+    _ticks(n, 1006.5, 1040.0)
+    types_ = [t for t, _ in _journal(n)]
+    assert [p for t, p in _journal(n) if t == "voice_relaunch_waiting"] == [{"reason": "route_driver_mort"}]
+    assert types_.count("voice_relaunch_expired") == 1
+    assert _publie(n, "route") == []
+    n.horloge.t = 1041.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1041.5, 1050.0)
+    assert _publie(n, "route") == []

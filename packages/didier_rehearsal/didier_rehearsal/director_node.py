@@ -255,6 +255,8 @@ class DirectorNode(Node):
         # Corps indisponible (28/11) : True entre le kill de route_driver par une panne et sa
         # renaissance (cause latchée « boot ») — un geste accepté partirait dans le vide.
         self._route_driver_mort = False
+        # T123 (15/12) : `voice_relaunch_waiting` déjà journalisé pour la salve en cours.
+        self._salve_attente_dite = False
         # Ordres de marche de Didier (lot I1) : arrêt vocal, anti-rebond et
         # salve de relance vivent dans la logique pure.
         self.voice = VoiceMove()
@@ -842,9 +844,16 @@ class DirectorNode(Node):
 
     def _voice_relaunch_step(self, now: float):
         """Salve de relance vocale : envoie « on » quand c'est dû, journalise l'expiration."""
-        # T123 : route_driver mort -> la salve attend sa renaissance (ni envoi ni expiration).
+        # T123 : route_driver mort -> la salve attend sa renaissance (ni envoi, expiration
+        # bornée à VOICE_RELAUNCH_ATTENTE_MAX_S) ; l'attente est dite UNE fois par salve.
+        attend = self._route_driver_mort and self.voice.relaunching
         send, expired = self.voice.relaunch_due(now, held=self._arret_tenu(),
                                                 corps_mort=self._route_driver_mort)
+        if attend and not expired and not self._salve_attente_dite:
+            self._salve_attente_dite = True
+            self.log("voice_relaunch_waiting", {"reason": "route_driver_mort"})
+        if not self.voice.relaunching:
+            self._salve_attente_dite = False
         if send:
             self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
             self.get_logger().info("relance vocale : « on » envoyé")

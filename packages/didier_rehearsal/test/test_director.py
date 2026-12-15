@@ -517,3 +517,21 @@ def test_reenable_ceinture_off_vu_sur_route_tient_apres_un_reboot():
     assert p.off_by_cmd is False
     p.note_state("off", 12.0)                                        # respawn après kill
     assert p.voice_relaunch_refusal() is None
+
+
+def test_t123_attente_de_la_renaissance_bornee_a_30_s():
+    """Relecture adverse du 15/12 : sans borne, le « on » partait à la renaissance, 200 s
+    après le « go », sur un état figé. Mutation (borne retirée) -> rouge."""
+    v = VoiceMove()
+    v.arm_relaunch(0.0)
+    assert v.relaunch_due(10.0, corps_mort=True) == (False, False)
+    assert v.relaunch_due(29.9, corps_mort=True) == (False, False)
+    assert v.relaunch_due(30.0, corps_mort=True) == (False, True)
+    assert v.relaunching is False
+
+
+def test_t123_la_borne_ne_gene_pas_une_renaissance_normale():
+    v = VoiceMove()
+    v.arm_relaunch(0.0)
+    assert v.relaunch_due(20.0, corps_mort=True) == (False, False)
+    assert v.relaunch_due(20.1) == (True, False)

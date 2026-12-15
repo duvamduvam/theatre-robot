@@ -300,6 +300,10 @@ VOICE_MOVE_DEBOUNCE_S = 2.0
 VOICE_RELAUNCH_SENDS = 3
 VOICE_RELAUNCH_PERIOD_S = 0.5
 VOICE_RELAUNCH_CONFIRM_S = 3.0
+# T123 (relecture adverse du 15/12) : une salve armée pendant la mort de route_driver attend
+# sa renaissance au plus ce délai après son armement, puis EXPIRE — même borne que
+# ReenablePolicy.max_delay_s (relance après kill).
+VOICE_RELAUNCH_ATTENTE_MAX_S = 30.0
 
 VOICE_COMMANDS = ("go", "stop")
 VOICE_ORIGINES = (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER)
@@ -379,6 +383,8 @@ class VoiceMove:
         self._relaunch_since: float | None = None     # premier envoi de la salve, None = pas de relance
         self._relaunch_sent = 0
         self._relaunch_last: float | None = None
+        # T123 : instant d'ARMEMENT de la salve (borne l'attente de la renaissance, jamais déplacé).
+        self._relaunch_armed_at: float | None = None
 
     @property
     def hold_before(self) -> float | None:
@@ -491,6 +497,7 @@ class VoiceMove:
     def _arm_relaunch(self, now_s: float) -> None:
         if self._relaunch_since is None:
             self._relaunch_since = now_s
+            self._relaunch_armed_at = now_s
             self._relaunch_sent = 0
             self._relaunch_last = None
 
@@ -535,10 +542,15 @@ class VoiceMove:
         `corps_mort` (T123, 15/12 : route_driver tué, pas encore rené) : les « on »
         partiraient dans le vide et la salve expirait avant la renaissance — aucun
         envoi, aucune expiration, l'horloge de confirmation repart ; la salve complète
-        part à la renaissance. Testé AVANT l'expiration et avant `held`."""
+        part à la renaissance. Testé AVANT l'expiration et avant `held`. Attente BORNÉE
+        (relecture adverse du 15/12 : un « on » 200 s après le « go », sur un état figé) :
+        VOICE_RELAUNCH_ATTENTE_MAX_S après l'ARMEMENT, la salve expire."""
         if self._relaunch_since is None:
             return False, False
         if corps_mort:
+            if now_s - self._relaunch_armed_at >= VOICE_RELAUNCH_ATTENTE_MAX_S:
+                self._cancel_relaunch()
+                return False, True
             self._relaunch_since = now_s
             self._relaunch_sent = 0
             self._relaunch_last = None
@@ -565,6 +577,7 @@ class VoiceMove:
 
     def _cancel_relaunch(self) -> None:
         self._relaunch_since = None
+        self._relaunch_armed_at = None
         self._relaunch_sent = 0
         self._relaunch_last = None
 

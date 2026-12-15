@@ -1037,7 +1037,8 @@ révisées par la revue adversariale du 22/10, décisions D1-D7 du coordinateur)
 (`resume` + `rejoin`, salve) si elle est OFF et relançable (mêmes conditions que la ligne
 `relaunch`) et qu'aucune relance après kill n'attend (elle part seule à la levée) ; hors
 séance, le premier « go » rend seulement la vitesse (question ouverte, T123). Une salve armée
-pendant la mort de route_driver attend sa renaissance, sans envoi ni expiration.
+pendant la mort de route_driver attend sa renaissance sans envoi (`voice_relaunch_waiting`,
+dit une fois), au plus 30 s après son armement, puis expire (`voice_relaunch_expired`).
 
 **Cause latchée (D1)** : route_driver publie `route_state_cause`
 (TRANSIENT_LOCAL des deux côtés, JSON `"boot"` | `"cmd"`) — « boot » au
