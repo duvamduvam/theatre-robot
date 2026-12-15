@@ -193,6 +193,7 @@ def test_les_scripts_sans_extension_sont_lus():
                      for base in (PAQUETS, MACHINES) for f, _ in _fichiers(base)
                      if not f.suffix)
     assert scripts == ["packages/didier_sim/scripts/leds_sim_node",
+                       "packages/didier_sim/scripts/partenaire_sim_node",   # lot T101 (15/12)
                        "packages/didier_sim/scripts/passant_sim_node",
                        "packages/didier_sim/scripts/servos_sim_node"]
 

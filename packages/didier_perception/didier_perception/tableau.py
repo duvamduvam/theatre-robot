@@ -14,7 +14,9 @@ l'écrivain calcule et que les lecteurs ne refont jamais :
     BORD de l'emprise rectangle d'un objet de carte qui en a une (lot S4-f, T118 :
     theatre_contrats.emprise.bord, la fonction unique), azimut, côté et « dans le champ » vers le
     point de ce bord le plus proche (dessus : vers sa position), au centre sinon ;
-  - la règle `atteignable` (§6.5), à un seul endroit, et sa sœur `par_etapes` (S4-d suite).
+  - la règle `atteignable` (§6.5), à un seul endroit, et sa sœur `par_etapes` (S4-d suite) ;
+  - le PARTENAIRE de scène (lot T101, theatre_contrats.partenaire) : UN objet de plus, seulement si
+    `partenaire_nom` est renseigné ET sa position a moins de FRAICHEUR_S.
 Horloge injectée (secondes, monotone) : aucun sleep dans les tests.
 """
 import math
@@ -22,6 +24,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from theatre_contrats import objets as contrat
+from theatre_contrats import partenaire
 from theatre_contrats.emprise import EMPRISE_RECT, Emprise, bord, emprise_depuis
 from theatre_contrats.objets import Objet, Pose, normaliser_nom
 
@@ -110,16 +113,20 @@ def _compatible(etiquette: str, cles) -> bool:
 
 
 class TableauObjets:
-    """État de l'écrivain. Appels : poser_carte, poser_pose, observer, deplacement ; puis
+    """État de l'écrivain. Appels : poser_carte, poser_pose, poser_partenaire, observer, deplacement ; puis
     instantane(t) rend les objets à publier (et purge ce qui est périmé)."""
 
-    def __init__(self, champ_demi_deg: float = CHAMP_DEMI_DEG, vue_max_m: float = VUE_MAX_M):
+    def __init__(self, champ_demi_deg: float = CHAMP_DEMI_DEG, vue_max_m: float = VUE_MAX_M,
+                 partenaire_nom: str = ""):
         self.champ_demi_deg = champ_demi_deg
         self.vue_max_m = vue_max_m
+        # Vide (défaut, robot) : le partenaire n'entre JAMAIS au tableau, quoi qu'on publie (T101 §2.4).
+        self.partenaire_nom = (partenaire_nom or "").strip()
         self.carte: Dict[str, ObjetCarte] = {}
         self.pose: Optional[Pose] = None
         self.vus: Dict[str, _Vu] = {}
         self._vu_carte: Dict[str, float] = {}     # id de carte -> dernière observation caméra
+        self._partenaire: Optional[Tuple[float, float, float]] = None   # (x, y, t) repère monde
         self._n = 0
 
     # --- sources ----------------------------------------------------------
@@ -133,6 +140,10 @@ class TableauObjets:
 
     def oublier_pose(self) -> None:
         self.pose = None
+
+    def poser_partenaire(self, x: float, y: float, t: float) -> None:
+        """Position du partenaire (repère monde, scene/partenaire) reçue à l'instant t."""
+        self._partenaire = (x, y, t)
 
     def observer(self, etiquette: str, repere: str, x: float, y: float, sigma_m: float, t: float) -> str:
         """Un objet vu par la caméra (O2), position déjà projetée au sol dans `repere`. Rend
@@ -213,6 +224,16 @@ class TableauObjets:
                               sources=("carte", "vu") if age is not None else ("carte",),
                               repere="monde", x=o.x, y=o.y, sigma_m=0.0, distance=d, azimut=a,
                               en_vue=en_vue, age=age, tour=o.tour, emprise=emprise))
+        p = self._partenaire
+        if self.partenaire_nom and p is not None and t - p[2] < partenaire.FRAICHEUR_S:
+            # Mêmes champs qu'un objet de la carte (source « carte », repère monde, sigma 0) : la chaîne
+            # « aller voir » le prend tel quel. Emprise = RAYON (pas un rectangle : la régie ne connaît
+            # que ceux de ses POI), distance au centre comme pour un objet de carte à emprise.
+            d, a = self._geometrie("monde", p[0], p[1])
+            bruts.append(dict(id=partenaire.ID, nom=self.partenaire_nom, desc=partenaire.DESC,
+                              alias=partenaire.ALIAS, sources=("carte",), repere="monde", x=p[0], y=p[1],
+                              sigma_m=0.0, distance=d, azimut=a, en_vue=self._dans_le_champ(d, a), age=None,
+                              tour=False, emprise=partenaire.DEMI_TAILLE_M))
         for v in self.vus.values():
             d, a = self._geometrie(v.repere, v.x, v.y)
             age = max(0.0, t - v.t_obs)

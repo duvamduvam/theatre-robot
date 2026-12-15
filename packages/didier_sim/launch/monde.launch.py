@@ -180,6 +180,16 @@ def generate_launch_description():
                 output="screen",
             ),
 
+            # Partenaire de scène simulé (lot T101) : déplace le cylindre `partenaire` à la direction
+            # tenue aux flèches de la page scène (sim/partenaire_cmd), publie sa position sur
+            # scene/partenaire. Refus hors domaine 43 dans le nœud.
+            Node(
+                package="didier_sim",
+                executable="partenaire_sim_node",
+                parameters=[{"use_sim_time": True}],
+                output="screen",
+            ),
+
             # Matériel simulé — LED (matériaux émissifs gz, cf. didier_sim_lib/leds_logic.py) :
             # écoute robot_lights/face côté ROS, publie material_color (relatif, bridgé vers
             # /world/stage/material_color, système gz UserCommands du monde `stage`).

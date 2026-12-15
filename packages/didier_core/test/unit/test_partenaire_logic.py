@@ -1,0 +1,75 @@
+"""Tests de la logique pure du partenaire simulé (didier_sim_lib.partenaire_logic, lot T101).
+
+Valeurs attendues GRAVÉES, calculées à la main (1,2 m/s ; diagonale : 1,2 / √2 = 0,848528 par axe) :
+aucune n'est recalculée par la fonction testée.
+"""
+import pathlib
+import re
+
+import pytest
+
+from didier_sim_lib.partenaire_logic import DEPART, SILENCE_ARRET_S, VITESSE_M_S, Marche
+
+MONDES = pathlib.Path(__file__).resolve().parents[3] / "didier_sim" / "worlds"
+
+
+def test_constantes_gravees():
+    assert (VITESSE_M_S, SILENCE_ARRET_S, DEPART) == (1.2, 0.3, (-3.0, -3.0))
+
+
+def test_immobile_sans_commande():
+    m = Marche((1.0, 2.0), t=10.0)
+    assert m.avancer(25.0) == (1.0, 2.0)
+
+
+def test_marche_a_1_2_m_s_tant_que_la_commande_est_fraiche():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0)
+    assert m.avancer(0.25) == pytest.approx((0.3, 0.0))
+    m.commander(1, 0, 0.25)                             # renvoyée (10 Hz à la page)
+    assert m.avancer(0.5) == pytest.approx((0.6, 0.0))
+
+
+def test_arret_0_3_s_apres_la_derniere_commande():
+    """Touche relâchée ou page fermée : il marche encore 0,3 s, puis plus jamais."""
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(0, 1, 0.0)
+    assert m.avancer(1.0) == pytest.approx((0.0, 0.36))   # 1,2 × 0,3, pas 1,2 × 1
+    assert m.avancer(5.0) == pytest.approx((0.0, 0.36))
+
+
+def test_diagonale_a_la_vitesse_de_marche():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(-1, 1, 0.0)
+    assert m.avancer(0.1) == pytest.approx((-0.0848528, 0.0848528))
+
+
+def test_changement_de_direction_et_arret_explicite():
+    m = Marche((0.0, 0.0), t=0.0)
+    m.commander(1, 0, 0.0)
+    m.commander(0, -1, 0.2)                                # 0,24 m en x d'abord
+    assert m.avancer(0.3) == pytest.approx((0.24, -0.12))
+    m.commander(0, 0, 0.3)                                 # (0, 0) : arrêt immédiat
+    assert m.avancer(0.6) == pytest.approx((0.24, -0.12))
+
+
+@pytest.mark.parametrize("monde", ["chantiers.sdf", "stage.sdf"])
+def test_le_modele_part_de_depart_dans_les_deux_mondes(monde):
+    sdf = (MONDES / monde).read_text(encoding="utf-8")
+    bloc = sdf[sdf.index('<model name="partenaire">'):]
+    assert re.search(r"<pose>-3 -3 0\.85 0 0 0</pose>", bloc[:600])
+    assert bloc.count("<radius>0.25</radius>") >= 2          # collision et visuel : la demi-taille du contrat
+
+
+@pytest.mark.parametrize("domaine", ["42", "", "430", None])
+def test_le_noeud_refuse_hors_du_domaine_43(domaine):
+    """Spec T101 §3 : la cible « personne » n'existe qu'en sim. Le nœud sort AVANT tout import ROS."""
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "ROS_DOMAIN_ID"}
+    if domaine is not None:
+        env["ROS_DOMAIN_ID"] = domaine
+    script = MONDES.parent / "scripts" / "partenaire_sim_node"
+    r = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 1 and "43 seulement" in r.stderr

@@ -31,3 +31,10 @@ def test_peremption_des_lecteurs_coherente_avec_l_ecrivain():
     # Revue O1 (19/11) : les lecteurs périment le tableau après objets.PEREMPTION_S ; l'écrivain
     # republie toutes les PERIODE_S — il faut TROIS publications manquées pour l'oublier.
     assert objets.PEREMPTION_S == 3.0 == 3 * objets_node.PERIODE_S
+
+
+
+def test_partenaire_parametre_vide_par_defaut():
+    # Lot T101 : vide par défaut (robot réel) = jamais de partenaire au tableau ; seul le lancement de
+    # la sim le renseigne (vision.launch.py, VISION_SIM_PARTENAIRE). Mutant : défaut « David » -> rougit.
+    assert objets_node.PARTENAIRE_NOM == ""

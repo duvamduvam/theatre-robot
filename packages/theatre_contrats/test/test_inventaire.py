@@ -32,6 +32,8 @@ TOPICS_JEU = {
 }
 # Nouveau au lot O0 (tableau des objets, theatre_contrats/objets.py) : PAS repris de utils_static.
 TOPICS_OBJETS = {"SCENE_OBJETS": "scene/objets"}
+# Nouveaux au lot T101 (partenaire de scène, theatre_contrats/partenaire.py) : PAS repris de utils_static.
+TOPICS_PARTENAIRE = {"SCENE_PARTENAIRE": "scene/partenaire", "SIM_PARTENAIRE_CMD": "sim/partenaire_cmd"}
 # Nouveau au lot S2a (état du corps, theatre_contrats/corps_etat.py) : PAS repris de utils_static.
 TOPICS_CORPS_ETAT = {"CORPS_ETAT": "corps/etat"}
 # Nouveaux au lot L1c (le robot publie catalogue + sha) : PAS repris de utils_static.
@@ -90,7 +92,7 @@ def test_topics():
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
                                          **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_REGISSEUR, **TOPICS_TELECOMMANDE,
-                                         **TOPICS_ROUES}
+                                         **TOPICS_ROUES, **TOPICS_PARTENAIRE}
 
 
 def test_cles():

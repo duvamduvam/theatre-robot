@@ -6,9 +6,13 @@ testée sans ROS) ; le contrat du topic dans theatre_contrats/objets.py.
 
 Lit   : rehearsal/objects (LATCHÉ, la carte de la régie : sim ou lieu préparé),
         ground_truth/odom (pose vérité terrain, SIM ; périmée après POSE_TTL_S -> plus de
-        distance, rien d'atteignable — jamais une vieille pose prise pour vraie).
+        distance, rien d'atteignable — jamais une vieille pose prise pour vraie),
+        scene/partenaire (lot T101 : position du partenaire de scène, sim seulement dans ce lot ;
+        n'entre au tableau que si le paramètre `partenaire_nom` est renseigné — VIDE par défaut,
+        seul le lancement de la sim le pose — et qu'elle a moins de 2 s, cf. tableau.py).
 Écrit : scene/objets (LATCHÉ), toutes les `periode_s` (1 s) et à chaque changement de carte.
-        Les lecteurs (bouche, réflexion) périment le tableau s'il se tait 3 s.
+        Les lecteurs (bouche, réflexion) périment le tableau s'il se tait 3 s. Le partenaire qui
+        marche y est donc vu avec au plus 1 s de retard (et figé à la décision d'« aller voir »).
 
 Pas de garde de domaine : ce nœud ne commande RIEN (aucun Twist, aucun ordre) ; il tourne
 aussi sur le Pi vision, où, sans carte ni pose, il publie un tableau vide. Le chemin roues ne
@@ -19,7 +23,7 @@ import math
 import time
 
 from theatre_contrats import objets as contrat
-from theatre_contrats import topics
+from theatre_contrats import partenaire, topics
 
 from didier_perception.tableau import CHAMP_DEMI_DEG, VUE_MAX_M, TableauObjets, carte_depuis_payload
 
@@ -30,6 +34,9 @@ ODOM_TOPIC = "ground_truth/odom"
 # Pose plus vieille que ça : oubliée (la régie juge « pose fraîche » à 1 s aussi).
 POSE_TTL_S = 1.0
 PERIODE_S = 1.0
+# Nom du partenaire de scène (paramètre `partenaire_nom`, lot T101) : VIDE par défaut = jamais de
+# partenaire au tableau (robot réel) ; seul le lancement de la sim le renseigne.
+PARTENAIRE_NOM = ""
 
 
 def cap_depuis_quaternion(q) -> float:
@@ -50,15 +57,19 @@ def main(args=None):
             self.declare_parameter("champ_demi_deg", CHAMP_DEMI_DEG)
             self.declare_parameter("vue_max_m", VUE_MAX_M)
             self.declare_parameter("periode_s", PERIODE_S)
+            self.declare_parameter("partenaire_nom", PARTENAIRE_NOM)
             p = lambda n: self.get_parameter(n).value  # noqa: E731
-            self.tableau = TableauObjets(float(p("champ_demi_deg")), float(p("vue_max_m")))
+            self.tableau = TableauObjets(float(p("champ_demi_deg")), float(p("vue_max_m")),
+                                         partenaire_nom=str(p("partenaire_nom")))
             self._pose_t = None
             self.pub = self.create_publisher(StringTime, topics.SCENE_OBJETS, qos.latched())
             self.create_subscription(StringTime, CARTE_TOPIC, self._on_carte, qos.latched())
             self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
+            self.create_subscription(StringTime, topics.SCENE_PARTENAIRE, self._on_partenaire, 10)
             self.create_timer(float(p("periode_s")), self._publier)
             self.get_logger().info(f"tableau des objets -> {topics.SCENE_OBJETS} (carte : {CARTE_TOPIC}, "
-                                   f"pose : {ODOM_TOPIC})")
+                                   f"pose : {ODOM_TOPIC}, partenaire : "
+                                   f"{self.tableau.partenaire_nom or 'aucun'})")
 
         def _on_carte(self, msg):
             try:
@@ -75,6 +86,14 @@ def main(args=None):
             self.tableau.poser_pose("monde", pose.position.x, pose.position.y,
                                     cap_depuis_quaternion(pose.orientation))
             self._pose_t = time.monotonic()
+
+        def _on_partenaire(self, msg):
+            try:
+                x, y = partenaire.lire_position(msg.msg)
+            except ValueError as e:
+                self.get_logger().warning(f"{topics.SCENE_PARTENAIRE} illisible : {e}")
+                return
+            self.tableau.poser_partenaire(x, y, time.monotonic())
 
         def _publier(self):
             now = time.monotonic()

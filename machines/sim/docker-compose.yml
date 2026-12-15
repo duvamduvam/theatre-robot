@@ -243,6 +243,10 @@ services:
       - VISION_SIM_CAMERA_TOPIC=camera/image_raw
       # Perception sur la caméra Gazebo dès le démarrage, webcam fermée (18/11, décision de David).
       - VISION_SOURCE_INITIALE=gazebo
+      # Partenaire de scène au tableau des objets (lot T101) : le prénom de CHAT_PARTENAIRE (celui
+      # que la surcouche banc donne à la bouche), « David » par défaut. Variable PROPRE à la sim : la
+      # base ne pose pas CHAT_PARTENAIRE (la tête des épreuves garde son prompt). Jamais sur le Pi.
+      - VISION_SIM_PARTENAIRE=${CHAT_PARTENAIRE:-David}
       - COLCON_LOG_PATH=/home/ros2_ws/log/colcon-vision
     network_mode: "host"
     ipc: "host"

@@ -293,6 +293,11 @@ def test_la_vision_de_la_sim_n_a_ni_secret_ni_conversation():
     vision = _services()["vision"]
     env = _env(vision)
     assert (env["CHAT"], env["VISION_SIM_CAMERA_TOPIC"]) == ("false", "camera/image_raw")
+    # Lot T101 : le partenaire de scène au tableau, en sim SEULEMENT (le Pi n'a pas la variable :
+    # paramètre vide, jamais de partenaire) ; la base ne donne pas de partenaire à la bouche.
+    assert env["VISION_SIM_PARTENAIRE"] == "${CHAT_PARTENAIRE:-David}" and "CHAT_PARTENAIRE" not in env
+    pi = (MACHINES / "vision" / "docker" / "arm" / "docker-compose-arm.yml").read_text(encoding="utf-8")
+    assert "PARTENAIRE" not in pi
     assert not [v for v in vision["volumes"] if "secret" in v or ".config/didier" in v]
     # Seul le script de démarrage du Pi est monté de la conf (pas un éventuel secret local).
     assert _cibles(vision)["/home/ros2_ws/src/vision/conf/scripts"] == "../vision/scripts"

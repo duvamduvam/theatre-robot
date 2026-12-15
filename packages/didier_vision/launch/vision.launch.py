@@ -66,6 +66,7 @@ def generate_launch_description():
     source_initiale = LaunchConfiguration("source_initiale")
     chat_enabled = LaunchConfiguration("chat_enabled")
     reflection_enabled = LaunchConfiguration("reflection_enabled")
+    partenaire_nom = LaunchConfiguration("partenaire_nom")
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -113,6 +114,12 @@ def generate_launch_description():
                         " tableau de situation, tours spontanés) — OFF par défaut comme chat_enabled"
                         " (budget LLM + images vers le cloud) ; la parole ne l'écoute que si"
                         " CHAT_REFLEXION est aussi posé",
+        ),
+        DeclareLaunchArgument(
+            "partenaire_nom", default_value="",
+            description="Nom du partenaire de scène au tableau des objets (lot T101, objets_node)."
+                        " VIDE par défaut = jamais de partenaire (robot réel) ; renseigné par la seule"
+                        " sim (VISION_SIM_PARTENAIRE du compose de sim)",
         ),
 
         DeclareLaunchArgument("robot_name",
@@ -168,7 +175,9 @@ def generate_launch_description():
             # SEUL écrivain de scene/objets, lu par la bouche, la réflexion, le sélecteur et la
             # régie. Toujours lancé, comme person_tracker : sans carte ni pose (Pi en rue) il
             # publie un tableau VIDE, sans réseau ni coût ; la caméra y entrera au lot O2.
-            Node(package="didier_perception", executable="objets_node", name="objets_node"),
+            # partenaire_nom (T101) : ParameterValue(str), même raison que sim_camera_topic.
+            Node(package="didier_perception", executable="objets_node", name="objets_node",
+                 parameters=[{"partenaire_nom": ParameterValue(partenaire_nom, value_type=str)}]),
 
             # Metteur en scène intérieur (boucle de réflexion, étude dadou_robot_ros
             # docs/etude-niveaux-reflexion.md) : lancé UNIQUEMENT si
