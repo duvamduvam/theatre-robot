@@ -12,7 +12,8 @@ le réarmement du corps sûr (message ROS Empty) y reste avec elle.
 import time
 
 from didier_web.diffusion_ws import _send_json_safe
-from didier_web.web_protocol import build_ack, build_err, build_hb_ack, scene_stop_commands, stop_all_commands
+from didier_web.web_protocol import (TOPICS_SILENCIEUX, build_ack, build_err, build_hb_ack, scene_stop_commands,
+                                     stop_all_commands)
 
 # Raison de refus commune aux messages qui exigent l'écriture (cmd/drive/stop) :
 # l'UI s'en sert telle quelle dans son journal d'erreurs.
@@ -100,6 +101,8 @@ async def _handle_cmd(node, app, client_id, ws, msg):
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     node.publish_cmd(msg["topic"], msg["value"], msg["time"])
+    if msg["topic"] in TOPICS_SILENCIEUX:
+        return          # flot à 10 Hz (flèches du partenaire, T101) : ni journal ni accusé
     node.get_logger().info("cmd web id={} topic={} payload={!r}".format(
         client_id, msg["topic"], msg["value"]))
     await _send_json_safe(ws, build_ack(msg["topic"]))

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Partenaire simulé (lot T101, spec docs/spec-T101-partenaire-sim.md §2, paquet didier_sim, sur le
+modèle de passant_sim_node).
+
+Déplace le modèle `partenaire` des mondes gz `chantiers` et `stage` (cylindre statique r 0,25 m,
+h 1,7 m ; nom interne du monde : `stage` pour les deux) par le service gz /world/stage/set_pose,
+appelé à 20 Hz pendant qu'il marche, via les liaisons Python de gz-transport.
+
+    sim/partenaire_cmd (entrée, StringTime) : JSON {"dx", "dy"}, la direction TENUE aux flèches de
+                       la page scène (pont web), repère du monde, -1/0/1 — theatre_contrats.partenaire
+    scene/partenaire   (sortie, StringTime, 5 Hz) : JSON {"x", "y", "repere": "monde", "t_ms"}, la
+                       position qu'il vient de POSER (set_pose réussi) ; rien tant qu'aucune pose
+                       n'a réussi (monde sans partenaire : `rue`) — jamais une position inventée.
+
+Toute la règle (vitesse, arrêt après 0,3 s sans commande) vit dans didier_sim_lib/partenaire_logic
+(testée) ; ce nœud ne fait que relier. Horloge = celle du nœud (use_sim_time). Au lancement, il pose
+le modèle à partenaire_logic.DEPART (une fois par seconde jusqu'à ce que gz réponde). REFUS hors
+domaine 43 : il ne doit exister qu'en simulation (spec §3 : la cible « personne » n'existe qu'en sim).
+"""
+import os
+import sys
+
+if os.environ.get("ROS_DOMAIN_ID", "").strip() != "43":
+    sys.exit("partenaire_sim_node : ROS_DOMAIN_ID=%r, refusé (simulation = 43 seulement)"
+             % os.environ.get("ROS_DOMAIN_ID"))
+
+# Bootstrap d'import : script et didier_sim_lib installés côte à côte dans lib/didier_sim/.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from didier_sim_lib.partenaire_logic import DEPART, Marche  # noqa: E402
+
+import rclpy  # noqa: E402
+from rclpy.node import Node  # noqa: E402
+from theatre_contrats import partenaire, topics  # noqa: E402
+from theatre_interfaces.msg import StringTime  # noqa: E402
+
+from gz.msgs10.boolean_pb2 import Boolean  # noqa: E402
+from gz.msgs10.pose_pb2 import Pose  # noqa: E402
+from gz.transport13 import Node as NoeudGz  # noqa: E402
+
+SERVICE_SET_POSE = "/world/stage/set_pose"
+MODELE = "partenaire"
+HAUTEUR_CENTRE_M = 0.85      # demi-hauteur du cylindre : il pose sur le sol
+PERIODE_S = 0.05             # 20 Hz : pas de marche et set_pose
+PERIODE_PUBLICATION_S = 0.2  # 5 Hz : scene/partenaire
+PERIODE_DEPART_S = 1.0       # tant que la pose de départ n'a pas réussi
+DELAI_SERVICE_MS = 200
+
+
+class PartenaireSim(Node):
+    def __init__(self):
+        super().__init__("partenaire_sim_node")
+        self._gz = NoeudGz()
+        self._marche = Marche(DEPART, self._maintenant())
+        self._pose = None            # dernière position POSÉE avec succès (x, y)
+        self._dernier_essai = None   # pose de départ : instant du dernier essai
+        self._pub = self.create_publisher(StringTime, topics.SCENE_PARTENAIRE, 10)
+        self.create_subscription(StringTime, topics.SIM_PARTENAIRE_CMD, self._sur_commande, 10)
+        self.create_timer(PERIODE_S, self._sur_tic)
+        self.create_timer(PERIODE_PUBLICATION_S, self._publier)
+
+    def _maintenant(self) -> float:
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def _sur_commande(self, m: StringTime) -> None:
+        try:
+            dx, dy = partenaire.lire_commande(m.msg)
+        except ValueError as exc:
+            self.get_logger().warning("commande refusée : %s" % exc)
+            return
+        self._marche.commander(dx, dy, self._maintenant())
+
+    def _sur_tic(self) -> None:
+        t = self._maintenant()
+        point = self._marche.avancer(t)
+        if self._pose is None:
+            # Départ pas encore posé (gz pas prêt, ou monde sans partenaire) : un essai par seconde.
+            if self._dernier_essai is not None and t - self._dernier_essai < PERIODE_DEPART_S:
+                return
+            self._dernier_essai = t
+        elif point == self._pose:
+            return
+        if self._poser(point):
+            self._pose = point
+
+    def _publier(self) -> None:
+        if self._pose is None:
+            return
+        msg = StringTime()
+        msg.msg = partenaire.encoder_position(self._pose[0], self._pose[1],
+                                              self.get_clock().now().nanoseconds // 1_000_000)
+        self._pub.publish(msg)
+
+    def _poser(self, point) -> bool:
+        req = Pose()
+        req.name = MODELE
+        req.position.x, req.position.y, req.position.z = point[0], point[1], HAUTEUR_CENTRE_M
+        req.orientation.w = 1.0
+        ok, rep = self._gz.request(SERVICE_SET_POSE, req, Pose, Boolean, DELAI_SERVICE_MS)
+        return bool(ok and rep.data)
+
+
+def main():
+    rclpy.init()
+    noeud = PartenaireSim()
+    try:
+        rclpy.spin(noeud)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        noeud.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -429,7 +429,8 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # zéro roue (relecture Fable T115, point 2 ; la garde de la bouche éprouvée en sim en E2b et E2f).
     objets_ = (SCRIPTS / "validate-objets.sh").read_text(encoding="utf-8")
     assert re.findall(r'f?"(E\d[a-h]) ', objets_) == ["E1a", "E1b", "E1c", "E1d", "E1e", "E2a", "E2b", "E2c",
-                                                      "E2d", "E2e", "E2f", "E2g", "E2h", "E4a", "E4b", "E4c"]
+                                                      "E2d", "E2e", "E2f", "E2g", "E2h", "E4a", "E4b", "E4c",
+                                                      "E5a", "E5b", "E5c"]   # T101 : « viens par ici »
     # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
     # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29, dans
     # corps_sur_pivot.py, appelé par le script après CS13 (cliquet de taille).

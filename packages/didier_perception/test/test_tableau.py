@@ -347,3 +347,52 @@ def test_c1_direction_vers_le_bord_pas_vers_l_ancre():
     # Dans la flaque (sur elle) : vers sa position, pas un azimut au hasard.
     f = _tableau_a(40.8, 0.5, 0.0).par_id("carte/flaque")
     assert (f.distance_m, f.azimut_deg) == (0.0, -90.0)
+
+
+# ================================================================ partenaire de scène (lot T101)
+# Mutants visés : paramètre vide qui laisse entrer le partenaire, fraîcheur 2 s ignorée ou
+# changée, emprise perdue (la régie s'arrêterait à 2,9 m, borne prudente) ou rectangle (perdue à la
+# régie), source hors contrat (objet rejeté au décodage), alias « moi » oublié.
+def _avec_partenaire(nom, x, y, t_position, t):
+    tab = TableauObjets(partenaire_nom=nom)
+    tab.poser_pose("monde", 0.0, 0.0, 0.0)
+    tab.poser_partenaire(x, y, t_position)
+    return decoder(encoder(tab.instantane(t), None, 0))     # par le fil, comme le lit un lecteur
+
+
+@pytest.mark.parametrize("nom", ["", "   "])
+def test_partenaire_parametre_vide_rien_n_entre(nom):
+    assert _avec_partenaire(nom, 4.0, 0.0, 10.0, 10.0).objets == ()
+
+
+def test_partenaire_perime_apres_2_s():
+    assert [o.id for o in _avec_partenaire("David", 4.0, 0.0, 10.0, 11.99).objets] == ["partenaire"]
+    assert _avec_partenaire("David", 4.0, 0.0, 10.0, 12.0).objets == ()
+    assert _avec_partenaire("David", 4.0, 0.0, 10.0, 15.0).objets == ()
+
+
+def test_partenaire_a_4_m_objet_de_carte_atteignable_avec_l_emprise_d_une_personne():
+    p = _avec_partenaire(" David ", 4.0, 0.0, 10.0, 10.0).par_id("partenaire")
+    assert (p.nom, p.desc, p.alias, p.sources, p.repere, p.x, p.y) == \
+        ("David", "ton partenaire", ("moi",), ("carte",), "monde", 4.0, 0.0)
+    assert (p.emprise_m, p.distance_m, p.azimut_deg, p.cote, p.en_vue, p.atteignable, p.par_etapes, p.tour) == \
+        (0.25, 4.0, 0.0, "devant", True, True, False, False)
+
+
+def test_partenaire_au_depart_hors_du_champ():
+    # Le départ de la sim, (-3 ; -3), vu de (0 ; 0) cap 0 : hypot = 4,24 ; atan2(-3 ; -3) = -135° -> « droite »
+    # (borne incluse de contrat.cote : [-135 ; -45[), hors champ, atteignable.
+    p = _avec_partenaire("David", -3.0, -3.0, 0.0, 0.0).par_id("partenaire")
+    assert (p.distance_m, p.azimut_deg, p.cote, p.en_vue, p.atteignable) == (4.24, -135.0, "droite", False, True)
+
+
+@pytest.mark.parametrize("dit", ["David", "david", "moi", "Moi !", "partenaire"])
+def test_partenaire_resolu_par_son_nom_et_par_moi(dit):
+    r = _avec_partenaire("David", 4.0, 0.0, 10.0, 10.0).resoudre(dit)
+    assert (r.statut, r.objet.id) == (ICI, "partenaire")
+
+
+def test_partenaire_passe_la_garde_de_la_bouche():
+    """La garde de chat_node (objets.garde_geste) laisse partir « aller voir » du partenaire."""
+    g = objets.garde_geste(_avec_partenaire("David", 4.0, 0.0, 10.0, 10.0), {"cmd": "aller_voir", "objet": "moi"})
+    assert (g.effect, g.objet.id) == (None, "partenaire")

@@ -5,7 +5,7 @@ Package ROS 2 du robot Didier, autonome (aucun import `robot.*` ni `dadou_utils_
 | Exécutable | Nœud | Rôle |
 |---|---|---|
 | `web_bridge` | `web_bridge_node` | pont HTTP + WebSocket (console `/`, page scène `/scene`) — voir `docs/interfaces.md` §API web |
-| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et dix `scene_*.js` (L5-7c : scripts classiques, carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
+| — | `static/` | pages servies telles quelles, sans build : console `index.html` + `app.js`, scène `scene.html` + `scene.css` + `scene.js` et onze `scene_*.js` (L5-7c : scripts classiques ; `scene_partenaire.js`, les flèches du partenaire en sim, T101 ; carte et ordre de chargement en tête de `scene.js`, `scene_demarrage.js` en dernier), communs `commun.js` + `style.css` (ne pas y mettre de style propre à la scène) |
 | `catalogue` | `catalogue_node` | **lot L1c** : publie le catalogue du robot et sa version |
 | `data_edit` | `data_edit_node` | **lot L1d** : le SEUL écrivain des données du robot (désactivé par défaut) |
 | `validation_sim` | `validation_sim_node` | **lot L1d-2**, SIM SEULEMENT : l'observateur de la porte sim, qui tamponne `json/validations-sim.json` |

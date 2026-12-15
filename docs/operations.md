@@ -1279,6 +1279,15 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   bouge ; « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il
   voit » = l'image analysée par la perception (`/perception`). La vue extérieure exige
   un REDÉMARRAGE de la sim entière (le link et le capteur sont dans le robot spawné).
+- **Le partenaire (David) aux flèches** (lot T101, 15/12, SIM-ONLY) : le cylindre VERT des mondes
+  `chantiers` et `stage` (départ en (-3 ; -3), derrière Didier à droite) marche à 1,2 m/s tant
+  qu'une flèche du clavier est tenue sur la page scène — haut = +x du monde (le sens de la marche
+  sur le Mail), gauche = +y ; il s'arrête 0,3 s après la touche relâchée. Il faut la répétition
+  (`REHEARSAL=true`) et la main (écriture) ; rien ne part quand le curseur est dans un champ de
+  saisie (on y tape du texte). Didier connaît sa position (tableau des objets, nom
+  `CHAT_PARTENAIRE`, « David » par défaut, alias « moi ») : « viens par ici », « rejoins-moi » =
+  un « aller voir » de lui, arrêt à 1,65 m de son centre ; sa position est lue au départ et
+  figée pour le trajet (s'il bouge pendant que Didier vient, Didier arrive où il était).
 
 **2. La tête** (`machines/sim/`, surcouche banc) :
 `CHAT=true docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d vision` — puis,

@@ -13,7 +13,7 @@ son `id`. Panne d'origine : séance du 15/11, Didier à x = 14 m dit « le banc 
 | Module | Rôle |
 |---|---|
 | `tableau.py` | logique PURE de l'écrivain : fusion carte ↔ vu (un objet vu à STRICTEMENT moins de `max(2·σ, emprise + 1 m)` du centre d'un objet de carte de nom compatible EST cet objet ; emprise inconnue = 1 m), noms uniques (« banc », « banc 2 »), péremption des objets vus, géométrie vue de Didier (distance, azimut, côté, dans le champ ±30° et à 15 m au plus), règle `atteignable` (repère monde/odom, σ ≤ 1 m, ≤ 10 m, carte ou vu il y a < 10 s) |
-| `objets_node.py` | entrées/sorties ROS : `rehearsal/objects` (carte, latché) + `ground_truth/odom` (pose, SIM) → `scene/objets` (latché, republié à 1 Hz et à chaque changement de carte) |
+| `objets_node.py` | entrées/sorties ROS : `rehearsal/objects` (carte, latché) + `ground_truth/odom` (pose, SIM) → `scene/objets` (latché, republié à 1 Hz et à chaque changement de carte) ; + `scene/partenaire` (lot T101 : le partenaire de scène, un objet de plus si le paramètre `partenaire_nom` est renseigné — vide par défaut, la sim seule le pose — et sa position a moins de 2 s) |
 
 Sources aujourd'hui (O1) : la **carte** de la régie (sim, lieu préparé ; position = CENTRE de
 l'objet quand la géométrie de collision est connue, sinon l'ancre du POI ; `emprise_m` = rayon

@@ -82,6 +82,12 @@ JEU_REPERTOIRE = 'jeu/repertoire'
 # theatre_contrats/objets.py, étude docs/etudes/etude-objets-vus-et-carte.md §6. Lu par la
 # bouche, la réflexion, le sélecteur de jeu et la régie, qui désignent un objet par son `id`.
 SCENE_OBJETS = 'scene/objets'
+# Partenaire de scène (lot T101, 15/12) — forme et règles dans theatre_contrats/partenaire.py :
+# `scene/partenaire`, StringTime JSON {"x", "y", "repere", "t_ms"}, sa position (en sim seulement
+# dans ce lot), lue par objets_node ; `sim/partenaire_cmd`, StringTime JSON {"dx", "dy"}, SIM
+# SEULEMENT : la direction tenue aux flèches de la page scène (pont web -> partenaire_sim_node).
+SCENE_PARTENAIRE = 'scene/partenaire'
+SIM_PARTENAIRE_CMD = 'sim/partenaire_cmd'
 
 # ---------------------------------------------------------------- état du corps (lot S2a, 27/11)
 # StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), écrit par le sélecteur de jeu

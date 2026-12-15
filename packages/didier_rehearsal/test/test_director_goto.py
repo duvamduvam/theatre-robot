@@ -189,6 +189,25 @@ def test_poi_name_of():
     assert (poi_name_of(O_TABLE), poi_name_of(O_VU_ROBOT), poi_name_of(None)) == ("table_basse", None, None)
 
 
+# --- partenaire de scène (lot T101, spec §3 : une CIBLE qui est une personne) --------------------
+
+def test_partenaire_arret_a_1_65_m_jamais_a_moins_de_0_8_m_de_son_centre():
+    """L'objet tel que l'écrit le tableau (didier_perception, contrat theatre_contrats.partenaire) passe
+    la chaîne SANS changement : id sans préfixe « carte/ » (aucun POI, aucune emprise rectangle de la
+    régie), arrêt = emprise 0,25 + garde du corps sûr 0,90 + marge 0,5 = 1,65 m de son CENTRE. goto.py
+    arrive à arrive_tol_m (0,3) du point d'arrêt : au pire 1,35 m, au-dessus des 0,8 m de la spec.
+    Mutants : emprise du contrat à 0 (1,5), perdue (borne prudente 2,9), tolérance d'arrivée > 0,85."""
+    from didier_rehearsal.goto import GotoConfig
+    from theatre_contrats import partenaire
+    david = Objet(id=partenaire.ID, nom="David", x=4.0, y=0.0, emprise_m=partenaire.DEMI_TAILLE_M)
+    d = _goto(partenaire.ID, pose=(0.0, 0.0), tableau=_tableau(david), objet="moi")
+    assert (d.effect, d.objet, d.distance) == ("accepted", david, 4.0)
+    assert poi_name_of(david) is None
+    ordre = json.loads(goto_order(d.objet, GARDE))
+    assert ordre == {"name": "David", "x": 4.0, "y": 0.0, "standoff": 1.65}
+    assert ordre["standoff"] - GotoConfig().arrive_tol_m >= 0.8
+
+
 # --- arrêt vocal levé à l'acceptation ---------------------------------------------
 
 def test_accept_goto_leve_l_arret_vocal_a_la_vitesse_du_go():

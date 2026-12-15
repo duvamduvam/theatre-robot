@@ -629,7 +629,8 @@ WHITELIST_BASE_GRAVEE = {
     "sono/audio", "sono/relais",
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
-                            "camera_source", "jeu/console"}
+                            "camera_source", "jeu/console",
+                            "sim/partenaire_cmd"}   # lot T101 : les flèches de la page scène
 
 
 def _publishers_de_base(domaine):
@@ -717,7 +718,7 @@ def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal
 
 @pytest.mark.parametrize("topic,valeur", [
     ("route", '"on"'), ("route", '"restart"'), ("route_speed", "0.5"),
-    ("rehearsal/cmd", '"start"'),
+    ("rehearsal/cmd", '"start"'), ("sim/partenaire_cmd", '{"dx": 1, "dy": 0}'),
 ])
 def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -740,6 +741,7 @@ def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     ("route_speed", "0", 0),
     ("rehearsal/cmd", '"start"', "start"),
     ("rehearsal/cmd", '"stop"', "stop"),
+    ("sim/partenaire_cmd", '{"dx": -1, "dy": 1}', {"dx": -1, "dy": 1}),
 ])
 def test_cmd_repetition_acceptee_quand_activee(topic, valeur, attendu):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -861,7 +863,7 @@ def _lire(nom):
 # Les tests « de page » lisent leur concaténation, comme le navigateur les enchaîne.
 SCENE_SCRIPTS = ["scene.js", "scene_audio.js", "scene_led.js", "scene_conversation.js", "scene_corps.js",
                  "scene_vues.js", "scene_coulisses.js", "scene_jeu.js", "scene_editeur.js",
-                 "scene_appareils.js", "scene_demarrage.js"]
+                 "scene_appareils.js", "scene_partenaire.js", "scene_demarrage.js"]
 
 
 def _lire_scene():
@@ -1185,6 +1187,16 @@ def test_pont_repetition_demandee_hors_simulation_est_ignoree_et_dite(pont, monk
     assert len(erreurs) == 1 and "rehearsal_enabled IGNORÉ" in erreurs[0]
 
 
+def test_pont_fleches_du_partenaire_au_contrat_de_la_sim(pont, monkeypatch):
+    """Lot T101 : la direction envoyée par la page part sur sim/partenaire_cmd telle que
+    partenaire_sim_node la lit (theatre_contrats.partenaire) ; sans répétition, pas de publisher."""
+    from theatre_contrats import partenaire
+    assert "sim/partenaire_cmd" not in _creer_noeud(pont, monkeypatch).publishers
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
+    noeud.publish_cmd("sim/partenaire_cmd", {"dx": 1, "dy": -1})
+    assert [partenaire.lire_commande(m.msg) for m in noeud.publishers["sim/partenaire_cmd"].messages] == [(1, -1)]
+
+
 def test_pont_etats_latches_et_flux_sans_publisher(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
     # Lecture seule : aucun publisher sur un topic d'état ni de flux.
@@ -1282,6 +1294,40 @@ def test_flux_charge_non_json_transmise_brute(pont, monkeypatch):
     noeud.feed_sink = recus.append
     callback(rclpy_factice.StringTime(msg="pas du json"))
     assert recus == [build_feed("chat_transcript", "pas du json")]
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_pont_fleches_du_partenaire_silencieuses(pont, monkeypatch):
+    """T101 : une flèche tenue = 10 commandes/s. Publiées, mais ni ligne de journal ni accusé (le badge
+    de la page ne clignote qu'à l'accusé). Mutant : condition retirée -> un ack et une ligne -> rougit."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
+
+    async def lire(ws, type_attendu):
+        for _ in range(10):
+            msg = await asyncio.wait_for(ws.receive_json(), timeout=2)
+            if msg["type"] == type_attendu:
+                return msg
+        raise AssertionError("message {!r} jamais reçu".format(type_attendu))
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            ws = await client.ws_connect("/ws")
+            await lire(ws, "hello")
+            await ws.send_json({"type": "auth", "token": None})
+            assert (await lire(ws, "hello"))["writer"] is True
+            avant = len(noeud.journal.lignes)
+            for _ in range(3):
+                await ws.send_json({"type": "cmd", "topic": "sim/partenaire_cmd", "value": {"dx": 1, "dy": 0}})
+            await ws.send_json({"type": "cmd", "topic": "route", "value": "on"})
+            # Le premier accusé reçu est celui de `route` : aucun pour les trois flèches.
+            assert (await lire(ws, "ack"))["topic"] == "route"
+            assert [m.msg for m in noeud.publishers["sim/partenaire_cmd"].messages] == ['{"dx": 1, "dy": 0}'] * 3
+            assert not [t for _, t in noeud.journal.lignes[avant:] if "partenaire" in t]
+            await ws.close()
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")

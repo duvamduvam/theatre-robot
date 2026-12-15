@@ -112,7 +112,8 @@ PLUGINS = {
     "gz-sim-scene-broadcaster-system": "gz::sim::systems::SceneBroadcaster",
     "gz-sim-sensors-system": "gz::sim::systems::Sensors",
 }
-DECOR = {"esplanade", "bordure_quai", "facades"}
+# Lot T101 : + le partenaire de scène, décor MOBILE (partenaire_sim_node), jamais un POI.
+DECOR = {"esplanade", "bordure_quai", "facades", "partenaire"}
 
 
 # ------------------------------------------------------------------ géométrie pure

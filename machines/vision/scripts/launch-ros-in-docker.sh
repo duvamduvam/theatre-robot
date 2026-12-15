@@ -52,4 +52,10 @@ fi
 if [ -n "$(echo "${VISION_SOURCE_INITIALE:-}" | xargs)" ]; then
     SIM_CAMERA_ARG+=("source_initiale:=$(echo "${VISION_SOURCE_INITIALE}" | xargs)")
 fi
+# VISION_SIM_PARTENAIRE (compose de sim SEULEMENT, valeur de CHAT_PARTENAIRE, « David » par défaut ;
+# lot T101) → partenaire_nom d'objets_node : le partenaire de scène entre au tableau des objets.
+# Absent (robot) = paramètre vide = jamais de partenaire au tableau, même si quelqu'un publie sa position.
+if [ -n "$(echo "${VISION_SIM_PARTENAIRE:-}" | xargs)" ]; then
+    SIM_CAMERA_ARG+=("partenaire_nom:=$(echo "${VISION_SIM_PARTENAIRE}" | xargs)")
+fi
 ros2 launch didier_vision vision.launch.py chat_enabled:=${CHAT:-false} reflection_enabled:=${REFLECTION_ENABLED} "${SIM_CAMERA_ARG[@]}"
