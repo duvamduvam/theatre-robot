@@ -336,6 +336,9 @@ PHRASE_EN_ROUTE = "Tu roules sur ta route."
 PHRASE_GESTE = "Tu es en plein geste : {geste}."
 PHRASE_GESTE_SANS_DEMANDE = "Tu es en pleine manœuvre."
 PHRASE_ARRETE = ("Tu es arrêté.", "Seul un go de David te relance.")
+# Début de la phrase du DERNIER geste fini (`_phrase_geste`) ; nommé pour que la porte du vérificateur de
+# répliques (didier_vision.ai.verificateur, lot S4-g) s'appuie dessus et non sur une chaîne recopiée.
+DEBUT_DERNIER_GESTE = "Ton dernier geste ("
 # Raison d'un geste fini sans arriver (codes de chat_move_reply et de route_goto_result, et ceux du
 # sélecteur : « annule », « sans_suite », « timeout ») ; inconnue -> RAISON_INCONNUE.
 RAISONS_GESTE = {
@@ -450,7 +453,7 @@ def presque_immobile(demande, parcouru_m) -> bool:
 
 def _phrase_geste(g: Geste) -> Optional[str]:
     """Le dernier geste FINI en une phrase (le geste en cours est dit par la marche)."""
-    quoi = f"Ton dernier geste ({geste_dit(g.demande)})"
+    quoi = f"{DEBUT_DERNIER_GESTE}{geste_dit(g.demande)})"
     raison = raison_dite(g.raison)
     apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
     mode = g.demande.get(CHAT_MOVE_DEJA_LA) if isinstance(g.demande, dict) else None

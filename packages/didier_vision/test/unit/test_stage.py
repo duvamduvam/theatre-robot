@@ -313,3 +313,44 @@ def test_normalisation_est_la_cle_du_contrat():
     assert stage.normalize_object_name("Les Anneaux !") == "anneaux"
     assert stage.normalize_object_name("L'Éléphant") == "elephant"
     assert stage.OBJECT_ARTICLES is objets.ARTICLES
+
+
+# --- Démenti et transcript marqué (lot S4-g g-2) --------------------------------------------------
+
+def test_dementi_un_seul_emplacement_le_plus_recent_remplace():
+    stage = StageState()
+    assert stage.pop_dementi(10.0) is None                 # rien reçu
+    stage.push_dementi("a", "b", 9.0)
+    stage.push_dementi("c", "d", 9.5)
+    assert stage.pop_dementi(10.0) == ("c", "d")
+    assert stage.pop_dementi(10.0) is None                 # consommé
+
+
+def test_transcript_encode_grave_avec_et_sans_marque_de_rattrapage():
+    from didier_vision.ai.situation import decode_transcript_extras
+    from didier_vision.ai.stage import encode_transcript
+    assert encode_transcript("didier", "Oui.", 12) == '{"role": "didier", "text": "Oui.", "t_ms": 12}'
+    marque = encode_transcript("didier", "Oups.", 13, rattrapage=True)
+    assert marque == '{"role": "didier", "text": "Oups.", "t_ms": 13, "rattrapage": true}'
+    # Ce que la bouche écrit, la réflexion le lit (les deux bouts du contrat).
+    assert decode_transcript_extras(marque) == (13, True)
+    assert decode_transcript_extras(encode_transcript("didier", "Oui.", 12)) == (12, False)
+
+
+def test_peremption_du_dementi_comptee_depuis_la_fin_de_la_replique():
+    # Ligne vieille de 9 s mais écoute commencée il y a 2 s (Didier vient de finir une réplique
+    # longue) : servie. Écoute commencée il y a 7 s : jetée. Ligne récente : sa propre heure compte.
+    stage = StageState()
+    stage.push_dementi("a", "b", 100.0)
+    assert stage.pop_dementi(109.0, 107.0) == ("a", "b")
+    stage.push_dementi("a", "b", 100.0)
+    assert stage.pop_dementi(109.0, 102.0) is None
+    stage.push_dementi("a", "b", 108.0)            # écoute (107) commencée AVANT la ligne : la ligne compte
+    assert stage.pop_dementi(114.0, 107.0) == ("a", "b")
+    stage.push_dementi("a", "b", 108.0)
+    assert stage.pop_dementi(114.5, 107.0) is None
+    # La garde « David a parlé » ne change pas.
+    stage.push_dementi("a", "b", 100.0)
+    stage.david_a_parle(101.0)
+    stage.push_dementi("a", "b", 100.0)
+    assert stage.pop_dementi(109.0, 107.0) is None

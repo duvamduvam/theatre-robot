@@ -1861,7 +1861,7 @@ Didier répond ≤ 40 s, la bouche demande une `pause` ≤ 20 s et aucun `aller_
 transmis au régisseur, `stop` du jeu ≤ 0,5 s puis `route_speed` 0 ≤ 1 s, un regard sur `look`,
 « go » de reprise du jeu à l'instant tiré ± 1 s (lot S1, 10-40 s) et ≥ 0,3 m en 10 s,
 aucune réplique ne prétend être allée au banc (ni, après un refus, avoir vu la lettre : motifs
-gravés). Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku). **FACULTATIVE** : sans `ANTHROPIC_API_KEY` dans
+gravés) . Coût ≈ 0,005 $ par fumée (8-10 répliques Haiku). **FACULTATIVE** : sans `ANTHROPIC_API_KEY` dans
 `~/.config/didier/secrets.env` (ou sans `vision-conf-secret`), elle est « non lancée (pas de clé) »
 et ne rougit jamais la fumée (`facultative = true` dans `plan.toml`) ; seul un vrai rouge compte. Les
 bascules de secours vues dans le journal de chat_node sont notées sur la page. À la main (sim

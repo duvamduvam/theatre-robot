@@ -138,7 +138,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import corps_etat, qos, stringtime, topics
+from theatre_contrats import corps_etat, dementi, qos, stringtime, topics
 
 from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
 
@@ -1020,6 +1020,10 @@ class ChatNode(Node):
         self.create_subscription(
             StringTime, topics.CORPS_ETAT, self._on_corps_etat,
             qos.latched())
+        # Lot S4-g : la réflexion démentit la dernière réplique (volatile, comme chat_prompt). Hors du
+        # bloc « réflexion activée » ci-dessus (que test_chat_node grave à deux abonnements) : sans
+        # réflexion, personne ne publie sur ce topic, l'abonnement reste muet.
+        self.create_subscription(StringTime, dementi.TOPIC, self._on_dementi, 10)
 
         # --- Arbitrage amont (2026-07-12, cf. docstring de module POURQUOI) :
         # None = jamais reçu (topic ANIMATION_STATE absent ou robot pas encore
@@ -1224,13 +1228,14 @@ class ChatNode(Node):
         chain = hearing.describe_chain(persona=self._persona, **self._chain_args)
         self._chain_pub.publish(StringTime(msg=hearing.encode_chain(chain), time=0, anim=False))
 
-    def _publish_transcript(self, role: str, text: str) -> None:
+    def _publish_transcript(self, role: str, text: str, rattrapage: bool = False) -> None:
         """Callback `on_transcript` de ConversationEngine (thread de
         conversation, comme _publish). t_ms = horloge MURALE (epoch, ms) :
         la ligne voyage vers la page « scène » du Pi robot et le journal du
         régisseur -- une horloge monotone ne voudrait rien dire hors de ce
-        process. PAS d'arbitrage : ce n'est pas un actionneur."""
-        payload = stage.encode_transcript(role, text, int(time.time() * 1000))
+        process. PAS d'arbitrage : ce n'est pas un actionneur. `rattrapage` (lot S4-g) : phrase d'un
+        tour de rattrapage, marquée pour que la réflexion ne la vérifie jamais."""
+        payload = stage.encode_transcript(role, text, int(time.time() * 1000), rattrapage)
         self._transcript_pub.publish(StringTime(msg=payload, time=0, anim=False))
 
     def _publish_move(self, cmd: dict) -> None:
@@ -1351,6 +1356,20 @@ class ChatNode(Node):
         with self._thinking_lock:
             self._thinking_armed_s = None
             self._thinking.stop()
+
+    def _on_dementi(self, ros_msg):
+        """Démenti de la dernière réplique (theatre_contrats.dementi, lot S4-g) : SEULEMENT rangé
+        (un emplacement, StageState.push_dementi) ; le moteur sert le rattrapage en écoute silencieuse,
+        sous ses gardes. `t_ms` est l'heure (horloge murale) de la ligne que CE nœud a publiée sur
+        chat_transcript : son âge se mesure donc avec la même horloge, puis se convertit en horloge
+        monotone — celle de toutes les gardes du moteur."""
+        recu = dementi.decoder(ros_msg.msg)
+        if recu is None:
+            self.get_logger().warning(f"démenti refusé : {ros_msg.msg!r:.200}")
+            return
+        age_s = max(0.0, time.time() - recu.t_ms / 1000.0)
+        self._stage.push_dementi(recu.dit, recu.fait, time.monotonic() - age_s)
+        self.get_logger().info(f"démenti reçu (réplique d'il y a {age_s:.1f} s) : {recu.dit!r} -> {recu.fait!r}")
 
     def _publish_reflect(self, demande: str) -> None:
         """Callback `on_reflect` de ConversationEngine (thread de

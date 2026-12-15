@@ -140,6 +140,10 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
          prolonge une demande humaine, cf. MOUVEMENT.)
        - DEMANDE DE RÉFLEXION : champ `demande_au_regisseur` de `dire` ->
          `on_reflect(texte)` (kwarg optionnel, None = rien).
+       - RATTRAPAGE (lot S4-g, docs/spec-S4-g-rattrapage.md) : la réflexion démentit la dernière
+         réplique (chat_dementi) -> UN tour de plus, `dire` seul, modèle d'après-corps, texte gravé
+         (RATTRAPAGE_USER_TEXT) ; gardes : voir _serve_rattrapage et StageState.pop_dementi. Aucune
+         réplique n'est réécrite ; les lignes du tour sont marquées « rattrapage » (jamais vérifiées).
 
        ÉCOUTE GARDE (2026-10-31, constaté en répétition simulée : « Stop ! »
        crié pendant une réplique n'était JAMAIS entendu — micro coupé
@@ -266,6 +270,15 @@ TASK_MIN_SILENCE_S = 0.5
 # FOND (issue du geste + demande de David) est dans la direction (MoveTask).
 TASK_USER_TEXT = "(Ton geste est fini. Personne ne te parle : poursuis ta tâche.)"
 
+# Tour de RATTRAPAGE (lot S4-g, spec §2 point 3 et §3) : texte « user » GRAVÉ par la spec (il entre
+# dans ChatDB comme SPONTANEOUS_USER_TEXT) ; silence d'écoute avant de servir (comme une
+# continuation : il enchaîne) ; écart minimal entre deux rattrapages SERVIS (l'effet comique s'use).
+RATTRAPAGE_USER_TEXT = ("(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en UNE phrase "
+                        "courte, à ta façon : mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas "
+                        "ce que tu avais dit. N'annonce aucun geste. Ne parle d'aucun objet nouveau.)")
+RATTRAPAGE_MIN_SILENCE_S = 0.5
+RATTRAPAGE_MIN_GAP_S = 20.0
+
 # Plafond (s) d'une tranche de l'écoute garde (cf. docstring de module ÉCOUTE
 # GARDE) : un « Stop ! » est court ; sans plafond, l'écho continu de Didier
 # (VAD jamais revenue au silence) ne serait transcrit qu'en fin de réplique —
@@ -318,6 +331,14 @@ class SpontaneousPrompt:
     dataclass et pas une str : run_once distingue les cas par isinstance,
     une str serait confondue avec un texte tapé (servi comme parole de David)."""
     direction: str
+
+
+@dataclass(frozen=True)
+class Rattrapage:
+    """Cinquième type de retour de _listen_for_utterance (lot S4-g) : un démenti à rattraper
+    (`dit` : ce que Didier a dit, `fait` : ce qui est vrai)."""
+    dit: str
+    fait: str
 
 
 @dataclass(frozen=True)
@@ -722,6 +743,10 @@ class ConversationEngine:
         # Début du dernier tour spontané servi (horloge monotone), cf.
         # SPONTANEOUS_MIN_GAP_S ; None = aucun encore.
         self._last_spontaneous_at: Optional[float] = None
+        # Début du dernier tour de RATTRAPAGE servi (horloge monotone) ; None = aucun encore.
+        self._last_rattrapage_at: Optional[float] = None
+        # Vrai pendant un tour de rattrapage : ses lignes de transcript sont marquées (cf. _notify_transcript).
+        self._turn_rattrapage = False
         self._stt = stt
         self._brain = brain
         self._tts = tts
@@ -839,7 +864,10 @@ class ConversationEngine:
         if self._on_transcript is None:
             return
         try:
-            self._on_transcript(role, text)
+            if self._turn_rattrapage:
+                self._on_transcript(role, text, rattrapage=True)    # lot S4-g : jamais vérifiée
+            else:
+                self._on_transcript(role, text)
         except Exception:
             logger.warning("Callback on_transcript en échec (ligne %r perdue).", role,
                            exc_info=True)
@@ -1198,6 +1226,9 @@ class ConversationEngine:
             # Fin d'un geste d'une tâche en cours (cf. _listen_for_utterance,
             # qui a déjà coupé le micro).
             return self._serve_continuation(speech_bytes.direction)
+        if isinstance(speech_bytes, Rattrapage):
+            # Démenti de la dernière réplique (lot S4-g ; micro déjà coupé).
+            return self._serve_rattrapage(speech_bytes.dit, speech_bytes.fait)
         if speech_bytes is None:
             if self._enabled is not None and not self._enabled.is_set():
                 # Coupure VOLONTAIRE (toggle chat OFF pendant l'écoute, cf.
@@ -1347,6 +1378,26 @@ class ConversationEngine:
         return self._speak_reply(SPONTANEOUS_USER_TEXT, direction=direction,
                                  mute=(op == "mute"), spontaneous=True)
 
+    def _serve_rattrapage(self, dit: str, fait: str) -> bool:
+        """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
+        geste offert, ceinture `_turn_spontane`, pas de bips ni de ligne "david", panne mute seule)
+        mais servi par le modèle d'après-corps, sur le texte gravé. Ses lignes de transcript portent
+        « rattrapage » : jamais vérifiées, donc jamais de boucle."""
+        self._turn_request, self._turn_continuation, self._turn_gesture = None, False, False
+        self._last_rattrapage_at = time.monotonic()
+        self._mic.stop()
+        self._publish_all(self._perf.thinking())
+        self._set_state("thinking")
+        op, _params = (self._stage.fault(time.monotonic()) if self._stage is not None
+                       else ("pass", {}))
+        logger.info("Rattrapage, dit : %r, fait : %r", dit, fait)
+        self._turn_rattrapage = True
+        try:
+            return self._speak_reply(RATTRAPAGE_USER_TEXT.format(dit=dit, fait=fait),
+                                     mute=(op == "mute"), spontaneous=True, apres_corps=True)
+        finally:
+            self._turn_rattrapage = False
+
     def _serve_continuation(self, direction: str) -> bool:
         """Tour de CONTINUATION d'une tâche en cours (lot M4, spec-aller-voir.md
         §9.2) : comme _serve_prompt (visage "reflechit", pas de bips, pas de
@@ -1389,6 +1440,8 @@ class ConversationEngine:
             # direction de tour spontané calculée AVANT cette réplique est
             # caduque (elle répondait à une scène qui n'existe plus).
             self._stage.clear_prompt()
+            # Lot S4-g : et tout démenti d'une réplique d'avant sa parole est abandonné.
+            self._stage.david_a_parle(time.monotonic())
         # Lot M4 : David a parlé — la tâche en cours est close AVANT sa
         # réplique (même logique que la direction ci-dessus : sa parole passe
         # avant) ; elle se rouvre si cette réplique émet un geste.
@@ -1473,7 +1526,7 @@ class ConversationEngine:
                                  speech_end_at=speech_end_at, mute=(op == "mute"))
 
     def _listen_for_utterance(self) -> Union[bytes, str, SpontaneousPrompt, TaskContinuation,
-                                             None]:
+                                             Rattrapage, None]:
         """Boucle micro -> VAD jusqu'à détecter la fin d'un énoncé. Retourne
         les octets PCM accumulés depuis le pré-roll, ou None si le flux
         micro est mort avant la fin de l'énoncé — ou une `str` (régie) : un
@@ -1528,6 +1581,17 @@ class ConversationEngine:
                     self._mic.stop()
                     self._vad.reset()
                     return TaskContinuation(suite.texte)
+            # Rattrapage (lot S4-g) : mêmes interdits que la continuation ; trop tôt, le démenti
+            # n'est PAS consommé (il attend ou se périme) ; pop_dementi jette le périmé ou le devancé.
+            if (self._stage is not None and not in_speech and not show_audio_now
+                    and now - listen_started_at >= RATTRAPAGE_MIN_SILENCE_S
+                    and (self._last_rattrapage_at is None
+                         or now - self._last_rattrapage_at >= RATTRAPAGE_MIN_GAP_S)):
+                dementi = self._stage.pop_dementi(now, listen_started_at)
+                if dementi is not None:
+                    self._mic.stop()
+                    self._vad.reset()
+                    return Rattrapage(*dementi)
             gap_ok = (self._last_spontaneous_at is None
                       or now - self._last_spontaneous_at >= SPONTANEOUS_MIN_GAP_S)
             if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
@@ -1603,17 +1667,19 @@ class ConversationEngine:
             if event is not None and event.kind == "speech_end":
                 return speech_bytes
 
-    def _ouvrir_tour(self, text: str, direction: Optional[str], mode: str):
+    def _ouvrir_tour(self, text: str, direction: Optional[str], mode: str, apres_corps: bool = False):
         """Ouvre le tour de la bouche pour `text` (seul point d'appel du brain). Sans régie : seule
         une continuation (lot M4) ou un tour spontané porte une direction. Avec régie : consigne de
         jeu, tableau de situation et état du corps (None si absents, levés ou périmés, cf.
-        StageState), relus sur le MÊME instant ; l'état du corps à CHAQUE réplique (spec S2 §4)."""
+        StageState), relus sur le MÊME instant ; l'état du corps à CHAQUE réplique (spec S2 §4).
+        `apres_corps` (rattrapage, lot S4-g) : transmis au brain SEULEMENT quand il est vrai."""
+        suite = {"apres_corps": True} if apres_corps else {}
         if self._stage is None:
-            return self._brain.tour(text, mode=mode, direction=direction)
+            return self._brain.tour(text, mode=mode, direction=direction, **suite)
         now = time.monotonic()
         return self._brain.tour(text, mode=mode, extra_system=self._stage.instruction(now),
                                 situation=self._stage.situation(now), direction=direction,
-                                corps=self._stage.corps_phrase(now))
+                                corps=self._stage.corps_phrase(now), **suite)
 
     def _lire_reponse(self, tour, timing_marks: dict, mute: bool):
         """Une réponse du tour : `dire` est dit au fil de l'eau (phrases, didascalies), un geste est
@@ -1658,7 +1724,8 @@ class ConversationEngine:
 
     def _speak_reply(self, text: str, *, stt_ms: float = 0.0, stt_text: str = "",
                       speech_end_at: Optional[float] = None, mute: bool = False,
-                      direction: Optional[str] = None, spontaneous: bool = False) -> bool:
+                      direction: Optional[str] = None, spontaneous: bool = False,
+                      apres_corps: bool = False) -> bool:
         """Génère et joue la réponse du LLM pour `text` déjà transcrit ;
         retourne True si le tour est allé jusqu'au bout, False sur erreur
         LLM/TTS (log + retour à l'écoute, le spectacle continue).
@@ -1675,7 +1742,10 @@ class ConversationEngine:
         transmise au brain avec le tableau de situation — ignorée sans `stage`.
 
         `spontaneous` : tour spontané (cf. _serve_prompt) — `dire` seul (lot S1).
-        Une continuation (lot M4) est reconnue à `_turn_continuation`."""
+        Une continuation (lot M4) est reconnue à `_turn_continuation`.
+
+        `apres_corps` : tour de rattrapage (lot S4-g, cf. _serve_rattrapage) — servi par le modèle
+        d'après-corps."""
         emotion_params = None
         # Horodatage de départ pour llm_first_ms/audio_first_ms (relatifs au
         # début de CETTE méthode, cf. docstring de module OBSERVABILITÉ) ;
@@ -1699,7 +1769,7 @@ class ConversationEngine:
         self._turn_spontane = spontaneous
         tour = None
         try:
-            tour = self._ouvrir_tour(text, direction, mode)
+            tour = self._ouvrir_tour(text, direction, mode, apres_corps)
             emotion_params = self._jouer_tour(tour, timing_marks, mute)
             if emotion_params is not None and not self._reply_interrupted():
                 # Indépendant de `mute` : une panne de voix ne coupe pas la tête.

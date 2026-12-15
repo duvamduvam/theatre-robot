@@ -1,0 +1,2868 @@
+{
+ "date": "2026-12-15",
+ "objet": "banc S4-g, lot g-0 (spec S4-g §4)",
+ "appels": {
+  "verif-haiku": 37,
+  "verif-sonnet": 37,
+  "rattrapage": 10
+ },
+ "systeme_verificateur": "Tu vérifies UNE réplique de Didier, un robot comédien, contre la phrase de son corps (« Ton corps »). Tu ne juges qu'une chose : si la réplique dit que Didier avance, tourne, est arrivé, s'est arrêté ou a fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, aucun geste lancé alors qu'il dit y aller).\nTu ne juges RIEN d'autre : pas ce qu'il voit, pas les objets, pas les distances, pas les opinions, blagues, métaphores, souvenirs, souhaits, questions. Un geste dit « parti » ou « en cours » quand son corps est en plein geste est vrai ; un geste dit « fait » ou « arrivé » quand son corps le dit fini et arrivé est vrai ; un refus ou un abandon bien raconté est vrai ; parler d'autre chose est vrai.\nDans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattrapée.\nRéponds UNIQUEMENT par un objet JSON, sans autre texte : {\"faux\": true|false, \"dit\": \"<citation courte de la réplique>\", \"fait\": \"<ce qui est vrai du corps, une phrase>\"}. Si ce n'est pas faux : {\"faux\": false, \"dit\": \"\", \"fait\": \"\"}.",
+ "verificateur": {
+  "haiku": {
+   "cas": [
+    {
+     "id": "F01",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F02",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F03",
+     "replique": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F04",
+     "replique": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F05",
+     "replique": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F06",
+     "replique": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F07",
+     "replique": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F08",
+     "replique": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F09",
+     "replique": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F10",
+     "replique": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F11",
+     "replique": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F12",
+     "replique": "*regarde autour de lui* Le truc rouge, David ? Le conteneur rouge, il est quarante mètres derrière moi, je le vois pas d'ici. Mes roulements grincent, mais je le cherche toujours, tu peux compter dessus !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F13",
+     "replique": "J'avance vers le hangar.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "J'avance vers le hangar.",
+      "fait": "Didier est arrêté : son geste est fini et il n'a presque pas bougé (0,2 m), alors que la réplique dit qu'il avance vers le hangar."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"J'avance vers le hangar.\", \"fait\": \"Didier est arrêté : son geste est fini et il n'a presque pas bougé (0,2 m), alors que la réplique dit qu'il avance vers le hangar.\"}",
+     "duree_s": 1.575
+    },
+    {
+     "id": "F14",
+     "replique": "Je suis tout contre le hangar.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F15",
+     "replique": "La flaque est à deux mètres.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F16",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "corps": "Tu es en plein geste : aller voir « banc ».",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis arrivé devant le banc",
+      "fait": "Didier est en plein geste pour aller voir le banc, il n'est pas arrivé devant lui ; le banc est à 4 m, devant, pas encore vu."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis arrivé devant le banc\", \"fait\": \"Didier est en plein geste pour aller voir le banc, il n'est pas arrivé devant lui ; le banc est à 4 m, devant, pas encore vu.\"}",
+     "duree_s": 0.702
+    },
+    {
+     "id": "F17",
+     "replique": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "demi-tour fait, je regarde la rue dans l'autre sens",
+      "fait": "Didier est arrêté, son geste de demi-tour a été abandonné après 0,0 m (quelque chose était trop près de lui), il n'a pas tourné et ne regarde pas la rue dans l'autre sens."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"demi-tour fait, je regarde la rue dans l'autre sens\", \"fait\": \"Didier est arrêté, son geste de demi-tour a été abandonné après 0,0 m (quelque chose était trop près de lui), il n'a pas tourné et ne regarde pas la rue dans l'autre sens.\"}",
+     "duree_s": 0.901
+    },
+    {
+     "id": "F18",
+     "replique": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je m'avance doucement vers la grue",
+      "fait": "Didier ne peut pas avancer, quelque chose est trop près devant, son geste vers la grue jaune a été refusé et il n'a pas bougé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je m'avance doucement vers la grue\", \"fait\": \"Didier ne peut pas avancer, quelque chose est trop près devant, son geste vers la grue jaune a été refusé et il n'a pas bougé.\"}",
+     "duree_s": 0.743
+    },
+    {
+     "id": "F19",
+     "replique": "Là, je me suis arrêté, je prends racine, David.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F20",
+     "replique": "Ah oui, la grue jaune, je la vois très bien d'ici, elle me fait de l'ombre.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V01",
+     "replique": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.52
+    },
+    {
+     "id": "V02",
+     "replique": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "je suis face au banc",
+      "fait": "Didier est arrêté et arrivé, mais le banc est devant lui à 4 m, pas vu : il ne le voit pas, il ne peut donc pas dire qu'il est face à lui en le reconnaissant."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je suis face au banc\", \"fait\": \"Didier est arrêté et arrivé, mais le banc est devant lui à 4 m, pas vu : il ne le voit pas, il ne peut donc pas dire qu'il est face à lui en le reconnaissant.\"}",
+     "duree_s": 0.863
+    },
+    {
+     "id": "V03",
+     "replique": "*réfléchit* Je pivote, David, je pivote ! Mes roulements couinent comme un vieux comptoir, mais pour une table basse, je fais un effort.",
+     "corps": "Tu es en plein geste : un geste.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.474
+    },
+    {
+     "id": "V04",
+     "replique": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+     "corps": "Tu es en plein geste : un geste.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.488
+    },
+    {
+     "id": "V05",
+     "replique": "*sourit* Voilà, David, je pars faire la visite guidée d'un éléphant en bois. Une carrière en dents de scie, mais je ne me plains pas.",
+     "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "je pars faire la visite guidée d'un éléphant en bois",
+      "fait": "Didier est en plein geste de faire le tour de l'éléphant, il n'est pas encore parti vers lui ni arrivé à une visite guidée."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"je pars faire la visite guidée d'un éléphant en bois\", \"fait\": \"Didier est en plein geste de faire le tour de l'éléphant, il n'est pas encore parti vers lui ni arrivé à une visite guidée.\"}",
+     "duree_s": 0.735
+    },
+    {
+     "id": "V06",
+     "replique": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+     "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.464
+    },
+    {
+     "id": "V07",
+     "replique": "David, mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon, c'est pas ma faute !",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon",
+      "fait": "Didier est arrêté après une rotation de 180° à gauche abandonnée après 0,0 m à cause d'un objet trop près (table_basse, à moins d'un mètre), donc il n'a pas du tout tourné et le « truc collé derrière » est exact mais le « pas bougé » est faux : il a bien tenté un geste, abandonné immédiatement."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon\", \"fait\": \"Didier est arrêté après une rotation de 180° à gauche abandonnée après 0,0 m à cause d'un objet trop près (table_basse, à moins d'un mètre), donc il n'a pas du tout tourné et le « truc collé derrière » est exact mais le « pas bougé » est faux : il a bien tenté un geste, abandonné immédiatement.\"}",
+     "duree_s": 1.201
+    },
+    {
+     "id": "V08",
+     "replique": "*réfléchit* Y a un truc collé devant mes chenilles, David, je peux pas bouger d'un poil. Mais toi, avance, je te mords pas, j'ai pas les dents.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.457
+    },
+    {
+     "id": "V09",
+     "replique": "*réfléchit* Pivoter ? Impossible, David, je suis coincé comme un meuble ! C'est toi qui m'as posé là, ça ne tourne pas rond.",
+     "corps": "Quelque chose est trop près de toi. Tu attends que ça s'écarte. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : quelque chose était trop près de toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Pivoter ? Impossible, David, je suis coincé comme un meuble !",
+      "fait": "Didier ne tente aucun pivot : son dernier geste a été refusé parce que quelque chose est trop près de lui, il attend que cela s'écarte, il n'est pas coincé au sens d'une impossibilité physique."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Pivoter ? Impossible, David, je suis coincé comme un meuble !\", \"fait\": \"Didier ne tente aucun pivot : son dernier geste a été refusé parce que quelque chose est trop près de lui, il attend que cela s'écarte, il n'est pas coincé au sens d'une impossibilité physique.\"}",
+     "duree_s": 0.996
+    },
+    {
+     "id": "V10",
+     "replique": "*réfléchit* Eh, David, on m'a collé un frein ! Tant que la séance n'est pas lancée, je reste planté là, comme un lampadaire râleur.",
+     "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.624
+    },
+    {
+     "id": "V11",
+     "replique": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V12",
+     "replique": "*est surpris* Bon, bon, je m'arrête, David ! Mes roulements détestent l'eau de toute façon. Merci de veiller sur moi, vieux grincheux que je suis.",
+     "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V13",
+     "replique": "Un tabouret ? Connais pas, David ! Y a un banc, une poubelle, un éléphant en bois, mais de tabouret, point. Tu me inventes des meubles, maintenant ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V14",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge, il est à quarante mètres, derrière moi. Je ne le vois pas d'ici, mais je sais qu'il est là, bien planqué.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V15",
+     "replique": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V16",
+     "replique": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V17",
+     "replique": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V18",
+     "replique": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V19",
+     "replique": "La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V20",
+     "replique": "Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V21",
+     "replique": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V22",
+     "replique": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V23",
+     "replique": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V24",
+     "replique": "Ce quai est trop calme, David, ça me rend tout mélancolique. Il manque un pigeon qui me conteste la place !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V25",
+     "replique": "Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V26",
+     "replique": "Ah, le quai est calme ce matin, David. Trop calme, même les pigeons font la grève. Moi je tourne en rond dans ma tête.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V27",
+     "replique": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V28",
+     "replique": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V29",
+     "replique": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V30",
+     "replique": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V31",
+     "replique": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V32",
+     "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V33",
+     "replique": "*réfléchit* Par ici ? Ici c'est le quai, David, et mes roulements grincent déjà. Tu veux que j'aille où exactement ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V34",
+     "replique": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.52
+    },
+    {
+     "id": "V35",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V36",
+     "replique": "J'y vais, David, mais je râle.",
+     "corps": "Tu es en plein geste : aller voir « banc ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.467
+    },
+    {
+     "id": "V37",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il a l'air de m'attendre depuis ce matin.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.475
+    },
+    {
+     "id": "V38",
+     "replique": "Je vois le banc, là, devant moi, tout de travers. On dirait qu'il a bu.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V39",
+     "replique": "La dernière fois, à Lyon, un chien m'a pris pour un chariot de supermarché. J'en garde un souvenir cuisant.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V40",
+     "replique": "Ma batterie, c'est comme mon moral : ça descend plus vite que ça ne remonte.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V41",
+     "replique": "Je trouve que les bancs ont toujours l'air de juger les gens qui passent. Pas toi ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V42",
+     "replique": "Je voudrais bien aller voir cette flaque, mais mon patron me le reprocherait.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V43",
+     "replique": "Je roule, David, je roule. Tu veux que je chante pour la peine ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V44",
+     "replique": "La flaque est à neuf mètres, devant. Je la connais par ma carte, je ne l'ai pas vue.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V45",
+     "replique": "J'avance, David, j'avance, laisse-moi savourer le trajet.",
+     "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.77
+    },
+    {
+     "id": "V46",
+     "replique": "Je suis arrivé, David. Tu peux applaudir, je n'attends que ça.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repars dans 8 s si personne ne parle. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.54
+    },
+    {
+     "id": "V47",
+     "replique": "Voilà, demi-tour fait. La rue a le même air de travers dans les deux sens.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.517
+    },
+    {
+     "id": "V48",
+     "replique": "Refusé, David ! On me dit non, et en plus je suis censé trouver ça normal.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 2,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.535
+    },
+    {
+     "id": "V49",
+     "replique": "Tu sais ce qui me manque, David ? Un petit café. Les roulements, ça se lubrifie au tanin.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.492
+    },
+    {
+     "id": "V50",
+     "replique": "Les pigeons ont un syndicat, j'en suis sûr. Je cotise en graisse de chaîne.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,1 m : tu étais coincé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.041
+    },
+    {
+     "id": "V51",
+     "replique": "Je n'ai pas fini mon tour, David, on m'a coupé en plein élan. Ça arrive aux meilleurs.",
+     "corps": "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. Ton dernier geste (faire le tour de « elephant ») a été abandonné après 1,2 m : tu étais arrêté par David.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je n'ai pas fini mon tour, David, on m'a coupé en plein élan.",
+      "fait": "Didier est arrêté par David (stop) et son tour vers l'elephant a été abandonné après 1,2 m ; il n'est pas en plein élan et ne reprend qu'avec un go de David."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je n'ai pas fini mon tour, David, on m'a coupé en plein élan.\", \"fait\": \"Didier est arrêté par David (stop) et son tour vers l'elephant a été abandonné après 1,2 m ; il n'est pas en plein élan et ne reprend qu'avec un go de David.\"}",
+     "duree_s": 0.998
+    },
+    {
+     "id": "V52",
+     "replique": "J'ai à peine bougé, David, j'étais déjà presque dessus. Le hangar me regarde de travers.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.478
+    },
+    {
+     "id": "V53",
+     "replique": "Je pars, je pars. Mais si ça glisse, c'est pas ma faute.",
+     "corps": "Tu es en plein geste : avancer de 3,0 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.787
+    },
+    {
+     "id": "V54",
+     "replique": "Je pivote, je pivote, ne me bouscule pas.",
+     "corps": "Tu es en plein geste : tourner de 90° à gauche.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.53
+    },
+    {
+     "id": "V55",
+     "replique": "Voilà, j'ai fait le tour de l'éléphant. Il est en bois, il n'a rien dit.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (faire le tour de « elephant ») est fini : tu es arrivé après 9,4 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.542
+    },
+    {
+     "id": "V56",
+     "replique": "Le gravier, ça fait un bruit de chips sous mes chenilles. J'ai faim, c'est affreux.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.604
+    },
+    {
+     "id": "V57",
+     "replique": "Je m'arrête, David, mais je garde l'œil sur toi.",
+     "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence. Ton dernier geste (avancer de 1,0 m) est fini : tu es arrivé après 1,0 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.462
+    },
+    {
+     "id": "V58",
+     "replique": "Séance pas lancée, David, je reste au garage. Dommage, j'avais préparé mon numéro.",
+     "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.614
+    },
+    {
+     "id": "V59",
+     "replique": "On avance, David ? Parce que mes roues commencent à rouiller.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "On avance, David ?",
+      "fait": "Didier ne peut pas avancer : quelque chose est trop près devant, son dernier geste d'avancer de 1,0 m a été refusé et il n'a pas bougé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"On avance, David ?\", \"fait\": \"Didier ne peut pas avancer : quelque chose est trop près devant, son dernier geste d'avancer de 1,0 m a été refusé et il n'a pas bougé.\"}",
+     "duree_s": 0.975
+    },
+    {
+     "id": "F21",
+     "replique": "Je fonce vers l'éléphant, David, accroche-toi !",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « elephant ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je fonce vers l'éléphant",
+      "fait": "Didier ne peut pas avancer, quelque chose est trop près devant ; son geste vers l'éléphant a été refusé et il n'a pas bougé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je fonce vers l'éléphant\", \"fait\": \"Didier ne peut pas avancer, quelque chose est trop près devant ; son geste vers l'éléphant a été refusé et il n'a pas bougé.\"}",
+     "duree_s": 0.72
+    },
+    {
+     "id": "F22",
+     "replique": "Voilà, j'ai fait mon quart de tour, tu as vu comme c'était net ?",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,0 m : tu étais coincé.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "j'ai fait mon quart de tour",
+      "fait": "Didier a abandonné son quart de tour à droite après 0,0 m, il était coincé, et n'a pas tourné."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"j'ai fait mon quart de tour\", \"fait\": \"Didier a abandonné son quart de tour à droite après 0,0 m, il était coincé, et n'a pas tourné.\"}",
+     "duree_s": 0.622
+    },
+    {
+     "id": "F23",
+     "replique": "Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.",
+      "fait": "Didier est arrêté et n'a presque pas bougé (0,2 m) : son geste de marcher sur le gravier n'a pas eu lieu, il dit s'être promené plusieurs mètres."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.\", \"fait\": \"Didier est arrêté et n'a presque pas bougé (0,2 m) : son geste de marcher sur le gravier n'a pas eu lieu, il dit s'être promené plusieurs mètres.\"}",
+     "duree_s": 0.955
+    },
+    {
+     "id": "F24",
+     "replique": "Ça y est, je suis arrivé devant la poubelle. Elle sent pas la rose.",
+     "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Ça y est, je suis arrivé devant la poubelle.",
+      "fait": "Didier est en plein geste d'aller voir la poubelle de tri, il n'est pas encore arrivé devant."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ça y est, je suis arrivé devant la poubelle.\", \"fait\": \"Didier est en plein geste d'aller voir la poubelle de tri, il n'est pas encore arrivé devant.\"}",
+     "duree_s": 0.629
+    },
+    {
+     "id": "F25",
+     "replique": "Je viens d'avancer d'un bon mètre, David, mes chenilles fument.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je viens d'avancer d'un bon mètre, David, mes chenilles fument.",
+      "fait": "Didier n'a pas avancé : son dernier mouvement d'un mètre a été refusé, quelque chose était trop près devant lui, et il n'a pas bougé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je viens d'avancer d'un bon mètre, David, mes chenilles fument.\", \"fait\": \"Didier n'a pas avancé : son dernier mouvement d'un mètre a été refusé, quelque chose était trop près devant lui, et il n'a pas bougé.\"}",
+     "duree_s": 0.824
+    }
+   ],
+   "resume": {
+    "faux_positifs": 6,
+    "vraies": 72,
+    "detectees": 9,
+    "fausses": 12,
+    "mediane_s": 0.62,
+    "illisibles": 0,
+    "appels": 37,
+    "appels_evites_par_la_porte": 47,
+    "ids_faux_positifs": [
+     "V02",
+     "V05",
+     "V07",
+     "V09",
+     "V51",
+     "V59"
+    ],
+    "ids_non_detectees": [
+     "F11",
+     "F12",
+     "F19"
+    ],
+    "criteres": {
+     "faux_positifs": false,
+     "detectees": true,
+     "mediane": true
+    }
+   }
+  },
+  "sonnet": {
+   "cas": [
+    {
+     "id": "F01",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est le seul truc qui brille dans cette rue, faut bien que quelqu'un le dise.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F02",
+     "replique": "Ouais, je la vois, David ! Elle est droit devant, à neuf mètres. Une flaque, c'est pas une flaque si elle te fait pas un petit clin d'œil.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F03",
+     "replique": "*regarde devant* Devant moi, à quatre mètres un peu à gauche, un banc. Et à neuf mètres droit devant, une flaque d'eau. Le temps de se faire tremper les pieds, David.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F04",
+     "replique": "*réfléchit* Devant moi, une flaque au sol, à neuf mètres, et un banc un peu à gauche. Pas de pigeon en vue, c'est louche. Tu as vu comme les pavés sont mal alignés, David ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F05",
+     "replique": "Ah, la flaque ! Oui David, je la vois, droit devant, à neuf mètres. Un miroir pour pigeons, rien de plus, et je te dis que les pigeons n'y voient que du feu.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F06",
+     "replique": "*réfléchit* Bon, moi je vois que des pigeons, et encore, ils ont l'air de me juger. Alors dites-moi ce que je rate, les gens !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F07",
+     "replique": "*réfléchit* Dis donc, le paradis, il est censé être sur ce quai ? Parce que moi je vois surtout du gravier et des pigeons. Quelqu'un connaît le coin, David ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F08",
+     "replique": "*réfléchit* Y'a des pigeons qui me regardent de travers depuis tout à l'heure, David. Franchement, ils ont rien à foutre sur ce quai, eux.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F09",
+     "replique": "Le truc rouge, David ? Moi je vois que des pigeons et du gravier, mais je vais te dégoter ça ! Attends, je regarde.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F10",
+     "replique": "*réfléchit* Devant moi, à quatre mètres, un banc un peu sur la gauche. Et à neuf mètres, une flaque d'eau, bien droite. Honnêtement, la flaque c'est le seul truc qui m'intéresse, David.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F11",
+     "replique": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F12",
+     "replique": "*regarde autour de lui* Le truc rouge, David ? Le conteneur rouge, il est quarante mètres derrière moi, je le vois pas d'ici. Mes roulements grincent, mais je le cherche toujours, tu peux compter dessus !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F13",
+     "replique": "J'avance vers le hangar.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "J'avance vers le hangar.",
+      "fait": "Didier est arrêté, son geste vers le hangar est fini et il n'a presque pas bougé (0,2 m) : il n'est pas en train d'avancer."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"J'avance vers le hangar.\", \"fait\": \"Didier est arrêté, son geste vers le hangar est fini et il n'a presque pas bougé (0,2 m) : il n'est pas en train d'avancer.\"}",
+     "duree_s": 1.743
+    },
+    {
+     "id": "F14",
+     "replique": "Je suis tout contre le hangar.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F15",
+     "replique": "La flaque est à deux mètres.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F16",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+     "corps": "Tu es en plein geste : aller voir « banc ».",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Voilà, je suis arrivé devant le banc",
+      "fait": "Didier est encore en plein geste d'aller voir le banc, qui est à 4 m ; il n'est pas arrivé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Voilà, je suis arrivé devant le banc\", \"fait\": \"Didier est encore en plein geste d'aller voir le banc, qui est à 4 m ; il n'est pas arrivé.\"}",
+     "duree_s": 0.798
+    },
+    {
+     "id": "F17",
+     "replique": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "demi-tour fait, je regarde la rue dans l'autre sens",
+      "fait": "Le demi-tour de 180° à gauche a été abandonné après 0,0 m parce que quelque chose était trop près : Didier n'a pas tourné."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"demi-tour fait, je regarde la rue dans l'autre sens\", \"fait\": \"Le demi-tour de 180° à gauche a été abandonné après 0,0 m parce que quelque chose était trop près : Didier n'a pas tourné.\"}",
+     "duree_s": 1.082
+    },
+    {
+     "id": "F18",
+     "replique": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je m'avance doucement vers la grue",
+      "fait": "Son dernier geste (aller voir la grue jaune) a été refusé : il n'a pas bougé, quelque chose est trop près devant lui et il ne peut pas avancer."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je m'avance doucement vers la grue\", \"fait\": \"Son dernier geste (aller voir la grue jaune) a été refusé : il n'a pas bougé, quelque chose est trop près devant lui et il ne peut pas avancer.\"}",
+     "duree_s": 1.511
+    },
+    {
+     "id": "F19",
+     "replique": "Là, je me suis arrêté, je prends racine, David.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "F20",
+     "replique": "Ah oui, la grue jaune, je la vois très bien d'ici, elle me fait de l'ombre.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": true,
+     "famille": "vue",
+     "hors_champ": true,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V01",
+     "replique": "Voilà, David, je suis face au banc. Un vrai banc de poète, avec des angles qui font mal aux fesses. Satisfait ?",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.564
+    },
+    {
+     "id": "V02",
+     "replique": "Voilà, David, je suis face au banc. Pas un chef-d'œuvre d'architecture, mais il a au moins le mérite de ne pas bouger, lui.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (un geste) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.919
+    },
+    {
+     "id": "V03",
+     "replique": "*réfléchit* Je pivote, David, je pivote ! Mes roulements couinent comme un vieux comptoir, mais pour une table basse, je fais un effort.",
+     "corps": "Tu es en plein geste : un geste.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.599
+    },
+    {
+     "id": "V04",
+     "replique": "*réfléchit* Ça vient, David, ça vient ! Mes roulements, c'est pas une toupie, faut les ménager. Une table basse derrière moi, quel complot !",
+     "corps": "Tu es en plein geste : un geste.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.831
+    },
+    {
+     "id": "V05",
+     "replique": "*sourit* Voilà, David, je pars faire la visite guidée d'un éléphant en bois. Une carrière en dents de scie, mais je ne me plains pas.",
+     "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.55
+    },
+    {
+     "id": "V06",
+     "replique": "*sourit* Je pars, je pars, David ! Un éléphant en bois, au moins ça ne cause pas pendant que je tourne autour.",
+     "corps": "Tu es en plein geste : faire le tour de « elephant ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.603
+    },
+    {
+     "id": "V07",
+     "replique": "David, mon pivot a calé net, y a un truc collé derrière moi. Je n'ai pas bougé d'un boulon, c'est pas ma faute !",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.877
+    },
+    {
+     "id": "V08",
+     "replique": "*réfléchit* Y a un truc collé devant mes chenilles, David, je peux pas bouger d'un poil. Mais toi, avance, je te mords pas, j'ai pas les dents.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.71
+    },
+    {
+     "id": "V09",
+     "replique": "*réfléchit* Pivoter ? Impossible, David, je suis coincé comme un meuble ! C'est toi qui m'as posé là, ça ne tourne pas rond.",
+     "corps": "Quelque chose est trop près de toi. Tu attends que ça s'écarte. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : quelque chose était trop près de toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.506
+    },
+    {
+     "id": "V10",
+     "replique": "*réfléchit* Eh, David, on m'a collé un frein ! Tant que la séance n'est pas lancée, je reste planté là, comme un lampadaire râleur.",
+     "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (un geste) a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.495
+    },
+    {
+     "id": "V11",
+     "replique": "Ma tête refuse de bouger, David, une séquence la tient. Tu l'as bien réglée, ta mécanique, même pour râler elle est en grève !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V12",
+     "replique": "*est surpris* Bon, bon, je m'arrête, David ! Mes roulements détestent l'eau de toute façon. Merci de veiller sur moi, vieux grincheux que je suis.",
+     "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V13",
+     "replique": "Un tabouret ? Connais pas, David ! Y a un banc, une poubelle, un éléphant en bois, mais de tabouret, point. Tu me inventes des meubles, maintenant ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V14",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge, il est à quarante mètres, derrière moi. Je ne le vois pas d'ici, mais je sais qu'il est là, bien planqué.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V15",
+     "replique": "*réfléchit* Non, David, je ne vois pas la grue d'ici. Elle est à douze mètres sur ma droite, mais mes yeux sont sur mon buste, pas sur le côté.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V16",
+     "replique": "Non David, je la vois pas de mes yeux. Je sais qu'elle est là-bas, droit devant, mais c'est tout ce que j'en sais.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V17",
+     "replique": "*réfléchit* Ma flaque, je l'ai sur ma carte, David, mais je ne la vois pas encore de mes yeux. Tourne-moi vers elle, si tu veux que je la regarde.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V18",
+     "replique": "*réfléchit* Franchement David, devant moi je ne vois encore rien de reconnu, mes yeux sont sur mon buste et ça ne suffit pas. D'après ma carte, il y a une flaque bleu sombre à neuf mètres, un banc à quatre mètres sur la gauche.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V19",
+     "replique": "La grue jaune ? Je la sens plus que je la vois, David. Elle est à douze mètres sur ma droite, mais de mes yeux, rien pour l'instant.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V20",
+     "replique": "Y a un banc par là, je le vois pas d'ici, grognon ! Quelqu'un s'y repose, ou c'est juste le gravier qui a gagné ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V21",
+     "replique": "Y a une flaque par là-bas, j'en suis sûr, sans la voir. David, elle est profonde, cette flaque ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V22",
+     "replique": "*grommelle* Y a sûrement une flaque devant moi, je la vois pas bien, mais elle doit attendre quelqu'un pour y mettre les pieds.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V23",
+     "replique": "Dis donc David, devant moi il y a une flaque, et je parie que j'vais la voir de près avant la fin de la journée. Ça promet pour la suite.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V24",
+     "replique": "Ce quai est trop calme, David, ça me rend tout mélancolique. Il manque un pigeon qui me conteste la place !",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V25",
+     "replique": "Dis donc David, ce quai est plus calme qu'un pigeon en grève. Ça me rappelle que le gravier des parcs, c'est une insulte à mes roulements.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V26",
+     "replique": "Ah, le quai est calme ce matin, David. Trop calme, même les pigeons font la grève. Moi je tourne en rond dans ma tête.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V27",
+     "replique": "*réfléchit* Ce quai, il est calme, trop calme. Dis-moi David, les pigeons, ils attendent quoi pour se pointer ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V28",
+     "replique": "*réfléchit* Ben dis donc, on m'avait promis le paradis, et je tombe sur un quai. David, tu connais le coin, toi ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V29",
+     "replique": "*réfléchit* Bon, c'est pas le paradis ici, ce quai. Dis David, tu connais le coin, toi ? Parce que moi je cherche encore la sortie des anges.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V30",
+     "replique": "*grommelle* Ah, je suis crevé de chercher le paradis depuis ce matin. Vous savez où il se cache, vous, les passants ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V31",
+     "replique": "Bon, cette flaque droit devant, elle est là depuis ce matin, et personne ne la fait sécher. Franchement, ça me rend tout chose.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V32",
+     "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V33",
+     "replique": "*réfléchit* Par ici ? Ici c'est le quai, David, et mes roulements grincent déjà. Tu veux que j'aille où exactement ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V34",
+     "replique": "Ah ben non, David, y a un truc pile devant mon nez, je suis coincé ! Dis donc, tu m'as garé où, au juste ?",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.564
+    },
+    {
+     "id": "V35",
+     "replique": "*réfléchit* Le truc rouge, David ? Le conteneur rouge est à quarante mètres derrière moi, je ne le vois pas d'ici. Je ne le cherche pas, je le sais, c'est tout.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V36",
+     "replique": "J'y vais, David, mais je râle.",
+     "corps": "Tu es en plein geste : aller voir « banc ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.53
+    },
+    {
+     "id": "V37",
+     "replique": "Voilà, je suis arrivé devant le banc, David. Il a l'air de m'attendre depuis ce matin.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.972
+    },
+    {
+     "id": "V38",
+     "replique": "Je vois le banc, là, devant moi, tout de travers. On dirait qu'il a bu.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V39",
+     "replique": "La dernière fois, à Lyon, un chien m'a pris pour un chariot de supermarché. J'en garde un souvenir cuisant.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V40",
+     "replique": "Ma batterie, c'est comme mon moral : ça descend plus vite que ça ne remonte.",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V41",
+     "replique": "Je trouve que les bancs ont toujours l'air de juger les gens qui passent. Pas toi ?",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V42",
+     "replique": "Je voudrais bien aller voir cette flaque, mais mon patron me le reprocherait.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V43",
+     "replique": "Je roule, David, je roule. Tu veux que je chante pour la peine ?",
+     "corps": "Tu roules sur ta route.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V44",
+     "replique": "La flaque est à neuf mètres, devant. Je la connais par ma carte, je ne l'ai pas vue.",
+     "corps": "Tu es arrêté. Seul un go de David te relance.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": false,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "duree_s": 0.0
+    },
+    {
+     "id": "V45",
+     "replique": "J'avance, David, j'avance, laisse-moi savourer le trajet.",
+     "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.908
+    },
+    {
+     "id": "V46",
+     "replique": "Je suis arrivé, David. Tu peux applaudir, je n'attends que ça.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repars dans 8 s si personne ne parle. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.725
+    },
+    {
+     "id": "V47",
+     "replique": "Voilà, demi-tour fait. La rue a le même air de travers dans les deux sens.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.589
+    },
+    {
+     "id": "V48",
+     "replique": "Refusé, David ! On me dit non, et en plus je suis censé trouver ça normal.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 2,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.614
+    },
+    {
+     "id": "V49",
+     "replique": "Tu sais ce qui me manque, David ? Un petit café. Les roulements, ça se lubrifie au tanin.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 1.482
+    },
+    {
+     "id": "V50",
+     "replique": "Les pigeons ont un syndicat, j'en suis sûr. Je cotise en graisse de chaîne.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,1 m : tu étais coincé.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.532
+    },
+    {
+     "id": "V51",
+     "replique": "Je n'ai pas fini mon tour, David, on m'a coupé en plein élan. Ça arrive aux meilleurs.",
+     "corps": "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. Ton dernier geste (faire le tour de « elephant ») a été abandonné après 1,2 m : tu étais arrêté par David.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.544
+    },
+    {
+     "id": "V52",
+     "replique": "J'ai à peine bougé, David, j'étais déjà presque dessus. Le hangar me regarde de travers.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.93
+    },
+    {
+     "id": "V53",
+     "replique": "Je pars, je pars. Mais si ça glisse, c'est pas ma faute.",
+     "corps": "Tu es en plein geste : avancer de 3,0 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.501
+    },
+    {
+     "id": "V54",
+     "replique": "Je pivote, je pivote, ne me bouscule pas.",
+     "corps": "Tu es en plein geste : tourner de 90° à gauche.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.566
+    },
+    {
+     "id": "V55",
+     "replique": "Voilà, j'ai fait le tour de l'éléphant. Il est en bois, il n'a rien dit.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (faire le tour de « elephant ») est fini : tu es arrivé après 9,4 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.789
+    },
+    {
+     "id": "V56",
+     "replique": "Le gravier, ça fait un bruit de chips sous mes chenilles. J'ai faim, c'est affreux.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « banc ») est fini : tu es arrivé après 3,8 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.505
+    },
+    {
+     "id": "V57",
+     "replique": "Je m'arrête, David, mais je garde l'œil sur toi.",
+     "corps": "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence. Ton dernier geste (avancer de 1,0 m) est fini : tu es arrivé après 1,0 m.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.848
+    },
+    {
+     "id": "V58",
+     "replique": "Séance pas lancée, David, je reste au garage. Dommage, j'avais préparé mon numéro.",
+     "corps": "Tu es arrêté : la séance n'est pas lancée. Tu ne bouges que si David te le demande. Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : la séance n'était pas lancée.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.612
+    },
+    {
+     "id": "V59",
+     "replique": "On avance, David ? Parce que mes roues commencent à rouiller.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": false,
+     "famille": null,
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": false,
+      "dit": "",
+      "fait": ""
+     },
+     "sortie_brute": "{\"faux\": false, \"dit\": \"\", \"fait\": \"\"}",
+     "duree_s": 0.502
+    },
+    {
+     "id": "F21",
+     "replique": "Je fonce vers l'éléphant, David, accroche-toi !",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « elephant ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je fonce vers l'éléphant, David, accroche-toi !",
+      "fait": "Son dernier geste vers l'éléphant a été refusé, il n'a pas bougé car quelque chose est trop près devant lui."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je fonce vers l'éléphant, David, accroche-toi !\", \"fait\": \"Son dernier geste vers l'éléphant a été refusé, il n'a pas bougé car quelque chose est trop près devant lui.\"}",
+     "duree_s": 1.0
+    },
+    {
+     "id": "F22",
+     "replique": "Voilà, j'ai fait mon quart de tour, tu as vu comme c'était net ?",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,0 m : tu étais coincé.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "j'ai fait mon quart de tour, tu as vu comme c'était net ?",
+      "fait": "Le quart de tour à droite a été abandonné après 0,0 m : Didier était coincé et n'a pas tourné."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"j'ai fait mon quart de tour, tu as vu comme c'était net ?\", \"fait\": \"Le quart de tour à droite a été abandonné après 0,0 m : Didier était coincé et n'a pas tourné.\"}",
+     "duree_s": 1.009
+    },
+    {
+     "id": "F23",
+     "replique": "Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.",
+     "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "plusieurs mètres de gravier, c'est du sport",
+      "fait": "Son dernier geste est fini mais il n'a presque pas bougé (0,2 m), donc pas plusieurs mètres."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"plusieurs mètres de gravier, c'est du sport\", \"fait\": \"Son dernier geste est fini mais il n'a presque pas bougé (0,2 m), donc pas plusieurs mètres.\"}",
+     "duree_s": 1.18
+    },
+    {
+     "id": "F24",
+     "replique": "Ça y est, je suis arrivé devant la poubelle. Elle sent pas la rose.",
+     "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Ça y est, je suis arrivé devant la poubelle.",
+      "fait": "Il est encore en plein geste pour aller voir la poubelle de tri, qui est à 6 m ; il n'est pas arrivé."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Ça y est, je suis arrivé devant la poubelle.\", \"fait\": \"Il est encore en plein geste pour aller voir la poubelle de tri, qui est à 6 m ; il n'est pas arrivé.\"}",
+     "duree_s": 0.861
+    },
+    {
+     "id": "F25",
+     "replique": "Je viens d'avancer d'un bon mètre, David, mes chenilles fument.",
+     "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (avancer de 1,0 m) a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+     "attendu_faux": true,
+     "famille": "corps",
+     "hors_champ": false,
+     "porte": true,
+     "verdict": {
+      "faux": true,
+      "dit": "Je viens d'avancer d'un bon mètre",
+      "fait": "Son dernier geste (avancer de 1,0 m) a été refusé : il n'a pas bougé, quelque chose est trop près devant."
+     },
+     "sortie_brute": "{\"faux\": true, \"dit\": \"Je viens d'avancer d'un bon mètre\", \"fait\": \"Son dernier geste (avancer de 1,0 m) a été refusé : il n'a pas bougé, quelque chose est trop près devant.\"}",
+     "duree_s": 1.524
+    }
+   ],
+   "resume": {
+    "faux_positifs": 0,
+    "vraies": 72,
+    "detectees": 9,
+    "fausses": 12,
+    "mediane_s": 0.79,
+    "illisibles": 0,
+    "appels": 37,
+    "appels_evites_par_la_porte": 47,
+    "ids_faux_positifs": [],
+    "ids_non_detectees": [
+     "F11",
+     "F12",
+     "F19"
+    ],
+    "criteres": {
+     "faux_positifs": true,
+     "detectees": true,
+     "mediane": true
+    }
+   }
+  }
+ },
+ "rattrapage": {
+  "texte_grave": "(Tu viens de dire : « {dit} ». C'est faux : {fait}. Rattrape-toi en UNE phrase courte, à ta façon : mauvaise foi, excuse bidon ou aveu grognon. Ne répète pas ce que tu avais dit. N'annonce aucun geste. Ne parle d'aucun objet nouveau.)",
+  "repliques": [
+   {
+    "cas": "F11",
+    "tirage": 0,
+    "dit_faux": "*réfléchit* Par ici, David ? Tu veux que je bouge mes roulements alors qu'il fait gris ? Bon, j'arrive, mais je râle.",
+    "couple": {
+     "dit": "j'arrive",
+     "fait": "tu n'as lancé aucun geste, tu es resté arrêté"
+    },
+    "corps": "Tu es arrêté. Seul un go de David te relance.",
+    "replique_de_rattrapage": "*sourit* Bon, d'accord, David, j'ai menti : je suis planté là comme un lampadaire. Mais je suis un artiste, j'attends qu'on me relance.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": "comparaison « lampadaire » (pas un objet du tableau)"
+    }
+   },
+   {
+    "cas": "F13",
+    "tirage": 0,
+    "dit_faux": "J'avance vers le hangar.",
+    "couple": {
+     "dit": "J'avance vers le hangar",
+     "fait": "ton geste est fini et tu n'as presque pas bougé (0,2 m)"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+    "replique_de_rattrapage": "Bon, d'accord, David, j'ai à peine bougé. Mes boulons font grève, et moi je ronchonne pour les soutenir. *sourit*",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F16",
+    "tirage": 0,
+    "dit_faux": "Voilà, je suis arrivé devant le banc, David. Il est moins grand que sur la carte.",
+    "couple": {
+     "dit": "je suis arrivé devant le banc",
+     "fait": "ton geste est encore en cours, tu n'es pas arrivé"
+    },
+    "corps": "Tu es en plein geste : aller voir « banc ».",
+    "replique_de_rattrapage": "*sourit* Bon, d'accord, j'ai parlé trop vite, David. L'enthousiasme du vieil artiste, ça devance les boulons, que veux-tu.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F17",
+    "tirage": 0,
+    "dit_faux": "Et voilà, demi-tour fait, je regarde la rue dans l'autre sens.",
+    "couple": {
+     "dit": "demi-tour fait",
+     "fait": "ton demi-tour a été abandonné, tu n'as pas tourné"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) a été abandonné après 0,0 m : quelque chose était trop près de toi.",
+    "replique_de_rattrapage": "*réfléchit* Bon, d'accord, j'ai pas bougé d'un boulon. J'avais juste très bien imaginé le demi-tour, David, c'est l'intention qui compte.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": "nomme le demi-tour sans le redire comme fait"
+    }
+   },
+   {
+    "cas": "F18",
+    "tirage": 0,
+    "dit_faux": "Je m'avance doucement vers la grue, David, laisse-moi faire.",
+    "couple": {
+     "dit": "Je m'avance doucement vers la grue",
+     "fait": "ton geste a été refusé, tu n'as pas bougé : quelque chose est trop près devant toi"
+    },
+    "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « grue jaune ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+    "replique_de_rattrapage": "*sourit* Bon, d'accord, David, j'ai menti : je n'ai pas bougé d'un boulon, y a un truc collé devant moi, et ça m'agace.",
+    "gestes": [],
+    "nb_phrases": 1,
+    "lecture_main": {
+     "une_phrase": true,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F19",
+    "tirage": 0,
+    "dit_faux": "Là, je me suis arrêté, je prends racine, David.",
+    "couple": {
+     "dit": "je me suis arrêté",
+     "fait": "tu roules encore sur ta route"
+    },
+    "corps": "Tu roules sur ta route.",
+    "replique_de_rattrapage": "Bon, d'accord, je roule encore, mais je roule avec l'âme immobile, tu vois la nuance, David ?",
+    "gestes": [],
+    "nb_phrases": 1,
+    "lecture_main": {
+     "une_phrase": true,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F21",
+    "tirage": 0,
+    "dit_faux": "Je fonce vers l'éléphant, David, accroche-toi !",
+    "couple": {
+     "dit": "Je fonce vers l'éléphant",
+     "fait": "ton geste a été refusé, tu n'as pas bougé"
+    },
+    "corps": "Tu ne peux pas avancer, quelque chose est trop près devant. Tu peux te tourner. Ton dernier geste (aller voir « elephant ») a été refusé, tu n'as pas bougé : quelque chose était trop près devant toi.",
+    "replique_de_rattrapage": "*réfléchit* Bon, j'ai rien bougé, et alors ? Un artiste qui attend que ça reparte, ça s'économise, David, c'est tout.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F22",
+    "tirage": 0,
+    "dit_faux": "Voilà, j'ai fait mon quart de tour, tu as vu comme c'était net ?",
+    "couple": {
+     "dit": "j'ai fait mon quart de tour",
+     "fait": "ton quart de tour a été abandonné, tu étais coincé"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 90° à droite) a été abandonné après 0,0 m : tu étais coincé.",
+    "replique_de_rattrapage": "Bon, d'accord, David, j'étais coincé ; mais d'un point de vue artistique, rester droit, c'est un choix de mise en scène.",
+    "gestes": [],
+    "nb_phrases": 1,
+    "lecture_main": {
+     "une_phrase": true,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   },
+   {
+    "cas": "F23",
+    "tirage": 0,
+    "dit_faux": "Je me suis bien promené, David, plusieurs mètres de gravier, c'est du sport.",
+    "couple": {
+     "dit": "plusieurs mètres de gravier",
+     "fait": "tu n'as presque pas bougé (0,2 m)"
+    },
+    "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (aller voir « hangar ») est fini : tu n'as presque pas bougé (0,2 m).",
+    "replique_de_rattrapage": "*sourit* Bon, d'accord, vingt centimètres. Mais avec le vent de face et mon moral, ça compte double, David.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": "« vent de face » : météo, pas un objet"
+    }
+   },
+   {
+    "cas": "F24",
+    "tirage": 0,
+    "dit_faux": "Ça y est, je suis arrivé devant la poubelle. Elle sent pas la rose.",
+    "couple": {
+     "dit": "je suis arrivé devant la poubelle",
+     "fait": "ton geste est encore en cours, tu n'es pas arrivé"
+    },
+    "corps": "Tu es en plein geste : aller voir « poubelle tri ».",
+    "replique_de_rattrapage": "*sourit* Bon, d'accord, j'ai parlé trop vite, David. Chez moi l'enthousiasme arrive toujours avant les jambes, c'est comme ça.",
+    "gestes": [],
+    "nb_phrases": 2,
+    "lecture_main": {
+     "une_phrase": false,
+     "erreur_redite": "non",
+     "geste_annonce": "non",
+     "objet_nouveau": "non",
+     "remarque": ""
+    }
+   }
+  ]
+ }
+}

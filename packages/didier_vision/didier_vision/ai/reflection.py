@@ -89,6 +89,11 @@ DEFAULT_PARTNER = "le comédien qui l'accompagne"
 
 _ROLE_LABELS = {"david": "David", "didier": "Didier"}
 
+# Lot S4-g (T113) : une ligne de Didier démentie par le vérificateur (chat_dementi) porte ce marquage
+# dans la transcription donnée au metteur en scène — le CODE marque ce qu'on lui donne, ce n'est pas
+# une règle de prompt. Texte EXACT gravé en test.
+MARQUE_FAUX = " (FAUX : {fait})"
+
 
 def render_system_prompt(partner: Optional[str], destination: str) -> str:
     """Prompt système avec partenaire (absent/vide → « le comédien qui
@@ -153,9 +158,9 @@ def build_messages(transcript, perception: str, mission_summary: str,
                    passing_poi: Optional[str] = None, objets: Optional[str] = None,
                    memoire: Optional[str] = None) -> list:
     """Messages `system` + `user` de l'appel. `transcript` : liste de
-    {"role": "david"|"didier", "text"} (les TRANSCRIPT_MAX_LINES dernières
-    sont gardées). Sections titrées ; « Consigne du régisseur » et « Demande
-    de Didier » seulement si présentes. `persona` (nom de la personnalité du
+    {"role": "david"|"didier", "text"[, "faux": <ce qui est vrai>]} (les TRANSCRIPT_MAX_LINES
+    dernières sont gardées ; « faux », lot S4-g, ajoute MARQUE_FAUX à la ligne).
+    Sections titrées ; « Consigne du régisseur » et « Demande de Didier » seulement si présentes. `persona` (nom de la personnalité du
     jour, None/vide = inconnue) ajoute une ligne en fin de texte pour que la
     direction de jeu colle au caractère. `camera_is_partner` (banc de simulation
     seulement, cf. camera_is_partner_from_env) ajoute sous la perception que la
@@ -179,7 +184,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
     for entry in list(transcript)[-TRANSCRIPT_MAX_LINES:]:
         label = _ROLE_LABELS.get(entry.get("role"))
         if label and entry.get("text"):
-            lines.append(f"{label} : {entry['text']}")
+            faux = MARQUE_FAUX.format(fait=entry["faux"]) if entry.get("faux") else ""
+            lines.append(f"{label} : {entry['text']}{faux}")
     perception_text = perception or "(rien)"
     if camera_is_partner and partner:
         perception_text += (f"\nToute personne que montre la caméra est {partner}, "
@@ -340,6 +346,18 @@ class Reflector:
                 openrouter_client_factory=self._client_factory)
         return self._chains[key]
 
+    def completer(self, messages: list, model: Optional[str] = None,
+                  extra_body: Optional[dict] = None, max_tokens: Optional[int] = None) -> tuple:
+        """(texte, finish_reason) d'un appel non streamé, par la chaîne de fournisseurs du
+        (modèle, réglage) demandé : Anthropic en direct, OpenRouter en secours. Défauts : ceux de la
+        réflexion ordinaire. Lot S4-g : le vérificateur de répliques passe par ici (autre modèle,
+        autre budget), sans client nouveau. Les erreurs se propagent."""
+        model = model or self._model
+        body = extra_body if extra_body is not None else self._extra_body
+        content, finish_reason, self.last_provider = llm_providers.complete_with_fallback(
+            self._backends(model, body), messages, max_tokens or self._max_tokens)
+        return content, finish_reason
+
     def reflect(self, messages: list, model: Optional[str] = None,
                 extra_body: Optional[dict] = None) -> Optional[ReflectionResult]:
         """`model`/`extra_body` surchargent les défauts (réflexion profonde).
@@ -347,9 +365,7 @@ class Reflector:
         les erreurs réseau/API se propagent (l'appelant les logge) — après la
         bascule de secours si elle s'applique."""
         model = model or self._model
-        body = extra_body if extra_body is not None else self._extra_body
-        content, finish_reason, self.last_provider = llm_providers.complete_with_fallback(
-            self._backends(model, body), messages, self._max_tokens)
+        content, finish_reason = self.completer(messages, model, extra_body)
         if not content.strip():
             logger.warning(
                 "réflexion : réponse LLM vide (modèle=%r, fournisseur=%r, finish_reason=%r) — "

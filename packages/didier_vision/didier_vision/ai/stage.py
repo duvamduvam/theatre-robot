@@ -63,6 +63,11 @@ from didier_vision.ai.reflection_contract import SITUATION_TTL_S
 # Elle se périme, la réflexion en proposera une neuve.
 PROMPT_TTL_S = 8.0
 
+# Péremption d'un DÉMENTI (s, topic chat_dementi, lot S4-g, spec §3), comptée depuis la FIN de la
+# réplique démentie (début de l'écoute qui suit, StageState.pop_dementi) : un rattrapage tardif n'a plus de sens, la scène a bougé. Périmé, il n'est pas dit ;
+# la ligne démentie reste marquée pour le metteur en scène (côté réflexion).
+DEMENTI_TTL_S = 6.0
+
 # Péremption LOCALE de la consigne (s) : la consigne la plus longue du régisseur
 # dure 120 s (FAULT_MAX_DURATION_S["instruction"], §13.4 ; la `lubie` du scénario,
 # même borne, est supprimée en L5-3b) — au-delà, une consigne
@@ -194,6 +199,10 @@ class StageState:
         # Tour spontané (topic chat_prompt) : UN seul emplacement, cf. push_prompt.
         self._prompt: Optional[str] = None
         self._prompt_at_s = 0.0
+        # Démenti de la dernière réplique (topic chat_dementi, lot S4-g) : UN seul emplacement,
+        # (dit, fait, heure de la réplique) ; et l'heure de la dernière parole de David.
+        self._dementi: Optional[Tuple[str, str, float]] = None
+        self._david_a_parle_s: Optional[float] = None
         # Tirage des contresens (garble) : utilisé par le SEUL thread de
         # conversation, d'où l'absence de verrou dessus.
         self.rng = rng if rng is not None else random.Random()
@@ -317,6 +326,41 @@ class StageState:
         with self._lock:
             self._prompt = None
 
+    # --- Démenti (topic chat_dementi, lot S4-g) ----------------------------
+
+    def push_dementi(self, dit: str, fait: str, replique_at_s: float) -> None:
+        """Range le démenti de la réplique dite à `replique_at_s` (horloge monotone de l'appelant ;
+        chat_node convertit l'âge porté par le payload). Le plus récent REMPLACE l'ancien : un seul
+        rattrapage à la fois."""
+        with self._lock:
+            self._dementi = (dit, fait, replique_at_s)
+
+    def pop_dementi(self, now_s: float, depuis_s: Optional[float] = None) -> Optional[Tuple[str, str]]:
+        """Consomme le démenti en attente : (dit, fait), ou None s'il n'y en a pas, s'il est plus
+        vieux que DEMENTI_TTL_S, ou si David a parlé depuis la réplique (sa parole passe avant) —
+        auquel cas il est jeté pour de bon. L'âge se compte depuis la FIN de la réplique : le
+        transcript est par phrase, la ligne démentie peut être la première d'une réplique longue ;
+        `depuis_s` (début de l'écoute en cours, Didier a fini de parler) borne donc l'âge :
+        max(heure de la ligne, depuis_s)."""
+        with self._lock:
+            dementi, self._dementi = self._dementi, None
+            if dementi is None:
+                return None
+            dit, fait, replique_at_s = dementi
+            debut_s = replique_at_s if depuis_s is None else max(replique_at_s, depuis_s)
+            if now_s - debut_s > DEMENTI_TTL_S:
+                return None
+            if self._david_a_parle_s is not None and replique_at_s <= self._david_a_parle_s:
+                return None
+            return dit, fait
+
+    def david_a_parle(self, now_s: float) -> None:
+        """David vient de parler : tout démenti d'une réplique antérieure est abandonné — celui qui
+        est rangé, et celui qui arrivera encore (la vérification prend ~1 s)."""
+        with self._lock:
+            self._david_a_parle_s = now_s
+            self._dementi = None
+
     # --- Panne de conversation (topic rehearsal/chat_fault) ----------------
 
     def set_fault(self, op: str, params, until_ms, now_s: float) -> None:
@@ -400,9 +444,14 @@ OBJECT_ARTICLES = ARTICLES
 normalize_object_name = normaliser_nom
 
 
-def encode_transcript(role: str, text: str, t_ms: int) -> str:
+def encode_transcript(role: str, text: str, t_ms: int, rattrapage: bool = False) -> str:
     """Payload StringTime du topic `chat_transcript` (§13.6) : JSON
     {"role", "text", "t_ms"}. ensure_ascii=False : le texte est lu par un
     humain (page « scène », journal) — des \\u00e9 partout le rendraient
-    illisible au débrief sans rien apporter."""
-    return json.dumps({"role": role, "text": text, "t_ms": t_ms}, ensure_ascii=False)
+    illisible au débrief sans rien apporter. `rattrapage` (lot S4-g) : la phrase est dite par un
+    tour de rattrapage (le champ `"rattrapage": true` est ajouté, seulement alors) — le vérificateur de
+    répliques ne la juge jamais, il n'y a donc pas de boucle."""
+    ligne = {"role": role, "text": text, "t_ms": t_ms}
+    if rattrapage:
+        ligne["rattrapage"] = True
+    return json.dumps(ligne, ensure_ascii=False)

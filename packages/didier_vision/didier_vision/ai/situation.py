@@ -226,6 +226,36 @@ def decode_transcript_line(raw) -> Optional[dict]:
     return {"role": role, "text": text.strip()}
 
 
+def decode_transcript_extras(raw) -> tuple:
+    """(t_ms, rattrapage) d'une ligne de `chat_transcript` déjà acceptée par decode_transcript_line :
+    l'heure de la ligne (epoch ms, horloge de la bouche ; None si absente ou pas un entier >= 0) et
+    « la bouche la dit en rattrapage » (lot S4-g : une telle ligne n'est jamais vérifiée). Jamais
+    d'exception."""
+    try:
+        obj = json.loads(raw)
+    except (ValueError, TypeError):
+        return None, False
+    if not isinstance(obj, dict):
+        return None, False
+    t_ms = obj.get("t_ms")
+    if isinstance(t_ms, bool) or not isinstance(t_ms, int) or t_ms < 0:
+        t_ms = None
+    return t_ms, obj.get("rattrapage") is True
+
+
+def marquer_faux(transcript, t_ms: int, fait: str) -> bool:
+    """Lot S4-g : marque DANS `transcript` (deque ou liste de lignes) la ligne « didier » datée
+    `t_ms` comme démentie — la ligne devient un dict neuf portant `faux` = ce qui est vrai (les
+    copies de la transcription déjà prises restent intactes) ; build_messages y ajoute
+    « (FAUX : … ) ». -> True si la ligne a été trouvée (elle a pu sortir de la fenêtre, ou être
+    effacée par un changement de personnage)."""
+    for i, line in enumerate(transcript):
+        if line["role"] == "didier" and line.get("t_ms") == t_ms:
+            transcript[i] = dict(line, faux=fait)
+            return True
+    return False
+
+
 def decode_speed(raw) -> Optional[float]:
     """Payload de `route_speed` (json.dumps(float), 0..1) -> facteur ; None
     si illisible (l'appelant l'IGNORE et garde la vitesse connue). Calqué sur

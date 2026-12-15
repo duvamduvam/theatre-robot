@@ -233,6 +233,14 @@ def test_config_reflexion_valeurs_gravees():
     assert config["reflection_use_image"] is True
 
 
+def test_config_verificateur_valeurs_gravees():
+    # Lot S4-g : Sonnet 5.5 effort minimal (banc du 15/12), sortie courte.
+    from didier_vision.vision_config import config
+    assert config["verificateur_model"] == "anthropic/claude-sonnet-5.5"
+    assert config["verificateur_extra_body"] == {"reasoning": {"effort": "minimal"}}
+    assert config["verificateur_max_tokens"] == 300
+
+
 def test_camera_is_partner_sim_et_partenaire():
     assert vision_config.camera_is_partner_from_env({"ROS_DOMAIN_ID": "43"}, "David") is True
 
