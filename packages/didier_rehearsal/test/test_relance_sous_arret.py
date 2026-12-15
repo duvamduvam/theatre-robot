@@ -52,7 +52,7 @@ from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy,
 
 from test_director_node_goto import _aller_voir, _intention, _odom, _ordres
 from test_director_tour import TOUR_BANC, _tours_frere
-from test_director_node import (BATTERIE, _cmd, _creer, _etat_route, _fader, _journal,
+from test_director_node import (BATTERIE, _cmd, _creer, _etat_route, _fader, _journal, _voice_moves,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
 REBOOT = {"id": "reboot", "type": "kill", "t": 5, "process": "route_driver", "reenable": True}
@@ -505,3 +505,104 @@ def test_litteral_corps_indisponible_grave():
     """Code partagé avec la bouche (move_task, geste_dabord) et l'état du corps (corps_etat)."""
     from theatre_contrats import chat_move
     assert chat_move.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE == "corps_indisponible"
+
+
+# --- T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route ---------------------
+# Défaut vu à la fumée du 15/12 : Didier arrêté par une manœuvre (« arrived »), route_driver
+# tué (route pas ON : relance après kill sautée) puis rené (off/boot), STOP puis GO de David ->
+# « resume » sans relance, Didier planté jusqu'à un second « go ». Et un « go » pendant la mort
+# envoyait sa salve dans le vide puis l'expirait avant la renaissance. Mutations jouées le
+# 15/12 : condition retirée de decide -> test_t123_cas_a_un_seul_go_relance ; `corps_mort`
+# ignoré -> test_t123_cas_b_salve_attend_la_renaissance ; garde de séance retirée du nœud ->
+# test_t123_apres_la_fin_de_seance_go_sans_relance, test_fin_de_seance_vide_la_relance_retenue ;
+# garde `pending` retirée -> test_t123_relance_apres_kill_en_attente_pas_de_salve (et 3 autres).
+
+def _arrive_puis_kill(regisseur, monkeypatch, tmp_path, faults=(REBOOT,), duration_s=300):
+    """Séance, « aller voir banc » de David arrivé, puis kill de route_driver à 1005."""
+    n = _creer(regisseur, monkeypatch, tmp_path, list(faults), duration_s=duration_s)
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _odom(n, 1.0, 0.0, t=1001.0)
+    _aller_voir(n, "banc", t=1001.1)
+    assert _ordres(n)[-1]["name"] == "banc"
+    _etat_route(n, "goto"); _etat_route(n, "arrived")
+    _tick_a(n, 1005.0)                              # kill : route pas ON, relance sautée
+    assert ("route_reenable_skipped", {"after_kill": "reboot", "reason": "route était OFF"}) in _journal(n)
+    return n
+
+
+def test_t123_cas_a_un_seul_go_relance(regisseur, monkeypatch, tmp_path):
+    n = _arrive_puis_kill(regisseur, monkeypatch, tmp_path)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")             # renaissance
+    _voix(n, STOP_DAVID, t=1012.0)
+    _voix(n, GO_DAVID, t=1015.0)                    # UN seul go
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume", "rejoin": True}
+    assert _publie(n, "route") == ["on"]            # premier « on » de la salve, tout de suite
+    _etat_route(n, "on")
+    assert ("voice_relaunch_confirmed", {}) in _journal(n)
+
+
+def test_t123_relance_apres_kill_en_attente_pas_de_salve(regisseur, monkeypatch, tmp_path):
+    """Route ON au kill : la relance après kill, retenue par le STOP, part seule au tick
+    suivant le GO (comportement d'avant, non régressé) ; le GO ne lance pas de salve."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _tick_a(n, 1005.0)                              # kill, relance armée
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _voix(n, STOP_DAVID, t=1011.0)
+    _ticks(n, 1011.5, 1014.0)
+    assert _publie(n, "route") == []
+    _voix(n, GO_DAVID, t=1015.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
+    assert _publie(n, "route") == [] and n.voice.relaunching is False
+    _tick_a(n, 1015.1)
+    assert _publie(n, "route") == ["on"]
+    _etat_route(n, "on")
+    assert ("route_reenable", {"after_kill": ["reboot"]}) in _journal(n)
+
+
+def test_t123_cas_b_salve_attend_la_renaissance(regisseur, monkeypatch, tmp_path):
+    n = _arrive_puis_kill(regisseur, monkeypatch, tmp_path)
+    _voix(n, GO_DAVID, t=1006.0)                    # pendant la mort : rejoin sur l'état périmé
+    assert _voice_moves(n)[-1]["rejoin"] is True and n.voice.relaunching is True
+    _ticks(n, 1006.5, 1012.0)                       # 6 s de mort : plus que les 3 s de confirmation
+    assert _publie(n, "route") == []
+    assert "voice_relaunch_expired" not in [t for t, _ in _journal(n)]
+    _recevoir(n, "route_state_cause", json.dumps("boot"))   # renaissance
+    _tick_a(n, 1012.1)
+    assert _publie(n, "route") == ["on"]
+
+
+def test_t123_apres_la_fin_de_seance_go_sans_relance(regisseur, monkeypatch, tmp_path):
+    """Cas A, mais le GO arrive après la fin de séance : comportement d'avant (resume seul),
+    comme test_fin_de_seance_vide_la_relance_retenue ; hors séance, question ouverte (T123)."""
+    n = _arrive_puis_kill(regisseur, monkeypatch, tmp_path, duration_s=30)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _voix(n, STOP_DAVID, t=1012.0)
+    _ticks(n, 1012.5, 1030.0)                       # fin par durée à 1030
+    assert "scenario_end" in [t for t, _ in _journal(n)]
+    _voix(n, GO_DAVID, t=1040.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
+    _ticks(n, 1040.5, 1050.0)
+    assert _publie(n, "route") == []
+
+
+def test_t123_attente_bornee_dite_une_fois_puis_expiree(regisseur, monkeypatch, tmp_path):
+    """Relecture adverse du 15/12 : GO pendant la mort, route_driver ne renaît pas avant 30 s ->
+    l'attente est journalisée une fois, la salve expire, et la renaissance tardive ne relance
+    rien. Mutation (borne retirée) -> rouge."""
+    n = _arrive_puis_kill(regisseur, monkeypatch, tmp_path)
+    _voix(n, GO_DAVID, t=1006.0)
+    _ticks(n, 1006.5, 1040.0)
+    types_ = [t for t, _ in _journal(n)]
+    assert [p for t, p in _journal(n) if t == "voice_relaunch_waiting"] == [{"reason": "route_driver_mort"}]
+    assert types_.count("voice_relaunch_expired") == 1
+    assert _publie(n, "route") == []
+    n.horloge.t = 1041.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1041.5, 1050.0)
+    assert _publie(n, "route") == []

@@ -300,6 +300,10 @@ VOICE_MOVE_DEBOUNCE_S = 2.0
 VOICE_RELAUNCH_SENDS = 3
 VOICE_RELAUNCH_PERIOD_S = 0.5
 VOICE_RELAUNCH_CONFIRM_S = 3.0
+# T123 (relecture adverse du 15/12) : une salve armée pendant la mort de route_driver attend
+# sa renaissance au plus ce délai après son armement, puis EXPIRE — même borne que
+# ReenablePolicy.max_delay_s (relance après kill).
+VOICE_RELAUNCH_ATTENTE_MAX_S = 30.0
 
 VOICE_COMMANDS = ("go", "stop")
 VOICE_ORIGINES = (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER)
@@ -314,7 +318,8 @@ class VoiceDecision:
     reason: str | None = None    # pourquoi « ignored »
     speed: float | None = None   # route_speed à publier (hold : 0, resume : vitesse d'avant)
     # Lot M1 : en PLUS de l'effet, relancer la route (salve « on », comme
-    # relaunch) — « go » après une manœuvre « aller voir » terminée.
+    # relaunch) — « go » après une manœuvre « aller voir » terminée ; T123 (15/12) :
+    # aussi le « go » qui lève un arrêt vocal sur une route éteinte par un respawn.
     rejoin: bool = False
 
 
@@ -352,6 +357,11 @@ class VoiceMove:
        latché off + cause latchée boot), sinon ignoré avec cette raison
        (« route_off_par_david », « cause_inconnue », « etat_inconnu ») ;
        sinon « deja_en_marche ». Jamais de vitesse inventée ;
+     - T123 (15/12) : le « go » qui lève l'arrêt vocal relance AUSSI la route
+       (salve, `rejoin`) si le node le permet (`relance_a_la_levee` : en séance,
+       aucune relance après kill en attente) et aux MÊMES conditions que la
+       branche « route OFF » (route pas ON, `relaunch_refusal` None) : un seul
+       « go » fait ce qu'en faisaient deux ;
      - lot M1 : `rejoin` (le node le calcule par GotoPolicy.rejoin_allowed :
        Didier arrêté par une manœuvre que nous avons ordonnée, jamais contre
        un `off` de David) -> « go » relance AUSSI la route (salve), en plus
@@ -373,6 +383,8 @@ class VoiceMove:
         self._relaunch_since: float | None = None     # premier envoi de la salve, None = pas de relance
         self._relaunch_sent = 0
         self._relaunch_last: float | None = None
+        # T123 : instant d'ARMEMENT de la salve (borne l'attente de la renaissance, jamais déplacé).
+        self._relaunch_armed_at: float | None = None
 
     @property
     def hold_before(self) -> float | None:
@@ -403,11 +415,14 @@ class VoiceMove:
     def decide(self, cmd, now_s: float, *,
                route_on: bool, relaunch_refusal: str | None,
                speed_in_effect: float, rejoin: bool = False,
-               origine: str | None = CHAT_MOVE_ORIGINE_DAVID) -> VoiceDecision:
+               origine: str | None = CHAT_MOVE_ORIGINE_DAVID,
+               relance_a_la_levee: bool = False) -> VoiceDecision:
         """Décide l'effet d'un ordre et met l'état à jour (arrêt vocal posé
         ou levé, salve de relance armée). `origine` : celle de
-        chat_move.lire_chat_move (None = inconnue). Le node exécute : hold /
-        resume -> route_speed `speed` ; relance -> relaunch_due()."""
+        chat_move.lire_chat_move (None = inconnue). `relance_a_la_levee` (T123) :
+        le node autorise que le « go » qui lève l'arrêt relance aussi la route.
+        Le node exécute : hold / resume -> route_speed `speed` ; relance ->
+        relaunch_due()."""
         if cmd == CHAT_MOVE_PAUSE:
             # « Regarde ça » (lot « texte raccord », 18/11) : le sélecteur la traite lui-même ;
             # si une pause arrive jusqu'ici, personne ne relancera la route — c'est un
@@ -443,6 +458,14 @@ class VoiceMove:
             # Jamais plus vite que la vitesse en vigueur : le jitter du boîtier
             # (sous le seuil, donc arrêt maintenu) a pu la baisser un peu.
             speed = min(self.release_hold(), speed_in_effect)
+            if (not rejoin and relance_a_la_levee and not route_on
+                    and relaunch_refusal is None):
+                # T123 (15/12) : route éteinte par un respawn sous l'arrêt -> ce « go » relance
+                # AUSSI la route, aux MÊMES conditions que la branche « relaunch » ci-dessous
+                # (avant, il fallait un second « go » : Didier restait planté). Le node dit
+                # quand c'est permis (`relance_a_la_levee`).
+                self._arm_relaunch(now_s)
+                return VoiceDecision("resume", speed=speed, rejoin=True)
             return VoiceDecision("resume", speed=speed, rejoin=rejoin)
         if rejoin:
             return VoiceDecision("rejoin", rejoin=True)
@@ -474,6 +497,7 @@ class VoiceMove:
     def _arm_relaunch(self, now_s: float) -> None:
         if self._relaunch_since is None:
             self._relaunch_since = now_s
+            self._relaunch_armed_at = now_s
             self._relaunch_sent = 0
             self._relaunch_last = None
 
@@ -508,13 +532,28 @@ class VoiceMove:
         self._cancel_relaunch()
         return True
 
-    def relaunch_due(self, now_s: float, held: bool = False) -> Tuple[bool, bool]:
+    def relaunch_due(self, now_s: float, held: bool = False,
+                     corps_mort: bool = False) -> Tuple[bool, bool]:
         """-> (envoyer « on » maintenant ?, relance expirée ?). Au plus
         VOICE_RELAUNCH_SENDS envois, espacés de VOICE_RELAUNCH_PERIOD_S.
         `held` (vitesse tenue nulle, 28/11 : fader à 0, panne `speed` à 0) : aucun
         envoi — route_driver renaît à la vitesse de son launch, un « on » le ferait
-        rouler au-dessus de la vitesse tenue ; la salve expire comme d'habitude."""
+        rouler au-dessus de la vitesse tenue ; la salve expire comme d'habitude.
+        `corps_mort` (T123, 15/12 : route_driver tué, pas encore rené) : les « on »
+        partiraient dans le vide et la salve expirait avant la renaissance — aucun
+        envoi, aucune expiration, l'horloge de confirmation repart ; la salve complète
+        part à la renaissance. Testé AVANT l'expiration et avant `held`. Attente BORNÉE
+        (relecture adverse du 15/12 : un « on » 200 s après le « go », sur un état figé) :
+        VOICE_RELAUNCH_ATTENTE_MAX_S après l'ARMEMENT, la salve expire."""
         if self._relaunch_since is None:
+            return False, False
+        if corps_mort:
+            if now_s - self._relaunch_armed_at >= VOICE_RELAUNCH_ATTENTE_MAX_S:
+                self._cancel_relaunch()
+                return False, True
+            self._relaunch_since = now_s
+            self._relaunch_sent = 0
+            self._relaunch_last = None
             return False, False
         if now_s - self._relaunch_since >= VOICE_RELAUNCH_CONFIRM_S:
             self._cancel_relaunch()
@@ -538,6 +577,7 @@ class VoiceMove:
 
     def _cancel_relaunch(self) -> None:
         self._relaunch_since = None
+        self._relaunch_armed_at = None
         self._relaunch_sent = 0
         self._relaunch_last = None
 
