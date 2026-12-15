@@ -629,7 +629,8 @@ WHITELIST_BASE_GRAVEE = {
     "sono/audio", "sono/relais",
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
-                            "camera_source", "jeu/console"}
+                            "camera_source", "jeu/console",
+                            "sim/partenaire_cmd"}   # lot T101 : les flèches de la page scène
 
 
 def _publishers_de_base(domaine):
@@ -717,7 +718,7 @@ def test_topics_interdits_et_en_lecture_seule_jamais_publiables(topic, rehearsal
 
 @pytest.mark.parametrize("topic,valeur", [
     ("route", '"on"'), ("route", '"restart"'), ("route_speed", "0.5"),
-    ("rehearsal/cmd", '"start"'),
+    ("rehearsal/cmd", '"start"'), ("sim/partenaire_cmd", '{"dx": 1, "dy": 0}'),
 ])
 def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -740,6 +741,7 @@ def test_cmd_repetition_refusee_par_defaut_et_quand_desactivee(topic, valeur):
     ("route_speed", "0", 0),
     ("rehearsal/cmd", '"start"', "start"),
     ("rehearsal/cmd", '"stop"', "stop"),
+    ("sim/partenaire_cmd", '{"dx": -1, "dy": 1}', {"dx": -1, "dy": 1}),
 ])
 def test_cmd_repetition_acceptee_quand_activee(topic, valeur, attendu):
     raw = '{{"type":"cmd","topic":"{}","value":{}}}'.format(topic, valeur)
@@ -861,7 +863,7 @@ def _lire(nom):
 # Les tests « de page » lisent leur concaténation, comme le navigateur les enchaîne.
 SCENE_SCRIPTS = ["scene.js", "scene_audio.js", "scene_led.js", "scene_conversation.js", "scene_corps.js",
                  "scene_vues.js", "scene_coulisses.js", "scene_jeu.js", "scene_editeur.js",
-                 "scene_appareils.js", "scene_demarrage.js"]
+                 "scene_appareils.js", "scene_partenaire.js", "scene_demarrage.js"]
 
 
 def _lire_scene():
@@ -1183,6 +1185,16 @@ def test_pont_repetition_demandee_hors_simulation_est_ignoree_et_dite(pont, monk
     assert noeud.hello_message("c1")["rehearsal"] is False
     erreurs = [t for niveau, t in noeud.journal.lignes if niveau == "error"]
     assert len(erreurs) == 1 and "rehearsal_enabled IGNORÉ" in erreurs[0]
+
+
+def test_pont_fleches_du_partenaire_au_contrat_de_la_sim(pont, monkeypatch):
+    """Lot T101 : la direction envoyée par la page part sur sim/partenaire_cmd telle que
+    partenaire_sim_node la lit (theatre_contrats.partenaire) ; sans répétition, pas de publisher."""
+    from theatre_contrats import partenaire
+    assert "sim/partenaire_cmd" not in _creer_noeud(pont, monkeypatch).publishers
+    noeud = _creer_noeud(pont, monkeypatch, rehearsal_enabled=True)
+    noeud.publish_cmd("sim/partenaire_cmd", {"dx": 1, "dy": -1})
+    assert [partenaire.lire_commande(m.msg) for m in noeud.publishers["sim/partenaire_cmd"].messages] == [(1, -1)]
 
 
 def test_pont_etats_latches_et_flux_sans_publisher(pont, monkeypatch):

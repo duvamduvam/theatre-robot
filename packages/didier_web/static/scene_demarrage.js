@@ -35,6 +35,7 @@ installerVues();
 installerEditeur();
 installerCoulisses();
 installerAudio();
+installerPartenaire();
 // Tout est inerte et la répétition masquée jusqu'au premier hello du serveur.
 installerPerception();
 installerExterieur();

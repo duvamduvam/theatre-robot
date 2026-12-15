@@ -41,6 +41,7 @@
  *   scene_jeu.js           panneau « Jeu », gros STOP, battement
  *   scene_editeur.js       éditeur des données
  *   scene_appareils.js     tuile « Appareils »
+ *   scene_partenaire.js    partenaire de scène aux flèches du clavier (T101, sim)
  *   scene_demarrage.js     EN DERNIER : installation des panneaux, puis connexion
  */
 
