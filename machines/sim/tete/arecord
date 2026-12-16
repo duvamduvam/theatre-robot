@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Faux `arecord` de la tête de la sim (T121, 16/12) : un micro MUET, du silence au rythme réel.
+
+POURQUOI : sans micro (`arecord: audio open error`), `_listen_for_utterance` rend None avant
+la continuation, le rattrapage et le tour spontané ; l'épreuve `conversation` ne pouvait donc
+contrôler aucune des trois. Monté par docker-compose.tete.yml en /usr/local/bin/arecord (devant
+/usr/bin dans le PATH du conteneur) : `audio/mic.py` l'appelle par son nom, le code de prod
+n'est pas touché, et rien de ceci ne part sur un Pi (machines/sim/ seulement).
+
+QUOI : lit `-r` (taux) et `-c` (voies) comme arecord, écrit des trames S16_LE nulles de 20 ms
+cadencées sur l'horloge monotone (un ALSA `null` débite sans fin : 9 Go en 3 s, mesuré le
+16/12). SIGTERM (mic.stop) et tube fermé : sortie propre.
+"""
+import signal
+import sys
+import time
+
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+
+
+def _option(args: list, nom: str, defaut: int) -> int:
+    return int(args[args.index(nom) + 1]) if nom in args else defaut
+
+
+def main(args: list) -> None:
+    taux, voies = _option(args, "-r", 8000), _option(args, "-c", 1)
+    trame = bytes(taux * voies * 2 // 50)   # 20 ms, 2 octets par échantillon
+    sortie, t = sys.stdout.buffer, time.monotonic()
+    while True:
+        sortie.write(trame)
+        sortie.flush()
+        t += 0.02
+        time.sleep(max(0.0, t - time.monotonic()))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

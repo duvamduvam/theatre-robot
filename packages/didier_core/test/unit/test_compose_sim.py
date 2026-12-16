@@ -7,6 +7,7 @@ l'environnement, un conteneur privilégié ou relancé seul, gz-transport hors d
 conteneur robot qui n'est plus celui du Pi, l'échafaudage pid partagé passé dans un compose ARM.
 """
 import ast
+import os
 import pathlib
 import re
 
@@ -331,6 +332,25 @@ def test_la_surcouche_tete_ne_touche_que_la_vision_et_monte_les_deux_secrets_en_
                        "CHAT_LLM_FOURNISSEUR": "${CHAT_LLM_FOURNISSEUR:-auto}"}
     assert v["volumes"] == [
         "${HOME}/.config/didier/vision-conf-secret:/home/ros2_ws/src/vision/conf/secret:ro",
-        "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro"]
+        "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro",
+        "./tete/arecord:/usr/local/bin/arecord:ro"]
     # Le banc monte la même clé au même endroit.
     assert "${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro" in _compose(BANC)["services"]["vision"]["volumes"]
+
+
+def test_t121_le_micro_muet_de_la_tete_rend_du_silence_au_rythme_reel():
+    """T121 (16/12) : le faux arecord de la tête débite du silence à 16 kHz S16 mono, soit
+    32 000 octets par seconde, pas plus (un ALSA `null` débitait 9 Go en 3 s)."""
+    import subprocess
+    import time
+    arecord = SIM / "tete" / "arecord"
+    assert os.access(arecord, os.X_OK)
+    p = subprocess.Popen([str(arecord), "-q", "-D", "casque_mic", "-f", "S16_LE", "-r", "16000",
+                          "-c", "1", "-t", "raw"], stdout=subprocess.PIPE)
+    lu, fin = b"", time.monotonic() + 1.0
+    while time.monotonic() < fin:
+        lu += os.read(p.stdout.fileno(), 65536)
+    p.terminate()
+    assert p.wait(timeout=2) == 0                    # SIGTERM de mic.stop : sortie propre
+    assert 28_000 <= len(lu) <= 36_000, len(lu)      # 1 s à 32 000 octets/s, à ±12 %
+    assert lu.count(0) == len(lu)                    # que du silence
