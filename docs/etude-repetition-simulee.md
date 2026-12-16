@@ -1025,10 +1025,10 @@ révisées par la revue adversariale du 22/10, décisions D1-D7 du coordinateur)
 | autre que go/stop | — | `ignored` / `invalide` |
 | go reçu < 2 s après un go | — | `ignored` / `rebond` (`VOICE_MOVE_DEBOUNCE_S`) — **jamais** sur « stop » |
 | stop | toujours (même HORS séance, même pendant une lubie stop) | `hold` : `route_speed 0` **republié** (idempotent) ; arrêt vocal TOUJOURS posé s'il n'y en a pas (même pendant une lubie) — la vitesse déjà retenue n'est jamais écrasée |
-| go | hors séance (avant START, après la fin) | `ignored` / `hors_seance` |
+| go | hors séance (avant START, après la fin) | mêmes lignes qu'en séance (lot S1, 25/11 : la séance ne compte plus pour la marche, seuls les GESTES « didier » sont refusés `hors_seance` ; test `test_voix_hors_seance_un_stop_n_est_jamais_ignore`) ; sauf T123 : le go qui lève l'arrêt rend la vitesse sans relancer la route, et un go pendant la mort de route_driver se décide sur l'état figé |
 | go | lubie active (cible `speed`) | `close_lubie` : fermée `closed_by: "voix"`, la vitesse EN VIGUEUR est rendue (le fader, lui, ne rend rien) ; avec un arrêt vocal, il tombe aussi et UNE seule vitesse part, min(retenue, en vigueur) |
 | go | arrêt vocal | `resume` : la vitesse retenue, plafonnée à la vitesse en vigueur |
-| go | route OFF, `route_state` latché « off » ET `route_state_cause` latchée « boot » | `relaunch` : salve de 3 « on » à 0,5 s, `voice_relaunch_confirmed` seulement à l'état latché « on », `voice_relaunch_expired` après 3 s |
+| go | route OFF, `route_state` latché « off » ET `route_state_cause` latchée « boot » | `relaunch` : salve de « on » toutes les 0,5 s JUSQU'À l'état latché « on » (`voice_relaunch_confirmed`), `voice_relaunch_expired` après 3 s sans confirmation (T123, 16/12 : plus de plafond de 3 envois) |
 | go | route OFF, cause « cmd » ou `off` vu sur `route` | `ignored` / `route_off_par_david` |
 | go | route OFF, cause jamais reçue / état latché pas « off » | `ignored` / `cause_inconnue` / `etat_inconnu` |
 | go | en route, rien d'arrêté | `ignored` / `deja_en_marche` |
@@ -1036,9 +1036,19 @@ révisées par la revue adversariale du 22/10, décisions D1-D7 du coordinateur)
 **T123 (15/12)** : en séance, le « go » qui lève un arrêt vocal relance AUSSI la route
 (`resume` + `rejoin`, salve) si elle est OFF et relançable (mêmes conditions que la ligne
 `relaunch`) et qu'aucune relance après kill n'attend (elle part seule à la levée) ; hors
-séance, le premier « go » rend seulement la vitesse (question ouverte, T123). Une salve armée
+séance, le premier « go » rend seulement la vitesse (tranché par David le 15/12 : gardé tel quel). Une salve armée
 pendant la mort de route_driver attend sa renaissance sans envoi (`voice_relaunch_waiting`,
 dit une fois), au plus 30 s après son armement, puis expire (`voice_relaunch_expired`).
+Go PENDANT la mort de route_driver (16/12), EN SÉANCE seulement : sans relance après kill en
+attente, l'état latché figé est périmé ; le régisseur décide sur celui qui vaudra à la renaissance
+(off, cause « boot ») — route ON au kill sans reprise, STOP puis GO : `resume` + `rejoin`, aucun
+« on » pendant la mort, un seul go ; sans arrêt : `relaunch`. Un `off` de David (vu sur `route`,
+ou état figé « off » de cause « cmd ») refuse toujours. Une relance après kill en attente garde le
+chemin d'avant (pas de salve) ; hors séance, l'état figé décide, comme avant. Vitesse tenue
+(relecture adverse du 16/12) : republiée à la cause « boot », à chaque état reçu, et AVANT chaque
+« on » du régisseur (salve vocale comme relance après kill) tant que route_driver n'a pas confirmé
+(premier « on » ou « goto ») — sinon, pas encore apparié sur `route_speed`, il roulerait à la
+vitesse de son launch.
 
 **Cause latchée (D1)** : route_driver publie `route_state_cause`
 (TRANSIENT_LOCAL des deux côtés, JSON `"boot"` | `"cmd"`) — « boot » au

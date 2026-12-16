@@ -382,18 +382,26 @@ def test_voix_release_hold_et_fin_de_seance():
     assert w.fin_de_seance() is True and not w.relaunching
 
 
-def test_voix_salve_de_relance_3_envois_puis_expiration():
+def test_t123_salve_renvoie_jusqu_a_l_expiration():
+    """T123 (16/12) : plus de plafond de 3 envois — « on » toutes les 0,5 s jusqu'à la
+    confirmation ou l'expiration à 3 s (mutations : test_relance_sous_arret.py, section T123 suite)."""
     v = VoiceMove()
     assert v.relaunch_due(0.0) == (False, False)          # rien d'armé
-    v.decide("go", 100.0, **_ctx(**_RELANCABLE))
-    assert v.relaunch_due(100.0) == (True, False)
-    assert v.relaunch_due(100.2) == (False, False)
-    assert v.relaunch_due(100.5) == (True, False)
-    assert v.relaunch_due(101.0) == (True, False)
-    assert v.relaunch_due(101.5) == (False, False)        # 3 envois, pas un de plus
-    assert v.relaunch_due(102.9) == (False, False)
-    assert v.relaunch_due(103.0) == (False, True)         # jamais confirmée : expirée, dite
-    assert not v.relaunching and v.relaunch_due(104.0) == (False, False)
+    v.decide("go", 0.0, **_ctx(**_RELANCABLE))
+    assert [v.relaunch_due(t) for t in (0.0, 0.2, 0.5, 1.0, 1.5, 2.0, 2.4, 2.5, 2.9)] == [
+        (True, False), (False, False), (True, False), (True, False), (True, False),
+        (True, False), (False, False), (True, False), (False, False)]
+    assert v.relaunch_due(3.0) == (False, True)           # jamais confirmée : expirée, dite, aucun envoi
+    assert not v.relaunching and v.relaunch_due(3.5) == (False, False)
+
+
+def test_t123_salve_confirmee_plus_aucun_envoi():
+    v = VoiceMove()
+    v.arm_relaunch(0.0)
+    assert v.relaunch_due(0.0) == (True, False)
+    assert v.relaunch_due(0.5) == (True, False)
+    assert v.note_state("on") is True                     # confirmée à 0,7 s
+    assert [v.relaunch_due(t) for t in (1.0, 1.5, 3.0, 3.5)] == [(False, False)] * 4
 
 
 def test_voix_relance_confirmee_par_l_etat_latche_seulement():
@@ -468,9 +476,8 @@ def test_t123_salve_attend_la_renaissance():
     assert v.relaunch_due(1.0, corps_mort=True) == (False, False)
     assert v.relaunch_due(5.0, corps_mort=True) == (False, False)   # au-delà de 3 s : pas expirée
     assert v.relaunch_due(5.1) == (True, False)                     # renaissance : la salve part
-    assert v.relaunch_due(5.6) == (True, False)
-    assert v.relaunch_due(6.1) == (True, False)
-    assert v.relaunch_due(7.9) == (False, False)
+    # T123 (16/12) : la salve dure jusqu'à l'expiration, plus de plafond de 3 envois.
+    assert [v.relaunch_due(t) for t in (5.6, 6.1, 6.6, 7.1, 7.6, 7.9)] == [(True, False)] * 5 + [(False, False)]
     assert v.relaunch_due(8.0) == (False, True)                     # 3,0 s après le dernier « mort »
     # Des « on » partis avant la mort : la salve complète repart à la renaissance.
     w = VoiceMove()
@@ -478,8 +485,7 @@ def test_t123_salve_attend_la_renaissance():
     assert w.relaunch_due(0.0) == (True, False)
     assert w.relaunch_due(0.5) == (True, False)
     assert w.relaunch_due(1.0, corps_mort=True) == (False, False)
-    assert [w.relaunch_due(t) for t in (1.1, 1.6, 2.1, 2.6)] == [
-        (True, False), (True, False), (True, False), (False, False)]
+    assert [w.relaunch_due(t) for t in (1.1, 1.6, 2.1, 2.6, 3.1, 3.6, 3.9)] == [(True, False)] * 6 + [(False, False)]
     assert w.relaunch_due(4.0) == (False, True)
 
 
@@ -517,6 +523,35 @@ def test_reenable_ceinture_off_vu_sur_route_tient_apres_un_reboot():
     assert p.off_by_cmd is False
     p.note_state("off", 12.0)                                        # respawn après kill
     assert p.voice_relaunch_refusal() is None
+
+
+def test_t123_renaissance_juste_apres_un_envoi_renvoie_tout_de_suite():
+    """Relecture adverse du 16/12 (R6) : la mort oublie le dernier envoi ; sinon le premier « on »
+    après la renaissance attendait la fin de la période."""
+    v = VoiceMove()
+    v.arm_relaunch(10.0)
+    assert v.relaunch_due(10.0) == (True, False)
+    assert v.relaunch_due(10.1, corps_mort=True) == (False, False)
+    assert v.relaunch_due(10.2) == (True, False)
+
+
+def test_t123_refus_corps_mort_seulement_contre_un_off_de_david():
+    """T123 (16/12) : route_driver mort sans relance après kill, l'état figé est périmé ;
+    seul un `off` de David refuse. Sans `corps_mort`, rien ne change."""
+    p = ReenablePolicy()
+    p.note_route_cmd("on"); p.note_cause("boot"); p.note_state("on", 0.0)   # route ON figée au kill
+    assert p.voice_relaunch_refusal() == "etat_inconnu"
+    assert p.voice_relaunch_refusal(corps_mort=True) is None
+    q = ReenablePolicy()
+    q.note_route_cmd("on"); q.note_cause("cmd"); q.note_state("on", 0.0)   # route lancée par David
+    assert q.voice_relaunch_refusal() == "route_off_par_david"
+    assert q.voice_relaunch_refusal(corps_mort=True) is None
+    q.note_route_cmd("off")                                          # `off` de David vu pendant la mort
+    assert q.voice_relaunch_refusal(corps_mort=True) == "route_off_par_david"
+    r = ReenablePolicy()
+    r.note_route_cmd("on"); r.note_cause("cmd"); r.note_state("off", 0.0)  # off de cause « cmd », `off` pas vu
+    assert r.off_by_cmd is False
+    assert r.voice_relaunch_refusal(corps_mort=True) == "route_off_par_david"
 
 
 def test_t123_attente_de_la_renaissance_bornee_a_30_s():

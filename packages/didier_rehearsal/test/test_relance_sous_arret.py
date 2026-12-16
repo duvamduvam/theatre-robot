@@ -606,3 +606,232 @@ def test_t123_attente_bornee_dite_une_fois_puis_expiree(regisseur, monkeypatch, 
     _etat_route(n, "off", cause="boot")
     _ticks(n, 1041.5, 1050.0)
     assert _publie(n, "route") == []
+
+
+# --- T123 suite (16/12) : go pendant la mort de route_driver, salve jusqu'à confirmation ---
+# Relevés (1) et (2) de la relecture adverse du 15/12. (1) kill `reenable: false` route ON, STOP
+# et GO pendant la mort : l'état latché figé « on » faisait rendre la vitesse seule, il fallait un
+# second go après la renaissance. Le nœud décide désormais sur l'état de la renaissance (off/boot,
+# `perime` dans _voice_move, ReenablePolicy.voice_relaunch_refusal(corps_mort=True)), sauf si une
+# relance après kill attend. (2) la salve s'arrêtait à 3 « on » en 1 s, perdus si route_driver
+# s'abonne à `route` plus tard : elle renvoie toutes les 0,5 s jusqu'à confirmation ou 3 s.
+# Mutations jouées le 16/12, toutes rouges :
+#   - plafond de 3 envois remis -> test_director.py::test_t123_salve_renvoie_jusqu_a_l_expiration,
+#     test_t123_salve_attend_la_renaissance, test_director_node.py::test_voix_go_apres_kill_…,
+#     test_t123_suite_salve_six_on_puis_expiree ;
+#   - `perime` forcé à faux -> test_t123_suite_stop_go_pendant_la_mort_un_seul_go,
+#     test_t123_suite_go_sans_arret_pendant_la_mort_relance ;
+#   - garde `pending` retirée de `perime` -> test_t123_suite_relance_apres_kill_armee_pas_de_salve[sans_stop] ;
+#   - branche `corps_mort` de voice_relaunch_refusal qui rend toujours None ->
+#     test_director.py::test_t123_refus_corps_mort_seulement_contre_un_off_de_david,
+#     test_t123_suite_off_de_david_pendant_la_mort_aucun_on.
+
+def _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path, duration_s=300):
+    """Séance route ON, fader de David à 0,3 (≠ 0,5 du launch), kill sans reprise à 1005."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT_SANS_REPRISE], duration_s=duration_s)
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _fader(n, "0.3")
+    _tick_a(n, 1005.0)
+    assert "fault_start" in [t for t, _ in _journal(n)] and n.reenable.pending() == []
+    return n
+
+
+def test_t123_suite_stop_go_pendant_la_mort_un_seul_go(regisseur, monkeypatch, tmp_path):
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path)
+    _voix(n, STOP_DAVID, t=1006.0)
+    _voix(n, GO_DAVID, t=1008.0)                    # UN seul go, pendant la mort
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume", "rejoin": True}
+    _ticks(n, 1008.5, 1012.0)
+    assert _publie(n, "route") == []                # aucun « on » dans le vide
+    assert _publie(n, "route_speed") == ["0", "0.3"]
+    n.horloge.t = 1012.2
+    _recevoir(n, "route_state_cause", json.dumps("boot"))   # renaissance : la vitesse d'abord…
+    assert _publie(n, "route_speed") == ["0", "0.3", "0.3"] and _publie(n, "route") == []
+    assert ("route_speed_retablie", {"quand": "boot", "speed": 0.3}) in _journal(n)
+    _tick_a(n, 1012.3)                              # …puis le « on », au tick
+    assert _publie(n, "route") == ["on"]
+    _etat_route(n, "on")
+    assert ("voice_relaunch_confirmed", {}) in _journal(n)
+
+
+def test_t123_suite_go_sans_arret_pendant_la_mort_relance(regisseur, monkeypatch, tmp_path):
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path)
+    _voix(n, GO_DAVID, t=1008.0)                    # avant : ignored / deja_en_marche
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "relaunch"}
+    _ticks(n, 1008.5, 1012.0)
+    assert _publie(n, "route") == []
+    n.horloge.t = 1012.2
+    _etat_route(n, "off", cause="boot")
+    _tick_a(n, 1012.3)
+    assert _publie(n, "route") == ["on"]
+
+
+def test_t123_suite_off_de_david_pendant_la_mort_aucun_on(regisseur, monkeypatch, tmp_path):
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path)
+    _voix(n, STOP_DAVID, t=1006.0)
+    _recevoir(n, "route", "off")                    # David coupe la route pendant la mort
+    _voix(n, GO_DAVID, t=1008.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
+    n.horloge.t = 1012.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1012.5, 1050.0)
+    assert _publie(n, "route") == []
+
+
+@pytest.mark.parametrize("avec_stop", [True, False], ids=["stop", "sans_stop"])
+def test_t123_suite_relance_apres_kill_armee_pas_de_salve(regisseur, monkeypatch, tmp_path, avec_stop):
+    """REBOOT (reprise armée) : le go pendant la mort ne lance pas de salve, la relance après
+    kill part seule après la renaissance (chemin d'avant, inchangé)."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _tick_a(n, 1005.0)                              # kill, relance armée
+    assert n.reenable.pending() == ["reboot"]
+    if avec_stop:
+        _voix(n, STOP_DAVID, t=1006.0)
+    _voix(n, GO_DAVID, t=1008.0)
+    assert _voice_moves(n)[-1] == ({"cmd": "go", "origine": "david", "effect": "resume"} if avec_stop else
+                                   {"cmd": "go", "origine": "david", "effect": "ignored",
+                                    "reason": "deja_en_marche"})
+    assert n.voice.relaunching is False
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1011.0)
+    assert _publie(n, "route") == ["on"]            # relance après kill (not_before = 1011)
+    _etat_route(n, "on")
+    assert ("route_reenable", {"after_kill": ["reboot"]}) in _journal(n)
+
+
+def test_t123_suite_apres_la_fin_de_seance_resume_seul(regisseur, monkeypatch, tmp_path):
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path, duration_s=30)
+    _voix(n, STOP_DAVID, t=1006.0)
+    _ticks(n, 1006.5, 1030.0)                       # fin par durée à 1030, route_driver toujours mort
+    assert "scenario_end" in [t for t, _ in _journal(n)]
+    _voix(n, GO_DAVID, t=1040.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume"}
+    n.horloge.t = 1041.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1041.5, 1050.0)
+    assert _publie(n, "route") == []
+
+
+def _go_sur_off_boot(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _etat_route(n, "off", cause="boot")
+    _cmd(n, "start")
+    _voix(n, GO_DAVID, t=1001.0)
+    assert _voice_moves(n) == [{"cmd": "go", "origine": "david", "effect": "relaunch"}]
+    return n
+
+
+def test_t123_suite_salve_six_on_puis_expiree(regisseur, monkeypatch, tmp_path):
+    n = _go_sur_off_boot(regisseur, monkeypatch, tmp_path)
+    _ticks(n, 1001.5, 1003.5)
+    assert _publie(n, "route") == ["on"] * 6        # 1001,0 … 1003,5, aucun état « on » reçu
+    assert "voice_relaunch_expired" not in [t for t, _ in _journal(n)]
+    _ticks(n, 1004.0, 1006.0)
+    assert _publie(n, "route") == ["on"] * 6
+    assert [t for t, _ in _journal(n)].count("voice_relaunch_expired") == 1
+
+
+def test_t123_suite_stop_coupe_la_salve(regisseur, monkeypatch, tmp_path):
+    n = _go_sur_off_boot(regisseur, monkeypatch, tmp_path)
+    _tick_a(n, 1001.5)
+    _voix(n, STOP_DAVID, t=1002.2)                  # 1,2 s après le go
+    assert ("voice_relaunch_cancelled", {"by": "stop"}) in _journal(n)
+    _ticks(n, 1002.5, 1006.0)
+    assert _publie(n, "route") == ["on", "on"]
+    assert "voice_relaunch_expired" not in [t for t, _ in _journal(n)]
+
+
+# --- T123, relecture adverse du 16/12 : vitesse tenue avant chaque « on », séance seulement ---
+# A1 : la salve insiste jusqu'à ce qu'un « on » passe, mais la vitesse tenue ne partait qu'à la
+# cause « boot » et à chaque état : route_driver pas encore apparié sur `route_speed` s'allumait à
+# la vitesse de son launch. Tant que la renaissance n'est pas confirmée, chaque « on » du régisseur
+# (salve vocale, relance après kill) est précédé de la vitesse tenue (_retablir_vitesse("avant_on")).
+# R1 : `perime` ne vaut qu'en séance (hors séance : gardé tel quel, décision de David du 15/12).
+# Mutations jouées le 16/12, toutes rouges :
+#   - appel « avant_on » retiré de la salve vocale -> test_t123_rel_salve_vitesse_avant_chaque_on ;
+#   - appel « avant_on » retiré de la relance après kill -> test_t123_rel_relance_apres_kill_vitesse_avant_chaque_on ;
+#   - `_en_seance()` retiré de `perime` -> test_t123_rel_hors_seance_go_pendant_la_mort_comme_avant ;
+#   - `_relaunch_last = None` retiré de la branche `corps_mort` de relaunch_due ->
+#     test_director.py::test_t123_renaissance_juste_apres_un_envoi_renvoie_tout_de_suite.
+
+def _route_et_vitesse(n, depuis):
+    """Publications sur `route` et `route_speed`, dans l'ordre, à partir de l'indice `depuis`."""
+    return [(t, m.msg) for t, m in n.publies[depuis:] if t in ("route", "route_speed")]
+
+
+def test_t123_rel_salve_vitesse_avant_chaque_on(regisseur, monkeypatch, tmp_path):
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path)   # fader 0,3
+    _voix(n, GO_DAVID, t=1008.0)
+    assert _voice_moves(n)[-1]["effect"] == "relaunch"
+    _ticks(n, 1008.5, 1012.0)
+    depuis = len(n.publies)
+    n.horloge.t = 1012.2
+    _recevoir(n, "route_state_cause", json.dumps("boot"))   # renaissance, aucun état encore
+    for t in (1012.5, 1013.0, 1013.5):
+        _tick_a(n, t)
+    _etat_route(n, "on")                                     # confirmée : plus rien après
+    _ticks(n, 1014.0, 1016.0)
+    assert _route_et_vitesse(n, depuis) == [
+        ("route_speed", "0.3"),                              # cause « boot »
+        ("route_speed", "0.3"), ("route", "on"),
+        ("route_speed", "0.3"), ("route", "on"),
+        ("route_speed", "0.3"), ("route", "on"),
+        ("route_speed", "0.3")]                              # état « on »
+    assert [p for t, p in _journal(n) if t == "route_speed_retablie"].count(
+        {"quand": "avant_on", "speed": 0.3}) == 3
+
+
+def test_t123_rel_relance_apres_kill_vitesse_avant_chaque_on(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _fader(n, "0.3")
+    _tick_a(n, 1005.0)                              # kill, relance armée (not_before 1011)
+    depuis = len(n.publies)
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1012.0)
+    _etat_route(n, "on")
+    assert _route_et_vitesse(n, depuis) == [
+        ("route_speed", "0.3"), ("route_speed", "0.3"),     # cause « boot », état « off »
+        ("route_speed", "0.3"), ("route", "on"),            # 1011
+        ("route_speed", "0.3"), ("route", "on"),            # 1012 (retry_s)
+        ("route_speed", "0.3")]                             # état « on »
+    assert ("route_reenable", {"after_kill": ["reboot"]}) in _journal(n)
+
+
+@pytest.mark.parametrize("reprise", [False, True], ids=["salve", "relance_apres_kill"])
+def test_t123_rel_vitesse_du_launch_rien_de_plus(regisseur, monkeypatch, tmp_path, reprise):
+    """Fader à la vitesse du launch (0,5) : rien de plus sur `route_speed` qu'avant."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [REBOOT if reprise else REBOOT_SANS_REPRISE])
+    _relance_prete(regisseur, monkeypatch, n)
+    _seance_route_on(n)
+    _tick_a(n, 1005.0)
+    if not reprise:
+        _voix(n, GO_DAVID, t=1008.0)
+    _ticks(n, 1008.5, 1009.5)                       # le tick tourne pendant la mort
+    n.horloge.t = 1010.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1010.5, 1012.0)
+    assert _publie(n, "route") == (["on", "on"] if reprise else ["on"] * 4)
+    assert _publie(n, "route_speed") == []
+    assert "route_speed_retablie" not in [t for t, _ in _journal(n)]
+
+
+def test_t123_rel_hors_seance_go_pendant_la_mort_comme_avant(regisseur, monkeypatch, tmp_path):
+    """Kill sans reprise route ON, fin de séance (STOP de la page), GO pendant la mort : l'état figé
+    « on » décide, comme avant le 16/12 -> `deja_en_marche`, aucun « on » après la renaissance."""
+    n = _route_on_kill_sans_reprise(regisseur, monkeypatch, tmp_path)
+    _cmd(n, "stop")
+    assert "scenario_end" in [t for t, _ in _journal(n)]
+    _voix(n, GO_DAVID, t=1008.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "ignored",
+                                   "reason": "deja_en_marche"}
+    n.horloge.t = 1012.0
+    _etat_route(n, "off", cause="boot")
+    _ticks(n, 1012.5, 1030.0)
+    assert _publie(n, "route") == []
