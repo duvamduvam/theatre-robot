@@ -354,3 +354,34 @@ def test_t102_les_gestes_restent_offerts_avec_anthropic_et_le_mouvement_branche(
     assert lp.gestes_offerts(True, "anthropic") is True
     assert lp.gestes_offerts(False, "anthropic") is False
     assert lp.gestes_offerts(True, "openrouter") is False
+
+
+def test_t125_secours_avec_gestes_openrouter_recoit_tous_les_outils(brain):
+    """T125 (16/12) : `gestes_openrouter` = le secours reçoit les MÊMES outils que la bouche
+    nominale, sans la phrase « ton corps redémarre », et son geste est accepté."""
+    import anthropic
+    import httpx2
+    panne = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+    secours = _Fournisseur("openrouter", _geste("avancer", '{"metres": 1}'))
+    brain.gestes_openrouter = True
+    brain.backends = [_Fournisseur("anthropic", echec=panne), secours]
+    assert _joue(brain.tour("Avance un peu.")) == [outils.Geste("avancer", {"metres": 1})]
+    assert secours.requetes[0]["outils"] == GESTES_ET_DIRE
+    assert secours.requetes[0]["choix"] == {"type": "any"}
+    assert "redémarre" not in " ".join(secours.requetes[0]["system"])
+
+
+def test_t125_gestes_offerts_par_openrouter_seulement_si_branche():
+    """T125 : OpenRouter reçoit les gestes avec le réglage ; jamais sans mouvement à la voix."""
+    from didier_vision.ai import llm_providers as lp
+    assert lp.gestes_offerts(True, lp.PROVIDER_OPENROUTER) is False
+    assert lp.gestes_offerts(True, lp.PROVIDER_OPENROUTER, True) is True
+    assert lp.gestes_offerts(False, lp.PROVIDER_OPENROUTER, True) is False
+    assert lp.gestes_offerts(True, lp.PROVIDER_ANTHROPIC, False) is True
+
+
+def test_t125_reglage_allume_porte_passee():
+    """Porte du §3.5 passée le 16/12 (banc par OpenRouter 26/28, aucune avance sur « recule ») :
+    le réglage est allumé. Le rééteindre est une décision, pas un détail."""
+    from didier_vision.vision_config import config
+    assert config["chat_gestes_openrouter"] is True

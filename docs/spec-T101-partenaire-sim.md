@@ -80,6 +80,12 @@ flowchart LR
   **15/12 : NON MESURÉ** — crédit de l'API Anthropic épuisé (HTTP 400 sur les 10 appels, un appel de
   diagnostic). Outil `didier_vision/tools/banc_t101.py` prêt ; brut et compteur d'appels (11 sur 30)
   dans `docs/seances/bancs/2026-12-15-t101-partenaire.json` : la reprise part de ce fichier.
+  **16/12 : TENU par OpenRouter (T125, gestes offerts au secours)** — passe 1 : 6/10, aucun
+  `avancer` ; les 4 ratés sont tous « Viens par ici. » envoyé vers le banc (objet le plus proche
+  devant). Changement unique : la description d'`aller_voir` (`ai/outils.py`) dit que « viens par
+  ici », « rejoins-moi » viennent du partenaire, à rejoindre lui et pas un objet près de soi.
+  Passe 2 : **10/10, aucun `avancer`**. Porte S4 (§3.5) rejouée après le changement : 26/28 comme
+  avant, mêmes deux ratés. Brut : `docs/seances/bancs/2026-12-16-t101-partenaire-openrouter.json`.
 - **t-4, fumée et docs.** Une épreuve existante de la sim étendue du plus petit contrôle : le
   partenaire est posé à un endroit, une demande `aller_voir` du partenaire part, Didier s'arrête
   **entre 1,2 m et 2,1 m** de lui, centre de Didier -> centre du partenaire (attendu 1,65 à 1,95 ;

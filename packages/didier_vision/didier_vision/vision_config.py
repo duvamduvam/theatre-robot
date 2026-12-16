@@ -402,6 +402,13 @@ config = {
     # OpenRouter seul comme avant. "anthropic" / "openrouter" forcent (CHAT_LLM_FOURNISSEUR).
     # Vaut aussi pour la réflexion (reflection_node). Le STT Voxtral reste chez OpenRouter.
     "chat_llm_provider": "auto",
+    # Gestes par OpenRouter (T125, décision de David du 16/12 : pas de crédit Anthropic à court
+    # terme) : True = OpenRouter, en secours comme seul, reçoit les outils de geste de la bouche ;
+    # False = parole seule (§3.5 de l'étude S4). Porte : rejeu du banc S4-0 par OpenRouter
+    # (14 phrases × 2) à 26/28 au moins, sans aucune avance sur « recule ». PASSÉE le 16/12 sur le
+    # code de prod : 26/28 (les 2 ratés : « c'est quoi ce panneau à droite ? » sans regard), les
+    # 4 « recule » sans geste, 0 texte hors outil, premier mot 0,86 s médian.
+    "chat_gestes_openrouter": True,
     # ⚠️ RÉFLEXION COUPÉE, OBLIGATOIRE à partir de Haiku 5.5 : la réflexion
     # adaptative y est active par défaut et ses tokens comptent dans
     # max_tokens — au banc, 4 réponses sur 4 VIDES (200 tokens de réflexion,

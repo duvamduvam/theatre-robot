@@ -76,7 +76,9 @@ def _outil(nom, description, proprietes=None, requis=()):
 
 OUTILS_GESTES = [
     _outil("aller_voir", "Aller jusqu'à un objet nommé, te tourner face à lui et t'arrêter, quand on "
-           "te demande d'Y ALLER ou de t'en approcher (« va voir les anneaux »). Une question sur une "
+           "te demande d'Y ALLER ou de t'en approcher (« va voir les anneaux »). « Viens par ici », "
+           "« rejoins-moi » : c'est ton partenaire qui t'appelle, va jusqu'à LUI (son nom dans ce qui "
+           "t'entoure), pas jusqu'à un objet près de toi. Une question sur une "
            "chose (« c'est quoi ce panneau ? ») n'est pas un ordre d'y aller, « regarde » non plus. Un "
            "objet loin : demande-le quand même, ton corps te dira s'il le trouve.",
            {"objet": _OBJET}, ("objet",)),
