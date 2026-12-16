@@ -64,3 +64,44 @@ def test_personne_n_ecoute_echec_explicite():
     pub = FauxPub([])
     assert po.publier(pub, "on", 0.2, object(), calme=0.1) == "aucun abonné sur /didier/route après 0.2 s"
     assert pub.compte_a_l_envoi is None
+
+
+def test_t124_les_abonnes_sont_nommes_et_tries():
+    """T124 : chaque envoi dit qui l'a reçu (un « start » acquitté sans arriver au régisseur)."""
+    po = _module()
+    info = lambda ns, nom: types.SimpleNamespace(node_namespace=ns, node_name=nom)
+    noeud = types.SimpleNamespace(get_subscriptions_info_by_topic=lambda sujet: {
+        "/didier/route": [info("/didier", "route_driver"), info("/didier", "director"), info("/", "pont")],
+    }.get(sujet, []))
+    assert po.abonnes(noeud, "/didier/route") == ["/didier/director", "/didier/route_driver", "/pont"]
+    assert po.abonnes(noeud, "/didier/rehearsal/cmd") == []
+
+
+def test_t124_destinataires_graves_et_manquants():
+    po = _module()
+    assert po.DESTINATAIRES == {
+        "route": ("route_driver", "director"), "route_speed": ("route_driver", "director"),
+        "rehearsal/cmd": ("director",), "rehearsal/chat_move": ("jeu_node",)}
+    assert po.manquants(["/didier/web_bridge_node"], ("route_driver", "director")) == ["route_driver", "director"]
+    assert po.manquants(["/didier/director", "/didier/web_bridge_node"], ("route_driver", "director")) == ["route_driver"]
+    assert po.manquants(["/didier/director", "/didier/route_driver"], ("route_driver", "director")) == []
+    assert po.manquants(["/didier/sous_director"], ("director",)) == ["director"]   # nom entier, pas un suffixe
+    assert po.manquants([], ()) == []
+
+
+def test_t124_l_ordre_attend_son_destinataire_meme_apres_le_calme():
+    """Vu le 16/12 : le pont web seul abonné pendant plus que le calme ; l'ordre partait sans le régisseur."""
+    po = _module()
+    pub = FauxPub([(0.0, 1), (0.6, 2)])          # pont web tout de suite, régisseur 0,6 s après
+    debut = time.monotonic()
+    absents = lambda: [] if time.monotonic() - debut >= 0.6 else ["director"]
+    assert po.publier(pub, "start", 3.0, object(), calme=0.2, absents=absents) is None
+    assert pub.compte_a_l_envoi == 2
+
+
+def test_t124_destinataire_jamais_venu_echec_explicite():
+    po = _module()
+    pub = FauxPub([(0.0, 1)])
+    assert po.publier(pub, "start", 0.3, object(), calme=0.1, absents=lambda: ["director"]) == \
+        "destinataire absent sur /didier/route après 0.3 s : director"
+    assert pub.compte_a_l_envoi is None
