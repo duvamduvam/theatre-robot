@@ -10,6 +10,9 @@ Le calme : un topic a souvent PLUSIEURS abonnés (`route` : route_driver ET le r
 l'accusé n'attendant que les lecteurs déjà appariés (vécu le 14/12 : `route on` lu par le seul
 régisseur, route_driver jamais allumé, Didier à x = 0 pendant toute l'épreuve chantiers). Échec EXPLICITE (stderr, code 1) si
 personne n'écoute ou si l'ordre n'est pas acquitté : le banc est faux, pas Didier.
+Chaque envoi DIT qui l'a reçu (T124, une ligne sur stdout : les nœuds abonnés au moment de
+l'envoi) : le 15/12, un « start » acquitté n'est jamais arrivé au régisseur, et rien ne disait
+quel abonné l'avait acquitté.
 
 Usage : publier_ordre.py <namespace /didier> <topic relatif> <msg> [délai s, défaut 10]
 Monté dans le conteneur `monde` (/home/ros2_ws/publier_ordre.py), appelé par P() des épreuves
@@ -58,6 +61,12 @@ def publier(pub, msg, delai, message, calme=CALME_S):
     return None
 
 
+def abonnes(noeud, sujet):
+    """Noms complets, triés, des nœuds abonnés à `sujet` (graphe ROS vu par `noeud`)."""
+    return sorted(f"{i.node_namespace.rstrip('/')}/{i.node_name}"
+                  for i in noeud.get_subscriptions_info_by_topic(sujet))
+
+
 def main(argv):
     if len(argv) not in (4, 5):
         print(__doc__.split("Usage : ")[1].split("\n")[0], file=sys.stderr)
@@ -71,12 +80,14 @@ def main(argv):
     try:
         pub = noeud.create_publisher(StringTime, f"{ns}/{topic}", 10)
         raison = publier(pub, msg, delai, StringTime(msg=msg, time=0, anim=False))
+        qui = abonnes(noeud, pub.topic_name)
     finally:
         noeud.destroy_node()
         rclpy.shutdown()
     if raison:
         print(f"publier_ordre : {raison}", file=sys.stderr)
         return 1
+    print(f"  ordre « {msg} » sur {topic} : reçu par {', '.join(qui) or 'personne'}")
     return 0
 
 

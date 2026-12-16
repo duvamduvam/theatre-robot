@@ -64,3 +64,14 @@ def test_personne_n_ecoute_echec_explicite():
     pub = FauxPub([])
     assert po.publier(pub, "on", 0.2, object(), calme=0.1) == "aucun abonné sur /didier/route après 0.2 s"
     assert pub.compte_a_l_envoi is None
+
+
+def test_t124_les_abonnes_sont_nommes_et_tries():
+    """T124 : chaque envoi dit qui l'a reçu (un « start » acquitté sans arriver au régisseur)."""
+    po = _module()
+    info = lambda ns, nom: types.SimpleNamespace(node_namespace=ns, node_name=nom)
+    noeud = types.SimpleNamespace(get_subscriptions_info_by_topic=lambda sujet: {
+        "/didier/route": [info("/didier", "route_driver"), info("/didier", "director"), info("/", "pont")],
+    }.get(sujet, []))
+    assert po.abonnes(noeud, "/didier/route") == ["/didier/director", "/didier/route_driver", "/pont"]
+    assert po.abonnes(noeud, "/didier/rehearsal/cmd") == []
