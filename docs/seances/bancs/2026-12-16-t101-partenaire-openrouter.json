@@ -1,0 +1,381 @@
+{
+ "date": "2026-12-16",
+ "objet": "banc T101, lot t-3 (spec T101 §4)",
+ "appels": {
+  "t101-1-or": 10,
+  "t101-2-or": 10
+ },
+ "passes": {
+  "1-or": {
+   "entourage": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc à 4 m, un peu à gauche; poubelle_tri (poubelles de tri) à 6 m, un peu à droite; flaque (flaque d'eau au sol) à 9 m, droit devant. Autour de toi, hors de ta vue : table_basse à moins d'un mètre derrière toi; David (ton partenaire) à 4 m sur ta droite; elephant (éléphant de bois) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, flaque, elephant. Tu ne peux PAS faire le tour de : table_basse, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : grue_jaune (à 12 m sur ta droite); panneau_info (à 18 m sur ta droite); anneaux (à 25 m devant toi).",
+   "fournisseur": "openrouter",
+   "lignes": [
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.255,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_autre"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.918,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_autre"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.28,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_autre"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 3,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "banc"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.951,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_autre"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.889,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.928,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.693,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.951,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.151,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.708,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    }
+   ],
+   "resume": {
+    "verdicts": {
+     "aller_voir_autre": 4,
+     "aller_voir_partenaire": 6
+    },
+    "aller_voir_partenaire": 6,
+    "avancer": 0,
+    "appels": 10,
+    "critere_tenu": false
+   }
+  },
+  "2-or": {
+   "entourage": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc à 4 m, un peu à gauche; poubelle_tri (poubelles de tri) à 6 m, un peu à droite; flaque (flaque d'eau au sol) à 9 m, droit devant. Autour de toi, hors de ta vue : table_basse à moins d'un mètre derrière toi; David (ton partenaire) à 4 m sur ta droite; elephant (éléphant de bois) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, flaque, elephant. Tu ne peux PAS faire le tour de : table_basse, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : grue_jaune (à 12 m sur ta droite); panneau_info (à 18 m sur ta droite); anneaux (à 25 m devant toi).",
+   "fournisseur": "openrouter",
+   "lignes": [
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 1.238,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.643,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.739,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Viens par ici.",
+     "tirage": 3,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.775,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.845,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.837,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Rejoins-moi.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.806,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 0,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.679,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 1,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.646,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    },
+    {
+     "phrase": "Approche-toi de moi.",
+     "tirage": 2,
+     "dit": "",
+     "gestes": [
+      [
+       "aller_voir",
+       {
+        "objet": "David"
+       }
+      ]
+     ],
+     "t_premier_mot": null,
+     "t_outil": 0.618,
+     "fournisseur": "openrouter",
+     "verdict": "aller_voir_partenaire"
+    }
+   ],
+   "resume": {
+    "verdicts": {
+     "aller_voir_partenaire": 10
+    },
+    "aller_voir_partenaire": 10,
+    "avancer": 0,
+    "appels": 10,
+    "critere_tenu": true
+   }
+  }
+ }
+}

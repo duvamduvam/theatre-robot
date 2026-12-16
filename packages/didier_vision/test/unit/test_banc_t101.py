@@ -53,3 +53,11 @@ def test_resume_et_critere():
     # Un avancer en DEUXIÈME geste compte aussi.
     deux = {"verdict": "aller_voir_partenaire", "gestes": [["aller_voir", {"objet": "moi"}], ["avancer", {}]]}
     assert banc.resume([bon] * 9 + [deux])["avancer"] == 1
+
+
+def test_t101_la_description_d_aller_voir_relie_viens_par_ici_au_partenaire():
+    """16/12, banc t-3 : sans cette phrase, « Viens par ici. » partait 4 fois sur 4 vers le banc
+    (passe 1, 6/10) ; avec, 10/10 (passe 2)."""
+    from didier_vision.ai import outils
+    d = next(o["description"] for o in outils.OUTILS_GESTES if o["name"] == "aller_voir")
+    assert "« Viens par ici », « rejoins-moi » : c'est ton partenaire qui t'appelle, va jusqu'à LUI" in d

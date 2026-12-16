@@ -17,12 +17,13 @@ trois phrases de la spec et leur répartition (4, 3, 3). Corps : arrêté ; pas 
 scène (réflexion coupée, comme la tête des épreuves de la fumée). Un cerveau NEUF par appel.
 
 SECRETS : comme banc_s4_0 (clé lue par vision_config depuis DIDIER_SECRETS_ENV, jamais affichée ni
-écrite). API Anthropic en direct seulement, aucun secours OpenRouter.
+écrite). UN seul fournisseur par passe, sans secours (`--fournisseur`, Anthropic par défaut) ; depuis
+T125 (16/12), OpenRouter reçoit les gestes comme en prod (`gestes_openrouter`, banc_s4_0._cerveau_prod).
 
 Usage (depuis packages/didier_vision ; venv avec `anthropic`) :
     PYTHONPATH=.:../theatre_contrats DIDIER_SECRETS_ENV=~/.config/didier/secrets.env \\
     DIDIER_VISION_DATA_DIR=/tmp/t101-banc/donnees/ python tools/banc_t101.py \\
-        --passe 1 --max-appels 10 --brut /tmp/t101-banc/brut.json
+        --passe 1 --max-appels 10 --brut /tmp/t101-banc/brut.json [--fournisseur openrouter]
 """
 from __future__ import annotations
 
@@ -88,20 +89,23 @@ def resume(lignes: list) -> dict:
 # Partie RÉSEAU
 # ---------------------------------------------------------------------------
 
-def passe(brut, budget, chemin_db, etiquette):
+def passe(brut, budget, chemin_db, etiquette, fournisseur="anthropic"):
     from didier_vision.ai import llm_stream, llm_providers, personas
     tableau = tableau_partenaire()
     entourage = personas.entourage_prompt(tableau)
     groupe = brut.setdefault("passes", {}).setdefault(etiquette, {})
     groupe["entourage"] = entourage
+    groupe["fournisseur"] = fournisseur
     groupe["lignes"] = lignes = []
     for phrase, n in PHRASES:
         for k in range(n):
             budget.un(f"t101-{etiquette}")
-            brain = b0._cerveau_prod(chemin_db, entourage)
-            # Anthropic SEUL (règle des bancs) : le secours de la prod répondrait en parole seule, compté
+            brain = b0._cerveau_prod(chemin_db, entourage, fournisseur)
+            # Le fournisseur demandé SEUL (règle des bancs) : un secours en parole seule serait compté
             # « aucun geste » à tort (passe 1 du 15/12 : crédit API épuisé, 10 appels perdus ainsi).
-            brain.backends = [b for b in brain.backends if b.name == llm_providers.PROVIDER_ANTHROPIC]
+            brain.backends = [b for b in brain.backends if b.name == fournisseur]
+            if not brain.backends:
+                raise SystemExit(f"fournisseur {fournisseur} indisponible (clé absente ?)")
             tour = brain.tour(phrase, corps=b0.CORPS_ARRETE)
             ligne = {"phrase": phrase, "tirage": k}
             try:
@@ -125,12 +129,14 @@ def main():
     ap.add_argument("--passe", required=True, help="étiquette de la passe (1, puis 2 après un changement de libellé)")
     ap.add_argument("--brut", default="/tmp/t101-banc/brut.json")
     ap.add_argument("--max-appels", type=int, required=True)
+    ap.add_argument("--fournisseur", choices=("anthropic", "openrouter"), default="anthropic")
     args = ap.parse_args()
     brut = json.load(open(args.brut)) if os.path.exists(args.brut) else {
         "date": time.strftime("%Y-%m-%d"), "objet": "banc T101, lot t-3 (spec T101 §4)", "appels": {}}
     budget = b0.Budget(brut, args.max_appels)
     try:
-        passe(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)), "banc-prod.db"), args.passe)
+        passe(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)), "banc-prod.db"), args.passe,
+              args.fournisseur)
     finally:
         b0._sauve(brut, args.brut)
         print("appels :", sum(brut.get("appels", {}).values()), brut.get("appels"), file=sys.stderr)
