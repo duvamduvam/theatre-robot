@@ -25,7 +25,7 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
 VÉRIFICATEUR (lot S4-g, docs/spec-S4-g-rattrapage.md) : chaque ligne « didier » de chat_transcript,
-       quand `corps/etat` porte un geste, est comparée à ce corps par un appel court (Sonnet,
+       quand `corps/etat` dit l'état du corps (T120 : geste récent ou non), est comparée à ce corps par un appel court (Sonnet,
        didier_vision.ai.verificateur). Faux : la ligne est marquée « (FAUX : … ) » dans la
        transcription donnée au metteur en scène, et un démenti part sur chat_dementi (la bouche se
        rattrape). Jamais de démenti sur une ligne de rattrapage (champ `rattrapage` de la ligne).
@@ -223,8 +223,8 @@ class ReflectionNode(Node):
 
     def _on_corps_etat(self, msg):
         """Phrase de `corps/etat`, avec l'heure de réception locale (sa péremption se compte ici,
-        comme côté bouche). `decoder` ne lève jamais : un état illisible rend INCONNU, dont la phrase
-        ne porte aucun geste (porte du vérificateur fermée)."""
+        comme côté bouche). `decoder` ne lève jamais : un état illisible rend INCONNU, qui ferme la
+        porte du vérificateur."""
         etat = corps_etat.decoder(msg.msg)
         with self._lock:
             self._corps = (etat.phrase, time.monotonic())

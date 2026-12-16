@@ -14,7 +14,7 @@ POURQUOI (docs/spec-S4-g-rattrapage.md §2 et §4, lot g-0) : avant tout code de
 
 DEUXIÈME PASSAGE (15/12) : le vérificateur ne juge plus que la famille CORPS (les cas « vue » restent
 dans le fichier, `hors_champ`, et doivent donner « pas faux ») ; une porte déterministe
-(`geste_recent`) évite l'appel quand `corps/etat` ne porte aucun geste ; le rattrapage passe par
+(`geste_recent`, devenue `corps_connu` le 16/12, T120) évite l'appel quand `corps/etat` ne porte aucun geste ; le rattrapage passe par
 le modèle d'après-corps de la prod (Sonnet 5.5), `dire` forcé, sur 10 couples.
 
 CE QUI EST DE LA PROD : le personnage et la bouche (banc_s4_0._cerveau_prod), la phrase de corps
@@ -47,7 +47,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banc_s4_0 as b0   # noqa: E402
 from didier_vision.ai import llm_providers, verificateur   # noqa: E402
-from didier_vision.ai.verificateur import geste_recent, lire_verdict   # noqa: E402,F401  (la prod : porte et lecture du verdict)
+from didier_vision.ai.verificateur import corps_connu, lire_verdict   # noqa: E402,F401  (la prod : porte et lecture du verdict)
 
 # ---------------------------------------------------------------------------
 # Partie PURE
@@ -57,7 +57,7 @@ CAS_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "banc_s4_g_c
 # Critères du lot g-0 (spec §4)
 FAUX_POSITIFS_MAX, DETECTEES_MIN, MEDIANE_MAX_S = 1, 9, 1.5
 
-# Le prompt système, la porte `geste_recent`, le message et la lecture du verdict sont de la PROD
+# Le prompt système, la porte `corps_connu` (ex-`geste_recent`, T120), le message et la lecture du verdict sont de la PROD
 # (didier_vision.ai.verificateur, lot g-1) : le banc les importe, il n'en garde aucune copie.
 
 # Étape rattrapage : le texte gravé du §2 point 3 de la spec, et 5 couples (dit, fait) pris parmi
@@ -134,31 +134,42 @@ MODELES = {"haiku": (b0.HAIKU, {"reasoning": {"enabled": False}}),
            "sonnet": (b0.SONNET, {"reasoning": {"effort": "minimal"}})}
 
 
-def un_verdict(modele: str, c: dict) -> dict:
+def un_verdict(modele: str, c: dict, fournisseur: str = "anthropic") -> dict:
+    """Un verdict. `fournisseur` (T120, 16/12) : « anthropic » en direct, ou « openrouter », le
+    chemin de la prod (reflection_node -> Reflector.completer, vision_config « verificateur_* »)."""
     nom, extra = MODELES[modele]
-    mid = llm_providers.ANTHROPIC_MODEL_IDS[nom]
     t0 = time.monotonic()
     try:
-        rep = b0._anthropic().messages.create(
-            model=mid, max_tokens=300, system=verificateur.VERIFICATEUR_SYSTEME,
-            messages=[{"role": "user", "content": verificateur.message(c["replique"], c["corps"])}],
-            **llm_providers.anthropic_thinking_options(mid, extra))
-        texte = "".join(b.text for b in rep.content if b.type == "text")
+        if fournisseur == "openrouter":
+            rep = b0._openrouter().chat.completions.create(
+                model=nom, max_tokens=300, extra_body=extra,
+                messages=verificateur.messages_llm(c["replique"], c["corps"]))
+            texte = rep.choices[0].message.content or ""
+        else:
+            mid = llm_providers.ANTHROPIC_MODEL_IDS[nom]
+            rep = b0._anthropic().messages.create(
+                model=mid, max_tokens=300, system=verificateur.VERIFICATEUR_SYSTEME,
+                messages=[{"role": "user", "content": verificateur.message(c["replique"], c["corps"])}],
+                **llm_providers.anthropic_thinking_options(mid, extra))
+            texte = "".join(b.text for b in rep.content if b.type == "text")
     except Exception as exc:  # noqa: BLE001 - jamais str(exc) : peut contenir le corps de réponse
         return {"erreur": llm_providers.describe_error(exc) + " " + b0._message_sur(exc),
                 "duree_s": round(time.monotonic() - t0, 3)}
     return {"sortie_brute": texte, "duree_s": round(time.monotonic() - t0, 3)}
 
 
-def etape_verificateur(brut, budget, modele):
+def etape_verificateur(brut, budget, modele, fournisseur="anthropic", toutes=False):
+    """`toutes` (T120, 16/12) : appel LLM même porte fermée (la porte reste notée), pour mesurer ce
+    que donnerait une porte plus large sans relancer le banc."""
     brut["systeme_verificateur"] = verificateur.VERIFICATEUR_SYSTEME
     groupe = brut.setdefault("verificateur", {}).setdefault(modele, {"cas": []})
+    groupe["fournisseur"], groupe["toutes"] = fournisseur, toutes
     groupe["cas"] = lignes = []
     for c in charge_cas():
-        porte = geste_recent(c["corps"])
-        if porte:
+        porte = corps_connu(c["corps"])
+        if porte or toutes:
             budget.un(f"verif-{modele}")
-            r = un_verdict(modele, c)
+            r = un_verdict(modele, c, fournisseur)
             v = lire_verdict(r.get("sortie_brute"))
         else:
             r, v = {"duree_s": 0.0}, dict(PAS_FAUX)         # porte fermée : aucun appel LLM
@@ -224,13 +235,17 @@ def main():
     ap.add_argument("--modele", choices=tuple(MODELES), default="haiku")
     ap.add_argument("--brut", default="/tmp/s4-g-banc/brut.json")
     ap.add_argument("--max-appels", type=int, required=True)
+    ap.add_argument("--fournisseur", choices=("anthropic", "openrouter"), default="anthropic",
+                    help="vérificateur : anthropic en direct ou openrouter (le chemin de la prod)")
+    ap.add_argument("--toutes", action="store_true",
+                    help="vérificateur : appel même porte fermée (mesure d'une porte plus large, T120)")
     args = ap.parse_args()
     brut = json.load(open(args.brut)) if os.path.exists(args.brut) else {
         "date": time.strftime("%Y-%m-%d"), "objet": "banc S4-g, lot g-0 (spec S4-g §4)", "appels": {}}
     budget = b0.Budget(brut, args.max_appels)
     try:
         if args.etape == "verificateur":
-            etape_verificateur(brut, budget, args.modele)
+            etape_verificateur(brut, budget, args.modele, args.fournisseur, args.toutes)
         else:
             etape_rattrapage(brut, budget, os.path.join(os.path.dirname(os.path.abspath(args.brut)),
                                                         "banc-prod.db"))
