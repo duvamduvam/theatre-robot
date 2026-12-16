@@ -333,6 +333,16 @@ geste, son prompt porte `CONSIGNE_PAROLE` et jamais « ton corps redémarre » (
 secours, quand Anthropic échoue en cours de séance). Choix fait une fois au démarrage, là où le
 fournisseur est résolu (`llm_providers.gestes_offerts`, `chat_node`).
 
+**Gestes par OpenRouter (T125, 16/12).** David ne prend pas de crédit Anthropic à court terme : la
+bouche passerait toute la séance en parole seule. Le réglage `chat_gestes_openrouter` (vision_config)
+donne au secours, et à OpenRouter seul, les mêmes outils que la bouche nominale. La porte ci-dessus
+a été rejouée le 16/12 sur le CODE DE PROD (`banc_s4_0.py --etape vitesse_prod`, plan
+`{"fournisseur": "openrouter"}`, 14 phrases × 2 et 8 paroles) : **26/28**, les quatre « Recule un
+peu. » sans geste, 0 texte hors outil, premier mot 0,86 s médian, outil complet 0,82 s médian,
+réponse 2 à 0,78 s. Les deux ratés sont « C'est quoi ce panneau à droite ? » : Didier dit qu'il ne
+le voit pas d'ici, sans regard. Réglage allumé. Claude reste en API directe quand le crédit est là
+(décision du 09/12) ; OpenRouter n'est que le chemin de repli.
+
 Garde ajoutée à la relecture Fable de S4-a (B1, 09/12) : une réponse n'est acceptée que si son
 outil fait partie de ceux ENVOYÉS au fournisseur qui a servi (`llm_stream.Tour.reponse`). Un
 secours qui désobéit à son `tool_choice` et rend `avancer` est ignoré (aucun geste, réponse vide).

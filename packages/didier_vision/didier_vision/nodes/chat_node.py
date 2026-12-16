@@ -670,8 +670,10 @@ class ChatNode(Node):
             self.get_logger().error(f"Fournisseur LLM : {exc}")
             raise ChatStartupError("fournisseur LLM impossible") from exc
 
-        # T102 : gestes seulement avec Anthropic ; OpenRouter seul = parole seule.
-        self._gestes_bouche = llm_providers.gestes_offerts(config["chat_move_enabled"], llm_provider)
+        # T102 : gestes seulement avec Anthropic ; OpenRouter seul = parole seule, sauf
+        # chat_gestes_openrouter (T125).
+        self._gestes_bouche = llm_providers.gestes_offerts(
+            config["chat_move_enabled"], llm_provider, config["chat_gestes_openrouter"])
 
         # --- Personnalité de démarrage : validée ICI, échec de démarrage
         # EXPLICITE sur un nom inconnu (une faute de frappe dans un launch/
@@ -791,6 +793,7 @@ class ChatNode(Node):
                 gestes=self._gestes_bouche, regisseur=config["chat_reflection_enabled"],
                 apres_corps_model=config["chat_llm_apres_corps_model"],          # lot S4-a
                 apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
+                gestes_openrouter=config["chat_gestes_openrouter"],              # T125
             )
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(

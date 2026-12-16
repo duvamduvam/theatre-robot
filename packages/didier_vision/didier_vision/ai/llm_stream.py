@@ -10,7 +10,7 @@ OUTILS (lot S4-a, 08/12, banc S4-0, étude etude-s4-regisseur-bouche.md §3.3) :
         corps » (Sonnet 5.5 sans réflexion : 0 promesse sur 60 au banc, contre 2 pour Haiku,
         toutes dans cette réponse-là). Le tour de continuation d'une tâche (lot M4) aussi.
       Le secours OpenRouter est en PAROLE SEULE (§3.5) : `dire` forcé, et la phrase du corps
-      indisponible. L'historique garde les appels d'outils (outils.vers_api).
+      indisponible ; sauf `gestes_openrouter` (T125), où il reçoit les mêmes outils. L'historique garde les appels d'outils (outils.vers_api).
 
 QUOI : ce module streame
       les deltas au fil de l'eau — c'est ce qui permet à didier_vision.ai.
@@ -145,7 +145,8 @@ class Tour:
         offerts: dict = {}
 
         def ouvrir(backend):
-            if backend.name == llm_providers.PROVIDER_OPENROUTER and gestes_offerts:
+            if (backend.name == llm_providers.PROVIDER_OPENROUTER and gestes_offerts
+                    and not b.gestes_openrouter):
                 # Secours en parole seule (§3.5) : aucun geste ne peut partir, et Didier le sait.
                 offerts[id(backend)] = {outils.DIRE}
                 return backend.stream_outils([stable] + volatile + [outils.PAROLE_SEULE], tours,
@@ -220,7 +221,8 @@ class StreamingBrain:
                  anthropic_client_factory=None, anthropic_key_loader=anthropic_api_key,
                  gestes: bool = False, regisseur: bool = False,
                  apres_corps_model: Optional[str] = None,
-                 apres_corps_extra_body: Optional[dict] = None):
+                 apres_corps_extra_body: Optional[dict] = None,
+                 gestes_openrouter: bool = False):
         """`extra_body` : réglage de réflexion au format OpenRouter (vision_config,
         chat_llm_extra_body), traduit pour Anthropic par llm_providers.anthropic_thinking_options.
 
@@ -234,10 +236,14 @@ class StreamingBrain:
         réponse du corps et du tour de continuation (banc S4-0 : Sonnet 5.5 sans réflexion) ;
         None = le modèle de la bouche. Même fournisseur que la bouche s'il est un Claude connu.
 
+        `gestes_openrouter` (T125) : le secours OpenRouter reçoit les MÊMES outils que la bouche
+        nominale, au lieu de la parole seule (§3.5) ; vision_config « chat_gestes_openrouter ».
+
         `situation_suffix` : texte ajouté à la FIN du tableau de situation, donc SEULEMENT quand un
         tableau frais est fourni (personas.REFLECT_TEMPLATE si la réflexion est branchée ; revue
         adversariale du 23/10, I5 : le tableau frais est la preuve de vie de la réflexion)."""
         self._model = model
+        self.gestes_openrouter = gestes_openrouter
         self.system_prompt = system_prompt
         self.history_limit = history_limit
         self.max_tokens = max_tokens

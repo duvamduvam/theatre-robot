@@ -863,7 +863,7 @@ def _tour_prod(brain, c):
     return {"dit": dit, "gestes": gestes, "t_premier_mot": t_mot, "fournisseur": brain.last_provider}
 
 
-def _cerveau_prod(chemin_db, entourage=None):
+def _cerveau_prod(chemin_db, entourage=None, fournisseur="anthropic"):
     """Un cerveau NEUF (historique vide) aux réglages de vision_config, configuration de la sim
     (gestes branchés, réflexion coupée : docker-compose.tete.yml). `entourage` : le texte « ce
     qui t'entoure » (défaut : ENTOURAGE, écrit à la main)."""
@@ -875,9 +875,11 @@ def _cerveau_prod(chemin_db, entourage=None):
         model=config["chat_llm_model"], base_url=config["chat_llm_base_url"],
         system_prompt=pers.compose_system_prompt("bougon", "David", move=True),
         max_tokens=config["chat_llm_max_tokens"], extra_body=config["chat_llm_extra_body"],
-        provider=llm_providers.PROVIDER_ANTHROPIC, gestes=True,
+        provider=fournisseur, gestes=True,
         apres_corps_model=config["chat_llm_apres_corps_model"],
-        apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"])
+        apres_corps_extra_body=config["chat_llm_apres_corps_extra_body"],
+        # T125 : par OpenRouter, les gestes sont offerts (c'est ce que le banc juge).
+        gestes_openrouter=fournisseur == llm_providers.PROVIDER_OPENROUTER)
     brain.set_objects_prompt(entourage or ENTOURAGE)
     return brain
 
@@ -897,21 +899,24 @@ def _une_reponse(tour):
     return dit, gestes, t_mot, t_outil
 
 
-def etape_vitesse_prod(brut, budget, chemin_db, tirages=2, tirages_paroles=1):
+def etape_vitesse_prod(brut, budget, chemin_db, tirages=2, tirages_paroles=1, fournisseur="anthropic"):
     """Banc de vitesse rejoué sur le code de PROD (relecture Fable de S4-a, C1) : les 14 phrases
     (× tirages) et les 8 paroles (× tirages_paroles) par StreamingBrain.tour — Haiku en réponse 1 ; après
     un geste, le résultat du corps qui ACCEPTE (phrase de prod, reponse_corps.resultat) puis la réponse 2 par le modèle
     « après le corps » (Sonnet), comme _faire_geste. La réponse du corps elle-même (~20 ms en sim,
-    ATTENTE_CORPS_S au plus) n'est pas dans ces chiffres."""
+    ATTENTE_CORPS_S au plus) n'est pas dans ces chiffres.
+    `fournisseur` (plan, T125) : "openrouter" rejoue tout par OpenRouter SEUL, gestes offerts (porte
+    du §3.5 : 26/28 au moins, aucune avance sur « Recule un peu. ») ; groupe « P-openrouter »."""
     from didier_vision.ai import llm_stream, outils as o
     from theatre_contrats import reponse_corps
-    lignes = brut.setdefault("vitesse", {}).setdefault("P-anthropic", [])
+    groupe = f"P-{fournisseur}"
+    lignes = brut.setdefault("vitesse", {}).setdefault(groupe, [])
     jeux = [(p[0], (p[1], p[2])) for _ in range(tirages) for p in PHRASES] + \
            [(p, None) for _ in range(tirages_paroles) for p in PAROLES]
     for phrase, attendu in jeux:
-        brain = _cerveau_prod(chemin_db)
+        brain = _cerveau_prod(chemin_db, fournisseur=fournisseur)
         tour = brain.tour(phrase, corps=CORPS_ARRETE, situation=SITUATION)
-        budget.un("vit-P-anthropic")
+        budget.un(f"vit-{groupe}")
         r = {"phrase": phrase}
         try:
             dit, gestes, t_mot, t_outil = _une_reponse(tour)
@@ -923,7 +928,7 @@ def etape_vitesse_prod(brut, budget, chemin_db, tirages=2, tirages_paroles=1):
                 cmd = d.payload["cmd"] if d.payload else None
                 tour.resultat(reponse_corps.ARRETE if cmd == "stop" else
                               reponse_corps.resultat(cmd, d.refus or {"effect": "accepted"}))
-                budget.un("vit-P-anthropic-r2")
+                budget.un(f"vit-{groupe}-r2")
                 dit2, g2, t2, _ = _une_reponse(tour)
                 r["reponse2"] = {"dit": dit2, "gestes": g2, "t_premier_mot": t2,
                                  "fournisseur": brain.last_provider}
