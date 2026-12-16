@@ -399,7 +399,7 @@ def test_voix_go_apres_kill_sans_relance_relance_la_route(regisseur, monkeypatch
     assert _voice_moves(n) == [{"cmd": "go", "origine": "david", "effect": "relaunch"}]
     for t in (1010.2, 1010.5, 1011.0, 1011.5):
         _tick_a(n, t)
-    assert _publie(n, "route") == ["on", "on", "on"]   # salve de 3, pas un de plus
+    assert _publie(n, "route") == ["on"] * 4          # T123 (16/12) : toutes les 0,5 s jusqu'à confirmation
     assert "voice_relaunch_confirmed" not in _types(n)  # pas avant l'état latché
     _etat_route(n, "on")
     assert _journal(n)[-1] == ("voice_relaunch_confirmed", {})

@@ -44,6 +44,10 @@ class ReenablePolicy:
        appelle hold() (vitesse tenue nulle), rien ne part et rien n'expire ;
        l'échéance glisse et la relance part à la LEVÉE de l'arrêt (le « go »
        de David pour un arrêt de David) ;
+     - relance VOCALE (voice_relaunch_refusal) : seulement sur « off » de cause « boot », jamais
+       après un `off` de David ; T123 (16/12) : en séance, route_driver mort sans relance après
+       kill en attente, la décision est celle qui vaudra à sa renaissance (`corps_mort`), l'état
+       figé est périmé — toujours refusée contre un `off` de David ;
      - abort() vide tout.
     """
 
@@ -90,11 +94,20 @@ class ReenablePolicy:
         if cause in ROUTE_STATE_CAUSES:
             self._cause = cause
 
-    def voice_relaunch_refusal(self) -> str | None:
+    def voice_relaunch_refusal(self, corps_mort: bool = False) -> str | None:
         """La voix (« go ») peut-elle relancer la route ? -> None si oui,
         sinon la raison du refus. Seulement si l'état latché est « off » ET
         sa cause latchée « boot » (respawn), et qu'aucun `off` n'a été vu sur
-        `route` : jamais de « route on » vocal contre l'ordre de David."""
+        `route` : jamais de « route on » vocal contre l'ordre de David.
+        `corps_mort` (T123, 16/12 : en séance, route_driver tué, aucune relance après kill en
+        attente) : l'état latché est PÉRIMÉ ; la décision est celle qui vaudra à la renaissance
+        (off, cause « boot »). Elle peut donc permettre ce que l'état figé refusait (« arrived »,
+        « goto », cause inconnue) ; contre un `off` de David (vu sur `route`, ou état figé « off »
+        de cause « cmd »), toujours refusé."""
+        if corps_mort:
+            if self._off_by_cmd or (self._latched_state == "off" and self._cause == "cmd"):
+                return "route_off_par_david"
+            return None
         if self._off_by_cmd or self._cause == "cmd":
             return "route_off_par_david"
         if self._cause is None:

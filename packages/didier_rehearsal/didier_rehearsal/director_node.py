@@ -468,12 +468,12 @@ class DirectorNode(Node):
         return self._vitesse_tenue() == 0
 
     def _retablir_vitesse(self, quand: str) -> None:
-        """Republie la vitesse tenue si elle diffère de celle du launch, la seule que
-        connaisse un route_driver qui vient de naître (`quand` : « boot » ou l'état reçu). Journal
-        `route_speed_retablie`. Ne lève jamais (appelé depuis un callback)."""
+        """Republie la vitesse tenue si elle diffère de celle du launch, la seule que connaisse un
+        route_driver qui vient de naître (`quand` : « boot », l'état reçu, ou « avant_on » tant que la
+        renaissance n'est pas confirmée, T123). Journal `route_speed_retablie`. Ne lève jamais (callback)."""
         try:
             v = self._vitesse_tenue()
-            if v is None or v == self._initial_speed:
+            if v is None or v == self._initial_speed or (quand == "avant_on" and not self._renaissance):
                 return
             self._publish(ROUTE_SPEED_TOPIC, json.dumps(v))
             self.log("route_speed_retablie", {"quand": quand, "speed": v})
@@ -635,19 +635,18 @@ class DirectorNode(Node):
         had_hold = self.voice.hold_before is not None
         in_effect = self._voice_context()
         latched = self.reenable.latched_state
+        perime = self._route_driver_mort and self._en_seance() and not self.reenable.pending()   # T123
         decision = self.voice.decide(
             cmd, now,
             # Manœuvre en cours : Didier est déjà en marche (« go » sans effet).
-            route_on=self.reenable.route_on or latched == "goto",
-            relaunch_refusal=self.reenable.voice_relaunch_refusal(),
+            route_on=not perime and (self.reenable.route_on or latched == "goto"),
+            relaunch_refusal=self.reenable.voice_relaunch_refusal(corps_mort=perime),
             speed_in_effect=in_effect,
             rejoin=self.goto_policy.rejoin_allowed(latched, self.reenable.off_by_cmd),
             origine=origine,
-            # T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route, EN SÉANCE
-            # seulement — après la fin, le GO ne rallume rien (test du 28/11,
-            # test_fin_de_seance_vide_la_relance_retenue) ; hors séance, la question reste
-            # ouverte dans T123. Et pas si une relance après kill attend : elle part d'elle-même
-            # à la levée, une salve en plus la ferait tomber en « superseded ».
+            # T123 (15/12) : le « go » qui lève l'arrêt relance aussi la route, EN SÉANCE seulement (hors
+            # séance : gardé tel quel, décision de David du 15/12 ; test_fin_de_seance_vide_la_relance_retenue).
+            # Pas si une relance après kill attend : elle part seule à la levée (sinon « superseded »).
             relance_a_la_levee=self._en_seance() and not self.reenable.pending())
         payload = {"cmd": cmd, "origine": origine, "effect": decision.effect}
         if decision.reason is not None:
@@ -855,6 +854,7 @@ class DirectorNode(Node):
         if not self.voice.relaunching:
             self._salve_attente_dite = False
         if send:
+            self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord, comme la relance après kill
             self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
             self.get_logger().info("relance vocale : « on » envoyé")
         if expired:
@@ -910,8 +910,8 @@ class DirectorNode(Node):
         else:
             send, expired = self.reenable.due(now, ready)
         if send:
-            # Ré-envoyé chaque retry_s jusqu'à confirmation par route_state.
-            self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
+            self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord (route_speed peut-être pas apparié)
+            self.pub_route.publish(StringTime(msg="on", time=0, anim=False))   # chaque retry_s jusqu'à confirmation
             self.get_logger().info(f"relance route : « on » envoyé {self.reenable.pending()}")
         if expired:
             self.log("route_reenable_expired", {"after_kill": expired})
