@@ -234,11 +234,11 @@ def test_config_reflexion_valeurs_gravees():
 
 
 def test_config_verificateur_valeurs_gravees():
-    # Lot S4-g : Sonnet 5.5 effort minimal (banc du 15/12), sortie courte.
+    # Lot S4-g : Sonnet 5.5 effort minimal (banc du 15/12), sortie courte ; 600 tokens depuis T113 (à 300, 6 réponses sur 168 coupées).
     from didier_vision.vision_config import config
     assert config["verificateur_model"] == "anthropic/claude-sonnet-5.5"
     assert config["verificateur_extra_body"] == {"reasoning": {"effort": "minimal"}}
-    assert config["verificateur_max_tokens"] == 300
+    assert config["verificateur_max_tokens"] == 600
 
 
 def test_camera_is_partner_sim_et_partenaire():

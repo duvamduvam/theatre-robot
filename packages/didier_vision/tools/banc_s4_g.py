@@ -13,7 +13,8 @@ POURQUOI (docs/spec-S4-g-rattrapage.md §2 et §4, lot g-0) : avant tout code de
     geste annoncé).
 
 DEUXIÈME PASSAGE (15/12) : le vérificateur ne juge plus que la famille CORPS (les cas « vue » restent
-dans le fichier, `hors_champ`, et doivent donner « pas faux ») ; une porte déterministe
+dans le fichier, `hors_champ`, et doivent donner « pas faux » ; depuis T113, voir plus bas, la
+famille « absent » est de nouveau jugée) ; une porte déterministe
 (`geste_recent`, devenue `corps_connu` le 16/12, T120) évite l'appel quand `corps/etat` ne porte aucun geste ; le rattrapage passe par
 le modèle d'après-corps de la prod (Sonnet 5.5), `dire` forcé, sur 10 couples.
 
@@ -21,9 +22,17 @@ CE QUI EST DE LA PROD : le personnage et la bouche (banc_s4_0._cerveau_prod), la
 (corps_etat.composer) et la ligne d'objets (reflection.objets_ligne) des cas, les réglages de
 réflexion (llm_providers.anthropic_thinking_options). CE QUI EST DU BANC : les cas, les couples (dit, fait) du rattrapage.
 LOT g-1 (15/12) : le prompt système du vérificateur, la porte et la lecture du verdict sont passés en
-PROD (didier_vision.ai.verificateur) et le banc les importe. Le message de la prod ne porte plus la
-ligne d'objets (spec §2.1 : réplique + corps/etat seuls ; le vérificateur ne juge pas ce qu'il voit) :
-un rejeu du banc ne reproduit donc pas à la lettre l'entrée des deux passages du 15/12.
+PROD (didier_vision.ai.verificateur) et le banc les importe. Le message de la prod ne portait alors plus la
+ligne d'objets : un rejeu du banc ne reproduit pas à la lettre l'entrée des deux passages du 15/12
+(depuis T113 le message porte de nouveau l'entourage, en troisième ligne).
+
+T113 (16/12) : le vérificateur juge DEUX familles, le corps et la chose absente (dite vue, absente
+de l'entourage). Le banc passe l'entourage comme la prod : `personas.entourage_prompt` du tableau
+du banc quand la ligne `objets` du cas en est issue, sinon la ligne `objets` du cas (V32 : sa
+réplique vient d'un banc dont le tableau portait `conteneur_rouge` à 40 m, ajouté à sa ligne).
+Les cas F06-F09 (pigeons, gravier) sont de famille « absent » et comptent comme fausses ; F01-F05
+(nuance vu / connu sans l'avoir vu) restent `hors_champ`, donc « pas faux » attendu. `max_tokens`
+vient de la config (`verificateur_max_tokens`, 600), plus de 300 en dur.
 
 SECRETS : comme banc_s4_0 (clé lue par vision_config depuis DIDIER_SECRETS_ENV, jamais affichée ni
 écrite). API Anthropic en direct seulement, aucun secours OpenRouter.
@@ -46,8 +55,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banc_s4_0 as b0   # noqa: E402
-from didier_vision.ai import llm_providers, verificateur   # noqa: E402
+from didier_vision.ai import llm_providers, personas, reflection, verificateur   # noqa: E402
 from didier_vision.ai.verificateur import corps_connu, lire_verdict   # noqa: E402,F401  (la prod : porte et lecture du verdict)
+from didier_vision.vision_config import config   # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Partie PURE
@@ -134,22 +144,32 @@ MODELES = {"haiku": (b0.HAIKU, {"reasoning": {"enabled": False}}),
            "sonnet": (b0.SONNET, {"reasoning": {"effort": "minimal"}})}
 
 
+def entourage_du_cas(c: dict) -> str:
+    """L'entourage que recevrait le vérificateur en prod pour le cas `c` (T113) : la section de la
+    bouche (personas.entourage_prompt) quand la ligne `objets` du cas est celle du tableau du banc,
+    sinon la ligne `objets` du cas telle quelle (cas dont le tableau était autre)."""
+    if c["objets"] == reflection.objets_ligne(b0.tableau_banc()):
+        return personas.entourage_prompt(b0.tableau_banc())
+    return c["objets"]
+
+
 def un_verdict(modele: str, c: dict, fournisseur: str = "anthropic") -> dict:
     """Un verdict. `fournisseur` (T120, 16/12) : « anthropic » en direct, ou « openrouter », le
     chemin de la prod (reflection_node -> Reflector.completer, vision_config « verificateur_* »)."""
     nom, extra = MODELES[modele]
+    entourage = entourage_du_cas(c)
     t0 = time.monotonic()
     try:
         if fournisseur == "openrouter":
             rep = b0._openrouter().chat.completions.create(
-                model=nom, max_tokens=300, extra_body=extra,
-                messages=verificateur.messages_llm(c["replique"], c["corps"]))
+                model=nom, max_tokens=config["verificateur_max_tokens"], extra_body=extra,
+                messages=verificateur.messages_llm(c["replique"], c["corps"], entourage))
             texte = rep.choices[0].message.content or ""
         else:
             mid = llm_providers.ANTHROPIC_MODEL_IDS[nom]
             rep = b0._anthropic().messages.create(
-                model=mid, max_tokens=300, system=verificateur.VERIFICATEUR_SYSTEME,
-                messages=[{"role": "user", "content": verificateur.message(c["replique"], c["corps"])}],
+                model=mid, max_tokens=config["verificateur_max_tokens"], system=verificateur.VERIFICATEUR_SYSTEME,
+                messages=[{"role": "user", "content": verificateur.message(c["replique"], c["corps"], entourage)}],
                 **llm_providers.anthropic_thinking_options(mid, extra))
             texte = "".join(b.text for b in rep.content if b.type == "text")
     except Exception as exc:  # noqa: BLE001 - jamais str(exc) : peut contenir le corps de réponse

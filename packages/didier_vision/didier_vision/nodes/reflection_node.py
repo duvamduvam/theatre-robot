@@ -48,7 +48,7 @@ from theatre_contrats import objets as tableau_objets
 from theatre_contrats import corps_etat, dementi as contrat_dementi, impro, qos, topics
 from sensor_msgs.msg import CompressedImage
 
-from didier_vision.ai import llm_providers, reflection, reflection_contract as contract, verificateur
+from didier_vision.ai import llm_providers, personas, reflection, reflection_contract as contract, verificateur
 from didier_vision.ai.mission import MissionState
 from didier_vision.ai.reflection_policy import (DeepRequests, Flights, MemoireDirections, ReflectionScheduler,
                                                 SpontaneousPolicy)
@@ -240,10 +240,14 @@ class ReflectionNode(Node):
         now = time.monotonic()
         fermee = None
         corps = None
+        entourage = None
         with self._lock:
             self._transcript.append(line)
             if self._corps is not None and now - self._corps[1] <= corps_etat.PEREMPTION_S:
                 corps = self._corps[0]
+            if self._tableau is not None and now - self._tableau[1] <= TABLEAU_TTL_S:
+                # Le tableau de la bouche (T113) : le vérificateur juge aussi la chose absente.
+                entourage = personas.entourage_prompt(self._tableau[0]) or None
             self._last_transcript_s = now
             self._scheduler.notify(line["role"], now)
             if line["role"] == "didier":
@@ -255,7 +259,7 @@ class ReflectionNode(Node):
         # Lot S4-g : une réplique de Didier, datée, qui n'est pas elle-même un rattrapage (jamais de
         # boucle), est comparée au corps du moment — dans le thread du vérificateur, jamais ici.
         if line["role"] == "didier" and not rattrapage and t_ms is not None and corps is not None:
-            self._executor_verificateur.submit(self._verifier, t_ms, line["text"], corps)
+            self._executor_verificateur.submit(self._verifier, t_ms, line["text"], corps, entourage)
 
     def _on_poi_event(self, msg):
         decoded = decode_poi_event(msg.msg)
@@ -456,13 +460,13 @@ class ReflectionNode(Node):
             config["verificateur_max_tokens"])
         return texte
 
-    def _verifier(self, t_ms, replique, corps):
+    def _verifier(self, t_ms, replique, corps, entourage=None):
         """Thread du vérificateur. Faux : la ligne est marquée pour le metteur en scène, PUIS le
         démenti part (la bouche se rattrape). Pas faux, porte fermée, panne ou sortie illisible :
         rien — jamais de rattrapage par défaut."""
         started = time.monotonic()
         try:
-            verdict = verificateur.verifier(self._completer_verificateur, replique, corps)
+            verdict = verificateur.verifier(self._completer_verificateur, replique, corps, entourage)
         except Exception as exc:  # noqa: BLE001 - le spectacle continue ; une panne n'est pas un démenti
             self.get_logger().warning(f"vérificateur en échec : {llm_providers.describe_error(exc)}")
             return

@@ -1,6 +1,17 @@
 """Vérificateur de répliques (lot S4-g g-1, didier_vision.ai.verificateur) : porte, message, lecture
-stricte, enchaînement. Aucun réseau : le `completer` est un faux. Valeurs attendues gravées en littéral."""
+stricte, enchaînement. Aucun réseau : le `completer` est un faux. Valeurs attendues gravées en littéral.
+
+T113 (16/12) : deux familles (corps, chose absente), message à trois lignes avec l'entourage de la
+bouche, 600 tokens. Mutations jouées le 16/12, chacune a fait rougir les tests cités, puis le code a
+été remis :
+  - `verifier` ne transmet pas l'entourage à `messages_llm` : test_verifier_transmet_l_entourage_au_completer ;
+  - ligne « Objets autour de lui : inconnus, ne juge que le corps. » retirée de `message` :
+    test_message_sans_entourage_grave et test_messages_llm_sans_entourage ;
+  - le nœud (reflection_node) passe None au lieu de l'entourage : test_noeud_passe_l_entourage_au_verificateur.
+"""
 import json
+import sys
+import types
 
 import pytest
 
@@ -51,24 +62,62 @@ def test_porte_appuyee_sur_la_phrase_inconnu_du_contrat():
 
 # -- message et prompt ------------------------------------------------------
 
-def test_message_grave():
+ENTOURAGE = "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi : banc à 4 m."
+
+
+def test_message_sans_entourage_grave():
     assert v.message("J'avance vers le hangar", GESTE_REFUSE) == (
         "Réplique de Didier : « J'avance vers le hangar »\n"
-        "Ton corps : " + GESTE_REFUSE)
+        "Ton corps : Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : ton corps redémarrait.\n"
+        "Objets autour de lui : inconnus, ne juge que le corps.")
+
+
+def test_message_avec_entourage_grave():
+    assert v.message("Je vois des pigeons", ARRETE_SANS_GESTE, ENTOURAGE) == (
+        "Réplique de Didier : « Je vois des pigeons »\n"
+        "Ton corps : Tu es arrêté. Seul un go de David te relance.\n"
+        "Objets autour de lui : Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi : banc à 4 m.")
+
+
+def test_message_entourage_vide_vaut_inconnu():
+    assert v.message("a", "b", "").endswith("\nObjets autour de lui : inconnus, ne juge que le corps.")
 
 
 def test_messages_llm_system_puis_user():
-    msgs = v.messages_llm("Demi-tour fait", GESTE_ABANDONNE)
+    msgs = v.messages_llm("Demi-tour fait", GESTE_ABANDONNE, ENTOURAGE)
     assert [m["role"] for m in msgs] == ["system", "user"]
     assert msgs[0]["content"] == v.VERIFICATEUR_SYSTEME
-    assert msgs[1]["content"] == v.message("Demi-tour fait", GESTE_ABANDONNE)
+    assert msgs[1]["content"] == (
+        "Réplique de Didier : « Demi-tour fait »\n"
+        "Ton corps : " + GESTE_ABANDONNE + "\n"
+        "Objets autour de lui : " + ENTOURAGE)
 
 
-def test_prompt_systeme_garde_ses_trois_regles():
-    # Une seule famille (le corps), « dans le doute, pas faux », sortie JSON fermée.
-    assert "dans le doute, pas faux" in v.VERIFICATEUR_SYSTEME.lower()
-    assert "Tu ne juges RIEN d'autre : pas ce qu'il voit" in v.VERIFICATEUR_SYSTEME
-    assert v.VERIFICATEUR_SYSTEME.rstrip().endswith('{"faux": false, "dit": "", "fait": ""}.')
+def test_messages_llm_sans_entourage():
+    msgs = v.messages_llm("Demi-tour fait", GESTE_ABANDONNE)
+    assert msgs[1]["content"].endswith("\nObjets autour de lui : inconnus, ne juge que le corps.")
+
+
+def test_prompt_systeme_deux_familles_et_regles():
+    # Deux familles (corps, absent), jamais la nuance vu / pas vu, « dans le doute, pas faux », JSON fermé.
+    s = v.VERIFICATEUR_SYSTEME
+    assert s.startswith("Tu vérifies UNE réplique de Didier, un robot comédien, contre deux faits : ")
+    assert "- corps : la réplique dit que Didier avance, tourne, est arrivé" in s
+    assert "- absent : la réplique affirme qu'il VOIT" in s
+    assert "ne figure NULLE PART dans la liste des objets" in s
+    assert "Un objet de la liste n'est jamais « absent »" in s
+    assert "dans le doute, pas faux" in s.lower()
+    assert s.rstrip().endswith('{"faux": false, "dit": "", "fait": ""}.')
+
+
+def test_prompt_systeme_fait_sans_liste_ni_tableau():
+    # `fait` est donné tel quel à la bouche : jamais « liste » ni « tableau », jamais « n'existe pas ».
+    lignes = v.VERIFICATEUR_SYSTEME.split("\n")
+    assert lignes[-2] == (
+        '"fait" se dit sans jamais employer les mots « liste » ni « tableau » ; pour la famille absent, '
+        "il dit seulement que Didier ne voit pas la chose (« Didier ne voit ni gravier ni pigeons »), "
+        "jamais qu'elle n'existe pas.")
+    assert lignes[-1].startswith("Réponds UNIQUEMENT par un objet JSON")
 
 
 # -- lecture stricte --------------------------------------------------------
@@ -104,6 +153,17 @@ def test_verifier_faux_rend_le_dementi():
     assert c.appels == [v.messages_llm("J'avance vers le hangar", GESTE_REFUSE)]
 
 
+def test_verifier_transmet_l_entourage_au_completer():
+    c = Completer('{"faux": true, "dit": "des pigeons", "fait": "Didier ne voit ni gravier ni pigeons"}')
+    assert v.verifier(c, "Je vois des pigeons", ARRETE_SANS_GESTE, ENTOURAGE) == {
+        "dit": "des pigeons", "fait": "Didier ne voit ni gravier ni pigeons"}
+    assert len(c.appels) == 1
+    assert c.appels[0][1]["content"] == (
+        "Réplique de Didier : « Je vois des pigeons »\n"
+        "Ton corps : Tu es arrêté. Seul un go de David te relance.\n"
+        "Objets autour de lui : Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi : banc à 4 m.")
+
+
 def test_verifier_pas_faux_rien():
     c = Completer('{"faux": false, "dit": "", "fait": ""}')
     assert v.verifier(c, "Bon, on ne bouge pas.", GESTE_REFUSE) is None
@@ -134,3 +194,101 @@ def test_verifier_panne_se_propage():
         raise RuntimeError("réseau")
     with pytest.raises(RuntimeError):
         v.verifier(panne, "J'avance", GESTE_REFUSE)
+
+
+# -- le nœud passe l'entourage ----------------------------------------------
+
+@pytest.fixture
+def reflection_node(monkeypatch):
+    """reflection_node importé sans ROS : modules ROS remplacés par des coquilles (rclpy est absent
+    des tests hôte). Retiré de sys.modules ensuite."""
+    class _Tout(type):
+        def __getattr__(cls, nom):          # QoSProfile.X, DurabilityPolicy.Y... : n'importe quoi
+            if nom.startswith("__"):
+                raise AttributeError(nom)
+            return cls
+
+    class Coquille(types.ModuleType):
+        def __getattr__(self, nom):
+            if nom.startswith("__"):
+                raise AttributeError(nom)
+            return _Tout(nom, (), {"__init__": lambda self, *a, **k: None})
+    for nom in ("rclpy", "rclpy.executors", "rclpy.node", "rclpy.qos", "geometry_msgs", "geometry_msgs.msg",
+                "theatre_interfaces", "theatre_interfaces.msg", "sensor_msgs", "sensor_msgs.msg"):
+        monkeypatch.setitem(sys.modules, nom, Coquille(nom))
+    monkeypatch.delitem(sys.modules, "didier_vision.nodes.reflection_node", raising=False)
+    import didier_vision.nodes.reflection_node as rn
+    yield rn
+    sys.modules.pop("didier_vision.nodes.reflection_node", None)
+
+
+def _noeud(rn, tableau, age_s=0.0):
+    """Un ReflectionNode sans __init__ (aucun ROS), avec ce que `_on_transcript` lit ; le
+    vérificateur est un faux exécuteur qui note les appels."""
+    import collections
+    import threading
+    import time
+    from didier_vision.ai.reflection_policy import MemoireDirections, ReflectionScheduler
+    from didier_vision.ai.situation import SituationBoard
+
+    class Exec:
+        def __init__(self):
+            self.appels = []
+
+        def submit(self, f, *args):
+            self.appels.append((f, args))
+
+    class Journal:
+        def warning(self, *a): pass
+        def info(self, *a): pass
+
+    n = object.__new__(rn.ReflectionNode)
+    n._lock = threading.Lock()
+    n._transcript = collections.deque(maxlen=50)
+    n._corps = (ARRETE_SANS_GESTE, time.monotonic())
+    n._tableau = None if tableau is None else (tableau, time.monotonic() - age_s)
+    n._last_transcript_s = None
+    n._scheduler = ReflectionScheduler()
+    n._directions = MemoireDirections()
+    n._board = SituationBoard()
+    n._executor_verificateur = Exec()
+    n.get_logger = lambda: Journal()
+    return n
+
+
+def _msg(texte):
+    return types.SimpleNamespace(msg=json.dumps({"role": "didier", "text": texte, "t_ms": 1234}))
+
+
+def _tableau_banc():
+    from theatre_contrats.objets import Objet, Tableau
+    return Tableau((Objet(id="carte/banc", nom="banc", desc="banc en bois", x=1.0, y=0.0, distance_m=4.0,
+                          azimut_deg=0.0, cote="devant", en_vue=True, tour=True, atteignable=True),))
+
+
+ENTOURAGE_BANC = (
+    "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le "
+    "vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni "
+    "qu'on se regarde) : banc (banc en bois) à 4 m, droit devant. Tu peux faire le tour de : banc.")
+
+
+def test_noeud_passe_l_entourage_au_verificateur(reflection_node):
+    n = _noeud(reflection_node, _tableau_banc())
+    n._on_transcript(_msg("Je vois des pigeons"))
+    (f, args), = n._executor_verificateur.appels
+    assert f == n._verifier
+    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, ENTOURAGE_BANC)
+
+
+def test_noeud_sans_tableau_passe_none(reflection_node):
+    n = _noeud(reflection_node, None)
+    n._on_transcript(_msg("Je vois des pigeons"))
+    (f, args), = n._executor_verificateur.appels
+    assert args == (1234, "Je vois des pigeons", ARRETE_SANS_GESTE, None)
+
+
+def test_noeud_tableau_perime_passe_none(reflection_node):
+    n = _noeud(reflection_node, _tableau_banc(), age_s=3600.0)
+    n._on_transcript(_msg("Je vois des pigeons"))
+    (f, args), = n._executor_verificateur.appels
+    assert args[3] is None
