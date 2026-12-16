@@ -921,6 +921,8 @@ def test_la_sim_vit_dans_machines_sim():
     assert sorted(p.name for p in (sim / "robot").iterdir() if p.is_file()) == SIM_ROBOT
     assert sorted(p.name for p in (sim / "banc-vision").iterdir()
                   if p.is_file() and p.suffix != ".pyc") == BANC_VISION
+    # T121 (16/12) : le micro muet de la surcouche tête.
+    assert sorted(p.name for p in (sim / "tete").iterdir() if p.is_file()) == ["arecord"]
     # Rien de la sim n'est resté dans la conf du robot (elle part sur le Pi)…
     for nom in SIM_A_PLAT:
         assert not list((MACHINES / "robot").rglob(nom)), nom

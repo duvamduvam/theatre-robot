@@ -3,11 +3,11 @@
 # conteneur `monde` : monde `chantiers`, vrai bringup du robot, jeu.launch.py
 # route:=chantiers scenario:=jeu-a1 (régisseur + sélecteur de jeu, scénario calme : ni
 # bug ni lubie du régisseur) + gaze_follower, ET la tête (surcouche docker-compose.tete.yml :
-# chat_node SANS micro ni son, mouvement à la voix, clé Anthropic). Durée ≈ 4-6 min ; environ 10
+# chat_node au micro MUET (T121) et sans son, mouvement à la voix, clé Anthropic). Durée ≈ 4-6 min ; environ 10
 # appels (lot S4-a : la bouche aux outils, Haiku 5.5 en réponse 1, Sonnet 5.5 après la réponse
 # du corps et en continuation ; prix à relever à la source, aucun n'est cité ici).
 #
-# Le texte remplace le micro (topic `chat_text`, le clavier de la page scène), publié UNE fois par
+# Le texte remplace la voix (topic `chat_text`, le clavier de la page scène), publié UNE fois par
 # phrase (jamais en salve : chaque message est un tour de conversation). Les contrôles portent sur
 # des FAITS observables (topics, journal du jeu), jamais sur un jugement du LLM ; seuils gravés.
 #

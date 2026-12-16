@@ -1,7 +1,9 @@
-# Surcouche « TÊTE » de la sim (16/11) : la conversation de Didier SANS micro ni son, pour
-# l'épreuve de conversation scriptée de la fumée (validate-conversation.sh) — le texte arrive par
-# `chat_text` (le clavier de la page scène), la réplique part dans le vide (aplay sans carte : la
-# lecture échoue sans arrêter le tour). Coût : quelques appels Haiku par épreuve.
+# Surcouche « TÊTE » de la sim (16/11) : la conversation de Didier avec un micro MUET et sans son,
+# pour l'épreuve de conversation scriptée de la fumée (validate-conversation.sh) — le texte arrive
+# par `chat_text` (le clavier de la page scène), la réplique part dans le vide (aplay sans carte :
+# la lecture échoue sans arrêter le tour). Coût : quelques appels Haiku par épreuve.
+# Micro muet (T121, 16/12) : tete/arecord, faux arecord qui rend du silence au rythme réel, pour
+# que l'écoute vive et que la continuation, le rattrapage et le tour spontané soient joués.
 #   docker compose -f docker-compose.yml -f docker-compose.tete.yml up -d
 # Seule surcouche de la sim, avec le banc, qui monte des secrets (la base n'en monte AUCUN, gravé
 # par test_compose_sim.py) — en lecture seule, depuis la source unique ~/.config/didier/ :
@@ -22,3 +24,5 @@ services:
     volumes:
       - ${HOME}/.config/didier/vision-conf-secret:/home/ros2_ws/src/vision/conf/secret:ro
       - ${HOME}/.config/didier/secrets.env:/run/secrets/didier.env:ro
+      # T121 : micro muet, devant /usr/bin/arecord dans le PATH du conteneur.
+      - ./tete/arecord:/usr/local/bin/arecord:ro
