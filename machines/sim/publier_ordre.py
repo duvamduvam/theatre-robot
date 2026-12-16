@@ -11,8 +11,11 @@ l'accusé n'attendant que les lecteurs déjà appariés (vécu le 14/12 : `route
 régisseur, route_driver jamais allumé, Didier à x = 0 pendant toute l'épreuve chantiers). Échec EXPLICITE (stderr, code 1) si
 personne n'écoute ou si l'ordre n'est pas acquitté : le banc est faux, pas Didier.
 Chaque envoi DIT qui l'a reçu (T124, une ligne sur stdout : les nœuds abonnés au moment de
-l'envoi) : le 15/12, un « start » acquitté n'est jamais arrivé au régisseur, et rien ne disait
-quel abonné l'avait acquitté.
+l'envoi). Et le calme ne suffit pas : le pont web est abonné à ces topics lui aussi, il est
+parfois découvert seul plus de CALME_S avant les autres (vu le 16/12 : « off » sur `route` reçu
+par le seul pont web ; le 15/12, un « start » acquitté jamais arrivé au régisseur). L'ordre
+attend donc ses DESTINATAIRES par leur nom, puis le calme ; un destinataire absent au bout du
+délai est un échec explicite.
 
 Usage : publier_ordre.py <namespace /didier> <topic relatif> <msg> [délai s, défaut 10]
 Monté dans le conteneur `monde` (/home/ros2_ws/publier_ordre.py), appelé par P() des épreuves
@@ -48,12 +51,28 @@ def compte_stable(pub, calme, fin, pas=0.05):
             vu, depuis = n, time.monotonic()
 
 
-def publier(pub, msg, delai, message, calme=CALME_S):
-    """Attend un abonné, puis que leur compte se stabilise, et publie une fois. Rend None si tout
-    va bien, sinon la raison de l'échec."""
+# Nœuds qui DOIVENT recevoir l'ordre, par topic relatif (T124). Topic absent : aucun nom exigé.
+DESTINATAIRES = {
+    "route": ("route_driver", "director"),
+    "route_speed": ("route_driver", "director"),
+    "rehearsal/cmd": ("director",),
+    "rehearsal/chat_move": ("jeu_node",),
+}
+
+
+def manquants(noms, attendus):
+    """Destinataires attendus dont aucun abonné ne porte le nom (`noms` : ceux d'abonnes())."""
+    return [a for a in attendus if not any(n.rsplit("/", 1)[-1] == a for n in noms)]
+
+
+def publier(pub, msg, delai, message, calme=CALME_S, absents=lambda: []):
+    """Attend un abonné, puis les destinataires (`absents()` vide), puis que le compte d'abonnés
+    se stabilise, et publie une fois. Rend None si tout va bien, sinon la raison de l'échec."""
     debut = time.monotonic()
     if not attendre(lambda: pub.get_subscription_count() >= 1, delai):
         return f"aucun abonné sur {pub.topic_name} après {delai:g} s"
+    if not attendre(lambda: not absents(), max(0.0, debut + delai - time.monotonic())):
+        return f"destinataire absent sur {pub.topic_name} après {delai:g} s : {', '.join(absents())}"
     compte_stable(pub, calme, debut + delai + calme)
     pub.publish(message)
     if not pub.wait_for_all_acked(Duration(seconds=ACCUSE_S)):
@@ -79,7 +98,9 @@ def main(argv):
     noeud = rclpy.create_node("publier_ordre")
     try:
         pub = noeud.create_publisher(StringTime, f"{ns}/{topic}", 10)
-        raison = publier(pub, msg, delai, StringTime(msg=msg, time=0, anim=False))
+        raison = publier(pub, msg, delai, StringTime(msg=msg, time=0, anim=False),
+                         absents=lambda: manquants(abonnes(noeud, pub.topic_name),
+                                                   DESTINATAIRES.get(topic, ())))
         qui = abonnes(noeud, pub.topic_name)
     finally:
         noeud.destroy_node()
