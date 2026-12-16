@@ -40,10 +40,20 @@ sequenceDiagram
      porte (`corps_connu`), seul l'état inconnu la ferme ; banc sans porte, deux passes par
      OpenRouter : 0 démenti à tort sur 44 répliques vraies sans geste, « je me suis arrêté » en
      roulant détecté 2 fois sur 2 ([brut](seances/bancs/2026-12-16-t120-porte-corps.json)).
-   - **Une seule famille, le corps** : il dit avancer, tourner, être arrivé, avoir fait le geste,
-     alors que `corps/etat` dit le contraire (refusé, abandonné, presque pas bougé, encore en
-     route). Ce qu'il dit **voir** est hors lot : au banc, cette famille donnait 4 à 10 rattrapages
-     à tort sur 44 (T113 reste ouvert, voir §5).
+   - **Deux familles (T113, 16/12)**. Le **corps** : il dit avancer, tourner, être arrivé, avoir
+     fait le geste, alors que `corps/etat` dit le contraire (refusé, abandonné, presque pas bougé,
+     encore en route). La **chose absente** : il dit voir, ou avoir autour de lui, une chose qui ne
+     figure nulle part dans l'entourage donné à la bouche (`personas.entourage_prompt`, passé en
+     troisième ligne du message). Le vérificateur ne juge **jamais** la nuance « vu / connu sans
+     l'avoir vu » : c'est elle qui donnait 4 à 10 rattrapages à tort sur 44 le 15/12. Mesures du
+     16/12 ([brut](seances/bancs/2026-12-16-t113-absent.json)) : sans marque « FAUX », le
+     metteur en scène reprenait « gravier et pigeons » comme un fait 2 fois sur 3 ; avec la marque,
+     0 fois sur 3. Avec deux familles : pigeons et gravier détectés 8 fois sur 8, 0 réponse
+     illisible, corps inchangé (10 et 11 sur 12, comme avant), 1 seul démenti à tort sur 118
+     (V32, cas mal renseigné : son tableau d'origine portait un conteneur à 40 m, ajouté à sa
+     ligne). Le `fait` ne dit jamais « liste » ni « tableau », et dit seulement que Didier ne voit
+     pas la chose, jamais qu'elle n'existe pas (en rue, un pigeon peut exister sans qu'il le voie).
+     Sortie : 600 tokens (à 300, 6 réponses sur 168 étaient coupées avant la fin du JSON).
    - Modèle : Sonnet 5.5, effort minimal (Haiku : 6 rattrapages à tort sur 72 au banc).
    - Jamais faux : opinion, blague, souvenir, métaphore, intention, question. **Dans le doute,
      pas faux** : un rattrapage à tort est pire qu'une erreur non rattrapée.
@@ -116,12 +126,13 @@ ne dit rien.
   fait en séance sim avec micro.** Doc et tickets à jour.
 
 Roues : aucun chemin nouveau, le tour de rattrapage n'offre que `dire`. Coût : un appel court
-par réplique de Didier qui suit un geste, aucun sinon.
+par réplique de Didier dont le corps est connu (T120), aucun sinon ; sortie plafonnée à 600 tokens.
 
 ## 5. Hors lot
 
-- Ce que Didier dit voir et qui n'est pas dans le tableau (T113) : le vérificateur LLM s'y
-  trompe trop. Piste à étudier à part.
+- ~~Ce que Didier dit voir et qui n'est pas dans le tableau (T113)~~ : fait le 16/12 (famille
+  « absent », §2). Restent hors lot : dire voir un objet connu sans l'avoir vu, et les distances
+  fausses.
 - ~~Une réplique fausse sans geste récent~~ : fait le 16/12 (T120, porte élargie, §2).
 - Effacer ou corriger la réplique fausse dans l'historique de la bouche.
 - Le personnage qui représente David en sim (T101), lot suivant.

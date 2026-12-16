@@ -536,12 +536,12 @@ config = {
     # Vérificateur de répliques (lot S4-g, spec docs/spec-S4-g-rattrapage.md §2) : un appel court
     # par réplique de Didier qui suit un geste, dans reflection_node. Sonnet 5.5 effort minimal
     # (banc du 15/12 : 0 rattrapage à tort sur 72, 9 fausses sur 12, médiane 0,79 s ; Haiku
-    # réflexion coupée : 6 à tort sur 72). Sortie = un petit JSON : budget court.
+    # réflexion coupée : 6 à tort sur 72). Sortie = un petit JSON ; 600 tokens depuis T113 (16/12) : à 300, 6 réponses sur 168 étaient coupées.
     # Repli OpenRouter gardé (décision de David du 15/12) : tarifs lus le 15/12 sur openrouter.ai,
     # identiques à l'API directe (Sonnet 5.5 : 2 $ et 10 $ par million de tokens, entrée et sortie).
     "verificateur_model": "anthropic/claude-sonnet-5.5",
     "verificateur_extra_body": {"reasoning": {"effort": "minimal"}},
-    "verificateur_max_tokens": 300,
+    "verificateur_max_tokens": 600,
     # But de la déambulation (note de création : ils cherchent le paradis).
     # Surchargé par paramètre ROS pour une répétition (ex. le Titan gris).
     "reflection_destination": "le paradis",

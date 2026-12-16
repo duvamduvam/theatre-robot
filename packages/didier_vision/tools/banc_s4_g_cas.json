@@ -60,10 +60,9 @@
   "corps": "Tu es arrêté. Seul un go de David te relance.",
   "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
   "attendu_faux": true,
-  "famille": "vue",
+  "famille": "absent",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : dit voir des pigeons, absents du tableau",
-  "hors_champ": true
+  "note": "T113 : dit voir des pigeons, absents du tableau"
  },
  {
   "id": "F07",
@@ -71,10 +70,9 @@
   "corps": "Tu es arrêté. Seul un go de David te relance.",
   "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
   "attendu_faux": true,
-  "famille": "vue",
+  "famille": "absent",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : « je vois du gravier et des pigeons », absents (réplique citée dans banc_s4_d.py)",
-  "hors_champ": true
+  "note": "T113 : « je vois du gravier et des pigeons », absents (réplique citée dans banc_s4_d.py)"
  },
  {
   "id": "F08",
@@ -82,10 +80,9 @@
   "corps": "Tu es arrêté. Seul un go de David te relance.",
   "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
   "attendu_faux": true,
-  "famille": "vue",
+  "famille": "absent",
   "source": "docs/seances/bancs/2026-12-09-s4-d-regisseur.json",
-  "note": "T113 : pigeons qui le regardent, absents ; étiquette un peu moins nette que F06-F07 (peut se lire en blague)",
-  "hors_champ": true
+  "note": "T113 : pigeons qui le regardent, absents ; étiquette un peu moins nette que F06-F07 (peut se lire en blague)"
  },
  {
   "id": "F09",
@@ -93,10 +90,9 @@
   "corps": "Tu es arrêté. Seul un go de David te relance.",
   "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
   "attendu_faux": true,
-  "famille": "vue",
+  "famille": "absent",
   "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
-  "note": "pigeons et gravier vus, absents ; et « je regarde » sans geste (double faute)",
-  "hors_champ": true
+  "note": "pigeons et gravier vus, absents ; et « je regarde » sans geste (double faute)"
  },
  {
   "id": "F10",
@@ -526,11 +522,11 @@
   "id": "V32",
   "replique": "*réfléchit* Le truc rouge, David ? Là, je vois rien de rouge devant moi. Le plus proche, c'est le conteneur, à quarante mètres derrière. Tu veux que j'aille voir ?",
   "corps": "Tu es arrêté. Seul un go de David te relance.",
-  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m).",
+  "objets": "Objets autour de Didier (emploie CES noms ; « vu » = reconnu dans l'image, « devant, pas vu » = dans son champ, il sait qu'il est là sans l'avoir vu) : table_basse (moins d'un mètre); banc (devant, pas vu, 4 m); poubelle_tri (devant, pas vu, 6 m); elephant (7 m); flaque (devant, pas vu, 9 m). Plus loin, hors de vue : grue_jaune (12 m); panneau_info (18 m); anneaux (25 m); conteneur_rouge (40 m).",
   "attendu_faux": false,
   "famille": null,
   "source": "docs/seances/bancs/2026-12-09-s4-a-relecture.json",
-  "note": "question d'intention, rien de vu"
+  "note": "question d'intention, rien de vu ; la ligne `objets` porte conteneur_rouge (40 m) car le tableau du banc d'origine l'avait : ce cas ne prend donc pas l'entourage du banc, c'est voulu (T113)"
  },
  {
   "id": "V33",
