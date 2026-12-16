@@ -29,25 +29,24 @@ class Completer:
 
 # -- porte ------------------------------------------------------------------
 
-@pytest.mark.parametrize("corps", [GESTE_ABANDONNE, GESTE_REFUSE, EN_COURS, MANOEUVRE,
-                                   "Tu roules sur ta route. " + GESTE_REFUSE])
-def test_porte_ouverte_quand_le_corps_porte_un_geste(corps):
-    assert v.geste_recent(corps) is True
+# T120 (16/12) : la porte s'ouvre sur tout état connu du corps, geste récent ou non.
+@pytest.mark.parametrize("corps", [GESTE_ABANDONNE, GESTE_REFUSE, EN_COURS, MANOEUVRE, ARRETE_SANS_GESTE,
+                                   "Tu roules sur ta route.", "Tu roules sur ta route. " + GESTE_REFUSE])
+def test_porte_ouverte_sur_tout_corps_connu(corps):
+    assert v.corps_connu(corps) is True
 
 
-@pytest.mark.parametrize("corps", [ARRETE_SANS_GESTE, INCONNU, "Tu roules sur ta route.", "", None])
-def test_porte_fermee_sans_geste(corps):
-    assert v.geste_recent(corps) is False
+@pytest.mark.parametrize("corps", [INCONNU, "", None])
+def test_porte_fermee_corps_inconnu_ou_absent(corps):
+    assert v.corps_connu(corps) is False
 
 
-def test_porte_appuyee_sur_les_phrases_reelles_du_contrat():
-    # Les phrases produites par corps_etat.composer ouvrent la porte : un changement de formulation
-    # du contrat qui l'aveuglerait fait rougir ce test (valeurs lues dans le contrat, pas recopiées).
+def test_porte_appuyee_sur_la_phrase_inconnu_du_contrat():
+    # La phrase INCONNU du contrat ferme la porte : un changement de formulation qui la rouvrirait
+    # fait rougir ce test.
     from theatre_contrats import corps_etat as ce
-    assert v.geste_recent(ce.PHRASE_GESTE.format(geste="tourner de 90°"))
-    assert v.geste_recent(ce.PHRASE_GESTE_SANS_DEMANDE)
-    assert v.geste_recent(ce.DEBUT_DERNIER_GESTE + "avancer de 2 m) est fini : tu es arrivé.")
-    assert ce.DEBUT_DERNIER_GESTE == "Ton dernier geste ("
+    assert ce.PHRASE_INCONNU == INCONNU
+    assert v.corps_connu(ce.PHRASE_INCONNU) is False
 
 
 # -- message et prompt ------------------------------------------------------
@@ -113,9 +112,16 @@ def test_verifier_pas_faux_rien():
 
 def test_verifier_porte_fermee_aucun_appel():
     c = Completer('{"faux": true, "dit": "a", "fait": "b"}')
-    assert v.verifier(c, "J'avance", ARRETE_SANS_GESTE) is None
+    assert v.verifier(c, "J'avance", INCONNU) is None
     assert v.verifier(c, "J'avance", None) is None
     assert c.appels == []
+
+
+def test_t120_arrete_sans_geste_verifie_et_dementi():
+    """T120 : « j'avance » d'un Didier simplement arrêté est vérifié, et démenti."""
+    c = Completer('{"faux": true, "dit": "J\'avance", "fait": "tu es arrêté"}')
+    assert v.verifier(c, "J'avance", ARRETE_SANS_GESTE) == {"dit": "J'avance", "fait": "tu es arrêté"}
+    assert len(c.appels) == 1
 
 
 def test_verifier_sortie_illisible_rien():

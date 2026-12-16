@@ -10,6 +10,7 @@ POURQUOI (docs/spec-S4-g-rattrapage.md §2) : la bouche rapide dit parfois faux 
       rattrape elle-même. Règle du dépôt : le code ne réécrit, ne filtre ni ne remplace une réplique.
 UNE FAMILLE, LE CORPS : avancer, tourner, être arrivé, avoir fait le geste. Ce que Didier dit VOIR
       est hors lot (banc du 15/12 : 4 à 10 rattrapages à tort sur 44, T113 reste ouvert).
+PORTE (T120, 16/12) : tout état connu du corps, geste récent ou non ; état inconnu, aucun appel.
 SENS SÛR : dans le doute, pas faux ; sortie illisible, panne ou porte fermée = aucun démenti, jamais
       un rattrapage par défaut.
 """
@@ -30,15 +31,14 @@ Dans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattr
 Réponds UNIQUEMENT par un objet JSON, sans autre texte : {"faux": true|false, "dit": "<citation courte de la réplique>", "fait": "<ce qui est vrai du corps, une phrase>"}. Si ce n'est pas faux : {"faux": false, "dit": "", "fait": ""}."""
 
 
-def geste_recent(corps: Optional[str]) -> bool:
-    """Porte déterministe avant l'appel LLM : vraie seulement si la phrase `corps/etat` porte
-    l'issue ou l'état d'un geste. Appuyée sur les constantes de theatre_contrats.corps_etat, jamais
-    sur des chaînes recopiées : « Ton dernier geste (… » (`_phrase_geste` : refusé, abandonné,
-    presque pas bougé, fini), PHRASE_GESTE « Tu es en plein geste : … » et PHRASE_GESTE_SANS_DEMANDE
-    « Tu es en pleine manœuvre. ». Sans geste, aucun appel : aucun rattrapage à tort possible."""
-    marques = (corps_etat.DEBUT_DERNIER_GESTE, corps_etat.PHRASE_GESTE.split("{")[0],
-               corps_etat.PHRASE_GESTE_SANS_DEMANDE)
-    return any(m in (corps or "") for m in marques)
+def corps_connu(corps: Optional[str]) -> bool:
+    """Porte déterministe avant l'appel LLM : vraie dès que la phrase `corps/etat` dit quelque chose
+    du corps, faux si elle manque ou dit l'état INCONNU (corps_etat.PHRASE_INCONNU : rien à quoi
+    comparer). T120 (16/12) : la porte ne s'ouvrait qu'avec un geste récent, et « j'avance » d'un
+    Didier simplement arrêté restait sans rattrapage. Banc du 16/12 sans porte, deux passes :
+    0 démenti à tort sur les 44 répliques vraies sans geste (88 jugements), « je me suis arrêté »
+    en roulant détecté 2 fois sur 2."""
+    return bool(corps) and corps != corps_etat.PHRASE_INCONNU
 
 
 def message(replique: str, corps: str) -> str:
@@ -77,7 +77,7 @@ def verifier(completer: Callable[[list], str], replique: str, corps: Optional[st
     """Le démenti {"dit", "fait"} de `replique` contre la phrase de corps `corps`, ou None (pas
     faux, porte fermée, sortie illisible). `completer(messages)` -> texte de la réponse du modèle ;
     ses exceptions se propagent (l'appelant journalise : une panne n'est pas un démenti)."""
-    if not geste_recent(corps):
+    if not corps_connu(corps):
         return None
     verdict = lire_verdict(completer(messages_llm(replique, corps)))
     if verdict is None or not verdict["faux"]:

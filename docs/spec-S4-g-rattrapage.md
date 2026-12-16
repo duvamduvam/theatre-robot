@@ -36,7 +36,10 @@ sequenceDiagram
    - **Porte déterministe avant l'appel** : il n'a lieu que si `corps/etat` porte l'issue d'un
      geste (« Ton dernier geste (… », « Tu es en plein geste », « Tu es en pleine manœuvre »,
      constantes de `theatre_contrats/corps_etat.py`). Sans geste, aucun appel, donc aucun
-     rattrapage à tort possible.
+     rattrapage à tort possible. **Élargie le 16/12 (T120)** : tout état connu du corps ouvre la
+     porte (`corps_connu`), seul l'état inconnu la ferme ; banc sans porte, deux passes par
+     OpenRouter : 0 démenti à tort sur 44 répliques vraies sans geste, « je me suis arrêté » en
+     roulant détecté 2 fois sur 2 ([brut](seances/bancs/2026-12-16-t120-porte-corps.json)).
    - **Une seule famille, le corps** : il dit avancer, tourner, être arrivé, avoir fait le geste,
      alors que `corps/etat` dit le contraire (refusé, abandonné, presque pas bougé, encore en
      route). Ce qu'il dit **voir** est hors lot : au banc, cette famille donnait 4 à 10 rattrapages
@@ -119,6 +122,6 @@ par réplique de Didier qui suit un geste, aucun sinon.
 
 - Ce que Didier dit voir et qui n'est pas dans le tableau (T113) : le vérificateur LLM s'y
   trompe trop. Piste à étudier à part.
-- Une réplique fausse sans geste récent (« j'avance » alors qu'il est simplement arrêté).
+- ~~Une réplique fausse sans geste récent~~ : fait le 16/12 (T120, porte élargie, §2).
 - Effacer ou corriger la réplique fausse dans l'historique de la bouche.
 - Le personnage qui représente David en sim (T101), lot suivant.
