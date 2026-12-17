@@ -41,7 +41,7 @@
 #       s'est rapproché du banc de 5 à 10,5 m (10 m + tolérance d'arrivée 0,3 + lecture 0,2), déplacé
 #       d'au plus 10,5 m, parcours de goto ≤ 10,5 m, et reste au moins à l'arrêt visé − 0,5 m du banc
 #   E2e réévaluation : l'étape 2 (etape 2) ne part qu'APRÈS la fin de l'étape 1 (tableau relu), en
-#       ≤ 3 s. (E4 la coupe ensuite par un nouvel ordre.)
+#       ≤ 3 s (tolérance de 50 ms sur l'ordre de réception, T127). (E4 la coupe ensuite par un nouvel ordre.)
 #   E2f-E2h AU-DELÀ DE 40 m (relecture Fable T115, point 2 : la borne de goto.py) — « le vélo »,
 #       44,3 m devant (au bord), depuis (14 ; 0) ; la demande part quand même sur rehearsal/chat_move (une
 #       bouche dont la garde aurait sauté : on éprouve la SECONDE ligne, le sélecteur) :
@@ -473,10 +473,15 @@ verdict(fin1 is not None and fin1[1].get("result") == "arrived" and fin1[0] - t2
         f"E2d roues bornées pour l'étape 1 : {fin1 and fin1[1]} en {('%.1f s' % (fin1[0] - t2)) if fin1 else '—'} "
         f"(≤ 75 s) ; rapproché de {rapproche:.2f} m (5 à {ETAPE_MAX + ROUES_TOL:g}), déplacé de {deplace:.2f} m, "
         f"parcours {fait} (≤ {ETAPE_MAX + ROUES_TOL:g})")
+# Ordre de RÉCEPTION de l'enregistreur, pas de publication : le sélecteur publie l'étape 2 en réponse
+# à route_goto_result, mais deux topics distincts peuvent arriver inversés de quelques dixièmes de
+# ms (fumée 2026-12-16-2339 : étape 2 reçue 0,2 ms avant la fin, T127). 50 ms reste très en deçà
+# d'une étape 2 partie sans attendre la fin (l'étape 1 dure ~60 s).
+ORDRE_RECU_S = 0.05
 e2_ordre = [(t, v) for t, v in etapes2 if v.get("etape") == 2]
-verdict(fin1 is not None and len(etapes2) == 2 and len(e2_ordre) == 1 and fin1[0] <= e2_ordre[0][0] <= fin1[0] + 3.0,
+verdict(fin1 is not None and len(etapes2) == 2 and len(e2_ordre) == 1 and fin1[0] - ORDRE_RECU_S <= e2_ordre[0][0] <= fin1[0] + 3.0,
         f"E2e réévaluation : étape 2 {('%.2f s après la fin de l’étape 1' % (e2_ordre[0][0] - fin1[0])) if fin1 and e2_ordre else '—'} "
-        f"(≤ 3 s) ; aller voir envoyés : {[v.get('etape') for _, v in etapes2]}")
+        f"(−0,05 à 3 s) ; aller voir envoyés : {[v.get('etape') for _, v in etapes2]}")
 # Au-delà de 40 m : « le vélo » (relecture Fable T115, point 2).
 tl, fl = m.get("e2_loin", math.inf), m.get("e2_loin_fin", math.inf)
 vl = m.get("e2_loin_tableau") or {}
