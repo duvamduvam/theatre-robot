@@ -25,6 +25,13 @@ Scénario (format minimal, rien d'un langage de script) :
 est alors dite quand même). SIM-ONLY, domaine 43. Le verrou ~/tmp/didier/sim-occupee est pris au
 début et rendu à la fin ; pris par un autre, l'outil refuse. Tests : packages/didier_core/test/unit/
 test_seance_synthetique.py.
+
+Le déroulé date « DAVID » à l'ARRIVÉE de l'ordre (accusé reçu), l'heure d'envoi entre parenthèses
+(T129 : les ordres passent par UN processus gardé ouvert, `publier_ordre.py --flux`) et finit par le
+délai envoi->accusé (médian, max). Il écrit une ligne PANNE début/fin pour chaque panne de la régie
+(`rehearsal/journal`) et marque « (injecté : garble|phantom) » l'ENTENDU qu'elle a fabriqué (T138).
+Il déclare « ⚠️ COINCÉ à t s (raison) » et arrête la séance comme à 85 °C quand le corps sûr reste
+`corps_sur_coince` COINCE_S, ou que roulis/tangage dépassent PENCHE_DEG pendant PENCHE_S (T133).
 """
 from __future__ import annotations
 
@@ -33,8 +40,9 @@ import json
 import math
 import os
 import re
-import shlex
+import select
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -52,12 +60,15 @@ BOUTONS = ("go", "stop", "route_on")
 PERIODE_POSE_S = 5.0
 PERIODE_CHALEUR_S = 30.0
 CHALEUR_MAX_C = 85.0
+COINCE_S = 60.0             # T133 : cause `corps_sur_coince` tenue au moins aussi longtemps = séance perdue
+PENCHE_DEG = 20.0           # T133 : |roulis| ou |tangage| au-delà de cet angle (strictement)...
+PENCHE_S = 5.0              # ... tenu au moins aussi longtemps = basculé
 DELAI_ECOUTE_S = 60.0       # attente de chat_state=listening avant une phrase (comme validate-conversation)
 DELAI_QUAND_DEFAUT_S = 120.0
 # Topics enregistrés (relatifs) : tout ce que le déroulé raconte ; `attendre` n'en vise pas d'autres.
 JOURNAL = ("chat_transcript", "jeu/chat_move", "rehearsal/chat_move", "rehearsal/chat_move_reply",
            "corps/etat", "corps_sur/etat", "route_state", "route_speed", "route_goto",
-           "route_goto_result", "jeu/journal", "chat_state")
+           "route_goto_result", "jeu/journal", "chat_state", "rehearsal/journal")
 LATCHES = ("corps/etat", "corps_sur/etat", "route_state", "chat_state")
 ODOM = "ground_truth/odom"
 CLES_PAS = {"dire", "bouton", "attendre_s", "attendre", "quand", "delai_max_s"}
@@ -162,12 +173,15 @@ def condition_ok(quand: dict, pose, pois: dict, route_state, route_speed) -> boo
 # --- Déroulé (pur) --------------------------------------------------------------------------
 
 def pose_de(odom: dict):
-    """(x, y, cap en degrés) depuis un message Odometry (dict), ou None."""
+    """(x, y, cap, roulis, tangage, z) depuis un message Odometry (dict), ou None ; angles en degrés."""
     try:
         p = odom["pose"]["pose"]
         q = p["orientation"]
         cap = math.atan2(2 * (q["w"] * q["z"] + q["x"] * q["y"]), 1 - 2 * (q["y"] ** 2 + q["z"] ** 2))
-        return p["position"]["x"], p["position"]["y"], math.degrees(cap)
+        roulis = math.atan2(2 * (q["w"] * q["x"] + q["y"] * q["z"]), 1 - 2 * (q["x"] ** 2 + q["y"] ** 2))
+        tangage = math.asin(max(-1.0, min(1.0, 2 * (q["w"] * q["y"] - q["z"] * q["x"]))))
+        return (p["position"]["x"], p["position"]["y"], math.degrees(cap),
+                math.degrees(roulis), math.degrees(tangage), p["position"]["z"])
     except (KeyError, TypeError):
         return None
 
@@ -179,7 +193,32 @@ def plus_proche(pose, pois: dict):
 
 def ligne_pose(pose, pois: dict) -> str:
     nom, d = plus_proche(pose, pois)
-    return f"POSE   x={pose[0]:.1f} y={pose[1]:.1f} cap={pose[2]:.0f}° ; le plus proche : {nom} à {d:.1f} m (centre)"
+    return (f"POSE   x={pose[0]:.1f} y={pose[1]:.1f} z={pose[5]:.2f} cap={pose[2]:.0f}° "
+            f"roulis={pose[3]:.1f}° tangage={pose[4]:.1f}° ; le plus proche : {nom} à {d:.1f} m (centre)")
+
+
+class Detecteur:
+    """T133 : Didier coincé ou basculé, la séance est perdue (rien ne le dégage en sim). Pur : le
+    temps et les mesures sont passés. `verifier` rend la raison (texte) ou None."""
+
+    def __init__(self):
+        self.coince_depuis = self.penche_depuis = None
+
+    def verifier(self, maintenant: float, pose, cause) -> str | None:
+        if cause == "corps_sur_coince":
+            self.coince_depuis = maintenant if self.coince_depuis is None else self.coince_depuis
+            if maintenant - self.coince_depuis >= COINCE_S:
+                return f"corps sûr corps_sur_coince depuis {maintenant - self.coince_depuis:.0f} s"
+        else:
+            self.coince_depuis = None
+        if pose and (abs(pose[3]) > PENCHE_DEG or abs(pose[4]) > PENCHE_DEG):
+            self.penche_depuis = maintenant if self.penche_depuis is None else self.penche_depuis
+            if maintenant - self.penche_depuis >= PENCHE_S:
+                return (f"basculé : roulis {pose[3]:.0f}° tangage {pose[4]:.0f}° "
+                        f"depuis {maintenant - self.penche_depuis:.0f} s")
+        else:
+            self.penche_depuis = None
+        return None
 
 
 def _json(msg):
@@ -200,14 +239,19 @@ class Formateur:
     def __init__(self, ns: str = NS):
         self.ns = ns
         self.vu: dict[str, object] = {}
+        self.pannes: dict[str, tuple] = {}   # id -> (libellé, stamp du début), pannes en cours
+        self.fantomes: list[str] = []         # textes phantom injectés, pas encore « entendus »
 
     def texte(self, ligne: dict):
         topic = ligne["topic"][len(self.ns) + 1:]
         msg = ligne["payload"].get("msg")
         j = _json(msg)
         if topic == "chat_transcript" and isinstance(j, dict):
-            qui = "DIDIER" if j.get("role") == "didier" else f"ENTENDU ({j.get('role')})"
-            return f"{qui} : « {j.get('text', '')} »"
+            if j.get("role") == "didier":
+                return f"DIDIER : « {j.get('text', '')} »"
+            return f"ENTENDU ({j.get('role')}) : « {j.get('text', '')} »{self._injecte(j.get('text', ''))}"
+        if topic == "rehearsal/journal" and isinstance(j, dict):
+            return self._panne(j, ligne["stamp"])
         if topic == "jeu/chat_move":
             return f"GESTE demandé par la bouche : {_compact(j) if j is not None else msg}"
         if topic == "rehearsal/chat_move":
@@ -235,6 +279,30 @@ class Formateur:
             return f"JEU [{j.get('type')}] : {pourquoi}"
         return None
 
+    def _injecte(self, texte: str) -> str:
+        """« (injecté : garble|phantom) » si l'énoncé vient d'une panne chat de la régie."""
+        if texte.strip() in self.fantomes:
+            self.fantomes.remove(texte.strip())
+            return " (injecté : phantom)"
+        if any(libelle == "chat/garble" for libelle, _ in self.pannes.values()):
+            return " (injecté : garble)"
+        return ""
+
+    def _panne(self, j: dict, stamp: float):
+        """Lignes PANNE début/fin depuis le journal du régisseur (fault_start, fault_stop)."""
+        if j.get("type") not in ("fault_start", "fault_stop"):
+            return None
+        p = j.get("payload") or {}
+        fid, ftype = p.get("id"), p.get("type")
+        libelle = f"chat/{p['params']['op']}" if ftype == "chat" and "op" in (p.get("params") or {}) else ftype
+        if j["type"] == "fault_start":
+            self.pannes[fid] = (libelle, stamp)
+            if libelle == "chat/phantom":
+                self.fantomes.append(str(p["params"].get("params", {}).get("text", "")).strip())
+            return f"PANNE début : {fid} ({libelle})"
+        _, debut = self.pannes.pop(fid, (libelle, stamp))
+        return f"PANNE fin : {fid} ({libelle}), durée {stamp - debut:.1f} s"
+
     def _change(self, topic, cle, texte):
         if self.vu.get(topic) == cle:
             return None
@@ -254,6 +322,53 @@ class Refus(Exception):
     pass
 
 
+class Coince(Refus):
+    """T133 : Didier coincé ou basculé ; le déroulé le dit sans le préfixe « ARRÊT »."""
+
+
+class Emetteur:
+    """UN processus `publier_ordre.py --flux` gardé ouvert dans le conteneur monde (T129) : un ordre
+    par ligne JSON, une réponse par ligne. Relancé s'il est mort."""
+
+    def __init__(self, ns: str = NS):
+        self.ns, self.proc = ns, None
+
+    def _lancer(self) -> None:
+        pre = "source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && "
+        self.proc = subprocess.Popen(
+            ["docker", "exec", "-i", MONDE, "bash", "-c", pre + f"exec python3 -u /home/ros2_ws/publier_ordre.py --flux {self.ns}"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        if "pret" not in (self._lire(120) or {}):
+            raise Refus("l'émetteur d'ordres (publier_ordre.py --flux) ne démarre pas")
+
+    def _lire(self, delai: float):
+        if not select.select([self.proc.stdout], [], [], delai)[0]:
+            return None
+        try:
+            return json.loads(self.proc.stdout.readline())
+        except ValueError:
+            return None
+
+    def envoyer(self, topic: str, msg: str) -> dict:
+        """Rend la réponse du processus ({"ok", "qui"} ou {"erreur"}) ; jamais d'exception."""
+        try:
+            if self.proc is None or self.proc.poll() is not None:
+                self._lancer()
+            self.proc.stdin.write(json.dumps({"topic": topic, "msg": msg}, ensure_ascii=False) + "\n")
+            self.proc.stdin.flush()
+            return self._lire(40) or {"erreur": "pas de réponse de l'émetteur en 40 s"}
+        except (OSError, Refus) as e:
+            return {"erreur": str(e) or repr(e)}
+
+    def fermer(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(10)
+            except (OSError, subprocess.TimeoutExpired):
+                self.proc.kill()
+
+
 class Seance:
     def __init__(self, scenario: dict, pois: dict, sortie: Path, muet: bool = True):
         self.sc, self.pois, self.sortie = scenario, pois, sortie
@@ -266,6 +381,10 @@ class Seance:
         self.pose = None
         self.derniere_pose = self.derniere_chaleur = 0.0
         self.seance_lancee = False
+        self.emetteur = Emetteur()
+        self.detecteur = Detecteur()
+        self.cause_corps = None
+        self.delais: list[float] = []         # envoi -> accusé, par ordre acquitté (T129)
         self.deroule = (sortie / "deroule.md").open("w", encoding="utf-8")
         self.ecrire(f"# Déroulé — {scenario['nom']}", brut=True)
         self.ecrire("**Séance muette** (micro et haut-parleur factices)." if muet else "**Séance avec son** (audio réel).", brut=True)
@@ -303,6 +422,9 @@ class Seance:
         except (OSError, ValueError, KeyError):
             pass
         maintenant = time.time()
+        raison = self.detecteur.verifier(maintenant, self.pose, self.cause_corps)
+        if raison:
+            raise Coince(f"COINCÉ à {maintenant - self.t0:.0f} s ({raison})")
         if self.pose and maintenant - self.derniere_pose >= PERIODE_POSE_S:
             self.derniere_pose = maintenant
             self.ecrire(ligne_pose(self.pose, self.pois))
@@ -316,6 +438,9 @@ class Seance:
         msg = ligne["payload"].get("msg")
         if topic in self.etat:
             self.etat[topic] = msg
+        if topic == "corps/etat":
+            j = _json(msg)
+            self.cause_corps = j.get("cause") if isinstance(j, dict) else None
         texte = self.fmt.texte(ligne)
         if texte:
             self.ecrire(texte, ligne["stamp"])
@@ -348,12 +473,18 @@ class Seance:
                 return False
             time.sleep(0.5)
 
-    # -- publication : même voie que les épreuves (publier_ordre.py, UN message, accusé de réception)
-    def publier(self, topic: str, valeur) -> None:
-        msg = json.dumps(valeur, ensure_ascii=False)
-        r = _docker_monde(f"python3 /home/ros2_ws/publier_ordre.py {NS} {shlex.quote(topic)} {shlex.quote(msg)}", 40)
-        if r.returncode:
-            self.ecrire(f"⚠️ publication sur {topic} en échec : {(r.stderr or r.stdout).strip()[:200]}")
+    # -- publication : même garde que les épreuves (publier_ordre.py, UN message, accusé de réception),
+    # mais par le processus gardé ouvert de l'Emetteur
+    def publier(self, topic: str, valeur) -> tuple[float, float, bool]:
+        """(heure d'envoi, heure d'arrivée = accusé, acquitté ?) ; l'échec est écrit au déroulé."""
+        envoi = time.time()
+        r = self.emetteur.envoyer(topic, json.dumps(valeur, ensure_ascii=False))
+        arrivee = time.time()
+        if "ok" in r:
+            self.delais.append(arrivee - envoi)
+            return envoi, arrivee, True
+        self.ecrire(f"⚠️ publication sur {topic} en échec : {str(r.get('erreur'))[:200]}")
+        return envoi, arrivee, False
 
     def bouton(self, nom: str) -> None:
         """Les mêmes ordres que la page scène : GO (start si la séance ne tourne pas, puis go),
@@ -375,8 +506,17 @@ class Seance:
     def dire(self, texte: str) -> None:
         if not self.attendre_jusqua(lambda: self.etat["chat_state"] == "listening", DELAI_ECOUTE_S):
             self.ecrire(f"⚠️ Didier n'écoute pas (chat_state={self.etat['chat_state']}) après {DELAI_ECOUTE_S:g} s : phrase dite quand même")
-        self.ecrire(f"DAVID : « {texte} »")
-        self.publier("chat_text", texte)
+        envoi, arrivee, ok = self.publier("chat_text", texte)
+        self.sonder()   # ce que le journal a vu avant l'arrivée passe avant la ligne DAVID
+        self.ecrire(f"DAVID : « {texte} » (envoyé à {envoi - self.t0:.1f} s{'' if ok else ', NON acquitté'})", arrivee)
+
+    def resume_delais(self) -> str:
+        """Une ligne : délai envoi->accusé, médian et max (critère T129 : médian < 1 s)."""
+        if not self.delais:
+            return "Délai envoi->accusé : aucun ordre acquitté."
+        d = sorted(self.delais)
+        return (f"Délai envoi->accusé : médian {statistics.median(d):.2f} s, max {d[-1]:.2f} s "
+                f"({len(d)} ordres acquittés).")
 
     def jouer(self) -> None:
         for i, p in enumerate(self.sc["pas"], 1):
@@ -517,7 +657,7 @@ def main(argv=None) -> int:
     except Refus as e:
         print(f"arrêt : {e}", file=sys.stderr)
         if seance:
-            seance.ecrire(f"⚠️ ARRÊT : {e}")
+            seance.ecrire(f"⚠️ {e}" if isinstance(e, Coince) else f"⚠️ ARRÊT : {e}")
         code = 1
     finally:
         if seance:
@@ -526,6 +666,8 @@ def main(argv=None) -> int:
                 seance.sonder()
             except Refus:
                 pass
+            seance.emetteur.fermer()
+            seance.ecrire(seance.resume_delais(), brut=True)
             seance.ecrire(f"Fin {datetime.now():%H:%M:%S}.", brut=True)
             seance.deroule.close()
             if seance.cap and seance.cap.exists():

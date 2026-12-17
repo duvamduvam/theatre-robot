@@ -107,3 +107,49 @@ def test_t124_destinataire_jamais_venu_echec_explicite():
     assert po.publier(pub, "start", 0.3, object(), calme=0.1, absents=lambda: ["director"]) == \
         "destinataire absent sur /didier/route après 0.3 s : director"
     assert pub.compte_a_l_envoi is None
+
+
+# --- Mode flux (T129) : un processus gardé ouvert, découverte payée au premier ordre du topic -------
+
+def _flux(po, paliers_par_topic, noms=("chat",)):
+    pubs = {}
+    creer = lambda t: pubs.setdefault(t, FauxPub(paliers_par_topic[t]))
+    qui = lambda t: [f"/didier/{n}" for n in noms]
+    return po.Flux(creer, lambda m: m, qui, delai=2.0), pubs
+
+
+def test_flux_le_calme_ne_se_paie_qu_au_premier_ordre_du_topic(monkeypatch):
+    po = _module()
+    monkeypatch.setattr(po, "CALME_S", 0.4)
+    flux, pubs = _flux(po, {"chat_text": [(0.0, 1)], "route": [(0.0, 1)]})
+    t = time.monotonic()
+    assert flux.envoyer("chat_text", '"a"') == {"ok": True, "qui": ["/didier/chat"]}
+    assert time.monotonic() - t >= 0.4
+    t = time.monotonic()
+    assert flux.envoyer("chat_text", '"b"') == {"ok": True, "qui": ["/didier/chat"]}
+    assert time.monotonic() - t < 0.2                       # plus de calme : le délai T129
+    t = time.monotonic()
+    flux.envoyer("route", '"on"')
+    assert time.monotonic() - t >= 0.4                      # autre topic : sa propre découverte
+    assert len(pubs) == 2
+
+
+def test_flux_garde_les_destinataires_a_chaque_ordre():
+    po = _module()
+    flux, pubs = _flux(po, {"chat_text": [(0.0, 1)]}, noms=("web_bridge_node",))
+    flux.delai = 0.3
+    assert flux.envoyer("chat_text", '"a"') == {"erreur": "destinataire absent sur /didier/route après 0.3 s : chat"}
+    assert pubs["chat_text"].compte_a_l_envoi is None       # rien parti sans le nœud `chat`
+
+
+def test_flux_servir_une_reponse_par_ligne():
+    import io
+    po = _module()
+    flux, _ = _flux(po, {"chat_text": [(0.0, 1)]})
+    flux.delai = 0.5
+    sortie = io.StringIO()
+    po.servir(['{"topic": "chat_text", "msg": "\\"a\\""}\n', "\n", "pas du json\n", '{"msg": 1}\n'], flux, sortie)
+    lignes = sortie.getvalue().splitlines()
+    assert lignes[0] == '{"ok": true, "qui": ["/didier/chat"]}'
+    assert lignes[1].startswith('{"erreur": "ordre illisible : ') and lignes[2].startswith('{"erreur": "ordre illisible : ')
+    assert len(lignes) == 3
