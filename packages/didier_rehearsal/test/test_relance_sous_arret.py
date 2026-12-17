@@ -842,6 +842,8 @@ def test_t123_rel_hors_seance_go_pendant_la_mort_comme_avant(regisseur, monkeypa
 # repartait un instant sous le 0 de l'arrêt vocal, et si la vitesse ne partait pas, la route était
 # déjà « on » sans elle. Cas sans kill (rejoin du lot M1) : pas de renaissance, donc pas de vitesse
 # « avant_on » qui masquerait l'ordre. Mutations jouées le 17/12 (ancien ordre remis) : les deux rouges.
+# Relecture adverse du 17/12 : un go dont la vitesse ne part pas est ANNULÉ (VoiceMove.annuler_levee) ;
+# mutation jouée (appel retiré) : les deux derniers tests rouges.
 
 def _arrive_stop(regisseur, monkeypatch, tmp_path):
     """Séance route ON, fader de David à 0,3, « aller voir banc » arrivé, puis STOP de David."""
@@ -869,5 +871,26 @@ def test_t123_3_vitesse_pas_partie_aucun_on(regisseur, monkeypatch, tmp_path):
     n.pub_speed = _PublieurCasse()
     _voix(n, GO_DAVID, t=1015.0)                    # la vitesse lève : le callback journalise
     assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.journal.lignes)
+    # Relecture adverse du 17/12 : sans annulation du go, le tick reprenait la salve (six « on »
+    # sans vitesse, arrêt vocal effacé). Le go est annulé entier : l'état d'avant ce go revient.
+    _ticks(n, 1015.1, 1019.0)
     assert _route_et_vitesse(n, depuis) == []
     assert _publie(n, "route") == []
+    assert n.voice.hold_before == 0.3
+    assert n.voice.hold_origine == "david"
+    assert n.voice.relaunching is False
+    assert ("voice_move_echec", {"cmd": "go", "origine": "david", "raison": "vitesse_non_publiee"}) \
+        in _journal(n)
+
+
+def test_t123_3_go_suivant_refait_vitesse_puis_on(regisseur, monkeypatch, tmp_path):
+    n = _arrive_stop(regisseur, monkeypatch, tmp_path)
+    pub_speed = n.pub_speed
+    n.pub_speed = _PublieurCasse()
+    _voix(n, GO_DAVID, t=1015.0)                    # vitesse non publiée : go annulé
+    _ticks(n, 1015.1, 1019.0)
+    n.pub_speed = pub_speed                         # DDS réparé
+    depuis = len(n.publies)
+    _voix(n, GO_DAVID, t=1020.0)                    # hors anti-rebond (2 s)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume", "rejoin": True}
+    assert _route_et_vitesse(n, depuis) == [("route_speed", "0.3"), ("route", "on")]
