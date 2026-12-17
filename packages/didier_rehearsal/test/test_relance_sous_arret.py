@@ -52,7 +52,7 @@ from didier_rehearsal.director import (VOICE_RELAUNCH_CONFIRM_S, ReenablePolicy,
 
 from test_director_node_goto import _aller_voir, _intention, _odom, _ordres
 from test_director_tour import TOUR_BANC, _tours_frere
-from test_director_node import (BATTERIE, _cmd, _creer, _etat_route, _fader, _journal, _voice_moves,
+from test_director_node import (BATTERIE, _PublieurCasse, _cmd, _creer, _etat_route, _fader, _journal, _voice_moves,
                                           _publie, _recevoir, _tick_a, _voix, regisseur)  # noqa: F401 (fixture)
 
 REBOOT = {"id": "reboot", "type": "kill", "t": 5, "process": "route_driver", "reenable": True}
@@ -834,4 +834,40 @@ def test_t123_rel_hors_seance_go_pendant_la_mort_comme_avant(regisseur, monkeypa
     n.horloge.t = 1012.0
     _etat_route(n, "off", cause="boot")
     _ticks(n, 1012.5, 1030.0)
+    assert _publie(n, "route") == []
+
+
+# --- T123 (3), 17/12 : le « go » qui rend la vitesse ET relance publie la vitesse AVANT le « on » ---
+# Défaut : _voice_move envoyait le premier « on » de la salve (rejoin) puis la vitesse rendue ; la route
+# repartait un instant sous le 0 de l'arrêt vocal, et si la vitesse ne partait pas, la route était
+# déjà « on » sans elle. Cas sans kill (rejoin du lot M1) : pas de renaissance, donc pas de vitesse
+# « avant_on » qui masquerait l'ordre. Mutations jouées le 17/12 (ancien ordre remis) : les deux rouges.
+
+def _arrive_stop(regisseur, monkeypatch, tmp_path):
+    """Séance route ON, fader de David à 0,3, « aller voir banc » arrivé, puis STOP de David."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _seance_route_on(n)
+    _fader(n, "0.3")
+    _odom(n, 1.0, 0.0, t=1001.0)
+    _aller_voir(n, "banc", t=1001.1)
+    _etat_route(n, "goto"); _etat_route(n, "arrived")
+    _voix(n, STOP_DAVID, t=1012.0)
+    return n
+
+
+def test_t123_3_go_rejoin_vitesse_avant_le_on(regisseur, monkeypatch, tmp_path):
+    n = _arrive_stop(regisseur, monkeypatch, tmp_path)
+    depuis = len(n.publies)
+    _voix(n, GO_DAVID, t=1015.0)
+    assert _voice_moves(n)[-1] == {"cmd": "go", "origine": "david", "effect": "resume", "rejoin": True}
+    assert _route_et_vitesse(n, depuis) == [("route_speed", "0.3"), ("route", "on")]
+
+
+def test_t123_3_vitesse_pas_partie_aucun_on(regisseur, monkeypatch, tmp_path):
+    n = _arrive_stop(regisseur, monkeypatch, tmp_path)
+    depuis = len(n.publies)
+    n.pub_speed = _PublieurCasse()
+    _voix(n, GO_DAVID, t=1015.0)                    # la vitesse lève : le callback journalise
+    assert any(niveau == "error" and "chat_move" in texte for niveau, texte in n.journal.lignes)
+    assert _route_et_vitesse(n, depuis) == []
     assert _publie(n, "route") == []

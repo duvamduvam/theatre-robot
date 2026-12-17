@@ -666,8 +666,6 @@ class DirectorNode(Node):
             # idempotent sans manœuvre — l'état latché peut avoir du retard).
             self.goto_policy.cancel("stop")
             self.pub_goto.publish(StringTime(msg=json.dumps(ROUTE_GOTO_CANCEL), time=0, anim=False))
-        if decision.rejoin:
-            self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
         if decision.effect in ("hold", "resume"):
             try:
                 self._publish(ROUTE_SPEED_TOPIC, json.dumps(decision.speed))
@@ -680,6 +678,10 @@ class DirectorNode(Node):
                     self.voice.release_hold()
                 raise
         elif decision.effect == "relaunch":
+            self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
+        # T123 (3) : la vitesse rendue part AVANT le premier « on » (sinon la route repart sous le 0
+        # de l'arrêt ; si elle n'a pas pu partir, l'exception est remontée et aucun « on » ne part).
+        if decision.rejoin:
             self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
 
     def _fresh_pose(self, now: float):
