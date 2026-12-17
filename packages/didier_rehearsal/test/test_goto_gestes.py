@@ -21,6 +21,9 @@ Relecture adverse T132 (C1, 17/12) — la ligne droite suit le cap de l'ORDRE :
     test_director_gestes.py::test_c1_cap_qui_change_entre_decision_et_execution
   - pas d'ALIGN (DRIVE d'emblée sur le cap de l'ordre) -> test_c1_avancer_suit_le_cap_de_l_ordre
   - heading_rad non fini accepté -> test_c1_parse_heading_rad
+  - calage de l'ALIGN retiré (_checked -> _out) -> test_c1_align_avancer_cale_en_2_s
+  - plafond |ω| au fader de l'ALIGN retiré -> test_c1_align_avancer_plafonne_par_le_fader
+  - écart de cap de l'ALIGN non replié (yaw0 − yaw) -> test_c1_align_avancer_replie_a_la_couture
 """
 import math
 
@@ -324,3 +327,31 @@ def test_c1_avancer_suit_le_cap_de_l_ordre():
     # Déjà sur le cap (écart 0,09 < 0,1) : DRIVE d'emblée, comme sans cap.
     g = _m(ForwardOrder("avancer 2 m", 2.0, 0.0), pose=(1.0, 2.0, 0.09))
     assert _r(g.tick(10, 1.0))[2:] == (DRIVE, "ok")
+
+
+# --- relecture adverse ciblée de 000981a6 (17/12) : ALIGN de l'« avancer » ------------------
+
+def test_c1_align_avancer_cale_en_2_s():
+    # Cap de l'ordre 0, Didier à 1,0 rad et coincé (la pose ne tourne pas) : ALIGN consigne
+    # ω = −0,6 ; référence prise au 1er tick > 0,2 rad/s (110 ms), calage à 2110 ms, zéro franc.
+    g = _m(ForwardOrder("avancer 2 m", 2.0, 0.0), pose=(0.0, 0.0, 1.0))
+    sorties = {}
+    for t in range(10, 2200, 100):
+        g.update_pose(0.0, 0.0, 1.0, t)
+        sorties[t] = _r(g.tick(t, 1.0))
+    assert sorties[10] == (0.0, -0.15, ALIGN, "ok")
+    assert sorties[2010] == (0.0, -0.6, ALIGN, "ok")
+    assert sorties[2110] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_c1_align_avancer_plafonne_par_le_fader():
+    # Fader 0,5, écart 0,3 rad : cible 1,5 × 0,3 = 0,45, plafonnée à 0,6 × 0,5 = 0,30.
+    g = _m(ForwardOrder("avancer 2 m", 2.0, 0.0), pose=(0.0, 0.0, -0.3))
+    assert [round(g.tick(t, 0.5).ang, 6) for t in (10, 20, 30, 40)] == [0.15, 0.3, 0.3, 0.3]
+
+
+def test_c1_align_avancer_replie_a_la_couture():
+    # Cap 3,0, pose −3,0 : écart replié 6,0 − 2π = −0,283185 -> pivot par le petit côté
+    # (horaire), ω = 1,5 × −0,283185 = −0,424778 ; sans repli, ω partirait en positif.
+    g = _m(ForwardOrder("avancer 2 m", 2.0, 3.0), pose=(0.0, 0.0, -3.0))
+    assert [round(g.tick(t, 1.0).ang, 6) for t in (10, 20, 30, 40)] == [-0.15, -0.3, -0.424778, -0.424778]

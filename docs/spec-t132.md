@@ -210,7 +210,8 @@ Lot B :
   (relais `cmd_vel_follow` à zéro 6 s, `config/scenarios/chantiers.yaml` l. 26) pendant un pivot de
   goto (ALIGN compris) le fait finir `stalled` en 2 s au lieu de reprendre après 6 s, comme une ligne
   droite aujourd'hui. `pause_syndicale` (gel : la dernière consigne continue, la pose tourne) ne le
-  déclenche pas. Les épreuves de fumée qui comptent sur la reprise après `arret_net` sont à rejouer.
+  déclenche pas, sauf pendant un ALIGN (relecture adverse de `000981a6`, 17/12) : un gel de 4 s y fait
+  traverser le cap, passer en DRIVE puis finir `stalled` vers 2,9 s (côté sûr). Les épreuves de fumée qui comptent sur la reprise après `arret_net` sont à rejouer.
 
 Corps sûr : rien.
 
