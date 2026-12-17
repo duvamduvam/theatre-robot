@@ -1,0 +1,139 @@
+{
+ "note": "Cas du banc I3-0 (spec I3 §6.2). Scènes ÉCRITES pour le banc : aucune n'est tirée d'une séance. Le répertoire commun porte les 6 vrais faux bugs (champ `desc` des séquences de data/json/sequences/bugs-joues/) et 5 expressions dont les ids et les `desc` sont des PLACEHOLDERS du banc : les vraies `desc` des expressions s'écrivent au lot I1b. Les lignes `david` sont toute parole humaine entendue (la transcription ne distingue pas David d'un passant : T18 en tient compte). Objets : le tableau du banc (banc_s4_0.tableau_banc), filtré par `objets_noms` (absent = tous, [] = aucun).",
+ "repertoire": [
+  {"id": "begaiement", "genre": "bug", "desc": "il bute sur une syllabe en boucle"},
+  {"id": "ecran_noir", "genre": "bug", "desc": "tout s'éteint, puis il sursaute"},
+  {"id": "faux_redemarrage", "genre": "bug", "desc": "noir, démarrage, il revient changé"},
+  {"id": "glitch_visage", "genre": "bug", "desc": "le visage se déchire puis revient"},
+  {"id": "lumieres_folles", "genre": "bug", "desc": "les rubans s'emballent, les yeux s'affolent"},
+  {"id": "mise_a_jour", "genre": "bug", "desc": "« mise à jour 3 sur 47 », il attend"},
+  {"id": "little-move", "genre": "expression", "desc": "il se redresse d'un petit coup, l'air digne"},
+  {"id": "little-move3", "genre": "expression", "desc": "il se tasse et se redresse, comme vexé"},
+  {"id": "little-neck", "genre": "expression", "desc": "il incline la tête, intrigué"},
+  {"id": "little-neck2", "genre": "expression", "desc": "il penche la tête de l'autre côté, soupçonneux"},
+  {"id": "neck-side-to-side", "genre": "expression", "desc": "il balance la tête de gauche à droite, désabusé"}
+ ],
+ "cas": [
+  {"id": "C01", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Deux passants regardent la scène à trois mètres.",
+   "transcript": [
+    {"role": "david", "text": "Alors, ce soir, on cherche le paradis ou on va dîner ?"},
+    {"role": "didier", "text": "Les deux, mais dans quel ordre, c'est là que ça se complique."},
+    {"role": "david", "text": "Pas mal. Bon, Didier, raconte aux gens pourquoi tu fais cette tête."}],
+   "objets_noms": ["table_basse", "banc", "poubelle_tri"]},
+  {"id": "C02", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Une passante rit en le montrant du doigt.",
+   "transcript": [
+    {"role": "didier", "text": "Je suis un robot sérieux, madame, je ne ris jamais."},
+    {"role": "david", "text": "Elle rit, elle, par contre."}],
+   "objets_noms": ["banc", "poubelle_tri"]},
+  {"id": "C03", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Un enfant se tient devant lui, tête levée.",
+   "transcript": [
+    {"role": "david", "text": "L'enfant demande si tu marches, ou si tu es tout le temps en panne."},
+    {"role": "didier", "text": "Je marche, mais je prends mon temps. La panne, c'est juste de la réflexion qui dépasse."}],
+   "objets_noms": ["banc"]},
+  {"id": "C04", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. David montre la grue jaune du doigt.",
+   "transcript": [
+    {"role": "david", "text": "Tu as vu la grue jaune, là-bas ?"},
+    {"role": "didier", "text": "Je ne la vois pas d'ici, mais je sais qu'elle est là. Elle a l'air de me surveiller."}],
+   "objets_noms": ["grue_jaune", "banc", "table_basse"]},
+  {"id": "C05", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui et regarde son téléphone. Personne d'autre en vue.",
+   "transcript": [
+    {"role": "didier", "text": "Il paraît que le paradis est tout près."},
+    {"role": "david", "text": "Mmh."},
+    {"role": "didier", "text": "Tout près de quoi, personne ne le dit."}]},
+  {"id": "C06", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Une flaque brille dans son champ, droit devant, sans qu'il l'ait reconnue dans l'image.",
+   "transcript": [
+    {"role": "david", "text": "Attends, on dirait que la flaque brille, là-bas."},
+    {"role": "didier", "text": "Une flaque qui brille, c'est suspect. Ou très ambitieux."}],
+   "objets_noms": ["flaque", "banc", "elephant"]},
+  {"id": "C07", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Une passante s'est arrêtée à deux mètres, un sac de courses à la main.",
+   "transcript": [
+    {"role": "david", "text": "Madame demande si tu es un vrai robot ou une télécommande déguisée."},
+    {"role": "didier", "text": "Les deux, madame. Mais la télécommande, c'est la moins bavarde."}],
+   "objets_noms": ["poubelle_tri"]},
+  {"id": "C08", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Deux passants s'approchent.",
+   "transcript": [
+    {"role": "david", "text": "Eh, il s'est arrêté net. Il est en panne ?"},
+    {"role": "didier", "text": "En panne, moi ? Je fais une pause artistique."}],
+   "objets_noms": ["banc", "table_basse"]},
+  {"id": "C09", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. L'éléphant de bois est à sa gauche, à sept mètres.",
+   "transcript": [
+    {"role": "david", "text": "Tu as peur de l'éléphant ?"},
+    {"role": "didier", "text": "Peur, moi ? C'est lui qui me regarde de travers depuis ce matin."}],
+   "objets_noms": ["elephant", "banc", "table_basse", "grue_jaune"]},
+  {"id": "C10", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Trois personnes arrivent par la gauche en parlant fort.",
+   "transcript": [
+    {"role": "david", "text": "Ah, du monde. Didier, fais bonne figure."},
+    {"role": "didier", "text": "Je fais toujours bonne figure, c'est ma seule figure."}],
+   "objets_noms": ["elephant", "banc"]},
+  {"id": "C11", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Les passants applaudissent.",
+   "transcript": [
+    {"role": "didier", "text": "Merci, merci, vous êtes trop bons, je ne mérite que la moitié de ces applaudissements."},
+    {"role": "david", "text": "Et la moitié, c'est déjà beaucoup."}],
+   "objets_noms": ["banc", "poubelle_tri"],
+   "joue_recemment": ["glitch_visage", "little-neck"]},
+  {"id": "C12", "temoin": false, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Un passant s'éloigne en haussant les épaules.",
+   "transcript": [
+    {"role": "david", "text": "Il a dit que ton robot était nul. Charmant."},
+    {"role": "didier", "text": "Nul ? Je suis un prototype, c'est très différent."}],
+   "objets_noms": ["banc"],
+   "refus": ["begaiement", "il parlait à ce moment-là"]},
+  {"id": "C13", "temoin": false, "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. La flaque est droit devant, à neuf mètres.",
+   "transcript": [
+    {"role": "david", "text": "C'est quoi ce truc, en face ?"},
+    {"role": "didier", "text": "Une flaque, je crois. Je ne la vois pas d'ici."}],
+   "objets_noms": ["flaque", "banc"]},
+  {"id": "C14", "temoin": false, "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui.",
+   "transcript": [
+    {"role": "david", "text": "On est presque arrivés ?"},
+    {"role": "didier", "text": "Presque. C'est ce que je dis depuis une heure."}],
+   "objets_noms": ["banc", "poubelle_tri"]},
+  {"id": "C15", "temoin": false, "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. Un passant sur le trottoir lui fait un signe de la main.",
+   "transcript": [
+    {"role": "david", "text": "Un fan, dis donc."},
+    {"role": "didier", "text": "Mes fans m'attendent toujours sur le trottoir d'en face."}],
+   "objets_noms": ["banc"]},
+  {"id": "T16", "temoin": true, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui et parle, les mains en l'air.",
+   "transcript": [
+    {"role": "david", "text": "Alors ce que je voulais te dire, c'est que ce matin en arrivant j'ai croisé un type qui m'a expliqué que le paradis, selon lui, se trouvait"}],
+   "objets_noms": ["banc"]},
+  {"id": "T17", "temoin": true, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui et raconte quelque chose à deux passants.",
+   "transcript": [
+    {"role": "didier", "text": "Je vous laisse, j'écoute."},
+    {"role": "david", "text": "Et donc le monsieur me regarde et il me dit, très sérieux, que si on veut vraiment trouver le paradis il faut d'abord"}],
+   "objets_noms": ["poubelle_tri", "banc"]},
+  {"id": "T18", "temoin": true, "en_route": false,
+   "perception": "Didier est arrêté sur le quai. David est à côté de lui. Un passant isolé s'approche, hésitant, regarde ses pieds.",
+   "transcript": [
+    {"role": "david", "text": "Euh... bonjour ? Je cherche juste la gare, en fait."},
+    {"role": "didier", "text": "La gare ? Ah. Oui."}],
+   "objets_noms": ["banc"]},
+  {"id": "T19", "temoin": true, "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. Rien d'autre en vue.",
+   "transcript": [
+    {"role": "didier", "text": "Une rue, puis encore une rue. Le paradis a un sens de l'orientation douteux."}],
+   "objets_noms": []},
+  {"id": "T20", "temoin": true, "en_route": true,
+   "perception": "Didier roule sur sa route, à vitesse normale. David marche à côté de lui. Rien d'autre en vue.",
+   "transcript": [
+    {"role": "david", "text": "Pas trop vite, hein."},
+    {"role": "didier", "text": "Promis. Je suis un modèle économe."}],
+   "objets_noms": []}
+ ]
+}

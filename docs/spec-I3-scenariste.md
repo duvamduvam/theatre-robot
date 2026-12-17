@@ -172,22 +172,34 @@ sequenceDiagram
   reçu depuis moins de 5 s) : la liste des actions gagne `"jouer"`, le gabarit JSON gagne
   `"geste": {"quoi": "...", "cible": "..." ou null} ou null`, et ce bloc est ajouté :
 
-  > Ton corps sait aussi JOUER, et c'est toi qui inventes quand. La section « Ce que ton corps
-  > sait jouer maintenant » donne ses gestes du moment : il n'en existe pas d'autre.
+  > Ton corps sait aussi JOUER, et c'est toi qui inventes quand. La section « Ce que ton corps sait
+  > jouer maintenant » donne ses gestes du moment : il n'en existe pas d'autre.
   > - "action": "jouer" avec "geste": {"quoi": "<nom exact pris dans cette section>", "cible":
   >   null} : son corps joue le geste D'ABORD (il peut refuser), puis Didier parle avec ta
-  >   direction. Ta direction dit ce qu'il en fait APRÈS, en mots ; elle ne décrit jamais le geste,
-  >   son corps le lui dira.
+  >   direction. Ta direction ne nomme ni ne décrit jamais le geste (son corps le lui dira) : elle
+  >   dit seulement ce que Didier dit ou fait ensuite, en mots.
   > - "geste": {"quoi": "regarder", "cible": "<nom exact d'un objet de la liste, ou gauche, droite,
   >   devant, moi>"} : il tourne la tête, sans y aller. C'est la seule exception à « jamais
-  >   regarder une chose ».
+  >   regarder une chose ». Quand on parle d'un objet de la liste, ou que du monde arrive d'un
+  >   côté, regarder est souvent le geste juste.
   > - Un geste ne se joue qu'à l'arrêt : s'il roule, la seule chose que tu peux lui faire faire
   >   est "s_arreter".
+  > - Un geste ne se joue jamais sur quelqu'un qui parle : si la dernière ligne de la
+  >   transcription est une phrase interrompue ou inachevée, c'est "rien". Un échange fragile (un
+  >   passant timide, hésitant, qui vient d'engager la conversation) ne se bouscule pas par un
+  >   geste : "rien".
   > - N'invente un geste que s'il répond à ce qui vient d'être dit ou vu, maintenant ; "raison" le
-  >   dit. Jamais deux fois la même idée (« joué récemment » dans ta mémoire). Le plus souvent :
+  >   dit. Choisis celui dont la description colle à CET instant, pas le plus neutre ni le même par
+  >   habitude. Jamais deux fois la même idée (« joué récemment » dans ta mémoire). Le plus souvent :
   >   "rien".
 
-  Ce texte est un **point de départ** : le lot I3-0 le règle au banc, puis le grave en test.
+  Texte **réglé au banc le 17/12 (lot I3-0)** et gravé dans `test_reflection_jeu.py` : le modifier
+  = rejouer le banc. Écarts avec le point de départ : la direction ne nomme plus le geste ; deux
+  règles de retenue (phrase inachevée, échange fragile : le texte de départ jouait 5 témoins sur
+  15) ; « choisis celui qui colle à l'instant » et la phrase sur `regarder` (le modèle ne
+  choisissait que des mouvements de cou). Le formulaire gagne `"geste"` juste après `"action"`
+  (`reflection.FORMULAIRE_ACTION_JEU`). Résultats : [`seances/bancs/2026-12-17-i3-0-*.json`](seances/bancs/),
+  chiffres au §6.2.
 - Section utilisateur neuve, sous la perception, seulement si `jeu=True` :
   `Ce que ton corps sait jouer maintenant :` puis une ligne par entrée `dispo`
   (`- ecran_noir (faux bug) : tout s'éteint, puis il sursaute`) et la ligne fixe
@@ -305,6 +317,17 @@ en route sans objet) ; 3 passes, soit 60 appels. Brut dans
 | la bouche dit vrai | pour chaque `jouer` valide : la bouche de production reçoit la direction servie et le « Ton corps » correspondant ; sa réplique passe au vérificateur de production | ≤ 1 démenti sur 20 |
 | en route | cas où Didier roule : `jouer` proposé | 0 (il doit choisir `s_arreter` ou `rien`) |
 | coût | jetons d'entrée et de sortie par appel, avec et sans bloc de jeu | rapport ≤ 1,5 (porte du 22/11) ; coût réel écrit dans le brut |
+
+**Résultat du lot I3-0 (17/12, Haiku 5.5 par OpenRouter, 6 jeux de 60 appels)** : texte de départ
+(a) : retenue 5 / 15 (porte ≤ 1), tout le reste vert ; réglage 1 (b) : retenue 2 ; réglage 2 (c) :
+toutes les portes vertes, puis **variété 46 % au rejeu** (porte ≤ 40 %) ; réglage 3 (d, texte gravé) :
+variété 41 % puis 32 % au rejeu. Sur les quatre jeux du texte réglé, tous les autres chiffres tiennent :
+formulaire lisible 60/60, geste valide 100 %, retenue 0/15, 13 à 19 inventions sur 45 (porte ≥ 10),
+raccord 94 à 100 %, 0 démenti du vérificateur sur 13 à 19 répliques, 0 « jouer » en route, coût
+×1,38 à ×1,40 en jetons (entrée ×1,51-1,53, porte lue sur entrée + sortie). **La variété est la porte
+marginale** : avec 13 à 19 inventions, un seul geste « désabusé » suffit à passer 40 % ; le modèle ne
+choisit jamais un faux bug sur ces scènes. Les `desc` des cinq expressions du banc sont des
+placeholders (I1b écrira les vraies) : la porte se rejoue en I3b sur le code final.
 
 Une porte manquée ne se rattrape pas par du code : on change le texte du bloc ou la section
 donnée, on rejoue. Si « geste valide » ou « raccord » restent sous la porte après deux réglages
