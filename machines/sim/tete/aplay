@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Faux `aplay` de la tête de la sim (séance muette, 17/12) : la parole de Didier dure sans bruit.
+
+POURQUOI : au bureau, une séance de la sim ne doit pas faire parler les haut-parleurs du PC. Un
+ALSA `type null` rend 3 s de son en 3 ms (mesuré le 17/12) : Didier aurait fini de parler à
+l'instant, et la suite (écoute, interruption, tour spontané) ne serait plus celle d'une vraie
+parole. Monté par docker-compose.muet.yml en /usr/local/bin/aplay (devant /usr/bin dans le PATH
+du conteneur) : le code de prod n'est pas touché, et rien de ceci ne part sur un Pi.
+
+QUOI : lit l'en-tête WAV du fichier passé en DERNIER argument (module `wave`), dort la durée
+exacte du son sur l'horloge monotone, n'émet rien. SIGTERM (interruption de la parole) : sortie 0
+immédiate. Fichier illisible : code 1 et message sur stderr, comme aplay.
+"""
+import signal
+import sys
+import time
+import wave
+
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+
+
+def duree(chemin: str) -> float:
+    with wave.open(chemin, "rb") as w:
+        return w.getnframes() / w.getframerate()
+
+
+def main(args: list) -> int:
+    if not args:
+        print("aplay: aucun fichier à lire", file=sys.stderr)
+        return 1
+    try:
+        fin = time.monotonic() + duree(args[-1])
+    except (OSError, EOFError, wave.Error, ZeroDivisionError) as e:
+        print(f"aplay: {args[-1]}: {e}", file=sys.stderr)
+        return 1
+    while (reste := fin - time.monotonic()) > 0:
+        time.sleep(reste)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -5,10 +5,14 @@
 # régie (rehearsal + sélecteur de jeu) et gaze_follower. SIM-ONLY (domaine 43).
 # Ensuite, page scène http://localhost:8765/scene : Route ON, GO (il lance la séance, 09/12).
 #   machines/sim/seance-chantiers.sh          # lance
-#   machines/sim/seance-chantiers.sh --stop   # éteint tout
+#   machines/sim/seance-chantiers.sh --muet   # lance SANS AUCUN SON (17/12) : micro et haut-parleur factices
+#   machines/sim/seance-chantiers.sh --stop   # éteint tout (séance muette ou non)
 set -euo pipefail
 cd "$(dirname "$0")"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.banc.yml)
+# --muet : surcouche des faux arecord/aplay ; ni choix audio ni veille audio (rien ne doit sonner).
+MUET=false
+if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml); fi
 export HEADLESS=true WORLD=chantiers REHEARSAL=true FACE=true DATA_EDIT=true CHAT=true
 # Journaux de la sim hors du dépôt et de Nextcloud (16/11) : même expression que le compose ;
 # créés par l'utilisateur (sinon Docker les crée root).
@@ -46,13 +50,15 @@ if [ "${1:-}" = "--stop" ]; then arreter_veille; garder_journaux; "${COMPOSE[@]}
 # Micro + sortie de la tête choisis d'après ce qui est RÉELLEMENT branché (18/11 : le M50 codé
 # en dur était éteint, PipeWire retombait en silence sur le micro du PC qui entendait Didier).
 # AVANT le compose : la tête ouvre micro et sortie à son démarrage.
-python3 banc-vision/audio_banc.py choisir auto --sans-redemarrer \
-  || echo "⚠️ choix audio automatique en échec : asound-pc.conf inchangé"
+if [ "$MUET" = false ]; then
+  python3 banc-vision/audio_banc.py choisir auto --sans-redemarrer \
+    || echo "⚠️ choix audio automatique en échec : asound-pc.conf inchangé"
 
-# Détachée (setsid) : elle survit au terminal de la séance ; --stop l'arrête par son PID.
-arreter_veille
-setsid nohup python3 banc-vision/audio_veille.py > "$DIDIER_SIM_JOURNAUX/audio-veille.log" 2>&1 < /dev/null &
-echo $! > "$VEILLE_PID"
+  # Détachée (setsid) : elle survit au terminal de la séance ; --stop l'arrête par son PID.
+  arreter_veille
+  setsid nohup python3 banc-vision/audio_veille.py > "$DIDIER_SIM_JOURNAUX/audio-veille.log" 2>&1 < /dev/null &
+  echo $! > "$VEILLE_PID"
+fi
 
 "${COMPOSE[@]}" up -d
 ros() { docker exec "$1" bash -c "source /opt/ros/\$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && $2"; }

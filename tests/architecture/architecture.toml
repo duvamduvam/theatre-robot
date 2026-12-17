@@ -123,6 +123,6 @@ plafond = 226
 # ------------------------------------------------------------------ machines/
 # Le code Python de machines/<machine>/ qui importe, lance ou lit un paquet.
 [machines]
-sim = ["theatre_contrats", "theatre_interfaces"]   # L5-2a : qos.latched() des sondes (D16)
+sim = ["didier_rehearsal", "theatre_contrats", "theatre_interfaces"]   # L5-2a : qos.latched() des sondes (D16) ; séance synthétique (17/12) : lit les POI de config/chantiers.yaml
 # L4d-1c c-1 : le calibrage appelle les pilotes du nœud (scripts/calibrer.py, lancé à la main).
 telecommande = ["telecommande_core"]

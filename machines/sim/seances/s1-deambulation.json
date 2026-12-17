@@ -1,0 +1,131 @@
+{
+ "nom": "s1-deambulation",
+ "monde": "chantiers",
+ "pas": [
+  {
+   "bouton": "route_on"
+  },
+  {
+   "attendre_s": 3
+  },
+  {
+   "bouton": "go"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "salut Didier, ça va ?"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "va voir l'éléphant",
+   "quand": {
+    "en_marche": true
+   },
+   "delai_max_s": 60
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 90
+  },
+  {
+   "attendre_s": 10
+  },
+  {
+   "dire": "tourne un peu"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "regarde le banc"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "viens par ici"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "va voir la table basse",
+   "quand": {
+    "distance_max_m": {
+     "objet": "table_basse",
+     "m": 14
+    }
+   },
+   "delai_max_s": 120
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 90
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "tourne à gauche"
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "recule un peu"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "stop"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "go"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "qu'est-ce que tu vois ?"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "regarde-moi"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "tu es où, là ?"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "va voir le carrousel"
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 90
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "stop"
+  },
+  {
+   "attendre_s": 30
+  }
+ ]
+}

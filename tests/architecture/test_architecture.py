@@ -192,7 +192,8 @@ def test_les_scripts_sans_extension_sont_lus():
     scripts = sorted(f.relative_to(RACINE).as_posix()
                      for base in (PAQUETS, MACHINES) for f, _ in _fichiers(base)
                      if not f.suffix)
-    assert scripts == ["machines/sim/tete/arecord",                       # T121 (16/12) : faux micro de la tête
+    assert scripts == ["machines/sim/tete/aplay",                         # 17/12 : faux haut-parleur (séance muette)
+                       "machines/sim/tete/arecord",                       # T121 (16/12) : faux micro de la tête
                        "packages/didier_sim/scripts/leds_sim_node",
                        "packages/didier_sim/scripts/partenaire_sim_node",   # lot T101 (15/12)
                        "packages/didier_sim/scripts/passant_sim_node",
