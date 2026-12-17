@@ -97,12 +97,12 @@ def test_portes_comptes_graves():
     assert res["variete_part_max"] == 0.75
     assert res["directions_identiques"] == 0
     assert res["raccord"] == [1, 4]        # seule C01#0 a un appui retrouvé dans ce que lisait le LLM
-    assert res["bouche"] == {"repliques": 2, "dementis": 1, "erreurs": 0}
+    assert res["bouche"] == {"repliques": 2, "dementis": 1, "erreurs": 0, "illisibles": 0}
     assert res["cout"] == {"jeu": {"entree": 1000.0, "sortie": 100.0}, "sans": {"entree": 600.0, "sortie": 100.0},
                            "rapport_total": 1.571, "rapport_entree": 1.667}
     assert res["portes"] == {
         "lisibles": True,             # 6 lisibles sur 7 : on tolère 3 illisibles (57 sur 60)
-        "geste_valide": False, "retenue": True, "invente": False, "variete": False, "raccord": False,
+        "geste_valide": False, "retenue": True, "invente": False, "raccord": False,
         "bouche_dit_vrai": True, "en_route": False, "cout": False}
     assert res["ok"] is False
 
@@ -111,3 +111,29 @@ def test_directions_identiques_comptees():
     brut = {"reflexion": [_ligne("C01", 0, '{"direction": "Il rit.", "action": "jouer", "geste": {"quoi": "little-neck"}}'),
                           _ligne("C02", 0, '{"direction": " il RIT ", "action": "jouer", "geste": {"quoi": "little-neck"}}')]}
     assert banc.portes(banc.charge(), brut)["directions_identiques"] == 1
+
+
+def test_bouche_erreur_et_verdict_illisible_comptent_comme_echecs():
+    """Une ligne en erreur reste au dénominateur et compte échec ; un verdict illisible aussi (jamais « pas de démenti »)."""
+    base = [{"cle": "C%02d#0" % i, "replique": "Ha.", "dementi": None} for i in range(20)]
+    brut = {"reflexion": [], "bouche": base}
+    assert banc.portes(banc.charge(), brut)["portes"]["bouche_dit_vrai"] is True
+    un = dict(base[0], verdict_illisible=True, verificateur_brut="blabla")
+    assert banc.portes(banc.charge(), {"bouche": [un] + base[1:]})["portes"]["bouche_dit_vrai"] is True   # 1 échec sur 20 toléré
+    deux = [un, dict(base[1], verdict_illisible=True)] + base[2:]
+    res = banc.portes(banc.charge(), {"bouche": deux})
+    assert res["bouche"]["illisibles"] == 2 and res["portes"]["bouche_dit_vrai"] is False
+    err = [{"cle": "E#0", "erreur": "panne"}, {"cle": "E#1", "erreur": "panne"}] + base[2:]
+    res = banc.portes(banc.charge(), {"bouche": err})
+    assert res["bouche"]["erreurs"] == 2 and res["portes"]["bouche_dit_vrai"] is False
+
+
+def test_verifier_gardant_le_brut_marque_l_illisible_et_garde_la_sortie():
+    ligne = {}
+    assert banc._verifier_gardant_le_brut(ligne, lambda m: "pas du json", "Ha.", "Tu viens de jouer : x.", None) is None
+    assert ligne == {"verificateur_brut": "pas du json", "verdict_illisible": True}
+    ligne = {}
+    brut = '{"faux": true, "dit": "il est éteint", "fait": "il a joué"}'
+    assert banc._verifier_gardant_le_brut(ligne, lambda m: brut, "Ha.", "Tu viens de jouer : x.", None) == {
+        "dit": "il est éteint", "fait": "il a joué"}
+    assert ligne == {"verificateur_brut": brut}

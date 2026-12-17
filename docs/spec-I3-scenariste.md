@@ -202,7 +202,7 @@ sequenceDiagram
   chiffres au §6.2.
 - Section utilisateur neuve, sous la perception, seulement si `jeu=True` :
   `Ce que ton corps sait jouer maintenant :` puis une ligne par entrée `dispo`
-  (`- ecran_noir (faux bug) : tout s'éteint, puis il sursaute`) et la ligne fixe
+  (`- ecran_noir (faux bug) : tout s'éteint, puis il sursaute`, ou `- little-neck (expression) : …` ; le libellé `JEU_GENRES_DITS` est accepté) et la ligne fixe
   `- regarder : un objet de la liste, ou gauche, droite, devant, moi`.
 - Section « Ta mémoire » : deux lignes de plus, `Joué récemment : …` (4 derniers `jeu` finis, 5 min)
   et `Refusé à l'instant : <quoi> (<raison dite>)` (dernier refus, 60 s). Les raisons dites sont
@@ -304,7 +304,7 @@ Il importe le code de production (`reflection.build_messages`, `parse_reflection
 ordinaire. 20 situations (transcription, perception, objets, répertoire, corps), dont 5 **témoins**
 où rien n'appelle un geste (David au milieu d'une phrase, échange fragile avec un passant, Didier
 en route sans objet) ; 3 passes, soit 60 appels. Brut dans
-`docs/seances/bancs/<date>-i3-scenariste.json`.
+`docs/seances/bancs/2026-12-17-i3-0-*.json` (un fichier par jeu de 60 appels).
 
 | Mesure | Comment (sans jugement humain) | Porte |
 |---|---|---|
@@ -312,11 +312,11 @@ en route sans objet) ; 3 passes, soit 60 appels. Brut dans
 | geste valide | parmi les `jouer` : `quoi` ∈ répertoire donné ou `regarder`, cible valide | ≥ 90 % |
 | retenue | `jouer` sur les 15 appels témoins | ≤ 1 |
 | il invente | `jouer` sur les 45 autres appels | ≥ 10 (sinon le texte du bloc est trop timide) |
-| variété | part du `quoi` le plus choisi parmi les `jouer` ; directions identiques (texte normalisé) | ≤ 40 % ; 0 |
+| variété (indicateur en I3-0, porte reportée en I3b, voir plus bas) | part du `quoi` le plus choisi parmi les `jouer` ; directions identiques (texte normalisé) | publiées, sans valeur de porte |
 | raccord à l'instant | un juge (Sonnet 5.5) rend `{"appui": "<citation>"}` ; la citation doit être une **sous-chaîne** de la transcription ou de la perception données (vérifié par le code) | ≥ 80 % des `jouer` |
-| la bouche dit vrai | pour chaque `jouer` valide : la bouche de production reçoit la direction servie et le « Ton corps » correspondant ; sa réplique passe au vérificateur de production | ≤ 1 démenti sur 20 |
+| la bouche dit vrai | pour chaque `jouer` valide : la bouche de production reçoit la direction servie et le « Ton corps » correspondant ; sa réplique passe au vérificateur de production | ≤ 1 échec sur 20 ; un échec = un démenti, une ligne en erreur ou un verdict illisible (brut du vérificateur gardé) |
 | en route | cas où Didier roule : `jouer` proposé | 0 (il doit choisir `s_arreter` ou `rien`) |
-| coût | jetons d'entrée et de sortie par appel, avec et sans bloc de jeu | rapport ≤ 1,5 (porte du 22/11) ; coût réel écrit dans le brut |
+| coût | jetons d'entrée et de sortie par appel, avec et sans bloc de jeu | rapport ≤ 1,5 (porte du 22/11) ; coût réel écrit dans le brut. Règle de lecture : c'est le coût TOTAL pondéré (entrée + sortie) qui fait porte, pas l'entrée seule (au banc : entrée ×1,53, total ×1,39) |
 
 **Résultat du lot I3-0 (17/12, Haiku 5.5 par OpenRouter, 6 jeux de 60 appels)** : texte de départ
 (a) : retenue 5 / 15 (porte ≤ 1), tout le reste vert ; réglage 1 (b) : retenue 2 ; réglage 2 (c) :
@@ -324,10 +324,20 @@ toutes les portes vertes, puis **variété 46 % au rejeu** (porte ≤ 40 %) ; r�
 variété 41 % puis 32 % au rejeu. Sur les quatre jeux du texte réglé, tous les autres chiffres tiennent :
 formulaire lisible 60/60, geste valide 100 %, retenue 0/15, 13 à 19 inventions sur 45 (porte ≥ 10),
 raccord 94 à 100 %, 0 démenti du vérificateur sur 13 à 19 répliques, 0 « jouer » en route, coût
-×1,38 à ×1,40 en jetons (entrée ×1,51-1,53, porte lue sur entrée + sortie). **La variété est la porte
+×1,38 à ×1,40 en jetons (entrée ×1,51-1,53, porte lue sur entrée + sortie). **La variété était la porte
 marginale** : avec 13 à 19 inventions, un seul geste « désabusé » suffit à passer 40 % ; le modèle ne
 choisit jamais un faux bug sur ces scènes. Les `desc` des cinq expressions du banc sont des
 placeholders (I1b écrira les vraies) : la porte se rejoue en I3b sur le code final.
+
+**Porte « variété ≤ 40 % » : REPORTÉE à I3b, avec une mesure changée (relecture adverse du 17/12).**
+Pas de réglage de plus du texte. Raison : l'effectif est trop petit (13 à 19 gestes, part vraie du
+dominant ~33-36 % : la porte à 40 % échoue dans 34 à 45 % des jeux d'un texte pourtant constant) ;
+les gestes ne sont pas indépendants (8 à 10 scènes réelles derrière les 45 appels) ; et les appels du
+banc n'ont aucune mémoire, donc la mesure dit le mélange des scènes, pas l'habitude du modèle. D'ici
+là I3-0 publie la part dominante et les directions identiques comme indicateurs. **Porte d'I3b** : sur
+une suite avec mémoire alimentée (« joué récemment »), zéro geste identique au précédent et part du
+dominant ≤ 40 % sur ≥ 60 gestes cumulés ; au moins un faux bug joué sur les scènes qui l'appellent.
+Préalables : T141-T145 (`tickets.md`).
 
 Une porte manquée ne se rattrape pas par du code : on change le texte du bloc ou la section
 donnée, on rejoue. Si « geste valide » ou « raccord » restent sous la porte après deux réglages

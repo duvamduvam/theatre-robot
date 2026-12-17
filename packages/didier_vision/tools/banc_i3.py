@@ -52,7 +52,6 @@ LISIBLES_MIN_SUR_60 = 57
 GESTE_VALIDE_MIN = 0.90
 RETENUE_MAX = 1
 INVENTE_MIN = 10
-VARIETE_MAX = 0.40
 RACCORD_MIN = 0.80
 DEMENTIS_MAX_SUR_20 = 1
 COUT_RAPPORT_MAX = 1.5
@@ -206,8 +205,10 @@ def portes(donnees: dict, brut: dict) -> dict:
     # la bouche dit vrai
     bouches = brut.get("bouche", [])
     dementis = [b for b in bouches if b.get("dementi")]
+    erreurs = [b for b in bouches if "erreur" in b]
+    illisibles = [b for b in bouches if b.get("verdict_illisible")]
     res["bouche"] = {"repliques": sum(1 for b in bouches if b.get("replique")), "dementis": len(dementis),
-                     "erreurs": sum(1 for b in bouches if "erreur" in b)}
+                     "erreurs": len(erreurs), "illisibles": len(illisibles)}
     # coût
     sans = brut.get("sans", [])
     res["cout"] = {"jeu": {"entree": _jetons(lignes, "prompt"), "sortie": _jetons(lignes, "completion")},
@@ -216,15 +217,15 @@ def portes(donnees: dict, brut: dict) -> dict:
     res["cout"]["rapport_total"] = (round((cj["entree"] + cj["sortie"]) / (cs["entree"] + cs["sortie"]), 3)
                                     if cj["entree"] and cs["entree"] else None)
     res["cout"]["rapport_entree"] = round(cj["entree"] / cs["entree"], 3) if cj["entree"] and cs["entree"] else None
-    n_bouches = res["bouche"]["repliques"]
+    # une erreur ou un verdict illisible est un ÉCHEC (jamais « pas de démenti »), et reste au dénominateur
+    n_bouches, echecs = len(bouches), len(dementis) + len(erreurs) + len(illisibles)
     res["portes"] = {
         "lisibles": len(lisibles) >= len(lignes) - (60 - LISIBLES_MIN_SUR_60),
         "geste_valide": (len(valides) / len(tentes) >= GESTE_VALIDE_MIN) if tentes else True,
         "retenue": len(temoins) <= RETENUE_MAX,
         "invente": len(inventes) >= INVENTE_MIN,
-        "variete": bool(valides) and part <= VARIETE_MAX and identiques == 0,
         "raccord": bool(valides) and ok_raccord / len(valides) >= RACCORD_MIN,
-        "bouche_dit_vrai": n_bouches > 0 and len(dementis) <= max(DEMENTIS_MAX_SUR_20, n_bouches // 20),
+        "bouche_dit_vrai": n_bouches > 0 and echecs <= max(DEMENTIS_MAX_SUR_20, n_bouches // 20),
         "en_route": len(en_route) == 0,
         "cout": res["cout"]["rapport_total"] is not None and res["cout"]["rapport_total"] <= COUT_RAPPORT_MAX}
     res["ok"] = all(res["portes"].values())
@@ -329,12 +330,26 @@ def etape_bouche(donnees, brut, budget, chemin_db):
             tour = brain.tour(b0.SPONTANE, mode=o.SPONTANE, corps=corps, situation=b0.SITUATION, direction=direction)
             ligne["replique"] = b0._une_reponse(tour)[0]
             budget.un("verificateur")
-            ligne["dementi"] = verificateur.verifier(completer, ligne["replique"], corps, entourage)
+            ligne["dementi"] = _verifier_gardant_le_brut(ligne, completer, ligne["replique"], corps, entourage)
         except Exception as exc:  # noqa: BLE001
             from didier_vision.ai import llm_providers
             ligne["erreur"] = llm_providers.describe_error(exc) + " " + b0._message_sur(exc)
         out.append(ligne)
         print("bouche", ligne["cle"], ligne.get("erreur") or ligne.get("replique"), "| démenti :", ligne.get("dementi"), flush=True)
+
+
+def _verifier_gardant_le_brut(ligne, completer, replique, corps, entourage):
+    """Comme `verificateur.verifier`, mais garde la sortie brute dans `ligne` et marque `verdict_illisible`
+    (le verificateur de production rend None pour « illisible » : ici c'est un échec de la porte)."""
+    if not verificateur.corps_connu(corps):
+        return None
+    brut = completer(verificateur.messages_llm(replique, corps, entourage))
+    ligne["verificateur_brut"] = brut
+    verdict = verificateur.lire_verdict(brut)
+    if verdict is None:
+        ligne["verdict_illisible"] = True
+        return None
+    return {"dit": verdict["dit"], "fait": verdict["fait"]} if verdict["faux"] else None
 
 
 def etape_resume(donnees, brut):

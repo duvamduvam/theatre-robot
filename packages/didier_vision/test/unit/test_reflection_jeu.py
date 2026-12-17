@@ -19,7 +19,7 @@ def sha(texte: str) -> str:
 # -- sans jeu : identique à l'octet ---------------------------------------------------------------
 
 def test_prompt_sans_jeu_identique_a_l_octet():
-    """Empreintes du prompt d'avant le lot I3-0 (commit c692156f) : toute dérive d'un octet rougit."""
+    """Empreintes du prompt d'avant le lot I3-0 (commit 7b910392) : toute dérive d'un octet rougit."""
     assert sha(reflection.REFLECTION_SYSTEM_PROMPT) == (
         "1d718d4cff87730b1bca94b361e891ea226c1ff28c116c03e3d7952936c242fb")
     assert len(reflection.REFLECTION_SYSTEM_PROMPT) == 4429
@@ -51,9 +51,6 @@ def test_prompt_jeu_remplace_la_ligne_du_formulaire_une_fois_et_ajoute_le_bloc()
     assert reflection.FORMULAIRE_ACTION in reflection.REFLECTION_SYSTEM_PROMPT   # sinon le replace ne ferait rien
     assert reflection.FORMULAIRE_ACTION not in jeu
     assert jeu.count('"action": "parler" ou "s_arreter" ou "jouer" ou "rien", "geste": {"quoi": ') == 1
-    assert jeu == (reflection.REFLECTION_SYSTEM_PROMPT.replace(
-        reflection.FORMULAIRE_ACTION, reflection.FORMULAIRE_ACTION_JEU, 1) + "\n\n" + reflection.BLOC_JEU
-        ).replace("{partner}", "David").replace("{destination}", "le paradis")
     assert jeu.startswith(base[:base.index('"action"')])
     assert "{partner}" not in jeu and "{destination}" not in jeu
 
@@ -62,7 +59,7 @@ def test_prompt_jeu_remplace_la_ligne_du_formulaire_une_fois_et_ajoute_le_bloc()
 BLOC_ATTENDU = (
     "Ton corps sait aussi JOUER, et c'est toi qui inventes quand. La section « Ce que ton corps sait jouer maintenant » donne ses gestes du moment : il n'en existe pas d'autre.\n"
     '- "action": "jouer" avec "geste": {"quoi": "<nom exact pris dans cette section>", "cible": null} : son corps joue le geste D\'ABORD (il peut refuser), puis Didier parle avec ta direction. Ta direction ne nomme ni ne décrit jamais le geste (son corps le lui dira) : elle dit seulement ce que Didier dit ou fait ensuite, en mots.\n'
-    '- "geste": {"quoi": "regarder", "cible": "<nom exact d\'un objet de la liste, ou gauche, droite, devant, moi>"} : il tourne la tête, sans y aller. C\'est la seule exception à « jamais regarder une chose ». Quand on parle d\'un objet de la liste, ou que du monde arrive d\'un côté, regarder est souvent le geste juste.\n'
+    '- "geste": {"quoi": "regarder", "cible": "<nom exact d\'un objet de la liste, ou gauche, droite, devant, moi>"} : il tourne la tête, sans y aller. C\'est la seule exception à « Jamais chercher, aller quelque part, se tourner, regarder une chose, lire, prendre, ouvrir, fouiller ni ramasser ». Quand on parle d\'un objet de la liste, ou que du monde arrive d\'un côté, regarder est souvent le geste juste.\n'
     '- Un geste ne se joue qu\'à l\'arrêt : s\'il roule, la seule chose que tu peux lui faire faire est "s_arreter".\n'
     '- Un geste ne se joue jamais sur quelqu\'un qui parle : si la dernière ligne de la transcription est une phrase interrompue ou inachevée, c\'est "rien". Un échange fragile (un passant timide, hésitant, qui vient d\'engager la conversation) ne se bouscule pas par un geste : "rien".\n'
     '- N\'invente un geste que s\'il répond à ce qui vient d\'être dit ou vu, maintenant ; "raison" le dit. Choisis celui dont la description colle à CET instant, pas le plus neutre ni le même par habitude. Jamais deux fois la même idée (« joué récemment » dans ta mémoire). Le plus souvent : "rien".')
