@@ -186,3 +186,18 @@ def test_yeux_en_lacet_comme_le_vrai_robot(urdf):
     for nom in ("left_eye", "right_eye"):
         axe = [float(v) for v in joints[nom].find("axis").get("xyz").split()]
         assert axe == [0.0, 0.0, 1.0], "{} : axe {}".format(nom, axe)
+
+
+def test_cou_consigne_haute_tourne_a_droite_comme_le_vrai_robot(urdf):
+    """T117 : au vrai robot, consigne haute = tête à DROITE (caméra, 12/07). En sim, la face de la
+    tête (+x au repos) doit donc finir vers −y (droite, x devant / y à gauche) à la consigne 99."""
+    import math
+    from didier_core.move.gaze_control import consigne_to_radians
+    joint = next(j for j in urdf.findall("joint") if j.get("name") == "neck")
+    ax, ay, az = (float(v) for v in joint.find("axis").get("xyz").split())
+    assert (ax, ay) == (0.0, 0.0) and abs(az) == 1.0
+    angle = az * consigne_to_radians(99)          # rotation équivalente autour de +z
+    face = (round(math.cos(angle), 3), round(math.sin(angle), 3))
+    assert face == (0.0, -1.0)                    # gravé : droite
+    angle = az * consigne_to_radians(0)
+    assert (round(math.cos(angle), 3), round(math.sin(angle), 3)) == (0.0, 1.0)   # gauche

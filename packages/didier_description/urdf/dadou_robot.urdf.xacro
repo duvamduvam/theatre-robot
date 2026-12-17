@@ -423,7 +423,11 @@
     <parent link="torso_link"/>
     <child link="head_link"/>
     <origin xyz="0 0 ${torso_height + neck_shaft_height}"/>
-    <axis xyz="0 0 1"/>
+    <!-- Axe −z (T117, 17/12) : au vrai robot, une consigne HAUTE tourne la tête à DROITE
+         (sens validé à la caméra le 12/07, gaze direction_sign=+1). consigne_to_radians donne
+         +pi/2 à 99 ; autour de +z ce serait la GAUCHE (x devant, y à gauche), d'où −z. Seule la
+         sim (et display.launch) lit cet URDF : rien ne change sur le robot. -->
+    <axis xyz="0 0 -1"/>
     <limit lower="${servo_lower}" upper="${servo_upper}" effort="2.0" velocity="3.0"/>
   </joint>
 
