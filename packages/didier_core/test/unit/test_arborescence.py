@@ -842,6 +842,8 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
                      # 07/12 (T90-a) : CS14 et CS15 de validate-corps-sur.sh (cliquet de taille).
                      "corps_sur_pivot.py",
                      "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
+                     # 17/12 : surcouche « muet » des séances jouées au bureau (faux arecord et aplay).
+                     "docker-compose.muet.yml",
                      # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
                      # des secrets).
                      "docker-compose.tete.yml",
@@ -854,6 +856,8 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
                      "publier_ordre.py", "rejouer-modifiees.sh",
                      # 15/11 (567382b) : séance « Chantiers » en une commande.
                      "seance-chantiers.sh",
+                     # 17/12 : séance jouée par l'agent (scénarios dans seances/).
+                     "seance-synthetique.py",
                      # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).
                      *SCRIPTS_DU_PLAN])
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
@@ -921,8 +925,8 @@ def test_la_sim_vit_dans_machines_sim():
     assert sorted(p.name for p in (sim / "robot").iterdir() if p.is_file()) == SIM_ROBOT
     assert sorted(p.name for p in (sim / "banc-vision").iterdir()
                   if p.is_file() and p.suffix != ".pyc") == BANC_VISION
-    # T121 (16/12) : le micro muet de la surcouche tête.
-    assert sorted(p.name for p in (sim / "tete").iterdir() if p.is_file()) == ["arecord"]
+    # T121 (16/12) : le micro muet de la surcouche tête ; 17/12 : le faux aplay de la séance muette.
+    assert sorted(p.name for p in (sim / "tete").iterdir() if p.is_file()) == ["aplay", "arecord"]
     # Rien de la sim n'est resté dans la conf du robot (elle part sur le Pi)…
     for nom in SIM_A_PLAT:
         assert not list((MACHINES / "robot").rglob(nom)), nom

@@ -1,0 +1,156 @@
+{
+ "nom": "s2-objets-loin",
+ "monde": "chantiers",
+ "pas": [
+  {
+   "bouton": "route_on"
+  },
+  {
+   "attendre_s": 3
+  },
+  {
+   "bouton": "go"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "bonjour Didier"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "tu vois le hangar ?"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "va voir le hangar"
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 120
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "on peut s'approcher pour voir"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "et la flaque, tu la vois ?"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "va voir la flaque",
+   "quand": {
+    "en_marche": true
+   },
+   "delai_max_s": 90
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 120
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "la flaque est à combien de mètres ?"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "où est le banc ?"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "va voir le banc"
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 150
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "rapproche-toi"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "encore un peu, rapproche-toi du banc"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "regarde la grue"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "va voir la grue jaune"
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 150
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "va voir la table basse"
+  },
+  {
+   "attendre": "route_goto_result",
+   "delai_max_s": 120
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "recule"
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "tourne-toi"
+  },
+  {
+   "attendre_s": 15
+  },
+  {
+   "dire": "avance un peu"
+  },
+  {
+   "attendre_s": 20
+  },
+  {
+   "dire": "regarde le poster"
+  },
+  {
+   "attendre_s": 25
+  },
+  {
+   "dire": "stop"
+  },
+  {
+   "attendre_s": 20
+  }
+ ]
+}

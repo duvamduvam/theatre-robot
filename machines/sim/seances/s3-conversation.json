@@ -1,0 +1,102 @@
+{
+ "nom": "s3-conversation",
+ "monde": "chantiers",
+ "pas": [
+  {
+   "bouton": "route_on"
+  },
+  {
+   "attendre_s": 3
+  },
+  {
+   "bouton": "go"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "salut Didier"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "comment tu t'appelles ?"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "tu aimes les gens ?"
+  },
+  {
+   "attendre_s": 40
+  },
+  {
+   "dire": "qu'est-ce que tu fais là ?"
+  },
+  {
+   "attendre_s": 40
+  },
+  {
+   "dire": "je m'appelle David"
+  },
+  {
+   "attendre_s": 30
+  },
+  {
+   "dire": "tu te souviens de mon prénom ?"
+  },
+  {
+   "attendre_s": 40
+  },
+  {
+   "dire": "c'est quoi ton plat préféré ?"
+  },
+  {
+   "attendre_s": 40
+  },
+  {
+   "dire": "et tu en parlais tout à l'heure, de quoi ?"
+  },
+  {
+   "attendre_s": 60
+  },
+  {
+   "attendre_s": 90
+  },
+  {
+   "dire": "tu t'ennuies ?"
+  },
+  {
+   "attendre_s": 60
+  },
+  {
+   "attendre_s": 90
+  },
+  {
+   "dire": "raconte-moi une histoire courte"
+  },
+  {
+   "attendre_s": 60
+  },
+  {
+   "dire": "tu as peur de quelque chose ?"
+  },
+  {
+   "attendre_s": 45
+  },
+  {
+   "dire": "qu'est-ce que j'ai dit en premier ?"
+  },
+  {
+   "attendre_s": 60
+  },
+  {
+   "dire": "merci Didier"
+  },
+  {
+   "attendre_s": 30
+  }
+ ]
+}
