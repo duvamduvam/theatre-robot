@@ -81,12 +81,14 @@ def test_t124_destinataires_graves_et_manquants():
     po = _module()
     assert po.DESTINATAIRES == {
         "route": ("route_driver", "director"), "route_speed": ("route_driver", "director"),
-        "rehearsal/cmd": ("director",), "rehearsal/chat_move": ("jeu_node",)}
+        "rehearsal/cmd": ("director",), "rehearsal/chat_move": ("jeu_node",),
+        "chat_text": ("chat",), "jeu/console": ("jeu_node",)}
     assert po.manquants(["/didier/web_bridge_node"], ("route_driver", "director")) == ["route_driver", "director"]
     assert po.manquants(["/didier/director", "/didier/web_bridge_node"], ("route_driver", "director")) == ["route_driver"]
     assert po.manquants(["/didier/director", "/didier/route_driver"], ("route_driver", "director")) == []
     assert po.manquants(["/didier/sous_director"], ("director",)) == ["director"]   # nom entier, pas un suffixe
     assert po.manquants([], ()) == []
+    assert po.manquants(["/didier/web_bridge_node"], po.DESTINATAIRES["chat_text"]) == ["chat"]   # T128
 
 
 def test_t124_l_ordre_attend_son_destinataire_meme_apres_le_calme():

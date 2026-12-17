@@ -57,6 +57,10 @@ DESTINATAIRES = {
     "route_speed": ("route_driver", "director"),
     "rehearsal/cmd": ("director",),
     "rehearsal/chat_move": ("jeu_node",),
+    # T128 (17/12) : les phrases et le bouton GO de la séance synthétique ; sans nom exigé, le pont
+    # web acquittait seul, et « go » et « tourne à gauche » n'arrivaient jamais à la tête.
+    "chat_text": ("chat",),
+    "jeu/console": ("jeu_node",),
 }
 
 
