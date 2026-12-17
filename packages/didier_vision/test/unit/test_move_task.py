@@ -553,3 +553,15 @@ def test_s4f_bord_du_chemin_dit_tel_quel():
     assert texte.split(" Ta tâche")[0] == (
         "Ton geste « aller voir nefs » est fini : tu t'es arrêté au bord du chemin (4.9 m parcourus), "
         "il est encore à 2 m.")
+
+
+def test_t132_avancer_au_bord_du_chemin_dit_ce_qui_manquait_et_son_refus():
+    """T132 : « avancer 1 m » raccourci après 0,3 m, `reste` = les mètres non faits (« il te manquait »,
+    comme corps_etat), et le refus invalid / bord_du_chemin en clair. Mutants : phrase d'« aller voir »
+    gardée, clé de refus absente -> rougissent."""
+    texte = move_task_module.continuation_text({"cmd": "avancer", "metres": 1.0}, True, None, 0.3, "r", 0.7)
+    assert texte.split(" Ta tâche")[0] == (
+        "Ton geste « avancer de 1.0 m » est fini : tu t'es arrêté au bord du chemin (0.3 m parcourus), "
+        "il te manquait 0.7 m.")
+    assert move_task_module.refusal_reason({"effect": "invalid", "reason": "bord_du_chemin"}) == (
+        "tu es au bord du chemin : tu ne vas pas plus loin par là")

@@ -416,6 +416,22 @@ def test_s4f_arrivee_au_bord_du_chemin_dite_avec_ce_qui_reste():
     assert s.etat_corps(11.0).geste == corps_etat.Geste(AV, "arrive", None, 4.9, 2.0)
 
 
+def test_t132_a14_avancer_raccourci_au_bord_du_chemin_garde_ce_qui_manquait():
+    """T132 (A14) : « avancer 1 m » de David raccourci par le régisseur (réponse « accepted » +
+    bord_du_chemin = 0,7, les mètres non faits) : l'arrivée garde ce reste, que corps/etat dit.
+    Mutant : reste_m non retenu à l'acceptation -> rougit."""
+    av = {"cmd": "avancer", "metres": 1.0, "origine": "david", "n": 8}
+    s = fabriquer(pools={})
+    acc = lambda s, t: s.sur_move_reply({"demande": av, "effect": "accepted", "reason": None,  # noqa: E731
+                                         "name": "avancer 0.3 m", "source": "director", "bord_du_chemin": 0.7}, t)
+    fin = lambda s, t: (s.sur_route_state("arrived", t),  # noqa: E731
+                        s.sur_goto_result({"name": "avancer 0.3 m", "result": "arrived", "travelled": 0.3}, t))
+    jouer(s, 0.0, 6.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(av)), (1.1, acc),
+                        (1.1, lambda s, t: s.sur_route_state("goto", t)), (5.0, fin)])
+    assert geste(s) == {"demande": av, "etat": "arrive", "raison": None, "parcouru_m": 0.3}
+    assert s.geste_corps["reste_m"] == 0.7
+
+
 def _proche(distance, azimut):
     return Objet(id="carte/banc", nom="banc", alias=("banc",), x=36.2, y=2.496, distance_m=distance,
                  azimut_deg=azimut, cote="devant", tour=True, atteignable=True)

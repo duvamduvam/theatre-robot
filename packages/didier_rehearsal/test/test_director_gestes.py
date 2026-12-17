@@ -10,6 +10,19 @@ Mutations du lot M2 (doivent rougir) :
   - refus route_off_by_david retiré pour les gestes -> test_node_geste_refuse_route_off_par_david
   - arrêt vocal non levé à l'acceptation d'un geste -> test_node_tourner_leve_l_arret_vocal
   - « stop » sans cancel pendant un geste -> test_node_stop_annule_le_geste
+
+T132 (17/12, spec-t132.md §3.2) : « avancer » reste dans le COULOIR du tracé. Tracé de
+config/chantiers.yaml (le Mail sur y = 0 de x = 2 à 70), cap en radians ; y choisis hors des
+multiples de 0,05 (aucune comparaison pile sur la limite). Mutations vérifiées à la main, chacune
+rougit :
+  - couloir ignoré dans decide_forward         -> A1, A3, A4, A7
+  - limite = COULOIR_M seul (départ oublié)     -> A5
+  - limite = distance de départ seule          -> A1
+  - plancher FORWARD_MIN_M oublié (ordre de 0) -> A3
+  - cap ignoré (avance supposée le long de x)  -> A1, A7
+  - nom de l'ordre = distance demandée         -> A1, A10
+  - bord_du_chemin absent de la réponse        -> A10 (+ A14, didier_jeu)
+  - pose ou tracé non passés par _geste        -> A10
 """
 import json
 import math
@@ -20,6 +33,7 @@ from test_director_node import (_cmd, _creer, _echos, _etat_route, _fader,
                                                  _journal, _publie, _recevoir, _voix,
                                                  regisseur)  # noqa: F401 (fixture)
 from test_director_node_goto import _odom
+from test_aller_voir_bord import ROUTE as CHANTIERS
 from didier_rehearsal.director import decide_forward, decide_turn
 
 
@@ -28,8 +42,8 @@ def _t(intent, pose_known=True, off_by_david=False):
     return d.effect, d.reason, d.name, None if d.order is None else json.loads(d.order)
 
 
-def _f(intent, pose_known=True, off_by_david=False):
-    d = decide_forward(intent, pose_known=pose_known, off_by_david=off_by_david)
+def _f(intent, pose=(1.0, 0.0, 0.0), trace=(), off_by_david=False):
+    d = decide_forward(intent, pose=pose, trace=trace, off_by_david=off_by_david)
     return d.effect, d.reason, d.name, None if d.order is None else json.loads(d.order)
 
 
@@ -77,8 +91,46 @@ def test_refus_communs_dans_l_ordre():
     assert _t({"angle_deg": 90}, off_by_david=True, pose_known=False)[0] == "route_off_by_david"
     assert _t({"angle_deg": 90}, pose_known=False)[:3] == ("no_pose", None, "pivot +90°")
     assert _f({"metres": 1}, off_by_david=True)[0] == "route_off_by_david"
-    assert _f({"metres": 1}, pose_known=False)[0] == "no_pose"
+    assert _f({"metres": 1}, pose=None)[0] == "no_pose"
     assert _f({"metres": -1}, off_by_david=True)[:2] == ("invalid", "recul")   # invalide d'abord
+
+
+# --- T132 : « avancer » dans le couloir du tracé (spec-t132.md §3.2) ------------------
+
+def _c(metres, pose, trace=CHANTIERS.waypoints):
+    """(effect, reason, name, ordre, reste_m) d'« avancer `metres` » sur le tracé de chantiers.yaml."""
+    d = decide_forward({"cmd": "avancer", "metres": metres}, pose=pose, trace=trace, off_by_david=False)
+    return d.effect, d.reason, d.name, None if d.order is None else json.loads(d.order), d.reste_m
+
+
+@pytest.mark.parametrize("metres, pose, attendu", [
+    # A1 : séance du 17/12 — depuis y = 4,68 vers la façade, 5,0 − 4,68 = 0,32 : 0,30 au pas de 0,05.
+    pytest.param(1.0, (13.5, 4.68, math.pi / 2),
+                 ("accepted", None, "avancer 0.3 m", {"forward_m": 0.3}, 0.7), id="A1"),
+    # A2 : sur le tracé, 4 m vers le nord, jusqu'à y = 4 : dans le couloir.
+    pytest.param(4.0, (13.5, 0.0, math.pi / 2), ("accepted", None, "avancer 4 m", {"forward_m": 4.0}, None), id="A2"),
+    # A3 : y = 4,98, le premier pas (5,03) sort : 0 m permis, sous FORWARD_MIN_M.
+    pytest.param(1.0, (13.5, 4.98, math.pi / 2), ("invalid", "bord_du_chemin", None, None, None), id="A3"),
+    # A4 : déjà dehors (5,65), il ne s'en éloigne pas plus.
+    pytest.param(1.0, (13.5, 5.65, math.pi / 2), ("invalid", "bord_du_chemin", None, None, None), id="A4"),
+    # A5 : déjà dehors mais il revient vers le tracé.
+    pytest.param(1.0, (13.5, 5.65, -math.pi / 2), ("accepted", None, "avancer 1 m", {"forward_m": 1.0}, None),
+                 id="A5"),
+    # A6 : le long du tracé à 4,9 m de lui.
+    pytest.param(3.0, (13.5, 4.9, 0.0), ("accepted", None, "avancer 3 m", {"forward_m": 3.0}, None), id="A6"),
+    # A7 : en biais (45°) depuis y = 3 : 3 + t·0,7071 ≤ 5 -> t ≤ 2,828, soit 2,80 ; reste 2,2.
+    pytest.param(5.0, (13.5, 3.0, math.pi / 4),
+                 ("accepted", None, "avancer 2.8 m", {"forward_m": 2.8}, 2.2), id="A7"),
+    # A8 : cap refusé (cap_odometrie -> None) : jamais un trajet sur un cap inventé.
+    pytest.param(1.0, (13.5, 4.68, None), ("no_pose", None, "avancer 1 m", None, None), id="A8"),
+])
+def test_t132_avancer_reste_dans_le_couloir(metres, pose, attendu):
+    assert _c(metres, pose) == attendu
+
+
+def test_t132_a9_sans_trace_inchange():
+    assert _c(1.0, (13.5, 4.68, math.pi / 2), trace=()) == (
+        "accepted", None, "avancer 1 m", {"forward_m": 1.0}, None)
 
 
 # --- node --------------------------------------------------------------------------
@@ -161,6 +213,19 @@ def test_node_stop_annule_le_geste(regisseur, monkeypatch, tmp_path):
     assert _publie(n, "route_goto")[-1] == '"cancel"'
     _etat_route(n, "off")
     assert _journal(n)[-1] == ("goto_cancelled", {"name": "avancer 3 m", "by": "stop"})
+
+
+def test_t132_a10_node_avancer_raccourci_au_bord_du_chemin(regisseur, monkeypatch, tmp_path):
+    # Tracé du banc : (0 ; 0) -> (20 ; 0). Odométrie de A1 : (13,5 ; 4,68), cap 90° -> 0,3 m permis.
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _odom(n, 13.5, 4.68, cap_deg=90.0)
+    _geste(n, {"cmd": "avancer", "metres": 1})
+    assert _ordres(n) == [{"forward_m": 0.3}]
+    assert [p for t, p in _journal(n) if t == "avancer"] == [
+        {"metres": 1, "effect": "accepted", "name": "avancer 0.3 m", "bord_du_chemin": 0.7}]
+    assert [json.loads(m) for m in _publie(n, "rehearsal/chat_move_reply")] == [
+        {"demande": {"cmd": "avancer", "metres": 1}, "effect": "accepted", "reason": None, "name": "avancer 0.3 m",
+         "source": "director", "bord_du_chemin": 0.7}]
 
 
 def test_node_go_apres_pivot_rejoint(regisseur, monkeypatch, tmp_path):

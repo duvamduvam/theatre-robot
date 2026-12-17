@@ -259,7 +259,10 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   (0 < |a| ≤ 180, compat `"sens"` gauche/droite/demi_tour = +90/−90/+180) ;
   `{"cmd": "avancer", "metres": m}` (0,1 ≤ m ≤ 5, négatif refusé : pas de recul).
   Journal `tourner` / `avancer` (`accepted`, `invalid` + `reason`
-  illisible|hors_bornes|recul, `route_off_by_david`, `no_pose`).
+  illisible|hors_bornes|recul|bord_du_chemin, `route_off_by_david`, `no_pose`).
+  « avancer » reste dans le **couloir** du tracé (T132, `parcours_dans_le_couloir`, aide commune avec
+  « aller voir ») : raccourci à son dernier point, réponse avec `bord_du_chemin` = mètres non faits ;
+  moins de 0,1 m permis -> refus `bord_du_chemin` ; cap refusé -> `no_pose`.
 - **Acceptation** : exactement celle d'« aller voir » (arrêt vocal levé,
   salve annulée, `stop`/abort -> `cancel`, reprise au « go »).
 - **Ordres** `route_goto` : `{"turn_rad"}` (pivot seul, rotation intégrée,

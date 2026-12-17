@@ -462,7 +462,10 @@ def _phrase_geste(g: Geste) -> Optional[str]:
         return f"{quoi} est fini : tu y étais déjà{DEJA_LA_TOURNE if mode == 'pivot' else ''}."
     if g.etat == GESTE_ARRIVE and g.reste_m is not None:
         # S4-f (B1) : arrêté au bord du couloir du tracé, l'objet est plus loin — jamais « arrivé ».
-        return f"{quoi} est fini : tu t'es arrêté au bord du chemin{apres}, il est encore à {_metres(g.reste_m)}."
+        # T132 : « avancer » raccourci au même bord, reste_m = les mètres non faits.
+        manque = (f"il te manquait {_metres(g.reste_m)}" if isinstance(g.demande, dict)
+                  and g.demande.get("cmd") == "avancer" else f"il est encore à {_metres(g.reste_m)}")
+        return f"{quoi} est fini : tu t'es arrêté au bord du chemin{apres}, {manque}."
     if g.etat == GESTE_ARRIVE and presque_immobile(g.demande, g.parcouru_m):
         return f"{quoi} est fini : tu n'as presque pas bougé ({_metres(g.parcouru_m)})."
     if g.etat == GESTE_ARRIVE:

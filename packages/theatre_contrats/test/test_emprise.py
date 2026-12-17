@@ -11,6 +11,9 @@ Mutations vérifiées à la main (14/12), chacune fait rougir au moins un test :
   - reponse_corps : deja_la lu comme un refus, pivot tu      -> test_phrase_deja_la
   - corps_etat : fin d'un deja_la dite « presque pas bougé »  -> test_fin_d_un_deja_la_jamais_presque_pas_bouge
   - presque_immobile : seuil 0,3 oublié / « avancer » compris -> test_presque_pas_bouge
+T132 (17/12), mutations vérifiées à la main :
+  - phrase « il est encore à » gardée pour « avancer »       -> test_t132_a12_avancer_raccourci_dit_ce_qui_manquait
+  - raison bord_du_chemin absente de REFUS_PHRASES            -> test_t132_a13_refus_au_bord_du_chemin_en_clair
 """
 import math
 
@@ -129,3 +132,17 @@ def test_bord_du_chemin_jamais_arrive():
         "il est encore à 2,0 m.")
     assert ce._geste_lu({"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9, "reste_m": 2.0}) == g
     assert ce._geste_lu({"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9}).reste_m is None
+
+
+def test_t132_a12_avancer_raccourci_dit_ce_qui_manquait():
+    """T132 (A12) : « avancer 1 m » raccourci au bord du couloir après 0,3 m — reste_m = les mètres non
+    faits, dits « il te manquait », jamais « il est encore à » (ce n'est pas un objet)."""
+    g = ce.Geste({"cmd": "avancer", "metres": 1.0}, "arrive", None, 0.3, 0.7)
+    assert ce._phrase_geste(g) == ("Ton dernier geste (avancer de 1,0 m) est fini : tu t'es arrêté au bord du "
+                                   "chemin après 0,3 m, il te manquait 0,7 m.")
+
+
+def test_t132_a13_refus_au_bord_du_chemin_en_clair():
+    """T132 (A13) : « avancer » refusé par le régisseur, invalid / bord_du_chemin."""
+    assert rc.raison({"effect": "invalid", "reason": "bord_du_chemin"}) == (
+        "tu es au bord du chemin : tu ne vas pas plus loin par là")

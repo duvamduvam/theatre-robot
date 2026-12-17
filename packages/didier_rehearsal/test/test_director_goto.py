@@ -181,7 +181,8 @@ def test_standoff_taille_inconnue_borne_prudente(emprise):
 
 def test_avancer_nombre_geant_refuse_sans_exception():
     # Revue O1 (19/11) : math.isfinite(10**400) lève OverflowError — dans le callback du régisseur.
-    d = decide_forward({"cmd": "avancer", "metres": 10 ** 400}, pose_known=True, off_by_david=False)
+    d = decide_forward({"cmd": "avancer", "metres": 10 ** 400}, pose=(0.0, 0.0, 0.0), trace=(),
+                       off_by_david=False)
     assert (d.effect, d.reason, d.order) == ("invalid", "illisible", None)
 
 
