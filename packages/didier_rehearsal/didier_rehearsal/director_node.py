@@ -633,6 +633,7 @@ class DirectorNode(Node):
         now = time.monotonic()
         relaunching = self.voice.relaunching
         had_hold = self.voice.hold_before is not None
+        hold_avant, origine_avant = self.voice.hold_before, self.voice.hold_origine   # T123 (3)
         in_effect = self._voice_context()
         latched = self.reenable.latched_state
         perime = self._route_driver_mort and self._en_seance() and not self.reenable.pending()   # T123
@@ -666,8 +667,6 @@ class DirectorNode(Node):
             # idempotent sans manœuvre — l'état latché peut avoir du retard).
             self.goto_policy.cancel("stop")
             self.pub_goto.publish(StringTime(msg=json.dumps(ROUTE_GOTO_CANCEL), time=0, anim=False))
-        if decision.rejoin:
-            self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
         if decision.effect in ("hold", "resume"):
             try:
                 self._publish(ROUTE_SPEED_TOPIC, json.dumps(decision.speed))
@@ -678,8 +677,18 @@ class DirectorNode(Node):
                     # que Didier n'a jamais été arrêté). Un arrêt déjà posé
                     # avant, lui, reste.
                     self.voice.release_hold()
+                elif decision.effect == "resume":
+                    # T123 (3) : go ANNULÉ entier (arrêt vocal remis, salve armée par lui annulée) :
+                    # ni « on » maintenant ni au tick, et le go suivant refait vitesse puis « on ».
+                    self.voice.annuler_levee(hold_avant, origine_avant, relaunching)
+                    self.log("voice_move_echec",
+                             {"cmd": cmd, "origine": origine, "raison": "vitesse_non_publiee"})
                 raise
         elif decision.effect == "relaunch":
+            self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
+        # T123 (3) : la vitesse rendue part AVANT le premier « on » (sinon la route repart sous le 0
+        # de l'arrêt) ; si elle n'a pas pu partir, le go est annulé ci-dessus : ni « on » ni salve.
+        if decision.rejoin:
             self._voice_relaunch_step(now)   # premier « on » tout de suite, la suite au tick
 
     def _fresh_pose(self, now: float):

@@ -512,6 +512,15 @@ class VoiceMove:
         held, self._hold_before, self._hold_origine = self._hold_before, None, None
         return held
 
+    def annuler_levee(self, hold_before: float | None, hold_origine: str | None,
+                      salve_avant: bool) -> None:
+        """Annule un « go » dont la vitesse n'a pas pu partir (T123 (3), seul usage) : l'arrêt
+        vocal et son origine redeviennent ceux d'avant ce go, et la salve qu'il a armée est
+        annulée (`salve_avant` faux) ; le go suivant refait tout, vitesse puis « on »."""
+        self._hold_before, self._hold_origine = hold_before, hold_origine
+        if not salve_avant:
+            self._cancel_relaunch()
+
     def fader(self, value: float) -> bool:
         """Consigne route_speed EXTERNE : -> True si elle LÈVE l'arrêt vocal
         (geste de David : écart > EXTERNAL_SPEED_DELTA, cf. fader_moved).
