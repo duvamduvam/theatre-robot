@@ -22,6 +22,10 @@ est (0, 0) :
   - CALAGE (revue M1) : consigne v > stall_lin_ms et déplacement < stall_dist_m
     pendant stall_window_ms -> abandon « stalled » (Didier contre un objet :
     la pose ne bouge plus, la distance parcourue ne le verrait jamais) ;
+    sinon (v ≤ stall_lin_ms : pivot) |ω| > stall_ang_rads et rotation <
+    stall_turn_rad pendant stall_window_ms -> « stalled » aussi. Contrôle
+    commun à TOUTE sortie « ok » (_checked), toutes phases, tous ordres
+    (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai) ;
   - pose non finie (NaN, inf) IGNORÉE : elle vieillit -> odométrie périmée
     -> zéro ; P et la borne de distance ne sont jamais calculés dessus ;
   - plafonds ABS_MAX_LIN / ABS_MAX_ANG appliqués au constructeur, et pivots
@@ -37,8 +41,9 @@ GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
                wrap(cible − cap) : un demi-tour (π) aurait sinon un sens
                choisi au bruit de la pose près. Délai TURN_TIMEOUT_S ;
                translation bornée à min_travel_m (poussé = abandon).
-               Calage propre (revue M2) : |ω| consigné > stall_ang_rads et
-               rotation < stall_turn_rad pendant stall_window_ms -> « stalled ».
+               Calage du pivot (revue M2, étendu à tous les pivots par T132
+               lot B) : |ω| consigné > stall_ang_rads et rotation <
+               stall_turn_rad pendant stall_window_ms -> « stalled ».
   ForwardOrder ligne droite : démarre en DRIVE en TENANT le cap de la
                première pose fraîche ; ARRIVED dès que la PROJECTION du
                déplacement sur ce cap atteint m (à forward_tol_m près) — pas
@@ -271,8 +276,9 @@ class GotoConfig:
     stall_lin_ms: float = 0.1
     stall_dist_m: float = 0.05
     stall_window_ms: int = 2000
-    # Calage d'un PIVOT (TurnOrder) : |ω| consigné au-dessus de ce seuil
-    # (rad/s) et rotation sous stall_turn_rad pendant stall_window_ms.
+    # Calage d'un PIVOT (toute sortie à v ≤ stall_lin_ms, T132 lot B) : |ω|
+    # consigné au-dessus de ce seuil (rad/s) et rotation sous stall_turn_rad
+    # pendant stall_window_ms.
     stall_ang_rads: float = 0.2
     stall_turn_rad: float = 0.05
     # Pivots : plancher du plafond |ω| au fader (rad/s), si facteur > 0.
@@ -526,7 +532,7 @@ class GotoManeuver:
             if abs(err) < c.heading_tol_rad:
                 self._phase = DRIVE
             else:
-                return self._out(0.0, err, pivot_cap)
+                return self._checked(now_ms, self._out(0.0, err, pivot_cap))
         if self._phase == DRIVE:
             dist = math.hypot(px - x, py - y)
             if dist < c.arrive_tol_m:
@@ -544,21 +550,11 @@ class GotoManeuver:
                 err = wrap_angle(math.atan2(py - y, px - x) - yaw)
                 heading_factor = max(0.0, 1.0 - abs(err) / c.heading_slow_rad)
                 lin = min(c.max_lin * factor, c.approach_gain * dist) * heading_factor
-                out = self._out(lin, err)
-                if self._stalled(now_ms, out.lin):
-                    self._end(ABORTED, "stalled")
-                    return self._zero("stalled")
-                return out
+                return self._checked(now_ms, self._out(lin, err))
         if self._phase == ORBIT:
             out = self._orbit(factor, pivot_cap)
             if out is not None:
-                if out.reason != "ok":
-                    return out
-                if self._stalled(now_ms, out.lin):
-                    self._end(ABORTED, "stalled")
-                    return self._zero("stalled")
-                return out
-        self._stall_ref = None   # pivots : aucune consigne linéaire, pas de calage
+                return out if out.reason != "ok" else self._checked(now_ms, out)
         # FACE
         if isinstance(self.order, TurnOrder):
             # Reste à tourner, NON replié dans ]-π, π] (cf. docstring de module).
@@ -570,11 +566,7 @@ class GotoManeuver:
         if abs(err) < c.heading_tol_rad:
             self._end(ARRIVED, "arrived")
             return self._zero("arrived")
-        out = self._out(0.0, err, pivot_cap)
-        if isinstance(self.order, TurnOrder) and self._turn_stalled(now_ms, out.ang):
-            self._end(ABORTED, "stalled")
-            return self._zero("stalled")
-        return out
+        return self._checked(now_ms, self._out(0.0, err, pivot_cap))
 
     def _timed_out(self, now_ms: int) -> bool:
         """Délai dépassé ? Tour : budget de l'orbite dès l'entrée sur le
@@ -598,11 +590,7 @@ class GotoManeuver:
         err = wrap_angle(yaw0 - yaw)
         heading_factor = max(0.0, 1.0 - abs(err) / c.heading_slow_rad)
         lin = min(c.max_lin * factor, c.approach_gain * remaining) * heading_factor
-        out = self._out(lin, err)
-        if self._stalled(now_ms, out.lin):
-            self._end(ABORTED, "stalled")
-            return self._zero("stalled")
-        return out
+        return self._checked(now_ms, self._out(lin, err))
 
     def _orbit(self, factor: float, pivot_cap: float) -> Optional[GotoOutput]:
         """Phase ORBIT (spec §8.4). -> sortie, ou None si le tour est bouclé
@@ -629,6 +617,24 @@ class GotoManeuver:
         lin = min(c.max_lin * factor, c.orbit_cruise_ms) * heading_factor
         # Anticipation dir·v/r sur le v RAMPÉ (celui que les roues font vraiment).
         return self._out(lin, err, pivot_cap, curvature=o.direction / o.radius)
+
+    def _checked(self, now_ms: int, out: GotoOutput) -> GotoOutput:
+        """Calage, contrôle commun à toute sortie « ok » (T132 lot B) : avance
+        commandée (v > stall_lin_ms) -> _stalled ; sinon c'est un pivot (ALIGN,
+        DRIVE dont l'erreur de cap annule v, entrée d'orbite, FACE) ->
+        _turn_stalled. La référence de l'autre détecteur est remise à zéro :
+        un pivot qui suit une avance repart d'une fenêtre neuve. Calé :
+        abandon « stalled », zéro franc."""
+        if out.lin > self.config.stall_lin_ms:
+            self._turn_stall_ref = None
+            stalled = self._stalled(now_ms, out.lin)
+        else:
+            self._stall_ref = None
+            stalled = self._turn_stalled(now_ms, out.ang)
+        if stalled:
+            self._end(ABORTED, "stalled")
+            return self._zero("stalled")
+        return out
 
     def _turn_stalled(self, now_ms: int, ang: float) -> bool:
         """Pivot : |ω| consigné > stall_ang_rads sans rotation de stall_turn_rad

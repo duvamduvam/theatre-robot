@@ -15,6 +15,12 @@ Revue M1 (31/10) :
   - borne écrite `>` (NaN la désactive) -> test_distance_parcourue_nan_abandonne
   - retirer le détecteur de calage -> test_calage_abandon_stalled
   - plancher du standoff retiré -> test_parse_order_refuse_explicitement[standoff 0,79]
+T132 lot B (17/12) :
+  - contrôle de calage retiré en ALIGN -> test_b1_pivot_d_align_fige_cale_en_2_s
+  - contrôle gardé pour TurnOrder seul en FACE -> test_b4_pivot_final_face_fige_cale_en_2_s
+  - stall_ang_rads abaissé à 0,1 -> test_b3_pivot_d_align_sous_le_seuil_attend_le_delai
+  - référence non reprise quand la pose tourne -> test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas
+  - contrôle retiré à l'entrée d'orbite -> test_goto_tour.py::test_b5_pivot_d_entree_d_orbite_fige_cale_en_2_s
 """
 import math
 
@@ -270,8 +276,48 @@ def test_pas_de_calage_si_didier_avance():
         g.update_pose(x, 0.0, 0.0, t + 10)
 
 
-def test_pas_de_calage_en_pivot():
-    g = _goto(GotoOrder("flaque", -5.0, 0.0, 1.5))
-    for t in range(100, 4000, 100):          # pivot ralenti par un objet : pas de consigne v
+# --- T132 lot B (17/12) : un pivot de goto qui ne tourne pas est calé en 2 s ----------
+# Ticks toutes les 100 ms, pose figée et fraîche (50 ms avant le tick). Remplace
+# test_pas_de_calage_en_pivot, qui gravait l'inverse (« pivots : pas de calage »,
+# supprimé par la spec T132 §3.4).
+
+def test_b1_pivot_d_align_fige_cale_en_2_s():
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))   # cible DERRIÈRE : ALIGN
+    outs = {}
+    for t in range(100, 2200, 100):
         g.update_pose(0.0, 0.0, 0.0, t - 50)
-        assert g.tick(t, 1.0).reason == "ok"
+        outs[t] = g.tick(t, 1.0)
+        assert (outs[t].phase, outs[t].reason) == (ALIGN, "ok"), t
+    assert [round(outs[t].ang, 6) for t in (100, 200, 300, 400)] == [0.15, 0.3, 0.45, 0.6]
+    g.update_pose(0.0, 0.0, 0.0, 2150)
+    # |ω| > 0,2 dès 200 ms : référence à 200, calé à 2200 (code d'avant : timeout à 60 100)
+    assert _r(g.tick(2200, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas():
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    for k in range(1, 101):                    # 0,06 rad/s : 0,12 rad par fenêtre de 2 s
+        g.update_pose(0.0, 0.0, 0.006 * k, 100 * k - 50)
+        assert g.tick(100 * k, 1.0).reason == "ok", 100 * k
+
+
+def test_b3_pivot_d_align_sous_le_seuil_attend_le_delai():
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    for t in range(100, 60100, 100):           # fader 0,1 : |ω| = plancher 0,15 ≤ 0,2
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        out = g.tick(t, 0.1)
+        assert (round(out.ang, 6), out.reason) == (0.15, "ok"), t
+    g.update_pose(0.0, 0.0, 0.0, 60050)
+    assert _r(g.tick(60100, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
+
+
+def test_b4_pivot_final_face_fige_cale_en_2_s():
+    g = _goto(pose=(8.5, 0.0, math.pi / 2))   # déjà au point d'arrêt : FACE
+    for t in range(100, 2200, 100):
+        g.update_pose(8.5, 0.0, math.pi / 2, t - 50)
+        out = g.tick(t, 1.0)
+        assert (out.phase, out.reason) == (FACE, "ok"), t
+        if t == 200:
+            assert round(out.ang, 6) == -0.3       # |ω| > 0,2 : référence à 200
+    g.update_pose(8.5, 0.0, math.pi / 2, 2150)
+    assert _r(g.tick(2200, 1.0)) == (0.0, 0.0, ABORTED, "stalled")

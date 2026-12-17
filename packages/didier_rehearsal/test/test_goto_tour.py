@@ -259,6 +259,20 @@ def test_calage_en_orbite_abandon():
     assert reasons[:3] == ["ok", "ok", "ok"] and "stalled" in reasons and g.phase == ABORTED
 
 
+def test_b5_pivot_d_entree_d_orbite_fige_cale_en_2_s():
+    """T132 lot B : sur le cercle mais face au centre (erreur de cap −π/2 >
+    heading_slow 0,8 : v = 0), le pivot d'entrée ne tourne pas -> calé en 2 s."""
+    g = _m(GAUCHE, (2.0, 0.0, math.pi))
+    for t in range(100, 2200, 100):
+        g.update_pose(2.0, 0.0, math.pi, t - 50)
+        out = g.tick(t, 1.0)
+        assert (round(out.lin, 6), out.phase, out.reason) == (0.0, ORBIT, "ok"), t
+        if t == 200:
+            assert round(out.ang, 6) == -0.3       # |ω| > 0,2 : référence à 200
+    g.update_pose(2.0, 0.0, math.pi, 2150)
+    assert _r(g.tick(2200, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
 def test_delai_approche_plus_un_tour():
     # r = 2 : 60 + 2π × 2 / 0,1 = 185,663706 s. Fader bas (0,05 m/s < seuil de calage).
     # Déjà sur le cercle : le budget de l'orbite part de l'ORDRE (inchangé au 16/11).

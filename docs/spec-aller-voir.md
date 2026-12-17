@@ -139,6 +139,11 @@ Sûreté (tests gravés + mutation) :
 - Délai max 60 s et distance parcourue max 1,5 × distance initiale → abandon,
   zéro, journal `goto_abort`.
 - Jamais `ABS_MAX_LIN` / `ABS_MAX_ANG` dépassés (bornes de contracts.py).
+- Calage → abandon `stalled`, zéro : en avance (`v` > 0,1 m/s et moins de 0,05 m en 2 s) comme
+  en pivot (`v` ≤ 0,1, `|ω|` > 0,2 rad/s et moins de 0,05 rad en 2 s). Contrôle commun à toute
+  consigne, dans TOUTES les phases (ALIGN, DRIVE, entrée d'orbite, FACE) et pour tous les ordres
+  (T132 lot B, 17/12 : un pivot d'ALIGN figé attendait les 60 s du délai, « en plein geste »).
+  Un pivot sous 0,2 rad/s (fader bas, plancher 0,15) n'est pas jugé : le délai couvre.
 - Reprise (go) : le suivi d'itinéraire repart vers le **waypoint le plus
   proche devant** la pose courante (pas vers l'ancien index s'il est
   derrière). **Depuis le 22/11 (A0-4, CONV D5), il rejoint D'ABORD le point du chemin le plus

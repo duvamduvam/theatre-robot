@@ -269,7 +269,8 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m"}` (DRIVE à
   cap tenu, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
   parcourus, calage 2 s). Pivots (y compris ceux d'« aller voir ») : |ω| ≤
-  0,6 × fader, plancher 0,15. Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
+  0,6 × fader, plancher 0,15 ; un pivot figé (|ω| > 0,2, moins de 0,05 rad en
+  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
   communs aux deux nodes : `pivot +90°`, `avancer 2 m` (`goto.turn_name` /
   `forward_name`).
 - « Regarder » (tête) n'est PAS ici : topic `look`, consommé par
