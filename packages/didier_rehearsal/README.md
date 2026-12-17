@@ -266,8 +266,9 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
 - **Acceptation** : exactement celle d'« aller voir » (arrêt vocal levé,
   salve annulée, `stop`/abort -> `cancel`, reprise au « go »).
 - **Ordres** `route_goto` : `{"turn_rad"}` (pivot seul, rotation intégrée,
-  15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m"}` (DRIVE à
-  cap tenu, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
+  15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m", "heading_rad"}` (DRIVE à
+  cap tenu — celui de l'ordre, ALIGN d'abord si la pose s'en écarte, T132 C1 ; sans
+  `heading_rad`, celui de la première pose —, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
   parcourus, calage 2 s). Pivots (y compris ceux d'« aller voir ») : |ω| ≤
   0,6 × fader, plancher 0,15 ; un pivot figé (|ω| > 0,2, moins de 0,05 rad en
   2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état

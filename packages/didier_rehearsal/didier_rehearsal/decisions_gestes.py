@@ -344,9 +344,12 @@ def decide_forward(intent: dict, *, pose, trace, off_by_david: bool) -> GestureD
     """« Avancer » (spec §7.3) : {"metres": m}, FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M.
     Négatif -> refus « recul » (on ne recule pas), sous 0,1 m ou trop loin ->
     « hors_bornes ». Puis route OFF par David ; pas de pose fraîche ou cap refusé
-    (cap_odometrie) -> « no_pose ». Ordre : {"forward_m": m}.
+    (cap_odometrie) -> « no_pose ». Ordre : {"forward_m": m, "heading_rad": cap}.
 
-    COULOIR DU TRACÉ (T132, 17/12) : la ligne droite part sur le cap courant (goto._forward) ; si
+    CAP DE L'ORDRE (relecture adverse T132 C1, 17/12) : l'ordre porte le cap lu ICI, et goto suit
+    ce cap (il s'y aligne d'abord si Didier a tourné entre-temps) : le couloir est jugé sur la ligne
+    droite réellement faite, pas sur un cap que la pose aura changé à l'exécution.
+    COULOIR DU TRACÉ (T132, 17/12) : la ligne droite part sur ce cap ; si
     elle sort du couloir, elle est raccourcie au dernier point qui y reste (parcours_dans_le_couloir,
     la règle d'« aller voir ») — nom de l'ordre d'après la distance PERMISE (route_driver nomme
     l'ordre d'après ce qu'il reçoit), `reste_m` = mètres non faits. Moins de FORWARD_MIN_M permis ->
@@ -359,9 +362,10 @@ def decide_forward(intent: dict, *, pose, trace, off_by_david: bool) -> GestureD
         return GestureDecision("invalid", "recul")
     if not FORWARD_MIN_M <= metres <= FORWARD_MAX_M:
         return GestureDecision("invalid", "hors_bornes")
-    cap = None if pose is None else pose[2]
-    decision = _gesture(forward_name(metres), {"forward_m": metres}, pose_known=cap is not None,
-                        off_by_david=off_by_david)
+    # Cap à 1e-4 rad (0,5 mm d'écart à 5 m) : le couloir est jugé sur la valeur EXACTE de l'ordre.
+    cap = None if pose is None or pose[2] is None else round(pose[2], 4)
+    decision = _gesture(forward_name(metres), {"forward_m": metres, "heading_rad": cap},
+                        pose_known=cap is not None, off_by_david=off_by_david)
     if decision.effect != "accepted" or len(trace) < 2:
         return decision
     permis = parcours_dans_le_couloir(trace, pose[0], pose[1], math.cos(cap), math.sin(cap), metres)
@@ -370,7 +374,8 @@ def decide_forward(intent: dict, *, pose, trace, off_by_david: bool) -> GestureD
     permis = round(permis, 2)
     if permis < FORWARD_MIN_M:
         return GestureDecision("invalid", BORD_DU_CHEMIN)
-    return GestureDecision("accepted", name=forward_name(permis), order=json.dumps({"forward_m": permis}),
+    return GestureDecision("accepted", name=forward_name(permis),
+                           order=json.dumps({"forward_m": permis, "heading_rad": cap}),
                            reste_m=round(metres - permis, 2))
 
 

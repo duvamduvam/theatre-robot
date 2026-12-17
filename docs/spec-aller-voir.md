@@ -242,14 +242,17 @@ est du jeu, seul le corps qui pivote fait VOIR ailleurs.
 - Régisseur : comme « tourner » (journal `avancer`), plus le **couloir** (T132, 17/12) : la ligne
   droite sur le cap courant reste à `COULOIR_M` = 5,0 m du tracé (ou à sa distance de départ s'il en est
   déjà plus loin), la règle d'« aller voir » (`decisions_gestes.parcours_dans_le_couloir`, aide commune).
-  Sinon raccourcie à son dernier point du couloir : ordre `{"forward_m": permis}`, nommé d'après lui,
-  réponse « accepted » avec `bord_du_chemin` = mètres non faits ; fin dite « tu t'es arrêté au bord du
+  Sinon raccourcie à son dernier point du couloir : ordre `{"forward_m": permis, "heading_rad": cap}`
+  (le cap lu, que goto suit), nommé d'après lui, réponse « accepted » avec `bord_du_chemin` = mètres
+  non faits (au dixième ; un reste arrondi à 0 n'est pas dit) ; fin dite « tu t'es arrêté au bord du
   chemin après X m, il te manquait Y m ». Moins de 0,1 m permis : refus `invalid` `bord_du_chemin`
   (« tu es au bord du chemin : tu ne vas pas plus loin par là »), aucun ordre. Cap refusé : `no_pose`.
   Pourquoi : séance du 17/12, « avancer 1 m » amenait l'essieu à 0,20 m du bord des dalles et le pivot
   suivant faisait tomber Didier ([spec-t132.md](spec-t132.md)).
-- route_driver : `route_goto` `{"forward_m": m}` -> DRIVE de goto.py en
-  TENANT le cap de la première pose fraîche, sans FACE ; `arrived` dès que la
+- route_driver : `route_goto` `{"forward_m": m, "heading_rad": cap}` -> DRIVE de goto.py en
+  TENANT le cap de l'ordre (celui sur lequel le régisseur a jugé le couloir ; relecture adverse T132
+  C1, 17/12 : si la pose s'en écarte de plus de 0,1 rad, ALIGN d'abord, pivot plafonné et calé ;
+  sans `heading_rad`, ancien émetteur : cap de la première pose fraîche), sans FACE ; `arrived` dès que la
   projection du déplacement sur ce cap atteint m (à 0,05 m près) — jamais de
   pivot de retour s'il dépasse (revue M2). Mêmes bornes : fader,
   croisière, calage 2 s, distance parcourue ≤ 1,5 × m, timeout = 10 s +

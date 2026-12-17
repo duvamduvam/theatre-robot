@@ -773,9 +773,9 @@ class DirectorNode(Node):
         if decision.reste_m is not None:
             payload[BORD_DU_CHEMIN] = decision.reste_m
         self.log(kind, payload)
-        self._reply(intent, decision.effect, decision.reason,
-                    name=decision.name if decision.effect == "accepted" else None,
-                    **({} if decision.reste_m is None else {BORD_DU_CHEMIN: round(decision.reste_m, 1)}))
+        reste = round(decision.reste_m or 0.0, 1)   # au dixième ; arrondi à 0 : non dit (relecture T132, M2)
+        self._reply(intent, decision.effect, decision.reason, **({BORD_DU_CHEMIN: reste} if reste else {}),
+                    name=decision.name if decision.effect == "accepted" else None)
         if decision.effect == "accepted":
             self._accept_maneuver(decision.name, decision.order, kind, now)
 

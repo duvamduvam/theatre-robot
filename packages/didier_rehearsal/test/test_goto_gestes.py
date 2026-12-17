@@ -16,12 +16,17 @@ Passe de mutation du lot M2 (chaque ligne doit rougir) :
   - délai de la ligne droite (10 + 4 × m) retiré -> test_avancer_delai_10_plus_4_par_metre
   - borne 1,5 × m de la ligne droite retirée -> test_avancer_distance_parcourue_1_5_fois
   - FACE après la ligne droite -> test_avancer_arrive_sans_face
+Relecture adverse T132 (C1, 17/12) — la ligne droite suit le cap de l'ORDRE :
+  - heading_rad de l'ordre ignoré (cap de la 1re pose) -> test_c1_avancer_suit_le_cap_de_l_ordre,
+    test_director_gestes.py::test_c1_cap_qui_change_entre_decision_et_execution
+  - pas d'ALIGN (DRIVE d'emblée sur le cap de l'ordre) -> test_c1_avancer_suit_le_cap_de_l_ordre
+  - heading_rad non fini accepté -> test_c1_parse_heading_rad
 """
 import math
 
 import pytest
 
-from didier_rehearsal.goto import (ABORTED, ARRIVED, DRIVE, FACE, ForwardOrder, GotoConfig, GotoError, GotoOrder,
+from didier_rehearsal.goto import (ABORTED, ALIGN, ARRIVED, DRIVE, FACE, ForwardOrder, GotoConfig, GotoError, GotoOrder,
                                   GotoManeuver, TurnOrder, parse_order)
 
 GAUCHE = TurnOrder("pivot +90°", math.pi / 2)
@@ -289,3 +294,33 @@ def test_pivot_qui_tourne_ne_cale_pas():
     for k, t in enumerate(range(10, 4000, 100)):
         g.update_pose(0.0, 0.0, math.atan2(math.sin(0.06 * k), math.cos(0.06 * k)), t)
         assert g.tick(t, 1.0).reason in ("ok", "arrived")
+
+
+# --- relecture adverse T132 (C1, 17/12) : cap porté par l'ordre « avancer » ---------------
+
+def test_c1_parse_heading_rad():
+    assert parse_order({"forward_m": 2, "heading_rad": 0.0524}) == ForwardOrder("avancer 2 m", 2.0, 0.0524)
+    assert parse_order({"forward_m": 2}).heading_rad is None                     # ancien émetteur, téléco
+    assert round(parse_order({"forward_m": 2, "heading_rad": 7.0}).heading_rad, 6) == 0.716815   # 7 − 2π
+    for ordre, fragment in (({"forward_m": 2, "heading_rad": float("nan")}, "heading_rad"),
+                            ({"forward_m": 2, "heading_rad": "0"}, "heading_rad"),
+                            ({"turn_rad": 1.0, "heading_rad": 0.0}, "seulement avec forward_m")):
+        with pytest.raises(GotoError) as exc:
+            parse_order(ordre)
+        assert fragment in str(exc.value)
+
+
+def test_c1_avancer_suit_le_cap_de_l_ordre():
+    # Cap de l'ordre 0, Didier à 0,3 rad (il a tourné depuis la décision) : ALIGN sur place vers 0
+    # (pivot plafonné au fader : 0,15 rad/s à 0,1), P droit devant sur le cap de l'ORDRE.
+    g = _m(ForwardOrder("avancer 2 m", 2.0, 0.0), pose=(1.0, 2.0, 0.3))
+    assert _r(g.tick(10, 0.1)) == (0.0, -0.15, ALIGN, "ok")
+    assert tuple(round(v, 6) for v in g.stop_point) == (3.0, 2.0)
+    g.update_pose(1.0, 2.0, 0.09, 100)                  # sous la tolérance (0,1) : il avance,
+    assert _r(g.tick(110, 1.0)) == (0.05, -0.135, DRIVE, "ok")   # cap tenu : ω = 1,5 × −0,09
+    # Arrivée jugée à la projection sur le cap de l'ORDRE : 1,96 m le long de x.
+    g.update_pose(2.96, 2.3, 0.0, 200)
+    assert _r(g.tick(210, 1.0)) == (0.0, 0.0, ARRIVED, "arrived")
+    # Déjà sur le cap (écart 0,09 < 0,1) : DRIVE d'emblée, comme sans cap.
+    g = _m(ForwardOrder("avancer 2 m", 2.0, 0.0), pose=(1.0, 2.0, 0.09))
+    assert _r(g.tick(10, 1.0))[2:] == (DRIVE, "ok")

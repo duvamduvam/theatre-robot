@@ -53,6 +53,14 @@ GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
                FORWARD_TIMEOUT_PER_M_S × m ; distance parcourue ≤
                GOTO_MAX_TRAVEL_FACTOR × m ; calage, fader, croisière : ceux
                du DRIVE. Jamais de recul (m ≥ FORWARD_MIN_M).
+               Cap de l'ORDRE (heading_rad, relecture adverse T132 C1, 17/12) :
+               le régisseur a calculé le couloir du tracé sur le cap qu'il
+               lisait ; la ligne droite suit CE cap, pas celui de la première
+               pose (Didier encore en pivot l'aurait décalé : « avancer 5 m »
+               décidé à 3°, exécuté à 18°, sortait des dalles). Pose à plus de
+               heading_tol_rad de ce cap : ALIGN d'abord (pivot sur place,
+               plafonné et calé comme les autres), puis DRIVE. Sans cap dans
+               l'ordre : cap de la première pose fraîche, comme avant.
 Pivots (ALIGN, FACE, TurnOrder) : |ω| ≤ max_ang × facteur du fader, avec un
 plancher pivot_min_ang dès que le facteur est > 0 (un pivot trop lent cale
 sur le frottement) — revue M2.
@@ -130,6 +138,9 @@ class TurnOrder:
 class ForwardOrder:
     name: str
     metres: float
+    # Cap à suivre (rad), celui sur lequel le régisseur a jugé le couloir (T132 C1) ;
+    # None : cap de la première pose fraîche.
+    heading_rad: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -193,6 +204,7 @@ def parse_order(value) -> Order:
       {name, x, y, standoff}  standoff dans [GOTO_MIN_STANDOFF_M, GOTO_MAX_DISTANCE_M] ;
       {turn_rad}              0 < |turn_rad| ≤ radians(TURN_MAX_DEG) ;
       {forward_m}             FORWARD_MIN_M ≤ forward_m ≤ FORWARD_MAX_M (négatif : on ne recule pas) ;
+                              heading_rad facultatif (cap à suivre, fini, T132 C1) ;
       {name, orbit_x, orbit_y, orbit_r, orbit_dir}
                               orbit_r dans [TOUR_MIN_RADIUS_M, TOUR_MAX_RADIUS_M],
                               orbit_dir ∈ {1, -1} (jamais un booléen)."""
@@ -203,6 +215,8 @@ def parse_order(value) -> Order:
         kinds.append("orbit")
     if len(kinds) > 1:
         raise GotoError(f"ordre ambigu : {kinds} (une seule forme à la fois)")
+    if "heading_rad" in value and kinds != ["forward_m"]:
+        raise GotoError("heading_rad : seulement avec forward_m")
     if kinds == ["orbit"]:
         return _parse_orbit(value)
     if kinds == ["turn_rad"]:
@@ -215,7 +229,10 @@ def parse_order(value) -> Order:
         if not FORWARD_MIN_M <= metres <= FORWARD_MAX_M:
             raise GotoError(f"forward_m : {FORWARD_MIN_M:g} ≤ m ≤ {FORWARD_MAX_M:g} attendu (pas de recul), "
                             f"reçu {metres}")
-        return ForwardOrder(forward_name(metres), metres)
+        heading = _finite(value["heading_rad"], "heading_rad") if "heading_rad" in value else None
+        if heading is not None and not -math.pi < heading <= math.pi:
+            heading = wrap_angle(heading)   # replié seulement hors ]-π, π] : la valeur de l'ordre reste exacte
+        return ForwardOrder(forward_name(metres), metres, heading)
     name = value.get("name")
     if not isinstance(name, str) or not name:
         raise GotoError("name : chaîne non vide attendue")
@@ -279,6 +296,11 @@ class GotoConfig:
     # Calage d'un PIVOT (toute sortie à v ≤ stall_lin_ms, T132 lot B) : |ω|
     # consigné au-dessus de ce seuil (rad/s) et rotation sous stall_turn_rad
     # pendant stall_window_ms.
+    # COUPLAGE (relecture adverse T132, M4) : une retenue (fader 0, « held ») ou
+    # un trou d'odométrie remet ω à 0 sans effacer la référence du pivot ; à la
+    # reprise, le PREMIER tick sort |ω| = ang_slew (0,15) ≤ stall_ang_rads, ce
+    # qui efface cette référence périmée. ang_slew > stall_ang_rads = faux
+    # calage immédiat à la reprise (gravé : test_m4_reprise_apres_retenue_sans_faux_calage).
     stall_ang_rads: float = 0.2
     stall_turn_rad: float = 0.05
     # Pivots : plancher du plafond |ω| au fader (rad/s), si facteur > 0.
@@ -445,10 +467,14 @@ class GotoManeuver:
             self._travelled = self._turned = 0.0
             return
         if isinstance(o, ForwardOrder):
-            # Cap et origine FIXÉS sur cette pose fraîche ; P (droit devant)
-            # n'est plus qu'indicatif (stop_point), l'arrivée se juge à la projection.
-            self._origin = (x, y, yaw)
-            self._stop = (x + o.metres * math.cos(yaw), y + o.metres * math.sin(yaw))
+            # Origine FIXÉE sur cette pose fraîche, cap = celui de l'ordre s'il en a
+            # un (T132 C1), sinon celui de la pose ; P (droit devant) n'est plus
+            # qu'indicatif (stop_point), l'arrivée se juge à la projection.
+            cap = yaw if o.heading_rad is None else o.heading_rad
+            if abs(wrap_angle(cap - yaw)) >= c.heading_tol_rad:
+                self._phase = ALIGN   # pas encore sur le cap décidé : pivot d'abord
+            self._origin = (x, y, cap)
+            self._stop = (x + o.metres * math.cos(cap), y + o.metres * math.sin(cap))
             self._travel_max = max(c.max_travel_factor * o.metres, c.min_travel_m)
             self._travelled = 0.0
             return
@@ -526,7 +552,7 @@ class GotoManeuver:
         # Plafond |ω| des pivots au fader, plancher pour ne pas caler.
         pivot_cap = min(c.max_ang, max(c.max_ang * factor, c.pivot_min_ang))
         if isinstance(self.order, ForwardOrder):
-            return self._forward(now_ms, factor)
+            return self._forward(now_ms, factor, pivot_cap)
         if self._phase == ALIGN:
             err = wrap_angle(math.atan2(py - y, px - x) - yaw)
             if abs(err) < c.heading_tol_rad:
@@ -577,10 +603,16 @@ class GotoManeuver:
             return now_ms - self._orbit_start_ms > self._orbit_timeout_s * 1000.0
         return now_ms - self._start_ms > self._approach_timeout_s * 1000.0
 
-    def _forward(self, now_ms: int, factor: float) -> GotoOutput:
-        """Ligne droite (DRIVE seul) : cap initial TENU, arrivée à la projection."""
+    def _forward(self, now_ms: int, factor: float, pivot_cap: float) -> GotoOutput:
+        """Ligne droite : ALIGN sur le cap de l'ordre s'il le faut (T132 C1), puis
+        DRIVE, cap TENU, arrivée à la projection."""
         c, (x0, y0, yaw0) = self.config, self._origin
         x, y, yaw = self._pose
+        if self._phase == ALIGN:
+            err = wrap_angle(yaw0 - yaw)
+            if abs(err) >= c.heading_tol_rad:
+                return self._checked(now_ms, self._out(0.0, err, pivot_cap))
+            self._phase = DRIVE
         progress = (x - x0) * math.cos(yaw0) + (y - y0) * math.sin(yaw0)
         remaining = self.order.metres - progress
         if remaining <= c.forward_tol_m:

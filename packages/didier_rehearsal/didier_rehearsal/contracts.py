@@ -170,7 +170,8 @@ TURN_DEG_COMPAT = {"gauche": 90.0, "droite": -90.0, "demi_tour": 180.0}
 # Abandon d'un pivot au-delà de cette durée (π à 0,6 rad/s ≈ 5 s + rampes).
 TURN_TIMEOUT_S = 15.0
 # « Avancer » (lot M2, §7.3) : ligne droite sur le cap courant, ordre
-# route_goto {"forward_m": m}, FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M. Négatif
+# route_goto {"forward_m": m, "heading_rad": cap} (cap facultatif, celui que
+# goto suit : relecture adverse T132 C1), FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M. Négatif
 # REFUSÉ : on ne recule pas (pas de capteur arrière, spec §5 : pas
 # d'évitement). Sous FORWARD_MIN_M : refus (revue M2 — geste illisible).
 FORWARD_MIN_M = 0.1

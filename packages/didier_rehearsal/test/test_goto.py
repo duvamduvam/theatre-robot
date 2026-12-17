@@ -21,13 +21,21 @@ T132 lot B (17/12) :
   - stall_ang_rads abaissé à 0,1 -> test_b3_pivot_d_align_sous_le_seuil_attend_le_delai
   - référence non reprise quand la pose tourne -> test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas
   - contrôle retiré à l'entrée d'orbite -> test_goto_tour.py::test_b5_pivot_d_entree_d_orbite_fige_cale_en_2_s
+Relecture adverse T132 (17/12), mutants qui survivaient, chacun rougit désormais :
+  - DRIVE dont l'erreur de cap annule v ramené à `_stalled` seul -> test_c2a_drive_cap_pousse_pivot_fige_cale
+  - même mutation dans `_forward` -> test_c2b_avancer_cap_pousse_pivot_fige_cale
+  - `_turn_stall_ref = None` retiré de la branche « avance » de _checked
+    -> test_c2c_reference_de_pivot_effacee_pendant_l_avance
+  - `_stall_ref = None` retiré de la branche « pivot » de _checked
+    -> test_c2d_reference_d_avance_effacee_pendant_le_pivot
+  - ang_slew monté au-dessus de stall_ang_rads (0,25) -> test_m4_reprise_apres_retenue_sans_faux_calage
 """
 import math
 
 import pytest
 
 from didier_rehearsal.contracts import ABS_MAX_LIN, GOTO_MAX_ANG
-from didier_rehearsal.goto import (ABORTED, ALIGN, ARRIVED, DRIVE, FACE, GotoConfig, GotoError,
+from didier_rehearsal.goto import (ABORTED, ALIGN, ARRIVED, DRIVE, FACE, ForwardOrder, GotoConfig, GotoError,
                                   GotoManeuver, GotoOrder, parse_order)
 
 ANNEAUX = GotoOrder("anneaux", 10.0, 0.0, 1.5)   # P = (8,5 ; 0) depuis l'origine
@@ -321,3 +329,98 @@ def test_b4_pivot_final_face_fige_cale_en_2_s():
             assert round(out.ang, 6) == -0.3       # |ω| > 0,2 : référence à 200
     g.update_pose(8.5, 0.0, math.pi / 2, 2150)
     assert _r(g.tick(2200, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+# --- relecture adverse T132 (17/12) : mutants survivants du lot B ----------------------
+# Ticks toutes les 100 ms, pose fraîche (50 ms avant le tick), fader 1 sauf mention.
+
+def test_c2a_drive_cap_pousse_pivot_fige_cale():
+    # DRIVE vers P (8,5 ; 0), puis Didier poussé à 1 rad du cap : v retombe à 0 (erreur > 0,8),
+    # c'est un pivot (ω plafonné à 0,6), figé -> calé 2 s après |ω| > 0,2 (300 ms). Mutant : timeout à 60 s.
+    g = _goto()
+    assert _r(g.tick(100, 1.0)) == (0.05, 0.0, DRIVE, "ok")
+    outs = {}
+    for t in range(200, 2300, 100):
+        g.update_pose(0.0, 0.0, 1.0, t - 50)
+        outs[t] = _r(g.tick(t, 1.0))
+        assert outs[t][2:] == (DRIVE, "ok"), t
+    assert [outs[t][:2] for t in (200, 300, 400, 500)] == [(0.0, -0.15), (0.0, -0.3), (0.0, -0.45), (0.0, -0.6)]
+    g.update_pose(0.0, 0.0, 1.0, 2250)
+    assert _r(g.tick(2300, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_c2b_avancer_cap_pousse_pivot_fige_cale():
+    # Même chose en ligne droite (ordre sans cap : cap de la première pose, 0).
+    g = _goto(ForwardOrder("avancer 3 m", 3.0))
+    assert _r(g.tick(100, 1.0)) == (0.05, 0.0, DRIVE, "ok")
+    for t in range(200, 2300, 100):
+        g.update_pose(0.0, 0.0, 1.0, t - 50)
+        out = g.tick(t, 1.0)
+        assert (round(out.lin, 6), out.phase, out.reason) == (0.0, DRIVE, "ok"), t
+        if t == 300:
+            assert round(out.ang, 6) == -0.3       # |ω| > 0,2 : référence à 300
+    g.update_pose(0.0, 0.0, 1.0, 2250)
+    assert _r(g.tick(2300, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_c2c_reference_de_pivot_effacee_pendant_l_avance():
+    # Ligne droite poussée de 0,3 rad (jamais corrigée : aucune rotation). Fader 0,2 : v ≤ 0,1, c'est
+    # un pivot, |ω| > 0,2 à 300 ms -> référence de pivot. Fader 1 : il AVANCE 3 s (référence effacée).
+    # Fader 0,2 : v repasse sous 0,1 à 4000 ms, ω déjà à 0,45 : fenêtre NEUVE, calé à 6000, pas à 4000.
+    g = _goto(ForwardOrder("avancer 5 m", 5.0))
+    x, outs = 0.0, {}
+    for t in range(100, 6100, 100):
+        if 600 <= t < 3600:
+            x += 0.03
+        elif t >= 3600:
+            x += 0.01
+        g.update_pose(x, 0.0, 0.0 if t == 100 else 0.3, t - 50)
+        outs[t] = _r(g.tick(t, 0.2 if t < 600 or t >= 3600 else 1.0))
+    assert outs[300] == (0.0625, -0.3, DRIVE, "ok") and outs[3500] == (0.3125, -0.45, DRIVE, "ok")
+    assert outs[4000] == (0.0625, -0.45, DRIVE, "ok")
+    assert all(outs[t][3] == "ok" for t in range(100, 6000, 100))
+    assert outs[6000] == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_c2d_reference_d_avance_effacee_pendant_le_pivot():
+    # Il avance (0,3 m/s) jusqu'à 1000 ms, puis est poussé à 1 rad du cap : v redescend, pivot dès
+    # 1800 ms (v ≤ 0,1) ; il revient à 0,1 rad/s, SANS bouger de place. v repasse au-dessus de 0,1 à
+    # 4800 ms : fenêtre d'avance NEUVE (l'ancienne date d'avant 1000 ms), puis il avance de nouveau.
+    g = _goto(ForwardOrder("avancer 5 m", 5.0))
+    x, yaw, outs = 0.0, 0.0, {}
+    for t in range(100, 7000, 100):
+        if t <= 1000:
+            x += 0.03
+        elif t == 1100:
+            yaw = 1.0
+        elif yaw > 0.505:
+            yaw -= 0.01
+        else:
+            x += 0.03
+        g.update_pose(x, 0.0, yaw, t - 50)
+        outs[t] = _r(g.tick(t, 1.0))
+    assert outs[1800][:2] == (0.1, -0.6) and outs[4700][:2] == (0.1, -0.6)
+    assert outs[4800] == (0.10625, -0.6, DRIVE, "ok")
+    assert all(o[3] == "ok" for o in outs.values())
+
+
+def test_m4_reprise_apres_retenue_sans_faux_calage():
+    # Couplage écrit près de GotoConfig.stall_ang_rads : pivot d'ALIGN qui TOURNE (0,06 rad par tick),
+    # retenu 3 s (fader 0, pose figée), puis repris : le 1er tick sort |ω| = ang_slew 0,15 ≤ 0,2 et
+    # efface la référence d'avant la retenue. Mutant ang_slew 0,25 : « stalled » au 1er tick de reprise.
+    assert GotoConfig().ang_slew <= GotoConfig().stall_ang_rads
+    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    yaw = 0.0
+    for t in range(100, 1100, 100):
+        yaw -= 0.06
+        g.update_pose(0.0, 0.0, yaw, t - 50)
+        assert g.tick(t, 1.0).reason == "ok", t
+    for t in range(1100, 4100, 100):
+        g.update_pose(0.0, 0.0, yaw, t - 50)
+        assert _r(g.tick(t, 0.0)) == (0.0, 0.0, ALIGN, "held"), t
+    g.update_pose(0.0, 0.0, yaw, 4050)
+    assert _r(g.tick(4100, 1.0)) == (0.0, -0.15, ALIGN, "ok")
+    for t in range(4200, 5000, 100):
+        yaw -= 0.06
+        g.update_pose(0.0, 0.0, yaw, t - 50)
+        assert g.tick(t, 1.0).reason == "ok", t

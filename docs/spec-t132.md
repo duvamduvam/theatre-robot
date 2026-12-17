@@ -206,9 +206,11 @@ Lot B :
 - l'attente de 60 s d'un « aller voir » ou d'un tour dont le pivot ne tourne pas ;
 - la condition `isinstance(self.order, TurnOrder)` du calage en FACE et le commentaire « pivots : pas de
   calage » de `goto.py` ;
-- **effet de bord à vérifier** : un pivot de goto gelé plus de 2 s par une panne jouée
-  (`pause_syndicale`, 4 s de gel de `cmd_vel_follow`) finit `stalled`, comme une ligne droite
-  aujourd'hui. Les épreuves de fumée qui comptent sur l'attente sont à rejouer.
+- **effet voulu, côté sûr** (corrigé par la relecture adverse, C3) : la panne jouée `arret_net`
+  (relais `cmd_vel_follow` à zéro 6 s, `config/scenarios/chantiers.yaml` l. 26) pendant un pivot de
+  goto (ALIGN compris) le fait finir `stalled` en 2 s au lieu de reprendre après 6 s, comme une ligne
+  droite aujourd'hui. `pause_syndicale` (gel : la dernière consigne continue, la pose tourne) ne le
+  déclenche pas. Les épreuves de fumée qui comptent sur la reprise après `arret_net` sont à rejouer.
 
 Corps sûr : rien.
 
@@ -247,10 +249,31 @@ déploiement hors robot.
 | A | `[sécurité]` « avancer » dans le couloir (§2.2, §3.2) | `implementeur`, `model: "opus"` | suites `didier_rehearsal`, `theatre_contrats`, `didier_jeu`, `didier_vision` vertes ; mutations du §3.2 rejouées à la main |
 | B | `[sécurité]` calage des pivots de goto (§2.3, §3.3) | `implementeur`, `model: "opus"` | suite `didier_rehearsal` verte ; mutations du §3.3 |
 | R | Relecture adverse des deux diffs, avant toute fusion | Fable (`relecteur`) | constats ; corrections par un nouvel `implementeur` briefé avec le diff |
-| V | Sim : rejouer la scène (aller voir les Nefs, « on peut s'approcher », reprise, « va voir la flaque ») | Sonnet ou `explorateur` | y ≤ 5,05 après « avancer », roulis nul en fin de séance, la flaque atteinte par étapes ; fumée ciblée (épreuves de la route et des pannes jouées) |
+| V | Sim : rejouer la scène (aller voir les Nefs, « on peut s'approcher », reprise, « va voir la flaque ») | Sonnet ou `explorateur` | y ≤ 5,05 après « avancer », roulis nul en fin de séance, la flaque atteinte par étapes ; fumée ciblée (épreuves de la route et des pannes jouées : `arret_net` pendant un pivot finit désormais `stalled` en 2 s, voulu) |
 
 Un lot par lancement, A avant B (A retire la cause, B le symptôme). Verrou `~/tmp/didier/sim-occupee`
 avant V. Pi vision redéployé hors robot après fusion de A.
 
 À ranger ailleurs, pas dans ces lots : l'outil de séance synthétique n'écrit ni roulis ni hauteur dans
 ses lignes POSE ; avec eux, la chute se lisait à 192 s (T133).
+
+## 6. Relecture adverse du 17/12 (lots A et B) : corrections
+
+Faites sur la branche `t132-b-pivot-cale`, par-dessus les deux lots :
+
+- **C1** — le cap décidé n'était pas le cap exécuté : le régisseur jugeait le couloir au cap qu'il
+  lisait, `goto` fixait le sien à la première pose, plus tard (Didier encore en pivot : « avancer 5 m »
+  décidé à 3° depuis (13,5 ; 4,7), exécuté à 18°, finissait à y = 6,25, hors des dalles). L'ordre porte
+  désormais le cap décidé, `{"forward_m": m, "heading_rad": cap}` (au 1e-4 rad, couloir jugé sur cette
+  valeur) ; `goto` s'aligne dessus (ALIGN, pivot plafonné et calé) puis roule dessus. Sans
+  `heading_rad` (ancien émetteur) : inchangé.
+- **C2** — quatre mutants du lot B survivaient (DRIVE et ligne droite ramenés à `_stalled`, remises à
+  zéro croisées des deux références de calage) : tests gravés dans `test_goto.py`.
+- **A11** remis : la marge de test se mesure sur l'UNION des dalles (au coude, la mesure dalle par dalle
+  la sous-estimait) ; pire arrivée 0,998 m du bord.
+- **M2** — un reste qui s'arrondit à 0,0 m (« avancer 0,97 m » raccourci à 0,95) n'est plus dit.
+- **M4** — l'absence de faux calage à la reprise après une retenue tient à `ang_slew` (0,15) ≤
+  `stall_ang_rads` (0,2) : écrit près des constantes de `goto.py`, gravé par un test.
+- **C3** — §3.4 corrigé (`arret_net`, pas `pause_syndicale`).
+- Ouverts : T146 (calage inopérant au fader ≤ 0,33), T147 (refus d'un « avancer » parallèle au bord hors
+  couloir sur le quai), T148 (zone morte moteur près de l'arrivée d'un pivot), dans `docs/tickets.md`.
