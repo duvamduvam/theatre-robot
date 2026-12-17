@@ -3,6 +3,7 @@ conditions `quand`, mise en forme du déroulé à partir d'une capture factice, 
 température. Tout ce qui se teste SANS Docker ni ROS. Valeurs attendues GRAVÉES."""
 import importlib.util
 import json
+import math
 import pathlib
 import signal
 import subprocess
@@ -121,7 +122,9 @@ def test_pose_et_distance():
                               "orientation": {"x": 0, "y": 0, "z": 0.7071068, "w": 0.7071068}}}}
     pose = ss.pose_de(odom)
     assert (pose[0], pose[1], round(pose[2])) == (10.0, 1.4, 90)
-    assert ss.ligne_pose(pose, POIS) == "POSE   x=10.0 y=1.4 cap=90° ; le plus proche : table_basse à 7.8 m (centre)"
+    assert (round(pose[3], 1), round(pose[4], 1), pose[5]) == (0.0, 0.0, 0)
+    assert ss.ligne_pose(pose, POIS) == ("POSE   x=10.0 y=1.4 z=0.00 cap=90° roulis=0.0° tangage=0.0° ; "
+                                         "le plus proche : table_basse à 7.8 m (centre)")
     assert ss.pose_de({}) is None
 
 
@@ -212,3 +215,171 @@ def test_l_outil_est_muet_par_defaut_et_le_dit_en_tete(tmp_path):
         s.deroule.close()
         lignes = (tmp_path / "x/deroule.md").read_text(encoding="utf-8").splitlines()
         assert lignes[1].startswith(attendu)
+
+
+# --- Lot 2 (T129, T133, T138) ------------------------------------------------------------------
+
+def _quat(roulis=0.0, tangage=0.0):
+    """Quaternion (dict) d'un roulis et d'un tangage en degrés, cap nul."""
+    r, t = math.radians(roulis) / 2, math.radians(tangage) / 2
+    return {"x": math.sin(r) * math.cos(t), "y": math.cos(r) * math.sin(t),
+            "z": -math.sin(r) * math.sin(t), "w": math.cos(r) * math.cos(t)}
+
+
+def test_pose_porte_roulis_tangage_et_z():
+    odom = {"pose": {"pose": {"position": {"x": 1.0, "y": 2.0, "z": 0.35}, "orientation": _quat(12.0, -7.0)}}}
+    pose = ss.pose_de(odom)
+    assert (round(pose[3], 1), round(pose[4], 1), pose[5]) == (12.0, -7.0, 0.35)
+    assert ss.ligne_pose(pose, POIS).startswith("POSE   x=1.0 y=2.0 z=0.35 cap=0° roulis=12.0° tangage=-7.0° ;")
+
+
+def test_constantes_coince_gravees():
+    assert (ss.COINCE_S, ss.PENCHE_DEG, ss.PENCHE_S) == (60.0, 20.0, 5.0)
+
+
+def test_coince_tenu_60_s():
+    d = ss.Detecteur()
+    assert d.verifier(0.0, None, "corps_sur_coince") is None
+    assert d.verifier(59.9, None, "corps_sur_coince") is None            # juste sous le seuil
+    assert d.verifier(60.0, None, "corps_sur_coince") == "corps sûr corps_sur_coince depuis 60 s"
+
+
+def test_coince_interrompu_repart_de_zero():
+    d = ss.Detecteur()
+    d.verifier(0.0, None, "corps_sur_coince")
+    assert d.verifier(50.0, None, "aucune") is None
+    assert d.verifier(55.0, None, "corps_sur_coince") is None
+    assert d.verifier(114.9, None, "corps_sur_coince") is None
+    assert d.verifier(115.0, None, "corps_sur_coince") is not None
+
+
+def test_penche_tenu_5_s_roulis_ou_tangage():
+    for pose_penchee in ((0, 0, 0, 20.1, 0, 0), (0, 0, 0, 0, -20.1, 0)):
+        d = ss.Detecteur()
+        assert d.verifier(10.0, pose_penchee, "aucune") is None
+        assert d.verifier(14.9, pose_penchee, "aucune") is None          # juste sous le seuil
+        assert d.verifier(15.0, pose_penchee, "aucune").startswith("basculé :")
+
+
+def test_penche_a_20_degres_pile_n_est_pas_penche():
+    d = ss.Detecteur()
+    pose = (0, 0, 0, 20.0, -20.0, 0)
+    assert d.verifier(0.0, pose, "aucune") is None
+    assert d.verifier(100.0, pose, "aucune") is None
+
+
+def test_penche_interrompu_repart_de_zero():
+    d = ss.Detecteur()
+    d.verifier(0.0, (0, 0, 0, 25.0, 0, 0), "aucune")
+    assert d.verifier(4.0, (0, 0, 0, 3.0, 0, 0), "aucune") is None
+    assert d.verifier(6.0, (0, 0, 0, 25.0, 0, 0), "aucune") is None
+    assert d.verifier(10.9, (0, 0, 0, 25.0, 0, 0), "aucune") is None
+    assert d.verifier(11.0, (0, 0, 0, 25.0, 0, 0), "aucune") is not None
+
+
+def test_la_seance_s_arrete_coincee_avec_le_message_du_ticket(tmp_path):
+    s = ss.Seance({"nom": "t", "monde": "chantiers", "pas": []}, POIS, tmp_path)
+    s.t0 = time.time() - 125.0
+    s.derniere_chaleur = time.time() + 1e9
+    s.noter(ligne("corps/etat", json.dumps({"marche": "arrete", "cause": "corps_sur_coince", "phrase": "x"})))
+    s.detecteur.coince_depuis = time.time() - 61.0
+    s.cap = tmp_path
+    (tmp_path / "journal.jsonl").write_text("")
+    with pytest.raises(ss.Coince) as e:
+        s.sonder()
+    assert str(e.value) == "COINCÉ à 125 s (corps sûr corps_sur_coince depuis 61 s)"
+    assert isinstance(e.value, ss.Refus)          # même chemin que l'arrêt à 85 °C
+
+
+def _faux_chrono(monkeypatch, instants):
+    it = iter(instants)
+    monkeypatch.setattr(ss.time, "time", lambda: next(it))
+
+
+class FauxEmetteur:
+    def __init__(self, reponse):
+        self.reponse, self.envois = reponse, []
+
+    def envoyer(self, topic, msg):
+        self.envois.append((topic, msg))
+        return self.reponse
+
+
+def test_david_est_date_a_l_arrivee_et_garde_l_heure_d_envoi(tmp_path, monkeypatch):
+    s = ss.Seance({"nom": "t", "monde": "chantiers", "pas": []}, POIS, tmp_path)
+    s.t0, s.etat["chat_state"] = 100.0, "listening"
+    s.emetteur = FauxEmetteur({"ok": True, "qui": ["/didier/chat"]})
+    _faux_chrono(monkeypatch, [103.0, 105.5])        # envoi, puis accusé
+    s.dire("salut")
+    s.deroule.close()
+    assert s.emetteur.envois == [("chat_text", '"salut"')]
+    assert (tmp_path / "deroule.md").read_text(encoding="utf-8").splitlines()[-1] == \
+        "-     5.5 s  DAVID : « salut » (envoyé à 3.0 s)"
+    assert s.delais == [2.5]
+
+
+def test_ordre_non_acquitte_le_dit(tmp_path, monkeypatch):
+    s = ss.Seance({"nom": "t", "monde": "chantiers", "pas": []}, POIS, tmp_path)
+    s.t0, s.etat["chat_state"] = 100.0, "listening"
+    s.emetteur = FauxEmetteur({"erreur": "destinataire absent"})
+    _faux_chrono(monkeypatch, [103.0, 104.0, 104.0])
+    s.dire("salut")
+    s.deroule.close()
+    assert (tmp_path / "deroule.md").read_text(encoding="utf-8").splitlines()[-2:] == [
+        "-     4.0 s  ⚠️ publication sur chat_text en échec : destinataire absent",
+        "-     4.0 s  DAVID : « salut » (envoyé à 3.0 s, NON acquitté)"]
+    assert s.delais == []
+
+
+def test_resume_des_delais(tmp_path):
+    s = ss.Seance({"nom": "t", "monde": "chantiers", "pas": []}, POIS, tmp_path)
+    assert s.resume_delais() == "Délai envoi->accusé : aucun ordre acquitté."
+    s.delais = [0.4, 0.2, 3.0]
+    assert s.resume_delais() == "Délai envoi->accusé : médian 0.40 s, max 3.00 s (3 ordres acquittés)."
+
+
+def _panne(type_, id_, type_panne, params, stamp):
+    return ligne("rehearsal/journal", json.dumps({"type": type_, "payload": {
+        "id": id_, "type": type_panne, "params": params}, "t_ms": 1}), stamp)
+
+
+def _entendu(texte, stamp):
+    return ligne("chat_transcript", json.dumps({"role": "david", "text": texte}), stamp)
+
+
+def test_lignes_panne_debut_et_fin_avec_duree():
+    f = ss.Formateur()
+    assert f.texte(_panne("fault_start", "fader_mort", "speed", {"value": 0.0}, 100.0)) == \
+        "PANNE début : fader_mort (speed)"
+    assert f.texte(_panne("fault_stop", "fader_mort", "speed", {"value": 0.0}, 108.04)) == \
+        "PANNE fin : fader_mort (speed), durée 8.0 s"
+    assert f.texte(_panne("fault_start", "contresens", "chat", {"op": "garble", "params": {}}, 200.0)) == \
+        "PANNE début : contresens (chat/garble)"
+    assert f.texte(ligne("rehearsal/journal", json.dumps({"type": "scenario_end", "payload": {}}))) is None
+
+
+def test_entendu_garble_marque_pendant_la_panne_seulement():
+    f = ss.Formateur()
+    assert f.texte(_entendu("bonjour", 90.0)) == "ENTENDU (david) : « bonjour »"
+    f.texte(_panne("fault_start", "contresens", "chat", {"op": "garble", "params": {}}, 100.0))
+    assert f.texte(_entendu("Merci d'avoir regardé cette vidéo !", 110.0)) == \
+        "ENTENDU (david) : « Merci d'avoir regardé cette vidéo ! » (injecté : garble)"
+    f.texte(_panne("fault_stop", "contresens", "chat", {"op": "garble", "params": {}}, 130.0))
+    assert f.texte(_entendu("bonjour", 140.0)) == "ENTENDU (david) : « bonjour »"
+
+
+def test_une_panne_non_chat_n_injecte_rien():
+    f = ss.Formateur()
+    f.texte(_panne("fault_start", "sourd", "chat", {"op": "deaf", "params": {}}, 100.0))
+    f.texte(_panne("fault_start", "fader_mort", "speed", {"value": 0.0}, 100.0))
+    assert f.texte(_entendu("salut", 105.0)) == "ENTENDU (david) : « salut »"
+
+
+def test_entendu_phantom_marque_une_fois_meme_apres_la_fin_ponctuelle():
+    f = ss.Formateur()
+    params = {"op": "phantom", "params": {"text": "Il parle d'Astérix ?"}}
+    f.texte(_panne("fault_start", "parle_au_bus", "chat", params, 100.0))
+    f.texte(_panne("fault_stop", "parle_au_bus", "chat", params, 100.0))
+    assert f.texte(_entendu("Il parle d'Astérix ?", 101.0)) == \
+        "ENTENDU (david) : « Il parle d'Astérix ? » (injecté : phantom)"
+    assert f.texte(_entendu("Il parle d'Astérix ?", 150.0)) == "ENTENDU (david) : « Il parle d'Astérix ? »"

@@ -17,7 +17,15 @@ par le seul pont web ; le 15/12, un « start » acquitté jamais arrivé au rég
 attend donc ses DESTINATAIRES par leur nom, puis le calme ; un destinataire absent au bout du
 délai est un échec explicite.
 
+MODE FLUX (T129, 17/12) : `publier_ordre.py --flux <namespace> [délai s]` reste ouvert et lit sur
+stdin UN ordre JSON par ligne, {"topic": "chat_text", "msg": "<texte envoyé>"} ; il répond UNE ligne
+JSON par ordre, {"ok": true, "qui": [abonnés]} ou {"erreur": "..."} (première ligne : {"pret": true}).
+Même garde (destinataires nommés, accusé de réception) ; la découverte et le calme ne se paient
+qu'au PREMIER ordre de chaque topic, les suivants partent dès l'accusé (séance synthétique : 3 à 8 s
+par phrase avant, un processus neuf par ordre).
+
 Usage : publier_ordre.py <namespace /didier> <topic relatif> <msg> [délai s, défaut 10]
+         publier_ordre.py --flux <namespace /didier> [délai s, défaut 10]
 Monté dans le conteneur `monde` (/home/ros2_ws/publier_ordre.py), appelé par P() des épreuves
 validate-rehearsal-chantiers.sh et validate-rehearsal-faults.sh.
 """
@@ -90,7 +98,67 @@ def abonnes(noeud, sujet):
                   for i in noeud.get_subscriptions_info_by_topic(sujet))
 
 
+class Flux:
+    """Un éditeur gardé par topic : le premier ordre d'un topic paie découverte et calme, les
+    suivants non. `creer(topic)` -> éditeur, `message(msg)` -> message ROS, `qui(topic)` -> noms
+    des abonnés (graphe vu maintenant)."""
+
+    def __init__(self, creer, message, qui, delai=10.0):
+        self.creer, self.message, self.qui, self.delai = creer, message, qui, delai
+        self.pubs = {}
+
+    def envoyer(self, topic, msg):
+        """Rend la réponse JSON-able : {"ok": True, "qui": [...]} ou {"erreur": raison}."""
+        premier = topic not in self.pubs
+        if premier:
+            self.pubs[topic] = self.creer(topic)
+        pub = self.pubs[topic]
+        raison = publier(pub, msg, self.delai, self.message(msg), calme=CALME_S if premier else 0.0,
+                         absents=lambda: manquants(self.qui(topic), DESTINATAIRES.get(topic, ())))
+        return {"erreur": raison} if raison else {"ok": True, "qui": self.qui(topic)}
+
+
+def servir(lignes, flux, sortie):
+    """Boucle du mode flux : une ligne d'ordre JSON en entrée, une ligne de réponse en sortie."""
+    import json
+    for ligne in lignes:
+        if not ligne.strip():
+            continue
+        try:
+            ordre = json.loads(ligne)
+            reponse = flux.envoyer(ordre["topic"], ordre["msg"])
+        except (ValueError, KeyError, TypeError) as e:
+            reponse = {"erreur": f"ordre illisible : {e!r}"}
+        sortie.write(json.dumps(reponse, ensure_ascii=False) + "\n")
+        sortie.flush()
+
+
+def main_flux(argv):
+    if len(argv) not in (3, 4):
+        print(__doc__.split("Usage : ")[1].split("\n")[1].strip(), file=sys.stderr)
+        return 2
+    ns = argv[2]
+    delai = float(argv[3]) if len(argv) == 4 else 10.0
+    import rclpy
+    from theatre_interfaces.msg import StringTime
+    rclpy.init()
+    noeud = rclpy.create_node("publier_ordre_flux")
+    try:
+        flux = Flux(lambda t: noeud.create_publisher(StringTime, f"{ns}/{t}", 10),
+                    lambda m: StringTime(msg=m, time=0, anim=False),
+                    lambda t: abonnes(noeud, f"{ns}/{t}"), delai)
+        sys.stdout.write('{"pret": true}\n')
+        sys.stdout.flush()
+        servir(sys.stdin, flux, sys.stdout)
+    finally:
+        noeud.destroy_node()
+        rclpy.shutdown()
+    return 0
+
+
 def main(argv):
+    if len(argv) > 1 and argv[1] == "--flux":
+        return main_flux(argv)
     if len(argv) not in (4, 5):
         print(__doc__.split("Usage : ")[1].split("\n")[0], file=sys.stderr)
         return 2
