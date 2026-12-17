@@ -16,7 +16,14 @@ code le 21/11 (§1).*
 > ce que le **corps** sait faire et ses garde-fous (§2.1, §4) : l'invention porte sur quoi dire et
 > quoi jouer parmi les gestes permis, jamais sur une commande nouvelle. La forme technique d'I3
 > (ce qui remplace le champ `jouer` limité au répertoire, §3.2) est à re-concevoir après S4,
-> relecture adverse Fable comprise. Le §0 et le §7 ci-dessous gardent la version du 22/11.
+> relecture adverse Fable comprise. Le §0 ci-dessous garde la version du 22/11.
+>
+> **Forme d'I3 conçue le 17/12 : [`../spec-I3-scenariste.md`](../spec-I3-scenariste.md)** (à valider
+> par David). Une invention = `action: "jouer"` dans l'appel de réflexion existant, un geste pris
+> dans `jeu/repertoire` (le vocabulaire du corps, calculé depuis les données) ou `regarder`, et une
+> direction inventée ; le geste part d'abord, le sélecteur joue ou refuse tout de suite, `corps/etat`
+> le dit (champ `jeu`), la parole vient après. Là où la spec et les §3, §6 et §10 ci-dessous se
+> contredisent, **la spec fait foi** ; le §7 (lots) est mis à jour.
 
 ## 0. Réponse courte
 
@@ -339,23 +346,30 @@ puis protocole caméra hors sol pour la classe M.
 
 ## 7. Lots
 
-Ordre proposé dans le cap du 18/11 : **I0 → I1 → I2 → I3 → L2c → I4**, I5 quand le robot est
-remonté. I0 à I3 se font en sim seulement et rendent les séances hebdomadaires plus jouables tout
-de suite ; I4 demande les Pi branchés.
+**Mis à jour le 17/12** (réorientation du 08/12, forme d'I3 : [`../spec-I3-scenariste.md`](../spec-I3-scenariste.md) §8,
+qui donne pour chaque lot ses fichiers, ses tests et son épreuve). Le tableau du 22/11 est dans
+l'historique git. Tous gelés jusqu'à deux séances sim propres, sauf I0 (fait).
+
+Ordre : **I0 (fait) → I3-0 → I1a → I1b → I2 → I3a → I3b → I3c → I3d → L2c → I4**, I5 quand le robot
+est remonté. Tout se fait en sim jusqu'à I3d ; I4 demande les Pi branchés.
 
 | Lot | Contenu | Modèle | Estimation | Prérequis | Critère de fin |
 |---|---|---|---|---|---|
-| **I0 — contrat et matière** | `theatre_contrats` : `jeu/impro`, `jeu/impro_state`, `jeu/proposition`, `jeu/repertoire`, encodeurs purs ; les 6 séquences de classe V et les 2 de classe M dans `bugs-joues/` ; 3 sons au manifeste ; contrôles de chargement (roues, relais, durées) | Opus | 4 h + David 15 min | aucun | tests verts avec mutation ; chaque séquence jouée depuis la page scène en sim ; **premier visuel de David** : il garde, retouche ou jette chaque bug |
-| **I1 — le sélecteur joue et se tait** | emploi `bug` (servi par `repertoire.bugs_joues()`, posé en I0), score, réfractaires et plafond glissant, annonce, rétablissement, coupures (stop dit ou cliqué : bug coupé + 10 s de calme, impro laissée ON ; `e_stop`, télécommande, 15 s) ; branche `impro_coupee`, `jeu/impro_state`, OFF au démarrage et sans battement (défauts gardés le 22/11, **à juger en séance sim**) ; ordres `joue` et `pas_maintenant` ; `jeu/intention` enrichie, marqueur BUG JOUÉ au journal ; réglage `roues: false` ; `validate-impro.sh` et sa phase de fumée. Seuls les bugs que David a gardés au visuel d'I0 entrent dans le répertoire | Opus (jamais moins : arrêts et chaîne d'arrêt) | 9 h | I0 + tri de David | verdicts R1-R4, S1-S5, S7, S9-S11 verts ; fumée complète verte ; à vérifier dans ce lot : ce que fait `chat_node` pendant `animation_state` non vide |
-| **I2 — la page** | interrupteur IMPRO de la page scène (le STOP IMPRO tant que le gant n'existe pas), liste blanche, STOP CONTENUS → `jeu/impro off`, bloc « Didier s'apprête à… », boutons « pas maintenant » et « lance un délire » ; tests gravés du protocole web. **Plus de tenue sur téléphone** (décidé le 22/11 : inutile tant que Didier ne tourne qu'en sim) | Opus | 3 h 30 | I1 | capture validée par David ; une séance sim de 15 min où il coupe, relance et met un veto, et **juge l'annonce de 2 s** (question 3) |
-| **I3 — le scénariste** | champ `jouer`, `jeu/repertoire` dans le message, `jeu/proposition` → offre `scenariste`, retour par l'intention ; réflexion muette impro coupée ; lubies proposées sur `scene/objets` ; banc réel de 20 appels (propositions valides ≥ 90 %, coût mesuré) ; **supprime** la lecture par mots-clés (§10) | Opus, relecture adverse Fable avant fusion | 7 h + 1 h | I1 ; I2 souhaitable | 15/15 à l'épreuve ; séance sim : au moins 3 initiatives motivées par ce qui s'est dit ou vu, **relues par David** — c'est la porte du lot A3 du 02/11, que ce lot réalise pour le répertoire sans roues |
-| **I4 — sur le vrai robot, sans roues** | `jeu_node` démarre hors domaine 43 **seulement** avec `roues: false` (aucun éditeur vers les roues, superviseur exigé, impro OFF) ; package dans la liste du robot, dépendance py_trees dans son image, Ansible, `ecart-pi.sh` vert ; liste blanche du pont en réel : `jeu/impro`, `jeu/console` ; `CHAT_REFLEXION` posé sur le Pi vision ; **le bouton STOP IMPRO du gant** (RP2040 : `jeu/impro off` + battement de superviseur) | Opus, relecture adverse Fable avant mise en service | 6 h + 1 h + David 30 min | I1-I3 fusionnés, fumée verte, Pi branchés, **gant câblé** | sur le banc ou le robot hors sol : les bugs de classe V gardés par David joués, STOP IMPRO **depuis le bouton du gant** coupe en moins de 1 s, filmé ; le graphe ne montre aucun chemin du sélecteur vers `cmd_vel*` |
-| **I5 — cou et bras** | protocole caméra hors sol pour `tete_figee` et `bras_en_greve` (amplitudes, retour au repos, rien ne force) | Opus + David 30 min | 2 h | I4, robot remonté | vidéo relue ; les deux bugs passent de « sim » à « réel » dans le répertoire |
+| **I0 — contrat et matière** | **fait le 22/11** (§11) ; visuel de David le 06/12 : 5 bugs gardés, faux redémarrage à retoucher | — | — | — | — |
+| **I3-0 — forme et banc** | le formulaire `jouer` et son bloc de prompt, en code pur, sans effet en production ; banc LLM par OpenRouter (60 appels, portes gravées : geste valide ≥ 90 %, retenue, variété, raccord à l'instant, la bouche dit vrai, coût ≤ 1,5 fois) | Sonnet, résultat relu en Fable | 3 h | aucun | portes du banc passées, texte du bloc gravé en test |
+| **I1a — STOP IMPRO** | `jeu/impro_state` (OFF au démarrage, sans battement 3 s, sur arrêt d'urgence), branche `impro_coupee`, réflexion muette impro coupée (plus de tour spontané, de proposition ni de battement de fond) | Opus (arrêt d'urgence) | 4 h | aucun | tests purs à valeur gravée, contrôlés par mutation |
+| **I1b — le corps joue et le dit** | un seul exécuteur « jouer une séquence sans roues et la rétablir » (bugs par l'ennui à l'arrêt, expressions) ; annonce de 2 s **pour les bugs seulement** ; coupures (stop : 10 s de calme, impro laissée ON ; télécommande ; 15 s) ; fréquences du §3.4 ; ordres `joue` et `pas_maintenant` ; `jeu/repertoire` publié ; **`corps/etat` dit ce qui est joué** (champ `jeu`, phrases gravées) ; `direction` écrite des bugs **supprimée** ; épreuve `impro` créée | Opus (chaîne d'arrêt) | 7 h | I1a | `impro` 12/12 (R1-R4, S1-S5, S7, S9, S10), fumée complète verte |
+| **I2 — la page** | interrupteur IMPRO (le STOP IMPRO tant que le gant n'existe pas), liste blanche, STOP CONTENUS → `jeu/impro off`, bloc « Didier s'apprête à… » (annonce, en cours, BUG JOUÉ, dernier refus et sa raison), « pas maintenant », « lance un délire » | Sonnet | 3 h 30 | I1b | capture validée par David ; il coupe, relance, met un veto, et **juge l'annonce de 2 s** (question 3) |
+| **I3a — la proposition** | `jeu/proposition` numérotée ; verbes `regarder` et `s_arreter`, ou un id du répertoire ; le sélecteur joue ou refuse tout de suite avec un code ; test de propriété « zéro roue » | Sonnet | 4 h | I1b | `impro` 19/19 (P1-P7 de la spec §6.1) |
+| **I3b — le scénariste** | le node donne le répertoire et sa mémoire au LLM, publie la proposition, attend la réponse du corps (`AttenteJeu`) et ne sert la direction qu'après | Sonnet, **relecture adverse Fable** du diff I3a + I3b avant fusion | 5 h + 1 h | I3-0, I3a | tests de l'attente gravés ; banc rejoué sur le code final |
+| **I3c — séance et réglages** | séance sim jouée par l'agent (décision du 17/12), LLM réels | Sonnet | 2 h | I3b ; I2 souhaitable | au moins 3 inventions jouées et racontées, motivées par ce qui s'est dit ou vu, 0 démenti du vérificateur sur elles, **relues par David** — c'est la porte du lot A3 du 02/11, réalisée sans roues |
+| **I3d — retrait des lubies** | action `lubie` du sélecteur, pulsion, offre `objet`, cause `didier_lubie`, pivot de lubie du régisseur, 30 textes du monde `chantiers` (spec §7) | Opus (arrêt et reprise de la route) | 4 h | I3c, réponse de David à la question 1 de la spec | épreuves `a1`, `chantiers`, `objets`, `impro` vertes |
+| **I4 — sur le vrai robot, sans roues** | inchangé (22/11) : `jeu_node` hors domaine 43 **seulement** avec `roues: false`, package et py_trees sur le Pi, Ansible, liste blanche du pont en réel, `CHAT_REFLEXION` sur le Pi vision, **bouton STOP IMPRO du gant** ; verdict S11 | Opus, relecture adverse Fable avant mise en service | 6 h + 1 h + David 30 min | I3 fusionné, fumée verte, Pi branchés, **gant câblé** | hors sol : bugs de classe V joués, STOP IMPRO depuis le gant coupe en moins de 1 s, filmé ; aucun chemin du sélecteur vers `cmd_vel*` dans le graphe |
+| **I5 — cou et bras** | inchangé : protocole caméra hors sol pour `tete_figee` et `bras_en_greve` | Opus + David 30 min | 2 h | I4, robot remonté | vidéo relue ; les deux bugs passent de « sim » à « réel » |
 
-Total : environ 29 h d'Opus et 2 h de Fable avant I5. Hors lots, mais à inscrire là où ils vivent :
-le bouton STOP IMPRO dans l'étude du gant (identification de l'acteur, RP2040) ; l'état IMPRO et
-« lance un délire » dans l'étude UX de la télécommande et la spec L4 ;
-les lubies sur objets vus dans le lot O2 (offre `objet` née du tableau au lieu d'un POI).
+Total avant I4 : environ 15 h d'Opus, 17 h 30 de Sonnet, 2 h de Fable. Hors lots, à inscrire là où
+ils vivent : le bouton STOP IMPRO dans l'étude du gant ; l'état IMPRO et « lance un délire » dans
+l'étude UX de la télécommande et la spec L4. **Annulé** : les lubies sur objets vus du lot O2.
 
 Le sélecteur sur le vrai robot n'attend ni W1 ni l'odométrie ni A0-4 : sans roues, il reste dans
 l'option « marionnette augmentée » du 02/11, celle qui ne touche pas au chemin roues. Le jour où
@@ -430,3 +444,5 @@ les 20 pannes ; les 30 lubies du monde `chantiers`.
   lubies ni de listes écrites d'avance ; I3 au cœur, I1-I2 réduits au cadre.
 - **2026-12-09** — Les bugs du corps entier (cou, bras, yeux), pas seulement du visage, entrent
   en sim dès I1 (classe M jouée en sim, le réel attend toujours I5 et le protocole caméra hors sol).
+- **2026-12-17** — Forme d'I3 conçue (Fable) : [`../spec-I3-scenariste.md`](../spec-I3-scenariste.md) ;
+  §7 mis à jour (I3-0 banc d'abord, I1 coupé en deux, I3 en quatre lots dont le retrait des lubies).

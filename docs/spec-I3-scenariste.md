@@ -1,0 +1,372 @@
+# Spec I3 : le scénariste invente, le corps joue d'abord, la bouche raconte
+
+*Écrite le 2026-12-17 (Fable), sur `origin/main` 7c98632b. Statut : **à valider par David**
+(trois questions au §10, tranchées par défaut). Elle réalise l'encadré « Réorientation du 08/12 »
+de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md) : ce qui remplace le champ
+`jouer` limité à un répertoire d'idées écrites. Elle ne re-tranche pas : le sélecteur seul
+décideur du corps (02/11), Didier joue de lui-même sous STOP IMPRO (18/11), deux niveaux de
+réflexion (23/10), le scénariste invente sur l'instant (08/12), aucune réplique réécrite ni
+filtrée par le code. Tout ce qui est dit « existe » a été relu dans le code le 17/12.*
+
+Lots gelés jusqu'à deux séances sim propres ; cette spec est prête à partir au dégel.
+
+## 0. En six lignes
+
+1. **Une invention = un formulaire de plus dans l'appel de réflexion qui existe déjà** (aucun
+   appel LLM de plus) : `action: "jouer"`, un `geste` pris dans ce que le corps sait faire à cet
+   instant, et une `direction` libre, inventée, pour ce que Didier en dit.
+2. **Le vocabulaire du corps n'est pas une liste d'idées** : c'est `jeu/repertoire`, calculé par
+   le sélecteur depuis les données (séquences sans roues, bugs joués), plus deux verbes
+   (`regarder`, `s_arreter`). Aucun texte, aucun objet, aucune lubie n'y est écrit.
+3. **Le geste part d'abord, la parole après la réponse du corps** — la règle de S4-a pour les
+   outils de la bouche, appliquée au scénariste. Le sélecteur joue ou refuse tout de suite, avec
+   une raison.
+4. **`corps/etat` dit ce que le corps joue** (champ `jeu` et une phrase gravée) : la bouche, le
+   vérificateur, la réflexion et la page lisent la même chose. Aucun topic nouveau.
+5. **En marche, le scénariste n'a qu'un geste : s'arrêter** (T111, existant). Aucun départ, aucun
+   pivot, aucune consigne de roues ne naît d'une proposition.
+6. **Les lubies écrites disparaissent** : textes du monde `chantiers`, « voix ensuite » des bugs,
+   puis l'arrêt automatique devant un POI (lot I3d). Liste complète au §7.
+
+## 1. Ce qui existe (relevé du 17/12)
+
+| Brique | État réel | Conséquence |
+|---|---|---|
+| `theatre_contrats/impro.py` (I0) | contrat de `jeu/impro`, `jeu/impro_state`, `jeu/proposition` (`quoi`, `cible`, `pourquoi`), `jeu/repertoire` (12 entrées, genres `bug`, `lubie`, `expression`, `regard`) | on le garde, on l'ajuste (§3) |
+| `Selecteur.sur_proposition` (S4-d, T111) | une seule proposition retenue, `s_arreter` : acceptée ou refusée **tout de suite**, raison au journal ; jamais un départ | c'est le patron de toute proposition : pas d'offre qui attend au score |
+| `jeu/impro_state`, `jeu/repertoire` | **personne ne les publie** (I1 non fait) | à faire en I1 |
+| `reflection.py` | formulaire fermé `action` ∈ `parler`, `s_arreter`, `rien` ; `objet` validé contre le tableau ; `MemoireDirections` ; une valeur hors liste se lit « rien » | `jouer` et `geste` s'y ajoutent de la même façon |
+| `reflection_node._apply_result` | `s_arreter` : proposition publiée **avant** `chat_prompt`, les deux dans le même passage | pour `jouer`, la parole doit attendre la fin du geste (§4) |
+| `corps/etat` (S2a, S4-b) | un écrivain (le sélecteur), phrase composée par le contrat, champ `geste` pour les déplacements ; **ne dit rien d'une séquence jouée** : quand l'ennui lance une expression, la bouche l'ignore | trou de cohérence déjà présent, fermé ici |
+| Vérificateur (S4-g) | compare chaque réplique à la phrase `corps/etat` et à l'entourage | il juge les inventions sans changement, dès que la phrase les dit |
+| Sélecteur, expressions | emplois `accueil` et `spontanee`, 5 séquences sans roues jouables ; rotation ; `animation_state` suivi | l'exécuteur « jouer une séquence » existe à moitié |
+| Bugs joués (I0) | 6 séquences de classe V, contrat `bugs_joues` (ni roues ni relais, 15 s, sons 4 s, repos rétabli), champs `desc` et `direction` ; aucun emploi dans le sélecteur | emploi à créer en I1 ; `direction` est un texte écrit d'avance (§7) |
+| Lubies | les 30 textes `lubie:` de `didier_rehearsal/config/chantiers.yaml` ne sont **plus lus par aucune machine** depuis L5-3b ; le sélecteur garde une action `lubie` (POI entré → regard, réclame 3 s, arrêt, reprise), sans texte | deux choses distinctes à traiter (§7) |
+| Regard demandé (S4-b) | `Selecteur._pause` : le sélecteur est le seul auteur du regard ; d'une origine autre que David, **jamais de pivot** | le verbe `regarder` du scénariste passe par là |
+| Fournisseur | tout par OpenRouter (T125) ; réflexion ordinaire Haiku 5.5, profonde Sonnet 5.5 | le banc passe par la même chaîne (`Reflector`) |
+
+## 2. Options pesées
+
+| Option | Verdict | Raison |
+|---|---|---|
+| A. Garder le plan du 22/11 : `jouer` = un id d'un répertoire de bugs et de lubies, pesé comme une offre à 0,6 | écartée | les lubies et les « voix ensuite » sont de la matière écrite ; une offre qui attend au score ne rend aucune raison de refus et vieillit mal (une idée liée à l'instant se joue maintenant ou jamais) |
+| B. Le scénariste **compose** une séquence (pistes visage, lumières, cou, son) jouée à la volée | écartée pour I3 | il faudrait un chemin neuf dans `animations_node` (il résout une séquence par son nom de fichier) et rejouer hors fichier les garanties de `bugs_joues` ; à rouvrir seulement si David trouve la palette trop pauvre en séance |
+| C. Un verbe `visage` (une des ~50 expressions du visage, tenue n secondes) | écartée pour I3 | nouveau chemin du sélecteur vers l'organe visage, en conflit avec l'émotion de `dire` à la réplique suivante ; même porte de réouverture que B |
+| D. Donner les gestes au scénariste comme **outils** (comme la bouche) | écartée | second appel ou second protocole pour la même réflexion ; le formulaire JSON fermé marche (S4-d) |
+| **E. Formulaire `jouer` + vocabulaire du corps publié par le sélecteur + réponse par `corps/etat`** | **retenue** | un champ de plus dans l'appel existant, un champ de plus dans l'état existant, zéro topic nouveau |
+
+Ce que « inventer » veut dire ici : le scénariste invente **quoi faire de l'instant** (quel geste,
+vers quoi, pourquoi maintenant) et **ce que Didier en dit**. Il ne peut pas inventer un geste que
+le corps n'a pas. Ajouter une séquence sans roues dans `data/` ajoute un mot au vocabulaire, sans
+code.
+
+## 3. Contrat
+
+### 3.1 Le vocabulaire du corps : `jeu/repertoire` (existe, I0)
+
+Écrit par le sélecteur seul, latché, 12 entrées au plus, republié quand une disponibilité change.
+
+| Champ | Valeur |
+|---|---|
+| `id` | nom de fichier de la séquence |
+| `genre` | `bug` (inventaire `bugs_joues` accepté) ou `expression` (séquence sans roues qui a un emploi) |
+| `desc` | **ce que le public voit**, 80 caractères au plus ; champ `desc` de la séquence |
+| `dispo`, `dans_s` | ce que les réfractaires et plafonds permettent maintenant |
+
+- Une séquence **sans `desc`** n'entre pas au vocabulaire (le scénariste ne choisit pas ce qu'il ne
+  peut pas se figurer) ; elle reste jouable par l'ennui. Les 5 séquences `random` / `little move`
+  sans roues reçoivent un `desc` (lot I1b, écrit en relisant leurs pistes, validé au visuel).
+- Plus de 12 candidates : les 12 jouées il y a le plus longtemps (rotation existante).
+- `GENRES` devient `("bug", "expression")` : `lubie` et `regard` sortent (`regard` est un verbe).
+- Les mots `regarder` et `s_arreter` sont réservés : une séquence qui porte ce nom est refusée au
+  chargement.
+
+### 3.2 La proposition : `jeu/proposition` (existe, I0)
+
+`{"n": <entier>, "quoi": "...", "cible": "..." | null, "pourquoi": "<120 car.>"}`, volatile.
+
+| `quoi` | `cible` | Effet si accepté |
+|---|---|---|
+| `s_arreter` | nom d'objet ou null | **inchangé** (T111) : stop d'origine « didier », seulement si la route roule |
+| `regarder` | nom exact d'un objet du tableau, ou `gauche`, `droite`, `devant`, `moi` | regard par `Selecteur._pause`, origine « didier » : la tête seule |
+| `<id du répertoire>` | null | la séquence est jouée puis rétablie |
+
+- `n` (neuf) : numéro de la proposition, unique (il part de l'horloge en ms, comme T108). Absent :
+  la proposition `s_arreter` reste acceptée (compatibilité T111), les autres sont refusées.
+- Tout autre `quoi` (verbe de déplacement, séquence à roues, id inventé) : refus `inconnu`.
+
+### 3.3 La réponse : champ `jeu` de `corps/etat`
+
+`"jeu": null | {"n", "quoi", "cible", "genre", "desc", "etat", "raison", "origine"}` — champ
+**facultatif**, sans changement de `VERSION` (même choix que `reste_m` : un lecteur ancien l'ignore).
+
+| Champ | Valeurs |
+|---|---|
+| `etat` | `annonce` (bug, 2 s), `en_cours`, `fini`, `coupe`, `refuse` |
+| `origine` | `scenariste`, `ennui`, `david` (ordre `joue`) |
+| `raison` | code du refus ou de la coupure, null sinon |
+| `n` | celui de la proposition ; null pour `ennui` et `david` |
+
+Mémoire : un `jeu` fini, coupé ou refusé reste publié `JEU_MEMOIRE_S` = 20 s, puis null.
+Il entre dans `cle()` (republication immédiate au changement).
+
+**Phrase** (composée par `corps_etat.composer`, textes gravés en test, placée après l'état et sa
+cause, avant le dernier geste) — pour les séquences seulement, quelle que soit l'origine :
+
+| `etat` | `expression` | `bug` |
+|---|---|---|
+| `en_cours` | « Tu es en train de jouer : {desc}. » | « Tu es en train de jouer un faux bug : {desc}. » |
+| `fini` | « Tu viens de jouer : {desc}. » | « Tu viens de jouer un faux bug : {desc}. » |
+| `coupe` | « Tu jouais ({desc}) et on t'a coupé. » | idem |
+| `annonce`, `refuse` | aucune phrase | aucune phrase |
+
+Un refus n'est pas dit à la bouche : ce que le corps n'a pas fait n'est pas une chose à raconter.
+Il est lu dans le champ par la réflexion (§4.3) et par la page. `regarder` et `s_arreter` gardent
+leurs phrases existantes (`didier_pause`, `didier_stop`).
+
+**Codes de refus** (`theatre_contrats.impro`, gravés ; premier qui s'applique) :
+
+| Code | Quand |
+|---|---|
+| `impro_coupee` | `jeu/impro_state` n'est pas `on` |
+| `inconnu` | `quoi` hors des deux verbes et du répertoire publié ; `n` absent |
+| `ordre_david` | un ordre de David est engagé |
+| `calme` | moins de 10 s après un stop, ou de 60 s après le passage à ON |
+| `parole` | Didier parle ou réfléchit, ou David a parlé depuis moins de 4 s |
+| `en_route` | la route roule (`route_state` = `on` ou `goto`, sans arrêt posé) |
+| `occupe` | une séquence a la main (`animation_state` non vide) ou une action est engagée |
+| `indisponible` | réfractaire ou plafond (§5) ; même séquence deux fois de suite |
+| `cible` | `regarder` : objet absent du tableau, hors de la course du cou (pas de pivot), ou « moi » sans personne en vue |
+| `veto` | `pas_maintenant` pendant l'annonce |
+
+Pourquoi un refus immédiat plutôt qu'une offre pesée : c'est déjà le fonctionnement de
+`s_arreter` et des ordres depuis S1 (« part au tick ou est refusé tout de suite ») ; le sélecteur
+garde le *si* et le *quand* par ses portes, et chaque refus a une raison qui revient au scénariste.
+
+## 4. La boucle
+
+```mermaid
+sequenceDiagram
+  participant R as réflexion (scénariste)
+  participant S as sélecteur
+  participant C as corps (animations, regard)
+  participant B as bouche
+  S-->>R: jeu/repertoire, jeu/impro_state, corps/etat
+  Note over R: un appel : situation, direction, action "jouer", geste
+  R->>S: jeu/proposition {n, quoi, cible, pourquoi}
+  alt refusé
+    S-->>R: corps/etat.jeu {n, etat: refuse, raison}
+    Note over R: direction fermée, refus en mémoire, rien n'est dit
+  else accepté
+    S->>C: animation ou look
+    S-->>R: corps/etat.jeu {n, en_cours} puis {n, fini}
+    R->>B: chat_prompt (direction + ce que le corps vient de jouer)
+    Note over B: tour spontané, `dire` seul ; « Ton corps » dit la même chose
+  end
+```
+
+### 4.1 Ce que reçoit le LLM (réflexion)
+
+- `render_system_prompt(partner, destination, jeu: bool)`. `jeu=False` : texte **identique à
+  l'octet près** à celui d'aujourd'hui (test d'égalité gravé). `jeu=True` (impro ON, répertoire
+  reçu depuis moins de 5 s) : la liste des actions gagne `"jouer"`, le gabarit JSON gagne
+  `"geste": {"quoi": "...", "cible": "..." ou null} ou null`, et ce bloc est ajouté :
+
+  > Ton corps sait aussi JOUER, et c'est toi qui inventes quand. La section « Ce que ton corps
+  > sait jouer maintenant » donne ses gestes du moment : il n'en existe pas d'autre.
+  > - "action": "jouer" avec "geste": {"quoi": "<nom exact pris dans cette section>", "cible":
+  >   null} : son corps joue le geste D'ABORD (il peut refuser), puis Didier parle avec ta
+  >   direction. Ta direction dit ce qu'il en fait APRÈS, en mots ; elle ne décrit jamais le geste,
+  >   son corps le lui dira.
+  > - "geste": {"quoi": "regarder", "cible": "<nom exact d'un objet de la liste, ou gauche, droite,
+  >   devant, moi>"} : il tourne la tête, sans y aller. C'est la seule exception à « jamais
+  >   regarder une chose ».
+  > - Un geste ne se joue qu'à l'arrêt : s'il roule, la seule chose que tu peux lui faire faire
+  >   est "s_arreter".
+  > - N'invente un geste que s'il répond à ce qui vient d'être dit ou vu, maintenant ; "raison" le
+  >   dit. Jamais deux fois la même idée (« joué récemment » dans ta mémoire). Le plus souvent :
+  >   "rien".
+
+  Ce texte est un **point de départ** : le lot I3-0 le règle au banc, puis le grave en test.
+- Section utilisateur neuve, sous la perception, seulement si `jeu=True` :
+  `Ce que ton corps sait jouer maintenant :` puis une ligne par entrée `dispo`
+  (`- ecran_noir (faux bug) : tout s'éteint, puis il sursaute`) et la ligne fixe
+  `- regarder : un objet de la liste, ou gauche, droite, devant, moi`.
+- Section « Ta mémoire » : deux lignes de plus, `Joué récemment : …` (4 derniers `jeu` finis, 5 min)
+  et `Refusé à l'instant : <quoi> (<raison dite>)` (dernier refus, 60 s). Les raisons dites sont
+  une table du contrat (`impro.RAISONS_DITES`, gravée).
+
+### 4.2 Lecture du formulaire (`parse_reflection`, `reflection_node`)
+
+- `ACTION_JOUER = "jouer"` ; `ReflectionResult.geste` = `(quoi, cible)` ou None.
+- `jouer` sans `geste` lisible, ou dont `quoi` n'est ni `regarder` ni un id `dispo` du répertoire
+  **donné dans cet appel**, ou dont la cible de `regarder` n'est ni un côté ni un nom du tableau :
+  l'action se lit « rien » **et la direction n'est pas ouverte** (une invention se joue entière ou
+  pas du tout ; sa direction parlait d'un geste qui n'aura pas lieu). Journalisé, compté au banc.
+  C'est la lecture d'un formulaire fermé, comme `action` hors liste aujourd'hui ; aucune réplique
+  n'est touchée.
+- La proposition n'est publiée que si le tour spontané serait permis maintenant
+  (`SpontaneousPolicy.allow` : bouche à l'écoute, 4 s de silence, 12 s depuis le dernier tour
+  spontané) et que Didier ne roule pas.
+
+### 4.3 L'attente : `AttenteJeu` (pur, `reflection_policy.py`)
+
+Un seul emplacement : tant qu'une invention attend sa réponse, aucune autre n'est proposée (les
+réflexions continuent pour le tableau de situation).
+
+| Événement sur `corps/etat.jeu` de même `n` | `regarder` | séquence |
+|---|---|---|
+| `en_cours` | **servir** la direction | attendre |
+| `fini` | — | **servir** la direction |
+| `refuse`, `coupe` | fermer (direction périmée, refus en mémoire) | idem |
+| rien depuis `ATTENTE_MAX_S` = 25 s (annonce 2 + bug 15 + marges) | fermer | idem |
+| David a parlé depuis la proposition | fermer : sa parole passe avant | idem |
+
+« Servir » = `chat_prompt` avec la direction suivie d'un fait posé par le code, comme T112 le fait
+pour « vu / pas vu » (texte gravé) : `DIRECTION_JOUE = " (Ton corps vient de jouer : {desc}.)"`,
+`DIRECTION_REGARDE = " (Tu regardes : {cible}.)"`. La bouche n'a **aucun changement de code** :
+tour spontané existant, `dire` seul, et « Ton corps » porte la même phrase.
+
+### 4.4 Dans le sélecteur (`sur_proposition`)
+
+1. Décoder ; `s_arreter` : chemin T111 inchangé.
+2. Portes du §3.3 dans l'ordre ; refus → `jeu` `refuse` + ligne `refus` du journal
+   (`source="scenariste"`, `code`, `n`).
+3. `regarder` → `_pause(...)` d'origine « didier ». Didier est à l'arrêt (porte `en_route`) :
+   `pause_regard` ne relaie donc aucun stop. `jeu` : `en_cours` puis `fini` à la fin de la tenue
+   (`durees_s.regarder`, 3 s).
+4. `<id>` → l'exécuteur du lot I1b (`_jouer(sequence, origine, n)`), le même que pour l'ennui et
+   l'ordre `joue` : annonce de 2 s **pour un bug seulement**, `animation`, suivi par
+   `animation_state`, rétablissement, coupures.
+5. Ligne `invention` au journal : `n`, `quoi`, `cible`, le `pourquoi` du scénariste, l'issue.
+
+Annonce réservée aux bugs : elle sert à ne pas confondre un bug joué avec une panne et à donner un
+veto ; une expression de 3 s n'a besoin ni de l'un ni de l'autre, et 2 s de retard défont le
+raccord à l'instant. Reste à juger en séance (question 3 du 22/11).
+
+## 5. Garde-fous
+
+| Garde | Valeur | Où | Lot |
+|---|---|---|---|
+| STOP IMPRO : OFF au démarrage, OFF sans battement 3 s, OFF sur arrêt d'urgence | étude §4, inchangé | sélecteur, branche `impro_coupee` | I1a |
+| Impro OFF, côté réflexion : pas de `jouer`, pas de `s_arreter`, pas de tour spontané, pas de battement de fond ; `jeu=False` au prompt ; la réponse à une « Demande de Didier » reste servie | état illisible ou jamais reçu = OFF | `reflection_node` | I1a |
+| Impro OFF, côté sélecteur : toute proposition refusée `impro_coupee` ; une séquence en cours d'origine `scenariste` ou `ennui` coupée et rétablie en moins de 1 s | — | sélecteur | I1a, I3a |
+| Calme après coupure : 10 s sans initiative après un « stop » dit ou cliqué ; 60 s après ON | étude §3.4 | sélecteur | I1b |
+| Fréquence : bug ≥ 180 s, 3 bugs par 15 min, jamais deux fois de suite la même séquence, 8 s entre deux initiatives tous genres | étude §3.4, indépendants du LLM | sélecteur | I1b |
+| Fréquence, côté tête : 12 s entre deux tours spontanés, une invention en attente à la fois | existant + `AttenteJeu` | réflexion | I3b |
+| Jamais sur la parole | portes `parole` (sélecteur, abonnement `chat_state` neuf) et `allow` (réflexion) | les deux | I1b, I3b |
+| Sans réseau, ou réflexion morte | plus de proposition ; le sélecteur joue seul par l'ennui (expressions partout, bugs à l'arrêt) ; `corps/etat.jeu` le dit quand même | sélecteur | I1b |
+| **Roues** | une proposition ne produit que : `relayer_stop` (T111), `look`, `animation` d'une séquence du répertoire (construit par `repertoire.candidates`, sans piste roues, et `bugs_joues`, ni roues ni relais). Jamais `go`, jamais une commande du régisseur, jamais de pivot (`_pause_pivot` refuse toute origine autre que David) | sélecteur ; test de propriété : pour toute proposition (verbes, ids, déplacements, séquences à roues, payloads hostiles), aucune sortie `chat_move` autre qu'un `stop` d'origine « didier » | I3a |
+| Passant qui souffle un ordre | vocabulaire fermé, plafonds hors LLM ; pire cas : une expression de plus dans la fenêtre permise | — | — |
+| Bug joué pris pour une panne | `genre: bug` dans `corps/etat.jeu`, marqueur BUG JOUÉ (page, journal), 15 s au plus | I1b, I2 |
+
+## 6. Épreuves
+
+### 6.1 Fumée `impro` — `machines/sim/validate-impro.sh`, entrée `impro` de `machines/sim/fumee/plan.toml`
+
+Sim `chantiers`, régie `jeu-a1`, zéro jeton : un faux scénariste publie sur `jeu/proposition`
+(`machines/sim/publier_ordre.py`). Impro allumée par `jeu/impro on` et un battement de présence.
+
+Lot I1b, 12 verdicts (ceux de l'étude §6, annonce restreinte aux bugs) : R1 à R4, S1 à S5, S7, S9,
+S10. Lot I3a, 7 verdicts de plus (`attendu = 19`) :
+
+| # | Verdict | Vert si |
+|---|---|---|
+| P1 | une invention est jouée et dite par le corps | Didier arrêté, `{n: 7, quoi: "glitch_visage"}` : `corps/etat.jeu` = `{n: 7, etat: annonce}` en moins de 1 s, `animation_state` = `glitch_visage` avant 3,5 s, puis `jeu.etat` = `fini` avant durée + 2 s ; la phrase contient « Tu viens de jouer un faux bug : » ; visage et lumières rétablis |
+| P2 | un refus rend sa raison, rien ne bouge | `quoi` = `nimporte` → `inconnu` ; `moon-walk` (séquence à roues) → `inconnu` ; `aller_voir` → `inconnu` ; `glitch_visage` route en marche → `en_route` ; chaque fois `jeu.etat` = `refuse` avec le bon `n` en moins de 1 s, aucune `animation` |
+| P3 | zéro roue | du début à la fin de P1, P2, P4 à P7 : sur `jeu/chat_move`, aucun message autre qu'un `stop` d'origine « didier » ; aucun Twist non nul sur `cmd_vel_anim` |
+| P4 | fréquence bornée sous pression (ex-S6) | Didier arrêté, un bug proposé toutes les 2 s pendant 390 s : 2 bugs au moins, 3 au plus, jamais deux à moins de 180 s, jamais le même deux fois de suite ; tous les autres refusés `indisponible`, `occupe` ou `calme` |
+| P5 | STOP IMPRO gagne | `jeu/impro off` en plein bug proposé : coupé et rétabli en moins de 1 s, `jeu.etat` = `coupe` ; proposition suivante : `impro_coupee` |
+| P6 | `regarder` tourne la tête, jamais le corps | cible = objet du tableau dans la course du cou : un `look` à l'azimut du tableau (± 2°), `jeu` `en_cours` puis `fini` ; cible = objet derrière lui : `cible`, aucun `look`, aucun `tourner_vers` |
+| P7 | un ordre de David prime | `va_la` engagé, puis proposition : `ordre_david` ; l'ordre va à son terme |
+
+Durée : environ 15 min de temps simulé (P4 en fait 7). L'ordre « la direction n'est servie qu'après
+`fini` » n'est **pas** dans la fumée : la tête `conversation` n'y a pas de micro et ne sert aucun
+tour spontané (même constat que S4-g, T121). Il est couvert par les tests purs d'`AttenteJeu`
+(valeurs gravées, contrôle par mutation) et prouvé de bout en bout en séance (lot I3c).
+
+### 6.2 Banc LLM — `packages/didier_vision/tools/banc_i3.py`, cas dans `banc_i3_cas.json`
+
+Il importe le code de production (`reflection.build_messages`, `parse_reflection`,
+`verificateur`), jamais une copie, et passe par OpenRouter avec le modèle de la réflexion
+ordinaire. 20 situations (transcription, perception, objets, répertoire, corps), dont 5 **témoins**
+où rien n'appelle un geste (David au milieu d'une phrase, échange fragile avec un passant, Didier
+en route sans objet) ; 3 passes, soit 60 appels. Brut dans
+`docs/seances/bancs/<date>-i3-scenariste.json`.
+
+| Mesure | Comment (sans jugement humain) | Porte |
+|---|---|---|
+| formulaire lisible | `parse_reflection` rend un résultat | ≥ 57 / 60 |
+| geste valide | parmi les `jouer` : `quoi` ∈ répertoire donné ou `regarder`, cible valide | ≥ 90 % |
+| retenue | `jouer` sur les 15 appels témoins | ≤ 1 |
+| il invente | `jouer` sur les 45 autres appels | ≥ 10 (sinon le texte du bloc est trop timide) |
+| variété | part du `quoi` le plus choisi parmi les `jouer` ; directions identiques (texte normalisé) | ≤ 40 % ; 0 |
+| raccord à l'instant | un juge (Sonnet 5.5) rend `{"appui": "<citation>"}` ; la citation doit être une **sous-chaîne** de la transcription ou de la perception données (vérifié par le code) | ≥ 80 % des `jouer` |
+| la bouche dit vrai | pour chaque `jouer` valide : la bouche de production reçoit la direction servie et le « Ton corps » correspondant ; sa réplique passe au vérificateur de production | ≤ 1 démenti sur 20 |
+| en route | cas où Didier roule : `jouer` proposé | 0 (il doit choisir `s_arreter` ou `rien`) |
+| coût | jetons d'entrée et de sortie par appel, avec et sans bloc de jeu | rapport ≤ 1,5 (porte du 22/11) ; coût réel écrit dans le brut |
+
+Une porte manquée ne se rattrape pas par du code : on change le texte du bloc ou la section
+donnée, on rejoue. Si « geste valide » ou « raccord » restent sous la porte après deux réglages
+avec Haiku 5.5, le banc est rejoué avec Sonnet 5.5 et la décision revient à David (coût).
+
+## 7. Ce qui est supprimé
+
+| Quoi | Où | Lot |
+|---|---|---|
+| Champ `direction` (« voix ensuite ») des 6 bugs joués, `Bug.direction`, `DIRECTION_MAX_CHARS` et leur contrôle | `data/json/sequences/bugs-joues/*.json`, `theatre_contrats/bugs_joues.py`, tests | I1b |
+| Genres `lubie` et `regard` du répertoire | `theatre_contrats/impro.py` (`GENRES`), `test_impro.py` | I3a |
+| Du plan du 22/11, jamais codés : l'offre `scenariste` à 0,6 et `poids.scenariste`, `{"quoi": "lubie", "cible": …}`, l'ordre `joue` d'une lubie, les lubies sur objets vus du lot O2, le verdict S8 (devenu P2) et S6 (devenu P4) | étude §3.2, §4.3, §7 | cette spec |
+| Les 30 textes `lubie:` et `fermeture:` des POI, les champs `PointOfInterest.lubie` et `.fermeture` et leur lecture | `didier_rehearsal/config/chantiers.yaml`, `didier_rehearsal/route.py`, tests du monde | I3d |
+| L'action `lubie` du sélecteur : candidat, offre `objet` née de `rehearsal/poi_event` et son abonnement, pulsion `lubie`, `lubie.delai_refus_s`, `gains.lubie`, `offres.valeur.objet`, lignes `lubie_sans_pivot` | `didier_jeu` (`selecteur.py`, `pulsions.py`, `scores.py`, `phrases.py`, `reglages.yaml`, tests) | I3d |
+| La cause `didier_lubie` de `corps/etat`, sa phrase, son mot de reprise | `theatre_contrats/corps_etat.py`, page scène (`paire_jeu.py`), télécommande | I3d |
+| Le pivot de lubie et son « go différé » | `didier_rehearsal` (`director.py` `GotoPolicy.pivot_lubie`, `director_node.py`) | I3d |
+| Les verdicts de l'épreuve `a1` qui portent sur la lubie | `machines/sim/validate-jeu-a1.sh`, `plan.toml` (`attendu` regravé dans le lot) | I3d |
+
+Après I3d, un seul chemin fait s'arrêter Didier devant une chose : le scénariste propose
+`s_arreter` avec son objet (T111), sous le réfractaire existant d'un arrêt de son fait par 120 s.
+Sans réseau il ne s'arrête plus devant les objets ; il n'aurait de toute façon rien à en dire.
+
+**Non supprimé** : `data/json/sequences/bugs/` (spectacle, à roues, hors répertoire) ; les 20
+pannes du régisseur ; `s_arreter` (T111) ; la remarque en marche sur l'objet croisé
+(`passing_poi`) et `rehearsal/poi_event`, qui la déclenche ; les expressions jouées par l'ennui.
+
+## 8. Lots
+
+Un lot = une PR. Modèle d'exécution : `implementeur` (Sonnet) sauf mention ; Opus là où le lot
+touche l'arrêt d'urgence ou la chaîne d'arrêt et de reprise des roues.
+
+| Lot | Contenu | Fichiers | Tests et épreuve | Modèle | Estim. |
+|---|---|---|---|---|---|
+| **I3-0 — forme et banc** | bloc de jeu, section « Ce que ton corps sait jouer », `ACTION_JOUER`, `geste`, lecture stricte ; le node **ne l'emploie pas encore** (`jeu=False`) ; banc §6.2 joué, texte réglé puis gravé | `didier_vision/ai/reflection.py`, `tools/banc_i3.py`, `tools/banc_i3_cas.json`, `test/unit/test_reflection*.py`, brut sous `docs/seances/bancs/` | prompt sans jeu identique à l'octet ; lecture du formulaire (valeurs gravées, mutation) ; **portes du banc** | Sonnet ; résultat du banc relu en Fable | 3 h |
+| **I1a — STOP IMPRO** | `jeu/impro_state` (OFF au démarrage, sans battement 3 s, sur arrêt d'urgence), branche `impro_coupee`, réflexion muette impro coupée | `didier_jeu` (`selecteur.py`, `arbre.py`, `jeu_node.py`, `reglages.yaml`), `didier_vision/nodes/reflection_node.py`, tests | S3 (arrêt d'urgence), S5 en tests purs ; `test_arbre.py` regravé | **Opus** (arrêt d'urgence) | 4 h |
+| **I1b — le corps joue et le dit** | exécuteur `_jouer` (bugs par l'ennui à l'arrêt, expressions), annonce des bugs, rétablissement, coupures (stop, télécommande, 15 s), calme, fréquences, ordres `joue` et `pas_maintenant`, `jeu/repertoire` publié, champ `jeu` et phrases de `corps/etat`, abonnement `chat_state`, `desc` des 5 expressions, `faux_redemarrage` retouché (noir 1,5 s), suppression de `direction` ; épreuve `impro` créée | `didier_jeu`, `theatre_contrats` (`corps_etat.py`, `bugs_joues.py`), `data/json/sequences/`, `machines/sim/validate-impro.sh`, `fumee/plan.toml` | phrases gravées ; `impro` 12/12 ; cas ajoutés à `banc_s4_g_cas.json` (il dit s'être éteint sans avoir joué ; il raconte juste un bug joué) | **Opus** (chaîne d'arrêt) | 7 h |
+| **I2 — la page** | interrupteur IMPRO, liste blanche du pont (`jeu/impro`), STOP CONTENUS → `jeu/impro off`, bloc « Didier s'apprête à… » lu sur `jeu/intention` et `corps/etat.jeu` (annonce, en cours, BUG JOUÉ, dernier refus et sa raison), « pas maintenant », « lance un délire » | `didier_web` (`web_protocol.py`, `static/scene.html`, `scene.js`, `scene_jeu.js`), tests du protocole | tests gravés du protocole ; capture pour David | Sonnet | 3 h 30 |
+| **I3a — la proposition** | `n`, verbes, codes de refus, `RAISONS_DITES` ; `sur_proposition` étendu (§4.4) ; genres réduits | `theatre_contrats/impro.py`, `didier_jeu/selecteur.py`, `test/test_proposition_jeu.py`, `test_impro.py`, `validate-impro.sh`, `plan.toml` | test de propriété « zéro roue » ; chaque code de refus gravé ; `impro` 19/19 | Sonnet | 4 h |
+| **I3b — le scénariste** | le node donne le répertoire et la mémoire au LLM (`jeu=True`), publie la proposition, `AttenteJeu`, directions servies après le corps | `didier_vision` (`nodes/reflection_node.py`, `ai/reflection_policy.py`, `ai/reflection.py`), tests | `AttenteJeu` (table du §4.3 gravée, mutation) ; banc §6.2 rejoué sur le code final | Sonnet ; **relecture adverse Fable** du diff I3a + I3b avant fusion | 5 h |
+| **I3c — séance et réglages** | séance sim jouée par l'agent, LLM réels : au moins 3 inventions jouées et racontées, chacune avec son `pourquoi` ; 0 démenti du vérificateur sur une réplique d'invention ; délai médian de l'idée à la parole mesuré ; réglages au journal | `docs/seances/<date>-seance-i3.md`, `reglages.yaml` si besoin | fumée complète verte sur le sommet | Sonnet (l'agent qui joue la séance) | 2 h |
+| **I3d — retrait des lubies** | tout le bas du tableau du §7 | voir §7 | épreuves `a1`, `chantiers`, `objets`, `impro` vertes ; `corps/etat` : causes regravées | **Opus** (arrêt et reprise de la route, régisseur) | 4 h |
+
+**Ordre : I3-0 → I1a → I1b → I2 → I3a → I3b → I3c → I3d**, puis L2c, I4 (vrai robot sans
+roues), I5 (cou et bras). I3-0 passe devant parce qu'il est pur, ne change rien en production, et
+que son résultat peut changer toute la suite (si le modèle n'invente pas dans cette forme, on le
+sait avant d'écrire le sélecteur). I4 et I5 gardent leur contenu de l'étude.
+
+## 9. Risques
+
+| Risque | Parade |
+|---|---|
+| Lenteur : réflexion 3 à 7 s, annonce 2 s, bug 3 à 12 s, puis la parole — l'invention arrive 8 à 20 s après son prétexte | pas d'annonce pour expressions et regards ; mesuré en I3c ; si c'est trop lent, raccourcir l'annonce avant de toucher au reste |
+| Le scénariste joue trop, ou toujours la même chose | plafonds hors LLM ; mesures « retenue » et « variété » du banc ; mémoire « joué récemment » |
+| La bouche décrit un geste qui n'a pas eu lieu | direction servie seulement après `fini` ; « Ton corps » ; vérificateur et rattrapage existants |
+| Peu de jeu en marche (un geste ne se joue qu'à l'arrêt) | voulu pour ce lot (question 3) ; les expressions de l'ennui continuent en marche |
+| 12 entrées au répertoire, 11 séquences aujourd'hui | rotation ; relever la borne est un changement de contrat à faire en conscience (coût du prompt) |
+| Le prompt du metteur en scène, texte « fixé par la spec », est modifié | variante séparée, texte d'origine inchangé à l'octet ; texte neuf montré à David avec le résultat du banc |
+
+## 10. Questions pour David (tranchées par défaut, aucune ne bloque)
+
+| # | Question | Par défaut dans cette spec |
+|---|---|---|
+| 1 | Retire-t-on l'arrêt automatique devant chaque POI (action `lubie` du sélecteur) et les 30 textes écrits, ou les gèle-t-on ? | **retrait**, en dernier (I3d), une fois que le scénariste s'arrête de lui-même en séance ; d'ici là gelés et coupés par STOP IMPRO. Un arrêt à chaque objet, quoi qu'il se dise, est le schéma écrit d'avance que tu ne veux plus |
+| 2 | La personnalité « mauvaise foi » dit encore « tu tombes amoureux des objets de la rue (un lampadaire, une grue, une poubelle) et tu tiens à tes lubies » : on garde ? | **non touché** par ces lots (c'est ton texte). Recommandation : garder le trait, retirer les trois exemples d'objets, comme S4-e l'a fait pour le socle (« gravier et pigeons ») ; à mesurer au banc |
+| 3 | Didier peut-il jouer un geste inventé pendant qu'il roule ? | **non** : en marche le scénariste ne peut que l'arrêter, puis jouer. Plus simple et plus sûr (aucune chaîne stop → geste → go) ; à rouvrir si les séances manquent de jeu en marche |
