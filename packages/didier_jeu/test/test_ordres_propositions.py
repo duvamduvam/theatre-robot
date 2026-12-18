@@ -449,7 +449,7 @@ def test_m1_un_geste_relatif_n_est_jamais_rejoue():
                                                  (3.0, bouche(STOP_DIDIER))])
     assert moves(out) == [(1.0, av), (3.0, STOP_DIDIER), (20.1, GO_DIDIER)]
     assert [(t, p["pourquoi"]) for t, p in journal(out, "ordre_suspendu")] == [
-        (3.0, "geste relatif non repris (avancer de 3.0 m) : il ne mènerait plus au même endroit")]
+        (3.0, "geste relatif non repris (avancer de 3,0 m) : il ne mènerait plus au même endroit")]
 
 
 # ---------------------------------------------------------------- majeur 2 : ordres de la console aussi

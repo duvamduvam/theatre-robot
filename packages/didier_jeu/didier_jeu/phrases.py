@@ -5,6 +5,8 @@ interne brut (pas d'`animation_state ''`, pas de « 0 offre(s) tuée(s) »).
 UNE seule source pour le journal ET l'intention affichée.
 """
 
+from theatre_contrats import corps_etat
+
 
 def n(x: float) -> str:
     """0.4 -> « 0,40 »."""
@@ -17,21 +19,11 @@ def s(x: float) -> str:
 
 
 def demande(d) -> str:
-    """Une demande de mouvement (payload chat_move) en mots."""
+    """Une demande de mouvement (payload chat_move) en mots : la rédaction du contrat
+    (corps_etat.geste_dit), la même que celle que la bouche lit ; « go » = repartir."""
     if d == "go":
         return "repartir"
-    if not isinstance(d, dict):
-        return repr(d)
-    cmd = d.get("cmd")
-    if cmd == "aller_voir":
-        return f"aller voir « {d.get('objet')} »"
-    if cmd == "tour_de":
-        return f"faire le tour de « {d.get('objet')} »"
-    if cmd == "tourner":
-        return f"tourner de {d.get('angle_deg')}°"
-    if cmd == "avancer":
-        return f"avancer de {d.get('metres')} m"
-    return repr(d)
+    return corps_etat.geste_dit(d)
 
 
 def action(nom: str, cible=None, detail=None) -> str:

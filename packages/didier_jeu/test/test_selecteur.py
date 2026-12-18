@@ -129,7 +129,7 @@ def test_verrou_jusqu_au_go_aucun_deplacement():
     assert moves(out) == [(1.0, STOP_DAVID), (15.0, GO_DAVID)]
     assert [p["source"] for _, p in journal(out, "relais_go")] == ["console"]
     assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
-        "David voulait avancer de 1.0 m, mais non : il est arrêté jusqu'au go de David",
+        "David voulait avancer de 1,0 m, mais non : il est arrêté jusqu'au go de David",
         "David : va voir « anneaux » — impossible : il est arrêté jusqu'au go de David"]
 
 
@@ -208,6 +208,17 @@ def test_naissance_de_piste_engagee_donne_un_maintien_en_moins_de_1_s():
     assert m[0][0] - 5.0 == pytest.approx(0.6) and m[0][0] - 5.0 <= 1.0
     assert m[0][1]["pourquoi"] == ("il continue (une expression spontanée) : la nouvelle offre (0,70) "
                                    "ne suffit pas à l'interrompre (il faut 0,90)")
+
+
+def test_maintien_pendant_un_geste_de_la_bouche_dit_le_geste_jamais_none():
+    """T151 b : le maintien nommait « faire ce qu'il a dit (None) » (detail oublié)."""
+    out = jouer(fabriquer(), 0.0, 4.0, [
+        (0.0, marche),
+        (1.0, lambda s, t: s.sur_chat_move_bouche({"cmd": "tourner", "angle_deg": -90.0}, t))],
+        continu=boite(2.0, 3.5))
+    assert [p["pourquoi"] for _, p in journal(out, "maintien")] == [
+        "il continue (faire ce qu'il a dit (tourner de 90° à droite)) : la nouvelle offre (0,70) "
+        "ne suffit pas à l'interrompre (il faut 0,90)"]
 
 
 def test_repertoire_reel_sans_accueil_le_selecteur_ne_le_propose_pas():
@@ -498,7 +509,7 @@ def test_go_de_didier_ne_leve_pas_un_stop_de_david():
     assert moves(out) == [(1.0, STOP_DAVID)]                # rien ne part
     assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
         "« go » proposé par Didier : ignoré (seule sa reprise, après le silence, le relance)",
-        "David voulait avancer de 1.0 m, mais non : il est arrêté jusqu'au go de David"]
+        "David voulait avancer de 1,0 m, mais non : il est arrêté jusqu'au go de David"]
 
 
 def test_go_de_david_bouche_ou_console_leve_le_verrou_un_stop_de_didier_n_en_pose_pas():

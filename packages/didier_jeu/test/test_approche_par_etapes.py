@@ -258,7 +258,7 @@ def test_etape_abandonnee_par_la_route_ferme_la_tache_de_la_bouche():
     assert corps_etat.raison_etape("stalled") == "etape_stalled"
     assert corps_etat.raison_etape(None) == "etape_inconnue"
     assert corps_etat.raison_dite("etape_stalled") == "tu étais bloqué"
-    assert corps_etat.raison_dite("etape_off_track") == corps_etat.RAISON_INCONNUE
+    assert corps_etat.raison_dite("etape_off_track") == "tu étais sorti de ta route"
 
 
 def test_arrivee_finale_aucune_reprise_vers_la_route():
