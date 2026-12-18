@@ -43,7 +43,7 @@ def test_scenario_valide():
     ({"attendre": "rien", "delai_max_s": 5}, None),
     ({"dire": "a", "vite": 1}, "pas 1 : clé(s) inconnue(s) ['vite']"),
     ({"attendre_s": 1, "quand": {"en_marche": True}}, "pas 1 : « quand » ne va qu'avec dire ou bouton"),
-    ({"dire": "a", "quand": {"vitesse": 3}}, "pas 1 : « quand » = distance_max_m et/ou en_marche, rien d'autre"),
+    ({"dire": "a", "quand": {"vitesse": 3}}, "pas 1 : « quand » = distance_max_m, en_marche et/ou sans_panne_conversation, rien d'autre"),
     ({"dire": "a", "quand": {"en_marche": False}}, "pas 1 : « en_marche » vaut true"),
     ({"dire": "a", "quand": {"distance_max_m": {"objet": "lune", "m": 3}}}, "pas 1 : objet inconnu « lune » (carte chantiers)"),
     ({"dire": "a", "delai_max_s": 5}, "pas 1 : « delai_max_s » sert à « attendre » ou à « quand »"),
@@ -128,6 +128,25 @@ def test_attente_du_goto_sort_sur_un_refus_sans_avertissement(tmp_path):
     texte = (tmp_path / "deroule.md").read_text(encoding="utf-8")
     assert "⚠️" not in texte
     assert texte.count("refusé") == 1
+
+
+def _fmt_avec(*lignes):
+    f = ss.Formateur()
+    for l in lignes:
+        f.texte(l)
+    return f
+
+
+def test_sans_panne_conversation():
+    q = {"sans_panne_conversation": True}
+    chat = _panne("fault_start", "f1", "chat", {"op": "deaf", "params": {}}, 100.0)
+    assert ss.condition_ok(q, None, POIS, "on", "1", panne_chat=_fmt_avec(chat).panne_chat_en_cours()) is False
+    pause = _fmt_avec(_panne("fault_start", "f2", "pause", {}, 100.0))
+    assert ss.condition_ok(q, None, POIS, "on", "1", panne_chat=pause.panne_chat_en_cours()) is True
+    fini = _fmt_avec(chat, _panne("fault_stop", "f1", "chat", {"op": "deaf", "params": {}}, 130.0))
+    assert ss.condition_ok(q, None, POIS, "on", "1", panne_chat=fini.panne_chat_en_cours()) is True
+    # sans la clé, une panne chat ne bloque rien
+    assert ss.condition_ok({"en_marche": True}, None, POIS, "on", "1", panne_chat=True)
 
 
 def ligne(topic, msg, stamp=100.0):

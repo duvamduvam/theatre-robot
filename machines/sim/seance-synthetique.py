@@ -21,8 +21,11 @@ Scénario (format minimal, rien d'un langage de script) :
      {"dire": "...", "quand": {"distance_max_m": {"objet": "table_basse", "m": 9}, "en_marche": true},
       "delai_max_s": 120}]}
 `quand` (dire ou bouton) : distance_max_m (pose vraie, ancre du POI de la carte) et/ou en_marche
-(route on ET vitesse > 0 ou inconnue, comme le corps). `attendre: route_goto_result` sort aussi
-sur un refus du corps (réponse « dropped » à un aller_voir : pas de goto, journalisé). Délai dépassé : on le note dans le déroulé et on continue (la phrase
+(route on ET vitesse > 0 ou inconnue, comme le corps) et/ou sans_panne_conversation (aucune panne
+de type chat de la régie en cours : deaf, garble, mute, delay, phantom... ; une panne pause ne compte
+pas ; T136 : les questions de mémoire tombaient dans une panne). `attendre: route_goto_result` sort
+aussi sur un refus du corps (réponse « dropped » à un aller_voir : pas de goto, journalisé). Délai
+dépassé : on le note dans le déroulé et on continue (la phrase
 est alors dite quand même). SIM-ONLY, domaine 43. Le verrou ~/tmp/didier/sim-occupee est pris au
 début et rendu à la fin ; pris par un autre, l'outil refuse. Tests : packages/didier_core/test/unit/
 test_seance_synthetique.py.
@@ -133,10 +136,11 @@ def _pas(i: int, p, pois) -> None:
 
 
 def _quand(quoi: str, q, pois) -> None:
-    if not isinstance(q, dict) or not q or set(q) - {"distance_max_m", "en_marche"}:
-        raise ValueError(f"{quoi} : « quand » = distance_max_m et/ou en_marche, rien d'autre")
-    if "en_marche" in q and q["en_marche"] is not True:
-        raise ValueError(f"{quoi} : « en_marche » vaut true")
+    if not isinstance(q, dict) or not q or set(q) - {"distance_max_m", "en_marche", "sans_panne_conversation"}:
+        raise ValueError(f"{quoi} : « quand » = distance_max_m, en_marche et/ou sans_panne_conversation, rien d'autre")
+    for cle in ("en_marche", "sans_panne_conversation"):
+        if cle in q and q[cle] is not True:
+            raise ValueError(f"{quoi} : « {cle} » vaut true")
     if "distance_max_m" in q:
         d = q["distance_max_m"]
         if not (isinstance(d, dict) and set(d) == {"objet", "m"} and isinstance(d["objet"], str)
@@ -177,13 +181,16 @@ def refus_goto(reponse) -> bool:
             and (reponse.get("demande") or {}).get("cmd") == "aller_voir")
 
 
-def condition_ok(quand: dict, pose, pois: dict, route_state, route_speed) -> bool:
-    """Toutes les conditions de `quand` tenues ; pose inconnue = distance non tenue."""
+def condition_ok(quand: dict, pose, pois: dict, route_state, route_speed, panne_chat: bool = False) -> bool:
+    """Toutes les conditions de `quand` tenues ; pose inconnue = distance non tenue.
+    `panne_chat` : une panne de type chat est en cours (Formateur.panne_chat_en_cours)."""
     if "distance_max_m" in quand:
         d = quand["distance_max_m"]
         if pose is None or math.dist(pose[:2], pois[d["objet"]]) > d["m"]:
             return False
     if quand.get("en_marche") and not en_marche(route_state, route_speed):
+        return False
+    if quand.get("sans_panne_conversation") and panne_chat:
         return False
     return True
 
@@ -305,6 +312,10 @@ class Formateur:
         if any(libelle == "chat/garble" for libelle, _ in self.pannes.values()):
             return " (injecté : garble)"
         return ""
+
+    def panne_chat_en_cours(self) -> bool:
+        """Une panne de type chat (libellé « chat » ou « chat/<op> ») a commencé et pas fini."""
+        return any(libelle == "chat" or libelle.startswith("chat/") for libelle, _ in self.pannes.values())
 
     def _panne(self, j: dict, stamp: float):
         """Lignes PANNE début/fin depuis le journal du régisseur (fault_start, fault_stop)."""
@@ -545,7 +556,8 @@ class Seance:
             if "quand" in p:
                 delai = p.get("delai_max_s", DELAI_QUAND_DEFAUT_S)
                 if not self.attendre_jusqua(lambda: condition_ok(p["quand"], self.pose, self.pois,
-                                                                 self.etat["route_state"], self.etat["route_speed"]), delai):
+                                                                 self.etat["route_state"], self.etat["route_speed"],
+                                                                 self.fmt.panne_chat_en_cours()), delai):
                     self.ecrire(f"⚠️ délai dépassé ({delai:g} s) : condition {_compact(p['quand'])} jamais tenue, pas {i} joué quand même")
             if "dire" in p:
                 self.dire(p["dire"])
