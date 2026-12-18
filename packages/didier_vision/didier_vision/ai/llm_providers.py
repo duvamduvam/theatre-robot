@@ -38,6 +38,7 @@ SECRETS : la clé n'est JAMAIS journalisée ni mise dans un message d'erreur —
 from __future__ import annotations
 
 import logging
+import time
 from typing import Callable, Iterator, Optional
 
 from didier_vision.ai import outils
@@ -205,9 +206,19 @@ def is_fallback_error(exc: BaseException) -> bool:
         status = exc.status_code
         if status in (408, 429) or status >= 500:
             return True
-        if status == 400 and "credit balance" in str(getattr(exc, "message", "")).lower():
+        if is_credit_epuise(exc):
             return True
     return False
+
+
+def is_credit_epuise(exc: BaseException) -> bool:
+    """Vrai si Anthropic refuse l'appel faute de crédit prépayé (400 « credit balance »)."""
+    try:
+        import anthropic
+    except ImportError:  # pragma: no cover - voir is_fallback_error
+        return False
+    return (isinstance(exc, anthropic.APIStatusError) and exc.status_code == 400
+            and "credit balance" in str(getattr(exc, "message", "")).lower())
 
 
 def describe_error(exc: BaseException) -> str:
@@ -216,6 +227,43 @@ def describe_error(exc: BaseException) -> str:
     corps de la réponse."""
     status = getattr(exc, "status_code", None)
     return type(exc).__name__ + (f" (HTTP {status})" if isinstance(status, int) else "")
+
+
+# T140 : une fois le crédit Anthropic connu épuisé, on ne le retente pas à chaque appel (~0,7 s
+# d'aller-retour raté, ~150 avertissements par séance) : les appels vont DIRECTEMENT au secours
+# pendant ce délai, puis UN essai Anthropic décide (réussi : retour normal ; échec crédit : nouveau
+# délai). Le recharger le crédit prend un geste de David : 15 min suffisent à le reprendre.
+DELAI_CREDIT_EPUISE_S = 15 * 60
+
+
+class MemoireCredit:
+    """Mémoire « crédit Anthropic épuisé » ; l'horloge est injectable (tests)."""
+
+    def __init__(self, horloge: Callable[[], float] = time.monotonic,
+                 delai_s: float = DELAI_CREDIT_EPUISE_S):
+        self._horloge, self._delai_s = horloge, delai_s
+        self._jusqu: Optional[float] = None     # None = crédit réputé disponible
+
+    def epuise(self) -> bool:
+        """Vrai tant que le délai court : Anthropic est à sauter."""
+        return self._jusqu is not None and self._horloge() < self._jusqu
+
+    def poser(self) -> None:
+        """Échec pour crédit épuisé : (re)lance le délai ; un seul WARNING, à la transition."""
+        if self._jusqu is None:
+            logger.warning("crédit Anthropic épuisé : appels envoyés directement au secours "
+                           "pendant %d min, puis un essai", self._delai_s // 60)
+        self._jusqu = self._horloge() + self._delai_s
+
+    def effacer(self) -> None:
+        """Anthropic a répondu : retour normal (journalisé une fois)."""
+        if self._jusqu is not None:
+            self._jusqu = None
+            logger.info("crédit Anthropic de nouveau disponible : retour à Anthropic")
+
+
+# État partagé par tout le processus : la bouche et la réflexion passent par les mêmes bascules.
+credit = MemoireCredit()
 
 
 class AnthropicBackend:
@@ -386,51 +434,83 @@ def _choix(model: str, choix: dict) -> dict:
     return dict(choix)
 
 
-def stream_with_fallback(backends: list, ouvrir: Callable, used: Optional[list] = None) -> Iterator:
+def _a_sauter(backend, index: int, backends: list, memoire: MemoireCredit) -> bool:
+    """Anthropic est sauté si son crédit est épuisé ET qu'un secours le suit (sans secours :
+    comportement d'avant, on essaie)."""
+    return (backend.name == PROVIDER_ANTHROPIC and index < len(backends) - 1
+            and memoire.epuise())
+
+
+def _a_repondu(backend, memoire: MemoireCredit) -> None:
+    if backend.name == PROVIDER_ANTHROPIC:
+        memoire.effacer()
+
+
+def _journaliser_bascule(exc: BaseException, backend, secours, memoire: MemoireCredit) -> None:
+    """Crédit épuisé : mémoire posée (son WARNING unique tient lieu de journal). Autre échec :
+    WARNING par appel, sans contenu."""
+    if is_credit_epuise(exc):
+        memoire.poser()
+        return
+    logger.warning("LLM %s (%s) en échec : %s — bascule de secours sur %s (%s)",
+                   backend.name, backend.model, describe_error(exc), secours.name, secours.model)
+
+
+def stream_with_fallback(backends: list, ouvrir: Callable, used: Optional[list] = None,
+                         memoire: Optional[MemoireCredit] = None) -> Iterator:
     """Événements du premier fournisseur qui répond ; `ouvrir(backend)` rend son itérateur (la
     requête peut différer d'un fournisseur à l'autre : le secours est en parole seule). Bascule
     sur le suivant SEULEMENT si l'échec arrive AVANT le premier événement (après, des mots sont
     peut-être déjà partis au haut-parleur, ou un geste au corps : on ne recommence pas) et si
     is_fallback_error l'autorise ; journalisée en WARNING sans contenu. `used` (liste) reçoit le
-    fournisseur (objet) qui a effectivement servi."""
+    fournisseur (objet) qui a effectivement servi. `memoire` (défaut : `credit`, celle du
+    processus) fait sauter Anthropic quand son crédit est connu épuisé (T140)."""
+    memoire = credit if memoire is None else memoire
     for index, backend in enumerate(backends):
+        if _a_sauter(backend, index, backends, memoire):
+            continue
         produced = False
         events = ouvrir(backend)
         try:
             for event in events:
-                if not produced and used is not None:
-                    used.append(backend)
+                if not produced:
+                    _a_repondu(backend, memoire)
+                    if used is not None:
+                        used.append(backend)
                 produced = True
                 yield event
-            if not produced and used is not None:
-                used.append(backend)
+            if not produced:
+                _a_repondu(backend, memoire)
+                if used is not None:
+                    used.append(backend)
             return
         except Exception as exc:
             last = index == len(backends) - 1
             if produced or last or not is_fallback_error(exc):
                 raise
-            logger.warning("LLM %s (%s) en échec : %s — bascule de secours sur %s (%s)",
-                           backend.name, backend.model, describe_error(exc),
-                           backends[index + 1].name, backends[index + 1].model)
+            _journaliser_bascule(exc, backend, backends[index + 1], memoire)
         finally:
             # Réplique interrompue (« stop » : le moteur ferme le flux) ou échec : le flux HTTP
             # du fournisseur est fermé tout de suite.
             events.close()
 
 
-def complete_with_fallback(backends: list, messages: list, max_tokens: int) -> tuple:
+def complete_with_fallback(backends: list, messages: list, max_tokens: int,
+                           memoire: Optional[MemoireCredit] = None) -> tuple:
     """(texte, stop_reason, fournisseur) du premier fournisseur qui répond —
     mêmes règles de bascule que stream_with_fallback."""
+    memoire = credit if memoire is None else memoire
     for index, backend in enumerate(backends):
+        if _a_sauter(backend, index, backends, memoire):
+            continue
         try:
             text, stop_reason = backend.complete(messages, max_tokens)
+            _a_repondu(backend, memoire)
             return text, stop_reason, backend.name
         except Exception as exc:
             if index == len(backends) - 1 or not is_fallback_error(exc):
                 raise
-            logger.warning("LLM %s (%s) en échec : %s — bascule de secours sur %s (%s)",
-                           backend.name, backend.model, describe_error(exc),
-                           backends[index + 1].name, backends[index + 1].model)
+            _journaliser_bascule(exc, backend, backends[index + 1], memoire)
     raise RuntimeError("aucun fournisseur LLM")  # pragma: no cover - liste vide
 
 

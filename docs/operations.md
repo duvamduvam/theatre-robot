@@ -629,6 +629,11 @@ fournisseur de ce qu'Anthropic ne fait pas (STT Voxtral, modèles non Claude). C
   autre 400/404 (requête fausse) remonte. Journal : `LLM anthropic (claude-haiku-5-5) en échec :
   APIConnectionError — bascule de secours sur openrouter (…)` — classe et code HTTP seulement,
   jamais le corps ni la clé (test au vrai client, journaux du SDK en débogage compris).
+  **Crédit épuisé (T140)** : le 400 « credit balance » est journalisé UNE fois en WARNING
+  (`crédit Anthropic épuisé`), puis les appels (bouche et réflexion, état commun au processus)
+  vont directement à OpenRouter pendant 15 min (`DELAI_CREDIT_EPUISE_S`) ; ensuite un seul essai
+  Anthropic : réussi = retour normal (INFO), échec pour crédit = nouveau délai. Les 429/5xx/réseau
+  restent décidés par appel ; sans secours configuré, rien ne change.
 - **Où on le voit** : ligne `chat démarré (… llm=anthropic:claude-haiku-5-5 puis
   openrouter:anthropic/claude-haiku-5.5 …)`, page scène (chaîne `chat_audio_chain` :
   « claude-haiku-5-5 (Anthropic, secours OpenRouter) »), `reflection prêt : … fournisseur=…`.

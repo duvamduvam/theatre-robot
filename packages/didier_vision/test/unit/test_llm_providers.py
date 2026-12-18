@@ -141,6 +141,12 @@ def test_description_d_erreur_sans_contenu():
     assert lp.describe_error(exc) == "RateLimitError (HTTP 429)"
 
 
+@pytest.fixture(autouse=True)
+def _credit_du_processus_vierge(monkeypatch):
+    """La mémoire de crédit du processus (T140) ne fuit pas d'un test à l'autre."""
+    monkeypatch.setattr(lp, "credit", lp.MemoireCredit())
+
+
 # --- faux fournisseurs -------------------------------------------------------------------
 
 class _Fournisseur:
@@ -218,6 +224,98 @@ def test_bascule_non_streamee_reflexion():
     a = _Fournisseur("anthropic", echec=_status(anthropic.InternalServerError, 503))
     o = _Fournisseur("openrouter", ['{"situation": "s"}'])
     assert lp.complete_with_fallback([a, o], [], 10) == ('{"situation": "s"}', "end_turn", "openrouter")
+
+
+# --- T140 : mémoire « crédit Anthropic épuisé » -----------------------------------------------
+
+class _Horloge:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def _credit_epuise():
+    return _status(anthropic.BadRequestError, 400, "Your credit balance is too low")
+
+
+def _appel_stream(a, o, memoire):
+    return list(lp.stream_with_fallback([a, o], _ouvrir, memoire=memoire))
+
+
+def test_credit_epuise_secours_et_un_seul_avertissement(caplog):
+    memoire = lp.MemoireCredit(_Horloge())
+    a = _Fournisseur("anthropic", echec=_credit_epuise())
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
+    with caplog.at_level(logging.INFO, logger="didier_vision.ai.llm_providers"):
+        assert _appel_stream(a, o, memoire) == DIRE_EVENTS
+        assert _appel_stream(a, o, memoire) == DIRE_EVENTS
+    avertissements = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avertissements) == 1
+    assert "crédit Anthropic épuisé" in avertissements[0].getMessage()
+    assert "credit balance" not in caplog.text      # jamais le contenu de la réponse
+
+
+def test_credit_epuise_anthropic_non_appele_dans_le_delai():
+    h = _Horloge()
+    memoire = lp.MemoireCredit(h)
+    a = _Fournisseur("anthropic", echec=_credit_epuise())
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
+    _appel_stream(a, o, memoire)
+    h.t += lp.DELAI_CREDIT_EPUISE_S - 1
+    _appel_stream(a, o, memoire)
+    assert a.appels == 1 and o.appels == 2
+
+
+def test_credit_epuise_reessai_apres_le_delai_puis_retour_normal(caplog):
+    h = _Horloge()
+    memoire = lp.MemoireCredit(h)
+    a = _Fournisseur("anthropic", echec=_credit_epuise())
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
+    _appel_stream(a, o, memoire)
+    h.t += lp.DELAI_CREDIT_EPUISE_S + 1
+    _appel_stream(a, o, memoire)            # un essai, échoue encore : nouveau délai
+    assert a.appels == 2
+    _appel_stream(a, o, memoire)
+    assert a.appels == 2
+    h.t += lp.DELAI_CREDIT_EPUISE_S + 1
+    a._echec = None                          # crédit rechargé
+    a._events = DIRE_EVENTS
+    with caplog.at_level(logging.INFO, logger="didier_vision.ai.llm_providers"):
+        assert _appel_stream(a, o, memoire) == DIRE_EVENTS
+        _appel_stream(a, o, memoire)
+    assert a.appels == 4 and not memoire.epuise()
+    assert sum("de nouveau disponible" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_credit_epuise_meme_memoire_pour_la_reflexion():
+    memoire = lp.MemoireCredit(_Horloge())
+    a = _Fournisseur("anthropic", echec=_credit_epuise())
+    o = _Fournisseur("openrouter", ['{"situation": "s"}'])
+    assert lp.complete_with_fallback([a, o], [], 10, memoire=memoire)[2] == "openrouter"
+    assert lp.complete_with_fallback([a, o], [], 10, memoire=memoire)[2] == "openrouter"
+    assert a.appels == 1
+
+
+def test_429_ne_pose_pas_la_memoire(caplog):
+    memoire = lp.MemoireCredit(_Horloge())
+    a = _Fournisseur("anthropic", echec=_status(anthropic.RateLimitError, 429))
+    o = _Fournisseur("openrouter", DIRE_EVENTS)
+    with caplog.at_level(logging.WARNING, logger="didier_vision.ai.llm_providers"):
+        _appel_stream(a, o, memoire)
+        _appel_stream(a, o, memoire)
+    assert a.appels == 2 and not memoire.epuise()
+    assert caplog.text.count("bascule de secours") == 2
+
+
+def test_credit_epuise_sans_secours_comportement_inchange():
+    memoire = lp.MemoireCredit(_Horloge())
+    a = _Fournisseur("anthropic", echec=_credit_epuise())
+    for _ in range(2):
+        with pytest.raises(anthropic.BadRequestError):
+            list(lp.stream_with_fallback([a], _ouvrir, memoire=memoire))
+    assert a.appels == 2 and not memoire.epuise()
 
 
 # --- StreamingBrain / Reflector branchés sur Anthropic (faux client SDK) --------------------
