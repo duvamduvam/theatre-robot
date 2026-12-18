@@ -21,7 +21,8 @@ Scénario (format minimal, rien d'un langage de script) :
      {"dire": "...", "quand": {"distance_max_m": {"objet": "table_basse", "m": 9}, "en_marche": true},
       "delai_max_s": 120}]}
 `quand` (dire ou bouton) : distance_max_m (pose vraie, ancre du POI de la carte) et/ou en_marche
-(route on ET vitesse > 0). Délai dépassé : on le note dans le déroulé et on continue (la phrase
+(route on ET vitesse > 0 ou inconnue, comme le corps). `attendre: route_goto_result` sort aussi
+sur un refus du corps (réponse « dropped » à un aller_voir : pas de goto, journalisé). Délai dépassé : on le note dans le déroulé et on continue (la phrase
 est alors dite quand même). SIM-ONLY, domaine 43. Le verrou ~/tmp/didier/sim-occupee est pris au
 début et rendu à la fin ; pris par un autre, l'outil refuse. Tests : packages/didier_core/test/unit/
 test_seance_synthetique.py.
@@ -157,13 +158,23 @@ def charger_pois(chemin: Path = POIS_YAML) -> dict:
 
 
 def en_marche(route_state, route_speed) -> bool:
-    """Didier ROULE : route on ET vitesse > 0 (même règle que validate-conversation.sh)."""
+    """Didier ROULE : route on ET vitesse > 0, vitesse INCONNUE comprise (même règle que le corps,
+    `Situation.moving` de didier_vision/ai/situation.py : route_speed n'est pas latché, il peut ne
+    jamais avoir été reçu alors que la route roule ; T154)."""
     if route_state != "on":
         return False
+    if route_speed is None:
+        return True
     try:
         return float(route_speed) > 0.0
     except (TypeError, ValueError):
         return False
+
+
+def refus_goto(reponse) -> bool:
+    """Réponse du corps (JSON déjà lu) qui refuse un « aller voir » : aucun goto ne suivra (T154)."""
+    return (isinstance(reponse, dict) and reponse.get("effect") == "dropped"
+            and (reponse.get("demande") or {}).get("cmd") == "aller_voir")
 
 
 def condition_ok(quand: dict, pose, pois: dict, route_state, route_speed) -> bool:
@@ -383,6 +394,7 @@ class Seance:
         self.fmt = Formateur()
         self.etat = {"route_state": None, "route_speed": None, "chat_state": None}
         self.recu: dict[str, float] = {}      # topic relatif -> stamp du dernier message
+        self.refus_goto_stamp = 0.0           # stamp du dernier aller_voir refusé par le corps
         self.offset = 0
         self.cap: Path | None = None          # dossier des captures vu de l'hôte
         self.pose = None
@@ -446,6 +458,8 @@ class Seance:
         msg = ligne["payload"].get("msg")
         if topic in self.etat:
             self.etat[topic] = msg
+        if topic == "rehearsal/chat_move_reply" and refus_goto(_json(msg)):
+            self.refus_goto_stamp = ligne["stamp"]
         if topic == "corps/etat":
             j = _json(msg)
             self.cause_corps = j.get("cause") if isinstance(j, dict) else None
@@ -541,8 +555,12 @@ class Seance:
                 self.dormir(p["attendre_s"])
             else:
                 depuis = time.time()
-                if not self.attendre_jusqua(lambda: self.recu.get(p["attendre"], 0) > depuis, p["delai_max_s"]):
+                refus = p["attendre"] == "route_goto_result"
+                if not self.attendre_jusqua(lambda: self.recu.get(p["attendre"], 0) > depuis
+                                            or (refus and self.refus_goto_stamp > depuis), p["delai_max_s"]):
                     self.ecrire(f"⚠️ délai dépassé ({p['delai_max_s']:g} s) : rien reçu sur {p['attendre']}")
+                elif refus and self.recu.get(p["attendre"], 0) <= depuis:
+                    self.ecrire("attente de route_goto_result close : le corps a refusé l'aller_voir (aucun goto émis)")
 
 
 def _docker_monde(cmd: str, delai: float) -> subprocess.CompletedProcess:
