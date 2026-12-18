@@ -334,10 +334,10 @@ texte(t3[7][0] + 12, t3[7][1] + 4, "3 libres", 11, couleur="#ffc68a", halo="#4a4
 # ---------------------------------------------------------------- montées vers la boîte (dessinées en dernier : elles passent en pont)
 # 24 V : P40, de la barre de la caisse au rail de la boîte, par le bord droit
 cable("P40", [(g4[0] + 19, g4[1]), (P40_X, g4[1]), (P40_X, g1[1]), (g1[0] + 19, g1[1])], (1700, g4[1] - 5))
-# 12 V contrôle : P17 passe par le fusible amont 15 A, qui alimente le goujon (le rail)
+# 12 V contrôle : P17 passe par le fusible amont 10 A, qui alimente le goujon (le rail)
 cable("P17", [(530, 1180), (530, 1140), (1050, 1140), (1050, 765), (1043, 765)], (560, 1135))
 rect(1001, 755, 42, 20, "#fff", J)
-texte(1022, 770, "15 A", 12, "middle", True)
+texte(1022, 770, "10 A", 12, "middle", True)
 texte(1022, 795, "fusible amont", 11, "middle", couleur=J)
 fil([(1001, 765), (980, 765), (980, gb[1]), (gb[0] + 19, gb[1])], J)
 # 5 V contrôle : P19 entre par le bas du fusible 10 A

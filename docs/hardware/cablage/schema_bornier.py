@@ -10,7 +10,7 @@ de l'étude §6 (une cosse par domaine), et cela évite de saturer la barre.
 
 Un seul point de distribution (David, 03/12) : la boîte du bas du torse reçoit un câble par
 convertisseur et porte tous les départs ; la caisse garde la barre 24 V permanente (fils courts
-vers les convertisseurs) et le 24 V moteurs. Sur le 12 V contrôle, le fusible amont 15 A est
+vers les convertisseurs) et le 24 V moteurs. Sur le 12 V contrôle, le fusible amont 10 A est
 sur l'entrée (P17) : P18 part du rail sans second fusible.
 
 Usage : python3 schema_bornier.py
@@ -27,7 +27,7 @@ R, M, J, A, B = "#c00000", "#e07000", "#a08a00", "#7a2fb0", "#1f5fd0"
 BOITE = (                                # (nom, couleur, entrée, sorties) ; None = emplacement libre
     ("24 V", R, ["P40, barre caisse"], (("P14", "Routeur", ""), ("P37", "Carte Puissance", "amont 24 V"),
      None, None)),
-    ("12 V CONTRÔLE", J, ["P17, amont 15 A"], (("P18", "Carte Puissance", "J20"),
+    ("12 V CONTRÔLE", J, ["P17, amont 10 A"], (("P18", "Carte Puissance", "J20"),
      ("P25", "Carte Puissance", "J28"), ("P36", "Carte Puissance", "J21 sécurité"), None)),
     ("12 V AUDIO", A, ["P42, SD-150B-12"], (("P28", "Ampli", "Focal"), ("P29", "Carte", "Audio"),
      ("P30", "VoiceTone", ""), None)),

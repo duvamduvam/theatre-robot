@@ -432,11 +432,22 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
 1. `schema-dessus.svg` dessine encore des platines Blue Sea : à redessiner sur les boîtes imprimées ;
 2. la caisse garde ses barres schématiques : boîte `permanent` (départs des 4 convertisseurs
    et de P40, entrée et relais sur vis M5) à dessiner dans la même famille, `moteurs` existe ;
-3. fusible amont 12 V de **15 A** (cahier P17) dans un porte-fusible 5×20 donné pour **10 A** :
-   le README de la boîte propose 10 A (la SD-50B-12 ne sort que 4,2 A) — à trancher ;
+3. ✅ fusible amont 12 V ramené de 15 à **10 A** (David, 18/12) : le porte-fusible 5×20 tient 10 A,
+   et la SD-50B-12 ne sort que 4,2 A ;
 4. `plan-boites.png` (ce qui se branche où) à régénérer pour `controle` et `audio` ;
-5. cotes encore en hypothèse dans le `.scad` : `DEMI_EMBASE`, `FUS_D`, `FUS_TETE` (à mesurer sur
-   les pièces), et la fixation de la boîte au pan.
+5. **cotes à mesurer par David avant d'imprimer** (le `.scad` les porte en hypothèse) :
+
+   | Pièce | Cote | Valeur supposée | Variable |
+   |---|---|---|---|
+   | Embase verte 2 points à brides | longueur totale de la bride | 28 | `2 × DEMI_EMBASE` |
+   | | entraxe des deux trous de fixation, et leur Ø | 20, Ø5 | `TROU_ECART`, `TROU_D` |
+   | | corps qui passe dans la plaque (largeur × longueur) | 9 × 14 | `FENTE_X`, `FENTE_Y` |
+   | Porte-fusible 5×20 de panneau | Ø du filetage | 12,5 | `FUS_D` |
+   | | longueur du filetage sous la tête (épaisseur de panneau admise) | ≥ 2 | `FUS_EP` |
+   | | Ø de la tête | 15 | `FUS_TETE` |
+   | | Ø de l'écrou sur les pointes | < 18 | `FUS_LAM` |
+   | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | M5 et M6 | `COSSE_D`, `ETOILE_D` |
+   | Boîte grise du coffre | comment elle est fixée (vis, pattes, entraxe) | ? | fixation au pan |
 
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
 sujets où une bonne intention refait la boucle qu'elle voulait supprimer. **À mesurer après** :

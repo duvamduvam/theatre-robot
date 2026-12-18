@@ -402,7 +402,7 @@ GRILLE = {
         (0, "C1"): ("embase", "Routeur"), (0, "F1"): ("fusible", "3 A"),
         (0, "C2"): ("embase", "Puissance 24 V"), (0, "F2"): ("fusible", "1 A"), (0, "C3"): ("embase", "ENTREE 24 V"),
         (1, "C1"): ("embase", "Puissance J28"), (1, "F1"): ("fusible", "10 A"),
-        (1, "C2"): ("embase", "Puissance J20 12 V"), (1, "F2"): ("fusible", "15 A"), (1, "C3"): ("embase", "ENTREE 12 V"),
+        (1, "C2"): ("embase", "Puissance J20 12 V"), (1, "F2"): ("fusible", "10 A"), (1, "C3"): ("embase", "ENTREE 12 V"),
         (2, "C1"): ("embase", "Puissance J21"), (2, "F1"): ("fusible", "3 A"),
         (3, "C2"): ("embase", "Puissance J20 5 V"), (3, "F2"): ("fusible", "10 A"), (3, "C3"): ("embase", "ENTREE 5 V"),
         (4, "C2"): ("embase", "Pi 5"), (4, "F2"): ("fusible", "10 A"), (4, "C3"): ("embase", "ENTREE 5 V"),

@@ -165,12 +165,12 @@ cable("P37", [(RX, 575), (1039, 575)], RX + 6)
 fusible(1060, 575, LIGNES["P37"]["fusible_A"], COULEUR["24V"])
 cable("P15", [(1081, 575), (CH_X, 575)], 1088)
 
-# Rail 12 V contrôle : derrière le fusible amont 15 A, dans la boîte
+# Rail 12 V contrôle : derrière le fusible amont 10 A, dans la boîte
 fusible(780, 635, LIGNES["P17"]["fusible_A"], COULEUR["12V"])
 cable("P17", [(CONV_X + CONV_L, 635), (759, 635)], CONV_X + CONV_L + 6)
 trait([(801, 635), (RX, 635)], COULEUR["12V"])
 rail("rail 12 V contrôle", COULEUR["12V"], 635, 735)
-cable("P18", [(RX, 635), (CH_X, 635)], RX + 78)   # départ direct : son fusible est l'amont 15 A
+cable("P18", [(RX, 635), (CH_X, 635)], RX + 78)   # départ direct : son fusible est l'amont 10 A
 depart("P25", 685)
 depart("P36", 735)                                # départ dédié de la boucle d'arrêt (12V-SECU)
 
