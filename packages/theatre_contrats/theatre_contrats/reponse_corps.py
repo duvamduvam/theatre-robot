@@ -77,6 +77,8 @@ REFUS_PHRASES = {
     "invalid": "la demande est incompréhensible",
     "illisible": "la demande est incompréhensible",
     "recul": "tu ne sais pas reculer",
+    # T132 (17/12) : « avancer » refusé, Didier est déjà au bord du couloir du tracé dans ce cap.
+    "bord_du_chemin": "tu es au bord du chemin : tu ne vas pas plus loin par là",
     "hors_bornes": "c'est plus que ce que ton corps sait faire en un geste",
     "corps_indisponible": "ton corps redémarre : il ne peut pas bouger pour l'instant",
     # Regard refusé par le sélecteur (lot S4-b, étude S4 §6).

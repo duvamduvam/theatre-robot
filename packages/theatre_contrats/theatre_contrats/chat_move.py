@@ -95,7 +95,7 @@ CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)
 #    no_pose | too_far | hors_seance — lot S1 : geste d'origine « didier » hors séance —
 #    | corps_indisponible — 28/11 : route_driver tué par une panne, pas encore rené
 #    — S4-f : un aller_voir marqué CHAT_MOVE_DEJA_LA est « accepted », arrivée à 0 m),
-#    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens) ;
+#    reason = sous-raison d'invalid (illisible, hors_bornes, recul, sens, bord_du_chemin) ;
 #  - source "jeu" (sélecteur didier_jeu) : la demande de la bouche
 #    n'a PAS été transmise (effect "dropped", reason = CHAT_MOVE_REPLY_JEU_REASONS)
 #    ou le régisseur s'est tu (effect "no_reply"). Lot S2a (27/11, spec-S2 §3) : le
@@ -179,6 +179,9 @@ CHAT_MOVE_REPLY_DERNIERE = "derniere"
 # s'arrête au dernier point du couloir. La réponse « accepted » du régisseur porte alors
 # "bord_du_chemin" = sa distance à l'objet à l'arrêt (m, 0,1) : la fin du geste le dit (« tu t'es arrêté
 # au bord du chemin, il est encore à X m »), jamais « tu es arrivé ».
+# « Avancer » aussi (T132, 17/12) : une ligne droite qui sortirait du couloir est raccourcie à son
+# dernier point ; "accepted" porte alors "bord_du_chemin" = les mètres NON faits (« il te manquait X m »)
+# et `name` celui de l'ordre raccourci. Moins de 0,1 m permis : refus invalid / "bord_du_chemin".
 CHAT_MOVE_REPLY_BORD_DU_CHEMIN = "bord_du_chemin"
 # NUMÉRO de demande (lot S4-b, T105) : champ OPTIONNEL "n" (entier) de toute demande de la bouche.
 # Les réponses (chat_move_reply), l'issue du geste dans corps/etat et les ré-émissions du sélecteur

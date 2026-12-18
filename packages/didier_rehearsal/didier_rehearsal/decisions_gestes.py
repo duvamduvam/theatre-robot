@@ -244,6 +244,22 @@ def distance_au_trace(trace, x: float, y: float) -> float:
     return meilleure
 
 
+def parcours_dans_le_couloir(trace, x: float, y: float, ux: float, uy: float, trajet: float) -> float:
+    """Mètres (au plus `trajet`) que Didier fait en ligne droite de (x, y), selon le vecteur unitaire
+    (ux, uy), sans sortir du couloir, examinés au pas de COULOIR_PAS_M : `trajet` s'il y reste
+    entier, sinon le DERNIER point qui y reste. Limite = COULOIR_M, ou la distance de départ au tracé
+    si Didier en est déjà plus loin (il ne s'en éloigne jamais plus). Règle commune à « aller voir »
+    et « avancer » (T132, 17/12). `trace` : au moins 2 points."""
+    limite = max(COULOIR_M, distance_au_trace(trace, x, y))
+    fait = 0.0
+    while fait < trajet:
+        t = min(trajet, fait + COULOIR_PAS_M)
+        if distance_au_trace(trace, x + t * ux, y + t * uy) > limite:
+            return fait
+        fait = t
+    return trajet
+
+
 def arret_dans_le_couloir(pose, objet, standoff: float, trace) -> tuple[float, bool]:
     """(standoff, tronqué) : Didier va tout droit de `pose` vers (objet.x, objet.y) et s'arrête à
     `standoff` m de lui (goto.py) ; si ce trajet sort du couloir, il s'arrête au DERNIER point qui y
@@ -254,15 +270,9 @@ def arret_dans_le_couloir(pose, objet, standoff: float, trace) -> tuple[float, b
     trajet = d - standoff
     if len(trace) < 2 or trajet <= 0:
         return standoff, False
-    ux, uy = (objet.x - pose[0]) / d, (objet.y - pose[1]) / d
-    limite = max(COULOIR_M, distance_au_trace(trace, pose[0], pose[1]))
-    fait = 0.0
-    while fait < trajet:
-        t = min(trajet, fait + COULOIR_PAS_M)
-        if distance_au_trace(trace, pose[0] + t * ux, pose[1] + t * uy) > limite:
-            return round(d - fait, 2), True
-        fait = t
-    return standoff, False
+    fait = parcours_dans_le_couloir(trace, pose[0], pose[1], (objet.x - pose[0]) / d, (objet.y - pose[1]) / d,
+                                    trajet)
+    return (standoff, False) if fait >= trajet else (round(d - fait, 2), True)
 
 
 def arret_aller_voir(objet, distance: float, pose, garde_corps_m: float, rang, trace):
@@ -282,9 +292,10 @@ def arret_aller_voir(objet, distance: float, pose, garde_corps_m: float, rang, t
 class GestureDecision:
     # "accepted" | "invalid" | "route_off_by_david" | "no_pose"
     effect: str
-    reason: str | None = None   # invalid : "illisible" | "hors_bornes" | "recul"
+    reason: str | None = None   # invalid : "illisible" | "hors_bornes" | "recul" | "bord_du_chemin"
     name: str | None = None     # nom de la manœuvre — MÊME texte que route_driver (goto.*_name)
     order: str | None = None    # payload route_goto, si accepté
+    reste_m: float | None = None  # « avancer » raccourci au bord du couloir : mètres non faits (T132)
 
 
 def _number(value) -> float | None:
@@ -329,11 +340,21 @@ def decide_turn(intent: dict, *, pose_known: bool, off_by_david: bool) -> Gestur
     return _gesture(turn_name(rad), {"turn_rad": rad}, pose_known=pose_known, off_by_david=off_by_david)
 
 
-def decide_forward(intent: dict, *, pose_known: bool, off_by_david: bool) -> GestureDecision:
+def decide_forward(intent: dict, *, pose, trace, off_by_david: bool) -> GestureDecision:
     """« Avancer » (spec §7.3) : {"metres": m}, FORWARD_MIN_M ≤ m ≤ FORWARD_MAX_M.
     Négatif -> refus « recul » (on ne recule pas), sous 0,1 m ou trop loin ->
-    « hors_bornes ».
-    Ordre : {"forward_m": m}."""
+    « hors_bornes ». Puis route OFF par David ; pas de pose fraîche ou cap refusé
+    (cap_odometrie) -> « no_pose ». Ordre : {"forward_m": m, "heading_rad": cap}.
+
+    CAP DE L'ORDRE (relecture adverse T132 C1, 17/12) : l'ordre porte le cap lu ICI, et goto suit
+    ce cap (il s'y aligne d'abord si Didier a tourné entre-temps) : le couloir est jugé sur la ligne
+    droite réellement faite, pas sur un cap que la pose aura changé à l'exécution.
+    COULOIR DU TRACÉ (T132, 17/12) : la ligne droite part sur ce cap ; si
+    elle sort du couloir, elle est raccourcie au dernier point qui y reste (parcours_dans_le_couloir,
+    la règle d'« aller voir ») — nom de l'ordre d'après la distance PERMISE (route_driver nomme
+    l'ordre d'après ce qu'il reçoit), `reste_m` = mètres non faits. Moins de FORWARD_MIN_M permis ->
+    refus « bord_du_chemin », aucun ordre. Sans tracé (moins de 2 points) : inchangé.
+    `pose` : (x, y, cap_rad | None) ou None."""
     metres = _number(intent.get("metres"))
     if metres is None:
         return GestureDecision("invalid", "illisible")
@@ -341,8 +362,21 @@ def decide_forward(intent: dict, *, pose_known: bool, off_by_david: bool) -> Ges
         return GestureDecision("invalid", "recul")
     if not FORWARD_MIN_M <= metres <= FORWARD_MAX_M:
         return GestureDecision("invalid", "hors_bornes")
-    return _gesture(forward_name(metres), {"forward_m": metres}, pose_known=pose_known,
-                    off_by_david=off_by_david)
+    # Cap à 1e-4 rad (0,5 mm d'écart à 5 m) : le couloir est jugé sur la valeur EXACTE de l'ordre.
+    cap = None if pose is None or pose[2] is None else round(pose[2], 4)
+    decision = _gesture(forward_name(metres), {"forward_m": metres, "heading_rad": cap},
+                        pose_known=cap is not None, off_by_david=off_by_david)
+    if decision.effect != "accepted" or len(trace) < 2:
+        return decision
+    permis = parcours_dans_le_couloir(trace, pose[0], pose[1], math.cos(cap), math.sin(cap), metres)
+    if permis >= metres:
+        return decision
+    permis = round(permis, 2)
+    if permis < FORWARD_MIN_M:
+        return GestureDecision("invalid", BORD_DU_CHEMIN)
+    return GestureDecision("accepted", name=forward_name(permis),
+                           order=json.dumps({"forward_m": permis, "heading_rad": cap}),
+                           reste_m=round(metres - permis, 2))
 
 
 @dataclass(frozen=True)

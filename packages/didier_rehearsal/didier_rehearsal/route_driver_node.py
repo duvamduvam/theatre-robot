@@ -28,8 +28,8 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
    manœuvre, la reprise (`route on`) vise le waypoint le plus proche DEVANT
    (RouteFollower.rejoin).
  - Lot M2 (spec-aller-voir.md §7.2-§7.3) : MÊME canal, gestes chiffrés
-   {"turn_rad"} (pivot seul) et {"forward_m"} (ligne droite sur le cap,
-   jamais de recul), validés et bornés dans goto.parse_order / GotoManeuver
+   {"turn_rad"} (pivot seul) et {"forward_m"[, "heading_rad"]} (ligne droite
+   sur le cap de l'ordre, sinon le cap courant, jamais de recul), validés et bornés dans goto.parse_order / GotoManeuver
    (délais propres, croisière, fader, calage) ; mêmes abandons, même état
    "goto" -> "arrived".
  - Lot M3 (spec-aller-voir.md §8.4) : MÊME canal, {"name", "orbit_x", "orbit_y",
@@ -303,7 +303,8 @@ class RouteDriverNode(Node):
         if isinstance(order, TurnOrder):
             what = f"{order.turn_rad:+.4f} rad, sur place"
         elif isinstance(order, ForwardOrder):
-            what = "ligne droite sur le cap courant"
+            what = ("ligne droite sur le cap courant" if order.heading_rad is None
+                    else f"ligne droite au cap {order.heading_rad:+.4f} rad")
         elif isinstance(order, OrbitOrder):
             what = (f"autour de ({order.cx:.2f}, {order.cy:.2f}), rayon {order.radius:g} m, "
                     f"{'gauche' if order.direction > 0 else 'droite'}")

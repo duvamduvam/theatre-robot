@@ -145,6 +145,8 @@ REFUSAL_REASONS = {
     "no_pose": "tu ne sais pas où tu es en ce moment",
     "route_off_by_david": "David a coupé ta route, tu ne bouges pas sans lui",
     ("invalid", "recul"): "tu ne sais pas reculer",
+    # T132 (17/12) : « avancer » au bord du couloir du tracé, dans ce cap (didier_rehearsal.decide_forward).
+    ("invalid", "bord_du_chemin"): "tu es au bord du chemin : tu ne vas pas plus loin par là",
     ("invalid", "hors_bornes"): "c'est plus que ce que ton corps sait faire en un geste",
     ("invalid", "sens"): "le sens du tour était incompréhensible",
     "invalid": "ta demande de geste était incompréhensible",
@@ -247,8 +249,10 @@ def continuation_text(gesture, arrived: bool, reason, travelled, request: str, r
     CONTINUE_REASONS (l'appelant l'a vérifié). `reste` (S4-f, B1) : arrêté au bord du chemin, l'objet
     encore à `reste` m — jamais « terminé » tout court."""
     if arrived and reste is not None:
+        # T132 : « avancer » raccourci au même bord, `reste` = les mètres non faits (corps_etat._phrase_geste).
+        manque = "il te manquait" if isinstance(gesture, dict) and gesture.get("cmd") == "avancer" else "il est encore à"
         head = (f"Ton geste « {gesture_label(gesture)} » est fini : tu t'es arrêté au bord du chemin "
-                f"({_format_travelled(travelled)} m parcourus), il est encore à {_format_travelled(reste)} m.")
+                f"({_format_travelled(travelled)} m parcourus), {manque} {_format_travelled(reste)} m.")
     elif arrived and corps_etat.presque_immobile(gesture, travelled):
         # S4-f (T118) : jamais « terminé » tout court pour 0,24 m (« tout contre le hangar », 14/12).
         head = (f"Ton geste « {gesture_label(gesture)} » est fini, mais tu n'as presque pas bougé "

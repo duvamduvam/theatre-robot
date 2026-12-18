@@ -398,7 +398,7 @@ GESTES_ACCEPTES = {
     "tourner": (lambda n: {"cmd": "tourner", "angle_deg": 90}, "pivot +90°",
                 {"turn_rad": 1.5707963267948966}),
     "avancer": (lambda n: {"cmd": "avancer", "metres": 1.5}, "avancer 1.5 m",
-                {"forward_m": 1.5}),
+                {"forward_m": 1.5, "heading_rad": 1.5708}),   # cap porté par l'ordre (T132 C1)
     "tour_de": (lambda n: _intention(n, "tour_de", "banc", sens="droite"), "tour de banc",
                 {"name": "tour de banc", "orbit_x": 5.0, "orbit_y": 0.5, "orbit_r": 2.0, "orbit_dir": -1}),
     "tourner_vers": (lambda n: _intention(n, "tourner_vers", "banc"), "banc",   # journal : l'objet
@@ -498,7 +498,7 @@ def test_corps_indisponible_sans_relance_armee_et_go_apres_renaissance(regisseur
     _etat_route(n, "off", cause="boot")
     _odom(n, 1.0, 0.0, t=1010.2)
     _recevoir(n, "jeu/chat_move", json.dumps({"cmd": "avancer", "metres": 1.5, "origine": "didier"}))
-    assert _ordres(n) == [{"forward_m": 1.5}]
+    assert _ordres(n) == [{"forward_m": 1.5, "heading_rad": 0.0}]
 
 
 def test_litteral_corps_indisponible_grave():

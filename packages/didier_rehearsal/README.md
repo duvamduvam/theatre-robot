@@ -259,14 +259,19 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   (0 < |a| ≤ 180, compat `"sens"` gauche/droite/demi_tour = +90/−90/+180) ;
   `{"cmd": "avancer", "metres": m}` (0,1 ≤ m ≤ 5, négatif refusé : pas de recul).
   Journal `tourner` / `avancer` (`accepted`, `invalid` + `reason`
-  illisible|hors_bornes|recul, `route_off_by_david`, `no_pose`).
+  illisible|hors_bornes|recul|bord_du_chemin, `route_off_by_david`, `no_pose`).
+  « avancer » reste dans le **couloir** du tracé (T132, `parcours_dans_le_couloir`, aide commune avec
+  « aller voir ») : raccourci à son dernier point, réponse avec `bord_du_chemin` = mètres non faits ;
+  moins de 0,1 m permis -> refus `bord_du_chemin` ; cap refusé -> `no_pose`.
 - **Acceptation** : exactement celle d'« aller voir » (arrêt vocal levé,
   salve annulée, `stop`/abort -> `cancel`, reprise au « go »).
 - **Ordres** `route_goto` : `{"turn_rad"}` (pivot seul, rotation intégrée,
-  15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m"}` (DRIVE à
-  cap tenu, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
+  15 s, translation ≤ 1 m, calage en rotation) et `{"forward_m", "heading_rad"}` (DRIVE à
+  cap tenu — celui de l'ordre, ALIGN d'abord si la pose s'en écarte, T132 C1 ; sans
+  `heading_rad`, celui de la première pose —, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
   parcourus, calage 2 s). Pivots (y compris ceux d'« aller voir ») : |ω| ≤
-  0,6 × fader, plancher 0,15. Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
+  0,6 × fader, plancher 0,15 ; un pivot figé (|ω| > 0,2, moins de 0,05 rad en
+  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
   communs aux deux nodes : `pivot +90°`, `avancer 2 m` (`goto.turn_name` /
   `forward_name`).
 - « Regarder » (tête) n'est PAS ici : topic `look`, consommé par

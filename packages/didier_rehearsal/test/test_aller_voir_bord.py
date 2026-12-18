@@ -31,8 +31,8 @@ import yaml
 
 import test_director_node
 from didier_rehearsal.contracts import GOTO_STANDOFF_M
-from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_goto, decide_turn_to,
-                                              etape_aller_voir, goto_order, ordre_deja_la)
+from didier_rehearsal.decisions_gestes import (COULOIR_M, arret_aller_voir, decide_forward, decide_goto,
+                                              decide_turn_to, etape_aller_voir, goto_order, ordre_deja_la)
 from didier_rehearsal.route import load_route
 from theatre_contrats import objets
 from theatre_contrats.objets import Objet, Tableau
@@ -160,19 +160,69 @@ DALLES = (((33.445, 0.0), 76.89 / 2, 6.0, 0.0), ((111.125528, 28.796405), 104.19
 MARGE_MIN = 0.8              # centre de Didier -> bord des dalles (décision du 14/12)
 
 
+def _locale(dalle, x, y):
+    (cx, cy), _dx, _dy, cap = dalle
+    c, s = math.cos(cap), math.sin(cap)
+    return (x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c
+
+
+def _bords(dalle):
+    """Les 4 côtés de la dalle, en coordonnées du monde."""
+    (cx, cy), dx, dy, cap = dalle
+    c, s = math.cos(cap), math.sin(cap)
+    coins = [(cx + u * c - v * s, cy + u * s + v * c) for u, v in ((-dx, -dy), (dx, -dy), (dx, dy), (-dx, dy))]
+    return list(zip(coins, coins[1:] + coins[:1]))
+
+
+def _partie_dedans(dalle, a, b):
+    """[t0, t1] du segment a -> b contenu dans la dalle (Liang-Barsky), ou None."""
+    (ua, va), (ub, vb) = _locale(dalle, *a), _locale(dalle, *b)
+    _c, dx, dy, _cap = dalle
+    t0, t1 = 0.0, 1.0
+    for p, q in ((ua - ub, ua + dx), (ub - ua, dx - ua), (va - vb, va + dy), (vb - va, dy - va)):
+        if p == 0.0:
+            if q < 0.0:
+                return None
+        elif p < 0.0:
+            t0 = max(t0, q / p)
+        else:
+            t1 = min(t1, q / p)
+    return (t0, t1) if t0 <= t1 else None
+
+
 def marge_aux_dalles(x, y):
-    """Plus grand disque centré en (x, y) contenu dans UNE dalle (prudent à la jonction ; < 0 dehors)."""
-    meilleure = -math.inf
-    for (cx, cy), dx, dy, cap in DALLES:
-        c, s = math.cos(cap), math.sin(cap)
-        u, v = (x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c
-        meilleure = max(meilleure, min(dx - abs(u), dy - abs(v)))
+    """Plus grand disque centré en (x, y) contenu dans l'UNION des dalles (< 0 dehors). Relecture adverse
+    T132 (17/12) : mesurée dalle par dalle, la marge était sous-estimée au coude (les deux dalles sont
+    coplanaires, coins joints en (71,89 ; −6,00)) : on n'y compte que les bords de l'union, c'est-à-dire
+    les morceaux du bord d'une dalle qui ne sont pas dans l'autre."""
+    dehors = -math.inf
+    for dalle in DALLES:
+        u, v = _locale(dalle, x, y)
+        dehors = max(dehors, min(dalle[1] - abs(u), dalle[2] - abs(v)))
+    if dehors < 0.0:
+        return dehors
+    meilleure = math.inf
+    for i, dalle in enumerate(DALLES):
+        for a, b in _bords(dalle):
+            morceaux = [(0.0, 1.0)]
+            for autre in DALLES[:i] + DALLES[i + 1:]:
+                dedans = _partie_dedans(autre, a, b)
+                if dedans is not None:
+                    morceaux = [m for t0, t1 in morceaux
+                                for m in ((t0, min(t1, dedans[0])), (max(t0, dedans[1]), t1)) if m[0] < m[1]]
+            for t0, t1 in morceaux:
+                ex, ey = b[0] - a[0], b[1] - a[1]
+                t = max(t0, min(t1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey)))
+                meilleure = min(meilleure, math.hypot(x - a[0] - t * ex, y - a[1] - t * ey))
     return meilleure
 
 
 def test_helper_marge_aux_dalles():
     assert tuple(round(marge_aux_dalles(*p), 6) for p in ((20.0, 0.0), (20.0, 5.2), (20.0, -6.5), (-4.5, 0.0))) == (
         6.0, 0.8, -0.5, 0.5)
+    # Coude : en (71 ; −4), le bout du Mail (x = 71,89, à 0,89 m) est DANS le quai, ce n'est pas un bord ;
+    # le bord le plus proche est le bas du Mail (y = −6) : 2,0 m. Mesurée sur le Mail seul : 0,89.
+    assert round(marge_aux_dalles(71.0, -4.0), 6) == 2.0
 
 
 def test_balayage_jamais_a_moins_de_0_8_m_du_bord_des_dalles():
@@ -203,6 +253,37 @@ def test_balayage_jamais_a_moins_de_0_8_m_du_bord_des_dalles():
     pires.sort(key=lambda p: p[0])
     assert pires[0][0] >= MARGE_MIN, pires[:5]
     assert COULOIR_M == 5.0
+
+
+def test_t132_a11_balayage_avancer_jamais_a_moins_de_0_8_m_du_bord_des_dalles():
+    """T132 (A11, remis après la relecture adverse) : départs tous les 2 m du tracé (pose de spawn
+    comprise), décalés de 0 ; ±2,5 ; ±4,9 m à sa perpendiculaire, caps tous les 30°, « avancer » 1 et 5 m.
+    Point d'arrivée (forward_m sur le cap de l'ordre) à au moins MARGE_MIN du bord des dalles. Pire
+    arrivée relevée par la relecture le 17/12 : 0,998 m (gravée)."""
+    trace = ((0.0, 0.0),) + ROUTE.waypoints
+    departs = []
+    for (ax, ay), (bx, by) in zip(trace, trace[1:]):
+        n = max(1, int(math.dist((ax, ay), (bx, by)) // 2.0))
+        nx, ny = -(by - ay) / math.dist((ax, ay), (bx, by)), (bx - ax) / math.dist((ax, ay), (bx, by))
+        departs += [(ax + (bx - ax) * k / n + o * nx, ay + (by - ay) * k / n + o * ny)
+                    for k in range(n) for o in (0.0, 2.5, -2.5, 4.9, -4.9)]
+    pires, vus = [], 0
+    for x, y in departs:
+        for degres in range(0, 360, 30):
+            for metres in (1.0, 5.0):
+                d = decide_forward({"cmd": "avancer", "metres": metres}, pose=(x, y, math.radians(degres)),
+                                   trace=ROUTE.waypoints, off_by_david=False)
+                if d.effect != "accepted":
+                    continue
+                ordre = json.loads(d.order)
+                ax, ay = (x + ordre["forward_m"] * math.cos(ordre["heading_rad"]),
+                          y + ordre["forward_m"] * math.sin(ordre["heading_rad"]))
+                pires.append((round(marge_aux_dalles(ax, ay), 3), (x, y), degres, metres))
+                vus += 1
+    assert vus > 5000
+    pires.sort(key=lambda p: p[0])
+    assert pires[0][0] >= MARGE_MIN, pires[:5]
+    assert pires[0][0] == 0.998, pires[:5]
 
 
 def test_etape_tronquee_devient_la_derniere():

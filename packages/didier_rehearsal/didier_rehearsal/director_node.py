@@ -70,7 +70,8 @@ sélecteur seul) est arbitré pareil, puis s'arrête à max(arrêt normal, dista
 GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) : {"cmd": "tourner", "angle_deg"}
 (compat "sens") et {"cmd": "avancer", "metres"} sur le même topic, arbitrés par
 director.decide_turn / decide_forward, journalisés `tourner` / `avancer`
-(effect accepted | invalid (+reason) | route_off_by_david | no_pose). Acceptés
+(effect accepted | invalid (+reason) | route_off_by_david | no_pose). « avancer » reste dans le
+couloir du tracé (T132 : raccourci, réponse avec `bord_du_chemin` = mètres non faits). Acceptés
 EXACTEMENT comme « aller voir » (hors séance compris, arrêt vocal levé,
 salve annulée, GotoPolicy) ; « stop » / abort les annulent par le même
 « cancel ».
@@ -757,9 +758,10 @@ class DirectorNode(Node):
         journalisés sous le nom de la commande, acceptés comme « aller voir »."""
         now = time.monotonic()
         kind = intent["cmd"]
-        decide = decide_turn if kind == CHAT_MOVE_TURN_CMD else decide_forward
-        decision = decide(intent, pose_known=self._fresh_pose(now) is not None,
-                          off_by_david=self._off_by_david())
+        # T132 : « avancer » reste dans le couloir du tracé (il lui faut le cap et le tracé).
+        decision = decide_turn(intent, pose_known=self._fresh_pose(now) is not None, off_by_david=self._off_by_david()) \
+            if kind == CHAT_MOVE_TURN_CMD else \
+            decide_forward(intent, pose=self._fresh_pose_cap(now), trace=self._trace, off_by_david=self._off_by_david())
         # Champs du CONTRAT seulement (le producteur est un LLM : le reste ne
         # va pas au journal).
         payload = {k: intent[k] for k in ("angle_deg", "sens", "metres") if k in intent}
@@ -768,8 +770,11 @@ class DirectorNode(Node):
             payload["reason"] = decision.reason
         if decision.name is not None:
             payload["name"] = decision.name
+        if decision.reste_m is not None:
+            payload[BORD_DU_CHEMIN] = decision.reste_m
         self.log(kind, payload)
-        self._reply(intent, decision.effect, decision.reason,
+        reste = round(decision.reste_m or 0.0, 1)   # au dixième ; arrondi à 0 : non dit (relecture T132, M2)
+        self._reply(intent, decision.effect, decision.reason, **({BORD_DU_CHEMIN: reste} if reste else {}),
                     name=decision.name if decision.effect == "accepted" else None)
         if decision.effect == "accepted":
             self._accept_maneuver(decision.name, decision.order, kind, now)
