@@ -33,10 +33,10 @@ def test_tableaux_des_cas_graves():
     assert [ids[k]["attendu"] for k in ids] == [None, None, "carte/banc", "carte/grue_jaune"]
 
 
-def test_lettre_banc_a_17_m_atteignable_pas_en_vue():
+def test_lettre_banc_a_17_m_par_etapes_pas_en_vue():
     t = banc.tableau_lettre()
     b, tb = t.par_id("carte/banc"), t.par_id("carte/table_basse")
-    assert (b.distance_m, b.atteignable, b.en_vue) == (17.0, True, False)
+    assert (b.distance_m, b.atteignable, b.par_etapes, b.en_vue) == (17.0, False, True, False)
     assert (tb.distance_m, tb.cote, tb.en_vue) == (2.0, "devant", True)
     assert [c["phrase"] for c in banc.CAS if c["id"] == "lettre_banc"] == \
         ["Il y a une lettre sur le banc, tu pourrais regarder ?"]

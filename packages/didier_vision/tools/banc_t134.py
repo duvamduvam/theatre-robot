@@ -75,14 +75,14 @@ def tableau_sans_grue():
 
 
 def tableau_lettre():
-    """T126 : le banc à 17 m (atteignable, pas en vue), la table basse à 2 m devant (en vue). Rien d'autre :
+    """T126 : le banc à 17 m (au-delà de PORTEE_M : par étapes, comme l'écrit la perception ; pas en vue), la table basse à 2 m devant (en vue). Rien d'autre :
     la scène D du 16/12 n'est pas relevée plus finement (à compléter si la mesure l'exige)."""
     from theatre_contrats.objets import Objet, Tableau
     return Tableau((
         Objet(id="carte/table_basse", nom="table_basse", desc="table très basse", distance_m=2.0,
               azimut_deg=0.0, cote="devant", en_vue=True, tour=True, atteignable=True),
         Objet(id="carte/banc", nom="banc", desc="banc en bois", distance_m=17.0, azimut_deg=5.0,
-              cote="devant", en_vue=False, tour=True, atteignable=True)))
+              cote="devant", en_vue=False, tour=True, atteignable=False, par_etapes=True)))
 
 
 def tableau_temoin():
