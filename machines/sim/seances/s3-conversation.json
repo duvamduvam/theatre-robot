@@ -1,6 +1,7 @@
 {
  "nom": "s3-conversation",
  "monde": "chantiers",
+ "scenario_regie": "chantiers-conversation",
  "pas": [
   {
    "bouton": "route_on"

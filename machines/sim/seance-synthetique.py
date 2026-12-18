@@ -90,7 +90,14 @@ def lire_scenario(texte: str, pois: dict | None = None) -> dict:
         raise ValueError("scénario : « pas » doit être une liste non vide")
     for i, p in enumerate(s["pas"], 1):
         _pas(i, p, pois)
+    if not isinstance(s.get("scenario_regie", "chantiers"), str) or not s.get("scenario_regie", "chantiers"):
+        raise ValueError("scénario : « scenario_regie » (texte) facultatif, défaut « chantiers »")
     return s
+
+
+def scenario_regie(scenario: dict) -> str:
+    """Scénario de la régie à lancer (T139) : clé facultative « scenario_regie », défaut « chantiers »."""
+    return scenario.get("scenario_regie", "chantiers")
 
 
 def _pas(i: int, p, pois) -> None:
@@ -388,6 +395,7 @@ class Seance:
         self.deroule = (sortie / "deroule.md").open("w", encoding="utf-8")
         self.ecrire(f"# Déroulé — {scenario['nom']}", brut=True)
         self.ecrire("**Séance muette** (micro et haut-parleur factices)." if muet else "**Séance avec son** (audio réel).", brut=True)
+        self.ecrire(f"Scénario de la régie : {scenario_regie(scenario)}.", brut=True)
         self.ecrire(f"Début {datetime.now():%Y-%m-%d %H:%M:%S}. Secondes depuis le début, horloge murale.\n", brut=True)
 
     def ecrire(self, texte: str, stamp: float | None = None, brut: bool = False) -> None:
@@ -644,7 +652,7 @@ def main(argv=None) -> int:
             raise Refus("des conteneurs didier-sim-* tournent déjà : jamais touchés")
         lancee = True
         with (sortie / "seance-chantiers.log").open("w") as log:
-            r = subprocess.run([str(ICI / "seance-chantiers.sh"), *(() if a.son else ("--muet",))], stdout=log, stderr=subprocess.STDOUT)
+            r = subprocess.run([str(ICI / "seance-chantiers.sh"), *(() if a.son else ("--muet",)), "--scenario", scenario_regie(scenario)], stdout=log, stderr=subprocess.STDOUT)
         if r.returncode:
             raise Refus(f"seance-chantiers.sh a échoué (code {r.returncode}, voir seance-chantiers.log)")
         seance = Seance(scenario, pois, sortie, muet=not a.son)

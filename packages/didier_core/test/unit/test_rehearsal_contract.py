@@ -122,7 +122,7 @@ def test_scenarios_livres_valides():
     cible que des processus/relais des listes blanches — par construction."""
     from didier_rehearsal.scenario import load_scenario
     files = sorted((PKG / "config" / "scenarios").glob("*.yaml"))
-    assert [f.name for f in files] == ["chantiers.yaml", "demo.yaml", "jeu-a1.yaml"]
+    assert [f.name for f in files] == ["chantiers-conversation.yaml", "chantiers.yaml", "demo.yaml", "jeu-a1.yaml"]
     for f in files:
         sc = load_scenario(yaml.safe_load(f.read_text(encoding="utf-8")))
         # jeu-a1 (lot A1) est VIDE exprès : le sélecteur de jeu décide seul,
@@ -134,6 +134,22 @@ def test_scenarios_livres_valides():
     demo = load_scenario(yaml.safe_load((PKG / "config" / "scenarios" / "demo.yaml").read_text(encoding="utf-8")))
     # couverture : chaque type de panne au moins une fois dans la démo (V-R2 s'en sert)
     assert {f.type for f in demo.faults} == {"relay", "pause", "kill", "speed", "instruction"}
+
+
+def test_scenario_chantiers_conversation_sans_panne_motrice():
+    """T139 : le scénario des séances de conversation ne porte AUCUNE panne motrice (ni relais,
+    ni vitesse, ni kill, ni route_driver). Liste gravée des 10 pannes restantes."""
+    from didier_rehearsal.scenario import load_scenario
+    f = PKG / "config" / "scenarios" / "chantiers-conversation.yaml"
+    sc = load_scenario(yaml.safe_load(f.read_text(encoding="utf-8")))
+    assert sc.name == "chantiers-conversation" and sc.seed == 0 and sc.duration_s == 900.0
+    assert sorted(x.id for x in sc.faults) == sorted([
+        "visage_fige", "ruban_noir", "bras_en_greve", "sequence_bloquee", "regard_fige",
+        "latence_pi", "contresens", "sourd", "muet", "parle_au_bus"])
+    assert {x.type for x in sc.faults} == {"pause", "chat"}
+    texte = f.read_text(encoding="utf-8")
+    for motrice in ("route_driver", "cmd_vel_follow", "type: speed", "type: relay", "type: kill"):
+        assert motrice not in texte.replace("# ", "#").split("faults:")[1], motrice
 
 
 def test_aucun_import_du_coeur():
