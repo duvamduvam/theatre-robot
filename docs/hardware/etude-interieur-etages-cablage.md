@@ -439,8 +439,8 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
 
    | Pièce | Cote | Valeur supposée | Variable |
    |---|---|---|---|
-   | Embase verte 2 points à brides | longueur totale de la bride | 28 | `2 × DEMI_EMBASE` |
-   | | entraxe des deux trous de fixation, et leur Ø | 20, Ø5 | `TROU_ECART`, `TROU_D` |
+   | Embase verte 2 points à brides | longueur totale de la bride | ✅ **30 × 17 mesuré** (David, 18/12 ; fiche vendeur 30,42 × 17,5) → colonnes au pas de 23,5 : C1 17, F1 40,5, C2 64, F2 87,5, C3 111, la boîte garde sa taille | `2 × DEMI_EMBASE` |
+   | | entraxe des deux trous de fixation, et leur Ø | ✅ **20, Ø5 mesuré** (David, 18/12 ; fiche : vis M2,5 conseillées) | `TROU_ECART`, `TROU_D` |
    | | corps qui passe dans la plaque (largeur × longueur) | 9 × 14 | `FENTE_X`, `FENTE_Y` |
    | Porte-fusible 5×20 de panneau | Ø du filetage | ✅ **12 mesuré** (David, 18/12) → trou 12,4 | `FUS_D` |
    | | longueur du filetage sous la rondelle (épaisseur de panneau admise) | ✅ **10 mesuré** (David, 18/12) : plaque de 5 entière, 5 pour l’écrou | `FUS_EP` |

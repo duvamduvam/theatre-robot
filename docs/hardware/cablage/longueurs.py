@@ -391,7 +391,7 @@ def _rangs() -> dict:
 # C3 = entrée (embase, ou deux vis M5 à cosses au-delà de 2,5 mm²).
 G_PAS, G_PAROI, G_HAUT = 20, 3, 30
 G_FENTE_X0, G_FUS_X0, G_COSSE_ECART, G_BROCHE = 13.5, 11, 16, 5.08
-G_COL = {"C1": 17, "F1": 38.5, "C2": 60, "F2": 81.5, "C3": 103}
+G_COL = {"C1": 17, "F1": 40.5, "C2": 64, "F2": 87.5, "C3": 111}   # pas de 23,5 (embase mesurée 30 × 17, 18/12)
 G_ETOILE_X, G_ETOILE_PROF = 70, 17.5          # vis M6 d'étoile, sur la paroi du haut
 # boîte : sens de la face visible sur l'axe y (+1 = pan droit, face vers l'intérieur), rangées
 BOITES = {"boite_distribution": {"face": +1, "rangees": ("24 V", "12 V CONTROLE", "12 V SECURITE", "5 V CONTROLE", "5 V VISION")},
