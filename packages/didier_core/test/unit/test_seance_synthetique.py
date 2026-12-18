@@ -55,6 +55,21 @@ def test_scenario_refuse(pas, message):
         assert str(e.value) == message
 
 
+def test_scenario_regie_defaut_et_valeur():
+    """T139 : « scenario_regie » facultatif, défaut « chantiers » ; s3 joue sans pannes motrices."""
+    assert ss.scenario_regie(ss.lire_scenario(scenario({"attendre_s": 1}))) == "chantiers"
+    brut = json.loads(scenario({"attendre_s": 1}))
+    brut["scenario_regie"] = "chantiers-conversation"
+    assert ss.scenario_regie(ss.lire_scenario(json.dumps(brut))) == "chantiers-conversation"
+    brut["scenario_regie"] = ""
+    with pytest.raises(ValueError):
+        ss.lire_scenario(json.dumps(brut))
+    s3 = ss.lire_scenario((RACINE / "machines/sim/seances/s3-conversation.json").read_text(encoding="utf-8"), ss.charger_pois())
+    assert ss.scenario_regie(s3) == "chantiers-conversation"
+    s1 = ss.lire_scenario((RACINE / "machines/sim/seances/s1-deambulation.json").read_text(encoding="utf-8"), ss.charger_pois())
+    assert ss.scenario_regie(s1) == "chantiers"
+
+
 def test_scenario_enveloppe():
     for texte, message in [("{", "JSON illisible"), (json.dumps({"nom": "x", "monde": "stage", "pas": [{}]}), "seul le monde"),
                            (json.dumps({"nom": "x", "monde": "chantiers", "pas": []}), "liste non vide")]:

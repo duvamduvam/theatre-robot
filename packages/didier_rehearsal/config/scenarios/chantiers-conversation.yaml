@@ -1,0 +1,20 @@
+# Scénario « chantiers-conversation » (T139, 18/12) : le scénario « chantiers » SANS les pannes
+# motrices. Une séance de conversation jouait fader_mort / reboot_sans_reprise / arret_net au
+# milieu des scènes : les gestes expiraient ou étaient refusés. Ne reste que ce qui ne touche
+# ni route_driver, ni cmd_vel_follow, ni la vitesse : visage, rubans, bras, séquences, regard,
+# et les pannes de la tête (chat). Même graine et même durée que « chantiers ».
+# À lancer avec : machines/sim/seance-chantiers.sh --scenario chantiers-conversation
+name: chantiers-conversation
+seed: 0
+duration_s: 900
+faults:
+  - {id: visage_fige,         type: pause, t: random, duration_s: 6,  process: face_sim}
+  - {id: ruban_noir,          type: pause, t: random, duration_s: 6,  process: leds_sim_node}
+  - {id: bras_en_greve,       type: pause, t: random, duration_s: 8,  process: servos_sim_node}
+  - {id: sequence_bloquee,    type: pause, t: random, duration_s: 8,  process: animations_node}
+  - {id: regard_fige,         type: pause, t: random, duration_s: 8,  process: gaze_follower}
+  - {id: latence_pi,          type: chat,  t: random, duration_s: 40, op: delay, params: {delay_ms: 6000}}
+  - {id: contresens,          type: chat,  t: random, duration_s: 30, op: garble}
+  - {id: sourd,               type: chat,  t: random, duration_s: 20, op: deaf}
+  - {id: muet,                type: chat,  t: random, duration_s: 20, op: mute}
+  - {id: parle_au_bus,        type: chat,  t: random, op: phantom, params: {text: "Sous-titres réalisés par la communauté d'Amara.org"}}
