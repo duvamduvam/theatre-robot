@@ -444,7 +444,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
    | | corps qui passe dans la plaque (largeur × longueur) | 9 × 14 | `FENTE_X`, `FENTE_Y` |
    | Porte-fusible 5×20 de panneau | Ø du filetage | 12,5 | `FUS_D` |
    | | longueur du filetage sous la tête (épaisseur de panneau admise) | ≥ 2 | `FUS_EP` |
-   | | Ø de la tête | 15 | `FUS_TETE` |
+   | | Ø de la tête | 15 — **lu sur la fiche AliExpress du modèle commandé (18/12) : 15, hauteur totale 36, 29,2 sans la patte ; filetage et écrou non cotés** | `FUS_TETE` |
    | | Ø de l'écrou sur les pointes | < 18 | `FUS_LAM` |
    | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | M5 et M6 | `COSSE_D`, `ETOILE_D` |
    | Boîte grise du coffre | comment elle est fixée (vis, pattes, entraxe) | ? | fixation au pan |
