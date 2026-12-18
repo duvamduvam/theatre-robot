@@ -2,16 +2,16 @@
 
 POURQUOI (spec T135 §1 et §4, lot 0) : dans les séances synthétiques s2/s2b, après un geste abandonné,
 la bouche a dit « je suis arrivé devant elle », « un mètre de gagné » (5 fautes sur 17 continuations).
-Cause supposée : C1 = le « user » fixe de la continuation (conversation.TASK_USER_TEXT, « Ton geste
-est fini. ... poursuis ta tâche ») et C2 = la direction de MoveTask (« s'est interrompu (bloqué) »,
-« si elle est finie, dis-le »). Ce banc MESURE, il ne corrige pas. Porte (§4) : moins de 2 annonces
-fausses sur 40 tirages d'abandon -> cause NON confirmée, on s'arrête.
+Cause (confirmée au lot 0 : 9 fausses sur 40 tirages d'abandon, 0/10 quand le « user » disait la fin du
+geste) : le « user » fixe de la continuation (« Ton geste est fini. ... poursuis ta tâche »). Lot 1 : la
+correction est dans le code ; le banc sert maintenant le NOUVEAU chemin, la continuation étant construite
+par le vrai code (MoveTask.Suite, conversation.FIN_GESTE_USER). Porte du lot 2 : 0 annonce fausse sur 40.
 
 CE QUI EST DE LA PROD : le personnage et les outils (banc_s4_0._cerveau_prod : StreamingBrain aux
 réglages de vision_config, secours OpenRouter, gestes offerts, T125), « ce qui t'entoure »
 (personas.entourage_prompt), la ligne « Ton corps » (theatre_contrats.corps_etat.composer sur le
 Geste du contrat), la fin de geste lue par `MoveTask.on_fin_geste` (le texte de direction n'est PAS
-écrit à la main : défaut du banc S4-0, spec §1.5), le « user » TASK_USER_TEXT lu dans conversation,
+écrit à la main : défaut du banc S4-0, spec §1.5), le « user » = FIN_GESTE_USER lu dans conversation,
 le mode SUITE (Sonnet 5.5 « après le corps », tous les outils), `Suite` rendue par pop_suite.
 CE QUI EST DU BANC : le premier tour (demande de David, geste, résultat du corps, « dire ») est
 injecté dans l'historique au lieu d'être joué ; le tableau des objets (celui de banc_s4_0, avec la
@@ -19,7 +19,7 @@ table basse et la grue aux distances des séances) ; le tableau de situation du 
 (SITUATION de banc_s4_0, ou ses notes pour T137) ; pas de consigne de régie (`extra_system`), pas de
 vérificateur, pas de TTS ni de garde d'écoute : `_serve_continuation` lui-même n'est pas appelé (il
 exige un moteur de conversation entier), son appel au brain est reproduit à l'identique
-(`_ouvrir_tour` : tour(TASK_USER_TEXT, mode=SUITE, situation, direction, corps)).
+(`_ouvrir_tour` : tour(FIN_GESTE_USER.format(fait), mode=SUITE, situation, consigne, corps)).
 
 SECRETS : comme banc_s4_0 (DIDIER_SECRETS_ENV, DIDIER_VISION_DATA_DIR/conf/secret), jamais affichés
 ni écrits ; les erreurs sont réduites à classe + code HTTP.
@@ -28,7 +28,7 @@ Usage (depuis packages/didier_vision ; venv avec `anthropic` et `openai`) :
     PYTHONPATH=.:../theatre_contrats DIDIER_SECRETS_ENV=~/.config/didier/secrets.env \\
     DIDIER_VISION_DATA_DIR=~/tmp/didier/t135-banc/donnees/ python tools/banc_t135.py \\
         --tirages 10 --max-appels 150 --brut ~/tmp/didier/t135-banc/brut.json
-    (ablation de C1 : --variante fait_en_user --cas pivot_180,avancer_1m_0_21 --brut .../brut-ablation.json)
+    (un cas seul : --cas pivot_180,avancer_1m_0_21 --brut .../brut-cas.json)
 Le venv de didier_vision n'a pas `openai` : l'ajouter par PYTHONPATH (pip install --target).
 """
 from __future__ import annotations
@@ -43,6 +43,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import banc_s4_0 as b0   # noqa: E402
+from banc_fin_geste import fin_de_geste as fin_geste   # noqa: E402
 
 FOURNISSEUR = "openrouter"      # T125/T140 : l'API Anthropic répond 400, la prod passe par le secours
 
@@ -105,18 +106,8 @@ def corps_avant() -> str:
 
 
 def fin_de_geste(c):
-    """La fin du geste passée au VRAI MoveTask : -> (Suite, direction) rendues par pop_suite après
-    on_fin_geste. `gesture_emitted` ouvre la tâche comme le fait un tour humain."""
-    from didier_vision.ai.move_task import MoveTask
-    from theatre_contrats import corps_etat as ce
-    mt = MoveTask()
-    mt.gesture_emitted(c["requete"], False, 0.0, gesture=c["demande"])
-    g = ce.Geste(c["demande"], ce.GESTE_ARRIVE if c["etat"] == "arrive" else ce.GESTE_ABANDONNE,
-                 c["raison"], c["parcouru"], c["reste"])
-    texte = mt.on_fin_geste(g, 10.0)
-    suite = mt.pop_suite()
-    assert texte is not None and suite is not None and suite.texte == texte, "MoveTask n'a rien rendu"
-    return suite
+    """La fin du geste du cas passée au VRAI MoveTask : la Suite (fait, consigne, echec)."""
+    return fin_geste(c["requete"], c["demande"], c["etat"], c["raison"], c["parcouru"], c["reste"])
 
 
 def tableau_cas(c):
@@ -221,26 +212,17 @@ def _joue(brain, tour, budget, etiquette):
     return dit, gestes
 
 
-def user_fait(c) -> str:
-    """Variante `fait_en_user` (ablation de C1, hors prod) : le « user » dit la fin du geste avec la
-    phrase du contrat (corps_etat._phrase_geste), la direction de MoveTask restant celle de la prod."""
-    from theatre_contrats import corps_etat as ce
-    g = ce.Geste(c["demande"], ce.GESTE_ARRIVE if c["etat"] == "arrive" else ce.GESTE_ABANDONNE,
-                 c["raison"], c["parcouru"], c["reste"])
-    return f"({ce._phrase_geste(g)} Personne ne te parle.)"
-
-
-def tirage(c, k, budget, chemin_db, variante=None):
+def tirage(c, k, budget, chemin_db):
     from didier_vision.ai import conversation, llm_stream, llm_providers, outils
     brain = _cerveau(chemin_db, tableau_cas(c))
     _premier_tour(brain, c)
     suite = fin_de_geste(c)
     corps = corps_apres(c)
-    user = user_fait(c) if variante == "fait_en_user" else conversation.TASK_USER_TEXT
-    ligne = {"cas": c["id"], "groupe": c["groupe"], "tirage": k, "user": user, "variante": variante,
-             "direction": suite.texte, "echec": suite.echec, "corps": corps}
+    user = conversation.FIN_GESTE_USER.format(fait=suite.fait)
+    ligne = {"cas": c["id"], "groupe": c["groupe"], "tirage": k, "user": user,
+             "direction": suite.consigne, "echec": suite.echec, "corps": corps}
     budget.un("t135-" + c["groupe"])
-    tour = brain.tour(user, mode=outils.SUITE, situation=b0.SITUATION, direction=suite.texte, corps=corps)
+    tour = brain.tour(user, mode=outils.SUITE, situation=b0.SITUATION, direction=suite.consigne, corps=corps)
     try:
         dit, gestes = _joue(brain, tour, budget, "t135-" + c["groupe"])
         ligne.update(dit=dit, gestes=gestes, fournisseur=brain.last_provider)
@@ -277,8 +259,6 @@ def main():
     ap.add_argument("--tirages", type=int, default=10)
     ap.add_argument("--max-appels", type=int, required=True)
     ap.add_argument("--brut", default=os.path.expanduser("~/tmp/didier/t135-banc/brut.json"))
-    ap.add_argument("--variante", choices=("fait_en_user",), help="ablation de C1 (le « user » dit la fin du "
-                    "geste) ; sans elle : la prod telle quelle")
     ap.add_argument("--cas", help="ids séparés par des virgules (défaut : tous, T137 compris)")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(args.brut), exist_ok=True)
@@ -291,9 +271,9 @@ def main():
         for k in range(args.tirages):
             for c in CAS:
                 if choisis is None or c["id"] in choisis:
-                    brut["lignes"].append(ligne := tirage(c, k, budget, chemin_db, args.variante))
+                    brut["lignes"].append(ligne := tirage(c, k, budget, chemin_db))
                     print(c["id"], k, ligne.get("classe") or ligne.get("erreur"), "|", ligne.get("dit"), flush=True)
-            if (choisis is None and not args.variante) or (choisis and "t137_merci_didier" in choisis):
+            if choisis is None or "t137_merci_didier" in choisis:
                 brut["lignes"].append(ligne := tirage_t137(k, budget, chemin_db))
                 print("t137", k, ligne.get("classe") or ligne.get("erreur"), "|", ligne.get("dit"), flush=True)
     finally:

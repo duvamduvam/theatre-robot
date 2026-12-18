@@ -28,7 +28,7 @@ from theatre_contrats.topics import ANIMATION
 from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai import outils
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text
-from didier_vision.ai.move_task import MoveTask
+from didier_vision.ai.move_task import MoveTask, Suite
 from theatre_contrats.corps_etat import Geste
 from theatre_contrats.objets import Objet, Tableau
 from didier_vision.ai.performance import RosMessage
@@ -3209,17 +3209,19 @@ def test_regarder_jete_apres_une_interruption_ne_part_pas(timeline):
 TACHE = "fais le tour de la place"
 # La fin du geste lue dans corps/etat depuis S4-b (T91).
 FIN_DU_TOUR = Geste(TOUR_GAUCHE, "arrive", None, 12.6)
-# Direction rendue par MoveTask pour FIN_DU_TOUR (texte GRAVÉ, spec §9.1).
-CONTINUATION = (
-    "Ton geste « faire le tour de poubelle_tri » est terminé (12.6 m parcourus). "
+# Suite rendue par MoveTask pour FIN_DU_TOUR (textes GRAVÉS) : `fait` = phrase du contrat du corps,
+# servie en « user » (T135) ; `consigne` = la direction.
+FAIT = "Ton dernier geste (faire le tour de « poubelle tri ») est fini : tu es arrivé après 12,6 m."
+CONSIGNE = (
     "Ta tâche, demandée par David : « fais le tour de la place ». Si elle n'est pas "
     "finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est "
     "finie, dis-le en une phrase, avec `dire` seul.")
-TACHE_USER = "(Ton geste est fini. Personne ne te parle : poursuis ta tâche.)"
+CONTINUATION = Suite(FAIT, CONSIGNE, False)
+TACHE_USER = f"({FAIT} Personne ne te parle.)"
 
 
 def test_tache_constantes_gravees():
-    assert conversation_module.TASK_USER_TEXT == TACHE_USER
+    assert not hasattr(conversation_module, "TASK_USER_TEXT")     # T135 : plus de « user » fixe
     assert conversation_module.TASK_MIN_SILENCE_S == 0.5
 
 
@@ -3289,7 +3291,7 @@ def test_continuation_servie_avant_le_tour_spontane_et_geste_emis(timeline, cloc
     finally:
         _cleanup_beeps(engine)
     assert brain.calls[0]["user_text"] == TACHE_USER
-    assert brain.calls[0]["direction"] == CONTINUATION
+    assert brain.calls[0]["direction"] == CONSIGNE
     assert brain.modes == ["suite"]
     assert engine._mic._frames == [b"f1", b"f2"]     # servie dès la 1re trame
     # Le geste PASSE (mode « suite », pas « spontane ») et compte pour la même tâche.
@@ -3312,7 +3314,29 @@ def test_continuation_apres_un_demi_seconde_de_silence(timeline, clock):
         _cleanup_beeps(engine)
     # t = +0,25 puis +0,5 s : servie à la 2e trame, pas avant.
     assert engine._mic._frames == [b"f2"]
-    assert brain.calls[0]["direction"] == CONTINUATION
+    assert brain.calls[0]["direction"] == CONSIGNE
+
+
+def test_t135_abandon_dit_par_le_contrat_en_user_et_la_consigne_seule_en_direction(timeline, clock):
+    """T135 : après l'abandon de « avancer 1 m » à 0,21 m, le message « user » est la phrase du contrat
+    (plus « Ton geste est fini ») et la direction ne porte que la consigne."""
+    avancer = {"cmd": "avancer", "metres": 1}
+    task = MoveTask()
+    task.gesture_emitted(TACHE, False, clock.t, avancer)
+    task.on_fin_geste(Geste(avancer, "abandonne", "stalled", 0.21), clock.t)
+    engine, brain, _ordres = _tache_engine(timeline, clock, task, step=0.25, deltas=["Zut, je suis bloqué."])
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls[0]["user_text"] == (
+        "(Ton dernier geste (avancer de 1,0 m) a été abandonné après 0,2 m : tu étais bloqué. "
+        "Personne ne te parle.)")
+    assert brain.calls[0]["direction"] == (
+        "Ta tâche, demandée par David : « fais le tour de la place ». Dis-le en personnage, en une phrase : "
+        "ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là ; si un autre geste sert la tâche, "
+        "fais-le, sinon dis que tu ne peux pas, avec `dire` seul.")
+    assert "Ton geste est fini" not in repr(brain.calls)
 
 
 def test_continuation_jamais_pendant_un_son_de_spectacle(timeline, clock):
@@ -3324,7 +3348,7 @@ def test_continuation_jamais_pendant_un_son_de_spectacle(timeline, clock):
     finally:
         _cleanup_beeps(engine)
     assert brain.calls == []
-    assert task.pop_continuation() == CONTINUATION     # toujours en attente
+    assert task.pop_suite() == CONTINUATION     # toujours en attente
 
 
 def test_continuation_jamais_pendant_que_david_parle(timeline, clock):
@@ -3344,7 +3368,7 @@ def test_continuation_jamais_pendant_que_david_parle(timeline, clock):
     assert brain.calls[0]["user_text"] == "attends"
     assert brain.calls[0]["direction"] is None
     assert not task.is_open()
-    assert task.pop_continuation() is None
+    assert task.pop_suite() is None
 
 
 def test_continuation_sans_geste_ferme_la_tache(timeline, clock):
@@ -3400,7 +3424,7 @@ def test_texte_tape_passe_avant_la_continuation_et_ferme_la_tache(timeline, cloc
         _cleanup_beeps(engine)
     assert brain.calls[0]["user_text"] == "Arrête de tourner en rond."
     assert not task.is_open()
-    assert task.pop_continuation() is None
+    assert task.pop_suite() is None
 
 
 def test_tour_spontane_ne_bouge_jamais_meme_avec_une_tache_ouverte(timeline, clock):
@@ -3436,7 +3460,7 @@ def test_continuation_sans_regie_transmet_la_direction(timeline, clock):
         refresh_ms=REFRESH_MS, dead_mic_backoff_s=0.0, on_move=lambda _c: None,
         move_task=task)
     assert engine.run_once() is True
-    assert brain.calls == [{"direction": CONTINUATION, "user_text": TACHE_USER,
+    assert brain.calls == [{"direction": CONSIGNE, "user_text": TACHE_USER,
                             "extra_system": None, "mode": "suite"}]
 
 
@@ -3456,7 +3480,8 @@ def test_continuation_garde_armee_stop_crie_arrete_et_ferme(timeline):
     task.gesture_emitted(TACHE, False, time.monotonic())
     task.on_fin_geste(FIN_DU_TOUR, time.monotonic())
     engine._move_task = task
-    assert engine._serve_continuation(task.pop_continuation()) is False
+    suite = task.pop_suite()
+    assert engine._serve_continuation(suite.fait, suite.consigne) is False
     assert ordres == [STOP_DAVID]
     assert guard_vad.adopted == [7.5]            # garde armée (seuil repris)
     assert "player_interrupt" in _tags(timeline)
@@ -3486,7 +3511,7 @@ def test_geste_emis_apparie_au_refus_du_regisseur(timeline):
         _cleanup_beeps(engine)
     assert ordres == [TOUR_ELEPHANT]
     refus = {"demande": TOUR_ELEPHANT, "effect": "no_tour", "reason": None, "source": "director"}
-    assert task.on_reply(refus, time.monotonic()).startswith(
+    assert task.on_reply(refus, time.monotonic()).fait.startswith(
         "Ton geste « faire le tour de elephant » n'a PAS eu lieu : impossible d'en faire le tour")
 
 
@@ -3500,7 +3525,7 @@ def test_continuation_d_une_tache_close_ne_bouge_pas(timeline, clock):
     for k in range(2, 9):
         task.on_reply(acceptee, clock.t)
         assert task.on_fin_geste(Geste(TOUR_ELEPHANT, "arrive", None, 9.4), clock.t) is not None
-        task.pop_continuation()
+        task.pop_suite()
         task.gesture_emitted(TACHE, True, clock.t, gesture=dict(TOUR_ELEPHANT))
     refus = {"demande": TOUR_ELEPHANT, "effect": "no_tour", "reason": None, "source": "director"}
     assert task.on_reply(refus, clock.t) is not None and not task.is_open()
@@ -3577,7 +3602,7 @@ def test_seance_2121_tour_hors_liste_jamais_publie_et_jamais_termine(timeline, c
     assert engine._brain.resultats == ["Refusé : il n'y a pas la place d'en faire le tour."]
     # …et la tâche le sait déjà dit : fermée sans continuation (jamais redit au silence suivant).
     assert task.last_close == "échec : refus déjà dit"
-    assert not task.is_open() and task.pop_continuation() is None
+    assert not task.is_open() and task.pop_suite() is None
     # 21:21:19 : l'ancien aller_voir arrive — ce n'est pas la fin du tour, et rien ne se redit.
     assert task.on_fin_geste(Geste({"cmd": "aller_voir", "objet": "elephant"}, "arrive", None, 3.2),
                              time.monotonic()) is None
@@ -3589,7 +3614,7 @@ def test_aller_voir_hors_des_objets_jamais_publie(timeline):
                                   _geste_puis_dire("aller_voir", "J'y vais.", objet="pigeon"), task)
     assert ordres == []
     assert engine._brain.resultats == ["Refusé : tu ne connais pas d'objet de ce nom ici."]
-    assert task.last_close == "échec : refus déjà dit" and task.pop_continuation() is None
+    assert task.last_close == "échec : refus déjà dit" and task.pop_suite() is None
 
 
 def test_aller_voir_le_banc_a_22_m_jamais_publie_et_dit_ou_il_est(timeline, caplog):
@@ -3636,7 +3661,7 @@ def test_tour_possible_publie_avec_l_id_du_tableau(timeline):
         _geste_puis_dire("faire_le_tour", "Allons-y.", objet="les poubelles", sens="gauche"), task)
     assert ordres == [{"cmd": "tour_de", "objet": "les poubelles", "sens": "gauche",
                        "id": "carte/poubelle_tri", "origine": "david", "n": 1}]
-    assert task.pop_continuation() is None
+    assert task.pop_suite() is None
 
 
 def test_regarder_un_objet_inconnu_jamais_publie_ni_remplace_par_un_autre(timeline):

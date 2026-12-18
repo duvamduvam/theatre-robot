@@ -7,16 +7,17 @@ donc avant le verdict du régisseur), « dropped » + raison sinon — dont le n
 « corps_sur » et le champ « verrou » d'un refus « arrete ». MoveTask n'est PAS modifié : ces
 tests gravent qu'il reste sur ses rails.
 """
-from didier_vision.ai.move_task import MoveTask
+from didier_vision.ai.move_task import MoveTask, Suite
 from theatre_contrats.corps_etat import Geste
 
 T0 = 100.0
 ELEPHANT = {"cmd": "tour_de", "objet": "elephant", "sens": "gauche", "origine": "david"}
 DEMANDE = "fais le tour de l'éléphant"
-CONTINUATION = (
-    "Ton geste « faire le tour de elephant » est terminé (9.4 m parcourus). Ta tâche, demandée par David : "
-    "« fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es en quelques mots et fais "
-    "le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.")
+CONTINUATION = Suite(
+    "Ton dernier geste (faire le tour de « elephant ») est fini : tu es arrivé après 9,4 m.",
+    "Ta tâche, demandée par David : « fais le tour de l'éléphant ». Si elle n'est pas finie, dis où tu en es "
+    "en quelques mots et fais le geste suivant ; si elle est finie, dis-le en une phrase, avec `dire` seul.",
+    False)
 
 
 def _jeu(demande, effect, reason=None, **extra):
@@ -54,8 +55,8 @@ def test_regisseur_muet_apres_l_accepted_du_jeu_le_no_reply_du_jeu_dit_encore_l_
     task = MoveTask()
     task.gesture_emitted(DEMANDE, False, T0, gesture=dict(ELEPHANT))
     task.on_reply(_jeu(ELEPHANT, "accepted"), T0 + 0.01)
-    texte = task.on_reply(_jeu(ELEPHANT, "no_reply"), T0 + 3.1)
-    assert texte.startswith("Ton geste « faire le tour de elephant » n'a PAS eu lieu : personne n'a donné suite. "
+    suite = task.on_reply(_jeu(ELEPHANT, "no_reply"), T0 + 3.1)
+    assert suite.fait.startswith("Ton geste « faire le tour de elephant » n'a PAS eu lieu : personne n'a donné suite. "
                             "Tu n'as pas bougé.")
 
 
@@ -65,7 +66,7 @@ def test_reponses_a_go_stop_pause_sans_effet_sur_la_tache():
     for demande in ("stop", {"cmd": "go", "origine": "david"}, {"cmd": "pause", "origine": "david"}):
         assert task.on_reply(_jeu(demande, "accepted"), T0 + 0.5) is None
         assert task.on_reply(_jeu(demande, "dropped", "arrete", verrou="console"), T0 + 0.6) is None
-    assert task.pop_continuation() is None and task.is_open()
+    assert task.pop_suite() is None and task.is_open()
     task.on_reply(_regisseur_accepte(), T0 + 0.7)
     assert task.on_fin_geste(_arrivee(), T0 + 30.0) == CONTINUATION
 
@@ -78,5 +79,5 @@ def test_refus_corps_sur_et_arrete_avec_verrou_restent_des_echecs():
                              "tu es arrêté jusqu'à ce qu'on te dise de repartir")):
         task = MoveTask()
         task.gesture_emitted(DEMANDE, False, T0, gesture=dict(ELEPHANT))
-        assert task.on_reply(reponse, T0 + 0.1).startswith(
+        assert task.on_reply(reponse, T0 + 0.1).fait.startswith(
             f"Ton geste « faire le tour de elephant » n'a PAS eu lieu : {raison}. Tu n'as pas bougé.")

@@ -397,12 +397,21 @@ la voix n'existe qu'au domaine 43).
     ("budget") et None ;
   - toute autre raison (cancel, cancelled, stop, route on/off…) → close, None
     (défaut SÛR : ce qu'on ne connaît pas arrête la tâche).
-- Texte de continuation (direction), gravé dans les tests :
-  « Ton geste « {name} » est terminé ({travelled} m parcourus). » ou
-  « Ton geste « {name} » s'est interrompu ({raison en clair}). », puis
-  « Ta tâche, demandée par David : « {request} ». Si elle n'est pas finie,
-  dis où tu en es en quelques mots et fais le geste suivant ; si elle est
-  finie, dis-le en une phrase, SANS clé de geste. »
+- **Depuis T135 (18/12)** la source est `corps/etat.geste` (`on_fin_geste`) et la continuation est une
+  `Suite(fait, consigne, echec)`, gravée dans les tests :
+  - `fait` = la phrase du contrat du corps, `corps_etat.phrase_geste` (SEULE rédaction d'une fin de
+    geste ; un refus : `refused_text`), p. ex. « Ton dernier geste (avancer de 1,0 m) a été abandonné
+    après 0,2 m : tu étais bloqué. ». Un pivot ne dit pas de distance.
+  - `consigne` = la direction : arrivée « Ta tâche, demandée par David : « {request} ». Si elle n'est
+    pas finie, dis où tu en es en quelques mots et fais le geste suivant ; si elle est finie, dis-le en
+    une phrase, avec `dire` seul. » ; abandon par une borne (la liste ci-dessus) : consigne des
+    refus (« … Dis-le en personnage… ne prétends JAMAIS l'avoir fait. Ne redemande pas ce geste-là… »),
+    la tâche reste ouverte et le dernier geste est en ÉCHEC (une réplique sans geste ferme
+    « échec : geste refusé ou abandonné », jamais « fini ») ; autre abandon : tâche close, consigne
+    « s'arrête là ».
+  - Cause du bug (banc `tools/banc_t135.py`, 9 annonces fausses sur 40 tirages d'abandon, 0/10 avec
+    la fin du geste en « user ») : l'ancien « user » fixe « Ton geste est fini. Personne ne te parle :
+    poursuis ta tâche. », servi aussi après un abandon.
 
 ### 9.2 Moteur (conversation.py)
 
@@ -413,12 +422,14 @@ la voix n'existe qu'au domaine 43).
   soumis à SPONTANEOUS_MIN_GAP_S ; jamais pendant in_speech ni son de
   spectacle ; texte tapé et parole de David passent avant (et ferment la
   tâche).
-- `_serve_continuation(direction)` : comme `_serve_prompt` (visage
+- `_serve_continuation(fait, direction)` : comme `_serve_prompt` (visage
   « reflechit », pas de ligne « david », panne mute seule) mais
   `spontaneous=False` pour _notify_move (les gestes PASSENT, par
   _emit_start : barrière des stops tardifs + verrou de la garde) ; ÉCOUTE
   GARDE ARMÉE comme pour un tour humain (« stop » pendant la réplique de
-  continuation doit arrêter) ; texte utilisateur fixe TASK_USER_TEXT.
+  continuation doit arrêter) ; message « user » = `FIN_GESTE_USER.format(fait=…)`, soit
+  « ({fait} Personne ne te parle.) » (T135 : plus de texte fixe, `TASK_USER_TEXT` est supprimé) ;
+  la direction ne porte que la consigne.
 - Tours spontanés (metteur en scène) : inchangés, jamais de geste (B1).
 
 ### 9.3 chat_node

@@ -62,6 +62,11 @@ CORRÉLATION (15/11 21:21, séance : « aller voir l'éléphant » roulait encor
        qui le disait n'avait pas de geste et la tâche se fermait « fini ») : la continuation
        servie dit si le geste a ÉCHOUÉ (`pop_suite` -> Suite.echec) — et une réplique sans geste ferme la tâche
        par `close_without_gesture`, qui rend « échec » après un geste refusé, « fini » sinon.
+FIN DU GESTE DITE PAR LE CONTRAT (T135, 18/12 : la bouche annonçait l'arrivée après un pivot
+       abandonné, la cause était le « user » fixe « Ton geste est fini ») : la `Suite` porte `fait` = la
+       phrase de corps_etat.phrase_geste (SEULE rédaction d'une fin de geste), servie telle quelle en
+       message « user », et `consigne` = la tâche et quoi faire ensuite. Un abandon qui poursuit est
+       un ÉCHEC (consigne des refus, `_last_failed` : fermeture « échec », jamais « fini »).
 REFUS DIT UNE FOIS (lot « réglages de parole », 28/11) : depuis S2b, le refus du JEU (et celui
        du tableau des objets) est le résultat de l'outil de la bouche (S4-a), qui le dit tout de suite. En
        faire AUSSI une continuation le faisait redire au silence suivant. La bouche le signale
@@ -73,7 +78,6 @@ REFUS DIT UNE FOIS (lot « réglages de parole », 28/11) : depuis S2b, le refus
 from __future__ import annotations
 
 import logging
-import math
 import threading
 from dataclasses import dataclass
 from typing import Optional
@@ -90,20 +94,14 @@ TASK_MAX_STEPS = 8
 TASK_MAX_S = 180.0
 
 # Abandons par une borne de manœuvre (didier_rehearsal/goto.py) qui POURSUIVENT
-# la tâche : Didier dit où il en est et tente la suite — avec la raison en
-# clair pour le LLM (textes gravés dans les tests). Liste FERMÉE (défaut sûr).
-CONTINUE_REASONS = {
-    "timeout": "trop long",
-    "stalled": "bloqué",
-    "off_track": "sorti de sa trajectoire",
-    "max_travel": "trop de chemin parcouru",
-    "too_far": "trop loin",
-}
+# la tâche : Didier dit où il en est et tente la suite. Liste FERMÉE (défaut sûr) ; la raison en
+# clair vient du contrat (corps_etat.raison_dite).
+CONTINUE_REASONS = frozenset({"timeout", "stalled", "off_track", "max_travel", "too_far"})
 
 # Raisons de fermeture d'une tâche par une réplique SANS geste (close_without_gesture) : textes
 # EXACTS gravés en test (ils sont dans le journal du chat, relu au débrief).
 CLOSE_DONE = "fini"
-CLOSE_FAILED = "échec : geste refusé"
+CLOSE_FAILED = "échec : geste refusé ou abandonné"
 # Refus DÉJÀ dit par la bouche (résultat de son outil) (lot « réglages de parole », 28/11) : la tâche se
 # ferme sans continuation (cf. refus_deja_dit).
 CLOSE_FAILED_DIT = "échec : refus déjà dit"
@@ -111,11 +109,12 @@ CLOSE_FAILED_DIT = "échec : refus déjà dit"
 
 @dataclass(frozen=True)
 class Suite:
-    """Continuation servie à la conversation : la direction, et si elle annonce un geste ÉCHOUÉ
-    (refusé ou resté sans réponse). Lot S4-a : plus aucune réplique n'est « contrôlée » (le juge
-    par motifs est parti) : `echec` n'a plus de lecteur dans la conversation ; il est gardé pour
-    S4-b, qui remet la fin du geste à la bouche (étude S4 §4.2)."""
-    texte: str
+    """Continuation servie à la conversation (T135) : `fait` = la fin du geste, dite par le contrat du
+    corps (corps_etat.phrase_geste ; refus : refused_text), qui devient le message « user » du tour ;
+    `consigne` = la direction (la tâche, et quoi faire ensuite) ; `echec` = le geste a ÉCHOUÉ
+    (refusé, sans réponse ou abandonné). Lot S4-a : `echec` n'a plus de lecteur dans la conversation."""
+    fait: str
+    consigne: str
     echec: bool
 
 
@@ -227,55 +226,9 @@ def gesture_label(gesture) -> str:
     return str(cmd)
 
 
-def refused_text(gesture, reason_text: str, request: str, final: bool) -> str:
-    """Direction d'un geste ÉCHOUÉ (texte EXACT gravé dans les tests)."""
-    head = f"Ton geste « {gesture_label(gesture)} » n'a PAS eu lieu : {reason_text}. Tu n'as pas bougé."
-    return head + " " + (_REFUSED_FINAL_TAIL if final else _REFUSED_TAIL).format(request=request)
-
-
-def _format_travelled(raw) -> str:
-    """Distance parcourue (m, déjà arrondie à 0,01 par route_driver) -> texte
-    court (« 3.5 », « 1 ») ; illisible (absent, booléen, non fini) -> « ? » :
-    un payload abîmé ne doit pas empêcher Didier de poursuivre."""
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
-        return "?"
-    return f"{raw:g}"
-
-
-def continuation_text(gesture, arrived: bool, reason, travelled, request: str, reste=None) -> str:
-    """Direction de continuation (spec §9.1, texte EXACT gravé dans les tests).
-    `arrived` -> « est terminé (N m parcourus) », ou « presque pas bougé » pour un « aller voir »
-    sous corps_etat.PRESQUE_IMMOBILE_M (S4-f) ; sinon `reason` doit être une clé de
-    CONTINUE_REASONS (l'appelant l'a vérifié). `reste` (S4-f, B1) : arrêté au bord du chemin, l'objet
-    encore à `reste` m — jamais « terminé » tout court."""
-    if arrived and reste is not None:
-        # T132 : « avancer » raccourci au même bord, `reste` = les mètres non faits (corps_etat._phrase_geste).
-        manque = "il te manquait" if isinstance(gesture, dict) and gesture.get("cmd") == "avancer" else "il est encore à"
-        head = (f"Ton geste « {gesture_label(gesture)} » est fini : tu t'es arrêté au bord du chemin "
-                f"({_format_travelled(travelled)} m parcourus), {manque} {_format_travelled(reste)} m.")
-    elif arrived and corps_etat.presque_immobile(gesture, travelled):
-        # S4-f (T118) : jamais « terminé » tout court pour 0,24 m (« tout contre le hangar », 14/12).
-        head = (f"Ton geste « {gesture_label(gesture)} » est fini, mais tu n'as presque pas bougé "
-                f"({_format_travelled(travelled)} m parcourus).")
-    elif arrived:
-        head = f"Ton geste « {gesture_label(gesture)} » est terminé ({_format_travelled(travelled)} m parcourus)."
-    else:
-        head = f"Ton geste « {gesture_label(gesture)} » s'est interrompu ({CONTINUE_REASONS[reason]})."
-    return head + " " + _TASK_TAIL.format(request=request)
-
-
-_ABANDON_TAIL = ("Ta tâche, demandée par David : « {request} », s'arrête là. Dis-le en personnage, en une "
-                 "phrase : ne prétends JAMAIS l'avoir fini ; réponds avec `dire` seul.")
-
-
-def abandoned_text(gesture, reason, travelled, request: str) -> str:
-    """Direction d'un geste ABANDONNÉ pour une raison qui ne poursuit pas la tâche (S4-b, texte
-    EXACT gravé dans les tests) ; raison en clair du contrat (corps_etat.raison_dite : l'abandon d'une
-    étape d'approche, préfixé, dit la raison d'origine)."""
-    clair = corps_etat.raison_dite(reason)
-    apres = "" if _format_travelled(travelled) == "?" else f" après {_format_travelled(travelled)} m"
-    return (f"Ton geste « {gesture_label(gesture)} » a été abandonné{apres} : {clair}. "
-            + _ABANDON_TAIL.format(request=request))
+def refused_text(gesture, reason_text: str) -> str:
+    """Fin d'un geste REFUSÉ (texte EXACT gravé dans les tests) : le `fait` de la suite."""
+    return f"Ton geste « {gesture_label(gesture)} » n'a PAS eu lieu : {reason_text}. Tu n'as pas bougé."
 
 
 class MoveTask:
@@ -293,7 +246,7 @@ class MoveTask:
         self._awaiting = False
         # Emplacement de continuation (spec §9.2) : UN seul, la plus récente
         # remplace ; vidé par close().
-        self._continuation: Optional[str] = None
+        self._continuation: Optional[Suite] = None
         # Geste en vol (dict du contrat, apparié aux réponses et à sa fin), quand il
         # est parti, et s'il a été ACCEPTÉ (alors seule sa fin le finit).
         self._gesture: Optional[dict] = None
@@ -301,9 +254,8 @@ class MoveTask:
         self._acked = False
         # Réponse arrivée avant la notation de son geste : (payload, instant).
         self._early: Optional[tuple] = None
-        # La continuation rangée annonce-t-elle un ÉCHEC ? Et le DERNIER geste de la tâche a-t-il
-        # échoué (fermeture « échec » plutôt que « fini », cf. close_without_gesture) ?
-        self._continuation_failed = False
+        # Le DERNIER geste de la tâche a-t-il échoué, refusé ou abandonné (fermeture « échec » plutôt
+        # que « fini », cf. close_without_gesture) ?
         self._last_failed = False
         # Raison de la dernière fermeture (journal, tests) ; None = aucune encore.
         self.last_close: Optional[str] = None
@@ -358,7 +310,7 @@ class MoveTask:
 
     def close_without_gesture(self) -> Optional[str]:
         """Une réplique de continuation s'est finie SANS geste de corps : la tâche est close —
-        « échec : geste refusé » si son dernier geste a échoué (jamais « fini » : séance du
+        « échec : geste refusé ou abandonné » si son dernier geste a échoué (jamais « fini » : séance du
         18/11), « fini » sinon. -> la raison, ou None s'il n'y avait plus de tâche."""
         with self._lock:
             reason = CLOSE_FAILED if self._last_failed else CLOSE_DONE
@@ -374,18 +326,19 @@ class MoveTask:
         self._steps = 0
         self._awaiting = False
         self._continuation = None
-        self._continuation_failed = False
         self._last_failed = False
         self._gesture = None
         return had_task
 
-    def on_fin_geste(self, geste, now: float) -> Optional[str]:
+    def on_fin_geste(self, geste, now: float) -> Optional[Suite]:
         """Fin d'un geste lue dans `corps/etat` (corps_etat.Geste, cf. docstring FIN DU GESTE ;
-        republié toutes les 2 s : seule la première lecture compte). -> texte rangé dans
+        republié toutes les 2 s : seule la première lecture compte). -> suite rangée dans
         l'emplacement, sous le même verrou, ou None. Règles (spec §9.1, S4-b) : aucune tâche, pas
         de geste en vol, autre geste, geste en cours ou refusé (le refus vient par on_reply) ->
-        None sans rien changer ; arrivée ou abandon de CONTINUE_REASONS -> continuation si le
-        budget le permet, sinon close("budget") ; tout autre abandon -> dit une fois, tâche close."""
+        None sans rien changer ; arrivée -> continuation si le budget le permet, sinon
+        close("budget") ; abandon de CONTINUE_REASONS -> idem, en ÉCHEC (T135 : la tâche reste
+        ouverte, le dernier geste a échoué) ; tout autre abandon -> dit une fois, tâche close.
+        Le `fait` est toujours la phrase du contrat (corps_etat.phrase_geste)."""
         with self._lock:
             if self._request is None or not self._awaiting or geste is None:
                 return None
@@ -394,23 +347,24 @@ class MoveTask:
             if self._gesture is not None and geste.demande != self._gesture:
                 return None   # la fin d'un AUTRE geste (antérieur, ou du sélecteur)
             arrived = geste.etat == corps_etat.GESTE_ARRIVE
-            gesture = self._gesture if self._gesture is not None else geste.demande
+            fait, request = corps_etat.phrase_geste(geste), self._request
             if not arrived and geste.raison not in CONTINUE_REASONS:
-                text = abandoned_text(gesture, geste.raison, geste.parcouru_m, self._request)
                 self._close_locked(f"geste abandonné : {geste.raison}")
-                self._continuation, self._continuation_failed = text, True
-                return text
-            if self._steps >= TASK_MAX_STEPS or now - self._opened_at >= TASK_MAX_S:
+                suite = Suite(fait, _REFUSED_FINAL_TAIL.format(request=request), True)
+            elif self._steps >= TASK_MAX_STEPS or now - self._opened_at >= TASK_MAX_S:
                 self._close_locked("budget")
                 return None
-            self._awaiting = False
-            text = continuation_text(gesture, arrived, geste.raison, geste.parcouru_m, self._request, geste.reste_m)
-            self._continuation, self._continuation_failed = text, False
-            return text
+            else:
+                self._awaiting = False
+                self._last_failed = not arrived
+                suite = Suite(fait, (_TASK_TAIL if arrived else _REFUSED_TAIL).format(request=request),
+                              not arrived)
+            self._continuation = suite
+            return suite
 
-    def on_reply(self, payload, now: float) -> Optional[str]:
+    def on_reply(self, payload, now: float) -> Optional[Suite]:
         """Réponse au geste (rehearsal/chat_move_reply {demande, effect,
-        reason, source}). -> direction d'échec (aussi RANGÉE) ou None.
+        reason, source}). -> suite d'échec (aussi RANGÉE) ou None.
         Appariée par ÉGALITÉ de `demande` avec le geste en vol ; sans geste
         en vol, gardée EARLY_REPLY_S (elle a pu devancer la notation)."""
         if not isinstance(payload, dict):
@@ -432,7 +386,7 @@ class MoveTask:
             with self._lock:
                 self._dit = (payload.get("demande"), now)
 
-    def check_ack(self, now: float) -> Optional[str]:
+    def check_ack(self, now: float) -> Optional[Suite]:
         """Borne de l'absence de réponse (timer de chat_node) : un geste ni
         accepté ni refusé depuis ACK_TIMEOUT_S = échoué (« personne n'a donné
         suite »). -> direction d'échec ou None."""
@@ -442,7 +396,7 @@ class MoveTask:
                 return None
             return self._apply_reply_locked({"effect": NO_ANSWER}, now)
 
-    def _apply_reply_locked(self, payload: dict, now: float) -> Optional[str]:
+    def _apply_reply_locked(self, payload: dict, now: float) -> Optional[Suite]:
         if payload.get("effect") == ACCEPTED:
             self._acked = True
             return None
@@ -465,19 +419,14 @@ class MoveTask:
         self._gesture = None
         if not final:
             self._last_failed = True
-        text = refused_text(gesture, reason, request or "", final)
-        self._continuation, self._continuation_failed = text, True
-        return text
+        tail = _REFUSED_FINAL_TAIL if final else _REFUSED_TAIL
+        suite = Suite(refused_text(gesture, reason), tail.format(request=request or ""), True)
+        self._continuation = suite
+        return suite
 
     def pop_suite(self) -> Optional[Suite]:
-        """Consomme la continuation en attente avec son type (échec ou non), ou None — en UNE
-        prise de verrou : une réponse rangée entre deux lectures ne peut pas les désassortir."""
+        """Consomme la continuation en attente (fin du geste, consigne, échec), ou None (thread de
+        conversation) — en UNE prise de verrou."""
         with self._lock:
-            text, failed = self._continuation, self._continuation_failed
-            self._continuation, self._continuation_failed = None, False
-            return Suite(text, failed) if text is not None else None
-
-    def pop_continuation(self) -> Optional[str]:
-        """Consomme la continuation en attente, ou None (thread de conversation)."""
-        suite = self.pop_suite()
-        return suite.texte if suite is not None else None
+            suite, self._continuation = self._continuation, None
+            return suite

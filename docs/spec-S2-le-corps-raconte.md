@@ -99,7 +99,9 @@ sequenceDiagram
   existants ; aucune phrase de remplissage.
 - **Tour spontané** : aucun geste possible (S1) ; il reçoit `corps/etat.phrase` comme les autres.
 - **Fin de geste** (`_serve_continuation`) : garde son mécanisme, mais le texte donné au LLM
-  vient de `corps/etat.geste` (un seul endroit qui dit ce qui s'est passé).
+  vient de `corps/etat.geste` (un seul endroit qui dit ce qui s'est passé). **T135 (18/12)** : ce texte
+  est `corps_etat.phrase_geste`, envoyé tel quel en message « user » (`MoveTask.Suite.fait`) ; la
+  direction ne garde que la consigne, plus aucune seconde rédaction dans `move_task`.
 - **Prompt** (`personas.MOVE_TEMPLATE`) : réécrit. Supprimer « ou quand TOI tu décides que ta
   lubie est finie » : la bouche transmet ce que David demande, elle ne décide pas (§8 bis).
 

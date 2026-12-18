@@ -453,7 +453,7 @@ def test_s4f_bouche_deja_la_repond_et_transmet_marque():
                                     "distance_m": 1.8, "pivot": True})]
     assert moves(out) == [(1.0, marquee)]
     assert geste(s) == {"demande": marquee, "etat": "arrive", "raison": None, "parcouru_m": 0.0}
-    assert corps_etat._phrase_geste(s.etat_corps(6.0).geste) == (
+    assert corps_etat.phrase_geste(s.etat_corps(6.0).geste) == (
         "Ton dernier geste (aller voir « le banc ») est fini : tu y étais déjà, tu t'es seulement tourné vers lui.")
 
 

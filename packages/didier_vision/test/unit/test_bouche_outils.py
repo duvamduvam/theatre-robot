@@ -243,7 +243,8 @@ def test_refus_du_tableau_ferme_la_tache_sans_le_redire():
 def test_continuation_ne_relance_pas_la_route():
     brain = _Brain([outils.Geste("repartir", {})], _dire("C'est fini."))
     moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
-    moteur._serve_continuation("Ton geste est fini.")
+    moteur._serve_continuation("Ton dernier geste (avancer de 1,0 m) est fini : tu es arrivé après 1,0 m.",
+                               "Ta tâche, demandée par David : « avance ».")
     assert brain.tours[0][1]["mode"] == "suite"
     assert _ordres(journal) == []
     assert brain.tours[0][2].resultats == ["Refusé : ta route reprendra d'elle-même après ton geste."]
