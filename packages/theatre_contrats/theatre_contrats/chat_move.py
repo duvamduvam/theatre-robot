@@ -75,8 +75,9 @@ CHAT_MOVE_PAUSE_OBJET = "objet"
 # auteur, le sélecteur) : {"cmd": "pause", "origine": …, "cote": "gauche"|"droite"|"devant"|
 # "personne"}. Avant S4-b, la bouche publiait elle-même le `look` d'un côté et le sélecteur
 # répondait à la pause sans objet par son regard « devant », qui pouvait l'écraser (T100).
-# « personne » = la personne que Didier voit (« regarde-moi ») : refusée « personne_absente »
-# s'il ne voit personne. Chaîne gravée des deux côtés (outils.PAUSE_COTE de la bouche).
+# « personne » = la personne que Didier voit (« regarde-moi »), sinon le partenaire du tableau
+# quand sa position est connue (sim, T131 : regardé comme un objet, pivot compris) ; refusée
+# « personne_absente » sinon. Chaîne gravée des deux côtés (outils.PAUSE_COTE de la bouche).
 CHAT_MOVE_PAUSE_COTE = "cote"
 CHAT_MOVE_PAUSE_COTES = ("gauche", "droite", "devant", "personne")
 CHAT_MOVE_MARCHE = (CHAT_MOVE_STOP, CHAT_MOVE_GO, CHAT_MOVE_PAUSE)

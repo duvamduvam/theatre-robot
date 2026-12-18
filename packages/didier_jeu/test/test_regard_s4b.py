@@ -210,3 +210,62 @@ def test_t110_sa_sequence_finie_et_dite_finie_la_tete_est_libre():
                  (3.0, bouche(pause(cote="gauche")))])
     assert _animations(out) == [(1.0, "spont-a")]
     assert looks(out) == [(3.0, {"angle_deg": 60.0, "hold_ms": 3000, "demande": True})]
+
+
+# --- T131 (18/12) : « regarde-moi » vers le partenaire du tableau quand personne n'est vu (sim) -------
+# Séance synthétique s1 du 17/12 : « viens par ici » le rejoignait, « regarde-moi » était refusé
+# « personne_absente » (en sim, aucune piste). Le partenaire est regardé comme un objet nommé.
+# Mutation vérifiée (doit rougir) : repli sur le partenaire retiré de regard.cible
+#   -> test_t131_cible_partenaire_dans_la_course_du_cou, test_t131_regarde_moi_partenaire_devant_la_tete_suffit,
+#      test_t131_regarde_moi_partenaire_derriere_le_corps_pivote
+
+from didier_jeu import regard
+from theatre_contrats.objets import Objet, Tableau
+
+from test_pause_regard import BANC
+
+R_REGARD = {"regard.demi_champ_deg": 30.0, "regard.course_cou_deg": 36.4, "regard.cote_deg": 60.0}
+DAVID_DEVANT = Objet(id="partenaire", nom="David", distance_m=3.0, azimut_deg=20.0, cote="devant", x=1.0, y=1.0)
+DAVID_DERRIERE = Objet(id="partenaire", nom="David", distance_m=4.2, azimut_deg=-135.0, cote="droite",
+                       x=-3.0, y=-3.0)
+DAVID_SANS_AZIMUT = Objet(id="partenaire", nom="David")
+
+
+class _Piste:
+    id, azimut = "p1", -0.5
+
+
+def test_t131_cible_partenaire_dans_la_course_du_cou():
+    c = regard.cible(None, "personne", Tableau((BANC, DAVID_DEVANT)), None, R_REGARD)
+    assert c == regard.Cible(angle_deg=20.0)
+    c = regard.cible(None, "personne", Tableau((DAVID_DERRIERE,)), None, R_REGARD)
+    assert c == regard.Cible(angle_deg=-135.0, objet=DAVID_DERRIERE)
+
+
+def test_t131_cible_sans_partenaire_situe_personne_absente():
+    for tableau in (Tableau(), Tableau((BANC,)), Tableau((DAVID_SANS_AZIMUT,))):
+        assert regard.cible(None, "personne", tableau, None, R_REGARD) == regard.Cible(code="personne_absente")
+
+
+def test_t131_cible_la_piste_vue_gagne_sur_le_partenaire():
+    c = regard.cible(None, "personne", Tableau((DAVID_DEVANT,)), _Piste(), R_REGARD)
+    assert c == regard.Cible(angle_deg=15.0, piste="p1")
+
+
+def test_t131_regarde_moi_partenaire_devant_la_tete_suffit():
+    out = scene([(0.5, lambda s, t: s.sur_tableau(Tableau((DAVID_DEVANT,)), t)),
+                 (2.0, bouche(pause(cote="personne")))])
+    assert looks(out) == [(2.0, {"angle_deg": 20.0, "hold_ms": 3000, "demande": True})]
+    assert [m for _, m in moves(out) if m.get("cmd") == "tourner_vers"] == []
+    assert reponses(out) == [(2.0, {"demande": pause(cote="personne"), "effect": "accepted", "reason": None,
+                                    "source": "jeu"})]
+
+
+def test_t131_regarde_moi_partenaire_derriere_le_corps_pivote():
+    pivot = {"cmd": "tourner_vers", "objet": "David", "id": "partenaire", "origine": "david", "n": 4}
+    out = scene([(0.5, lambda s, t: s.sur_tableau(Tableau((DAVID_DERRIERE,)), t)),
+                 (2.0, bouche(pause(cote="personne", n=4)))])
+    assert looks(out) == []
+    assert moves(out) == [(2.0, pivot)]
+    assert reponses(out)[0] == (2.0, {"demande": pause(cote="personne", n=4), "effect": "accepted",
+                                      "reason": None, "source": "jeu", "geste": pivot})
