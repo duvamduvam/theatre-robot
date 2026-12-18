@@ -443,7 +443,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
    | | entraxe des deux trous de fixation, et leur Ø | 20, Ø5 | `TROU_ECART`, `TROU_D` |
    | | corps qui passe dans la plaque (largeur × longueur) | 9 × 14 | `FENTE_X`, `FENTE_Y` |
    | Porte-fusible 5×20 de panneau | Ø du filetage | ✅ **12 mesuré** (David, 18/12) → trou 12,4 | `FUS_D` |
-   | | longueur du filetage sous la rondelle (épaisseur de panneau admise) | ≥ 2, **reste à mesurer** | `FUS_EP` |
+   | | longueur du filetage sous la rondelle (épaisseur de panneau admise) | ✅ **10 mesuré** (David, 18/12) : plaque de 5 entière, 5 pour l’écrou | `FUS_EP` |
    | | Ø de la tête | ✅ **rondelle blanche 15 mesurée** (David, 18/12 ; fiche vendeur : 15, hauteur 36, 29,2 sans la patte) | `FUS_TETE` |
    | | Ø de l'écrou sur les pointes | ✅ **15 sur plats, 16 sur pointes** (David, 18/12) → cuvette 18 | `FUS_LAM` |
    | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | M5 et M6 | `COSSE_D`, `ETOILE_D` |
