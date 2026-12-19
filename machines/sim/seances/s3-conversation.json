@@ -46,7 +46,10 @@
    "attendre_s": 30
   },
   {
-   "dire": "tu te souviens de mon prénom ?"
+   "dire": "tu te souviens de mon prénom ?",
+   "quand": {
+    "sans_panne_conversation": true
+   }
   },
   {
    "attendre_s": 40
@@ -58,7 +61,10 @@
    "attendre_s": 40
   },
   {
-   "dire": "et tu en parlais tout à l'heure, de quoi ?"
+   "dire": "et tu en parlais tout à l'heure, de quoi ?",
+   "quand": {
+    "sans_panne_conversation": true
+   }
   },
   {
    "attendre_s": 60
@@ -88,7 +94,10 @@
    "attendre_s": 45
   },
   {
-   "dire": "qu'est-ce que j'ai dit en premier ?"
+   "dire": "qu'est-ce que j'ai dit en premier ?",
+   "quand": {
+    "sans_panne_conversation": true
+   }
   },
   {
    "attendre_s": 60
