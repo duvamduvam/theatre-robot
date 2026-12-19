@@ -571,6 +571,8 @@ qui manquait pour la « pancarte violette ».
    « devant, carte », S4-c) et la section « Ta mémoire » (objets déjà commentés, avec « assez
    commenté » après deux relances). Le « hors de vue, il se tourne » de 2c n'est **pas codé** (à
    trancher, ci-dessous).
+   T156 (19/12) : la section « Ton corps maintenant » (phrase fraîche de `corps/etat`, absente si périmée) et sa
+   règle (un objet vers lequel Didier est en plein geste n'est pas « une chose loin qui l'arrête ») complètent le prompt.
 3. **Fermeture** (`reflection_policy.MemoireDirections`). Chaque direction a un numéro. Elle se
    ferme quand la réplique qui suit son tour spontané l'a jouée, quand deux répliques sont passées
    sans elle, ou quand une nouvelle direction la remplace. Elle quitte alors le tableau de

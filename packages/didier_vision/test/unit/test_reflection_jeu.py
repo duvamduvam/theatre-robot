@@ -19,13 +19,15 @@ def sha(texte: str) -> str:
 # -- sans jeu : identique à l'octet ---------------------------------------------------------------
 
 def test_prompt_sans_jeu_identique_a_l_octet():
-    """Empreintes du prompt d'avant le lot I3-0 (commit 7b910392) : toute dérive d'un octet rougit."""
+    """Empreintes du prompt d'avant le lot I3-0 (commit 7b910392) : toute dérive d'un octet rougit. Réempreintes au lot T156 (19/12) : seule
+    la règle « Ton corps maintenant » a été ajoutée au prompt système (+227 caractères) ; la section
+    du user n'existe que si `corps` est donné, le user de ce test (427 caractères) est inchangé."""
     assert sha(reflection.REFLECTION_SYSTEM_PROMPT) == (
-        "1d718d4cff87730b1bca94b361e891ea226c1ff28c116c03e3d7952936c242fb")
-    assert len(reflection.REFLECTION_SYSTEM_PROMPT) == 4429
+        "8b12db7da9839d222f5b1226613a8b6205c87649f3657b12033f0dbd1b6a2580")
+    assert len(reflection.REFLECTION_SYSTEM_PROMPT) == 4656
     rendu = render_system_prompt("David", "le paradis")
-    assert sha(rendu) == "3565d1f5e0c754abe78ed1254242ee3653734b0e7b6da2cfdcf431e9598ef7f3"
-    assert len(rendu) == 4410
+    assert sha(rendu) == "a48df379b26c3ac9aa3a1f8ba4f77a0207c695d1ead4a8199fe674afac8722ef"
+    assert len(rendu) == 4637
     assert render_system_prompt("David", "le paradis", jeu=False) == rendu
 
 
@@ -39,7 +41,7 @@ def test_messages_sans_repertoire_identiques_a_l_octet():
         partner="David", destination="le paradis", persona="bougon", passing_poi="flaque",
         objets="Objets : banc.", memoire="Ta mémoire x.")
     assert sha(json.dumps(msgs, ensure_ascii=False, sort_keys=True)) == (
-        "ca1f1a3095f2dcd6054bef68df6b57a1b04dfb512bbaeb0414bfde53645e8163")
+        "53130c5287294322390fe067a89738c3233149e3a180853fb3f9ac42e6b553fb")
     assert len(msgs[1]["content"]) == 427
 
 
