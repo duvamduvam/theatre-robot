@@ -52,3 +52,6 @@ data/medias/.tmp/
 # ailleurs (même renommé). Ce dossier ne suit que son README.
 data/medias/audios/*
 !data/medias/audios/README.md
+
+# sauvegardes automatiques de FreeCAD
+*.FCBak
