@@ -71,7 +71,7 @@ def test_seance_du_15_11_elephant_transmis_apres_un_refus():
     assert moves(out) == [(1.0, GRUE), (11.0, ELEPHANT)]
     fins = [(t, p["pourquoi"]) for t, p in journal(out, "fin")]
     assert fins == [
-        (1.1, "faire ce qu'il a dit (faire le tour de « grue_jaune ») : le régisseur refuse (no_tour) : "
+        (1.1, "faire ce qu'il a dit (faire le tour de « grue jaune ») : le régisseur refuse (no_tour) : "
               "il n'a pas bougé"),
         (11.1, "faire ce qu'il a dit (faire le tour de « elephant ») : le régisseur refuse (no_tour) : "
                "il n'a pas bougé")]

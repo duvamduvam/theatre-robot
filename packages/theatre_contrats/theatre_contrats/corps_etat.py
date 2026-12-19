@@ -365,6 +365,7 @@ RAISONS_GESTE = {
     "invalid": "la demande était incompréhensible",
     "timeout": "il a duré trop longtemps",
     "stalled": "tu étais bloqué",
+    "off_track": "tu étais sorti de ta route",
     "max_travel": "tu as fait trop de chemin sans arriver",
     # Approche par étapes d'un objet lointain (S4-d suite, 10/12) : la suite s'arrête en route.
     "objet_perdu": "tu ne sais plus où il est",

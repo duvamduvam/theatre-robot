@@ -1443,7 +1443,7 @@ class Selecteur:
             return
         self.reaction_due = [d for d in self.reaction_due if d not in dus]
         action, cible = self.courante
-        fait = phrases.action(action, cible)
+        fait = phrases.action(action, cible, self.en_cours.candidat.detail if self.en_cours else None)
         for due in dus:
             offre = next((o for o in self.offres.vivantes(now) if o.piste == due["cible"]), None)
             valeur = offre.valeur if offre else 0.0

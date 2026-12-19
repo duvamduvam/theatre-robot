@@ -88,7 +88,7 @@ def test_distance_illisible_ne_se_dit_pas():
 @pytest.mark.parametrize("reason, clair", [
     ("timeout", "il a duré trop longtemps"),
     ("stalled", "tu étais bloqué"),
-    ("off_track", "pour une raison que tu ne connais pas"),   # absente de RAISONS_GESTE (relevé T135)
+    ("off_track", "tu étais sorti de ta route"),
     ("max_travel", "tu as fait trop de chemin sans arriver"),
     ("too_far", "c'est trop loin"),
 ])
@@ -176,7 +176,7 @@ ETAPE_BANC = {"cmd": "aller_voir", "objet": "le banc", "id": "carte/banc", "orig
 @pytest.mark.parametrize("raison, clair", [
     ("timeout", "il a duré trop longtemps"),
     ("stalled", "tu étais bloqué"),
-    ("off_track", "pour une raison que tu ne connais pas"),
+    ("off_track", "tu étais sorti de ta route"),
     ("max_travel", "tu as fait trop de chemin sans arriver"),
     ("too_far", "c'est trop loin"),
 ])
