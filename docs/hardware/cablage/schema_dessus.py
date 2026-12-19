@@ -15,8 +15,12 @@ Embase verte = rectangle vert, « + » et « − » ; fusible = rond et son cali
 dessinées : seuls les câbles du cahier le sont (P37, soudé au dos, y compris).
 
 Les rangées sont à l'échelle (3 px/mm, pas de 60 px) ; les symboles, les convertisseurs, les
-charges et le placement des boîtes entre elles ne le sont PAS (la place réelle attend les mesures
-M9 et M12). La caisse est dessinée à l'envers (rangée 0 à droite) pour que les câbles des
+charges et les distances entre boîtes ne le sont PAS (la place réelle attend les mesures M9 et M12).
+Le côté et l'ordre relatif, eux, suivent le torse vu de dessus, porte en haut (y de longueurs.PTS :
+gauche du robot à gauche de la page) : boîte audio sur le pan gauche, boîte contrôle sur le pan
+droit, convertisseurs de la caisse rangés de gauche à droite comme leur y, boîte moteurs à droite
+de la boîte caisse (barre moteurs plus à droite que la barre permanente). La boîte caisse et la
+boîte moteurs n'ont pas de position dans PTS : seul leur ordre est tenu. La caisse est dessinée à l'envers (rangée 0 à droite) pour que les câbles des
 convertisseurs se croisent le moins possible. Un croisement de deux câbles est dessiné en pont :
 rien n'est relié là.
 
@@ -64,6 +68,7 @@ LIGNES = {l["repere"]: l for l in csv.DictReader(
 COUL = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
         "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
 LARG, HAUT = 1500, 1990
+OX = 150                                     # décalage vers la droite de tout ce qui n'est pas la boîte audio (voir placement)
 svg, dessines = [], set()
 OBST = []                                    # (x0, y0, x1, y1, poids) : à éviter pour les étiquettes de fils
 FILS = []                                    # (points, couleur, épaisseur) : sert aux ponts
@@ -238,10 +243,10 @@ for t, k in (("24 V permanent", "24V"), ("24 V moteurs", "24V_MOT"), ("12 V cont
     x += 150
 FILS.clear()                                 # la légende ne croise rien
 
-CT = Boite(450, 520, lg.GRILLE["boite_distribution"], 5, ["Boîte contrôle", "torse, pan droit"])
-AU = Boite(900, 520, lg.GRILLE["dist_audio"], 2, ["Boîte audio", "torse, pan gauche"])
-CA = Boite(450, 1240, GRILLE_CAISSE, 3, ["Boîte caisse", "24 V permanent"], miroir=True)
-MO = Boite(1010, 1330, GRILLE_MOTEURS, 4, ["Boîte moteurs", "24 V, après le relais"], h_int=83, cols=COLS_MOTEURS)
+CT = Boite(450 + OX, 520, lg.GRILLE["boite_distribution"], 5, ["Boîte contrôle", "torse, pan droit"])
+AU = Boite(70, 520, lg.GRILLE["dist_audio"], 2, ["Boîte audio", "torse, pan gauche"])
+CA = Boite(450 + OX, 1240, GRILLE_CAISSE, 3, ["Boîte caisse", "24 V permanent"], miroir=True)
+MO = Boite(1010 + OX, 1330, GRILLE_MOTEURS, 4, ["Boîte moteurs", "24 V, après le relais"], h_int=83, cols=COLS_MOTEURS)
 # les emplacements viennent de longueurs.PLACES ; on les relit plutôt que de les répéter
 PB, PA = "boite_distribution", "dist_audio"
 
@@ -259,13 +264,13 @@ OBST.append((ETX - 8, ETY - 8, ETX + 8, ETY + 8, 200))
 
 # ================================================================ boîte contrôle : départs vers le haut
 # Routeur : à gauche de la boîte
-boite(280, 360, 120, 40, ["Routeur RUT955"])
+boite(280 + OX, 360, 120, 40, ["Routeur RUT955"])
 a, b = p(CT, PB, "P14"), p(CT, PB, "G18")
-cable("P14", [a, (a[0], 387), (400, 387)])
-cable("G18", [b, (b[0], 373), (400, 373)])
+cable("P14", [a, (a[0], 387), (400 + OX, 387)])
+cable("G18", [b, (b[0], 373), (400 + OX, 373)])
 
 # Carte Puissance : au-dessus des rangées 0 à 3 ; les fils montent droit (couloirs à droite des C2)
-PU = (515, 330, 260, 70)
+PU = (515 + OX, 330, 260, 70)
 boite(*PU, ["Carte Puissance", "J20 : 24V_IN, +12V ×2, +5V, GND ×2", "J21, J28, J25, J26, J27, J29, J33, J32"], "#e7f5e7")
 yb = PU[1] + PU[3]
 
@@ -284,8 +289,8 @@ for rep, dx in (("P15", 30), ("G07", 24), ("P18", 30), ("P20", 30)):    # C2 : c
     cable(rep, c + [(c[-1][0], yb)])
 
 # Pi 5 : à droite de la Carte Puissance, couloirs hors de la boîte
-boite(781, 360, 103, 40, ["Pi 5 (USB-C)"])
-for rep, x_l in (("P21", 790), ("G20", 784)):
+boite(781 + OX, 360, 103, 40, ["Pi 5 (USB-C)"])
+for rep, x_l in (("P21", 790 + OX), ("G20", 784 + OX)):
     c = couloir(CT, PB, rep, 0)
     cable(rep, [c[0], (x_l, c[0][1]), (x_l, 400)])
 
@@ -300,34 +305,34 @@ ORIG = (("P22", "Pi 4", 124), ("G21", None, 172), ("P23", "Ruban LED bas", 252),
 CHARGES = (("Pi 4",), ("Ruban LED", "visage bas"), ("Ruban LED", "visage haut"), ("Moteurs V+", "(yeux)"),
            ("Odométrie", "J5"), ("Mini-", "voltmètre"))
 for k, lignes in enumerate(CHARGES):
-    boite(100 + 104 * k, 170, 96, 40, list(lignes))
+    boite(100 + OX + 104 * k, 150, 96, 40, list(lignes))
 sorties = []
 for i, (rep, _, xd) in enumerate(ORIG):
     xs = PU[0] + 15 + 26 * i
-    sorties.append((rep if rep != "J32" else None, [(xs, PU[1])], xd, 210, COUL["24V"] if rep == "J32" else None))
-routes(sorties, PU[1], -1)
+    sorties.append((rep if rep != "J32" else None, [(xs, PU[1])], xd + OX, 190, COUL["24V"] if rep == "J32" else None))
+routes(sorties, PU[1], -1, marge=12, pas=14)
 texte(PU[0] + 15 + 26 * 8 + 6, PU[1] - 6, "J32 : sous F5 de la carte", 10, "start", couleur=COUL["24V"])
 
 # ================================================================ boîte audio : départs vers le haut
-boite(895, 400, 115, 40, ["Carte Audio"], "#e7f5e7")
+boite(AU.x - 5, 400, 115, 40, ["Carte Audio"], "#e7f5e7")
 for rep in ("P29", "G26"):
     a = p(AU, PA, rep)
     cable(rep, [a, (a[0], 440)])
-boite(1030, 400, 120, 40, ["VoiceTone C1"])
-for rep, x_l in (("P30", 1052), ("G27", 1046)):
+boite(AU.x + 130, 400, 120, 40, ["VoiceTone C1"])
+for rep, x_l in (("P30", AU.x + 152), ("G27", AU.x + 146)):
     a = p(AU, PA, rep)
     cable(rep, [a, (x_l, a[1]), (x_l, 440)])
-boite(895, 260, 60, 40, ["Klaxon"])
-boite(965, 260, 110, 40, ["Récepteur", "Shure BLX4"])
-for rep, xs in (("P31", 905), ("G28", 921), ("P32", 985), ("G29", 1001)):
+boite(AU.x - 5, 260, 60, 40, ["Klaxon"])
+boite(AU.x + 65, 260, 110, 40, ["Récepteur", "Shure BLX4"])
+for rep, xs in (("P31", AU.x + 5), ("G28", AU.x + 21), ("P32", AU.x + 85), ("G29", AU.x + 101)):
     cable(rep, [(xs, 400), (xs, 300)])
 # G31 : le − de la boîte audio va à l'étoile de la boîte contrôle
 a = p(AU, PA, "G31")
 cable("G31", [a, (a[0], 500), (ETX, 500), (ETX, ETY)])
 
 # ================================================================ entrées : convertisseurs de la caisse
-CONV = {"SD12": (520, ["SD-50B-12", "contrôle 12 V"], "#fff7d6"), "SD5C": (626, ["SD-50B-5 n°2", "contrôle 5 V"], "#e8f0ff"),
-        "SD5V": (724, ["SD-50B-5 n°1", "vision 5 V"], "#e8f0ff"), "SD150": (896, ["SD-150B-12", "audio 12 V"], "#f1e6fa")}
+CONV = {"SD12": (520 + OX, ["SD-50B-12", "contrôle 12 V"], "#fff7d6"), "SD5C": (626 + OX, ["SD-50B-5 n°2", "contrôle 5 V"], "#e8f0ff"),
+        "SD5V": (724 + OX, ["SD-50B-5 n°1", "vision 5 V"], "#e8f0ff"), "SD150": (AU.x + 14, ["SD-150B-12", "audio 12 V"], "#f1e6fa")}
 YC = 1000
 for cx_, lignes, fond in CONV.values():
     boite(cx_, YC, 92, 50, lignes, fond)
@@ -338,10 +343,10 @@ for rep in ("P42", "G05"):                                # SD-150B-12 vers la b
     a = p(AU, PA, rep)
     cable(rep, [a, (a[0], YC)])
 # Ampli : départ par le bas, vers la droite
-boite(1100, 935, 140, 40, ["Ampli Focal"])
+boite(230, 935, 140, 40, ["Ampli Focal"])
 a, b = p(AU, PA, "P28"), p(AU, PA, "G25")
-cable("P28", [a, (a[0], 959), (1100, 959)])
-cable("G25", [b, (b[0], 947), (1100, 947)])
+cable("P28", [a, (a[0], 959), (230, 959)])
+cable("G25", [b, (b[0], 947), (230, 947)])
 
 # ================================================================ caisse : départs vers le haut
 PLACES_CAISSE = {"P10": (0, "C1", "+"), "G14": (0, "C1", "-"), "P11": (0, "C2", "+"), "G15": (0, "C2", "-"),
@@ -371,48 +376,48 @@ def lat(rep, dx):                             # sortie d'une fiche C2 par le cou
 
 
 routes([
-    ("P10", [pc("P10")], 660, 1050, None), ("G14", [pc("G14")], 676, 1050, None),
-    ("P11", lat("P11", 30), 756, 1050, None), ("G15", lat("G15", 24), 740, 1050, None),
-    ("P13", lat("P13", 30), 960, 1050, None), ("G17", lat("G17", 24), 920, 1050, None)],
+    ("P10", [pc("P10")], 660 + OX, 1050, None), ("G14", [pc("G14")], 676 + OX, 1050, None),
+    ("P11", lat("P11", 30), 756 + OX, 1050, None), ("G15", lat("G15", 24), 740 + OX, 1050, None),
+    ("P13", lat("P13", -38), AU.x + 30, 1050, None), ("G17", lat("G17", -33), AU.x + 55, 1050, None)],
     CA.y, -1)
 
 # ================================================================ caisse : goujons, pack, relais, moteurs
-boite(230, 1700, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
-boite(230, 1810, 110, 40, ["Chargeur"])
-boite(230, 1900, 110, 36, ["Prise 230 V", "+ interrupteur"])
-boite(440, 1705, 62, 40, ["Fusible", "40 A"])
-boite(660, 1720, 120, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
-cable("P01", [(340, 1725), (440, 1725)])
-cable("P16", [(310, 1810), (310, 1762)], (316, 1795, False))
-cable("G19", [(270, 1810), (270, 1762)], (206, 1795, False))
-cable("S01", [(285, 1900), (285, 1850)], (295, 1893, False))
+boite(230 + OX, 1700, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
+boite(230 + OX, 1810, 110, 40, ["Chargeur"])
+boite(230 + OX, 1900, 110, 36, ["Prise 230 V", "+ interrupteur"])
+boite(440 + OX, 1705, 62, 40, ["Fusible", "40 A"])
+boite(660 + OX, 1720, 120, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
+cable("P01", [(340 + OX, 1725), (440 + OX, 1725)])
+cable("P16", [(310 + OX, 1810), (310 + OX, 1762)], (316 + OX, 1795, False))
+cable("G19", [(270 + OX, 1810), (270 + OX, 1762)], (206 + OX, 1795, False))
+cable("S01", [(285 + OX, 1900), (285 + OX, 1850)], (295 + OX, 1893, False))
 yg = CA.y + CA.h                              # bas de la boîte caisse
 routes([
-    ("P02", [pc("P02")], 471, 1705, None), ("G01", [pc("G01")], 270, 1700, None),
+    ("P02", [pc("P02")], 471 + OX, 1705, None), ("G01", [pc("G01")], 270 + OX, 1700, None),
     ("G09", [pc("G09")], MO.pin(0, "CM", "-")[0], MO.pin(0, "CM", "-")[1], None),
-    ("P03", [pc("P03")], 690, 1720, None)], yg, +1)
+    ("P03", [pc("P03")], 690 + OX, 1720, None)], yg, +1)
 c = MO.pin(0, "CM", "+")
-cable("P04", [(780, 1745), (c[0], 1745), c])
+cable("P04", [(780 + OX, 1745), (c[0], 1745), c])
 
 # Moteurs : ASME par le haut, SmartDrive par le bas
 ASME = (["ASME", "bras gauche"], ["ASME", "bras droit"], ["ASME", "cou (bouche)"])
 for k, n in enumerate(ASME):
-    boite(1010 + 100 * k, 1170, 90, 40, n)
+    boite(1010 + OX + 100 * k, 1170, 90, 40, n)
 routes([
     ("P07", [MO.pin(0, "C1", "+")], MO.pin(0, "C1", "+")[0], 1210, None), ("G11", [MO.pin(0, "C1", "-")], MO.pin(0, "C1", "-")[0], 1210, None),
     ("P08", [MO.pin(1, "C1", "+")], MO.pin(1, "C1", "+")[0], 1210, None), ("G12", [MO.pin(1, "C1", "-")], MO.pin(1, "C1", "-")[0], 1210, None),
-    ("P09", [MO.pin(2, "C1", "+")], 1245, 1210, None), ("G13", [MO.pin(2, "C1", "-")], 1265, 1210, None)],
+    ("P09", [MO.pin(2, "C1", "+")], 1245 + OX, 1210, None), ("G13", [MO.pin(2, "C1", "-")], 1265 + OX, 1210, None)],
     MO.y, -1)
-boite(1070, 1700, 100, 60, ["SmartDrive40", "gauche"])
-boite(1196, 1700, 100, 60, ["SmartDrive40", "droit"])
+boite(1070 + OX, 1700, 100, 60, ["SmartDrive40", "gauche"])
+boite(1196 + OX, 1700, 100, 60, ["SmartDrive40", "droit"])
 routes([
     ("P05", [MO.pin(1, "CM", "+")], MO.pin(1, "CM", "+")[0], 1700, None), ("G06", [MO.pin(1, "CM", "-")], MO.pin(1, "CM", "-")[0], 1700, None),
-    ("P06", [MO.pin(2, "CM", "+")], 1230, 1700, None), ("G08", [MO.pin(2, "CM", "-")], 1258, 1700, None)],
+    ("P06", [MO.pin(2, "CM", "+")], 1230 + OX, 1700, None), ("G08", [MO.pin(2, "CM", "-")], 1258 + OX, 1700, None)],
     MO.y + MO.h, +1)
-boite(1070, 1850, 100, 40, ["Moteur roue G"])
-boite(1196, 1850, 100, 40, ["Moteur roue D"])
-cable("P38", [(1120, 1760), (1120, 1850)])
-cable("P39", [(1246, 1760), (1246, 1850)])
+boite(1070 + OX, 1850, 100, 40, ["Moteur roue G"])
+boite(1196 + OX, 1850, 100, 40, ["Moteur roue D"])
+cable("P38", [(1120 + OX, 1760), (1120 + OX, 1850)])
+cable("P39", [(1246 + OX, 1760), (1246 + OX, 1850)])
 # Barre « − » moteurs : les retours des ASME sont dans les fiches (G11 à G13), ceux des SmartDrive en G06, G08.
 
 
@@ -460,6 +465,9 @@ def etiquettes(taille=9):
         _, (x, y, rot, r) = meilleur
         posees.append(r)
         texte(x, y, t, taille, "start", couleur=c, rot=rot)
+    chevauchent = [(i, j) for i, q in enumerate(posees) for j, r in enumerate(posees[:i])
+                   if not (q[2] < r[0] or q[0] > r[2] or q[3] < r[1] or q[1] > r[3])]
+    assert not chevauchent, f"étiquettes de câbles qui se chevauchent : {[(ETIQ[i][0], ETIQ[j][0]) for i, j in chevauchent]}"
 
 
 def _meilleur(actuel, cand, i, segs, posees, long_):
