@@ -116,7 +116,7 @@ def test_1_marche_geste_et_arret_sans_cause_connue():
     arrive = ce.Geste({"cmd": "tourner", "angle_deg": -90.0, "origine": "david"}, "arrive", None, 0.0)
     assert ce.etablir(faits(route_state="off", geste=arrive)).phrase == (
         "Tu es arrêté. Seul un go de David te relance. Ton dernier geste (tourner de 90° à droite) est fini : "
-        "tu es arrivé après 0,0 m.")
+        "tu es arrivé.")   # T135 : un pivot ne dit pas de distance
 
 
 def test_1_geste_en_cours_passe_devant_une_reprise_armee():
@@ -370,5 +370,24 @@ def test_raison_d_etape_prefixee_et_dite():
     assert ce.raison_dite("etape_inconnue") == ce.raison_dite(None) == ce.RAISON_INCONNUE
     assert ce.raison_dite("derniere_inconnue") == "tu ne savais plus si tu étais arrivé"
     g = ce.Geste({"cmd": "aller_voir", "objet": "banc"}, ce.GESTE_ABANDONNE, "etape_timeout", 14.0)
-    assert ce._phrase_geste(g) == ("Ton dernier geste (aller voir « banc ») a été abandonné après 14,0 m : "
+    assert ce.phrase_geste(g) == ("Ton dernier geste (aller voir « banc ») a été abandonné après 14,0 m : "
                                    "il a duré trop longtemps.")
+
+
+# T135 (18/12) : seule rédaction d'une fin de geste, servie telle quelle à la bouche (MoveTask). Valeurs
+# GRAVÉES à l'octet d'après les séances s2b (jamais recalculées avec la fonction testée).
+@pytest.mark.parametrize("geste, phrase", [
+    (ce.Geste({"cmd": "aller_voir", "objet": "table_basse"}, "abandonne", "etape_stalled", 12.5),
+     "Ton dernier geste (aller voir « table basse ») a été abandonné après 12,5 m : tu étais bloqué."),
+    (ce.Geste({"cmd": "tourner", "angle_deg": 180}, "abandonne", "etape_stalled", 0.08),
+     "Ton dernier geste (tourner de 180° à gauche) a été abandonné : tu étais bloqué."),
+    (ce.Geste({"cmd": "avancer", "metres": 1}, "abandonne", "etape_stalled", 0.21),
+     "Ton dernier geste (avancer de 1,0 m) a été abandonné après 0,2 m : tu étais bloqué."),
+    (ce.Geste({"cmd": "aller_voir", "objet": "grue_jaune"}, "arrive", None, 9.5, 5.4),
+     "Ton dernier geste (aller voir « grue jaune ») est fini : tu t'es arrêté au bord du chemin après "
+     "9,5 m, il est encore à 5,4 m."),
+    (ce.Geste({"cmd": "tourner_vers", "objet": "poster_bizarre"}, "arrive", None, 0.0),
+     "Ton dernier geste (te tourner vers « poster bizarre ») est fini : tu es arrivé."),
+])
+def test_t135_phrase_geste_gravee(geste, phrase):
+    assert ce.phrase_geste(geste) == phrase

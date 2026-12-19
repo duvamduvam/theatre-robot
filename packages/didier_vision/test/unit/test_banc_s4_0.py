@@ -6,7 +6,9 @@ commit 89548ee2 : retirées au lot S4-a.)
 """
 import importlib.util
 import os
+import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))   # banc_fin_geste
 _OUTIL = os.path.join(os.path.dirname(__file__), "..", "..", "tools", "banc_s4_0.py")
 _spec = importlib.util.spec_from_file_location("banc_s4_0", _OUTIL)
 banc = importlib.util.module_from_spec(_spec)

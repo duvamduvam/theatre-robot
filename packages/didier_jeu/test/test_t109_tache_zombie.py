@@ -66,4 +66,4 @@ def test_t109_geste_de_la_bouche_annule_par_va_la_la_tache_se_ferme_en_le_disant
     assert [(g.demande.get("objet"), g.etat, g.raison) for g in gestes if g is not None] == [
         ("banc", "en_cours", None), ("banc", "abandonne", "annule"), ("elephant", "en_cours", None)]
     assert tache.is_open() is False and tache.last_close == "geste abandonné : annule"
-    assert tache.pop_suite().texte.startswith("Ton geste « aller voir banc » a été abandonné : ")
+    assert tache.pop_suite().fait.startswith("Ton dernier geste (aller voir « banc ») a été abandonné : ")

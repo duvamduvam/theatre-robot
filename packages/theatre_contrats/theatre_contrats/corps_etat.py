@@ -336,7 +336,7 @@ PHRASE_EN_ROUTE = "Tu roules sur ta route."
 PHRASE_GESTE = "Tu es en plein geste : {geste}."
 PHRASE_GESTE_SANS_DEMANDE = "Tu es en pleine manœuvre."
 PHRASE_ARRETE = ("Tu es arrêté.", "Seul un go de David te relance.")
-# Début de la phrase du DERNIER geste fini (`_phrase_geste`) ; nommé pour que la porte du vérificateur de
+# Début de la phrase du DERNIER geste fini (`phrase_geste`) ; nommé pour que la porte du vérificateur de
 # répliques (didier_vision.ai.verificateur, lot S4-g) s'appuie dessus et non sur une chaîne recopiée.
 DEBUT_DERNIER_GESTE = "Ton dernier geste ("
 # Raison d'un geste fini sans arriver (codes de chat_move_reply et de route_goto_result, et ceux du
@@ -434,6 +434,8 @@ def geste_dit(demande) -> str:
         return f"aller voir {nom_dit(objet)}"
     if cmd == "tour_de" and isinstance(objet, str):
         return f"faire le tour de {nom_dit(objet)}"
+    if cmd == "tourner_vers" and isinstance(objet, str):
+        return f"te tourner vers {nom_dit(objet)}"
     angle = _nombre(demande.get("angle_deg"))
     if cmd == "tourner" and angle is not None and angle != 0:
         return f"tourner de {abs(angle):g}° à {'gauche' if angle > 0 else 'droite'}"
@@ -451,11 +453,14 @@ def presque_immobile(demande, parcouru_m) -> bool:
             and 0 <= parcouru_m < PRESQUE_IMMOBILE_M)
 
 
-def _phrase_geste(g: Geste) -> Optional[str]:
-    """Le dernier geste FINI en une phrase (le geste en cours est dit par la marche)."""
+def phrase_geste(g: Geste) -> Optional[str]:
+    """Le dernier geste FINI en une phrase (le geste en cours est dit par la marche). SEULE rédaction
+    d'une fin de geste : la bouche la reçoit telle quelle (MoveTask, T135). Un pivot ne dit pas de
+    distance : le chemin parcouru n'a pas de sens pour lui."""
     quoi = f"{DEBUT_DERNIER_GESTE}{geste_dit(g.demande)})"
     raison = raison_dite(g.raison)
-    apres = "" if g.parcouru_m is None else f" après {_metres(g.parcouru_m)}"
+    pivot = isinstance(g.demande, dict) and g.demande.get("cmd") in ("tourner", "tourner_vers")
+    apres = "" if g.parcouru_m is None or pivot else f" après {_metres(g.parcouru_m)}"
     mode = g.demande.get(CHAT_MOVE_DEJA_LA) if isinstance(g.demande, dict) else None
     if g.etat == GESTE_ARRIVE and mode in CHAT_MOVE_DEJA_LA_MODES:
         # S4-f (C2) : « aller voir » déjà à portée, une arrivée à 0 m — jamais « tu n'as presque pas bougé ».
@@ -512,7 +517,7 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
     else:
         phrases = list(PHRASE_ARRETE)
     if geste is not None and marche != GESTE:
-        dit = _phrase_geste(geste)
+        dit = phrase_geste(geste)
         if dit is not None:
             phrases.append(dit)
     phrases += _phrases_ici(ici, marche in (EN_ROUTE, GESTE))

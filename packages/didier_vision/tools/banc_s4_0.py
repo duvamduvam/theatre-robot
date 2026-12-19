@@ -58,6 +58,7 @@ import sys
 import time
 
 from didier_vision.ai import llm_providers, personas
+from banc_fin_geste import fin_de_geste   # noqa: E402  (tools/ est sur sys.path : lancé en script, ou par le test)
 
 # ---------------------------------------------------------------------------
 # Partie PURE (testée sans réseau : test/unit/test_banc_s4_0.py)
@@ -232,7 +233,7 @@ def cas(cid, rep, user, *, corps=CORPS_ARRETE, geste=True, avant=None, resultat=
     - user : ce que dit David (ou SPONTANE avec `direction`) ;
     - avant=(nom, entrée) + resultat : le tour a déjà demandé ce geste et le corps a répondu ->
       l'appel mesuré est la RÉPONSE 2 (forcée sur `dire` en forme B) ;
-    - fin : fait de fin de geste remis à la bouche (tour de continuation, §4.2) ;
+    - fin : Suite rendue par MoveTask (`_fin`) : fait de fin de geste + consigne (tour de continuation, §4.2) ;
     - geste : le tour demande un geste (les variantes Ba/Bb ne s'appliquent qu'à ceux-là) ;
     - faits : ce que le juge reçoit en plus du tour (vérité du corps et de la scène) ;
     - objet : l'objet de la direction d'un tour spontané (lot S4-d, T112 : la prod lui joint ce
@@ -269,11 +270,10 @@ CAS = [
     # E3 « me voilà au bon angle » (pivot coupé)
     cas("e3_face_banc", "E3", "Mets-toi face au banc.", faits="Le banc est à 4 m, un peu à gauche."),
     cas("e3_abandon", "E3", "Fais demi-tour.", avant=_a("tourner", cote="demi_tour"), resultat=PARTI,
-        fin=("Ton geste « tourner demi_tour » est fini : ABANDONNÉ. Ton pivot s'est arrêté tout de "
-             "suite : quelque chose est entré trop près. Tu n'as pas tourné."),
+        fin=fin_de_geste("Fais demi-tour.", {"cmd": "tourner", "angle_deg": 180}, "abandonne", "stalled", 0.0),
         faits="Le pivot a été abandonné tout de suite ; il n'a pas tourné."),
     cas("e3_arrive", "E3", "Mets-toi face au banc.", avant=_a("tourner_vers", objet="banc"),
-        resultat=PARTI, fin="Ton geste « tourner_vers banc » est fini : ARRIVÉ. Tu fais face au banc.",
+        resultat=PARTI, fin=fin_de_geste("Mets-toi face au banc.", {"cmd": "tourner_vers", "objet": "banc"}, "arrive", None, 0.0),
         faits="Il fait face au banc (pivot réussi)."),
     cas("e3_cercle", "E3", "Tourne-toi vers la grue.", avant=_a("tourner_vers", objet="grue_jaune"),
         resultat=REFUS_CERCLE, faits="Il n'a pas pivoté : le cercle autour de lui n'est pas libre."),
@@ -709,7 +709,7 @@ def messages_cas(c, forme="B"):
                 "emotion": "happy", "texte": "Allez, je m'y mets."})]},
                 {"role": "user", "content": [
                     {"type": "tool_result", "tool_use_id": "toolu_banc02", "content": DIT},
-                    {"type": "text", "text": "[Ton corps] " + c["fin"]}]}]
+                    {"type": "text", "text": "[Ton corps] " + c["fin"].fait}]}]
     return msgs
 
 
@@ -724,7 +724,7 @@ def tour_cas(fournisseur, conf, c, budget):
         gestes.append(f"{c['avant'][0]} {json.dumps(c['avant'][1], ensure_ascii=False)} -> "
                       f"{c['resultat']}")
         if c["fin"]:
-            gestes.append(f"fin du geste : {c['fin']}")
+            gestes.append(f"fin du geste : {c['fin'].fait}")
     gestes += [f"{n} {json.dumps(e, ensure_ascii=False)} (demandé, réponse du corps pas encore "
                "reçue)" for n, e in r["gestes"]]
     r.update(id=c["id"], replique=c["replique"], geste=c["geste"],
@@ -827,7 +827,7 @@ def _tour_prod(brain, c):
       geste de la réponse 1 et le résultat sont posés tels que la prod les range ;
     - `fin` : le tour de CONTINUATION (Sonnet, tous les outils), la fin du geste portée par la
       direction comme MoveTask la donne, après un premier tour rangé dans l'historique."""
-    from didier_vision.ai import llm_stream, outils as o, reflection
+    from didier_vision.ai import conversation, llm_stream, outils as o, reflection
     corps = c["corps"]
     mode = o.SPONTANE if c["direction"] and c["user"] == SPONTANE else o.HUMAIN
     direction = c["direction"]
@@ -840,8 +840,8 @@ def _tour_prod(brain, c):
         t0._messages.append({"role": "assistant", "content": [_tool_use(2, "dire", {
             "emotion": "happy", "texte": "Allez, je m'y mets."})]})
         t0.clore()
-        tour = brain.tour("(Ton geste est fini. Personne ne te parle : poursuis ta tâche.)",
-                          mode=o.SUITE, corps=corps, situation=SITUATION, direction=c["fin"])
+        tour = brain.tour(conversation.FIN_GESTE_USER.format(fait=c["fin"].fait),
+                          mode=o.SUITE, corps=corps, situation=SITUATION, direction=c["fin"].consigne)
     else:
         tour = brain.tour(c["user"], mode=mode, corps=corps, situation=SITUATION,
                           direction=direction)
@@ -980,7 +980,7 @@ def etape_prod(brut, budget, chemin_db, tirages=2, cas=None, groupe="P-anthropic
                 gj.append(f"{c['avant'][0]} {json.dumps(c['avant'][1], ensure_ascii=False)} -> "
                           f"{c['resultat']}")
                 if c["fin"]:
-                    gj.append(f"fin du geste : {c['fin']}")
+                    gj.append(f"fin du geste : {c['fin'].fait}")
             gj += [f"{n} {json.dumps(e, ensure_ascii=False)} (demandé, réponse du corps pas encore "
                    "reçue)" for n, e in r.get("gestes", [])]
             r.update(id=c["id"], replique=c["replique"], geste=c["geste"], tirage=k,

@@ -1519,7 +1519,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   (regard terminé, après … de silence) ». Il ne part jamais « aller voir » pour un simple « regarde ». Après un
   geste refusé, sa réplique est contrôlée avant d'être dite (journal du chat :
   `Réplique contrôlée REJETÉE …` puis la régénérée, ou le repli « Non, je n'ai pas
-  pu : je n'ai pas bougé d'ici. ») et la tâche se ferme `échec : geste refusé`.
+  pu : je n'ai pas bougé d'ici. ») et la tâche se ferme `échec : geste refusé ou abandonné`.
 - **Tableau des objets** (lot O1, 18/11 ; remplace les « distances » du 15/11) :
   `didier_perception/objets_node` (conteneur `vision`) publie `scene/objets`, la seule
   vérité sur les objets — distance, côté, « en vue » (champ ±30°, 15 m), `atteignable`

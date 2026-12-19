@@ -102,9 +102,9 @@ def test_phrase_deja_la():
 def test_fin_d_un_deja_la_jamais_presque_pas_bouge():
     """C2 : l'arrivée à 0 m d'une demande marquée deja_la se dit « tu y étais déjà » (+ pivot)."""
     av = {"cmd": "aller_voir", "objet": "nefs"}
-    assert ce._phrase_geste(ce.Geste(dict(av, deja_la="pivot"), "arrive", None, 0.0)) == (
+    assert ce.phrase_geste(ce.Geste(dict(av, deja_la="pivot"), "arrive", None, 0.0)) == (
         "Ton dernier geste (aller voir « nefs ») est fini : tu y étais déjà, tu t'es seulement tourné vers lui.")
-    assert ce._phrase_geste(ce.Geste(dict(av, deja_la="devant"), "arrive", None, 0.0)) == (
+    assert ce.phrase_geste(ce.Geste(dict(av, deja_la="devant"), "arrive", None, 0.0)) == (
         "Ton dernier geste (aller voir « nefs ») est fini : tu y étais déjà.")
 
 
@@ -119,7 +119,7 @@ AV = {"cmd": "aller_voir", "objet": "nefs", "origine": "david"}
     ({"cmd": "avancer", "metres": 0.2}, 0.2, "Ton dernier geste (avancer de 0,2 m) est fini : tu es arrivé après 0,2 m."),
 ])
 def test_presque_pas_bouge(demande, parcouru, phrase):
-    assert ce._phrase_geste(ce.Geste(demande, "arrive", None, parcouru)) == phrase
+    assert ce.phrase_geste(ce.Geste(demande, "arrive", None, parcouru)) == phrase
     assert ce.PRESQUE_IMMOBILE_M == 0.3
 
 
@@ -127,7 +127,7 @@ def test_bord_du_chemin_jamais_arrive():
     """Relecture adverse B1 : arrêté au bord du couloir du tracé, l'objet encore à reste_m — la fin le dit,
     jamais « tu es arrivé ». reste_m n'est sur le fil que s'il existe (mutant : phrase d'arrivée gardée)."""
     g = ce.Geste(AV, "arrive", None, 4.9, 2.0)
-    assert ce._phrase_geste(g) == (
+    assert ce.phrase_geste(g) == (
         "Ton dernier geste (aller voir « nefs ») est fini : tu t'es arrêté au bord du chemin après 4,9 m, "
         "il est encore à 2,0 m.")
     assert ce._geste_lu({"demande": AV, "etat": "arrive", "raison": None, "parcouru_m": 4.9, "reste_m": 2.0}) == g
@@ -138,7 +138,7 @@ def test_t132_a12_avancer_raccourci_dit_ce_qui_manquait():
     """T132 (A12) : « avancer 1 m » raccourci au bord du couloir après 0,3 m — reste_m = les mètres non
     faits, dits « il te manquait », jamais « il est encore à » (ce n'est pas un objet)."""
     g = ce.Geste({"cmd": "avancer", "metres": 1.0}, "arrive", None, 0.3, 0.7)
-    assert ce._phrase_geste(g) == ("Ton dernier geste (avancer de 1,0 m) est fini : tu t'es arrêté au bord du "
+    assert ce.phrase_geste(g) == ("Ton dernier geste (avancer de 1,0 m) est fini : tu t'es arrêté au bord du "
                                    "chemin après 0,3 m, il te manquait 0,7 m.")
 
 

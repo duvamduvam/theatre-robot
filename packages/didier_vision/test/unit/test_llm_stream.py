@@ -137,7 +137,8 @@ def test_tour_sans_apres_corps_garde_le_modele_de_la_bouche(brain):
 
 def test_continuation_par_le_modele_apres_corps_avec_tous_les_outils(brain):
     brain.apres._reponses = [_geste("tourner", '{"cote": "gauche"}')]
-    assert _joue(brain.tour("(Ton geste est fini.)", mode=outils.SUITE)) == [
+    assert _joue(brain.tour("(Ton dernier geste (tourner de 90° à gauche) est fini : tu es arrivé. Personne ne te parle.)",
+                      mode=outils.SUITE)) == [
         outils.Geste("tourner", {"cote": "gauche"})]
     assert brain.bouche.requetes == []
     assert brain.apres.requetes[0]["outils"] == GESTES_ET_DIRE

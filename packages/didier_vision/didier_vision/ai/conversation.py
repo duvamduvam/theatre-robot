@@ -265,10 +265,8 @@ SPONTANEOUS_USER_TEXT = "(Silence. Personne ne te parle : c'est à toi de relanc
 # bouche (sa parole passe avant et ferme la tâche).
 TASK_MIN_SILENCE_S = 0.5
 
-# Texte « user » d'un tour de continuation (même raison que
-# SPONTANEOUS_USER_TEXT : alternance user/assistant exigée par Haiku 5.5). Le
-# FOND (issue du geste + demande de David) est dans la direction (MoveTask).
-TASK_USER_TEXT = "(Ton geste est fini. Personne ne te parle : poursuis ta tâche.)"
+# « user » d'une continuation (T135) : la fin du geste dite par le contrat (Suite.fait), jamais fixe.
+FIN_GESTE_USER = "({fait} Personne ne te parle.)"
 
 # Tour de RATTRAPAGE (lot S4-g, spec §2 point 3 et §3) : texte « user » GRAVÉ par la spec (il entre
 # dans ChatDB comme SPONTANEOUS_USER_TEXT) ; silence d'écoute avant de servir (comme une
@@ -344,9 +342,10 @@ class Rattrapage:
 @dataclass(frozen=True)
 class TaskContinuation:
     """Quatrième type de retour de _listen_for_utterance (lot M4) : la
-    direction de continuation d'une tâche en cours (cf. MoveTask). Distincte
-    de SpontaneousPrompt : une continuation PEUT émettre des gestes, un tour
-    spontané jamais (B1) — confondre les deux rouvrirait la faille."""
+    suite d'une tâche en cours (cf. MoveTask) : la fin du geste (message « user »)
+    et la consigne. Distincte de SpontaneousPrompt : une continuation PEUT émettre
+    des gestes, un tour spontané jamais (B1) — confondre les deux rouvrirait la faille."""
+    fait: str
     direction: str
 
 
@@ -1225,7 +1224,7 @@ class ConversationEngine:
         if isinstance(speech_bytes, TaskContinuation):
             # Fin d'un geste d'une tâche en cours (cf. _listen_for_utterance,
             # qui a déjà coupé le micro).
-            return self._serve_continuation(speech_bytes.direction)
+            return self._serve_continuation(speech_bytes.fait, speech_bytes.direction)
         if isinstance(speech_bytes, Rattrapage):
             # Démenti de la dernière réplique (lot S4-g ; micro déjà coupé).
             return self._serve_rattrapage(speech_bytes.dit, speech_bytes.fait)
@@ -1398,7 +1397,7 @@ class ConversationEngine:
         finally:
             self._turn_rattrapage = False
 
-    def _serve_continuation(self, direction: str) -> bool:
+    def _serve_continuation(self, fait: str, direction: str) -> bool:
         """Tour de CONTINUATION d'une tâche en cours (lot M4, spec-aller-voir.md
         §9.2) : comme _serve_prompt (visage "reflechit", pas de bips, pas de
         ligne "david", panne mute seule) MAIS les gestes PASSENT, par _emit_start
@@ -1407,17 +1406,18 @@ class ConversationEngine:
         doit arrêter). Modèle « après le corps » (S4-a : la direction porte
         l'issue d'un geste). Une réplique sans geste de corps = « c'est fini » :
         la tâche est close (aussi sur panne LLM : sans geste, rien ne doit plus
-        enchaîner — sens sûr ; MoveTask dit « échec » après un geste refusé)."""
+        enchaîner — sens sûr ; MoveTask dit « échec » après un geste refusé ou abandonné).
+        T135 : `fait` (contrat du corps) est le « user », la direction n'a que la consigne."""
         self._turn_request, self._turn_continuation, self._turn_gesture = None, True, False
         self._mic.stop()
         self._publish_all(self._perf.thinking())
         self._set_state("thinking")
         op, _params = (self._stage.fault(time.monotonic()) if self._stage is not None
                        else ("pass", {}))
-        logger.info("Tâche en cours, continuation : %r", direction)
+        logger.info("Tâche en cours, continuation : %r, %r", fait, direction)
         guard = self._start_reply_guard()
         try:
-            return self._speak_reply(TASK_USER_TEXT, direction=direction,
+            return self._speak_reply(FIN_GESTE_USER.format(fait=fait), direction=direction,
                                      mute=(op == "mute"), spontaneous=False)
         except Exception:
             self._stop_reply_guard(guard)
@@ -1580,7 +1580,7 @@ class ConversationEngine:
                 if suite is not None:
                     self._mic.stop()
                     self._vad.reset()
-                    return TaskContinuation(suite.texte)
+                    return TaskContinuation(suite.fait, suite.consigne)
             # Rattrapage (lot S4-g) : mêmes interdits que la continuation ; trop tôt, le démenti
             # n'est PAS consommé (il attend ou se périme) ; pop_dementi jette le périmé ou le devancé.
             if (self._stage is not None and not in_speech and not show_audio_now
