@@ -476,3 +476,27 @@ def test_seance_09_12_ni_demande_inventee_ni_david_qui_parle():
     assert reflection.render_system_prompt("David", "x") == (
         REFLECTION_SYSTEM_PROMPT.replace("{partner}", "David").replace("{destination}", "x"))
     assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4
+
+
+# --- T155 : la ligne des objets envoyée à la réflexion est tracée au journal, quand elle change ---
+
+def test_t155_trace_objets_une_fois_par_texte(caplog):
+    trace = reflection.TraceObjets()
+    prefixe = "tableau objets réflexion : "
+    with caplog.at_level(logging.INFO, logger=reflection.logger.name):
+        trace.noter("A (2 m)")
+        trace.noter("A (2 m)")
+        assert [r.getMessage() for r in caplog.records] == [prefixe + "A (2 m)"]
+        trace.noter("A (3 m)")
+        trace.noter("")
+    assert [r.getMessage() for r in caplog.records] == [prefixe + "A (2 m)", prefixe + "A (3 m)", prefixe + "(aucun)"]
+
+
+def test_t155_reflection_node_branche_la_trace():
+    """Le nœud (non instanciable sans rclpy) appelle la trace avec la ligne qu'il envoie."""
+    import ast
+    import pathlib
+    src = (pathlib.Path(reflection.__file__).parent.parent / "nodes" / "reflection_node.py").read_text()
+    appels = [ast.unparse(n.func) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call)]
+    assert appels.count("reflection.TraceObjets") == 1
+    assert appels.count("self._trace_objets.noter") == 1

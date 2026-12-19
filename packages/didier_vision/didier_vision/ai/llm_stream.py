@@ -292,7 +292,10 @@ class StreamingBrain:
     def set_objects_prompt(self, text: str) -> None:
         """Remplace la section « ce qui t'entoure » (personas.entourage_prompt, "" = aucun objet),
         envoyée à CHAQUE réponse dans la partie volatile du system, jamais historisée.
-        Affectation de référence depuis le thread rclpy.spin, atomique sous le GIL."""
+        Affectation de référence depuis le thread rclpy.spin, atomique sous le GIL.
+        T155 : le texte est tracé au journal QUAND il change (préfixe stable, greppable)."""
+        if text != self.objects_prompt:
+            logger.info("tableau objets bouche : %s", text or "(aucun)")
         self.objects_prompt = text
 
     def historique(self) -> list:

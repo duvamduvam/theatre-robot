@@ -182,6 +182,19 @@ def objets_ligne(tableau) -> str:
     return texte
 
 
+class TraceObjets:
+    """T155 : trace au journal la ligne des objets envoyée à la réflexion, seulement quand elle change
+    (le tableau arrive à 1 Hz). Préfixe stable : « tableau objets réflexion : »."""
+
+    def __init__(self):
+        self._derniere = None
+
+    def noter(self, ligne: str) -> None:
+        if ligne != self._derniere:
+            self._derniere = ligne
+            logger.info("tableau objets réflexion : %s", ligne or "(aucun)")
+
+
 def build_messages(transcript, perception: str, mission_summary: str,
                    instruction: Optional[str], demande: Optional[str],
                    image_jpeg: Optional[bytes], *, partner: Optional[str],

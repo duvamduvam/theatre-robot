@@ -141,6 +141,7 @@ class ReflectionNode(Node):
         self._chat_state = ""          # inconnu tant que chat_node n'a rien publié
         self._image = None             # (octets JPEG, heure d'arrivée)
         self._tableau = None           # (tableau des objets, heure d'arrivée) — lot O1
+        self._trace_objets = reflection.TraceObjets()      # T155 : la ligne envoyée, tracée si elle change
         self._last_person_s = None
         self._last_transcript_s = None
         self._last_spontaneous_s = None
@@ -412,6 +413,7 @@ class ReflectionNode(Node):
         if self._tableau is not None and now - self._tableau[1] <= TABLEAU_TTL_S:
             tableau = self._tableau[0]
             objets = reflection.objets_ligne(tableau)
+        self._trace_objets.noter(objets)
         return dict(
             objets=objets, tableau=tableau, memoire=self._directions.texte(),
             transcript=list(self._transcript), perception=self._board.perception_text(now),

@@ -386,3 +386,17 @@ def test_t125_reglage_allume_porte_passee():
     le réglage est allumé. Le rééteindre est une décision, pas un détail."""
     from didier_vision.vision_config import config
     assert config["chat_gestes_openrouter"] is True
+
+
+def test_t155_tableau_objets_trace_quand_il_change(brain, caplog):
+    """T155 : le journal montre le tableau envoyé à la bouche, une fois par texte (pas à chaque tour)."""
+    import logging
+    prefixe = "tableau objets bouche : "
+    with caplog.at_level(logging.INFO, logger=llm_stream.logger.name):
+        brain.set_objects_prompt("ELEPHANT 2 m")
+        brain.set_objects_prompt("ELEPHANT 2 m")
+        assert [r.getMessage() for r in caplog.records] == [prefixe + "ELEPHANT 2 m"]
+        brain.set_objects_prompt("ELEPHANT 3 m")
+        brain.set_objects_prompt("")
+    assert [r.getMessage() for r in caplog.records] == [
+        prefixe + "ELEPHANT 2 m", prefixe + "ELEPHANT 3 m", prefixe + "(aucun)"]
