@@ -432,10 +432,21 @@ def test_t112_direction_porte_carte_ou_vu():
     t = _objets()
     flaque, grue = reflection.objet_du_tableau(t, "flaque"), reflection.objet_du_tableau(t, "grue")
     assert reflection.direction_pour_bouche("Une remarque sur la flaque.", flaque) == (
-        "Une remarque sur la flaque. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le "
+        "Une remarque sur la flaque. (flaque, à 9 m : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le "
         "vois pas, et lui ne te regarde pas.)")
-    assert reflection.direction_pour_bouche("Admire la grue.", grue) == "Admire la grue. (grue : tu le vois de tes yeux.)"
+    assert reflection.direction_pour_bouche("Admire la grue.", grue) == "Admire la grue. (grue, à 6 m : tu le vois de tes yeux.)"
     assert reflection.direction_pour_bouche("Chante.", None) == "Chante."
+
+
+def test_t155_direction_distance_inconnue_ou_sous_le_metre():
+    """T155 : la distance vient du tableau ; absente -> texte sans distance ; < 1 m -> « à moins d'un mètre »."""
+    from theatre_contrats.objets import Objet
+    sans = Objet(id="carte/flaque", nom="flaque", distance_m=None)
+    tout_pres = Objet(id="vu/grue", nom="grue", sources=("vu",), distance_m=0.4, vu_il_y_a_s=1.0)
+    assert reflection.direction_pour_bouche("D.", sans) == (
+        "D. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)")
+    assert reflection.direction_pour_bouche("D.", tout_pres) == (
+        "D. (grue, à moins d'un mètre : tu le vois de tes yeux.)")
 
 
 def test_t112_objet_hors_tableau_aucun():

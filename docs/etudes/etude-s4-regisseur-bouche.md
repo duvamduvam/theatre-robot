@@ -583,7 +583,9 @@ qui manquait pour la « pancarte violette ».
    départ : hors route, rien ne part, puisque le « go » de la reprise ferait partir Didier.
 5. **T112** : la direction d'un tour spontané porte, pour son objet, ce que Didier en sait
    (`reflection.direction_pour_bouche` : « tu sais qu'il est là d'après ta carte ; tu ne le vois
-   pas, et lui ne te regarde pas » ou « tu le vois de tes yeux »).
+   pas, et lui ne te regarde pas » ou « tu le vois de tes yeux »). T155 (19/12) : le nom est suivi de la
+   distance du tableau, « (flaque, à 9 m : tu sais… » / « (grue, à moins d'un mètre : tu le vois… »,
+   sans elle si le tableau n'en donne pas.
 
 **Banc S4-d** (`tools/banc_s4_d.py`, 140 appels, API Anthropic directe seulement ; brut
 [`seances/bancs/2026-12-09-s4-d-regisseur.json`](../seances/bancs/2026-12-09-s4-d-regisseur.json)).
