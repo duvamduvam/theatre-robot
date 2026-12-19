@@ -447,7 +447,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
    | | Ø de la tête | ✅ **rondelle blanche 15 mesurée** (David, 18/12 ; fiche vendeur : 15, hauteur 36, 29,2 sans la patte) | `FUS_TETE` |
    | | Ø de l'écrou sur les pointes | ✅ **15 sur plats, 16 sur pointes** (David, 18/12) → cuvette 18 | `FUS_LAM` |
    | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | M5 et M6 | `COSSE_D`, `ETOILE_D` |
-   | Boîte grise du coffre | comment elle est fixée (vis, pattes, entraxe) | ? | fixation au pan |
+   | Boîte grise du coffre | comment elle est fixée (vis, pattes, entraxe) | ✅ 4 coins sur la plaque d'étage (David, 19/12) → pièce refaite : **4 pattes aux coins, vis à bois Ø4 fraisées de face**, contrôle 124,2 de large pattes comprises (pan 132,5) | `pattes()` |
 
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
 sujets où une bonne intention refait la boucle qu'elle voulait supprimer. **À mesurer après** :
