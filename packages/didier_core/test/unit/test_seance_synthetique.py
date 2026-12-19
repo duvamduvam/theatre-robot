@@ -92,9 +92,42 @@ def test_conditions_quand():
     assert not ok((8.0, 1.4, 0), "on", "1.0")        # 9,8 m : trop loin
     assert not ok((10.0, 1.4, 0), "on", "0.0")       # à l'arrêt (hold)
     assert not ok((10.0, 1.4, 0), "off", "1.0")
-    assert not ok((10.0, 1.4, 0), "on", None)        # vitesse jamais publiée
+    assert ok((10.0, 1.4, 0), "on", None)            # vitesse jamais reçue : en marche, comme le corps (T154)
+    assert not ok((10.0, 1.4, 0), None, None)        # route inconnue
     assert not ok(None, "on", "1.0")                 # pose inconnue
     assert ss.condition_ok({"en_marche": True}, None, POIS, "on", "0.5")
+
+
+def test_en_marche_comme_le_corps():
+    assert ss.en_marche("on", None)
+    assert ss.en_marche("on", "0.5")
+    assert not ss.en_marche("on", "0.0")
+    assert not ss.en_marche("off", None)
+    assert not ss.en_marche("on", "abc")
+
+
+REFUS = {"demande": {"cmd": "aller_voir", "objet": "table_basse"}, "effect": "dropped", "reason": "corps_sur_zone"}
+
+
+def test_refus_goto():
+    assert ss.refus_goto(REFUS)
+    assert not ss.refus_goto({**REFUS, "effect": "done"})
+    assert not ss.refus_goto({**REFUS, "demande": {"cmd": "pause"}})
+    assert not ss.refus_goto(None)
+
+
+def test_attente_du_goto_sort_sur_un_refus_sans_avertissement(tmp_path):
+    sc = {"nom": "t", "monde": "chantiers",
+          "pas": [{"attendre": "route_goto_result", "delai_max_s": 5}]}
+    s = ss.Seance(sc, POIS, tmp_path)
+    s.t0 = time.time()
+    s.sonder = lambda: s.noter({"stamp": time.time() + 1, "topic": "/didier/rehearsal/chat_move_reply",
+                                "payload": {"msg": json.dumps(REFUS)}})
+    s.jouer()
+    s.deroule.close()
+    texte = (tmp_path / "deroule.md").read_text(encoding="utf-8")
+    assert "⚠️" not in texte
+    assert texte.count("refusé") == 1
 
 
 def ligne(topic, msg, stamp=100.0):
