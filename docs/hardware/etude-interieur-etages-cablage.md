@@ -435,7 +435,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
 3. ✅ fusible amont 12 V ramené de 15 à **10 A** (David, 18/12) : le porte-fusible 5×20 tient 10 A,
    et la SD-50B-12 ne sort que 4,2 A ;
 4. `plan-boites.png` (ce qui se branche où) à régénérer pour `controle` et `audio` ;
-5. **cotes à mesurer par David avant d'imprimer** (le `.scad` les porte en hypothèse) :
+5. ✅ **cotes mesurées par David (18-19/12), les boîtes sont imprimables** :
 
    | Pièce | Cote | Valeur supposée | Variable |
    |---|---|---|---|
@@ -446,7 +446,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
    | | longueur du filetage sous la rondelle (épaisseur de panneau admise) | ✅ **10 mesuré** (David, 18/12) : plaque de 5 entière, 5 pour l’écrou | `FUS_EP` |
    | | Ø de la tête | ✅ **rondelle blanche 15 mesurée** (David, 18/12 ; fiche vendeur : 15, hauteur 36, 29,2 sans la patte) | `FUS_TETE` |
    | | Ø de l'écrou sur les pointes | ✅ **15 sur plats, 16 sur pointes** (David, 18/12) → cuvette 18 | `FUS_LAM` |
-   | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | M5 et M6 | `COSSE_D`, `ETOILE_D` |
+   | Cosse œillet du stock (4 et 6 mm²) | Ø du trou | ✅ **M5 et M6 gardés** : David a les deux (19/12) | `COSSE_D`, `ETOILE_D` |
    | Boîte grise du coffre | comment elle est fixée (vis, pattes, entraxe) | ✅ 4 coins sur la plaque d'étage (David, 19/12) → pièce refaite : **4 pattes aux coins, vis à bois Ø4 fraisées de face**, contrôle 124,2 de large pattes comprises (pan 132,5) | `pattes()` |
 
 **À relire par un œil indépendant avant câblage** : c'est de la masse et de l'audio, les deux
