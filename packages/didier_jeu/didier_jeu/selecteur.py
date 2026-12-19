@@ -413,8 +413,8 @@ class Selecteur:
         SEUL auteur du regard demandé et répond comme pour les roues (David : « accepted », ou « dropped » +
         raison). Objet hors de la course du cou : le corps pivote (_pause_pivot, T95). Sa séquence (ennui, accueil ;
         T110 : même pas encore dite, ou finie pour lui) est coupée, le regard attend sa fin ; une séquence de
-        spectacle refuse (« sequence ») ; « regarde-moi » sans personne en vue, « personne_absente ». Sinon :
-        pause_regard (regard, arrêt sans verrou, reprise)."""
+        spectacle refuse (« sequence ») ; « regarde-moi » : piste vue, sinon partenaire du tableau (sim, T131),
+        sinon « personne_absente ». Sinon : pause_regard (regard, arrêt sans verrou, reprise)."""
         champs = valeur if isinstance(valeur, dict) else {}
         self._attente_regard.oublier()          # un regard plus ancien, encore en attente, est périmé
         c = regard.cible(champs.get(PAUSE_OBJET), champs.get(PAUSE_COTE), self.tableau(now),
