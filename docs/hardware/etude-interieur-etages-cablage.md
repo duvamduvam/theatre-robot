@@ -15,7 +15,7 @@ Pièces jointes :
 | [`schema-interieur-niveaux.svg`](schema-interieur-niveaux.svg) | le torse en coupe, niveau par niveau, avec les deux colonnes montantes |
 | [`cablage/bornier-distribution.png`](cablage/bornier-distribution.png) | **le plan simple** : une ligne par tension, borniers verts 5,08 et cosses à vis, généré par `cablage/schema_bornier.py` depuis le cahier ; demandé par David le 07/11, à préférer pour lire la distribution ; depuis le 03/12 : rangées de la boîte de distribution puis de la caisse |
 | [`cablage/schema-alim.svg`](cablage/schema-alim.svg) | la distribution d'énergie câble par câble, plus et masses, générée depuis le cahier par `cablage/schema_alim.py`, en trois colonnes caisse / boîte de distribution / charges (un seul point de distribution, 03/12) ; pointillés = câbles absents du cahier, proposés le 07/11 |
-| [`cablage/schema-dessus.svg`](cablage/schema-dessus.svg) | les platines vues de dessus, à l'échelle : boîte de distribution (rail 24 V + étoile, rails 12 V / 5 V) et caisse (barre 24 V permanente, 24 V moteurs), avec les 47 lignes de puissance et de masse ; croisements dessinés en pont ; générée par `cablage/schema_dessus.py` (chemin de `bloc-24v.scad` en argument hors de l'arbre principal) |
+| [`cablage/schema-dessus.svg`](cablage/schema-dessus.svg) | les quatre boîtes imprimées vues de dessus (contrôle, audio, caisse, moteurs), dessinées comme des grilles (rangées au pas de 20 mm, colonnes C1/F1/C2/F2/C3), avec les 71 lignes de puissance et de masse partant de leur emplacement ; croisements dessinés en pont ; générée par `cablage/schema_dessus.py` (grilles du torse lues dans `longueurs.py`, celles de la caisse et des moteurs recopiées du README des plans) |
 | [`cablage/cahier-cablage.csv`](cablage/cahier-cablage.csv) | **le cahier de câblage** : 105 lignes (14/12, retours de masse compris), une par fil ; `cablage/check_cablage.py` vérifie section contre fusible (0 erreur) ; longueurs calculées par `cablage/longueurs.py`, aucune à mesurer |
 | `~/Nextcloud/dev/didier/plans/elec/etages/` (dépôt `didier`, hors de ce dépôt) | le modèle paramétrique OpenSCAD des plaques et des rails, rendus et DXF de démonstration |
 
@@ -429,7 +429,7 @@ la barre de la caisse (ils ne portent que le routeur, 3 A, et le 24 V de la cart
 
 **Reste ouvert** (à ranger dans `docs/tickets.md` à la fusion) :
 
-1. `schema-dessus.svg` dessine encore des platines Blue Sea : à redessiner sur les boîtes imprimées ;
+1. ✅ `schema-dessus.svg` redessiné sur les boîtes imprimées (19/12) : contrôle, audio, caisse, moteurs, plus de platines Blue Sea ;
 2. la caisse garde ses barres schématiques : boîte `permanent` (départs des 4 convertisseurs
    et de P40, entrée et relais sur vis M5) à dessiner dans la même famille, `moteurs` existe ;
 3. ✅ fusible amont 12 V ramené de 15 à **10 A** (David, 18/12) : le porte-fusible 5×20 tient 10 A,
