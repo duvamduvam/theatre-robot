@@ -51,6 +51,19 @@ def test_chaque_variante_embarque_socle_et_personnalite(name):
     assert personas.PERSONAS[name] in prompt
 
 
+@pytest.mark.parametrize("name", ["bougon", "naif", "vantard", "mauvaisefoi"])
+def test_chaque_variante_embarque_la_consigne_d_oubli(name):
+    # T136 (option C) : la bouche ne reçoit que les 12 derniers messages ; sans cette consigne
+    # elle invente un souvenir ancien au lieu d'avouer qu'elle ne sait plus. Texte GRAVÉ.
+    consigne = (
+        "Tu ne te souviens que de ce qui est écrit dans la conversation ci-dessus. Si on te "
+        "demande quelque chose de plus ancien (ce qu'on t'a dit en premier, il y a longtemps), "
+        "dis simplement que tu ne t'en souviens plus ; n'invente jamais un souvenir."
+    )
+    assert consigne in personas.compose_system_prompt(name)
+    assert consigne in personas.compose_system_prompt(name, "David", move=True)
+
+
 def test_les_quatre_variantes_sont_distinctes():
     prompts = {name: personas.compose_system_prompt(name) for name in personas.PERSONAS}
     assert len(set(prompts.values())) == 4
