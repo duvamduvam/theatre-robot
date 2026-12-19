@@ -160,6 +160,11 @@ OBJETS_ICI_MAX = 8
 OBJETS_LOIN_MAX = 3
 
 
+def metres(distance_m: float) -> str:
+    """Distance dite, arrondie au mètre (comme `corps_etat._phrases_ici`)."""
+    return "moins d'un mètre" if distance_m < 1.0 else f"{round(distance_m):d} m"
+
+
 def objets_ligne(tableau) -> str:
     """Tableau des objets (theatre_contrats.objets.Tableau) -> une ligne pour la perception,
     "" sans objet. Ici (en vue ou à portée) d'abord, puis les 3 plus proches au-delà."""
@@ -168,15 +173,26 @@ def objets_ligne(tableau) -> str:
     ici = [o for o in tableau.objets if o.ici][:OBJETS_ICI_MAX]
     loin = [o for o in tableau.objets if not o.ici and o.distance_m is not None][:OBJETS_LOIN_MAX]
 
-    def metres(o):
-        return "moins d'un mètre" if o.distance_m < 1.0 else f"{round(o.distance_m):d} m"
     def vue(o):
         return "vu, " if o.vu_de_ses_yeux else ("devant, pas vu, " if o.en_vue else "")
-    items = [f"{o.nom} ({vue(o)}{metres(o)})" for o in ici if o.distance_m is not None]
+    items = [f"{o.nom} ({vue(o)}{metres(o.distance_m)})" for o in ici if o.distance_m is not None]
     texte = OBJETS_PREFIXE + ("; ".join(items) if items else "aucun") + "."
     if loin:
-        texte += OBJETS_LOIN + "; ".join(f"{o.nom} ({metres(o)})" for o in loin) + "."
+        texte += OBJETS_LOIN + "; ".join(f"{o.nom} ({metres(o.distance_m)})" for o in loin) + "."
     return texte
+
+
+class TraceObjets:
+    """T155 : trace au journal la ligne des objets envoyée à la réflexion, seulement quand elle change
+    (le tableau arrive à 1 Hz). Préfixe stable : « tableau objets réflexion : »."""
+
+    def __init__(self):
+        self._derniere = None
+
+    def noter(self, ligne: str) -> None:
+        if ligne != self._derniere:
+            self._derniere = ligne
+            logger.info("tableau objets réflexion : %s", ligne or "(aucun)")
 
 
 def build_messages(transcript, perception: str, mission_summary: str,
@@ -479,8 +495,10 @@ class Reflector:
 # travers » 3 fois sur 3, malgré la consigne de la bouche) : la direction d'un tour spontané porte
 # elle-même, pour l'objet qu'elle nomme, ce que Didier en sait — lu dans le tableau des objets
 # (contrat Objet.vu_de_ses_yeux), jamais deviné. Textes EXACTS gravés en test.
-DIRECTION_VU = " ({nom} : tu le vois de tes yeux.)"
-DIRECTION_CARTE = (" ({nom} : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, "
+# T155 : `{loin}` = « , à N m » (distance du tableau, `metres`), "" si inconnue — la direction nommait
+# l'objet sans dire où il est, et la bouche en tirait « devant moi / tout près » (5 cas du 18/12).
+DIRECTION_VU = " ({nom}{loin} : tu le vois de tes yeux.)"
+DIRECTION_CARTE = (" ({nom}{loin} : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, "
                    "et lui ne te regarde pas.)")
 
 
@@ -498,7 +516,8 @@ def direction_pour_bouche(direction: str, objet) -> str:
     if objet is None:
         return direction
     gabarit = DIRECTION_VU if objet.vu_de_ses_yeux else DIRECTION_CARTE
-    return direction + gabarit.format(nom=objet.nom)
+    loin = f", à {metres(objet.distance_m)}" if objet.distance_m is not None else ""
+    return direction + gabarit.format(nom=objet.nom, loin=loin)
 
 
 # Lot I3-0 (spec I3 §4.3) : la direction d'une invention, servie à la bouche APRÈS la réponse du corps,

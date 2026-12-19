@@ -432,10 +432,21 @@ def test_t112_direction_porte_carte_ou_vu():
     t = _objets()
     flaque, grue = reflection.objet_du_tableau(t, "flaque"), reflection.objet_du_tableau(t, "grue")
     assert reflection.direction_pour_bouche("Une remarque sur la flaque.", flaque) == (
-        "Une remarque sur la flaque. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le "
+        "Une remarque sur la flaque. (flaque, à 9 m : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le "
         "vois pas, et lui ne te regarde pas.)")
-    assert reflection.direction_pour_bouche("Admire la grue.", grue) == "Admire la grue. (grue : tu le vois de tes yeux.)"
+    assert reflection.direction_pour_bouche("Admire la grue.", grue) == "Admire la grue. (grue, à 6 m : tu le vois de tes yeux.)"
     assert reflection.direction_pour_bouche("Chante.", None) == "Chante."
+
+
+def test_t155_direction_distance_inconnue_ou_sous_le_metre():
+    """T155 : la distance vient du tableau ; absente -> texte sans distance ; < 1 m -> « à moins d'un mètre »."""
+    from theatre_contrats.objets import Objet
+    sans = Objet(id="carte/flaque", nom="flaque", distance_m=None)
+    tout_pres = Objet(id="vu/grue", nom="grue", sources=("vu",), distance_m=0.4, vu_il_y_a_s=1.0)
+    assert reflection.direction_pour_bouche("D.", sans) == (
+        "D. (flaque : tu sais qu'il est là, sans l'avoir vu de tes yeux ; tu ne le vois pas, et lui ne te regarde pas.)")
+    assert reflection.direction_pour_bouche("D.", tout_pres) == (
+        "D. (grue, à moins d'un mètre : tu le vois de tes yeux.)")
 
 
 def test_t112_objet_hors_tableau_aucun():
@@ -465,3 +476,27 @@ def test_seance_09_12_ni_demande_inventee_ni_david_qui_parle():
     assert reflection.render_system_prompt("David", "x") == (
         REFLECTION_SYSTEM_PROMPT.replace("{partner}", "David").replace("{destination}", "x"))
     assert REFLECTION_SYSTEM_PROMPT.count("{partner}") == 4
+
+
+# --- T155 : la ligne des objets envoyée à la réflexion est tracée au journal, quand elle change ---
+
+def test_t155_trace_objets_une_fois_par_texte(caplog):
+    trace = reflection.TraceObjets()
+    prefixe = "tableau objets réflexion : "
+    with caplog.at_level(logging.INFO, logger=reflection.logger.name):
+        trace.noter("A (2 m)")
+        trace.noter("A (2 m)")
+        assert [r.getMessage() for r in caplog.records] == [prefixe + "A (2 m)"]
+        trace.noter("A (3 m)")
+        trace.noter("")
+    assert [r.getMessage() for r in caplog.records] == [prefixe + "A (2 m)", prefixe + "A (3 m)", prefixe + "(aucun)"]
+
+
+def test_t155_reflection_node_branche_la_trace():
+    """Le nœud (non instanciable sans rclpy) appelle la trace avec la ligne qu'il envoie."""
+    import ast
+    import pathlib
+    src = (pathlib.Path(reflection.__file__).parent.parent / "nodes" / "reflection_node.py").read_text()
+    appels = [ast.unparse(n.func) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call)]
+    assert appels.count("reflection.TraceObjets") == 1
+    assert appels.count("self._trace_objets.noter") == 1
