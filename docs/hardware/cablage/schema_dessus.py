@@ -314,7 +314,7 @@ routes(sorties, PU[1], -1, marge=12, pas=14)
 texte(PU[0] + 15 + 26 * 8 + 6, PU[1] - 6, "J32 : sous F5 de la carte", 10, "start", couleur=COUL["24V"])
 
 # ================================================================ boîte audio : départs vers le haut
-boite(AU.x - 5, 400, 115, 40, ["Carte Audio"], "#e7f5e7")
+boite(AU.x - 5, 400, 100, 40, ["Carte Audio"], "#e7f5e7")
 for rep in ("P29", "G26"):
     a = p(AU, PA, rep)
     cable(rep, [a, (a[0], 440)])
@@ -322,13 +322,21 @@ boite(AU.x + 130, 400, 120, 40, ["VoiceTone C1"])
 for rep, x_l in (("P30", AU.x + 152), ("G27", AU.x + 146)):
     a = p(AU, PA, rep)
     cable(rep, [a, (x_l, a[1]), (x_l, 440)])
-boite(AU.x - 5, 260, 60, 40, ["Klaxon"])
-boite(AU.x + 65, 260, 110, 40, ["Récepteur", "Shure BLX4"])
-for rep, xs in (("P31", AU.x + 5), ("G28", AU.x + 21), ("P32", AU.x + 85), ("G29", AU.x + 101)):
+# Klaxon (19/12) : K3 de la carte Audio ne commande que la bobine du relais externe (P31, G28) ;
+# le courant du klaxon part de la rangée 1 (P43, fusible F1), passe le contact 30 → 87 (P44), et
+# revient direct à la même fiche (G32), sans traverser la carte Audio.
+boite(AU.x - 65, 260, 95, 40, ["Récepteur", "Shure BLX4"])
+boite(AU.x + 40, 260, 70, 40, ["Relais", "klaxon"])
+boite(AU.x + 70, 95, 70, 40, ["Klaxon"])
+for rep, xs in (("P32", AU.x + 5), ("G29", AU.x + 21), ("P31", AU.x + 55), ("G28", AU.x + 71)):
     cable(rep, [(xs, 400), (xs, 300)])
-# G31 : le − de la boîte audio va à l'étoile de la boîte contrôle
+a, b = p(AU, PA, "P43"), p(AU, PA, "G32")
+cable("P43", [a, (a[0], 300)])
+cable("P44", [(AU.x + 90, 260), (AU.x + 90, 135)])
+cable("G32", [b, (b[0], 135)])
+# G31 : le − de la boîte audio va à l'étoile de la boîte contrôle, à droite de la fiche du klaxon
 a = p(AU, PA, "G31")
-cable("G31", [a, (a[0], 500), (ETX, 500), (ETX, ETY)])
+cable("G31", [a, (AU.x + 134, a[1]), (AU.x + 134, 500), (ETX, 500), (ETX, ETY)])
 
 # ================================================================ entrées : convertisseurs de la caisse
 CONV = {"SD12": (520 + OX, ["SD-50B-12", "contrôle 12 V"], "#fff7d6"), "SD5C": (626 + OX, ["SD-50B-5 n°2", "contrôle 5 V"], "#e8f0ff"),

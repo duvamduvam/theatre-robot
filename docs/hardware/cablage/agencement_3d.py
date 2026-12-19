@@ -37,7 +37,7 @@ NOMS = {
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
     "ampli": "Ampli", "mixette": "Mixette", "lidar": "Lidar", "armement": "Armement",
-    "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais": "Relais 40A",
+    "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
 COULEURS_PIECE = {}
@@ -74,7 +74,7 @@ def famille_boite(nom: str) -> str:
         return "carte"
     if nom.startswith("pi"):
         return "pi"
-    if nom in ("voicetone", "blx4", "ampli", "mixette", "isolateur", "klaxon", "hp"):
+    if nom in ("voicetone", "blx4", "ampli", "mixette", "isolateur", "klaxon", "relais_klaxon", "hp"):
         return "audio"
     if nom in ("armement", "coup_de_poing", "lidar"):
         return "secu"

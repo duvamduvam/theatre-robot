@@ -30,7 +30,7 @@ BOITE = (                                # (nom, couleur, entrée, sorties) ; No
     ("12 V CONTRÔLE", J, ["P17, amont 10 A"], (("P18", "Carte Puissance", "J20"),
      ("P25", "Carte Puissance", "J28"), ("P36", "Carte Puissance", "J21 sécurité"), None)),
     ("12 V AUDIO", A, ["P42, SD-150B-12"], (("P28", "Ampli", "Focal"), ("P29", "Carte", "Audio"),
-     ("P30", "VoiceTone", ""), None)),
+     ("P30", "VoiceTone", ""), ("P43", "Relais", "klaxon"))),
     ("5 V CONTRÔLE", B, ["P19, SD-50B-5 n°2"], (("P20", "Carte Puissance", "J20"),)),
     ("5 V VISION", B, ["P41, SD-50B-5 n°1"], (("P21", "Pi 5", ""),)),
 )

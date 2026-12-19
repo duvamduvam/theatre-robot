@@ -51,7 +51,7 @@ CALQUE_APPAREIL = {
     "ampli": 6, "mixette": 6, "isolateur": 6, "hp": 6, "servo_bras_g": 12, "servo_bras_d": 12,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
-    "voicetone": 10, "blx4": 10, "klaxon": 10,
+    "voicetone": 10, "blx4": 10, "klaxon": 10, "relais_klaxon": 10,
     "armement": 11, "coup_de_poing": 11, "dos": 11, "lidar": 11,
 }
 NOMS_LONGS = {
@@ -69,7 +69,7 @@ NOMS_LONGS = {
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
     "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
-    "klaxon": "Klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
+    "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon (H, a confirmer par David)", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }
 COULEURS_PIECE = {}

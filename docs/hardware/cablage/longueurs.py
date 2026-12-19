@@ -248,6 +248,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
     "coup_de_poing": (0, DEMI, 520),      # H : flanc gauche (§12.2 recommande le droit)
     "klaxon": (-DEMI - 18 - 30, 0, 300),  # sur le pan ARRIÈRE (David 03/12), dehors supposé
+    # relais auto 12 V du klaxon (19/12 : la carte Audio ne porte plus son courant, K3 ne commande
+    # que la bobine) ; H — à confirmer par David : dehors, contre le klaxon, côté œillets DOS
+    "relais_klaxon": (-DEMI - 18 - 15, 55, 300),
     "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
 }
 
@@ -292,6 +295,7 @@ TAILLES = {
     "armement": (30, 25, 25),
     "coup_de_poing": (30, 40, 40),
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
+    "relais_klaxon": (30, 30, 30),      # ≈ relais auto ISO 30 A (modèle pas encore choisi)
     "dos": (10, 60, 30),
 }
 
@@ -410,6 +414,7 @@ GRILLE = {
     "dist_audio": {
         (0, "C1"): ("embase", "Carte Audio"), (0, "F1"): ("fusible", "2 A"),
         (0, "C2"): ("embase", "VoiceTone"), (0, "F2"): ("fusible", "2 A"), (0, "C3"): ("cosses", "ENTREE SD-150"),
+        (1, "C1"): ("embase", "Klaxon"), (1, "F1"): ("fusible", "10 A"),     # 19/12 : relais klaxon (P43, G32)
         (1, "C2"): ("cosses", "vers ETOILE"), (1, "C3"): ("cosses", "Ampli"),
     },
 }
@@ -427,6 +432,7 @@ PLACES = {
     ("P29", _DA): (0, "C1", "+"), ("G26", _DA): (0, "C1", "-"), ("P30", _DA): (0, "C2", "+"), ("G27", _DA): (0, "C2", "-"),
     ("P42", _DA): (0, "C3", "+"), ("G05", _DA): (0, "C3", "-"),
     ("P28", _DA): (1, "C3", "+"), ("G25", _DA): (1, "C3", "-"), ("G31", _DA): (1, "C2", "-"),
+    ("P43", _DA): (1, "C1", "+"), ("G32", _DA): (1, "C1", "-"),
 }
 
 
@@ -547,7 +553,7 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
 # Extrémités du cahier → point du modèle (premier motif qui correspond). None = pas de fil.
 EXTREMITES = [
     ("Pack", "pack"), ("Fusible général", "fusible_general"),
-    ("Relais 40 A", "relais"), ("Bobine du relais", "relais"),
+    ("Relais 40 A", "relais"), ("Bobine du relais", "relais"), ("Relais klaxon", "relais_klaxon"),
     ("Barre 24 V moteurs", "barre_moteurs"), ("Barre 24 V permanente (caisse)", "barre_caisse"), ("Barre 24 V permanente", "boite_distribution"),
     ("Distribution : rail 12 V audio", "dist_audio"), ("Distribution", "boite_distribution"),
     ("SmartDrive40 gauche", "smartdrive_g"), ("SmartDrive40 droit", "smartdrive_d"),

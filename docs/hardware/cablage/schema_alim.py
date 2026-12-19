@@ -20,7 +20,7 @@ LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
 COULEUR = {"24V": "#c00000", "24V_MOT": "#e07000", "12V": "#a08a00",
            "12V_AUDIO": "#7a2fb0", "12V_SECU": "#c07a00", "230V": "#6b4f2a", "5V": "#1f5fd0", "": "#000000"}
-LARGEUR, HAUTEUR = 1870, 1890
+LARGEUR, HAUTEUR = 1870, 1910
 svg, dessines = [], set()
 
 
@@ -92,9 +92,9 @@ CONV_X, CONV_L = 460, 130  # convertisseurs, dans la caisse
 RX = 850                   # rails de la boîte de distribution
 CH_X, CH_L = 1240, 230     # charges alimentées par la boîte
 SC_X, SC_L = 1650, 180     # charges alimentées par une carte
-zone(20, 120, 585, 1050, "CAISSE")
-zone(620, 470, 585, 700, "BOÎTE DE DISTRIBUTION (bas du torse)")
-zone(1220, 120, 630, 1050, "CHARGES")
+zone(20, 120, 585, 1095, "CAISSE")
+zone(620, 470, 585, 745, "BOÎTE DE DISTRIBUTION (bas du torse)")
+zone(1220, 120, 630, 1095, "CHARGES")
 
 # Pack, charge, fusible général : en colonne à gauche de la barre
 boite(30, 150, 120, 40, ["Prise 230 V", "+ interrupteur"])   # arrière de la caisse (David 22/11)
@@ -202,25 +202,32 @@ depart("P21", 885)
 boite(CH_X, 865, CH_L, 40, ["Pi 5 (USB-C)"])
 
 # Rail 12 V audio, séparé des autres 12 V
-rail("rail 12 V audio (séparé)", COULEUR["12V_AUDIO"], 965, 1130)
+rail("rail 12 V audio (séparé)", COULEUR["12V_AUDIO"], 965, 1180)
 cable("P42", [(CONV_X + CONV_L, 965), (RX, 965)], CONV_X + CONV_L + 6)
 depart("P28", 965)
 boite(CH_X, 945, CH_L, 40, ["Ampli Focal (+12 V, REM)"])
 depart("P29", 1045)
 boite(CH_X, 1000, CH_L, 90, ["Carte Audio", "J1, J7, J8"], "#e7f5e7")
-# Klaxon et BLX4 : chacun reçoit son plus et son retour appairé (G28 sous P31, G29 sous P32)
-for plus, retour, y, nom, y_boite in (("P31", "G28", 1015, "Klaxon", 1005), ("P32", "G29", 1060, "Récepteur Shure BLX4", 1050)):
+# Bobine du relais klaxon (K3) et BLX4 : chacun reçoit son plus et son retour appairé (G28 sous
+# P31, G29 sous P32)
+for plus, retour, y, nom, y_boite in (("P31", "G28", 1015, "Relais klaxon, bobine", 1005), ("P32", "G29", 1060, "Récepteur Shure BLX4", 1050)):
     cable(plus, [(CH_X + CH_L, y), (SC_X, y)], CH_X + CH_L + 6)
     cable(retour, [(CH_X + CH_L, y + 20), (SC_X, y + 20)], CH_X + CH_L + 6, y + 14)
     boite(SC_X, y_boite, SC_L, 40, [nom])
 depart("P30", 1130)
 boite(CH_X, 1110, CH_L, 40, ["TC Helicon VoiceTone C1"])
+# Klaxon (19/12) : son courant part du rail par son propre fusible, passe le contact 30 → 87 du
+# relais externe, et ne traverse plus la carte Audio ; son retour G32 va direct à la barre − audio
+depart("P43", 1180)
+boite(CH_X, 1160, CH_L, 40, ["Relais klaxon, contact 30 → 87"])
+cable("P44", [(CH_X + CH_L, 1180), (SC_X, 1180)], CH_X + CH_L + 6)
+boite(SC_X, 1160, SC_L, 40, ["Klaxon"])
 
 # --- Partie 2 : les retours de masse
 # Domaine pack : pack − → barre − de la caisse → UN câble (G10) vers l'étoile de la boîte ;
 # les moteurs, les ASME et les entrées des convertisseurs en dérivent. Domaine contrôle et
 # charges du torse : l'étoile, qui les alimente directement.
-Y0 = 1220
+Y0 = 1240
 texte(30, Y0, "2. Les retours de masse", 18, gras=True)
 E = Y0 + 150                                  # hauteur de l'étoile
 trait([(330, E), (1640, E)], "#000", 10)
@@ -276,13 +283,13 @@ for rep, x, lignes in (("G06", 1070, ["SmartDrive40", "gauche, B−"]), ("G08", 
 # trois charges audio et rejoint l'étoile par UN fil, G31 (§12.6 point 4). Tracé de G31 par la
 # droite, sous les barres de la caisse, pour ne croiser aucun autre câble.
 BA = E + 370
-barre_moins(330, 760, BA, "Barre − du rail 12 V audio (boîte)", 545)
+barre_moins(330, 910, BA, "Barre − du rail 12 V audio (boîte)", 620)
 boite(40, BA - 28, 150, 56, ["SD-150B-12", "sortie −"])
 cable("G05", [(190, BA), (330, BA)], 196, BA - 6)
 for rep, x, lignes in (("G25", 400, ["Ampli Focal", "−"]), ("G26", 550, ["Carte Audio", "J1 GND"]),
-                       ("G27", 700, ["TC Helicon", "VoiceTone C1 −"])):
+                       ("G27", 700, ["TC Helicon", "VoiceTone C1 −"]), ("G32", 850, ["Klaxon −", "(direct)"])):
     descente(rep, x, BA, BA + 70, lignes)
-cable("G31", [(760, BA), (1780, BA), (1780, E), (1640, E)], 1700, BA - 6)
+cable("G31", [(910, BA), (1780, BA), (1780, E), (1640, E)], 1700, BA - 6)
 texte(1000, BA - 8, "domaine audio : un seul fil vers l'étoile", 12, couleur="#666")
 
 # Le schéma n'a pas le droit d'oublier une ligne du cahier.

@@ -7,7 +7,10 @@ pas. Ce script vérifie ce qu'une relecture humaine rate le plus souvent :
 1. chaque fil de PUISSANCE porte un fusible (ou un PTC) et une section ;
 2. la section est suffisante pour le fusible qui la protège (table §RÈGLE) ;
 3. les repères sont uniques et les familles connues ;
-4. il liste les longueurs manquantes (calculées sur le modèle par longueurs.py depuis le 21/11).
+4. il liste les longueurs manquantes (calculées sur le modèle par longueurs.py depuis le 21/11) ;
+5. chaque retour G « paire avec Pxx » a au moins la section qu'exige le fusible de Pxx : le
+   retour porte le même courant que son « + » (19/12, G23 qui laissait passer le retour des
+   servos par la nappe). Cas gravés : test_check_cablage.py.
 
 Usage : python3 check_cablage.py [cahier-cablage.csv]
 Sortie : une ligne par défaut, code de retour 1 s'il y a au moins une ERREUR.
@@ -19,6 +22,7 @@ calibre donné ; au-dessus de 40 A, demander un calcul. C'est volontairement
 conservateur : dans un coffre fermé en bois, le fil n'est pas refroidi.
 """
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -78,7 +82,31 @@ def controler(chemin: Path):
             erreurs.append(f"{rep}: fusible illisible « {fusible_txt} »")
         if not ligne["longueur_cm"].strip() and ligne["statut"] in {"a_cabler", "a_commander"}:
             avertissements.append(f"{rep}: longueur à mesurer")
+    erreurs += controler_paires(lignes)
     return lignes, erreurs, avertissements
+
+
+def controler_paires(lignes) -> list[str]:
+    """Règle 5 : section d'un retour G ≥ section exigée par le fusible de son « + » apparié."""
+    erreurs = []
+    par_repere = {ligne["repere"]: ligne for ligne in lignes}
+    for ligne in lignes:
+        m = re.search(r"paire avec (P\d+)", ligne["note"])
+        if not ligne["repere"].startswith("G") or not m or ligne["statut"] == "sur_carte":
+            continue
+        rep, plus = ligne["repere"], par_repere.get(m.group(1))
+        if plus is None:
+            erreurs.append(f"{rep}: paire avec {m.group(1)}, absent du cahier")
+            continue
+        fusible = nombre(plus["fusible_A"])
+        if fusible is None:
+            continue                         # PTC ou sans calibre : rien à comparer
+        section = nombre(ligne["section_mm2"])
+        mini = section_mini(fusible)
+        if section is None or section < mini:
+            erreurs.append(f"{rep}: section {ligne['section_mm2'] or '—'} mm² < {mini} mm² exigés par le fusible "
+                           f"de {fusible} A de {plus['repere']} (paire)")
+    return erreurs
 
 
 def main() -> int:

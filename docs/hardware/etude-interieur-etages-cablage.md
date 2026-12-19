@@ -364,14 +364,15 @@ domaine**, et aucun autre chemin de retour.
 
 | Question du relevé §5.3 | Réponse proposée |
 |---|---|
-| Les sorties des Mean Well sont isolées : relie-t-on leur « − » à celui de la batterie, et où ? | **Oui, chacune par un seul fil à la barre.** Une sortie isolée laissée flottante prend un potentiel au hasard (fuites, ESD) ; référencée en un seul point, elle n'a pas de boucle. Le « − » de la batterie (sortie BMS) arrive aussi à la barre, par un seul câble de 6 mm². |
-| La carte Odométrie garde une barrière GND / GNDPWR ; une barre unique la court-circuite-t-elle ? | **Non, tant que ses deux côtés ne se rejoignent qu'à la barre.** Son 12 V capteurs vient de la SD-50B-12 et son USB du Pi 4, tous deux du domaine contrôle : la barrière reste utile contre le bruit des capteurs sur 2 m de câble, et la seule jonction est l'étoile, loin de la carte. Aucun fil GND ↔ GNDPWR sur la carte ni dans le faisceau. |
+| Les sorties des Mean Well sont isolées : relie-t-on leur « − » à celui de la batterie, et où ? | **Oui, chacune par un seul fil à la barre.** Une sortie isolée laissée flottante prend un potentiel au hasard (fuites, ESD) ; référencée en un seul point, elle n'a pas de boucle. Le « − » de la batterie (sortie BMS) arrive par G01 (6 mm²) à la barre « − » de la caisse, qui rejoint l'étoile par un seul câble, G10, en 2,5 mm² (corrigé le 19/12). |
+| La carte Odométrie garde une barrière GND / GNDPWR ; une barre unique la court-circuite-t-elle ? | **Non, tant que ses deux côtés ne se rejoignent qu'à la barre.** Son 12 V capteurs vient de la SD-50B-12 et son USB du Pi 4, tous deux du domaine contrôle : la barrière reste utile contre le bruit des capteurs sur 2 m de câble, et la seule jonction est le plan de masse de la carte Puissance (G21 par J26 côté Pi 4, G24 par J25 côté GNDPWR), loin de la carte Odométrie, sans boucle (corrigé le 19/12, note L13). Aucun fil GND ↔ GNDPWR sur la carte ni dans le faisceau. |
 | La « masse du 12 V » | C'est le « − » de la SD-50B-12 : **une cosse à la barre**, et le GND de J20 revient de la pile par deux conducteurs du tronc — pas par la nappe, pas par un châssis. |
-| Le Pi 5 relié en USB à la mixette donne à l'audio un retour qui ne passe pas par le fil prévu | **On l'accepte et on le rend unique** : le Pi 5 (SD-50B-5 n° 1) et l'audio (SD-150B-12) forment **un seul domaine « vision-audio »** — c'est la topologie du 12/09. Leurs deux « − » vont à la barre ; le blindage des RCA et l'USB ne forment une boucle que si un **autre** fil de masse relie l'audio au reste : il ne doit pas y en avoir (pas de masse par l'ampli vers la tôle, pas de cosse « GND » du faisceau HP vers une barre). |
+| Le Pi 5 relié en USB à la mixette donne à l'audio un retour qui ne passe pas par le fil prévu | **On l'accepte et on le rend unique** : le Pi 5 (SD-50B-5 n° 1) et l'audio (SD-150B-12) forment **un seul domaine « vision-audio »** — c'est la topologie du 12/09. **État réel (corrigé le 19/12)** : l'USB n'est pas le seul lien de masse. G31 relie la barre « − » audio à l'étoile, l'USB de la mixette (A05) en forme un second ; la boucle passe par le blindage (G26 → A04 → mixette → A05 → Pi 5 → G20 → étoile → G31). Le transfo 600:600 T1 de la carte Audio, **obligatoire** (cavaliers JP1/JP2 posés), la casse sur A04 ; G31 est conservé. Toujours pas de masse par l'ampli vers la tôle, ni de cosse « GND » du faisceau HP vers une barre. |
 
-Les domaines, et leur unique cosse chacun : pack ; **contrôle** (SD-50B-5 n° 2, SD-50B-12) ;
-**vision-audio** (SD-50B-5 n° 1, SD-150B-12) ; **moteurs** (barre « − » des SmartDrive, un
-seul câble vers l'étoile). Le bois ne conduit pas ; l'arceau d'acier de la tête et la tôle de la
+Les domaines, et leur unique cosse chacun : **pack et moteurs**, fusionnés par G09 (la barre
+« − » des SmartDrive rejoint au plus court la barre « − » de la caisse, qui va à l'étoile par
+G10) ; **contrôle** (SD-50B-5 n° 2, SD-50B-12) ; **vision-audio** (SD-50B-5 n° 1, SD-150B-12).
+Le bois ne conduit pas ; l'arceau d'acier de la tête et la tôle de la
 caisse ne sont reliés à rien et doivent le rester.
 
 **Retours ajoutés le 14/12 (G08-G31).** Le cahier ne comptait que 7 fils de masse : le « − »
@@ -393,6 +394,25 @@ relire avec le reste de ce §** :
   SD-150B-12 y arrive à côté de son + (G05, qui allait avant directement à l'étoile), l'ampli,
   la carte Audio et le VoiceTone en repartent (G25-G27), et **un seul fil** la relie à
   l'étoile (G31, par CEINT-B). Sans G31, cette barre ne rejoignait rien.
+
+**Corrections du 19/12 (relecture de la topologie de masse, décidées par David).**
+
+- **Audio** : T1 obligatoire sur A04 (voir le tableau ci-dessus).
+- **Commande des roues** : le GND d'entrée des MDS40B est commun avec B− (notice Cytron : bornier
+  GND / 5V output / IN1 / IN2, aucun isolement) ; le courant moteur a donc un chemin parallèle par
+  le GND de L06/L07 et la masse du PCA9685. Résistance 100 Ω 1/4 W en série dans ce GND, côté
+  carte Moteurs, à vérifier à l'oscillo au banc (fronts PWM/DIR propres). Même résistance sur
+  L10-L12 (ASME) par prudence : la notice ne dit pas si le GND du signal rejoint le − de
+  puissance, à confirmer au multimètre.
+- **Klaxon** : relais auto 12 V externe ; K3 de la carte Audio n'en commande que la bobine (P31,
+  G28) ; la puissance part de la boîte audio par son propre fusible (P43, 10 A provisoire,
+  calibre après mesure du courant), passe le contact 30 → 87 (P44), et revient direct à la barre
+  « − » audio (G32). La carte Audio et G26 ne portent plus le courant du klaxon.
+- **Carte Moteurs** : deux chemins de masse, G23 et les 3 GND de la nappe L03 (28 AWG). G23 passe
+  en 2,5 mm² et ne doit jamais être omis : sans lui, le retour des servos 12 V (F2 10 A) passe
+  par la nappe.
+- `check_cablage.py` contrôle maintenant la section de chaque retour G contre le fusible de son
+  « + » apparié (cas gravés dans `test_check_cablage.py`).
 
 Ne demandent pas de ligne : les câbles qui portent déjà leur retour (rubans LED P23/P24 en
 3 fils, moteurs P38/P39 M+/M−, secteur S01, fiches servo 3 fils, USB, nappes) et le 24 V de
@@ -907,7 +927,9 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 - La sortie de la SD-150 monte avec son « − » dans la même goulotte : pas de boucle.
 - Le câble du micro HF (A01) est le plus fragile : 40 cm, seul dans la lisse gauche avec les
   deux fils 12 V de la carte Audio, loin du routeur et de la colonne puissance.
-- L'USB de la mixette (A05) reste le seul lien de masse entre l'audio et les Pi (§6).
+- L'audio rejoint les Pi par deux liens de masse : G31 (barre « − » audio → étoile) et l'USB de
+  la mixette (A05). La boucle qu'ils forment passe par le blindage de A04 ; le transfo T1 de la
+  carte Audio, obligatoire, la casse. G31 est conservé (§6, corrigé le 19/12).
 
 ### 12.6 Incohérences trouvées
 
