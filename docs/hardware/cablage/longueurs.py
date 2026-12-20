@@ -26,8 +26,8 @@ Cotes MESURÉES (étude §7 bis) : largeur entre pans 320 ; étages 320 et 430 ;
 caisse 400 × 400 × 150 ouverte sur le torse ; épaules 480, cou 720, arceau 780, ampli 200,
 mixette 440, armement 510, coup-de-poing 520 ; roues motrices à l'avant.
 HYPOTHÈSES : marquées « H » ; celles qui attendent une cote de David sont marquées
-« H — à confirmer par David » (H1 servos des bras, H2 pack ↔ moteurs, H3 au-dessus du pack,
-étude §12.7). Une erreur d'hypothèse de 10 cm reste couverte par la marge sur un fil de plus
+« H — à confirmer par David » ; H1 (servos des bras), H2 (pack ↔ moteurs) et H3 (au-dessus du
+pack) ont été MESURÉES par David le 20/12 (étude §12.7). Une erreur d'hypothèse de 10 cm reste couverte par la marge sur un fil de plus
 de 50 cm.
 
 Usage : python3 longueurs.py           → affiche le tableau
@@ -74,6 +74,9 @@ Z_ETAGE_HAUT = 430 + 20
 Z_PI = 430 - 5 - 4 - 10           # Pi suspendus sous l'étage haut (plaque 5 + support 4 + demi-Pi)
 X_CARTES = -32                   # cartes 100 × 100 « au fond » : le plus loin possible sans déborder du
                                  # recul (coin arrière de la carte Audio, |y| = 103 : 103 + 82 ≤ 185,7)
+PILE_DEMI = 50                   # demi-côté des cartes 100 × 100 de la pile (centrée en y = 0)
+Z_RAIL = 430 + 5                 # serre-câbles posés sur la plaque 430
+X_EPINE = -35                    # H2 (20/12) : rangée des convertisseurs et épine 24 V, 5 d'air avec le pack (face avant à −90)
 Z_CAISSE = -100                  # barres et relais de la caisse
 
 
@@ -142,14 +145,21 @@ CHEMINS: dict[str, dict] = {
                          (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 150), (*CHARN, 150), (*CHARN, 440),
                          (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 440), (DEMI - RETRAIT, 55, 440)],
               "goulotte": True},
+    # bord droit de la pile, DESSUS de la plaque 430 (serre-câbles, 5 au-dessus de la plaque) : les
+    # fils de la pile vers la colonne COL-P longent la pile au pourtour de 5 mm (celui de `depart`),
+    # dans la bande de 20 mm laissée entre la pile et le servo du bras droit (H1 mesuré 20/12),
+    # puis derrière la pile jusqu'au pied de COL-P. Posés sur la plaque, ils sont dans la bande des
+    # NAPPES : le puits central reste vide, comme avant le centrage de la pile.
+    "PILE-D": {"points": [(X_CARTES + 50 + 5, -(PILE_DEMI + 5), Z_RAIL), (COL_P[0], -(PILE_DEMI + 5), Z_RAIL),
+                          (*COL_P, Z_RAIL)]},
     # bord avant de la plaque 430, dessous (serre-câbles) : les prises des Pi y arrivent
     "BORD-430": {"points": [(58, -Y_LAT, 420), (58, Y_LAT, 420)]},
     "DOS": {"points": [(-185, 45, 345), (-145, 45, 345)], "traversee": True},   # œillets du pan arrière
     "TETE-D": {"points": [_a(COL_P, 560), _a(COL_P, 600), (-20, -40, 640), (-20, -40, 700)]},
     "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
     # caisse
-    "CAI-24": {"points": [(-43.5, -10, -70), (-43.5, -150, -70)]},              # épine 24 V, au-dessus des barres
-    "CAI-CONV": {"points": [(-85, -20, 12), (-85, 135, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
+    "CAI-24": {"points": [(X_EPINE, -10, -70), (X_EPINE, -150, -70)]},              # épine 24 V, au-dessus des barres
+    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 12), (X_EPINE - 41.5, 125, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
     "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "goulotte": True, "boite": True},  # sous le rebord gauche
     "CAI-AR": {"points": [(-185, -60, -20), (-185, 60, -20)]},                  # au-dessus du pack : 230 V et charge
@@ -181,30 +191,35 @@ PTS: dict[str, tuple[float, float, float]] = {
     # caisse (§12.2) : ce qu'on entretient est DEVANT ou face au puits ; le pack, qu'on ne touche
     # jamais, au FOND. D'arrière en avant : pack (et chargeur dessus), rangée des convertisseurs
     # debout, allée des SmartDrive, moteurs contre la paroi avant.
-    # H2 — à confirmer par David : ≈ 190 libres entre le pack (avant à −95) et l'arrière des
-    # moteurs (90) : convertisseurs 97 + SmartDrive 38 + jeux.
+    # H2 — mesuré par David le 20/12 : 180 libres entre la face avant du pack (−90) et l'arrière
+    # des moteurs (90) ; le pack a avancé de 5 (−145 → −140, le dos de la caisse est à −200) et la
+    # rangée des convertisseurs avec l'épine 24 V sont à x = −35 : 5 d'air avec le pack (barre de
+    # 100 : −85 contre −90), 16,5 entre les SD-50 (avant à 13,5) et les SmartDrive (arrière à 30).
+    # Les trois SD-50 ont reculé de 10 vers la droite (y 14, 62, 110) : à x = −35 leur avant (13,5)
+    # aurait touché la montée MONT-G (x ≥ 7,5, y ≥ 135) ; il reste 6 avec elle, 5 avec le fusible général.
     "moteur_g": (140, 120, -85),
     "moteur_d": (140, -120, -85),
-    "smartdrive_g": (49, 60, -97),       # debout, en travers, bornier en haut (§12.2, H2)
+    "smartdrive_g": (49, 60, -97),       # debout, en travers, bornier en haut (§12.2, H2 mesuré 20/12)
     "smartdrive_d": (49, -60, -97),
     "odometrie": (149.5, 0, -30),        # debout entre les moteurs, en RETRAIT de 40 de la paroi avant (§12.2, §12.6 point 9)
     "roue_g": (150, 190, -112),
     "roue_d": (150, -190, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
     "conv_150": (-10.5, 172, -95),       # SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
-    "conv_12v": (-43.5, 120, -70.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
-    "conv_5v_vision": (-43.5, 72, -70.5),
-    "conv_5v_ctrl": (-43.5, 24, -70.5),
+    "conv_12v": (X_EPINE, 110, -70.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
+    "conv_5v_vision": (X_EPINE, 62, -70.5),
+    "conv_5v_ctrl": (X_EPINE, 14, -70.5),
     # épine 24 V à droite, en ligne de la sortie du pack : fusible, barre permanente, relais, barre moteurs
-    "fusible_general": (-43.5, -25, Z_CAISSE),
-    "barre_caisse": (-43.5, -60, Z_CAISSE),  # barre 24 V permanente de la CAISSE : alimente les convertisseurs
-    "relais": (-43.5, -95, Z_CAISSE),
-    "barre_moteurs": (-43.5, -140, Z_CAISSE),
-    "pack": (-145, 0, -112),
+    "fusible_general": (X_EPINE, -25, Z_CAISSE),
+    "barre_caisse": (X_EPINE, -60, Z_CAISSE),  # barre 24 V permanente de la CAISSE : alimente les convertisseurs
+    "relais": (X_EPINE, -95, Z_CAISSE),
+    "barre_moteurs": (X_EPINE, -140, Z_CAISSE),
+    "pack": (-140, 0, -112),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
-    # pack (§12.2) ; H3 — à confirmer par David : ≥ 55 libres au-dessus du pack, patte comprise
-    "pont_chargeur": (-147, 0, -72.5),
-    "chargeur": (-147, 0, -47),
+    # pack (§12.2) ; H3 — mesuré par David le 20/12 : 150 libres au-dessus du pack, patte comprise
+    # (il en faut 75 + 3 + 47) ; le chargeur suit le pack (+5)
+    "pont_chargeur": (-142, 0, -72.5),
+    "chargeur": (-142, 0, -47),
     "prise_230": (-215, 0, -75),          # prise 230 V + interrupteur à l'ARRIÈRE de la caisse, dehors (David 22/11)
     # bas du torse : les deux boîtes IMPRIMÉES (plans/elec/bornier-distribution, choix de David du
     # 07/11 : embases vertes 2 points à brides, fusibles 5×20, cosses M5), à plat contre un pan,
@@ -214,10 +229,11 @@ PTS: dict[str, tuple[float, float, float]] = {
     "dist_audio": (20, 145, 166.6),
     # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
     "routeur": (-112.5, 0, 92.5),
-    # étages — pile Puissance-sur-Sécurité au fond de 430, cartes Moteurs et Audio au fond de 320
-    "securite": (X_CARTES, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
-    "puissance": (X_CARTES, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
-    "securite_j52": (X_CARTES, -100, Z_ETAGE_HAUT),       # H : nappe vers la carte Moteurs, bord droit de la pile
+    # étages — pile Puissance-sur-Sécurité au fond de 430, CENTRÉE (H1 mesuré 20/12 : servos à 90
+    # vers l'intérieur des deux côtés, il reste 20 de chaque côté de la pile), cartes Moteurs et Audio au fond de 320
+    "securite": (X_CARTES, 0, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
+    "puissance": (X_CARTES, 0, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
+    "securite_j52": (X_CARTES, -50, Z_ETAGE_HAUT),       # H : nappe vers la carte Moteurs, bord droit de la pile
     # Pi 4 et Pi 5 CÔTE À CÔTE, suspendus sous l'étage haut, prises vers la porte (David 21/11)
     "pi4": (15, 35, Z_PI),
     "pi5": (15, -35, Z_PI),
@@ -228,9 +244,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     # prises vers la gauche (à 15 du pan gauche : 10 cm de câble d'alimentation)
     "voicetone": (17, 75, 285),
     # servos des bras (ASME) à l'intérieur, sous la tablette, contre les pans latéraux (§12.2) :
-    # H1 — à confirmer par David : 50 vers l'intérieur, 100 de long centrés sur l'épaule, 60 de haut
-    "servo_bras_g": (0, DEMI - 25, 470),
-    "servo_bras_d": (0, -DEMI + 25, 470),
+    # H1 MESURÉ par David le 20/12 : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 de haut
+    # (depuis le haut de la caisse) ; 100 de long centrés sur l'épaule reste H (non mesuré)
+    "servo_bras_g": (0, DEMI - 45, 502.5),
+    "servo_bras_d": (0, -DEMI + 45, 502.5),
     "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos (David 21/11) ; hauteur H
     # porte audio (intérieur) : mixette en haut au centre, gros HP central, ampli EN BAS sur le pan
     # diagonal de porte opposé à la charnière (inside-view.jpg, §12.2)
@@ -246,7 +263,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     "webcam": (DEMI, 0, 545),             # H : buste, devant la bouche, sous la tablette (H5 : voir L18)
     "camera_csi": (40, 0, 575),           # H : plaque sous la tête
     "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
-    "coup_de_poing": (0, DEMI, 520),      # H : flanc gauche (§12.2 recommande le droit)
+    "coup_de_poing": (-100, DEMI, 520),   # H : flanc gauche, en arrière du servo du bras (symétrique de l'armement)
     "klaxon": (-DEMI - 18 - 30, 0, 300),  # sur le pan ARRIÈRE (David 03/12), dehors supposé
     # relais auto 12 V du klaxon (19/12 : la carte Audio ne porte plus son courant, K3 ne commande
     # que la bobine) ; H — à confirmer par David : dehors, contre le klaxon, côté œillets DOS
@@ -284,8 +301,8 @@ TAILLES = {
     "audio": (100, 100, 20),
     "odometrie": (15, 70, 50),          # ≈ debout
     "voicetone": (90, 140, 60),         # VoiceTone C1 : 140 × 90 × 60
-    "servo_bras_g": (100, 50, 60),      # H1 — à confirmer par David
-    "servo_bras_d": (100, 50, 60),      # H1 — à confirmer par David
+    "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
+    "servo_bras_d": (100, 90, 95),
     "blx4": (60, 100, 40),              # ≈
     "ampli": (60, 60, 180),             # 70 × 180 × ≈40 posé sur un pan à 45° : boîte englobante ≈
     "mixette": (40, 100, 140),          # David 21/11 : 100 × 140, debout sur le pan ; épaisseur ≈
