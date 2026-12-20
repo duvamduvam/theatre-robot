@@ -401,9 +401,10 @@ relire avec le reste de ce §** :
 - **Commande des roues** : le GND d'entrée des MDS40B est commun avec B− (notice Cytron : bornier
   GND / 5V output / IN1 / IN2, aucun isolement) ; le courant moteur a donc un chemin parallèle par
   le GND de L06/L07 et la masse du PCA9685. Résistance 100 Ω 1/4 W en série dans ce GND, côté
-  carte Moteurs, à vérifier à l'oscillo au banc (fronts PWM/DIR propres). Même résistance sur
-  L10-L12 (ASME) par prudence : la notice ne dit pas si le GND du signal rejoint le − de
-  puissance, à confirmer au multimètre.
+  carte Moteurs, à vérifier à l'oscillo au banc (fronts PWM/DIR propres). **Mesuré le 20/12 :**
+  bip entre GND d'entrée et VB− du SmartDrive (lien confirmé, résistance gardée) ; PAS de
+  continuité entre le GND du signal ASME et son − de puissance (servo isolé) : aucune résistance
+  sur L10-L12.
 - **Klaxon** : relais auto 12 V externe ; K3 de la carte Audio n'en commande que la bobine (P31,
   G28) ; la puissance part de la boîte audio par son propre fusible (P43, 10 A provisoire,
   calibre après mesure du courant), passe le contact 30 → 87 (P44), et revient direct à la barre

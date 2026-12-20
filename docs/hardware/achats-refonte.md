@@ -85,7 +85,7 @@ livraison » (page commandes AliExpress de David) ; RPLIDAR C1 annoncé chez le 
 | Fusible général 40 A + porte-fusible (lame MIDI ou verre 6×32 selon support) | 1 + rechange | calibre à confirmer sur le courant des roues, **jamais mesuré** (V2) | non lu |
 | Visserie des boîtes : vis laiton M5 + écrous + **rondelles larges Ø15** (6 paires de cosses), vis M6 + écrou pour l'étoile, vis à bois Ø4 × 20 | ~30 | le calcul de plaque impose la rondelle large (18 MPa sans, 7 avec) | non lu |
 | Câble de commande **blindé à embouts** pour les deux SmartDrive | 2 | remplace le câble réseau dégainé (anomalie 1 du relevé) | non lu |
-| Résistances **100 Ω 1/4 W** en série dans le GND de L06, L07 (SmartDrive) et L10-L12 (ASME), côté carte Moteurs | 5 + rechange | décision du 19/12 (étude intérieur §6) : le GND d'entrée du MDS40B est commun avec B− ; à vérifier à l'oscillo au banc. 100 Ω non lue sur les rubans du bac (`inventaire-stock.md`) : regarder avant d'acheter | non lu |
+| Résistances **100 Ω 1/4 W** en série dans le GND de L06, L07 (SmartDrive), côté carte Moteurs (pas sur L10-L12 : ASME isolés, mesuré le 20/12) | 2 + rechange | décision du 19/12 (étude intérieur §6) : le GND d'entrée du MDS40B est commun avec B− ; à vérifier à l'oscillo au banc. 100 Ω non lue sur les rubans du bac (`inventaire-stock.md`) : regarder avant d'acheter | non lu |
 
 ### Commande 3 — JLCPCB, après V1
 
