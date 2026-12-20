@@ -688,14 +688,14 @@ rouvertes ici.
 **Proposée, modélisée le 04/12, rien n'est construit.** Le modèle (`cablage/longueurs.py`, plan
 3D `agencement-3d/`) suit ce §12 depuis le 04/12 ; ce qui reste à faire est au §12.8.
 
-**Cotes que David doit encore donner : hypothèses prises dans le modèle** (marquées
-« H — à confirmer par David » dans `longueurs.py`) :
+**Cotes H1 à H3 : MESURÉES par David le 20/12** (les autres hypothèses « H — à confirmer »
+du modèle restent marquées dans `longueurs.py`). Colonne de droite : ce que chaque mesure a décidé.
 
 | # | Question (§12.7) | Hypothèse dans le modèle | Ce qui bouge si elle est fausse |
 |---|---|---|---|
-| H1 | servos des bras : dépassement du pan vers l'intérieur, position depuis le pan arrière | boîte de 100 (profondeur) × 50 (vers l'intérieur) × 60 (haut), centrée sur l'axe d'épaule (x = 0), de 440 à 500 ; il reste 10 mm entre un servo et la pile | place de la pile (gauche ou droite), nappe L03, P07/P08/L11/L12 |
-| H2 | caisse : distance libre entre le pack et l'arrière des moteurs | ≈ 190 (pack devant à −95, moteurs à 90) : SD-50 de −92 à 5, SmartDrive de 30 à 68 | rangée des convertisseurs, allée des SmartDrive |
-| H3 | hauteur libre au-dessus du pack, patte comprise | ≥ 55 : pont de 3 sur le pack, chargeur à plat de −71 à −24 | chargeur au-dessus du pack, sinon repli (pan arrière, bas du torse) |
+| H1 | servos des bras : dépassement du pan vers l'intérieur | **mesuré 20/12** : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 au-dessus de la caisse ; modèle : (100 × 90 × 95) centré à z 502,5 | **pile CENTRÉE (y = 0)** : 20 de chaque côté entre pile (±50) et servo (|y| ≥ 70) ; coup-de-poing reculé à x = −100 ; chemin PILE-D (§12.3) pour les fils vers COL-P |
+| H2 | caisse : distance libre entre le pack et l'arrière des moteurs | **mesuré 20/12** : 180 libres (le modèle en avait 185) | pack avancé de 5 (x −145 → −140, chargeur avec lui) ; rangée des SD-50 et épine 24 V à x = −35 (5 d'air avec le pack, 16,5 avec les SmartDrive) ; SD-50 reculés de 10 vers la droite (MONT-G) |
+| H3 | hauteur libre au-dessus du pack, patte comprise | **mesuré 20/12** : 150 libres (il en faut 75 + 3 + 47) | chargeur à plat sur le pont **confirmé**, aucun déplacement |
 
 Elle répond au reproche de David sur le plan
 3D : « pas pratique », fils tirés en ligne droite à travers le torse, emplacements supposés.
@@ -756,7 +756,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 | Bande | Appareil | Position proposée | Pourquoi | Statut |
 |---|---|---|---|---|
 | Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
-| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur un pont vissé **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | hypothèse H3 (hauteur libre) ; repli : pan arrière, bas du torse |
+| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur un pont vissé **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
 | Milieu, à droite | Fusible général, barre 24 V permanente, relais 40 A, barre 24 V moteurs | en ligne, de la sortie du pack vers la droite | à l'aplomb de la boîte de distribution et de la colonne puissance : câbles de 6 mm² de 15 à 35 cm | sûr dans le principe, H2 pour les cotes |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
@@ -801,6 +801,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 |---|---|---|---|---|
 | **COL-P** | colonne puissance | pan diagonal arrière droit, du cadre à la tablette, puis vers la tête | rails 5/12/24 V vers la pile, 24 V des servos, rubans LED | 25 × 40 |
 | **COL-C** | colonne commande | même pan, à 30 mm de COL-P | signaux des servos, commande des roues (blindée), paires de sécurité, 12 V de l'odométrie | 25 × 25 |
+| **PILE-D** | bord droit de la pile (20/12) | dessus de la plaque 430, serre-câbles à z 435 : pourtour de 5 mm de la pile (y −55), puis derrière elle jusqu'au pied de COL-P | les 12 fils de la pile vers COL-P (P15, P18, P20, P23-P26, P36, G07, G22, G23, G30) ; dans la bande de 20 mm pile ↔ servo, posés sur la plaque : le puits reste vide | serre-câbles |
 | **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 40 |
 | **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : 24 V du routeur, masse audio vers l'étoile | 25 × 25 |
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
@@ -848,12 +849,12 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | G31 | CEINT-B → COL-P : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
 | P37 | dans la boîte |
 | P14, G18 | boîte → COL-P → CEINT-B → routeur |
-| P15, P18, P20, P25, P36, G07 | boîte → COL-P → pile |
+| P15, P18, P20, P25, P36, G07, G22, G30 | boîte → COL-P → PILE-D → pile (G07 dans l'autre sens) |
 | P21 | boîte → COL-P → LIS-D430 → Pi 5 |
 | P22, L01 | PLAQUE (étage 430, par la lumière de la plaque) |
 | L02 | PLAQUE (dans la pile) |
-| P23, P24 | pile → COL-P → TÊTE-D |
-| P26 | pile → COL-P (10 cm) → LIS-D320 → carte Moteurs |
+| P23, P24 | pile → PILE-D → COL-P → TÊTE-D |
+| P26, G23 | pile → PILE-D → COL-P → LIS-D320 → carte Moteurs |
 | P27 | pile → COL-C → CAI-MOT → Odométrie |
 | P07 | CAI-24 → COL-P → CEINT-H → épaule gauche |
 | P08 | CAI-24 → COL-P → épaule droite |
@@ -910,7 +911,7 @@ deux câbles réseau : tout tient dans les tailles ci-dessus, pas dans une gaine
 
 Ce qui reste difficile et que cette étude ne résout pas : les fiches de la pile, au fond de
 l'étage 430 entre les deux servos des bras, dans 70 mm de hauteur. À regarder de nouveau
-quand H1 sera levée.
+maintenant que H1 est mesurée : pile centrée, 20 mm de chaque côté.
 
 **Chaleur.** Ordres de grandeur, pas des mesures : les convertisseurs perdent 15 à 25 W en
 jeu, les deux Pi, le routeur et l'ampli à peu près autant ; soit 40 à 50 W dans un corps en
@@ -942,7 +943,7 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 | 5 | cahier, colonnes `chemin` et `note` | quinze lignes parlent encore du « coffre » (P17, P19, P27, P36, L13 à L17, A10, G01 à G05) alors que les convertisseurs sont dans la caisse et l'Odométrie devant | codes du §12.3 |
 | 6 | cahier P33, P34, P35 | passent par la colonne de gauche alors que la carte Sécurité, le relais et l'armement sont à droite ; les notes de P34 et L21 disent « emplacement à choisir » alors que c'est décidé | COL-C ; notes à jour |
 | 7 | `agencement_3d.py`, `TAILLES` | boîte de distribution 90 × 40 × 60 au lieu de 126 × 133 × 30 (plan `bornier-distribution`) ; SmartDrive 85 × 25 × 60 au lieu de 105 × 106 × 38 (fiche lue le 08/11) : dessinés à leur taille, ils ne tiennent pas entre les moteurs | tailles réelles ; SmartDrive dans l'allée |
-| 8 | modèle | les **servos des bras** n'y sont pas, alors qu'ils occupent le dessus de l'étage 430 contre les pans ; le gros haut-parleur central non plus, et l'ampli est dessiné à sa place | ajouter ces volumes (H1) |
+| 8 | modèle (**fait le 20/12** : servos modélisés, H1 mesurée) | les **servos des bras** n'y sont pas, alors qu'ils occupent le dessus de l'étage 430 contre les pans ; le gros haut-parleur central non plus, et l'ampli est dessiné à sa place | ajouter ces volumes (H1) |
 | 9 | `longueurs.py`, Odométrie et SD-150 | placées sous le rebord de la caisse (l'ouverture fait ≈ 300), donc invisibles d'en haut | Odométrie en retrait ; SD-150 : accepter, on n'y touche pas |
 | 10 | chargeur | trois versions : caisse (§3.1), bas du torse contre le pan arrière (modèle, « à valider »), arrière de la caisse (décision) ; P16 est noté « hors robot » au §7 mais a une longueur | au-dessus du pack |
 | 11 | `etage.scad` | les deux Pi y sont l'un derrière l'autre au fond ; `longueurs.py` les met côte à côte devant (décision du 21/11). Le README des étages parle encore de 311,8 mm et de gabarit carton | mettre `etage.scad` à jour |
@@ -953,9 +954,9 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 
 | # | Hypothèse | Ce qui la lève |
 |---|---|---|
-| H1 | la pile de 100 × 100 tient au fond de l'étage 430 sans toucher les servos des bras | **question 1 à David** |
-| H2 | il reste environ 190 mm entre le pack et les moteurs : la rangée de convertisseurs (97) et l'allée des SmartDrive (38) y tiennent avec leurs jeux | **question 2 à David** |
-| H3 | il y a au moins 55 mm libres au-dessus du pack, patte comprise | **question 3 à David** |
+| H1 | la pile de 100 × 100 tient au fond de l'étage 430 sans toucher les servos des bras | **levée le 20/12** : mesuré, elle tient centrée avec 20 mm de chaque côté |
+| H2 | il reste environ 190 mm entre le pack et les moteurs : la rangée de convertisseurs (97) et l'allée des SmartDrive (38) y tiennent avec leurs jeux | **levée le 20/12** : 180 mesurés, ça tient (pack avancé de 5) |
+| H3 | il y a au moins 55 mm libres au-dessus du pack, patte comprise | **levée le 20/12** : 150 mesurés |
 | H4 | le torse est centré sur la caisse | se lit au remontage ; ne change que des longueurs, couvertes par la marge |
 | H5 | la webcam du buste est sur un pan fixe, pas sur la porte | photo existante à relire ; sinon L18 passe par CHARN-H |
 | H6 | les embases des cartes Audio et Moteurs sont sur le bord qui regarde la porte | à lire dans les fichiers KiCad (pas une question pour David) |
