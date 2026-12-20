@@ -214,10 +214,11 @@ PTS: dict[str, tuple[float, float, float]] = {
     "dist_audio": (20, 145, 166.6),
     # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
     "routeur": (-112.5, 0, 92.5),
-    # étages — pile Puissance-sur-Sécurité au fond de 430, cartes Moteurs et Audio au fond de 320
-    "securite": (X_CARTES, -50, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
-    "puissance": (X_CARTES, -50, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
-    "securite_j52": (X_CARTES, -100, Z_ETAGE_HAUT),       # H : nappe vers la carte Moteurs, bord droit de la pile
+    # étages — pile Puissance-sur-Sécurité au fond de 430, CENTRÉE (H1 mesuré 20/12 : servos à 90
+    # vers l'intérieur des deux côtés, il reste 20 de chaque côté de la pile), cartes Moteurs et Audio au fond de 320
+    "securite": (X_CARTES, 0, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
+    "puissance": (X_CARTES, 0, Z_ETAGE_HAUT + 25),      # …Puissance dessus (nappe L02 de 5 cm)
+    "securite_j52": (X_CARTES, -50, Z_ETAGE_HAUT),       # H : nappe vers la carte Moteurs, bord droit de la pile
     # Pi 4 et Pi 5 CÔTE À CÔTE, suspendus sous l'étage haut, prises vers la porte (David 21/11)
     "pi4": (15, 35, Z_PI),
     "pi5": (15, -35, Z_PI),
@@ -228,9 +229,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     # prises vers la gauche (à 15 du pan gauche : 10 cm de câble d'alimentation)
     "voicetone": (17, 75, 285),
     # servos des bras (ASME) à l'intérieur, sous la tablette, contre les pans latéraux (§12.2) :
-    # H1 — à confirmer par David : 50 vers l'intérieur, 100 de long centrés sur l'épaule, 60 de haut
-    "servo_bras_g": (0, DEMI - 25, 470),
-    "servo_bras_d": (0, -DEMI + 25, 470),
+    # H1 MESURÉ par David le 20/12 : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 de haut
+    # (depuis le haut de la caisse) ; 100 de long centrés sur l'épaule reste H (non mesuré)
+    "servo_bras_g": (0, DEMI - 45, 502.5),
+    "servo_bras_d": (0, -DEMI + 45, 502.5),
     "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos (David 21/11) ; hauteur H
     # porte audio (intérieur) : mixette en haut au centre, gros HP central, ampli EN BAS sur le pan
     # diagonal de porte opposé à la charnière (inside-view.jpg, §12.2)
@@ -246,7 +248,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     "webcam": (DEMI, 0, 545),             # H : buste, devant la bouche, sous la tablette (H5 : voir L18)
     "camera_csi": (40, 0, 575),           # H : plaque sous la tête
     "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
-    "coup_de_poing": (0, DEMI, 520),      # H : flanc gauche (§12.2 recommande le droit)
+    "coup_de_poing": (-100, DEMI, 520),   # H : flanc gauche, en arrière du servo du bras (symétrique de l'armement)
     "klaxon": (-DEMI - 18 - 30, 0, 300),  # sur le pan ARRIÈRE (David 03/12), dehors supposé
     # relais auto 12 V du klaxon (19/12 : la carte Audio ne porte plus son courant, K3 ne commande
     # que la bobine) ; H — à confirmer par David : dehors, contre le klaxon, côté œillets DOS
@@ -284,8 +286,8 @@ TAILLES = {
     "audio": (100, 100, 20),
     "odometrie": (15, 70, 50),          # ≈ debout
     "voicetone": (90, 140, 60),         # VoiceTone C1 : 140 × 90 × 60
-    "servo_bras_g": (100, 50, 60),      # H1 — à confirmer par David
-    "servo_bras_d": (100, 50, 60),      # H1 — à confirmer par David
+    "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
+    "servo_bras_d": (100, 90, 95),
     "blx4": (60, 100, 40),              # ≈
     "ampli": (60, 60, 180),             # 70 × 180 × ≈40 posé sur un pan à 45° : boîte englobante ≈
     "mixette": (40, 100, 140),          # David 21/11 : 100 × 140, debout sur le pan ; épaisseur ≈
