@@ -795,7 +795,7 @@ de porte s'arrête à côté de lui, il n'y en a pas derrière. Décalé de 10 m
 (sinon son coin avant mord de 8 mm dans la boîte du gros HP, dimension approchée). Bornier
 supposé (H) sur le petit côté bas : P28 et G25 y arrivent par le dessous.
 
-**Dehors et pans.** BLX4 au dos ; klaxon **dehors sur le pan diagonal arrière gauche, sous l'étage 430** (David, 21/12), relais auto juste dessous, câblés droit depuis COL-D (P31/G28 40 cm, P43 50, P44 20, G32 55) ; coup-de-poing à 520, armement pan droit 510 : sans
+**Dehors et pans.** BLX4 au dos ; klaxon **dehors sur le pan diagonal arrière droit du robot (à gauche pour qui le regarde), sous l'étage 430** (David, 21/12), relais auto juste dessous, entre COL-C et COL-P ; fils par COL-D → ceinture haute → COL-P (P31/G28 110 cm, P43 130, P44 20, G32 125) ; coup-de-poing à 520, armement pan droit 510 : sans
 changement. **Recommandation : coup-de-poing sur le flanc droit**, du côté de la carte
 Sécurité (boucle de 30 cm au lieu de 80) ; à gauche ça marche aussi, par la ceinture haute.
 
@@ -968,7 +968,7 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 | H5 | la webcam du buste est sur un pan fixe, pas sur la porte | photo existante à relire ; sinon L18 passe par CHARN-H |
 | H6 | les embases des cartes Audio et Moteurs sont sur le bord qui regarde la porte | à lire dans les fichiers KiCad (pas une question pour David) |
 | H7 | la tablette se perce aux deux coins arrière pour TÊTE-D et TÊTE-G | au remontage |
-| H8 | ~~klaxon dehors~~ **levée 21/12 : dehors, pan diagonal arrière gauche, sous l'étage 430** ; BLX4 à 450 au dos | déjà notées au §7 bis ; ne changent que deux longueurs |
+| H8 | ~~klaxon dehors~~ **levée 21/12 : dehors, pan diagonal arrière droit du robot, sous l'étage 430** ; BLX4 à 450 au dos | déjà notées au §7 bis ; ne changent que deux longueurs |
 | H9 | une SD-50B accepte d'être montée debout, bornier en haut | fiche Mean Well à relire (sens de montage) |
 | H10 | le modèle monté est bien le SmartDrive MDS40B | étiquette à lire au démontage (déjà demandé au §7 bis) |
 
