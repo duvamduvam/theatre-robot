@@ -247,6 +247,13 @@ def rouvrir(cible: Path) -> None:
                 a.endswith((b"agencement.FCStd", b"fc_ouvrir.py")) for a in args):
             os.kill(int(d.name), signal.SIGTERM)
     time.sleep(2)
+    # SIGTERM ne laisse pas FreeCAD effacer son autosave : au démarrage suivant il proposait de
+    # « récupérer » le plan (vu par David le 21/12). Le plan est régénéré à chaque fois, sa
+    # sauvegarde automatique ne vaut rien : on efface celles qui pointent sur CE fichier, seulement.
+    import shutil
+    for xml in Path.home().glob(".cache/FreeCAD/*/Cache/FreeCAD_Doc_*/fc_recovery_file.xml"):
+        if f"<FileName>{cible}</FileName>" in xml.read_text(errors="replace"):
+            shutil.rmtree(xml.parent, ignore_errors=True)
     env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "QT_QPA_PLATFORM")}
     env["AGENCEMENT_FICHIER"] = str(cible)
     # fc_ouvrir.py : vue isométrique + « tout voir » → on tourne autour du milieu du robot
