@@ -47,6 +47,13 @@ for nom in scene["calques"]:
     groupes[nom] = g
 
 
+# Repère du robot (x vers l'avant, y vers sa gauche) tourné de −90° autour de z pour FreeCAD,
+# dont la vue « Avant » regarde depuis −y (David 21/12 : « pourquoi la vue avant est le côté ? ») :
+# l'avant du robot passe en −y, sa gauche en +x (la droite de qui le regarde de face).
+def R(p):
+    return App.Vector(p[1], -p[0], p[2])
+
+
 def couleur(hexa):
     h = hexa.lstrip("#")
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
@@ -99,7 +106,7 @@ for o in scene["objets"]:
         et = doc.addObject("App::Annotation", "Etiquette")
         et.Label = o["nom"]
         et.LabelText = [court(o["etiquette"])]
-        et.Position = App.Vector(*o["etiquette_pos"])
+        et.Position = R(o["etiquette_pos"])
         et.ViewObject.FontSize = o.get("taille_texte", 26)
         et.ViewObject.TextColor = TEXTE
         ranger(o, et)
@@ -107,7 +114,9 @@ for o in scene["objets"]:
         continue
     obj = doc.addObject("Part::Feature", "Objet")
     obj.Label = o["nom"]
-    obj.Shape = forme(o)
+    forme_robot = forme(o)
+    forme_robot.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), -90)
+    obj.Shape = forme_robot
     groupes[o["calque"]].addObject(obj)
     vo = obj.ViewObject
     vo.ShapeColor = couleur(o["couleur"])
@@ -119,7 +128,7 @@ for o in scene["objets"]:
     # le calque masque aussi son étiquette (demande de David, 03/12)
     if o.get("etiquette"):
         if o.get("etiquette_pos"):
-            pos = App.Vector(*o["etiquette_pos"])
+            pos = R(o["etiquette_pos"])
         else:
             bb = obj.Shape.BoundBox
             pos = App.Vector(bb.Center.x, bb.Center.y, bb.ZMax + 8)
