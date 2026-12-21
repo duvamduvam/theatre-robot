@@ -57,3 +57,12 @@ Orientation des cartes : Sécurité et Moteurs nappe à droite, Puissance tourn�
 Audio RCA vers la porte (**H**). Ailleurs, il arrive sur une borne de la face tournée vers son
 chemin, les bornes côte à côte et chaque « − » à côté de son « + ». La boîte de distribution
 montre ses trois pièces : rail 24 V, fusibles amont, étoile de masse.
+
+## Planches de validation (21/12)
+
+`python3 ../cablage/planches_agencement.py [dossier]` régénère le plan puis sort, pour chaque
+ensemble (caisse, pack 24 V, convertisseurs, distribution, torse, porte, étages et cartes, Pi,
+audio, sécurité, tête, chemins, fils par famille), quatre vues (3/4 avant, 3/4 arrière, dessus,
+côté droit) cadrées sur l'ensemble, caisse et torse en fantôme, fond blanc et texte noir.
+Sortie par défaut `~/tmp/didier/travaux/planches-agencement/` : `index.html` et `planches.pdf`
+(une page par ensemble). Les images ne vont pas dans le dépôt : elles se régénèrent (≈ 5 min).
