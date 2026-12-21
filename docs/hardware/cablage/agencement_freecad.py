@@ -64,7 +64,7 @@ NOMS_LONGS = {
     "dist_audio": "Boite AUDIO imprimee 46 x 133 x 30 (12 V audio)", "barre_caisse": "Barre 24 V permanente (caisse)",
     "pont_chargeur": "Pont du chargeur (au-dessus du pack)", "hp": "Gros HP central (taille approchee)",
     "servo_bras_g": "Servo du bras gauche ASME (H1, a confirmer par David)",
-    "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal 4.320",
+    "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal Impulse 4.320, 175 × 66,5 × 47, à plat sur le volet droit de la porte",
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
@@ -120,8 +120,15 @@ def scene() -> list[dict]:
                     o[-1]["etiquette_pos"] = [c[0] + pc["taille"][0] / 2, c[1] + f * 8, c[2] - 3]
                     o[-1]["taille_texte"] = 9
             continue
-        o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
-                       COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)])))
+        if nom in L.ORIENTEES:               # à plat sur un pan diagonal : boîte tournée de −45° autour de z
+            ep, larg, haut = L.ORIENTEES[nom]["dim"]
+            o.append({"calque": CALQUES[CALQUE_APPAREIL[nom]], "nom": NOMS_LONGS.get(nom, nom), "type": "boite_tournee",
+                      "origine": [L.U_FACE_PAN - ep, L.ORIENTEES[nom]["v"] - larg / 2, p[2] - haut / 2],
+                      "taille": [ep, larg, haut], "angle_z": L.ANGLE_PAN_DROIT,
+                      "couleur": COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)]), "transparence": 0})
+        else:
+            o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
+                           COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)])))
         o[-1]["etiquette"] = NOMS_LONGS.get(nom, nom)      # nom écrit dans la vue (David 03/12)
     # 06 torse : 5 pans fixes + tablette + tasseaux à 30 ; 07 : 3 pans de porte
     larg = 2 * 178 * math.tan(math.radians(22.5))
@@ -159,7 +166,8 @@ def scene() -> list[dict]:
         o.append({"calque": CALQUES[13], "nom": f"{code}{' (goulotte 25)' if ch.get('goulotte') else ''}",
                   "type": "fil", "points": [list(p) for p in ch["points"]],
                   "rayon": 12.5 if ch.get("goulotte") else 3, "couleur": A.COULEUR_CHEMIN(code),
-                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30]})
+                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30],
+                  "detail": True})
     # fils du cahier, avec leur borne (hors cartes : les cartes ont leurs connecteurs) et leur
     # repère écrit aux deux bouts
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
@@ -240,6 +248,13 @@ def rouvrir(cible: Path) -> None:
                 a.endswith((b"agencement.FCStd", b"fc_ouvrir.py")) for a in args):
             os.kill(int(d.name), signal.SIGTERM)
     time.sleep(2)
+    # SIGTERM ne laisse pas FreeCAD effacer son autosave : au démarrage suivant il proposait de
+    # « récupérer » le plan (vu par David le 21/12). Le plan est régénéré à chaque fois, sa
+    # sauvegarde automatique ne vaut rien : on efface celles qui pointent sur CE fichier, seulement.
+    import shutil
+    for xml in Path.home().glob(".cache/FreeCAD/*/Cache/FreeCAD_Doc_*/fc_recovery_file.xml"):
+        if f"<FileName>{cible}</FileName>" in xml.read_text(errors="replace"):
+            shutil.rmtree(xml.parent, ignore_errors=True)
     env = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "QT_QPA_PLATFORM")}
     env["AGENCEMENT_FICHIER"] = str(cible)
     # fc_ouvrir.py : vue isométrique + « tout voir » → on tourne autour du milieu du robot

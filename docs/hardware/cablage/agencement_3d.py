@@ -169,6 +169,10 @@ def scad() -> str:
             for pc in L.pieces_boite(nom):
                 c, tt = pc["centre"], pc["taille"]
                 o.append(f"boite([{c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}], [{tt[0]}, {tt[1]}, {tt[2]}], \"{pc['couleur']}\");")
+        elif nom in L.ORIENTEES:          # boîte à plat sur un pan diagonal : tournée autour de z, dos au pan
+            ep, larg, haut = L.ORIENTEES[nom]["dim"]
+            o.append(f"{si}color(\"{col}\") rotate([0, 0, {L.ANGLE_PAN_DROIT}]) translate([{L.U_FACE_PAN - ep:.2f},"
+                     f" {L.ORIENTEES[nom]['v'] - larg / 2:.2f}, {p[2] - haut / 2:.1f}]) cube([{ep}, {larg}, {haut}]);")
         else:
             o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\");")
         if nom in NOMS:
@@ -231,9 +235,33 @@ def boites_goulottes() -> dict[str, list]:
     return boites
 
 
+def _pied(boite, nom: str) -> list[tuple[float, float]]:
+    """Pourtour (x, y) d'une boîte : celui de sa vraie orientation pour un appareil de L.ORIENTEES
+    (la boîte englobante de l'ampli à −45° mordrait sur des voisins qu'il ne touche pas), sinon
+    le rectangle aligné."""
+    if nom in L.ORIENTEES:
+        return L.empreinte_orientee(nom)
+    (x0, x1), (y0, y1) = boite[0], boite[1]
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def _se_chevauchent(pa, pb, tol: float = 0.5) -> bool:
+    """Deux polygones convexes (x, y) se recouvrent de plus de `tol` mm (théorème de l'axe séparateur)."""
+    for poly in (pa, pb):
+        for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+            nx, ny = y1 - y0, x0 - x1
+            n = math.hypot(nx, ny)
+            ra = [(x * nx + y * ny) / n for x, y in pa]
+            rb = [(x * nx + y * ny) / n for x, y in pb]
+            if not (min(ra) < max(rb) - tol and min(rb) < max(ra) - tol):
+                return False
+    return True
+
+
 def chevauchements() -> list[str]:
     """Deux appareils ne peuvent pas occuper le même volume : le plan 3D a déjà caché ainsi un
-    Pi dans une carte (21/11). Renvoie les paires en collision (boîtes englobantes)."""
+    Pi dans une carte (21/11). Renvoie les paires en collision (boîtes alignées, sauf les boîtes
+    orientées de L.ORIENTEES, comparées par leur vrai pourtour)."""
     boites = {}
     for nom, p in L.PTS.items():
         t = TAILLES.get(nom)
@@ -245,8 +273,9 @@ def chevauchements() -> list[str]:
         for b in noms[i + 1:]:
             if frozenset((a, b)) in CONTACTS_PREVUS or a.split("#")[0] == b.split("#")[0]:
                 continue
-            if all(boites[a][k][0] < boites[b][k][1] - 0.5 and boites[b][k][0] < boites[a][k][1] - 0.5
-                   for k in range(3)):
+            if not (boites[a][2][0] < boites[b][2][1] - 0.5 and boites[b][2][0] < boites[a][2][1] - 0.5):
+                continue
+            if _se_chevauchent(_pied(boites[a], a), _pied(boites[b], b)):
                 conflits.append(f"{a} ↔ {b}")
     return conflits
 

@@ -13,6 +13,34 @@ cible = os.environ["AGENCEMENT_SORTIE"]
 
 doc = App.newDocument("Agencement_Didier")
 groupes = {}
+reperes = {}            # calque → sous-groupe « repères », masqué à l'ouverture
+# Étiquettes lisibles (David 21/12 : « titres très peu lisibles ») : texte clair sur le fond
+# sombre de FreeCAD, nom court dans la vue (le nom complet reste dans l'arbre), et les petits
+# repères (fils, chemins, bornes, connecteurs) rangés dans un sous-groupe masqué de leur calque :
+# masquer le calque masque toujours ses étiquettes (David 03/12), ESPACE sur « repères » les montre.
+TEXTE = (1.0, 1.0, 0.85)
+
+
+def court(texte):
+    for sep in (" (", ", "):
+        texte = texte.split(sep)[0]
+    return texte
+
+
+def ranger(o, et):
+    if o.get("detail") or o.get("taille_texte", 26) < 26:
+        c = o["calque"]
+        if c not in reperes:
+            g = doc.addObject("App::DocumentObjectGroup", "Reperes")
+            g.Label = "repères (" + c + ")"
+            groupes[c].addObject(g)
+            reperes[c] = g
+        reperes[c].addObject(et)
+        et.ViewObject.Visibility = False
+    else:
+        groupes[o["calque"]].addObject(et)
+
+
 for nom in scene["calques"]:
     g = doc.addObject("App::DocumentObjectGroup", "Calque")
     g.Label = nom
@@ -70,11 +98,11 @@ for o in scene["objets"]:
     if o["type"] == "point":            # étiquette seule, sans objet 3D
         et = doc.addObject("App::Annotation", "Etiquette")
         et.Label = o["nom"]
-        et.LabelText = [o["etiquette"]]
+        et.LabelText = [court(o["etiquette"])]
         et.Position = App.Vector(*o["etiquette_pos"])
-        groupes[o["calque"]].addObject(et)
         et.ViewObject.FontSize = o.get("taille_texte", 26)
-        et.ViewObject.TextColor = (0.0, 0.0, 0.0)
+        et.ViewObject.TextColor = TEXTE
+        ranger(o, et)
         et.ViewObject.DisplayMode = "Screen"
         continue
     obj = doc.addObject("Part::Feature", "Objet")
@@ -97,14 +125,16 @@ for o in scene["objets"]:
             pos = App.Vector(bb.Center.x, bb.Center.y, bb.ZMax + 8)
         et = doc.addObject("App::Annotation", "Etiquette")
         et.Label = "nom : " + o["etiquette"]
-        et.LabelText = [o["etiquette"]]
+        et.LabelText = [court(o["etiquette"])]
         et.Position = pos
-        groupes[o["calque"]].addObject(et)
         ve = et.ViewObject
         ve.FontSize = o.get("taille_texte", 26)
-        ve.TextColor = (0.0, 0.0, 0.0)
+        ve.TextColor = TEXTE
+        ranger(o, et)
         ve.DisplayMode = "Screen"
 
 doc.recompute()
+for g in reperes.values():
+    g.ViewObject.Visibility = False
 doc.saveAs(cible)
 os._exit(0)
