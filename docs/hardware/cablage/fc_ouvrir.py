@@ -1,25 +1,40 @@
-"""Exécuté par FreeCAD (lancé par agencement_freecad.py) : ouvre le plan, vue isométrique,
-« tout voir ». Le centre de rotation de FreeCAD (mode « centre de la fenêtre ») tombe alors au
-milieu du robot au lieu du haut du cadre (demande de David, 21/11)."""
+"""Exécuté par FreeCAD (lancé par agencement_freecad.py) : ouvre le plan en vue isométrique,
+le robot au centre de la fenêtre et le centre de rotation (mode « centre de la fenêtre ») au
+milieu du robot (demande de David, 21/11 puis 21/12)."""
 import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
+from pivy import coin
 
-App.openDocument(os.environ["AGENCEMENT_FICHIER"])
-vue = Gui.ActiveDocument.ActiveView
-vue.viewIsometric()
-vue.fitAll()
+doc = App.openDocument(os.environ["AGENCEMENT_FICHIER"])
+
+
+def centre_robot():
+    """Milieu de la boîte englobante des volumes VISIBLES. « Tout voir » de FreeCAD compte aussi
+    les étiquettes (texte à l'écran) : il cadrait sur un milieu décalé hors du robot (point rouge
+    à côté du robot, capture de David du 21/12)."""
+    bb = App.BoundBox()
+    for o in doc.Objects:
+        if hasattr(o, "Shape") and o.ViewObject.Visibility and not o.Shape.isNull():
+            bb.add(o.Shape.BoundBox)
+    return bb.Center
 
 
 def recadrer():
-    # 21/12 (David : « le centre n'est pas au milieu ») : le premier « tout voir » part avant que
-    # FreeCAD ait posé ses panneaux ; la vue rétrécit ensuite et le robot n'est plus au centre de
-    # la fenêtre, autour duquel on tourne. On recadre une fois la fenêtre installée.
+    # le premier passage part avant que FreeCAD ait posé ses panneaux : on recommence une fois
+    # la fenêtre installée (21/12)
     v = Gui.ActiveDocument.ActiveView
     v.viewIsometric()
     v.fitAll()
+    cam = v.getCameraNode()
+    c = centre_robot()
+    d = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
+    f = cam.focalDistance.getValue()
+    cam.position.setValue(c.x - d[0] * f, c.y - d[1] * f, c.z - d[2] * f)
 
+
+recadrer()
 
 from PySide import QtCore  # noqa: E402
 
