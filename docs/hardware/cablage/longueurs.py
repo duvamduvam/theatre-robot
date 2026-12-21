@@ -320,10 +320,13 @@ PTS: dict[str, tuple[float, float, float]] = {
     "camera_csi": (40, 0, 575),           # H : plaque sous la tête
     "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
     "coup_de_poing": (-100, DEMI, 520),   # H : flanc gauche, en arrière du servo du bras (symétrique de l'armement)
-    "klaxon": (-DEMI - 18 - 30, 0, 300),  # sur le pan ARRIÈRE (David 03/12), dehors supposé
+    # klaxon : DEHORS, sur le pan diagonal arrière GAUCHE (David 21/12 : « derrière, en dessous du
+    # deuxième niveau, sur le deuxième pan sur la gauche », fixé dehors), en face de la colonne
+    # données COL-D ; sous l'étage 430 (z 360-420). Pan de 18, épaisseur du klaxon 60.
+    "klaxon": _a(diag(+1, 0, -(18 + 30)), 390),
     # relais auto 12 V du klaxon (19/12 : la carte Audio ne porte plus son courant, K3 ne commande
-    # que la bobine) ; H — à confirmer par David : dehors, contre le klaxon, côté œillets DOS
-    "relais_klaxon": (-DEMI - 18 - 15, 55, 300),
+    # que la bobine) ; H : dehors, juste sous le klaxon, mêmes passe-fils face à COL-D
+    "relais_klaxon": _a(diag(+1, 0, -(18 + 15)), 335),
     "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
 }
 
