@@ -166,7 +166,8 @@ def scene() -> list[dict]:
         o.append({"calque": CALQUES[13], "nom": f"{code}{' (goulotte 25)' if ch.get('goulotte') else ''}",
                   "type": "fil", "points": [list(p) for p in ch["points"]],
                   "rayon": 12.5 if ch.get("goulotte") else 3, "couleur": A.COULEUR_CHEMIN(code),
-                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30]})
+                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30],
+                  "detail": True})
     # fils du cahier, avec leur borne (hors cartes : les cartes ont leurs connecteurs) et leur
     # repère écrit aux deux bouts
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
