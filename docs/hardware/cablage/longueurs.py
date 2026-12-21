@@ -186,6 +186,61 @@ ABORD = 20
 # qui sort.
 OUVERTURE_PORTE = {"x": (X_PLAQUE[1], DEMI - 25), "porte": K_DIAG - 25 * R2, "z": [(230, 370), (420, 440)]}
 
+# --- Appareils posés À PLAT sur un pan diagonal de la porte (boîtes ORIENTÉES) --------------
+# L'ampli Focal n'est pas aligné sur les axes : il est debout contre le pan de porte droit
+# (pan(−45) de agencement_3d.py, plan |y| + x = K_DIAG), dos plaqué sur la face intérieure du pan.
+# Repère du pan : u = distance au centre selon la normale (vers l'extérieur, direction −45°),
+# v = position le long du pan (vers l'avant du robot si > 0). TAILLES garde la boîte ENGLOBANTE
+# alignée (abord des fils) ; l'empreinte exacte sert au dessin et aux chevauchements.
+ANGLE_PAN_DROIT = -45
+U_FACE_PAN = K_DIAG / R2             # 161,3 : face intérieure du pan de porte, dans le modèle du cahier
+# dim = (épaisseur vers l'intérieur, largeur le long du pan, hauteur)
+ORIENTEES = {
+    # fiche docs/hardware/datasheets/focal-impulse-4320-fiche.pdf : 175 × 66,5 × 47 mm. Pas de
+    # goulotte derrière : celle de la porte (PORTE) s'arrête à v = 35, l'ampli est contre le bois.
+    # v = −10 (décidé à l'implantation) : centré (v = 0), son coin avant-intérieur entrerait de
+    # 8 mm dans la boîte du gros HP central ; décalé de 10 vers l'arrière il le frôle sans le toucher
+    "ampli": {"dim": (47.0, 66.5, 175.0), "v": -10.0, "z": 200.0},
+}
+
+
+def _repere_pan(u: float, v: float) -> tuple[float, float]:
+    """(u, v) du pan droit de porte → (x, y) du torse (rotation de −45° autour de z)."""
+    c = math.cos(math.radians(ANGLE_PAN_DROIT))
+    s = math.sin(math.radians(ANGLE_PAN_DROIT))
+    return (u * c - v * s, u * s + v * c)
+
+
+def empreinte_orientee(nom: str) -> list[tuple[float, float]]:
+    """Les 4 coins (x, y) du pied d'une boîte orientée, dans l'ordre du pourtour."""
+    ep, larg, _ = ORIENTEES[nom]["dim"]
+    uc, v = U_FACE_PAN - ep / 2, ORIENTEES[nom]["v"]
+    return [_repere_pan(uc + su * ep / 2, v + sv * larg / 2) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def centre_oriente(nom: str) -> tuple[float, float, float]:
+    ep, _, _ = ORIENTEES[nom]["dim"]
+    x, y = _repere_pan(U_FACE_PAN - ep / 2, ORIENTEES[nom]["v"])
+    return (round(x, 1), round(y, 1), ORIENTEES[nom]["z"])
+
+
+def englobante_orientee(nom: str) -> tuple[float, float, float]:
+    """Dimensions (x, y, z) de la boîte alignée qui contient la boîte orientée."""
+    xs, ys = zip(*empreinte_orientee(nom))
+    return (round(max(xs) - min(xs), 1), round(max(ys) - min(ys), 1), ORIENTEES[nom]["dim"][2])
+
+
+def borne_orientee(nom: str, rep: str | None, cote: str) -> tuple:
+    """Bornier de l'ampli (H : à confirmer sur l'appareil) = sur le PETIT côté BAS, au milieu de
+    la face du dessous ; les bornes s'alignent le long du pan, rangées comme `borne`."""
+    ep, larg, haut = ORIENTEES[nom]["dim"]
+    c = centre_oriente(nom)
+    rang, n = _rangs().get((rep, cote), (0, 1)) if rep else (0, 1)
+    pas = min(10.0, max(larg - 10, 0) / max(n - 1, 1))
+    dx, dy = _repere_pan(0, (rang - (n - 1) / 2) * pas)
+    return (round(c[0] + dx, 1), round(c[1] + dy, 1), c[2] - haut / 2)
+
+
 # --- Points du modèle (mm) -------------------------------------------------------------
 PTS: dict[str, tuple[float, float, float]] = {
     # caisse (§12.2) : ce qu'on entretient est DEVANT ou face au puits ; le pack, qu'on ne touche
@@ -249,9 +304,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "servo_bras_g": (0, DEMI - 45, 502.5),
     "servo_bras_d": (0, -DEMI + 45, 502.5),
     "blx4": (-DEMI - 18 - 30, 0, 450),               # DEHORS, sur le dos (David 21/11) ; hauteur H
-    # porte audio (intérieur) : mixette en haut au centre, gros HP central, ampli EN BAS sur le pan
-    # diagonal de porte opposé à la charnière (inside-view.jpg, §12.2)
-    "ampli": (100, -100, 200),
+    # porte audio (intérieur) : mixette en haut au centre, gros HP central, ampli EN BAS, à plat
+    # sur le pan diagonal de porte opposé à la charnière (inside-view.jpg, §12.2) : boîte
+    # ORIENTÉE à −45° (voir ORIENTEES), ce point en est le centre
+    "ampli": centre_oriente("ampli"),
     "mixette": (140, 0, 440),
     "isolateur": (150, 0, 345),           # H : entre le HP central et la mixette
     "hp": (130, 0, 255),                  # gros HP central (≈, diamètre non mesuré)
@@ -304,7 +360,9 @@ TAILLES = {
     "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
     "servo_bras_d": (100, 90, 95),
     "blx4": (60, 100, 40),              # ≈
-    "ampli": (60, 60, 180),             # 70 × 180 × ≈40 posé sur un pan à 45° : boîte englobante ≈
+    # Focal Impulse 4.320 : 175 × 66,5 × 47 (fiche), debout, dos au pan de porte à −45° : ICI la
+    # boîte englobante alignée (abord des fils) ; la boîte exacte est dans ORIENTEES
+    "ampli": englobante_orientee("ampli"),
     "mixette": (40, 100, 140),          # David 21/11 : 100 × 140, debout sur le pan ; épaisseur ≈
     "isolateur": (20, 50, 25),
     "hp": (60, 130, 130),               # ≈ gros HP central (non mesuré)
@@ -516,6 +574,8 @@ def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") 
     p, t = PTS[nom], TAILLES.get(nom)
     if not t:
         return p
+    if nom in ORIENTEES:                     # boîte à −45° : bornier sur son petit côté bas
+        return borne_orientee(nom, rep, cote)
     if (rep, nom) in PLACES:                 # boîte imprimée : le fil a SON emplacement sur la grille
         return place_boite(nom, *PLACES[(rep, nom)])["borne"]
     d = [vers[i] - p[i] for i in range(3)]

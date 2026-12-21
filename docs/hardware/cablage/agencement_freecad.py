@@ -64,7 +64,7 @@ NOMS_LONGS = {
     "dist_audio": "Boite AUDIO imprimee 46 x 133 x 30 (12 V audio)", "barre_caisse": "Barre 24 V permanente (caisse)",
     "pont_chargeur": "Pont du chargeur (au-dessus du pack)", "hp": "Gros HP central (taille approchee)",
     "servo_bras_g": "Servo du bras gauche ASME (H1, a confirmer par David)",
-    "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal 4.320",
+    "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal Impulse 4.320, 175 × 66,5 × 47, à plat sur le volet droit de la porte",
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
@@ -120,8 +120,15 @@ def scene() -> list[dict]:
                     o[-1]["etiquette_pos"] = [c[0] + pc["taille"][0] / 2, c[1] + f * 8, c[2] - 3]
                     o[-1]["taille_texte"] = 9
             continue
-        o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
-                       COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)])))
+        if nom in L.ORIENTEES:               # à plat sur un pan diagonal : boîte tournée de −45° autour de z
+            ep, larg, haut = L.ORIENTEES[nom]["dim"]
+            o.append({"calque": CALQUES[CALQUE_APPAREIL[nom]], "nom": NOMS_LONGS.get(nom, nom), "type": "boite_tournee",
+                      "origine": [L.U_FACE_PAN - ep, L.ORIENTEES[nom]["v"] - larg / 2, p[2] - haut / 2],
+                      "taille": [ep, larg, haut], "angle_z": L.ANGLE_PAN_DROIT,
+                      "couleur": COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)]), "transparence": 0})
+        else:
+            o.append(boite(CALQUE_APPAREIL[nom], NOMS_LONGS.get(nom, nom), p, t,
+                           COULEURS_PIECE.get(nom, A.COULEURS_BOITE[A.famille_boite(nom)])))
         o[-1]["etiquette"] = NOMS_LONGS.get(nom, nom)      # nom écrit dans la vue (David 03/12)
     # 06 torse : 5 pans fixes + tablette + tasseaux à 30 ; 07 : 3 pans de porte
     larg = 2 * 178 * math.tan(math.radians(22.5))

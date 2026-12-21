@@ -788,6 +788,12 @@ le modèle ne les contient pas.
 **Porte.** Mixette en haut au centre (440), ampli en bas (200). `inside-view.jpg` montre
 l'ampli **à côté** du gros haut-parleur central, du côté opposé à la charnière, pas au
 centre : le 12 V de l'ampli traverse donc la porte en bas, dans une goulotte horizontale.
+L'ampli (Focal Impulse 4.320, fiche : 175 × 66,5 × 47) est **debout, à plat contre le pan
+diagonal droit de la porte**, dos sur la face intérieure du bois, tourné de −45° autour de z
+(boîte orientée, `ORIENTEES` dans `longueurs.py`) ; centre à z = 200 (de 112 à 288). La goulotte
+de porte s'arrête à côté de lui, il n'y en a pas derrière. Décalé de 10 mm vers l'arrière du pan
+(sinon son coin avant mord de 8 mm dans la boîte du gros HP, dimension approchée). Bornier
+supposé (H) sur le petit côté bas : P28 et G25 y arrivent par le dessous.
 
 **Dehors et pans.** BLX4 et klaxon au dos, coup-de-poing à 520, armement pan droit 510 : sans
 changement. **Recommandation : coup-de-poing sur le flanc droit**, du côté de la carte
