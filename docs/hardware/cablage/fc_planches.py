@@ -30,8 +30,9 @@ VUES = {
 def orientation(direction, haut):
     """Rotation de la caméra Coin (elle regarde vers son −z) pour qu'elle soit du côté
     `direction` de la scène, `haut` vers le haut de l'image."""
-    z = App.Vector(*direction).normalize()
-    y = App.Vector(*haut)
+    # directions données dans le repère du robot ; le plan FreeCAD est tourné de −90° (fc_construire)
+    z = App.Vector(direction[1], -direction[0], direction[2]).normalize()
+    y = App.Vector(haut[1], -haut[0], haut[2])
     y = (y - z * y.dot(z)).normalize()
     x = y.cross(z)
     m = App.Matrix(x.x, y.x, z.x, 0, x.y, y.y, z.y, 0, x.z, y.z, z.z, 0, 0, 0, 0, 1)
