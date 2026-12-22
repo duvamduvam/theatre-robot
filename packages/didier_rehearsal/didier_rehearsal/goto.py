@@ -17,8 +17,9 @@ SÉCURITÉ (tests gravés + mutation, test_goto.py) — toute sortie non « ok �
 est (0, 0) :
   - cancel() (stop, route off, cancel) : zéro franc IMMÉDIAT, terminal ;
   - odométrie périmée (même seuil que le suivi) : zéro, la manœuvre attend ;
-  - durée > GOTO_TIMEOUT_S ou distance parcourue > GOTO_MAX_TRAVEL_FACTOR ×
-    distance initiale : abandon terminal (le node journalise goto_abort) ;
+  - durée > budget (cf. DÉLAIS ci-dessous) ou distance parcourue >
+    GOTO_MAX_TRAVEL_FACTOR × distance initiale : abandon terminal (le node
+    journalise goto_abort) ;
   - CALAGE (revue M1) : consigne v > stall_lin_ms et déplacement < stall_dist_m
     pendant stall_window_ms -> abandon « stalled » (Didier contre un objet :
     la pose ne bouge plus, la distance parcourue ne le verrait jamais) ;
@@ -33,6 +34,18 @@ est (0, 0) :
   - facteur de vitesse 0 (fader en bas, arrêt vocal, lubie stop) : zéro en
     TOUTE phase, pivots compris — un fader à zéro ne laisse rien tourner.
 Pas d'évitement d'obstacle (spec §5) : ligne droite, SIM-ONLY.
+
+DÉLAIS de l'aller voir (T157, 22/12, même règle que l'approche du tour,
+décision de David du 16/11) — séance s1g du 19/12 : une étape d'~10 m,
+roulée droit à ~0,2 m/s après ~15 s de pivot, abandonnée « timeout » à
+9,53 m, au bout des 60 s fixes. Budget, raison « timeout » inchangée :
+    max(timeout_s, |pose − P| / TOUR_MIN_MS), fixé à la première pose,
+    compté depuis l'ordre (avant la première pose : timeout_s) —
+soit 100 s pour une étape de 10 m, le plancher de 60 s sous 6 m. Seule la
+durée change : calage, distance parcourue, odométrie périmée, cancel, fader
+et vitesses abandonnent ou retiennent comme avant, sans attendre le délai.
+« Tourner » (TURN_TIMEOUT_S) et « avancer » (FORWARD_TIMEOUT_*) gardent le
+leur.
 
 GESTES CHIFFRÉS (lot M2, spec §7.2-§7.3) — même machine, mêmes bornes :
   TurnOrder    pivot seul : démarre en FACE, cap visé = cap de la première
@@ -339,8 +352,9 @@ class GotoManeuver:
             timeout_s = min(timeout_s, TURN_TIMEOUT_S)
         elif isinstance(order, ForwardOrder):
             timeout_s = min(timeout_s, FORWARD_TIMEOUT_BASE_S + FORWARD_TIMEOUT_PER_M_S * order.metres)
-        # Tour : deux budgets (cf. docstring de module, DÉLAIS) ; timeout_s
-        # reste celui de l'approche avant la première pose.
+        # Tour : deux budgets (cf. docstring de module, DÉLAIS) ; tour et aller
+        # voir : timeout_s reste celui de l'approche avant la première pose
+        # (_first_pose l'allonge à la distance) ; tourner, avancer : le seul.
         self._approach_timeout_s = timeout_s
         self._orbit_timeout_s = (timeout_s + 2.0 * math.pi * order.radius / TOUR_MIN_MS
                                  if isinstance(order, OrbitOrder) else None)
@@ -395,7 +409,8 @@ class GotoManeuver:
 
     @property
     def approach_timeout_s(self) -> float:
-        """Tour : budget de l'approche (s), fixé à la première pose."""
+        """Tour et aller voir : budget de l'approche (s), fixé à la première
+        pose ; tourner, avancer : leur délai fixe."""
         return self._approach_timeout_s
 
     @property
@@ -513,8 +528,11 @@ class GotoManeuver:
         else:
             k = (d - o.standoff) / d
             self._stop = (x + k * (o.x - x), y + k * (o.y - y))
-        self._travel_max = max(c.max_travel_factor * math.hypot(self._stop[0] - x, self._stop[1] - y),
-                               c.min_travel_m)
+        approach = math.hypot(self._stop[0] - x, self._stop[1] - y)
+        # Budget : la distance à la vitesse plancher, jamais sous timeout_s
+        # (T157, cf. docstring de module, DÉLAIS de l'aller voir).
+        self._approach_timeout_s = max(c.timeout_s, approach / TOUR_MIN_MS)
+        self._travel_max = max(c.max_travel_factor * approach, c.min_travel_m)
         self._travelled = 0.0
 
     def tick(self, now_ms: int, speed: float) -> GotoOutput:
@@ -596,9 +614,10 @@ class GotoManeuver:
 
     def _timed_out(self, now_ms: int) -> bool:
         """Délai dépassé ? Tour : budget de l'orbite dès l'entrée sur le
-        cercle, celui de l'approche avant ; autres ordres : timeout_s."""
+        cercle, celui de l'approche avant ; aller voir : celui de l'approche ;
+        tourner, avancer : timeout_s (leur budget d'approche n'en bouge pas)."""
         if self._orbit_timeout_s is None:
-            return now_ms - self._start_ms > self.config.timeout_s * 1000.0
+            return now_ms - self._start_ms > self._approach_timeout_s * 1000.0
         if self._orbit_start_ms is not None:
             return now_ms - self._orbit_start_ms > self._orbit_timeout_s * 1000.0
         return now_ms - self._start_ms > self._approach_timeout_s * 1000.0

@@ -29,6 +29,11 @@ Relecture adverse T132 (17/12), mutants qui survivaient, chacun rougit désormai
   - `_stall_ref = None` retiré de la branche « pivot » de _checked
     -> test_c2d_reference_d_avance_effacee_pendant_le_pivot
   - ang_slew monté au-dessus de stall_ang_rads (0,25) -> test_m4_reprise_apres_retenue_sans_faux_calage
+T157 (22/12, budget de l'aller voir proportionnel à la distance) :
+  - budget fixe remis (timeout_s) -> test_t157_etape_10_m_budget_100_s_en_roulant
+  - max(…, timeout_s) retiré -> test_t157_goto_3_m_plancher_60_s
+  - budget compté depuis la première pose -> test_t157_budget_compte_depuis_l_ordre
+  - budget de distance appliqué à « tourner » / « avancer » -> test_t157_tourner_avancer_inchanges
 """
 import math
 
@@ -36,7 +41,7 @@ import pytest
 
 from didier_rehearsal.contracts import ABS_MAX_LIN, GOTO_MAX_ANG
 from didier_rehearsal.goto import (ABORTED, ALIGN, ARRIVED, DRIVE, FACE, ForwardOrder, GotoConfig, GotoError,
-                                  GotoManeuver, GotoOrder, parse_order)
+                                  GotoManeuver, GotoOrder, TurnOrder, parse_order)
 
 ANNEAUX = GotoOrder("anneaux", 10.0, 0.0, 1.5)   # P = (8,5 ; 0) depuis l'origine
 
@@ -174,7 +179,9 @@ def test_sans_pose_zero():
 
 
 def test_delai_60_s_abandon():
-    g = _goto(GotoOrder("x", 30.0, 0.0, 1.5))
+    # P à 3,5 m : budget = le plancher de 60 s (T157 : 28,5 m auraient 285 s,
+    # cf. test_t157_*).
+    g = _goto(GotoOrder("x", 5.0, 0.0, 1.5))
     g.update_pose(0.0, 0.0, 0.0, 59990)
     assert g.tick(60000, 1.0).reason == "ok"
     assert _r(g.tick(60001, 1.0)) == (0.0, 0.0, ABORTED, "timeout")
@@ -310,7 +317,8 @@ def test_b2_pivot_d_align_qui_tourne_lentement_ne_cale_pas():
 
 
 def test_b3_pivot_d_align_sous_le_seuil_attend_le_delai():
-    g = _goto(GotoOrder("flaque", -10.0, 0.0, 1.5))
+    # P à 3,5 m derrière : budget = le plancher de 60 s (T157 : à 8,5 m, 85 s).
+    g = _goto(GotoOrder("flaque", -5.0, 0.0, 1.5))
     for t in range(100, 60100, 100):           # fader 0,1 : |ω| = plancher 0,15 ≤ 0,2
         g.update_pose(0.0, 0.0, 0.0, t - 50)
         out = g.tick(t, 0.1)
@@ -424,3 +432,94 @@ def test_m4_reprise_apres_retenue_sans_faux_calage():
         yaw -= 0.06
         g.update_pose(0.0, 0.0, yaw, t - 50)
         assert g.tick(t, 1.0).reason == "ok", t
+
+
+# --- T157 (22/12) : budget de l'aller voir = max(60 s, |pose − P| / 0,1 m/s) ----------------
+# Séance s1g du 19/12 : étape d'~10 m abandonnée « timeout » à 9,53 m, à 60 s. Ticks toutes
+# les 100 ms, pose fraîche (50 ms avant le tick). Budgets GRAVÉS à la main.
+
+TABLE_BASSE = GotoOrder("table basse", 11.5, 0.0, 1.5)   # P = (10 ; 0) depuis l'origine
+
+
+def test_t157_etape_10_m_budget_100_s_en_roulant():
+    g = _goto(TABLE_BASSE)
+    assert g.tick(100, 1.0).phase == DRIVE          # première pose (0 ; 0) : P à 10 m
+    assert g.approach_timeout_s == 100.0
+    for t in range(200, 100100, 100):               # roule droit à 0,09 m/s : 9 m à 100 s
+        g.update_pose(0.09 * (t - 50) / 1000.0, 0.0, 0.0, t - 50)
+        out = g.tick(t, 1.0)
+        assert (out.phase, out.reason) == (DRIVE, "ok"), t
+    g.update_pose(9.0, 0.0, 0.0, 100001)
+    assert _r(g.tick(100001, 1.0)) == (0.0, 0.0, ABORTED, "timeout")
+
+
+def test_t157_goto_3_m_plancher_60_s():
+    g = _goto(GotoOrder("banc", 4.5, 0.0, 1.5))     # P à 3 m : 30 s à 0,1 m/s, plancher 60 s
+    assert g.tick(100, 0.1).reason == "ok"
+    assert g.approach_timeout_s == 60.0
+    for t in range(200, 60100, 100):                # fader 0,1 : v ≤ 0,05, sous le seuil de calage
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 0.1).reason == "ok", t
+    g.update_pose(0.0, 0.0, 0.0, 60001)
+    assert _r(g.tick(60001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
+
+
+def test_t157_avant_la_premiere_pose_60_s():
+    g = GotoManeuver(TABLE_BASSE, 0)
+    assert g.approach_timeout_s == 60.0
+    assert g.tick(60000, 1.0).reason == "no_pose"
+    assert _r(g.tick(60001, 1.0)) == (0.0, 0.0, ABORTED, "timeout")
+
+
+def test_t157_budget_compte_depuis_l_ordre():
+    g = GotoManeuver(TABLE_BASSE, 0)
+    g.update_pose(0.0, 0.0, 0.0, 50000)             # première pose 50 s après l'ordre
+    assert g.tick(50000, 0.1).reason == "ok"
+    assert g.approach_timeout_s == 100.0
+    for t in range(50100, 100100, 100):
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 0.1).reason == "ok", t
+    g.update_pose(0.0, 0.0, 0.0, 100001)
+    assert _r(g.tick(100001, 0.1)) == (0.0, 0.0, ABORTED, "timeout")   # pas à 150 s
+
+
+def test_t157_tourner_avancer_inchanges():
+    # Pivot de 90° : 15 s ; avancer 5 m : 10 + 4 × 5 = 30 s — pas 50 s (5 m / 0,1).
+    for order, budget_ms in ((TurnOrder("pivot +90°", math.pi / 2), 15000),
+                             (ForwardOrder("avancer 5 m", 5.0), 30000)):
+        g = _goto(order)
+        assert g.tick(100, 0.1).reason == "ok"
+        assert g.approach_timeout_s * 1000.0 == budget_ms
+        for t in range(200, budget_ms + 100, 100):  # fader 0,1 : sous les deux seuils de calage
+            g.update_pose(0.0, 0.0, 0.0, t - 50)
+            assert g.tick(t, 0.1).reason == "ok", (order, t)
+        g.update_pose(0.0, 0.0, 0.0, budget_ms + 1)
+        assert _r(g.tick(budget_ms + 1, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
+
+
+def test_t157_calage_pendant_une_longue_approche():
+    # Avance de 0,1 m par seconde (référence de calage reprise au tick qui suit chaque pas),
+    # puis bloqué à 3 m : calé 2 s après le dernier pas vu (30,1 s), loin des 100 s du budget.
+    g = _goto(TABLE_BASSE)
+    assert g.tick(100, 1.0).reason == "ok"
+    for t in range(200, 32100, 100):
+        g.update_pose(0.1 * min(30, (t - 50) // 1000), 0.0, 0.0, t - 50)
+        assert g.tick(t, 1.0).reason == "ok", t
+    g.update_pose(3.0, 0.0, 0.0, 32050)
+    assert _r(g.tick(32100, 1.0)) == (0.0, 0.0, ABORTED, "stalled")
+
+
+def test_t157_distance_parcourue_bornee_pendant_une_longue_approche():
+    # Borne 1,5 × 10 = 15 m. Immobile (fader 0,1) jusqu'à 70 s, au-delà des 60 s d'avant,
+    # puis poussé d'avant en arrière (0,5 m par pose) : 15 m pile à 73,0 s, abandon à 73,1 s.
+    g = _goto(TABLE_BASSE)
+    assert g.tick(100, 0.1).reason == "ok"
+    for t in range(200, 70100, 100):
+        g.update_pose(0.0, 0.0, 0.0, t - 50)
+        assert g.tick(t, 0.1).reason == "ok", t
+    for k in range(1, 31):
+        g.update_pose(0.5 * (k % 2), 0.0, 0.0, 70000 + 100 * k - 50)
+        assert g.tick(70000 + 100 * k, 0.1).reason == "ok", k
+    assert g.travelled == 15.0
+    g.update_pose(0.5, 0.0, 0.0, 73050)
+    assert _r(g.tick(73100, 0.1)) == (0.0, 0.0, ABORTED, "max_travel")

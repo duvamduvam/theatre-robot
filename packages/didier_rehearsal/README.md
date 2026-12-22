@@ -219,7 +219,9 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
   `route_driver` reste la SEULE sortie Twist (`cmd_vel_follow`, prio 20) :
   il suspend le suivi et joue `didier_rehearsal/goto.py` (ALIGN -> DRIVE ->
   FACE -> ARRIVED, pivots ≤ 0,6 rad/s, v ≤ fader × la croisière du suivi
-  (0,4 m/s), abandon à 60 s, à 1,5 × la distance initiale ou au CALAGE
+  (0,4 m/s), abandon au délai max(60 s, distance au point d'arrêt / 0,1 m/s)
+  depuis l'ordre (T157, 22/12 : 100 s pour une étape de 10 m), à 1,5 × la
+  distance initiale ou au CALAGE
   (consigne > 0,1 m/s sans 5 cm de déplacement en 2 s), zéro si odométrie
   périmée, pose non finie ou fader à 0). Standoff accepté : 0,8 à 40 m. Le
   même objet redemandé pendant la manœuvre : rien (le délai ne repart pas).

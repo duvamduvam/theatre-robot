@@ -26,7 +26,8 @@ prudence roues, AUCUNE reprise automatique vers la route après une suite (arriv
 ni après un arrêt de lui-même ensuite) tant que la route n'est pas revenue à « on » : David le
 relance (selecteur.loin_de_sa_route). La borne de durée (ETAPES_DUREE_MAX_S) est lue au départ de
 chaque étape : la suite dure au plus cette borne plus UNE étape, elle-même bornée par goto.py
-(GOTO_TIMEOUT_S, 60 s) — couper une étape en vol demanderait un « stop » de plus, non retenu.
+(max(60 s, distance / 0,1 m/s) depuis T157 : 100 s pour une étape de 10 m) — couper une étape en
+vol demanderait un « stop » de plus, non retenu.
 """
 from typing import Optional
 

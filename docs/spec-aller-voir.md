@@ -136,8 +136,12 @@ Machine à états, un `tick(pose, now)` → Twist borné, testée sans ROS :
 Sûreté (tests gravés + mutation) :
 - `route off`, `stop`, `cancel` → zéro franc IMMÉDIAT, manœuvre abandonnée.
 - Odométrie périmée (même seuil que le suivi) → zéro.
-- Délai max 60 s et distance parcourue max 1,5 × distance initiale → abandon,
-  zéro, journal `goto_abort`.
+- Délai max(60 s, distance au point d'arrêt / 0,1 m/s), fixé à la première pose et compté
+  depuis l'ordre (60 s avant la première pose), et distance parcourue max 1,5 × distance
+  initiale → abandon, zéro, journal `goto_abort`. Le délai suivait d'abord une règle fixe de
+  60 s ; T157 (22/12, séance s1g du 19/12) : une étape d'~10 m, roulée droit à ~0,2 m/s après
+  ~15 s de pivot, abandonnée `timeout` à 9,53 m. Même règle que l'approche du tour (16/11) :
+  100 s pour 10 m. « Tourner » et « avancer » gardent leurs délais.
 - Jamais `ABS_MAX_LIN` / `ABS_MAX_ANG` dépassés (bornes de contracts.py).
 - Calage → abandon `stalled`, zéro : en avance (`v` > 0,1 m/s et moins de 0,05 m en 2 s) comme
   en pivot (`v` ≤ 0,1, `|ω|` > 0,2 rad/s et moins de 0,05 rad en 2 s). Contrôle commun à toute
@@ -347,8 +351,8 @@ comme go ; stop/off/cancel → cancel ; un nouvel ordre remplace l'ancien.
    Avant, un seul délai (GOTO_TIMEOUT_S + 2πr / 0,1) courait depuis l'ordre :
    le 15/11, le tour du banc (approche ~20 m au curseur, ~108 s) a abandonné
    à mi-orbite. L'approche n'est pas bornée à 60 s comme un aller voir : elle
-   aurait abandonné aussi (≈ 108 s). NB : un aller voir de ~20 m au même
-   curseur dépasserait aussi ses 60 s (non changé). route_driver compte en
+   aurait abandonné aussi (≈ 108 s). NB : un aller voir suit la même règle
+   d'approche depuis T157 (22/12). route_driver compte en
    temps MURAL : sous un facteur temps réel < 1, tout dure plus longtemps.
 4. Tests purs : tour complet simulé (intégrateur cinématique) dans les deux
    sens, arrêt face au centre ; cancel immédiat ; fader 0 ; off_track

@@ -149,7 +149,9 @@ GOTO_MIN_STANDOFF_M = 0.8
 #  - refus au-delà de cette distance pose -> objet (régisseur ET route_driver) ;
 #    (valeur au contrat theatre_contrats.objets, source unique : l'écrivain du tableau s'en sert aussi) ;
 GOTO_MAX_DISTANCE_M = _objets.GOTO_MAX_DISTANCE_M
-#  - abandon au-delà de cette durée de manœuvre ;
+#  - abandon au-delà de cette durée de manœuvre : PLANCHER du budget d'un aller voir ou de
+#    l'approche d'un tour, max(GOTO_TIMEOUT_S, distance à parcourir / TOUR_MIN_MS) (T157,
+#    goto.py, DÉLAIS) ; plafond des délais de « tourner » et « avancer » ;
 GOTO_TIMEOUT_S = 60.0
 #  - abandon au-delà de ce multiple de la distance initiale parcouru (détour,
 #    oscillation, Didier poussé par la télécommande). Un Didier BLOQUÉ contre
@@ -197,6 +199,7 @@ TOUR_MAX_RADIUS_M = 6.0
 TOUR_CRUISE_MS = 0.35
 #  - vitesse PLANCHER retenue pour le délai : GOTO_TIMEOUT_S + 2πr / TOUR_MIN_MS
 #    (à fader bas, le tour doit pouvoir finir ; au-delà, abandon « timeout ») ;
+#    aussi pour l'approche du tour et l'aller voir (T157, 22/12) ;
 TOUR_MIN_MS = 0.1
 #  - écart radial max |d − r| pendant l'orbite : au-delà, Didier n'est plus
 #    sur son cercle (poussé, bloqué, téléporté) -> abandon « off_track ».

@@ -66,8 +66,8 @@ PORTEE_M = 10.0
 # Décision du 09/12 au soir : plus de refus a priori — Didier y va, par étapes bornées, et
 # RÉÉVALUE à chaque étape (le tableau relu : objet toujours là, position toujours sûre, plus
 # proche qu'avant). La borne de 10 m était une précaution de précision de visée, pas de sécurité :
-# les roues restent gardées par le corps sûr et par les bornes de goto.py (40 m, 60 s, 1,5 ×),
-# inchangées. Chaque étape est un « aller voir » ordinaire au régisseur, marqué `etape` (son rang,
+# les roues restent gardées par le corps sûr et par les bornes de goto.py (40 m, délai
+# max(60 s, distance / 0,1 m/s) depuis T157, 1,5 ×). Chaque étape est un « aller voir » ordinaire au régisseur, marqué `etape` (son rang,
 # 1, 2…) : le régisseur s'arrête alors à max(arrêt normal, distance − ETAPE_MAX_M) de l'objet —
 # une étape avance d'au plus ETAPE_MAX_M, la dernière finit devant lui. Le sélecteur est seul
 # à enchaîner (didier_jeu.selecteur, `approche`) ; ces bornes sont lues là, jamais recopiées.
