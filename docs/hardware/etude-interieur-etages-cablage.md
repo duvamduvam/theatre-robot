@@ -519,7 +519,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Longueurs des câbles (M14) | **calculées sur le modèle, plus de gabarit carton** (David, 21/11) | **FAIT 21/11** : `cablage/longueurs.py` remplit le cahier (66 fils, ≈ 45 m à couper) ; coupe = chemin le long des parois × 1,2 + 10 cm, arrondi aux 5 cm supérieurs ; couper puis raccourcir sur place. Reste sans longueur : P16 (chargeur, hors robot). Klaxon : 300 au-dessus de la caisse, même pan que le coup-de-poing (David, 21/11) → P31 = 50 cm |
 | Plan 3D de l'agencement | **[`agencement-3d/`](agencement-3d/README.md)**, généré depuis les mêmes points que les longueurs (demande de David, 21/11) | a déjà servi : il a montré le pack et la SD-150 dépassant SOUS la caisse et trois SD-50 qui se chevauchaient dans le modèle — corrigés (convertisseurs debout en rangée contre la paroi arrière, chaîne 24 V moteurs au coin arrière droit, pack couché au milieu) |
 | **Implantation de la caisse** (révisée avec David, 21/11) | **ce qu'on entretient DEVANT, face à la porte ; le pack AU FOND** : avant = moteurs de roue MY1016Z2 24 V 250 W **sans pattes** (fiche : 133 + arbre 18, Ø ≈ 100) avec SmartDrive debout entre eux et **Odométrie contre la paroi avant, près des roues** ; milieu = convertisseurs debout en rangée, fusible général, relais 40 A, barre moteurs ; fond = pack couché en travers | la 1re version mettait convertisseurs et chaîne 24 V derrière le pack (« l'enfer à maintenir ») et oubliait les moteurs. **Boîte de distribution** (remplace le bornier gris : arrivée 24 V, un fusible + une LED par départ, barre de masse) **contre le pan droit côté porte**, pour laisser le centre libre et descendre la main dans la caisse. **Ampli 70 × 180 et mixette 100 × 140 DEBOUT contre le pan avant de la porte**, largeur sur la largeur du pan, longueur à la verticale (corrigé avec David le 21/11 : « en travers » n’avait pas de sens). Fils P38/P39 SmartDrive → moteurs ajoutés au cahier |
-| VoiceTone et récepteur BLX4 | **VoiceTone SOUS l'étage 320**, côté porte ; **BLX4 DEHORS, au dos** : à l'intérieur du robot la réception était mauvaise (David, 21/11) | antennes directement sur le récepteur (A09 n'est plus un fil à tirer) ; P32 (12 V HF) et A01 (sortie micro → carte Audio) traversent le pan arrière par un passe-fil. Hauteur du BLX4 au dos à confirmer (450 supposés) |
+| VoiceTone et récepteur BLX4 | ~~VoiceTone sous l'étage 320~~ → **VoiceTone debout au fond** (David, 22/12) ; **BLX4 DEHORS, au dos** : à l'intérieur du robot la réception était mauvaise (David, 21/11) | antennes directement sur le récepteur (A09 n'est plus un fil à tirer) ; P32 (12 V HF) et A01 (sortie micro → carte Audio) traversent le pan arrière par un passe-fil. Hauteur du BLX4 au dos à confirmer (450 supposés) |
 | Charge 230 V | **prise 230 V avec interrupteur à l'arrière de la caisse** (existante, David 22/11) ; chargeur **Victron Blue Smart IP65 24/5 : 190 × 95 × 47 mm, 0,9 kg** (fiche Victron) | chargeur compté hors robot jusqu'ici à tort ; **proposé en bas du torse contre le pan arrière** (la caisse est pleine), à valider. Cordon S01 au cahier (0,75 mm², chemin séparé des signaux) : l'embase a un **porte-fusible** (David, 22/11) : T2A temporisé conseillé, calibre en place à lire |
 | **Distribution : un seul point** (David, 03/12) | **chaque convertisseur monte UN câble à la boîte de distribution** (bas du torse, pan droit, côté porte) ; **tous les départs partent de la boîte**, un fusible + une LED chacun : carte Puissance (5/12/24 V), Pi 5, routeur, ampli, carte Audio, VoiceTone, 12 V sécurité | rails : 24 V (P40 depuis la barre 24 V de la caisse), 12 V contrôle, 5 V contrôle, 5 V vision (P41), **12 V audio séparé** (P42), **dans un boîtier à part contre le pan GAUCHE, près de la charnière** (côté SD-150 et porte ; corrigé avec David le 04/12, le câble de l’ampli traversait le torse). Les convertisseurs restent alimentés en fils courts par la barre 24 V de la caisse. Avant : P21, P25, P28-P30, P36 partaient des convertisseurs, fusibles à aller chercher au fond de la caisse |
 | Hauteurs depuis le HAUT DU CADRE (David, 21/11 ; le cadre n'est pas de niveau, les cotes « au sol » ne se convertissent pas) | **épaules (axe des bras) 480 ; cou (moteur du tambour) 720 ; arceau de tête (ReSpeaker) 780 ; ampli (porte) 200 ; mixette (porte) 440 ; bouton d'armement 510** | même référence que les étages (320/430) et la tablette (560) : cou et arceau sont au-dessus de la tablette, dans la tête ; armement à 10 mm du coup-de-poing (520) |
@@ -736,7 +736,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
    l'ouverture de la porte, sous les yeux.
 
 ```
-                    ARRIÈRE — pan arrière : routeur (bas), passe-fils du dos
+                    ARRIÈRE — pan arrière : VoiceTone (bas), passe-fils du dos
    colonne DONNÉES ◢                                  ◣ colonne PUISSANCE + COMMANDE
    (USB, réseau)                                         (rails, 24 V moteurs, servos, sécurité)
 
@@ -772,8 +772,8 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 |---|---|---|---|
 | Boîte de distribution (126 × 133 × 30) + étoile de masse | à plat contre le **pan droit**, de 75 à 210 ; elle occupe toute la largeur du pan | décision ; au-dessus du tasseau de 30 et de la ceinture basse ; fusibles et LED lisibles en tournant la tête à droite | sûr |
 | Rail 12 V audio + sa barre « − » | contre le **pan gauche, moitié avant**, de 150 à 215 | décision ; à 10 cm de la charnière | sûr |
-| Routeur RUT955 | contre le **pan arrière**, centré, de 40 à 145, face avant vers la porte | voyants et RJ45 droit devant soi ; au pied de la colonne données ; antennes vers l'arrière, à l'opposé de l'audio (un routeur 4G fait grésiller un câble audio voisin) | proposé (remplace « à gauche ») |
-| VoiceTone C1 (140 × 90 × 60) | **pendu sous la plaque 320**, bord avant, molettes vers la porte, prises vers la gauche | décision ; il sort avec l'étage audio : ses deux câbles audio ne se débranchent jamais | sûr ; prises sur un petit côté vues sur `octaver.jpg` |
+| Routeur RUT955 | **à plat sous la plaque 320, à droite** (22/12), 7 mm d'air au-dessus pour les ailettes, face avant vers la porte, en retrait de 32 du bord de la plaque | il a laissé le pan arrière au VoiceTone ; sous la carte Moteurs, pas sous la carte Audio (un routeur 4G fait grésiller un câble audio voisin) ; RJ45 et voyants en façade ; tiré vers la porte pour changer une SIM ; antennes à déporter à droite, loin de l'audio | proposé ; le support debout déjà étudié (`plans/supports/support-teltonika-rut955`) est à refaire pour cette pose |
+| VoiceTone C1 (140 × 90 × 60) | **debout au fond, contre le pan arrière** (David, 22/12), de 75 à 215, molettes vers la porte, prises en haut | comme aujourd'hui sur le robot (`octaver.jpg`), avec un support à la place de la sangle ; ses fiches montent à ≈ 285, il reste 30 sous l'étage 320. Contrepartie : sortir l'étage 320 demande de débrancher A02 et A03 côté carte Audio | sûr ; longueur des fiches (70) à vérifier |
 
 **Étage 320 (plaque de 320 à 325).** Carte Audio à gauche, carte Moteurs à droite, toutes
 deux au fond (décisions). Le devant de la plaque reste nu : c'est là que passent les bouts de
@@ -810,7 +810,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **COL-C** | colonne commande | même pan, à 30 mm de COL-P | signaux des servos, commande des roues (blindée), paires de sécurité, 12 V de l'odométrie | 25 × 25 |
 | **PILE-D** | bord droit de la pile (20/12) | dessus de la plaque 430, serre-câbles à z 435 : pourtour de 5 mm de la pile (y −55), puis derrière elle jusqu'au pied de COL-P | les 12 fils de la pile vers COL-P (P15, P18, P20, P23-P26, P36, G07, G22, G23, G30) ; dans la bande de 20 mm pile ↔ servo, posés sur la plaque : le puits reste vide | serre-câbles |
 | **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 40 |
-| **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : 24 V du routeur, masse audio vers l'étoile, puissance du klaxon (P43, G32) | 25 × 25 |
+| **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : masse audio vers l'étoile, puissance du klaxon (P43, G32) | 25 × 25 |
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
 | **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
 | **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |
@@ -826,7 +826,8 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
 | **CAI-AR** | arrière | au-dessus du pack | 230 V et charge, rien d'autre | gaine |
 | **TÊTE-D**, **TÊTE-G** | montées de tête | prolongent COL-P/COL-C et COL-D à travers la tablette | droite : servos et LED ; gauche : USB du micro | gaine tressée |
-| **PLAQUE** | sur une plaque | fil qui ne quitte pas sa plaque ou sa pile | nappes, VoiceTone | serre-câbles sur la plaque |
+| **SOUS-320** | dessous droit de l'étage 320 (22/12) | de COL-P au bord avant, sous la plaque, à z 300 | alimentation et réseau du routeur | serre-câbles |
+| **PLAQUE** | sur une plaque | fil qui ne quitte pas sa plaque ou sa pile | nappes | serre-câbles sur la plaque |
 
 **Règles de séparation.**
 
@@ -855,7 +856,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | P42, G05 | CAI-CONV → MONT-G → rail audio (barre « − » du rail pour G05) |
 | G31 | CEINT-B → COL-P : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
 | P37 | dans la boîte |
-| P14, G18 | boîte → COL-P → CEINT-B → routeur |
+| P14, G18 | boîte → COL-P → SOUS-320 → routeur |
 | P15, P18, P20, P25, P36, G07, G22, G30 | boîte → COL-P → PILE-D → pile (G07 dans l'autre sens) |
 | P21 | boîte → COL-P → LIS-D430 → Pi 5 |
 | P22, L01 | PLAQUE (étage 430, par la lumière de la plaque) |
@@ -870,7 +871,8 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | P34 | pile → pan droit (direct) si le coup-de-poing est à droite ; sinon COL-C → CEINT-H |
 | P35 | pile → pan droit (direct), 20 cm |
 | L03 | PLAQUE à PLAQUE, verticale à l'aplomb, à droite |
-| L04, A02, A03 | PLAQUE (étage 320 ; A02 et A03 par une lumière vers le VoiceTone) |
+| L04 | PLAQUE (étage 320) |
+| A02, A03 | carte Audio → LIS-G320 → COL-D → VoiceTone |
 | L05 | pile → CEINT-H → boutons du dos |
 | L06, L07 | carte Moteurs → LIS-D320 → COL-C → CAI-MOT → SmartDrive |
 | L08, L09 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → yeux |
@@ -879,14 +881,14 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
 | L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G → Odométrie, lidar |
 | L14, L15 | CAI-MOT (Odométrie → roues, le long de la paroi avant) |
-| L16 | Pi 4 → LIS-G430 → COL-D → routeur |
-| L17 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → routeur |
+| L16 | Pi 4 → LIS-D430 → COL-C → SOUS-320 → routeur |
+| L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
 | L19, L20 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → TÊTE-G |
 | L22 | sur la carte, pas de fil |
 | P28 | rail audio → CHARN-B → PORTE → ampli |
 | P29 | rail audio → pan gauche → COL-D (gaine à part) → LIS-G320 → carte Audio |
-| P30 | rail audio → VoiceTone, 10 cm le long du pan gauche |
+| P30, G27 | rail audio → COL-D → VoiceTone |
 | P31, P32, A01 | carte Audio → LIS-G320 → DOS |
 | A04 | carte Audio → LIS-G320 → CHARN-H → PORTE → mixette |
 | A05 | mixette → PORTE → CHARN-H → LIS-G430 → bord avant de la plaque → Pi 5 |
@@ -904,10 +906,10 @@ deux câbles réseau : tout tient dans les tailles ci-dessus, pas dans une gaine
 | Geste | Comment | Démontage |
 |---|---|---|
 | Lire les LED des rails, changer un fusible de départ | boîte du pan droit, rail audio du pan gauche, à hauteur de main | aucun |
-| Voir les voyants du routeur, brancher un RJ45 | droit devant, au fond en bas | aucun |
+| Voir les voyants du routeur, brancher un RJ45 | en façade, sous l'étage 320, à droite | aucun |
 | Sortir un Pi, changer sa carte SD | débrancher, vis moletée, tirer le traîneau | aucun (20 s) |
 | Brancher un écran ou un clavier sur un Pi | prises face à la porte | aucun |
-| Régler le VoiceTone | molettes face à la porte, sous l'étage 320 | aucun |
+| Régler le VoiceTone | molettes face à la porte, au fond en bas | aucun |
 | Atteindre une fiche des cartes Audio ou Moteurs | tirer la plaque 320 de 10 cm (position de service) | une vis moletée |
 | Sortir l'étage 320 (changer une carte) | débrancher les fiches de la plaque, tirer | fiches + une vis moletée |
 | Régler ou débrancher un convertisseur, un SmartDrive | main dans le puits, borniers en haut | aucun |
@@ -992,7 +994,7 @@ pan) ; sur le nouveau, 0. Écarts au §12.4, imposés par la géométrie : **L12
 jambe droite de CEINT-H (de COL-C, au fond du pan diagonal, un fil en angles droits traverse
 soit le milieu, soit le pan) ; **L18** passe par CHARN-H → PORTE car la webcam est dessinée sur
 la porte (H5 reste ouverte). Codes ajoutés au §12.3 : **BORD-430** (dessous du bord avant de
-la plaque 430), **LUM-320** (lumière d'A02/A03), **LUM-430** (nappe GPIO et 5 V du Pi 4),
+la plaque 430), ~~LUM-320~~ (lumière d'A02/A03, supprimée le 22/12 : le VoiceTone est au fond), **LUM-430** (nappe GPIO et 5 V du Pi 4),
 **LUM-430D** (descente de la nappe L03 à droite de la pile : **passage à valider**, le §12.8
 point 11 ne prévoit qu'une lumière pour A02/A03). Routeur avancé de 25 pour se poser devant la
 ceinture basse (les deux occupent le pan arrière entre 45 et 70). Cartes à x = −32 : « au fond »
@@ -1011,9 +1013,9 @@ Liste d'origine :
    table de **chemins nommés** (les codes du §12.3), chacun décrit par ses points le long des
    pans. Un fil = une suite de chemins ; sa longueur = la somme des tronçons parcourus, plus
    les deux bouts libres jusqu'aux appareils.
-2. Corriger les points : charnière sur l'arête, à deux hauteurs ; routeur contre le pan
-   arrière ; chargeur au-dessus du pack ; SmartDrive dans l'allée ; Odométrie en retrait ;
-   VoiceTone sous le bord avant de la plaque 320 ; étoile dans la boîte ; barre « − » du rail
+2. Corriger les points : charnière sur l'arête, à deux hauteurs ; routeur sous la plaque 320 à
+   droite (22/12) ; chargeur au-dessus du pack ; SmartDrive dans l'allée ; Odométrie en retrait ;
+   VoiceTone debout contre le pan arrière (22/12) ; étoile dans la boîte ; barre « − » du rail
    audio.
 3. Ajouter les volumes manquants : servos des bras (après la question 1), gros haut-parleur
    central, ampli à sa vraie place sur la porte.
@@ -1039,8 +1041,8 @@ Liste d'origine :
 **`plans/elec/etages/etage.scad`** (dépôt des plans)
 
 11. Recul de 30 mm le long des pans diagonaux à la place des encoches ; les deux Pi côte à
-    côte devant ; une lumière pour A02 et A03 et les trous du berceau du VoiceTone sur la
-    plaque 320 ; README à jour.
+    côte devant ; sur la plaque 320, les trous du support du routeur (22/12 : plus de lumière
+    A02/A03 ni de berceau du VoiceTone) ; README à jour.
 
 **`plans/elec/bornier-distribution`**
 
