@@ -126,7 +126,8 @@ LUMIERES = {
 CHEMINS: dict[str, dict] = {
     "COL-P": {"points": [_a(COL_P, 0), _a(COL_P, 560)], "goulotte": True},
     "COL-C": {"points": [_a(COL_C, 0), _a(COL_C, 560)], "goulotte": True},
-    "COL-D": {"points": [_a(COL_D, 0), _a(COL_D, 560)], "goulotte": True},
+    "COL-D": {"points": [_a(COL_D, 12),   # au-dessus de la SD-50 12 V, qui dépasse de 9
+               _a(COL_D, 560)], "goulotte": True},
     "CEINT-B": {"points": _ceinture(57.5), "goulotte": True, "boite": True},     # de 45 à 70
     "CEINT-H": {"points": _ceinture(532.5), "goulotte": True, "boite": True},    # de 520 à 545
     "LIS-D320": {"points": _lisse(-1, 357.5), "goulotte": True, "boite": True},  # de 345 à 370
@@ -160,8 +161,10 @@ CHEMINS: dict[str, dict] = {
     "TETE-D": {"points": [_a(COL_P, 560), _a(COL_P, 600), (-20, -40, 640), (-20, -40, 700)]},
     "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
     # caisse
-    "CAI-24": {"points": [(X_EPINE, -10, -70), (X_EPINE, -150, -70)]},              # épine 24 V, au-dessus des barres
-    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 12), (X_EPINE - 41.5, 125, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
+    "CAI-24": {"points": [(-30, -62, -50), (-30, -122, -50)]},                      # allée 24 V, entre les deux boîtes
+    # arête du dossier des SmartDrive (serre-câbles, 22/12) : leur 24 V arrive droit sur les borniers
+    "CAI-SD": {"points": [(26, -110, -26), (26, 110, -26)]},
+    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 12), (X_EPINE - 41.5, 138, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
     "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "goulotte": True, "boite": True},  # sous le rebord gauche
     "CAI-AR": {"points": [(-185, -60, -20), (-185, 60, -20)]},                  # au-dessus du pack : 230 V et charge
@@ -256,21 +259,25 @@ PTS: dict[str, tuple[float, float, float]] = {
     # aurait touché la montée MONT-G (x ≥ 7,5, y ≥ 135) ; il reste 6 avec elle, 5 avec le fusible général.
     "moteur_g": (140, 120, -85),
     "moteur_d": (140, -120, -85),
-    "smartdrive_g": (49, 60, -97),       # debout, en travers, bornier en haut (§12.2, H2 mesuré 20/12)
-    "smartdrive_d": (49, -60, -97),
+    # debout, en travers, bornier en haut, AVEC leur platine métallique (celle qui porte les trous),
+    # vissés au dossier du support imprimé (SUPPORTS) ; 12 d'air devant les moteurs (22/12)
+    "smartdrive_g": (54.5, 67.5, -88.5),
+    "smartdrive_d": (54.5, -67.5, -88.5),
     "odometrie": (149.5, 0, -30),        # debout entre les moteurs, en RETRAIT de 40 de la paroi avant (§12.2, §12.6 point 9)
-    "roue_g": (150, 190, -112),
-    "roue_d": (150, -190, -112),
+    "roue_g": (150, 206, -112),          # capteur inductif : DEHORS, contre la paroi, face à la roue (H)
+    "roue_d": (150, -206, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
-    "conv_150": (-10.5, 172, -95),       # SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
+    "conv_150": (-19, 172, -95),         # 9 d'air avec le moteur gauche (22/12 : il n'en restait que 1) ; SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
     "conv_12v": (X_EPINE, 110, -70.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
     "conv_5v_vision": (X_EPINE, 62, -70.5),
     "conv_5v_ctrl": (X_EPINE, 14, -70.5),
-    # épine 24 V à droite, en ligne de la sortie du pack : fusible, barre permanente, relais, barre moteurs
-    "fusible_general": (X_EPINE, -25, Z_CAISSE),
-    "barre_caisse": (X_EPINE, -60, Z_CAISSE),  # barre 24 V permanente de la CAISSE : alimente les convertisseurs
-    "relais": (X_EPINE, -95, Z_CAISSE),
-    "barre_moteurs": (X_EPINE, -140, Z_CAISSE),
+    # chaîne 24 V à droite (22/12) : les deux boîtes imprimées DEBOUT sur le fond, face à face, et une
+    # allée de 85 entre elles où la main descend sur les fiches ; à l'avant de l'allée, fusible
+    # général puis relais. Le 24 V va du pack au fusible, à la boîte caisse, au relais, à la boîte moteurs.
+    "fusible_general": (3, -38, -120),
+    "barre_caisse": (-51, -30, -83.4),         # boîte « caisse », 24 V permanent : dos aux convertisseurs
+    "relais": (2, -90, -130),
+    "barre_moteurs": (-43, -145, -105.5),      # boîte « moteurs », après le relais : dos au pan droit
     "pack": (-140, 0, -112),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
     # pack (§12.2) ; H3 — mesuré par David le 20/12 : 150 libres au-dessus du pack, patte comprise
@@ -302,7 +309,7 @@ PTS: dict[str, tuple[float, float, float]] = {
     # VoiceTone (140 × 90 × 60) DEBOUT au fond (David, 22/12), contre le pan arrière, au-dessus de la
     # ceinture basse (70) : de 75 à 215, molettes vers la porte, prises EN HAUT (octaver.jpg) ;
     # ses fiches montent jusqu'à ≈ 285, il reste 30 sous l'étage 320
-    "voicetone": (-129, 0, 145),
+    "voicetone": (-126, 0, 145),
     # servos des bras (ASME) à l'intérieur, sous la tablette, contre les pans latéraux (§12.2) :
     # H1 MESURÉ par David le 20/12 : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 de haut
     # (depuis le haut de la caisse) ; 100 de long centrés sur l'épaule reste H (non mesuré)
@@ -323,8 +330,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "arceau": (0, 0, 780),
     "webcam": (DEMI, 0, 545),             # H : buste, devant la bouche, sous la tablette (H5 : voir L18)
     "camera_csi": (40, 0, 575),           # H : plaque sous la tête
-    "armement": (-100, -DEMI, 510),       # haut du pan droit, entre l'arrière et le bras
-    "coup_de_poing": (-100, DEMI, 520),   # H : flanc gauche, en arrière du servo du bras (symétrique de l'armement)
+    # boutons : sur les pans DIAGONAUX arrière, sous la ceinture haute (22/12 : à x = −100 sur un pan
+    # latéral ils étaient dessinés dans le vide, ce pan s'arrête à −66, et le servo du bras l'occupe)
+    "armement": _a(diag(-1, -7.5, 0), 500),          # entre COL-C et COL-P
+    "coup_de_poing": _a(diag(+1, 43, 0), 492),   # H : flanc gauche, en arrière du servo du bras (symétrique de l'armement)
     # klaxon : DEHORS, sur le pan diagonal arrière DROIT du robot (David 21/12 : « derrière, en
     # dessous du deuxième niveau, sur le deuxième pan sur la gauche » — SA gauche, face au robot),
     # entre COL-C et COL-P ; sous l'étage 430 (z 360-420). Pan de 18, épaisseur du klaxon 60.
@@ -340,18 +349,18 @@ PTS: dict[str, tuple[float, float, float]] = {
 # dessin (agencement_3d.py, agencement_freecad.py), aux chevauchements et à l'abord des fils.
 TAILLES = {
     "pack": (100, 280, 75),             # mesuré (280 × 100 × ≈75), couché en travers
-    "fusible_general": (60, 30, 60),    # ≈
+    "fusible_general": (30, 60, 60),    # ≈
     "relais": (40, 40, 40),             # ≈ (relais 40 A pas encore choisi)
-    "barre_moteurs": (100, 20, 40),     # ≈
+    "barre_moteurs": (86.2, 30, 89),    # boite-bornier.scad, BOITE="moteurs" : 4 rangées
     "moteur_g": (100, 151, 110),        # MY1016Z2 SANS pattes (David 21/11) : 133 + arbre 18, Ø ≈ 100, réducteur ≈ 110
     "moteur_d": (100, 151, 110),
-    "smartdrive_g": (38, 105, 106),     # SmartDrive40 105 × 106 × 38 (fiche lue le 08/11), debout en travers
-    "smartdrive_d": (38, 105, 106),
+    "smartdrive_g": (47, 125, 107),     # SmartDrive40 125 × 107 × 47 avec platine (fiche lue le 08/11), debout en travers
+    "smartdrive_d": (47, 125, 107),
     "conv_5v_ctrl": (97, 38, 159),      # SD-50B : 159 × 97 × 38 (fiche), DEBOUT : dépasse du cadre de 9 (David 20/11)
     "conv_5v_vision": (97, 38, 159),
     "conv_12v": (97, 38, 159),
     "conv_150": (199, 50, 110),         # SD-150B-12 : 199 × 110 × 50 (fiche), sur la tranche
-    "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
+    "barre_caisse": (66.2, 30, 133.25), # boite-bornier.scad, BOITE="caisse" : 3 rangées
     "boite_distribution": (106.2, 30, 133.25),   # boite-bornier.scad, BOITE="controle" : 5 rangées
     "dist_audio": (46.2, 30, 133.25),            # boite-bornier.scad, BOITE="audio" : 2 rangées
     "routeur": (100, 105, 45),          # mesuré 105 × 45 × 100, à plat
@@ -376,12 +385,51 @@ TAILLES = {
     "isolateur": (20, 50, 25),
     "hp": (60, 130, 130),               # ≈ gros HP central (non mesuré)
     "lidar": (60, 60, 45),              # ≈
-    "armement": (30, 25, 25),
-    "coup_de_poing": (30, 40, 40),
+    "armement": (20, 20, 25),
+    "coup_de_poing": (28, 28, 40),     # Ø 40 vu de face, sur un pan à 45°
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "relais_klaxon": (30, 30, 30),      # ≈ relais auto ISO 30 A (modèle pas encore choisi)
     "dos": (10, 60, 30),
 }
+
+
+# --- Supports imprimés (22/12) ---------------------------------------------------------------
+# nom → (appareils tenus, [(centre, taille), …]). Dessinés, et contrôlés contre tout ce qu'ils ne
+# tiennent pas. PETG ; la pièce des SmartDrive : plans/elec/support-smartdrive.
+SUPPORTS = {
+    # un support PAR SmartDrive (plans/elec/support-smartdrive), vissé à l'établi ; l'ensemble descend
+    # par le puits, 3 vis M4 par le haut. Semelle, dossier, équerre, nervure du dos, oreille.
+    **{f"Support SmartDrive {cote}": ({nom}, [((56, s * 65.5, -147.5), (64, 129, 5)), ((26, s * 65.5, -90.5), (4, 129, 119)),
+                                              ((49, s * 3, -122.5), (42, 4, 45)), ((21, s * 128, -90.5), (6, 4, 119)),
+                                              ((64, s * 137, -147.5), (14, 14, 5))])
+       for cote, nom, s in (("gauche", "smartdrive_g", 1), ("droit", "smartdrive_d", -1))},
+    # joues dans les 10 mm d'air entre les SD-50 : elles tiennent debout sans boucher l'aération
+    "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v"},
+                           [((X_EPINE, y, -110), (80, 5, 80)) for y in (38, 86)]),
+    # chaise du VoiceTone : dosseret vissé au pan arrière, tablette au-dessus de la ceinture basse
+    "Support du VoiceTone": ({"voicetone"}, [((-158, 0, 128), (4, 90, 114)), ((-126, 0, 73), (60, 90, 4))]),
+    # deux joues sous la plaque 320 et une traverse : le routeur glisse vers la porte
+    "Support du routeur": ({"routeur"}, [((-20, -117, 287), (80, 3, 56)), ((-20, -8, 287), (80, 3, 56)),
+                                         ((-20, -62.5, 260.5), (30, 112, 3))]),
+    # les rails ne tiennent les plaques que sur leurs 86 mm avant, les cartes pèsent derrière :
+    # la plaque se pose à l'arrière sur ce taquet du pan arrière (elle coulisse dessus)
+    "Appui arriere 320": (set(), [((-150, 0, 307.5), (20, 100, 15))]),
+    "Appui arriere 430": (set(), [((-150, 0, 417.5), (20, 100, 15))]),
+}
+
+# Vraie section des goulottes à lamelles : 25 de profondeur, 25 ou 40 le long du pan (§12.3)
+LARGEUR_GOULOTTE = {"COL-P": 40, "COL-D": 40, "MONT-D": 40}
+
+
+def troncons_goulotte(code: str) -> list[dict]:
+    """Tronçons d'une goulotte : p, q (axe), n (normale du pan qui la porte), larg (le long du
+    pan). La section est à plat contre ce pan : à 45° sur les pans diagonaux."""
+    sortie, pts = [], CHEMINS[code]["points"]
+    for p, q in zip(pts, pts[1:]):
+        mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+        a = max((k * math.pi / 4 for k in range(8)), key=lambda a: mx * math.cos(a) + my * math.sin(a))
+        sortie.append({"p": p, "q": q, "n": (math.cos(a), math.sin(a)), "larg": LARGEUR_GOULOTTE.get(code, 25)})
+    return sortie
 
 
 def point(nom: str) -> tuple[float, float, float]:
@@ -554,11 +602,14 @@ def _rangs() -> dict:
 # C3 = entrée (embase, ou deux vis M5 à cosses au-delà de 2,5 mm²).
 G_PAS, G_PAROI, G_HAUT = 20, 3, 30
 G_FENTE_X0, G_FUS_X0, G_COSSE_ECART, G_BROCHE = 13.5, 11, 16, 5.08
-G_COL = {"C1": 17, "F1": 40.5, "C2": 64, "F2": 87.5, "C3": 111}   # pas de 23,5 (embase mesurée 30 × 17, 18/12)
+G_COL = {"C1": 17, "F1": 40.5, "C2": 64, "F2": 87.5, "C3": 111, "CM": 60}   # pas de 23,5 (embase mesurée 30 × 17, 18/12)
 G_ETOILE_X, G_ETOILE_PROF = 70, 17.5          # vis M6 d'étoile, sur la paroi du haut
 # boîte : sens de la face visible sur l'axe y (+1 = pan droit, face vers l'intérieur), rangées
 BOITES = {"boite_distribution": {"face": +1, "rangees": ("24 V", "12 V CONTROLE", "12 V SECURITE", "5 V CONTROLE", "5 V VISION")},
-          "dist_audio": {"face": -1, "rangees": ("12 V AUDIO", "12 V AUDIO")}}
+          "dist_audio": {"face": -1, "rangees": ("12 V AUDIO", "12 V AUDIO")},
+          "barre_caisse": {"face": -1, "rangees": ("24 V PERMANENT",) * 3},
+          "barre_moteurs": {"face": +1, "rangees": ("24 V MOTEURS",) * 4}}
+SUR_LE_FOND = {"barre_caisse", "barre_moteurs"}   # posées au fond de la caisse : tout sort par le haut
 # (rangée, colonne) → (genre, libellé) ; genre : embase | fusible | cosses | libre
 GRILLE = {
     "boite_distribution": {
@@ -576,9 +627,25 @@ GRILLE = {
         (1, "C1"): ("embase", "Klaxon"), (1, "F1"): ("fusible", "10 A"),     # 19/12 : relais klaxon (P43, G32)
         (1, "C2"): ("cosses", "vers ETOILE"), (1, "C3"): ("cosses", "Ampli"),
     },
+    # 24 V permanent (19/12), perces_caisse() : C3 = goujons M6 (+ : P02 pack, P03 vers le relais ;
+    # − : G01, G09). Les 40 A passent d'une cosse à l'autre : ils ne traversent pas la boîte.
+    "barre_caisse": {
+        (0, "C1"): ("embase", "SD-50B-5 contrôle"), (0, "F1"): ("fusible", "5 A"),
+        (0, "C2"): ("embase", "SD-50B-5 vision"), (0, "F2"): ("fusible", "5 A"), (0, "C3"): ("cosses", "goujons M6"),
+        (1, "C1"): ("embase", "SD-50B-12"), (1, "F1"): ("fusible", "5 A"),
+        (1, "C2"): ("embase", "SD-150B-12"), (1, "F2"): ("fusible", "10 A"),
+        (2, "C1"): ("embase", "torse 24 V"), (2, "F1"): ("fusible", "5 A"),
+    },
+    # 24 V après le relais, perces_moteurs() : ASME sur fiches, SmartDrive sur vis M5 (colonne CM)
+    "barre_moteurs": {
+        (0, "C1"): ("embase", "ASME bras gauche"), (0, "F1"): ("fusible", "7,5 A"), (0, "CM"): ("cosses", "entrée relais"),
+        (1, "C1"): ("embase", "ASME bras droit"), (1, "F1"): ("fusible", "7,5 A"), (1, "CM"): ("cosses", "SmartDrive gauche"),
+        (2, "C1"): ("embase", "ASME cou"), (2, "F1"): ("fusible", "7,5 A"), (2, "CM"): ("cosses", "SmartDrive droit"),
+        (3, "C1"): ("embase", "libre"), (3, "F1"): ("fusible", "7,5 A"),
+    },
 }
 # (repère, boîte) → (rangée, colonne, pôle) ; "ETOILE" = la vis M6 ; "DOS" = fil soudé au dos
-_BD, _DA = "boite_distribution", "dist_audio"
+_BD, _DA, _BC, _BM = "boite_distribution", "dist_audio", "barre_caisse", "barre_moteurs"
 PLACES = {
     ("P14", _BD): (0, "C1", "+"), ("G18", _BD): (0, "C1", "-"), ("P15", _BD): (0, "C2", "+"),
     ("P40", _BD): (0, "C3", "+"), ("G10", _BD): (0, "C3", "-"),
@@ -592,6 +659,14 @@ PLACES = {
     ("P42", _DA): (0, "C3", "+"), ("G05", _DA): (0, "C3", "-"),
     ("P28", _DA): (1, "C3", "+"), ("G25", _DA): (1, "C3", "-"), ("G31", _DA): (1, "C2", "-"),
     ("P43", _DA): (1, "C1", "+"), ("G32", _DA): (1, "C1", "-"),
+    ("P10", _BC): (0, "C1", "+"), ("G14", _BC): (0, "C1", "-"), ("P11", _BC): (0, "C2", "+"), ("G15", _BC): (0, "C2", "-"),
+    ("P12", _BC): (1, "C1", "+"), ("G16", _BC): (1, "C1", "-"), ("P13", _BC): (1, "C2", "+"), ("G17", _BC): (1, "C2", "-"),
+    ("P40", _BC): (2, "C1", "+"), ("G10", _BC): (2, "C1", "-"),
+    ("P02", _BC): (0, "C3", "+"), ("P03", _BC): (0, "C3", "+"), ("G01", _BC): (0, "C3", "-"), ("G09", _BC): (0, "C3", "-"),
+    ("P07", _BM): (0, "C1", "+"), ("G11", _BM): (0, "C1", "-"), ("P08", _BM): (1, "C1", "+"), ("G12", _BM): (1, "C1", "-"),
+    ("P09", _BM): (2, "C1", "+"), ("G13", _BM): (2, "C1", "-"),
+    ("P04", _BM): (0, "CM", "+"), ("G09", _BM): (0, "CM", "-"), ("P05", _BM): (1, "CM", "+"), ("G06", _BM): (1, "CM", "-"),
+    ("P06", _BM): (2, "CM", "+"), ("G08", _BM): (2, "CM", "-"),
 }
 
 
@@ -639,8 +714,12 @@ def _depart_boite(nom: str, q: tuple) -> list[tuple]:
     face = p[1] + f * t[1] / 2
     if abs(q[1] - (face + f * 10)) > 0.01:                 # étoile, dos : pas de fiche
         return [q]
-    col = min(G_COL, key=lambda c: abs(p[2] + t[2] / 2 - G_PAROI - G_COL[c] - q[2]))
-    y = face + f * (22 if col == "C2" else 14)             # C2 passe devant C1 : deux nappes
+    col = min({c for _, c in GRILLE[nom]}, key=lambda c: abs(p[2] + t[2] / 2 - G_PAROI - G_COL[c] - q[2]))
+    y = face + f * {"C2": 22, "CM": 16, "C3": 30 if nom in SUR_LE_FOND else 14}.get(col, 14)   # C2 passe devant C1
+    if nom in SUR_LE_FOND and col in ("C3", "CM"):         # cosses : la main passe par l'allée
+        return [q, (q[0], y, q[2])]
+    if nom in SUR_LE_FOND:
+        return [q, (q[0], y, q[2]), (q[0], y, p[2] + t[2] / 2 + 8)]
     z = p[2] - t[2] / 2 - 8 if col == "C3" else p[2] + t[2] / 2 + 8
     return [q, (q[0], y, q[2]), (q[0], y, z)]
 
@@ -650,6 +729,8 @@ def _depart_boite(nom: str, q: tuple) -> list[tuple]:
 # porte, donc de −y à +y) ; routeur, face avant vers la porte (ordre des prises : H).
 FICHES = {   # repère → (décalage y depuis le centre, longueur de fiche droite)
     "voicetone": {"A02": (-28, 70), "A03": (0, 70), "P30": (26, 40), "G27": (30, 40)},
+    # sortie du BMS au bout droit de la face avant, en face de l'allée 24 V (H : à lire sur le pack)
+    "pack": {"P01": (-68, 8), "G01": (-80, 8)},
     "routeur": {"P14": (-44, 20), "G18": (-39, 20), "L16": (-20, 25), "L17": (-4, 25)},
 }
 

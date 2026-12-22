@@ -758,10 +758,10 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 |---|---|---|---|---|
 | Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
 | Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur un pont vissé **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
-| Milieu, à droite | Fusible général, barre 24 V permanente, relais 40 A, barre 24 V moteurs | en ligne, de la sortie du pack vers la droite | à l'aplomb de la boîte de distribution et de la colonne puissance : câbles de 6 mm² de 15 à 35 cm | sûr dans le principe, H2 pour les cotes |
+| Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible et relais à l'avant de l'allée (22/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
-| Allée (entre convertisseurs et moteurs) | **SmartDrive ×2 debout, en travers**, bornier en haut | juste sous le plan de la porte | c'est l'endroit le plus accessible de la caisse ; câbles moteurs de 10 cm. Entre les deux moteurs ils ne tiennent pas (2 × 38 + jeux > 90 mm) | hypothèse H2 |
+| Allée (entre convertisseurs et moteurs) | **SmartDrive ×2 debout, en travers**, bornier en haut, chacun sur son **support imprimé** (`plans/elec/support-smartdrive`) | 125 × 107 × 47 avec la platine ; 10 mm derrière, 12 devant (22/12) | se visse à l'établi, descend d'un bloc, 3 vis M4 par le haut ; on sort l'un sans toucher à l'autre | entraxe des trous de la platine à mesurer |
 | Devant | Moteurs MY1016Z2, chaînes | contre la paroi avant | décision | sûr |
 | Devant, entre les moteurs | Carte Odométrie | debout, **en retrait de 40 mm** de la paroi avant | contre la paroi elle est sous le rebord de tôle : USB et fiches invisibles | hypothèse H2 |
 | Dehors, devant | Lidar | face avant, passe-fil | décision | sûr |
@@ -820,7 +820,8 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
 | **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
 | **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur (le klaxon passe face à COL-D depuis le 21/12) | œillet 12 |
-| **CAI-24** | épine 24 V | caisse, côté droit, sur une platine | pack, fusible, barres, relais | cosses, sans goulotte |
+| **CAI-24** | allée 24 V | caisse, à droite, entre les boîtes « caisse » et « moteurs » | pack, fusible, boîtes, relais | attaches |
+| **CAI-SD** | dossier des SmartDrive | arête haute des deux supports (22/12) | 24 V des SmartDrive | serre-câbles |
 | **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
 | **CAI-MOT** | allée des moteurs | caisse, devant | SmartDrive, moteurs, odométrie, capteurs | attaches collées |
 | **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
@@ -847,7 +848,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | Fils | Trajet |
 |---|---|
 | P01, P02, P03, P04 | CAI-24 |
-| P05, P06, G06 | CAI-24 → CAI-MOT |
+| P05, P06, G06, G08 | CAI-24 → CAI-SD (arête des supports des SmartDrive) |
 | P38, P39 | CAI-MOT |
 | P10, P11, P12, P13 | CAI-24 → CAI-CONV |
 | P16, S01 | CAI-AR |
@@ -881,7 +882,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
 | L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G → Odométrie, lidar |
 | L14, L15 | CAI-MOT (Odométrie → roues, le long de la paroi avant) |
-| L16 | Pi 4 → LIS-D430 → COL-C → SOUS-320 → routeur |
+| L16 | Pi 4 → bord avant de la plaque → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
 | L19, L20 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → TÊTE-G |
@@ -1048,3 +1049,35 @@ Liste d'origine :
 
 12. Recompter les embases depuis la décision du 03/12 (un seul point de distribution) et
     dessiner le petit boîtier du rail audio avec sa barre « − ».
+
+### 12.9 Relecture complète de l'agencement (22/12)
+
+Chaque appareil relu selon trois questions : qu'est-ce qui le tient, comment on l'atteint, comment
+on le sort. Les défauts trouvés et leur correction :
+
+| Défaut | Correction |
+|---|---|
+| SmartDrive dessinés sans leur platine (105 × 106 × 38) et sans support | 125 × 107 × 47, un support imprimé chacun |
+| Plaques d'étage tenues sur leurs 86 mm avant seulement, cartes en porte-à-faux derrière | un taquet sur le pan arrière sous chaque plaque (« Appui arrière ») |
+| Boîtes « caisse » et « moteurs » remplacées par des barres de principe | à leurs vraies cotes, face à face, chaque fil sur son emplacement |
+| SD-150 à 1 mm du moteur gauche | reculée, 9,5 mm |
+| Coup-de-poing et armement dessinés dans le vide, à côté du torse | sur les pans diagonaux arrière, sous la ceinture haute |
+| COL-D dans la SD-50 12 V | la colonne commence à 12 |
+| 24 V des SmartDrive (40 A) faisant le tour de la caisse | tout droit par CAI-SD : P05 80 → 60 cm, P06 65 → 50, G06 80 → 60, G08 65 → 45 |
+| L16 à travers le Pi 5, L14 et L15 à travers les moteurs, P01 à travers une boîte | trajets corrigés |
+| VoiceTone, routeur et SD-50 sans support | volumes réservés (dosseret et tablette, deux joues, joues du râtelier) ; pièces à dessiner |
+| Goulottes dessinées en tubes de couleur, prises pour des câbles | grises, à leur vraie section, à plat contre leur pan |
+
+**Contrôles ajoutés** (`agencement_3d.py`, éprouvés par `test_agencement.py`) : goulottes à 45°
+comparées par leur vrai pourtour ; supports compris dans les chevauchements ; `sorties_bloquees()` :
+un étage sort droit par la porte, les appareils de la caisse sortent par le haut. Ils ne voient pas les
+fiches et leur rayon de courbure, ni un fil qui traverse un appareil.
+
+**À confirmer** (gardé pour plus tard) :
+
+1. Entraxe des trous de la platine des SmartDrive, avant d'imprimer les supports.
+2. Écart entre la caisse et les roues (65 mm avec la voie de 0,58 m).
+3. Hauteur des fiches du VoiceTone (70 supposés, 30 de marge).
+4. Place du capteur inductif des roues : dedans ou dehors.
+5. De quel côté le pack sort ses câbles (bout droit supposé).
+6. Coup-de-poing à gauche (décidé) ou à droite, près de la carte Sécurité (recommandé, fil plus court).

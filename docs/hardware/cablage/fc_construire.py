@@ -86,6 +86,17 @@ def forme(o):
                  c[1] + o["rayon"] * math.sin(math.radians(o["rotation"] + k * 360 / o["cotes"])), c[2])
                for k in range(o["cotes"])]
         return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 0, o["hauteur"]))
+    if t == "goulotte":                 # section 25 × larg, à plat contre le pan de normale n
+        morceaux = []
+        for tr in o["troncons"]:
+            a, d = V(*tr["p"]), V(*tr["q"]) - V(*tr["p"])
+            n = V(*tr["n"], 0)
+            w = d.cross(n)
+            w.normalize()
+            w, n = w * tr["larg"], n * 25
+            c = a - w * 0.5 - n * 0.5
+            morceaux.append(Part.Face(Part.makePolygon([c, c + w, c + w + n, c + n, c])).extrude(d))
+        return Part.makeCompound(morceaux)
     if t == "point":                    # porteur d'une étiquette seule
         return Part.Vertex(V(*o["etiquette_pos"]))
     if t == "fil":
