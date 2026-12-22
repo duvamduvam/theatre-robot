@@ -7,6 +7,10 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
 
+# Rotation autour de l'OBJET et non du milieu de la fenêtre (réglage « Mode de rotation : Centre de
+# l'objet », valeur 2 dans View3DSettings.cpp) : au milieu de la fenêtre, le point rouge sortait du
+# robot dès qu'on zoomait ou déplaçait la vue (David, 22/12)
+App.ParamGet("User parameter:BaseApp/Preferences/View").SetInt("RotationMode", 2)
 doc = App.openDocument(os.environ["AGENCEMENT_FICHIER"])
 
 

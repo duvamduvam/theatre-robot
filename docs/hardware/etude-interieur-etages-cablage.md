@@ -795,7 +795,7 @@ de porte s'arrête à côté de lui, il n'y en a pas derrière. Décalé de 10 m
 (sinon son coin avant mord de 8 mm dans la boîte du gros HP, dimension approchée). Bornier
 supposé (H) sur le petit côté bas : P28 et G25 y arrivent par le dessous.
 
-**Dehors et pans.** BLX4 au dos ; klaxon **dehors sur le pan diagonal arrière droit du robot (à gauche pour qui le regarde), sous l'étage 430** (David, 21/12), relais auto juste dessous, entre COL-C et COL-P ; fils par COL-D → ceinture haute → COL-P (P31/G28 110 cm, P43 130, P44 20, G32 125) ; coup-de-poing à 520, armement pan droit 510 : sans
+**Dehors et pans.** BLX4 au dos ; klaxon **dehors sur le pan diagonal arrière droit du robot (à gauche pour qui le regarde), sous l'étage 430** (David, 21/12), relais auto **dedans** (David, 22/12), sur le pan droit au-dessus de la boîte contrôle, contre COL-P (z 255) ; seuls P44 et G32 traversent le pan, par un passe-fil derrière le klaxon ; bobine par COL-D → ceinture haute → COL-P (P31/G28 120 cm), puissance par la ceinture basse, plus et moins ensemble (P43 120, G32 140), P44 40 ; coup-de-poing à 520, armement pan droit 510 : sans
 changement. **Recommandation : coup-de-poing sur le flanc droit**, du côté de la carte
 Sécurité (boucle de 30 cm au lieu de 80) ; à gauche ça marche aussi, par la ceinture haute.
 
@@ -810,7 +810,7 @@ bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
 | **COL-C** | colonne commande | même pan, à 30 mm de COL-P | signaux des servos, commande des roues (blindée), paires de sécurité, 12 V de l'odométrie | 25 × 25 |
 | **PILE-D** | bord droit de la pile (20/12) | dessus de la plaque 430, serre-câbles à z 435 : pourtour de 5 mm de la pile (y −55), puis derrière elle jusqu'au pied de COL-P | les 12 fils de la pile vers COL-P (P15, P18, P20, P23-P26, P36, G07, G22, G23, G30) ; dans la bande de 20 mm pile ↔ servo, posés sur la plaque : le puits reste vide | serre-câbles |
 | **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 40 |
-| **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : 24 V du routeur, masse audio vers l'étoile | 25 × 25 |
+| **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : 24 V du routeur, masse audio vers l'étoile, puissance du klaxon (P43, G32) | 25 × 25 |
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
 | **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
 | **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |

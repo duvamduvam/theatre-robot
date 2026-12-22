@@ -69,7 +69,7 @@ NOMS_LONGS = {
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
     "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
-    "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon (H, a confirmer par David)", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
+    "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }
 COULEURS_PIECE = {}
