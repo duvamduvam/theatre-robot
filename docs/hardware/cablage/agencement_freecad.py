@@ -168,12 +168,14 @@ def scene() -> list[dict]:
             o.append(boite(21, nom, centre, taille, "#f39c12", 20))
         o[-len(pieces)]["etiquette"] = nom
     # 14 chemins de câbles nommés (étude §12.3) : goulottes grises à leur vraie section, contre leur
-    # pan (22/12 : dessinées en tubes de couleur, David les prenait pour des câbles) ; gaines fines
+    # pan (22/12 : dessinées en tubes de couleur, David les prenait pour des câbles) ; anneaux =
+    # serre-câbles vissés sur le pan ; gaines fines
     for code, ch in L.CHEMINS.items():
         p0 = ch["points"][0]
-        if ch.get("goulotte"):
-            tr = L.troncons_goulotte(code)
-            o.append({"calque": CALQUES[13], "nom": f"{code} (goulotte 25 x {tr[0]['larg']})", "type": "goulotte",
+        if ch.get("pan"):
+            quoi = "goulotte" if ch.get("goulotte") else "gouttiere" if ch.get("gouttiere") else "serre-cables"
+            tr = L.attaches(code) if quoi == "serre-cables" else L.troncons_pan(code)
+            o.append({"calque": CALQUES[13], "nom": f"{code} ({quoi})", "type": "goulotte",
                       "troncons": tr, "couleur": "#b0b5ba", "transparence": 65, "etiquette": code,
                       "etiquette_pos": [p0[0], p0[1], p0[2] + 30], "detail": True})
             continue

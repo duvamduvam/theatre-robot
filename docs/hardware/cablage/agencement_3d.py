@@ -134,18 +134,18 @@ def scad() -> str:
           "// rails PETG sur les pans latéraux (remplacent les tasseaux 300 et 430) ; tasseau à 30 gardé",
           f"for (z = [320, 430], s = [-1, 1]) if (z <= ZMAX) color(\"#f39c12\") translate([{RAIL_X[0]}, s*155-4, z-12]) cube([{RAIL_X[1] - RAIL_X[0]}, 8, 12]);",
           "for (s = [-1, 1]) if (ZMAX >= 30) color(\"#8d6e63\") translate([-114, s*150-10, 20]) cube([176, 20, 20]);"]
-    # chemins de câbles nommés (étude §12.3) : goulottes en volume, gaines et attaches en trait fin
+    # chemins de câbles nommés (étude §12.3) : goulottes (colonnes) en volume, le reste en trait fin
     o.append("// chemins de câbles (§12.3) : goulottes 25 de section, gaines et attaches en trait fin")
     o.append("module troncon(a, b, c, col) if (min(a[2], b[2]) <= ZMAX) color(col, 0.35)"
              " hull() { translate(a) cube(c, center = true); translate(b) cube(c, center = true); }")
     for code, ch in L.CHEMINS.items():
-        c = 25 if ch.get("goulotte") else 6
+        c = 25 if ch.get("goulotte") or ch.get("gouttiere") else 6
         col = COULEUR_CHEMIN(code)
         si = "if (EQUIPEMENT_PORTE) " if code == "PORTE" else ""
         for p, q in zip(ch["points"], ch["points"][1:]):
             o.append(f"{si}troncon([{p[0]:.1f},{p[1]:.1f},{p[2]:.1f}], [{q[0]:.1f},{q[1]:.1f},{q[2]:.1f}], {c}, \"{col}\");")
         p = ch["points"][0]
-        if ch.get("goulotte"):
+        if ch.get("pan"):
             o.append(f"{si}etiquette([{p[0]:.0f}, {p[1]:.0f}, {p[2] + 30:.0f}], \"{code}\");")
     # appareils
     o.append("// appareils (boîtes : dimensions mesurées ou ≈, voir TAILLES dans le générateur)")
@@ -225,8 +225,8 @@ VUES = {
 CONTACTS_PREVUS = {frozenset(p) for p in (("securite", "puissance"),)}
 
 
-def boites_goulottes() -> dict[str, list]:
-    """Tronçons droits (selon x, y ou z) des goulottes vissées sur un pan droit : 25 × 25 autour
+def boites_pan() -> dict[str, list]:
+    """Tronçons droits (selon x, y ou z) des chemins tenus sur un pan droit : 25 × 25 réservés autour
     de leur axe. Les colonnes et la porte (pans à 45°) n'y sont pas : leur boîte englobante
     couvrirait des voisins qu'elles ne touchent pas."""
     boites = {}
@@ -242,16 +242,16 @@ def boites_goulottes() -> dict[str, list]:
     return boites
 
 
-def pieds_goulottes() -> list[tuple]:
-    """(clé, pourtour x-y, (z bas, z haut)) des goulottes que boites_goulottes() ne couvre pas :
+def pieds_pan() -> list[tuple]:
+    """(clé, pourtour x-y, (z bas, z haut)) des chemins de pan que boites_pan() ne couvre pas :
     colonnes verticales et tronçons sur un pan diagonal."""
     sortie = []
     for code, ch in L.CHEMINS.items():
-        if not ch.get("goulotte"):
+        if not ch.get("pan"):
             continue
-        for k, tr in enumerate(L.troncons_goulotte(code)):
+        for k, tr in enumerate(L.troncons_pan(code)):
             p, q, (nx, ny), w = tr["p"], tr["q"], tr["n"], tr["larg"]
-            if f"{code}#{k}" in boites_goulottes():
+            if f"{code}#{k}" in boites_pan():
                 continue
             if p[2] != q[2]:                      # verticale : la section, vue de dessus
                 t, bouts, z = (-ny, nx), ((p, -w / 2), (p, w / 2)), (min(p[2], q[2]), max(p[2], q[2]))
@@ -283,7 +283,7 @@ def sorties_bloquees() -> list[str]:
         return all(a[i][0] < b[i][1] - 0.5 and b[i][0] < a[i][1] - 0.5 for i in axes)
     appareils = {n: vol(p, TAILLES[n]) for n, p in L.PTS.items() if n in TAILLES and n not in SUR_LA_PORTE}
     supports = {f"{n}#{k}": vol(*pc) for n, (_, pcs) in L.SUPPORTS.items() for k, pc in enumerate(pcs)}
-    fixes = {**appareils, **supports, **boites_goulottes()}
+    fixes = {**appareils, **supports, **boites_pan()}
     defauts = []
     for etage, noms in EMPORTE.items():
         part = {n: appareils[n] for n in noms}
@@ -336,25 +336,25 @@ def chevauchements() -> list[str]:
         t = TAILLES.get(nom)
         if t:
             boites[nom] = [(p[i] - t[i] / 2, p[i] + t[i] / 2) for i in range(3)]
-    boites.update(boites_goulottes())
+    boites.update(boites_pan())
     pieds, tenus = {}, {}
     for nom, (tient, pieces) in L.SUPPORTS.items():
         for k, (c, t) in enumerate(pieces):
             boites[f"{nom}#{k}"] = [(c[i] - t[i] / 2, c[i] + t[i] / 2) for i in range(3)]
             tenus[f"{nom}#{k}"] = tient
-    # goulottes posées sur un pan à 45° et colonnes : vrai pourtour, comparé aux appareils seulement
-    # (une colonne CROISE les ceintures et les lisses : là, les goulottes se raccordent en té)
-    for cle, pied, z in pieds_goulottes():
+    # chemins tenus sur un pan à 45° et colonnes : vrai pourtour, comparé aux appareils seulement
+    # (les ceintures et les lisses CROISENT les colonnes : leurs fils passent entre les lamelles)
+    for cle, pied, z in pieds_pan():
         boites[cle] = [(min(x for x, _ in pied), max(x for x, _ in pied)),
                        (min(y for _, y in pied), max(y for _, y in pied)), z]
         pieds[cle] = pied
-    goulottes = set(pieds) | set(boites_goulottes())
+    chemins = set(pieds) | set(boites_pan())
     noms, conflits = sorted(boites), []
     for i, a in enumerate(noms):
         for b in noms[i + 1:]:
             if frozenset((a, b)) in CONTACTS_PREVUS or a.split("#")[0] == b.split("#")[0]:
                 continue
-            if b in tenus.get(a, ()) or a in tenus.get(b, ()) or ((a in pieds or b in pieds) and {a, b} <= goulottes):
+            if b in tenus.get(a, ()) or a in tenus.get(b, ()) or ((a in pieds or b in pieds) and {a, b} <= chemins):
                 continue
             if not (boites[a][2][0] < boites[b][2][1] - 0.5 and boites[b][2][0] < boites[a][2][1] - 0.5):
                 continue
