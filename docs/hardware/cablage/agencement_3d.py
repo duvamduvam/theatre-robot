@@ -103,7 +103,7 @@ def scad() -> str:
     # (vu par David le 21/11). Chaque paroi est une pièce à part.
     o += ["// caisse métallique (tôle larmée), ouverte dessus : fond + 4 parois séparées",
           "color(\"#b03a2e\", 0.25) {",
-          "  translate([-200, -200, -150]) cube([400, 400, 3]);",
+          "  translate([-200, -200, -153]) cube([400, 400, 3]);",
           "  for (s = [-1, 1]) translate([-200, s > 0 ? 197 : -200, -150]) cube([400, 3, 150]);",
           "  for (s = [-1, 1]) translate([s > 0 ? 197 : -200, -197, -150]) cube([3, 394, 150]);",
           "}",
@@ -180,6 +180,10 @@ def scad() -> str:
             o.append(f"{si}boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"{col}\");")
         if nom in NOMS:
             o.append(f"{si}etiquette([{p[0] + t[0]/2 + 2}, {p[1]}, {p[2] + t[2]/2 + 4}], \"{NOMS[nom]}\");")
+    o.append("// supports imprimés")
+    for nom, (_, pieces) in L.SUPPORTS.items():
+        for c, t in pieces:
+            o.append(f"boite([{c[0]}, {c[1]}, {c[2]}], [{t[0]}, {t[1]}, {t[2]}], \"#f39c12\", 0.8);  // {nom}")
     # tête, bras, cou : repères schématiques
     o += ["// hors torse : épaules (480), cou (720), arceau de tête (780) — repères",
           "if (ZMAX > 400) {",
@@ -238,6 +242,65 @@ def boites_goulottes() -> dict[str, list]:
     return boites
 
 
+def pieds_goulottes() -> list[tuple]:
+    """(clé, pourtour x-y, (z bas, z haut)) des goulottes que boites_goulottes() ne couvre pas :
+    colonnes verticales et tronçons sur un pan diagonal."""
+    sortie = []
+    for code, ch in L.CHEMINS.items():
+        if not ch.get("goulotte"):
+            continue
+        for k, tr in enumerate(L.troncons_goulotte(code)):
+            p, q, (nx, ny), w = tr["p"], tr["q"], tr["n"], tr["larg"]
+            if f"{code}#{k}" in boites_goulottes():
+                continue
+            if p[2] != q[2]:                      # verticale : la section, vue de dessus
+                t, bouts, z = (-ny, nx), ((p, -w / 2), (p, w / 2)), (min(p[2], q[2]), max(p[2], q[2]))
+            else:                                 # horizontale : la longueur × la profondeur
+                t, bouts, z = (0, 0), ((p, 0), (q, 0)), (p[2] - w / 2, p[2] + w / 2)
+            (a, sa), (b, sb) = bouts
+            pied = [(c[0] + s * t[0] + d * nx, c[1] + s * t[1] + d * ny)
+                    for c, s, d in ((a, sa, -12.5), (b, sb, -12.5), (b, sb, 12.5), (a, sa, 12.5))]
+            sortie.append((f"{code}#{k}", pied, z))
+    return sortie
+
+
+# Ce qui part avec chaque étage quand on le tire vers la porte
+EMPORTE = {320: ("moteurs", "audio", "routeur"), 430: ("securite", "puissance", "pi4", "pi5")}
+# Ce qu'on doit pouvoir sortir par le haut, main dans le puits
+SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vision", "conv_12v",
+                    "fusible_general", "relais", "barre_caisse")
+
+
+def sorties_bloquees() -> list[str]:
+    """Maintenance : porte ouverte, un étage sort-il droit devant, et les appareils de la caisse
+    par le haut (jusqu'à 200 au-dessus du cadre) sans buter sur un voisin ?"""
+    def vol(c, t):
+        return [(c[i] - t[i] / 2, c[i] + t[i] / 2) for i in range(3)]
+
+    def croise(a, b, axes):
+        return all(a[i][0] < b[i][1] - 0.5 and b[i][0] < a[i][1] - 0.5 for i in axes)
+    appareils = {n: vol(p, TAILLES[n]) for n, p in L.PTS.items() if n in TAILLES and n not in SUR_LA_PORTE}
+    supports = {f"{n}#{k}": vol(*pc) for n, (_, pcs) in L.SUPPORTS.items() for k, pc in enumerate(pcs)}
+    fixes = {**appareils, **supports, **boites_goulottes()}
+    defauts = []
+    for etage, noms in EMPORTE.items():
+        part = {n: appareils[n] for n in noms}
+        part.update({k: v for k, v in supports.items() if L.SUPPORTS[k.split("#")[0]][0] & set(noms)})
+        part["plaque"] = [L.X_PLAQUE, (-L.Y_PLAQUE, L.Y_PLAQUE), (etage - 5, etage)]
+        for n, v in part.items():
+            for f, w in fixes.items():
+                if f not in part and w[0][1] > v[0][0] and croise(v, w, (1, 2)):
+                    defauts.append(f"étage {etage} : {n} bute sur {f}")
+    def tenu(n):
+        return L.SUPPORTS[n.split("#")[0]][0] if "#" in n else ()
+    bloc = {k: v for k, v in supports.items() if k.startswith("Support SmartDrive")}   # sort avec lui
+    for n, v in [(n, appareils[n]) for n in SORT_PAR_LE_HAUT] + list(bloc.items()):
+        for f, w in fixes.items():
+            if f.split("#")[0] != n.split("#")[0] and f not in tenu(n) and v[2][1] - 0.5 <= w[2][0] < 200 and croise(v, w, (0, 1)):
+                defauts.append(f"{n} ne sort pas par le haut : {f}")
+    return defauts
+
+
 def _pied(boite, nom: str) -> list[tuple[float, float]]:
     """Pourtour (x, y) d'une boîte : celui de sa vraie orientation pour un appareil de L.ORIENTEES
     (la boîte englobante de l'ampli à −45° mordrait sur des voisins qu'il ne touche pas), sinon
@@ -271,14 +334,28 @@ def chevauchements() -> list[str]:
         if t:
             boites[nom] = [(p[i] - t[i] / 2, p[i] + t[i] / 2) for i in range(3)]
     boites.update(boites_goulottes())
+    pieds, tenus = {}, {}
+    for nom, (tient, pieces) in L.SUPPORTS.items():
+        for k, (c, t) in enumerate(pieces):
+            boites[f"{nom}#{k}"] = [(c[i] - t[i] / 2, c[i] + t[i] / 2) for i in range(3)]
+            tenus[f"{nom}#{k}"] = tient
+    # goulottes posées sur un pan à 45° et colonnes : vrai pourtour, comparé aux appareils seulement
+    # (une colonne CROISE les ceintures et les lisses : là, les goulottes se raccordent en té)
+    for cle, pied, z in pieds_goulottes():
+        boites[cle] = [(min(x for x, _ in pied), max(x for x, _ in pied)),
+                       (min(y for _, y in pied), max(y for _, y in pied)), z]
+        pieds[cle] = pied
+    goulottes = set(pieds) | set(boites_goulottes())
     noms, conflits = sorted(boites), []
     for i, a in enumerate(noms):
         for b in noms[i + 1:]:
             if frozenset((a, b)) in CONTACTS_PREVUS or a.split("#")[0] == b.split("#")[0]:
                 continue
+            if b in tenus.get(a, ()) or a in tenus.get(b, ()) or ((a in pieds or b in pieds) and {a, b} <= goulottes):
+                continue
             if not (boites[a][2][0] < boites[b][2][1] - 0.5 and boites[b][2][0] < boites[a][2][1] - 0.5):
                 continue
-            if _se_chevauchent(_pied(boites[a], a), _pied(boites[b], b)):
+            if _se_chevauchent(pieds.get(a) or _pied(boites[a], a), pieds.get(b) or _pied(boites[b], b)):
                 conflits.append(f"{a} ↔ {b}")
     return conflits
 
@@ -311,6 +388,10 @@ def main() -> int:
     hors = fils_hors_chemins()
     if hors:
         print("FILS HORS CHEMINS (volume central ou plaque percée) :\n  " + "\n  ".join(hors))
+        return 1
+    bloques = sorties_bloquees()
+    if bloques:
+        print("SORTIES BLOQUÉES (maintenance) :\n  " + "\n  ".join(bloques))
         return 1
     SORTIE.mkdir(exist_ok=True)
     fichier = SORTIE / "agencement.scad"

@@ -42,6 +42,7 @@ CALQUES = [
     "14 Chemins de cables (goulottes)",
     "15 Connecteurs des cartes (KiCad, reperes J)", "16 Bornes des appareils", "17 Reperes des fils (aux deux bouts)",
     "20 Fils puissance", "21 Fils logique", "22 Fils audio", "23 Fils masse",
+    "18 Supports imprimes",
 ]
 CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1,
@@ -57,11 +58,11 @@ CALQUE_APPAREIL = {
 NOMS_LONGS = {
     "moteur_g": "Moteur de roue gauche MY1016Z2", "moteur_d": "Moteur de roue droite MY1016Z2",
     "pack": "Pack 18650 + BMS", "fusible_general": "Fusible general 40 A", "relais": "Relais 40 A",
-    "barre_moteurs": "Barre 24 V moteurs", "smartdrive_g": "SmartDrive40 gauche",
+    "barre_moteurs": "Boite MOTEURS imprimee 86 x 89 x 30 (24 V apres relais)", "smartdrive_g": "SmartDrive40 gauche",
     "smartdrive_d": "SmartDrive40 droit", "conv_5v_ctrl": "SD-50B-5 n2 (controle)",
     "conv_5v_vision": "SD-50B-5 n1 (vision)", "conv_12v": "SD-50B-12", "conv_150": "SD-150B-12 (audio)",
     "boite_distribution": "Boite CONTROLE imprimee 106 x 133 x 30 (24 V, 12 V, 5 V, etoile)",
-    "dist_audio": "Boite AUDIO imprimee 46 x 133 x 30 (12 V audio)", "barre_caisse": "Barre 24 V permanente (caisse)",
+    "dist_audio": "Boite AUDIO imprimee 46 x 133 x 30 (12 V audio)", "barre_caisse": "Boite CAISSE imprimee 66 x 133 x 30 (24 V permanent)",
     "pont_chargeur": "Pont du chargeur (au-dessus du pack)", "hp": "Gros HP central (taille approchee)",
     "servo_bras_g": "Servo du bras gauche ASME (H1, a confirmer par David)",
     "servo_bras_d": "Servo du bras droit ASME (H1, a confirmer par David)", "ampli": "Ampli Focal Impulse 4.320, 175 × 66,5 × 47, à plat sur le volet droit de la porte",
@@ -89,7 +90,7 @@ def scene() -> list[dict]:
     o: list[dict] = []
     # 01 caisse : fond + 4 parois (tôle), ouverte sur le torse
     tole = "#b03a2e"
-    o.append(boite(0, "Caisse fond", (0, 0, -148.5), (400, 400, 3), tole, 60))
+    o.append(boite(0, "Caisse fond", (0, 0, -151.5), (400, 400, 3), tole, 60))
     for s in (-1, 1):
         o.append(boite(0, f"Caisse paroi {'gauche' if s > 0 else 'droite'}", (0, s * 198.5, -75), (400, 3, 150), tole, 70))
         o.append(boite(0, f"Caisse paroi {'avant' if s > 0 else 'arriere'}", (s * 198.5, 0, -75), (3, 394, 150), tole, 70))
@@ -161,12 +162,24 @@ def scene() -> list[dict]:
     o.append({"calque": CALQUES[12], "nom": "Cou, moteur du tambour (720)", "type": "cylindre",
               "base": [0, 0, 705], "axe": [0, 0, 1], "rayon": 30, "hauteur": 30, "couleur": "#444444", "transparence": 0})
     o.append(boite(12, "Arceau de tete, ReSpeaker (780)", (0, 0, 780), (20, 180, 8), "#999999", 30))
-    # 14 chemins de câbles nommés (étude §12.3) : goulottes en tube de 25, gaines et attaches fines
+    # 18 supports imprimés
+    for nom, (_, pieces) in L.SUPPORTS.items():
+        for centre, taille in pieces:
+            o.append(boite(21, nom, centre, taille, "#f39c12", 20))
+        o[-len(pieces)]["etiquette"] = nom
+    # 14 chemins de câbles nommés (étude §12.3) : goulottes grises à leur vraie section, contre leur
+    # pan (22/12 : dessinées en tubes de couleur, David les prenait pour des câbles) ; gaines fines
     for code, ch in L.CHEMINS.items():
         p0 = ch["points"][0]
-        o.append({"calque": CALQUES[13], "nom": f"{code}{' (goulotte 25)' if ch.get('goulotte') else ''}",
+        if ch.get("goulotte"):
+            tr = L.troncons_goulotte(code)
+            o.append({"calque": CALQUES[13], "nom": f"{code} (goulotte 25 x {tr[0]['larg']})", "type": "goulotte",
+                      "troncons": tr, "couleur": "#b0b5ba", "transparence": 65, "etiquette": code,
+                      "etiquette_pos": [p0[0], p0[1], p0[2] + 30], "detail": True})
+            continue
+        o.append({"calque": CALQUES[13], "nom": code,
                   "type": "fil", "points": [list(p) for p in ch["points"]],
-                  "rayon": 12.5 if ch.get("goulotte") else 3, "couleur": A.COULEUR_CHEMIN(code),
+                  "rayon": 3, "couleur": A.COULEUR_CHEMIN(code),
                   "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30],
                   "detail": True})
     # fils du cahier, avec leur borne (hors cartes : les cartes ont leurs connecteurs) et leur

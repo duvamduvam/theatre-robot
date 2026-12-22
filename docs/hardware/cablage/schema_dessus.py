@@ -42,26 +42,8 @@ G_COL, G_PAS, G_PAROI = lg.G_COL, lg.G_PAS, lg.G_PAROI
 G_FENTE_X0, G_FUS_X0 = lg.G_FENTE_X0, lg.G_FUS_X0
 S = 3                                        # px par mm sur les boîtes : rangées au pas de 60 px
 
-# Boîte caisse (24 V permanent) : README des plans, section « Boîte caisse » (19/12), perces_caisse().
-# Rangée : C1 départ, F1, C2 départ, F2, C3 = goujons M6 (+ : P02 pack, P03 vers le relais ;
-# − : G01, G09). Les 40 A passent d'un goujon à l'autre : ils ne traversent pas la boîte.
-GRILLE_CAISSE = {
-    (0, "C1"): ("embase", "SD-50B-5 contrôle"), (0, "F1"): ("fusible", "5 A"),
-    (0, "C2"): ("embase", "SD-50B-5 vision"), (0, "F2"): ("fusible", "5 A"),
-    (0, "C3"): ("cosses", "goujons M6"),
-    (1, "C1"): ("embase", "SD-50B-12"), (1, "F1"): ("fusible", "5 A"),
-    (1, "C2"): ("embase", "SD-150B-12"), (1, "F2"): ("fusible", "10 A"),
-    (2, "C1"): ("embase", "torse 24 V"), (2, "F1"): ("fusible", "5 A"),
-}
-# Boîte moteurs, perces_moteurs() : 4 rangées embase + fusible ASME (7,5 A, la 4e libre), et les
-# vis M5 des 3 premières rangées (entrée après le relais, SmartDrive gauche et droit) à C_MOT = 60.
-COLS_MOTEURS = {"C1": 17, "F1": 40.5, "CM": 60}
-GRILLE_MOTEURS = {
-    (0, "C1"): ("embase", "ASME bras gauche"), (0, "F1"): ("fusible", "7,5 A"), (0, "CM"): ("cosses", "entrée relais"),
-    (1, "C1"): ("embase", "ASME bras droit"), (1, "F1"): ("fusible", "7,5 A"), (1, "CM"): ("cosses", "SmartDrive gauche"),
-    (2, "C1"): ("embase", "ASME cou"), (2, "F1"): ("fusible", "7,5 A"), (2, "CM"): ("cosses", "SmartDrive droit"),
-    (3, "C1"): ("embase", "libre"), (3, "F1"): ("fusible", "7,5 A"),
-}
+# Boîtes de la caisse : même source que celles du torse (longueurs.py, GRILLE)
+GRILLE_CAISSE, GRILLE_MOTEURS = lg.GRILLE["barre_caisse"], lg.GRILLE["barre_moteurs"]
 
 LIGNES = {l["repere"]: l for l in csv.DictReader(
     (ICI / "cahier-cablage.csv").open(encoding="utf-8"), delimiter=";")}
@@ -246,7 +228,7 @@ FILS.clear()                                 # la légende ne croise rien
 CT = Boite(450 + OX, 520, lg.GRILLE["boite_distribution"], 5, ["Boîte contrôle", "torse, pan droit"])
 AU = Boite(70, 520, lg.GRILLE["dist_audio"], 2, ["Boîte audio", "torse, pan gauche"])
 CA = Boite(450 + OX, 1240, GRILLE_CAISSE, 3, ["Boîte caisse", "24 V permanent"], miroir=True)
-MO = Boite(1010 + OX, 1330, GRILLE_MOTEURS, 4, ["Boîte moteurs", "24 V, après le relais"], h_int=83, cols=COLS_MOTEURS)
+MO = Boite(1010 + OX, 1330, GRILLE_MOTEURS, 4, ["Boîte moteurs", "24 V, après le relais"], h_int=83)
 # les emplacements viennent de longueurs.PLACES ; on les relit plutôt que de les répéter
 PB, PA = "boite_distribution", "dist_audio"
 
@@ -357,10 +339,7 @@ cable("P28", [a, (a[0], 959), (230, 959)])
 cable("G25", [b, (b[0], 947), (230, 947)])
 
 # ================================================================ caisse : départs vers le haut
-PLACES_CAISSE = {"P10": (0, "C1", "+"), "G14": (0, "C1", "-"), "P11": (0, "C2", "+"), "G15": (0, "C2", "-"),
-                 "P12": (1, "C1", "+"), "G16": (1, "C1", "-"), "P13": (1, "C2", "+"), "G17": (1, "C2", "-"),
-                 "P40": (2, "C1", "+"), "G10": (2, "C1", "-"),
-                 "P02": (0, "C3", "+"), "P03": (0, "C3", "+"), "G01": (0, "C3", "-"), "G09": (0, "C3", "-")}
+PLACES_CAISSE = {rep: place for (rep, b), place in lg.PLACES.items() if b == "barre_caisse"}
 
 
 def pc(rep):
