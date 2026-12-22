@@ -111,7 +111,7 @@ def scad() -> str:
           " for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }"]
     # roues motrices à l'avant, roue folle à l'arrière (schématiques)
     o += ["// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques",
-          f"for (s = [-1, 1]) color(\"#333\") translate([150, s * 225, -112]) rotate([90, 0, 0])"
+          f"for (s = [-1, 1]) color(\"#333\") translate([150, s * {L.VOIE / 2}, -112]) rotate([90, 0, 0])"
           f" cylinder(r = 115, h = 50, center = true);  // roues Ø 230 (David 21/11)",
           "color(\"#555\") translate([-170, 0, -190]) sphere(35);"]
     # torse octogonal : 8 pans de sapin 18 mm posés un par un (pas de difference(), voir la

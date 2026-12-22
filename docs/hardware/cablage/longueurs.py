@@ -77,6 +77,7 @@ X_CARTES = -32                   # cartes 100 × 100 « au fond » : le plus loi
 PILE_DEMI = 50                   # demi-côté des cartes 100 × 100 de la pile (centrée en y = 0)
 Z_RAIL = 430 + 5                 # serre-câbles posés sur la plaque 430
 X_EPINE = -35                    # H2 (20/12) : rangée des convertisseurs et épine 24 V, 5 d'air avec le pack (face avant à −90)
+VOIE = 580                       # entre milieux des roues motrices : WHEEL_SEPARATION de wheels.py (0,58 m)
 Z_CAISSE = -100                  # barres et relais de la caisse
 
 
