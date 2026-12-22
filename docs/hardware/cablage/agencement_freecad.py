@@ -196,7 +196,7 @@ def carte(nom: str) -> list[dict]:
     z0 = p[2] - t[2] / 2
     o = [boite(CALQUE_APPAREIL[nom], NOMS_LONGS[nom], (p[0], p[1], z0 + L.EP_PCB / 2), (t[0], t[1], L.EP_PCB), "#1e8449")]
     o[-1]["etiquette"] = NOMS_LONGS[nom]
-    o[-1]["etiquette_pos"] = [p[0] - t[0] / 2, p[1], z0 + 30]
+    o[-1]["etiquette_pos"] = [p[0] + t[0] / 2 + 3, p[1], z0]    # au bord avant de SA carte (à +30 elle tombait sur le Pi du dessus)
     for j in L.CONNECTEURS[nom]:
         c = L.connecteur(nom, j)
         long_x = abs(c["axe"][0]) > 0.5
@@ -207,6 +207,13 @@ def carte(nom: str) -> list[dict]:
         o[-1]["etiquette"] = j
         o[-1]["etiquette_pos"] = [c["centre"][0], c["centre"][1], c["dessus"] + 4]
         o[-1]["taille_texte"] = 15
+    if nom == "moteurs":                  # modules PCA9685 enfichés : là où se branchent roues et servos
+        for pc in L.pieces_pca():
+            o.append(boite(14, pc["nom"], pc["centre"], pc["taille"], pc["couleur"]))
+            if "etiquette" in pc:
+                o[-1]["etiquette"] = pc["etiquette"]
+                o[-1]["etiquette_pos"] = [pc["centre"][0], pc["centre"][1], pc["centre"][2] + 12]
+                o[-1]["taille_texte"] = 15
     return o
 
 

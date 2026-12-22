@@ -438,6 +438,81 @@ def connecteur(carte: str, j: str) -> dict:
             "long": max((n - 1) * pas + 5, larg), "larg": larg, "dessus": z0 + haut}
 
 
+# Modules PCA9685 enfichés sur la carte Moteurs (22/12, David : « la carte en dessous n'est pas
+# dessinée ? » : les fils partaient du milieu de la carte, dans le vide). Place relevée dans
+# carrier-m.kicad_pcb (supports M1 et M2, trous HM1-HM4) : adresse → (x, y) du centre, repère KiCad.
+# H, module du commerce 62,5 × 25,4 : broche 1 (GND) du support en haut, donc bornier V+ au milieu
+# du grand bord côté y faible, 16 canaux en 4 groupes sur l'autre grand bord, canal 0 côté support.
+MODULES_PCA = {"0x40": (43.7, 22.35), "0x41": (43.7, 52.35)}
+PCA_LONG, PCA_LARG = 62.5, 25.4
+PCA_DESSOUS = 8.5                # hauteur du support femelle
+PAS_FILS_PCA = 3.6               # fils d'un même module écartés pour rester lisibles
+
+
+def _pca_vers_modele(x: float, y: float) -> tuple[float, float]:
+    dx, dy = ORIENT_CARTE["moteurs"](x - 50, y - 50)
+    return (PTS["moteurs"][0] + dx, PTS["moteurs"][1] + dy)
+
+
+def _pca_canal(adresse: str, canal: int) -> tuple[float, float]:
+    x, y = MODULES_PCA[adresse]
+    return (x + (canal + canal // 4 - 9) * 2.54, y + 9)       # 16 canaux + 3 vides d'un pas
+
+
+def _pca_z() -> float:
+    """Dessus de la plaque d'un module."""
+    return PTS["moteurs"][2] - TAILLES["moteurs"][2] / 2 + EP_PCB + PCA_DESSOUS + EP_PCB
+
+
+def pieces_pca() -> list[dict]:
+    """Volumes à dessiner : plaque du module, bornier V+, quatre groupes de 4 canaux."""
+    o, z = [], _pca_z()
+    for adr, (x, y) in MODULES_PCA.items():
+        role = {"0x40": "roues", "0x41": "servos"}[adr]
+        # dans le modèle le grand côté du module est selon y (ORIENT_CARTE["moteurs"])
+        o.append({"nom": f"PCA9685 {adr} {role}", "centre": (*_pca_vers_modele(x, y), z - EP_PCB / 2),
+                  "taille": (PCA_LARG, PCA_LONG, EP_PCB), "couleur": "#1f4e9e", "etiquette": f"PCA {role}"})
+        o.append({"nom": f"PCA9685 {adr} bornier V+", "centre": (*_pca_vers_modele(x, y - 9), z + 5),
+                  "taille": (8, 10, 10), "couleur": "#27ae60"})
+        for g in range(4):
+            a, b = _pca_canal(adr, 4 * g), _pca_canal(adr, 4 * g + 3)
+            o.append({"nom": f"PCA9685 {adr} canaux {4 * g}-{4 * g + 3}",
+                      "centre": (*_pca_vers_modele((a[0] + b[0]) / 2, a[1]), z + 4),
+                      "taille": (7.6, 10.2, 8), "couleur": "#34495e"})
+    return o
+
+
+def borne_pca(texte: str) -> tuple | None:
+    """Borne d'un fil sur un module PCA9685 : son canal, ou le bornier V+ / GND du module servos."""
+    import re
+    m = re.search(r"(0x4[01]) cana(?:l|ux) (\d+)", texte)
+    if m:
+        return (*_pca_vers_modele(*_pca_canal(m.group(1), int(m.group(2)))), _pca_z() + 8)
+    m = re.search(r"bornier (V\+|GND) du PCA", texte)
+    if m:
+        x, y = MODULES_PCA["0x41"]
+        return (*_pca_vers_modele(x + (2.54 if m.group(1) == "GND" else -2.54), y - 9), _pca_z() + 10)
+    return None
+
+
+def _depart_pca(q: tuple) -> list[tuple]:
+    """Le fil sort par le haut de sa fiche puis file tout droit vers le bord droit de la carte ;
+    les fils d'un même module sont décalés l'un de l'autre."""
+    c, t = PTS["moteurs"], TAILLES["moteurs"]
+    bord = c[1] - t[1] / 2 - 5
+    prises = sorted({b for b in _bornes_pca() if abs(b[0] - q[0]) < 0.1}, key=lambda b: b[1])
+    x = q[0] - prises.index(q) * PAS_FILS_PCA
+    return [q, (x, q[1], q[2]), (x, bord, q[2])]
+
+
+@functools.lru_cache(maxsize=None)
+def _bornes_pca() -> tuple:
+    with CAHIER.open(encoding="utf-8", newline="") as f:
+        return tuple(b for ligne in csv.DictReader(f, delimiter=";") if ligne["statut"] in A_COUPER
+                     for cote in ("de", "a") if localiser(ligne[cote]) == "moteurs"
+                     for b in [borne_pca(ligne[cote])] if b)
+
+
 def _masse(texte: str) -> bool:
     return "−" in texte or "GND" in texte or texte.startswith("Barre de masse")
 
@@ -574,6 +649,8 @@ def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") 
         c = connecteur(carte, m.group(1))
         d = 2.54 if _masse(texte) else -2.54          # « − » et « + » sur deux broches voisines
         return (c["centre"][0] + c["axe"][0] * d, c["centre"][1] + c["axe"][1] * d, c["dessus"])
+    if nom == "moteurs" and (b := borne_pca(texte)):
+        return b
     p, t = PTS[nom], TAILLES.get(nom)
     if not t:
         return p
@@ -600,6 +677,8 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
     sur le premier dessin des connecteurs)."""
     if nom in BOITES:                        # boîte imprimée : la fiche sort droit de la plaque, puis
         return _depart_boite(nom, q)         # le fil file à la verticale (départs en haut, entrées en bas)
+    if nom == "moteurs" and q in _bornes_pca():
+        return _depart_pca(q)
     carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
     if carte not in CONNECTEURS:
         return [q]
