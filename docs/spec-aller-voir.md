@@ -146,6 +146,9 @@ Sûreté (tests gravés + mutation) :
   tableau dit `par_etapes` (position sûre, au-delà de 10 m), ni pour la voix ni pour le « va là » de
   la console : il y va par étapes d'au plus 10 m (`didier_jeu/approche.py`), chacune bornée à ~100 s.
   Le « va là » d'un objet à portée, ou de position non sûre, part encore en un seul goto (≤ 40 m).
+  « Position non sûre » : objet placé en repère monde (ou odom), hors carte, mais pas revu depuis
+  10 s (`ATTEIGNABLE_VU_S`) ou d'incertitude au-delà de 1 m (`SIGMA_ATTEIGNABLE_M`,
+  `didier_perception/tableau.py`). Ce reste attend une décision.
 - Jamais `ABS_MAX_LIN` / `ABS_MAX_ANG` dépassés (bornes de contracts.py).
 - Calage → abandon `stalled`, zéro : en avance (`v` > 0,1 m/s et moins de 0,05 m en 2 s) comme
   en pivot (`v` ≤ 0,1, `|ω|` > 0,2 rad/s et moins de 0,05 rad en 2 s). Contrôle commun à toute

@@ -198,7 +198,7 @@ class Engagement:
     derniers_avant: Dict[str, Optional[float]] = field(default_factory=dict)
     # Approche PAR ÉTAPES (S4-d suite) : {"rang" (étapes envoyées), "distance" (m, au départ de
     # l'étape en cours), "parcouru" (m, étapes finies), "derniere" (verdict du régisseur pour
-    # l'étape en cours : True, False, None = pas dit -> dernière, sens sûr)} ; None sinon.
+    # l'étape : True, False, None = pas dit -> dernière, sens sûr), "demande" (geste suivi)} ; None sinon.
     approche: Optional[dict] = None
 
 
@@ -1001,8 +1001,8 @@ class Selecteur:
             self._annuler(now, "David l'envoie ailleurs")
         objet = self.tableau(now).resoudre(cible).objet if cible is not None else None
         if objet is not None:
-            # Un ordre de DAVID : pas soumis à « atteignable » (il voit ce qu'il désigne) ; la
-            # régie garde ses bornes (40 m, route coupée). Cible = le NOM du tableau. Son
+            # Un ordre de DAVID : pas soumis à « atteignable » (il voit ce qu'il désigne) ; ni
+            # atteignable ni par_etapes : bornes de la régie (40 m, route). Cible = NOM du tableau. Son
             # « ignore » d'avant sur cet objet tombe : son ordre le plus récent gagne (S1).
             self.ignores.pop(objet.nom, None)
             self._ordre({"action": "aller_voir", "cible": objet.nom, "cmd": "va_la"}, now,
