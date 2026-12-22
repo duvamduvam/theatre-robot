@@ -161,9 +161,10 @@ def test_odometrie_perimee_pendant_la_manoeuvre_zero(pilote):
 
 def test_delai_max_abandon_et_etat_off(pilote):
     _en_route_vers_l_objet(pilote)
-    _odom(pilote, 5.0, 0.0, 0.0, 60015)
+    _odom(pilote, 5.0, 0.0, 0.0, 61165)
     pilote.publies.clear()
-    _tick(pilote, 60021)                            # 60 s après l'ordre (reçu à 10 ms)
+    # P à √(7² + 3²) − 1,5 = 6,116 m : budget 61,16 s (T157), après l'ordre (reçu à 10 ms)
+    _tick(pilote, 61171)
     assert _twists(pilote) == [(0.0, 0.0)] and _etats(pilote) == ["off"]
     assert any(l.startswith("goto_abort") and '"timeout"' in l for _, l in pilote.journal.lignes)
 
