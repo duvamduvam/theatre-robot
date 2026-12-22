@@ -119,8 +119,8 @@ test/test_ordres_propositions.py pour le lot S1) :
   mission_state) — « fragiles, sans identifiant ni retour » (étude improvisation) ; jeu/proposition les remplacera (I3).
 - PROPOSITION DU RÉGISSEUR (S4-d, T111) : « s_arreter » seule, un arrêt, jamais un départ
   (sur_proposition, test/test_proposition_arret.py) ;
-- APPROCHE PAR ÉTAPES (S4-d suite, 10/12) : un « aller voir » de David vers un objet `par_etapes`
-  passe (« accepted » + par_etapes) puis part en étapes, tableau relu à chaque arrêt ; règles dans
+- APPROCHE PAR ÉTAPES (S4-d suite, 10/12) : un « aller voir » de David (bouche, ou va_la de la console
+  depuis T158) vers un objet `par_etapes` passe (bouche : « accepted » + par_etapes) puis part en étapes, tableau relu à chaque arrêt ; règles dans
   didier_jeu/approche.py, tests dans test/test_approche_par_etapes.py ; après une suite, aucune
   reprise automatique tant que la route n'est pas revenue à « on » (loin_de_sa_route) ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
@@ -198,7 +198,7 @@ class Engagement:
     derniers_avant: Dict[str, Optional[float]] = field(default_factory=dict)
     # Approche PAR ÉTAPES (S4-d suite) : {"rang" (étapes envoyées), "distance" (m, au départ de
     # l'étape en cours), "parcouru" (m, étapes finies), "derniere" (verdict du régisseur pour
-    # l'étape en cours : True, False, None = pas dit -> dernière, sens sûr)} ; None sinon.
+    # l'étape : True, False, None = pas dit -> dernière, sens sûr), "demande" (geste suivi)} ; None sinon.
     approche: Optional[dict] = None
 
 
@@ -856,9 +856,8 @@ class Selecteur:
                 and e.etape is not None):
             if e.approche is not None:
                 # S4-d suite : une suite d'étapes coupée ne reprend JAMAIS seule (ni R4, ni autre).
-                self._journal("ordre_suspendu", f"suite d'étapes coupée ({phrases.demande(e.candidat.detail['demande'])}"
-                              f", étape {e.approche['rang']}) : jamais reprise seule",
-                              demande=e.candidat.detail["demande"])
+                self._journal("ordre_suspendu", f"suite d'étapes coupée ({phrases.demande(e.approche['demande'])}"
+                              f", étape {e.approche['rang']}) : jamais reprise seule", demande=e.approche["demande"])
             elif e.etape.get("cmd") in GESTES_REJOUABLES:
                 suspendu = {"demande": e.etape, "t": e.t_ordre if e.t_ordre is not None else now}
             else:
@@ -1002,8 +1001,8 @@ class Selecteur:
             self._annuler(now, "David l'envoie ailleurs")
         objet = self.tableau(now).resoudre(cible).objet if cible is not None else None
         if objet is not None:
-            # Un ordre de DAVID : pas soumis à « atteignable » (il voit ce qu'il désigne) ; la
-            # régie garde ses bornes (40 m, route coupée). Cible = le NOM du tableau. Son
+            # Un ordre de DAVID : pas soumis à « atteignable » (il voit ce qu'il désigne) ; ni
+            # atteignable ni par_etapes : bornes de la régie (40 m, route). Cible = NOM du tableau. Son
             # « ignore » d'avant sur cet objet tombe : son ordre le plus récent gagne (S1).
             self.ignores.pop(objet.nom, None)
             self._ordre({"action": "aller_voir", "cible": objet.nom, "cmd": "va_la"}, now,
@@ -1686,15 +1685,16 @@ class Selecteur:
             etapes = [commande(self.deplacements, "aller_voir", objet=c.cible,
                                **({"id": objet.id} if objet is not None else {}))]
         elif c.action == "bouche":
-            loin = self._objet_par_etapes(c.detail["demande"], now) if origine == DAVID else None
-            if loin is not None:
-                return self._commencer_approche(c, loin, now, origine)
             etapes = [c.detail["demande"]]   # TELLE QUELLE (origine comprise) : le chat apparie la réponse
         else:
             return False
         if c.action != "bouche":
             # Lot S1 : la demande au régisseur porte l'origine de qui la fait.
             etapes = [dict(etape, origine=origine) for etape in etapes]
+        # Un « aller voir » de DAVID (bouche, ou va_la de la console depuis T158) vers un objet par_etapes.
+        loin = self._objet_par_etapes(etapes[-1], now) if origine == DAVID else None
+        if loin is not None:
+            return self._commencer_approche(c, loin, etapes[-1], now, origine)
         etapes = [approche.marquer_deja_la(etape, self.tableau(now)) for etape in etapes]
         # Une reprise déjà armée ATTEND la fin du geste (_reprise_due) ; sa fin la ré-arme.
         e = Engagement(c, now, now + r.get("durees_s.deplacement_max") * len(etapes), origine, etapes=etapes)
@@ -1703,15 +1703,15 @@ class Selecteur:
         return True
 
     # ================================================================ approche par étapes (S4-d suite)
-    def _commencer_approche(self, c: Candidat, o, now: float, origine: str) -> bool:
-        """« Aller voir » de David vers un objet au-delà de la portée : la suite commence (cf.
-        docstring de module, APPROCHE PAR ÉTAPES). Le geste suivi par la bouche reste SA demande."""
+    def _commencer_approche(self, c: Candidat, o, demande: dict, now: float, origine: str) -> bool:
+        """« Aller voir » de David (bouche, ou va_la de la console depuis T158) au-delà de la portée : la suite
+        commence (docstring de module, APPROCHE PAR ÉTAPES). Le geste suivi reste `demande`, origine comprise."""
         e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
-                                                       "derniere": None})
+                                                       "derniere": None, "demande": demande})
         self.en_cours = e
         self._desarmer_reprise("approche par étapes : seul David le relancera")
         self.loin_de_sa_route = True
-        self._noter_geste(c.detail["demande"], corps_etat.GESTE_EN_COURS, None, None, now)
+        self._noter_geste(demande, corps_etat.GESTE_EN_COURS, None, None, now)
         self._journal("approche", f"« {o.nom} » est {tableau_objets.ou_dit(o) or 'loin'}, au-delà de "
                       f"{tableau_objets.PORTEE_M:g} m : il y va par étapes d'au plus {tableau_objets.ETAPE_MAX_M:g} m, "
                       "et regarde où il en est à chaque arrêt", id=o.id, distance_m=o.distance_m)
@@ -1722,7 +1722,7 @@ class Selecteur:
         a = e.approche
         a["rang"] += 1
         a["distance"], a["derniere"] = o.distance_m, None
-        etape = approche.marquer_deja_la(approche.etape(e.candidat.detail["demande"], a["rang"]), self.tableau(now))
+        etape = approche.marquer_deja_la(approche.etape(a["demande"], a["rang"]), self.tableau(now))
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))
@@ -1730,7 +1730,7 @@ class Selecteur:
     def _approche_suivante(self, e: Engagement, now: float) -> None:
         """Une étape (pas la dernière) est arrivée : le tableau est RELU, et la suite ne continue
         que si toutes les gardes passent (approche.raison_d_arret)."""
-        a, demande = e.approche, e.candidat.detail["demande"]
+        a, demande = e.approche, e.approche["demande"]
         tableau = self.tableau(now)
         o = tableau.par_id(demande.get("id"))
         raison = approche.raison_d_arret(

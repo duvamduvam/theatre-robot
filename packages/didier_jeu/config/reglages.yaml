@@ -161,7 +161,8 @@ durees_s:
   regarder: 3.0           # tenue du « regarder » (hold_ms du topic look)
   expression_defaut: 5.0  # séquence sans `duration`
   expression_marge: 2.0   # fin de séquence attendue (animation_state "") + marge
-  deplacement_max: 70.0   # attente de route_goto_result (GOTO_TIMEOUT_S 60 + marge ; au-delà, plafond ci-dessous)
+  deplacement_max: 70.0   # attente de route_goto_result (au-delà, plafond ci-dessous) ; budget goto.py :
+                          # max(60 s, distance / TOUR_MIN_MS), 100 s pour une étape de 10 m
   deplacement_plafond: 480.0 # tant que la route roule le geste (« goto ») : on attend SA fin,
                           # bornée par elle (tour le plus long : 60 + 2π·6 / 0,1 ≈ 437 s, goto.py) ;
                           # séance du 29/11 : le tour du banc (130 s) était déclaré fini à 70 s

@@ -40,7 +40,8 @@ from conftest import fabriquer
 from theatre_contrats import corps_etat
 from theatre_contrats.objets import Objet, Tableau
 
-from test_selecteur import GO_DAVID, GO_DIDIER, STOP_DAVID, STOP_DIDIER, jouer, journal, moves
+from test_selecteur import (GO_DAVID, GO_DIDIER, PIVOT_LUBIE, STOP_DAVID, STOP_DIDIER, _poi, jouer, journal,
+                            marche, moves)
 from test_corps_etat_jeu import ARME, VERROU
 from test_reponse_bouche import bouche, reponses
 
@@ -466,3 +467,92 @@ def test_s4f_seuil_deja_la_au_cm(distance, azimut, effet, marque):
     out = jouer(s, 0.0, 2.0, [(0.0, scene), (0.5, tableau(_proche(distance, azimut))), (1.0, bouche(AV))])
     assert reponses(out)[0][1]["effect"] == effet
     assert moves(out) == [(1.0, AV if marque is None else dict(AV, deja_la=marque))]
+
+
+# ================================================================ va_la de la console par étapes (T158, 22/12)
+# Relecture adverse de T157 : un « va là » de la console vers un objet lointain partait d'une traite
+# (budget de goto jusqu'à 392 s pour 40 m, calage aveugle à fader bas, T146). Il passe désormais par
+# la même approche par étapes que la voix (même critère : objet `par_etapes` du tableau).
+# Mutant vérifié à la main (22/12), il rougit : aiguillage retiré de _executer (seule la bouche part en
+# étapes) -> test_t158_va_la_console_banc_a_22_m_par_etapes, test_t158_stop_de_didier_coupe_la_suite_du_va_la.
+VA_LA = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"}
+
+
+def console_va_la(s, t):
+    s.sur_console({"cmd": "va_la", "cible": "le banc"}, t)
+
+
+def accepte_va_la(rang, derniere=False):
+    return lambda s, t: (s.sur_move_reply({"demande": dict(VA_LA, etape=rang), "effect": "accepted", "reason": None,
+                                           "name": "banc", "source": "director", "derniere": derniere}, t),
+                         s.sur_route_state("goto", t))
+
+
+def test_t158_va_la_console_banc_a_22_m_par_etapes():
+    """Banc à 22,3 m : étape 1 (le régisseur l'arrête à au plus 10 m de plus près), tableau relu, étape 2
+    (la dernière), arrivée. Origine DAVID portée par chaque étape et par le geste ; rien dit à la bouche."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 40.0, [(0.0, scene), (1.0, console_va_la), (1.1, accepte_va_la(1)),
+                               (20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte_va_la(2, True)),
+                               (30.0, tableau(banc(2.5))), (30.0, arrive(9.8))])
+    assert moves(out) == [
+        (1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 1}),
+        (20.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 2})]
+    assert geste(s) == {"demande": VA_LA, "etat": "arrive", "raison": None, "parcouru_m": 19.8}
+    assert s.reprise is None and s.loin_de_sa_route
+    assert reponses(out) == []
+    assert [(p["origine"], p["action"], p["cible"]) for _, p in journal(out, "ordre")] == [
+        ("david", "aller_voir", "banc")]
+    assert [p["pourquoi"] for _, p in journal(out, "approche")] == [
+        "« banc » est à 22 m devant toi, au-delà de 10 m : il y va par étapes d'au plus 10 m, "
+        "et regarde où il en est à chaque arrêt",
+        "étape 1 finie : « banc » est à 12 m devant toi, il repart vers lui (étape 2)"]
+
+
+def test_t158_va_la_console_banc_proche_goto_direct():
+    """Banc à 8 m (atteignable, pas par_etapes) : un seul « aller voir », sans `etape`, comme avant T158."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(8.0))), (1.0, console_va_la)])
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"})]
+    assert journal(out, "approche") == []
+
+
+def test_t158_stop_de_didier_coupe_la_suite_du_va_la():
+    """Comme pour la voix : un stop de Didier coupe la suite du va_la, jamais suspendue ni rejouée (R4)."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 30.0, [(0.0, scene), (1.0, console_va_la), (1.1, accepte_va_la(1)),
+                               (5.0, bouche(STOP_DIDIER)), (5.2, arrive(2.0, "cancelled"))])
+    assert moves(out) == [
+        (1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 1}),
+        (5.0, STOP_DIDIER)]
+    assert s.reprise is None
+    assert [p["pourquoi"] for _, p in journal(out, "ordre_suspendu")] == [
+        "suite d'étapes coupée (aller voir « banc », étape 1) : jamais reprise seule"]
+
+
+def test_t158_initiative_de_didier_jamais_par_etapes():
+    """Seul DAVID lance une suite : un « aller voir » d'origine didier (initiative, lancé par _executer)
+    vers le banc à 22,3 m part en une seule demande, sans `etape`. Mutant : garde `origine == DAVID`
+    de l'aiguillage retirée -> rougit."""
+    from didier_jeu.scores import Candidat
+    s = fabriquer(pools={})
+    lance = lambda s, t: s._executer(Candidat("aller_voir", "banc", None, None, {}), t, "didier")  # noqa: E731
+    out = jouer(s, 0.0, 3.0, [(0.0, scene), (1.0, lance)])
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "didier"})]
+    assert journal(out, "approche") == []
+
+
+def test_t158_reprise_de_lubie_armee_tombe_au_va_la_lointain():
+    """Une reprise armée par SA lubie (arrêt à 4,3 s, 17,1 s de silence tiré) tombe au départ d'une
+    suite lancée par la console : aucun « go » de lui-même ensuite. Mutant : désarmement de
+    _commencer_approche limité à la bouche -> rougit."""
+    arme, apres = [], []
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 60.0, [(0.0, marche), (0.0, lambda s, t: s.sur_corps_sur(ARME, t)), (1.0, _poi("anneaux")),
+                               (6.0, tableau(banc(22.3))), (6.9, lambda s, t: arme.append(s.reprise is not None)),
+                               (7.0, console_va_la), (7.1, lambda s, t: apres.append(s.reprise)),
+                               (7.1, accepte_va_la(1)), (10.0, arrive(2.0, "aborted", "stalled"))])
+    assert arme == [True] and apres == [None]
+    assert moves(out) == [(4.3, PIVOT_LUBIE("anneaux")), (7.0, dict(VA_LA, etape=1))]
+    assert s.reprise is None and s.loin_de_sa_route
+
