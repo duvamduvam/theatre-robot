@@ -164,6 +164,9 @@ def scad() -> str:
                 cc = {"BOR": "#27ae60", "IDC": "#2c3e50", "HDR": "#34495e", "RCA": "#d4ac0d"}[L.CONNECTEURS[nom][j][3]]
                 o.append(f"boite([{c['centre'][0]:.1f}, {c['centre'][1]:.1f}, {c['centre'][2]:.1f}], "
                          f"[{tc[0]:.1f}, {tc[1]:.1f}, {c['haut']}], \"{cc}\");")
+            for pc in L.pieces_pca() if nom == "moteurs" else []:
+                c, tt = pc["centre"], pc["taille"]
+                o.append(f"boite([{c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}], [{tt[0]}, {tt[1]}, {tt[2]}], \"{pc['couleur']}\");")
         elif nom in L.BOITES:             # boîte imprimée : coque + embases, fusibles, cosses à leur place
             o.append(f"boite([{p[0]}, {p[1]}, {p[2]}], [{t[0]}, {t[1]}, {t[2]}], \"#bdc3c7\");")
             for pc in L.pieces_boite(nom):
