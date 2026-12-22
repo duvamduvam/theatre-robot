@@ -142,6 +142,10 @@ Sûreté (tests gravés + mutation) :
   60 s ; T157 (22/12, séance s1g du 19/12) : une étape d'~10 m, roulée droit à ~0,2 m/s après
   ~15 s de pivot, abandonnée `timeout` à 9,53 m. Même règle que l'approche du tour (16/11) :
   100 s pour 10 m. « Tourner » et « avancer » gardent leurs délais.
+  T158 (22/12, relecture adverse de T157) : le sélecteur n'envoie plus d'une traite un objet que le
+  tableau dit `par_etapes` (position sûre, au-delà de 10 m), ni pour la voix ni pour le « va là » de
+  la console : il y va par étapes d'au plus 10 m (`didier_jeu/approche.py`), chacune bornée à ~100 s.
+  Le « va là » d'un objet à portée, ou de position non sûre, part encore en un seul goto (≤ 40 m).
 - Jamais `ABS_MAX_LIN` / `ABS_MAX_ANG` dépassés (bornes de contracts.py).
 - Calage → abandon `stalled`, zéro : en avance (`v` > 0,1 m/s et moins de 0,05 m en 2 s) comme
   en pivot (`v` ≤ 0,1, `|ω|` > 0,2 rad/s et moins de 0,05 rad en 2 s). Contrôle commun à toute
