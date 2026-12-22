@@ -118,7 +118,6 @@ def _lisse(cote: int, z: float) -> list:
 # Lumières des plaques : code → (étage, x, y, longueur x, largeur y). Seuls endroits où un fil
 # traverse une plaque (hors cheminées du recul) ; chacune est aussi un chemin (verticale).
 LUMIERES = {
-    "LUM-320": (320, 30, 60, 30, 40),      # §12.8 point 11 : A02 et A03 vers le VoiceTone, devant la carte Audio
     "LUM-430": (430, -40, 35, 12, 60),     # nappe GPIO du Pi 4 (L01) et son 5 V (P22), derrière le Pi 4 (H : à caler sur le support)
     "LUM-430D": (430, -32, -104, 26, 8),   # H : nappe L03 « verticale à l'aplomb, à droite » de la pile (§12.4) — passage à valider
 }
@@ -154,6 +153,8 @@ CHEMINS: dict[str, dict] = {
                           (*COL_P, Z_RAIL)]},
     # bord avant de la plaque 430, dessous (serre-câbles) : les prises des Pi y arrivent
     "BORD-430": {"points": [(58, -Y_LAT, 420), (58, Y_LAT, 420)]},
+    # dessous de la plaque 320, bord droit (serre-câbles, 22/12) : de COL-P aux prises du routeur
+    "SOUS-320": {"points": [_a(COL_P, 300), (-60, -138, 300), (48, -138, 300)]},
     "DOS": {"points": [(-185, 45, 345), (-145, 45, 345)], "traversee": True},   # œillets du pan arrière
     "TETE-D": {"points": [_a(COL_P, 560), _a(COL_P, 600), (-20, -40, 640), (-20, -40, 700)]},
     "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
@@ -282,8 +283,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     # Audio : pan GAUCHE, 2 rangées, de 100 à 233 (rail séparé, §12.6 point 4).
     "boite_distribution": (0, -145, 141.6),
     "dist_audio": (20, 145, 166.6),
-    # routeur contre le pan arrière, centré, de 40 à 145, devant la ceinture basse (25 d'épaisseur)
-    "routeur": (-112.5, 0, 92.5),
+    # routeur À PLAT sous la plaque 320, à droite (22/12 : il a laissé le pan arrière au VoiceTone),
+    # sous la carte Moteurs et non sous la carte Audio (parasites 4G) ; prises et voyants vers la
+    # porte, en retrait de 32 du bord de la plaque pour les fiches RJ45 ; 7 d'air au-dessus (ailettes)
+    "routeur": (-20, -62.5, 285.5),
     # étages — pile Puissance-sur-Sécurité au fond de 430, CENTRÉE (H1 mesuré 20/12 : servos à 90
     # vers l'intérieur des deux côtés, il reste 20 de chaque côté de la pile), cartes Moteurs et Audio au fond de 320
     "securite": (X_CARTES, 0, Z_ETAGE_HAUT),            # pile : Sécurité dessous…
@@ -295,9 +298,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "moteurs": (X_CARTES, -51, Z_ETAGE_MILIEU),           # à l'aplomb de la pile (décision 05/11)
     "moteurs_j53": (X_CARTES, -101, Z_ETAGE_MILIEU),      # H : arrivée de la nappe L03, bord droit
     "audio": (X_CARTES, 53, Z_ETAGE_MILIEU),
-    # VoiceTone (140 × 90 × 60) pendu sous la plaque 320, bord avant, molettes vers la porte,
-    # prises vers la gauche (à 15 du pan gauche : 10 cm de câble d'alimentation)
-    "voicetone": (17, 75, 285),
+    # VoiceTone (140 × 90 × 60) DEBOUT au fond (David, 22/12), contre le pan arrière, au-dessus de la
+    # ceinture basse (70) : de 75 à 215, molettes vers la porte, prises EN HAUT (octaver.jpg) ;
+    # ses fiches montent jusqu'à ≈ 285, il reste 30 sous l'étage 320
+    "voicetone": (-129, 0, 145),
     # servos des bras (ASME) à l'intérieur, sous la tablette, contre les pans latéraux (§12.2) :
     # H1 MESURÉ par David le 20/12 : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 de haut
     # (depuis le haut de la caisse) ; 100 de long centrés sur l'épaule reste H (non mesuré)
@@ -349,7 +353,7 @@ TAILLES = {
     "barre_caisse": (100, 20, 40),      # barre 24 V permanente de la caisse
     "boite_distribution": (106.2, 30, 133.25),   # boite-bornier.scad, BOITE="controle" : 5 rangées
     "dist_audio": (46.2, 30, 133.25),            # boite-bornier.scad, BOITE="audio" : 2 rangées
-    "routeur": (45, 105, 100),          # mesuré 105 × 45 × 100
+    "routeur": (100, 105, 45),          # mesuré 105 × 45 × 100, à plat
     "prise_230": (30, 50, 30),          # ≈ embase secteur avec interrupteur
     "pont_chargeur": (100, 210, 3),     # ≈ pont vissé au-dessus du pack
     "chargeur": (95, 190, 47),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 (fiche), à plat
@@ -360,7 +364,7 @@ TAILLES = {
     "moteurs": (100, 100, 20),
     "audio": (100, 100, 20),
     "odometrie": (15, 70, 50),          # ≈ debout
-    "voicetone": (90, 140, 60),         # VoiceTone C1 : 140 × 90 × 60
+    "voicetone": (60, 90, 140),         # VoiceTone C1 : 140 × 90 × 60, debout
     "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
     "servo_bras_d": (100, 90, 95),
     "blx4": (60, 100, 40),              # ≈
@@ -415,7 +419,7 @@ GENRES = {  # pas entre broches, largeur, hauteur au-dessus de la carte ; axe de
 # décalage (x, y) dans le modèle. Sécurité et Moteurs : J52 / J53 au bord droit (nappe L03,
 # §12.4) ; Puissance : tournée de 180° sur la Sécurité (J50 au-dessus de J51, check_stack.py).
 # Il en sort : borniers de puissance (J20, J36-J38) côté pan arrière, près de COL-P.
-# Audio : H, RCA vers la porte (lumière LUM-320 devant la carte).
+# Audio : H, RCA vers la porte.
 ORIENT_CARTE = {
     "securite": lambda u, v: (-v, -u), "moteurs": lambda u, v: (-v, -u),
     "puissance": lambda u, v: (v, u), "audio": lambda u, v: (-u, v),
@@ -640,6 +644,25 @@ def _depart_boite(nom: str, q: tuple) -> list[tuple]:
     return [q, (q[0], y, q[2]), (q[0], y, z)]
 
 
+# Appareils dont les prises sont sur une face CONNUE (22/12), et non sur celle tournée vers le fil :
+# VoiceTone, dessus, dans l'ordre lu sur octaver.jpg (MIC, OUT, POWER de gauche à droite vu de la
+# porte, donc de −y à +y) ; routeur, face avant vers la porte (ordre des prises : H).
+FICHES = {   # repère → (décalage y depuis le centre, longueur de fiche droite)
+    "voicetone": {"A02": (-28, 70), "A03": (0, 70), "P30": (26, 40), "G27": (30, 40)},
+    "routeur": {"P14": (-44, 20), "G18": (-39, 20), "L16": (-20, 25), "L17": (-4, 25)},
+}
+
+
+def _fiche(nom: str, rep: str) -> tuple[tuple, tuple]:
+    """(prise, bout de la fiche) d'un fil sur un appareil de FICHES."""
+    (dy, longueur), p, t = FICHES[nom][rep], PTS[nom], TAILLES[nom]
+    if nom == "voicetone":
+        q = (p[0], p[1] + dy, p[2] + t[2] / 2)
+        return q, (q[0], q[1], q[2] + longueur)
+    q = (p[0] + t[0] / 2, p[1] + dy, p[2])
+    return q, (q[0] + longueur, q[1], q[2])
+
+
 def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") -> tuple:
     """Point où le fil se branche : connecteur de carte (KiCad) si le texte le nomme, sinon une
     borne sur la face de l'appareil tournée vers `vers`, rangée selon `_rangs`."""
@@ -657,6 +680,8 @@ def borne(nom: str, texte: str, vers, rep: str | None = None, cote: str = "de") 
         return p
     if nom in ORIENTEES:                     # boîte à −45° : bornier sur son petit côté bas
         return borne_orientee(nom, rep, cote)
+    if rep in FICHES.get(nom, {}):
+        return _fiche(nom, rep)[0]
     if (rep, nom) in PLACES:                 # boîte imprimée : le fil a SON emplacement sur la grille
         return place_boite(nom, *PLACES[(rep, nom)])["borne"]
     d = [vers[i] - p[i] for i in range(3)]
@@ -680,6 +705,9 @@ def depart(nom: str, q: tuple, vers: tuple) -> list[tuple]:
         return _depart_boite(nom, q)         # le fil file à la verticale (départs en haut, entrées en bas)
     if nom == "moteurs" and q in _bornes_pca():
         return _depart_pca(q)
+    for rep in FICHES.get(nom, {}):          # la fiche sort droit avant que le câble tourne
+        if _fiche(nom, rep)[0] == q:
+            return list(_fiche(nom, rep))
     carte = {"securite_j52": "securite", "moteurs_j53": "moteurs"}.get(nom, nom)
     if carte not in CONNECTEURS:
         return [q]
