@@ -757,7 +757,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 | Bande | Appareil | Position proposée | Pourquoi | Statut |
 |---|---|---|---|---|
 | Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
-| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur un pont vissé **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
+| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur deux chevalets imprimés **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
 | Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible et relais à l'avant de l'allée (22/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
@@ -1065,7 +1065,7 @@ on le sort. Les défauts trouvés et leur correction :
 | COL-D dans la SD-50 12 V | la colonne commence à 12 |
 | 24 V des SmartDrive (40 A) faisant le tour de la caisse | tout droit par CAI-SD : P05 80 → 60 cm, P06 65 → 50, G06 80 → 60, G08 65 → 45 |
 | L16 à travers le Pi 5, L14 et L15 à travers les moteurs, P01 à travers une boîte | trajets corrigés |
-| VoiceTone, routeur et SD-50 sans support | volumes réservés (dosseret et tablette, deux joues, joues du râtelier) ; pièces à dessiner |
+| VoiceTone, routeur et SD-50 sans support | pièces dessinées, §12.10 |
 | Goulottes dessinées en tubes de couleur, prises pour des câbles | grises, à leur vraie section, à plat contre leur pan |
 
 **Contrôles ajoutés** (`agencement_3d.py`, éprouvés par `test_agencement.py`) : goulottes à 45°
@@ -1081,3 +1081,16 @@ fiches et leur rayon de courbure, ni un fil qui traverse un appareil.
 4. Place du capteur inductif des roues : dedans ou dehors.
 5. De quel côté le pack sort ses câbles (bout droit supposé).
 6. Coup-de-poing à gauche (décidé) ou à droite, près de la carte Sécurité (recommandé, fil plus court).
+
+### 12.10 Supports imprimés et ordre de montage (22/12)
+
+Toutes les pièces sont dessinées dans `plans/elec/supports-interieur` (dépôt didier-atelier), dans le repère de
+`longueurs.py`. Son README donne l'ordre de montage du bas vers le haut, la visserie et le perçage du fond.
+
+| Défaut trouvé en les dessinant | Correction |
+|---|---|
+| Rien ne portait le chargeur (« pont » de principe, 1 mm au-dessus du pack) | deux chevalets, 5 mm d'air |
+| Pattes des boîtes « caisse » et « moteurs » dans le pack et le fusible général | plus de pattes : un pied chacune, 2 vis prises d'en haut |
+| Boîtes « contrôle » et « moteurs » : rangées imprimées dans l'ordre inverse du plan | pièces en miroir |
+
+Contrôle : chaque pièce croisée avec tous les appareils, goulottes et autres pièces, aucune ne se touche.
