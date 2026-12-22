@@ -325,8 +325,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     # entre COL-C et COL-P ; sous l'étage 430 (z 360-420). Pan de 18, épaisseur du klaxon 60.
     "klaxon": _a(diag(-1, 0, -(18 + 30)), 390),
     # relais auto 12 V du klaxon (19/12 : la carte Audio ne porte plus son courant, K3 ne commande
-    # que la bobine) ; H : dehors, juste sous le klaxon ; fils par COL-D → CEINT-H → COL-P
-    "relais_klaxon": _a(diag(-1, 0, -(18 + 15)), 335),
+    # que la bobine) : DEDANS (David, 22/12), vissé sur le pan droit, au-dessus de la boîte
+    # contrôle et contre COL-P ; seuls les deux fils du klaxon (P44, G32) traversent le pan
+    "relais_klaxon": (-45, -(DEMI - 15), 255),
     "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
 }
 
