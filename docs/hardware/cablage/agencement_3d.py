@@ -268,7 +268,9 @@ def pieds_goulottes() -> list[tuple]:
 EMPORTE = {320: ("moteurs", "audio", "routeur"), 430: ("securite", "puissance", "pi4", "pi5")}
 # Ce qu'on doit pouvoir sortir par le haut, main dans le puits
 SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vision", "conv_12v",
-                    "fusible_general", "relais", "barre_caisse")
+                    "fusible_general", "relais", "barre_caisse", "barre_moteurs")
+# Les deux boîtes imprimées basculent d'abord vers l'allée : leur pied les tient par un rebord vissé au-dessus
+BASCULE = {"barre_caisse": -20, "barre_moteurs": 32}
 
 
 def sorties_bloquees() -> list[str]:
@@ -295,6 +297,7 @@ def sorties_bloquees() -> list[str]:
         return L.SUPPORTS[n.split("#")[0]][0] if "#" in n else ()
     bloc = {k: v for k, v in supports.items() if k.startswith("Support SmartDrive")}   # sort avec lui
     for n, v in [(n, appareils[n]) for n in SORT_PAR_LE_HAUT] + list(bloc.items()):
+        v = [v[0], tuple(b + BASCULE.get(n, 0) for b in v[1]), v[2]]
         for f, w in fixes.items():
             if f.split("#")[0] != n.split("#")[0] and f not in tenu(n) and v[2][1] - 0.5 <= w[2][0] < 200 and croise(v, w, (0, 1)):
                 defauts.append(f"{n} ne sort pas par le haut : {f}")

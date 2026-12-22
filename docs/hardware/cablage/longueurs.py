@@ -126,7 +126,7 @@ LUMIERES = {
 CHEMINS: dict[str, dict] = {
     "COL-P": {"points": [_a(COL_P, 0), _a(COL_P, 560)], "goulotte": True},
     "COL-C": {"points": [_a(COL_C, 0), _a(COL_C, 560)], "goulotte": True},
-    "COL-D": {"points": [_a(COL_D, 12),   # au-dessus de la SD-50 12 V, qui dépasse de 9
+    "COL-D": {"points": [_a(COL_D, 15),   # au-dessus de la SD-50 12 V, qui dépasse de 12 avec son râtelier
                _a(COL_D, 560)], "goulotte": True},
     "CEINT-B": {"points": _ceinture(57.5), "goulotte": True, "boite": True},     # de 45 à 70
     "CEINT-H": {"points": _ceinture(532.5), "goulotte": True, "boite": True},    # de 520 à 545
@@ -164,10 +164,10 @@ CHEMINS: dict[str, dict] = {
     "CAI-24": {"points": [(-30, -62, -50), (-30, -122, -50)]},                      # allée 24 V, entre les deux boîtes
     # arête du dossier des SmartDrive (serre-câbles, 22/12) : leur 24 V arrive droit sur les borniers
     "CAI-SD": {"points": [(26, -110, -26), (26, 110, -26)]},
-    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 12), (X_EPINE - 41.5, 138, 12)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 9) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
+    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 15), (X_EPINE - 41.5, 138, 15)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 12) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
     "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "goulotte": True, "boite": True},  # sous le rebord gauche
-    "CAI-AR": {"points": [(-185, -60, -20), (-185, 60, -20)]},                  # au-dessus du pack : 230 V et charge
+    "CAI-AR": {"points": [(-185, -60, -14), (-185, 60, -14)]},                  # au-dessus du pack : 230 V et charge
 }
 for _code, (_z, _x, _y, _dx, _dy) in LUMIERES.items():
     CHEMINS[_code] = {"points": [(_x, _y, _z + 10), (_x, _y, _z - 5 - 10)]}
@@ -267,23 +267,22 @@ PTS: dict[str, tuple[float, float, float]] = {
     "roue_g": (150, 206, -112),          # capteur inductif : DEHORS, contre la paroi, face à la roue (H)
     "roue_d": (150, -206, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
-    "conv_150": (-19, 172, -95),         # 9 d'air avec le moteur gauche (22/12 : il n'en restait que 1) ; SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
-    "conv_12v": (X_EPINE, 110, -70.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
-    "conv_5v_vision": (X_EPINE, 62, -70.5),
-    "conv_5v_ctrl": (X_EPINE, 14, -70.5),
+    "conv_150": (-19, 172, -90),         # 9 d'air avec le moteur gauche (22/12 : il n'en restait que 1) ; SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
+    "conv_12v": (X_EPINE, 110, -67.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
+    "conv_5v_vision": (X_EPINE, 62, -67.5),
+    "conv_5v_ctrl": (X_EPINE, 14, -67.5),
     # chaîne 24 V à droite (22/12) : les deux boîtes imprimées DEBOUT sur le fond, face à face, et une
     # allée de 85 entre elles où la main descend sur les fiches ; à l'avant de l'allée, fusible
     # général puis relais. Le 24 V va du pack au fusible, à la boîte caisse, au relais, à la boîte moteurs.
     "fusible_general": (3, -38, -120),
-    "barre_caisse": (-51, -30, -83.4),         # boîte « caisse », 24 V permanent : dos aux convertisseurs
+    "barre_caisse": (-51, -30, -79.4),         # boîte « caisse », 24 V permanent : dos aux convertisseurs
     "relais": (2, -90, -130),
-    "barre_moteurs": (-43, -145, -105.5),      # boîte « moteurs », après le relais : dos au pan droit
+    "barre_moteurs": (-40, -145, -101.5),      # boîte « moteurs », après le relais : dos au pan droit
     "pack": (-140, 0, -112),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
     # pack (§12.2) ; H3 — mesuré par David le 20/12 : 150 libres au-dessus du pack, patte comprise
     # (il en faut 75 + 3 + 47) ; le chargeur suit le pack (+5)
-    "pont_chargeur": (-142, 0, -72.5),
-    "chargeur": (-142, 0, -47),
+    "chargeur": (-142, 0, -43.5),        # sur ses deux chevalets imprimés, 5 d'air au-dessus du pack
     "prise_230": (-215, 0, -75),          # prise 230 V + interrupteur à l'ARRIÈRE de la caisse, dehors (David 22/11)
     # bas du torse : les deux boîtes IMPRIMÉES (plans/elec/bornier-distribution, choix de David du
     # 07/11 : embases vertes 2 points à brides, fusibles 5×20, cosses M5), à plat contre un pan,
@@ -365,7 +364,6 @@ TAILLES = {
     "dist_audio": (46.2, 30, 133.25),            # boite-bornier.scad, BOITE="audio" : 2 rangées
     "routeur": (100, 105, 45),          # mesuré 105 × 45 × 100, à plat
     "prise_230": (30, 50, 30),          # ≈ embase secteur avec interrupteur
-    "pont_chargeur": (100, 210, 3),     # ≈ pont vissé au-dessus du pack
     "chargeur": (95, 190, 47),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 (fiche), à plat
     "securite": (100, 100, 20),
     "puissance": (100, 100, 20),
@@ -403,18 +401,28 @@ SUPPORTS = {
                                               ((49, s * 3, -122.5), (42, 4, 45)), ((21, s * 128, -90.5), (6, 4, 119)),
                                               ((64, s * 137, -147.5), (14, 14, 5))])
        for cote, nom, s in (("gauche", "smartdrive_g", 1), ("droit", "smartdrive_d", -1))},
-    # joues dans les 10 mm d'air entre les SD-50 : elles tiennent debout sans boucher l'aération
+    # le reste : plans/elec/supports-interieur/supports.scad, dessiné dans CE repère
+    "Berceau de la SD-150": ({"conv_150"}, [((-19, 170.35, -147.5), (206, 52.3, 5)), ((-120.5, 170.35, -142.5), (3, 52.3, 15)),
+                                            ((82.5, 170.35, -142.5), (3, 52.3, 15)), ((-36, 145.45, -142.5), (172, 2.5, 15)),
+                                            *[((x, 140, -147.5), (22, 12, 5)) for x in (-70, 35)]]),
     "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v"},
-                           [((X_EPINE, y, -110), (80, 5, 80)) for y in (38, 86)]),
-    # chaise du VoiceTone : dosseret vissé au pan arrière, tablette au-dessus de la ceinture basse
-    "Support du VoiceTone": ({"voicetone"}, [((-158, 0, 128), (4, 90, 114)), ((-126, 0, 73), (60, 90, 4))]),
-    # deux joues sous la plaque 320 et une traverse : le routeur glisse vers la porte
-    "Support du routeur": ({"routeur"}, [((-20, -117, 287), (80, 3, 56)), ((-20, -8, 287), (80, 3, 56)),
-                                         ((-20, -62.5, 260.5), (30, 112, 3))]),
+                           [((-34.25, 62.65, -148.5), (103.5, 140.7, 3)), ((15.75, 62.65, -75), (3.5, 140.7, 150)),
+                            ((-85, 62.65, -142.5), (2, 140.7, 15)),
+                            *[((-34.25, y, -110), (103.5, e, 80)) for y, e in ((-6.6, 2.2), (38, 5), (86, 5), (131.25, 3.5))]]),
+    **{f"Chevalet du chargeur {cote}": ({"chargeur"}, [((-142, s * 109.5, -68.5), (102, 75, 3)), ((-191.75, s * 109.5, -62.5), (2.5, 75, 15)),
+                                                       ((-92.25, s * 109.5, -65.5), (2.5, 75, 9)), ((-142, s * 97.3, -65.5), (102, 3, 9)), ((-159, s * 145, -108.5), (68, 4, 83)),
+                                                       ((-159, s * 157.5, -148), (68, 29, 4))])
+       for cote, s in (("gauche", 1), ("droit", -1))},
+    "Pied de la boite caisse": ({"barre_caisse"}, [((-51, -37, -148), (73, 52, 4)), ((-51, -13, -77.3), (73, 4, 145.4)), ((-51, -19.5, -10.4), (73, 17, 4))]),
+    "Pied de la boite moteurs": ({"barre_moteurs"}, [((-40, -138, -148), (93, 52, 4)), ((-40, -162, -99.3), (93, 4, 101.4)), ((-40, -155.5, -54.6), (93, 17, 4))]),
+    # dosseret vissé au pan arrière, tablette au-dessus de la ceinture basse, sangle
+    "Support du VoiceTone": ({"voicetone"}, [((-158, 0, 130.5), (4, 122, 119)), ((-126, 0, 73), (68, 98, 4)), ((-93.75, 0, 76.5), (3.5, 98, 11))]),
+    # berceau sous la plaque 320 : le routeur glisse vers la porte
+    "Support du routeur": ({"routeur"}, [((-26.5, -117, 287.5), (93, 3, 55)), ((-26.5, -8, 287.5), (93, 3, 55)), ((-26.5, -62.5, 261.5), (93, 112, 3)),
+                                         ((-26.5, -112.25, 313), (93, 12.5, 4)), ((-26.5, -12.75, 313), (93, 12.5, 4))]),
     # les rails ne tiennent les plaques que sur leurs 86 mm avant, les cartes pèsent derrière :
     # la plaque se pose à l'arrière sur ce taquet du pan arrière (elle coulisse dessus)
-    "Appui arriere 320": (set(), [((-150, 0, 307.5), (20, 100, 15))]),
-    "Appui arriere 430": (set(), [((-150, 0, 417.5), (20, 100, 15))]),
+    **{f"Appui arriere {e}": (set(), [((-150, 0, e - 15.5), (20, 100, 21)), ((-158, 0, e - 32.5), (4, 100, 13))]) for e in (320, 430)},
 }
 
 # Vraie section des goulottes à lamelles : 25 de profondeur, 25 ou 40 le long du pan (§12.3)
