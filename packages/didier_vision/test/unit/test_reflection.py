@@ -400,6 +400,9 @@ def test_prompt_regles_gravees_s4d():
         """- Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction """
         """ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin qui l'intrigue : """
         """"s_arreter", et il en parle sans prétendre la voir.""",
+        """- Quand « Ton corps maintenant » dit que Didier est en plein geste vers un objet, il y va : cet objet """
+        """n'est pas une chose loin qui l'arrête, jamais "s_arreter" pour lui, et ta direction ne dit jamais """
+        """qu'il ne peut pas y aller.""",
         "- Didier n'a pas de carte, il ne parle jamais de carte : ta direction ne dit jamais « carte ».",
         """- Objet neuf d'abord : préfère un objet absent des « objets déjà commentés ». Deux relances au plus """
         """sur un même objet ; un objet « assez commenté », n'y reviens que si quelqu'un en parle dans la """
@@ -416,6 +419,17 @@ def test_memoire_dans_les_messages():
     content = _build(memoire="Objets déjà commentés : grue (1 fois).")[1]["content"]
     assert "Mission :\nMission : x.\n\nTa mémoire :\nObjets déjà commentés : grue (1 fois)." in content
     assert "Ta mémoire" not in _build()[1]["content"] and "Ta mémoire" not in _build(memoire="")[1]["content"]
+
+
+def test_corps_dans_les_messages_t156():
+    # T156 : la phrase de corps/etat, sous la perception, titre et texte EXACTS.
+    phrase = "Tu es en plein geste : aller voir « table basse »."
+    content = _build(corps=phrase)[1]["content"]
+    assert "Perception :\nPersonne en vue.\n\nTon corps maintenant :\n" + phrase + "\n\nMission :" in content
+
+
+def test_corps_absent_messages_identiques_t156():
+    assert _build(corps=None) == _build() == _build(corps="")
 
 
 # --- T112 : la direction d'un tour spontané porte « vu » ou « carte » pour son objet -----------

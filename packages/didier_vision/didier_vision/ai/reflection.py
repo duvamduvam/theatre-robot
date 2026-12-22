@@ -80,6 +80,7 @@ Règles :
 - Tu ne pilotes pas le corps : jamais de consigne de mouvement brusque ou dangereux.
 - Ta direction ne fait faire à Didier que parler, et s'arrêter par l'action "s_arreter". Jamais chercher, aller quelque part, se tourner, regarder une chose, lire, prendre, ouvrir, fouiller ni ramasser : il ne le fera pas, et il dirait le faire. Ce dont on lui parle sans qu'il l'ait vu (une lettre, un objet loin), il ne l'a pas vu.
 - Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin qui l'intrigue : "s_arreter", et il en parle sans prétendre la voir.
+- Quand « Ton corps maintenant » dit que Didier est en plein geste vers un objet, il y va : cet objet n'est pas une chose loin qui l'arrête, jamais "s_arreter" pour lui, et ta direction ne dit jamais qu'il ne peut pas y aller.
 - Didier n'a pas de carte, il ne parle jamais de carte : ta direction ne dit jamais « carte ».
 - Objet neuf d'abord : préfère un objet absent des « objets déjà commentés ». Deux relances au plus sur un même objet ; un objet « assez commenté », n'y reviens que si quelqu'un en parle dans la transcription.
 - Les « directions fermées » ont été jouées ou sont passées : n'en redonne jamais une, ni la même idée en d'autres mots.
@@ -195,13 +196,17 @@ class TraceObjets:
             logger.info("tableau objets réflexion : %s", ligne or "(aucun)")
 
 
+CORPS_TITRE = "Ton corps maintenant :"
+
+
 def build_messages(transcript, perception: str, mission_summary: str,
                    instruction: Optional[str], demande: Optional[str],
                    image_jpeg: Optional[bytes], *, partner: Optional[str],
                    destination: str, persona: Optional[str] = None,
                    camera_is_partner: bool = False,
                    passing_poi: Optional[str] = None, objets: Optional[str] = None,
-                   memoire: Optional[str] = None, repertoire=None) -> list:
+                   memoire: Optional[str] = None, repertoire=None,
+                   corps: Optional[str] = None) -> list:
     """Messages `system` + `user` de l'appel. `transcript` : liste de
     {"role": "david"|"didier", "text"[, "faux": <ce qui est vrai>]} (les TRANSCRIPT_MAX_LINES
     dernières sont gardées ; « faux », lot S4-g, ajoute MARQUE_FAUX à la ligne).
@@ -226,7 +231,9 @@ def build_messages(transcript, perception: str, mission_summary: str,
     MemoireDirections.texte) : objets déjà commentés et directions fermées, section « Ta
     mémoire ». `repertoire` (lot I3-0, liste d'impro.EntreeRepertoire ; None = le jeu n'est pas
     offert, messages d'avant inchangés) : prompt en variante « jeu » et section « Ce que ton corps
-    sait jouer maintenant » sous la perception. Image jointe en data-URL JPEG base64."""
+    sait jouer maintenant » sous la perception. `corps` (T156 : la phrase FRAÎCHE de corps/etat,
+    None = absente ou périmée, messages d'avant inchangés) : section CORPS_TITRE sous la perception,
+    pour que le metteur en scène ne contredise pas un geste en cours. Image jointe en data-URL JPEG base64."""
     lines = []
     for entry in list(transcript)[-TRANSCRIPT_MAX_LINES:]:
         label = _ROLE_LABELS.get(entry.get("role"))
@@ -247,6 +254,8 @@ def build_messages(transcript, perception: str, mission_summary: str,
         "Transcription récente :\n" + ("\n".join(lines) if lines else "(rien de dit pour l'instant)"),
         "Perception :\n" + perception_text,
     ]
+    if corps:
+        sections.append(CORPS_TITRE + "\n" + corps)
     if repertoire is not None:
         sections.append(jeu_section(repertoire))
     sections.append("Mission :\n" + (mission_summary or "(aucune)"))

@@ -414,8 +414,11 @@ class ReflectionNode(Node):
             tableau = self._tableau[0]
             objets = reflection.objets_ligne(tableau)
         self._trace_objets.noter(objets)
+        # Corps frais (même péremption que pour le vérificateur) : le metteur en scène le lit (T156).
+        corps = self._corps[0] if self._corps is not None \
+            and now - self._corps[1] <= corps_etat.PEREMPTION_S else None
         return dict(
-            objets=objets, tableau=tableau, memoire=self._directions.texte(),
+            corps=corps, objets=objets, tableau=tableau, memoire=self._directions.texte(),
             transcript=list(self._transcript), perception=self._board.perception_text(now),
             mission_summary=self._mission.summary(), instruction=self._instruction,
             demande=demande, demande_retry=demande_retry, image=image, used_image=used_image,
@@ -431,7 +434,7 @@ class ReflectionNode(Node):
                 inputs["instruction"], inputs["demande"], inputs["image"],
                 partner=self._partner, destination=self._destination,
                 persona=inputs["persona"], passing_poi=inputs["passing_poi"], objets=inputs["objets"],
-                memoire=inputs["memoire"],
+                memoire=inputs["memoire"], corps=inputs["corps"],
                 camera_is_partner=camera_is_partner_effective(
                     self._camera_is_partner, self._camera_source))
             if job.deep:
