@@ -466,3 +466,63 @@ def test_s4f_seuil_deja_la_au_cm(distance, azimut, effet, marque):
     out = jouer(s, 0.0, 2.0, [(0.0, scene), (0.5, tableau(_proche(distance, azimut))), (1.0, bouche(AV))])
     assert reponses(out)[0][1]["effect"] == effet
     assert moves(out) == [(1.0, AV if marque is None else dict(AV, deja_la=marque))]
+
+
+# ================================================================ va_la de la console par étapes (T158, 22/12)
+# Relecture adverse de T157 : un « va là » de la console vers un objet lointain partait d'une traite
+# (budget de goto jusqu'à 392 s pour 40 m, calage aveugle à fader bas, T146). Il passe désormais par
+# la même approche par étapes que la voix (même critère : objet `par_etapes` du tableau).
+# Mutant vérifié à la main (22/12), il rougit : aiguillage retiré de _executer (seule la bouche part en
+# étapes) -> test_t158_va_la_console_banc_a_22_m_par_etapes, test_t158_stop_de_didier_coupe_la_suite_du_va_la.
+VA_LA = {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"}
+
+
+def console_va_la(s, t):
+    s.sur_console({"cmd": "va_la", "cible": "le banc"}, t)
+
+
+def accepte_va_la(rang, derniere=False):
+    return lambda s, t: (s.sur_move_reply({"demande": dict(VA_LA, etape=rang), "effect": "accepted", "reason": None,
+                                           "name": "banc", "source": "director", "derniere": derniere}, t),
+                         s.sur_route_state("goto", t))
+
+
+def test_t158_va_la_console_banc_a_22_m_par_etapes():
+    """Banc à 22,3 m : étape 1 (le régisseur l'arrête à au plus 10 m de plus près), tableau relu, étape 2
+    (la dernière), arrivée. Origine DAVID portée par chaque étape et par le geste ; rien dit à la bouche."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 40.0, [(0.0, scene), (1.0, console_va_la), (1.1, accepte_va_la(1)),
+                               (20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, accepte_va_la(2, True)),
+                               (30.0, tableau(banc(2.5))), (30.0, arrive(9.8))])
+    assert moves(out) == [
+        (1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 1}),
+        (20.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 2})]
+    assert geste(s) == {"demande": VA_LA, "etat": "arrive", "raison": None, "parcouru_m": 19.8}
+    assert reponses(out) == []
+    assert [(p["origine"], p["action"], p["cible"]) for _, p in journal(out, "ordre")] == [
+        ("david", "aller_voir", "banc")]
+    assert [p["pourquoi"] for _, p in journal(out, "approche")] == [
+        "« banc » est à 22 m devant toi, au-delà de 10 m : il y va par étapes d'au plus 10 m, "
+        "et regarde où il en est à chaque arrêt",
+        "étape 1 finie : « banc » est à 12 m devant toi, il repart vers lui (étape 2)"]
+
+
+def test_t158_va_la_console_banc_proche_goto_direct():
+    """Banc à 8 m (atteignable, pas par_etapes) : un seul « aller voir », sans `etape`, comme avant T158."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(8.0))), (1.0, console_va_la)])
+    assert moves(out) == [(1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david"})]
+    assert journal(out, "approche") == []
+
+
+def test_t158_stop_de_didier_coupe_la_suite_du_va_la():
+    """Comme pour la voix : un stop de Didier coupe la suite du va_la, jamais suspendue ni rejouée (R4)."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 30.0, [(0.0, scene), (1.0, console_va_la), (1.1, accepte_va_la(1)),
+                               (5.0, bouche(STOP_DIDIER)), (5.2, arrive(2.0, "cancelled"))])
+    assert moves(out) == [
+        (1.0, {"cmd": "aller_voir", "objet": "banc", "id": "carte/banc", "origine": "david", "etape": 1}),
+        (5.0, STOP_DIDIER)]
+    assert s.reprise is None
+    assert [p["pourquoi"] for _, p in journal(out, "ordre_suspendu")] == [
+        "suite d'étapes coupée (aller voir « banc », étape 1) : jamais reprise seule"]
