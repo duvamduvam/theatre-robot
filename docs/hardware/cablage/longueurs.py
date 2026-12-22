@@ -94,7 +94,10 @@ def _a(xy: tuple[float, float], z: float) -> tuple[float, float, float]:
 
 
 # --- Chemins de câbles nommés (étude §12.3) ------------------------------------------------
-# points = polyligne suivie par le fil ; goulotte = dessinée comme volume (section 25) ;
+# points = polyligne suivie par le fil ; pan = volume de 25 × 25 réservé contre un pan ;
+# goulotte = à lamelles avec couvercle (les trois colonnes) ; gouttiere = ouverte vers le haut, suit
+# les angles des pans d'une seule pièce ; ni l'un ni l'autre = serre-câbles sur embases vissées.
+# Tout est imprimé : plans/elec/goulottes (David, 23/12) ;
 # boite = ses tronçons droits (axe x, y ou z) entrent dans le contrôle des chevauchements
 # (les colonnes et la porte, posées sur des pans à 45°, n'y entrent pas : boîte englobante fausse).
 Y_LAT = DEMI - RETRAIT                       # 147,5 : axe d'une goulotte d'un pan latéral
@@ -102,7 +105,7 @@ X_AR = -DEMI + RETRAIT                       # −147,5 : axe d'une goulotte du 
 K_PORTE = K_DIAG - RETRAIT * R2              # 210,4 : axe d'une goulotte d'un pan diagonal de porte
 CHARN = (XB + 20 / R2 - RETRAIT / R2, DEMI - 20 / R2 - RETRAIT / R2)   # sur la porte, à 20 de l'arête
 
-COL_P = diag(-1, 27.5)                       # colonne puissance (25 × 40), côté pan droit
+COL_P = diag(-1, 27.5)                       # colonne puissance, côté pan droit
 COL_C = diag(-1, -35)                        # colonne commande, à 30 de COL-P, côté pan arrière
 COL_D = diag(+1, 0)                          # colonne données, pan diagonal arrière gauche
 
@@ -124,19 +127,19 @@ LUMIERES = {
 }
 
 CHEMINS: dict[str, dict] = {
-    "COL-P": {"points": [_a(COL_P, 0), _a(COL_P, 560)], "goulotte": True},
-    "COL-C": {"points": [_a(COL_C, 0), _a(COL_C, 560)], "goulotte": True},
+    "COL-P": {"points": [_a(COL_P, 0), _a(COL_P, 560)], "pan": True, "goulotte": True},
+    "COL-C": {"points": [_a(COL_C, 0), _a(COL_C, 560)], "pan": True, "goulotte": True},
     "COL-D": {"points": [_a(COL_D, 15),   # au-dessus de la SD-50 12 V, qui dépasse de 12 avec son râtelier
-               _a(COL_D, 560)], "goulotte": True},
-    "CEINT-B": {"points": _ceinture(57.5), "goulotte": True, "boite": True},     # de 45 à 70
-    "CEINT-H": {"points": _ceinture(532.5), "goulotte": True, "boite": True},    # de 520 à 545
-    "LIS-D320": {"points": _lisse(-1, 357.5), "goulotte": True, "boite": True},  # de 345 à 370
-    "LIS-G320": {"points": _lisse(+1, 357.5), "goulotte": True, "boite": True},
-    "LIS-D430": {"points": _lisse(-1, 397.5), "goulotte": True, "boite": True},  # de 385 à 410
-    "LIS-G430": {"points": _lisse(+1, 397.5), "goulotte": True, "boite": True},
+               _a(COL_D, 560)], "pan": True, "goulotte": True},
+    "CEINT-B": {"points": _ceinture(57.5), "pan": True, "gouttiere": True, "boite": True},     # de 45 à 70
+    "CEINT-H": {"points": _ceinture(532.5), "pan": True, "gouttiere": True, "boite": True},    # de 520 à 545
+    "LIS-D320": {"points": _lisse(-1, 357.5), "pan": True, "gouttiere": True, "boite": True},  # de 345 à 370
+    "LIS-G320": {"points": _lisse(+1, 357.5), "pan": True, "gouttiere": True, "boite": True},
+    "LIS-D430": {"points": _lisse(-1, 397.5), "pan": True, "gouttiere": True, "boite": True},  # de 385 à 410
+    "LIS-G430": {"points": _lisse(+1, 397.5), "pan": True, "gouttiere": True, "boite": True},
     # les deux montées s'arrêtent SOUS leur boîte : les entrées (colonne C3) sont en bas des boîtes
-    "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "goulotte": True, "boite": True},
-    "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 100)], "goulotte": True, "boite": True},
+    "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "pan": True, "boite": True},
+    "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 100)], "pan": True, "boite": True},
     # gaines tressées de charnière, ancrées sur le pan gauche, arrivée sur la goulotte de porte
     "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)]},                    # entre 150 et 220
     "CHARN-H": {"points": [(50, Y_LAT, 397.5), (*CHARN, 397.5)]},                # entre 380 et 415
@@ -145,7 +148,7 @@ CHEMINS: dict[str, dict] = {
     "PORTE": {"points": [(130, -(K_PORTE - 130), 150), (DEMI - RETRAIT, -(K_PORTE - DEMI + RETRAIT), 150),
                          (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 150), (*CHARN, 150), (*CHARN, 440),
                          (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 440), (DEMI - RETRAIT, 55, 440)],
-              "goulotte": True},
+              "pan": True, "gouttiere": True},
     # bord droit de la pile, DESSUS de la plaque 430 (serre-câbles, 5 au-dessus de la plaque) : les
     # fils de la pile vers la colonne COL-P longent la pile au pourtour de 5 mm (celui de `depart`),
     # dans la bande de 20 mm laissée entre la pile et le servo du bras droit (H1 mesuré 20/12),
@@ -166,7 +169,7 @@ CHEMINS: dict[str, dict] = {
     "CAI-SD": {"points": [(26, -110, -26), (26, 110, -26)]},
     "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 15), (X_EPINE - 41.5, 138, 15)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 12) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
     "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
-    "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "goulotte": True, "boite": True},  # sous le rebord gauche
+    "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "pan": True, "gouttiere": True, "boite": True},  # sous le rebord gauche
     "CAI-AR": {"points": [(-185, -60, -14), (-185, 60, -14)]},                  # au-dessus du pack : 230 V et charge
 }
 for _code, (_z, _x, _y, _dx, _dy) in LUMIERES.items():
@@ -425,18 +428,32 @@ SUPPORTS = {
     **{f"Appui arriere {e}": (set(), [((-150, 0, e - 15.5), (20, 100, 21)), ((-158, 0, e - 32.5), (4, 100, 13))]) for e in (320, 430)},
 }
 
-# Vraie section des goulottes à lamelles : 25 de profondeur, 25 ou 40 le long du pan (§12.3)
-LARGEUR_GOULOTTE = {"COL-P": 40, "COL-D": 40, "MONT-D": 40}
+PAS_ATTACHES = 50                # un serre-câbles tous les 50 mm au plus
 
 
-def troncons_goulotte(code: str) -> list[dict]:
-    """Tronçons d'une goulotte : p, q (axe), n (normale du pan qui la porte), larg (le long du
-    pan). La section est à plat contre ce pan : à 45° sur les pans diagonaux."""
+def troncons_pan(code: str) -> list[dict]:
+    """Tronçons d'un chemin tenu contre un pan : p, q (axe), n (normale du pan qui le porte).
+    La section de 25 × 25 est à plat contre ce pan : à 45° sur les pans diagonaux."""
     sortie, pts = [], CHEMINS[code]["points"]
     for p, q in zip(pts, pts[1:]):
         mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
         a = max((k * math.pi / 4 for k in range(8)), key=lambda a: mx * math.cos(a) + my * math.sin(a))
-        sortie.append({"p": p, "q": q, "n": (math.cos(a), math.sin(a)), "larg": LARGEUR_GOULOTTE.get(code, 25)})
+        sortie.append({"p": p, "q": q, "n": (math.cos(a), math.sin(a)), "larg": 25})
+    return sortie
+
+
+def attaches(code: str) -> list[dict]:
+    """Serre-câbles d'un chemin sans goulotte ni gouttière : anneaux de 5 mm, à 15 mm au moins des angles."""
+    sortie = []
+    for tr in troncons_pan(code):
+        p, q = tr["p"], tr["q"]
+        d = math.dist(p, q)
+        n = max(1, math.ceil((d - 30) / PAS_ATTACHES) + 1) if d > 40 else 1
+        for k in range(n):
+            s = d / 2 if n == 1 else 15 + (d - 30) * k / (n - 1)
+            a, b = max(0, s - 2.5) / d, min(d, s + 2.5) / d
+            sortie.append({**tr, "p": tuple(p[i] + (q[i] - p[i]) * a for i in range(3)),
+                           "q": tuple(p[i] + (q[i] - p[i]) * b for i in range(3))})
     return sortie
 
 

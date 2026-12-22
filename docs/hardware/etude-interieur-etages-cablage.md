@@ -801,21 +801,25 @@ Sécurité (boucle de 30 cm au lieu de 80) ; à gauche ça marche aussi, par la 
 
 ### 12.3 Les chemins de câbles
 
-Matériel : goulotte à lamelles avec couvercle (celle des armoires électriques), vissée au
-bois par des vis de 4 × 16. Tailles indicatives, prix non lus.
+Matériel : tout est imprimé (`plans/elec/goulottes`, dépôt didier-atelier ; David, 23/12), vissé au
+bois par des vis de 4 × 16. Les trois **colonnes** sont des goulottes à lamelles avec couvercle ; les
+**horizontales** et la porte, des gouttières ouvertes vers le haut, qui suivent les angles de 135° d'une
+seule pièce et débouchent dans des fenêtres des colonnes ; les deux **montées**, de simples serre-câbles
+sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à z 360, environ 170 mm² pour
+360 utiles (diamètres extérieurs supposés).
 
 | Code | Nom | Où | Ce qu'il porte | Taille |
 |---|---|---|---|---|
-| **COL-P** | colonne puissance | pan diagonal arrière droit, du cadre à la tablette, puis vers la tête | rails 5/12/24 V vers la pile, 24 V des servos, rubans LED | 25 × 40 |
+| **COL-P** | colonne puissance | pan diagonal arrière droit, du cadre à la tablette, puis vers la tête | rails 5/12/24 V vers la pile, 24 V des servos, rubans LED | 25 × 25 |
 | **COL-C** | colonne commande | même pan, à 30 mm de COL-P | signaux des servos, commande des roues (blindée), paires de sécurité, 12 V de l'odométrie | 25 × 25 |
 | **PILE-D** | bord droit de la pile (20/12) | dessus de la plaque 430, serre-câbles à z 435 : pourtour de 5 mm de la pile (y −55), puis derrière elle jusqu'au pied de COL-P | les 12 fils de la pile vers COL-P (P15, P18, P20, P23-P26, P36, G07, G22, G23, G30) ; dans la bande de 20 mm pile ↔ servo, posés sur la plaque : le puits reste vide | serre-câbles |
-| **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 40 |
+| **COL-D** | colonne données | pan diagonal arrière gauche | USB, réseau, nappe caméra ; et, dans sa gaine à part, le 12 V de la carte Audio | 25 × 25 |
 | **CEINT-B** | ceinture basse | horizontale, de 45 à 70, sur le pan arrière et les deux diagonaux | les seuls fils qui changent de côté en bas : masse audio vers l'étoile, puissance du klaxon (P43, G32) | 25 × 25 |
 | **CEINT-H** | ceinture haute | horizontale sur le pan arrière, de 520 à 545, sous la tablette | ce qui va au bras gauche et aux boutons du dos | 25 × 25 |
 | **LIS-D320**, **LIS-G320** | lisses de l'étage 320 | pans droit et gauche, de 345 à 370 (au-dessus du rail) | droite : force et commande de la carte Moteurs ; gauche : tout l'audio de la carte Audio | 25 × 25 |
 | **LIS-D430**, **LIS-G430** | lisses sous l'étage 430 | pans droit et gauche, de 385 à 410 (sous le rail) | droite : 5 V du Pi 5 ; gauche : USB et réseau des Pi | 25 × 25 |
-| **MONT-D** | montée droite | pan droit, du cadre au bas de la boîte contrôle (0 à 75) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 40 |
-| **MONT-G** | montée audio | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
+| **MONT-D** | montée droite (serre-câbles) | pan droit, du cadre au bas de la boîte contrôle (0 à 75) | les câbles des convertisseurs et de la barre 24 V vers la boîte, plus et moins ensemble | 25 × 25 |
+| **MONT-G** | montée audio (serre-câbles) | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
 | **CHARN-B** | charnière basse | gaine tressée souple, entre 150 et 220 | 12 V et télécommande (REM) de l'ampli | gaine 12 |
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
 | **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
