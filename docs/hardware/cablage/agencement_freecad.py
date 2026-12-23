@@ -73,7 +73,7 @@ NOMS_LONGS = {
     "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }
-COULEURS_PIECE = {}
+COULEURS_PIECE = A.COULEURS_PIECE
 CALQUE_FIL = {"puissance": 17, "logique": 18, "audio": 19, "masse": 20}
 CARTES = set(L.CONNECTEURS)
 

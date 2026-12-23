@@ -40,7 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {}
+COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_230": "#f1c40f"}   # sinon gris sur gris (David, 24/12)
 
 COULEURS_BOITE = {
     "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
