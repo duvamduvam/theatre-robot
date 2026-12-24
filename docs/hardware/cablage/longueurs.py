@@ -169,6 +169,7 @@ CHEMINS: dict[str, dict] = {
     "CAI-SD": {"points": [(34, -122, -144), (34, -81, -144), (120, -81, -144), (120, -81, -24)]},
     "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 15), (X_EPINE - 41.5, 138, 15)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 12) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
     "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, -180, -146), (80, 140, -146)]},  # rive droite puis fond de l'allée
+    "CAI-ODO": {"points": [(40, 185, -15), (40, 77, -20), (112, 77, -20)]},     # USB de l'Odométrie, autour de sa tablette
     # commande des SmartDrive : sous le rebord avant, au-dessus du moteur droit, loin du 24 V
     "CAI-AV": {"points": [(80, -180, -14), (182, -180, -14), (182, 55, -14)]},
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "pan": True, "gouttiere": True, "boite": True},  # sous le rebord gauche
@@ -275,7 +276,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     # bornier en haut, platine contre la paroi, 10 d'air entre les deux (entretoises métal)
     "smartdrive_d": (176.5, 0, -85),
     "smartdrive_g": (119.5, 0, -85),
-    "odometrie": (37.5, 86, -64),        # debout sur la façade du râtelier des SD-50, prise USB en haut (24/12)
+    # À PLAT au-dessus du moteur gauche (David, 24/12), pendue sous le coin de tôle avant gauche :
+    # prises JST au bord arrière et USB vers le milieu, toutes dans l'ouverture (x + y < 228)
+    "odometrie": (95, 127, -13),
     "roue_g": (86, 206, -112),          # capteur inductif : DEHORS, contre la paroi, face à la roue (H)
     "roue_d": (86, -206, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
@@ -386,7 +389,7 @@ TAILLES = {
     "pi5": (85, 56, 20),
     "moteurs": (100, 100, 20),
     "audio": (100, 100, 20),
-    "odometrie": (20, 92, 84),          # odometry.kicad_pcb : 92 × 84, trous à 84 × 76 ; épaisseur ≈
+    "odometrie": (92, 84, 16),          # odometry.kicad_pcb : 92 × 84, trous à 84 × 76 ; épaisseur ≈
     "voicetone": (60, 90, 140),         # VoiceTone C1 : 140 × 90 × 60, debout
     "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
     "servo_bras_d": (100, 90, 95),
@@ -414,15 +417,17 @@ SUPPORTS = {
     "Berceau de la SD-150": ({"conv_150"}, [((-19, 170.35, -147.5), (206, 52.3, 5)), ((-120.5, 170.35, -142.5), (3, 52.3, 15)),
                                             ((82.5, 170.35, -142.5), (3, 52.3, 15)), ((-36, 145.45, -142.5), (172, 2.5, 15)),
                                             *[((x, 140, -147.5), (22, 12, 5)) for x in (-70, 35)]]),
-    "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v", "odometrie"},
+    "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v"},
                            [((-34.25, 62.65, -148.5), (103.5, 140.7, 3)), ((15.75, 62.65, -75), (3.5, 140.7, 150)),
-                            *[((22.5, y, z), (10, 9, 9)) for y in (44, 128) for z in (-26, -102)],   # plots de l'Odométrie
                             ((-85, 62.65, -142.5), (2, 140.7, 15)),
                             *[((-34.25, y, -110), (103.5, e, 80)) for y, e in ((-6.6, 2.2), (38, 5), (86, 5), (131.25, 3.5))]]),
     **{f"Chevalet du chargeur {cote}": ({"chargeur"}, [((-142, s * 109.5, -68.5), (102, 75, 3)), ((-191.75, s * 109.5, -62.5), (2.5, 75, 15)),
                                                        ((-92.25, s * 109.5, -65.5), (2.5, 75, 9)), ((-142, s * 97.3, -65.5), (102, 3, 9)), ((-159, s * 145, -108.5), (68, 4, 83)),
                                                        ((-159, s * 157.5, -148), (68, 29, 4))])
        for cote, s in (("gauche", 1), ("droit", -1))},
+    # plateau de 3, plots de 4, deux oreilles vissées d'en haut à travers la tôle, hors du torse
+    "Tablette de l'Odometrie": ({"odometrie"}, [((102, 127, -26.5), (112, 84, 3)), *[((150, y, -14), (16, 16, 22)) for y in (112, 160)],
+                                                *[((x, y, -23), (8, 8, 4)) for x in (53, 137) for y in (89, 165)]]),
     "Pied de la boite caisse": ({"barre_caisse"}, [((-51, -37, -148), (73, 52, 4)), ((-51, -13, -77.3), (73, 4, 145.4)), ((-51, -19.5, -10.4), (73, 17, 4))]),
     "Pied de la boite moteurs": ({"barre_moteurs"}, [((-40, -138, -148), (93, 52, 4)), ((-40, -162, -99.3), (93, 4, 101.4)), ((-40, -155.5, -54.6), (93, 17, 4))]),
     # dosseret vissé au pan arrière, tablette au-dessus de la ceinture basse, sangle
@@ -763,6 +768,7 @@ FICHES = {   # repère → (décalage y depuis le centre, longueur de fiche droi
     "voicetone": {"A02": (-28, 70), "A03": (0, 70), "P30": (26, 40), "G27": (30, 40)},
     # sortie du BMS au bout droit de la face avant, en face de l'allée 24 V (H : à lire sur le pack)
     "pack": {"P01": (-68, 8), "G01": (-80, 8)},
+    "odometrie": {"L13": (28, 14)},      # USB-C COUDÉ, vers le milieu de la caisse
     "routeur": {"P14": (-44, 20), "G18": (-39, 20), "L16": (-20, 25), "L17": (-4, 25)},
 }
 
@@ -773,6 +779,9 @@ def _fiche(nom: str, rep: str) -> tuple[tuple, tuple]:
     if nom == "voicetone":
         q = (p[0], p[1] + dy, p[2] + t[2] / 2)
         return q, (q[0], q[1], q[2] + longueur)
+    if nom == "odometrie":               # prise sur le bord droit (−y) ; dy = décalage le long de x
+        q = (p[0] + dy, p[1] - t[1] / 2, p[2])
+        return q, (q[0], q[1] - longueur, q[2])
     q = (p[0] + t[0] / 2, p[1] + dy, p[2])
     return q, (q[0] + longueur, q[1], q[2])
 
