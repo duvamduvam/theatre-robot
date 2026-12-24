@@ -58,7 +58,7 @@ def COULEUR_CHEMIN(code: str) -> str:
     """Puissance et commande à droite en rouge, données et audio à gauche en bleu, le reste gris."""
     if code in ("COL-P", "COL-C", "MONT-D", "LIS-D320", "LIS-D430", "TETE-D") or code.startswith("CAI-"):
         return "#c0392b"
-    if code in ("COL-D", "LIS-G320", "LIS-G430", "MONT-G", "TETE-G", "CHARN-B", "CHARN-H", "PORTE", "DOS"):
+    if code in ("COL-D", "LIS-G320", "LIS-G430", "MONT-G", "TETE-G", "CHARN-B", "CHARN-H", "PORTE-B", "PORTE-H", "DOS"):
         return "#2e86c1"
     return "#7f8c8d"
 
@@ -144,7 +144,7 @@ def scad() -> str:
     for code, ch in L.CHEMINS.items():
         c = 25 if ch.get("goulotte") or ch.get("gouttiere") else 6
         col = COULEUR_CHEMIN(code)
-        si = "if (EQUIPEMENT_PORTE) " if code == "PORTE" else ""
+        si = "if (EQUIPEMENT_PORTE) " if code.startswith("PORTE-") else ""
         if not ch.get("pan"):             # serre-câbles seulement (24/12) : en trait plein, on le prenait pour un tuyau
             for k in L.colliers(code):
                 o.append(f"{si}boite({[round(v, 1) for v in k['centre']]}, {list(k['taille'])}, \"#111\");")

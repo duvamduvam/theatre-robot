@@ -787,11 +787,11 @@ le modèle ne les contient pas.
 
 **Porte.** Mixette en haut au centre (440), ampli en bas (200). `inside-view.jpg` montre
 l'ampli **à côté** du gros haut-parleur central, du côté opposé à la charnière, pas au
-centre : le 12 V de l'ampli traverse donc la porte en bas, dans une goulotte horizontale.
+centre : le 12 V de l'ampli traverse donc la porte en bas, tenu au bois par des serre-câbles.
 L'ampli (Focal Impulse 4.320, fiche : 175 × 66,5 × 47) est **debout, à plat contre le pan
 diagonal droit de la porte**, dos sur la face intérieure du bois, tourné de −45° autour de z
-(boîte orientée, `ORIENTEES` dans `longueurs.py`) ; centre à z = 200 (de 112 à 288). La goulotte
-de porte s'arrête à côté de lui, il n'y en a pas derrière. Décalé de 10 mm vers l'arrière du pan
+(boîte orientée, `ORIENTEES` dans `longueurs.py`) ; centre à z = 200 (de 112 à 288). Les
+serre-câbles de la porte s'arrêtent à côté de lui, il n'y en a pas derrière. Décalé de 10 mm vers l'arrière du pan
 (sinon son coin avant mord de 8 mm dans la boîte du gros HP, dimension approchée). Bornier
 supposé (H) sur le petit côté bas : P28 et G25 y arrivent par le dessous.
 
@@ -803,8 +803,8 @@ Sécurité (boucle de 30 cm au lieu de 80) ; à gauche ça marche aussi, par la 
 
 Matériel : tout est imprimé (`plans/elec/goulottes`, dépôt didier-atelier ; David, 23/12), vissé au
 bois par des vis de 4 × 16. Les trois **colonnes** sont des goulottes à lamelles avec couvercle ; les
-**horizontales** et la porte, des gouttières ouvertes vers le haut, qui suivent les angles de 135° d'une
-seule pièce et débouchent dans des fenêtres des colonnes ; les deux **montées**, de simples serre-câbles
+**horizontales**, des gouttières ouvertes vers le haut, qui suivent les angles de 135° d'une
+seule pièce et débouchent dans des fenêtres des colonnes ; les deux **montées** et la **porte**, de simples serre-câbles
 sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à z 360, environ 170 mm² pour
 360 utiles (diamètres extérieurs supposés).
 
@@ -822,7 +822,8 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | **MONT-G** | montée audio (serre-câbles) | pan gauche avant, du cadre au rail audio (0 à 150) | sortie de la SD-150, plus et moins ensemble | 25 × 25 |
 | **CHARN-B** | charnière basse | gaine tressée souple, entre 150 et 220 | 12 V et télécommande (REM) de l'ampli | gaine 12 |
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
-| **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
+| **PORTE-B** | bas de la porte (serre-câbles) | de la charnière basse à l'ampli, à z 150 | 12 V et « − » de l'ampli (P28, G25), attachés ensemble | serre-câbles |
+| **PORTE-H** | haut de la porte (serre-câbles) | de la charnière haute à la mixette, à z 440 | webcam (L18), ligne et USB de la mixette (A04, A05) | serre-câbles |
 | **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur (le klaxon passe face à COL-D depuis le 21/12) | œillet 12 |
 | **CAI-24** | couloir 24 V | au FOND de la caisse, tout droit entre les boîtes « caisse » et « moteurs » (24/12) | pack, fusible, boîtes, relais, SmartDrive | attaches collées |
 | **CAI-D** | bord droit | bord avant du chevalet du chargeur, puis dessus de la boîte moteurs, jusqu'à MONT-D (24/12) | sorties des convertisseurs et 24 V vers la boîte de distribution | serre-câbles |
@@ -892,16 +893,16 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | L14, L15 | CAI-ODO → CAI-MOT (Odométrie → roues, derrière les moteurs) |
 | L16 | Pi 4 → bord avant de la plaque → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
-| L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
+| L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE-H si elle est sur la porte (H5) |
 | L19, L20 | Pi 5 → bord avant de la plaque → LIS-G430 → COL-D → TÊTE-G |
 | L22 | sur la carte, pas de fil |
-| P28 | rail audio → CHARN-B → PORTE → ampli |
+| P28 | rail audio → CHARN-B → PORTE-B → ampli |
 | P29 | rail audio → pan gauche → COL-D (gaine à part) → LIS-G320 → carte Audio |
 | P30, G27 | rail audio → COL-D → VoiceTone |
 | P31, P32, A01 | carte Audio → LIS-G320 → DOS |
-| A04 | carte Audio → LIS-G320 → CHARN-H → PORTE → mixette |
-| A05 | mixette → PORTE → CHARN-H → LIS-G430 → bord avant de la plaque → Pi 5 |
-| A06, A07, A08 | PORTE |
+| A04 | carte Audio → LIS-G320 → CHARN-H → PORTE-H → mixette |
+| A05 | mixette → PORTE-H → CHARN-H → LIS-G430 → bord avant de la plaque → Pi 5 |
+| A06, A07, A08 | restent sur la porte : A06 par PORTE-H, A07 et A08 directs |
 | A09 | sur le récepteur, dehors |
 | A10 | routeur → pan arrière, sous clips, vers les antennes |
 
@@ -1001,7 +1002,7 @@ l'ouverture de la porte ni ne traverse un pan hors passe-fil. Sur l'ancien modè
 30 fils (11 percent une plaque, 13 traversent le milieu, 3 l'ouverture de la porte, 14 un
 pan) ; sur le nouveau, 0. Écarts au §12.4, imposés par la géométrie : **L12** passe par la
 jambe droite de CEINT-H (de COL-C, au fond du pan diagonal, un fil en angles droits traverse
-soit le milieu, soit le pan) ; **L18** passe par CHARN-H → PORTE car la webcam est dessinée sur
+soit le milieu, soit le pan) ; **L18** passe par CHARN-H → PORTE-H car la webcam est dessinée sur
 la porte (H5 reste ouverte). Codes ajoutés au §12.3 : **BORD-430** (dessous du bord avant de
 la plaque 430), ~~LUM-320~~ (lumière d'A02/A03, supprimée le 22/12 : le VoiceTone est au fond), **LUM-430** (nappe GPIO et 5 V du Pi 4),
 **LUM-430D** (descente de la nappe L03 à droite de la pile : **passage à valider**, le §12.8
@@ -1127,3 +1128,13 @@ passaient en l'air dans la caisse, sur 10 à 48 cm ; trois traversaient un moteu
 - `fils_en_l_air()` refuse un plan où un fil fait plus de 90 mm sans appui dans la caisse, ou traverse un appareil.
 - Au dessin : coins arrondis, fils côte à côte, serre-câbles en noir. Les longueurs restent calculées sur le trajet à angles droits, un peu plus long.
 - H : ordre des bornes des SmartDrive ; tôle du dessus supposée aux quatre coins.
+
+### 12.13 Porte sans goulotte (24/12)
+
+David : « quel intérêt de les passer dans une goulotte pour 2 câbles ? ». Aucun : il passait 2 câbles en bas, 3 en haut,
+et rien du cahier dans la verticale entre les deux.
+
+- Les trois pièces de porte (`porte-basse`, `porte-haute`, `porte-montante`) et un couvercle ne sont plus à imprimer.
+- PORTE devient PORTE-B et PORTE-H, tenus par des serre-câbles sur embases vissées. Le 12 V de l'ampli reste loin de l'audio.
+- Charnière : la gaine est tenue à ses deux bouts et libre entre les deux, avec du mou pour l'ouverture. Longueurs inchangées.
+- Les trois colonnes, les ceintures et les lisses gardent leurs goulottes.

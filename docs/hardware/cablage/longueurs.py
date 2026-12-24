@@ -102,7 +102,7 @@ def _a(xy: tuple[float, float], z: float) -> tuple[float, float, float]:
 # (les colonnes et la porte, posées sur des pans à 45°, n'y entrent pas : boîte englobante fausse).
 Y_LAT = DEMI - RETRAIT                       # 147,5 : axe d'une goulotte d'un pan latéral
 X_AR = -DEMI + RETRAIT                       # −147,5 : axe d'une goulotte du pan arrière
-K_PORTE = K_DIAG - RETRAIT * R2              # 210,4 : axe d'une goulotte d'un pan diagonal de porte
+K_PORTE = K_DIAG - RETRAIT * R2              # 210,4 : axe des fils d'un pan diagonal de porte
 CHARN = (XB + 20 / R2 - RETRAIT / R2, DEMI - 20 / R2 - RETRAIT / R2)   # sur la porte, à 20 de l'arête
 
 COL_P = diag(-1, 27.5)                       # colonne puissance, côté pan droit
@@ -140,15 +140,16 @@ CHEMINS: dict[str, dict] = {
     # les deux montées s'arrêtent SOUS leur boîte : les entrées (colonne C3) sont en bas des boîtes
     "MONT-D": {"points": [(-30, -Y_LAT, 0), (-30, -Y_LAT, 75)], "pan": True, "boite": True},
     "MONT-G": {"points": [(20, Y_LAT, 0), (20, Y_LAT, 100)], "pan": True, "boite": True},
-    # gaines tressées de charnière, ancrées sur le pan gauche, arrivée sur la goulotte de porte
-    "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)]},                    # entre 150 et 220
-    "CHARN-H": {"points": [(50, Y_LAT, 397.5), (*CHARN, 397.5)]},                # entre 380 et 415
-    # porte : horizontale basse vers l'ampli (pan diagonal droit de la porte), verticale près de
-    # la charnière, horizontale haute vers la mixette
-    "PORTE": {"points": [(130, -(K_PORTE - 130), 150), (DEMI - RETRAIT, -(K_PORTE - DEMI + RETRAIT), 150),
-                         (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 150), (*CHARN, 150), (*CHARN, 440),
-                         (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 440), (DEMI - RETRAIT, 55, 440)],
-              "pan": True, "gouttiere": True},
+    # gaines tressées de charnière, libres entre un serre-câble sur le pan gauche et le premier de la porte : elles plient
+    "CHARN-B": {"points": [(50, Y_LAT, 185), (*CHARN, 185)], "souple": True},                    # entre 150 et 220
+    "CHARN-H": {"points": [(50, Y_LAT, 397.5), (*CHARN, 397.5)], "souple": True},                # entre 380 et 415
+    # porte : serre-câbles vissés sur le bois, SANS goulotte (David, 24/12 : deux câbles en bas, trois
+    # en haut, rien entre les deux). Basse vers l'ampli (pan diagonal droit), haute vers la mixette.
+    "PORTE-B": {"points": [(*CHARN, 185), (*CHARN, 150), (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 150),
+                           (DEMI - RETRAIT, -(K_PORTE - DEMI + RETRAIT), 150), (130, -(K_PORTE - 130), 150)],
+                "pan": True},
+    "PORTE-H": {"points": [(*CHARN, 397.5), (*CHARN, 440), (DEMI - RETRAIT, K_PORTE - DEMI + RETRAIT, 440),
+                           (DEMI - RETRAIT, 55, 440)], "pan": True},
     # bord droit de la pile, DESSUS de la plaque 430 (serre-câbles, 5 au-dessus de la plaque) : les
     # fils de la pile vers la colonne COL-P longent la pile au pourtour de 5 mm (celui de `depart`),
     # dans la bande de 20 mm laissée entre la pile et le servo du bras droit (H1 mesuré 20/12),
@@ -202,7 +203,7 @@ VOLUME_CENTRAL = {"x": (-100, 118), "y_abs": 105, "z": (20, 555), "porte": 195} 
 NAPPES = [(285, 350), (395, 460)]
 ABORD = 20
 # Ouverture de la porte (§12.3, « rien dans l'ouverture de la porte ») : entre le bord avant des
-# plaques et ce qui est vissé sur la porte (goulottes de 25), aux hauteurs balayées par une plaque
+# plaques et ce qui est vissé sur la porte (25 réservés aux serre-câbles), aux hauteurs balayées par une plaque
 # qui sort.
 OUVERTURE_PORTE = {"x": (X_PLAQUE[1], DEMI - 25), "porte": K_DIAG - 25 * R2, "z": [(230, 370), (420, 440)]}
 
@@ -217,7 +218,7 @@ U_FACE_PAN = K_DIAG / R2             # 161,3 : face intérieure du pan de porte,
 # dim = (épaisseur vers l'intérieur, largeur le long du pan, hauteur)
 ORIENTEES = {
     # fiche docs/hardware/datasheets/focal-impulse-4320-fiche.pdf : 175 × 66,5 × 47 mm. Pas de
-    # goulotte derrière : celle de la porte (PORTE) s'arrête à v = 35, l'ampli est contre le bois.
+    # goulotte derrière : les serre-câbles de la porte (PORTE-B) s'arrêtent à v = 35, l'ampli est contre le bois.
     # v = −10 (décidé à l'implantation) : centré (v = 0), son coin avant-intérieur entrerait de
     # 8 mm dans la boîte du gros HP central ; décalé de 10 vers l'arrière il le frôle sans le toucher
     "ampli": {"dim": (47.0, 66.5, 175.0), "v": -10.0, "z": 200.0},
@@ -1234,6 +1235,8 @@ def rangs_dessin(lignes: list[dict]) -> dict[str, int]:
 def colliers(code: str, pas: float = 60) -> list[dict]:
     """Serre-câbles d'un chemin sans goulotte, un tous les 60 mm : centre et taille d'un anneau plat."""
     sortie, pts = [], CHEMINS[code]["points"]
+    if CHEMINS[code].get("souple"):       # gaine de charnière : tenue sur le pan fixe ; l'autre bout l'est par la porte
+        return [{"centre": pts[0], "taille": (4, 20, 20)}]
     for p, q in zip(pts, pts[1:]):
         d = math.dist(p, q)
         if d < 30:
