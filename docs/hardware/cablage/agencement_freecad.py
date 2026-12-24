@@ -45,7 +45,7 @@ CALQUES = [
     "18 Supports imprimes",
 ]
 CALQUE_APPAREIL = {
-    "moteur_g": 1, "moteur_d": 1,
+    "moteur_g": 1, "moteur_d": 1, "reducteur_g": 1, "reducteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
     "boite_distribution": 4, "dist_audio": 4, "barre_caisse": 2, "chargeur": 2, "prise_230": 2,
@@ -57,6 +57,7 @@ CALQUE_APPAREIL = {
 }
 NOMS_LONGS = {
     "moteur_g": "Moteur de roue gauche MY1016Z2", "moteur_d": "Moteur de roue droite MY1016Z2",
+    "reducteur_g": "Reducteur gauche (dehors)", "reducteur_d": "Reducteur droit (dehors)",
     "pack": "Pack 18650 + BMS", "fusible_general": "Fusible general 40 A", "relais": "Relais 40 A",
     "barre_moteurs": "Boite MOTEURS imprimee 86 x 89 x 30 (24 V apres relais)", "smartdrive_g": "SmartDrive40 gauche",
     "smartdrive_d": "SmartDrive40 droit", "conv_5v_ctrl": "SD-50B-5 n2 (controle)",

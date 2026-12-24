@@ -165,10 +165,12 @@ CHEMINS: dict[str, dict] = {
     "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
     # caisse
     "CAI-24": {"points": [(-30, -62, -50), (-30, -122, -50)]},                      # allée 24 V, entre les deux boîtes
-    # arête du dossier des SmartDrive (serre-câbles, 22/12) : leur 24 V arrive droit sur les borniers
-    "CAI-SD": {"points": [(26, -110, -26), (26, 110, -26)]},
+    # 24 V des SmartDrive (24/12) : au fond de l'allée, puis monte à DROITE de leur pile, contre le moteur droit
+    "CAI-SD": {"points": [(34, -122, -144), (34, -81, -144), (120, -81, -144), (120, -81, -24)]},
     "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 15), (X_EPINE - 41.5, 138, 15)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 12) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
-    "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, 150, -20)]},  # rive droite puis allée des moteurs
+    "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, -180, -146), (80, 140, -146)]},  # rive droite puis fond de l'allée
+    # commande des SmartDrive : sous le rebord avant, au-dessus du moteur droit, loin du 24 V
+    "CAI-AV": {"points": [(80, -180, -14), (182, -180, -14), (182, 55, -14)]},
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "pan": True, "gouttiere": True, "boite": True},  # sous le rebord gauche
     "CAI-AR": {"points": [(-185, -60, -14), (-185, 60, -14)]},                  # au-dessus du pack : 230 V et charge
 }
@@ -250,25 +252,32 @@ def borne_orientee(nom: str, rep: str | None, cote: str) -> tuple:
 
 
 # --- Points du modèle (mm) -------------------------------------------------------------
+DEMI_CAISSE = 200
+LARGEUR_ENTRE_MOTEURS = 200      # H : estimée, à mesurer par David dans la caisse (au moins 170 pour la pile et ses câbles)
 PTS: dict[str, tuple[float, float, float]] = {
     # caisse (§12.2) : ce qu'on entretient est DEVANT ou face au puits ; le pack, qu'on ne touche
     # jamais, au FOND. D'arrière en avant : pack (et chargeur dessus), rangée des convertisseurs
-    # debout, allée des SmartDrive, moteurs contre la paroi avant.
+    # debout, allée libre, moteurs et SmartDrive contre la paroi avant.
     # H2 — mesuré par David le 20/12 : 180 libres entre la face avant du pack (−90) et l'arrière
     # des moteurs (90) ; le pack a avancé de 5 (−145 → −140, le dos de la caisse est à −200) et la
     # rangée des convertisseurs avec l'épine 24 V sont à x = −35 : 5 d'air avec le pack (barre de
-    # 100 : −85 contre −90), 16,5 entre les SD-50 (avant à 13,5) et les SmartDrive (arrière à 30).
+    # 100 : −85 contre −90), 76 entre les SD-50 (avant à 13,5) et les moteurs.
     # Les trois SD-50 ont reculé de 10 vers la droite (y 14, 62, 110) : à x = −35 leur avant (13,5)
     # aurait touché la montée MONT-G (x ≥ 7,5, y ≥ 135) ; il reste 6 avec elle, 5 avec le fusible général.
-    "moteur_g": (140, 120, -85),
-    "moteur_d": (140, -120, -85),
-    # debout, en travers, bornier en haut, AVEC leur platine métallique (celle qui porte les trous),
-    # vissés au dossier du support imprimé (SUPPORTS) ; 12 d'air devant les moteurs (22/12)
-    "smartdrive_g": (54.5, 67.5, -88.5),
-    "smartdrive_d": (54.5, -67.5, -88.5),
-    "odometrie": (149.5, 0, -30),        # debout entre les moteurs, en RETRAIT de 40 de la paroi avant (§12.2, §12.6 point 9)
-    "roue_g": (150, 206, -112),          # capteur inductif : DEHORS, contre la paroi, face à la roue (H)
-    "roue_d": (150, -206, -112),
+    # 24/12, David : « les moteurs sont trop larges » : réducteur, pignon et chaîne sont DEHORS
+    # (photo docs/pictures/wheel-motor.jpg). Dedans il ne reste que le corps, ≈ 100 (H) :
+    # LARGEUR_ENTRE_MOTEURS est À MESURER dans la caisse.
+    "moteur_g": (140, (DEMI_CAISSE + LARGEUR_ENTRE_MOTEURS / 2) / 2, -85),
+    "moteur_d": (140, -(DEMI_CAISSE + LARGEUR_ENTRE_MOTEURS / 2) / 2, -85),
+    "reducteur_g": (140, 216.5, -85),
+    "reducteur_d": (140, -216.5, -85),
+    # vissés DIRECT sur la paroi avant, entre les moteurs, l'un devant l'autre (David, 24/12) :
+    # bornier en haut, platine contre la paroi, 10 d'air entre les deux (entretoises métal)
+    "smartdrive_d": (176.5, 0, -85),
+    "smartdrive_g": (119.5, 0, -85),
+    "odometrie": (37.5, 86, -64),        # debout sur la façade du râtelier des SD-50, prise USB en haut (24/12)
+    "roue_g": (86, 206, -112),          # capteur inductif : DEHORS, contre la paroi, face à la roue (H)
+    "roue_d": (86, -206, -112),
     "lidar": (233, 0, -75),              # DEHORS, fixé sur la face avant de la caisse (paroi à 200)
     "conv_150": (-19, 172, -90),         # 9 d'air avec le moteur gauche (22/12 : il n'en restait que 1) ; SD-150B-12 sur la tranche, tout à gauche, sous le rail audio (à côté du pack)
     "conv_12v": (X_EPINE, 110, -67.5),     # SD-50 debout, bornier en haut, 10 d'air entre elles (§12.2)
@@ -354,9 +363,12 @@ TAILLES = {
     "fusible_general": (30, 60, 60),    # ≈
     "relais": (40, 40, 40),             # ≈ (relais 40 A pas encore choisi)
     "barre_moteurs": (86.2, 30, 89),    # boite-bornier.scad, BOITE="moteurs" : 4 rangées
-    "moteur_g": (100, 151, 110),        # MY1016Z2 SANS pattes (David 21/11) : 133 + arbre 18, Ø ≈ 100, réducteur ≈ 110
-    "moteur_d": (100, 151, 110),
-    "smartdrive_g": (47, 125, 107),     # SmartDrive40 125 × 107 × 47 avec platine (fiche lue le 08/11), debout en travers
+    # MY1016Z2 (David 21/11) : 133 + arbre 18, Ø ≈ 100 ; ≈ 100 dedans, réducteur ≈ 33 dehors (H)
+    "moteur_g": (100, DEMI_CAISSE - LARGEUR_ENTRE_MOTEURS / 2, 110),
+    "moteur_d": (100, DEMI_CAISSE - LARGEUR_ENTRE_MOTEURS / 2, 110),
+    "reducteur_g": (100, 33, 110),
+    "reducteur_d": (100, 33, 110),
+    "smartdrive_g": (47, 125, 107),     # SmartDrive40 125 × 107 × 47 avec platine (fiche lue le 08/11), debout contre la paroi avant
     "smartdrive_d": (47, 125, 107),
     "conv_5v_ctrl": (97, 38, 159),      # SD-50B : 159 × 97 × 38 (fiche), DEBOUT : dépasse du cadre de 9 (David 20/11)
     "conv_5v_vision": (97, 38, 159),
@@ -374,7 +386,7 @@ TAILLES = {
     "pi5": (85, 56, 20),
     "moteurs": (100, 100, 20),
     "audio": (100, 100, 20),
-    "odometrie": (15, 70, 50),          # ≈ debout
+    "odometrie": (20, 92, 84),          # odometry.kicad_pcb : 92 × 84, trous à 84 × 76 ; épaisseur ≈
     "voicetone": (60, 90, 140),         # VoiceTone C1 : 140 × 90 × 60, debout
     "servo_bras_g": (100, 90, 95),      # H1 mesuré 20/12 (90 vers l'intérieur, 455 → 550) ; longueur 100 H
     "servo_bras_d": (100, 90, 95),
@@ -396,20 +408,15 @@ TAILLES = {
 
 # --- Supports imprimés (22/12) ---------------------------------------------------------------
 # nom → (appareils tenus, [(centre, taille), …]). Dessinés, et contrôlés contre tout ce qu'ils ne
-# tiennent pas. PETG ; la pièce des SmartDrive : plans/elec/support-smartdrive.
+# tiennent pas. PETG. Les SmartDrive n'en ont pas : vissés sur la caisse.
 SUPPORTS = {
-    # un support PAR SmartDrive (plans/elec/support-smartdrive), vissé à l'établi ; l'ensemble descend
-    # par le puits, 3 vis M4 par le haut. Semelle, dossier, équerre, nervure du dos, oreille.
-    **{f"Support SmartDrive {cote}": ({nom}, [((56, s * 65.5, -147.5), (64, 129, 5)), ((26, s * 65.5, -90.5), (4, 129, 119)),
-                                              ((49, s * 3, -122.5), (42, 4, 45)), ((21, s * 128, -90.5), (6, 4, 119)),
-                                              ((64, s * 137, -147.5), (14, 14, 5))])
-       for cote, nom, s in (("gauche", "smartdrive_g", 1), ("droit", "smartdrive_d", -1))},
     # le reste : plans/elec/supports-interieur/supports.scad, dessiné dans CE repère
     "Berceau de la SD-150": ({"conv_150"}, [((-19, 170.35, -147.5), (206, 52.3, 5)), ((-120.5, 170.35, -142.5), (3, 52.3, 15)),
                                             ((82.5, 170.35, -142.5), (3, 52.3, 15)), ((-36, 145.45, -142.5), (172, 2.5, 15)),
                                             *[((x, 140, -147.5), (22, 12, 5)) for x in (-70, 35)]]),
-    "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v"},
+    "Ratelier des SD-50": ({"conv_5v_ctrl", "conv_5v_vision", "conv_12v", "odometrie"},
                            [((-34.25, 62.65, -148.5), (103.5, 140.7, 3)), ((15.75, 62.65, -75), (3.5, 140.7, 150)),
+                            *[((22.5, y, z), (10, 9, 9)) for y in (44, 128) for z in (-26, -102)],   # plots de l'Odométrie
                             ((-85, 62.65, -142.5), (2, 140.7, 15)),
                             *[((-34.25, y, -110), (103.5, e, 80)) for y, e in ((-6.6, 2.2), (38, 5), (86, 5), (131.25, 3.5))]]),
     **{f"Chevalet du chargeur {cote}": ({"chargeur"}, [((-142, s * 109.5, -68.5), (102, 75, 3)), ((-191.75, s * 109.5, -62.5), (2.5, 75, 15)),

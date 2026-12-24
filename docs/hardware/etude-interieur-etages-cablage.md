@@ -761,9 +761,9 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 | Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible et relais à l'avant de l'allée (22/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
-| Allée (entre convertisseurs et moteurs) | **SmartDrive ×2 debout, en travers**, bornier en haut, chacun sur son **support imprimé** (`plans/elec/support-smartdrive`) | 125 × 107 × 47 avec la platine ; 10 mm derrière, 12 devant (22/12) | se visse à l'établi, descend d'un bloc, 3 vis M4 par le haut ; on sort l'un sans toucher à l'autre | entraxe des trous de la platine à mesurer |
-| Devant | Moteurs MY1016Z2, chaînes | contre la paroi avant | décision | sûr |
-| Devant, entre les moteurs | Carte Odométrie | debout, **en retrait de 40 mm** de la paroi avant | contre la paroi elle est sous le rebord de tôle : USB et fiches invisibles | hypothèse H2 |
+| Contre la paroi avant, entre les moteurs | **SmartDrive ×2 l'un devant l'autre**, bornier en haut, **vissés direct sur la caisse** (24/12, §12.11) | 125 × 107 × 47 chacun avec la platine, 10 d'air entre les deux | on dévisse celui de devant, puis on recule et on lève celui de derrière | largeur entre les moteurs à mesurer |
+| Devant | Moteurs MY1016Z2 : le corps dedans, réducteur, pignon et chaîne **dehors** | contre la paroi avant | photo `docs/pictures/wheel-motor.jpg` | sûr (longueur dedans à mesurer) |
+| Allée libre (entre convertisseurs et moteurs) | Carte Odométrie (92 × 84) | debout, vissée sur la façade du râtelier des SD-50, prise USB en haut | tout est face à la main | sûr |
 | Dehors, devant | Lidar | face avant, passe-fil | décision | sûr |
 
 **Bas du torse (0 à 320).**
@@ -825,9 +825,10 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
 | **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur (le klaxon passe face à COL-D depuis le 21/12) | œillet 12 |
 | **CAI-24** | allée 24 V | caisse, à droite, entre les boîtes « caisse » et « moteurs » | pack, fusible, boîtes, relais | attaches |
-| **CAI-SD** | dossier des SmartDrive | arête haute des deux supports (22/12) | 24 V des SmartDrive | serre-câbles |
+| **CAI-SD** | 24 V des SmartDrive | fond de l'allée, puis monte à droite de la pile (24/12) | 24 V des SmartDrive | attaches collées |
 | **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
-| **CAI-MOT** | allée des moteurs | caisse, devant | SmartDrive, moteurs, odométrie, capteurs | attaches collées |
+| **CAI-MOT** | allée des moteurs | rive droite, puis fond de l'allée | odométrie, capteurs, commande des SmartDrive jusqu'à CAI-AV | attaches collées |
+| **CAI-AV** | rebord avant | sous la tôle, au-dessus du moteur droit (24/12) | commande des SmartDrive, loin du 24 V | attaches collées |
 | **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
 | **CAI-AR** | arrière | au-dessus du pack | 230 V et charge, rien d'autre | gaine |
 | **TÊTE-D**, **TÊTE-G** | montées de tête | prolongent COL-P/COL-C et COL-D à travers la tablette | droite : servos et LED ; gauche : USB du micro | gaine tressée |
@@ -852,8 +853,8 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | Fils | Trajet |
 |---|---|
 | P01, P02, P03, P04 | CAI-24 |
-| P05, P06, G06, G08 | CAI-24 → CAI-SD (arête des supports des SmartDrive) |
-| P38, P39 | CAI-MOT |
+| P05, P06, G06, G08 | CAI-24 → CAI-SD (fond de l'allée, puis droite de la pile) |
+| P38, P39 | direct, du bornier au moteur voisin |
 | P10, P11, P12, P13 | CAI-24 → CAI-CONV |
 | P16, S01 | CAI-AR |
 | P40, G01 | CAI-24 → MONT-D → boîte |
@@ -879,13 +880,13 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | L04 | PLAQUE (étage 320) |
 | A02, A03 | carte Audio → LIS-G320 → COL-D → VoiceTone |
 | L05 | pile → CEINT-H → boutons du dos |
-| L06, L07 | carte Moteurs → LIS-D320 → COL-C → CAI-MOT → SmartDrive |
+| L06, L07 | carte Moteurs → LIS-D320 → COL-C → CAI-MOT → CAI-AV → SmartDrive |
 | L08, L09 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → yeux |
 | L10 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → cou |
 | L11 | carte Moteurs → LIS-D320 → COL-C → CEINT-H → épaule gauche |
 | L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
 | L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G → Odométrie, lidar |
-| L14, L15 | CAI-MOT (Odométrie → roues, le long de la paroi avant) |
+| L14, L15 | CAI-MOT (Odométrie → roues, derrière les moteurs) |
 | L16 | Pi 4 → bord avant de la plaque → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
@@ -1079,7 +1080,7 @@ fiches et leur rayon de courbure, ni un fil qui traverse un appareil.
 
 **À confirmer** (gardé pour plus tard) :
 
-1. Entraxe des trous de la platine des SmartDrive, avant d'imprimer les supports.
+1. Largeur libre entre les deux moteurs, dans la caisse (200 supposés, 170 au moins ; §12.11).
 2. Écart entre la caisse et les roues (65 mm avec la voie de 0,58 m).
 3. Hauteur des fiches du VoiceTone (70 supposés, 30 de marge).
 4. Place du capteur inductif des roues : dedans ou dehors.
@@ -1098,3 +1099,14 @@ Toutes les pièces sont dessinées dans `plans/elec/supports-interieur` (dépôt
 | Boîtes « contrôle » et « moteurs » : rangées imprimées dans l'ordre inverse du plan | pièces en miroir |
 
 Contrôle : chaque pièce croisée avec tous les appareils, goulottes et autres pièces, aucune ne se touche.
+
+### 12.11 SmartDrive vissés sur la caisse (24/12)
+
+David : les moteurs étaient dessinés trop larges. Vrai : 151 mm dedans, alors que le réducteur, le pignon et la
+chaîne sont dehors. Il reste ≈ 200 entre les deux corps (**hypothèse**, `LARGEUR_ENTRE_MOTEURS`), au lieu de 89.
+
+- Les deux SmartDrive passent sur la paroi avant, l'un devant l'autre, sans pièce imprimée ; `plans/elec/support-smartdrive`
+  est abandonné. Prix à payer : celui de derrière, sous le rebord, ne se sort qu'après celui de devant.
+- Avant de visser : platine isolée des bornes (+, −, sorties moteur), au multimètre, SmartDrive débranché.
+- L'Odométrie, dessinée 70 × 50 pour 92 × 84 en vrai, va sur quatre plots du râtelier des SD-50.
+- Longueurs : P06 50 → 80 cm, G08 45 → 80, P27 et G24 175 → 205 ; P38 et P39 raccourcis de 10.
