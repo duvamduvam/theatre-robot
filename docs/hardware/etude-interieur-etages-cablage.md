@@ -763,7 +763,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
 | Contre la paroi avant, entre les moteurs | **SmartDrive ×2 l'un devant l'autre**, bornier en haut, **vissés direct sur la caisse** (24/12, §12.11) | 125 × 107 × 47 chacun avec la platine, 10 d'air entre les deux | on dévisse celui de devant, puis on recule et on lève celui de derrière | largeur entre les moteurs à mesurer |
 | Devant | Moteurs MY1016Z2 : le corps dedans, réducteur, pignon et chaîne **dehors** | contre la paroi avant | photo `docs/pictures/wheel-motor.jpg` | sûr (longueur dedans à mesurer) |
-| Allée libre (entre convertisseurs et moteurs) | Carte Odométrie (92 × 84) | debout, vissée sur la façade du râtelier des SD-50, prise USB en haut | tout est face à la main | sûr |
+| Au-dessus du moteur gauche | Carte Odométrie (92 × 84) | **à plat** (David, 24/12), sur une tablette imprimée pendue sous le coin de tôle | visible d'en haut, JST au bord arrière, USB vers le milieu, toutes les prises dans l'ouverture | 32 mm libres au-dessus du moteur, à vérifier |
 | Dehors, devant | Lidar | face avant, passe-fil | décision | sûr |
 
 **Bas du torse (0 à 320).**
@@ -829,6 +829,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
 | **CAI-MOT** | allée des moteurs | rive droite, puis fond de l'allée | odométrie, capteurs, commande des SmartDrive jusqu'à CAI-AV | attaches collées |
 | **CAI-AV** | rebord avant | sous la tôle, au-dessus du moteur droit (24/12) | commande des SmartDrive, loin du 24 V | attaches collées |
+| **CAI-ODO** | tour de la tablette de l'Odométrie | au-dessus du moteur gauche (24/12) | USB de l'odométrie | serre-câbles |
 | **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
 | **CAI-AR** | arrière | au-dessus du pack | 230 V et charge, rien d'autre | gaine |
 | **TÊTE-D**, **TÊTE-G** | montées de tête | prolongent COL-P/COL-C et COL-D à travers la tablette | droite : servos et LED ; gauche : USB du micro | gaine tressée |
@@ -885,7 +886,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | L10 | carte Moteurs → LIS-D320 → COL-C → TÊTE-D → cou |
 | L11 | carte Moteurs → LIS-D320 → COL-C → CEINT-H → épaule gauche |
 | L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
-| L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G → Odométrie, lidar |
+| L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G (→ CAI-ODO → Odométrie), lidar |
 | L14, L15 | CAI-MOT (Odométrie → roues, derrière les moteurs) |
 | L16 | Pi 4 → bord avant de la plaque → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
@@ -1108,5 +1109,8 @@ chaîne sont dehors. Il reste ≈ 200 entre les deux corps (**hypothèse**, `LAR
 - Les deux SmartDrive passent sur la paroi avant, l'un devant l'autre, sans pièce imprimée ; `plans/elec/support-smartdrive`
   est abandonné. Prix à payer : celui de derrière, sous le rebord, ne se sort qu'après celui de devant.
 - Avant de visser : platine isolée des bornes (+, −, sorties moteur), au multimètre, SmartDrive débranché.
-- L'Odométrie, dessinée 70 × 50 pour 92 × 84 en vrai, va sur quatre plots du râtelier des SD-50.
-- Longueurs : P06 50 → 80 cm, G08 45 → 80, P27 et G24 175 → 205 ; P38 et P39 raccourcis de 10.
+- L'Odométrie, dessinée 70 × 50 pour 92 × 84 en vrai, va à plat au-dessus du moteur gauche (idée de David), sur
+  `odometrie.stl`, pendue sous le coin de tôle : elle ne touche pas le moteur (chaleur, vibrations). Les coins de tôle de l'avant sont
+  maintenant dessinés et contrôlés ; ils cachent environ la moitié de la carte, mais aucune prise. USB-C coudé conseillé.
+- L'allée entre convertisseurs et moteurs est entièrement libre.
+- Longueurs : P06 50 → 80 cm, G08 45 → 80, P27 et G24 175 → 215 ; P38 et P39 raccourcis de 10.

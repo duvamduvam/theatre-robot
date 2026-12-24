@@ -23,7 +23,8 @@ def test_plan_sain():
     ("voicetone", (-129, 0, 145), None),                            # tenu par son support : pas une faute
     ("smartdrive_g", (125, 0, -85), None),                          # 4 d'air : serré, pas une collision
     ("smartdrive_g", (135, 0, -85), "smartdrive_d ↔ smartdrive_g"),
-    ("odometrie", (120, 0, -30), "odometrie ↔ smartdrive_g"),       # son ancienne place entre les moteurs
+    ("odometrie", (95, 127, -8), "odometrie ↔ tole avant gauche"),  # trop haute
+    ("odometrie", (120, 0, -30), "odometrie ↔ smartdrive_g"),        # une ancienne place entre les moteurs
 ])
 def test_chevauchement_vu(monkeypatch, nom, place, attendu):
     monkeypatch.setitem(L.PTS, nom, place)

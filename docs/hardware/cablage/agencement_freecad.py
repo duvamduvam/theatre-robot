@@ -95,6 +95,8 @@ def scene() -> list[dict]:
     for s in (-1, 1):
         o.append(boite(0, f"Caisse paroi {'gauche' if s > 0 else 'droite'}", (0, s * 198.5, -75), (400, 3, 150), tole, 70))
         o.append(boite(0, f"Caisse paroi {'avant' if s > 0 else 'arriere'}", (s * 198.5, 0, -75), (3, 394, 150), tole, 70))
+    o.append({"calque": CALQUES[0], "nom": "Caisse tole du dessus, avant", "type": "prisme",
+              "points": [list(p) for p in A.TOLE_AVANT], "z": -3, "hauteur": 3, "couleur": tole, "transparence": 70})
     # 02 roues Ø 230 (David 21/11) à l'avant, DEHORS (22/12 : elles mordaient dans la caisse), roue
     # folle à l'arrière — schématiques, largeur 50 non mesurée
     for s, cote in ((1, "gauche"), (-1, "droite")):

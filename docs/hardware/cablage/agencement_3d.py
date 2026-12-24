@@ -110,6 +110,8 @@ def scad() -> str:
           "}",
           "color(\"#222\") for (z = [-150, -3]) { for (s = [-1, 1]) translate([-203, s > 0 ? 197 : -203, z]) cube([406, 6, 3]);"
           " for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }"]
+    o += ["color(\"#b03a2e\", 0.3) translate([0, 0, -3]) linear_extrude(3) polygon(["
+          + ", ".join(f"[{x:.1f}, {y:.1f}]" for x, y in TOLE_AVANT) + "]);  // tôle du dessus, avant"]
     # roues motrices à l'avant, roue folle à l'arrière (schématiques)
     o += ["// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques",
           f"for (s = [-1, 1]) color(\"#333\") translate([150, s * {L.VOIE / 2}, -112]) rotate([90, 0, 0])"
@@ -275,6 +277,8 @@ SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vis
 BASCULE = {"barre_caisse": (0, -20), "barre_moteurs": (0, 32), "smartdrive_d": (-57, 0)}
 APRES = {"smartdrive_d": {"smartdrive_g"}}
 REBORD_AVANT = [(160, 200), (-200, 200), (-3, 0)]      # tôle du dessus, du torse à la paroi avant (H)
+# la même avec ses deux coins, vus sur docs/pictures/inside-view.jpg : ils couvrent le haut des moteurs
+TOLE_AVANT = [(160, L.K_DIAG - 160), (L.K_DIAG - 200, 200), (200, 200), (200, -200), (L.K_DIAG - 200, -200), (160, 160 - L.K_DIAG)]
 
 
 def sorties_bloquees() -> list[str]:
@@ -351,6 +355,9 @@ def chevauchements() -> list[str]:
                        (min(y for _, y in pied), max(y for _, y in pied)), z]
         pieds[cle] = pied
     chemins = set(pieds) | set(boites_pan())
+    for s, cote in ((1, "gauche"), (-1, "droit")):       # tôle du dessus, au-dessus des moteurs
+        pieds[f"tole avant {cote}"] = [(x, s * y) for x, y in TOLE_AVANT[:3]]
+        boites[f"tole avant {cote}"] = [(28, 200), (28, 200) if s > 0 else (-200, -28), (-3, 0)]
     noms, conflits = sorted(boites), []
     for i, a in enumerate(noms):
         for b in noms[i + 1:]:
