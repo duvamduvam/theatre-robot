@@ -164,14 +164,23 @@ CHEMINS: dict[str, dict] = {
     "TETE-D": {"points": [_a(COL_P, 560), _a(COL_P, 600), (-20, -40, 640), (-20, -40, 700)]},
     "TETE-G": {"points": [_a(COL_D, 560), _a(COL_D, 600), (-20, 40, 640), (-20, 40, 700)]},
     # caisse
-    "CAI-24": {"points": [(-30, -62, -50), (-30, -122, -50)]},                      # allée 24 V, entre les deux boîtes
-    # 24 V des SmartDrive (24/12) : au fond de l'allée, puis monte à DROITE de leur pile, contre le moteur droit
-    "CAI-SD": {"points": [(34, -122, -144), (34, -81, -144), (120, -81, -144), (120, -81, -24)]},
-    "CAI-CONV": {"points": [(X_EPINE - 41.5, -30, 15), (X_EPINE - 41.5, 138, 15)]},                   # peigne du râtelier, côté pack, au-dessus des SD-50 (dépassent de 12) ; la SD-150, sous le rebord gauche, se rejoint par la caisse
-    "CAI-MOT": {"points": [(-60, -180, -20), (80, -180, -20), (80, -180, -146), (80, 140, -146)]},  # rive droite puis fond de l'allée
-    "CAI-ODO": {"points": [(40, 185, -15), (40, 77, -20), (112, 77, -20)]},     # USB de l'Odométrie, autour de sa tablette
+    # (24/12, David : « les fils ne restent pas comme ça au milieu ») : chaque chemin de la caisse est
+    # POSÉ sur le fond, une paroi ou un support ; agencement_3d.fils_en_l_air() le contrôle.
+    # couloir 24 V : au fond, tout droit du pack aux SmartDrive, entre les deux boîtes
+    "CAI-24": {"points": [(-80, -88, -143), (78, -88, -143)]},
+    # des convertisseurs et de la boîte caisse à la montée MONT-D, SANS enjamber le couloir : bord avant
+    # du chevalet droit du chargeur, puis dessus de la boîte moteurs
+    "CAI-D": {"points": [(-85, -66, -4), (-88, -72, -56), (-88, -140, -56), (-80, -146, -44), (-30, -150, -44), (-30, -150, 0)]},
+    # 24 V des SmartDrive : suite du couloir, puis monte contre leur flanc droit
+    "CAI-SD": {"points": [(78, -88, -143), (120, -74, -143), (120, -74, -28)]},
+    # sur le pied de la boîte caisse, puis peigne du râtelier côté pack, au-dessus des SD-50 (dépassent de 12)
+    "CAI-CONV": {"points": [(X_EPINE - 41.5, -62, -4), (X_EPINE - 41.5, -10, -4), (X_EPINE - 41.5, -10, 15), (X_EPINE - 41.5, 138, 15)]},
+    # pied des pans, rive droite sous le rebord, puis fond de l'allée derrière les moteurs
+    "CAI-MOT": {"points": [(-128, -92, 6), (-64, -156, 6), (-64, -156, -14), (-52, -188, -14), (80, -188, -14), (80, -188, -147), (80, 138, -147)]},
+    # monte contre la SD-150, puis fait le tour de la tablette de l'Odométrie
+    "CAI-ODO": {"points": [(80, 138, -147), (40, 138, -147), (40, 138, -20), (40, 77, -20), (112, 77, -20)]},
     # commande des SmartDrive : sous le rebord avant, au-dessus du moteur droit, loin du 24 V
-    "CAI-AV": {"points": [(80, -180, -14), (182, -180, -14), (182, 55, -14)]},
+    "CAI-AV": {"points": [(80, -188, -12), (188, -188, -12), (188, 20, -12)]},
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "pan": True, "gouttiere": True, "boite": True},  # sous le rebord gauche
     "CAI-AR": {"points": [(-185, -60, -14), (-185, 60, -14)]},                  # au-dessus du pack : 230 V et charge
 }
@@ -288,10 +297,10 @@ PTS: dict[str, tuple[float, float, float]] = {
     "conv_5v_ctrl": (X_EPINE, 14, -67.5),
     # chaîne 24 V à droite (22/12) : les deux boîtes imprimées DEBOUT sur le fond, face à face, et une
     # allée de 85 entre elles où la main descend sur les fiches ; à l'avant de l'allée, fusible
-    # général puis relais. Le 24 V va du pack au fusible, à la boîte caisse, au relais, à la boîte moteurs.
+    # général puis relais, à gauche du couloir. Le 24 V va du pack au fusible, à la boîte caisse, au relais, à la boîte moteurs.
     "fusible_general": (3, -38, -120),
     "barre_caisse": (-51, -30, -79.4),         # boîte « caisse », 24 V permanent : dos aux convertisseurs
-    "relais": (2, -90, -130),
+    "relais": (45, -38, -130),          # devant le fusible (24/12) : le couloir 24 V reste droit et vide
     "barre_moteurs": (-40, -145, -101.5),      # boîte « moteurs », après le relais : dos au pan droit
     "pack": (-140, 0, -112),
     # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
@@ -768,7 +777,12 @@ FICHES = {   # repère → (décalage y depuis le centre, longueur de fiche droi
     "voicetone": {"A02": (-28, 70), "A03": (0, 70), "P30": (26, 40), "G27": (30, 40)},
     # sortie du BMS au bout droit de la face avant, en face de l'allée 24 V (H : à lire sur le pack)
     "pack": {"P01": (-68, 8), "G01": (-80, 8)},
-    "odometrie": {"L13": (28, 14)},      # USB-C COUDÉ, vers le milieu de la caisse
+    # (prise, sortie) depuis le centre : USB-C COUDÉ vers le milieu ; JST (odometry.kicad_pcb) au bord arrière
+    "odometrie": {"L13": ((28, -42, 0), (0, -8, 0)), "L14": ((-40, 31, 3), (-15, 0, 0)), "L15": ((-40, 14, 3), (-15, 0, 0)),
+                  "P27": ((-40, -17, 3), (-15, 0, 0)), "G24": ((-40, -20, 3), (-15, 0, 0))},
+    # borniers en haut ; ordre des bornes : H, à lire sur l'appareil
+    "smartdrive_g": {"P05": ((0, -50, 53.5), (0, 0, 8)), "G06": ((0, -38, 53.5), (0, 0, 8)), "L06": ((0, 0, 53.5), (0, 0, 8)), "P38": ((0, 48, 53.5), (0, 0, 8))},
+    "smartdrive_d": {"P06": ((0, -50, 53.5), (0, 0, 8)), "G08": ((0, -38, 53.5), (0, 0, 8)), "P39": ((0, -20, 53.5), (0, 0, 8)), "L07": ((0, 12, 53.5), (0, 0, 8))},
     "routeur": {"P14": (-44, 20), "G18": (-39, 20), "L16": (-20, 25), "L17": (-4, 25)},
 }
 
@@ -776,12 +790,12 @@ FICHES = {   # repère → (décalage y depuis le centre, longueur de fiche droi
 def _fiche(nom: str, rep: str) -> tuple[tuple, tuple]:
     """(prise, bout de la fiche) d'un fil sur un appareil de FICHES."""
     (dy, longueur), p, t = FICHES[nom][rep], PTS[nom], TAILLES[nom]
+    if isinstance(dy, tuple):
+        q = tuple(p[i] + dy[i] for i in range(3))
+        return q, tuple(q[i] + longueur[i] for i in range(3))
     if nom == "voicetone":
         q = (p[0], p[1] + dy, p[2] + t[2] / 2)
         return q, (q[0], q[1], q[2] + longueur)
-    if nom == "odometrie":               # prise sur le bord droit (−y) ; dy = décalage le long de x
-        q = (p[0] + dy, p[1] - t[1] / 2, p[2])
-        return q, (q[0], q[1] - longueur, q[2])
     q = (p[0] + t[0] / 2, p[1] + dy, p[2])
     return q, (q[0] + longueur, q[1], q[2])
 
@@ -1061,9 +1075,49 @@ def _le_long(code: str, s1: float, s2: float) -> list[tuple]:
 ORDRES = ["xyz", "yxz", "zxy", "zyx", "xzy", "yzx"]
 
 
+Z_CAISSE = 20
+PORTEE = 15                      # à moins de 15 mm d'une surface, un fil est tenu ou posé dessus
+
+
+@functools.lru_cache(maxsize=None)
+def _volumes(cle=None) -> tuple:
+    """Appareils et supports, en (nom, boîte) ; la clé (positions) évite un cache périmé."""
+    v = [(n, tuple((p[i] - TAILLES[n][i] / 2, p[i] + TAILLES[n][i] / 2) for i in range(3)))
+         for n, p in PTS.items() if n in TAILLES and n not in ORIENTEES]
+    v += [(n, tuple((c[i] - t[i] / 2, c[i] + t[i] / 2) for i in range(3))) for n, (_, pc) in SUPPORTS.items() for c, t in pc]
+    v += [(n, tuple((pc["centre"][i] - pc["taille"][i] / 2, pc["centre"][i] + pc["taille"][i] / 2) for i in range(3)))
+          for n in SUR_LE_FOND for pc in pieces_boite(n)]
+    return tuple(v)
+
+
+def etat_caisse(p, q) -> list[tuple[float, bool, frozenset]]:
+    """Dans la caisse et au pied du torse (z < 20 ; au-dessus, c'est le volume central), tronçon p → q par pas de 5 mm : (longueur, en l'air ?, volumes traversés)."""
+    if min(p[2], q[2]) >= Z_CAISSE:
+        return []
+    vols, sortie = _volumes(tuple(sorted(PTS.items()))), []
+    n = max(1, math.ceil(math.dist(p, q) / 5))
+    for k in range(n):
+        c = [p[i] + (q[i] - p[i]) * (k + 0.5) / n for i in range(3)]
+        if c[2] >= Z_CAISSE:
+            continue
+        d = min(DEMI_CAISSE - abs(c[0]), DEMI_CAISSE - abs(c[1]), c[2] + 150)
+        if c[2] >= 0:                                            # pans du torse
+            d = min(d, DEMI - abs(c[0]), DEMI - abs(c[1]), (K_DIAG - abs(c[0]) - abs(c[1])) / R2)
+        elif abs(c[0]) + abs(c[1]) > K_DIAG or c[0] > DEMI:        # sous la tôle du dessus
+            d = min(d, -c[2])
+        dans_ = set()
+        for nom, b in vols:
+            e = math.sqrt(sum(max(b[i][0] - c[i], 0, c[i] - b[i][1]) ** 2 for i in range(3)))
+            d = min(d, e)
+            if all(b[i][0] + 2 < c[i] < b[i][1] - 2 for i in range(3)):
+                dans_.add(nom)
+        sortie.append((math.dist(p, q) / n, d > PORTEE, frozenset(dans_)))
+    return sortie
+
+
 def bout(p, q, abords: list[Boite]) -> list[tuple]:
-    """Bout libre en angles droits : premier ordre d'axes qui respecte defauts_segment (sinon le
-    moins mauvais, que le contrôle signalera)."""
+    """Bout libre en angles droits : l'ordre d'axes qui respecte defauts_segment, et dans la caisse
+    celui qui ne traverse rien et reste le plus près des surfaces."""
     candidats = []
     for ordre in ORDRES:
         pts, cur = [tuple(p)], list(p)
@@ -1072,7 +1126,8 @@ def bout(p, q, abords: list[Boite]) -> list[tuple]:
             if cur[i] != q[i]:
                 cur[i] = q[i]
                 pts.append(tuple(cur))
-        n = sum(len(defauts_segment(a, b, abords)) for a, b in zip(pts, pts[1:]))
+        n = 1000 * sum(len(defauts_segment(a, b, abords)) for a, b in zip(pts, pts[1:]))
+        n += sum(d * (10 * len(dans_) + air) for a, b in zip(pts, pts[1:]) for d, air, dans_ in etat_caisse(a, b))
         if n == 0:
             return pts
         candidats.append((n, pts))
@@ -1129,6 +1184,67 @@ def trace(de: str, a: str, chemin: str, ligne: dict | None = None) -> list[tuple
             if not pts or math.dist(pts[-1], p) > 0.01:
                 pts.append(p)
     return pts
+
+
+def adoucir(pts: list[tuple], rayon: float) -> list:
+    """Pour le DESSIN seulement (24/12, « on dirait de la plomberie ») : chaque angle droit devient un
+    arc. Renvoie des tronçons : (p, q) droit, (p, milieu, q) arc."""
+    sortie, cur = [], tuple(pts[0])
+    for k in range(1, len(pts) - 1):
+        a, b, c = pts[k - 1], pts[k], pts[k + 1]
+        la, lc = math.dist(a, b), math.dist(b, c)
+        r = min(rayon, la * 0.49, lc * 0.49)
+        e = tuple(b[i] + (a[i] - b[i]) * r / la for i in range(3))
+        s = tuple(b[i] + (c[i] - b[i]) * r / lc for i in range(3))
+        cosinus = sum((a[i] - b[i]) * (c[i] - b[i]) for i in range(3)) / la / lc
+        if r < 0.5 or abs(cosinus) > 0.985:             # tout droit, demi-tour, ou coin minuscule
+            sortie.append((cur, b))
+            cur = b
+            continue
+        # milieu de l'arc tangent aux deux côtés, sur la bissectrice
+        demi = math.acos(cosinus) / 2
+        m = tuple((e[i] + s[i]) / 2 for i in range(3))
+        lb = math.dist(b, m)
+        dist_mil = r / math.cos(demi) - r * math.tan(demi)
+        sortie += [(cur, e), (e, tuple(b[i] + (m[i] - b[i]) * dist_mil / lb for i in range(3)), s)]
+        cur = s
+    sortie.append((cur, tuple(pts[-1])))
+    return [t for t in sortie if math.dist(t[0], t[-1]) > 0.3]
+
+
+def trace_dessin(de: str, a: str, chemin: str, ligne: dict, rang: int) -> list:
+    """Le trajet de `trace`, décalé selon son rang pour que les fils d'un faisceau se voient côte à
+    côte au lieu de se superposer ; les deux bouts restent sur leur borne. Coins arrondis."""
+    pts = trace(de, a, chemin, ligne)
+    u, v = 4.5 * (rang % 4 - 1.5), 4.5 * (rang // 4 % 3 - 1)
+    dec = (u, v, (u - v) / 2)
+    pts = [p if k in (0, len(pts) - 1) else tuple(p[i] + dec[i] for i in range(3)) for k, p in enumerate(pts)]
+    return adoucir(pts, 30 if ligne["section_mm2"] in ("4", "6") else 20)
+
+
+def rangs_dessin(lignes: list[dict]) -> dict[str, int]:
+    """Rang de chaque fil parmi ceux qui empruntent le même premier chemin."""
+    vus, sortie = {}, {}
+    for ligne in lignes:
+        cle = (codes(ligne["chemin"]) or [ligne["repere"]])[0]
+        sortie[ligne["repere"]] = vus[cle] = vus.get(cle, -1) + 1
+    return sortie
+
+
+def colliers(code: str, pas: float = 60) -> list[dict]:
+    """Serre-câbles d'un chemin sans goulotte, un tous les 60 mm : centre et taille d'un anneau plat."""
+    sortie, pts = [], CHEMINS[code]["points"]
+    for p, q in zip(pts, pts[1:]):
+        d = math.dist(p, q)
+        if d < 30:
+            continue
+        n = max(1, round(d / pas))
+        axe = max(range(3), key=lambda i: abs(q[i] - p[i]))
+        for k in range(n):
+            t = (k + 0.5) / n
+            sortie.append({"centre": tuple(p[i] + (q[i] - p[i]) * t for i in range(3)),
+                           "taille": tuple(4 if i == axe else 20 for i in range(3))})
+    return sortie
 
 
 def chemin_mm(de: str, a: str, chemin: str, ligne: dict | None = None) -> float:

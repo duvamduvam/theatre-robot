@@ -182,17 +182,18 @@ def scene() -> list[dict]:
                       "troncons": tr, "couleur": "#b0b5ba", "transparence": 65, "etiquette": code,
                       "etiquette_pos": [p0[0], p0[1], p0[2] + 30], "detail": True})
             continue
-        o.append({"calque": CALQUES[13], "nom": code,
-                  "type": "fil", "points": [list(p) for p in ch["points"]],
-                  "rayon": 3, "couleur": A.COULEUR_CHEMIN(code),
-                  "transparence": 60, "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30],
-                  "detail": True})
+        # serre-câbles seulement : tracé en tube, le chemin passait pour un tuyau (24/12)
+        o.append({"calque": CALQUES[13], "nom": f"{code} (serre-cables)", "type": "anneaux",
+                  "anneaux": L.colliers(code), "couleur": "#111111", "transparence": 0,
+                  "etiquette": code, "etiquette_pos": [p0[0], p0[1], p0[2] + 30], "detail": True})
     # fils du cahier, avec leur borne (hors cartes : les cartes ont leurs connecteurs) et leur
     # repère écrit aux deux bouts
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
-        for ligne in csv.DictReader(f, delimiter=";"):
+        lignes = [ligne for ligne in csv.DictReader(f, delimiter=";") if ligne["statut"] in L.A_COUPER]
+        rangs = L.rangs_dessin(lignes)
+        for ligne in lignes:
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
-            if de is None or a is None or ligne["statut"] not in L.A_COUPER:
+            if de is None or a is None:
                 continue
             pts = L.trace(de, a, ligne["chemin"], ligne)
             for nom, q, texte in ((de, pts[0], ligne["de"]), (a, pts[-1], ligne["a"])):
@@ -202,7 +203,7 @@ def scene() -> list[dict]:
                           "etiquette": ligne["repere"], "etiquette_pos": [q[0], q[1], q[2] + 6], "taille_texte": 15})
             o.append({"calque": CALQUES[CALQUE_FIL.get(ligne["famille"], 15)],
                       "nom": f"{ligne['repere']} {ligne['de'][:28]} -> {ligne['a'][:28]} ({ligne['longueur_cm']} cm)",
-                      "type": "fil", "points": [list(p) for p in pts],
+                      "type": "fil", "troncons": L.trace_dessin(de, a, ligne["chemin"], ligne, rangs[ligne["repere"]]),
                       "rayon": 3 if ligne["section_mm2"] in ("4", "6") else 1.6,
                       "couleur": A.COULEURS_FIL.get(ligne["famille"], "#000000"), "transparence": 0})
     return o

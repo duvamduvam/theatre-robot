@@ -20,7 +20,7 @@ perdent couleur et transparence et cachent l'intérieur (vu le 21/11).
 
 Couleurs des fils : rouge puissance, bleu logique, violet audio, noir masse. Chemins de câbles
 (étude intérieur §12.3, codes COL-P, CEINT-B, LIS-G320…) : volumes translucides, rouges à droite
-(force et commande), bleus à gauche (données et audio) ; gaines et attaches en trait fin.
+(force et commande), bleus à gauche (données et audio) ; serre-câbles en noir. Les coins des fils sont arrondis au dessin seulement.
 
 **Les fils suivent les chemins nommés** (depuis le 04/12) : la colonne `chemin` du cahier donne
 la suite des codes, `longueurs.trace()` en tire le trajet qui sert à la longueur ET au dessin.
