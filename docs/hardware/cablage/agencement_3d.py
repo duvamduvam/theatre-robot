@@ -95,7 +95,7 @@ def scad() -> str:
          "ETIQ_ROT = [90, 0, 90]; // orientation des étiquettes (face à la porte par défaut)",
          "",
          "module boite(c, t, col, a=1) if (c[2] <= ZMAX) color(col, a) translate([c[0]-t[0]/2, c[1]-t[1]/2, c[2]-t[2]/2]) cube(t);",
-         "module fil(a, b, r, col) if (max(a[2], b[2]) <= ZMAX) color(col) hull() { translate(a) sphere(r); translate(b) sphere(r); }",
+         "module fil(a, b, r, col) if (max(a[2], b[2]) <= ZMAX) color(col) hull() { translate(a) sphere(r, $fn = 8); translate(b) sphere(r, $fn = 8); }",
          "module etiquette(p, t) if (p[2] <= ZMAX + 20) color(\"#000\") translate(p) rotate(ETIQ_ROT) linear_extrude(1)"
          " text(t, size = 16, halign = \"center\");",
          ""]
@@ -145,7 +145,10 @@ def scad() -> str:
         c = 25 if ch.get("goulotte") or ch.get("gouttiere") else 6
         col = COULEUR_CHEMIN(code)
         si = "if (EQUIPEMENT_PORTE) " if code == "PORTE" else ""
-        for p, q in zip(ch["points"], ch["points"][1:]):
+        if not ch.get("pan"):             # serre-câbles seulement (24/12) : en trait plein, on le prenait pour un tuyau
+            for k in L.colliers(code):
+                o.append(f"{si}boite({[round(v, 1) for v in k['centre']]}, {list(k['taille'])}, \"#111\");")
+        for p, q in zip(ch["points"], ch["points"][1:]) if ch.get("pan") else []:
             o.append(f"{si}troncon([{p[0]:.1f},{p[1]:.1f},{p[2]:.1f}], [{q[0]:.1f},{q[1]:.1f},{q[2]:.1f}], {c}, \"{col}\");")
         p = ch["points"][0]
         if ch.get("pan"):
@@ -197,9 +200,11 @@ def scad() -> str:
     o.append("// fils du cahier, le long des trajets qui ont servi au calcul des longueurs")
     o.append("if (MONTRER_FILS) {")
     with L.CAHIER.open(encoding="utf-8", newline="") as f:
-        for ligne in csv.DictReader(f, delimiter=";"):
+        lignes = [ligne for ligne in csv.DictReader(f, delimiter=";") if ligne["statut"] in L.A_COUPER]
+        rangs = L.rangs_dessin(lignes)
+        for ligne in lignes:
             de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
-            if de is None or a is None or ligne["statut"] not in L.A_COUPER:
+            if de is None or a is None:
                 continue
             pts = L.trace(de, a, ligne["chemin"], ligne)
             col = COULEURS_FIL.get(ligne["famille"], "#000")
@@ -208,8 +213,8 @@ def scad() -> str:
             for nom, q in ((de, pts[0]), (a, pts[-1])):     # borne de l'appareil (les cartes ont leurs connecteurs)
                 if nom not in L.CONNECTEURS and nom not in L.BOITES and nom not in ("securite_j52", "moteurs_j53"):
                     o.append(f"  boite([{q[0]:.1f},{q[1]:.1f},{q[2]:.1f}], [7, 7, 7], \"#2c3e50\");")
-            for p, q in zip(pts, pts[1:]):
-                if p != q:
+            for tr in L.trace_dessin(de, a, ligne["chemin"], ligne, rangs[ligne["repere"]]):
+                for p, q in zip(tr, tr[1:]):
                     o.append(f"  fil([{p[0]:.0f},{p[1]:.0f},{p[2]:.0f}], [{q[0]:.0f},{q[1]:.0f},{q[2]:.0f}], {r}, \"{col}\");")
     o.append("}")
     return "\n".join(o) + "\n"
@@ -392,6 +397,30 @@ def fils_hors_chemins(trace_detaille=None, abord=None) -> list[str]:
     return defauts
 
 
+LIBRE_MAX = 90                   # mm : au-delà, un fil sans attache pend et se prend dans la main
+
+
+def fils_en_l_air() -> list[str]:
+    """Caisse (24/12, David : « les fils ne restent pas comme ça au milieu ») : un fil suit le fond,
+    une paroi ou un support, et ne traverse aucun appareil."""
+    defauts = []
+    with L.CAHIER.open(encoding="utf-8", newline="") as f:
+        for ligne in csv.DictReader(f, delimiter=";"):
+            de, a = L.localiser(ligne["de"]), L.localiser(ligne["a"])
+            if de is None or a is None or ligne["statut"] not in L.A_COUPER:
+                continue
+            pts, libre, pire, dedans = L.trace(de, a, ligne["chemin"], ligne), 0.0, 0.0, set()
+            for p, q in zip(pts, pts[1:]):
+                for d, air, volumes in L.etat_caisse(p, q):
+                    libre = libre + d if air else 0.0
+                    pire = max(pire, libre)
+                    dedans |= volumes - {de, a}
+            if pire > LIBRE_MAX:
+                defauts.append(f"{ligne['repere']} : {pire:.0f} mm en l'air dans la caisse")
+            defauts += [f"{ligne['repere']} traverse {n}" for n in sorted(dedans)]
+    return defauts
+
+
 def main() -> int:
     conflits = chevauchements()
     if conflits:
@@ -400,6 +429,10 @@ def main() -> int:
     hors = fils_hors_chemins()
     if hors:
         print("FILS HORS CHEMINS (volume central ou plaque percée) :\n  " + "\n  ".join(hors))
+        return 1
+    air = fils_en_l_air()
+    if air:
+        print("FILS EN L'AIR OU À TRAVERS UN APPAREIL (caisse) :\n  " + "\n  ".join(air))
         return 1
     bloques = sorties_bloquees()
     if bloques:
@@ -411,6 +444,7 @@ def main() -> int:
     print(f"{fichier} écrit")
     if "--scad" in sys.argv[1:]:
         return 0
+    rendus = {}
     for nom, (rot, defs) in VUES.items():
         # caméra « tournante » : translation 0, rotation, distance ; --viewall cadre le tout
         cadrage = (["--camera=0,0,-60,0,0,0,1300"] if "ZMAX=15" in defs
@@ -419,7 +453,11 @@ def main() -> int:
                "--projection=o"]
         for d in defs:
             cmd += ["-D", d]
-        subprocess.run([*cmd, str(fichier)], check=True, capture_output=True)
+        rendus[nom] = subprocess.Popen([*cmd, str(fichier)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for nom, rendu in rendus.items():
+        if rendu.wait():
+            print(f"ÉCHEC du rendu {nom}")
+            return 1
         print(f"agencement-{nom}.png")
     return 0
 

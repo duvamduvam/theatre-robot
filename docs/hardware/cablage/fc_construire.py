@@ -101,14 +101,19 @@ def forme(o):
         return Part.Vertex(V(*o["etiquette_pos"]))
     if t == "fil":
         morceaux = []
-        pts = [V(*p) for p in o["points"]]
-        for a, b in zip(pts, pts[1:]):
-            d = b - a
-            if d.Length < 0.5:
-                continue
-            morceaux.append(Part.makeCylinder(o["rayon"], d.Length, a, d))
-            morceaux.append(Part.makeSphere(o["rayon"], b))
+        for tr in o["troncons"]:        # (p, q) droit ; (p, milieu, q) = coin arrondi
+            p = [V(*c) for c in tr]
+            if len(p) == 2:
+                morceaux.append(Part.makeCylinder(o["rayon"], (p[1] - p[0]).Length, p[0], p[1] - p[0]))
+            else:
+                arc = Part.Arc(*p).toShape()
+                cercle = Part.Wire(Part.makeCircle(o["rayon"], p[0], arc.tangentAt(arc.FirstParameter)))
+                morceaux.append(Part.Wire(arc).makePipe(cercle))
+            morceaux.append(Part.makeSphere(o["rayon"], p[-1]))
         return Part.makeCompound(morceaux)
+    if t == "anneaux":
+        return Part.makeCompound([Part.makeBox(*a["taille"], V(*[c - d / 2 for c, d in zip(a["centre"], a["taille"])]))
+                                  for a in o["anneaux"]])
     raise ValueError(t)
 
 

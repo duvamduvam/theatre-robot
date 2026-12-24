@@ -758,7 +758,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 |---|---|---|---|---|
 | Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
 | Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur deux chevalets imprimés **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
-| Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible et relais à l'avant de l'allée (22/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
+| Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible puis relais devant la boîte « caisse », le couloir reste vide (24/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
 | Contre la paroi avant, entre les moteurs | **SmartDrive ×2 l'un devant l'autre**, bornier en haut, **vissés direct sur la caisse** (24/12, §12.11) | 125 × 107 × 47 chacun avec la platine, 10 d'air entre les deux | on dévisse celui de devant, puis on recule et on lève celui de derrière | largeur entre les moteurs à mesurer |
@@ -824,7 +824,8 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | **CHARN-H** | charnière haute | gaine tressée souple, entre 380 et 415 | ligne vers la mixette, USB de la mixette, USB de la webcam si elle est sur la porte | gaine 12 |
 | **PORTE** | goulottes de porte | verticale près de la charnière, horizontales vers l'ampli et la mixette | tout ce qui est sur la porte | 25 × 25 |
 | **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur (le klaxon passe face à COL-D depuis le 21/12) | œillet 12 |
-| **CAI-24** | allée 24 V | caisse, à droite, entre les boîtes « caisse » et « moteurs » | pack, fusible, boîtes, relais | attaches |
+| **CAI-24** | couloir 24 V | au FOND de la caisse, tout droit entre les boîtes « caisse » et « moteurs » (24/12) | pack, fusible, boîtes, relais, SmartDrive | attaches collées |
+| **CAI-D** | bord droit | bord avant du chevalet du chargeur, puis dessus de la boîte moteurs, jusqu'à MONT-D (24/12) | sorties des convertisseurs et 24 V vers la boîte de distribution | serre-câbles |
 | **CAI-SD** | 24 V des SmartDrive | fond de l'allée, puis monte à droite de la pile (24/12) | 24 V des SmartDrive | attaches collées |
 | **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
 | **CAI-MOT** | allée des moteurs | rive droite, puis fond de l'allée | odométrie, capteurs, commande des SmartDrive jusqu'à CAI-AV | attaches collées |
@@ -856,10 +857,11 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | P01, P02, P03, P04 | CAI-24 |
 | P05, P06, G06, G08 | CAI-24 → CAI-SD (fond de l'allée, puis droite de la pile) |
 | P38, P39 | direct, du bornier au moteur voisin |
-| P10, P11, P12, P13 | CAI-24 → CAI-CONV |
+| P10, P11, P12, P13 | CAI-CONV |
 | P16, S01 | CAI-AR |
-| P40, G01 | CAI-24 → MONT-D → boîte |
-| P17, G03, P19, G02, P41, G04 | CAI-CONV → MONT-D → boîte (chaque « + » avec son « − ») |
+| P40, G10 | CAI-D → MONT-D → boîte |
+| G01 | CAI-24 |
+| P17, G03, P19, G02, P41, G04 | CAI-CONV → CAI-D → MONT-D → boîte (chaque « + » avec son « − ») |
 | P42, G05 | CAI-CONV → MONT-G → rail audio (barre « − » du rail pour G05) |
 | G31 | CEINT-B → COL-P : **un seul fil** de la barre « − » audio à l'étoile (§12.6 point 4, appliqué le 14/12) |
 | P37 | dans la boîte |
@@ -870,8 +872,8 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | L02 | PLAQUE (dans la pile) |
 | P23, P24 | pile → PILE-D → COL-P → TÊTE-D |
 | P26, G23 | pile → PILE-D → COL-P → LIS-D320 → carte Moteurs |
-| P27 | pile → COL-C → CAI-MOT → Odométrie |
-| P07 | CAI-24 → COL-P → CEINT-H → épaule gauche |
+| P27 | pile → COL-C → CAI-MOT → CAI-ODO → Odométrie |
+| P07 | COL-P → CEINT-H → épaule gauche |
 | P08 | CAI-24 → COL-P → épaule droite |
 | P09 | CAI-24 → COL-P → TÊTE-D → cou |
 | P33 | pile → COL-C → CAI-24 → relais |
@@ -887,7 +889,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | L11 | carte Moteurs → LIS-D320 → COL-C → CEINT-H → épaule gauche |
 | L12 | carte Moteurs → LIS-D320 → COL-C → épaule droite |
 | L13, L21 | Pi 4 → LIS-G430 → COL-D → CAI-G (→ CAI-ODO → Odométrie), lidar |
-| L14, L15 | CAI-MOT (Odométrie → roues, derrière les moteurs) |
+| L14, L15 | CAI-ODO → CAI-MOT (Odométrie → roues, derrière les moteurs) |
 | L16 | Pi 4 → bord avant de la plaque → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L17 | Pi 5 → LIS-D430 → COL-C → SOUS-320 → routeur |
 | L18 | Pi 5 → webcam : direct si elle est sur un pan fixe, CHARN-H → PORTE si elle est sur la porte (H5) |
@@ -1114,3 +1116,14 @@ chaîne sont dehors. Il reste ≈ 200 entre les deux corps (**hypothèse**, `LAR
   maintenant dessinés et contrôlés ; ils cachent environ la moitié de la carte, mais aucune prise. USB-C coudé conseillé.
 - L'allée entre convertisseurs et moteurs est entièrement libre.
 - Longueurs : P06 50 → 80 cm, G08 45 → 80, P27 et G24 175 → 215 ; P38 et P39 raccourcis de 10.
+
+### 12.12 Fils posés, plus en l'air (24/12)
+
+David : « on dirait de la plomberie, mais les fils ne restent pas comme ça au milieu ». Une vingtaine de fils
+passaient en l'air dans la caisse, sur 10 à 48 cm ; trois traversaient un moteur ou un SmartDrive.
+
+- Chaque chemin de la caisse est maintenant posé sur le fond, une paroi ou un support, tenu tous les 60 mm.
+- Le relais 40 A passe devant le fusible général : le couloir 24 V va tout droit du pack aux SmartDrive, au fond.
+- `fils_en_l_air()` refuse un plan où un fil fait plus de 90 mm sans appui dans la caisse, ou traverse un appareil.
+- Au dessin : coins arrondis, fils côte à côte, serre-câbles en noir. Les longueurs restent calculées sur le trajet à angles droits, un peu plus long.
+- H : ordre des bornes des SmartDrive ; tôle du dessus supposée aux quatre coins.
