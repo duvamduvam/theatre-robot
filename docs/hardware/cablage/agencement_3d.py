@@ -30,7 +30,7 @@ SORTIE = ICI.parent / "agencement-3d"
 TAILLES = L.TAILLES
 
 NOMS = {
-    "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D",
+    "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D", "reducteur_g": "Red. G", "reducteur_d": "Red. D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
     "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
     "servo_bras_g": "Servo bras G", "servo_bras_d": "Servo bras D", "hp": "HP central",
@@ -40,7 +40,8 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_230": "#f1c40f"}   # sinon gris sur gris (David, 24/12)
+COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_230": "#f1c40f",
+                  "conv_12v": "#e67e22", "conv_150": "#e67e22"}   # les deux convertisseurs 12 V   # sinon gris sur gris (David, 24/12)
 
 COULEURS_BOITE = {
     "pack": "#c0392b", "moteur": "#34495e", "conv": "#7f8c8d", "carte": "#27ae60", "pi": "#16a085",
@@ -65,7 +66,7 @@ def COULEUR_CHEMIN(code: str) -> str:
 def famille_boite(nom: str) -> str:
     if nom == "pack":
         return "pack"
-    if nom.startswith("moteur_"):
+    if nom.startswith(("moteur_", "reducteur_")):
         return "moteur"
     if nom.startswith("conv") or nom.startswith("smartdrive") or nom in ("relais", "fusible_general",
                                                                           "barre_moteurs", "boite_distribution"):
@@ -270,7 +271,10 @@ EMPORTE = {320: ("moteurs", "audio", "routeur"), 430: ("securite", "puissance", 
 SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vision", "conv_12v",
                     "fusible_general", "relais", "barre_caisse", "barre_moteurs")
 # Les deux boîtes imprimées basculent d'abord vers l'allée : leur pied les tient par un rebord vissé au-dessus
-BASCULE = {"barre_caisse": -20, "barre_moteurs": 32}
+# (dx, dy) ; le SmartDrive de derrière recule d'abord de sous le rebord avant, une fois l'autre retiré
+BASCULE = {"barre_caisse": (0, -20), "barre_moteurs": (0, 32), "smartdrive_d": (-57, 0)}
+APRES = {"smartdrive_d": {"smartdrive_g"}}
+REBORD_AVANT = [(160, 200), (-200, 200), (-3, 0)]      # tôle du dessus, du torse à la paroi avant (H)
 
 
 def sorties_bloquees() -> list[str]:
@@ -283,7 +287,7 @@ def sorties_bloquees() -> list[str]:
         return all(a[i][0] < b[i][1] - 0.5 and b[i][0] < a[i][1] - 0.5 for i in axes)
     appareils = {n: vol(p, TAILLES[n]) for n, p in L.PTS.items() if n in TAILLES and n not in SUR_LA_PORTE}
     supports = {f"{n}#{k}": vol(*pc) for n, (_, pcs) in L.SUPPORTS.items() for k, pc in enumerate(pcs)}
-    fixes = {**appareils, **supports, **boites_pan()}
+    fixes = {**appareils, **supports, **boites_pan(), "rebord avant": REBORD_AVANT}
     defauts = []
     for etage, noms in EMPORTE.items():
         part = {n: appareils[n] for n in noms}
@@ -293,13 +297,11 @@ def sorties_bloquees() -> list[str]:
             for f, w in fixes.items():
                 if f not in part and w[0][1] > v[0][0] and croise(v, w, (1, 2)):
                     defauts.append(f"étage {etage} : {n} bute sur {f}")
-    def tenu(n):
-        return L.SUPPORTS[n.split("#")[0]][0] if "#" in n else ()
-    bloc = {k: v for k, v in supports.items() if k.startswith("Support SmartDrive")}   # sort avec lui
-    for n, v in [(n, appareils[n]) for n in SORT_PAR_LE_HAUT] + list(bloc.items()):
-        v = [v[0], tuple(b + BASCULE.get(n, 0) for b in v[1]), v[2]]
+    for n in SORT_PAR_LE_HAUT:
+        v, d = appareils[n], BASCULE.get(n, (0, 0))
+        v = [tuple(b + d[0] for b in v[0]), tuple(b + d[1] for b in v[1]), v[2]]
         for f, w in fixes.items():
-            if f.split("#")[0] != n.split("#")[0] and f not in tenu(n) and v[2][1] - 0.5 <= w[2][0] < 200 and croise(v, w, (0, 1)):
+            if f != n and f not in APRES.get(n, ()) and v[2][1] - 0.5 <= w[2][0] < 200 and croise(v, w, (0, 1)):
                 defauts.append(f"{n} ne sort pas par le haut : {f}")
     return defauts
 

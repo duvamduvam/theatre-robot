@@ -33,7 +33,7 @@ central du torse, passe dans l'ouverture de la porte ou traverse un pan hors pas
 de 30 le long des pans diagonaux arrière, étude §12.1), caisse 400 × 400 × 150 ouverte sur le torse, épaules 480, cou 720, arceau 780, ampli 200, mixette 440
 (dans la porte), armement 510, coup-de-poing 520, klaxon 300, roues motrices à l'avant, pack
 280 × 100 × 75, routeur 105 × 45 × 100, SD-150 160 de haut debout.
-Fiches : boîte de distribution 126 × 133 × 30, SmartDrive 105 × 106 × 38, SD-50 159 × 97 × 38,
+Fiches : boîte de distribution 126 × 133 × 30, SmartDrive 125 × 107 × 47 avec platine, SD-50 159 × 97 × 38,
 SD-150 199 × 110 × 50, chargeur 190 × 95 × 47, VoiceTone 140 × 90 × 60.
 **Hypothèses** (≈ dans `TAILLES`, H dans `longueurs.py`) : **H1 servos des bras, H2 place
 entre pack et moteurs, H3 hauteur au-dessus du pack — à confirmer par David** (tableau en tête

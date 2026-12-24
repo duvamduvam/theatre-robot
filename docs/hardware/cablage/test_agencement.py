@@ -21,7 +21,9 @@ def test_plan_sain():
     ("conv_150", (0, 172, -95), "conv_150 ↔ moteur_g"),
     ("routeur", (-80, -62.5, 285.5), "COL-P#0 ↔ routeur"),          # vraie section de la colonne, à 45°
     ("voicetone", (-129, 0, 145), None),                            # tenu par son support : pas une faute
-    ("relais", (12, -90, -130), "Support SmartDrive droit#1 ↔ relais"),
+    ("smartdrive_g", (125, 0, -85), None),                          # 4 d'air : serré, pas une collision
+    ("smartdrive_g", (135, 0, -85), "smartdrive_d ↔ smartdrive_g"),
+    ("odometrie", (120, 0, -30), "odometrie ↔ smartdrive_g"),       # son ancienne place entre les moteurs
 ])
 def test_chevauchement_vu(monkeypatch, nom, place, attendu):
     monkeypatch.setitem(L.PTS, nom, place)
@@ -31,6 +33,7 @@ def test_chevauchement_vu(monkeypatch, nom, place, attendu):
 @pytest.mark.parametrize("nom, place, attendu", [
     ("relais_klaxon", (45, -100, 285), "étage 320 : routeur bute sur relais_klaxon"),
     ("voicetone", (0, 90, 145), "conv_5v_vision ne sort pas par le haut : voicetone"),
+    ("smartdrive_g", (145, 0, -85), "smartdrive_g ne sort pas par le haut : rebord avant"),
 ])
 def test_sortie_bloquee_vue(monkeypatch, nom, place, attendu):
     monkeypatch.setitem(L.PTS, nom, place)
