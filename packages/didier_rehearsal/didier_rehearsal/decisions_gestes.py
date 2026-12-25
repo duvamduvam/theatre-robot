@@ -21,7 +21,7 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
 from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DERNIERE
-from theatre_contrats.emprise import EMPRISE_RECT, bord
+from theatre_contrats.emprise import EMPRISE_RECT, bord, entree
 from theatre_contrats.objets import ETAPE_MAX_M
 
 
@@ -96,6 +96,7 @@ def _target(intent, tableau):
 class GotoDecision:
     # "accepted" | "unknown" | "no_position" | "route_off_by_david" | "no_pose" | "too_far"
     # | "invalid" (rang d'étape illisible, décidé par director_node avant decide_goto)
+    # | "obstacle" (objet_en_travers, jugé par director_node une fois le point d'arrêt connu)
     effect: str
     objet: object | None = None   # theatre_contrats.objets.Objet
     distance: float | None = None
@@ -286,6 +287,29 @@ def arret_aller_voir(objet, distance: float, pose, garde_corps_m: float, rang, t
         standoff, derniere = etape_aller_voir(objet, distance, garde_corps_m)
     standoff, tronque = arret_dans_le_couloir(pose, objet, standoff, trace)
     return standoff, (True if tronque and derniere is False else derniere), (standoff if tronque else None)
+
+
+def objet_en_travers(pose, objet, standoff: float, pois) -> str | None:
+    """T166 (séance du 25/12) : nom du premier objet connu que la ligne droite d'un « aller voir » accepté
+    (de `pose` au point d'arrêt, à `standoff` m de `objet`) traverserait, ou None. Vers le carrousel, elle passait
+    dans l'éléphant : Didier l'a accroché, et a accusé le manège. Largeur comptée : GOTO_DIDIER_RAYON_M ; déjà
+    plus près que ça d'un objet au départ, seul le rectangle nu compte (sinon il ne pourrait plus en
+    repartir). Ne fait que REFUSER : ni contournement, ni trajet changé. L'objet visé n'y tombe jamais : l'arrêt
+    est à GOTO_STANDOFF_M au moins de son bord. Ignorés : un objet `plat`, un objet sans emprise (la Loire : le couloir la garde), ce qui n'est pas sur la carte."""
+    d = math.hypot(objet.x - pose[0], objet.y - pose[1])
+    if d <= standoff:
+        return None
+    part = (d - standoff) / d
+    fin = pose[0] + part * (objet.x - pose[0]), pose[1] + part * (objet.y - pose[1])
+    touches = []
+    for p in pois:
+        if p.emprise is None or p.plat:
+            continue
+        marge = GOTO_DIDIER_RAYON_M if bord(p.emprise, pose[0], pose[1])[0] > GOTO_DIDIER_RAYON_M else 0.0
+        m = entree(p.emprise, pose[0], pose[1], *fin, marge)
+        if m is not None:
+            touches.append((m, p.name))
+    return min(touches)[1] if touches else None
 
 
 @dataclass(frozen=True)

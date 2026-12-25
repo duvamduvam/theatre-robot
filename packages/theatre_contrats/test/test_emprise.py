@@ -146,3 +146,18 @@ def test_t132_a13_refus_au_bord_du_chemin_en_clair():
     """T132 (A13) : « avancer » refusé par le régisseur, invalid / bord_du_chemin."""
     assert rc.raison({"effect": "invalid", "reason": "bord_du_chemin"}) == (
         "tu es au bord du chemin : tu ne vas pas plus loin par là")
+
+
+def test_entree_dans_le_rectangle():
+    """T166 : mètres avant d'entrer dans le rectangle élargi ; None si la droite passe à côté."""
+    from theatre_contrats.emprise import entree
+    e = Emprise(5.0, 0.0, 1.0, 0.5, 0.0)                                   # x de 4 à 6, y de -0,5 à 0,5
+    assert entree(e, 0.0, 0.0, 10.0, 0.0) == pytest.approx(4.0)
+    assert entree(e, 0.0, 0.0, 10.0, 0.0, 0.5) == pytest.approx(3.5)
+    assert entree(e, 0.0, 0.0, 3.9, 0.0) is None                           # s'arrête avant
+    assert entree(e, 0.0, 0.8, 10.0, 0.8) is None                          # parallèle, à côté
+    assert entree(e, 0.0, 0.8, 10.0, 0.8, 0.5) == pytest.approx(3.5)       # la largeur touche
+    assert entree(e, 5.0, 0.0, 10.0, 0.0) == 0.0                           # déjà dedans
+    assert entree(e, 10.0, 0.0, 20.0, 0.0) is None                         # derrière lui
+    assert entree(Emprise(5.0, 0.0, 1.0, 0.5, math.pi / 2), 0.0, 0.0, 10.0, 0.0) == pytest.approx(4.5)   # tourné
+    assert entree(e, 3.0, -3.0, 6.0, 3.0) == pytest.approx(math.hypot(1.25, 2.5))   # en biais, entre en (4,25 ; -0,5)

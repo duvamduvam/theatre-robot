@@ -556,3 +556,21 @@ def test_t158_reprise_de_lubie_armee_tombe_au_va_la_lointain():
     assert moves(out) == [(4.3, PIVOT_LUBIE("anneaux")), (7.0, dict(VA_LA, etape=1))]
     assert s.reprise is None and s.loin_de_sa_route
 
+
+
+def test_objet_en_travers_nomme_a_la_bouche_et_au_corps():
+    """T166 : refus « obstacle » du régisseur ; l'objet est nommé dans la phrase du corps, geste simple ou étape."""
+    refus = lambda s, t, d=AV: s.sur_move_reply({"demande": d, "effect": "obstacle", "obstacle": "table_basse",  # noqa: E731
+                                                 "reason": None, "name": None, "source": "director"}, t)
+    s = fabriquer(None, pools={})
+    jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, refus)])
+    assert (s.geste_corps["etat"], s.geste_corps["raison"]) == ("refuse", "obstacle")
+    assert "« table basse » est en travers du chemin, et tu ne sais pas contourner" in s.etat_corps(1.2).phrase
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)),
+                                     (20.1, lambda s, t: refus(s, t, etape(2)))], t1=60.0)
+    assert s.geste_corps["raison"] == "etape_obstacle"
+    assert "« table basse » est en travers du chemin" in s.etat_corps(20.2).phrase
+    # Le nom ne survit pas au geste suivant.
+    s = fabriquer(None, pools={})
+    jouer(s, 0.0, 5.5, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, refus), (5.0, bouche(dict(AV, n=8)))])
+    assert s.geste_corps.get("obstacle") is None

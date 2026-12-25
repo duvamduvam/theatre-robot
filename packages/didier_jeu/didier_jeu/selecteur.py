@@ -144,7 +144,7 @@ from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
 from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
-                                        CHAT_MOVE_REPLY_DERNIERE)
+                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE)
 from theatre_contrats import seance
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -855,6 +855,8 @@ class Selecteur:
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
             return
         raison = payload.get("reason")
+        if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
+            self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
         if e.approche is not None:
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
@@ -1206,7 +1208,8 @@ class Selecteur:
         geste = None
         if g is not None and (g["etat"] == corps_etat.GESTE_EN_COURS
                               or now - g["t"] <= corps_etat.GESTE_MEMOIRE_S + EPS):
-            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"))
+            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"),
+                                     g.get("obstacle"))
         return corps_etat.etablir(corps_etat.Faits(
             route_state=self.route_state, corps_sur=self.corps_sur, seance_connue=self.seance_connue,
             en_seance=self.en_seance, arret_vocal=self.arret_vocal, verrou=self.verrou,
