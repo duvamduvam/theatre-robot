@@ -131,17 +131,55 @@ voulait l'étude improvisation. David trie les huit à la vue et à l'oreille, e
 | Amplitude du cou | non bornée | 30° de chaque côté, mode aléatoire compris |
 | Roues, relais, 15 s, 4 s de son | inchangés | inchangés |
 
-## 8. Lots
+## 8. Validation des bugs en sim
+
+Demandée par David le 25/12. Deux étages : la machine vérifie que le bug fait ce que son fichier
+dit, David juge s'il est bon. L'un ne remplace jamais l'autre.
+
+**Étage 1, automatique : épreuve `bugs` de la fumée** (`machines/sim/validate-bugs.sh`, entrée
+`bugs` de `machines/sim/fumee/plan.toml`). Chaque bug est joué pour de vrai dans la sim, et la
+mesure se prend sur le corps simulé, pas sur les ordres envoyés :
+
+| # | Verdict | Vert si |
+|---|---|---|
+| B1 | il bouge | l'articulation du cou ou d'un bras parcourt au moins 10° (`joint_states`) |
+| B2 | il fait du bruit | chacun de ses sons est réellement lancé, sans erreur, et dure 4 s au plus d'affilée |
+| B3 | il s'éclaire | visage et rubans affichent autre chose que `default` pendant le bug |
+| B4 | il ne roule pas | aucune vitesse non nulle envoyée aux roues, position du robot inchangée |
+| B5 | il finit bien | durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à `default` |
+| B6 | il se coupe | « stop » au milieu : tout revient au repos en moins de 1 s |
+| B7 | il part seul | Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop » |
+
+B1 à B6 se jouent pour chacun des huit bugs, B7 une seule fois. Un bug dont le fichier change
+repasse l'épreuve.
+
+**Étage 2, David : garder ou refaire, sur la page scène.** Sous chaque bouton du panneau « Bugs
+joués », qui existe déjà : **Garder** et **À refaire**, avec une note libre. L'avis va dans le
+registre des validations de sim (`data/json/validations-sim.json`), attaché à l'empreinte du
+fichier comme la validation à l'œil des roues : si le bug est modifié, l'avis tombe et le bug est
+à revoir.
+
+| Avis de David | Didier le joue seul en sim | Sur le vrai robot |
+|---|---|---|
+| pas encore vu | oui, pour que David le découvre | non |
+| garder | oui | oui, après le protocole caméra hors sol |
+| à refaire | non | non |
+
+Limite : l'épreuve vérifie que le son est lancé, pas qu'il s'entend dans la pièce. Cela, c'est
+David qui le juge.
+
+## 9. Lots
 
 | Lot | Contenu | Modèle | État |
 |---|---|---|---|
 | B0 | déclenchement : Didier joue un bug de lui-même à l'arrêt, l'annonce, le coupe sur stop, et sait qu'il l'a joué | Opus, relecture Fable | en cours le 25/12 |
 | B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet | à faire |
 | B2 | contrat du §7 ; retour au repos du cou et des bras à la coupure ; les huit séquences ; les sons fabriqués | Opus pour la coupure, Sonnet pour les données | à faire |
-| B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 |
+| B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
+| B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |
 | B4 | un bug à roues par le régisseur (option B du §4) | spec Fable, code Opus, relecture adverse | seulement si David le demande |
 
-## 9. Questions pour David
+## 10. Questions pour David
 
 1. **Roues.** D'accord pour un premier jeu sans roues, et un bug à roues ensuite, par le régisseur
    seulement ? Avis : oui.
