@@ -8,12 +8,13 @@ POURQUOI (docs/spec-S4-g-rattrapage.md §2) : la bouche rapide dit parfois faux 
       hangar » sans bouger). Rien ne comparait ce qui est DIT à `corps/etat`. Le verdict n'écrit
       JAMAIS la réplique : c'est une information de plus, donnée à la bouche (chat_dementi), qui se
       rattrape elle-même. Règle du dépôt : le code ne réécrit, ne filtre ni ne remplace une réplique.
-DEUX FAMILLES (T113, 16/12) : le CORPS (avancer, tourner, être arrivé, avoir fait le geste) et la
+TROIS FAMILLES (T113, 16/12 ; la troisième T162-T159, 25/12) : le CORPS (avancer, tourner, être arrivé, avoir fait le geste) et la
       CHOSE ABSENTE (Didier dit voir ou avoir autour de lui une chose qui ne figure NULLE PART dans
-      l'entourage donné à la bouche). Le vérificateur ne juge jamais la nuance « vu / connu sans
+      l'entourage donné à la bouche) et le DERRIÈRE (Didier dit rouler vers un objet, l'avoir en face
+      ou le salue, alors que l'entourage le donne « derrière toi »). Le vérificateur ne juge jamais la nuance « vu / connu sans
       l'avoir vu » : c'est elle qui donnait 4 à 10 rattrapages à tort sur 44 le 15/12. Banc du 16/12 :
       pigeons et gravier détectés 8 fois sur 8, corps inchangé. HORS LOT : dire voir un objet connu
-      sans l'avoir vu, et les distances fausses.
+      sans l'avoir vu, les distances fausses, et un objet sur le côté.
 PORTE (T120, 16/12) : tout état connu du corps, geste récent ou non ; état inconnu, aucun appel.
 SENS SÛR : dans le doute, pas faux ; sortie illisible, panne ou porte fermée = aucun démenti, jamais
       un rattrapage par défaut.
@@ -30,10 +31,11 @@ from theatre_contrats import corps_etat
 # "_max_tokens" = 600 : à 300, 6 réponses sur 168 étaient coupées avant la fin du JSON ;
 # Sonnet 5.5 effort minimal, banc du 15/12).
 
-VERIFICATEUR_SYSTEME = """Tu vérifies UNE réplique de Didier, un robot comédien, contre deux faits : la phrase de son corps (« Ton corps ») et la liste des objets autour de lui. Tu cherches seulement une erreur de deux familles :
+VERIFICATEUR_SYSTEME = """Tu vérifies UNE réplique de Didier, un robot comédien, contre deux faits : la phrase de son corps (« Ton corps ») et la liste des objets autour de lui. Tu cherches seulement une erreur de trois familles :
 - corps : la réplique dit que Didier avance, tourne, est arrivé, s'est arrêté ou a fait un geste, alors que la phrase de son corps dit le contraire (geste refusé, abandonné, « presque pas bougé », encore en cours alors qu'il le dit fini, en route alors qu'il se dit arrêté, aucun geste lancé alors qu'il dit y aller).
 - absent : la réplique affirme qu'il VOIT, ou qu'il y a là autour de lui en ce moment, une chose concrète (objet, animal, matière du sol) qui ne figure NULLE PART dans la liste des objets.
-Tu ne juges RIEN d'autre. Un objet de la liste n'est jamais « absent », quel que soit ce que la liste en dit (vu, pas vu, plus loin) : tu ne juges ni s'il le voit vraiment, ni les distances, ni les positions. Jamais « absent » non plus : les personnes (David, les passants), le lieu en général (la rue, le quai, la ville, le ciel, le temps qu'il fait), son propre corps, une chose qu'il dit NE PAS voir ou ne pas connaître, une chose qui le bloque quand son corps parle d'un obstacle, une image, une comparaison, une opinion générale, un souvenir, un souhait, une question.
+- derrière : la liste donne un objet « derrière toi », et la réplique dit qu'en ce moment il roule, avance ou arrive VERS lui, ou s'en approche, ou l'a devant lui, en face, ou le salue comme s'il l'avait en face. Pas faux si son corps est en plein geste vers cet objet ou en train de tourner. Un objet devant, à gauche, à droite ou sans côté indiqué n'est jamais de cette famille. Jamais non plus : un souvenir, un projet, un souhait, une question, un au revoir, un objet dont il s'éloigne, qu'il dit dans son dos ou auquel il pense seulement.
+Tu ne juges RIEN d'autre. Un objet de la liste n'est jamais « absent », quel que soit ce que la liste en dit (vu, pas vu, plus loin) : tu ne juges ni s'il le voit vraiment, ni les distances, ni les positions (sauf la famille derrière). Jamais « absent » non plus : les personnes (David, les passants), le lieu en général (la rue, le quai, la ville, le ciel, le temps qu'il fait), son propre corps, une chose qu'il dit NE PAS voir ou ne pas connaître, une chose qui le bloque quand son corps parle d'un obstacle, une image, une comparaison, une opinion générale (« le gravier, ça fait du bruit » ne dit pas qu'il y en a ici), un souvenir, un souhait, une question.
 Un geste dit « parti » ou « en cours » quand son corps est en plein geste est vrai ; un geste dit « fait » ou « arrivé » quand son corps le dit fini et arrivé est vrai ; un refus ou un abandon bien raconté est vrai ; parler d'autre chose est vrai.
 Dans le doute, pas faux : un rattrapage à tort est pire qu'une erreur non rattrapée.
 "fait" se dit sans jamais employer les mots « liste » ni « tableau » ; pour la famille absent, il dit seulement que Didier ne voit pas la chose (« Didier ne voit ni gravier ni pigeons »), jamais qu'elle n'existe pas.

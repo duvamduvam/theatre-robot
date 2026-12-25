@@ -54,6 +54,13 @@ sequenceDiagram
      ligne). Le `fait` ne dit jamais « liste » ni « tableau », et dit seulement que Didier ne voit
      pas la chose, jamais qu'elle n'existe pas (en rue, un pigeon peut exister sans qu'il le voie).
      Sortie : 600 tokens (à 300, 6 réponses sur 168 étaient coupées avant la fin du JSON).
+   - **Troisième famille, le derrière (T162 et T159, 25/12)**. Il dit rouler vers un objet, s'en
+     approcher, l'avoir en face, ou le salue, alors que l'entourage le donne « derrière toi »
+     (« je roule toujours vers ce panneau violet », dépassé de 6 m). Pas jugés : un objet sur le
+     côté, un geste vers l'objet, un virage en cours, les personnes, un souvenir, un projet. Mesures
+     du 25/12 ([résumé](seances/bancs/2026-12-25-t162-derriere.json), Sonnet 5.5 par OpenRouter,
+     8 passes) : 71 détectées sur 72 (0 sur 45 avec l'ancien texte), 0 démenti à tort sur 176 ;
+     anciens cas : pas de démenti à tort, « le gravier, ça fait un bruit » passe de 2 sur 10 à 0.
    - Modèle : Sonnet 5.5, effort minimal (Haiku : 6 rattrapages à tort sur 72 au banc).
    - Jamais faux : opinion, blague, souvenir, métaphore, intention, question. **Dans le doute,
      pas faux** : un rattrapage à tort est pire qu'une erreur non rattrapée.
@@ -132,8 +139,8 @@ par réplique de Didier dont le corps est connu (T120), aucun sinon ; sortie pla
 ## 5. Hors lot
 
 - ~~Ce que Didier dit voir et qui n'est pas dans le tableau (T113)~~ : fait le 16/12 (famille
-  « absent », §2). Restent hors lot : dire voir un objet connu sans l'avoir vu, et les distances
-  fausses.
+  « absent », §2). Restent hors lot : dire voir un objet connu sans l'avoir vu, les distances
+  fausses, et un objet sur le côté.
 - ~~Une réplique fausse sans geste récent~~ : fait le 16/12 (T120, porte élargie, §2).
 - Effacer ou corriger la réplique fausse dans l'historique de la bouche.
 - Le personnage qui représente David en sim (T101), lot suivant.
