@@ -1,7 +1,7 @@
 import logging
-import os
+import subprocess
+import threading
 from enum import IntEnum
-from multiprocessing import Process
 from timeit import default_timer
 import simpleaudio as sa
 from playsound import playsound
@@ -24,8 +24,7 @@ class SoundObject:
     starting_time = 0
     current_state = State.STOP
 
-    audio_process = None
-    audio_background_process = None
+    process = None
 
     def __init__(self, audio, datas={}, duration=None):
         self.audio = audio
@@ -52,13 +51,7 @@ class SoundObject:
             #if self.audio_process:
             #    self.stop()
 
-            process = Process(name="playsound", target=self.lunch_play_process)
-            process.start()  # Inititialize Process
-
-            if background_sound:
-                self.audio_background_process = process
-            else:
-                self.audio_process = process
+            self.lunch_play_process()
 
             self.current_state = State.PLAY
             self.starting_time = default_timer()
@@ -74,18 +67,33 @@ class SoundObject:
         )"""
 
     def lunch_play_process(self):
+        # Le lecteur est NOTRE enfant direct, sans shell (lot B2a, 25/12) : avant, stop() tuait un
+        # Process Python dont mpg123 était le petit-fils, et le son allait jusqu'au bout. Fichier en
+        # DERNIER argument : la sim remplace mpg123 par un script qui le lit là.
         #playsound(self.audio)
-        os.system("mpg123 -o alsa:hw:0,0 -q {}".format(self.audio))
+        try:
+            self.process = subprocess.Popen(["mpg123", "-o", "alsa:hw:0,0", "-q", self.audio],
+                                            stdin=subprocess.DEVNULL)
+        except OSError as e:
+            self.process = None
+            logging.error("mpg123 impossible, {} non joué : {}".format(self.audio, e))
+            return
+        # Quelqu'un doit attendre sa fin, même si l'objet est oublié : sinon il reste zombie.
+        threading.Thread(target=self.process.wait, daemon=True).start()
+
+    def en_cours(self):
+        """Le lecteur tourne vraiment (is_playing, lui, ne compte que la durée annoncée)."""
+        return self.process is not None and self.process.poll() is None
 
     def is_playing(self):
         return default_timer() < (self.starting_time+self.duration)
 
     def stop(self):
-        if self.audio_process:
-            self.audio_process.terminate()
-        if self.audio_background_process:
-            self.audio_background_process.terminate()
-        self.audio_process, self.audio_background_process = (None, None)
+        if self.process:
+            # SIGKILL et non SIGTERM : rien à ranger, et un lecteur bloqué sur la carte son s'arrête
+            # aussi. Sans effet s'il a déjà fini. On n'attend pas ici (thread de lunch_play_process).
+            self.process.kill()
+        self.process = None
         self.current_state = State.STOP
 
     def pause(self):

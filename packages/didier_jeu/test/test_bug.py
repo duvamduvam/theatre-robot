@@ -4,11 +4,15 @@ rotation dans l'ordre des noms, begaiement (4 s) d'abord. L'ennui choisit à 4,0
 0,3 s d'hystérésis, comme une expression : test_selecteur), la séquence part 2 s plus tard."""
 import ast
 import json
+import logging
 import re
+import sys
+import types
 
 import pytest
 
 from conftest import MONO, PKG, SEQUENCES, fabriquer
+from didier_jeu import bug
 from didier_jeu.repertoire import bugs_joues
 from test_selecteur import decisions, journal, moves
 
@@ -27,14 +31,16 @@ def repos(surcharges=None, allume=True):
     sel.sur_seance(ARRETE, 0.0)
     sel.sur_route_state("on", 0.0)
     sel.sur_corps_sur(ARME, 0.0)
+    sel.bugs.mesurer(0.0, 0.0, 0.0)
     if allume:
         sel.sur_console(ALLUMER, 0.0)
         sel.vider_sorties()
     return sel
 
 
-def jouer(sel, t1, evenements=(), t0=0.0):
-    """Ticks de 0,1 s ; animations_node simulé : il dit la séquence, puis "" à sa fin ou au `false`."""
+def jouer(sel, t1, evenements=(), t0=0.0, vitesse=lambda t: (0.003, 0.0)):
+    """Ticks de 0,1 s ; animations_node simulé : il dit la séquence, puis "" à sa fin ou au `false`.
+    `vitesse` : (m/s, rad/s) mesurée à t, None = pas de mesure ; par défaut le bruit relevé à l'arrêt."""
     durees = dict({b.id: b.duree_s for b in sel.bugs.inventaire}, **{"spont-a": 4.0, "spont-b": 4.0})
     evs, out, fin = sorted(evenements, key=lambda e: e[0]), [], None
     for i in range(int(round((t1 - t0) / 0.1)) + 1):
@@ -44,6 +50,8 @@ def jouer(sel, t1, evenements=(), t0=0.0):
             sel.sur_animation_state("", t)
         while evs and evs[0][0] <= t + 1e-9:
             evs.pop(0)[1](sel, t)
+        if vitesse(t) is not None:
+            sel.bugs.mesurer(*vitesse(t), t)
         sel.tick(t)
         sel.rafraichir_corps(t)
         sorties = sel.vider_sorties()
@@ -163,6 +171,59 @@ def test_route_ou_corps_sur_jamais_recus_aucun_bug():
         assert animations(jouer(sel, 30.0)) == []
 
 
+# ================================================================ immobile, d'après la vitesse mesurée
+@pytest.mark.parametrize("mesure", [(0.031, 0.0), (0.0, 0.051), (0.0, -0.15), (float("nan"), 0.0), None],
+                         ids=["avance", "pivote", "pivote_a_droite", "illisible", "sans_mesure"])
+def test_il_bouge_ou_on_ne_sait_pas_aucun_bug(mesure):
+    """La route dit « arrêté » : télécommande, pilotage web ou suivi le font rouler, elle l'ignore."""
+    assert animations(jouer(repos(), 60.0, vitesse=lambda t: mesure)) == []
+    out = jouer(repos(), 9.0, vitesse=lambda t: (0.0, 0.0) if t < 4.5 else mesure)
+    assert decisions(out)[0] == (4.0, "bug", "begaiement")
+    assert animations(out) == [] and "BUG JOUÉ annulé : " in journal(out, "annulation")[0][1]["pourquoi"]
+
+
+@pytest.mark.parametrize("mesure, t_coupe, raison", [
+    ((0.1, 0.0), 7.0, "il bouge"),
+    (None, 7.9, "sa vitesse n'est pas mesurée"),        # dernière mesure à 6,9 s, vieille de plus de 1 s ensuite
+], ids=["bouge", "perimee"])
+def test_il_se_met_a_bouger_pendant_le_bug_il_est_coupe(mesure, t_coupe, raison):
+    out = jouer(repos(), 20.0, vitesse=lambda t: (0.0, 0.0) if t < 7.0 else mesure)
+    assert animations(out)[0] == (6.0, "begaiement") and animations(out)[1][1] is False
+    assert animations(out)[1][0] == pytest.approx(t_coupe, abs=0.11)
+    assert raison in journal(out, "annulation")[0][1]["pourquoi"]
+    assert moves(out) == []
+
+
+def test_vitesse_jamais_recue_aucun_bug():
+    """Sans odométrie (vrai robot) : un refus propre, et les expressions continuent."""
+    sel = repos()
+    sel.bugs = bug.Bugs(sel.r)
+    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes
+    sel.sur_console(ALLUMER, 0.0)
+    assert sel.bugs.refus(1.0, sel._faits_bug()) == "sa vitesse n'est pas mesurée"
+    out = jouer(sel, 30.0, vitesse=lambda t: None)
+    assert animations(out) == [] and animations(out, False) != []
+
+
+def test_le_bruit_a_l_arret_laisse_jouer():
+    assert animations(jouer(repos(), 9.0, vitesse=lambda t: (0.03, -0.05))) == [(6.0, "begaiement")]
+
+
+def test_la_mesure_ne_touche_qu_aux_bugs():
+    """Reprise et expressions identiques, qu'il bouge, reste immobile ou que la mesure manque."""
+    armer = [(0.0, lambda s, t: s._armer_reprise(t, "essai", genre="didier_stop"))]
+    sorties = [[s for s in jouer(repos(allume=False), 40.0, armer, vitesse=lambda t, m=m: m) if s[1] != "corps_etat"]
+               for m in ((0.0, 0.0), (0.5, 0.0), None)]
+    assert sorties[0] == sorties[1] == sorties[2]
+    assert (17.1, {"cmd": "go", "origine": "didier"}) in moves(sorties[0]) and animations(sorties[0], False) != []
+
+
+def test_un_bug_de_la_page_n_est_pas_coupe_par_un_mouvement():
+    out = jouer(repos(), 9.0, [(1.0, lambda s, t: s.sur_animation_state("ecran_noir", t))],
+                vitesse=lambda t: (0.5, 0.0))
+    assert animations(out) == []
+
+
 def test_chat_state_jamais_recu_ou_off_ne_bloque_pas():
     assert animations(jouer(repos(), 8.0)) == [(6.0, "begaiement")]
     assert animations(jouer(repos(), 8.0, [(0.0, lambda s, t: s.sur_chat_state("off", t))])) == [(6.0, "begaiement")]
@@ -171,6 +232,7 @@ def test_chat_state_jamais_recu_ou_off_ne_bloque_pas():
 def test_quatre_secondes_apres_une_parole():
     b, f = repos().bugs, repos()._faits_bug()
     b.parole(100.0)
+    b.mesurer(0.0, 0.0, 103.9)
     assert b.refus(103.9, f) == "on lui parle"
     assert b.refus(104.0, f) is None
 
@@ -178,9 +240,11 @@ def test_quatre_secondes_apres_une_parole():
 def test_dix_secondes_apres_un_stop_de_david_meme_leve():
     b, f = repos().bugs, repos()._faits_bug()
     b.stop(100.0, True)
+    b.mesurer(0.0, 0.0, 109.9)
     assert b.refus(109.9, f) == "David l'a arrêté"
     assert b.refus(110.0, f) is None
     b.stop(200.0, False)                    # un arrêt de Didier n'impose pas de calme
+    b.mesurer(0.0, 0.0, 200.1)
     assert b.refus(200.1, f) is None
 
 
@@ -251,6 +315,7 @@ def test_dix_secondes_de_calme_apres_la_levee_du_corps_sur():
     s.sur_corps_sur(VERROU, 100.0)
     s.sur_corps_sur(ARME, 200.0)
     s.sur_console(ALLUMER, 200.0)
+    s.bugs.mesurer(0.0, 0.0, 209.9)
     assert (s.bugs.refus(208.0, f), s.bugs.refus(209.9, f), s.bugs.refus(210.0, f)) == (
         "David l'a arrêté", "David l'a arrêté", None)
 
@@ -258,6 +323,7 @@ def test_dix_secondes_de_calme_apres_la_levee_du_corps_sur():
 def lancer(sel):
     """Annoncé à 4,0 s, lancé à 6,0 s ; animation_state n'a encore rien dit."""
     for i in range(61):
+        sel.bugs.mesurer(0.0, 0.0, round(i * 0.1, 6))
         sel.tick(round(i * 0.1, 6))
     assert [s for s in sel.vider_sorties() if s[0] == "animation"] == [("animation", "begaiement")]
     return sel
@@ -456,6 +522,30 @@ def test_basculer_n_est_pas_un_ordre(ordre):
 
 
 # ================================================================ contrat du node
+def test_le_node_passe_la_vitesse_mesuree_aux_bugs(monkeypatch, tmp_path):
+    """Vrai jeu_node.main sous le rclpy factice : avance, dérive latérale et pivot arrivent à mesurer()."""
+    monkeypatch.syspath_prepend(MONO + "/tests/factices")
+    import rclpy_factice
+    banc = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    monkeypatch.setitem(sys.modules, "ament_index_python", types.ModuleType("ament_index_python"))
+    monkeypatch.setitem(sys.modules, "ament_index_python.packages",
+                        types.SimpleNamespace(get_package_share_directory=lambda paquet: PKG))
+    # JeuNode a son propre attribut `journal`, que le factice rend comme journal ROS.
+    monkeypatch.setattr(sys.modules["rclpy.node"].Node, "get_logger", lambda noeud: logging.getLogger("jeu"))
+    banc.parametres.update({"sequences_dir": SEQUENCES, "journal_dir": str(tmp_path)})
+    banc.importer("didier_jeu.jeu_node").main()
+    noeud = banc.noeuds[0]
+    abo = noeud.abonnements["ground_truth/odom"]
+    recu = []
+    noeud.sel.bugs.mesurer = lambda *a: recu.append(a[:2])
+    v = types.SimpleNamespace(linear=types.SimpleNamespace(x=-0.3, y=0.4), angular=types.SimpleNamespace(z=-0.2))
+    abo.rappel(types.SimpleNamespace(twist=types.SimpleNamespace(twist=v)))
+    assert recu == [(0.5, -0.2)]
+    del noeud.sel.bugs                      # mode dégradé (RelaisSeul) : ignorée, sans exception
+    abo.rappel(types.SimpleNamespace(twist=types.SimpleNamespace(twist=v)))
+
+
 def test_le_node_branche_la_bouche_latchee_et_l_inventaire():
     with open(PKG + "/didier_jeu/jeu_node.py", encoding="utf-8") as f:
         noeuds = list(ast.walk(ast.parse(f.read())))
@@ -466,4 +556,5 @@ def test_le_node_branche_la_bouche_latchee_et_l_inventaire():
     assert affectations["CHAT_STATE_TOPIC"] == "'chat_state'"
     with open(MONO + "/packages/didier_vision/didier_vision/nodes/chat_node.py", encoding="utf-8") as f:
         assert re.search(r'^CHAT_STATE_TOPIC = "chat_state"$', f.read(), re.M)
+    assert ["Odometry", "ODOM_TOPIC", "self._on_odom", "10"] in abonnements
     assert affectations["self.sel.bugs.inventaire"] == "inventaire.acceptes"

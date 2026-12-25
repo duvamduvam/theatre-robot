@@ -20,7 +20,7 @@ REQUIS = (
     "refractaire_s.initiative_spontanee", "refractaire_s.arret_didier",
     "refractaire_s.expression", "refractaire_s.regarder", "refractaire_s.deplacement",
     "bug.annonce_s", "bug.intervalle_min_s", "bug.fenetre_s", "bug.max_par_fenetre", "bug.silence_parole_s",
-    "bug.calme_stop_s",
+    "bug.calme_stop_s", "bug.immobile_ms", "bug.immobile_rads", "bug.vitesse_perimee_s",
     "lubie.delai_refus_s", "reprise.min_s", "reprise.max_s", "reprise.ordre_suspendu_max_s",
     "superviseur.mode", "superviseur.silence_max_s",
     "console.ignore_s", "console.rebond_s", "console.joue_avec_s",
