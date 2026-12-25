@@ -119,8 +119,7 @@ class AudioManager(AbstractJsonActions):
                 else:
                     self.current_audio.stop()
 
-            if self.volume != self.volume_default:
-                self.change_volume(self.volume_default)
+            self.change_volume(self.volume_default)
 
             self.current_audio_name = audio
             self.current_audio = SoundObject(self.config[AUDIOS_DIRECTORY]+audio, duration=self.get_audio_length())
@@ -157,11 +156,16 @@ class AudioManager(AbstractJsonActions):
 
     def regler_volume(self):
         """Passe `volume` à amixer s'il a changé, un seul amixer à la fois et sans l'attendre : lancés
-        ensemble, ils pouvaient finir dans le désordre et laisser le volume bas. process() rappelle."""
+        ensemble, ils pouvaient finir dans le désordre et laisser le volume bas. process() rappelle tant
+        qu'un amixer est lancé. Refusé (code non nul) : le prochain son réessaie, pas chaque tick."""
         if self.amixer is not None and self.amixer.poll() is None:
             return
+        refuse = self.amixer is not None and self.amixer.returncode != 0
         self.amixer = None
         if self.volume == self.volume_regle:
+            if refuse:
+                logging.error("volume {} refusé par amixer".format(self.volume))
+                self.volume_regle = None
             return
         self.volume_regle = self.volume
         commande = VOLUME_COMMAND.format(self.config[AUDIO_DEVICE_ID], self.volume)
@@ -178,7 +182,8 @@ class AudioManager(AbstractJsonActions):
                 self.stop_sound()
             else:
                 self.change_volume(round(self.volume_default * (1 - FONDU_BAISSE * avance)))
-        self.regler_volume()
+        if self.amixer is not None:
+            self.regler_volume()
 
     def update(self, msg):
         #TODO improve this part

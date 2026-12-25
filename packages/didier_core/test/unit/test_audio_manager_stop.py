@@ -155,3 +155,30 @@ def test_ni_lecteur_ni_melangeur_aucune_exception(banc, monkeypatch, tmp_path):
     banc.manager.update({AUDIO: "a.mp3"})
     banc.stop()
     banc.tourner(0.6)
+
+
+def test_un_seul_amixer_a_la_fois(banc):
+    """Plus lent que le tick (50 ms) : sans attente, ceux du fondu se chevaucheraient."""
+    (banc.dossier / "bin" / "amixer").write_text(
+        '#!/bin/sh\necho debut >> "$BANC/journal"\nsleep 0.12\necho fin >> "$BANC/journal"\n')
+    banc.jouer("a.mp3")
+    banc.stop()
+    banc.tourner(1.2)
+    journal = banc.lignes("journal")
+    assert len(journal) >= 6 and journal == ["debut", "fin"] * (len(journal) // 2)
+
+
+def test_volume_refuse_par_amixer_le_prochain_son_reessaie(banc):
+    amixer = banc.dossier / "bin" / "amixer"
+    banc.tourner(0.3)                                      # celui du démarrage a fini
+    amixer.write_text(MELANGEUR + "exit 1\n")
+    banc.jouer("a.mp3")
+    banc.stop()
+    banc.tourner(1.0)
+    refuses = len(banc.volumes())
+    banc.tourner(0.5)
+    assert len(banc.volumes()) == refuses and banc.volumes()[-1] == 50      # pas d'essai à chaque tick
+    amixer.write_text(MELANGEUR)
+    banc.jouer("b.mp3")
+    banc.tourner(0.3)
+    assert banc.volumes()[refuses:] == [50]
