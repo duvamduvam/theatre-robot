@@ -1402,8 +1402,8 @@ voix, bip entendu) — il était éteint pendant la vérification de l'agent.
   corps au-dessus du cardan.
   **DESSINÉ le 25/12 (soir), §12** : à la demande de David, 2 moteurs fixes qui tirent
   chacun une **boucle de câble**, mécanisme apparent (CAO du concept, `tronc.py`). Ouvert :
-  suspension verticale supprimée, rack électronique à reloger, angle mort arrière des lidars
-  à corriger avant tout roulage, protection des doigts, masse du corps, essai au banc.
+  suspension verticale supprimée, rack électronique à redessiner, accès et chauffe des moteurs
+  (logés sous le caisson, au-dessus de la batterie), protection des doigts, masse du corps, essai au banc.
 
 - **COBOT DU COMMERCE SUR DIDIER — évalué le 2026-09-26, ÉCARTÉ.** Né d'une
   annonce AliExpress (bras collaboratif 6 axes, 5 kg, affiché **90,69 €**) que
