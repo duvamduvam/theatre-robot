@@ -714,7 +714,10 @@ class Selecteur:
         la cause à chaque `off` et RIEN au `on`, un verrou « console » restait donc
         posé après OFF/ON), levé quand la route revient à « on » ; un STOP console
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
-        A1, bloquant 3). « boot » : rien."""
+        A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
+        lui (_geste_mort_avec_la_route, T160) ; hors geste, rien."""
+        if cause == "boot":
+            self._geste_mort_avec_la_route(now)
         if cause != "cmd":
             return
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
@@ -730,6 +733,18 @@ class Selecteur:
             self._route_vue_off = self.route_state == "off"
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
+
+    def _geste_mort_avec_la_route(self, now: float) -> None:
+        """T160 (séance du 25/12) : un route_driver tué en plein geste ne publie jamais son issue
+        (route_goto_result) ; le corps restait « en plein geste » jusqu'au plafond (61 s), immobile,
+        et la bouche le répétait. Sa renaissance vaut abandon. Un geste pas encore accusé n'est pas
+        touché : le régisseur lui répond. Aucune reprise : après un pilote des roues mort en
+        manœuvre, c'est David qui relance (docs/operations.md, « reboot sans reprise »)."""
+        e = self.en_cours
+        if e is None or not e.candidat.deplacement or e.candidat.action == "repartir" or not e.accuse:
+            return
+        self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
+        self._desarmer_reprise("la route a redémarré en plein geste")
 
     def sur_seance(self, etat, now: float) -> None:
         """rehearsal/state (latché, régisseur) : {"seance": "attente"|"en_cours"|"terminee", …}.
