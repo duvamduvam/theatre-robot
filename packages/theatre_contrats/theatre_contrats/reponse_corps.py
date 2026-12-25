@@ -14,6 +14,8 @@ Trois moments (§4.2) ; S4-a porte le premier, S4-b la fin du geste :
 Les raisons sont les codes du contrat chat_move (réponse du sélecteur, du régisseur, ou de la garde
 de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py). Python PUR.
 """
+from typing import Optional
+
 from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_PAR_ETAPES
 from theatre_contrats.corps_etat import nom_plat
 
@@ -135,3 +137,19 @@ def resultat(cmd, reponse) -> str:
     if reponse.get(CHAT_MOVE_REPLY_PAR_ETAPES) is True:
         return PARTI_LOIN
     return PARTI
+
+
+def en_reserve(demande, reponse) -> Optional[bool]:
+    """Que vaut `reponse` (chat_move_reply) pour un tour qui attend celle de `demande` ? None = pas pour
+    lui ; False = finale ; True = provisoire (T164, séance du 25/12 : « je roule déjà », immobile).
+
+    L'« accepted » du JEU à un geste dit seulement « transmis » : le régisseur peut encore refuser dans
+    le même dixième de seconde. Tout le reste est final : un refus, le verdict du régisseur, et une
+    approche par étapes (le régisseur répond à chaque étape, sous une autre demande). « go », « pause »
+    et « stop » se décident au jeu : l'avis du régisseur n'y compte pas."""
+    if reponse.get("demande") != demande:
+        return None
+    if demande.get("cmd") in ("go", "pause", "stop"):
+        return None if reponse.get("source") == "director" else False
+    return (reponse.get("source") == "jeu" and reponse.get("effect") == "accepted"
+            and reponse.get(CHAT_MOVE_REPLY_PAR_ETAPES) is not True)

@@ -726,6 +726,7 @@ class ConversationEngine:
         self._corps_lock = threading.Lock()
         self._corps_attente: Optional[threading.Event] = None
         self._corps_reponse: Optional[dict] = None
+        self._corps_reserve: Optional[dict] = None   # « accepted » du jeu, en attendant le régisseur (T164)
         # La demande attendue : seule SA réponse est retenue (appariée par égalité de `demande`,
         # comme MoveTask ; relecture Fable de S4-a, C3).
         self._corps_demande: Optional[dict] = None
@@ -946,8 +947,7 @@ class ConversationEngine:
 
         Seule la réponse à la demande ATTENDUE est retenue (égalité de `demande`, comme MoveTask :
         relecture Fable de S4-a, C3 — l'« accepted » d'un stop tardif ne doit pas passer pour la
-        réponse au geste). La première qui lui répond gagne : celle du JEU (source « jeu », posée
-        par S2a à TOUTE demande de David) arrive avant le verdict du régisseur.
+        réponse au geste). Le tri jeu / régisseur : reponse_corps.en_reserve (T164).
 
         Un refus retenu ici est le résultat de l'outil, que la bouche dit : MoveTask en est prévenu AVANT de le
         recevoir (chat_node appelle cette méthode d'abord), pour ne pas le redire en
@@ -956,9 +956,13 @@ class ConversationEngine:
             return False
         with self._corps_lock:
             attente = self._corps_attente
-            if (attente is None or self._corps_reponse is not None
-                    or payload.get("demande") != self._corps_demande):
+            if attente is None or self._corps_reponse is not None:
                 return False
+            reserve = reponse_corps.en_reserve(self._corps_demande, payload)
+            if reserve:
+                self._corps_reserve = payload
+            if reserve is not False:
+                return bool(reserve)
             self._corps_reponse = payload
         pivot = payload.get(outils.REPONSE_GESTE)
         if (payload.get("effect") == "accepted" and isinstance(pivot, dict)
@@ -980,14 +984,14 @@ class ConversationEngine:
         attente = threading.Event()
         with self._corps_lock:
             self._corps_attente = attente
-            self._corps_reponse = None
+            self._corps_reponse = self._corps_reserve = None
             self._corps_demande = demande
         return attente
 
     def _desarmer_attente_corps(self) -> None:
         with self._corps_lock:
             self._corps_attente = None
-            self._corps_reponse = None
+            self._corps_reponse = self._corps_reserve = None
 
     def _attendre_corps(self, attente: threading.Event) -> Optional[dict]:
         """Attend la réponse du corps au plus ATTENTE_CORPS_S (§3). -> la réponse, ou None si le
@@ -995,9 +999,9 @@ class ConversationEngine:
         geste est parti, cf. reponse_corps.SANS_REPONSE)."""
         attente.wait(ATTENTE_CORPS_S)
         with self._corps_lock:
-            reponse = self._corps_reponse
+            reponse = self._corps_reponse or self._corps_reserve
             self._corps_attente = None
-            self._corps_reponse = None
+            self._corps_reponse = self._corps_reserve = None
         if reponse is None:
             logger.warning("Corps sans réponse après %.1f s : la bouche parle sans savoir.",
                            ATTENTE_CORPS_S)

@@ -59,7 +59,7 @@ au fil de l'eau, et l'émotion). Étude : `docs/etudes/etude-s4-regisseur-bouche
 | secours OpenRouter, réponse 1 | même modèle | `dire` seul + « ton corps redémarre » | `dire` forcé |
 
 Un geste part au corps (`rehearsal/chat_move`) AVANT toute parole ; la bouche attend la réponse du
-jeu (0,5 s au plus) et la lit comme RÉSULTAT de l'outil (phrases de `theatre_contrats.reponse_corps` :
+jeu, puis le verdict du régisseur pour un geste (T164 ; 0,5 s au plus en tout), et la lit comme RÉSULTAT de l'outil (phrases de `theatre_contrats.reponse_corps` :
 parti / fait / refusé + raison / sans réponse). Sans mouvement à la voix (vrai robot), `dire` seul.
 L'historique garde les appels d'outils. Interface d'attente pour S4-b (fin du geste remise à la
 bouche) : `llm_stream.Tour.resultat(phrase)` pour un geste du tour, et le tour de continuation
