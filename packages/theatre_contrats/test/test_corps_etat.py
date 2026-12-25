@@ -398,21 +398,38 @@ def test_t135_phrase_geste_gravee(geste, phrase):
 NOIR = "tout s'éteint, puis il sursaute"
 
 
+STOP_VOIX = "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. "
+REFUSE = "Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : ce n'est pas ici."
+EN_COURS_DIT = "Tu es en train de jouer un faux bug : tout s'éteint, puis il sursaute."
+
+
+def test_bug_en_cours_dit_apres_la_cause_et_avant_le_dernier_geste():
+    jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
+    # État en une phrase : le bug, puis le geste.
+    assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {EN_COURS_DIT} {REFUSE}"
+    # Trois phrases au plus : la cause et le bug restent, le geste cède sa place.
+    assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == STOP_VOIX + EN_COURS_DIT
+    # « avancer de 1,0 m » arrivé, puis un bug joué 6 s après : Didier sait qu'il joue.
+    arrive = ce.Geste({"cmd": "avancer", "metres": 1.0, "origine": "david"}, "arrive", None, 1.0)
+    e = ce.etablir(faits(jeu=jeu, route_state="off", geste=arrive))
+    assert e.phrase == f"Tu es arrêté. Seul un go de David te relance. {EN_COURS_DIT}"
+
+
 @pytest.mark.parametrize("etat, phrase", [
-    ("en_cours", "Tu es en train de jouer un faux bug : tout s'éteint, puis il sursaute."),
     ("fini", "Tu viens de jouer un faux bug : tout s'éteint, puis il sursaute."),
     ("coupe", "Tu jouais un faux bug (tout s'éteint, puis il sursaute), coupé avant la fin."),
 ])
-def test_bug_joue_dit_apres_la_cause_et_apres_le_dernier_geste(etat, phrase):
+def test_bug_fini_ou_coupe_dit_apres_la_cause_et_apres_le_dernier_geste(etat, phrase):
     jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, etat), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
-    stop = "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. "
-    geste = "Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : ce n'est pas ici."
-    # État en une phrase : le geste, puis le bug.
-    assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {geste} {phrase}"
+    assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {REFUSE} {phrase}"
     # Trois phrases au plus : la cause et le geste restent, le bug cède sa place.
-    assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == stop + geste
-    e = ce.etablir(faits(jeu=jeu, verrou="voix"))
-    assert e.phrase == stop + phrase
+    assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == STOP_VOIX + REFUSE
+    assert ce.etablir(faits(jeu=jeu, verrou="voix")).phrase == STOP_VOIX + phrase
+
+
+@pytest.mark.parametrize("etat", ["en_cours", "fini", "coupe"])
+def test_jeu_publie_et_relu(etat):
+    e = ce.etablir(faits(jeu=ce.Jeu("bug", "ecran_noir", NOIR, etat), verrou="voix"))
     v = json.loads(ce.encoder(e, 1))
     assert v["v"] == 2
     assert v["jeu"] == {"genre": "bug", "quoi": "ecran_noir", "desc": NOIR, "etat": etat}

@@ -14,7 +14,8 @@ Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug)
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
 - COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
-  parole entendue, départ, fin de séance. Un bug lancé à la main n'est jamais coupé d'ici.
+  parole entendue, départ, fin de séance. Un bug lancé à la main n'est pas coupé d'ici, sauf s'il porte
+  le nom du sien : relancé pendant celui-ci, ou moins de 2 s après l'annulation de celui-ci.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
 - Un bug lancé à la main (page scène) est vu par animation_state : il compte dans la fréquence et

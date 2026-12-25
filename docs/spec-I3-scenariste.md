@@ -111,8 +111,10 @@ Mémoire : un `jeu` fini, coupé ou refusé reste publié `JEU_MEMOIRE_S` = 20 s
 Il entre dans `cle()` (republication immédiate au changement).
 
 **Phrase** (composée par `corps_etat.composer`, textes gravés en test, placée après l'état et sa
-cause **et après le dernier geste** : trois phrases au plus, et c'est le bug qui cède sa place, jamais la
-cause ni le geste refusé — relecture du 25/12) — pour les séquences seulement, quelle que soit l'origine :
+cause ; trois phrases au plus, relecture du 25/12) — pour les séquences seulement, quelle que soit
+l'origine. `en_cours` : **avant le dernier geste**, qui cède sa place (à l'arrêt, l'état prend déjà deux
+phrases : la bouche doit savoir qu'elle joue). `fini` ou `coupe` : **après le dernier geste**, et c'est le
+bug qui cède sa place ; un geste refusé reprend donc la sienne dès que le bug est fini ou coupé.
 
 | `etat` | `expression` | `bug` |
 |---|---|---|

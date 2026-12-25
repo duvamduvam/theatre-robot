@@ -66,7 +66,8 @@ garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
     refusé, une parole entendue, le départ ou la fin de séance. Le stop ou l'ordre part toujours sans
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
-    main n'est jamais coupé par le sélecteur.
+    main n'est pas coupé par le sélecteur, sauf s'il porte le nom du sien : relancé pendant celui-ci,
+    ou moins de 2 s après l'annulation de celui-ci.
   - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
   - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.

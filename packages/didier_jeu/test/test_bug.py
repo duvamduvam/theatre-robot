@@ -445,6 +445,9 @@ def test_basculer_n_est_pas_un_ordre(ordre):
     avant = dict(sel.reprise)
     sel.sur_console(ordre, 1.1)
     assert sel.reprise == avant and sel.ordre is en_attente
+    # Renvoyer « allumer » pendant un bug du sélecteur ne le coupe pas.
+    out = jouer(repos(), 9.0, [(7.0, bascule(ALLUMER))])
+    assert animations(out) == [(6.0, "begaiement")]
     # Et la reprise automatique part à son heure.
     sel = repos()
     out = jouer(sel, 18.0, [(0.0, lambda s, t: s._armer_reprise(t, "essai", genre="didier_stop")),
