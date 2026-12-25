@@ -17,17 +17,31 @@ Mutations (doivent rougir) :
   - relayée pendant un ordre de David                 -> test_ordre_de_david_en_cours_pas_coupe
   - relayée hors séance                               -> test_hors_seance_rien
   - pas comptée comme arrêt de Didier                 -> test_compte_comme_arret_de_didier
+  - délai de 120 s ignoré (T161)                      -> test_deux_arrets_en_moins_de_120_s_le_second_refuse
+  - objet loin, derrière ou pas situé accepté (T130)   -> test_objet_que_le_public_ne_relie_pas_a_l_arret_refuse
 """
 import json
 
 from conftest import fabriquer
 
 from test_reponse_bouche import AV_ELEPHANT, bouche, jouer_regisseur, regisseur_2121
-from test_selecteur import GO_DIDIER, STOP_DAVID, STOP_DIDIER, journal, marche, moves
+from test_selecteur import GO_DIDIER, STOP_DAVID, STOP_DIDIER, journal, moves
+from test_selecteur import marche as marche_seule
 from theatre_contrats import impro
+from theatre_contrats.objets import Objet, Tableau
 from didier_jeu.scores import ARRET_DIDIER
 
 ARRETE_TOI = impro.encoder_proposition("s_arreter", "flaque", "il refuse de passer dans la flaque")
+
+
+def objet(distance_m, azimut_deg, cote):
+    return Objet(id="carte/flaque", nom="flaque", distance_m=distance_m, azimut_deg=azimut_deg, cote=cote)
+
+
+def marche(sel, t):
+    """En séance, la route roule, la flaque à 3 m devant (T161 : un objet loin n'arrête plus Didier)."""
+    marche_seule(sel, t)
+    sel.sur_tableau(Tableau((objet(3.0, 0.0, "devant"),)), t)
 
 
 def propose(raw):
@@ -121,8 +135,8 @@ def test_hors_seance_rien():
 def test_compte_comme_arret_de_didier():
     sel = fabriquer(pools={})
     marche(sel, 0.0)
-    sel.sur_proposition(ARRETE_TOI, 3.5)
-    assert sel.derniers[ARRET_DIDIER] == 3.5
+    sel.sur_proposition(ARRETE_TOI, 2.5)
+    assert sel.derniers[ARRET_DIDIER] == 2.5
 
 
 def test_mode_degrade_ignore_la_proposition():
@@ -131,3 +145,45 @@ def test_mode_degrade_ignore_la_proposition():
     r.vider_sorties()
     r.sur_proposition(ARRETE_TOI, 1.0)
     assert r.vider_sorties() == []
+
+
+# ------------------------------------------------------------------ T161 / T130 (séances du 17 et du 25/12)
+def propose_avec(o):
+    def evenement(sel, t):
+        sel.sur_tableau(Tableau((o,) if o else ()), t)
+        sel.sur_proposition(ARRETE_TOI, t)
+    return evenement
+
+
+def test_objet_que_le_public_ne_relie_pas_a_l_arret_refuse():
+    # Pigeon à 17 m (25/12), éléphant dépassé de 6 m (17/12), objet absent du tableau, côté ou distance inconnus.
+    for o in (objet(17.0, 0.0, "devant"), objet(6.0, 170.0, "derriere"), None, objet(3.0, None, None),
+              objet(None, 0.0, "devant")):
+        out = scene([(2.0, propose_avec(o))], t1=5.0)
+        assert moves(out) == [], o
+        assert [p["pourquoi"] for _, p in journal(out, "refus")] == [
+            "le régisseur propose de s'arrêter (il refuse de passer dans la flaque) : « flaque » est trop loin, "
+            "derrière lui ou pas situé → rien"], o
+
+
+def test_objet_a_portee_devant_ou_a_cote_arrete():
+    for o in (objet(10.0, 0.0, "devant"), objet(2.0, 90.0, "gauche"), objet(2.0, -90.0, "droite")):
+        assert moves(scene([(2.0, propose_avec(o))], t1=5.0)) == [(2.0, STOP_DIDIER)], o
+
+
+def test_sans_objet_l_arret_reste_permis():
+    seul = impro.encoder_proposition("s_arreter", None, "il boude")
+    assert moves(scene([(2.0, propose(seul))], t1=5.0)) == [(2.0, STOP_DIDIER)]
+
+
+def test_deux_arrets_en_moins_de_120_s_le_second_refuse():
+    for ecoule, stop in ((119.9, False), (120.0, True)):
+        sel = fabriquer(pools={})
+        marche(sel, 200.0)
+        sel.derniers[ARRET_DIDIER] = 200.0 - ecoule
+        sel.vider_sorties()
+        sel.sur_proposition(ARRETE_TOI, 200.0)
+        sorties = sel.vider_sorties()
+        assert [s[1] for s in sorties if s[0] == "chat_move"] == ([STOP_DIDIER] if stop else []), ecoule
+        if not stop:
+            assert sel.reprise is None and sel.derniers[ARRET_DIDIER] == 200.0 - ecoule

@@ -974,7 +974,9 @@ class Selecteur:
         """jeu/proposition du régisseur (S4-d, T111, décision du 09/12 sur E5) : « s_arreter » seule
         est retenue, relayée comme un « stop » d'origine « didier » (sans verrou, LA reprise s'arme)
         si la route ROULE, en séance, sans arrêt déjà posé ni ordre de David engagé (une idée du
-        régisseur ne coupe jamais une demande d'un humain, étude improvisation §3.2). Tout autre
+        régisseur ne coupe jamais une demande d'un humain, étude improvisation §3.2). T161 / T130 : le
+        délai entre deux arrêts de Didier vaut aussi pour lui, et l'objet nommé doit être à portée et pas
+        derrière (Objet.arret_compris). Tout autre
         `quoi` est refusé et journalisé : il n'a pas d'exécuteur ici."""
         p = impro.decoder_proposition(raw)
         if p is None:
@@ -993,6 +995,12 @@ class Selecteur:
             raison = f"la route ne roule pas ({self.route_state or 'inconnue'})"
         elif self.en_cours is not None and self.en_cours.origine == DAVID:
             raison = "un ordre de David est en cours"
+        elif now - self.derniers.get(ARRET_DIDIER, -1e9) < self.r.get("refractaire_s.arret_didier"):
+            raison = f"il s'est déjà arrêté il y a moins de {self.r.get('refractaire_s.arret_didier'):g} s"
+        elif p.cible is not None:
+            objet = self.tableau(now).resoudre(p.cible).objet
+            if objet is None or not objet.arret_compris:
+                raison = f"« {p.cible} » est trop loin, derrière lui ou pas situé"
         if raison is not None:
             self._journal("refus", f"le régisseur propose de s'arrêter ({p.pourquoi or 'sans raison'}) : {raison}"
                           " → rien", source="regisseur", quoi=p.quoi, cible=p.cible)

@@ -180,6 +180,12 @@ class Objet:
         return self.en_vue or self.a_portee
 
     @property
+    def arret_compris(self) -> bool:
+        """S'arrêter pour lui se comprend-il de l'extérieur ? À portée et pas derrière (T161, T130 : arrêts
+        du 25/12 pour un pigeon à 17 m, du 17/12 pour un éléphant dépassé). Distance ou côté inconnu : non."""
+        return self.a_portee and self.cote in ("devant", "gauche", "droite")
+
+    @property
     def vu_de_ses_yeux(self) -> bool:
         """Reconnu par la caméra il y a moins de VU_RECENT_S s ; un objet de carte « en vue »
         (dans le champ d'après la carte) ne l'est PAS (lot S4-c, T93)."""
