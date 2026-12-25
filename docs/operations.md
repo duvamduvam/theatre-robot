@@ -1273,6 +1273,8 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
+Didier n'en joue pas seul tant qu'il bouge, quel que soit celui qui le conduit, ni si sa vitesse n'est pas
+mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
 
