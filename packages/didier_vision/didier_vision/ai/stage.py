@@ -203,6 +203,9 @@ class StageState:
         # (dit, fait, heure de la réplique) ; et l'heure de la dernière parole de David.
         self._dementi: Optional[Tuple[str, str, float]] = None
         self._david_a_parle_s: Optional[float] = None
+        # T165 : marche du corps (corps_etat.MARCHES) et heure de son dernier changement.
+        self._marche: Optional[str] = None
+        self._marche_change_s: Optional[float] = None
         # Tirage des contresens (garble) : utilisé par le SEUL thread de
         # conversation, d'où l'absence de verrou dessus.
         self.rng = rng if rng is not None else random.Random()
@@ -274,11 +277,16 @@ class StageState:
 
     # --- État du corps (topic corps/etat, lot S2) --------------------------
 
-    def set_corps_phrase(self, phrase: Optional[str], now_s: float) -> None:
+    def set_corps_phrase(self, phrase: Optional[str], now_s: float, marche: Optional[str] = None) -> None:
         """Range la phrase de `corps/etat` (theatre_contrats.corps_etat), écrite par le
-        sélecteur. Vide = rien à dire du corps."""
+        sélecteur. Vide = rien à dire du corps. `marche` : l'heure où elle CHANGE périme les démentis
+        (pop_dementi)."""
         phrase = (phrase or "").strip()
         with self._lock:
+            if marche != self._marche:
+                if self._marche is not None:
+                    self._marche_change_s = now_s
+                self._marche = marche
             self._corps_phrase = phrase or None
             self._corps_at_s = now_s
 
@@ -337,8 +345,9 @@ class StageState:
 
     def pop_dementi(self, now_s: float, depuis_s: Optional[float] = None) -> Optional[Tuple[str, str]]:
         """Consomme le démenti en attente : (dit, fait), ou None s'il n'y en a pas, s'il est plus
-        vieux que DEMENTI_TTL_S, ou si David a parlé depuis la réplique (sa parole passe avant) —
-        auquel cas il est jeté pour de bon. L'âge se compte depuis la FIN de la réplique : le
+        vieux que DEMENTI_TTL_S, si David a parlé depuis la réplique (sa parole passe avant), ou si le
+        corps a changé de marche depuis (T165, séance du 25/12 : « il n'est pas reparti » servi à Didier
+        qui roulait depuis 14 s) — auquel cas il est jeté pour de bon. L'âge se compte depuis la FIN de la réplique : le
         transcript est par phrase, la ligne démentie peut être la première d'une réplique longue ;
         `depuis_s` (début de l'écoute en cours, Didier a fini de parler) borne donc l'âge :
         max(heure de la ligne, depuis_s)."""
@@ -351,6 +360,8 @@ class StageState:
             if now_s - debut_s > DEMENTI_TTL_S:
                 return None
             if self._david_a_parle_s is not None and replique_at_s <= self._david_a_parle_s:
+                return None
+            if self._marche_change_s is not None and replique_at_s <= self._marche_change_s:
                 return None
             return dit, fait
 

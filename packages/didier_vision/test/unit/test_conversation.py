@@ -642,6 +642,13 @@ def test_flux_micro_mort_abandonne_le_tour_proprement(timeline, caplog):
     ("Thank you, Didier, avance.", True),
     ("Allez, go.", True),
     ("Stop.", True),
+    # Alphabet non latin (T167, séance du 25/12) : jeté ; un mot étranger dans une phrase française, non.
+    ("Продолжение следует...", False),
+    ("اشتركوا في القناة", False),
+    ("ご視聴ありがとうございました", False),
+    ("Didier, tu connais le mot привет ?", True),
+    ("Où est l'œuvre, là-bas ?", True),
+    ("13", True),
 ])
 def test_has_usable_text(text, expected):
     assert has_usable_text(text) is expected
