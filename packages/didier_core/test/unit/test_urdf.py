@@ -117,6 +117,19 @@ def test_gz_one_position_controller_per_servo(gz_urdf):
         assert plugin.find("topic").text == "/{}/position".format(name)
 
 
+def test_gz_servo_freine_sur_sa_cible(gz_urdf):
+    """Sans cmd_max, gz demande erreur/pas de temps : le cou montait à 85° pour 30° demandés
+    (mesuré le 25/12). La borne reste SOUS la vitesse limite du joint (3 et 5 rad/s)."""
+    bornes = {p.find("joint_name").text: (float(p.find("cmd_min").text), float(p.find("cmd_max").text))
+              for p in _gz_plugins(gz_urdf)
+              if p.get("name") == "gz::sim::systems::JointPositionController"}
+    assert bornes == {"neck": (-2.9, 2.9), "left_arm": (-2.9, 2.9), "right_arm": (-2.9, 2.9),
+                      "left_eye": (-4.8, 4.8), "right_eye": (-4.8, 4.8)}
+    limites = {j.get("name"): float(j.find("limit").get("velocity"))
+               for j in gz_urdf.findall("joint") if j.get("name") in bornes}
+    assert all(bornes[nom][1] < limites[nom] for nom in SERVO_JOINTS)
+
+
 # ======== Lidar simulé (spec A0 §8.1) : caractéristiques du RPLIDAR C1, GRAVÉES ========
 
 def _capteur_lidar(gz_urdf):
