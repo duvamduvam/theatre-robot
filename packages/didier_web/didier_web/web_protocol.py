@@ -72,8 +72,8 @@ WHITELIST = WHITELIST_SPECTACLE | WHITELIST_TECHNIQUE
 # raison que camera_enable : sim seulement, jamais écrivable sur le vrai robot.
 # jeu/console (02/11, lot A1) : ordres macro du panneau « Jeu » vers le
 # sélecteur de jeu (didier_jeu, SIM-ONLY, refus hors domaine 43) — va_la,
-# joue_avec, ignore, reviens, plus_lent, stop, go — et battement {"presence":
-# true} à 2 Hz. Même prudence que la route : sim seulement par construction.
+# joue_avec, ignore, reviens, plus_lent, stop, go —, interrupteur « Bugs tout seuls »
+# {"cmd": "bugs_seuls", "actif": bool} et battement {"presence": true} à 2 Hz. Même prudence que la route : sim seulement par construction.
 # sim/partenaire_cmd (15/12, lot T101) : flèches tenues de la page scène, {"dx", "dy"} à 10 Hz,
 # vers partenaire_sim_node (refus hors domaine 43) ; le partenaire de scène n'existe qu'en sim.
 WHITELIST_REPETITION = {"route", "route_speed", contrats_topics.REHEARSAL_CMD, "camera_enable",

@@ -769,6 +769,8 @@
 /* --- Bugs joués (lot I0) ------------------------------------------------------------------ */
 #scene-bugs .bouton-catalogue { font-size: 0.8rem; }
 #bugs-couper { min-height: 28px; padding: 0.1rem 0.6rem; font-size: 0.75rem; }
+#bugs-seuls { width: 100%; margin-bottom: 0.4rem; font-size: 0.8rem; }
+#bugs-seuls.bugs-allumes { border-color: var(--ok); background: #133a24; color: #d7ffe0; }
 .scene-note { white-space: pre-line; margin: 0.3rem 0 0; font-size: 0.72rem; color: var(--texte-doux, #9aa3b2); }
 /* Pourquoi « Réarmer » est inactif (lot S3) : lisible d'un coup d'œil, vide = bouton actif. */
 .scene-raison { color: #ffe9c7; }

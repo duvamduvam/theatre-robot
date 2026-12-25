@@ -211,14 +211,16 @@
 
       <!-- Bugs joués (lot I0, étude improvisation §2) : un bouton par bug ACCEPTÉ par le
            contrat (GET /api/bugs-joues), qui le joue tout de suite (`animation` <id>) pour le
-           visuel de David ; « Couper » = `animation` false. Pas de sélecteur ici : l'annonce,
-           les réfractaires et le rétablissement viennent au lot I1. Aucun bug n'a de piste
-           roues (refus au chargement) : le groupe vit aussi sur le vrai robot. -->
+           visuel de David ; « Couper » = `animation` false. « Bugs tout seuls » : l'interrupteur
+           du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
+           boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
+           sur le vrai robot. -->
       <div id="scene-bugs" class="scene-groupe">
         <div class="scene-groupe-tete">
           <h2>Bugs joués</h2>
           <button id="bugs-couper" type="button" title="arrêter la séquence en cours (animation false)">Couper</button>
         </div>
+        <button id="bugs-seuls" class="scene-repetition" type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
       </div>

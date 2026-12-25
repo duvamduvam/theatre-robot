@@ -137,8 +137,11 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
 
 **Bugs joués** (groupe du rail « Préparer ») : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
 qui publie `animation` <id> ; « Couper » publie `animation` false. Infobulle : ce que le public
-voit, durée, classe, réplique prévue ensuite. Les refusés s'affichent avec leurs raisons. Pas de
-sélecteur ici (annonce, réfractaires, rétablissement : lot I1).
+voit, durée, classe, réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
+**« Bugs tout seuls : ÉTEINTS / ALLUMÉS »** (25/12, sim seulement) : l'interrupteur du sélecteur, envoyé
+sur `jeu/console` (`{"cmd": "bugs_seuls", "actif": bool}`), sans effet sur ces boutons. Le libellé dit
+`bugs_seuls` de `jeu/intention`, jamais le clic (jusqu'à 2 s de retard, le rythme du `state`) ; « ? » si
+le jeu est muet ou n'a rien dit, et le clic éteint alors. Tests : `test/test_bugs_seuls.py`.
 
 Aperçu du visage (`face_sim`, port 8766) : servi normalement le 22/11 (sim `FACE=true`) ; la panne
 « port 8766 muet » du 15/11 n'a pas été reproduite, son correctif reste au lot L2c.

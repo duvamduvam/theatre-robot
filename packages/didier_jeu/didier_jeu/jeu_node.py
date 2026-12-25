@@ -10,7 +10,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         rehearsal/chat_move (la BOUCHE, lue par l'ORIGINE de chaque demande, lot S1 :
         ordres de David exécutés tout de suite, « stop » toujours relayé),
         jeu/console (page scène), chat_transcript (parole entendue : remet à zéro
-        le silence de la reprise), route_state et route_state_cause (latchés),
+        le silence de la reprise), chat_state (latché : pas de bug joué pendant qu'il
+        parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
         rehearsal/state (latché : la séance du régisseur ; hors séance ou état inconnu,
         aucune initiative de mouvement — règle R2 du lot S1),
         route_goto_result, rehearsal/chat_move_reply (réponse du régisseur à un
@@ -24,7 +25,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
 Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
-        animation (nom de séquence), look (« regarder », gaze_follower),
+        animation (nom de séquence ; false : bug joué coupé), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
@@ -66,6 +67,9 @@ LOOK_TOPIC = "look"
 # {"role": "david"|"didier", "text", "t_ms"} ; rôle david = parole entendue.
 # Littéral gravé avec CHAT_TRANSCRIPT_TOPIC de chat_node (test_contrat_node.py).
 TRANSCRIPT_TOPIC = "chat_transcript"
+# État de la bouche (chat_node, latché, brut) : listening | thinking | speaking | off (lot I1b) ;
+# littéral gravé avec CHAT_STATE_TOPIC de chat_node (test_bug.py).
+CHAT_STATE_TOPIC = "chat_state"
 # Republication de l'intention latchée (porte T6 : jamais muette plus de 1 s).
 # 0,5 s et pas 1 s : le tick (0,1 s) ferait des écarts de 1,0 à 1,1 s, plus le
 # transport DDS — la porte se mesure côté abonné.
@@ -136,11 +140,12 @@ def main(args=None):
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
             if demarrage is not None:
-                # Bugs joués (lot I0) : inventaire journalisé au démarrage, refus compris ; le
-                # sélecteur ne les joue pas encore (emploi `bug` = lot I1). À part : un défaut
-                # ici ne doit jamais faire tomber le jeu en mode dégradé.
+                # Bugs joués (lots I0, I1b) : inventaire journalisé au démarrage, refus compris ;
+                # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
+                # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
                     inventaire = bugs_joues(p("sequences_dir"))
+                    self.sel.bugs.inventaire = inventaire.acceptes
                     demarrage["bugs_joues"] = [b.id for b in inventaire.acceptes]
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
                 except (OSError, ValueError) as e:
@@ -156,6 +161,8 @@ def main(args=None):
             self.create_subscription(StringTime, topics.JEU_PROPOSITION,
                                      self._json(self.sel.sur_proposition, brut=True), 10)
             self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
+            # LATCHÉ des deux côtés (chat_node publie TRANSIENT_LOCAL) : aucun bug joué sur la parole.
+            self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._json(self.sel.sur_chat_state), qos.latched())
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
             self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause),

@@ -1267,9 +1267,12 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 | | Panne théâtrale (« bug joué ») | Panne technique |
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
-| Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (6), déclenchées par le sélecteur : pas encore branché (lot I1b) | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
+| Où | `data/json/sequences/bugs-joues/` (6), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
+
+**« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
+d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
 

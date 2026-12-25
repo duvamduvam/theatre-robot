@@ -74,6 +74,17 @@ refractaire_s:
   regarder: 4.0
   deplacement: 10.0
 
+bug:
+  # Bugs JOUÉS par l'ennui, à l'arrêt (lot I1b ; étude improvisation §3.4, spec I3 §5 ; règles
+  # dans didier_jeu/bug.py). Annonce sur jeu/intention avant la séquence.
+  annonce_s: 2.0
+  # Fréquence, bugs lancés à la main compris : 180 s entre deux, 3 au plus par 15 min glissantes.
+  intervalle_min_s: 180.0
+  fenetre_s: 900.0
+  max_par_fenetre: 3
+  silence_parole_s: 4.0   # après une parole entendue
+  calme_stop_s: 10.0      # après un « stop » de David
+
 lubie:
   # Réclamé en mots (jeu/intention) ET amorcé (regard) : le « stop » ne part
   # que si la console n'a dit ni ignore ni va_la pendant ce délai.
@@ -145,6 +156,7 @@ gains:
   regarder: 1.0
   accueil: 0.8        # expression de types « bonjour »
   spontanee: 1.0      # expression de types « random » / « little move »
+  bug: 1.0            # bug joué : remplace l'expression spontanée quand il est dû
   approcher: 0.7      # se tourner vers une piste puis avancer
   lubie: 1.0
   # (Lot S1 : plus de gain « bouche », « aller_voir » ni « repartir » — gestes de la bouche,

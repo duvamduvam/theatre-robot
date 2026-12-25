@@ -989,6 +989,9 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
             # Panneau « Jeu » (lot A1) : ses boutons publient jeu/console via scene.js.
             if "jeu-bouton" in classes:
                 self.trouves.append((attrs.get("data-jeu"), sous_protection))
+            # Interrupteur « Bugs tout seuls » (25/12) : jeu/console aussi, dans un groupe visible partout.
+            if attrs.get("id") == "bugs-seuls":
+                self.trouves.append(("bugs-seuls", sous_protection))
 
         def handle_endtag(self, tag):
             for i in range(len(self.pile) - 1, -1, -1):
@@ -999,8 +1002,9 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     # 3 route + 1 séance (« Finir » ; GO lance, 09/12) + 2 webcam + 2 source + 1 curseur + 7 boutons du panneau « Jeu »
-    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts).
-    assert len(analyse.trouves) == 16
+    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts) + l'interrupteur des bugs.
+    assert len(analyse.trouves) == 17
+    assert ("bugs-seuls", True) in analyse.trouves
     assert [x[0] for x in analyse.trouves[-7:]] == ["va_la", "joue_avec", "ignore", "reviens",
                                                     "plus_lent", "stop", "go"]
     assert [x for x in analyse.trouves if not x[1]] == []

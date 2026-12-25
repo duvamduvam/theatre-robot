@@ -4,7 +4,7 @@ score(action) = (Σ considération × poids) × gain(action) × facteur réfract
 considérations dans [0, 1] :
   offre     : valeur × fraîcheur de l'offre dominante qui sert l'action ;
   pulsion   : la jauge servie (curiosité -> regard/approche, ennui -> expression
-              spontanée, lubie -> arrêt réclamé) ;
+              spontanée ou bug joué, lubie -> arrêt réclamé) ;
   console   : 1 si l'ordre macro en cours (ou « joue avec ») vise cette action / cette cible.
 facteur réfractaire : 0 avant la fin de la période réfractaire de la
 catégorie de l'action, 1 après ; et 0 pour une initiative SPONTANÉE (ni
@@ -37,6 +37,7 @@ CATEGORIES = {
     "regarder": ("regarder",),
     "accueil": ("expression",),
     "spontanee": ("expression",),
+    "bug": ("expression",),
     "approcher": ("deplacement", ARRET_DIDIER),
     "aller_voir": ("deplacement",),
     "bouche": ("deplacement",),

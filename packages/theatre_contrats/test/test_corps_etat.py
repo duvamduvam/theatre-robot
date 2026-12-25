@@ -392,3 +392,67 @@ def test_raison_d_etape_prefixee_et_dite():
 ])
 def test_t135_phrase_geste_gravee(geste, phrase):
     assert ce.phrase_geste(geste) == phrase
+
+
+# ---------------------------------------------------------------- ce que Didier joue (lot I1b, 25/12)
+NOIR = "tout s'éteint, puis il sursaute"
+
+
+STOP_VOIX = "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. "
+REFUSE = "Ton dernier geste (aller voir « banc ») a été refusé, tu n'as pas bougé : ce n'est pas ici."
+EN_COURS_DIT = "Tu es en train de jouer un faux bug : tout s'éteint, puis il sursaute."
+
+
+def test_bug_en_cours_dit_apres_la_cause_et_avant_le_dernier_geste():
+    jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
+    # État en une phrase : le bug, puis le geste.
+    assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {EN_COURS_DIT} {REFUSE}"
+    # Trois phrases au plus : la cause et le bug restent, le geste cède sa place.
+    assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == STOP_VOIX + EN_COURS_DIT
+    # « avancer de 1,0 m » arrivé, puis un bug joué 6 s après : Didier sait qu'il joue.
+    arrive = ce.Geste({"cmd": "avancer", "metres": 1.0, "origine": "david"}, "arrive", None, 1.0)
+    e = ce.etablir(faits(jeu=jeu, route_state="off", geste=arrive))
+    assert e.phrase == f"Tu es arrêté. Seul un go de David te relance. {EN_COURS_DIT}"
+
+
+@pytest.mark.parametrize("etat, phrase", [
+    ("fini", "Tu viens de jouer un faux bug : tout s'éteint, puis il sursaute."),
+    ("coupe", "Tu jouais un faux bug (tout s'éteint, puis il sursaute), coupé avant la fin."),
+])
+def test_bug_fini_ou_coupe_dit_apres_la_cause_et_apres_le_dernier_geste(etat, phrase):
+    jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, etat), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
+    assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {REFUSE} {phrase}"
+    # Trois phrases au plus : la cause et le geste restent, le bug cède sa place.
+    assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == STOP_VOIX + REFUSE
+    assert ce.etablir(faits(jeu=jeu, verrou="voix")).phrase == STOP_VOIX + phrase
+
+
+@pytest.mark.parametrize("etat", ["en_cours", "fini", "coupe"])
+def test_jeu_publie_et_relu(etat):
+    e = ce.etablir(faits(jeu=ce.Jeu("bug", "ecran_noir", NOIR, etat), verrou="voix"))
+    v = json.loads(ce.encoder(e, 1))
+    assert v["v"] == 2
+    assert v["jeu"] == {"genre": "bug", "quoi": "ecran_noir", "desc": NOIR, "etat": etat}
+    assert ce.decoder(ce.encoder(e, 1)) == e
+
+
+def test_sans_bug_joue_le_message_est_celui_d_avant():
+    e = ce.etablir(faits())
+    assert "jeu" not in json.loads(ce.encoder(e, 1))
+    assert ce.decoder(ce.encoder(e, 1)).jeu is None
+
+
+@pytest.mark.parametrize("jeu", [None, 3, [], {"genre": "expression", "quoi": "a", "desc": "b", "etat": "fini"},
+                                 {"genre": "bug", "quoi": "a", "desc": "b", "etat": "annonce"},
+                                 {"genre": "bug", "quoi": "a", "desc": "b", "etat": []},
+                                 {"genre": "bug", "quoi": "a", "desc": " ", "etat": "fini"}])
+def test_jeu_illisible_le_reste_du_message_vaut(jeu):
+    e = ce.decoder(json.dumps({"v": 2, "marche": "arrete", "cause": "aucune", "phrase": "Tu es arrêté.", "jeu": jeu}))
+    assert (e.jeu, e.phrase) == (None, "Tu es arrêté.")
+
+
+def test_un_changement_de_jeu_republie():
+    cles = [ce.cle(ce.etablir(faits(jeu=j))) for j in (
+        None, ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Jeu("bug", "ecran_noir", NOIR, "fini"))]
+    assert len(set(cles)) == 3
+    assert ce.JEU_MEMOIRE_S == 20.0
