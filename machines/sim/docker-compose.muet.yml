@@ -1,10 +1,14 @@
 # Surcouche « MUET » de la sim (17/12) : séance sans un bruit dans le bureau. Le micro rend du
 # silence (sinon celui du PC entend les collègues et Didier leur répond) et la parole dure sans
-# sortir (tete/aplay dort la durée du son, tete/arecord débite du silence au rythme réel).
+# sortir (tete/aplay dort la durée du son, tete/arecord débite du silence au rythme réel). Les sons
+# des séquences (robot) se taisent aussi : robot/mpg123-muet prend la place du lecteur du banc.
 #   docker compose -f docker-compose.yml -f docker-compose.banc.yml -f docker-compose.muet.yml up -d
-# (seance-chantiers.sh --muet). Rien d'autre que ces deux montages, en lecture seule.
+# (seance-chantiers.sh --muet). Rien d'autre que ces trois montages, en lecture seule.
 services:
   vision:
     volumes:
       - ./tete/arecord:/usr/local/bin/arecord:ro
       - ./tete/aplay:/usr/local/bin/aplay:ro
+  robot:
+    volumes:
+      - ./robot/mpg123-muet:/usr/local/bin/mpg123:ro

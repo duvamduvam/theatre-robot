@@ -173,7 +173,7 @@ David qui le juge.
 | Lot | Contenu | Modèle | État |
 |---|---|---|---|
 | B0 | déclenchement : Didier joue un bug de lui-même à l'arrêt, l'annonce, le coupe sur stop, et sait qu'il l'a joué | Opus, relecture Fable | en cours le 25/12 |
-| B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet | à faire |
+| B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet | son fait le 25/12 (à entendre) ; vue vérifiée par calcul seulement : « Extérieur » cadre Didier et montrerait les bras, le cou à 30° à peine vu de dos (à juger en sim) |
 | B2 | contrat du §7 ; retour au repos du cou et des bras à la coupure ; les huit séquences ; les sons fabriqués | Opus pour la coupure, Sonnet pour les données | à faire |
 | B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
 | B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |

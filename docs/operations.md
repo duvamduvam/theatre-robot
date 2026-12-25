@@ -1347,6 +1347,24 @@ un ⚠️ si le micro du PC peut entendre Didier. Ensuite il redémarre la tête
 pour l'éviter). Vécu le 18/11 : sans ce choix, le M50 éteint faisait retomber PipeWire EN
 SILENCE sur un micro muet ou sur le micro du PC (transcription lente, tours vides).
 
+**Sons des séquences (lot B1, 25/12)** — en séance, ils sortent sur la MÊME sortie que la voix.
+La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf` et un faux
+`mpg123` (`machines/sim/robot/mpg123`, qui joue par `ffplay`) : le lecteur du robot vise une carte
+écrite en dur (`alsa:hw:0,0`) et ne décode pas le WAV. Un changement de sortie (`audio_banc.py`)
+est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
+rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
+Limites :
+- un « stop » ne coupe pas un son déjà lancé (il finit ; `SoundObject.stop` n'arrête que son
+  processus intermédiaire) ;
+- avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
+  ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
+- ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.
+
+Vérifier à la main, séance lancée (ce son doit s'entendre ; en `--muet`, silence) :
+```bash
+docker exec didier-sim-robot mpg123 -q /home/ros2_ws/src/robot/medias/audios/bugs-joues/demarrage.wav
+```
+
 **Onglet « Audio » de la page scène (22/11)** — « suis-je branché, le son entre-t-il et sort-il ? »
 sans ouvrir de terminal. Bouton **🟢/🟠/🔴 Audio** dans le bandeau (clic = ouvre l'onglet, colonne de
 droite) : verdict + action à faire (« casque « M50 » déconnecté : allume-le, puis Re-détecter »,

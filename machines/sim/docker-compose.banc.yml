@@ -1,6 +1,7 @@
 # Banc PC « Didier à l'arrêt » (2026-09-13, spec L2 décision 14) : perception + parole RÉELLES sur
 # le PC de dev (webcam USB + carte son / casque), corps SIMULÉ dans Gazebo. SURCOUCHE du compose de
-# la sim, appliquée au MÊME service `vision` (même Dockerfile que le Pi 5) :
+# la sim, appliquée au MÊME service `vision` (même Dockerfile que le Pi 5), et au service `robot`
+# pour le seul son des séquences (lot B1) :
 #
 #   cd machines/sim
 #   docker compose -f docker-compose.yml -f docker-compose.banc.yml up -d
@@ -59,3 +60,13 @@ services:
       # Webcam (/dev/video0, person_tracker) + audio (/dev/snd, chat).
       - /dev:/dev
     privileged: true
+
+  # Sons des séquences (lot B1) : même serveur de son et même sortie que la voix, sans /dev ni
+  # privilège. robot/mpg123 remplace le lecteur du robot (voir son en-tête).
+  robot:
+    environment:
+      - PULSE_SERVER=unix:/run/pulse/native
+    volumes:
+      - ./robot/mpg123:/usr/local/bin/mpg123:ro
+      - ./banc-vision/asound-pc.conf:/etc/asound.conf:ro
+      - /run/user/1000/pulse:/run/pulse:ro

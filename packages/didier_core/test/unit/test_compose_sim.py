@@ -307,9 +307,15 @@ def test_la_vision_de_la_sim_n_a_ni_secret_ni_conversation():
         assert not [v for v in s.get("volumes", []) if ".config/didier" in v], nom
 
 
-def test_la_surcouche_banc_ne_touche_que_la_vision():
+def test_la_surcouche_banc_ne_touche_que_la_vision_et_le_son_du_robot():
     banc = _compose(BANC)["services"]
-    assert sorted(banc) == ["vision"]
+    assert sorted(banc) == ["robot", "vision"]
+    # Lot B1 : le robot ne reçoit que le son (ni /dev, ni privilège, ni secret), en lecture seule.
+    assert banc["robot"] == {
+        "environment": ["PULSE_SERVER=unix:/run/pulse/native"],
+        "volumes": ["./robot/mpg123:/usr/local/bin/mpg123:ro",
+                    "./banc-vision/asound-pc.conf:/etc/asound.conf:ro",
+                    "/run/user/1000/pulse:/run/pulse:ro"]}
     v = banc["vision"]
     assert v["privileged"] is True
     assert "${HOME}/.config/didier/vision-conf-secret:/home/ros2_ws/src/vision/conf/secret:ro" in v["volumes"]
