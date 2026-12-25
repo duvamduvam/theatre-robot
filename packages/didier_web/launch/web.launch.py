@@ -72,6 +72,10 @@ def generate_launch_description():
                               description="Topic sensor_msgs/Image de la caméra de poursuite (sim :"
                                            " camera_ext/image_raw), servi en LECTURE SEULE sur"
                                            " /exterior. Vide (défaut) = désactivé, aucun abonnement."),
+        DeclareLaunchArgument("exterior_face_topic", default_value="",
+                              description="Seconde vue extérieure, de face (sim :"
+                                           " camera_face/image_raw), au choix sur la page."
+                                           " Vide (défaut) = désactivée."),
 
         DeclareLaunchArgument("robot_name",
                               default_value=EnvironmentVariable("ROBOT_NAME", default_value="didier"),
@@ -99,6 +103,7 @@ def generate_launch_description():
                     "data_dir": LaunchConfiguration("data_dir"),
                     "perception_topic": LaunchConfiguration("perception_topic"),
                     "exterior_topic": LaunchConfiguration("exterior_topic"),
+                    "exterior_face_topic": LaunchConfiguration("exterior_face_topic"),
                     "camera_topic": LaunchConfiguration("camera_topic"),
                     "camera_compressed": ParameterValue(
                         LaunchConfiguration("camera_compressed"), value_type=bool),

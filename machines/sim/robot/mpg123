@@ -1,0 +1,21 @@
+#!/bin/sh
+# Faux `mpg123` du robot de la sim, surcouche banc (lot B1 des bugs théâtraux) : les sons des
+# séquences sortent sur la MÊME sortie que la voix.
+#
+# POURQUOI : SoundObject (dadou_utils_ros) lance `mpg123 -o alsa:hw:0,0 -q FICHIER`, une carte
+# écrite en dur que le conteneur n'a pas ; et mpg123 ne décode pas le WAV. Monté en
+# /usr/local/bin/mpg123, devant /usr/bin : le code de prod n'est pas touché, rien ne part sur un Pi.
+#
+# QUOI : ignore les options, lit le DERNIER argument (le fichier) et le joue par ffplay vers
+# PipeWire (PULSE_SERVER). La sortie est le `device` de pcm.mixette, relu à CHAQUE son : un choix
+# fait par audio_banc.py en cours de séance est suivi sans redémarrer le robot.
+# PAS `ffmpeg -f pulse` : il jette son tampon en fin de fichier (mesuré le 25/12, 2 s perdues sur
+# 5 : un son court ne s'entendait pas du tout).
+for fichier; do :; done
+sortie=$(sed -n '/^pcm\.mixette *{/,/}/s/^ *device *"\(.*\)".*/\1/p' /etc/asound.conf)
+case "$sortie" in
+    ''|@DEFAULT_SINK@) unset PULSE_SINK ;;
+    *) export PULSE_SINK="$sortie" ;;
+esac
+export SDL_AUDIODRIVER=pulse
+exec ffplay -nodisp -autoexit -loglevel error "$fichier"
