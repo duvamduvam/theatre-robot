@@ -1909,7 +1909,7 @@ lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris
 Python pur dans `machines/sim/bugs_verdicts.py` (testés sans ROS), étude
 [`etudes/etude-bugs-theatraux.md`](etudes/etude-bugs-theatraux.md) §8. Sim NEUVE (`chantiers`,
 régie `jeu-a1`, corps sûr armé). **B7** d'abord (les bugs joués ensuite compteraient dans sa limite
-de 3 par quart d'heure) : séance lancée, route OFF, rien ne sort interrupteur éteint puis sous le
+de 3 par quart d'heure) : séance lancée, route jamais mise (une route coupée par David vaut un « stop »), rien ne sort interrupteur éteint puis sous le
 « stop » de David (20 s chacun), et après « go » un bug sort seul (60 s au plus), annoncé 2 s avant.
 Puis, pour chaque fichier de `bugs-joues/`, lancé par le topic `animation` : **B1** cou ou bras
 parcourt ≥ 10° (`joint_states`) ; **B2** chaque son ordonné sur `audio` et lancé par `audio_node`
