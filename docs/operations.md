@@ -1490,8 +1490,8 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
   `stop_all` et `scene_stop`) :
   - le **gros STOP rouge du panneau « Jeu »** (page scène, `scene_stop`) : Twist nul,
-    `animation=false` (coupe les pistes roues des séquences), puis stop du sélecteur
-    (verrou console de David). Rien d'autre : la route reste ON, la séance continue, et
+    `animation=false` (coupe les pistes roues des séquences), stop du sélecteur
+    (verrou console de David), puis arrêt du son. Rien d'autre : la route reste ON, la séance continue, et
     **GO** fait repartir Didier. Un « go » dit à voix haute ne relance jamais ce stop :
     seul GO le fait ;
   - le **STOP de la régie** (page `/`, `stop_all`) : arrêt GÉNÉRAL — Twist nul, Route OFF,

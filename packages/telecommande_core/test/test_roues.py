@@ -258,7 +258,7 @@ def test_cause_stop_desarme_en_premier_puis_le_stop_de_la_page_scene():
     tic(tc, pilotes, 1050, (0.0, 1.0))
     sorties.clear()
     tc.action("stop", "gant", None, 1060)
-    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE]
+    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE, ("audio", "stop", 0)]
     tic(tc, pilotes, 1100, (0.0, 1.0))
     assert roues(sorties) == [ZERO] * 5 + [STOP_CONSOLE]
 
@@ -631,7 +631,7 @@ def test_ecran_en_erreur_le_pied_desarme_le_manche_puis_stop():
     pilotes.toucher.injecter(10, 300)
     tic(tc, pilotes, 1100)
     assert tc._arme is False
-    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE]
+    assert sorties == [ZERO] * 5 + [("animation", False, 0), STOP_CONSOLE, ("audio", "stop", 0)]
 
 
 def test_go_n_est_pas_retenu_sans_stop_ni_desarmement():

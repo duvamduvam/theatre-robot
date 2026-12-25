@@ -133,8 +133,25 @@ def test_fin_normale_laisse_finir_le_son_et_rend_le_reste(corps):
     assert corps.audio == ["effects/upgrade.mp3"]
     corps.tourner(1000)
     assert corps.positions() == REPOS
-    corps.animer(False)                          # un stop APRÈS la fin l'arrête
-    assert corps.audio[-1] == "stop"
+
+
+def test_une_phrase_ne_coupe_pas_un_son_qui_deborde(corps):
+    """La bouche envoie « parle », puis false, à chaque phrase ; le sélecteur false pour un regard."""
+    jouer_jusqu_au_bout(corps, "upload-cerveau")
+    corps.animer(False)                          # au repos
+    corps.animer("parle")
+    corps.tourner(500)
+    corps.animer(False)
+    assert corps.audio == ["effects/upgrade.mp3"]
+    corps.tourner(1000)
+    assert corps.positions() == REPOS            # le reste, lui, est bien arrêté
+
+
+def test_couper_un_bug_joue_le_fait_taire(corps):
+    corps.animer("begaiement")
+    corps.tourner(1000)
+    corps.animer(False)                          # ce que bug.py fait publier
+    assert corps.audio == ["bugs-joues/begaiement.wav", "stop"]
 
 
 @pytest.mark.parametrize("coupure", [False, "eye-left"], ids=["animation_false", "remplacement"])
