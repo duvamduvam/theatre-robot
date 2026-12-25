@@ -698,10 +698,10 @@ class Selecteur:
                 self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
         if etat == "goto":
             self._roulait, self._boot_vu = (e,), False
+        elif etat == "arrived":        # jamais l'état d'un pilote qui renaît, même reçu avant l'issue
+            self._roulait, self._boot_vu = None, False
         else:
             self._manoeuvre_morte(now)
-            if etat == "on":
-                self._roulait = None
 
     def sur_parole(self, texte, now: float) -> None:
         """Une parole ENTENDUE (chat_transcript, rôle david : ce que Didier a
@@ -757,7 +757,8 @@ class Selecteur:
         e = self.en_cours
         if e is not None and e is mort and e.candidat.deplacement and e.candidat.action != "repartir":
             if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
-                self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"), None, now)
+                self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"),
+                                  e.approche["parcouru"] or None, now)
             self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
         self._desarmer_reprise("la route a redémarré en pleine manœuvre")
 
@@ -790,11 +791,12 @@ class Selecteur:
         self.retenue.observer(lu, now)
 
     def sur_goto_result(self, payload, now: float) -> None:
-        self._roulait = None      # une issue est dite : la manœuvre n'est pas morte sans un mot (T160)
         e = self.en_cours
+        nom = payload.get("name") if isinstance(payload, dict) else None
+        if e is None or e.nom_ordre is None or nom == e.nom_ordre:
+            self._roulait = None      # une issue est dite : la manœuvre n'est pas morte sans un mot (T160)
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
-        nom = payload.get("name") if isinstance(payload, dict) else None
         if e.nom_ordre is not None and nom != e.nom_ordre:
             # Issue d'un ordre ANTÉRIEUR (séance du 15/11 21:21) : pas la nôtre.
             self._journal("issue_ignoree", f"issue de « {nom} » ignorée : il attend celle de « {e.nom_ordre} »",

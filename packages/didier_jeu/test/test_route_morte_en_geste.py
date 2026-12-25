@@ -77,6 +77,28 @@ def test_boot_tardif_pendant_un_geste_neuf_qui_roule():
     assert [m for _, m in moves(out)][-1] == GO_DIDIER
 
 
+def test_boot_tardif_puis_etat_arrive_avant_l_issue():
+    # Contre-relecture N1 : « arrived » reçu avant l'issue ne vaut pas une mort.
+    out = jouer([(1.1, accepte), (1.3, lambda s, t: s.sur_route_cause("boot", t)),
+                 (6.0, lambda s, t: s.sur_route_state("arrived", t)),
+                 (6.1, lambda s, t: s.sur_goto_result({"name": "avancer", "result": "arrived", "travelled": 1.0}, t))])
+    assert [(t, p["pourquoi"].split(" : ")[-1]) for t, p in journal(out, "fin")] == [(6.1, "il est arrivé")]
+
+
+def test_issue_d_un_ordre_anterieur_ne_cache_pas_la_mort():
+    # Contre-relecture N2.
+    vieille = {"name": "elephant", "result": "aborted", "reason": "goto_suivant"}
+    out = jouer([(1.1, accepte), (1.5, lambda s, t: s.sur_goto_result(vieille, t)), (4.0, boot)])
+    assert [t for t, _ in journal(out, "fin")] == [4.0]
+
+
+def test_david_remet_la_route_avant_que_le_boot_arrive():
+    # Contre-relecture N3.
+    out = jouer([(1.1, accepte), (4.0, lambda s, t: s.sur_route_state("on", t)),
+                 (4.2, lambda s, t: s.sur_route_cause("boot", t))])
+    assert [t for t, _ in journal(out, "fin")] == [4.2]
+
+
 @pytest.mark.parametrize("instant", [5.0, 6.0])
 def test_pilote_mort_pendant_le_pivot_d_une_lubie(instant):
     # Relecture Fable M2 : la reprise de la lubie rallumait la route sans David à 21,4 s.
