@@ -6,6 +6,8 @@ clair, que la réponse suivante lit ; le regard vers un objet absent est refusé
 (E1, séance du 06/12) ; un stop n'attend rien ; une continuation ne relance pas la route. Le
 cerveau est un faux qui rend des événements d'outils scriptés (aucun réseau).
 """
+import time
+
 import pytest
 
 from didier_vision.ai import conversation as conv
@@ -428,3 +430,53 @@ def test_c9_le_mot_d_arret_reel_part_et_la_tache_est_close():
     assert not tache.is_open() and tache.last_close == "tour humain"
     assert _ordres(journal) == [{"cmd": "stop", "origine": "david"}]
     assert journal.index(("ordre", {"cmd": "stop", "origine": "david"})) < journal.index(("dit", "D'accord."))
+
+
+# ---------------------------------------------------------------- T164 : le verdict du régisseur gagne
+BORD = {"effect": "invalid", "reason": "bord_du_chemin", "source": "director"}
+
+
+def _tour_avancer(*reponses, geste=("avancer", {"metres": 3}), move_task=None):
+    """Un tour « avance » où le corps donne `reponses` dans l'ordre. -> (résultat de l'outil, durée s)."""
+    brain = _Brain([outils.Geste(*geste)], _dire("Bon."))
+    moteur, _ = _moteur(brain, move_task=move_task)
+
+    def on_move(demande):
+        for r in reponses:
+            payload = dict(r, demande=demande)
+            moteur.note_reponse_corps(payload)
+            if move_task is not None:
+                move_task.on_reply(payload, time.monotonic())
+    moteur._on_move = on_move
+    t0 = time.monotonic()
+    moteur._speak_reply("Avance.")
+    return brain.tours[0][2].resultats, time.monotonic() - t0
+
+
+def test_t164_accepte_par_le_jeu_puis_refuse_par_le_regisseur():
+    """Séance du 25/12, 10:16:24. Mutation : l'« accepted » du jeu final -> rouge (PARTI)."""
+    resultats, duree = _tour_avancer(_accepte(None), BORD)
+    assert resultats == ["Refusé : tu es au bord du chemin : tu ne vas pas plus loin par là."]
+    assert duree < 0.4                                        # réveillé par le verdict, pas par le délai
+
+
+def test_t164_le_refus_du_regisseur_n_est_pas_redit_en_continuation():
+    tache = MoveTask()
+    _tour_avancer(_accepte(None), BORD, move_task=tache)
+    assert not tache.is_open() and tache._continuation is None
+
+
+def test_t164_accepte_par_les_deux():
+    resultats, duree = _tour_avancer(_accepte(None), {"effect": "accepted", "reason": None, "source": "director"})
+    assert (resultats, duree < 0.4) == ([PARTI], True)
+
+
+def test_t164_regisseur_muet_la_reponse_du_jeu_sert(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 0.05)
+    assert _tour_avancer(_accepte(None))[0] == [PARTI]
+
+
+def test_t164_repartir_et_approche_par_etapes_n_attendent_pas(monkeypatch):
+    monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 5.0)
+    assert _tour_avancer(_accepte(None), geste=("repartir", {}))[1] < 1.0
+    assert _tour_avancer(dict(_accepte(None), par_etapes=True))[1] < 1.0

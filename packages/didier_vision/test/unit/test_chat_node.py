@@ -756,12 +756,10 @@ def test_on_corps_etat_delegue_aux_modules_purs():
     assert "self.get_logger().warning" in calls
 
 
-def test_seule_la_reponse_du_jeu_va_a_la_bouche():
-    """Relecture Fable de S4-a (C9) : `_on_move_reply` ne remet à la bouche (note_reponse_corps)
-    que la réponse de source « jeu » ; celle du régisseur arrive plus tard et va à MoveTask."""
-    tree = ast.parse(CHAT_NODE_SOURCE.read_text(encoding="utf-8"))
-    methode = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_on_move_reply")
-    gardes = [n for n in ast.walk(methode) if isinstance(n, ast.If)
-              and any(isinstance(c, ast.Call) and ast.unparse(c.func) == "self._engine.note_reponse_corps"
-                      for c in ast.walk(n))]
-    assert [ast.unparse(g.test) for g in gardes] == ["payload.get('source') == 'jeu'"]
+def test_toute_reponse_du_corps_va_a_la_bouche_avant_movetask():
+    """T164 : `_on_move_reply` remet à la bouche la réponse du jeu ET le verdict du régisseur (le
+    moteur trie), AVANT MoveTask : un refus dit par la bouche ne doit pas être redit."""
+    calls = [c for c in _calls_in_method(CHAT_NODE_SOURCE, "_on_move_reply")
+             if c in ("self._engine.note_reponse_corps", "self._move_task.on_reply")]
+    assert calls == ["self._engine.note_reponse_corps", "self._move_task.on_reply"]
+    assert "payload.get('source') == 'jeu'" not in CHAT_NODE_SOURCE.read_text(encoding="utf-8").replace('"', "'")
