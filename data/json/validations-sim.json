@@ -290,22 +290,28 @@
  },
  "sequence": {
   "bugs-joues/begaiement": {
-   "rejeu": "23caa718c96a08001bbf545221295034ba238671a798862ef2dc9147c51991e7"
+   "rejeu": "9227fc48f2d7242e70fd4aa94bec9624e7daf4a8b11d28d6ae82d9b2e51df31b"
   },
-  "bugs-joues/ecran_noir": {
-   "rejeu": "bf4d0a706b2245562c543f7588ada682e49886298d2cbfaeb5c61b127ac49f16"
+  "bugs-joues/bras_en_greve": {
+   "rejeu": "b62a7c9f8f26f996842b8a4e94ff85d38c80eb805618d8018e043c9e7b285401"
+  },
+  "bugs-joues/coupure": {
+   "rejeu": "23fbcdc67f14b9f09de7f4149198c821a24aff6a9a22e3bda50a032074c0fe83"
+  },
+  "bugs-joues/court_circuit": {
+   "rejeu": "9195a119f2dc280685130a19ce2211385fac2a2af3d074f7bf904b72cd5ae2b2"
   },
   "bugs-joues/faux_redemarrage": {
-   "rejeu": "edee927d0026ba7f76209aabaf6a84457c3fabc9f0d1a29e9b462aa8450d1616"
-  },
-  "bugs-joues/glitch_visage": {
-   "rejeu": "d5ae14ed5dcaa7cbd3a3a5cc28f435bc528a81cd6bca15ac8cf3bb6489d0ddc5"
-  },
-  "bugs-joues/lumieres_folles": {
-   "rejeu": "ab59b1e8c60c031ec3150e153264b3783d792636e499178756563ed096374c6d"
+   "rejeu": "63ceedac222285be1ebebfbad4f4b27edf7fe1a05d91dd57e06ad8844b2c28fc"
   },
   "bugs-joues/mise_a_jour": {
-   "rejeu": "51223762358bb9557d2296d767600603dc2953ee9b827d0be4a06ba561d87420"
+   "rejeu": "4ad68d2c7f1e60bb70a9b87c2c024b5828fa51ad4b20b31eb09509b3f571cc27"
+  },
+  "bugs-joues/tete_figee": {
+   "rejeu": "93f6d3e72a65c4c0f11d8ce1bdda761e9ffb2672e55e8c61ca41104dcfd00492"
+  },
+  "bugs-joues/tic": {
+   "rejeu": "f4b0951a4d41ddde1b376e1beb47feeb71027de008f4edec05564892022f031e"
   },
   "bugs/bug1": {
    "origine_roues": "heritee",
