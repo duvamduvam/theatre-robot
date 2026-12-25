@@ -101,6 +101,14 @@ def normalized_words(text: Optional[str]) -> set:
     return set(_words(text or ""))
 
 
+def alphabet_latin(text: str) -> bool:
+    """Au moins la moitié des lettres de `text` sont latines (accents compris). T167, séance du 25/12 :
+    la transcription rendait du russe et de l'arabe sur du bruit malgré language="fr", et Didier y
+    répondait. Aucune lettre (« 13 ») : vrai, rien à reprocher à l'alphabet."""
+    lettres = [ch for ch in text if ch.isalpha()]
+    return 2 * sum(unicodedata.name(ch, "").startswith("LATIN") for ch in lettres) >= len(lettres)
+
+
 def is_emergency_stop(text: Optional[str]) -> bool:
     """Vrai SSI au moins un mot de STOP_WORDS (ou sa forme écrasée, cf.
     _is_stop), TOUS les mots dans

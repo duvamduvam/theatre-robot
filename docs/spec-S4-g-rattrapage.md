@@ -76,6 +76,7 @@ sequenceDiagram
 | Écart minimal entre deux rattrapages | 20 s | l'effet comique s'use |
 | Péremption du démenti | 6 s après la FIN de la réplique (début de l'écoute qui suit ; au plus tôt l'heure de la ligne) | un rattrapage tardif n'a plus de sens ; le transcript est par phrase, la ligne fausse peut être la première d'une réplique longue |
 | David a parlé depuis la réplique | rattrapage abandonné | sa parole passe avant |
+| Le corps a changé de marche depuis la réplique (T165, 25/12) | rattrapage abandonné | le démenti décrit un état qui n'est plus vrai |
 | Silence avant de servir | 0,5 s (comme une continuation) | il enchaîne |
 | Vérificateur en panne ou JSON illisible | rien | jamais de rattrapage par défaut |
 

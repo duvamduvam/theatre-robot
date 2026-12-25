@@ -337,6 +337,26 @@ def test_transcript_encode_grave_avec_et_sans_marque_de_rattrapage():
     assert decode_transcript_extras(encode_transcript("didier", "Oui.", 12)) == (12, False)
 
 
+def test_dementi_jete_si_le_corps_a_change_depuis_la_replique_t165():
+    # 25/12 : « me voilà reparti » dit pendant 1,3 s de panne, démenti servi quand il roulait depuis 14 s.
+    stage = StageState()
+    stage.set_corps_phrase("Tu es arrêté.", 99.0, "arrete")
+    stage.push_dementi("reparti", "il est arrêté", 100.0)
+    stage.set_corps_phrase("Tu roules.", 101.3, "en_route")
+    assert stage.pop_dementi(103.0, 102.0) is None
+    # Changement AVANT la réplique, puis le même état republié : le démenti vaut toujours.
+    stage.push_dementi("a", "b", 102.0)
+    stage.set_corps_phrase("Tu roules encore.", 103.0, "en_route")
+    assert stage.pop_dementi(104.0, 103.0) == ("a", "b")
+
+
+def test_premier_etat_du_corps_recu_ne_perime_pas_le_dementi_t165():
+    stage = StageState()
+    stage.push_dementi("a", "b", 100.0)
+    stage.set_corps_phrase("Tu roules.", 101.0, "en_route")
+    assert stage.pop_dementi(103.0, 102.0) == ("a", "b")
+
+
 def test_peremption_du_dementi_comptee_depuis_la_fin_de_la_replique():
     # Ligne vieille de 9 s mais écoute commencée il y a 2 s (Didier vient de finir une réplique
     # longue) : servie. Écoute commencée il y a 7 s : jetée. Ligne récente : sa propre heure compte.

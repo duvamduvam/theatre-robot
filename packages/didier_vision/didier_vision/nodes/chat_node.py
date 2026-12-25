@@ -1326,7 +1326,7 @@ class ChatNode(Node):
         etat = corps_etat.decoder(ros_msg.msg)
         if etat is corps_etat.INCONNU:
             self.get_logger().warning(f"{topics.CORPS_ETAT} illisible : {ros_msg.msg!r:.200}")
-        self._stage.set_corps_phrase(etat.phrase, time.monotonic())
+        self._stage.set_corps_phrase(etat.phrase, time.monotonic(), etat.marche)
         # Lot S4-b (T91, étude S4 §4.2) : la FIN du geste de la tâche (arrivé, abandonné) redonne
         # la main à la bouche — rangée dans SON emplacement, servie pendant l'écoute (jamais de
         # mic.stop() depuis ce thread, même règle que _on_prompt).

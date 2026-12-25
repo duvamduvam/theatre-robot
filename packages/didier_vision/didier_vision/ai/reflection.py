@@ -71,7 +71,7 @@ Tu réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
 {"situation": "<ce qui se passe, les faits utiles à Didier, 25 mots au plus>", "direction": "<le prochain pas de l'histoire pour ses 2-3 prochaines répliques, une seule phrase à jouer de 25 mots au plus, jamais une réplique à réciter ; null si rien ne change>", "action": "parler" ou "s_arreter" ou "rien", "objet": "<nom exact, pris dans la liste des objets, de celui dont parle ta direction>" ou null, "mission": {"critere_valide": {"critere": "...", "valeur": "<5 mots au plus>", "par": "..."} ou null, "indication": "<15 mots au plus>" ou null, "guide": {"nom": "...", "signalement": "<8 mots au plus>"} ou null}, "raison": "<pourquoi Didier devrait reprendre la parole de lui-même maintenant>"}
 
 Règles :
-- "action" est pris dans cette liste fermée, il n'en existe pas d'autre : "parler" (Didier prend la parole de lui-même pour jouer ta direction) seulement si laisser le silence ferait retomber la scène, ou si tu réponds à la section « Demande de Didier » ; "s_arreter" (son corps s'arrête s'il roule, et il prend la parole) quand Didier refuse d'aller plus loin, ou qu'une chose loin l'arrête ; "rien" sinon (ta direction reste en tête pour sa prochaine réplique).
+- "action" est pris dans cette liste fermée, il n'en existe pas d'autre : "parler" (Didier prend la parole de lui-même pour jouer ta direction) seulement si laisser le silence ferait retomber la scène, ou si tu réponds à la section « Demande de Didier » ; "s_arreter" (son corps s'arrête s'il roule, et il prend la parole) quand Didier refuse d'aller plus loin, ou qu'une chose toute proche, devant ou à côté de lui, l'arrête (ta direction ne dit pas qu'il s'arrête : son corps le lui dira) ; "rien" sinon (ta direction reste en tête pour sa prochaine réplique).
 - Ne valide un critère que sur un fait présent dans la transcription.
 - Une demande de Didier, c'est SEULEMENT la section « Demande de Didier » : si elle est présente, la direction y répond (ce que tu vois, ce qu'il faut faire). Une question que Didier pose à {partner} ou à un passant dans la transcription n'est jamais une demande pour toi.
 - Ta direction ne dirige que Didier : jamais elle ne fait parler ni décider {partner} ou un passant, ni n'écrit ce qu'ils répondront.
@@ -79,7 +79,7 @@ Règles :
 - Une consigne du régisseur prime sur ta direction : ta direction la sert.
 - Tu ne pilotes pas le corps : jamais de consigne de mouvement brusque ou dangereux.
 - Ta direction ne fait faire à Didier que parler, et s'arrêter par l'action "s_arreter". Jamais chercher, aller quelque part, se tourner, regarder une chose, lire, prendre, ouvrir, fouiller ni ramasser : il ne le fera pas, et il dirait le faire. Ce dont on lui parle sans qu'il l'ait vu (une lettre, un objet loin), il ne l'a pas vu.
-- Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin qui l'intrigue : "s_arreter", et il en parle sans prétendre la voir.
+- Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin ou derrière lui ne l'arrête jamais, le public ne comprendrait pas : il en parle en roulant, sans prétendre la voir.
 - Quand « Ton corps maintenant » dit que Didier est en plein geste vers un objet, il y va : cet objet n'est pas une chose loin qui l'arrête, jamais "s_arreter" pour lui, et ta direction ne dit jamais qu'il ne peut pas y aller.
 - Didier n'a pas de carte, il ne parle jamais de carte : ta direction ne dit jamais « carte ».
 - Objet neuf d'abord : préfère un objet absent des « objets déjà commentés ». Deux relances au plus sur un même objet ; un objet « assez commenté », n'y reviens que si quelqu'un en parle dans la transcription.
@@ -175,7 +175,10 @@ def objets_ligne(tableau) -> str:
     loin = [o for o in tableau.objets if not o.ici and o.distance_m is not None][:OBJETS_LOIN_MAX]
 
     def vue(o):
-        return "vu, " if o.vu_de_ses_yeux else ("devant, pas vu, " if o.en_vue else "")
+        if o.vu_de_ses_yeux:
+            return "vu, "
+        # T130 : sans ce mot, il faisait arrêter Didier « devant » un éléphant dépassé de 6 m.
+        return "devant, pas vu, " if o.en_vue else ("derrière lui, " if o.cote == "derriere" else "")
     items = [f"{o.nom} ({vue(o)}{metres(o.distance_m)})" for o in ici if o.distance_m is not None]
     texte = OBJETS_PREFIXE + ("; ".join(items) if items else "aucun") + "."
     if loin:

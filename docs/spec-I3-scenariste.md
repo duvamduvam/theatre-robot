@@ -87,7 +87,7 @@ code.
 
 | `quoi` | `cible` | Effet si accepté |
 |---|---|---|
-| `s_arreter` | nom d'objet ou null | **inchangé** (T111) : stop d'origine « didier », seulement si la route roule |
+| `s_arreter` | nom d'objet ou null | T111 : stop d'origine « didier », seulement si la route roule ; T161 (25/12) : 120 s au moins depuis son dernier arrêt, objet nommé à 10 m au plus et pas derrière |
 | `regarder` | nom exact d'un objet du tableau, ou `gauche`, `droite`, `devant`, `moi` | regard par `Selecteur._pause`, origine « didier » : la tête seule |
 | `<id du répertoire>` | null | la séquence est jouée puis rétablie |
 

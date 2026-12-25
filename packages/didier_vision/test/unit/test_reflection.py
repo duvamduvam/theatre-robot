@@ -357,6 +357,14 @@ def test_objets_ligne_graves_seance_15_11():
     assert reflection.objets_ligne(Tableau((banc,))).startswith(reflection.OBJETS_PREFIXE + "aucun.")
 
 
+def test_objets_ligne_dit_ce_qui_est_derriere_t130():
+    from theatre_contrats.objets import Objet, Tableau
+    elephant = Objet(id="carte/elephant", nom="elephant", distance_m=6.2, azimut_deg=170.0, cote="derriere",
+                     atteignable=True)
+    assert reflection.objets_ligne(Tableau((elephant,))) == (
+        reflection.OBJETS_PREFIXE + "elephant (derrière lui, 6 m).")
+
+
 def test_objets_dans_la_perception():
     content = _build(objets="Objets autour de Didier : x.")[1]["content"]
     assert "Perception :\nPersonne en vue.\nObjets autour de Didier : x.\n\nMission :" in content
@@ -382,7 +390,8 @@ def test_prompt_regles_gravees_s4d():
         """- "action" est pris dans cette liste fermée, il n'en existe pas d'autre : "parler" (Didier prend la """
         """parole de lui-même pour jouer ta direction) seulement si laisser le silence ferait retomber la scène, """
         """ou si tu réponds à la section « Demande de Didier » ; "s_arreter" (son corps s'arrête s'il roule, et il prend la """
-        """parole) quand Didier refuse d'aller plus loin, ou qu'une chose loin l'arrête ; "rien" sinon (ta """
+        """parole) quand Didier refuse d'aller plus loin, ou qu'une chose toute proche, devant ou à côté de """
+        """lui, l'arrête (ta direction ne dit pas qu'il s'arrête : son corps le lui dira) ; "rien" sinon (ta """
         """direction reste en tête pour sa prochaine réplique).""",
         "- Ne valide un critère que sur un fait présent dans la transcription.",
         """- Une demande de Didier, c'est SEULEMENT la section « Demande de Didier » : si elle est présente, la """
@@ -398,8 +407,8 @@ def test_prompt_regles_gravees_s4d():
         """ramasser : il ne le fera pas, et il dirait le faire. Ce dont on lui parle sans qu'il l'ait vu (une """
         """lettre, un objet loin), il ne l'a pas vu.""",
         """- Un objet « devant, pas vu » ou plus loin, Didier sait qu'il est là, il ne le voit pas : ta direction """
-        """ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin qui l'intrigue : """
-        """"s_arreter", et il en parle sans prétendre la voir.""",
+        """ne lui fait jamais dire qu'il le voit, ni que l'objet le regarde. Une chose loin ou derrière lui """
+        """ne l'arrête jamais, le public ne comprendrait pas : il en parle en roulant, sans prétendre la voir.""",
         """- Quand « Ton corps maintenant » dit que Didier est en plein geste vers un objet, il y va : cet objet """
         """n'est pas une chose loin qui l'arrête, jamais "s_arreter" pour lui, et ta direction ne dit jamais """
         """qu'il ne peut pas y aller.""",

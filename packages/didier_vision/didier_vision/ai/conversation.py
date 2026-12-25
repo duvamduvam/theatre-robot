@@ -208,7 +208,7 @@ from typing import Callable, Optional, Union
 
 from didier_vision.ai import performance
 from didier_vision.audio.mic import frame_peak
-from didier_vision.ai.emergency import is_emergency_stop, normalized_words, stop_words_in
+from didier_vision.ai.emergency import alphabet_latin, is_emergency_stop, normalized_words, stop_words_in
 from didier_vision.ai import outils
 from didier_vision.ai.move_task import MoveTask
 from theatre_contrats import objets, reponse_corps
@@ -622,14 +622,14 @@ _FANTOMES_STT = frozenset(frozenset(normalized_words(phrase)) for phrase in (
 
 def has_usable_text(text: Optional[str]) -> bool:
     """Un texte STT est exploitable s'il contient au moins 2 caractères
-    alphanumériques ET n'est pas une transcription fantôme connue
-    (_FANTOMES_STT). POURQUOI pas un simple len(strip()) : whisper transcrit
+    alphanumériques, est en alphabet latin (T167) ET n'est pas une transcription
+    fantôme connue (_FANTOMES_STT). POURQUOI pas un simple len(strip()) : whisper transcrit
     le bruit pur en ponctuation ("... ... ..."), qui passait l'ancien filtre
     et déclenchait un appel LLM payant + une réplique de Didier sans que
     personne n'ait parlé (constaté au premier test micro caméra, 2026-07-11)."""
     if not text:
         return False
-    return (sum(1 for ch in text if ch.isalnum()) >= 2
+    return (sum(1 for ch in text if ch.isalnum()) >= 2 and alphabet_latin(text)
             and frozenset(normalized_words(text)) not in _FANTOMES_STT)
 
 
