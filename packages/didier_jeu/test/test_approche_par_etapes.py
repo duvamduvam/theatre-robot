@@ -630,3 +630,30 @@ def test_t166_verrou_de_david_pendant_la_demande_aucune_reprise_rendue():
     jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)),
                         (1.05, lambda s, t: s.sur_route_cause("cmd", t)), (1.1, _refus(etape(1)))])
     assert s.verrou_david and s.reprise is None
+
+
+def test_t166_ordre_sans_reponse_pendant_qu_un_autre_roule_il_s_arrete():
+    ok = lambda s, t: (s.sur_move_reply({"demande": AV, "effect": "accepted", "reason": None, "name": "banc",  # noqa: E731
+                                         "source": "director"}, t), s.sur_route_state("goto", t))
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 7.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, ok),
+                              (3.0, bouche(dict(AV, n=8))),
+                              (6.5, lambda s, t: s.sur_route_state("off", t))])
+    assert [m for _, m in moves(out)] == [AV, dict(AV, n=8), STOP_DIDIER]
+    assert s.en_cours is None
+
+
+def test_t166_etape_suivante_refusee_sur_un_goto_perime_aucun_stop():
+    """T77 : l'issue de l'étape 1 précède l'état ; « goto » est encore là quand l'étape 2 est refusée."""
+    issue = lambda s, t: s.sur_goto_result({"name": "banc", "result": "arrived", "reason": None, "travelled": 10.0}, t)  # noqa: E731
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, issue), (20.0, _refus(etape(2))),
+                                     (20.1, lambda s, t: s.sur_route_state("off", t))], t1=30.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
+
+
+def test_t166_route_coupee_puis_remise_la_reprise_d_avant_ne_revient_pas():
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 60.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)),
+                               (1.2, lambda s, t: (s.sur_route_cause("cmd", t), s.sur_route_state("off", t))),
+                               (1.6, lambda s, t: s.sur_route_state("on", t)), (1.8, _refus(etape(1)))])
+    assert [m for _, m in moves(out)] == [STOP_DIDIER, etape(1)]

@@ -857,11 +857,8 @@ class Selecteur:
         raison = payload.get("reason")
         if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
             self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
-        if self.route_state == "goto":
-            # T166 : l'ordre refusé en remplaçait un autre, qui roule encore. Rien ne roule sans engagement suivi.
-            self.sorties.append(("chat_move", marche(STOP, DIDIER)))
-            self._journal("relais_stop", "ordre refusé alors que le précédent roulait encore → il s'arrête",
-                          source="refus", origine=DIDIER)
+        if e.approche is None or e.approche["rang"] <= 1:    # étape suivante : la précédente est arrivée, rien ne roule
+            self._arreter_precedent("ordre refusé")
         if e.approche is not None:
             if e.approche["rang"] <= 1:       # T166 : jamais parti, il n'est pas plus loin de sa route qu'avant
                 self._rendre_depart(e, now)
@@ -1319,6 +1316,7 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
+            self._arreter_precedent("ordre sans réponse du régisseur")
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
                                           f"{e.approche['rang']}")
@@ -1458,6 +1456,8 @@ class Selecteur:
         return True
 
     def _desarmer_reprise(self, pourquoi: str) -> None:
+        if self.en_cours is not None and self.en_cours.approche is not None:    # T166 : ni celle qu'un refus rendrait
+            self.en_cours.approche["avant"] = (self.en_cours.approche["avant"][0], None)
         if self.reprise is not None:
             self.reprise = None
             self._journal("reprise_annulee", f"{pourquoi} → il ne repartira pas de lui-même")
@@ -1829,8 +1829,8 @@ class Selecteur:
         e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
                                                        "derniere": None, "demande": demande,
                                                        "avant": (self.loin_de_sa_route, self.reprise)})
-        self.en_cours = e
         self._desarmer_reprise("approche par étapes : seul David le relancera")
+        self.en_cours = e
         self.loin_de_sa_route = True
         self._noter_geste(demande, corps_etat.GESTE_EN_COURS, None, None, now)
         self._journal("approche", f"« {o.nom} » est {tableau_objets.ou_dit(o) or 'loin'}, au-delà de "
@@ -1847,6 +1847,14 @@ class Selecteur:
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))
+
+    def _arreter_precedent(self, pourquoi: str) -> None:
+        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore : stop. Rien ne roule sans
+        engagement suivi."""
+        if self.route_state == "goto":
+            self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            self._journal("relais_stop", f"{pourquoi} alors que le précédent roulait encore → il s'arrête",
+                          source="refus", origine=DIDIER)
 
     def _rendre_depart(self, e: Engagement, now: float) -> None:
         """Première étape refusée par le régisseur (T166) : loin_de_sa_route et la reprise d'avant la suite
