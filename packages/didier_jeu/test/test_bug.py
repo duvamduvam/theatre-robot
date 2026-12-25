@@ -12,6 +12,7 @@ import types
 import pytest
 
 from conftest import MONO, PKG, SEQUENCES, fabriquer
+from didier_jeu import bug
 from didier_jeu.repertoire import bugs_joues
 from test_selecteur import decisions, journal, moves
 
@@ -191,6 +192,17 @@ def test_il_se_met_a_bouger_pendant_le_bug_il_est_coupe(mesure, t_coupe, raison)
     assert animations(out)[1][0] == pytest.approx(t_coupe, abs=0.11)
     assert raison in journal(out, "annulation")[0][1]["pourquoi"]
     assert moves(out) == []
+
+
+def test_vitesse_jamais_recue_aucun_bug():
+    """Sans odométrie (vrai robot) : un refus propre, et les expressions continuent."""
+    sel = repos()
+    sel.bugs = bug.Bugs(sel.r)
+    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes
+    sel.sur_console(ALLUMER, 0.0)
+    assert sel.bugs.refus(1.0, sel._faits_bug()) == "sa vitesse n'est pas mesurée"
+    out = jouer(sel, 30.0, vitesse=lambda t: None)
+    assert animations(out) == [] and animations(out, False) != []
 
 
 def test_le_bruit_a_l_arret_laisse_jouer():
