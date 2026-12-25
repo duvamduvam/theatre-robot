@@ -285,6 +285,17 @@ def _fabrique_node(banc):
 
         def create_subscription(self, type_, topic, rappel, qos):
             self.abonnements[topic] = Abonnement(type_, rappel, qos)
+            return self.abonnements[topic]
+
+        def destroy_subscription(self, abonnement):
+            self.abonnements = {t: a for t, a in self.abonnements.items() if a is not abonnement}
+
+        def create_guard_condition(self, rappel):
+            # `trigger()` compte seulement : le test appelle `rappel()` lui-même, comme le ferait
+            # le thread spin, ce qui montre que l'appelant n'a rien touché entre-temps.
+            garde = types.SimpleNamespace(rappel=rappel, reveils=0)
+            garde.trigger = lambda: setattr(garde, "reveils", garde.reveils + 1)
+            return garde
 
         def create_timer(self, periode, rappel, clock=None):
             self.minuteurs.append(Minuteur(periode, rappel, clock))

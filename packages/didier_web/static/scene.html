@@ -236,14 +236,15 @@
            gardent leurs ids : commun.js et scene.js y branchent les flux MJPEG. -->
       <div id="scene-media" class="scene-media">
 
-        <!-- Caméra de POURSUITE (derrière et au-dessus, tourne avec lui), LECTURE SEULE,
-             SIM-ONLY : pour juger comment Didier bouge. Masquée tant que le serveur
-             n'annonce pas hello.exterior. -->
+        <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Deux
+             vues au choix : poursuite (derrière et au-dessus, les bras) ou de face (la tête et
+             le visage). Masquée tant que le serveur n'annonce pas hello.exterior. -->
         <div id="scene-exterieur" class="scene-tuile principale" data-vue="exterieur" hidden>
-          <h2 class="scene-tuile-titre" title="caméra de poursuite, derrière et au-dessus de Didier">Extérieur</h2>
+          <h2 class="scene-tuile-titre" title="Didier vu de dos (poursuite) ou de face, au choix">Extérieur</h2>
           <div class="video-wrap">
-            <img id="exterieur" alt="Didier vu de l'extérieur (caméra de poursuite)">
+            <img id="exterieur" alt="Didier vu de l'extérieur">
             <div id="exterieur-placeholder" class="video-placeholder">pas de vidéo</div>
+            <button id="btn-exterieur-vue" type="button" title="Changer de vue : de dos / de face">De dos</button>
             <button id="btn-exterieur-refresh" type="button" title="Recharger le flux">⟳</button>
           </div>
         </div>
