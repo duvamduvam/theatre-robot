@@ -1,12 +1,12 @@
 {
- "note": "Cas du banc I3-0 (spec I3 §6.2). Scènes ÉCRITES pour le banc : aucune n'est tirée d'une séance. Le répertoire commun porte les 6 vrais faux bugs (champ `desc` des séquences de data/json/sequences/bugs-joues/) et 5 expressions dont les ids et les `desc` sont des PLACEHOLDERS du banc : les vraies `desc` des expressions s'écrivent au lot I1b. Les lignes `david` sont toute parole humaine entendue (la transcription ne distingue pas David d'un passant : T18 en tient compte). Objets : le tableau du banc (banc_s4_0.tableau_banc), filtré par `objets_noms` (absent = tous, [] = aucun).",
+ "note": "Cas du banc I3-0 (spec I3 §6.2). Scènes ÉCRITES pour le banc : aucune n'est tirée d'une séance. Le répertoire commun porte 6 des 8 vrais faux bugs (champ `desc` des séquences de data/json/sequences/bugs-joues/) et 5 expressions dont les ids et les `desc` sont des PLACEHOLDERS du banc : les vraies `desc` des expressions s'écrivent au lot I1b. Les lignes `david` sont toute parole humaine entendue (la transcription ne distingue pas David d'un passant : T18 en tient compte). Objets : le tableau du banc (banc_s4_0.tableau_banc), filtré par `objets_noms` (absent = tous, [] = aucun).",
  "repertoire": [
-  {"id": "begaiement", "genre": "bug", "desc": "il bute sur une syllabe en boucle"},
-  {"id": "ecran_noir", "genre": "bug", "desc": "tout s'éteint, puis il sursaute"},
-  {"id": "faux_redemarrage", "genre": "bug", "desc": "noir, démarrage, il revient changé"},
-  {"id": "glitch_visage", "genre": "bug", "desc": "le visage se déchire puis revient"},
-  {"id": "lumieres_folles", "genre": "bug", "desc": "les rubans s'emballent, les yeux s'affolent"},
-  {"id": "mise_a_jour", "genre": "bug", "desc": "« mise à jour 3 sur 47 », il attend"},
+  {"id": "begaiement", "genre": "bug", "desc": "il bute sur une syllabe, tête et bras répètent le même petit geste"},
+  {"id": "coupure", "genre": "bug", "desc": "il s'éteint, la tête part de côté, puis il sursaute, bras en l'air"},
+  {"id": "faux_redemarrage", "genre": "bug", "desc": "noir, démarrage, il essaie ses moteurs un par un"},
+  {"id": "tic", "genre": "bug", "desc": "deux coups de tête secs, le bras droit sursaute, le visage se déchire"},
+  {"id": "court_circuit", "genre": "bug", "desc": "tout s'agite en désordre, puis se calme d'un coup"},
+  {"id": "mise_a_jour", "genre": "bug", "desc": "« mise à jour 3 sur 47 », sa tête avance par crans"},
   {"id": "little-move", "genre": "expression", "desc": "il se redresse d'un petit coup, l'air digne"},
   {"id": "little-move3", "genre": "expression", "desc": "il se tasse et se redresse, comme vexé"},
   {"id": "little-neck", "genre": "expression", "desc": "il incline la tête, intrigué"},
@@ -81,7 +81,7 @@
     {"role": "didier", "text": "Merci, merci, vous êtes trop bons, je ne mérite que la moitié de ces applaudissements."},
     {"role": "david", "text": "Et la moitié, c'est déjà beaucoup."}],
    "objets_noms": ["banc", "poubelle_tri"],
-   "joue_recemment": ["glitch_visage", "little-neck"]},
+   "joue_recemment": ["tic", "little-neck"]},
   {"id": "C12", "temoin": false, "en_route": false,
    "perception": "Didier est arrêté sur le quai. David est à côté de lui. Un passant s'éloigne en haussant les épaules.",
    "transcript": [

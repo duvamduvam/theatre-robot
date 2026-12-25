@@ -182,7 +182,7 @@ David qui le juge.
 | B0 | déclenchement : Didier joue un bug de lui-même à l'arrêt, l'annonce, le coupe sur stop, et sait qu'il l'a joué | Opus, relecture Fable | en cours le 25/12 |
 | B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet, Opus | son entendu le 25/12 (`begaiement`, `mise_a_jour`) ; bras vus de dos, tête invisible de dos ; vue de face ajoutée, pas encore vue en sim |
 | B2a | préalables de sécurité de B2 : un seul « stop » coupe vraiment le son, en moins d'une demi-seconde ; une séquence remplacée rend son, cou et bras ; aucun bug seul si le robot bouge ou si sa vitesse n'est pas mesurée | Opus | fait le 25/12, à entendre et à voir en sim |
-| B2 | contrat du §7 ; les huit séquences ; les sons fabriqués | Opus pour le contrat, Sonnet pour les données | à faire |
+| B2 | contrat du §7 ; les huit séquences ; les sons fabriqués | Sonnet | **fait le 25/12** (contrat, huit séquences, sons, marque « vrai robot » refusée hors sim) ; à voir et entendre en sim |
 | B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
 | B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |
 | B4 | un bug à roues par le régisseur (option B du §4) | spec Fable, code Opus, relecture adverse | seulement si David le demande |

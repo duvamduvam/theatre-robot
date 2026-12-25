@@ -120,11 +120,13 @@ def _lire_json(chemin):
 
 # ================================================================ bugs joués (lot I0)
 def bugs_joues(data_dir, dossier_audios=None):
-    """{"acceptes": [{id, desc, classe, duree_s, direction, pistes}], "refuses": [{chemin,
+    """{"acceptes": [{id, desc, apres_protocole_camera, duree_s, direction,
+    pistes}], "refuses": [{chemin,
     erreurs}]} : l'inventaire du contrat, mis en forme pour la page (boutons du visuel)."""
     inventaire = contrat_bugs.lire(data_dir, dossier_audios)
     return {
-        "acceptes": [{"id": b.id, "desc": b.desc, "classe": b.classe, "duree_s": b.duree_s,
+        "acceptes": [{"id": b.id, "desc": b.desc, "apres_protocole_camera": b.apres_protocole_camera,
+                      "duree_s": b.duree_s,
                       "direction": b.direction, "pistes": list(b.pistes)} for b in inventaire.acceptes],
         "refuses": [{"chemin": chemin, "erreurs": list(erreurs)} for chemin, erreurs in inventaire.refuses],
     }

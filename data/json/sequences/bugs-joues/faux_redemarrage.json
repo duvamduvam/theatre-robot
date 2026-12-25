@@ -1,44 +1,56 @@
 {
     "keys": "",
     "duration": 12000,
-    "types": [
-        "bug-joue"
-    ],
-    "classe": "V",
-    "desc": "noir, démarrage, il revient changé",
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "noir, démarrage, il essaie ses moteurs un par un",
     "direction": "pendant le noir, tu as vu quelque chose",
     "audios": [
-        [
-            0.3,
-            "bugs-joues/demarrage.wav"
-        ]
+        [0.1, "bugs-joues/redemarrage-tension.wav"],
+        [0.42, "bugs-joues/redemarrage-bip.wav"],
+        [0.6, "bugs-joues/redemarrage-bip.wav"],
+        [0.683, "bugs-joues/redemarrage-bip.wav"],
+        [0.767, "bugs-joues/redemarrage-bip.wav"],
+        [0.85, "bugs-joues/redemarrage-bip.wav"],
+        [0.9, "bugs-joues/redemarrage-bip.wav"]
     ],
     "faces": [
-        [
-            0,
-            "off"
-        ],
-        [
-            0.3,
-            "upgrade"
-        ],
-        [
-            0.75,
-            "default"
-        ]
+        [0, "off"],
+        [0.1, "upgrade"],
+        [0.95, "default"]
     ],
     "robot_lights": [
-        [
-            0,
-            "off"
-        ],
-        [
-            0.3,
-            "transfer"
-        ],
-        [
-            0.75,
-            "default"
-        ]
+        [0, "off"],
+        [0.1, "transfer"],
+        [0.95, "default"]
+    ],
+    "neck": [
+        [0.42, 0.33],
+        [0.48, 0.66],
+        [0.55, 0.5]
+    ],
+    "left_arm": [
+        [0, 0.35],
+        [0.04, "stop"],
+        [0.6, 0.15],
+        [0.66, "stop"],
+        [0.767, 0.15],
+        [0.83, "stop"]
+    ],
+    "right_arm": [
+        [0, 0.35],
+        [0.04, "stop"],
+        [0.683, 0.15],
+        [0.75, "stop"],
+        [0.767, 0.15],
+        [0.83, "stop"]
+    ],
+    "left_eye": [
+        [0.85, 0.8],
+        [0.89, 0.5]
+    ],
+    "right_eye": [
+        [0.9, 0.2],
+        [0.94, 0.5]
     ]
 }

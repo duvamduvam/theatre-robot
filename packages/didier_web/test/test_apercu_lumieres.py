@@ -198,11 +198,12 @@ def test_bugs_joues_pour_la_page():
     from theatre_contrats.donnees import dossier_audios_prives
     page = lecture_donnees.bugs_joues(MONO / "data", dossier_audios_prives())
     assert page["refuses"] == []
-    assert [b["id"] for b in page["acceptes"]] == ["begaiement", "ecran_noir", "faux_redemarrage",
-                                                    "glitch_visage", "lumieres_folles", "mise_a_jour"]
-    assert page["acceptes"][1] == {"id": "ecran_noir", "desc": "tout s'éteint, puis il sursaute", "classe": "V",
-                                   "duree_s": 4.0, "direction": "tu ne t'es rendu compte de rien",
-                                   "pistes": ["faces", "robot_lights"]}
+    assert [b["id"] for b in page["acceptes"]] == ["begaiement", "bras_en_greve", "coupure", "court_circuit",
+                                                    "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
+    assert page["acceptes"][2] == {
+        "id": "coupure", "desc": "il s'éteint, la tête part de côté, puis il sursaute, bras en l'air",
+        "apres_protocole_camera": True, "duree_s": 6.0, "direction": "tu ne t'es rendu compte de rien",
+        "pistes": ["audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights"]}
 
 
 # ---------------------------------------------------------------- lumieres.js, joué par node

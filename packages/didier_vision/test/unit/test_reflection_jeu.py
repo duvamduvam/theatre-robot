@@ -77,7 +77,7 @@ def test_bloc_jeu_texte_grave():
 
 
 def _repertoire():
-    return [EntreeRepertoire("ecran_noir", "bug", "tout s'éteint, puis il sursaute", True, 0.0),
+    return [EntreeRepertoire("coupure", "bug", "tout s'éteint, puis il sursaute", True, 0.0),
             EntreeRepertoire("begaiement", "bug", "il bute sur une syllabe en boucle", False, 90.0),
             EntreeRepertoire("little-neck", "expression", "il incline la tête, intrigué", True, 0.0)]
 
@@ -86,7 +86,7 @@ def test_section_du_repertoire_texte_grave():
     """Seules les entrées `dispo` sont données ; le verbe « regarder » est une ligne fixe."""
     assert reflection.jeu_section(_repertoire()) == (
         "Ce que ton corps sait jouer maintenant :\n"
-        "- ecran_noir (faux bug) : tout s'éteint, puis il sursaute\n"
+        "- coupure (faux bug) : tout s'éteint, puis il sursaute\n"
         "- little-neck (expression) : il incline la tête, intrigué\n"
         "- regarder : un objet de la liste, ou gauche, droite, devant, moi")
     assert reflection.jeu_section([]) == (
@@ -102,15 +102,15 @@ def test_messages_avec_repertoire_section_sous_la_perception():
         "Transcription récente :\n(rien de dit pour l'instant)\n\n"
         "Perception :\nPersonne en vue.\n\n"
         "Ce que ton corps sait jouer maintenant :\n"
-        "- ecran_noir (faux bug) : tout s'éteint, puis il sursaute\n"
+        "- coupure (faux bug) : tout s'éteint, puis il sursaute\n"
         "- little-neck (expression) : il incline la tête, intrigué\n"
         "- regarder : un objet de la liste, ou gauche, droite, devant, moi\n\n"
         "Mission :\nMission : x.")
 
 
 def test_memoire_du_jeu_texte_grave():
-    assert reflection.jeu_memoire(["glitch_visage", "little-neck"], ("begaiement", "il parlait à ce moment-là")) == (
-        "Joué récemment : glitch_visage ; little-neck.\n"
+    assert reflection.jeu_memoire(["tic", "little-neck"], ("begaiement", "il parlait à ce moment-là")) == (
+        "Joué récemment : tic ; little-neck.\n"
         "Refusé à l'instant : begaiement (il parlait à ce moment-là).")
     assert reflection.jeu_memoire([], None) == ""
     assert reflection.jeu_memoire([], ("regarder", "trop loin")) == "Refusé à l'instant : regarder (trop loin)."
@@ -147,8 +147,8 @@ def _lire(action_json: str, repertoire="defaut", tableau="defaut"):
 
 
 def test_jouer_une_sequence_du_repertoire_est_lue():
-    r = _lire('"geste": {"quoi": "ecran_noir", "cible": null}')
-    assert (r.action, r.geste, r.geste_rejete, r.direction) == ("jouer", ("ecran_noir", None), None, "Il boude.")
+    r = _lire('"geste": {"quoi": "coupure", "cible": null}')
+    assert (r.action, r.geste, r.geste_rejete, r.direction) == ("jouer", ("coupure", None), None, "Il boude.")
     assert r.parler is False       # la parole attend la réponse du corps (I3b)
 
 
@@ -166,7 +166,7 @@ def test_jouer_refuse_se_lit_rien_et_la_direction_n_est_pas_ouverte():
     """Une invention se joue entière ou pas du tout : motif gravé pour chaque rejet."""
     cas = {
         '"geste": null': "geste",
-        '"geste": "ecran_noir"': "geste",
+        '"geste": "coupure"': "geste",
         '"geste": {"cible": null}': "geste",
         '"geste": {"quoi": "  ", "cible": null}': "geste",
         '"geste": {"quoi": "nimporte", "cible": null}': "quoi",
@@ -195,12 +195,12 @@ def test_jouer_sans_regarder_si_le_tableau_manque():
 def test_jouer_sans_repertoire_est_une_valeur_hors_liste():
     """Le jeu n'est pas offert (`repertoire` None, tout ce que fait le node aujourd'hui) : « jouer »
     se lit « rien » comme toute valeur hors liste, direction gardée — rien ne change en production."""
-    r = parse_reflection('{"direction": "Il boude.", "action": "jouer", "geste": {"quoi": "ecran_noir"}}')
+    r = parse_reflection('{"direction": "Il boude.", "action": "jouer", "geste": {"quoi": "coupure"}}')
     assert (r.action, r.geste, r.geste_rejete, r.direction) == ("rien", None, None, "Il boude.")
 
 
 def test_les_autres_actions_ne_portent_pas_de_geste():
     for action in ("parler", "s_arreter", "rien"):
-        r = parse_reflection('{"direction": "x", "action": "%s", "geste": {"quoi": "ecran_noir"}}' % action,
+        r = parse_reflection('{"direction": "x", "action": "%s", "geste": {"quoi": "coupure"}}' % action,
                              _repertoire(), _tableau())
         assert (r.action, r.geste, r.geste_rejete, r.direction) == (action, None, None, "x")

@@ -1,4 +1,4 @@
-"""Contrat des BUGS JOUÉS (lot I0, 22/11) — un bug joué est une entrée du répertoire, pas une panne.
+"""Contrat des BUGS JOUÉS (lot I0, 22/11 ; lot B2, 25/12) — un bug joué est une entrée du répertoire, pas une panne.
 
 Étude : docs/etudes/etude-improvisation.md §2. Un bug joué = UNE séquence du dossier
 `json/sequences/bugs-joues/`, de type "bug-joue", que le sélecteur choisit, annonce, joue et
@@ -15,8 +15,15 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
 - son ≤ SON_MAX_S (4 s) d'affilée : la porte audio est fermée pendant un son, le « stop » vocal y
   est sourd. Durée LUE AU MANIFESTE des audios privés (`duree_s`, wav seulement) : un audio sans
   durée connue est refusé ;
-- classe "V" (visage, son, lumières, yeux) ou "M" (cou ou bras, attend le protocole caméra) ; une
-  classe V ne porte aucune piste de cou ni de bras ;
+- un bug se lit SANS voir le visage (étude bugs théâtraux §2 et §7) : un mouvement (piste `neck`,
+  `left_arm` ou `right_arm` qui bouge vraiment), un son et une lumière (`faces` ou `robot_lights`) ;
+- cou à 30° au plus de chaque côté du centre (COU_MIN..COU_MAX), mode aléatoire compris ; ni
+  "up"/"down" (leurs pas s'additionnent sans borne), ni {"default": …} au cou ou aux bras (il
+  déplace le repos du servo pour la suite) ;
+- la dernière image du cou le ramène au centre, celle d'un bras au repos ("stop" : le repos d'un
+  bras diffère d'un bras à l'autre, aucune valeur fixe ne le dit) ;
+- MARQUE_VRAI_ROBOT obligatoire : vraie = le bug n'est pas joué hors sim (`bloque_hors_sim`, lu
+  par didier_core.sequences.animation_manager) tant que le protocole caméra hors sol ne l'a pas vu ;
 - RÉTABLISSEMENT du repos : le visage et les lumières reviennent à l'entrée `default` au « stop »
   de fin. Le vrai code (didier_core.actions.face / lights) prend pour nouveau repos toute
   entrée marquée `"default": true` qu'on lui fait jouer (`default dark` ; plus `off` ni `fuzz`
@@ -41,8 +48,15 @@ TYPE = "bug-joue"
 DUREE_MAX_MS = 15_000
 SON_MAX_S = 4.0
 PISTES_INTERDITES = ("wheels", "relay")
-CLASSES = ("V", "M")
-PISTES_PORTEUSES = ("neck", "left_arm", "right_arm")   # interdites en classe V
+MARQUE_VRAI_ROBOT = "apres_protocole_camera"   # vrai robot : seulement après le protocole caméra
+PISTES_MOUVEMENT = ("neck", "left_arm", "right_arm")
+PISTES_LUMIERE = ("faces", "robot_lights")
+# Cou (piste en fractions 0..1, mode aléatoire en consignes 0..99) : servo.py envoie la consigne c
+# à l'angle c × 180 / 99, centre 90°. 33 -> 60° et 66 -> 120°, soit 30° de chaque côté.
+COU_MIN, COU_MAX = 0.33, 0.66
+COU_MIN_CONSIGNE, COU_MAX_CONSIGNE = 33, 66
+CENTRE = 0.5                                  # consigne 50 = DEFAULT_POS du cou
+ARRET = "stop"                                # retour au repos propre à chaque servo
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
 DIRECTION_MAX_CHARS = 200
@@ -51,6 +65,64 @@ DIRECTION_MAX_CHARS = 200
 def est_bug_joue(sequence: object) -> bool:
     types = sequence.get("types") if isinstance(sequence, dict) else None
     return isinstance(types, list) and TYPE in types
+
+
+def bloque_hors_sim(sequence: object) -> bool:
+    """Vrai si cette séquence ne doit pas être jouée sur le vrai robot. Un bug joué sans la marque
+    (ou avec autre chose que false) est bloqué : le doute ne fait pas bouger."""
+    return isinstance(sequence, dict) and est_bug_joue(sequence) and sequence.get(MARQUE_VRAI_ROBOT) is not False
+
+
+def _valeurs(piste: object) -> List[Any]:
+    """Les valeurs des images [t, valeur] bien formées (la forme est jugée par donnees)."""
+    images = piste if isinstance(piste, list) else []
+    return [image[1] for image in images if isinstance(image, list) and len(image) == 2]
+
+
+def _bouge(valeur: Any) -> bool:
+    """Vrai si l'image ordonne autre chose que le repos ou le centre."""
+    if isinstance(valeur, dict):
+        bornes = (valeur.get("random move min"), valeur.get("random move max"))
+        return valeur.get("mode") == "random" and bornes != (50, 50)
+    return valeur != ARRET and valeur != CENTRE
+
+
+def _verifier_cou(piste: object, erreurs: List[str]) -> None:
+    for i, valeur in enumerate(_valeurs(piste)):
+        if donnees.est_nombre(valeur):
+            if not COU_MIN <= valeur <= COU_MAX:
+                erreurs.append("neck[{}] : {:g} hors de {}..{} (30° de chaque côté du centre)".format(
+                    i, valeur, COU_MIN, COU_MAX))
+        elif isinstance(valeur, dict):
+            bornes = (valeur.get("random move min"), valeur.get("random move max"))
+            if not (valeur.get("mode") == "random" and all(
+                    isinstance(b, int) and COU_MIN_CONSIGNE <= b <= COU_MAX_CONSIGNE for b in bornes)):
+                erreurs.append("neck[{}] : mode \"random\" avec « random move min/max » entiers de {} à {} "
+                               "attendu (30° de chaque côté du centre)".format(i, COU_MIN_CONSIGNE, COU_MAX_CONSIGNE))
+        elif valeur != ARRET:
+            erreurs.append("neck[{}] : {!r} interdit (ni « up » ni « down » : leur course n'est pas "
+                           "bornée)".format(i, valeur))
+
+
+def _verifier_corps(sequence: Dict[str, Any], erreurs: List[str]) -> None:
+    """Les trois canaux, l'amplitude du cou et le retour au repos (étude bugs théâtraux §7)."""
+    if not any(_bouge(v) for p in PISTES_MOUVEMENT for v in _valeurs(sequence.get(p))):
+        erreurs.append("mouvement obligatoire : aucune piste neck, left_arm ou right_arm ne bouge "
+                       "(une piste qui reste au repos ne compte pas)")
+    if not any(isinstance(v, str) and v != donnees.COMMANDE_AUDIO_STOP for v in _valeurs(sequence.get("audios"))):
+        erreurs.append("son obligatoire : la piste audios ne joue aucun fichier")
+    if not any(v != REPOS for p in PISTES_LUMIERE for v in _valeurs(sequence.get(p))):
+        erreurs.append("lumière obligatoire : ni faces ni robot_lights n'affiche autre chose que « {} »".format(REPOS))
+    _verifier_cou(sequence.get("neck"), erreurs)
+    for piste in PISTES_MOUVEMENT:
+        valeurs = _valeurs(sequence.get(piste))
+        if any(isinstance(v, dict) and "default" in v for v in valeurs):
+            erreurs.append("{} : « default » interdit (il déplace le repos du servo après le bug)".format(piste))
+        fins = (ARRET, CENTRE) if piste == "neck" else (ARRET,)
+        if valeurs and valeurs[-1] not in fins:
+            erreurs.append("{} : la dernière image doit ramener {}".format(
+                piste, "le cou au centre ({} ou « stop »)".format(CENTRE) if piste == "neck"
+                else "le bras au repos (« stop »)"))
 
 
 def _intervalles_audio(sequence: Dict[str, Any], duree_ms: Optional[float], manifeste: Dict[str, Any],
@@ -123,13 +195,10 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     if duree_ms is not None and duree_ms > DUREE_MAX_MS:
         erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
             duree, DUREE_MAX_MS))
-    classe = sequence.get("classe")
-    if classe not in CLASSES:
-        erreurs.append("classe {!r} : attendue parmi {}".format(classe, CLASSES))
-    elif classe == "V":
-        for piste in PISTES_PORTEUSES:
-            if sequence.get(piste):
-                erreurs.append("piste {} dans un bug de classe V (cou et bras = classe M)".format(piste))
+    if not isinstance(sequence.get(MARQUE_VRAI_ROBOT), bool):
+        erreurs.append("{} : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)".format(
+            MARQUE_VRAI_ROBOT))
+    _verifier_corps(sequence, erreurs)
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):
         erreurs.append("desc : texte non vide de {} caractères au plus".format(DESC_MAX_CHARS))
@@ -151,7 +220,7 @@ class BugJoue:
     id: str                    # nom du fichier = nom joué par animations_node
     chemin: str                # relatif au dossier des séquences
     desc: str
-    classe: str
+    apres_protocole_camera: bool
     duree_s: float
     direction: Optional[str]
     pistes: Tuple[str, ...]    # pistes non vides, triées (ce que le bug touche)
@@ -207,7 +276,7 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
             refuses.append((chemin, tuple(erreurs)))
             continue
         acceptes.append(BugJoue(
-            id=nom, chemin=chemin, desc=sequence["desc"].strip(), classe=sequence["classe"],
+            id=nom, chemin=chemin, desc=sequence["desc"].strip(), apres_protocole_camera=sequence[MARQUE_VRAI_ROBOT],
             duree_s=sequence["duration"] / 1000.0, direction=sequence.get("direction"),
             pistes=tuple(sorted(p for p in PISTES if sequence.get(p)))))
     return Inventaire(tuple(acceptes), tuple(refuses))

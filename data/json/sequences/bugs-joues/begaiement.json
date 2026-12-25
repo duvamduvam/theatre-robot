@@ -1,44 +1,53 @@
 {
     "keys": "",
-    "duration": 4000,
-    "types": [
-        "bug-joue"
-    ],
-    "classe": "V",
-    "desc": "il bute sur une syllabe en boucle",
+    "duration": 5000,
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "il bute sur une syllabe, tête et bras répètent le même petit geste",
     "direction": "reprends ta phrase comme si de rien n'était",
     "audios": [
-        [
-            0,
-            "bugs-joues/begaiement.wav"
-        ]
+        [0, "bugs-joues/begaiement.wav"]
     ],
     "faces": [
-        [
-            0,
-            "speak loop"
-        ],
-        [
-            0.3,
-            "glitch total"
-        ],
-        [
-            0.38,
-            "speak loop"
-        ],
-        [
-            0.6,
-            "glitch total"
-        ],
-        [
-            0.66,
-            "speak loop"
-        ]
+        [0, "speak loop"],
+        [0.058, "glitch total"],
+        [0.08, "speak loop"],
+        [0.12, "glitch total"],
+        [0.14, "speak loop"],
+        [0.5, "default"]
     ],
     "robot_lights": [
-        [
-            0,
-            "speak"
-        ]
+        [0, "speak"],
+        [0.5, "default"]
+    ],
+    "neck": [
+        [0, 0.56],
+        [0.03, 0.5],
+        [0.058, 0.56],
+        [0.088, 0.5],
+        [0.12, 0.56],
+        [0.15, 0.5],
+        [0.186, 0.56],
+        [0.216, 0.5],
+        [0.256, 0.56],
+        [0.286, 0.5]
+    ],
+    "right_arm": [
+        [0, 0.35],
+        [0.03, "stop"],
+        [0.058, 0.35],
+        [0.088, "stop"],
+        [0.12, 0.35],
+        [0.15, "stop"],
+        [0.186, 0.35],
+        [0.216, "stop"],
+        [0.256, 0.35],
+        [0.286, "stop"]
+    ],
+    "left_eye": [
+        [0, 0.5]
+    ],
+    "right_eye": [
+        [0, 0.5]
     ]
 }
