@@ -339,19 +339,24 @@
     </plugin>
 
     <!-- Servos : un contrôleur en position par joint, piloté en vitesse
-         (use_velocity_commands : stable sans réglage de PID). -->
-    <xacro:macro name="servo_controller" params="joint">
+         (use_velocity_commands : stable sans réglage de PID). cmd_max est OBLIGATOIRE et sous la
+         vitesse limite du joint : sans lui, gz demande erreur/pas de temps (des centaines de
+         rad/s), le joint sature et dépasse sa cible jusqu'à la butée (mesuré le 25/12 : cou à 85°
+         pour 30° demandés, oscillations d'une seconde). -->
+    <xacro:macro name="servo_controller" params="joint vitesse_max">
       <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
         <joint_name>${joint}</joint_name>
         <topic>/${joint}/position</topic>
         <use_velocity_commands>true</use_velocity_commands>
+        <cmd_max>${vitesse_max}</cmd_max>
+        <cmd_min>${-vitesse_max}</cmd_min>
       </plugin>
     </xacro:macro>
-    <xacro:servo_controller joint="neck"/>
-    <xacro:servo_controller joint="left_arm"/>
-    <xacro:servo_controller joint="right_arm"/>
-    <xacro:servo_controller joint="left_eye"/>
-    <xacro:servo_controller joint="right_eye"/>
+    <xacro:servo_controller joint="neck" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="left_arm" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="right_arm" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="left_eye" vitesse_max="4.8"/>
+    <xacro:servo_controller joint="right_eye" vitesse_max="4.8"/>
   </gazebo>
 
 </robot>
