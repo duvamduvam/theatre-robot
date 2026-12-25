@@ -107,7 +107,7 @@ POURQUOI CHAT_MOVE_TOPIC (lot I1 « mouvement à la voix », 22/10 ; gestes M1-M
        outil de geste, ni topic. Abonnements (même condition) : la FIN d'un geste, lue dans
        corps/etat (lot S4-b : MoveTask.on_fin_geste, la fin redonne la main, l'abandon est dit) ;
        CHAT_MOVE_REPLY_TOPIC (15/11) : la
-       réponse du JEU est le résultat de l'outil de la bouche (ConversationEngine.
+       réponse du JEU, ou le verdict du régisseur s'il suit (T164), est le résultat de l'outil de la bouche (ConversationEngine.
        note_reponse_corps), et un refus ou un silence (MoveTask.check_ack, MOVE_ACK_PERIOD_S)
        devient une fin de geste ÉCHOUÉE, dite en personnage.
 POURQUOI les topics du METTEUR EN SCÈNE INTÉRIEUR (lot P, 2026-10-23, spec
@@ -1302,10 +1302,10 @@ class ChatNode(Node):
         except (ValueError, TypeError):
             self.get_logger().warning(f"{CHAT_MOVE_REPLY_TOPIC} illisible : {ros_msg.msg!r}")
             return
-        # S2b, S4-a : la réponse du JEU est le résultat de l'outil de la bouche (elle attend de
-        # savoir ce que le corps a fait avant de parler). Le chemin MoveTask ne change pas.
-        if payload.get("source") == "jeu":
-            self._engine.note_reponse_corps(payload)
+        # S2b, S4-a : la réponse du corps est le résultat de l'outil de la bouche (elle attend de
+        # savoir ce que le corps a fait avant de parler). Le moteur trie jeu et régisseur (T164).
+        # Le chemin MoveTask ne change pas.
+        self._engine.note_reponse_corps(payload)
         if self._move_task.on_reply(payload, time.monotonic()) is not None:
             self.get_logger().info(f"tâche : geste refusé ({payload.get('effect')}"
                                    f"/{payload.get('reason')}, {payload.get('source')})")
