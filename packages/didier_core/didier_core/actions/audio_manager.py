@@ -13,6 +13,7 @@ import glob
 import json
 import logging
 import os
+import subprocess
 import threading
 import time
 from _decimal import Decimal, ROUND_DOWN
@@ -31,9 +32,11 @@ from didier_core.actions.abstract_json_actions import AbstractJsonActions
 
 #TODO check : https://maelfabien.github.io/machinelearning/Speech8/#iv2a-noise-reduction
 
-VOLUME_COMMAND = "amixer cset numid={} {}% &"
-FONDU_TIME_STEP = 100
-FONDU_STEP = 2
+VOLUME_COMMAND = "amixer cset numid={} {}%"
+# Fondu d'un STOP : de volume_default à 40 % de celui-ci, puis coupure. Avec le tick de 50 ms, le son
+# est éteint en moins d'une demi-seconde (borne du lot B2a : 1 s).
+FONDU_S = 0.4
+FONDU_BAISSE = 0.6
 
 
 class AudioManager(AbstractJsonActions):
@@ -50,7 +53,9 @@ class AudioManager(AbstractJsonActions):
         self.current_audio = None
         self.current_audio_name = None
         self.start_time = 0
-        self.fondu_last_time = 0
+        # Sons de fond recouverts par un autre : gardés pour qu'un STOP les atteigne.
+        self.sons_de_fond = []
+        self.fondu_debut = 0
         self.stopping = False
         self.config = config
         self.json_manager = json_manager
@@ -58,7 +63,8 @@ class AudioManager(AbstractJsonActions):
         self.recorded_audio_data = self.json_manager.open_json(self.config[JSON_AUDIOS_DATAS])
 
         self.volume_default = config[DEFAULT_VOLUME_LEVEL]
-        self.volume = self.volume_default
+        self.volume_regle = None    # dernier volume passé à amixer
+        self.amixer = None
         self.change_volume(self.volume_default)
 
     def index_audios(self):
@@ -102,10 +108,16 @@ class AudioManager(AbstractJsonActions):
 
     def play_sound(self, audio):
         if exists(self.config[AUDIOS_DIRECTORY]+audio):
-            if self.current_audio_name and audio in self.current_audio_name and not TimeUtils.is_time(self.start_time, self.new_play_timeout):
+            if self.current_audio_name and audio in self.current_audio_name and not self.stopping \
+                    and not TimeUtils.is_time(self.start_time, self.new_play_timeout):
                 return False
-            if self.current_audio and not self.is_background_sound():
-                self.current_audio.stop()
+            if self.stopping:
+                self.stop_sound()       # le STOP en plein fondu se termine ici ; le nouveau son joue
+            if self.current_audio:
+                if self.is_background_sound():
+                    self.sons_de_fond = [s for s in self.sons_de_fond + [self.current_audio] if s.en_cours()]
+                else:
+                    self.current_audio.stop()
 
             if self.volume != self.volume_default:
                 self.change_volume(self.volume_default)
@@ -123,32 +135,50 @@ class AudioManager(AbstractJsonActions):
     def stop_sound(self):
         if self.current_audio:
             logging.info("stop sound")
-            self.current_audio.stop()
+            for son in [self.current_audio] + self.sons_de_fond:
+                son.stop()
+            self.sons_de_fond = []
             self.current_audio_name = ""
+        self.stopping = False
+        self.change_volume(self.volume_default)
 
     def stop_sound_fondu(self):
-        if not self.volume <= 20:
-            if TimeUtils.is_time(self.fondu_last_time, FONDU_TIME_STEP):
-                self.stopping = True
-                self.change_volume(self.volume)
-                self.fondu_last_time = TimeUtils.current_milli_time()
-                self.volume -= FONDU_STEP
-        else:
-            self.stop_sound()
-            time.sleep(1)
-            self.volume = self.volume_default
-            self.change_volume(self.volume)
+        """STOP : arme le fondu, que process() mène jusqu'à la coupure. Un second STOP ne le relance
+        pas. Horloge monotone : un recul de l'heure système ne doit pas retenir la coupure."""
+        if self.stopping or not self.current_audio:
+            return
+        if any(son.en_cours() for son in [self.current_audio] + self.sons_de_fond):
+            self.stopping = True
+            self.fondu_debut = time.monotonic()
 
     def change_volume(self, volume):
-        logging.info("change sound : {}".format(VOLUME_COMMAND.format(self.config[AUDIO_DEVICE_ID], volume)))
-        if volume == self.volume_default:
-            self.stopping = False
-        os.system(VOLUME_COMMAND.format(self.config[AUDIO_DEVICE_ID], volume))
         self.volume = volume
+        self.regler_volume()
+
+    def regler_volume(self):
+        """Passe `volume` à amixer s'il a changé, un seul amixer à la fois et sans l'attendre : lancés
+        ensemble, ils pouvaient finir dans le désordre et laisser le volume bas. process() rappelle."""
+        if self.amixer is not None and self.amixer.poll() is None:
+            return
+        self.amixer = None
+        if self.volume == self.volume_regle:
+            return
+        self.volume_regle = self.volume
+        commande = VOLUME_COMMAND.format(self.config[AUDIO_DEVICE_ID], self.volume)
+        logging.info("change sound : {}".format(commande))
+        try:
+            self.amixer = subprocess.Popen(commande.split(), stdout=subprocess.DEVNULL)
+        except OSError as e:
+            logging.error("volume non réglé : {}".format(e))
 
     def process(self):
         if self.stopping:
-            self.stop_sound_fondu()
+            avance = (time.monotonic() - self.fondu_debut) / FONDU_S
+            if avance >= 1:
+                self.stop_sound()
+            else:
+                self.change_volume(round(self.volume_default * (1 - FONDU_BAISSE * avance)))
+        self.regler_volume()
 
     def update(self, msg):
         #TODO improve this part
