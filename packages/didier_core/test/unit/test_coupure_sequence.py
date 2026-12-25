@@ -147,7 +147,8 @@ def test_une_phrase_ne_coupe_pas_un_son_qui_deborde(corps):
     assert corps.positions() == REPOS            # le reste, lui, est bien arrêté
 
 
-def test_couper_un_bug_joue_le_fait_taire(corps):
+def test_couper_un_bug_joue_le_fait_taire(corps, monkeypatch):
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")     # sim : sur le vrai robot, un bug est refusé (B2)
     corps.animer("begaiement")
     corps.tourner(1000)
     corps.animer(False)                          # ce que bug.py fait publier
