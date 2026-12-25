@@ -30,6 +30,12 @@ REGARD_APPROCHE_MS = 3500
 # Barrière de jeu (lot L1d-2, décision 7 ter) : raison publiée sur roues_refusees.
 RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
 
+# Marque, dans le dict d'arrêt rendu au nœud, que « stop » ne part pas à l'audio (lot B2a, 25/12).
+# Fin NORMALE (process) : des séquences du spectacle ont un son plus long qu'elles (upload-cerveau,
+# breakdown…), il finit seul. `animation false` (update) : la bouche en envoie un à chaque fin de
+# phrase ; il n'arrête que le son de la séquence qu'il coupe. Un vrai STOP envoie « stop » à `audio`.
+LAISSER_LE_SON = "laisser_le_son"
+
 
 def exiger_validation_roues(parametre, environ):
     """Barrière roues effective : levée SEULEMENT si le paramètre la lève ET que le domaine
@@ -193,6 +199,7 @@ class AnimationManager(AbstractJsonActions):
         if msg and KEY in msg and msg[KEY] in self.config[STOP_KEY]:
             return msg.update(self.stop())
         elif ANIMATION in msg and not msg[ANIMATION]:
+            msg[LAISSER_LE_SON] = not (self.state_name() and self.audios_animation.has_data)
             self.stop()
         elif RANDOM in msg:
             logging.info("activate random {}".format(msg[RANDOM]))
@@ -200,19 +207,22 @@ class AnimationManager(AbstractJsonActions):
         elif ANIMATION in msg and isinstance(msg[ANIMATION], dict) and TYPE in msg[ANIMATION]:
             logging.info("random animation {}".format(msg[ANIMATION][TYPE]))
             rand_sequence = self.get_random_sequence(msg[ANIMATION][TYPE])
-            self.get_animation({ANIMATION: rand_sequence})
+            return self.get_animation({ANIMATION: rand_sequence}) or msg
         elif ANIMATION in msg:
-            self.get_animation(msg)
+            return self.get_animation(msg) or msg
 
         return msg
 
     def get_animation(self, msg):
+        """Démarre la séquence demandée. -> les « stop » à publier tout de suite pour celle qu'elle
+        remplace ({} si aucune)."""
         animation = self.get_sequence(msg, False)
 
         if not animation:
             #self.duration = 0
-            return
+            return {}
 
+        coupures = self.couper_remplacee(animation[NAME])
         self.current_animation = animation
         logging.info('start animation {}'.format(self.current_animation[NAME]))
         if animation[NAME] != donnees.SEQUENCE_PAROLE:
@@ -254,6 +264,20 @@ class AnimationManager(AbstractJsonActions):
             logging.warning("piste roues de %s NON JOUÉE : non validée en sim (registre des validations)",
                             self.current_animation[NAME])
         self.wheels_animation = Track.emissions(roues, self.duration, now)
+        return coupures
+
+    def couper_remplacee(self, nom):
+        """Une séquence remplacée en plein jeu rend son son, le cou, les bras et les yeux (lot B2a) :
+        sans « stop », un mode aléatoire armé par elle continuait jusqu'à son échéance de secours, et
+        refusait même celui de la suivante (Servo.update). Seulement les pistes qu'ELLE avait. La même
+        relancée (« parle », à chaque phrase) garde les siennes : recentrer le cou à chaque phrase se
+        verrait. Roues : rien ici, leur dernier Twist périme seul (deadman, 400 ms)."""
+        if self.state_name() in ("", nom):
+            return {}
+        pistes = {AUDIO: self.audios_animation, NECK: self.necks_animation,
+                  LEFT_ARM: self.left_arm_animation, RIGHT_ARM: self.right_arm_animation,
+                  LEFT_EYE: self.left_eye_animation, RIGHT_EYE: self.right_eye_animation}
+        return {cle: STOP for cle, piste in pistes.items() if piste.has_data}
 
     def regard_demande(self, hold_ms):
         """Un regard demandé (topic `look`) pendant la séquence de PAROLE (T94) : ses pistes cou et
@@ -305,7 +329,9 @@ class AnimationManager(AbstractJsonActions):
 
     def process(self):
         if self.playing and TimeUtils.is_time(self.last_time, self.duration):
-            return self.stop()
+            audios = self.current_animation.get(AUDIOS)
+            # Une séquence qui finit sur « stop » (eternel-show/stop) demande, elle, le silence.
+            return {**self.stop(), LAISSER_LE_SON: not (audios and audios[-1][1] == STOP)}
 
         if not self.playing:
             return {}

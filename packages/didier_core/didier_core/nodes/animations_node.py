@@ -19,7 +19,7 @@ from didier_core.nodes.payload import decode
 from didier_core.robot_config import config
 from didier_core.robot_static import TICK_PERIOD_S
 from didier_core.move.gaze_control import parse_look
-from didier_core.sequences.animation_manager import AnimationManager, exiger_validation_roues
+from didier_core.sequences.animation_manager import LAISSER_LE_SON, AnimationManager, exiger_validation_roues
 from theatre_interfaces.msg._string_time import StringTime
 from theatre_contrats import donnees, qos, topics
 
@@ -179,6 +179,8 @@ class AnimationsNode(Node):
             msg = StringTime()
             msg.msg = json.dumps(STOP)
             for p in self.action_publishers:
+                if p == AUDIO and animations_msg.get(LAISSER_LE_SON):
+                    continue   # ce son n'est pas à une séquence coupée : il finit seul (B2a)
                 self.action_publishers[p].publish(msg)
             return
 

@@ -121,7 +121,7 @@ def test_liaison_pas_ok_on_eteint_quand_meme_le_bandeau_le_dit(battement, bandea
     tc._battement_ms = battement                                       # perdue à 3000 ; ou jamais reçue
     assert tc.action("eteindre", "ecran", None, 3000) == ""
     assert pilotes.hote.demandes == 1 and tc.vue(3000)["flash"] == bandeau
-    assert [t for t, _, _ in sorties][-2:] == ["animation", "jeu/console"]
+    assert [t for t, _, _ in sorties][-3:] == ["animation", "jeu/console", "audio"]
 
 
 def test_extinction_en_cours_armer_et_go_refuses():
@@ -169,6 +169,7 @@ def test_eteindre_refuse_depuis_le_gant_rien_ne_part():
 # Décision 73 (David, 03/12) : armé ou non, le chemin du STOP (`_a_stop`, à l'identique de la page
 # scène), PUIS la demande à l'hôte.
 ANIMATION_OFF = ("animation", False, 0)
+SON_OFF = ("audio", "stop", 0)
 STOP_CONSOLE = ("jeu/console", {"cmd": "stop"}, 0)
 ZERO = ("cmd_vel_remote", (0.0, 0.0), 0)
 HOTE = ("hote", "eteindre", 0)
@@ -185,7 +186,7 @@ def test_eteindre_arme_cinq_nuls_le_stop_puis_l_hote():
     tc, sorties, pilotes = arme()
     _avec_temoin(tc, pilotes, sorties)
     assert tc.action("eteindre", "ecran", None, 1060) == ""
-    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, HOTE]
+    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, SON_OFF, HOTE]
     assert tc._arme is False and tc.vue(1060)["flash"] == "extinction demandée"
     tc.pilotes.manche.injecter(0.0, 1.0)
     tc.battement(1100)
@@ -200,7 +201,7 @@ def test_eteindre_desarme_le_stop_part_quand_meme_puis_l_hote():
     sorties.clear()
     _avec_temoin(tc, pilotes, sorties)
     assert tc.action("eteindre", "ecran", None, 3000) == ""
-    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, HOTE]
+    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, SON_OFF, HOTE]
 
 
 def test_eteindre_juste_apres_un_stop_la_demande_part_quand_meme():
@@ -210,7 +211,7 @@ def test_eteindre_juste_apres_un_stop_la_demande_part_quand_meme():
     sorties.clear()
     _avec_temoin(tc, pilotes, sorties)
     assert tc.action("eteindre", "ecran", None, 1051) == ""
-    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, HOTE]
+    assert sorties == [ANIMATION_OFF, STOP_CONSOLE, SON_OFF, HOTE]
 
 
 def test_eteindre_l_arret_vaut_aussi_contre_le_rebond():
@@ -227,7 +228,7 @@ def test_eteindre_le_stop_part_meme_si_l_hote_refuse():
     _avec_temoin(tc, pilotes, sorties, pose=False)
     assert tc.action("eteindre", "ecran", None, 1060) == "refusé : extinction impossible (hôte erreur)"
     assert tc._refus["code"] == "extinction_impossible"
-    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, HOTE] and tc._arme is False
+    assert sorties == [ZERO] * 5 + [ANIMATION_OFF, STOP_CONSOLE, SON_OFF, HOTE] and tc._arme is False
 
 
 # ---------------------------------------------------------------- le pilote `hote` du matériel
