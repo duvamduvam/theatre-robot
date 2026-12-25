@@ -164,7 +164,8 @@ class AudioManager(AbstractJsonActions):
         self.amixer = None
         if self.volume == self.volume_regle:
             if refuse:
-                logging.error("volume {} refusé par amixer".format(self.volume))
+                # Avertissement, pas erreur : la sim et la CI n'ont pas de carte son.
+                logging.warning("volume {} refusé par amixer".format(self.volume))
                 self.volume_regle = None
             return
         self.volume_regle = self.volume
