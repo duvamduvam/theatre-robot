@@ -77,7 +77,7 @@ def lire(m):
     try:
         return json.loads(m.msg)
     except ValueError:
-        return None
+        return m.msg.strip()   # route_state est un texte nu (« off »), comme le lit jeu_node
 
 def noter(liste):
     return lambda m: liste.append((time.monotonic(), lire(m)))
