@@ -8,11 +8,11 @@
     "audios": [
         [0.1, "bugs-joues/redemarrage-tension.wav"],
         [0.42, "bugs-joues/redemarrage-bip.wav"],
-        [0.6, "bugs-joues/redemarrage-bip.wav"],
+        [0.6, "bugs-joues/redemarrage-bip-2.wav"],
         [0.683, "bugs-joues/redemarrage-bip.wav"],
-        [0.767, "bugs-joues/redemarrage-bip.wav"],
+        [0.767, "bugs-joues/redemarrage-bip-2.wav"],
         [0.85, "bugs-joues/redemarrage-bip.wav"],
-        [0.9, "bugs-joues/redemarrage-bip.wav"]
+        [0.9, "bugs-joues/redemarrage-bip-2.wav"]
     ],
     "faces": [
         [0, "off"],

@@ -30,9 +30,10 @@ REGARD_APPROCHE_MS = 3500
 # Barrière de jeu (lot L1d-2, décision 7 ter) : raison publiée sur roues_refusees.
 RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
 
-# Marque de la fin NORMALE d'une séquence dans le dict rendu par process() (lot B2a, 25/12) : le nœud
-# n'envoie alors pas « stop » à l'audio. Des séquences du spectacle ont un son plus long qu'elles
-# (upload-cerveau, breakdown…) : il finit seul ; toute coupure, elle, l'arrête.
+# Marque, dans le dict d'arrêt rendu au nœud, que « stop » ne part pas à l'audio (lot B2a, 25/12).
+# Fin NORMALE (process) : des séquences du spectacle ont un son plus long qu'elles (upload-cerveau,
+# breakdown…), il finit seul. `animation false` (update) : la bouche en envoie un à chaque fin de
+# phrase ; il n'arrête que le son de la séquence qu'il coupe. Un vrai STOP envoie « stop » à `audio`.
 LAISSER_LE_SON = "laisser_le_son"
 
 
@@ -205,6 +206,7 @@ class AnimationManager(AbstractJsonActions):
         if msg and KEY in msg and msg[KEY] in self.config[STOP_KEY]:
             return msg.update(self.stop())
         elif ANIMATION in msg and not msg[ANIMATION]:
+            msg[LAISSER_LE_SON] = not (self.state_name() and self.audios_animation.has_data)
             self.stop()
         elif RANDOM in msg:
             logging.info("activate random {}".format(msg[RANDOM]))

@@ -272,10 +272,10 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
-def test_scene_stop_commands_animation_puis_console_rien_d_autre():
+def test_scene_stop_commands_animation_console_puis_son_rien_d_autre():
     # Gros STOP du panneau « Jeu » : ni route ni séance (un GO console relance, règle S1).
-    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"})]
-    assert scene_stop_commands(False) == [("animation", False)]
+    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+    assert scene_stop_commands(False) == [("animation", False), ("audio", "stop")]
     assert scene_stop_commands() == scene_stop_commands(False)
 
 
@@ -2115,7 +2115,7 @@ def test_scene_texte_audio_avance_calculee_par_la_page():
 
 
 def _fonctions_js(js, *noms):
-    return "".join(re.search(r"^function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0) for nom in noms)
+    return "".join(re.search(r"^(?:async )?function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0) for nom in noms)
 
 
 def _jouer_js(script):
@@ -2171,6 +2171,27 @@ console.log(JSON.stringify(traces));"""
         ["attente", "btn-stop"]]
 
 
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_led.js non joué")
+def test_page_scene_couper_un_bug_tait_aussi_un_son_qui_deborde():
+    """B2a : `animation=false` n'arrête plus le son d'une séquence déjà finie ; « Couper » le dit donc."""
+    script = _fonctions_js(_lire("scene_led.js"), "installerBugs") + """
+const traces = [];
+const state = { isWriter: true };
+let clic;
+function $(id) { return { addEventListener: (_, f) => { clic = f; } }; }
+function envoyerSaisie(t, v, b) { traces.push([t, v]); }
+function envoyerCmd(t, v) { traces.push([t, v]); }
+function urlHttp(u) { return u; }
+function fetch() { return Promise.reject(new Error("hors ligne")); }
+function logErreur() {}
+installerBugs();
+clic();
+state.isWriter = false;
+clic();
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == [["animation", False], ["audio", "stop"]]
+
+
 # ------------------------------------------------- lot L3a (28/11) : STOP et appareils (relecture adverse)
 def test_stop_appareils_seulement_types_connus_et_whitelistes(monkeypatch):
     from theatre_contrats import appareils
@@ -2203,7 +2224,8 @@ STOP_REPETITION = [
 ]
 STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
 SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
-                         ("jeu/console", '{"cmd": "stop"}')]
+                         ("jeu/console", '{"cmd": "stop"}'), ("audio", '"stop"')]
+SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] != "jeu/console"]
 BOUTONS_STOP = [("stop_all", STOP_REPETITION), ("scene_stop", SCENE_STOP_REPETITION)]
 
 
@@ -2244,7 +2266,7 @@ def test_pont_stop_twist_nul_d_abord_puis_liste_exacte_et_ack_en_dernier(pont, m
 
 
 @pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION),
-                                             ("scene_stop", SCENE_STOP_REPETITION[:2])])
+                                             ("scene_stop", SCENE_STOP_SANS_REPETITION)])
 def test_pont_stop_sans_repetition_ni_route_ni_console_et_aucune_erreur(pont, monkeypatch, bouton, attendu):
     noeud, ws = _stop(pont, monkeypatch)
     ordre = _espionner(noeud, monkeypatch)
@@ -2289,7 +2311,7 @@ def test_pont_stop_clot_la_salve_de_pilotage(pont, monkeypatch, bouton):
 
 
 @pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION[1:]),
-                                             ("scene_stop", SCENE_STOP_REPETITION[1:2])])
+                                             ("scene_stop", SCENE_STOP_SANS_REPETITION[1:])])
 def test_pont_stop_sans_pilotage_configuration_du_vrai_robot(pont, monkeypatch, bouton, attendu):
     """drive_enabled=False (vrai robot) : pas de publisher cmd_vel_web, le Twist nul est un
     no-op (trou connu : le STOP de la page n'y arrête pas les roues) ; tout le reste part, aucun

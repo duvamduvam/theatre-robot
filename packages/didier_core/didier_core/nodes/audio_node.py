@@ -68,6 +68,7 @@ def main(args=None):
     except Exception as e:
         logging.error(e, exc_info=True)
     finally:
+        node.audio.stop_sound()     # mpg123 est un processus à part : il jouerait encore après nous
         rclpy.shutdown()
 
 

@@ -50,6 +50,11 @@
    "sha256": "d5f1235ef7e160113c80334130cbc8452895886842b5de1f398024febdae9771",
    "taille": 99372
   },
+  "bugs-joues/redemarrage-bip-2.wav": {
+   "duree_s": 0.15,
+   "sha256": "a84b2bd2bbcf20477330fc8fd81230e11e416a5752a7180e1e890e0fa524e544",
+   "taille": 6658
+  },
   "bugs-joues/redemarrage-bip.wav": {
    "duree_s": 0.15,
    "sha256": "a84b2bd2bbcf20477330fc8fd81230e11e416a5752a7180e1e890e0fa524e544",
@@ -69,6 +74,11 @@
    "duree_s": 2.5,
    "sha256": "ad228d56c17e06c6da8b1b6fed2c245573e9eedfaef4b60c35a874fddaa203c6",
    "taille": 110294
+  },
+  "bugs-joues/tic-bzzt-2.wav": {
+   "duree_s": 0.25,
+   "sha256": "e9ed8734c96552f519a6b8a3b47b78d9838304aef397f78377d16a4575549f05",
+   "taille": 11068
   },
   "bugs-joues/tic-bzzt.wav": {
    "duree_s": 0.25,

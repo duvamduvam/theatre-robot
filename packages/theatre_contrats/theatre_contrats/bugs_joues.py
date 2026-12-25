@@ -52,6 +52,7 @@ DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
 DUREE_MAX_MS = 15_000
 SON_MAX_S = 4.0
+ANTI_REBOND_S = 2.0                          # AudioManager.new_play_timeout : même son redemandé avant = ignoré
 PISTES_INTERDITES = ("wheels", "relay")
 MARQUE_VRAI_ROBOT = "apres_protocole_camera"   # vrai robot : seulement après le protocole caméra
 PISTES_MOUVEMENT = ("neck", "left_arm", "right_arm")
@@ -159,6 +160,17 @@ def _intervalles_audio(sequence: Dict[str, Any], duree_ms: Optional[float], mani
     return intervalles
 
 
+def _verifier_repetitions(sequence: Dict[str, Any], duree_ms: Optional[float], erreurs: List[str]) -> None:
+    """Un son redemandé trop tôt après lui-même est IGNORÉ par audio_node (anti-rebond) : le public ne
+    l'entendrait pas. Un autre son entre les deux lève l'anti-rebond."""
+    images = [i for i in sequence.get("audios") or []
+              if isinstance(i, list) and len(i) == 2 and donnees.est_nombre(i[0]) and isinstance(i[1], str)]
+    for (avant, son), (apres, suivant) in zip(images, images[1:]):
+        if duree_ms is not None and son == suivant and (apres - avant) * duree_ms / 1000.0 < ANTI_REBOND_S:
+            erreurs.append("audios : {} redemandé moins de {} s après lui-même, il serait ignoré "
+                           "(alterner deux fichiers)".format(son, ANTI_REBOND_S))
+
+
 def _son_d_affilee(intervalles: List[Tuple[float, float]]) -> float:
     """Plus longue plage de son continu (s) : deux sons qui se touchent ou se chevauchent
     tiennent la porte audio fermée d'un seul tenant."""
@@ -214,6 +226,7 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     if direction is not None and not (isinstance(direction, str) and len(direction) <= DIRECTION_MAX_CHARS):
         erreurs.append("direction : texte de {} caractères au plus, ou absente".format(DIRECTION_MAX_CHARS))
     intervalles = _intervalles_audio(sequence, duree_ms, references["audios_manifeste"], erreurs)
+    _verifier_repetitions(sequence, duree_ms, erreurs)
     affilee = _son_d_affilee(intervalles)
     if affilee > SON_MAX_S:
         erreurs.append("audios : {:g} s de son d'affilée, au-delà de {} s (SON_MAX_S)".format(affilee, SON_MAX_S))

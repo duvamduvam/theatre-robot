@@ -69,7 +69,7 @@ class SoundObject:
     def lunch_play_process(self):
         # Le lecteur est NOTRE enfant direct, sans shell (lot B2a, 25/12) : avant, stop() tuait un
         # Process Python dont mpg123 était le petit-fils, et le son allait jusqu'au bout. Fichier en
-        # DERNIER argument : la sim remplace mpg123 par un script qui le lit là.
+        # DERNIER argument : le faux mpg123 de la sim (machines/sim/robot/mpg123, lot B1) le lit là.
         #playsound(self.audio)
         try:
             self.process = subprocess.Popen(["mpg123", "-o", "alsa:hw:0,0", "-q", self.audio],

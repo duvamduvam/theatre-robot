@@ -6,7 +6,7 @@
     "desc": "deux coups de tête secs, le bras droit sursaute, le visage se déchire",
     "audios": [
         [0.1, "bugs-joues/tic-bzzt.wav"],
-        [0.45, "bugs-joues/tic-bzzt.wav"]
+        [0.45, "bugs-joues/tic-bzzt-2.wav"]
     ],
     "faces": [
         [0, "glitch total"],

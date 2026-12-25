@@ -180,7 +180,7 @@ class AnimationsNode(Node):
             msg.msg = json.dumps(STOP)
             for p in self.action_publishers:
                 if p == AUDIO and animations_msg.get(LAISSER_LE_SON):
-                    continue   # fin normale : un son plus long que sa séquence finit seul (B2a)
+                    continue   # ce son n'est pas à une séquence coupée : il finit seul (B2a)
                 self.action_publishers[p].publish(msg)
             return
 

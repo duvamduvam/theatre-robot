@@ -142,7 +142,7 @@ def test_jeu_absent_au_toucher_aucun_cycle():
     tc, sorties, _ = sans_jeu()
     assert tc.vue(1500)["pied"]["bouton"] == "stop"
     _stop(tc, 1500)
-    assert [t for t, _, _ in sorties] == ["animation", "jeu/console"]
+    assert [t for t, _, _ in sorties] == ["animation", "jeu/console", "audio"]
     assert [tc.vue(t)["stop_bouton"] for t in (2000, 2500, 3600000)] == ["rouge"] * 3
     assert tc.vue(3600000)["flash"] == ""
     tc.intention(intention(True), 3600001)
@@ -228,7 +228,7 @@ def test_retente_dans_le_vide_ne_ferme_pas_le_cycle():
     tc, sorties, _ = faire()
     _stop(tc, 2000)
     _stop(tc, 5500)
-    assert [t for t, _, _ in sorties] == ["animation", "jeu/console"] * 2
+    assert [t for t, _, _ in sorties] == ["animation", "jeu/console", "audio"] * 2
     assert tc.vue(5500)["flash"] == "STOP non reçu · retente"
     assert [tc.vue(t)["stop_bouton"] for t in (5500, 6000, 6499)] == ["eteint", "rouge", "rouge"]
     assert tc.vue(8001)["flash"] == "STOP non reçu · retente"
@@ -280,7 +280,7 @@ def test_r1_les_envois_partent_avant_l_accuse_et_malgre_une_erreur():
     tc.journal = journal.append
     tc._verrou = ("", "")
     assert tc.action("stop", "gant", None, 1500) == ""
-    assert [(t, v) for t, v, _ in sorties] == [("animation", False), ("jeu/console", {"cmd": "stop"})]
+    assert [(t, v) for t, v, _ in sorties] == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
     assert journal == ["accusé du STOP non suivi : KeyError('')"]
     assert tc._stop is None                                # (vue() lèverait aussi : état forgé)
 
@@ -291,7 +291,7 @@ def test_r1_le_pied_est_lu_apres_les_envois():
     pied = tc._pied
     tc._pied = lambda t: vus.append(len(sorties)) or pied(t)
     _stop(tc, 1500)
-    assert vus == [2]
+    assert vus == [3]
 
 
 # ---------------------------------------------------------------- le dessin

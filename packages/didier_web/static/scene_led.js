@@ -160,6 +160,7 @@ async function installerBugs() {
   $("bugs-couper").addEventListener("click", () => {
     if (state.isWriter) {
       envoyerSaisie("animation", false, $("bugs-couper"));
+      envoyerCmd("audio", "stop");   // un son qui déborde de sa séquence finie (B2a)
     }
   });
   let inventaire;
