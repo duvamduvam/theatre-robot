@@ -15,7 +15,7 @@ from didier_core.robot_static import SEQUENCES_DIRECTORY
 from didier_core.actions.abstract_json_actions import AbstractJsonActions, signature_disque
 from didier_core.sequences.track import Track
 from didier_core.sequences.random_animation_start import RandomAnimationStart
-from theatre_contrats import donnees
+from theatre_contrats import bugs_joues, donnees
 from theatre_contrats.domaine import est_sim
 
 # Lot S4-b (T94, décision du 08/12 : le dodelinement de « parle » est GARDÉ, un regard demandé passe
@@ -211,6 +211,14 @@ class AnimationManager(AbstractJsonActions):
 
         if not animation:
             #self.duration = 0
+            return
+
+        # Lot B2 (25/12) : un bug joué bouge le cou et les bras ; le vrai robot n'en joue aucun
+        # avant le protocole caméra hors sol (marque du fichier). Ici pour couvrir tout déclencheur
+        # (page, sélecteur, topic à la main). Ne peut que retirer un mouvement : la séquence en
+        # cours, s'il y en a une, continue.
+        if bugs_joues.bloque_hors_sim(animation) and not est_sim(os.environ.get("ROS_DOMAIN_ID")):
+            logging.warning("bug joué %s NON JOUÉ : vrai robot, après le protocole caméra seulement", animation[NAME])
             return
 
         self.current_animation = animation

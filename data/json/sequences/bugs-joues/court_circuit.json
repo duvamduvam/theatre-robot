@@ -1,0 +1,39 @@
+{
+    "keys": "",
+    "duration": 6000,
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "tout s'agite en désordre, puis se calme d'un coup",
+    "direction": "ce n'est pas toi, c'est l'éclairage public",
+    "audios": [
+        [0.05, "bugs-joues/court-circuit-crepitement.wav"]
+    ],
+    "faces": [
+        [0, "warning"],
+        [0.75, "default"]
+    ],
+    "robot_lights": [
+        [0, "color cycle"],
+        [0.75, "default"]
+    ],
+    "neck": [
+        [0, {"mode": "random", "random move min": 33, "random move max": 66, "random time min": 200, "random time max": 500}],
+        [0.75, 0.5]
+    ],
+    "left_arm": [
+        [0, {"mode": "random", "random move min": 5, "random move max": 60, "random time min": 200, "random time max": 600}],
+        [0.75, "stop"]
+    ],
+    "right_arm": [
+        [0, {"mode": "random", "random move min": 10, "random move max": 65, "random time min": 300, "random time max": 800}],
+        [0.75, "stop"]
+    ],
+    "left_eye": [
+        [0, {"mode": "random", "random move min": 20, "random move max": 80, "random time min": 150, "random time max": 400}],
+        [0.75, 0.5]
+    ],
+    "right_eye": [
+        [0, {"mode": "random", "random move min": 20, "random move max": 80, "random time min": 150, "random time max": 400}],
+        [0.75, 0.5]
+    ]
+}

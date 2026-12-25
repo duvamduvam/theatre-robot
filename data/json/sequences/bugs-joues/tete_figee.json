@@ -1,0 +1,49 @@
+{
+    "keys": "",
+    "duration": 6000,
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "sa tête reste coincée, ses bras forcent, elle revient d'un coup",
+    "audios": [
+        [0.2, "bugs-joues/tete-figee-grincement.wav"],
+        [0.75, "bugs-joues/tete-figee-clac.wav"]
+    ],
+    "faces": [
+        [0, "ko"],
+        [0.85, "default"]
+    ],
+    "robot_lights": [
+        [0, "alerte"],
+        [0.85, "default"]
+    ],
+    "neck": [
+        [0.05, 0.66],
+        [0.75, 0.5]
+    ],
+    "left_arm": [
+        [0.2, 0.15],
+        [0.28, 0.4],
+        [0.38, 0.1],
+        [0.46, 0.4],
+        [0.56, 0.05],
+        [0.68, 0.4],
+        [0.9, "stop"]
+    ],
+    "right_arm": [
+        [0.2, 0.15],
+        [0.28, 0.4],
+        [0.38, 0.1],
+        [0.46, 0.4],
+        [0.56, 0.05],
+        [0.68, 0.4],
+        [0.9, "stop"]
+    ],
+    "left_eye": [
+        [0.05, 0.8],
+        [0.75, 0.5]
+    ],
+    "right_eye": [
+        [0.05, 0.8],
+        [0.75, 0.5]
+    ]
+}

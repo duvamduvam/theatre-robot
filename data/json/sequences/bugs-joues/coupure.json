@@ -1,0 +1,51 @@
+{
+    "keys": "",
+    "duration": 6000,
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "il s'éteint, la tête part de côté, puis il sursaute, bras en l'air",
+    "direction": "tu ne t'es rendu compte de rien",
+    "audios": [
+        [0.08, "bugs-joues/coupure-sifflement.wav"],
+        [0.66, "bugs-joues/coupure-hein.wav"]
+    ],
+    "faces": [
+        [0, "off"],
+        [0.66, "surprise"],
+        [0.92, "default"]
+    ],
+    "robot_lights": [
+        [0, "off"],
+        [0.66, "surprise"],
+        [0.92, "default"]
+    ],
+    "neck": [
+        [0.15, 0.46],
+        [0.22, 0.43],
+        [0.29, 0.4],
+        [0.36, 0.37],
+        [0.43, 0.34],
+        [0.5, 0.33],
+        [0.66, 0.5]
+    ],
+    "left_arm": [
+        [0, 0.35],
+        [0.12, "stop"],
+        [0.66, 0.05],
+        [0.86, "stop"]
+    ],
+    "right_arm": [
+        [0, 0.35],
+        [0.12, "stop"],
+        [0.66, 0.05],
+        [0.86, "stop"]
+    ],
+    "left_eye": [
+        [0.66, 0.8],
+        [0.9, 0.5]
+    ],
+    "right_eye": [
+        [0.66, 0.2],
+        [0.9, 0.5]
+    ]
+}
