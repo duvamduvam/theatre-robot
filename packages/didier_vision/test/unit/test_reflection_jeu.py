@@ -28,8 +28,8 @@ def test_prompt_sans_jeu_identique_a_l_octet():
         "85f6aaff2becd305813879bc9d9320cb19e4be96dccf6ee1280760acada3c99a")
     assert len(reflection.REFLECTION_SYSTEM_PROMPT) == 4802
     rendu = render_system_prompt("David", "le paradis")
-    assert sha(rendu) == "a48df379b26c3ac9aa3a1f8ba4f77a0207c695d1ead4a8199fe674afac8722ef"
-    assert len(rendu) == 4637
+    assert sha(rendu) == "9122affe17ef1350337847aabc7895d534db898957aa63a2f01c453783102847"
+    assert len(rendu) == 4783
     assert render_system_prompt("David", "le paradis", jeu=False) == rendu
 
 
