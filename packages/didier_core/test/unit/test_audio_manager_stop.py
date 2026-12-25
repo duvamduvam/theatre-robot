@@ -45,6 +45,11 @@ class Banc:
             time.sleep(TICK_S)
         return time.monotonic() - debut
 
+    def melangeur_au_repos(self):
+        """Attend la fin de l'amixer en cours, si lente que soit la machine (CI du 25/12)."""
+        self.tourner(5.0, lambda: self.manager.amixer is None)
+        assert self.manager.amixer is None
+
     def jouer(self, nom):
         deja = len(self.lignes("lecteurs"))
         self.manager.update({AUDIO: nom})
@@ -159,18 +164,20 @@ def test_ni_lecteur_ni_melangeur_aucune_exception(banc, monkeypatch, tmp_path):
 
 def test_un_seul_amixer_a_la_fois(banc):
     """Plus lent que le tick (50 ms) : sans attente, ceux du fondu se chevaucheraient."""
+    banc.melangeur_au_repos()                              # celui du démarrage lit encore l'ancien script
     (banc.dossier / "bin" / "amixer").write_text(
         '#!/bin/sh\necho debut >> "$BANC/journal"\nsleep 0.12\necho fin >> "$BANC/journal"\n')
     banc.jouer("a.mp3")
     banc.stop()
     banc.tourner(1.2)
+    banc.melangeur_au_repos()
     journal = banc.lignes("journal")
     assert len(journal) >= 6 and journal == ["debut", "fin"] * (len(journal) // 2)
 
 
 def test_volume_refuse_par_amixer_le_prochain_son_reessaie(banc):
     amixer = banc.dossier / "bin" / "amixer"
-    banc.tourner(0.3)                                      # celui du démarrage a fini
+    banc.melangeur_au_repos()                              # celui du démarrage a fini
     amixer.write_text(MELANGEUR + "exit 1\n")
     banc.jouer("a.mp3")
     banc.stop()
