@@ -276,7 +276,7 @@ Les distributeurs les plus complets ont bloqué la collecte (Mouser et Farnell e
 | Embases mâles CI débrochables 5,08 mm (le pendant des fiches du §3.1) | 19 | les deux |
 | Embases RCA à souder sur CI | 4 | audio-relays |
 | Porte-fusibles CI 5×20 mm | 9 | main-carrier (8) + audio (1) |
-| `74HC123` DIP-16 / `74HC74` DIP-14 | 1 + 1 *(le schéma en montre 3 + 3 : ce sont les unités d'un symbole multi-unités, pas des puces)* | main-carrier |
+| `74HCT123` DIP-16 (et pas HC) / `74HC74` DIP-14 | 1 + 1 *(le schéma en montre 3 + 3 : ce sont les unités d'un symbole multi-unités, pas des puces)* | main-carrier |
 | `PCF8574P` DIP-16 | 1 | audio-relays |
 | PTC radiaux (tête de nappe, ajoutés le 27/09) | 2 | carrier-p |
 | ~~Supports tulipe DIP-14 / DIP-16~~ → **stock probable** (§3.2) | 2 + 1 | L, audio |

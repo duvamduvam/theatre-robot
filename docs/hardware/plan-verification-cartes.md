@@ -334,6 +334,32 @@ affaibli, table ↔ cuivre 0 écart (367 pastilles), Gerber identiques, mutation
 
 Mesures du relecteur : `/tmp/revC/` (volatiles).
 
+## 2 octies. Rév. D (25/12) — les deux bloquants de la carte Sécurité corrigés
+
+Détail et cotes : `pcb/kicad/carrier-l/DESIGN.md` et `carrier-m/DESIGN.md` (dépôt des plans).
+
+| Constat | Correction |
+|---|---|
+| B-1 broches sans net mais sous tension | **neuf trous supprimés** sur la Sécurité (J1.2, J1.4, J1.17 ; U6.4, U6.5, U6.12 ; U7.6, U7.8, U7.9) : la patte se coupe au ras du corps avant la pose, le pont de soudure n'est plus possible |
+| B-1 contrôle aveugle | `isolement.py` classe chaque pastille sans net ; une pastille oubliée fait échouer |
+| B-2 constante du chien de garde | WD_RC et WD_C à 1,0 mm du +5V, de la masse et de tout signal |
+| I-2 SAFE voisin du +5V | D du verrou derrière **R25 100 kΩ** |
+| I-3 74HC123 dans les achats | corrigé : 74HCT123 |
+| **Trouvé en plus, Moteurs** : V+ des servos (M1.6, M2.6) à 0,83 mm du +5V | trous supprimés aussi |
+
+Puissance : pistes et plages inchangées ; broche ALERT des deux INA226 sans trou (M7.5, M8.5).
+
+**Relecture Fable de la rév. D (25/12)** : aucun bloquant. Puissance commandable ; Moteurs et Sécurité
+sous réserve des essais écrits au §6 (étapes 0, 2 ter, 2 quater). Risque trouvé, antérieur à la
+rév. D : après une coupure brève du 5 V avec le Pi vivant, le verrou pouvait se réveiller armé.
+Ajouté : **C8 1 µF** sur SAFE. Calculé, pas essayé : **l'étape 0 du §6 précède la commande**.
+C8 est postérieur à cette relecture (ticket T170). Contrat logiciel à écrire avec le battement GPIO26 : après
+toute erreur I²C, battement suspendu au moins 300 ms.
+Contrôles : `pcb/kicad/verifier.sh` (tous les contrôles des trois cartes, moins d'une minute).
+
+**Restent, imposés par le brochage des circuits** : +5V ↔ RUN (U7.4/U7.5), broches 13 à 16 du chien de
+garde, sortie 5 V ↔ broche du Pi (U4.2/U4.3, U4.11/U4.12). Parade : les mesures 2 ter du §6.
+
 ## 3. Gabarits papier 1:1 — toi, pièces en main (≈ 30 min)
 
 `didier/pcb/kicad/gabarits/*.pdf` : pastilles, sérigraphie et contour à l'échelle 1.
@@ -379,6 +405,14 @@ de port est bien DDP.
 
 ## 6. À réception — du sûr vers le risqué
 
+0. **AVANT DE COMMANDER, sur plaque d'essai** (74HCT123 + 74HC74, D20, D21, R14 47 k, R22 4,7 k, C8 1 µF,
+   20 Hz sur l'entrée ; aucun moteur) :
+   - couper et remettre le 5 V **vingt fois**, battement présent, sans toucher ARM : RUN bas à chaque
+     fois. Refaire sans C8 pour voir ce qu'il apporte ;
+   - battement arrêté : RUN retombe en moins de 0,5 s ;
+   - C4 court-circuité, puis R13 court-circuitée (quelques secondes, alim limitée à 100 mA),
+     battement arrêté : noter si WD_OK reste haut.
+
 1. **Carte nue** : continuité au multimètre entre rails (aucun court-circuit +5V/GND,
    +12V/GND) ; odométrie : **circuit ouvert entre GND et GNDPWR**.
 2. **Soudée, hors robot, alim de labo limitée à 100 mA** : chaque carte seule ; tensions
@@ -390,6 +424,22 @@ de port est bien DDP.
    voit pas autrement ; sur la nappe Puissance↔Sécurité, retournée, elle met le 12 V sur SCL_PI
    (une broche du Pi) et sur SDA_5V, et le +3V3 du Pi à la masse (liste complète :
    `pcb/kicad/check_nappes_serties.py`). Marquer ensuite la broche 1 aux deux bouts.
+2 ter. **Carte Sécurité, avant de la relier au Pi puis avant toute roue** (rév. D, 25/12) :
+   - hors tension, au bip, **aucune continuité** entre U7.4 et U7.5, U6.13 et U6.14, U6.14 et U6.15,
+     U6.15 et U6.16, U4.2 et U4.3, U4.11 et U4.12 ;
+   - sous tension, armée avec un battement simulé (20 Hz sur HEARTBEAT, 3,3 V) : arrêter le battement
+     à l'état haut, puis à l'état bas → WD_OK et RUN retombent en moins de 0,5 s ;
+   - rétablir le battement **sans** appuyer sur ARM : RUN reste bas ;
+   - ouvrir le coup-de-poing : RUN retombe ; le refermer sans ARM : RUN reste bas.
+   - première mise sous tension, puis dix coupures brèves du 5 V, battement présent : RUN bas
+     avant tout appui sur ARM ;
+   - tensions : SAFE sous 1,0 V battement arrêté, puis coup-de-poing ouvert (1,4 V = R14 de 10 k posée
+     au lieu de 47 k) ; J43 à 0 V coup-de-poing ouvert ;
+   - bip aussi entre U7.1 et U7.2.
+   Un seul écart = la carte ne va pas sur le robot. **Tout refaire après une reprise au fer.**
+2 quater. **Carte Moteurs** : au bip, aucune continuité M1.1–M1.2 (OE–masse) ni M1.2–M1.3 (OE–SCL).
+   Reliée à la Sécurité : OE ≥ 4 V verrou tombé, ≤ 0,3 V armé. Puis verrou tombé et **écritures I²C en
+   cours**, à l'oscilloscope : OE sans aucun creux, aucune impulsion en sortie du PCA9685 des roues.
 3. **Pile M + L + P sur table**, sans moteurs, chaîne armée : débrancher chaque nappe et
    constater ce qui est VRAIMENT attendu (corrigé le 22/11, I5 : « OE haut » était faux pour la
    nappe Sécurité↔Moteurs) :
