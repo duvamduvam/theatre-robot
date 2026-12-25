@@ -273,6 +273,13 @@ def test_seance_chantiers_muet_pose_la_surcouche_et_saute_l_audio():
     assert sh.index("audio_veille.py") < sh.index("\nfi\n", sh.index("audio_veille.py")) < sh.index('"${COMPOSE[@]}" up -d')
 
 
+def test_seance_avec_david_sans_panne_technique_par_defaut():
+    """T163 (David, 25/12) : sans --scenario, la séance joue jeu-a1 (vide) ; les tests nomment chantiers."""
+    sh = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
+    assert [li for li in sh.splitlines() if li.startswith("SCENARIO=")] == ["SCENARIO=jeu-a1"]
+    assert ss.scenario_regie({"nom": "n"}) == "chantiers"
+
+
 def test_l_outil_est_muet_par_defaut_et_le_dit_en_tete(tmp_path):
     src = (SIM / "seance-synthetique.py").read_text(encoding="utf-8")
     assert all(morceau in src for morceau in ('*(() if a.son else ("--muet",))', "muet=not a.son"))

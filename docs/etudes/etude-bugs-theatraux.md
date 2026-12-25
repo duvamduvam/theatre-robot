@@ -1,0 +1,190 @@
+# Bugs théâtraux : tout le corps et du son
+
+*Étude du 25/12/2026 (Fable), demandée par David après la séance interactive du 25/12 : « un bug ne
+peut pas être uniquement dans les LED, il faut du mouvement et du son ». Elle complète
+[`etude-improvisation.md`](etude-improvisation.md) §2 (catalogue) et ne re-tranche ni le
+déclenchement ([`../spec-I3-scenariste.md`](../spec-I3-scenariste.md)) ni la règle « pannes
+théâtrales pour le jeu, pannes techniques pour les tests » ([`../operations.md`](../operations.md)).*
+
+## 0. Réponse courte
+
+- Les six bugs joués d'aujourd'hui sont des effets de visage. **Aucun ne bouge le cou ni les bras,
+  trois sur six sont muets, et en sim aucun son ne sort.** Un passant à cinq mètres, ou de dos, ne
+  voit rien.
+- La décision existait : le 09/12, David a demandé les bugs du corps entier en sim. Elle n'a pas
+  été appliquée ; cette étude la rend obligatoire par le contrat des données.
+- **Règle proposée : un bug théâtral porte toujours un mouvement, un son et de la lumière.** Un
+  fichier qui n'a pas les trois est refusé au chargement.
+- Huit bugs réécrits sur cette règle (§5), avec le cou, les bras et les yeux. **Pas de roues dans
+  ce premier jeu** ; un bug à roues est possible plus tard, par le régisseur et sous le corps sûr,
+  jamais par la piste `wheels` d'une séquence (§4). C'est la question 1 pour David.
+- Deux préalables de sim : entendre le son des séquences, et voir le corps bouger sur la page (§6).
+
+## 1. Ce qui existe, relevé le 25/12
+
+| Bug joué (`data/json/sequences/bugs-joues/`) | Visage | Lumières | Yeux | Cou | Bras | Son |
+|---|---|---|---|---|---|---|
+| `glitch_visage` (3 s) | oui | oui | non | non | non | non |
+| `ecran_noir` (4 s) | oui | oui | non | non | non | non |
+| `lumieres_folles` (5 s) | oui | oui | oui | non | non | non |
+| `begaiement` (4 s) | oui | oui | non | non | non | 2,2 s |
+| `mise_a_jour` (8 s) | oui | oui | non | non | non | 2,8 s |
+| `faux_redemarrage` (12 s) | oui | oui | non | non | non | 3,8 s |
+
+À côté, les bugs du spectacle écrits par David (`sequences/bugs/bug1` à `bug5`, `breakdown`,
+`crasy-move`) : une réplique enregistrée, les deux bras et les yeux qui s'agitent, le cou, les
+roues, trente secondes. **C'est cela qu'il appelle un bug** ; les six bugs joués en sont loin.
+
+Autres faits :
+- Le journal de l'étude improvisation (lot I0) note qu'aucun son de séquence n'est audible en sim
+  (`audio_node` sans carte son). À la séance du 25/12, seule la voix de la conversation sortait.
+- Le cou et les bras existent en sim (articulations `neck`, `left_arm`, `right_arm` de l'URDF,
+  pilotées par `servos_sim_node`). Les expressions d'ennui (`little-neck`, `little-move`) les
+  bougent déjà toutes les neuf secondes.
+- Le contrat (`theatre_contrats/bugs_joues.py`) connaît deux classes : V (visage, son, lumières,
+  yeux) et M (cou ou bras). Rien n'y exige un mouvement ni un son.
+- Sur le vrai robot, la classe M attend le protocole caméra hors sol (décision du 17/11, lot I5).
+  Le Pi du robot est hors du robot jusqu'au nouveau circuit : tout ce qui suit se joue en sim.
+
+## 2. La règle
+
+Un bug théâtral se lit **sans voir le visage** : de dos, de loin, en plein soleil.
+
+| Canal | Obligatoire | Pourquoi |
+|---|---|---|
+| Mouvement (cou ou bras, les yeux en plus) | oui | c'est ce qui se voit à dix mètres et de tous les côtés |
+| Son (bruit ou voix de Didier) | oui | c'est ce qui fait tourner la tête du public avant qu'il regarde |
+| Lumière (rubans du corps, visage) | oui | elle dit « c'est joué » et porte la couleur du bug |
+
+Chaque bug suit trois temps, comme les micro-bugs du visage (étude visage §11) : **l'accroc**
+(un demi-temps où l'on sent que ça cloche), **la crise**, **la retombée** (il se remet, et il est
+un peu changé). La retombée ramène toujours le cou au centre, les bras au repos, le visage et les
+lumières à `default`.
+
+Ce catalogue reste un **vocabulaire**, pas un texte : le scénariste choisit le mot sur l'instant
+(décision du 08/12). Aucune réplique n'est écrite pour « après le bug ».
+
+## 3. Les moyens du corps
+
+| Organe | Ce qu'il sait faire | Limite retenue |
+|---|---|---|
+| Cou | tourner à gauche et à droite ; positions données ou mode aléatoire | 30° de chaque côté (course utile 36°) |
+| Bras gauche et droit | lever et baisser, chacun sur un axe ; positions ou aléatoire | toute la course en sim ; à borner au protocole caméra pour le vrai robot |
+| Yeux | bouger, loucher, s'affoler | aucune |
+| Visage et rubans | toutes les expressions et animations existantes | trois flashs par seconde au plus (étude visage §11) |
+| Son | fichiers wav des audios privés | 4 s d'affilée au plus, voir ci-dessous |
+| Roues | rien dans ce jeu | voir §4 |
+
+**Le son.** Pendant qu'un son joue, le micro est fermé : un « stop » dit à ce moment n'est pas
+entendu. La borne de 4 s d'affilée reste donc ; un bug long alterne sons courts et silences d'au
+moins une seconde. Les sons sont fabriqués, jamais enregistrés : bruits de synthèse
+(`didier_jeu/tools/sons_bugs_joues.py`) et courtes phrases dites par la voix de Didier (Piper,
+voix de femme, décision du 01/11 : plus la voix de David). Un bug se joue quand la bouche se tait ;
+la porte « parole » du sélecteur le garantit déjà.
+
+## 4. Les roues dans un bug
+
+| Option | Contenu | Avis |
+|---|---|---|
+| A. Pas de roues | cou, bras, yeux, son, lumière ; jouable à l'arrêt comme en marche lente | **retenue pour ce jeu** |
+| B. Roues par le régisseur | le bug demande au régisseur un geste borné qui existe (un quart de tour à gauche puis à droite : « il cherche », « il sursaute ») ; refusé comme tout geste si le corps sûr, David ou le bord du chemin disent non ; seulement à l'arrêt | possible ensuite, **lot de sécurité à part** (spec Fable, code Opus, relecture adverse) |
+| C. Piste `wheels` de la séquence, comme `bug1` à `bug5` | consignes directes aux roues pendant la séquence | **écartée** : cette voie passe devant le suivi, sans corps sûr ni surveillance, et elle recule sans capteur arrière |
+
+L'option B ne recule jamais (le régisseur refuse toute marche arrière) et ne pivote pas quand un
+obstacle est dans la zone d'arrêt (le corps sûr coupe aussi la rotation). Un bug à roues peut donc
+être refusé : il doit rester bon sans elles.
+
+## 5. Le catalogue réécrit
+
+Durées de 4 à 12 s, 15 s au plus (borne inchangée). Sons de 3 s au plus chacun.
+
+| id | Ce que le public voit et entend | Cou | Bras | Yeux | Son | Visage et rubans |
+|---|---|---|---|---|---|---|
+| `tic` (ex `glitch_visage`, 4 s) | un coup de tête sec sur le côté, deux fois, le bras droit sursaute | deux à-coups à droite, retour | droit : sursaut haut, retombe | suivent le cou | « bzzt » court à chaque coup | visage déchiré, rubans en éclair |
+| `coupure` (ex `ecran_noir`, 6 s) | il s'éteint : les bras tombent, la tête part lentement de côté ; puis il sursaute, bras en l'air | dérive lente à gauche, retour sec | tombent, puis jaillissent | fermés puis grands ouverts | sifflement descendant, puis un « hein ? » | noir, puis surprise |
+| `court_circuit` (ex `lumieres_folles`, 6 s) | tout s'agite en désordre, puis se calme d'un coup | aléatoire | aléatoires, désaccordés | affolés | crépitement en trois salves | alerte, rubans emballés |
+| `begaiement` (5 s) | il bute sur une syllabe ; la tête et un bras répètent le même petit geste avec elle | petit à-coup à chaque syllabe | droit : même amorce de geste, répétée | fixes | la syllabe en boucle (existant) | bouche saccadée |
+| `mise_a_jour` (9 s) | il se met au garde-à-vous ; la tête avance par crans comme une barre de progression | sept crans de gauche à droite, retour | figés à mi-hauteur, relâchés à la fin | fixes | « mise à jour, trois sur quarante-sept », un bip par cran | visage « mise à jour », rubans qui défilent |
+| `faux_redemarrage` (12 s) | noir, bras tombés ; au démarrage il essaie ses moteurs un par un | gauche, droite, centre | gauche seul, droit seul, les deux | un œil, l'autre | son de démarrage, puis un bip par organe essayé | noir, démarrage, retour |
+| `tete_figee` (6 s) | la tête reste bloquée de côté, les bras tirent pour la décoincer, elle revient d'un coup | tenu à 30°, retour sec | trois efforts des deux bras | regardent du côté opposé | grincement, puis « clac » | visage gelé |
+| `bras_en_greve` (8 s) | un bras retombe et ne répond plus ; il le regarde, l'autre bras le désigne | tourne vers le bras tombé | gauche tombé, droit levé vers lui | vers le bras | « clonk », puis un soupir | tristesse |
+
+Les deux derniers viennent de pannes vraiment vécues (visage figé du 13/07, bras muet), comme le
+voulait l'étude improvisation. David trie les huit à la vue et à l'oreille, en séance.
+
+## 6. Voir et entendre en sim : deux préalables
+
+1. **Le son des séquences sort sur le casque ou les enceintes du PC**, par la même sortie que la
+   voix, et se tait en séance muette. Aujourd'hui il ne sort pas.
+2. **Le corps se voit sur la page scène.** La caméra de Didier ne montre pas son propre cou ni ses
+   bras. À vérifier dans le lot : qu'une vue de l'extérieur les montre bien bouger ; sinon
+   l'ajouter. Tant que ce point n'est pas vérifié, je ne peux pas promettre que David verra le
+   mouvement.
+
+## 7. Ce qui change dans le contrat
+
+| Règle | Aujourd'hui | Proposé |
+|---|---|---|
+| Canaux | aucun n'est exigé | une piste de mouvement non vide (`neck`, `left_arm` ou `right_arm`), un son, une lumière : sinon fichier refusé |
+| Classes V et M | V = sans cou ni bras | la classe V disparaît : tout bug bouge. Reste une seule marque, « vrai robot : après le protocole caméra » |
+| Retour au repos | visage et lumières | plus : cou au centre et bras au repos, à la fin **et à toute coupure** |
+| Amplitude du cou | non bornée | 30° de chaque côté, mode aléatoire compris |
+| Roues, relais, 15 s, 4 s de son | inchangés | inchangés |
+
+## 8. Validation des bugs en sim
+
+Demandée par David le 25/12. Deux étages : la machine vérifie que le bug fait ce que son fichier
+dit, David juge s'il est bon. L'un ne remplace jamais l'autre.
+
+**Étage 1, automatique : épreuve `bugs` de la fumée** (`machines/sim/validate-bugs.sh`, entrée
+`bugs` de `machines/sim/fumee/plan.toml`). Chaque bug est joué pour de vrai dans la sim, et la
+mesure se prend sur le corps simulé, pas sur les ordres envoyés :
+
+| # | Verdict | Vert si |
+|---|---|---|
+| B1 | il bouge | l'articulation du cou ou d'un bras parcourt au moins 10° (`joint_states`) |
+| B2 | il fait du bruit | chacun de ses sons est réellement lancé, sans erreur, et dure 4 s au plus d'affilée |
+| B3 | il s'éclaire | visage et rubans affichent autre chose que `default` pendant le bug |
+| B4 | il ne roule pas | aucune vitesse non nulle envoyée aux roues, position du robot inchangée |
+| B5 | il finit bien | durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à `default` |
+| B6 | il se coupe | « stop » au milieu : tout revient au repos en moins de 1 s |
+| B7 | il part seul | Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop » |
+
+B1 à B6 se jouent pour chacun des huit bugs, B7 une seule fois. Un bug dont le fichier change
+repasse l'épreuve.
+
+**Étage 2, David : garder ou refaire, sur la page scène.** Sous chaque bouton du panneau « Bugs
+joués », qui existe déjà : **Garder** et **À refaire**, avec une note libre. L'avis va dans le
+registre des validations de sim (`data/json/validations-sim.json`), attaché à l'empreinte du
+fichier comme la validation à l'œil des roues : si le bug est modifié, l'avis tombe et le bug est
+à revoir.
+
+| Avis de David | Didier le joue seul en sim | Sur le vrai robot |
+|---|---|---|
+| pas encore vu | oui, pour que David le découvre | non |
+| garder | oui | oui, après le protocole caméra hors sol |
+| à refaire | non | non |
+
+Limite : l'épreuve vérifie que le son est lancé, pas qu'il s'entend dans la pièce. Cela, c'est
+David qui le juge.
+
+## 9. Lots
+
+| Lot | Contenu | Modèle | État |
+|---|---|---|---|
+| B0 | déclenchement : Didier joue un bug de lui-même à l'arrêt, l'annonce, le coupe sur stop, et sait qu'il l'a joué | Opus, relecture Fable | en cours le 25/12 |
+| B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet | à faire |
+| B2 | contrat du §7 ; retour au repos du cou et des bras à la coupure ; les huit séquences ; les sons fabriqués | Opus pour la coupure, Sonnet pour les données | à faire |
+| B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
+| B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |
+| B4 | un bug à roues par le régisseur (option B du §4) | spec Fable, code Opus, relecture adverse | seulement si David le demande |
+
+## 10. Questions pour David
+
+1. **Roues.** D'accord pour un premier jeu sans roues, et un bug à roues ensuite, par le régisseur
+   seulement ? Avis : oui.
+2. **Voix.** D'accord pour de courtes phrases dites par la voix de Didier dans un bug (« mise à
+   jour, trois sur quarante-sept », « hein ? »), en plus des bruits ? Avis : oui.
+3. **Bugs en marche.** Les veux-tu aussi quand Didier roule sur sa route (sans roues, le corps
+   bouge pendant qu'il avance), ou seulement à l'arrêt ? Avis : à l'arrêt d'abord, la marche
+   ensuite si les huit plaisent.
