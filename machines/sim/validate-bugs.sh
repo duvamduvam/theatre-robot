@@ -2,13 +2,13 @@
 # BUGS — les bugs joués, joués pour de vrai dans la sim (étude docs/etudes/etude-bugs-theatraux.md
 # §8, étage 1), DANS le conteneur `monde` : vrai bringup du robot, jeu.launch.py route:=chantiers
 # scenario:=jeu-a1, sim NEUVE (B7 compte sur un sélecteur qui n'a vu aucun bug), corps sûr armé.
-# La mesure se prend sur le corps simulé (joint_states, ground_truth/odom), sur les topics `faces`,
+# La mesure se prend sur le corps simulé (joint_states, ground_truth/odom), sur les topics `face`,
 # `robot_lights`, `audio`, et au journal d'audio_node (robot.log) pour les sons réellement lancés.
 # Les verdicts sont dans bugs_verdicts.py (Python pur, testé sans ROS).
 #
 #   B7 D'ABORD, une fois (les bugs joués ensuite compteraient dans sa fréquence : 3 par 15 min) :
-#      séance lancée, route OFF (Didier arrêté, sans l'attendre) ; rien ne sort interrupteur éteint
-#      (20 s), ni allumé sous le « stop » de David (20 s) ; après « go » et route OFF, un bug sort
+#      séance lancée, route jamais mise (Didier arrêté sans verrou) ; rien ne sort interrupteur éteint
+#      (20 s), ni allumé sous le « stop » de David (20 s) ; après « go », un bug sort
 #      seul en 60 s au plus, annoncé 2 s avant. Puis interrupteur éteint.
 #   Pour chacun des huit fichiers de json/sequences/bugs-joues/, lancé par le topic `animation` :
 #   B1 le cou ou un bras parcourt au moins 10°
@@ -106,7 +106,7 @@ def sur_intention(m):
     intentions.append((time.monotonic(), dit["intention"]))
 
 node.create_subscription(StringTime, "animation_state", noter(releve.etats), LATCHE)
-node.create_subscription(StringTime, "faces", noter(releve.faces), 50)
+node.create_subscription(StringTime, "face", noter(releve.faces), 50)
 node.create_subscription(StringTime, "robot_lights", noter(releve.lumieres), 50)
 node.create_subscription(StringTime, "audio", noter(releve.audios), 50)
 node.create_subscription(JointState, "joint_states", sur_joints, 10)
@@ -118,7 +118,8 @@ node.create_subscription(StringTime, "route_state", garder("route"), LATCHE)
 node.create_subscription(StringTime, "rehearsal/state", garder("seance"), LATCHE)
 node.create_subscription(StringTime, "corps_sur/etat", garder("corps_sur"), LATCHE)
 pubs = {n: node.create_publisher(StringTime, n, 10)
-        for n in ("animation", "jeu/console", "route", "rehearsal/cmd")}
+        for n in ("animation", "jeu/console", "rehearsal/cmd", "route", "face", "robot_lights")}
+ECOUTES = ("face", "robot_lights")   # publiés ET écoutés ici : notre propre abonnement ne compte pas
 
 def lire_journal():
     global reste
@@ -159,7 +160,7 @@ def etat():
 # --- préconditions ------------------------------------------------------------------------
 if not tourner(30.0, lambda: releve.joints and releve.poses and etat() is not None
                and "intention" in dit and "corps_sur" in dit
-               and all(p.get_subscription_count() >= 1 for p in pubs.values())):
+               and all(p.get_subscription_count() >= (2 if n in ECOUTES else 1) for n, p in pubs.items())):
     banc_faux("joint_states, ground_truth/odom, animation_state, jeu/intention, corps_sur/etat ou un "
               "abonné manquant en 30 s")
 if not all(a in releve.joints[-1][1] for a in v.ARTICULATIONS):
@@ -167,6 +168,10 @@ if not all(a in releve.joints[-1][1] for a in v.ARTICULATIONS):
 fichiers = sorted(glob.glob(BUGS + "/*.json"))
 if not fichiers:
     banc_faux("aucun bug dans " + BUGS)
+# Visage et rubans posés au repos : sinon rien n'en dit l'état avant le premier bug, et « au repos »
+# resterait faux (une séquence de repos ne touche ni l'un ni l'autre).
+publier("face", "default")
+publier("robot_lights", "default")
 tourner(1.0)
 
 # --- B7 : il part seul --------------------------------------------------------------------
@@ -176,12 +181,12 @@ def presence():
 def console(**ordre):
     publier("jeu/console", dict(ordre, presence=True))
 
-def route_off():
-    for _ in range(5):
-        publier("route", "off")
-        if tourner(1.0, lambda: dit.get("route") == "off", presence):
-            return
-    banc_faux("route OFF jamais confirmée (route_state %r)" % dit.get("route"))
+def a_l_arret(quand):
+    """Route jamais mise (off du démarrage) : Didier est arrêté SANS verrou. Ne jamais envoyer « off » :
+    une route coupée par David vaut un « stop », et aucun bug ne part (vu en sim le 25/12)."""
+    if not tourner(5.0, lambda: dit.get("route") == "off" and not (dit.get("intention") or {}).get("verrou"), presence):
+        banc_faux("%s : Didier pas arrêté sans verrou (route_state %r, verrou %r) ; sim neuve ?"
+                  % (quand, dit.get("route"), (dit.get("intention") or {}).get("verrou")))
 
 def sortis(depuis):
     """Les bugs annoncés ou joués depuis `depuis`."""
@@ -194,7 +199,7 @@ eteint = (dit["intention"] or {}).get("bugs_seuls") is False
 publier("rehearsal/cmd", "start")
 if not tourner(20.0, lambda: (dit.get("seance") or {}).get("seance") == "en_cours", presence):
     banc_faux("la séance ne démarre pas (rehearsal/state %r)" % dit.get("seance"))
-route_off()
+a_l_arret("séance lancée")
 corps = corps_etat.lire_corps_sur(dit["corps_sur"])
 if corps is None or corps.verrouille:
     banc_faux("corps sûr verrouillé ou illisible : %r" % dit["corps_sur"])
@@ -218,7 +223,7 @@ t = time.monotonic()
 console(cmd="go")
 if not tourner(5.0, lambda: not (dit.get("intention") or {}).get("verrou"), presence):
     banc_faux("le « go » de la console ne lève pas le verrou")
-route_off()
+a_l_arret("après « go »")
 print("  %s B7 permis : un bug attendu en 60 s au plus" % time.strftime("%T"), flush=True)
 ids = [os.path.basename(f)[:-5] for f in fichiers]
 tourner(60.0, lambda: etat() in ids, presence)
@@ -230,6 +235,14 @@ if t_jeu is None and (dit.get("route") != "off" or etat() is None):
 bon, detail = v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_jeu, nom)
 verdict(bon, "B7 il part seul : " + detail)
 console(cmd="bugs_seuls", actif=False)
+# Après « go », Didier finit par repartir de lui-même : route coupée pour B1 à B6 (son verrou n'empêche
+# pas un bug lancé par le topic).
+for _ in range(5):
+    publier("route", "off")
+    if tourner(1.0, lambda: dit.get("route") == "off", presence):
+        break
+else:
+    banc_faux("route OFF jamais confirmée (route_state %r)" % dit.get("route"))
 
 # --- B1 à B6, bug par bug ------------------------------------------------------------------
 def au_calme():
