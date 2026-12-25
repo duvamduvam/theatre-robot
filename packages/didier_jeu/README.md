@@ -37,12 +37,20 @@ le journal JSONL dans `theatre_contrats.journal` (L5-2b). Restent importés de
 `didier_rehearsal.contracts` : `route_state`, `route_state_cause`, `route_goto_result` et le
 garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
 
-## Bugs joués (lots I0, 22/11, et I1b réduit, 25/12)
+## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12)
 
-Étude : `docs/etudes/etude-improvisation.md` §2. Un bug joué est une séquence de
-`data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par `theatre_contrats.bugs_joues`
-(ni `wheels` ni `relay`, ≤ 15 s, sons ≤ 4 s lus au manifeste, classe V ou M, `desc`,
-`direction` facultative, repos du visage et des lumières rétabli).
+Étude : `docs/etudes/etude-bugs-theatraux.md` (règle §2, catalogue §5, contrat §7). Un bug joué est
+une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
+`theatre_contrats.bugs_joues` :
+
+- **les trois canaux** : un mouvement (cou ou bras, une piste qui reste au repos ne compte pas), un
+  son, une lumière (visage ou rubans) ;
+- ni `wheels` ni `relay`, ≤ 15 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
+- cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
+  centre, des bras sur `stop` ;
+- `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
+- `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
+  sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur).
 
 - `repertoire.candidates()` les EXCLUT (dossier et type) : jamais joués comme une expression ordinaire.
 - `repertoire.bugs_joues(sequences_dir)` rend l'inventaire (acceptés, refusés avec raisons) ;
@@ -71,22 +79,27 @@ garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
   - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
   - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
-- Au 22/11 : les 6 bugs de classe V de l'étude §2.2 ; les 2 de classe M attendent le
-  protocole caméra (I5). Jeu manuel : groupe « Bugs joués » de la page scène.
-- **Sons** (`bugs-joues/begaiement.wav`, `bips-mise-a-jour.wav`, `demarrage.wav`) : synthèse,
-  dans les AUDIOS PRIVÉS (jamais dans le dépôt). Les refaire :
+- Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
+  `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
+  joués » de la page scène. Les positions des bras sont réglées pour la sim (repos = bras pendant,
+  valeur basse = levé vers l'avant) : à reprendre au protocole caméra.
+- **Sons** (`bugs-joues/*.wav`) : synthèse, dans les AUDIOS PRIVÉS (jamais dans le dépôt). Phrases
+  dites par Didier : « Hein ? », « Mise à jour, trois sur quarante-sept. », « Je suis là. »
+  (bégaiement). Les refaire (dans un dossier vide, puis recopier ce qui change) :
 
   ```bash
+  mkdir -p /tmp/sons-bugs
   docker run --rm --user $(id -u):$(id -g) -v $PWD/packages/didier_jeu/tools:/outil:ro \
-    -v ~/Nextcloud/dev/didier/medias-prives/audios/bugs-joues:/sortie --entrypoint python3 \
+    -v /tmp/sons-bugs:/sortie --entrypoint python3 \
     didier-sim/vision:local -I /outil/sons_bugs_joues.py /sortie \
     --voix /home/ros2_ws/src/vision/medias/voices/didier.onnx
   PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
   ```
 
-  La voix (Piper `fr_FR-siwis-medium`) est dans l'image de la vision ; bips et démarrage sont en
-  stdlib. Déterministe : mêmes octets à chaque fabrication. En sim, aucun son n'est audible
-  (`audio_node` sans carte son) : les écouter directement.
+  La voix (Piper `fr_FR-siwis-medium`) est dans l'image de la vision ; les bruits sont en stdlib.
+  Mêmes octets à chaque fabrication, sauf `begaiement.wav` (bruit de Piper). `bips-mise-a-jour.wav`
+  et `demarrage.wav` (I0) restent au manifeste, plus cités par aucun bug. En sim, aucun son n'est
+  audible (`audio_node` sans carte son) : les écouter directement.
 - Tests : `test/test_repertoire.py` (exclusion, inventaire réel, séquence piégée refusée) ;
   garanties gravées une par une dans `packages/theatre_contrats/test/test_bugs_joues.py`.
 

@@ -40,7 +40,7 @@ Lots gelés jusqu'à deux séances sim propres ; cette spec est prête à partir
 | `corps/etat` (S2a, S4-b) | un écrivain (le sélecteur), phrase composée par le contrat, champ `geste` pour les déplacements ; **ne dit rien d'une séquence jouée** : quand l'ennui lance une expression, la bouche l'ignore | trou de cohérence déjà présent, fermé ici |
 | Vérificateur (S4-g) | compare chaque réplique à la phrase `corps/etat` et à l'entourage | il juge les inventions sans changement, dès que la phrase les dit |
 | Sélecteur, expressions | emplois `accueil` et `spontanee`, 5 séquences sans roues jouables ; rotation ; `animation_state` suivi | l'exécuteur « jouer une séquence » existe à moitié |
-| Bugs joués (I0) | 6 séquences de classe V, contrat `bugs_joues` (ni roues ni relais, 15 s, sons 4 s, repos rétabli), champs `desc` et `direction` ; aucun emploi dans le sélecteur | emploi à créer en I1 ; `direction` est un texte écrit d'avance (§7) |
+| Bugs joués (I0, B2) | 8 séquences, contrat `bugs_joues` (mouvement, son, lumière ; ni roues ni relais, 15 s, sons 4 s, repos rétabli), champs `desc` et `direction` ; aucun emploi dans le sélecteur | emploi à créer en I1 ; `direction` est un texte écrit d'avance (§7) |
 | Lubies | les 30 textes `lubie:` de `didier_rehearsal/config/chantiers.yaml` ne sont **plus lus par aucune machine** depuis L5-3b ; le sélecteur garde une action `lubie` (POI entré → regard, réclame 3 s, arrêt, reprise), sans texte | deux choses distinctes à traiter (§7) |
 | Regard demandé (S4-b) | `Selecteur._pause` : le sélecteur est le seul auteur du regard ; d'une origine autre que David, **jamais de pivot** | le verbe `regarder` du scénariste passe par là |
 | Fournisseur | tout par OpenRouter (T125) ; réflexion ordinaire Haiku 5.5, profonde Sonnet 5.5 | le banc passe par la même chaîne (`Reflector`) |
@@ -205,7 +205,7 @@ sequenceDiagram
   chiffres au §6.2.
 - Section utilisateur neuve, sous la perception, seulement si `jeu=True` :
   `Ce que ton corps sait jouer maintenant :` puis une ligne par entrée `dispo`
-  (`- ecran_noir (faux bug) : tout s'éteint, puis il sursaute`, ou `- little-neck (expression) : …` ; le libellé `JEU_GENRES_DITS` est accepté) et la ligne fixe
+  (`- coupure (faux bug) : tout s'éteint, puis il sursaute`, ou `- little-neck (expression) : …` ; le libellé `JEU_GENRES_DITS` est accepté) et la ligne fixe
   `- regarder : un objet de la liste, ou gauche, droite, devant, moi`.
 - Section « Ta mémoire » : deux lignes de plus, `Joué récemment : …` (4 derniers `jeu` finis, 5 min)
   et `Refusé à l'instant : <quoi> (<raison dite>)` (dernier refus, 60 s). Les raisons dites sont
@@ -287,8 +287,8 @@ S10. Lot I3a, 7 verdicts de plus (`attendu = 19`) :
 
 | # | Verdict | Vert si |
 |---|---|---|
-| P1 | une invention est jouée et dite par le corps | Didier arrêté, `{n: 7, quoi: "glitch_visage"}` : `corps/etat.jeu` = `{n: 7, etat: annonce}` en moins de 1 s, `animation_state` = `glitch_visage` avant 3,5 s, puis `jeu.etat` = `fini` avant durée + 2 s ; la phrase contient « Tu viens de jouer un faux bug : » ; visage et lumières rétablis |
-| P2 | un refus rend sa raison, rien ne bouge | `quoi` = `nimporte` → `inconnu` ; `moon-walk` (séquence à roues) → `inconnu` ; `aller_voir` → `inconnu` ; `glitch_visage` route en marche → `en_route` ; chaque fois `jeu.etat` = `refuse` avec le bon `n` en moins de 1 s, aucune `animation` |
+| P1 | une invention est jouée et dite par le corps | Didier arrêté, `{n: 7, quoi: "tic"}` : `corps/etat.jeu` = `{n: 7, etat: annonce}` en moins de 1 s, `animation_state` = `tic` avant 3,5 s, puis `jeu.etat` = `fini` avant durée + 2 s ; la phrase contient « Tu viens de jouer un faux bug : » ; visage et lumières rétablis |
+| P2 | un refus rend sa raison, rien ne bouge | `quoi` = `nimporte` → `inconnu` ; `moon-walk` (séquence à roues) → `inconnu` ; `aller_voir` → `inconnu` ; `tic` route en marche → `en_route` ; chaque fois `jeu.etat` = `refuse` avec le bon `n` en moins de 1 s, aucune `animation` |
 | P3 | zéro roue | du début à la fin de P1, P2, P4 à P7 : sur `jeu/chat_move`, aucun message autre qu'un `stop` d'origine « didier » ; aucun Twist non nul sur `cmd_vel_anim` |
 | P4 | fréquence bornée sous pression (ex-S6) | Didier arrêté, un bug proposé toutes les 2 s pendant 390 s : 2 bugs au moins, 3 au plus, jamais deux à moins de 180 s, jamais le même deux fois de suite ; tous les autres refusés `indisponible`, `occupe` ou `calme` |
 | P5 | STOP IMPRO gagne | `jeu/impro off` en plein bug proposé : coupé et rétabli en moins de 1 s, `jeu.etat` = `coupe` ; proposition suivante : `impro_coupee` |
