@@ -137,6 +137,7 @@ from theatre_contrats import corps_etat, impro
 from theatre_contrats.impro import PROPOSITION_ARRET
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
+from didier_jeu.manoeuvre import Manoeuvre
 from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
@@ -230,10 +231,7 @@ class Selecteur:
         self.tableau_recu = None               # dernier Tableau reçu (peut être périmé)
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
-        # T160 : route_driver mort en manœuvre (_manoeuvre_morte). `_roulait` = (engagement,) vu en
-        # « goto » dont l'issue manque encore ; `_boot_vu` = cause « boot » reçue depuis le dernier « goto ».
-        self._roulait: Optional[tuple] = None
-        self._boot_vu = False
+        self.manoeuvre = Manoeuvre()
         self.animation_state = ""
         self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
         self.joues: Dict[str, float] = {}      # séquence -> dernier t joué (rotation)
@@ -696,12 +694,8 @@ class Selecteur:
             elif etat == "on" and self._route_vue_off:
                 self.verrou = None
                 self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
-        if etat == "goto":
-            self._roulait, self._boot_vu = (e,), False
-        elif etat == "arrived":        # jamais l'état d'un pilote qui renaît, même reçu avant l'issue
-            self._roulait, self._boot_vu = None, False
-        else:
-            self._manoeuvre_morte(now)
+        self.manoeuvre.etat(etat, e)
+        self._manoeuvre_morte(now)
 
     def sur_parole(self, texte, now: float) -> None:
         """Une parole ENTENDUE (chat_transcript, rôle david : ce que Didier a
@@ -726,7 +720,7 @@ class Selecteur:
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
         A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
         lui (_manoeuvre_morte, T160) ; hors manœuvre, rien."""
-        self._boot_vu = cause == "boot"
+        self.manoeuvre.cause(cause)
         self._manoeuvre_morte(now)
         if cause != "cmd":
             return
@@ -745,17 +739,12 @@ class Selecteur:
                           genre=VERROU_ROUTE)
 
     def _manoeuvre_morte(self, now: float) -> None:
-        """T160 (séance du 25/12) : un route_driver tué en pleine manœuvre ne publie jamais son issue
-        (route_goto_result) ; le corps restait « en plein geste » jusqu'au plafond, immobile, et la
-        bouche le répétait. Trois faits exigés, dans n'importe quel ordre (deux topics, deux nœuds) :
-        une manœuvre vue rouler, sans issue, la cause « boot », et la route SORTIE de « goto » — un
-        « goto » après la renaissance est un geste neuf, bien vivant. Aucune reprise, lubie comprise :
-        après un pilote des roues mort en manœuvre, c'est David qui relance (docs/operations.md)."""
-        if not self._boot_vu or self._roulait is None or self.route_state == "goto":
+        """Pilote de route mort en manœuvre (règle : manoeuvre.py, T160) : le geste est abandonné, et
+        aucune reprise, lubie comprise — c'est David qui relance (docs/operations.md)."""
+        mort, e = self.manoeuvre.morte(self.route_state), self.en_cours
+        if mort is None:
             return
-        mort, self._roulait, self._boot_vu = self._roulait[0], None, False
-        e = self.en_cours
-        if e is not None and e is mort and e.candidat.deplacement and e.candidat.action != "repartir":
+        if e is not None and e is mort[0] and e.candidat.deplacement and e.candidat.action != "repartir":
             if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
                 self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"),
                                   e.approche["parcouru"] or None, now)
@@ -794,7 +783,7 @@ class Selecteur:
         e = self.en_cours
         nom = payload.get("name") if isinstance(payload, dict) else None
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
-            self._roulait = None      # une issue est dite : la manœuvre n'est pas morte sans un mot (T160)
+            self.manoeuvre.issue()
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
         if e.nom_ordre is not None and nom != e.nom_ordre:

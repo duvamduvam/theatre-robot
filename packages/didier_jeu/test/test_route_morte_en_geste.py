@@ -4,7 +4,7 @@ route_goto_result n'arrive ; sa renaissance (cause latchée « boot ») doit fin
 Instants GRAVÉS (ticks de 0,1 s). Mutations (doivent rougir) :
   - « boot » ignoré -> test_boot_en_plein_geste_l_abandonne_tout_de_suite
   - reprise laissée armée -> test_il_ne_repart_pas_seul_mais_au_go_de_david
-  - `_roulait` posé sans attendre « goto » -> test_geste_neuf_accepte_avant_un_boot_tardif_reste_en_cours
+  - `Manoeuvre._roulait` posé sans attendre « goto » -> test_geste_neuf_accepte_avant_un_boot_tardif_reste_en_cours
   - route en « goto » non regardée -> test_boot_tardif_pendant_un_geste_neuf_qui_roule
   - reprise de la lubie laissée armée -> test_pilote_mort_pendant_le_pivot_d_une_lubie
 """
@@ -97,6 +97,15 @@ def test_david_remet_la_route_avant_que_le_boot_arrive():
     out = jouer([(1.1, accepte), (4.0, lambda s, t: s.sur_route_state("on", t)),
                  (4.2, lambda s, t: s.sur_route_cause("boot", t))])
     assert [t for t, _ in journal(out, "fin")] == [4.2]
+
+
+def test_boot_apres_une_issue_dite_garde_la_reprise():
+    # Le geste a échoué et l'a DIT ; un redémarrage plus tard n'est pas une mort en manœuvre.
+    def cale(s, t):
+        s.sur_goto_result({"name": "avancer", "result": "aborted", "reason": "stalled"}, t)
+        s.sur_route_state("off", t)
+    out = jouer([(1.1, accepte), (4.0, cale), (6.0, boot)], t1=60.0)
+    assert GO_DIDIER in [m for _, m in moves(out)]
 
 
 @pytest.mark.parametrize("instant", [5.0, 6.0])
