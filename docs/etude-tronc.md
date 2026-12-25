@@ -571,7 +571,7 @@ banc d'un axe.
 1. **Suspension verticale supprimée** : colonne fixe, il ne reste que les pneus.
 2. **Rack électronique à redessiner** autour de la colonne, entre câbles et ressorts.
 3. **Moteurs enfermés** : accès par la trappe du fond, chauffe à mesurer. L'angle mort des
-   lidars est levé en les plaçant en diagonale (calcul 2D, au loin).
+   lidars est levé en les plaçant à gauche et à droite sur un pied de 60 mm (calcul 2D, au loin).
 4. **Protection des doigts** près du public : le mécanisme apparent n'est admis qu'en atelier.
 5. **Masse du corps** toujours inconnue : elle fixe ressorts et accélération.
 6. Câble (matière, diamètre, ancrage) et bruit : au banc.
