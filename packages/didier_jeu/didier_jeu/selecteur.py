@@ -137,6 +137,7 @@ from theatre_contrats import corps_etat, impro
 from theatre_contrats.impro import PROPOSITION_ARRET
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
+from didier_jeu.manoeuvre import Manoeuvre
 from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
@@ -230,6 +231,7 @@ class Selecteur:
         self.tableau_recu = None               # dernier Tableau reçu (peut être périmé)
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
+        self.manoeuvre = Manoeuvre()
         self.animation_state = ""
         self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
         self.joues: Dict[str, float] = {}      # séquence -> dernier t joué (rotation)
@@ -692,6 +694,8 @@ class Selecteur:
             elif etat == "on" and self._route_vue_off:
                 self.verrou = None
                 self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
+        self.manoeuvre.etat(etat, e)
+        self._manoeuvre_morte(now)
 
     def sur_parole(self, texte, now: float) -> None:
         """Une parole ENTENDUE (chat_transcript, rôle david : ce que Didier a
@@ -714,7 +718,10 @@ class Selecteur:
         la cause à chaque `off` et RIEN au `on`, un verrou « console » restait donc
         posé après OFF/ON), levé quand la route revient à « on » ; un STOP console
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
-        A1, bloquant 3). « boot » : rien."""
+        A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
+        lui (_manoeuvre_morte, T160) ; hors manœuvre, rien."""
+        self.manoeuvre.cause(cause)
+        self._manoeuvre_morte(now)
         if cause != "cmd":
             return
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
@@ -730,6 +737,19 @@ class Selecteur:
             self._route_vue_off = self.route_state == "off"
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
+
+    def _manoeuvre_morte(self, now: float) -> None:
+        """Pilote de route mort en manœuvre (règle : manoeuvre.py, T160) : le geste est abandonné, et
+        aucune reprise, lubie comprise — c'est David qui relance (docs/operations.md)."""
+        mort, e = self.manoeuvre.morte(self.route_state), self.en_cours
+        if mort is None:
+            return
+        if e is not None and e is mort[0] and e.candidat.deplacement and e.candidat.action != "repartir":
+            if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
+                self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"),
+                                  e.approche["parcouru"] or None, now)
+            self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
+        self._desarmer_reprise("la route a redémarré en pleine manœuvre")
 
     def sur_seance(self, etat, now: float) -> None:
         """rehearsal/state (latché, régisseur) : {"seance": "attente"|"en_cours"|"terminee", …}.
@@ -761,9 +781,11 @@ class Selecteur:
 
     def sur_goto_result(self, payload, now: float) -> None:
         e = self.en_cours
+        nom = payload.get("name") if isinstance(payload, dict) else None
+        if e is None or e.nom_ordre is None or nom == e.nom_ordre:
+            self.manoeuvre.issue()
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
-        nom = payload.get("name") if isinstance(payload, dict) else None
         if e.nom_ordre is not None and nom != e.nom_ordre:
             # Issue d'un ordre ANTÉRIEUR (séance du 15/11 21:21) : pas la nôtre.
             self._journal("issue_ignoree", f"issue de « {nom} » ignorée : il attend celle de « {e.nom_ordre} »",
