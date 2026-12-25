@@ -542,8 +542,9 @@ d'abord ; abandon de l'objectif de 20 rad/s².
   caisson par une poulie de renvoi, fait un tour sur le tambour du moteur où il est ancré,
   et remonte à l'attache opposée. Deux moteurs suffisent alors que des câbles séparés en
   demandent trois.
-- **Moteurs sous le caisson** (demande de David), à plat au centre, au-dessus de la batterie,
-  elle-même abaissée de 55 mm (garde au sol 220 mm).
+- **Moteurs et batterie dans le caisson** (demande de David) : il descend de 110 mm entre les
+  roues, batterie au centre, un moteur de chaque côté, fond démontable (garde au sol 270 mm).
+  Chaque poulie de renvoi est tournée vers son tambour.
 - **Attaches à la hauteur du cardan** (z = 655 mm), à 160 mm de l'axe : la longueur de la
   boucle varie de 0,3 mm au plus sur toute la plage, un petit tendeur suffit.
 - **Le tangage est l'axe fixe du cardan** : le roulis ne tire pas sur la boucle du tangage.
@@ -559,7 +560,7 @@ d'abord ; abandon de l'objectif de 20 rad/s².
 | Alignement | rotules, jeu possible | tolérant |
 | Entretien | rotules | tension et usure du câble |
 | Rupture d'une liaison | axe libre, ressorts et butée | axe libre, ressorts et butée |
-| Place | au-dessus du caisson, autour de la colonne | dans le caisson et dessous, deux renvois par axe |
+| Place | au-dessus du caisson, autour de la colonne | dans le caisson, deux renvois par axe |
 
 **Pourquoi un brushless et pas un pas-à-pas** : il cède quand on pousse le corps, garde sa
 position et tient mieux sa force en vitesse. Un pas-à-pas à codeur suffit pour l'essai au
@@ -569,7 +570,7 @@ banc d'un axe.
 
 1. **Suspension verticale supprimée** : colonne fixe, il ne reste que les pneus.
 2. **Rack électronique à redessiner** autour de la colonne, entre câbles et ressorts.
-3. **Moteurs enfermés** : accès en déposant la batterie, chauffe à mesurer. L'angle mort des
+3. **Moteurs enfermés** : accès par la trappe du fond, chauffe à mesurer. L'angle mort des
    lidars est levé en les plaçant en diagonale (calcul 2D, au loin).
 4. **Protection des doigts** près du public : le mécanisme apparent n'est admis qu'en atelier.
 5. **Masse du corps** toujours inconnue : elle fixe ressorts et accélération.
