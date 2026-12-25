@@ -78,7 +78,7 @@ livraison » (page commandes AliExpress de David) ; RPLIDAR C1 annoncé chez le 
 | Relais Omron G5V-2 ×2, G5LE-1 ×2 | 4 | cartes | 2,50 € / 1,68 € HT (26/09) |
 | PTC radiaux de tête de nappe (maintien ≥ 0,5 A, ≤ 0,4 Ω) | 2 | Puissance ; choix non fait | non lu |
 | Embases 2EDG 5,08 **coudées**, même série que les fiches KF2EDGWB | 19 | pour que l'accouplement soit celui qui tient déjà sur le robot | non lu |
-| Petite logique et connectique des cartes : 74HC123, 74HC74, PCF8574P, L7805CV, L7809CV, 2N7000, BAT85 ×2, zener 5V1, BC327 ×4, embases RCA CI ×4, porte-fusibles CI 5×20 ×9, module PCF8574 HW-171, 100 nF / 1 µF | ~40 | liste de `cout-cartes.md` §3.3, **jamais chiffrée** ; 1 µF absent du kit MLCC commandé | non lu |
+| Petite logique et connectique des cartes : **74HCT123** (et pas 74HC123 : le Pi commande en 3,3 V), 74HC74, PCF8574P, L7805CV, L7809CV, 2N7000, BAT85 ×2, zener 5V1, BC327 ×4, embases RCA CI ×4, porte-fusibles CI 5×20 ×9, module PCF8574 HW-171, 100 nF / 1 µF | ~40 | liste de `cout-cartes.md` §3.3, **jamais chiffrée** ; 1 µF absent du kit MLCC commandé | non lu |
 | **Câble 6 mm²** rouge et noir (pack → fusible → relais → barres, G01) | ~3 m | stock : « un fil ≥ 4 mm² » non identifié → à vérifier, sinon acheter | non lu |
 | **Câble 4 mm²** orange et noir (SmartDrive), violet (ampli, 12 AWG selon Focal) | ~5 m | idem | non lu |
 | Fil **orange** et **violet** 1,5 / 0,75 mm² (code couleur du cahier : 6 fils orange, 5 violets) | 2 bobines | les 8 bobines du stock ont une section non lue et ces couleurs ne sont pas confirmées | non lu |
