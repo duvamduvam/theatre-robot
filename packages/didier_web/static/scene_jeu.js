@@ -19,7 +19,7 @@ const JAUGES = [["ennui", "ennui"], ["curiosite", "curiosité"], ["lubie", "lubi
 const temoinPresence = document.createElement("span");
 // total : premier reste_ms vu pour une échéance (fin_prevue_ms) = durée de la
 // barre ; l'intention ne porte pas la durée totale de l'action.
-const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1 };
+const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1, bugsSeuls: null };
 // État du corps (lot S2a, 27/11) : corps/etat, latché, republié par le sélecteur au plus tard
 // toutes les 2 s, et son `t_ms` change à chaque publication. Le `state` du pont arrive toutes
 // les 2 s : un brut inchangé depuis CORPS_MUET_MS (péremption de 3 s du contrat + une période du
@@ -66,6 +66,7 @@ function afficherJeu(msg) {
     afficherJauges(intention.jauges || {});
   }
   afficherCorps(valeurTopic(msg.topics, "corps/etat"));
+  afficherBugsSeuls(intention);
   afficherPaire(msg.jeu_paire);
   suivreStopJeu(brutIntention);
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
@@ -73,6 +74,16 @@ function afficherJeu(msg) {
     jeu.objets = brutObjets;
     remplirCibles();
   }
+}
+
+function afficherBugsSeuls(intention) {
+  // Interrupteur « Bugs tout seuls » : l'état vient du SÉLECTEUR (jeu/intention, bugs_seuls), jamais
+  // du clic. Jamais reçu, ou jeu muet (fraîcheur de la ligne « Corps ») : « ? ».
+  const dit = corpsFrais() && intention !== null && typeof intention === "object" ? intention.bugs_seuls : null;
+  jeu.bugsSeuls = typeof dit === "boolean" ? dit : null;
+  const bouton = $("bugs-seuls");
+  bouton.textContent = "Bugs tout seuls : " + (jeu.bugsSeuls === null ? "?" : jeu.bugsSeuls ? "ALLUMÉS" : "ÉTEINTS");
+  bouton.classList.toggle("bugs-allumes", jeu.bugsSeuls === true);
 }
 
 function afficherPaire(paire) {
@@ -251,6 +262,12 @@ function envoyerJeu(cmd, bouton) {
 
 document.querySelectorAll(".jeu-bouton").forEach((bouton) => {
   bouton.addEventListener("click", () => envoyerJeu(bouton.dataset.jeu, bouton));
+});
+// Pas un « .jeu-bouton » : un interrupteur, pas un ordre. État inconnu : le clic éteint.
+$("bugs-seuls").addEventListener("click", () => {
+  if (state.isWriter) {
+    envoyerSaisie("jeu/console", { cmd: "bugs_seuls", actif: jeu.bugsSeuls === false }, $("bugs-seuls"));
+  }
 });
 // T56 : l'accusé du gros STOP suit APRÈS l'envoi (écouteurs posés après celui d'envoyerJeu, une
 // erreur dans l'un n'arrête pas l'autre), à la même condition qu'envoyerJeu (avoir la main) ; le

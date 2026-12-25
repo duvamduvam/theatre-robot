@@ -21,8 +21,8 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 
 | Topic | Sens | Format |
 |---|---|---|
-| `jeu/console` | page scène → sélecteur | StringTime JSON `{"cmd": "va_la"\|"joue_avec"\|"ignore"\|"reviens"\|"plus_lent"\|"stop"\|"go", "cible"?, "presence": true}` ; la page envoie `{"presence": true}` à 2 Hz (battement) |
-| `jeu/intention` | sélecteur → page | **latché**, republié toutes les 0,5 s : `{"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms", "reste_ms", "verrou", "jauges", "proposition"?}` ; `"action": "rien"` au repos, jamais vide |
+| `jeu/console` | page scène → sélecteur | StringTime JSON `{"cmd": "va_la"\|"joue_avec"\|"ignore"\|"reviens"\|"plus_lent"\|"stop"\|"go", "cible"?, "presence": true}`, ou l'interrupteur `{"cmd": "bugs_seuls", "actif": true\|false}` (booléen strict ; ce n'est pas un ordre) ; la page envoie `{"presence": true}` à 2 Hz (battement) |
+| `jeu/intention` | sélecteur → page | **latché**, republié toutes les 0,5 s : `{"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms", "reste_ms", "verrou", "jauges", "bugs_seuls", "proposition"?}` (`bugs_seuls` : l'interrupteur, booléen ; absent en mode dégradé) ; `"action": "rien"` au repos, jamais vide |
 | `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david`. Le régisseur y est abonné par défaut, sans remap (L5-3) |
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué en cours, ou fini / coupé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
@@ -51,10 +51,15 @@ garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
 - **Joués par l'ennui** (I1b ; règles pures dans `bug.py`, chiffres sous `bug` de `reglages.yaml`) : dû et
   permis, un bug prend la place de l'expression spontanée. Il est **annoncé 2 s** sur `jeu/intention`
   (« BUG JOUÉ dans 2 s : … »), puis joué (ligne `bug_joue` du journal).
-  - *Permis* : séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un arrêt posé), ni
-    verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du corps sûr, 4 s après une parole
-    entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking` ni `speaking` (jamais reçu :
-    ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ; « ignore » aussi.
+  - *Interrupteur « Bugs tout seuls »* (page scène, groupe « Bugs joués ») : **éteint au démarrage**, et
+    de nouveau à tout verrou du corps sûr (arrêt d'urgence compris). Éteint : ni annonce ni bug lancé
+    par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
+    basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
+  - *Permis* : interrupteur allumé, séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un
+    arrêt posé), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
+    corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
+    ni `speaking` (jamais reçu : ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ;
+    « ignore » aussi.
   - *Fréquence* : 180 s entre deux, 3 par 15 min, bugs lancés à la main compris ; le plus ancien
     d'abord, jamais deux fois de suite le même.
   - *Coupé* (`animation` = `false`, une fois) par tout stop, l'arrêt d'urgence, un ordre de David même

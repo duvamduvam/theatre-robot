@@ -6,12 +6,14 @@ comme une expression, à sa place quand il est dû : annonce de bug.annonce_s su
 jeu, puis retour au repos. Rien d'autre ne change : ni reprise, ni verrou, ni demande au régisseur.
 Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug).
 
-- PERMIS (`refus`) : séance en cours, à l'arrêt, ni verrou de David ni corps sûr verrouillé (arrêt
+- INTERRUPTEUR (`allume`, décision de David du 22/11) : éteint au démarrage et à tout verrou du corps
+  sûr ; éteint, rien n'est annoncé ni lancé d'ici, et ce qui l'était s'arrête. Ce n'est pas un ordre.
+- PERMIS (`refus`) : interrupteur allumé, séance en cours, à l'arrêt, ni verrou de David ni corps sûr verrouillé (arrêt
   d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
   bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
-- COUPÉ en plein jeu (`arret`) : tout stop, corps sûr verrouillé, ordre de David (même refusé),
+- COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
   parole entendue, départ, fin de séance. Un bug lancé à la main n'est jamais coupé d'ici.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
@@ -54,6 +56,7 @@ class Bugs:
     def __init__(self, reglages) -> None:
         self.r = reglages
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
+        self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
@@ -69,6 +72,19 @@ class Bugs:
         self._t_coupe = now
         if de_david:
             self._t_stop = now
+
+    def basculer(self, actif) -> Tuple[str, str]:
+        """L'interrupteur de la page -> ligne du journal (type, pourquoi)."""
+        if not isinstance(actif, bool):
+            return "refus", f"interrupteur « bugs tout seuls » illisible ({actif!r}) : rien ne change"
+        self.allume = actif
+        return "interrupteur", f"David : bugs tout seuls {'allumés' if actif else 'éteints'}"
+
+    def corps_verrouille(self, now: float) -> bool:
+        """Corps sûr verrouillé, ou levé : calme, et interrupteur éteint (-> True s'il était allumé)."""
+        self.stop(now, True)
+        etait, self.allume = self.allume, False
+        return etait
 
     def ordre(self, now: float) -> None:
         self._t_coupe = now
@@ -114,6 +130,8 @@ class Bugs:
         engagement ; tout stop ou ordre reçu depuis l'arrête, même déjà levé ou refusé."""
         if not f.corps_libre:
             return "son corps est verrouillé par sécurité"
+        if not self.allume:
+            return "les bugs tout seuls sont éteints"
         if f.verrou or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
             return "David l'a arrêté"
         if not f.seance:

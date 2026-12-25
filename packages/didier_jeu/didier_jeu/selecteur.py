@@ -145,7 +145,7 @@ from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET
 from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
                                         CHAT_MOVE_REPLY_DERNIERE)
 from theatre_contrats import seance
-from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
+from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
 
@@ -305,7 +305,8 @@ class Selecteur:
         out = {"action": action, "cible": cible, "pourquoi": self.pourquoi_courant,
                "t_ms": int(now * 1000), "fin_prevue_ms": int(fin * 1000) if fin else None,
                "reste_ms": int(max(0.0, fin - now) * 1000) if fin else None,
-               "verrou": self.verrou_david, "jauges": self.pulsions.jauges()}
+               "verrou": self.verrou_david, "jauges": self.pulsions.jauges(),
+               "bugs_seuls": self.bugs.allume}
         if self.reprise is not None:
             out["proposition"] = "repartir ?"
         return out
@@ -619,6 +620,9 @@ class Selecteur:
         if cmd not in CONSOLE_CMDS:
             self._journal("refus", f"ordre de la console inconnu ({cmd!r})", source="console")
             return
+        if cmd == BUGS_SEULS:       # un interrupteur, pas un ordre : ni verrou, ni engagement, ni ordre suspendu
+            self._journal(*self.bugs.basculer(payload.get("actif")))
+            return
         cible = payload.get("cible")
         cible = str(cible) if isinstance(cible, (str, int)) and str(cible) else None
         self._oublier_suspendu("David donne un nouvel ordre")   # n'importe lequel (seconde relecture)
@@ -749,7 +753,9 @@ class Selecteur:
             self._journal("corps_sur", f"état du corps sûr illisible ({str(payload)[:80]!r}) : le précédent est gardé")
             return
         if lu.verrouille or (self.corps_sur is not None and self.corps_sur.verrouille):
-            self.bugs.stop(now, True)       # état publié au changement seul : le calme part aussi de la levée
+            # Publié au changement seul : le calme part aussi de la levée.
+            if self.bugs.corps_verrouille(now):
+                self._journal("interrupteur", "corps verrouillé par sécurité → bugs tout seuls éteints")
         self.corps_sur = lu
         self.retenue.observer(lu, now)
 

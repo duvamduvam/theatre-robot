@@ -148,7 +148,7 @@ mesure se prend sur le corps simulé, pas sur les ordres envoyés :
 | B4 | il ne roule pas | aucune vitesse non nulle envoyée aux roues, position du robot inchangée |
 | B5 | il finit bien | durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à `default` |
 | B6 | il se coupe | « stop » au milieu : tout revient au repos en moins de 1 s |
-| B7 | il part seul | Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop » |
+| B7 | il part seul | interrupteur « Bugs tout seuls » allumé, Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop », aucun interrupteur éteint (son état au démarrage) |
 
 B1 à B6 se jouent pour chacun des huit bugs, B7 une seule fois. Un bug dont le fichier change
 repasse l'épreuve.

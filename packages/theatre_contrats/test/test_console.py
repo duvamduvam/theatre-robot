@@ -4,5 +4,5 @@ from theatre_contrats import console
 
 
 def test_commandes_gravees():
-    assert console.CMDS == ("va_la", "joue_avec", "ignore", "reviens", "plus_lent", "stop", "go")
-    assert (console.STOP, console.GO) == ("stop", "go")
+    assert console.CMDS == ("va_la", "joue_avec", "ignore", "reviens", "plus_lent", "stop", "go", "bugs_seuls")
+    assert (console.STOP, console.GO, console.BUGS_SEULS) == ("stop", "go", "bugs_seuls")
