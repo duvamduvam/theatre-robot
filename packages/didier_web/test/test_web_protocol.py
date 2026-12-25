@@ -1139,6 +1139,84 @@ def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch)
     assert noeud.flux_perception.snapshot()[0] is None
 
 
+def _pont_deux_vues(pont, monkeypatch):
+    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw",
+                        exterior_face_topic="camera_face/image_raw")
+
+
+def _cameras_exterieures(noeud):
+    return sorted(t for t in noeud.abonnements if t.startswith(("camera_ext/", "camera_face/")))
+
+
+_IMAGE = types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12))
+
+
+def test_une_seule_camera_exterieure_abonnee_et_dos_par_defaut(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
+                        ("face", "camera_face/image_raw")):
+        noeud.choisir_vue_exterieure(vue)
+        noeud.reveil_exterieur.rappel()         # le thread spin
+        assert _cameras_exterieures(noeud) == [camera]
+        qos = noeud.abonnements[camera].qos
+        assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+
+
+def test_l_abonnement_n_est_remplace_que_par_le_thread_spin(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    noeud.choisir_vue_exterieure("face")        # le thread asyncio : réveil seulement
+    assert noeud.reveil_exterieur.reveils == 1
+    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    noeud.choisir_vue_exterieure("face")        # même vue : rien
+    assert noeud.reveil_exterieur.reveils == 1
+
+
+def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    ancien = noeud.abonnements["camera_ext/image_raw"].rappel
+    ancien(_IMAGE)
+    assert noeud.flux_exterieur.snapshot()[0] is not None
+    noeud.choisir_vue_exterieure("face")
+    assert noeud.flux_exterieur.snapshot()[0] is None
+    ancien(_IMAGE)                              # frame tardive de l'ancienne caméra
+    assert noeud.flux_exterieur.snapshot()[0] is None
+    noeud.reveil_exterieur.rappel()
+    noeud.abonnements["camera_face/image_raw"].rappel(_IMAGE)
+    assert noeud.flux_exterieur.snapshot()[0][:2] == b"\xff\xd8"
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    # Les paramètres du banc s'accumulent d'un nœud à l'autre : les vides sont écrits.
+    dos_seul = _creer_noeud(pont, monkeypatch, exterior_face_topic="")
+    sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
+
+    async def statuts(n, *chemins):
+        async with TestServer(pont.build_app(n)) as serveur, TestClient(serveur) as client:
+            return [(await client.get(c)).status for c in chemins]
+
+    async def scenario():
+        for mauvaise in ("profil", "", "FACE"):
+            assert await statuts(noeud, "/exterior?vue=" + mauvaise) == [400]
+        assert noeud.choix_exterieur[0] == "dos"
+        assert await statuts(noeud, "/exterior?vue=face") == [503]   # pas encore d'image
+        assert noeud.choix_exterieur[0] == "face"
+        assert await statuts(noeud, "/exterior") == [503]            # ré-essai : ne bascule pas
+        assert noeud.choix_exterieur[0] == "face"
+        assert await statuts(noeud, "/exterior?vue=dos") == [503]
+        assert noeud.choix_exterieur[0] == "dos"
+        assert await statuts(dos_seul, "/exterior?vue=face") == [404]
+        assert dos_seul.choix_exterieur[0] == "dos"
+        assert await statuts(sans, "/exterior?vue=face", "/exterior?vue=profil") == [404, 404]
+        assert _cameras_exterieures(sans) == []
+
+    asyncio.run(scenario())
+
+
 def test_derniere_frame_jpeg_throttle(pont):
     flux = pont.DerniereFrameJpeg(10)   # 10 i/s : une frame admise par 0,1 s
     assert flux.admettre(1.0) is True

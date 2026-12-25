@@ -863,7 +863,8 @@ SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.
 SIM_MONDE = ["Dockerfile", "entree.sh"]
 # A0-4 (20/11) : + la configuration du corps sûr pour la sim, montée dans le conteneur robot.
-SIM_ROBOT = ["corps_sur.yaml", "entree.sh"]
+# B1 : le lecteur des sons de séquence du banc, et son pendant muet.
+SIM_ROBOT = ["corps_sur.yaml", "entree.sh", "mpg123", "mpg123-muet"]
 # L2b : l'ancien banc mono-conteneur (banc-robot/) et le compose x86 du banc vision sont supprimés ;
 # banc-vision/ ne garde que l'alias ALSA et l'outil de réglage du casque.
 BANC_VISION = ["asound-pc.conf", "audio_banc.py", "audio_veille.py"]   # + veille de l'onglet Audio (22/11)

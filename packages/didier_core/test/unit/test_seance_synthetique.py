@@ -5,6 +5,7 @@ import importlib.util
 import json
 import math
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -258,11 +259,55 @@ def test_faux_aplay_fichier_illisible_code_1(tmp_path):
     assert absent.returncode == 1
 
 
-def test_la_surcouche_muet_monte_les_deux_faux_et_rien_d_autre():
+def test_la_surcouche_muet_monte_les_trois_faux_et_rien_d_autre():
     import yaml
     c = yaml.safe_load((SIM / "docker-compose.muet.yml").read_text(encoding="utf-8"))
-    assert c == {"services": {"vision": {"volumes": [
-        "./tete/arecord:/usr/local/bin/arecord:ro", "./tete/aplay:/usr/local/bin/aplay:ro"]}}}
+    assert c == {"services": {
+        "vision": {"volumes": ["./tete/arecord:/usr/local/bin/arecord:ro",
+                               "./tete/aplay:/usr/local/bin/aplay:ro"]},
+        "robot": {"volumes": ["./robot/mpg123-muet:/usr/local/bin/mpg123:ro"]}}}
+
+
+def test_seance_muette_aucun_son_de_sequence_le_muet_remplace_le_lecteur_du_banc():
+    """Promesse faite à David (bureau partagé) : compose fusionne les volumes par CIBLE, la
+    dernière surcouche gagne ; chaque lecteur posé par le banc dans le robot doit être recouvert."""
+    import yaml
+    def volumes(nom):
+        return yaml.safe_load((SIM / nom).read_text(encoding="utf-8"))["services"]["robot"]["volumes"]
+    fusion = {v.split(":")[1]: v.split(":")[0]
+              for v in volumes("docker-compose.banc.yml") + volumes("docker-compose.muet.yml")}
+    assert fusion["/usr/local/bin/mpg123"] == "./robot/mpg123-muet"
+    assert [c for c in fusion if c.startswith("/usr/local/bin/")] == ["/usr/local/bin/mpg123"]
+
+
+def _faux_ffplay(tmp_path):
+    (tmp_path / "ffplay").write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$SDL_AUDIODRIVER" "${PULSE_SINK-}" "$@" > "$TRACE"\n')
+    (tmp_path / "ffplay").chmod(0o755)
+    return {"PATH": f"{tmp_path}:/usr/bin:/bin", "TRACE": str(tmp_path / "trace")}
+
+
+def test_le_muet_du_robot_ne_lance_aucun_lecteur(tmp_path):
+    env = _faux_ffplay(tmp_path)
+    p = subprocess.run([str(SIM / "robot/mpg123-muet"), "-o", "alsa:hw:0,0", "-q", "x.wav"],
+                       env=env, capture_output=True, timeout=10)
+    assert (p.returncode, p.stdout, p.stderr) == (0, b"", b"") and not (tmp_path / "trace").exists()
+
+
+@pytest.mark.parametrize("device, attendu", [
+    ("@DEFAULT_SINK@", ""),
+    ("bluez_output.40_9C.1", "bluez_output.40_9C.1")])
+def test_le_lecteur_du_banc_joue_sur_la_sortie_de_la_voix(tmp_path, device, attendu):
+    env = _faux_ffplay(tmp_path)
+    conf = (SIM / "banc-vision/asound-pc.conf").read_text(encoding="utf-8")
+    copie = tmp_path / "asound.conf"
+    copie.write_text(re.sub(r'(pcm\.mixette \{[^}]*?device ")[^"]*', rf"\g<1>{device}", conf))
+    lecteur = tmp_path / "mpg123"
+    lecteur.write_text((SIM / "robot/mpg123").read_text(encoding="utf-8").replace("/etc/asound.conf", str(copie)))
+    subprocess.run(["sh", str(lecteur), "-o", "alsa:hw:0,0", "-q", "/x/begaiement.wav"],
+                   env=env, check=True, timeout=10)
+    assert (tmp_path / "trace").read_text().splitlines() == [
+        "pulse", attendu, "-nodisp", "-autoexit", "-loglevel", "error", "/x/begaiement.wav"]
 
 
 def test_seance_chantiers_muet_pose_la_surcouche_et_saute_l_audio():

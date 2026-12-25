@@ -33,11 +33,34 @@ let fluxPerception = null;
 // Flux « vu de l'extérieur » (lecture seule) : même mécanique que la perception.
 let fluxExterieur = null;
 
+// Deux caméras au choix (« De dos » / « De face »), une seule rendue : la vue ne part au
+// serveur (?vue=) qu'au chargement et sur un clic, JAMAIS dans les ré-essais automatiques.
+// Deux onglets sur des vues différentes : le dernier clic gagne, sans bascule en boucle.
+const CLE_VUE_EXTERIEURE = "sceneVueExterieure";
+
 function installerExterieur() {
-  fluxExterieur = creerFluxMjpeg("exterieur", "exterieur-placeholder",
-                                 () => urlHttp("/exterior?ts=" + Date.now()));
+  let vue = localStorage.getItem(CLE_VUE_EXTERIEURE) === "face" ? "face" : "dos";
+  let aDemander = true;
+  const bouton = $("btn-exterieur-vue");
+  const libeller = () => { bouton.textContent = vue === "face" ? "De face" : "De dos"; };
+  libeller();
+  fluxExterieur = creerFluxMjpeg("exterieur", "exterieur-placeholder", () => {
+    const demande = aDemander ? "&vue=" + vue : "";
+    aDemander = false;
+    return urlHttp("/exterior?ts=" + Date.now() + demande);
+  });
   fluxExterieur.charge = false;
-  $("btn-exterieur-refresh").addEventListener("click", () => fluxExterieur.charger());
+  const recharger = () => {
+    aDemander = true;
+    fluxExterieur.charger();
+  };
+  $("btn-exterieur-refresh").addEventListener("click", recharger);
+  bouton.addEventListener("click", () => {
+    vue = vue === "face" ? "dos" : "face";
+    localStorage.setItem(CLE_VUE_EXTERIEURE, vue);
+    libeller();
+    recharger();
+  });
 }
 
 function installerPerception() {

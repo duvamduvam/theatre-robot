@@ -1,0 +1,4 @@
+#!/bin/sh
+# Faux `mpg123` du robot en séance muette (docker-compose.muet.yml) : AUCUN son de séquence ne
+# sort. Rien à simuler : la durée d'un son vient de audios-data.json, pas du lecteur.
+exit 0

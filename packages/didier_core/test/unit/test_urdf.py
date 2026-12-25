@@ -117,6 +117,19 @@ def test_gz_one_position_controller_per_servo(gz_urdf):
         assert plugin.find("topic").text == "/{}/position".format(name)
 
 
+def test_gz_servo_freine_sur_sa_cible(gz_urdf):
+    """Sans cmd_max, gz demande erreur/pas de temps : le cou montait à 85° pour 30° demandés
+    (mesuré le 25/12). La borne reste SOUS la vitesse limite du joint (3 et 5 rad/s)."""
+    bornes = {p.find("joint_name").text: (float(p.find("cmd_min").text), float(p.find("cmd_max").text))
+              for p in _gz_plugins(gz_urdf)
+              if p.get("name") == "gz::sim::systems::JointPositionController"}
+    assert bornes == {"neck": (-2.9, 2.9), "left_arm": (-2.9, 2.9), "right_arm": (-2.9, 2.9),
+                      "left_eye": (-4.8, 4.8), "right_eye": (-4.8, 4.8)}
+    limites = {j.get("name"): float(j.find("limit").get("velocity"))
+               for j in gz_urdf.findall("joint") if j.get("name") in bornes}
+    assert all(bornes[nom][1] < limites[nom] for nom in SERVO_JOINTS)
+
+
 # ======== Lidar simulé (spec A0 §8.1) : caractéristiques du RPLIDAR C1, GRAVÉES ========
 
 def _capteur_lidar(gz_urdf):
@@ -178,6 +191,58 @@ def test_gz_lidar_pose_egale_a_celle_du_corps_sur_de_la_sim(gz_urdf):
     assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.33, 0.0, 0.0)
     # Plan de balayage : z du lidar + 0,23 (base_link au-dessus du sol) = 0,25 m.
     assert lidar["hauteur_plan_m"] == round(z + 0.23, 2) == 0.25
+
+
+def _projeter(point, origine, horizontal_fov):
+    """Pixel (u, v) d'un point du repère base_link dans une caméra 640x480 posée en `origine`
+    (élément URDF) : elle regarde le +x de son lien, tourné du lacet puis de la plongée."""
+    import math
+    pos = [float(v) for v in origine.get("xyz").split()]
+    roulis, plongee, lacet = (float(v) for v in origine.get("rpy").split())
+    assert roulis == 0.0
+    dx, dy, dz = (p - q for p, q in zip(point, pos))
+    avant = math.cos(lacet) * dx + math.sin(lacet) * dy
+    gauche = -math.sin(lacet) * dx + math.cos(lacet) * dy
+    profondeur = math.cos(plongee) * avant - math.sin(plongee) * dz
+    haut = math.sin(plongee) * avant + math.cos(plongee) * dz
+    focale = 320 / math.tan(horizontal_fov / 2)
+    assert profondeur > 0
+    return 320 - focale * gauche / profondeur, 240 - focale * haut / profondeur
+
+
+def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
+    """Vue « De face » (25/12) : pose gravée, et projection calculée des points à voir."""
+    import math
+    joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "face_camera_joint")
+    assert joint.find("parent").get("link") == "base_link"
+    origine = joint.find("origin")
+    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.15 -2.79")
+    capteur = next(g for g in gz_urdf.findall("gazebo")
+                   if g.get("reference") == "face_camera_link").find("sensor")
+    fov = float(capteur.findtext("camera/horizontal_fov"))
+    assert (fov, capteur.findtext("topic"), capteur.findtext("update_rate")) == (
+        0.8, "camera_face/image_raw", "5")
+    tete = [(0.115 * math.cos(i * math.pi / 8), 0.115 * math.sin(i * math.pi / 8), z)
+            for i in range(16) for z in (0.86, 1.065)]
+    yeux = [(x, cote * 0.15 + dy, 1.10 + dz) for cote in (1, -1) for x in (-0.08, 0.04)
+            for dy in (-0.05, 0.05) for dz in (-0.05, 0.05)]
+    # Bouts de bras : pendants, puis à l'horizontale devant et derrière (course du servo).
+    bras = [(x, cote * 0.24, z) for cote in (1, -1)
+            for x, z in ((0.0, 0.275), (0.465, 0.74), (-0.465, 0.74))]
+    base = [(x, y, 0.1) for x in (-0.281, 0.281) for y in (-0.246, 0.246)]
+    for point in tete + yeux + bras + base:
+        u, v = _projeter(point, origine, fov)
+        assert 20 <= u <= 620 and 20 <= v <= 460, "{} hors cadre : ({:.0f}, {:.0f})".format(point, u, v)
+
+
+def test_gz_les_deux_cameras_exterieures_sont_paresseuses():
+    """Sans `lazy`, le pont abonne gz en permanence et le CPU rend les deux caméras."""
+    import yaml
+    conf = os.path.join(PACKAGES_DIR, "didier_sim", "config", "gz_bridge.yaml")
+    with open(conf, encoding="utf-8") as f:
+        ponts = {p["ros_topic_name"]: p for p in yaml.safe_load(f)}
+    for topic in ("camera_ext/image_raw", "camera_face/image_raw"):
+        assert (ponts[topic]["gz_topic_name"], ponts[topic]["lazy"]) == (topic, True)
 
 
 def test_yeux_en_lacet_comme_le_vrai_robot(urdf):
