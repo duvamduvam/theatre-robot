@@ -34,12 +34,17 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
 - `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ; `direction`
   (ce que la bouche dit après, lot I1) facultative.
 
+AVIS DE DAVID (lot B2 bis, étude §8 étage 2) : champ `avis` de l'entrée du bug au registre des
+validations de sim, écrit par didier_web.validation_sim, attaché à l'empreinte du FICHIER (modifié,
+l'avis tombe). « a_refaire » : Didier ne le joue plus de lui-même (didier_jeu) ; « garder » : exigé
+sur le vrai robot EN PLUS de la marque (`garde_par_david`, lu par AnimationManager).
+
 Python PUR, stdlib + theatre_contrats.donnees.
 """
 import json
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from theatre_contrats import donnees
 
@@ -60,6 +65,9 @@ ARRET = "stop"                                # retour au repos propre à chaque
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
 DIRECTION_MAX_CHARS = 200
+AVIS_GARDER, AVIS_A_REFAIRE = "garder", "a_refaire"   # « pas encore vu » = pas d'avis au registre
+AVIS = (AVIS_GARDER, AVIS_A_REFAIRE)
+NOTE_MAX_CHARS = 120
 
 
 def est_bug_joue(sequence: object) -> bool:
@@ -212,6 +220,42 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     _repos_retabli(sequence.get("faces"), references["expressions"], "faces", erreurs)
     _repos_retabli(sequence.get("robot_lights"), references["robot_lights"], "robot_lights", erreurs)
     return erreurs
+
+
+# ================================================================ avis de David (lot B2 bis)
+def avis_valide(valeur: object, note: object) -> bool:
+    return valeur in AVIS and isinstance(note, str) and len(note) <= NOTE_MAX_CHARS
+
+
+def avis_en_cours(registre: Dict[str, Any], nom: str, empreinte: Optional[str]) -> Optional[Dict[str, str]]:
+    """L'avis {valeur, note, empreinte} de David sur la version `empreinte` du bug `<dossier>/<nom>` ;
+    None = pas encore vu (ou modifié depuis). Hors forme = ValueError : on ne devine pas un avis."""
+    entree = registre["sequence"].get(nom, {})
+    avis = entree.get("avis") if isinstance(entree, dict) else entree
+    if avis is None:
+        return None
+    if not (isinstance(avis, dict) and avis_valide(avis.get("valeur"), avis.get("note"))
+            and isinstance(avis.get("empreinte"), str)):
+        raise ValueError("avis illisible au registre : {}".format(nom))
+    return avis if avis["empreinte"] == empreinte else None
+
+
+def lire_avis(data_dir: "os.PathLike[str] | str", ids: Iterable[str]) -> Dict[str, Optional[Dict[str, str]]]:
+    """{id: avis en cours ou None} des bugs `ids`, relu DU DISQUE (registre et séquences). Lève OSError
+    ou ValueError si le registre ou une séquence est illisible."""
+    registre = donnees.lire_registre(data_dir)
+    noms = {id_: "{}/{}".format(DOSSIER, id_) for id_ in ids}
+    return {id_: avis_en_cours(registre, nom, donnees.empreinte_contenu("sequence", nom, data_dir))
+            for id_, nom in noms.items()}
+
+
+def garde_par_david(registre: Dict[str, Any], nom: str, empreinte: str) -> bool:
+    """Vrai seulement si David a dit « garder » de cette version ; le doute ne fait pas bouger."""
+    try:
+        avis = avis_en_cours(registre, nom, empreinte)
+    except ValueError:
+        return False
+    return avis is not None and avis["valeur"] == AVIS_GARDER
 
 
 # ================================================================ inventaire du dossier

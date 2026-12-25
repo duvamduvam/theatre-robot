@@ -60,7 +60,7 @@ Invalid payloads are rejected with an explicit ERROR log naming the topic
 | `data_edit` | `data_edit_node` (`didier_web`) | `{"id": "a1", "kind": "sequence", "mode": "replace", "name": "eternel-show/parle", "content": {…}, "base_sha256": "…"}` | **Edit request**, lot L1d. Volatile (`qos.volatile(10)` both sides), **never latched** (a replayed request would rewrite an old edit). ≤ 131 072 bytes. Written only when the node's `enabled` is true (`DATA_EDIT` flag, OFF by default everywhere) ; otherwise answered `edition_desactivee`. See « Data editing through the robot » below. |
 | `data_edit_result` | `data_edit_node` (`didier_web`) | `{"id": "a1", "ok": true, "code": "ok", "detail": [], "kind": "sequence", "name": "…", "mode": "replace", "sha256": "…", "sauvegarde": "json/backup/…", "avertissements": ["a_rejouer_en_sim"]}` | **Verdict**, lot L1d, volatile, seen by ALL : `animations_node` (sequence), `lights_node` / `face_sim` (expression, image ; lights_node also light, brick) and `leds_sim_node` (light, brick) re-read the written file on `ok` (hot reload, the message carries no content). |
 | `validation_sim` | `validation_sim_node` (`didier_web`, **SIM ONLY**, refuses outside domain 43) | `{"kind": "sequence", "name": "eternel-show/parle", "ok": true, "code": "tamponnee", "detail": []}` (+ `"id"` when answering a wheel validation request) | **Sim gate verdict**, lot L1d-2, volatile. One per thing played (whatever the trigger) and per wheel validation request. See « Sim gate » below. |
-| `validation_sim_demande` | page scène (L1d-3), scripts | `{"id": "v1", "name": "eternel-show/trip"}` | **Wheel validation request** (« Valider les roues pour le robot »), lot L1d-2, volatile, sim only. Accepted only if the current version was played to the end in sim (`non_rejouee` otherwise). |
+| `validation_sim_demande` | page scène (L1d-3), scripts | `{"id": "v1", "name": "eternel-show/trip"}` | **Wheel validation request** (« Valider les roues pour le robot »), lot L1d-2, volatile, sim only. Accepted only if the current version was played to the end in sim (`non_rejouee` otherwise). With `"avis": "garder"\|"a_refaire"` and `"note"` (≤ 120 chars, may be empty) in addition : **David's opinion on a played bug** (lot B2 bis), see « Sim gate ». |
 | `roues_refusees` | `animations_node` | `{"name": "trip", "raison": "non_validee_sim"}` | **Play gate**, lot L1d-2, volatile : a wheel track not validated in sim is built EMPTY on the robot (the rest of the sequence plays) ; WARNING in the log. |
 
 Other inputs: `/vision/person` (`PointStamped`, from the vision Pi) feeds
@@ -105,6 +105,12 @@ Nothing modified reaches the real robot without having been played in sim. Regis
 `data/json/validations-sim.json` (versioned ; `indent=1`, sorted keys ; written ONLY in sim by
 `validation_sim_node`, never by hand) : `{"version": 1, "sequence": {"<dossier>/<nom>": {"rejeu",
 "roues", "origine_roues": "sim"|"heritee"}}, "expression": {"<nom>": {"rejeu"}}, "lumiere": {…}}`.
+A played bug may also carry `"avis": {"valeur": "garder"|"a_refaire", "note", "empreinte"}` (lot B2 bis,
+contract `theatre_contrats.bugs_joues`) : David's opinion on THAT version of the file (`empreinte` =
+`empreinte_contenu`) ; file modified, `apres_protocole_camera` included → the opinion lapses. It is not a
+stamp : never required by the barriers below, and no replay needed. `a_refaire` → the selector skips the
+bug ; on the real robot, `animations_node` plays a bug only with `apres_protocole_camera: false` AND
+`garder` on the loaded version.
 Fingerprints : `theatre_contrats.donnees.empreinte_contenu` / `empreinte_roues`.
 
 - **Stamp `rejeu`** (observer, whatever triggered the play) : sequence — `animation_state` goes to
@@ -117,7 +123,8 @@ Fingerprints : `theatre_contrats.donnees.empreinte_contenu` / `empreinte_roues`.
   `interrompue`, `trop_longue`, `erreur_journal`, `noeud_absent`, `roues_sans_cmd_vel`,
   `roues_non_arretees`, `absente`, `homonyme` (same bare name in two folders : never stamped),
   `erreur_ecriture` ; wheel request — `roues_validees`, `deja_validees` (ok), `non_rejouee`,
-  `sans_roues`, `absente`, `nom_invalide`, `payload_invalide`, `erreur_ecriture`.
+  `sans_roues`, `absente`, `nom_invalide`, `payload_invalide`, `erreur_ecriture` ; opinion — `avis_note`
+  (ok), `avis_invalide`, `pas_un_bug`, `absente`, `nom_invalide`, `payload_invalide`, `erreur_ecriture`.
 - **Barriers** : host test `test_validations_sim.py` (every element stamped, every wheel track
   validated, no orphan) ; `python3 -m theatre_contrats.donnees non-validees <data>` (exit 1 if
   anything waits — read by the Ansible guard, L1d-4) ; on the robot, `animations_node` parameter
@@ -205,7 +212,8 @@ source (W1 à venir).
   `{name, content, sha256}` (`content` en base64 pour une image ; `sha256` = le
   `base_sha256` d'un `replace`). Kind hors liste, nom hors forme (`nom_valide`) ou absent → 404.
   `GET /api/bugs-joues` (lot I0, 22/11, LECTURE SEULE, `lecture_donnees.bugs_joues(data_dir)`) :
-  `{"acceptes": [{id, desc, apres_protocole_camera, duree_s, direction, pistes}], "refuses": [{chemin, erreurs}]}`
+  `{"acceptes": [{id, desc, apres_protocole_camera, duree_s, direction, pistes, avis}], "refuses": [{chemin, erreurs}], "avis_erreur"}`
+  (`avis` : celui de David sur cette version, ou `null` ; `avis_erreur` : registre illisible, sinon `null`)
   — les bugs joués jugés par `theatre_contrats.bugs_joues` ; la page joue un bug par `cmd`
   `animation` = `id`.
   `GET /api/audio` (22/11, SIM-ONLY : 404 hors domaine 43, LECTURE SEULE) : verdict de l'onglet
@@ -282,6 +290,7 @@ source (W1 à venir).
 | `drive` | `x: float`, `z: float` (∈ [-1, 1]) | **SIM-ONLY.** Consigne de pilotage roues normalisée (x = linéaire avant/arrière, z = angulaire). Voir bloc pilotage ci-dessous. |
 | `data_edit` | `demande: {id, kind, mode, name, content, base_sha256?}` | **Lot L1d-3**, writer seul. Publie la demande, en JSON compact, sur `data_edit` (format et codes : § « Data editing through the robot »). Le pont ne juge que l'enveloppe (objet, `id` texte non vide) et la taille (≤ 131 072 octets UTF-8, `DATA_EDIT_TAILLE_MAX`, égale à celle de l'écrivain par test) ; le reste est jugé par le robot. Publisher créé SEULEMENT si `data_edit_enabled` (drapeau `DATA_EDIT`), sinon `err`. `ack` = publiée ; le verdict arrive par le flux `data_edit_result`, même `id`. |
 | `valider_roues` | `id: str`, `name: "<dossier>/<nom>"` | **Lot L1d-3, SIM-ONLY**, writer seul. Publie `{id, name}` sur `validation_sim_demande` (publisher créé seulement en domaine 43, sinon `err`) ; verdict par le flux `validation_sim`, même `id`. |
+| `avis_bug` | `id: str`, `name: "bugs-joues/<id>"`, `avis: "garder" \| "a_refaire"`, `note: str` (≤ 120, vide permise) | **Lot B2 bis, SIM-ONLY**, writer seul. Même topic, même publisher et même verdict que `valider_roues`. |
 | `audio_banc` | `action: "tester" \| "redetecter"` (liste fermée) | **22/11, SIM-ONLY**, writer seul. Relayé à la veille audio de l'hôte (pas un topic) : `tester` = bip par la chaîne de la voix ; `redetecter` = `audio_banc.py choisir auto --sans-redemarrer`, puis, à sa fin, `chat` `off` → `on` si la parole était active (le micro de la tête se rouvre sur le nouveau choix). `ack` = fait / lancée ; détail par `GET /api/audio`. Veille injoignable ou refus → `err`. |
 
 `data_edit` et `validation_sim_demande` ne sont dans AUCUNE whitelist : un `cmd` ne peut pas

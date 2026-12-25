@@ -57,7 +57,7 @@ from theatre_contrats import stringtime, topics
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import bugs_joues, candidates, charger_deplacements, par_emploi
+from didier_jeu.repertoire import bugs_a_refaire, bugs_joues, candidates, charger_deplacements, par_emploi
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -106,6 +106,7 @@ def main(args=None):
             if graine < 0:
                 graine = random.SystemRandom().randrange(2 ** 31)
             self.journal = None
+            self._erreur_avis = None   # dernière lecture des avis sur les bugs : dite une fois
             self._compteur = {"sans_pourquoi": 0}   # lignes sans pourquoi (bugs), comptées
             try:
                 self.journal = Journal(p("journal_dir"))
@@ -148,6 +149,7 @@ def main(args=None):
                 try:
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
+                    self.sel.bugs.a_refaire = self._bugs_a_refaire
                     demarrage["bugs_joues"] = [b.id for b in inventaire.acceptes]
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
                 except (OSError, ValueError) as e:
@@ -184,6 +186,20 @@ def main(args=None):
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()
+
+        def _bugs_a_refaire(self):
+            """Bugs marqués « à refaire » par David (B2 bis), lus au registre à chaque choix : pris en
+            compte sans redémarrer. Illisible = None (aucun bug seul), dit une fois au journal."""
+            erreur, ids = None, None
+            try:
+                ids = bugs_a_refaire(self.get_parameter("sequences_dir").value,
+                                     [b.id for b in self.sel.bugs.inventaire])
+            except (OSError, ValueError) as e:
+                erreur = str(e)
+            if erreur is not None and erreur != self._erreur_avis:
+                self._journaliser("refus", {"pourquoi": f"avis de David sur les bugs illisibles : aucun bug joué seul ({erreur})"})
+            self._erreur_avis = erreur
+            return ids
 
         # --- entrées ------------------------------------------------------
         def _json(self, handler, brut=False):

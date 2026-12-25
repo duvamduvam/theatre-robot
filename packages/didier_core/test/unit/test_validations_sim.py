@@ -9,7 +9,7 @@ roues pour le robot » pour chaque piste roues touchée). Mode d'emploi : docs/o
 """
 import os
 
-from theatre_contrats import donnees
+from theatre_contrats import bugs_joues, donnees
 
 # data/ du mono-dépôt (données du robot, L1e-4b) ; le test vit dans packages/didier_core/test/unit.
 DATA_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -27,7 +27,11 @@ def test_registre_present_et_au_format():
     with open(REGISTRE, "rb") as f:
         assert f.read() == donnees.serialiser_registre(registre)
     for nom, entree in registre["sequence"].items():
-        assert set(entree) <= {"rejeu", "roues", "origine_roues"}, nom
+        assert set(entree) <= {"rejeu", "roues", "origine_roues", "avis"}, nom
+        # Avis de David sur un bug joué (lot B2 bis) : jamais exigé ; présent, il est bien formé.
+        if "avis" in entree:
+            assert nom.startswith("bugs-joues/") and set(entree["avis"]) == {"valeur", "note", "empreinte"}, nom
+            assert bugs_joues.avis_valide(entree["avis"]["valeur"], entree["avis"]["note"]), nom
         assert ("roues" in entree) == ("origine_roues" in entree), nom
         assert entree.get("origine_roues", "sim") in ("sim", "heritee"), nom
     for famille in ("expression", "lumiere"):

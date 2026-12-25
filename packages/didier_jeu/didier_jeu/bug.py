@@ -19,6 +19,9 @@ Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug)
   d'ici, sauf s'il porte le nom du sien : relancé pendant celui-ci, ou moins de 2 s après l'annulation de celui-ci.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
+- AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
+  posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
+  il a écartés. Un lancement à la main n'est pas concerné.
 - Un bug lancé à la main (page scène) est vu par animation_state : il compte dans la fréquence et
   corps/etat le dit pareil.
 
@@ -29,7 +32,7 @@ vieille de plus de bug.vitesse_perimee_s bloque et coupe de même (le vrai robot
 """
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
 from theatre_contrats.bugs_joues import BugJoue
@@ -59,6 +62,8 @@ class Bugs:
     def __init__(self, reglages) -> None:
         self.r = reglages
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
+        # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
+        self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float]] = None   # (m/s, rad/s, t), mesurée
@@ -181,12 +186,17 @@ class Bugs:
 
     def suivant(self, libre_s: float, ignores: Collection[str]) -> Optional[BugJoue]:
         """Le bug joué il y a le plus longtemps parmi ceux qui tiennent dans `libre_s` (temps avant la
-        reprise) ; jamais le dernier joué. Un bug « ignoré » par David les fait tous attendre."""
+        reprise) et que David n'a pas dits « à refaire » ; jamais le dernier joué. Un bug
+        « ignoré » par David les fait tous attendre."""
         if any(b.id in ignores for b in self.inventaire):
             return None
         dernier = self._joues[-1][1] if self._joues else None
         joue_a = {id_: t for t, id_ in self._joues}
         jouables = [b for b in self.inventaire if b.id != dernier and self.duree_s(b) <= libre_s + EPS]
+        a_refaire = self.a_refaire() if jouables else ()
+        if a_refaire is None:
+            return None
+        jouables = [b for b in jouables if b.id not in a_refaire]
         return min(jouables, key=lambda b: joue_a.get(b.id, float("-inf")), default=None)
 
     # ---------------------------------------------------------------- ce que Didier en sait

@@ -71,7 +71,7 @@ from didier_web import apercu_lumieres, paire_jeu, panneau_appareils, tickets, v
 from didier_web.api_lecture import bugs_joues_handler, catalog_handler, data_handler
 from didier_web.commandes_ws import (
     ERR_LECTURE_SEULE, _handle_auth, _handle_cmd, _handle_data_edit, _handle_drive, _handle_hb,
-    _handle_scene_stop, _handle_stop_all, _handle_take_control, _handle_ticket, _handle_valider_roues,
+    _handle_scene_stop, _handle_stop_all, _handle_take_control, _handle_ticket, _handle_demande_sim,
 )
 from didier_web.diffusion_ws import FEED_QUEUE_MAX, _broadcast, _feed_loop, _make_feed_sink, _send_json_safe
 from didier_web.relais_audio import _audio_http_ctx, _handle_audio_banc, audio_handler
@@ -554,7 +554,8 @@ _HANDLERS = {
     "drive": _handle_drive,
     "ticket": _handle_ticket,
     "data_edit": _handle_data_edit,
-    "valider_roues": _handle_valider_roues,
+    "valider_roues": _handle_demande_sim,
+    "avis_bug": _handle_demande_sim,
     "audio_banc": _handle_audio_banc,
     "corps_sur_rearmer": _handle_corps_sur_rearmer,
 }

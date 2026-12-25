@@ -1,5 +1,5 @@
 """Application des messages clients du pont web : session (auth, hb, prise de main), STOP,
-contenus (cmd), roues (drive, SIM-ONLY), tickets, données (data_edit, valider_roues).
+contenus (cmd), roues (drive, SIM-ONLY), tickets, données (data_edit, valider_roues, avis_bug).
 
 Sorti de web_bridge_node.py le 05/12 (lot L5-7a, dette D11) sans rien changer : fonctions
 déplacées telles quelles, STOP compris (_envoyer_stop, _handle_stop_all, _handle_scene_stop :
@@ -159,17 +159,19 @@ async def _handle_data_edit(node, app, client_id, ws, msg):
     await _send_json_safe(ws, build_ack("data_edit"))
 
 
-async def _handle_valider_roues(node, app, client_id, ws, msg):
-    """« Valider les roues pour le robot » (L1d-3) : writer seul, domaine 43 seul
-    (publisher absent ailleurs). Verdict par le flux validation_sim, même id."""
+async def _handle_demande_sim(node, app, client_id, ws, msg):
+    """« Valider les roues pour le robot » (L1d-3) et avis sur un bug joué (B2 bis) : writer seul,
+    domaine 43 seul (publisher absent ailleurs). Verdict par le flux validation_sim, même id."""
+    quoi = msg["type"]
     if not node.sessions.is_writer(client_id):
-        node.get_logger().warning("valider_roues refusé (lecture seule) id={}".format(client_id))
+        node.get_logger().warning("{} refusé (lecture seule) id={}".format(quoi, client_id))
         await _send_json_safe(ws, build_err(ERR_LECTURE_SEULE))
         return
     if node.validation_demande_pub is None:
-        await _send_json_safe(ws, build_err("validation des roues : simulation seulement (domaine 43)"))
+        await _send_json_safe(ws, build_err("{} : simulation seulement (domaine 43)".format(
+            "avis sur un bug" if quoi == "avis_bug" else "validation des roues")))
         return
     node.publier_brut(node.validation_demande_pub, msg["brut"])
-    node.get_logger().info("valider_roues relayé client={} demande={} {}".format(
-        client_id, msg["id"], msg["name"]))
-    await _send_json_safe(ws, build_ack("valider_roues"))
+    node.get_logger().info("{} relayé client={} demande={} {}".format(
+        quoi, client_id, msg["id"], msg["name"]))
+    await _send_json_safe(ws, build_ack(quoi))

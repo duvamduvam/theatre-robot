@@ -18,7 +18,7 @@ import json
 import os
 import pathlib
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 import yaml
 # Le nom de la piste roues d'une séquence = l'organe WHEELS du contrat commun
@@ -100,6 +100,13 @@ def bugs_joues(dossier: "str | os.PathLike[str]",
     seule l'inscription au manifeste est jugée — cas du conteneur `monde` de la sim)."""
     racine = pathlib.Path(dossier).resolve().parent.parent
     return contrat_bugs.lire(racine, dossier_audios)
+
+
+def bugs_a_refaire(dossier: "str | os.PathLike[str]", ids: Iterable[str]) -> FrozenSet[str]:
+    """Ceux des bugs `ids` que David a marqués « à refaire » (B2 bis), relus du disque ; `dossier` comme
+    bugs_joues. Lève OSError ou ValueError si le registre des validations est illisible."""
+    avis = contrat_bugs.lire_avis(pathlib.Path(dossier).resolve().parent.parent, ids)
+    return frozenset(id_ for id_, a in avis.items() if a is not None and a["valeur"] == contrat_bugs.AVIS_A_REFAIRE)
 
 
 def par_emploi(sequences, emplois: Dict[str, str]):

@@ -105,6 +105,13 @@ class AnimationManager(AbstractJsonActions):
         chemin = self.chemins_sequences.get(sequence[NAME])
         return chemin is not None and donnees.roues_validees(self.registre, chemin, sequence)
 
+    def bug_garde(self, sequence):
+        """Vrai si David a marqué « garder » la version CHARGÉE de ce bug joué (empreinte du fichier,
+        sans le nom que le chargeur ajoute). Registre illisible = vide = refus."""
+        chemin = self.chemins_sequences.get(sequence[NAME])
+        contenu = {cle: valeur for cle, valeur in sequence.items() if cle != NAME}
+        return chemin is not None and bugs_joues.garde_par_david(self.registre, chemin, donnees.empreinte(contenu))
+
     def load_random_animation_sequences(self):
         random_types = []
         if RANDOM_TYPE in self.config and self.config[RANDOM_TYPE]:
@@ -221,12 +228,19 @@ class AnimationManager(AbstractJsonActions):
             return {}
 
         # Lot B2 (25/12) : un bug joué bouge le cou et les bras ; le vrai robot n'en joue aucun
-        # avant le protocole caméra hors sol (marque du fichier). Ici pour couvrir tout déclencheur
+        # avant le protocole caméra hors sol (marque du fichier), NI sans le « garder » de David sur
+        # cette version (lot B2 bis, registre des validations). Ici pour couvrir tout déclencheur
         # (page, sélecteur, topic à la main). Ne peut que retirer un mouvement : la séquence en
         # cours, s'il y en a une, continue.
-        if bugs_joues.bloque_hors_sim(animation) and not est_sim(os.environ.get("ROS_DOMAIN_ID")):
-            logging.warning("bug joué %s NON JOUÉ : vrai robot, après le protocole caméra seulement", animation[NAME])
-            return {}
+        if bugs_joues.est_bug_joue(animation) and not est_sim(os.environ.get("ROS_DOMAIN_ID")):
+            if bugs_joues.bloque_hors_sim(animation):
+                logging.warning("bug joué %s NON JOUÉ : vrai robot, après le protocole caméra seulement",
+                                animation[NAME])
+                return {}
+            if not self.bug_garde(animation):
+                logging.warning("bug joué %s NON JOUÉ : vrai robot, David ne l'a pas marqué « garder »",
+                                animation[NAME])
+                return {}
 
         coupures = self.couper_remplacee(animation[NAME])
         self.current_animation = animation

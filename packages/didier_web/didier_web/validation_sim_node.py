@@ -5,7 +5,7 @@ démarrer (même garde que rehearsal_enabled) : le registre des validations ne s
 Mince : toute la logique est dans validation_sim.Observateur, pure et testée sans ROS.
 
 Écoute ce qui se joue, quel que soit le déclencheur : animation_state (latché), face,
-robot_lights, cmd_vel et validation_sim_demande (bouton « Valider les roues pour le robot »). Publie chaque verdict sur
+robot_lights, cmd_vel et validation_sim_demande (bouton « Valider les roues pour le robot », avis sur un bug joué). Publie chaque verdict sur
 validation_sim (StringTime, qos.volatile(10)). Journal ROS : INFO si ok, WARNING sinon.
 """
 import json
@@ -72,7 +72,7 @@ class ValidationSimNode(Node):
         self.observateur.cmd_vel(_maintenant_ms(), nul)
 
     def _on_demande(self, msg):
-        self._sur(lambda brut: [self.observateur.valider_roues(brut)], msg.msg)
+        self._sur(lambda brut: [self.observateur.demande(brut)], msg.msg)
 
     def _sur(self, fonction, *args):
         """Une donnée illisible (JSON cassé à la main) ne fait pas tomber l'observateur : ERROR

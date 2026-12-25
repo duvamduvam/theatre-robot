@@ -25,7 +25,8 @@
  *    compréhension) -- c'est précisément ce que David doit voir.
  *
  * Éditeur des données (lot L1d-3, scene_editeur.js) : présent seulement
- * si hello.data_edit ; écrit par les types WebSocket data_edit / valider_roues,
+ * si hello.data_edit ; écrit par les types WebSocket data_edit / valider_roues
+ * (avis_bug : l'avis sur un bug joué, scene_led.js),
  * lit GET /api/data et les flux data_edit_result, validation_sim, roues_refusees.
  *
  * Découpage (L5-7c, D11) : scripts CLASSIQUES, une seule portée globale, chargés par
@@ -133,6 +134,7 @@ liaison.surLiaison = () => {
       + "#audio-tester, #audio-redetecter, .appareil-bouton")
     .forEach((el) => { el.disabled = !state.isWriter; });
   majEditeurVisible();
+  majAvisBugs();
   majAudioVisible();
   majBoutonRearmer();
   // Route / vitesse / séance : seulement si le serveur les accepte (hello.rehearsal).

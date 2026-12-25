@@ -231,3 +231,65 @@ def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
     inventaire = bugs_joues.lire(racine, "/nulle-part")
     assert [c for c, _ in inventaire.refuses] == ["bugs-joues/casse.json"]
     assert len(inventaire.acceptes) == 8
+
+
+# ---------------------------------------------------------------- avis de David (lot B2 bis)
+EMPREINTE_BUG = "51bcb42807dcbdee52adbfa3ccb614c45a5fccc0c58e28415fa464a9b37013a7"
+AVIS_REFAIRE = {"valeur": "a_refaire", "note": "trop lent", "empreinte": EMPREINTE_BUG}
+
+
+def registre_avis(data_dir, avis):
+    ecrire(data_dir, "json/validations-sim.json", {"version": 1, "sequence": {"bugs-joues/fige": {
+        "rejeu": "R", "avis": avis}}})
+
+
+def test_avis_attache_a_l_empreinte_du_fichier(data_dir):
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    ecrire(data_dir, "json/sequences/bugs-joues/autre.json", BUG)
+    assert bugs_joues.lire_avis(data_dir, ["fige"]) == {"fige": None}               # registre absent
+    registre_avis(data_dir, AVIS_REFAIRE)
+    assert bugs_joues.lire_avis(data_dir, ["autre", "fige"]) == {"autre": None, "fige": AVIS_REFAIRE}
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", dict(BUG, duration=4001))   # modifié : à revoir
+    assert bugs_joues.lire_avis(data_dir, ["fige"]) == {"fige": None}
+
+
+def test_un_avis_n_est_ni_un_tampon_ni_un_manque(data_dir):
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    ecrire(data_dir, "json/expressions.json", {})
+    ecrire(data_dir, "json/robot_lights.json", {})
+    registre_avis(data_dir, AVIS_REFAIRE)
+    assert donnees.non_validees(data_dir) == ["à rejouer en sim : sequence bugs-joues/fige"]   # rejeu "R" périmé
+    for avis in (None, AVIS_REFAIRE, dict(AVIS_REFAIRE, valeur="garder")):
+        ecrire(data_dir, "json/validations-sim.json", {"version": 1, "sequence": {"bugs-joues/fige": {
+            "rejeu": EMPREINTE_BUG, "avis": avis}}})
+        assert donnees.non_validees(data_dir) == []
+
+
+@pytest.mark.parametrize("avis", [
+    "garder", dict(AVIS_REFAIRE, valeur="bof"), dict(AVIS_REFAIRE, note="x" * 121), dict(AVIS_REFAIRE, note=None),
+    dict(AVIS_REFAIRE, empreinte=None), {"valeur": "a_refaire"}])
+def test_avis_hors_forme_jamais_devine(data_dir, avis):
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    registre_avis(data_dir, avis)
+    with pytest.raises(ValueError, match="avis illisible au registre : bugs-joues/fige"):
+        bugs_joues.lire_avis(data_dir, ["fige"])
+
+
+@pytest.mark.parametrize("brut", ["{", "[]", '{"sequence": []}', '{"sequence": {"bugs-joues/fige": 3}}'])
+def test_registre_illisible_leve_valueerror(data_dir, brut):
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    (data_dir / "json/validations-sim.json").write_text(brut)
+    with pytest.raises(ValueError):
+        bugs_joues.lire_avis(data_dir, ["fige"])
+
+
+def test_garde_par_david_le_doute_refuse():
+    def garde(avis, empreinte="E"):
+        return bugs_joues.garde_par_david({"sequence": {"bugs-joues/fige": {"avis": avis}}}, "bugs-joues/fige", empreinte)
+    garder = {"valeur": "garder", "note": "", "empreinte": "E"}
+    assert garde(garder) is True
+    assert garde(garder, "modifié") is False
+    assert garde(dict(garder, valeur="a_refaire")) is False
+    assert garde(None) is False
+    assert garde(dict(garder, note=3)) is False
+    assert bugs_joues.garde_par_david(donnees.registre_vide(), "bugs-joues/fige", "E") is False

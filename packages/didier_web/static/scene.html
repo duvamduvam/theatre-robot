@@ -32,7 +32,7 @@
   Éditeur des données (lot L1d-3), dans la colonne de droite : masqué sauf si
   hello.data_edit (drapeau DATA_EDIT). Lit GET /api/data et les flux
   data_edit_result / validation_sim / roues_refusees ; écrit par les types WebSocket
-  data_edit et valider_roues (writer seul), jamais par un cmd.
+  data_edit, valider_roues et avis_bug (writer seul), jamais par un cmd.
 
   Tous les ids et data-topic/data-value/data-jeu sont adressés par scene.js,
   commun.js et les gardes de test_web_protocol.py : ne pas les renommer.
@@ -214,7 +214,8 @@
            visuel de David ; « Couper » = `animation` false. « Bugs tout seuls » : l'interrupteur
            du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
            boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
-           sur le vrai robot. -->
+           sur le vrai robot. Sous chaque bug, l'avis de David (lot B2 bis) : état, note,
+           « Garder » / « À refaire » (sim seulement), créés par scene_led.js. -->
       <div id="scene-bugs" class="scene-groupe">
         <div class="scene-groupe-tete">
           <h2>Bugs joués</h2>
