@@ -212,7 +212,6 @@ from didier_vision.ai.emergency import is_emergency_stop, normalized_words, stop
 from didier_vision.ai import outils
 from didier_vision.ai.move_task import MoveTask
 from theatre_contrats import objets, reponse_corps
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_PAR_ETAPES
 
 from didier_vision.ai.stage import ROLE_DAVID, ROLE_DIDIER, StageState, garble_text
 from didier_vision.ai.stream_parser import Didascalie, Sentence, StreamPerformanceParser
@@ -948,12 +947,7 @@ class ConversationEngine:
 
         Seule la réponse à la demande ATTENDUE est retenue (égalité de `demande`, comme MoveTask :
         relecture Fable de S4-a, C3 — l'« accepted » d'un stop tardif ne doit pas passer pour la
-        réponse au geste). Le JEU répond le premier (source « jeu », S2a, à TOUTE demande de David) ;
-        son refus est final, mais son « accepted » à un GESTE dit seulement « transmis » : le régisseur
-        peut encore refuser (T164, séance du 25/12 : « je roule déjà sur le chemin », immobile). Il
-        est gardé en réserve sans réveiller le tour, et le verdict du régisseur, même demande, gagne ;
-        s'il ne vient pas dans ATTENTE_CORPS_S, la réserve sert. Une approche par étapes n'attend
-        pas : le régisseur y répond à chaque étape, sous une autre demande.
+        réponse au geste). Le tri jeu / régisseur : reponse_corps.en_reserve (T164).
 
         Un refus retenu ici est le résultat de l'outil, que la bouche dit : MoveTask en est prévenu AVANT de le
         recevoir (chat_node appelle cette méthode d'abord), pour ne pas le redire en
@@ -962,16 +956,13 @@ class ConversationEngine:
             return False
         with self._corps_lock:
             attente = self._corps_attente
-            if (attente is None or self._corps_reponse is not None
-                    or payload.get("demande") != self._corps_demande):
+            if attente is None or self._corps_reponse is not None:
                 return False
-            geste = self._corps_demande.get("cmd") not in ("go", "pause", "stop")
-            if payload.get("source") == "director" and not geste:
-                return False
-            if (geste and payload.get("source") == "jeu" and payload.get("effect") == "accepted"
-                    and payload.get(CHAT_MOVE_REPLY_PAR_ETAPES) is not True):
+            reserve = reponse_corps.en_reserve(self._corps_demande, payload)
+            if reserve:
                 self._corps_reserve = payload
-                return True
+            if reserve is not False:
+                return bool(reserve)
             self._corps_reponse = payload
         pivot = payload.get(outils.REPONSE_GESTE)
         if (payload.get("effect") == "accepted" and isinstance(pivot, dict)

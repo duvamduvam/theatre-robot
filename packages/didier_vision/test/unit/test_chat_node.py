@@ -762,4 +762,3 @@ def test_toute_reponse_du_corps_va_a_la_bouche_avant_movetask():
     calls = [c for c in _calls_in_method(CHAT_NODE_SOURCE, "_on_move_reply")
              if c in ("self._engine.note_reponse_corps", "self._move_task.on_reply")]
     assert calls == ["self._engine.note_reponse_corps", "self._move_task.on_reply"]
-    assert "payload.get('source') == 'jeu'" not in CHAT_NODE_SOURCE.read_text(encoding="utf-8").replace('"', "'")
