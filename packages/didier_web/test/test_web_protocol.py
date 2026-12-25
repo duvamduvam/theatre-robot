@@ -1191,8 +1191,9 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
 
     noeud = _pont_deux_vues(pont, monkeypatch)
-    dos_seul = _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
-    sans = _creer_noeud(pont, monkeypatch)      # le vrai robot
+    # Les paramètres du banc s'accumulent d'un nœud à l'autre : les vides sont écrits.
+    dos_seul = _creer_noeud(pont, monkeypatch, exterior_face_topic="")
+    sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
 
     async def statuts(n, *chemins):
         async with TestServer(pont.build_app(n)) as serveur, TestClient(serveur) as client:

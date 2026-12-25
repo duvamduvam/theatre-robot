@@ -1292,12 +1292,24 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   laquelle le LLM de réflexion raisonne. Ce 2e panneau (lecture seule, paramètre
   `perception_topic`) n'apparaît que si le pont l'annonce ; en sim l'entrée du conteneur
   `robot` (`machines/sim/robot/entree.sh`) le passe d'office.
-- Page scène, quelle vue montre quoi : « Extérieur » = caméra de
-  POURSUITE Gazebo (3 m derrière, 2 m au-dessus, tourne avec lui ; `camera_ext/image_raw`,
-  `/exterior`, paramètre `exterior_topic`, SIM-ONLY, lecture seule) pour juger comment il
-  bouge ; « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il
-  voit » = l'image analysée par la perception (`/perception`). La vue extérieure exige
-  un REDÉMARRAGE de la sim entière (le link et le capteur sont dans le robot spawné).
+- Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
+  tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
+  « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
+  analysée par la perception (`/perception`). Le bouton de la tuile « Extérieur » choisit :
+  - **De dos** (défaut) : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
+    paramètre `exterior_topic`). Les bras s'y voient, la tête non : un cou tourné de près de
+    150° y est invisible (essai du 25/12) ;
+  - **De face** : trois quarts avant gauche, 2,2 m devant et 0,8 m sur le côté
+    (`camera_face/image_raw`, paramètre `exterior_face_topic`), pour la tête et le visage.
+
+  Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
+  dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un
+  changement, « pas de vidéo » quelques secondes est normal (la page réessaie toute seule).
+  **Une seule des deux caméras est rendue** (le rendu est fait par le CPU) : le pont
+  `gz_bridge.yaml` est `lazy` pour les deux et `web_bridge_node` n'est abonné qu'à la vue
+  choisie. S'abonner à la main à l'autre topic (`ros2 topic hz`…) la fait rendre aussi.
+  Ces vues exigent un REDÉMARRAGE de la sim entière (links et capteurs sont dans le robot
+  spawné).
 - **Le partenaire (David) aux flèches** (lot T101, 15/12, SIM-ONLY) : le cylindre VERT des mondes
   `chantiers` et `stage` (départ en (-3 ; -3), derrière Didier à droite) marche à 1,2 m/s tant
   qu'une flèche du clavier est tenue sur la page scène — haut = +x du monde (le sens de la marche
