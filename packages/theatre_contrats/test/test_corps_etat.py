@@ -404,7 +404,7 @@ EN_COURS_DIT = "Tu es en train de jouer un faux bug : tout s'éteint, puis il su
 
 
 def test_bug_en_cours_dit_apres_la_cause_et_avant_le_dernier_geste():
-    jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
+    jeu, refuse = ce.Jeu("bug", "coupure", NOIR, "en_cours"), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
     # État en une phrase : le bug, puis le geste.
     assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {EN_COURS_DIT} {REFUSE}"
     # Trois phrases au plus : la cause et le bug restent, le geste cède sa place.
@@ -420,7 +420,7 @@ def test_bug_en_cours_dit_apres_la_cause_et_avant_le_dernier_geste():
     ("coupe", "Tu jouais un faux bug (tout s'éteint, puis il sursaute), coupé avant la fin."),
 ])
 def test_bug_fini_ou_coupe_dit_apres_la_cause_et_apres_le_dernier_geste(etat, phrase):
-    jeu, refuse = ce.Jeu("bug", "ecran_noir", NOIR, etat), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
+    jeu, refuse = ce.Jeu("bug", "coupure", NOIR, etat), ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)
     assert ce.etablir(faits(jeu=jeu, geste=refuse)).phrase == f"Tu roules sur ta route. {REFUSE} {phrase}"
     # Trois phrases au plus : la cause et le geste restent, le bug cède sa place.
     assert ce.etablir(faits(jeu=jeu, verrou="voix", geste=refuse)).phrase == STOP_VOIX + REFUSE
@@ -429,10 +429,10 @@ def test_bug_fini_ou_coupe_dit_apres_la_cause_et_apres_le_dernier_geste(etat, ph
 
 @pytest.mark.parametrize("etat", ["en_cours", "fini", "coupe"])
 def test_jeu_publie_et_relu(etat):
-    e = ce.etablir(faits(jeu=ce.Jeu("bug", "ecran_noir", NOIR, etat), verrou="voix"))
+    e = ce.etablir(faits(jeu=ce.Jeu("bug", "coupure", NOIR, etat), verrou="voix"))
     v = json.loads(ce.encoder(e, 1))
     assert v["v"] == 2
-    assert v["jeu"] == {"genre": "bug", "quoi": "ecran_noir", "desc": NOIR, "etat": etat}
+    assert v["jeu"] == {"genre": "bug", "quoi": "coupure", "desc": NOIR, "etat": etat}
     assert ce.decoder(ce.encoder(e, 1)) == e
 
 
@@ -453,6 +453,6 @@ def test_jeu_illisible_le_reste_du_message_vaut(jeu):
 
 def test_un_changement_de_jeu_republie():
     cles = [ce.cle(ce.etablir(faits(jeu=j))) for j in (
-        None, ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Jeu("bug", "ecran_noir", NOIR, "fini"))]
+        None, ce.Jeu("bug", "coupure", NOIR, "en_cours"), ce.Jeu("bug", "coupure", NOIR, "fini"))]
     assert len(set(cles)) == 3
     assert ce.JEU_MEMOIRE_S == 20.0

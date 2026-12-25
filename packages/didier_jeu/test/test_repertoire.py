@@ -135,19 +135,19 @@ def test_bugs_joues_jamais_jouables_comme_du_jeu_ordinaire(tmp_path):
     assert DOSSIERS_EXCLUS == ("bugs", "bugs-joues")
     _ecrire(tmp_path, "a/jouable.json", {"types": ["random"]})
     _ecrire(tmp_path, "a/egare.json", {"types": ["random", "bug-joue"]})
-    _ecrire(tmp_path, "bugs-joues/ecran_noir.json", {"types": ["random"]})
+    _ecrire(tmp_path, "bugs-joues/coupure.json", {"types": ["random"]})
     assert [s.chemin for s in candidates(tmp_path)] == ["a/jouable.json"]
 
 
 def test_inventaire_des_bugs_joues_lu_depuis_le_dossier_des_sequences():
     """Le nœud ne connaît que `sequences_dir` : les références se lisent deux niveaux plus haut.
-    Les 6 bugs de classe V, sans refus (valeurs gravées, inventaire complet côté contrat)."""
+    Les 8 bugs, sans refus (valeurs gravées, inventaire complet côté contrat)."""
     from theatre_contrats.donnees import dossier_audios_prives
     from didier_jeu.repertoire import bugs_joues
     inventaire = bugs_joues(SEQUENCES, dossier_audios_prives())
     assert inventaire.refuses == ()
-    assert [b.id for b in inventaire.acceptes] == ["begaiement", "ecran_noir", "faux_redemarrage",
-                                                   "glitch_visage", "lumieres_folles", "mise_a_jour"]
+    assert [b.id for b in inventaire.acceptes] == ["begaiement", "bras_en_greve", "coupure", "court_circuit",
+                                                   "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
 
 
 def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
@@ -167,4 +167,4 @@ def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
     inventaire = bugs_joues(tmp_path / "json" / "sequences", "/nulle-part")
     assert inventaire.refuses == (("bugs-joues/tourne.json",
                                    ("piste wheels interdite dans un bug joué (même vide)",)),)
-    assert len(inventaire.acceptes) == 6
+    assert len(inventaire.acceptes) == 8

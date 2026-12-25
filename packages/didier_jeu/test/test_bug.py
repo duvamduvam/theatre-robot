@@ -1,6 +1,6 @@
 """Bugs joués par le sélecteur (lot I1b réduit, 25/12) : fréquence, conditions, annonce, coupure, et ce
-que corps/etat en dit. Les SIX vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
-rotation dans l'ordre des noms, begaiement (4 s) d'abord. L'ennui choisit à 4,0 s (3,7 s de calme +
+que corps/etat en dit. Les HUIT vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
+rotation dans l'ordre des noms, begaiement (5 s) d'abord. L'ennui choisit à 4,0 s (3,7 s de calme +
 0,3 s d'hystérésis, comme une expression : test_selecteur), la séquence part 2 s plus tard."""
 import ast
 import json
@@ -17,7 +17,8 @@ VERROU = {"etat": "VERROU", "cause": "e_stop", "zone": "LIBRE"}
 ARRETE = {"seance": "en_cours", "arret_vocal": True}
 AVANCER = {"cmd": "avancer", "metres": 1.0, "origine": "david"}
 ALLUMER, ETEINDRE = {"cmd": "bugs_seuls", "actif": True}, {"cmd": "bugs_seuls", "actif": False}
-BUGS = ["begaiement", "ecran_noir", "faux_redemarrage", "glitch_visage", "lumieres_folles", "mise_a_jour"]
+BUGS = ["begaiement", "bras_en_greve", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
+        "tic"]
 
 
 def repos(surcharges=None, allume=True):
@@ -71,7 +72,7 @@ def jeux(out):
 
 
 # ================================================================ le cycle
-def test_les_six_bugs_reels_sont_l_inventaire():
+def test_les_huit_bugs_reels_sont_l_inventaire():
     assert [b.id for b in repos().bugs.inventaire] == BUGS
 
 
@@ -82,11 +83,11 @@ def test_annonce_deux_secondes_puis_joue_puis_fini():
     annonce = next(o[2] for o in out if o[1] == "intention" and o[0] == 4.0)
     assert annonce["action"] == "bug"
     assert annonce["pourquoi"] == ("BUG JOUÉ dans 2 s : il s'ennuie (0,40) → jouer un faux bug (il bute sur une "
-                                   "syllabe en boucle) « begaiement »")
+                                   "syllabe, tête et bras répètent le même petit geste) « begaiement »")
     assert [(t, p["pourquoi"], p["sequence"]) for t, p in journal(out, "bug_joue")] == [
-        (6.0, "BUG JOUÉ : il bute sur une syllabe en boucle", "begaiement")]
-    # corps/etat : dit pendant (6,0 à 10,0), puis fini pendant 20 s, puis plus rien.
-    assert jeux(out) == [(0.0, None), (6.1, "en_cours"), (10.0, "fini"), (30.0, None)]
+        (6.0, "BUG JOUÉ : il bute sur une syllabe, tête et bras répètent le même petit geste", "begaiement")]
+    # corps/etat : dit pendant (6,0 à 11,0), puis fini pendant 20 s, puis plus rien.
+    assert jeux(out) == [(0.0, None), (6.1, "en_cours"), (11.0, "fini"), (31.0, None)]
 
 
 def test_zero_mouvement_pendant_tout_un_cycle():
@@ -102,7 +103,7 @@ def test_frequence_et_rotation():
     """180 s entre deux, 3 par 15 min : le quatrième attend que le premier ait 15 min."""
     out = jouer(repos(), 1700.0)
     joues = animations(out)
-    assert [b for _, b in joues] == BUGS
+    assert [b for _, b in joues] == BUGS[:6]      # deux fenêtres de 3 : les deux derniers attendent
     t = [t for t, _ in joues]
     assert t[0] == 6.0
     assert all(180.0 <= b - a <= 200.0 for a, b in ((t[0], t[1]), (t[1], t[2]), (t[3], t[4]), (t[4], t[5])))
@@ -115,21 +116,21 @@ def test_les_expressions_continuent_entre_deux_bugs():
 
 
 def test_un_bug_lance_a_la_main_compte_et_se_dit():
-    page = lambda s, t: s.sur_animation_state("ecran_noir", t)  # noqa: E731
+    page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(), 181.0, [(1.0, page), (5.0, fin)])
+    out = jouer(repos(), 181.0, [(1.0, page), (7.0, fin)])
     assert animations(out) == []                       # 1,0 + 180 s : pas avant 181,0
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (5.0, "fini")]
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
 
 
 def test_jamais_deux_fois_le_meme_et_le_plus_ancien_d_abord():
     b = repos().bugs
-    for t, nom in ((0.0, "begaiement"), (1.0, "glitch_visage"), (2.0, "ecran_noir")):
+    for t, nom in ((0.0, "begaiement"), (1.0, "tic"), (2.0, "coupure")):
         b.lancer(nom, t)
-    assert b.suivant(float("inf"), {}).id == "faux_redemarrage"
-    b.inventaire = tuple(x for x in b.inventaire if x.id in ("begaiement", "ecran_noir"))
+    assert b.suivant(float("inf"), {}).id == "bras_en_greve"
+    b.inventaire = tuple(x for x in b.inventaire if x.id in ("begaiement", "coupure"))
     assert b.suivant(float("inf"), {}).id == "begaiement"
-    b.inventaire = tuple(x for x in b.inventaire if x.id == "ecran_noir")
+    b.inventaire = tuple(x for x in b.inventaire if x.id == "coupure")
     assert b.suivant(float("inf"), {}) is None
 
 
@@ -312,20 +313,20 @@ def test_fin_de_seance_coupe_son_bug_pas_celui_de_la_page(seance):
     finir = lambda s, t: s.sur_seance(seance, t)  # noqa: E731
     out = jouer(repos(), 9.0, [(7.0, finir)])
     assert animations(out) == [(6.0, "begaiement"), (7.0, False)]
-    page = lambda s, t: s.sur_animation_state("ecran_noir", t)  # noqa: E731
+    page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     assert animations(jouer(repos(), 9.0, [(1.0, page), (2.0, finir)])) == []
     assert animations(jouer(repos(), 9.0, [(0.0, finir), (1.0, page)])) == []
 
 
 # ================================================================ ce qu'il en dit
 def test_animations_node_mort_puis_relance_ne_rajeunit_pas_le_bug():
-    """begaiement (4 s) vu à 0,0 ; animations_node meurt et redit "" à 15,0 : fini à 6,0 au plus tard."""
+    """begaiement (5 s) vu à 0,0 ; animations_node meurt et redit "" à 15,0 : fini à 7,0 au plus tard."""
     b = repos().bugs
     b.observer("begaiement", 0.0)
-    assert b.jeu(6.1) is None
+    assert b.jeu(7.1) is None
     b.observer("", 15.0)
-    assert b.jeu(25.9).etat == "fini"
-    assert b.jeu(26.0) is None
+    assert b.jeu(26.9).etat == "fini"
+    assert b.jeu(27.0) is None
 
 
 def test_relance_a_la_main_sous_le_meme_nom_repart_de_zero():
@@ -333,14 +334,14 @@ def test_relance_a_la_main_sous_le_meme_nom_repart_de_zero():
     b.observer("begaiement", 0.0)
     b.observer("begaiement", 3.0)
     assert b.jeu(8.0).etat == "en_cours"
-    b.observer("", 5.0)                     # 2 s sur 4 : coupé
+    b.observer("", 5.0)                     # 2 s sur 5 : coupé
     assert b.jeu(5.0).etat == "coupe"
     assert [t for t, _ in b._joues] == [0.0, 3.0]
 
 
 # ================================================================ la reprise automatique
 def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
-    """Reprise à 17,1 s (graine 3). À 4,0 s il reste 13,1 s : begaiement (2 + 4 + 2 s) tient."""
+    """Reprise à 17,1 s (graine 3). À 4,0 s il reste 13,1 s : begaiement (2 + 5 + 2 s) tient."""
     armer = lambda s, t: s._armer_reprise(t, "essai", genre="didier_stop")  # noqa: E731
     out = jouer(repos(), 18.0, [(0.0, armer)])
     assert animations(out) == [(6.0, "begaiement")]
@@ -349,11 +350,12 @@ def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
 
 def test_un_bug_trop_long_pour_la_reprise_laisse_sa_place():
     b = repos().bugs
-    b.lancer("begaiement", 0.0)
-    b.lancer("ecran_noir", 1.0)
+    for t, nom in enumerate(("begaiement", "bras_en_greve", "coupure", "court_circuit")):
+        b.lancer(nom, float(t))
     assert b.suivant(16.0, {}).id == "faux_redemarrage"    # 2 + 12 + 2 = 16 s
-    assert b.suivant(15.9, {}).id == "glitch_visage"       # 2 + 3 + 2 = 7 s
-    assert b.suivant(6.9, {}) is None
+    assert b.suivant(15.9, {}).id == "mise_a_jour"         # 2 + 9 + 2 = 13 s
+    assert b.suivant(9.9, {}).id == "tic"                  # 2 + 4 + 2 = 8 s
+    assert b.suivant(7.9, {}) is None
 
 
 # ================================================================ l'interrupteur « Bugs tout seuls »
@@ -392,11 +394,11 @@ def test_eteindre_annule_l_annonce_et_coupe_son_bug():
 
 
 def test_eteint_un_bug_de_la_page_joue_et_se_dit():
-    page = lambda s, t: s.sur_animation_state("ecran_noir", t)  # noqa: E731
+    page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(allume=False), 6.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (5.0, fin)])
+    out = jouer(repos(allume=False), 8.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (7.0, fin)])
     assert animations(out) == []
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (5.0, "fini")]
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
 
 
 def test_corps_sur_verrouille_eteint_et_il_le_reste_apres_la_levee():
