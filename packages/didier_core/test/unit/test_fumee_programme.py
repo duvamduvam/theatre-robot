@@ -269,7 +269,7 @@ def test_plan_dans_l_ordre_de_la_page():
     assert [i for i, _ in fp.EPREUVES] == IDS          # la page range les épreuves dans le même ordre
     assert [e.id for e in PLAN if e.type == "interne"] == ["image", "demarrage", "rtf", "parle"]
     assert [e.id for e in PLAN if "*" in e.bloque] == ["image", "demarrage", "rtf", "corps_sur"]
-    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]
+    assert [e.id for e in PLAN if e.corps_sur_arme] == ["edition", "pannes", "chantiers", "a1", "bugs", "telecommande", "objets", "conversation"]
     assert [e.id for e in PLAN if e.facultative] == ["conversation"]
     assert [e.id for e in PLAN if e.famille == "logique"] == ["namespace", "catalogue", "parle", "machines", "audio"]
 
@@ -337,9 +337,10 @@ def test_valeurs_attendues_du_plan_gravees():
     # S4-a (08/12) : conversation 20 -> 22 (scène E : E1 réponse, E2 « approche-toi un peu » -> avancer).
     # T115 (10-11/12) : objets 13 -> 16 (E2 réécrite : approche par étapes à 22 m, refus au-delà de 40 m).
     # T101 (15/12) : objets 16 -> 19 (E5a-c : « viens par ici », aller voir le partenaire de scène).
+    # B2 bis (25/12) : + bugs 49 (B1-B6 pour les 8 bugs joués, B7 une fois).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 29, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
-                       "objets": 19, "conversation": 22}
+                       "bugs": 49, "objets": 19, "conversation": 22}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),
@@ -352,6 +353,7 @@ def test_valeurs_attendues_du_plan_gravees():
         ("pannes", "validate-rehearsal-faults.sh", "=== V-R2", 900),
         ("chantiers", "validate-rehearsal-chantiers.sh", "=== V-R3", 1500),
         ("a1", "validate-jeu-a1.sh", "=== A1", 1500),
+        ("bugs", "validate-bugs.sh", "=== BUGS", 900),
         ("telecommande", "validate-telecommande.sh", "=== TELECOMMANDE", 400),   # T6 : TC23-TC24
         ("objets", "validate-objets.sh", "=== OBJ", 900),
         ("conversation", "validate-conversation.sh", "=== CONV", 600)]
@@ -614,9 +616,9 @@ def test_tout_lance_les_bloquees_non_probantes_jamais_vertes(tmp_path, secrets):
     r = epreuve.derouler(f, PLAN, tout=True)
     s = statuts(r)
     assert s["corps_sur"] == "rouge"
-    assert [s[i] for i in IDS[11:]] == ["non_probante"] * 6   # pannes, chantiers, a1, telecommande, objets, conversation
-    assert sy.lances[-6:] == ["validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
-                              "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
+    assert [s[i] for i in IDS[11:]] == ["non_probante"] * 7   # pannes, chantiers, a1, bugs, telecommande, objets, conversation
+    assert sy.lances[-7:] == ["validate-rehearsal-faults.sh", "validate-rehearsal-chantiers.sh", "validate-jeu-a1.sh",
+                              "validate-bugs.sh", "validate-telecommande.sh", "validate-objets.sh", "validate-conversation.sh"]
     a1 = next(e for e in r if e["id"] == "a1")
     assert (a1["constat"], a1["bloquee_par"], a1["ok"], a1["attendu"]) == ("vert", "corps_sur", 18, 18)
     assert a1["detail"] == "non probante (bloquée par corps_sur) — constat : vert 18/18"
@@ -649,7 +651,7 @@ def test_tout_88_degres_pendant_une_non_probante_arrete_les_suivantes(tmp_path, 
     sy = Faux(chaud=lambda sy: 88.5 if sy.en_cours == "validate-rehearsal-faults.sh" else 60.0, comptes=_deux_rouges())
     r = epreuve.derouler(contexte(tmp_path, sy), PLAN, tout=True)
     s = statuts(r)
-    assert s["pannes"] == "invalide" and [s[i] for i in IDS[12:]] == ["non_lance"] * 5
+    assert s["pannes"] == "invalide" and [s[i] for i in IDS[12:]] == ["non_lance"] * 6
     assert "validate-rehearsal-chantiers.sh" not in sy.lances
 
 
@@ -692,16 +694,17 @@ def test_rouge_de_a1_n_empeche_pas_objets(tmp_path, secrets):
 # --- 7. Regroupement des sims ---------------------------------------------------------------
 
 def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
-    # Le compte de sims gravé ci-dessous est celui d'aujourd'hui (8 depuis L4a-2).
+    # Le compte de sims gravé ci-dessous est celui d'aujourd'hui (9 depuis B2 bis).
     sy = Faux()
     f = contexte(tmp_path, sy)
     r = epreuve.derouler(f, PLAN)
     assert set(statuts(r).values()) == {"vert"}
     # F2 (28/11) : 7 depuis V-R2 (pannes), qui a sa sim (scénario « demo ») entre corps_sur et chantiers ;
     # L4a-2 : 8, la télécommande (sim neuve, GO lance la séance) entre a1 et objets.
-    assert len(sy.ups()) == 8 and f.sim.demarrages == 8
+    # B2 bis : 9, les bugs (sim neuve : B7 veut un sélecteur qui n'a vu aucun bug) après a1.
+    assert len(sy.ups()) == 9 and f.sim.demarrages == 9
     # Seule la dernière (conversation) porte la surcouche de la tête.
-    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 7 + [True]
+    assert ["docker-compose.tete.yml" in c for c in sy.ups()] == [False] * 8 + [True]
     assert sy.lances == SCRIPTS                          # dans l'ordre du plan (parc_sim, D6)
     # L5-3 : chaque régie part du launch du sélecteur (régisseur + jeu_node), jamais du régisseur seul.
     assert not [c for c in sy.cmds if "rehearsal.launch.py" in " ".join(c)]
@@ -709,10 +712,10 @@ def test_le_plan_actuel_donne_les_demarrages_de_sim_graves(tmp_path, secrets):
     assert all(re.search(r"&& ros2 launch didier_jeu jeu\.launch\.py route:=chantiers scenario:=\S+$", x) for x in regies)
     assert [re.search(r"scenario:=\S+$", x).group(0) for x in regies] == [
         "scenario:=demo", "scenario:=chantiers", "scenario:=jeu-a1", "scenario:=jeu-a1",
-        "scenario:=jeu-a1", "scenario:=jeu-a1"]
+        "scenario:=jeu-a1", "scenario:=jeu-a1", "scenario:=jeu-a1"]
     # Et la régie n'est prête qu'avec jeu_node vivant (relecture L5-3) : sondé après chaque lancement.
     sondes = [c[-1] for c in sy.cmds if c[-3:-1] == ["pgrep", "-f"]]
-    assert sondes.count("lib/didier_jeu/jeu_node") == len(regies) == 6
+    assert sondes.count("lib/didier_jeu/jeu_node") == len(regies) == 7
 
 
 # --- 8. Empreinte d'image -----------------------------------------------------------------------
@@ -774,7 +777,7 @@ def test_hors_ligne_aucun_build_et_conversation_non_lancee(tmp_path, secrets):
                      "detail": "non lancée (hors ligne)", "duree_s": 0}
     assert "validate-conversation.sh" not in sy.lances
     assert rapport.verdict(r) == ("vert", None)
-    assert len(sy.ups()) == 7   # 8 démarrages du plan, moins celui de la conversation (F2 : + pannes ; L4a-2 : + telecommande)
+    assert len(sy.ups()) == 8   # 9 démarrages du plan, moins celui de la conversation (F2 : + pannes ; L4a-2 : + telecommande ; B2 bis : + bugs)
 
 
 # --- --reprendre (ajout du 25/11, demandé par David) --------------------------------------------
@@ -1691,7 +1694,7 @@ def test_choix_par_chemins_du_plan_actuel_grave():
         (["docs/chantiers.md", "README.md"], []),                                # neutres : aucune épreuve
         # L5-3 : jeu_node tourne dans toute régie -> pannes, chantiers, telecommande, conversation aussi.
         (["packages/didier_jeu/lubie.py", "docs/a.md"],
-         ["pannes", "chantiers", "a1", "telecommande", "objets", "conversation"]),
+         ["pannes", "chantiers", "a1", "bugs", "telecommande", "objets", "conversation"]),
         (["machines/sim/validate-objets.sh"], ["objets"]),                       # le script, pas « machines/ »
         (["packages/didier_web/app.py"], ["edition", "sono", "audio", "telecommande"]),   # L4c
         (["machines/sim/fumee/plan.py"], None),                                  # le banc : tout le plan
@@ -1710,7 +1713,7 @@ def test_choix_par_chemins_notes_gravees():
     assert plans.par_chemins(PLAN, ["machines/sim/fumee/plan.py"], neutres, tout)[1] == \
         "banc touché (machines/sim/fumee/plan.py) : tout le plan"
     assert plans.par_chemins(PLAN, ["packages/didier_jeu/a.py"], neutres, tout)[1] == \
-        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : pannes, chantiers, a1, telecommande, objets, conversation"
+        "choix par chemins (1 fichier(s) touché(s) depuis origin/main) : pannes, chantiers, a1, bugs, telecommande, objets, conversation"
 
 
 def test_selection_sans_table_ni_neutres_ni_tout_et_table_invalide_refusee(tmp_path):

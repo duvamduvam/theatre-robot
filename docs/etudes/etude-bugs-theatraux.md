@@ -183,7 +183,7 @@ David qui le juge.
 | B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet, Opus | son entendu le 25/12 (`begaiement`, `mise_a_jour`) ; bras vus de dos, tête invisible de dos ; vue de face vue en sim le 25/12 (une seule caméra rendue, facteur temps réel 1,0) ; servos de la sim bornés en vitesse : le cou montait à 85° pour 30° demandés |
 | B2a | préalables de sécurité de B2 : un seul « stop » coupe vraiment le son, en moins d'une demi-seconde ; une séquence remplacée rend son, cou et bras ; aucun bug seul si le robot bouge ou si sa vitesse n'est pas mesurée | Opus | **fait le 25/12**, stop mesuré en sim : son coupé en 0,4 à 0,5 s ; à écouter sur le Pi (T179) |
 | B2 | contrat du §7 ; les huit séquences ; les sons fabriqués | Sonnet | **fait le 25/12** : les huit joués en sim, vus de face, sons mesurés, robot immobile ; à juger par David (B3) |
-| B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
+| B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve), Opus (page, registre, sélecteur) | **fait le 25/12** : épreuve 49 verdicts sur 49 en sim, avis de David essayés sur la page |
 | B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |
 | B4 | un bug à roues par le régisseur (option B du §4) | spec Fable, code Opus, relecture adverse | seulement si David le demande |
 

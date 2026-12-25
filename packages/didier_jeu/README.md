@@ -50,7 +50,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   centre, des bras sur `stop` ;
 - `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
 - `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
-  sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur).
+  sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur). Une
+  fois `false`, il faut EN PLUS que David ait marqué cette version « garder ».
 
 - `repertoire.candidates()` les EXCLUT (dossier et type) : jamais joués comme une expression ordinaire.
 - `repertoire.bugs_joues(sequences_dir)` rend l'inventaire (acceptés, refusés avec raisons) ;
@@ -77,6 +78,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
     main n'est pas coupé par le sélecteur, sauf s'il porte le nom du sien : relancé pendant celui-ci,
     ou moins de 2 s après l'annulation de celui-ci.
+  - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
+    « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
+    pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
+    bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
   - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
   - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.

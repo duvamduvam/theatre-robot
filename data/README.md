@@ -42,7 +42,8 @@ image `[0, 0]`), expressions (images présentes, 24x16 / 8x8), lumières et briq
 
 **Porte sim** (lot L1d-2) : `json/validations-sim.json`, versionné, dit pour chaque séquence,
 expression et lumière que sa version actuelle a été jouée jusqu'au bout en sim (tampon `rejeu`), et
-pour chaque piste roues qu'elle a été validée (`roues`, origine `sim` ou `heritee`). Il ne s'écrit
+pour chaque piste roues qu'elle a été validée (`roues`, origine `sim` ou `heritee`) ; pour un bug joué, il porte aussi l'avis de
+David (`avis` : garder / à refaire, note), jamais exigé par la porte. Il ne s'écrit
 qu'en sim, par l'observateur `validation_sim_node` — jamais à la main. Une retouche ici (git)
 se rejoue par `machines/sim/rejouer-modifiees.sh` ; sinon `test_validations_sim.py` est rouge,
 et sur le robot une piste roues non validée n'est pas jouée. Mode d'emploi :

@@ -59,6 +59,7 @@ liaison.surFeed = (msg) => {
     surVerdictEdition(msg.msg);
   } else if (msg.topic === "validation_sim") {
     surVerdictPorte(msg.msg);
+    surVerdictBug(msg.msg);
   } else if (msg.topic === "roues_refusees") {
     surRouesRefusees(msg.msg);
   }

@@ -74,7 +74,7 @@ Preuve sim : `machines/sim/validate-data-edit.sh` (13 épreuves, aussi jouée pa
 L'observateur de la porte sim : il regarde ce qui se joue (`animation_state` latché, `face`,
 `robot_lights`, `cmd_vel`), quel que soit le déclencheur, et pose le tampon `rejeu` du registre
 `json/validations-sim.json` quand un élément a été joué jusqu'au bout sans incident ; il répond
-aux demandes de validation des roues (`validation_sim_demande`). Verdicts sur `validation_sim`.
+aux demandes de validation des roues et aux avis sur un bug joué (`validation_sim_demande`). Verdicts sur `validation_sim`.
 Critères et codes : `docs/interfaces.md` § « Sim gate ». Mince : la logique est dans
 `validation_sim.Observateur` (pure, horloge injectée), qui **refuse de se construire hors domaine
 43** — le registre ne s'écrit qu'en sim. Lancé par `complement_sim.launch.py` seul (conteneur robot de la sim), jamais sur le robot.
@@ -99,7 +99,7 @@ ne fait que relayer, `data_edit_node` juge et écrit.
   argument `data_edit` en sim — la même valeur que l'écrivain) et `data_dir`
   (`/home/ros2_ws/src/robot`). Types WebSocket `data_edit` (publisher `data_edit` créé seulement
   si `data_edit_enabled`) et `valider_roues` (publisher `validation_sim_demande` créé seulement en
-  domaine 43), writer seul, hors de toute whitelist. Flux `data_edit_result`, `validation_sim`,
+  domaine 43 ; `avis_bug` aussi), writer seul, hors de toute whitelist. Flux `data_edit_result`, `validation_sim`,
   `roues_refusees`. `GET /api/data` en lecture seule. `hello.data_edit` / `hello.validation_sim`.
 - Parseur pur : `web_protocol._parse_data_edit` (enveloppe + taille, `DATA_EDIT_TAILLE_MAX` =
   `data_edit.TAILLE_MAX_DEMANDE`, égalité gravée) et `_parse_valider_roues`. Le contrat n'est
@@ -142,6 +142,11 @@ voit, durée, mention « vrai robot : après le protocole caméra », réplique 
 sur `jeu/console` (`{"cmd": "bugs_seuls", "actif": bool}`), sans effet sur ces boutons. Le libellé dit
 `bugs_seuls` de `jeu/intention`, jamais le clic (jusqu'à 2 s de retard, le rythme du `state`) ; « ? » si
 le jeu est muet ou n'a rien dit, et le clic éteint alors. Tests : `test/test_bugs_seuls.py`.
+**Avis de David** (lot B2 bis, 25/12) : sous chaque bug, l'état (« pas encore vu », « garder », « à
+refaire »), une note de 120 caractères au plus et les boutons « Garder » / « À refaire » (sim seulement,
+avec la main). Type WebSocket `avis_bug`, même topic et même écrivain que la validation des roues
+(`validation_sim.Observateur.donner_avis`). L'état affiché est celui du registre relu, jamais le clic ;
+bug modifié puis rejoué : « pas encore vu ». La note part avec le bouton. Tests : `test/test_avis_bugs.py`.
 
 Aperçu du visage (`face_sim`, port 8766) : servi normalement le 22/11 (sim `FACE=true`) ; la panne
 « port 8766 muet » du 15/11 n'a pas été reproduite, son correctif reste au lot L2c.

@@ -183,7 +183,8 @@ TOPICS_FLUX = {"chat_transcript", "chat_hearing", "jeu/journal",
 # générique ne peut pas les atteindre.
 #  - data_edit -> topic `data_edit` (publisher créé seulement si data_edit_enabled) ;
 #  - valider_roues -> topic `validation_sim_demande` (publisher créé seulement en
-#    domaine 43 : la porte sim n'existe qu'en simulation).
+#    domaine 43 : la porte sim n'existe qu'en simulation) ;
+#  - avis_bug (lot B2 bis) -> même topic, même publisher : « Garder » / « À refaire ».
 DATA_EDIT_TOPIC = "data_edit"
 VALIDATION_SIM_DEMANDE_TOPIC = "validation_sim_demande"
 # Taille maximale d'une demande, en octets UTF-8 du JSON publié. DUPLIQUÉE de
@@ -376,6 +377,17 @@ def _parse_valider_roues(msg: dict) -> dict:
             "id": id_demande, "name": _texte_court(name)}
 
 
+def _parse_avis_bug(msg: dict) -> dict:
+    """{type: "avis_bug", id, name, avis, note} -> la demande {id, name, avis, note} publiée sur
+    validation_sim_demande. Forme seulement : l'observateur juge le nom, l'avis et la longueur."""
+    demande = {cle: msg.get(cle) for cle in ("id", "name", "avis", "note")}
+    for cle, valeur in demande.items():
+        if not isinstance(valeur, str) or (not valeur and cle != "note"):
+            raise ProtocolError("avis_bug.{} doit être un texte{}".format(cle, "" if cle == "note" else " non vide"))
+    return {"type": "avis_bug", "brut": serialiser_demande(demande), "id": demande["id"],
+            "name": _texte_court(demande["name"])}
+
+
 # Onglet « Audio » (22/11) : {type: "audio_banc", action: "tester" | "redetecter"}. PAS un
 # topic ROS : le pont relaie à la veille audio de l'HÔTE (audio_veille.py, 127.0.0.1) ; hors
 # whitelist, writer seul et simulation seule (contrôlés par le handler du node). Liste fermée
@@ -407,6 +419,7 @@ _PARSERS = {
     "ticket": _parse_ticket,
     "data_edit": _parse_data_edit,
     "valider_roues": _parse_valider_roues,
+    "avis_bug": _parse_avis_bug,
     "audio_banc": _parse_audio_banc,
     # Lot A0-5 (24/11) : « Réarmer » le corps sûr. Aucun champ : le pont publie un
     # std_msgs/Empty sur corps_sur/rearmer (publisher dédié, hors whitelist) ; le nœud

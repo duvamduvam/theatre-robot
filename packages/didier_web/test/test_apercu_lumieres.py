@@ -200,7 +200,8 @@ def test_bugs_joues_pour_la_page():
     assert page["refuses"] == []
     assert [b["id"] for b in page["acceptes"]] == ["begaiement", "bras_en_greve", "coupure", "court_circuit",
                                                     "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
-    assert page["acceptes"][2] == {
+    # Sans `avis` : il change à chaque séance de David (test_avis_bugs.py).
+    assert {cle: v for cle, v in page["acceptes"][2].items() if cle != "avis"} == {
         "id": "coupure", "desc": "il s'éteint, la tête part de côté, puis il sursaute, bras en l'air",
         "apres_protocole_camera": True, "duree_s": 6.0, "direction": "tu ne t'es rendu compte de rien",
         "pistes": ["audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights"]}

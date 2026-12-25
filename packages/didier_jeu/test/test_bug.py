@@ -6,6 +6,7 @@ import ast
 import json
 import logging
 import re
+import shutil
 import sys
 import types
 
@@ -13,8 +14,9 @@ import pytest
 
 from conftest import MONO, PKG, SEQUENCES, fabriquer
 from didier_jeu import bug
-from didier_jeu.repertoire import bugs_joues
+from didier_jeu.repertoire import bugs_a_refaire, bugs_joues
 from test_selecteur import decisions, journal, moves
+from theatre_contrats import donnees
 
 ARME = {"etat": "ARME", "cause": "", "zone": "LIBRE"}
 VERROU = {"etat": "VERROU", "cause": "e_stop", "zone": "LIBRE"}
@@ -523,9 +525,73 @@ def test_basculer_n_est_pas_un_ordre(ordre):
     assert moves(out) == [(17.1, {"cmd": "go", "origine": "didier"})]
 
 
+# ================================================================ avis de David (B2 bis)
+def test_un_bug_a_refaire_est_saute_et_l_avis_pris_sans_redemarrer():
+    sel, ecartes = repos(), {"begaiement"}
+    sel.bugs.a_refaire = lambda: ecartes
+    # Posé après le premier bug, sans redémarrer : coupure n'est plus joué, court_circuit prend sa place.
+    out = jouer(sel, 420.0, [(100.0, lambda s, t: ecartes.add("coupure"))])
+    assert [b for _, b in animations(out)] == ["bras_en_greve", "court_circuit", "faux_redemarrage"]
+
+
+@pytest.mark.parametrize("a_refaire", [set(BUGS), None])
+def test_plus_aucun_jouable_ou_registre_illisible_aucun_bug(a_refaire):
+    sel = repos()
+    sel.bugs.a_refaire = lambda: a_refaire
+    out = jouer(sel, 60.0)
+    assert animations(out) == []
+    assert [a for _, a, _ in decisions(out)][:2] == ["spontanee", "spontanee"]     # il vit quand même
+
+
+def test_a_refaire_se_joue_encore_a_la_main():
+    sel = repos()
+    sel.bugs.a_refaire = lambda: set(BUGS)
+    out = jouer(sel, 10.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
+                            (7.0, lambda s, t: s.sur_animation_state("", t))])
+    assert animations(out) == [] and jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+
+
+def test_bugs_a_refaire_lus_au_registre(tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    sequences, registre = tmp_path / "json" / "sequences", tmp_path / "json" / "validations-sim.json"
+
+    def poser(**avis):
+        registre.write_text(json.dumps({"version": 1, "sequence": {"bugs-joues/" + id_: {"avis": {
+            "valeur": valeur, "note": "", "empreinte": donnees.empreinte_contenu("sequence", "bugs-joues/" + id_, tmp_path)}}
+            for id_, valeur in avis.items()}}))
+    poser(tic="a_refaire", coupure="garder")
+    assert bugs_a_refaire(sequences, BUGS) == {"tic"}
+    tic = sequences / "bugs-joues" / "tic.json"
+    tic.write_text(json.dumps(dict(json.loads(tic.read_text()), duration=3000)))       # refait : à revoir
+    assert bugs_a_refaire(sequences, BUGS) == set()
+    registre.write_text("{")
+    with pytest.raises(ValueError):
+        bugs_a_refaire(sequences, BUGS)
+
+
 # ================================================================ contrat du node
-def test_le_node_passe_la_vitesse_mesuree_aux_bugs(monkeypatch, tmp_path):
-    """Vrai jeu_node.main sous le rclpy factice : avance, dérive latérale et pivot arrivent à mesurer()."""
+def test_le_node_lit_les_avis_et_dit_une_fois_un_registre_illisible(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    registre = tmp_path / "json" / "validations-sim.json"
+    registre.write_text(json.dumps({"version": 1, "sequence": {"bugs-joues/tic": {"avis": {
+        "valeur": "a_refaire", "note": "", "empreinte": donnees.empreinte_contenu("sequence", "bugs-joues/tic", tmp_path)}}}}))
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    lignes = []
+    monkeypatch.setattr(noeud, "_journaliser", lambda type_, payload: lignes.append((type_, payload["pourquoi"])))
+    assert noeud.sel.bugs.a_refaire() == {"tic"} and lignes == []
+    bon = registre.read_text()
+    registre.write_text("[]")
+    dit = ("refus", "avis de David sur les bugs illisibles : aucun bug joué seul "
+                    "(json/validations-sim.json : objet JSON par famille attendu)")
+    assert [noeud.sel.bugs.a_refaire() for _ in range(3)] == [None] * 3 and lignes == [dit]
+    registre.write_text(bon)
+    assert noeud.sel.bugs.a_refaire() == {"tic"}
+    registre.write_text("[]")
+    assert noeud.sel.bugs.a_refaire() is None and lignes == [dit, dit]
+
+
+def lancer_node(monkeypatch, journal_dir, sequences=SEQUENCES):
+    """Vrai jeu_node.main sous le rclpy factice -> le node."""
     monkeypatch.syspath_prepend(MONO + "/tests/factices")
     import rclpy_factice
     banc = rclpy_factice.installer(monkeypatch)
@@ -535,9 +601,14 @@ def test_le_node_passe_la_vitesse_mesuree_aux_bugs(monkeypatch, tmp_path):
                         types.SimpleNamespace(get_package_share_directory=lambda paquet: PKG))
     # JeuNode a son propre attribut `journal`, que le factice rend comme journal ROS.
     monkeypatch.setattr(sys.modules["rclpy.node"].Node, "get_logger", lambda noeud: logging.getLogger("jeu"))
-    banc.parametres.update({"sequences_dir": SEQUENCES, "journal_dir": str(tmp_path)})
+    banc.parametres.update({"sequences_dir": sequences, "journal_dir": str(journal_dir)})
     banc.importer("didier_jeu.jeu_node").main()
-    noeud = banc.noeuds[0]
+    return banc.noeuds[0]
+
+
+def test_le_node_passe_la_vitesse_mesuree_aux_bugs(monkeypatch, tmp_path):
+    """Avance, dérive latérale et pivot arrivent à mesurer()."""
+    noeud = lancer_node(monkeypatch, tmp_path)
     abo = noeud.abonnements["ground_truth/odom"]
     recu = []
     noeud.sel.bugs.mesurer = lambda *a: recu.append(a[:2])

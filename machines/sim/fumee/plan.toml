@@ -170,6 +170,17 @@ corps_sur_arme = true
 chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didier_core/"]
 
 [[epreuve]]
+id = "bugs"
+script = "validate-bugs.sh"
+attendu = 49           # BUGS, lot B2 bis : B1-B6 pour chacun des 8 bugs joués, B7 une fois
+motif = "=== BUGS"
+delai_s = 900          # ≈ 5 min ; un rejeu pour séquence de repos ajoute au plus 1 min par bug
+sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }   # B7 : un sélecteur qui n'a vu aucun bug
+corps_sur_arme = true
+chemins = ["data/json/sequences/bugs-joues/", "packages/didier_jeu/", "packages/didier_core/",
+           "packages/didier_sim/", "packages/theatre_contrats/"]
+
+[[epreuve]]
 id = "telecommande"
 script = "validate-telecommande.sh"
 attendu = 24           # L4a-2 + L4b + L4c + L4d-1a : TC1-TC22 (roues TC8-TC12, liaison perdue TC19-TC20, un écrivain TC21, l'arrêt du service TC22 en dernier ; T6 (05/12) : TC23 route off -> zéro, TC24 la télécommande écrase la route, jouées avant TC22 ; page scène TC15 et TC17, BUG TC18) ; GO y lance la séance : sim NEUVE

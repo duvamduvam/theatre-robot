@@ -1268,13 +1268,19 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
 | Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (8, mouvement + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Où | `data/json/sequences/bugs-joues/` (8, mouvement + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
 Didier n'en joue pas seul tant qu'il bouge, quel que soit celui qui le conduit, ni si sa vitesse n'est pas
 mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
+
+**Garder ou refaire** (B2 bis) : sous chaque bug, écrire une note si besoin, puis « Garder » ou « À refaire ».
+Didier ne joue plus de lui-même un bug « à refaire », tout de suite ; son bouton le joue toujours. L'avis va dans
+`data/json/validations-sim.json` : le commiter après la séance. Dès que le fichier du bug change, il redevient
+« pas encore vu ». Pour le vrai robot, passer `apres_protocole_camera` à `false` change aussi le fichier :
+rejouer le bug en sim (porte sim) et recliquer « Garder » **après** ce changement, puis déployer.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
 
@@ -1368,8 +1374,8 @@ La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf
 est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
 rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
 Limites :
-- un « stop » ne coupe pas un son déjà lancé (il finit ; `SoundObject.stop` n'arrête que son
-  processus intermédiaire) ;
+- le « stop » dit à voix haute ne coupe pas un son qui déborde de sa séquence déjà finie (T175) ;
+  les autres « stop » coupent le son en moins d'une demi-seconde (mesuré en sim le 25/12) ;
 - avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
   ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
 - ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.
@@ -1682,7 +1688,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 49, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -1894,9 +1900,30 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 (V-R2, au plan depuis F2 le 28/11, 12 verdicts ≈ 3 min : chien de garde, reboot sous un STOP de David
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
-`validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée
+`validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
+`validate-bugs.sh` (BUGS, 49 verdicts ≈ 5 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
-lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 75-80 min.
+lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
+
+**Épreuve des bugs joués (BUGS, lot B2 bis, 25/12)** — `machines/sim/validate-bugs.sh`, verdicts en
+Python pur dans `machines/sim/bugs_verdicts.py` (testés sans ROS), étude
+[`etudes/etude-bugs-theatraux.md`](etudes/etude-bugs-theatraux.md) §8. Sim NEUVE (`chantiers`,
+régie `jeu-a1`, corps sûr armé). **B7** d'abord (les bugs joués ensuite compteraient dans sa limite
+de 3 par quart d'heure) : séance lancée, route jamais mise (une route coupée par David vaut un « stop »), rien ne sort interrupteur éteint puis sous le
+« stop » de David (20 s chacun), et après « go » un bug sort seul (60 s au plus), annoncé 2 s avant.
+Puis, pour chaque fichier de `bugs-joues/`, lancé par le topic `animation` : **B1** cou ou bras
+parcourt ≥ 10° (`joint_states`) ; **B2** chaque son ordonné sur `audio` et lancé par `audio_node`
+(ligne « load sound » de `robot.log`) sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans
+hors `default` ; **B4** aucune consigne sur `cmd_vel` / `cmd_vel_anim`, position à 2 cm et cap à 2°
+près ; **B5** durée à 1 s près, puis en 1,5 s cou et bras au repos (3°), visage et rubans rendus ;
+**B6** rejoué et coupé vers le milieu : « stop » envoyé au son, tout au repos en moins de 1 s. Une
+séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : rejouée
+(3 essais), puis banc faux (code 2 ; code 1 si un rouge a déjà été constaté), jamais un vert. Un bug ajouté change le nombre attendu
+(6 par bug + 1). Seule :
+`docker exec didier-sim-monde bash /home/ros2_ws/validate-bugs.sh` (sim neuve, régie `jeu-a1`
+lancée), ou `python3 -m fumee --rev <branche> --epreuves bugs`.
+**Ce que l'épreuve ne dit pas** : qu'un son s'entend (la sim de la fumée n'a pas de carte son, le
+lecteur meurt aussitôt) ni qu'un son en cours s'éteint vraiment — c'est David qui l'écoute.
 
 **Épreuve de conversation scriptée (CONV, 16/11)** — `machines/sim/validate-conversation.sh`,
 19 contrôles gravés, seule épreuve où la tête tourne : la sim est relancée avec la surcouche
@@ -2000,7 +2027,7 @@ Limite : les processus root hors conteneur ne sont pas déplacés.
 
 **Lire une page** : `docs/fumee/index.html` (la plus récente en tête) → `AAAA-MM-JJ.html` : sha
 testé (`-dirty` = l'arbre de David n'était pas propre, ce qui a été testé n'est pas un commit),
-durée, RTF, charge, le bilan des ÉPREUVES (« 17 épreuves sur 17 vertes » : une épreuve = une ligne du
+durée, RTF, charge, le bilan des ÉPREUVES (« 18 épreuves sur 18 vertes » : une épreuve = une ligne du
 tableau), puis une ligne par épreuve avec ses VÉRIFICATIONS internes (les « N OK » de son script :
 `21 vérifications sur 21`, ou `16 vérifications sur 20, 4 KO`) et son journal. Une épreuve est verte
 quand toutes ses vérifications le sont.

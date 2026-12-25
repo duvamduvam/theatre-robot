@@ -7,6 +7,7 @@ import json
 import os
 
 import pytest
+import rclpy_factice
 
 from didier_core.robot_config import config
 from didier_core.robot_static import LOGGING_FILE_NAME
@@ -88,6 +89,8 @@ def test_codes_graves():
     assert validation_sim.CODES_ROUES == (
         "roues_validees", "deja_validees", "non_rejouee", "sans_roues", "absente", "nom_invalide",
         "payload_invalide", "erreur_ecriture")
+    assert validation_sim.CODES_AVIS == (
+        "avis_note", "avis_invalide", "pas_un_bug", "absente", "nom_invalide", "payload_invalide", "erreur_ecriture")
 
 
 # ================================================================ séquences : la fenêtre
@@ -339,3 +342,83 @@ def test_demandes_de_validation_refusees(banc, brut, code):
     v = obs.valider_roues(brut)
     assert (v["code"], v["ok"]) == (code, False)
     assert not (racine / "json/validations-sim.json").exists()
+
+
+# ================================================================ avis de David sur un bug joué (B2 bis)
+BUG = {"duration": 4000, "types": ["bug-joue"], "neck": [[0, 0.6], [0.5, 0.5]]}
+EMPREINTE_BUG = "3d7cfd269b1930bb9bcc66f97e0a9b5695e65734ffef15bb2edac6955cb685c5"
+EMPREINTE_BUG_MODIFIE = "95cb012c7e50bd48ab54e0c9dd7583439a137aaa5fa3f9a5910a4f30cb8e5af4"
+
+
+def avis(obs, valeur="garder", note="", nom="bugs-joues/tic"):
+    return obs.demande(json.dumps({"id": "a1", "name": nom, "avis": valeur, "note": note}))
+
+
+def test_avis_pose_a_cote_des_tampons_et_remplace(banc):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", BUG)
+    v = avis(obs, "a_refaire", "trop lent, é")
+    assert v == {"kind": "sequence", "name": "bugs-joues/tic", "ok": True, "code": "avis_note",
+                 "detail": ["a_refaire"], "id": "a1"}
+    a_refaire = {"valeur": "a_refaire", "note": "trop lent, é", "empreinte": EMPREINTE_BUG}
+    assert registre(racine)["sequence"] == {"bugs-joues/tic": {"avis": a_refaire}}
+    # Rejoué jusqu'au bout : le tampon se pose, l'avis reste ; puis un nouvel avis garde le tampon.
+    obs.etat_animation(0, "tic")
+    assert codes(obs.etat_animation(4000, "")) == [("sequence", "bugs-joues/tic", "tamponnee", True)]
+    assert registre(racine)["sequence"]["bugs-joues/tic"] == {"rejeu": EMPREINTE_BUG, "avis": a_refaire}
+    assert avis(obs, "garder")["code"] == "avis_note"
+    assert registre(racine)["sequence"]["bugs-joues/tic"] == {
+        "rejeu": EMPREINTE_BUG, "avis": {"valeur": "garder", "note": "", "empreinte": EMPREINTE_BUG}}
+    assert (racine / "json/validations-sim.json").read_bytes() == donnees.serialiser_registre(registre(racine))
+    # Modifié : l'avis suivant porte la nouvelle empreinte.
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", dict(BUG, duration=5000))
+    avis(obs, "garder")
+    assert registre(racine)["sequence"]["bugs-joues/tic"] == {
+        "rejeu": EMPREINTE_BUG, "avis": {"valeur": "garder", "note": "", "empreinte": EMPREINTE_BUG_MODIFIE}}
+
+
+@pytest.mark.parametrize("champs, code", [
+    ({"avis": "bof"}, "avis_invalide"), ({"avis": None}, "avis_invalide"), ({"avis": ["garder"]}, "avis_invalide"),
+    ({"note": "x" * 121}, "avis_invalide"), ({"note": None}, "avis_invalide"),
+    ({"name": "essai/calme"}, "pas_un_bug"), ({"name": "bugs-joues/absent"}, "absente"),
+    ({"name": "../tic"}, "nom_invalide"), ({"id": 3}, "payload_invalide")])
+def test_avis_refuses_rien_d_ecrit(banc, champs, code):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", BUG)
+    v = obs.demande(json.dumps(dict({"id": "a1", "name": "bugs-joues/tic", "avis": "garder", "note": ""}, **champs)))
+    assert (v["code"], v["ok"]) == (code, False)
+    assert not (racine / "json/validations-sim.json").exists()
+
+
+def test_note_de_120_caracteres_acceptee(banc):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", BUG)
+    assert avis(obs, note="x" * 120)["code"] == "avis_note"
+
+
+def test_avis_sur_registre_illisible_dit_l_echec_et_n_ecrase_rien(banc):
+    obs, racine, _, _ = banc
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", BUG)
+    (racine / "json/validations-sim.json").write_text("{")
+    assert avis(obs)["code"] == "erreur_ecriture"
+    assert (racine / "json/validations-sim.json").read_text() == "{"
+
+
+def test_une_demande_sans_avis_reste_une_validation_des_roues(banc):
+    obs, _, _, _ = banc
+    assert obs.demande('{"id": "v1", "name": "essai/roule"}')["code"] == "non_rejouee"
+    assert obs.demande("pas du json")["code"] == "payload_invalide"
+
+
+def test_le_noeud_enregistre_un_avis_et_publie_son_verdict(banc, monkeypatch):
+    """Vrai validation_sim_node sous le rclpy factice : la demande du topic va au registre."""
+    _, racine, _, _ = banc
+    ecrire(racine, "json/sequences/bugs-joues/tic.json", BUG)
+    ros = rclpy_factice.installer(monkeypatch)
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    ros.parametres["data_dir"] = str(racine)
+    noeud = ros.importer("didier_web.validation_sim_node").ValidationSimNode()
+    noeud.abonnements["validation_sim_demande"].rappel(rclpy_factice.StringTime(
+        msg='{"id": "a1", "name": "bugs-joues/tic", "avis": "garder", "note": ""}'))
+    assert [json.loads(m.msg)["code"] for m in noeud.publishers["validation_sim"].messages] == ["avis_note"]
+    assert registre(racine)["sequence"]["bugs-joues/tic"]["avis"]["valeur"] == "garder"

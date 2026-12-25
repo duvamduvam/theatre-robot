@@ -124,7 +124,8 @@ DATA_EDIT_RESULT = 'data_edit_result'
 # code, detail} (+ id pour une demande de validation des roues).
 VALIDATION_SIM = 'validation_sim'
 # Demande {id, name} du bouton « Valider les roues pour le robot » (page scène, L1d-3) :
-# acceptée seulement si la version actuelle a été jouée jusqu'au bout en sim.
+# acceptée seulement si la version actuelle a été jouée jusqu'au bout en sim. Avec {avis, note} en plus :
+# l'avis de David sur un bug joué (lot B2 bis, theatre_contrats.bugs_joues).
 VALIDATION_SIM_DEMANDE = 'validation_sim_demande'
 # Refus de jouer une piste roues non validée, publié par animations_node sur le robot :
 # {name, raison: "non_validee_sim"} ; le reste de la séquence joue.

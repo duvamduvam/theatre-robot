@@ -354,6 +354,7 @@ def test_page_verte_porte_sha_rtf_et_verifications():
             {"id": "pannes", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "chantiers", "statut": "vert", "ok": 21, "attendu": 21, "ko": 0, "duree_s": 585},
             {"id": "a1", "statut": "vert", "ok": 14, "attendu": 14, "ko": 0},
+            {"id": "bugs", "statut": "vert", "ok": 49, "attendu": 49, "ko": 0},
             {"id": "telecommande", "statut": "vert", "ok": 10, "attendu": 10, "ko": 0},
             {"id": "objets", "statut": "vert", "ok": 12, "attendu": 12, "ko": 0},
             {"id": "conversation", "statut": "vert", "ok": 13, "attendu": 13, "ko": 0}]
@@ -362,10 +363,10 @@ def test_page_verte_porte_sha_rtf_et_verifications():
     assert "07/11/2026 à 21:30" in page
     assert "Durée 40 min 00 s" in page
     assert "<strong>0.97</strong> (seuil 0.8)" in page
-    # ÉPREUVES (17 lignes du tableau) et VÉRIFICATIONS d'une épreuve (ses « N OK ») ne se mélangent pas.
+    # ÉPREUVES (18 lignes du tableau) et VÉRIFICATIONS d'une épreuve (ses « N OK ») ne se mélangent pas.
     assert "21 vérifications sur 21" in page and "14 vérifications sur 14" in page and "5 vérifications sur 5" in page
     assert " KO" not in page
-    assert "17 épreuves sur 17 vertes, aux valeurs gravées." in page
+    assert "18 épreuves sur 18 vertes, aux valeurs gravées." in page
     # 16/11 : plus de lien vers des journaux versionnés — le nom du fichier et le dossier LOCAL.
     assert "<code>namespace.log</code>" in page and 'href="journaux/' not in page
     assert "<code>~/tmp/didier/fumee-brut/2026-11-07-2130/</code>" in page
@@ -388,7 +389,7 @@ def test_page_distingue_epreuves_et_verifications_d_une_epreuve_rouge():
     epreuves = [{"id": "image", "statut": "vert"}, {"id": "conversation", "statut": "rouge", "ok": 16, "attendu": 20, "ko": 4}]
     page = fp.rendre_page(resultat(epreuves, verdict="rouge", bloquant="conversation"))
     assert "16 vérifications sur 20, 4 KO" in page
-    assert "1 épreuves sur 17 vertes." in page
+    assert "1 épreuves sur 18 vertes." in page
 
 
 def test_page_n_injecte_pas_de_html_et_signale_essai_et_arbre_sale():
@@ -455,6 +456,12 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]
+    # validate-bugs.sh (BUGS, lot B2 bis) : B7 une fois, B1-B5 en boucle et B6 pour CHAQUE fichier.
+    bugs = (SCRIPTS / "validate-bugs.sh").read_text(encoding="utf-8")
+    assert re.findall(r'^\s*verdict\(.*?"(B\d) ', bugs, re.M) == ["B7", "B6"]
+    assert re.findall(r'"(B\d) il', bugs.split("NOMS = (")[1].split("\n")[0]) == ["B1", "B2", "B3", "B4", "B5"]
+    joues = list((SCRIPTS.parents[1] / "data/json/sequences/bugs-joues").glob("*.json"))
+    assert len(joues) * 6 + 1 == 49
     # validate-conversation.sh (CONV, 16/11) : 14 verdict() étiquetés, dans cet ordre (B6 : 29/11).
     conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
     assert re.findall(r'^verdict\(.*?\n?\s*f?"([PTABC]\d) ', conv, re.M | re.S) == [
@@ -527,7 +534,7 @@ def test_ligne_historique_format_grave():
         '"rtf": "vert 0.998", "namespace": "vert 5/5", "catalogue": "vert 4/4", "parle": "vert 3/3", '
         '"edition": "vert 13/13", "machines": "vert 5/5", "sono": "non_lance", "audio": "non_lance", '
         '"corps_sur": "vert 25/25", "pannes": "non_lance", '
-        '"chantiers": "rouge 20/21 1KO", "a1": "non_lance", "telecommande": "non_lance", '
+        '"chantiers": "rouge 20/21 1KO", "a1": "non_lance", "bugs": "non_lance", "telecommande": "non_lance", '
         '"objets": "non_lance", "conversation": "non_lance"}}\n')
 
 

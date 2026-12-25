@@ -21,6 +21,10 @@ Empreinte déjà au registre → aucune écriture (la fumée ne salit rien).
 Validation à l'œil des roues (`valider_roues`) : acceptée seulement si le tampon `rejeu` de la
 séquence égale son empreinte actuelle — on ne valide pas une trajectoire qu'on n'a pas vue.
 
+Avis de David sur un bug joué (`donner_avis`, lot B2 bis) : même demande avec `avis` et `note` en
+plus. Il se pose À CÔTÉ des tampons, attaché à l'empreinte du fichier ; ce n'en est pas un (jamais
+exigé par la porte, et il n'exige pas de rejeu : « à refaire » se dit d'un bug coupé en route).
+
 Le registre ne s'écrit qu'en sim : `Observateur` refuse de se construire hors domaine 43.
 Logique pure (horloge injectée, en millisecondes) ; le nœud ROS (validation_sim_node) ne fait
 que brancher les topics. Testé sans ROS : packages/didier_web/test/test_validation_sim.py.
@@ -29,7 +33,7 @@ import json
 import os
 import re
 
-from theatre_contrats import donnees
+from theatre_contrats import bugs_joues, donnees
 from theatre_contrats.domaine import DOMAINE_SIM, est_sim
 
 # Fenêtre d'un jeu complet (décision 7 bis).
@@ -46,13 +50,15 @@ NOEUD_VISAGE = "face_sim_node"
 NOEUD_LUMIERES = "leds_sim_node"
 
 # Codes de verdict, GRAVÉS (test_validation_sim.py) ; ok = tamponnee, deja_tamponnee,
-# roues_validees, deja_validees.
+# roues_validees, deja_validees, avis_note.
 CODES_REJEU = ("tamponnee", "deja_tamponnee", "interrompue", "trop_longue", "erreur_journal",
                "noeud_absent", "roues_sans_cmd_vel", "roues_non_arretees", "absente", "homonyme",
                "erreur_ecriture")
 CODES_ROUES = ("roues_validees", "deja_validees", "non_rejouee", "sans_roues", "absente",
                "nom_invalide", "payload_invalide", "erreur_ecriture")
-CODES_OK = ("tamponnee", "deja_tamponnee", "roues_validees", "deja_validees")
+CODES_AVIS = ("avis_note", "avis_invalide", "pas_un_bug", "absente", "nom_invalide", "payload_invalide",
+              "erreur_ecriture")
+CODES_OK = ("tamponnee", "deja_tamponnee", "roues_validees", "deja_validees", "avis_note")
 DETAILS_MAX = 20
 DETAIL_LONGUEUR_MAX = 300
 
@@ -143,6 +149,15 @@ def poser_roues(registre, nom, empreinte_roues, origine):
     entree = dict(resultat.setdefault("sequence", {}).get(nom, {}))
     entree["roues"] = empreinte_roues
     entree["origine_roues"] = origine
+    resultat["sequence"][nom] = entree
+    return resultat
+
+
+def poser_avis(registre, nom, valeur, note, empreinte):
+    """Nouveau registre : avis de David posé (il remplace le précédent), tampons gardés."""
+    resultat = json.loads(json.dumps(registre))
+    entree = dict(resultat.setdefault("sequence", {}).get(nom, {}))
+    entree["avis"] = {"valeur": valeur, "note": note, "empreinte": empreinte}
     resultat["sequence"][nom] = entree
     return resultat
 
@@ -307,6 +322,44 @@ class Observateur:
                 del self.affichages[topic]
                 verdicts.append(self._conclure_affichage(jeu, t))
         return verdicts
+
+    # ------------------------------------------------------------ demandes de la page
+    def demande(self, brut):
+        """Demande reçue sur `validation_sim_demande` : avis sur un bug si elle porte `avis`,
+        validation des roues sinon."""
+        try:
+            demande = json.loads(brut)
+        except (TypeError, ValueError):
+            demande = None
+        if isinstance(demande, dict) and "avis" in demande:
+            return self.donner_avis(demande)
+        return self.valider_roues(brut)
+
+    # ------------------------------------------------------------ avis de David sur un bug joué
+    def donner_avis(self, demande):
+        """Demande `{id, name, avis, note}` (boutons « Garder » et « À refaire »)."""
+        id_demande, nom = demande.get("id"), demande.get("name")
+        if not isinstance(id_demande, str):
+            return verdict("sequence", None, "payload_invalide", ["objet JSON {id, name, avis, note} attendu"])
+        if not donnees.nom_valide("sequence", nom):
+            return verdict("sequence", nom, "nom_invalide", ["<dossier>/<nom> attendu"], id_demande)
+        valeur, note = demande["avis"], demande.get("note")
+        if not bugs_joues.avis_valide(valeur, note):
+            return verdict("sequence", nom, "avis_invalide", ["avis parmi {} et note de {} caractères au plus".format(
+                ", ".join(bugs_joues.AVIS), bugs_joues.NOTE_MAX_CHARS)], id_demande)
+        chemin = os.path.join(self.data_dir, donnees.DOSSIER_SEQUENCES, nom + ".json")
+        if not os.path.isfile(chemin):
+            return verdict("sequence", nom, "absente", [], id_demande)
+        with open(chemin, encoding="utf-8") as f:
+            sequence = json.load(f)
+        if not bugs_joues.est_bug_joue(sequence):
+            return verdict("sequence", nom, "pas_un_bug", [], id_demande)
+        try:
+            registre = poser_avis(donnees.lire_registre(self.data_dir), nom, valeur, note, donnees.empreinte(sequence))
+            ecrire_registre(self.data_dir, sans_orphelines(registre, self.data_dir))
+        except (OSError, ValueError) as e:
+            return verdict("sequence", nom, "erreur_ecriture", ["{} : {}".format(type(e).__name__, e)], id_demande)
+        return verdict("sequence", nom, "avis_note", [valeur], id_demande)
 
     # ------------------------------------------------------------ validation à l'œil des roues
     def valider_roues(self, brut):

@@ -3,6 +3,7 @@
 chaque piste, et Face / Lights reviennent à LEUR repos, qu'une entrée marquée `"default": true` jouée
 par le bug aurait pu changer. Vrai code et vraies données : gestionnaire de séquences, visage,
 lumières, les huit bugs ; seuls le ruban et l'horloge sont doublés."""
+import json
 import os
 
 import pytest
@@ -13,6 +14,7 @@ from didier_core.robot_config import config
 from didier_core.sequences.animation_manager import AnimationManager
 from test.unit.test_face import FakeStrip, make_face
 from test.unit.test_lights_action import clock, json_manager, make_lights  # noqa: F401  (fixtures)
+from theatre_contrats import donnees
 from theatre_contrats.keys import DURATION, STOP
 from theatre_contrats.organs import FACE, ROBOT_LIGHTS
 from theatre_contrats.topics import ANIMATION
@@ -78,9 +80,39 @@ def test_un_bug_n_est_joue_qu_en_sim_avant_le_protocole_camera(domaine, joue, mo
     assert manager.state_name() == ("tic" if joue else "little-neck")
 
 
-def test_un_bug_valide_au_protocole_camera_est_joue_sur_le_vrai_robot(monkeypatch):
+def vrai_robot(monkeypatch, marque, valeur, version=False):
+    """Gestionnaire du vrai robot (42) ; `tic` porte `marque`, David a donné l'avis `valeur` sur la version
+    dont la marque est `version` (la même que celle chargée, ou une autre)."""
     monkeypatch.setenv("ROS_DOMAIN_ID", "42")
     manager = AnimationManager(config, RobotJsonManager(config))
-    manager.sequences_name["tic"]["apres_protocole_camera"] = False
+    manager.sequences_name["tic"]["apres_protocole_camera"] = marque
+    with open(os.path.join(config[JSON_DIRECTORY], "sequences", "bugs-joues", "tic.json"), encoding="utf-8") as f:
+        fichier = dict(json.load(f), apres_protocole_camera=version)
+    avis = valeur and {"valeur": valeur, "note": "", "empreinte": donnees.empreinte(fichier)}
+    manager.registre = {"version": 1, "sequence": {"bugs-joues/tic": {"avis": avis}}}
+    return manager
+
+
+@pytest.mark.parametrize("marque,valeur,version,joue", [
+    (False, "garder", False, True),          # protocole caméra passé ET gardé par David
+    (False, None, False, False),             # pas encore vu
+    (False, "a_refaire", False, False),
+    (False, "garder", True, False),          # gardé, puis fichier modifié : l'avis est tombé
+    (True, "garder", True, False),           # gardé, protocole caméra pas passé
+])
+def test_sur_le_vrai_robot_protocole_camera_et_garder(marque, valeur, version, joue, monkeypatch):
+    manager = vrai_robot(monkeypatch, marque, valeur, version)
+    manager.update({ANIMATION: "little-neck"})
     manager.update({ANIMATION: "tic"})
-    assert manager.state_name() == "tic"
+    assert manager.state_name() == ("tic" if joue else "little-neck")    # refusé : rien n'est coupé
+
+
+def test_registre_illisible_aucun_bug_sur_le_vrai_robot(monkeypatch):
+    manager = vrai_robot(monkeypatch, False, "garder")
+
+    def illisible(data_dir):
+        raise ValueError("registre")
+    monkeypatch.setattr(donnees, "lire_registre", illisible)
+    manager.relire_registre()
+    manager.update({ANIMATION: "tic"})
+    assert manager.state_name() == ""

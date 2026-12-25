@@ -718,12 +718,16 @@ def serialiser_registre(registre):
 
 
 def lire_registre(data_dir):
-    """Registre `json/validations-sim.json` ; absent = vide (tout est « à faire »).
+    """Registre `json/validations-sim.json` ; absent = vide (tout est « à faire »), illisible ou
+    hors forme = ValueError.
     Il ne s'écrit qu'en sim, par l'observateur (didier_web.validation_sim, domaine 43
     seulement) : ce module ne fait que le lire."""
     registre = _lire_json(os.path.join(str(data_dir), FICHIER_REGISTRE), None)
     if registre is None:
         return registre_vide()
+    if not isinstance(registre, dict) or not all(
+            isinstance(registre.get(famille, {}), dict) for famille in FAMILLES_REJOUEES):
+        raise ValueError("{} : objet JSON par famille attendu".format(FICHIER_REGISTRE))
     for famille in FAMILLES_REJOUEES:
         registre.setdefault(famille, {})
     return registre

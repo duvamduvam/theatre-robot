@@ -1859,6 +1859,37 @@ def test_pont_valider_roues_en_simulation_seulement(pont, monkeypatch):
                            "reason": "validation des roues : simulation seulement (domaine 43)"}]
 
 
+def test_parse_avis_bug():
+    bon = {"type": "avis_bug", "id": "a1", "name": "bugs-joues/tic", "avis": "a_refaire", "note": "été"}
+    assert parse_client_message(json.dumps(dict(bon, autre=1))) == {
+        "type": "avis_bug", "id": "a1", "name": "bugs-joues/tic",
+        "brut": '{"id":"a1","name":"bugs-joues/tic","avis":"a_refaire","note":"été"}'}
+    assert parse_client_message(json.dumps(dict(bon, note="")))["brut"].endswith('"note":""}')
+    for faux in ({"id": ""}, {"name": 3}, {"avis": ""}, {"avis": None}, {"note": None}):
+        with pytest.raises(ProtocolError):
+            parse_client_message(json.dumps(dict(bon, **faux)))
+
+
+def test_pont_avis_bug_ecrivain_seul_et_en_simulation_seulement(pont, monkeypatch):
+    demande = {"type": "avis_bug", "id": "a1", "name": "bugs-joues/tic", "avis": "garder", "note": ""}
+    sim = _creer_noeud(pont, monkeypatch, domaine="43")
+    _ecrivain(sim)
+    ws = _WsFactice()
+    _envoyer(pont, sim, ws, "c1", demande)
+    assert ws.envoyes == [{"type": "ack", "topic": "avis_bug"}]
+    publies = sim.publishers["validation_sim_demande"].messages
+    assert [m.msg for m in publies] == ['{"id":"a1","name":"bugs-joues/tic","avis":"garder","note":""}']
+    assert sim.sessions.authenticate("c2", None, 0.0)
+    _envoyer(pont, sim, ws, "c2", demande)
+    assert ws.envoyes[-1] == {"type": "err", "reason": "écriture non détenue"} and len(publies) == 1
+
+    robot = _creer_noeud(pont, monkeypatch, domaine="42", data_edit_enabled=True)
+    _ecrivain(robot)
+    ws = _WsFactice()
+    _envoyer(pont, robot, ws, "c1", demande)
+    assert ws.envoyes == [{"type": "err", "reason": "avis sur un bug : simulation seulement (domaine 43)"}]
+
+
 def test_parse_corps_sur_rearmer_sans_champ():
     assert parse_client_message('{"type": "corps_sur_rearmer", "x": 1}') == {"type": "corps_sur_rearmer"}
 
