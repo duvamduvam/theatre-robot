@@ -32,6 +32,7 @@ EPREUVES_PLAN = (
     ("audio", "validate-audio.sh"), ("corps_sur", "validate-corps-sur.sh"),
     ("pannes", "validate-rehearsal-faults.sh"), ("chantiers", "validate-rehearsal-chantiers.sh"),
     ("a1", "validate-jeu-a1.sh"),
+    ("bugs", "validate-bugs.sh"),
     ("telecommande", "validate-telecommande.sh"),
     ("objets", "validate-objets.sh"), ("conversation", "validate-conversation.sh"),
 )

@@ -834,7 +834,9 @@ def test_un_journal_de_fumee_non_suivi_ne_salit_pas_le_sha(tmp_path):
 
 # Écrits en dur. Ce que la sim prend de l'ancienne conf/ du robot (machines/sim/, à plat), le banc
 # x86 du robot et celui de la vision.
-SIM_A_PLAT = sorted([# 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
+SIM_A_PLAT = sorted([# 25/12 (B2 bis) : les verdicts purs de l'épreuve des bugs joués.
+                     "bugs_verdicts.py",
+                     # 16/11 (lot fiabilité des épreuves) : l'enregistreur des mesures et sa bibliothèque bash.
                      "capture_topics.py", "captures.sh",
                      "coeurs_reserves.py",
                      # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».

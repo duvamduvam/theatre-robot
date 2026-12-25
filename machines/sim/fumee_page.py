@@ -116,6 +116,7 @@ EPREUVES = [
     ("chantiers", "Sim relancée (monde chantiers), régisseur + regard (chaîne roues du bringup), puis "
                   "validate-rehearsal-chantiers.sh (V-R3)"),
     ("a1", "Sim relancée, validate-jeu-a1.sh (A1)"),
+    ("bugs", "Sim relancée, validate-bugs.sh (BUGS : les bugs joués, joués sur le corps simulé, lot B2 bis)"),
     ("telecommande", "validate-telecommande.sh (la télécommande neuve : écran simulé, GO, envoyer, conduite "
                      "— armer, pousser, lâcher, rendu bloqué, manche muet —, STOP, ordre refusé, arrêt du service ; sim neuve, L4a-2 et L4b)"),
     ("objets", "Sim relancée, validate-objets.sh (OBJ : tableau des objets, lot O1)"),
