@@ -364,6 +364,11 @@ Sans réseau il ne s'arrête plus devant les objets ; il n'aurait de toute faço
 pannes du régisseur ; `s_arreter` (T111) ; la remarque en marche sur l'objet croisé
 (`passing_poi`) et `rehearsal/poi_event`, qui la déclenche ; les expressions jouées par l'ennui.
 
+**Règle de David (25/12)** : pour le théâtre, seulement des pannes théâtrales. « Une panne discrète qui
+me fait galérer sans que je comprenne n'est pas intéressante. » Un bug joué se voit et se comprend ;
+les 20 pannes du régisseur sont un outil de test, jamais du jeu, et ne se jouent plus par défaut
+en séance avec lui (T163, tableau dans [`operations.md`](operations.md)).
+
 ## 8. Lots
 
 Un lot = une PR. Modèle d'exécution : `implementeur` (Sonnet) sauf mention ; Opus là où le lot

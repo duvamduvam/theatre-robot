@@ -1262,6 +1262,17 @@ http://localhost:8765/scene : **Route ON**, puis **GO** (panneau Jeu) — depuis
 l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente ou terminée) ; sans séance lancée, le régisseur ignore
 « go » et tout geste demandé (`hors_seance`). Le détail pas à pas suit.
 
+**Deux sortes de pannes, jamais mélangées (David, 25/12)** :
+
+| | Panne théâtrale (« bug joué ») | Panne technique |
+|---|---|---|
+| Pour qui | David et le public | les tests de fiabilité en sim |
+| Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue | parfois rien : réseau, retard, micro sourd, pilote mort |
+| Où | `data/json/sequences/bugs-joues/` (6), déclenchées par le sélecteur : pas encore branché (lot I1b) | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
+
+Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
+
 **1. Le corps + la régie** (`machines/sim/`, HEADLESS recommandé ; la chaîne roues tourne dans le
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :
 ```bash
