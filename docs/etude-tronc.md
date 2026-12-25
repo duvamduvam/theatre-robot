@@ -17,6 +17,11 @@
 > biellettes poussées par des moteurs fixes, et montre que l'accélération est bornée par
 > le basculement de la base : l'objectif de 20 rad/s² du §10 ne tient pas.
 
+> ✅ **CHOIX DE DESSIN du 25/12 (soir) — §12.** À la demande de David, le modèle v2 est
+> dessiné avec **deux moteurs qui tirent chacun une boucle de câble**, mécanisme apparent.
+> Le cardan, les moteurs fixes et les limites du §11 restent ; les biellettes deviennent
+> la variante de repli.
+
 ## 0. Cible : la PROCHAINE version (Didier v2, concept « robot triangle »)
 
 > Précisé par David le 25/10 : l'étude vise la **v2**, pas le Didier actuel. Les §4.2,
@@ -522,3 +527,47 @@ période de 6 à 12 s, autour du neutre, où le couple à tenir est presque nul.
 
 **Décisions à prendre par David** : C à la place de A (§10.4, retenue le 25/10) ; un axe
 d'abord ; abandon de l'objectif de 20 rad/s².
+
+## 12. Solution D, dessinée : deux boucles de câble (25/12, soir)
+
+> Idée de David : « deux moteurs qui tirent devant/derrière et à droite/à gauche »,
+> « mécanisme apparent pour le moment ». Dessinée dans le concept triangle (dépôt
+> d'atelier, `concepts/triangle-3roues/tronc.py`). C'est une **implantation**, pas un plan
+> de fabrication.
+
+![Mécanisme, corps retiré](pictures/tronc-v2-boucles.png)
+![Robot penché de 12° en avant et 8° de côté](pictures/tronc-v2-penche.png)
+
+- **Une boucle par axe.** Le câble part d'une attache du corps, fait un tour et quart sur
+  le tambour du moteur où il est ancré, passe sous une poulie de renvoi et remonte à
+  l'attache opposée. Deux moteurs suffisent alors que des câbles séparés en demandent trois.
+- **Attaches à la hauteur du cardan** (z = 655 mm), à 160 mm de l'axe : la longueur de la
+  boucle varie de 0,5 mm au plus sur toute la plage, un petit tendeur suffit.
+- **Le tangage est l'axe fixe du cardan** : le roulis ne tire pas sur la boucle du tangage.
+- **Tambour de 45 mm de rayon, réduction constante de 3,56.** Pour les trois cas du §11.3,
+  la pointe demandée au moteur est de 6,5 à 9 N·m, pour 11 N·m nominaux (RobStride 06), et la
+  force dans le câble de 146 à 201 N. À la crête du moteur (36 N·m), elle monterait à
+  800 N : le couple sera borné par logiciel, et le câble choisi pour ce cas.
+- **Quatre ressorts** ramènent au centre à la coupure ; une couronne de caoutchouc arrête
+  le corps à 17° dans toutes les directions.
+
+| | C : biellettes (§11) | D : boucles de câble |
+|---|---|---|
+| Alignement | rotules, jeu possible | tolérant |
+| Entretien | rotules | tension et usure du câble |
+| Rupture d'une liaison | axe libre, ressorts et butée | axe libre, ressorts et butée |
+| Place | courte, près de la colonne | un renvoi de plus par axe |
+
+**Pourquoi un brushless et pas un pas-à-pas** : il cède quand on pousse le corps, garde sa
+position et tient mieux sa force en vitesse. Un pas-à-pas à codeur suffit pour l'essai au
+banc d'un axe.
+
+**Ouvert par ce dessin :**
+
+1. **Suspension verticale supprimée** : il ne reste que les pneus.
+2. **Rack électronique à reloger** : le mécanisme occupe son volume autour de la colonne.
+3. **Angle mort arrière des lidars** : environ 30° au lieu de 8° (calcul 2D). À corriger avant
+   tout roulage.
+4. **Protection des doigts** près du public : le mécanisme apparent n'est admis qu'en atelier.
+5. **Masse du corps** toujours inconnue : elle fixe ressorts et accélération.
+6. Câble (matière, diamètre, ancrage) et bruit : au banc.
