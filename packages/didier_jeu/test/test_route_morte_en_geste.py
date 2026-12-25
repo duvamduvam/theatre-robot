@@ -4,13 +4,17 @@ route_goto_result n'arrive ; sa renaissance (cause latchée « boot ») doit fin
 Instants GRAVÉS (ticks de 0,1 s). Mutations (doivent rougir) :
   - « boot » ignoré -> test_boot_en_plein_geste_l_abandonne_tout_de_suite
   - reprise laissée armée -> test_il_ne_repart_pas_seul_mais_au_go_de_david
-  - garde « accusé » retirée -> test_geste_pas_encore_accuse_garde_sa_reponse
+  - `_roulait` posé sans attendre « goto » -> test_geste_neuf_accepte_avant_un_boot_tardif_reste_en_cours
+  - route en « goto » non regardée -> test_boot_tardif_pendant_un_geste_neuf_qui_roule
+  - reprise de la lubie laissée armée -> test_pilote_mort_pendant_le_pivot_d_une_lubie
 """
+import pytest
+
 from conftest import fabriquer
 
 from test_corps_etat_jeu import AVANCER, corps, jouer_corps, scene
 from test_reponse_bouche import bouche
-from test_selecteur import GO_DAVID, GO_DIDIER, journal, moves
+from test_selecteur import GO_DAVID, GO_DIDIER, PIVOT_LUBIE, _poi, journal, moves, reponse_pivot
 
 ACCEPTE = {"source": "director", "effect": "accepted", "name": "avancer", "demande": AVANCER}
 
@@ -47,10 +51,41 @@ def test_il_ne_repart_pas_seul_mais_au_go_de_david():
     assert [t for t, m in moves(out) if m == GO_DAVID] == [90.0]
 
 
-def test_geste_pas_encore_accuse_garde_sa_reponse():
-    out = jouer([(1.1, lambda s, t: s.sur_route_cause("boot", t)), (1.2, accepte)], t1=5.0)
+def test_etat_recu_avant_la_cause_abandonne_aussi():
+    # Deux topics : rien n'ordonne « off » et « boot » à l'arrivée.
+    out = jouer([(1.1, accepte), (4.0, lambda s, t: s.sur_route_state("off", t)),
+                 (4.3, lambda s, t: s.sur_route_cause("boot", t))], t1=60.0)
+    assert [t for t, _ in journal(out, "fin")] == [4.3]
+    assert GO_DIDIER not in [m for _, m in moves(out)]
+
+
+def test_geste_neuf_accepte_avant_un_boot_tardif_reste_en_cours():
+    # Le régisseur a vu le boot avant nous et accepté : « goto » pas encore reçu.
+    out = jouer([(1.1, lambda s, t: s.sur_move_reply(ACCEPTE, t)), (1.2, boot),
+                 (1.3, lambda s, t: s.sur_route_state("goto", t))], t1=5.0)
     assert journal(out, "fin") == []
     assert corps(out)[-1][1]["geste"]["etat"] == "en_cours"
+
+
+def test_boot_tardif_pendant_un_geste_neuf_qui_roule():
+    # Relecture Fable M1 : le geste roule, le vieux « boot » arrive après ; il arrive et repart seul.
+    def arrive(s, t):
+        s.sur_goto_result({"name": "avancer", "result": "arrived", "reason": "arrived", "travelled": 1.0}, t)
+        s.sur_route_state("arrived", t)
+    out = jouer([(1.1, accepte), (1.3, lambda s, t: s.sur_route_cause("boot", t)), (6.0, arrive)], t1=60.0)
+    assert [(t, p["pourquoi"].split(" : ")[-1]) for t, p in journal(out, "fin")] == [(6.0, "il est arrivé")]
+    assert [m for _, m in moves(out)][-1] == GO_DIDIER
+
+
+@pytest.mark.parametrize("instant", [5.0, 6.0])
+def test_pilote_mort_pendant_le_pivot_d_une_lubie(instant):
+    # Relecture Fable M2 : la reprise de la lubie rallumait la route sans David à 21,4 s.
+    out = jouer_corps(fabriquer(pools={}), 0.0, 60.0, [
+        (0.0, scene), (1.0, _poi("anneaux")), (4.4, reponse_pivot("anneaux")),
+        (4.5, lambda s, t: s.sur_route_state("goto", t)), (instant, boot)])
+    assert PIVOT_LUBIE("anneaux") in [m for _, m in moves(out)]
+    assert GO_DIDIER not in [m for _, m in moves(out)]
+    assert [t for t, _ in journal(out, "reprise_annulee")] == [instant]
 
 
 def test_boot_hors_geste_ne_change_rien():

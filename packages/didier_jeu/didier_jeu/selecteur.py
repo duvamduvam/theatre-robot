@@ -230,6 +230,10 @@ class Selecteur:
         self.tableau_recu = None               # dernier Tableau reçu (peut être périmé)
         self._tableau_t: Optional[float] = None
         self.route_state: Optional[str] = None
+        # T160 : route_driver mort en manœuvre (_manoeuvre_morte). `_roulait` = (engagement,) vu en
+        # « goto » dont l'issue manque encore ; `_boot_vu` = cause « boot » reçue depuis le dernier « goto ».
+        self._roulait: Optional[tuple] = None
+        self._boot_vu = False
         self.animation_state = ""
         self._sa_sequence: Optional[str] = None   # T110 : la séquence qu'IL a lancée, tant qu'animation_state la dit
         self.joues: Dict[str, float] = {}      # séquence -> dernier t joué (rotation)
@@ -692,6 +696,12 @@ class Selecteur:
             elif etat == "on" and self._route_vue_off:
                 self.verrou = None
                 self._journal("verrou", "David a remis la route → verrou de la route levé", genre=VERROU_ROUTE)
+        if etat == "goto":
+            self._roulait, self._boot_vu = (e,), False
+        else:
+            self._manoeuvre_morte(now)
+            if etat == "on":
+                self._roulait = None
 
     def sur_parole(self, texte, now: float) -> None:
         """Une parole ENTENDUE (chat_transcript, rôle david : ce que Didier a
@@ -715,9 +725,9 @@ class Selecteur:
         posé après OFF/ON), levé quand la route revient à « on » ; un STOP console
         posé avant garde le sien. Reprise désarmée, lubie en attente annulée (revue
         A1, bloquant 3). « boot » : route_driver renaît, le geste qu'il roulait est mort avec
-        lui (_geste_mort_avec_la_route, T160) ; hors geste, rien."""
-        if cause == "boot":
-            self._geste_mort_avec_la_route(now)
+        lui (_manoeuvre_morte, T160) ; hors manœuvre, rien."""
+        self._boot_vu = cause == "boot"
+        self._manoeuvre_morte(now)
         if cause != "cmd":
             return
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
@@ -734,17 +744,22 @@ class Selecteur:
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
 
-    def _geste_mort_avec_la_route(self, now: float) -> None:
-        """T160 (séance du 25/12) : un route_driver tué en plein geste ne publie jamais son issue
-        (route_goto_result) ; le corps restait « en plein geste » jusqu'au plafond (61 s), immobile,
-        et la bouche le répétait. Sa renaissance vaut abandon. Un geste pas encore accusé n'est pas
-        touché : le régisseur lui répond. Aucune reprise : après un pilote des roues mort en
-        manœuvre, c'est David qui relance (docs/operations.md, « reboot sans reprise »)."""
-        e = self.en_cours
-        if e is None or not e.candidat.deplacement or e.candidat.action == "repartir" or not e.accuse:
+    def _manoeuvre_morte(self, now: float) -> None:
+        """T160 (séance du 25/12) : un route_driver tué en pleine manœuvre ne publie jamais son issue
+        (route_goto_result) ; le corps restait « en plein geste » jusqu'au plafond, immobile, et la
+        bouche le répétait. Trois faits exigés, dans n'importe quel ordre (deux topics, deux nœuds) :
+        une manœuvre vue rouler, sans issue, la cause « boot », et la route SORTIE de « goto » — un
+        « goto » après la renaissance est un geste neuf, bien vivant. Aucune reprise, lubie comprise :
+        après un pilote des roues mort en manœuvre, c'est David qui relance (docs/operations.md)."""
+        if not self._boot_vu or self._roulait is None or self.route_state == "goto":
             return
-        self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
-        self._desarmer_reprise("la route a redémarré en plein geste")
+        mort, self._roulait, self._boot_vu = self._roulait[0], None, False
+        e = self.en_cours
+        if e is not None and e is mort and e.candidat.deplacement and e.candidat.action != "repartir":
+            if e.approche is not None:      # distance de l'étape inconnue : ne pas dire « 0 m »
+                self._issue_geste(corps_etat.GESTE_ABANDONNE, corps_etat.raison_etape("corps_indisponible"), None, now)
+            self.sur_goto_result({"name": e.nom_ordre, "result": "aborted", "reason": "corps_indisponible"}, now)
+        self._desarmer_reprise("la route a redémarré en pleine manœuvre")
 
     def sur_seance(self, etat, now: float) -> None:
         """rehearsal/state (latché, régisseur) : {"seance": "attente"|"en_cours"|"terminee", …}.
@@ -775,6 +790,7 @@ class Selecteur:
         self.retenue.observer(lu, now)
 
     def sur_goto_result(self, payload, now: float) -> None:
+        self._roulait = None      # une issue est dite : la manœuvre n'est pas morte sans un mot (T160)
         e = self.en_cours
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
