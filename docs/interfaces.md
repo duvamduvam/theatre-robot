@@ -24,7 +24,7 @@ Invalid payloads are rejected with an explicit ERROR log naming the topic
 | `animation` | `animations_node` | `"parle"`, `false` (stop) | Plays/stops a JSON sequence; fans out per-track messages to the topics below. |
 | `face` | `lights_node` | `"joie"`, `"calib"`, `"stop"` | Facial expression (mouth 24x16 + two 8x8 eyes). Since 27/11 the body LEDs **follow the face**: an expression's optional `corps` field names a (looping) `robot_lights` entry, played when the face changes — unless an explicit `robot_lights` command holds the body, until it falls back to rest (`theatre_contrats.lumiere_visage`, same rule in `lights_node` and the scene page preview). |
 | `robot_lights` | `lights_node` | `"trip"`, `{"brightness": 0.15}` | Body LED sequences; brightness is global (face AND body: one strip) and non-persistent (default 0.05). The new remote sends `{"brightness": 0.06…0.3}` from its Settings (L4c, T8). |
-| `audio` | `audio_node` | `"didier20/superbe-jack.mp3"`, `"stop"` | Audio cues (VLC). |
+| `audio` | `audio_node` | `"didier20/superbe-jack.mp3"`, `"stop"` | Audio cues (`mpg123`, one process per sound). One `"stop"` fades then kills the sound within half a second and restores the volume (lot B2a, 2026-12-25). `animations_node` sends it when a sequence is cut (`false`) or replaced, NOT at its normal end : a sound longer than its sequence finishes on its own. |
 | `relay` | `relays_node` | relay keys | Accessory relays. |
 | `system` | `system_node` | system commands | Shutdown/restart/status. |
 | `neck`, `left_eye`, `right_eye`, `left_arm`, `right_arm` | one `servo_node` each | `50`, `"up"`, `{"mode": "random", ...}`, `"stop"` | Servo targets (0-99), reached through a linear ramp; random mode self-paces. |
