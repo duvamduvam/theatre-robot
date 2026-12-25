@@ -19,7 +19,7 @@ import rclpy_factice
 class Enregistreur:
     def __init__(self, *args):
         self.args = args
-        self.updates, self.process_appels, self.leve = [], 0, None
+        self.updates, self.process_appels, self.leve, self.arrets = [], 0, None, 0
 
     def update(self, msg):
         self.updates.append(msg)
@@ -28,6 +28,9 @@ class Enregistreur:
         self.process_appels += 1
         if self.leve:
             raise self.leve
+
+    def stop_sound(self):
+        self.arrets += 1
 
 
 @pytest.fixture
@@ -49,6 +52,7 @@ def test_main_construit_le_seul_noeud_audio(module):
     module.main()
     assert [type(n).__name__ for n in module.banc.noeuds] == ["AudioNode"]
     assert module.banc.noeuds[0].nom == "audio_node"
+    assert module.banc.noeuds[0].audio.arrets == 1      # en sortant : aucun lecteur orphelin
 
 
 def test_audio_manager_recoit_la_config_et_le_gestionnaire_json(module):

@@ -433,6 +433,7 @@ class Telecommande:
             self._zeros()
         self.publier(contrat.ANIMATION, False)
         self.publier(contrat.JEU_CONSOLE, {"cmd": "stop"})
+        self.publier(contrat.AUDIO, "stop")
         self._arme, self._centre_ms, self._arret_ms = False, None, t_ms   # désarmé APRÈS les envois
         self._suivre_accuse(t_ms)
         return self._dire(STOP_NON_RECU if self._non_recu(t_ms) else "STOP envoyé", t_ms)

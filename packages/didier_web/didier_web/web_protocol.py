@@ -489,12 +489,14 @@ def stop_all_commands(rehearsal_enabled: bool = False, whitelist=None) -> list:
 def scene_stop_commands(rehearsal_enabled: bool = False) -> list:
     """Gros STOP rouge du panneau « Jeu » de la page scène (`scene_stop`, 28/11) : celui que
     David utilise. Roues d'abord, mais PAS un arrêt général : `animation=false` (coupe les
-    pistes roues des séquences), puis `jeu/console stop` (répétition activée : verrou S1 R3).
+    pistes roues des séquences), puis `jeu/console stop` (répétition activée : verrou S1 R3), et
+    `audio stop` en dernier (B2a : `animation=false` ne tait plus un son qui déborde de sa séquence).
     Ni `route off` ni le reste : la règle S1 validée par David en séance, « seul un GO console
     le relance », doit continuer à faire repartir Didier."""
     commands = [("animation", False)]
     if rehearsal_enabled:
         commands.append((contrats_topics.JEU_CONSOLE, {"cmd": console.STOP}))
+    commands.append(("audio", "stop"))
     return commands
 
 

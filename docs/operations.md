@@ -1273,6 +1273,8 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
+Didier n'en joue pas seul tant qu'il bouge, quel que soit celui qui le conduit, ni si sa vitesse n'est pas
+mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
 
@@ -1292,12 +1294,24 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   laquelle le LLM de réflexion raisonne. Ce 2e panneau (lecture seule, paramètre
   `perception_topic`) n'apparaît que si le pont l'annonce ; en sim l'entrée du conteneur
   `robot` (`machines/sim/robot/entree.sh`) le passe d'office.
-- Page scène, quelle vue montre quoi : « Extérieur » = caméra de
-  POURSUITE Gazebo (3 m derrière, 2 m au-dessus, tourne avec lui ; `camera_ext/image_raw`,
-  `/exterior`, paramètre `exterior_topic`, SIM-ONLY, lecture seule) pour juger comment il
-  bouge ; « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il
-  voit » = l'image analysée par la perception (`/perception`). La vue extérieure exige
-  un REDÉMARRAGE de la sim entière (le link et le capteur sont dans le robot spawné).
+- Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
+  tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
+  « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
+  analysée par la perception (`/perception`). Le bouton de la tuile « Extérieur » choisit :
+  - **De dos** (défaut) : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
+    paramètre `exterior_topic`). Les bras s'y voient, la tête non : un cou tourné de près de
+    150° y est invisible (essai du 25/12) ;
+  - **De face** : trois quarts avant gauche, 2,2 m devant et 0,8 m sur le côté
+    (`camera_face/image_raw`, paramètre `exterior_face_topic`), pour la tête et le visage.
+
+  Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
+  dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un
+  changement, « pas de vidéo » quelques secondes est normal (la page réessaie toute seule).
+  **Une seule des deux caméras est rendue** (le rendu est fait par le CPU) : le pont
+  `gz_bridge.yaml` est `lazy` pour les deux et `web_bridge_node` n'est abonné qu'à la vue
+  choisie. S'abonner à la main à l'autre topic (`ros2 topic hz`…) la fait rendre aussi.
+  Ces vues exigent un REDÉMARRAGE de la sim entière (links et capteurs sont dans le robot
+  spawné).
 - **Le partenaire (David) aux flèches** (lot T101, 15/12, SIM-ONLY) : le cylindre VERT des mondes
   `chantiers` et `stage` (départ en (-3 ; -3), derrière Didier à droite) marche à 1,2 m/s tant
   qu'une flèche du clavier est tenue sur la page scène — haut = +x du monde (le sens de la marche
@@ -1346,6 +1360,24 @@ USB > micro interne du PC ; sortie : casque > sortie son d'Ubuntu. Le choix est 
 un ⚠️ si le micro du PC peut entendre Didier. Ensuite il redémarre la tête (`--sans-redemarrer`
 pour l'éviter). Vécu le 18/11 : sans ce choix, le M50 éteint faisait retomber PipeWire EN
 SILENCE sur un micro muet ou sur le micro du PC (transcription lente, tours vides).
+
+**Sons des séquences (lot B1, 25/12)** — en séance, ils sortent sur la MÊME sortie que la voix.
+La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf` et un faux
+`mpg123` (`machines/sim/robot/mpg123`, qui joue par `ffplay`) : le lecteur du robot vise une carte
+écrite en dur (`alsa:hw:0,0`) et ne décode pas le WAV. Un changement de sortie (`audio_banc.py`)
+est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
+rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
+Limites :
+- un « stop » ne coupe pas un son déjà lancé (il finit ; `SoundObject.stop` n'arrête que son
+  processus intermédiaire) ;
+- avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
+  ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
+- ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.
+
+Vérifier à la main, séance lancée (ce son doit s'entendre ; en `--muet`, silence) :
+```bash
+docker exec didier-sim-robot mpg123 -q /home/ros2_ws/src/robot/medias/audios/bugs-joues/demarrage.wav
+```
 
 **Onglet « Audio » de la page scène (22/11)** — « suis-je branché, le son entre-t-il et sort-il ? »
 sans ouvrir de terminal. Bouton **🟢/🟠/🔴 Audio** dans le bandeau (clic = ouvre l'onglet, colonne de
@@ -1488,8 +1520,8 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   confondre** (28/11, roues d'abord pour les deux ; détail dans `docs/interfaces.md`,
   `stop_all` et `scene_stop`) :
   - le **gros STOP rouge du panneau « Jeu »** (page scène, `scene_stop`) : Twist nul,
-    `animation=false` (coupe les pistes roues des séquences), puis stop du sélecteur
-    (verrou console de David). Rien d'autre : la route reste ON, la séance continue, et
+    `animation=false` (coupe les pistes roues des séquences), stop du sélecteur
+    (verrou console de David), puis arrêt du son. Rien d'autre : la route reste ON, la séance continue, et
     **GO** fait repartir Didier. Un « go » dit à voix haute ne relance jamais ce stop :
     seul GO le fait ;
   - le **STOP de la régie** (page `/`, `stop_all`) : arrêt GÉNÉRAL — Twist nul, Route OFF,

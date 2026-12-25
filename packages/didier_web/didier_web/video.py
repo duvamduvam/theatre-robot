@@ -18,6 +18,8 @@ from PIL import Image as PILImage
 # Une frame vidéo plus vieille que ce délai = "flux tari" : l'endpoint /video
 # répond 503 (l'UI affiche "pas de vidéo") au lieu de servir une image figée.
 VIDEO_STALE_S = 2.0
+# Vues de la tuile « Extérieur » (liste fermée de GET /exterior?vue=).
+VUES_EXTERIEURES = ("dos", "face")
 
 
 class DerniereFrameJpeg:
@@ -145,11 +147,19 @@ async def perception_handler(request: web.Request) -> web.StreamResponse:
 
 
 async def exterior_handler(request: web.Request) -> web.StreamResponse:
-    """GET /exterior : Didier vu de l'extérieur (caméra de poursuite, SIM-ONLY),
-    LECTURE SEULE. 404 si exterior_topic est vide (flux désactivé)."""
+    """GET /exterior : Didier vu de l'extérieur (SIM-ONLY), LECTURE SEULE. 404 si
+    exterior_topic est vide (flux désactivé). `?vue=face|dos` choisit la caméra, pour TOUS les
+    clients (le dernier gagne) ; sans `vue`, la caméra en cours est servie telle quelle."""
     node = request.app["node"]
     if not node.exterior_topic:
         return web.Response(status=404, text="flux extérieur désactivé")
+    vue = request.query.get("vue")
+    if vue is not None:
+        if vue not in VUES_EXTERIEURES:
+            return web.Response(status=400, text="vue inconnue (face ou dos)")
+        if vue == "face" and not node.exterior_face_topic:
+            return web.Response(status=404, text="vue de face désactivée")
+        node.choisir_vue_exterieure(vue)
     return await _servir_mjpeg(request, node.flux_exterieur)
 
 

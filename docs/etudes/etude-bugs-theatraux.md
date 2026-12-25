@@ -121,6 +121,13 @@ voulait l'étude improvisation. David trie les huit à la vue et à l'oreille, e
    l'ajouter. Tant que ce point n'est pas vérifié, je ne peux pas promettre que David verra le
    mouvement.
 
+**Constats de l'essai en sim du 25/12** : les sons de `begaiement` et de `mise_a_jour` s'entendent
+à la sortie du casque ; un bug a été lancé par Didier seul puis fini. Les bras se voient très bien
+sur « Extérieur » (de dos), mais la tête, cylindrique et masquée par la colonne, n'y montre rien :
+une rotation du cou de près de 150° est invisible. Une vue **de face** a donc été ajoutée à la même
+tuile (bouton De dos / De face, `docs/operations.md`). Son cadrage est vérifié par projection
+calculée ; elle n'a **pas encore été vue en sim**.
+
 ## 7. Ce qui change dans le contrat
 
 | Règle | Aujourd'hui | Proposé |
@@ -173,8 +180,9 @@ David qui le juge.
 | Lot | Contenu | Modèle | État |
 |---|---|---|---|
 | B0 | déclenchement : Didier joue un bug de lui-même à l'arrêt, l'annonce, le coupe sur stop, et sait qu'il l'a joué | Opus, relecture Fable | en cours le 25/12 |
-| B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet | à faire |
-| B2 | contrat du §7 ; retour au repos du cou et des bras à la coupure ; les huit séquences ; les sons fabriqués | Opus pour la coupure, Sonnet pour les données | **données faites le 25/12** (contrat, huit séquences, sons, marque « vrai robot » refusée hors sim) ; la coupure reste à faire ; les huit séquences restent à rejouer en sim (porte sim) |
+| B1 | son des séquences audible en sim ; vue du corps sur la page vérifiée ou ajoutée | Sonnet, Opus | son entendu le 25/12 (`begaiement`, `mise_a_jour`) ; bras vus de dos, tête invisible de dos ; vue de face vue en sim le 25/12 (une seule caméra rendue, facteur temps réel 1,0) ; servos de la sim bornés en vitesse : le cou montait à 85° pour 30° demandés |
+| B2a | préalables de sécurité de B2 : un seul « stop » coupe vraiment le son, en moins d'une demi-seconde ; une séquence remplacée rend son, cou et bras ; aucun bug seul si le robot bouge ou si sa vitesse n'est pas mesurée | Opus | **fait le 25/12**, stop mesuré en sim : son coupé en 0,4 à 0,5 s ; à écouter sur le Pi (T179) |
+| B2 | contrat du §7 ; les huit séquences ; les sons fabriqués | Sonnet | **fait le 25/12** : les huit joués en sim, vus de face, sons mesurés, robot immobile ; à juger par David (B3) |
 | B2 bis | validation du §8 : épreuve `bugs` de la fumée, boutons Garder et À refaire, registre, sélecteur qui saute les bugs à refaire | Sonnet (épreuve et page), Opus (sélecteur) | à faire, avant la séance |
 | B3 | séance avec David : il trie les huit, règle fréquence et annonce | — | après B0 à B2 bis |
 | B4 | un bug à roues par le régisseur (option B du §4) | spec Fable, code Opus, relecture adverse | seulement si David le demande |

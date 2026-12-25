@@ -153,6 +153,48 @@
     </sensor>
   </gazebo>
 
+  <!-- ======== Caméra de FACE (SIM-ONLY, seconde vue « Extérieur », 25/12) ========
+       La caméra de poursuite montre les bras, mais PAS la tête : une rotation du cou de près
+       de 150° y est invisible (tête cylindrique, colonne devant ; essai du 25/12). De trois
+       quarts avant : 2,2 m devant, 0,8 m à gauche, 1,23 m du sol, orientée vers le haut du
+       torse (lacet -2,79 = vers l'arrière et la droite, plongée 0,15). Champ 0,8 rad : tête,
+       yeux, arche, bouts de bras (pendants et à l'horizontale) et dessus de la base tiennent
+       dans l'image (projection gravée dans test_urdf.py). Même méthode que chase_camera. -->
+  <link name="face_camera_link">
+    <xacro:box_inertial m="0.01" x="0.02" y="0.02" z="0.02"/>
+  </link>
+  <joint name="face_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="face_camera_link"/>
+    <origin xyz="2.2 0.8 1.0" rpy="0 0.15 -2.79"/>
+  </joint>
+  <gazebo reference="face_camera_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+
+  <!-- UNE seule caméra extérieure est rendue à la fois : gz ne rend pas une caméra sans
+       abonné, le pont gz->ROS de celle-ci et de chase_camera est `lazy` (gz_bridge.yaml) et
+       web_bridge_node n'est abonné qu'à la vue choisie sur la page. -->
+  <gazebo reference="face_camera_link">
+    <sensor name="face_camera" type="camera">
+      <camera>
+        <horizontal_fov>0.8</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.1</near>
+          <far>100.0</far>
+        </clip>
+      </camera>
+      <always_on>1</always_on>
+      <update_rate>5</update_rate>
+      <topic>camera_face/image_raw</topic>
+    </sensor>
+  </gazebo>
+
   <!-- ======== Lidar 2D SLAMTEC RPLIDAR C1 (SIM-ONLY ici, spec A0 §8.1) ========
        Le vrai C1 se monte sur la face AVANT (décision de David du 18/11, spec A0 §13) ;
        deux hauteurs de plan candidates : 25 cm du sol en bas de caisse (défaut) et 45 cm
@@ -297,19 +339,24 @@
     </plugin>
 
     <!-- Servos : un contrôleur en position par joint, piloté en vitesse
-         (use_velocity_commands : stable sans réglage de PID). -->
-    <xacro:macro name="servo_controller" params="joint">
+         (use_velocity_commands : stable sans réglage de PID). cmd_max est OBLIGATOIRE et sous la
+         vitesse limite du joint : sans lui, gz demande erreur/pas de temps (des centaines de
+         rad/s), le joint sature et dépasse sa cible jusqu'à la butée (mesuré le 25/12 : cou à 85°
+         pour 30° demandés, oscillations d'une seconde). -->
+    <xacro:macro name="servo_controller" params="joint vitesse_max">
       <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
         <joint_name>${joint}</joint_name>
         <topic>/${joint}/position</topic>
         <use_velocity_commands>true</use_velocity_commands>
+        <cmd_max>${vitesse_max}</cmd_max>
+        <cmd_min>${-vitesse_max}</cmd_min>
       </plugin>
     </xacro:macro>
-    <xacro:servo_controller joint="neck"/>
-    <xacro:servo_controller joint="left_arm"/>
-    <xacro:servo_controller joint="right_arm"/>
-    <xacro:servo_controller joint="left_eye"/>
-    <xacro:servo_controller joint="right_eye"/>
+    <xacro:servo_controller joint="neck" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="left_arm" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="right_arm" vitesse_max="2.9"/>
+    <xacro:servo_controller joint="left_eye" vitesse_max="4.8"/>
+    <xacro:servo_controller joint="right_eye" vitesse_max="4.8"/>
   </gazebo>
 
 </robot>

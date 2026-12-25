@@ -39,6 +39,7 @@ EPREUVES = sorted(SCRIPTS)          # les scripts du plan de fumée (parc_sim.EP
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '
               'use_sim_time:=true camera_topic:=camera/image_raw camera_compressed:=false '
               'perception_topic:=camera/image_raw/compressed exterior_topic:=camera_ext/image_raw '
+              'exterior_face_topic:=camera_face/image_raw '
               'web_port:=${WEB_PORT:-8765} web_drive:=${WEB_DRIVE:-false} rehearsal:=${REHEARSAL:-false} '
               'exiger_validation_roues:=false corps_sur_config:=/home/ros2_ws/sim/corps_sur.yaml '
               # Lot A0-6 : pas de pilote du lidar réel en sim (le `scan` vient du pont Gazebo).
@@ -307,9 +308,15 @@ def test_la_vision_de_la_sim_n_a_ni_secret_ni_conversation():
         assert not [v for v in s.get("volumes", []) if ".config/didier" in v], nom
 
 
-def test_la_surcouche_banc_ne_touche_que_la_vision():
+def test_la_surcouche_banc_ne_touche_que_la_vision_et_le_son_du_robot():
     banc = _compose(BANC)["services"]
-    assert sorted(banc) == ["vision"]
+    assert sorted(banc) == ["robot", "vision"]
+    # Lot B1 : le robot ne reçoit que le son (ni /dev, ni privilège, ni secret), en lecture seule.
+    assert banc["robot"] == {
+        "environment": ["PULSE_SERVER=unix:/run/pulse/native"],
+        "volumes": ["./robot/mpg123:/usr/local/bin/mpg123:ro",
+                    "./banc-vision/asound-pc.conf:/etc/asound.conf:ro",
+                    "/run/user/1000/pulse:/run/pulse:ro"]}
     v = banc["vision"]
     assert v["privileged"] is True
     assert "${HOME}/.config/didier/vision-conf-secret:/home/ros2_ws/src/vision/conf/secret:ro" in v["volumes"]

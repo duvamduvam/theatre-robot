@@ -84,6 +84,11 @@ bug:
   max_par_fenetre: 3
   silence_parole_s: 4.0   # après une parole entendue
   calme_stop_s: 10.0      # après un « stop » de David
+  # Immobile, d'après la vitesse mesurée. Bruit relevé à l'arrêt en sim : 0,003 m/s au plus ; le pivot
+  # le plus lent du régisseur est à 0,15 rad/s.
+  immobile_ms: 0.03
+  immobile_rads: 0.05
+  vitesse_perimee_s: 1.0  # au-delà, on ne sait plus : pas de bug
 
 lubie:
   # Réclamé en mots (jeu/intention) ET amorcé (regard) : le « stop » ne part

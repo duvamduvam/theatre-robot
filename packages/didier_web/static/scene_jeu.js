@@ -230,8 +230,8 @@ function envoyerJeu(cmd, bouton) {
     return;
   }
   if (cmd === "stop") {
-    // Gros STOP (28/11) : roues d'abord, côté serveur (Twist nul, animation=false, puis
-    // jeu/console stop) — un seul message, jamais trois composés ici. Un GO console relance.
+    // Gros STOP (28/11) : roues d'abord, côté serveur (Twist nul, animation=false,
+    // jeu/console stop, puis audio stop) — un seul message, jamais trois composés ici. Un GO console relance.
     envoyer({ type: "scene_stop" });
     state.attenteAck.scene_stop = bouton;
     state.dernierBouton = bouton;

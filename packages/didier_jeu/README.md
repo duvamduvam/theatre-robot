@@ -64,14 +64,15 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
     basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
   - *Permis* : interrupteur allumé, séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un
-    arrêt posé), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
+    arrêt posé) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
+    0,05 rad/s au plus, mesure de moins de 1 s ; sinon on ne sait pas, donc non), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
     corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
     ni `speaking` (jamais reçu : ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ;
     « ignore » aussi.
   - *Fréquence* : 180 s entre deux, 3 par 15 min, bugs lancés à la main compris ; le plus ancien
     d'abord, jamais deux fois de suite le même.
   - *Coupé* (`animation` = `false`, une fois) par tout stop, l'arrêt d'urgence, un ordre de David même
-    refusé, une parole entendue, le départ ou la fin de séance. Le stop ou l'ordre part toujours sans
+    refusé, une parole entendue, le départ, un mouvement mesuré (télécommande, web, suivi) ou la fin de séance. Le stop ou l'ordre part toujours sans
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
     main n'est pas coupé par le sélecteur, sauf s'il porte le nom du sien : relancé pendant celui-ci,

@@ -290,7 +290,7 @@
 
 /* ⟳ et ⚙ des tuiles : boutons discrets en coin (le ⟳ est positionné par
    style.css, commun aux deux pages). Plus petits sur une vignette. */
-#scene-visage-reglage {
+#scene-visage-reglage, #btn-exterieur-vue {
   position: absolute;
   top: 0.4rem;
   right: 3rem;
@@ -310,7 +310,8 @@
 }
 .scene-tuile:not(.principale):hover .video-wrap > button,
 .scene-tuile:not(.principale) .video-wrap > button:focus-visible { opacity: 1; }
-.scene-tuile:not(.principale) #scene-visage-reglage { right: 2.3rem; }
+.scene-tuile:not(.principale) #scene-visage-reglage,
+.scene-tuile:not(.principale) #btn-exterieur-vue { right: 2.3rem; }
 
 .scene-form-visage {
   position: absolute;

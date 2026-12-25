@@ -21,7 +21,8 @@ ATTENDU = {
     "refractaire_s": {"initiative_spontanee": 8.0, "arret_didier": 120.0, "expression": 8.0,
                       "regarder": 4.0, "deplacement": 10.0},
     "bug": {"annonce_s": 2.0, "intervalle_min_s": 180.0, "fenetre_s": 900.0, "max_par_fenetre": 3,
-            "silence_parole_s": 4.0, "calme_stop_s": 10.0},
+            "silence_parole_s": 4.0, "calme_stop_s": 10.0,
+            "immobile_ms": 0.03, "immobile_rads": 0.05, "vitesse_perimee_s": 1.0},
     "lubie": {"delai_refus_s": 3.0},
     # Lot S1 (25/11) : une seule reprise, silence tiré dans [10, 40] s (David, 24/11).
     "reprise": {"min_s": 10.0, "max_s": 40.0, "ordre_suspendu_max_s": 60.0},

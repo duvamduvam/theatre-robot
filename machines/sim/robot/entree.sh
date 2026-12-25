@@ -41,6 +41,7 @@ exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh \
     use_sim_time:=true \
     camera_topic:=camera/image_raw camera_compressed:=false \
     perception_topic:=camera/image_raw/compressed exterior_topic:=camera_ext/image_raw \
+    exterior_face_topic:=camera_face/image_raw \
     web_port:=${WEB_PORT:-8765} web_drive:=${WEB_DRIVE:-false} rehearsal:=${REHEARSAL:-false} \
     exiger_validation_roues:=false corps_sur_config:=/home/ros2_ws/sim/corps_sur.yaml \
     lidar_materiel:=false

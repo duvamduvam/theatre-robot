@@ -123,7 +123,7 @@ def test_liaison_absente_tout_part_sauf_armer():
     assert [t for t, _, _ in sorties] == []
     tc.action("coupe", "ecran", None, 1500)
     tc.action("stop", "ecran", None, 1500)
-    assert [t for t, _, _ in sorties] == ["audio", "animation", "animation", "jeu/console"]
+    assert [t for t, _, _ in sorties] == ["audio", "animation", "animation", "jeu/console", "audio"]
 
 
 def test_pas_de_jeu_n_est_pas_liaison_perdue():
@@ -178,7 +178,7 @@ def test_liaison_perdue_plus_de_voile_tout_part_sauf_armer():
     assert tc.action("armer", "ecran", None, 2500) == "refusé : liaison perdue"
     assert tc._refus["code"] == "liaison_perdue" and not tc._arme and sorties == []
     tc.action("stop", "ecran", None, 2500)          # STOP reste toujours possible
-    assert len(sorties) == 2
+    assert len(sorties) == 3
 
 
 def test_la_liaison_revient_avec_le_battement():
@@ -252,7 +252,7 @@ def test_stop_les_messages_du_stop_de_la_page_scene():
     from didier_web.web_protocol import scene_stop_commands
     tc, sorties, _ = faire()
     assert tc.action("stop", "gant", None, 1500) == ""
-    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0), ("audio", "stop", 0)]
     assert [(t, v) for t, v, _ in sorties] == scene_stop_commands(True)
 
 
@@ -261,7 +261,7 @@ def test_stop_part_meme_sans_jeu_ni_liaison():
         sorties = []
         tc.publier = lambda topic, v, d=0: sorties.append((topic, v))
         tc.action("stop", "ecran", None, t)
-        assert sorties == [("animation", False), ("jeu/console", {"cmd": "stop"})]
+        assert sorties == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
 
 
 @pytest.mark.parametrize("seance", ["attente", "terminee"])
@@ -749,7 +749,7 @@ def test_d45_ecran_en_erreur_seul_le_pied_agit_et_c_est_stop():
     assert sorties == [] and tc.onglet == "jeu"
     pilotes.toucher.injecter(*PIED)
     tc.tic(1100)
-    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+    assert sorties == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0), ("audio", "stop", 0)]
 
 
 @pytest.mark.parametrize("xy", [(0, 262), (479, 319), (10, 300)])
@@ -780,7 +780,7 @@ def test_d45_avant_le_premier_rendu_seul_le_pied_agit_et_c_est_stop():
     tc2, sorties2, pilotes2 = faire()
     pilotes2.toucher.injecter(*PIED)
     tc2.tic(0)
-    assert sorties2 == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0)]
+    assert sorties2 == [("animation", False, 0), ("jeu/console", {"cmd": "stop"}, 0), ("audio", "stop", 0)]
 
 
 # ---------------------------------------------------------------- D45 : GO refusé 1 s après son apparition (décision 71)

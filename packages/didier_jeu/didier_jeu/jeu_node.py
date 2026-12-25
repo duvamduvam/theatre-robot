@@ -21,7 +21,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         geste de la bouche vers un objet hors d'atteinte — plus de pose ni de carte ici ;
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
-        « corps_sur » d'un ordre de David).
+        « corps_sur » d'un ordre de David),
+        ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre).
 Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
@@ -49,8 +50,8 @@ import random
 import time
 
 # Garde-fou AVANT tout import rclpy à effet : check_domain est pur.
-from didier_rehearsal.contracts import (ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC, ROUTE_STATE_TOPIC,
-                                       check_domain)
+from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
+                                       ROUTE_STATE_TOPIC, check_domain)
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics
 
@@ -86,6 +87,7 @@ def main(args=None):
 
     import rclpy
     from geometry_msgs.msg import PointStamped
+    from nav_msgs.msg import Odometry
     from rclpy.node import Node
     from theatre_interfaces.msg import StringTime
     from theatre_contrats import qos
@@ -178,6 +180,7 @@ def main(args=None):
             # Corps sûr (lot S2a) : LATCHÉ des deux côtés (corps_sur publie TRANSIENT_LOCAL depth 1).
             self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._json(self.sel.sur_corps_sur),
                                      qos.latched())
+            self.create_subscription(Odometry, ODOM_TOPIC, self._on_odom, 10)
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()
@@ -215,6 +218,12 @@ def main(args=None):
             # Contrat route_driver : payload BRUT (on/off/goto/arrived), JSON toléré.
             v = stringtime.decode_or_raw(msg.msg.strip())
             self.sel.sur_route_state(v if isinstance(v, str) else msg.msg.strip(), time.monotonic())
+
+        def _on_odom(self, msg):
+            bugs = getattr(self.sel, "bugs", None)   # absent en mode dégradé
+            if bugs is not None:
+                v = msg.twist.twist
+                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic())
 
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode

@@ -8,14 +8,15 @@ Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug)
 
 - INTERRUPTEUR (`allume`, décision de David du 22/11) : éteint au démarrage et à tout verrou du corps
   sûr ; éteint, rien n'est annoncé ni lancé d'ici, et ce qui l'était s'arrête. Ce n'est pas un ordre.
-- PERMIS (`refus`) : interrupteur allumé, séance en cours, à l'arrêt, ni verrou de David ni corps sûr verrouillé (arrêt
-  d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
+- PERMIS (`refus`) : interrupteur allumé, séance en cours, à l'arrêt ET immobile d'après la vitesse MESURÉE
+  (`mesurer` : route_state ne voit ni la télécommande, ni le pilotage web, ni le suivi de personne),
+  ni verrou de David ni corps sûr verrouillé (arrêt d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
   bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
 - COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
-  parole entendue, départ, fin de séance. Un bug lancé à la main n'est pas coupé d'ici, sauf s'il porte
-  le nom du sien : relancé pendant celui-ci, ou moins de 2 s après l'annulation de celui-ci.
+  parole entendue, départ ou mouvement mesuré, fin de séance. Un bug lancé à la main n'est pas coupé
+  d'ici, sauf s'il porte le nom du sien : relancé pendant celui-ci, ou moins de 2 s après l'annulation de celui-ci.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
 - Un bug lancé à la main (page scène) est vu par animation_state : il compte dans la fréquence et
@@ -23,7 +24,8 @@ Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug)
 
 Sens choisis : chat_state JAMAIS REÇU ne bloque pas (pas de bouche en marche, donc personne ne
 parle ; il est latché, une bouche vivante le dit dès l'abonnement) ; route ou corps sûr jamais reçus
-bloquent (on ne sait pas s'il est à l'arrêt, ni si l'arrêt d'urgence est levé).
+bloquent (on ne sait pas s'il est à l'arrêt, ni si l'arrêt d'urgence est levé) ; vitesse jamais reçue ou
+vieille de plus de bug.vitesse_perimee_s bloque et coupe de même (le vrai robot n'a pas d'odométrie).
 """
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -59,6 +61,7 @@ class Bugs:
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
+        self._vitesse: Optional[Tuple[float, float, float]] = None   # (m/s, rad/s, t), mesurée
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
@@ -92,6 +95,10 @@ class Bugs:
 
     def parole(self, now: float) -> None:
         self._t_parole = now
+
+    def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float) -> None:
+        """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise."""
+        self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now)
 
     def lancer(self, id_: str, now: float) -> None:
         self._joues.append((now, id_))
@@ -141,7 +148,15 @@ class Bugs:
             return "un stop ou un ordre est arrivé"
         if self._moins_de(self._t_parole, "bug.silence_parole_s", now):
             return "on lui parle"
-        return None if f.a_l_arret else "il roule"
+        return self._bouge(now) if f.a_l_arret else "il roule"
+
+    def _bouge(self, now: float) -> Optional[str]:
+        if self._vitesse is None or now - self._vitesse[2] > self.r.get("bug.vitesse_perimee_s") + EPS:
+            return "sa vitesse n'est pas mesurée"
+        lin, ang, _ = self._vitesse
+        # Une valeur illisible (NaN) n'est jamais <= : elle bloque.
+        immobile = lin <= self.r.get("bug.immobile_ms") and ang <= self.r.get("bug.immobile_rads")
+        return None if immobile else "il bouge"
 
     def refus(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:
         """Pourquoi un bug ne peut pas être annoncé, ou pourquoi son annonce tombe (None = permis)."""

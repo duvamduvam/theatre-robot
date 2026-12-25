@@ -272,10 +272,10 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
-def test_scene_stop_commands_animation_puis_console_rien_d_autre():
+def test_scene_stop_commands_animation_console_puis_son_rien_d_autre():
     # Gros STOP du panneau « Jeu » : ni route ni séance (un GO console relance, règle S1).
-    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"})]
-    assert scene_stop_commands(False) == [("animation", False)]
+    assert scene_stop_commands(True) == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+    assert scene_stop_commands(False) == [("animation", False), ("audio", "stop")]
     assert scene_stop_commands() == scene_stop_commands(False)
 
 
@@ -1137,6 +1137,84 @@ def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch)
     assert jpeg[:2] == b"\xff\xd8"          # signature JPEG
     assert noeud.flux_camera.snapshot()[0] is None
     assert noeud.flux_perception.snapshot()[0] is None
+
+
+def _pont_deux_vues(pont, monkeypatch):
+    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw",
+                        exterior_face_topic="camera_face/image_raw")
+
+
+def _cameras_exterieures(noeud):
+    return sorted(t for t in noeud.abonnements if t.startswith(("camera_ext/", "camera_face/")))
+
+
+_IMAGE = types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12))
+
+
+def test_une_seule_camera_exterieure_abonnee_et_dos_par_defaut(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
+                        ("face", "camera_face/image_raw")):
+        noeud.choisir_vue_exterieure(vue)
+        noeud.reveil_exterieur.rappel()         # le thread spin
+        assert _cameras_exterieures(noeud) == [camera]
+        qos = noeud.abonnements[camera].qos
+        assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+
+
+def test_l_abonnement_n_est_remplace_que_par_le_thread_spin(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    noeud.choisir_vue_exterieure("face")        # le thread asyncio : réveil seulement
+    assert noeud.reveil_exterieur.reveils == 1
+    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    noeud.choisir_vue_exterieure("face")        # même vue : rien
+    assert noeud.reveil_exterieur.reveils == 1
+
+
+def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    ancien = noeud.abonnements["camera_ext/image_raw"].rappel
+    ancien(_IMAGE)
+    assert noeud.flux_exterieur.snapshot()[0] is not None
+    noeud.choisir_vue_exterieure("face")
+    assert noeud.flux_exterieur.snapshot()[0] is None
+    ancien(_IMAGE)                              # frame tardive de l'ancienne caméra
+    assert noeud.flux_exterieur.snapshot()[0] is None
+    noeud.reveil_exterieur.rappel()
+    noeud.abonnements["camera_face/image_raw"].rappel(_IMAGE)
+    assert noeud.flux_exterieur.snapshot()[0][:2] == b"\xff\xd8"
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    # Les paramètres du banc s'accumulent d'un nœud à l'autre : les vides sont écrits.
+    dos_seul = _creer_noeud(pont, monkeypatch, exterior_face_topic="")
+    sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
+
+    async def statuts(n, *chemins):
+        async with TestServer(pont.build_app(n)) as serveur, TestClient(serveur) as client:
+            return [(await client.get(c)).status for c in chemins]
+
+    async def scenario():
+        for mauvaise in ("profil", "", "FACE"):
+            assert await statuts(noeud, "/exterior?vue=" + mauvaise) == [400]
+        assert noeud.choix_exterieur[0] == "dos"
+        assert await statuts(noeud, "/exterior?vue=face") == [503]   # pas encore d'image
+        assert noeud.choix_exterieur[0] == "face"
+        assert await statuts(noeud, "/exterior") == [503]            # ré-essai : ne bascule pas
+        assert noeud.choix_exterieur[0] == "face"
+        assert await statuts(noeud, "/exterior?vue=dos") == [503]
+        assert noeud.choix_exterieur[0] == "dos"
+        assert await statuts(dos_seul, "/exterior?vue=face") == [404]
+        assert dos_seul.choix_exterieur[0] == "dos"
+        assert await statuts(sans, "/exterior?vue=face", "/exterior?vue=profil") == [404, 404]
+        assert _cameras_exterieures(sans) == []
+
+    asyncio.run(scenario())
 
 
 def test_derniere_frame_jpeg_throttle(pont):
@@ -2006,7 +2084,7 @@ def test_scene_texte_audio_avance_calculee_par_la_page():
 
 
 def _fonctions_js(js, *noms):
-    return "".join(re.search(r"^function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0) for nom in noms)
+    return "".join(re.search(r"^(?:async )?function " + nom + r"\(.*?^}\n", js, re.S | re.M).group(0) for nom in noms)
 
 
 def _jouer_js(script):
@@ -2062,6 +2140,27 @@ console.log(JSON.stringify(traces));"""
         ["attente", "btn-stop"]]
 
 
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_led.js non joué")
+def test_page_scene_couper_un_bug_tait_aussi_un_son_qui_deborde():
+    """B2a : `animation=false` n'arrête plus le son d'une séquence déjà finie ; « Couper » le dit donc."""
+    script = _fonctions_js(_lire("scene_led.js"), "installerBugs") + """
+const traces = [];
+const state = { isWriter: true };
+let clic;
+function $(id) { return { addEventListener: (_, f) => { clic = f; } }; }
+function envoyerSaisie(t, v, b) { traces.push([t, v]); }
+function envoyerCmd(t, v) { traces.push([t, v]); }
+function urlHttp(u) { return u; }
+function fetch() { return Promise.reject(new Error("hors ligne")); }
+function logErreur() {}
+installerBugs();
+clic();
+state.isWriter = false;
+clic();
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == [["animation", False], ["audio", "stop"]]
+
+
 # ------------------------------------------------- lot L3a (28/11) : STOP et appareils (relecture adverse)
 def test_stop_appareils_seulement_types_connus_et_whitelistes(monkeypatch):
     from theatre_contrats import appareils
@@ -2094,7 +2193,8 @@ STOP_REPETITION = [
 ]
 STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
 SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
-                         ("jeu/console", '{"cmd": "stop"}')]
+                         ("jeu/console", '{"cmd": "stop"}'), ("audio", '"stop"')]
+SCENE_STOP_SANS_REPETITION = [e for e in SCENE_STOP_REPETITION if e[0] != "jeu/console"]
 BOUTONS_STOP = [("stop_all", STOP_REPETITION), ("scene_stop", SCENE_STOP_REPETITION)]
 
 
@@ -2135,7 +2235,7 @@ def test_pont_stop_twist_nul_d_abord_puis_liste_exacte_et_ack_en_dernier(pont, m
 
 
 @pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION),
-                                             ("scene_stop", SCENE_STOP_REPETITION[:2])])
+                                             ("scene_stop", SCENE_STOP_SANS_REPETITION)])
 def test_pont_stop_sans_repetition_ni_route_ni_console_et_aucune_erreur(pont, monkeypatch, bouton, attendu):
     noeud, ws = _stop(pont, monkeypatch)
     ordre = _espionner(noeud, monkeypatch)
@@ -2180,7 +2280,7 @@ def test_pont_stop_clot_la_salve_de_pilotage(pont, monkeypatch, bouton):
 
 
 @pytest.mark.parametrize("bouton, attendu", [("stop_all", STOP_SANS_REPETITION[1:]),
-                                             ("scene_stop", SCENE_STOP_REPETITION[1:2])])
+                                             ("scene_stop", SCENE_STOP_SANS_REPETITION[1:])])
 def test_pont_stop_sans_pilotage_configuration_du_vrai_robot(pont, monkeypatch, bouton, attendu):
     """drive_enabled=False (vrai robot) : pas de publisher cmd_vel_web, le Twist nul est un
     no-op (trou connu : le STOP de la page n'y arrête pas les roues) ; tout le reste part, aucun
