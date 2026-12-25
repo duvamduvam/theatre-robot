@@ -19,9 +19,11 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
   classe V ne porte aucune piste de cou ni de bras ;
 - RÉTABLISSEMENT du repos : le visage et les lumières reviennent à l'entrée `default` au « stop »
   de fin. Le vrai code (didier_core.actions.face / lights) prend pour nouveau repos toute
-  entrée marquée `"default": true` qu'on lui fait jouer (`off`, `fuzz`, `default dark`) : un bug
-  qui joue `off` sans rejouer `default` ensuite laisserait Didier au visage noir après lui. Règle :
-  la DERNIÈRE entrée marquée repos jouée par une piste est `default` lui-même ;
+  entrée marquée `"default": true` qu'on lui fait jouer (`default dark` ; plus `off` ni `fuzz`
+  depuis c5ab9f62) : un bug qui en joue une sans rejouer `default` ensuite laisserait Didier
+  ainsi après lui. Règle : la DERNIÈRE entrée marquée repos jouée par une piste est `default`
+  lui-même. COUPÉ avant cette dernière, un bug laisserait l'autre repos : aucun des bugs du
+  dépôt n'en joue (gravé, instant par instant, par didier_core test_bugs_joues_coupes.py) ;
 - `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ; `direction`
   (ce que la bouche dit après, lot I1) facultative.
 

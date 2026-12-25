@@ -14,7 +14,10 @@ phrase (`composer`, textes GRAVÉS en test) et l'encodage du topic `corps/etat`
 Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), msg = JSON
     {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
      "geste": null | {"demande", "etat", "raison", "parcouru_m"[, "reste_m"]},
-     "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}, "phrase"}
+     "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}[,
+     "jeu": {"genre": "bug", "quoi", "desc", "etat": "en_cours"|"fini"|"coupe"}], "phrase"}
+`jeu` (lot I1b, spec I3 §3.3) est FACULTATIF, sans changement de version (comme `reste_m`) : absent ou
+null = rien de joué ces JEU_MEMOIRE_S dernières secondes ; un lecteur ancien l'ignore.
 republié à chaque changement (`cle`) et AU PLUS TARD toutes les PERIODE_MAX_S : un lecteur qui
 n'a rien reçu depuis PEREMPTION_S tient l'état pour INCONNU (`lire`), jamais pour le dernier vu.
 
@@ -41,6 +44,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 
 from theatre_contrats import objets
+from theatre_contrats.bugs_joues import DESC_MAX_CHARS
 from theatre_contrats.chat_move import CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES
 
 VERSION = 2   # T90-a (07/12) : causes corps_sur_attente|coince|pause, phrase de corps_sur_zone
@@ -79,6 +83,15 @@ QUI_RELANCE = (QUI_DAVID_CONSOLE, QUI_DAVID, QUI_DIDIER, QUI_PERSONNE)
 GESTE_EN_COURS, GESTE_ARRIVE, GESTE_ABANDONNE, GESTE_REFUSE = "en_cours", "arrive", "abandonne", "refuse"
 GESTE_ETATS = (GESTE_EN_COURS, GESTE_ARRIVE, GESTE_ABANDONNE, GESTE_REFUSE)
 
+# Ce que Didier JOUE (lot I1b) : un bug joué n'est pas une panne, et il le sait.
+JEU_BUG = "bug"
+JEU_EN_COURS, JEU_FINI, JEU_COUPE = "en_cours", "fini", "coupe"
+PHRASES_JEU = {
+    JEU_EN_COURS: "Tu es en train de jouer un faux bug : {desc}.",
+    JEU_FINI: "Tu viens de jouer un faux bug : {desc}.",
+    JEU_COUPE: "Tu jouais un faux bug ({desc}) et on t'a coupé.",
+}
+
 # Genres du verrou de David (lot S1, R3) : littéraux GRAVÉS avec didier_jeu.relais (test du jeu).
 VERROU_CONSOLE, VERROU_ROUTE, VERROU_VOIX = "console", "route", "voix"
 VERROU_CAUSE = {VERROU_CONSOLE: (DAVID_STOP_CONSOLE, QUI_DAVID_CONSOLE),
@@ -114,6 +127,7 @@ PHRASES_MAX = 3
 PEREMPTION_S = 3.0          # lecteurs : plus rien reçu depuis -> INCONNU
 PERIODE_MAX_S = 2.0         # écrivain : republication au plus tard
 GESTE_MEMOIRE_S = 60.0      # le dernier geste fini reste dit pendant
+JEU_MEMOIRE_S = 20.0        # un bug joué fini ou coupé reste dit pendant
 SUR_MARGE_M = 0.5           # « sur » un objet : distance ≤ emprise + marge
 PROCHES_MAX = 2
 # Un « aller voir » ARRIVÉ après moins de ce trajet (m) n'est pas dit « arrivé » mais « tu n'as
@@ -150,6 +164,15 @@ class Geste:
     # Lot S4-f (B1) : arrivé au BORD DU CHEMIN (couloir du tracé), l'objet est encore à reste_m (m) ;
     # absent du fil sinon (chat_move.CHAT_MOVE_REPLY_BORD_DU_CHEMIN).
     reste_m: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class Jeu:
+    """La séquence que Didier joue ou vient de jouer (lot I1b : bugs joués seulement)."""
+    genre: str                      # JEU_BUG
+    quoi: str                       # id de la séquence
+    desc: str                       # ce que le public voit
+    etat: str                       # clés de PHRASES_JEU
 
 
 @dataclass(frozen=True)
@@ -193,6 +216,7 @@ class Faits:
     geste: Optional[Geste] = None
     ici: Ici = Ici()
     immobile_depuis_s: Optional[float] = None
+    jeu: Optional[Jeu] = None
 
 
 @dataclass(frozen=True)
@@ -204,6 +228,7 @@ class EtatCorps:
     geste: Optional[Geste]
     ici: Ici
     phrase: str
+    jeu: Optional[Jeu] = None
 
     def en_dict(self) -> dict:
         g = self.geste
@@ -214,6 +239,8 @@ class EtatCorps:
                                                  **({} if g.reste_m is None else {"reste_m": g.reste_m})},
                 "ici": {"sur": self.ici.sur, "proches": [{"nom": p.nom, "cote": p.cote, "distance_m": p.distance_m}
                                                          for p in self.ici.proches]},
+                **({} if self.jeu is None else {"jeu": {"genre": self.jeu.genre, "quoi": self.jeu.quoi,
+                                                        "desc": self.jeu.desc, "etat": self.jeu.etat}}),
                 "phrase": self.phrase}
 
 
@@ -253,8 +280,8 @@ def etablir(f: Faits) -> EtatCorps:
         marche, cause, qui = ARRETE, SEANCE_NON_LANCEE, QUI_DAVID_CONSOLE
     else:
         marche, cause, qui = ARRETE, AUCUNE, QUI_DAVID
-    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible)
-    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase)
+    phrase = composer(marche, cause, repart, f.geste, f.ici, f.reprise_cible, f.jeu)
+    return EtatCorps(marche, cause, qui, repart, f.geste, f.ici, phrase, f.jeu)
 
 
 def arret_de_didier(etat: EtatCorps) -> Optional[str]:
@@ -301,7 +328,7 @@ def cle(etat: EtatCorps) -> tuple:
     g = etat.geste
     return (etat.marche, etat.cause, etat.qui_relance,
             None if g is None else (json.dumps(g.demande, sort_keys=True, ensure_ascii=False), g.etat, g.raison),
-            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches))
+            etat.ici.sur, tuple((p.nom, p.cote) for p in etat.ici.proches), etat.jeu)
 
 
 # ---------------------------------------------------------------- la phrase (textes gravés en test)
@@ -498,9 +525,9 @@ def _phrases_ici(ici: Ici, en_mouvement: bool) -> list:
 
 
 def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, geste: Optional[Geste] = None,
-             ici: Ici = Ici(), reprise_cible: Optional[str] = None) -> str:
+             ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None) -> str:
     """La phrase (spec §2) : une à PHRASES_MAX phrases, PHRASE_MAX_CHARS au plus. Ordre de
-    priorité : l'état et sa cause, le dernier geste fini, l'objet sous Didier, les objets proches —
+    priorité : l'état et sa cause, le bug joué, le dernier geste fini, l'objet sous Didier, les objets proches —
     ce qui déborde est retiré par la FIN, jamais coupé au milieu d'une phrase."""
     if marche not in MARCHES or cause not in CAUSES:
         raise ValueError(f"marche/cause hors contrat : {marche!r}/{cause!r}")
@@ -517,6 +544,8 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
         phrases = [PHRASE_GESTE.format(geste=geste_dit(geste.demande)) if en_cours else PHRASE_GESTE_SANS_DEMANDE]
     else:
         phrases = list(PHRASE_ARRETE)
+    if jeu is not None:
+        phrases.append(PHRASES_JEU[jeu.etat].format(desc=jeu.desc))
     if geste is not None and marche != GESTE:
         dit = phrase_geste(geste)
         if dit is not None:
@@ -542,6 +571,16 @@ def _geste_lu(d) -> Optional[Geste]:
     parcouru, reste = _nombre(d.get("parcouru_m")), _nombre(d.get("reste_m"))
     return Geste(d.get("demande"), d["etat"], raison, parcouru if parcouru is not None and parcouru >= 0 else None,
                  reste if reste is not None and reste >= 0 else None)
+
+
+def _jeu_lu(d) -> Optional[Jeu]:
+    if not isinstance(d, dict) or d.get("genre") != JEU_BUG or not isinstance(d.get("etat"), str) \
+            or d["etat"] not in PHRASES_JEU:
+        return None
+    quoi, desc = d.get("quoi"), d.get("desc")
+    if not (isinstance(quoi, str) and quoi and isinstance(desc, str) and desc.strip()):
+        return None
+    return Jeu(JEU_BUG, quoi, desc[:DESC_MAX_CHARS], d["etat"])
 
 
 def _ici_lu(d) -> Ici:
@@ -573,11 +612,11 @@ def decoder(raw) -> EtatCorps:
     qui = v.get("qui_relance") if v.get("qui_relance") in QUI_RELANCE else None
     repart = _nombre(v.get("repart_dans_s"))
     repart = repart if repart is not None and repart >= 0 else None
-    geste, ici = _geste_lu(v.get("geste")), _ici_lu(v.get("ici"))
+    geste, ici, jeu = _geste_lu(v.get("geste")), _ici_lu(v.get("ici")), _jeu_lu(v.get("jeu"))
     phrase = v.get("phrase")
     if not isinstance(phrase, str) or not phrase.strip() or len(phrase) > PHRASE_MAX_CHARS:
-        phrase = composer(v["marche"], v["cause"], repart, geste, ici)
-    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase)
+        phrase = composer(v["marche"], v["cause"], repart, geste, ici, jeu=jeu)
+    return EtatCorps(v["marche"], v["cause"], qui, repart, geste, ici, phrase, jeu)
 
 
 def lire(raw, recu_t: Optional[float], now: float) -> EtatCorps:

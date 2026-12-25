@@ -392,3 +392,44 @@ def test_raison_d_etape_prefixee_et_dite():
 ])
 def test_t135_phrase_geste_gravee(geste, phrase):
     assert ce.phrase_geste(geste) == phrase
+
+
+# ---------------------------------------------------------------- ce que Didier joue (lot I1b, 25/12)
+NOIR = "tout s'éteint, puis il sursaute"
+
+
+@pytest.mark.parametrize("etat, phrase", [
+    ("en_cours", "Tu es en train de jouer un faux bug : tout s'éteint, puis il sursaute."),
+    ("fini", "Tu viens de jouer un faux bug : tout s'éteint, puis il sursaute."),
+    ("coupe", "Tu jouais un faux bug (tout s'éteint, puis il sursaute) et on t'a coupé."),
+])
+def test_bug_joue_dit_apres_la_cause_et_avant_le_dernier_geste(etat, phrase):
+    e = ce.etablir(faits(jeu=ce.Jeu("bug", "ecran_noir", NOIR, etat), verrou="voix",
+                         geste=ce.Geste(AV_BANC, "refuse", "pas_ici", 0.0)))
+    assert e.phrase == "Tu es arrêté : David t'a dit stop. Seul un go de David te relance. " + phrase
+    v = json.loads(ce.encoder(e, 1))
+    assert v["v"] == 2
+    assert v["jeu"] == {"genre": "bug", "quoi": "ecran_noir", "desc": NOIR, "etat": etat}
+    assert ce.decoder(ce.encoder(e, 1)) == e
+
+
+def test_sans_bug_joue_le_message_est_celui_d_avant():
+    e = ce.etablir(faits())
+    assert "jeu" not in json.loads(ce.encoder(e, 1))
+    assert ce.decoder(ce.encoder(e, 1)).jeu is None
+
+
+@pytest.mark.parametrize("jeu", [None, 3, [], {"genre": "expression", "quoi": "a", "desc": "b", "etat": "fini"},
+                                 {"genre": "bug", "quoi": "a", "desc": "b", "etat": "annonce"},
+                                 {"genre": "bug", "quoi": "a", "desc": "b", "etat": []},
+                                 {"genre": "bug", "quoi": "a", "desc": " ", "etat": "fini"}])
+def test_jeu_illisible_le_reste_du_message_vaut(jeu):
+    e = ce.decoder(json.dumps({"v": 2, "marche": "arrete", "cause": "aucune", "phrase": "Tu es arrêté.", "jeu": jeu}))
+    assert (e.jeu, e.phrase) == (None, "Tu es arrêté.")
+
+
+def test_un_changement_de_jeu_republie():
+    cles = [ce.cle(ce.etablir(faits(jeu=j))) for j in (
+        None, ce.Jeu("bug", "ecran_noir", NOIR, "en_cours"), ce.Jeu("bug", "ecran_noir", NOIR, "fini"))]
+    assert len(set(cles)) == 3
+    assert ce.JEU_MEMOIRE_S == 20.0
