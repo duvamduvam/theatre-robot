@@ -111,13 +111,14 @@ Mémoire : un `jeu` fini, coupé ou refusé reste publié `JEU_MEMOIRE_S` = 20 s
 Il entre dans `cle()` (republication immédiate au changement).
 
 **Phrase** (composée par `corps_etat.composer`, textes gravés en test, placée après l'état et sa
-cause, avant le dernier geste) — pour les séquences seulement, quelle que soit l'origine :
+cause **et après le dernier geste** : trois phrases au plus, et c'est le bug qui cède sa place, jamais la
+cause ni le geste refusé — relecture du 25/12) — pour les séquences seulement, quelle que soit l'origine :
 
 | `etat` | `expression` | `bug` |
 |---|---|---|
 | `en_cours` | « Tu es en train de jouer : {desc}. » | « Tu es en train de jouer un faux bug : {desc}. » |
 | `fini` | « Tu viens de jouer : {desc}. » | « Tu viens de jouer un faux bug : {desc}. » |
-| `coupe` | « Tu jouais ({desc}) et on t'a coupé. » | « Tu jouais un faux bug ({desc}) et on t'a coupé. » |
+| `coupe` | « Tu jouais ({desc}), coupé avant la fin. » | « Tu jouais un faux bug ({desc}), coupé avant la fin. » (« on t'a coupé » était faux quand il s'arrête lui-même) |
 | `annonce`, `refuse` | aucune phrase | aucune phrase |
 
 Un refus n'est pas dit à la bouche : ce que le corps n'a pas fait n'est pas une chose à raconter.
@@ -263,7 +264,7 @@ raccord à l'instant. Reste à juger en séance (question 3 du 22/11).
 | STOP IMPRO : OFF au démarrage, OFF sans battement 3 s, OFF sur arrêt d'urgence | étude §4, inchangé | sélecteur, branche `impro_coupee` | I1a |
 | Impro OFF, côté réflexion : pas de `jouer`, pas de `s_arreter`, pas de tour spontané, pas de battement de fond ; `jeu=False` au prompt ; la réponse à une « Demande de Didier » reste servie | état illisible ou jamais reçu = OFF | `reflection_node` | I1a |
 | Impro OFF, côté sélecteur : toute proposition refusée `impro_coupee` ; une séquence en cours d'origine `scenariste` ou `ennui` coupée et rétablie en moins de 1 s | — | sélecteur | I1a, I3a |
-| Calme après coupure : 10 s sans initiative après un « stop » dit ou cliqué ; 60 s après ON | étude §3.4 | sélecteur | I1b |
+| Calme après coupure : 10 s sans initiative après un « stop » dit ou cliqué, ou après la levée du corps sûr (arrêt d'urgence compris) ; 60 s après ON | étude §3.4 | sélecteur | I1b |
 | Fréquence : bug ≥ 180 s, 3 bugs par 15 min, jamais deux fois de suite la même séquence, 8 s entre deux initiatives tous genres | étude §3.4, indépendants du LLM | sélecteur | I1b |
 | Fréquence, côté tête : 12 s entre deux tours spontanés, une invention en attente à la fois | existant + `AttenteJeu` | réflexion | I3b |
 | Jamais sur la parole | portes `parole` (sélecteur, abonnement `chat_state` neuf) et `allow` (réflexion) | les deux | I1b, I3b |

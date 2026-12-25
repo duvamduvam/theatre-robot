@@ -748,6 +748,8 @@ class Selecteur:
         if lu is None:
             self._journal("corps_sur", f"état du corps sûr illisible ({str(payload)[:80]!r}) : le précédent est gardé")
             return
+        if lu.verrouille or (self.corps_sur is not None and self.corps_sur.verrouille):
+            self.bugs.stop(now, True)       # état publié au changement seul : le calme part aussi de la levée
         self.corps_sur = lu
         self.retenue.observer(lu, now)
 
@@ -838,10 +840,14 @@ class Selecteur:
     def sur_animation_state(self, nom, now: float) -> None:
         self.animation_state = nom if isinstance(nom, str) else ""
         self.bugs.observer(self.animation_state, now)
-        if self.animation_state != self._sa_sequence:   # T110 : finie, ou remplacée (parole, spectacle)
+        if self.bugs.a_couper(self.animation_state, now):
+            self.sorties.append(("animation", False))
+        e = self.en_cours
+        if e is not None and e.lance and self.animation_state == e.candidat.cible:
+            self._sa_sequence = e.candidat.cible        # vu, même si un état plus ancien a croisé son lancement
+        elif self.animation_state != self._sa_sequence:   # T110 : finie, ou remplacée (parole, spectacle)
             self._sa_sequence = None
         self._regard_du(now, fini=regard.tete(self.animation_state, None) == regard.LIBRE)
-        e = self.en_cours
         if e is None or e.candidat.action not in SEQUENCES:
             return
         seq = e.candidat.detail.get("sequence")
@@ -1481,8 +1487,10 @@ class Selecteur:
     def _annuler(self, now: float, pourquoi: str) -> None:
         """Interruption imposée (stop, ignore, va_la) : PAS une décision (porte T1)."""
         fini = self.en_cours.candidat
-        if self.en_cours.lance:
+        if self.en_cours.lance and self._sa_sequence is not None:
             self.sorties.append(("animation", False))   # bug joué coupé ; l'engagement tombe ici : une seule fois
+        elif self.en_cours.lance:       # une autre séquence est en scène : ne pas la couper à l'aveugle
+            self.bugs.annule_en_vol(fini.cible, now)
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "annule", None, now)
         self.en_cours = None
         self.courante = (RIEN, None)

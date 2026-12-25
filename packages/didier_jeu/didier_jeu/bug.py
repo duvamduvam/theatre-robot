@@ -7,12 +7,12 @@ jeu, puis retour au repos. Rien d'autre ne change : ni reprise, ni verrou, ni de
 Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug).
 
 - PERMIS (`refus`) : séance en cours, à l'arrêt, ni verrou de David ni corps sûr verrouillé (arrêt
-  d'urgence compris), bug.calme_stop_s après un « stop » de David, bug.silence_parole_s après une
-  parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
+  d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
+  bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
 - COUPÉ en plein jeu (`arret`) : tout stop, corps sûr verrouillé, ordre de David (même refusé),
-  parole entendue, départ.
+  parole entendue, départ, fin de séance. Un bug lancé à la main n'est jamais coupé d'ici.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
 - Un bug lancé à la main (page scène) est vu par animation_state : il compte dans la fréquence et
@@ -56,10 +56,11 @@ class Bugs:
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
         self.chat_state: Optional[str] = None
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
-        self._t_stop: Optional[float] = None        # dernier « stop » de David
+        self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
         self._t_coupe: Optional[float] = None       # dernier stop (toute origine) ou ordre de David
         self._lance: Optional[str] = None           # lancé par le sélecteur, pas encore vu en scène
+        self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
         self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
 
@@ -81,29 +82,42 @@ class Bugs:
 
     def observer(self, nom: str, now: float) -> None:
         """animation_state : seule source de « en cours », « fini » et « coupé »."""
-        if self._en_scene is not None:
+        if self._en_scene is not None and self._en_scene[0].id != nom:
             bug, debut = self._en_scene
-            if nom == bug.id:
-                return
             fini = now - debut >= bug.duree_s - FIN_TOLERANCE_S
-            self._dernier = (bug, corps_etat.JEU_FINI if fini else corps_etat.JEU_COUPE, now)
+            # animations_node relancé dit sa fin longtemps après : le souvenir date de la fin attendue.
+            self._dernier = (bug, corps_etat.JEU_FINI if fini else corps_etat.JEU_COUPE,
+                             min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
             self._en_scene = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
         if bug is None:
             return
-        self._en_scene = (bug, now)
+        self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)
         if self._lance != nom:
             self._joues.append((now, nom))
         self._lance = None
+
+    def annule_en_vol(self, id_: str, now: float) -> None:
+        self._en_vol = (id_, now)
+
+    def a_couper(self, nom: str, now: float) -> bool:
+        """La séquence d'un bug annulé avant d'avoir été vue paraît enfin (un autre état avait croisé
+        son lancement) : à couper, une fois. Au-delà de FIN_ATTENDUE_S, ce n'est plus la sienne."""
+        if self._en_vol is None or self._en_vol[0] != nom:
+            return False
+        t, self._en_vol = self._en_vol[1], None
+        return now - t < FIN_ATTENDUE_S
 
     # ---------------------------------------------------------------- ce qui est permis
     def arret(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:
         """Ce qui interdit un bug et COUPE celui qui joue (None = rien). `depuis` : début de son
         engagement ; tout stop ou ordre reçu depuis l'arrête, même déjà levé ou refusé."""
-        if f.verrou or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
-            return "David l'a arrêté"
         if not f.corps_libre:
             return "son corps est verrouillé par sécurité"
+        if f.verrou or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
+            return "David l'a arrêté"
+        if not f.seance:
+            return "hors séance"
         if depuis is not None and self._t_coupe is not None and self._t_coupe >= depuis:
             return "un stop ou un ordre est arrivé"
         if self._moins_de(self._t_parole, "bug.silence_parole_s", now):
@@ -115,8 +129,6 @@ class Bugs:
         raison = self.arret(now, f, depuis)
         if raison is not None:
             return raison
-        if not f.seance:
-            return "hors séance"
         if f.occupe or f.sequence:
             return "il fait déjà autre chose"
         if self.chat_state in CHAT_OCCUPE:

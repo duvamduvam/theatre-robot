@@ -52,13 +52,16 @@ garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
   permis, un bug prend la place de l'expression spontanée. Il est **annoncé 2 s** sur `jeu/intention`
   (« BUG JOUÉ dans 2 s : … »), puis joué (ligne `bug_joue` du journal).
   - *Permis* : séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un arrêt posé), ni
-    verrou de David ni corps sûr verrouillé, 10 s après un stop de David, 4 s après une parole
+    verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du corps sûr, 4 s après une parole
     entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking` ni `speaking` (jamais reçu :
     ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ; « ignore » aussi.
   - *Fréquence* : 180 s entre deux, 3 par 15 min, bugs lancés à la main compris ; le plus ancien
     d'abord, jamais deux fois de suite le même.
   - *Coupé* (`animation` = `false`, une fois) par tout stop, l'arrêt d'urgence, un ordre de David même
-    refusé, une parole entendue ou le départ. Le stop ou l'ordre part toujours sans attendre le bug.
+    refusé, une parole entendue, le départ ou la fin de séance. Le stop ou l'ordre part toujours sans
+    attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
+    (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
+    main n'est jamais coupé par le sélecteur.
   - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
   - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.

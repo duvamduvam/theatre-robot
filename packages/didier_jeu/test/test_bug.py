@@ -233,6 +233,105 @@ def test_coupe_par_la_page_aucun_false_de_plus():
     assert jeux(out)[-1] == (7.0, "coupe")
 
 
+# ================================================================ corps sûr, croisements, fin de séance
+def test_dix_secondes_de_calme_apres_la_levee_du_corps_sur():
+    """corps_sur/etat n'est publié qu'au changement : verrouillé à 1,0 s, levé à 31,0 s, rien entre les
+    deux. Le calme part de la LEVÉE : rien à 39,0 s (8 s après), annoncé une fois 41,0 s passées."""
+    verrou, leve = (lambda s, t: s.sur_corps_sur(VERROU, t)), (lambda s, t: s.sur_corps_sur(ARME, t))
+    out = jouer(repos(), 60.0, [(1.0, verrou), (31.0, leve)])
+    bugs = [t for t, a, _ in decisions(out) if a == "bug"]
+    assert len(bugs) == 1 and 41.0 <= bugs[0] <= 50.0
+    assert animations(out) == [(round(bugs[0] + 2.0, 1), "begaiement")]
+    s, f = repos(), repos()._faits_bug()
+    s.sur_corps_sur(VERROU, 100.0)
+    s.sur_corps_sur(ARME, 200.0)
+    assert (s.bugs.refus(208.0, f), s.bugs.refus(209.9, f), s.bugs.refus(210.0, f)) == (
+        "David l'a arrêté", "David l'a arrêté", None)
+
+
+def lancer(sel):
+    """Annoncé à 4,0 s, lancé à 6,0 s ; animation_state n'a encore rien dit."""
+    for i in range(61):
+        sel.tick(round(i * 0.1, 6))
+    assert [s for s in sel.vider_sorties() if s[0] == "animation"] == [("animation", "begaiement")]
+    return sel
+
+
+def anims(sel):
+    return [s[1] for s in sel.vider_sorties() if s[0] == "animation"]
+
+
+def test_stop_avant_le_premier_animation_state_coupe_le_bug():
+    sel = lancer(repos())
+    sel.sur_console({"cmd": "stop"}, 6.02)
+    sel.tick(6.1)
+    assert anims(sel) == [False]
+
+
+def test_une_autre_sequence_en_scene_n_est_pas_coupee_a_l_aveugle():
+    """« parle » occupe la scène et la nôtre n'a jamais été vue : aucun `false`, il tairait la parole."""
+    sel = lancer(repos())
+    sel.sur_animation_state("parle", 6.01)
+    sel.sur_console({"cmd": "stop"}, 6.02)
+    sel.tick(6.1)
+    assert anims(sel) == []
+    # Notre séquence, partie avant le stop, paraît enfin : coupée, une seule fois.
+    sel.sur_animation_state("begaiement", 6.12)
+    assert anims(sel) == [False]
+    sel.sur_animation_state("begaiement", 6.2)
+    assert anims(sel) == []
+
+
+def test_un_bug_lance_a_la_main_apres_l_annulation_n_est_pas_coupe():
+    sel = lancer(repos())
+    sel.sur_animation_state("parle", 6.01)
+    sel.sur_console({"cmd": "stop"}, 6.02)
+    sel.tick(6.1)
+    sel.sur_animation_state("begaiement", 8.1)         # 2 s après : celui de la page
+    assert anims(sel) == []
+
+
+def test_un_etat_croise_au_lancement_n_empeche_pas_la_coupure():
+    sel = lancer(repos())
+    sel.sur_animation_state("parle", 6.01)
+    sel.sur_animation_state("begaiement", 6.03)
+    sel.tick(6.1)
+    sel.sur_console({"cmd": "stop"}, 7.0)
+    sel.tick(7.1)
+    assert anims(sel) == [False]
+
+
+@pytest.mark.parametrize("seance", [{"seance": "terminee", "arret_vocal": True}, "illisible"])
+def test_fin_de_seance_coupe_son_bug_pas_celui_de_la_page(seance):
+    finir = lambda s, t: s.sur_seance(seance, t)  # noqa: E731
+    out = jouer(repos(), 9.0, [(7.0, finir)])
+    assert animations(out) == [(6.0, "begaiement"), (7.0, False)]
+    page = lambda s, t: s.sur_animation_state("ecran_noir", t)  # noqa: E731
+    assert animations(jouer(repos(), 9.0, [(1.0, page), (2.0, finir)])) == []
+    assert animations(jouer(repos(), 9.0, [(0.0, finir), (1.0, page)])) == []
+
+
+# ================================================================ ce qu'il en dit
+def test_animations_node_mort_puis_relance_ne_rajeunit_pas_le_bug():
+    """begaiement (4 s) vu à 0,0 ; animations_node meurt et redit "" à 15,0 : fini à 6,0 au plus tard."""
+    b = repos().bugs
+    b.observer("begaiement", 0.0)
+    assert b.jeu(6.1) is None
+    b.observer("", 15.0)
+    assert b.jeu(25.9).etat == "fini"
+    assert b.jeu(26.0) is None
+
+
+def test_relance_a_la_main_sous_le_meme_nom_repart_de_zero():
+    b = repos().bugs
+    b.observer("begaiement", 0.0)
+    b.observer("begaiement", 3.0)
+    assert b.jeu(8.0).etat == "en_cours"
+    b.observer("", 5.0)                     # 2 s sur 4 : coupé
+    assert b.jeu(5.0).etat == "coupe"
+    assert [t for t, _ in b._joues] == [0.0, 3.0]
+
+
 # ================================================================ la reprise automatique
 def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
     """Reprise à 17,1 s (graine 3). À 4,0 s il reste 13,1 s : begaiement (2 + 4 + 2 s) tient."""

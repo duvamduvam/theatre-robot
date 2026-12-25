@@ -89,7 +89,7 @@ JEU_EN_COURS, JEU_FINI, JEU_COUPE = "en_cours", "fini", "coupe"
 PHRASES_JEU = {
     JEU_EN_COURS: "Tu es en train de jouer un faux bug : {desc}.",
     JEU_FINI: "Tu viens de jouer un faux bug : {desc}.",
-    JEU_COUPE: "Tu jouais un faux bug ({desc}) et on t'a coupé.",
+    JEU_COUPE: "Tu jouais un faux bug ({desc}), coupé avant la fin.",
 }
 
 # Genres du verrou de David (lot S1, R3) : littéraux GRAVÉS avec didier_jeu.relais (test du jeu).
@@ -527,7 +527,7 @@ def _phrases_ici(ici: Ici, en_mouvement: bool) -> list:
 def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, geste: Optional[Geste] = None,
              ici: Ici = Ici(), reprise_cible: Optional[str] = None, jeu: Optional[Jeu] = None) -> str:
     """La phrase (spec §2) : une à PHRASES_MAX phrases, PHRASE_MAX_CHARS au plus. Ordre de
-    priorité : l'état et sa cause, le bug joué, le dernier geste fini, l'objet sous Didier, les objets proches —
+    priorité : l'état et sa cause, le dernier geste fini, le bug joué, l'objet sous Didier, les objets proches —
     ce qui déborde est retiré par la FIN, jamais coupé au milieu d'une phrase."""
     if marche not in MARCHES or cause not in CAUSES:
         raise ValueError(f"marche/cause hors contrat : {marche!r}/{cause!r}")
@@ -544,12 +544,12 @@ def composer(marche: str, cause: str, repart_dans_s: Optional[float] = None, ges
         phrases = [PHRASE_GESTE.format(geste=geste_dit(geste.demande)) if en_cours else PHRASE_GESTE_SANS_DEMANDE]
     else:
         phrases = list(PHRASE_ARRETE)
-    if jeu is not None:
-        phrases.append(PHRASES_JEU[jeu.etat].format(desc=jeu.desc))
     if geste is not None and marche != GESTE:
         dit = phrase_geste(geste)
         if dit is not None:
             phrases.append(dit)
+    if jeu is not None:
+        phrases.append(PHRASES_JEU[jeu.etat].format(desc=jeu.desc))
     phrases += _phrases_ici(ici, marche in (EN_ROUTE, GESTE))
     phrases = phrases[:PHRASES_MAX]
     while len(phrases) > 1 and len(" ".join(phrases)) > PHRASE_MAX_CHARS:
