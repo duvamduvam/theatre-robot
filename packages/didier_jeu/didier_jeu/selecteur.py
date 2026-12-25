@@ -857,7 +857,14 @@ class Selecteur:
         raison = payload.get("reason")
         if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
             self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
+        if self.route_state == "goto":
+            # T166 : l'ordre refusé en remplaçait un autre, qui roule encore. Rien ne roule sans engagement suivi.
+            self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            self._journal("relais_stop", "ordre refusé alors que le précédent roulait encore → il s'arrête",
+                          source="refus", origine=DIDIER)
         if e.approche is not None:
+            if e.approche["rang"] <= 1:       # T166 : jamais parti, il n'est pas plus loin de sa route qu'avant
+                self._rendre_depart(e, now)
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
                                       f"le régisseur refuse l'étape {e.approche['rang']} ({effet})")
@@ -1820,7 +1827,8 @@ class Selecteur:
         """« Aller voir » de David (bouche, ou va_la de la console depuis T158) au-delà de la portée : la suite
         commence (docstring de module, APPROCHE PAR ÉTAPES). Le geste suivi reste `demande`, origine comprise."""
         e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
-                                                       "derniere": None, "demande": demande})
+                                                       "derniere": None, "demande": demande,
+                                                       "avant": (self.loin_de_sa_route, self.reprise)})
         self.en_cours = e
         self._desarmer_reprise("approche par étapes : seul David le relancera")
         self.loin_de_sa_route = True
@@ -1839,6 +1847,13 @@ class Selecteur:
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))
+
+    def _rendre_depart(self, e: Engagement, now: float) -> None:
+        """Première étape refusée par le régisseur (T166) : loin_de_sa_route et la reprise d'avant la suite
+        reviennent, comme pour un geste simple refusé (silence recompté ; jamais sous un verrou de David)."""
+        self.loin_de_sa_route, reprise = e.approche["avant"]
+        if reprise is not None and self.reprise is None and not self.verrou_david:
+            self.reprise = dict(reprise, silence_depuis=now)
 
     def _approche_suivante(self, e: Engagement, now: float) -> None:
         """Une étape (pas la dernière) est arrivée : le tableau est RELU, et la suite ne continue

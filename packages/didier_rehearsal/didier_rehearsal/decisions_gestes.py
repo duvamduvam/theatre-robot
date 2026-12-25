@@ -289,24 +289,37 @@ def arret_aller_voir(objet, distance: float, pose, garde_corps_m: float, rang, t
     return standoff, (True if tronque and derniere is False else derniere), (standoff if tronque else None)
 
 
-def objet_en_travers(pose, objet, standoff: float, pois) -> str | None:
+def flanc_corps_sur_m(reglages) -> float:
+    """Ce que Didier doit garder libre de chaque côté pour ne pas être arrêté en passant devant un objet :
+    `caisse.demi_largeur` + `zones.marge_arret_m`, lus comme garde_corps_sur_m, jamais recopiés (T166)."""
+    flanc = float(reglages.caisse.demi_largeur) + float(reglages.zones.marge_arret_m)
+    if not (math.isfinite(flanc) and flanc > 0):
+        raise ValueError(f"flanc du corps sûr non valide : {flanc!r}")
+    return flanc
+
+
+def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> str | None:
     """T166 (séance du 25/12) : nom du premier objet connu que la ligne droite d'un « aller voir » accepté
-    (de `pose` au point d'arrêt, à `standoff` m de `objet`) traverserait, ou None. Vers le carrousel, elle passait
-    dans l'éléphant : Didier l'a accroché, et a accusé le manège. Largeur comptée : GOTO_DIDIER_RAYON_M ; déjà
-    plus près que ça d'un objet au départ, seul le rectangle nu compte (sinon il ne pourrait plus en
-    repartir). Ne fait que REFUSER : ni contournement, ni trajet changé. L'objet visé n'y tombe jamais : l'arrêt
-    est à GOTO_STANDOFF_M au moins de son bord. Ignorés : un objet `plat`, un objet sans emprise (la Loire : le couloir la garde), ce qui n'est pas sur la carte."""
+    (de `pose` au point d'arrêt FINAL, à `standoff` m de `objet`) approcherait à moins de `flanc_m`
+    (flanc_corps_sur_m : son corps sûr l'y arrêterait), ou None. Vers le carrousel, elle passait dans
+    l'éléphant : Didier l'a accroché, et a accusé le manège. Ne fait que REFUSER : ni contournement, ni
+    trajet changé. Déjà à moins de `flanc_m` d'un objet au départ : seul son rectangle nu compte (sinon il ne
+    pourrait plus en repartir). Ignorés : l'objet visé, un objet `plat`, un objet dont le rectangle contient
+    déjà Didier (herbe, tas de sable : il est dessus), un objet sans emprise (la Loire : le couloir la garde),
+    ce qui n'est pas sur la carte."""
     d = math.hypot(objet.x - pose[0], objet.y - pose[1])
     if d <= standoff:
         return None
     part = (d - standoff) / d
     fin = pose[0] + part * (objet.x - pose[0]), pose[1] + part * (objet.y - pose[1])
+    vise = poi_name_of(objet)
     touches = []
     for p in pois:
-        if p.emprise is None or p.plat:
+        if p.emprise is None or p.plat or p.name == vise or entree(p.emprise, *pose, *pose) == 0:
             continue
-        marge = GOTO_DIDIER_RAYON_M if bord(p.emprise, pose[0], pose[1])[0] > GOTO_DIDIER_RAYON_M else 0.0
-        m = entree(p.emprise, pose[0], pose[1], *fin, marge)
+        m = entree(p.emprise, *pose, *fin, flanc_m)
+        if m == 0:
+            m = entree(p.emprise, *pose, *fin)
         if m is not None:
             touches.append((m, p.name))
     return min(touches)[1] if touches else None

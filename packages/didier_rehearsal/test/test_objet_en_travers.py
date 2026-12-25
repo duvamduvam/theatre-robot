@@ -6,29 +6,34 @@ anneaux », aller voir le carrousel : la droite vers son coin (11,88 ; -3,28) en
 (y = -2,28 en x = 10,46, il finit en 11,07). Il a calé après 2,3 m et accusé le manège.
 
 Mutations vérifiées, chacune rougit : largeur de Didier ignorée ; `plat` ignoré ;
-marge gardée quand il est déjà collé ; droite jugée jusqu'à l'objet et non jusqu'à l'arrêt ; refus non
-branché dans director_node ; dernier objet nommé au lieu du premier."""
+marge gardée quand il est déjà collé ; droite jugée jusqu'à l'objet et non jusqu'à l'arrêt ; étape jugée
+jusqu'à son seul arrêt ; objet visé ou objet sous lui comptés ; refus non branché dans director_node ; dernier objet nommé au lieu du premier."""
 import json
+import math
+import os
 
 import pytest
 import test_director_node
 
-from didier_rehearsal.decisions_gestes import decide_goto, objet_en_travers
+from didier_corps_sur.reglages import charger_reglages
+from didier_rehearsal.decisions_gestes import decide_goto, flanc_corps_sur_m, objet_en_travers
 from didier_rehearsal.route import RouteError, load_route
 from theatre_contrats.objets import Tableau
 
-from test_aller_voir_bord import EMPRISES, ROUTE, _objet
+from test_aller_voir_bord import EMPRISES, ROUTE, _goto, _objet
 from test_director_node import regisseur  # noqa: F401 (fixture)
 from test_director_node_goto import _aller_voirs, _intention, _odom, _ordres, _reponses
 
+RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 SCENE = (7.22, 0.0)
+FLANC = 1.0    # sim : caisse.demi_largeur 0,40 + zones.marge_arret_m 0,60 (machines/sim/robot/corps_sur.yaml)
 
 
 def _travers(nom, pose, standoff=1.5):
     d = decide_goto({"cmd": "aller_voir", "objet": nom, "id": "carte/" + nom},
                     tableau=Tableau((_objet(nom),)), pose=pose, off_by_david=False, emprises=EMPRISES)
     assert d.effect == "accepted"
-    return objet_en_travers(pose, d.objet, standoff, ROUTE.pois)
+    return objet_en_travers(pose, d.objet, standoff, ROUTE.pois, FLANC)
 
 
 def test_scene_du_25_12_l_elephant_est_en_travers():
@@ -36,7 +41,29 @@ def test_scene_du_25_12_l_elephant_est_en_travers():
 
 
 def test_l_objet_vise_n_est_jamais_en_travers():
-    assert _travers("elephant", SCENE) is None
+    """Depuis tout le tracé (un point par mètre), à toute distance permise ; arrêt au plus court (1,5 m du bord)."""
+    vus = 0
+    for (x0, y0), (x1, y1) in zip(ROUTE.waypoints, ROUTE.waypoints[1:]):
+        n = int(math.hypot(x1 - x0, y1 - y0))
+        for k in range(n):
+            pose = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+            for p in ROUTE.pois:
+                d = _goto(p.name, pose)
+                if d.effect == "accepted":
+                    vus += 1
+                    assert objet_en_travers(pose, d.objet, 1.5, ROUTE.pois, FLANC) != p.name
+    assert vus > 1000
+
+
+def test_flanc_lu_dans_les_reglages_de_la_sim():
+    reglages = charger_reglages(os.path.join(RACINE, "machines", "sim", "robot", "corps_sur.yaml"), "43")
+    assert flanc_corps_sur_m(reglages) == pytest.approx(FLANC)
+
+
+def test_objet_sur_lequel_il_est_deja_ignore():
+    # Sur la pelouse, il peut en partir ; à côté, elle compte (son panneau sur pied est un vrai obstacle).
+    assert _travers("conteneur_rouge", (126.7, 43.3)) is None
+    assert _travers("conteneur_rouge", (122.0, 45.5)) == "pelouse"
 
 
 def test_chemin_libre():
@@ -45,9 +72,9 @@ def test_chemin_libre():
 
 def test_la_largeur_de_didier_compte():
     # Tout droit en y = 1,5 vers le banc (bord 35,28 ; 2,155) : sous la poubelle (bord y = 2,095).
-    # En x = 27, la droite est à y ≈ 1,82 : 0,27 m du bord, Didier fait 0,5 m de rayon.
+    # En x = 27, la droite est à y ≈ 1,82 : 0,27 m du bord, son corps sûr l'arrête à moins de 1 m.
     assert _travers("banc", (22.0, 1.7)) == "poubelle_tri"
-    assert _travers("banc", (22.0, 0.0)) is None           # y ≈ 0,81 au droit de la poubelle
+    assert _travers("banc", (22.0, -1.0)) is None          # plus de 1 m sous la poubelle
 
 
 def test_flaque_et_rails_sont_plats():
@@ -62,8 +89,8 @@ def test_deja_colle_il_peut_repartir():
 
 
 def test_juge_jusqu_a_l_arret_seulement():
-    # Étape qui s'arrête à 4,5 m du carrousel : 1,2 m de fait, l'éléphant n'est pas encore atteint.
-    assert _travers("carrousel", SCENE, standoff=4.5) is None
+    # Un arrêt à 5 m du carrousel : 0,7 m de fait, l'éléphant n'est pas encore à moins de 1 m.
+    assert _travers("carrousel", SCENE, standoff=5.0) is None
     assert _travers("carrousel", SCENE, standoff=9.0) is None
 
 
@@ -97,3 +124,18 @@ def test_node_refuse_avant_de_partir_et_nomme(regisseur, monkeypatch, tmp_path):
     _odom(n, 3.0, 4.0)                                     # de côté : la voie est libre, il part
     test_director_node._recevoir(n, "jeu/chat_move", json.dumps(intent))
     assert len(_ordres(n)) == 1
+
+
+def test_node_une_etape_est_jugee_sur_tout_le_trajet(regisseur, monkeypatch, tmp_path):  # noqa: F811
+    """Obstacle à 11 m, première étape de 10 m au plus : refusée au départ, pas découverte en route."""
+    route = json.loads(json.dumps(test_director_node.ROUTE))
+    route["pois"] += [{"name": "elephant", "x": 13.0, "y": 0.0, "radius": 1.0,
+                       "emprise": {"cx": 13.0, "cy": 0.0, "demi_x": 0.5, "demi_y": 0.5, "cap": 0.0}},
+                      {"name": "manege", "x": 24.0, "y": 0.0, "radius": 1.0}]
+    monkeypatch.setattr(test_director_node, "ROUTE", route)
+    n = test_director_node._creer(regisseur, monkeypatch, tmp_path, [])
+    _odom(n, 0.0, 0.0)
+    intent = dict(_intention(n, "aller_voir", "manege"), etape=1)
+    test_director_node._recevoir(n, "jeu/chat_move", json.dumps(intent))
+    assert _ordres(n) == []
+    assert [(r["effect"], r["obstacle"]) for r in _reponses(n)] == [("obstacle", "elephant")]

@@ -151,7 +151,7 @@ from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTR
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
                                               decide_tour, decide_turn, decide_turn_to, arret_aller_voir, objet_en_travers,
-                                              garde_corps_sur_m, goto_order, move_reply, objects_payload,
+                                              flanc_corps_sur_m, garde_corps_sur_m, goto_order, move_reply, objects_payload,
                                               ordre_deja_la, rang_etape, BORD_DU_CHEMIN)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
@@ -203,8 +203,8 @@ class DirectorNode(Node):
         if not corps_sur_config:
             raise RuntimeError("corps_sur_config manquant (configuration du corps sûr de la machine)")
         try:
-            self._garde_corps_m = garde_corps_sur_m(charger_reglages(corps_sur_config,
-                                                                     os.environ.get("ROS_DOMAIN_ID")))
+            reglages = charger_reglages(corps_sur_config, os.environ.get("ROS_DOMAIN_ID"))
+            self._garde_corps_m, self._flanc_corps_m = garde_corps_sur_m(reglages), flanc_corps_sur_m(reglages)
         except (ReglagesError, ValueError) as e:
             raise RuntimeError(f"corps sûr illisible ({corps_sur_config}) : {e}") from e
         route_file = str(self.get_parameter("route_file").value)
@@ -743,8 +743,11 @@ class DirectorNode(Node):
         elif decision.effect == "accepted":
             standoff, derniere, reste = arret_aller_voir(decision.objet, decision.distance, self._fresh_pose(now),
                                                          self._garde_corps_m, rang, self._trace)
-            obstacle = objet_en_travers(self._fresh_pose(now), decision.objet, standoff, self._pois)
-            if obstacle is not None:      # T166 : refusé avant de partir, aucun ordre
+            # T166 : jugé jusqu'à l'arrêt FINAL, même pour une étape ; refusé avant de partir, aucun ordre.
+            final = arret_aller_voir(decision.objet, decision.distance, self._fresh_pose(now), self._garde_corps_m,
+                                     None, self._trace)[0]
+            obstacle = objet_en_travers(self._fresh_pose(now), decision.objet, final, self._pois, self._flanc_corps_m)
+            if obstacle is not None:
                 self.log("aller_voir", {**payload, "effect": CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE: obstacle})
                 self._reply(intent, CHAT_MOVE_REPLY_OBSTACLE, **{CHAT_MOVE_REPLY_OBSTACLE: obstacle})
                 return
