@@ -1,0 +1,61 @@
+"""Un bug joué COUPÉ à n'importe quel instant rend le visage et les lumières au repos `default`
+(lot I1b, 25/12). Le sélecteur coupe par `animation` = false ; animations_node envoie alors « stop » à
+chaque piste, et Face / Lights reviennent à LEUR repos, qu'une entrée marquée `"default": true` jouée
+par le bug aurait pu changer. Vrai code et vraies données : gestionnaire de séquences, visage,
+lumières, les six bugs ; seuls le ruban et l'horloge sont doublés."""
+import os
+
+import pytest
+
+from dadou_utils_ros.constantes import JSON_DIRECTORY
+from didier_core.files.robot_json_manager import RobotJsonManager
+from didier_core.robot_config import config
+from didier_core.sequences.animation_manager import AnimationManager
+from test.unit.test_face import FakeStrip, make_face
+from test.unit.test_lights_action import clock, json_manager, make_lights  # noqa: F401  (fixtures)
+from theatre_contrats.keys import DURATION, STOP
+from theatre_contrats.organs import FACE, ROBOT_LIGHTS
+from theatre_contrats.topics import ANIMATION
+
+BUGS = ["begaiement", "ecran_noir", "faux_redemarrage", "glitch_visage", "lumieres_folles", "mise_a_jour"]
+TICK_MS = 50
+
+
+def test_les_six_bugs_sont_ceux_du_depot():
+    dossier = os.path.join(config[JSON_DIRECTORY], "sequences", "bugs-joues")
+    assert sorted(f[:-len(".json")] for f in os.listdir(dossier)) == BUGS
+
+
+@pytest.mark.parametrize("fraction", [0.02, 0.2, 0.45, 0.6, 0.8, 0.95])
+@pytest.mark.parametrize("bug", BUGS)
+def test_bug_coupe_visage_et_lumieres_au_repos(bug, fraction, clock, make_lights):  # noqa: F811
+    manager = AnimationManager(config, RobotJsonManager(config))
+    face, (lights, _) = make_face(RobotJsonManager(config), FakeStrip()), make_lights()
+
+    def tick():
+        evenements = manager.process()
+        # Comme animations_node.send_msgs puis lights_node : la durée ne part qu'au 1er message.
+        duree = evenements.get(DURATION, 0)
+        if FACE in evenements:
+            face.update({FACE: evenements[FACE], DURATION: duree})
+        if ROBOT_LIGHTS in evenements:
+            lights.update({ROBOT_LIGHTS: evenements[ROBOT_LIGHTS], DURATION: duree})
+        face.process()
+        lights.process()
+        clock["now"] += TICK_MS
+
+    manager.update({ANIMATION: bug})
+    vus = set()
+    for _ in range(int(manager.duration * fraction) // TICK_MS):
+        tick()
+        vus |= {face.current_face, lights.courante}
+    assert vus != {"default"}                       # le bug jouait bien
+
+    manager.update({ANIMATION: False})
+    face.update({FACE: STOP, DURATION: 0})
+    lights.update({ROBOT_LIGHTS: STOP, DURATION: 0})
+    assert (face.current_face, lights.courante) == ("default", "default")
+    for _ in range(20_000 // TICK_MS):              # et il y reste
+        tick()
+    assert (face.current_face, lights.courante) == ("default", "default")
+    assert (face.default, lights.default) == ("default", "default")

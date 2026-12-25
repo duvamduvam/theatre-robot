@@ -20,6 +20,8 @@ ATTENDU = {
     },
     "refractaire_s": {"initiative_spontanee": 8.0, "arret_didier": 120.0, "expression": 8.0,
                       "regarder": 4.0, "deplacement": 10.0},
+    "bug": {"annonce_s": 2.0, "intervalle_min_s": 180.0, "fenetre_s": 900.0, "max_par_fenetre": 3,
+            "silence_parole_s": 4.0, "calme_stop_s": 10.0},
     "lubie": {"delai_refus_s": 3.0},
     # Lot S1 (25/11) : une seule reprise, silence tiré dans [10, 40] s (David, 24/11).
     "reprise": {"min_s": 10.0, "max_s": 40.0, "ordre_suspendu_max_s": 60.0},
@@ -29,7 +31,7 @@ ATTENDU = {
     "approche": {"hauteur_max": 0.55},
     "poids": {"offre": 1.0, "pulsion": 0.6, "console": 1.5},
     "immobilite": {"base": 0.3, "pente_ennui": 0.3},
-    "gains": {"regarder": 1.0, "accueil": 0.8, "spontanee": 1.0, "approcher": 0.7, "lubie": 1.0},
+    "gains": {"regarder": 1.0, "accueil": 0.8, "spontanee": 1.0, "bug": 1.0, "approcher": 0.7, "lubie": 1.0},
     "emplois": {"bonjour": "accueil", "random": "spontanee", "little move": "spontanee"},
     "durees_s": {"regarder": 3.0, "expression_defaut": 5.0, "expression_marge": 2.0,
                  "deplacement_max": 70.0, "deplacement_plafond": 480.0, "deplacement_accuse": 3.0, "arret": 3.0, "relais": 2.0},

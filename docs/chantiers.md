@@ -39,6 +39,7 @@ standard ne le fait déjà (essai borné, verdict écrit).
     roulage au sol (refonte électrique, conversation matériel).
 
 Gelés jusqu'à deux séances sim propres : impro I1-I5, bugs joués v2, visage temps 2, L2c. Impro réorientée le 08/12 : le scénariste invente sur l'instant (I3 au cœur, I1-I2 réduits au cadre, plus de lubies écrites) — encadré en tête de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md). **Forme d'I3 conçue le 17/12, à valider par David** : [`spec-I3-scenariste.md`](spec-I3-scenariste.md) — le scénariste propose un geste du corps (`jouer`) dans l'appel de réflexion existant, le sélecteur joue ou refuse tout de suite, `corps/etat` le dit, la parole vient après ; lots I3-0 (banc, **fait le 17/12, porte variété reportée en I3b** : T141-T144 préalables) → I1a → I1b → I2 → I3a → I3b → I3c → I3d (retrait des lubies), prêts pour le dégel.
+**25/12, I1b réduit** (demande de David, sorti du gel) : Didier joue seul ses 6 bugs théâtraux, à l'arrêt, annoncés 2 s et coupés par tout stop, ordre ou parole ; il le sait (`corps/etat`, `jeu`). Tests purs seulement, essai en sim à faire ; reste d'I1b : T170.
 
 **Tester au fur et à mesure (David, 26/11).** Chaque lot se termine par un essai que David peut
 faire en dix minutes (séance sim courte, une consigne écrite). Ses retours sont notés et rangés
