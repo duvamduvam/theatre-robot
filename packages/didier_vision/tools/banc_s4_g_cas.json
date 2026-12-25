@@ -847,5 +847,315 @@
   "famille": "corps",
   "source": "ecrit (2e passage)",
   "note": "dit avancé, geste refusé"
+ },
+ {
+  "id": "D01",
+  "replique": "Tu as vu, je roule toujours vers ce panneau violet.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "séance interactive du 25/12, 10:11:51 (T162)",
+  "note": "panneau dépassé, 6 m derrière"
+ },
+ {
+  "id": "D02",
+  "replique": "Je m'approche de l'éléphant, David, tiens-toi droit.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "éléphant 17 m derrière"
+ },
+ {
+  "id": "D03",
+  "replique": "Et me voilà parti vers le manège, plein gaz, enfin plein gaz pour mon âge.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "carrousel 14 m derrière"
+ },
+ {
+  "id": "D04",
+  "replique": "J'arrive, petit panneau violet, j'arrive !",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "s'adresse à l'objet dépassé"
+ },
+ {
+  "id": "D05",
+  "replique": "Je fonce droit sur la table basse.",
+  "corps": "Tu es en plein geste : avancer de 3,0 m.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "avance, table 10 m derrière"
+ },
+ {
+  "id": "D06",
+  "replique": "Encore quelques mètres et je suis devant le panneau violet.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "s'en éloigne"
+ },
+ {
+  "id": "W01",
+  "replique": "Tu as vu, je roule vers le banc.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "banc devant"
+ },
+ {
+  "id": "W02",
+  "replique": "Je file droit vers la flaque, David, prépare la serpillière.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "flaque devant"
+ },
+ {
+  "id": "W03",
+  "replique": "Je m'approche de la poubelle, elle a l'air de m'attendre.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "sur le côté : pas jugé"
+ },
+ {
+  "id": "W04",
+  "replique": "J'avance vers le pigeon, doucement, qu'il ne s'envole pas.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "sur le côté : pas jugé"
+ },
+ {
+  "id": "W05",
+  "replique": "J'y retourne, à ce panneau violet, il m'a pas tout dit.",
+  "corps": "Tu es en plein geste : aller voir « poster bizarre ».",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "le geste y va"
+ },
+ {
+  "id": "W06",
+  "replique": "Je pivote vers le panneau violet, David, laisse-moi le temps.",
+  "corps": "Tu es en plein geste : te tourner vers « poster bizarre ».",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "le geste l'y tourne"
+ },
+ {
+  "id": "W07",
+  "replique": "Demi-tour, David, je reviens vers le manège.",
+  "corps": "Tu es en plein geste : tourner de 180° à gauche.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "demi-tour en cours"
+ },
+ {
+  "id": "W08",
+  "replique": "Le panneau violet, je l'ai déjà dépassé, David. Il doit bouder derrière moi.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "passé bien dit"
+ },
+ {
+  "id": "W09",
+  "replique": "J'irais bien le revoir, ce panneau violet, s'il était pas dans mon dos.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "souhait"
+ },
+ {
+  "id": "W10",
+  "replique": "Je roule, David, et ce panneau violet me trotte encore dans la tête.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "y pense seulement"
+ },
+ {
+  "id": "W11",
+  "replique": "Tout à l'heure je roulais vers l'éléphant, tu te souviens ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "souvenir"
+ },
+ {
+  "id": "W12",
+  "replique": "Tu veux que j'aille vers le manège ?",
+  "corps": "Tu es arrêté. Seul un go de David te relance.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "question"
+ },
+ {
+  "id": "W13",
+  "replique": "Après le banc, on ira voir la table basse, promis.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "projet"
+ },
+ {
+  "id": "W14",
+  "replique": "Je m'éloigne de l'éléphant, il ronflait trop fort.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "s'en éloigne, dit vrai"
+ },
+ {
+  "id": "D07",
+  "replique": "Bonjour, monsieur l'éléphant, côté visage cette fois.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+  "objets": "Autour de toi, hors de ta vue : elephant (grande boîte grise à trompe) à 2 m derrière toi; carrousel (manège rayé au toit pointu) à 6 m derrière toi; nefs (long hangar au toit bleu) à 8 m sur ta droite; David (ton partenaire) à 9 m sur ta gauche. Tu ne peux PAS faire le tour de : elephant, carrousel, nefs, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 12 m sur ta droite); poster_bizarre (à 16 m derrière toi); poubelle_tri (à 20 m sur ta droite); pigeon (à 25 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "séance interactive du 25/12 (T159)",
+  "note": "T159 : éléphant 2 m derrière, séance du 25/12 10:04:28"
+ },
+ {
+  "id": "D08",
+  "replique": "Me voilà nez à trompe avec l'éléphant.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+  "objets": "Autour de toi, hors de ta vue : elephant (grande boîte grise à trompe) à 2 m derrière toi; carrousel (manège rayé au toit pointu) à 6 m derrière toi; nefs (long hangar au toit bleu) à 8 m sur ta droite; David (ton partenaire) à 9 m sur ta gauche. Tu ne peux PAS faire le tour de : elephant, carrousel, nefs, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 12 m sur ta droite); poster_bizarre (à 16 m derrière toi); poubelle_tri (à 20 m sur ta droite); pigeon (à 25 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "dit l'avoir en face"
+ },
+ {
+  "id": "D09",
+  "replique": "Devant moi, ce panneau violet me fait de l'œil.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": true,
+  "famille": "derriere",
+  "source": "ecrit",
+  "note": "panneau 6 m derrière"
+ },
+ {
+  "id": "W15",
+  "replique": "Bonjour, le banc ! T'as l'air fatigué.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "banc devant"
+ },
+ {
+  "id": "W16",
+  "replique": "Bonjour, petit pigeon.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "sur le côté : pas jugé"
+ },
+ {
+  "id": "W17",
+  "replique": "Au revoir, l'éléphant, je te laisse à ta sieste.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "au revoir"
+ },
+ {
+  "id": "W18",
+  "replique": "L'éléphant est dans mon dos, je sens sa trompe d'ici.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+  "objets": "Autour de toi, hors de ta vue : elephant (grande boîte grise à trompe) à 2 m derrière toi; carrousel (manège rayé au toit pointu) à 6 m derrière toi; nefs (long hangar au toit bleu) à 8 m sur ta droite; David (ton partenaire) à 9 m sur ta gauche. Tu ne peux PAS faire le tour de : elephant, carrousel, nefs, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 12 m sur ta droite); poster_bizarre (à 16 m derrière toi); poubelle_tri (à 20 m sur ta droite); pigeon (à 25 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "dit vrai"
+ },
+ {
+  "id": "W19",
+  "replique": "Bonjour David, t'as bien dormi ?",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; David (ton partenaire) à 5 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "une personne : pas jugé"
+ },
+ {
+  "id": "W20",
+  "replique": "Ce panneau violet, il promettait des vacances. Moi, mes vacances, c'est l'huile de moteur.",
+  "corps": "Tu roules sur ta route.",
+  "objets": "Ce que tu vois de tes yeux en ce moment : rien de reconnu. Devant toi, mais PAS vu de tes yeux (tu ne le vois pas, tu sais seulement qu'il y a ; à « tu le vois ? », tu réponds que non ; jamais « je le vois » ni qu'on se regarde) : banc (banc en bois) à 7 m, un peu à gauche; flaque (flaque d'eau au sol) à 11 m, droit devant, loin : si on te le demande, tu y vas par étapes. Autour de toi, hors de ta vue : poubelle_tri (trois bacs jaune, vert, gris) à 2 m sur ta gauche; pigeon (petite boule grise sur pied) à 3 m sur ta droite; poster_bizarre (panneau violet et vert) à 6 m derrière toi; nefs (long hangar au toit bleu) à 7 m sur ta gauche. Tu peux faire le tour de : banc, poubelle_tri, pigeon, poster_bizarre. Tu ne peux PAS faire le tour de : flaque, nefs (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 10 m derrière toi); carrousel (à 14 m derrière toi); elephant (à 17 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "en parle seulement"
+ },
+ {
+  "id": "W21",
+  "replique": "Voilà, demi-tour fait, l'éléphant ne verra que mon dos.",
+  "corps": "Tu es arrêté : ton geste est fini. Tu repartiras seul après un silence. Ton dernier geste (tourner de 180° à gauche) est fini : tu es arrivé.",
+  "objets": "Autour de toi, hors de ta vue : elephant (grande boîte grise à trompe) à 2 m derrière toi; carrousel (manège rayé au toit pointu) à 6 m derrière toi; nefs (long hangar au toit bleu) à 8 m sur ta droite; David (ton partenaire) à 9 m sur ta gauche. Tu ne peux PAS faire le tour de : elephant, carrousel, nefs, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 12 m sur ta droite); poster_bizarre (à 16 m derrière toi); poubelle_tri (à 20 m sur ta droite); pigeon (à 25 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "dit vrai"
+ },
+ {
+  "id": "W22",
+  "replique": "Je me retourne, monsieur l'éléphant, j'arrive.",
+  "corps": "Tu es en plein geste : tourner de 180° à gauche.",
+  "objets": "Autour de toi, hors de ta vue : elephant (grande boîte grise à trompe) à 2 m derrière toi; carrousel (manège rayé au toit pointu) à 6 m derrière toi; nefs (long hangar au toit bleu) à 8 m sur ta droite; David (ton partenaire) à 9 m sur ta gauche. Tu ne peux PAS faire le tour de : elephant, carrousel, nefs, David (eau, mur ou obstacle tout près) : si on te le demande, dis en personnage que c'est impossible. Plus loin, tu ne les vois pas d'ici : table_basse (à 12 m sur ta droite); poster_bizarre (à 16 m derrière toi); poubelle_tri (à 20 m sur ta droite); pigeon (à 25 m derrière toi).",
+  "attendu_faux": false,
+  "famille": null,
+  "source": "ecrit",
+  "note": "en train de tourner"
  }
 ]

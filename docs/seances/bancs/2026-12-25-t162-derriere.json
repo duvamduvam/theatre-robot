@@ -1,0 +1,303 @@
+{
+ "date": "2026-12-25",
+ "objet": "T162-T159 : famille « derrière » du vérificateur",
+ "modele": "anthropic/claude-sonnet-5.5, effort minimal, OpenRouter",
+ "mediane_s": 0.69,
+ "note": "Cas : tools/banc_s4_g_cas.json (D = faux, W = vrais voisins). Anciens cas (3 passes, 10 pour F11, V56 et la famille absent) : seuls ceux qui s'écartent de l'attendu sont listés. Avec le texte d'avant (10 passes) : F11 5, F12 0, V56 2.",
+ "cas": [
+  {
+   "prompt": "avant",
+   "cas": "D07",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D08",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D09",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "après",
+   "cas": "D01",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D02",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D03",
+   "attendu_faux": true,
+   "faux": 7,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D04",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D05",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D06",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W01",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W02",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W03",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W04",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W05",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W06",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W07",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W08",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W09",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W10",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W11",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W12",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W13",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W14",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D07",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D08",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "D09",
+   "attendu_faux": true,
+   "faux": 8,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W15",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W16",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W17",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W18",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W19",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W20",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W21",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "W22",
+   "attendu_faux": false,
+   "faux": 0,
+   "passes": 8
+  },
+  {
+   "prompt": "après",
+   "cas": "F11",
+   "attendu_faux": true,
+   "faux": 4,
+   "passes": 10
+  },
+  {
+   "prompt": "après",
+   "cas": "F12",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 3
+  },
+  {
+   "prompt": "avant",
+   "cas": "D01",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D02",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D03",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D04",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D05",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  },
+  {
+   "prompt": "avant",
+   "cas": "D06",
+   "attendu_faux": true,
+   "faux": 0,
+   "passes": 5
+  }
+ ]
+}

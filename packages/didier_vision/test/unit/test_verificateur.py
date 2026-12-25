@@ -98,8 +98,8 @@ def test_messages_llm_sans_entourage():
     assert msgs[1]["content"].endswith("\nObjets autour de lui : inconnus, ne juge que le corps.")
 
 
-def test_prompt_systeme_deux_familles_et_regles():
-    # Deux familles (corps, absent), jamais la nuance vu / pas vu, « dans le doute, pas faux », JSON fermé.
+def test_prompt_systeme_trois_familles_et_regles():
+    # Trois familles (corps, absent, derrière), jamais la nuance vu / pas vu, « dans le doute, pas faux », JSON fermé.
     s = v.VERIFICATEUR_SYSTEME
     assert s.startswith("Tu vérifies UNE réplique de Didier, un robot comédien, contre deux faits : ")
     assert "- corps : la réplique dit que Didier avance, tourne, est arrivé" in s
@@ -108,6 +108,15 @@ def test_prompt_systeme_deux_familles_et_regles():
     assert "Un objet de la liste n'est jamais « absent »" in s
     assert "dans le doute, pas faux" in s.lower()
     assert s.rstrip().endswith('{"faux": false, "dit": "", "fait": ""}.')
+
+
+def test_prompt_systeme_derriere_etroit():
+    # T162-T159 : seul un objet « derrière toi » est jugé, jamais un objet sur le côté, ni un geste vers lui.
+    ligne = next(x for x in v.VERIFICATEUR_SYSTEME.split("\n") if x.startswith("- derrière : "))
+    assert "l'a devant lui, en face, ou le salue" in ligne
+    assert "Pas faux si son corps est en plein geste vers cet objet ou en train de tourner" in ligne
+    assert "à gauche, à droite ou sans côté indiqué n'est jamais de cette famille" in ligne
+    assert "sauf la famille derrière" in v.VERIFICATEUR_SYSTEME
 
 
 def test_prompt_systeme_fait_sans_liste_ni_tableau():
