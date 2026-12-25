@@ -1394,6 +1394,12 @@ voix, bip entendu) — il était éteint pendant la vérification de l'agent.
   hauteur/respiration). **A RETENUE par David le 25/10** (mouvement > respiration) :
   schéma `pictures/tronc-v2-moteurs.svg` (colonne fixe, courroies 1:4, 4 ressorts,
   GO-M8010-6 ou Robstride 03). Reste : mesurer le bruit d'un moteur au banc.
+  **Recherche refaite le 25/12, §11 (proposition, à trancher par David)** : garder le
+  cardan, remplacer les courroies par **2 moteurs fixes + manivelles + biellettes à
+  rotules** (schéma `pictures/tronc-v2-biellettes.svg`), commencer par le tangage seul ;
+  l'accélération est bornée par le **basculement de la base** (4,5 à 12 rad/s² selon la
+  masse du corps, pas 20) ; classe RobStride 06 suffisante. Préalable : bilan de masse du
+  corps au-dessus du cardan.
 
 - **COBOT DU COMMERCE SUR DIDIER — évalué le 2026-09-26, ÉCARTÉ.** Né d'une
   annonce AliExpress (bras collaboratif 6 axes, 5 kg, affiché **90,69 €**) que
