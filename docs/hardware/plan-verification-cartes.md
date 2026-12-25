@@ -353,7 +353,7 @@ Puissance : pistes et plages inchangées ; broche ALERT des deux INA226 sans tro
 sous réserve des essais écrits au §6 (étapes 0, 2 ter, 2 quater). Risque trouvé, antérieur à la
 rév. D : après une coupure brève du 5 V avec le Pi vivant, le verrou pouvait se réveiller armé.
 Ajouté : **C8 1 µF** sur SAFE. Calculé, pas essayé : **l'étape 0 du §6 précède la commande**.
-C8 est postérieur à cette relecture. Contrat logiciel à écrire avec le battement GPIO26 : après
+C8 est postérieur à cette relecture (ticket T170). Contrat logiciel à écrire avec le battement GPIO26 : après
 toute erreur I²C, battement suspendu au moins 300 ms.
 Contrôles : `pcb/kicad/verifier.sh` (tous les contrôles des trois cartes, moins d'une minute).
 

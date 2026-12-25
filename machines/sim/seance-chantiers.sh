@@ -6,8 +6,8 @@
 # Ensuite, page scène http://localhost:8765/scene : Route ON, GO (il lance la séance, 09/12).
 #   machines/sim/seance-chantiers.sh          # lance
 #   machines/sim/seance-chantiers.sh --muet   # lance SANS AUCUN SON (17/12) : micro et haut-parleur factices
-#   machines/sim/seance-chantiers.sh [--muet] --scenario NOM   # scénario de la régie (défaut chantiers ; T139 :
-#                                       chantiers-conversation = sans pannes motrices) ; après --muet si les deux
+#   machines/sim/seance-chantiers.sh [--muet] --scenario NOM   # scénario de la régie (défaut jeu-a1, SANS panne, T163 ;
+#                                       chantiers = 20 pannes TECHNIQUES, pour les tests ; T139 : chantiers-conversation = sans pannes motrices) ; après --muet si les deux
 #   machines/sim/seance-chantiers.sh --stop   # éteint tout (séance muette ou non)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,7 +16,9 @@ COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.banc.yml)
 MUET=false
 if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml); shift; fi
 # --scenario NOM (après --muet éventuel) : scénario de la régie, config/scenarios/NOM.yaml (T139).
-SCENARIO=chantiers
+# Défaut SANS panne technique (David, 25/12) : une panne discrète qu'il ne comprend pas ne sert
+# à rien au théâtre ; les tests demandent « chantiers » explicitement (seance-synthetique.py).
+SCENARIO=jeu-a1
 if [ "${1:-}" = "--scenario" ]; then SCENARIO="${2:?--scenario veut un nom}"; shift 2; fi
 export HEADLESS=true WORLD=chantiers REHEARSAL=true FACE=true DATA_EDIT=true CHAT=true
 # Journaux de la sim hors du dépôt et de Nextcloud (16/11) : même expression que le compose ;
