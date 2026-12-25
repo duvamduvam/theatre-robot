@@ -39,17 +39,19 @@ def test_le_manifeste_porte_les_250_audios():
     # bugs joués (bugs-joues/*.wav, lot I0) = 257 ; 29/11 (ménage demandé par David) : − 19,
     # tout random/ (10) et song/ (6), la copie didier20/.attachments.372811/, un enregistrement
     # brut d'eternel-short/ et le doublon effects/applause.wav (archivés hors dépôt,
-    # medias-prives/archives/audios-retires-2026-11-29/). 25/12 : + 12 sons des huit bugs joués
-    # (lot B2) = 250. Un audio ajouté : regraver ce nombre.
-    assert len(MANIFESTE) == 250
+    # medias-prives/archives/audios-retires-2026-11-29/). 25/12 : + 14 sons des huit bugs joués
+    # (lot B2) = 252. Un audio ajouté : regraver ce nombre.
+    assert len(MANIFESTE) == 252
     assert not any(a.startswith(("random/", "song/")) or "/.attachments" in a for a in MANIFESTE)
     assert sorted(a for a in MANIFESTE if a.startswith("bugs-joues/")) == [
         "bugs-joues/begaiement.wav", "bugs-joues/bips-mise-a-jour.wav", "bugs-joues/bras-clonk.wav",
         "bugs-joues/bras-soupir.wav", "bugs-joues/coupure-hein.wav", "bugs-joues/coupure-sifflement.wav",
         "bugs-joues/court-circuit-crepitement.wav", "bugs-joues/demarrage.wav",
-        "bugs-joues/mise-a-jour-crans.wav", "bugs-joues/mise-a-jour-phrase.wav", "bugs-joues/redemarrage-bip.wav",
+        "bugs-joues/mise-a-jour-crans.wav", "bugs-joues/mise-a-jour-phrase.wav", "bugs-joues/redemarrage-bip-2.wav",
+        "bugs-joues/redemarrage-bip.wav",
         "bugs-joues/redemarrage-tension.wav", "bugs-joues/tete-figee-clac.wav",
-        "bugs-joues/tete-figee-grincement.wav", "bugs-joues/tic-bzzt.wav"]
+        "bugs-joues/tete-figee-grincement.wav", "bugs-joues/tic-bzzt-2.wav",
+        "bugs-joues/tic-bzzt.wav"]
     with open(os.path.join(DATA_ROOT, donnees.FICHIER_MANIFESTE_AUDIOS), encoding="utf-8") as f:
         assert json.load(f)["version"] == donnees.VERSION_MANIFESTE_AUDIOS
 

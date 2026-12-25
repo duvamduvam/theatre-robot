@@ -22,6 +22,7 @@ def ecrire(racine, relatif, valeur):
 @pytest.fixture
 def data_dir(tmp_path):
     ecrire(tmp_path, "json/audios-prives.json", {"version": 1, "audios": {
+        "bref.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 0.2},
         "court.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 3.0},
         "pile.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 4.0},
         "long.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 4.01},
@@ -125,6 +126,9 @@ def test_bug_conforme(data_dir):
                                         "un bug joué ne cite que des sons de 4.0 s au plus"]),
     # Deux sons de 3 s collés (le second part à 0,75 × 4 s = 3 s) : 6 s de porte audio fermée.
     ({"audios": [[0, "court.wav"], [0.75, "court.wav"]]}, ["audios : 6 s de son d'affilée, au-delà de 4.0 s (SON_MAX_S)"]),
+    # Anti-rebond d'audio_node : redemandé 1,999 s après lui-même, un son est ignoré.
+    ({"duration": 1999, "audios": [[0, "bref.wav"], [1, "bref.wav"]]},
+     ["audios : bref.wav redemandé moins de 2.0 s après lui-même, il serait ignoré (alterner deux fichiers)"]),
     ({"faces": [[0, "off"]]}, ["faces : « off » devient le repos (\"default\": true) et rien ne rejoue « default » "
                                "après lui — Didier resterait ainsi après le bug"]),
     ({"robot_lights": [[0, "default"], [0.5, "default dark"]]},
@@ -145,6 +149,9 @@ def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
     assert erreurs(data_dir, apres_protocole_camera=False) == []
     # Deux sons de 3 s séparés d'une seconde : jamais plus de 3 s d'affilée.
     assert erreurs(data_dir, duration=8000, audios=[[0, "court.wav"], [0.5, "court.wav"]]) == []
+    # Même son deux secondes après, ou alterné avec un autre : entendu.
+    assert erreurs(data_dir, duration=2000, audios=[[0, "bref.wav"], [1, "bref.wav"]]) == []
+    assert erreurs(data_dir, duration=1000, audios=[[0, "bref.wav"], [0.4, "court.wav"], [0.8, "bref.wav"]]) == []
 
 
 def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():

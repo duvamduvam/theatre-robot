@@ -243,9 +243,11 @@ def main():
     parser.add_argument("--voix", help="modèle Piper de Didier (.onnx, son .json à côté)")
     args = parser.parse_args()
     os.makedirs(args.dossier, exist_ok=True)
-    sons = {"tic-bzzt.wav": bzzt, "coupure-sifflement.wav": sifflement,
+    # Les « -2 » : audio_node ignore un son redemandé moins de 2 s après lui-même (anti-rebond).
+    sons = {"tic-bzzt.wav": bzzt, "tic-bzzt-2.wav": bzzt, "coupure-sifflement.wav": sifflement,
             "court-circuit-crepitement.wav": crepitement, "mise-a-jour-crans.wav": crans,
             "redemarrage-tension.wav": tension, "redemarrage-bip.wav": bip_organe,
+            "redemarrage-bip-2.wav": bip_organe,
             "tete-figee-grincement.wav": grincement, "tete-figee-clac.wav": clac,
             "bras-clonk.wav": clonk, "bras-soupir.wav": soupir}
     if args.voix:

@@ -5,6 +5,7 @@ Chaîne réelle : animations_node -> StringTime -> servo_node -> Servo, sous le 
 séquences de data/ ; seuls le PCA9685 et l'horloge sont doublés. Repos et courses du launch du robot,
 GRAVÉS : cou 50, bras gauche 90, bras droit 180 borné à 99."""
 import json
+import random
 import sys
 import types
 
@@ -58,6 +59,7 @@ REPOS = {nom: repos for nom, (_, repos) in SERVOS.items()}
 
 @pytest.fixture
 def corps(monkeypatch):
+    random.seed(25)      # le mode aléatoire tire parfois le repos : sans graine, le témoin échoue par hasard
     banc = rclpy_factice.installer(monkeypatch)
     monkeypatch.setattr(sys.modules["std_msgs.msg"], "String", rclpy_factice.Message, raising=False)
     monkeypatch.setitem(sys.modules, "theatre_interfaces.msg._string_time",
