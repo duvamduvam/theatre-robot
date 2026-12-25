@@ -1,0 +1,44 @@
+{
+    "keys": "",
+    "duration": 4000,
+    "types": ["bug-joue"],
+    "apres_protocole_camera": true,
+    "desc": "deux coups de tête secs, le bras droit sursaute, le visage se déchire",
+    "audios": [
+        [0.1, "bugs-joues/tic-bzzt.wav"],
+        [0.45, "bugs-joues/tic-bzzt-2.wav"]
+    ],
+    "faces": [
+        [0, "glitch total"],
+        [0.7, "repos glitch"],
+        [0.9, "default"]
+    ],
+    "robot_lights": [
+        [0, "trip"],
+        [0.9, "default"]
+    ],
+    "neck": [
+        [0.1, 0.66],
+        [0.2, 0.5],
+        [0.45, 0.66],
+        [0.55, 0.5]
+    ],
+    "right_arm": [
+        [0.1, 0.1],
+        [0.25, "stop"],
+        [0.45, 0.1],
+        [0.6, "stop"]
+    ],
+    "left_eye": [
+        [0.1, 0.2],
+        [0.2, 0.5],
+        [0.45, 0.2],
+        [0.55, 0.5]
+    ],
+    "right_eye": [
+        [0.1, 0.2],
+        [0.2, 0.5],
+        [0.45, 0.2],
+        [0.55, 0.5]
+    ]
+}

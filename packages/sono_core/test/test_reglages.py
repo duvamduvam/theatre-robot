@@ -96,8 +96,9 @@ def test_fichier_illisible(tmp_path):
 
 def test_manifeste_du_depot_lu():
     durees = reglages.charger_manifeste(MONO / "data" / "json" / "audios-prives.json")
-    # 257 au 28/11, 238 depuis le ménage du 29/11 (random/, song/ et déchets archivés).
-    assert len(durees) == 238
+    # 257 au 28/11, 238 depuis le ménage du 29/11 (random/, song/ et déchets archivés), 252 avec
+    # les 14 sons des huit bugs joués (25/12).
+    assert len(durees) == 252
     assert durees["bugs-joues/begaiement.wav"] == 2160
     # 219 mp3 sans durée au manifeste (236 au 28/11) -> None (durée inconnue), pas un refus.
     assert sum(d is None for d in durees.values()) == 219

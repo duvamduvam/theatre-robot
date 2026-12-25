@@ -2,7 +2,7 @@
 (lot I1b, 25/12). Le sélecteur coupe par `animation` = false ; animations_node envoie alors « stop » à
 chaque piste, et Face / Lights reviennent à LEUR repos, qu'une entrée marquée `"default": true` jouée
 par le bug aurait pu changer. Vrai code et vraies données : gestionnaire de séquences, visage,
-lumières, les six bugs ; seuls le ruban et l'horloge sont doublés."""
+lumières, les huit bugs ; seuls le ruban et l'horloge sont doublés."""
 import os
 
 import pytest
@@ -17,18 +17,20 @@ from theatre_contrats.keys import DURATION, STOP
 from theatre_contrats.organs import FACE, ROBOT_LIGHTS
 from theatre_contrats.topics import ANIMATION
 
-BUGS = ["begaiement", "ecran_noir", "faux_redemarrage", "glitch_visage", "lumieres_folles", "mise_a_jour"]
+BUGS = ["begaiement", "bras_en_greve", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
+        "tic"]
 TICK_MS = 50
 
 
-def test_les_six_bugs_sont_ceux_du_depot():
+def test_les_huit_bugs_sont_ceux_du_depot():
     dossier = os.path.join(config[JSON_DIRECTORY], "sequences", "bugs-joues")
     assert sorted(f[:-len(".json")] for f in os.listdir(dossier)) == BUGS
 
 
 @pytest.mark.parametrize("fraction", [0.02, 0.2, 0.45, 0.6, 0.8, 0.95])
 @pytest.mark.parametrize("bug", BUGS)
-def test_bug_coupe_visage_et_lumieres_au_repos(bug, fraction, clock, make_lights):  # noqa: F811
+def test_bug_coupe_visage_et_lumieres_au_repos(bug, fraction, clock, make_lights, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")     # sim : sur le vrai robot les bugs sont bloqués (marque)
     manager = AnimationManager(config, RobotJsonManager(config))
     face, (lights, _) = make_face(RobotJsonManager(config), FakeStrip()), make_lights()
 
@@ -59,3 +61,26 @@ def test_bug_coupe_visage_et_lumieres_au_repos(bug, fraction, clock, make_lights
         tick()
     assert (face.current_face, lights.courante) == ("default", "default")
     assert (face.default, lights.default) == ("default", "default")
+
+
+@pytest.mark.parametrize("domaine,joue", [("43", True), ("42", False), (None, False), ("", False)])
+def test_un_bug_n_est_joue_qu_en_sim_avant_le_protocole_camera(domaine, joue, monkeypatch):
+    if domaine is None:
+        monkeypatch.delenv("ROS_DOMAIN_ID", raising=False)
+    else:
+        monkeypatch.setenv("ROS_DOMAIN_ID", domaine)
+    manager = AnimationManager(config, RobotJsonManager(config))
+    manager.update({ANIMATION: "tic"})
+    assert manager.state_name() == ("tic" if joue else "")
+    # Une séquence ordinaire n'est pas concernée, et un bug refusé ne la coupe pas.
+    manager.update({ANIMATION: "little-neck"})
+    manager.update({ANIMATION: "tic"})
+    assert manager.state_name() == ("tic" if joue else "little-neck")
+
+
+def test_un_bug_valide_au_protocole_camera_est_joue_sur_le_vrai_robot(monkeypatch):
+    monkeypatch.setenv("ROS_DOMAIN_ID", "42")
+    manager = AnimationManager(config, RobotJsonManager(config))
+    manager.sequences_name["tic"]["apres_protocole_camera"] = False
+    manager.update({ANIMATION: "tic"})
+    assert manager.state_name() == "tic"

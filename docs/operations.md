@@ -1268,7 +1268,7 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
 | Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (6), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Où | `data/json/sequences/bugs-joues/` (8, mouvement + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt

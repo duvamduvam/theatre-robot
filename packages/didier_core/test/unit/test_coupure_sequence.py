@@ -5,6 +5,7 @@ Chaîne réelle : animations_node -> StringTime -> servo_node -> Servo, sous le 
 séquences de data/ ; seuls le PCA9685 et l'horloge sont doublés. Repos et courses du launch du robot,
 GRAVÉS : cou 50, bras gauche 90, bras droit 180 borné à 99."""
 import json
+import random
 import sys
 import types
 
@@ -58,6 +59,7 @@ REPOS = {nom: repos for nom, (_, repos) in SERVOS.items()}
 
 @pytest.fixture
 def corps(monkeypatch):
+    random.seed(25)      # le mode aléatoire tire parfois le repos : sans graine, le témoin échoue par hasard
     banc = rclpy_factice.installer(monkeypatch)
     monkeypatch.setattr(sys.modules["std_msgs.msg"], "String", rclpy_factice.Message, raising=False)
     monkeypatch.setitem(sys.modules, "theatre_interfaces.msg._string_time",
@@ -147,7 +149,8 @@ def test_une_phrase_ne_coupe_pas_un_son_qui_deborde(corps):
     assert corps.positions() == REPOS            # le reste, lui, est bien arrêté
 
 
-def test_couper_un_bug_joue_le_fait_taire(corps):
+def test_couper_un_bug_joue_le_fait_taire(corps, monkeypatch):
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")     # sim : sur le vrai robot, un bug est refusé (B2)
     corps.animer("begaiement")
     corps.tourner(1000)
     corps.animer(False)                          # ce que bug.py fait publier

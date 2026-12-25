@@ -171,6 +171,8 @@ dans la PR où on le voit devient **une ligne ici**, le jour même, avec le lot 
 | T178 | 25/12 | lot B2a du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Sons placés à 100 % de la durée presque jamais joués (`emotion`, `moon-walk`, `seq2`, `access-internet`) : `process()` teste la fin avant d'émettre les pistes | cœur | ouvert |
 | T179 | 25/12 | lot B2a du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | À vérifier sur le Pi : coupure du son avec les vrais `mpg123` et `amixer` (durée d'un `amixer`, relance sur `hw:0,0` juste après un arrêt : carte occupée ?). Ferme aussi T172 | prochain essai Pi | ouvert |
 | T180 | 25/12 | lot B2a du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | À faire écouter à David : dans `breakdown`, `upgrade` et `pas-un-jouet`, le second son coupe maintenant le premier (8,7 s, 11,2 s et 17,4 s de fin perdues), avant ils pouvaient se mêler. Si le mélange était voulu : marquer le premier `background` dans `audios-data` | David | ouvert |
+| T181 | 25/12 | lot B2 du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Bugs joués sur le vrai robot : étalonner les bras (`robot_app.launch.py` donne un repos de 90 et 180 sur une échelle qui s'arrête à 99), puis passer `apres_protocole_camera` à `false` bug par bug, après la vidéo hors sol | I5, vrai robot | ouvert |
+| T182 | 25/12 | lot B2 du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Ménage : `bips-mise-a-jour.wav` et `demarrage.wav` (lot I0) ne servent plus à aucun bug ; à retirer des audios privés et du manifeste | bugs théâtraux | ouvert |
 
 ## Fermés
 

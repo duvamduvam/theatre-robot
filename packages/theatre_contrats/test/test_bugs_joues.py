@@ -22,6 +22,7 @@ def ecrire(racine, relatif, valeur):
 @pytest.fixture
 def data_dir(tmp_path):
     ecrire(tmp_path, "json/audios-prives.json", {"version": 1, "audios": {
+        "bref.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 0.2},
         "court.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 3.0},
         "pile.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 4.0},
         "long.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 4.01},
@@ -35,8 +36,23 @@ def data_dir(tmp_path):
     return tmp_path
 
 
-BUG = {"keys": "", "duration": 4000, "types": ["bug-joue"], "classe": "V", "desc": "il se fige",
-       "faces": [[0, "joie"]], "robot_lights": [[0, "trip"]]}
+BUG = {"keys": "", "duration": 4000, "types": ["bug-joue"], "apres_protocole_camera": True, "desc": "il se fige",
+       "faces": [[0, "joie"]], "robot_lights": [[0, "trip"]], "neck": [[0, 0.6], [0.5, 0.5]],
+       "audios": [[0, "court.wav"]]}
+
+PAS_DE_MOUVEMENT = ("mouvement obligatoire : aucune piste neck, left_arm ou right_arm ne bouge "
+                    "(une piste qui reste au repos ne compte pas)")
+PAS_DE_SON = "son obligatoire : la piste audios ne joue aucun fichier"
+PAS_DE_LUMIERE = "lumière obligatoire : ni faces ni robot_lights n'affiche autre chose que « default »"
+MARQUE = "apres_protocole_camera : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)"
+FIN_COU = "neck : la dernière image doit ramener le cou au centre (0.5 ou « stop »)"
+ALEA_COU = ("neck[0] : mode \"random\" avec « random move min/max » entiers de 33 à 66 attendu "
+            "(30° de chaque côté du centre)")
+
+
+def alea(mn, mx, **plus):
+    return dict({"mode": "random", "random move min": mn, "random move max": mx,
+                 "random time min": 200, "random time max": 500}, **plus)
 
 
 def erreurs(data_dir, **champs):
@@ -50,7 +66,11 @@ def test_constantes_gravees():
     assert bugs_joues.DUREE_MAX_MS == 15_000
     assert bugs_joues.SON_MAX_S == 4.0
     assert bugs_joues.PISTES_INTERDITES == ("wheels", "relay")
-    assert bugs_joues.PISTES_PORTEUSES == ("neck", "left_arm", "right_arm")
+    assert bugs_joues.PISTES_MOUVEMENT == ("neck", "left_arm", "right_arm")
+    assert bugs_joues.PISTES_LUMIERE == ("faces", "robot_lights")
+    assert bugs_joues.MARQUE_VRAI_ROBOT == "apres_protocole_camera"
+    assert (bugs_joues.COU_MIN, bugs_joues.COU_MAX) == (0.33, 0.66)
+    assert (bugs_joues.COU_MIN_CONSIGNE, bugs_joues.COU_MAX_CONSIGNE) == (33, 66)
 
 
 def test_bug_conforme(data_dir):
@@ -64,10 +84,39 @@ def test_bug_conforme(data_dir):
     ({"relay": [[0, "on"]]}, ["piste relay interdite dans un bug joué (même vide)"]),
     ({"duration": 15_001}, ["duration 15001 ms au-delà de 15000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]),
     ({"types": ["random"]}, ["types : 'bug-joue' absent (tout fichier de bugs-joues/ est un bug joué)"]),
-    ({"classe": None}, ["classe None : attendue parmi ('V', 'M')"]),
-    ({"classe": "X"}, ["classe 'X' : attendue parmi ('V', 'M')"]),
-    ({"neck": [[0, 0.5]]}, ["piste neck dans un bug de classe V (cou et bras = classe M)"]),
-    ({"left_arm": [[0, 0.5]]}, ["piste left_arm dans un bug de classe V (cou et bras = classe M)"]),
+    ({"apres_protocole_camera": None}, [MARQUE]),
+    ({"apres_protocole_camera": "oui"}, [MARQUE]),
+    # Les trois canaux.
+    ({"neck": None}, [PAS_DE_MOUVEMENT]),
+    ({"neck": []}, [PAS_DE_MOUVEMENT]),
+    ({"neck": [[0, 0.5], [0.5, "stop"]]}, [PAS_DE_MOUVEMENT]),
+    ({"neck": None, "left_arm": [[0, "stop"]], "right_arm": [[0, "stop"]]}, [PAS_DE_MOUVEMENT]),
+    ({"neck": [[0, alea(50, 50)], [0.5, "stop"]]}, [PAS_DE_MOUVEMENT]),
+    ({"audios": None}, [PAS_DE_SON]),
+    ({"audios": [[0, "stop"]]}, [PAS_DE_SON]),
+    ({"faces": None, "robot_lights": None}, [PAS_DE_LUMIERE]),
+    ({"faces": [[0, "default"]], "robot_lights": [[0, "default"]]}, [PAS_DE_LUMIERE]),
+    # Cou : 30° de chaque côté (0,33 à 0,66).
+    ({"neck": [[0, 0.67], [0.5, 0.5]]}, ["neck[0] : 0.67 hors de 0.33..0.66 (30° de chaque côté du centre)"]),
+    ({"neck": [[0, 0.32], [0.5, 0.5]]}, ["neck[0] : 0.32 hors de 0.33..0.66 (30° de chaque côté du centre)"]),
+    ({"neck": [[0, 1], [0.5, 0.5]]}, ["neck[0] : 1 hors de 0.33..0.66 (30° de chaque côté du centre)"]),
+    ({"neck": [[0, "up"], [0.5, "stop"]]}, ["neck[0] : 'up' interdit (ni « up » ni « down » : leur course "
+                                           "n'est pas bornée)"]),
+    ({"neck": [[0, "down"], [0.5, "stop"]]}, ["neck[0] : 'down' interdit (ni « up » ni « down » : leur course "
+                                             "n'est pas bornée)"]),
+    ({"neck": [[0, alea(32, 66)], [0.5, 0.5]]}, [ALEA_COU]),
+    ({"neck": [[0, alea(33, 67)], [0.5, 0.5]]}, [ALEA_COU]),
+    ({"neck": [[0, alea(0.4, 0.6)], [0.5, 0.5]]}, [ALEA_COU]),
+    ({"neck": [[0, {"mode": "random"}], [0.5, 0.5]]}, [ALEA_COU]),
+    ({"neck": [[0, alea(40, 60, default=0.9)], [0.5, 0.5]]},
+     ["neck : « default » interdit (il déplace le repos du servo après le bug)"]),
+    ({"left_arm": [[0, alea(5, 60, default=10)], [0.5, "stop"]]},
+     ["left_arm : « default » interdit (il déplace le repos du servo après le bug)"]),
+    # Fin : cou au centre, bras au repos (0,5 n'est pas le repos d'un bras).
+    ({"neck": [[0, 0.6]]}, [FIN_COU]),
+    ({"neck": [[0, alea(33, 66)]]}, [FIN_COU]),
+    ({"left_arm": [[0, 0.2]]}, ["left_arm : la dernière image doit ramener le bras au repos (« stop »)"]),
+    ({"right_arm": [[0, 0.2], [0.5, 0.5]]}, ["right_arm : la dernière image doit ramener le bras au repos (« stop »)"]),
     ({"desc": None}, ["desc : texte non vide de 80 caractères au plus"]),
     ({"desc": " "}, ["desc : texte non vide de 80 caractères au plus"]),
     ({"desc": "x" * 81}, ["desc : texte non vide de 80 caractères au plus"]),
@@ -77,6 +126,9 @@ def test_bug_conforme(data_dir):
                                         "un bug joué ne cite que des sons de 4.0 s au plus"]),
     # Deux sons de 3 s collés (le second part à 0,75 × 4 s = 3 s) : 6 s de porte audio fermée.
     ({"audios": [[0, "court.wav"], [0.75, "court.wav"]]}, ["audios : 6 s de son d'affilée, au-delà de 4.0 s (SON_MAX_S)"]),
+    # Anti-rebond d'audio_node : redemandé 1,999 s après lui-même, un son est ignoré.
+    ({"duration": 1999, "audios": [[0, "bref.wav"], [1, "bref.wav"]]},
+     ["audios : bref.wav redemandé moins de 2.0 s après lui-même, il serait ignoré (alterner deux fichiers)"]),
     ({"faces": [[0, "off"]]}, ["faces : « off » devient le repos (\"default\": true) et rien ne rejoue « default » "
                                "après lui — Didier resterait ainsi après le bug"]),
     ({"robot_lights": [[0, "default"], [0.5, "default dark"]]},
@@ -89,9 +141,25 @@ def test_chaque_garantie_mord(data_dir, champs, attendu):
 
 def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
     assert erreurs(data_dir, faces=[[0, "off"], [0.5, "default"]]) == []
+    # Un bras seul suffit au mouvement ; une seule des deux lumières suffit ; bornes du cou incluses.
+    assert erreurs(data_dir, neck=None, left_arm=[[0, 0.2], [0.5, "stop"]]) == []
+    assert erreurs(data_dir, faces=None) == []
+    assert erreurs(data_dir, robot_lights=None) == []
+    assert erreurs(data_dir, neck=[[0, 0.33], [0.3, 0.66], [0.6, alea(33, 66)], [0.9, "stop"]]) == []
+    assert erreurs(data_dir, apres_protocole_camera=False) == []
     # Deux sons de 3 s séparés d'une seconde : jamais plus de 3 s d'affilée.
     assert erreurs(data_dir, duration=8000, audios=[[0, "court.wav"], [0.5, "court.wav"]]) == []
-    assert erreurs(data_dir, classe="M", neck=[[0, 0.5]]) == []
+    # Même son deux secondes après, ou alterné avec un autre : entendu.
+    assert erreurs(data_dir, duration=2000, audios=[[0, "bref.wav"], [1, "bref.wav"]]) == []
+    assert erreurs(data_dir, duration=1000, audios=[[0, "bref.wav"], [0.4, "court.wav"], [0.8, "bref.wav"]]) == []
+
+
+def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():
+    assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"], "apres_protocole_camera": True})
+    assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"]})                                  # sans marque
+    assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"], "apres_protocole_camera": 0})     # pas un false
+    assert not bugs_joues.bloque_hors_sim({"types": ["bug-joue"], "apres_protocole_camera": False})
+    assert not bugs_joues.bloque_hors_sim({"types": ["random"]})
 
 
 def test_le_contrat_general_applique_les_garanties(data_dir):
@@ -102,26 +170,34 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
     assert "piste wheels interdite dans un bug joué (même vide)" in donnees.verifier_sequence(sequence, refs)
     # Une séquence ordinaire garde ses roues (aucune régression du contrat général).
     ordinaire = dict(sequence, types=["random"])
-    del ordinaire["classe"], ordinaire["desc"]
+    del ordinaire["apres_protocole_camera"], ordinaire["desc"]
     assert donnees.verifier_sequence(ordinaire, refs) == []
 
 
 # ---------------------------------------------------------------- l'inventaire réel de data/
-INVENTAIRE_22_11 = {
-    # id : (classe, durée s, pistes) — les 6 bugs de classe V de l'étude §2.2.
-    "begaiement": ("V", 4.0, ("audios", "faces", "robot_lights")),
-    "ecran_noir": ("V", 4.0, ("faces", "robot_lights")),
-    "faux_redemarrage": ("V", 12.0, ("audios", "faces", "robot_lights")),
-    "glitch_visage": ("V", 3.0, ("faces", "robot_lights")),
-    "lumieres_folles": ("V", 5.0, ("faces", "left_eye", "right_eye", "robot_lights")),
-    "mise_a_jour": ("V", 8.0, ("audios", "faces", "robot_lights")),
+INVENTAIRE_25_12 = {
+    # id : (durée s, pistes) — les 8 bugs de l'étude bugs théâtraux §5.
+    "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
+    "bras_en_greve": (8.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                            "robot_lights")),
+    "coupure": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
+    "court_circuit": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                            "robot_lights")),
+    "faux_redemarrage": (12.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                                "robot_lights")),
+    "mise_a_jour": (9.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                          "robot_lights")),
+    "tete_figee": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                         "robot_lights")),
+    "tic": (4.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
 }
 
 
 def test_inventaire_reel_grave():
     inventaire = bugs_joues.lire(DATA, donnees.dossier_audios_prives())
     assert inventaire.refuses == ()
-    assert {b.id: (b.classe, b.duree_s, b.pistes) for b in inventaire.acceptes} == INVENTAIRE_22_11
+    assert {b.id: (b.duree_s, b.pistes) for b in inventaire.acceptes} == INVENTAIRE_25_12
+    assert all(b.apres_protocole_camera for b in inventaire.acceptes)
     assert all(b.chemin == "bugs-joues/{}.json".format(b.id) for b in inventaire.acceptes)
     # Aucun bug joué, accepté ou non, ne touche les roues ni un relais.
     assert not any(p in b.pistes for b in inventaire.acceptes for p in ("wheels", "relay"))
@@ -140,20 +216,20 @@ def _copie_des_donnees(tmp_path):
 
 def test_sequence_piegee_refusee_au_chargement(tmp_path):
     racine = _copie_des_donnees(tmp_path)
-    piege = json.loads((racine / "json/sequences/bugs-joues/glitch_visage.json").read_text())
+    piege = json.loads((racine / "json/sequences/bugs-joues/tic.json").read_text())
     piege["wheels"] = [[0, [0.3, 0.3]], [0.5, [0, 0]]]
     ecrire(racine, "json/sequences/bugs-joues/piege.json", piege)
     # Un bug joué rangé ailleurs, et un homonyme d'un vrai bug : refusés aussi.
-    ecrire(racine, "json/sequences/random/egare.json", dict(BUG, faces=[[0, "default"]], robot_lights=[]))
-    ecrire(racine, "json/sequences/random/ecran_noir.json", {"keys": "", "duration": 1000, "types": ["random"]})
+    ecrire(racine, "json/sequences/random/egare.json", dict(BUG, audios=[[0, "bugs-joues/tic-bzzt.wav"]], robot_lights=[]))
+    ecrire(racine, "json/sequences/random/coupure.json", {"keys": "", "duration": 1000, "types": ["random"]})
     inventaire = bugs_joues.lire(racine, "/nulle-part")
     assert dict(inventaire.refuses) == {
-        "bugs-joues/ecran_noir.json": ("nom « ecran_noir » en double (bugs-joues/ecran_noir.json, "
-                                       "random/ecran_noir.json) : animations_node n'en jouerait qu'un",),
+        "bugs-joues/coupure.json": ("nom « coupure » en double (bugs-joues/coupure.json, "
+                                       "random/coupure.json) : animations_node n'en jouerait qu'un",),
         "bugs-joues/piege.json": ("piste wheels interdite dans un bug joué (même vide)",),
         "random/egare.json": ("type 'bug-joue' hors du dossier bugs-joues/",),
     }
-    assert sorted(b.id for b in inventaire.acceptes) == sorted(set(INVENTAIRE_22_11) - {"ecran_noir"})
+    assert sorted(b.id for b in inventaire.acceptes) == sorted(set(INVENTAIRE_25_12) - {"coupure"})
 
 
 def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
@@ -161,4 +237,4 @@ def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
     (racine / "json/sequences/bugs-joues/casse.json").write_text("{")
     inventaire = bugs_joues.lire(racine, "/nulle-part")
     assert [c for c, _ in inventaire.refuses] == ["bugs-joues/casse.json"]
-    assert len(inventaire.acceptes) == 6
+    assert len(inventaire.acceptes) == 8

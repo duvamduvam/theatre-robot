@@ -182,3 +182,10 @@ def test_volume_refuse_par_amixer_le_prochain_son_reessaie(banc):
     banc.jouer("b.mp3")
     banc.tourner(0.3)
     assert banc.volumes()[refuses:] == [50]
+
+
+def test_l_anti_rebond_du_contrat_des_bugs_est_celui_du_lecteur(banc):
+    """theatre_contrats.bugs_joues refuse un son répété trop tôt : même délai qu'ici."""
+    from theatre_contrats import bugs_joues
+    assert sys.modules["didier_core.actions.audio_manager"].AudioManager.new_play_timeout == 2000
+    assert bugs_joues.ANTI_REBOND_S == 2.0

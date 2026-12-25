@@ -205,7 +205,7 @@ source (W1 à venir).
   `{name, content, sha256}` (`content` en base64 pour une image ; `sha256` = le
   `base_sha256` d'un `replace`). Kind hors liste, nom hors forme (`nom_valide`) ou absent → 404.
   `GET /api/bugs-joues` (lot I0, 22/11, LECTURE SEULE, `lecture_donnees.bugs_joues(data_dir)`) :
-  `{"acceptes": [{id, desc, classe, duree_s, direction, pistes}], "refuses": [{chemin, erreurs}]}`
+  `{"acceptes": [{id, desc, apres_protocole_camera, duree_s, direction, pistes}], "refuses": [{chemin, erreurs}]}`
   — les bugs joués jugés par `theatre_contrats.bugs_joues` ; la page joue un bug par `cmd`
   `animation` = `id`.
   `GET /api/audio` (22/11, SIM-ONLY : 404 hors domaine 43, LECTURE SEULE) : verdict de l'onglet

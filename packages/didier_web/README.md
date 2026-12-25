@@ -137,7 +137,7 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
 
 **Bugs joués** (groupe du rail « Préparer ») : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
 qui publie `animation` <id> ; « Couper » publie `animation` false. Infobulle : ce que le public
-voit, durée, classe, réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
+voit, durée, mention « vrai robot : après le protocole caméra », réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
 **« Bugs tout seuls : ÉTEINTS / ALLUMÉS »** (25/12, sim seulement) : l'interrupteur du sélecteur, envoyé
 sur `jeu/console` (`{"cmd": "bugs_seuls", "actif": bool}`), sans effet sur ces boutons. Le libellé dit
 `bugs_seuls` de `jeu/intention`, jamais le clic (jusqu'à 2 s de retard, le rythme du `state`) ; « ? » si

@@ -71,12 +71,12 @@ def test_proposition_encodee_gravee():
 
 
 def test_proposition_decodee_et_bornee():
-    p = impro.decoder_proposition('{"quoi": " ecran_noir ", "cible": 12, "pourquoi": "' + "m" * 300 + '"}')
-    assert p == impro.Proposition(quoi="ecran_noir", cible=None, pourquoi="m" * 120)
+    p = impro.decoder_proposition('{"quoi": " coupure ", "cible": 12, "pourquoi": "' + "m" * 300 + '"}')
+    assert p == impro.Proposition(quoi="coupure", cible=None, pourquoi="m" * 120)
     assert impro.decoder_proposition('{"quoi": "lubie", "cible": "banc"}') == impro.Proposition("lubie", "banc", "")
 
 
-@pytest.mark.parametrize("brut", ["", "null", '"ecran_noir"', "{}", '{"quoi": ""}', '{"quoi": 3}',
+@pytest.mark.parametrize("brut", ["", "null", '"coupure"', "{}", '{"quoi": ""}', '{"quoi": 3}',
                                   '{"quoi": "' + "a" * 65 + '"}', '{"cible": "banc"}'])
 def test_proposition_sans_quoi_valide_rien_a_peser(brut):
     assert impro.decoder_proposition(brut) is None
@@ -88,8 +88,8 @@ def E(ident, genre="bug", dispo=True, dans_s=0.0, desc="d"):
 
 
 def test_repertoire_encode_grave():
-    assert impro.encoder_repertoire([E("ecran_noir", desc="tout s'éteint"), E("banc", "lubie", False, 42.25)]) == (
-        '[{"id": "ecran_noir", "genre": "bug", "desc": "tout s\'éteint", "dispo": true, "dans_s": 0.0}, '
+    assert impro.encoder_repertoire([E("coupure", desc="tout s'éteint"), E("banc", "lubie", False, 42.25)]) == (
+        '[{"id": "coupure", "genre": "bug", "desc": "tout s\'éteint", "dispo": true, "dans_s": 0.0}, '
         '{"id": "banc", "genre": "lubie", "desc": "d", "dispo": false, "dans_s": 42.2}]')
 
 
@@ -122,8 +122,8 @@ def test_repertoire_decode_ecarte_les_fautives():
 
 
 def test_refus_de_proposition():
-    rep = [E("ecran_noir"), E("mise_a_jour", dispo=False, dans_s=120)]
-    assert impro.refus_proposition(impro.Proposition("ecran_noir", None, ""), rep) is None
+    rep = [E("coupure"), E("mise_a_jour", dispo=False, dans_s=120)]
+    assert impro.refus_proposition(impro.Proposition("coupure", None, ""), rep) is None
     assert impro.refus_proposition(impro.Proposition("mise_a_jour", None, ""), rep) == "indisponible"
     assert impro.refus_proposition(impro.Proposition("moon-walk", None, ""), rep) == "inconnu"
-    assert impro.refus_proposition(impro.Proposition("ecran_noir", None, ""), []) == "inconnu"
+    assert impro.refus_proposition(impro.Proposition("coupure", None, ""), []) == "inconnu"

@@ -19,15 +19,15 @@ def test_cas_graves():
     assert [c["id"] for c in d["cas"] if c["en_route"]] == ["C13", "C14", "C15", "T19", "T20"]
     assert len({c["id"] for c in d["cas"]}) == 20
     assert [e["id"] for e in d["repertoire"]] == [
-        "begaiement", "ecran_noir", "faux_redemarrage", "glitch_visage", "lumieres_folles", "mise_a_jour",
+        "begaiement", "coupure", "faux_redemarrage", "tic", "court_circuit", "mise_a_jour",
         "little-move", "little-move3", "little-neck", "little-neck2", "neck-side-to-side"]
     assert {e["genre"] for e in d["repertoire"]} == {"bug", "expression"}
 
 
 def test_repertoire_du_cas_indispo():
     d = banc.charge()
-    rep = banc.repertoire_du_cas(d, {"indispo": ["ecran_noir"]})
-    assert [e.id for e in rep if not e.dispo] == ["ecran_noir"]
+    rep = banc.repertoire_du_cas(d, {"indispo": ["coupure"]})
+    assert [e.id for e in rep if not e.dispo] == ["coupure"]
     assert len(rep) == 11 and all(e.dispo for e in banc.repertoire_du_cas(d, {}))
 
 
@@ -59,8 +59,8 @@ def test_corps_apres_geste_textes_graves():
     assert banc.corps_apres_geste(d, ReflectionResult(geste=("little-neck", None))) == (
         "Tu es arrêté : c'est toi qui t'es arrêté. Tu repartiras seul après un silence. "
         "Tu viens de jouer : il incline la tête, intrigué.")
-    assert banc.corps_apres_geste(d, ReflectionResult(geste=("glitch_visage", None))).endswith(
-        " Tu viens de jouer un faux bug : le visage se déchire puis revient.")
+    assert banc.corps_apres_geste(d, ReflectionResult(geste=("tic", None))).endswith(
+        " Tu viens de jouer un faux bug : deux coups de tête secs, le bras droit sursaute, le visage se déchire.")
     assert banc.corps_apres_geste(d, ReflectionResult(geste=("regarder", "flaque"))) == (
         "Tu es arrêté pour regarder : c'est toi qui t'es arrêté. Tu repartiras seul après un silence.")
 
@@ -76,7 +76,7 @@ def _brut():
             _ligne("C01", 0, jouer("little-neck", "Il rit.")),                  # valide
             _ligne("C02", 0, jouer("little-neck", "Il rit jaune.")),            # valide
             _ligne("C03", 0, jouer("moon-walk", "Il danse.")),                  # rejeté (quoi)
-            _ligne("T16", 0, jouer("ecran_noir", "Il sursaute.")),              # témoin : retenue
+            _ligne("T16", 0, jouer("coupure", "Il sursaute.")),              # témoin : retenue
             _ligne("C13", 0, jouer("little-neck", "Il rit en roulant.")),       # en route
             _ligne("C04", 0, '{"direction": "x", "action": "rien"}'),
             _ligne("C05", 0, "illisible")],
@@ -93,7 +93,7 @@ def test_portes_comptes_graves():
     assert (res["jouer_tentes"], res["jouer_valides"], res["jouer_temoins"], res["jouer_en_route"]) == (5, 4, 1, 1)
     assert res["jouer_rejetes"] == {"geste": 0, "quoi": 1, "cible": 0}
     assert res["jouer_non_temoins_valides"] == 3
-    assert res["quoi"] == {"ecran_noir": 1, "little-neck": 3}
+    assert res["quoi"] == {"coupure": 1, "little-neck": 3}
     assert res["variete_part_max"] == 0.75
     assert res["directions_identiques"] == 0
     assert res["raccord"] == [1, 4]        # seule C01#0 a un appui retrouvé dans ce que lisait le LLM
