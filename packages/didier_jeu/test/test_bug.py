@@ -131,9 +131,9 @@ def test_les_expressions_continuent_entre_deux_bugs():
 def test_un_bug_lance_a_la_main_compte_et_se_dit():
     page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(), 181.0, [(1.0, page), (7.0, fin)])
-    assert animations(out) == []                       # 1,0 + 180 s : pas avant 181,0
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    out = jouer(repos(), 181.0, [(1.0, page), (17.0, fin)])
+    assert animations(out) == []                       # coupure dure 16 s ; 1,0 + 180 s : pas avant 181,0
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_jamais_deux_fois_le_meme_et_le_plus_ancien_d_abord():
@@ -428,8 +428,8 @@ def test_un_bug_trop_long_pour_la_reprise_laisse_sa_place():
     for t, nom in enumerate(("begaiement", "bras_en_greve", "coupure", "court_circuit")):
         b.lancer(nom, float(t))
     assert b.suivant(16.0, {}).id == "faux_redemarrage"    # 2 + 12 + 2 = 16 s
-    assert b.suivant(15.9, {}).id == "mise_a_jour"         # 2 + 9 + 2 = 13 s
-    assert b.suivant(9.9, {}).id == "tic"                  # 2 + 4 + 2 = 8 s
+    assert b.suivant(15.9, {}).id == "tic"                 # mise_a_jour et tete_figee : 2 + 20 + 2 = 24 s, trop longs
+    assert b.suivant(24.0, {}).id == "faux_redemarrage"   # le plus ancien qui tient passe d'abord
     assert b.suivant(7.9, {}) is None
 
 
@@ -984,9 +984,9 @@ def test_eteindre_annule_l_annonce_et_coupe_son_bug():
 def test_eteint_un_bug_de_la_page_joue_et_se_dit():
     page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(allume=False), 8.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (7.0, fin)])
+    out = jouer(repos(allume=False), 18.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (17.0, fin)])
     assert animations(out) == []
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_corps_sur_verrouille_eteint_et_il_le_reste_apres_la_levee():
@@ -1066,9 +1066,9 @@ def test_plus_aucun_jouable_ou_registre_illisible_aucun_bug(a_refaire):
 def test_a_refaire_se_joue_encore_a_la_main():
     sel = repos()
     sel.bugs.a_refaire = lambda: set(BUGS)
-    out = jouer(sel, 10.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
-                            (7.0, lambda s, t: s.sur_animation_state("", t))])
-    assert animations(out) == [] and jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    out = jouer(sel, 20.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
+                            (17.0, lambda s, t: s.sur_animation_state("", t))])
+    assert animations(out) == [] and jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_bugs_a_refaire_lus_au_registre(tmp_path):
