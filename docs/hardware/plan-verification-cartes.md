@@ -357,6 +357,12 @@ C8 est postérieur à cette relecture (ticket T170). Contrat logiciel à écrire
 toute erreur I²C, battement suspendu au moins 300 ms.
 Contrôles : `pcb/kicad/verifier.sh` (tous les contrôles des trois cartes, moins d'une minute).
 
+**26/12, avant commande** : six **points de test** sur la carte Sécurité (5V, MASSE, CHIEN = WD_OK,
+SURETE = SAFE, VERROU = RUN, OE ROUES), et tous les textes des **cinq** cartes à 1,5 mm de haut au
+moins, chaque pièce nommée des deux côtés. Cuivre changé sur la Sécurité seulement ; postérieur, comme
+C8, à la relecture Fable : à inclure dans la prochaine. Étiquettes « NAPPE P / M / L » remplacées par
+PUISSANCE, MOTEURS, SECURITE.
+
 **Restent, imposés par le brochage des circuits** : +5V ↔ RUN (U7.4/U7.5), broches 13 à 16 du chien de
 garde, sortie 5 V ↔ broche du Pi (U4.2/U4.3, U4.11/U4.12). Parade : les mesures 2 ter du §6.
 
@@ -425,6 +431,7 @@ de port est bien DDP.
    (une broche du Pi) et sur SDA_5V, et le +3V3 du Pi à la masse (liste complète :
    `pcb/kicad/check_nappes_serties.py`). Marquer ensuite la broche 1 aux deux bouts.
 2 ter. **Carte Sécurité, avant de la relier au Pi puis avant toute roue** (rév. D, 25/12) :
+   Mesures sur les points de test, fil noir sur MASSE : CHIEN = WD_OK, SURETE = SAFE, VERROU = RUN.
    - hors tension, au bip, **aucune continuité** entre U7.4 et U7.5, U6.13 et U6.14, U6.14 et U6.15,
      U6.15 et U6.16, U4.2 et U4.3, U4.11 et U4.12 ;
    - sous tension, armée avec un battement simulé (20 Hz sur HEARTBEAT, 3,3 V) : arrêter le battement
