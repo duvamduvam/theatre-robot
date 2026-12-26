@@ -173,6 +173,7 @@ dans la PR où on le voit devient **une ligne ici**, le jour même, avec le lot 
 | T182 | 25/12 | lot B2 du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Ménage : `bips-mise-a-jour.wav` et `demarrage.wav` (lot I0) ne servent plus à aucun bug ; à retirer des audios privés et du manifeste | bugs théâtraux | ouvert |
 | T184 | 25/12 | suite de T166 | Quand Didier cale en route (« tu étais bloqué »), rien ne dit contre quoi : une personne, un objet hors carte, ou un objet connu frôlé. À nommer sans accuser un objet plat (la flaque). Et contourner un objet connu au lieu de refuser : demande le lidar et un trajet à plusieurs points. Chemins encore sans ce contrôle : avancer, entrée du tour, reprise de la route. La pelouse compte comme un obstacle entier, à cause de son panneau sur pied, alors que l'herbe se roule | régisseur (roues : Opus, relecture adverse) | ouvert |
 | T185 | 26/12 | fumée de nuit du 25/12, épreuve bugs 0/49 | Le banc attendait que Didier ait envie de s'arrêter après le « go » : arrêt de 5 s seulement, trop court pour finir un bug, donc aucun bug, à raison. Banc fragile, pas Didier | sim | **corrigé le 26/12** : le banc l'arrête par un « stop » proposé par Didier, redit toutes les 20 s, 100 s au plus |
+| T198 | 26/12 | demande de David | Une voix plus marrante pour Didier : huit voix d'essai fabriquées à partir de la voix actuelle ([étude §9](etude-voix-didier.md)) | S4 (parole) | à écouter par David ; ensuite mesure sur le Pi avant tout branchement |
 
 ## Fermés
 

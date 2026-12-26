@@ -656,3 +656,11 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   utilisable ; Kyutai ajoute de lui-même des « euh » (déglingo gratuit, mais
   non contrôlé). ⚠️ Le conteneur vision PC est mort (137) pendant le banc,
   probablement OOM (RAM PC partagée) — rien relancé d'office.
+- **2026-12-26 — Banc « voix marrantes » : la mélodie et la taille, pas un
+  effet.** Demande de David : une voix plus marrante. `voix_marrantes.py` part
+  de la voix de prod et règle séparément la hauteur, l'ampleur de l'intonation,
+  la « taille du corps » et le débit (vocodeur WORLD). Huit voix, plus la voix
+  actuelle comme témoin, même texte, même sonie. Mesuré sur un cœur du PC :
+  4,4 s d'analyse et environ 0,3 s de synthèse pour 18 s de parole. **Non
+  mesuré : le Pi, la vie en flux phrase par phrase, l'intelligibilité dans la
+  rue.** Personne ne les a encore écoutées ; rien n'est branché sur Didier.
