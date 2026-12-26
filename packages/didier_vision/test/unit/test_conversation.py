@@ -2701,7 +2701,7 @@ END = VadEvent(kind="speech_end", reason="silence")
 def _guard_engine(timeline, *, stt, pause=lambda: None, on_move, guard=True,
                   mic=None, events=GUARD_EVENTS, player=None, tts=None,
                   raise_after_pause=False, stage=None, deltas=GUARD_DELTAS,
-                  main_threshold=7.5, pause_avant_geste=None):
+                  main_threshold=7.5, pause_avant_geste=None, coupe_parole=False):
     if stage is None:
         stage = StageState()
     stage.push_text("Raconte-moi la rue.")
@@ -2719,7 +2719,7 @@ def _guard_engine(timeline, *, stt, pause=lambda: None, on_move, guard=True,
         publish=_make_publish(timeline),
         refresh_ms=REFRESH_MS, dead_mic_backoff_s=0.0, on_state=states.append,
         stage=stage, on_transcript=on_transcript, on_move=on_move,
-        guard_vad=guard_vad if guard else None)
+        guard_vad=guard_vad if guard else None, coupe_parole=coupe_parole)
     return engine, mic, guard_vad, player, lines, states
 
 
@@ -2751,7 +2751,7 @@ def test_garde_stop_pendant_la_replique_arrete_et_interrompt(timeline, caplog, e
         timeline, stt=stt, on_move=on_move,
         pause=lambda: holder["player"].interrupted.wait(timeout=WAIT_S))
     holder["player"] = player
-    with caplog.at_level("WARNING", logger="didier_vision.ai.conversation"):
+    with caplog.at_level("WARNING", logger="didier_vision.ai"):
         result = engine.run_once()
 
     assert result is False                       # tour interrompu, pas mené au bout
@@ -2815,7 +2815,7 @@ def test_garde_stt_qui_leve_la_replique_continue(timeline, caplog):
         time.sleep(0.2)
 
     engine, *_ = _guard_engine(timeline, stt=stt, on_move=on_move, pause=pause)
-    with caplog.at_level("WARNING", logger="didier_vision.ai.conversation"):
+    with caplog.at_level("WARNING", logger="didier_vision.ai"):
         assert engine.run_once() is True
     assert len(stt.calls) == 1
     synth = [event[1] for event in timeline if event[0] == "tts_synthesize"]
@@ -3113,7 +3113,7 @@ def test_garde_echo_de_didier_je_m_arrete_ignore(timeline, caplog):
     stt = GuardStt("je m'arrête")
     engine, *_ = _guard_engine(timeline, stt=stt, on_move=on_move, deltas=M_ARRETE,
                                pause=_pause_apres_stt(stt))
-    with caplog.at_level("INFO", logger="didier_vision.ai.conversation"):
+    with caplog.at_level("INFO", logger="didier_vision.ai"):
         assert engine.run_once() is True
     assert len(stt.calls) == 1
     assert ordres == []
@@ -3140,7 +3140,7 @@ def test_garde_stop_crie_pendant_une_replique_sans_stop_est_emis(timeline):
 
 
 def test_garde_stop_crie_pendant_une_replique_qui_dit_stop_ignore(timeline):
-    # FAUX NÉGATIF ACCEPTÉ ET GRAVÉ (cf. _ReplyGuard._handle_text) : Didier a
+    # FAUX NÉGATIF ACCEPTÉ ET GRAVÉ (cf. EcouteGarde._handle_text) : Didier a
     # lui-même dit « stop » — un « Stop ! » de David est indiscernable de son
     # écho. Le deadman et la télécommande restent les arrêts effectifs.
     ordres, on_move = _ordres_thread_safe()
@@ -3598,7 +3598,7 @@ def test_seance_2121_tour_hors_liste_jamais_publie_et_jamais_termine(timeline, c
     task.on_reply({"demande": AV_ELEPHANT, "effect": "accepted", "reason": None, "name": "elephant",
                    "source": "director"}, time.monotonic())
     # 21:21:16 : « Peux-tu faire le tour de l'éléphant ? » — Haiku demande le tour quand même.
-    with caplog.at_level("WARNING", logger="didier_vision.ai.conversation"):
+    with caplog.at_level("WARNING", logger="didier_vision.ai"):
         ordres, engine = _tour_humain(
             timeline, "Peux-tu faire le tour de l'éléphant ?",
             _geste_puis_dire("faire_le_tour", "Bien sûr !", objet="elephant", sens="gauche"), task)
@@ -3627,7 +3627,7 @@ def test_aller_voir_hors_des_objets_jamais_publie(timeline):
 def test_aller_voir_le_banc_a_22_m_jamais_publie_et_dit_ou_il_est(timeline, caplog):
     # LA panne du 15/11 21:29, rejouée côté bouche : Didier à x = 14, « va voir le banc ».
     task = MoveTask()
-    with caplog.at_level("WARNING", logger="didier_vision.ai.conversation"):
+    with caplog.at_level("WARNING", logger="didier_vision.ai"):
         ordres, engine = _tour_humain(
             timeline, "va voir le banc", _geste_puis_dire("aller_voir", "Le banc !", objet="le banc"),
             task)
@@ -4064,3 +4064,189 @@ def test_bug_coupe_pendant_la_synthese(timeline, clock, phrase, dits):
         _cleanup_beeps(engine)
     assert _dits(timeline) == dits
     assert len(ranges) == (1 if dits else 0)
+
+
+# --- Couper la parole à Didier (T188, au casque) ----------------------------
+
+class SttParTranche(GuardStt):
+    """STT de garde qui rend un texte par tranche (clé = octets), « ? » sinon."""
+
+    def __init__(self, textes):
+        super().__init__("")
+        self.textes = textes
+
+    def transcribe(self, pcm, sample_rate):
+        self.text = self.textes.get(pcm, "?")
+        return super().transcribe(pcm, sample_rate)
+
+
+def _dites(timeline):
+    return [event[1] for event in timeline if event[0] == "tts_synthesize"]
+
+
+def _coupeur(timeline, stt, **options):
+    """Moteur au casque ; la 2e phrase de Didier attend que David l'ait coupé."""
+    ordres, on_move = _ordres_thread_safe()
+    tenu = {}
+    options.setdefault("pause", lambda: tenu["player"].interrupted.wait(timeout=WAIT_S))
+    engine, mic, vad, player, lines, states = _guard_engine(
+        timeline, stt=stt, on_move=on_move, coupe_parole=True, **options)
+    tenu["player"] = player
+    return engine, mic, player, lines, ordres
+
+
+def test_coupe_parole_didier_se_tait_et_repond_a_la_phrase(timeline):
+    engine, _mic, _player, lines, ordres = _coupeur(timeline, GuardStt("Attends, regarde le chien"))
+    assert engine.run_once() is False
+    assert _dites(timeline) == ["Première phrase."]
+    assert ordres == []                          # couper la parole n'arrête pas la route
+    assert ("david", "Attends, regarde le chien") not in lines     # publiée par SON tour
+    engine._brain.pause = lambda: None
+    engine._guard_vad = None                     # le tour suivant n'est pas recoupé
+    assert engine.run_once() is True
+    appel = engine._brain.calls[-1]
+    assert appel["user_text"] == "Attends, regarde le chien"
+    assert "couper la parole" in appel["direction"]
+    assert lines.count(("david", "Attends, regarde le chien")) == 1
+    assert engine._parole is None                # servie une seule fois
+
+
+@pytest.mark.parametrize("entendu", [
+    "Oui.",                          # un mot : acquiescement
+    "La première phrase",            # écho de Didier (haut-parleurs)
+])
+def test_coupe_parole_un_mot_ou_un_echo_ne_coupe_pas(timeline, entendu):
+    stt = GuardStt(entendu)
+
+    def pause():
+        stt.returned.wait(timeout=WAIT_S)
+        time.sleep(0.2)
+
+    engine, _mic, player, _lines, _ordres = _coupeur(
+        timeline, stt, pause=pause, deltas=["La première phrase. ", "Deuxième phrase."])
+    assert engine.run_once() is True
+    assert stt.calls
+    assert _dites(timeline) == ["La première phrase.", "Deuxième phrase."]
+    assert not player.interrupted.is_set() and engine._parole is None
+
+
+def _phrase_longue(monkeypatch, timeline, textes, **options):
+    """Phrase en deux tranches : `a` coupe Didier, la fin n'est lue qu'ensuite."""
+    monkeypatch.setattr("didier_vision.ai.ecoute_garde.COUPE_TRANCHE_S", 10 / 32000)  # 10 octets
+    stt = SttParTranche(textes)
+    coupe = threading.Event()
+    mic = GuardMic(timeline, [b"g0", b"aaaa", b"bb"], gates={2: coupe})
+    engine, mic, player, lines, ordres = _coupeur(
+        timeline, stt, mic=mic, events=[START, None, END], **options)
+    interrompre = player.interrupt
+
+    def interrupt():
+        interrompre()
+        coupe.set()                 # Didier s'est tu : David finit sa phrase
+    player.interrupt = interrupt
+    return engine, stt, lines, ordres
+
+
+DEBUT, FIN, ENTIERE = b"PREROLLaaaa", b"PREROLLbb", b"PREROLLaaaabb"
+
+
+def test_coupe_parole_attend_la_fin_de_la_phrase(monkeypatch, timeline):
+    engine, stt, _lines, _ordres = _phrase_longue(monkeypatch, timeline, {
+        DEBUT: "Va voir le", FIN: "banc", ENTIERE: "Va voir le banc"})
+    assert engine.run_once() is False
+    assert [pcm for pcm, _ in stt.calls] == [DEBUT, FIN, ENTIERE]
+    assert engine._parole == "Va voir le banc"
+
+
+def test_coupe_parole_phrase_entiere_illisible_garde_le_debut(monkeypatch, timeline):
+    engine, *_ = _phrase_longue(monkeypatch, timeline, {DEBUT: "Va voir le banc", ENTIERE: None})
+    assert engine.run_once() is False
+    assert engine._parole == "Va voir le banc"
+
+
+def test_coupe_parole_stop_en_fin_de_phrase_arrete(monkeypatch, timeline):
+    engine, stt, lines, ordres = _phrase_longue(monkeypatch, timeline, {
+        DEBUT: "Non mais attends", FIN: "stop !", ENTIERE: "Non mais attends stop !"})
+    assert engine.run_once() is False
+    assert ordres == [STOP_DAVID]
+    assert [pcm for pcm, _ in stt.calls] == [DEBUT, FIN]    # sans attendre la phrase entière
+    assert engine._parole is None and lines[-1] == ("david", "stop !")
+
+
+def test_coupe_parole_mot_d_arret_deja_dit_par_didier_garde_la_phrase(timeline):
+    engine, _mic, _player, _lines, ordres = _coupeur(
+        timeline, GuardStt("Pourquoi tu veux que je dise stop"),
+        deltas=["Dis-moi stop. ", "Deuxième phrase."])
+    assert engine.run_once() is False
+    assert ordres == [] and engine._parole == "Pourquoi tu veux que je dise stop"
+
+
+def test_coupe_parole_phrase_a_cheval_sur_la_fin_de_didier(timeline):
+    # David parle encore quand la dernière phrase finit : sa phrase n'est pas perdue.
+    fini = threading.Event()
+    mic = GuardMic(timeline, GUARD_FRAMES, gates={2: fini})
+    engine, mic, player, _lines, _ordres = _coupeur(
+        timeline, GuardStt("Et le chien alors"), mic=mic,
+        pause=lambda: _wait_until(lambda: mic.reads == 2))
+    player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
+    assert engine.run_once() is False
+    assert _dites(timeline) == ["Première phrase.", "Deuxième phrase."]
+    assert engine._parole == "Et le chien alors"
+
+
+def test_coupe_parole_bruit_sur_la_fin_la_replique_finit_normalement(timeline):
+    # La bouche s'arrête dès que Didier a fini, une seule fois, et le tour va au bout.
+    fini = threading.Event()
+    mic = GuardMic(timeline, GUARD_FRAMES, gates={2: fini})
+    engine, mic, player, _lines, _ordres = _coupeur(
+        timeline, GuardStt("?"), mic=mic, pause=lambda: _wait_until(lambda: mic.reads == 2))
+    player._on_drain = lambda: threading.Timer(0.2, fini.set).start()
+    assert engine.run_once() is True
+    publies = [event[1] for event in timeline if event[0] == "publish"]
+    assert publies.count(SPEAKING_STOP) == 1 and engine._parole is None
+
+
+def test_coupe_parole_sans_parole_la_fin_de_replique_n_attend_pas(timeline):
+    mic = GuardMic(timeline, [], endless=True)      # salle calme, micro ouvert
+    engine, *_ = _coupeur(timeline, GuardStt("jamais"), mic=mic, events=[], pause=lambda: None)
+    debut = time.monotonic()
+    assert engine.run_once() is True
+    assert time.monotonic() - debut < 1.0
+    publies = [event[1] for event in timeline if event[0] == "publish"]
+    assert publies.count(SPEAKING_STOP) == 1
+
+
+@pytest.mark.parametrize("geste, _ordre", GESTES_DE_MARCHE)
+def test_coupe_parole_le_geste_de_la_replique_coupee_ne_part_pas(timeline, geste, _ordre):
+    tenu = {}
+    mic = GuardMic(timeline, GUARD_FRAMES, release_on_start=True)
+    engine, _mic, player, _lines, ordres = _coupeur(
+        timeline, GuardStt("Non, plutôt la fontaine"), mic=mic,
+        deltas=Reponses([geste, GUARD_DELTAS]),
+        pause_avant_geste=lambda: tenu["player"].interrupted.wait(timeout=WAIT_S))
+    tenu["player"] = player
+    assert engine.run_once() is False
+    assert ordres == [] and engine._parole == "Non, plutôt la fontaine"
+
+
+def test_coupe_parole_bruit_sans_fin_l_ecoute_des_stops_continue(monkeypatch, timeline):
+    monkeypatch.setattr("didier_vision.ai.ecoute_garde.COUPE_PHRASE_MAX_S", 10 / 32000)
+    stt = SttParTranche({b"PREROLLcccc": "Stop !"})
+    mic = GuardMic(timeline, [b"g0", b"aaaa", b"cccc"], block_when_empty=True)
+    engine, _mic, _player, _lines, ordres = _coupeur(
+        timeline, stt, mic=mic, events=[START, None, None])
+    assert engine.run_once() is False
+    assert ordres == [STOP_DAVID]
+
+
+def test_coupe_parole_oubliee_si_le_chat_est_coupe(timeline):
+    engine, *_ = _coupeur(timeline, GuardStt("Attends, regarde le chien"))
+    engine._parole = "vieille phrase"
+    arret, actif = threading.Event(), threading.Event()
+    fil = threading.Thread(target=engine.run_forever, args=(arret, actif), daemon=True)
+    fil.start()
+    try:
+        assert _wait_until(lambda: engine._parole is None)
+    finally:
+        arret.set()
+        fil.join(WAIT_S)

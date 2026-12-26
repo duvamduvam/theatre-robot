@@ -394,3 +394,10 @@ jeté.
   elle n'a jamais été mesurée ici. Sans elle, Didier se couperait lui-même la parole.
 
 Ticket T188 : lot « casque » d'abord, mesure sur la carte micro au prochain essai du Pi.
+
+**Lot « casque » codé le 26/12** (`ai/ecoute_garde.py`, « COUPER LA PAROLE »), actif avec
+`CHAT_MICRO_CONFIANCE` seulement, donc en simulation. Dès deux mots de David, Didier se tait, attend
+la fin de la phrase et y répond en sachant qu'il a été coupé. Un mot seul (« oui ») ne le coupe pas.
+Les mots d'arrêt passent d'abord. Un geste pas encore parti de la réplique coupée ne part pas ; une
+route en cours continue. Il faut un vrai casque : avec les haut-parleurs du PC, Didier s'entend (un
+filtre écarte les phrases faites de ses propres mots, sans garantie).
