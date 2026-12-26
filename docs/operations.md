@@ -1701,7 +1701,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 49, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 66, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -1914,31 +1914,44 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 49 verdicts ≈ 5 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 66 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 
-⚠️ Depuis B5b (26/12), le verdict B4 ci-dessous (« aucune consigne ») est périmé : les bugs pivotent. À refaire au lot B5e.
+**Épreuve des bugs joués (BUGS, lot B2 bis, refaite au lot B5e le 26/12)** — `machines/sim/validate-bugs.sh`,
+verdicts en Python pur dans `machines/sim/bugs_verdicts.py` (testés sans ROS), étude
+[`etudes/etude-bugs-theatraux.md`](etudes/etude-bugs-theatraux.md) §8 et §11.6. Sim NEUVE (`chantiers`,
+régie `jeu-a1`, corps sûr armé), sans modèle ni voix. Durées et instants de pivot sont lus dans les
+fichiers. Les roues se jugent sur `cmd_vel` (la consigne finale des moteurs) et sur la vitesse vraie,
+dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,05 rad/s au plus.
 
-**Épreuve des bugs joués (BUGS, lot B2 bis, 25/12)** — `machines/sim/validate-bugs.sh`, verdicts en
-Python pur dans `machines/sim/bugs_verdicts.py` (testés sans ROS), étude
-[`etudes/etude-bugs-theatraux.md`](etudes/etude-bugs-theatraux.md) §8. Sim NEUVE (`chantiers`,
-régie `jeu-a1`, corps sûr armé). **B7** d'abord (les bugs joués ensuite compteraient dans sa limite
-de 3 par quart d'heure) : séance lancée, route jamais mise (une route coupée par David vaut un « stop »), rien ne sort interrupteur éteint puis sous le
-« stop » de David (20 s chacun), et après « go » un bug sort seul (60 s au plus), annoncé 2 s avant.
-Puis, pour chaque fichier de `bugs-joues/`, lancé par le topic `animation` : **B1** cou ou bras
-parcourt ≥ 10° (`joint_states`) ; **B2** chaque son ordonné sur `audio` et lancé par `audio_node`
-(ligne « load sound » de `robot.log`) sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans
-hors `default` ; **B4** aucune consigne sur `cmd_vel` / `cmd_vel_anim`, position à 2 cm et cap à 2°
-près ; **B5** durée à 1 s près, puis en 1,5 s cou et bras au repos (3°), visage et rubans rendus ;
-**B6** rejoué et coupé vers le milieu : « stop » envoyé au son, tout au repos en moins de 1 s. Une
-séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : rejouée
-(3 essais), puis banc faux (code 2 ; code 1 si un rouge a déjà été constaté), jamais un vert. Un bug ajouté change le nombre attendu
-(6 par bug + 1). Seule :
+- **B7** d'abord (les bugs joués ensuite compteraient dans sa limite de 3 par quart d'heure), Didier sur sa
+  route : rien ne sort interrupteur éteint puis sous le « stop » de David (20 s chacun) ; après « go » un
+  bug sort seul (200 s au plus), annoncé 2 s avant sa halte.
+- **B8**, deux fois (le bug parti seul, puis le plus court lancé de la page) : à zéro en moins de 1 s et
+  avant le premier pivot, pivote vraiment (≥ 20°), repart seul en 45 s au plus.
+- Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**
+  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans hors
+  `default` ; **B4** tourne d'au moins 20°, essieu (10 cm devant `base_link`) à 0,15 m au plus, finit à
+  20° au plus de son cap (modulo 360°), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
+  visage et rubans rendus ; **B9** sa consigne sur `chat_prompt`, une fois, à l'heure ± 0,5 s (aucune
+  pour un bug sans `direction`) ; **B6** rejoué, « stop » de la console en plein pivot : roues à zéro en
+  moins de 0,5 s, le reste au repos en moins de 1 s.
+- **R1** route « on » et **R2** route « off » : pivots purs (ni consigne d'avance, ni avance mesurée) ;
+  **R3** pendant un geste « avancer » : à zéro en 1 s, le bug joue sans roues ; **R4** Route OFF et **R5**
+  curseur à 0 en plein pivot : zéro en 0,5 s jusqu'à la fin prévue ; **R6** bug de la page sous un
+  « stop » : aucune rotation.
+- **B10** : un cylindre posé 0,62 m devant Didier (dans son cercle de pivot, retiré ensuite) : la piste
+  demande (`cmd_vel_anim`), les moteurs ne reçoivent rien, le bug va au bout.
+
+Une séquence de repos lancée par le sélecteur par-dessus une mesure, ou une mesure absente, rend le
+verdict non jugeable : rejoué (3 essais) ou banc faux (code 2 ; code 1 si un rouge a déjà été
+constaté), jamais un vert. Un bug ajouté change le nombre attendu (7 par bug + 10). Seule :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-bugs.sh` (sim neuve, régie `jeu-a1`
 lancée), ou `python3 -m fumee --rev <branche> --epreuves bugs`.
-**Ce que l'épreuve ne dit pas** : qu'un son s'entend (la sim de la fumée n'a pas de carte son, le
-lecteur meurt aussitôt) ni qu'un son en cours s'éteint vraiment — c'est David qui l'écoute.
+**Ce que l'épreuve ne dit pas** : qu'un son s'entend (la sim de la fumée n'a pas de carte son) ; que la
+phrase est dite (B9 juge la consigne) ; la rotation lente à 0,3 rad/s d'un obstacle en zone d'arrêt
+hors du cercle ; rien du vrai robot.
 
 **Épreuve de conversation scriptée (CONV, 16/11)** — `machines/sim/validate-conversation.sh`,
 19 contrôles gravés, seule épreuve où la tête tourne : la sim est relancée avec la surcouche

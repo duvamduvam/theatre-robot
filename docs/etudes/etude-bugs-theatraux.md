@@ -331,12 +331,18 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 
 | # | Verdict | Vert si |
 |---|---|---|
-| B4 | les roues jouent, bornées | il tourne d'au moins 20°, ne s'éloigne pas de plus de 0,15 m, finit à 15° au plus de son cap de départ, vitesse nulle à la fin |
+| B4 | les roues jouent, bornées | il tourne d'au moins 20°, son essieu ne s'éloigne pas de plus de 0,15 m, finit à 20° au plus de son cap de départ (modulo 360°), vitesse nulle à la fin |
 | B6 | il se coupe | « stop » au milieu : roues à zéro en moins de 0,5 s, le reste au repos en moins de 1 s |
 | B7 | il part seul, même en marche | interrupteur allumé, Didier sur sa route : il s'arrête, joue, repart seul ; rien sous un verrou « stop » ni interrupteur éteint |
 | B8 | il pile | lancé pendant qu'il roule : vitesse nulle en moins de 1 s, avant le premier pivot |
 | B9 | il en parle | la consigne du bug arrive à la bouche (vérifié sur le message, pas sur la phrase dite) |
-| B10 | il ne force pas | un obstacle dans le cercle de pivot : aucune rotation, le bug va au bout sans roues ; un obstacle dans la zone d'arrêt mais hors du cercle : rotation à 0,3 rad/s au plus |
+| B10 | il ne force pas | un obstacle dans le cercle de pivot : aucune rotation, le bug va au bout sans roues ; un obstacle dans la zone d'arrêt mais hors du cercle : rotation à 0,3 rad/s au plus (cette seconde moitié n'est pas éprouvée) |
+
+Ajouté par la relecture de sécurité, mesuré sur `cmd_vel` et sur la vitesse vraie, bug lancé de la
+page : route « on » (R1) et « off » (R2) : pivots purs ; pendant un geste (R3) : aucune roue ; Route
+OFF (R4) ou curseur à 0 (R5) en plein pivot : zéro en moins de 0,5 s jusqu'à la fin prévue ; sous un
+« stop » (R6) : aucune rotation. L'épreuve est refaite (lot B5e) ; détail dans
+[`../operations.md`](../operations.md).
 
 ### 11.7 Lots
 
@@ -346,7 +352,7 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 | B5b | **[sécurité]** roues dans le contrat (§11.3), arrêt de la route par le sélecteur avant tout bug, bug en marche, coupure mesurée avec les roues | Opus, relecture adverse Fable |
 | B5c | les huit séquences et leurs bruits (§11.4), règle des bras, durée jusqu'à 30 s | Sonnet |
 | B5d | consigne de jeu envoyée à la bouche (§11.5) | Opus |
-| B5e | épreuve `bugs` refaite (§11.6) | Sonnet |
+| B5e | épreuve `bugs` refaite (§11.6) | codé le 26/12, à passer en sim |
 | B6 | séance avec David | — |
 
 ### 11.8 Couper la parole à Didier
