@@ -4158,10 +4158,43 @@ def test_coupe_parole_attend_la_fin_de_la_phrase(monkeypatch, timeline):
     assert engine._parole == "Va voir le banc"
 
 
-def test_coupe_parole_phrase_entiere_illisible_garde_le_debut(monkeypatch, timeline):
-    engine, *_ = _phrase_longue(monkeypatch, timeline, {DEBUT: "Va voir le banc", ENTIERE: None})
+def test_coupe_parole_phrase_entiere_illisible_garde_les_tranches(monkeypatch, timeline):
+    engine, *_ = _phrase_longue(monkeypatch, timeline, {
+        DEBUT: "Va voir le", FIN: "banc", ENTIERE: None})
     assert engine.run_once() is False
     assert engine._parole == "Va voir le banc"
+
+
+def _deux_phrases(timeline, seconde, *, deja_en_train):
+    """David coupe Didier, puis dit `seconde`. `deja_en_train` : il l'a commencée quand Didier
+    voit la coupure ; sinon le fil de conversation tarde (attente du LLM) et elle est finie."""
+    coupe = threading.Event()
+    mic = GuardMic(timeline, [b"a0", b"a1", b"b0", b"b1"], gates={2: coupe})
+    stt = SttParTranche({b"PREROLLa1": "Va voir le banc", b"PREROLLb1": seconde})
+    engine, mic, player, _lines, ordres = _coupeur(
+        timeline, stt, mic=mic, events=[START, END] * 2,
+        pause=lambda: _wait_until(lambda: mic.reads >= (3 if deja_en_train else 4)))
+    interrompre = player.interrupt
+
+    def interrupt():
+        interrompre()
+        coupe.set()
+    player.interrupt = interrupt
+    assert engine.run_once() is False
+    return engine, ordres
+
+
+@pytest.mark.parametrize("deja_en_train", [True, False])
+def test_coupe_parole_stop_dit_apres_la_phrase_arrete(timeline, deja_en_train):
+    # Relecture du 26/12 : le thread STT s'arrêtait à la première phrase, ce « Stop ! » se perdait.
+    engine, ordres = _deux_phrases(timeline, "Stop !", deja_en_train=deja_en_train)
+    assert ordres == [STOP_DAVID]
+    assert engine._parole is None       # « Va voir le banc » n'est pas servi après l'arrêt
+
+
+def test_coupe_parole_deux_phrases_de_suite_sont_gardees(timeline):
+    engine, ordres = _deux_phrases(timeline, "Et le chien", deja_en_train=True)
+    assert ordres == [] and engine._parole == "Va voir le banc Et le chien"
 
 
 def test_coupe_parole_stop_en_fin_de_phrase_arrete(monkeypatch, timeline):
@@ -4229,14 +4262,14 @@ def test_coupe_parole_le_geste_de_la_replique_coupee_ne_part_pas(timeline, geste
     assert ordres == [] and engine._parole == "Non, plutôt la fontaine"
 
 
-def test_coupe_parole_bruit_sans_fin_l_ecoute_des_stops_continue(monkeypatch, timeline):
+def test_coupe_parole_phrase_trop_longue_jugee_par_ses_tranches(monkeypatch, timeline):
+    # Jamais une longue transcription, qui retiendrait un « Stop ! » dit derrière elle.
     monkeypatch.setattr("didier_vision.ai.ecoute_garde.COUPE_PHRASE_MAX_S", 10 / 32000)
-    stt = SttParTranche({b"PREROLLcccc": "Stop !"})
-    mic = GuardMic(timeline, [b"g0", b"aaaa", b"cccc"], block_when_empty=True)
-    engine, _mic, _player, _lines, ordres = _coupeur(
-        timeline, stt, mic=mic, events=[START, None, None])
+    engine, stt, _lines, _ordres = _phrase_longue(monkeypatch, timeline, {
+        DEBUT: "Va voir le", FIN: "banc", ENTIERE: "jamais transcrite"})
     assert engine.run_once() is False
-    assert ordres == [STOP_DAVID]
+    assert [pcm for pcm, _ in stt.calls] == [DEBUT, FIN]
+    assert engine._parole == "Va voir le banc"
 
 
 def test_coupe_parole_oubliee_si_le_chat_est_coupe(timeline):

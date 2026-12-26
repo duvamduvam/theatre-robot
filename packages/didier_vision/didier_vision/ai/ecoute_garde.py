@@ -84,9 +84,11 @@ GUARD_SEGMENT_MAX_S = 2.5
 COUPE_MOTS_MIN = 2
 # Première tranche plus courte : c'est elle qui fait taire Didier.
 COUPE_TRANCHE_S = 1.5
-# Phrase de David gardée au plus, et attente maximale de sa fin (phrase + transcription).
-COUPE_PHRASE_MAX_S = 20.0
-COUPE_ATTENTE_S = COUPE_PHRASE_MAX_S + 10.0
+# Au-delà, la phrase n'est plus retranscrite en entier (ses tranches suffisent) : une longue
+# transcription retiendrait un « Stop ! » dit derrière elle.
+COUPE_PHRASE_MAX_S = 12.0
+# Attente maximale de la fin de sa phrase et de sa transcription.
+COUPE_ATTENTE_S = 15.0
 # Part des mots entendus que Didier vient de dire à partir de laquelle c'est son écho (sortie sur
 # les haut-parleurs du PC par erreur) : sans ce filtre, il se couperait et se répondrait sans fin.
 COUPE_PART_ECHO = 0.75
@@ -191,11 +193,12 @@ class EcouteGarde:
         # Mots normalisés des phrases que CETTE réplique a déjà envoyées au
         # haut-parleur (cf. note_spoken) — sous `lock`.
         self._spoken: set = set()
-        # Couper la parole (T188) : `coupee` = David a coupé Didier ; `parole` = sa phrase (le
-        # début entendu, remplacé par la phrase entière). Écrits sous `lock`.
+        # Couper la parole (T188) : `coupee` = David a coupé Didier. Ses phrases entières, et les
+        # tranches de celle en cours (gardées si elle échoue au STT). Écrits sous `lock`.
         self._coupe_parole = coupe_parole
         self.coupee = False
-        self.parole: Optional[str] = None
+        self._phrases: list = []
+        self._tranches: list = []
         self.parle = False                  # David est en train de parler (thread lecteur)
         self._finir = threading.Event()     # cf. finir_phrase
         self._stop_reading = threading.Event()
@@ -243,9 +246,16 @@ class EcouteGarde:
         self._transcriber.join(timeout)
         return not self._transcriber.is_alive()
 
+    @property
+    def parole(self) -> Optional[str]:
+        """Ce que David a dit en coupant Didier (None = il ne l'a pas coupé)."""
+        with self.lock:
+            return " ".join(self._phrases + self._tranches) or None
+
     def finir_phrase(self) -> None:
-        """Couper la parole : laisse David finir sa phrase et attend qu'elle soit transcrite
-        (borné). Revient tout de suite s'il ne parle pas."""
+        """Couper la parole : laisse David finir sa phrase et attend que TOUT ce qu'il a dit soit
+        transcrit, un « Stop ! » derrière sa phrase compris (borné). Revient tout de suite s'il ne
+        parle pas."""
         self._finir.set()
         if not self.join_transcriber(COUPE_ATTENTE_S):
             logger.warning("Couper la parole : phrase de David pas transcrite à temps.")
@@ -284,7 +294,7 @@ class EcouteGarde:
         Quelle que soit la sortie (fermeture, flux mort, chat OFF), la tranche
         EN COURS part au STT (B1) : « Stop ! » dit pile en fin de réplique."""
         segment = b""
-        phrase = b""        # la phrase entière (couper la parole), en plus des tranches
+        phrase = b""        # la phrase entière (couper la parole), None si trop longue
         cap = self._cap_debut
         try:
             while not self._stop_reading.is_set():
@@ -313,17 +323,12 @@ class EcouteGarde:
                         cap = self._cap_debut
                     continue
                 segment += frame
-                phrase += frame
+                if phrase is not None:
+                    phrase = phrase + frame if len(phrase) < self._cap_phrase else None
                 if event is not None and event.kind == "speech_end":
                     self._push_fin(segment, phrase)
                     segment = phrase = b""
                     self.parle = False
-                elif self._coupe_parole and len(phrase) >= self._cap_phrase:
-                    # Phrase sans fin (bruit continu) : jugée telle quelle, et l'écoute des mots
-                    # d'arrêt continue (la VAD, restée en SPEECH, ne redirait pas speech_start).
-                    self._push_fin(segment, phrase)
-                    segment = phrase = self._mic.preroll()
-                    self.parle = not self._finir.is_set()
                 elif len(segment) >= cap:
                     # Plafond : la VAD reste en SPEECH, la tranche suivante
                     # repart du pré-roll (chevauchement, cf. GUARD_SEGMENT_MAX_S).
@@ -335,10 +340,10 @@ class EcouteGarde:
                 self._push_fin(segment, phrase)
             self.parle = False
 
-    def _push_fin(self, segment: bytes, phrase: bytes) -> None:
+    def _push_fin(self, segment: bytes, phrase: Optional[bytes]) -> None:
         """Fin de parole : la dernière tranche, et la phrase entière si David peut couper Didier. La
         tranche passe d'abord : un « Stop ! » final n'attend pas la transcription de la phrase."""
-        if not self._coupe_parole:
+        if not self._coupe_parole or phrase is None:
             self._push(segment)
             return
         if segment != phrase:
@@ -367,10 +372,8 @@ class EcouteGarde:
                     logger.warning("Écoute garde : STT en échec (tranche ignorée, la réplique "
                                    "continue).", exc_info=True)
                     text = None
-                if self._handle_text(text):
+                if self._handle_text(text, entiere):
                     return
-            if entiere and self.coupee:
-                return      # la phrase est finie : le tour suivant y répond
 
     def _transcribe(self, segment: bytes) -> str:
         """MÊME STT que l'écoute normale (avec son repli), sans toucher à sa
@@ -384,7 +387,7 @@ class EcouteGarde:
             if saved is not _NO_SOURCE:
                 self._stt.last_source = saved
 
-    def _handle_text(self, text) -> bool:
+    def _handle_text(self, text, entiere: bool = False) -> bool:
         """Décide sur UN texte transcrit (appelé sous `stt_lock`) ; True =
         mot d'arrêt traité (fin du thread STT). Critère LÂCHE (un mot d'arrêt
         présent suffit, I1) : la tranche contient aussi l'écho de Didier.
@@ -401,7 +404,7 @@ class EcouteGarde:
         « Arrêtez ! » l'est (autre forme)."""
         heard_stops = stop_words_in(text)
         if not heard_stops:
-            if has_usable_text(text) and not self._couper(text):
+            if has_usable_text(text) and not self._couper(text, entiere):
                 logger.info("Écoute garde : %r ignoré (pas un mot d'arrêt).", text)
             return False
         with self.lock:
@@ -409,7 +412,7 @@ class EcouteGarde:
         if deja_dit:
             logger.info("Écoute garde : %r ignoré — %s déjà dit par Didier dans cette "
                         "réplique (écho probable).", text, sorted(heard_stops))
-            self._couper(text)      # au casque, la phrase de David compte quand même (T188)
+            self._couper(text, entiere)      # au casque, la phrase de David compte quand même (T188)
             return False
         with self.lock:
             # L'ORDRE D'ABORD, avant toute autre chose (log, coupure du son) :
@@ -432,9 +435,9 @@ class EcouteGarde:
         return True
 
 
-    def _couper(self, text: str) -> bool:
-        """Couper la parole (T188) : Didier se tait et `text` devient la parole de David. La phrase
-        entière arrive après ses tranches et les remplace. False = rien coupé (robot, réplique
+    def _couper(self, text: str, entiere: bool) -> bool:
+        """Couper la parole (T188) : Didier se tait et `text` s'ajoute à la parole de David. La
+        phrase entière arrive après ses tranches et les remplace. False = rien coupé (robot, réplique
         finie, un mot isolé, écho)."""
         with self.lock:
             if not self._coupe_parole or self.closed:
@@ -444,7 +447,12 @@ class EcouteGarde:
                 if (len(mots) < COUPE_MOTS_MIN
                         or len(mots & self._spoken) >= COUPE_PART_ECHO * len(mots)):
                     return False
-            premiere, self.coupee, self.parole = not self.coupee, True, text
+            premiere, self.coupee = not self.coupee, True
+            if entiere:
+                self._phrases.append(text)
+                self._tranches.clear()
+            else:
+                self._tranches.append(text)
             self.interrupted.set()
         if premiere:
             logger.info("David coupe la parole à Didier : %r", text)
