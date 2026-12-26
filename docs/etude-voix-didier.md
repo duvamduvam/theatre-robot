@@ -689,3 +689,12 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   `fichiers` pour cloner les voix du dépôt `kyutai/tts-voices`). Licences lues :
   dons de voix CC0, Alba MacKenna CC BY 4.0 ; Expresso et EARS interdits en
   usage commercial, donc écartés. **Kyutai n'est pas mesuré sur le Pi.**
+- **2026-12-27 — Basculer une voix Kyutai vers Piper : piste retenue pour un
+  essai (accord de David).** Un fichier de voix ne se convertit pas d'un moteur
+  à l'autre, mais Kyutai peut lire des centaines de phrases sur le PC, et Piper
+  s'entraîne dessus (carte graphique du PC), en partant d'une voix française
+  existante. Le Pi garde alors son moteur actuel. Ordre : 1. David choisit une
+  voix ; 2. petit corpus, les phrases mal comprises jetées avec `comprend.py` ;
+  3. essai court d'entraînement et écoute ; 4. corpus complet seulement si
+  l'essai garde le caractère. À risque : intonation plus plate, accent adouci.
+  Durée d'entraînement inconnue, à mesurer à l'étape 3.
