@@ -29,10 +29,9 @@ import soundfile as sf
 import torch
 from scipy import signal
 
+from voix_marrantes import TEXTE  # même texte partout : voix comparables
+
 SORTIE = Path("sorties/kyutai")
-TEXTE = ("Bonjour ! Je suis… euh… Didier. Le robot le plus… le plus "
-         "intelligent. Du quartier. Non. Si ! Attendez. Je redémarre. "
-         "Voilà. Tout va très bien. Enfin… presque.")
 # Voix masculines du catalogue (noms lus dans pocket_tts/utils/utils.py,
 # _ORIGINS_OF_PREDEFINED_VOICES) + estelle, la voix française de référence.
 CATALOGUE = ["estelle", "marius", "javert", "jean", "charles", "paul", "george",
