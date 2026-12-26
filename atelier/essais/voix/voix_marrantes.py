@@ -98,10 +98,18 @@ def tangue(d, segs, t):
 
 
 def etonnee(d, segs, t):
-    """Chaque mot finit en montant : tout l'émerveille, tout est une question."""
+    """Chaque bout de phrase finit en montant : tout l'émerveille.
+
+    La montée ne porte que sur les 400 dernières ms avant une pause. La poser
+    sur chaque segment voisé (première version) faisait onduler la voix à
+    chaque syllabe : David l'a entendu tout de suite (27/12)."""
     d = d.copy()
-    for a, b in segs:
-        d[a:b] += 7 * np.linspace(0, 1, b - a) ** 2
+    for k, (a, b) in enumerate(segs):
+        pause = k + 1 == len(segs) or segs[k + 1][0] - b > 40  # 200 ms
+        if pause:
+            debut = b - 80
+            i = np.arange(max(debut, 0), b)
+            d[i] += 7 * ((i - debut) / 80) ** 2
     return d
 
 

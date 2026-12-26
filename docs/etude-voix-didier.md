@@ -679,3 +679,7 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   whisper `small` retrouve : 25 et 27 % sur deux voix `mls`, 85 à 95 % sur
   toutes les autres. `mls` est retiré du banc. Huit mélanges timbre × mélodie :
   82 à 89 %. Gilles avale « Oui, vous ». À écouter par David.
+- **2026-12-27 — « Tout l'émerveille » ondulait.** Écoute de David : la voix
+  fait des vagues. Cause : la montée était posée sur chaque segment voisé, donc
+  presque à chaque syllabe. Elle ne porte plus que sur les 400 dernières ms
+  avant une pause.
