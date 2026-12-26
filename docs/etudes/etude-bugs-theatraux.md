@@ -306,11 +306,11 @@ lui-même. Un « off » sur `route` vient toujours de David ; la halte et l'aban
 | Bancs de simulation (`machines/sim/`) | jouent David |
 
 **Fichier hors contrat (T196, 26/12).** Un fichier posé à la main dans `bugs-joues/` n'était jugé par personne avant
-de jouer. `animations_node` rejuge maintenant le type, la durée et les roues au moment de jouer, avec les règles du
-contrat ; hors contrat, il refuse et la séquence en cours continue. Et le sélecteur relit son inventaire quand un
-fichier du dossier a changé, pour surveiller aussi un bug ajouté ou modifié en marche. Reste un écart : un fichier
-aux roues correctes, refusé pour autre chose (son trop long, bras levé), est joué si on le demande par son nom, sans
-surveillance du sélecteur ; la page ne le propose pas.
+de jouer. `animations_node` rejuge maintenant le type, la durée, les roues, le relais, le cou et les bras au moment de jouer, avec les
+règles du contrat ; hors contrat, ou rangé hors du dossier, il refuse et la séquence en cours continue. Et le sélecteur relit son inventaire quand un
+fichier du dossier a changé, pour surveiller aussi un bug ajouté ou modifié en marche. Un fichier
+refusé pour son seul son ou sa lumière est joué si on le demande par son nom : le sélecteur ne le propose pas, mais il
+surveille et coupe tous les noms du dossier.
 
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation

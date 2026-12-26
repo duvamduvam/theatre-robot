@@ -229,11 +229,13 @@ class AnimationManager(AbstractJsonActions):
             #self.duration = 0
             return {}
 
-        # T196 (26/12) : un fichier posé à la main dans bugs-joues/ n'a été jugé par personne. Hors contrat
-        # (durée, roues), il n'est pas joué ; la séquence en cours continue.
+        # T196 (26/12) : un fichier posé à la main dans bugs-joues/ n'a été jugé par personne. Hors contrat, ou
+        # rangé ailleurs (le sélecteur ne surveille que ce dossier), il n'est pas joué ; la séquence en cours continue.
         dossier = self.chemins_sequences.get(animation[NAME], "").split("/")[0]
         if bugs_joues.est_bug_joue(animation) or dossier == bugs_joues.DOSSIER:
             erreurs = bugs_joues.verifier_deroule(animation)
+            if dossier != bugs_joues.DOSSIER:
+                erreurs.append("hors du dossier {}/".format(bugs_joues.DOSSIER))
             if erreurs:
                 logging.warning("bug joué %s NON JOUÉ, hors contrat : %s", animation[NAME], " ; ".join(erreurs))
                 return {}

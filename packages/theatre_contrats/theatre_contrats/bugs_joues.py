@@ -335,7 +335,7 @@ def _duree_ms(sequence: Dict[str, Any]) -> Optional[float]:
 
 
 def verifier_deroule(sequence: Dict[str, Any]) -> List[str]:
-    """Ce qui borne le MOUVEMENT DE LA BASE : le type, la durée et la piste roues, forme comprise. Sans aucune
+    """Tout ce qui borne le MOUVEMENT : type, durée, roues, relais, cou et bras, forme comprise. Sans aucune
     référence (sons, expressions) : animations_node le rejuge au moment de jouer (T196), un fichier posé à la
     main n'étant passé ni par l'écrivain du robot ni par l'inventaire."""
     erreurs = []
@@ -350,6 +350,11 @@ def verifier_deroule(sequence: Dict[str, Any]) -> List[str]:
     if "wheels" in sequence:
         erreurs += donnees.verifier_piste("wheels", sequence["wheels"], duree_ms, {})
     _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
+    for piste in PISTES_INTERDITES:
+        if piste in sequence:
+            erreurs.append("piste {} interdite dans un bug joué (même vide)".format(piste))
+    _verifier_corps(sequence, erreurs)
+    _verifier_bras_seul(sequence, duree_ms, erreurs)
     return erreurs
 
 
@@ -360,14 +365,9 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
         return ["bug joué : objet JSON attendu"]
     erreurs = verifier_deroule(sequence)
     duree_ms = _duree_ms(sequence)
-    for piste in PISTES_INTERDITES:
-        if piste in sequence:
-            erreurs.append("piste {} interdite dans un bug joué (même vide)".format(piste))
     if not isinstance(sequence.get(MARQUE_VRAI_ROBOT), bool):
         erreurs.append("{} : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)".format(
             MARQUE_VRAI_ROBOT))
-    _verifier_corps(sequence, erreurs)
-    _verifier_bras_seul(sequence, duree_ms, erreurs)
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):
         erreurs.append("desc : texte non vide de {} caractères au plus".format(DESC_MAX_CHARS))

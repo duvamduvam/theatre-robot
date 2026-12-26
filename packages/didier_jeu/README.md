@@ -66,7 +66,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 - `repertoire.bugs_joues(sequences_dir)` rend l'inventaire (acceptés, refusés avec raisons) ;
   `jeu_node` le journalise au démarrage (`bugs_joues`, `bugs_refuses` de la ligne `demarrage`).
   Il donne les acceptés au sélecteur, et relit l'inventaire quand une séquence change en scène et qu'un fichier de
-  `bugs-joues/` a été ajouté ou modifié (T196) ; un bug connu n'est jamais oublié.
+  `bugs-joues/` a été ajouté ou modifié (T196) ; tous les noms du dossier sont surveillés, refusés compris.
 - **Joués par l'ennui** (I1b ; règles pures dans `bug.py`, chiffres sous `bug` de `reglages.yaml`) : dû et
   permis, un bug prend la place de l'expression spontanée. Il est **annoncé 2 s** sur `jeu/intention`
   (« BUG JOUÉ dans 2 s : … »), puis joué (ligne `bug_joue` du journal).

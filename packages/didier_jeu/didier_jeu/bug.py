@@ -65,10 +65,10 @@ vieille de plus de bug.vitesse_perimee_s bloque et coupe de même (le vrai robot
 """
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, FrozenSet, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
-from theatre_contrats.bugs_joues import BugJoue
+from theatre_contrats.bugs_joues import DUREE_MAX_MS, BugJoue
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
                                         CHAT_MOVE_ORIGINE_DIDIER)
 
@@ -103,6 +103,9 @@ class Bugs:
     def __init__(self, reglages) -> None:
         self.r = reglages
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
+        # Noms des fichiers de bugs-joues/ vus depuis le démarrage, refusés compris (posé par le node) : jamais
+        # proposés s'ils sont refusés, mais animations_node peut les jouer à la demande, donc surveillés (T196).
+        self.surveilles: FrozenSet[str] = frozenset()
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
@@ -213,6 +216,9 @@ class Bugs:
                              min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
             self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
+        if bug is None and nom in self.surveilles:     # durée inconnue : la plus longue qu'animations_node accepte
+            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DUREE_MAX_MS / 1000.0,
+                          direction=None, direction_ms=None, pistes=())
         if bug is None:
             return
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)

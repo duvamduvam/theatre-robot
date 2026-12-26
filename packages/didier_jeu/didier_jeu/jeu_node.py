@@ -154,9 +154,11 @@ def main(args=None):
                 # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
                 # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
-                    self._fichiers_bugs = fichiers_bugs(p("sequences_dir"))   # avant la lecture
+                    fichiers = fichiers_bugs(p("sequences_dir"))   # avant la lecture
+                    self.sel.bugs.surveilles = frozenset(fichiers)
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
+                    self._fichiers_bugs = fichiers      # en dernier : une lecture ratée sera refaite
                     self.sel.bugs.a_refaire = self._bugs_a_refaire
                     demarrage["bugs_joues"] = [b.id for b in inventaire.acceptes]
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
@@ -198,8 +200,8 @@ def main(args=None):
         def _relire_bugs(self):
             """Fichier de bugs-joues/ ajouté ou modifié depuis le démarrage (T196) : inventaire relu, sinon le bug
             jouerait sans surveillance, ou sur son ancienne durée. À chaque changement de séquence, jamais au tick ;
-            rien n'est lu si aucun fichier n'a changé. Aucun bug n'est oublié : effacé ou devenu illisible,
-            animations_node en joue encore la version qu'il a en mémoire."""
+            rien n'est lu si aucun fichier n'a changé. Effacé ou refusé, un bug n'est plus proposé mais reste
+            surveillé : animations_node en joue encore la version qu'il a en mémoire."""
             dossier = self.get_parameter("sequences_dir").value
             try:
                 fichiers = fichiers_bugs(dossier)
@@ -209,7 +211,8 @@ def main(args=None):
                     self.sel.bugs_connus |= fichiers.keys()
                 else:
                     bugs = self.sel.bugs
-                    bugs.inventaire = tuple({b.id: b for b in bugs.inventaire + bugs_joues(dossier).acceptes}.values())
+                    bugs.surveilles |= fichiers.keys()
+                    bugs.inventaire = bugs_joues(dossier).acceptes
                 self._fichiers_bugs = fichiers
             except Exception as e:  # noqa: BLE001 — un callback qui lève tuerait le node ; l'inventaire connu reste
                 self.get_logger().error(f"bugs joués relus : {e!r}")

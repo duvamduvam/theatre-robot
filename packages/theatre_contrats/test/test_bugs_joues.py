@@ -361,14 +361,19 @@ def test_chaque_scene_a_son_silence(nom, debut, fin, pistes):
 
 
 def test_le_deroule_se_juge_sans_reference():
-    """T196 : ce qu'animations_node rejuge au moment de jouer. Ni sons, ni visage, ni cou."""
+    """T196 : ce qu'animations_node rejuge au moment de jouer. Pas ce qui demande une référence : le son existe-t-il, `desc`."""
     assert bugs_joues.verifier_deroule(BUG) == []
-    assert bugs_joues.verifier_deroule(dict(BUG, audios=[[0, "inconnu.wav"]], faces=[], neck=[[0, 9]], desc="")) == []
-    assert bugs_joues.verifier_deroule({"wheels": "avance"}) == [
+    assert bugs_joues.verifier_deroule(dict(BUG, audios=[[0, "inconnu.wav"]], desc="")) == []
+    assert bugs_joues.verifier_deroule({"wheels": "avance"})[:4] == [
         "types : 'bug-joue' absent (tout fichier de bugs-joues/ est un bug joué)",
         "champ 'duration' (ms > 0) obligatoire", "piste wheels : liste attendue", PAS_DE_ROUES]
     assert bugs_joues.verifier_deroule(dict(BUG, duration=30_001)) == [
         "duration 30001 ms au-delà de 30000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]
+    assert bugs_joues.verifier_deroule(dict(BUG, relay=[])) == ["piste relay interdite dans un bug joué (même vide)"]
+    assert bugs_joues.verifier_deroule(dict(BUG, neck=[[0, 0.9], [0.5, 0.5]])) == [
+        "neck[0] : 0.9 hors de 0.33..0.66 (30° de chaque côté du centre)"]
+    assert bugs_joues.verifier_deroule(dict(BUG, right_arm=[[0, 99], [0.9, "stop"]])) == [
+        "right_arm : levé seul à l'horizontale pendant 3600 ms à partir de 0 ms, au-delà de 500 ms (BRAS_SEUL_MAX_MS)"]
 
 
 def test_une_faute_de_forme_des_roues_n_est_dite_qu_une_fois(data_dir):

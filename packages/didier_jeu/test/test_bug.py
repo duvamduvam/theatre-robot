@@ -1502,7 +1502,34 @@ def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, 
 
     (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
     (dossier / "tic.json").write_text("{")
-    assert en_scene("neuf") == ("neuf", 4.0) and en_scene("tic") == ("tic", 8.0) and len(lectures) == 2
+    assert en_scene("neuf") == ("neuf", 30.0) and en_scene("tic") == ("tic", 30.0) and len(lectures) == 2
+    assert {"neuf", "tic"}.isdisjoint(b.id for b in bugs.inventaire)      # surveillés, plus jamais proposés
+
+
+def test_un_bug_refuse_des_le_demarrage_est_coupe_comme_les_autres(monkeypatch, tmp_path):
+    """Un son absent suffit à le faire refuser ; animations_node le joue quand même à la demande."""
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    fichier = tmp_path / "json" / "sequences" / "bugs-joues" / "tic.json"
+    fichier.write_text(json.dumps(dict(json.loads(fichier.read_text()), audios=[[0, "absent.wav"]])))
+    sel = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences")).sel
+    assert "tic" not in [b.id for b in sel.bugs.inventaire]
+    sel.bugs.stop(1.0, de_david=True)
+    sel.vider_sorties()
+    sel.sur_animation_state("tic", 10.0)
+    sel.tick(10.1)
+    assert ("animation", False) in sel.vider_sorties()
+
+
+def test_un_inventaire_rate_au_demarrage_est_relu(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    registre = tmp_path / "json" / "expressions.json"
+    bon = registre.read_text()
+    registre.write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert noeud.sel.bugs.inventaire == () and "tic" in noeud.sel.bugs.surveilles
+    registre.write_text(bon)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert [b.id for b in noeud.sel.bugs.inventaire] == BUGS
 
 
 def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):

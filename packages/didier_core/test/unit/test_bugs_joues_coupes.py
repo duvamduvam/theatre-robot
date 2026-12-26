@@ -124,6 +124,9 @@ def depot(tmp_path, monkeypatch):
     ({"duration": 31_000}, "DUREE_MAX_MS"),
     ({"duration": "4000"}, "champ 'duration' (ms > 0) obligatoire"),
     ({"types": ["random"]}, "types : 'bug-joue' absent"),
+    ({"relay": []}, "piste relay interdite"),
+    ({"right_arm": [[0.1, 99], [0.9, "stop"]], "left_arm": None}, "levé seul"),
+    ({"neck": [[0.1, 20], [0.5, 80]]}, "la dernière image doit ramener"),
 ])
 def test_un_bug_hors_contrat_n_est_pas_joue(depot, caplog, champs, faute):
     """Présent au démarrage, ou retouché ensuite sur le disque : refusé, la séquence en cours continue."""
@@ -139,8 +142,10 @@ def test_un_bug_hors_contrat_n_est_pas_joue(depot, caplog, champs, faute):
         assert len(dit) == 1 and dit[0].startswith("bug joué %s NON JOUÉ, hors contrat : " % nom) and faute in dit[0]
 
 
-def test_la_marque_seule_suffit_a_juger_un_bug_range_ailleurs(depot):
-    depot("ailleurs", wheels=[[0.25, [0.2, 0.2]], [0.45, [0, 0]]])
+@pytest.mark.parametrize("roues", [PIVOT, [[0.25, [0.2, 0.2]], [0.45, [0, 0]]]], ids=["conforme", "avance"])
+def test_un_bug_range_hors_du_dossier_n_est_pas_joue(depot, roues):
+    """Personne ne le surveillerait : le sélecteur et le mode dégradé ne connaissent que bugs-joues/."""
+    depot("ailleurs", wheels=roues)
     manager = AnimationManager(config, RobotJsonManager(config))
     manager.update({ANIMATION: "ailleurs"})
     assert manager.state_name() == ""
