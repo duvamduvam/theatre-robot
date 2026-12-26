@@ -2,6 +2,7 @@
 """Générateur du monde « nantes » : le parcours Nefs -> Titan grise à l'ÉCHELLE 1.
 
     python3 gen.py <dossier des sources>     (rempli par telecharge.py)
+    python3 gen.py <dossier des sources> --geometrie     (sans repeindre le sol : plus rapide)
 
 Écrit worlds/nantes.sdf et models/nantes/ (maillages GLB, textures JPG/PNG).
 Repère du monde : x = est, y = nord (Lambert 93), z = 0 au niveau du quai, origine = départ.
@@ -17,12 +18,14 @@ from pathlib import Path
 
 import mapbox_earcut as earcut
 import numpy as np
+import yaml
 from PIL import Image
 from scipy import ndimage as nd
-from shapely import contains_xy
+from shapely import contains_xy, get_parts, line_merge
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
+import objets
 import textures as tx
 from maillage import Maille, ecrit_glb
 
@@ -234,8 +237,9 @@ for a in np.arange(np.floor(xs0 / LONG) * LONG, xs1, LONG):
             M(nom).ajoute(np.c_[v, np.zeros(len(v))], [Z] * len(v), (v - (a, b)) / LONG, f)
         matieres[nom] = dict(tex=f"{nom}.jpg", rug=.88)
 n_cases = len(cases)
-with ThreadPoolExecutor(4) as ex:
-    list(ex.map(lambda q: peint_case(*q), cases))
+if "--geometrie" not in sys.argv:                 # le sol peint est l'étape lente : gardé tel quel si on ne touche qu'aux objets
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda q: peint_case(*q), cases))
 
 # Quai : mur de rive, couronnement de pierre, garde-corps rouillé le long du parcours.
 for p in polys(terre):
@@ -703,6 +707,21 @@ for k, c in enumerate(TEINTES):
     matieres[f"feuilles_{k}"] = dict(tex=f"feuilles_{k}.png", rug=.9, deux=True)
     matieres[f"tronc_{k}"] = dict(couleur=(.21, .17, .13), rug=.95)
 
+# ---- bordure de quai : 12 cm, comme dans `chantiers` ; sans elle un « tour » finirait dans l'eau ----
+bordure = []
+for ligne in get_parts(line_merge(rive.intersection(trace.buffer(45)))):
+    pts = np.asarray(ligne.simplify(.15).coords)
+    for a, b in zip(pts, pts[1:]):
+        d = b - a
+        L = hypot(*d)
+        if L < .05:
+            continue
+        g = np.array((-d[1], d[0])) / L * .15
+        m_ = (a + b) / 2
+        m_ = m_ + g if terre.contains(Point(m_ + g)) else m_ - g    # posée côté terre
+        bordure.append((*m_, .06, atan2(d[1], d[0]), L, .3, .12))
+        M("beton").boite((*m_, .06), (L, .3, .12), ((*(d / L), 0), (-d[1] / L, d[0] / L, 0), Z))
+
 # ---- textures partagées -------------------------------------------------------------------------
 for dst, n, ch in (("beton", "Concrete034", "Color"), ("beton_n", "Concrete034", "NormalGL"), ("rouille", "Rust004", "Color"),
                    ("planches", "Planks021", "Color"), ("planches_n", "Planks021", "NormalGL")):
@@ -773,8 +792,52 @@ sol.append((*(gg + (-8, 18)), -.25, 0, 40, 40, .5))
 FROT = "<surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>"
 col = lambda n, q, s="": (f'<collision name="{n}"><pose>{f3(*q[:3])} 0 0 {q[3]:.5f}</pose><geometry><box><size>{f3(*q[4:])}</size></box>'
                           f"</geometry>{s}</collision>")
+# ---- objets du jeu, partenaire et itinéraire de la répétition -------------------------------------
+points = [trace.interpolate(q).coords[0] for q in np.arange(5, trace.length, 10)]
+ann_s = 14 + 2 * (quai.length - 105) / 17                          # le troisième anneau
+monuments = {"nefs": nefs_p, "elephant": Polygon([E(a, b, 0)[:2] for a, b in ((-11.5, -3), (9.5, -3), (9.5, 3), (-11.5, 3))]),
+             "carrousel": Point(cx).buffer(10.6), "grue_jaune": Point(gj).buffer(7.4), "hangar_bananes": hab_p,
+             "titan_grise": Point(gg).buffer(9.2), "anneaux": Point(quai.interpolate(ann_s)).buffer(0.01),
+             "loire": quai.interpolate(ann_s + 90)}
+p, p2 = (np.asarray(quai.interpolate(q).coords[0]) for q in (ann_s, ann_s + .5))
+drt = np.array((p2[1] - p[1], p[0] - p2[0])) / .5                    # vers la Loire
+r = 1.0
+while terre.contains(Point(p + drt * r)) and r < 30:
+    r += .1
+monuments["anneaux"] = LineString([p + drt * (r - .55 - 2.2), p + drt * (r - .55 + 2.2)]).buffer(.25, cap_style="flat")
+pois, objets_xml = objets.place(PKG.parent / "didier_rehearsal/config/chantiers.yaml", PKG / "worlds/chantiers.sdf",
+                                trace, points, terre, collisions + bordure, monuments)
+route = {"name": "nantes", "waypoints": [[round(x, 2), round(y, 2)] for x, y in points], "pois": [objets.arrondi(q) for q in pois]}
+(PKG.parent / "didier_rehearsal/config/nantes.yaml").write_text(
+    "# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : ne pas éditer. Textes des objets : chantiers.yaml.\n"
+    + yaml.safe_dump(route, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None), encoding="utf8")
+
+# Partenaire : silhouette de 1,75 m (tubes), origine à 0,85 m comme le cylindre de `chantiers` ; même collision.
+CORPS = {"p_jean": ((.12, .16, .28), [([(0, s * .1, .06), (.01, s * .1, .5), (0, s * .09, .92)], [.055, .07, .095]) for s in (-1, 1)]),
+         "p_veste": ((.16, .42, .22), [([(0, 0, .86), (0, 0, 1.1), (0, 0, 1.36), (0, 0, 1.48)], [.17, .165, .2, .09])]
+                     + [([(0, s * .2, 1.42), (.02, s * .27, 1.14), (.08, s * .26, .9)], [.065, .055, .045]) for s in (-1, 1)]),
+         "p_peau": ((.72, .52, .42), [([(0, 0, 1.46), (.01, 0, 1.53)], [.055, .055]),
+                    ([(.01, 0, 1.52 + .24 * k) for k in np.linspace(0, 1, 9)], [.03, .07, .09, .098, .1, .1, .095, .075, .02])]
+                    + [([(.08, s * .26, .9), (.1, s * .26, .8)], [.045, .035]) for s in (-1, 1)]),
+         "p_cheveux": ((.10, .07, .05), [([(-.02, 0, 1.64 + .14 * k) for k in np.linspace(0, 1, 6)], [.098, .107, .107, .1, .08, .02])]),
+         "p_chaussure": ((.05, .05, .05), [([(-.08, s * .1, .05), (.05, s * .1, .05), (.17, s * .1, .04)], [.05, .055, .035]) for s in (-1, 1)])}
+corps_p = []
+for nom, (couleur, tubes) in CORPS.items():
+    m = Maille()
+    for axe, rayons in tubes:
+        m.tube([np.array(q) - Z * .85 for q in axe], rayons, 14)
+    ecrit_glb(SORTIE / f"meshes/{nom}.glb", m)
+    matieres[nom] = dict(couleur=couleur, rug=.8)
+    corps_p.append(visuel(nom, nom, nom))
+PARTENAIRE = f"""<model name="partenaire"><static>true</static><pose>-3 -3 0.85 0 0 0</pose><link name="corps">
+<collision name="collision"><geometry><cylinder><radius>0.25</radius><length>1.7</length></cylinder></geometry>{FROT}</collision>
+{chr(10).join(corps_p)}
+</link></model>"""
+
 corps = "\n".join(visuels)
-cx_ = "\n".join([col(f"sol_{i}", q, FROT) for i, q in enumerate(sol)] + [col(f"c_{i}", q) for i, q in enumerate(collisions)])
+cx_ = "\n".join(col(f"c_{i}", q) for i, q in enumerate(collisions))
+sol_ = "\n".join(col(f"sol_{i}", q, FROT) for i, q in enumerate(sol))
+bord_ = "\n".join(col(f"b_{i}", q) for i, q in enumerate(bordure))
 SDF = f"""<?xml version="1.0"?>
 <!-- GÉNÉRÉ par outils/monde_nantes/gen.py : ne pas éditer à la main.
      Le parcours Nefs -> Titan grise à l'échelle 1. Le monde s'appelle `stage` (contrat du pont LED).
@@ -794,9 +857,18 @@ SDF = f"""<?xml version="1.0"?>
 {corps}
 {cx_}
 </link></model>
+<!-- `esplanade` : le nom du SOL pour didier_rehearsal/tools/compute_tours.py (on roule dessus). -->
+<model name="esplanade"><static>true</static><link name="sol">
+{sol_}
+</link></model>
+<model name="bordure_quai"><static>true</static><link name="bordure">
+{bord_}
+</link></model>
 <model name="arbres"><static>true</static><link name="arbres">
 {chr(10).join(arb)}
 </link></model>
+{chr(10).join(objets_xml)}
+{PARTENAIRE}
 </world>
 </sdf>
 """
@@ -813,10 +885,5 @@ for n, (s, d) in DEPARTS.items():
     lignes.append(f'{n}: {{x: {p[0]:.2f}, y: {p[1]:.2f}, lacet: {atan2(*(p2 - p)[::-1]):.4f}, s: {s}, nom: "{d}"}}')
 (PKG / "worlds/nantes.departs.yaml").write_text("\n".join(lignes) + "\n", encoding="utf8")
 
-route = ["# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : le tracé du monde `nantes`, un point tous les 10 m.",
-         "# Essai : pas encore d'objets du jeu (pois), seulement le chemin.", "name: nantes", "waypoints:"]
-route += [f"  - [{x:.2f}, {y:.2f}]" for x, y in (trace.interpolate(q).coords[0] for q in np.arange(5, trace.length, 10))]
-(PKG.parent / "didier_rehearsal/config/nantes.yaml").write_text("\n".join(route) + "\npois: []\n", encoding="utf8")
-
 print(f"tracé {trace.length:.0f} m, {n_bat} bâtiments, {len(arbres)} arbres, {len(gardes)} lampadaires, "
-      f"{len(collisions)} collisions, {total} triangles hors arbres, {n_cases} cases de couloir")
+      f"{len(collisions)} collisions, {len(bordure)} bordures, {total} triangles hors arbres, {n_cases} cases de couloir, {len(pois)} objets du jeu")

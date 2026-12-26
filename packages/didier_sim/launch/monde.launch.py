@@ -16,13 +16,13 @@ Première action : REFUS si ROS_DOMAIN_ID ≠ 43. Tout tourne en use_sim_time (h
 bridgée depuis gz). Namespace (lot L1b) : tout vit sous /<ROBOT_NAME>/ ; la CLI ne suit PAS
 (préfixer /didier/… dans `ros2 topic pub`).
 """
+import math
 import os
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, AppendEnvironmentVariable, GroupAction, IncludeLaunchDescription, OpaqueFunction
-from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (Command, EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution,
                                   PythonExpression)
@@ -43,7 +43,7 @@ POSE_LIDAR_DEFAUT = ("0.33", "0.0", "0.02", "0.0")
 
 # Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
 # l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.
-MONDES_AVEC_PARTENAIRE = ("chantiers", "stage")
+MONDES_AVEC_PARTENAIRE = ("chantiers", "stage", "nantes")
 
 
 def _pose_depart(monde, depart):
@@ -64,14 +64,27 @@ def _pose_depart(monde, depart):
 
 
 def _spawn(context):
-    x, y, lacet = _pose_depart(LaunchConfiguration("world").perform(context), LaunchConfiguration("depart").perform(context))
-    return [Node(
+    monde = LaunchConfiguration("world").perform(context)
+    x, y, lacet = _pose_depart(monde, LaunchConfiguration("depart").perform(context))
+    noeuds = [Node(
         package="ros_gz_sim",
         executable="create",
         arguments=["-topic", "robot_description", "-name", "dadou_robot",
                    "-x", str(x), "-y", str(y), "-z", SPAWN_Z, "-Y", str(lacet)],
         output="screen",
     )]
+    if monde in MONDES_AVEC_PARTENAIRE:
+        # Partenaire de scène simulé (lot T101) : déplace le modèle `partenaire` à la direction tenue aux
+        # flèches de la page scène (sim/partenaire_cmd), publie sa position sur scene/partenaire. Refus hors
+        # domaine 43 dans le nœud. Il part à la même place PAR RAPPORT au robot (3 m derrière, 3 m à sa droite).
+        c, s = math.cos(lacet), math.sin(lacet)
+        noeuds.append(Node(
+            package="didier_sim",
+            executable="partenaire_sim_node",
+            parameters=[{"use_sim_time": True, "depart_x": x - 3.0 * c + 3.0 * s, "depart_y": y - 3.0 * s - 3.0 * c}],
+            output="screen",
+        ))
+    return noeuds
 
 
 def _pose_lidar():
@@ -213,18 +226,6 @@ def generate_launch_description():
                 executable="passant_sim_node",
                 parameters=[{"use_sim_time": True}],
                 output="screen",
-            ),
-
-            # Partenaire de scène simulé (lot T101) : déplace le cylindre `partenaire` à la direction
-            # tenue aux flèches de la page scène (sim/partenaire_cmd), publie sa position sur
-            # scene/partenaire. Refus hors domaine 43 dans le nœud. Seulement dans un monde qui a le modèle.
-            Node(
-                package="didier_sim",
-                executable="partenaire_sim_node",
-                parameters=[{"use_sim_time": True}],
-                output="screen",
-                condition=IfCondition(PythonExpression(
-                    ["'", LaunchConfiguration("world"), "' in ", repr(MONDES_AVEC_PARTENAIRE)])),
             ),
 
             # Matériel simulé — LED (matériaux émissifs gz, cf. didier_sim_lib/leds_logic.py) :

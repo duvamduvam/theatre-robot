@@ -194,7 +194,8 @@ def test_aucun_launch_de_monde_ne_demarre_un_executable_du_robot():
         assert not _executables_lances(launch) & INTERDITS_MONDE, launch.name
     entree = (SIM / "monde" / "entree.sh").read_text(encoding="utf-8")
     assert [l for l in entree.splitlines() if "ros2 launch" in l and not l.lstrip().startswith("#")] == [
-        "exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false}"]
+        "exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false}"
+        " ${DEPART:+depart:=$DEPART}"]
 
 
 def test_seul_monde_porte_gazebo():

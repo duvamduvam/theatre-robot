@@ -1,120 +1,381 @@
-# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : le tracé du monde `nantes`, un point tous les 10 m.
-# Essai : pas encore d'objets du jeu (pois), seulement le chemin.
+# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : ne pas éditer. Textes des objets : chantiers.yaml.
 name: nantes
 waypoints:
-  - [1.69, -4.70]
-  - [5.08, -14.11]
-  - [8.47, -23.52]
-  - [7.26, -33.25]
-  - [5.20, -43.03]
-  - [3.14, -52.82]
-  - [1.08, -62.61]
-  - [-4.13, -71.11]
-  - [-9.49, -79.56]
-  - [-14.84, -88.00]
-  - [-21.99, -93.86]
-  - [-31.77, -95.97]
-  - [-41.55, -98.07]
-  - [-51.32, -100.18]
-  - [-61.10, -102.28]
-  - [-70.87, -104.39]
-  - [-80.65, -106.49]
-  - [-90.40, -108.70]
-  - [-100.15, -110.94]
-  - [-109.89, -113.18]
-  - [-119.64, -115.42]
-  - [-129.39, -117.66]
-  - [-139.13, -119.90]
-  - [-148.88, -122.13]
-  - [-158.63, -124.37]
-  - [-168.37, -126.60]
-  - [-178.12, -128.83]
-  - [-187.87, -131.06]
-  - [-197.62, -133.28]
-  - [-207.37, -135.51]
-  - [-217.12, -137.74]
-  - [-226.87, -139.97]
-  - [-236.61, -142.20]
-  - [-246.36, -144.43]
-  - [-256.11, -146.65]
-  - [-265.87, -148.86]
-  - [-275.63, -151.03]
-  - [-285.39, -153.20]
-  - [-295.15, -155.37]
-  - [-304.91, -157.54]
-  - [-314.67, -159.71]
-  - [-324.44, -161.87]
-  - [-334.21, -164.01]
-  - [-343.97, -166.15]
-  - [-353.74, -168.29]
-  - [-363.51, -170.42]
-  - [-373.28, -172.56]
-  - [-383.05, -174.70]
-  - [-392.81, -176.86]
-  - [-402.57, -179.06]
-  - [-412.32, -181.27]
-  - [-422.08, -183.47]
-  - [-431.83, -185.67]
-  - [-441.59, -187.87]
-  - [-451.33, -190.12]
-  - [-460.73, -193.51]
-  - [-470.14, -196.91]
-  - [-479.54, -200.31]
-  - [-488.02, -204.80]
-  - [-492.94, -213.51]
-  - [-497.87, -222.21]
-  - [-502.79, -230.92]
-  - [-507.71, -239.62]
-  - [-512.63, -248.33]
-  - [-517.56, -257.03]
-  - [-522.48, -265.74]
-  - [-527.40, -274.44]
-  - [-532.32, -283.15]
-  - [-537.25, -291.85]
-  - [-542.17, -300.55]
-  - [-547.09, -309.26]
-  - [-552.01, -317.96]
-  - [-556.94, -326.67]
-  - [-561.86, -335.37]
-  - [-566.78, -344.08]
-  - [-571.63, -352.82]
-  - [-576.42, -361.60]
-  - [-581.21, -370.38]
-  - [-586.00, -379.16]
-  - [-590.78, -387.94]
-  - [-595.57, -396.72]
-  - [-600.36, -405.50]
-  - [-605.15, -414.28]
-  - [-609.90, -423.08]
-  - [-614.64, -431.88]
-  - [-619.39, -440.68]
-  - [-624.14, -449.48]
-  - [-628.89, -458.28]
-  - [-633.64, -467.08]
-  - [-638.38, -475.88]
-  - [-643.13, -484.68]
-  - [-647.88, -493.48]
-  - [-652.63, -502.29]
-  - [-657.38, -511.09]
-  - [-662.12, -519.89]
-  - [-666.87, -528.69]
-  - [-671.62, -537.49]
-  - [-676.37, -546.29]
-  - [-681.12, -555.09]
-  - [-685.86, -563.89]
-  - [-690.61, -572.69]
-  - [-695.36, -581.49]
-  - [-700.11, -590.30]
-  - [-704.85, -599.10]
-  - [-709.60, -607.90]
-  - [-714.35, -616.70]
-  - [-719.10, -625.50]
-  - [-723.85, -634.30]
-  - [-728.24, -643.23]
-  - [-730.14, -653.05]
-  - [-732.04, -662.86]
-  - [-733.94, -672.68]
-  - [-730.28, -681.93]
-  - [-726.43, -691.16]
-  - [-722.59, -700.39]
-pois: []
+- [1.69, -4.7]
+- [5.08, -14.11]
+- [8.47, -23.52]
+- [7.26, -33.25]
+- [5.2, -43.03]
+- [3.14, -52.82]
+- [1.08, -62.61]
+- [-4.13, -71.11]
+- [-9.49, -79.56]
+- [-14.84, -88.0]
+- [-21.99, -93.86]
+- [-31.77, -95.97]
+- [-41.55, -98.07]
+- [-51.32, -100.18]
+- [-61.1, -102.28]
+- [-70.87, -104.39]
+- [-80.65, -106.49]
+- [-90.4, -108.7]
+- [-100.15, -110.94]
+- [-109.89, -113.18]
+- [-119.64, -115.42]
+- [-129.39, -117.66]
+- [-139.13, -119.9]
+- [-148.88, -122.13]
+- [-158.63, -124.37]
+- [-168.37, -126.6]
+- [-178.12, -128.83]
+- [-187.87, -131.06]
+- [-197.62, -133.28]
+- [-207.37, -135.51]
+- [-217.12, -137.74]
+- [-226.87, -139.97]
+- [-236.61, -142.2]
+- [-246.36, -144.43]
+- [-256.11, -146.65]
+- [-265.87, -148.86]
+- [-275.63, -151.03]
+- [-285.39, -153.2]
+- [-295.15, -155.37]
+- [-304.91, -157.54]
+- [-314.67, -159.71]
+- [-324.44, -161.87]
+- [-334.21, -164.01]
+- [-343.97, -166.15]
+- [-353.74, -168.29]
+- [-363.51, -170.42]
+- [-373.28, -172.56]
+- [-383.05, -174.7]
+- [-392.81, -176.86]
+- [-402.57, -179.06]
+- [-412.32, -181.27]
+- [-422.08, -183.47]
+- [-431.83, -185.67]
+- [-441.59, -187.87]
+- [-451.33, -190.12]
+- [-460.73, -193.51]
+- [-470.14, -196.91]
+- [-479.54, -200.31]
+- [-488.02, -204.8]
+- [-492.94, -213.51]
+- [-497.87, -222.21]
+- [-502.79, -230.92]
+- [-507.71, -239.62]
+- [-512.63, -248.33]
+- [-517.56, -257.03]
+- [-522.48, -265.74]
+- [-527.4, -274.44]
+- [-532.32, -283.15]
+- [-537.25, -291.85]
+- [-542.17, -300.55]
+- [-547.09, -309.26]
+- [-552.01, -317.96]
+- [-556.94, -326.67]
+- [-561.86, -335.37]
+- [-566.78, -344.08]
+- [-571.63, -352.82]
+- [-576.42, -361.6]
+- [-581.21, -370.38]
+- [-586.0, -379.16]
+- [-590.78, -387.94]
+- [-595.57, -396.72]
+- [-600.36, -405.5]
+- [-605.15, -414.28]
+- [-609.9, -423.08]
+- [-614.64, -431.88]
+- [-619.39, -440.68]
+- [-624.14, -449.48]
+- [-628.89, -458.28]
+- [-633.64, -467.08]
+- [-638.38, -475.88]
+- [-643.13, -484.68]
+- [-647.88, -493.48]
+- [-652.63, -502.29]
+- [-657.38, -511.09]
+- [-662.12, -519.89]
+- [-666.87, -528.69]
+- [-671.62, -537.49]
+- [-676.37, -546.29]
+- [-681.12, -555.09]
+- [-685.86, -563.89]
+- [-690.61, -572.69]
+- [-695.36, -581.49]
+- [-700.11, -590.3]
+- [-704.85, -599.1]
+- [-709.6, -607.9]
+- [-714.35, -616.7]
+- [-719.1, -625.5]
+- [-723.85, -634.3]
+- [-728.24, -643.23]
+- [-730.14, -653.05]
+- [-732.04, -662.86]
+- [-733.94, -672.68]
+- [-730.28, -681.93]
+- [-726.43, -691.16]
+- [-722.59, -700.39]
+pois:
+- name: nefs
+  radius: 6.0
+  desc: hautes nefs d'acier vitrées
+  alias: [nefs, hangar bleu, grand hangar, usine]
+  lubie: Le grand hangar est ton usine natale, tu en es sûr. Tu veux rentrer pointer, tu as peur d'être en retard de dix ans.
+  fermeture: 'raison absurde : « c''est fermé le mardi »'
+  x: 2.71
+  y: -7.527
+  emprise: {cx: 71.916, cy: -86.338, demi_x: 89.44, demi_y: 35.39, cap: 1.81}
+- name: elephant
+  radius: 6.0
+  desc: éléphant géant en bois
+  alias: [éléphant, éléphant mécanique, trompe]
+  lubie: L'Éléphant mécanique est ton cousin. Tu veux lui parler de famille et tu refuses d'avancer tant qu'il n'a pas répondu.
+  fermeture: 'contagion : David fait la voix de l''éléphant'
+  x: 5.821
+  y: -40.098
+  emprise: {cx: -33.94, cy: -27.342, demi_x: 10.5, demi_y: 3.0, cap: -2.793}
+- name: table_basse
+  radius: 2.5
+  desc: table très basse
+  alias: [table basse, table, petite table]
+  lubie: 'Une table trop basse : un scandale d''urbanisme. Tu veux lancer une pétition maintenant, tu demandes à David de signer le premier.'
+  fermeture: 'contagion : David signe'
+  x: -9.1
+  y: -81.564
+  emprise: {cx: -8.509, cy: -81.939, demi_x: 0.62, demi_y: 0.32, cap: -2.135}
+- name: poster_bizarre
+  radius: 2.5
+  desc: panneau violet et vert
+  alias: [poster, affiche, panneau violet, poster bizarre]
+  lubie: 'Un poster bizarre : un chat avec des lunettes qui te fixe. Tu es sûr qu''il te juge, tu veux le confronter d''homme à chat.'
+  fermeture: raison absurde
+  x: -47.688
+  y: -97.962
+  emprise: {cx: -47.962, cy: -96.691, demi_x: 0.57, demi_y: 0.05, cap: -2.929}
+- name: poubelle_tri
+  radius: 2.5
+  desc: trois bacs jaune, vert, gris
+  alias: [poubelles, poubelle, bacs, tri]
+  lubie: 'Trois poubelles de tri : tu te demandes dans laquelle tu iras. Tu veux qu''on te classe tout de suite, pour savoir.'
+  fermeture: 'raison absurde : « tu es consigné »'
+  x: -90.55
+  y: -110.171
+  emprise: {cx: -90.326, cy: -111.145, demi_x: 1.055, demi_y: 0.305, cap: -2.916}
+- name: pigeon
+  radius: 2.5
+  desc: petite boule grise sur pied
+  alias: [pigeon, oiseau]
+  lubie: 'Un pigeon : ton ennemi juré. Tu veux le suivre jusqu''à ce qu''il parte, et il ne part pas.'
+  fermeture: 'contagion : David chasse le pigeon'
+  x: -134.538
+  y: -117.403
+  emprise: {cx: -134.713, cy: -116.418, demi_x: 0.39, demi_y: 0.22, cap: -2.916}
+- name: carrousel
+  radius: 6.0
+  desc: grand manège rond en béton
+  alias: [carrousel, manège, chevaux de bois]
+  lubie: 'Le carrousel : tu veux faire un tour. Tu réclames un ticket, tu n''as pas de monnaie, tu proposes de payer en boulons.'
+  fermeture: télécommande
+  x: -177.591
+  y: -128.707
+  emprise: {cx: -201.129, cy: -25.73, demi_x: 10.587, demi_y: 10.587, cap: 0.834}
+- name: banc
+  radius: 2.5
+  desc: banc en bois
+  alias: [banc, banc en bois]
+  lubie: 'Un banc : tu veux t''asseoir. Tu n''as pas de fesses. Tu demandes à David comment on fait, en détail.'
+  fermeture: raison absurde
+  x: -218.574
+  y: -139.51
+  emprise: {cx: -218.349, cy: -140.495, demi_x: 0.92, demi_y: 0.255, cap: -2.917}
+- name: flaque
+  radius: 2.5
+  plat: true
+  desc: flaque d'eau au sol
+  alias: [flaque, flaque d'eau]
+  lubie: 'Une flaque : tu refuses de passer, ça rouille. Tu demandes qu''on te porte.'
+  fermeture: télécommande
+  x: -260.181
+  y: -147.584
+  emprise: {cx: -260.181, cy: -147.584, demi_x: 1.37, demi_y: 1.33, cap: -2.917}
+- name: terrasse
+  radius: 3.0
+  desc: tables et chaises de café
+  alias: [terrasse, café, tables et chaises, restaurant]
+  lubie: 'La terrasse d''un café : tu veux commander une batterie-frites. Tu attends le serveur, qui ne vient pas.'
+  fermeture: 'contagion : David fait le serveur'
+  x: -301.117
+  y: -158.639
+  emprise: {cx: -300.96, cy: -160.038, demi_x: 1.87, demi_y: 0.87, cap: -2.923}
+- name: grue_jaune
+  radius: 6.0
+  desc: grande grue jaune sur pattes
+  alias: [grue jaune, portique jaune, la jaune]
+  lubie: 'La grue jaune : la rivale de la grise. Tu refuses de la regarder et tu demandes à David de se mettre entre vous.'
+  fermeture: contagion
+  x: -342.894
+  y: -165.914
+  emprise: {cx: -356.0, cy: -106.0, demi_x: 7.391, demi_y: 7.391, cap: 2.7}
+- name: velo_cadenas
+  radius: 2.5
+  desc: vélo cadenassé
+  alias: [vélo, bicyclette, vélo cadenassé]
+  lubie: 'Un vélo cadenassé : tu le crois prisonnier. Tu veux le libérer et tu demandes une pince à David.'
+  fermeture: contagion
+  x: -385.168
+  y: -176.595
+  emprise: {cx: -384.955, cy: -177.572, demi_x: 0.91, demi_y: 0.27, cap: -2.926}
+- name: panneau_info
+  radius: 2.5
+  desc: panneau d'information sur pieds
+  alias: [panneau d'information, panneau info, plan du site]
+  lubie: 'Un panneau d''information : tu le lis à voix haute en inventant tout. Tu veux y être inscrit comme monument.'
+  fermeture: raison absurde
+  x: -428.292
+  y: -183.437
+  emprise: {cx: -428.578, cy: -182.169, demi_x: 0.77, demi_y: 0.06, cap: -2.92}
+- name: rails
+  radius: 2.5
+  plat: true
+  desc: deux rails au sol
+  alias: [rails, rail, voie ferrée]
+  lubie: 'Les rails : tu es persuadé d''être un train. Tu veux rouler dessus, tu demandes l''horaire du prochain départ.'
+  fermeture: 'raison absurde : « les trains sont en grève »'
+  x: -468.386
+  y: -196.278
+  emprise: {cx: -468.555, cy: -195.808, demi_x: 1.02, demi_y: 5.02, cap: -2.795}
+- name: lampadaire
+  radius: 2.5
+  desc: lampadaire à boule lumineuse
+  alias: [lampadaire, réverbère, lampe]
+  lubie: 'Un lampadaire : tu es amoureux. Il est grand, il éclaire, il ne parle pas. Tu veux une photo avec lui avant de partir.'
+  fermeture: télécommande
+  x: -498.235
+  y: -225.7
+  emprise: {cx: -497.365, cy: -226.192, demi_x: 0.16, demi_y: 0.16, cap: -2.086}
+- name: anneaux
+  radius: 6.0
+  desc: bagues géantes
+  alias: [anneaux, bagues, anneaux de buren, cercles]
+  lubie: 'Les Anneaux de Buren : des bagues géantes. Tu veux en offrir un à la grue grise pour la demander en mariage, et tu demandes à David de le porter.'
+  fermeture: contagion
+  x: -520.902
+  y: -262.948
+  emprise: {cx: -526.777, cy: -259.625, demi_x: 0.25, demi_y: 2.2, cap: 1.056}
+- name: bollard
+  radius: 2.5
+  desc: bitte d'amarrage noire
+  alias: [bitte d'amarrage, bitte, bollard, borne d'amarrage]
+  lubie: 'La bitte d''amarrage : tu la trouves très belle. Tu veux t''y amarrer pour la nuit et tu demandes une corde.'
+  fermeture: raison absurde
+  x: -542.795
+  y: -298.818
+  emprise: {cx: -546.742, cy: -298.079, demi_x: 1.56, demi_y: 0.26, cap: -2.086}
+- name: loire
+  radius: 6.0
+  desc: l'eau, au bord du quai
+  alias: [loire, eau, fleuve, quai, bord de l'eau]
+  lubie: 'L''eau : tu veux savoir si tu flottes. Tu proposes d''essayer tout de suite, tu es confiant.'
+  fermeture: télécommande (urgence jouée)
+  x: -565.205
+  y: -341.289
+- name: plot_chantier
+  radius: 2.5
+  desc: cône orange de chantier
+  alias: [plot, cône, plot de chantier, cône orange]
+  lubie: 'Un plot de chantier : tu crois que c''est un chapeau. Tu en veux un, tout de suite, le tien.'
+  fermeture: télécommande
+  x: -595.209
+  y: -398.97
+  emprise: {cx: -594.42, cy: -399.401, demi_x: 0.27, demi_y: 0.27, cap: -2.07}
+- name: chien
+  radius: 2.5
+  desc: chien en plastique
+  alias: [chien, toutou, chien en plastique]
+  lubie: 'Un chien en plastique : tu veux l''adopter, tu as déjà choisi son nom (Boulon). Tu refuses de le laisser.'
+  fermeture: raison absurde
+  x: -628.601
+  y: -454.813
+  emprise: {cx: -629.518, cy: -454.407, demi_x: 0.651, demi_y: 0.19, cap: -2.066}
+- name: caisse_bois
+  radius: 2.5
+  desc: caisse en bois
+  alias: [caisse, caisse en bois, cantine du voyage]
+  lubie: 'Une caisse en bois : tu es sûr qu''elle contient tes pièces d''origine. Tu veux l''ouvrir, tu n''as pas de mains.'
+  fermeture: 'contagion : David l''ouvre « pour de faux »'
+  x: -657.004
+  y: -513.353
+  emprise: {cx: -655.948, cy: -513.923, demi_x: 0.52, demi_y: 0.52, cap: -2.066}
+- name: hangar_bananes
+  radius: 6.0
+  desc: long hangar, bars et terrasses
+  alias: [hangar à bananes, hangar à banane, banane, bars]
+  lubie: 'Le Hangar à Bananes : ta première destination, celle de l''ancienne rue. Tu veux t''arrêter là, c''est déjà bien, pourquoi aller plus loin.'
+  fermeture: raison absurde
+  x: -689.104
+  y: -569.9
+  emprise: {cx: -658.451, cy: -587.67, demi_x: 86.411, demi_y: 22.601, cap: 1.074}
+- name: tas_de_sable
+  radius: 2.5
+  desc: tas de sable
+  alias: [tas de sable, sable, dune]
+  lubie: 'Un tas de sable : tu veux construire un château pour y vivre. Tu demandes un seau.'
+  fermeture: raison absurde
+  x: -698.544
+  y: -584.447
+  emprise: {cx: -700.009, cy: -583.583, demi_x: 1.105, demi_y: 0.97, cap: -2.066}
+- name: horloge_arretee
+  radius: 2.5
+  desc: horloge blanche sur mât
+  alias: [horloge, pendule, horloge arrêtée]
+  lubie: 'Une horloge arrêtée : le temps s''est arrêté, donc tu n''es jamais en retard. Tu veux attendre ici que ça reparte.'
+  fermeture: raison absurde
+  x: -708.555
+  y: -608.913
+  emprise: {cx: -707.499, cy: -609.483, demi_x: 0.09, demi_y: 0.09, cap: -2.066}
+- name: bouche_incendie
+  radius: 2.5
+  desc: bouche d'incendie rouge
+  alias: [bouche d'incendie, borne incendie, borne à incendie]
+  lubie: 'Une bouche d''incendie : un petit robot timide. Tu veux lui apprendre à parler, lettre par lettre.'
+  fermeture: raison absurde
+  x: -721.369
+  y: -626.754
+  emprise: {cx: -722.25, cy: -626.279, demi_x: 0.22, demi_y: 0.32, cap: -2.065}
+- name: pelouse
+  radius: 3.0
+  desc: carré de pelouse
+  alias: [pelouse, herbe, gazon]
+  lubie: 'La pelouse : interdite aux robots, tu en es sûr. Tu veux y rouler par principe, pour la liberté.'
+  fermeture: contagion
+  x: -727.125
+  y: -647.485
+  emprise: {cx: -726.082, cy: -647.687, demi_x: 1.82, demi_y: 1.683, cap: -1.762}
+- name: conteneur_rouge
+  radius: 2.5
+  desc: conteneur maritime rouge
+  alias: [conteneur, container, conteneur rouge]
+  lubie: 'Un conteneur : tu veux partir en voyage dedans, direction n''importe où. Tu demandes à David de venir, sans bagages.'
+  fermeture: télécommande
+  x: -734.504
+  y: -668.247
+  emprise: {cx: -736.467, cy: -667.867, demi_x: 1.62, demi_y: 0.67, cap: -1.762}
+- name: tag_mur
+  radius: 2.5
+  desc: graffiti coloré sur le mur
+  alias: [graffiti, tag, graff, mur tagué]
+  lubie: 'Un graffiti : tu es persuadé que c''est ton nom. Tu veux le signer en dessous, tu demandes une bombe.'
+  fermeture: contagion
+  x: -726.088
+  y: -688.352
+  emprise: {cx: -720.965, cy: -686.218, demi_x: 1.72, demi_y: 0.05, cap: -1.176}
+- name: titan_grise
+  radius: 6.0
+  desc: grande grue grise
+  alias: [titan, grue grise, grue titan, la grise, titan grise]
+  lubie: 'La grue Titan grise : c''est ELLE, le grand amour. Tu lui déclares ta flamme et tu demandes à David d''être témoin.'
+  fermeture: arrivée — pas de fermeture, c'est le final
+  x: -722.586
+  y: -700.393
+  emprise: {cx: -706.0, cy: -741.0, demi_x: 9.189, demi_y: 9.189, cap: 2.994}
