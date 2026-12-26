@@ -171,6 +171,7 @@ dans la PR où on le voit devient **une ligne ici**, le jour même, avec le lot 
 | T180 | 25/12 | lot B2a du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | À faire écouter à David : dans `breakdown`, `upgrade` et `pas-un-jouet`, le second son coupe maintenant le premier (8,7 s, 11,2 s et 17,4 s de fin perdues), avant ils pouvaient se mêler. Si le mélange était voulu : marquer le premier `background` dans `audios-data` | David | ouvert |
 | T181 | 25/12 | lot B2 du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Bugs joués sur le vrai robot : étalonner les bras (`robot_app.launch.py` donne un repos de 90 et 180 sur une échelle qui s'arrête à 99), puis passer `apres_protocole_camera` à `false` bug par bug, après la vidéo hors sol | I5, vrai robot | ouvert |
 | T182 | 25/12 | lot B2 du 25/12 ([étude](etudes/etude-bugs-theatraux.md)) | Ménage : `bips-mise-a-jour.wav` et `demarrage.wav` (lot I0) ne servent plus à aucun bug ; à retirer des audios privés et du manifeste | bugs théâtraux | ouvert |
+| T185 | 26/12 | fumée de nuit du 25/12, épreuve bugs 0/49 | Le banc attendait que Didier ait envie de s'arrêter après le « go » : arrêt de 5 s seulement, trop court pour finir un bug, donc aucun bug, à raison. Banc fragile, pas Didier | sim | **corrigé le 26/12** : le banc l'arrête par un « stop » proposé par Didier, redit toutes les 20 s, 100 s au plus |
 
 ## Fermés
 
