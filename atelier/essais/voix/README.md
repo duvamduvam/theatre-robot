@@ -117,3 +117,5 @@ d'emploi en tête du script. Sortie : `sorties/costumes/*.wav` (hors git).
 `voix_kyutai.py` (01/11) : voix du catalogue Kyutai en français + variantes « lourdes » (référence descendue puis clonée). Venv `.venv` ci-dessus + `faster-whisper` pour le contrôle. Sortie `sorties/kyutai/`.
 
 `voix_marrantes.py` (26/12) : huit voix tirées de la voix de prod en changeant l'intonation et la taille du personnage. Mode d'emploi en tête du script. Sortie `sorties/marrantes/`.
+
+`timbres_piper.py` (26/12) : autres timbres français de Piper, dont les plus différents des 125 locuteurs de `mls`. Mode d'emploi en tête du script. Sortie `sorties/timbres/`.

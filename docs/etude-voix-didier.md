@@ -664,3 +664,12 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   4,4 s d'analyse et environ 0,3 s de synthèse pour 18 s de parole. **Non
   mesuré : le Pi, la vie en flux phrase par phrase, l'intelligibilité dans la
   rue.** Personne ne les a encore écoutées ; rien n'est branché sur Didier.
+- **2026-12-26 (suite) — Autres timbres, demande de David.** `timbres_piper.py` :
+  14 nouvelles voix françaises du catalogue Piper, le moteur déjà sur le Pi :
+  gilles, tom, jessica, pierre, et 10 des 125 locuteurs de `mls`, choisis par
+  mesure comme les plus différents entre eux. Licences lues sur les fiches :
+  mls CC-BY 4.0, upmc (jessica, pierre) CC-BY-SA 4.0, gilles CC0, **tom AGPLv3,
+  à éclaircir avant usage**. Certains locuteurs `mls` sont très lents
+  (68 s pour 077, contre 18 s pour la voix actuelle) : le débit se règle.
+  Kyutai (voix à accent étranger) pas refait : le PC dépassait 85 °C.
+  Rien n'est écouté, rien n'est mesuré sur le Pi.
