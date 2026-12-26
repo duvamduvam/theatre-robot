@@ -4288,8 +4288,11 @@ def test_coupe_parole_rien_n_est_servi_si_un_stop_peut_encore_arriver(monkeypatc
     garde.finir_phrase()
     garde.close()
     assert ordres == [] and garde.coupee and garde.parole is None
+    debut = time.monotonic()
+    garde.finir_phrase()        # second appel (sortie d'une réplique coupée) : n'attend pas encore
+    assert time.monotonic() - debut < 0.2
     libre.set()
-    garde.finir_phrase()        # second appel (sortie d'une réplique coupée) : toujours rien
+    garde._transcriber.join(WAIT_S)
     assert ordres == ["stop"] and garde.parole is None
 
 

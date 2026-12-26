@@ -266,6 +266,8 @@ class EcouteGarde:
         transcrit, un « Stop ! » derrière sa phrase compris (borné). Revient tout de suite s'il ne
         parle pas."""
         self._finir.set()
+        if self._tard:
+            return      # déjà attendu, sa parole est oubliée
         debut = time.monotonic()
         while not self.join_transcriber(GUARD_POLL_S):
             attendu = time.monotonic() - debut
