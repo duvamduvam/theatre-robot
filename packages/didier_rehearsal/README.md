@@ -264,7 +264,7 @@ route comme après toute manœuvre ; un geste du curseur aussi (le sélecteur co
 Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests : `test_halte.py`.
 
 **Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, ou une mise à 0) est dit au
-sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` ; il coupe alors un bug.
+sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` et `valeur` ; il coupe alors un bug, et à 0 n'en laisse jouer aucun.
 
 **Route OFF croisée** : un `off` de David vu dans la demi-seconde qui suit un « route on » du régisseur a pu être lu
 avant lui par route_driver. Le régisseur redit `off`, une fois (journal `route_off_redit`) ; l'off redit compte comme

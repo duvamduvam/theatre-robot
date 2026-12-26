@@ -42,6 +42,9 @@ _suivre_bug, _suivre_bug_a_la_main).
   `direction_ms`, comptés depuis que le bug est VU en scène ; au plus tôt tout de suite ; une fois par bug, le
   sien ou celui de la page. Il est coupé, il finit, ou on parle à Didier avant : elle ne part pas. Bouche coupée,
   en panne ou lente : rien n'attend, le bug joue sans paroles. Sa propre phrase (chat_state) ne le coupe pas.
+- CURSEUR DE VITESSE À 0 (`curseur_a_zero`, dit par le régisseur) : Didier ne tourne pas, donc aucun bug, d'où
+  qu'il vienne et quel que soit l'état de la route ; celui de la page est coupé dès qu'il est vu. Jamais dit : ne
+  bloque pas. Valeur illisible : la dernière connue reste.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
@@ -96,6 +99,7 @@ class Bugs:
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
+        self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -140,6 +144,16 @@ class Bugs:
     def ordre(self, now: float) -> None:
         """Coupe le bug ; ce qui suit (état, refus) n'est plus l'affaire d'une halte demandée avant."""
         self._t_coupe, self._halte = now, None
+
+    def curseur(self, valeur: Optional[float], now: float) -> None:
+        """David a bougé le curseur de vitesse : un ordre, et sa position."""
+        if valeur is not None:
+            self._curseur = valeur
+        self.ordre(now)
+
+    @property
+    def curseur_a_zero(self) -> bool:
+        return self._curseur is not None and self._curseur <= 0
 
     def halte_demandee(self, now: float) -> None:
         self._halte = now
@@ -265,6 +279,8 @@ class Bugs:
             return "les bugs tout seuls sont éteints"
         if f.verrou or self.sous_stop or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
             return "David l'a arrêté"
+        if self.curseur_a_zero:
+            return "le curseur de vitesse est à 0"
         if not f.seance:
             return "hors séance"
         if f.sans_superviseur:

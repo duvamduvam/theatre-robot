@@ -989,9 +989,9 @@ def test_le_verrou_du_corps_sur_n_est_pas_un_stop_de_david():
     assert suivre(sel, 10.0, 10.5) == []
 
 
-def curseur(sel, t):
+def curseur(sel, t, **valeur):
     sel.sur_move_reply({"demande": {"cmd": "curseur", "origine": "david"}, "effect": "accepted", "reason": None,
-                        "name": None, "source": "director"}, t)
+                        "name": None, "source": "director", **valeur}, t)
 
 
 @pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
@@ -1376,3 +1376,59 @@ def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
     noeud._vider()
     assert [m.msg for m in noeud.publishers["chat_prompt"].messages] == [
         '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']
+
+
+# ================================================================ curseur de vitesse à 0 : aucun bug (R10) [sécurité]
+@pytest.mark.parametrize("route", ["on", "arrived", "off"])
+def test_curseur_a_0_un_bug_de_la_page_est_coupe_des_qu_il_est_vu(route):
+    """La route quittée, plus rien ne tenait ses roues. Coupé au message même, sans halte ni arrêt demandé."""
+    sel = repos(allume=False)
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.sur_route_state(route, 0.0)
+    curseur(sel, 0.5, valeur=0.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False) and [s for s in sorties if s[0] == "chat_move"] == []
+    assert [s[2]["pourquoi"] for s in sorties if s[0] == "journal"] == [
+        "BUG JOUÉ coupé : le curseur de vitesse est à 0"]
+    assert suivre(sel, 30.1, 30.5) == []
+
+
+def test_curseur_a_0_il_n_en_choisit_aucun_jusqu_a_ce_que_david_le_remonte():
+    out = jouer(repos(), 60.0, [(1.0, lambda s, t: curseur(s, t, valeur=0.0)),
+                                (30.0, lambda s, t: curseur(s, t, valeur=0.4))])
+    assert "bug" not in [a for t, a, _ in decisions(out) if t < 30.0]
+    assert [b for _, b in animations(out)] == ["begaiement"] and animations(out)[0][0] > 30.0
+
+
+@pytest.mark.parametrize("dernier", [{}, {"valeur": None}, {"valeur": "0,5"}, {"valeur": float("nan")}],
+                         ids=["absente", "nulle", "texte", "nan"])
+def test_curseur_illisible_la_derniere_valeur_connue_reste(dernier):
+    for connue, coupe in ((0.0, True), (0.4, False)):
+        sel = repos(allume=False)
+        curseur(sel, 0.5, valeur=connue)
+        curseur(sel, 1.0, **dernier)
+        sel.vider_sorties()
+        sel.sur_animation_state("coupure", 30.0)
+        assert (("animation", False) in sel.vider_sorties()) is coupe
+
+
+def test_curseur_jamais_dit_ne_bloque_pas():
+    sel = repos(allume=False)
+    curseur(sel, 0.5)               # un geste sans valeur : on ne sait pas où il est
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)
+    assert ("animation", False) not in sel.vider_sorties()
+
+
+def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
+    """Le geste coupe celui qui joue ; relancé, il est coupé de nouveau."""
+    sel = repos(allume=False)
+    sel.sur_animation_state("coupure", 10.0)
+    curseur(sel, 12.0, valeur=0.0)
+    assert suivre(sel, 12.1, 12.5) == [(12.1, False)]
+    sel.sur_animation_state("", 12.6)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 20.0)
+    assert sel.vider_sorties()[0] == ("animation", False)

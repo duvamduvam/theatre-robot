@@ -100,7 +100,9 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
     de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant.
   - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
-    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`) ; vers 0 ou ailleurs, il coupe.
+    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
+    bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
+    (sélecteur relancé) : ne bloque pas.
   - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
     David ; sinon Didier resterait planté par sa propre halte.
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s

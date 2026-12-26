@@ -144,7 +144,7 @@ from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
 from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
-                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE)
+                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_VALEUR)
 from theatre_contrats import seance
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -842,7 +842,7 @@ class Selecteur:
         if not isinstance(payload, dict) or payload.get("source") != "director":
             return
         if payload.get("demande") == bug.CURSEUR:
-            self.bugs.ordre(now)
+            self.bugs.curseur(tableau_objets.nombre_fini(payload.get(CHAT_MOVE_REPLY_VALEUR)), now)
             return
         if payload.get("demande") == bug.HALTE:
             if payload.get("effect") != "accepted" and self.bugs.en_halte:
@@ -1467,6 +1467,7 @@ class Selecteur:
         if b is None or (e is not None and e.lance):
             return
         raison = "David l'a arrêté : son go d'abord" if self.bugs.sous_stop else (
+            "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
             "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)

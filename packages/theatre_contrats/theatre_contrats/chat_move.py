@@ -63,7 +63,9 @@ CHAT_MOVE_HALTE_CMD = "halte"
 # CURSEUR (bugs joués B5b, 26/12) : David a bougé le curseur de vitesse. Pas une demande : le RÉGISSEUR, seul à
 # distinguer ce geste de ses propres vitesses, l'annonce au sélecteur sur rehearsal/chat_move_reply (`demande` =
 # {"cmd": "curseur", "origine": "david"}, effect « accepted ») ; c'est un ordre de David, qui coupe un bug joué.
+# Le champ `valeur` porte la position (0 à 1) : à 0, Didier ne tourne pas, donc aucun bug (R10).
 CHAT_MOVE_CURSEUR_CMD = "curseur"
+CHAT_MOVE_REPLY_VALEUR = "valeur"
 # Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
 # regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
 # lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),

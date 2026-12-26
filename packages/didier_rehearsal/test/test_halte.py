@@ -204,16 +204,16 @@ CURSEUR = {"demande": {"cmd": "curseur", "origine": "david"}, "effect": "accepte
 
 
 @pytest.mark.parametrize("valeurs, dits", [
-    (["0"], 1), (["0.7"], 1), (["0.55"], 0),                    # vers 0, vers ailleurs, un cran
-    (["0.53", "0.56"], 1),                                      # un glissement lent finit par compter
-    (["0.52", "0.48", "0.5"], 0),                               # tremblement du boîtier
-    (["0.05", "0"], 2), (["0", "0.01", "0"], 1),                # le dernier cran vers 0 compte, le bruit à 0 non
-    (["illisible"], 0),
+    (["0"], [0.0]), (["0.7"], [0.7]), (["0.55"], []),           # vers 0, vers ailleurs, un cran
+    (["0.53", "0.56"], [0.56]),                                 # un glissement lent finit par compter
+    (["0.52", "0.48", "0.5"], []),                              # tremblement du boîtier
+    (["0.05", "0"], [0.05, 0.0]), (["0", "0.01", "0"], [0.0]),  # le dernier cran vers 0 compte, le bruit à 0 non
+    (["illisible"], []),
 ])
 def test_le_curseur_de_david_est_dit_au_selecteur(en_route, valeurs, dits):
     for v in valeurs:
         _fader(en_route, v)
-    assert [json.loads(r) for r in _publie(en_route, "rehearsal/chat_move_reply")] == [CURSEUR] * dits
+    assert [json.loads(r) for r in _publie(en_route, "rehearsal/chat_move_reply")] == [dict(CURSEUR, valeur=v) for v in dits]
 
 
 def test_nos_propres_vitesses_ne_sont_pas_un_geste_du_curseur(en_route):

@@ -139,7 +139,7 @@ from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD,
                                         CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
-                                        CHAT_MOVE_REPLY_HALTE_REFUSEE,
+                                        CHAT_MOVE_REPLY_HALTE_REFUSEE, CHAT_MOVE_REPLY_VALEUR,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
                                         CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
                                         CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
@@ -565,7 +565,8 @@ class DirectorNode(Node):
         if curseur_bouge(value, self._curseur):
             # Dit au sélecteur AVANT toute reprise ci-dessous : un bug joué doit tomber.
             self._curseur = value
-            self._reply({"cmd": CHAT_MOVE_CURSEUR_CMD, "origine": CHAT_MOVE_ORIGINE_DAVID}, "accepted")
+            self._reply({"cmd": CHAT_MOVE_CURSEUR_CMD, "origine": CHAT_MOVE_ORIGINE_DAVID}, "accepted",
+                        **{CHAT_MOVE_REPLY_VALEUR: value})
         if self.voice.fader(value):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
