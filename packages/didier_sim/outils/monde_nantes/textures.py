@@ -134,13 +134,13 @@ def hangar_bananes(px=2048):
     return im
 
 
-def feuillage(teinte, px=512, feuilles=900):
+def feuillage(teinte, px=512, feuilles=2600):
     """Touffe de feuilles sur fond transparent."""
     im = Image.new("RGBA", (px, px), (*teinte, 0))
     order = np.sort(R.random(feuilles))
     for f in order:                                        # du fond (sombre) vers l'avant (clair)
-        a, r = R.uniform(0, 2 * np.pi), np.sqrt(R.random()) * px * .43
-        x, y, L = px / 2 + r * np.cos(a), px / 2 + r * np.sin(a) * .92, px * R.uniform(.03, .055)
+        a, r = R.uniform(0, 2 * np.pi), R.random() ** .62 * px * .46
+        x, y, L = px / 2 + r * np.cos(a), px / 2 + r * np.sin(a) * .92, px * R.uniform(.011, .021)
         g = (.5 + .75 * f) * R.uniform(.85, 1.12) * (1.1 - .3 * y / px)
         c = tuple(int(min(255, v * g)) for v in teinte)
         t = R.uniform(0, np.pi)
@@ -182,3 +182,25 @@ def fresque(px=1024):
         d.ellipse([x - s, y - s * .45, x + s, y + s * .45], fill=c)
         d.polygon([(x + s * .8, y), (x + s * 1.6, y - s * .5), (x + s * 1.6, y + s * .5)], fill=c)
     return salit(im.filter(ImageFilter.GaussianBlur(1.2)), 8)
+
+
+def paves(px=1024, rangs=16):
+    """Pavés de granit du quai, tuile de 2,4 m : rangs de 15 cm, pierres inégales et bombées, joints sombres."""
+    a, h = np.zeros((px, px, 3)), px // rangs
+    teintes = np.array([(168, 158, 142), (150, 143, 132), (178, 164, 142), (138, 134, 128), (160, 146, 128)], float)
+    a[:] = (74, 68, 60)
+    for r in range(rangs):
+        w = R.uniform(.75, 1.35, 12)
+        bords = np.round(np.concatenate([[0], np.cumsum(w / w.sum())]) * px).astype(int)
+        dec = int(R.integers(0, px))
+        for x0, x1 in zip(bords, bords[1:]):
+            l = x1 - x0 - 7
+            v, u = np.mgrid[0:h - 7, 0:l]
+            f = np.maximum(np.abs(u / (l - 1) * 2 - 1), np.abs(v / (h - 8) * 2 - 1))
+            rond = (np.abs(u / (l - 1) * 2 - 1) ** 5 + np.abs(v / (h - 8) * 2 - 1) ** 5) < 1.15
+            c = teintes[R.integers(5)] * R.uniform(.86, 1.12) * (1.06 - .34 * f ** 4)[..., None]
+            cols = (np.arange(x0 + 3, x0 + 3 + l) + dec) % px
+            bloc = a[r * h + 3:r * h + 3 + h - 7][:, cols]
+            a[r * h + 3:r * h + 3 + h - 7, cols] = np.where(rond[..., None], c, bloc)
+    a += (bruit(px, px, 3, 13) + bruit(px, px, 9, 9))[..., None]
+    return a.clip(0, 255)

@@ -24,7 +24,7 @@ else()
   message(STATUS "didier_sim : gz-transport absent, relais_horloge non construit (normal hors conteneur monde)")
 endif()
 
-install(DIRECTORY launch worlds config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch worlds config models DESTINATION share/${PROJECT_NAME})
 
 # leds_sim_node / servos_sim_node / passant_sim_node / partenaire_sim_node : scripts Python + leur lib pure commune
 # didier_sim_lib installés côte à côte dans lib/didier_sim/ (pas de mécanisme

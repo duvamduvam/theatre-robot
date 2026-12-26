@@ -19,6 +19,7 @@ import mapbox_earcut as earcut
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+from shapely import contains_xy
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
@@ -141,7 +142,14 @@ def pose_ortho(poly, z):
 
 
 couloir = trace.buffer(13, cap_style=2, join_style=2).intersection(terre)
-pose_ortho(terre.difference(couloir), 0)
+nefs_p = voie("Nefs Dubigeon")
+halle = nefs_p.buffer(1).difference(couloir)         # sous les Nefs, la photo aérienne montre le TOIT
+pose_ortho(terre.difference(couloir).difference(halle), 0)
+for p in polys(halle):
+    v, f = triangule(p)
+    f = np.where((aire2(v[f]) < 0)[:, None], f[:, ::-1], f)
+    M("sol_halle").ajoute(np.c_[v, np.zeros(len(v))], [Z] * len(v), v, f)
+matieres["sol_halle"] = dict(tex="beton.jpg", norm="beton_n.jpg", rug=.45, uv=1 / 4, teinte=(.78, .72, .64))
 for i in range(5):
     for j in range(4):
         Image.open(SRC / f"t_{i}_{j}.jpg").save(SORTIE / f"textures/sol_{i}_{j}.jpg", quality=84)
@@ -150,7 +158,7 @@ for i in range(5):
 # Couloir de marche : photo aérienne (teinte) × matière photographiée (grain), à 2,5 cm/pixel.
 matiere = lambda n, c="Color": np.asarray(Image.open(SRC / f"tex/{n}/{n}_1K-JPG_{c}.jpg").convert("RGB"), float)
 flou = np.stack([nd.gaussian_filter(ortho[..., c].astype("f4"), 3.5) for c in range(3)], -1)
-GRAINS = {"beton": (matiere("Concrete034"), 3.0), "pave": (matiere("PavingStones128"), 2.4),
+GRAINS = {"beton": (matiere("Concrete034"), 3.0), "pave": (tx.paves(), 2.4),
           "gravier": (matiere("Gravel023"), 1.8)}
 mail = LineString([loc(p) for p in TRACE[3:11]])
 quai = LineString([loc(p) for p in TRACE[10:]])
@@ -191,15 +199,17 @@ def peint_case(nom, a, b):
     fi, fj = px(X, Y, .2)
     base = np.stack([nd.map_coordinates(flou[..., c], [fj - .5, fi - .5], order=1, mode="nearest") for c in range(3)], -1)
     dm, sm = dist_ligne(X, Y, mail)
-    dq, _ = dist_ligne(X, Y, quai)
+    dq, sq = dist_ligne(X, Y, quai)
     surMail, surQuai = (np.abs(dm) < 13) & (X > quai.coords[0][0]) & (X < mail.coords[0][0]), X <= quai.coords[0][0]
     bande = surMail & (np.abs(dm) < 2.1)                        # la bande claire du Mail
     piste = surQuai & (np.abs(dq) < 1.6)                        # la bande lisse du quai
     g = grain("beton", X, Y)
     g = np.where((surMail & ~bande)[..., None], grain("gravier", X, Y) * .5 + .5, g)
-    g = np.where((surQuai & ~piste)[..., None], grain("pave", X, Y), g)
+    g = np.where((surQuai & ~piste)[..., None], grain("pave", dq, sq), g)
     for ou, k, teinte in ((bande, .45, (168, 163, 150)), (piste, .5, (138, 132, 124)), (surQuai & ~piste, .6, (150, 141, 128))):
         base = np.where(ou[..., None], base * k + np.array(teinte) * (1 - k), base)
+    halle_ = contains_xy(nefs_p, X, Y)
+    base = np.where(halle_[..., None], np.array((150, 140, 126)), base)
     c = base * (.25 + .75 * g)
     joint = bande & ((np.mod(sm, 5) < .03) | (np.abs(np.abs(dm) - 2.08) < .025))
     rail = surQuai & (np.abs(np.abs(dq - 3.4) - .72) < .035)     # rails noyés du quai
@@ -261,10 +271,10 @@ for i in range(12):
         x, y, d, h = e[0] - 700 + i * 250, e[1] - 700 + j * 260, 250, 260
         m.quad((x, y, EAU), (x + d, y, EAU), (x + d, y + h, EAU), (x, y + h, EAU),
                [(x, y), (x + d, y), (x + d, y + h), (x, y + h)])
-matieres["eau"] = dict(couleur=(.20, .19, .15), norm="vagues.png", rug=.07, uv=1 / 14)
+matieres["eau"] = dict(couleur=(.17, .17, .14), norm="vagues.png", rug=.12, metal=.55, uv=1 / 9)
 
 # ---- bâtiments ------------------------------------------------------------------------------
-nefs_p, mht_p, carr_p, hab_p = (voie(n) for n in ("Nefs Dubigeon", "Maison des Hommes et des Techniques",
+mht_p, carr_p, hab_p = (voie(n) for n in ("Maison des Hommes et des Techniques",
                                                   "Carrousel des Mondes Marins", "Hangar à Bananes"))
 STYLES = [("fac_blanc", (222, 220, 214), (66, 70, 74), "decale"), ("fac_gris", (142, 145, 147), (44, 47, 50), "balcon"),
           ("fac_sable", (196, 178, 150), (90, 82, 72), "baie"), ("fac_brun", (112, 82, 66), (38, 38, 40), "balcon"),
@@ -476,7 +486,7 @@ for a in (-1.8, 1.6):
         r0 = ch + (*(eu * a + ev * sg * 1.05), .8)
         M("pneu").tube([r0, r0 + (*(ev * sg * .55), 0)], .8, 24)
 collisions.append((*ch[:2], 1.25, cap_e, 5.8, 3.2, 2.5))
-matieres.update(bois=dict(tex="planches.jpg", norm="planches_n.jpg", rug=.6, uv=.45, teinte=(1, .84, .68)),
+matieres.update(bois=dict(tex="planches.jpg", norm="planches_n.jpg", rug=.6, uv=.45, teinte=(.80, .66, .55)),
                 cuir=dict(couleur=(.30, .24, .20), rug=.75), ivoire=dict(couleur=(.86, .80, .66), rug=.4),
                 dorure=dict(couleur=(.62, .42, .16), rug=.45, metal=.35), fer=dict(couleur=(.07, .07, .08), rug=.5, metal=.4),
                 toile_rouge=dict(couleur=(.52, .08, .06), rug=.8), pneu=dict(couleur=(.03, .03, .03), rug=.9))
@@ -606,7 +616,7 @@ for k in range(18):
     while terre.contains(Point(p + drt * r)) and r < 30:
         r += .1
     b = np.array((*(p + drt * (r - .55)), 2.15))
-    M("anneau").tube([b + 2.0 * (np.array((*drt, 0)) * cos(q) + Z * sin(q)) for q in an], .2, 8, False)
+    M("anneau").tube([b + 2.0 * (np.array((*drt, 0)) * cos(q) + Z * sin(q)) for q in an], .2, 10, False, ref=(-drt[1], drt[0], 0))
 matieres["anneau"] = dict(couleur=(.80, .81, .82), rug=.3, metal=.3)
 
 # ---- mobilier (OSM + rythme vu sur les photos au sol) ------------------------------------------
@@ -675,7 +685,7 @@ for k, c in enumerate(TEINTES):
     for b in range(7):
         a, z = b * 2.4, 2.6 + b * .62
         tr.tube([(.05, 0, z), (1.0 * cos(a), 1.0 * sin(a), z + 1.0), (1.9 * cos(a), 1.9 * sin(a), z + 1.5)], [.08, .05, .02], 6)
-    for _ in range(105):
+    for _ in range(150):
         w = R.normal(0, 1, 3)
         w /= np.linalg.norm(w)
         rr = R.uniform(.45, 1) ** .5
@@ -684,7 +694,7 @@ for k, c in enumerate(TEINTES):
         nn /= np.linalg.norm(nn)
         a = np.cross(nn, Z + R.normal(0, .3, 3))
         a /= np.linalg.norm(a)
-        b, t_ = np.cross(nn, a), R.uniform(.85, 1.35)
+        b, t_ = np.cross(nn, a), R.uniform(.7, 1.1)
         # normales tournées vers l'extérieur de la couronne : éclairage de volume, pas de carte
         fe.ajoute([p - a * t_ - b * t_, p + a * t_ - b * t_, p + a * t_ + b * t_, p - a * t_ + b * t_], [w * .8 + Z * .35] * 4,
                   [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 1, 2, 0, 2, 3])
@@ -776,9 +786,9 @@ SDF = f"""<?xml version="1.0"?>
 <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
 <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
 <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
-<scene><ambient>.50 .55 .62 1</ambient><background>.62 .74 .88 1</background><shadows>true</shadows><sky/></scene>
+<scene><ambient>.58 .62 .70 1</ambient><background>.62 .74 .88 1</background><shadows>true</shadows><sky/></scene>
 <!-- Soleil du sud-ouest à 45° : celui de la photo aérienne, pour que les ombres se superposent. -->
-<light type="directional" name="sun"><cast_shadows>true</cast_shadows><pose>0 0 60 0 0 0</pose><intensity>1.0</intensity>
+<light type="directional" name="sun"><cast_shadows>true</cast_shadows><pose>0 0 60 0 0 0</pose><intensity>2.0</intensity>
 <diffuse>1.0 .95 .86 1</diffuse><specular>.5 .5 .45 1</specular><direction>.68 .28 -.70</direction></light>
 <model name="nantes"><static>true</static><link name="site">
 {corps}
@@ -791,5 +801,22 @@ SDF = f"""<?xml version="1.0"?>
 </sdf>
 """
 (PKG / "worlds/nantes.sdf").write_text(SDF, encoding="utf8")
+# ---- points de départ et itinéraire de la répétition --------------------------------------------
+DEPARTS = {"nefs": (0, "Entrée des Nefs"), "elephant": (42, "Devant le Grand Éléphant"),
+           "mail": (112, "Début du Mail des Chantiers"), "grue_jaune": (405, "Pied de la grue Titan jaune"),
+           "anneaux": (640, "Quai des Antilles, premiers Anneaux de Buren"), "hangar_bananes": (940, "Hangar à Bananes"),
+           "titan_grise": (1095, "Pointe ouest, face à la grue Titan grise")}
+lignes = ["# GÉNÉRÉ par outils/monde_nantes/gen.py. Points de départ du monde `nantes` (argument depart:=).",
+          "# x, y (m) et lacet (rad) dans le repère du monde ; s = abscisse sur le parcours."]
+for n, (s, d) in DEPARTS.items():
+    p, p2 = (np.asarray(trace.interpolate(q).coords[0]) for q in (s, s + 2))
+    lignes.append(f'{n}: {{x: {p[0]:.2f}, y: {p[1]:.2f}, lacet: {atan2(*(p2 - p)[::-1]):.4f}, s: {s}, nom: "{d}"}}')
+(PKG / "worlds/nantes.departs.yaml").write_text("\n".join(lignes) + "\n", encoding="utf8")
+
+route = ["# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : le tracé du monde `nantes`, un point tous les 10 m.",
+         "# Essai : pas encore d'objets du jeu (pois), seulement le chemin.", "name: nantes", "waypoints:"]
+route += [f"  - [{x:.2f}, {y:.2f}]" for x, y in (trace.interpolate(q).coords[0] for q in np.arange(5, trace.length, 10))]
+(PKG.parent / "didier_rehearsal/config/nantes.yaml").write_text("\n".join(route) + "\npois: []\n", encoding="utf8")
+
 print(f"tracé {trace.length:.0f} m, {n_bat} bâtiments, {len(arbres)} arbres, {len(gardes)} lampadaires, "
       f"{len(collisions)} collisions, {total} triangles hors arbres, {n_cases} cases de couloir")

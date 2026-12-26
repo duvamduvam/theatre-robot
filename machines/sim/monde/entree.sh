@@ -28,4 +28,4 @@ source /home/ros2_ws/install/setup.bash
 python3 -m theatre_contrats.donnees verifier-audios /home/ros2_ws/src/robot /home/ros2_ws/src/robot/medias/audios \
     || echo "AVERTISSEMENT audios privés : dossier monté non conforme au manifeste (DIDIER_MEDIAS_PRIVES, docs/operations.md)"
 
-exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false}
+exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false} ${DEPART:+depart:=$DEPART}

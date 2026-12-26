@@ -56,15 +56,20 @@ class Maille:
         s /= np.linalg.norm(s)
         self.boite((a + b) / 2, (long, l, h or l), (d, s, np.cross(d, s)))
 
-    def tube(self, axe, rayons, cotes=16, bouts=True, aplat=None):
+    def tube(self, axe, rayons, cotes=16, bouts=True, aplat=None, ref=None):
         """Peau autour d'une ligne de points ; rayon par point ; aplat = (rx, ry) par point."""
         axe = np.asarray(axe, float)
         m = len(axe)
         r = np.broadcast_to(np.asarray(rayons, float), (m,))
         ap = np.ones((m, 2)) if aplat is None else np.asarray(aplat, float)
         tan = np.gradient(axe, axis=0)
+        if m > 3 and np.allclose(axe[0], axe[-1]):   # courbe fermée : même tangente aux deux bouts
+            tan[0] = tan[-1] = axe[1] - axe[-2]
         tan /= np.linalg.norm(tan, axis=1)[:, None]
-        ref = np.array((0, 0, 1.)) if abs(tan[:, 2]).mean() < .8 else np.array((1., 0, 0))
+        if ref is not None:                       # courbe plane : sa normale évite tout vrillage
+            ref = np.asarray(ref, float)
+        else:
+            ref = np.array((0, 0, 1.)) if abs(tan[:, 2]).mean() < .8 else np.array((1., 0, 0))
         ang = np.linspace(0, 2 * np.pi, cotes + 1)
         P, T, v = [], [], 0
         for k in range(m):

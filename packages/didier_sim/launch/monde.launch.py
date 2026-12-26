@@ -18,8 +18,10 @@ bridgée depuis gz). Namespace (lot L1b) : tout vit sous /<ROBOT_NAME>/ ; la CLI
 """
 import os
 
+import yaml
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, AppendEnvironmentVariable, GroupAction, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (Command, EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution,
@@ -42,6 +44,34 @@ POSE_LIDAR_DEFAUT = ("0.33", "0.0", "0.02", "0.0")
 # Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
 # l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.
 MONDES_AVEC_PARTENAIRE = ("chantiers", "stage")
+
+
+def _pose_depart(monde, depart):
+    """Pose de départ (x, y, lacet) lue dans worlds/<monde>.departs.yaml ; (0, 0, 0) sans fichier.
+
+    Un nom inconnu est REFUSÉ avec la liste : partir ailleurs que demandé tromperait la séance."""
+    fichier = os.path.join(get_package_share_directory("didier_sim"), "worlds", monde + ".departs.yaml")
+    if not os.path.exists(fichier):
+        if depart:
+            raise RuntimeError("depart:=%s : le monde %s n'a pas de points de départ" % (depart, monde))
+        return 0.0, 0.0, 0.0
+    with open(fichier, encoding="utf8") as f:
+        departs = yaml.safe_load(f)
+    nom = depart or next(iter(departs))
+    if nom not in departs:
+        raise RuntimeError("depart:=%s inconnu ; choix : %s" % (nom, ", ".join(departs)))
+    return tuple(float(departs[nom][k]) for k in ("x", "y", "lacet"))
+
+
+def _spawn(context):
+    x, y, lacet = _pose_depart(LaunchConfiguration("world").perform(context), LaunchConfiguration("depart").perform(context))
+    return [Node(
+        package="ros_gz_sim",
+        executable="create",
+        arguments=["-topic", "robot_description", "-name", "dadou_robot",
+                   "-x", str(x), "-y", str(y), "-z", SPAWN_Z, "-Y", str(lacet)],
+        output="screen",
+    )]
 
 
 def _pose_lidar():
@@ -75,6 +105,7 @@ def generate_launch_description():
                 FindPackageShare("didier_description"), "urdf", "dadou_robot_gz.urdf.xacro",
             ]),
             " lidar_x:=", lidar_x, " lidar_y:=", lidar_y, " lidar_z:=", lidar_z, " lidar_lacet:=", lidar_lacet,
+            " camera_far:=", PythonExpression(["'1500.0' if '", LaunchConfiguration("world"), "' == 'nantes' else '100.0'"]),
         ]),
         value_type=str,
     )
@@ -99,6 +130,10 @@ def generate_launch_description():
                               description="Monde gz : nom du fichier SANS extension dans worlds/"
                                            " (stage = scène de théâtre, rue = rue de la répétition, chantiers = Nefs → Titan grise"
                                            " simulée). Le nom interne du monde reste `stage`."),
+        DeclareLaunchArgument("depart", default_value="",
+                              description="Point de départ nommé dans worlds/<world>.departs.yaml (vide = le premier)"),
+        # model://nantes/… : les maillages du monde à l'échelle 1 (sans effet sur les autres mondes).
+        AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", PathJoinSubstitution([FindPackageShare("didier_sim"), "models"])),
         DeclareLaunchArgument("headless", default_value="false",
                               description="true = serveur gz seul, sans GUI"),
         DeclareLaunchArgument("robot_name",
@@ -127,12 +162,7 @@ def generate_launch_description():
                 parameters=[{"robot_description": robot_description, "use_sim_time": True}],
             ),
 
-            Node(
-                package="ros_gz_sim",
-                executable="create",
-                arguments=["-topic", "robot_description", "-name", "dadou_robot", "-z", SPAWN_Z],
-                output="screen",
-            ),
+            OpaqueFunction(function=_spawn),
 
             Node(
                 package="ros_gz_bridge",

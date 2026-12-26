@@ -19,6 +19,9 @@
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="dadou_robot">
 
+  <!-- Portée des caméras (m) : 100 par défaut ; monde.launch.py passe 1500 pour le monde `nantes`, à l'échelle 1. -->
+  <xacro:arg name="camera_far" default="100.0"/>
+
   <xacro:include filename="dadou_robot.urdf.xacro"/>
 
   <!-- LED : joints fixes qu'il ne faut PAS laisser "lumper" par la conversion
@@ -89,7 +92,7 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
@@ -143,7 +146,7 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
@@ -186,7 +189,7 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
