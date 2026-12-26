@@ -19,7 +19,7 @@ from didier_core.files.robot_json_manager import RobotJsonManager
 from didier_core.robot_static import LIGHTS_START_LED, LIGHTS_LED_COUNT, LIGHTS_PIN, LIGHTS_END_LED, \
     I2C_ENABLED, DIGITAL_CHANNELS_ENABLED, TICK_PERIOD_S
 from theatre_contrats.organs import ROBOT_LIGHTS, FACE
-from theatre_contrats.topics import LIGHTS
+from theatre_contrats.topics import LIGHTS, BOUCHE
 from theatre_contrats.keys import BRIGHTNESS, DURATION
 from didier_core.robot_static import JSON_LIGHTS, LOGGING_FILE_NAME
 from didier_core.actions.face import Face
@@ -62,6 +62,8 @@ class LightsNode(Node):
 
         self.face_subscription = self.create_subscription(
             StringTime, FACE, self.face_callback, 10)
+        self.bouche_subscription = self.create_subscription(
+            StringTime, BOUCHE, self.bouche_callback, 10)
 
         # Lot L1d (rechargement à chaud) : expressions, images, lumières et briques écrites
         # par data_edit_node sont relues du disque ; l'affichage en cours n'est pas touché.
@@ -91,6 +93,10 @@ class LightsNode(Node):
         duration = ros_msg.time
         logging.info('Face: "%s"' % msg)
         self.face.update({FACE: msg, DURATION: duration})
+
+    def bouche_callback(self, ros_msg):
+        # Tout ce qui n'est pas « vrai » fait taire la bouche.
+        self.face.parler(decode(ros_msg, BOUCHE) is True, ros_msg.time)
 
     def lights_callback(self, ros_msg):
         msg = decode(ros_msg, ROBOT_LIGHTS)

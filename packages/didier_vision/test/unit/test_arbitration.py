@@ -196,3 +196,13 @@ def test_show_audio_live_topic_jamais_recu_ne_bloque_pas():
     # tout passe »), et sans coût réel : une piste audio qui joue vraiment
     # déclenche le canal ACOUSTIQUE du gate, C4 ne fait que l'anticiper.
     assert show_audio_live(None) is False
+
+
+# ---------------------------------------------------------------------------
+# T198 : la bouche passe même quand une séquence a la main
+# ---------------------------------------------------------------------------
+
+def test_bouche_passe_quand_une_sequence_a_la_main_et_parle_est_retenue():
+    for payload in ("true", "false"):
+        assert allow_message("bouche", payload, "petit-cou") is True
+    assert allow_message(ANIMATION, PARLE_PAYLOAD, "petit-cou") is False

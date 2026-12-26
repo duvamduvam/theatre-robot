@@ -49,6 +49,14 @@ class Face(AbstractJsonActions):
     corps = None
     changements = 0
 
+    # Bouche parlante (topic bouche) : la piste « parle » posée sur la seule zone bouche, et son
+    # échéance de sécurité. bouche_parlante : l'expression en cours a déjà sa bouche qui parle.
+    parole = None
+    parole_depuis = 0
+    parole_duree = 0
+    parole_absente_dite = False
+    bouche_parlante = False
+
     def __init__(self, config, json_manager,  strip):
         super().__init__(config=config, json_manager=json_manager, json_file=config[JSON_EXPRESSIONS], action_type=FACE)
         logging.debug("start face with pin " + str(config[LIGHTS_PIN]))
@@ -145,6 +153,8 @@ class Face(AbstractJsonActions):
         self.mouth = Track.frames(json_seq[MOUTHS], self.element_duration, self.loop, self.start_time)
         self.leye = Track.frames(json_seq[LEFT_EYES], self.element_duration, self.loop, self.start_time)
         self.reye = Track.frames(json_seq[RIGHT_EYES], self.element_duration, self.loop, self.start_time)
+        # Les images qui parlent se reconnaissent à leur nom (parle, diable-parle).
+        self.bouche_parlante = any("parle" in image for _, image in json_seq[MOUTHS])
         self.show_first_frames()
 
         return msg
@@ -156,17 +166,59 @@ class Face(AbstractJsonActions):
         # resteraient sur l'expression PRÉCÉDENTE toute la durée de la séquence
         # (2 à 8 s de visage périmé à chaque bascule). Un seul strip.show() pour
         # les trois parties.
-        now = TimeUtils.current_milli_time()
         for track, start_pixel, mapping in self.parts():
-            value = track.poll(now)
-            if value is not None:
-                visual = self.get_visual(value)
-                if visual is not None:
-                    mapping.mapping(self.strip, visual.rgb, start_pixel)
+            self.animate_part(track, start_pixel, mapping)
+        self.dessiner_bouche()
         self.strip.show()
+
+    def parler(self, actif, duree_ms=0):
+        """Didier parle (ou se tait). La bouche joue « parle » en boucle quelle que soit
+        l'expression en cours ; yeux et corps restent à celle-ci. Sans nouvelle dans duree_ms, elle
+        se tait seule. Redit pendant qu'il parle : l'échéance recule, la boucle continue."""
+        if not actif:
+            self.taire()
+            return
+        self.parole_depuis = TimeUtils.current_milli_time()
+        self.parole_duree = duree_ms
+        if self.parole is not None:
+            return
+        self.relire_si_modifie({})
+        parle = self.sequences_name.get("parle")
+        if not parle:
+            if not self.parole_absente_dite:
+                logging.error("pas d'expression « parle » : la bouche ne suivra pas la voix")
+                self.parole_absente_dite = True
+            return
+        self.parole = Track.frames(parle[MOUTHS], parle[DURATION], True, self.parole_depuis)
+        self.animate_part(self.parole, self.MOUTH_START, self.mouth_image_mapping)
+        self.strip.show()
+
+    def taire(self):
+        """Rend la zone bouche à l'expression en cours, là où elle en est."""
+        if self.parole is None:
+            return
+        self.parole = None
+        self.dessiner_bouche()
+        self.strip.show()
+
+    def bouche_montree(self):
+        """La piste affichée sur la zone bouche : la parole, sauf si l'expression parle déjà."""
+        if self.parole is not None and not self.bouche_parlante:
+            return self.parole
+        return self.mouth
+
+    def dessiner_bouche(self):
+        """Redessine l'image courante de la bouche montrée (quand on change de piste)."""
+        value = self.bouche_montree().last_value
+        visual = self.get_visual(value) if value is not None else None
+        if visual is not None:
+            self.mouth_image_mapping.mapping(self.strip, visual.rgb, self.MOUTH_START)
 
     def animate_part(self, track, start_pixel, mapping: ImageMapping):
         value = track.poll(TimeUtils.current_milli_time())
+        # Une piste de bouche cachée avance quand même (elle reste à l'heure), sans dessiner.
+        if start_pixel == self.MOUTH_START and track is not self.bouche_montree():
+            return False
         if value is not None:
             visual = self.get_visual(value)
             if visual is not None:
@@ -189,6 +241,11 @@ class Face(AbstractJsonActions):
         change = False
         for track, start_pixel, mapping in self.parts():
             change |= self.animate_part(track, start_pixel, mapping)
+        if self.parole is not None:
+            if TimeUtils.is_time(self.parole_depuis, self.parole_duree):
+                self.taire()
+            else:
+                change |= self.animate_part(self.parole, self.MOUTH_START, self.mouth_image_mapping)
         if change:
             self.strip.show()
 

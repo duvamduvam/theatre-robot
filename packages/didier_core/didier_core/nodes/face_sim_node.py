@@ -38,6 +38,7 @@ from theatre_contrats import donnees, qos, topics
 
 from dadou_utils_ros.logging_conf import LoggingConf
 from theatre_contrats.organs import FACE
+from theatre_contrats.topics import BOUCHE
 from theatre_contrats.keys import DURATION
 from didier_core.robot_static import LOGGING_FILE_NAME
 from didier_core.actions.face import Face
@@ -117,6 +118,8 @@ class FaceSimNode(Node):
 
         self.face_subscription = self.create_subscription(
             StringTime, FACE, self.face_callback, 10)
+        self.bouche_subscription = self.create_subscription(
+            StringTime, BOUCHE, self.bouche_callback, 10)
         # Lot L1d : même rechargement à chaud que lights_node sur le robot (expression, image).
         self.data_edit_subscription = self.create_subscription(
             StringTime, topics.DATA_EDIT_RESULT, self.data_edit_callback, qos.volatile(10))
@@ -149,6 +152,10 @@ class FaceSimNode(Node):
             return
         logging.info('Face (sim): "%s"', msg)
         self.face.update({FACE: msg, DURATION: ros_msg.time})
+
+    def bouche_callback(self, ros_msg):
+        # Tout ce qui n'est pas « vrai » fait taire la bouche.
+        self.face.parler(decode(ros_msg, BOUCHE) is True, ros_msg.time)
 
     def data_edit_callback(self, ros_msg):
         recharge = donnees.verdict_a_recharger(ros_msg.msg, ("expression", "image"))

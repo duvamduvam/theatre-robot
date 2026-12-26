@@ -22,11 +22,10 @@ POURQUOI ConversationEngine.run_forever tourne dans un THREAD dédié plutôt
        destroy_node() reste la voie normale d'arrêt propre (stop_event.set()
        + mic.stop() pour débloquer un read_frame() en cours + join borné).
 POURQUOI publish() ne connaît QUE le topic/payload/durée (RosMessage, cf.
-       didier_vision.ai.performance) et jamais la logique métier : ce node réutilise
-       les topics FACE/ANIMATION EXISTANTS du robot (zéro nouveau topic, cf.
-       ARCHITECTURE.md "V2 : émotions et parole via les topics EXISTANTS du
-       robot — zéro modif côté robot") — un publisher StringTime par topic,
-       choisi par message.topic au moment de publier.
+       didier_vision.ai.performance) et jamais la logique métier : ce node publie
+       sur les topics FACE/ANIMATION du robot, plus BOUCHE (la bouche suit la
+       voix, T198) — un publisher StringTime par topic, choisi par
+       message.topic au moment de publier.
 POURQUOI le gate `didier_vision.ai.arbitration` (ajouté 2026-07-12, étude
        d'arbitrage des actionneurs côté robot,
        dadou_robot_ros/docs/etude-arbitrage-actionneurs.md §3/§5/§6) : sans
@@ -140,9 +139,9 @@ from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import corps_etat, dementi, qos, stringtime, topics
 
-from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
+from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, BOUCHE, FACE
 
-from didier_vision.ai import arbitration, llm_providers, personas, reflection_contract, stage
+from didier_vision.ai import arbitration, llm_providers, performance, personas, reflection_contract, stage
 from didier_vision.ai.conversation import ConversationEngine
 from didier_vision.ai.llm_stream import StreamingBrain
 from didier_vision.ai.move_task import TASK_MAX_STEPS, MoveTask
@@ -825,7 +824,7 @@ class ChatNode(Node):
 
         # --- Lecture audio + bips de réflexion ----------------------------
         try:
-            player = AudioPlayer(out_device)
+            player = AudioPlayer(out_device, on_voix=lambda ms: self._publish(performance.bouche(ms)))
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(f"Échec d'initialisation du lecteur audio ({out_device}) : {exc}")
             raise ChatStartupError("échec init AudioPlayer") from exc
@@ -837,7 +836,7 @@ class ChatNode(Node):
         beeps_pcm = build_thinking_beeps(
             beep_seconds, sample_rate=BEEPS_SAMPLE_RATE, amplitude=beep_amplitude)
 
-        # --- Publishers StringTime : un par topic réutilisé côté robot ----
+        # --- Publishers StringTime : un par topic écouté par le robot -----
         # PIÈGE (vécu, 2026-07-11) : ne JAMAIS nommer cet attribut
         # `self._publishers` — rclpy.node.Node tient déjà une liste interne
         # de ce nom, et l'écraser par un dict fait planter
@@ -846,6 +845,7 @@ class ChatNode(Node):
         self._string_time_pubs = {
             FACE: self.create_publisher(StringTime, FACE, 10),
             ANIMATION: self.create_publisher(StringTime, ANIMATION, 10),
+            BOUCHE: self.create_publisher(StringTime, BOUCHE, 10),
         }
 
         # --- Publisher d'état du chat (lot D0 outillage) -------------------
@@ -1457,7 +1457,7 @@ class ChatNode(Node):
         publisher = self._string_time_pubs.get(message.topic)
         if publisher is None:
             # Ne devrait jamais arriver (didier_vision.ai.performance ne produit que
-            # des RosMessage sur FACE/ANIMATION) : on log plutôt que de
+            # des RosMessage sur FACE/ANIMATION/BOUCHE) : on log plutôt que de
             # planter le thread de conversation pour une seule publication
             # ratée — le spectacle continue (même philosophie défensive que
             # ConversationEngine._speak_reply).
