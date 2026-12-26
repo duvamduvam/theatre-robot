@@ -145,8 +145,6 @@ def generate_launch_description():
                                            " simulée). Le nom interne du monde reste `stage`."),
         DeclareLaunchArgument("depart", default_value="",
                               description="Point de départ nommé dans worlds/<world>.departs.yaml (vide = le premier)"),
-        # model://nantes/… : les maillages du monde à l'échelle 1 (sans effet sur les autres mondes).
-        AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", PathJoinSubstitution([FindPackageShare("didier_sim"), "models"])),
         DeclareLaunchArgument("headless", default_value="false",
                               description="true = serveur gz seul, sans GUI"),
         DeclareLaunchArgument("robot_name",
@@ -161,6 +159,9 @@ def generate_launch_description():
         # ils se suivent. Les noms côté gz ne changent pas (le monde ignore ROS).
         GroupAction([
             PushRosNamespace(["/", LaunchConfiguration("robot_name")]),
+
+            # model://nantes/… : les maillages du monde à l'échelle 1 (sans effet sur les autres mondes).
+            AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", PathJoinSubstitution([FindPackageShare("didier_sim"), "models"])),
 
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
