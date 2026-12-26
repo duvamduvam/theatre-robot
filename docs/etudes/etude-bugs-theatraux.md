@@ -280,11 +280,11 @@ derrière : un pivot y part sans voir l'arrière, comme pour tout pivot du régi
 
 Cas laissés tels quels, en connaissance de cause :
 
-- Bug lancé de la page après un « stop » sur la route : il joue sans roues. C'est cohérent avec le « stop ».
-- Bug lancé de la page pendant un geste (« aller voir ») : le geste est suspendu, le bug joue sans roues.
-- Bug lancé de la page route éteinte, même après un STOP de David : les roues pivotent. C'est déjà
-  vrai de toute séquence à roues ; c'est David qui lance, et le corps sûr veille. Ticket à part si
-  David veut qu'un STOP bloque aussi cela.
+- Bug lancé de la page pendant un geste (« aller voir ») : le geste est suspendu, le bug joue.
+
+**Après un STOP de David, ou curseur de vitesse à 0 : aucun bug**, même cliqué par lui, jusqu'à son
+GO (ou jusqu'à ce que le curseur remonte). Une Route OFF seule coupe le bug en cours, mais
+n'empêche pas d'en lancer un ensuite : route éteinte, il est au repos.
 
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
