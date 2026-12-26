@@ -75,6 +75,7 @@ pur et gravé par test — mêmes chaînes que les tests du dépôt vision.
 grise), chacun avec `lubie` et `fermeture` : textes de David gardés tels quels, **plus lus en
 machine** depuis L5-3b (matériau possible du sélecteur). ⚠️ Positions **provisoires**
 (polyligne droite) : le lot monde (`chantiers.sdf`) les recale.
+`config/nantes.yaml` : les mêmes objets sur le parcours réel, GÉNÉRÉ ([monde `nantes`](../didier_sim/outils/monde_nantes/README.md)).
 `config/scenarios/chantiers.yaml` : les 20 bugs du §13.5 en `t: random`.
 
 ```bash
