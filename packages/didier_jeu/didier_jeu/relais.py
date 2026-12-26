@@ -15,7 +15,9 @@ pas se construire (répertoire ou réglages illisibles), il démarre QUAND MÊME
 et relaie stop/go (bouche et console), sans aucune initiative. Le chemin
 d'arrêt vocal ne dépend JAMAIS d'un JSON de séquence ni d'un réglage. Mêmes
 règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
-(sens sûr : il reste arrêté jusqu'à un « go » de David). Une demande de GESTE
+(sens sûr : il reste arrêté jusqu'à un « go » de David). Un « stop » y coupe aussi la séquence en
+cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
+le couper. Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
@@ -125,6 +127,7 @@ class RelaisSeul:
             if origine == DAVID:
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
             self.sorties.append(("chat_move", marche(STOP, origine)))
+            self.sorties.append(("animation", False))
             self._journal("relais_stop", f"stop ({origine}) de {source} relayé (mode dégradé, aucune reprise)",
                           source=source, origine=origine)
         elif demande == GO:

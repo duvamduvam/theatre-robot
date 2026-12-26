@@ -39,7 +39,7 @@ def data_dir(tmp_path):
 BUG = {"keys": "", "duration": 4000, "types": ["bug-joue"], "apres_protocole_camera": True, "desc": "il se fige",
        "faces": [[0, "joie"]], "robot_lights": [[0, "trip"]], "neck": [[0, 0.6], [0.5, 0.5]],
        "audios": [[0, "court.wav"]],
-       "wheels": [[0, [-0.2, 0.2]], [0.1, [0.2, -0.2]], [0.2, [0, 0]]]}
+       "wheels": [[0.6, [-0.2, 0.2]], [0.7, [0.2, -0.2]], [0.8, [0, 0]]]}
 
 PAS_DE_MOUVEMENT = ("mouvement obligatoire : aucune piste neck, left_arm ou right_arm ne bouge "
                     "(une piste qui reste au repos ne compte pas)")
@@ -69,6 +69,7 @@ def test_constantes_gravees():
     assert bugs_joues.SON_MAX_S == 4.0
     assert bugs_joues.PISTES_INTERDITES == ("relay",)
     assert (bugs_joues.ROUES_MAX, bugs_joues.ROTATION_MAX_DEG) == (0.29, 365.0)
+    assert (bugs_joues.ROUES_DEBUT_MS, bugs_joues.ROUES_FIN_MS, bugs_joues.ROUES_PAS_MIN_MS) == (1000, 200, 100)
     assert (bugs_joues.VOIE_M, bugs_joues.VITESSE_ROUE_MS) == (0.58, 1.0)
     assert bugs_joues.PISTES_MOUVEMENT == ("neck", "left_arm", "right_arm")
     assert bugs_joues.PISTES_LUMIERE == ("faces", "robot_lights")
@@ -86,14 +87,21 @@ def test_bug_conforme(data_dir):
     # Roues (B5b) : obligatoires, pivots purs, 0,29 au plus.
     ({"wheels": None}, [PAS_DE_ROUES]),
     ({"wheels": []}, [PAS_DE_ROUES]),
-    ({"wheels": [[0, [0, 0]], [1, [0, 0]]]}, [PAS_DE_ROUES]),
-    ({"wheels": [[0, [0.2, 0.2]], [0.5, [0, 0]]]},
+    ({"wheels": [[0, [0, 0]], [0.9, [0, 0]]]}, [PAS_DE_ROUES]),
+    ({"wheels": [[0.3, [0.2, 0.2]], [0.5, [0, 0]]]},
      ["wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]),
-    ({"wheels": [[0, [-0.2, 0.2]], [0.1, [-0.2, 0]], [0.2, [0, 0]]]},
+    ({"wheels": [[0.3, [-0.2, 0.2]], [0.4, [-0.2, 0]], [0.5, [0, 0]]]},
      ["wheels[1] : [-0.2, 0] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]),
-    ({"wheels": [[0, [0.291, -0.291]], [0.1, [0, 0]]]},
+    # 0,29 pour chaque roue, dans chaque sens.
+    ({"wheels": [[0.3, [0.291, -0.291]], [0.4, [0, 0]]]},
      ["wheels[0] : consigne [0.291, -0.291] au-delà de 0.29 (ROUES_MAX)"]),
-    ({"relay": [[0, "on"]]}, ["piste relay interdite dans un bug joué (même vide)"]),
+    ({"wheels": [[0.3, [-0.4, 0.4]], [0.4, [0, 0]]]}, ["wheels[0] : consigne [-0.4, 0.4] au-delà de 0.29 (ROUES_MAX)"]),
+] + [
+    ({"wheels": [[0.3, paire], [0.4, [0, 0]]]},
+     ["wheels[0] : {} n'est pas un pivot (gauche = -droite, ni avance ni recul)".format(paire),
+      "wheels[0] : consigne {} au-delà de 0.29 (ROUES_MAX)".format(paire)])
+    for paire in ([0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4])
+] + [    ({"relay": [[0, "on"]]}, ["piste relay interdite dans un bug joué (même vide)"]),
     ({"duration": 30_001}, ["duration 30001 ms au-delà de 30000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]),
     ({"types": ["random"]}, ["types : 'bug-joue' absent (tout fichier de bugs-joues/ est un bug joué)"]),
     ({"apres_protocole_camera": None}, [MARQUE]),
@@ -151,33 +159,66 @@ def test_chaque_garantie_mord(data_dir, champs, attendu):
     assert erreurs(data_dir, **champs) == attendu
 
 
-UN_TOUR_DE_TROP = "rotation de plus d'un tour d'un seul tenant (ROTATION_MAX_DEG)"
+UN_TOUR_DE_TROP = "à plus d'un tour de son cap de départ (ROTATION_MAX_DEG)"
 
 
 @pytest.mark.parametrize("wheels,attendu", [
     # À 0,29 : 1 rad/s, soit 57,3° par seconde. Durée 20 s : 0,315 = 6,3 s = 361° ; 0,32 = 6,4 s = 366,7°.
-    ([[0, [-0.29, 0.29]], [0.315, [0, 0]]], []),
-    ([[0, [-0.29, 0.29]], [0.32, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
-    ([[0, [0.29, -0.29]], [0.32, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
-    # Redit image par image, un pivot reste d'un seul tenant, même à une autre vitesse ; dit une seule fois.
-    ([[0, [-0.29, 0.29]], [0.1, [-0.29, 0.29]], [0.2, [-0.2, 0.2]], [0.3, [-0.2, 0.2]], [0.5, [0, 0]]],
-     ["wheels[3] : " + UN_TOUR_DE_TROP]),
-    # Un tour, puis l'autre sens (changement de signe), puis encore un après un arrêt.
-    ([[0, [-0.29, 0.29]], [0.3, [0.29, -0.29]], [0.6, [0, 0]], [0.65, [0.29, -0.29]], [0.95, [0, 0]]], []),
+    ([[0.05, [-0.29, 0.29]], [0.365, [0, 0]]], []),
+    ([[0.05, [-0.29, 0.29]], [0.37, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
+    ([[0.05, [0.29, -0.29]], [0.37, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
+    # Redit image par image, à une autre vitesse : le cap s'additionne ; dit une seule fois.
+    ([[0.05, [-0.29, 0.29]], [0.15, [-0.29, 0.29]], [0.25, [-0.2, 0.2]], [0.35, [-0.2, 0.2]], [0.55, [-0.2, 0.2]],
+      [0.6, [0, 0]]], ["wheels[3] : " + UN_TOUR_DE_TROP]),
+    # Un zéro ne remet rien à zéro : 286° + 286° du même sens.
+    ([[0.05, [-0.29, 0.29]], [0.3, [0, 0]], [0.35, [-0.29, 0.29]], [0.6, [0, 0]]], ["wheels[2] : " + UN_TOUR_DE_TROP]),
+    # Un tour à gauche puis un tour à droite (court_circuit), avec ou sans arrêt entre les deux.
+    ([[0.05, [-0.29, 0.29]], [0.36, [0.29, -0.29]], [0.67, [0, 0]]], []),
+    ([[0.05, [-0.29, 0.29]], [0.36, [0, 0]], [0.4, [0.29, -0.29]], [0.71, [0, 0]]], []),
+    # Revenu à son cap de départ, mais passé à 401° en route.
+    ([[0.05, [-0.29, 0.29]], [0.4, [0.29, -0.29]], [0.75, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
 ])
-def test_un_tour_au_plus_d_un_seul_tenant(data_dir, wheels, attendu):
+def test_jamais_a_plus_d_un_tour_du_cap_de_depart(data_dir, wheels, attendu):
     assert erreurs(data_dir, duration=20_000, wheels=wheels) == attendu
 
 
+def crans(n):
+    """n crans de 30° du même sens (0,5236 s à 0,29), un toutes les 1,2 s, dans 20 s."""
+    return [image for i in range(n) for image in ([0.05 + 0.06 * i, [-0.29, 0.29]], [0.05 + 0.06 * i + 0.02618, [0, 0]])]
+
+
+def test_douze_crans_de_trente_degres_font_un_tour_le_treizieme_est_de_trop(data_dir):
+    assert erreurs(data_dir, duration=20_000, wheels=crans(12)) == []
+    assert erreurs(data_dir, duration=20_000, wheels=crans(13)) == ["wheels[24] : " + UN_TOUR_DE_TROP]
+
+
+@pytest.mark.parametrize("wheels,attendu", [
+    # Images à 100 ms au moins l'une de l'autre (durée 4 s).
+    ([[0.6, [-0.2, 0.2]], [0.625, [0, 0]]], []),
+    ([[0.6, [-0.2, 0.2]], [0.62475, [0, 0]]], ["wheels[1] : à moins de 100 ms de la précédente (ROUES_PAS_MIN_MS)"]),
+    # Rien pendant la première seconde, sauf un zéro.
+    ([[0, [0, 0]], [0.25, [-0.2, 0.2]], [0.3, [0, 0]]], []),
+    ([[0.24975, [-0.2, 0.2]], [0.3, [0, 0]]],
+     ["wheels[0] : roues à 999 ms, avant 1000 ms : un bug commence par l'arrêt (ROUES_DEBUT_MS)"]),
+    # Le zéro final 200 ms au moins avant la fin.
+    ([[0.6, [-0.2, 0.2]], [0.95, [0, 0]]], []),
+    ([[0.6, [-0.2, 0.2]], [0.95025, [0, 0]]],
+     ["wheels : la dernière image doit tomber 200 ms au moins avant la fin (ROUES_FIN_MS)"]),
+])
+def test_les_roues_ecrites_sont_celles_qui_jouent(data_dir, wheels, attendu):
+    assert erreurs(data_dir, wheels=wheels) == attendu
+
+
 @pytest.mark.parametrize("fin,attendu", [
-    ([0.5, [0.2, -0.2]], "wheels : la dernière image doit valoir [0, 0] (arrêt final), reçu [0.5, [0.2, -0.2]]"),
-    ([1.01, [0, 0]], "wheels[1] : temps hors [0,1] : 1.01"),
+    ([0.5, [0.2, -0.2]], ["wheels : la dernière image doit valoir [0, 0] (arrêt final), reçu [0.5, [0.2, -0.2]]"]),
+    ([1.01, [0, 0]], ["wheels[1] : temps hors [0,1] : 1.01",
+                      "wheels : la dernière image doit tomber 200 ms au moins avant la fin (ROUES_FIN_MS)"]),
 ])
 def test_les_roues_finissent_a_zero_au_plus_tard_a_la_fin(data_dir, fin, attendu):
     """Règle de toute piste roues (donnees), que l'inventaire et l'écrivain appliquent aux bugs."""
     refs = donnees.charger_references(data_dir, "/nulle-part")
     assert donnees.verifier_sequence(BUG, refs) == []
-    assert donnees.verifier_sequence(dict(BUG, wheels=[[0, [-0.2, 0.2]], fin]), refs) == [attendu]
+    assert donnees.verifier_sequence(dict(BUG, wheels=[[0.3, [-0.2, 0.2]], fin]), refs) == attendu
 
 
 def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
@@ -192,7 +233,7 @@ def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
     assert erreurs(data_dir, duration=8000, audios=[[0, "court.wav"], [0.5, "court.wav"]]) == []
     # Même son deux secondes après, ou alterné avec un autre : entendu.
     assert erreurs(data_dir, duration=2000, audios=[[0, "bref.wav"], [1, "bref.wav"]]) == []
-    assert erreurs(data_dir, duration=1000, audios=[[0, "bref.wav"], [0.4, "court.wav"], [0.8, "bref.wav"]]) == []
+    assert erreurs(data_dir, duration=2000, audios=[[0, "bref.wav"], [0.4, "court.wav"], [0.8, "bref.wav"]]) == []
 
 
 def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():
@@ -207,7 +248,7 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
     """donnees.verifier_sequence juge un bug joué COMME un bug joué : l'écrivain du robot
     (data_edit) refuse donc une retouche qui ferait avancer un bug."""
     refs = donnees.charger_references(data_dir, "/nulle-part")
-    sequence = dict(BUG, wheels=[[0, [0.2, 0.2]], [1, [0, 0]]])
+    sequence = dict(BUG, wheels=[[0.3, [0.2, 0.2]], [0.9, [0, 0]]])
     assert donnees.verifier_sequence(sequence, refs) == [
         "wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]
     # Une séquence ordinaire garde ses roues (aucune régression du contrat général).
@@ -258,7 +299,7 @@ def _copie_des_donnees(tmp_path):
 def test_sequence_piegee_refusee_au_chargement(tmp_path):
     racine = _copie_des_donnees(tmp_path)
     piege = json.loads((racine / "json/sequences/bugs-joues/tic.json").read_text())
-    piege["wheels"] = [[0, [0.3, 0.3]], [0.5, [0, 0]]]
+    piege["wheels"] = [[0.3, [0.3, 0.3]], [0.5, [0, 0]]]
     ecrire(racine, "json/sequences/bugs-joues/piege.json", piege)
     # Un bug joué rangé ailleurs, et un homonyme d'un vrai bug : refusés aussi.
     ecrire(racine, "json/sequences/random/egare.json", dict(BUG, audios=[[0, "bugs-joues/tic-bzzt.wav"]], robot_lights=[]))

@@ -12,10 +12,13 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
 - aucune piste `relay`, même VIDE : un faux redémarrage ne coupe aucune vraie alimentation ;
 - ROUES (B5b, étude bugs §11.3) : la piste `wheels` est obligatoire et tourne vraiment. Pivots purs
   (gauche = -droite, ni avance ni recul) ; consigne ≤ ROUES_MAX (0,29, soit 1,0 rad/s : ce que le corps
-  sûr laisse passer en sim, au-delà il rabote en silence) ; un tour au plus d'un seul tenant
-  (ROTATION_MAX_DEG). La dernière image à [0, 0], au plus tard à la fin, est exigée de TOUTE piste roues
-  par donnees.verifier_sequence. Une image n'est émise qu'une fois et le deadman coupe à 400 ms : pour
-  durer, un pivot se REDIT (toutes les 200 ms dans les fichiers du dépôt) ;
+  sûr laisse passer en sim, au-delà il rabote en silence) ; jamais à plus d'un tour de son cap de départ,
+  dans un sens ou dans l'autre, arrêts compris (ROTATION_MAX_DEG). Rien pendant ROUES_DEBUT_MS : un bug
+  commence par l'arrêt. La dernière image à [0, 0] est exigée de TOUTE piste roues par
+  donnees.verifier_sequence ; ici, ROUES_FIN_MS au moins avant la fin : animations_node n'émet plus rien
+  passé la durée. Une image n'est émise qu'une fois et le deadman coupe à 400 ms : pour durer, un pivot
+  se REDIT (toutes les 200 ms dans les fichiers du dépôt) ; pas à moins de ROUES_PAS_MIN_MS : la piste
+  n'émet qu'une image par tick de 50 ms, des images serrées joueraient en retard, donc plus longtemps ;
 - durée ≤ DUREE_MAX_MS (30 s, comme les bugs du spectacle) : au-delà, c'est une panne ;
 - son ≤ SON_MAX_S (4 s) d'affilée : la porte audio est fermée pendant un son, le « stop » vocal y
   est sourd. Durée LUE AU MANIFESTE des audios privés (`duree_s`, wav seulement) : un audio sans
@@ -65,7 +68,10 @@ ROUES_MAX = 0.29
 # l'égalité est gravée par didier_drive/test/test_wheels_bridge_node.py.
 VOIE_M = 0.58
 VITESSE_ROUE_MS = 1.0                         # à la consigne 1,0
-ROTATION_MAX_DEG = 365.0                      # un tour, plus 5° : écrit en 6,3 s à 0,29, il fait 361°
+ROTATION_MAX_DEG = 365.0                      # écart au cap de départ : un tour, plus 5° (écrit en 6,3 s à 0,29, il fait 361°)
+ROUES_DEBUT_MS = 1000
+ROUES_FIN_MS = 200
+ROUES_PAS_MIN_MS = 100
 MARQUE_VRAI_ROBOT = "apres_protocole_camera"   # vrai robot : seulement après le protocole caméra
 PISTES_MOUVEMENT = ("neck", "left_arm", "right_arm")
 PISTES_LUMIERE = ("faces", "robot_lights")
@@ -81,6 +87,7 @@ DIRECTION_MAX_CHARS = 200
 AVIS_GARDER, AVIS_A_REFAIRE = "garder", "a_refaire"   # « pas encore vu » = pas d'avis au registre
 AVIS = (AVIS_GARDER, AVIS_A_REFAIRE)
 NOTE_MAX_CHARS = 120
+EPS = 1e-6                                    # arrondi des flottants (ms)
 
 
 def est_bug_joue(sequence: object) -> bool:
@@ -126,14 +133,14 @@ def _verifier_cou(piste: object, erreurs: List[str]) -> None:
 
 
 def _verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str]) -> None:
-    """Pivots bornés (en-tête). L'angle est une borne sur la CONSIGNE, chaque image tenue jusqu'à la
-    suivante ; ce n'est pas l'angle réel : deadman, corps sûr, glissement et inertie le changent."""
+    """Pivots bornés (en-tête). Le cap (signé, + à gauche) est l'intégrale de la CONSIGNE, chaque image
+    tenue jusqu'à la suivante ; ce n'est pas le cap réel : deadman, corps sûr, glissement et inertie le changent."""
     images = [i for i in (piste if isinstance(piste, list) else []) if isinstance(i, list) and len(i) == 2
               and donnees.est_nombre_fini(i[0]) and isinstance(i[1], list) and len(i[1]) == 2
               and all(donnees.est_nombre_fini(v) for v in i[1])]      # la forme est jugée par donnees
     if not any(v for _, paire in images for v in paire):
         erreurs.append("roues obligatoires : la piste wheels ne fait tourner aucune roue")
-    angle, sens = 0.0, 0
+    cap, trop = 0.0, False
     for n, (t, (gauche, droite)) in enumerate(images):
         if gauche != -droite:
             erreurs.append("wheels[{}] : {} n'est pas un pivot (gauche = -droite, ni avance ni recul)".format(
@@ -143,13 +150,18 @@ def _verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str]
         lacet = (droite - gauche) * VITESSE_ROUE_MS / VOIE_M
         if duree_ms is None:
             continue
-        nouveau = (lacet > 0) - (lacet < 0)
-        if nouveau != sens:
-            angle, sens = 0.0, nouveau
-        avant, fin = angle, images[n + 1][0] if n + 1 < len(images) else 1
-        angle += math.degrees(abs(lacet)) * (fin - t) * duree_ms / 1000.0
-        if avant <= ROTATION_MAX_DEG < angle:         # dit une fois par rotation
-            erreurs.append("wheels[{}] : rotation de plus d'un tour d'un seul tenant (ROTATION_MAX_DEG)".format(n))
+        if (gauche or droite) and t * duree_ms < ROUES_DEBUT_MS - EPS:
+            erreurs.append("wheels[{}] : roues à {:g} ms, avant {} ms : un bug commence par l'arrêt "
+                           "(ROUES_DEBUT_MS)".format(n, t * duree_ms, ROUES_DEBUT_MS))
+        if n and (t - images[n - 1][0]) * duree_ms < ROUES_PAS_MIN_MS - EPS:
+            erreurs.append("wheels[{}] : à moins de {} ms de la précédente (ROUES_PAS_MIN_MS)".format(n, ROUES_PAS_MIN_MS))
+        cap += math.degrees(lacet) * ((images[n + 1][0] if n + 1 < len(images) else 1) - t) * duree_ms / 1000.0
+        if abs(cap) > ROTATION_MAX_DEG and not trop:         # dit une fois
+            trop = True
+            erreurs.append("wheels[{}] : à plus d'un tour de son cap de départ (ROTATION_MAX_DEG)".format(n))
+    if images and duree_ms is not None and (1 - images[-1][0]) * duree_ms < ROUES_FIN_MS - EPS:
+        erreurs.append("wheels : la dernière image doit tomber {} ms au moins avant la fin (ROUES_FIN_MS)".format(
+            ROUES_FIN_MS))
 
 
 def _verifier_corps(sequence: Dict[str, Any], erreurs: List[str]) -> None:

@@ -174,6 +174,25 @@ def test_couper_un_bug_joue_arrete_les_roues(corps, monkeypatch):
     assert corps.roues[2:] == ["stop"]
 
 
+@pytest.mark.parametrize("suivante, roues", [("eye-left", ["stop"]), ("tic", [])])
+def test_remplacer_un_bug_en_plein_pivot_arrete_les_roues_tout_de_suite(corps, monkeypatch, suivante, roues):
+    """Sans attendre le deadman (400 ms). La même relancée garde ses pistes, comme pour les servos."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False
+    corps.animer("tic")
+    corps.tourner(1300)
+    corps.roues.clear()
+    corps.animer(suivante)
+    assert corps.roues == roues
+
+
+def test_remplacer_une_sequence_sans_roues_n_y_touche_pas(corps):
+    corps.animer("parle")
+    corps.tourner(500)
+    corps.animer("eye-left")
+    assert corps.roues == []
+
+
 def test_un_bug_joue_jusqu_au_bout_finit_roues_a_zero(corps, monkeypatch):
     """La paire [0, 0] est bien transmise à la fin du pivot, et « stop » à la fin de la séquence."""
     monkeypatch.setenv("ROS_DOMAIN_ID", "43")

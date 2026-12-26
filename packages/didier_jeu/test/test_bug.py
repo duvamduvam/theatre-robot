@@ -281,8 +281,9 @@ def test_ignore_annule_le_bug_sans_toucher_a_la_reprise():
     (lambda s, t: s.sur_console({"cmd": "va_la", "cible": "licorne"}, t), []),          # ordre refusé : coupe aussi
     (lambda s, t: s.sur_console({"cmd": "ignore"}, t), []),
     (lambda s, t: s.sur_seance({"seance": "en_cours", "arret_vocal": False}, t), []),   # il repart
+    (lambda s, t: s.sur_route_cause("cmd", t), []),
 ], ids=["stop_console", "stop_voix", "stop_didier", "arret_urgence", "parole", "geste", "regarde", "go", "ordre_refuse",
-        "ignore", "depart"])
+        "ignore", "depart", "route_off"])
 def test_coupure_une_seule_fois_et_rien_d_avale(coupe, sorties):
     out = jouer(repos(), 9.0, [(7.0, coupe)])
     assert animations(out) == [(6.0, "begaiement"), (7.0, False)]
@@ -353,8 +354,11 @@ def test_une_autre_sequence_en_scene_n_est_pas_coupee_a_l_aveugle():
     # Notre séquence, partie avant le stop, paraît enfin : coupée, une seule fois.
     sel.sur_animation_state("begaiement", 6.12)
     assert anims(sel) == [False]
-    sel.sur_animation_state("begaiement", 6.2)
+    sel.tick(6.15)
     assert anims(sel) == []
+    # Redit = relancé (animations_node ne republie que les départs), moins d'une seconde après le stop : coupé encore.
+    sel.sur_animation_state("begaiement", 6.2)
+    assert anims(sel) == [False]
 
 
 def test_un_bug_lance_a_la_main_apres_l_annulation_n_est_pas_coupe():
@@ -560,8 +564,8 @@ def test_un_bug_de_la_page_en_route_arrete_didier_tout_de_suite(allume):
 
 def test_un_bug_de_la_page_suspend_un_geste_de_david():
     sel = repos()
-    sel.sur_chat_move_bouche(AVANCER, 1.0)
-    sel.sur_route_state("goto", 1.1)
+    sel.sur_chat_move_bouche(AVANCER, 0.5)       # plus d'une seconde avant : l'ordre ne coupe pas le bug
+    sel.sur_route_state("goto", 0.6)
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 2.0)
     assert sel.vider_sorties()[0] == ("chat_move", STOP_DIDIER)
@@ -584,7 +588,8 @@ def test_la_route_repart_pendant_un_bug_de_la_page_nouvel_arret():
     lambda s, t: s.relayer_stop("didier", "regisseur", t),
     lambda s, t: s.sur_corps_sur(VERROU, t),
     lambda s, t: s.sur_console({"cmd": "go"}, t),
-], ids=["stop_console", "stop_voix", "stop_didier", "arret_urgence", "go"])
+    lambda s, t: s.sur_route_cause("cmd", t),
+], ids=["stop_console", "stop_voix", "stop_didier", "arret_urgence", "go", "route_off"])
 def test_un_bug_de_la_page_est_coupe_par_tout_stop_une_seule_fois(coupe):
     sel = repos()
     sel.sur_animation_state("coupure", 1.0)
@@ -592,6 +597,116 @@ def test_un_bug_de_la_page_est_coupe_par_tout_stop_une_seule_fois(coupe):
     for t in (2.1, 2.2, 2.3):                    # animations_node n'a pas encore redit ""
         sel.bugs.mesurer(0.0, 0.0, t)
         sel.tick(t)
+    assert anims(sel) == [False]
+
+
+# ================================================================ relecture adverse de B5b : le bug de la page
+def test_une_route_redemarree_ne_coupe_pas_un_bug():
+    """La cause « boot » n'est pas un ordre de David."""
+    sel = repos()
+    sel.sur_animation_state("coupure", 1.0)
+    sel.sur_route_cause("boot", 2.0)
+    sel.tick(2.1)
+    assert anims(sel) == []
+
+
+@pytest.mark.parametrize("mesure, coupe", [
+    ((0.13, 0.7, 0.08), False), ((0.13, 0.7, 0.081), True), ((0.13, 0.7, -0.081), True),
+    ((0.1, 0.7, float("nan")), True), (None, False),
+], ids=["au_seuil", "avance", "recule", "illisible", "sans_mesure"])
+def test_a_l_arret_une_avance_coupe_aussi_le_bug_de_la_page(mesure, coupe):
+    """Télécommande, pilotage web ou suivi : il roule sans que la route le dise."""
+    sel = repos()
+    sel.sur_animation_state("coupure", 1.0)
+    for t in (2.0, 2.1, 2.2):
+        if mesure is not None:
+            sel.bugs.mesurer(*mesure[:2], t, mesure[2])
+        sel.tick(t)
+    assert anims(sel) == ([False] if coupe else [])
+
+
+def freiner(vitesses):
+    """Bug de la page lancé à 1,0 s à 0,5 m/s, une mesure par demi-seconde ensuite -> instant de la coupure."""
+    sel = repos()
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.bugs.mesurer(0.5, 0.0, 0.9)
+    sel.sur_animation_state("coupure", 1.0)
+    sel.sur_seance(ARRETE, 1.1)
+    assert [s for s in sel.vider_sorties() if s[0] in ("chat_move", "animation")] == [("chat_move", STOP_DIDIER)]
+    for i, v in enumerate(vitesses):
+        t = 1.5 + 0.5 * i
+        sel.bugs.mesurer(v, 0.0, t)
+        sel.tick(t)
+        if anims(sel) == [False]:
+            return t
+    return None
+
+
+def test_le_freinage_demande_pour_le_bug_ne_le_coupe_pas():
+    assert freiner([0.5, 0.2, 0.0, 0.0]) is None
+    assert freiner([0.5, 0.0, 0.1]) == 2.5                      # arrêté, puis il repart
+    assert freiner([0.5] * 8) == 4.0                            # pas arrêté 3 s après la demande
+
+
+def test_un_stop_dans_la_seconde_d_avant_coupe_le_bug_de_la_page():
+    for t_stop, coupe in ((1.0, [False]), (0.9, [])):
+        sel = repos()
+        sel.sur_console({"cmd": "stop"}, t_stop)
+        sel.vider_sorties()
+        sel.sur_animation_state("coupure", 2.0)
+        assert anims(sel) == coupe                              # tout de suite, sans attendre le tick
+
+
+def test_un_lancement_jamais_vu_se_perime():
+    """Le même bug lancé de la page 2 s après : il n'est plus « le sien », tout stop le coupe."""
+    for vu, a_la_main in ((7.9, False), (8.0, True)):
+        b = repos().bugs
+        b.lancer("coupure", 6.0)
+        b.observer("coupure", vu)
+        assert (b.a_la_main(vu) is not None) is a_la_main
+
+
+def test_un_nouvel_arret_a_chaque_depart_et_a_chaque_bug_de_la_page():
+    sel = repos()
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 1.0)
+    sel.sur_seance(ARRETE, 1.1)
+    sel.tick(1.2)
+    assert moves([(0,) + s for s in sel.vider_sorties()]) == [(0, STOP_DIDIER)]
+    sel.sur_seance(EN_ROUTE, 2.0)
+    sel.tick(2.1)
+    sel.tick(2.2)
+    assert moves([(0,) + s for s in sel.vider_sorties()]) == [(0, STOP_DIDIER)]
+    sel.sur_animation_state("tic", 2.5)                         # l'arrêt précédent n'a pas encore pris
+    assert moves([(0,) + s for s in sel.vider_sorties()]) == [(0, STOP_DIDIER)]
+
+
+def test_la_reprise_attend_la_fin_d_un_bug_de_la_page():
+    """Tirage à 2 s : elle tomberait à 3,0 pendant un bug qui va de 1,0 à 7,0."""
+    sel = repos({"reprise.min_s": 2.0, "reprise.max_s": 2.0}, allume=False)
+    out = rouler(sel, 9.0, [(1.0, lancer_a_la_main()), (7.0, lancer_a_la_main(""))])
+    assert moves(out) == [(1.0, STOP_DIDIER), (7.0, GO_DIDIER)]
+
+
+def test_la_reprise_attend_qu_il_s_arrete_pour_son_bug():
+    """Tirage à 1 s : elle tomberait à 7,0 ; il ne s'immobilise qu'à 8,5 et rien n'est encore en scène."""
+    out = rouler(repos({"reprise.min_s": 1.0, "reprise.max_s": 1.0}), 14.0, freinage_s=2.5)
+    assert animations(out) == [(8.5, "begaiement")]
+    assert moves(out) == [(6.0, STOP_DIDIER), (13.5, GO_DIDIER)]
+
+
+@pytest.mark.parametrize("redit", [False, True])
+def test_son_bug_relance_de_la_page_n_est_coupe_qu_une_fois(redit):
+    """Le même nom redit pendant son bug : « à la main » pour bug.py, toujours engagé pour le sélecteur."""
+    sel = lancer(repos())
+    sel.sur_animation_state("begaiement", 6.02)
+    sel.sur_animation_state("begaiement", 6.5)
+    sel.sur_console({"cmd": "stop"}, 7.0)
+    if redit:
+        sel.sur_animation_state("begaiement", 7.05)
+    sel.tick(7.1)
+    sel.tick(7.2)
     assert anims(sel) == [False]
 
 

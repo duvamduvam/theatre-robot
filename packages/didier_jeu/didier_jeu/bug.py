@@ -25,9 +25,12 @@ _suivre_bug, _suivre_bug_a_la_main).
   parole entendue, départ de la route ou d'un geste, avance ou recul mesuré (bug.avance_max_ms ; tourner
   est attendu : le bug pivote), fin de séance.
 - LANCÉ À LA MAIN (page scène), vu par animation_state : s'il roule, le même arrêt est demandé tout de
-  suite, un geste de David compris (suspendu, repris après). Coupé par tout stop, ordre de David ou
-  verrou du corps sûr reçu depuis son début ; ni l'interrupteur, ni la parole, ni la fin de séance ne le
-  coupent. Il compte dans la fréquence et corps/etat le dit pareil.
+  suite, un geste de David compris (suspendu, repris après). Coupé par tout stop, ordre de David (Route
+  OFF comprise) ou verrou du corps sûr reçu depuis son début, ou dans les STOP_AVANT_S d'avant : le stop et le
+  lancement ont pu se croiser. Coupé aussi par une avance ou un recul mesuré, sauf le temps du freinage
+  qu'on vient de demander (bug.arret_max_s au plus) ; sans mesure (vrai robot), cette coupure-là n'existe pas.
+  Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent. Il compte dans la fréquence et
+  corps/etat le dit pareil.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
@@ -53,6 +56,7 @@ CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listenin
 FIN_TOLERANCE_S = 0.5
 # animations_node mort en plein bug : sa fin ne viendra pas, on ne dit plus que Didier le joue.
 FIN_ATTENDUE_S = 2.0
+STOP_AVANT_S = 1.0                           # stop reçu juste avant que le bug paraisse : il le coupe aussi
 EPS = 1e-6
 
 
@@ -82,12 +86,13 @@ class Bugs:
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
         self._t_coupe: Optional[float] = None       # dernier stop (toute origine) ou ordre de David
-        self._lance: Optional[str] = None           # lancé par le sélecteur, pas encore vu en scène
+        self._lance: Optional[Tuple[str, float]] = None    # lancé par le sélecteur, pas encore vu en scène : (id, t)
         self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
         self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
         self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
-        self.arret_demande = False                  # bug lancé à la main : l'arrêt de la route est demandé
+        self._arret_demande = False                 # bug lancé à la main : l'arrêt de la route est demandé
+        self._freine: Optional[float] = None        # le même : t de cette demande, tant qu'il n'est pas arrêté
 
     # ---------------------------------------------------------------- ce qui arrive
     def stop(self, now: float, de_david: bool) -> None:
@@ -121,7 +126,7 @@ class Bugs:
 
     def lancer(self, id_: str, now: float) -> None:
         self._joues.append((now, id_))
-        self._lance = id_
+        self._lance = (id_, now)
 
     def observer(self, nom: str, now: float) -> None:
         """animation_state : seule source de « en cours », « fini » et « coupé »."""
@@ -136,7 +141,9 @@ class Bugs:
         if bug is None:
             return
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)
-        self._a_la_main, self.arret_demande = self._lance != nom, False
+        # Un lancement jamais vu se périme : le même bug, lancé plus tard de la page, est à la main.
+        le_sien = self._lance is not None and self._lance[0] == nom and now - self._lance[1] < FIN_ATTENDUE_S
+        self._a_la_main, self._arret_demande, self._freine = not le_sien, False, None
         if self._a_la_main:
             self._joues.append((now, nom))
         self._lance = None
@@ -149,8 +156,26 @@ class Bugs:
         return self._en_scene[0] if self._a_la_main and self._en_scene is not None and self.en_scene(now) else None
 
     def interrompu(self) -> bool:
-        """Un stop, un ordre ou un verrou du corps sûr est arrivé depuis le début du bug en scène."""
-        return self._en_scene is not None and self._t_coupe is not None and self._t_coupe >= self._en_scene[1]
+        """Un stop, un ordre ou un verrou du corps sûr est arrivé depuis le début du bug en scène, ou juste avant."""
+        return self._en_scene is not None and self._t_coupe is not None \
+            and self._t_coupe >= self._en_scene[1] - STOP_AVANT_S
+
+    def arret_a_demander(self, roule: bool, now: float) -> bool:
+        """Bug lancé à la main : faut-il demander l'arrêt ? Une fois par départ de la route ou d'un geste."""
+        demander, self._arret_demande = roule and not self._arret_demande, roule
+        if demander:
+            self._freine = now
+        return demander
+
+    def avance(self, now: float) -> bool:
+        """Bug lancé à la main : il avance ou recule, mesuré, alors qu'il s'est arrêté ou aurait dû."""
+        if self._vitesse is None or self._sans_mesure(now) is not None:
+            return False
+        if self._vitesse[3] <= self.r.get("bug.avance_max_ms"):
+            if self._freine is not None and self._vitesse[2] > self._freine:
+                self._freine = None
+            return False
+        return self._freine is None or now - self._freine >= self.r.get("bug.arret_max_s") - EPS
 
     def coupe(self) -> None:
         """Le `false` du bug en scène est parti : ne pas le redire."""

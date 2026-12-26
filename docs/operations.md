@@ -1274,7 +1274,8 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton ; il repart seul après. Un « stop », un
-ordre ou un arrêt d'urgence coupe tout bug. Didier n'en lance pas seul tant qu'il bouge encore, ni si sa vitesse n'est pas
+ordre, Route OFF ou un arrêt d'urgence coupe tout bug, celui du bouton aussi, même reçu dans la seconde d'avant ; en sim,
+une avance ou un recul mesuré de même. Didier n'en lance pas seul tant qu'il bouge encore, ni si sa vitesse n'est pas
 mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
 
 **Garder ou refaire** (B2 bis) : sous chaque bug, écrire une note si besoin, puis « Garder » ou « À refaire ».
@@ -1511,7 +1512,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   inclut ; c'est le seul point d'entrée (lot L5-3) : jamais `rehearsal.launch.py` seul, le
   régisseur n'écouterait personne. Si le répertoire de séquences est illisible, il
   démarre en **mode dégradé** (relais stop/go seul, ligne `degrade` au journal) :
-  l'arrêt vocal passe toujours.
+  l'arrêt vocal passe toujours, et coupe aussi la séquence en cours.
 - L'image `monde` contient `ros-jazzy-py-trees` ; le code de `didier_jeu` est monté en volume et
   rebâti à chaque démarrage.
 - Page scène http://localhost:8765/scene : **Route ON**, **GO** (lance la séance qui attend, 09/12). La séance

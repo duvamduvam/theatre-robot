@@ -253,11 +253,15 @@ class AnimationManager(AbstractJsonActions):
         self.playing = True
         self.start = True
 
+        self.duration = self.current_animation[DURATION]
         if DURATION in msg and msg[DURATION] != 0:
-            self.duration = msg[DURATION]
-        else:
-            self.duration = self.current_animation[DURATION]
-            
+            if bugs_joues.est_bug_joue(animation):
+                # Étirer un bug étirerait ses pivots : le contrat a borné la durée du FICHIER.
+                logging.warning("durée demandée %r ignorée : le bug joué %s dure %s ms (son fichier)",
+                                msg[DURATION], animation[NAME], self.duration)
+            else:
+                self.duration = msg[DURATION]
+
         self.last_time = TimeUtils.current_milli_time()
         self.last_random = TimeUtils.current_milli_time()
 
@@ -289,16 +293,17 @@ class AnimationManager(AbstractJsonActions):
         return coupures
 
     def couper_remplacee(self, nom):
-        """Une séquence remplacée en plein jeu rend son son, le cou, les bras et les yeux (lot B2a) :
+        """Une séquence remplacée en plein jeu rend son son, le cou, les bras, les yeux et les roues (lot B2a) :
         sans « stop », un mode aléatoire armé par elle continuait jusqu'à son échéance de secours, et
         refusait même celui de la suivante (Servo.update). Seulement les pistes qu'ELLE avait. La même
         relancée (« parle », à chaque phrase) garde les siennes : recentrer le cou à chaque phrase se
-        verrait. Roues : rien ici, leur dernier Twist périme seul (deadman, 400 ms)."""
+        verrait. Roues : le pont en fait un Twist nul tout de suite, sans attendre le deadman (400 ms)."""
         if self.state_name() in ("", nom):
             return {}
         pistes = {AUDIO: self.audios_animation, NECK: self.necks_animation,
                   LEFT_ARM: self.left_arm_animation, RIGHT_ARM: self.right_arm_animation,
-                  LEFT_EYE: self.left_eye_animation, RIGHT_EYE: self.right_eye_animation}
+                  LEFT_EYE: self.left_eye_animation, RIGHT_EYE: self.right_eye_animation,
+                  WHEELS: self.wheels_animation}
         return {cle: STOP for cle, piste in pistes.items() if piste.has_data}
 
     def regard_demande(self, hold_ms):

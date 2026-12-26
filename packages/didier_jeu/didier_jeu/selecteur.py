@@ -724,6 +724,7 @@ class Selecteur:
         self._manoeuvre_morte(now)
         if cause != "cmd":
             return
+        self.bugs.ordre(now)        # coupe tout bug, même sous un verrou déjà posé
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
         e = self.en_cours
         if e is not None and e.candidat.action == "lubie" and not e.stop_envoye:
@@ -1410,20 +1411,20 @@ class Selecteur:
         self._publier_intention(now)
 
     def _suivre_bug_a_la_main(self, now: float) -> None:
-        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre ; s'il roule, route ou geste,
-        l'arrêt est demandé, une fois par départ."""
+        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, ou s'il avance ; s'il roule,
+        route ou geste, l'arrêt est demandé, une fois par départ."""
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
-        if self.bugs.interrompu():
+        raison = "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None
+        if raison is None:
+            if self.bugs.arret_a_demander(self.route_state == "goto" or self._faits_bug().en_route, now):
+                self._arreter_pour_un_bug(b.desc, now)
+            raison = "il avance ou recule" if self.bugs.avance(now) else None
+        if raison is not None:
             self.bugs.coupe()
             self.sorties.append(("animation", False))
-            self._journal("annulation", f"{bug.MARQUEUR} coupé : un stop ou un ordre est arrivé", action=bug.ACTION, cible=b.id)
-            return
-        roule = self.route_state == "goto" or self._faits_bug().en_route
-        if roule and not self.bugs.arret_demande:
-            self._arreter_pour_un_bug(b.desc, now)
-        self.bugs.arret_demande = roule
+            self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:
         etape = e.etapes.pop(0)

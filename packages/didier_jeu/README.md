@@ -45,7 +45,11 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 
 - **les trois canaux** : un mouvement (cou ou bras, une piste qui reste au repos ne compte pas), un
   son, une lumière (visage ou rubans) ;
-- des roues : pivots purs (gauche = −droite), consigne ≤ 0,29, un tour au plus d'un seul tenant, zéro à la fin ;
+- des roues : pivots purs (gauche = −droite), consigne ≤ 0,29, jamais à plus d'un tour du cap de départ
+  (les arrêts ne remettent rien à zéro), rien pendant la première seconde, images à 100 ms au moins l'une de
+  l'autre, zéro 200 ms au moins avant la fin ;
+- la durée est celle du fichier : le champ `time` du message `animation` est ignoré pour un bug
+  (`AnimationManager`), il étirerait ses pivots ;
 - pas de `relay`, ≤ 30 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
 - cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
   centre, des bras sur `stop` ;
@@ -84,8 +88,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
   - *Lancé à la main* (page) pendant que la route ou un geste roule : le sélecteur demande le même arrêt dès
-    `animation_state` (un geste de David est suspendu, repris après). Tout stop, ordre de David ou verrou du
-    corps sûr le coupe ; ni l'interrupteur, ni une parole, ni la fin de séance.
+    `animation_state` (un geste de David est suspendu, repris après). Tout stop, ordre de David (Route OFF
+    comprise) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
+    avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
+    parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
@@ -291,7 +297,8 @@ vocabulaire sont illisibles, `jeu_node` démarre quand même. Il relaie alors
 `stop`/`go` (bouche et console) sans aucune initiative et écrit `degrade` au
 journal, avec les mêmes règles d'origine : verrou de David seul, `go` de Didier
 ignoré, `stop` de Didier relayé sans verrou **ni reprise** (sens sûr : il reste
-arrêté jusqu'à un `go` de David). Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
+arrêté jusqu'à un `go` de David). Tout `stop` relayé y coupe aussi la séquence en cours
+(`animation` = `false`, après lui) : un bug de la page tourne sur ses roues. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
 
 Tous les chiffres sont dans `config/reglages.yaml` (« réglage de départ, se
 règle au journal »), et **gravés** dans `test/test_reglages.py`.

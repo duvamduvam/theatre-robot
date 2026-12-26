@@ -80,6 +80,18 @@ def test_un_bug_n_est_joue_qu_en_sim_avant_le_protocole_camera(domaine, joue, mo
     assert manager.state_name() == ("tic" if joue else "little-neck")
 
 
+def test_la_duree_d_un_bug_vient_de_son_fichier_jamais_du_message(monkeypatch, caplog):
+    """`time` étiré à 40 s étirerait ses pivots de dix fois l'angle permis ; une autre séquence le garde."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    manager = AnimationManager(config, RobotJsonManager(config))
+    manager.update({ANIMATION: "tic", DURATION: 40_000})
+    assert (manager.state_name(), manager.duration) == ("tic", 4000)
+    assert [r.getMessage() for r in caplog.records if "durée demandée" in r.getMessage()] == [
+        "durée demandée 40000 ignorée : le bug joué tic dure 4000 ms (son fichier)"]
+    manager.update({ANIMATION: "little-neck", DURATION: 40_000})
+    assert manager.duration == 40_000
+
+
 def vrai_robot(monkeypatch, marque, valeur, version=False):
     """Gestionnaire du vrai robot (42) ; `tic` porte `marque`, David a donné l'avis `valeur` sur la version
     dont la marque est `version` (la même que celle chargée, ou une autre)."""
