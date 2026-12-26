@@ -241,12 +241,41 @@ le corps sûr puis par l'arbitre des vitesses, sous la télécommande, le pilota
 | Consigne de roue | 0,29 au plus, soit 57° par seconde : c'est ce que le corps sûr laisse passer en sim ; au-delà il rabote en silence et l'angle écrit ne serait plus l'angle joué | contrat |
 | Dernière image des roues | zéro | contrat |
 | Rotation d'un seul tenant | un tour au plus | contrat (durée × consigne) |
-| La route est arrêtée avant le bug et le reste jusqu'à sa fin | sinon la route garde la main sur les roues | sélecteur (arrêt d'origine « didier », reprise armée) |
+| Avant un bug en marche, Didier quitte sa route par une halte, pas par un « stop » | voir « Halte » ci-dessous | sélecteur (demande), régisseur (arbitre), pilote de route (exécute) |
 | Obstacle ou personne dans la zone d'arrêt, arrêt d'urgence, corps sûr verrouillé | les roues ne tournent pas, ou le bug ne part pas | corps sûr, inchangé |
 | « Stop », de n'importe qui | séquence coupée, roues à zéro en moins d'une demi-seconde | chaîne d'arrêt existante, à mesurer avec les roues |
 | Télécommande | passe devant le bug | arbitre des vitesses, inchangé |
 
 Un bug doit rester lisible si le corps sûr retient les roues : cou, bras et parole le portent alors.
+
+**Halte (tranché le 26/12, après le lot B5b).** Sous un « stop », la route reste allumée à vitesse
+nulle et son pilote envoie un zéro à chaque tick, au-dessus des roues d'une séquence : c'est voulu,
+un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » joue
+donc sans roues. Trois voies ont été pesées :
+
+| Voie | Avis |
+|---|---|
+| Le pilote de route se tait pendant un bug | écartée : elle perce la règle ci-dessus dans le nœud qui produit les vitesses, et il faudrait lui apprendre ce qu'est un bug |
+| Le régisseur éteint la route puis la rallume | écartée : un « off » envoyé par lui ressemble à un « Route OFF » de David, dans une logique de reprise déjà relue trois fois |
+| Les pivots du bug passent par le régisseur | écartée : ils ne seraient plus calés sur le cou, les bras et les sons de la séquence |
+| **Didier quitte sa route par une manœuvre, comme pour une lubie** | **retenue** |
+
+Une lubie n'arrête déjà pas Didier par un « stop » : elle demande un pivot au régisseur. À la fin de
+ce pivot, la route est quittée, son pilote se tait, et un « go » la relance par un chemin existant.
+Le bug fait pareil avec une manœuvre vide, la **halte** : zéro franc, route quittée, état « arrivé »
+tout de suite, sans attendre l'odométrie. Le régisseur ne l'accepte que de Didier, et seulement
+quand la route roule. La reprise est celle d'après une lubie.
+
+Ce qui retient les roues ensuite ne change pas : corps sûr, arbitre des vitesses (une demi-seconde
+sans consigne), homme-mort. Si le pilote de route redémarre pendant le bug, il renaît éteint.
+
+Cas laissés tels quels, en connaissance de cause :
+
+- Bug lancé de la page après un « stop » sur la route : il joue sans roues. C'est cohérent avec le « stop ».
+- Bug lancé de la page pendant un geste (« aller voir ») : le geste est suspendu, le bug joue sans roues.
+- Bug lancé de la page route éteinte, même après un STOP de David : les roues pivotent. C'est déjà
+  vrai de toute séquence à roues ; c'est David qui lance, et le corps sûr veille. Ticket à part si
+  David veut qu'un STOP bloque aussi cela.
 
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
