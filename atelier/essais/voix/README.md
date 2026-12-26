@@ -118,4 +118,4 @@ d'emploi en tête du script. Sortie : `sorties/costumes/*.wav` (hors git).
 
 `voix_marrantes.py` (26/12) : huit voix tirées de la voix de prod en changeant l'intonation et la taille du personnage. Mode d'emploi en tête du script. Sortie `sorties/marrantes/`.
 
-`timbres_piper.py` (26/12) : autres timbres français de Piper, dont les plus différents des 125 locuteurs de `mls`. Mode d'emploi en tête du script. Sortie `sorties/timbres/`.
+`timbres_piper.py` (26/12) : quatre autres timbres français de Piper. `comprend.py` : part des mots retrouvés par whisper, à passer AVANT de faire écouter.

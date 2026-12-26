@@ -673,3 +673,9 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   (68 s pour 077, contre 18 s pour la voix actuelle) : le débit se règle.
   Kyutai (voix à accent étranger) pas refait : le PC dépassait 85 °C.
   Rien n'est écouté, rien n'est mesuré sur le Pi.
+- **2026-12-26 (soir) — `mls` écarté, huit mélanges.** Écoute de David sur
+  quatre voix `mls` : « complètement inaudible ». Mon tri par différence
+  choisissait les voix ratées. `comprend.py` compte maintenant les mots que
+  whisper `small` retrouve : 25 et 27 % sur deux voix `mls`, 85 à 95 % sur
+  toutes les autres. `mls` est retiré du banc. Huit mélanges timbre × mélodie :
+  82 à 89 %. Gilles avale « Oui, vous ». À écouter par David.

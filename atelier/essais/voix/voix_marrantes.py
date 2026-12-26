@@ -119,21 +119,28 @@ VOIX = {
 }
 
 
-def voix() -> None:
+def voix(source: Path = SOURCE, *noms: str) -> None:
+    """Sans argument : les huit voix depuis la voix de prod. Avec un autre WAV et
+    des noms de VOIX : ces mélodies appliquées à cet autre timbre."""
     import pyworld as pw
-    x, sr = lit(SOURCE)
+    source = Path(source)
+    prefixe = "" if source == SOURCE else source.stem + "--"
+    x, sr = lit(source)
     t0 = time.perf_counter()
     f0, temps = pw.harvest(x, sr, frame_period=PAS_MS)
     enveloppe = pw.cheaptrick(x, f0, temps, sr)
     souffle = pw.d4c(x, f0, temps, sr)
     duree = len(x) / sr
     print(f"analyse {time.perf_counter() - t0:.2f} s pour {duree:.1f} s de parole")
-    ecrit(SOURCE, x, sr)
+    if not prefixe:
+        ecrit(SOURCE, x, sr)
     voise = f0 > 0
     mediane = np.median(f0[voise])
     segs = segments(voise)
     grille = np.arange(enveloppe.shape[1])
     for nom, (hauteur, ampleur, taille, debit, melodie) in VOIX.items():
+        if noms and nom not in noms:
+            continue
         t0 = time.perf_counter()
         d = np.zeros_like(f0)
         d[voise] = 12 * np.log2(f0[voise] / mediane)
@@ -142,10 +149,10 @@ def voix() -> None:
         g0 = np.where(voise, np.clip(mediane * 2 ** (d / 12), 70, 700), 0)
         env = np.array([np.interp(grille / taille, grille, l) for l in enveloppe])
         y = pw.synthesize(g0, env.copy(order="C"), souffle, sr, PAS_MS / debit)
-        ecrit(SORTIE / f"{nom}.wav", y, sr)
-        print(f"  {nom:28s} {len(y) / sr:5.1f} s  F0 médiane {np.median(g0[voise]):4.0f} Hz"
+        ecrit(SORTIE / f"{prefixe}{nom}.wav", y, sr)
+        print(f"  {prefixe + nom:44s} {len(y) / sr:5.1f} s  F0 médiane {np.median(g0[voise]):4.0f} Hz"
               f"  synthèse {time.perf_counter() - t0:.2f} s")
 
 
 if __name__ == "__main__":
-    {"source": source, "voix": voix}[sys.argv[1]]()
+    {"source": source, "voix": voix}[sys.argv[1]](*sys.argv[2:])
