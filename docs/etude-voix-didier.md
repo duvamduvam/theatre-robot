@@ -683,3 +683,9 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   fait des vagues. Cause : la montée était posée sur chaque segment voisé, donc
   presque à chaque syllabe. Elle ne porte plus que sur les 400 dernières ms
   avant une pause.
+- **2026-12-27 — Critère de David : « bien compréhensible, l'idéal serait une
+  voix naturellement bizarre ».** Les effets de mélodie passent au second plan ;
+  on cherche des voix d'origine typées, avec Kyutai (`voix_kyutai.py`, mode
+  `fichiers` pour cloner les voix du dépôt `kyutai/tts-voices`). Licences lues :
+  dons de voix CC0, Alba MacKenna CC BY 4.0 ; Expresso et EARS interdits en
+  usage commercial, donc écartés. **Kyutai n'est pas mesuré sur le Pi.**

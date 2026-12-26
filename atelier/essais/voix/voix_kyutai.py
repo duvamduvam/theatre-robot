@@ -12,7 +12,7 @@ QUOI : deux passes, sur la réplique « qui bafouille » (celle que David a
      voix du catalogue, descendu de N demi-tons par rééchantillonnage) et on
      CLONE dessus. Le modèle génère alors nativement une voix grave, avec sa
      propre prosodie, sans artefact de pitch-shift sur la parole produite.
-Usage : .venv/bin/python voix_kyutai.py [catalogue|lourdes] [voix...]
+Usage : .venv/bin/python voix_kyutai.py [catalogue|lourdes|fichiers] [voix ou WAV...]
 Sortie : sorties/kyutai/*.wav (hors git — dépôt public).
 
 Piège : les voix du catalogue sont des locuteurs anglais/allemands/italiens…
@@ -92,6 +92,10 @@ def main() -> None:
         for nom in choix or CATALOGUE:
             etat = m.get_state_for_audio_prompt(nom)
             ecrit(f"cat-{nom}", m.generate_audio(etat, TEXTE).squeeze().numpy(), sr)
+    elif mode == "fichiers":  # clone des WAV donnés (voix du dépôt kyutai/tts-voices)
+        for f in choix:
+            etat = m.get_state_for_audio_prompt(Path(f))
+            ecrit(f"voix-{Path(f).stem}", m.generate_audio(etat, TEXTE).squeeze().numpy(), sr)
     elif mode == "lourdes":
         for nom in choix:
             for dt in (4, 7):
