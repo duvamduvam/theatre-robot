@@ -7,7 +7,7 @@ timbre y revient à changer de fichier .onnx (et de numéro de locuteur).
 25 % des mots retrouvés par whisper sur les deux voix mesurées.
 Modèles : huggingface.co/rhasspy/piper-voices (.onnx + .onnx.json), dans un
        dossier hors dépôt monté sur /modeles :
-    docker run --rm --cpuset-cpus 0-3 --network none -v "$PWD:/banc" \
+    docker run --rm --cpus 3 --network none -v "$PWD:/banc" \
       -v DOSSIER:/modeles:ro -w /banc --entrypoint python3 \
       didier-sim/vision:local timbres_piper.py
 Sortie : sorties/timbres/*.wav (hors git, dépôt public). Ensuite :
