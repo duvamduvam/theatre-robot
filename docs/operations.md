@@ -718,7 +718,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 - **Où ils sont** : `~/Nextcloud/dev/didier/medias-prives/audios/` (variable
   `DIDIER_MEDIAS_PRIVES` pour une autre racine), hors git, synchronisé par Nextcloud, même
   arborescence que l'ancien `data/medias/audios/` (254 audios au 14/11, 257 au 22/11, **238 au
-  29/11**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
+  29/11, 265 au 26/12**). Le dépôt n'en garde que le manifeste `data/json/audios-prives.json` (chemin, sha256,
   taille, durée des wav) ; `data/medias/audios/` est ignoré par git, sauf son README.
 - **Archives** : un audio retiré est DÉPLACÉ (jamais effacé) sous
   `~/Nextcloud/dev/didier/medias-prives/archives/audios-retires-<date>/`, même arborescence. Le
@@ -747,7 +747,7 @@ Décision de David du 13/11 : aucun fichier sonore dans ce dépôt public (des c
 cp mon-son.mp3 ~/Nextcloud/dev/didier/medias-prives/audios/speak/   # jamais dans le dépôt
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
 PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees verifier-audios data   # 0 faute
-# puis regraver le nombre de test_le_manifeste_porte_les_238_audios_du_29_11 (test_audios_prives.py)
+# puis regraver le nombre de test_le_manifeste_porte_les_265_audios (test_audios_prives.py)
 # et celui de test_manifeste_du_depot_lu (sono_core/test/test_reglages.py),
 # citer l'audio (speak/mon-son.mp3) dans la séquence, commiter le manifeste ; déployer le robot.
 ```
