@@ -10,7 +10,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         rehearsal/chat_move (la BOUCHE, lue par l'ORIGINE de chaque demande, lot S1 :
         ordres de David exécutés tout de suite, « stop » toujours relayé),
         jeu/console (page scène), chat_transcript (parole entendue : remet à zéro
-        le silence de la reprise), chat_state (latché : pas de bug joué pendant qu'il
+        le silence de la reprise), route (l'ordre de David : « off » coupe un bug même si
+        route_driver est mort, T195), chat_state (latché : pas de bug joué pendant qu'il
         parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
         rehearsal/state (latché : la séance du régisseur ; hors séance ou état inconnu,
         aucune initiative de mouvement — règle R2 du lot S1),
@@ -50,8 +51,9 @@ import random
 import time
 
 # Garde-fou AVANT tout import rclpy à effet : check_domain est pur.
-from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
-                                       ROUTE_STATE_TOPIC, check_domain)
+from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_RESULT_TOPIC,
+                                       ROUTE_STATE_CAUSE_TOPIC, ROUTE_STATE_TOPIC, check_domain)
+from didier_rehearsal.director import route_cmd_kind
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics, tour_spontane
 
@@ -175,6 +177,7 @@ def main(args=None):
             # LATCHÉ des deux côtés (chat_node publie TRANSIENT_LOCAL) : aucun bug joué sur la parole.
             self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._json(self.sel.sur_chat_state), qos.latched())
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
+            self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
             self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause),
                                      qos.latched())
@@ -241,6 +244,12 @@ def main(args=None):
             # Contrat route_driver : payload BRUT (on/off/goto/arrived), JSON toléré.
             v = stringtime.decode_or_raw(msg.msg.strip())
             self.sel.sur_route_state(v if isinstance(v, str) else msg.msg.strip(), time.monotonic())
+
+        def _on_route_cmd(self, msg):
+            # Même lecture que route_driver et le régisseur (off, false, 0) ; on et restart : route_state.
+            if route_cmd_kind(msg.msg) == "off":
+                self.sel.sur_route_off(time.monotonic())
+                self._vider()
 
         def _on_odom(self, msg):
             bugs = getattr(self.sel, "bugs", None)   # absent en mode dégradé

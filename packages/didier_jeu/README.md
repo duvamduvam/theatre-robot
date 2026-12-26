@@ -29,7 +29,7 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
 | `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `false` : sa séquence coupée |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
-| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
+| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route` (l'ordre de David : seul « off » compte, il coupe un bug, T195), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
 
 Les noms `jeu/*`, `rehearsal/chat_move`, `rehearsal/chat_move_reply` et `rehearsal/poi_event` sont
 définis dans `theatre_contrats.topics`, la forme de `chat_move` dans `theatre_contrats.chat_move` et
@@ -98,11 +98,12 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
   - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
-    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant.
+    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant ; elle est lue sur
+    l'ordre `route` lui-même en plus de sa cause, que `route_driver` mort ne publie pas (T195).
   - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
     (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
     bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
-    ni au dernier geste, ni dans l'état du régisseur) : ne bloque pas.
+    (ni par un geste, ni par l'état du régisseur) : ne bloque pas.
   - *Sélecteur relancé* (T194) : il a tout oublié, `rehearsal/state` (latché) le lui redit. Au premier état lu, un
     `arret_vocal` vrai vaut un « stop » de David (l'auteur n'y est pas écrit) : aucun bug avant son go ;
     `curseur_a_zero` vrai bloque jusqu'à ce qu'il relève le curseur. Les états suivants ne comptent pas : un arrêt

@@ -49,6 +49,9 @@ _suivre_bug, _suivre_bug_a_la_main).
   (rehearsal/state) les lui redit. Au PREMIER état lu, un arrêt posé vaut un STOP de David (l'auteur n'y est pas
   écrit : sens sûr), donc aucun bug avant son go ; un curseur à 0 bloque jusqu'à ce qu'il le relève. Ensuite, non :
   un arrêt posé par Didier lui-même interdirait ses bugs.
+- ROUTE OFF (`Selecteur.sur_route_off`, T195) : lue sur l'ordre `route` lui-même, en plus de sa cause (route_state_cause),
+  que seul route_driver publie : mort, il laissait le bug pivoter jusqu'à sa fin. Un « off » n'y vient que de David (page,
+  STOP de la régie, ou le sien redit par le régisseur) : la halte et l'abandon d'un geste passent par `route_goto`.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,

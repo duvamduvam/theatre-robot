@@ -293,6 +293,18 @@ cliqué ensuite pivotait. L'état latché du régisseur les lui redit : au premi
 de David (l'état ne dit pas qui l'a posé : sens sûr), un curseur à 0 bloque jusqu'à ce qu'il remonte. En mode dégradé
 (relais stop / go seul), les deux mêmes règles coupent un bug vu en scène.
 
+**Route OFF, pilote de route mort (T195, 26/12).** Le sélecteur n'apprenait la Route OFF que par la cause publiée
+par le pilote de route : mort, l'ordre était perdu et le bug pivotait jusqu'à sa fin. Il lit maintenant l'ordre
+lui-même. Un « off » sur `route` vient toujours de David ; la halte et l'abandon d'un geste passent par `route_goto`
+(gravé par un test) :
+
+| Émetteur de « off » sur `route` | Auteur |
+|---|---|
+| Page scène, bouton Route OFF | David |
+| STOP de la régie (`stop_all_commands`) | David |
+| Régisseur, `_redire_off` : le « off » de David croisé avec notre « on », redit une fois | David |
+| Bancs de simulation (`machines/sim/`) | jouent David |
+
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
 à l'œil de chaque piste de roues (registre), le protocole caméra hors sol et l'étalonnage des bras

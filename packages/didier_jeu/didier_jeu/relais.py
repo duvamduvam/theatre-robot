@@ -165,8 +165,12 @@ class RelaisSeul:
 
     def sur_route_cause(self, cause, now):
         if cause == "cmd":      # David a coupé la route (route_state_cause)
-            self.sorties.append(("animation", False))
-            self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
+            self.sur_route_off(now)
+
+    def sur_route_off(self, now):
+        """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
+        self.sorties.append(("animation", False))
+        self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
 
     def sur_seance(self, etat, now):
         """rehearsal/state (latché) ; illisible : le dernier état lu reste. Le PREMIER sous un arrêt posé vaut

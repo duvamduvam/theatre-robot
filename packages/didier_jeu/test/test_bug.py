@@ -5,9 +5,11 @@ rotation dans l'ordre des noms, begaiement (5 s) d'abord. L'ennui choisit à 4,0
 import ast
 import json
 import logging
+import pathlib
 import re
 import shutil
 import sys
+import time
 import types
 
 import pytest
@@ -1433,6 +1435,46 @@ def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 20.0)
     assert sel.vider_sorties()[0] == ("animation", False)
+
+
+# ================================================================ Route OFF, pilote de route mort (T195) [sécurité]
+@pytest.mark.parametrize("ordre", ["off", '"off"', "false", "0"])
+@pytest.mark.parametrize("page", [True, False], ids=["page", "le_sien"])
+def test_route_off_coupe_le_bug_sans_attendre_le_pilote_de_route(monkeypatch, tmp_path, page, ordre):
+    """Seul l'ordre arrive : ni cause ni état, route_driver est mort. « on » et « restart » ne coupent rien."""
+    noeud = lancer_node(monkeypatch, tmp_path)
+    sel = repos(allume=not page)
+    noeud.sel = sel
+    if not page:
+        jouer(sel, 7.0)                              # le sien, en scène depuis 6,0 s
+    else:
+        sel.sur_animation_state("begaiement", 6.0)
+    sel.vider_sorties()
+    monkeypatch.setattr(time, "monotonic", lambda: 7.0)
+    abo = noeud.abonnements["route"]
+    for autre in ("on", "restart"):
+        abo.rappel(types.SimpleNamespace(msg=autre))
+    assert suivre(sel, 7.1, 7.3) == []
+    monkeypatch.setattr(time, "monotonic", lambda: 7.4)
+    abo.rappel(types.SimpleNamespace(msg=ordre))
+    assert suivre(sel, 7.5, 7.7) == [(7.5, False)]
+
+
+def test_un_off_sur_route_ne_vient_jamais_de_didier():
+    """La halte et l'abandon d'un geste passent par route_goto : dans le régisseur, seul le « off » de David redit
+    (_redire_off) en publie un. Un second émetteur couperait les bugs de Didier."""
+    sources = {}
+    for paquet in ("didier_rehearsal", "didier_jeu", "didier_vision", "didier_core", "telecommande_core"):
+        for chemin in pathlib.Path(MONO, "packages", paquet, paquet).rglob("*.py"):
+            texte = chemin.read_text(encoding="utf-8")
+            if re.search(r'create_publisher\(\w+, (?:ROUTE_CMD_TOPIC|"route")', texte):
+                sources[chemin.name] = texte
+    assert sorted(sources) == ["director_node.py"]
+    regisseur = ast.parse(sources["director_node.py"])
+    emetteurs = {f.name: ast.unparse(a.keywords[0].value) for f in ast.walk(regisseur) if isinstance(f, ast.FunctionDef)
+                 for c in ast.walk(f) if isinstance(c, ast.Call) and ast.unparse(c.func) == "self.pub_route.publish"
+                 for a in c.args}
+    assert emetteurs == {"_envoyer_on": "'on'", "_redire_off": "'off'"}
 
 
 # ================================================================ sélecteur relancé (T194) [sécurité]

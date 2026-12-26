@@ -145,3 +145,11 @@ def test_relais_seul_relance_sous_un_arret_pose_attend_le_go_de_david():
     assert _vu(r, "tic") is False
     r.sur_seance(pose, 3.0)                                         # plus le premier : l'arrêt de Didier
     assert _vu(r, "tic") is False
+
+
+def test_relais_seul_l_ordre_route_off_coupe_sans_sa_cause():
+    """T195 : route_driver mort, la cause ne viendra pas."""
+    r = _relais_avec_bugs()
+    r.sur_route_off(1.0)
+    assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
+    assert r.verrou_david is False
