@@ -4,6 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "ses roues partent en vrille : un tour, puis l'autre, bras désaccordés",
+    "direction": "Tu dis que c'est passé, tout va bien. Et là tes roues ne t'obéissent plus : elles t'emmènent, tu appelles au secours, tu as le tournis, tu accuses tes roues.",
+    "direction_ms": 4500,
     "audios": [
         [0.0, "bugs-joues/court-circuit-saut.wav"],
         [0.043478, "bugs-joues/court-circuit-saut-2.wav"],

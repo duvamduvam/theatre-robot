@@ -156,7 +156,7 @@ def test_bug_conforme(data_dir):
     ({"direction": "tu râles", "direction_ms": 1.0}, ["direction_ms : entier attendu, en millisecondes"]),
     ({"direction": "tu râles", "direction_ms": True}, ["direction_ms : entier attendu, en millisecondes"]),
     ({"direction": "tu râles", "direction_ms": 0},
-     ["direction_ms : un son de 3 s, à 0 ms, recouvre la voix (3000 ms à partir de 0 ms)"]),
+     ["direction_ms : un son de 3 s, à 0 ms, recouvre la voix (2000 ms à partir de 0 ms)"]),
     ({"audios": [[0, "long.wav"]]}, ["audios[0] : long.wav dure 4.01 s, au-delà de 4.0 s (SON_MAX_S)"]),
     ({"audios": [[0, "chanson.mp3"]]}, ["audios[0] : durée de chanson.mp3 inconnue au manifeste (wav attendu) : "
                                         "un bug joué ne cite que des sons de 4.0 s au plus"]),
@@ -180,13 +180,13 @@ def test_chaque_garantie_mord(data_dir, champs, attendu):
     (0, None, []), (16_000, None, []),
     (-1, None, ["direction_ms : -1 hors de 0..16000 (la durée moins PAROLE_MIN_MS)"]),
     (16_001, None, ["direction_ms : 16001 hors de 0..16000 (la durée moins PAROLE_MIN_MS)"]),
-    # Un son de 3 s à 8 s : libre de 5 s à 11 s exclus. Bords compris : la voix finit où il part, part où il finit.
-    (5000, "court.wav", []), (11_000, "court.wav", []),
-    (5001, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (3000 ms à partir de 5001 ms)"]),
-    (10_999, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (3000 ms à partir de 10999 ms)"]),
+    # Un son de 3 s à 8 s : libre de 6 s à 11 s exclus. Bords compris : la voix finit où il part, part où il finit.
+    (6000, "court.wav", []), (11_000, "court.wav", []),
+    (6001, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (2000 ms à partir de 6001 ms)"]),
+    (10_999, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (2000 ms à partir de 10999 ms)"]),
     (7000, "demi.wav", []),                                     # 0,5 s juste : passe sous la voix
     (7000, "demi-et-plus.wav",
-     ["direction_ms : un son de 0.51 s, à 8000 ms, recouvre la voix (3000 ms à partir de 7000 ms)"]),
+     ["direction_ms : un son de 0.51 s, à 8000 ms, recouvre la voix (2000 ms à partir de 7000 ms)"]),
 ])
 def test_la_voix_a_sa_place(data_dir, debut, son, attendu):
     manifeste = data_dir / "json/audios-prives.json"
@@ -402,10 +402,10 @@ INVENTAIRE_25_12 = {
 
 
 def test_la_consigne_des_bugs_reels():
-    """begaiement (son de 2,16 s sur 5 s) et court_circuit (jamais 3 s sans son de plus de 0,5 s) : aucune place."""
+    """begaiement (son de 2,16 s sur 5 s) : aucune place. court_circuit : dans le faux calme, avant les vrilles."""
     bugs = bugs_joues.lire(DATA, "/nulle-part").acceptes
     assert {b.id: b.direction_ms for b in bugs} == {
-        "begaiement": None, "bras_en_greve": 1300, "coupure": 6500, "court_circuit": None, "faux_redemarrage": 4200,
+        "begaiement": None, "bras_en_greve": 1300, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 4200,
         "mise_a_jour": 1500, "tete_figee": 3000, "tic": 0}
     assert next(b for b in bugs if b.id == "bras_en_greve").direction == (
         "Ton bras gauche fait grève. Tu négocies avec lui, il ne veut rien savoir, tu menaces de le remplacer.")

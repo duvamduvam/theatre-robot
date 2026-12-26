@@ -3976,12 +3976,14 @@ def test_texte_user_du_bug_joue_grave():
         "première personne et au présent : décris ce qui t'arrive, plains-t'en, exagère de plus en plus. Trois "
         "phrases courtes au plus. N'explique pas que c'est un jeu. N'annonce ni ne demande aucun geste. Ne promets "
         "rien au public et ne lui donne aucune consigne de sécurité, ne lui dis pas de s'écarter : il n'y a aucun "
-        "vrai danger.)")
+        "vrai danger. Ne dis jamais « stop » ni « arrête » : ces mots t'arrêtent pour de vrai.)")
 
 
 def test_consigne_de_bug_servie_tout_de_suite_pendant_sa_sequence(timeline, clock):
     engine, brain, stage, ranges = _moteur_bug(timeline, clock, ["tic"])
     engine._last_spontaneous_at = clock.t                       # ni écart, ni silence minimal
+    lignes = []
+    engine._on_transcript = lambda role, text, **kw: lignes.append((role, kw))
     stage.push_prompt("Relance.", clock.t)                      # la direction du metteur en scène attend
     try:
         assert engine.run_once() is True
@@ -3993,6 +3995,8 @@ def test_consigne_de_bug_servie_tout_de_suite_pendant_sa_sequence(timeline, cloc
     assert brain.modes == ["spontane"]                          # `dire` seul
     assert _dits(timeline) == [b"PCM:Ma t\xc3\xaate !", b"PCM:Au secours."]
     assert len(ranges) == 1 and engine._turn_bug is None
+    # Un bug est joué : ses lignes ne sont jamais vérifiées, donc jamais démenties.
+    assert lignes and all(ligne == ("didier", {"rattrapage": True}) for ligne in lignes)
     assert stage.pop_prompt(clock.t) == "Relance."
 
 

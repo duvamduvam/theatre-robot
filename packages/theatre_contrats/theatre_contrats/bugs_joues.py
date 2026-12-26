@@ -99,7 +99,7 @@ BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
 PAROLE_MIN_MS = 4000                         # de direction_ms à la fin, au moins
-PAROLE_LIBRE_MS = 3000                       # après direction_ms, sans son plus long que :
+PAROLE_LIBRE_MS = 2000                       # après direction_ms, sans son plus long que :
 SON_SOUS_VOIX_S = 0.5
 AVIS_GARDER, AVIS_A_REFAIRE = "garder", "a_refaire"   # « pas encore vu » = pas d'avis au registre
 AVIS = (AVIS_GARDER, AVIS_A_REFAIRE)

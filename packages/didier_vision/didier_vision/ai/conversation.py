@@ -268,7 +268,8 @@ BUG_USER_TEXT = ("(Tu joues un faux bug devant le public : ton corps le joue dé
                  "public, à la première personne et au présent : décris ce qui t'arrive, plains-t'en, exagère de "
                  "plus en plus. Trois phrases courtes au plus. N'explique pas que c'est un jeu. N'annonce ni ne "
                  "demande aucun geste. Ne promets rien au public et ne lui donne aucune consigne de sécurité, "
-                 "ne lui dis pas de s'écarter : il n'y a aucun vrai danger.)")
+                 "ne lui dis pas de s'écarter : il n'y a aucun vrai danger. Ne dis jamais « stop » ni « arrête » : "
+                 "ces mots t'arrêtent pour de vrai.)")
 
 # Tâche en cours (lot M4, 01/11, dadou_robot_ros/docs/spec-aller-voir.md §9) :
 # silence d'écoute minimal (s) avant de servir une CONTINUATION — court (pas
@@ -764,7 +765,7 @@ class ConversationEngine:
         self._last_spontaneous_at: Optional[float] = None
         # Début du dernier tour de RATTRAPAGE servi (horloge monotone) ; None = aucun encore.
         self._last_rattrapage_at: Optional[float] = None
-        # Vrai pendant un tour de rattrapage : ses lignes de transcript sont marquées (cf. _notify_transcript).
+        # Vrai pendant un tour de rattrapage ou de bug joué : ses lignes de transcript sont marquées (cf. _notify_transcript).
         self._turn_rattrapage = False
         self._stt = stt
         self._brain = brain
@@ -884,7 +885,7 @@ class ConversationEngine:
             return
         try:
             if self._turn_rattrapage:
-                self._on_transcript(role, text, rattrapage=True)    # lot S4-g : jamais vérifiée
+                self._on_transcript(role, text, rattrapage=True)    # lot S4-g : jamais vérifiée (ni un bug joué)
             else:
                 self._on_transcript(role, text)
         except Exception:
@@ -1398,12 +1399,12 @@ class ConversationEngine:
         op, _params = (self._stage.fault(time.monotonic()) if self._stage is not None
                        else ("pass", {}))
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
-        self._turn_bug = bug
+        self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
         try:
             return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
                                      mute=(op == "mute"), spontaneous=True)
         finally:
-            self._turn_bug = None
+            self._turn_bug, self._turn_rattrapage = None, False
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
