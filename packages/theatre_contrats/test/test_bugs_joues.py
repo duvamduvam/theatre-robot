@@ -418,10 +418,8 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
 
 # ---------------------------------------------------------------- l'inventaire réel de data/
 INVENTAIRE_25_12 = {
-    # id : (durée s, pistes) — les 8 bugs de l'étude bugs théâtraux §5.
+    # id : (durée s, pistes) — les 7 bugs de l'étude bugs théâtraux §5.
     "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
-    "bras_en_greve": (8.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                            "robot_lights", "wheels")),
     "coupure": (16.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
                        "wheels")),
     "court_circuit": (23.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
@@ -440,10 +438,10 @@ def test_la_consigne_des_bugs_reels():
     """begaiement (son de 2,16 s sur 5 s) : aucune place. court_circuit : dans le faux calme, avant les vrilles."""
     bugs = bugs_joues.lire(DATA, "/nulle-part").acceptes
     assert {b.id: b.direction_ms for b in bugs} == {
-        "begaiement": None, "bras_en_greve": 1300, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 4200,
+        "begaiement": None, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 4200,
         "mise_a_jour": 1500, "tete_figee": 3000, "tic": 0}
-    assert next(b for b in bugs if b.id == "bras_en_greve").direction == (
-        "Ton bras gauche fait grève. Tu négocies avec lui, il ne veut rien savoir, tu menaces de le remplacer.")
+    assert next(b for b in bugs if b.id == "faux_redemarrage").direction == (
+        "Tu redémarres. Tu fais l'appel de tes pièces à voix haute et tu t'étonnes de celles qui répondent.")
 
 
 def test_inventaire_reel_grave():
@@ -489,7 +487,7 @@ def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
     (racine / "json/sequences/bugs-joues/casse.json").write_text("{")
     inventaire = bugs_joues.lire(racine, "/nulle-part")
     assert [c for c, _ in inventaire.refuses] == ["bugs-joues/casse.json"]
-    assert len(inventaire.acceptes) == 8
+    assert len(inventaire.acceptes) == 7
 
 
 # ---------------------------------------------------------------- avis de David (lot B2 bis)

@@ -47,12 +47,13 @@ def test_pistes_roues_de_data_gravees():
     # Faits du 12/11 au soir (spec L1d, décision 7) : 24 pistes roues non vides, toutes
     # terminées par [0, 0] depuis que L1d-1 a ajouté l'arrêt final à iloveyou2 et seq1.
     # B5b (26/12) : +8, les bugs joués pivotent (theatre_contrats.bugs_joues).
+    # 26/12 soir : -1, bras_en_greve supprimé.
     a_roues = {}
     for path in SEQUENCE_FILES:
         with open(path) as f:
             sequence = json.load(f)
         if sequence.get("wheels"):
             a_roues[os.path.relpath(path, SEQUENCES_DIR)[:-5]] = sequence["wheels"][-1]
-    assert len(a_roues) == 32
+    assert len(a_roues) == 31
     assert a_roues["eternel-show/seq1"] == [1, [0, 0]]
     assert a_roues["eternel-show/iloveyou2"] == [1, [0, 0]]

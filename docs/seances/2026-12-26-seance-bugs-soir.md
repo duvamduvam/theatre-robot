@@ -17,10 +17,11 @@ Journaux : `~/tmp/didier/sim/seances/2026-12-26_2303/` (hors dépôt).
 | `coupure`, `mise_a_jour`, `tete_figee`, `tic` | garder | |
 | `court_circuit` | à refaire | il faut un filtre de la voix |
 | `begaiement` | à refaire | beaucoup trop court |
-| `faux_redemarrage` | à refaire | |
-| `bras_en_greve` | aucun | joué une fois |
+| `faux_redemarrage` | à refaire | le compteur de la bouche (3/47 à 6/47) s'arrête en route : le raccourcir pour qu'il aille au bout |
+| `bras_en_greve` | **supprimé** | demandé par David après la séance |
 
-Les roues n'ont été validées pour le robot sur aucun bug : « garder » ne vaut pas cette validation.
+Roues des quatre bugs gardés : validées pour le robot par David (« oui c'est beaucoup mieux », dit dans
+la conversation après la séance, sans le bouton ; tampon posé par le code du bouton).
 
 ## Constaté dans les journaux
 

@@ -1701,7 +1701,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 66, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 59, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -1914,7 +1914,7 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 66 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 59 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 

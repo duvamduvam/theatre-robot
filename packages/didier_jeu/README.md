@@ -130,8 +130,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
-- Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
-  `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
+- Sept bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
+  `tete_figee`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
   joués » de la page scène. Les positions des bras sont réglées pour la sim (repos = bras pendant,
   valeur basse = levé vers l'avant) : à reprendre au protocole caméra.
 - **Sons** (`bugs-joues/*.wav`) : synthèse, dans les AUDIOS PRIVÉS (jamais dans le dépôt). Phrases

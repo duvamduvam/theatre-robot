@@ -28,7 +28,7 @@ VERROU = {"etat": "VERROU", "cause": "e_stop", "zone": "LIBRE"}
 ARRETE = {"seance": "en_cours", "arret_vocal": True}
 AVANCER = {"cmd": "avancer", "metres": 1.0, "origine": "david"}
 ALLUMER, ETEINDRE = {"cmd": "bugs_seuls", "actif": True}, {"cmd": "bugs_seuls", "actif": False}
-BUGS = ["begaiement", "bras_en_greve", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
+BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
         "tic"]
 
 
@@ -143,7 +143,7 @@ def test_jamais_deux_fois_le_meme_et_le_plus_ancien_d_abord():
     b = repos().bugs
     for t, nom in ((0.0, "begaiement"), (1.0, "tic"), (2.0, "coupure")):
         b.lancer(nom, t)
-    assert b.suivant(float("inf"), {}).id == "bras_en_greve"
+    assert b.suivant(float("inf"), {}).id == "court_circuit"
     b.inventaire = tuple(x for x in b.inventaire if x.id in ("begaiement", "coupure"))
     assert b.suivant(float("inf"), {}).id == "begaiement"
     b.inventaire = tuple(x for x in b.inventaire if x.id == "coupure")
@@ -430,7 +430,7 @@ def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
 
 def test_un_bug_trop_long_pour_la_reprise_laisse_sa_place():
     b = repos().bugs
-    for t, nom in enumerate(("begaiement", "bras_en_greve", "coupure", "court_circuit")):
+    for t, nom in enumerate(("begaiement", "coupure", "court_circuit")):
         b.lancer(nom, float(t))
     assert b.suivant(16.0, {}).id == "faux_redemarrage"    # 2 + 12 + 2 = 16 s
     assert b.suivant(15.9, {}).id == "tic"                 # mise_a_jour et tete_figee : 2 + 20 + 2 = 24 s, trop longs
@@ -1196,9 +1196,9 @@ def test_basculer_n_est_pas_un_ordre(ordre):
 def test_un_bug_a_refaire_est_saute_et_l_avis_pris_sans_redemarrer():
     sel, ecartes = repos(), {"begaiement"}
     sel.bugs.a_refaire = lambda: ecartes
-    # Posé après le premier bug, sans redémarrer : coupure n'est plus joué, court_circuit prend sa place.
-    out = jouer(sel, 420.0, [(100.0, lambda s, t: ecartes.add("coupure"))])
-    assert [b for _, b in animations(out)] == ["bras_en_greve", "court_circuit", "faux_redemarrage"]
+    # Posé après le premier bug, sans redémarrer : court_circuit n'est plus joué, faux_redemarrage prend sa place.
+    out = jouer(sel, 420.0, [(100.0, lambda s, t: ecartes.add("court_circuit"))])
+    assert [b for _, b in animations(out)] == ["coupure", "faux_redemarrage", "mise_a_jour"]
 
 
 @pytest.mark.parametrize("a_refaire", [set(BUGS), None])

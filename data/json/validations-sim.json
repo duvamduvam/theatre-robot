@@ -297,16 +297,15 @@
    },
    "rejeu": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df"
   },
-  "bugs-joues/bras_en_greve": {
-   "rejeu": "a20bb5cf862d05c1b87fff343d1785042a74b911e491002506a187d711191cb1"
-  },
   "bugs-joues/coupure": {
    "avis": {
     "empreinte": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475",
     "note": "",
     "valeur": "garder"
    },
-   "rejeu": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475"
+   "origine_roues": "sim",
+   "rejeu": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475",
+   "roues": "8a10232b5362cf98064159b73c949aa57243053d61eeb440217955dce448fb00"
   },
   "bugs-joues/court_circuit": {
    "avis": {
@@ -330,7 +329,9 @@
     "note": "",
     "valeur": "garder"
    },
-   "rejeu": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168"
+   "origine_roues": "sim",
+   "rejeu": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168",
+   "roues": "ca92c722c7dfb1ae14e56c01754d46563f2981aab09fd9e901af78466ada1271"
   },
   "bugs-joues/tete_figee": {
    "avis": {
@@ -338,7 +339,9 @@
     "note": "",
     "valeur": "garder"
    },
-   "rejeu": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457"
+   "origine_roues": "sim",
+   "rejeu": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457",
+   "roues": "0c582f7d12099a62cc9ecc601af57ee248ee4947d1bd275ef6fba002bb3f9175"
   },
   "bugs-joues/tic": {
    "avis": {
@@ -346,7 +349,9 @@
     "note": "",
     "valeur": "garder"
    },
-   "rejeu": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f"
+   "origine_roues": "sim",
+   "rejeu": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f",
+   "roues": "bdb05e6ac507244d82d3eb5a80f4c637fd9b55f137bfb23909af37616c9f129f"
   },
   "bugs/bug1": {
    "origine_roues": "heritee",
