@@ -53,3 +53,12 @@ def test_reflect_aller_retour_et_invalide():
     assert rc.decode_reflect(raw) == "Que tient l'enfant dans la main ?"
     assert rc.decode_reflect('{"demande": 42}') is None
     assert rc.decode_reflect("{") is None
+
+
+def test_consigne_de_bug_portee_par_le_meme_topic():
+    raw = rc.encode_prompt("Tu râles.", "bug joué", bug="tic")
+    assert (rc.decode_prompt(raw), rc.decode_prompt_bug(raw)) == ("Tu râles.", "tic")
+    # Une direction du metteur en scène reste ce qu'elle était.
+    for direction in (rc.encode_prompt("Relance.", "silence"), '{"direction": "Relance.", "bug": 3}',
+                      '{"direction": "Relance.", "bug": " "}'):
+        assert (rc.decode_prompt(direction), rc.decode_prompt_bug(direction)) == ("Relance.", None)

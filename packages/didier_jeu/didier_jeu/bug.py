@@ -38,6 +38,10 @@ _suivre_bug, _suivre_bug_a_la_main).
   halte, quel que soit l'état de la route. Une Route OFF seule coupe le bug en cours, elle n'interdit pas le
   suivant : route éteinte = repos, c'est David qui clique. Tout bug, d'où qu'il vienne, compte dans la fréquence et
   corps/etat le dit pareil.
+- PAROLE (B5d, `consigne_due`) : la consigne de jeu du bug (`direction`) part à la bouche bug.avance_parole_s avant
+  `direction_ms`, comptés depuis que le bug est VU en scène ; au plus tôt tout de suite ; une fois par bug, le
+  sien ou celui de la page. Il est coupé, il finit, ou on parle à Didier avant : elle ne part pas. Bouche coupée,
+  en panne ou lente : rien n'attend, le bug joue sans paroles. Sa propre phrase (chat_state) ne le coupe pas.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
@@ -103,6 +107,7 @@ class Bugs:
         self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
         self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
+        self._consigne: Optional[Tuple[BugJoue, float]] = None      # celle du bug en scène, et quand l'envoyer
         self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
         self._roulait: Optional[bool] = None        # bug lancé à la main : roulait-il (None : à son lancement)
         self._freine: Optional[float] = None        # le même : t de l'arrêt demandé, tant qu'il n'est pas arrêté
@@ -157,7 +162,7 @@ class Bugs:
             self._halte, self._roulait = None, False
 
     def parole(self, now: float) -> None:
-        self._t_parole = now
+        self._t_parole, self._consigne = now, None
 
     def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float, axe_ms: Optional[float] = None) -> None:
         """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise ; `axe_ms` : sa part
@@ -176,11 +181,13 @@ class Bugs:
             # animations_node relancé dit sa fin longtemps après : le souvenir date de la fin attendue.
             self._dernier = (bug, corps_etat.JEU_FINI if fini else corps_etat.JEU_COUPE,
                              min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
-            self._en_scene = None
+            self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
         if bug is None:
             return
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)
+        self._consigne = None if bug.direction_ms is None else (
+            bug, now + max(0.0, bug.direction_ms / 1000.0 - self.r.get("bug.avance_parole_s")))
         # Un lancement jamais vu se périme : le même bug, lancé plus tard de la page, est à la main.
         le_sien = self._lance is not None and self._lance[0] == nom and now - self._lance[1] < FIN_ATTENDUE_S
         self._a_la_main, self._roulait, self._freine = not le_sien, None, None
@@ -222,8 +229,15 @@ class Bugs:
         return self._freine is None or now - self._freine >= self.r.get("bug.arret_max_s") - EPS
 
     def coupe(self) -> None:
-        """Le `false` du bug en scène est parti : ne pas le redire."""
-        self._a_la_main = False
+        """Le `false` du bug en scène est parti : ne pas le redire, et ne plus rien en dire."""
+        self._a_la_main, self._consigne = False, None
+
+    def consigne_due(self, now: float) -> Optional[BugJoue]:
+        """Le bug en scène dont la consigne part maintenant à la bouche, une seule fois."""
+        if self._consigne is None or now < self._consigne[1] - EPS:
+            return None
+        bug, self._consigne = self._consigne[0], None
+        return bug
 
     def annule_en_vol(self, id_: str, now: float) -> None:
         self._en_vol = (id_, now)

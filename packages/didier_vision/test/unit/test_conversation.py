@@ -3945,3 +3945,118 @@ def test_les_lignes_hors_rattrapage_ne_sont_pas_marquees(timeline, clock):
     finally:
         _cleanup_beeps(engine)
     assert lignes == [("didier", {"rattrapage": True}), ("didier", {})]
+
+
+# --------------------------------------------------------------------------
+# Lot B5d (26/12) : la consigne d'un bug joué. Mutations à voir rougir : retenue pendant le son du
+# spectacle, après la direction du metteur en scène, sur la parole de David, dite après le bug.
+# --------------------------------------------------------------------------
+
+def _moteur_bug(timeline, clock, scene, *, frames=(b"f0", b"f1"), vad_events=(), deltas=("Ma tête ! ", "Au secours."),
+                **kw):
+    """Moteur dont la consigne du bug « tic » attend ; `scene` : [séquence en scène], que le test change."""
+    stage = StageState()
+    stage.push_consigne_bug("Ta tête est coincée.", "tic", clock.t)
+    engine, brain = _spontane_engine(timeline, stage, clock, frames=list(frames), vad_events=vad_events,
+                                     brain_deltas=deltas, **kw)
+    engine._show_audio_active = lambda: True            # la séquence du bug joue
+    engine._sequence_en_scene = lambda: scene[0]
+    ranges = []
+    engine._clore_tour = ranges.append
+    return engine, brain, stage, ranges
+
+
+def _dits(timeline):
+    return [e[1] for e in timeline if e[0] == "player_play"]
+
+
+def test_texte_user_du_bug_joue_grave():
+    assert conversation_module.BUG_USER_TEXT == (
+        "(Tu joues un faux bug devant le public : ton corps le joue déjà, à toi de le dire. Parle au public, à la "
+        "première personne et au présent : décris ce qui t'arrive, plains-t'en, exagère de plus en plus. Trois "
+        "phrases courtes au plus. N'explique pas que c'est un jeu. N'annonce ni ne demande aucun geste. Ne promets "
+        "rien au public et ne lui donne aucune consigne de sécurité, ne lui dis pas de s'écarter : il n'y a aucun "
+        "vrai danger.)")
+
+
+def test_consigne_de_bug_servie_tout_de_suite_pendant_sa_sequence(timeline, clock):
+    engine, brain, stage, ranges = _moteur_bug(timeline, clock, ["tic"])
+    engine._last_spontaneous_at = clock.t                       # ni écart, ni silence minimal
+    stage.push_prompt("Relance.", clock.t)                      # la direction du metteur en scène attend
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert engine._mic._frames == [b"f1"]                       # servie à la première trame
+    assert ("brain_stream_reply", conversation_module.BUG_USER_TEXT) in timeline
+    assert brain.calls[0]["direction"] == "Ta tête est coincée."
+    assert brain.modes == ["spontane"]                          # `dire` seul
+    assert _dits(timeline) == [b"PCM:Ma t\xc3\xaate !", b"PCM:Au secours."]
+    assert len(ranges) == 1 and engine._turn_bug is None
+    assert stage.pop_prompt(clock.t) == "Relance."
+
+
+@pytest.mark.parametrize("scene", ["", None, "coupure"])
+def test_consigne_de_bug_jamais_hors_de_sa_sequence(timeline, clock, scene):
+    engine, brain, _stage, _ranges = _moteur_bug(timeline, clock, [scene], frames=[b"f"] * 7)
+    try:
+        assert engine.run_once() is False                       # micro épuisé, rien servi
+    finally:
+        _cleanup_beeps(engine)
+    assert brain.calls == []
+
+
+def test_consigne_de_bug_jamais_devant_david(timeline, clock):
+    """Il parle : elle attend la fin de sa phrase, qui la fait tomber."""
+    engine, brain, stage, _ranges = _moteur_bug(
+        timeline, clock, [""], frames=[b"f0", b"f1", b"f2"], stt_text="Ça va Didier ?", step=0.1,
+        vad_events=[VadEvent("speech_start", 0), None, VadEvent("speech_end", 60)])
+    engine._sequence_en_scene = lambda: "tic" if engine._mic._frames != [b"f1", b"f2"] else ""
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert [c["direction"] for c in brain.calls] == [None]
+    assert stage.pop_consigne_bug("tic", clock.t) is None
+
+
+def test_bug_coupe_pendant_que_le_modele_repond_rien_n_est_dit(timeline, clock):
+    scene = ["tic"]
+    engine, brain, _stage, ranges = _moteur_bug(timeline, clock, scene)
+    ouvrir = brain.tour
+
+    def tour(*a, **k):
+        scene[0] = ""
+        return ouvrir(*a, **k)
+
+    brain.tour = tour
+    lignes, engine._on_transcript = _transcript_recorder()
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == [] and lignes == []
+    assert ranges == []                 # rien dans l'historique : il ne le jouera pas au tour suivant
+    assert timeline[-1] == ("mic_start",) and engine._turn_bug is None
+
+
+@pytest.mark.parametrize("phrase,dits", [(1, []), (2, [b"PCM:Ma t\xc3\xaate !", b"PCM:Au secours."])])
+def test_bug_coupe_pendant_la_synthese(timeline, clock, phrase, dits):
+    """Avant le premier son : muet. Voix déjà partie : elle finit."""
+    scene = ["tic"]
+    engine, _brain, _stage, ranges = _moteur_bug(timeline, clock, scene)
+    synthese, appels = engine._tts.synthesize, []
+
+    def synthesize(texte):
+        appels.append(texte)
+        if len(appels) == phrase:
+            scene[0] = ""
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits
+    assert len(ranges) == (1 if dits else 0)

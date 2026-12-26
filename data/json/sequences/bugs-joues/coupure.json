@@ -4,7 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "noir, bras tombés, tête pendante ; il sursaute et se cherche en tournant",
-    "direction": "tu ne t'es rendu compte de rien",
+    "direction": "Tu as eu un trou noir. Tu ne sais plus où tu es, ni depuis quand. Tu soupçonnes quelqu'un du public de t'avoir débranché exprès.",
+    "direction_ms": 6500,
     "audios": [
         [0.0, "bugs-joues/coupure-sifflement.wav"],
         [0.38125, "bugs-joues/coupure-quoi.wav"]

@@ -53,7 +53,9 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 - pas de `relay`, ≤ 30 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
 - cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
   centre, des bras sur `stop` ; jamais un bras seul levé (à moins de 30° de l'horizontale) plus de 500 ms ;
-- `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
+- `desc`, repos du visage et des lumières rétabli ;
+- parole (B5d) : `direction` (consigne de jeu, 300 caractères au plus) et `direction_ms` (quand la voix commence),
+  les deux ou aucun ; 4 s au moins avant la fin, aucun son de plus de 0,5 s dans les 3 s qui suivent ;
 - `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
   sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur). Une
   fois `false`, il faut EN PLUS que David ait marqué cette version « garder ».
@@ -101,6 +103,11 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`) ; vers 0 ou ailleurs, il coupe.
   - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
     David ; sinon Didier resterait planté par sa propre halte.
+  - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
+    (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
+    ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
+    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. `begaiement` et `court_circuit` n'ont pas
+    de consigne : leurs sons ne laissent pas 3 s libres.
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun

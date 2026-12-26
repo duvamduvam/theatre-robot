@@ -4,7 +4,6 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "il bute sur une syllabe, tête et bras répètent le même petit geste",
-    "direction": "reprends ta phrase comme si de rien n'était",
     "audios": [
         [0, "bugs-joues/begaiement.wav"]
     ],

@@ -53,6 +53,10 @@ ALEA_COU = ("neck[0] : mode \"random\" avec « random move min/max » entiers de
             "(30° de chaque côté du centre)")
 
 
+ENSEMBLE = "direction et direction_ms : les deux ensemble, ou aucun"
+DIRECTION = "direction : texte non vide de 300 caractères au plus, ou absente"
+
+
 def alea(mn, mx, **plus):
     return dict({"mode": "random", "random move min": mn, "random move max": mx,
                  "random time min": 200, "random time max": 500}, **plus)
@@ -143,7 +147,16 @@ def test_bug_conforme(data_dir):
     ({"desc": None}, ["desc : texte non vide de 80 caractères au plus"]),
     ({"desc": " "}, ["desc : texte non vide de 80 caractères au plus"]),
     ({"desc": "x" * 81}, ["desc : texte non vide de 80 caractères au plus"]),
-    ({"direction": 3}, ["direction : texte de 200 caractères au plus, ou absente"]),
+    # Parole (B5d) : BUG dure 4 s, son seul son (3 s) part à 0.
+    ({"direction": 3}, [ENSEMBLE, DIRECTION]),
+    ({"direction": "tu râles"}, [ENSEMBLE]),
+    ({"direction_ms": 0, "audios": [[0, "bref.wav"]]}, [ENSEMBLE]),
+    ({"direction": " ", "direction_ms": 0, "audios": [[0, "bref.wav"]]}, [DIRECTION]),
+    ({"direction": "x" * 301, "direction_ms": 0, "audios": [[0, "bref.wav"]]}, [DIRECTION]),
+    ({"direction": "tu râles", "direction_ms": 1.0}, ["direction_ms : entier attendu, en millisecondes"]),
+    ({"direction": "tu râles", "direction_ms": True}, ["direction_ms : entier attendu, en millisecondes"]),
+    ({"direction": "tu râles", "direction_ms": 0},
+     ["direction_ms : un son de 3 s, à 0 ms, recouvre la voix (3000 ms à partir de 0 ms)"]),
     ({"audios": [[0, "long.wav"]]}, ["audios[0] : long.wav dure 4.01 s, au-delà de 4.0 s (SON_MAX_S)"]),
     ({"audios": [[0, "chanson.mp3"]]}, ["audios[0] : durée de chanson.mp3 inconnue au manifeste (wav attendu) : "
                                         "un bug joué ne cite que des sons de 4.0 s au plus"]),
@@ -160,6 +173,29 @@ def test_bug_conforme(data_dir):
 ])
 def test_chaque_garantie_mord(data_dir, champs, attendu):
     assert erreurs(data_dir, **champs) == attendu
+
+
+@pytest.mark.parametrize("debut,son,attendu", [
+    # Durée 20 s : de 0 à 16 s.
+    (0, None, []), (16_000, None, []),
+    (-1, None, ["direction_ms : -1 hors de 0..16000 (la durée moins PAROLE_MIN_MS)"]),
+    (16_001, None, ["direction_ms : 16001 hors de 0..16000 (la durée moins PAROLE_MIN_MS)"]),
+    # Un son de 3 s à 8 s : libre de 5 s à 11 s exclus. Bords compris : la voix finit où il part, part où il finit.
+    (5000, "court.wav", []), (11_000, "court.wav", []),
+    (5001, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (3000 ms à partir de 5001 ms)"]),
+    (10_999, "court.wav", ["direction_ms : un son de 3 s, à 8000 ms, recouvre la voix (3000 ms à partir de 10999 ms)"]),
+    (7000, "demi.wav", []),                                     # 0,5 s juste : passe sous la voix
+    (7000, "demi-et-plus.wav",
+     ["direction_ms : un son de 0.51 s, à 8000 ms, recouvre la voix (3000 ms à partir de 7000 ms)"]),
+])
+def test_la_voix_a_sa_place(data_dir, debut, son, attendu):
+    manifeste = data_dir / "json/audios-prives.json"
+    audios = json.loads(manifeste.read_text())
+    audios["audios"].update({n: {"sha256": "0" * 64, "taille": 1, "duree_s": d}
+                             for n, d in (("demi.wav", 0.5), ("demi-et-plus.wav", 0.51))})
+    manifeste.write_text(json.dumps(audios))
+    piste = [[0.9, "bref.wav"]] if son is None else [[0.4, son]]
+    assert erreurs(data_dir, duration=20_000, direction="x" * 300, direction_ms=debut, audios=piste) == attendu
 
 
 UN_TOUR_DE_TROP = "à plus d'un tour de son cap de départ (ROTATION_MAX_DEG)"
@@ -363,6 +399,16 @@ INVENTAIRE_25_12 = {
                          "robot_lights", "wheels")),
     "tic": (4.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
 }
+
+
+def test_la_consigne_des_bugs_reels():
+    """begaiement (son de 2,16 s sur 5 s) et court_circuit (jamais 3 s sans son de plus de 0,5 s) : aucune place."""
+    bugs = bugs_joues.lire(DATA, "/nulle-part").acceptes
+    assert {b.id: b.direction_ms for b in bugs} == {
+        "begaiement": None, "bras_en_greve": 1300, "coupure": 6500, "court_circuit": None, "faux_redemarrage": 4200,
+        "mise_a_jour": 1500, "tete_figee": 3000, "tic": 0}
+    assert next(b for b in bugs if b.id == "bras_en_greve").direction == (
+        "Ton bras gauche fait grève. Tu négocies avec lui, il ne veut rien savoir, tu menaces de le remplacer.")
 
 
 def test_inventaire_reel_grave():

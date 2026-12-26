@@ -1295,3 +1295,84 @@ def test_le_node_branche_la_bouche_latchee_et_l_inventaire():
         assert re.search(r'^CHAT_STATE_TOPIC = "chat_state"$', f.read(), re.M)
     assert ["Odometry", "ODOM_TOPIC", "self._on_odom", "10"] in abonnements
     assert affectations["self.sel.bugs.inventaire"] == "inventaire.acceptes"
+
+
+# ================================================================ la parole pendant le bug (B5d, étude bugs §11.5)
+# Mutations à voir rougir : consigne envoyée à l'annonce, sans l'avance, deux fois, après une coupure, une parole ou
+# une fin ; le bug coupé par sa propre phrase.
+def consignes(out):
+    return [(o[0], o[3]) for o in out if o[1] == "consigne_bug"]
+
+
+def seulement(nom, **kw):
+    sel = repos(**kw)
+    sel.bugs.inventaire = tuple(b for b in sel.bugs.inventaire if b.id == nom)
+    return sel
+
+
+@pytest.mark.parametrize("nom,instant", [
+    ("coupure", 10.5),          # lancé à 6,0 ; voix à 6,5 s, 2 s d'avance
+    ("tete_figee", 7.0), ("faux_redemarrage", 8.2),
+    ("mise_a_jour", 6.1), ("tic", 6.1),      # l'avance passe avant le début : tout de suite (tick suivant)
+])
+def test_sa_consigne_part_a_l_avance_une_seule_fois(nom, instant):
+    out = jouer(seulement(nom), 60.0)
+    assert consignes(out) == [(instant, nom)]
+    assert [(t, p["sequence"]) for t, p in journal(out, "consigne_bug")] == [(instant, nom)]
+
+
+def test_la_consigne_du_bug_de_la_page_prend_le_meme_chemin():
+    for allume in (True, False):
+        out = jouer(repos(allume=allume), 18.0, [(1.0, lancer_a_la_main()), (17.0, lancer_a_la_main(""))])
+        assert [o for o in out if o[1] == "consigne_bug"] == [(5.5, "consigne_bug", (
+            "Tu as eu un trou noir. Tu ne sais plus où tu es, ni depuis quand. Tu soupçonnes quelqu'un du public de "
+            "t'avoir débranché exprès."), "coupure")]
+
+
+def test_sans_consigne_il_se_joue_muet():
+    out = jouer(repos(), 12.0)
+    assert animations(out) == [(6.0, "begaiement")] and consignes(out) == []
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+@pytest.mark.parametrize("coupe", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t),
+    lambda s, t: s.sur_chat_move_bouche("stop", t),
+    lambda s, t: s.sur_corps_sur(VERROU, t),
+    lambda s, t: s.sur_parole("dis donc", t),            # ne coupe pas celui de la page, mais sa consigne tombe
+    lambda s, t: s.sur_animation_state("moon-walk", t),
+], ids=["stop_console", "stop_voix", "arret_urgence", "parole", "autre_sequence"])
+def test_coupe_ou_interrompu_avant_l_heure_il_ne_dit_rien(page, coupe):
+    """Au tick même où la consigne est due (10,5 ; 5,5 pour la page), la coupure passe devant."""
+    evs = [(1.0, lancer_a_la_main()), (5.5, coupe)] if page else [(10.5, coupe)]
+    assert consignes(jouer(repos(allume=False) if page else seulement("coupure"), 20.0, evs)) == []
+
+
+def test_un_bug_de_la_page_sous_un_stop_ne_dit_rien():
+    sel = repos(allume=False)
+    out = jouer(sel, 20.0, [(1.0, lambda s, t: s.sur_console({"cmd": "stop"}, t)), (8.0, lancer_a_la_main("tic"))])
+    assert animations(out) == [(8.0, False)] and consignes(out) == []
+
+
+def test_relance_sous_le_meme_nom_la_consigne_repart_de_zero():
+    out = jouer(repos(allume=False), 25.0, [(1.0, lancer_a_la_main()), (4.0, lancer_a_la_main())])
+    assert consignes(out) == [(8.5, "coupure")]
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+def test_sa_propre_phrase_ne_coupe_pas_son_bug(page):
+    """P8 : chat_state pendant le bug ne fait rien."""
+    etats = [(t, lambda s, t, e=e: s.sur_chat_state(e, t)) for t, e in (
+        (11.0, "thinking"), (12.5, "speaking"), (17.0, "listening"))]
+    evs = etats + ([(8.0, lancer_a_la_main()), (24.0, lancer_a_la_main(""))] if page else [])
+    out = jouer(repos(allume=False) if page else seulement("coupure"), 40.0, evs)
+    assert False not in [a for _, a in animations(out)]
+    assert jeux(out)[-1] == ((24.0 if page else 22.0), "fini")
+
+
+def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
+    noeud = lancer_node(monkeypatch, tmp_path)
+    noeud.sel.sorties.append(("consigne_bug", "Tu râles.", "tic"))
+    noeud._vider()
+    assert [m.msg for m in noeud.publishers["chat_prompt"].messages] == [
+        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']

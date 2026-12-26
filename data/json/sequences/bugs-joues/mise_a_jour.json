@@ -4,7 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "mise à jour : il tourne par crans, un bip chacun, se bloque, puis finit",
-    "direction": "ne pas éteindre le robot",
+    "direction": "Une mise à jour démarre, au pire moment, comme toujours, et elle n'en finit pas. Tu supplies qu'on ne t'éteigne pas.",
+    "direction_ms": 1500,
     "audios": [
         [0.0, "bugs-joues/mise-a-jour-trois-bips.wav"],
         [0.075, "bugs-joues/redemarrage-bip.wav"],

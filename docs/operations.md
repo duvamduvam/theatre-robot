@@ -1282,6 +1282,11 @@ ordre, Route OFF ou un arrêt d'urgence coupe tout bug, celui du bouton aussi, m
 une avance ou un recul mesuré de même. Didier n'en lance pas seul tant qu'il bouge encore, ni si sa vitesse n'est pas
 mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
 
+**Il le dit** (B5d) : pendant un bug, Didier décrit ce qui lui arrive, se plaint, exagère ; la phrase est inventée,
+deux secondes après la consigne. Il faut la bouche allumée et la réflexion (`CHAT_REFLEXION`) ; sinon le bug joue sans
+paroles. `begaiement` et `court_circuit` restent sans paroles : leurs bruits ne laissent pas trois secondes à la voix.
+Une phrase commencée va au bout si le bug est coupé par la page ; un mot d'arrêt dit à Didier la coupe aussi.
+
 **Garder ou refaire** (B2 bis) : sous chaque bug, écrire une note si besoin, puis « Garder » ou « À refaire ».
 Didier ne joue plus de lui-même un bug « à refaire », tout de suite ; son bouton le joue toujours. L'avis va dans
 `data/json/validations-sim.json` : le commiter après la séance. Dès que le fichier du bug change, il redevient

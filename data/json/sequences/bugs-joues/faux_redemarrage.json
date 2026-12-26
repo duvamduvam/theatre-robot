@@ -4,7 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "noir, démarrage, il essaie ses moteurs un par un",
-    "direction": "pendant le noir, tu as vu quelque chose",
+    "direction": "Tu redémarres. Tu fais l'appel de tes pièces à voix haute et tu t'étonnes de celles qui répondent.",
+    "direction_ms": 4200,
     "audios": [
         [0.1, "bugs-joues/redemarrage-tension.wav"],
         [0.42, "bugs-joues/redemarrage-bip.wav"],

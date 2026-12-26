@@ -47,8 +47,11 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
   ainsi après lui. Règle : la DERNIÈRE entrée marquée repos jouée par une piste est `default`
   lui-même. COUPÉ avant cette dernière, un bug laisserait l'autre repos : aucun des bugs du
   dépôt n'en joue (gravé, instant par instant, par didier_core test_bugs_joues_coupes.py) ;
-- `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ; `direction`
-  (ce que la bouche dit après, lot I1) facultative.
+- `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ;
+- PAROLE (B5d, 26/12, étude bugs §11.5) : `direction` (consigne de jeu pour la bouche, qui invente la phrase) et
+  `direction_ms` (l'instant de la séquence où sa voix doit COMMENCER), les deux ensemble ou aucun. Il reste
+  PAROLE_MIN_MS au moins avant la fin, et aucun son de plus de SON_SOUS_VOIX_S ne recouvre les PAROLE_LIBRE_MS
+  qui suivent : un bruit gêne ? on déplace `direction_ms`, pas le son.
 
 AVIS DE DAVID (lot B2 bis, étude §8 étage 2) : champ `avis` de l'entrée du bug au registre des
 validations de sim, écrit par didier_web.validation_sim, attaché à l'empreinte du FICHIER (modifié,
@@ -64,6 +67,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from theatre_contrats import donnees
+from theatre_contrats.tour_spontane import DIRECTION_MAX_CHARS
 
 DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
@@ -94,7 +98,9 @@ BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 16, 83   # consigne 0..99 : « levé » à 
 BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
-DIRECTION_MAX_CHARS = 200
+PAROLE_MIN_MS = 4000                         # de direction_ms à la fin, au moins
+PAROLE_LIBRE_MS = 3000                       # après direction_ms, sans son plus long que :
+SON_SOUS_VOIX_S = 0.5
 AVIS_GARDER, AVIS_A_REFAIRE = "garder", "a_refaire"   # « pas encore vu » = pas d'avis au registre
 AVIS = (AVIS_GARDER, AVIS_A_REFAIRE)
 NOTE_MAX_CHARS = 120
@@ -285,6 +291,31 @@ def _son_d_affilee(intervalles: List[Tuple[float, float]]) -> float:
     return plus_long
 
 
+def _verifier_parole(sequence: Dict[str, Any], duree_ms: Optional[float], intervalles: List[Tuple[float, float]],
+                     erreurs: List[str]) -> None:
+    """La consigne de la bouche et l'instant de sa voix (en-tête)."""
+    direction, debut = sequence.get("direction"), sequence.get("direction_ms")
+    if (direction is None) != (debut is None):
+        erreurs.append("direction et direction_ms : les deux ensemble, ou aucun")
+    if direction is not None and not (
+            isinstance(direction, str) and direction.strip() and len(direction) <= DIRECTION_MAX_CHARS):
+        erreurs.append("direction : texte non vide de {} caractères au plus, ou absente".format(DIRECTION_MAX_CHARS))
+    if debut is None:
+        return
+    if type(debut) is not int:
+        erreurs.append("direction_ms : entier attendu, en millisecondes")
+        return
+    if duree_ms is None:
+        return
+    if not 0 <= debut <= duree_ms - PAROLE_MIN_MS:
+        erreurs.append("direction_ms : {} hors de 0..{:g} (la durée moins PAROLE_MIN_MS)".format(
+            debut, duree_ms - PAROLE_MIN_MS))
+    for a, b in intervalles:
+        if b - a > SON_SOUS_VOIX_S + EPS and a * 1000 < debut + PAROLE_LIBRE_MS - EPS and b * 1000 > debut + EPS:
+            erreurs.append("direction_ms : un son de {:g} s, à {:g} ms, recouvre la voix ({} ms à partir de {} ms)".format(
+                round(b - a, 3), round(a * 1000), PAROLE_LIBRE_MS, debut))
+
+
 def _repos_retabli(piste: object, table: Dict[str, Any], nom_piste: str, erreurs: List[str]) -> None:
     """La dernière entrée marquée `"default": true` jouée par la piste doit être REPOS."""
     dernier = None
@@ -323,10 +354,8 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):
         erreurs.append("desc : texte non vide de {} caractères au plus".format(DESC_MAX_CHARS))
-    direction = sequence.get("direction")
-    if direction is not None and not (isinstance(direction, str) and len(direction) <= DIRECTION_MAX_CHARS):
-        erreurs.append("direction : texte de {} caractères au plus, ou absente".format(DIRECTION_MAX_CHARS))
     intervalles = _intervalles_audio(sequence, duree_ms, references["audios_manifeste"], erreurs)
+    _verifier_parole(sequence, duree_ms, intervalles, erreurs)
     _verifier_repetitions(sequence, duree_ms, erreurs)
     affilee = _son_d_affilee(intervalles)
     if affilee > SON_MAX_S:
@@ -380,7 +409,8 @@ class BugJoue:
     desc: str
     apres_protocole_camera: bool
     duree_s: float
-    direction: Optional[str]
+    direction: Optional[str]   # consigne de jeu pour la bouche, et quand sa voix commence ; les deux ou aucun
+    direction_ms: Optional[int]
     pistes: Tuple[str, ...]    # pistes non vides, triées (ce que le bug touche)
 
 
@@ -436,5 +466,6 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
         acceptes.append(BugJoue(
             id=nom, chemin=chemin, desc=sequence["desc"].strip(), apres_protocole_camera=sequence[MARQUE_VRAI_ROBOT],
             duree_s=sequence["duration"] / 1000.0, direction=sequence.get("direction"),
+            direction_ms=sequence.get("direction_ms"),
             pistes=tuple(sorted(p for p in PISTES if sequence.get(p)))))
     return Inventaire(tuple(acceptes), tuple(refuses))

@@ -93,6 +93,7 @@ bug:
   # pur n'en donne pas, il déplace seulement base_link de côté : l'essieu est 10 cm devant).
   avance_max_ms: 0.08
   arret_max_s: 3.0        # en route, il a demandé l'arrêt : pas immobile au bout de ce délai, pas de bug
+  avance_parole_s: 2.0    # sa consigne part à la bouche ce temps avant direction_ms : la réponse du modèle (B5d)
 
 lubie:
   # Réclamé en mots (jeu/intention) ET amorcé (regard) : le « stop » ne part

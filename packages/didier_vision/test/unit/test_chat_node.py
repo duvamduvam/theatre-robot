@@ -762,3 +762,14 @@ def test_toute_reponse_du_corps_va_a_la_bouche_avant_movetask():
     calls = [c for c in _calls_in_method(CHAT_NODE_SOURCE, "_on_move_reply")
              if c in ("self._engine.note_reponse_corps", "self._move_task.on_reply")]
     assert calls == ["self._engine.note_reponse_corps", "self._move_task.on_reply"]
+
+
+def test_consigne_d_un_bug_joue_rangee_a_part_et_retiree_avec_lui():
+    """Lot B5d : _on_prompt lit le champ `bug`, animation_state retire la consigne, le moteur lit la séquence."""
+    assert {"reflection_contract.decode_prompt_bug", "self._stage.push_consigne_bug"} <= set(
+        _calls_in_method(CHAT_NODE_SOURCE, "_on_prompt"))
+    assert {"self._stage.sequence_en_scene"} <= set(_calls_in_method(CHAT_NODE_SOURCE, "_on_animation_state"))
+    assert {"arbitration.effective_state"} <= set(_calls_in_method(CHAT_NODE_SOURCE, "_sequence_en_scene"))
+    moteur = [n for n in ast.walk(_chat_node_tree()) if isinstance(n, ast.Call)
+              and ast.unparse(n.func) == "ConversationEngine"]
+    assert {k.arg: ast.unparse(k.value) for k in moteur[0].keywords}["sequence_en_scene"] == "self._sequence_en_scene"

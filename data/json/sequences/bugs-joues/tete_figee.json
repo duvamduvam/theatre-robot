@@ -4,6 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "tête coincée de côté, il tourne tout le corps ; elle revient toute seule",
+    "direction": "Ta tête est coincée de côté. Tu forces, tu tournes tout ton corps pour regarder devant, rien à faire. Tu accuses le vent, ou un passant.",
+    "direction_ms": 3000,
     "audios": [
         [0.0125, "bugs-joues/tete-figee-clac.wav"],
         [0.06, "bugs-joues/tete-figee-couic.wav"],

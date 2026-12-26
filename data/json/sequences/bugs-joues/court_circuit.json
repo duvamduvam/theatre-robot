@@ -4,7 +4,6 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "ses roues partent en vrille : un tour, puis l'autre, bras désaccordés",
-    "direction": "ce n'est pas toi, c'est l'éclairage public",
     "audios": [
         [0.0, "bugs-joues/court-circuit-saut.wav"],
         [0.043478, "bugs-joues/court-circuit-saut-2.wav"],

@@ -4,6 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "un bras ne répond plus, il le regarde, l'autre le désigne",
+    "direction": "Ton bras gauche fait grève. Tu négocies avec lui, il ne veut rien savoir, tu menaces de le remplacer.",
+    "direction_ms": 1300,
     "audios": [
         [0.1, "bugs-joues/bras-clonk.wav"],
         [0.55, "bugs-joues/bras-soupir.wav"]

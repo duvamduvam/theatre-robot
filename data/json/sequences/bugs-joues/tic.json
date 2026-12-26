@@ -4,6 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "deux coups de tête secs, le bras droit sursaute, le visage se déchire",
+    "direction": "Un sursaut te secoue tout le corps, et recommence. Tu fais comme si de rien n'était, de moins en moins crédible.",
+    "direction_ms": 0,
     "audios": [
         [0.1, "bugs-joues/tic-bzzt.wav"],
         [0.45, "bugs-joues/tic-bzzt-2.wav"]

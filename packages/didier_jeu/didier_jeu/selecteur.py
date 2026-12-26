@@ -1281,6 +1281,7 @@ class Selecteur:
             self._halte_sans_effet("il ne s'est pas arrêté à temps", now)
         self._suivre_engagement(now)
         self._suivre_bug_a_la_main(now)
+        self._dire_le_bug(now)          # après les deux suivis : coupé à ce tick, il ne dit rien
         self._ordre_console(now)
         self._reprise_due(now)
         self.arbre.tick_once()
@@ -1476,6 +1477,12 @@ class Selecteur:
             raison = "sa route repart" if repart else "il avance ou recule" if self.bugs.avance(now) else None
         if raison is not None:
             self._couper_bug_a_la_main(raison, now)
+
+    def _dire_le_bug(self, now: float) -> None:
+        b = self.bugs.consigne_due(now)
+        if b is not None:
+            self.sorties.append(("consigne_bug", b.direction, b.id))
+            self._journal("consigne_bug", f"{bug.MARQUEUR} : à Didier de le dire ({b.direction})", sequence=b.id)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:
         etape = e.etapes.pop(0)

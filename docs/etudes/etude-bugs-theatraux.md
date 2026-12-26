@@ -317,8 +317,8 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 
 ### 11.5 La parole pendant le bug
 
-- La consigne part à la bouche à l'annonce du bug, deux secondes avant : le temps de la réponse du
-  modèle, et la phrase tombe dans la crise.
+- Chaque bug dit l'instant de la scène où la voix doit commencer (`direction_ms`) ; la consigne part
+  à la bouche deux secondes avant, le temps de la réponse du modèle, et la phrase tombe dans la crise.
 - Pendant le bug, la séquence garde le corps ; la voix passe par-dessus (c'est déjà le cas : la
   bouche parle, son animation de parole est retenue).
 - Les bruits de la séquence se placent à l'arrêt et à la retombée, pas sous la voix.
