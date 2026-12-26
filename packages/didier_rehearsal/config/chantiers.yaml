@@ -30,6 +30,7 @@
 # invisible au lidar 2D, aucune chute n'y serait rattrapée ; décision de David attendue avant tout
 # garage près de l'eau (T118). Valeurs GRAVÉES et comparées au SDF à 0,2 m près
 # (didier_core/test/unit/test_chantiers_world.py) : un modèle qui bouge se répercute ici.
+# `plat: true` (T166) : au ras du sol, Didier roule dessus ; jamais « en travers » d'un aller voir.
 # Un POI sans `emprise` garde l'ancien calcul (distance à l'ancre ou au centre de son tour).
 #
 # Champs : `lubie` = consigne envoyée TELLE QUELLE au chat par le régisseur
@@ -141,6 +142,7 @@ pois:
     y: -0.0
     radius: 2.5
     emprise: {cx: 40.8, cy: 0.0, demi_x: 1.37, demi_y: 1.33, cap: 0.0}
+    plat: true
     desc: "flaque d'eau au sol"
     alias: ["flaque", "flaque d'eau"]
     lubie: "Une flaque : tu refuses de passer, ça rouille. Tu demandes qu'on te porte."
@@ -195,6 +197,7 @@ pois:
     y: -0.0
     radius: 2.5
     emprise: {cx: 68.4, cy: -0.5, demi_x: 1.02, demi_y: 5.02, cap: 0.0}
+    plat: true
     desc: "deux rails au sol"
     alias: ["rails", "rail", "voie ferrée"]
     lubie: "Les rails : tu es persuadé d'être un train. Tu veux rouler dessus, tu demandes l'horaire du prochain départ."

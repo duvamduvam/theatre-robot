@@ -556,3 +556,104 @@ def test_t158_reprise_de_lubie_armee_tombe_au_va_la_lointain():
     assert moves(out) == [(4.3, PIVOT_LUBIE("anneaux")), (7.0, dict(VA_LA, etape=1))]
     assert s.reprise is None and s.loin_de_sa_route
 
+
+
+def test_objet_en_travers_nomme_a_la_bouche_et_au_corps():
+    """T166 : refus « obstacle » du régisseur ; l'objet est nommé dans la phrase du corps, geste simple ou étape."""
+    refus = lambda s, t, d=AV: s.sur_move_reply({"demande": d, "effect": "obstacle", "obstacle": "table_basse",  # noqa: E731
+                                                 "reason": None, "name": None, "source": "director"}, t)
+    s = fabriquer(None, pools={})
+    jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, refus)])
+    assert (s.geste_corps["etat"], s.geste_corps["raison"]) == ("refuse", "obstacle")
+    assert "« table basse » est en travers du chemin, et tu ne sais pas contourner" in s.etat_corps(1.2).phrase
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)),
+                                     (20.1, lambda s, t: refus(s, t, etape(2)))], t1=60.0)
+    assert s.geste_corps["raison"] == "etape_obstacle"
+    assert "« table basse » est en travers du chemin" in s.etat_corps(20.2).phrase
+    # Le nom ne survit pas au geste suivant.
+    s = fabriquer(None, pools={})
+    jouer(s, 0.0, 5.5, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, refus), (5.0, bouche(dict(AV, n=8)))])
+    assert s.geste_corps.get("obstacle") is None
+
+
+def _refus(demande, effet="obstacle"):
+    return lambda s, t: s.sur_move_reply({"demande": demande, "effect": effet, "obstacle": "elephant", "reason": None,
+                                          "name": None, "source": "director"}, t)
+
+
+def test_t166_ordre_refuse_pendant_qu_un_autre_roule_il_s_arrete():
+    """« Va voir le banc », puis « non, l'autre » refusé : l'ancien trajet ne continue pas sans engagement."""
+    autre = dict(AV, n=8)
+    ok = lambda s, t: (s.sur_move_reply({"demande": AV, "effect": "accepted", "reason": None, "name": "banc",  # noqa: E731
+                                         "source": "director"}, t), s.sur_route_state("goto", t))
+    for effet in ("obstacle", "too_far"):
+        s = fabriquer(pools={})
+        out = jouer(s, 0.0, 4.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, ok),
+                                  (3.0, bouche(autre)), (3.1, _refus(autre, effet)),
+                                  (3.3, lambda s, t: s.sur_route_state("off", t))])
+        assert moves(out) == [(1.0, AV), (3.0, autre), (3.1, STOP_DIDIER)]
+        assert s.en_cours is None and s.geste_corps["etat"] == "refuse"
+        assert s.reprise is not None                                  # comme tout geste échoué, il repartira
+
+
+def test_t166_refus_sans_rien_qui_roule_aucun_stop():
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, _refus(AV))])
+    assert moves(out) == [(1.0, AV)]
+
+
+def test_t166_premiere_etape_refusee_il_n_est_pas_loin_de_sa_route():
+    """Rien n'a roulé : la reprise d'avant (son propre arrêt) revient, son silence recompté, et il repart seul."""
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 60.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)), (1.1, _refus(etape(1)))])
+    assert not s.loin_de_sa_route
+    assert [m for _, m in moves(out)] == [STOP_DIDIER, etape(1), GO_DIDIER]
+    s = fabriquer(pools={})
+    jouer(s, 0.0, 2.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)), (1.1, _refus(etape(1)))])
+    assert s.reprise["silence_depuis"] == pytest.approx(1.1)
+
+
+def test_t166_premiere_etape_refusee_deja_loin_il_le_reste():
+    """Déjà loin après une suite précédente : un refus ne lui rend pas le droit de repartir seul."""
+    s, _ = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(4.0, "aborted", "stalled")),
+                                   (25.0, bouche(dict(AV, n=8))), (25.1, _refus(dict(AV, n=8, etape=1)))], t1=60.0)
+    assert s.loin_de_sa_route and s.reprise is None
+
+
+def test_t166_deuxieme_etape_refusee_il_reste_loin():
+    s, _ = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, arrive(10.0)), (20.1, _refus(etape(2)))], t1=60.0)
+    assert s.loin_de_sa_route and s.reprise is None
+
+
+def test_t166_verrou_de_david_pendant_la_demande_aucune_reprise_rendue():
+    s = fabriquer(pools={})
+    jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)),
+                        (1.05, lambda s, t: s.sur_route_cause("cmd", t)), (1.1, _refus(etape(1)))])
+    assert s.verrou_david and s.reprise is None
+
+
+def test_t166_ordre_sans_reponse_pendant_qu_un_autre_roule_il_s_arrete():
+    ok = lambda s, t: (s.sur_move_reply({"demande": AV, "effect": "accepted", "reason": None, "name": "banc",  # noqa: E731
+                                         "source": "director"}, t), s.sur_route_state("goto", t))
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 7.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, ok),
+                              (3.0, bouche(dict(AV, n=8))),
+                              (6.5, lambda s, t: s.sur_route_state("off", t))])
+    assert [m for _, m in moves(out)] == [AV, dict(AV, n=8), STOP_DIDIER]
+    assert s.en_cours is None
+
+
+def test_t166_etape_suivante_refusee_sur_un_goto_perime_aucun_stop():
+    """T77 : l'issue de l'étape 1 précède l'état ; « goto » est encore là quand l'étape 2 est refusée."""
+    issue = lambda s, t: s.sur_goto_result({"name": "banc", "result": "arrived", "reason": None, "travelled": 10.0}, t)  # noqa: E731
+    s, out = _abandon_apres_etape_1([(20.0, tableau(banc(12.3))), (20.0, issue), (20.0, _refus(etape(2))),
+                                     (20.1, lambda s, t: s.sur_route_state("off", t))], t1=30.0)
+    assert moves(out) == [(1.0, etape(1)), (20.0, etape(2))]
+
+
+def test_t166_route_coupee_puis_remise_la_reprise_d_avant_ne_revient_pas():
+    s = fabriquer(pools={})
+    out = jouer(s, 0.0, 60.0, [(0.0, scene), (0.5, bouche(STOP_DIDIER)), (1.0, bouche(AV)),
+                               (1.2, lambda s, t: (s.sur_route_cause("cmd", t), s.sur_route_state("off", t))),
+                               (1.6, lambda s, t: s.sur_route_state("on", t)), (1.8, _refus(etape(1)))])
+    assert [m for _, m in moves(out)] == [STOP_DIDIER, etape(1)]

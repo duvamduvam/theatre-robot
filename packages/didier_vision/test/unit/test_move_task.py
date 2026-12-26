@@ -614,3 +614,8 @@ def test_t132_avancer_au_bord_du_chemin_dit_ce_qui_manquait_et_son_refus():
         "il te manquait 0,7 m.")
     assert move_task_module.refusal_reason({"effect": "invalid", "reason": "bord_du_chemin"}) == (
         "tu es au bord du chemin : tu ne vas pas plus loin par là")
+
+
+def test_t166_objet_en_travers_nomme_a_la_bouche():
+    assert move_task_module.refusal_reason({"effect": "obstacle", "obstacle": "table_basse"}) == (
+        "« table basse » est en travers du chemin, et tu ne sais pas contourner")

@@ -13,7 +13,7 @@ phrase (`composer`, textes GRAVÉS en test) et l'encodage du topic `corps/etat`
 
 Encodage : StringTime LATCHÉ (qos.latched() des DEUX côtés, profondeur 1), msg = JSON
     {"v": 2, "t_ms": <horloge de l'écrivain>, "marche", "cause", "qui_relance", "repart_dans_s",
-     "geste": null | {"demande", "etat", "raison", "parcouru_m"[, "reste_m"]},
+     "geste": null | {"demande", "etat", "raison", "parcouru_m"[, "reste_m"][, "obstacle"]},
      "ici": {"sur": <nom> | null, "proches": [{"nom", "cote", "distance_m"}]}[,
      "jeu": {"genre": "bug", "quoi", "desc", "etat": "en_cours"|"fini"|"coupe"}], "phrase"}
 `jeu` (lot I1b, spec I3 §3.3) est FACULTATIF, sans changement de version (comme `reste_m`) : absent ou
@@ -164,6 +164,8 @@ class Geste:
     # Lot S4-f (B1) : arrivé au BORD DU CHEMIN (couloir du tracé), l'objet est encore à reste_m (m) ;
     # absent du fil sinon (chat_move.CHAT_MOVE_REPLY_BORD_DU_CHEMIN).
     reste_m: Optional[float] = None
+    # T166 : l'objet en travers, quand la raison est CHAT_MOVE_REPLY_OBSTACLE ; absent du fil sinon.
+    obstacle: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -236,7 +238,8 @@ class EtatCorps:
                 "repart_dans_s": self.repart_dans_s,
                 "geste": None if g is None else {"demande": g.demande, "etat": g.etat, "raison": g.raison,
                                                  "parcouru_m": g.parcouru_m,
-                                                 **({} if g.reste_m is None else {"reste_m": g.reste_m})},
+                                                 **({} if g.reste_m is None else {"reste_m": g.reste_m}),
+                                                 **({} if g.obstacle is None else {"obstacle": g.obstacle})},
                 "ici": {"sur": self.ici.sur, "proches": [{"nom": p.nom, "cote": p.cote, "distance_m": p.distance_m}
                                                          for p in self.ici.proches]},
                 **({} if self.jeu is None else {"jeu": {"genre": self.jeu.genre, "quoi": self.jeu.quoi,
@@ -386,6 +389,7 @@ RAISONS_GESTE = {
     "no_position": "tu ne sais pas où il est",
     "no_tour": "il n'y a pas la place d'en faire le tour",
     "too_far": "c'est trop loin",
+    "obstacle": "quelque chose est en travers du chemin, et tu ne sais pas contourner",
     "no_pose": "tu ne savais pas où tu étais",
     "route_off_by_david": "David a coupé ta route",
     "corps_indisponible": "ton corps redémarrait",
@@ -452,6 +456,11 @@ def _metres(v: float) -> str:
     return f"{v:.1f}".replace(".", ",") + " m"
 
 
+def obstacle_dit(nom) -> str:
+    """La raison d'un refus « obstacle », l'objet nommé (T166) : la même pour la bouche et pour corps/etat."""
+    return f"{nom_dit(nom)} est en travers du chemin, et tu ne sais pas contourner"
+
+
 def geste_dit(demande) -> str:
     """La demande d'un geste en mots (« aller voir « banc » », « tourner de 90° à gauche ») ;
     "un geste" si elle est illisible (le payload vient d'un autre processus)."""
@@ -486,7 +495,7 @@ def phrase_geste(g: Geste) -> Optional[str]:
     d'une fin de geste : la bouche la reçoit telle quelle (MoveTask, T135). Un pivot ne dit pas de
     distance : le chemin parcouru n'a pas de sens pour lui."""
     quoi = f"{DEBUT_DERNIER_GESTE}{geste_dit(g.demande)})"
-    raison = raison_dite(g.raison)
+    raison = raison_dite(g.raison) if g.obstacle is None else obstacle_dit(g.obstacle)
     pivot = isinstance(g.demande, dict) and g.demande.get("cmd") in ("tourner", "tourner_vers")
     apres = "" if g.parcouru_m is None or pivot else f" après {_metres(g.parcouru_m)}"
     mode = g.demande.get(CHAT_MOVE_DEJA_LA) if isinstance(g.demande, dict) else None
@@ -569,7 +578,8 @@ def _geste_lu(d) -> Optional[Geste]:
     raison = d.get("raison") if isinstance(d.get("raison"), str) else None
     parcouru, reste = _nombre(d.get("parcouru_m")), _nombre(d.get("reste_m"))
     return Geste(d.get("demande"), d["etat"], raison, parcouru if parcouru is not None and parcouru >= 0 else None,
-                 reste if reste is not None and reste >= 0 else None)
+                 reste if reste is not None and reste >= 0 else None,
+                 d["obstacle"] if isinstance(d.get("obstacle"), str) and d["obstacle"].strip() else None)
 
 
 def _jeu_lu(d) -> Optional[Jeu]:

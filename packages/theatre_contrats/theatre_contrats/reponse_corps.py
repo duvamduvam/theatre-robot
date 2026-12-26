@@ -16,8 +16,8 @@ de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py)
 """
 from typing import Optional
 
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_PAR_ETAPES
-from theatre_contrats.corps_etat import nom_plat
+from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_PAR_ETAPES
+from theatre_contrats.corps_etat import RAISONS_GESTE, nom_plat, obstacle_dit
 
 # Réponse d'un geste parti : commencé, pas fini (banc S4-0, 08/12 : la forme qui ne fait pas
 # raconter le geste comme fait).
@@ -76,6 +76,7 @@ REFUS_PHRASES = {
     "no_position": "tu ne sais pas où il est",
     "no_tour": "il n'y a pas la place d'en faire le tour",
     "no_pose": "tu ne sais pas où tu es",
+    CHAT_MOVE_REPLY_OBSTACLE: RAISONS_GESTE[CHAT_MOVE_REPLY_OBSTACLE],   # sans nom lisible (T166)
     "invalid": "la demande est incompréhensible",
     "illisible": "la demande est incompréhensible",
     "recul": "tu ne sais pas reculer",
@@ -97,6 +98,8 @@ def raison(reponse) -> str:
     """Réponse de refus (contrat chat_move_reply) -> raison en clair. `reason` d'abord (sous-raison
     du régisseur ou code du sélecteur), puis `effect` (refus du régisseur ou de la garde de la
     bouche : « unknown », « no_tour »…). Inconnue -> REFUS_INCONNU (défaut sûr : un refus)."""
+    if reponse.get("effect") == CHAT_MOVE_REPLY_OBSTACLE and isinstance(reponse.get(CHAT_MOVE_REPLY_OBSTACLE), str):
+        return obstacle_dit(reponse[CHAT_MOVE_REPLY_OBSTACLE])
     for cle in (reponse.get("reason"), reponse.get("effect")):
         if isinstance(cle, str) and cle in REFUS_PHRASES:
             return REFUS_PHRASES[cle]

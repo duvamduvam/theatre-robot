@@ -55,3 +55,9 @@ def test_non_envoye_grave():
 
 def test_arret_grave():
     assert rc.ARRETE == "Fait : tu t'arrêtes."
+
+
+def test_t166_objet_en_travers_nomme():
+    assert rc.raison({"effect": "obstacle", "obstacle": "table_basse"}) == (
+        "« table basse » est en travers du chemin, et tu ne sais pas contourner")
+    assert rc.raison({"effect": "obstacle"}) == "quelque chose est en travers du chemin, et tu ne sais pas contourner"

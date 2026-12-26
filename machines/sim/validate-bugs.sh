@@ -9,7 +9,7 @@
 #   B7 D'ABORD, une fois (les bugs joués ensuite compteraient dans sa fréquence : 3 par 15 min) :
 #      séance lancée, route jamais mise (Didier arrêté sans verrou) ; rien ne sort interrupteur éteint
 #      (20 s), ni allumé sous le « stop » de David (20 s) ; après « go », un bug sort
-#      seul en 60 s au plus, annoncé 2 s avant. Puis interrupteur éteint.
+#      (arrêté par un « stop » qu'il propose lui-même) seul en 100 s au plus, annoncé 2 s avant. Puis interrupteur éteint.
 #   Pour chacun des huit fichiers de json/sequences/bugs-joues/, lancé par le topic `animation` :
 #   B1 le cou ou un bras parcourt au moins 10°
 #   B2 chacun de ses sons est ordonné ET lancé par audio_node, sans erreur, 4 s au plus d'affilée
@@ -20,7 +20,7 @@
 #   B6 rejoué, coupé vers le milieu (`animation` false) : « stop » au son, corps, visage et rubans
 #      au repos en moins de 1 s
 # Une séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : le bug
-# est rejoué (3 essais), puis banc faux (sortie 1 si un rouge a déjà été constaté). Durée : environ 5 min (1 min de B7, 4 min de bugs).
+# est rejoué (3 essais), puis banc faux (sortie 1 si un rouge a déjà été constaté). Durée : environ 5 min (1 à 2 min de B7, 4 min de bugs).
 # Ligne finale : « === BUGS : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux. Domaine 43.
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
@@ -118,7 +118,7 @@ node.create_subscription(StringTime, "route_state", garder("route"), LATCHE)
 node.create_subscription(StringTime, "rehearsal/state", garder("seance"), LATCHE)
 node.create_subscription(StringTime, "corps_sur/etat", garder("corps_sur"), LATCHE)
 pubs = {n: node.create_publisher(StringTime, n, 10)
-        for n in ("animation", "jeu/console", "rehearsal/cmd", "route", "face", "robot_lights")}
+        for n in ("animation", "jeu/console", "rehearsal/cmd", "rehearsal/chat_move", "route", "face", "robot_lights")}
 ECOUTES = ("face", "robot_lights")   # publiés ET écoutés ici : notre propre abonnement ne compte pas
 
 def lire_journal():
@@ -223,15 +223,22 @@ t = time.monotonic()
 console(cmd="go")
 if not tourner(5.0, lambda: not (dit.get("intention") or {}).get("verrou"), presence):
     banc_faux("le « go » de la console ne lève pas le verrou")
-a_l_arret("après « go »")
-print("  %s B7 permis : un bug attendu en 60 s au plus" % time.strftime("%T"), flush=True)
+print("  %s B7 permis : un bug attendu en 100 s au plus" % time.strftime("%T"), flush=True)
 ids = [os.path.basename(f)[:-5] for f in fichiers]
-tourner(60.0, lambda: etat() in ids, presence)
+# Le « go » relance la route, et un bug ne part qu'à l'arrêt, s'il finit avant la reprise (tirée entre 10
+# et 40 s). Attendre une envie de s'arrêter laissait le hasard décider : fumée du 25/12, arrêt de 5 s, aucun
+# bug, à raison. Le « stop » qu'il propose lui-même l'arrête sans verrou ; redit toutes les 20 s, jamais
+# pendant un bug annoncé (il le couperait).
+for _ in range(5):
+    if (dit.get("intention") or {}).get("action") != "bug" and etat() not in ids:
+        publier("rehearsal/chat_move", {"cmd": "stop", "origine": "didier"})
+    if tourner(20.0, lambda: etat() in ids, presence):
+        break
 t_jeu, nom = next(((q, n) for q, n in releve.etats if q >= t and n in ids), (None, None))
 t_annonce = next((q for q, i in intentions if q >= t and i and i.get("action") == "bug"
                   and i.get("cible") == nom), None)
-if t_jeu is None and (dit.get("route") != "off" or etat() is None):
-    banc_faux("Didier n'est pas resté arrêté (route_state %r)" % dit.get("route"))
+if t_jeu is None and etat() is None:
+    banc_faux("animation_state jamais reçu")
 bon, detail = v.b7_il_part_seul(eteint, sortis_eteint, sortis_verrou, t_annonce, t_jeu, nom)
 verdict(bon, "B7 il part seul : " + detail)
 console(cmd="bugs_seuls", actif=False)

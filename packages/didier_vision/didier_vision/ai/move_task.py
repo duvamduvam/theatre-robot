@@ -82,7 +82,8 @@ import threading
 from dataclasses import dataclass
 from typing import Optional
 
-from theatre_contrats import corps_etat
+from theatre_contrats import corps_etat, reponse_corps
+from theatre_contrats.chat_move import CHAT_MOVE_REPLY_OBSTACLE
 from theatre_contrats.objets import ou
 
 logger = logging.getLogger(__name__)
@@ -199,6 +200,8 @@ def refusal_reason(payload) -> str:
         return OBJET_HORS_ATTEINTE[reason](ou(payload.get("distance_m"), payload.get("cote")))
     if effect == "dropped":
         return REFUSAL_REASONS.get(reason, REFUSAL_DEFAULT) if isinstance(reason, str) else REFUSAL_DEFAULT
+    if effect == CHAT_MOVE_REPLY_OBSTACLE:
+        return reponse_corps.raison(payload)     # T166 : l'objet en travers, nommé
     for key in ((effect, reason), effect):
         try:
             if key in REFUSAL_REASONS:

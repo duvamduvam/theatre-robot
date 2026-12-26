@@ -3,6 +3,7 @@
 Phrases GRAVÉES à la main, une par cause (14 depuis T90-a) : un test qui recomposerait l'attendu avec `composer`
 ne testerait rien (mémoire « graver la valeur attendue », 14/09).
 """
+import dataclasses
 import itertools
 import json
 import pathlib
@@ -456,3 +457,11 @@ def test_un_changement_de_jeu_republie():
         None, ce.Jeu("bug", "coupure", NOIR, "en_cours"), ce.Jeu("bug", "coupure", NOIR, "fini"))]
     assert len(set(cles)) == 3
     assert ce.JEU_MEMOIRE_S == 20.0
+
+
+def test_t166_obstacle_aller_retour():
+    """Le nom de l'objet en travers traverse le JSON ; illisible ou vide -> None."""
+    demande = {"cmd": "aller_voir", "objet": "le manège"}
+    for nom, lu in (("table_basse", "table_basse"), (None, None), ("  ", None), (3, None)):
+        etat = dataclasses.replace(ce.INCONNU, geste=ce.Geste(demande, ce.GESTE_REFUSE, "obstacle", 0.0, obstacle=nom))
+        assert ce.decoder(ce.encoder(etat, 1)).geste.obstacle == lu

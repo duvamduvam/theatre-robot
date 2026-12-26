@@ -106,6 +106,8 @@ Valeurs : `on` / `off` (inchangées) + `goto` (manœuvre en cours) +
 - **Jamais contre un `off` de David** : si `route_state_cause` = `cmd` (David
   a coupé la route), refus `{"effect": "route_off_by_david"}`.
 - Distance max 40 m depuis la pose courante, sinon refus `too_far`.
+- Un autre objet connu en travers de la ligne droite (T166, 25/12) : refus `obstacle`, l'objet nommé, aucun
+  ordre de roues ; une étape est jugée sur tout le trajet, pas sur sa seule longueur. Règle et limites : `decisions_gestes.objet_en_travers`. Pas de contournement (T184).
 - Accepté hors séance comme en séance : c'est David qui le demande (décision
   §10.2 : « David arrête et relance quand il veut »).
 - Un arrêt vocal en cours est levé par l'acceptation (même vitesse retenue
