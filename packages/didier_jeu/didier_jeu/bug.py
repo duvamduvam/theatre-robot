@@ -1,29 +1,38 @@
-"""BUGS JOUÉS par le sélecteur (lot I1b réduit, 25/12) — règles PURES : quand Didier peut jouer un
+"""BUGS JOUÉS par le sélecteur (lot I1b réduit, 25/12 ; B5b, 26/12) — règles PURES : quand Didier peut jouer un
 faux bug de lui-même, lequel, ce qui l'annule ou le coupe, et ce que corps/etat en dit.
 
-Un bug joué = une séquence sans roues ni relais (theatre_contrats.bugs_joues), servie par l'ENNUI
+Un bug joué = une séquence qui pivote sur place, sans relais (theatre_contrats.bugs_joues), servie par l'ENNUI
 comme une expression, à sa place quand il est dû : annonce de bug.annonce_s sur jeu/intention, puis
-jeu, puis retour au repos. Rien d'autre ne change : ni reprise, ni verrou, ni demande au régisseur.
-Le sélecteur ne garde que le branchement (Selecteur._candidat_bug, _suivre_bug).
+jeu, puis retour au repos. Le sélecteur ne garde que le branchement (Selecteur._candidat_bug,
+_suivre_bug, _suivre_bug_a_la_main).
+
+- JAMAIS PENDANT QUE LA ROUTE OU UN GESTE ROULE (B5b, étude bugs §11.3). En route, l'annonce finie, le
+  sélecteur demande l'arrêt au régisseur (« stop » d'origine « didier », sans verrou), attend
+  l'immobilité MESURÉE (bug.arret_max_s au plus, sinon pas de bug), puis lance ; la reprise armée par cet
+  arrêt attend la fin du bug. Un geste (route_state « goto ») n'est jamais arrêté pour un bug choisi ici.
+  Cet arrêt compte parmi les arrêts de Didier (refractaire_s.arret_didier).
 
 - INTERRUPTEUR (`allume`, décision de David du 22/11) : éteint au démarrage et à tout verrou du corps
   sûr ; éteint, rien n'est annoncé ni lancé d'ici, et ce qui l'était s'arrête. Ce n'est pas un ordre.
-- PERMIS (`refus`) : interrupteur allumé, séance en cours, à l'arrêt ET immobile d'après la vitesse MESURÉE
+- PERMIS (`refus`) : interrupteur allumé, séance en cours, superviseur présent s'il est exigé,
+  sur sa route (ci-dessus) ou à l'arrêt ET immobile d'après la vitesse MESURÉE
   (`mesurer` : route_state ne voit ni la télécommande, ni le pilotage web, ni le suivi de personne),
   ni verrou de David ni corps sûr verrouillé (arrêt d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
   bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
 - COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
-  parole entendue, départ ou mouvement mesuré, fin de séance. Un bug lancé à la main n'est pas coupé
-  d'ici, sauf s'il porte le nom du sien : relancé pendant celui-ci, ou moins de 2 s après l'annulation de celui-ci.
+  parole entendue, départ de la route ou d'un geste, avance ou recul mesuré (bug.avance_max_ms ; tourner
+  est attendu : le bug pivote), fin de séance.
+- LANCÉ À LA MAIN (page scène), vu par animation_state : s'il roule, le même arrêt est demandé tout de
+  suite, un geste de David compris (suspendu, repris après). Coupé par tout stop, ordre de David ou
+  verrou du corps sûr reçu depuis son début ; ni l'interrupteur, ni la parole, ni la fin de séance ne le
+  coupent. Il compte dans la fréquence et corps/etat le dit pareil.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
-  reprise automatique, qui part toujours à son heure (elle couperait le bug en roulant).
+  reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
   posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
   il a écartés. Un lancement à la main n'est pas concerné.
-- Un bug lancé à la main (page scène) est vu par animation_state : il compte dans la fréquence et
-  corps/etat le dit pareil.
 
 Sens choisis : chat_state JAMAIS REÇU ne bloque pas (pas de bouche en marche, donc personne ne
 parle ; il est latché, une bouche vivante le dit dès l'abonnement) ; route ou corps sûr jamais reçus
@@ -52,10 +61,12 @@ class Faits:
     """Ce que le sélecteur sait à cet instant."""
     seance: bool
     a_l_arret: bool
+    en_route: bool                # la route roule, sans arrêt posé (ni geste, ni manœuvre)
     verrou: bool                  # verrou de David (stop, Route OFF)
     corps_libre: bool             # corps sûr reçu et armé
     occupe: bool                  # action ou ordre engagé, hors ce bug
     sequence: str                 # animation_state
+    sans_superviseur: bool        # superviseur exigé et absent
 
 
 class Bugs:
@@ -66,7 +77,7 @@ class Bugs:
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
-        self._vitesse: Optional[Tuple[float, float, float]] = None   # (m/s, rad/s, t), mesurée
+        self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
         self._t_stop: Optional[float] = None        # dernier « stop » de David, ou levée du corps sûr
         self._t_parole: Optional[float] = None
@@ -75,6 +86,8 @@ class Bugs:
         self._en_vol: Optional[Tuple[str, float]] = None   # annulé sans avoir été vu : (id, t)
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
         self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
+        self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
+        self.arret_demande = False                  # bug lancé à la main : l'arrêt de la route est demandé
 
     # ---------------------------------------------------------------- ce qui arrive
     def stop(self, now: float, de_david: bool) -> None:
@@ -101,9 +114,10 @@ class Bugs:
     def parole(self, now: float) -> None:
         self._t_parole = now
 
-    def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float) -> None:
-        """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise."""
-        self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now)
+    def mesurer(self, lineaire_ms: float, angulaire_rads: float, now: float, axe_ms: Optional[float] = None) -> None:
+        """Vitesse mesurée du robot (odométrie), qui que ce soit qui le conduise ; `axe_ms` : sa part
+        dans l'axe du corps (non dite : toute la vitesse, sens sûr)."""
+        self._vitesse = (abs(lineaire_ms), abs(angulaire_rads), now, abs(lineaire_ms if axe_ms is None else axe_ms))
 
     def lancer(self, id_: str, now: float) -> None:
         self._joues.append((now, id_))
@@ -122,9 +136,25 @@ class Bugs:
         if bug is None:
             return
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)
-        if self._lance != nom:
+        self._a_la_main, self.arret_demande = self._lance != nom, False
+        if self._a_la_main:
             self._joues.append((now, nom))
         self._lance = None
+
+    def en_scene(self, now: float) -> bool:
+        """Un bug joue, le sien ou celui de la page (animations_node mort : au plus sa durée et sa marge)."""
+        return self._en_scene is not None and now - self._en_scene[1] <= self._en_scene[0].duree_s + FIN_ATTENDUE_S
+
+    def a_la_main(self, now: float) -> Optional[BugJoue]:
+        return self._en_scene[0] if self._a_la_main and self._en_scene is not None and self.en_scene(now) else None
+
+    def interrompu(self) -> bool:
+        """Un stop, un ordre ou un verrou du corps sûr est arrivé depuis le début du bug en scène."""
+        return self._en_scene is not None and self._t_coupe is not None and self._t_coupe >= self._en_scene[1]
+
+    def coupe(self) -> None:
+        """Le `false` du bug en scène est parti : ne pas le redire."""
+        self._a_la_main = False
 
     def annule_en_vol(self, id_: str, now: float) -> None:
         self._en_vol = (id_, now)
@@ -135,12 +165,17 @@ class Bugs:
         if self._en_vol is None or self._en_vol[0] != nom:
             return False
         t, self._en_vol = self._en_vol[1], None
+        self.coupe()
         return now - t < FIN_ATTENDUE_S
 
     # ---------------------------------------------------------------- ce qui est permis
     def arret(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:
-        """Ce qui interdit un bug et COUPE celui qui joue (None = rien). `depuis` : début de son
-        engagement ; tout stop ou ordre reçu depuis l'arrête, même déjà levé ou refusé."""
+        """Ce qui COUPE le sien, qui joue (None = rien)."""
+        return self._interdit(now, f, depuis) or self._bouge(now, f, en_jeu=True)
+
+    def _interdit(self, now: float, f: Faits, depuis: Optional[float]) -> Optional[str]:
+        """Ce qui vaut avant comme pendant. `depuis` : début de son engagement ; tout stop ou ordre
+        reçu depuis l'arrête, même déjà levé ou refusé."""
         if not f.corps_libre:
             return "son corps est verrouillé par sécurité"
         if not self.allume:
@@ -149,23 +184,42 @@ class Bugs:
             return "David l'a arrêté"
         if not f.seance:
             return "hors séance"
+        if f.sans_superviseur:
+            return "personne ne surveille (page fermée)"
         if depuis is not None and self._t_coupe is not None and self._t_coupe >= depuis:
             return "un stop ou un ordre est arrivé"
         if self._moins_de(self._t_parole, "bug.silence_parole_s", now):
             return "on lui parle"
-        return self._bouge(now) if f.a_l_arret else "il roule"
+        return None
 
-    def _bouge(self, now: float) -> Optional[str]:
-        if self._vitesse is None or now - self._vitesse[2] > self.r.get("bug.vitesse_perimee_s") + EPS:
-            return "sa vitesse n'est pas mesurée"
-        lin, ang, _ = self._vitesse
+    def _sans_mesure(self, now: float) -> Optional[str]:
+        perimee = self._vitesse is None or now - self._vitesse[2] > self.r.get("bug.vitesse_perimee_s") + EPS
+        return "sa vitesse n'est pas mesurée" if perimee else None
+
+    def _bouge(self, now: float, f: Faits, en_jeu: bool) -> Optional[str]:
+        """Avant le lancement : immobilité complète. En jeu, il pivote : seule l'avance (ou le recul) compte."""
+        if not f.a_l_arret:
+            return "il roule"
+        raison = self._sans_mesure(now)
+        if raison is not None or self._vitesse is None:
+            return raison
+        lin, ang, _, axe = self._vitesse
         # Une valeur illisible (NaN) n'est jamais <= : elle bloque.
+        if en_jeu:
+            return None if axe <= self.r.get("bug.avance_max_ms") else "il bouge"
         immobile = lin <= self.r.get("bug.immobile_ms") and ang <= self.r.get("bug.immobile_rads")
         return None if immobile else "il bouge"
 
-    def refus(self, now: float, f: Faits, depuis: Optional[float] = None) -> Optional[str]:
-        """Pourquoi un bug ne peut pas être annoncé, ou pourquoi son annonce tombe (None = permis)."""
-        raison = self.arret(now, f, depuis)
+    def pret(self, now: float, f: Faits) -> bool:
+        """À l'arrêt et immobile, d'après la mesure : la séquence peut partir."""
+        return self._bouge(now, f, en_jeu=False) is None
+
+    def refus(self, now: float, f: Faits, depuis: Optional[float] = None, en_route: bool = False) -> Optional[str]:
+        """Pourquoi un bug ne peut pas être annoncé, ou pourquoi son annonce tombe (None = permis).
+        `en_route` : choisi pendant qu'il roule sur sa route, l'arrêt viendra avant le lancement (`pret`)."""
+        raison = self._interdit(now, f, depuis)
+        if raison is None:
+            raison = self._sans_mesure(now) if en_route and (f.en_route or f.a_l_arret) else self._bouge(now, f, False)
         if raison is not None:
             return raison
         if f.occupe or f.sequence:

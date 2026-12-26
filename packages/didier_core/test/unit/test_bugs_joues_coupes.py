@@ -107,6 +107,14 @@ def test_sur_le_vrai_robot_protocole_camera_et_garder(marque, valeur, version, j
     assert manager.state_name() == ("tic" if joue else "little-neck")    # refusé : rien n'est coupé
 
 
+def test_sur_le_vrai_robot_les_roues_d_un_bug_attendent_leur_validation(monkeypatch):
+    """Protocole passé et gardé par David, le bug joue SANS ses roues tant que leur piste n'est pas validée."""
+    manager = vrai_robot(monkeypatch, False, "garder")
+    manager.update({ANIMATION: "tic"})
+    assert manager.state_name() == "tic" and not manager.wheels_animation.has_data
+    assert manager.refus_roues == [{"name": "tic", "raison": "non_validee_sim"}]
+
+
 def test_registre_illisible_aucun_bug_sur_le_vrai_robot(monkeypatch):
     manager = vrai_robot(monkeypatch, False, "garder")
 

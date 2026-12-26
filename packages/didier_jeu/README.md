@@ -37,15 +37,16 @@ le journal JSONL dans `theatre_contrats.journal` (L5-2b). Restent importés de
 `didier_rehearsal.contracts` : `route_state`, `route_state_cause`, `route_goto_result` et le
 garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
 
-## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12)
+## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12, B5b, 26/12)
 
-Étude : `docs/etudes/etude-bugs-theatraux.md` (règle §2, catalogue §5, contrat §7). Un bug joué est
+Étude : `docs/etudes/etude-bugs-theatraux.md` (contrat §7, révision du 26/12 : §11). Un bug joué est
 une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 `theatre_contrats.bugs_joues` :
 
 - **les trois canaux** : un mouvement (cou ou bras, une piste qui reste au repos ne compte pas), un
   son, une lumière (visage ou rubans) ;
-- ni `wheels` ni `relay`, ≤ 15 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
+- des roues : pivots purs (gauche = −droite), consigne ≤ 0,29, un tour au plus d'un seul tenant, zéro à la fin ;
+- pas de `relay`, ≤ 30 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
 - cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
   centre, des bras sur `stop` ;
 - `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
@@ -64,7 +65,12 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     de nouveau à tout verrou du corps sûr (arrêt d'urgence compris). Éteint : ni annonce ni bug lancé
     par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
     basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
-  - *Permis* : interrupteur allumé, séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un
+  - *En route* (B5b) : l'annonce finie, il demande l'arrêt (« stop » d'origine `didier`), attend d'être
+    immobile (3 s au plus, sinon pas de bug), puis joue ; il repart par la reprise armée à cet arrêt,
+    jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
+    pendant un geste ou une manœuvre (`goto`).
+  - *Permis* : interrupteur allumé, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
+    ou route à l'arrêt (`off`, `arrived`, ou `on` sous un
     arrêt posé) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
     0,05 rad/s au plus, mesure de moins de 1 s ; sinon on ne sait pas, donc non), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
     corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
@@ -73,17 +79,22 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Fréquence* : 180 s entre deux, 3 par 15 min, bugs lancés à la main compris ; le plus ancien
     d'abord, jamais deux fois de suite le même.
   - *Coupé* (`animation` = `false`, une fois) par tout stop, l'arrêt d'urgence, un ordre de David même
-    refusé, une parole entendue, le départ, un mouvement mesuré (télécommande, web, suivi) ou la fin de séance. Le stop ou l'ordre part toujours sans
+    refusé, une parole entendue, le départ, une avance ou un recul mesuré (0,08 m/s dans l'axe ; tourner est
+    attendu, le bug pivote) ou la fin de séance. Le stop ou l'ordre part toujours sans
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
-    (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
-    main n'est pas coupé par le sélecteur, sauf s'il porte le nom du sien : relancé pendant celui-ci,
-    ou moins de 2 s après l'annulation de celui-ci.
+    (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
+  - *Lancé à la main* (page) pendant que la route ou un geste roule : le sélecteur demande le même arrêt dès
+    `animation_state` (un geste de David est suspendu, repris après). Tout stop, ordre de David ou verrou du
+    corps sûr le coupe ; ni l'interrupteur, ni une parole, ni la fin de séance.
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
     bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
-  - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
-  - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
+  - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
+    de tout bug en scène.
+  - ⚠️ *Limite connue* : sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow`
+    (`route_driver`, « held »), au-dessus des séquences au mux : les roues du bug restent alors à zéro. À trancher (T186).
+  - Seule sortie vers le régisseur : ce « stop ». Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
 - Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
   `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs

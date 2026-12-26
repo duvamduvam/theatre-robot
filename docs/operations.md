@@ -1267,13 +1267,14 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 | | Panne théâtrale (« bug joué ») | Panne technique |
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
-| Ce qu'on voit | visible, lisible, annoncée 2 s avant, 15 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (8, mouvement + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie **à l'arrêt**, si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Ce qu'on voit | visible, lisible, annoncée 2 s avant, 30 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
+| Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
-Didier n'en joue pas seul tant qu'il bouge, quel que soit celui qui le conduit, ni si sa vitesse n'est pas
+Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton ; il repart seul après. Un « stop », un
+ordre ou un arrêt d'urgence coupe tout bug. Didier n'en lance pas seul tant qu'il bouge encore, ni si sa vitesse n'est pas
 mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.
 
 **Garder ou refaire** (B2 bis) : sous chaque bug, écrire une note si besoin, puis « Garder » ou « À refaire ».
@@ -1906,6 +1907,8 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 `validate-bugs.sh` (BUGS, 49 verdicts ≈ 5 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
+
+⚠️ Depuis B5b (26/12), le verdict B4 ci-dessous (« aucune consigne ») est périmé : les bugs pivotent. À refaire au lot B5e.
 
 **Épreuve des bugs joués (BUGS, lot B2 bis, 25/12)** — `machines/sim/validate-bugs.sh`, verdicts en
 Python pur dans `machines/sim/bugs_verdicts.py` (testés sans ROS), étude

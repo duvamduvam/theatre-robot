@@ -24,6 +24,7 @@ class Corps:
     def __init__(self, horloge, animations, servos):
         self.horloge, self.animations, self.servos = horloge, animations, servos
         self.audio = []
+        self.roues = []
 
     def livrer(self):
         """Transport : chaque message publié va, dans l'ordre, au servo de son topic."""
@@ -31,6 +32,8 @@ class Corps:
             messages, pub.messages[:] = list(pub.messages), []
             if topic == "audio":
                 self.audio += [json.loads(m.msg) for m in messages]
+            if topic == "wheels":
+                self.roues += [json.loads(m.msg) for m in messages]
             for m in messages:
                 if topic in self.servos:
                     self.servos[topic].listener_callback(m)
@@ -155,6 +158,28 @@ def test_couper_un_bug_joue_le_fait_taire(corps, monkeypatch):
     corps.tourner(1000)
     corps.animer(False)                          # ce que bug.py fait publier
     assert corps.audio == ["bugs-joues/begaiement.wav", "stop"]
+
+
+def test_couper_un_bug_joue_arrete_les_roues(corps, monkeypatch):
+    """Coupé en plein pivot : « stop » part tout de suite, et plus rien ensuite. Le pont en fait un Twist
+    nul (didier_drive, test_le_stop_d_une_sequence_coupe_tout_de_suite_sur_cmd_vel_anim)."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False      # comme l'entrée de la sim
+    corps.animer("tic")
+    corps.tourner(1300)
+    assert corps.roues == [[-0.2, 0.2], [-0.2, 0.2]]
+    corps.animer(False)
+    assert corps.roues[2:] == ["stop"]
+    corps.tourner(3000)
+    assert corps.roues[2:] == ["stop"]
+
+
+def test_un_bug_joue_jusqu_au_bout_finit_roues_a_zero(corps, monkeypatch):
+    """La paire [0, 0] est bien transmise à la fin du pivot, et « stop » à la fin de la séquence."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False
+    jouer_jusqu_au_bout(corps, "tic")
+    assert corps.roues == [[-0.2, 0.2]] * 4 + [[0, 0]] + [[0.2, -0.2]] * 4 + [[0, 0], "stop"]
 
 
 @pytest.mark.parametrize("coupure", [False, "eye-left"], ids=["animation_false", "remplacement"])

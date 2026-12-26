@@ -38,10 +38,12 @@ def data_dir(tmp_path):
 
 BUG = {"keys": "", "duration": 4000, "types": ["bug-joue"], "apres_protocole_camera": True, "desc": "il se fige",
        "faces": [[0, "joie"]], "robot_lights": [[0, "trip"]], "neck": [[0, 0.6], [0.5, 0.5]],
-       "audios": [[0, "court.wav"]]}
+       "audios": [[0, "court.wav"]],
+       "wheels": [[0, [-0.2, 0.2]], [0.1, [0.2, -0.2]], [0.2, [0, 0]]]}
 
 PAS_DE_MOUVEMENT = ("mouvement obligatoire : aucune piste neck, left_arm ou right_arm ne bouge "
                     "(une piste qui reste au repos ne compte pas)")
+PAS_DE_ROUES = "roues obligatoires : la piste wheels ne fait tourner aucune roue"
 PAS_DE_SON = "son obligatoire : la piste audios ne joue aucun fichier"
 PAS_DE_LUMIERE = "lumière obligatoire : ni faces ni robot_lights n'affiche autre chose que « default »"
 MARQUE = "apres_protocole_camera : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)"
@@ -63,9 +65,11 @@ def erreurs(data_dir, **champs):
 def test_constantes_gravees():
     assert bugs_joues.DOSSIER == "bugs-joues"
     assert bugs_joues.TYPE == "bug-joue"
-    assert bugs_joues.DUREE_MAX_MS == 15_000
+    assert bugs_joues.DUREE_MAX_MS == 30_000
     assert bugs_joues.SON_MAX_S == 4.0
-    assert bugs_joues.PISTES_INTERDITES == ("wheels", "relay")
+    assert bugs_joues.PISTES_INTERDITES == ("relay",)
+    assert (bugs_joues.ROUES_MAX, bugs_joues.ROTATION_MAX_DEG) == (0.29, 365.0)
+    assert (bugs_joues.VOIE_M, bugs_joues.VITESSE_ROUE_MS) == (0.58, 1.0)
     assert bugs_joues.PISTES_MOUVEMENT == ("neck", "left_arm", "right_arm")
     assert bugs_joues.PISTES_LUMIERE == ("faces", "robot_lights")
     assert bugs_joues.MARQUE_VRAI_ROBOT == "apres_protocole_camera"
@@ -75,14 +79,22 @@ def test_constantes_gravees():
 
 def test_bug_conforme(data_dir):
     assert erreurs(data_dir) == []
-    assert erreurs(data_dir, duration=15_000, audios=[[0, "pile.wav"]]) == []
+    assert erreurs(data_dir, duration=30_000, audios=[[0, "pile.wav"]]) == []
 
 
 @pytest.mark.parametrize("champs,attendu", [
-    ({"wheels": [[0, [0.2, 0.2]], [1, [0, 0]]]}, ["piste wheels interdite dans un bug joué (même vide)"]),
-    ({"wheels": []}, ["piste wheels interdite dans un bug joué (même vide)"]),
+    # Roues (B5b) : obligatoires, pivots purs, 0,29 au plus.
+    ({"wheels": None}, [PAS_DE_ROUES]),
+    ({"wheels": []}, [PAS_DE_ROUES]),
+    ({"wheels": [[0, [0, 0]], [1, [0, 0]]]}, [PAS_DE_ROUES]),
+    ({"wheels": [[0, [0.2, 0.2]], [0.5, [0, 0]]]},
+     ["wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]),
+    ({"wheels": [[0, [-0.2, 0.2]], [0.1, [-0.2, 0]], [0.2, [0, 0]]]},
+     ["wheels[1] : [-0.2, 0] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]),
+    ({"wheels": [[0, [0.291, -0.291]], [0.1, [0, 0]]]},
+     ["wheels[0] : consigne [0.291, -0.291] au-delà de 0.29 (ROUES_MAX)"]),
     ({"relay": [[0, "on"]]}, ["piste relay interdite dans un bug joué (même vide)"]),
-    ({"duration": 15_001}, ["duration 15001 ms au-delà de 15000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]),
+    ({"duration": 30_001}, ["duration 30001 ms au-delà de 30000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]),
     ({"types": ["random"]}, ["types : 'bug-joue' absent (tout fichier de bugs-joues/ est un bug joué)"]),
     ({"apres_protocole_camera": None}, [MARQUE]),
     ({"apres_protocole_camera": "oui"}, [MARQUE]),
@@ -139,6 +151,35 @@ def test_chaque_garantie_mord(data_dir, champs, attendu):
     assert erreurs(data_dir, **champs) == attendu
 
 
+UN_TOUR_DE_TROP = "rotation de plus d'un tour d'un seul tenant (ROTATION_MAX_DEG)"
+
+
+@pytest.mark.parametrize("wheels,attendu", [
+    # À 0,29 : 1 rad/s, soit 57,3° par seconde. Durée 20 s : 0,315 = 6,3 s = 361° ; 0,32 = 6,4 s = 366,7°.
+    ([[0, [-0.29, 0.29]], [0.315, [0, 0]]], []),
+    ([[0, [-0.29, 0.29]], [0.32, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
+    ([[0, [0.29, -0.29]], [0.32, [0, 0]]], ["wheels[0] : " + UN_TOUR_DE_TROP]),
+    # Redit image par image, un pivot reste d'un seul tenant, même à une autre vitesse ; dit une seule fois.
+    ([[0, [-0.29, 0.29]], [0.1, [-0.29, 0.29]], [0.2, [-0.2, 0.2]], [0.3, [-0.2, 0.2]], [0.5, [0, 0]]],
+     ["wheels[3] : " + UN_TOUR_DE_TROP]),
+    # Un tour, puis l'autre sens (changement de signe), puis encore un après un arrêt.
+    ([[0, [-0.29, 0.29]], [0.3, [0.29, -0.29]], [0.6, [0, 0]], [0.65, [0.29, -0.29]], [0.95, [0, 0]]], []),
+])
+def test_un_tour_au_plus_d_un_seul_tenant(data_dir, wheels, attendu):
+    assert erreurs(data_dir, duration=20_000, wheels=wheels) == attendu
+
+
+@pytest.mark.parametrize("fin,attendu", [
+    ([0.5, [0.2, -0.2]], "wheels : la dernière image doit valoir [0, 0] (arrêt final), reçu [0.5, [0.2, -0.2]]"),
+    ([1.01, [0, 0]], "wheels[1] : temps hors [0,1] : 1.01"),
+])
+def test_les_roues_finissent_a_zero_au_plus_tard_a_la_fin(data_dir, fin, attendu):
+    """Règle de toute piste roues (donnees), que l'inventaire et l'écrivain appliquent aux bugs."""
+    refs = donnees.charger_references(data_dir, "/nulle-part")
+    assert donnees.verifier_sequence(BUG, refs) == []
+    assert donnees.verifier_sequence(dict(BUG, wheels=[[0, [-0.2, 0.2]], fin]), refs) == [attendu]
+
+
 def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
     assert erreurs(data_dir, faces=[[0, "off"], [0.5, "default"]]) == []
     # Un bras seul suffit au mouvement ; une seule des deux lumières suffit ; bornes du cou incluses.
@@ -164,10 +205,11 @@ def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():
 
 def test_le_contrat_general_applique_les_garanties(data_dir):
     """donnees.verifier_sequence juge un bug joué COMME un bug joué : l'écrivain du robot
-    (data_edit) refuse donc une retouche qui ajouterait des roues à un bug."""
+    (data_edit) refuse donc une retouche qui ferait avancer un bug."""
     refs = donnees.charger_references(data_dir, "/nulle-part")
     sequence = dict(BUG, wheels=[[0, [0.2, 0.2]], [1, [0, 0]]])
-    assert "piste wheels interdite dans un bug joué (même vide)" in donnees.verifier_sequence(sequence, refs)
+    assert donnees.verifier_sequence(sequence, refs) == [
+        "wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]
     # Une séquence ordinaire garde ses roues (aucune régression du contrat général).
     ordinaire = dict(sequence, types=["random"])
     del ordinaire["apres_protocole_camera"], ordinaire["desc"]
@@ -177,19 +219,20 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
 # ---------------------------------------------------------------- l'inventaire réel de data/
 INVENTAIRE_25_12 = {
     # id : (durée s, pistes) — les 8 bugs de l'étude bugs théâtraux §5.
-    "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
+    "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
     "bras_en_greve": (8.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                            "robot_lights")),
-    "coupure": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
+                            "robot_lights", "wheels")),
+    "coupure": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
+                       "wheels")),
     "court_circuit": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                            "robot_lights")),
+                            "robot_lights", "wheels")),
     "faux_redemarrage": (12.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                                "robot_lights")),
+                                "robot_lights", "wheels")),
     "mise_a_jour": (9.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                          "robot_lights")),
+                          "robot_lights", "wheels")),
     "tete_figee": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
-                         "robot_lights")),
-    "tic": (4.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights")),
+                         "robot_lights", "wheels")),
+    "tic": (4.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
 }
 
 
@@ -199,8 +242,6 @@ def test_inventaire_reel_grave():
     assert {b.id: (b.duree_s, b.pistes) for b in inventaire.acceptes} == INVENTAIRE_25_12
     assert all(b.apres_protocole_camera for b in inventaire.acceptes)
     assert all(b.chemin == "bugs-joues/{}.json".format(b.id) for b in inventaire.acceptes)
-    # Aucun bug joué, accepté ou non, ne touche les roues ni un relais.
-    assert not any(p in b.pistes for b in inventaire.acceptes for p in ("wheels", "relay"))
 
 
 def _copie_des_donnees(tmp_path):
@@ -226,7 +267,8 @@ def test_sequence_piegee_refusee_au_chargement(tmp_path):
     assert dict(inventaire.refuses) == {
         "bugs-joues/coupure.json": ("nom « coupure » en double (bugs-joues/coupure.json, "
                                        "random/coupure.json) : animations_node n'en jouerait qu'un",),
-        "bugs-joues/piege.json": ("piste wheels interdite dans un bug joué (même vide)",),
+        "bugs-joues/piege.json": ("wheels[0] : [0.3, 0.3] n'est pas un pivot (gauche = -droite, ni avance ni recul)",
+                                  "wheels[0] : consigne [0.3, 0.3] au-delà de 0.29 (ROUES_MAX)"),
         "random/egare.json": ("type 'bug-joue' hors du dossier bugs-joues/",),
     }
     assert sorted(b.id for b in inventaire.acceptes) == sorted(set(INVENTAIRE_25_12) - {"coupure"})
@@ -241,6 +283,7 @@ def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
 
 
 # ---------------------------------------------------------------- avis de David (lot B2 bis)
+FIGE = {cle: valeur for cle, valeur in BUG.items() if cle != "wheels"}   # l'avis porte sur le fichier, conforme ou non
 EMPREINTE_BUG = "51bcb42807dcbdee52adbfa3ccb614c45a5fccc0c58e28415fa464a9b37013a7"
 AVIS_REFAIRE = {"valeur": "a_refaire", "note": "trop lent", "empreinte": EMPREINTE_BUG}
 
@@ -251,17 +294,17 @@ def registre_avis(data_dir, avis):
 
 
 def test_avis_attache_a_l_empreinte_du_fichier(data_dir):
-    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
-    ecrire(data_dir, "json/sequences/bugs-joues/autre.json", BUG)
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", FIGE)
+    ecrire(data_dir, "json/sequences/bugs-joues/autre.json", FIGE)
     assert bugs_joues.lire_avis(data_dir, ["fige"]) == {"fige": None}               # registre absent
     registre_avis(data_dir, AVIS_REFAIRE)
     assert bugs_joues.lire_avis(data_dir, ["autre", "fige"]) == {"autre": None, "fige": AVIS_REFAIRE}
-    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", dict(BUG, duration=4001))   # modifié : à revoir
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", dict(FIGE, duration=4001))   # modifié : à revoir
     assert bugs_joues.lire_avis(data_dir, ["fige"]) == {"fige": None}
 
 
 def test_un_avis_n_est_ni_un_tampon_ni_un_manque(data_dir):
-    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", FIGE)
     ecrire(data_dir, "json/expressions.json", {})
     ecrire(data_dir, "json/robot_lights.json", {})
     registre_avis(data_dir, AVIS_REFAIRE)
@@ -276,7 +319,7 @@ def test_un_avis_n_est_ni_un_tampon_ni_un_manque(data_dir):
     "garder", dict(AVIS_REFAIRE, valeur="bof"), dict(AVIS_REFAIRE, note="x" * 121), dict(AVIS_REFAIRE, note=None),
     dict(AVIS_REFAIRE, empreinte=None), {"valeur": "a_refaire"}])
 def test_avis_hors_forme_jamais_devine(data_dir, avis):
-    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", FIGE)
     registre_avis(data_dir, avis)
     with pytest.raises(ValueError, match="avis illisible au registre : bugs-joues/fige"):
         bugs_joues.lire_avis(data_dir, ["fige"])
@@ -284,7 +327,7 @@ def test_avis_hors_forme_jamais_devine(data_dir, avis):
 
 @pytest.mark.parametrize("brut", ["{", "[]", '{"sequence": []}', '{"sequence": {"bugs-joues/fige": 3}}'])
 def test_registre_illisible_leve_valueerror(data_dir, brut):
-    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", BUG)
+    ecrire(data_dir, "json/sequences/bugs-joues/fige.json", FIGE)
     (data_dir / "json/validations-sim.json").write_text(brut)
     with pytest.raises(ValueError):
         bugs_joues.lire_avis(data_dir, ["fige"])

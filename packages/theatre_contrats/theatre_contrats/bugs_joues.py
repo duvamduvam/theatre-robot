@@ -1,4 +1,4 @@
-"""Contrat des BUGS JOUÉS (lot I0, 22/11 ; lot B2, 25/12) — un bug joué est une entrée du répertoire, pas une panne.
+"""Contrat des BUGS JOUÉS (lot I0, 22/11 ; lots B2, 25/12, et B5b, 26/12) — un bug joué est une entrée du répertoire, pas une panne.
 
 Étude : docs/etudes/etude-improvisation.md §2. Un bug joué = UNE séquence du dossier
 `json/sequences/bugs-joues/`, de type "bug-joue", que le sélecteur choisit, annonce, joue et
@@ -9,9 +9,14 @@ applique à toute séquence de type "bug-joue", le répertoire du sélecteur et 
 l'inventaire par `lire()`.
 
 Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`) :
-- aucune piste `wheels` ni `relay`, même VIDE : un bug joué ne touche jamais les roues, un faux
-  redémarrage ne coupe aucune vraie alimentation ;
-- durée ≤ DUREE_MAX_MS (15 s) : au-delà, c'est une panne ;
+- aucune piste `relay`, même VIDE : un faux redémarrage ne coupe aucune vraie alimentation ;
+- ROUES (B5b, étude bugs §11.3) : la piste `wheels` est obligatoire et tourne vraiment. Pivots purs
+  (gauche = -droite, ni avance ni recul) ; consigne ≤ ROUES_MAX (0,29, soit 1,0 rad/s : ce que le corps
+  sûr laisse passer en sim, au-delà il rabote en silence) ; un tour au plus d'un seul tenant
+  (ROTATION_MAX_DEG). La dernière image à [0, 0], au plus tard à la fin, est exigée de TOUTE piste roues
+  par donnees.verifier_sequence. Une image n'est émise qu'une fois et le deadman coupe à 400 ms : pour
+  durer, un pivot se REDIT (toutes les 200 ms dans les fichiers du dépôt) ;
+- durée ≤ DUREE_MAX_MS (30 s, comme les bugs du spectacle) : au-delà, c'est une panne ;
 - son ≤ SON_MAX_S (4 s) d'affilée : la porte audio est fermée pendant un son, le « stop » vocal y
   est sourd. Durée LUE AU MANIFESTE des audios privés (`duree_s`, wav seulement) : un audio sans
   durée connue est refusé ;
@@ -42,6 +47,7 @@ sur le vrai robot EN PLUS de la marque (`garde_par_david`, lu par AnimationManag
 Python PUR, stdlib + theatre_contrats.donnees.
 """
 import json
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -50,10 +56,16 @@ from theatre_contrats import donnees
 
 DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
-DUREE_MAX_MS = 15_000
+DUREE_MAX_MS = 30_000
 SON_MAX_S = 4.0
 ANTI_REBOND_S = 2.0                          # AudioManager.new_play_timeout : même son redemandé avant = ignoré
-PISTES_INTERDITES = ("wheels", "relay")
+PISTES_INTERDITES = ("relay",)
+ROUES_MAX = 0.29
+# Cinématique de wheels_bridge_node (DiffDrive), recopiée : ce module n'importe pas didier_drive ;
+# l'égalité est gravée par didier_drive/test/test_wheels_bridge_node.py.
+VOIE_M = 0.58
+VITESSE_ROUE_MS = 1.0                         # à la consigne 1,0
+ROTATION_MAX_DEG = 365.0                      # un tour, plus 5° : écrit en 6,3 s à 0,29, il fait 361°
 MARQUE_VRAI_ROBOT = "apres_protocole_camera"   # vrai robot : seulement après le protocole caméra
 PISTES_MOUVEMENT = ("neck", "left_arm", "right_arm")
 PISTES_LUMIERE = ("faces", "robot_lights")
@@ -111,6 +123,33 @@ def _verifier_cou(piste: object, erreurs: List[str]) -> None:
         elif valeur != ARRET:
             erreurs.append("neck[{}] : {!r} interdit (ni « up » ni « down » : leur course n'est pas "
                            "bornée)".format(i, valeur))
+
+
+def _verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str]) -> None:
+    """Pivots bornés (en-tête). L'angle est une borne sur la CONSIGNE, chaque image tenue jusqu'à la
+    suivante ; ce n'est pas l'angle réel : deadman, corps sûr, glissement et inertie le changent."""
+    images = [i for i in (piste if isinstance(piste, list) else []) if isinstance(i, list) and len(i) == 2
+              and donnees.est_nombre_fini(i[0]) and isinstance(i[1], list) and len(i[1]) == 2
+              and all(donnees.est_nombre_fini(v) for v in i[1])]      # la forme est jugée par donnees
+    if not any(v for _, paire in images for v in paire):
+        erreurs.append("roues obligatoires : la piste wheels ne fait tourner aucune roue")
+    angle, sens = 0.0, 0
+    for n, (t, (gauche, droite)) in enumerate(images):
+        if gauche != -droite:
+            erreurs.append("wheels[{}] : {} n'est pas un pivot (gauche = -droite, ni avance ni recul)".format(
+                n, [gauche, droite]))
+        if max(abs(gauche), abs(droite)) > ROUES_MAX:
+            erreurs.append("wheels[{}] : consigne {} au-delà de {} (ROUES_MAX)".format(n, [gauche, droite], ROUES_MAX))
+        lacet = (droite - gauche) * VITESSE_ROUE_MS / VOIE_M
+        if duree_ms is None:
+            continue
+        nouveau = (lacet > 0) - (lacet < 0)
+        if nouveau != sens:
+            angle, sens = 0.0, nouveau
+        avant, fin = angle, images[n + 1][0] if n + 1 < len(images) else 1
+        angle += math.degrees(abs(lacet)) * (fin - t) * duree_ms / 1000.0
+        if avant <= ROTATION_MAX_DEG < angle:         # dit une fois par rotation
+            erreurs.append("wheels[{}] : rotation de plus d'un tour d'un seul tenant (ROTATION_MAX_DEG)".format(n))
 
 
 def _verifier_corps(sequence: Dict[str, Any], erreurs: List[str]) -> None:
@@ -218,6 +257,7 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     if not isinstance(sequence.get(MARQUE_VRAI_ROBOT), bool):
         erreurs.append("{} : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)".format(
             MARQUE_VRAI_ROBOT))
+    _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
     _verifier_corps(sequence, erreurs)
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):

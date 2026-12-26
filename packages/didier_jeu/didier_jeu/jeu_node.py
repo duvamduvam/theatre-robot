@@ -239,7 +239,7 @@ def main(args=None):
             bugs = getattr(self.sel, "bugs", None)   # absent en mode dégradé
             if bugs is not None:
                 v = msg.twist.twist
-                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic())
+                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic(), v.linear.x)
 
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode
