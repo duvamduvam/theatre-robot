@@ -761,6 +761,8 @@ class Selecteur:
         en = isinstance(etat, dict) and etat.get("seance") == seance.EN_COURS
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
+        if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
+            self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True)
         if en != self.en_seance:
             if not en:
                 self._oublier_suspendu("la séance est finie")

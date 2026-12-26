@@ -34,6 +34,7 @@ def repos(surcharges=None, allume=True):
     """Interrupteur « Bugs tout seuls » allumé, en séance, à l'arrêt (arrêt posé, sans verrou ni reprise), corps sûr armé, personne ne parle."""
     sel = fabriquer(surcharges)
     sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes   # sons jugés au manifeste seul, comme en sim et en CI
+    sel.sur_seance(EN_ROUTE, 0.0)       # le premier état lu, sans arrêt : celui-ci vient après (T194)
     sel.sur_seance(ARRETE, 0.0)
     sel.sur_route_state("on", 0.0)
     sel.sur_corps_sur(ARME, 0.0)
@@ -1432,6 +1433,64 @@ def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 20.0)
     assert sel.vider_sorties()[0] == ("animation", False)
+
+
+# ================================================================ sélecteur relancé (T194) [sécurité]
+# Mutations à voir rougir : l'arrêt posé ou le curseur pas lu au premier état ; lu aux suivants aussi.
+def relance(etat):
+    """Sélecteur neuf, route quittée : il ne sait rien d'autre que l'état latché du régisseur."""
+    sel = fabriquer()
+    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes
+    sel.sur_seance(etat, 0.0)
+    sel.sur_route_state("arrived", 0.0)
+    sel.sur_corps_sur(ARME, 0.0)
+    return sel
+
+
+def vu_en_scene(sel, t):
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", t)
+    coupe = ("animation", False) in sel.vider_sorties()
+    sel.sur_animation_state("", t + 0.1)
+    return coupe
+
+
+def test_relance_sous_un_arret_pose_aucun_bug_avant_le_go_de_david():
+    sel = relance({"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_seance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # l'arrêt levé sans son go ne suffit pas
+    sel.sur_console({"cmd": "go"}, 30.0)
+    assert vu_en_scene(sel, 40.0) is False
+
+
+def test_relance_curseur_a_0_aucun_bug_jusqu_a_ce_que_david_le_releve():
+    sel = relance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": True})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_console({"cmd": "go"}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # un go ne relève pas le curseur
+    curseur(sel, 25.0, valeur=0.4)
+    assert vu_en_scene(sel, 30.0) is False
+
+
+def test_seul_le_premier_etat_lisible_vaut_un_stop_de_david():
+    """Un arrêt posé ensuite, par Didier lui-même, ne l'interdit pas ; un état illisible ne compte pas."""
+    libre = {"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}
+    pose = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False}
+    sel = relance(libre)
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is False
+    sel = relance("illisible")
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is True
+
+
+def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_path):
+    """Un JSON illisible fait tomber le sélecteur, pas la liste des noms."""
+    shutil.copytree(MONO + "/data/json/sequences/bugs-joues", tmp_path / "json" / "sequences" / "bugs-joues")
+    (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
 
 
 def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():

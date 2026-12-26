@@ -420,6 +420,17 @@ class Inventaire:
     refuses: Tuple[Tuple[str, Tuple[str, ...]], ...]   # (chemin, erreurs)
 
 
+def fichiers(data_dir: "os.PathLike[str] | str") -> Dict[str, Tuple[int, int, int]]:
+    """{nom: (inode, date, taille)} des fichiers de bugs-joues/, sans en lire aucun : ce qui dit qu'un bug a été
+    ajouté ou modifié, et quels noms sont ceux de bugs quand aucun JSON n'est lisible. OSError possible."""
+    vus = {}
+    for dossier, _, noms in os.walk(os.path.join(str(data_dir), donnees.DOSSIER_SEQUENCES, DOSSIER)):
+        for nom in (n for n in noms if n.endswith(".json")):
+            etat = os.stat(os.path.join(dossier, nom))
+            vus[nom[:-len(".json")]] = (etat.st_ino, etat.st_mtime_ns, etat.st_size)
+    return vus
+
+
 PISTES: Tuple[str, ...] = donnees.PISTES_SERVOS + donnees.AUTRES_PISTES
 
 

@@ -57,7 +57,8 @@ from theatre_contrats import stringtime, topics, tour_spontane
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import bugs_a_refaire, bugs_joues, candidates, charger_deplacements, par_emploi
+from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
+                                    par_emploi)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -131,6 +132,10 @@ def main(args=None):
                 # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))
+                try:
+                    self.sel.bugs_connus = frozenset(fichiers_bugs(p("sequences_dir")))
+                except OSError as err:
+                    self.get_logger().error(f"dossier des bugs joués illisible : {err!r}")
                 demarrage = None
 
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)

@@ -45,6 +45,10 @@ _suivre_bug, _suivre_bug_a_la_main).
 - CURSEUR DE VITESSE À 0 (`curseur_a_zero`, dit par le régisseur) : Didier ne tourne pas, donc aucun bug, d'où
   qu'il vienne et quel que soit l'état de la route ; celui de la page est coupé dès qu'il est vu. Jamais dit : ne
   bloque pas. Valeur illisible : la dernière connue reste.
+- SÉLECTEUR RELANCÉ (`etat_regisseur`, T194) : il a oublié le STOP et le curseur de David, l'état latché du régisseur
+  (rehearsal/state) les lui redit. Au PREMIER état lu, un arrêt posé vaut un STOP de David (l'auteur n'y est pas
+  écrit : sens sûr), donc aucun bug avant son go ; un curseur à 0 bloque jusqu'à ce qu'il le relève. Ensuite, non :
+  un arrêt posé par Didier lui-même interdirait ses bugs.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
@@ -100,6 +104,7 @@ class Bugs:
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
         self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
+        self._etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -126,6 +131,14 @@ class Bugs:
     def go(self) -> None:
         """Go de David, accepté."""
         self.sous_stop = False
+
+    def etat_regisseur(self, arret_pose: bool, curseur_a_zero: bool) -> None:
+        """rehearsal/state lisible : seul le premier compte (en-tête, SÉLECTEUR RELANCÉ)."""
+        if self._etat_vu:
+            return
+        self._etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
+        if curseur_a_zero and self._curseur is None:
+            self._curseur = 0.0
 
     def basculer(self, actif) -> Tuple[str, str]:
         """L'interrupteur de la page -> ligne du journal (type, pourquoi)."""

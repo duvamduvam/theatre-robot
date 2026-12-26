@@ -17,7 +17,9 @@ d'arrêt vocal ne dépend JAMAIS d'un JSON de séquence ni d'un réglage. Mêmes
 règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 (sens sûr : il reste arrêté jusqu'à un « go » de David). Un « stop » y coupe aussi la séquence en
 cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
-le couper ; une Route OFF de David aussi. Une demande de GESTE
+le couper ; une Route OFF de David aussi. Après un STOP de David et jusqu'à son go, ou curseur de
+vitesse à 0, un bug VU en scène est coupé (T194) : les faits viennent de `rehearsal/state` (latché), les
+noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
@@ -111,6 +113,10 @@ class RelaisSeul:
     def __init__(self, raison: str):
         self.raison = raison
         self.verrou = None          # None | VERROU_CONSOLE | VERROU_VOIX (mêmes règles que le sélecteur)
+        self.bugs_connus = frozenset()   # noms des fichiers de bugs-joues/, posés par le node
+        self._curseur_a_zero = False
+        self._etat_vu = False       # premier rehearsal/state lu
+        self._en_scene = ""         # animation_state
         self.sorties = []
         self._journal("degrade", f"le sélecteur n'a pas pu démarrer ({raison}) : il ne fait que "
                       "relayer stop et go, sans aucune initiative")
@@ -161,6 +167,27 @@ class RelaisSeul:
         if cause == "cmd":      # David a coupé la route (route_state_cause)
             self.sorties.append(("animation", False))
             self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
+
+    def sur_seance(self, etat, now):
+        """rehearsal/state (latché) ; illisible : le dernier état lu reste. Le PREMIER sous un arrêt posé vaut
+        un STOP de David, d'auteur inconnu (même règle que bug.Bugs.etat_regisseur)."""
+        if not isinstance(etat, dict):
+            return
+        self._curseur_a_zero = etat.get("curseur_a_zero") is True
+        if not self._etat_vu and etat.get("arret_vocal") is True:
+            self.verrou = self.verrou or VERROU_VOIX
+        self._etat_vu = True
+        self._couper_bug_interdit()
+
+    def sur_animation_state(self, nom, now):
+        self._en_scene = nom if isinstance(nom, str) else ""
+        self._couper_bug_interdit()
+
+    def _couper_bug_interdit(self):
+        if self._en_scene in self.bugs_connus and (self.verrou_david or self._curseur_a_zero):
+            raison = "David l'a arrêté" if self.verrou_david else "le curseur de vitesse est à 0"
+            self.sorties.append(("animation", False))
+            self._journal("annulation", f"bug joué « {self._en_scene} » coupé : {raison} (mode dégradé)")
 
     @property
     def verrou_david(self) -> bool:

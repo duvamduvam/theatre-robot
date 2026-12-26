@@ -288,6 +288,11 @@ Cas laissés tels quels, en connaissance de cause :
 GO (ou jusqu'à ce que le curseur remonte). Une Route OFF seule coupe le bug en cours, mais
 n'empêche pas d'en lancer un ensuite : route éteinte, il est au repos.
 
+**Sélecteur relancé (T194, 26/12).** Tué puis relancé, il oubliait ce STOP et ce curseur : route quittée, un bug
+cliqué ensuite pivotait. L'état latché du régisseur les lui redit : au premier état lu, un arrêt posé vaut un STOP
+de David (l'état ne dit pas qui l'a posé : sens sûr), un curseur à 0 bloque jusqu'à ce qu'il remonte. En mode dégradé
+(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène.
+
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
 à l'œil de chaque piste de roues (registre), le protocole caméra hors sol et l'étalonnage des bras

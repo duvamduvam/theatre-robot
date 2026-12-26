@@ -571,7 +571,7 @@ class DirectorNode(Node):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
             self.log("voice_hold_released", {"by": "fader", "value": value})
-            self._publish_state()
+        self._publish_state()   # arrêt levé, ou curseur mis à 0 ou relevé
         if self.goto_policy.fader_rejoins(value, self.reenable.latched_state, self.reenable.off_by_cmd):
             # Didier arrêté devant l'objet, David bouge le fader : il rejoint la route.
             self.log("goto_rejoin", {"by": "fader", "value": value})
@@ -1075,11 +1075,11 @@ class DirectorNode(Node):
 
     def _publish_state(self) -> None:
         """Publie rehearsal/state SEULEMENT s'il a changé (pas de timer : appelé
-        aux points où séance et arrêt vocal bougent -- start, fin, abort, voix,
+        aux points où séance, arrêt vocal et curseur bougent -- start, fin, abort, voix,
         fader). Ne doit jamais faire échouer l'appelant (révocation, voix)."""
         try:
             payload = rehearsal_state(self.director.started, self.director.ended,
-                                      self.voice.hold_before is not None)
+                                      self.voice.hold_before is not None, self._curseur == 0)
             if payload == self._last_state:
                 return
             self.pub_state.publish(StringTime(msg=payload, time=0, anim=False))

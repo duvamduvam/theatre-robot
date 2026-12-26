@@ -102,7 +102,11 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
     (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
     bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
-    (sélecteur relancé) : ne bloque pas.
+    ni au dernier geste, ni dans l'état du régisseur) : ne bloque pas.
+  - *Sélecteur relancé* (T194) : il a tout oublié, `rehearsal/state` (latché) le lui redit. Au premier état lu, un
+    `arret_vocal` vrai vaut un « stop » de David (l'auteur n'y est pas écrit) : aucun bug avant son go ;
+    `curseur_a_zero` vrai bloque jusqu'à ce qu'il relève le curseur. Les états suivants ne comptent pas : un arrêt
+    posé par Didier lui-même interdirait ses bugs.
   - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
     David ; sinon Didier resterait planté par sa propre halte.
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
@@ -318,7 +322,9 @@ vocabulaire sont illisibles, `jeu_node` démarre quand même. Il relaie alors
 journal, avec les mêmes règles d'origine : verrou de David seul, `go` de Didier
 ignoré, `stop` de Didier relayé sans verrou **ni reprise** (sens sûr : il reste
 arrêté jusqu'à un `go` de David). Tout `stop` relayé y coupe aussi la séquence en cours
-(`animation` = `false`, après lui), une Route OFF de David aussi : un bug de la page tourne sur ses roues. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
+(`animation` = `false`, après lui), une Route OFF de David aussi : un bug de la page tourne sur ses roues. Après un
+« stop » de David et avant son go (ou relancé sous un arrêt posé), ou curseur de vitesse à 0, un bug vu en scène y est
+coupé (T194), reconnu au nom de son fichier dans `bugs-joues/`. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
 
 Tous les chiffres sont dans `config/reglages.yaml` (« réglage de départ, se
 règle au journal »), et **gravés** dans `test/test_reglages.py`.

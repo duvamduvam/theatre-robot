@@ -169,7 +169,8 @@ SONO_ETAT = 'sono/etat'
 # Producteur : didier_rehearsal (domaine 43 seulement aujourd'hui) ; lus et écrits ici pour que la
 # télécommande n'en dépende pas. Chaînes gravées avec didier_rehearsal.contracts (test du cœur).
 # `rehearsal/cmd` : StringTime, "start" | "stop" | "abort" (la télécommande n'envoie que "start").
-# `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal"}.
+# `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal",
+# "curseur_a_zero"} (curseur de vitesse de David à 0).
 REHEARSAL_CMD = 'rehearsal/cmd'
 REHEARSAL_STATE = 'rehearsal/state'
 
