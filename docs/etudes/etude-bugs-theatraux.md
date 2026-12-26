@@ -8,6 +8,9 @@ théâtrales pour le jeu, pannes techniques pour les tests » ([`../operations.m
 
 ## 0. Réponse courte
 
+> **Révisée le 26/12 après la séance de David : lire d'abord le §11.** Il remplace le §4 (les roues
+> entrent dans les bugs), le §5 (catalogue), la borne de 15 s et « aucune réplique dans un bug ».
+
 - Les six bugs joués d'aujourd'hui sont des effets de visage. **Aucun ne bouge le cou ni les bras,
   trois sur six sont muets, et en sim aucun son ne sort.** Un passant à cinq mètres, ou de dos, ne
   voit rien.
@@ -196,3 +199,127 @@ David qui le juge.
 3. **Bugs en marche.** Les veux-tu aussi quand Didier roule sur sa route (sans roues, le corps
    bouge pendant qu'il avance), ou seulement à l'arrêt ? Avis : à l'arrêt d'abord, la marche
    ensuite si les huit plaisent.
+
+## 11. Révision du 26/12 : des scènes, avec les roues
+
+Séance de David du 26/12 ([note](../seances/2026-12-26-seance-bugs.md)). Verdict : « tout est à
+revoir, l'impact visuel doit être le plus important possible ».
+
+### 11.1 Ce que David a dit, et ce qui change
+
+| Remarque | Avant | Maintenant |
+|---|---|---|
+| « Il faut absolument inclure les roues, sinon ça ne rend pas grand-chose » | pas de roues (§4, option A) | **tout bug bouge les roues** |
+| « Une coupure, et les roues continuent ? » | un bug lancé en marche laissait Didier rouler | **un bug commence par arrêter Didier net** ; l'arrêt fait partie du jeu |
+| « Les bugs doivent être scénarisés : Didier décrit son problème, exagère » | bruits, deux phrases enregistrées, rien d'autre (§2) | **un bug est une petite scène** : Didier en parle pendant qu'il le vit |
+| « Bras en grève : on va éviter le salut nazi » | un bras tendu levé, tenu 3,5 s | **jamais un bras seul tendu et tenu levé** (règle de contrat, §11.4) |
+| « Le côté plat du bras est à la verticale » (sim) | pale large vue de face | pale le long du flanc, comme sur le robot (corrigé le 26/12) |
+
+### 11.2 La scène d'un bug
+
+Quatre temps, de 12 à 30 s (la borne de 15 s tombe ; les bugs du spectacle de David durent 30 s) :
+
+1. **L'arrêt.** S'il roulait, Didier pile. C'est l'accroc : le public voit que quelque chose lâche.
+2. **La crise.** Roues, cou, bras, yeux, son, lumière. Le corps entier, visible de dos et de loin.
+3. **Il le dit.** Pendant la crise, Didier décrit ce qui lui arrive et en rajoute. La phrase n'est
+   pas écrite d'avance (décision du 08/12) : chaque bug porte une **consigne de jeu** (champ
+   `direction`, qui existe déjà), la bouche invente sur l'instant. Exemple pour `tete_figee` : « ta
+   tête est coincée de côté, tu forces, tu paniques, tu accuses le vent ».
+4. **La retombée.** Il se remet, revient face à sa route, et repart comme après tout arrêt qu'il a
+   décidé lui-même.
+
+### 11.3 Les roues : par où, et jusqu'où
+
+La piste `wheels` d'une séquence ne va plus droit aux moteurs depuis le lot L5-1 : elle passe par
+le corps sûr puis par l'arbitre des vitesses, sous la télécommande, le pilotage web et la route. Le
+§4 l'écartait pour une raison qui n'est plus vraie. C'est le chemin des bugs du spectacle de David
+(`bug2`, `upgrade`) ; les bugs joués le prennent, avec des bornes en plus.
+
+| Règle | Valeur | Qui la tient |
+|---|---|---|
+| Pivots sur place seulement : roue gauche = − roue droite | ni avance ni recul dans ce jeu | contrat (fichier refusé sinon) |
+| Consigne de roue | 0,6 au plus, comme les bugs de David | contrat |
+| Dernière image des roues | zéro | contrat |
+| Rotation d'un seul tenant | un tour au plus | contrat (durée × consigne) |
+| La route est arrêtée avant le bug et le reste jusqu'à sa fin | sinon la route garde la main sur les roues | sélecteur (arrêt d'origine « didier », reprise armée) |
+| Obstacle ou personne dans la zone d'arrêt, arrêt d'urgence, corps sûr verrouillé | les roues ne tournent pas, ou le bug ne part pas | corps sûr, inchangé |
+| « Stop », de n'importe qui | séquence coupée, roues à zéro en moins d'une demi-seconde | chaîne d'arrêt existante, à mesurer avec les roues |
+| Télécommande | passe devant le bug | arbitre des vitesses, inchangé |
+
+Un bug doit rester lisible si le corps sûr retient les roues : cou, bras et parole le portent alors.
+
+**Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
+bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
+à l'œil de chaque piste de roues (registre), le protocole caméra hors sol et l'étalonnage des bras
+(T181).
+
+Avance et recul (le « va-et-vient » de `breakdown`) : pas dans ce jeu. Le recul n'a pas de capteur,
+l'avance demande de connaître le bord du chemin. À rouvrir après la séance, si les pivots ne
+suffisent pas.
+
+### 11.4 Le catalogue, refait
+
+Les huit noms restent ; tout le reste change. Les avis « garder » et « à refaire » tombent d'eux-mêmes
+(ils sont attachés au fichier).
+
+| id | Ce que le public voit | Roues | Consigne de jeu pour la bouche |
+|---|---|---|---|
+| `coupure` (15 s) | il pile, noir complet, les bras tombent, la tête pend ; quatre secondes de rien ; il se rallume en sursaut et cherche où il est | à la reprise : quart de tour à gauche, demi-tour à droite, retour | il a eu un trou noir, il ne sait plus où il est ni depuis quand, il soupçonne qu'on l'a débranché exprès |
+| `court_circuit` (15 s) | il part en vrille : un tour sur lui-même, bras désaccordés, lumières emballées, puis l'autre sens | un tour à gauche, un tour à droite | ses roues ne lui obéissent plus, il crie qu'on l'arrête, il a le tournis |
+| `tete_figee` (18 s) | la tête se bloque de côté ; pour regarder devant, il tourne tout le corps, la tête reste de travers, il insiste | trois pivots du côté opposé à la tête, puis retour d'un coup avec elle | sa tête est coincée, il force, il accuse le vent ou un passant |
+| `bras_en_greve` (15 s) | un bras pend, mort ; il secoue tout son corps pour le réveiller, l'autre bras s'agite | secousses sèches gauche-droite, six fois | son bras gauche fait grève, il négocie avec lui, il menace de le remplacer |
+| `mise_a_jour` (20 s) | garde-à-vous ; il fait un tour complet par crans, un bip par cran, comme une barre de progression | douze crans de 30° | il annonce sa mise à jour, supplie qu'on ne l'éteigne pas, se plaint qu'elle tombe toujours mal |
+| `faux_redemarrage` (25 s) | noir, puis il essaie ses moteurs un par un : bras, cou, roue gauche, roue droite | deux petits pivots, un par roue | il fait l'appel de ses pièces à voix haute, s'étonne de celles qui répondent |
+| `begaiement` (12 s) | il bute sur une syllabe, et tout le corps bute avec : même à-coup de roues, de tête et de bras | petits à-coups du même côté, puis retour | (la syllabe en boucle, puis) il s'excuse, vexé, et prétend que c'était voulu |
+| `tic` (12 s) | un sursaut de tout le corps, trois fois, de plus en plus fort | pivot sec de 20°, 40°, 60° et retour | il fait comme si de rien n'était, de moins en moins crédible |
+
+Règle des bras, pour le contrat : jamais un bras **seul** levé au-dessus de l'horizontale et tenu
+plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
+
+### 11.5 La parole pendant le bug
+
+- La consigne part à la bouche à l'annonce du bug, deux secondes avant : le temps de la réponse du
+  modèle, et la phrase tombe dans la crise.
+- Pendant le bug, la séquence garde le corps ; la voix passe par-dessus (c'est déjà le cas : la
+  bouche parle, son animation de parole est retenue).
+- Les bruits de la séquence se placent à l'arrêt et à la retombée, pas sous la voix.
+- Si la bouche est coupée, en panne ou trop lente, le bug se joue quand même, muet de paroles : les
+  bruits restent.
+- La borne « 4 s de son d'affilée » ne vaut que pour les bruits de la séquence. Pendant que Didier
+  parle, un « stop » est entendu par l'écoute de garde, comme dans toute réplique.
+
+### 11.6 La validation (remplace les lignes B4 et B7 du §8)
+
+| # | Verdict | Vert si |
+|---|---|---|
+| B4 | les roues jouent, bornées | il tourne d'au moins 20°, ne s'éloigne pas de plus de 0,15 m, finit à 15° au plus de son cap de départ, vitesse nulle à la fin |
+| B6 | il se coupe | « stop » au milieu : roues à zéro en moins de 0,5 s, le reste au repos en moins de 1 s |
+| B7 | il part seul, même en marche | interrupteur allumé, Didier sur sa route : il s'arrête, joue, repart seul ; rien sous un verrou « stop » ni interrupteur éteint |
+| B8 | il pile | lancé pendant qu'il roule : vitesse nulle en moins de 1 s, avant le premier pivot |
+| B9 | il en parle | la consigne du bug arrive à la bouche (vérifié sur le message, pas sur la phrase dite) |
+| B10 | il ne force pas | un obstacle dans la zone d'arrêt : aucune rotation, le bug va au bout sans roues |
+
+### 11.7 Lots
+
+| Lot | Contenu | Modèle |
+|---|---|---|
+| B5a | bras de la sim dans le bon sens | fait le 26/12 |
+| B5b | **[sécurité]** roues dans le contrat (§11.3), arrêt de la route par le sélecteur avant tout bug, bug en marche, coupure mesurée avec les roues | Opus, relecture adverse Fable |
+| B5c | les huit séquences et leurs bruits (§11.4), règle des bras, durée jusqu'à 30 s | Sonnet |
+| B5d | consigne de jeu envoyée à la bouche (§11.5) | Opus |
+| B5e | épreuve `bugs` refaite (§11.6) | Sonnet |
+| B6 | séance avec David | — |
+
+### 11.8 Couper la parole à Didier
+
+Demande de David le 26/12 : pouvoir parler pendant que Didier parle. Aujourd'hui, pendant une
+réplique, seule l'écoute de garde tourne : elle ne retient que les mots d'arrêt, tout le reste est
+jeté.
+
+- **Au casque (sim)** : faisable tout de suite. Le micro n'entend pas Didier ; une phrase de David
+  peut couper la réplique et devenir le tour suivant.
+- **Sur le robot** : le corps de Didier est l'enceinte, le micro l'entend plus fort que David.
+  Il faut que la carte micro retire la voix de Didier de ce qu'elle capte. Elle a cette fonction ;
+  elle n'a jamais été mesurée ici. Sans elle, Didier se couperait lui-même la parole.
+
+Ticket T188 : lot « casque » d'abord, mesure sur la carte micro au prochain essai du Pi.
