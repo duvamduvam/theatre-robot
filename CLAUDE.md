@@ -18,7 +18,7 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
   qu'un texte à parser), information manquante, consigne fausse retirée, ou meilleur modèle.
 - **Vue d'architecture vérifiée en CI** : `tests/architecture/architecture.toml` (cliquet de
   taille, dépendances permises). Le modifier se justifie dans la PR.
-- **Revue d'architecture entière** (Fable, adverse) toutes les 5 PR fusionnées et avant L5 :
+- **Revue d'architecture entière** (Opus, adverse) toutes les 5 PR fusionnées et avant L5 :
   `docs/revues/`.
 - Une vérification exécute le même code que la prod. Toutes les suites passent avant de pousser.
 
@@ -31,8 +31,8 @@ ouvert (dette, retour, défaut, avec son lot) `docs/tickets.md`, l'historique `d
 - `ROS_DOMAIN_ID` 42 = vrai robot, 43 = sim : une commande de test n'atteint jamais le vrai
   Didier. Jamais de publication sur les topics de mouvement du robot depuis un agent.
 - Instantané commité avant tout refactoring.
-- Roues, arrêt d'urgence, carte Sécurité : Opus minimum ; conception ou relecture avant le
-  terrain : Fable (le choix de modèle général est dans le CLAUDE.md global).
+- Roues, arrêt d'urgence, carte Sécurité : Opus minimum, conception comprise ; relecture
+  adverse avant le terrain : Fable (le choix de modèle général est dans le CLAUDE.md global).
 - Câblage LED du visage gravé dans `didier_core/visual/image_mapping.py` et ses tests : ne jamais
   les « corriger » sans repasser les mires (`docs/operations.md`).
 
