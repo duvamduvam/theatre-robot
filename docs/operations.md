@@ -1933,7 +1933,7 @@ dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,
 - Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**
   chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans hors
   `default` ; **B4** tourne d'au moins 20°, essieu (10 cm devant `base_link`) à 0,15 m au plus, finit à
-  20° au plus de son cap (modulo 360°), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
+  20° au plus de son cap (modulo 360° ; 10 % de la rotation nette pour `mise_a_jour`), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
   visage et rubans rendus ; **B9** sa consigne sur `chat_prompt`, une fois, à l'heure ± 0,5 s (aucune
   pour un bug sans `direction`) ; **B6** rejoué, « stop » de la console en plein pivot : roues à zéro en
   moins de 0,5 s, le reste au repos en moins de 1 s.

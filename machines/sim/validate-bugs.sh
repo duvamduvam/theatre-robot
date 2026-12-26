@@ -18,7 +18,7 @@
 #      (le SON ENTENDU n'est pas vérifié : la sim de la fumée n'a pas de carte son)
 #   B3 visage et rubans affichent autre chose que « default »
 #   B4 il tourne d'au moins 20°, l'essieu à 0,15 m au plus, finit à 20° au plus de son cap (modulo
-#      360°, ramené à l'heure vraie si la sim traîne), à l'arrêt
+#      360°, ramené à l'heure vraie si la sim traîne ; 10 % de la rotation nette s'il ne revient pas), à l'arrêt
 #   B5 durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à « default »
 #   B9 sa consigne arrive sur `chat_prompt`, une fois, à l'heure (aucune s'il n'en a pas d'écrite)
 #   B6 rejoué, « stop » de la console en plein pivot : roues à zéro en moins de 0,5 s, le reste au
@@ -385,7 +385,7 @@ def juger(nom, t0, duree_s, attendus, durees):
     b5 = v.b5_il_finit_bien(releve, nom, t0, duree_s)
     fin = fin if fin is not None else debut + duree_s
     return [v.b1_il_bouge(releve, debut, fin), v.b2_il_fait_du_bruit(releve, attendus, durees, debut, fin),
-            v.b3_il_s_eclaire(releve, debut, fin), v.b4_les_roues_jouent(releve, debut, fin), b5,
+            v.b3_il_s_eclaire(releve, debut, fin), v.b4_les_roues_jouent(releve, debut, fin, v.rotation_nette(sequences[nom])), b5,
             v.b9_il_en_parle(releve, nom, t0, sequences[nom].get("direction_ms"), AVANCE_PAROLE_S, duree_s)]
 
 def attendre_pivot(nom, t0):

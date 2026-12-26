@@ -248,7 +248,7 @@ def test_r3_geste():
 
 
 def test_b4_ramene_le_cap_a_l_heure_vraie():
-    """Fumée du 26/12 : un tour complet mesuré 306° dans une sim à 85 %."""
+    """Un tour complet ne mesure que 306° dans une sim à 85 %."""
     r = releve(profil=tourne(153.0, 153.0))
     assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
     r.temps_sim = [(p[0], 100.0 + 0.85 * p[0]) for p in r.poses]
@@ -257,6 +257,30 @@ def test_b4_ramene_le_cap_a_l_heure_vraie():
     r = releve(profil=tourne(60.0, -20.0))        # de travers : une sim lente ne l'excuse pas
     r.temps_sim = [(p[0], 0.85 * p[0]) for p in r.poses]
     assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+
+
+BUGS_JOUES = SIM.parents[1] / "data" / "json" / "sequences" / "bugs-joues"
+
+
+def test_rotation_nette_des_bugs():
+    nettes = {f.stem: v.rotation_nette(json.loads(f.read_text(encoding="utf-8"))) for f in BUGS_JOUES.glob("*.json")}
+    assert nettes.pop("mise_a_jour") == pytest.approx(363.8, abs=0.1)
+    assert len(nettes) == 7 and all(abs(n) < 0.5 for n in nettes.values()), nettes
+
+
+def test_b4_un_tour_sans_retour_a_droit_au_glissement():
+    r = releve(profil=tourne(167.0, 167.0))                                       # 334° : 26° de travers
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0, 363.8)[0] is True
+    assert v.b4_les_roues_jouent(releve(profil=tourne(156.0, 156.0)), 10.0, 14.0, 363.8)[0] is False    # 48°
+
+
+def test_les_crans_de_mise_a_jour_tiennent_sur_le_pas_des_animations():
+    """Lu tous les 50 ms, un cran de 0,524 s était joué 0,50 ou 0,55 s selon l'instant du départ, les huit
+    pareil : 349° ou 378° d'une fois à l'autre (mesuré le 26/12)."""
+    for debut, fin in v.pivots(json.loads((BUGS_JOUES / "mise_a_jour.json").read_text(encoding="utf-8"))):
+        pas = (fin - debut) / 0.05
+        assert pas == pytest.approx(round(pas), abs=1e-3), (debut, fin)
 
 
 def coupure_en_pivot(arret):

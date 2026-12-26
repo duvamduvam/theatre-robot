@@ -333,7 +333,7 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 
 | # | Verdict | Vert si |
 |---|---|---|
-| B4 | les roues jouent, bornées | il tourne d'au moins 20°, son essieu ne s'éloigne pas de plus de 0,15 m, finit à 20° au plus de son cap de départ (modulo 360°), vitesse nulle à la fin |
+| B4 | les roues jouent, bornées | il tourne d'au moins 20°, son essieu ne s'éloigne pas de plus de 0,15 m, finit à 20° au plus de son cap de départ (modulo 360° ; `mise_a_jour`, un tour sans retour : 10 % de ce tour, le corps simulé glisse de 6 à 8 %), vitesse nulle à la fin |
 | B6 | il se coupe | « stop » au milieu : roues à zéro en moins de 0,5 s, le reste au repos en moins de 1 s |
 | B7 | il part seul, même en marche | interrupteur allumé, Didier sur sa route : il s'arrête, joue, repart seul ; rien sous un verrou « stop » ni interrupteur éteint |
 | B8 | il pile | lancé pendant qu'il roule : vitesse nulle en moins de 1 s, avant le premier pivot |

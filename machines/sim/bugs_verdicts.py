@@ -31,6 +31,8 @@ X_ESSIEU_M = 0.10
 EXCURSION_MIN_DEG = 20.0
 DERIVE_MAX_M = 0.15
 CAP_FINAL_MAX_DEG = 20.0
+V_ROUE_1RADS = 0.29            # consigne de roue pour 1 rad/s (essieu de 0,58 m)
+GLISSEMENT_MAX = 0.10          # le corps simulé tourne de 6 à 8 % de moins que sa consigne (mesuré le 26/12)
 TOL_CAP_DEG = 3.0             # « aucune rotation »
 V_NULLE_MS, W_NULLE_RADS = 0.03, 0.05     # = bug.immobile_* des réglages
 VX_PIVOT_MAX_MS = 0.08        # en pivot, avance tolérée (= bug.avance_max_ms)
@@ -264,14 +266,23 @@ RIEN = "rien mesuré (positions de la vérité terrain absentes ou arrêtées tr
 
 def rythme(r, debut, fin):
     """Secondes de sim par seconde vraie pendant le bug (1 sans mesure). Le bug se joue à l'heure vraie :
-    dans une sim à 85 %, un tour complet ne fait que 306° (« mise_a_jour », fumée du 26/12)."""
+    dans une sim à 85 %, un tour complet ne fait que 306°."""
     temps = _entre(r.temps_sim, debut, fin)
     if len(temps) < 2 or temps[-1][0] - temps[0][0] < 1.0:
         return 1.0
     return min(1.0, max(0.5, (temps[-1][1] - temps[0][1]) / (temps[-1][0] - temps[0][0])))
 
 
-def b4_les_roues_jouent(r, debut, fin):
+def rotation_nette(sequence):
+    """Degrés commandés par la piste `wheels`, retours déduits : 0 pour un bug qui revient, 360 pour un tour."""
+    duree = sequence["duration"] / 1000.0
+    images = sequence["wheels"]
+    return sum((d - g) / V_ROUE_1RADS / 2 * (images[i + 1][0] - t) * duree * 180 / math.pi
+               for i, (t, (g, d)) in enumerate(images[:-1]))
+
+
+def b4_les_roues_jouent(r, debut, fin, nette_deg=0.0):
+    """`nette_deg` : la rotation nette écrite. Sans retour, le glissement ne se compense pas : 10 % en sont admis."""
     limite = fin + DELAI_REPOS_FIN_S
     poses = _mesure(r, debut, limite)
     a_la_fin = _entre(r.vitesses, fin + 0.5, limite)
@@ -282,12 +293,13 @@ def b4_les_roues_jouent(r, debut, fin):
     derive = derive_essieu(poses)
     allure = rythme(r, debut, fin)
     final = _ecart_cap(caps[-1] / allure, 0.0)     # le cap qu'il aurait à l'heure vraie
+    cap_max = max(CAP_FINAL_MAX_DEG, GLISSEMENT_MAX * abs(nette_deg))
     encore = [v for v in a_la_fin if _bouge_encore(v)]
     detail = ("tourne de {:.0f}° (au moins {:g}), essieu à {:.3f} m au plus ({:g}), finit à {:.1f}° de son cap "
-              "({:g}, sim à {:.0%}), {}").format(excursion, EXCURSION_MIN_DEG, derive, DERIVE_MAX_M, final, CAP_FINAL_MAX_DEG, allure,
+              "({:g}, sim à {:.0%}), {}").format(excursion, EXCURSION_MIN_DEG, derive, DERIVE_MAX_M, final, cap_max, allure,
                                    "bouge encore à la fin : vx {:.2f} m/s, {:.2f} rad/s".format(
                                        encore[-1][1], encore[-1][2]) if encore else "à l'arrêt à la fin")
-    bon = (excursion >= EXCURSION_MIN_DEG and derive <= DERIVE_MAX_M and final <= CAP_FINAL_MAX_DEG
+    bon = (excursion >= EXCURSION_MIN_DEG and derive <= DERIVE_MAX_M and final <= cap_max
            and not encore)
     return bon, detail
 

@@ -337,14 +337,14 @@ def pivots(sequence):
     ("court_circuit", 23_000, [(1.02, -20), (2.0, 60), (3.2, -60), (6.6, 360), (13.1, -360), (19.6, 30),
                                (20.3, -10)]),
     ("tete_figee", 20_000, [(3.0, -30), (5.0, -60), (7.0, -120), (13.2, 210)]),
-    ("mise_a_jour", 20_000, [(1.5 + i, 30) for i in range(8)] +
-     [(9.6, 5), (9.83, -5), (10.5, 5), (10.73, -5), (11.4, 5), (11.63, -5), (13.6, 120)]),
+    ("mise_a_jour", 20_000, [(1.5 + i, 32) for i in range(8)] +
+     [(9.6, 6), (9.85, -6), (10.5, 6), (10.75, -6), (11.4, 6), (11.65, -6), (13.6, 112)]),
 ])
 def test_les_pivots_des_partitions(nom, duree_ms, attendu):
     sequence = bug_reel(nom)
     assert sequence["duration"] == duree_ms
     assert pivots(sequence) == attendu
-    assert sum(angle for _, angle in attendu) == (360 if nom == "mise_a_jour" else 0)   # retour au cap
+    assert sum(angle for _, angle in attendu) == (368 if nom == "mise_a_jour" else 0)   # retour au cap (364° sans les arrondis)
 
 
 @pytest.mark.parametrize("nom,debut,fin,pistes", [
