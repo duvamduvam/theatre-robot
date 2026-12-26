@@ -1284,7 +1284,7 @@ mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison
 
 **Il le dit** (B5d) : pendant un bug, Didier décrit ce qui lui arrive, se plaint, exagère ; la phrase est inventée,
 deux secondes après la consigne. Il faut la bouche allumée et la réflexion (`CHAT_REFLEXION`) ; sinon le bug joue sans
-paroles. `begaiement` et `court_circuit` restent sans paroles : leurs bruits ne laissent pas trois secondes à la voix.
+paroles. Pendant `court_circuit`, la voix grésille et saute (T200).
 Une phrase commencée va au bout si le bug est coupé par la page ; un mot d'arrêt dit à Didier la coupe aussi.
 
 **Garder ou refaire** (B2 bis) : sous chaque bug, écrire une note si besoin, puis « Garder » ou « À refaire ».

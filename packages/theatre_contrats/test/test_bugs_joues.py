@@ -336,6 +336,9 @@ def pivots(sequence):
     ("coupure", 16_000, [(6.0, 20), (6.45, -20), (7.0, 90), (9.1, -180), (12.6, 90)]),
     ("court_circuit", 23_000, [(1.02, -20), (2.0, 60), (3.2, -60), (6.6, 360), (13.1, -360), (19.6, 30),
                                (20.3, -10)]),
+    ("faux_redemarrage", 20_000, [(5.6, 46), (6.8, -46), (9.6, 86), (11.4, -172), (14.7, 86)]),
+    ("begaiement", 19_000, [(2.4, 20), (3.5, 20), (4.6, 20), (6.4, -60), (9.0, 29), (9.7, 29), (10.4, 29),
+                            (11.3, -172), (14.6, 86)]),
     ("tete_figee", 20_000, [(3.0, -30), (5.0, -60), (7.0, -120), (13.2, 210)]),
     ("mise_a_jour", 20_000, [(1.5 + i, 32) for i in range(8)] +
      [(9.6, 6), (9.85, -6), (10.5, 6), (10.75, -6), (11.4, 6), (11.65, -6), (13.6, 112)]),
@@ -344,7 +347,7 @@ def test_les_pivots_des_partitions(nom, duree_ms, attendu):
     sequence = bug_reel(nom)
     assert sequence["duration"] == duree_ms
     assert pivots(sequence) == attendu
-    assert sum(angle for _, angle in attendu) == (368 if nom == "mise_a_jour" else 0)   # retour au cap (364° sans les arrondis)
+    assert sum(angle for _, angle in attendu) == {"mise_a_jour": 368, "begaiement": 1}.get(nom, 0)   # retour au cap (364° et 0° sans les arrondis)
 
 
 @pytest.mark.parametrize("nom,debut,fin,pistes", [
@@ -419,12 +422,12 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
 # ---------------------------------------------------------------- l'inventaire réel de data/
 INVENTAIRE_25_12 = {
     # id : (durée s, pistes) — les 7 bugs de l'étude bugs théâtraux §5.
-    "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
+    "begaiement": (19.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
     "coupure": (16.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
                        "wheels")),
     "court_circuit": (23.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                             "robot_lights", "wheels")),
-    "faux_redemarrage": (12.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+    "faux_redemarrage": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                                 "robot_lights", "wheels")),
     "mise_a_jour": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                           "robot_lights", "wheels")),
@@ -435,13 +438,29 @@ INVENTAIRE_25_12 = {
 
 
 def test_la_consigne_des_bugs_reels():
-    """begaiement (son de 2,16 s sur 5 s) : aucune place. court_circuit : dans le faux calme, avant les vrilles."""
+    """court_circuit : dans le faux calme, avant les vrilles."""
     bugs = bugs_joues.lire(DATA, "/nulle-part").acceptes
     assert {b.id: b.direction_ms for b in bugs} == {
-        "begaiement": None, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 4200,
+        "begaiement": 5400, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 8600,
         "mise_a_jour": 1500, "tete_figee": 3000, "tic": 0}
     assert next(b for b in bugs if b.id == "faux_redemarrage").direction == (
-        "Tu redémarres. Tu fais l'appel de tes pièces à voix haute et tu t'étonnes de celles qui répondent.")
+        "Tu viens de redémarrer : cinq pièces sur cinq répondent, tu n'en reviens pas. Tu les nommes, bras, tête, "
+        "roues, tu les essaies toutes en même temps, tu es ravi, puis tu ne les tiens plus. À la fin, il y en a une "
+        "qui retombe.")
+
+
+def test_le_compteur_du_faux_redemarrage_va_au_bout():
+    """David, 26/12 : « ça s'arrête avant ». 1/5 à 5/5, une pièce essayée par chiffre, barre pleine avant la suite."""
+    sequence = bug_reel("faux_redemarrage")
+    with open(os.path.join(DATA, "json/expressions.json"), encoding="utf-8") as f:
+        compteur = json.load(f)["redemarrage"]
+    assert [image for _, image in compteur["mouths"]] == ["v2-bouche-compte-{}.png".format(n) for n in range(1, 6)]
+    duree = sequence["duration"] / 1000.0
+    debut, suite = [round(t * duree, 3) for t, _ in sequence["faces"][1:3]]
+    assert sequence["faces"][1][1] == "redemarrage"
+    changements = [round(debut + t * compteur["duration"] / 1000.0, 2) for t, _ in compteur["mouths"]]
+    assert changements == [3.19, 4.38, 5.57, 6.76, 9.0] and suite == 9.0
+    assert sequence["direction_ms"] >= changements[3] * 1000 + 1500      # 5/5 se lit avant que la bouche parle
 
 
 def test_inventaire_reel_grave():

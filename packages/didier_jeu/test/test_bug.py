@@ -1,8 +1,9 @@
 """Bugs joués par le sélecteur (lot I1b réduit, 25/12) : fréquence, conditions, annonce, coupure, et ce
-que corps/etat en dit. Les HUIT vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
-rotation dans l'ordre des noms, begaiement (5 s) d'abord. L'ennui choisit à 4,0 s (3,7 s de calme +
+que corps/etat en dit. Les vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
+rotation dans l'ordre des noms, begaiement d'abord, ramené ici à 5 s sans paroles (`repos`). L'ennui choisit à 4,0 s (3,7 s de calme +
 0,3 s d'hystérésis, comme une expression : test_selecteur), la séquence part 2 s plus tard."""
 import ast
+import dataclasses
 import json
 import logging
 import pathlib
@@ -35,7 +36,11 @@ BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jo
 def repos(surcharges=None, allume=True):
     """Interrupteur « Bugs tout seuls » allumé, en séance, à l'arrêt (arrêt posé, sans verrou ni reprise), corps sûr armé, personne ne parle."""
     sel = fabriquer(surcharges)
-    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes   # sons jugés au manifeste seul, comme en sim et en CI
+    # Sons jugés au manifeste seul, comme en sim et en CI. Le premier de la rotation est court et muet : les
+    # instants gravés ici ne suivent pas les retouches de sa scène.
+    sel.bugs.inventaire = tuple(
+        dataclasses.replace(b, duree_s=5.0, direction=None, direction_ms=None) if b.id == "begaiement" else b
+        for b in bugs_joues(SEQUENCES, "/absent").acceptes)
     sel.sur_seance(EN_ROUTE, 0.0)       # le premier état lu, sans arrêt : celui-ci vient après (T194)
     sel.sur_seance(ARRETE, 0.0)
     sel.sur_route_state("on", 0.0)
@@ -88,7 +93,7 @@ def jeux(out):
 
 
 # ================================================================ le cycle
-def test_les_huit_bugs_reels_sont_l_inventaire():
+def test_les_bugs_reels_sont_l_inventaire():
     assert [b.id for b in repos().bugs.inventaire] == BUGS
 
 
@@ -99,9 +104,9 @@ def test_annonce_deux_secondes_puis_joue_puis_fini():
     annonce = next(o[2] for o in out if o[1] == "intention" and o[0] == 4.0)
     assert annonce["action"] == "bug"
     assert annonce["pourquoi"] == ("BUG JOUÉ dans 2 s : il s'ennuie (0,40) → jouer un faux bug (il bute sur une "
-                                   "syllabe, tête et bras répètent le même petit geste) « begaiement »")
+                                   "syllabe et tout son corps bute avec, deux fois) « begaiement »")
     assert [(t, p["pourquoi"], p["sequence"]) for t, p in journal(out, "bug_joue")] == [
-        (6.0, "BUG JOUÉ : il bute sur une syllabe, tête et bras répètent le même petit geste", "begaiement")]
+        (6.0, "BUG JOUÉ : il bute sur une syllabe et tout son corps bute avec, deux fois", "begaiement")]
     # corps/etat : dit pendant (6,0 à 11,0), puis fini pendant 20 s, puis plus rien.
     assert jeux(out) == [(0.0, None), (6.1, "en_cours"), (11.0, "fini"), (31.0, None)]
 
@@ -432,9 +437,8 @@ def test_un_bug_trop_long_pour_la_reprise_laisse_sa_place():
     b = repos().bugs
     for t, nom in enumerate(("begaiement", "coupure", "court_circuit")):
         b.lancer(nom, float(t))
-    assert b.suivant(16.0, {}).id == "faux_redemarrage"    # 2 + 12 + 2 = 16 s
-    assert b.suivant(15.9, {}).id == "tic"                 # mise_a_jour et tete_figee : 2 + 20 + 2 = 24 s, trop longs
-    assert b.suivant(24.0, {}).id == "faux_redemarrage"   # le plus ancien qui tient passe d'abord
+    assert b.suivant(24.0, {}).id == "faux_redemarrage"    # 2 + 20 + 2 = 24 s ; le plus ancien qui tient d'abord
+    assert b.suivant(23.9, {}).id == "tic"                 # mise_a_jour et tete_figee : 24 s aussi, trop longs
     assert b.suivant(7.9, {}) is None
 
 
@@ -502,12 +506,12 @@ def test_en_route_il_annonce_s_arrete_attend_l_immobilite_joue_puis_repart():
 
 
 def test_la_reprise_attend_la_fin_du_bug():
-    """Tirage à 10 s : elle tomberait à 16,0 pendant un bug de 12 s (6,5 à 18,5)."""
+    """Tirage à 10 s : elle tomberait à 16,0 pendant un bug de 20 s (6,5 à 26,5)."""
     sel = repos({"reprise.min_s": 10.0, "reprise.max_s": 10.0})
     sel.bugs.inventaire = tuple(b for b in sel.bugs.inventaire if b.id == "faux_redemarrage")
     out = rouler(sel, 30.0)
     assert animations(out) == [(6.5, "faux_redemarrage")]
-    assert moves(out) == [(6.0, HALTE), (18.5, GO_DIDIER)]
+    assert moves(out) == [(6.0, HALTE), (26.5, GO_DIDIER)]
 
 
 def test_il_freine_en_tournant_on_attend_encore():
@@ -1315,7 +1319,7 @@ def seulement(nom, **kw):
 
 @pytest.mark.parametrize("nom,instant", [
     ("coupure", 10.5),          # lancé à 6,0 ; voix à 6,5 s, 2 s d'avance
-    ("tete_figee", 7.0), ("faux_redemarrage", 8.2),
+    ("tete_figee", 7.0), ("faux_redemarrage", 12.6),
     ("mise_a_jour", 6.1), ("tic", 6.1),      # l'avance passe avant le début : tout de suite (tick suivant)
 ])
 def test_sa_consigne_part_a_l_avance_une_seule_fois(nom, instant):

@@ -161,6 +161,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional, Union
 
 from didier_vision.ai import performance
+from didier_vision.audio.effects import VOIX_DE_BUG
 from didier_vision.audio.mic import frame_peak
 from didier_vision.ai.ecoute_garde import (COUPE_DIRECTION, GUARD_JOIN_TIMEOUT_S, GUARD_LATE_GO_WAIT_S,
                                            EcouteGarde, has_usable_text)
@@ -366,6 +367,7 @@ class ConversationEngine:
         # joué que CE tour doit dire tant que sa voix n'est pas partie (lot B5d, cf. _bug_parti).
         self._sequence_en_scene = sequence_en_scene
         self._turn_bug: Optional[str] = None
+        self._effet_voix = None                 # celui de ce bug, le tour entier (T200)
         # Vumètre web (2026-09-13, cf. docstring de module OBSERVABILITÉ) :
         # None = comportement HISTORIQUE inchangé (aucun coût -- cf.
         # _listen_for_utterance, frame_peak() n'est même pas calculé si ni
@@ -828,9 +830,7 @@ class ConversationEngine:
         réel simulé, « texte sans voix »."""
         if isinstance(event, Sentence):
             if timing_marks["first_sentence_at"] is None:
-                # Horodaté AVANT même la synthèse TTS qui suit (elle peut
-                # prendre du temps) : c'est la latence "il réfléchit" telle
-                # que vécue par le spectateur, cf. on_timing.
+                # AVANT la synthèse : la latence « il réfléchit » vue du spectateur (on_timing).
                 timing_marks["first_sentence_at"] = time.monotonic()
             # Journalisée AVANT la synthèse : si le TTS plante, la trace dit
             # quand même ce que Didier ALLAIT dire (diagnostic en direct).
@@ -847,6 +847,8 @@ class ConversationEngine:
             if mute:
                 return
             pcm, sample_rate = self._tts.synthesize(event.text)
+            if self._effet_voix is not None:
+                pcm = self._effet_voix(pcm, sample_rate)
             if self._reply_interrupted():
                 # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
                 # ne doit pas partir au haut-parleur.
@@ -862,10 +864,7 @@ class ConversationEngine:
             # par AudioPlayer, cf. didier_vision.audio.playback).
             self._player.play(pcm, sample_rate)
             if timing_marks["first_play_at"] is None:
-                # Premier son ENFILÉ pour lecture (cf. on_timing) — AudioPlayer
-                # joue en tâche de fond, donc c'est une approximation par excès
-                # du début RÉEL du son (léger délai de mise en file), largement
-                # suffisant pour un diagnostic de latence perçue.
+                # Premier son ENFILÉ, pas encore joué : assez pour la latence perçue (on_timing).
                 timing_marks["first_play_at"] = time.monotonic()
             return
 
@@ -1064,11 +1063,12 @@ class ConversationEngine:
                        else ("pass", {}))
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
         self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
+        self._effet_voix = VOIX_DE_BUG.get(bug)
         try:
             return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
                                      mute=(op == "mute"), spontaneous=True)
         finally:
-            self._turn_bug, self._turn_rattrapage = None, False
+            self._turn_bug, self._turn_rattrapage, self._effet_voix = None, False, None
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN

@@ -116,8 +116,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
     (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
     ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
-    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. `begaiement` et `court_circuit` n'ont pas
-    de consigne : leurs sons ne laissent pas 3 s libres.
+    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. Pendant `court_circuit`, la voix elle-même
+    grésille et saute (`didier_vision/audio/effects.py`, `VOIX_DE_BUG`).
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun

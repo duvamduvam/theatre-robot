@@ -25,6 +25,7 @@ import pytest
 from theatre_contrats.organs import FACE
 from theatre_contrats.topics import ANIMATION
 
+from didier_vision.ai.stream_parser import Sentence
 from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai import outils
 from didier_vision.ai.ecoute_garde import EcouteGarde
@@ -3999,6 +4000,18 @@ def test_consigne_de_bug_servie_tout_de_suite_pendant_sa_sequence(timeline, cloc
     # Un bug est joué : ses lignes ne sont jamais vérifiées, donc jamais démenties.
     assert lignes and all(ligne == ("didier", {"rattrapage": True}) for ligne in lignes)
     assert stage.pop_prompt(clock.t) == "Relance."
+
+
+def test_la_voix_du_court_circuit_est_deformee_pour_ce_tour_seulement(timeline, clock, monkeypatch):
+    monkeypatch.setitem(conversation_module.VOIX_DE_BUG, "tic", lambda pcm, taux: b"JUS%d:" % taux + pcm)
+    engine, _brain, _stage, _ranges = _moteur_bug(timeline, clock, ["tic"])
+    try:
+        assert engine.run_once() is True
+        assert _dits(timeline) == [b"JUS22050:PCM:Ma t\xc3\xaate !", b"JUS22050:PCM:Au secours."]
+        engine._handle_event(Sentence("Normal."), {"first_sentence_at": None, "first_play_at": None})
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline)[-1] == b"PCM:Normal."
 
 
 @pytest.mark.parametrize("scene", ["", None, "coupure"])
