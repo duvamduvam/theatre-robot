@@ -4242,12 +4242,66 @@ def test_coupe_parole_stop_en_fin_de_phrase_arrete(monkeypatch, timeline):
     assert engine._parole is None and lines[-1] == ("david", "stop !")
 
 
-def test_coupe_parole_mot_d_arret_deja_dit_par_didier_garde_la_phrase(timeline):
+def test_coupe_parole_stop_deja_dit_par_didier_arrete_quand_meme(timeline):
+    # Au casque Didier ne s'entend pas : ce « Stop ! » est de David, pas un écho.
     engine, _mic, _player, _lines, ordres = _coupeur(
-        timeline, GuardStt("Pourquoi tu veux que je dise stop"),
-        deltas=["Dis-moi stop. ", "Deuxième phrase."])
+        timeline, GuardStt("Stop !"), deltas=["Dis-moi stop. ", "Deuxième phrase."])
     assert engine.run_once() is False
-    assert ordres == [] and engine._parole == "Pourquoi tu veux que je dise stop"
+    assert ordres == [STOP_DAVID] and engine._parole is None
+
+
+def _garde_seule(timeline, stt, ordres, mic=None, vad=None):
+    return EcouteGarde(mic=mic or GuardMic(timeline, []), vad=vad or GuardVad([]), stt=stt,
+                       stt_lock=threading.Lock(), emit_stop=lambda: ordres.append("stop"),
+                       interrupt_audio=lambda: None, should_listen=lambda: True, coupe_parole=True)
+
+
+def test_coupe_parole_stop_pas_chasse_par_la_phrase_suivante(timeline):
+    # Relectures du 27/12 : STT lent, « Stop ! » en attente, puis une phrase en trois tranches.
+    ordres = []
+    garde = _garde_seule(timeline, SttParTranche({b"s": "Stop !", b"p": "viens par ici"}), ordres)
+    for tranche in (b"s", b"p", b"p", b"p"):
+        garde._push(tranche)
+    garde._reader_done.set()
+    garde._transcriber.start()
+    garde._transcriber.join(WAIT_S)
+    assert ordres == ["stop"] and garde.parole is None
+
+
+def test_coupe_parole_rien_n_est_servi_si_un_stop_peut_encore_arriver(monkeypatch, timeline):
+    # Relectures du 27/12 : le stop partait après l'attente, puis « Va voir le banc » relançait.
+    monkeypatch.setattr("didier_vision.ai.ecoute_garde.COUPE_ATTENTE_S", 0.3)
+    ordres, libre = [], threading.Event()
+    stt = SttParTranche({b"p": "Va voir le banc", b"s": "Stop !"})
+    transcrire = stt.transcribe
+
+    def transcribe(pcm, sample_rate):
+        if pcm == b"s":
+            libre.wait(WAIT_S)
+        return transcrire(pcm, sample_rate)
+    stt.transcribe = transcribe
+    garde = _garde_seule(timeline, stt, ordres)
+    garde._push(b"p", entiere=True)
+    garde._push(b"s")
+    garde._reader_done.set()
+    garde._transcriber.start()
+    garde.finir_phrase()
+    garde.close()
+    assert ordres == [] and garde.coupee and garde.parole is None
+    libre.set()
+    garde.finir_phrase()        # second appel (sortie d'une réplique coupée) : toujours rien
+    assert ordres == ["stop"] and garde.parole is None
+
+
+def test_coupe_parole_des_bruits_ne_retiennent_pas_la_conversation(monkeypatch, timeline):
+    # Relecture du 27/12 : chaque toux relançait l'attente, jusqu'à 15 s.
+    monkeypatch.setattr("didier_vision.ai.ecoute_garde.COUPE_ATTENTE_BRUIT_S", 0.3)
+    garde = _garde_seule(timeline, GuardStt("?"), [])
+    garde._transcriber.start()      # lecteur jamais fini : il resterait toujours un bruit à juger
+    debut = time.monotonic()
+    garde.finir_phrase()
+    assert 0.3 <= time.monotonic() - debut < 2.0
+    garde._reader_done.set()
 
 
 def test_coupe_parole_phrase_a_cheval_sur_la_fin_de_didier(timeline):
@@ -4273,6 +4327,16 @@ def test_coupe_parole_bruit_sur_la_fin_la_replique_finit_normalement(timeline):
     assert engine.run_once() is True
     publies = [event[1] for event in timeline if event[0] == "publish"]
     assert publies.count(SPEAKING_STOP) == 1 and engine._parole is None
+
+
+def test_coupe_parole_bouche_fermee_avant_l_attente(monkeypatch, timeline):
+    engine, *_ = _coupeur(timeline, GuardStt("jamais"), mic=GuardMic(timeline, [], endless=True),
+                          events=[], pause=lambda: None)
+    publies = []
+    monkeypatch.setattr(EcouteGarde, "finir_phrase", lambda _garde: publies.extend(
+        event[1] for event in timeline if event[0] == "publish"))
+    assert engine.run_once() is True
+    assert SPEAKING_STOP in publies
 
 
 def test_coupe_parole_sans_parole_la_fin_de_replique_n_attend_pas(timeline):

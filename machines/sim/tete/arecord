@@ -35,7 +35,8 @@ def _bande(taux: int):
     """DIT ouvert là où il en est ; son début est la date du fichier DEBUT. None = rien à dire."""
     if not os.path.exists(DIT):
         return None
-    if not os.path.exists(DEBUT):
+    # Un DEBUT plus vieux que DIT est le reste d'un essai coupé : il ferait sauter cette parole.
+    if not os.path.exists(DEBUT) or os.path.getmtime(DEBUT) < os.path.getmtime(DIT):
         open(DEBUT, "w").close()
     bande = open(DIT, "rb")
     bande.seek(int(max(0.0, time.time() - os.path.getmtime(DEBUT)) * taux) * 2)

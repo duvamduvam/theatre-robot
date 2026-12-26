@@ -1537,12 +1537,11 @@ class ConversationEngine:
                 guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
 
         self._player.drain()
-        bouche_arretee = False
-        if guard is not None and self._coupe_parole:
-            # David a pu commencer sur les derniers mots de Didier : on le laisse finir (T188).
-            if guard.parle:
-                self._publish_all(self._perf.speaking_stop())
-                bouche_arretee = True
+        bouche_arretee = guard is not None and self._coupe_parole
+        if bouche_arretee:
+            # David a pu commencer sur les derniers mots de Didier : on le laisse finir (T188),
+            # bouche fermée d'abord (l'attente peut durer).
+            self._publish_all(self._perf.speaking_stop())
             guard.finir_phrase()
         # Garde fermée APRÈS le drain (la réplique entière est surveillée) et
         # AVANT le reste : un « Stop ! » de fin de réplique transcrit à partir

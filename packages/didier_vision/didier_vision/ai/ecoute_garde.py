@@ -65,6 +65,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from typing import Callable, Optional
 
 from didier_vision.ai.emergency import alphabet_latin, normalized_words, stop_words_in
@@ -87,8 +88,10 @@ COUPE_TRANCHE_S = 1.5
 # Au-delà, la phrase n'est plus retranscrite en entier (ses tranches suffisent) : une longue
 # transcription retiendrait un « Stop ! » dit derrière elle.
 COUPE_PHRASE_MAX_S = 12.0
-# Attente maximale de la fin de sa phrase et de sa transcription.
+# Attente maximale de la fin de sa phrase et de sa transcription ; et tant qu'il n'a rien dit qui
+# coupe Didier (toux, bruits répétés), bien moins : la conversation serait retenue pour rien.
 COUPE_ATTENTE_S = 15.0
+COUPE_ATTENTE_BRUIT_S = 5.0
 # Part des mots entendus que Didier vient de dire à partir de laquelle c'est son écho (sortie sur
 # les haut-parleurs du PC par erreur) : sans ce filtre, il se couperait et se répondrait sans fin.
 COUPE_PART_ECHO = 0.75
@@ -199,6 +202,7 @@ class EcouteGarde:
         self.coupee = False
         self._phrases: list = []
         self._tranches: list = []
+        self._tard = False                  # sa parole n'a pas été jugée en entier à temps
         self.parle = False                  # David est en train de parler (thread lecteur)
         self._finir = threading.Event()     # cf. finir_phrase
         self._stop_reading = threading.Event()
@@ -206,7 +210,9 @@ class EcouteGarde:
         # c'est le signal de fin du thread STT (pas de sentinelle dans une
         # file bornée — elle pourrait évincer une vraie tranche).
         self._reader_done = threading.Event()
-        self._segments: "queue.Queue" = queue.Queue(maxsize=GUARD_QUEUE_MAX)
+        # Au casque, pas d'écho : toute tranche est de David, aucune n'est jetée (un « Stop ! »
+        # serait chassé par la phrase qui le suit).
+        self._segments: "queue.Queue" = queue.Queue(maxsize=0 if coupe_parole else GUARD_QUEUE_MAX)
         # S16_LE mono : 2 octets par échantillon (cf. didier_vision.audio.mic).
         self._cap_bytes = int(GUARD_SEGMENT_MAX_S * mic.sample_rate) * 2
         self._cap_debut = int(COUPE_TRANCHE_S * mic.sample_rate) * 2 if coupe_parole else self._cap_bytes
@@ -248,8 +254,11 @@ class EcouteGarde:
 
     @property
     def parole(self) -> Optional[str]:
-        """Ce que David a dit en coupant Didier (None = il ne l'a pas coupé)."""
+        """Ce que David a dit en coupant Didier (None = il ne l'a pas coupé). None aussi s'il
+        peut rester un mot d'arrêt à juger : servie, elle remettrait Didier en route après lui."""
         with self.lock:
+            if self._tard:
+                return None
             return " ".join(self._phrases + self._tranches) or None
 
     def finir_phrase(self) -> None:
@@ -257,8 +266,16 @@ class EcouteGarde:
         transcrit, un « Stop ! » derrière sa phrase compris (borné). Revient tout de suite s'il ne
         parle pas."""
         self._finir.set()
-        if not self.join_transcriber(COUPE_ATTENTE_S):
-            logger.warning("Couper la parole : phrase de David pas transcrite à temps.")
+        debut = time.monotonic()
+        while not self.join_transcriber(GUARD_POLL_S):
+            attendu = time.monotonic() - debut
+            if attendu >= COUPE_ATTENTE_S or (
+                    attendu >= COUPE_ATTENTE_BRUIT_S and not self.coupee and not self.parle):
+                with self.lock:
+                    self._tard = True
+                logger.warning("Couper la parole : parole de David pas jugée à temps, oubliée "
+                               "(un mot d'arrêt dedans partira quand même).")
+                return
 
     def _push(self, segment: bytes, entiere: bool = False) -> None:
         """Enfile une tranche ; file pleine = la plus ANCIENNE est jetée
@@ -414,11 +431,11 @@ class EcouteGarde:
                 logger.info("Écoute garde : %r ignoré (pas un mot d'arrêt).", text)
             return False
         with self.lock:
-            deja_dit = heard_stops <= self._spoken
+            # Au casque, Didier ne s'entend pas : un « Stop ! » est toujours de David.
+            deja_dit = not self._coupe_parole and heard_stops <= self._spoken
         if deja_dit:
             logger.info("Écoute garde : %r ignoré — %s déjà dit par Didier dans cette "
                         "réplique (écho probable).", text, sorted(heard_stops))
-            self._couper(text, entiere)      # au casque, la phrase de David compte quand même (T188)
             return False
         with self.lock:
             # L'ORDRE D'ABORD, avant toute autre chose (log, coupure du son) :
