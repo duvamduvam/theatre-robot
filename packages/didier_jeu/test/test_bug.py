@@ -1432,3 +1432,13 @@ def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 20.0)
     assert sel.vider_sorties()[0] == ("animation", False)
+
+
+def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():
+    """Fumée du 26/12 : l'ennui montait pendant le bug, une expression partait 1 s après le STOP de David."""
+    sel = repos(allume=False)
+    out = jouer(sel, 14.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
+                            (9.0, lambda s, t: s.sur_console({"cmd": "stop"}, t))])
+    noms = [(o[0], o[2]) for o in out if o[1] == "animation"]
+    assert (9.0, False) in noms
+    assert [t for t, n in noms if n] and min(t for t, n in noms if n) >= 12.0

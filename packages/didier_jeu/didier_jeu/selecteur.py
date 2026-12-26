@@ -1268,6 +1268,8 @@ class Selecteur:
         self._t_prec = now
         vivantes = self.offres.vivantes(now)
         self.pulsions.avancer(dt, calme=not vivantes and self.en_cours is None)
+        if self.bugs.en_scene(now):     # le sien ou celui de la page : coupé, il ne s'ennuie pas aussitôt
+            self.pulsions.ennui = 0.0
         if self.reprise is not None:
             # Jauge AFFICHÉE (intention, journal) : la reprise ne passe plus par le score.
             silence = now - self.reprise["silence_depuis"]

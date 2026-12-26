@@ -1412,7 +1412,7 @@ class ChatNode(Node):
         self._animation_state = state
         self._stage.sequence_en_scene(state)
 
-    def _sequence_en_scene(self) -> Optional[str]:
+    def _sequence_en_scene(self) -> str | None:
         """animation_state tel qu'il vaut maintenant (péremption appliquée à la LECTURE, comme _publish)."""
         return arbitration.effective_state(
             self._animation_state, self._animation_expiry, time.monotonic())
