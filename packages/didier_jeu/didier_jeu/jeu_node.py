@@ -110,6 +110,7 @@ def main(args=None):
                 graine = random.SystemRandom().randrange(2 ** 31)
             self.journal = None
             self._erreur_avis = None   # dernière lecture des avis sur les bugs : dite une fois
+            self._fichiers_bugs = None   # signature de bugs-joues/ à sa dernière lecture (_relire_bugs)
             self._compteur = {"sans_pourquoi": 0}   # lignes sans pourquoi (bugs), comptées
             try:
                 self.journal = Journal(p("journal_dir"))
@@ -134,10 +135,7 @@ def main(args=None):
                 # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))
-                try:
-                    self.sel.bugs_connus = frozenset(fichiers_bugs(p("sequences_dir")))
-                except OSError as err:
-                    self.get_logger().error(f"dossier des bugs joués illisible : {err!r}")
+                self._relire_bugs()
                 demarrage = None
 
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)
@@ -156,6 +154,7 @@ def main(args=None):
                 # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
                 # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
+                    self._fichiers_bugs = fichiers_bugs(p("sequences_dir"))   # avant la lecture
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
                     self.sel.bugs.a_refaire = self._bugs_a_refaire
@@ -186,8 +185,7 @@ def main(args=None):
             self.create_subscription(StringTime, topics.REHEARSAL_STATE, self._json(self.sel.sur_seance),
                                      qos.latched())
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, self._json(self.sel.sur_move_reply), 10)
-            self.create_subscription(StringTime, topics.ANIMATION_STATE, self._json(self.sel.sur_animation_state),
-                                     qos.latched())
+            self.create_subscription(StringTime, topics.ANIMATION_STATE, self._on_animation_state, qos.latched())
             self.create_subscription(StringTime, topics.SCENE_OBJETS, self._on_scene_objets, qos.latched())
             # Corps sûr (lot S2a) : LATCHÉ des deux côtés (corps_sur publie TRANSIENT_LOCAL depth 1).
             self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._json(self.sel.sur_corps_sur),
@@ -196,6 +194,29 @@ def main(args=None):
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()
+
+        def _relire_bugs(self):
+            """Fichier de bugs-joues/ ajouté ou modifié depuis le démarrage (T196) : inventaire relu, sinon le bug
+            jouerait sans surveillance, ou sur son ancienne durée. À chaque changement de séquence, jamais au tick ;
+            rien n'est lu si aucun fichier n'a changé. Aucun bug n'est oublié : effacé ou devenu illisible,
+            animations_node en joue encore la version qu'il a en mémoire."""
+            dossier = self.get_parameter("sequences_dir").value
+            try:
+                fichiers = fichiers_bugs(dossier)
+                if fichiers == self._fichiers_bugs:
+                    return
+                if isinstance(self.sel, RelaisSeul):
+                    self.sel.bugs_connus |= fichiers.keys()
+                else:
+                    bugs = self.sel.bugs
+                    bugs.inventaire = tuple({b.id: b for b in bugs.inventaire + bugs_joues(dossier).acceptes}.values())
+                self._fichiers_bugs = fichiers
+            except Exception as e:  # noqa: BLE001 — un callback qui lève tuerait le node ; l'inventaire connu reste
+                self.get_logger().error(f"bugs joués relus : {e!r}")
+
+        def _on_animation_state(self, msg):
+            self._relire_bugs()      # avant : un bug inconnu qui paraît doit être surveillé dès son début
+            self._json(self.sel.sur_animation_state)(msg)
 
         def _bugs_a_refaire(self):
             """Bugs marqués « à refaire » par David (B2 bis), lus au registre à chaque choix : pris en

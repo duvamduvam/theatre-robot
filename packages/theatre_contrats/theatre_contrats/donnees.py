@@ -230,28 +230,33 @@ def verifier_sequence(sequence: Any, references: Dict[str, Any]) -> List[str]:
         erreurs.append("champ 'duration' (ms > 0) obligatoire")
 
     for piste in PISTES_SERVOS + AUTRES_PISTES:
-        if piste not in sequence:
-            continue
-        valeurs = sequence[piste]
-        if not isinstance(valeurs, list):
-            erreurs.append("piste {} : liste attendue".format(piste))
-            continue
-        precedent = -1
-        for i, keyframe in enumerate(valeurs):
-            ou = "{}[{}]".format(piste, i)
-            if not _est_keyframe(keyframe):
-                erreurs.append("{} : keyframe [t, valeur] attendu, reçu {!r}".format(ou, keyframe))
-                continue
-            precedent = _verifier_temps(ou, keyframe, precedent, erreurs)
-            _verifier_valeur(piste, ou, keyframe[1], references, erreurs)
-        if piste == "wheels":
-            _verifier_bornes_roues(valeurs, duree if duree_ok else None, erreurs)
+        if piste in sequence:
+            erreurs += verifier_piste(piste, sequence[piste], duree if duree_ok else None, references)
     # Lot I0 : une séquence de type "bug-joue" porte en plus les garanties de l'étude
     # improvisation §2.1 et bugs §11.3 (pivots bornés, pas de relais, 30 s, sons de 4 s, repos rétabli).
     # Import local : bugs_joues s'appuie sur ce module.
     from theatre_contrats import bugs_joues
     if bugs_joues.est_bug_joue(sequence):
-        erreurs += bugs_joues.verifier_bug_joue(sequence, references)
+        # La forme de sa piste roues y est rejugée (verifier_deroule) : chaque faute est dite une fois.
+        erreurs += [e for e in bugs_joues.verifier_bug_joue(sequence, references) if e not in erreurs]
+    return erreurs
+
+
+def verifier_piste(piste: str, valeurs: Any, duree: Any, references: Dict[str, Any]) -> List[str]:
+    """Une piste seule (`duree` en ms, None = invalide). `references` ne sert ni aux servos ni aux roues."""
+    if not isinstance(valeurs, list):
+        return ["piste {} : liste attendue".format(piste)]
+    erreurs: List[str] = []
+    precedent = -1
+    for i, keyframe in enumerate(valeurs):
+        ou = "{}[{}]".format(piste, i)
+        if not _est_keyframe(keyframe):
+            erreurs.append("{} : keyframe [t, valeur] attendu, reçu {!r}".format(ou, keyframe))
+            continue
+        precedent = _verifier_temps(ou, keyframe, precedent, erreurs)
+        _verifier_valeur(piste, ou, keyframe[1], references, erreurs)
+    if piste == "wheels":
+        _verifier_bornes_roues(valeurs, duree, erreurs)
     return erreurs
 
 

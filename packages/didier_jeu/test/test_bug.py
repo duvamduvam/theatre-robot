@@ -1477,6 +1477,45 @@ def test_un_off_sur_route_ne_vient_jamais_de_didier():
     assert emetteurs == {"_envoyer_on": "'on'", "_redire_off": "'off'"}
 
 
+# ================================================================ fichier ajouté ou modifié en marche (T196) [sécurité]
+def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    dossier = tmp_path / "json" / "sequences" / "bugs-joues"
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    lectures = []
+    vraie = noeud._relire_bugs.__globals__["bugs_joues"]
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "bugs_joues", lambda d: lectures.append(d) or vraie(d))
+    bugs, joues = noeud.sel.bugs, []
+    monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+
+    def en_scene(nom):
+        noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg=json.dumps(nom)))
+        joues.append(nom)
+        b = bugs.a_la_main(100.0)
+        return b and (b.id, b.duree_s)
+    assert en_scene("tic") == ("tic", 4.0) and en_scene("parle") is None and lectures == []     # rien n'a changé
+
+    tic = json.loads((dossier / "tic.json").read_text())
+    (dossier / "neuf.json").write_text(json.dumps(tic))
+    (dossier / "tic.json").write_text(json.dumps(dict(tic, duration=8000, right_arm=[[0, "stop"]])))
+    assert en_scene("neuf") == ("neuf", 4.0) and en_scene("tic") == ("tic", 8.0) and len(lectures) == 1
+
+    (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
+    (dossier / "tic.json").write_text("{")
+    assert en_scene("neuf") == ("neuf", 4.0) and en_scene("tic") == ("tic", 8.0) and len(lectures) == 2
+
+
+def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+
+    def casse(_):
+        raise RuntimeError("disque")
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "fichiers_bugs", casse)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+
+
 # ================================================================ sélecteur relancé (T194) [sécurité]
 # Mutations à voir rougir : l'arrêt posé ou le curseur pas lu au premier état ; lu aux suivants aussi.
 def relance(etat):
@@ -1533,6 +1572,9 @@ def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_pa
     (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
     noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
     assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
+    (tmp_path / "json" / "sequences" / "bugs-joues" / "neuf.json").write_text("{")
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"neuf"'))
+    assert "neuf" in noeud.sel.bugs_connus           # ajouté ensuite (T196)
 
 
 def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():

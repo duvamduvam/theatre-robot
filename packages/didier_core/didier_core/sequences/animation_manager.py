@@ -229,6 +229,15 @@ class AnimationManager(AbstractJsonActions):
             #self.duration = 0
             return {}
 
+        # T196 (26/12) : un fichier posé à la main dans bugs-joues/ n'a été jugé par personne. Hors contrat
+        # (durée, roues), il n'est pas joué ; la séquence en cours continue.
+        dossier = self.chemins_sequences.get(animation[NAME], "").split("/")[0]
+        if bugs_joues.est_bug_joue(animation) or dossier == bugs_joues.DOSSIER:
+            erreurs = bugs_joues.verifier_deroule(animation)
+            if erreurs:
+                logging.warning("bug joué %s NON JOUÉ, hors contrat : %s", animation[NAME], " ; ".join(erreurs))
+                return {}
+
         # Lot B2 (25/12) : un bug joué bouge le cou et les bras ; le vrai robot n'en joue aucun
         # avant le protocole caméra hors sol (marque du fichier), NI sans le « garder » de David sur
         # cette version (lot B2 bis, registre des validations). Ici pour couvrir tout déclencheur

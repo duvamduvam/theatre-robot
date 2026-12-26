@@ -58,12 +58,15 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   les deux ou aucun ; 4 s au moins avant la fin, aucun son de plus de 0,5 s dans les 3 s qui suivent ;
 - `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
   sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur). Une
-  fois `false`, il faut EN PLUS que David ait marqué cette version « garder ».
+  fois `false`, il faut EN PLUS que David ait marqué cette version « garder » ;
+- au moment de jouer, `AnimationManager` rejuge type, durée et roues (`bugs_joues.verifier_deroule`) : hors
+  contrat, le bug n'est pas joué (T196).
 
 - `repertoire.candidates()` les EXCLUT (dossier et type) : jamais joués comme une expression ordinaire.
 - `repertoire.bugs_joues(sequences_dir)` rend l'inventaire (acceptés, refusés avec raisons) ;
   `jeu_node` le journalise au démarrage (`bugs_joues`, `bugs_refuses` de la ligne `demarrage`).
-  Il donne les acceptés au sélecteur.
+  Il donne les acceptés au sélecteur, et relit l'inventaire quand une séquence change en scène et qu'un fichier de
+  `bugs-joues/` a été ajouté ou modifié (T196) ; un bug connu n'est jamais oublié.
 - **Joués par l'ennui** (I1b ; règles pures dans `bug.py`, chiffres sous `bug` de `reglages.yaml`) : dû et
   permis, un bug prend la place de l'expression spontanée. Il est **annoncé 2 s** sur `jeu/intention`
   (« BUG JOUÉ dans 2 s : … »), puis joué (ligne `bug_joue` du journal).

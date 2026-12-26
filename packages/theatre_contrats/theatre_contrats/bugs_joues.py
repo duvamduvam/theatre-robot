@@ -329,26 +329,43 @@ def _repos_retabli(piste: object, table: Dict[str, Any], nom_piste: str, erreurs
                        "après lui — Didier resterait ainsi après le bug".format(nom_piste, dernier, REPOS))
 
 
-def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]:
-    """Les garanties du §2.1 sur UNE séquence (toutes les fautes, liste vide = conforme). Ne
-    refait pas le contrat général des séquences (donnees.verifier_sequence l'appelle)."""
-    if not isinstance(sequence, dict):
-        return ["bug joué : objet JSON attendu"]
+def _duree_ms(sequence: Dict[str, Any]) -> Optional[float]:
+    duree = sequence.get("duration")
+    return float(duree) if donnees.est_nombre(duree) and isinstance(duree, (int, float)) and duree > 0 else None
+
+
+def verifier_deroule(sequence: Dict[str, Any]) -> List[str]:
+    """Ce qui borne le MOUVEMENT DE LA BASE : le type, la durée et la piste roues, forme comprise. Sans aucune
+    référence (sons, expressions) : animations_node le rejuge au moment de jouer (T196), un fichier posé à la
+    main n'étant passé ni par l'écrivain du robot ni par l'inventaire."""
     erreurs = []
     if not est_bug_joue(sequence):
         erreurs.append("types : {!r} absent (tout fichier de {}/ est un bug joué)".format(TYPE, DOSSIER))
+    duree_ms = _duree_ms(sequence)
+    if duree_ms is None:
+        erreurs.append("champ 'duration' (ms > 0) obligatoire")
+    elif duree_ms > DUREE_MAX_MS:
+        erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
+            sequence["duration"], DUREE_MAX_MS))
+    if "wheels" in sequence:
+        erreurs += donnees.verifier_piste("wheels", sequence["wheels"], duree_ms, {})
+    _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
+    return erreurs
+
+
+def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]:
+    """Les garanties du §2.1 sur UNE séquence (toutes les fautes, liste vide = conforme). Du contrat
+    général des séquences (donnees.verifier_sequence l'appelle), ne refait que la piste roues."""
+    if not isinstance(sequence, dict):
+        return ["bug joué : objet JSON attendu"]
+    erreurs = verifier_deroule(sequence)
+    duree_ms = _duree_ms(sequence)
     for piste in PISTES_INTERDITES:
         if piste in sequence:
             erreurs.append("piste {} interdite dans un bug joué (même vide)".format(piste))
-    duree = sequence.get("duration")
-    duree_ms = float(duree) if donnees.est_nombre(duree) and isinstance(duree, (int, float)) and duree > 0 else None
-    if duree_ms is not None and duree_ms > DUREE_MAX_MS:
-        erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
-            duree, DUREE_MAX_MS))
     if not isinstance(sequence.get(MARQUE_VRAI_ROBOT), bool):
         erreurs.append("{} : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)".format(
             MARQUE_VRAI_ROBOT))
-    _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
     _verifier_corps(sequence, erreurs)
     _verifier_bras_seul(sequence, duree_ms, erreurs)
     desc = sequence.get("desc")
@@ -467,7 +484,7 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
         erreurs += donnees.verifier_sequence(sequence, references)
         if not est_bug_joue(sequence):
             # verifier_sequence n'applique les garanties qu'aux séquences TYPÉES bug-joue.
-            erreurs += verifier_bug_joue(sequence, references)
+            erreurs += [e for e in verifier_bug_joue(sequence, references) if e not in erreurs]
         if len(noms[nom]) > 1:
             erreurs.append("nom « {} » en double ({}) : animations_node n'en jouerait qu'un".format(
                 nom, ", ".join(noms[nom])))
