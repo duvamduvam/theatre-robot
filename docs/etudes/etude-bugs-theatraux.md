@@ -238,7 +238,7 @@ le corps sûr puis par l'arbitre des vitesses, sous la télécommande, le pilota
 | Règle | Valeur | Qui la tient |
 |---|---|---|
 | Pivots sur place seulement : roue gauche = − roue droite | ni avance ni recul dans ce jeu | contrat (fichier refusé sinon) |
-| Consigne de roue | 0,6 au plus, comme les bugs de David | contrat |
+| Consigne de roue | 0,29 au plus, soit 57° par seconde : c'est ce que le corps sûr laisse passer en sim ; au-delà il rabote en silence et l'angle écrit ne serait plus l'angle joué | contrat |
 | Dernière image des roues | zéro | contrat |
 | Rotation d'un seul tenant | un tour au plus | contrat (durée × consigne) |
 | La route est arrêtée avant le bug et le reste jusqu'à sa fin | sinon la route garde la main sur les roues | sélecteur (arrêt d'origine « didier », reprise armée) |
@@ -259,14 +259,15 @@ suffisent pas.
 
 ### 11.4 Le catalogue, refait
 
-Les huit noms restent ; tout le reste change. Les avis « garder » et « à refaire » tombent d'eux-mêmes
+Quatre d'entre eux sont écrits geste par geste dans
+[`etude-choregraphies.md`](etude-choregraphies.md). Les huit noms restent ; tout le reste change. Les avis « garder » et « à refaire » tombent d'eux-mêmes
 (ils sont attachés au fichier).
 
 | id | Ce que le public voit | Roues | Consigne de jeu pour la bouche |
 |---|---|---|---|
-| `coupure` (15 s) | il pile, noir complet, les bras tombent, la tête pend ; quatre secondes de rien ; il se rallume en sursaut et cherche où il est | à la reprise : quart de tour à gauche, demi-tour à droite, retour | il a eu un trou noir, il ne sait plus où il est ni depuis quand, il soupçonne qu'on l'a débranché exprès |
-| `court_circuit` (15 s) | il part en vrille : un tour sur lui-même, bras désaccordés, lumières emballées, puis l'autre sens | un tour à gauche, un tour à droite | ses roues ne lui obéissent plus, il crie qu'on l'arrête, il a le tournis |
-| `tete_figee` (18 s) | la tête se bloque de côté ; pour regarder devant, il tourne tout le corps, la tête reste de travers, il insiste | trois pivots du côté opposé à la tête, puis retour d'un coup avec elle | sa tête est coincée, il force, il accuse le vent ou un passant |
+| `coupure` (16 s) | il pile, noir complet, les bras tombent, la tête pend ; quatre secondes de rien ; il se rallume en sursaut et cherche où il est | à la reprise : quart de tour à gauche, demi-tour à droite, retour | il a eu un trou noir, il ne sait plus où il est ni depuis quand, il soupçonne qu'on l'a débranché exprès |
+| `court_circuit` (23 s) | il part en vrille : un tour sur lui-même, bras désaccordés, lumières emballées, puis l'autre sens | un tour à gauche, un tour à droite | ses roues ne lui obéissent plus, il crie qu'on l'arrête, il a le tournis |
+| `tete_figee` (20 s) | la tête se bloque de côté ; pour regarder devant, il tourne tout le corps, la tête reste de travers, il insiste | trois pivots du côté opposé à la tête, puis retour d'un coup avec elle | sa tête est coincée, il force, il accuse le vent ou un passant |
 | `bras_en_greve` (15 s) | un bras pend, mort ; il secoue tout son corps pour le réveiller, l'autre bras s'agite | secousses sèches gauche-droite, six fois | son bras gauche fait grève, il négocie avec lui, il menace de le remplacer |
 | `mise_a_jour` (20 s) | garde-à-vous ; il fait un tour complet par crans, un bip par cran, comme une barre de progression | douze crans de 30° | il annonce sa mise à jour, supplie qu'on ne l'éteigne pas, se plaint qu'elle tombe toujours mal |
 | `faux_redemarrage` (25 s) | noir, puis il essaie ses moteurs un par un : bras, cou, roue gauche, roue droite | deux petits pivots, un par roue | il fait l'appel de ses pièces à voix haute, s'étonne de celles qui répondent |

@@ -15,22 +15,25 @@ servir de modèle aux huit. Elle ne traite pas la danse sur une chanson, qui a s
 - **L'immobilité est le geste le plus fort** : chaque partition a un vrai silence, corps figé,
   d'au moins une seconde et demie.
 - Quatre partitions écrites ici : `coupure`, `court_circuit`, `tete_figee`, `mise_a_jour`.
-- Limite à connaître : sur le vrai robot, les roues et les bras sont environ quatre fois plus
-  lents qu'en sim (§4). Les partitions sont écrites pour la sim ; le robot en jouera une version
+- Limite à connaître : le vrai robot tournera au moins deux fois moins vite que la sim, et ses bras
+  presque trois fois (§4). Les partitions sont écrites pour la sim ; le robot en jouera une version
   ralentie, à régler devant lui.
 
 ## 1. Ce que le corps sait faire
 
 | Geste | Ce qu'on en voit à dix mètres | Vitesse en sim | Sur le vrai robot |
 |---|---|---|---|
-| Pivot sur place | tout : 1,50 m de robot qui tourne | 120° par seconde à la consigne 0,6 | 29° par seconde (plafond du corps sûr), et aucun pivot tant que le lidar ne voit pas les flancs |
-| À-coup de pivot (0,2 s d'un côté, retour) | un sursaut du corps, environ 20° | net | mou : 6° |
+| Pivot sur place | tout : 1,50 m de robot qui tourne | 57° par seconde (plafond du corps sûr, arrière non vu) ; un tour complet = 6,3 s | 29° par seconde (plafond du corps sûr), et aucun pivot tant que le lidar ne voit pas les flancs |
+| À-coup de pivot (0,2 s d'un côté, retour) | un sursaut du corps, environ 11° | net | mou : 6° au mieux |
 | Deux bras ensemble | la silhouette change | 165° par seconde | 60° par seconde annoncés, jamais mesurés |
 | Deux bras désaccordés | désordre, panique | idem | idem |
 | Un bras seul | un signe | idem | idem |
 | Tête | rien de dos ; de face, une intention | très rapide | très rapide |
 | Lumières du corps | une couleur, un rythme ; seules visibles la nuit | immédiat | immédiat |
 | Yeux, visage | rien au-delà de trois mètres | immédiat | immédiat |
+
+Les roues s'écrivent à la consigne 0,29 au plus (57° par seconde) : au-delà, le corps sûr rabote en
+silence et l'angle écrit n'est plus l'angle joué.
 
 Interdits rappelés : ni avance ni recul dans un bug (étude bugs §11.3), jamais un bras seul tendu
 levé et tenu, trois flashs par seconde au plus, tête à 30° au plus de chaque côté.
@@ -53,7 +56,7 @@ Temps en secondes depuis le début. « G » et « D » : gauche et droite de Did
 sont ceux de la sim. La colonne « Il dit » donne l'intention : la phrase est inventée par la bouche
 (étude bugs §11.5).
 
-### 3.1 `coupure` (15 s) : « on m'a débranché »
+### 3.1 `coupure` (16 s) : « on m'a débranché »
 
 | Temps | Roues | Bras | Tête | Lumières et son | Il dit |
 |---|---|---|---|---|---|
@@ -61,29 +64,29 @@ sont ceux de la sim. La colonne « Il dit » donne l'intention : la phrase est i
 | 0,5 – 2 | — | tombent, l'un après l'autre | pend sur le côté G, lentement | noir | — |
 | 2 – 6 | — | — | — | noir, **silence complet** | — |
 | 6 – 7 | sursaut : 20° à G et retour | jaillissent tous les deux, retombent à mi-hauteur | revient d'un coup | tout se rallume, blanc ; « hein ? » | — |
-| 7 – 9 | quart de tour à G, lent | mi-hauteur, tremblants | cherche à G | lumière qui hésite | il ne sait plus où il est |
-| 9 – 12 | demi-tour à D, plus vite | s'écartent | cherche à D, en retard sur le corps | idem | depuis combien de temps ? qui l'a débranché ? |
-| 12 – 14 | quart de tour à G : retour au cap | redescendent | au centre | couleur normale | il soupçonne quelqu'un dans le public |
-| 14 – 15 | — | repos | — | normal | — |
+| 7 – 9 | quart de tour à G | mi-hauteur, tremblants | cherche à G | lumière qui hésite | il ne sait plus où il est |
+| 9 – 12,5 | demi-tour à D, à fond | s'écartent | cherche à D, en retard sur le corps | idem | depuis combien de temps ? qui l'a débranché ? |
+| 12,5 – 14,5 | quart de tour à G : retour au cap | redescendent | au centre | couleur normale | il soupçonne quelqu'un dans le public |
+| 14,5 – 16 | — | repos | — | normal | — |
 
 Le gag : quatre secondes où il n'y a plus personne. Tout le reste sert à faire sentir ce vide.
 
-### 3.2 `court_circuit` (15 s) : « mes roues ne m'obéissent plus »
+### 3.2 `court_circuit` (23 s) : « mes roues ne m'obéissent plus »
 
 | Temps | Roues | Bras | Tête | Lumières et son | Il dit |
 |---|---|---|---|---|---|
 | 0 – 1 | arrêt net | — | regarde ses roues (en bas n'existe pas : à D puis à G) | un crépitement, une lumière qui saute | « oh » |
 | 1 – 2 | à-coup à D, 20° | le D sursaute | — | crépitement | il minimise |
-| 2 – 3,5 | à-coup à G, 60° | les deux sursautent | part à l'opposé | deux crépitements, lumières qui courent | il minimise moins |
-| 3,5 – 5 | **figé** | en l'air tous les deux, immobiles | de face | lumières fixes, silence | « c'est passé » |
-| 5 – 8 | un tour complet à G | désaccordés, grands | à l'opposé du sens, comme emportée | tout s'emballe, crépitement continu coupé de trous | il crie qu'on l'arrête |
-| 8 – 11 | un tour complet à D | désaccordés, l'autre rythme | idem, autre côté | idem | il a le tournis, il accuse ses roues |
-| 11 – 12,5 | deux à-coups de plus en plus petits | retombent par saccades | revient | les lumières ralentissent | — |
-| 12,5 – 15 | — | repos | un dernier petit tour d'horizon | normal ; un dernier « clac » | il vérifie que personne n'a vu |
+| 2 – 4,5 | à-coup à G, 60°, et retour | les deux sursautent | part à l'opposé | deux crépitements, lumières qui courent | il minimise moins |
+| 4,5 – 6,5 | **figé** | en l'air tous les deux, immobiles | de face | lumières fixes, silence | « c'est passé » |
+| 6,5 – 13 | un tour complet à G | désaccordés, grands | à l'opposé du sens, comme emportée | tout s'emballe, crépitement continu coupé de trous | il crie qu'on l'arrête |
+| 13 – 19,5 | un tour complet à D, les bras deux fois plus vite | désaccordés, l'autre rythme | idem, autre côté | idem | il a le tournis, il accuse ses roues |
+| 19,5 – 21 | deux à-coups de plus en plus petits | retombent par saccades | revient | les lumières ralentissent | — |
+| 21 – 23 | — | repos | un dernier petit tour d'horizon | normal ; un dernier « clac » | il vérifie que personne n'a vu |
 
-Le gag : le faux calme de 3,5 à 5 s. Sans lui, les deux tours ne sont que de l'agitation.
+Le gag : le faux calme de 4,5 à 6,5 s. Sans lui, les deux tours ne sont que de l'agitation.
 
-### 3.3 `tete_figee` (18 s) : « ma tête est coincée »
+### 3.3 `tete_figee` (20 s) : « ma tête est coincée »
 
 | Temps | Roues | Bras | Tête | Lumières et son | Il dit |
 |---|---|---|---|---|---|
@@ -94,8 +97,8 @@ Le gag : le faux calme de 3,5 à 5 s. Sans lui, les deux tours ne sont que de l'
 | 7 – 10 | encore 120° à D, vite | trois efforts des deux bras | reste à G | grincement long | il force, il accuse le vent ou un passant |
 | 10 – 12 | **figé**, dos au public de départ | retombent | — | silence | il abandonne, vexé |
 | 12 – 13 | — | — | revient toute seule au centre, d'un coup ; « clac » | visage surpris | « ah » |
-| 13 – 16 | 210° à G : retour au cap, d'une traite | — | droite | normal | il fait comme s'il l'avait fait exprès |
-| 16 – 18 | — | repos | un tout petit essai à G, prudent, et retour | — | — |
+| 13 – 17,5 | 210° à G : retour au cap, d'une traite | — | droite | normal | il fait comme s'il l'avait fait exprès |
+| 17,5 – 20 | — | repos | un tout petit essai à G, prudent, et retour | — | — |
 
 Le gag : il tourne tout le corps pour regarder devant, et plus il tourne, plus il regarde ailleurs.
 La tête qui se débloque seule quand il a renoncé est la chute.
@@ -108,9 +111,9 @@ La tête qui se débloque seule quand il a renoncé est la chute.
 | 1,5 – 9,5 | huit crans de 30° à G, un par seconde, secs | raides | fixe | un bip par cran ; un ruban se remplit d'un huitième à chaque cran | il compte, s'impatiente, s'excuse auprès du public |
 | 9,5 – 12,5 | **bloqué** : trois faux départs de 5° qui reviennent | raides, un tremblement | — | le même bip, trois fois, de plus en plus aigre | « ça n'avance plus », il supplie qu'on ne l'éteigne pas |
 | 12,5 – 13,5 | — | — | regarde à D, à G : il guette quelqu'un | — | — |
-| 13,5 – 15,5 | les quatre derniers crans d'un seul coup, 120° | — | — | quatre bips collés ; ruban plein, vert | soulagement |
-| 15,5 – 17 | — | se relâchent d'un coup | un tour d'horizon | petite musique de fin | il essaie sa nouvelle version |
-| 17 – 20 | — | un bras, puis l'autre, à mi-hauteur et retour | — | normal | « aucune différence », déçu |
+| 13,5 – 16 | les quatre derniers crans d'un seul coup, 120° | — | — | quatre bips collés ; ruban plein, vert | soulagement |
+| 16 – 17,5 | — | se relâchent d'un coup | un tour d'horizon | petite musique de fin | il essaie sa nouvelle version |
+| 17,5 – 20 | — | un bras, puis l'autre, à mi-hauteur et retour | — | normal | « aucune différence », déçu |
 
 Le gag : la barre de progression, c'est lui. Le tour complet le ramène à son cap sans retour à faire.
 
@@ -118,7 +121,7 @@ Le gag : la barre de progression, c'est lui. Le tour complet le ramène à son c
 
 | Point | En sim | Sur le robot | Ce que ça change |
 |---|---|---|---|
-| Vitesse de pivot | 120° par seconde | 29° par seconde, plafond du corps sûr | un tour complet prend 12 s, plus que la durée permise d'un pivot : les tours deviennent des quarts de tour |
+| Vitesse de pivot | 57° par seconde | 29° par seconde au plus, plafond du corps sûr | un tour complet prend 12 s, plus que la durée permise d'un pivot : les tours deviennent des quarts de tour |
 | Pivot | permis | refusé tant que les flancs ne sont pas vus | sur le robot, d'abord les versions sans roues |
 | Bras | 165° par seconde | 60° annoncés | les « jaillissent » deviennent des montées d'une seconde |
 | Masse | sans effet | 50 kg qui changent de sens | les à-coups secs sont à essayer hors sol d'abord |
