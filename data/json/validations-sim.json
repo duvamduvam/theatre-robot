@@ -290,27 +290,62 @@
  },
  "sequence": {
   "bugs-joues/begaiement": {
+   "avis": {
+    "empreinte": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df",
+    "note": "c'est beucuoup trop court",
+    "valeur": "a_refaire"
+   },
    "rejeu": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df"
   },
   "bugs-joues/bras_en_greve": {
    "rejeu": "a20bb5cf862d05c1b87fff343d1785042a74b911e491002506a187d711191cb1"
   },
   "bugs-joues/coupure": {
+   "avis": {
+    "empreinte": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475",
+    "note": "",
+    "valeur": "garder"
+   },
    "rejeu": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475"
   },
   "bugs-joues/court_circuit": {
+   "avis": {
+    "empreinte": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
+    "note": "il fut un filtre de la voix",
+    "valeur": "a_refaire"
+   },
    "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389"
   },
   "bugs-joues/faux_redemarrage": {
+   "avis": {
+    "empreinte": "1df903a3178be5a24aa058515cb44d7873369591ce7d6bc1cdbf3c86981c3262",
+    "note": "",
+    "valeur": "a_refaire"
+   },
    "rejeu": "1df903a3178be5a24aa058515cb44d7873369591ce7d6bc1cdbf3c86981c3262"
   },
   "bugs-joues/mise_a_jour": {
+   "avis": {
+    "empreinte": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168",
+    "note": "",
+    "valeur": "garder"
+   },
    "rejeu": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168"
   },
   "bugs-joues/tete_figee": {
+   "avis": {
+    "empreinte": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457",
+    "note": "",
+    "valeur": "garder"
+   },
    "rejeu": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457"
   },
   "bugs-joues/tic": {
+   "avis": {
+    "empreinte": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f",
+    "note": "",
+    "valeur": "garder"
+   },
    "rejeu": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f"
   },
   "bugs/bug1": {
