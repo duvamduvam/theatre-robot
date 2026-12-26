@@ -29,10 +29,14 @@ _suivre_bug, _suivre_bug_a_la_main).
 - LANCÉ À LA MAIN (page scène), vu par animation_state : si la route roule, la même halte est demandée tout de
   suite (refusée ou sans suite, le bug est coupé) ; pendant un geste de David, un « stop » (suspendu, repris
   après). Coupé si la route repart ensuite (curseur, Route ON) : jamais rouler en jouant. Coupé par tout
-  stop, ordre de David (Route OFF comprise) ou verrou du corps sûr reçu depuis son début, ou dans les STOP_AVANT_S d'avant : le stop et le
-  lancement ont pu se croiser. Coupé aussi par une avance ou un recul mesuré, sauf le temps du freinage
+  stop, ordre de David (Route OFF et curseur de vitesse compris) ou verrou du corps sûr reçu depuis son début, ou
+  dans les STOP_AVANT_S d'avant : le stop et le lancement ont pu se croiser. Coupé aussi par une avance ou un
+  recul mesuré, sauf le temps du freinage
   qu'on vient de demander (bug.arret_max_s au plus) ; sans mesure (vrai robot), cette coupure-là n'existe pas.
-  Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent. Il compte dans la fréquence et
+  Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent.
+- APRÈS UN STOP DE DAVID (`sous_stop`), aucun bug avant son go, celui de la page compris : coupé tout de suite, sans
+  halte, quel que soit l'état de la route. Une Route OFF seule coupe le bug en cours, elle n'interdit pas le
+  suivant : route éteinte = repos, c'est David qui clique. Tout bug, d'où qu'il vienne, compte dans la fréquence et
   corps/etat le dit pareil.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
@@ -51,11 +55,13 @@ from typing import Callable, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
 from theatre_contrats.bugs_joues import BugJoue
-from theatre_contrats.chat_move import CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DIDIER
+from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
+                                        CHAT_MOVE_ORIGINE_DIDIER)
 
 ACTION = "bug"
 MARQUEUR = "BUG JOUÉ"                         # page (jeu/intention) et journal : jamais pris pour une panne
 HALTE = {"cmd": CHAT_MOVE_HALTE_CMD, "origine": CHAT_MOVE_ORIGINE_DIDIER}   # au régisseur, telle quelle
+CURSEUR = {"cmd": CHAT_MOVE_CURSEUR_CMD, "origine": CHAT_MOVE_ORIGINE_DAVID}  # dit par le régisseur, tel quel
 ARRETER, COUPER = "arreter", "couper"        # bug lancé à la main : que faire s'il roule (Bugs.depart)
 CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listening et off laissent jouer
 # Fin vue un peu avant la durée du fichier (transport, tick de 50 ms) : fini, pas coupé.
@@ -85,6 +91,7 @@ class Bugs:
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
+        self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -105,7 +112,11 @@ class Bugs:
     def stop(self, now: float, de_david: bool) -> None:
         self.ordre(now)
         if de_david:
-            self._t_stop = now
+            self._t_stop, self.sous_stop = now, True
+
+    def go(self) -> None:
+        """Go de David, accepté."""
+        self.sous_stop = False
 
     def basculer(self, actif) -> Tuple[str, str]:
         """L'interrupteur de la page -> ligne du journal (type, pourquoi)."""
@@ -116,7 +127,8 @@ class Bugs:
 
     def corps_verrouille(self, now: float) -> bool:
         """Corps sûr verrouillé, ou levé : calme, et interrupteur éteint (-> True s'il était allumé)."""
-        self.stop(now, True)
+        self.ordre(now)
+        self._t_stop = now
         etait, self.allume = self.allume, False
         return etait
 
@@ -237,7 +249,7 @@ class Bugs:
             return "son corps est verrouillé par sécurité"
         if not self.allume:
             return "les bugs tout seuls sont éteints"
-        if f.verrou or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
+        if f.verrou or self.sous_stop or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
             return "David l'a arrêté"
         if not f.seance:
             return "hors séance"

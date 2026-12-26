@@ -60,6 +60,10 @@ CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
 # franc, puis `arrived`, sans regarder la pose. Pas un « stop » : sous un stop la route reste « on » et
 # publie un zéro continu au-dessus des roues du bug. Ce texte est aussi le NOM de la manœuvre (route_goto_result).
 CHAT_MOVE_HALTE_CMD = "halte"
+# CURSEUR (bugs joués B5b, 26/12) : David a bougé le curseur de vitesse. Pas une demande : le RÉGISSEUR, seul à
+# distinguer ce geste de ses propres vitesses, l'annonce au sélecteur sur rehearsal/chat_move_reply (`demande` =
+# {"cmd": "curseur", "origine": "david"}, effect « accepted ») ; c'est un ordre de David, qui coupe un bug joué.
+CHAT_MOVE_CURSEUR_CMD = "curseur"
 # Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
 # regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
 # lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),
@@ -126,7 +130,8 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
 # Refus d'une halte (CHAT_MOVE_HALTE_CMD) par le régisseur, `reason` = une des raisons : la route ne roule pas,
-# un arrêt est déjà posé, David l'a coupée, une manœuvre est ordonnée, ou la demande ne vient pas de Didier.
+# un arrêt est tenu (arrêt posé, vitesse à 0), David l'a coupée, une manœuvre est ordonnée, ou la
+# demande ne vient pas de Didier.
 CHAT_MOVE_REPLY_HALTE_REFUSEE = "halte_refusee"
 CHAT_MOVE_REPLY_HALTE_RAISONS = ("origine", "route_off_par_david", "arret_pose", "pas_en_route", "manoeuvre")
 # « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »

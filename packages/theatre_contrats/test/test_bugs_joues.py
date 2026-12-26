@@ -78,7 +78,7 @@ def test_constantes_gravees():
     assert (bugs_joues.COU_MIN, bugs_joues.COU_MAX) == (0.33, 0.66)
     assert (bugs_joues.COU_MIN_CONSIGNE, bugs_joues.COU_MAX_CONSIGNE) == (33, 66)
     assert bugs_joues.PISTES_BRAS == ("left_arm", "right_arm")
-    assert (bugs_joues.BRAS_HAUT_AVANT, bugs_joues.BRAS_HAUT_ARRIERE, bugs_joues.BRAS_SEUL_MAX_MS) == (5, 94, 500)
+    assert (bugs_joues.BRAS_HAUT_AVANT, bugs_joues.BRAS_HAUT_ARRIERE, bugs_joues.BRAS_SEUL_MAX_MS) == (16, 83, 500)
 
 
 def test_bug_conforme(data_dir):
@@ -249,10 +249,11 @@ def seul(piste, ms, depuis=0):
     ([[0, 0.05], [0.125, "stop"]], None, []),
     ([[0, 0.05], [0.12525, "stop"]], None, seul("left_arm", 501)),
     (None, [[0.25, 0.05], [0.9, "stop"]], seul("right_arm", 2600, 1000)),
-    # L'horizontale : consignes 5 et 94 comprises ; 6 et 93 sont en dessous.
-    ([[0, 0.06], [0.5, "stop"]], None, []),
-    ([[0, 0.93], [0.5, "stop"]], None, []),
-    ([[0, 0.94], [0.5, "stop"]], None, seul("left_arm", 2000)),
+    # À moins de 30° de l'horizontale : consignes 16 (-60,9°) et 83 (+60,9°) comprises ; 17 et 82 (59,1°), non.
+    ([[0, 0.17], [0.5, "stop"]], None, []),
+    ([[0, 0.82], [0.5, "stop"]], None, []),
+    ([[0, 0.16], [0.5, "stop"]], None, seul("left_arm", 2000)),
+    ([[0, 0.83], [0.5, "stop"]], None, seul("left_arm", 2000)),
     ([[0, 5], [0.5, "stop"]], None, seul("left_arm", 2000)),          # consigne 0..99
     # Les deux levés : permis, devant ou derrière.
     ([[0, 0.05], [0.5, "stop"]], [[0, 0.95], [0.5, "stop"]], []),

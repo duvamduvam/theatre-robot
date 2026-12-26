@@ -787,7 +787,11 @@ class Selecteur:
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
             self.manoeuvre.issue()
         if nom == bug.HALTE["cmd"]:
-            return      # la route quittée pour un bug joué : jamais l'arrivée d'un geste, même parti juste derrière
+            # La route quittée pour un bug joué : jamais l'arrivée d'un geste, même parti juste derrière. Halte
+            # exécutée en retard, déjà abandonnée (pilote ou régisseur gelé) : la reprise désarmée est rendue.
+            if payload.get("result") == "arrived" and self.reprise is None:
+                self._armer_reprise(now, "sa halte pour un bug joué est arrivée en retard", genre=corps_etat.DIDIER_STOP)
+            return
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
         if e.nom_ordre is not None and nom != e.nom_ordre:
@@ -836,6 +840,9 @@ class Selecteur:
         demande) : acceptée -> accusée (pas de faux « sans suite ») ; refusée
         -> l'engagement finit tout de suite, réfractaires et fatigue rendus."""
         if not isinstance(payload, dict) or payload.get("source") != "director":
+            return
+        if payload.get("demande") == bug.CURSEUR:
+            self.bugs.ordre(now)
             return
         if payload.get("demande") == bug.HALTE:
             if payload.get("effect") != "accepted" and self.bugs.en_halte:
@@ -1048,6 +1055,7 @@ class Selecteur:
                           "route (ou le GO console)", source=source, origine=origine)
             return VERROU_ROUTE
         self.verrou = None
+        self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
         self.sorties.append(("chat_move", marche(GO, DAVID)))
@@ -1457,7 +1465,8 @@ class Selecteur:
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
-        raison = "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None
+        raison = "David l'a arrêté : son go d'abord" if self.bugs.sous_stop else (
+            "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
             if depart == bug.ARRETER:

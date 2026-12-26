@@ -84,3 +84,14 @@ def test_relais_seul_un_stop_coupe_la_sequence_apres_l_avoir_relaye():
     assert ("animation", False) in r.vider_sorties()
     r.sur_console({"cmd": "go"}, 3.0)
     assert [s[0] for s in r.vider_sorties()] == ["chat_move", "journal"]
+
+
+def test_relais_seul_une_route_off_de_david_coupe_la_sequence():
+    from didier_jeu.relais import RelaisSeul
+    r = RelaisSeul("x")
+    r.vider_sorties()
+    r.sur_route_cause("boot", 1.0)
+    assert r.vider_sorties() == []
+    r.sur_route_cause("cmd", 2.0)
+    assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
+    assert r.verrou_david is False                      # la route est déjà éteinte : rien d'autre ne change

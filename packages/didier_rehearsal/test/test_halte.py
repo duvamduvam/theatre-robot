@@ -5,6 +5,8 @@ Mutations (doivent rougir) :
   - la halte attend une pose -> test_halte_finie_au_premier_tick_sans_pose
   - vitesse non nulle avant la fin -> test_en_marche_zero_franc_puis_silence
   - une garde de refus_halte retirée -> test_regle_du_refus, et le test du nœud de cette garde
+  - halte refusée sous le seul arrêt vocal (R1) -> test_refusee_quand_la_vitesse_tenue_est_nulle
+  - curseur non dit, dit à chaque message, ou mise à 0 d'un cran perdue (R3) -> test_le_curseur_de_david_est_dit_au_selecteur
   - go différé oublié -> test_go_pendant_la_halte_repart_a_l_arrivee
 """
 import json
@@ -174,6 +176,51 @@ def test_refusee_rien_ne_part(en_route, avant, demande, raison):
     r = _reponse(en_route)
     assert (r["demande"], r["effect"], r["reason"], r["name"]) == (demande, "halte_refusee", raison, None)
     assert en_route.voice.hold_origine == arret                 # jamais un arrêt levé par une halte
+
+
+@pytest.mark.parametrize("valeur, attendu", [("0", "halte_refusee"), ("0.0", "halte_refusee"), ("0.1", "accepted")])
+def test_refusee_quand_la_vitesse_tenue_est_nulle(en_route, valeur, attendu):
+    """R1 : curseur à 0, la route « on » tient les roues par son zéro ; la halte les rendrait au bug."""
+    _fader(en_route, valeur)
+    _demander(en_route)
+    assert _reponse(en_route)["effect"] == attendu
+    if attendu != "accepted":
+        assert _reponse(en_route)["reason"] == "arret_pose" and _publie(en_route, "route_goto") == []
+
+
+@pytest.mark.parametrize("valeur, attendu", [(0.0, "halte_refusee"), (0.4, "accepted")])
+def test_refusee_sous_une_panne_speed_a_0(regisseur, monkeypatch, tmp_path, valeur, attendu):
+    panne = {"id": "fader_mort", "type": "speed", "t": 3, "duration_s": 30, "value": valeur}
+    n = _creer(regisseur, monkeypatch, tmp_path, [panne])
+    _etat_route(n, "on", cause="boot")
+    _recevoir(n, "rehearsal/cmd", "start")
+    _tick_a(n, 1003.0)
+    _demander(n)
+    assert _reponse(n)["effect"] == attendu
+
+
+CURSEUR = {"demande": {"cmd": "curseur", "origine": "david"}, "effect": "accepted", "reason": None, "name": None,
+           "source": "director"}
+
+
+@pytest.mark.parametrize("valeurs, dits", [
+    (["0"], 1), (["0.7"], 1), (["0.55"], 0),                    # vers 0, vers ailleurs, un cran
+    (["0.53", "0.56"], 1),                                      # un glissement lent finit par compter
+    (["0.52", "0.48", "0.5"], 0),                               # tremblement du boîtier
+    (["0.05", "0"], 2), (["0", "0.01", "0"], 1),                # le dernier cran vers 0 compte, le bruit à 0 non
+    (["illisible"], 0),
+])
+def test_le_curseur_de_david_est_dit_au_selecteur(en_route, valeurs, dits):
+    for v in valeurs:
+        _fader(en_route, v)
+    assert [json.loads(r) for r in _publie(en_route, "rehearsal/chat_move_reply")] == [CURSEUR] * dits
+
+
+def test_nos_propres_vitesses_ne_sont_pas_un_geste_du_curseur(en_route):
+    _marche(en_route, "stop", "didier", 1001.0)
+    _marche(en_route, "go", "didier", 1010.0)
+    _echos(en_route)
+    assert _publie(en_route, "route_speed") == ["0", "0.5"] and _publie(en_route, "rehearsal/chat_move_reply") == []
 
 
 def test_refusee_quand_le_pilote_est_mort(en_route):

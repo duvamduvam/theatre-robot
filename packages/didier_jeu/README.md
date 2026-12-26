@@ -52,7 +52,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   (`AnimationManager`), il étirerait ses pivots ;
 - pas de `relay`, ≤ 30 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
 - cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
-  centre, des bras sur `stop` ;
+  centre, des bras sur `stop` ; jamais un bras seul levé (à moins de 30° de l'horizontale) plus de 500 ms ;
 - `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
 - `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
   sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur). Une
@@ -92,9 +92,15 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     `animation_state` ; refusée ou sans suite en 3 s, le bug est coupé. Pendant un geste de David : un « stop »
     (geste suspendu, repris après), le bug joue sans roues. La route repart en plein bug (curseur, Route ON) :
     le bug est coupé, elle n'est pas retenue. Tout stop, ordre de David (Route OFF
-    comprise) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
+    et curseur de vitesse compris) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
+  - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
+    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant.
+  - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
+    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`) ; vers 0 ou ailleurs, il coupe.
+  - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
+    David ; sinon Didier resterait planté par sa propre halte.
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
@@ -102,7 +108,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
     de tout bug en scène.
   - Sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow` (`route_driver`, « held »),
-    au-dessus des séquences au mux : un bug lancé de la page y joue sans roues. Voulu (étude §11.3).
+    au-dessus des séquences au mux : un bug qui a arrêté Didier par un « stop » (geste de David en cours) y joue
+    sans roues. Voulu (étude §11.3).
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
@@ -302,7 +309,7 @@ vocabulaire sont illisibles, `jeu_node` démarre quand même. Il relaie alors
 journal, avec les mêmes règles d'origine : verrou de David seul, `go` de Didier
 ignoré, `stop` de Didier relayé sans verrou **ni reprise** (sens sûr : il reste
 arrêté jusqu'à un `go` de David). Tout `stop` relayé y coupe aussi la séquence en cours
-(`animation` = `false`, après lui) : un bug de la page tourne sur ses roues. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
+(`animation` = `false`, après lui), une Route OFF de David aussi : un bug de la page tourne sur ses roues. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
 
 Tous les chiffres sont dans `config/reglages.yaml` (« réglage de départ, se
 règle au journal »), et **gravés** dans `test/test_reglages.py`.

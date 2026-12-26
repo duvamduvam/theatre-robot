@@ -473,10 +473,12 @@ def test_voix_off_de_david_pendant_la_salve_l_annule(regisseur, monkeypatch, tmp
     _cmd(n, "start")
     _voix(n, "go", t=1001.0)
     _recevoir(n, "route", "0")                     # format numérique accepté par route_driver
-    assert _journal(n)[-1] == ("voice_relaunch_cancelled", {"by": "route_off"})
+    # B5b, R5 (26/12) : l'off a pu se croiser avec le « on » parti au même instant, il est redit.
+    assert _journal(n)[-2:] == [("voice_relaunch_cancelled", {"by": "route_off"}),
+                                ("route_off_redit", {"raison": "croise_avec_notre_on"})]
     _tick_a(n, 1001.5)
     _tick_a(n, 1002.0)
-    assert _publie(n, "route") == ["on"]           # le seul parti avant le `off`
+    assert _publie(n, "route") == ["on", "off"]    # le seul « on » est parti avant le `off`
 
 
 @pytest.mark.parametrize("cmd", ["stop", "abort"])

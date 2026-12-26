@@ -1274,8 +1274,10 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 **« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton, puis bouge ses roues ; il repart seul après.
-Bouger le curseur de vitesse pendant un bug relance la route et coupe le bug. Un bug lancé après un « stop » joue
-sans les roues, exprès. Un « stop », un
+Bouger le curseur de vitesse pendant un bug le coupe, vers 0 comme ailleurs (un seul cran de 0,05 ne compte pas, sauf
+pour arriver à 0) ; s'il avait quitté sa route et que le curseur n'est pas à 0, elle repart. Curseur à 0 : un bug lancé
+en route est refusé. Après un « stop » de David (bouton ou voix), aucun bug ne joue avant son go, même lancé du bouton ;
+après Route OFF seule, le bouton marche. Un « stop », un
 ordre, Route OFF ou un arrêt d'urgence coupe tout bug, celui du bouton aussi, même reçu dans la seconde d'avant ; en sim,
 une avance ou un recul mesuré de même. Didier n'en lance pas seul tant qu'il bouge encore, ni si sa vitesse n'est pas
 mesurée (`ground_truth/odom` muet depuis 1 s) ; le journal du jeu dit la raison quand un bug est annulé ou coupé.

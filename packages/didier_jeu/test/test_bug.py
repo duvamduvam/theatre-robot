@@ -246,6 +246,8 @@ def test_quatre_secondes_apres_une_parole():
 def test_dix_secondes_apres_un_stop_de_david_meme_leve():
     b, f = repos().bugs, repos()._faits_bug()
     b.stop(100.0, True)
+    assert b.refus(100.0, f) == "David l'a arrêté"
+    b.go()
     b.mesurer(0.0, 0.0, 109.9)
     assert b.refus(109.9, f) == "David l'a arrêté"
     assert b.refus(110.0, f) is None
@@ -677,7 +679,7 @@ def test_le_freinage_demande_pour_le_bug_ne_le_coupe_pas():
 def test_un_stop_dans_la_seconde_d_avant_coupe_le_bug_de_la_page():
     for t_stop, coupe in ((1.0, [False]), (0.9, [])):
         sel = repos()
-        sel.sur_console({"cmd": "stop"}, t_stop)
+        sel.relayer_stop("didier", "regisseur", t_stop)         # celui de David dure jusqu'à son go (plus bas)
         sel.vider_sorties()
         sel.sur_animation_state("coupure", 2.0)
         assert anims(sel) == coupe                              # tout de suite, sans attendre le tick
@@ -921,6 +923,148 @@ def test_une_lubie_en_attente_cede_a_la_halte_d_un_bug_de_la_page():
         sel.en_cours = Engagement(Candidat("lubie", "banc", None, "lubie"), 0.5, 20.0, "didier", stop_envoye=demande)
         sel.sur_animation_state("coupure", 1.0)
         assert roues(sel) == [("chat_move", attendu)] and sel.en_cours is None
+
+
+# ================================================================ contre-relecture de B5b (26/12)
+STOPS_DE_DAVID = [lambda s, t: s.sur_console({"cmd": "stop"}, t), lambda s, t: s.sur_chat_move_bouche("stop", t),
+                  lambda s, t: (s.sur_route_cause("cmd", t), s.sur_chat_move_bouche("stop", t))]
+
+
+@pytest.mark.parametrize("etat", ["on", "arrived", "off"])
+@pytest.mark.parametrize("stop", STOPS_DE_DAVID, ids=["console", "voix", "voix_apres_route_off"])
+def test_sous_un_stop_de_david_aucun_bug_de_la_page_avant_son_go(stop, etat):
+    """SÉCURITÉ (R2) : coupé au message même, sans halte ni « stop », quel que soit l'état de la route."""
+    sel = en_marche()
+    stop(sel, 1.0)
+    sel.sur_route_state(etat, 1.1)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 60.0)
+    sorties = sel.vider_sorties()
+    assert [s for s in sorties if s[0] in ("chat_move", "animation")] == [("animation", False)]
+    assert [s[2]["pourquoi"] for s in sorties if s[0] == "journal"] == [
+        "BUG JOUÉ coupé : David l'a arrêté : son go d'abord"]
+    sel.sur_animation_state("", 60.1)
+    sel.sur_console({"cmd": "go"}, 70.0)
+    roues(sel)
+    sel.bugs.mesurer(0.0, 0.0, 71.9)
+    sel.sur_animation_state("coupure", 72.0)
+    assert roues(sel) == ([("chat_move", HALTE)] if etat == "on" else [])
+
+
+def test_un_stop_tient_meme_si_la_route_revient():
+    """Le verrou « route » tombe avec Route ON, pas le « stop » dit pendant qu'elle était éteinte."""
+    sel = en_marche()
+    sel.sur_route_cause("cmd", 1.0)
+    sel.sur_route_state("off", 1.0)
+    sel.sur_chat_move_bouche("stop", 2.0)
+    sel.sur_route_state("on", 3.0)
+    roues(sel)
+    assert sel.verrou is None
+    sel.sur_animation_state("coupure", 60.0)
+    assert roues(sel) == [("animation", False)]
+    sel.sur_console(ALLUMER, 60.1)                              # ni le sien
+    assert sel.bugs.arret(60.2, sel._faits_bug()) == "David l'a arrêté"
+
+
+def test_route_off_seule_coupe_le_bug_en_cours_pas_le_suivant():
+    sel = en_marche("coupure", 1.0)
+    sel.sur_route_state("goto", 1.1)
+    arriver(sel, 1.2)
+    roues(sel)
+    sel.sur_route_cause("cmd", 3.0)
+    sel.sur_route_state("off", 3.0)
+    assert suivre(sel, 3.1, 3.3) == [(3.1, False)]
+    sel.sur_animation_state("", 3.4)
+    sel.sur_animation_state("tic", 10.0)
+    assert suivre(sel, 10.0, 12.0) == []
+
+
+def test_le_verrou_du_corps_sur_n_est_pas_un_stop_de_david():
+    """Levé, un bug de la page se rejoue sans go."""
+    sel = en_marche()
+    sel.sur_route_state("off", 0.5)
+    sel.sur_corps_sur(VERROU, 1.0)
+    sel.sur_corps_sur(ARME, 2.0)
+    sel.sur_animation_state("coupure", 10.0)
+    assert suivre(sel, 10.0, 10.5) == []
+
+
+def curseur(sel, t):
+    sel.sur_move_reply({"demande": {"cmd": "curseur", "origine": "david"}, "effect": "accepted", "reason": None,
+                        "name": None, "source": "director"}, t)
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+def test_le_curseur_bouge_en_plein_bug_le_coupe(page):
+    """R3 : vers 0, la route quittée ne bouge pas, seul le régisseur le dit."""
+    sel = en_marche("coupure", 6.0) if page else demander_la_sienne()
+    sel.sur_route_state("goto", 6.05)
+    arriver(sel, 6.15)
+    suivre(sel, 6.2, 6.5)
+    if not page:
+        sel.sur_animation_state("begaiement", 6.55)
+    assert suivre(sel, 6.6, 8.0) == []
+    curseur(sel, 8.05)
+    assert suivre(sel, 8.1, 8.5) == [(8.1, False)]
+
+
+def test_le_curseur_bouge_pendant_l_annonce_annule_le_bug():
+    sel = demander_la_sienne()
+    curseur(sel, 6.05)
+    sel.sur_route_state("goto", 6.1)
+    arriver(sel, 6.2)
+    assert suivre(sel, 6.3, 7.0) == [] and sel.en_cours is None and sel.reprise is not None
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+@pytest.mark.parametrize("reponse", [6.05, 10.9], ids=["pilote_gele", "regisseur_reveille_tard"])
+def test_une_halte_en_retard_rend_la_reprise(page, reponse):
+    """R4 : abandonnée à 9 s, elle arrive à 11 s. Il quitte sa route sans bug : il doit repartir seul."""
+    sel = en_marche("coupure", 6.0) if page else demander_la_sienne()
+    roues(sel)
+    if reponse < 9.0:
+        repondre(sel, reponse)
+    assert suivre(sel, 6.1, 10.8, v=0.5) == ([(9.0, False)] if page else [])
+    sel.sur_animation_state("", 10.8)
+    assert sel.reprise is None
+    if reponse > 9.0:
+        repondre(sel, reponse)
+    sel.sur_route_state("goto", 11.0)
+    arriver(sel, 11.1)
+    assert sel.reprise is not None
+    demandes = [(t, m) for t, m in suivre(sel, 11.2, 60.0) if isinstance(m, dict)]     # expressions exclues
+    assert [m for _, m in demandes] == [GO_DIDIER]
+
+
+@pytest.mark.parametrize("ordre", STOPS_DE_DAVID + [lambda s, t: s.sur_route_cause("cmd", t)],
+                         ids=["console", "voix", "voix_apres_route_off", "route_off"])
+def test_une_halte_en_retard_sous_un_verrou_de_david_ne_rend_rien(ordre):
+    sel = demander_la_sienne()
+    suivre(sel, 6.1, 10.0, v=0.5)
+    ordre(sel, 10.5)
+    roues(sel)
+    arriver(sel, 11.0)
+    assert sel.reprise is None and not [m for _, m in suivre(sel, 11.1, 120.0) if isinstance(m, dict) or m in BUGS]
+
+
+def test_une_halte_a_l_heure_ne_retire_pas_la_reprise():
+    """Le délai de silence n'est tiré qu'une fois ; une halte abandonnée par la route n'arme rien."""
+    sel = demander_la_sienne()
+    avant = sel.reprise
+    arriver(sel, 6.1)
+    assert sel.reprise is avant
+    sel._desarmer_reprise("essai")
+    sel.sur_goto_result({"name": "halte", "result": "aborted", "reason": "route_off"}, 6.2)
+    assert sel.reprise is None
+
+
+def test_la_halte_oublie_l_ordre_de_la_page_en_attente():
+    """R9 : un ordre en attente (tick bloqué), puis un bug de la page. L'ordre partirait en plein bug."""
+    sel = en_marche()
+    sel.ordre = {"action": "repartir", "cible": None, "cmd": "reviens", "pourquoi": "essai", "t": 0.5}
+    sel.sur_animation_state("coupure", 2.0)
+    assert roues(sel) == [("chat_move", HALTE)] and sel.ordre is None
+    assert suivre(sel, 2.1, 2.5) == []
 
 
 def test_ni_la_bouche_ni_la_page_ne_demandent_une_halte():

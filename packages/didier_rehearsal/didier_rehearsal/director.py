@@ -270,6 +270,13 @@ def fader_moved(value: float, reference: float) -> bool:
     return round(abs(value - reference), 6) > EXTERNAL_SPEED_DELTA
 
 
+def curseur_bouge(value: float, reference: float | None) -> bool:
+    """David a-t-il bougé le curseur depuis `reference` (sa position à son dernier geste, pas la
+    dernière reçue : un glissement lent finit par compter) ? Même seuil que fader_moved, plus
+    toute mise à 0 : c'est un arrêt, même d'un seul cran."""
+    return reference is None or fader_moved(value, reference) or value == 0 != reference
+
+
 def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
                   en_vigueur: float | None) -> float | None:
     """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,

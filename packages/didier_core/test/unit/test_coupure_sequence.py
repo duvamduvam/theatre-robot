@@ -174,9 +174,10 @@ def test_couper_un_bug_joue_arrete_les_roues(corps, monkeypatch):
     assert corps.roues[2:] == ["stop"]
 
 
-@pytest.mark.parametrize("suivante, roues", [("eye-left", ["stop"]), ("tic", [])])
+@pytest.mark.parametrize("suivante, roues", [("eye-left", ["stop"]), ("tic", ["stop"])])
 def test_remplacer_un_bug_en_plein_pivot_arrete_les_roues_tout_de_suite(corps, monkeypatch, suivante, roues):
-    """Sans attendre le deadman (400 ms). La même relancée garde ses pistes, comme pour les servos."""
+    """Sans attendre le deadman (400 ms). La même relancée aussi (B5b, R7) : roues seulement, elle recommence
+    par l'arrêt (rien pendant une seconde)."""
     monkeypatch.setenv("ROS_DOMAIN_ID", "43")
     corps.animations.animations_manager.exiger_validation_roues = False
     corps.animer("tic")
@@ -184,6 +185,15 @@ def test_remplacer_un_bug_en_plein_pivot_arrete_les_roues_tout_de_suite(corps, m
     corps.roues.clear()
     corps.animer(suivante)
     assert corps.roues == roues
+    corps.tourner(900)
+    assert corps.roues == roues
+
+
+def test_la_parole_relancee_ne_coupe_rien(corps):
+    corps.animer("parle")
+    corps.tourner(500)
+    manager = corps.animations.animations_manager
+    assert manager.couper_remplacee("parle") == {} and manager.couper_remplacee("eye-left") != {}
 
 
 def test_remplacer_une_sequence_sans_roues_n_y_touche_pas(corps):

@@ -33,8 +33,8 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
   (dadou_robot.urdf.xacro : pale pendante à l'angle 0, axe +y) et la conversion de la sim
   (servos_logic.pos99_to_radians : consigne 0..99 -> -90°..+90°) : consigne 0 (vers l'avant) et 99
   (vers l'arrière), le repos pendant à 50. La course s'arrête donc à l'horizontale : rien ne passe
-  « au-dessus », et « levé » veut dire à moins de 9° d'elle (≤ BRAS_HAUT_AVANT ou ≥ BRAS_HAUT_ARRIERE,
-  marge choisie pour prendre le 0,05 refusé par David le 26/12). Vrai robot : repos et horizontale
+  « au-dessus », et « levé » veut dire à moins de 30° d'elle (≤ BRAS_HAUT_AVANT ou ≥ BRAS_HAUT_ARRIERE,
+  marge tranchée le 26/12 : à 9°, un bras tenu à 0,1 passait encore pour baissé). Vrai robot : repos et horizontale
   des bras non étalonnés (T181), la règle y sera à revoir ;
 - la dernière image du cou le ramène au centre, celle d'un bras au repos ("stop" : le repos d'un
   bras diffère d'un bras à l'autre, aucune valeur fixe ne le dit) ;
@@ -90,7 +90,7 @@ COU_MIN_CONSIGNE, COU_MAX_CONSIGNE = 33, 66
 CENTRE = 0.5                                  # consigne 50 = DEFAULT_POS du cou
 ARRET = "stop"                                # retour au repos propre à chaque servo
 PISTES_BRAS = ("left_arm", "right_arm")
-BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 5, 94    # consigne 0..99 : « levé » à -81° et au-delà, ou +81° et au-delà
+BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 16, 83   # consigne 0..99 : « levé » à moins de 30° de -90° ou de +90°
 BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80

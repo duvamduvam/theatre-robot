@@ -17,7 +17,7 @@ d'arrêt vocal ne dépend JAMAIS d'un JSON de séquence ni d'un réglage. Mêmes
 règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 (sens sûr : il reste arrêté jusqu'à un « go » de David). Un « stop » y coupe aussi la séquence en
 cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
-le couper. Une demande de GESTE
+le couper ; une Route OFF de David aussi. Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
@@ -156,6 +156,11 @@ class RelaisSeul:
         cmd = payload.get("cmd") if isinstance(payload, dict) else None
         if cmd is not None:
             self._relayer(marche(cmd, DAVID), "console")
+
+    def sur_route_cause(self, cause, now):
+        if cause == "cmd":      # David a coupé la route (route_state_cause)
+            self.sorties.append(("animation", False))
+            self._journal("annulation", "David a coupé la route → séquence en cours coupée (mode dégradé)")
 
     @property
     def verrou_david(self) -> bool:

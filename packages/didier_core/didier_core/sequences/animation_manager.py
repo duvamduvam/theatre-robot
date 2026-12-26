@@ -297,13 +297,16 @@ class AnimationManager(AbstractJsonActions):
         sans « stop », un mode aléatoire armé par elle continuait jusqu'à son échéance de secours, et
         refusait même celui de la suivante (Servo.update). Seulement les pistes qu'ELLE avait. La même
         relancée (« parle », à chaque phrase) garde les siennes : recentrer le cou à chaque phrase se
-        verrait. Roues : le pont en fait un Twist nul tout de suite, sans attendre le deadman (400 ms)."""
-        if self.state_name() in ("", nom):
+        verrait. Roues : le pont en fait un Twist nul tout de suite, sans attendre le deadman (400 ms) ; la même
+        relancée aussi, un bug relancé en plein pivot recommence par l'arrêt."""
+        if not self.state_name():
             return {}
         pistes = {AUDIO: self.audios_animation, NECK: self.necks_animation,
                   LEFT_ARM: self.left_arm_animation, RIGHT_ARM: self.right_arm_animation,
                   LEFT_EYE: self.left_eye_animation, RIGHT_EYE: self.right_eye_animation,
                   WHEELS: self.wheels_animation}
+        if self.state_name() == nom:
+            pistes = {WHEELS: self.wheels_animation}
         return {cle: STOP for cle, piste in pistes.items() if piste.has_data}
 
     def regard_demande(self, hold_ms):

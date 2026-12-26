@@ -329,8 +329,9 @@ def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> str 
 def refus_halte(origine, *, off_by_david: bool, arret_pose: bool, latched_state, manoeuvre) -> str | None:
     """Raison de refuser une HALTE (bugs joués B5b, 26/12 ; CHAT_MOVE_REPLY_HALTE_RAISONS), ou None : elle ne
     sert qu'à Didier, et seulement quand sa route roule. Pas de condition de séance : un bug lancé de la page
-    hors séance l'arrête aussi, et elle n'est qu'un arrêt. `manoeuvre` : celle déjà ordonnée (GotoPolicy.owned),
-    dont l'état « goto » n'est peut-être pas encore arrivé — la halte l'abandonnerait."""
+    hors séance l'arrête aussi, et elle n'est qu'un arrêt. `arret_pose` : la vitesse TENUE est nulle (arrêt vocal,
+    curseur à 0, panne `speed` à 0) ; elle rendrait les roues au bug alors qu'on les veut immobiles.
+    `manoeuvre` : celle déjà ordonnée (GotoPolicy.owned), dont l'état « goto » n'est peut-être pas encore arrivé — la halte l'abandonnerait."""
     if origine != CHAT_MOVE_ORIGINE_DIDIER:
         return "origine"
     if off_by_david:
