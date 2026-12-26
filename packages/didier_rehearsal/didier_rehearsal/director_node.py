@@ -783,8 +783,8 @@ class DirectorNode(Node):
                                      None, self._trace)[0]
             obstacle = objet_en_travers(self._fresh_pose(now), decision.objet, final, self._pois, self._flanc_corps_m)
             if obstacle is not None:
-                self.log("aller_voir", {**payload, "effect": CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE: obstacle})
-                self._reply(intent, CHAT_MOVE_REPLY_OBSTACLE, **{CHAT_MOVE_REPLY_OBSTACLE: obstacle})
+                self.log("aller_voir", {**payload, "effect": CHAT_MOVE_REPLY_OBSTACLE, **obstacle})
+                self._reply(intent, CHAT_MOVE_REPLY_OBSTACLE, **obstacle)
                 return
             ordre = goto_order(decision.objet, self._garde_corps_m, standoff)
             payload.update({"standoff": standoff, DERNIERE: derniere} if rang is not None else {})

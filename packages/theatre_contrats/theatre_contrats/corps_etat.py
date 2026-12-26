@@ -120,6 +120,8 @@ CORPS_SUR_ZONES = ("LIBRE", "RALENTI", "ARRET", "PAUSE_DUREE")
 CORPS_SUR_ZONES_ARRET = ("ARRET", "PAUSE_DUREE")
 # « Je suis coincé » : retenu en zone ARRET sans pivot possible depuis 10 s (décidé le 06/12).
 COINCE_APRES_S = 10.0
+# Un objet en travers à cette distance ou plus : dit « plus loin », avec ses mètres (T199).
+OBSTACLE_LOIN_M = 5.0
 
 # Chiffres du contrat (spec §2).
 PHRASE_MAX_CHARS = 300
@@ -166,6 +168,7 @@ class Geste:
     reste_m: Optional[float] = None
     # T166 : l'objet en travers, quand la raison est CHAT_MOVE_REPLY_OBSTACLE ; absent du fil sinon.
     obstacle: Optional[str] = None
+    obstacle_m: Optional[float] = None      # T199 : à combien de mètres, quand on le sait
 
 
 @dataclass(frozen=True)
@@ -239,7 +242,8 @@ class EtatCorps:
                 "geste": None if g is None else {"demande": g.demande, "etat": g.etat, "raison": g.raison,
                                                  "parcouru_m": g.parcouru_m,
                                                  **({} if g.reste_m is None else {"reste_m": g.reste_m}),
-                                                 **({} if g.obstacle is None else {"obstacle": g.obstacle})},
+                                                 **({} if g.obstacle is None else {"obstacle": g.obstacle}),
+                                                 **({} if g.obstacle_m is None else {"obstacle_m": g.obstacle_m})},
                 "ici": {"sur": self.ici.sur, "proches": [{"nom": p.nom, "cote": p.cote, "distance_m": p.distance_m}
                                                          for p in self.ici.proches]},
                 **({} if self.jeu is None else {"jeu": {"genre": self.jeu.genre, "quoi": self.jeu.quoi,
@@ -456,8 +460,13 @@ def _metres(v: float) -> str:
     return f"{v:.1f}".replace(".", ",") + " m"
 
 
-def obstacle_dit(nom) -> str:
-    """La raison d'un refus « obstacle », l'objet nommé (T166) : la même pour la bouche et pour corps/etat."""
+def obstacle_dit(nom, metres=None) -> str:
+    """La raison d'un refus « obstacle », l'objet nommé (T166) : la même pour la bouche et pour corps/etat.
+    Loin (OBSTACLE_LOIN_M), il se dit avec sa distance, jamais comme s'il était devant lui (T199)."""
+    metres = _nombre(metres)
+    if metres is not None and metres >= OBSTACLE_LOIN_M:
+        return (f"{nom_dit(nom)} est sur le trajet, plus loin, à environ {round(metres):d} m, sans doute hors de ta vue, "
+                "et tu ne sais pas contourner")
     return f"{nom_dit(nom)} est en travers du chemin, et tu ne sais pas contourner"
 
 
@@ -495,7 +504,7 @@ def phrase_geste(g: Geste) -> Optional[str]:
     d'une fin de geste : la bouche la reçoit telle quelle (MoveTask, T135). Un pivot ne dit pas de
     distance : le chemin parcouru n'a pas de sens pour lui."""
     quoi = f"{DEBUT_DERNIER_GESTE}{geste_dit(g.demande)})"
-    raison = raison_dite(g.raison) if g.obstacle is None else obstacle_dit(g.obstacle)
+    raison = raison_dite(g.raison) if g.obstacle is None else obstacle_dit(g.obstacle, g.obstacle_m)
     pivot = isinstance(g.demande, dict) and g.demande.get("cmd") in ("tourner", "tourner_vers")
     apres = "" if g.parcouru_m is None or pivot else f" après {_metres(g.parcouru_m)}"
     mode = g.demande.get(CHAT_MOVE_DEJA_LA) if isinstance(g.demande, dict) else None
@@ -579,7 +588,8 @@ def _geste_lu(d) -> Optional[Geste]:
     parcouru, reste = _nombre(d.get("parcouru_m")), _nombre(d.get("reste_m"))
     return Geste(d.get("demande"), d["etat"], raison, parcouru if parcouru is not None and parcouru >= 0 else None,
                  reste if reste is not None and reste >= 0 else None,
-                 d["obstacle"] if isinstance(d.get("obstacle"), str) and d["obstacle"].strip() else None)
+                 d["obstacle"] if isinstance(d.get("obstacle"), str) and d["obstacle"].strip() else None,
+                 _nombre(d.get("obstacle_m")))
 
 
 def _jeu_lu(d) -> Optional[Jeu]:

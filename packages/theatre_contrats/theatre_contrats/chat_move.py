@@ -195,6 +195,9 @@ CHAT_MOVE_REPLY_DERNIERE = "derniere"
 # OBJET EN TRAVERS (T166, 25/12) : un « aller voir » (ou une étape) dont la ligne droite passe sur un autre objet
 # connu est refusé par le régisseur ; `effect` vaut "obstacle", et le nom de l'objet est sous la même clé.
 CHAT_MOVE_REPLY_OBSTACLE = "obstacle"
+# T199 (26/12) : à combien de mètres de Didier, le long de cette ligne. Le trajet est jugé jusqu'au bout : l'objet
+# peut être loin et caché, et la bouche le disait alors devant lui.
+CHAT_MOVE_REPLY_OBSTACLE_M = "obstacle_m"
 # AU BORD DU CHEMIN (lot S4-f, relecture adverse B1, 14/12) : le point d'arrêt d'un « aller voir » reste
 # dans le couloir du tracé (didier_rehearsal.decisions_gestes.COULOIR_M) ; s'il en sortait, Didier
 # s'arrête au dernier point du couloir. La réponse « accepted » du régisseur porte alors

@@ -133,7 +133,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from didier_jeu import approche, arbre, bug, phrases, regard, retenue
-from theatre_contrats import corps_etat, impro
+from theatre_contrats import corps_etat, impro, seance
 from theatre_contrats.impro import PROPOSITION_ARRET
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
@@ -143,9 +143,9 @@ from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
-from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
-                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_VALEUR)
-from theatre_contrats import seance
+from theatre_contrats.chat_move import (
+    CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
+    CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR)
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
@@ -878,7 +878,7 @@ class Selecteur:
             return
         raison = payload.get("reason")
         if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
-            self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
+            self.geste_corps.update({c: payload.get(c) for c in (CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M)})
         if e.approche is None or e.approche["rang"] <= 1:    # étape suivante : la précédente est arrivée, rien ne roule
             self._arreter_precedent("ordre refusé")
         if e.approche is not None:
@@ -1238,7 +1238,7 @@ class Selecteur:
         if g is not None and (g["etat"] == corps_etat.GESTE_EN_COURS
                               or now - g["t"] <= corps_etat.GESTE_MEMOIRE_S + EPS):
             geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"),
-                                     g.get("obstacle"))
+                                     g.get("obstacle"), g.get("obstacle_m"))
         return corps_etat.etablir(corps_etat.Faits(
             route_state=self.route_state, corps_sur=self.corps_sur, seance_connue=self.seance_connue,
             en_seance=self.en_seance, arret_vocal=self.arret_vocal, verrou=self.verrou,

@@ -21,6 +21,7 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
 from theatre_contrats.chat_move import (CHAT_MOVE_ETAPE, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_BORD_DU_CHEMIN,
+                                        CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M,
                                         CHAT_MOVE_REPLY_DERNIERE)
 from theatre_contrats.emprise import EMPRISE_RECT, bord, entree
 from theatre_contrats.objets import ETAPE_MAX_M
@@ -299,8 +300,8 @@ def flanc_corps_sur_m(reglages) -> float:
     return flanc
 
 
-def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> str | None:
-    """T166 (séance du 25/12) : nom du premier objet connu que la ligne droite d'un « aller voir » accepté
+def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> dict | None:
+    """T166 (séance du 25/12) : les champs de réponse (nom, et mètres avant lui) du premier objet connu que la ligne droite d'un « aller voir » accepté
     (de `pose` au point d'arrêt FINAL, à `standoff` m de `objet`) approcherait à moins de `flanc_m`
     (flanc_corps_sur_m : son corps sûr l'y arrêterait), ou None. Vers le carrousel, elle passait dans
     l'éléphant : Didier l'a accroché, et a accusé le manège. Ne fait que REFUSER : ni contournement, ni
@@ -323,7 +324,10 @@ def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> str 
             m = entree(p.emprise, *pose, *fin)
         if m is not None:
             touches.append((m, p.name))
-    return min(touches)[1] if touches else None
+    if not touches:
+        return None
+    metres, nom = min(touches)
+    return {CHAT_MOVE_REPLY_OBSTACLE: nom, CHAT_MOVE_REPLY_OBSTACLE_M: round(metres, 1)}
 
 
 def refus_halte(origine, *, off_by_david: bool, arret_pose: bool, latched_state, manoeuvre) -> str | None:

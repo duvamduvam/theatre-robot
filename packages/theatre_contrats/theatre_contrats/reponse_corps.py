@@ -16,7 +16,8 @@ de la bouche, source « chat »). Textes GRAVÉS en test (test_reponse_corps.py)
 """
 from typing import Optional
 
-from theatre_contrats.chat_move import CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_PAR_ETAPES
+from theatre_contrats.chat_move import (CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M,
+                                        CHAT_MOVE_REPLY_PAR_ETAPES)
 from theatre_contrats.corps_etat import RAISONS_GESTE, nom_plat, obstacle_dit
 
 # Réponse d'un geste parti : commencé, pas fini (banc S4-0, 08/12 : la forme qui ne fait pas
@@ -99,7 +100,7 @@ def raison(reponse) -> str:
     du régisseur ou code du sélecteur), puis `effect` (refus du régisseur ou de la garde de la
     bouche : « unknown », « no_tour »…). Inconnue -> REFUS_INCONNU (défaut sûr : un refus)."""
     if reponse.get("effect") == CHAT_MOVE_REPLY_OBSTACLE and isinstance(reponse.get(CHAT_MOVE_REPLY_OBSTACLE), str):
-        return obstacle_dit(reponse[CHAT_MOVE_REPLY_OBSTACLE])
+        return obstacle_dit(reponse[CHAT_MOVE_REPLY_OBSTACLE], reponse.get(CHAT_MOVE_REPLY_OBSTACLE_M))
     for cle in (reponse.get("reason"), reponse.get("effect")):
         if isinstance(cle, str) and cle in REFUS_PHRASES:
             return REFUS_PHRASES[cle]
