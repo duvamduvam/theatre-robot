@@ -72,3 +72,20 @@ def bord(e: Emprise, x: float, y: float) -> Tuple[float, float, float]:
     u, v = dx * c + dy * s, -dx * s + dy * c
     uc, vc = max(-e.demi_x, min(e.demi_x, u)), max(-e.demi_y, min(e.demi_y, v))
     return math.hypot(u - uc, v - vc), e.cx + uc * c - vc * s, e.cy + uc * s + vc * c
+
+
+def entree(e: Emprise, x0: float, y0: float, x1: float, y1: float, marge: float = 0.0) -> Optional[float]:
+    """Mètres faits sur le segment (x0, y0) -> (x1, y1) avant d'entrer dans le rectangle `e` élargi de `marge` m
+    de chaque côté (0 si le départ y est déjà) ; None s'il n'y entre pas (T166 : objet en travers)."""
+    c, s = math.cos(e.cap), math.sin(e.cap)
+    u, v = (x0 - e.cx) * c + (y0 - e.cy) * s, -(x0 - e.cx) * s + (y0 - e.cy) * c
+    du, dv = (x1 - x0) * c + (y1 - y0) * s, -(x1 - x0) * s + (y1 - y0) * c
+    debut, fin = 0.0, 1.0
+    for p, d, demi in ((u, du, e.demi_x + marge), (v, dv, e.demi_y + marge)):
+        if abs(d) < 1e-9:
+            if abs(p) > demi:
+                return None
+            continue
+        a, b = sorted(((-demi - p) / d, (demi - p) / d))
+        debut, fin = max(debut, a), min(fin, b)
+    return debut * math.hypot(du, dv) if debut <= fin else None

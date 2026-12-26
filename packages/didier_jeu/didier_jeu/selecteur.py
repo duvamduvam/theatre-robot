@@ -144,7 +144,7 @@ from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
 from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
-                                        CHAT_MOVE_REPLY_DERNIERE)
+                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE)
 from theatre_contrats import seance
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
@@ -855,7 +855,13 @@ class Selecteur:
                 e.approche["derniere"] = derniere if isinstance(derniere, bool) else None
             return
         raison = payload.get("reason")
+        if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
+            self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
+        if e.approche is None or e.approche["rang"] <= 1:    # étape suivante : la précédente est arrivée, rien ne roule
+            self._arreter_precedent("ordre refusé")
         if e.approche is not None:
+            if e.approche["rang"] <= 1:       # T166 : jamais parti, il n'est pas plus loin de sa route qu'avant
+                self._rendre_depart(e, now)
             # Étape refusée : la suite, déjà « acceptée » pour la bouche, est ABANDONNÉE (elle a pu rouler).
             self._abandonner_approche(e, corps_etat.raison_etape(effet), now,
                                       f"le régisseur refuse l'étape {e.approche['rang']} ({effet})")
@@ -1206,7 +1212,8 @@ class Selecteur:
         geste = None
         if g is not None and (g["etat"] == corps_etat.GESTE_EN_COURS
                               or now - g["t"] <= corps_etat.GESTE_MEMOIRE_S + EPS):
-            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"))
+            geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"),
+                                     g.get("obstacle"))
         return corps_etat.etablir(corps_etat.Faits(
             route_state=self.route_state, corps_sur=self.corps_sur, seance_connue=self.seance_connue,
             en_seance=self.en_seance, arret_vocal=self.arret_vocal, verrou=self.verrou,
@@ -1309,6 +1316,7 @@ class Selecteur:
             self._arret_lubie_sans_pivot(e, "le régisseur n'a pas répondu au pivot", now)
         if e.candidat.deplacement and e.candidat.action != "repartir" and not e.accuse \
                 and now - e.t_etape > self.r.get("durees_s.deplacement_accuse") + EPS:
+            self._arreter_precedent("ordre sans réponse du régisseur")
             if e.approche is not None:
                 self._abandonner_approche(e, "sans_suite", now, f"le régisseur n'a pas donné suite à l'étape "
                                           f"{e.approche['rang']}")
@@ -1448,6 +1456,8 @@ class Selecteur:
         return True
 
     def _desarmer_reprise(self, pourquoi: str) -> None:
+        if self.en_cours is not None and self.en_cours.approche is not None:    # T166 : ni celle qu'un refus rendrait
+            self.en_cours.approche["avant"] = (self.en_cours.approche["avant"][0], None)
         if self.reprise is not None:
             self.reprise = None
             self._journal("reprise_annulee", f"{pourquoi} → il ne repartira pas de lui-même")
@@ -1817,9 +1827,10 @@ class Selecteur:
         """« Aller voir » de David (bouche, ou va_la de la console depuis T158) au-delà de la portée : la suite
         commence (docstring de module, APPROCHE PAR ÉTAPES). Le geste suivi reste `demande`, origine comprise."""
         e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
-                                                       "derniere": None, "demande": demande})
-        self.en_cours = e
+                                                       "derniere": None, "demande": demande,
+                                                       "avant": (self.loin_de_sa_route, self.reprise)})
         self._desarmer_reprise("approche par étapes : seul David le relancera")
+        self.en_cours = e
         self.loin_de_sa_route = True
         self._noter_geste(demande, corps_etat.GESTE_EN_COURS, None, None, now)
         self._journal("approche", f"« {o.nom} » est {tableau_objets.ou_dit(o) or 'loin'}, au-delà de "
@@ -1836,6 +1847,21 @@ class Selecteur:
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None
         e.fin_prevue = now + self.r.get("durees_s.deplacement_max")    # borne de CETTE étape
         self.sorties.append(("chat_move", etape))
+
+    def _arreter_precedent(self, pourquoi: str) -> None:
+        """T166 : l'ordre sans effet en remplaçait un autre, qui roule encore : stop. Rien ne roule sans
+        engagement suivi."""
+        if self.route_state == "goto":
+            self.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            self._journal("relais_stop", f"{pourquoi} alors que le précédent roulait encore → il s'arrête",
+                          source="refus", origine=DIDIER)
+
+    def _rendre_depart(self, e: Engagement, now: float) -> None:
+        """Première étape refusée par le régisseur (T166) : loin_de_sa_route et la reprise d'avant la suite
+        reviennent, comme pour un geste simple refusé (silence recompté ; jamais sous un verrou de David)."""
+        self.loin_de_sa_route, reprise = e.approche["avant"]
+        if reprise is not None and self.reprise is None and not self.verrou_david:
+            self.reprise = dict(reprise, silence_depuis=now)
 
     def _approche_suivante(self, e: Engagement, now: float) -> None:
         """Une étape (pas la dernière) est arrivée : le tableau est RELU, et la suite ne continue
