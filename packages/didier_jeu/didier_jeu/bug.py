@@ -7,9 +7,11 @@ jeu, puis retour au repos. Le sélecteur ne garde que le branchement (Selecteur.
 _suivre_bug, _suivre_bug_a_la_main).
 
 - JAMAIS PENDANT QUE LA ROUTE OU UN GESTE ROULE (B5b, étude bugs §11.3). En route, l'annonce finie, le
-  sélecteur demande l'arrêt au régisseur (« stop » d'origine « didier », sans verrou), attend
-  l'immobilité MESURÉE (bug.arret_max_s au plus, sinon pas de bug), puis lance ; la reprise armée par cet
-  arrêt attend la fin du bug. Un geste (route_state « goto ») n'est jamais arrêté pour un bug choisi ici.
+  sélecteur demande au régisseur la HALTE (theatre_contrats.chat_move.CHAT_MOVE_HALTE_CMD : la route est quittée,
+  comme pour le pivot d'une lubie ; sous un « stop » elle tiendrait les roues à zéro et le bug jouerait
+  sans elles), attend l'immobilité MESURÉE, puis lance ; refus, ou rien au bout de bug.arret_max_s : pas de
+  bug, il continue sa route. La reprise armée par cette halte attend la fin du bug. Un geste (route_state
+  « goto ») n'est jamais arrêté pour un bug choisi ici.
   Cet arrêt compte parmi les arrêts de Didier (refractaire_s.arret_didier).
 
 - INTERRUPTEUR (`allume`, décision de David du 22/11) : éteint au démarrage et à tout verrou du corps
@@ -24,9 +26,10 @@ _suivre_bug, _suivre_bug_a_la_main).
 - COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
   parole entendue, départ de la route ou d'un geste, avance ou recul mesuré (bug.avance_max_ms ; tourner
   est attendu : le bug pivote), fin de séance.
-- LANCÉ À LA MAIN (page scène), vu par animation_state : s'il roule, le même arrêt est demandé tout de
-  suite, un geste de David compris (suspendu, repris après). Coupé par tout stop, ordre de David (Route
-  OFF comprise) ou verrou du corps sûr reçu depuis son début, ou dans les STOP_AVANT_S d'avant : le stop et le
+- LANCÉ À LA MAIN (page scène), vu par animation_state : si la route roule, la même halte est demandée tout de
+  suite (refusée ou sans suite, le bug est coupé) ; pendant un geste de David, un « stop » (suspendu, repris
+  après). Coupé si la route repart ensuite (curseur, Route ON) : jamais rouler en jouant. Coupé par tout
+  stop, ordre de David (Route OFF comprise) ou verrou du corps sûr reçu depuis son début, ou dans les STOP_AVANT_S d'avant : le stop et le
   lancement ont pu se croiser. Coupé aussi par une avance ou un recul mesuré, sauf le temps du freinage
   qu'on vient de demander (bug.arret_max_s au plus) ; sans mesure (vrai robot), cette coupure-là n'existe pas.
   Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent. Il compte dans la fréquence et
@@ -48,9 +51,12 @@ from typing import Callable, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
 from theatre_contrats.bugs_joues import BugJoue
+from theatre_contrats.chat_move import CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DIDIER
 
 ACTION = "bug"
 MARQUEUR = "BUG JOUÉ"                         # page (jeu/intention) et journal : jamais pris pour une panne
+HALTE = {"cmd": CHAT_MOVE_HALTE_CMD, "origine": CHAT_MOVE_ORIGINE_DIDIER}   # au régisseur, telle quelle
+ARRETER, COUPER = "arreter", "couper"        # bug lancé à la main : que faire s'il roule (Bugs.depart)
 CHAT_OCCUPE = ("thinking", "speaking")       # chat_state (chat_node) ; listening et off laissent jouer
 # Fin vue un peu avant la durée du fichier (transport, tick de 50 ms) : fini, pas coupé.
 FIN_TOLERANCE_S = 0.5
@@ -65,7 +71,7 @@ class Faits:
     """Ce que le sélecteur sait à cet instant."""
     seance: bool
     a_l_arret: bool
-    en_route: bool                # la route roule, sans arrêt posé (ni geste, ni manœuvre)
+    en_route: bool                # la route roule, sans arrêt posé (ni geste, ni manœuvre), ou la halte se fait
     verrou: bool                  # verrou de David (stop, Route OFF)
     corps_libre: bool             # corps sûr reçu et armé
     occupe: bool                  # action ou ordre engagé, hors ce bug
@@ -91,12 +97,13 @@ class Bugs:
         self._en_scene: Optional[Tuple[BugJoue, float]] = None
         self._dernier: Optional[Tuple[BugJoue, str, float]] = None   # (bug, fini | coupe, t)
         self._a_la_main = False                     # celui en scène ne vient pas du sélecteur, et n'est pas coupé
-        self._arret_demande = False                 # bug lancé à la main : l'arrêt de la route est demandé
-        self._freine: Optional[float] = None        # le même : t de cette demande, tant qu'il n'est pas arrêté
+        self._roulait: Optional[bool] = None        # bug lancé à la main : roulait-il (None : à son lancement)
+        self._freine: Optional[float] = None        # le même : t de l'arrêt demandé, tant qu'il n'est pas arrêté
+        self._halte: Optional[float] = None         # t de la halte demandée, tant que la route n'est pas quittée
 
     # ---------------------------------------------------------------- ce qui arrive
     def stop(self, now: float, de_david: bool) -> None:
-        self._t_coupe = now
+        self.ordre(now)
         if de_david:
             self._t_stop = now
 
@@ -114,7 +121,28 @@ class Bugs:
         return etait
 
     def ordre(self, now: float) -> None:
-        self._t_coupe = now
+        """Coupe le bug ; ce qui suit (état, refus) n'est plus l'affaire d'une halte demandée avant."""
+        self._t_coupe, self._halte = now, None
+
+    def halte_demandee(self, now: float) -> None:
+        self._halte = now
+
+    def halte_finie(self) -> None:
+        self._halte = None
+
+    @property
+    def en_halte(self) -> bool:
+        return self._halte is not None
+
+    def halte_sans_suite(self, now: float) -> bool:
+        return self._halte is not None and now - self._halte >= self.r.get("bug.arret_max_s") - EPS
+
+    def route(self, avant: Optional[str], etat: Optional[str]) -> None:
+        """route_state : la halte est faite dès que la route est quittée (`arrived`, `off`), ou qu'on l'a
+        rallumée pendant elle ; un « on » redit avant elle ne dit rien. Entre deux ticks, elle a pu être quittée
+        PUIS rallumée : `depart` doit voir ce second départ."""
+        if etat != "goto" and (etat != "on" or avant == "goto"):
+            self._halte, self._roulait = None, False
 
     def parole(self, now: float) -> None:
         self._t_parole = now
@@ -143,7 +171,7 @@ class Bugs:
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)
         # Un lancement jamais vu se périme : le même bug, lancé plus tard de la page, est à la main.
         le_sien = self._lance is not None and self._lance[0] == nom and now - self._lance[1] < FIN_ATTENDUE_S
-        self._a_la_main, self._arret_demande, self._freine = not le_sien, False, None
+        self._a_la_main, self._roulait, self._freine = not le_sien, None, None
         if self._a_la_main:
             self._joues.append((now, nom))
         self._lance = None
@@ -160,12 +188,16 @@ class Bugs:
         return self._en_scene is not None and self._t_coupe is not None \
             and self._t_coupe >= self._en_scene[1] - STOP_AVANT_S
 
-    def arret_a_demander(self, roule: bool, now: float) -> bool:
-        """Bug lancé à la main : faut-il demander l'arrêt ? Une fois par départ de la route ou d'un geste."""
-        demander, self._arret_demande = roule and not self._arret_demande, roule
-        if demander:
+    def depart(self, roule: bool, now: float) -> Optional[str]:
+        """Bug lancé à la main : ARRETER s'il roulait (route ou geste) à son lancement, une fois ; COUPER si la
+        route repart ensuite. La route quittée, il roule encore un instant : `_freine` le laisse freiner."""
+        avant, self._roulait = self._roulait, roule
+        if not roule or avant:
+            return None
+        if avant is None:
             self._freine = now
-        return demander
+            return ARRETER
+        return COUPER
 
     def avance(self, now: float) -> bool:
         """Bug lancé à la main : il avance ou recule, mesuré, alors qu'il s'est arrêté ou aurait dû."""

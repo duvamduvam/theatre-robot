@@ -120,6 +120,8 @@ OBJECTS_TOPIC = "rehearsal/objects"
 # route_driver produit le Twist (sortie UNIQUE cmd_vel_follow, prio 20).
 ROUTE_GOTO_TOPIC = "route_goto"
 ROUTE_GOTO_CANCEL = "cancel"
+# Halte (bugs joués B5b, 26/12) : quitter la route sans aller nulle part (goto.HaltOrder), `arrived` au tick suivant.
+ROUTE_GOTO_HALTE = {"halt": True}
 # Issue d'une manœuvre (route_driver -> régisseur, revue M1) : StringTime JSON
 # {"name", "result": "arrived"|"aborted", "reason", "travelled"}, VOLATILE —
 # le DÉTAIL (timeout, max_travel, stalled, cancelled…) pour le journal ; la

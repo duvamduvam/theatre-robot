@@ -681,6 +681,7 @@ class Selecteur:
             if self.loin_de_sa_route:
                 self.loin_de_sa_route = False
                 self._journal("approche", "la route repart : il peut de nouveau reprendre de lui-même")
+        self.bugs.route(self.route_state, etat)
         self.route_state = etat
         e = self.en_cours
         if e is not None and etat == "goto":
@@ -785,6 +786,8 @@ class Selecteur:
         nom = payload.get("name") if isinstance(payload, dict) else None
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
             self.manoeuvre.issue()
+        if nom == bug.HALTE["cmd"]:
+            return      # la route quittée pour un bug joué : jamais l'arrivée d'un geste, même parti juste derrière
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
         if e.nom_ordre is not None and nom != e.nom_ordre:
@@ -833,6 +836,11 @@ class Selecteur:
         demande) : acceptée -> accusée (pas de faux « sans suite ») ; refusée
         -> l'engagement finit tout de suite, réfractaires et fatigue rendus."""
         if not isinstance(payload, dict) or payload.get("source") != "director":
+            return
+        if payload.get("demande") == bug.HALTE:
+            if payload.get("effect") != "accepted" and self.bugs.en_halte:
+                raison = payload.get("reason") or payload.get("effect")
+                self._halte_sans_effet(f"halte refusée par le régisseur ({raison})", now)
             return
         e = self.en_cours
         if e is not None and e.pivot is not None and payload.get("demande") == e.pivot:
@@ -1261,6 +1269,8 @@ class Selecteur:
         self._expirer(now)
         self._regard_du(now, fini=False)
         self.tableau(now)          # péremption du tableau journalisée à l'heure, pas à la 1re lecture
+        if self.bugs.halte_sans_suite(now):
+            self._halte_sans_effet("il ne s'est pas arrêté à temps", now)
         self._suivre_engagement(now)
         self._suivre_bug_a_la_main(now)
         self._ordre_console(now)
@@ -1352,7 +1362,8 @@ class Selecteur:
             seance=self.en_seance, verrou=self.verrou_david,
             # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit.
             a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
-            en_route=self.route_state == "on" and not self.arret_vocal,
+            en_route=(self.route_state == "on" and not self.arret_vocal) or (
+                self.route_state == "goto" and self.bugs.en_halte),
             sans_superviseur=self.superviseur_absent(),
             corps_libre=self.corps_sur is not None and not self.corps_sur.verrouille,
             occupe=self.ordre is not None or self.joue_avec is not None or (
@@ -1404,27 +1415,58 @@ class Selecteur:
         return False
 
     def _arreter_pour_un_bug(self, desc: str, now: float) -> None:
-        """L'arrêt de tout « stop » de Didier : sans verrou, reprise armée (elle attend la fin du bug)."""
-        self.relayer_stop(DIDIER, bug.ACTION, now)
+        """Sans verrou, reprise armée (elle attend la fin du bug). La route roule : une HALTE (règle dans bug.py) ;
+        un geste, une manœuvre, ou un état de séance illisible (sous un arrêt ? on ne sait pas) : un « stop »."""
+        e = self.en_cours
+        if self.bugs.en_halte:
+            return      # déjà demandée (un bug en remplace un autre)
+        manoeuvre = e is not None and (e.candidat.deplacement or (e.candidat.action == "lubie" and e.stop_envoye))
+        if self._faits_bug().en_route and self.seance_connue and not manoeuvre:
+            self.sorties.append(("chat_move", dict(bug.HALTE)))
+            self.bugs.halte_demandee(now)
+            self.ordre = self.leader = None
+            if e is not None and e.candidat.action == "lubie":
+                self._annuler(now, "un bug joué passe devant")
+            self._armer_reprise(now, "il s'est arrêté pour un bug joué", genre=corps_etat.DIDIER_STOP)
+        else:
+            self.relayer_stop(DIDIER, bug.ACTION, now)
         self.pourquoi_courant = f"{bug.MARQUEUR} : il s'arrête d'abord ({desc})"
         self._journal("arret_didier", self.pourquoi_courant, kind=bug.ACTION)
         self._publier_intention(now)
 
+    def _halte_sans_effet(self, pourquoi: str, now: float) -> None:
+        """Halte refusée ou sans suite : pas de bug, il continue sa route, et rien n'est à reprendre."""
+        self.bugs.halte_finie()
+        if self.route_state == "on":
+            self._desarmer_reprise(pourquoi)
+        e = self.en_cours
+        if e is not None and e.candidat.action == bug.ACTION and not e.lance:
+            self._annuler(now, f"{bug.MARQUEUR} annulé : {pourquoi}")
+        self._couper_bug_a_la_main(pourquoi, now)
+
+    def _couper_bug_a_la_main(self, raison: str, now: float) -> None:
+        b = self.bugs.a_la_main(now)
+        if b is not None:
+            self.bugs.coupe()
+            self.sorties.append(("animation", False))
+            self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
+
     def _suivre_bug_a_la_main(self, now: float) -> None:
-        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, ou s'il avance ; s'il roule,
-        route ou geste, l'arrêt est demandé, une fois par départ."""
+        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance ou si la route repart ;
+        s'il roulait à son lancement, route ou geste, l'arrêt est demandé (Bugs.depart)."""
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
         raison = "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None
         if raison is None:
-            if self.bugs.arret_a_demander(self.route_state == "goto" or self._faits_bug().en_route, now):
+            depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
+            if depart == bug.ARRETER:
                 self._arreter_pour_un_bug(b.desc, now)
-            raison = "il avance ou recule" if self.bugs.avance(now) else None
+            # État de séance illisible : on ne sait pas s'il est retenu, seule la mesure le dit.
+            repart = depart == bug.COUPER and self.seance_connue
+            raison = "sa route repart" if repart else "il avance ou recule" if self.bugs.avance(now) else None
         if raison is not None:
-            self.bugs.coupe()
-            self.sorties.append(("animation", False))
-            self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
+            self._couper_bug_a_la_main(raison, now)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:
         etape = e.etapes.pop(0)

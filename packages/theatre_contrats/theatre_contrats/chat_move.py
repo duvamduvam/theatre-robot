@@ -54,6 +54,12 @@ CHAT_MOVE_TOUR_CMD = "tour_de"
 # de -90° (le LLM invente un angle). Le LLM ne devine plus d'angle pour un objet qu'il nomme.
 # Chaîne gravée des deux côtés.
 CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
+# HALTE (bugs joués B5b, 26/12, étude bugs §11.3) : Didier quitte sa route avant un bug joué.
+# {"cmd": "halte", "origine": "didier"}, du SÉLECTEUR au régisseur seulement : la bouche et la page ne peuvent
+# pas la demander (absente de repertoire.COMMANDES_REGISSEUR et de console.CMDS). Une manœuvre vide : zéro
+# franc, puis `arrived`, sans regarder la pose. Pas un « stop » : sous un stop la route reste « on » et
+# publie un zéro continu au-dessus des roues du bug. Ce texte est aussi le NOM de la manœuvre (route_goto_result).
+CHAT_MOVE_HALTE_CMD = "halte"
 # Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
 # regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
 # lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),
@@ -119,6 +125,10 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
+# Refus d'une halte (CHAT_MOVE_HALTE_CMD) par le régisseur, `reason` = une des raisons : la route ne roule pas,
+# un arrêt est déjà posé, David l'a coupée, une manœuvre est ordonnée, ou la demande ne vient pas de Didier.
+CHAT_MOVE_REPLY_HALTE_REFUSEE = "halte_refusee"
+CHAT_MOVE_REPLY_HALTE_RAISONS = ("origine", "route_off_par_david", "arret_pose", "pas_en_route", "manoeuvre")
 # « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »
 # puis « je suis tout contre » après 0,24 m ; relecture adverse C2 et décision du 14/12) : UN SEUL
 # endroit en décide, le SÉLECTEUR, sur le tableau (objets.deja_la). Il répond alors à la bouche

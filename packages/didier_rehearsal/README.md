@@ -252,6 +252,17 @@ Tests : `test_goto.py`, `test_route_objects.py`, `test_director_goto.py`
 (purs), `test_route_driver_goto.py`, `test_director_node_goto.py` (nodes,
 rclpy simulé). Passe de mutation listée en tête de chaque fichier.
 
+## Halte avant un bug joué (B5b, étude bugs §11.3, 26/12)
+
+`{"cmd": "halte", "origine": "didier"}` sur `jeu/chat_move`, du sélecteur seul. Le régisseur l'accepte si la
+route est « on », sans arrêt posé, sans `off` de David ni manœuvre déjà ordonnée (`decisions_gestes.refus_halte`),
+en séance ou non ; sinon il répond `halte_refusee` + raison (`corps_indisponible` si route_driver est mort).
+Acceptée, elle suit le chemin de tout geste : `route_goto` `{"halt": true}` -> route_driver coupe le suivi, envoie
+UN zéro, dit `goto` puis `arrived` au tick suivant, **sans attendre de pose**, et se tait : les roues d'une séquence
+passent alors le mux, ce qu'un « stop » interdit (zéro continu, « held », inchangé). Le « go » d'après rejoint la
+route comme après toute manœuvre ; un geste du curseur aussi (le sélecteur coupe alors le bug).
+Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests : `test_halte.py`.
+
 ## Lot M2 — gestes chiffrés (spec `docs/spec-aller-voir.md` §7, 31/10)
 
 Décision de David : des gestes GÉNÉRAUX CHIFFRÉS (composables plus tard par

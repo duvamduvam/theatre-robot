@@ -137,7 +137,8 @@ from theatre_interfaces.msg import StringTime
 # même try) : chaque except est gardé tel quel, le comportement ne bouge pas.
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
-from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
+from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_HALTE_CMD,
+                                        CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_HALTE_REFUSEE,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
                                         CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
                                         CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
@@ -146,13 +147,13 @@ from theatre_contrats.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
                                        OBJECTS_TOPIC, ODOM_TOPIC,
-                                       RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
+                                       RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
                                               decide_tour, decide_turn, decide_turn_to, arret_aller_voir, objet_en_travers,
                                               flanc_corps_sur_m, garde_corps_sur_m, goto_order, move_reply, objects_payload,
-                                              ordre_deja_la, rang_etape, BORD_DU_CHEMIN)
+                                              ordre_deja_la, rang_etape, refus_halte, BORD_DU_CHEMIN)
 from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
@@ -581,7 +582,10 @@ class DirectorNode(Node):
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
             geste = gestes.get(cmd.get("cmd")) if isinstance(cmd, dict) else None
-            if geste is not None:
+            if isinstance(cmd, dict) and cmd.get("cmd") == CHAT_MOVE_HALTE_CMD:
+                if not self._corps_indisponible(cmd, origine):
+                    self._halte(cmd, origine)
+            elif geste is not None:
                 if not self._geste_refuse(cmd, origine) and not self._corps_indisponible(cmd, origine):
                     geste(cmd)
             else:
@@ -841,6 +845,18 @@ class DirectorNode(Node):
                     name=decision.name if decision.effect == "accepted" else None)
         if decision.effect == "accepted":
             self._accept_maneuver(decision.name, decision.order, CHAT_MOVE_TOUR_CMD, now)
+
+    def _halte(self, intent: dict, origine):
+        """Halte avant un bug joué (B5b, 26/12 ; règle : decisions_gestes.refus_halte). Acceptée, c'est une
+        manœuvre ordinaire : la route est quittée, le « go » d'après rejoint (GotoPolicy)."""
+        raison = refus_halte(origine, off_by_david=self._off_by_david(), arret_pose=self.voice.hold_before is not None,
+                             latched_state=self.reenable.latched_state, manoeuvre=self.goto_policy.owned)
+        effet = "accepted" if raison is None else CHAT_MOVE_REPLY_HALTE_REFUSEE
+        self.log(CHAT_MOVE_HALTE_CMD, {"effect": effet, "origine": origine, **({"reason": raison} if raison else {})})
+        self._reply(intent, effet, raison, name=CHAT_MOVE_HALTE_CMD if raison is None else None)
+        if raison is None:
+            self._accept_maneuver(CHAT_MOVE_HALTE_CMD, json.dumps(ROUTE_GOTO_HALTE), CHAT_MOVE_HALTE_CMD,
+                                  time.monotonic(), pivot_lubie=True)
 
     def _accept_maneuver(self, name: str, order: str, by: str, now: float, pivot_lubie: bool = False):
         """Manœuvre ACCEPTÉE (aller voir, tourner, avancer, tour, se tourner vers) : comme un

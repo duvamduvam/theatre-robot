@@ -631,7 +631,7 @@ class GotoPolicy:
 
     def __init__(self):
         self._name: str | None = None
-        self._pivot_lubie = False           # la manœuvre est le pivot d'une lubie (go différé permis)
+        self._pivot_lubie = False           # pivot d'une lubie, ou halte d'un bug joué (go différé permis)
         self._go_differe: str | None = None  # origine du « go » retenu, None = aucun
         self._issue: str | None = None      # raison de route_goto_result pour NOTRE manœuvre
         self._seen_goto = False
@@ -644,7 +644,8 @@ class GotoPolicy:
         return self._name
 
     def accept(self, name: str, *, pivot_lubie: bool = False) -> None:
-        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur (cf. GO DIFFÉRÉ)."""
+        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur, ou la halte avant un bug
+        joué (cf. GO DIFFÉRÉ)."""
         self._reset(name)
         self._pivot_lubie = pivot_lubie
 

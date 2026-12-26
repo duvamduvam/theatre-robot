@@ -69,9 +69,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     de nouveau à tout verrou du corps sûr (arrêt d'urgence compris). Éteint : ni annonce ni bug lancé
     par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
     basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
-  - *En route* (B5b) : l'annonce finie, il demande l'arrêt (« stop » d'origine `didier`), attend d'être
-    immobile (3 s au plus, sinon pas de bug), puis joue ; il repart par la reprise armée à cet arrêt,
-    jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
+  - *En route* (B5b) : l'annonce finie, il demande au régisseur une **halte** (`{"cmd": "halte", "origine":
+    "didier"}` : la route est quittée, comme pour le pivot d'une lubie, et les roues du bug passent), attend d'être
+    immobile (3 s au plus), puis joue. Refusée ou sans suite : pas de bug, il continue sa route. Il repart par la
+    reprise armée à cet arrêt, jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
     pendant un geste ou une manœuvre (`goto`).
   - *Permis* : interrupteur allumé, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
     ou route à l'arrêt (`off`, `arrived`, ou `on` sous un
@@ -87,8 +88,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     attendu, le bug pivote) ou la fin de séance. Le stop ou l'ordre part toujours sans
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
-  - *Lancé à la main* (page) pendant que la route ou un geste roule : le sélecteur demande le même arrêt dès
-    `animation_state` (un geste de David est suspendu, repris après). Tout stop, ordre de David (Route OFF
+  - *Lancé à la main* (page) pendant que la route roule : le sélecteur demande la même halte dès
+    `animation_state` ; refusée ou sans suite en 3 s, le bug est coupé. Pendant un geste de David : un « stop »
+    (geste suspendu, repris après), le bug joue sans roues. La route repart en plein bug (curseur, Route ON) :
+    le bug est coupé, elle n'est pas retenue. Tout stop, ordre de David (Route OFF
     comprise) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
@@ -98,9 +101,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
   - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
     de tout bug en scène.
-  - ⚠️ *Limite connue* : sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow`
-    (`route_driver`, « held »), au-dessus des séquences au mux : les roues du bug restent alors à zéro. À trancher (T186).
-  - Seule sortie vers le régisseur : ce « stop ». Tests : `test/test_bug.py` ; repos du visage et des lumières après
+  - Sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow` (`route_driver`, « held »),
+    au-dessus des séquences au mux : un bug lancé de la page y joue sans roues. Voulu (étude §11.3).
+  - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
+    halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
 - Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
   `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
