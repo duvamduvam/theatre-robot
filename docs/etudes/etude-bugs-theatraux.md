@@ -242,7 +242,8 @@ le corps sûr puis par l'arbitre des vitesses, sous la télécommande, le pilota
 | Dernière image des roues | zéro | contrat |
 | Rotation d'un seul tenant | un tour au plus | contrat (durée × consigne) |
 | Avant un bug en marche, Didier quitte sa route par une halte, pas par un « stop » | voir « Halte » ci-dessous | sélecteur (demande), régisseur (arbitre), pilote de route (exécute) |
-| Obstacle ou personne dans la zone d'arrêt, arrêt d'urgence, corps sûr verrouillé | les roues ne tournent pas, ou le bug ne part pas | corps sûr, inchangé |
+| Arrêt d'urgence, corps sûr verrouillé | les roues ne tournent pas, ou le bug ne part pas | corps sûr, inchangé |
+| Obstacle ou personne dans la zone d'arrêt | le corps sûr décide : pivot refusé si le cercle de pivot est touché, sinon ralenti à 0,3 rad/s (17° par seconde) ; l'angle joué est alors plus petit que l'angle écrit | corps sûr, inchangé |
 | « Stop », de n'importe qui | séquence coupée, roues à zéro en moins d'une demi-seconde | chaîne d'arrêt existante, à mesurer avec les roues |
 | Télécommande | passe devant le bug | arbitre des vitesses, inchangé |
 
@@ -268,6 +269,14 @@ quand la route roule. La reprise est celle d'après une lubie.
 
 Ce qui retient les roues ensuite ne change pas : corps sûr, arbitre des vitesses (une demi-seconde
 sans consigne), homme-mort. Si le pilote de route redémarre pendant le bug, il renaît éteint.
+
+**Relecture adverse du lot B5b (26/12) : non fusionnable, corrigé en deux lots.** Trois défauts
+bloquants, tous en sim : couper la route en plein bug de la page libérait ses roues ; un fichier
+aux images serrées passait le contrat et jouait près de cinq tours ; le champ `time` du message
+étirait un bug hors contrat. Le contrat juge désormais ce qui est joué : images espacées d'au
+moins 100 ms, cap cumulé à un tour au plus du départ, zéro final 200 ms avant la fin, aucune roue
+la première seconde. Toute commande de route de David coupe le bug. En sim, le lidar ne voit pas
+derrière : un pivot y part sans voir l'arrière, comme pour tout pivot du régisseur.
 
 Cas laissés tels quels, en connaissance de cause :
 
@@ -327,7 +336,7 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 | B7 | il part seul, même en marche | interrupteur allumé, Didier sur sa route : il s'arrête, joue, repart seul ; rien sous un verrou « stop » ni interrupteur éteint |
 | B8 | il pile | lancé pendant qu'il roule : vitesse nulle en moins de 1 s, avant le premier pivot |
 | B9 | il en parle | la consigne du bug arrive à la bouche (vérifié sur le message, pas sur la phrase dite) |
-| B10 | il ne force pas | un obstacle dans la zone d'arrêt : aucune rotation, le bug va au bout sans roues |
+| B10 | il ne force pas | un obstacle dans le cercle de pivot : aucune rotation, le bug va au bout sans roues ; un obstacle dans la zone d'arrêt mais hors du cercle : rotation à 0,3 rad/s au plus |
 
 ### 11.7 Lots
 
