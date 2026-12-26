@@ -18,13 +18,13 @@
 #      (le SON ENTENDU n'est pas vérifié : la sim de la fumée n'a pas de carte son)
 #   B3 visage et rubans affichent autre chose que « default »
 #   B4 il tourne d'au moins 20°, l'essieu à 0,15 m au plus, finit à 20° au plus de son cap (modulo
-#      360°), à l'arrêt
+#      360°, ramené à l'heure vraie si la sim traîne), à l'arrêt
 #   B5 durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à « default »
 #   B9 sa consigne arrive sur `chat_prompt`, une fois, à l'heure (aucune s'il n'en a pas d'écrite)
 #   B6 rejoué, « stop » de la console en plein pivot : roues à zéro en moins de 0,5 s, le reste au
 #      repos en moins de 1 s ; puis « go » et route coupée
 #   Les roues, bug lancé de la page : R2 route off (mesuré sur le premier bug) ; R3 pendant un geste
-#   (« avancer ») : sans roues ; R4 Route OFF et R5 curseur à 0 en plein pivot : zéro en 0,5 s
+#   (« avancer ») : arrêté d'abord, puis pivots purs ; R4 Route OFF et R5 curseur à 0 en plein pivot : zéro en 0,5 s
 #   jusqu'à la fin prévue ; R6 sous un « stop » : aucune rotation ; B10 obstacle (cylindre posé puis
 #   retiré) dans le cercle de pivot : la piste demande, les moteurs ne reçoivent rien.
 # Une séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : le bug
@@ -115,6 +115,7 @@ def sur_odom(m):
     releve.poses.append((t, p.x, p.y, cap))
     ts = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
     traces.append((ts, p.x, p.y, cap))
+    releve.temps_sim.append((t, ts))
     while len(traces) > 2 and traces[1][0] <= ts - v.VITESSE_BASE_S:
         traces.pop(0)
     if ts - traces[0][0] >= v.VITESSE_BASE_S:
@@ -462,7 +463,8 @@ if not tourner(15.0, lambda: dit.get("route") == "goto" and vx(0.5) and min(vx(0
 tourner(1.5, chaque=presence)     # plus de STOP_AVANT_S après son ordre : sinon il couperait le bug
 t0 = publier("animation", court)
 tourner(duree[court] + 2.0, chaque=presence)
-juge("R3 pendant un geste (%s)" % court, v.r3_geste(releve, court, t0, duree[court]))
+juge("R3 pendant un geste (%s)" % court, v.r3_geste(releve, court, t0, duree[court],
+                                                          v.pivots(sequences[court])[0][0]))
 stop_console()          # le geste suspendu ne doit pas repartir derrière
 go_console()
 couper_route()

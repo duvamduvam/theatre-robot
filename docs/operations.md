@@ -1938,7 +1938,7 @@ dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,
   pour un bug sans `direction`) ; **B6** rejoué, « stop » de la console en plein pivot : roues à zéro en
   moins de 0,5 s, le reste au repos en moins de 1 s.
 - **R1** route « on » et **R2** route « off » : pivots purs (ni consigne d'avance, ni avance mesurée) ;
-  **R3** pendant un geste « avancer » : à zéro en 1 s, le bug joue sans roues ; **R4** Route OFF et **R5**
+  **R3** pendant un geste « avancer » : à zéro avant le premier pivot, puis pivots purs ; **R4** Route OFF et **R5**
   curseur à 0 en plein pivot : zéro en 0,5 s jusqu'à la fin prévue ; **R6** bug de la page sous un
   « stop » : aucune rotation.
 - **B10** : un cylindre posé 0,62 m devant Didier (dans son cercle de pivot, retiré ensuite) : la piste

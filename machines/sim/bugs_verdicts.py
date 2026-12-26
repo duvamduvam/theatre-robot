@@ -63,6 +63,7 @@ class Releve:
         self.cmd = []         # (t, v, w)           cmd_vel : la consigne finale, envoyée aux moteurs
         self.demande = []     # (t, v, w)           cmd_vel_anim : ce que la piste roues demande
         self.poses = []       # (t, x, y, cap)      ground_truth/odom (base_link)
+        self.temps_sim = []   # (t, s de sim)       horloge de la sim, prise sur les positions
         self.vitesses = []    # (t, vx, w)          dérivées des positions (vitesse_entre)
         self.consignes = []   # (t, id du bug)      chat_prompt
         self.charges = []     # (t, fichier)        « load sound » au journal d'audio_node
@@ -261,6 +262,15 @@ def _pivote_a(r, t):
 RIEN = "rien mesuré (positions de la vérité terrain absentes ou arrêtées trop tôt)"
 
 
+def rythme(r, debut, fin):
+    """Secondes de sim par seconde vraie pendant le bug (1 sans mesure). Le bug se joue à l'heure vraie :
+    dans une sim à 85 %, un tour complet ne fait que 306° (« mise_a_jour », fumée du 26/12)."""
+    temps = _entre(r.temps_sim, debut, fin)
+    if len(temps) < 2 or temps[-1][0] - temps[0][0] < 1.0:
+        return 1.0
+    return min(1.0, max(0.5, (temps[-1][1] - temps[0][1]) / (temps[-1][0] - temps[0][0])))
+
+
 def b4_les_roues_jouent(r, debut, fin):
     limite = fin + DELAI_REPOS_FIN_S
     poses = _mesure(r, debut, limite)
@@ -270,10 +280,11 @@ def b4_les_roues_jouent(r, debut, fin):
     caps = cap_deplie(poses)
     excursion = max(abs(c) for c in caps)
     derive = derive_essieu(poses)
-    final = _ecart_cap(caps[-1], 0.0)
+    allure = rythme(r, debut, fin)
+    final = _ecart_cap(caps[-1] / allure, 0.0)     # le cap qu'il aurait à l'heure vraie
     encore = [v for v in a_la_fin if _bouge_encore(v)]
     detail = ("tourne de {:.0f}° (au moins {:g}), essieu à {:.3f} m au plus ({:g}), finit à {:.1f}° de son cap "
-              "({:g}), {}").format(excursion, EXCURSION_MIN_DEG, derive, DERIVE_MAX_M, final, CAP_FINAL_MAX_DEG,
+              "({:g}, sim à {:.0%}), {}").format(excursion, EXCURSION_MIN_DEG, derive, DERIVE_MAX_M, final, CAP_FINAL_MAX_DEG, allure,
                                    "bouge encore à la fin : vx {:.2f} m/s, {:.2f} rad/s".format(
                                        encore[-1][1], encore[-1][2]) if encore else "à l'arrêt à la fin")
     bon = (excursion >= EXCURSION_MIN_DEG and derive <= DERIVE_MAX_M and final <= CAP_FINAL_MAX_DEG
@@ -353,16 +364,24 @@ def roues_pivotent(r, depuis, jusqu):
     return avance <= 1e-6 and tourne_cmd > W_NULLE_RADS and vx <= VX_PIVOT_MAX_MS and w >= W_PIVOT_RADS, detail
 
 
-def r3_geste(r, nom, t0, duree_s):
-    """Bug lancé pendant un geste : le geste est suspendu, le bug joue sans roues."""
+def r3_geste(r, nom, t0, duree_s, premier_pivot_s):
+    """Bug lancé pendant un geste : le geste est abandonné, il s'arrête, PUIS pivote sur place (le pilote
+    de route se tait après un geste, comme route éteinte), et reste immobile à la fin."""
     if not any(vx >= V_NULLE_MS for _, vx, _ in _entre(r.vitesses, t0 - 1.0, t0)):
         return None, "le geste ne roulait pas quand le bug a été lancé"
     debut, fin = fenetre(r, nom, t0)
     if debut is None:
         return None, "le bug n'a pas été vu en scène"
-    if fin is not None and fin - debut < duree_s - TOL_DUREE_S:
-        return False, "coupé à {:.1f} s au lieu de {:g} s".format(fin - debut, duree_s)
-    return roues_a_zero(r, t0, debut + duree_s, ARRET_ROUTE_S)
+    if fin is None or fin - debut < duree_s - TOL_DUREE_S:
+        return False, "coupé avant sa fin ({:g} s)".format(duree_s)
+    pivot = debut + premier_pivot_s
+    zero = roues_a_zero(r, pivot - 0.35, pivot - 0.1, 0.0)     # 0,1 s de marge : deux topics, deux horloges
+    tourne = roues_pivotent(r, pivot, fin)
+    apres = roues_a_zero(r, fin, fin + ARRET_ROUTE_S, 0.0)
+    for titre, (bon, detail) in (("avant le pivot", zero), ("pendant", tourne), ("après", apres)):
+        if bon is not True:
+            return bon, "{} : {}".format(titre, detail)
+    return True, "arrêté avant le premier pivot, puis {}".format(tourne[1])
 
 
 def r_coupe_en_pivot(r, t_coupe, jusqu):

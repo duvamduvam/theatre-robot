@@ -212,23 +212,51 @@ def test_roues_pivotent():
     assert v.roues_pivotent(r, 10.0, 14.0)[0] is None
 
 
-def geste(arret=10.5, lance=True):
-    """Il avance à 0,2 m/s, le bug « essai » est lancé à 10,0, ses roues s'arrêtent à `arret`."""
-    r = releve(profil=lambda t: (0.2, 0.0) if t < arret else (0.0, 0.0))
+def geste(arret=10.4, lance=True, pendant=0.0, apres=0.0):
+    """Il avance à 0,2 m/s, le bug « essai » (pivots de 10,8 à 13,0) est lancé à 10,0, le geste s'arrête à
+    `arret` ; `pendant` : avance pendant les pivots ; `apres` : rotation une fois le bug fini."""
+    def profil(t):
+        if t < arret:
+            return 0.2, 0.0
+        if t >= 14.0:
+            return 0.0, apres
+        vx, w = aller_retour(t)
+        return (pendant if w else 0.0), w
+    r = releve(profil=profil)
     if not lance:
         r.etats = []
     return r
 
 
+def r3(r):
+    return v.r3_geste(r, "essai", 10.0, 4.0, 0.8)
+
+
 def test_r3_geste():
-    assert v.r3_geste(geste(), "essai", 10.0, 4.0)[0] is True
-    assert v.r3_geste(geste(arret=10.99), "essai", 10.0, 4.0)[0] is True
-    assert v.r3_geste(geste(arret=11.2), "essai", 10.0, 4.0)[0] is False
-    assert v.r3_geste(geste(arret=9.0), "essai", 10.0, 4.0)[0] is None        # le geste ne roulait pas
-    assert v.r3_geste(geste(lance=False), "essai", 10.0, 4.0)[0] is None
+    assert r3(geste())[0] is True, r3(geste())
+    for faux, motif in ((geste(arret=10.7), "avant le pivot"), (geste(pendant=0.1), "pendant"),
+                        (geste(apres=0.7), "après")):
+        bon, detail = r3(faux)
+        assert bon is False and detail.startswith(motif), detail
+    assert r3(geste(arret=9.0))[0] is None        # le geste ne roulait pas
+    assert r3(geste(lance=False))[0] is None
+    sans_roues = releve(profil=lambda t: (0.2, 0.0) if t < 10.4 else (0.0, 0.0))
+    assert r3(sans_roues)[0] is False
     coupe_court = geste()
     coupe_court.etats = [(5.0, ""), (10.0, "essai"), (11.0, "")]
-    assert v.r3_geste(coupe_court, "essai", 10.0, 4.0)[0] is False      # il devait jouer sans roues, pas tomber
+    assert r3(coupe_court)[0] is False
+
+
+def test_b4_ramene_le_cap_a_l_heure_vraie():
+    """Fumée du 26/12 : un tour complet mesuré 306° dans une sim à 85 %."""
+    r = releve(profil=tourne(153.0, 153.0))
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+    r.temps_sim = [(p[0], 100.0 + 0.85 * p[0]) for p in r.poses]
+    bon, detail = v.b4_les_roues_jouent(r, 10.0, 14.0)
+    assert bon is True and "finit à 0.0°" in detail and "sim à 85%" in detail
+    r = releve(profil=tourne(60.0, -20.0))        # de travers : une sim lente ne l'excuse pas
+    r.temps_sim = [(p[0], 0.85 * p[0]) for p in r.poses]
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
 
 
 def coupure_en_pivot(arret):

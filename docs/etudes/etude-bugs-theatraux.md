@@ -280,7 +280,9 @@ derrière : un pivot y part sans voir l'arrière, comme pour tout pivot du régi
 
 Cas laissés tels quels, en connaissance de cause :
 
-- Bug lancé de la page pendant un geste (« aller voir ») : le geste est suspendu, le bug joue.
+- Bug lancé de la page pendant un geste (« aller voir ») : le geste est suspendu, le bug joue AVEC
+  ses roues, une fois arrêté. Écrit d'abord « sans roues », à tort : le pilote de route ne tient un zéro que
+  sur sa route ; un geste abandonné, il se tait, comme route éteinte (mesuré en fumée le 26/12).
 
 **Après un STOP de David, ou curseur de vitesse à 0 : aucun bug**, même cliqué par lui, jusqu'à son
 GO (ou jusqu'à ce que le curseur remonte). Une Route OFF seule coupe le bug en cours, mais
@@ -339,7 +341,7 @@ plus d'une demi-seconde. Un bras levé bouge, ou les deux le sont.
 | B10 | il ne force pas | un obstacle dans le cercle de pivot : aucune rotation, le bug va au bout sans roues ; un obstacle dans la zone d'arrêt mais hors du cercle : rotation à 0,3 rad/s au plus (cette seconde moitié n'est pas éprouvée) |
 
 Ajouté par la relecture de sécurité, mesuré sur `cmd_vel` et sur la vitesse vraie, bug lancé de la
-page : route « on » (R1) et « off » (R2) : pivots purs ; pendant un geste (R3) : aucune roue ; Route
+page : route « on » (R1) et « off » (R2) : pivots purs ; pendant un geste (R3) : arrêté, puis pivots purs ; Route
 OFF (R4) ou curseur à 0 (R5) en plein pivot : zéro en moins de 0,5 s jusqu'à la fin prévue ; sous un
 « stop » (R6) : aucune rotation. L'épreuve est refaite (lot B5e) ; détail dans
 [`../operations.md`](../operations.md).
