@@ -10,7 +10,9 @@ n'est pas touché, et rien de ceci ne part sur un Pi (machines/sim/ seulement).
 QUOI : lit `-r` (taux) et `-c` (voies) comme arecord, écrit des trames S16_LE nulles de 20 ms
 cadencées sur l'horloge monotone (un ALSA `null` débite sans fin : 9 Go en 3 s, mesuré le
 16/12). Un fichier déposé dans DIT (S16_LE mono au taux du micro) est « dit » une fois, puis effacé :
-c'est ainsi qu'un essai parle à Didier sans micro (T188, couper la parole). SIGTERM (mic.stop) et tube fermé : sortie propre.
+c'est ainsi qu'un essai parle à Didier sans micro (T188, couper la parole). Il se déroule à l'heure
+murale, micro fermé compris : comme en vrai, ce qui est dit pendant une coupure est perdu, la
+suite non. SIGTERM (mic.stop) et tube fermé : sortie propre.
 """
 import os
 import signal
@@ -22,22 +24,36 @@ signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 
 DIT = "/tmp/micro-dit.raw"
+DEBUT = DIT + ".debut"
 
 
 def _option(args: list, nom: str, defaut: int) -> int:
     return int(args[args.index(nom) + 1]) if nom in args else defaut
 
 
+def _bande(taux: int):
+    """DIT ouvert là où il en est ; son début est la date du fichier DEBUT. None = rien à dire."""
+    if not os.path.exists(DIT):
+        return None
+    if not os.path.exists(DEBUT):
+        open(DEBUT, "w").close()
+    bande = open(DIT, "rb")
+    bande.seek(int(max(0.0, time.time() - os.path.getmtime(DEBUT)) * taux) * 2)
+    return bande
+
+
 def main(args: list) -> None:
     taux, voies = _option(args, "-r", 8000), _option(args, "-c", 1)
     trame = bytes(taux * voies * 2 // 50)   # 20 ms, 2 octets par échantillon
-    sortie, t, dit = sys.stdout.buffer, time.monotonic(), b""
+    sortie, t, bande = sys.stdout.buffer, time.monotonic(), None
     while True:
-        if not dit and voies == 1 and os.path.exists(DIT):
-            with open(DIT, "rb") as f:
-                dit = f.read()
+        if bande is None and voies == 1:
+            bande = _bande(taux)
+        parole = bande.read(len(trame)) if bande else b""
+        if bande and not parole:
+            bande = None
             os.remove(DIT)
-        parole, dit = dit[:len(trame)], dit[len(trame):]
+            os.remove(DEBUT)
         sortie.write(parole.ljust(len(trame), b"\0"))
         sortie.flush()
         t += 0.02

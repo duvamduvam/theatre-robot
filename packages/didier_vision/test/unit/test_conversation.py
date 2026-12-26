@@ -27,6 +27,7 @@ from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai import conversation as conversation_module
 from didier_vision.ai import outils
+from didier_vision.ai.ecoute_garde import EcouteGarde
 from didier_vision.ai.conversation import ConversationEngine, has_usable_text
 from didier_vision.ai.move_task import MoveTask, Suite
 from theatre_contrats.corps_etat import Geste
@@ -4190,6 +4191,41 @@ def test_coupe_parole_stop_dit_apres_la_phrase_arrete(timeline, deja_en_train):
     engine, ordres = _deux_phrases(timeline, "Stop !", deja_en_train=deja_en_train)
     assert ordres == [STOP_DAVID]
     assert engine._parole is None       # « Va voir le banc » n'est pas servi après l'arrêt
+
+
+@pytest.mark.parametrize("seconde, ordres_attendus, parole", [
+    ("Stop !", [STOP_DAVID], None), ("et le chien", [], "Va voir le banc et le chien")])
+def test_coupe_parole_ce_qui_est_dit_pendant_la_transcription_est_entendu(
+        monkeypatch, timeline, seconde, ordres_attendus, parole):
+    # Essai en sim du 26/12 : phrase finie, plus personne n'écoutait le temps de la transcrire.
+    engine, stt, _lines, ordres = _phrase_longue(monkeypatch, timeline, {
+        DEBUT: "Va voir le", FIN: "banc", ENTIERE: "Va voir le banc", b"PREROLLs1": seconde})
+    mic, suite = engine._mic, threading.Event()
+    mic._frames += [b"s0", b"s1"]
+    mic._gates[3] = suite
+    engine._guard_vad._events += [START, END]
+    transcrire = stt.transcribe
+
+    def transcribe(pcm, sample_rate):
+        if pcm == ENTIERE:
+            assert engine._guard._finir.wait(timeout=WAIT_S)
+            time.sleep(0.1)             # le lecteur a vu la fin de phrase : il doit continuer
+            suite.set()
+            _wait_until(lambda: mic.reads == 5)
+        return transcrire(pcm, sample_rate)
+    stt.transcribe = transcribe
+    assert engine.run_once() is False
+    assert ordres == ordres_attendus and engine._parole == parole
+
+
+def test_ecoute_garde_une_tranche_jetee_ne_compte_plus_comme_attendue(timeline):
+    # Sinon l'écoute l'attendrait 15 s à la fin de la phrase.
+    garde = EcouteGarde(mic=GuardMic(timeline, []), vad=GuardVad([]), stt=GuardStt(),
+                        stt_lock=threading.Lock(), emit_stop=lambda: None,
+                        interrupt_audio=lambda: None, should_listen=lambda: True)
+    for tranche in (b"a", b"b", b"c"):
+        garde._push(tranche)
+    assert garde._segments.unfinished_tasks == garde._segments.qsize() == 2
 
 
 def test_coupe_parole_deux_phrases_de_suite_sont_gardees(timeline):

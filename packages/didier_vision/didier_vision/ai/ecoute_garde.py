@@ -271,6 +271,7 @@ class EcouteGarde:
             except queue.Full:
                 try:
                     self._segments.get_nowait()
+                    self._segments.task_done()
                     logger.debug("Écoute garde : tranche ancienne jetée (STT en retard).")
                 except queue.Empty:
                     pass
@@ -298,7 +299,10 @@ class EcouteGarde:
         cap = self._cap_debut
         try:
             while not self._stop_reading.is_set():
-                if self._finir.is_set() and not self.parle:
+                # Tant qu'une tranche se transcrit (~1,5 s), l'écoute continue : un « Stop ! » dit
+                # à ce moment-là serait perdu (essai en sim du 26/12).
+                if (self._finir.is_set() and not self.parle
+                        and not self._segments.unfinished_tasks):
                     return
                 if not self._should_listen():
                     # Chat OFF en pleine réplique (I4) : la garde se ferme et
@@ -372,8 +376,10 @@ class EcouteGarde:
                     logger.warning("Écoute garde : STT en échec (tranche ignorée, la réplique "
                                    "continue).", exc_info=True)
                     text = None
-                if self._handle_text(text, entiere):
-                    return
+                fini = self._handle_text(text, entiere)
+            self._segments.task_done()      # jugée : cf. _read_frames, qui l'attend pour finir
+            if fini:
+                return
 
     def _transcribe(self, segment: bytes) -> str:
         """MÊME STT que l'écoute normale (avec son repli), sans toucher à sa
