@@ -28,6 +28,14 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
 - cou à 30° au plus de chaque côté du centre (COU_MIN..COU_MAX), mode aléatoire compris ; ni
   "up"/"down" (leurs pas s'additionnent sans borne), ni {"default": …} au cou ou aux bras (il
   déplace le repos du servo pour la suite) ;
+- BRAS (B5c, étude bugs §11.4) : jamais un bras SEUL levé à l'horizontale et tenu plus de BRAS_SEUL_MAX_MS
+  (500 ms) : il redescend, ou les deux sont levés. L'horizontale, pour chaque bras, d'après l'URDF
+  (dadou_robot.urdf.xacro : pale pendante à l'angle 0, axe +y) et la conversion de la sim
+  (servos_logic.pos99_to_radians : consigne 0..99 -> -90°..+90°) : consigne 0 (vers l'avant) et 99
+  (vers l'arrière), le repos pendant à 50. La course s'arrête donc à l'horizontale : rien ne passe
+  « au-dessus », et « levé » veut dire à moins de 9° d'elle (≤ BRAS_HAUT_AVANT ou ≥ BRAS_HAUT_ARRIERE,
+  marge choisie pour prendre le 0,05 refusé par David le 26/12). Vrai robot : repos et horizontale
+  des bras non étalonnés (T181), la règle y sera à revoir ;
 - la dernière image du cou le ramène au centre, celle d'un bras au repos ("stop" : le repos d'un
   bras diffère d'un bras à l'autre, aucune valeur fixe ne le dit) ;
 - MARQUE_VRAI_ROBOT obligatoire : vraie = le bug n'est pas joué hors sim (`bloque_hors_sim`, lu
@@ -81,6 +89,9 @@ COU_MIN, COU_MAX = 0.33, 0.66
 COU_MIN_CONSIGNE, COU_MAX_CONSIGNE = 33, 66
 CENTRE = 0.5                                  # consigne 50 = DEFAULT_POS du cou
 ARRET = "stop"                                # retour au repos propre à chaque servo
+PISTES_BRAS = ("left_arm", "right_arm")
+BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 5, 94    # consigne 0..99 : « levé » à -81° et au-delà, ou +81° et au-delà
+BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
 DIRECTION_MAX_CHARS = 200
@@ -162,6 +173,43 @@ def _verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str]
     if images and duree_ms is not None and (1 - images[-1][0]) * duree_ms < ROUES_FIN_MS - EPS:
         erreurs.append("wheels : la dernière image doit tomber {} ms au moins avant la fin (ROUES_FIN_MS)".format(
             ROUES_FIN_MS))
+
+
+def _bras_leve(valeur: Any) -> bool:
+    """Vrai si l'image tient le bras à l'horizontale (en-tête). Un mode aléatoire ne le tient que si
+    TOUTE sa plage y est d'un même côté ; sinon il bouge."""
+    if isinstance(valeur, dict):
+        valeurs = (valeur.get("random move min"), valeur.get("random move max"))
+    else:
+        # Même quirk que Servo.set_target : ]0, 1] est une fraction.
+        valeurs = (valeur * 100 if donnees.est_nombre(valeur) and 0 < valeur <= 1 else valeur,) * 2
+    if not all(donnees.est_nombre(v) for v in valeurs):
+        return False
+    return all(v <= BRAS_HAUT_AVANT for v in valeurs) or all(v >= BRAS_HAUT_ARRIERE for v in valeurs)
+
+
+def _verifier_bras_seul(sequence: Dict[str, Any], duree_ms: Optional[float], erreurs: List[str]) -> None:
+    """Jamais un bras seul levé et tenu (en-tête). Un bras sans image est au repos."""
+    if duree_ms is None:
+        return
+    images = sorted((float(i[0]) * duree_ms, piste, _bras_leve(i[1]))
+                    for piste in PISTES_BRAS for i in (sequence.get(piste) or [])
+                    if isinstance(i, list) and len(i) == 2 and donnees.est_nombre_fini(i[0]))
+    leves = dict.fromkeys(PISTES_BRAS, False)
+    seul, depuis, dit = None, 0.0, False
+    for t in sorted({image[0] for image in images}) + [duree_ms]:
+        if seul is not None and not dit and t - depuis > BRAS_SEUL_MAX_MS + EPS:
+            erreurs.append("{} : levé seul à l'horizontale pendant {:g} ms à partir de {:g} ms, au-delà de "
+                           "{} ms (BRAS_SEUL_MAX_MS)".format(seul, round(t - depuis), round(depuis),
+                                                             BRAS_SEUL_MAX_MS))
+            dit = True
+        for instant, piste, leve in images:
+            if instant == t:
+                leves[piste] = leve
+        en_l_air = [p for p in PISTES_BRAS if leves[p]]
+        nouveau = en_l_air[0] if len(en_l_air) == 1 else None
+        if nouveau != seul:
+            seul, depuis, dit = nouveau, t, False
 
 
 def _verifier_corps(sequence: Dict[str, Any], erreurs: List[str]) -> None:
@@ -271,6 +319,7 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
             MARQUE_VRAI_ROBOT))
     _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
     _verifier_corps(sequence, erreurs)
+    _verifier_bras_seul(sequence, duree_ms, erreurs)
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):
         erreurs.append("desc : texte non vide de {} caractères au plus".format(DESC_MAX_CHARS))

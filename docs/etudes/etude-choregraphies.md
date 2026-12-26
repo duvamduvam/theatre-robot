@@ -117,6 +117,17 @@ La tête qui se débloque seule quand il a renoncé est la chute.
 
 Le gag : la barre de progression, c'est lui. Le tour complet le ramène à son cap sans retour à faire.
 
+### 3.5 Ce que les fichiers jouent autrement (lot B5c, 26/12)
+
+| Ligne de la partition | Joué | Pourquoi |
+|---|---|---|
+| « blanc », « bleue fixe », « lumières fixes », « vert » | scintillement cyan, respiration bleue, respiration verte | aucune lumière enregistrée n'est blanche ni fixe ; en créer une demande sa validation en sim |
+| « un ruban se remplit d'un huitième à chaque cran » | le visage « mise a jour » avance en quatre images pendant les huit crans | pas de ruban de progression |
+| les bras « s'écartent » | un vers l'avant, un vers l'arrière | un bras n'a qu'un axe, d'avant en arrière |
+| `mise_a_jour`, silence | 1,6 s (11,9 à 13,5 s), la tête ne guette qu'à 12,5 s | §2 demande 1,5 s au moins |
+
+La colonne « Il dit » n'est pas codée (lot B5d).
+
 ## 4. Du simulateur au vrai robot
 
 | Point | En sim | Sur le robot | Ce que ça change |

@@ -2,6 +2,7 @@
 une séquence fautive par règle, message GRAVÉ ; l'inventaire RÉEL de data/ gravé ; une
 séquence piégée déposée dans une copie du vrai dossier est refusée, les autres restent."""
 import json
+import math
 import os
 import shutil
 
@@ -76,6 +77,8 @@ def test_constantes_gravees():
     assert bugs_joues.MARQUE_VRAI_ROBOT == "apres_protocole_camera"
     assert (bugs_joues.COU_MIN, bugs_joues.COU_MAX) == (0.33, 0.66)
     assert (bugs_joues.COU_MIN_CONSIGNE, bugs_joues.COU_MAX_CONSIGNE) == (33, 66)
+    assert bugs_joues.PISTES_BRAS == ("left_arm", "right_arm")
+    assert (bugs_joues.BRAS_HAUT_AVANT, bugs_joues.BRAS_HAUT_ARRIERE, bugs_joues.BRAS_SEUL_MAX_MS) == (5, 94, 500)
 
 
 def test_bug_conforme(data_dir):
@@ -236,6 +239,90 @@ def test_le_repos_rejoue_et_les_sons_separes_passent(data_dir):
     assert erreurs(data_dir, duration=2000, audios=[[0, "bref.wav"], [0.4, "court.wav"], [0.8, "bref.wav"]]) == []
 
 
+def seul(piste, ms, depuis=0):
+    return ["{} : levé seul à l'horizontale pendant {} ms à partir de {} ms, au-delà de 500 ms "
+            "(BRAS_SEUL_MAX_MS)".format(piste, ms, depuis)]
+
+
+@pytest.mark.parametrize("gauche,droit,attendu", [
+    # Durée 4 s : 0,125 = 500 ms, la limite.
+    ([[0, 0.05], [0.125, "stop"]], None, []),
+    ([[0, 0.05], [0.12525, "stop"]], None, seul("left_arm", 501)),
+    (None, [[0.25, 0.05], [0.9, "stop"]], seul("right_arm", 2600, 1000)),
+    # L'horizontale : consignes 5 et 94 comprises ; 6 et 93 sont en dessous.
+    ([[0, 0.06], [0.5, "stop"]], None, []),
+    ([[0, 0.93], [0.5, "stop"]], None, []),
+    ([[0, 0.94], [0.5, "stop"]], None, seul("left_arm", 2000)),
+    ([[0, 5], [0.5, "stop"]], None, seul("left_arm", 2000)),          # consigne 0..99
+    # Les deux levés : permis, devant ou derrière.
+    ([[0, 0.05], [0.5, "stop"]], [[0, 0.95], [0.5, "stop"]], []),
+    # L'autre arrive à temps ; puis il repart et le premier reste seul.
+    ([[0, 0.05], [0.9, "stop"]], [[0.125, 0.05], [0.9, "stop"]], []),
+    ([[0, 0.05], [0.9, "stop"]], [[0, 0.05], [0.5, "stop"]], seul("left_arm", 1600, 2000)),
+    # Redire la même hauteur ne remet pas le compte à zéro ; redescendre, si.
+    ([[0, 0.05], [0.1, 0.04], [0.2, "stop"]], None, seul("left_arm", 800)),
+    ([[0, 0.05], [0.1, 0.5], [0.15, 0.05], [0.25, "stop"]], None, []),
+    # Mode aléatoire : il bouge, sauf si toute sa plage est à l'horizontale.
+    ([[0, alea(1, 60)], [0.5, "stop"]], None, []),
+    ([[0, alea(1, 5)], [0.5, "stop"]], None, seul("left_arm", 2000)),
+])
+def test_jamais_un_bras_seul_tenu_leve(data_dir, gauche, droit, attendu):
+    assert erreurs(data_dir, left_arm=gauche, right_arm=droit) == attendu
+
+
+# ---------------------------------------------------------------- les quatre partitions (étude chorégraphies §3)
+def bug_reel(nom):
+    with open(os.path.join(DATA, "json", "sequences", "bugs-joues", nom + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def pivots(sequence):
+    """[(début_s, angle_deg signé, + à gauche)] : consigne × durée, jusqu'au zéro qui le ferme."""
+    duree = sequence["duration"] / 1000.0
+    resultat, debut, angle, avant = [], None, 0.0, None
+    for t, (gauche, droite) in sequence["wheels"]:
+        t = t * duree
+        if debut is not None:
+            angle += math.degrees((avant[1][1] - avant[1][0]) / 0.58) * (t - avant[0])
+            assert t - avant[0] < 0.4             # redite avant le deadman des roues
+        if gauche or droite:
+            debut = t if debut is None else debut
+        else:
+            resultat.append((round(debut, 2), round(angle)))
+            debut, angle = None, 0.0
+        avant = (t, (gauche, droite))
+    assert debut is None                          # chaque pivot finit sur un zéro
+    return resultat
+
+
+@pytest.mark.parametrize("nom,duree_ms,attendu", [
+    ("coupure", 16_000, [(6.0, 20), (6.45, -20), (7.0, 90), (9.1, -180), (12.6, 90)]),
+    ("court_circuit", 23_000, [(1.02, -20), (2.0, 60), (3.2, -60), (6.6, 360), (13.1, -360), (19.6, 30),
+                               (20.3, -10)]),
+    ("tete_figee", 20_000, [(3.0, -30), (5.0, -60), (7.0, -120), (13.2, 210)]),
+    ("mise_a_jour", 20_000, [(1.5 + i, 30) for i in range(8)] +
+     [(9.6, 5), (9.83, -5), (10.5, 5), (10.73, -5), (11.4, 5), (11.63, -5), (13.6, 120)]),
+])
+def test_les_pivots_des_partitions(nom, duree_ms, attendu):
+    sequence = bug_reel(nom)
+    assert sequence["duration"] == duree_ms
+    assert pivots(sequence) == attendu
+    assert sum(angle for _, angle in attendu) == (360 if nom == "mise_a_jour" else 0)   # retour au cap
+
+
+@pytest.mark.parametrize("nom,debut,fin,pistes", [
+    # Le vrai silence de chaque scène : ni son ni image de ces pistes.
+    ("coupure", 2.0, 5.9, ("audios", "wheels", "neck", "left_arm", "right_arm", "faces", "robot_lights")),
+    ("court_circuit", 4.6, 6.4, ("audios", "wheels", "neck", "left_arm", "right_arm")),
+    ("tete_figee", 10.2, 11.9, ("audios", "wheels", "neck", "left_arm", "right_arm")),
+    ("mise_a_jour", 11.9, 12.4, ("audios", "wheels", "neck", "left_arm", "right_arm")),
+])
+def test_chaque_scene_a_son_silence(nom, debut, fin, pistes):
+    sequence = bug_reel(nom)
+    duree = sequence["duration"] / 1000.0
+    assert [(p, t * duree) for p in pistes for t, _ in sequence.get(p, []) if debut <= t * duree <= fin] == []
+
+
 def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():
     assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"], "apres_protocole_camera": True})
     assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"]})                                  # sans marque
@@ -263,15 +350,15 @@ INVENTAIRE_25_12 = {
     "begaiement": (5.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
     "bras_en_greve": (8.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                             "robot_lights", "wheels")),
-    "coupure": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
+    "coupure": (16.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye", "robot_lights",
                        "wheels")),
-    "court_circuit": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+    "court_circuit": (23.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                             "robot_lights", "wheels")),
     "faux_redemarrage": (12.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                                 "robot_lights", "wheels")),
-    "mise_a_jour": (9.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+    "mise_a_jour": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                           "robot_lights", "wheels")),
-    "tete_figee": (6.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+    "tete_figee": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                          "robot_lights", "wheels")),
     "tic": (4.0, ("audios", "faces", "left_eye", "neck", "right_arm", "right_eye", "robot_lights", "wheels")),
 }
