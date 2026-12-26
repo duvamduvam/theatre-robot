@@ -656,3 +656,45 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   utilisable ; Kyutai ajoute de lui-même des « euh » (déglingo gratuit, mais
   non contrôlé). ⚠️ Le conteneur vision PC est mort (137) pendant le banc,
   probablement OOM (RAM PC partagée) — rien relancé d'office.
+- **2026-12-26 — Banc « voix marrantes » : la mélodie et la taille, pas un
+  effet.** Demande de David : une voix plus marrante. `voix_marrantes.py` part
+  de la voix de prod et règle séparément la hauteur, l'ampleur de l'intonation,
+  la « taille du corps » et le débit (vocodeur WORLD). Huit voix, plus la voix
+  actuelle comme témoin, même texte, même sonie. Mesuré sur un cœur du PC :
+  4,4 s d'analyse et environ 0,3 s de synthèse pour 18 s de parole. **Non
+  mesuré : le Pi, la vie en flux phrase par phrase, l'intelligibilité dans la
+  rue.** Personne ne les a encore écoutées ; rien n'est branché sur Didier.
+- **2026-12-26 (suite) — Autres timbres, demande de David.** `timbres_piper.py` :
+  14 nouvelles voix françaises du catalogue Piper, le moteur déjà sur le Pi :
+  gilles, tom, jessica, pierre, et 10 des 125 locuteurs de `mls`, choisis par
+  mesure comme les plus différents entre eux. Licences lues sur les fiches :
+  mls CC-BY 4.0, upmc (jessica, pierre) CC-BY-SA 4.0, gilles CC0, **tom AGPLv3,
+  à éclaircir avant usage**. Certains locuteurs `mls` sont très lents
+  (68 s pour 077, contre 18 s pour la voix actuelle) : le débit se règle.
+  Kyutai (voix à accent étranger) pas refait : le PC dépassait 85 °C.
+  Rien n'est écouté, rien n'est mesuré sur le Pi.
+- **2026-12-26 (soir) — `mls` écarté, huit mélanges.** Écoute de David sur
+  quatre voix `mls` : « complètement inaudible ». Mon tri par différence
+  choisissait les voix ratées. `comprend.py` compte maintenant les mots que
+  whisper `small` retrouve : 25 et 27 % sur deux voix `mls`, 85 à 95 % sur
+  toutes les autres. `mls` est retiré du banc. Huit mélanges timbre × mélodie :
+  82 à 89 %. Gilles avale « Oui, vous ». À écouter par David.
+- **2026-12-27 — « Tout l'émerveille » ondulait.** Écoute de David : la voix
+  fait des vagues. Cause : la montée était posée sur chaque segment voisé, donc
+  presque à chaque syllabe. Elle ne porte plus que sur les 400 dernières ms
+  avant une pause.
+- **2026-12-27 — Critère de David : « bien compréhensible, l'idéal serait une
+  voix naturellement bizarre ».** Les effets de mélodie passent au second plan ;
+  on cherche des voix d'origine typées, avec Kyutai (`voix_kyutai.py`, mode
+  `fichiers` pour cloner les voix du dépôt `kyutai/tts-voices`). Licences lues :
+  dons de voix CC0, Alba MacKenna CC BY 4.0 ; Expresso et EARS interdits en
+  usage commercial, donc écartés. **Kyutai n'est pas mesuré sur le Pi.**
+- **2026-12-27 — Basculer une voix Kyutai vers Piper : piste retenue pour un
+  essai (accord de David).** Un fichier de voix ne se convertit pas d'un moteur
+  à l'autre, mais Kyutai peut lire des centaines de phrases sur le PC, et Piper
+  s'entraîne dessus (carte graphique du PC), en partant d'une voix française
+  existante. Le Pi garde alors son moteur actuel. Ordre : 1. David choisit une
+  voix ; 2. petit corpus, les phrases mal comprises jetées avec `comprend.py` ;
+  3. essai court d'entraînement et écoute ; 4. corpus complet seulement si
+  l'essai garde le caractère. À risque : intonation plus plate, accent adouci.
+  Durée d'entraînement inconnue, à mesurer à l'étape 3.
