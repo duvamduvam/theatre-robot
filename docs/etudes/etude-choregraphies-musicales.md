@@ -12,10 +12,58 @@ gestes, leurs vitesses et les règles d'écriture viennent de
 - Un numéro n'est pas une chanson entière. C'est **un personnage, un gag, une chute**.
 - Didier danse **à l'arrêt**, en pivotant sur place : mêmes roues et mêmes bornes que les bugs.
   Danser en suivant David reste un chantier à part.
-- Commencer par **le gendarme** : tempo net, gestes raides, donc faits pour lui.
+- La musique compte plus que les gestes : voir le §1 bis pour ce qui marche en général. Premier
+  numéro conseillé : **« U Can't Touch This »**, parce que ses arrêts font le gag.
 - Avant tout : mesurer en sim le retard entre le départ du son et le premier geste (§5).
 
-## 1. Le choix des musiques
+## 1 bis. Quelle musique marche pour Didier, en général
+
+*Ajouté le 26/12, David : « les chansons que j'avais n'étaient pas forcément idéales pour une choré ».
+Cette partie passe devant le §1 : les numéros du §3 gardent leur personnage et leur gag, la musique
+peut changer.*
+
+**Ce qu'il faut à un corps lourd, raide et lent :**
+
+1. **Une pulsation évidente**, que le public tape déjà du pied : c'est elle qui rend visible que
+   Didier est dessus.
+2. **Un tempo entre 100 et 135**, dansé en gestes d'une mesure, pas d'un temps. Plus vite, les bras
+   ne suivent pas.
+3. **Des arrêts francs.** Un silence, une rupture, un « stop » : c'est là que l'immobilité de Didier
+   fait rire. Critère le plus important.
+4. **Un air reconnu en trois secondes.** Dans la rue, personne n'attend le refrain.
+5. **Un décalage avec lui** : trop sensuel, trop héroïque ou trop robot.
+
+Les études sur l'envie de bouger retiennent une pulsation nette et un rythme un peu décalé, ni plat
+ni compliqué ; aucune ne donne un tempo idéal
+([Inserm](https://presse.inserm.fr/en/?p=68203),
+[Witek et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4165312)). La borne de 135 vient de nos bras.
+
+| Musique | Tempo | Pourquoi elle va à Didier | Numéro |
+|---|---|---|---|
+| **« U Can't Touch This »**, MC Hammer | [133](https://remywiki.com/U_Can%27t_Touch_This) | contient son propre arrêt, que tout le monde attend | il se fige à chaque arrêt, un peu plus longtemps à chaque fois, puis ne repart plus |
+| **« Dans l'antre du roi de la montagne »**, Grieg | [de 138 à 244](https://us.audionetwork.com/browse/m/track/in-the-hall-of-the-mountain-king_96128) selon une version | accélère sans arrêt : la musique raconte la panne toute seule | gestes minuscules, puis tout le corps, jusqu'au court-circuit |
+| **Habanera de Carmen**, Bizet | très variable selon la version | lente, sensuelle, connue de tous | Didier séduit un passant, ou une poubelle |
+| **« Stayin' Alive »**, Bee Gees | [103](https://musiciwant.com/song/stayin-alive-bee-gees) | rythme d'une boucle, parfaitement régulier ; une démarche plus qu'une danse | le frimeur ; et il « reste en vie » après une coupure |
+| **« Alexandrie Alexandra »**, Claude François | [127](https://www.karaoke-version.com/karaoke/claude-francois/alexandrie-alexandra.html) | tout le public français connaît les gestes | il fait la chorégraphie d'origine, avec deux bras en bois |
+| **« The Robots »**, Kraftwerk | [115 à 122](https://songbpm.com/@kraftwerk/die-roboter) selon la version | raide et mécanique : aucune erreur ne se voit | le numéro sérieux, trop sérieux |
+| **« Popcorn »**, Hot Butter | [134](https://www.cs.ubc.ca/~davet/music/track/DTRANDOM_008/DTRANDOM_008-10.html) | un son par geste : tête, œil, bras, comme des grains qui sautent | ses pièces dansent chacune pour soi |
+| « Around the World », Daft Punk | [121](https://www.wikiwand.com/en/articles/Around_the_World_(Daft_Punk_song)) | très régulière, mais sans rupture | réserve : fond de déambulation |
+
+**Droits.** Grieg et Bizet sont dans le domaine public : l'œuvre est libre, mais **pas forcément
+l'enregistrement**, à choisir libre ou à rejouer. Le reste se déclare comme les musiques du
+spectacle (étude danse §4.5).
+
+**Avis : trois numéros, dans cet ordre.**
+
+1. **MC Hammer** : le meilleur premier essai. Le gag est dans la musique, il ne demande que de
+   savoir s'arrêter, et un petit retard ne se voit pas sur une pose.
+2. **Grieg** : le plus fort visuellement. Il finit en bug `court_circuit`, sans couture.
+3. **Carmen** : le plus « Didier », amoureux de tout, et le seul avec le public.
+
+Limites : les tempos viennent de sites de mesure automatique, à remesurer sur le fichier choisi.
+L'adéquation à Didier est un avis, rien n'a été essayé.
+
+## 1. Les chansons déjà dans les archives
 
 Onze fichiers analysés le 26/12 (librosa 1.1). Les titres sont ceux des fichiers : les chansons ont
 été mesurées, pas écoutées. À David de confirmer que chacune est bien celle qu'il croit.
@@ -125,14 +173,14 @@ amoureux de tout le monde, et le seul qui fasse participer quelqu'un sans le tou
 |---|---|---|
 | C0 | mesurer en sim le retard entre le départ du son et le premier geste, sur dix lancements | le son des séquences sort en sim depuis le 25/12 : possible maintenant |
 | C1 | l'outil qui transforme une danse écrite en mesures en séquence ordinaire (lot D0 de l'étude danse) | C0 |
-| C2 | **le gendarme**, vu par David en sim, au casque | C1, et les roues des bugs (lot B5b) |
-| C3 | les trois autres, si le gendarme plaît | C2 |
+| C2 | **le premier numéro choisi par David** (avis : MC Hammer), vu par David en sim, au casque | C1, et les roues des bugs (lot B5b) |
+| C3 | les trois autres, si le premier plaît | C2 |
 
 Le lot C2 vient après la séance des bugs refaits : même chemin de roues, déjà relu et essayé.
 
 ## 6. À David
 
-1. **Quels numéros gardes-tu, et y a-t-il une chanson que tu veux absolument ?** N'importe quel
-   fichier convient : mesurer son tempo prend quelques secondes.
+1. **D'accord pour commencer par MC Hammer, Grieg puis Carmen ?** Il faut les fichiers audio :
+   n'importe quelle version à toi convient, son tempo se mesure en quelques secondes.
 2. **Qui lance la danse ?** Avis : toi d'abord, par un bouton. Didier de lui-même plus tard, comme
    pour les bugs.
