@@ -698,3 +698,8 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   3. essai court d'entraînement et écoute ; 4. corpus complet seulement si
   l'essai garde le caractère. À risque : intonation plus plate, accent adouci.
   Durée d'entraînement inconnue, à mesurer à l'étape 3.
+- **2026-12-27 (soir) — Voix Kyutai typées, premier tri (11 sur 17).** Mots
+  retrouvés par `comprend.py` : Hugo_the_frenchie, merchant et Goku 93 % ;
+  juergen, announcer, MrHat et Greggy 91 % ; Hillbilly_Jim 87 % ; ClassicWizard
+  85 %. Écartées à 82 % : Mr_captain et Mystery_Sir. Goku est lent (28,9 s
+  contre 15 à 24 s pour les autres). Le caractère se juge à l'écoute de David.
