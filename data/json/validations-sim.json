@@ -294,11 +294,13 @@
  "sequence": {
   "bugs-joues/begaiement": {
    "avis": {
-    "empreinte": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df",
-    "note": "c'est beucuoup trop court",
-    "valeur": "a_refaire"
+    "empreinte": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798",
+    "note": "",
+    "valeur": "garder"
    },
-   "rejeu": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798"
+   "origine_roues": "sim",
+   "rejeu": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798",
+   "roues": "6b261a4a7282454916edf85d9a697a28397b90d5f2949e23030476653156a3a8"
   },
   "bugs-joues/coupure": {
    "avis": {
@@ -314,17 +316,21 @@
    "avis": {
     "empreinte": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
     "note": "il fut un filtre de la voix",
-    "valeur": "a_refaire"
+    "valeur": "garder"
    },
-   "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389"
+   "origine_roues": "sim",
+   "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
+   "roues": "2f101462aaf88c178a38eaf88cc3107b5edcfdb4c1ae729b8ddc55510355442d"
   },
   "bugs-joues/faux_redemarrage": {
    "avis": {
-    "empreinte": "1df903a3178be5a24aa058515cb44d7873369591ce7d6bc1cdbf3c86981c3262",
+    "empreinte": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9",
     "note": "",
-    "valeur": "a_refaire"
+    "valeur": "garder"
    },
-   "rejeu": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9"
+   "origine_roues": "sim",
+   "rejeu": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9",
+   "roues": "fa0423375d4ed5ce107a2129f38c35075f78123b534d73b150ba30c24fed85ee"
   },
   "bugs-joues/mise_a_jour": {
    "avis": {

@@ -9,6 +9,7 @@ Mutations (doivent rougir) :
   - off jamais redit -> test_off_croise_redit_une_fois
   - `_t_on` non vidé -> test_off_croise_redit_une_fois (l'écho se redirait sans fin)
   - délai retiré, ou borne exclue -> test_la_demi_seconde_est_une_borne
+  - instant de lecture au lieu de l'arrivée -> test_un_off_lu_en_retard_se_juge_a_son_arrivee
   - `_t_on` posé par un seul des deux chemins -> test_off_croise_redit_une_fois / …_de_la_relance_apres_kill
 """
 import pytest
@@ -72,6 +73,22 @@ def test_la_demi_seconde_est_une_borne(reprise, t, redit):
     _recevoir(reprise, "route", "off")
     assert (_publie(reprise, "route") == ["on", "off"]) is redit
     assert reprise.reenable.off_by_cmd is True
+
+
+@pytest.mark.parametrize("retard, redit", [(2.5, True), (1.6, True), (1.5, True), (1.4, False)])
+def test_un_off_lu_en_retard_se_juge_a_son_arrivee(reprise, retard, redit):
+    """T191 : régisseur occupé, l'off lu 2 s après notre « on » était arrivé tout près de lui (juste
+    avant, à 2,5 s : il attendait déjà dans la file)."""
+    reprise.horloge.t = 1022.0
+    _recevoir(reprise, "route", "off", retard_s=retard)
+    assert (_publie(reprise, "route") == ["on", "off"]) is redit
+    assert reprise.reenable.off_by_cmd is True
+
+
+def test_horloge_murale_reculee_l_off_croise_est_redit(reprise):
+    reprise.horloge.t = 1020.2
+    _recevoir(reprise, "route", "off", retard_s=-5.0)           # arrivée datée dans le futur
+    assert _publie(reprise, "route") == ["on", "off"]
 
 
 def test_sans_on_de_notre_part_l_off_n_est_pas_redit(regisseur, monkeypatch, tmp_path):  # noqa: F811

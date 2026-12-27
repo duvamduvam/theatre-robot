@@ -28,3 +28,12 @@ la conversation après la séance, sans le bouton ; tampon posé par le code du 
 - Couper la parole marche avec une vraie voix au casque. Il répond aussi quand la phrase s'adresse
   à quelqu'un d'autre (T202).
 - `mise_a_jour` : roues encore en mouvement 1 s après la fin (T201).
+
+## Suite, le 27/12 au matin
+
+Code : `7137254e`. David rejoue `begaiement`, `faux_redemarrage` et `court_circuit` refaits, et les garde
+tous les trois (« c'est bon pour les bugs », dit dans la conversation) : roues validées pour le robot,
+tampon posé par le code du bouton. Les sept bugs joués sont donc validés.
+
+Le journal signale une commande de roues 1 s après la fin de `faux_redemarrage` et de `court_circuit` :
+c'est la route qui repart (« route ON » au même instant), pas le bug.
