@@ -116,7 +116,7 @@ une mesure à faire (§7). « Niveau » est la proposition du §3.
 
 | Élément | Encombrement connu | Fixation prévue | Niveau |
 |---|---|---|---|
-| Pack 18650 + BMS Daly | **non mesuré** ; 7S probable, chimie à lire | tiroir ou berceau extractible | caisse basse |
+| Pack 18650 + BMS Daly | **7S** Li-ion, BMS 60 A décharge / 30 A charge, port commun (étiquette lue le 28/12) ; un fil « − » pris directement sur les cellules, avant le BMS, est à supprimer | tiroir ou berceau extractible | caisse basse |
 | Fusible général + relais 40 A + barre 24 V | relais : modèle **non lu**, courant de bobine à mesurer | platine imprimée près du pack | caisse basse |
 | SmartDrive40 ×2 | une carte lue, l'autre devinée ; bornier vert | vissées sur platine, câble de commande blindé | caisse basse |
 | Chargeur Victron Blue Smart 24/5 IP65 | boîtier à liseré bleu, posé en vrac | fixé, **prise de charge en panneau** | caisse basse |
