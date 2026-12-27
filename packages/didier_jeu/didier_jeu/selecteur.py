@@ -740,6 +740,10 @@ class Selecteur:
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
 
+    def sur_route_off(self, now: float) -> None:
+        """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
+        self.bugs.ordre(now)
+
     def _manoeuvre_morte(self, now: float) -> None:
         """Pilote de route mort en manœuvre (règle : manoeuvre.py, T160) : le geste est abandonné, et
         aucune reprise, lubie comprise — c'est David qui relance (docs/operations.md)."""
@@ -761,6 +765,8 @@ class Selecteur:
         en = isinstance(etat, dict) and etat.get("seance") == seance.EN_COURS
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
+        if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
+            self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True)
         if en != self.en_seance:
             if not en:
                 self._oublier_suspendu("la séance est finie")

@@ -637,10 +637,10 @@ def test_journal_en_direct_une_erreur_de_publication_ne_tue_pas_le_regisseur(
 
 # --- (i) rehearsal/state : séance + arrêt vocal pour la page scène (31/10) ----------
 
-SEANCE_ATTENTE = '{"seance": "attente", "arret_vocal": false}'
-SEANCE_EN_COURS = '{"seance": "en_cours", "arret_vocal": false}'
-SEANCE_EN_COURS_ARRETEE = '{"seance": "en_cours", "arret_vocal": true}'
-SEANCE_TERMINEE = '{"seance": "terminee", "arret_vocal": false}'
+SEANCE_ATTENTE = '{"seance": "attente", "arret_vocal": false, "curseur_a_zero": false}'
+SEANCE_EN_COURS = '{"seance": "en_cours", "arret_vocal": false, "curseur_a_zero": false}'
+SEANCE_EN_COURS_ARRETEE = '{"seance": "en_cours", "arret_vocal": true, "curseur_a_zero": false}'
+SEANCE_TERMINEE = '{"seance": "terminee", "arret_vocal": false, "curseur_a_zero": false}'
 
 
 def test_etat_seance_latche_et_publie_au_demarrage(regisseur, monkeypatch, tmp_path):
@@ -690,7 +690,7 @@ def test_etat_arret_vocal_pose_hors_seance_puis_go_ignore(regisseur, monkeypatch
     _voix(n, "stop", t=1001.0)
     _voix(n, {"cmd": "go", "origine": "didier"}, t=1005.0)
     assert _publie(n, "rehearsal/state") == [SEANCE_ATTENTE,
-                                             '{"seance": "attente", "arret_vocal": true}']
+                                             '{"seance": "attente", "arret_vocal": true, "curseur_a_zero": false}']
 
 
 def test_etat_arret_vocal_leve_par_le_fader(regisseur, monkeypatch, tmp_path):
@@ -710,7 +710,7 @@ def test_etat_arret_vocal_garde_par_abort(regisseur, monkeypatch, tmp_path):
     _voix(n, "stop", t=1001.0)
     _cmd(n, "abort")
     assert _publie(n, "rehearsal/state")[-2:] == [SEANCE_EN_COURS_ARRETEE,
-                                                  '{"seance": "terminee", "arret_vocal": true}']
+                                                  '{"seance": "terminee", "arret_vocal": true, "curseur_a_zero": false}']
 
 
 def test_etat_arret_vocal_garde_par_la_fin_de_seance(regisseur, monkeypatch, tmp_path):
@@ -719,7 +719,30 @@ def test_etat_arret_vocal_garde_par_la_fin_de_seance(regisseur, monkeypatch, tmp
     _voix(n, "stop", t=1001.0)
     _tick_a(n, 1100.0)                             # fin par durée
     assert _publie(n, "rehearsal/state")[-2:] == [SEANCE_EN_COURS_ARRETEE,
-                                                  '{"seance": "terminee", "arret_vocal": true}']
+                                                  '{"seance": "terminee", "arret_vocal": true, "curseur_a_zero": false}']
+
+
+def test_etat_curseur_a_zero_suit_le_dernier_geste_de_david(regisseur, monkeypatch, tmp_path):
+    """T194 : latché pour un sélecteur relancé, republié à chaque passage par 0 et à lui seul."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    for v in ("0.6", "0", "0.01", "0.3", "0.7"):   # 0.01 : tremblement du boîtier
+        _fader(n, v)
+    assert _publie(n, "rehearsal/state") == [
+        SEANCE_ATTENTE, '{"seance": "attente", "arret_vocal": false, "curseur_a_zero": true}', SEANCE_ATTENTE]
+
+
+def test_etat_curseur_a_zero_des_le_lancement(regisseur, monkeypatch, tmp_path):
+    n = _creer(regisseur, monkeypatch, tmp_path, [], speed=0.0)
+    assert _publie(n, "rehearsal/state") == ['{"seance": "attente", "arret_vocal": false, "curseur_a_zero": true}']
+
+
+def test_etat_une_vitesse_nulle_imposee_n_est_pas_le_curseur(regisseur, monkeypatch, tmp_path):
+    """L'arrêt vocal publie route_speed 0 : son écho n'est pas un geste de David."""
+    n = _creer(regisseur, monkeypatch, tmp_path, [])
+    _voix(n, "stop", t=1001.0)
+    _echos(n)
+    assert _publie(n, "route_speed") == ["0"]
+    assert _publie(n, "rehearsal/state")[-1] == '{"seance": "attente", "arret_vocal": true, "curseur_a_zero": false}'
 
 
 def test_etat_ne_trahit_jamais_le_tirage(regisseur, monkeypatch, tmp_path):
@@ -731,7 +754,7 @@ def test_etat_ne_trahit_jamais_le_tirage(regisseur, monkeypatch, tmp_path):
     _tick_a(n, 1211.0)                             # batterie finie
     assert _publie(n, "rehearsal/state") == [SEANCE_ATTENTE, SEANCE_EN_COURS]
     for texte in _publie(n, "rehearsal/state"):
-        assert sorted(json.loads(texte)) == ["arret_vocal", "seance"]
+        assert sorted(json.loads(texte)) == ["arret_vocal", "curseur_a_zero", "seance"]
 
 
 def test_sans_corps_sur_le_regisseur_refuse_de_demarrer(regisseur, monkeypatch, tmp_path):

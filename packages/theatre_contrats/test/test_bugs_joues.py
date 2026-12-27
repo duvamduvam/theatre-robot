@@ -360,6 +360,41 @@ def test_chaque_scene_a_son_silence(nom, debut, fin, pistes):
     assert [(p, t * duree) for p in pistes for t, _ in sequence.get(p, []) if debut <= t * duree <= fin] == []
 
 
+def test_le_deroule_se_juge_sans_reference():
+    """T196 : ce qu'animations_node rejuge au moment de jouer. Pas ce qui demande une référence : le son existe-t-il, `desc`."""
+    assert bugs_joues.verifier_deroule(BUG) == []
+    assert bugs_joues.verifier_deroule(dict(BUG, audios=[[0, "inconnu.wav"]], desc="")) == []
+    assert bugs_joues.verifier_deroule({"wheels": "avance"})[:4] == [
+        "types : 'bug-joue' absent (tout fichier de bugs-joues/ est un bug joué)",
+        "champ 'duration' (ms > 0) obligatoire", "piste wheels : liste attendue", PAS_DE_ROUES]
+    assert bugs_joues.verifier_deroule(dict(BUG, duration=30_001)) == [
+        "duration 30001 ms au-delà de 30000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]
+    assert bugs_joues.verifier_deroule(dict(BUG, relay=[])) == ["piste relay interdite dans un bug joué (même vide)"]
+    assert bugs_joues.verifier_deroule(dict(BUG, neck=[[0, 0.9], [0.5, 0.5]])) == [
+        "neck[0] : 0.9 hors de 0.33..0.66 (30° de chaque côté du centre)"]
+    assert bugs_joues.verifier_deroule(dict(BUG, right_arm=[[0, 99], [0.9, "stop"]])) == [
+        "right_arm : levé seul à l'horizontale pendant 3600 ms à partir de 0 ms, au-delà de 500 ms (BRAS_SEUL_MAX_MS)"]
+
+
+def test_une_faute_de_forme_des_roues_n_est_dite_qu_une_fois(data_dir):
+    refs = donnees.charger_references(data_dir, "/nulle-part")
+    assert donnees.verifier_sequence(dict(BUG, wheels=BUG["wheels"][:2]), refs) == [
+        "wheels : la dernière image doit valoir [0, 0] (arrêt final), reçu [0.7, [0.2, -0.2]]"]
+
+
+def test_fichiers_dit_ce_qui_a_change_sans_rien_lire(data_dir):
+    dossier = data_dir / "json" / "sequences" / "bugs-joues"
+    shutil.rmtree(dossier, ignore_errors=True)
+    assert bugs_joues.fichiers(data_dir) == {}
+    dossier.mkdir(parents=True)
+    (dossier / "tic.json").write_text("{")              # illisible : son nom compte quand même
+    (dossier / "note.txt").write_text("")
+    avant = bugs_joues.fichiers(data_dir)
+    assert list(avant) == ["tic"] and bugs_joues.fichiers(data_dir) == avant
+    (dossier / "tic.json").write_text("{}")
+    assert bugs_joues.fichiers(data_dir)["tic"] != avant["tic"]
+
+
 def test_seul_un_bug_valide_au_protocole_passe_sur_le_vrai_robot():
     assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"], "apres_protocole_camera": True})
     assert bugs_joues.bloque_hors_sim({"types": ["bug-joue"]})                                  # sans marque

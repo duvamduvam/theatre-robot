@@ -5,9 +5,11 @@ rotation dans l'ordre des noms, begaiement (5 s) d'abord. L'ennui choisit à 4,0
 import ast
 import json
 import logging
+import pathlib
 import re
 import shutil
 import sys
+import time
 import types
 
 import pytest
@@ -34,6 +36,7 @@ def repos(surcharges=None, allume=True):
     """Interrupteur « Bugs tout seuls » allumé, en séance, à l'arrêt (arrêt posé, sans verrou ni reprise), corps sûr armé, personne ne parle."""
     sel = fabriquer(surcharges)
     sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes   # sons jugés au manifeste seul, comme en sim et en CI
+    sel.sur_seance(EN_ROUTE, 0.0)       # le premier état lu, sans arrêt : celui-ci vient après (T194)
     sel.sur_seance(ARRETE, 0.0)
     sel.sur_route_state("on", 0.0)
     sel.sur_corps_sur(ARME, 0.0)
@@ -1432,6 +1435,173 @@ def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
     sel.vider_sorties()
     sel.sur_animation_state("coupure", 20.0)
     assert sel.vider_sorties()[0] == ("animation", False)
+
+
+# ================================================================ Route OFF, pilote de route mort (T195) [sécurité]
+@pytest.mark.parametrize("ordre", ["off", '"off"', "false", "0"])
+@pytest.mark.parametrize("page", [True, False], ids=["page", "le_sien"])
+def test_route_off_coupe_le_bug_sans_attendre_le_pilote_de_route(monkeypatch, tmp_path, page, ordre):
+    """Seul l'ordre arrive : ni cause ni état, route_driver est mort. « on » et « restart » ne coupent rien."""
+    noeud = lancer_node(monkeypatch, tmp_path)
+    sel = repos(allume=not page)
+    noeud.sel = sel
+    if not page:
+        jouer(sel, 7.0)                              # le sien, en scène depuis 6,0 s
+    else:
+        sel.sur_animation_state("begaiement", 6.0)
+    sel.vider_sorties()
+    monkeypatch.setattr(time, "monotonic", lambda: 7.0)
+    abo = noeud.abonnements["route"]
+    for autre in ("on", "restart"):
+        abo.rappel(types.SimpleNamespace(msg=autre))
+    assert suivre(sel, 7.1, 7.3) == []
+    monkeypatch.setattr(time, "monotonic", lambda: 7.4)
+    abo.rappel(types.SimpleNamespace(msg=ordre))
+    assert suivre(sel, 7.5, 7.7) == [(7.5, False)]
+
+
+def test_un_off_sur_route_ne_vient_jamais_de_didier():
+    """La halte et l'abandon d'un geste passent par route_goto : dans le régisseur, seul le « off » de David redit
+    (_redire_off) en publie un. Un second émetteur couperait les bugs de Didier."""
+    sources = {}
+    for paquet in ("didier_rehearsal", "didier_jeu", "didier_vision", "didier_core", "telecommande_core"):
+        for chemin in pathlib.Path(MONO, "packages", paquet, paquet).rglob("*.py"):
+            texte = chemin.read_text(encoding="utf-8")
+            if re.search(r'create_publisher\(\w+, (?:ROUTE_CMD_TOPIC|"route")', texte):
+                sources[chemin.name] = texte
+    assert sorted(sources) == ["director_node.py"]
+    regisseur = ast.parse(sources["director_node.py"])
+    emetteurs = {f.name: ast.unparse(a.keywords[0].value) for f in ast.walk(regisseur) if isinstance(f, ast.FunctionDef)
+                 for c in ast.walk(f) if isinstance(c, ast.Call) and ast.unparse(c.func) == "self.pub_route.publish"
+                 for a in c.args}
+    assert emetteurs == {"_envoyer_on": "'on'", "_redire_off": "'off'"}
+
+
+# ================================================================ fichier ajouté ou modifié en marche (T196) [sécurité]
+def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    dossier = tmp_path / "json" / "sequences" / "bugs-joues"
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    lectures = []
+    vraie = noeud._relire_bugs.__globals__["bugs_joues"]
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "bugs_joues", lambda d: lectures.append(d) or vraie(d))
+    bugs, joues = noeud.sel.bugs, []
+    monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+
+    def en_scene(nom):
+        noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg=json.dumps(nom)))
+        joues.append(nom)
+        b = bugs.a_la_main(100.0)
+        return b and (b.id, b.duree_s)
+    assert en_scene("tic") == ("tic", 4.0) and en_scene("parle") is None and lectures == []     # rien n'a changé
+
+    tic = json.loads((dossier / "tic.json").read_text())
+    (dossier / "neuf.json").write_text(json.dumps(tic))
+    (dossier / "tic.json").write_text(json.dumps(dict(tic, duration=8000, right_arm=[[0, "stop"]])))
+    assert en_scene("neuf") == ("neuf", 4.0) and en_scene("tic") == ("tic", 8.0) and len(lectures) == 1
+
+    (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
+    (dossier / "tic.json").write_text("{")
+    assert en_scene("neuf") == ("neuf", 30.0) and en_scene("tic") == ("tic", 30.0) and len(lectures) == 2
+    assert {"neuf", "tic"}.isdisjoint(b.id for b in bugs.inventaire)      # surveillés, plus jamais proposés
+
+
+def test_un_bug_refuse_des_le_demarrage_est_coupe_comme_les_autres(monkeypatch, tmp_path):
+    """Un son absent suffit à le faire refuser ; animations_node le joue quand même à la demande."""
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    fichier = tmp_path / "json" / "sequences" / "bugs-joues" / "tic.json"
+    fichier.write_text(json.dumps(dict(json.loads(fichier.read_text()), audios=[[0, "absent.wav"]])))
+    sel = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences")).sel
+    assert "tic" not in [b.id for b in sel.bugs.inventaire]
+    sel.bugs.stop(1.0, de_david=True)
+    sel.vider_sorties()
+    sel.sur_animation_state("tic", 10.0)
+    sel.tick(10.1)
+    assert ("animation", False) in sel.vider_sorties()
+
+
+def test_un_inventaire_rate_au_demarrage_est_relu(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    registre = tmp_path / "json" / "expressions.json"
+    bon = registre.read_text()
+    registre.write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert noeud.sel.bugs.inventaire == () and "tic" in noeud.sel.bugs.surveilles
+    registre.write_text(bon)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+
+
+def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+
+    def casse(_):
+        raise RuntimeError("disque")
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "fichiers_bugs", casse)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+
+
+# ================================================================ sélecteur relancé (T194) [sécurité]
+# Mutations à voir rougir : l'arrêt posé ou le curseur pas lu au premier état ; lu aux suivants aussi.
+def relance(etat):
+    """Sélecteur neuf, route quittée : il ne sait rien d'autre que l'état latché du régisseur."""
+    sel = fabriquer()
+    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes
+    sel.sur_seance(etat, 0.0)
+    sel.sur_route_state("arrived", 0.0)
+    sel.sur_corps_sur(ARME, 0.0)
+    return sel
+
+
+def vu_en_scene(sel, t):
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", t)
+    coupe = ("animation", False) in sel.vider_sorties()
+    sel.sur_animation_state("", t + 0.1)
+    return coupe
+
+
+def test_relance_sous_un_arret_pose_aucun_bug_avant_le_go_de_david():
+    sel = relance({"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_seance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # l'arrêt levé sans son go ne suffit pas
+    sel.sur_console({"cmd": "go"}, 30.0)
+    assert vu_en_scene(sel, 40.0) is False
+
+
+def test_relance_curseur_a_0_aucun_bug_jusqu_a_ce_que_david_le_releve():
+    sel = relance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": True})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_console({"cmd": "go"}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # un go ne relève pas le curseur
+    curseur(sel, 25.0, valeur=0.4)
+    assert vu_en_scene(sel, 30.0) is False
+
+
+def test_seul_le_premier_etat_lisible_vaut_un_stop_de_david():
+    """Un arrêt posé ensuite, par Didier lui-même, ne l'interdit pas ; un état illisible ne compte pas."""
+    libre = {"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}
+    pose = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False}
+    sel = relance(libre)
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is False
+    sel = relance("illisible")
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is True
+
+
+def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_path):
+    """Un JSON illisible fait tomber le sélecteur, pas la liste des noms."""
+    shutil.copytree(MONO + "/data/json/sequences/bugs-joues", tmp_path / "json" / "sequences" / "bugs-joues")
+    (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
+    (tmp_path / "json" / "sequences" / "bugs-joues" / "neuf.json").write_text("{")
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"neuf"'))
+    assert "neuf" in noeud.sel.bugs_connus           # ajouté ensuite (T196)
 
 
 def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():

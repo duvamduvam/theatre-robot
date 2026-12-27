@@ -95,3 +95,61 @@ def test_relais_seul_une_route_off_de_david_coupe_la_sequence():
     r.sur_route_cause("cmd", 2.0)
     assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
     assert r.verrou_david is False                      # la route est déjà éteinte : rien d'autre ne change
+
+
+def _relais_avec_bugs():
+    from didier_jeu.relais import RelaisSeul
+    r = RelaisSeul("x")
+    r.bugs_connus = frozenset({"tic", "coupure"})
+    r.vider_sorties()
+    return r
+
+
+def _vu(r, nom):
+    """La séquence `nom` paraît en scène -> coupée ?"""
+    r.vider_sorties()
+    r.sur_animation_state(nom, 5.0)
+    coupe = [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
+    r.sur_animation_state("", 6.0)
+    return coupe
+
+
+def test_relais_seul_sous_un_stop_de_david_un_bug_est_coupe_jusqu_a_son_go():
+    """T194 [sécurité] : route quittée, un bug cliqué après le STOP pivotait."""
+    r = _relais_avec_bugs()
+    assert _vu(r, "tic") is False
+    r.sur_console({"cmd": "stop"}, 1.0)
+    assert _vu(r, "tic") is True and _vu(r, "parle") is False       # un bug seulement
+    r.sur_console({"cmd": "go"}, 2.0)
+    assert _vu(r, "tic") is False
+
+
+def test_relais_seul_curseur_a_0_un_bug_est_coupe_meme_en_plein_jeu():
+    r = _relais_avec_bugs()
+    r.sur_animation_state("coupure", 1.0)
+    assert r.vider_sorties() == []
+    r.sur_seance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": True}, 2.0)
+    assert ("animation", False) in r.vider_sorties()
+    r.sur_seance("illisible", 3.0)
+    assert _vu(r, "tic") is True                                    # le dernier état lu reste
+    r.sur_seance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}, 4.0)
+    assert _vu(r, "tic") is False
+
+
+def test_relais_seul_relance_sous_un_arret_pose_attend_le_go_de_david():
+    pose = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False}
+    r = _relais_avec_bugs()
+    r.sur_seance(pose, 1.0)
+    assert _vu(r, "tic") is True
+    r.sur_chat_move_bouche("go", 2.0)
+    assert _vu(r, "tic") is False
+    r.sur_seance(pose, 3.0)                                         # plus le premier : l'arrêt de Didier
+    assert _vu(r, "tic") is False
+
+
+def test_relais_seul_l_ordre_route_off_coupe_sans_sa_cause():
+    """T195 : route_driver mort, la cause ne viendra pas."""
+    r = _relais_avec_bugs()
+    r.sur_route_off(1.0)
+    assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
+    assert r.verrou_david is False

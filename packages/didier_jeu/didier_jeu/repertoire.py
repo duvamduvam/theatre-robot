@@ -103,6 +103,11 @@ def bugs_joues(dossier: "str | os.PathLike[str]",
     return contrat_bugs.lire(racine, dossier_audios)
 
 
+def fichiers_bugs(dossier: "str | os.PathLike[str]") -> Dict[str, tuple]:
+    """{nom: signature} des fichiers de bugs-joues/, aucun JSON lu (theatre_contrats.bugs_joues.fichiers)."""
+    return contrat_bugs.fichiers(pathlib.Path(dossier).resolve().parent.parent)
+
+
 def bugs_a_refaire(dossier: "str | os.PathLike[str]", ids: Iterable[str]) -> FrozenSet[str]:
     """Ceux des bugs `ids` que David a marqués « à refaire » (B2 bis), relus du disque ; `dossier` comme
     bugs_joues. Lève OSError ou ValueError si le registre des validations est illisible."""

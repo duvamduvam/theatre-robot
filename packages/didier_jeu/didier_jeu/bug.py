@@ -45,6 +45,13 @@ _suivre_bug, _suivre_bug_a_la_main).
 - CURSEUR DE VITESSE À 0 (`curseur_a_zero`, dit par le régisseur) : Didier ne tourne pas, donc aucun bug, d'où
   qu'il vienne et quel que soit l'état de la route ; celui de la page est coupé dès qu'il est vu. Jamais dit : ne
   bloque pas. Valeur illisible : la dernière connue reste.
+- SÉLECTEUR RELANCÉ (`etat_regisseur`, T194) : il a oublié le STOP et le curseur de David, l'état latché du régisseur
+  (rehearsal/state) les lui redit. Au PREMIER état lu, un arrêt posé vaut un STOP de David (l'auteur n'y est pas
+  écrit : sens sûr), donc aucun bug avant son go ; un curseur à 0 bloque jusqu'à ce qu'il le relève. Ensuite, non :
+  un arrêt posé par Didier lui-même interdirait ses bugs.
+- ROUTE OFF (`Selecteur.sur_route_off`, T195) : lue sur l'ordre `route` lui-même, en plus de sa cause (route_state_cause),
+  que seul route_driver publie : mort, il laissait le bug pivoter jusqu'à sa fin. Un « off » n'y vient que de David (page,
+  STOP de la régie, ou le sien redit par le régisseur) : la halte et l'abandon d'un geste passent par `route_goto`.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
@@ -58,10 +65,10 @@ vieille de plus de bug.vitesse_perimee_s bloque et coupe de même (le vrai robot
 """
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, FrozenSet, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
-from theatre_contrats.bugs_joues import BugJoue
+from theatre_contrats.bugs_joues import DUREE_MAX_MS, BugJoue
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
                                         CHAT_MOVE_ORIGINE_DIDIER)
 
@@ -96,10 +103,14 @@ class Bugs:
     def __init__(self, reglages) -> None:
         self.r = reglages
         self.inventaire: Tuple[BugJoue, ...] = ()   # posé par le node (repertoire.bugs_joues)
+        # Noms des fichiers de bugs-joues/ vus depuis le démarrage, refusés compris (posé par le node) : jamais
+        # proposés s'ils sont refusés, mais animations_node peut les jouer à la demande, donc surveillés (T196).
+        self.surveilles: FrozenSet[str] = frozenset()
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
         self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
+        self._etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -126,6 +137,14 @@ class Bugs:
     def go(self) -> None:
         """Go de David, accepté."""
         self.sous_stop = False
+
+    def etat_regisseur(self, arret_pose: bool, curseur_a_zero: bool) -> None:
+        """rehearsal/state lisible : seul le premier compte (en-tête, SÉLECTEUR RELANCÉ)."""
+        if self._etat_vu:
+            return
+        self._etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
+        if curseur_a_zero and self._curseur is None:
+            self._curseur = 0.0
 
     def basculer(self, actif) -> Tuple[str, str]:
         """L'interrupteur de la page -> ligne du journal (type, pourquoi)."""
@@ -197,6 +216,9 @@ class Bugs:
                              min(now, debut + bug.duree_s + FIN_ATTENDUE_S))
             self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
+        if bug is None and nom in self.surveilles:     # durée inconnue : la plus longue qu'animations_node accepte
+            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DUREE_MAX_MS / 1000.0,
+                          direction=None, direction_ms=None, pistes=())
         if bug is None:
             return
         self._en_scene = (bug, now)     # même nom redit : relancé (animations_node republie chaque départ)

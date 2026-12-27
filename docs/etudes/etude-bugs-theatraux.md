@@ -288,6 +288,30 @@ Cas laissés tels quels, en connaissance de cause :
 GO (ou jusqu'à ce que le curseur remonte). Une Route OFF seule coupe le bug en cours, mais
 n'empêche pas d'en lancer un ensuite : route éteinte, il est au repos.
 
+**Sélecteur relancé (T194, 26/12).** Tué puis relancé, il oubliait ce STOP et ce curseur : route quittée, un bug
+cliqué ensuite pivotait. L'état latché du régisseur les lui redit : au premier état lu, un arrêt posé vaut un STOP
+de David (l'état ne dit pas qui l'a posé : sens sûr), un curseur à 0 bloque jusqu'à ce qu'il remonte. En mode dégradé
+(relais stop / go seul), les deux mêmes règles coupent un bug vu en scène.
+
+**Route OFF, pilote de route mort (T195, 26/12).** Le sélecteur n'apprenait la Route OFF que par la cause publiée
+par le pilote de route : mort, l'ordre était perdu et le bug pivotait jusqu'à sa fin. Il lit maintenant l'ordre
+lui-même. Un « off » sur `route` vient toujours de David ; la halte et l'abandon d'un geste passent par `route_goto`
+(gravé par un test) :
+
+| Émetteur de « off » sur `route` | Auteur |
+|---|---|
+| Page scène, bouton Route OFF | David |
+| STOP de la régie (`stop_all_commands`) | David |
+| Régisseur, `_redire_off` : le « off » de David croisé avec notre « on », redit une fois | David |
+| Bancs de simulation (`machines/sim/`) | jouent David |
+
+**Fichier hors contrat (T196, 26/12).** Un fichier posé à la main dans `bugs-joues/` n'était jugé par personne avant
+de jouer. `animations_node` rejuge maintenant le type, la durée, les roues, le relais, le cou et les bras au moment de jouer, avec les
+règles du contrat ; hors contrat, ou rangé hors du dossier, il refuse et la séquence en cours continue. Et le sélecteur relit son inventaire quand un
+fichier du dossier a changé, pour surveiller aussi un bug ajouté ou modifié en marche. Un fichier
+refusé pour son seul son ou sa lumière est joué si on le demande par son nom : le sélecteur ne le propose pas, mais il
+surveille et coupe tous les noms du dossier.
+
 **Vrai robot.** Le lidar ne voit que l'avant : le corps sûr y refuse aujourd'hui tout pivot. Les
 bugs y joueront donc d'abord sans roues, jusqu'à la couverture des flancs. S'ajoutent la validation
 à l'œil de chaque piste de roues (registre), le protocole caméra hors sol et l'étalonnage des bras
