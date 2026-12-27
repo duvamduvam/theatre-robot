@@ -18,8 +18,17 @@ from PIL import Image as PILImage
 # Une frame vidéo plus vieille que ce délai = "flux tari" : l'endpoint /video
 # répond 503 (l'UI affiche "pas de vidéo") au lieu de servir une image figée.
 VIDEO_STALE_S = 2.0
-# Vues de la tuile « Extérieur » (liste fermée de GET /exterior?vue=).
-VUES_EXTERIEURES = ("dos", "face")
+# Vues de la tuile « Extérieur » (liste fermée de GET /exterior?vue=) -> topic de la caméra
+# (dadou_robot_gz.urdf.xacro). « dos » suit le paramètre exterior_topic, qui active le tout.
+VUES_EXTERIEURES = {
+    "dos": None,
+    "face": "camera_face/image_raw",
+    "visage": "camera_visage/image_raw",
+    "gauche": "camera_gauche/image_raw",
+    "droite": "camera_droite/image_raw",
+    "large": "camera_large/image_raw",
+    "dessus": "camera_dessus/image_raw",
+}
 
 
 class DerniereFrameJpeg:
@@ -148,7 +157,7 @@ async def perception_handler(request: web.Request) -> web.StreamResponse:
 
 async def exterior_handler(request: web.Request) -> web.StreamResponse:
     """GET /exterior : Didier vu de l'extérieur (SIM-ONLY), LECTURE SEULE. 404 si
-    exterior_topic est vide (flux désactivé). `?vue=face|dos` choisit la caméra, pour TOUS les
+    exterior_topic est vide (flux désactivé). `?vue=` (VUES_EXTERIEURES) choisit la caméra, pour TOUS les
     clients (le dernier gagne) ; sans `vue`, la caméra en cours est servie telle quelle."""
     node = request.app["node"]
     if not node.exterior_topic:
@@ -156,9 +165,7 @@ async def exterior_handler(request: web.Request) -> web.StreamResponse:
     vue = request.query.get("vue")
     if vue is not None:
         if vue not in VUES_EXTERIEURES:
-            return web.Response(status=400, text="vue inconnue (face ou dos)")
-        if vue == "face" and not node.exterior_face_topic:
-            return web.Response(status=404, text="vue de face désactivée")
+            return web.Response(status=400, text="vue inconnue ({})".format(", ".join(VUES_EXTERIEURES)))
         node.choisir_vue_exterieure(vue)
     return await _servir_mjpeg(request, node.flux_exterieur)
 

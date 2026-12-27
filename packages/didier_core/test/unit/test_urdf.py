@@ -257,13 +257,31 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
         assert 20 <= u <= 620 and 20 <= v <= 460, "{} hors cadre : ({:.0f}, {:.0f})".format(point, u, v)
 
 
-def test_gz_les_deux_cameras_exterieures_sont_paresseuses():
-    """Sans `lazy`, le pont abonne gz en permanence et le CPU rend les deux caméras."""
+def test_gz_autres_vues_cadrent_didier_sans_lien_ni_masse(gz_urdf):
+    """Vues du 27/12 : capteurs sur base_link ; Didier (ou sa tête, en gros plan) tient dans l'image."""
+    import math
+    vues = {s.findtext("topic").split("/")[0]: s for g in gz_urdf.findall("gazebo")
+            if g.get("reference") == "base_link" for s in g.findall("sensor") if s.get("type") == "camera"}
+    assert set(vues) == {"camera_" + v for v in ("visage", "gauche", "droite", "large", "dessus")}
+    corps = [(x, y, z) for x in (-0.38, 0.27) for y in (-0.33, 0.33) for z in (-0.23, 0.94)]
+    tete = [(x, y, z) for x in (-0.15, 0.04) for y in (-0.19, 0.19) for z in (0.665, 0.935)]
+    for nom, capteur in vues.items():
+        px, py, pz, roulis, plongee, lacet = capteur.findtext("pose").split()
+        origine = ET.Element("origin", xyz=" ".join((px, py, pz)), rpy=" ".join((roulis, plongee, lacet)))
+        for point in tete if nom == "camera_visage" else corps:
+            u, v = _projeter(point, origine, float(capteur.findtext("camera/horizontal_fov")))
+            assert 15 <= u <= 625 and 15 <= v <= 465, "{} : {} hors cadre ({:.0f}, {:.0f})".format(nom, point, u, v)
+    assert math.isclose(float(vues["camera_dessus"].findtext("pose").split()[4]), math.pi / 2, abs_tol=1e-3)
+
+
+def test_gz_les_cameras_exterieures_sont_paresseuses():
+    """Sans `lazy`, le pont abonne gz en permanence et toutes les caméras sont rendues."""
     import yaml
     conf = os.path.join(PACKAGES_DIR, "didier_sim", "config", "gz_bridge.yaml")
     with open(conf, encoding="utf-8") as f:
         ponts = {p["ros_topic_name"]: p for p in yaml.safe_load(f)}
-    for topic in ("camera_ext/image_raw", "camera_face/image_raw"):
+    for topic in ["camera_{}/image_raw".format(v) for v in
+                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus")]:
         assert (ponts[topic]["gz_topic_name"], ponts[topic]["lazy"]) == (topic, True)
 
 

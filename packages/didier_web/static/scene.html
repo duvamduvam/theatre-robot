@@ -237,15 +237,22 @@
            gardent leurs ids : commun.js et scene.js y branchent les flux MJPEG. -->
       <div id="scene-media" class="scene-media">
 
-        <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Deux
-             vues au choix : poursuite (derrière et au-dessus, les bras) ou de face (la tête et
-             le visage). Masquée tant que le serveur n'annonce pas hello.exterior. -->
+        <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Un
+             bouton par vue (data-cam = video.VUES_EXTERIEURES). Masquée tant que le serveur n'annonce pas hello.exterior. -->
         <div id="scene-exterieur" class="scene-tuile principale" data-vue="exterieur" hidden>
-          <h2 class="scene-tuile-titre" title="Didier vu de dos (poursuite) ou de face, au choix">Extérieur</h2>
+          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent">Extérieur</h2>
           <div class="video-wrap">
             <img id="exterieur" alt="Didier vu de l'extérieur">
             <div id="exterieur-placeholder" class="video-placeholder">pas de vidéo</div>
-            <button id="btn-exterieur-vue" type="button" title="Changer de vue : de dos / de face">De dos</button>
+            <div id="exterieur-vues" class="scene-cams" role="group" aria-label="Vue de Didier">
+              <button type="button" data-cam="dos" title="derrière et au-dessus : les bras, la route">Dos</button>
+              <button type="button" data-cam="face" title="trois quarts avant : tête et torse">Face</button>
+              <button type="button" data-cam="visage" title="gros plan : tête, yeux, bouche">Visage</button>
+              <button type="button" data-cam="gauche" title="de profil, côté gauche">Gauche</button>
+              <button type="button" data-cam="droite" title="de profil, côté droit">Droite</button>
+              <button type="button" data-cam="large" title="Didier dans son décor">Large</button>
+              <button type="button" data-cam="dessus" title="vu d'en haut : sa trajectoire">Dessus</button>
+            </div>
             <button id="btn-exterieur-refresh" type="button" title="Recharger le flux">⟳</button>
           </div>
         </div>

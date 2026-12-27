@@ -196,8 +196,6 @@ def generate_launch_description():
             "rehearsal_enabled": ParameterValue(LaunchConfiguration("rehearsal"), value_type=bool),
             "perception_topic": ParameterValue(LaunchConfiguration("perception_topic"), value_type=str),
             "exterior_topic": ParameterValue(LaunchConfiguration("exterior_topic"), value_type=str),
-            "exterior_face_topic": ParameterValue(
-                LaunchConfiguration("exterior_face_topic"), value_type=str),
         }],
     )
 
@@ -312,9 +310,8 @@ def generate_launch_description():
         DeclareLaunchArgument("perception_topic", default_value="",
                               description="Ce que voit person_tracker (vide = panneau absent)"),
         DeclareLaunchArgument("exterior_topic", default_value="",
-                              description="Caméra de poursuite de la sim (vide = panneau absent)"),
-        DeclareLaunchArgument("exterior_face_topic", default_value="",
-                              description="Caméra de face de la sim (vide = pas de vue de face)"),
+                              description="Caméra de poursuite de la sim, active aussi les autres vues"
+                                          " (vide = panneau absent)"),
         # L2b (décision de David du 15/11) : seul argument hors pont web, lu par animations_node.
         DeclareLaunchArgument("exiger_validation_roues", default_value="true",
                               description="SÉCURITÉ : barrière roues (piste non validée en sim = non jouée) ;"

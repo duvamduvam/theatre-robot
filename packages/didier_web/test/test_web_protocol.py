@@ -1140,12 +1140,11 @@ def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch)
 
 
 def _pont_deux_vues(pont, monkeypatch):
-    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw",
-                        exterior_face_topic="camera_face/image_raw")
+    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
 
 
 def _cameras_exterieures(noeud):
-    return sorted(t for t in noeud.abonnements if t.startswith(("camera_ext/", "camera_face/")))
+    return sorted(t for t in noeud.abonnements if t.startswith("camera_") and t.endswith("/image_raw"))
 
 
 _IMAGE = types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12))
@@ -1155,7 +1154,9 @@ def test_une_seule_camera_exterieure_abonnee_et_dos_par_defaut(pont, monkeypatch
     noeud = _pont_deux_vues(pont, monkeypatch)
     assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
-                        ("face", "camera_face/image_raw")):
+                        ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
+                        ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
+                        ("dessus", "camera_dessus/image_raw")):
         noeud.choisir_vue_exterieure(vue)
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
@@ -1191,8 +1192,6 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
 
     noeud = _pont_deux_vues(pont, monkeypatch)
-    # Les paramètres du banc s'accumulent d'un nœud à l'autre : les vides sont écrits.
-    dos_seul = _creer_noeud(pont, monkeypatch, exterior_face_topic="")
     sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
 
     async def statuts(n, *chemins):
@@ -1209,12 +1208,17 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
         assert noeud.choix_exterieur[0] == "face"
         assert await statuts(noeud, "/exterior?vue=dos") == [503]
         assert noeud.choix_exterieur[0] == "dos"
-        assert await statuts(dos_seul, "/exterior?vue=face") == [404]
-        assert dos_seul.choix_exterieur[0] == "dos"
         assert await statuts(sans, "/exterior?vue=face", "/exterior?vue=profil") == [404, 404]
         assert _cameras_exterieures(sans) == []
 
     asyncio.run(scenario())
+
+
+def test_la_page_a_un_bouton_par_vue_exterieure():
+    import re
+    from didier_web import video
+    page = (pathlib.Path(video.__file__).parents[1] / "static" / "scene.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-cam="(\w+)"', page) == list(video.VUES_EXTERIEURES)
 
 
 def test_derniere_frame_jpeg_throttle(pont):

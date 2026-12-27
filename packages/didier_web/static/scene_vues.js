@@ -33,17 +33,19 @@ let fluxPerception = null;
 // Flux « vu de l'extérieur » (lecture seule) : même mécanique que la perception.
 let fluxExterieur = null;
 
-// Deux caméras au choix (« De dos » / « De face »), une seule rendue : la vue ne part au
+// Un bouton par caméra (scene.html, data-cam), une seule rendue : la vue ne part au
 // serveur (?vue=) qu'au chargement et sur un clic, JAMAIS dans les ré-essais automatiques.
 // Deux onglets sur des vues différentes : le dernier clic gagne, sans bascule en boucle.
 const CLE_VUE_EXTERIEURE = "sceneVueExterieure";
 
 function installerExterieur() {
-  let vue = localStorage.getItem(CLE_VUE_EXTERIEURE) === "face" ? "face" : "dos";
+  const boutons = [...document.querySelectorAll("#exterieur-vues button")];
+  const memorisee = localStorage.getItem(CLE_VUE_EXTERIEURE);
+  let vue = boutons.some((b) => b.dataset.cam === memorisee) ? memorisee : "dos";
   let aDemander = true;
-  const bouton = $("btn-exterieur-vue");
-  const libeller = () => { bouton.textContent = vue === "face" ? "De face" : "De dos"; };
-  libeller();
+  const marquer = () => boutons.forEach(
+    (b) => b.setAttribute("aria-pressed", String(b.dataset.cam === vue)));
+  marquer();
   fluxExterieur = creerFluxMjpeg("exterieur", "exterieur-placeholder", () => {
     const demande = aDemander ? "&vue=" + vue : "";
     aDemander = false;
@@ -55,12 +57,12 @@ function installerExterieur() {
     fluxExterieur.charger();
   };
   $("btn-exterieur-refresh").addEventListener("click", recharger);
-  bouton.addEventListener("click", () => {
-    vue = vue === "face" ? "dos" : "face";
+  boutons.forEach((b) => b.addEventListener("click", () => {
+    vue = b.dataset.cam;
     localStorage.setItem(CLE_VUE_EXTERIEURE, vue);
-    libeller();
+    marquer();
     recharger();
-  });
+  }));
 }
 
 function installerPerception() {

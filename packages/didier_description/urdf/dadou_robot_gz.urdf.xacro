@@ -176,7 +176,7 @@
   </gazebo>
 
   <!-- UNE seule caméra extérieure est rendue à la fois : gz ne rend pas une caméra sans
-       abonné, le pont gz->ROS de celle-ci et de chase_camera est `lazy` (gz_bridge.yaml) et
+       abonné, le pont gz->ROS de toutes est `lazy` (gz_bridge.yaml) et
        web_bridge_node n'est abonné qu'à la vue choisie sur la page. -->
   <gazebo reference="face_camera_link">
     <sensor name="face_camera" type="camera">
@@ -197,6 +197,38 @@
       <topic>camera_face/image_raw</topic>
     </sensor>
   </gazebo>
+
+  <!-- ======== Autres vues « Extérieur » (SIM-ONLY, 27/12) ========
+       Capteurs posés directement sur base_link, sans lien ni masse : la physique ne change pas.
+       Pose dans le repère base_link (sol à z = -0,23), rendues seulement si on les regarde
+       (pont `lazy`). Liste des vues : didier_web/video.py. -->
+  <xacro:macro name="vue_exterieure" params="nom pose champ">
+    <gazebo reference="base_link">
+      <sensor name="camera_${nom}" type="camera">
+        <pose>${pose}</pose>
+        <camera>
+          <horizontal_fov>${champ}</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>$(arg camera_far)</far>
+          </clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>5</update_rate>
+        <topic>camera_${nom}/image_raw</topic>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:vue_exterieure nom="visage" pose="1.1 0.25 0.85 0 0.05 -2.93" champ="0.6"/>
+  <xacro:vue_exterieure nom="gauche" pose="-0.05 2.6 0.55 0 0.08 -1.5708" champ="0.8"/>
+  <xacro:vue_exterieure nom="droite" pose="-0.05 -2.6 0.55 0 0.08 1.5708" champ="0.8"/>
+  <xacro:vue_exterieure nom="large" pose="5.5 3.5 1.6 0 0.12 -2.575" champ="1.1"/>
+  <xacro:vue_exterieure nom="dessus" pose="0 0 5.0 0 1.5708 0" champ="1.0"/>
 
   <!-- ======== Lidar 2D SLAMTEC RPLIDAR C1 (SIM-ONLY ici, spec A0 §8.1) ========
        Le vrai C1 se monte sur la face AVANT (décision de David du 18/11, spec A0 §13) ;

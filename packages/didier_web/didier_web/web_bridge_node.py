@@ -146,9 +146,8 @@ class WebBridgeNode(Node):
         # répond 404, hello.exterior=false (le vrai robot n'a pas cette caméra).
         # Hors whitelist : le pont n'y publie rien.
         self.declare_parameter("exterior_topic", "")
-        # Seconde vue extérieure, de trois quarts avant (SIM-ONLY) : un AFFICHAGE au choix
-        # (GET /exterior?vue=face|dos), une seule des deux caméras abonnée à la fois.
-        self.declare_parameter("exterior_face_topic", "")
+        # Les autres vues (video.VUES_EXTERIEURES) sont au choix (GET /exterior?vue=), une
+        # seule caméra abonnée à la fois.
         # SÉCURITÉ (SIM-ONLY) : topics de répétition simulée (route, route_speed,
         # rehearsal/cmd) de la page « scène ». FALSE par défaut ; même true, ignoré
         # hors domaine 43 (cf. plus bas) -- le vrai robot n'a jamais ces topics.
@@ -182,7 +181,6 @@ class WebBridgeNode(Node):
         self.camera_compressed = bool(self.get_parameter("camera_compressed").value)
         self.perception_topic = str(self.get_parameter("perception_topic").value or "")
         self.exterior_topic = str(self.get_parameter("exterior_topic").value or "")
-        self.exterior_face_topic = str(self.get_parameter("exterior_face_topic").value or "")
         self.data_edit_enabled = bool(self.get_parameter("data_edit_enabled").value)
         self.data_dir = str(self.get_parameter("data_dir").value)
         self.audio_banc_url = "http://127.0.0.1:{}".format(int(self.get_parameter("audio_banc_port").value))
@@ -318,12 +316,12 @@ class WebBridgeNode(Node):
             "web_bridge_node prêt : port={} domain_id={} token_required={} json_dir={}"
             " drive_enabled={} max_linear={} max_angular={} camera_topic={}"
             " camera_compressed={} video_fps={} rehearsal_enabled={} perception_topic={!r}"
-            " exterior_topic={!r} exterior_face_topic={!r} data_edit_enabled={} validation_sim={} data_dir={}".format(
+            " exterior_topic={!r} data_edit_enabled={} validation_sim={} data_dir={}".format(
                 self.web_port, self.domain_id, self.sessions.token_required, self.json_dir,
                 self.drive_enabled, self.max_linear, self.max_angular,
                 self.camera_topic, self.camera_compressed, self.video_fps,
                 self.rehearsal_enabled, self.perception_topic, self.exterior_topic,
-                self.exterior_face_topic, self.data_edit_enabled, self.validation_sim, self.data_dir))
+                self.data_edit_enabled, self.validation_sim, self.data_dir))
         # Relecture adverse de L3a (28/11) : un ordre d'appareil que le STOP n'enverra pas (type
         # d'organe inconnu ou hors whitelist) est dit au démarrage, jamais écarté en silence.
         for appareil, type_organe, topic in ordres_hors_stop(self.whitelist):
@@ -490,7 +488,7 @@ class WebBridgeNode(Node):
         # Même QoS que perception (best effort depth 1 : seule la dernière
         # frame compte) ; le capteur gz publie du brut, donc encodage ici.
         self.abonnement_exterieur = self.create_subscription(
-            Image, self.exterior_face_topic if vue == "face" else self.exterior_topic,
+            Image, video.VUES_EXTERIEURES[vue] or self.exterior_topic,
             partial(video.encoder_et_garder, flux),
             QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
 
