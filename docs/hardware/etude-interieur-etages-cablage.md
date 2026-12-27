@@ -375,6 +375,16 @@ G10) ; **contrôle** (SD-50B-5 n° 2, SD-50B-12) ; **vision-audio** (SD-50B-5 n�
 Le bois ne conduit pas ; l'arceau d'acier de la tête et la tôle de la
 caisse ne sont reliés à rien et doivent le rester.
 
+**Boîtiers des convertisseurs, borne FG (27/12, trou vu par David).** Chaque Mean Well a une borne 3
+« FG » (⏚), reliée à son boîtier métallique : le cahier l'avait oubliée, et un seul des quatre était
+branché dans l'ancien montage. Elle reçoit les parasites du filtre d'entrée et fait sauter le fusible si
+un « + » touche le boîtier. Mean Well demande de la relier à la terre ; Didier n'en a pas, le « − »
+du pack en tient lieu. **Un pont court entre les bornes 2 (entrée « − ») et 3 (FG) de chacun, G33 à
+G36** : le défaut revient par G14-G17, déjà à la section du fusible. Jamais vers un « − » de sortie
+(les parasites iraient dans l'électronique et l'audio), jamais vers la tôle. Pas de boucle tant que les
+boîtiers ne touchent rien d'autre : les supports imprimés les isolent, à vérifier au multimètre après
+montage (boîtier ↔ tôle : pas de bip).
+
 **Retours ajoutés le 14/12 (G08-G31).** Le cahier ne comptait que 7 fils de masse : le « − »
 de chaque charge (ASME, entrées des convertisseurs, routeur, Pi, ampli, VoiceTone, BLX4,
 klaxon, cartes) n'avait ni repère, ni longueur, ni étiquette — vu par David sur le plan 3D

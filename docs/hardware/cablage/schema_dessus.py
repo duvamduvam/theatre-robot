@@ -326,6 +326,11 @@ CONV = {"SD12": (520 + OX, ["SD-50B-12", "contrôle 12 V"], "#fff7d6"), "SD5C": 
 YC = 1000
 for cx_, lignes, fond in CONV.values():
     boite(cx_, YC, 92, 50, lignes, fond)
+for rep, c in (("G33", "SD5C"), ("G34", "SD5V"), ("G35", "SD12"), ("G36", "SD150")):    # pont entrée − / FG (boîtier)
+    x = CONV[c][0] + 68                                   # repère seul : la place manque pour la section
+    fil([(x, YC + 50), (x, YC + 60), (x + 16, YC + 60), (x + 16, YC + 50)], "#000")
+    texte(x - 3, YC + 73, rep, 10)
+    dessines.add(rep)
 for rep in ("P17", "G03", "P19", "G02", "P41", "G04"):    # sorties des convertisseurs, droit vers l'entrée de la boîte contrôle
     a = p(CT, PB, rep)
     cable(rep, [a, (a[0], YC)])

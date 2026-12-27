@@ -80,3 +80,14 @@ if __name__ == "__main__":
                 echecs += 1
                 print("ÉCHEC ", nom, e)
     sys.exit(1 if echecs else 0)
+
+
+def test_boitier_de_chaque_convertisseur_relie_a_son_entree():
+    """Borne FG des Mean Well (27/12) : un pont vers le « − » d'ENTRÉE de chacun, jamais ailleurs."""
+    import csv
+    from pathlib import Path
+    with Path(__file__).with_name("cahier-cablage.csv").open(encoding="utf-8") as f:
+        lignes = list(csv.DictReader(f, delimiter=";"))
+    ponts = {(ligne["de"], ligne["a"]) for ligne in lignes if " FG" in ligne["de"] + ligne["a"]}
+    assert ponts == {(f"{c} IN −", f"{c} FG (boîtier)") for c in (
+        "SD-50B-5 n°2 (contrôle)", "SD-50B-5 n°1 (vision)", "SD-50B-12", "SD-150B-12 (audio)")}

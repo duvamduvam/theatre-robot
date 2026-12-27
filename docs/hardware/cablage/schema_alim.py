@@ -269,7 +269,11 @@ cable("G10", [(780, BC), (780, E)], 786, E + 100)
 for rep, x, lignes in (("G14", 400, ["SD-50B-5 n°2", "entrée −"]), ("G15", 550, ["SD-50B-5 n°1", "entrée −"]),
                        ("G16", 700, ["SD-50B-12", "entrée −"]), ("G17", 850, ["SD-150B-12", "entrée −"])):
     descente(rep, x, BC, BC + 90, lignes)
-texte(335, BC + 160, "entrées isolées des sorties : pas de boucle avec G02 à G05", 12, couleur="#666")
+# Pont entre les bornes 2 (entrée −) et 3 (FG, boîtier métallique) de chaque convertisseur
+for rep, x in (("G33", 400), ("G34", 550), ("G35", 700), ("G36", 850)):
+    cable(rep, [(x - 25, BC + 134), (x - 25, BC + 148), (x + 25, BC + 148), (x + 25, BC + 134)], x + 30, BC + 147)
+texte(335, BC + 178, "G33 à G36 : pont court entrée − / FG (boîtier) sur le bornier ; jamais vers un − de sortie", 12, couleur="#666")
+texte(335, BC + 162, "entrées isolées des sorties : pas de boucle avec G02 à G05", 12, couleur="#666")
 
 # Barre − des moteurs : reliée au plus court à la barre − de la caisse (le relais ne coupe pas le −)
 barre_moins(1000, 1700, BC, "Barre 24 V moteurs −", 1350)
