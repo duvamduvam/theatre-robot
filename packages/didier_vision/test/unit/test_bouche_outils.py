@@ -493,8 +493,9 @@ def test_t202_il_se_tait_ni_voix_ni_geste_ni_animation_et_reecoute(tmp_path):
     class _Fournisseur:
         name = model = "anthropic"
 
-        def stream_outils(self, *args):
-            yield from [("debut", "se_taire", "toolu_s1"), ("json", "{}"), ("fin",)]
+        def stream_outils(self, system, tours, declares, choix, max_tokens):
+            nom, entree = ("verdict", '{"pour_didier": false}') if declares[0]["name"] == "verdict" else ("se_taire", "{}")
+            yield from [("debut", nom, "toolu_s1"), ("json", entree), ("fin",)]
 
     ChatDB.configure(str(tmp_path / "t202.db"))
     brain = StreamingBrain(model="anthropic/claude-haiku-5.5", base_url="https://or", gestes=True)

@@ -1,6 +1,7 @@
 """Banc T202 (27/12) : Didier devine-t-il à qui l'on parle ? (etude-a-qui-on-parle.md, « Mesure »)
 
-40 situations (banc_t202_cas.json : 20 pour lui, 20 pas pour lui), trois passes, chacune AVEC l'outil
+Trois jeux (banc_t202_cas.json) : `cas` et `neufs` ont réglé les textes, `finals` les juge et ne les règle
+jamais. Trois sortes : pour lui, pour un autre, libre (on parle DE lui : répondre ou se taire se vaut). Trois passes, chacune AVEC l'outil
 `se_taire` et, pour les seuls cas « pour lui », SANS lui (gestes encore faits, délai du premier mot).
 
 CE QUI EST DE LA PROD : le personnage, les outils et le tour (banc_s4_0._cerveau_prod :
@@ -83,6 +84,9 @@ def joue(cas: dict, passe: int, avec: bool, situation_rue: str, dossier: str) ->
                 dit = (ev.entree.get("texte") or "").strip()
             elif isinstance(ev, outils.Geste):
                 geste = ev.nom
+        if tour.s_est_tu:
+            ligne["a_qui"] = "silence confirmé"
+        ligne["ravise"] = tour._ravise
         ligne.update(tu=tour.s_est_tu, dit=dit, geste=geste, t_premier=t_premier)
     except llm_stream.EmptyReplyError as exc:
         ligne["erreur"] = f"EmptyReplyError {exc}"
@@ -97,11 +101,13 @@ def portes(lignes: list, cas: list) -> dict:
     par_id = {c["id"]: c for c in cas}
     bonnes = [x for x in lignes if "erreur" not in x]
     avec = [x for x in bonnes if x["avec"]]
-    res = {"erreurs": len(lignes) - len(bonnes),
+    res = {"erreurs": len(lignes) - len(bonnes), "ravises": sorted(x["cas"] for x in avec if x["ravise"]),
            "tu_a_tort": [sum(x["tu"] for x in avec if x["pour"] == "lui"),
                          sum(x["pour"] == "lui" for x in avec)],
            "tu_a_raison": [sum(x["tu"] for x in avec if x["pour"] == "autre"),
-                           sum(x["pour"] == "autre" for x in avec)]}
+                           sum(x["pour"] == "autre" for x in avec)],
+           "tu_libre": [sum(x["tu"] for x in avec if x["pour"] == "libre"),
+                        sum(x["pour"] == "libre" for x in avec)]}
     for nom, bras in (("avec", True), ("sans", False)):
         pour_lui = [x for x in bonnes if x["avec"] is bras and x["pour"] == "lui"]
         gestes = [x for x in pour_lui if par_id[x["cas"]].get("geste")]
@@ -116,11 +122,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--passes", type=int, default=3)
     ap.add_argument("--brut", required=True)
+    ap.add_argument("--jeu", choices=("cas", "neufs", "finals"), default="finals",
+                    help="cas, neufs : ont réglé les textes ; finals : les juge")
+    ap.add_argument("--ids", nargs="*", help="ces cas seulement")
     ap.add_argument("--plafond-usd", type=float, default=2.0)
     args = ap.parse_args()
     dossier = os.path.dirname(os.path.abspath(args.brut))
     os.makedirs(dossier, exist_ok=True)
     donnees = charge()
+    donnees["cas"] = donnees[args.jeu]
+    if args.ids:
+        donnees["cas"] = [c for c in donnees["cas"] if c["id"] in args.ids]
     travaux = [(c, k, avec) for k in range(args.passes) for c in donnees["cas"]
                for avec in ((True, False) if c["pour"] == "lui" else (True,))]
     lignes, cout = [], 0.0
@@ -142,10 +154,10 @@ def main():
     phrases = {c["id"]: c["phrase"] for c in donnees["cas"]}
     gestes = {c["id"]: c.get("geste") for c in donnees["cas"]}
     for x in lignes:
-        if ("erreur" in x or (x["avec"] and x["tu"] != (x["pour"] == "autre"))
+        if ("erreur" in x or (x["avec"] and x["pour"] != "libre" and x["tu"] != (x["pour"] == "autre"))
                 or (gestes[x["cas"]] and x["geste"] != gestes[x["cas"]])):
             print(x["cas"], x["passe"], "avec" if x["avec"] else "sans", repr(phrases[x["cas"]]), "->",
-                  x.get("erreur") or (f"geste {x['geste']}" if x["geste"] else x["dit"] or "(se tait)"))
+                  x.get("erreur") or (f"geste {x['geste']}" if x["geste"] else x["dit"] or f"(se tait : {x.get('a_qui')})"))
     print(json.dumps(res, ensure_ascii=False, indent=1))
     print("appels :", len(lignes), "coût $ :", round(cout, 4), "fournisseur :", FOURNISSEUR)
 

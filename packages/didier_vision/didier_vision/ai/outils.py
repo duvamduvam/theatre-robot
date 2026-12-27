@@ -137,20 +137,36 @@ def outil_dire(regisseur: bool) -> dict:
                   ("emotion", "texte"))
 
 
-# Deviner à qui l'on parle (T202, etude-a-qui-on-parle.md) : offert aux SEULS tours où quelqu'un a
-# parlé. Se trompe-t-il ? On corrige CE TEXTE (banc_t202.py), jamais une liste de mots dans le code.
-OUTIL_SE_TAIRE = _outil(SE_TAIRE, "À vérifier AVANT de répondre : est-ce bien à TOI qu'on parle ? "
-    "Regarde d'abord si la phrase est pour toi ; si oui, n'appelle JAMAIS cet outil : elle contient "
-    "ton nom (Didier) au début pour t'interpeller ; elle te dit « tu » ou « toi » ; elle te donne un "
-    "ordre (saluer quelqu'un, parler à quelqu'un, attendre, écouter en sont) ; elle répond à ce que "
-    "tu viens de dire, même pour te contredire ou te couper la parole. Sinon, appelle cet outil, à "
-    "la place de `dire`, quand elle : appelle quelqu'un par un autre prénom (ne réplique pas que ce "
-    "n'est pas ton nom) ; répond à quelqu'un d'autre (au téléphone, à un passant, « madame », "
-    "« monsieur ») ; dit « il » ou « lui » en parlant de toi pour te présenter ou t'expliquer à "
-    "quelqu'un, même si c'est tentant de réagir ; règle une affaire entre personnes (rendez-vous, "
-    "argent, papiers, téléphone, matériel, chemin à indiquer). Alors tu ne dis rien et tu ne joues "
-    "rien. Dans tout autre cas, et dans le doute, tu réponds ; un passant qui commente ton allure, "
-    "c'est du jeu, tu peux répondre.")
+# Deviner à qui l'on parle (T202, etude-a-qui-on-parle.md), en deux temps. `se_taire` est offert aux SEULS
+# tours où quelqu'un a parlé ; mais un modèle choisit l'outil AVANT d'y raisonner (mesuré le 27/12 : « c'est un
+# ordre pour moi, donc je réponds »... et il se taisait). Son silence est donc vérifié par une question à part,
+# hors personnage, qui raisonne puis tranche. Se trompe-t-il ? On corrige CES TEXTES (banc_t202.py), jamais une
+# liste de mots dans le code.
+OUTIL_SE_TAIRE = _outil(SE_TAIRE, "Te taire, parce que la phrase s'adresse à une AUTRE personne que toi et que "
+    "tu peux dire laquelle : quelqu'un appelé par un autre prénom (« Paul, tu viens ? » : son « tu » est pour "
+    "Paul, ne réplique pas que ce n'est pas ton nom), quelqu'un au téléphone, un passant ou un collègue à qui on "
+    "répond, avec qui on règle une affaire (rendez-vous, argent, papiers, repas, matériel, chemin à indiquer, au "
+    "revoir). Tu ne dis rien et tu ne joues rien. JAMAIS cet outil quand la phrase te donne un ordre, même s'il "
+    "parle de quelqu'un d'autre (« dis bonjour à la dame », « attends », « écoute-moi ») ; quand elle te pose une "
+    "question ou te dit « tu » sans appeler personne d'autre ; quand elle répond à ce que tu viens de dire ; quand "
+    "elle parle de toi. Tu n'arrives pas à nommer l'autre personne, ou tu hésites : tu réponds.",
+    {"a_qui": {"type": "string", "description": "la personne à qui la phrase s'adresse, et le mot qui le prouve"}},
+    ("a_qui",))
+VERDICT = "verdict"
+JUGE_CONSIGNE = (
+    "Tu juges à qui s'adresse une phrase captée par le micro de Didier, un robot de théâtre de rue qui parle, se "
+    "déplace et joue avec David, son partenaire. Celui qui parle est David, parfois un passant : ce n'est donc "
+    "jamais à David que la phrase s'adresse. Demande-toi QUI doit y répondre ou y obéir.\n"
+    "- Pour Didier : un ordre sans autre prénom, même s'il parle de quelqu'un (« remercie le monsieur » : c'est "
+    "Didier qui remercie ; « dis-lui bonjour », « demande-lui son nom ») ; une question ou un « tu » sans autre "
+    "prénom ; une réponse à ce que Didier vient de dire, ou quelqu'un qui l'interrompt ou le fait patienter "
+    "(« attends », « laisse-moi parler », « je cherche ») ; un passant qui s'adresse au robot ; une question rapportée à Didier.\n"
+    "- Pour un autre : un autre prénom appelé (« Paul, tu viens ? ») ; un appel téléphonique ; un renseignement, un "
+    "prix, un horaire, un merci ou un au revoir donnés à un passant ; une affaire entre personnes.\n"
+    "- Un doute : pour Didier.")
+OUTIL_VERDICT = _outil(VERDICT, "Ton verdict.", {
+    "qui_repond_ou_obeit": {"type": "string", "description": "en dix mots au plus : qui, et pourquoi"},
+    "pour_didier": {"type": "boolean"}}, ("qui_repond_ou_obeit", "pour_didier"))
 
 # Consigne de la forme B (banc S4-0, CONSIGNE_B mesurée), plus les deux lignes du corps qui
 # vivaient dans l'ex-MOVE_TEMPLATE (itinéraire et caméra ; tâche à plusieurs gestes, lot M4). Rejeu

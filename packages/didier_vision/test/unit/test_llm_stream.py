@@ -409,8 +409,15 @@ def test_t155_tableau_objets_trace_quand_il_change(brain, caplog):
 _SE_TAIRE = [("debut", "se_taire", "toolu_s1"), ("json", "{}"), ("fin",)]
 
 
+def _verdict(brut):
+    return [("debut", "verdict", "toolu_v1"), ("json", brut), ("fin",)]
+
+
+_POUR_UN_AUTRE = _verdict('{"qui_repond_ou_obeit": "Paul, appelé", "pour_didier": false}')
+
+
 def test_t202_se_taire_aucun_evenement_et_phrase_marquee(brain, caplog):
-    brain.bouche._reponses = [_SE_TAIRE, _dire("Oui ?", ident="toolu_d2")]
+    brain.bouche._reponses = [_SE_TAIRE, _POUR_UN_AUTRE, _dire("Oui ?", ident="toolu_d2")]
     tour = brain.tour("Paul, tu viens manger ?")
     with caplog.at_level("INFO"):
         assert _joue(tour) == []
@@ -425,10 +432,42 @@ def test_t202_se_taire_aucun_evenement_et_phrase_marquee(brain, caplog):
                                       "content": "Tu t'es tu : cette phrase n'était pas pour toi."}]}]
     # Appelé ensuite, il a la phrase : un seul tour user, le résultat en tête.
     _joue(brain.tour("Didier ?"))
-    assert brain.bouche.requetes[1]["tours"][-1] == {"role": "user", "content": [
+    assert brain.bouche.requetes[2]["tours"][-1] == {"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": "toolu_s1",
          "content": "Tu t'es tu : cette phrase n'était pas pour toi."},
         {"type": "text", "text": "Didier ?"}]}
+
+
+@pytest.mark.parametrize("verdict", [
+    _verdict('{"qui_repond_ou_obeit": "Didier salue", "pour_didier": true}'),
+    _verdict('{"qui_repond_ou_obeit": "je ne sais pas"}'), _verdict('{"pour_didier": "false"}'), _verdict("{"), []],
+    ids=["pour_lui", "sans_avis", "texte", "illisible", "vide"])
+def test_t202_silence_non_confirme_il_repond(brain, verdict):
+    """La question à part, hors personnage, a le dernier mot ; au moindre doute il répond, sans l'outil."""
+    brain.bouche._reponses = [_dire("Je boude."), _SE_TAIRE, verdict, _dire("Bonjour madame.", ident="toolu_d2")]
+    _joue(avant := brain.tour("Ça va ?"))
+    avant.clore()
+    tour = brain.tour("dis bonjour à la dame")
+    assert _joue(tour)[-1] == outils.DireFini({"emotion": "happy", "texte": "Bonjour madame."})
+    assert tour.s_est_tu is False and len(tour._messages) == 2
+    juge, reprise = brain.bouche.requetes[2:]
+    assert juge["system"] == [outils.JUGE_CONSIGNE] and juge["outils"] == ["verdict"]
+    assert juge["tours"] == [{"role": "user", "content": [{"type": "text", "text": (
+        "Didier vient de dire : « Je boude. »\nPhrase captée : « dis bonjour à la dame »")}]}]
+    assert reprise["outils"] == GESTES_ET_DIRE
+
+
+def test_t202_verification_en_panne_il_repond(brain, monkeypatch):
+    brain.bouche._reponses = [_SE_TAIRE, _dire("Oui ?", ident="toolu_d2")]
+    vrai = brain.bouche.stream_outils
+
+    def panne(system, tours, declares, choix, max_tokens):
+        if declares == [outils.OUTIL_VERDICT]:
+            raise RuntimeError("panne")
+        return vrai(system, tours, declares, choix, max_tokens)
+    monkeypatch.setattr(brain.bouche, "stream_outils", panne)
+    tour = brain.tour("Paul, tu viens ?")
+    assert _joue(tour)[-1].entree["texte"] == "Oui ?" and tour.s_est_tu is False
 
 
 @pytest.mark.parametrize("flux, attendu", [

@@ -52,26 +52,23 @@ Une porte manquée se corrige dans le texte de l'outil, jamais par une liste de 
 
 Ensuite : une séance avec David, où il parle exprès à quelqu'un d'autre.
 
-## Résultats du banc (27/12) : une porte manquée, NE PAS BRANCHER en l'état
+## Résultats du banc (27/12)
 
-Outil `se_taire` codé ; `packages/didier_vision/tools/banc_t202.py`, 180 tours par texte, par
-OpenRouter (Haiku 5.5), 0,12 $ le passage.
+**Ce qui a débloqué le sujet : un modèle choisit l'outil avant d'y raisonner.** Il écrivait « c'est un ordre pour
+moi, donc je réponds », et il se taisait. Son silence est maintenant vérifié par une question à part, courte et hors
+personnage (« qui doit répondre ou obéir ? »). Elle ne coûte du temps que lorsqu'il allait se taire. Panne ou doute :
+il répond.
 
-| Texte de l'outil | Se tait à tort (≤ 1/60) | Se tait à raison (≥ 45/60) | Gestes avec / sans | Délai médian avec / sans |
+Haiku 5.5 par OpenRouter, trois passes. Les phrases où l'on parle DE lui ne comptent plus (règle 6 : se taire ou
+répondre se vaut). Les deux premiers jeux ont servi à régler les textes ; le troisième, écrit avant d'être joué, les juge.
+
+| | Se tait à tort | Se tait à raison | Gestes | Délai médian avec / sans |
 |---|---|---|---|---|
-| premier jet | 4 | 27 | 18/18 · 18/18 | 0,73 · 0,73 s |
-| réécriture 1 | 12 | 58 | 18/18 · 18/18 | 0,73 · 0,72 s |
-| **réécriture 2 (dans le code)** | **7** | **46** | 18/18 · 18/18 | 0,74 · 0,73 s |
-| réécriture 3 | 14 | 56 | 18/18 · 18/18 | 0,73 · 0,72 s |
+| ce matin, sans vérification (premier jeu) | 7/60 | 46/60 | 18/18 | 0,74 · 0,73 s |
+| jeu 1, réglage | 0/57 | 41/42 | 18/18 | 0,70 · 0,70 s |
+| jeu 2, réglage | 0/60 | 41/42 | 9/9 | 0,72 · 0,71 s |
+| **jeu 3, jamais vu** | **2/60** | **34/42** | 6/6 | 0,71 · 0,70 s |
 
-Trois réécritures permises, toutes faites : aucun texte ne tient les deux portes de décision à la
-fois. Plus il se tait à raison, plus il se tait à tort. Avec le texte gardé :
-
-- à tort : « dis bonjour à la dame » (3/3), « attends attends écoute moi deux secondes » dit en lui
-  coupant la parole (3/3), « qu'est ce que tu vois là » (1/3) ;
-- répond alors que ce n'est pas pour lui : « c'est un robot que je fabrique… » (3/3), « on a
-  l'autorisation jusqu'à 18h… » (3/3), « vous pouvez le prendre en photo… » (3/3), « moi je l'ai
-  construit… » (3/3), « …comme un ado » (2/3). Ce sont des phrases sans prénom, qui parlent de lui.
-
-À décider avant de fusionner ou de déployer (rien n'est tranché ici) : un modèle plus fort pour ces
-tours, un indice de plus (le regard par la caméra), d'autres seuils, ou renoncer.
+La porte « 1 sur 60 » est manquée d'un cas, le même deux fois : « laisse passer la dame avec la poussette », qui peut
+se dire à un passant. Les autres erreurs vont dans le bon sens, il répond : « allo tu m'entends… », « on revient
+samedi prochain… ». Reste à voir en séance, avec la vraie voix de David et les fautes de transcription.

@@ -12,7 +12,9 @@ OUTILS (lot S4-a, 08/12, banc S4-0, étude etude-s4-regisseur-bouche.md §3.3) :
       Le secours OpenRouter est en PAROLE SEULE (§3.5) : `dire` forcé, et la phrase du corps
       indisponible ; sauf `gestes_openrouter` (T125), où il reçoit les mêmes outils. L'historique garde les appels d'outils (outils.vers_api).
       SE TAIRE (T202) : quand quelqu'un a parlé (tour HUMAIN, réponse 1), un outil de plus,
-      `se_taire`, secours compris. Appelé seul : aucun événement, `Tour.s_est_tu`. Accompagné de
+      `se_taire`, secours compris. Appelé seul, et confirmé par une question à part
+      (`_vraiment_pour_un_autre`) : aucun événement, `Tour.s_est_tu` ; non confirmé, la réponse est
+      redemandée sans cet outil. Accompagné de
       `dire` ou d'un geste (fournisseur qui désobéit) : Didier répond.
 
 QUOI : ce module streame
@@ -83,6 +85,9 @@ DIRECTION_PREFIX = ("Direction de jeu pour cette réplique (à jouer avec tes mo
 CORPS_PREFIX = "Ton corps (à ne jamais réciter) : "
 
 
+VERDICT_MAX_TOKENS = 120        # T202 : une raison de dix mots et un booléen
+
+
 class EmptyReplyError(RuntimeError):
     """Le LLM a fini sa réponse sans remplir aucun outil (rien à dire, rien à faire)."""
 
@@ -117,6 +122,7 @@ class Tour:
         self._apres_corps = apres_corps
         self._geste_id: Optional[str] = None
         self.s_est_tu = False           # T202 : la phrase n'était pas pour lui
+        self._ravise = False            # il a voulu se taire, puis a vu que si : plus d'outil pour se taire
 
     def _requete(self):
         """(fournisseurs, outils déclarés, choix, rappel) de la prochaine réponse."""
@@ -126,7 +132,10 @@ class Tour:
         if self._apres_corps:
             return b.backends_apres_corps, dire, forcer_dire, True
         if self.mode == HUMAIN:         # quelqu'un a parlé : il peut se taire (T202)
-            return b.backends, b.outils + [outils.OUTIL_SE_TAIRE], {"type": "any"}, False
+            if not self._ravise:
+                return b.backends, b.outils + [outils.OUTIL_SE_TAIRE], {"type": "any"}, False
+            return (b.backends, b.outils, {"type": "any"}, False) if len(b.outils) > 1 else (
+                b.backends, dire, forcer_dire, False)
         if self.mode == SPONTANE or len(b.outils) == 1:
             return b.backends, dire, forcer_dire, False
         return b.backends_apres_corps, b.outils, {"type": "any"}, False
@@ -197,6 +206,11 @@ class Tour:
             flux.close()
             served = used[0] if used else None
             b.last_provider = served.name if served else None
+        if silence is not None and not self._vraiment_pour_un_autre(backends):
+            logger.info("Il allait se taire, il se ravise : %r", self._messages[0]["content"])
+            self._ravise = True
+            yield from self.reponse()
+            return
         if silence is not None:
             logger.info("Pas pour lui, Didier se tait : %r", self._messages[0]["content"])
             self.s_est_tu = True
@@ -208,6 +222,28 @@ class Tour:
         raise EmptyReplyError(
             f"aucun outil rempli (modèle={backends[0].model!r}, fournisseur={b.last_provider!r}, "
             f"stop_reason={stop!r}) — budget max_tokens épuisé, ou texte sans outil ?")
+
+    def _vraiment_pour_un_autre(self, backends: list) -> bool:
+        """Le silence vérifié par une question à part (outils.JUGE_CONSIGNE). Panne, verdict illisible ou
+        absent : faux, il répond."""
+        avant = [bloc["input"].get("texte") for m in self._brain.historique()[-4:] if isinstance(m["content"], list)
+                 for bloc in m["content"] if bloc.get("type") == "tool_use" and bloc.get("name") == outils.DIRE]
+        scene = f"Didier vient de dire : « {avant[-1]} »\n" if avant else ""
+        question = [{"role": "user", "content": [
+            {"type": "text", "text": f"{scene}Phrase captée : « {self._messages[0]['content']} »"}]}]
+        morceaux: list = []
+        try:
+            for event in llm_providers.stream_with_fallback(backends, lambda backend: backend.stream_outils(
+                    [outils.JUGE_CONSIGNE], question, [outils.OUTIL_VERDICT],
+                    {"type": "tool", "name": outils.VERDICT}, VERDICT_MAX_TOKENS)):
+                if event[0] == "json":
+                    morceaux.append(event[1])
+        except Exception as exc:  # noqa: BLE001 - se taire à cause d'une panne casserait la scène
+            logger.warning("Vérification du silence en panne (%s) : il répond.", llm_providers.describe_error(exc))
+            return False
+        verdict = _lire_json("".join(morceaux))
+        logger.info("Pour qui ? %s", verdict)
+        return verdict.get("pour_didier") is False
 
     def resultat(self, phrase: str) -> None:
         """Résultat du geste de la réponse précédente (phrase du contrat reponse_corps) : la
