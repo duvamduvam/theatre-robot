@@ -117,6 +117,28 @@ La tête qui se débloque seule quand il a renoncé est la chute.
 
 Le gag : la barre de progression, c'est lui. Le tour complet le ramène à son cap sans retour à faire.
 
+### 3.4 bis Les deux scènes refaites après la séance du soir (T200, 26/12)
+
+`faux_redemarrage` (20 s) : « cinq sur cinq »
+
+| Temps | Roues | Bras et tête | Visage et son | Il dit |
+|---|---|---|---|---|
+| 0 – 2 | arrêt net | les bras tombent, la tête pend | noir ; mise sous tension | — |
+| 2 – 7,6 | 4 : 46° à G ; 5 : retour | 1 : bras G ; 2 : bras D ; 3 : la tête | compteur 1/5 à 5/5, un bip par pièce | — |
+| 7,6 – 9 | — | — | 5/5, barre pleine, quatre bips | il n'en revient pas |
+| 9,6 – 16,2 | 86° à G, 172° à D, retour | bras désaccordés, tête à l'opposé | fête | il les essaie toutes à la fois |
+| 16,4 – 20 | — | un bras pend ; « clonk » | étonné | une pièce est retombée |
+
+`begaiement` (19 s) : « c'était voulu »
+
+| Temps | Roues | Bras et tête | Visage et son | Il dit |
+|---|---|---|---|---|
+| 0 – 2,2 | arrêt net | tête et bras butent avec la syllabe | « je, je, je, je suis là » | — |
+| 2,4 – 5 | trois à-coups de 20° du même côté | un sursaut à chacun | court-jus à chacun | — |
+| 5,4 – 9 | retour | — | — | il s'excuse, c'était voulu |
+| 9 – 16,1 | trois à-coups de 29°, puis 172° dans l'autre sens, retour | les deux bras | tout s'emballe | ça le reprend |
+| 16,4 – 19 | — | bute encore, plus grand | « je, je, je, je suis là » | — |
+
 ### 3.5 Ce que les fichiers jouent autrement (lot B5c, 26/12)
 
 | Ligne de la partition | Joué | Pourquoi |

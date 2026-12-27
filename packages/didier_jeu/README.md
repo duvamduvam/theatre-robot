@@ -116,8 +116,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
     (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
     ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
-    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. `begaiement` et `court_circuit` n'ont pas
-    de consigne : leurs sons ne laissent pas 3 s libres.
+    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. Pendant `court_circuit`, la voix elle-même
+    grésille et saute (`didier_vision/audio/effects.py`, `VOIX_DE_BUG`).
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
@@ -130,8 +130,8 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
-- Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
-  `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
+- Sept bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
+  `tete_figee`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
   joués » de la page scène. Les positions des bras sont réglées pour la sim (repos = bras pendant,
   valeur basse = levé vers l'avant) : à reprendre au protocole caméra.
 - **Sons** (`bugs-joues/*.wav`) : synthèse, dans les AUDIOS PRIVÉS (jamais dans le dépôt). Phrases

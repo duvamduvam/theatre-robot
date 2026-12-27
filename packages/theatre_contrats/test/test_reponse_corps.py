@@ -60,4 +60,11 @@ def test_arret_grave():
 def test_t166_objet_en_travers_nomme():
     assert rc.raison({"effect": "obstacle", "obstacle": "table_basse"}) == (
         "« table basse » est en travers du chemin, et tu ne sais pas contourner")
+    # T199 : à 5 m et plus, il est dit plus loin, avec ses mètres ; en deçà ou illisible, comme avant.
+    loin = {"effect": "obstacle", "obstacle": "velo_cadenas"}
+    assert rc.raison(dict(loin, obstacle_m=14.6)) == (
+        "« velo cadenas » est sur le trajet, plus loin, à environ 15 m, sans doute hors de ta vue, et tu ne sais pas "
+        "contourner")
+    for m in (4.9, None, "loin", True):
+        assert rc.raison(dict(loin, obstacle_m=m)) == "« velo cadenas » est en travers du chemin, et tu ne sais pas contourner"
     assert rc.raison({"effect": "obstacle"}) == "quelque chose est en travers du chemin, et tu ne sais pas contourner"
