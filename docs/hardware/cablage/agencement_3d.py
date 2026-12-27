@@ -32,7 +32,7 @@ TAILLES = L.TAILLES
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D", "reducteur_g": "Red. G", "reducteur_d": "Red. D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "antennes": "Antennes 4G/Wi-Fi", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
     "servo_bras_g": "Servo bras G", "servo_bras_d": "Servo bras D", "hp": "HP central",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",

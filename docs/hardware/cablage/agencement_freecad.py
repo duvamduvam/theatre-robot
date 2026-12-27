@@ -70,7 +70,7 @@ NOMS_LONGS = {
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
-    "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
+    "routeur": "Routeur RUT955", "antennes": "4 antennes du routeur (2 4G + 2 Wi-Fi)", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
     "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }
