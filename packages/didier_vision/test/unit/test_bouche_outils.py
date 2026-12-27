@@ -73,6 +73,9 @@ class _Player:
     def play(self, pcm, rate):
         pass
 
+    def couper_hors_file(self):
+        pass
+
     def drain(self):
         pass
 

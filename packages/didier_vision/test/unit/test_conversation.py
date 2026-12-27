@@ -175,6 +175,9 @@ def _separer_json(delta):
     return delta, {}
 
 
+MUET = object()      # réponse scriptée : la phrase était pour un autre, il se tait (T202)
+
+
 class FakeTour:
     """Tour scripté (llm_stream.Tour) : `reponse()` rend la réponse suivante du script — des
     outils.Dire (un par delta de texte) puis outils.DireFini, ou un outils.Geste ; `resultat` note la
@@ -194,6 +197,9 @@ class FakeTour:
         assert self._rang < len(brain.reponses), "réponse non scriptée"
         script = brain.reponses[self._rang]
         self._rang += 1
+        if script is MUET:
+            self.s_est_tu = True
+            return
         if isinstance(script, outils.Geste):
             self._attend_resultat = True
             if brain.pause_avant_geste is not None and not self._pause_faite:
@@ -268,6 +274,9 @@ class FakePlayer:
 
     def play_async_raw(self, path):
         self._timeline.append(("player_play_async_raw", path))
+
+    def couper_hors_file(self):
+        self._timeline.append(("player_couper_hors_file",))
 
     def drain(self):
         self._timeline.append(("player_drain",))
@@ -3271,6 +3280,36 @@ def test_tour_humain_avec_geste_ouvre_la_tache(timeline):
     task.on_reply({"demande": TOUR_GAUCHE, "effect": "accepted", "reason": None,
                    "name": "tour de poubelle_tri", "source": "director"}, time.monotonic())
     assert task.on_fin_geste(FIN_DU_TOUR, time.monotonic()) == CONTINUATION
+
+
+def _phrase_pendant_une_tache(timeline, clock, deltas, texte="Tu viens manger, Paul ?"):
+    stage = StageState()
+    stage.push_text(texte)
+    task = MoveTask()
+    task.gesture_emitted(TACHE, False, clock.t)
+    engine, _brain, _ordres = _tache_engine(timeline, clock, task, stage=stage, deltas=deltas)
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    return task
+
+
+def test_phrase_pour_un_autre_la_tache_continue_et_les_bips_s_arretent(timeline, clock):
+    task = _phrase_pendant_une_tache(timeline, clock, Reponses([MUET]))
+    assert task.is_open() and task.last_close is None
+    assert ("player_couper_hors_file",) in timeline and "player_play" not in _tags(timeline)
+    assert ("publish", SPEAKING_STOP) not in timeline
+
+
+def test_phrase_pour_lui_la_tache_precedente_est_close(timeline, clock):
+    task = _phrase_pendant_une_tache(timeline, clock, ["Oui ?"], "Didier ?")
+    assert not task.is_open() and task.last_close == "tour humain"
+    assert ("player_couper_hors_file",) not in timeline
+
+
+def test_stop_ferme_la_tache_meme_s_il_se_tait(timeline, clock):
+    assert not _phrase_pendant_une_tache(timeline, clock, Reponses([MUET]), "Stop !").is_open()
 
 
 def test_tour_humain_avec_go_seul_n_ouvre_pas_de_tache(timeline):
