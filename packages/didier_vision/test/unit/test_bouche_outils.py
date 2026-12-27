@@ -480,3 +480,29 @@ def test_t164_repartir_et_approche_par_etapes_n_attendent_pas(monkeypatch):
     monkeypatch.setattr(conv, "ATTENTE_CORPS_S", 5.0)
     assert _tour_avancer(_accepte(None), geste=("repartir", {}))[1] < 1.0
     assert _tour_avancer(dict(_accepte(None), par_etapes=True))[1] < 1.0
+
+
+# ----------------------------------------------------------------- T202 : se taire
+
+def test_t202_il_se_tait_ni_voix_ni_geste_ni_animation_et_reecoute(tmp_path):
+    """Le VRAI cerveau (fournisseur faux) dans le moteur : seuls le visage de réflexion puis le
+    visage au repos partent ; ni voix, ni geste, ni animation ; l'état revient à l'écoute."""
+    from didier_vision.ai.llm_stream import StreamingBrain
+    from didier_vision.db.chat_db import ChatDB
+
+    class _Fournisseur:
+        name = model = "anthropic"
+
+        def stream_outils(self, *args):
+            yield from [("debut", "se_taire", "toolu_s1"), ("json", "{}"), ("fin",)]
+
+    ChatDB.configure(str(tmp_path / "t202.db"))
+    brain = StreamingBrain(model="anthropic/claude-haiku-5.5", base_url="https://or", gestes=True)
+    brain.backends = [_Fournisseur()]
+    moteur, journal = _moteur(brain)
+    etats = []
+    moteur._on_state = etats.append
+    assert moteur._serve_typed_text("Paul, tu viens manger ?") is True
+    assert journal == [("pub", "face", '"reflechit"'), ("pub", "face", '"stop"')]
+    assert etats == ["thinking", "listening"]
+    assert [m["role"] for m in brain.historique()] == ["user", "assistant", "user"]

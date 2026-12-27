@@ -52,15 +52,21 @@ au fil de l'eau, et l'émotion). Étude : `docs/etudes/etude-s4-regisseur-bouche
 
 | Réponse | Modèle | Outils offerts | Choix |
 |---|---|---|---|
-| 1, David parle | Haiku 5.5, réflexion coupée (`chat_llm_model`) | gestes + `dire` | outil forcé (`any`) |
+| 1, David parle | Haiku 5.5, réflexion coupée (`chat_llm_model`) | gestes + `dire` + `se_taire` | outil forcé (`any`) |
 | après la réponse du corps | Sonnet 5.5 sans réflexion (`chat_llm_apres_corps_model`) | `dire` seul | `auto` (Sonnet refuse l'outil forcé) |
 | continuation d'une tâche (M4) | Sonnet 5.5 | gestes + `dire` | `auto` |
 | tour spontané | Haiku 5.5 | `dire` seul | `dire` forcé |
-| secours OpenRouter, réponse 1 | même modèle | `dire` seul + « ton corps redémarre » | `dire` forcé |
+| secours OpenRouter, réponse 1 | même modèle | `dire` + `se_taire` (David parle) + « ton corps redémarre » | outil forcé (`any`) |
+
+**Se taire (T202)** : sur les seuls tours où quelqu'un a parlé (micro, parole coupée, texte tapé),
+`se_taire` = « ce n'était pas pour moi » : ni voix, ni geste, visage au repos, la phrase reste dans
+l'historique marquée comme telle, ligne « Pas pour lui » au journal. Accompagné d'une réplique ou d'un
+geste, Didier répond. Sans mouvement à la voix, `dire` + `se_taire`. Banc `tools/banc_t202.py` : porte
+manquée le 27/12 (`docs/etudes/etude-a-qui-on-parle.md`).
 
 Un geste part au corps (`rehearsal/chat_move`) AVANT toute parole ; la bouche attend la réponse du
 jeu, puis le verdict du régisseur pour un geste (T164 ; 0,5 s au plus en tout), et la lit comme RÉSULTAT de l'outil (phrases de `theatre_contrats.reponse_corps` :
-parti / fait / refusé + raison / sans réponse). Sans mouvement à la voix (vrai robot), `dire` seul.
+parti / fait / refusé + raison / sans réponse). Sans mouvement à la voix (vrai robot), aucun geste.
 L'historique garde les appels d'outils. Interface d'attente pour S4-b (fin du geste remise à la
 bouche) : `llm_stream.Tour.resultat(phrase)` pour un geste du tour, et le tour de continuation
 (`mode=SUITE`) servi par `MoveTask` pour la fin d'un geste — rien d'autre n'est ajouté ici.

@@ -51,3 +51,27 @@ moins 10 de rue), trois passes.
 Une porte manquée se corrige dans le texte de l'outil, jamais par une liste de mots dans le code.
 
 Ensuite : une séance avec David, où il parle exprès à quelqu'un d'autre.
+
+## Résultats du banc (27/12) : une porte manquée, NE PAS BRANCHER en l'état
+
+Outil `se_taire` codé ; `packages/didier_vision/tools/banc_t202.py`, 180 tours par texte, par
+OpenRouter (Haiku 5.5), 0,12 $ le passage.
+
+| Texte de l'outil | Se tait à tort (≤ 1/60) | Se tait à raison (≥ 45/60) | Gestes avec / sans | Délai médian avec / sans |
+|---|---|---|---|---|
+| premier jet | 4 | 27 | 18/18 · 18/18 | 0,73 · 0,73 s |
+| réécriture 1 | 12 | 58 | 18/18 · 18/18 | 0,73 · 0,72 s |
+| **réécriture 2 (dans le code)** | **7** | **46** | 18/18 · 18/18 | 0,74 · 0,73 s |
+| réécriture 3 | 14 | 56 | 18/18 · 18/18 | 0,73 · 0,72 s |
+
+Trois réécritures permises, toutes faites : aucun texte ne tient les deux portes de décision à la
+fois. Plus il se tait à raison, plus il se tait à tort. Avec le texte gardé :
+
+- à tort : « dis bonjour à la dame » (3/3), « attends attends écoute moi deux secondes » dit en lui
+  coupant la parole (3/3), « qu'est ce que tu vois là » (1/3) ;
+- répond alors que ce n'est pas pour lui : « c'est un robot que je fabrique… » (3/3), « on a
+  l'autorisation jusqu'à 18h… » (3/3), « vous pouvez le prendre en photo… » (3/3), « moi je l'ai
+  construit… » (3/3), « …comme un ado » (2/3). Ce sont des phrases sans prénom, qui parlent de lui.
+
+À décider avant de fusionner ou de déployer (rien n'est tranché ici) : un modèle plus fort pour ces
+tours, un indice de plus (le regard par la caméra), d'autres seuils, ou renoncer.

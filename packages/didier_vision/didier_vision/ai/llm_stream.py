@@ -11,6 +11,9 @@ OUTILS (lot S4-a, 08/12, banc S4-0, étude etude-s4-regisseur-bouche.md §3.3) :
         toutes dans cette réponse-là). Le tour de continuation d'une tâche (lot M4) aussi.
       Le secours OpenRouter est en PAROLE SEULE (§3.5) : `dire` forcé, et la phrase du corps
       indisponible ; sauf `gestes_openrouter` (T125), où il reçoit les mêmes outils. L'historique garde les appels d'outils (outils.vers_api).
+      SE TAIRE (T202) : quand quelqu'un a parlé (tour HUMAIN, réponse 1), un outil de plus,
+      `se_taire`, secours compris. Appelé seul : aucun événement, `Tour.s_est_tu`. Accompagné de
+      `dire` ou d'un geste (fournisseur qui désobéit) : Didier répond.
 
 QUOI : ce module streame
       les deltas au fil de l'eau — c'est ce qui permet à didier_vision.ai.
@@ -113,6 +116,7 @@ class Tour:
         # « après le corps » ; sinon le passage à vrai se fait par `resultat` (réponse du corps).
         self._apres_corps = apres_corps
         self._geste_id: Optional[str] = None
+        self.s_est_tu = False           # T202 : la phrase n'était pas pour lui
 
     def _requete(self):
         """(fournisseurs, outils déclarés, choix, rappel) de la prochaine réponse."""
@@ -121,23 +125,23 @@ class Tour:
         forcer_dire = {"type": "tool", "name": outils.DIRE}
         if self._apres_corps:
             return b.backends_apres_corps, dire, forcer_dire, True
+        if self.mode == HUMAIN:         # quelqu'un a parlé : il peut se taire (T202)
+            return b.backends, b.outils + [outils.OUTIL_SE_TAIRE], {"type": "any"}, False
         if self.mode == SPONTANE or len(b.outils) == 1:
             return b.backends, dire, forcer_dire, False
-        if self.mode == SUITE:
-            return b.backends_apres_corps, b.outils, {"type": "any"}, False
-        return b.backends, b.outils, {"type": "any"}, False
+        return b.backends_apres_corps, b.outils, {"type": "any"}, False
 
     def reponse(self) -> Iterator[object]:
-        """Une réponse : outils.Dire (texte au fil de l'eau) puis outils.DireFini, ou outils.Geste.
-        Un seul outil par réponse ; le texte hors outil n'existe pas. Lève EmptyReplyError si
-        aucun outil n'a été rempli."""
+        """Une réponse : outils.Dire (texte au fil de l'eau) puis outils.DireFini, ou outils.Geste,
+        ou RIEN (`se_taire` : `s_est_tu`). Un seul outil par réponse ; le texte hors outil n'existe
+        pas. Lève EmptyReplyError si aucun outil n'a été rempli."""
         b = self._brain
         backends, declares, choix, rappel = self._requete()
         tours = outils.vers_api(outils.tronque(b.historique(), b.history_limit) + self._messages)
         if rappel:
             tours[-1]["content"] = tours[-1]["content"] + [{"type": "text", "text": outils.RAPPEL_DIRE}]
         stable, volatile = b.system_prompt, [b.objects_prompt] + self._volatile
-        gestes_offerts = any(o["name"] != outils.DIRE for o in declares)
+        gestes_offerts = any(o["name"] not in (outils.DIRE, outils.SE_TAIRE) for o in declares)
 
         # Outils RÉELLEMENT envoyés à chaque fournisseur : seuls ceux-là sont acceptés en retour
         # (relecture Fable de S4-a, B1 : un secours qui désobéit à son `tool_choice` et rend
@@ -148,16 +152,17 @@ class Tour:
             if (backend.name == llm_providers.PROVIDER_OPENROUTER and gestes_offerts
                     and not b.gestes_openrouter):
                 # Secours en parole seule (§3.5) : aucun geste ne peut partir, et Didier le sait.
-                offerts[id(backend)] = {outils.DIRE}
-                return backend.stream_outils([stable] + volatile + [outils.PAROLE_SEULE], tours,
-                                             [b.outil_dire], {"type": "tool", "name": outils.DIRE},
-                                             b.max_tokens)
+                voix = [o for o in declares if o["name"] in (outils.DIRE, outils.SE_TAIRE)]
+                offerts[id(backend)] = {o["name"] for o in voix}
+                return backend.stream_outils(
+                    [stable] + volatile + [outils.PAROLE_SEULE], tours, voix,
+                    choix if len(voix) > 1 else {"type": "tool", "name": outils.DIRE}, b.max_tokens)
             offerts[id(backend)] = {o["name"] for o in declares}
             return backend.stream_outils([stable] + volatile, tours, declares, choix, b.max_tokens)
 
         used: list = []
         flux = llm_providers.stream_with_fallback(backends, ouvrir, used=used)
-        nom = ident = lecteur = None
+        nom = ident = lecteur = silence = None
         morceaux: list = []
         try:
             for event in flux:
@@ -176,8 +181,12 @@ class Tour:
                         continue
                     entree = _lire_json("".join(morceaux))
                     ident = ident or f"toolu_didier{len(self._messages):02d}"
-                    self._messages.append({"role": "assistant", "content": [
-                        {"type": "tool_use", "id": ident, "name": nom, "input": entree}]})
+                    appel = {"role": "assistant", "content": [
+                        {"type": "tool_use", "id": ident, "name": nom, "input": entree}]}
+                    if nom == outils.SE_TAIRE:
+                        silence, nom = appel, None
+                        continue        # le flux est lu jusqu'au bout : un autre outil l'emporte
+                    self._messages.append(appel)
                     if nom == outils.DIRE:
                         yield outils.DireFini(entree)
                     else:
@@ -188,6 +197,13 @@ class Tour:
             flux.close()
             served = used[0] if used else None
             b.last_provider = served.name if served else None
+        if silence is not None:
+            logger.info("Pas pour lui, Didier se tait : %r", self._messages[0]["content"])
+            self.s_est_tu = True
+            self._messages += [silence, {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": silence["content"][0]["id"],
+                 "content": outils.PAS_POUR_TOI}]}]
+            return
         stop = getattr(used[0], "last_stop_reason", None) if used else None
         raise EmptyReplyError(
             f"aucun outil rempli (modèle={backends[0].model!r}, fournisseur={b.last_provider!r}, "

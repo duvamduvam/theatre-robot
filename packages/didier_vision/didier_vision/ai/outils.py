@@ -33,6 +33,7 @@ from typing import Optional
 # Visages de `dire` (ai_static : la liste du personnage ; performance : leur traduction).
 EMOTIONS = ("happy", "love", "surprise", "neutral", "sad", "disgust", "anger")
 DIRE = "dire"
+SE_TAIRE = "se_taire"
 GESTES = ("aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer", "regarder",
           "s_arreter", "repartir")
 # Côtés du regard (champ `cote` de la pause, lot S4-b) : le sélecteur, seul auteur du regard
@@ -136,6 +137,21 @@ def outil_dire(regisseur: bool) -> dict:
                   ("emotion", "texte"))
 
 
+# Deviner à qui l'on parle (T202, etude-a-qui-on-parle.md) : offert aux SEULS tours où quelqu'un a
+# parlé. Se trompe-t-il ? On corrige CE TEXTE (banc_t202.py), jamais une liste de mots dans le code.
+OUTIL_SE_TAIRE = _outil(SE_TAIRE, "À vérifier AVANT de répondre : est-ce bien à TOI qu'on parle ? "
+    "Regarde d'abord si la phrase est pour toi ; si oui, n'appelle JAMAIS cet outil : elle contient "
+    "ton nom (Didier) au début pour t'interpeller ; elle te dit « tu » ou « toi » ; elle te donne un "
+    "ordre (saluer quelqu'un, parler à quelqu'un, attendre, écouter en sont) ; elle répond à ce que "
+    "tu viens de dire, même pour te contredire ou te couper la parole. Sinon, appelle cet outil, à "
+    "la place de `dire`, quand elle : appelle quelqu'un par un autre prénom (ne réplique pas que ce "
+    "n'est pas ton nom) ; répond à quelqu'un d'autre (au téléphone, à un passant, « madame », "
+    "« monsieur ») ; dit « il » ou « lui » en parlant de toi pour te présenter ou t'expliquer à "
+    "quelqu'un, même si c'est tentant de réagir ; règle une affaire entre personnes (rendez-vous, "
+    "argent, papiers, téléphone, matériel, chemin à indiquer). Alors tu ne dis rien et tu ne joues "
+    "rien. Dans tout autre cas, et dans le doute, tu réponds ; un passant qui commente ton allure, "
+    "c'est du jeu, tu peux répondre.")
+
 # Consigne de la forme B (banc S4-0, CONSIGNE_B mesurée), plus les deux lignes du corps qui
 # vivaient dans l'ex-MOVE_TEMPLATE (itinéraire et caméra ; tâche à plusieurs gestes, lot M4). Rejeu
 # du banc de cohérence en fin de S4-a : 2 promesses sur les 30 répliques jugées (les 30 autres tours
@@ -163,6 +179,8 @@ PAROLE_SEULE = ("Ton corps redémarre : il ne peut pas bouger pour l'instant. Si
 # Réponse qui suit la réponse du corps (Sonnet 5.5, qui refuse l'outil forcé) : le rappel du banc
 # S4-0 (variante Bb), ajouté au dernier tour, jamais historisé.
 RAPPEL_DIRE = "(Maintenant tu parles : réponds par l'outil `dire`, sans autre geste.)"
+# Résultat de `se_taire` : la marque « pas pour toi » de la phrase entendue dans l'historique (T202).
+PAS_POUR_TOI = "Tu t'es tu : cette phrase n'était pas pour toi."
 # Résultat de `dire` quand l'historique continue (l'API veut un résultat pour chaque outil).
 DIT = "Dit."
 

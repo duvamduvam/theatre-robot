@@ -1541,7 +1541,7 @@ class ConversationEngine:
         if bouche_arretee:
             # David a pu commencer sur les derniers mots de Didier : on le laisse finir (T188),
             # bouche fermée d'abord (l'attente peut durer).
-            self._publish_all(self._perf.speaking_stop())
+            self._publish_all([] if getattr(tour, "s_est_tu", False) else self._perf.speaking_stop())    # T202
             guard.finir_phrase()
         # Garde fermée APRÈS le drain (la réplique entière est surveillée) et
         # AVANT le reste : un « Stop ! » de fin de réplique transcrit à partir
@@ -1553,7 +1553,7 @@ class ConversationEngine:
             # sortie que ci-dessus (garde déjà fermée, fermeture idempotente).
             return self._finish_interrupted_reply(
                 guard, stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at)
-        if not bouche_arretee:
+        if not bouche_arretee and not getattr(tour, "s_est_tu", False):   # T202 : muet = aucune animation
             self._publish_all(self._perf.speaking_stop())
         # Rattrapage visage (2026-09-13, cf. DÉCISION/CORRECTIF en tête de
         # module pour le mécanisme complet) : self._perf.emotion(...) renvoie
