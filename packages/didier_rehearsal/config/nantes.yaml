@@ -146,7 +146,7 @@ pois:
   emprise: {cx: -8.509, cy: -81.939, demi_x: 0.62, demi_y: 0.32, cap: -2.135}
 - name: poster_bizarre
   radius: 2.5
-  desc: panneau violet et vert
+  desc: affiche violette, chat vert à lunettes
   alias: [poster, affiche, panneau violet, poster bizarre]
   lubie: 'Un poster bizarre : un chat avec des lunettes qui te fixe. Tu es sûr qu''il te juge, tu veux le confronter d''homme à chat.'
   fermeture: raison absurde
@@ -164,7 +164,7 @@ pois:
   emprise: {cx: -90.326, cy: -111.145, demi_x: 1.055, demi_y: 0.305, cap: -2.916}
 - name: pigeon
   radius: 2.5
-  desc: petite boule grise sur pied
+  desc: gros pigeon gris sur un piquet
   alias: [pigeon, oiseau]
   lubie: 'Un pigeon : ton ennemi juré. Tu veux le suivre jusqu''à ce qu''il parte, et il ne part pas.'
   fermeture: 'contagion : David chasse le pigeon'

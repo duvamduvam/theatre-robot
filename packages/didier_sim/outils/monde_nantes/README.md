@@ -29,13 +29,18 @@ python3 ../../../didier_rehearsal/tools/compute_tours.py ../../worlds/nantes.sdf
 |---|---|
 | `telecharge.py` | télécharge les données ouvertes |
 | `gen.py`, `maillage.py`, `textures.py` | le monde : sol, bâtiments, monuments, arbres, eau |
-| `objets.py` | les objets du jeu : textes et modèles repris de `chantiers`, posés à une place libre du parcours |
+| `objets.py` | les objets du jeu : textes et collisions repris de `chantiers`, posés à une place libre du parcours |
+| `formes.py` | leur dessin (`models/nantes/objets/`, 1 s) ; `rails` garde ses formes simples |
+| `didier.py` | Didier d'après ses photos (`models/didier/`, 1 s), option `maillages:=true` de l'URDF, mise par le launch pour `nantes` seul |
+| `matieres.py` | leurs matières : bois, tôle larmée, affiches |
 | `photos.py`, `planche.py` | photos du monde sans Didier, pour juger le rendu |
 
 ## Ce qui est vrai, ce qui est inventé
 
 Vrais : tracé, sol (photo aérienne), emprise et hauteur des bâtiments, position des arbres et des monuments.
 Inventés : façades des immeubles, détail des monuments (modelés d'après photos), petits objets du jeu.
+Didier : proportions et pièces d'après ses photos ; l'arrière est supposé. Il garde le squelette de l'URDF, environ
+1,2 fois plus grand que le vrai (T206).
 Absent : la cale de lancement, faute d'équivalent sur ce tracé. La Loire n'a pas de reflets.
 
 ## Crédits (à garder)

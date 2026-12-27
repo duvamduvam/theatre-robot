@@ -1,6 +1,7 @@
 """Les objets du jeu dans `nantes` : ceux du monde `chantiers`, posés le long du parcours réel.
 
-Textes (desc, alias, lubie) et petits modèles repris TELS QUELS de `chantiers` : une seule source à écrire.
+Textes (alias, lubie), emprises et collisions repris TELS QUELS de `chantiers` : une seule source à écrire.
+Le dessin vient de formes.py, et la description suit ce qu'on VOIT (DESC).
 Les monuments ne sont pas repris : le monde a les vrais, on ne donne ici que leur ancre et leur emprise.
 """
 import xml.etree.ElementTree as ET
@@ -12,12 +13,15 @@ from shapely.affinity import rotate, translate
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
+import formes
+
 MONUMENTS = ("nefs", "elephant", "carrousel", "grue_jaune", "anneaux", "hangar_bananes", "titan_grise", "loire")
 ABSENTS = ("cale",)                     # rampe creusée dans le quai de `chantiers` : rien de tel sur le tracé réel
 APRES = {"carrousel": "pigeon"}         # ordre réel de la marche : le Carrousel vient 200 m après l'Éléphant
 ABSCISSE = {"nefs": 8.0, "elephant": 42.0}   # m sur le tracé, là où on les a sous les yeux ; les autres : au plus près
 DESC = {"nefs": "hautes nefs d'acier vitrées", "elephant": "éléphant géant en bois", "carrousel": "grand manège rond en béton",
-        "grue_jaune": "grande grue jaune sur pattes", "hangar_bananes": "long hangar, bars et terrasses"}   # ce qu'on VOIT ici
+        "grue_jaune": "grande grue jaune sur pattes", "hangar_bananes": "long hangar, bars et terrasses",
+        "pigeon": "gros pigeon gris sur un piquet", "poster_bizarre": "affiche violette, chat vert à lunettes"}   # ce qu'on VOIT ici
 MARGE_TRACE, MARGE_OBSTACLE = 1.4, .4   # m
 
 
@@ -31,6 +35,16 @@ def emprise_de(poly):
     c = np.asarray(r.exterior.coords)
     d1, d2 = c[1] - c[0], c[2] - c[1]
     return dict(cx=r.centroid.x, cy=r.centroid.y, demi_x=hypot(*d1) / 2, demi_y=hypot(*d2) / 2, cap=atan2(d1[1], d1[0]))
+
+
+def dessine(m, nom):
+    """Remplace les formes simples par le maillage de `formes.py` ; les collisions ne bougent pas."""
+    for l in list(m.iter("link")):
+        for v in l.findall("visual"):
+            l.remove(v)
+        if l.find("collision") is None:
+            m.remove(l)
+    m.append(ET.fromstring(f'<link name="dessin"><visual name="v"><geometry><mesh><uri>model://nantes/objets/{nom}.glb</uri></mesh></geometry></visual></link>'))
 
 
 def place(chantiers_yaml, chantiers_sdf, trace, route, terre, collisions, monuments):
@@ -107,6 +121,10 @@ def place(chantiers_yaml, chantiers_sdf, trace, route, terre, collisions, monume
         q.update(x=x, y=y, emprise=e)
         pois.append(q)
         m = ET.fromstring(ET.tostring(modeles[n]))
+        if n in DESC:
+            q["desc"] = DESC[n]
+        if n in formes.NOMS:
+            dessine(m, n)
         m.find("pose").text = f"{x:.3f} {y:.3f} 0 0 0 {pose[5] + t:.5f}"
         xml.append(ET.tostring(m, encoding="unicode").strip())
     ecarts = [hypot(a["x"] - b["x"], a["y"] - b["y"]) for a, b in zip(pois, pois[1:])]

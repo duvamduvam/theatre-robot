@@ -119,6 +119,8 @@ def generate_launch_description():
             ]),
             " lidar_x:=", lidar_x, " lidar_y:=", lidar_y, " lidar_z:=", lidar_z, " lidar_lacet:=", lidar_lacet,
             " camera_far:=", PythonExpression(["'1500.0' if '", LaunchConfiguration("world"), "' == 'nantes' else '100.0'"]),
+            # Didier dessiné d'après ses photos, dans `nantes` seul : les mondes des épreuves gardent leurs formes simples.
+            " maillages:=", PythonExpression(["'true' if '", LaunchConfiguration("world"), "' == 'nantes' else 'false'"]),
         ]),
         value_type=str,
     )
@@ -235,7 +237,9 @@ def generate_launch_description():
             Node(
                 package="didier_sim",
                 executable="leds_sim_node",
-                parameters=[{"use_sim_time": True}],
+                # LED éteinte = diffuseur blanc sur le Didier dessiné, noir sur le Didier en formes simples.
+                parameters=[{"use_sim_time": True, "gris_eteint": ParameterValue(
+                    PythonExpression(["0.8 if '", LaunchConfiguration("world"), "' == 'nantes' else 0.0"]), value_type=float)}],
                 output="screen",
             ),
 

@@ -38,6 +38,12 @@
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="dadou_robot">
 
+  <!-- maillages:=true : Didier dessiné d'après ses photos (didier_sim/models/didier, généré par
+       didier_sim/outils/monde_nantes/didier.py), pour le monde `nantes`. Seuls les <visual> et la place
+       des LED (joints fixes) changent : liens, axes, masses et collisions sont les mêmes. -->
+  <xacro:arg name="maillages" default="false"/>
+  <xacro:property name="maillages" value="$(arg maillages)"/>
+
   <!-- ======== Dimensions (mètres, kilogrammes) ======== -->
   <!-- GELÉ : base et roues alimentent la physique validée. Ne pas retoucher sans
        repasser le protocole caméra / la validation sim du suivi de personne. -->
@@ -171,6 +177,8 @@
        La <collision> reste LA boîte d'origine (physique inchangée) ; tout le
        reste n'est que des <visual> posés par-dessus. -->
   <link name="base_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/caisse.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <!-- Caisse rouge (tôle larmée) -->
     <visual>
       <geometry><box size="${base_length} ${base_vis_width} ${base_height}"/></geometry>
@@ -214,6 +222,7 @@
       <material name="steel_black"/>
     </visual>
 
+    </xacro:unless>
     <collision>
       <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
     </collision>
@@ -223,6 +232,8 @@
   <!-- Roues motrices : pneu cranelé + jante. La collision reste le cylindre nu. -->
   <xacro:macro name="drive_wheel" params="side y_sign">
     <link name="wheel_${side}_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/roue_${'gauche' if side == 'left' else 'droite'}.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <visual>
         <origin rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
@@ -241,6 +252,7 @@
         <geometry><cylinder radius="${0.62*wheel_radius}" length="0.012"/></geometry>
         <material name="grey"/>
       </visual>
+      </xacro:unless>
       <collision>
         <origin rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
@@ -263,6 +275,8 @@
        surtout pas devenir un cylindre en collision : ça introduirait un contact
        de bord et changerait le comportement des roues. -->
   <link name="caster_rear_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/roue_folle.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <visual>
       <origin rpy="${pi/2} 0 0"/>
       <geometry><cylinder radius="${caster_radius}" length="${caster_width}"/></geometry>
@@ -273,6 +287,7 @@
       <geometry><cylinder radius="${0.45*caster_radius}" length="${caster_width + 0.012}"/></geometry>
       <material name="red_metal"/>
     </visual>
+    </xacro:unless>
     <collision>
       <geometry><sphere radius="${caster_radius}"/></geometry>
     </collision>
@@ -286,6 +301,8 @@
 
   <!-- ======== Torse : colonne de planches + façade sonore + mât + arche ======== -->
   <link name="torso_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/torse.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <!-- Caisse de planches -->
     <visual>
       <origin xyz="0 0 ${torso_height/2}"/>
@@ -379,6 +396,7 @@
     <xacro:arch_riser y_sign="1"/>
     <xacro:arch_riser y_sign="-1"/>
 
+    </xacro:unless>
     <collision>
       <origin xyz="0 0 ${torso_height/2}"/>
       <geometry><box size="${torso_length} ${torso_width} ${torso_height}"/></geometry>
@@ -393,6 +411,8 @@
 
   <!-- ======== Tête : tambour clair (servo neck, rotation panoramique) ======== -->
   <link name="head_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/tete.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <visual>
       <origin xyz="0 0 ${head_height/2}"/>
       <geometry><cylinder radius="${head_radius}" length="${head_height}"/></geometry>
@@ -413,6 +433,7 @@
       <geometry><cylinder radius="${head_radius + 0.005}" length="0.03"/></geometry>
       <material name="blue_drum"/>
     </visual>
+    </xacro:unless>
     <collision>
       <origin xyz="0 0 ${head_height/2}"/>
       <geometry><cylinder radius="${head_radius}" length="${head_height}"/></geometry>
@@ -434,6 +455,8 @@
   <!-- ======== Bras : pales de bois plates pivotant aux épaules ======== -->
   <xacro:macro name="arm" params="side y_sign">
     <link name="${side}_arm_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/bras_${'gauche' if side == 'left' else 'droit'}.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <!-- Lame plate. ORIENTATION : la face LARGE regarde l'AVANT (épaisseur selon
            x, largeur selon y) — c'est ainsi qu'on voit les pales sur les photos de
            face, et c'est cohérent avec le pivot d'axe y : la pale balaie d'avant en
@@ -455,6 +478,7 @@
         <geometry><cylinder radius="${arm_width/2}" length="${arm_thickness}"/></geometry>
         <material name="wood"/>
       </visual>
+      </xacro:unless>
       <collision>
         <origin xyz="0 0 ${-arm_length/2}"/>
         <geometry><box size="${arm_thickness} ${arm_width} ${arm_length}"/></geometry>
@@ -479,6 +503,8 @@
        Elle regarde vers +x (l'avant). Le servo est à l'extrémité de l'arche. -->
   <xacro:macro name="eye" params="side y_sign">
     <link name="${side}_eye_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/oeil.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <!-- culot -->
       <visual>
         <origin xyz="-0.055 0 0" rpy="0 ${pi/2} 0"/>
@@ -497,6 +523,7 @@
         <geometry><cylinder radius="${eye_radius}" length="0.03"/></geometry>
         <material name="grey"/>
       </visual>
+      </xacro:unless>
       <collision>
         <geometry><sphere radius="${eye_radius}"/></geometry>
       </collision>
@@ -537,35 +564,37 @@
   <joint name="body_leds_joint" type="fixed">
     <parent link="torso_link"/>
     <child link="body_leds_link"/>
-    <origin xyz="${torso_length/2 + body_leds_thickness/2 + 0.005} 0 ${body_leds_z}"/>
+    <origin xyz="${0.168 if maillages else torso_length/2 + body_leds_thickness/2 + 0.005} 0 ${0.54 if maillages else body_leds_z}"/>
   </joint>
 
   <!-- Matrice "bouche" (0-384) : plaque de façade de la TÊTE (elle tourne avec le
        cou). Sur le vrai robot elle épouse les faces avant du prisme hexagonal ;
        ici, une plaque plane plaquée devant le tambour. -->
   <link name="mouth_leds_link">
-    <visual>
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/bouche_led.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}"><visual>
       <geometry><box size="${mouth_leds_thickness} ${mouth_leds_width} ${mouth_leds_height}"/></geometry>
       <material name="leds_off"/>
-    </visual>
+    </visual></xacro:unless>
     <xacro:box_inertial m="${mouth_leds_mass}" x="${mouth_leds_thickness}" y="${mouth_leds_width}" z="${mouth_leds_height}"/>
   </link>
   <joint name="mouth_leds_joint" type="fixed">
     <parent link="head_link"/>
     <child link="mouth_leds_link"/>
     <!-- Plaquée SUR la façade plane de la tête (et non enfoncée dans le tambour). -->
-    <origin xyz="${head_radius + mouth_leds_thickness/2} 0 ${0.48*head_height}"/>
+    <origin xyz="${head_radius + (0 if maillages else mouth_leds_thickness/2)} 0 ${0.48*head_height}"/>
   </joint>
 
   <!-- Matrices des yeux (384-447 droit, 448-511 gauche) : disque lumineux en face
        avant de chaque cloche, solidaire du servo de l'œil. -->
   <xacro:macro name="eye_leds" params="side">
     <link name="${side}_eye_leds_link">
-      <visual>
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/oeil_led.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}"><visual>
         <origin rpy="0 ${pi/2} 0"/>
         <geometry><cylinder radius="${eye_leds_radius}" length="${eye_leds_thickness}"/></geometry>
         <material name="leds_off"/>
-      </visual>
+      </visual></xacro:unless>
       <xacro:cylinder_inertial m="${eye_leds_mass}" r="${eye_leds_radius}" h="${eye_leds_thickness}"/>
     </link>
     <joint name="${side}_eye_leds_joint" type="fixed">

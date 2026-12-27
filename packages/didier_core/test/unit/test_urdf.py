@@ -266,3 +266,33 @@ def test_cou_consigne_haute_tourne_a_droite_comme_le_vrai_robot(urdf):
     assert face == (0.0, -1.0)                    # gravé : droite
     angle = az * consigne_to_radians(0)
     assert (round(math.cos(angle), 3), round(math.sin(angle), 3)) == (0.0, 1.0)   # gauche
+
+
+# ======== Didier dessiné (maillages:=true, monde `nantes`) ========
+
+def test_didier_dessine_ne_change_que_le_dessin():
+    """Hors <visual> et place des LED (joints fixes), l'URDF est le même : masses, collisions, axes, capteurs."""
+    def physique(**options):
+        doc = ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings=options).toxml())
+        for lien in doc.iter("link"):
+            for v in lien.findall("visual"):
+                lien.remove(v)
+        for j in doc.iter("joint"):
+            if j.get("name").endswith("_leds_joint"):
+                assert j.get("type") == "fixed"
+                j.remove(j.find("origin"))
+        return ET.canonicalize(ET.tostring(doc, encoding="unicode"), strip_text=True)
+    assert physique(maillages="true") == physique()
+
+
+def test_didier_dessine_a_toutes_ses_pieces_et_le_defaut_aucune(gz_urdf):
+    doc = ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings={"maillages": "true"}).toxml())
+    pieces = {m.get("filename") for m in doc.iter("mesh")}
+    assert len(pieces) == 11
+    for p in pieces:
+        assert os.path.isfile(p.replace("model://", os.path.join(PACKAGES_DIR, "didier_sim", "models") + "/")), p
+    assert list(gz_urdf.iter("mesh")) == []
+    # Contrat de leds_sim_node : UN visual par lien de LED, nommé <lien>_visual par gz.
+    for lien in doc.iter("link"):
+        if lien.get("name").endswith("_leds_link"):
+            assert len(lien.findall("visual")) == 1
