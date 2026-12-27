@@ -114,7 +114,7 @@ class Bugs:
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
         self._arret_david = False                   # arrêt de David tenu par le régisseur, au dernier état lu
         self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
-        self._etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
+        self.etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -150,9 +150,9 @@ class Bugs:
         """rehearsal/state lisible : `arret_david` vaut à chaque état, le reste au premier seulement (en-tête,
         SÉLECTEUR RELANCÉ)."""
         self._arret_david = arret_david
-        if self._etat_vu:
+        if self.etat_vu:
             return
-        self._etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
+        self.etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
         if curseur_a_zero and self._curseur is None:
             self._curseur = 0.0
 

@@ -145,7 +145,7 @@ from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET
                                VERROU_VOIX, dater, lire, marche, reponse_bouche)
 from theatre_contrats.chat_move import (
     CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
-    CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR)
+    CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR, Dates)
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
@@ -154,6 +154,8 @@ from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
 # gestes RELATIFS (avancer, tourner) ne se rejouent jamais : depuis une autre pose, ils
 # mèneraient ailleurs (seconde relecture, 26/11).
 GESTES_REJOUABLES = ("aller_voir", "tour_de")
+# Ordres de la console qui peuvent mettre Didier en mouvement : ils portent leur heure (T207).
+ORDRES_CONSOLE_QUI_BOUGENT = (GO, "reviens", "va_la", "joue_avec")
 # « reviens » pendant une manœuvre : attente maximale (s) que le régisseur ait confirmé
 # l'annulation (route_state quitte « goto ») avant d'envoyer le « go ».
 REVIENS_ATTENTE_MAX_S = 5.0
@@ -284,6 +286,7 @@ class Selecteur:
         self.seance_connue = False
         self.arret_vocal = False
         self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
+        self._stop_bouche_arrive: Optional[float] = None    # arrivée du dernier « stop » de David dit à la bouche
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
         # pendant corps_etat.GESTE_MEMOIRE_S après son issue.
@@ -359,7 +362,7 @@ class Selecteur:
         self._journal("offre", f"il passe près de « {poi} » (lubie +{num(self.r.get('pulsions.lubie.par_poi'))})",
                       kind="objet", piste=poi)
 
-    def sur_chat_move_bouche(self, valeur, now: float, dit_a: Optional[float] = None) -> None:
+    def sur_chat_move_bouche(self, valeur, now: float, dates: Dates = Dates()) -> None:
         """La bouche (rehearsal/chat_move), lue par son ORIGINE (lot S1, relais.lire) :
         stop / go / pause relayés à la réception (relayer_stop, relayer_go, pause_regard) ;
         un geste d'origine « david » est un ORDRE, exécuté tout de suite (_ordre_bouche) ;
@@ -373,10 +376,11 @@ class Selecteur:
             # ou refusée — donc ici, avant le moindre refus (hors d'atteinte, verrou, superviseur).
             self._oublier_suspendu("David demande autre chose à Didier")
             self.bugs.ordre(now)
-            self.dit_a = dit_a if demande != STOP else self.dit_a       # T207 : relais.dater
+            self.dit_a = dates.dit if demande != STOP else self.dit_a       # T207 : relais.dater
         if demande == STOP:
-            self.relayer_stop(origine, "bouche", now)
+            self.relayer_stop(origine, "bouche", now, dates.emis)
             if origine == DAVID:
+                self._stop_bouche_arrive = dates.arrive or self._stop_bouche_arrive
                 self._repondre(valeur, "accepted")      # APRÈS le stop : il n'attend jamais
             return
         if demande == PAUSE and origine is None:
@@ -612,7 +616,7 @@ class Selecteur:
         o = self.tableau(now).par_id(demande.get("id"))
         return o if o is not None and o.par_etapes else None
 
-    def sur_console(self, payload, now: float, dit_a: Optional[float] = None) -> None:
+    def sur_console(self, payload, now: float, dates: Dates = Dates()) -> None:
         if not isinstance(payload, dict):
             self._journal("refus", f"ordre de la console illisible ({payload!r})", source="console")
             return
@@ -629,9 +633,14 @@ class Selecteur:
             return
         cible = payload.get("cible")
         cible = str(cible) if isinstance(cible, (str, int)) and str(cible) else None
+        if cmd in ORDRES_CONSOLE_QUI_BOUGENT:
+            if None not in (dates.arrive, self._stop_bouche_arrive) and dates.arrive <= self._stop_bouche_arrive:
+                self._journal("refus", f"David : {cmd} — arrivé avant son « stop », lu après : ignoré",
+                              source="console", cmd=cmd)      # deux topics, lus dans le désordre (T207)
+                return
+            self.dit_a = dates.dit
         self._oublier_suspendu("David donne un nouvel ordre")   # n'importe lequel (seconde relecture)
         self.bugs.ordre(now)
-        self.dit_a = dit_a if cmd in (GO, "reviens", "va_la", "joue_avec") else self.dit_a      # T207 : relais.dater
         if cmd == STOP:
             self.relayer_stop(DAVID, "console", now)
         elif cmd == GO:
@@ -769,6 +778,8 @@ class Selecteur:
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
         if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
+            if not self.bugs.etat_vu and etat.get("arret_david") is True:
+                self.verrou = self.verrou or VERROU_VOIX    # un geste dit avant ce STOP ne le lève pas (T207)
             self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True, etat.get("arret_david") is True)
         if en != self.en_seance:
             if not en:
@@ -917,14 +928,15 @@ class Selecteur:
             self._finir(now, f"séquence « {seq} » terminée")
 
     # ================================================================ relais et ordres
-    def relayer_stop(self, origine: str, source: str, now: float) -> None:
+    def relayer_stop(self, origine: str, source: str, now: float, emis: Optional[float] = None) -> None:
         """« stop » : relayé TOUT DE SUITE (premier effet, avant tout journal), sans score,
         quelle que soit son origine — un arrêt n'est jamais refusé. Le déplacement engagé et
         l'ordre en attente tombent (sens sûr : rien ne repart derrière un arrêt). Origine
         « david » : verrou jusqu'à SON go, reprise désarmée (jamais de « go » automatique
         après un stop de David, 31/10). Origine « didier » (proposition, §8.1 réponse 1) :
-        aucun verrou, la reprise s'arme (sauf sous le verrou de David)."""
-        self.sorties.append(("chat_move", marche(STOP, origine)))
+        aucun verrou, la reprise s'arme (sauf sous le verrou de David). `emis` : stop de la bouche, son heure
+        d'émission, à laquelle le régisseur le reconnaît (T207)."""
+        self.sorties.append(("chat_move", marche(STOP, origine, emis if origine == DAVID else None)))
         if source != bug.ACTION:        # l'arrêt demandé POUR un bug ne le coupe pas
             self.bugs.stop(now, origine == DAVID)
         qui = phrases.qui(origine)
@@ -1947,7 +1959,7 @@ class Selecteur:
     def _commencer_approche(self, c: Candidat, o, demande: dict, now: float, origine: str) -> bool:
         """« Aller voir » de David (bouche, ou va_la de la console depuis T158) au-delà de la portée : la suite
         commence (docstring de module, APPROCHE PAR ÉTAPES). Le geste suivi reste `demande`, origine comprise."""
-        e = Engagement(c, now, now, origine, approche={"rang": 0, "distance": o.distance_m, "parcouru": 0.0,
+        e = Engagement(c, now, now, origine, approche={"rang": 0, "dit_a": self.dit_a, "distance": o.distance_m, "parcouru": 0.0,
                                                        "derniere": None, "demande": demande,
                                                        "avant": (self.loin_de_sa_route, self.reprise)})
         self._desarmer_reprise("approche par étapes : seul David le relancera")
@@ -1963,6 +1975,7 @@ class Selecteur:
     def _envoyer_etape(self, e: Engagement, o, now: float) -> None:
         a = e.approche
         a["rang"] += 1
+        self.dit_a = a["dit_a"]     # l'heure de SON ordre, pas celle d'un autre refusé depuis (T207)
         a["distance"], a["derniere"] = o.distance_m, None
         etape = approche.marquer_deja_la(approche.etape(a["demande"], a["rang"]), self.tableau(now))
         e.accuse, e.t_etape, e.etape, e.nom_ordre = False, now, etape, None

@@ -5,6 +5,8 @@ stop de Didier relayé sans verrou ni reprise)."""
 import ast
 import pathlib
 
+from theatre_contrats.chat_move import Dates
+
 
 def test_relais_seul_relaie_stop_et_go_sans_initiative():
     from didier_jeu.relais import RelaisSeul
@@ -159,10 +161,10 @@ def test_relais_seul_l_ordre_route_off_coupe_sans_sa_cause():
 # Mutations à voir rougir : clé absente du go relayé, posée sur le stop, arret_david lu une seule fois ou jamais.
 def test_relais_seul_le_go_de_david_porte_l_heure_ou_il_l_a_dit():
     r = _relais_avec_bugs()
-    r.sur_chat_move_bouche("stop", 1.0, dit_a=1700000001.0)
-    r.sur_chat_move_bouche("go", 2.0, dit_a=1700000002.5)
-    r.sur_console({"cmd": "go"}, 3.0, dit_a=1700000003.5)
-    r.sur_console({"cmd": "go"}, 4.0, dit_a=None)
+    r.sur_chat_move_bouche("stop", 1.0, dates=Dates(1700000001.0))
+    r.sur_chat_move_bouche("go", 2.0, dates=Dates(1700000002.5))
+    r.sur_console({"cmd": "go"}, 3.0, dates=Dates(1700000003.5))
+    r.sur_console({"cmd": "go"}, 4.0, dates=Dates(None))
     assert [s[1] for s in r.vider_sorties() if s[0] == "chat_move"] == [
         {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
         {"cmd": "go", "origine": "david", "dit_a": 1700000003.5}, {"cmd": "go", "origine": "david"}]

@@ -15,6 +15,10 @@ Mutations (doivent rougir) :
   - stop sans heure qui efface la précédente -> test_un_stop_sans_heure_n_efface_pas_celle_du_precedent
   - geste jamais périmé, ou heure laissée dans la réponse -> test_un_geste_dit_avant_le_stop_ne_leve_rien
   - geste toujours refusé sous un stop, ou heure laissée -> test_un_geste_dit_apres_le_stop_ou_sans_heure_part
+  - stop jugé sur son heure d'émission -> test_bouche_en_avance_…, test_bouche_en_retard_…
+  - stop relayé qui ne lève pas le jugement, ou n'importe lequel qui le lève -> test_page_en_retard_…, test_seul_ce_stop_relaye_…
+  - relayé lu avant le direct oublié -> test_relaye_lu_avant_le_direct
+  - premier stop gardé au lieu du dernier, geste jugé sous un arrêt seulement -> test_le_dernier_stop_compte_…
   - arret_david vrai pour tout arrêt, ou jamais -> test_l_etat_dit_si_l_arret_est_de_david
 """
 import json
@@ -23,7 +27,7 @@ import pytest
 import rclpy_factice
 
 from didier_rehearsal.director import ordre_perime, stop_direct
-from test_director_node import _publie, _recevoir, _voice_moves, regisseur  # noqa: F401 (fixture)
+from test_director_node import _echos, _fader, _publie, _recevoir, _voice_moves, regisseur  # noqa: F401 (fixture)
 from test_director_node_goto import _odom
 from test_stop_direct import GO, STOP, _arrete, en_marche  # noqa: F401 (fixture)
 
@@ -39,8 +43,17 @@ def _lu(n, topic, demande, arrive, dit=None):
     n.abonnements[topic].rappel(rclpy_factice.StringTime(msg=json.dumps(demande)), infos)
 
 
-def _stop(n, dit, arrive=0.5):
-    _lu(n, "rehearsal/chat_move", STOP, arrive, dit)
+def _stop(n, dit, arrive=None):
+    """Arrivé à l'instant où il est dit ; `dit` None sans arrivée : aucune heure du tout."""
+    if dit is None and arrive is None:
+        n.abonnements["rehearsal/chat_move"].rappel(rclpy_factice.StringTime(msg=json.dumps(STOP)), {})
+    else:
+        _lu(n, "rehearsal/chat_move", STOP, dit if arrive is None else arrive, dit)
+
+
+def _stop_relaye(n, dit):
+    """Le même, relayé par le sélecteur : `dit_a` = son heure d'émission telle quelle."""
+    _lu(n, "jeu/chat_move", {**STOP, "dit_a": T0 + dit}, 0.5)
 
 
 def _go(n, dit_a, arrive=0.5):
@@ -214,3 +227,89 @@ def test_un_geste_dit_apres_le_stop_ou_sans_heure_part(en_marche, heure):  # noq
     assert _arrete(n) == (None, None) and json.loads(_publie(n, "route_goto")[-1]) == {"turn_rad": 1.5707963267948966}
     rep = json.loads(_publie(n, "rehearsal/chat_move_reply")[-1])
     assert (rep["demande"], rep["effect"]) == (GESTES[0], "accepted")
+
+
+# ---------------------------------------------------------------- bouche, page et robot à des heures différentes
+@pytest.mark.parametrize("avance", [60.0, 3600.0])
+def test_bouche_en_avance_les_ordres_de_la_page_passent(en_marche, avance):  # noqa: F811
+    n = en_marche
+    _stop(n, dit=-2.0 + avance, arrive=-2.0)
+    n.horloge.t = 1003.0
+    _go(n, -1.75)
+    assert _arrete(n) == (None, None) and _voice_moves(n)[-1] == PASSE
+
+
+def test_bouche_en_retard_un_ordre_dit_avant_reste_ignore(en_marche):  # noqa: F811
+    n = en_marche
+    _stop(n, dit=-62.0, arrive=-2.0)
+    n.horloge.t = 1003.0
+    _go(n, -3.0)
+    assert _arrete(n) == (0.5, "david") and _voice_moves(n)[-1] == IGNORE
+
+
+def test_page_en_retard_le_stop_relaye_rend_la_main(en_marche):  # noqa: F811
+    """L'heure de la page a 60 s de retard : son GO, relayé APRÈS ce stop, a été décidé en le sachant."""
+    n = en_marche
+    _stop(n, dit=-2.0)
+    n.horloge.t = 1003.0
+    _go(n, -61.0)
+    assert _voice_moves(n)[-1] == IGNORE            # stop pas encore vu du sélecteur : dans le doute, l'arrêt tient
+    _stop_relaye(n, -2.0)
+    n.horloge.t = 1006.0
+    _go(n, -60.0)
+    assert _arrete(n) == (None, None) and _voice_moves(n)[-1] == PASSE
+
+
+@pytest.mark.parametrize("relaye", [{**STOP, "dit_a": T0 - 5.0}, STOP, {"cmd": "stop", "origine": "didier"}],
+                         ids=["plus_ancien", "console_ou_reviens", "didier"])
+def test_seul_ce_stop_relaye_rend_la_main(en_marche, relaye):  # noqa: F811
+    n = en_marche
+    _stop(n, dit=-2.0)
+    _lu(n, "jeu/chat_move", relaye, 0.5)
+    n.horloge.t = 1003.0
+    _go(n, -3.0)
+    assert _arrete(n)[1] == "david" and _voice_moves(n)[-1] == IGNORE
+
+
+def test_relaye_lu_avant_le_direct(en_marche):  # noqa: F811
+    n = en_marche
+    _stop_relaye(n, -2.0)
+    _stop(n, dit=-2.0)
+    n.horloge.t = 1003.0
+    _go(n, -61.0)
+    assert _voice_moves(n)[-1] == PASSE
+
+
+def test_le_dernier_stop_compte_meme_arret_leve(en_marche):  # noqa: F811
+    """Stop, go, second stop, puis un geste dit entre les deux ; et le même après une levée au curseur."""
+    n = en_marche
+    _stop(n, dit=-8.0)
+    n.horloge.t = 1003.0
+    _go(n, -7.0)
+    _stop(n, dit=-2.0)
+    n.horloge.t = 1006.0
+    _odom(n, 0.0, 0.0)
+    _lu(n, "jeu/chat_move", {**GESTES[0], "dit_a": T0 - 5.0}, 0.5)
+    assert _arrete(n) == (0.5, "david")
+    _echos(n)
+    _fader(n, "0.8")
+    assert _arrete(n) == (None, None)
+    avant = list(_publie(n, "route_goto"))
+    _lu(n, "jeu/chat_move", {**GESTES[0], "dit_a": T0 - 5.0}, 0.5)
+    assert _publie(n, "route_goto") == avant
+
+
+def test_bouche_en_retard_son_stop_n_est_pas_perime(en_marche):  # noqa: F811
+    """Trou 2, bouche 60 s en retard : go dit à -9, relayé à 0 ; stop arrivé à -6, lu après."""
+    n = en_marche
+    _go(n, -9.0, arrive=0.0)
+    _stop(n, dit=-66.0, arrive=-6.0)
+    assert _arrete(n) == (0.5, "david")
+
+
+def test_un_stop_sans_emission_est_juge_a_son_arrivee(en_marche):  # noqa: F811
+    n = en_marche
+    _stop(n, dit=None, arrive=-2.0)
+    n.horloge.t = 1003.0
+    _go(n, -3.0)
+    assert _voice_moves(n)[-1] == IGNORE

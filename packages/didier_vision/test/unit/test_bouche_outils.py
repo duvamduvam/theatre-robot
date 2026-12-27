@@ -435,6 +435,25 @@ def test_c9_le_mot_d_arret_reel_part_et_la_tache_est_close():
     assert journal.index(("ordre", {"cmd": "stop", "origine": "david"})) < journal.index(("dit", "D'accord."))
 
 
+@pytest.mark.parametrize("geste", [("repartir", {}), ("avancer", {"metres": 1})], ids=["repartir", "avancer"])
+def test_t207_apres_stop_le_modele_ne_fait_rien_repartir_ce_tour_la(geste):
+    """« Stop ! », et le modèle veut repartir : rien ne part, il l'apprend et parle. Au tour suivant, il repart."""
+    brain = _Brain([outils.Geste(*geste)], _dire("Bon."), [outils.Geste(*geste)], _dire("J'y vais."))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._reply_with_stage("Stop !")
+    assert _ordres(journal) == [{"cmd": "stop", "origine": "david"}] and ("dit", "Bon.") in journal
+    assert "tu es arrêté" in brain.tours[0][2].resultats[0]
+    moteur._reply_with_stage("Allez, vas-y.")
+    assert [o["cmd"] for o in _ordres(journal)] == ["stop", {"repartir": "go"}.get(*[geste[0]] * 2)]
+
+
+def test_t207_apres_stop_un_regard_reste_permis():
+    brain = _Brain([outils.Geste("regarder", {"cible": "droite"})], _dire("Quoi ?"))
+    moteur, journal = _moteur(brain, reponse_du_corps=_accepte)
+    moteur._reply_with_stage("Stop !")
+    assert [o["cmd"] for o in _ordres(journal)] == ["stop", "pause"]
+
+
 # ---------------------------------------------------------------- T164 : le verdict du régisseur gagne
 BORD = {"effect": "invalid", "reason": "bord_du_chemin", "source": "director"}
 

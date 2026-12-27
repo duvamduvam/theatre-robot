@@ -24,7 +24,7 @@ noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une de
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
-from theatre_contrats.chat_move import (CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
+from theatre_contrats.chat_move import (Dates, CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DROPPED,
                                         CHAT_MOVE_REPLY_GESTE,
@@ -51,15 +51,15 @@ VERROU_ROUTE = "route"
 
 
 def marche(cmd: str, origine: str, dit_a=None) -> dict:
-    """Payload de jeu/chat_move pour un ordre de marche (contrat lot S1). `dit_a` : l'heure où David a dit le
-    « go » relayé (T207), None = inconnue."""
+    """Payload de jeu/chat_move pour un ordre de marche (contrat lot S1). `dit_a` (T207,
+    chat_move.CHAT_MOVE_DIT_A), None = inconnue."""
     return {"cmd": cmd, "origine": origine} | ({} if dit_a is None else {CHAT_MOVE_DIT_A: dit_a})
 
 
 def dater(payload: dict, dit_a) -> dict:
     """Un message de jeu/chat_move tel qu'il part : ce qui BOUGE au nom de David (go, geste, étape d'une approche,
     « reviens ») porte l'heure de l'ordre dont il vient (T207), None = inconnue. Une copie : le sélecteur apparie
-    les réponses à la demande sans heure, que le régisseur retire. Un stop n'en porte pas : jamais refusé."""
+    les réponses à la demande sans heure, que le régisseur retire. Un stop, jamais refusé, n'est pas daté ici."""
     if dit_a is None or payload.get("cmd") == STOP or payload.get("origine", DAVID) != DAVID:
         return payload
     return {**payload, CHAT_MOVE_DIT_A: dit_a}
@@ -166,14 +166,14 @@ class RelaisSeul:
                 self.sorties.append(("chat_move_reply", reponse_bouche(demande, "dropped", "degrade")))
             self._journal("refus", f"mode dégradé : demande de {source} ignorée ({valeur!r})", source=source)
 
-    def sur_chat_move_bouche(self, valeur, now, dit_a=None):
-        self._relayer(valeur, "bouche", dit_a)
+    def sur_chat_move_bouche(self, valeur, now, dates=Dates()):
+        self._relayer(valeur, "bouche", dates.dit)
 
-    def sur_console(self, payload, now, dit_a=None):
+    def sur_console(self, payload, now, dates=Dates()):
         # La console est David : ses ordres n'ont pas d'autre origine possible.
         cmd = payload.get("cmd") if isinstance(payload, dict) else None
         if cmd is not None:
-            self._relayer(marche(cmd, DAVID), "console", dit_a)
+            self._relayer(marche(cmd, DAVID), "console", dates.dit)
 
     def sur_route_cause(self, cause, now):
         if cause == "cmd":      # David a coupé la route (route_state_cause)

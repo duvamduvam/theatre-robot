@@ -97,7 +97,7 @@ Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes 
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
 (`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le
 sélecteur). À l'inverse, un `go` ou un geste de David dit avant son dernier `stop` lu en direct, ou en même temps,
-est ignoré (`stop_plus_recent`, geste : `arret_de_david`) ; sans `dit_a`, il passe. Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
+est ignoré (`stop_plus_recent`, geste : `arret_de_david`) ; sans `dit_a`, il passe. Les heures sont celles du robot (arrivée), et ce jugement s'arrête quand ce même `stop` revient relayé. Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
 L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais

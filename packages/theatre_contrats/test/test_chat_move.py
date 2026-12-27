@@ -64,9 +64,13 @@ def test_lecture_geste_rendu_tel_quel():
 def test_l_heure_dite_est_gravee():
     """T207 : clé, unité (ns du middleware -> secondes) ; tout ce qui est illisible vaut « inconnue », sans lever."""
     assert cm.CHAT_MOVE_DIT_A == "dit_a"
-    assert cm.heure_dite({"source_timestamp": 1700000000250000000, "received_timestamp": 5}) == 1700000000.25
-    for info in ({}, {"received_timestamp": 5}, {"source_timestamp": 0}, {"source_timestamp": None}, None):
-        assert cm.heure_dite(info) is None
+    d = cm.dates({"source_timestamp": 1700000000250000000, "received_timestamp": 1700000000500000000})
+    assert (d.emis, d.arrive, d.dit) == (1700000000.25, 1700000000.5, 1700000000.25)
+    # Émetteur en avance : jamais dit après son arrivée.
+    assert cm.dates({"source_timestamp": 1700000060000000000, "received_timestamp": 1700000000500000000}).dit == 1700000000.5
+    assert cm.dates({"received_timestamp": 1700000000500000000}) == (None, 1700000000.5)
+    for info in ({}, {"received_timestamp": 0}, {"source_timestamp": 0}, {"source_timestamp": None}, None):
+        assert cm.dates(info) == (None, None) and cm.dates(info).dit is None
     assert cm.lire_dit_a({"cmd": "go", "origine": "david", "dit_a": 1700000000.25}) == 1700000000.25
     for v in (None, True, "1700000000.25", 0, -1.0, float("nan"), float("inf"), 10 ** 400, [1.0]):
         assert cm.lire_dit_a({"cmd": "go", "dit_a": v}) is None

@@ -145,7 +145,7 @@ from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD
                                         CHAT_MOVE_REPLY_HALTE_REFUSEE, CHAT_MOVE_REPLY_VALEUR,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
                                         CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
-                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, CHAT_MOVE_DIT_A, heure_dite,
+                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, CHAT_MOVE_DIT_A, Dates, dates,
                                         lire_chat_move, lire_dit_a)
 from theatre_contrats.journal import JournalWriter, make_event
 
@@ -262,7 +262,8 @@ class DirectorNode(Node):
         self._t_on = None   # instant de notre dernier « route on », None = aucun, ou déjà suivi d'un off redit
         self._t_go_david = None   # arrivée du dernier « go » de David traité (stop_direct)
         self._go_david_dit = None    # heure où il a été dit, None = inconnue (T207)
-        self._stop_david_dit = None  # heure dite du dernier « stop » de David lu en direct (ordre_perime)
+        self._stop_david = Dates()   # dernier « stop » de David lu en direct (ordre_perime)
+        self._stop_relaye = None     # heure d'émission du dernier que le sélecteur a relayé, donc lu
         # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
         # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
@@ -615,14 +616,15 @@ class DirectorNode(Node):
         """La bouche en direct (T190 ; règle : director.stop_direct) : le seul « stop » de David, traité comme
         celui que le sélecteur relaie. Les deux arrivent d'ordinaire : le second redit le même arrêt."""
         try:
-            dit = heure_dite(info)
+            stop = dates(info)
+            dit = stop.arrive or stop.emis      # à NOTRE horloge, celle de dit_a
             effet = stop_direct(stringtime.decode_or_raw(msg.msg.strip(), topics.REHEARSAL_CHAT_MOVE),
                                 self._arrivee(info), self._t_go_david, dit, self._go_david_dit)
         except Exception as e:   # un callback qui lève tue le node : jamais ici
             self.get_logger().error(f"stop direct {msg.msg!r} : {e!r}")
             return
         if effet is not None and dit is not None:
-            self._stop_david_dit = dit
+            self._stop_david = stop
         if effet == "arret":
             self._on_chat_move(msg, info)
         elif effet == "perime":
@@ -644,7 +646,12 @@ class DirectorNode(Node):
                 demande.pop(CHAT_MOVE_DIT_A, None)
             cmd, origine = lire_chat_move(demande)
             go_david = cmd == "go" and origine == CHAT_MOVE_ORIGINE_DAVID
-            perime = ordre_perime(dit_a, self._stop_david_dit)
+            if cmd == "stop" and dit_a is not None:
+                self._stop_relaye = dit_a
+            stop = self._stop_david
+            # Relayé, ce stop a été lu par le sélecteur : ce qui le suit ici a été décidé en le sachant.
+            lu = stop.emis is not None and stop.emis == self._stop_relaye
+            perime = not lu and ordre_perime(dit_a, stop.arrive or stop.emis)
             gestes = {CHAT_MOVE_GOTO_CMD: self._aller_voir, CHAT_MOVE_TURN_CMD: self._geste,
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}

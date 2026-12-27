@@ -2,11 +2,12 @@
 — lot L5-2b (D4), ex-didier_rehearsal.contracts : le régisseur, le sélecteur de jeu et son relais
 dégradé les lisent ici, sans importer le régisseur. Noms des topics : topics.REHEARSAL_CHAT_MOVE,
 topics.REHEARSAL_CHAT_MOVE_REPLY (et topics.JEU_CHAT_MOVE, même payload, sélecteur -> régisseur, plus
-l'heure où David a dit son « go » : CHAT_MOVE_DIT_A).
+l'heure où David a dit son ordre : CHAT_MOVE_DIT_A).
 Noms des constantes repris à l'identique (préfixe CHAT_MOVE_ compris) : le déménagement ne change
 que la ligne d'import. Python PUR, stdlib seulement.
 """
 import math
+from typing import NamedTuple, Optional
 
 # Mouvement à la voix (lot I1, 22/10) : ordre de marche demandé par Didier,
 # StringTime, payload JSON "go" | "stop". PRODUCTEUR : chat_node (dépôt
@@ -222,8 +223,12 @@ CHAT_MOVE_NUMERO = "n"
 # HEURE DITE (T207, 27/12) : {"cmd": "go", "origine": "david", "dit_a": <secondes époque>}, sur jeu/chat_move seulement ;
 # de même sur un geste. Les ordres de David font un détour par le sélecteur, son « stop » arrive aussi en direct (T190) :
 # sans l'heure où il l'a dit, un ordre lent défait un stop plus récent. Posée par le sélecteur (ou son relais dégradé) sur
-# tout ce qu'il envoie au nom de David sauf un stop (étape, « reviens » compris), retirée par le régisseur = l'heure d'émission du message d'origine, bouche ou console (heure_dite). Absente ou illisible : l'ordre
-# passe comme sans elle. Deux machines à l'heure différente la faussent : jamais un motif suffisant de refuser un stop.
+# tout ce qu'il envoie au nom de David sauf un stop (étape, « reviens » compris), retirée par le régisseur = la plus
+# ancienne de l'émission (bouche, console) et de l'ARRIVÉE au sélecteur, qui est sur la machine du régisseur : une page
+# en avance ne rajeunit pas un vieil ordre. Le régisseur compare à l'arrivée du stop chez lui, même machine encore.
+# Absente ou illisible : l'ordre passe comme sans elle.
+# Sur un « stop » de la bouche relayé, dit_a = son heure d'ÉMISSION telle quelle, pour le reconnaître : le régisseur sait
+# alors que le sélecteur l'a lu, et ne juge plus sur l'heure ce qui suit (une page en retard ne perd pas son GO).
 CHAT_MOVE_DIT_A = "dit_a"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
@@ -250,11 +255,22 @@ def lire_chat_move(payload):
     return (cmd if cmd in CHAT_MOVE_MARCHE else payload), CHAT_MOVE_ORIGINE_DAVID
 
 
-def heure_dite(info):
-    """Heure (secondes époque) où un message a été émis, d'après les `info` que rclpy passe au rappel
-    (source_timestamp, en ns) ; None si le middleware ne la donne pas."""
-    ns = _heure(info.get("source_timestamp")) if isinstance(info, dict) else None
-    return None if ns is None else ns / 10 ** 9     # entiers : arrondi une seule fois
+class Dates(NamedTuple):
+    """Heures (secondes époque) d'un message, None = inconnue : `emis` à l'horloge de l'émetteur, `arrive` à la nôtre."""
+    emis: Optional[float] = None
+    arrive: Optional[float] = None
+
+    @property
+    def dit(self):
+        """L'heure où l'ordre a été dit, au plus tard : jamais après son arrivée."""
+        return min((h for h in self if h is not None), default=None)
+
+
+def dates(info):
+    """Dates d'un message d'après les `info` que rclpy passe au rappel (ns) ; vues avec le vrai rclpy le 27/12 :
+    l'arrivée est juste même si le node, occupé, lit le message plus tard."""
+    ns = [_heure(info.get(c)) if isinstance(info, dict) else None for c in ("source_timestamp", "received_timestamp")]
+    return Dates(*(None if n is None else n / 10 ** 9 for n in ns))     # entiers : arrondi une seule fois
 
 
 def lire_dit_a(payload):

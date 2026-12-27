@@ -58,7 +58,7 @@ from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_
 from didier_rehearsal.director import route_cmd_kind
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics, tour_spontane
-from theatre_contrats.chat_move import heure_dite
+from theatre_contrats.chat_move import dates
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
@@ -242,8 +242,8 @@ def main(args=None):
         # --- entrées ------------------------------------------------------
         def _json(self, handler, brut=False, date=False):
             """Callback StringTime -> handler(valeur JSON ou brute, now) ; `brut` : le texte
-            du message tel quel (le handler décode par son contrat) ; `date` : l'heure d'émission en
-            plus (`dit_a`, T207 ; rclpy ne donne `info` qu'à un callback à deux arguments). Un callback qui lève
+            du message tel quel (le handler décode par son contrat) ; `date` : ses heures en
+            plus (chat_move.Dates, T207 ; rclpy ne donne `info` qu'à un callback à deux arguments). Un callback qui lève
             tuerait le node : jamais ici."""
             def cb(msg, **heure):
                 try:
@@ -252,7 +252,7 @@ def main(args=None):
                 except Exception as e:  # noqa: BLE001
                     self.get_logger().error(f"{handler.__name__} {msg.msg!r} : {e!r}")
                 self._vider()
-            return (lambda msg, info: cb(msg, dit_a=heure_dite(info))) if date else cb
+            return (lambda msg, info: cb(msg, dates=dates(info))) if date else cb
 
         def _on_box(self, msg):
             p = msg.point

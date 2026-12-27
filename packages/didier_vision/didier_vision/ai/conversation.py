@@ -412,6 +412,7 @@ class ConversationEngine:
         self._turn_continuation = False
         self._turn_spontane = False
         self._turn_gesture = False
+        self._turn_arret = False        # dernier tour de David = un mot d'arrêt seul : rien ne repart (T207)
         # Demande de réflexion (cf. docstring de module METTEUR EN SCÈNE) :
         # None = le champ `demande_au_regisseur` n'est pas lu.
         self._on_reflect = on_reflect
@@ -586,6 +587,8 @@ class ConversationEngine:
         if (self._turn_continuation and self._move_task is not None
                 and not self._move_task.is_open()):
             return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "tache_close"})
+        if self._turn_arret and cmd != "pause":     # David vient de dire « stop » ; un regard reste permis
+            return reponse_corps.resultat(cmd, {"effect": "dropped", "reason": "arrete"})
         de_corps = cmd not in ("go", "pause")
         refus = self._local_refusal(intent)
         if refus is not None:
@@ -1145,7 +1148,8 @@ class ConversationEngine:
         # stt_text du dict on_timing = ce que le STT a VRAIMENT produit (la
         # console de diagnostic dit la vérité technique, même sous garble).
         stt_text = text
-        if is_emergency_stop(stt_text):
+        self._turn_arret = is_emergency_stop(stt_text)
+        if self._turn_arret:
             # Arrêt d'urgence vocal (cf. docstring de module METTEUR EN
             # SCÈNE) : AVANT tout le reste — pannes, transcript, delay, LLM.
             # Sur stt_text, PAS sur le texte compris : revue adversariale du
