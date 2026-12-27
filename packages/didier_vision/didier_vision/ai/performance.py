@@ -6,9 +6,8 @@ QUOI : ce module ne PUBLIE rien lui-même (aucun import rclpy) — il produit
        V2) transmettra tel quel à ses publishers `face`/`animation` déjà
        existants côté robot (dadou_robot_ros, lights_node.py/animations_node.py
        : StringTime.msg = json.dumps(valeur), StringTime.time = durée en ms).
-       Zéro nouveau topic : on réutilise les topics FACE/ANIMATION du robot,
-       cf. ARCHITECTURE.md ("V2 : émotions et parole via les topics EXISTANTS
-       du robot — zéro modif côté robot").
+       Les topics sont FACE et ANIMATION du robot, plus BOUCHE : la bouche
+       suit le son joué, même quand une séquence tient l'animation (T198).
 POURQUOI séparé de stream_parser.py : stream_parser ne connaît que le texte
        (Sentence/Didascalie/Emotion), il ignore tout des topics ROS et du
        vocabulaire d'expressions du robot (joie/colere/...) — ce module fait
@@ -21,7 +20,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from theatre_contrats.organs import FACE
-from theatre_contrats.topics import ANIMATION
+from theatre_contrats.topics import ANIMATION, BOUCHE
 
 
 @dataclass(frozen=True)
@@ -80,6 +79,12 @@ def speaking_start(refresh_ms: int = 15000) -> List[RosMessage]:
     durer ; refresh_ms est une durée de sécurité que l'appelant doit
     reproclamer périodiquement tant que ça parle (cf. chat_node V2)."""
     return [RosMessage(ANIMATION, json.dumps("parle"), time_ms=refresh_ms)]
+
+
+def bouche(duree_ms: int) -> RosMessage:
+    """La bouche bouge pendant `duree_ms` au plus (un son commence), ou se tait (0 : il finit).
+    Envoyé par le lecteur audio, pas par la conversation : elle suit le son, pas sa préparation."""
+    return RosMessage(BOUCHE, json.dumps(duree_ms > 0), time_ms=duree_ms)
 
 
 def speaking_stop() -> List[RosMessage]:

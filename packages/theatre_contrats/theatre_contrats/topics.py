@@ -24,6 +24,10 @@ ANIMATION = 'animation'
 # qui se taisent tant qu'une séquence a la main sur visage + tête.
 ANIMATION_STATE = 'animation_state'
 EXPRESSION = 'expression'
+# StringTime volatile, la bouche (chat_node) -> le visage (lights_node, face_sim_node) : Didier parle.
+# msg = json.dumps(True), time = durée de sécurité en ms (la bouche s'arrête seule au bout), ou
+# json.dumps(False). Ne touche que la zone bouche du visage : ni yeux, ni servos, ni roues (T198).
+BOUCHE = 'bouche'
 # Lumières de SCÈNE (appareil lights), à ne pas confondre avec ROBOT_LIGHTS.
 LIGHTS = 'lights'
 SPEAK = 'speak'

@@ -15,6 +15,8 @@ TOPICS_HORS_ORGANES = {
     "ANIMATION": "animation", "ANIMATION_STATE": "animation_state",
     "EXPRESSION": "expression", "LIGHTS": "lights", "SPEAK": "speak", "SYSTEM": "system",
 }
+# T198 : la bouche qui suit la voix, à part des animations.
+TOPICS_BOUCHE = {"BOUCHE": "bouche"}
 # Nouveaux au lot L1a (anciens littéraux absolus de la vision) : PAS repris de utils_static.
 TOPICS_PERCEPTION = {
     "VISION_PERSON": "vision/person", "VISION_PERSON_BOX": "vision/person_box",
@@ -92,7 +94,7 @@ def test_topics():
                                          **TOPICS_CATALOGUE, **TOPICS_EDITION, **TOPICS_PORTE_SIM,
                                          **TOPICS_OBJETS, **TOPICS_CORPS_SUR, **TOPICS_CORPS_ETAT,
                                          **TOPICS_APPAREILS, **TOPICS_SEANCE, **TOPICS_REGISSEUR, **TOPICS_TELECOMMANDE,
-                                         **TOPICS_ROUES, **TOPICS_PARTENAIRE}
+                                         **TOPICS_ROUES, **TOPICS_PARTENAIRE, **TOPICS_BOUCHE}
 
 
 def test_cles():

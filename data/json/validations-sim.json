@@ -162,6 +162,9 @@
   "porte": {
    "rejeu": "e801764350f9716ffecd092727b6f6fca52bc4718ed8f3c8158d2bba5c403dbf"
   },
+  "redemarrage": {
+   "rejeu": "b6ef6f2aafef9e8fa35a8848b590cade655ccefa9b9d091adea3c9accb6f389f"
+  },
   "reflechit": {
    "rejeu": "66757d4ab16c853d407b166592a478e8b92759b98fb28b84ac9bb434cda9fc97"
   },
@@ -295,7 +298,7 @@
     "note": "c'est beucuoup trop court",
     "valeur": "a_refaire"
    },
-   "rejeu": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df"
+   "rejeu": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798"
   },
   "bugs-joues/coupure": {
    "avis": {
@@ -321,7 +324,7 @@
     "note": "",
     "valeur": "a_refaire"
    },
-   "rejeu": "1df903a3178be5a24aa058515cb44d7873369591ce7d6bc1cdbf3c86981c3262"
+   "rejeu": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9"
   },
   "bugs-joues/mise_a_jour": {
    "avis": {

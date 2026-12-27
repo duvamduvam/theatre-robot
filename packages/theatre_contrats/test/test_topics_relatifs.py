@@ -106,4 +106,5 @@ def test_nombre_de_topics_grave():
     # + 1 roues/battement (lot L4d-1a, 30/11 : le signal de vie de twist_deadman).
     # + 3 (lot L5-2b, 05/12 : rehearsal/chat_move, rehearsal/chat_move_reply, rehearsal/poi_event).
     # + 2 (lot T101, 15/12 : scene/partenaire, sim/partenaire_cmd — le partenaire de scène en sim).
-    assert len(_noms_de_topics()) == 61
+    # + 1 bouche (T198, 26/12 : la bouche suit la voix, à part des animations).
+    assert len(_noms_de_topics()) == 62

@@ -43,6 +43,7 @@ done
 echo "=== bugs joués sous $NS/ $(date +%T) ==="
 python3 - <<'PY'
 import glob, json, math, os, re, subprocess, sys, time, wave
+from itertools import takewhile
 import rclpy, yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
@@ -234,7 +235,8 @@ def verrou():
 def vx(sur_s=1.0):
     """Vitesses d'avance mesurées des `sur_s` dernières secondes."""
     depuis = time.monotonic() - sur_s
-    return [a for t, a, _ in releve.vitesses if t >= depuis]
+    # Par la fin : relire toute la liste à chaque tour affamait l'écoute sur un PC chargé (27/12).
+    return [a for _, a, _ in takewhile(lambda r: r[0] >= depuis, reversed(releve.vitesses))][::-1]
 
 def stop_console():
     t = console(cmd="stop")

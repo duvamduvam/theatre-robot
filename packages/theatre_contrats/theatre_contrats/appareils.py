@@ -65,7 +65,7 @@ PREFIXES_RESERVES = ("cmd_vel", "route", "wheels", "chat", "rehearsal", "e_stop"
 # entre au registre ne la change. test_appareils.py exige que tout 1er segment d'un topic de
 # theatre_contrats.topics HORS registre y figure : un nouvel espace de topics la fait grandir.
 ESPACES_RESERVES = frozenset({
-    "animation", "animation_state", "audio", "catalogue", "cmd_vel_anim_sur", "cmd_vel_follow_sur",
+    "animation", "animation_state", "audio", "bouche", "catalogue", "cmd_vel_anim_sur", "cmd_vel_follow_sur",
     "cmd_vel_remote", "cmd_vel_web_sur", "corps", "corps_sur", "data_edit", "data_edit_result", "deploy_sha",
     "designate", "expression", "face", "jeu", "left_arm", "left_eye", "lights", "neck", "relay", "right_arm",
     "rehearsal", "right_eye", "robot_lights", "roues", "roues_refusees", "scan", "scene", "sim", "speak",

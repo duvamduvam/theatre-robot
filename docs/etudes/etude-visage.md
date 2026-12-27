@@ -100,6 +100,10 @@ La conversation envoie les émotions de la seconde famille (`performance.py` : `
 Autre chemin à connaître : « parle » passe aussi par le sujet `animation`, dont la séquence
 `sequences/didier/parle.json` remue au hasard les servos des yeux, le cou et les bras.
 
+Depuis T198 (26/12), la bouche a son propre sujet, `bouche` (écrit par `chat_node`) : `Face` joue la
+bouche de « parle » tant que le son de sa voix joue (le lecteur audio le dit), même si une séquence tient `animation`. Yeux et corps
+restent à l'expression en cours ; une expression qui parle déjà garde sa bouche.
+
 ![Avant / après](visage/avant-apres.png)
 
 ### 2.3 Moteur
