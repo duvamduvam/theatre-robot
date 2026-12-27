@@ -322,6 +322,12 @@
    "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
    "roues": "2f101462aaf88c178a38eaf88cc3107b5edcfdb4c1ae729b8ddc55510355442d"
   },
+  "bugs-joues/danse_reality": {
+   "rejeu": "ea61318128831de81a64950af6e77fd55ca374f5d7458340d8cad8db90e7aca7"
+  },
+  "bugs-joues/danse_staying_alive": {
+   "rejeu": "a2b83b44c20e622a8faa070c15b6941b719e5ba7af609eae7837cc6ac481faf4"
+  },
   "bugs-joues/faux_redemarrage": {
    "avis": {
     "empreinte": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9",
