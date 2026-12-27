@@ -238,7 +238,7 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "face_camera_joint")
     assert joint.find("parent").get("link") == "base_link"
     origine = joint.find("origin")
-    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.15 -2.79")
+    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.27 -2.79")
     capteur = next(g for g in gz_urdf.findall("gazebo")
                    if g.get("reference") == "face_camera_link").find("sensor")
     fov = float(capteur.findtext("camera/horizontal_fov"))
@@ -252,7 +252,8 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     bras = [(x, cote * 0.23, z) for cote in (1, -1)
             for x, z in ((-0.055, 0.25), (0.26, 0.565), (-0.37, 0.565))]
     base = [(x, y, 0.085) for x in (-0.255, 0.145) for y in (-0.2, 0.2)]
-    for point in tete + yeux + bras + base:
+    roues = [(0.1, y, -0.23) for y in (-0.33, 0.33)]
+    for point in tete + yeux + bras + base + roues:
         u, v = _projeter(point, origine, fov)
         assert 20 <= u <= 620 and 20 <= v <= 460, "{} hors cadre : ({:.0f}, {:.0f})".format(point, u, v)
 
