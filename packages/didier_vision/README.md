@@ -61,8 +61,9 @@ au fil de l'eau, et l'émotion). Étude : `docs/etudes/etude-s4-regisseur-bouche
 **Se taire (T202)** : sur les seuls tours où quelqu'un a parlé (micro, parole coupée, texte tapé),
 `se_taire` = « ce n'était pas pour moi » : ni voix, ni geste, visage au repos, la phrase reste dans
 l'historique marquée comme telle, ligne « Pas pour lui » au journal. Accompagné d'une réplique ou d'un
-geste, Didier répond. Sans mouvement à la voix, `dire` + `se_taire`. Banc `tools/banc_t202.py` : porte
-manquée le 27/12 (`docs/etudes/etude-a-qui-on-parle.md`).
+geste, Didier répond. Sans mouvement à la voix, `dire` + `se_taire`. Son silence est
+vérifié par une question à part (`outils.JUGE_CONSIGNE`) ; doute ou panne, il répond. Mesures : banc
+`tools/banc_t202.py`, `docs/etudes/etude-a-qui-on-parle.md`.
 
 Un geste part au corps (`rehearsal/chat_move`) AVANT toute parole ; la bouche attend la réponse du
 jeu, puis le verdict du régisseur pour un geste (T164 ; 0,5 s au plus en tout), et la lit comme RÉSULTAT de l'outil (phrases de `theatre_contrats.reponse_corps` :
