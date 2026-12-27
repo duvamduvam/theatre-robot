@@ -53,6 +53,11 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
   PAROLE_MIN_MS au moins avant la fin, et aucun son de plus de SON_SOUS_VOIX_S ne recouvre les PAROLE_LIBRE_MS
   qui suivent : un bruit gêne ? on déplace `direction_ms`, pas le son.
 
+DANSE (27/12, etude-choregraphies-musicales.md) : un bug joué typé AUSSI "danse". Mêmes roues, mêmes bras, même dossier,
+donc mêmes coupures ; en plus long (DANSE_DUREE_MAX_MS) et sur une chanson (DANSE_SON_MAX_S d'affilée). Le micro du vrai
+robot est sourd pendant sa musique : « stop » n'y serait pas entendu, la marque MARQUE_VRAI_ROBOT y est donc exigée à true
+(simulation seulement). Didier n'en lance jamais une de lui-même (didier_jeu.bug.Bugs.suivant) : David clique.
+
 AVIS DE DAVID (lot B2 bis, étude §8 étage 2) : champ `avis` de l'entrée du bug au registre des
 validations de sim, écrit par didier_web.validation_sim, attaché à l'empreinte du FICHIER (modifié,
 l'avis tombe). « a_refaire » : Didier ne le joue plus de lui-même (didier_jeu) ; « garder » : exigé
@@ -73,6 +78,9 @@ DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
 DUREE_MAX_MS = 30_000
 SON_MAX_S = 4.0
+TYPE_DANSE = "danse"                         # en plus de TYPE
+DANSE_DUREE_MAX_MS = 45_000
+DANSE_SON_MAX_S = 43.0
 ANTI_REBOND_S = 2.0                          # AudioManager.new_play_timeout : même son redemandé avant = ignoré
 PISTES_INTERDITES = ("relay",)
 ROUES_MAX = 0.29
@@ -110,6 +118,14 @@ EPS = 1e-6                                    # arrondi des flottants (ms)
 def est_bug_joue(sequence: object) -> bool:
     types = sequence.get("types") if isinstance(sequence, dict) else None
     return isinstance(types, list) and TYPE in types
+
+
+def est_danse(sequence: object) -> bool:
+    return isinstance(sequence, dict) and est_bug_joue(sequence) and TYPE_DANSE in sequence["types"]
+
+
+def _son_max_s(sequence: Dict[str, Any]) -> float:
+    return DANSE_SON_MAX_S if est_danse(sequence) else SON_MAX_S
 
 
 def bloque_hors_sim(sequence: object) -> bool:
@@ -244,6 +260,7 @@ def _intervalles_audio(sequence: Dict[str, Any], duree_ms: Optional[float], mani
     """[(début_s, fin_s)] des sons de la piste `audios` ; erreurs pour un son sans durée
     connue ou trop long. Une valeur hors forme est jugée par donnees.verifier_sequence."""
     intervalles: List[Tuple[float, float]] = []
+    son_max_s = _son_max_s(sequence)
     for i, image in enumerate(sequence.get("audios") or []):
         if not (isinstance(image, list) and len(image) == 2 and donnees.est_nombre(image[0])):
             continue
@@ -253,11 +270,11 @@ def _intervalles_audio(sequence: Dict[str, Any], duree_ms: Optional[float], mani
         duree = (manifeste.get(fichier) or {}).get("duree_s")
         if not (donnees.est_nombre_fini(duree) and isinstance(duree, (int, float))):
             erreurs.append("audios[{}] : durée de {} inconnue au manifeste (wav attendu) : "
-                           "un bug joué ne cite que des sons de {} s au plus".format(i, fichier, SON_MAX_S))
+                           "un bug joué ne cite que des sons de {} s au plus".format(i, fichier, son_max_s))
             continue
-        if duree > SON_MAX_S:
+        if duree > son_max_s:
             erreurs.append("audios[{}] : {} dure {:g} s, au-delà de {} s (SON_MAX_S)".format(
-                i, fichier, duree, SON_MAX_S))
+                i, fichier, duree, son_max_s))
             continue
         if duree_ms is not None:
             debut = image[0] * duree_ms / 1000.0
@@ -344,9 +361,12 @@ def verifier_deroule(sequence: Dict[str, Any]) -> List[str]:
     duree_ms = _duree_ms(sequence)
     if duree_ms is None:
         erreurs.append("champ 'duration' (ms > 0) obligatoire")
-    elif duree_ms > DUREE_MAX_MS:
+    elif duree_ms > (DANSE_DUREE_MAX_MS if est_danse(sequence) else DUREE_MAX_MS):
         erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
-            sequence["duration"], DUREE_MAX_MS))
+            sequence["duration"], DANSE_DUREE_MAX_MS if est_danse(sequence) else DUREE_MAX_MS))
+    if est_danse(sequence) and sequence.get(MARQUE_VRAI_ROBOT) is not True:
+        erreurs.append("{} : true exigé d'une danse (micro sourd pendant la chanson : simulation seulement)".format(
+            MARQUE_VRAI_ROBOT))
     if "wheels" in sequence:
         erreurs += donnees.verifier_piste("wheels", sequence["wheels"], duree_ms, {})
     _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
@@ -374,9 +394,9 @@ def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]
     intervalles = _intervalles_audio(sequence, duree_ms, references["audios_manifeste"], erreurs)
     _verifier_parole(sequence, duree_ms, intervalles, erreurs)
     _verifier_repetitions(sequence, duree_ms, erreurs)
-    affilee = _son_d_affilee(intervalles)
-    if affilee > SON_MAX_S:
-        erreurs.append("audios : {:g} s de son d'affilée, au-delà de {} s (SON_MAX_S)".format(affilee, SON_MAX_S))
+    affilee, son_max_s = _son_d_affilee(intervalles), _son_max_s(sequence)
+    if affilee > son_max_s:
+        erreurs.append("audios : {:g} s de son d'affilée, au-delà de {} s (SON_MAX_S)".format(affilee, son_max_s))
     _repos_retabli(sequence.get("faces"), references["expressions"], "faces", erreurs)
     _repos_retabli(sequence.get("robot_lights"), references["robot_lights"], "robot_lights", erreurs)
     return erreurs
@@ -429,6 +449,7 @@ class BugJoue:
     direction: Optional[str]   # consigne de jeu pour la bouche, et quand sa voix commence ; les deux ou aucun
     direction_ms: Optional[int]
     pistes: Tuple[str, ...]    # pistes non vides, triées (ce que le bug touche)
+    danse: bool = False        # jamais choisie par Didier
 
 
 @dataclass(frozen=True)
@@ -495,5 +516,5 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
             id=nom, chemin=chemin, desc=sequence["desc"].strip(), apres_protocole_camera=sequence[MARQUE_VRAI_ROBOT],
             duree_s=sequence["duration"] / 1000.0, direction=sequence.get("direction"),
             direction_ms=sequence.get("direction_ms"),
-            pistes=tuple(sorted(p for p in PISTES if sequence.get(p)))))
+            pistes=tuple(sorted(p for p in PISTES if sequence.get(p))), danse=est_danse(sequence)))
     return Inventaire(tuple(acceptes), tuple(refuses))

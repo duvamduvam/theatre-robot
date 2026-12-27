@@ -55,6 +55,7 @@ _suivre_bug, _suivre_bug_a_la_main).
   STOP de la régie, ou le sien redit par le régisseur) : la halte et l'abandon d'un geste passent par `route_goto`.
 - Choix : le bug joué il y a le plus longtemps, jamais le dernier, et seulement s'il FINIT avant la
   reprise automatique déjà armée (il ne la retarde pas).
+- DANSE (27/12) : surveillée et coupée comme un bug, jamais choisie ici : David la lance de la page.
 - AVIS DE DAVID (B2 bis) : un bug « à refaire » n'est plus choisi ; relu au moment de choisir (`a_refaire`,
   posé par le node), jamais mis en mémoire. Registre illisible = aucun bug seul : on ne sait plus lesquels
   il a écartés. Un lancement à la main n'est pas concerné.
@@ -69,7 +70,7 @@ from dataclasses import dataclass
 from typing import Callable, FrozenSet, List, Optional, Tuple
 
 from theatre_contrats import corps_etat
-from theatre_contrats.bugs_joues import DUREE_MAX_MS, BugJoue
+from theatre_contrats.bugs_joues import DANSE_DUREE_MAX_MS, BugJoue
 from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID,
                                         CHAT_MOVE_ORIGINE_DIDIER)
 
@@ -218,7 +219,7 @@ class Bugs:
             self._en_scene = self._consigne = None
         bug = next((b for b in self.inventaire if b.id == nom), None)
         if bug is None and nom in self.surveilles:     # durée inconnue : la plus longue qu'animations_node accepte
-            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DUREE_MAX_MS / 1000.0,
+            bug = BugJoue(id=nom, chemin="", desc=nom, apres_protocole_camera=True, duree_s=DANSE_DUREE_MAX_MS / 1000.0,
                           direction=None, direction_ms=None, pistes=())
         if bug is None:
             return
@@ -368,7 +369,7 @@ class Bugs:
             return None
         dernier = self._joues[-1][1] if self._joues else None
         joue_a = {id_: t for t, id_ in self._joues}
-        jouables = [b for b in self.inventaire if b.id != dernier and self.duree_s(b) <= libre_s + EPS]
+        jouables = [b for b in self.inventaire if not b.danse and b.id != dernier and self.duree_s(b) <= libre_s + EPS]
         a_refaire = self.a_refaire() if jouables else ()
         if a_refaire is None:
             return None

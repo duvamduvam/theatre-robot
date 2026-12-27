@@ -147,6 +147,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   PYTHONPATH=packages/theatre_contrats python3 -m theatre_contrats.donnees manifeste-audios data
   ```
 
+**Danses** (`danse_reality`, `danse_staying_alive`) : même dossier et mêmes garanties, type `danse` en plus.
+`tools/danses.py` écrit les séquences et découpe les chansons ; une danse se corrige dans l'outil, jamais
+dans le JSON. Étude : `docs/etudes/etude-choregraphies-musicales.md`.
+
   La voix (Piper `fr_FR-siwis-medium`) est dans l'image de la vision ; les bruits sont en stdlib.
   Mêmes octets à chaque fabrication, sauf `begaiement.wav` (bruit de Piper). `bips-mise-a-jour.wav`
   et `demarrage.wav` (I0) restent au manifeste, plus cités par aucun bug. En sim, aucun son n'est

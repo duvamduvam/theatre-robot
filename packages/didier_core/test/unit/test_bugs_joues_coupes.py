@@ -2,7 +2,7 @@
 (lot I1b, 25/12). Le sélecteur coupe par `animation` = false ; animations_node envoie alors « stop » à
 chaque piste, et Face / Lights reviennent à LEUR repos, qu'une entrée marquée `"default": true` jouée
 par le bug aurait pu changer. Vrai code et vraies données : gestionnaire de séquences, visage,
-lumières, les sept bugs ; seuls le ruban et l'horloge sont doublés."""
+lumières, les sept bugs et les deux danses ; seuls le ruban et l'horloge sont doublés."""
 import json
 import os
 import shutil
@@ -21,12 +21,13 @@ from theatre_contrats.keys import DURATION, STOP
 from theatre_contrats.organs import FACE, ROBOT_LIGHTS
 from theatre_contrats.topics import ANIMATION
 
-BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
+BUGS = ["begaiement", "coupure", "court_circuit", "danse_reality", "danse_staying_alive",
+        "faux_redemarrage", "mise_a_jour", "tete_figee",
         "tic"]
 TICK_MS = 50
 
 
-def test_les_sept_bugs_sont_ceux_du_depot():
+def test_les_bugs_et_les_danses_sont_ceux_du_depot():
     dossier = os.path.join(config[JSON_DIRECTORY], "sequences", "bugs-joues")
     assert sorted(f[:-len(".json")] for f in os.listdir(dossier)) == BUGS
 
@@ -37,6 +38,8 @@ def test_bug_coupe_visage_et_lumieres_au_repos(bug, fraction, clock, make_lights
     monkeypatch.setenv("ROS_DOMAIN_ID", "43")     # sim : sur le vrai robot les bugs sont bloqués (marque)
     manager = AnimationManager(config, RobotJsonManager(config))
     face, (lights, _) = make_face(RobotJsonManager(config), FakeStrip()), make_lights()
+
+    lights.update({ROBOT_LIGHTS: "default"})        # comme Lights.__init__ : une danse n'allume qu'au premier temps
 
     def tick():
         evenements = manager.process()

@@ -19,7 +19,7 @@ gestes, leurs vitesses et les règles d'écriture viennent de
 ## 0 bis. Choix de David, le 27/12
 
 - **On essaie `reality` (le slow, §3.2) et `staying-alive`** : les deux fichiers sont dans les archives
-  privées. Pour le second, il reste à écrire le numéro : le frimeur (§1 bis).
+  privées. Les deux numéros sont écrits (§3.2 et §3.5) et jouables en sim, à la main, depuis le 27/12.
 - **Écarté : `great-balls`**, beaucoup trop rapide pour lui.
 - **À suivre : « Le Lac des cygnes »**, proposé par David, fichier à fournir.
 
@@ -159,7 +159,28 @@ amoureux de tout le monde, et le seul qui fasse participer quelqu'un sans le tou
 
 **Chute :** il a grillé. C'est l'entrée idéale du bug `court_circuit` : la danse casse, le bug naît.
 
+### 3.5 Le frimeur (`staying-alive`, ses 18 premières mesures, 42 s)
+
+**Personnage :** le roi de la piste. **Gag :** la chanson dit qu'il reste en vie ; elle se coupe, il
+meurt avec elle, puis revient.
+
+| Mesures | Roues | Bras | Tête | Lumières |
+|---|---|---|---|---|
+| 1 à 4 | déhanchement, 10° de chaque côté, tous les deux temps | se balancent, comme sur un trottoir | à l'opposé du corps | malice |
+| 5 et 6 | — | au repos | vérifie qui l'admire, à gauche, à droite | des étoiles dans les yeux |
+| 7 à 10 (le chant) | un quart de tour par mesure | en pistons, à mi-hauteur | précède le corps | il chante, c'est la fête |
+| 11 | **la pose** | écartés à mi-hauteur | de côté, fixe | balayage |
+| 12 à 14 | un tour complet dans l'autre sens | les deux ensemble, sur le temps | emportée | il en rajoute |
+| 15 | **la musique se coupe : il tombe raide** | retombent | pend | presque éteintes |
+| 16 à 18 | elle repart, lui aussi : déhanchement plus large | les deux ensemble, puis la pose | de face | fête |
+
+**Chute :** il salue comme si c'était prévu.
+
 ## 4. Règles communes
+
+- **Une danse est un bug joué, en plus long** (type `danse`, 45 s au plus) : mêmes bornes de roues et de
+  bras, mêmes coupures. Didier n'en lance jamais une de lui-même, et le vrai robot les refuse, car
+  « stop » n'y serait pas entendu sous la musique.
 
 - **Roues :** pivots sur place seulement, par le même chemin et avec les mêmes bornes que les bugs
   ([étude bugs §11.3](etude-bugs-theatraux.md)). Didier s'arrête avant de danser et repart après.
@@ -180,8 +201,8 @@ amoureux de tout le monde, et le seul qui fasse participer quelqu'un sans le tou
 | Lot | Contenu | Préalable |
 |---|---|---|
 | C0 | mesurer en sim le retard entre le départ du son et le premier geste, sur dix lancements | le son des séquences sort en sim depuis le 25/12 : possible maintenant |
-| C1 | l'outil qui transforme une danse écrite en mesures en séquence ordinaire (lot D0 de l'étude danse) | C0 |
-| C2 | **le premier numéro choisi par David** (avis : MC Hammer), vu par David en sim, au casque | C1, et les roues des bugs (lot B5b) |
+| C1 | **fait le 27/12** : `packages/didier_jeu/tools/danses.py`, la partition en temps de la chanson, l'extrait et la séquence | — |
+| C2 | **Reality et Stayin' Alive écrits le 27/12**, à voir par David en sim, au casque | C0, pour le réglage fin |
 | C3 | les trois autres, si le premier plaît | C2 |
 
 Le lot C2 vient après la séance des bugs refaits : même chemin de roues, déjà relu et essayé.

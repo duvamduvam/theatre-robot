@@ -419,6 +419,27 @@ def test_le_contrat_general_applique_les_garanties(data_dir):
     assert donnees.verifier_sequence(ordinaire, refs) == []
 
 
+# ---------------------------------------------------------------- les danses (27/12)
+def test_danse_plus_longue_mais_jamais_sur_le_vrai_robot(data_dir):
+    danse = {"types": ["bug-joue", "danse"], "audios": [[0, "refrain.wav"]]}
+    manifeste = json.loads((data_dir / "json/audios-prives.json").read_text())
+    manifeste["audios"].update({"refrain.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 43.0},
+                                "trop.wav": {"sha256": "0" * 64, "taille": 1, "duree_s": 43.1}})
+    ecrire(data_dir, "json/audios-prives.json", manifeste)
+    assert erreurs(data_dir, duration=45_000, **danse) == []
+    assert erreurs(data_dir, duration=45_001, **danse) == [
+        "duration 45001 ms au-delà de 45000 ms (DUREE_MAX_MS) : au-delà, c'est une panne"]
+    assert erreurs(data_dir, **dict(danse, audios=[[0, "trop.wav"]])) == [
+        "audios[0] : trop.wav dure 43.1 s, au-delà de 43.0 s (SON_MAX_S)"]
+    seulement_sim = "apres_protocole_camera : true exigé d'une danse (micro sourd pendant la chanson : simulation seulement)"
+    assert erreurs(data_dir, apres_protocole_camera=False, **danse) == [seulement_sim]
+    assert bugs_joues.verifier_deroule(dict(BUG, apres_protocole_camera=False, **danse)) == [seulement_sim]
+    # Mêmes roues qu'un bug ; et « danse » seule ne donne aucun droit.
+    assert erreurs(data_dir, wheels=[[0.3, [0.2, 0.2]], [0.5, [0, 0]]], **danse) == [
+        "wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)"]
+    assert not bugs_joues.est_danse({"types": ["danse"]}) and bugs_joues.bloque_hors_sim(dict(BUG, **danse))
+
+
 # ---------------------------------------------------------------- l'inventaire réel de data/
 INVENTAIRE_25_12 = {
     # id : (durée s, pistes) — les 7 bugs de l'étude bugs théâtraux §5.
@@ -427,6 +448,10 @@ INVENTAIRE_25_12 = {
                        "wheels")),
     "court_circuit": (23.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                             "robot_lights", "wheels")),
+    "danse_reality": (41.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                             "robot_lights", "wheels")),
+    "danse_staying_alive": (43.5, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+                                   "robot_lights", "wheels")),
     "faux_redemarrage": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                                 "robot_lights", "wheels")),
     "mise_a_jour": (20.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
@@ -441,7 +466,7 @@ def test_la_consigne_des_bugs_reels():
     """court_circuit : dans le faux calme, avant les vrilles."""
     bugs = bugs_joues.lire(DATA, "/nulle-part").acceptes
     assert {b.id: b.direction_ms for b in bugs} == {
-        "begaiement": 5400, "coupure": 6500, "court_circuit": 4500, "faux_redemarrage": 8600,
+        "begaiement": 5400, "coupure": 6500, "court_circuit": 4500, "danse_reality": None, "danse_staying_alive": None, "faux_redemarrage": 8600,
         "mise_a_jour": 1500, "tete_figee": 3000, "tic": 0}
     assert next(b for b in bugs if b.id == "faux_redemarrage").direction == (
         "Tu viens de redémarrer : cinq pièces sur cinq répondent, tu n'en reviens pas. Tu les nommes, bras, tête, "
@@ -506,7 +531,7 @@ def test_fichier_illisible_refuse_sans_faire_tomber_les_autres(tmp_path):
     (racine / "json/sequences/bugs-joues/casse.json").write_text("{")
     inventaire = bugs_joues.lire(racine, "/nulle-part")
     assert [c for c, _ in inventaire.refuses] == ["bugs-joues/casse.json"]
-    assert len(inventaire.acceptes) == 7
+    assert len(inventaire.acceptes) == 9
 
 
 # ---------------------------------------------------------------- avis de David (lot B2 bis)

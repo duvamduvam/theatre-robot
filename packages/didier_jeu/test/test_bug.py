@@ -31,6 +31,8 @@ AVANCER = {"cmd": "avancer", "metres": 1.0, "origine": "david"}
 ALLUMER, ETEINDRE = {"cmd": "bugs_seuls", "actif": True}, {"cmd": "bugs_seuls", "actif": False}
 BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
         "tic"]
+DANSES = ["danse_reality", "danse_staying_alive"]
+FICHIERS = sorted(BUGS + DANSES)              # tout bugs-joues/
 
 
 def repos(surcharges=None, allume=True):
@@ -94,7 +96,7 @@ def jeux(out):
 
 # ================================================================ le cycle
 def test_les_bugs_reels_sont_l_inventaire():
-    assert [b.id for b in repos().bugs.inventaire] == BUGS
+    assert [b.id for b in repos().bugs.inventaire] == FICHIERS
 
 
 def test_annonce_deux_secondes_puis_joue_puis_fini():
@@ -579,6 +581,21 @@ def test_en_jeu_tourner_est_attendu_avancer_coupe(mesure, coupe):
 
 def lancer_a_la_main(nom="coupure"):
     return lambda s, t: s.sur_animation_state(nom, t)
+
+
+def test_une_danse_n_est_jamais_choisie_par_didier():
+    """Seules restent les danses : rien, même interrupteur allumé, jamais jouées, tout le temps devant lui."""
+    b = repos().bugs
+    b.inventaire = tuple(x for x in b.inventaire if x.danse)
+    assert [x.id for x in b.inventaire] == DANSES and b.suivant(float("inf"), {}) is None
+
+
+@pytest.mark.parametrize("danse", DANSES)
+def test_un_stop_coupe_une_danse_lancee_par_david(danse):
+    """Tard dans la danse, au-delà des 30 s d'un bug : elle est encore surveillée."""
+    stop = lambda s, t: s.sur_console({"cmd": "stop"}, t)  # noqa: E731
+    out = jouer(repos(), 40.0, [(1.0, lancer_a_la_main(danse)), (38.0, stop)])
+    assert animations(out, bugs_seuls=False) == [(38.0, False)]
 
 
 @pytest.mark.parametrize("allume", [True, False])
@@ -1506,7 +1523,7 @@ def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, 
 
     (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
     (dossier / "tic.json").write_text("{")
-    assert en_scene("neuf") == ("neuf", 30.0) and en_scene("tic") == ("tic", 30.0) and len(lectures) == 2
+    assert en_scene("neuf") == ("neuf", 45.0) and en_scene("tic") == ("tic", 45.0) and len(lectures) == 2
     assert {"neuf", "tic"}.isdisjoint(b.id for b in bugs.inventaire)      # surveillés, plus jamais proposés
 
 
@@ -1533,7 +1550,7 @@ def test_un_inventaire_rate_au_demarrage_est_relu(monkeypatch, tmp_path):
     assert noeud.sel.bugs.inventaire == () and "tic" in noeud.sel.bugs.surveilles
     registre.write_text(bon)
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
-    assert [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+    assert [b.id for b in noeud.sel.bugs.inventaire] == FICHIERS
 
 
 def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):
@@ -1544,7 +1561,7 @@ def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monk
         raise RuntimeError("disque")
     monkeypatch.setitem(noeud._relire_bugs.__globals__, "fichiers_bugs", casse)
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
-    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == FICHIERS
 
 
 # ================================================================ sélecteur relancé (T194) [sécurité]
@@ -1602,7 +1619,7 @@ def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_pa
     shutil.copytree(MONO + "/data/json/sequences/bugs-joues", tmp_path / "json" / "sequences" / "bugs-joues")
     (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
     noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
-    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
+    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == FICHIERS
     (tmp_path / "json" / "sequences" / "bugs-joues" / "neuf.json").write_text("{")
     noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"neuf"'))
     assert "neuf" in noeud.sel.bugs_connus           # ajouté ensuite (T196)

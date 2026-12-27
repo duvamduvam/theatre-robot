@@ -150,6 +150,16 @@
    "sha256": "e9ed8734c96552f519a6b8a3b47b78d9838304aef397f78377d16a4575549f05",
    "taille": 11068
   },
+  "danses/reality.wav": {
+   "duree_s": 40.37,
+   "sha256": "d67a73309fcddc65e68f9517c38dc5274b4e83c3c86d1946090f6fd0ce76e73e",
+   "taille": 3560678
+  },
+  "danses/staying-alive.wav": {
+   "duree_s": 42.37,
+   "sha256": "241e5656f074189e227fdef86cb4937e87331f83e6061bc87befb30f2449d682",
+   "taille": 3736902
+  },
   "didier20/Je-sens-plus-rien.mp3": {
    "duree_s": null,
    "sha256": "ac86388c5ada3f6f2ec95f8626be0ffd9fc18bd84a8590d4f6d19b2bef3af097",
