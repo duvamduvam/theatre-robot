@@ -132,7 +132,7 @@ def main(args=None):
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
                 # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
-                # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
+                # n'écoute de la bouche que le « stop » de David (T190) ; sans ce relais, son « go » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))
                 self._relire_bugs()

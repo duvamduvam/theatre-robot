@@ -1519,7 +1519,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
 ```
 - `jeu.launch.py` démarre le sélecteur (`jeu_node`, respawn) avec la répétition qu'il
   inclut ; c'est le seul point d'entrée (lot L5-3) : jamais `rehearsal.launch.py` seul, le
-  régisseur n'écouterait personne. Si le répertoire de séquences est illisible, il
+  régisseur n'entendrait que le « stop » de David (T190), ni son go ni un geste. Si le répertoire de séquences est illisible, il
   démarre en **mode dégradé** (relais stop/go seul, ligne `degrade` au journal) :
   l'arrêt vocal passe toujours, et coupe aussi la séquence en cours.
 - L'image `monde` contient `ros-jazzy-py-trees` ; le code de `didier_jeu` est monté en volume et

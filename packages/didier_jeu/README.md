@@ -342,8 +342,8 @@ ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 `launch/jeu.launch.py` (lot L5-3, 05/12) inclut la répétition
 (`didier_rehearsal/launch/rehearsal.launch.py` : cheminement, relais, régisseur) et
 démarre `jeu_node` (respawn) : c'est le **seul** point d'entrée. Le régisseur écoute
-toujours `jeu/chat_move`, jamais la bouche ; lancer `rehearsal.launch.py` seul perdrait
-le `stop` de la bouche (`test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur`).
+toujours `jeu/chat_move` et, de la bouche, le seul `stop` de David (T190 : il arrête même
+`jeu_node` mort) ; lancer `rehearsal.launch.py` seul perdrait le `go` et les gestes (`test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur`).
 
 Namespace (lot L1b) : `jeu_node` vit sous `/<ROBOT_NAME>/` (défaut `/didier/`),
 posé par le launch — ses topics sont `/didier/jeu/intention`, `/didier/jeu/console`…

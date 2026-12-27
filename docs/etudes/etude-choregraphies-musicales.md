@@ -16,6 +16,13 @@ gestes, leurs vitesses et les règles d'écriture viennent de
   numéro conseillé : **« U Can't Touch This »**, parce que ses arrêts font le gag.
 - Avant tout : mesurer en sim le retard entre le départ du son et le premier geste (§5).
 
+## 0 bis. Choix de David, le 27/12
+
+- **On essaie `reality` (le slow, §3.2) et `staying-alive`** : les deux fichiers sont dans les archives
+  privées. Pour le second, il reste à écrire le numéro : le frimeur (§1 bis).
+- **Écarté : `great-balls`**, beaucoup trop rapide pour lui.
+- **À suivre : « Le Lac des cygnes »**, proposé par David, fichier à fournir.
+
 ## 1 bis. Quelle musique marche pour Didier, en général
 
 *Ajouté le 26/12, David : « les chansons que j'avais n'étaient pas forcément idéales pour une choré ».
