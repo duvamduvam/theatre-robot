@@ -453,8 +453,8 @@ class DirectorNode(Node):
 
     @staticmethod
     def _arrivee(info: dict) -> float:
-        """Instant (monotone) où un message est ARRIVÉ : occupé, le régisseur le lit parfois bien après (T191)."""
-        return time.monotonic() - max(0.0, time.time() - info["received_timestamp"] / 1e9)
+        """Instant (monotone) où un message est ARRIVÉ : occupé, le régisseur le lit parfois bien après (T191). Sans date : à l'instant."""
+        return time.monotonic() - (max(0.0, time.time() - recu / 1e9) if (recu := info.get("received_timestamp")) else 0.0)
 
     def _envoyer_on(self) -> None:
         """Seul endroit d'où le régisseur rallume la route (salve vocale, relance après kill)."""

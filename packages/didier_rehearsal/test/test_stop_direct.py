@@ -9,11 +9,14 @@ Mutations (doivent rougir) :
   - stop en retard jamais périmé -> test_un_stop_en_retard_n_annule_pas_un_go_plus_recent
   - marge retirée, ou heure de lecture au lieu de l'arrivée (stop ou go) -> …_se_juge_a_l_arrivee
   - arrivée dans le futur non bornée (_arrivee) -> …_se_juge_a_l_arrivee (go daté 60 s trop tard)
+  - heure d'arrivée exigée -> test_un_stop_sans_heure_d_arrivee_arrete
+  - stop relayé compté comme un go -> test_un_stop_relaye_ne_perime_pas_le_stop_direct
   - « go » de Didier compté comme celui de David -> test_un_go_de_didier_ne_perime_pas_le_stop
 """
 import json
 
 import pytest
+import rclpy_factice
 
 from didier_rehearsal.director import stop_direct
 from test_director_node import (_creer, _echos, _etat_route, _fader, _journal, _publie, _recevoir, _tick_a,
@@ -135,6 +138,23 @@ def test_un_go_de_didier_ne_perime_pas_le_stop(en_marche):
     _selecteur(n, {"cmd": "go", "origine": "didier"})
     _bouche(n, STOP, retard_s=5.0)
     assert _arrete(n) == (0.5, "david")
+
+
+@pytest.mark.parametrize("info", [{}, {"received_timestamp": 0}], ids=["absente", "nulle"])
+def test_un_stop_sans_heure_d_arrivee_arrete(en_marche, info):
+    """Un arrêt ne dépend jamais d'un horodatage que le middleware ne donnerait pas."""
+    n = en_marche
+    _selecteur(n, GO)
+    n.abonnements["rehearsal/chat_move"].rappel(rclpy_factice.StringTime(msg=json.dumps(STOP)), info)
+    assert _publie(n, "route_speed") == ["0"] and _arrete(n) == (0.5, "david")
+
+
+def test_un_stop_relaye_ne_perime_pas_le_stop_direct(en_marche):
+    n = en_marche
+    n.horloge.t = 1005.0
+    _selecteur(n, STOP)
+    _bouche(n, STOP, retard_s=3.0)
+    assert _voice_moves(n)[-1].get("reason") != "go_plus_recent" and _arrete(n) == (0.5, "david")
 
 
 def test_regle_pure():
