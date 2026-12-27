@@ -33,7 +33,8 @@ def _travers(nom, pose, standoff=1.5):
     d = decide_goto({"cmd": "aller_voir", "objet": nom, "id": "carte/" + nom},
                     tableau=Tableau((_objet(nom),)), pose=pose, off_by_david=False, emprises=EMPRISES)
     assert d.effect == "accepted"
-    return objet_en_travers(pose, d.objet, standoff, ROUTE.pois, FLANC)
+    obstacle = objet_en_travers(pose, d.objet, standoff, ROUTE.pois, FLANC)
+    return None if obstacle is None else obstacle["obstacle"]
 
 
 def test_scene_du_25_12_l_elephant_est_en_travers():
@@ -51,7 +52,7 @@ def test_l_objet_vise_n_est_jamais_en_travers():
                 d = _goto(p.name, pose)
                 if d.effect == "accepted":
                     vus += 1
-                    assert objet_en_travers(pose, d.objet, 1.5, ROUTE.pois, FLANC) != p.name
+                    assert (objet_en_travers(pose, d.objet, 1.5, ROUTE.pois, FLANC) or {}).get("obstacle") != p.name
     assert vus > 1000
 
 
@@ -118,9 +119,9 @@ def test_node_refuse_avant_de_partir_et_nomme(regisseur, monkeypatch, tmp_path):
     test_director_node._recevoir(n, "jeu/chat_move", json.dumps(intent))
     assert _ordres(n) == []                                # aucun ordre de roues
     assert _aller_voirs(n) == [{"objet": "flaque", "id": "carte/flaque", "effect": "obstacle", "name": "flaque",
-                                "distance": 12.0, "obstacle": "elephant"}]
+                                "distance": 12.0, "obstacle": "elephant", "obstacle_m": 1.5}]
     assert _reponses(n) == [{"demande": intent, "effect": "obstacle", "reason": None, "name": None,
-                             "source": "director", "obstacle": "elephant"}]
+                             "source": "director", "obstacle": "elephant", "obstacle_m": 1.5}]
     _odom(n, 3.0, 4.0)                                     # de côté : la voie est libre, il part
     test_director_node._recevoir(n, "jeu/chat_move", json.dumps(intent))
     assert len(_ordres(n)) == 1

@@ -29,6 +29,8 @@ VUES_EXTERIEURES = {
     "large": "camera_large/image_raw",
     "dessus": "camera_dessus/image_raw",
 }
+# De trois quarts avant, dans son décor : de dos, on ne voit ni sa tête ni son jeu (David, 27/12).
+VUE_PAR_DEFAUT = "large"
 
 
 class DerniereFrameJpeg:

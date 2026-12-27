@@ -73,3 +73,25 @@ def apply_robotic_effect(chunk: bytes, *, depth: float = 0.7, rate_hz: float = 3
     regained = base.astype(np.float64) * (regain_to / clip)
     regained = np.clip(regained, -32768, 32767).astype(np.int16)
     return regained.tobytes()
+
+
+def court_jus(pcm: bytes, sample_rate: int) -> bytes:
+    """La voix pendant le bug `court_circuit` (T200) : elle tangue, grésille et saute, mais se comprend.
+
+    Le débit ondule de ±10 % trois fois par seconde (la hauteur suit), puis trémolo et saturation,
+    puis une coupure franche de 40 ms toutes les 0,6 s. Même durée."""
+    voix = np.frombuffer(pcm, dtype=np.int16).astype(np.float64)
+    if not len(voix):
+        return pcm
+    n = np.arange(len(voix))
+    ampleur = 0.10 * sample_rate / (2 * np.pi * 3.0)            # échantillons de retard : pente ±10 %
+    tangue = np.interp(n + ampleur * np.sin(2 * np.pi * 3.0 * n / sample_rate), n, voix)
+    sature = np.frombuffer(apply_robotic_effect(
+        tangue.astype(np.int16).tobytes(), depth=0.5, rate_hz=45.0, sample_rate=sample_rate,
+        clip=9000), dtype=np.int16).copy()
+    sature[n % int(0.6 * sample_rate) >= int(0.56 * sample_rate)] = 0
+    return sature.tobytes()
+
+
+# Bug joué (nom de sa séquence) -> effet sur la voix qui le raconte. Absent : sa voix normale.
+VOIX_DE_BUG = {"court_circuit": court_jus}

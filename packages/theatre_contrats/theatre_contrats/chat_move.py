@@ -8,7 +8,8 @@ que la ligne d'import. Python PUR, stdlib seulement.
 # Mouvement à la voix (lot I1, 22/10) : ordre de marche demandé par Didier,
 # StringTime, payload JSON "go" | "stop". PRODUCTEUR : chat_node (dépôt
 # vision, seulement si CHAT_MOUVEMENT est posé — banc de répétition) ;
-# CONSOMMATEUR : le régisseur SEUL, qui décide et agit par route /
+# CONSOMMATEUR : le régisseur SEUL (par le sélecteur, sauf le « stop » de David lu
+# aussi en direct, T190), qui décide et agit par route /
 # route_speed (jamais au-dessus de la vitesse en vigueur, jamais contre un
 # `off` de David). Sur le vrai robot il n'y a pas de régisseur : sans effet.
 # Chaîne gravée des deux côtés (CHAT_MOVE_TOPIC de chat_node).
@@ -54,6 +55,18 @@ CHAT_MOVE_TOUR_CMD = "tour_de"
 # de -90° (le LLM invente un angle). Le LLM ne devine plus d'angle pour un objet qu'il nomme.
 # Chaîne gravée des deux côtés.
 CHAT_MOVE_TURN_TO_CMD = "tourner_vers"
+# HALTE (bugs joués B5b, 26/12, étude bugs §11.3) : Didier quitte sa route avant un bug joué.
+# {"cmd": "halte", "origine": "didier"}, du SÉLECTEUR au régisseur seulement : la bouche et la page ne peuvent
+# pas la demander (absente de repertoire.COMMANDES_REGISSEUR et de console.CMDS). Une manœuvre vide : zéro
+# franc, puis `arrived`, sans regarder la pose. Pas un « stop » : sous un stop la route reste « on » et
+# publie un zéro continu au-dessus des roues du bug. Ce texte est aussi le NOM de la manœuvre (route_goto_result).
+CHAT_MOVE_HALTE_CMD = "halte"
+# CURSEUR (bugs joués B5b, 26/12) : David a bougé le curseur de vitesse. Pas une demande : le RÉGISSEUR, seul à
+# distinguer ce geste de ses propres vitesses, l'annonce au sélecteur sur rehearsal/chat_move_reply (`demande` =
+# {"cmd": "curseur", "origine": "david"}, effect « accepted ») ; c'est un ordre de David, qui coupe un bug joué.
+# Le champ `valeur` porte la position (0 à 1) : à 0, Didier ne tourne pas, donc aucun bug (R10).
+CHAT_MOVE_CURSEUR_CMD = "curseur"
+CHAT_MOVE_REPLY_VALEUR = "valeur"
 # Lot « texte raccord » (18/11, séance de 21:35, « il y a une lettre sur le banc, tu pourrais
 # regarder ») : payload JSON "pause" = « regarde ça » — s'arrêter, regarder (le sélecteur publie
 # lui-même un `look` devant, dans le même tick — fumée du 28/11 ; la bouche peut en ajouter un),
@@ -119,6 +132,11 @@ CHAT_MOVE_REPLY_NO_REPLY = "no_reply"
 # Refus du RÉGISSEUR (28/11) : geste reçu entre le kill de route_driver et sa renaissance (cause
 # « boot ») — l'ordre partirait dans le vide. Code gravé des deux côtés (move_task, reponse_corps).
 CHAT_MOVE_REPLY_CORPS_INDISPONIBLE = "corps_indisponible"
+# Refus d'une halte (CHAT_MOVE_HALTE_CMD) par le régisseur, `reason` = une des raisons : la route ne roule pas,
+# un arrêt est tenu (arrêt posé, vitesse à 0), David l'a coupée, une manœuvre est ordonnée, ou la
+# demande ne vient pas de Didier.
+CHAT_MOVE_REPLY_HALTE_REFUSEE = "halte_refusee"
+CHAT_MOVE_REPLY_HALTE_RAISONS = ("origine", "route_off_par_david", "arret_pose", "pas_en_route", "manoeuvre")
 # « Aller voir » DÉJÀ À PORTÉE (lot S4-f, 14/12, T118 ; séance du 14/12 : « j'avance vers le hangar »
 # puis « je suis tout contre » après 0,24 m ; relecture adverse C2 et décision du 14/12) : UN SEUL
 # endroit en décide, le SÉLECTEUR, sur le tableau (objets.deja_la). Il répond alors à la bouche
@@ -178,6 +196,9 @@ CHAT_MOVE_REPLY_DERNIERE = "derniere"
 # OBJET EN TRAVERS (T166, 25/12) : un « aller voir » (ou une étape) dont la ligne droite passe sur un autre objet
 # connu est refusé par le régisseur ; `effect` vaut "obstacle", et le nom de l'objet est sous la même clé.
 CHAT_MOVE_REPLY_OBSTACLE = "obstacle"
+# T199 (26/12) : à combien de mètres de Didier, le long de cette ligne. Le trajet est jugé jusqu'au bout : l'objet
+# peut être loin et caché, et la bouche le disait alors devant lui.
+CHAT_MOVE_REPLY_OBSTACLE_M = "obstacle_m"
 # AU BORD DU CHEMIN (lot S4-f, relecture adverse B1, 14/12) : le point d'arrêt d'un « aller voir » reste
 # dans le couloir du tracé (didier_rehearsal.decisions_gestes.COULOIR_M) ; s'il en sortait, Didier
 # s'arrête au dernier point du couloir. La réponse « accepted » du régisseur porte alors

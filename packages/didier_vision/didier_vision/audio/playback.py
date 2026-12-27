@@ -25,6 +25,7 @@ POURQUOI run_cmd injectable : mêmes raisons que didier_vision.audio.mic — les
 """
 from __future__ import annotations
 
+import logging
 import os
 import queue
 import subprocess
@@ -50,11 +51,18 @@ def write_wav_tempfile(pcm: bytes, sample_rate: int) -> str:
     return path
 
 
+# Délai de sécurité au-delà de la durée d'un son annoncée à `on_voix` : ouverture de la carte son.
+MARGE_VOIX_MS = 1000
+
+
 class AudioPlayer:
     """Lecteur audio ALSA (`aplay`) à file séquentielle + canal fire-and-forget."""
 
-    def __init__(self, device: str, run_cmd=None):
+    def __init__(self, device: str, run_cmd=None, on_voix=None):
+        """`on_voix(duree_ms)` : appelé par le thread lecteur quand un son de la file commence
+        (durée + MARGE_VOIX_MS), puis avec 0 quand il finit ou est coupé (la bouche, T198)."""
         self._device = device
+        self._on_voix = on_voix
         self._run_cmd = run_cmd or subprocess.Popen
         self._queue: "queue.Queue" = queue.Queue()
         # Interruption (cf. interrupt(), 31/10) : `_epoch` est le numéro de
@@ -66,6 +74,7 @@ class AudioPlayer:
         self._lock = threading.Lock()
         self._epoch = 0
         self._current = None
+        self._hors_file = None          # dernier aplay de play_async_raw (les bips)
         # Thread daemon : ne bloque jamais l'arrêt du process si stop()
         # n'était pas appelé explicitement (garde-fou, stop() reste la voie
         # normale de terminaison propre).
@@ -78,13 +87,24 @@ class AudioPlayer:
         path = write_wav_tempfile(pcm, sample_rate)
         with self._lock:
             epoch = self._epoch
-        self._queue.put((path, epoch))
+        duree_ms = len(pcm) * 500 // sample_rate       # int16 mono : 2 octets par échantillon
+        self._queue.put((path, epoch, duree_ms))
 
     def play_async_raw(self, path) -> None:
         """Fire-and-forget : lance `aplay` directement sur un fichier déjà
         existant, SANS passer par la file ni attendre la fin de lecture (voir
         docstring de module — POURQUOI hors-file)."""
-        self._run_cmd(["aplay", "-q", "-D", self._device, str(path)])
+        self._hors_file = self._run_cmd(["aplay", "-q", "-D", self._device, str(path)])
+
+    def couper_hors_file(self) -> None:
+        """Coupe le son de play_async_raw : Didier a compris qu'on ne lui parlait pas, il cesse de
+        réfléchir tout haut (T202). Déjà fini ou jamais lancé : rien."""
+        proc, self._hors_file = self._hors_file, None
+        try:
+            if proc is not None:
+                proc.terminate()
+        except (OSError, AttributeError):
+            pass
 
     def _worker(self) -> None:
         """Boucle du thread lecteur : consomme la file dans l'ordre, un
@@ -96,22 +116,25 @@ class AudioPlayer:
             if item is None:  # sentinelle d'arrêt posée par stop()
                 self._queue.task_done()
                 break
-            path, epoch = item
+            path, epoch, duree_ms = item
+            proc = None
             try:
                 # Démarrage SOUS le verrou : interrupt() ne peut pas tomber
                 # entre « génération vérifiée » et « aplay lancé » (sinon le
                 # fichier, déjà sorti de la file, jouerait en entier malgré
                 # l'interruption). Popen ne fait que fork/exec : bref.
                 with self._lock:
-                    proc = None
                     if epoch == self._epoch:
                         proc = self._run_cmd(["aplay", "-q", "-D", self._device, path])
                         self._current = proc
                 if proc is not None:
+                    self._annoncer_voix(duree_ms + MARGE_VOIX_MS)
                     proc.wait()
             finally:
                 with self._lock:
                     self._current = None
+                if proc is not None:
+                    self._annoncer_voix(0)
                 # Le wav de play() est temporaire (write_wav_tempfile) : on le
                 # supprime après lecture, que la lecture ait réussi ou non
                 # (OSError ignorée : fichier déjà absent n'est pas une erreur
@@ -121,6 +144,15 @@ class AudioPlayer:
                 except OSError:
                     pass
                 self._queue.task_done()
+
+    def _annoncer_voix(self, duree_ms: int) -> None:
+        """Une bouche en panne ne doit jamais tuer le thread qui porte la voix."""
+        if self._on_voix is None:
+            return
+        try:
+            self._on_voix(duree_ms)
+        except Exception:  # noqa: BLE001
+            logging.exception("la bouche n'a pas pu suivre la voix")
 
     def drain(self) -> None:
         """Bloque jusqu'à ce que la file soit entièrement jouée (utilisé en

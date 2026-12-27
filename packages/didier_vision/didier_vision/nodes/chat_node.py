@@ -22,11 +22,10 @@ POURQUOI ConversationEngine.run_forever tourne dans un THREAD dédié plutôt
        destroy_node() reste la voie normale d'arrêt propre (stop_event.set()
        + mic.stop() pour débloquer un read_frame() en cours + join borné).
 POURQUOI publish() ne connaît QUE le topic/payload/durée (RosMessage, cf.
-       didier_vision.ai.performance) et jamais la logique métier : ce node réutilise
-       les topics FACE/ANIMATION EXISTANTS du robot (zéro nouveau topic, cf.
-       ARCHITECTURE.md "V2 : émotions et parole via les topics EXISTANTS du
-       robot — zéro modif côté robot") — un publisher StringTime par topic,
-       choisi par message.topic au moment de publier.
+       didier_vision.ai.performance) et jamais la logique métier : ce node publie
+       sur les topics FACE/ANIMATION du robot, plus BOUCHE (la bouche suit la
+       voix, T198) — un publisher StringTime par topic, choisi par
+       message.topic au moment de publier.
 POURQUOI le gate `didier_vision.ai.arbitration` (ajouté 2026-07-12, étude
        d'arbitrage des actionneurs côté robot,
        dadou_robot_ros/docs/etude-arbitrage-actionneurs.md §3/§5/§6) : sans
@@ -140,9 +139,9 @@ from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import corps_etat, dementi, qos, stringtime, topics
 
-from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, FACE
+from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, BOUCHE, FACE
 
-from didier_vision.ai import arbitration, llm_providers, personas, reflection_contract, stage
+from didier_vision.ai import arbitration, llm_providers, performance, personas, reflection_contract, stage
 from didier_vision.ai.conversation import ConversationEngine
 from didier_vision.ai.llm_stream import StreamingBrain
 from didier_vision.ai.move_task import TASK_MAX_STEPS, MoveTask
@@ -825,7 +824,7 @@ class ChatNode(Node):
 
         # --- Lecture audio + bips de réflexion ----------------------------
         try:
-            player = AudioPlayer(out_device)
+            player = AudioPlayer(out_device, on_voix=lambda ms: self._publish(performance.bouche(ms)))
         except Exception as exc:  # noqa: BLE001
             self.get_logger().error(f"Échec d'initialisation du lecteur audio ({out_device}) : {exc}")
             raise ChatStartupError("échec init AudioPlayer") from exc
@@ -837,7 +836,7 @@ class ChatNode(Node):
         beeps_pcm = build_thinking_beeps(
             beep_seconds, sample_rate=BEEPS_SAMPLE_RATE, amplitude=beep_amplitude)
 
-        # --- Publishers StringTime : un par topic réutilisé côté robot ----
+        # --- Publishers StringTime : un par topic écouté par le robot -----
         # PIÈGE (vécu, 2026-07-11) : ne JAMAIS nommer cet attribut
         # `self._publishers` — rclpy.node.Node tient déjà une liste interne
         # de ce nom, et l'écraser par un dict fait planter
@@ -846,6 +845,7 @@ class ChatNode(Node):
         self._string_time_pubs = {
             FACE: self.create_publisher(StringTime, FACE, 10),
             ANIMATION: self.create_publisher(StringTime, ANIMATION, 10),
+            BOUCHE: self.create_publisher(StringTime, BOUCHE, 10),
         }
 
         # --- Publisher d'état du chat (lot D0 outillage) -------------------
@@ -956,17 +956,18 @@ class ChatNode(Node):
             stage=self._stage, on_transcript=self._publish_transcript,
             # Mouvement à la voix (cf. CHAT_MOVE_TOPIC) : None si désactivé.
             on_move=self._publish_move if self._move_pub is not None else None,
-            # Écoute garde pendant les répliques (31/10, cf. didier_vision.ai.conversation
-            # ÉCOUTE GARDE) : « Stop ! » entendu même quand Didier parle. Même
+            # Écoute garde (31/10, cf. ai.ecoute_garde) : « Stop ! » entendu quand Didier parle. Même
             # condition que on_move (sans régisseur, un arrêt vocal n'arrête
             # rien : micro coupé pendant la réplique, comme avant). Seconde
             # instance, MÊME config que `vad` : jamais partagée entre threads.
             guard_vad=(EnergyVad(config["chat_vad"], frame_ms=MIC_FRAME_MS)
                        if self._move_pub is not None else None),
+            coupe_parole=config["chat_mic_trusted"],    # T188 : au casque, le micro n'entend pas Didier
             # Demande de réflexion : None si désactivée.
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
             # Tâche en cours (cf. _on_corps_etat) : None si désactivé.
             move_task=self._move_task,
+            sequence_en_scene=self._sequence_en_scene,
         )
         self._mic = mic
         self._player = player
@@ -1348,10 +1349,16 @@ class ChatNode(Node):
         """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) :
         SEULEMENT rangée (un seul emplacement, cf. StageState.push_prompt).
         Même règle que _on_chat_text : jamais de mic.stop() depuis ce thread,
-        c'est le moteur qui la sert pendant une écoute silencieuse."""
+        c'est le moteur qui la sert pendant une écoute silencieuse. Champ
+        `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
         direction = reflection_contract.decode_prompt(ros_msg.msg)
         if direction is None:
             self.get_logger().warning(f"tour spontané refusé : {ros_msg.msg!r}")
+            return
+        bug = reflection_contract.decode_prompt_bug(ros_msg.msg)
+        if bug is not None:
+            self._stage.push_consigne_bug(direction, bug, time.monotonic())
+            self.get_logger().info(f"consigne du bug joué {bug} en attente : {direction!r}")
             return
         self._stage.push_prompt(direction, time.monotonic())
         self.get_logger().info(f"tour spontané en attente : {direction!r}")
@@ -1403,6 +1410,12 @@ class ChatNode(Node):
             self._animation_expiry = arbitration.state_expiry(
                 int(ros_msg.time), time.monotonic())
         self._animation_state = state
+        self._stage.sequence_en_scene(state)
+
+    def _sequence_en_scene(self) -> str | None:
+        """animation_state tel qu'il vaut maintenant (péremption appliquée à la LECTURE, comme _publish)."""
+        return arbitration.effective_state(
+            self._animation_state, self._animation_expiry, time.monotonic())
 
     def _show_audio_active(self) -> bool:
         """Callback `show_audio_active` injecté dans ConversationEngine (cf.
@@ -1418,9 +1431,7 @@ class ChatNode(Node):
         ("parle" et None) et leur pourquoi, au même endroit que la doctrine
         jumelle d'allow_message. Aucune règle ne doit être réécrite ici :
         c'est le genre de duplication qui diverge en silence."""
-        state = arbitration.effective_state(
-            self._animation_state, self._animation_expiry, time.monotonic())
-        return arbitration.show_audio_live(state)
+        return arbitration.show_audio_live(self._sequence_en_scene())
 
     def _publish(self, message: RosMessage) -> None:
         """Callback injecté dans ConversationEngine : traduit un RosMessage en
@@ -1446,7 +1457,7 @@ class ChatNode(Node):
         publisher = self._string_time_pubs.get(message.topic)
         if publisher is None:
             # Ne devrait jamais arriver (didier_vision.ai.performance ne produit que
-            # des RosMessage sur FACE/ANIMATION) : on log plutôt que de
+            # des RosMessage sur FACE/ANIMATION/BOUCHE) : on log plutôt que de
             # planter le thread de conversation pour une seule publication
             # ratée — le spectacle continue (même philosophie défensive que
             # ConversationEngine._speak_reply).

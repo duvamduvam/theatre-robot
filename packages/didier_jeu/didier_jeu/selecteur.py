@@ -123,8 +123,8 @@ test/test_ordres_propositions.py pour le lot S1) :
   depuis T158) vers un objet `par_etapes` passe (bouche : « accepted » + par_etapes) puis part en étapes, tableau relu à chaque arrêt ; règles dans
   didier_jeu/approche.py, tests dans test/test_approche_par_etapes.py ; après une suite, aucune
   reprise automatique tant que la route n'est pas revenue à « on » (loin_de_sa_route) ;
-- BUGS JOUÉS (I1b, 25/12) : à l'arrêt, l'ennui peut servir un faux bug (sans roues), annoncé 2 s puis joué ;
-  tout stop, ordre ou parole le coupe ; règles dans didier_jeu/bug.py, tests dans test/test_bug.py ;
+- BUGS JOUÉS (I1b, 25/12 ; B5b, 26/12) : l'ennui peut servir un faux bug, annoncé 2 s puis joué ; s'il roule sur sa
+  route, il l'arrête d'abord et la reprise attend la fin du bug ; tout stop, ordre ou parole le coupe ; règles dans didier_jeu/bug.py, tests dans test/test_bug.py ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -133,7 +133,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from didier_jeu import approche, arbre, bug, phrases, regard, retenue
-from theatre_contrats import corps_etat, impro
+from theatre_contrats import corps_etat, impro, seance
 from theatre_contrats.impro import PROPOSITION_ARRET
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
@@ -143,9 +143,9 @@ from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
                                VERROU_VOIX, lire, marche, reponse_bouche)
-from theatre_contrats.chat_move import (CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA,
-                                        CHAT_MOVE_REPLY_DERNIERE, CHAT_MOVE_REPLY_OBSTACLE)
-from theatre_contrats import seance
+from theatre_contrats.chat_move import (
+    CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
+    CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR)
 from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
@@ -187,7 +187,7 @@ class Engagement:
     accuse: bool = False              # route_state « goto » vu pour l'étape en cours
     t_etape: float = 0.0
     anim_vue: bool = False            # animation_state a montré NOTRE séquence
-    stop_envoye: bool = False         # lubie : son arrêt est demandé (pivot ou « stop »)
+    stop_envoye: bool = False         # lubie, bug joué en route : son arrêt est demandé (pivot ou « stop »)
     # Lubie (S2c) : le pivot `tourner_vers` demandé comme arrêt, tant que le régisseur ne l'a
     # pas accepté (None ensuite, ou s'il n'y en a pas) ; refusé ou sans suite -> « stop ».
     pivot: Optional[dict] = None
@@ -681,6 +681,7 @@ class Selecteur:
             if self.loin_de_sa_route:
                 self.loin_de_sa_route = False
                 self._journal("approche", "la route repart : il peut de nouveau reprendre de lui-même")
+        self.bugs.route(self.route_state, etat)
         self.route_state = etat
         e = self.en_cours
         if e is not None and etat == "goto":
@@ -724,6 +725,7 @@ class Selecteur:
         self._manoeuvre_morte(now)
         if cause != "cmd":
             return
+        self.bugs.ordre(now)        # coupe tout bug, même sous un verrou déjà posé
         # (L'ordre suspendu tombe avec la reprise, désarmée ci-dessous : Route OFF = action de David.)
         e = self.en_cours
         if e is not None and e.candidat.action == "lubie" and not e.stop_envoye:
@@ -737,6 +739,10 @@ class Selecteur:
             self._route_vue_off = self.route_state == "off"
             self._journal("verrou", "David a coupé la route → verrou de la route, levé quand il la remet",
                           genre=VERROU_ROUTE)
+
+    def sur_route_off(self, now: float) -> None:
+        """L'ordre `route` « off » lui-même (T195) : pilote de route mort, sa cause ne viendra pas."""
+        self.bugs.ordre(now)
 
     def _manoeuvre_morte(self, now: float) -> None:
         """Pilote de route mort en manœuvre (règle : manoeuvre.py, T160) : le geste est abandonné, et
@@ -759,6 +765,8 @@ class Selecteur:
         en = isinstance(etat, dict) and etat.get("seance") == seance.EN_COURS
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
+        if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
+            self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True)
         if en != self.en_seance:
             if not en:
                 self._oublier_suspendu("la séance est finie")
@@ -784,6 +792,12 @@ class Selecteur:
         nom = payload.get("name") if isinstance(payload, dict) else None
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
             self.manoeuvre.issue()
+        if nom == bug.HALTE["cmd"]:
+            # La route quittée pour un bug joué : jamais l'arrivée d'un geste, même parti juste derrière. Halte
+            # exécutée en retard, déjà abandonnée (pilote ou régisseur gelé) : la reprise désarmée est rendue.
+            if payload.get("result") == "arrived" and self.reprise is None:
+                self._armer_reprise(now, "sa halte pour un bug joué est arrivée en retard", genre=corps_etat.DIDIER_STOP)
+            return
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
         if e.nom_ordre is not None and nom != e.nom_ordre:
@@ -833,6 +847,14 @@ class Selecteur:
         -> l'engagement finit tout de suite, réfractaires et fatigue rendus."""
         if not isinstance(payload, dict) or payload.get("source") != "director":
             return
+        if payload.get("demande") == bug.CURSEUR:
+            self.bugs.curseur(tableau_objets.nombre_fini(payload.get(CHAT_MOVE_REPLY_VALEUR)), now)
+            return
+        if payload.get("demande") == bug.HALTE:
+            if payload.get("effect") != "accepted" and self.bugs.en_halte:
+                raison = payload.get("reason") or payload.get("effect")
+                self._halte_sans_effet(f"halte refusée par le régisseur ({raison})", now)
+            return
         e = self.en_cours
         if e is not None and e.pivot is not None and payload.get("demande") == e.pivot:
             # Le pivot qui sert d'arrêt à la lubie (S2c) : accepté, il roule ; sinon repli.
@@ -856,7 +878,7 @@ class Selecteur:
             return
         raison = payload.get("reason")
         if effet == CHAT_MOVE_REPLY_OBSTACLE and self.geste_corps is not None:
-            self.geste_corps["obstacle"] = payload.get(CHAT_MOVE_REPLY_OBSTACLE)
+            self.geste_corps.update({c: payload.get(c) for c in (CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M)})
         if e.approche is None or e.approche["rang"] <= 1:    # étape suivante : la précédente est arrivée, rien ne roule
             self._arreter_precedent("ordre refusé")
         if e.approche is not None:
@@ -876,6 +898,7 @@ class Selecteur:
         self.bugs.observer(self.animation_state, now)
         if self.bugs.a_couper(self.animation_state, now):
             self.sorties.append(("animation", False))
+        self._suivre_bug_a_la_main(now)         # tout de suite : il roule peut-être encore
         e = self.en_cours
         if e is not None and e.lance and self.animation_state == e.candidat.cible:
             self._sa_sequence = e.candidat.cible        # vu, même si un état plus ancien a croisé son lancement
@@ -899,7 +922,8 @@ class Selecteur:
         après un stop de David, 31/10). Origine « didier » (proposition, §8.1 réponse 1) :
         aucun verrou, la reprise s'arme (sauf sous le verrou de David)."""
         self.sorties.append(("chat_move", marche(STOP, origine)))
-        self.bugs.stop(now, origine == DAVID)
+        if source != bug.ACTION:        # l'arrêt demandé POUR un bug ne le coupe pas
+            self.bugs.stop(now, origine == DAVID)
         qui = phrases.qui(origine)
         self.ordre = None
         self.leader = None
@@ -1037,6 +1061,7 @@ class Selecteur:
                           "route (ou le GO console)", source=source, origine=origine)
             return VERROU_ROUTE
         self.verrou = None
+        self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
         self.sorties.append(("chat_move", marche(GO, DAVID)))
@@ -1213,7 +1238,7 @@ class Selecteur:
         if g is not None and (g["etat"] == corps_etat.GESTE_EN_COURS
                               or now - g["t"] <= corps_etat.GESTE_MEMOIRE_S + EPS):
             geste = corps_etat.Geste(g["demande"], g["etat"], g["raison"], g["parcouru_m"], g.get("reste_m"),
-                                     g.get("obstacle"))
+                                     g.get("obstacle"), g.get("obstacle_m"))
         return corps_etat.etablir(corps_etat.Faits(
             route_state=self.route_state, corps_sur=self.corps_sur, seance_connue=self.seance_connue,
             en_seance=self.en_seance, arret_vocal=self.arret_vocal, verrou=self.verrou,
@@ -1249,6 +1274,8 @@ class Selecteur:
         self._t_prec = now
         vivantes = self.offres.vivantes(now)
         self.pulsions.avancer(dt, calme=not vivantes and self.en_cours is None)
+        if self.bugs.en_scene(now):     # le sien ou celui de la page : coupé, il ne s'ennuie pas aussitôt
+            self.pulsions.ennui = 0.0
         if self.reprise is not None:
             # Jauge AFFICHÉE (intention, journal) : la reprise ne passe plus par le score.
             silence = now - self.reprise["silence_depuis"]
@@ -1258,7 +1285,11 @@ class Selecteur:
         self._expirer(now)
         self._regard_du(now, fini=False)
         self.tableau(now)          # péremption du tableau journalisée à l'heure, pas à la 1re lecture
+        if self.bugs.halte_sans_suite(now):
+            self._halte_sans_effet("il ne s'est pas arrêté à temps", now)
         self._suivre_engagement(now)
+        self._suivre_bug_a_la_main(now)
+        self._dire_le_bug(now)          # après les deux suivis : coupé à ce tick, il ne dit rien
         self._ordre_console(now)
         self._reprise_due(now)
         self.arbre.tick_once()
@@ -1348,36 +1379,119 @@ class Selecteur:
             seance=self.en_seance, verrou=self.verrou_david,
             # Un arrêt posé laisse route_state à « on » : c'est arret_vocal (régisseur) qui le dit.
             a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
+            en_route=(self.route_state == "on" and not self.arret_vocal) or (
+                self.route_state == "goto" and self.bugs.en_halte),
+            sans_superviseur=self.superviseur_absent(),
             corps_libre=self.corps_sur is not None and not self.corps_sur.verrouille,
             occupe=self.ordre is not None or self.joue_avec is not None or (
                 e is not None and e.candidat.action != bug.ACTION),
             sequence=self.animation_state)
 
     def _candidat_bug(self, now: float) -> Optional[Candidat]:
-        if self.bugs.refus(now, self._faits_bug()) is not None:
+        faits = self._faits_bug()
+        if self.bugs.refus(now, faits, en_route=faits.en_route) is not None:
             return None
+        if faits.en_route and now - self.derniers.get(ARRET_DIDIER, float("-inf")) < \
+                self.r.get("refractaire_s.arret_didier") * self._contexte(now).tempo:
+            return None         # il s'est déjà arrêté de lui-même il y a peu
         rep = self.reprise
         b = self.bugs.suivant(float("inf") if rep is None else rep["delai"] - (now - rep["silence_depuis"]),
                               self.ignores)
         return None if b is None else Candidat(bug.ACTION, b.id, None, "ennui", {
-            "sequence": b.id, "desc": b.desc, "duree_s": self.bugs.duree_s(b)})
+            "sequence": b.id, "desc": b.desc, "duree_s": self.bugs.duree_s(b), "en_route": faits.en_route})
 
     def _suivre_bug(self, e: Engagement, now: float) -> bool:
-        """L'annonce tombe ou le bug est coupé (-> True) ; annonce finie, la séquence part."""
-        faits, desc = self._faits_bug(), e.candidat.detail["desc"]
-        raison = (self.bugs.arret if e.lance else self.bugs.refus)(now, faits, e.t_debut)
+        """L'annonce tombe ou le bug est coupé (-> True) ; annonce finie, il s'arrête s'il roule, puis,
+        immobile, la séquence part."""
+        faits, detail = self._faits_bug(), e.candidat.detail
+        raison = self.bugs.arret(now, faits, e.t_debut) if e.lance else self.bugs.refus(
+            now, faits, e.t_debut, detail["en_route"])
+        annonce = now - e.t_debut >= self.r.get("bug.annonce_s") - EPS
+        if raison is None and not e.lance and annonce and not self.bugs.pret(now, faits):
+            if not e.stop_envoye:
+                e.stop_envoye, e.t_etape = True, now
+                if faits.en_route:
+                    self.derniers[ARRET_DIDIER] = now
+                    self._arreter_pour_un_bug(detail["desc"], now)
+                return False
+            if now - e.t_etape < self.r.get("bug.arret_max_s") - EPS:
+                return False
+            raison = "il ne s'est pas arrêté à temps"
         if raison is not None:
             self._annuler(now, f"{bug.MARQUEUR} {'coupé' if e.lance else 'annulé'} : {raison}")
             return True
-        if not e.lance and now - e.t_debut >= self.r.get("bug.annonce_s") - EPS:
+        if not e.lance and annonce:
             e.lance = True
+            e.fin_prevue = now + detail["duree_s"] - self.r.get("bug.annonce_s")
             self._sa_sequence = e.candidat.cible
             self.bugs.lancer(e.candidat.cible, now)
             self.sorties.append(("animation", e.candidat.cible))
-            self.pourquoi_courant = f"{bug.MARQUEUR} : {desc}"
+            self.pourquoi_courant = f"{bug.MARQUEUR} : {detail['desc']}"
             self._journal("bug_joue", self.pourquoi_courant, sequence=e.candidat.cible)
             self._publier_intention(now)
         return False
+
+    def _arreter_pour_un_bug(self, desc: str, now: float) -> None:
+        """Sans verrou, reprise armée (elle attend la fin du bug). La route roule : une HALTE (règle dans bug.py) ;
+        un geste, une manœuvre, ou un état de séance illisible (sous un arrêt ? on ne sait pas) : un « stop »."""
+        e = self.en_cours
+        if self.bugs.en_halte:
+            return      # déjà demandée (un bug en remplace un autre)
+        manoeuvre = e is not None and (e.candidat.deplacement or (e.candidat.action == "lubie" and e.stop_envoye))
+        if self._faits_bug().en_route and self.seance_connue and not manoeuvre:
+            self.sorties.append(("chat_move", dict(bug.HALTE)))
+            self.bugs.halte_demandee(now)
+            self.ordre = self.leader = None
+            if e is not None and e.candidat.action == "lubie":
+                self._annuler(now, "un bug joué passe devant")
+            self._armer_reprise(now, "il s'est arrêté pour un bug joué", genre=corps_etat.DIDIER_STOP)
+        else:
+            self.relayer_stop(DIDIER, bug.ACTION, now)
+        self.pourquoi_courant = f"{bug.MARQUEUR} : il s'arrête d'abord ({desc})"
+        self._journal("arret_didier", self.pourquoi_courant, kind=bug.ACTION)
+        self._publier_intention(now)
+
+    def _halte_sans_effet(self, pourquoi: str, now: float) -> None:
+        """Halte refusée ou sans suite : pas de bug, il continue sa route, et rien n'est à reprendre."""
+        self.bugs.halte_finie()
+        if self.route_state == "on":
+            self._desarmer_reprise(pourquoi)
+        e = self.en_cours
+        if e is not None and e.candidat.action == bug.ACTION and not e.lance:
+            self._annuler(now, f"{bug.MARQUEUR} annulé : {pourquoi}")
+        self._couper_bug_a_la_main(pourquoi, now)
+
+    def _couper_bug_a_la_main(self, raison: str, now: float) -> None:
+        b = self.bugs.a_la_main(now)
+        if b is not None:
+            self.bugs.coupe()
+            self.sorties.append(("animation", False))
+            self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
+
+    def _suivre_bug_a_la_main(self, now: float) -> None:
+        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance ou si la route repart ;
+        s'il roulait à son lancement, route ou geste, l'arrêt est demandé (Bugs.depart)."""
+        b, e = self.bugs.a_la_main(now), self.en_cours
+        if b is None or (e is not None and e.lance):
+            return
+        raison = "David l'a arrêté : son go d'abord" if self.bugs.sous_stop else (
+            "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
+            "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
+        if raison is None:
+            depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
+            if depart == bug.ARRETER:
+                self._arreter_pour_un_bug(b.desc, now)
+            # État de séance illisible : on ne sait pas s'il est retenu, seule la mesure le dit.
+            repart = depart == bug.COUPER and self.seance_connue
+            raison = "sa route repart" if repart else "il avance ou recule" if self.bugs.avance(now) else None
+        if raison is not None:
+            self._couper_bug_a_la_main(raison, now)
+
+    def _dire_le_bug(self, now: float) -> None:
+        b = self.bugs.consigne_due(now)
+        if b is not None:
+            self.sorties.append(("consigne_bug", b.direction, b.id))
+            self._journal("consigne_bug", f"{bug.MARQUEUR} : à Didier de le dire ({b.direction})", sequence=b.id)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:
         etape = e.etapes.pop(0)
@@ -1491,6 +1605,9 @@ class Selecteur:
             # au régisseur, et Didier resterait planté à son arrivée. On attend son issue
             # (arrived / off) : le « go » part alors en reprise (« rejoin » au régisseur).
             return
+        e = self.en_cours
+        if self.bugs.en_scene(now) or (e is not None and e.candidat.action == bug.ACTION and (e.lance or e.stop_envoye)):
+            return      # la route reste arrêtée jusqu'à la fin du bug (B5b)
         if self.superviseur_absent():
             return
         if now - rep["silence_depuis"] < rep["delai"] - EPS:
@@ -1535,6 +1652,7 @@ class Selecteur:
         fini = self.en_cours.candidat
         if self.en_cours.lance and self._sa_sequence is not None:
             self.sorties.append(("animation", False))   # bug joué coupé ; l'engagement tombe ici : une seule fois
+            self.bugs.coupe()
         elif self.en_cours.lance:       # une autre séquence est en scène : ne pas la couper à l'aveugle
             self.bugs.annule_en_vol(fini.cible, now)
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "annule", None, now)

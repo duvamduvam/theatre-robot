@@ -147,6 +147,24 @@ def test_play_async_raw_calls_aplay_directly_without_queue():
         player.stop()
 
 
+def test_couper_hors_file_arrete_les_bips_seulement():
+    class Proc:
+        coupes = 0
+
+        def terminate(self):
+            Proc.coupes += 1
+
+    player = AudioPlayer("mixette", run_cmd=lambda _cmd: Proc())
+    try:
+        player.couper_hors_file()               # rien de lancé
+        player.play_async_raw("/tmp/bips.wav")
+        player.couper_hors_file()
+        player.couper_hors_file()               # déjà coupé
+        assert Proc.coupes == 1
+    finally:
+        player.stop()
+
+
 def test_play_async_raw_does_not_block_on_queued_play():
     # Les bips (play_async_raw) doivent pouvoir jouer même si la file
     # séquentielle est occupée à jouer autre chose — ils ne passent pas par
@@ -253,3 +271,57 @@ def test_interrupt_sans_lecture_en_cours_ne_leve_pas():
             assert len(calls) == 1
     finally:
         player.stop()
+
+
+# --------------------------------------------------------------------------
+# on_voix : la bouche suit le son joué (T198).
+# --------------------------------------------------------------------------
+
+def test_on_voix_suit_chaque_son_joue():
+    journal = []
+    lock = threading.Lock()
+    player = AudioPlayer("mixette", run_cmd=_make_run_cmd(journal, lock), on_voix=journal.append)
+    player.play(b"\0\0" * 22050 * 20, 22050)     # une réplique de 20 s
+    player.play(b"\0\0" * 8000, 16000)            # 0,5 s
+    player.drain()
+    player.stop()
+    assert [e if isinstance(e, int) else e[0] for e in journal] == [
+        "aplay", 21000, 0, "aplay", 1500, 0]
+
+
+def test_on_voix_en_panne_ne_coupe_pas_la_voix():
+    calls = []
+
+    def en_panne(_duree_ms):
+        raise RuntimeError("plus de ROS")
+
+    player = AudioPlayer("mixette", run_cmd=_make_run_cmd(calls, threading.Lock()), on_voix=en_panne)
+    player.play(b"\0\0" * 100, 16000)
+    player.play(b"\0\0" * 100, 16000)
+    player.drain()
+    player.stop()
+    assert len(calls) == 2
+
+
+def test_interruption_ferme_la_bouche_et_les_sons_sautes_ne_l_ouvrent_pas():
+    durees, lance, coupe = [], threading.Event(), threading.Event()
+
+    class Long(FakeProcess):
+        def wait(self):
+            coupe.wait(2)
+
+        def terminate(self):
+            coupe.set()
+
+    def run_cmd(cmd):
+        lance.set()
+        return Long(cmd)
+
+    player = AudioPlayer("mixette", run_cmd=run_cmd, on_voix=durees.append)
+    player.play(b"\0\0" * 16000, 16000)
+    player.play(b"\0\0" * 16000, 16000)
+    assert lance.wait(2)
+    player.interrupt()
+    player.drain()
+    player.stop()
+    assert durees == [2000, 0]

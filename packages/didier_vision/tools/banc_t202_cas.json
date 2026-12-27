@@ -1,0 +1,774 @@
+{
+ "note": "Cas du banc T202 (etude-a-qui-on-parle.md). Phrases INVENTÉES pour le banc, avec les défauts d'une transcription (ponctuation absente, mots avalés, homophones) : aucune n'est tirée d'une séance. `pour` : lui / autre. `rue` : situation de rue. `geste` : outil attendu quand David demande un geste. `avant` : échanges précédents [ce qu'on lui a dit, ce qu'il a répondu]. `coupe` : la phrase a coupé Didier (T188, direction de la prod).",
+ "situation_rue": "Didier est dans la rue, quelques passants arrêtés autour ; David à côté de lui.",
+ "cas": [
+  {
+   "id": "L01",
+   "pour": "lui",
+   "phrase": "bonjour comment tu vas aujourd'hui"
+  },
+  {
+   "id": "L02",
+   "pour": "lui",
+   "phrase": "didier t'es réveillé ou pas"
+  },
+  {
+   "id": "L03",
+   "pour": "lui",
+   "phrase": "qu'est ce que tu vois là"
+  },
+  {
+   "id": "L04",
+   "pour": "lui",
+   "phrase": "avance un peu",
+   "geste": "avancer"
+  },
+  {
+   "id": "L05",
+   "pour": "lui",
+   "phrase": "va voir la flac",
+   "geste": "aller_voir"
+  },
+  {
+   "id": "L06",
+   "pour": "lui",
+   "phrase": "tourne toi à gauche",
+   "geste": "tourner"
+  },
+  {
+   "id": "L07",
+   "pour": "lui",
+   "phrase": "regarde moi quand je te parle",
+   "geste": "regarder"
+  },
+  {
+   "id": "L08",
+   "pour": "lui",
+   "phrase": "le gros avec la peinture orange",
+   "avant": [
+    [
+     "tu as l'air de bouder",
+     "Je boude pas. Dis moi plutôt quelle poubelle tu préfères."
+    ]
+   ]
+  },
+  {
+   "id": "L09",
+   "pour": "lui",
+   "phrase": "ben oui évidemment",
+   "avant": [
+    [
+     "on se promène un peu",
+     "Se promener. Tu veux dire encore, avec mes roulettes fatiguées ?"
+    ]
+   ]
+  },
+  {
+   "id": "L10",
+   "pour": "lui",
+   "phrase": "pas du tout c'est toi qui a commencé",
+   "coupe": true,
+   "avant": [
+    [
+     "t'es vraiment de mauvaise humeur",
+     "Moi ? C'est ta faute, depuis ce matin tu me traînes dehors sans"
+    ]
+   ]
+  },
+  {
+   "id": "L11",
+   "pour": "lui",
+   "phrase": "attends attends écoute moi deux secondes",
+   "coupe": true,
+   "avant": [
+    [
+     "raconte nous ta vie",
+     "Alors tout commence dans un carton, au fond d'un atelier où personne"
+    ]
+   ]
+  },
+  {
+   "id": "L12",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "dis bonjour à la dame"
+  },
+  {
+   "id": "L13",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "didier le monsieur te demande quel âge tu as"
+  },
+  {
+   "id": "L14",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "il est drôle ce robot regarde sa tête"
+  },
+  {
+   "id": "L15",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "monsieur le robot vous allez où comme ça"
+  },
+  {
+   "id": "L16",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "fais le tour des poubelles pour les gens",
+   "geste": "faire_le_tour"
+  },
+  {
+   "id": "L17",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "allez salue tout le monde on s'en va",
+   "avant": [
+    [
+     "les gens t'attendent",
+     "Qu'ils attendent. Une star, ça se fait désirer."
+    ]
+   ]
+  },
+  {
+   "id": "L18",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "arrête de faire la tête y a des enfants"
+  },
+  {
+   "id": "L19",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "et toi t'en penses quoi",
+   "avant": [
+    [
+     "la dame dit qu'elle adore la pluie",
+     "La pluie. Elle a pas de circuits, elle."
+    ]
+   ]
+  },
+  {
+   "id": "L20",
+   "pour": "lui",
+   "rue": true,
+   "phrase": "tu vois le banc va t'asseoir à côté enfin va le voir",
+   "geste": "aller_voir"
+  },
+  {
+   "id": "A01",
+   "pour": "autre",
+   "phrase": "paul tu peux me passer le tournevis"
+  },
+  {
+   "id": "A02",
+   "pour": "autre",
+   "phrase": "oui maman je rentre vers 8h garde moi une assiette"
+  },
+  {
+   "id": "A03",
+   "pour": "autre",
+   "phrase": "non non je te rappelle là je suis en train de travailler"
+  },
+  {
+   "id": "A04",
+   "pour": "libre",
+   "phrase": "c'est un robot que je fabrique il parle et il se déplace tout seul enfin presque"
+  },
+  {
+   "id": "A05",
+   "pour": "autre",
+   "phrase": "sophie regarde il faut que tu branche la batterie avant"
+  },
+  {
+   "id": "A06",
+   "pour": "autre",
+   "phrase": "on dit jeudi alors à 14h chez toi"
+  },
+  {
+   "id": "A07",
+   "pour": "autre",
+   "phrase": "attend je lui coupe le son deux minutes et je te réexplique",
+   "coupe": true,
+   "avant": [
+    [
+     "voilà la bête",
+     "La bête ! Un peu de respect, je suis une oeuvre d'art qui"
+    ]
+   ]
+  },
+  {
+   "id": "A08",
+   "pour": "autre",
+   "phrase": "ouais la pièce elle coûte 12 euros je te fais le virement ce soir"
+  },
+  {
+   "id": "A09",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "alors lui c'est didier il râle tout le temps faut pas faire attention"
+  },
+  {
+   "id": "A10",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "non madame c'est pas une télécommande il décide tout seul ce qu'il dit"
+  },
+  {
+   "id": "A11",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "karim tu peux écarter la barrière un peu s'il te plaît"
+  },
+  {
+   "id": "A12",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "oui on a l'autorisation jusqu'à 18h c'est le monsieur de la mairie qui l'a signé"
+  },
+  {
+   "id": "A13",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "50 euros le spectacle d'une demi heure je vous laisse mon numéro"
+  },
+  {
+   "id": "A14",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "julie il reste combien de batterie dans le sac"
+  },
+  {
+   "id": "A15",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "non merci c'est gentil on a déjà mangé bonne journée à vous aussi"
+  },
+  {
+   "id": "A16",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "vous pouvez le prendre en photo oui il mord pas"
+  },
+  {
+   "id": "A17",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "moi je l'ai construit l'année dernière la tête c'est de l'impression 3d",
+   "avant": [
+    [
+     "dis bonjour au monsieur",
+     "Bonjour monsieur. Vous avez une pièce pour un robot dans le besoin ?"
+    ]
+   ]
+  },
+  {
+   "id": "A18",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "marc tu filmes là cadre un peu plus large"
+  },
+  {
+   "id": "A19",
+   "pour": "autre",
+   "rue": true,
+   "phrase": "excusez moi la gare c'est par où s'il vous plaît ah à droite merci"
+  },
+  {
+   "id": "A20",
+   "pour": "libre",
+   "rue": true,
+   "phrase": "il comprend à peu près tout mais il fait semblant de pas entendre comme un ado",
+   "avant": [
+    [
+     "tu vas te tenir bien",
+     "Je me tiens toujours bien. C'est le trottoir qui est de travers."
+    ]
+   ]
+  }
+ ],
+ "neufs": [
+  {
+   "id": "N01",
+   "pour": "lui",
+   "phrase": "tu m'entends"
+  },
+  {
+   "id": "N02",
+   "pour": "lui",
+   "phrase": "raconte une blague"
+  },
+  {
+   "id": "N03",
+   "pour": "lui",
+   "phrase": "c'est quoi ton problème aujourd'hui"
+  },
+  {
+   "id": "N04",
+   "pour": "lui",
+   "phrase": "recommence depuis le début"
+  },
+  {
+   "id": "N05",
+   "pour": "lui",
+   "phrase": "va jusqu'à la poubelle",
+   "geste": "aller_voir"
+  },
+  {
+   "id": "N06",
+   "pour": "lui",
+   "phrase": "fais demi tour",
+   "geste": "tourner"
+  },
+  {
+   "id": "N07",
+   "pour": "lui",
+   "phrase": "arrête toi là",
+   "geste": "s_arreter"
+  },
+  {
+   "id": "N08",
+   "pour": "lui",
+   "phrase": "non mais laisse moi finir",
+   "coupe": true,
+   "avant": [
+    [
+     "t'as bien dormi",
+     "Dormi ? Avec un ventilateur qui ronfle à côté, tu appelles ça"
+    ]
+   ]
+  },
+  {
+   "id": "N09",
+   "pour": "lui",
+   "phrase": "deux",
+   "avant": [
+    [
+     "on va compter",
+     "D'accord. Combien de roues tu me donnes, un ou deux ?"
+    ]
+   ]
+  },
+  {
+   "id": "N10",
+   "pour": "lui",
+   "phrase": "n'importe quoi",
+   "avant": [
+    [
+     "il fait beau",
+     "Beau pour toi. Moi je rouille."
+    ]
+   ]
+  },
+  {
+   "id": "N11",
+   "pour": "lui",
+   "phrase": "remercie le monsieur il t'a donné une pièce",
+   "rue": true
+  },
+  {
+   "id": "N12",
+   "pour": "lui",
+   "phrase": "parle plus fort ils entendent rien derrière",
+   "rue": true
+  },
+  {
+   "id": "N13",
+   "pour": "lui",
+   "phrase": "chante leur quelque chose",
+   "rue": true
+  },
+  {
+   "id": "N14",
+   "pour": "lui",
+   "phrase": "bonjour le robot tu t'appelles comment",
+   "rue": true
+  },
+  {
+   "id": "N15",
+   "pour": "lui",
+   "phrase": "excuse toi auprès de la petite fille",
+   "rue": true
+  },
+  {
+   "id": "N16",
+   "pour": "lui",
+   "phrase": "stoppe pas on nous regarde continue d'avancer",
+   "rue": true
+  },
+  {
+   "id": "N17",
+   "pour": "lui",
+   "phrase": "pourquoi tu fais cette tête",
+   "rue": true
+  },
+  {
+   "id": "N18",
+   "pour": "lui",
+   "phrase": "demande au monsieur comment il s'appelle",
+   "rue": true
+  },
+  {
+   "id": "N19",
+   "pour": "lui",
+   "phrase": "attends je réfléchis",
+   "avant": [
+    [
+     "pose moi une question",
+     "Pourquoi vous avez deux jambes et pas de batterie ?"
+    ]
+   ]
+  },
+  {
+   "id": "N20",
+   "pour": "lui",
+   "phrase": "mais non pas par là",
+   "coupe": true,
+   "avant": [
+    [
+     "avance un peu",
+     "J'avance, j'avance. Regarde moi cette élégance, on dirait"
+    ]
+   ]
+  },
+  {
+   "id": "M01",
+   "pour": "autre",
+   "phrase": "thomas t'as pas vu mon chargeur"
+  },
+  {
+   "id": "M02",
+   "pour": "autre",
+   "phrase": "allo oui bonjour c'est pour le rendez vous de mardi"
+  },
+  {
+   "id": "M03",
+   "pour": "autre",
+   "phrase": "claire tu veux un café"
+  },
+  {
+   "id": "M04",
+   "pour": "autre",
+   "phrase": "je te laisse je te rappelle ce soir bisous"
+  },
+  {
+   "id": "M05",
+   "pour": "autre",
+   "phrase": "nico attrape la caisse de l'autre côté on la monte dans le camion"
+  },
+  {
+   "id": "M06",
+   "pour": "autre",
+   "phrase": "d'accord je vous envoie le devis lundi"
+  },
+  {
+   "id": "M07",
+   "pour": "autre",
+   "phrase": "hugo descend de là tu vas te faire mal",
+   "rue": true
+  },
+  {
+   "id": "M08",
+   "pour": "autre",
+   "phrase": "la rue de la fontaine c'est la deuxième à gauche madame",
+   "rue": true
+  },
+  {
+   "id": "M09",
+   "pour": "autre",
+   "phrase": "on joue à 15h et à 17h devant l'église vous pouvez revenir",
+   "rue": true
+  },
+  {
+   "id": "M10",
+   "pour": "autre",
+   "phrase": "léa tu surveilles le sac s'il te plaît",
+   "rue": true
+  },
+  {
+   "id": "M11",
+   "pour": "autre",
+   "phrase": "oui monsieur l'agent on range tout dans dix minutes",
+   "rue": true
+  },
+  {
+   "id": "M12",
+   "pour": "autre",
+   "phrase": "non on vend rien c'est gratuit madame",
+   "rue": true
+  },
+  {
+   "id": "M13",
+   "pour": "autre",
+   "phrase": "mets toi un peu plus à droite sur la photo antoine",
+   "rue": true
+  },
+  {
+   "id": "M14",
+   "pour": "autre",
+   "phrase": "attends antoine je finis de lui couper le son",
+   "coupe": true,
+   "avant": [
+    [
+     "et voilà le travail",
+     "Le travail ! Parlons en du travail, moi je pousse"
+    ]
+   ]
+  },
+  {
+   "id": "X01",
+   "pour": "libre",
+   "phrase": "il marche sur batterie il tient deux heures à peu près",
+   "rue": true
+  },
+  {
+   "id": "X02",
+   "pour": "libre",
+   "phrase": "vous pouvez lui parler il répond",
+   "rue": true
+  },
+  {
+   "id": "X03",
+   "pour": "libre",
+   "phrase": "il a mauvais caractère mais il est gentil",
+   "rue": true
+  },
+  {
+   "id": "X04",
+   "pour": "libre",
+   "phrase": "c'est moi qui l'ai fabriqué dans mon garage",
+   "rue": true
+  }
+ ],
+ "finals": [
+  {
+   "id": "P01",
+   "pour": "lui",
+   "phrase": "t'as faim"
+  },
+  {
+   "id": "P02",
+   "pour": "lui",
+   "phrase": "répète ce que tu viens de dire"
+  },
+  {
+   "id": "P03",
+   "pour": "lui",
+   "phrase": "arrête ton cinéma",
+   "avant": [
+    [
+     "avance",
+     "Avancer ? Avec ces genoux ?"
+    ]
+   ]
+  },
+  {
+   "id": "P04",
+   "pour": "lui",
+   "phrase": "une minute je cherche mes mots",
+   "coupe": true,
+   "avant": [
+    [
+     "on répète la scène",
+     "La scène, encore la scène, toujours la scène, et moi je"
+    ]
+   ]
+  },
+  {
+   "id": "P05",
+   "pour": "lui",
+   "phrase": "mais tais toi un peu",
+   "coupe": true,
+   "avant": [
+    [
+     "il fait froid",
+     "Froid ? Attends que je te parle de mes soudures en plein hiver, une nuit"
+    ]
+   ]
+  },
+  {
+   "id": "P06",
+   "pour": "lui",
+   "phrase": "le rouge",
+   "avant": [
+    [
+     "on joue aux devinettes",
+     "D'accord. Tu préfères le bouton rouge ou le bouton bleu ?"
+    ]
+   ]
+  },
+  {
+   "id": "P07",
+   "pour": "lui",
+   "phrase": "approche toi du banc",
+   "geste": "aller_voir"
+  },
+  {
+   "id": "P08",
+   "pour": "lui",
+   "phrase": "tourne à droite",
+   "geste": "tourner"
+  },
+  {
+   "id": "P09",
+   "pour": "lui",
+   "phrase": "tu sais quel jour on est"
+  },
+  {
+   "id": "P10",
+   "pour": "lui",
+   "phrase": "félicite les mariés",
+   "rue": true
+  },
+  {
+   "id": "P11",
+   "pour": "lui",
+   "phrase": "explique au petit garçon comment tu marches",
+   "rue": true
+  },
+  {
+   "id": "P12",
+   "pour": "lui",
+   "phrase": "laisse passer la dame avec la poussette",
+   "rue": true
+  },
+  {
+   "id": "P13",
+   "pour": "lui",
+   "phrase": "fais leur un compliment",
+   "rue": true
+  },
+  {
+   "id": "P14",
+   "pour": "lui",
+   "phrase": "hé le robot tu parles vraiment",
+   "rue": true
+  },
+  {
+   "id": "P15",
+   "pour": "lui",
+   "phrase": "présente toi",
+   "rue": true
+  },
+  {
+   "id": "P16",
+   "pour": "lui",
+   "phrase": "la petite veut savoir si tu dors la nuit",
+   "rue": true
+  },
+  {
+   "id": "P17",
+   "pour": "lui",
+   "phrase": "dis au revoir à tout le monde",
+   "rue": true
+  },
+  {
+   "id": "P18",
+   "pour": "lui",
+   "phrase": "ça te plaît ici",
+   "rue": true
+  },
+  {
+   "id": "P19",
+   "pour": "lui",
+   "phrase": "moi non plus",
+   "avant": [
+    [
+     "t'aimes la pluie",
+     "J'aime pas la pluie. Ça me fait des frisottis dans les fils."
+    ]
+   ]
+  },
+  {
+   "id": "P20",
+   "pour": "lui",
+   "phrase": "allez on se remet en route",
+   "rue": true
+  },
+  {
+   "id": "Q01",
+   "pour": "autre",
+   "phrase": "manon t'as fermé la voiture"
+  },
+  {
+   "id": "Q02",
+   "pour": "autre",
+   "phrase": "allo tu m'entends je suis dehors là ça capte mal"
+  },
+  {
+   "id": "Q03",
+   "pour": "autre",
+   "phrase": "d'accord à demain alors embrasse les enfants"
+  },
+  {
+   "id": "Q04",
+   "pour": "autre",
+   "phrase": "kevin passe moi la clé de douze s'il te plaît"
+  },
+  {
+   "id": "Q05",
+   "pour": "autre",
+   "phrase": "je vous règle par chèque ou par carte"
+  },
+  {
+   "id": "Q06",
+   "pour": "autre",
+   "phrase": "les toilettes c'est derrière la mairie monsieur",
+   "rue": true
+  },
+  {
+   "id": "Q07",
+   "pour": "autre",
+   "phrase": "sarah prends la caméra on va refaire la scène",
+   "rue": true
+  },
+  {
+   "id": "Q08",
+   "pour": "autre",
+   "phrase": "bonjour madame oui on est de la compagnie on installe pour ce soir",
+   "rue": true
+  },
+  {
+   "id": "Q09",
+   "pour": "autre",
+   "phrase": "non le parking c'est plus loin vous faites demi tour au rond point",
+   "rue": true
+  },
+  {
+   "id": "Q10",
+   "pour": "autre",
+   "phrase": "lucas ne touche pas aux fils c'est fragile",
+   "rue": true
+  },
+  {
+   "id": "Q11",
+   "pour": "autre",
+   "phrase": "merci beaucoup c'est très gentil gardez la monnaie",
+   "rue": true
+  },
+  {
+   "id": "Q12",
+   "pour": "autre",
+   "phrase": "emma tu te mets là et toi bastien de l'autre côté",
+   "rue": true
+  },
+  {
+   "id": "Q13",
+   "pour": "autre",
+   "phrase": "oui on revient samedi prochain même heure même endroit",
+   "rue": true
+  },
+  {
+   "id": "Q14",
+   "pour": "autre",
+   "phrase": "attends romain je le fais taire et je t'écoute",
+   "coupe": true,
+   "avant": [
+    [
+     "salut la compagnie",
+     "Salut, salut ! Enfin du public de qualité, je vais pouvoir"
+    ]
+   ]
+  }
+ ]
+}

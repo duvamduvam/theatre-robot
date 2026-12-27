@@ -8,10 +8,12 @@ QUOI : vérifie le comportement général (silence, longueur, borne d'amplitude)
        tts.py : s'il passe, la délégation n'a rien changé au comportement
        existant.
 """
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from didier_vision.audio.effects import add_distortion, apply_robotic_effect
+from didier_vision.audio.effects import VOIX_DE_BUG, add_distortion, apply_robotic_effect, court_jus
 
 
 def _sine_chunk(freq_hz=220.0, duration_s=0.1, sample_rate=22050, amplitude=8000):
@@ -104,3 +106,21 @@ def test_equivalence_sans_regain_est_identique_a_l_ancienne_implementation():
     new_bytes = apply_robotic_effect(chunk, depth=0.7, rate_hz=35.0, sample_rate=24000,
                                       clip=3000, regain_to=3000)
     assert new_bytes == old_bytes
+
+
+# ---------------------------------------------------------------- la voix du court-circuit (T200)
+def test_court_jus_garde_la_duree_et_saute_toutes_les_600_ms():
+    pcm = _sine_chunk(duration_s=1.3)
+    sortie = np.frombuffer(court_jus(pcm, 22050), dtype=np.int16)
+    assert len(sortie) == len(pcm) // 2
+    for debut in (0.56, 1.16):
+        trou = sortie[int(debut * 22050):int((debut + 0.04) * 22050)]
+        assert not trou.any()
+    assert np.abs(sortie[int(0.2 * 22050):int(0.5 * 22050)]).max() > 8000      # aussi fort que la voix d'entrée
+    assert court_jus(b"", 22050) == b""
+
+
+def test_l_effet_vise_un_bug_qui_existe():
+    dossier = Path(__file__).resolve().parents[4] / "data/json/sequences/bugs-joues"
+    assert list(VOIX_DE_BUG) == ["court_circuit"]
+    assert (dossier / "court_circuit.json").is_file()

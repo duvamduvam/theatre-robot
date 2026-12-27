@@ -241,7 +241,7 @@ function afficherSourceCamera(source, brutSources) {
   $("perception-source").textContent = LIBELLE_SOURCE[source] || LIBELLE_SOURCE.webcam;
 }
 
-// rehearsal/state : JSON {"seance", "arret_vocal"} du régisseur. Illisible ou absent
+// rehearsal/state : JSON {"seance", "arret_vocal", …} du régisseur. Illisible ou absent
 // = badges « inconnu » (régisseur pas lancé), jamais un état inventé.
 function afficherEtatRegisseur(brut) {
   let etat = null;

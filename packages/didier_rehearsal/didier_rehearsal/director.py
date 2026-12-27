@@ -48,7 +48,8 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
-from theatre_contrats.chat_move import CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE
+from theatre_contrats.chat_move import (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE,
+                                        CHAT_MOVE_STOP, lire_chat_move)
 
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
                                        INSTRUCTION_TOPIC, ROUTE_CMD_TOPIC, ROUTE_SPEED_TOPIC)
@@ -270,6 +271,13 @@ def fader_moved(value: float, reference: float) -> bool:
     return round(abs(value - reference), 6) > EXTERNAL_SPEED_DELTA
 
 
+def curseur_bouge(value: float, reference: float | None) -> bool:
+    """David a-t-il bougé le curseur depuis `reference` (sa position à son dernier geste, pas la
+    dernière reçue : un glissement lent finit par compter) ? Même seuil que fader_moved, plus
+    toute mise à 0 : c'est un arrêt, même d'un seul cran."""
+    return reference is None or fader_moved(value, reference) or value == 0 != reference
+
+
 def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
                   en_vigueur: float | None) -> float | None:
     """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,
@@ -288,6 +296,24 @@ def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
 
 
 # --- Mouvement à la voix (lot I1, 22/10, étude §13.11) ------------------------------
+
+# « Stop » de David lu en direct (T190) : arrivé moins de ce délai avant son dernier « go », il a pu être dit
+# APRÈS lui (le go fait un détour par le sélecteur) : dans le doute, il arrête.
+STOP_DIRECT_CROISE_S = 1.0
+
+
+def stop_direct(valeur, arrive_s: float, go_david_s: float | None) -> str | None:
+    """La BOUCHE EN DIRECT (rehearsal/chat_move, T190, décidé par David le 27/12) : son « stop » arrête même si
+    le sélecteur est mort. -> "arret" ; "perime" si un « go » de David déjà traité est arrivé nettement après lui
+    (`go_david_s`, None = aucun ; mêmes horloges monotones) ; None pour tout le reste, qui passe par le
+    sélecteur : go, gestes, pause, stop proposé par Didier. Origine inconnue : lue « david », comme partout."""
+    cmd, origine = lire_chat_move(valeur)
+    if cmd != CHAT_MOVE_STOP or origine == CHAT_MOVE_ORIGINE_DIDIER:
+        return None
+    if go_david_s is not None and go_david_s - arrive_s > STOP_DIRECT_CROISE_S:
+        return "perime"
+    return "arret"
+
 
 # Anti-rebond : un ordre IDENTIQUE au précédent reçu il y a moins de ce délai
 # est ignoré (le LLM peut redire « go » au tour suivant, une salve de test
@@ -631,7 +657,7 @@ class GotoPolicy:
 
     def __init__(self):
         self._name: str | None = None
-        self._pivot_lubie = False           # la manœuvre est le pivot d'une lubie (go différé permis)
+        self._pivot_lubie = False           # pivot d'une lubie, ou halte d'un bug joué (go différé permis)
         self._go_differe: str | None = None  # origine du « go » retenu, None = aucun
         self._issue: str | None = None      # raison de route_goto_result pour NOTRE manœuvre
         self._seen_goto = False
@@ -644,7 +670,8 @@ class GotoPolicy:
         return self._name
 
     def accept(self, name: str, *, pivot_lubie: bool = False) -> None:
-        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur (cf. GO DIFFÉRÉ)."""
+        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur, ou la halte avant un bug
+        joué (cf. GO DIFFÉRÉ)."""
         self._reset(name)
         self._pivot_lubie = pivot_lubie
 

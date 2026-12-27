@@ -10,7 +10,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         rehearsal/chat_move (la BOUCHE, lue par l'ORIGINE de chaque demande, lot S1 :
         ordres de David exécutés tout de suite, « stop » toujours relayé),
         jeu/console (page scène), chat_transcript (parole entendue : remet à zéro
-        le silence de la reprise), chat_state (latché : pas de bug joué pendant qu'il
+        le silence de la reprise), route (l'ordre de David : « off » coupe un bug même si
+        route_driver est mort, T195), chat_state (latché : pas de bug joué pendant qu'il
         parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
         rehearsal/state (latché : la séance du régisseur ; hors séance ou état inconnu,
         aucune initiative de mouvement — règle R2 du lot S1),
@@ -50,14 +51,16 @@ import random
 import time
 
 # Garde-fou AVANT tout import rclpy à effet : check_domain est pur.
-from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
-                                       ROUTE_STATE_TOPIC, check_domain)
+from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_RESULT_TOPIC,
+                                       ROUTE_STATE_CAUSE_TOPIC, ROUTE_STATE_TOPIC, check_domain)
+from didier_rehearsal.director import route_cmd_kind
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import stringtime, topics
+from theatre_contrats import stringtime, topics, tour_spontane
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
-from didier_jeu.repertoire import bugs_a_refaire, bugs_joues, candidates, charger_deplacements, par_emploi
+from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
+                                    par_emploi)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -107,6 +110,7 @@ def main(args=None):
                 graine = random.SystemRandom().randrange(2 ** 31)
             self.journal = None
             self._erreur_avis = None   # dernière lecture des avis sur les bugs : dite une fois
+            self._fichiers_bugs = None   # signature de bugs-joues/ à sa dernière lecture (_relire_bugs)
             self._compteur = {"sans_pourquoi": 0}   # lignes sans pourquoi (bugs), comptées
             try:
                 self.journal = Journal(p("journal_dir"))
@@ -128,9 +132,10 @@ def main(args=None):
                              "superviseur": self.reglages.get("superviseur.mode")}
             except Exception as e:  # noqa: BLE001 — répertoire, réglages, vocabulaire illisibles
                 # MODE DÉGRADÉ (revue A1, bloquant 2) : le régisseur
-                # n'écoute plus la bouche ; sans ce relais, son « stop » serait perdu.
+                # n'écoute de la bouche que le « stop » de David (T190) ; sans ce relais, son « go » serait perdu.
                 self.get_logger().error(f"MODE DÉGRADÉ, relais stop/go seul : {e!r}")
                 self.sel = RelaisSeul(repr(e))
+                self._relire_bugs()
                 demarrage = None
 
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)
@@ -139,6 +144,8 @@ def main(args=None):
             self.pub_look = self.create_publisher(StringTime, LOOK_TOPIC, 10)
             self.pub_intention = self.create_publisher(StringTime, topics.JEU_INTENTION, qos.latched())
             self.pub_journal = self.create_publisher(StringTime, topics.JEU_JOURNAL, 10)
+            # Consigne d'un bug joué (B5d) : le tour spontané de la bouche, partagé avec la réflexion.
+            self.pub_prompt = self.create_publisher(StringTime, tour_spontane.TOPIC, 10)
             # État du corps (lot S2a) : LATCHÉ des deux côtés, profondeur 1 (qos.latched()).
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
@@ -147,8 +154,11 @@ def main(args=None):
                 # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
                 # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
+                    fichiers = fichiers_bugs(p("sequences_dir"))   # avant la lecture
+                    self.sel.bugs.surveilles = frozenset(fichiers)
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
+                    self._fichiers_bugs = fichiers      # en dernier : une lecture ratée sera refaite
                     self.sel.bugs.a_refaire = self._bugs_a_refaire
                     demarrage["bugs_joues"] = [b.id for b in inventaire.acceptes]
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
@@ -168,6 +178,7 @@ def main(args=None):
             # LATCHÉ des deux côtés (chat_node publie TRANSIENT_LOCAL) : aucun bug joué sur la parole.
             self.create_subscription(StringTime, CHAT_STATE_TOPIC, self._json(self.sel.sur_chat_state), qos.latched())
             self.create_subscription(StringTime, ROUTE_STATE_TOPIC, self._on_route_state, qos.latched())
+            self.create_subscription(StringTime, ROUTE_CMD_TOPIC, self._on_route_cmd, 10)
             # Cause latchée de l'état de route : « cmd » = Route OFF par David.
             self.create_subscription(StringTime, ROUTE_STATE_CAUSE_TOPIC, self._json(self.sel.sur_route_cause),
                                      qos.latched())
@@ -176,8 +187,7 @@ def main(args=None):
             self.create_subscription(StringTime, topics.REHEARSAL_STATE, self._json(self.sel.sur_seance),
                                      qos.latched())
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, self._json(self.sel.sur_move_reply), 10)
-            self.create_subscription(StringTime, topics.ANIMATION_STATE, self._json(self.sel.sur_animation_state),
-                                     qos.latched())
+            self.create_subscription(StringTime, topics.ANIMATION_STATE, self._on_animation_state, qos.latched())
             self.create_subscription(StringTime, topics.SCENE_OBJETS, self._on_scene_objets, qos.latched())
             # Corps sûr (lot S2a) : LATCHÉ des deux côtés (corps_sur publie TRANSIENT_LOCAL depth 1).
             self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._json(self.sel.sur_corps_sur),
@@ -186,6 +196,30 @@ def main(args=None):
             self._t_intention = 0.0
             self.create_timer(tick_s, self._tick)
             self._vider()
+
+        def _relire_bugs(self):
+            """Fichier de bugs-joues/ ajouté ou modifié depuis le démarrage (T196) : inventaire relu, sinon le bug
+            jouerait sans surveillance, ou sur son ancienne durée. À chaque changement de séquence, jamais au tick ;
+            rien n'est lu si aucun fichier n'a changé. Effacé ou refusé, un bug n'est plus proposé mais reste
+            surveillé : animations_node en joue encore la version qu'il a en mémoire."""
+            dossier = self.get_parameter("sequences_dir").value
+            try:
+                fichiers = fichiers_bugs(dossier)
+                if fichiers == self._fichiers_bugs:
+                    return
+                if isinstance(self.sel, RelaisSeul):
+                    self.sel.bugs_connus |= fichiers.keys()
+                else:
+                    bugs = self.sel.bugs
+                    bugs.surveilles |= fichiers.keys()
+                    bugs.inventaire = bugs_joues(dossier).acceptes
+                self._fichiers_bugs = fichiers
+            except Exception as e:  # noqa: BLE001 — un callback qui lève tuerait le node ; l'inventaire connu reste
+                self.get_logger().error(f"bugs joués relus : {e!r}")
+
+        def _on_animation_state(self, msg):
+            self._relire_bugs()      # avant : un bug inconnu qui paraît doit être surveillé dès son début
+            self._json(self.sel.sur_animation_state)(msg)
 
         def _bugs_a_refaire(self):
             """Bugs marqués « à refaire » par David (B2 bis), lus au registre à chaque choix : pris en
@@ -235,11 +269,17 @@ def main(args=None):
             v = stringtime.decode_or_raw(msg.msg.strip())
             self.sel.sur_route_state(v if isinstance(v, str) else msg.msg.strip(), time.monotonic())
 
+        def _on_route_cmd(self, msg):
+            # Même lecture que route_driver et le régisseur (off, false, 0) ; on et restart : route_state.
+            if route_cmd_kind(msg.msg) == "off":
+                self.sel.sur_route_off(time.monotonic())
+                self._vider()
+
         def _on_odom(self, msg):
             bugs = getattr(self.sel, "bugs", None)   # absent en mode dégradé
             if bugs is not None:
                 v = msg.twist.twist
-                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic())
+                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic(), v.linear.x)
 
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode
@@ -287,6 +327,9 @@ def main(args=None):
                                                       time=0, anim=False))
                 elif kind == "animation":
                     self.pub_anim.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
+                elif kind == "consigne_bug":
+                    self.pub_prompt.publish(StringTime(msg=tour_spontane.encoder(
+                        sortie[1], raison="bug joué", bug=sortie[2]), time=0, anim=False))
                 elif kind == "look":
                     self.pub_look.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "intention":

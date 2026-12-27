@@ -456,12 +456,15 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-audio.sh (onglet Audio, 22/11) : AU1-AU10, un verdict() chacun.
     audio_ = (SCRIPTS / "validate-audio.sh").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?"(AU\d+) ', audio_, re.M | re.S) == ["AU%d" % n for n in range(1, 11)]
-    # validate-bugs.sh (BUGS, lot B2 bis) : B7 une fois, B1-B5 en boucle et B6 pour CHAQUE fichier.
+    # validate-bugs.sh (BUGS, lots B2 bis et B5e) : B7, B8 (seul et page), R1 une fois ; R2 sur le premier bug ;
+    # B1-B5 et B9 (NOMS) puis B6 pour CHAQUE fichier ; R3 à R6 et B10 une fois.
     bugs = (SCRIPTS / "validate-bugs.sh").read_text(encoding="utf-8")
-    assert re.findall(r'^\s*verdict\(.*?"(B\d) ', bugs, re.M) == ["B7", "B6"]
-    assert re.findall(r'"(B\d) il', bugs.split("NOMS = (")[1].split("\n")[0]) == ["B1", "B2", "B3", "B4", "B5"]
+    une_fois = re.findall(r'^\s*(?:verdict|juge|coupe_en_pivot)\(.*?"([BR]\d+) ', bugs, re.M)
+    assert une_fois == ["B7", "B8", "B8", "B8", "R1", "R2", "B6", "R3", "R4", "R5", "R6", "B10"]
+    assert re.findall(r'"(B\d) ', bugs.split("NOMS = (")[1].split(")\n")[0]) == ["B1", "B2", "B3", "B4", "B5", "B9"]
     joues = list((SCRIPTS.parents[1] / "data/json/sequences/bugs-joues").glob("*.json"))
-    assert len(joues) * 6 + 1 == 49
+    # Le « B8 (seul) » a deux écritures (jugé, ou rouge sans bug sorti) pour un seul verdict compté.
+    assert len(joues) * 7 + len([x for x in une_fois if x != "B6"]) - 1 == 59
     # validate-conversation.sh (CONV, 16/11) : 14 verdict() étiquetés, dans cet ordre (B6 : 29/11).
     conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
     assert re.findall(r'^verdict\(.*?\n?\s*f?"([PTABC]\d) ', conv, re.M | re.S) == [

@@ -1,36 +1,47 @@
 """Bugs joués par le sélecteur (lot I1b réduit, 25/12) : fréquence, conditions, annonce, coupure, et ce
-que corps/etat en dit. Les HUIT vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
-rotation dans l'ordre des noms, begaiement (5 s) d'abord. L'ennui choisit à 4,0 s (3,7 s de calme +
+que corps/etat en dit. Les vrais bugs de data/, valeurs et instants GRAVÉS (ticks de 0,1 s) :
+rotation dans l'ordre des noms, begaiement d'abord, ramené ici à 5 s sans paroles (`repos`). L'ennui choisit à 4,0 s (3,7 s de calme +
 0,3 s d'hystérésis, comme une expression : test_selecteur), la séquence part 2 s plus tard."""
 import ast
+import dataclasses
 import json
 import logging
+import pathlib
 import re
 import shutil
 import sys
+import time
 import types
 
 import pytest
 
 from conftest import MONO, PKG, SEQUENCES, fabriquer
 from didier_jeu import bug
-from didier_jeu.repertoire import bugs_a_refaire, bugs_joues
+from didier_jeu.repertoire import COMMANDES_REGISSEUR, bugs_a_refaire, bugs_joues
+from didier_jeu.scores import Candidat
+from didier_jeu.selecteur import Engagement
 from test_selecteur import decisions, journal, moves
 from theatre_contrats import donnees
+from theatre_contrats.console import CMDS
 
 ARME = {"etat": "ARME", "cause": "", "zone": "LIBRE"}
 VERROU = {"etat": "VERROU", "cause": "e_stop", "zone": "LIBRE"}
 ARRETE = {"seance": "en_cours", "arret_vocal": True}
 AVANCER = {"cmd": "avancer", "metres": 1.0, "origine": "david"}
 ALLUMER, ETEINDRE = {"cmd": "bugs_seuls", "actif": True}, {"cmd": "bugs_seuls", "actif": False}
-BUGS = ["begaiement", "bras_en_greve", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
+BUGS = ["begaiement", "coupure", "court_circuit", "faux_redemarrage", "mise_a_jour", "tete_figee",
         "tic"]
 
 
 def repos(surcharges=None, allume=True):
     """Interrupteur « Bugs tout seuls » allumé, en séance, à l'arrêt (arrêt posé, sans verrou ni reprise), corps sûr armé, personne ne parle."""
     sel = fabriquer(surcharges)
-    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes   # sons jugés au manifeste seul, comme en sim et en CI
+    # Sons jugés au manifeste seul, comme en sim et en CI. Le premier de la rotation est court et muet : les
+    # instants gravés ici ne suivent pas les retouches de sa scène.
+    sel.bugs.inventaire = tuple(
+        dataclasses.replace(b, duree_s=5.0, direction=None, direction_ms=None) if b.id == "begaiement" else b
+        for b in bugs_joues(SEQUENCES, "/absent").acceptes)
+    sel.sur_seance(EN_ROUTE, 0.0)       # le premier état lu, sans arrêt : celui-ci vient après (T194)
     sel.sur_seance(ARRETE, 0.0)
     sel.sur_route_state("on", 0.0)
     sel.sur_corps_sur(ARME, 0.0)
@@ -82,7 +93,7 @@ def jeux(out):
 
 
 # ================================================================ le cycle
-def test_les_huit_bugs_reels_sont_l_inventaire():
+def test_les_bugs_reels_sont_l_inventaire():
     assert [b.id for b in repos().bugs.inventaire] == BUGS
 
 
@@ -93,14 +104,14 @@ def test_annonce_deux_secondes_puis_joue_puis_fini():
     annonce = next(o[2] for o in out if o[1] == "intention" and o[0] == 4.0)
     assert annonce["action"] == "bug"
     assert annonce["pourquoi"] == ("BUG JOUÉ dans 2 s : il s'ennuie (0,40) → jouer un faux bug (il bute sur une "
-                                   "syllabe, tête et bras répètent le même petit geste) « begaiement »")
+                                   "syllabe et tout son corps bute avec, deux fois) « begaiement »")
     assert [(t, p["pourquoi"], p["sequence"]) for t, p in journal(out, "bug_joue")] == [
-        (6.0, "BUG JOUÉ : il bute sur une syllabe, tête et bras répètent le même petit geste", "begaiement")]
+        (6.0, "BUG JOUÉ : il bute sur une syllabe et tout son corps bute avec, deux fois", "begaiement")]
     # corps/etat : dit pendant (6,0 à 11,0), puis fini pendant 20 s, puis plus rien.
     assert jeux(out) == [(0.0, None), (6.1, "en_cours"), (11.0, "fini"), (31.0, None)]
 
 
-def test_zero_mouvement_pendant_tout_un_cycle():
+def test_aucune_demande_au_regisseur_quand_il_est_deja_arrete():
     """SÉCURITÉ : annonce, jeu, fin ; annonce annulée ; coupure — aucune sortie vers le régisseur."""
     assert moves(jouer(repos(), 60.0)) == []
     parle = lambda s, t: s.sur_parole("dis donc", t)  # noqa: E731
@@ -128,16 +139,16 @@ def test_les_expressions_continuent_entre_deux_bugs():
 def test_un_bug_lance_a_la_main_compte_et_se_dit():
     page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(), 181.0, [(1.0, page), (7.0, fin)])
-    assert animations(out) == []                       # 1,0 + 180 s : pas avant 181,0
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    out = jouer(repos(), 181.0, [(1.0, page), (17.0, fin)])
+    assert animations(out) == []                       # coupure dure 16 s ; 1,0 + 180 s : pas avant 181,0
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_jamais_deux_fois_le_meme_et_le_plus_ancien_d_abord():
     b = repos().bugs
     for t, nom in ((0.0, "begaiement"), (1.0, "tic"), (2.0, "coupure")):
         b.lancer(nom, t)
-    assert b.suivant(float("inf"), {}).id == "bras_en_greve"
+    assert b.suivant(float("inf"), {}).id == "court_circuit"
     b.inventaire = tuple(x for x in b.inventaire if x.id in ("begaiement", "coupure"))
     assert b.suivant(float("inf"), {}).id == "begaiement"
     b.inventaire = tuple(x for x in b.inventaire if x.id == "coupure")
@@ -243,6 +254,8 @@ def test_quatre_secondes_apres_une_parole():
 def test_dix_secondes_apres_un_stop_de_david_meme_leve():
     b, f = repos().bugs, repos()._faits_bug()
     b.stop(100.0, True)
+    assert b.refus(100.0, f) == "David l'a arrêté"
+    b.go()
     b.mesurer(0.0, 0.0, 109.9)
     assert b.refus(109.9, f) == "David l'a arrêté"
     assert b.refus(110.0, f) is None
@@ -281,8 +294,9 @@ def test_ignore_annule_le_bug_sans_toucher_a_la_reprise():
     (lambda s, t: s.sur_console({"cmd": "va_la", "cible": "licorne"}, t), []),          # ordre refusé : coupe aussi
     (lambda s, t: s.sur_console({"cmd": "ignore"}, t), []),
     (lambda s, t: s.sur_seance({"seance": "en_cours", "arret_vocal": False}, t), []),   # il repart
+    (lambda s, t: s.sur_route_cause("cmd", t), []),
 ], ids=["stop_console", "stop_voix", "stop_didier", "arret_urgence", "parole", "geste", "regarde", "go", "ordre_refuse",
-        "ignore", "depart"])
+        "ignore", "depart", "route_off"])
 def test_coupure_une_seule_fois_et_rien_d_avale(coupe, sorties):
     out = jouer(repos(), 9.0, [(7.0, coupe)])
     assert animations(out) == [(6.0, "begaiement"), (7.0, False)]
@@ -353,8 +367,11 @@ def test_une_autre_sequence_en_scene_n_est_pas_coupee_a_l_aveugle():
     # Notre séquence, partie avant le stop, paraît enfin : coupée, une seule fois.
     sel.sur_animation_state("begaiement", 6.12)
     assert anims(sel) == [False]
-    sel.sur_animation_state("begaiement", 6.2)
+    sel.tick(6.15)
     assert anims(sel) == []
+    # Redit = relancé (animations_node ne republie que les départs), moins d'une seconde après le stop : coupé encore.
+    sel.sur_animation_state("begaiement", 6.2)
+    assert anims(sel) == [False]
 
 
 def test_un_bug_lance_a_la_main_apres_l_annulation_n_est_pas_coupe():
@@ -418,12 +435,666 @@ def test_la_reprise_part_a_son_heure_et_le_bug_finit_avant():
 
 def test_un_bug_trop_long_pour_la_reprise_laisse_sa_place():
     b = repos().bugs
-    for t, nom in enumerate(("begaiement", "bras_en_greve", "coupure", "court_circuit")):
+    for t, nom in enumerate(("begaiement", "coupure", "court_circuit")):
         b.lancer(nom, float(t))
-    assert b.suivant(16.0, {}).id == "faux_redemarrage"    # 2 + 12 + 2 = 16 s
-    assert b.suivant(15.9, {}).id == "mise_a_jour"         # 2 + 9 + 2 = 13 s
-    assert b.suivant(9.9, {}).id == "tic"                  # 2 + 4 + 2 = 8 s
+    assert b.suivant(24.0, {}).id == "faux_redemarrage"    # 2 + 20 + 2 = 24 s ; le plus ancien qui tient d'abord
+    assert b.suivant(23.9, {}).id == "tic"                 # mise_a_jour et tete_figee : 24 s aussi, trop longs
     assert b.suivant(7.9, {}) is None
+
+
+# ================================================================ B5b : jamais pendant qu'il roule
+EN_ROUTE = {"seance": "en_cours", "arret_vocal": False}
+STOP_DIDIER, GO_DIDIER = {"cmd": "stop", "origine": "didier"}, {"cmd": "go", "origine": "didier"}
+HALTE = {"cmd": "halte", "origine": "didier"}
+
+
+def repondre(sel, t, effet="accepted", reason=None):
+    sel.sur_move_reply({"demande": HALTE, "effect": effet, "reason": reason, "source": "director",
+                        "name": "halte" if effet == "accepted" else None}, t)
+
+
+def arriver(sel, t):
+    """Fin de la halte, dans l'ordre de route_driver : l'issue, puis l'état."""
+    sel.sur_goto_result({"name": "halte", "result": "arrived", "reason": "arrived", "travelled": 0.0}, t)
+    sel.sur_route_state("arrived", t)
+
+
+def rouler(sel, t1, evenements=(), vitesse=0.5, freinage_s=0.5, pivot=(0.1, 0.7, 0.0), freine=None, halte=True):
+    """`jouer` avec un régisseur et sa route : une halte la met en « goto » aussitôt, `arrived` 0,1 s après (`halte`
+    faux : elle se perd) ; un go la remet « on ». Didier roule à `vitesse`
+    (m/s), s'immobilise freinage_s après la demande (None : jamais ; `freine` : sa mesure d'ici là) ; pendant un bug, il mesure `pivot`
+    (m/s, rad/s, m/s dans l'axe)."""
+    sel.sur_seance(EN_ROUTE, 0.0)
+    etat = {"stop": None, "bug": False}
+    mesurer = sel.bugs.mesurer
+
+    def mesure(_lin, _ang, t):
+        arrete = etat["stop"] is not None
+        if arrete and sel.route_state == "goto" and t >= etat["stop"] + 0.1 - 1e-6:
+            arriver(sel, t)
+        if sel.animation_state in BUGS and arrete:
+            mesurer(*pivot[:2], t, pivot[2])
+        elif arrete and freinage_s is not None and t >= etat["stop"] + freinage_s - 1e-6:
+            mesurer(0.0, 0.0, t, 0.0)
+        else:
+            mesurer(*((freine[:2] + (t, freine[2])) if arrete and freine else (vitesse, 0.0, t, vitesse)))
+    sel.bugs.mesurer = mesure
+    vider = sel.vider_sorties
+
+    def vider_et_obeir():
+        sorties = vider()
+        for s in sorties:
+            if s[0] == "chat_move" and s[1]["cmd"] == "halte" and halte:
+                etat["stop"] = sel._now
+                repondre(sel, sel._now)
+                sel.sur_route_state("goto", sel._now)
+            elif s[0] == "chat_move" and s[1]["cmd"] == "go":
+                etat["stop"] = None
+                sel.sur_route_state("on", sel._now)
+        return sorties
+    sel.vider_sorties = vider_et_obeir
+    return jouer(sel, t1, evenements)
+
+
+def test_en_route_il_annonce_s_arrete_attend_l_immobilite_joue_puis_repart():
+    """Annonce 4,0 ; halte 6,0 ; immobile 6,5 : le bug part là, pas avant. Reprise tirée à 17,1 s (graine 3)."""
+    out = rouler(repos(), 30.0)
+    assert decisions(out)[0] == (4.0, "bug", "begaiement")
+    assert animations(out) == [(6.5, "begaiement")]
+    assert moves(out) == [(6.0, HALTE), (23.1, GO_DIDIER)]
+    assert jeux(out)[1:3] == [(6.6, "en_cours"), (11.5, "fini")]
+
+
+def test_la_reprise_attend_la_fin_du_bug():
+    """Tirage à 10 s : elle tomberait à 16,0 pendant un bug de 20 s (6,5 à 26,5)."""
+    sel = repos({"reprise.min_s": 10.0, "reprise.max_s": 10.0})
+    sel.bugs.inventaire = tuple(b for b in sel.bugs.inventaire if b.id == "faux_redemarrage")
+    out = rouler(sel, 30.0)
+    assert animations(out) == [(6.5, "faux_redemarrage")]
+    assert moves(out) == [(6.0, HALTE), (26.5, GO_DIDIER)]
+
+
+def test_il_freine_en_tournant_on_attend_encore():
+    """Avant le lancement, l'immobilité est complète : un pivot résiduel n'est pas « son bug qui pivote »."""
+    assert animations(rouler(repos(), 9.0, freinage_s=1.0, freine=(0.02, 0.2, 0.0))) == [(7.0, "begaiement")]
+
+
+def test_il_ne_s_arrete_pas_aucun_bug():
+    out = rouler(repos(), 12.0, freinage_s=None)
+    assert animations(out) == [] and moves(out) == [(6.0, HALTE)]
+    t, ligne = journal(out, "annulation")[0]
+    assert t == 9.0 and "BUG JOUÉ annulé : il ne s'est pas arrêté à temps" in ligne["pourquoi"]
+
+
+@pytest.mark.parametrize("coupe", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t),
+    lambda s, t: s.sur_chat_move_bouche("stop", t),
+    lambda s, t: s.sur_corps_sur(VERROU, t),
+    lambda s, t: s.sur_console(ETEINDRE, t),
+    lambda s, t: s.sur_parole("attends", t),
+    lambda s, t: (s.sur_chat_move_bouche(AVANCER, t), s.sur_route_state("goto", t)),
+], ids=["stop_console", "stop_voix", "arret_urgence", "eteint", "parole", "geste"])
+@pytest.mark.parametrize("instant", [5.0, 6.2])
+def test_en_route_ce_qui_l_interdit_annule_avant_le_lancement(coupe, instant):
+    """Pendant l'annonce (il roule encore) comme pendant qu'il freine."""
+    out = rouler(repos(), 9.0, [(instant, coupe)])
+    assert decisions(out)[0] == (4.0, "bug", "begaiement")
+    assert animations(out) == [] and journal(out, "annulation")[0][0] == instant       # tout de suite
+    assert ((6.0, HALTE) in moves(out)) is (instant > 6.0)
+
+
+def test_une_manoeuvre_pendant_l_annonce_l_annule():
+    """« goto » sans halte demandée : ce n'est pas la sienne."""
+    out = rouler(repos(), 9.0, [(5.0, lambda s, t: s.sur_route_state("goto", t))])
+    assert animations(out) == [] and moves(out) == [] and journal(out, "annulation")[0][0] == 5.0
+
+
+@pytest.mark.parametrize("pose", [
+    lambda s, t: s.sur_route_state("goto", t),
+    lambda s, t: (s.sur_chat_move_bouche(AVANCER, t), s.sur_route_state("goto", t)),
+    lambda s, t: s.sur_corps_sur(VERROU, t),
+    lambda s, t: s.sur_route_cause("cmd", t),
+    lambda s, t: s.derniers.update(arret_didier=t),
+], ids=["goto", "geste_de_david", "arret_urgence", "route_off", "arrete_il_y_a_peu"])
+def test_en_route_ce_qui_interdit_de_choisir_un_bug(pose):
+    out = rouler(repos(), 15.0, [(0.0, pose)])
+    assert animations(out) == [] and HALTE not in [m for _, m in moves(out)]
+
+
+def test_superviseur_exige_et_absent_aucun_bug():
+    assert animations(jouer(repos({"superviseur.mode": "exigeant"}), 30.0)) == []
+
+
+@pytest.mark.parametrize("mesure, coupe", [
+    ((0.1, 1.0, 0.0), False),            # un pivot : base_link glisse de côté, 10 cm derrière l'essieu
+    ((0.08, 0.7, 0.08), False),
+    ((0.13, 0.7, 0.081), True),          # il avance en tournant
+    ((0.13, 0.7, -0.081), True),         # il recule
+    ((0.1, 0.7, float("nan")), True),
+], ids=["pivot", "au_seuil", "avance", "recule", "illisible"])
+def test_en_jeu_tourner_est_attendu_avancer_coupe(mesure, coupe):
+    out = rouler(repos(), 10.0, pivot=mesure)
+    assert animations(out) == [(6.5, "begaiement")] + ([(6.6, False)] if coupe else [])
+
+
+def lancer_a_la_main(nom="coupure"):
+    return lambda s, t: s.sur_animation_state(nom, t)
+
+
+@pytest.mark.parametrize("allume", [True, False])
+def test_un_bug_de_la_page_en_route_arrete_didier_tout_de_suite(allume):
+    """Séance du 26/12. Halte au message même, une seule fois ; il repart seul après le bug."""
+    sel = repos(allume=allume)
+    out = rouler(sel, 30.0, [(1.0, lancer_a_la_main()), (7.0, lancer_a_la_main(""))])
+    assert moves(out) == [(1.0, HALTE), (18.1, GO_DIDIER)]
+    assert (1.0, "coupure") not in animations(out) and False not in [a for _, a in animations(out)]
+    sel = repos(allume=allume)
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 1.0)
+    assert sel.vider_sorties()[0] == ("chat_move", HALTE)               # sans attendre le tick
+
+
+def test_un_bug_de_la_page_suspend_un_geste_de_david():
+    sel = repos()
+    sel.sur_chat_move_bouche(AVANCER, 0.5)       # plus d'une seconde avant : l'ordre ne coupe pas le bug
+    sel.sur_route_state("goto", 0.6)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 2.0)
+    assert sel.vider_sorties()[0] == ("chat_move", STOP_DIDIER)
+    assert sel.en_cours is None
+
+
+def test_un_bug_de_la_page_a_l_arret_ne_demande_rien():
+    assert moves(jouer(repos(), 8.0, [(1.0, lancer_a_la_main()), (7.0, lancer_a_la_main(""))])) == []
+
+
+def test_la_route_repart_pendant_un_bug_de_la_page_il_est_coupe():
+    """David lève l'arrêt au curseur : jamais rouler en jouant, et la route obéit au curseur."""
+    repart = lambda s, t: s.sur_seance(EN_ROUTE, t)  # noqa: E731
+    out = jouer(repos(), 5.0, [(1.0, lancer_a_la_main()), (3.0, repart)])
+    assert moves(out) == [] and animations(out) == [(3.0, False)]
+
+
+@pytest.mark.parametrize("coupe", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t),
+    lambda s, t: s.sur_chat_move_bouche("stop", t),
+    lambda s, t: s.relayer_stop("didier", "regisseur", t),
+    lambda s, t: s.sur_corps_sur(VERROU, t),
+    lambda s, t: s.sur_console({"cmd": "go"}, t),
+    lambda s, t: s.sur_route_cause("cmd", t),
+], ids=["stop_console", "stop_voix", "stop_didier", "arret_urgence", "go", "route_off"])
+def test_un_bug_de_la_page_est_coupe_par_tout_stop_une_seule_fois(coupe):
+    sel = repos()
+    sel.sur_animation_state("coupure", 1.0)
+    coupe(sel, 2.0)
+    for t in (2.1, 2.2, 2.3):                    # animations_node n'a pas encore redit ""
+        sel.bugs.mesurer(0.0, 0.0, t)
+        sel.tick(t)
+    assert anims(sel) == [False]
+
+
+# ================================================================ relecture adverse de B5b : le bug de la page
+def test_une_route_redemarree_ne_coupe_pas_un_bug():
+    """La cause « boot » n'est pas un ordre de David."""
+    sel = repos()
+    sel.sur_animation_state("coupure", 1.0)
+    sel.sur_route_cause("boot", 2.0)
+    sel.tick(2.1)
+    assert anims(sel) == []
+
+
+@pytest.mark.parametrize("mesure, coupe", [
+    ((0.13, 0.7, 0.08), False), ((0.13, 0.7, 0.081), True), ((0.13, 0.7, -0.081), True),
+    ((0.1, 0.7, float("nan")), True), (None, False),
+], ids=["au_seuil", "avance", "recule", "illisible", "sans_mesure"])
+def test_a_l_arret_une_avance_coupe_aussi_le_bug_de_la_page(mesure, coupe):
+    """Télécommande, pilotage web ou suivi : il roule sans que la route le dise."""
+    sel = repos()
+    sel.sur_animation_state("coupure", 1.0)
+    for t in (2.0, 2.1, 2.2):
+        if mesure is not None:
+            sel.bugs.mesurer(*mesure[:2], t, mesure[2])
+        sel.tick(t)
+    assert anims(sel) == ([False] if coupe else [])
+
+
+def freiner(vitesses):
+    """Bug de la page lancé à 1,0 s à 0,5 m/s, une mesure par demi-seconde ensuite -> instant de la coupure."""
+    sel = repos()
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.bugs.mesurer(0.5, 0.0, 0.9)
+    sel.sur_animation_state("coupure", 1.0)
+    sel.sur_route_state("goto", 1.05)
+    arriver(sel, 1.1)
+    assert [s for s in sel.vider_sorties() if s[0] in ("chat_move", "animation")] == [("chat_move", HALTE)]
+    for i, v in enumerate(vitesses):
+        t = 1.5 + 0.5 * i
+        sel.bugs.mesurer(v, 0.0, t)
+        sel.tick(t)
+        if anims(sel) == [False]:
+            return t
+    return None
+
+
+def test_le_freinage_demande_pour_le_bug_ne_le_coupe_pas():
+    assert freiner([0.5, 0.2, 0.0, 0.0]) is None
+    assert freiner([0.5, 0.0, 0.1]) == 2.5                      # arrêté, puis il repart
+    assert freiner([0.5] * 8) == 4.0                            # pas arrêté 3 s après la demande
+
+
+def test_un_stop_dans_la_seconde_d_avant_coupe_le_bug_de_la_page():
+    for t_stop, coupe in ((1.0, [False]), (0.9, [])):
+        sel = repos()
+        sel.relayer_stop("didier", "regisseur", t_stop)         # celui de David dure jusqu'à son go (plus bas)
+        sel.vider_sorties()
+        sel.sur_animation_state("coupure", 2.0)
+        assert anims(sel) == coupe                              # tout de suite, sans attendre le tick
+
+
+def test_un_lancement_jamais_vu_se_perime():
+    """Le même bug lancé de la page 2 s après : il n'est plus « le sien », tout stop le coupe."""
+    for vu, a_la_main in ((7.9, False), (8.0, True)):
+        b = repos().bugs
+        b.lancer("coupure", 6.0)
+        b.observer("coupure", vu)
+        assert (b.a_la_main(vu) is not None) is a_la_main
+
+
+def test_une_seule_halte_pour_deux_bugs_de_la_page_qui_se_suivent():
+    """La seconde serait refusée (la route est déjà quittée) et couperait le second bug."""
+    sel = en_marche("coupure", 1.0)
+    sel.sur_animation_state("tic", 1.05)                        # la première halte n'a pas encore pris
+    sel.sur_route_state("goto", 1.1)
+    arriver(sel, 1.2)
+    sel.sur_animation_state("coupure", 2.0)
+    for t in (2.1, 2.2):
+        sel.bugs.mesurer(0.0, 0.0, t)
+        sel.tick(t)
+    assert roues(sel) == [("chat_move", HALTE)]
+    sel.sur_route_state("on", 60.0)                             # plus tard, il roule : un bug neuf, une halte neuve
+    sel.sur_animation_state("", 61.0)
+    sel.sur_animation_state("tic", 62.0)
+    assert ("chat_move", HALTE) in roues(sel)
+
+
+def test_la_reprise_attend_la_fin_d_un_bug_de_la_page():
+    """Tirage à 2 s : elle tomberait à 3,0 pendant un bug qui va de 1,0 à 7,0."""
+    sel = repos({"reprise.min_s": 2.0, "reprise.max_s": 2.0}, allume=False)
+    out = rouler(sel, 9.0, [(1.0, lancer_a_la_main()), (7.0, lancer_a_la_main(""))])
+    assert moves(out) == [(1.0, HALTE), (7.0, GO_DIDIER)]
+
+
+def test_la_reprise_attend_qu_il_s_arrete_pour_son_bug():
+    """Tirage à 1 s : elle tomberait à 7,0 ; il ne s'immobilise qu'à 8,5 et rien n'est encore en scène."""
+    out = rouler(repos({"reprise.min_s": 1.0, "reprise.max_s": 1.0}), 14.0, freinage_s=2.5)
+    assert animations(out) == [(8.5, "begaiement")]
+    assert moves(out) == [(6.0, HALTE), (13.5, GO_DIDIER)]
+
+
+# ================================================================ la halte (B5b, relecture adverse, lot 2)
+def en_marche(page=None, t=None):
+    """Didier sur sa route, interrupteur éteint ; `page` : bug lancé de la page à `t`."""
+    sel = repos(allume=False)
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.bugs.mesurer(0.5, 0.0, 0.9)
+    sel.vider_sorties()
+    if page is not None:
+        sel.sur_animation_state(page, t)
+    return sel
+
+
+def roues(sel):
+    """Ce qui part vers le régisseur et animations_node, dans l'ordre."""
+    return [s for s in sel.vider_sorties() if s[0] in ("chat_move", "animation")]
+
+
+def demander_la_sienne():
+    """Son bug (begaiement), annoncé à 4,0 en route, halte demandée à 6,0, sans réponse encore."""
+    sel = repos()
+    sel.sur_seance(EN_ROUTE, 0.0)
+    for i in range(61):
+        sel.bugs.mesurer(0.5, 0.0, i / 10)
+        sel.tick(i / 10)
+    assert roues(sel) == [("chat_move", HALTE)] and sel.reprise is not None
+    return sel
+
+
+def suivre(sel, t0, t1, v=0.0):
+    """Ticks de 0,1 s à la vitesse `v` ; -> (t, sortie) vers le régisseur et animations_node."""
+    out = []
+    for i in range(int(round((t1 - t0) * 10)) + 1):
+        t = round(t0 + i / 10, 1)
+        sel.bugs.mesurer(v, 0.0, t)
+        sel.tick(t)
+        out += [(t, s[1]) for s in roues(sel)]
+    return out
+
+
+@pytest.mark.parametrize("raison", ["origine", "route_off_par_david", "arret_pose", "pas_en_route", "manoeuvre"])
+def test_halte_refusee_pas_de_bug_il_continue_sa_route(raison):
+    sel = demander_la_sienne()
+    repondre(sel, 6.05, "halte_refusee", raison)
+    assert sel.en_cours is None and sel.reprise is None         # il roule : rien à reprendre
+    assert not [m for _, m in suivre(sel, 6.1, 60.0, v=0.5) if m == HALTE or m in BUGS]
+    sel = en_marche("coupure", 1.0)
+    repondre(sel, 1.05, "halte_refusee", raison)
+    assert roues(sel) == [("chat_move", HALTE), ("animation", False)] and sel.reprise is None
+
+
+def test_halte_sans_reponse_pas_de_bug_il_continue_sa_route():
+    """Trois secondes, puis il renonce ; la route n'a jamais cessé de rouler."""
+    sel = demander_la_sienne()
+    assert suivre(sel, 6.1, 8.9, v=0.5) == [] and sel.en_cours is not None
+    assert suivre(sel, 9.0, 9.0, v=0.5) == []
+    assert sel.en_cours is None and sel.reprise is None
+    sel = en_marche("coupure", 1.0)
+    roues(sel)
+    # Mesuré immobile (curseur à zéro) : c'est le silence qui coupe, pas l'avance.
+    assert suivre(sel, 1.1, 5.0) == [(4.0, False)] and sel.reprise is None
+
+
+def test_une_halte_perdue_est_oubliee_meme_sans_bug_en_attente():
+    """Une parole annule son bug, puis la halte se perd : ni reprise à vide, ni bug suivant privé de halte."""
+    sel = demander_la_sienne()
+    sel.sur_parole("dis donc", 6.05)
+    suivre(sel, 6.1, 9.0, v=0.5)
+    assert sel.en_cours is None and sel.reprise is None
+    sel.sur_animation_state("coupure", 9.05)
+    assert roues(sel) == [("chat_move", HALTE)]
+
+
+def test_la_halte_prend_malgre_une_reponse_perdue():
+    sel = demander_la_sienne()
+    sel.sur_route_state("goto", 6.05)
+    arriver(sel, 6.15)
+    assert suivre(sel, 6.2, 6.3) == [(6.2, "begaiement")] and sel.reprise is not None
+
+
+def test_la_manoeuvre_de_la_halte_n_annule_pas_son_bug():
+    sel = demander_la_sienne()
+    sel.sur_route_state("goto", 6.05)
+    assert suivre(sel, 6.1, 6.1, v=0.3) == [] and sel.en_cours.candidat.cible == "begaiement"
+
+
+@pytest.mark.parametrize("ordre", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t),
+    lambda s, t: s.sur_chat_move_bouche("stop", t),
+    lambda s, t: s.sur_route_cause("cmd", t),
+], ids=["stop_console", "stop_voix", "route_off"])
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+@pytest.mark.parametrize("quand", ["avant_la_reponse", "avant_l_arrivee", "en_plein_bug"])
+def test_un_stop_de_david_gagne_toujours_et_rien_ne_repart(ordre, page, quand):
+    """SÉCURITÉ (H4) : où qu'il tombe, bug coupé ou jamais lancé, aucun « go », aucune halte, cinq minutes durant."""
+    sel, t = (en_marche("coupure", 6.0), 6.0) if page else (demander_la_sienne(), 6.0)
+    roues(sel)
+    suite = [lambda: (repondre(sel, t + 0.2), sel.sur_route_state("goto", t + 0.2)), lambda: arriver(sel, t + 0.3)]
+    if quand != "avant_la_reponse":
+        suite.pop(0)()
+    if quand == "en_plein_bug":
+        suite.pop(0)()
+        suivre(sel, 6.4, 6.6)
+        if not page:
+            sel.sur_animation_state("begaiement", 6.6)
+        assert sel.animation_state
+    t = 6.7
+    ordre(sel, t)
+    sorties = roues(sel)
+    for etape in suite:
+        etape()
+    apres = [m for _, m in suivre(sel, 7.1, 300.0)]
+    demandes = [s[1] for s in sorties if s[0] == "chat_move"] + [m for m in apres if isinstance(m, dict)]
+    assert demandes in ([], [{"cmd": "stop", "origine": "david"}])
+    coupures = [s for s in sorties if s == ("animation", False)] + [m for m in apres if m is False]
+    assert len(coupures) == (1 if page or quand == "en_plein_bug" else 0)
+    assert sel.reprise is None and sel.verrou is not None
+    assert not [m for m in apres if isinstance(m, str) and m in BUGS]
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+def test_le_curseur_relance_la_route_en_plein_bug_il_est_coupe(page):
+    """Le régisseur relance une route quittée quand David bouge le curseur (GotoPolicy.fader_rejoins) :
+    la route obéit, le bug tombe, dès l'état, et aucune halte ne contre David."""
+    sel = en_marche("coupure", 6.0) if page else demander_la_sienne()
+    repondre(sel, 6.05)
+    sel.sur_route_state("goto", 6.05)
+    arriver(sel, 6.15)
+    suivre(sel, 6.2, 6.5)
+    if not page:
+        sel.sur_animation_state("begaiement", 6.55)
+    roues(sel)
+    sel.sur_route_state("on", 7.0)
+    assert suivre(sel, 7.0, 7.3) == [(7.0, False)]
+
+
+@pytest.mark.parametrize("arrivee", [False, True], ids=["pendant_la_halte", "juste_apres"])
+def test_route_rallumee_entre_deux_ticks_le_bug_de_la_page_est_coupe(arrivee):
+    sel = en_marche("coupure", 1.0)
+    roues(sel)
+    sel.sur_route_state("goto", 1.01)
+    if arrivee:
+        arriver(sel, 1.02)
+    sel.sur_route_state("on", 1.03)
+    assert suivre(sel, 1.1, 1.3, v=0.5) == [(1.1, False)]
+
+
+def test_un_on_redit_avant_la_halte_ne_la_finit_pas():
+    """La salve de relance fait republier « on » : le refus qui suit doit encore annuler le bug."""
+    sel = demander_la_sienne()
+    sel.sur_route_state("on", 6.02)
+    repondre(sel, 6.05, "halte_refusee", "arret_pose")
+    assert sel.en_cours is None and sel.reprise is None
+
+
+def test_un_geste_de_david_n_est_pas_pris_pour_la_halte():
+    """Halte perdue, puis « avance » : un bug de la page doit encore l'arrêter."""
+    sel = demander_la_sienne()
+    sel.sur_chat_move_bouche(AVANCER, 6.05)
+    sel.sur_route_state("goto", 6.1)
+    roues(sel)
+    sel.sur_animation_state("coupure", 7.5)
+    assert roues(sel) == [("chat_move", STOP_DIDIER)]
+
+
+def test_l_etat_on_disparait_pendant_le_freinage_le_bug_de_la_page_vit():
+    """La route est quittée en 0,1 s, il roule encore une demi-seconde : c'est le freinage demandé pour lui."""
+    sel = en_marche("coupure", 1.0)
+    roues(sel)
+    sel.sur_route_state("goto", 1.0)
+    arriver(sel, 1.1)
+    assert suivre(sel, 1.1, 1.6, v=0.3) == []
+    assert suivre(sel, 1.7, 2.0) == []
+    assert suivre(sel, 2.1, 2.2, v=0.1) == [(2.1, False)]       # arrêté, puis il avance (télécommande)
+
+
+def test_l_arrivee_d_une_halte_n_est_l_arrivee_d_aucun_geste():
+    """David demande « avance » juste derrière la halte : son issue ne finit pas ce geste, pas encore accepté."""
+    sel = demander_la_sienne()
+    sel.sur_chat_move_bouche(AVANCER, 6.05)
+    arriver(sel, 6.1)
+    assert sel.en_cours is not None and sel.geste_corps["etat"] == "en_cours"
+
+
+def test_corps_etat_dit_un_arret_de_lui_meme_pas_une_arrivee():
+    sel = demander_la_sienne()
+    sel.sur_route_state("goto", 6.05)
+    arriver(sel, 6.15)
+    etat = sel.etat_corps(6.2)
+    assert (etat.marche, etat.cause, etat.geste) == ("arrete", "didier_stop", None)
+
+
+def test_une_lubie_en_attente_cede_a_la_halte_d_un_bug_de_la_page():
+    """Sinon son pivot partirait en plein bug. Pivot déjà demandé : ce n'est plus sa route, un « stop »."""
+    for demande, attendu in ((False, HALTE), (True, STOP_DIDIER)):
+        sel = en_marche()
+        sel.en_cours = Engagement(Candidat("lubie", "banc", None, "lubie"), 0.5, 20.0, "didier", stop_envoye=demande)
+        sel.sur_animation_state("coupure", 1.0)
+        assert roues(sel) == [("chat_move", attendu)] and sel.en_cours is None
+
+
+# ================================================================ contre-relecture de B5b (26/12)
+STOPS_DE_DAVID = [lambda s, t: s.sur_console({"cmd": "stop"}, t), lambda s, t: s.sur_chat_move_bouche("stop", t),
+                  lambda s, t: (s.sur_route_cause("cmd", t), s.sur_chat_move_bouche("stop", t))]
+
+
+@pytest.mark.parametrize("etat", ["on", "arrived", "off"])
+@pytest.mark.parametrize("stop", STOPS_DE_DAVID, ids=["console", "voix", "voix_apres_route_off"])
+def test_sous_un_stop_de_david_aucun_bug_de_la_page_avant_son_go(stop, etat):
+    """SÉCURITÉ (R2) : coupé au message même, sans halte ni « stop », quel que soit l'état de la route."""
+    sel = en_marche()
+    stop(sel, 1.0)
+    sel.sur_route_state(etat, 1.1)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 60.0)
+    sorties = sel.vider_sorties()
+    assert [s for s in sorties if s[0] in ("chat_move", "animation")] == [("animation", False)]
+    assert [s[2]["pourquoi"] for s in sorties if s[0] == "journal"] == [
+        "BUG JOUÉ coupé : David l'a arrêté : son go d'abord"]
+    sel.sur_animation_state("", 60.1)
+    sel.sur_console({"cmd": "go"}, 70.0)
+    roues(sel)
+    sel.bugs.mesurer(0.0, 0.0, 71.9)
+    sel.sur_animation_state("coupure", 72.0)
+    assert roues(sel) == ([("chat_move", HALTE)] if etat == "on" else [])
+
+
+def test_un_stop_tient_meme_si_la_route_revient():
+    """Le verrou « route » tombe avec Route ON, pas le « stop » dit pendant qu'elle était éteinte."""
+    sel = en_marche()
+    sel.sur_route_cause("cmd", 1.0)
+    sel.sur_route_state("off", 1.0)
+    sel.sur_chat_move_bouche("stop", 2.0)
+    sel.sur_route_state("on", 3.0)
+    roues(sel)
+    assert sel.verrou is None
+    sel.sur_animation_state("coupure", 60.0)
+    assert roues(sel) == [("animation", False)]
+    sel.sur_console(ALLUMER, 60.1)                              # ni le sien
+    assert sel.bugs.arret(60.2, sel._faits_bug()) == "David l'a arrêté"
+
+
+def test_route_off_seule_coupe_le_bug_en_cours_pas_le_suivant():
+    sel = en_marche("coupure", 1.0)
+    sel.sur_route_state("goto", 1.1)
+    arriver(sel, 1.2)
+    roues(sel)
+    sel.sur_route_cause("cmd", 3.0)
+    sel.sur_route_state("off", 3.0)
+    assert suivre(sel, 3.1, 3.3) == [(3.1, False)]
+    sel.sur_animation_state("", 3.4)
+    sel.sur_animation_state("tic", 10.0)
+    assert suivre(sel, 10.0, 12.0) == []
+
+
+def test_le_verrou_du_corps_sur_n_est_pas_un_stop_de_david():
+    """Levé, un bug de la page se rejoue sans go."""
+    sel = en_marche()
+    sel.sur_route_state("off", 0.5)
+    sel.sur_corps_sur(VERROU, 1.0)
+    sel.sur_corps_sur(ARME, 2.0)
+    sel.sur_animation_state("coupure", 10.0)
+    assert suivre(sel, 10.0, 10.5) == []
+
+
+def curseur(sel, t, **valeur):
+    sel.sur_move_reply({"demande": {"cmd": "curseur", "origine": "david"}, "effect": "accepted", "reason": None,
+                        "name": None, "source": "director", **valeur}, t)
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+def test_le_curseur_bouge_en_plein_bug_le_coupe(page):
+    """R3 : vers 0, la route quittée ne bouge pas, seul le régisseur le dit."""
+    sel = en_marche("coupure", 6.0) if page else demander_la_sienne()
+    sel.sur_route_state("goto", 6.05)
+    arriver(sel, 6.15)
+    suivre(sel, 6.2, 6.5)
+    if not page:
+        sel.sur_animation_state("begaiement", 6.55)
+    assert suivre(sel, 6.6, 8.0) == []
+    curseur(sel, 8.05)
+    assert suivre(sel, 8.1, 8.5) == [(8.1, False)]
+
+
+def test_le_curseur_bouge_pendant_l_annonce_annule_le_bug():
+    sel = demander_la_sienne()
+    curseur(sel, 6.05)
+    sel.sur_route_state("goto", 6.1)
+    arriver(sel, 6.2)
+    assert suivre(sel, 6.3, 7.0) == [] and sel.en_cours is None and sel.reprise is not None
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+@pytest.mark.parametrize("reponse", [6.05, 10.9], ids=["pilote_gele", "regisseur_reveille_tard"])
+def test_une_halte_en_retard_rend_la_reprise(page, reponse):
+    """R4 : abandonnée à 9 s, elle arrive à 11 s. Il quitte sa route sans bug : il doit repartir seul."""
+    sel = en_marche("coupure", 6.0) if page else demander_la_sienne()
+    roues(sel)
+    if reponse < 9.0:
+        repondre(sel, reponse)
+    assert suivre(sel, 6.1, 10.8, v=0.5) == ([(9.0, False)] if page else [])
+    sel.sur_animation_state("", 10.8)
+    assert sel.reprise is None
+    if reponse > 9.0:
+        repondre(sel, reponse)
+    sel.sur_route_state("goto", 11.0)
+    arriver(sel, 11.1)
+    assert sel.reprise is not None
+    demandes = [(t, m) for t, m in suivre(sel, 11.2, 60.0) if isinstance(m, dict)]     # expressions exclues
+    assert [m for _, m in demandes] == [GO_DIDIER]
+
+
+@pytest.mark.parametrize("ordre", STOPS_DE_DAVID + [lambda s, t: s.sur_route_cause("cmd", t)],
+                         ids=["console", "voix", "voix_apres_route_off", "route_off"])
+def test_une_halte_en_retard_sous_un_verrou_de_david_ne_rend_rien(ordre):
+    sel = demander_la_sienne()
+    suivre(sel, 6.1, 10.0, v=0.5)
+    ordre(sel, 10.5)
+    roues(sel)
+    arriver(sel, 11.0)
+    assert sel.reprise is None and not [m for _, m in suivre(sel, 11.1, 120.0) if isinstance(m, dict) or m in BUGS]
+
+
+def test_une_halte_a_l_heure_ne_retire_pas_la_reprise():
+    """Le délai de silence n'est tiré qu'une fois ; une halte abandonnée par la route n'arme rien."""
+    sel = demander_la_sienne()
+    avant = sel.reprise
+    arriver(sel, 6.1)
+    assert sel.reprise is avant
+    sel._desarmer_reprise("essai")
+    sel.sur_goto_result({"name": "halte", "result": "aborted", "reason": "route_off"}, 6.2)
+    assert sel.reprise is None
+
+
+def test_la_halte_oublie_l_ordre_de_la_page_en_attente():
+    """R9 : un ordre en attente (tick bloqué), puis un bug de la page. L'ordre partirait en plein bug."""
+    sel = en_marche()
+    sel.ordre = {"action": "repartir", "cible": None, "cmd": "reviens", "pourquoi": "essai", "t": 0.5}
+    sel.sur_animation_state("coupure", 2.0)
+    assert roues(sel) == [("chat_move", HALTE)] and sel.ordre is None
+    assert suivre(sel, 2.1, 2.5) == []
+
+
+def test_ni_la_bouche_ni_la_page_ne_demandent_une_halte():
+    for origine in ("david", "didier"):
+        sel = en_marche()
+        sel.sur_chat_move_bouche({"cmd": "halte", "origine": origine}, 1.0)
+        sel.sur_console({"cmd": "halte"}, 2.0)
+        assert roues(sel) == [] and sel.en_cours is None
+    assert HALTE["cmd"] not in COMMANDES_REGISSEUR and HALTE["cmd"] not in CMDS
+
+
+@pytest.mark.parametrize("redit", [False, True])
+def test_son_bug_relance_de_la_page_n_est_coupe_qu_une_fois(redit):
+    """Le même nom redit pendant son bug : « à la main » pour bug.py, toujours engagé pour le sélecteur."""
+    sel = lancer(repos())
+    sel.sur_animation_state("begaiement", 6.02)
+    sel.sur_animation_state("begaiement", 6.5)
+    sel.sur_console({"cmd": "stop"}, 7.0)
+    if redit:
+        sel.sur_animation_state("begaiement", 7.05)
+    sel.tick(7.1)
+    sel.tick(7.2)
+    assert anims(sel) == [False]
 
 
 # ================================================================ l'interrupteur « Bugs tout seuls »
@@ -464,9 +1135,9 @@ def test_eteindre_annule_l_annonce_et_coupe_son_bug():
 def test_eteint_un_bug_de_la_page_joue_et_se_dit():
     page = lambda s, t: s.sur_animation_state("coupure", t)  # noqa: E731
     fin = lambda s, t: s.sur_animation_state("", t)  # noqa: E731
-    out = jouer(repos(allume=False), 8.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (7.0, fin)])
+    out = jouer(repos(allume=False), 18.0, [(1.0, page), (2.0, bascule(ETEINDRE)), (17.0, fin)])
     assert animations(out) == []
-    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    assert jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_corps_sur_verrouille_eteint_et_il_le_reste_apres_la_levee():
@@ -529,9 +1200,9 @@ def test_basculer_n_est_pas_un_ordre(ordre):
 def test_un_bug_a_refaire_est_saute_et_l_avis_pris_sans_redemarrer():
     sel, ecartes = repos(), {"begaiement"}
     sel.bugs.a_refaire = lambda: ecartes
-    # Posé après le premier bug, sans redémarrer : coupure n'est plus joué, court_circuit prend sa place.
-    out = jouer(sel, 420.0, [(100.0, lambda s, t: ecartes.add("coupure"))])
-    assert [b for _, b in animations(out)] == ["bras_en_greve", "court_circuit", "faux_redemarrage"]
+    # Posé après le premier bug, sans redémarrer : court_circuit n'est plus joué, faux_redemarrage prend sa place.
+    out = jouer(sel, 420.0, [(100.0, lambda s, t: ecartes.add("court_circuit"))])
+    assert [b for _, b in animations(out)] == ["coupure", "faux_redemarrage", "mise_a_jour"]
 
 
 @pytest.mark.parametrize("a_refaire", [set(BUGS), None])
@@ -546,9 +1217,9 @@ def test_plus_aucun_jouable_ou_registre_illisible_aucun_bug(a_refaire):
 def test_a_refaire_se_joue_encore_a_la_main():
     sel = repos()
     sel.bugs.a_refaire = lambda: set(BUGS)
-    out = jouer(sel, 10.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
-                            (7.0, lambda s, t: s.sur_animation_state("", t))])
-    assert animations(out) == [] and jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (7.0, "fini")]
+    out = jouer(sel, 20.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
+                            (17.0, lambda s, t: s.sur_animation_state("", t))])
+    assert animations(out) == [] and jeux(out)[:3] == [(0.0, None), (1.0, "en_cours"), (17.0, "fini")]
 
 
 def test_bugs_a_refaire_lus_au_registre(tmp_path):
@@ -611,10 +1282,10 @@ def test_le_node_passe_la_vitesse_mesuree_aux_bugs(monkeypatch, tmp_path):
     noeud = lancer_node(monkeypatch, tmp_path)
     abo = noeud.abonnements["ground_truth/odom"]
     recu = []
-    noeud.sel.bugs.mesurer = lambda *a: recu.append(a[:2])
+    noeud.sel.bugs.mesurer = lambda *a: recu.append(a[:2] + a[3:])
     v = types.SimpleNamespace(linear=types.SimpleNamespace(x=-0.3, y=0.4), angular=types.SimpleNamespace(z=-0.2))
     abo.rappel(types.SimpleNamespace(twist=types.SimpleNamespace(twist=v)))
-    assert recu == [(0.5, -0.2)]
+    assert recu == [(0.5, -0.2, -0.3)]
     del noeud.sel.bugs                      # mode dégradé (RelaisSeul) : ignorée, sans exception
     abo.rappel(types.SimpleNamespace(twist=types.SimpleNamespace(twist=v)))
 
@@ -631,3 +1302,317 @@ def test_le_node_branche_la_bouche_latchee_et_l_inventaire():
         assert re.search(r'^CHAT_STATE_TOPIC = "chat_state"$', f.read(), re.M)
     assert ["Odometry", "ODOM_TOPIC", "self._on_odom", "10"] in abonnements
     assert affectations["self.sel.bugs.inventaire"] == "inventaire.acceptes"
+
+
+# ================================================================ la parole pendant le bug (B5d, étude bugs §11.5)
+# Mutations à voir rougir : consigne envoyée à l'annonce, sans l'avance, deux fois, après une coupure, une parole ou
+# une fin ; le bug coupé par sa propre phrase.
+def consignes(out):
+    return [(o[0], o[3]) for o in out if o[1] == "consigne_bug"]
+
+
+def seulement(nom, **kw):
+    sel = repos(**kw)
+    sel.bugs.inventaire = tuple(b for b in sel.bugs.inventaire if b.id == nom)
+    return sel
+
+
+@pytest.mark.parametrize("nom,instant", [
+    ("coupure", 10.5),          # lancé à 6,0 ; voix à 6,5 s, 2 s d'avance
+    ("tete_figee", 7.0), ("faux_redemarrage", 12.6),
+    ("mise_a_jour", 6.1), ("tic", 6.1),      # l'avance passe avant le début : tout de suite (tick suivant)
+])
+def test_sa_consigne_part_a_l_avance_une_seule_fois(nom, instant):
+    out = jouer(seulement(nom), 60.0)
+    assert consignes(out) == [(instant, nom)]
+    assert [(t, p["sequence"]) for t, p in journal(out, "consigne_bug")] == [(instant, nom)]
+
+
+def test_la_consigne_du_bug_de_la_page_prend_le_meme_chemin():
+    for allume in (True, False):
+        out = jouer(repos(allume=allume), 18.0, [(1.0, lancer_a_la_main()), (17.0, lancer_a_la_main(""))])
+        assert [o for o in out if o[1] == "consigne_bug"] == [(5.5, "consigne_bug", (
+            "Tu as eu un trou noir. Tu ne sais plus où tu es, ni depuis quand. Tu soupçonnes quelqu'un du public de "
+            "t'avoir débranché exprès."), "coupure")]
+
+
+def test_sans_consigne_il_se_joue_muet():
+    out = jouer(repos(), 12.0)
+    assert animations(out) == [(6.0, "begaiement")] and consignes(out) == []
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+@pytest.mark.parametrize("coupe", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t),
+    lambda s, t: s.sur_chat_move_bouche("stop", t),
+    lambda s, t: s.sur_corps_sur(VERROU, t),
+    lambda s, t: s.sur_parole("dis donc", t),            # ne coupe pas celui de la page, mais sa consigne tombe
+    lambda s, t: s.sur_animation_state("moon-walk", t),
+], ids=["stop_console", "stop_voix", "arret_urgence", "parole", "autre_sequence"])
+def test_coupe_ou_interrompu_avant_l_heure_il_ne_dit_rien(page, coupe):
+    """Au tick même où la consigne est due (10,5 ; 5,5 pour la page), la coupure passe devant."""
+    evs = [(1.0, lancer_a_la_main()), (5.5, coupe)] if page else [(10.5, coupe)]
+    assert consignes(jouer(repos(allume=False) if page else seulement("coupure"), 20.0, evs)) == []
+
+
+def test_un_bug_de_la_page_sous_un_stop_ne_dit_rien():
+    sel = repos(allume=False)
+    out = jouer(sel, 20.0, [(1.0, lambda s, t: s.sur_console({"cmd": "stop"}, t)), (8.0, lancer_a_la_main("tic"))])
+    assert animations(out) == [(8.0, False)] and consignes(out) == []
+
+
+def test_relance_sous_le_meme_nom_la_consigne_repart_de_zero():
+    out = jouer(repos(allume=False), 25.0, [(1.0, lancer_a_la_main()), (4.0, lancer_a_la_main())])
+    assert consignes(out) == [(8.5, "coupure")]
+
+
+@pytest.mark.parametrize("page", [False, True], ids=["le_sien", "la_page"])
+def test_sa_propre_phrase_ne_coupe_pas_son_bug(page):
+    """P8 : chat_state pendant le bug ne fait rien."""
+    etats = [(t, lambda s, t, e=e: s.sur_chat_state(e, t)) for t, e in (
+        (11.0, "thinking"), (12.5, "speaking"), (17.0, "listening"))]
+    evs = etats + ([(8.0, lancer_a_la_main()), (24.0, lancer_a_la_main(""))] if page else [])
+    out = jouer(repos(allume=False) if page else seulement("coupure"), 40.0, evs)
+    assert False not in [a for _, a in animations(out)]
+    assert jeux(out)[-1] == ((24.0 if page else 22.0), "fini")
+
+
+def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
+    noeud = lancer_node(monkeypatch, tmp_path)
+    noeud.sel.sorties.append(("consigne_bug", "Tu râles.", "tic"))
+    noeud._vider()
+    assert [m.msg for m in noeud.publishers["chat_prompt"].messages] == [
+        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']
+
+
+# ================================================================ curseur de vitesse à 0 : aucun bug (R10) [sécurité]
+@pytest.mark.parametrize("route", ["on", "arrived", "off"])
+def test_curseur_a_0_un_bug_de_la_page_est_coupe_des_qu_il_est_vu(route):
+    """La route quittée, plus rien ne tenait ses roues. Coupé au message même, sans halte ni arrêt demandé."""
+    sel = repos(allume=False)
+    sel.sur_seance(EN_ROUTE, 0.0)
+    sel.sur_route_state(route, 0.0)
+    curseur(sel, 0.5, valeur=0.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False) and [s for s in sorties if s[0] == "chat_move"] == []
+    assert [s[2]["pourquoi"] for s in sorties if s[0] == "journal"] == [
+        "BUG JOUÉ coupé : le curseur de vitesse est à 0"]
+    assert suivre(sel, 30.1, 30.5) == []
+
+
+def test_curseur_a_0_il_n_en_choisit_aucun_jusqu_a_ce_que_david_le_remonte():
+    out = jouer(repos(), 60.0, [(1.0, lambda s, t: curseur(s, t, valeur=0.0)),
+                                (30.0, lambda s, t: curseur(s, t, valeur=0.4))])
+    assert "bug" not in [a for t, a, _ in decisions(out) if t < 30.0]
+    assert [b for _, b in animations(out)] == ["begaiement"] and animations(out)[0][0] > 30.0
+
+
+@pytest.mark.parametrize("dernier", [{}, {"valeur": None}, {"valeur": "0,5"}, {"valeur": float("nan")}],
+                         ids=["absente", "nulle", "texte", "nan"])
+def test_curseur_illisible_la_derniere_valeur_connue_reste(dernier):
+    for connue, coupe in ((0.0, True), (0.4, False)):
+        sel = repos(allume=False)
+        curseur(sel, 0.5, valeur=connue)
+        curseur(sel, 1.0, **dernier)
+        sel.vider_sorties()
+        sel.sur_animation_state("coupure", 30.0)
+        assert (("animation", False) in sel.vider_sorties()) is coupe
+
+
+def test_curseur_jamais_dit_ne_bloque_pas():
+    sel = repos(allume=False)
+    curseur(sel, 0.5)               # un geste sans valeur : on ne sait pas où il est
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)
+    assert ("animation", False) not in sel.vider_sorties()
+
+
+def test_curseur_mis_a_0_en_plein_bug_puis_relance_de_la_page():
+    """Le geste coupe celui qui joue ; relancé, il est coupé de nouveau."""
+    sel = repos(allume=False)
+    sel.sur_animation_state("coupure", 10.0)
+    curseur(sel, 12.0, valeur=0.0)
+    assert suivre(sel, 12.1, 12.5) == [(12.1, False)]
+    sel.sur_animation_state("", 12.6)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 20.0)
+    assert sel.vider_sorties()[0] == ("animation", False)
+
+
+# ================================================================ Route OFF, pilote de route mort (T195) [sécurité]
+@pytest.mark.parametrize("ordre", ["off", '"off"', "false", "0"])
+@pytest.mark.parametrize("page", [True, False], ids=["page", "le_sien"])
+def test_route_off_coupe_le_bug_sans_attendre_le_pilote_de_route(monkeypatch, tmp_path, page, ordre):
+    """Seul l'ordre arrive : ni cause ni état, route_driver est mort. « on » et « restart » ne coupent rien."""
+    noeud = lancer_node(monkeypatch, tmp_path)
+    sel = repos(allume=not page)
+    noeud.sel = sel
+    if not page:
+        jouer(sel, 7.0)                              # le sien, en scène depuis 6,0 s
+    else:
+        sel.sur_animation_state("begaiement", 6.0)
+    sel.vider_sorties()
+    monkeypatch.setattr(time, "monotonic", lambda: 7.0)
+    abo = noeud.abonnements["route"]
+    for autre in ("on", "restart"):
+        abo.rappel(types.SimpleNamespace(msg=autre))
+    assert suivre(sel, 7.1, 7.3) == []
+    monkeypatch.setattr(time, "monotonic", lambda: 7.4)
+    abo.rappel(types.SimpleNamespace(msg=ordre))
+    assert suivre(sel, 7.5, 7.7) == [(7.5, False)]
+
+
+def test_un_off_sur_route_ne_vient_jamais_de_didier():
+    """La halte et l'abandon d'un geste passent par route_goto : dans le régisseur, seul le « off » de David redit
+    (_redire_off) en publie un. Un second émetteur couperait les bugs de Didier."""
+    sources = {}
+    for paquet in ("didier_rehearsal", "didier_jeu", "didier_vision", "didier_core", "telecommande_core"):
+        for chemin in pathlib.Path(MONO, "packages", paquet, paquet).rglob("*.py"):
+            texte = chemin.read_text(encoding="utf-8")
+            if re.search(r'create_publisher\(\w+, (?:ROUTE_CMD_TOPIC|"route")', texte):
+                sources[chemin.name] = texte
+    assert sorted(sources) == ["director_node.py"]
+    regisseur = ast.parse(sources["director_node.py"])
+    emetteurs = {f.name: ast.unparse(a.keywords[0].value) for f in ast.walk(regisseur) if isinstance(f, ast.FunctionDef)
+                 for c in ast.walk(f) if isinstance(c, ast.Call) and ast.unparse(c.func) == "self.pub_route.publish"
+                 for a in c.args}
+    assert emetteurs == {"_envoyer_on": "'on'", "_redire_off": "'off'"}
+
+
+# ================================================================ fichier ajouté ou modifié en marche (T196) [sécurité]
+def test_un_bug_ajoute_ou_modifie_apres_le_demarrage_est_surveille(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    dossier = tmp_path / "json" / "sequences" / "bugs-joues"
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    lectures = []
+    vraie = noeud._relire_bugs.__globals__["bugs_joues"]
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "bugs_joues", lambda d: lectures.append(d) or vraie(d))
+    bugs, joues = noeud.sel.bugs, []
+    monkeypatch.setattr(time, "monotonic", lambda: 100.0)
+
+    def en_scene(nom):
+        noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg=json.dumps(nom)))
+        joues.append(nom)
+        b = bugs.a_la_main(100.0)
+        return b and (b.id, b.duree_s)
+    assert en_scene("tic") == ("tic", 4.0) and en_scene("parle") is None and lectures == []     # rien n'a changé
+
+    tic = json.loads((dossier / "tic.json").read_text())
+    (dossier / "neuf.json").write_text(json.dumps(tic))
+    (dossier / "tic.json").write_text(json.dumps(dict(tic, duration=8000, right_arm=[[0, "stop"]])))
+    assert en_scene("neuf") == ("neuf", 4.0) and en_scene("tic") == ("tic", 8.0) and len(lectures) == 1
+
+    (dossier / "neuf.json").unlink()                 # animations_node l'a encore en mémoire
+    (dossier / "tic.json").write_text("{")
+    assert en_scene("neuf") == ("neuf", 30.0) and en_scene("tic") == ("tic", 30.0) and len(lectures) == 2
+    assert {"neuf", "tic"}.isdisjoint(b.id for b in bugs.inventaire)      # surveillés, plus jamais proposés
+
+
+def test_un_bug_refuse_des_le_demarrage_est_coupe_comme_les_autres(monkeypatch, tmp_path):
+    """Un son absent suffit à le faire refuser ; animations_node le joue quand même à la demande."""
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    fichier = tmp_path / "json" / "sequences" / "bugs-joues" / "tic.json"
+    fichier.write_text(json.dumps(dict(json.loads(fichier.read_text()), audios=[[0, "absent.wav"]])))
+    sel = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences")).sel
+    assert "tic" not in [b.id for b in sel.bugs.inventaire]
+    sel.bugs.stop(1.0, de_david=True)
+    sel.vider_sorties()
+    sel.sur_animation_state("tic", 10.0)
+    sel.tick(10.1)
+    assert ("animation", False) in sel.vider_sorties()
+
+
+def test_un_inventaire_rate_au_demarrage_est_relu(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    registre = tmp_path / "json" / "expressions.json"
+    bon = registre.read_text()
+    registre.write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert noeud.sel.bugs.inventaire == () and "tic" in noeud.sel.bugs.surveilles
+    registre.write_text(bon)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+
+
+def test_dossier_des_bugs_illisible_l_etat_de_la_sequence_arrive_quand_meme(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+
+    def casse(_):
+        raise RuntimeError("disque")
+    monkeypatch.setitem(noeud._relire_bugs.__globals__, "fichiers_bugs", casse)
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"tic"'))
+    assert noeud.sel.animation_state == "tic" and [b.id for b in noeud.sel.bugs.inventaire] == BUGS
+
+
+# ================================================================ sélecteur relancé (T194) [sécurité]
+# Mutations à voir rougir : l'arrêt posé ou le curseur pas lu au premier état ; lu aux suivants aussi.
+def relance(etat):
+    """Sélecteur neuf, route quittée : il ne sait rien d'autre que l'état latché du régisseur."""
+    sel = fabriquer()
+    sel.bugs.inventaire = bugs_joues(SEQUENCES, "/absent").acceptes
+    sel.sur_seance(etat, 0.0)
+    sel.sur_route_state("arrived", 0.0)
+    sel.sur_corps_sur(ARME, 0.0)
+    return sel
+
+
+def vu_en_scene(sel, t):
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", t)
+    coupe = ("animation", False) in sel.vider_sorties()
+    sel.sur_animation_state("", t + 0.1)
+    return coupe
+
+
+def test_relance_sous_un_arret_pose_aucun_bug_avant_le_go_de_david():
+    sel = relance({"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_seance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # l'arrêt levé sans son go ne suffit pas
+    sel.sur_console({"cmd": "go"}, 30.0)
+    assert vu_en_scene(sel, 40.0) is False
+
+
+def test_relance_curseur_a_0_aucun_bug_jusqu_a_ce_que_david_le_releve():
+    sel = relance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": True})
+    assert vu_en_scene(sel, 10.0) is True
+    sel.sur_console({"cmd": "go"}, 15.0)
+    assert vu_en_scene(sel, 20.0) is True           # un go ne relève pas le curseur
+    curseur(sel, 25.0, valeur=0.4)
+    assert vu_en_scene(sel, 30.0) is False
+
+
+def test_seul_le_premier_etat_lisible_vaut_un_stop_de_david():
+    """Un arrêt posé ensuite, par Didier lui-même, ne l'interdit pas ; un état illisible ne compte pas."""
+    libre = {"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False}
+    pose = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False}
+    sel = relance(libre)
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is False
+    sel = relance("illisible")
+    sel.sur_seance(pose, 5.0)
+    assert vu_en_scene(sel, 10.0) is True
+
+
+def test_le_node_en_mode_degrade_connait_les_bugs_du_dossier(monkeypatch, tmp_path):
+    """Un JSON illisible fait tomber le sélecteur, pas la liste des noms."""
+    shutil.copytree(MONO + "/data/json/sequences/bugs-joues", tmp_path / "json" / "sequences" / "bugs-joues")
+    (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert type(noeud.sel).__name__ == "RelaisSeul" and sorted(noeud.sel.bugs_connus) == BUGS
+    (tmp_path / "json" / "sequences" / "bugs-joues" / "neuf.json").write_text("{")
+    noeud.abonnements["animation_state"].rappel(types.SimpleNamespace(msg='"neuf"'))
+    assert "neuf" in noeud.sel.bugs_connus           # ajouté ensuite (T196)
+
+
+def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():
+    """Fumée du 26/12 : l'ennui montait pendant le bug, une expression partait 1 s après le STOP de David."""
+    sel = repos(allume=False)
+    out = jouer(sel, 14.0, [(1.0, lambda s, t: s.sur_animation_state("coupure", t)),
+                            (9.0, lambda s, t: s.sur_console({"cmd": "stop"}, t))])
+    noms = [(o[0], o[2]) for o in out if o[1] == "animation"]
+    assert (9.0, False) in noms
+    assert [t for t, n in noms if n] and min(t for t, n in noms if n) >= 12.0

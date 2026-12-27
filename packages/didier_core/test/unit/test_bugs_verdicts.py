@@ -1,8 +1,11 @@
-"""Verdicts B1 à B7 de l'épreuve `bugs` de la fumée (machines/sim/bugs_verdicts.py, lot B2 bis),
-sans ROS : un cas vert et un cas rouge pour chacun, valeurs écrites à la main.
+"""Verdicts B1 à B10 et R1 à R6 de l'épreuve `bugs` de la fumée (machines/sim/bugs_verdicts.py, lots B2 bis
+et B5e), sans ROS : cas vert, cas rouge et limite, mesures écrites à la main.
 
-Le bug d'essai `essai` dure 4 s, de t = 10 à t = 14 ; il joue un son de 1 s à t = 10,5.
+Le bug d'essai `essai` dure 4 s, de t = 10 à t = 14 ; il joue un son de 1 s à t = 10,5 et pivote de 10,8 à 11,8
+(1 rad/s, donc 57°) puis revient de 12,0 à 13,0.
 """
+import json
+import math
 import sys
 from pathlib import Path
 
@@ -17,7 +20,33 @@ REPOS = {"neck": 0.9, "left_arm": 0.9, "right_arm": 0.9}
 PARTI = {"neck": 30.0, "left_arm": 0.9, "right_arm": -82.0}
 
 
-def releve(retour=14.3, fin=14.0, son_lance=True, corps=PARTI):
+def mouvement(profil, debut=9.0, fin=17.0, pas=0.05):
+    """(poses, vitesses, consignes) à 20 Hz d'un robot qui suit `profil(t) -> (vx, w)` : pivot autour de
+    l'essieu, 10 cm devant base_link."""
+    poses, vitesses, cmd = [], [], []
+    x, y, cap = 1.0, 2.0, 0.0                     # l'essieu ; cap en radians
+    for i in range(int(round((fin - debut) / pas)) + 1):
+        t = round(debut + i * pas, 3)
+        vx, w = profil(t)
+        poses.append((t, x - 0.1 * math.cos(cap), y - 0.1 * math.sin(cap), (math.degrees(cap) + 180) % 360 - 180))
+        vitesses.append((t, vx, w))
+        cmd.append((t, vx, w))
+        cap += w * pas
+        x, y = x + vx * pas * math.cos(cap), y + vx * pas * math.sin(cap)
+    return poses, vitesses, cmd
+
+
+def aller_retour(t):
+    return (0.0, 1.0) if 10.8 <= t < 11.8 else (0.0, -1.0) if 12.0 <= t < 13.0 else (0.0, 0.0)
+
+
+def avec(r, profil):
+    r.poses, r.vitesses, r.cmd = mouvement(profil)
+    r.demande = list(r.cmd)
+    return r
+
+
+def releve(retour=14.3, fin=14.0, son_lance=True, corps=PARTI, profil=aller_retour):
     """Un bug réussi : corps parti de 10,2 jusqu'à `retour`, visage et rubans à l'alerte jusqu'à la fin."""
     r = v.Releve()
     r.etats = [(5.0, ""), (10.0, "essai"), (fin, "")]
@@ -27,8 +56,7 @@ def releve(retour=14.3, fin=14.0, son_lance=True, corps=PARTI):
     r.lumieres = [(9.0, "stop"), (10.1, "color cycle"), (fin, "stop")]
     r.audios = [(10.5, "a.wav")]
     r.charges = [(10.52, "a.wav")] if son_lance else []
-    r.poses = [(t, 1.0, 2.0, 90.0) for t in pas]
-    return r
+    return avec(r, profil)
 
 
 def test_b1_vert_et_rouge():
@@ -75,19 +103,274 @@ def test_b3_vert_et_rouge():
     assert bon is False and "rubans : rien" in detail
 
 
-def test_b4_vert_et_rouge():
+def tourne(angle_deg, retour_deg=None, derive_ms=0.0):
+    """Profil : `angle_deg` en 1 s à partir de 10,5, puis `retour_deg` (défaut : autant en sens inverse)."""
+    retour_deg = -angle_deg if retour_deg is None else retour_deg
+    def profil(t):
+        if 10.5 <= t < 11.5:
+            return derive_ms, math.radians(angle_deg)
+        if 12.0 <= t < 13.0:
+            return 0.0, math.radians(retour_deg)
+        return 0.0, 0.0
+    return profil
+
+
+def test_vitesse_entre_et_cap_deplie():
+    vx, w = v.vitesse_entre((0.0, 0.0, 179.0), (0.0, 0.0, -179.0), 0.1)
+    assert vx == 0.0 and w == pytest.approx(math.radians(20.0))
+    assert v.vitesse_entre((0.0, 0.0, 90.0), (0.0, 0.03, 90.0), 0.1)[0] == pytest.approx(0.3)
+    assert v.cap_deplie([(0, 0, 0, c) for c in (170.0, -170.0, -10.0, 110.0, -130.0)]) == [0.0, 20.0, 180.0, 300.0, 420.0]
+
+
+def test_l_essieu_du_banc_est_celui_de_la_sim():
+    conf = (SIM / "robot" / "corps_sur.yaml").read_text(encoding="utf-8")
+    assert "x_essieu: {:.2f}".format(v.X_ESSIEU_M) in conf
+
+
+def test_b4_vert_meme_en_demi_tour():
+    """Un demi-tour autour de l'essieu écarte base_link de 20 cm : ce n'est pas s'éloigner."""
+    r = releve(profil=tourne(180.0))
+    bon, detail = v.b4_les_roues_jouent(r, 10.0, 14.0)
+    assert bon is True, detail
+
+
+def test_b4_un_tour_complet_finit_a_son_cap():
+    assert v.b4_les_roues_jouent(releve(profil=tourne(180.0, 180.0)), 10.0, 14.0)[0] is True
+
+
+@pytest.mark.parametrize("profil, motif", [
+    (tourne(19.0), "tourne de 19°"),                       # sous les 20°
+    (tourne(60.0, -39.0), "finit à 21.0°"),                # reste de travers
+    (tourne(30.0, derive_ms=0.2), "essieu à 0.198 m"),     # il a avancé
+    (lambda t: (0.0, 0.7) if t >= 10.5 else (0.0, 0.0), "bouge encore à la fin"),
+])
+def test_b4_rouge(profil, motif):
+    bon, detail = v.b4_les_roues_jouent(releve(profil=profil), 10.0, 14.0)
+    assert bon is False and motif in detail
+
+
+def test_b4_limites():
+    assert v.b4_les_roues_jouent(releve(profil=tourne(20.01)), 10.0, 14.0)[0] is True
+    assert v.b4_les_roues_jouent(releve(profil=tourne(60.0, -40.01)), 10.0, 14.0)[0] is True
+    assert v.b4_les_roues_jouent(releve(profil=tourne(30.0, derive_ms=0.149)), 10.0, 14.0)[0] is True
+
+
+def test_b4_sans_mesure_n_est_jamais_vert():
     r = releve()
-    r.roues = [(11.0, 0.0, 0.0)]
-    assert v.b4_il_ne_roule_pas(r, 10.0, 14.0)[0] is True
-    r.roues = [(11.0, 0.0, 0.2)]                                     # une consigne de pivot
-    assert v.b4_il_ne_roule_pas(r, 10.0, 14.0)[0] is False
-    r = releve()
-    r.poses.append((12.0, 1.05, 2.0, 90.0))                          # 5 cm
-    assert v.b4_il_ne_roule_pas(r, 10.0, 14.0)[0] is False
-    r.poses = [(11.0, 1.0, 2.0, 179.0), (12.0, 1.0, 2.0, -178.0)]    # 3° de cap
-    assert v.b4_il_ne_roule_pas(r, 10.0, 14.0)[0] is False
     r.poses = []
-    assert v.b4_il_ne_roule_pas(r, 10.0, 14.0)[0] is False
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is None
+    r = releve()
+    r.poses = [p for p in r.poses if p[0] < 12.0]          # la vérité terrain s'arrête en route
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is None
+
+
+SEQUENCE = {"duration": 10000, "wheels": [[0.0, [0, 0]], [0.1, [0.2, -0.2]], [0.12, [0.2, -0.2]],
+                                          [0.13, [0, 0]], [0.3, [-0.2, 0.2]], [0.4, [0, 0]]]}
+
+
+def test_pivots_lus_du_fichier():
+    assert v.pivots(SEQUENCE) == [(1.0, pytest.approx(1.3)), (3.0, 4.0)]
+    assert v.instant_pivot(SEQUENCE) == (3.5, 4.0)                  # le premier d'au moins 0,5 s
+    assert v.instant_pivot(SEQUENCE, 0.3)[0] == pytest.approx(1.15)
+    assert v.instant_pivot(SEQUENCE, 5.0) == (3.5, 4.0)             # aucun assez long : le plus long
+    assert v.reste_a_pivoter(SEQUENCE, 3.5) == pytest.approx(0.5)
+
+
+def test_les_vrais_bugs_ont_un_instant_de_pivot():
+    for f in sorted((SIM.parents[1] / "data/json/sequences/bugs-joues").glob("*.json")):
+        sequence = json.loads(f.read_text(encoding="utf-8"))
+        instant, fin = v.instant_pivot(sequence)
+        assert any(a <= instant < b == fin for a, b in v.pivots(sequence)), f.name
+        assert fin < sequence["duration"] / 1000.0
+
+
+def test_roues_a_zero():
+    immobile = releve(profil=lambda t: (0.0, 0.0))
+    assert v.roues_a_zero(immobile, 10.0, 14.0, 0.5)[0] is True
+    bon, detail = v.roues_a_zero(releve(), 10.0, 14.0, 0.5)
+    assert bon is False and "aux moteurs" in detail and "bouge encore" in detail and "cap changé" in detail
+    # Une consigne aux moteurs sans mouvement reste un rouge ; un mouvement sans consigne aussi.
+    r = releve(profil=lambda t: (0.0, 0.0))
+    r.cmd = [(11.0, 0.0, 0.2)]
+    assert "aux moteurs" in v.roues_a_zero(r, 10.0, 14.0, 0.5)[1]
+    r.cmd = [(10.2, 0.0, 0.2)]                              # la dernière envoyée reste celle-là
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5)[0] is False
+    r = releve()
+    r.cmd = []
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5)[0] is False
+    r.poses = r.vitesses = []
+    assert v.roues_a_zero(r, 10.0, 14.0, 0.5)[0] is None
+
+
+def test_roues_pivotent():
+    r = releve()
+    assert v.roues_pivotent(r, 10.8, 13.0)[0] is True
+    assert v.roues_pivotent(releve(profil=tourne(30.0, derive_ms=0.2)), 10.0, 14.0)[0] is False   # il avance
+    assert v.roues_pivotent(releve(profil=lambda t: (0.0, 0.0)), 10.0, 14.0)[0] is False
+    assert v.roues_pivotent(releve(profil=lambda t: (0.0, 0.19)), 10.0, 14.0)[0] is False         # sous 0,2 rad/s
+    r.cmd = []
+    assert v.roues_pivotent(r, 10.0, 14.0)[0] is None
+
+
+def geste(arret=10.4, lance=True, pendant=0.0, apres=0.0):
+    """Il avance à 0,2 m/s, le bug « essai » (pivots de 10,8 à 13,0) est lancé à 10,0, le geste s'arrête à
+    `arret` ; `pendant` : avance pendant les pivots ; `apres` : rotation une fois le bug fini."""
+    def profil(t):
+        if t < arret:
+            return 0.2, 0.0
+        if t >= 14.0:
+            return 0.0, apres
+        vx, w = aller_retour(t)
+        return (pendant if w else 0.0), w
+    r = releve(profil=profil)
+    if not lance:
+        r.etats = []
+    return r
+
+
+def r3(r):
+    return v.r3_geste(r, "essai", 10.0, 4.0, 0.8)
+
+
+def test_r3_geste():
+    assert r3(geste())[0] is True, r3(geste())
+    for faux, motif in ((geste(arret=10.7), "avant le pivot"), (geste(pendant=0.1), "pendant"),
+                        (geste(apres=0.7), "après")):
+        bon, detail = r3(faux)
+        assert bon is False and detail.startswith(motif), detail
+    assert r3(geste(arret=9.0))[0] is None        # le geste ne roulait pas
+    assert r3(geste(lance=False))[0] is None
+    sans_roues = releve(profil=lambda t: (0.2, 0.0) if t < 10.4 else (0.0, 0.0))
+    assert r3(sans_roues)[0] is False
+    coupe_court = geste()
+    coupe_court.etats = [(5.0, ""), (10.0, "essai"), (11.0, "")]
+    assert r3(coupe_court)[0] is False
+
+
+def test_b4_ramene_le_cap_a_l_heure_vraie():
+    """Un tour complet ne mesure que 306° dans une sim à 85 %."""
+    r = releve(profil=tourne(153.0, 153.0))
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+    r.temps_sim = [(p[0], 100.0 + 0.85 * p[0]) for p in r.poses]
+    bon, detail = v.b4_les_roues_jouent(r, 10.0, 14.0)
+    assert bon is True and "finit à 0.0°" in detail and "sim à 85%" in detail
+    r = releve(profil=tourne(60.0, -20.0))        # de travers : une sim lente ne l'excuse pas
+    r.temps_sim = [(p[0], 0.85 * p[0]) for p in r.poses]
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+
+
+BUGS_JOUES = SIM.parents[1] / "data" / "json" / "sequences" / "bugs-joues"
+
+
+def test_rotation_nette_des_bugs():
+    nettes = {f.stem: v.rotation_nette(json.loads(f.read_text(encoding="utf-8"))) for f in BUGS_JOUES.glob("*.json")}
+    assert nettes.pop("mise_a_jour") == pytest.approx(363.8, abs=0.1)
+    assert len(nettes) == 6 and all(abs(n) < 0.5 for n in nettes.values()), nettes
+
+
+def test_b4_un_tour_sans_retour_a_droit_au_glissement():
+    r = releve(profil=tourne(167.0, 167.0))                                       # 334° : 26° de travers
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0)[0] is False
+    assert v.b4_les_roues_jouent(r, 10.0, 14.0, 363.8)[0] is True
+    assert v.b4_les_roues_jouent(releve(profil=tourne(156.0, 156.0)), 10.0, 14.0, 363.8)[0] is False    # 48°
+
+
+def test_les_crans_de_mise_a_jour_tiennent_sur_le_pas_des_animations():
+    """Lu tous les 50 ms, un cran de 0,524 s était joué 0,50 ou 0,55 s selon l'instant du départ, les huit
+    pareil : 349° ou 378° d'une fois à l'autre (mesuré le 26/12)."""
+    for debut, fin in v.pivots(json.loads((BUGS_JOUES / "mise_a_jour.json").read_text(encoding="utf-8"))):
+        pas = (fin - debut) / 0.05
+        assert pas == pytest.approx(round(pas), abs=1e-3), (debut, fin)
+
+
+def coupure_en_pivot(arret):
+    return releve(profil=lambda t: (0.0, 1.0) if 10.8 <= t < arret else (0.0, 0.0))
+
+
+def test_r4_r5_coupe_en_plein_pivot():
+    assert v.r_coupe_en_pivot(coupure_en_pivot(11.4), 11.2, 14.0)[0] is True
+    assert v.r_coupe_en_pivot(coupure_en_pivot(11.69), 11.2, 14.0)[0] is True
+    assert v.r_coupe_en_pivot(coupure_en_pivot(11.9), 11.2, 14.0)[0] is False
+    r = coupure_en_pivot(11.4)
+    r.cmd.append((13.0, 0.0, 0.7))                         # un pivot plus loin dans le fichier repart
+    assert v.r_coupe_en_pivot(r, 11.2, 14.0)[0] is False
+    bon, detail = v.r_coupe_en_pivot(coupure_en_pivot(11.4), 9.5, 14.0)
+    assert bon is False and "ne pivotait pas" in detail
+
+
+def test_r6_sous_stop():
+    assert v.r6_sous_stop(releve(profil=lambda t: (0.0, 0.0)), "essai", 9.9, 13.0)[0] is True
+    assert v.r6_sous_stop(releve(), "essai", 9.9, 13.0)[0] is False
+    r = releve(profil=lambda t: (0.0, 0.0))
+    r.etats = []
+    assert v.r6_sous_stop(r, "essai", 9.9, 13.0)[0] is None
+
+
+def en_route(arret=10.6, repart=25.0, pivot=aller_retour):
+    """Sur sa route à 0,2 m/s, le bug « essai » de 10 à 14."""
+    r = releve()
+    def profil(t):
+        if t < arret or t >= repart:
+            return 0.2, 0.0
+        return pivot(t)
+    r.poses, r.vitesses, r.cmd = mouvement(profil, fin=70.0)
+    return r
+
+
+def test_b8_vert():
+    bon, detail = v.b8_il_pile(en_route(), "essai", 10.0, 0.8)
+    assert bon is True, detail
+
+
+@pytest.mark.parametrize("r, motif", [
+    (en_route(arret=11.1, pivot=lambda t: aller_retour(t - 1.0)), "à zéro après 1.10 s"),
+    (en_route(arret=10.9), "après le premier pivot"),
+    (en_route(pivot=lambda t: (0.0, 0.0)), "ne pivote pas vraiment"),
+    (en_route(repart=99.0), "ne repart pas seul"),
+    (en_route(repart=60.0), "ne repart pas seul"),                # 46 s après la fin
+])
+def test_b8_rouge(r, motif):
+    bon, detail = v.b8_il_pile(r, "essai", 10.0, 0.8)
+    assert bon is False and motif in detail
+
+
+def test_b8_limite_et_non_mesure():
+    assert v.b8_il_pile(en_route(repart=59.0), "essai", 10.0, 0.8)[0] is True
+    assert v.b8_il_pile(releve(), "essai", 10.0, 0.8)[0] is None          # il ne roulait pas
+
+
+def parle(*instants):
+    r = releve()
+    r.consignes = [(t, "essai") for t in instants]
+    return r
+
+
+def test_b9():
+    assert v.b9_il_en_parle(parle(11.0), "essai", 9.9, 3000, 2.0, 4.0)[0] is True
+    assert v.b9_il_en_parle(parle(11.49), "essai", 9.9, 3000, 2.0, 4.0)[0] is True
+    assert v.b9_il_en_parle(parle(11.6), "essai", 9.9, 3000, 2.0, 4.0)[0] is False
+    assert v.b9_il_en_parle(parle(10.1), "essai", 9.9, 0, 2.0, 4.0)[0] is True       # au plus tôt
+    assert v.b9_il_en_parle(parle(), "essai", 9.9, 3000, 2.0, 4.0)[0] is False
+    assert v.b9_il_en_parle(parle(11.0, 11.1), "essai", 9.9, 3000, 2.0, 4.0)[0] is False
+    assert v.b9_il_en_parle(parle(), "essai", 9.9, None, 2.0, 4.0)[0] is True
+    assert v.b9_il_en_parle(parle(11.0), "essai", 9.9, None, 2.0, 4.0)[0] is False
+
+
+def obstacle(**champs):
+    r = releve(profil=lambda t: (0.0, 0.0))
+    r.demande = [(11.0, 0.0, 0.7)]
+    for nom, valeur in champs.items():
+        setattr(r, nom, valeur)
+    return r
+
+
+def test_b10():
+    assert v.b10_il_ne_force_pas(obstacle(), "essai", 9.9, 4.0)[0] is True
+    assert v.b10_il_ne_force_pas(obstacle(cmd=[(11.0, 0.0, 0.3)]), "essai", 9.9, 4.0)[0] is False
+    assert v.b10_il_ne_force_pas(releve(), "essai", 9.9, 4.0)[0] is False
+    assert v.b10_il_ne_force_pas(obstacle(demande=[]), "essai", 9.9, 4.0)[0] is None
+    court = obstacle(etats=[(5.0, ""), (10.0, "essai"), (11.5, "")])
+    assert v.b10_il_ne_force_pas(court, "essai", 9.9, 4.0)[0] is False
 
 
 def test_b5_vert():
@@ -142,9 +425,10 @@ def test_tronque_par_une_sequence_de_repos():
     assert v.tronque(court, "essai", 9.9, 4.0) is None
 
 
-def coupe(retour=12.4, son_coupe=True, etats_apres=()):
-    """Coupé à t = 12 : « stop » au son, corps revenu à `retour`."""
-    r = releve(retour=retour, fin=12.05)
+def coupe(retour=12.4, son_coupe=True, etats_apres=(), roues_zero=12.2):
+    """Coupé à t = 12 en plein pivot : « stop » au son, roues arrêtées à `roues_zero`, corps revenu à
+    `retour`."""
+    r = releve(retour=retour, fin=12.05, profil=lambda t: (0.0, 1.0) if 11.0 <= t < roues_zero else (0.0, 0.0))
     r.etats.extend(etats_apres)
     if son_coupe:
         r.audios.append((12.02, "stop"))
@@ -159,6 +443,8 @@ def test_b6_vert():
 @pytest.mark.parametrize("r, motif", [
     (coupe(retour=13.3), "pas au repos en 1 s"),                     # 1,3 s : trop lent
     (coupe(son_coupe=False), "aucun « stop »"),
+    (coupe(roues_zero=12.7), "roues : "),                            # 0,7 s : trop lent
+    (coupe(roues_zero=11.5), "ne pivotait pas"),
     (releve(fin=11.0, retour=11.1), "fini avant la coupure"),
     (v.Releve(), "il n'a pas démarré"),
 ])
@@ -184,6 +470,7 @@ def test_b7_vert():
     ((True, ["tic"], [], 100.0, 102.0, "tic"), "interrupteur éteint, il sort"),
     ((True, [], ["coupure"], 100.0, 102.0, "tic"), "sous le verrou"),
     ((True, [], [], None, None, None), "aucun bug n'est sorti"),
+    ((True, [], [], 100.0, None, "tic"), "sans halte"),
     ((True, [], [], None, 102.0, "tic"), "sans annonce"),
     ((True, [], [], 101.8, 102.0, "tic"), "annoncé 0.2 s avant"),
 ])

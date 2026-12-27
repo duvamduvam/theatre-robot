@@ -338,9 +338,11 @@ def test_valeurs_attendues_du_plan_gravees():
     # T115 (10-11/12) : objets 13 -> 16 (E2 réécrite : approche par étapes à 22 m, refus au-delà de 40 m).
     # T101 (15/12) : objets 16 -> 19 (E5a-c : « viens par ici », aller voir le partenaire de scène).
     # B2 bis (25/12) : + bugs 49 (B1-B6 pour les 8 bugs joués, B7 une fois).
+    # B5e (26/12) : bugs 49 -> 66 (les roues : B1-B6 et B9 par bug ; B7, B8 x2, B10, R1-R6 une fois).
+    # 26/12 soir : 66 -> 59, bras_en_greve supprimé (7 verdicts).
     assert du_plan == {"namespace": 5, "catalogue": 4, "parle": 3, "edition": 13, "machines": 6, "sono": 12,
                        "audio": 10, "corps_sur": 29, "pannes": 12, "chantiers": 12, "a1": 18, "telecommande": 24,
-                       "bugs": 49, "objets": 19, "conversation": 22}
+                       "bugs": 59, "objets": 19, "conversation": 22}
     # Script, motif et délai de chaque épreuve-script (F3, 29/11 : gravés ici, fumee.sh n'est plus).
     assert [(e.id, e.script, e.motif, e.delai_s) for e in PLAN if e.type == "script"] == [
         ("namespace", "validate-namespace.sh", "validate-namespace", 300),

@@ -22,8 +22,9 @@ mouvement automatique au démarrage). Le suivi de personne doit rester OFF
 
 UN SEUL DÉCIDEUR DU CORPS (lot A1, spec docs/spec-A1-selecteur-de-jeu.md §1 ; lot L5-3 : plus
 de mode sans sélecteur, l'argument `jeu` est supprimé). Le régisseur écoute TOUJOURS
-`jeu/chat_move` (le sélecteur didier_jeu), jamais `rehearsal/chat_move` (la bouche, que le
-sélecteur lit par l'ORIGINE de chaque demande : ordres de David exécutés, « stop » toujours
+`jeu/chat_move` (le sélecteur didier_jeu) et, de `rehearsal/chat_move`, le seul « stop » de David
+(T190 : il arrête même sélecteur mort). Le reste de la bouche passe par le sélecteur (il la
+lit par l'ORIGINE de chaque demande : ordres de David exécutés, « stop » toujours
 relayé — lot S1, 25/11). C'est le DÉFAUT du nœud, sans remap. Le sélecteur est aussi le seul à
 produire des écarts de jeu : les lubies écrites au scénario sont supprimées (L5-3b, T55).
 """

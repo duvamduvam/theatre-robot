@@ -453,39 +453,38 @@
     <link name="${side}_arm_link">
       <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/bras_${'gauche' if side == 'left' else 'droit'}.glb"/></geometry></visual></xacro:if>
       <xacro:unless value="${maillages}">
-      <!-- Lame plate. ORIENTATION : la face LARGE regarde l'AVANT (épaisseur selon
-           x, largeur selon y) — c'est ainsi qu'on voit les pales sur les photos de
-           face, et c'est cohérent avec le pivot d'axe y : la pale balaie d'avant en
-           arrière en attaquant l'air par la tranche, comme une rame. -->
+      <!-- Lame plate. ORIENTATION : la face LARGE longe le FLANC (largeur selon x,
+           épaisseur selon y), l'axe du servo la perce de face (docs/pictures/arm-motor.jpg ;
+           David, séance du 26/12). Bras levé, le plat est donc vertical, jamais horizontal. -->
       <visual>
         <origin xyz="0 0 ${-arm_length/2}"/>
-        <geometry><box size="${arm_thickness} ${arm_width} ${arm_length}"/></geometry>
+        <geometry><box size="${arm_width} ${arm_thickness} ${arm_length}"/></geometry>
         <material name="wood"/>
       </visual>
       <!-- Bout arrondi de la pale -->
       <visual>
-        <origin xyz="0 0 ${-arm_length}" rpy="0 ${pi/2} 0"/>
+        <origin xyz="0 0 ${-arm_length}" rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${arm_width/2}" length="${arm_thickness}"/></geometry>
         <material name="wood"/>
       </visual>
       <!-- Épaulement arrondi côté pivot -->
       <visual>
-        <origin rpy="0 ${pi/2} 0"/>
+        <origin rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${arm_width/2}" length="${arm_thickness}"/></geometry>
         <material name="wood"/>
       </visual>
       </xacro:unless>
       <collision>
         <origin xyz="0 0 ${-arm_length/2}"/>
-        <geometry><box size="${arm_thickness} ${arm_width} ${arm_length}"/></geometry>
+        <geometry><box size="${arm_width} ${arm_thickness} ${arm_length}"/></geometry>
       </collision>
-      <xacro:box_inertial m="${arm_mass}" x="${arm_thickness}" y="${arm_width}" z="${arm_length}"/>
+      <xacro:box_inertial m="${arm_mass}" x="${arm_width}" y="${arm_thickness}" z="${arm_length}"/>
     </link>
     <joint name="${side}_arm" type="revolute">
       <parent link="torso_link"/>
       <child link="${side}_arm_link"/>
       <!-- Épaule posée juste EN DEHORS du flanc : la pale pend le long du torse
-           sans le traverser (sa largeur est maintenant dans l'axe y). -->
+           sans le traverser (écart au flanc tenu par le moyeu du servo). -->
       <origin xyz="0 ${y_sign*(torso_width/2 + arm_width/2 + 0.005)} ${shoulder_z}"/>
       <axis xyz="0 1 0"/>
       <limit lower="${servo_lower}" upper="${servo_upper}" effort="2.0" velocity="3.0"/>

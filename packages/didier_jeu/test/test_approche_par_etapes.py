@@ -570,6 +570,13 @@ def test_objet_en_travers_nomme_a_la_bouche_et_au_corps():
                                      (20.1, lambda s, t: refus(s, t, etape(2)))], t1=60.0)
     assert s.geste_corps["raison"] == "etape_obstacle"
     assert "« table basse » est en travers du chemin" in s.etat_corps(20.2).phrase
+    # T199 : loin, il est dit plus loin, avec ses mètres ; et ils traversent corps/etat.
+    s = fabriquer(None, pools={})
+    loin = lambda s, t: s.sur_move_reply({"demande": AV, "effect": "obstacle", "obstacle": "velo_cadenas",  # noqa: E731
+                                          "obstacle_m": 14.6, "reason": None, "name": None, "source": "director"}, t)
+    jouer(s, 0.0, 3.0, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, loin)])
+    assert "« velo cadenas » est sur le trajet, plus loin, à environ 15 m" in s.etat_corps(1.2).phrase
+    assert corps_etat.decoder(corps_etat.encoder(s.etat_corps(1.2), 0)).geste.obstacle_m == 14.6
     # Le nom ne survit pas au geste suivant.
     s = fabriquer(None, pools={})
     jouer(s, 0.0, 5.5, [(0.0, scene), (0.5, tableau(banc(6.0))), (1.0, bouche(AV)), (1.1, refus), (5.0, bouche(dict(AV, n=8)))])

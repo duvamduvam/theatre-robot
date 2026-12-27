@@ -13,6 +13,7 @@ from theatre_contrats.organs import FACE
 from theatre_contrats.topics import ANIMATION
 
 from didier_vision.ai.performance import (
+    bouche,
     RosMessage,
     didascalie,
     emotion,
@@ -76,6 +77,11 @@ def test_speaking_stop_payload_is_json_false_not_the_string_stop():
     assert messages[0].payload == json.dumps(False)
     assert messages[0].payload == "false"
     assert messages[0].payload != json.dumps("stop")
+
+
+def test_bouche_ouverte_pour_la_duree_du_son_puis_fermee():
+    assert bouche(2500) == RosMessage("bouche", "true", time_ms=2500)
+    assert bouche(0) == RosMessage("bouche", "false", time_ms=0)
 
 
 def test_idle():

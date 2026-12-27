@@ -78,6 +78,9 @@ Pivots (ALIGN, FACE, TurnOrder) : |ω| ≤ max_ang × facteur du fader, avec un
 plancher pivot_min_ang dès que le facteur est > 0 (un pivot trop lent cale
 sur le frottement) — revue M2.
 
+HALTE (bugs joués B5b, 26/12) — HaltOrder : quitter la route, sans bouger. ARRIVED au premier tick, sans
+attendre de pose ni regarder le fader ; jamais une vitesse non nulle.
+
 FAIRE LE TOUR (lot M3, spec §8.4) — OrbitOrder, même machine, une phase de plus :
   ALIGN/DRIVE  vers le point d'entrée E = C + r·(pose − C)/|pose − C| (le
                point du cercle le plus proche ; à < ORBIT_CENTER_EPS_M du
@@ -110,6 +113,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Optional, Tuple, Union
+
+from theatre_contrats.chat_move import CHAT_MOVE_HALTE_CMD
 
 from didier_rehearsal.contracts import (ABS_MAX_ANG, ABS_MAX_LIN, FORWARD_MAX_M, FORWARD_MIN_M,
                                        FORWARD_TIMEOUT_BASE_S,
@@ -166,7 +171,14 @@ class OrbitOrder:
     direction: int
 
 
-Order = Union[GotoOrder, TurnOrder, ForwardOrder, OrbitOrder]
+@dataclass(frozen=True)
+class HaltOrder:
+    """HALTE (bugs joués B5b, 26/12) : quitter la route, rien d'autre. Terminée au premier tick, SANS pose
+    (un arrêt ne dépend pas de l'odométrie) ; aucune vitesse non nulle ne peut en sortir."""
+    name: str = CHAT_MOVE_HALTE_CMD
+
+
+Order = Union[GotoOrder, TurnOrder, ForwardOrder, OrbitOrder, HaltOrder]
 
 # Distance au centre sous laquelle la direction pose -> centre n'a plus de
 # sens (spec §8.4) : le point d'entrée est alors pris droit devant.
@@ -213,16 +225,21 @@ def _finite(value, where: str) -> float:
 def parse_order(value) -> Order:
     """Payload route_goto DÉJÀ décodé (dict) -> ordre validé. Refus explicite
     (GotoError), jamais de valeur devinée ni saturée : un ordre faux ne roule
-    pas. Quatre formes EXCLUSIVES :
+    pas. Cinq formes EXCLUSIVES :
       {name, x, y, standoff}  standoff dans [GOTO_MIN_STANDOFF_M, GOTO_MAX_DISTANCE_M] ;
       {turn_rad}              0 < |turn_rad| ≤ radians(TURN_MAX_DEG) ;
       {forward_m}             FORWARD_MIN_M ≤ forward_m ≤ FORWARD_MAX_M (négatif : on ne recule pas) ;
                               heading_rad facultatif (cap à suivre, fini, T132 C1) ;
       {name, orbit_x, orbit_y, orbit_r, orbit_dir}
                               orbit_r dans [TOUR_MIN_RADIUS_M, TOUR_MAX_RADIUS_M],
-                              orbit_dir ∈ {1, -1} (jamais un booléen)."""
+                              orbit_dir ∈ {1, -1} (jamais un booléen) ;
+      {halt}                  exactement {"halt": true}, aucun autre champ."""
     if not isinstance(value, dict):
         raise GotoError(f"ordre : objet JSON {{name, x, y, standoff}} attendu, reçu {value!r}")
+    if "halt" in value:
+        if value["halt"] is not True or len(value) != 1:
+            raise GotoError(f'halt : exactement {{"halt": true}} attendu, reçu {value!r}')
+        return HaltOrder()
     kinds = [k for k in ("x", "turn_rad", "forward_m") if k in value]
     if any(k in value for k in _ORBIT_KEYS):
         kinds.append("orbit")
@@ -539,6 +556,9 @@ class GotoManeuver:
         """`speed` : facteur 0..1 du fader (borné ici aussi)."""
         if self.finished:
             return self._zero(self._reason)
+        if isinstance(self.order, HaltOrder):   # avant le délai et la pose : un arrêt n'attend rien
+            self._end(ARRIVED, "arrived")
+            return self._zero("arrived")
         c = self.config
         if self._timed_out(now_ms):
             self._end(ABORTED, "timeout")

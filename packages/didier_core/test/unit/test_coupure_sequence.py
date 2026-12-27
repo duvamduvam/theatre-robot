@@ -24,6 +24,7 @@ class Corps:
     def __init__(self, horloge, animations, servos):
         self.horloge, self.animations, self.servos = horloge, animations, servos
         self.audio = []
+        self.roues = []
 
     def livrer(self):
         """Transport : chaque message publié va, dans l'ordre, au servo de son topic."""
@@ -31,6 +32,8 @@ class Corps:
             messages, pub.messages[:] = list(pub.messages), []
             if topic == "audio":
                 self.audio += [json.loads(m.msg) for m in messages]
+            if topic == "wheels":
+                self.roues += [json.loads(m.msg) for m in messages]
             for m in messages:
                 if topic in self.servos:
                     self.servos[topic].listener_callback(m)
@@ -155,6 +158,57 @@ def test_couper_un_bug_joue_le_fait_taire(corps, monkeypatch):
     corps.tourner(1000)
     corps.animer(False)                          # ce que bug.py fait publier
     assert corps.audio == ["bugs-joues/begaiement.wav", "stop"]
+
+
+def test_couper_un_bug_joue_arrete_les_roues(corps, monkeypatch):
+    """Coupé en plein pivot : « stop » part tout de suite, et plus rien ensuite. Le pont en fait un Twist
+    nul (didier_drive, test_le_stop_d_une_sequence_coupe_tout_de_suite_sur_cmd_vel_anim)."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False      # comme l'entrée de la sim
+    corps.animer("tic")
+    corps.tourner(1300)
+    assert corps.roues == [[-0.2, 0.2], [-0.2, 0.2]]
+    corps.animer(False)
+    assert corps.roues[2:] == ["stop"]
+    corps.tourner(3000)
+    assert corps.roues[2:] == ["stop"]
+
+
+@pytest.mark.parametrize("suivante, roues", [("eye-left", ["stop"]), ("tic", ["stop"])])
+def test_remplacer_un_bug_en_plein_pivot_arrete_les_roues_tout_de_suite(corps, monkeypatch, suivante, roues):
+    """Sans attendre le deadman (400 ms). La même relancée aussi (B5b, R7) : roues seulement, elle recommence
+    par l'arrêt (rien pendant une seconde)."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False
+    corps.animer("tic")
+    corps.tourner(1300)
+    corps.roues.clear()
+    corps.animer(suivante)
+    assert corps.roues == roues
+    corps.tourner(900)
+    assert corps.roues == roues
+
+
+def test_la_parole_relancee_ne_coupe_rien(corps):
+    corps.animer("parle")
+    corps.tourner(500)
+    manager = corps.animations.animations_manager
+    assert manager.couper_remplacee("parle") == {} and manager.couper_remplacee("eye-left") != {}
+
+
+def test_remplacer_une_sequence_sans_roues_n_y_touche_pas(corps):
+    corps.animer("parle")
+    corps.tourner(500)
+    corps.animer("eye-left")
+    assert corps.roues == []
+
+
+def test_un_bug_joue_jusqu_au_bout_finit_roues_a_zero(corps, monkeypatch):
+    """La paire [0, 0] est bien transmise à la fin du pivot, et « stop » à la fin de la séquence."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    corps.animations.animations_manager.exiger_validation_roues = False
+    jouer_jusqu_au_bout(corps, "tic")
+    assert corps.roues == [[-0.2, 0.2]] * 4 + [[0, 0]] + [[0.2, -0.2]] * 4 + [[0, 0], "stop"]
 
 
 @pytest.mark.parametrize("coupure", [False, "eye-left"], ids=["animation_false", "remplacement"])

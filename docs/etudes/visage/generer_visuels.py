@@ -313,6 +313,14 @@ def _mise_a_jour():
     return expression(8000, False, [(1.0, e)], [(0.4, etapes[0]), (0.65, etapes[1]), (0.85, etapes[2]), (1.0, etapes[3])])
 
 
+def _redemarrage():
+    """Le compteur du bug « faux redémarrage » (T200) : cinq pièces, il va au bout, barre pleine."""
+    e = yeux_symbole("ennui")
+    c = [b_picto(f"compte-{n}", px.mise_a_jour(n, 5)) for n in (1, 2, 3, 4, 5)]
+    return expression(7000, False, [(1.0, e)],
+                      [(0.17, c[0]), (0.34, c[1]), (0.51, c[2]), (0.68, c[3]), (1.0, c[4])])
+
+
 def _404():
     cr = yeux_symbole("croix")
     a, b = b_picto("404", px.erreur_404()), b_picto("404-noir", np.zeros((16, 24, 3), np.uint8))
@@ -456,7 +464,7 @@ ANIMATIONS.update({
     "etourdi": _etourdi, "ko": _ko, "etoiles": _etoiles, "idee": _idee, "hein": _hein,
     "chante": _chante, "ennui": _ennui, "bisou": _bisou, "grand amour": _grand_amour,
     "gros mot": _gros_mot, "zzz": _dodo_zzz,
-    "mise a jour": _mise_a_jour, "404": _404, "pas de reseau": _pas_de_reseau,
+    "mise a jour": _mise_a_jour, "redemarrage": _redemarrage, "404": _404, "pas de reseau": _pas_de_reseau,
     "cherche reseau": _cherche_reseau, "batterie": _batterie, "patientez": _patientez,
     "nuage": _nuage, "attention": _attention, "fantome": _fantome,
     "boussole": _boussole, "fleche droite": _fleche("droite", px.VERT, "émerveillé"),
@@ -483,7 +491,7 @@ CORPS = {
     # conversation
     "ecoute": "ecoute", "reflechit": "comet", "parle": "parle", "speak": "parle", "speak loop": "parle",
     # machine
-    "mise a jour": "comet", "upgrade": "comet", "cherche reseau": "comet", "internet": "comet",
+    "mise a jour": "comet", "redemarrage": "comet", "upgrade": "comet", "cherche reseau": "comet", "internet": "comet",
     "patientez": "comet", "nuage": "ange", "brain": "ange",
     "404": "alerte", "pas de reseau": "alerte", "attention": "alerte", "warning": "alerte",
     "fantome": "ange", "scooby-doo": "ange",

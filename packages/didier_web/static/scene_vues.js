@@ -36,12 +36,12 @@ let fluxExterieur = null;
 // Un bouton par caméra (scene.html, data-cam), une seule rendue : la vue ne part au
 // serveur (?vue=) qu'au chargement et sur un clic, JAMAIS dans les ré-essais automatiques.
 // Deux onglets sur des vues différentes : le dernier clic gagne, sans bascule en boucle.
-const CLE_VUE_EXTERIEURE = "sceneVueExterieure";
+const CLE_VUE_EXTERIEURE = "sceneVueSim";
 
 function installerExterieur() {
   const boutons = [...document.querySelectorAll("#exterieur-vues button")];
   const memorisee = localStorage.getItem(CLE_VUE_EXTERIEURE);
-  let vue = boutons.some((b) => b.dataset.cam === memorisee) ? memorisee : "dos";
+  let vue = boutons.some((b) => b.dataset.cam === memorisee) ? memorisee : "large";
   let aDemander = true;
   const marquer = () => boutons.forEach(
     (b) => b.setAttribute("aria-pressed", String(b.dataset.cam === vue)));

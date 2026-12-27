@@ -90,8 +90,13 @@ ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 ```
 
 Le régisseur écoute **toujours** **`jeu/chat_move`** (publié par le sélecteur
-`packages/didier_jeu`), jamais `rehearsal/chat_move` : un seul décideur du corps (lot
-S1 : la bouche transmet les ordres de David, son `stop` est toujours relayé). Depuis
+`packages/didier_jeu`) : un seul décideur du corps (lot S1 : la bouche transmet les
+ordres de David, son `stop` est toujours relayé). De `rehearsal/chat_move`, il ne lit en
+direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour que la route
+s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris.
+Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
+en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
+(`go_plus_recent`). Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
 L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
@@ -120,7 +125,7 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
 `hold` | `ignored` + `reason`).
 
 - **Origine (lot S1, règle R1 du 25/11)** : un `stop` n'est **jamais** ignoré, séance
-  ou non, quelle que soit son origine. L'arrêt vocal retient l'origine de qui l'a posé
+  ou non, quelle que soit son origine (seule exception : le stop direct périmé, T190). L'arrêt vocal retient l'origine de qui l'a posé
   (David l'emporte) : un `go` `didier` ne lève qu'un arrêt `didier` (sinon
   `arret_de_david`), un `go` `david` lève tout. Hors séance, seuls les **gestes**
   `didier` sont refusés (réponse `hors_seance` ; sous un arrêt de David, `arret_de_david`).
@@ -252,6 +257,25 @@ voir **Ordre** (demi-tour s'il l'a dépassé), pivote face à lui, s'arrête. SI
 Tests : `test_goto.py`, `test_route_objects.py`, `test_director_goto.py`
 (purs), `test_route_driver_goto.py`, `test_director_node_goto.py` (nodes,
 rclpy simulé). Passe de mutation listée en tête de chaque fichier.
+
+## Halte avant un bug joué (B5b, étude bugs §11.3, 26/12)
+
+`{"cmd": "halte", "origine": "didier"}` sur `jeu/chat_move`, du sélecteur seul. Le régisseur l'accepte si la
+route est « on », sans arrêt tenu (arrêt posé, curseur à 0, panne `speed` à 0), sans `off` de David ni manœuvre déjà ordonnée (`decisions_gestes.refus_halte`),
+en séance ou non ; sinon il répond `halte_refusee` + raison (`corps_indisponible` si route_driver est mort).
+Acceptée, elle suit le chemin de tout geste : `route_goto` `{"halt": true}` -> route_driver coupe le suivi, envoie
+UN zéro, dit `goto` puis `arrived` au tick suivant, **sans attendre de pose**, et se tait : les roues d'une séquence
+passent alors le mux, ce qu'un « stop » interdit (zéro continu, « held », inchangé). Le « go » d'après rejoint la
+route comme après toute manœuvre ; un geste du curseur aussi (le sélecteur coupe alors le bug).
+Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests : `test_halte.py`.
+
+**Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, ou une mise à 0) est dit au
+sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` et `valeur` ; il coupe alors un bug, et à 0 n'en laisse jouer aucun.
+`rehearsal/state` (latché) porte aussi ce fait, `curseur_a_zero` (vitesse du launch comprise, jamais une panne) : un sélecteur relancé l'y retrouve (T194).
+
+**Route OFF croisée** : un `off` de David vu dans la demi-seconde qui suit un « route on » du régisseur a pu être lu
+avant lui par route_driver. Le régisseur redit `off`, une fois (journal `route_off_redit`) ; l'off redit compte comme
+celui de David. Tests : `test_off_croise.py`.
 
 ## Lot M2 — gestes chiffrés (spec `docs/spec-aller-voir.md` §7, 31/10)
 

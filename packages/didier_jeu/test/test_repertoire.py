@@ -141,12 +141,12 @@ def test_bugs_joues_jamais_jouables_comme_du_jeu_ordinaire(tmp_path):
 
 def test_inventaire_des_bugs_joues_lu_depuis_le_dossier_des_sequences():
     """Le nœud ne connaît que `sequences_dir` : les références se lisent deux niveaux plus haut.
-    Les 8 bugs, sans refus (valeurs gravées, inventaire complet côté contrat)."""
+    Les 7 bugs, sans refus (valeurs gravées, inventaire complet côté contrat)."""
     from theatre_contrats.donnees import dossier_audios_prives
     from didier_jeu.repertoire import bugs_joues
     inventaire = bugs_joues(SEQUENCES, dossier_audios_prives())
     assert inventaire.refuses == ()
-    assert [b.id for b in inventaire.acceptes] == ["begaiement", "bras_en_greve", "coupure", "court_circuit",
+    assert [b.id for b in inventaire.acceptes] == ["begaiement", "coupure", "court_circuit",
                                                    "faux_redemarrage", "mise_a_jour", "tete_figee", "tic"]
 
 
@@ -162,9 +162,9 @@ def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
         shutil.copy(f"{DONNEES}/json/{fichier}", tmp_path / "json" / fichier)
     shutil.copytree(f"{SEQUENCES}/bugs-joues", tmp_path / "json/sequences/bugs-joues")
     piege = json.loads((tmp_path / "json/sequences/bugs-joues/mise_a_jour.json").read_text())
-    piege["wheels"] = [[0, [0.5, -0.5]], [0.5, [0, 0]]]
+    piege["wheels"] = [[0.2, [0.2, 0.2]], [0.5, [0, 0]]]
     (tmp_path / "json/sequences/bugs-joues/tourne.json").write_text(json.dumps(piege))
     inventaire = bugs_joues(tmp_path / "json" / "sequences", "/nulle-part")
     assert inventaire.refuses == (("bugs-joues/tourne.json",
-                                   ("piste wheels interdite dans un bug joué (même vide)",)),)
-    assert len(inventaire.acceptes) == 8
+                                   ("wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)",)),)
+    assert len(inventaire.acceptes) == 7

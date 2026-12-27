@@ -24,6 +24,10 @@ ANIMATION = 'animation'
 # qui se taisent tant qu'une séquence a la main sur visage + tête.
 ANIMATION_STATE = 'animation_state'
 EXPRESSION = 'expression'
+# StringTime volatile, la bouche (chat_node) -> le visage (lights_node, face_sim_node) : Didier parle.
+# msg = json.dumps(True), time = durée de sécurité en ms (la bouche s'arrête seule au bout), ou
+# json.dumps(False). Ne touche que la zone bouche du visage : ni yeux, ni servos, ni roues (T198).
+BOUCHE = 'bouche'
 # Lumières de SCÈNE (appareil lights), à ne pas confondre avec ROBOT_LIGHTS.
 LIGHTS = 'lights'
 SPEAK = 'speak'
@@ -169,14 +173,16 @@ SONO_ETAT = 'sono/etat'
 # Producteur : didier_rehearsal (domaine 43 seulement aujourd'hui) ; lus et écrits ici pour que la
 # télécommande n'en dépende pas. Chaînes gravées avec didier_rehearsal.contracts (test du cœur).
 # `rehearsal/cmd` : StringTime, "start" | "stop" | "abort" (la télécommande n'envoie que "start").
-# `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal"}.
+# `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal",
+# "curseur_a_zero"} (curseur de vitesse de David à 0).
 REHEARSAL_CMD = 'rehearsal/cmd'
 REHEARSAL_STATE = 'rehearsal/state'
 
 # ---------------------------------------------------------------- voix et points d'intérêt du régisseur (L5-2b)
 # Contrat seul depuis L5-2b (D4, ex-didier_rehearsal.contracts) : le régisseur et le sélecteur de jeu
 # les lisent ici. SIM-ONLY (domaine 43). `rehearsal/chat_move` : StringTime JSON, la bouche
-# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3) ; `rehearsal/chat_move_reply` : StringTime JSON
+# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3), et -> régisseur, qui
+# n'en retient que le « stop » de David (T190) ; `rehearsal/chat_move_reply` : StringTime JSON
 # VOLATILE, réponse du régisseur ou du sélecteur à une demande — forme des deux et règle de lecture dans
 # theatre_contrats/chat_move.py. `rehearsal/poi_event` : StringTime JSON {"poi": nom, "event":
 # "enter"|"exit", "distance": m}, publié par route_driver ; un « enter » déclenche les éléments de

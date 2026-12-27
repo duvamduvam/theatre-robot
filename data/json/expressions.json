@@ -2776,5 +2776,46 @@
             ]
         ],
         "corps": "colere"
+    },
+    "redemarrage": {
+        "name": "redemarrage",
+        "keys": [],
+        "duration": 7000,
+        "loop": false,
+        "left_eyes": [
+            [
+                1.0,
+                "v2-oeil-ennui-g.png"
+            ]
+        ],
+        "right_eyes": [
+            [
+                1.0,
+                "v2-oeil-ennui-d.png"
+            ]
+        ],
+        "mouths": [
+            [
+                0.17,
+                "v2-bouche-compte-1.png"
+            ],
+            [
+                0.34,
+                "v2-bouche-compte-2.png"
+            ],
+            [
+                0.51,
+                "v2-bouche-compte-3.png"
+            ],
+            [
+                0.68,
+                "v2-bouche-compte-4.png"
+            ],
+            [
+                1.0,
+                "v2-bouche-compte-5.png"
+            ]
+        ],
+        "corps": "comet"
     }
 }

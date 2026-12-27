@@ -1117,7 +1117,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
     noeud = _creer_noeud(pont, monkeypatch, domaine=domaine,
                          exterior_topic="camera_ext/image_raw")
     assert noeud.hello_message("c1")["exterior"] is True
-    qos = noeud.abonnements["camera_ext/image_raw"].qos
+    qos = noeud.abonnements["camera_large/image_raw"].qos
     assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
     # Lecture seule : aucun publisher sur ce topic, ni dans la whitelist.
     assert set(noeud.publishers) == _publishers_de_base(domaine)
@@ -1131,7 +1131,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
 
 def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
-    callback = noeud.abonnements["camera_ext/image_raw"].rappel
+    callback = noeud.abonnements["camera_large/image_raw"].rappel
     callback(types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12)))
     jpeg, _at = noeud.flux_exterieur.snapshot()
     assert jpeg[:2] == b"\xff\xd8"          # signature JPEG
@@ -1150,9 +1150,9 @@ def _cameras_exterieures(noeud):
 _IMAGE = types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12))
 
 
-def test_une_seule_camera_exterieure_abonnee_et_dos_par_defaut(pont, monkeypatch):
+def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
-    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    assert _cameras_exterieures(noeud) == ["camera_large/image_raw"]
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
                         ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
                         ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
@@ -1168,14 +1168,14 @@ def test_l_abonnement_n_est_remplace_que_par_le_thread_spin(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
     noeud.choisir_vue_exterieure("face")        # le thread asyncio : réveil seulement
     assert noeud.reveil_exterieur.reveils == 1
-    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    assert _cameras_exterieures(noeud) == ["camera_large/image_raw"]
     noeud.choisir_vue_exterieure("face")        # même vue : rien
     assert noeud.reveil_exterieur.reveils == 1
 
 
 def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
-    ancien = noeud.abonnements["camera_ext/image_raw"].rappel
+    ancien = noeud.abonnements["camera_large/image_raw"].rappel
     ancien(_IMAGE)
     assert noeud.flux_exterieur.snapshot()[0] is not None
     noeud.choisir_vue_exterieure("face")
@@ -1201,7 +1201,7 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     async def scenario():
         for mauvaise in ("profil", "", "FACE"):
             assert await statuts(noeud, "/exterior?vue=" + mauvaise) == [400]
-        assert noeud.choix_exterieur[0] == "dos"
+        assert noeud.choix_exterieur[0] == "large"
         assert await statuts(noeud, "/exterior?vue=face") == [503]   # pas encore d'image
         assert noeud.choix_exterieur[0] == "face"
         assert await statuts(noeud, "/exterior") == [503]            # ré-essai : ne bascule pas

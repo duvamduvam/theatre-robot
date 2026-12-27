@@ -1,4 +1,4 @@
-"""Contrat des BUGS JOUÉS (lot I0, 22/11 ; lot B2, 25/12) — un bug joué est une entrée du répertoire, pas une panne.
+"""Contrat des BUGS JOUÉS (lot I0, 22/11 ; lots B2, 25/12, et B5b, 26/12) — un bug joué est une entrée du répertoire, pas une panne.
 
 Étude : docs/etudes/etude-improvisation.md §2. Un bug joué = UNE séquence du dossier
 `json/sequences/bugs-joues/`, de type "bug-joue", que le sélecteur choisit, annonce, joue et
@@ -9,9 +9,17 @@ applique à toute séquence de type "bug-joue", le répertoire du sélecteur et 
 l'inventaire par `lire()`.
 
 Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`) :
-- aucune piste `wheels` ni `relay`, même VIDE : un bug joué ne touche jamais les roues, un faux
-  redémarrage ne coupe aucune vraie alimentation ;
-- durée ≤ DUREE_MAX_MS (15 s) : au-delà, c'est une panne ;
+- aucune piste `relay`, même VIDE : un faux redémarrage ne coupe aucune vraie alimentation ;
+- ROUES (B5b, étude bugs §11.3) : la piste `wheels` est obligatoire et tourne vraiment. Pivots purs
+  (gauche = -droite, ni avance ni recul) ; consigne ≤ ROUES_MAX (0,29, soit 1,0 rad/s : ce que le corps
+  sûr laisse passer en sim, au-delà il rabote en silence) ; jamais à plus d'un tour de son cap de départ,
+  dans un sens ou dans l'autre, arrêts compris (ROTATION_MAX_DEG). Rien pendant ROUES_DEBUT_MS : un bug
+  commence par l'arrêt. La dernière image à [0, 0] est exigée de TOUTE piste roues par
+  donnees.verifier_sequence ; ici, ROUES_FIN_MS au moins avant la fin : animations_node n'émet plus rien
+  passé la durée. Une image n'est émise qu'une fois et le deadman coupe à 400 ms : pour durer, un pivot
+  se REDIT (toutes les 200 ms dans les fichiers du dépôt) ; pas à moins de ROUES_PAS_MIN_MS : la piste
+  n'émet qu'une image par tick de 50 ms, des images serrées joueraient en retard, donc plus longtemps ;
+- durée ≤ DUREE_MAX_MS (30 s, comme les bugs du spectacle) : au-delà, c'est une panne ;
 - son ≤ SON_MAX_S (4 s) d'affilée : la porte audio est fermée pendant un son, le « stop » vocal y
   est sourd. Durée LUE AU MANIFESTE des audios privés (`duree_s`, wav seulement) : un audio sans
   durée connue est refusé ;
@@ -20,6 +28,14 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
 - cou à 30° au plus de chaque côté du centre (COU_MIN..COU_MAX), mode aléatoire compris ; ni
   "up"/"down" (leurs pas s'additionnent sans borne), ni {"default": …} au cou ou aux bras (il
   déplace le repos du servo pour la suite) ;
+- BRAS (B5c, étude bugs §11.4) : jamais un bras SEUL levé à l'horizontale et tenu plus de BRAS_SEUL_MAX_MS
+  (500 ms) : il redescend, ou les deux sont levés. L'horizontale, pour chaque bras, d'après l'URDF
+  (dadou_robot.urdf.xacro : pale pendante à l'angle 0, axe +y) et la conversion de la sim
+  (servos_logic.pos99_to_radians : consigne 0..99 -> -90°..+90°) : consigne 0 (vers l'avant) et 99
+  (vers l'arrière), le repos pendant à 50. La course s'arrête donc à l'horizontale : rien ne passe
+  « au-dessus », et « levé » veut dire à moins de 30° d'elle (≤ BRAS_HAUT_AVANT ou ≥ BRAS_HAUT_ARRIERE,
+  marge tranchée le 26/12 : à 9°, un bras tenu à 0,1 passait encore pour baissé). Vrai robot : repos et horizontale
+  des bras non étalonnés (T181), la règle y sera à revoir ;
 - la dernière image du cou le ramène au centre, celle d'un bras au repos ("stop" : le repos d'un
   bras diffère d'un bras à l'autre, aucune valeur fixe ne le dit) ;
 - MARQUE_VRAI_ROBOT obligatoire : vraie = le bug n'est pas joué hors sim (`bloque_hors_sim`, lu
@@ -31,8 +47,11 @@ Garanties (chacune gravée par un test à valeur fixe, `test/test_bugs_joues.py`
   ainsi après lui. Règle : la DERNIÈRE entrée marquée repos jouée par une piste est `default`
   lui-même. COUPÉ avant cette dernière, un bug laisserait l'autre repos : aucun des bugs du
   dépôt n'en joue (gravé, instant par instant, par didier_core test_bugs_joues_coupes.py) ;
-- `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ; `direction`
-  (ce que la bouche dit après, lot I1) facultative.
+- `desc` (ce que le public voit, pour la page et le scénariste) obligatoire ;
+- PAROLE (B5d, 26/12, étude bugs §11.5) : `direction` (consigne de jeu pour la bouche, qui invente la phrase) et
+  `direction_ms` (l'instant de la séquence où sa voix doit COMMENCER), les deux ensemble ou aucun. Il reste
+  PAROLE_MIN_MS au moins avant la fin, et aucun son de plus de SON_SOUS_VOIX_S ne recouvre les PAROLE_LIBRE_MS
+  qui suivent : un bruit gêne ? on déplace `direction_ms`, pas le son.
 
 AVIS DE DAVID (lot B2 bis, étude §8 étage 2) : champ `avis` de l'entrée du bug au registre des
 validations de sim, écrit par didier_web.validation_sim, attaché à l'empreinte du FICHIER (modifié,
@@ -42,18 +61,29 @@ sur le vrai robot EN PLUS de la marque (`garde_par_david`, lu par AnimationManag
 Python PUR, stdlib + theatre_contrats.donnees.
 """
 import json
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from theatre_contrats import donnees
+from theatre_contrats.tour_spontane import DIRECTION_MAX_CHARS
 
 DOSSIER = "bugs-joues"                       # sous json/sequences/
 TYPE = "bug-joue"
-DUREE_MAX_MS = 15_000
+DUREE_MAX_MS = 30_000
 SON_MAX_S = 4.0
 ANTI_REBOND_S = 2.0                          # AudioManager.new_play_timeout : même son redemandé avant = ignoré
-PISTES_INTERDITES = ("wheels", "relay")
+PISTES_INTERDITES = ("relay",)
+ROUES_MAX = 0.29
+# Cinématique de wheels_bridge_node (DiffDrive), recopiée : ce module n'importe pas didier_drive ;
+# l'égalité est gravée par didier_drive/test/test_wheels_bridge_node.py.
+VOIE_M = 0.58
+VITESSE_ROUE_MS = 1.0                         # à la consigne 1,0
+ROTATION_MAX_DEG = 365.0                      # écart au cap de départ : un tour, plus 5° (écrit en 6,3 s à 0,29, il fait 361°)
+ROUES_DEBUT_MS = 1000
+ROUES_FIN_MS = 200
+ROUES_PAS_MIN_MS = 100
 MARQUE_VRAI_ROBOT = "apres_protocole_camera"   # vrai robot : seulement après le protocole caméra
 PISTES_MOUVEMENT = ("neck", "left_arm", "right_arm")
 PISTES_LUMIERE = ("faces", "robot_lights")
@@ -63,12 +93,18 @@ COU_MIN, COU_MAX = 0.33, 0.66
 COU_MIN_CONSIGNE, COU_MAX_CONSIGNE = 33, 66
 CENTRE = 0.5                                  # consigne 50 = DEFAULT_POS du cou
 ARRET = "stop"                                # retour au repos propre à chaque servo
+PISTES_BRAS = ("left_arm", "right_arm")
+BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 16, 83   # consigne 0..99 : « levé » à moins de 30° de -90° ou de +90°
+BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
-DIRECTION_MAX_CHARS = 200
+PAROLE_MIN_MS = 4000                         # de direction_ms à la fin, au moins
+PAROLE_LIBRE_MS = 2000                       # après direction_ms, sans son plus long que :
+SON_SOUS_VOIX_S = 0.5
 AVIS_GARDER, AVIS_A_REFAIRE = "garder", "a_refaire"   # « pas encore vu » = pas d'avis au registre
 AVIS = (AVIS_GARDER, AVIS_A_REFAIRE)
 NOTE_MAX_CHARS = 120
+EPS = 1e-6                                    # arrondi des flottants (ms)
 
 
 def est_bug_joue(sequence: object) -> bool:
@@ -111,6 +147,75 @@ def _verifier_cou(piste: object, erreurs: List[str]) -> None:
         elif valeur != ARRET:
             erreurs.append("neck[{}] : {!r} interdit (ni « up » ni « down » : leur course n'est pas "
                            "bornée)".format(i, valeur))
+
+
+def _verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str]) -> None:
+    """Pivots bornés (en-tête). Le cap (signé, + à gauche) est l'intégrale de la CONSIGNE, chaque image
+    tenue jusqu'à la suivante ; ce n'est pas le cap réel : deadman, corps sûr, glissement et inertie le changent."""
+    images = [i for i in (piste if isinstance(piste, list) else []) if isinstance(i, list) and len(i) == 2
+              and donnees.est_nombre_fini(i[0]) and isinstance(i[1], list) and len(i[1]) == 2
+              and all(donnees.est_nombre_fini(v) for v in i[1])]      # la forme est jugée par donnees
+    if not any(v for _, paire in images for v in paire):
+        erreurs.append("roues obligatoires : la piste wheels ne fait tourner aucune roue")
+    cap, trop = 0.0, False
+    for n, (t, (gauche, droite)) in enumerate(images):
+        if gauche != -droite:
+            erreurs.append("wheels[{}] : {} n'est pas un pivot (gauche = -droite, ni avance ni recul)".format(
+                n, [gauche, droite]))
+        if max(abs(gauche), abs(droite)) > ROUES_MAX:
+            erreurs.append("wheels[{}] : consigne {} au-delà de {} (ROUES_MAX)".format(n, [gauche, droite], ROUES_MAX))
+        lacet = (droite - gauche) * VITESSE_ROUE_MS / VOIE_M
+        if duree_ms is None:
+            continue
+        if (gauche or droite) and t * duree_ms < ROUES_DEBUT_MS - EPS:
+            erreurs.append("wheels[{}] : roues à {:g} ms, avant {} ms : un bug commence par l'arrêt "
+                           "(ROUES_DEBUT_MS)".format(n, t * duree_ms, ROUES_DEBUT_MS))
+        if n and (t - images[n - 1][0]) * duree_ms < ROUES_PAS_MIN_MS - EPS:
+            erreurs.append("wheels[{}] : à moins de {} ms de la précédente (ROUES_PAS_MIN_MS)".format(n, ROUES_PAS_MIN_MS))
+        cap += math.degrees(lacet) * ((images[n + 1][0] if n + 1 < len(images) else 1) - t) * duree_ms / 1000.0
+        if abs(cap) > ROTATION_MAX_DEG and not trop:         # dit une fois
+            trop = True
+            erreurs.append("wheels[{}] : à plus d'un tour de son cap de départ (ROTATION_MAX_DEG)".format(n))
+    if images and duree_ms is not None and (1 - images[-1][0]) * duree_ms < ROUES_FIN_MS - EPS:
+        erreurs.append("wheels : la dernière image doit tomber {} ms au moins avant la fin (ROUES_FIN_MS)".format(
+            ROUES_FIN_MS))
+
+
+def _bras_leve(valeur: Any) -> bool:
+    """Vrai si l'image tient le bras à l'horizontale (en-tête). Un mode aléatoire ne le tient que si
+    TOUTE sa plage y est d'un même côté ; sinon il bouge."""
+    if isinstance(valeur, dict):
+        valeurs = (valeur.get("random move min"), valeur.get("random move max"))
+    else:
+        # Même quirk que Servo.set_target : ]0, 1] est une fraction.
+        valeurs = (valeur * 100 if donnees.est_nombre(valeur) and 0 < valeur <= 1 else valeur,) * 2
+    if not all(donnees.est_nombre(v) for v in valeurs):
+        return False
+    return all(v <= BRAS_HAUT_AVANT for v in valeurs) or all(v >= BRAS_HAUT_ARRIERE for v in valeurs)
+
+
+def _verifier_bras_seul(sequence: Dict[str, Any], duree_ms: Optional[float], erreurs: List[str]) -> None:
+    """Jamais un bras seul levé et tenu (en-tête). Un bras sans image est au repos."""
+    if duree_ms is None:
+        return
+    images = sorted((float(i[0]) * duree_ms, piste, _bras_leve(i[1]))
+                    for piste in PISTES_BRAS for i in (sequence.get(piste) or [])
+                    if isinstance(i, list) and len(i) == 2 and donnees.est_nombre_fini(i[0]))
+    leves = dict.fromkeys(PISTES_BRAS, False)
+    seul, depuis, dit = None, 0.0, False
+    for t in sorted({image[0] for image in images}) + [duree_ms]:
+        if seul is not None and not dit and t - depuis > BRAS_SEUL_MAX_MS + EPS:
+            erreurs.append("{} : levé seul à l'horizontale pendant {:g} ms à partir de {:g} ms, au-delà de "
+                           "{} ms (BRAS_SEUL_MAX_MS)".format(seul, round(t - depuis), round(depuis),
+                                                             BRAS_SEUL_MAX_MS))
+            dit = True
+        for instant, piste, leve in images:
+            if instant == t:
+                leves[piste] = leve
+        en_l_air = [p for p in PISTES_BRAS if leves[p]]
+        nouveau = en_l_air[0] if len(en_l_air) == 1 else None
+        if nouveau != seul:
+            seul, depuis, dit = nouveau, t, False
 
 
 def _verifier_corps(sequence: Dict[str, Any], erreurs: List[str]) -> None:
@@ -186,6 +291,31 @@ def _son_d_affilee(intervalles: List[Tuple[float, float]]) -> float:
     return plus_long
 
 
+def _verifier_parole(sequence: Dict[str, Any], duree_ms: Optional[float], intervalles: List[Tuple[float, float]],
+                     erreurs: List[str]) -> None:
+    """La consigne de la bouche et l'instant de sa voix (en-tête)."""
+    direction, debut = sequence.get("direction"), sequence.get("direction_ms")
+    if (direction is None) != (debut is None):
+        erreurs.append("direction et direction_ms : les deux ensemble, ou aucun")
+    if direction is not None and not (
+            isinstance(direction, str) and direction.strip() and len(direction) <= DIRECTION_MAX_CHARS):
+        erreurs.append("direction : texte non vide de {} caractères au plus, ou absente".format(DIRECTION_MAX_CHARS))
+    if debut is None:
+        return
+    if type(debut) is not int:
+        erreurs.append("direction_ms : entier attendu, en millisecondes")
+        return
+    if duree_ms is None:
+        return
+    if not 0 <= debut <= duree_ms - PAROLE_MIN_MS:
+        erreurs.append("direction_ms : {} hors de 0..{:g} (la durée moins PAROLE_MIN_MS)".format(
+            debut, duree_ms - PAROLE_MIN_MS))
+    for a, b in intervalles:
+        if b - a > SON_SOUS_VOIX_S + EPS and a * 1000 < debut + PAROLE_LIBRE_MS - EPS and b * 1000 > debut + EPS:
+            erreurs.append("direction_ms : un son de {:g} s, à {:g} ms, recouvre la voix ({} ms à partir de {} ms)".format(
+                round(b - a, 3), round(a * 1000), PAROLE_LIBRE_MS, debut))
+
+
 def _repos_retabli(piste: object, table: Dict[str, Any], nom_piste: str, erreurs: List[str]) -> None:
     """La dernière entrée marquée `"default": true` jouée par la piste doit être REPOS."""
     dernier = None
@@ -199,33 +329,50 @@ def _repos_retabli(piste: object, table: Dict[str, Any], nom_piste: str, erreurs
                        "après lui — Didier resterait ainsi après le bug".format(nom_piste, dernier, REPOS))
 
 
-def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]:
-    """Les garanties du §2.1 sur UNE séquence (toutes les fautes, liste vide = conforme). Ne
-    refait pas le contrat général des séquences (donnees.verifier_sequence l'appelle)."""
-    if not isinstance(sequence, dict):
-        return ["bug joué : objet JSON attendu"]
+def _duree_ms(sequence: Dict[str, Any]) -> Optional[float]:
+    duree = sequence.get("duration")
+    return float(duree) if donnees.est_nombre(duree) and isinstance(duree, (int, float)) and duree > 0 else None
+
+
+def verifier_deroule(sequence: Dict[str, Any]) -> List[str]:
+    """Tout ce qui borne le MOUVEMENT : type, durée, roues, relais, cou et bras, forme comprise. Sans aucune
+    référence (sons, expressions) : animations_node le rejuge au moment de jouer (T196), un fichier posé à la
+    main n'étant passé ni par l'écrivain du robot ni par l'inventaire."""
     erreurs = []
     if not est_bug_joue(sequence):
         erreurs.append("types : {!r} absent (tout fichier de {}/ est un bug joué)".format(TYPE, DOSSIER))
+    duree_ms = _duree_ms(sequence)
+    if duree_ms is None:
+        erreurs.append("champ 'duration' (ms > 0) obligatoire")
+    elif duree_ms > DUREE_MAX_MS:
+        erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
+            sequence["duration"], DUREE_MAX_MS))
+    if "wheels" in sequence:
+        erreurs += donnees.verifier_piste("wheels", sequence["wheels"], duree_ms, {})
+    _verifier_roues(sequence.get("wheels"), duree_ms, erreurs)
     for piste in PISTES_INTERDITES:
         if piste in sequence:
             erreurs.append("piste {} interdite dans un bug joué (même vide)".format(piste))
-    duree = sequence.get("duration")
-    duree_ms = float(duree) if donnees.est_nombre(duree) and isinstance(duree, (int, float)) and duree > 0 else None
-    if duree_ms is not None and duree_ms > DUREE_MAX_MS:
-        erreurs.append("duration {} ms au-delà de {} ms (DUREE_MAX_MS) : au-delà, c'est une panne".format(
-            duree, DUREE_MAX_MS))
+    _verifier_corps(sequence, erreurs)
+    _verifier_bras_seul(sequence, duree_ms, erreurs)
+    return erreurs
+
+
+def verifier_bug_joue(sequence: object, references: Dict[str, Any]) -> List[str]:
+    """Les garanties du §2.1 sur UNE séquence (toutes les fautes, liste vide = conforme). Du contrat
+    général des séquences (donnees.verifier_sequence l'appelle), ne refait que la piste roues."""
+    if not isinstance(sequence, dict):
+        return ["bug joué : objet JSON attendu"]
+    erreurs = verifier_deroule(sequence)
+    duree_ms = _duree_ms(sequence)
     if not isinstance(sequence.get(MARQUE_VRAI_ROBOT), bool):
         erreurs.append("{} : true ou false attendu (true = pas sur le vrai robot avant le protocole caméra)".format(
             MARQUE_VRAI_ROBOT))
-    _verifier_corps(sequence, erreurs)
     desc = sequence.get("desc")
     if not (isinstance(desc, str) and desc.strip() and len(desc) <= DESC_MAX_CHARS):
         erreurs.append("desc : texte non vide de {} caractères au plus".format(DESC_MAX_CHARS))
-    direction = sequence.get("direction")
-    if direction is not None and not (isinstance(direction, str) and len(direction) <= DIRECTION_MAX_CHARS):
-        erreurs.append("direction : texte de {} caractères au plus, ou absente".format(DIRECTION_MAX_CHARS))
     intervalles = _intervalles_audio(sequence, duree_ms, references["audios_manifeste"], erreurs)
+    _verifier_parole(sequence, duree_ms, intervalles, erreurs)
     _verifier_repetitions(sequence, duree_ms, erreurs)
     affilee = _son_d_affilee(intervalles)
     if affilee > SON_MAX_S:
@@ -279,7 +426,8 @@ class BugJoue:
     desc: str
     apres_protocole_camera: bool
     duree_s: float
-    direction: Optional[str]
+    direction: Optional[str]   # consigne de jeu pour la bouche, et quand sa voix commence ; les deux ou aucun
+    direction_ms: Optional[int]
     pistes: Tuple[str, ...]    # pistes non vides, triées (ce que le bug touche)
 
 
@@ -287,6 +435,17 @@ class BugJoue:
 class Inventaire:
     acceptes: Tuple[BugJoue, ...]
     refuses: Tuple[Tuple[str, Tuple[str, ...]], ...]   # (chemin, erreurs)
+
+
+def fichiers(data_dir: "os.PathLike[str] | str") -> Dict[str, Tuple[int, int, int]]:
+    """{nom: (inode, date, taille)} des fichiers de bugs-joues/, sans en lire aucun : ce qui dit qu'un bug a été
+    ajouté ou modifié, et quels noms sont ceux de bugs quand aucun JSON n'est lisible. OSError possible."""
+    vus = {}
+    for dossier, _, noms in os.walk(os.path.join(str(data_dir), donnees.DOSSIER_SEQUENCES, DOSSIER)):
+        for nom in (n for n in noms if n.endswith(".json")):
+            etat = os.stat(os.path.join(dossier, nom))
+            vus[nom[:-len(".json")]] = (etat.st_ino, etat.st_mtime_ns, etat.st_size)
+    return vus
 
 
 PISTES: Tuple[str, ...] = donnees.PISTES_SERVOS + donnees.AUTRES_PISTES
@@ -325,7 +484,7 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
         erreurs += donnees.verifier_sequence(sequence, references)
         if not est_bug_joue(sequence):
             # verifier_sequence n'applique les garanties qu'aux séquences TYPÉES bug-joue.
-            erreurs += verifier_bug_joue(sequence, references)
+            erreurs += [e for e in verifier_bug_joue(sequence, references) if e not in erreurs]
         if len(noms[nom]) > 1:
             erreurs.append("nom « {} » en double ({}) : animations_node n'en jouerait qu'un".format(
                 nom, ", ".join(noms[nom])))
@@ -335,5 +494,6 @@ def lire(data_dir: "os.PathLike[str] | str", dossier_audios: "os.PathLike[str] |
         acceptes.append(BugJoue(
             id=nom, chemin=chemin, desc=sequence["desc"].strip(), apres_protocole_camera=sequence[MARQUE_VRAI_ROBOT],
             duree_s=sequence["duration"] / 1000.0, direction=sequence.get("direction"),
+            direction_ms=sequence.get("direction_ms"),
             pistes=tuple(sorted(p for p in PISTES if sequence.get(p)))))
     return Inventaire(tuple(acceptes), tuple(refuses))

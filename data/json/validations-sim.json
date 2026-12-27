@@ -162,6 +162,9 @@
   "porte": {
    "rejeu": "e801764350f9716ffecd092727b6f6fca52bc4718ed8f3c8158d2bba5c403dbf"
   },
+  "redemarrage": {
+   "rejeu": "b6ef6f2aafef9e8fa35a8848b590cade655ccefa9b9d091adea3c9accb6f389f"
+  },
   "reflechit": {
    "rejeu": "66757d4ab16c853d407b166592a478e8b92759b98fb28b84ac9bb434cda9fc97"
   },
@@ -290,28 +293,74 @@
  },
  "sequence": {
   "bugs-joues/begaiement": {
-   "rejeu": "9227fc48f2d7242e70fd4aa94bec9624e7daf4a8b11d28d6ae82d9b2e51df31b"
-  },
-  "bugs-joues/bras_en_greve": {
-   "rejeu": "b62a7c9f8f26f996842b8a4e94ff85d38c80eb805618d8018e043c9e7b285401"
+   "avis": {
+    "empreinte": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "5844be9b20731ee6480654ed0e9b7621ac15d4feb7e93a8211e0ed1b816d4798",
+   "roues": "6b261a4a7282454916edf85d9a697a28397b90d5f2949e23030476653156a3a8"
   },
   "bugs-joues/coupure": {
-   "rejeu": "23fbcdc67f14b9f09de7f4149198c821a24aff6a9a22e3bda50a032074c0fe83"
+   "avis": {
+    "empreinte": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475",
+   "roues": "8a10232b5362cf98064159b73c949aa57243053d61eeb440217955dce448fb00"
   },
   "bugs-joues/court_circuit": {
-   "rejeu": "9195a119f2dc280685130a19ce2211385fac2a2af3d074f7bf904b72cd5ae2b2"
+   "avis": {
+    "empreinte": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
+    "note": "il fut un filtre de la voix",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389",
+   "roues": "2f101462aaf88c178a38eaf88cc3107b5edcfdb4c1ae729b8ddc55510355442d"
   },
   "bugs-joues/faux_redemarrage": {
-   "rejeu": "040b83be27733eca02feedfd310d03c16a33c4594e217a446c3f6c78d2c5d256"
+   "avis": {
+    "empreinte": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "d100bdd34ea9332bd6253ba761bdd056322f95991b725bc2541dcf1ed963d2e9",
+   "roues": "fa0423375d4ed5ce107a2129f38c35075f78123b534d73b150ba30c24fed85ee"
   },
   "bugs-joues/mise_a_jour": {
-   "rejeu": "4ad68d2c7f1e60bb70a9b87c2c024b5828fa51ad4b20b31eb09509b3f571cc27"
+   "avis": {
+    "empreinte": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168",
+   "roues": "ca92c722c7dfb1ae14e56c01754d46563f2981aab09fd9e901af78466ada1271"
   },
   "bugs-joues/tete_figee": {
-   "rejeu": "93f6d3e72a65c4c0f11d8ce1bdda761e9ffb2672e55e8c61ca41104dcfd00492"
+   "avis": {
+    "empreinte": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457",
+   "roues": "0c582f7d12099a62cc9ecc601af57ee248ee4947d1bd275ef6fba002bb3f9175"
   },
   "bugs-joues/tic": {
-   "rejeu": "d91917ff1731bb3b590afd31dee718e0cb68f3d19450611fae716807c859c283"
+   "avis": {
+    "empreinte": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f",
+    "note": "",
+    "valeur": "garder"
+   },
+   "origine_roues": "sim",
+   "rejeu": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f",
+   "roues": "bdb05e6ac507244d82d3eb5a80f4c637fd9b55f137bfb23909af37616c9f129f"
   },
   "bugs/bug1": {
    "origine_roues": "heritee",

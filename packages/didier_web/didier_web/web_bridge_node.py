@@ -304,7 +304,7 @@ class WebBridgeNode(Node):
 
         # (vue choisie, son tampon), remplacés ENSEMBLE : une frame tardive de l'ancienne
         # caméra tombe dans l'ancien tampon, jamais servie comme la nouvelle vue.
-        self.choix_exterieur = ("dos", DerniereFrameJpeg(self.video_fps))
+        self.choix_exterieur = (video.VUE_PAR_DEFAUT, DerniereFrameJpeg(self.video_fps))
         self.abonnement_exterieur = None
         if self.exterior_topic:
             # /exterior est servi par le thread asyncio : l'abonnement, lui, n'est remplacé

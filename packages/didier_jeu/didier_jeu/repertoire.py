@@ -92,7 +92,8 @@ def candidates(dossier) -> List[Sequence]:
 def bugs_joues(dossier: "str | os.PathLike[str]",
                dossier_audios: "str | os.PathLike[str] | None" = None) -> contrat_bugs.Inventaire:
     """Inventaire des BUGS JOUÉS (lot I0) : acceptés et refusés, jugés par le contrat commun
-    (theatre_contrats.bugs_joues : ni roues ni relais, 15 s, sons de 4 s, repos rétabli).
+    (theatre_contrats.bugs_joues : pivots sur place bornés, aucun relais, 30 s,
+    sons de 4 s d'affilée, jamais un bras seul tenu levé, repos rétabli).
     `dossier` = le dossier des séquences (json/sequences) ; les références (expressions,
     lumières, manifeste des audios) se lisent deux niveaux au-dessus, à la racine des données.
     Un fichier refusé ne fait jamais tomber les autres : le refus se journalise.
@@ -100,6 +101,11 @@ def bugs_joues(dossier: "str | os.PathLike[str]",
     seule l'inscription au manifeste est jugée — cas du conteneur `monde` de la sim)."""
     racine = pathlib.Path(dossier).resolve().parent.parent
     return contrat_bugs.lire(racine, dossier_audios)
+
+
+def fichiers_bugs(dossier: "str | os.PathLike[str]") -> Dict[str, tuple]:
+    """{nom: signature} des fichiers de bugs-joues/, aucun JSON lu (theatre_contrats.bugs_joues.fichiers)."""
+    return contrat_bugs.fichiers(pathlib.Path(dossier).resolve().parent.parent)
 
 
 def bugs_a_refaire(dossier: "str | os.PathLike[str]", ids: Iterable[str]) -> FrozenSet[str]:

@@ -186,3 +186,129 @@ def test_off_et_fuzz_ne_deviennent_jamais_le_repos(json_manager, clock):
         assert face.current_face == nom
         face.update({FACE: "stop"})
         assert face.default == "default" and face.current_face == "default", nom
+
+
+# --- T198 : la bouche suit la voix, quelle que soit l'expression ----------------------------
+# Zones du ruban : bouche 0-383, yeux 384-511. Images attendues GRAVÉES, lues dans les PNG.
+
+def image_bouche(json_manager, nom):
+    """La zone bouche telle que la peint l'image `nom`, sur un ruban vierge."""
+    face = make_face(json_manager, FakeStrip())
+    strip = FakeStrip()
+    face.mouth_image_mapping.mapping(strip, face.visuals[nom + ".png"].rgb, 0)
+    return snapshot(strip)[:384]
+
+
+def bouche(strip):
+    return snapshot(strip)[:384]
+
+
+def yeux(strip):
+    return snapshot(strip)[384:512]
+
+
+def avancer(face, clock, ms, pas=50):
+    for _ in range(ms // pas):
+        clock["now"] += pas
+        face.process()
+
+
+def en_expression(json_manager, nom):
+    strip = FakeStrip()
+    face = make_face(json_manager, strip)
+    face.update({FACE: nom})
+    return face, strip
+
+
+def test_bouche_parle_pendant_un_bug_et_les_yeux_ne_bougent_pas(json_manager, clock):
+    face, strip = en_expression(json_manager, "404")
+    yeux_bug = yeux(strip)
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-404")
+
+    face.parler(True, 15000)
+
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-petit")
+    assert yeux(strip) == yeux_bug
+    assert face.current_face == "404"
+    avancer(face, clock, 100)      # 0,12 x 800 ms = 96 ms
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-grand")
+
+
+def test_l_image_suivante_de_l_expression_n_ecrase_pas_la_parole(json_manager, clock):
+    face, strip = en_expression(json_manager, "mise a jour")
+    face.parler(True, 15000)
+
+    avancer(face, clock, 5200)     # « mise a jour » passe à sa 3e image ; « parle » ne change pas
+
+    assert face.mouth.last_value == "v2-bouche-maj-5.png"
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-moyen")
+
+
+def test_changer_d_expression_pendant_la_parole_change_les_yeux_pas_la_bouche(json_manager, clock):
+    face, strip = en_expression(json_manager, "404")
+    face.parler(True, 15000)
+    avancer(face, clock, 100)
+    yeux_bug = yeux(strip)
+
+    face.update({FACE: "colere"})
+
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-grand")
+    assert yeux(strip) != yeux_bug
+
+
+def test_une_expression_qui_parle_garde_sa_bouche_puis_la_parole_revient(json_manager, clock):
+    face, strip = en_expression(json_manager, "404")
+    face.parler(True, 15000)
+    avancer(face, clock, 100)
+
+    face.update({FACE: "speak red"})
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-diable-parle-1")
+
+    face.update({FACE: "colere"})
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-grand")
+
+
+@pytest.mark.parametrize("fin", ["arret", "echeance"])
+def test_arret_et_echeance_rendent_la_bouche_de_l_expression(json_manager, clock, fin):
+    face, strip = en_expression(json_manager, "mise a jour")
+    face.parler(True, 4000)
+    avancer(face, clock, 4000)
+    assert face.parole is not None          # à 4000 ms tout juste, elle parle encore
+    assert bouche(strip) != image_bouche(json_manager, "v2-bouche-maj-4")
+    if fin == "arret":
+        face.parler(False)
+    else:
+        avancer(face, clock, 50)
+
+    # « mise a jour » (8 s) : deuxième image de 3200 à 5200 ms. Ni la première, ni plus tard.
+    assert face.parole is None
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-maj-4")
+
+
+def test_redire_qu_il_parle_prolonge_sans_repartir_du_debut(json_manager, clock):
+    face, strip = en_expression(json_manager, "404")
+    face.parler(True, 1000)
+    avancer(face, clock, 250)      # 3e image : de 0,30 à 0,40 x 800 = 240 à 320 ms
+
+    face.parler(True, 1000)
+
+    assert bouche(strip) == image_bouche(json_manager, "v2-bouche-parle-ferme")
+    avancer(face, clock, 1000)     # 1250 ms : au-delà de la première échéance
+    assert face.parole is not None
+    avancer(face, clock, 50)
+    assert face.parole is None
+
+
+def test_sans_expression_parle_rien_ne_casse_et_on_le_dit_une_fois(json_manager, clock, caplog):
+    face, strip = en_expression(json_manager, "404")
+    del face.sequences_name["parle"]
+    face.signature_json = None
+    face.relire_si_modifie = lambda msg: None
+    avant = snapshot(strip)
+
+    face.parler(True, 15000)
+    face.parler(True, 15000)
+    face.parler(False)
+
+    assert snapshot(strip) == avant
+    assert caplog.text.count("pas d'expression « parle »") == 1

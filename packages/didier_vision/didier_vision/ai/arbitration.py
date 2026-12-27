@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from theatre_contrats.topics import ANIMATION
+from theatre_contrats.topics import ANIMATION, BOUCHE
 
 # Seule séquence que le chat lance et possède (cf. didier_vision.ai.performance.
 # speaking_start/speaking_stop) : le stop ciblé ci-dessous ne doit jamais
@@ -120,11 +120,12 @@ def show_audio_live(animation_state: Optional[str]) -> bool:
 
 
 def allow_message(topic: str, payload: str, animation_state: Optional[str]) -> bool:
-    """Le message chat (topic FACE ou ANIMATION, payload = json.dumps(valeur),
+    """Le message chat (topic FACE, ANIMATION ou BOUCHE, payload = json.dumps(valeur),
     cf. RosMessage de didier_vision.ai.performance) a-t-il le droit de partir, vu
     l'état `animation_state` courant ?
 
     Règles (cf. docstring de module pour le POURQUOI) :
+    - BOUCHE passe TOUJOURS : elle ne touche ni les yeux, ni les servos, ni les roues ;
     - `animation_state is None` (jamais reçu : topic absent ou robot pas à
       jour) : TOUT passe — comportement HISTORIQUE conservé, dégradation
       douce plutôt que faire taire le chat indéfiniment faute d'information ;
@@ -141,7 +142,7 @@ def allow_message(topic: str, payload: str, animation_state: Optional[str]) -> b
       chat a lancé "parle" lui-même, un refresh périodique est légitime) ;
       refusé si une AUTRE séquence de spectacle est en cours.
     """
-    if animation_state is None:
+    if animation_state is None or topic == BOUCHE:
         return True
 
     if topic == ANIMATION:
