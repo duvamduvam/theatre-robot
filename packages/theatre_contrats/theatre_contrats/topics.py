@@ -59,7 +59,7 @@ JEU_CONSOLE = 'jeu/console'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), sélecteur -> page scène :
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
 JEU_INTENTION = 'jeu/intention'
-# StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move
+# StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move, plus `dit_a` sur le go relayé de David (T207)
 # (le régisseur y est abonné par défaut, sans remap, lot L5-3).
 JEU_CHAT_MOVE = 'jeu/chat_move'
 # StringTime volatile : une ligne du journal JSONL du sélecteur par message
@@ -174,7 +174,7 @@ SONO_ETAT = 'sono/etat'
 # télécommande n'en dépende pas. Chaînes gravées avec didier_rehearsal.contracts (test du cœur).
 # `rehearsal/cmd` : StringTime, "start" | "stop" | "abort" (la télécommande n'envoie que "start").
 # `rehearsal/state` : StringTime LATCHÉ, JSON {"seance": "attente"|"en_cours"|"terminee", "arret_vocal",
-# "curseur_a_zero"} (curseur de vitesse de David à 0).
+# "curseur_a_zero" (curseur de vitesse de David à 0), "arret_david" (arrêt vocal posé par David, T207)} ; seance.py.
 REHEARSAL_CMD = 'rehearsal/cmd'
 REHEARSAL_STATE = 'rehearsal/state'
 

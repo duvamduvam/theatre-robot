@@ -358,7 +358,7 @@ class Selecteur:
         self._journal("offre", f"il passe près de « {poi} » (lubie +{num(self.r.get('pulsions.lubie.par_poi'))})",
                       kind="objet", piste=poi)
 
-    def sur_chat_move_bouche(self, valeur, now: float) -> None:
+    def sur_chat_move_bouche(self, valeur, now: float, dit_a: Optional[float] = None) -> None:
         """La bouche (rehearsal/chat_move), lue par son ORIGINE (lot S1, relais.lire) :
         stop / go / pause relayés à la réception (relayer_stop, relayer_go, pause_regard) ;
         un geste d'origine « david » est un ORDRE, exécuté tout de suite (_ordre_bouche) ;
@@ -390,7 +390,7 @@ class Selecteur:
             if origine == DAVID and self._corps_verrouille():
                 self._refus_corps_sur(valeur, "« go »")
                 return
-            genre = self.relayer_go(origine, "bouche", now)
+            genre = self.relayer_go(origine, "bouche", now, dit_a)
             if origine == DAVID:
                 if genre is None:
                     self._repondre(valeur, "accepted")
@@ -610,7 +610,7 @@ class Selecteur:
         o = self.tableau(now).par_id(demande.get("id"))
         return o if o is not None and o.par_etapes else None
 
-    def sur_console(self, payload, now: float) -> None:
+    def sur_console(self, payload, now: float, dit_a: Optional[float] = None) -> None:
         if not isinstance(payload, dict):
             self._journal("refus", f"ordre de la console illisible ({payload!r})", source="console")
             return
@@ -632,7 +632,7 @@ class Selecteur:
         if cmd == STOP:
             self.relayer_stop(DAVID, "console", now)
         elif cmd == GO:
-            self.relayer_go(DAVID, "console", now)
+            self.relayer_go(DAVID, "console", now, dit_a)
         elif cmd == "ignore":
             self._ignorer(cible, now)
         elif cmd == "plus_lent":
@@ -766,7 +766,7 @@ class Selecteur:
         self.seance_connue = isinstance(etat, dict) and isinstance(etat.get("seance"), str)
         self.arret_vocal = isinstance(etat, dict) and etat.get("arret_vocal") is True
         if self.seance_connue:      # relancé, il y retrouve le STOP et le curseur de David (T194)
-            self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True)
+            self.bugs.etat_regisseur(self.arret_vocal, etat.get("curseur_a_zero") is True, etat.get("arret_david") is True)
         if en != self.en_seance:
             if not en:
                 self._oublier_suspendu("la séance est finie")
@@ -1040,11 +1040,12 @@ class Selecteur:
         self._journal("arret_didier", f"le régisseur l'arrête ({p.pourquoi or 'sans raison'})", cible=p.cible,
                       kind="regisseur")
 
-    def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
+    def relayer_go(self, origine: str, source: str, now: float, dit_a: Optional[float] = None) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
         suite (sans score : sinon il mourait au réfractaire de 10 s), la reprise devient
         caduque. D'origine « didier » : ignoré et journalisé — la bouche n'en émet plus en S1,
-        et ce que Didier a arrêté, seule SA reprise le relance.
+        et ce que Didier a arrêté, seule SA reprise le relance. `dit_a` : l'heure où David l'a dit, transmise au
+        régisseur, qui ignore un go plus ancien que son dernier stop (T207).
         -> le genre du verrou qui le REFUSE (lot S2a : la réponse « arrete » le dit), sinon None."""
         if origine != DAVID:
             self._journal("refus", "« go » proposé par Didier : ignoré (seule sa reprise, après le "
@@ -1064,7 +1065,7 @@ class Selecteur:
         self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
-        self.sorties.append(("chat_move", marche(GO, DAVID)))
+        self.sorties.append(("chat_move", marche(GO, DAVID, dit_a)))
         self._journal("relais_go", f"David « go » ({source}) → il repart", source=source, origine=origine)
         self.pourquoi_courant = "David « go »"
         self._publier_intention(now)
@@ -1474,7 +1475,7 @@ class Selecteur:
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
-        raison = "David l'a arrêté : son go d'abord" if self.bugs.sous_stop else (
+        raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
             "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
         if raison is None:

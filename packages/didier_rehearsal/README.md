@@ -95,7 +95,9 @@ direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour qu
 s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris.
 Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
-(`go_plus_recent`). Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
+(`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le
+sélecteur sur le `go` relayé). À l'inverse, un `go` de David dit avant son dernier `stop` lu en direct, ou en même temps,
+est `ignored` (`stop_plus_recent`) ; sans `dit_a`, il passe. Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
 L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
@@ -271,6 +273,7 @@ Journal : `halte`, puis `goto_arrived` / `goto_result` au nom « halte ». Tests
 **Curseur** : tout geste de David sur `route_speed` (plus de 0,05 depuis son dernier geste, ou une mise à 0) est dit au
 sélecteur sur `rehearsal/chat_move_reply`, `{"cmd": "curseur", "origine": "david"}` et `valeur` ; il coupe alors un bug, et à 0 n'en laisse jouer aucun.
 `rehearsal/state` (latché) porte aussi ce fait, `curseur_a_zero` (vitesse du launch comprise, jamais une panne) : un sélecteur relancé l'y retrouve (T194).
+`arret_david` y dit que l'arrêt vocal est celui de David (ou d'un auteur inconnu), pas de Didier : aucun bug joué tant qu'il est vrai (T207).
 
 **Route OFF croisée** : un `off` de David vu dans la demi-seconde qui suit un « route on » du régisseur a pu être lu
 avant lui par route_driver. Le régisseur redit `off`, une fois (journal `route_off_redit`) ; l'off redit compte comme

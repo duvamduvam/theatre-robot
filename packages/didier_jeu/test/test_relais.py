@@ -153,3 +153,33 @@ def test_relais_seul_l_ordre_route_off_coupe_sans_sa_cause():
     r.sur_route_off(1.0)
     assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
     assert r.verrou_david is False
+
+
+# ================================================================ l'heure où David l'a dit (T207) [sécurité]
+# Mutations à voir rougir : clé absente du go relayé, posée sur le stop, arret_david lu une seule fois ou jamais.
+def test_relais_seul_le_go_de_david_porte_l_heure_ou_il_l_a_dit():
+    r = _relais_avec_bugs()
+    r.sur_chat_move_bouche("stop", 1.0, dit_a=1700000001.0)
+    r.sur_chat_move_bouche("go", 2.0, dit_a=1700000002.5)
+    r.sur_console({"cmd": "go"}, 3.0, dit_a=1700000003.5)
+    r.sur_console({"cmd": "go"}, 4.0, dit_a=None)
+    assert [s[1] for s in r.vider_sorties() if s[0] == "chat_move"] == [
+        {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david", "dit_a": 1700000002.5},
+        {"cmd": "go", "origine": "david", "dit_a": 1700000003.5}, {"cmd": "go", "origine": "david"}]
+
+
+def test_relais_seul_un_arret_de_david_dit_par_l_etat_coupe_tant_qu_il_tient():
+    libre = {"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False, "arret_david": False}
+    pose = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False, "arret_david": True}
+    r = _relais_avec_bugs()
+    r.sur_seance(libre, 1.0)
+    r.sur_animation_state("tic", 2.0)
+    r.vider_sorties()
+    r.sur_seance(pose, 3.0)
+    assert ("animation", False) in r.vider_sorties()
+    r.sur_seance("illisible", 4.0)
+    assert _vu(r, "tic") is True and r.verrou_david is False
+    r.sur_seance(libre, 5.0)                                        # il tombe avec l'état, sans go
+    assert _vu(r, "tic") is False
+    r.sur_seance({**pose, "arret_david": False}, 6.0)               # l'arrêt de Didier n'interdit rien
+    assert _vu(r, "tic") is False

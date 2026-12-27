@@ -18,12 +18,13 @@ règles d'origine ; un « stop » de Didier y est relayé SANS verrou NI reprise
 (sens sûr : il reste arrêté jusqu'à un « go » de David). Un « stop » y coupe aussi la séquence en
 cours (`animation` false) : un bug joué tourne sur ses roues, et le sélecteur n'est plus là pour
 le couper ; une Route OFF de David aussi. Après un STOP de David et jusqu'à son go, ou curseur de
-vitesse à 0, un bug VU en scène est coupé (T194) : les faits viennent de `rehearsal/state` (latché), les
+vitesse à 0, un bug VU en scène est coupé (T194) ; de même tant que le dernier `rehearsal/state` dit un arrêt
+de David (`arret_david`, T207) : les faits viennent de `rehearsal/state` (latché), les
 noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une demande de GESTE
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
-from theatre_contrats.chat_move import (CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
+from theatre_contrats.chat_move import (CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DROPPED,
                                         CHAT_MOVE_REPLY_GESTE,
@@ -49,9 +50,10 @@ VERROU_CONSOLE, VERROU_VOIX = "console", "voix"
 VERROU_ROUTE = "route"
 
 
-def marche(cmd: str, origine: str) -> dict:
-    """Payload de jeu/chat_move pour un ordre de marche (contrat lot S1)."""
-    return {"cmd": cmd, "origine": origine}
+def marche(cmd: str, origine: str, dit_a=None) -> dict:
+    """Payload de jeu/chat_move pour un ordre de marche (contrat lot S1). `dit_a` : l'heure où David a dit le
+    « go » relayé (T207), None = inconnue."""
+    return {"cmd": cmd, "origine": origine} | ({} if dit_a is None else {CHAT_MOVE_DIT_A: dit_a})
 
 
 def lire(valeur):
@@ -116,6 +118,7 @@ class RelaisSeul:
         self.bugs_connus = frozenset()   # noms des fichiers de bugs-joues/, posés par le node
         self._curseur_a_zero = False
         self._etat_vu = False       # premier rehearsal/state lu
+        self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
         self.sorties = []
         self._journal("degrade", f"le sélecteur n'a pas pu démarrer ({raison}) : il ne fait que "
@@ -125,7 +128,7 @@ class RelaisSeul:
         payload["pourquoi"] = pourquoi
         self.sorties.append(("journal", type_, payload))
 
-    def _relayer(self, valeur, source):
+    def _relayer(self, valeur, source, dit_a=None):
         demande, origine = lire(valeur)
         if demande == PAUSE:
             demande = STOP     # mode dégradé : la pause est un stop, sans reprise
@@ -146,7 +149,7 @@ class RelaisSeul:
                               "console le relance (mode dégradé)", source=source, origine=origine)
                 return
             self.verrou = None
-            self.sorties.append(("chat_move", marche(GO, DAVID)))
+            self.sorties.append(("chat_move", marche(GO, DAVID, dit_a)))
             self._journal("relais_go", f"go de David ({source}) relayé (mode dégradé)", source=source,
                           origine=origine)
         else:
@@ -154,14 +157,14 @@ class RelaisSeul:
                 self.sorties.append(("chat_move_reply", reponse_bouche(demande, "dropped", "degrade")))
             self._journal("refus", f"mode dégradé : demande de {source} ignorée ({valeur!r})", source=source)
 
-    def sur_chat_move_bouche(self, valeur, now):
-        self._relayer(valeur, "bouche")
+    def sur_chat_move_bouche(self, valeur, now, dit_a=None):
+        self._relayer(valeur, "bouche", dit_a)
 
-    def sur_console(self, payload, now):
+    def sur_console(self, payload, now, dit_a=None):
         # La console est David : ses ordres n'ont pas d'autre origine possible.
         cmd = payload.get("cmd") if isinstance(payload, dict) else None
         if cmd is not None:
-            self._relayer(marche(cmd, DAVID), "console")
+            self._relayer(marche(cmd, DAVID), "console", dit_a)
 
     def sur_route_cause(self, cause, now):
         if cause == "cmd":      # David a coupé la route (route_state_cause)
@@ -174,10 +177,12 @@ class RelaisSeul:
 
     def sur_seance(self, etat, now):
         """rehearsal/state (latché) ; illisible : le dernier état lu reste. Le PREMIER sous un arrêt posé vaut
-        un STOP de David, d'auteur inconnu (même règle que bug.Bugs.etat_regisseur)."""
+        un STOP de David, d'auteur inconnu ; `arret_david` vaut tant que le dernier état le dit (mêmes règles
+        que bug.Bugs.etat_regisseur)."""
         if not isinstance(etat, dict):
             return
         self._curseur_a_zero = etat.get("curseur_a_zero") is True
+        self._arret_david = etat.get("arret_david") is True
         if not self._etat_vu and etat.get("arret_vocal") is True:
             self.verrou = self.verrou or VERROU_VOIX
         self._etat_vu = True
@@ -188,8 +193,9 @@ class RelaisSeul:
         self._couper_bug_interdit()
 
     def _couper_bug_interdit(self):
-        if self._en_scene in self.bugs_connus and (self.verrou_david or self._curseur_a_zero):
-            raison = "David l'a arrêté" if self.verrou_david else "le curseur de vitesse est à 0"
+        arrete = self.verrou_david or self._arret_david
+        if self._en_scene in self.bugs_connus and (arrete or self._curseur_a_zero):
+            raison = "David l'a arrêté" if arrete else "le curseur de vitesse est à 0"
             self.sorties.append(("animation", False))
             self._journal("annulation", f"bug joué « {self._en_scene} » coupé : {raison} (mode dégradé)")
 

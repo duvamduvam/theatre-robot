@@ -302,17 +302,29 @@ def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
 STOP_DIRECT_CROISE_S = 1.0
 
 
-def stop_direct(valeur, arrive_s: float, go_david_s: float | None) -> str | None:
+def stop_direct(valeur, arrive_s: float, go_david_s: float | None,
+                dit_s: float | None = None, go_dit_s: float | None = None) -> str | None:
     """La BOUCHE EN DIRECT (rehearsal/chat_move, T190, décidé par David le 27/12) : son « stop » arrête même si
     le sélecteur est mort. -> "arret" ; "perime" si un « go » de David déjà traité est arrivé nettement après lui
     (`go_david_s`, None = aucun ; mêmes horloges monotones) ; None pour tout le reste, qui passe par le
-    sélecteur : go, gestes, pause, stop proposé par Didier. Origine inconnue : lue « david », comme partout."""
+    sélecteur : go, gestes, pause, stop proposé par Didier. Origine inconnue : lue « david », comme partout.
+    T207 : ce go a pu être DIT bien avant d'arriver (sélecteur figé). Si les deux heures dites sont connues (`dit_s`,
+    `go_dit_s`, chat_move.CHAT_MOVE_DIT_A), le go doit AUSSI avoir été dit nettement après le stop. Les deux
+    conditions, jamais les heures dites seules : elles viennent d'horloges de machines différentes, l'arrivée non."""
     cmd, origine = lire_chat_move(valeur)
     if cmd != CHAT_MOVE_STOP or origine == CHAT_MOVE_ORIGINE_DIDIER:
         return None
-    if go_david_s is not None and go_david_s - arrive_s > STOP_DIRECT_CROISE_S:
-        return "perime"
-    return "arret"
+    if go_david_s is None or go_david_s - arrive_s <= STOP_DIRECT_CROISE_S:
+        return "arret"
+    if dit_s is not None and go_dit_s is not None and go_dit_s - dit_s <= STOP_DIRECT_CROISE_S:
+        return "arret"
+    return "perime"
+
+
+def go_perime(go_dit_s: float | None, stop_dit_s: float | None) -> bool:
+    """Un « go » de David dit avant son dernier « stop » lu, ou en même temps (T207) : le sélecteur l'a relayé en
+    retard, il ne relance rien. Une heure inconnue : le go passe, comme avant T207."""
+    return go_dit_s is not None and stop_dit_s is not None and go_dit_s <= stop_dit_s
 
 
 # Anti-rebond : un ordre IDENTIQUE au précédent reçu il y a moins de ce délai
