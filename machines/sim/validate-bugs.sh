@@ -261,12 +261,21 @@ def couper_route():
 
 def attendre_qu_il_roule(secondes=60.0):
     """Sur sa route, vitesse mesurée, depuis une seconde pleine."""
+    t0 = time.monotonic()
     def roule():
         recentes = vx()
         return dit.get("route") == "on" and len(recentes) >= 5 and min(recentes) >= v.ROULE_MS
     if not tourner(secondes, roule, presence):
-        banc_faux("Didier ne roule pas sur sa route (route_state %r, verrou %r, vx %r)"
-                  % (dit.get("route"), verrou(), vx()[-3:]))
+        # Seconde par seconde, nombre de mesures et vitesse minimale : dit si Didier s'arrête sans
+        # cesse ou si c'est l'épreuve qui n'entend plus rien.
+        par_s = {}
+        for t, a, _ in releve.vitesses:
+            if t >= t0:
+                par_s.setdefault(int(t - t0), []).append(a)
+        banc_faux("Didier ne roule pas sur sa route (route_state %r, verrou %r ; par seconde, mesures:vx min %s)"
+                  % (dit.get("route"), verrou(),
+                     " ".join("%d:%.2f" % (len(par_s.get(i, [])), min(par_s.get(i, [0.0])))
+                              for i in range(int(secondes)))))
 
 def rouler():
     ordre("route", "on")
