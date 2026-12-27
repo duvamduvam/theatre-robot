@@ -956,13 +956,13 @@ class ChatNode(Node):
             stage=self._stage, on_transcript=self._publish_transcript,
             # Mouvement à la voix (cf. CHAT_MOVE_TOPIC) : None si désactivé.
             on_move=self._publish_move if self._move_pub is not None else None,
-            # Écoute garde pendant les répliques (31/10, cf. didier_vision.ai.conversation
-            # ÉCOUTE GARDE) : « Stop ! » entendu même quand Didier parle. Même
+            # Écoute garde (31/10, cf. ai.ecoute_garde) : « Stop ! » entendu quand Didier parle. Même
             # condition que on_move (sans régisseur, un arrêt vocal n'arrête
             # rien : micro coupé pendant la réplique, comme avant). Seconde
             # instance, MÊME config que `vad` : jamais partagée entre threads.
             guard_vad=(EnergyVad(config["chat_vad"], frame_ms=MIC_FRAME_MS)
                        if self._move_pub is not None else None),
+            coupe_parole=config["chat_mic_trusted"],    # T188 : au casque, le micro n'entend pas Didier
             # Demande de réflexion : None si désactivée.
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
             # Tâche en cours (cf. _on_corps_etat) : None si désactivé.
