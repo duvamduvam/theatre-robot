@@ -141,3 +141,59 @@ def arrondi(o):
     if isinstance(o, dict):
         return {k: arrondi(v) for k, v in o.items()}
     return o
+
+
+# ---- passants : immobiles, hors du chemin de Didier -------------------------------------------------
+# (abscisse sur le tracé, ce qu'ils regardent, qui). Sans rien à regarder, ils se parlent.
+GROUPES = ((20, "elephant", ("retraite", "enfant", "flaneuse")), (92, None, ("marin", "etudiante")), (165, "carrousel", ("photographe",)),
+           (250, None, ("flaneuse", "marin", "etudiante")), (330, None, ("retraite", "photographe")), (412, "grue_jaune", ("photographe", "marin")),
+           (520, None, ("etudiante", "retraite")), (655, "anneaux", ("photographe", "flaneuse")), (745, "loire", ("marin", "enfant")),
+           (850, None, ("flaneuse", "etudiante", "retraite")), (935, "hangar_bananes", ("marin", "etudiante")),
+           (1100, "titan_grise", ("retraite", "enfant", "photographe")))
+ASSIS, N_ASSIS = ("lectrice", "assis"), 9
+ECART_TRACE = 4.5       # m : au-delà de la zone de ralentissement du corps sûr, Didier avance comme s'ils n'étaient pas là
+
+
+def passants(trace, terre, collisions, monuments, pois, bancs, ecrans):
+    """Modèles SDF des passants : une collision cylindrique chacun, comme le partenaire. `ecrans` : les murs, qui cachent la vue."""
+    pleins = unary_union([rectangle(dict(cx=x, cy=y, cap=a, demi_x=l / 2, demi_y=p / 2)) for x, y, _, a, l, p, _ in collisions])
+    jeu = unary_union([rectangle(q["emprise"]) for q in pois if "emprise" in q])
+    xml = []
+
+    def pose(nom, x, y, cap, av=0.0):
+        k = len(xml)
+        xml.append(f'<model name="passant_{k:02d}"><static>true</static><pose>{x:.3f} {y:.3f} 0 0 0 {cap:.4f}</pose><link name="corps">'
+                   f'<collision name="collision"><pose>{av} 0 .85 0 0 0</pose><geometry><cylinder><radius>.28</radius><length>1.7</length></cylinder></geometry></collision>'
+                   f'<visual name="v"><geometry><mesh><uri>model://nantes/gens/{nom}.glb</uri></mesh></geometry></visual></link></model>')
+
+    for s0, vers, qui in GROUPES:
+        but = monuments[vers] if vers else None
+        but = but if but is None or isinstance(but, Point) else but.centroid
+        rayon = .35 + .42 * (len(qui) - 1)
+        for ds, lat in sorted(((ds, lat) for ds in np.arange(-26, 26.1, 2) for lat in (*np.arange(5.5, 11.1, .5), *-np.arange(5.5, 11.1, .5))),
+                              key=lambda q: abs(q[0]) + 1.5 * (abs(q[1]) - 5.5)):
+            p, q = (np.asarray(trace.interpolate(s0 + ds + e).coords[0]) for e in (0, .5))
+            d = (q - p) / hypot(*(q - p))
+            c = p + lat * np.array((-d[1], d[0]))
+            rond = Point(c).buffer(rayon)
+            if (rond.distance(trace) > ECART_TRACE and terre.buffer(-.8).contains(rond) and rond.distance(pleins) > .5 and rond.distance(jeu) > 3
+                    and (vers in (None, "hangar_bananes") or not ecrans.intersects(LineString([c, (but.x, but.y)])))):
+                break
+        else:
+            raise SystemExit(f"passants : aucune place libre autour de s = {s0} m")
+        if vers:
+            cap = atan2(but.y - c[1], but.x - c[0])
+            for i, nom in enumerate(qui):
+                e = (i - (len(qui) - 1) / 2) * .8
+                pose(nom, c[0] - e * np.sin(cap), c[1] + e * np.cos(cap), cap + .12 * (-1) ** i)
+        else:
+            for i, nom in enumerate(qui):
+                a = atan2(d[1], d[0]) + 2 * np.pi * i / len(qui) + .5
+                pose(nom, c[0] + rayon * cos(a) * .85, c[1] + rayon * sin(a) * .85, a + np.pi)
+
+    proches = sorted((b for b in bancs if ECART_TRACE < Point(b[:2]).distance(trace) < 22), key=lambda b: trace.project(Point(b[:2])))
+    for i, k in enumerate(np.linspace(0, len(proches) - 1, min(N_ASSIS, len(proches))).astype(int)):
+        x, y, cap = proches[k]
+        c = .5 * (-1) ** i
+        pose(ASSIS[i % 2], x - .04 * cos(cap) - c * sin(cap), y - .04 * sin(cap) + c * cos(cap), cap, .3)
+    return xml

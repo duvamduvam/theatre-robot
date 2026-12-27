@@ -58,3 +58,11 @@ def test_les_maillages_et_textures_du_monde_existent():
     assert len(fichiers) > 30
     assert [f for f in sorted(fichiers) if not (PACKAGES / "didier_sim" / "models" / "nantes" / f).is_file()] == []
     assert '<world name="stage">' in sdf        # contrat du pont LED
+
+
+def test_les_passants_restent_hors_du_chemin(route):
+    sdf = SDF.read_text(encoding="utf-8")
+    ou = re.findall(r'<model name="passant_\d+"><static>true</static><pose>(\S+) (\S+) 0 0 0 \S+</pose>.*?<collision', sdf)
+    assert len(ou) == 36
+    # 4,2 m du tracé : le ralentissement du corps sûr n'y voit personne quand Didier suit la route.
+    assert min(_ecart_trace(route, float(x), float(y)) for x, y in ou) > 4.2

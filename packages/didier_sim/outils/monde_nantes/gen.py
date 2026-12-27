@@ -57,7 +57,7 @@ def l93(lat, lon):
 loc = lambda p: (p[0] - O[0], p[1] - O[1])
 trace = LineString([loc(p) for p in TRACE])
 emprise = box(X0 - O[0], Y0 - O[1], X1 - O[0], Y1 - O[1])
-mailles, matieres, visuels, collisions = {}, {}, [], []
+mailles, matieres, visuels, collisions, bancs = {}, {}, [], [], []
 M = lambda nom: mailles.setdefault(nom, Maille())
 Z = np.array((0, 0, 1.))
 
@@ -268,14 +268,41 @@ matieres["pierre"] = dict(tex="beton.jpg", rug=.85, uv=.4, teinte=(.82, .8, .76)
 matieres["rouille"] = dict(tex="rouille.jpg", rug=.8, uv=1.0)
 
 # Loire
-e = emprise.bounds
+AU_LOIN = 1100                                   # m de décor simplifié autour des dalles IGN
+large = box(*emprise.buffer(AU_LOIN, join_style=2).bounds)
+e = large.bounds
 m = M("eau")
 for i in range(12):
-    for j in range(10):
-        x, y, d, h = e[0] - 700 + i * 250, e[1] - 700 + j * 260, 250, 260
+    for j in range(12):
+        d, h = (e[2] - e[0]) / 12, (e[3] - e[1]) / 12
+        x, y = e[0] + i * d, e[1] + j * h
         m.quad((x, y, EAU), (x + d, y, EAU), (x + d, y + h, EAU), (x, y + h, EAU),
                [(x, y), (x + d, y), (x + d, y + h), (x, y + h)])
-matieres["eau"] = dict(couleur=(.17, .17, .14), norm="vagues.png", rug=.12, metal=.55, uv=1 / 9)
+matieres["eau"] = dict(couleur=(.20, .19, .13), spec=1, norm="vagues.png", rug=.1, env=True, uv=1 / 24)
+
+# Au loin, hors des dalles : le vrai tracé du fleuve, des arbres sur les rives, des toits derrière.
+RL = np.random.default_rng(44)
+dehors = large.difference(emprise.buffer(-1)).difference(unary_union([p for p, _ in lit_geojson("surface_hydrographique")]))
+matieres["loin_sol"] = dict(couleur=(.20, .22, .15), rug=1)
+matieres["loin_arbres"] = dict(couleur=(.17, .22, .14), rug=1)
+matieres["loin_toits"] = dict(couleur=(.52, .51, .49), rug=1)
+for p in polys(dehors):
+    v, f = triangule(p)
+    f = np.where((aire2(v[f]) < 0)[:, None], f[:, ::-1], f)
+    M("loin_sol").ajoute(np.c_[v, np.full(len(v), -.4)], [Z] * len(v), v, f)
+    for an in (p.exterior, *p.interiors):
+        dense = np.interp(np.arange(0, an.length, 6.0) % 1400, np.linspace(0, 1400, 15), [*(d_ := RL.uniform(.2, 1, 14)), d_[0]])
+        for q, de in zip(np.arange(0, an.length, 6.0), dense):  # des bosquets, pas une haie régulière
+            c = np.array(an.interpolate(q).coords[0]) + RL.uniform(-7, 7, 2)
+            if RL.random() < de and emprise.distance(Point(c)) > 8 and dehors.contains(Point(c)):
+                h = RL.uniform(2.5, 6.0) * (.6 + .5 * de)
+                M("loin_arbres").boule((*c, h * .55), h, (RL.uniform(.9, 1.5), RL.uniform(.9, 1.5), RL.uniform(.8, 1.3)), 6)
+for _ in range(900):
+    c = np.array((RL.uniform(e[0], e[2]), RL.uniform(e[1], e[3])))
+    if dehors.contains(Point(c).buffer(26)):
+        q, h = RL.uniform(0, pi), RL.choice((5, 7, 10, 14, 20), p=(.4, .3, .2, .08, .02))
+        u = np.array((cos(q), sin(q), 0))
+        M("loin_toits").boite((*c, h / 2 - .5), (RL.uniform(12, 40), RL.uniform(9, 14), h), (u, np.cross(Z, u), Z))
 
 # ---- bâtiments ------------------------------------------------------------------------------
 mht_p, carr_p, hab_p = (voie(n) for n in ("Maison des Hommes et des Techniques",
@@ -321,7 +348,7 @@ def boite_collision(poly, h):
     collisions.append((r.centroid.x, r.centroid.y, h / 2, atan2(d1[1], d1[0]), hypot(*d1), hypot(*d2), h))
 
 
-n_bat = 0
+n_bat, ecrans = 0, [mht_p]
 for p, t in lit_geojson("batiment"):
     if not emprise.contains(p) or p.area < 12:
         continue
@@ -329,6 +356,7 @@ for p, t in lit_geojson("batiment"):
         continue
     h = t.get("hauteur") or max(3.0, float(np.median(haut(*np.asarray(p.exterior.coords)[:, :2].T))) or 3)
     n_bat += 1
+    ecrans.append(p)
     hab = p.intersection(hab_p).area > .5 * p.area
     if hab:
         murs(p, h, "hab", lambda a, b, u, v: [(a / 48, 0), (b / 48, 0), (b / 48, 1), (a / 48, 1)])
@@ -659,6 +687,7 @@ for p, t in POINTS:
         for e in (-.75, .75):
             M("fer").boite(c + l3 * e + Z * .22, (.45, .07, .44), (k3, l3, Z))
         collisions.append((*p, .4, atan2(k[1], k[0]), .6, 1.9, .8))
+        bancs.append((*p, atan2(k[1], k[0])))
     elif t.get("amenity") in ("waste_basket", "recycling"):
         M("fer").tour([(.24, 0), (.27, .85), (.29, .87), (.05, .9)], c, 16)
         collisions.append((*p, .45, 0, .5, .5, .9))
@@ -737,7 +766,7 @@ URI = "model://nantes"
 def mat_xml(m):
     t = m.get("teinte", (1, 1, 1)) if "tex" in m else m["couleur"]
     a = 1 - m.get("transp", 0)
-    x = f"<ambient>{f3(*t)} {a}</ambient><diffuse>{f3(*t)} {a}</diffuse><specular>.3 .3 .3 1</specular>"
+    x = f"<ambient>{f3(*t)} {a}</ambient><diffuse>{f3(*t)} {a}</diffuse><specular>{f3(*[m.get('spec', .3)] * 3)} 1</specular>"
     if "emis" in m:
         x += f"<emissive>{f3(*m['emis'])} 1</emissive>"
     if m.get("deux"):
@@ -746,6 +775,8 @@ def mat_xml(m):
     for cle, bal in (("tex", "albedo_map"), ("norm", "normal_map"), ("rtex", "roughness_map")):
         if cle in m:
             x += f"<{bal}>{URI}/textures/{m[cle]}</{bal}>"
+    if "env" in m:
+        x += f"<environment_map>{URI}/textures/reflets.dds</environment_map>"
     if "rtex" not in m:
         x += f"<roughness>{m['rug']}</roughness>"
     return f"<material>{x}<metalness>{m.get('metal', 0)}</metalness></metal></pbr></material>"
@@ -761,7 +792,7 @@ def visuel(nom, maille, mat, pose=(0, 0, 0), lacet=0.0, ech=None, ombre=True):
 total = 0
 for nom, m in mailles.items():
     total += ecrit_glb(SORTIE / f"meshes/{nom}.glb", m, matieres[nom].get("uv", 1.0))
-    ombre = not nom.startswith(("sol_", "couloir", "eau")) or nom.startswith("sol_")
+    ombre = not nom.startswith(("couloir", "eau", "loin_"))
     visuels.append(visuel(nom, nom, nom, ombre=ombre))
 arb = []
 for k, (x, y, h) in enumerate(arbres):
@@ -812,26 +843,12 @@ route = {"name": "nantes", "waypoints": [[round(x, 2), round(y, 2)] for x, y in 
     "# GÉNÉRÉ par didier_sim/outils/monde_nantes/gen.py : ne pas éditer. Textes des objets : chantiers.yaml.\n"
     + yaml.safe_dump(route, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None), encoding="utf8")
 
-# Partenaire : silhouette de 1,75 m (tubes), origine à 0,85 m comme le cylindre de `chantiers` ; même collision.
-CORPS = {"p_jean": ((.12, .16, .28), [([(0, s * .1, .06), (.01, s * .1, .5), (0, s * .09, .92)], [.055, .07, .095]) for s in (-1, 1)]),
-         "p_veste": ((.16, .42, .22), [([(0, 0, .86), (0, 0, 1.1), (0, 0, 1.36), (0, 0, 1.48)], [.17, .165, .2, .09])]
-                     + [([(0, s * .2, 1.42), (.02, s * .27, 1.14), (.08, s * .26, .9)], [.065, .055, .045]) for s in (-1, 1)]),
-         "p_peau": ((.72, .52, .42), [([(0, 0, 1.46), (.01, 0, 1.53)], [.055, .055]),
-                    ([(.01, 0, 1.52 + .24 * k) for k in np.linspace(0, 1, 9)], [.03, .07, .09, .098, .1, .1, .095, .075, .02])]
-                    + [([(.08, s * .26, .9), (.1, s * .26, .8)], [.045, .035]) for s in (-1, 1)]),
-         "p_cheveux": ((.10, .07, .05), [([(-.02, 0, 1.64 + .14 * k) for k in np.linspace(0, 1, 6)], [.098, .107, .107, .1, .08, .02])]),
-         "p_chaussure": ((.05, .05, .05), [([(-.08, s * .1, .05), (.05, s * .1, .05), (.17, s * .1, .04)], [.05, .055, .035]) for s in (-1, 1)])}
-corps_p = []
-for nom, (couleur, tubes) in CORPS.items():
-    m = Maille()
-    for axe, rayons in tubes:
-        m.tube([np.array(q) - Z * .85 for q in axe], rayons, 14)
-    ecrit_glb(SORTIE / f"meshes/{nom}.glb", m)
-    matieres[nom] = dict(couleur=couleur, rug=.8)
-    corps_p.append(visuel(nom, nom, nom))
+passants_xml = objets.passants(trace, terre, collisions + bordure, monuments, pois, bancs, unary_union(ecrans))
+
+# Partenaire : origine à 0,85 m et collision du cylindre de `chantiers`, dessin de gens.py.
 PARTENAIRE = f"""<model name="partenaire"><static>true</static><pose>-3 -3 0.85 0 0 0</pose><link name="corps">
 <collision name="collision"><geometry><cylinder><radius>0.25</radius><length>1.7</length></cylinder></geometry>{FROT}</collision>
-{chr(10).join(corps_p)}
+<visual name="v"><pose>0 0 -.85 0 0 0</pose><geometry><mesh><uri>{URI}/gens/partenaire.glb</uri></mesh></geometry></visual>
 </link></model>"""
 
 corps = "\n".join(visuels)
@@ -868,6 +885,7 @@ SDF = f"""<?xml version="1.0"?>
 {chr(10).join(arb)}
 </link></model>
 {chr(10).join(objets_xml)}
+{chr(10).join(passants_xml)}
 {PARTENAIRE}
 </world>
 </sdf>
@@ -886,4 +904,4 @@ for n, (s, d) in DEPARTS.items():
 (PKG / "worlds/nantes.departs.yaml").write_text("\n".join(lignes) + "\n", encoding="utf8")
 
 print(f"tracé {trace.length:.0f} m, {n_bat} bâtiments, {len(arbres)} arbres, {len(gardes)} lampadaires, "
-      f"{len(collisions)} collisions, {len(bordure)} bordures, {total} triangles hors arbres, {n_cases} cases de couloir, {len(pois)} objets du jeu")
+      f"{len(collisions)} collisions, {len(bordure)} bordures, {total} triangles hors arbres, {n_cases} cases de couloir, {len(pois)} objets du jeu, {len(passants_xml)} passants")

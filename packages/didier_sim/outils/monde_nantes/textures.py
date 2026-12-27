@@ -150,21 +150,20 @@ def feuillage(teinte, px=512, feuilles=2600):
     return im
 
 
-def vagues(px=512):
-    """Carte de normales raccordable : somme de sinusoïdes entières."""
-    y, x = np.mgrid[0:px, 0:px] / px * 2 * np.pi
-    gx, gy = np.zeros((px, px)), np.zeros((px, px))
-    for _ in range(70):
-        i, j = R.integers(-22, 23, 2)
-        k = np.hypot(i, j)
-        if k < 2:
-            continue
-        c = np.cos(i * x + j * y + R.uniform(0, 6.28)) * .55 / k ** .9
-        gx += c * i / k ** .5
-        gy += c * j / k ** .5
-    n = np.stack([-gx * .16, -gy * .16, np.ones_like(gx)], -1)
+def vagues(px=1024, cote=24.0):
+    """Carte de normales raccordable de `cote` mètres : clapot de rivière, crêtes en travers d'un vent d'ouest."""
+    f = np.fft.fftfreq(px, cote / px)
+    kx, ky = np.meshgrid(f, -f)
+    k = np.hypot(kx, ky)
+    k[0, 0] = 1
+    vent = .25 + .75 * (kx * .92 + ky * .39) ** 2 / k ** 2
+    ampl = np.where((k > .12) & (k < 9), k ** -2.1 * np.exp(-(.28 / k) ** 2), 0) * np.sqrt(vent)
+    h = np.fft.fft2(R.normal(size=(px, px))) * ampl
+    gx, gy = (np.fft.ifft2(2j * np.pi * q * h).real for q in (kx, ky))
+    pente = .085 / np.sqrt((gx ** 2 + gy ** 2).mean())
+    n = np.stack([-gx * pente, -gy * pente, np.ones_like(gx)], -1)
     n /= np.linalg.norm(n, axis=2)[..., None]
-    return Image.fromarray(((n * .5 + .5) * 255).astype("u1"))
+    return Image.fromarray(((n * .5 + .5) * 255).round().astype("u1"))
 
 
 def fresque(px=1024):
