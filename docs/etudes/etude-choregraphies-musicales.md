@@ -47,9 +47,10 @@ ni compliqué ; aucune ne donne un tempo idéal
 | **« Alexandrie Alexandra »**, Claude François | [127](https://www.karaoke-version.com/karaoke/claude-francois/alexandrie-alexandra.html) | tout le public français connaît les gestes | il fait la chorégraphie d'origine, avec deux bras en bois |
 | **« The Robots »**, Kraftwerk | [115 à 122](https://songbpm.com/@kraftwerk/die-roboter) selon la version | raide et mécanique : aucune erreur ne se voit | le numéro sérieux, trop sérieux |
 | **« Popcorn »**, Hot Butter | [134](https://www.cs.ubc.ca/~davet/music/track/DTRANDOM_008/DTRANDOM_008-10.html) | un son par geste : tête, œil, bras, comme des grains qui sautent | ses pièces dansent chacune pour soi |
+| **« Le Lac des cygnes »** (scène, acte II), Tchaïkovski — *proposé par David le 27/12* | à mesurer sur la version choisie | ample et lié : de longs pivots lents, ce que ses roues font de plus fluide ; le tragique du cygne sur un robot de tôle | Didier en étoile : glissades en pivot, bras en ailes (à mi-hauteur, jamais tendus levés), et un pigeon le vexe |
 | « Around the World », Daft Punk | [121](https://www.wikiwand.com/en/articles/Around_the_World_(Daft_Punk_song)) | très régulière, mais sans rupture | réserve : fond de déambulation |
 
-**Droits.** Grieg et Bizet sont dans le domaine public : l'œuvre est libre, mais **pas forcément
+**Droits.** Grieg, Bizet et Tchaïkovski sont dans le domaine public : l'œuvre est libre, mais **pas forcément
 l'enregistrement**, à choisir libre ou à rejouer. Le reste se déclare comme les musiques du
 spectacle (étude danse §4.5).
 
