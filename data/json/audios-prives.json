@@ -25,6 +25,11 @@
    "sha256": "2756e189789e8cb190b1e158cbae6cf42062990cc9165b9ade11ada76ae3980e",
    "taille": 25644
   },
+  "bugs-joues/coupure-quoi.wav": {
+   "duree_s": 0.47,
+   "sha256": "1122e46a257cef317e843ec48a10c608a24dc528fc568aced67e94ab67e37e3b",
+   "taille": 20770
+  },
   "bugs-joues/coupure-sifflement.wav": {
    "duree_s": 1.6,
    "sha256": "aa3e7390333a59c2742565e9d8590c4b7838f20b88c4556e38cfc45a2cf8f7a2",
@@ -35,20 +40,70 @@
    "sha256": "95add564b3f26220919e57e7dcc80162e341a4ee95d9ea8bdbcb7cae0acf1fea",
    "taille": 114912
   },
+  "bugs-joues/court-circuit-saut-2.wav": {
+   "duree_s": 0.55,
+   "sha256": "f1b58a0b08b42b2b57be317787c6e7e45e19e76227ee44dd06f934795e30225d",
+   "taille": 24298
+  },
+  "bugs-joues/court-circuit-saut.wav": {
+   "duree_s": 0.4,
+   "sha256": "bb8216d650b29079819d6054a7de2fd67a5c34b10b4efda5b52b4396cbe45ee6",
+   "taille": 17684
+  },
+  "bugs-joues/court-circuit-vrille-2.wav": {
+   "duree_s": 3.6,
+   "sha256": "5e9a6826d80119a71bcaab02884410c380feaefa59162518e0e41ad4c7e3bcc8",
+   "taille": 158804
+  },
+  "bugs-joues/court-circuit-vrille.wav": {
+   "duree_s": 3.6,
+   "sha256": "c9baeeab5d9f1edeec4d89c0637b790e5e26a072da5184eda716b6a3fd084385",
+   "taille": 158804
+  },
   "bugs-joues/demarrage.wav": {
    "duree_s": 3.76,
    "sha256": "d6d5a5b1c0607f50eaac553c85fa814654f7048770bcccd3c5e98e15359a9734",
    "taille": 165860
+  },
+  "bugs-joues/mise-a-jour-aigre-1.wav": {
+   "duree_s": 0.25,
+   "sha256": "6e46fd3f01ae00647ae17d813e19fa47003acb2dec21ee2f54bd3356b2896c47",
+   "taille": 11068
+  },
+  "bugs-joues/mise-a-jour-aigre-2.wav": {
+   "duree_s": 0.3,
+   "sha256": "e43bba25c27d235dfeb4b37ea5b11e05b0fcbfe9c54df0f7c2e19b360e0d226b",
+   "taille": 13274
+  },
+  "bugs-joues/mise-a-jour-aigre-3.wav": {
+   "duree_s": 0.4,
+   "sha256": "97f41f05036d258ff636a366b13932041a64f7c23ce86930158fa6461c198a35",
+   "taille": 17684
   },
   "bugs-joues/mise-a-jour-crans.wav": {
    "duree_s": 2.5,
    "sha256": "c7c11200876ed82d98a991b79637f434a6bdfef2ba99b4e7184b7f58eef46a23",
    "taille": 110294
   },
+  "bugs-joues/mise-a-jour-fin.wav": {
+   "duree_s": 1.8,
+   "sha256": "766be95011fab13e4bb036f9ace0f7632488e7378e7cc5e206e563780ad5b42b",
+   "taille": 79424
+  },
   "bugs-joues/mise-a-jour-phrase.wav": {
    "duree_s": 2.25,
    "sha256": "d5f1235ef7e160113c80334130cbc8452895886842b5de1f398024febdae9771",
    "taille": 99372
+  },
+  "bugs-joues/mise-a-jour-quatre-bips.wav": {
+   "duree_s": 0.56,
+   "sha256": "994d483679c3eb2c5168cab6bd04c7e482b103197c181aa410243034606773f6",
+   "taille": 24732
+  },
+  "bugs-joues/mise-a-jour-trois-bips.wav": {
+   "duree_s": 0.9,
+   "sha256": "02534fae7de710add37659f2e0177d832fff1deff0bf1c6148f07f8275b9a9c1",
+   "taille": 39734
   },
   "bugs-joues/redemarrage-bip-2.wav": {
    "duree_s": 0.15,
@@ -69,6 +124,16 @@
    "duree_s": 0.12,
    "sha256": "c255ac2160b1d8b0637dbce23c250886710a8ca5b176362453d41bc6da82a114",
    "taille": 5336
+  },
+  "bugs-joues/tete-figee-couic-2.wav": {
+   "duree_s": 0.5,
+   "sha256": "598f484671f59cf71aba7c402279f6b5531468a9912c1f1054ac3ccfc7bc539b",
+   "taille": 22094
+  },
+  "bugs-joues/tete-figee-couic.wav": {
+   "duree_s": 0.45,
+   "sha256": "1519bb40444c8f8e115f5bb393ee1805daaa5fedcb2cd59c8fa27d89d45b991d",
+   "taille": 19888
   },
   "bugs-joues/tete-figee-grincement.wav": {
    "duree_s": 2.5,

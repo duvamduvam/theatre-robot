@@ -162,9 +162,9 @@ def test_sequence_piegee_refusee_par_le_repertoire(tmp_path):
         shutil.copy(f"{DONNEES}/json/{fichier}", tmp_path / "json" / fichier)
     shutil.copytree(f"{SEQUENCES}/bugs-joues", tmp_path / "json/sequences/bugs-joues")
     piege = json.loads((tmp_path / "json/sequences/bugs-joues/mise_a_jour.json").read_text())
-    piege["wheels"] = [[0, [0.5, -0.5]], [0.5, [0, 0]]]
+    piege["wheels"] = [[0.2, [0.2, 0.2]], [0.5, [0, 0]]]
     (tmp_path / "json/sequences/bugs-joues/tourne.json").write_text(json.dumps(piege))
     inventaire = bugs_joues(tmp_path / "json" / "sequences", "/nulle-part")
     assert inventaire.refuses == (("bugs-joues/tourne.json",
-                                   ("piste wheels interdite dans un bug joué (même vide)",)),)
+                                   ("wheels[0] : [0.2, 0.2] n'est pas un pivot (gauche = -droite, ni avance ni recul)",)),)
     assert len(inventaire.acceptes) == 8

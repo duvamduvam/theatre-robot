@@ -68,3 +68,30 @@ def test_relais_seul_go_de_la_bouche_ne_leve_pas_un_stop_de_david():
         {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david"},
         {"cmd": "stop", "origine": "david"}, {"cmd": "go", "origine": "david"}]
     assert r.verrou is None
+
+
+def test_relais_seul_un_stop_coupe_la_sequence_apres_l_avoir_relaye():
+    """B5b : sélecteur dégradé, un bug lancé de la page tourne encore ; le stop part d'abord, puis la coupure."""
+    from didier_jeu.relais import RelaisSeul
+    stop = {"cmd": "stop", "origine": "didier"}
+    for demande, origine in (("stop", "david"), (stop, "didier"), ({"cmd": "pause", "origine": "david"}, "david")):
+        r = RelaisSeul("x")
+        r.vider_sorties()
+        r.sur_chat_move_bouche(demande, 1.0)
+        assert [s for s in r.vider_sorties() if s[0] != "journal"] == [
+            ("chat_move", {"cmd": "stop", "origine": origine}), ("animation", False)]
+    r.sur_console({"cmd": "stop"}, 2.0)
+    assert ("animation", False) in r.vider_sorties()
+    r.sur_console({"cmd": "go"}, 3.0)
+    assert [s[0] for s in r.vider_sorties()] == ["chat_move", "journal"]
+
+
+def test_relais_seul_une_route_off_de_david_coupe_la_sequence():
+    from didier_jeu.relais import RelaisSeul
+    r = RelaisSeul("x")
+    r.vider_sorties()
+    r.sur_route_cause("boot", 1.0)
+    assert r.vider_sorties() == []
+    r.sur_route_cause("cmd", 2.0)
+    assert [s for s in r.vider_sorties() if s[0] != "journal"] == [("animation", False)]
+    assert r.verrou_david is False                      # la route est déjà éteinte : rien d'autre ne change

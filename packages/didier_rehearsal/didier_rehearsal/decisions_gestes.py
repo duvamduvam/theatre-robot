@@ -20,7 +20,8 @@ from didier_rehearsal.contracts import (FORWARD_MAX_M, FORWARD_MIN_M, GOTO_DIDIE
                                        TOUR_SENS, TOUR_SENS_DEFAUT, TURN_DEG_COMPAT, TURN_MAX_DEG)
 from didier_rehearsal.goto import forward_name, tour_name, turn_name
 from didier_rehearsal.route import Tour, wrap_angle, yaw_from_quaternion
-from theatre_contrats.chat_move import CHAT_MOVE_ETAPE, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DERNIERE
+from theatre_contrats.chat_move import (CHAT_MOVE_ETAPE, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_REPLY_BORD_DU_CHEMIN,
+                                        CHAT_MOVE_REPLY_DERNIERE)
 from theatre_contrats.emprise import EMPRISE_RECT, bord, entree
 from theatre_contrats.objets import ETAPE_MAX_M
 
@@ -323,6 +324,23 @@ def objet_en_travers(pose, objet, standoff: float, pois, flanc_m: float) -> str 
         if m is not None:
             touches.append((m, p.name))
     return min(touches)[1] if touches else None
+
+
+def refus_halte(origine, *, off_by_david: bool, arret_pose: bool, latched_state, manoeuvre) -> str | None:
+    """Raison de refuser une HALTE (bugs joués B5b, 26/12 ; CHAT_MOVE_REPLY_HALTE_RAISONS), ou None : elle ne
+    sert qu'à Didier, et seulement quand sa route roule. Pas de condition de séance : un bug lancé de la page
+    hors séance l'arrête aussi, et elle n'est qu'un arrêt. `arret_pose` : la vitesse TENUE est nulle (arrêt vocal,
+    curseur à 0, panne `speed` à 0) ; elle rendrait les roues au bug alors qu'on les veut immobiles.
+    `manoeuvre` : celle déjà ordonnée (GotoPolicy.owned), dont l'état « goto » n'est peut-être pas encore arrivé — la halte l'abandonnerait."""
+    if origine != CHAT_MOVE_ORIGINE_DIDIER:
+        return "origine"
+    if off_by_david:
+        return "route_off_par_david"
+    if arret_pose:
+        return "arret_pose"
+    if latched_state != "on":
+        return "pas_en_route"
+    return None if manoeuvre is None else "manoeuvre"
 
 
 @dataclass(frozen=True)

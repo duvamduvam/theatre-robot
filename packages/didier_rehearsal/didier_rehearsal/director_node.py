@@ -137,7 +137,9 @@ from theatre_interfaces.msg import StringTime
 # même try) : chaque except est gardé tel quel, le comportement ne bouge pas.
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import qos, stringtime, topics
-from theatre_contrats.chat_move import (CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD, CHAT_MOVE_ORIGINE_DIDIER,
+from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD_CMD, CHAT_MOVE_GOTO_CMD,
+                                        CHAT_MOVE_HALTE_CMD, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
+                                        CHAT_MOVE_REPLY_HALTE_REFUSEE, CHAT_MOVE_REPLY_VALEUR,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
                                         CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
                                         CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
@@ -146,20 +148,24 @@ from theatre_contrats.journal import JournalWriter, make_event
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, HEARTBEAT_TOPIC, INSTRUCTION_TOPIC, JOURNAL_TOPIC,
                                        OBJECTS_TOPIC, ODOM_TOPIC,
-                                       RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL,
+                                       RELAY_CMD_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_CANCEL, ROUTE_GOTO_HALTE,
                                        ROUTE_GOTO_RESULT_TOPIC, ROUTE_GOTO_TOPIC, ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, ROUTE_STATES, check_domain)
 from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, cap_odometrie, decide_forward, decide_goto,
                                               decide_tour, decide_turn, decide_turn_to, arret_aller_voir, objet_en_travers,
                                               flanc_corps_sur_m, garde_corps_sur_m, goto_order, move_reply, objects_payload,
-                                              ordre_deja_la, rang_etape, BORD_DU_CHEMIN)
-from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, messages,
+                                              ordre_deja_la, rang_etape, refus_halte, BORD_DU_CHEMIN)
+from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, curseur_bouge, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
 from didier_rehearsal.relance_route import ReenablePolicy
 from didier_rehearsal.route import RouteConfig, RouteError, load_route, load_tours, tours_path
 from didier_rehearsal.scenario import ScenarioError, load_scenario
+
+
+# Route OFF de David reçue moins de ce délai après un « on » que NOUS avons envoyé : les deux ont pu se croiser.
+OFF_CROISE_S = 0.5
 
 
 def _mono_ms() -> int:
@@ -248,6 +254,8 @@ class DirectorNode(Node):
         self._initial_speed = speed_factor(self.get_parameter("speed").value)
         self._own_speed = deque(maxlen=16)
         self._external_speed = None
+        self._curseur = self._initial_speed   # position du curseur au dernier geste de David (curseur_bouge)
+        self._t_on = None   # instant de notre dernier « route on », None = aucun, ou déjà suivi d'un off redit
         # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
         # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
@@ -437,6 +445,25 @@ class DirectorNode(Node):
         event = self.goto_policy.note_route_cmd(cmd)
         if event is not None:
             self.log(*event)
+        if cmd == "off" and self._t_on is not None and time.monotonic() - self._t_on <= OFF_CROISE_S:
+            self._redire_off()
+
+    def _envoyer_on(self) -> None:
+        """Seul endroit d'où le régisseur rallume la route (salve vocale, relance après kill)."""
+        self._t_on = time.monotonic()
+        self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
+
+    def _redire_off(self) -> None:
+        """Route OFF de David croisée avec notre « on » : route_driver a pu les recevoir dans l'ordre inverse,
+        et rouler contre lui. L'off est redit une fois, derrière notre « on » (même émetteur : l'ordre tient) ;
+        son écho repasse par _on_route_cmd comme celui de David (off_by_cmd, que l'écho de notre « on » a pu
+        effacer entre-temps) et ne se redit pas. Une Route ON de David reçue après, elle, rallume."""
+        self._t_on = None
+        try:
+            self.pub_route.publish(StringTime(msg="off", time=0, anim=False))
+            self.log("route_off_redit", {"raison": "croise_avec_notre_on"})
+        except Exception as e:   # un callback qui lève tue le node : jamais ici
+            self.get_logger().error(f"route off redit : {e!r}")
 
     def _on_route_cause(self, msg: StringTime):
         """Contrat route_driver : json.dumps("boot"|"cmd") ; brut toléré."""
@@ -535,6 +562,11 @@ class DirectorNode(Node):
         if value is None:
             return   # illisible : route_driver l'ignore aussi
         self._external_speed = value
+        if curseur_bouge(value, self._curseur):
+            # Dit au sélecteur AVANT toute reprise ci-dessous : un bug joué doit tomber.
+            self._curseur = value
+            self._reply({"cmd": CHAT_MOVE_CURSEUR_CMD, "origine": CHAT_MOVE_ORIGINE_DAVID}, "accepted",
+                        **{CHAT_MOVE_REPLY_VALEUR: value})
         if self.voice.fader(value):
             # Le fader reste maître : David vient de fixer la vitesse, l'arrêt
             # vocal est levé SANS rien publier (seuil EXTERNAL_SPEED_DELTA).
@@ -581,7 +613,10 @@ class DirectorNode(Node):
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
             geste = gestes.get(cmd.get("cmd")) if isinstance(cmd, dict) else None
-            if geste is not None:
+            if isinstance(cmd, dict) and cmd.get("cmd") == CHAT_MOVE_HALTE_CMD:
+                if not self._corps_indisponible(cmd, origine):
+                    self._halte(cmd, origine)
+            elif geste is not None:
                 if not self._geste_refuse(cmd, origine) and not self._corps_indisponible(cmd, origine):
                     geste(cmd)
             else:
@@ -842,6 +877,18 @@ class DirectorNode(Node):
         if decision.effect == "accepted":
             self._accept_maneuver(decision.name, decision.order, CHAT_MOVE_TOUR_CMD, now)
 
+    def _halte(self, intent: dict, origine):
+        """Halte avant un bug joué (B5b, 26/12 ; règle : decisions_gestes.refus_halte). Acceptée, c'est une
+        manœuvre ordinaire : la route est quittée, le « go » d'après rejoint (GotoPolicy)."""
+        raison = refus_halte(origine, off_by_david=self._off_by_david(), arret_pose=self._arret_tenu(),
+                             latched_state=self.reenable.latched_state, manoeuvre=self.goto_policy.owned)
+        effet = "accepted" if raison is None else CHAT_MOVE_REPLY_HALTE_REFUSEE
+        self.log(CHAT_MOVE_HALTE_CMD, {"effect": effet, "origine": origine, **({"reason": raison} if raison else {})})
+        self._reply(intent, effet, raison, name=CHAT_MOVE_HALTE_CMD if raison is None else None)
+        if raison is None:
+            self._accept_maneuver(CHAT_MOVE_HALTE_CMD, json.dumps(ROUTE_GOTO_HALTE), CHAT_MOVE_HALTE_CMD,
+                                  time.monotonic(), pivot_lubie=True)
+
     def _accept_maneuver(self, name: str, order: str, by: str, now: float, pivot_lubie: bool = False):
         """Manœuvre ACCEPTÉE (aller voir, tourner, avancer, tour, se tourner vers) : comme un
         « go » pour ce qui retient Didier, puis l'ordre part sur route_goto.
@@ -877,7 +924,7 @@ class DirectorNode(Node):
             self._salve_attente_dite = False
         if send:
             self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord, comme la relance après kill
-            self.pub_route.publish(StringTime(msg="on", time=0, anim=False))
+            self._envoyer_on()
             self.get_logger().info("relance vocale : « on » envoyé")
         if expired:
             self.log("voice_relaunch_expired", {})
@@ -933,7 +980,7 @@ class DirectorNode(Node):
             send, expired = self.reenable.due(now, ready)
         if send:
             self._retablir_vitesse("avant_on")   # T123 : vitesse tenue d'abord (route_speed peut-être pas apparié)
-            self.pub_route.publish(StringTime(msg="on", time=0, anim=False))   # chaque retry_s jusqu'à confirmation
+            self._envoyer_on()   # chaque retry_s jusqu'à confirmation
             self.get_logger().info(f"relance route : « on » envoyé {self.reenable.pending()}")
         if expired:
             self.log("route_reenable_expired", {"after_kill": expired})

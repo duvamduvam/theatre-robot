@@ -172,9 +172,9 @@ chemins = ["packages/didier_jeu/", "packages/didier_rehearsal/", "packages/didie
 [[epreuve]]
 id = "bugs"
 script = "validate-bugs.sh"
-attendu = 49           # BUGS, lot B2 bis : B1-B6 pour chacun des 8 bugs joués, B7 une fois
+attendu = 66           # BUGS (B5e) : B1-B6 et B9 pour chacun des 8 bugs ; B7, B8 x2, B10, R1-R6 une fois
 motif = "=== BUGS"
-delai_s = 900          # ≈ 5 min ; un rejeu pour séquence de repos ajoute au plus 1 min par bug
+delai_s = 900          # ≈ 9 min attendues ; un rejeu pour séquence de repos ajoute au plus 1 min par bug
 sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }   # B7 : un sélecteur qui n'a vu aucun bug
 corps_sur_arme = true
 chemins = ["data/json/sequences/bugs-joues/", "packages/didier_jeu/", "packages/didier_core/",

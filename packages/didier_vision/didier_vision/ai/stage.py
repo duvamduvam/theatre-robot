@@ -199,6 +199,8 @@ class StageState:
         # Tour spontané (topic chat_prompt) : UN seul emplacement, cf. push_prompt.
         self._prompt: Optional[str] = None
         self._prompt_at_s = 0.0
+        # Consigne d'un bug joué (même topic, champ `bug`) : son emplacement à elle, (consigne, bug, heure).
+        self._consigne_bug: Optional[Tuple[str, str, float]] = None
         # Démenti de la dernière réplique (topic chat_dementi, lot S4-g) : UN seul emplacement,
         # (dit, fait, heure de la réplique) ; et l'heure de la dernière parole de David.
         self._dementi: Optional[Tuple[str, str, float]] = None
@@ -330,9 +332,32 @@ class StageState:
         David est servi (ConversationEngine._reply_with_stage). Revue
         adversariale du 23/10 (I7) : une direction calculée AVANT sa
         dernière réplique (« demande-lui son prénom ») était jouée APRÈS,
-        à contretemps — David venait justement de le donner."""
+        à contretemps — David venait justement de le donner. La consigne d'un bug joué tombe de même."""
         with self._lock:
-            self._prompt = None
+            self._prompt = self._consigne_bug = None
+
+    # --- Consigne d'un bug joué (topic chat_prompt, champ `bug`, lot B5d) ---
+
+    def push_consigne_bug(self, consigne: str, bug: str, now_s: float) -> None:
+        """Range la consigne du bug `bug`, à côté de la direction du metteur en scène : elle passe devant,
+        et aucune direction arrivée entre-temps ne l'écrase."""
+        with self._lock:
+            self._consigne_bug = (consigne, bug, now_s)
+
+    def pop_consigne_bug(self, en_scene: Optional[str], now_s: float) -> Optional[Tuple[str, str]]:
+        """Consomme (consigne, bug) si la séquence `en_scene` est ce bug, sinon None. Un autre état la laisse
+        en place : elle a pu croiser animation_state ; périmée comme une direction (PROMPT_TTL_S)."""
+        with self._lock:
+            if self._consigne_bug is None or self._consigne_bug[1] != en_scene:
+                return None
+            (consigne, bug, t), self._consigne_bug = self._consigne_bug, None
+            return None if now_s - t > PROMPT_TTL_S else (consigne, bug)
+
+    def sequence_en_scene(self, nom: Optional[str]) -> None:
+        """animation_state vient de dire `nom` : la consigne d'un autre bug (coupé, fini) est retirée."""
+        with self._lock:
+            if self._consigne_bug is not None and self._consigne_bug[1] != nom:
+                self._consigne_bug = None
 
     # --- Démenti (topic chat_dementi, lot S4-g) ----------------------------
 

@@ -37,6 +37,10 @@ SÉCURITÉ (cf. CLAUDE.md — ce node publie une consigne roues) :
    au centre (goto.OrbitOrder) ; abandon « off_track » hors du cercle. Le
    MÊME tour redemandé (même centre, rayon, sens) est ignoré, comme le même
    objet d'« aller voir » ; un tour dans l'autre sens est un nouvel ordre.
+ - HALTE (bugs joués B5b, 26/12) : MÊME canal, {"halt": true} -> l'entrée de toute
+   manœuvre (suivi coupé, zéro franc), puis "arrived" au tick suivant, sans pose.
+   Ensuite ce node se TAIT : les roues d'une séquence passent, ce que le zéro
+   continu d'un arrêt posé (« held ») ne permet pas, exprès.
 
 Node volontairement FIN : I/O seulement, toute la logique est dans
 didier_rehearsal.route et didier_rehearsal.goto (pures, testées sans ROS).
@@ -61,7 +65,7 @@ from didier_rehearsal.contracts import (CMD_VEL_TOPIC, ODOM_TOPIC,
                                        ROUTE_SPEED_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, check_domain)
 from didier_rehearsal.goto import (ARRIVED, ForwardOrder, GotoConfig, GotoError, GotoManeuver, GotoOrder,
-                                   OrbitOrder, TurnOrder, parse_order)
+                                   HaltOrder, OrbitOrder, TurnOrder, parse_order)
 
 # Latché : un abonné arrivé après coup (régisseur relancé) reçoit l'état courant.
 LATCHED = qos.latched()
@@ -256,7 +260,7 @@ class RouteDriverNode(Node):
 
     def _on_goto(self, msg: StringTime):
         """Ordre du régisseur : JSON {name, x, y, standoff} (M1), {turn_rad} /
-        {forward_m} (M2), {name, orbit_*} (M3) ou "cancel"."""
+        {forward_m} (M2), {name, orbit_*} (M3), {halt} (B5b) ou "cancel"."""
         value = _decode(msg.msg)
         if value == ROUTE_GOTO_CANCEL:
             if self._abandon_goto("cancel"):
@@ -308,6 +312,8 @@ class RouteDriverNode(Node):
         elif isinstance(order, OrbitOrder):
             what = (f"autour de ({order.cx:.2f}, {order.cy:.2f}), rayon {order.radius:g} m, "
                     f"{'gauche' if order.direction > 0 else 'droite'}")
+        elif isinstance(order, HaltOrder):
+            what = "il quitte sa route"
         else:
             what = f"vers ({order.x:.2f}, {order.y:.2f}), arrêt à {order.standoff:g} m"
         self.get_logger().info(f"route_goto : « {order.name} » {what}")

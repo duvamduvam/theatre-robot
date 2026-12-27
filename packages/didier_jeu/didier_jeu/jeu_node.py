@@ -53,7 +53,7 @@ import time
 from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_GOTO_RESULT_TOPIC, ROUTE_STATE_CAUSE_TOPIC,
                                        ROUTE_STATE_TOPIC, check_domain)
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import stringtime, topics
+from theatre_contrats import stringtime, topics, tour_spontane
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
@@ -139,6 +139,8 @@ def main(args=None):
             self.pub_look = self.create_publisher(StringTime, LOOK_TOPIC, 10)
             self.pub_intention = self.create_publisher(StringTime, topics.JEU_INTENTION, qos.latched())
             self.pub_journal = self.create_publisher(StringTime, topics.JEU_JOURNAL, 10)
+            # Consigne d'un bug joué (B5d) : le tour spontané de la bouche, partagé avec la réflexion.
+            self.pub_prompt = self.create_publisher(StringTime, tour_spontane.TOPIC, 10)
             # État du corps (lot S2a) : LATCHÉ des deux côtés, profondeur 1 (qos.latched()).
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
@@ -239,7 +241,7 @@ def main(args=None):
             bugs = getattr(self.sel, "bugs", None)   # absent en mode dégradé
             if bugs is not None:
                 v = msg.twist.twist
-                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic())
+                bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic(), v.linear.x)
 
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode
@@ -287,6 +289,9 @@ def main(args=None):
                                                       time=0, anim=False))
                 elif kind == "animation":
                     self.pub_anim.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
+                elif kind == "consigne_bug":
+                    self.pub_prompt.publish(StringTime(msg=tour_spontane.encoder(
+                        sortie[1], raison="bug joué", bug=sortie[2]), time=0, anim=False))
                 elif kind == "look":
                     self.pub_look.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "intention":

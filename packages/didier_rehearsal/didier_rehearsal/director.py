@@ -270,6 +270,13 @@ def fader_moved(value: float, reference: float) -> bool:
     return round(abs(value - reference), 6) > EXTERNAL_SPEED_DELTA
 
 
+def curseur_bouge(value: float, reference: float | None) -> bool:
+    """David a-t-il bougé le curseur depuis `reference` (sa position à son dernier geste, pas la
+    dernière reçue : un glissement lent finit par compter) ? Même seuil que fader_moved, plus
+    toute mise à 0 : c'est un arrêt, même d'un seul cran."""
+    return reference is None or fader_moved(value, reference) or value == 0 != reference
+
+
 def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
                   en_vigueur: float | None) -> float | None:
     """Vitesse que le régisseur TIENT sur route_speed en ce moment (relance sous arrêt,
@@ -631,7 +638,7 @@ class GotoPolicy:
 
     def __init__(self):
         self._name: str | None = None
-        self._pivot_lubie = False           # la manœuvre est le pivot d'une lubie (go différé permis)
+        self._pivot_lubie = False           # pivot d'une lubie, ou halte d'un bug joué (go différé permis)
         self._go_differe: str | None = None  # origine du « go » retenu, None = aucun
         self._issue: str | None = None      # raison de route_goto_result pour NOTRE manœuvre
         self._seen_goto = False
@@ -644,7 +651,8 @@ class GotoPolicy:
         return self._name
 
     def accept(self, name: str, *, pivot_lubie: bool = False) -> None:
-        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur (cf. GO DIFFÉRÉ)."""
+        """`pivot_lubie` : la manœuvre est le pivot d'une lubie du sélecteur, ou la halte avant un bug
+        joué (cf. GO DIFFÉRÉ)."""
         self._reset(name)
         self._pivot_lubie = pivot_lubie
 

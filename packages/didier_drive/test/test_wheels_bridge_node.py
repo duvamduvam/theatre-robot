@@ -13,8 +13,10 @@ import pathlib
 import types
 
 import pytest
+import yaml
 
 import rclpy_factice
+from theatre_contrats import bugs_joues
 
 PACKAGES = pathlib.Path(__file__).resolve().parents[2]
 
@@ -49,6 +51,18 @@ def test_anim_vrai_sort_sur_cmd_vel_anim_comme_avant(pont):
     sortis = [(t.linear.x, t.angular.z) for t in pont.publishers["cmd_vel_anim"].messages]
     # DiffDrive(0,58 m, 1,0 m/s) : (0,5 ; 0,5) = 0,5 m/s tout droit ; (-0,5 ; 0,5) = 1/0,58 rad/s.
     assert sortis == [(0.5, 0.0), (0.0, pytest.approx(1.0 / 0.58)), (0.0, 0.0)]
+
+
+def test_un_bug_joue_a_la_cinematique_du_pont(pont):
+    """theatre_contrats.bugs_joues borne l'angle d'un bug avec SA copie des deux constantes ; à la consigne la
+    plus forte qu'il admet, le pont sort 1,0 rad/s, le plafond d'un pivot au corps sûr de la sim."""
+    assert (pont.diff_drive.wheel_separation, pont.diff_drive.max_wheel_speed) == (0.58, 1.0)
+    assert (bugs_joues.VOIE_M, bugs_joues.VITESSE_ROUE_MS, bugs_joues.ROUES_MAX) == (0.58, 1.0, 0.29)
+    pont.abonnements["wheels"].rappel(_wheels([-0.29, 0.29], True))
+    sorti = pont.publishers["cmd_vel_anim"].messages[0]
+    assert (sorti.linear.x, sorti.angular.z) == (0.0, pytest.approx(1.0))
+    sim = yaml.safe_load((PACKAGES.parent / "machines/sim/robot/corps_sur.yaml").read_text(encoding="utf-8"))
+    assert sim["couverture"]["w_max_aveugle"] == 1.0
 
 
 def test_le_reglage_de_vitesse_n_a_plus_d_effet(pont):

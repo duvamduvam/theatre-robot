@@ -185,7 +185,7 @@ def test_relais_seul_repond_dropped_degrade():
     r.sur_chat_move_bouche("stop", 1.1)
     assert [s for s in r.vider_sorties() if s[0] != "journal"] == [
         ("chat_move_reply", {"demande": ELEPHANT, "effect": "dropped", "reason": "degrade", "source": "jeu"}),
-        ("chat_move", STOP_DAVID)]
+        ("chat_move", STOP_DAVID), ("animation", False)]
 
 
 def test_jeu_node_publie_et_ecoute_la_reponse_au_geste():

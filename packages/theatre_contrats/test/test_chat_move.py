@@ -21,6 +21,15 @@ def test_gestes_graves():
             cm.CHAT_MOVE_TURN_TO_CMD) == ("aller_voir", "tourner", "avancer", "tour_de", "tourner_vers")
 
 
+def test_halte_gravee():
+    assert cm.CHAT_MOVE_HALTE_CMD == "halte" and cm.CHAT_MOVE_REPLY_HALTE_REFUSEE == "halte_refusee"
+    assert cm.CHAT_MOVE_REPLY_HALTE_RAISONS == ("origine", "route_off_par_david", "arret_pose", "pas_en_route",
+                                                "manoeuvre")
+    # Ni une marche (un relais la transmettrait), ni sans origine : lue « david », le régisseur la refuse.
+    assert cm.CHAT_MOVE_HALTE_CMD not in cm.CHAT_MOVE_MARCHE
+    assert cm.lire_chat_move({"cmd": "halte"}) == ({"cmd": "halte"}, "david")
+
+
 def test_reponses_gravees():
     assert (cm.CHAT_MOVE_REPLY_ACCEPTED, cm.CHAT_MOVE_REPLY_DROPPED, cm.CHAT_MOVE_REPLY_NO_REPLY,
             cm.CHAT_MOVE_REPLY_CORPS_INDISPONIBLE) == ("accepted", "dropped", "no_reply", "corps_indisponible")

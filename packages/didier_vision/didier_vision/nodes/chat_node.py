@@ -967,6 +967,7 @@ class ChatNode(Node):
             on_reflect=self._publish_reflect if self._reflect_pub is not None else None,
             # Tâche en cours (cf. _on_corps_etat) : None si désactivé.
             move_task=self._move_task,
+            sequence_en_scene=self._sequence_en_scene,
         )
         self._mic = mic
         self._player = player
@@ -1348,10 +1349,16 @@ class ChatNode(Node):
         """Direction de tour spontané (reflection_contract.PROMPT_TOPIC) :
         SEULEMENT rangée (un seul emplacement, cf. StageState.push_prompt).
         Même règle que _on_chat_text : jamais de mic.stop() depuis ce thread,
-        c'est le moteur qui la sert pendant une écoute silencieuse."""
+        c'est le moteur qui la sert pendant une écoute silencieuse. Champ
+        `bug` (lot B5d) : la consigne d'un bug joué, rangée à part."""
         direction = reflection_contract.decode_prompt(ros_msg.msg)
         if direction is None:
             self.get_logger().warning(f"tour spontané refusé : {ros_msg.msg!r}")
+            return
+        bug = reflection_contract.decode_prompt_bug(ros_msg.msg)
+        if bug is not None:
+            self._stage.push_consigne_bug(direction, bug, time.monotonic())
+            self.get_logger().info(f"consigne du bug joué {bug} en attente : {direction!r}")
             return
         self._stage.push_prompt(direction, time.monotonic())
         self.get_logger().info(f"tour spontané en attente : {direction!r}")
@@ -1403,6 +1410,12 @@ class ChatNode(Node):
             self._animation_expiry = arbitration.state_expiry(
                 int(ros_msg.time), time.monotonic())
         self._animation_state = state
+        self._stage.sequence_en_scene(state)
+
+    def _sequence_en_scene(self) -> str | None:
+        """animation_state tel qu'il vaut maintenant (péremption appliquée à la LECTURE, comme _publish)."""
+        return arbitration.effective_state(
+            self._animation_state, self._animation_expiry, time.monotonic())
 
     def _show_audio_active(self) -> bool:
         """Callback `show_audio_active` injecté dans ConversationEngine (cf.
@@ -1418,9 +1431,7 @@ class ChatNode(Node):
         ("parle" et None) et leur pourquoi, au même endroit que la doctrine
         jumelle d'allow_message. Aucune règle ne doit être réécrite ici :
         c'est le genre de duplication qui diverge en silence."""
-        state = arbitration.effective_state(
-            self._animation_state, self._animation_expiry, time.monotonic())
-        return arbitration.show_audio_live(state)
+        return arbitration.show_audio_live(self._sequence_en_scene())
 
     def _publish(self, message: RosMessage) -> None:
         """Callback injecté dans ConversationEngine : traduit un RosMessage en

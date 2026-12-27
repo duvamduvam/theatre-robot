@@ -37,18 +37,25 @@ le journal JSONL dans `theatre_contrats.journal` (L5-2b). Restent importés de
 `didier_rehearsal.contracts` : `route_state`, `route_state_cause`, `route_goto_result` et le
 garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
 
-## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12)
+## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12, B5b, 26/12)
 
-Étude : `docs/etudes/etude-bugs-theatraux.md` (règle §2, catalogue §5, contrat §7). Un bug joué est
+Étude : `docs/etudes/etude-bugs-theatraux.md` (contrat §7, révision du 26/12 : §11). Un bug joué est
 une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 `theatre_contrats.bugs_joues` :
 
 - **les trois canaux** : un mouvement (cou ou bras, une piste qui reste au repos ne compte pas), un
   son, une lumière (visage ou rubans) ;
-- ni `wheels` ni `relay`, ≤ 15 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
+- des roues : pivots purs (gauche = −droite), consigne ≤ 0,29, jamais à plus d'un tour du cap de départ
+  (les arrêts ne remettent rien à zéro), rien pendant la première seconde, images à 100 ms au moins l'une de
+  l'autre, zéro 200 ms au moins avant la fin ;
+- la durée est celle du fichier : le champ `time` du message `animation` est ignoré pour un bug
+  (`AnimationManager`), il étirerait ses pivots ;
+- pas de `relay`, ≤ 30 s, sons ≤ 4 s d'affilée (durées lues au manifeste) ;
 - cou à 30° de chaque côté (0,33 à 0,66), mode aléatoire compris ; dernière image du cou au
-  centre, des bras sur `stop` ;
-- `desc`, `direction` facultative, repos du visage et des lumières rétabli ;
+  centre, des bras sur `stop` ; jamais un bras seul levé (à moins de 30° de l'horizontale) plus de 500 ms ;
+- `desc`, repos du visage et des lumières rétabli ;
+- parole (B5d) : `direction` (consigne de jeu, 300 caractères au plus) et `direction_ms` (quand la voix commence),
+  les deux ou aucun ; 4 s au moins avant la fin, aucun son de plus de 0,5 s dans les 3 s qui suivent ;
 - `apres_protocole_camera` (true / false) : tant qu'elle n'est pas `false`, le bug **n'est pas joué
   sur le vrai robot** (`AnimationManager`, domaine autre que 43, quel que soit le déclencheur). Une
   fois `false`, il faut EN PLUS que David ait marqué cette version « garder ».
@@ -64,7 +71,13 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     de nouveau à tout verrou du corps sûr (arrêt d'urgence compris). Éteint : ni annonce ni bug lancé
     par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
     basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
-  - *Permis* : interrupteur allumé, séance en cours, route à l'arrêt (`off`, `arrived`, ou `on` sous un
+  - *En route* (B5b) : l'annonce finie, il demande au régisseur une **halte** (`{"cmd": "halte", "origine":
+    "didier"}` : la route est quittée, comme pour le pivot d'une lubie, et les roues du bug passent), attend d'être
+    immobile (3 s au plus), puis joue. Refusée ou sans suite : pas de bug, il continue sa route. Il repart par la
+    reprise armée à cet arrêt, jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
+    pendant un geste ou une manœuvre (`goto`).
+  - *Permis* : interrupteur allumé, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
+    ou route à l'arrêt (`off`, `arrived`, ou `on` sous un
     arrêt posé) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
     0,05 rad/s au plus, mesure de moins de 1 s ; sinon on ne sait pas, donc non), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
     corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
@@ -73,17 +86,41 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Fréquence* : 180 s entre deux, 3 par 15 min, bugs lancés à la main compris ; le plus ancien
     d'abord, jamais deux fois de suite le même.
   - *Coupé* (`animation` = `false`, une fois) par tout stop, l'arrêt d'urgence, un ordre de David même
-    refusé, une parole entendue, le départ, un mouvement mesuré (télécommande, web, suivi) ou la fin de séance. Le stop ou l'ordre part toujours sans
+    refusé, une parole entendue, le départ, une avance ou un recul mesuré (0,08 m/s dans l'axe ; tourner est
+    attendu, le bug pivote) ou la fin de séance. Le stop ou l'ordre part toujours sans
     attendre le bug. Si une autre séquence est en scène et que la sienne n'a jamais paru, aucun `false`
-    (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. Un bug lancé à la
-    main n'est pas coupé par le sélecteur, sauf s'il porte le nom du sien : relancé pendant celui-ci,
-    ou moins de 2 s après l'annulation de celui-ci.
+    (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
+  - *Lancé à la main* (page) pendant que la route roule : le sélecteur demande la même halte dès
+    `animation_state` ; refusée ou sans suite en 3 s, le bug est coupé. Pendant un geste de David : un « stop »
+    (geste suspendu, repris après), le bug joue sans roues. La route repart en plein bug (curseur, Route ON) :
+    le bug est coupé, elle n'est pas retenue. Tout stop, ordre de David (Route OFF
+    et curseur de vitesse compris) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
+    avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
+    parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
+  - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
+    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant.
+  - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
+    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
+    bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
+    (sélecteur relancé) : ne bloque pas.
+  - *Halte en retard* (abandonnée après 3 s, exécutée ensuite) : la reprise désarmée est rendue, sauf verrou de
+    David ; sinon Didier resterait planté par sa propre halte.
+  - *Il le dit* (B5d) : la consigne du bug, le sien ou celui de la page, part sur `chat_prompt` (champ `bug`) 2 s
+    (`avance_parole_s`) avant `direction_ms`, comptés depuis `animation_state` ; une fois ; pas s'il est coupé, fini,
+    ou si on a parlé à Didier depuis son début. La bouche invente la phrase et ne la commence que pendant ce bug. Bouche
+    coupée, en panne ou lente, ou réflexion éteinte : il joue sans paroles. `begaiement` et `court_circuit` n'ont pas
+    de consigne : leurs sons ne laissent pas 3 s libres.
   - *Avis de David* (B2 bis, page scène) : un bug marqué « à refaire » est sauté ; « pas encore vu » et
     « garder » se jouent. Relu au registre `json/validations-sim.json` à chaque choix (sans redémarrer),
     pour la version du fichier sur le disque. Plus aucun jouable : aucun bug. Registre illisible : aucun
     bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
-  - *Reprise automatique* inchangée : un bug n'est choisi que s'il finit avant elle.
-  - Aucune sortie vers le régisseur. Tests : `test/test_bug.py` ; repos du visage et des lumières après
+  - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
+    de tout bug en scène.
+  - Sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow` (`route_driver`, « held »),
+    au-dessus des séquences au mux : un bug qui a arrêté Didier par un « stop » (geste de David en cours) y joue
+    sans roues. Voulu (étude §11.3).
+  - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
+    halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.
 - Huit bugs : `tic`, `coupure`, `court_circuit`, `begaiement`, `mise_a_jour`, `faux_redemarrage`,
   `tete_figee`, `bras_en_greve`, tous marqués `apres_protocole_camera`. Jeu manuel : groupe « Bugs
@@ -280,7 +317,8 @@ vocabulaire sont illisibles, `jeu_node` démarre quand même. Il relaie alors
 `stop`/`go` (bouche et console) sans aucune initiative et écrit `degrade` au
 journal, avec les mêmes règles d'origine : verrou de David seul, `go` de Didier
 ignoré, `stop` de Didier relayé sans verrou **ni reprise** (sens sûr : il reste
-arrêté jusqu'à un `go` de David). Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
+arrêté jusqu'à un `go` de David). Tout `stop` relayé y coupe aussi la séquence en cours
+(`animation` = `false`, après lui), une Route OFF de David aussi : un bug de la page tourne sur ses roues. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
 
 Tous les chiffres sont dans `config/reglages.yaml` (« réglage de départ, se
 règle au journal »), et **gravés** dans `test/test_reglages.py`.

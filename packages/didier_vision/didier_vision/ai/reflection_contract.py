@@ -12,7 +12,9 @@ POURQUOI (cf. dadou_robot_ros/docs/etude-niveaux-reflexion.md) : la parole
       reflection_node ──chat_situation──▶ chat_node   tableau de situation
                                                       (relu à chaque tour)
       reflection_node ──chat_prompt─────▶ chat_node   « prends la parole »
-                                                      (tour spontané)
+                                                      (tour spontané ; le sélecteur de jeu y écrit
+                                                      aussi, pour ses bugs joués : contrat
+                                                      theatre_contrats.tour_spontane)
       chat_node ───────chat_reflect─────▶ reflection  demande de réflexion
                                                       (instruction complexe)
       chat_node ───────chat_transcript──▶ reflection  (EXISTANT, inchangé)
@@ -32,10 +34,10 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from theatre_contrats import stringtime
+from theatre_contrats import stringtime, tour_spontane
 
 SITUATION_TOPIC = "chat_situation"
-PROMPT_TOPIC = "chat_prompt"
+PROMPT_TOPIC = tour_spontane.TOPIC
 REFLECT_TOPIC = "chat_reflect"
 MISSION_STATE_TOPIC = "mission_state"
 
@@ -50,7 +52,7 @@ SITUATION_REPUBLISH_S = 1.0
 # et rallonge le premier mot de la parole (~80 mots visés, étude §3).
 SITUATION_MAX_CHARS = 700
 # Plafonds des autres champs texte (une direction / une demande = une phrase).
-DIRECTION_MAX_CHARS = 300
+DIRECTION_MAX_CHARS = tour_spontane.DIRECTION_MAX_CHARS
 REFLECT_MAX_CHARS = 300
 
 
@@ -90,11 +92,7 @@ def decode_situation(raw) -> Optional[str]:
     return obj["text"].strip()[:SITUATION_MAX_CHARS]
 
 
-def encode_prompt(direction: str, raison: str = "") -> str:
-    """Payload de chat_prompt : {"direction": ..., "raison": ...}."""
-    return json.dumps({"direction": (direction or "")[:DIRECTION_MAX_CHARS],
-                       "raison": (raison or "")[:DIRECTION_MAX_CHARS]},
-                      ensure_ascii=False)
+encode_prompt = tour_spontane.encoder
 
 
 def decode_prompt(raw) -> Optional[str]:
@@ -104,6 +102,12 @@ def decode_prompt(raw) -> Optional[str]:
     if obj is None:
         return None
     return _clean(obj.get("direction"), DIRECTION_MAX_CHARS)
+
+
+def decode_prompt_bug(raw) -> Optional[str]:
+    """Identifiant du bug joué dont ce tour spontané (déjà accepté par decode_prompt) est la consigne ;
+    None = une direction du metteur en scène."""
+    return _clean((_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_BUG), DIRECTION_MAX_CHARS)
 
 
 def encode_reflect(demande: str) -> str:

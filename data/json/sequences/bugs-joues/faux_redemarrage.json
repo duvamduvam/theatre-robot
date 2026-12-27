@@ -4,7 +4,8 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "noir, démarrage, il essaie ses moteurs un par un",
-    "direction": "pendant le noir, tu as vu quelque chose",
+    "direction": "Tu redémarres. Tu fais l'appel de tes pièces à voix haute et tu t'étonnes de celles qui répondent.",
+    "direction_ms": 4200,
     "audios": [
         [0.1, "bugs-joues/redemarrage-tension.wav"],
         [0.42, "bugs-joues/redemarrage-bip.wav"],
@@ -24,6 +25,18 @@
         [0.1, "transfer"],
         [0.95, "default"]
     ],
+    "wheels": [
+        [0.08334, [-0.2, 0.2]],
+        [0.1, [-0.2, 0.2]],
+        [0.11667, [-0.2, 0.2]],
+        [0.13333, [-0.2, 0.2]],
+        [0.15, [0, 0]],
+        [0.16667, [0.2, -0.2]],
+        [0.18333, [0.2, -0.2]],
+        [0.2, [0.2, -0.2]],
+        [0.21667, [0.2, -0.2]],
+        [0.23333, [0, 0]]
+    ],
     "neck": [
         [0.42, 0.33],
         [0.48, 0.66],
@@ -33,7 +46,7 @@
         [0, 0.35],
         [0.04, "stop"],
         [0.6, 0.15],
-        [0.66, "stop"],
+        [0.64, "stop"],
         [0.767, 0.15],
         [0.83, "stop"]
     ],
@@ -41,7 +54,7 @@
         [0, 0.35],
         [0.04, "stop"],
         [0.683, 0.15],
-        [0.75, "stop"],
+        [0.723, "stop"],
         [0.767, 0.15],
         [0.83, "stop"]
     ],

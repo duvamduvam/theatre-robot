@@ -138,6 +138,10 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
          David vide l'emplacement (direction devenue caduque). (La
          continuation d'une tâche du lot M4 n'est PAS un tour spontané : elle
          prolonge une demande humaine, cf. MOUVEMENT.)
+       - CONSIGNE D'UN BUG JOUÉ (lot B5d, StageState.pop_consigne_bug) : un tour spontané demandé par le
+         sélecteur pendant une séquence (`sequence_en_scene`). L'instant est écrit dans le bug : ni
+         silence minimal, ni écart, ni retenue pendant le son du spectacle. Le bug quitte la scène avant
+         le premier son : le tour est abandonné, sans trace dans l'historique. Voix partie : elle finit.
        - DEMANDE DE RÉFLEXION : champ `demande_au_regisseur` de `dire` ->
          `on_reflect(texte)` (kwarg optionnel, None = rien).
        - RATTRAPAGE (lot S4-g, docs/spec-S4-g-rattrapage.md) : la réflexion démentit la dernière
@@ -258,6 +262,15 @@ SPONTANEOUS_MIN_GAP_S = 10.0
 # (pas de prefill assistant), et l'historique garde trace du silence.
 SPONTANEOUS_USER_TEXT = "(Silence. Personne ne te parle : c'est à toi de relancer la scène.)"
 
+# Le même, pour la consigne d'un bug joué (lot B5d, 26/12) ; ce que le bug lui fait arrive en direction. Dans
+# l'historique, ce texte dit aussi à Didier que sa réplique était jouée. `dire` est le seul outil offert.
+BUG_USER_TEXT = ("(Tu joues un faux bug devant le public : ton corps le joue déjà, à toi de le dire. Parle au "
+                 "public, à la première personne et au présent : décris ce qui t'arrive, plains-t'en, exagère de "
+                 "plus en plus. Trois phrases courtes au plus. N'explique pas que c'est un jeu. N'annonce ni ne "
+                 "demande aucun geste. Ne promets rien au public et ne lui donne aucune consigne de sécurité, "
+                 "ne lui dis pas de s'écarter : il n'y a aucun vrai danger. Ne dis jamais « stop » ni « arrête » : "
+                 "ces mots t'arrêtent pour de vrai.)")
+
 # Tâche en cours (lot M4, 01/11, dadou_robot_ros/docs/spec-aller-voir.md §9) :
 # silence d'écoute minimal (s) avant de servir une CONTINUATION — court (pas
 # SPONTANEOUS_MIN_SILENCE_S) : Didier vient de finir un geste qu'il avait
@@ -327,8 +340,10 @@ class SpontaneousPrompt:
     """Troisième type de retour de _listen_for_utterance (avec bytes = énoncé
     et str = texte tapé) : une direction de tour spontané à servir. Une
     dataclass et pas une str : run_once distingue les cas par isinstance,
-    une str serait confondue avec un texte tapé (servi comme parole de David)."""
+    une str serait confondue avec un texte tapé (servi comme parole de David).
+    `bug` : c'est la consigne de ce bug joué (lot B5d)."""
     direction: str
+    bug: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -655,7 +670,8 @@ class ConversationEngine:
                  on_reflect: Optional[Callable[[str], None]] = None,
                  guard_vad=None,
                  move_task: Optional[MoveTask] = None,
-                 numero_depart: Optional[int] = None):
+                 numero_depart: Optional[int] = None,
+                 sequence_en_scene: Optional[Callable[[], Optional[str]]] = None):
         self._mic = mic
         self._vad = vad
         # Écoute garde (cf. docstring de module ÉCOUTE GARDE) : une SECONDE
@@ -693,6 +709,10 @@ class ConversationEngine:
         # dès la première séquence de spectacle lancée après coup.
         self._gate = gate
         self._show_audio_active = show_audio_active
+        # Séquence en scène (animation_state, péremption comprise), lue comme show_audio_active, et le bug
+        # joué que CE tour doit dire tant que sa voix n'est pas partie (lot B5d, cf. _bug_parti).
+        self._sequence_en_scene = sequence_en_scene
+        self._turn_bug: Optional[str] = None
         # Vumètre web (2026-09-13, cf. docstring de module OBSERVABILITÉ) :
         # None = comportement HISTORIQUE inchangé (aucun coût -- cf.
         # _listen_for_utterance, frame_peak() n'est même pas calculé si ni
@@ -745,7 +765,7 @@ class ConversationEngine:
         self._last_spontaneous_at: Optional[float] = None
         # Début du dernier tour de RATTRAPAGE servi (horloge monotone) ; None = aucun encore.
         self._last_rattrapage_at: Optional[float] = None
-        # Vrai pendant un tour de rattrapage : ses lignes de transcript sont marquées (cf. _notify_transcript).
+        # Vrai pendant un tour de rattrapage ou de bug joué : ses lignes de transcript sont marquées (cf. _notify_transcript).
         self._turn_rattrapage = False
         self._stt = stt
         self._brain = brain
@@ -865,7 +885,7 @@ class ConversationEngine:
             return
         try:
             if self._turn_rattrapage:
-                self._on_transcript(role, text, rattrapage=True)    # lot S4-g : jamais vérifiée
+                self._on_transcript(role, text, rattrapage=True)    # lot S4-g : jamais vérifiée (ni un bug joué)
             else:
                 self._on_transcript(role, text)
         except Exception:
@@ -1179,6 +1199,7 @@ class ConversationEngine:
                 # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
                 # ne doit pas partir au haut-parleur.
                 return
+            self._turn_bug = None       # la voix part : elle finira, même si le bug est coupé
             guard = self._guard
             if guard is not None:
                 # Mots de cette phrase notés AVANT play() : son écho dans le
@@ -1224,7 +1245,7 @@ class ConversationEngine:
         if isinstance(speech_bytes, SpontaneousPrompt):
             # Direction du metteur en scène servie en plein silence (cf.
             # _listen_for_utterance, qui a déjà coupé le micro).
-            return self._serve_prompt(speech_bytes.direction)
+            return self._serve_prompt(speech_bytes.direction, speech_bytes.bug)
         if isinstance(speech_bytes, TaskContinuation):
             # Fin d'un geste d'une tâche en cours (cf. _listen_for_utterance,
             # qui a déjà coupé le micro).
@@ -1358,7 +1379,7 @@ class ConversationEngine:
         logger.info("Texte tapé : %r", text)
         return self._reply_with_stage(text)
 
-    def _serve_prompt(self, direction: str) -> bool:
+    def _serve_prompt(self, direction: str, bug: Optional[str] = None) -> bool:
         """Tour SPONTANÉ : Didier relance la scène sur une direction du
         metteur en scène, sans que personne ne lui ait parlé. Visage
         "reflechit" et état "thinking" comme un tour normal, mais SANS bips :
@@ -1366,7 +1387,7 @@ class ConversationEngine:
         transcript "david" (David n'a rien dit) ; pas de panne deaf/garble
         (rien n'a été entendu) — seule `mute` s'applique (la voix est en
         panne, quoi qu'il dise). Aucun mouvement (lot S1) : `dire` est le seul outil offert
-        (S4-a, llm_stream.Tour)."""
+        (S4-a, llm_stream.Tour). `bug` : la direction est la consigne de ce bug joué (lot B5d)."""
         # Contexte du tour (lot M4) : ni demande humaine ni continuation. Ne
         # FERME pas la tâche en cours : la relance du metteur en scène peut
         # tomber pendant un geste, son issue sera servie après.
@@ -1377,9 +1398,13 @@ class ConversationEngine:
         self._set_state("thinking")
         op, _params = (self._stage.fault(time.monotonic()) if self._stage is not None
                        else ("pass", {}))
-        logger.info("Tour spontané, direction : %r", direction)
-        return self._speak_reply(SPONTANEOUS_USER_TEXT, direction=direction,
-                                 mute=(op == "mute"), spontaneous=True)
+        logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
+        self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
+        try:
+            return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
+                                     mute=(op == "mute"), spontaneous=True)
+        finally:
+            self._turn_bug, self._turn_rattrapage = None, False
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
@@ -1559,6 +1584,14 @@ class ConversationEngine:
                 return typed
             if frame is None:
                 return None
+            # Consigne d'un bug joué (lot B5d) : mêmes places et même priorité de David, mais sans les
+            # attentes qui suivent (cf. docstring de module).
+            if self._stage is not None and not in_speech and self._sequence_en_scene is not None:
+                consigne = self._stage.pop_consigne_bug(self._sequence_en_scene(), time.monotonic())
+                if consigne is not None:
+                    self._mic.stop()
+                    self._vad.reset()
+                    return SpontaneousPrompt(*consigne)
             # Tour spontané : APRÈS le texte tapé (la régie passe d'abord) et
             # APRÈS le test de flux mort (chat OFF coupe le micro : pas de
             # trame, donc jamais de tour spontané — la direction se périme).
@@ -1828,7 +1861,8 @@ class ConversationEngine:
                 stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at, abandoned=True))
             return False
         finally:
-            self._clore_tour(tour)
+            if not self._bug_parti():       # rien n'a été dit : rien à retenir, sinon il le jouerait plus tard
+                self._clore_tour(tour)
 
         if guard is not None and guard.interrupted.is_set():
             return self._finish_interrupted_reply(
@@ -1884,9 +1918,14 @@ class ConversationEngine:
 
     def _reply_interrupted(self) -> bool:
         """Vrai si la réplique en cours a été interrompue par un arrêt vocal
-        (cf. _ReplyGuard) — point de contrôle du thread de conversation."""
+        (cf. _ReplyGuard) — point de contrôle du thread de conversation — ou si
+        le bug joué qu'elle devait dire a quitté la scène."""
         guard = self._guard
-        return guard is not None and guard.interrupted.is_set()
+        return (guard is not None and guard.interrupted.is_set()) or self._bug_parti()
+
+    def _bug_parti(self) -> bool:
+        """Le bug joué que ce tour devait dire est coupé ou fini, et sa voix n'est pas partie (lot B5d)."""
+        return self._turn_bug is not None and self._sequence_en_scene() != self._turn_bug
 
     def _start_reply_guard(self) -> Optional[_ReplyGuard]:
         """Démarre l'écoute garde de CETTE réplique, ou None si elle est

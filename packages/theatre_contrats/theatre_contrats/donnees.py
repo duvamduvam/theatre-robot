@@ -247,7 +247,7 @@ def verifier_sequence(sequence: Any, references: Dict[str, Any]) -> List[str]:
         if piste == "wheels":
             _verifier_bornes_roues(valeurs, duree if duree_ok else None, erreurs)
     # Lot I0 : une séquence de type "bug-joue" porte en plus les garanties de l'étude
-    # improvisation §2.1 (pas de roues ni de relais, 15 s, sons de 4 s, repos rétabli).
+    # improvisation §2.1 et bugs §11.3 (pivots bornés, pas de relais, 30 s, sons de 4 s, repos rétabli).
     # Import local : bugs_joues s'appuie sur ce module.
     from theatre_contrats import bugs_joues
     if bugs_joues.est_bug_joue(sequence):

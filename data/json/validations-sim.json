@@ -290,28 +290,28 @@
  },
  "sequence": {
   "bugs-joues/begaiement": {
-   "rejeu": "9227fc48f2d7242e70fd4aa94bec9624e7daf4a8b11d28d6ae82d9b2e51df31b"
+   "rejeu": "9750178a1e38cd37bca05fac0d8e9550c7eabe59c65a412dbe4c70a1e0ef21df"
   },
   "bugs-joues/bras_en_greve": {
-   "rejeu": "b62a7c9f8f26f996842b8a4e94ff85d38c80eb805618d8018e043c9e7b285401"
+   "rejeu": "a20bb5cf862d05c1b87fff343d1785042a74b911e491002506a187d711191cb1"
   },
   "bugs-joues/coupure": {
-   "rejeu": "23fbcdc67f14b9f09de7f4149198c821a24aff6a9a22e3bda50a032074c0fe83"
+   "rejeu": "281c542a0eb17c53e281f76d310e694ae109ed1c03ee1976ed345564d231d475"
   },
   "bugs-joues/court_circuit": {
-   "rejeu": "9195a119f2dc280685130a19ce2211385fac2a2af3d074f7bf904b72cd5ae2b2"
+   "rejeu": "ece47ba9d6e87d46b0d4a7132b9ce3677e3fd176f4cc8a6af64630789e456389"
   },
   "bugs-joues/faux_redemarrage": {
-   "rejeu": "040b83be27733eca02feedfd310d03c16a33c4594e217a446c3f6c78d2c5d256"
+   "rejeu": "1df903a3178be5a24aa058515cb44d7873369591ce7d6bc1cdbf3c86981c3262"
   },
   "bugs-joues/mise_a_jour": {
-   "rejeu": "4ad68d2c7f1e60bb70a9b87c2c024b5828fa51ad4b20b31eb09509b3f571cc27"
+   "rejeu": "a60b51b7894b8bd6e12ad9c2a74f6d237a237b9f3426eb16579317e90120c168"
   },
   "bugs-joues/tete_figee": {
-   "rejeu": "93f6d3e72a65c4c0f11d8ce1bdda761e9ffb2672e55e8c61ca41104dcfd00492"
+   "rejeu": "0e131b79b7223de9834d15de806b2745b1048c46a67f1c31d582a5a45c113457"
   },
   "bugs-joues/tic": {
-   "rejeu": "d91917ff1731bb3b590afd31dee718e0cb68f3d19450611fae716807c859c283"
+   "rejeu": "406c804ec1b168cc5a38c7e1856a4c21b67480a617e5febe41b99522ae72524f"
   },
   "bugs/bug1": {
    "origine_roues": "heritee",

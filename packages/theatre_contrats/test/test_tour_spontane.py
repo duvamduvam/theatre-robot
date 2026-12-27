@@ -1,0 +1,11 @@
+"""Contrat de `chat_prompt` (theatre_contrats.tour_spontane) : payloads GRAVÉS."""
+from theatre_contrats import tour_spontane
+
+
+def test_payloads_graves():
+    assert tour_spontane.TOPIC == "chat_prompt"
+    assert tour_spontane.DIRECTION_MAX_CHARS == 300
+    assert tour_spontane.encoder("Relance.", "silence") == '{"direction": "Relance.", "raison": "silence"}'
+    assert tour_spontane.encoder("Tu râles.", "bug joué", "tic") == (
+        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}')
+    assert tour_spontane.encoder("x" * 301) == '{"direction": "' + "x" * 300 + '", "raison": ""}'

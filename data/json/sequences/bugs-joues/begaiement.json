@@ -4,7 +4,6 @@
     "types": ["bug-joue"],
     "apres_protocole_camera": true,
     "desc": "il bute sur une syllabe, tête et bras répètent le même petit geste",
-    "direction": "reprends ta phrase comme si de rien n'était",
     "audios": [
         [0, "bugs-joues/begaiement.wav"]
     ],
@@ -19,6 +18,18 @@
     "robot_lights": [
         [0, "speak"],
         [0.5, "default"]
+    ],
+    "wheels": [
+        [0.2, [-0.2, 0.2]],
+        [0.24, [-0.2, 0.2]],
+        [0.28, [-0.2, 0.2]],
+        [0.32, [-0.2, 0.2]],
+        [0.36, [0, 0]],
+        [0.4, [0.2, -0.2]],
+        [0.44, [0.2, -0.2]],
+        [0.48, [0.2, -0.2]],
+        [0.52, [0.2, -0.2]],
+        [0.56, [0, 0]]
     ],
     "neck": [
         [0, 0.56],

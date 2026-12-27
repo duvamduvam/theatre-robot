@@ -10,9 +10,12 @@
 5. Les package.xml disent la carte (D35) : écart = rouge, sauf dette nommée au TOML.
 6. Comparaisons de texte de source dans les tests (D25) : un compteur qui ne fait que baisser.
 La carte est EXACTE dans les deux sens : une arête déclarée qui n'existe plus rougit aussi.
+7. Aucun nom jamais défini (import oublié) : les nœuds ROS ne s'importent pas dans les tests
+   unitaires, un oubli n'y paraît qu'au lancement (chat_node, fumée du 26/12).
 Stdlib seule : tourne partout, sans venv ROS.
 """
 import ast
+import builtins
 import pathlib
 import re
 import tomllib
@@ -312,3 +315,35 @@ def test_la_figure_de_la_doc_suit_le_toml():
     actuel = texte.split(debut, 1)[1].split(fin, 1)[0]
     assert actuel == _figure(), (f"{DOC.name} ne suit plus architecture.toml ; remplacer le bloc "
                                  "entre les marqueurs par :\n" + _figure())
+
+
+# ------------------------------------------------------------------ noms jamais définis
+
+def _noms_inconnus(source: str) -> list:
+    """(ligne, nom) lus dans le fichier sans y être liés nulle part (toutes portées confondues)."""
+    lies = set(dir(builtins)) | {"__file__", "__path__"}
+    noeuds = list(ast.walk(ast.parse(source)))
+    for n in noeuds:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            lies.add(n.name)
+        elif isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
+            lies.add(n.id)
+        elif isinstance(n, ast.arg):
+            lies.add(n.arg)
+        elif isinstance(n, ast.alias):
+            lies.add((n.asname or n.name).split(".")[0])
+        elif isinstance(n, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and n.name:
+            lies.add(n.name)
+        elif isinstance(n, ast.MatchMapping) and n.rest:
+            lies.add(n.rest)
+    if "*" in lies:     # import * : on ne sait plus ce qui est lié
+        return []
+    return sorted({(n.lineno, n.id) for n in noeuds
+                   if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in lies})
+
+
+def test_aucun_nom_jamais_defini():
+    assert _noms_inconnus("def f() -> Optional[str]:\n    return os.sep\n") == [(1, "Optional"), (2, "os")]
+    fautes = [f"{f.relative_to(RACINE)}:{ligne} : {nom}" for base in (PAQUETS, MACHINES)
+              for f, _ in _fichiers(base) for ligne, nom in _noms_inconnus(f.read_text(encoding="utf-8"))]
+    assert not fautes, "nom jamais défini (import oublié ?) :\n" + "\n".join(fautes)
