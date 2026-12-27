@@ -199,7 +199,8 @@ class Pilote(Node):
     def bouche(self, intent):
         """UN message sur rehearsal/chat_move (comme chat_node), après appariement du sélecteur."""
         if not self.pret:
-            self.attendre(lambda: self.pub.get_subscription_count() >= 1, 10, f"abonné de {NS}/rehearsal/chat_move")
+            # Deux abonnés : le sélecteur, et le régisseur qui n'y retient que le « stop » de David (T190).
+            self.attendre(lambda: self.pub.get_subscription_count() >= 2, 10, f"abonnés de {NS}/rehearsal/chat_move")
             self.dormir(1.0)    # découverte DDS asymétrique : 1 s de grâce au premier usage
             self.pret = True
         self.pub.publish(StringTime(msg=json.dumps(intent, ensure_ascii=False), time=0, anim=False))

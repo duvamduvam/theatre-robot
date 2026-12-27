@@ -8,7 +8,8 @@ que la ligne d'import. Python PUR, stdlib seulement.
 # Mouvement à la voix (lot I1, 22/10) : ordre de marche demandé par Didier,
 # StringTime, payload JSON "go" | "stop". PRODUCTEUR : chat_node (dépôt
 # vision, seulement si CHAT_MOUVEMENT est posé — banc de répétition) ;
-# CONSOMMATEUR : le régisseur SEUL, qui décide et agit par route /
+# CONSOMMATEUR : le régisseur SEUL (par le sélecteur, sauf le « stop » de David lu
+# aussi en direct, T190), qui décide et agit par route /
 # route_speed (jamais au-dessus de la vitesse en vigueur, jamais contre un
 # `off` de David). Sur le vrai robot il n'y a pas de régisseur : sans effet.
 # Chaîne gravée des deux côtés (CHAT_MOVE_TOPIC de chat_node).

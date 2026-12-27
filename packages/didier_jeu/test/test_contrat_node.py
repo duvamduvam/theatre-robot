@@ -75,7 +75,11 @@ def test_le_regisseur_ecoute_ce_que_le_selecteur_publie():
                 and len(c.args) > 1 and isinstance(c.args[1], ast.Attribute)]
     regisseur = MONO / "packages" / "didier_rehearsal" / "didier_rehearsal" / "director_node.py"
     assert "JEU_CHAT_MOVE" in topics_de(regisseur, "create_subscription")
-    assert "REHEARSAL_CHAT_MOVE" not in topics_de(regisseur, "create_subscription")
+    # La bouche en direct : un seul abonnement, celui qui ne retient que le stop de David (T190).
+    directs = [c.args[2].attr for c in ast.walk(ast.parse(regisseur.read_text(encoding="utf-8")))
+               if isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "create_subscription"
+               and getattr(c.args[1], "attr", "") == "REHEARSAL_CHAT_MOVE"]
+    assert directs == ["_on_stop_direct"]
     assert "JEU_CHAT_MOVE" in topics_de(NODE, "create_publisher")
     assert topics.JEU_CHAT_MOVE == "jeu/chat_move"
 
