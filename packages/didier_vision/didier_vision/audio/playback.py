@@ -74,6 +74,7 @@ class AudioPlayer:
         self._lock = threading.Lock()
         self._epoch = 0
         self._current = None
+        self._hors_file = None          # dernier aplay de play_async_raw (les bips)
         # Thread daemon : ne bloque jamais l'arrêt du process si stop()
         # n'était pas appelé explicitement (garde-fou, stop() reste la voie
         # normale de terminaison propre).
@@ -93,7 +94,17 @@ class AudioPlayer:
         """Fire-and-forget : lance `aplay` directement sur un fichier déjà
         existant, SANS passer par la file ni attendre la fin de lecture (voir
         docstring de module — POURQUOI hors-file)."""
-        self._run_cmd(["aplay", "-q", "-D", self._device, str(path)])
+        self._hors_file = self._run_cmd(["aplay", "-q", "-D", self._device, str(path)])
+
+    def couper_hors_file(self) -> None:
+        """Coupe le son de play_async_raw : Didier a compris qu'on ne lui parlait pas, il cesse de
+        réfléchir tout haut (T202). Déjà fini ou jamais lancé : rien."""
+        proc, self._hors_file = self._hors_file, None
+        try:
+            if proc is not None:
+                proc.terminate()
+        except (OSError, AttributeError):
+            pass
 
     def _worker(self) -> None:
         """Boucle du thread lecteur : consomme la file dans l'ordre, un

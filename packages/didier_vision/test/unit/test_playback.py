@@ -147,6 +147,24 @@ def test_play_async_raw_calls_aplay_directly_without_queue():
         player.stop()
 
 
+def test_couper_hors_file_arrete_les_bips_seulement():
+    class Proc:
+        coupes = 0
+
+        def terminate(self):
+            Proc.coupes += 1
+
+    player = AudioPlayer("mixette", run_cmd=lambda _cmd: Proc())
+    try:
+        player.couper_hors_file()               # rien de lancé
+        player.play_async_raw("/tmp/bips.wav")
+        player.couper_hors_file()
+        player.couper_hors_file()               # déjà coupé
+        assert Proc.coupes == 1
+    finally:
+        player.stop()
+
+
 def test_play_async_raw_does_not_block_on_queued_play():
     # Les bips (play_async_raw) doivent pouvoir jouer même si la file
     # séquentielle est occupée à jouer autre chose — ils ne passent pas par
