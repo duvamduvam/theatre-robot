@@ -4,10 +4,10 @@
  * chips .bouton-catalogue viennent de style.css, partagé avec la régie : ne rien
  * y changer pour la scène (spec-refonte-page-scene.md, D10).
  *
- * Disposition (spec §2) : un POSTE DE JEU sans défilement de page sur un écran de
- * bureau — bandeau, puis trois zones : Préparer (rail) | Regarder + diriger
- * (vues + Jeu) | Écouter + souffler (conversation). Seuls le fil, le journal du
- * jeu et l'Oreille défilent, chacun dans sa boîte.
+ * Disposition (27/12) : LA SCÈNE d'abord. À gauche l'image, aussi grande que l'écran le
+ * permet, et sous elle la barre de jeu (route, STOP, GO, ordres), toujours visible. À droite
+ * un panneau à onglets : Jouer, Bugs, Réglages, Coulisses, Technique. Pas de défilement de
+ * page sur un écran de bureau ; seul le contenu d'un onglet défile, dans sa boîte.
  *
  * PIÈGE (vécu sur .video-placeholder, 11/07) : un `display` d'auteur ÉCRASE le
  * display:none de l'attribut hidden. Toute classe ci-dessous qui pose un display
@@ -22,9 +22,10 @@
   --scene-jete: #b26a00;
   --scene-david: #1c3358;
   --scene-ecart: 0.6rem;
+  --scene-didier: #e8963a;   /* l'orange de sa caisse : l'onglet ouvert */
 }
 
-[hidden] { display: none !important; }
+[hidden], .onglet-ferme { display: none !important; }
 
 /* --- Grille plein écran (D1) ------------------------------------------------ */
 
@@ -40,9 +41,11 @@
 
 .scene-page #bandeau {
   position: static;
-  gap: 0.5rem;
-  padding: 0.45rem 0.8rem;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
 }
+.scene-page #bandeau .badge { font-size: 0.74rem; padding: 0.2rem 0.6rem; }
+.scene-lien { color: var(--texte-doux); font-size: 0.85rem; text-decoration: none; }
 
 .scene-page #bandeau button { min-height: 34px; padding: 0.3rem 0.8rem; }
 /* style.css pousse « Prendre la main » à droite ; ici c'est le ticket qui y va. */
@@ -50,7 +53,9 @@
 
 .scene-poste {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 420px);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "scene onglets" "scene panneau";
   gap: var(--scene-ecart);
   padding: var(--scene-ecart);
   min-height: 0;
@@ -63,14 +68,16 @@
 
 /* Lien et ticket du bandeau (08/11) : ticket poussé à droite, largeur bornée
    pour ne pas écraser les badges de mode/connexion. */
-.scene-ticket { margin-left: auto; width: min(24rem, 32vw); }
+.scene-ticket { margin-left: auto; width: min(20rem, 24vw); }
 .scene-ticket input { padding: 0.35rem 0.6rem; }
 
 /* --- Séance, dans le bandeau (lot S3, 28/11) ----------------------------------
    Premier geste d'une séance : à portée sans défiler (PC et téléphone). Le bandeau
    passe à la ligne au besoin ; le groupe reste d'un bloc. Badge vide = rien à dire. */
 .scene-seance { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; }
-.scene-seance-titre { font-size: 0.85rem; }
+.scene-seance-titre { display: none; }   /* le badge dit déjà « séance : … » */
+/* « Prendre la main » ne sert que sans elle. */
+.scene-page #bandeau:has(#badge-ecriture.badge-on) #btn-prendre-main { display: none; }
 /* Pas de « Dém… » : dans le bandeau, chaque segment prend la largeur de son libellé. */
 .scene-seance .scene-segment .bouton-catalogue { flex: none; }
 .scene-seance .badge { font-size: 0.72rem; padding: 0.15rem 0.55rem; }
@@ -129,10 +136,47 @@
   cursor: pointer;
 }
 
-/* Sur écran large, le rail est toujours déplié : son titre ne sert à rien. */
-@media (min-width: 900px) {
-  .scene-rail-titre { display: none; }
+.scene-rail-titre { display: none; }   /* les onglets disent déjà où l'on est */
+
+/* --- Onglets du panneau de droite (27/12) ------------------------------------- */
+
+.scene-centre { grid-area: scene; }
+.scene-rail, .scene-conversation { grid-area: panneau; }
+
+.scene-onglets {
+  grid-area: onglets;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  background: var(--bg-carte);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon);
 }
+.scene-onglets button {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.82rem;
+  color: var(--texte-doux);
+  background: none;
+  border: 0;
+}
+.scene-onglets button:hover { color: var(--texte); background: var(--bg-carte-2); }
+.scene-onglets button[aria-selected="true"] { background: var(--scene-didier); color: #1b1206; font-weight: 700; }
+.onglet-neuf::after, .onglet-alerte::after {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.onglet-alerte::after { background: var(--stop); }
+
+.scene-alerte-corps { background: #7a4a00; border-color: var(--scene-didier); color: #ffe9c7; font-weight: 700; }
 
 .scene-groupe {
   display: flex;
@@ -213,22 +257,23 @@
   accent-color: var(--accent);
 }
 
-/* --- Centre : vues + Jeu ----------------------------------------------------- */
+/* --- Centre : la scène et la barre de jeu ------------------------------------- */
 
 .scene-centre {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: var(--scene-ecart);
 }
 
-/* Une vue principale (colonne 1, toute la hauteur), les autres en vignettes
-   empilées à droite (D2). Une tuile masquée (hidden) ne prend aucune place. */
+/* Le cadre mesure la place libre : la grande vue prend toute la hauteur au format des caméras
+   (4/3, donc sans bandes noires), les vignettes ce qui reste à sa droite. */
+.scene-cadre { flex: 1; min-height: 0; container-type: size; }
 .scene-media {
+  height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 22%);
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, calc(100cqh * 4 / 3)) minmax(150px, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
   gap: var(--scene-ecart);
-  min-height: 0;
 }
 
 .scene-tuile {
@@ -245,9 +290,13 @@
 
 .scene-tuile.principale {
   grid-column: 1;
-  grid-row: 1 / -1;
+  grid-row: 1 / span 3;
   order: -1;
 }
+
+/* Les vignettes se partagent toute la hauteur : autant de rangées que de vignettes visibles. */
+.scene-media:has(> [hidden]) .principale { grid-row: 1 / span 2; }
+.scene-media:has(> [hidden] ~ [hidden]) .principale { grid-row: 1; }
 
 /* Vignette : cliquable pour la promouvoir (scene.js). */
 .scene-tuile:not(.principale) { cursor: zoom-in; }
@@ -287,6 +336,9 @@
   display: block;
   image-rendering: pixelated;
 }
+
+/* La grande vue se passe de titre : les vues au choix, ou l'image, le disent. */
+.scene-tuile.principale .scene-tuile-titre { display: none; }
 
 /* ⟳ et ⚙ des tuiles : boutons discrets en coin (le ⟳ est positionné par
    style.css, commun aux deux pages). Plus petits sur une vignette. */
@@ -352,19 +404,19 @@
 
 .scene-jeu {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 230px) auto;
   grid-template-areas:
-    "intention urgence"
-    "ordres    urgence"
-    "jauges    urgence"
-    "journal   journal";
-  gap: 0.5rem 0.9rem;
+    "intention route urgence"
+    "ordres    route urgence";
+  gap: 0.5rem 1.1rem;
   padding: 0.6rem 0.8rem;
   background: var(--bg-carte);
   border: 1px solid var(--bord);
   border-radius: var(--rayon);
 }
 
+.jeu-route { grid-area: route; display: flex; flex-direction: column; gap: 0.4rem; }
+.jeu-route .bouton-catalogue { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
 .jeu-intention { grid-area: intention; min-width: 0; }
 .jeu-ligne {
   display: flex;
@@ -372,7 +424,7 @@
   flex-wrap: wrap;
   gap: 0.3rem 0.7rem;
 }
-.jeu-ligne h2 { margin: 0; }
+.jeu-ligne h2 { display: none; }   /* l'action en gros dit déjà où l'on est */
 .jeu-action { font-size: 1.35em; }
 .jeu-cible { font-size: 1.05em; opacity: 0.85; }
 /* Lot S2a : « Corps : … », la phrase de corps/etat (jusqu'à 300 caractères : elle passe à la ligne). */
@@ -454,9 +506,8 @@
 
 /* Jauges : une rangée de mini-barres, libellé au-dessus, valeur en title. */
 .jeu-jauges {
-  grid-area: jauges;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6rem;
   font-size: 0.72rem;
   color: var(--texte-doux);
@@ -471,9 +522,9 @@
 .jeu-jauge { height: 6px; background: var(--bord); border-radius: 3px; overflow: hidden; margin-top: 2px; }
 .jeu-jauge div { height: 100%; background: var(--scene-jete); }
 
-.jeu-details { grid-area: journal; font-size: 0.8rem; }
+.jeu-details { font-size: 0.8rem; margin-top: 0.4rem; }
 .jeu-details summary { cursor: pointer; color: var(--texte-doux); }
-.jeu-journal { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 8em; overflow-y: auto; color-scheme: dark; }
+.jeu-journal { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 11em; overflow-y: auto; color-scheme: dark; }
 .jeu-journal li { padding: 1px 4px; border-left: 3px solid var(--bord); margin-bottom: 1px; }
 .jeu-journal li.jeu-decision { border-color: var(--scene-garde); }
 .jeu-journal li.jeu-refus, .jeu-journal li.jeu-relais_stop { border-color: var(--scene-jete); }
@@ -485,7 +536,15 @@
   flex-direction: column;
   gap: 0.5rem;
 }
-.scene-conversation > h2 { margin: 0; }
+/* Titre, état et ON / OFF de la parole sur une ligne. */
+.scene-parole { display: flex; align-items: center; gap: 0.5rem; }
+.scene-parole h2 { margin: 0; }
+.scene-parole .badge { font-size: 0.72rem; padding: 0.15rem 0.55rem; }
+.scene-parole .badge:empty { display: none; }
+.scene-parole .scene-segment { margin-left: auto; width: 7rem; }
+.scene-parole .bouton-catalogue { min-height: 30px; padding: 0.15rem 0.4rem; font-size: 0.8rem; }
+.scene-technique { display: contents; }
+.scene-liaison { margin: auto 0 0; display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; color: var(--texte-doux); }
 
 /* Fil : prend toute la hauteur libre, défile, le plus récent en bas. */
 .scene-fil {
@@ -585,12 +644,9 @@
    Ouvert par défaut, hauteur BORNÉE (il défile dans sa boîte) : il ne pousse pas la
    page et ne couvre jamais STOP (au centre, ou barre fixe en bas sur écran étroit). */
 
-.scene-coulisses { font-size: 0.8rem; }
+.scene-coulisses { font-size: 0.85rem; overflow-y: auto; color-scheme: dark; }
 .scene-coulisses > summary { cursor: pointer; font-weight: bold; color: var(--texte-doux); }
 .scene-coulisses-corps {
-  max-height: 14rem;
-  overflow-y: auto;
-  color-scheme: dark;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -607,9 +663,7 @@
 .coulisses-mission > div { overflow-wrap: anywhere; }
 .coulisses-mission-titre { font-weight: bold; }
 /* Le journal défile dans sa propre boîte (le suivi du bas de scene.js lit CET élément). */
-.coulisses-journal { list-style: none; margin: 0; padding: 0; max-height: 9em; overflow-y: auto; color-scheme: dark; }
-/* L'éditeur ouvert prend la place : les coulisses se serrent pour qu'il garde sa hauteur. */
-.scene-conversation:has(#scene-editeur[open]) .scene-coulisses-corps { max-height: 6rem; }
+.coulisses-journal { list-style: none; margin: 0; padding: 0; max-height: 16em; overflow-y: auto; color-scheme: dark; }
 .coulisses-journal li {
   padding: 1px 4px;
   border-left: 3px solid var(--bord);
@@ -620,46 +674,41 @@
 .coulisses-journal li.coulisses-bug { border-color: var(--scene-jete); font-weight: bold; }
 .coulisses-journal li.coulisses-erreur { border-color: var(--stop); color: #ff8a80; }
 
-/* --- Écran moyen (tablette en paysage, petit portable) ------------------------
-   Rail et conversation resserrés pour laisser au centre de quoi voir. */
-@media (min-width: 900px) and (max-width: 1199px) {
-  .scene-poste { grid-template-columns: 180px minmax(0, 1fr) 290px; }
-  .scene-rail { padding: 0.55rem; }
+/* --- Écran moyen (tablette en paysage, petit portable) : panneau et barre resserrés. */
+@media (min-width: 900px) and (max-width: 1299px) {
+  .scene-onglets button { font-size: 0.74rem; padding: 0.25rem 0.15rem; }
+  .scene-jeu { grid-template-columns: minmax(0, 1fr) 170px auto; gap: 0.4rem 0.7rem; }
   .jeu-urgence { min-width: 6.5rem; }
-  .scene-media { grid-template-columns: minmax(0, 1fr) minmax(110px, 25%); }
 }
 
 /* --- Écran étroit : téléphone, tablette en portrait (D9) ---------------------
-   Une colonne, par ordre d'usage pendant le jeu : vues, Jeu, conversation, puis
-   « Préparer » replié (scene.js le ferme au chargement). La page défile
-   normalement. STOP est collé en bas de l'écran tant que le Jeu est affiché. */
+   Une colonne : l'image, la barre de jeu, puis les onglets. La page défile normalement.
+   STOP est collé en bas de l'écran tant que le Jeu est affiché. */
 @media (max-width: 899px) {
-  .scene-poste {
-    display: flex;
-    flex-direction: column;
-  }
-  .scene-centre { order: 1; display: flex; flex-direction: column; }
-  .scene-conversation { order: 2; }
-  .scene-rail { order: 3; overflow: visible; }
-  .scene-rail[open] .scene-rail-titre { margin-bottom: 0.7rem; }
+  .scene-poste { display: flex; flex-direction: column; }
+  .scene-centre { order: 1; }
+  .scene-onglets { order: 2; }
+  .scene-conversation, .scene-rail { order: 3; overflow: visible; }
+  .scene-cadre { container-type: normal; }
+  .scene-onglets button { font-size: 0.76rem; padding: 0.25rem 0.1rem; min-height: 40px; }
 
   /* Ticket sur sa propre ligne, pleine largeur, en fin de bandeau. */
   .scene-ticket { flex-basis: 100%; width: auto; margin-left: 0; }
 
   /* Vue principale pleine largeur, vignettes en bande horizontale dessous. */
   .scene-media {
+    height: auto;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto auto;
   }
   .scene-tuile { grid-column: auto; grid-row: 2; }
-  .scene-tuile.principale { grid-column: 1 / -1; grid-row: 1; }
+  .scene-media .scene-tuile.principale { grid-column: 1 / -1; grid-row: 1; }
   .scene-tuile .video-wrap { aspect-ratio: 4 / 3; height: auto; }
 
   .scene-jeu {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "intention" "ordres" "jauges" "journal";
+    grid-template-areas: "intention" "route" "ordres";
   }
-  .jeu-jauges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
   /* STOP toujours sous le pouce. GO à gauche, STOP plus large à droite. */
   .jeu-urgence {
@@ -695,7 +744,6 @@
   overflow-y: auto;
   color-scheme: dark;
 }
-.scene-conversation:has(#scene-editeur[open]) .scene-fil { flex: 0 0 7rem; min-height: 7rem; }
 
 .scene-editeur-corps {
   display: flex;

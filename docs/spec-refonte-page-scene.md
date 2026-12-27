@@ -6,6 +6,9 @@ protocole, de topic, de pont (`web_bridge_node.py`) ni de la console de régie (
 
 Capture de l'état de départ : `docs/pictures/page-scene/avant-1600.png`.
 
+**Disposition remplacée le 27/12** (scène en grand, onglets à droite : README de `didier_web`, « la disposition ») ;
+D2, D3, D4, D7, D8 et D10 valent toujours.
+
 **État : FAITE le 12/11** (S1 548626c, S2 2ffc82c, S3 1f092da, S4 24dfbae, S5 = doc).
 Captures après : `apres-1600.png`, `apres-1280.png`, `apres-telephone.png`. Écarts et
 découvertes en §8.

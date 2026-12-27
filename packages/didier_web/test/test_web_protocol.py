@@ -797,6 +797,37 @@ def test_topics_flux_graves_et_jamais_publiables():
         assert topic not in effective_whitelist(False), topic
 
 
+def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
+    """Onglets du panneau de droite (27/12) : chaque bloc vise un onglet qui existe, et le panneau « Jeu »
+    (STOP, GO, route) comme l'alerte du corps sûr restent hors de tout onglet, donc toujours visibles."""
+    from html.parser import HTMLParser
+
+    class Analyse(HTMLParser):
+        pile, sous_onglet, vises = [], {}, set()
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            self.vises |= set((attrs.get("data-onglet") or "").split())
+            if tag not in ("input", "img", "br", "meta", "link"):
+                self.pile.append((tag, "data-onglet" in attrs))
+            for nom in (attrs.get("id"), attrs.get("data-jeu"), attrs.get("data-topic")):
+                self.sous_onglet[nom] = any(s for _t, s in self.pile)
+
+        def handle_endtag(self, tag):
+            while self.pile and self.pile.pop()[0] != tag:
+                pass
+
+    analyse = Analyse()
+    analyse.feed(_lire("scene.html"))
+    onglets = re.findall(r'data-onglet-cible="(\w+)"', _lire("scene.html"))
+    assert onglets == ["jouer", "bugs", "reglages", "coulisses", "technique"]
+    assert analyse.vises == set(onglets)
+    for nom in ("stop", "go", "route", "scene-vitesse", "scene-arret-vocal", "scene-alerte-corps", "scene-media"):
+        assert analyse.sous_onglet[nom] is False, nom
+    assert analyse.sous_onglet["corps-sur-rearmer"] is True   # l'analyse voit bien les onglets
+    assert not re.search(r"envoyer(Cmd|Saisie)?\(", _lire("scene_onglets.js"))   # affichage seul
+
+
 def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     """Panneau « Coulisses » (18/11) : <details> OUVERT par défaut (David veut voir),
     et bloc du régisseur sous `scene-repetition` + hidden (sim seulement)."""
@@ -863,7 +894,7 @@ def _lire(nom):
 # Les tests « de page » lisent leur concaténation, comme le navigateur les enchaîne.
 SCENE_SCRIPTS = ["scene.js", "scene_audio.js", "scene_led.js", "scene_conversation.js", "scene_corps.js",
                  "scene_vues.js", "scene_coulisses.js", "scene_jeu.js", "scene_editeur.js",
-                 "scene_appareils.js", "scene_partenaire.js", "scene_demarrage.js"]
+                 "scene_appareils.js", "scene_partenaire.js", "scene_onglets.js", "scene_demarrage.js"]
 
 
 def _lire_scene():
