@@ -321,10 +321,10 @@ def stop_direct(valeur, arrive_s: float, go_david_s: float | None,
     return "perime"
 
 
-def go_perime(go_dit_s: float | None, stop_dit_s: float | None) -> bool:
-    """Un « go » de David dit avant son dernier « stop » lu, ou en même temps (T207) : le sélecteur l'a relayé en
-    retard, il ne relance rien. Une heure inconnue : le go passe, comme avant T207."""
-    return go_dit_s is not None and stop_dit_s is not None and go_dit_s <= stop_dit_s
+def ordre_perime(dit_s: float | None, stop_dit_s: float | None) -> bool:
+    """Un « go » ou un geste de David dit avant son dernier « stop » lu, ou en même temps (T207) : le sélecteur l'a
+    relayé en retard, rien ne bouge. Une heure inconnue : l'ordre passe, comme avant T207."""
+    return dit_s is not None and stop_dit_s is not None and dit_s <= stop_dit_s
 
 
 # Anti-rebond : un ordre IDENTIQUE au précédent reçu il y a moins de ce délai

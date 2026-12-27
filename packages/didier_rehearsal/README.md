@@ -96,8 +96,8 @@ s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Di
 Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
 en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
 (`go_plus_recent`), sauf si ce `go` avait été **dit** avant lui ou moins de 1 s après (T207 : `dit_a`, posé par le
-sélecteur sur le `go` relayé). À l'inverse, un `go` de David dit avant son dernier `stop` lu en direct, ou en même temps,
-est `ignored` (`stop_plus_recent`) ; sans `dit_a`, il passe. Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
+sélecteur). À l'inverse, un `go` ou un geste de David dit avant son dernier `stop` lu en direct, ou en même temps,
+est ignoré (`stop_plus_recent`, geste : `arret_de_david`) ; sans `dit_a`, il passe. Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
 L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais

@@ -25,8 +25,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David),
         ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre).
-Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3 ; le « go » de David y
-        porte l'heure où il l'a dit, T207),
+Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3 ; les ordres de David
+        y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
         animation (nom de séquence ; false : bug joué coupé), look (« regarder », gaze_follower),

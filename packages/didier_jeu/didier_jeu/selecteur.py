@@ -142,7 +142,7 @@ from didier_jeu.offres import Offre, Offres
 from didier_jeu.pistes import Pistes
 from didier_jeu.pulsions import Pulsions
 from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET, STOP, VERROU_CONSOLE, VERROU_ROUTE,
-                               VERROU_VOIX, lire, marche, reponse_bouche)
+                               VERROU_VOIX, dater, lire, marche, reponse_bouche)
 from theatre_contrats.chat_move import (
     CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
     CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR)
@@ -283,6 +283,7 @@ class Selecteur:
         self.retenue = retenue.Retenue()                # T90-a : refus d'emblée, « coincé » après 10 s
         self.seance_connue = False
         self.arret_vocal = False
+        self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
         # pendant corps_etat.GESTE_MEMOIRE_S après son issue.
@@ -318,7 +319,7 @@ class Selecteur:
 
     def vider_sorties(self) -> List[tuple]:
         out, self.sorties = self.sorties, []
-        return out
+        return [(s[0], dater(s[1], self.dit_a)) if s[0] == "chat_move" else s for s in out]
 
     # ================================================================ prédicats de l'arbre
     @property
@@ -372,6 +373,7 @@ class Selecteur:
             # ou refusée — donc ici, avant le moindre refus (hors d'atteinte, verrou, superviseur).
             self._oublier_suspendu("David demande autre chose à Didier")
             self.bugs.ordre(now)
+            self.dit_a = dit_a if demande != STOP else self.dit_a       # T207 : relais.dater
         if demande == STOP:
             self.relayer_stop(origine, "bouche", now)
             if origine == DAVID:
@@ -390,7 +392,7 @@ class Selecteur:
             if origine == DAVID and self._corps_verrouille():
                 self._refus_corps_sur(valeur, "« go »")
                 return
-            genre = self.relayer_go(origine, "bouche", now, dit_a)
+            genre = self.relayer_go(origine, "bouche", now)
             if origine == DAVID:
                 if genre is None:
                     self._repondre(valeur, "accepted")
@@ -629,10 +631,11 @@ class Selecteur:
         cible = str(cible) if isinstance(cible, (str, int)) and str(cible) else None
         self._oublier_suspendu("David donne un nouvel ordre")   # n'importe lequel (seconde relecture)
         self.bugs.ordre(now)
+        self.dit_a = dit_a if cmd in (GO, "reviens", "va_la", "joue_avec") else self.dit_a      # T207 : relais.dater
         if cmd == STOP:
             self.relayer_stop(DAVID, "console", now)
         elif cmd == GO:
-            self.relayer_go(DAVID, "console", now, dit_a)
+            self.relayer_go(DAVID, "console", now)
         elif cmd == "ignore":
             self._ignorer(cible, now)
         elif cmd == "plus_lent":
@@ -1040,12 +1043,11 @@ class Selecteur:
         self._journal("arret_didier", f"le régisseur l'arrête ({p.pourquoi or 'sans raison'})", cible=p.cible,
                       kind="regisseur")
 
-    def relayer_go(self, origine: str, source: str, now: float, dit_a: Optional[float] = None) -> Optional[str]:
+    def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
         suite (sans score : sinon il mourait au réfractaire de 10 s), la reprise devient
         caduque. D'origine « didier » : ignoré et journalisé — la bouche n'en émet plus en S1,
-        et ce que Didier a arrêté, seule SA reprise le relance. `dit_a` : l'heure où David l'a dit, transmise au
-        régisseur, qui ignore un go plus ancien que son dernier stop (T207).
+        et ce que Didier a arrêté, seule SA reprise le relance.
         -> le genre du verrou qui le REFUSE (lot S2a : la réponse « arrete » le dit), sinon None."""
         if origine != DAVID:
             self._journal("refus", "« go » proposé par Didier : ignoré (seule sa reprise, après le "
@@ -1065,7 +1067,7 @@ class Selecteur:
         self.bugs.go()
         self.reprise = None
         self._arret_reviens = False
-        self.sorties.append(("chat_move", marche(GO, DAVID, dit_a)))
+        self.sorties.append(("chat_move", marche(GO, DAVID)))
         self._journal("relais_go", f"David « go » ({source}) → il repart", source=source, origine=origine)
         self.pourquoi_courant = "David « go »"
         self._publier_intention(now)

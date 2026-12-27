@@ -219,10 +219,10 @@ CHAT_MOVE_REPLY_BORD_DU_CHEMIN = "bord_du_chemin"
 # T108 (S4-c) : un entier qui ne se répète pas d'un démarrage de la bouche à l'autre (il part de
 # l'horloge en ms) : corps/etat garde le dernier geste 60 s, un « n » neuf ne doit jamais le rejoindre.
 CHAT_MOVE_NUMERO = "n"
-# HEURE DITE (T207, 27/12) : {"cmd": "go", "origine": "david", "dit_a": <secondes époque>}, sur jeu/chat_move seulement.
-# Le « go » de David fait un détour par le sélecteur, son « stop » arrive aussi en direct (T190) : sans l'heure où
-# il l'a dit, un go lent défait un stop plus récent. Posée par le sélecteur (ou son relais dégradé) sur le go qu'il
-# relaie = l'heure d'émission du message d'origine, bouche ou console (heure_dite). Absente ou illisible : le go
+# HEURE DITE (T207, 27/12) : {"cmd": "go", "origine": "david", "dit_a": <secondes époque>}, sur jeu/chat_move seulement ;
+# de même sur un geste. Les ordres de David font un détour par le sélecteur, son « stop » arrive aussi en direct (T190) :
+# sans l'heure où il l'a dit, un ordre lent défait un stop plus récent. Posée par le sélecteur (ou son relais dégradé) sur
+# tout ce qu'il envoie au nom de David sauf un stop (étape, « reviens » compris), retirée par le régisseur = l'heure d'émission du message d'origine, bouche ou console (heure_dite). Absente ou illisible : l'ordre
 # passe comme sans elle. Deux machines à l'heure différente la faussent : jamais un motif suffisant de refuser un stop.
 CHAT_MOVE_DIT_A = "dit_a"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).

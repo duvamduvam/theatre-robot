@@ -56,6 +56,15 @@ def marche(cmd: str, origine: str, dit_a=None) -> dict:
     return {"cmd": cmd, "origine": origine} | ({} if dit_a is None else {CHAT_MOVE_DIT_A: dit_a})
 
 
+def dater(payload: dict, dit_a) -> dict:
+    """Un message de jeu/chat_move tel qu'il part : ce qui BOUGE au nom de David (go, geste, étape d'une approche,
+    « reviens ») porte l'heure de l'ordre dont il vient (T207), None = inconnue. Une copie : le sélecteur apparie
+    les réponses à la demande sans heure, que le régisseur retire. Un stop n'en porte pas : jamais refusé."""
+    if dit_a is None or payload.get("cmd") == STOP or payload.get("origine", DAVID) != DAVID:
+        return payload
+    return {**payload, CHAT_MOVE_DIT_A: dit_a}
+
+
 def lire(valeur):
     """(demande, origine) d'un message de la bouche (chat_move.lire_chat_move), origine
     inconnue tranchée ICI, une fois pour le sélecteur et le relais : un « stop » est lu

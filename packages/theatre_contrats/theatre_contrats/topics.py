@@ -59,7 +59,7 @@ JEU_CONSOLE = 'jeu/console'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), sélecteur -> page scène :
 # {"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms"} ; {"action": "rien"} au repos.
 JEU_INTENTION = 'jeu/intention'
-# StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move, plus `dit_a` sur le go relayé de David (T207)
+# StringTime, sélecteur -> régisseur : MÊME payload que rehearsal/chat_move, plus `dit_a` sur go et gestes de David (T207)
 # (le régisseur y est abonné par défaut, sans remap, lot L5-3).
 JEU_CHAT_MOVE = 'jeu/chat_move'
 # StringTime volatile : une ligne du journal JSONL du sélecteur par message
