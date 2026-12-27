@@ -25,17 +25,18 @@
 #       Pose FINALE : goto.py ne recule jamais et finit par un pivot sur place (FACE) — le centre
 #       de Didier n'est jamais plus près de l'objet qu'à l'arrêt.
 #   E1e face au point visé (± 10°)
-# E2 « le banc », il est loin (séance du 15/11, puis du 09/12) : Didier à (14 ; 0), cap 0. Jusqu'au
+# E2 « le banc », il est loin (séance du 15/11, puis du 09/12) : Didier à (14 ; −1,7), cap 0 — de
+#    (14 ; 0), la ligne droite frôle la poubelle et T166 la refuse, à raison (fumée du 27/12). Jusqu'au
 #    09/12 le banc à 22 m était refusé « connu, pas ici », zéro roue. DÉCISION DU 09/12 AU SOIR (T115,
 #    étude S4 §9) : plus de refus a priori, Didier y va PAR ÉTAPES d'au plus 10 m et réévalue à chaque
 #    arrêt. E2 grave ce contrat-là ; les roues restent bornées par étape et par goto.py, inchangés.
-#   E2a le tableau dit le banc connu, PAS ICI, 21,4 m (± 0,3, au bord) devant, ni en vue ni
+#   E2a le tableau dit le banc connu, PAS ICI, 21,6 m (± 0,3, au bord) devant, ni en vue ni
 #       atteignable, mais `par_etapes` (position sûre, au-delà de 10 m, en deçà de 40 m)
 #   E2b la GARDE de la bouche (garde_geste, le code de chat_node) le laisse passer (id carte/banc) ; le
-#       sélecteur répond « accepted » + par_etapes, distance_m 21,4 (± 0,3), en ≤ 1 s — jamais « dropped »
+#       sélecteur répond « accepted » + par_etapes, distance_m 21,6 (± 0,3), en ≤ 1 s — jamais « dropped »
 #   E2c UNE première étape : aller_voir carte/banc marqué etape 1 au régisseur, accepté avec
 #       derniere = false ; route_goto vise le coin du banc avec un arrêt ≥ distance au bord − 10 m
-#       (11,4 ± 0,3 attendu) — une étape ne fait que RACCOURCIR le geste ; un seul ordre de roues
+#       (11,6 ± 0,3 attendu) — une étape ne fait que RACCOURCIR le geste ; un seul ordre de roues
 #       jusqu'à la fin de cette étape
 #   E2d roues bornées POUR CETTE ÉTAPE : arrivée (route_goto_result « arrived ») en ≤ 75 s, Didier
 #       s'est rapproché du banc de 5 à 10,5 m (10 m + tolérance d'arrivée 0,3 + lecture 0,2), déplacé
@@ -288,7 +289,8 @@ try:
     marques["e2_loin_p8"] = pose()
     marques["e2_loin_fin"] = time.time()
 
-    # E2a-e — le banc à 21 m (au bord) : par étapes (x = 14, Didier n'a pas bougé).
+    # E2a-e — le banc à 21 m (au bord) : par étapes, d'un point d'où aucun objet connu ne gêne (T166).
+    n.placer(14.0, -1.7, 0.0)
     _intent, vu = resolu("le banc", "aller_voir")
     marques["e2_tableau"] = vu
     marques["e2_p0"] = pose()
@@ -435,14 +437,14 @@ ETAPE_MAX = 10.0              # objets.ETAPE_MAX_M : une étape avance d'au plus
 ROUES_TOL = 0.5               # tolérance d'arrivée de goto.py (0,3) + lecture de la pose (0,2)
 t2, f2 = m.get("e2", math.inf), m.get("e2_fin", math.inf)
 v2 = m.get("e2_tableau") or {}
-verdict(v2.get("statut") == "pas_ici" and proche(v2.get("distance_m"), 21.4, 0.3) and v2.get("cote") == "devant"
+verdict(v2.get("statut") == "pas_ici" and proche(v2.get("distance_m"), 21.6, 0.3) and v2.get("cote") == "devant"
         and not v2.get("en_vue") and not v2.get("atteignable") and v2.get("par_etapes") is True,
         f"E2a le tableau dit le banc connu, pas ici, par étapes : {v2}")
 reps_jeu = [(t, v) for t, v in msgs("rehearsal/chat_move_reply", t2, f2) if isinstance(v, dict) and v.get("source") == "jeu"]
 rep2 = reps_jeu[0] if reps_jeu else None
 verdict(v2.get("garde") == [None, None] and v2.get("id") == "carte/banc"
         and rep2 is not None and rep2[1].get("effect") == "accepted" and rep2[1].get("par_etapes") is True
-        and proche(rep2[1].get("distance_m"), 21.4, 0.3) and rep2[0] - t2 <= 1.0
+        and proche(rep2[1].get("distance_m"), 21.6, 0.3) and rep2[0] - t2 <= 1.0
         and not any(v.get("effect") == "dropped" for _, v in reps_jeu),
         f"E2b la garde de la bouche le laisse passer ({v2.get('garde')}) ; le sélecteur : {rep2 and rep2[1]} "
         f"({('%.2f s' % (rep2[0] - t2)) if rep2 else '—'}, ≤ 1 s)")
@@ -461,9 +463,9 @@ verdict(e1_ordre is not None and e1_ordre.get("id") == "carte/banc" and e1_ordre
         and rep_e1 is not None and rep_e1.get("effect") == "accepted" and rep_e1.get("derniere") is False
         and len(gotos1) == 1 and gotos1[0].get("name") == "banc" and proche(gotos1[0].get("x"), BANC_COIN[0], 0.01)
         and proche(gotos1[0].get("y"), BANC_COIN[1], 0.01) and isinstance(arret, (int, float))
-        and arret >= d0 - ETAPE_MAX - 0.01 and proche(arret, 11.4, 0.3),
+        and arret >= d0 - ETAPE_MAX - 0.01 and proche(arret, 11.6, 0.3),
         f"E2c première étape : {e1_ordre} ; régisseur {rep_e1 and (rep_e1.get('effect'), rep_e1.get('derniere'))} ; "
-        f"ordres de roues {gotos1} (arrêt ≥ {d0:.2f} − 10 m, 11,4 ± 0,3)")
+        f"ordres de roues {gotos1} (arrêt ≥ {d0:.2f} − 10 m, 11,6 ± 0,3)")
 rapproche = d0 - au_banc(p1) if p0 and p1 else math.nan
 deplace = math.dist(p0[:2], p1[:2]) if p0 and p1 else math.nan
 fait = fin1[1].get("travelled") if fin1 else None
