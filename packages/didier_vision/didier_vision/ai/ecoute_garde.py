@@ -96,7 +96,7 @@ COUPE_ATTENTE_BRUIT_S = 5.0
 # les haut-parleurs du PC par erreur) : sans ce filtre, il se couperait et se répondrait sans fin.
 COUPE_PART_ECHO = 0.75
 COUPE_DIRECTION = ("David vient de te couper la parole : ta réplique précédente n'a pas été "
-                   "entendue en entier. Réponds à ce qu'il dit maintenant, sans la reprendre.")
+                   "entendue en entier. Ne la reprends pas. S'il te parle, réponds à ce qu'il dit maintenant.")
 
 # Attente maximale (s) de la fin du thread lecteur de l'écoute garde, à la
 # fermeture : mic.stop() le débloque (EOF d'arecord) en une trame (~30 ms) ;

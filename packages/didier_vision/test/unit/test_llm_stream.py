@@ -15,6 +15,8 @@ from didier_vision.db.chat_db import ChatDB
 
 GESTES_ET_DIRE = ["aller_voir", "faire_le_tour", "tourner_vers", "tourner", "avancer", "regarder",
                   "s_arreter", "repartir", "dire"]
+# T202 : quand quelqu'un a parlé, un outil de plus, se taire.
+PARLE = GESTES_ET_DIRE + ["se_taire"]
 
 
 class _Fournisseur:
@@ -76,7 +78,7 @@ def test_tour_sans_geste_un_seul_appel_requete_gravee(brain):
                    "Direction de jeu pour cette réplique (à jouer avec tes mots, jamais à "
                    "réciter) : Relance."],
         "tours": [{"role": "user", "content": [{"type": "text", "text": "Bonjour"}]}],
-        "outils": GESTES_ET_DIRE, "choix": {"type": "any"}, "max_tokens": 400}]
+        "outils": PARLE, "choix": {"type": "any"}, "max_tokens": 400}]
     assert brain.apres.requetes == []
 
 
@@ -150,8 +152,8 @@ def test_sans_corps_branche_dire_seul(tmp_path):
     b = StreamingBrain(model="anthropic/claude-haiku-5.5", base_url="https://or", gestes=False)
     b.backends = [_Fournisseur("anthropic", _dire("Bonjour."))]
     _joue(b.tour("Salut"))
-    assert b.backends[0].requetes[0]["outils"] == ["dire"]
-    assert b.backends[0].requetes[0]["choix"] == {"type": "tool", "name": "dire"}
+    assert b.backends[0].requetes[0]["outils"] == ["dire", "se_taire"]
+    assert b.backends[0].requetes[0]["choix"] == {"type": "any"}
 
 
 def test_secours_openrouter_en_parole_seule(brain):
@@ -164,8 +166,8 @@ def test_secours_openrouter_en_parole_seule(brain):
     brain.backends = [_Fournisseur("anthropic", echec=panne), secours]
     _joue(brain.tour("Va voir les anneaux."))
     assert brain.last_provider == "openrouter"
-    assert secours.requetes[0]["outils"] == ["dire"]
-    assert secours.requetes[0]["choix"] == {"type": "tool", "name": "dire"}
+    assert secours.requetes[0]["outils"] == ["dire", "se_taire"]
+    assert secours.requetes[0]["choix"] == {"type": "any"}
     assert secours.requetes[0]["system"][-1] == (
         "Ton corps redémarre : il ne peut pas bouger pour l'instant. Si on te demande un geste, "
         "dis-le en personnage.")
@@ -320,7 +322,7 @@ def test_b1_secours_qui_desobeit_aucun_geste_accepte(brain):
     with pytest.raises(EmptyReplyError):
         for e in tour.reponse():
             recu.append(e)
-    assert secours.requetes[0]["outils"] == ["dire"]
+    assert secours.requetes[0]["outils"] == ["dire", "se_taire"]
     assert recu == []
     assert tour._messages == [{"role": "user", "content": "Avance."}]
 
@@ -344,7 +346,7 @@ def test_t102_openrouter_seul_parole_seule_sans_phrase_de_redemarrage(tmp_path):
     b.backends = [_Fournisseur("openrouter", _dire("Je ne bouge pas."))]
     _joue(b.tour("Avance."))
     requete = b.backends[0].requetes[0]
-    assert requete["outils"] == ["dire"]
+    assert requete["outils"] == ["dire", "se_taire"]
     assert "redémarre" not in " ".join(requete["system"])
     assert outils.CONSIGNE_PAROLE in prompt
     assert outils.CONSIGNE_OUTILS not in prompt
@@ -367,7 +369,7 @@ def test_t125_secours_avec_gestes_openrouter_recoit_tous_les_outils(brain):
     brain.gestes_openrouter = True
     brain.backends = [_Fournisseur("anthropic", echec=panne), secours]
     assert _joue(brain.tour("Avance un peu.")) == [outils.Geste("avancer", {"metres": 1})]
-    assert secours.requetes[0]["outils"] == GESTES_ET_DIRE
+    assert secours.requetes[0]["outils"] == PARLE
     assert secours.requetes[0]["choix"] == {"type": "any"}
     assert "redémarre" not in " ".join(secours.requetes[0]["system"])
 
@@ -400,3 +402,106 @@ def test_t155_tableau_objets_trace_quand_il_change(brain, caplog):
         brain.set_objects_prompt("")
     assert [r.getMessage() for r in caplog.records] == [
         prefixe + "ELEPHANT 2 m", prefixe + "ELEPHANT 3 m", prefixe + "(aucun)"]
+
+
+# ----------------------------------------------------------------- T202 : se taire
+
+_SE_TAIRE = [("debut", "se_taire", "toolu_s1"), ("json", "{}"), ("fin",)]
+
+
+def _verdict(brut):
+    return [("debut", "verdict", "toolu_v1"), ("json", brut), ("fin",)]
+
+
+_POUR_UN_AUTRE = _verdict('{"qui_repond_ou_obeit": "Paul, appelé", "pour_didier": false}')
+
+
+def test_t202_se_taire_aucun_evenement_et_phrase_marquee(brain, caplog):
+    brain.bouche._reponses = [_SE_TAIRE, _POUR_UN_AUTRE, _dire("Oui ?", ident="toolu_d2")]
+    tour = brain.tour("Paul, tu viens manger ?")
+    with caplog.at_level("INFO"):
+        assert _joue(tour) == []
+    assert tour.s_est_tu is True
+    assert "Pas pour lui, Didier se tait : 'Paul, tu viens manger ?'" in caplog.messages
+    tour.clore()
+    assert brain.historique() == [
+        {"role": "user", "content": "Paul, tu viens manger ?"},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_s1", "name": "se_taire",
+                                           "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_s1",
+                                      "content": "Tu t'es tu : cette phrase n'était pas pour toi."}]}]
+    # Appelé ensuite, il a la phrase : un seul tour user, le résultat en tête.
+    _joue(brain.tour("Didier ?"))
+    assert brain.bouche.requetes[2]["tours"][-1] == {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_s1",
+         "content": "Tu t'es tu : cette phrase n'était pas pour toi."},
+        {"type": "text", "text": "Didier ?"}]}
+
+
+@pytest.mark.parametrize("verdict", [
+    _verdict('{"qui_repond_ou_obeit": "Didier salue", "pour_didier": true}'),
+    _verdict('{"qui_repond_ou_obeit": "je ne sais pas"}'), _verdict('{"pour_didier": "false"}'), _verdict("{"), []],
+    ids=["pour_lui", "sans_avis", "texte", "illisible", "vide"])
+def test_t202_silence_non_confirme_il_repond(brain, verdict):
+    """La question à part, hors personnage, a le dernier mot ; au moindre doute il répond, sans l'outil."""
+    brain.bouche._reponses = [_dire("Je boude."), _SE_TAIRE, verdict, _dire("Bonjour madame.", ident="toolu_d2")]
+    _joue(avant := brain.tour("Ça va ?"))
+    avant.clore()
+    tour = brain.tour("dis bonjour à la dame")
+    assert _joue(tour)[-1] == outils.DireFini({"emotion": "happy", "texte": "Bonjour madame."})
+    assert tour.s_est_tu is False and len(tour._messages) == 2
+    juge, reprise = brain.bouche.requetes[2:]
+    assert juge["system"] == [outils.JUGE_CONSIGNE] and juge["outils"] == ["verdict"]
+    assert juge["tours"] == [{"role": "user", "content": [{"type": "text", "text": (
+        "Didier vient de dire : « Je boude. »\nPhrase captée : « dis bonjour à la dame »")}]}]
+    assert reprise["outils"] == GESTES_ET_DIRE
+
+
+@pytest.mark.parametrize("phrase", ["Arrête-toi, laisse passer la dame avec la poussette", "Paul, arrête !"])
+def test_t202_un_mot_d_arret_ne_se_tait_jamais(brain, phrase):
+    brain.bouche._reponses = [_dire("Oui, chef.")]
+    _joue(brain.tour(phrase))
+    assert brain.bouche.requetes[0]["outils"] == GESTES_ET_DIRE
+
+
+def test_t202_verification_en_panne_il_repond(brain, monkeypatch):
+    brain.bouche._reponses = [_SE_TAIRE, _dire("Oui ?", ident="toolu_d2")]
+    vrai = brain.bouche.stream_outils
+
+    def panne(system, tours, declares, choix, max_tokens):
+        if declares == [outils.OUTIL_VERDICT]:
+            raise RuntimeError("panne")
+        return vrai(system, tours, declares, choix, max_tokens)
+    monkeypatch.setattr(brain.bouche, "stream_outils", panne)
+    tour = brain.tour("Paul, tu viens ?")
+    assert _joue(tour)[-1].entree["texte"] == "Oui ?" and tour.s_est_tu is False
+
+
+@pytest.mark.parametrize("flux, attendu", [
+    (_SE_TAIRE + _dire("Me voilà."), outils.DireFini({"emotion": "happy", "texte": "Me voilà."})),
+    (_dire("Me voilà.") + _SE_TAIRE, outils.DireFini({"emotion": "happy", "texte": "Me voilà."})),
+    (_SE_TAIRE + _geste("avancer", '{"metres": 1}'), outils.Geste("avancer", {"metres": 1})),
+    (_geste("avancer", '{"metres": 1}') + _SE_TAIRE, outils.Geste("avancer", {"metres": 1})),
+])
+def test_t202_se_taire_avec_une_reponse_il_repond(brain, flux, attendu):
+    """Fournisseur qui rend deux outils : le plus sûr pour la scène, il répond."""
+    brain.bouche._reponses = [flux]
+    tour = brain.tour("Avance un peu.")
+    assert _joue(tour)[-1] == attendu
+    assert tour.s_est_tu is False
+    assert [m["content"][0]["name"] for m in tour._messages[1:]] != ["se_taire"]
+    assert len(tour._messages) == 2
+
+
+@pytest.mark.parametrize("mode, apres_corps", [
+    (outils.SPONTANE, False), (outils.SUITE, False), (outils.SPONTANE, True)])
+def test_t202_se_taire_jamais_offert_si_personne_n_a_parle(brain, mode, apres_corps):
+    """Tour spontané, continuation, rattrapage : pas d'outil, et un appel quand même est ignoré."""
+    brain.bouche._reponses = [_SE_TAIRE]
+    brain.apres._reponses = [_SE_TAIRE]
+    tour = brain.tour("(Silence.)", mode=mode, apres_corps=apres_corps)
+    with pytest.raises(EmptyReplyError):
+        _joue(tour)
+    requete = (brain.bouche.requetes + brain.apres.requetes)[0]
+    assert "se_taire" not in requete["outils"]
+    assert tour.s_est_tu is False
