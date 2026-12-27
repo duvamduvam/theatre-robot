@@ -782,7 +782,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 |---|---|---|---|
 | Boîte de distribution (126 × 133 × 30) + étoile de masse | à plat contre le **pan droit**, de 75 à 210 ; elle occupe toute la largeur du pan | décision ; au-dessus du tasseau de 30 et de la ceinture basse ; fusibles et LED lisibles en tournant la tête à droite | sûr |
 | Rail 12 V audio + sa barre « − » | contre le **pan gauche, moitié avant**, de 150 à 215 | décision ; à 10 cm de la charnière | sûr |
-| Routeur RUT955 | **à plat sous la plaque 320, à droite** (22/12), 7 mm d'air au-dessus pour les ailettes, face avant vers la porte, en retrait de 32 du bord de la plaque | il a laissé le pan arrière au VoiceTone ; sous la carte Moteurs, pas sous la carte Audio (un routeur 4G fait grésiller un câble audio voisin) ; RJ45 et voyants en façade ; tiré vers la porte pour changer une SIM ; antennes à déporter à droite, loin de l'audio | proposé ; le support debout déjà étudié (`plans/supports/support-teltonika-rut955`) est à refaire pour cette pose |
+| Routeur RUT955 | **à plat sous la plaque 320, à droite** (22/12), 7 mm d'air au-dessus pour les ailettes, face avant vers la porte, en retrait de 32 du bord de la plaque | il a laissé le pan arrière au VoiceTone ; sous la carte Moteurs, pas sous la carte Audio (un routeur 4G fait grésiller un câble audio voisin) ; RJ45 et voyants en façade ; tiré vers la porte pour changer une SIM ; antennes dehors, sur la plaque noire derrière la tête (A10, A11) | proposé ; le support debout déjà étudié (`plans/supports/support-teltonika-rut955`) est à refaire pour cette pose |
 | VoiceTone C1 (140 × 90 × 60) | **debout au fond, contre le pan arrière** (David, 22/12), de 75 à 215, molettes vers la porte, prises en haut | comme aujourd'hui sur le robot (`octaver.jpg`), avec un support à la place de la sangle ; ses fiches montent à ≈ 285, il reste 30 sous l'étage 320. Contrepartie : sortir l'étage 320 demande de débrancher A02 et A03 côté carte Audio | sûr ; longueur des fiches (70) à vérifier |
 
 **Étage 320 (plaque de 320 à 325).** Carte Audio à gauche, carte Moteurs à droite, toutes
@@ -914,7 +914,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | A05 | mixette → PORTE-H → CHARN-H → LIS-G430 → bord avant de la plaque → Pi 5 |
 | A06, A07, A08 | restent sur la porte : A06 par PORTE-H, A07 et A08 directs |
 | A09 | sur le récepteur, dehors |
-| A10 | routeur → pan arrière, sous clips, vers les antennes |
+| A10, A11 | routeur → COL-C → plaque noire au-dessus du torse : 2 antennes 4G et 2 Wi-Fi, dehors, derrière la tête (déjà posées par David ; GPS non branché). Boucle libre au routeur, qui sort avec l'étage 320 |
 
 À leur endroit le plus chargé, COL-P porte une dizaine de câbles, COL-C sept, COL-D cinq dont
 deux câbles réseau : tout tient dans les tailles ci-dessus, pas dans une gaine de 20 mm.

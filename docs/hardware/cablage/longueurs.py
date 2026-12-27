@@ -366,6 +366,9 @@ PTS: dict[str, tuple[float, float, float]] = {
     # que la bobine) : DEDANS (David, 22/12), vissé sur le pan droit, au-dessus de la boîte
     # contrôle et contre COL-P ; seuls les deux fils du klaxon (P44, G32) traversent le pan
     "relais_klaxon": (-45, -(DEMI - 15), 255),
+    # 4 antennes du routeur (2 4G, 2 Wi-Fi, pas de GPS : David, 27/12) sur la plaque noire, derrière
+    # la tête ; place exacte H, lue sur photo
+    "antennes": (-90, -95, 640),
     "dos": (-DEMI, 0, 500),               # H : pan arrière, en haut
 }
 
@@ -416,6 +419,7 @@ TAILLES = {
     "klaxon": (60, 60, 60),             # ≈ (60 d'épaisseur hors du pan)
     "relais_klaxon": (30, 30, 30),      # ≈ relais auto ISO 30 A (modèle pas encore choisi)
     "dos": (10, 60, 30),
+    "antennes": (20, 60, 100),          # ≈ encombrement du groupe, lu sur photo
 }
 
 
@@ -887,7 +891,7 @@ EXTREMITES = [
     ("ASME bras gauche", "servo_bras_g"), ("ASME bras droit", "servo_bras_d"), ("ASME cou", "cou"),
     ("SD-50B-5 n°2", "conv_5v_ctrl"), ("SD-50B-5 n°1", "conv_5v_vision"),
     ("SD-50B-12", "conv_12v"), ("SD-150B-12", "conv_150"),
-    ("Routeur", "routeur"), ("Antennes 4G", "routeur"),
+    ("Routeur", "routeur"), ("Antennes 4G", "antennes"), ("Antennes Wi-Fi", "antennes"),
     ("Fusible amont", "boite_distribution"), ("Barre de masse", "boite_distribution"),
     ("Carte Puissance", "puissance"), ("Carte Sécurité J52", "securite_j52"), ("Carte Sécurité", "securite"),
     ("Carte Moteurs J53", "moteurs_j53"), ("Carte Moteurs", "moteurs"),

@@ -75,7 +75,8 @@ A06;Mixette sortie;Isolateur rouge (Car Audio / HIFI);audio;;coax;;jack 3,5 / RC
 A07;Isolateur rouge;Ampli Focal entrées RCA;audio;;coax;;RCA;DIRECT;;noir coax;existant;
 A08;Ampli Focal sorties HP;Haut-parleurs Focal ICU 570 ×2 + HP central;audio;;1.5;;cosses faston;DIRECT;;HP (RR/RL/RF);existant;étiquetage autoradio RR+/RR−/RL−/RF− (robot-embarque §1.8)
 A09;Antenne BLX4 ×2;Récepteur BLX4;audio;;coax 50 Ω;;BNC/SMA;DIRECT;;cuivre;existant;BLX4 monté DEHORS au dos (réception mauvaise à l'intérieur, David 21/11) : antennes directement sur le récepteur, rien à tirer
-A10;Antennes 4G/Wi-Fi;Routeur RUT955;logique;;coax 50 Ω;;SMA;DIRECT;;noir;existant;
+A10;Antennes 4G ×2;Routeur RUT955, prises MOBILE;logique;;coax 50 Ω;;SMA;COL-C → TÊTE-D;;brun;existant;"antennes sur la plaque noire, derrière la tête (photos 30/05/2025 et 20/11/2026) ; garder une boucle libre au routeur : il sort avec l'étage 320"
+A11;Antennes Wi-Fi ×2;Routeur RUT955, prises WIFI;logique;;coax 50 Ω;;RP-SMA;COL-C → TÊTE-D;;brun;existant;"même trajet que A10 ; RP-SMA n'est pas SMA : ne pas croiser avec les prises MOBILE. Prise GPS laissée libre (David, 27/12)"
 G01;Pack − (sortie BMS);Barre 24 V permanente (caisse) −;masse;;6;;cosse œillet M6;CAI-24;30;noir;a_cabler;"modifié le 14/12 : le − du pack arrive à la barre − de la caisse, à côté du + (paire serrée) ; le domaine pack (moteurs, entrées des convertisseurs) rejoint l'étoile par UN câble, G10, et le courant des moteurs ne monte plus dans le torse ; touche à la masse : à relire (§6) avant câblage"
 G02;SD-50B-5 n°2 OUT −;Barre de masse (ÉTOILE);masse;;1.5;;fiche verte 2 points, avec son + (boîte contrôle, entrée);CAI-CONV → CAI-D → MONT-D;75;noir;a_cabler;domaine contrôle
 G03;SD-50B-12 OUT −;Barre de masse (ÉTOILE);masse;;2.5;;fiche verte 2 points, avec son + (boîte contrôle, entrée);CAI-CONV → CAI-D → MONT-D;90;noir;a_cabler;domaine contrôle (12 V)
