@@ -10,14 +10,14 @@ se corrige ICI, jamais dans le JSON.
 
 GRILLE : les instants des temps, relevés dans le fichier du spectacle (librosa 1.1, 27/12). Un chanteur ne tient pas un
 tempo de machine : Reality a sa liste ; Stayin' Alive, une boucle (6 ms d'écart), a un temps fixe.
-ANTICIPER : un geste part assez tôt pour ARRIVER sur le temps (etude-danse.md §3.4). RETARD_SON_S se mesure (lot C0).
+ANTICIPER : un geste part assez tôt pour ARRIVER sur le temps (etude-danse.md §3.4). RETARD_SON_S : le son sort en retard sur son image (lot C0).
 """
 import argparse
 import json
 import os
 import subprocess
 
-RETARD_SON_S = 0.0           # entre l'image audio de la séquence et le son entendu : à mesurer en sim (C0)
+RETARD_SON_S = 0.12          # image audio → son entendu : médiane de 10 lancements en sim (0,108 à 0,194), à refaire sur le robot
 ROUE = 0.29                  # bugs_joues.ROUES_MAX : 57,3°/s
 DEG_PAR_S = 57.296
 REDITE_S = 0.2               # deadman des roues : 0,4 s

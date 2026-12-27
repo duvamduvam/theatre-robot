@@ -200,9 +200,9 @@ meurt avec elle, puis revient.
 
 | Lot | Contenu | Préalable |
 |---|---|---|
-| C0 | mesurer en sim le retard entre le départ du son et le premier geste, sur dix lancements | le son des séquences sort en sim depuis le 25/12 : possible maintenant |
+| C0 | mesurer en sim le retard entre le départ du son et le premier geste, sur dix lancements | **fait le 27/12** : le son sort 0,12 s après son image (0,108 à 0,194), les gestes sont retardés d'autant ; à refaire sur le robot |
 | C1 | **fait le 27/12** : `packages/didier_jeu/tools/danses.py`, la partition en temps de la chanson, l'extrait et la séquence | — |
-| C2 | **Reality et Stayin' Alive écrits le 27/12**, à voir par David en sim, au casque | C0, pour le réglage fin |
+| C2 | **Reality et Stayin' Alive écrits le 27/12**, à voir par David en sim, au casque | calé sur C0 |
 | C3 | les trois autres, si le premier plaît | C2 |
 
 Le lot C2 vient après la séance des bugs refaits : même chemin de roues, déjà relu et essayé.

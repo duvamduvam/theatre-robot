@@ -33,15 +33,15 @@ def cap_final(sequence):
 def test_reality_un_tour_au_refrain_et_fini_de_face():
     sequence = lire("danse_reality")
     assert cap_final(sequence) == 360                                                  # un tour : face au public
-    # Le tour part à 40,10 s de la chanson, 13,35 s de la séquence ; il est fini avant l'immobilité (temps 32).
+    # Le tour part à 40,10 s de la chanson, 13,47 s de la séquence ; il est fini avant l'immobilité (temps 32).
     departs = [round(t * 41.0, 2) for (t, p), (_, avant) in zip(sequence["wheels"][1:], sequence["wheels"]) if p[0] and not avant[0]]
-    assert 13.35 in departs
-    assert not [t for t in departs if 25.45 <= t < 32.58]              # temps 32 à 40 : plus rien ne bouge
+    assert 13.47 in departs
+    assert not [t for t in departs if 25.57 <= t < 32.70]              # temps 32 à 40 : plus rien ne bouge
 
 
 def test_staying_alive_tombe_avec_la_musique():
     sequence = lire("danse_staying_alive")
     assert cap_final(sequence) == 0
     roues = [t * 43.5 for t, paire in sequence["wheels"] if paire[0]]
-    assert not [t for t in roues if 32.58 <= t < 34.89]                # le silence : rien ne tourne
-    assert [v for t, v in sequence["left_arm"] if 32.2 < t * 43.5 < 32.5] == ["stop"]
+    assert not [t for t in roues if 32.70 <= t < 35.01]                # le silence : rien ne tourne
+    assert [v for t, v in sequence["left_arm"] if 32.32 < t * 43.5 < 32.62] == ["stop"]
