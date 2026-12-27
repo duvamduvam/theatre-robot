@@ -433,9 +433,8 @@ class DirectorNode(Node):
             self.voice.arm_relaunch(time.monotonic())
             self._voice_relaunch_step(time.monotonic())
 
-    def _on_route_cmd(self, msg: StringTime):
-        # Décodé comme route_driver le décode (off = "off"/false/0/"0") :
-        # un `false` de David doit annuler les relances comme un "off".
+    def _on_route_cmd(self, msg: StringTime, info: dict):
+        # Décodé comme route_driver le décode (off = "off"/false/0/"0") : tous annulent les relances.
         cmd = route_cmd_kind(msg.msg)
         if cmd is None:
             return
@@ -445,7 +444,9 @@ class DirectorNode(Node):
         event = self.goto_policy.note_route_cmd(cmd)
         if event is not None:
             self.log(*event)
-        if cmd == "off" and self._t_on is not None and time.monotonic() - self._t_on <= OFF_CROISE_S:
+        # Jugé sur l'instant où l'ordre est ARRIVÉ : occupé, le régisseur le lit parfois bien après (T191).
+        recu = time.monotonic() - max(0.0, time.time() - info["received_timestamp"] / 1e9)
+        if cmd == "off" and self._t_on is not None and recu - self._t_on <= OFF_CROISE_S:
             self._redire_off()
 
     def _envoyer_on(self) -> None:
@@ -456,8 +457,7 @@ class DirectorNode(Node):
     def _redire_off(self) -> None:
         """Route OFF de David croisée avec notre « on » : route_driver a pu les recevoir dans l'ordre inverse,
         et rouler contre lui. L'off est redit une fois, derrière notre « on » (même émetteur : l'ordre tient) ;
-        son écho repasse par _on_route_cmd comme celui de David (off_by_cmd, que l'écho de notre « on » a pu
-        effacer entre-temps) et ne se redit pas. Une Route ON de David reçue après, elle, rallume."""
+        son écho rétablit off_by_cmd et ne se redit pas. Une Route ON de David reçue après, elle, rallume."""
         self._t_on = None
         try:
             self.pub_route.publish(StringTime(msg="off", time=0, anim=False))

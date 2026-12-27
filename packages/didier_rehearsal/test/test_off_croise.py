@@ -9,6 +9,7 @@ Mutations (doivent rougir) :
   - off jamais redit -> test_off_croise_redit_une_fois
   - `_t_on` non vidé -> test_off_croise_redit_une_fois (l'écho se redirait sans fin)
   - délai retiré, ou borne exclue -> test_la_demi_seconde_est_une_borne
+  - instant de lecture au lieu de l'arrivée -> test_un_off_lu_en_retard_se_juge_a_son_arrivee
   - `_t_on` posé par un seul des deux chemins -> test_off_croise_redit_une_fois / …_de_la_relance_apres_kill
 """
 import pytest
@@ -70,6 +71,15 @@ def test_tous_les_formats_de_l_off(reprise, cmd):
 def test_la_demi_seconde_est_une_borne(reprise, t, redit):
     reprise.horloge.t = t
     _recevoir(reprise, "route", "off")
+    assert (_publie(reprise, "route") == ["on", "off"]) is redit
+    assert reprise.reenable.off_by_cmd is True
+
+
+@pytest.mark.parametrize("retard, redit", [(1.6, True), (1.5, True), (1.4, False)])
+def test_un_off_lu_en_retard_se_juge_a_son_arrivee(reprise, retard, redit):
+    """T191 : régisseur occupé, l'off lu 2 s après notre « on » était arrivé tout de suite derrière lui."""
+    reprise.horloge.t = 1022.0
+    _recevoir(reprise, "route", "off", retard_s=retard)
     assert (_publie(reprise, "route") == ["on", "off"]) is redit
     assert reprise.reenable.off_by_cmd is True
 
