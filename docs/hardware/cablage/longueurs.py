@@ -49,7 +49,7 @@ PAS_CM = 5
 # seuls les fils à fabriquer reçoivent une longueur ; les câbles existants (antennes, HP…) restent
 A_COUPER = {"a_cabler", "a_commander"}
 # longueurs relevées sur un objet réel : jamais écrasées par le calcul
-MESUREES = {"L02"}   # nappe de la pile, 5 cm
+MESUREES = {"L02", "G33", "G34", "G35", "G36"}   # nappe de la pile ; ponts « − » / FG des convertisseurs : 5 cm
 
 # --- Torse et étages (mm) ----------------------------------------------------------------
 R2 = math.sqrt(2)
