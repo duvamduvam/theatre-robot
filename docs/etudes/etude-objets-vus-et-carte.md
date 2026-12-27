@@ -102,7 +102,7 @@ la bouche, qui parle et demande les gestes, ne voit rien et ne sait pas où est 
 | | Sim (`dadou_robot_gz.urdf.xacro`, relu et vérifié dans Gazebo le 17/11) | Robot réel |
 |---|---|---|
 | Montage | fixée au **buste**, ne tourne pas avec le cou | idem (établi le 14/09) — webcam USB sur un support devant la bouche |
-| Hauteur de l'axe optique | 1,06 m (0,23 + 0,83, lu sur `camera_link`) | **non mesurée** |
+| Hauteur de l'axe optique | 1,06 m (0,23 + 0,83, lu sur `camera_link`) ; **0,905 m depuis le 27/12** (T206), les chiffres de cette étude datent d'avant | **non mesurée** |
 | Inclinaison | 0° (axe horizontal, robot à plat) | **non mesurée** |
 | Champ | 60° horizontal (1,047 rad) → 46,8° vertical, focale 554 px | **non mesuré** (webcam Jieli UVC) |
 | Image | 640×480, 5 Hz (rendu CPU) | 640×480 MJPG, 16,7 img/s ; republiée en JPEG à 5 img/s |

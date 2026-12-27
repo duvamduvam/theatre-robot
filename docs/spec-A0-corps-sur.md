@@ -494,8 +494,8 @@ adverse (A0-8).
 Dans `dadou_robot_gz.urdf.xacro`, sur le modèle de `camera_link` : lien `laser_frame` (boîte
 55 × 55 × 41 mm, masse 0,11 kg, **sans collision**), joint fixe sur `base_link` avec
 `preserveFixedJoint`, pose en arguments xacro `lidar_x`, `lidar_y`, `lidar_z`, `lidar_lacet`
-(défauts : **0,33 ; 0 ; 0,02 ; 0** — face avant, plan à 0,25 m du sol, le sol étant à
-z = −0,23). Un test grave l'égalité de ces défauts avec `machines/sim/robot/corps_sur.yaml`.
+(défauts : **0,19 ; 0 ; 0,02 ; 0** — face avant, plan à 0,25 m du sol, le sol étant à
+z = −0,23 ; 0,33 jusqu'au 27/12, avant la remise à l'échelle T206). Un test grave l'égalité de ces défauts avec `machines/sim/robot/corps_sur.yaml`.
 
 Capteur `gpu_lidar` aux caractéristiques du C1 : 500 échantillons horizontaux sur 360°
 (pas de 0,72°), 1 vertical, 10 Hz, portée 0,05 à 12 m, résolution 0,015 m, bruit gaussien

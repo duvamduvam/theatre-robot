@@ -40,13 +40,13 @@ VERROU = Path.home() / "tmp" / "sim-occupee"
 JOURNAUX = Path.home() / "tmp" / "a0" / "sim-journaux"
 MONDE = "didier-sim-monde"
 PREFIXE_VERROU = "agent-A0 "   # contenu du verrou « sim occupée » posé par le lot A0
-SOL_Z = -0.23           # sol dans base_link (URDF : rayon roue 0,13 + demi-caisse 0,10)
+SOL_Z = -0.23           # sol dans base_link (URDF : essieu à 0,13, base_link 0,10 au-dessus)
 
 # Poses candidates (x, y, z, lacet) dans base_link. Les deux premières = décision de David du
 # 18/11 (face AVANT, spec §13) ; B et C = poses de la spec §8.3, pour mémoire.
 POSES: List[Tuple[str, Tuple[float, float, float, float], str]] = [
-    ("avant-25", (0.33, 0.0, 0.02, 0.0), "face avant, bas de caisse, plan à 25 cm (défaut de David)"),
-    ("porte-45", (0.27, 0.0, 0.22, 0.0), "face avant, porte, plan à 45 cm (repli de David)"),
+    ("avant-25", (0.19, 0.0, 0.02, 0.0), "face avant, bas de caisse, plan à 25 cm (défaut de David)"),
+    ("porte-45", (0.17, 0.0, 0.22, 0.0), "face avant, porte, plan à 45 cm (repli de David)"),
     ("B-sous-caisse", (0.10, 0.0, -0.13, 0.0), "sous la caisse entre les roues, plan à 10 cm (spec, pour mémoire)"),
     ("C-pont-avant", (0.20, 0.0, 0.14, 0.0), "dessus de caisse devant le torse, plan à 37 cm (spec, pour mémoire)"),
 ]

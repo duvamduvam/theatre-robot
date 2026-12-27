@@ -39,8 +39,8 @@ python3 ../../../didier_rehearsal/tools/compute_tours.py ../../worlds/nantes.sdf
 
 Vrais : tracé, sol (photo aérienne), emprise et hauteur des bâtiments, position des arbres et des monuments.
 Inventés : façades des immeubles, détail des monuments (modelés d'après photos), petits objets du jeu.
-Didier : proportions et pièces d'après ses photos ; l'arrière est supposé. Il garde le squelette de l'URDF, environ
-1,2 fois plus grand que le vrai (T206).
+Didier : proportions et pièces d'après ses photos ; l'arrière est supposé. À sa taille réelle (T206) : caisse,
+torse, épaules et arceau mesurés ; tête, yeux, bras et roues lus sur photo.
 Absent : la cale de lancement, faute d'équivalent sur ce tracé. La Loire n'a pas de reflets.
 
 ## Crédits (à garder)

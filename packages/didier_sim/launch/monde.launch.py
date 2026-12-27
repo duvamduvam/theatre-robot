@@ -39,7 +39,7 @@ SPAWN_Z = "0.24"
 # variable DIDIER_LIDAR_POSE (posée par le compose de la sim, vide = défauts du xacro : face
 # avant, plan à 0,25 m du sol). Sert à comparer les emplacements candidats
 # (didier_corps_sur/tools/couverture_poses.py) sans toucher au fichier.
-POSE_LIDAR_DEFAUT = ("0.33", "0.0", "0.02", "0.0")
+POSE_LIDAR_DEFAUT = ("0.19", "0.0", "0.02", "0.0")
 
 # Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
 # l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.

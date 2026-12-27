@@ -66,7 +66,7 @@
          montait sur head_link : l'image tournait avec chaque animation de
          cou (« parle »), ce que le robot réel ne fait pas. Position : bord
          avant du haut du buste, juste au-dessus du plateau (tête de rayon
-         0,11 < demi-profondeur du buste 0,14 : pas de collision visuelle). -->
+         0,088 < demi-profondeur du buste 0,178 : pas de collision visuelle). -->
     <parent link="torso_link"/>
     <child link="camera_link"/>
     <origin xyz="${torso_length/2 + 0.015} 0 ${torso_height + 0.03}"/>
@@ -113,7 +113,7 @@
        Pose (repère base_link, x avant, z haut, sol à z = -0,23) : 3 m derrière,
        2 m au-dessus, piquée de 0,45 rad (pitch>0 = l'axe +x plonge) -> vise un
        point ~3,5 m en avant à ~0,3 m au-dessus du sol : le robot (de -0,58 en x
-       à +0,3, haut de ~1,4 m) tient en entier avec un peu de route devant.
+       à +0,3, haut de ~1,2 m) tient en entier avec un peu de route devant.
        Ni visuel NI collision : la caméra ne se voit pas elle-même, ne projette
        pas d'ombre et ne gêne rien (masse/inertie minimes mais valides, donc
        négligeables même à 3 m de bras de levier). preserveFixedJoint : même
@@ -204,12 +204,13 @@
        sur la porte. La pose est un ARGUMENT xacro pour que la sim compare les emplacements
        (outil didier_corps_sur/tools/couverture_poses.py) ; monde.launch.py la passe.
        Repère base_link : x devant, z haut, origine au centre de la caisse, SOL À z = −0,23 ;
-       z du capteur = hauteur du plan − 0,23 (0,02 → plan à 0,25 m).
+       z du capteur = hauteur du plan − 0,23 (0,02 → plan à 0,25 m) ; x = devant la caisse
+       (face avant à 0,145, T206) : 0,19.
        Boîte 55 × 55 × 41 mm, 110 g (fiche C1), SANS collision (le capteur ne doit rien
        heurter en sim, il n'a pas de masse utile). preserveFixedJoint : même piège que
        camera_link, sans lui laser_frame serait fusionné dans base_link et le capteur perdrait
        son lien (et son frame_id). -->
-  <xacro:arg name="lidar_x" default="0.33"/>
+  <xacro:arg name="lidar_x" default="0.19"/>
   <xacro:arg name="lidar_y" default="0.0"/>
   <xacro:arg name="lidar_z" default="0.02"/>
   <xacro:arg name="lidar_lacet" default="0.0"/>

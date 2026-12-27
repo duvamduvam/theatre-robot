@@ -53,13 +53,13 @@ import statistics
 import sys
 import time
 
-# -- Caméra du buste en sim (dadou_robot_gz.urdf.xacro, lue le 17/11) ----------
+# -- Caméra du buste en sim (dadou_robot_gz.urdf.xacro, taille réelle T206) ----
 CAM_WIDTH, CAM_HEIGHT = 640, 480
 CAM_HFOV_RAD = 1.047
-BASE_Z_M = 0.23          # origine du modèle au-dessus du sol (wheel_radius 0,13 + base_height/2)
-CAM_UP_M = 0.83          # base_height/2 0,10 + torso_height 0,70 + 0,03 (lu : gz model -l camera_link)
-CAM_FORWARD_M = 0.155    # torso_length/2 + 0,015, en avant de l'origine du modèle
-CAM_HEIGHT_M = BASE_Z_M + CAM_UP_M   # 1,06 m, robot à plat
+BASE_Z_M = 0.23          # origine du modèle au-dessus du sol (essieu 0,13 + 0,10)
+CAM_UP_M = 0.675         # dessus de caisse 0,085 + torse 0,56 + 0,03 (0,83 avant le 27/12 : vieilles photos)
+CAM_FORWARD_M = 0.138    # torse à −0,055 + demi-torse 0,178 + 0,015, en avant de l'origine du modèle
+CAM_HEIGHT_M = BASE_Z_M + CAM_UP_M   # 0,905 m, robot à plat
 FOCAL_PX = (CAM_WIDTH / 2) / math.tan(CAM_HFOV_RAD / 2)
 CX, CY = CAM_WIDTH / 2, CAM_HEIGHT / 2
 

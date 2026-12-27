@@ -71,6 +71,28 @@ def test_links_have_positive_mass(urdf):
             assert float(inertial.find("mass").get("value")) > 0, link.get("name")
 
 
+def test_didier_a_sa_taille_reelle(urdf):
+    """T206 : cotes MESURÉES par David (etude-interieur-etages-cablage.md §7 bis), sol à z = -0,23.
+    La voie et le rayon des roues ne bougent pas : le code des roues les lit aussi."""
+    def boite(lien):
+        c = next(l for l in urdf.findall("link") if l.get("name") == lien).find("collision")
+        return ([float(v) for v in c.find("origin").get("xyz").split()],
+                [float(v) for v in c.find("geometry/box").get("size").split()])
+
+    def place(joint):
+        j = next(j for j in urdf.findall("joint") if j.get("name") == joint)
+        return [float(v) for v in j.find("origin").get("xyz").split()]
+    assert boite("base_link") == ([-0.055, 0.0, 0.01], [0.40, 0.40, 0.15])
+    assert boite("torso_link")[1] == [0.356, 0.356, 0.56]            # 320 entre pans + 2 x 18 de bois
+    assert place("torso_joint") == pytest.approx([-0.055, 0.0, 0.085])
+    assert place("left_arm")[2] == 0.48                               # épaules
+    for cote, y in (("left", 0.29), ("right", -0.29)):
+        assert place("wheel_%s_joint" % cote) == pytest.approx([0.1, y, -0.10])
+    assert place("caster_rear_joint") == pytest.approx([-0.45, 0.0, -0.13])
+    # Haut des yeux à 1,17 m du sol (1,36 avant).
+    assert 0.23 + 0.085 + place("left_eye")[2] + 0.05 == pytest.approx(1.165)
+
+
 # ======== Extension Gazebo (dadou_robot_gz.urdf.xacro) ========
 
 GZ_XACRO_PATH = os.path.join(PACKAGES_DIR, "didier_description",
@@ -146,7 +168,7 @@ def test_gz_lidar_pose_par_defaut_face_avant_plan_a_25_cm(gz_urdf):
     assert joint.find("child").get("link") == "laser_frame"
     xyz = [float(v) for v in joint.find("origin").get("xyz").split()]
     rpy = [float(v) for v in joint.find("origin").get("rpy").split()]
-    assert xyz == [0.33, 0.0, 0.02]
+    assert xyz == [0.19, 0.0, 0.02]
     assert rpy == [0.0, 0.0, 0.0]
     lien = next(l for l in gz_urdf.findall("link") if l.get("name") == "laser_frame")
     assert lien.find("collision") is None          # sans collision (spec §8.1)
@@ -188,7 +210,7 @@ def test_gz_lidar_pose_egale_a_celle_du_corps_sur_de_la_sim(gz_urdf):
     joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "laser_joint")
     x, y, z = (float(v) for v in joint.find("origin").get("xyz").split())
     lacet = float(joint.find("origin").get("rpy").split()[2])
-    assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.33, 0.0, 0.0)
+    assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.19, 0.0, 0.0)
     # Plan de balayage : z du lidar + 0,23 (base_link au-dessus du sol) = 0,25 m.
     assert lidar["hauteur_plan_m"] == round(z + 0.23, 2) == 0.25
 
@@ -222,14 +244,14 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     fov = float(capteur.findtext("camera/horizontal_fov"))
     assert (fov, capteur.findtext("topic"), capteur.findtext("update_rate")) == (
         0.8, "camera_face/image_raw", "5")
-    tete = [(0.115 * math.cos(i * math.pi / 8), 0.115 * math.sin(i * math.pi / 8), z)
-            for i in range(16) for z in (0.86, 1.065)]
-    yeux = [(x, cote * 0.15 + dy, 1.10 + dz) for cote in (1, -1) for x in (-0.08, 0.04)
+    tete = [(-0.055 + 0.093 * math.cos(i * math.pi / 8), 0.093 * math.sin(i * math.pi / 8), z)
+            for i in range(16) for z in (0.665, 0.82)]
+    yeux = [(x, cote * 0.133 + dy, 0.885 + dz) for cote in (1, -1) for x in (-0.13, -0.02)
             for dy in (-0.05, 0.05) for dz in (-0.05, 0.05)]
     # Bouts de bras : pendants, puis à l'horizontale devant et derrière (course du servo).
-    bras = [(x, cote * 0.24, z) for cote in (1, -1)
-            for x, z in ((0.0, 0.275), (0.465, 0.74), (-0.465, 0.74))]
-    base = [(x, y, 0.1) for x in (-0.281, 0.281) for y in (-0.246, 0.246)]
+    bras = [(x, cote * 0.23, z) for cote in (1, -1)
+            for x, z in ((-0.055, 0.25), (0.26, 0.565), (-0.37, 0.565))]
+    base = [(x, y, 0.085) for x in (-0.255, 0.145) for y in (-0.2, 0.2)]
     for point in tete + yeux + bras + base:
         u, v = _projeter(point, origine, fov)
         assert 20 <= u <= 620 and 20 <= v <= 460, "{} hors cadre : ({:.0f}, {:.0f})".format(point, u, v)

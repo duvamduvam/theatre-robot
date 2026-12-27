@@ -3,8 +3,9 @@
 
     python3 didier.py            écrit ../../models/didier/*.glb, une pièce par lien de l'URDF
 
-SEUL LE DESSIN change : liens, axes, masses et collisions restent ceux de dadou_robot.urdf.xacro, dont le Didier
-est environ 1,2 fois plus grand que le vrai (torse 700 mm contre 560 mesurés). Le dessin suit cette échelle-là.
+SEUL LE DESSIN change : liens, axes, masses et collisions restent ceux de dadou_robot.urdf.xacro, à la taille
+réelle (cotes mesurées ou lues sur photo, dites là-bas). Les petites pièces ont été dessinées plus grandes et
+sont réduites à l'écriture (`reduite`).
 Repères = ceux des liens (m, x devant, y à gauche, z en haut).
 """
 from math import cos, pi, sin, tan
@@ -21,10 +22,18 @@ SORTIE = Path(__file__).resolve().parents[2] / "models/didier"
 X, Y, Z = np.eye(3)
 VERS_X = np.stack([Y, Z, X], 1)          # une pièce tournée autour de z, couchée vers l'avant
 VERS_Y = np.stack([Z, X, Y], 1)          # … vers la gauche
-DEMI = .195                              # demi-largeur entre pans du torse
-H = .70
+DEMI = .178                              # demi-largeur du torse, bois compris
+H = .56
+EPAULE = .48
+CAISSE = np.array((-.055, 0, .01))       # centre de la caisse dans base_link
 # LED : le dessin et l'URDF doivent s'accorder (joints fixes du mode « maillages »).
-FENTES = [(-.056, .475, .605), (-.028, .46, .62), (0, .445, .637), (.028, .46, .62), (.056, .475, .605)]   # y, bas, haut
+FENTES = [(-.046, .380, .484), (-.023, .368, .496), (0, .356, .510), (.023, .368, .496), (.046, .380, .484)]   # y, bas, haut
+
+
+def reduite(piece, k, t=(0, 0, 0)):
+    p = Piece()
+    p.colle(piece, t=t, k=k)
+    return p
 
 
 def fente(x0, y0, x1, y1, r):
@@ -41,43 +50,45 @@ def vis(p, c, n, r=.0095, mat="acier"):
 
 
 def caisse():
-    p = Piece()
-    lx, ly, lz = .55, .48, .20
-    p["larmee"].boite((0, 0, 0), (lx - .012, ly - .012, lz - .012))
-    e, c = .005, .032                                      # cornières : deux ailes de 32 mm
+    p, q = Piece(), Piece()
+    lx, ly, lz = .40, .40, .15
+    q["larmee"].boite((0, 0, 0), (lx - .012, ly - .012, lz - .012))
+    e, c = .004, .025                                      # cornières : deux ailes de 25 mm
     for sy in (-1, 1):
         for sz in (-1, 1):
-            p["acier_noir"].boite((0, sy * (ly / 2 - e / 2), sz * (lz / 2 - c / 2)), (lx, e, c))
-            p["acier_noir"].boite((0, sy * (ly / 2 - c / 2), sz * (lz / 2 - e / 2)), (lx, c, e))
-            for x in np.linspace(-.23, .23, 5):
-                vis(p, (x, sy * ly / 2, sz * (lz / 2 - c / 2)), (0, sy, 0), .006)
+            q["acier_noir"].boite((0, sy * (ly / 2 - e / 2), sz * (lz / 2 - c / 2)), (lx, e, c))
+            q["acier_noir"].boite((0, sy * (ly / 2 - c / 2), sz * (lz / 2 - e / 2)), (lx, c, e))
+            for x in np.linspace(-.165, .165, 4):
+                vis(q, (x, sy * ly / 2, sz * (lz / 2 - c / 2)), (0, sy, 0), .006)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p["acier_noir"].boite((sx * (lx / 2 - e / 2), 0, sz * (lz / 2 - c / 2)), (e, ly, c))
-            p["acier_noir"].boite((sx * (lx / 2 - c / 2), 0, sz * (lz / 2 - e / 2)), (c, ly, e))
-            for y in np.linspace(-.19, .19, 4):
-                vis(p, (sx * lx / 2, y, sz * (lz / 2 - c / 2)), (sx, 0, 0), .006)
+            q["acier_noir"].boite((sx * (lx / 2 - e / 2), 0, sz * (lz / 2 - c / 2)), (e, ly, c))
+            q["acier_noir"].boite((sx * (lx / 2 - c / 2), 0, sz * (lz / 2 - e / 2)), (c, ly, e))
+            for y in np.linspace(-.155, .155, 4):
+                vis(q, (sx * lx / 2, y, sz * (lz / 2 - c / 2)), (sx, 0, 0), .006)
         for sy in (-1, 1):
-            p["acier_noir"].boite((sx * (lx / 2 - e / 2), sy * (ly / 2 - c / 2), 0), (e, c, lz))
-            p["acier_noir"].boite((sx * (lx / 2 - c / 2), sy * (ly / 2 - e / 2), 0), (c, e, lz))
+            q["acier_noir"].boite((sx * (lx / 2 - e / 2), sy * (ly / 2 - c / 2), 0), (e, c, lz))
+            q["acier_noir"].boite((sx * (lx / 2 - c / 2), sy * (ly / 2 - e / 2), 0), (c, e, lz))
+    p.colle(q, t=CAISSE)
     # essieu, paliers, flèche et chape de la roue folle
     p["acier_noir"].cylindre((.1, -.25, -.1), (.1, .25, -.1), .011)
     for y in (-.13, -.045, .045, .13):
-        p["acier_noir"].boite((.1, y, -.108), (.05, .022, .034))
-    p["acier_noir"].boite((-.355, 0, -.075), (.24, .05, .05))
+        p["acier_noir"].boite((.1, y, -.087), (.034, .022, .050))
+    p["acier_noir"].boite((-.365, 0, .010), (.24, .045, .045))
     p["acier_noir"].boite((-.45, 0, -.022), (.085, .10, .012))
     for s in (-1, 1):
         p["acier_noir"].boite((-.45, s * .043, -.075), (.04, .006, .115))
         vis(p, (-.45, s * .046, -.13), (0, s, 0), .011)
     # motoréducteurs et chaînes, devant à l'extérieur
     for s in (-1, 1):
-        mot, roue = np.array((.185, 0, .005)), np.array((.1, 0, -.1))
+        mot, roue = np.array((.055, 0, .015)), np.array((.1, 0, -.1))
         g = Maille()
         g.tour([(0, 0), (.040, 0), (.043, .004), (.043, .014), (.034, .019), (.016, .021), (0, .021)], cotes=28)
-        p["fonte"].colle(g, VERS_Y if s > 0 else np.stack([Z, -X, -Y], 1), (mot[0], s * .24, mot[2]))
+        p["fonte"].colle(g, VERS_Y if s > 0 else np.stack([Z, -X, -Y], 1), (mot[0], s * .20, mot[2]))
         for k in range(6):
             a = k * pi / 3
-            p["fonte"].cylindre((mot[0] + .043 * cos(a), s * .24, mot[2] + .043 * sin(a)), (mot[0] + .043 * cos(a), s * .254, mot[2] + .043 * sin(a)), .009, 10)
+            p["fonte"].cylindre((mot[0] + .043 * cos(a), s * .20, mot[2] + .043 * sin(a)), (mot[0] + .043 * cos(a), s * .214, mot[2] + .043 * sin(a)), .009, 10)
+        p["acier"].cylindre((mot[0], s * .215, mot[2]), (mot[0], s * .254, mot[2]), .009, 14)
         # chaîne : ligne fermée autour du pignon (r 18) et de la couronne (r 62)
         d = roue - mot
         L, a0 = np.hypot(d[0], d[2]), np.arctan2(d[2], d[0])
@@ -92,8 +103,8 @@ def caisse():
             for sy in ((-1, 1) if k % 2 else (0,)):
                 p["laiton"].poutre((q0[0], s * (.2495 + sy * .0035), q0[1]), (q1[0], s * (.2495 + sy * .0035), q1[1]), .002 if k % 2 else .005, .008)
     # interrupteur et connecteur sur le flanc gauche
-    p["acier"].cylindre((-.1, .24, .03), (-.1, .262, .036), .004, 10)
-    p["acier_noir"].cylindre((-.16, .238, .0), (-.16, .248, .0), .016)
+    p["acier"].cylindre((-.08, .20, .05), (-.08, .222, .056), .004, 10)
+    p["acier_noir"].cylindre((-.15, .198, .02), (-.15, .208, .02), .014)
     return p
 
 
@@ -134,7 +145,7 @@ def roue(rayon, larg, exterieur=0):
 def torse():
     p = Piece()
     demi_pan = DEMI * tan(pi / 8)
-    ep = .021
+    ep = .018
     for k in range(8):
         a = k * pi / 4
         n, u = np.array((cos(a), sin(a), 0)), np.array((-sin(a), cos(a), 0))
@@ -143,29 +154,33 @@ def torse():
             for y, b, h in FENTES:
                 pan = pan.difference(fente(y, b + .0065, y, h - .0065, .0065))
         if k in (1, 7):
-            pan = pan.difference(Point(0, .53).buffer(.064))
+            pan = pan.difference(Point(0, .424).buffer(.051))
         p["sapin"].plaque(pan, ep, DEMI * n, u, Z)
         for z in (.022, H - .022):                            # grosses vis fendues en tête et pied de pan
-            for y in (-.045, .045):
-                vis(p, DEMI * n + y * u + z * Z, n)
+            for y in (-.042, .042):
+                vis(p, DEMI * n + y * u + z * Z, n, .0075)
         if k in (1, 7):
-            enceinte(p, DEMI * n + .53 * Z, u, n)
-            loquet = DEMI * n + (.052 if k == 1 else -.052) * u + .36 * Z
+            g = Piece()
+            enceinte(g, (0, 0, 0), u, n)
+            p.colle(g, t=DEMI * n + .424 * Z, k=.78)
+            loquet = DEMI * n + (.050 if k == 1 else -.050) * u + .275 * Z
             p["acier"].boite(loquet + .004 * n, (.036, .024, .008), (u, Z, n))
             p["acier"].boite(loquet + .010 * n + (.012 if k == 1 else -.012) * u, (.030, .012, .006), (u, Z, n))
-    p["membrane"].plaque(Polygon([(.17 * cos(pi / 8 + k * pi / 4), .17 * sin(pi / 8 + k * pi / 4)) for k in range(8)]), .004, (0, 0, .02), X, Y)
+    p["membrane"].plaque(Polygon([(.155 * cos(pi / 8 + k * pi / 4), .155 * sin(pi / 8 + k * pi / 4)) for k in range(8)]), .004, (0, 0, .02), X, Y)
     coins = [(DEMI / cos(pi / 8) * cos(pi / 8 + k * pi / 4), DEMI / cos(pi / 8) * sin(pi / 8 + k * pi / 4)) for k in range(8)]
     p["sapin"].plaque(Polygon(coins).buffer(-.002), .018, (0, 0, H + .002), X, Y)      # tablette
     # Fond blanc derrière les fentes : la plaque LED du corps est posée devant lui.
-    p["membrane"].boite((DEMI - .032, 0, .54), (.004, .15, .22))
-    bouche(p)
+    p["membrane"].boite((DEMI - .029, 0, .432), (.004, .13, .18))
+    b = Piece()
+    bouche(b)
+    p.colle(b, t=(DEMI, 0, .186), k=.82)
     arceau(p)
     # cou : tambour bleu et sa bride
-    p["cou_bleu"].cylindre((0, 0, H), (0, 0, H + .058), .052, 32)
-    p["acier"].cylindre((0, 0, H + .002), (0, 0, H + .008), .066, 32)
+    p["cou_bleu"].cylindre((0, 0, H), (0, 0, H + .020), .042, 32)
+    p["acier"].cylindre((0, 0, H + .002), (0, 0, H + .007), .053, 32)
     # paliers des bras
     for s in (-1, 1):
-        p["acier_noir"].cylindre((0, s * .19, H - .06), (0, s * .226, H - .06), .030, 24)
+        p["acier_noir"].cylindre((0, s * .172, EPAULE), (0, s * .206, EPAULE), .026, 24)
     return p
 
 
@@ -194,8 +209,7 @@ def enceinte(p, c, u, n):
 
 def bouche(p):
     """Le grand rond de façade : haut-parleur derrière, deux longues ouïes, plastron à huit fenêtres."""
-    zc, r = .232, .186
-    o = np.array((DEMI, 0, zc))
+    r, o = .186, np.zeros(3)
     g = Maille()
     g.tour([(r - .012, -.002), (r - .004, .0), (r - .004, .044), (r - .020, .044)], cotes=72)
     p["membrane"].colle(g, VERS_X, o)
@@ -220,28 +234,28 @@ def bouche(p):
 
 def arceau(p):
     """Arche d'acier noir : montants sur les flancs, pans coupés, traverse au-dessus de la tête ; fils torsadés."""
-    y0, z1, y1, z2 = .212, .845, .085, .985
+    y0, z1, y1, z2 = .191, .665, .075, .780
     pts = [(-y0, .0), (-y0, z1), (-y1, z2), (y1, z2), (y0, z1), (y0, .0)]
     x = -.02
     for (ya, za), (yb, zb) in zip(pts, pts[1:]):
-        p["acier_noir"].poutre((x, ya, za), (x, yb, zb), .034, .020)
+        p["acier_noir"].poutre((x, ya, za), (x, yb, zb), .028, .018)
     for y, z in pts[1:-1]:
-        p["acier_noir"].cylindre((x - .017, y, z), (x + .017, y, z), .0115, 14)
+        p["acier_noir"].cylindre((x - .014, y, z), (x + .014, y, z), .010, 14)
     # axe de tête sous la traverse
-    p["acier"].cylindre((0, 0, .958), (0, 0, z2 - .008), .008, 14)
-    p["laiton"].cylindre((0, 0, .966), (0, 0, .972), .026, 24)
-    p["acier_noir"].boite((-.005, 0, z2), (.05, .06, .012))
+    p["acier"].cylindre((0, 0, .725), (0, 0, z2 - .008), .008, 14)
+    p["laiton"].cylindre((0, 0, .740), (0, 0, .746), .022, 24)
+    p["acier_noir"].boite((-.005, 0, z2), (.045, .055, .012))
     for s in (-1, 1):                                        # support de chaque œil, sur le pan coupé
-        p["servo"].boite((-.01, s * .15, .925), (.044, .026, .040))
-        p["fil_rouge"].boite((-.01, s * .15, .903), (.030, .020, .006))
-        chemin = [(x + .02, s * .15, .915), (x + .024, s * .190, .870), (x + .02, s * .214, .80), (x + .024, s * .205, .74), (x + .02, s * .15, .703)]
+        p["servo"].boite((-.01, s * .133, .748), (.036, .024, .034))
+        p["fil_rouge"].boite((-.01, s * .133, .729), (.026, .018, .005))
+        chemin = [(x + .018, s * .133, .740), (x + .021, s * .172, .690), (x + .018, s * .192, .640), (x + .021, s * .184, .595), (x + .018, s * .135, .563)]
         q = np.array([np.interp(np.linspace(0, 4, 60), range(5), [c[k] for c in chemin]) for k in range(3)]).T
         t = np.linspace(0, 30, 60)
         for nom, ph in (("fil_rouge", 0), ("fil_jaune", 2.1), ("acier_noir", 4.2)):
             p[nom].tube(q + .0032 * np.stack([np.cos(t + ph), np.sin(t + ph), 0 * t], 1), .0019, 6)
     # mât arrière
-    p["acier_noir"].boite((-DEMI - .012, 0, .38), (.022, .05, .76))
-    p["acier_noir"].poutre((-DEMI - .012, 0, .75), (-.02, 0, z2), .024, .024)
+    p["acier_noir"].boite((-DEMI - .012, 0, .305), (.022, .045, .61))
+    p["acier_noir"].poutre((-DEMI - .012, 0, .60), (-.02, 0, z2), .022, .022)
 
 
 CONTOUR = [(.110, -.044), (.110, .044), (.040, .114), (-.050, .114), (-.110, .050), (-.110, -.050), (-.050, -.114), (.040, -.114)]
@@ -249,7 +263,7 @@ CONTOUR = [(.110, -.044), (.110, .044), (.040, .114), (-.050, .114), (-.110, .05
 
 def tete():
     p = Piece()
-    h = .20
+    h = .19
     for a, b in zip(CONTOUR, CONTOUR[1:] + CONTOUR[:1]):
         a, b = np.array(a), np.array(b)
         L = np.hypot(*(b - a))
@@ -314,11 +328,11 @@ def oeil_led():
 def bras(s):
     """Lame de bois : tranche vers l'avant, bouts ronds, plus étroite en bas ; moyeu noir côté torse."""
     p = Piece()
-    f = Point(0, 0).buffer(.047, quad_segs=10).union(Point(0, -.42).buffer(.030, quad_segs=10)).convex_hull
+    f = Point(0, 0).buffer(.035, quad_segs=10).union(Point(0, -.29).buffer(.025, quad_segs=10)).convex_hull
     # u × v = normale extérieure (± y)
     p["lame"].plaque(f, .020, (0, s * .010, 0), -s * X, Z)
-    p["acier_noir"].cylindre((0, -s * .016, 0), (0, -s * .008, 0), .024, 24)
-    vis(p, (0, s * .010, 0), (0, s, 0), .011)
+    p["acier_noir"].cylindre((0, -s * .016, 0), (0, -s * .008, 0), .020, 24)
+    vis(p, (0, s * .010, 0), (0, s, 0), .009)
     return p
 
 
@@ -326,7 +340,7 @@ def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     mats = toutes()
     pieces = {"caisse": caisse(), "roue_gauche": roue(.13, .075, 1), "roue_droite": roue(.13, .075, -1), "roue_folle": roue(.10, .06),
-              "torse": torse(), "tete": tete(), "bouche_led": bouche_led(), "oeil": oeil(), "oeil_led": oeil_led(),
+              "torse": torse(), "tete": reduite(tete(), .8), "bouche_led": reduite(bouche_led(), .8), "oeil": reduite(oeil(), .86), "oeil_led": reduite(oeil_led(), .86),
               "bras_gauche": bras(1), "bras_droit": bras(-1)}
     for nom, p in pieces.items():
         n = ecrit_piece(SORTIE / f"{nom}.glb", p, mats)

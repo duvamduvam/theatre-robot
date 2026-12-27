@@ -111,11 +111,11 @@ class Maille:
             I = [(j, j + 1, m + j + 1, j, m + j + 1, m + j) for j in range(cotes)]
             self.ajoute(P + np.asarray(centre), N, T, I)
 
-    def colle(self, autre, axes=None, t=(0, 0, 0)):
-        """Ajoute une autre maille, tournée (axes = images de x, y, z en colonnes) puis déplacée."""
+    def colle(self, autre, axes=None, t=(0, 0, 0), k=1.0):
+        """Ajoute une autre maille, réduite de k, tournée (axes = images de x, y, z en colonnes) puis déplacée."""
         A = np.eye(3) if axes is None else np.asarray(axes, float)
         p, n, uv, i = autre.tableaux()
-        self.ajoute(p @ A.T + np.asarray(t), n @ A.T, uv, i)
+        self.ajoute(k * p @ A.T + np.asarray(t), n @ A.T, uv * k, i)
 
     def cylindre(self, a, b, r, cotes=20, r2=None):
         self.tube([a, b], [r, r if r2 is None else r2], cotes)
@@ -193,9 +193,9 @@ class Piece(dict):
         self[nom] = Maille()
         return self[nom]
 
-    def colle(self, autre, axes=None, t=(0, 0, 0)):
+    def colle(self, autre, axes=None, t=(0, 0, 0), k=1.0):
         for nom, m in autre.items():
-            self[nom].colle(m, axes, t)
+            self[nom].colle(m, axes, t, k)
 
 
 def ecrit_piece(chemin, piece, matieres):
