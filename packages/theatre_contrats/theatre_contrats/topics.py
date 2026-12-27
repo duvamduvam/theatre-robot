@@ -181,7 +181,8 @@ REHEARSAL_STATE = 'rehearsal/state'
 # ---------------------------------------------------------------- voix et points d'intérêt du régisseur (L5-2b)
 # Contrat seul depuis L5-2b (D4, ex-didier_rehearsal.contracts) : le régisseur et le sélecteur de jeu
 # les lisent ici. SIM-ONLY (domaine 43). `rehearsal/chat_move` : StringTime JSON, la bouche
-# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3) ; `rehearsal/chat_move_reply` : StringTime JSON
+# (chat_node) -> sélecteur, qui la relaie au régisseur sur jeu/chat_move (L5-3), et -> régisseur, qui
+# n'en retient que le « stop » de David (T190) ; `rehearsal/chat_move_reply` : StringTime JSON
 # VOLATILE, réponse du régisseur ou du sélecteur à une demande — forme des deux et règle de lecture dans
 # theatre_contrats/chat_move.py. `rehearsal/poi_event` : StringTime JSON {"poi": nom, "event":
 # "enter"|"exit", "distance": m}, publié par route_driver ; un « enter » déclenche les éléments de

@@ -81,9 +81,12 @@ def _creer(regisseur, monkeypatch, tmp_path, faults, *, duration_s=300, **params
 
 # --- outils de test -----------------------------------------------------------------
 
+DATES = ("route", "jeu/chat_move", "rehearsal/chat_move")   # rappels qui lisent aussi l'heure d'arrivée
+
+
 def _recevoir(noeud, topic, texte, retard_s=0.0):
-    """`retard_s` : temps passé dans la file avant d'être lu (`route` seulement, T191)."""
-    infos = [{"received_timestamp": int((1700000000.5 - retard_s) * 1e9)}] if topic == "route" else []
+    """`retard_s` : temps passé dans la file avant d'être lu (`route`, T191, et la marche, T190)."""
+    infos = [{"received_timestamp": int((1700000000.5 - retard_s) * 1e9)}] if topic in DATES else []
     noeud.abonnements[topic].rappel(rclpy_factice.StringTime(msg=texte), *infos)
 
 

@@ -89,8 +89,13 @@ ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:=jeu-a1
 ```
 
 Le régisseur écoute **toujours** **`jeu/chat_move`** (publié par le sélecteur
-`packages/didier_jeu`), jamais `rehearsal/chat_move` : un seul décideur du corps (lot
-S1 : la bouche transmet les ordres de David, son `stop` est toujours relayé). Depuis
+`packages/didier_jeu`) : un seul décideur du corps (lot S1 : la bouche transmet les
+ordres de David, son `stop` est toujours relayé). De `rehearsal/chat_move`, il ne lit en
+direct que le **`stop` de David** (T190, 27/12, `director.stop_direct`), pour que la route
+s'arrête même si `jeu_node` est mort ; tout le reste y est ignoré, stop de Didier compris.
+Reçu deux fois (direct puis relayé), c'est le même arrêt redit (deux lignes `voice_move`) ; lu
+en retard, arrivé plus de 1 s avant un `go` de David déjà traité, il est `ignored`
+(`go_plus_recent`). Un bug en scène n'est coupé qu'à la relance de `jeu_node`. Depuis
 L5-3 (05/12), plus de mode sans sélecteur (l'argument `jeu` est supprimé) et le
 régisseur ne lance plus `jeu_node` : c'est `didier_jeu/launch/jeu.launch.py` qui inclut
 `rehearsal.launch.py` et démarre `jeu_node` (respawn) — jamais de régisseur sans relais
@@ -119,7 +124,7 @@ agit par `route` / `route_speed`. Tout ordre est journalisé
 `hold` | `ignored` + `reason`).
 
 - **Origine (lot S1, règle R1 du 25/11)** : un `stop` n'est **jamais** ignoré, séance
-  ou non, quelle que soit son origine. L'arrêt vocal retient l'origine de qui l'a posé
+  ou non, quelle que soit son origine (seule exception : le stop direct périmé, T190). L'arrêt vocal retient l'origine de qui l'a posé
   (David l'emporte) : un `go` `didier` ne lève qu'un arrêt `didier` (sinon
   `arret_de_david`), un `go` `david` lève tout. Hors séance, seuls les **gestes**
   `didier` sont refusés (réponse `hors_seance` ; sous un arrêt de David, `arret_de_david`).

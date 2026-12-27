@@ -5,10 +5,10 @@
     (arguments : ceux de didier_rehearsal/launch/rehearsal.launch.py, transmis tels quels)
 
 UN SEUL CHEMIN DE DÉCISION (décision du 02/11 « le sélecteur seul décideur du corps », lot
-L5-3 du 05/12) : le régisseur écoute TOUJOURS `jeu/chat_move` ; la bouche (`rehearsal/chat_move`)
-ne lui parle plus jamais en direct. Ce launch démarre donc ENSEMBLE la répétition (inclusion de
+L5-3 du 05/12) : le régisseur écoute TOUJOURS `jeu/chat_move` ; de la bouche (`rehearsal/chat_move`)
+il ne lit en direct que le « stop » de David, pour arrêter même sélecteur mort (T190). Ce launch démarre donc ENSEMBLE la répétition (inclusion de
 rehearsal.launch.py) et le sélecteur `jeu_node` (respawn) : jamais de régisseur sans celui qui
-relaie le « stop » de la bouche (revue A1, bloquant 2). Assemblé ICI et non dans le launch du
+relaie les ordres de la bouche (revue A1, bloquant 2). Assemblé ICI et non dans le launch du
 régisseur : didier_jeu dépend déjà de didier_rehearsal (contrats importés), l'inverse faisait
 un cycle (supprimé en L5-3, tests/architecture/architecture.toml).
 """

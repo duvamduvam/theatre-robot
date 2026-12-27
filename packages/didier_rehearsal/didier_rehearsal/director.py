@@ -48,7 +48,8 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from theatre_contrats import stringtime
-from theatre_contrats.chat_move import CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE
+from theatre_contrats.chat_move import (CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER, CHAT_MOVE_PAUSE,
+                                        CHAT_MOVE_STOP, lire_chat_move)
 
 from didier_rehearsal.contracts import (CHAT_FAULT_TOPIC, EXTERNAL_SPEED_DELTA, FAULT_MAX_DURATION_S,
                                        INSTRUCTION_TOPIC, ROUTE_CMD_TOPIC, ROUTE_SPEED_TOPIC)
@@ -295,6 +296,24 @@ def vitesse_tenue(*, arret_vocal: bool, panne_speed: float | None,
 
 
 # --- Mouvement à la voix (lot I1, 22/10, étude §13.11) ------------------------------
+
+# « Stop » de David lu en direct (T190) : arrivé moins de ce délai avant son dernier « go », il a pu être dit
+# APRÈS lui (le go fait un détour par le sélecteur) : dans le doute, il arrête.
+STOP_DIRECT_CROISE_S = 1.0
+
+
+def stop_direct(valeur, arrive_s: float, go_david_s: float | None) -> str | None:
+    """La BOUCHE EN DIRECT (rehearsal/chat_move, T190, décidé par David le 27/12) : son « stop » arrête même si
+    le sélecteur est mort. -> "arret" ; "perime" si un « go » de David déjà traité est arrivé nettement après lui
+    (`go_david_s`, None = aucun ; mêmes horloges monotones) ; None pour tout le reste, qui passe par le
+    sélecteur : go, gestes, pause, stop proposé par Didier. Origine inconnue : lue « david », comme partout."""
+    cmd, origine = lire_chat_move(valeur)
+    if cmd != CHAT_MOVE_STOP or origine == CHAT_MOVE_ORIGINE_DIDIER:
+        return None
+    if go_david_s is not None and go_david_s - arrive_s > STOP_DIRECT_CROISE_S:
+        return "perime"
+    return "arret"
+
 
 # Anti-rebond : un ordre IDENTIQUE au précédent reçu il y a moins de ce délai
 # est ignoré (le LLM peut redire « go » au tour suivant, une salve de test

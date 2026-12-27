@@ -324,10 +324,11 @@ def _appels(src, nom):
     return [c for c in ast.walk(ast.parse(src)) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == nom]
 
 
-def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
+def test_launch_le_regisseur_ecoute_le_selecteur_et_de_la_bouche_le_seul_stop_de_david():
     """Lot L5-3 (un seul chemin de décision, décision du 02/11 « le sélecteur seul décideur du
     corps ») : plus d'argument `jeu`, plus de condition ; UN régisseur, qui écoute jeu/chat_move
-    (le sélecteur) et jamais rehearsal/chat_move (la bouche) — PAR DÉFAUT dans le nœud, sans
+    (le sélecteur) et, de rehearsal/chat_move (la bouche en direct), le seul « stop » de David, rien
+    d'autre (T190 ; ce qui y est ignoré : didier_rehearsal/test/test_stop_direct.py) — PAR DÉFAUT dans le nœud, sans
     remap ni paramètre dans le launch (L5-3b : plus de paramètre `jeu` du tout) : un
     `ros2 run` seul se comporte pareil. Et ce launch ne démarre plus jeu_node : c'est le launch
     du sélecteur qui l'inclut (cycle de lancement supprimé)."""
@@ -337,12 +338,12 @@ def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
     from theatre_contrats.topics import JEU_CHAT_MOVE
     arbre = ast.parse((PKG / "didier_rehearsal" / "director_node.py").read_text(encoding="utf-8"))
     appels = [c for c in ast.walk(arbre) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)]
-    # L'ordre de marche arrive par jeu/chat_move ; aucun abonnement à la bouche.
+    # L'ordre de marche arrive par jeu/chat_move ; la bouche n'a qu'un abonnement, celui du stop de David.
     [ecoute] = [c.args[1].attr for c in appels if c.func.attr == "create_subscription"
                 and getattr(c.args[2], "attr", "") == "_on_chat_move"]
     assert ecoute == "JEU_CHAT_MOVE"
-    assert "REHEARSAL_CHAT_MOVE" not in [getattr(c.args[1], "attr", "") for c in appels
-                                         if c.func.attr == "create_subscription"]
+    assert [getattr(c.args[2], "attr", "") for c in appels if c.func.attr == "create_subscription"
+            and getattr(c.args[1], "attr", "") == "REHEARSAL_CHAT_MOVE"] == ["_on_stop_direct"]
     # L5-3b (T55) : le paramètre `jeu`, qui ne faisait plus que sauter les lubies du scénario,
     # est supprimé du nœud et de l'ordonnanceur.
     assert "jeu" not in [ast.literal_eval(c.args[0]) for c in appels if c.func.attr == "declare_parameter"]
@@ -363,8 +364,8 @@ def test_launch_le_regisseur_ecoute_toujours_le_selecteur_jamais_la_bouche():
 
 
 def test_launch_du_jeu_inclut_la_repetition_et_demarre_le_selecteur():
-    """Revue A1 (bloquant 2), tenu par L5-3 : le régisseur n'écoute plus la bouche, donc jamais
-    de régisseur sans jeu_node. Le seul launch qui démarre le régisseur est celui du sélecteur :
+    """Revue A1 (bloquant 2), tenu par L5-3 : de la bouche, le régisseur n'écoute que le stop de
+    David (T190), donc jamais de régisseur sans jeu_node. Le seul launch qui démarre le régisseur est celui du sélecteur :
     il inclut rehearsal.launch.py ET démarre jeu_node (respawn)."""
     import ast
     src = (PACKAGES / "didier_jeu" / "launch" / "jeu.launch.py").read_text(encoding="utf-8")
@@ -407,7 +408,7 @@ def test_aucun_appelant_ne_lance_le_regisseur_sans_le_selecteur():
     tests), le régisseur part TOUJOURS par `ros2 launch didier_jeu jeu.launch.py` : ni
     rehearsal.launch.py seul, ni `ros2 run didier_rehearsal director`, ni un autre launch qui
     déclare son propre Node du régisseur (il écouterait jeu/chat_move sans personne pour le
-    publier, et le « stop » de la bouche n'arriverait à personne)."""
+    publier : ni le « go » de la bouche ni un geste n'arriveraient)."""
     import ast
     import re
     seul = re.compile(r"ros2 launch didier_rehearsal\b|ros2 run didier_rehearsal director\b|\bjeu:=")

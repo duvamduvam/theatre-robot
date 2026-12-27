@@ -155,7 +155,8 @@ node.create_subscription(StringTime, "corps_sur/etat", garder("corps_sur"), LATC
 pubs = {n: node.create_publisher(StringTime, n, 10)
         for n in ("animation", "jeu/console", "rehearsal/cmd", "rehearsal/chat_move", "route", "route_speed",
                   "face", "robot_lights")}
-ECOUTES = ("face", "robot_lights")   # publiés ET écoutés ici : notre propre abonnement ne compte pas
+ABONNES = {"face": 2, "robot_lights": 2,   # publiés ET écoutés ici : notre propre abonnement ne compte pas
+           "rehearsal/chat_move": 2}      # le sélecteur, et le régisseur pour le seul « stop » de David (T190)
 
 def lire_journal():
     global reste
@@ -196,7 +197,7 @@ def etat():
 # --- préconditions ------------------------------------------------------------------------
 if not tourner(30.0, lambda: releve.joints and releve.poses and etat() is not None
                and "intention" in dit and "corps_sur" in dit and node.count_publishers(NS + "/chat_prompt")
-               and all(p.get_subscription_count() >= (2 if n in ECOUTES else 1) for n, p in pubs.items())):
+               and all(p.get_subscription_count() >= ABONNES.get(n, 1) for n, p in pubs.items())):
     banc_faux("joint_states, ground_truth/odom, animation_state, jeu/intention, corps_sur/etat, chat_prompt ou un "
               "abonné manquant en 30 s")
 if not all(a in releve.joints[-1][1] for a in v.ARTICULATIONS):
