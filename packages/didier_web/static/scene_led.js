@@ -174,7 +174,7 @@ async function installerBugs() {
   inventaire.acceptes.forEach((bug) => {
     const btn = creerBoutonCatalogue("animation", bug.id, bug.id.replaceAll("_", " "));
     btn.title = bug.desc + " — " + bug.duree_s + " s"
-        + (bug.apres_protocole_camera ? " ; vrai robot : après le protocole caméra" : "")
+        + (bug.danse ? " ; danse, en simulation seulement" : bug.apres_protocole_camera ? " ; vrai robot : après le protocole caméra" : "")
         + (bug.direction ? " ; ensuite : « " + bug.direction + " »" : "");
     btn.disabled = !state.isWriter;
     groupe.appendChild(creerAvisBug(bug, btn));

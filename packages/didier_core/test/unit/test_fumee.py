@@ -464,7 +464,7 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     assert re.findall(r'"(B\d) ', bugs.split("NOMS = (")[1].split(")\n")[0]) == ["B1", "B2", "B3", "B4", "B5", "B9"]
     joues = list((SCRIPTS.parents[1] / "data/json/sequences/bugs-joues").glob("*.json"))
     # Le « B8 (seul) » a deux écritures (jugé, ou rouge sans bug sorti) pour un seul verdict compté.
-    assert len(joues) * 7 + len([x for x in une_fois if x != "B6"]) - 1 == 59
+    assert len(joues) * 7 + len([x for x in une_fois if x != "B6"]) - 1 == 73
     # validate-conversation.sh (CONV, 16/11) : 14 verdict() étiquetés, dans cet ordre (B6 : 29/11).
     conv = (SCRIPTS / "validate-conversation.sh").read_text(encoding="utf-8")
     assert re.findall(r'^verdict\(.*?\n?\s*f?"([PTABC]\d) ', conv, re.M | re.S) == [

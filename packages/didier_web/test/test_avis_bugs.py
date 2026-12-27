@@ -132,7 +132,7 @@ def test_api_avis_de_la_version_courante_et_registre_illisible(tmp_path):
         "bugs-joues/tic": {"avis": avis}, "bugs-joues/coupure": {"avis": dict(avis, empreinte="ancienne")}}}))
     page = lecture_donnees.bugs_joues(tmp_path, "/absent")
     assert {b["id"]: b["avis"] for b in page["acceptes"] if b["avis"]} == {"tic": avis}
-    assert len(page["acceptes"]) == 7 and page["avis_erreur"] is None
+    assert len(page["acceptes"]) == 9 and page["avis_erreur"] is None
     registre.write_text("{")
     page = lecture_donnees.bugs_joues(tmp_path, "/absent")
-    assert len(page["acceptes"]) == 7 and page["avis_erreur"].startswith("Expecting property name")
+    assert len(page["acceptes"]) == 9 and page["avis_erreur"].startswith("Expecting property name")

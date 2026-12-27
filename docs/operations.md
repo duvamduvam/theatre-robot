@@ -1701,7 +1701,7 @@ du 28/11 au matin jusqu'à F2. Étude : `docs/etudes/etude-fumee.md` §8 bis.
 Un programme (`python3 -m fumee`, `machines/sim/fumee/`, zéro token) rejoue sur `origin/main` toutes
 les épreuves de la sim et compare chaque compteur à une valeur **gravée dans son plan**
 (`machines/sim/fumee/plan.toml`) : namespace 5, catalogue 4, `parle` 3 états, édition 13, machines 6,
-sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 59, objets 13, conversation 20. Il
+sono 12, audio 10, corps sûr 25, pannes 12, V-R3 12 (21 avant L5-3b), A1 18, bugs 73, objets 13, conversation 20. Il
 **mesure, il ne juge pas** ; un agent n'intervient que pour lire une page rouge. Pourquoi :
 l'environnement bouge sans commit (paquets Gazebo, Docker, charge du PC — V-R3 est tombé de 21/21 à
 18/21 le 06/11 sans régression du code) et chaque lot payait ≈ 1 h d'épreuves. L'ancien script
@@ -1914,7 +1914,7 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 59 verdicts ≈ 9 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 73 verdicts ≈ 14 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 
@@ -1931,7 +1931,7 @@ dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,
 - **B8**, deux fois (le bug parti seul, puis le plus court lancé de la page) : à zéro en moins de 1 s et
   avant le premier pivot, pivote vraiment (≥ 20°), repart seul en 45 s au plus.
 - Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**
-  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus ; **B3** visage et rubans hors
+  chaque son ordonné et lancé sans erreur, 4 s d'affilée au plus (43 s pour une danse) ; **B3** visage et rubans hors
   `default` ; **B4** tourne d'au moins 20°, essieu (10 cm devant `base_link`) à 0,15 m au plus, finit à
   20° au plus de son cap (modulo 360° ; 10 % de la rotation nette pour `mise_a_jour`), à l'arrêt ; **B5** durée à 1 s près, puis cou et bras au repos,
   visage et rubans rendus ; **B9** sa consigne sur `chat_prompt`, une fois, à l'heure ± 0,5 s (aucune

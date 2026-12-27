@@ -85,6 +85,25 @@ def test_un_bug_n_est_joue_qu_en_sim_avant_le_protocole_camera(domaine, joue, mo
     assert manager.state_name() == ("tic" if joue else "little-neck")
 
 
+def test_une_danse_ne_part_jamais_sur_le_vrai_robot(monkeypatch):
+    monkeypatch.setenv("ROS_DOMAIN_ID", "42")
+    manager = AnimationManager(config, RobotJsonManager(config))
+    for danse in ("danse_reality", "danse_staying_alive"):
+        manager.update({ANIMATION: danse})
+        assert manager.state_name() == ""
+
+
+def test_un_tirage_au_hasard_ne_choisit_jamais_un_bug_ni_une_danse(monkeypatch):
+    """Un type partagé avec une séquence ordinaire ne les fait pas sortir : ils partent nommés."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", "43")
+    manager = AnimationManager(config, RobotJsonManager(config))
+    assert manager.get_random_sequence("bug-joue") is None
+    assert manager.get_random_sequence("danse") is None
+    manager.sequences_name["tic"]["types"] = ["bug-joue", "essai"]
+    manager.sequences_name["little-neck"]["types"] = ["essai"]
+    assert {manager.get_random_sequence("essai") for _ in range(40)} == {"little-neck"}
+
+
 def test_la_duree_d_un_bug_vient_de_son_fichier_jamais_du_message(monkeypatch, caplog):
     """`time` étiré à 40 s étirerait ses pivots de dix fois l'angle permis ; une autre séquence le garde."""
     monkeypatch.setenv("ROS_DOMAIN_ID", "43")

@@ -15,6 +15,7 @@
 #   Route éteinte, pour chacun des fichiers de json/sequences/bugs-joues/, lancé par `animation` :
 #   B1 le cou ou un bras parcourt au moins 10°
 #   B2 chacun de ses sons est ordonné ET lancé par audio_node, sans erreur, 4 s au plus d'affilée
+#      (43 s pour une danse, qui se joue sur une chanson)
 #      (le SON ENTENDU n'est pas vérifié : la sim de la fumée n'a pas de carte son)
 #   B3 visage et rubans affichent autre chose que « default »
 #   B4 il tourne d'au moins 20°, l'essieu à 0,15 m au plus, finit à 20° au plus de son cap (modulo
@@ -29,7 +30,7 @@
 #   retiré) dans le cercle de pivot : la piste demande, les moteurs ne reçoivent rien.
 # Une séquence de repos lancée par le sélecteur par-dessus une mesure la rend non jugeable : le bug
 # est rejoué (3 essais). Une mesure absente est non jugeable aussi ; puis banc faux (sortie 1 si un
-# rouge a déjà été constaté). Durée attendue : environ 9 min.
+# rouge a déjà été constaté). Durée attendue : environ 14 min (7 bugs, 2 danses).
 # Ligne finale : « === BUGS : N OK, K KO ». Sortie 0 = OK ; 1 = KO ; 2 = banc faux. Domaine 43.
 source /opt/ros/${ROS_DISTRO}/setup.sh
 source /home/ros2_ws/install/setup.bash
@@ -396,7 +397,8 @@ def juger(nom, t0, duree_s, attendus, durees):
         return [(None, "remplacé par la séquence de repos « %s »" % autre)] * len(NOMS)
     b5 = v.b5_il_finit_bien(releve, nom, t0, duree_s)
     fin = fin if fin is not None else debut + duree_s
-    return [v.b1_il_bouge(releve, debut, fin), v.b2_il_fait_du_bruit(releve, attendus, durees, debut, fin),
+    return [v.b1_il_bouge(releve, debut, fin), v.b2_il_fait_du_bruit(releve, attendus, durees, debut, fin,
+                                  danse="danse" in sequences[nom]["types"]),
             v.b3_il_s_eclaire(releve, debut, fin), v.b4_les_roues_jouent(releve, debut, fin, v.rotation_nette(sequences[nom])), b5,
             v.b9_il_en_parle(releve, nom, t0, sequences[nom].get("direction_ms"), AVANCE_PAROLE_S, duree_s)]
 
