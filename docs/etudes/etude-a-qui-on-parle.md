@@ -24,6 +24,7 @@ situation et la phrase : aucun appel ni délai de plus.
 ## Règles
 
 1. **« Stop » et les mots d'arrêt passent avant tout**, comme aujourd'hui : ils sont jugés avant le modèle.
+   Un mot d'arrêt au milieu d'une phrase (« arrête-toi, laisse passer la dame ») lui retire le droit de se taire.
 2. **Dans le doute, il répond.** Se taire à tort devant David casse la scène ; répondre à tort fait rire.
    Il ne se tait que sur un indice positif : un autre prénom, une réponse à quelqu'un d'autre, David qui
    parle de lui à la troisième personne à un tiers, une affaire entre deux personnes (rendez-vous, prix,

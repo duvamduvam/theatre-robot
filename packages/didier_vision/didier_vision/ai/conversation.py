@@ -390,7 +390,6 @@ class ConversationEngine:
         # le thread rclpy.spin (verrou interne). Contexte du tour EN COURS, posé à son entrée (humain :
         # _apply_fault_and_reply ; continuation : _serve_continuation ; spontané : _serve_prompt), lu par _note_gesture.
         self._move_task = move_task
-        self._tache_a_clore = False     # tâche ouverte avant ce tour humain, pas encore close
         # Tableau des objets pour la GARDE des gestes (15/11 21:21 ; tableau depuis le lot
         # O1, cf. set_objets) : None = garde NON BRANCHÉE (moteur sans tableau : tests, outils).
         # chat_node la branche sur le tableau VIDE dès le démarrage (jamais reçu = muet).
@@ -1137,11 +1136,12 @@ class ConversationEngine:
             self._stage.clear_prompt()
             # Lot S4-g : et tout démenti d'une réplique d'avant sa parole est abandonné.
             self._stage.david_a_parle(time.monotonic())
-        # Lot M4 : David a parlé — la tâche en cours est close dès que Didier lui répond (sa parole
-        # passe avant), avant tout geste de cette réplique, qui la rouvre. S'il se tait parce que la
-        # phrase était pour un autre (T202), personne ne lui a rien demandé : elle continue.
+        # Lot M4 : David a parlé — la tâche en cours est close AVANT sa
+        # réplique (même logique que la direction ci-dessus : sa parole passe
+        # avant) ; elle se rouvre si cette réplique émet un geste.
         self._turn_request, self._turn_continuation, self._turn_gesture = None, False, False
-        self._tache_a_clore = self._move_task is not None
+        if self._move_task is not None:
+            self._move_task.close("tour humain")
         # stt_text du dict on_timing = ce que le STT a VRAIMENT produit (la
         # console de diagnostic dit la vérité technique, même sous garble).
         stt_text = text
@@ -1155,7 +1155,6 @@ class ConversationEngine:
             # partait pas. Le tour continue ensuite normalement : le LLM joue
             # l'arrêt en personnage ; s'il appelle aussi `s_arreter`, le
             # régisseur est idempotent.
-            self._clore_tache_precedente()
             if self._on_move is None:
                 # Mouvement à la voix désactivé (vrai robot : aucun régisseur)
                 # — le dire dans le log, pour qu'un essai réel ne fasse jamais
@@ -1177,14 +1176,6 @@ class ConversationEngine:
         except Exception:
             self._stop_reply_guard(guard)
             raise
-        finally:
-            self._clore_tache_precedente()      # panne, surdité jouée, interruption : close aussi
-
-    def _clore_tache_precedente(self) -> None:
-        """Ferme, une fois par tour humain, la tâche qui courait avant lui."""
-        if self._tache_a_clore:
-            self._tache_a_clore = False
-            self._move_task.close("tour humain")
 
     def _apply_fault_and_reply(self, text: str, stt_text: str, stt_ms: float,
                                speech_end_at: Optional[float],
@@ -1403,7 +1394,6 @@ class ConversationEngine:
         flux = tour.reponse()
         try:
             for event in flux:
-                self._clore_tache_precedente()      # il répond : avant tout geste de cette réplique
                 if isinstance(event, outils.Geste):
                     return event, None
                 fini = isinstance(event, outils.DireFini)
@@ -1548,8 +1538,7 @@ class ConversationEngine:
 
         s_est_tu = getattr(tour, "s_est_tu", False)     # T202 : la phrase était pour un autre
         if s_est_tu:
-            self._tache_a_clore = False                 # sa tâche en cours continue
-            self._player.couper_hors_file()             # et il cesse d'y réfléchir tout haut
+            self._player.couper_hors_file()             # il cesse d'y réfléchir tout haut (les bips)
         self._player.drain()
         bouche_arretee = guard is not None and self._coupe_parole
         if bouche_arretee:

@@ -3295,21 +3295,18 @@ def _phrase_pendant_une_tache(timeline, clock, deltas, texte="Tu viens manger, P
     return task
 
 
-def test_phrase_pour_un_autre_la_tache_continue_et_les_bips_s_arretent(timeline, clock):
+def test_phrase_pour_un_autre_les_bips_s_arretent_et_la_tache_se_ferme(timeline, clock):
+    """Fermée même s'il se tait : il a pu se taire à tort, il ne continue pas de bouger sans rien dire (relecture)."""
     task = _phrase_pendant_une_tache(timeline, clock, Reponses([MUET]))
-    assert task.is_open() and task.last_close is None
+    assert not task.is_open() and task.last_close == "tour humain"
     assert ("player_couper_hors_file",) in timeline and "player_play" not in _tags(timeline)
     assert ("publish", SPEAKING_STOP) not in timeline
 
 
-def test_phrase_pour_lui_la_tache_precedente_est_close(timeline, clock):
+def test_phrase_pour_lui_les_bips_continuent(timeline, clock):
     task = _phrase_pendant_une_tache(timeline, clock, ["Oui ?"], "Didier ?")
     assert not task.is_open() and task.last_close == "tour humain"
     assert ("player_couper_hors_file",) not in timeline
-
-
-def test_stop_ferme_la_tache_meme_s_il_se_tait(timeline, clock):
-    assert not _phrase_pendant_une_tache(timeline, clock, Reponses([MUET]), "Stop !").is_open()
 
 
 def test_tour_humain_avec_go_seul_n_ouvre_pas_de_tache(timeline):

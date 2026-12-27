@@ -457,6 +457,13 @@ def test_t202_silence_non_confirme_il_repond(brain, verdict):
     assert reprise["outils"] == GESTES_ET_DIRE
 
 
+@pytest.mark.parametrize("phrase", ["Arrête-toi, laisse passer la dame avec la poussette", "Paul, arrête !"])
+def test_t202_un_mot_d_arret_ne_se_tait_jamais(brain, phrase):
+    brain.bouche._reponses = [_dire("Oui, chef.")]
+    _joue(brain.tour(phrase))
+    assert brain.bouche.requetes[0]["outils"] == GESTES_ET_DIRE
+
+
 def test_t202_verification_en_panne_il_repond(brain, monkeypatch):
     brain.bouche._reponses = [_SE_TAIRE, _dire("Oui ?", ident="toolu_d2")]
     vrai = brain.bouche.stream_outils

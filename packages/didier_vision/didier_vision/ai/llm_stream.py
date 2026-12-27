@@ -46,6 +46,7 @@ import logging
 from typing import Iterator, Optional
 
 from didier_vision.ai import llm_providers, outils
+from didier_vision.ai.emergency import stop_words_in
 from didier_vision.db.chat_db import ChatDB
 from theatre_contrats import reponse_corps
 from didier_vision.vision_config import anthropic_api_key, get_secret
@@ -122,7 +123,9 @@ class Tour:
         self._apres_corps = apres_corps
         self._geste_id: Optional[str] = None
         self.s_est_tu = False           # T202 : la phrase n'était pas pour lui
-        self._ravise = False            # il a voulu se taire, puis a vu que si : plus d'outil pour se taire
+        # Vrai : `se_taire` n'est pas offert. Un mot d'arrêt dans la phrase (« arrête-toi, laisse passer la
+        # dame ») ne se discute pas avec lui ; ou il a voulu se taire et la vérification a dit non.
+        self._doit_repondre = bool(stop_words_in(user_text))
 
     def _requete(self):
         """(fournisseurs, outils déclarés, choix, rappel) de la prochaine réponse."""
@@ -132,7 +135,7 @@ class Tour:
         if self._apres_corps:
             return b.backends_apres_corps, dire, forcer_dire, True
         if self.mode == HUMAIN:         # quelqu'un a parlé : il peut se taire (T202)
-            if not self._ravise:
+            if not self._doit_repondre:
                 return b.backends, b.outils + [outils.OUTIL_SE_TAIRE], {"type": "any"}, False
             return (b.backends, b.outils, {"type": "any"}, False) if len(b.outils) > 1 else (
                 b.backends, dire, forcer_dire, False)
@@ -208,7 +211,7 @@ class Tour:
             b.last_provider = served.name if served else None
         if silence is not None and not self._vraiment_pour_un_autre(backends):
             logger.info("Il allait se taire, il se ravise : %r", self._messages[0]["content"])
-            self._ravise = True
+            self._doit_repondre = True
             yield from self.reponse()
             return
         if silence is not None:
