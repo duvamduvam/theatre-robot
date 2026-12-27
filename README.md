@@ -52,7 +52,7 @@ Le détail, chantier par chantier : [`docs/chantiers.md`](docs/chantiers.md).
 
 ```mermaid
 flowchart LR
-    public(["🎤 David et le public"]) --> tete
+    public(["🎤 Le comédien et le public"]) --> tete
     subgraph tete["Tête (Raspberry Pi 5)"]
         direction TB
         ecoute["écoute et caméra"] --> parole["réplique"]
