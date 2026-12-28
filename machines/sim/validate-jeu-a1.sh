@@ -10,7 +10,9 @@
 # « Chantiers ») et ÉCOUTE AVANT la mise en route — aucune épreuve n'a de trou
 # de capture (revue A1 du 02/11) :
 #   mise en route : route off (confirmé par route_state LU, sinon échec), restart,
-#     téléportation, vitesse 1, séance START, route on (confirmé, sinon échec) ;
+#     téléportation, vitesse 1, séance START, route on (confirmé, sinon échec), impro
+#     allumée (éteinte au démarrage : ni lubie ni expression sans elle), battement compris ;
+#     les bugs joués, que l'impro allume aussi, sont tenus à l'écart (épreuve BUGS) ;
 #   perception SCRIPTÉE : A approche à t=60 s, reste 30 s, s'éloigne ; B passe
 #     vite à t=300 s ; silence ensuite ;
 #   console : ignore A à sa naissance + 1,5 s ; va_la vers A (piste) à 104 s
@@ -134,11 +136,13 @@ class Pilote(Node):
                     "bouche": [], "evenements": {}, "objets": [], "journal": [], "look": [], "route_state": []}
         self.pub_box = self.create_publisher(PointStamped, "vision/person_box", 10)
         self.pub_console = self.create_publisher(StringTime, "jeu/console", 10)
+        self.pub_impro = self.create_publisher(StringTime, "jeu/impro", 10)
         self.pub_bouche = self.create_publisher(StringTime, "rehearsal/chat_move", 10)
         self.pub_route = self.create_publisher(StringTime, "route", 10)
         self.pub_speed = self.create_publisher(StringTime, "route_speed", 10)
         self.pub_seance = self.create_publisher(StringTime, "rehearsal/cmd", 10)
         self.create_subscription(StringTime, "jeu/intention", self._intention, LATCHE)
+        self.create_subscription(StringTime, "jeu/impro_state", self._impro, LATCHE)
         self.create_subscription(StringTime, "jeu/chat_move", self._move, 10)
         self.create_subscription(StringTime, "jeu/journal", self._journal, 10)
         self.create_subscription(StringTime, "look", self._look, 10)
@@ -148,6 +152,7 @@ class Pilote(Node):
         self.create_subscription(StringTime, "rehearsal/objects", self._objets, LATCHE)
         self.create_subscription(Odometry, "ground_truth/odom", self._odom, 10)   # relatif (L1b)
         self.pose = None
+        self.impro = None
         self.dernier_go = 0.0
         self.pistes = []          # (id, t) des naissances vues sur jeu/journal
         self.t0 = None
@@ -156,6 +161,9 @@ class Pilote(Node):
     # --- captures (horloge MONOTONE : la même que t_mono_ms des journaux) --------
     def _intention(self, m):
         self.cap["intention"].append((time.monotonic(), json.loads(m.msg)))
+
+    def _impro(self, m):
+        self.impro = json.loads(m.msg).get("impro")
 
     def _move(self, m):
         self.cap["jeu_chat_move"].append((time.monotonic(), json.loads(m.msg)))
@@ -224,6 +232,20 @@ class Pilote(Node):
         self.pub_console.publish(StringTime(msg=json.dumps(ordre), time=0, anim=False))
         self.cap["console"].append((time.monotonic(), ordre))
 
+    def allumer_impro(self):
+        """Refusée sans battement récent : la présence part avant chaque « on »."""
+        fin = time.monotonic() + 10.0
+        while self.impro != "on":
+            if time.monotonic() >= fin:
+                raise Echec(f"impro pas allumée après 10 s (jeu/impro_state : {self.impro})")
+            self.publier(self.pub_console, {"presence": True})
+            self.sans_bugs()
+            self.publier(self.pub_impro, "on")
+
+    def sans_bugs(self):
+        """Un bug « ignoré » les fait tous attendre (30 s) : leurs haltes fausseraient T2 et S2c."""
+        self.publier(self.pub_console, {"cmd": "ignore", "cible": "tic", "presence": True})
+
     def bouche(self, valeur):
         self.pub_bouche.publish(StringTime(msg=json.dumps(valeur), time=0, anim=False))
         self.cap["bouche"].append((time.monotonic(), valeur))
@@ -259,6 +281,7 @@ class Pilote(Node):
         self.publier(self.pub_speed, 1.0, 3)
         self.publier(self.pub_seance, "start", 3)
         self.route("on")
+        self.allumer_impro()
         self.t0 = time.monotonic()
         self.ev("depart")
 
@@ -338,6 +361,7 @@ class Pilote(Node):
 
     def jouer(self):
         prochaine_boite = prochaine_presence = time.monotonic()
+        prochain_sans_bugs = time.monotonic() + 20.0
         while self.t() < DUREE:
             rclpy.spin_once(self, timeout_sec=0.02)
             now = time.monotonic()
@@ -347,6 +371,9 @@ class Pilote(Node):
             if now >= prochaine_presence:
                 prochaine_presence = now + 0.5      # battement 2 Hz
                 self.pub_console.publish(StringTime(msg=json.dumps({"presence": True}), time=0, anim=False))
+            if now >= prochain_sans_bugs:
+                prochain_sans_bugs = now + 20.0
+                self.sans_bugs()
             self.scenario()
         self.ev("fin")
 

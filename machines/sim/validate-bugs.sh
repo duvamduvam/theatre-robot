@@ -8,7 +8,7 @@
 # bugs_verdicts.py (Python pur, testé sans ROS). Les durées et les pivots sont LUS dans les fichiers.
 #
 #   B7 D'ABORD, une fois (les bugs joués ensuite compteraient dans sa fréquence : 3 par 15 min),
-#      Didier SUR SA ROUTE : rien ne sort interrupteur éteint (20 s), ni allumé sous le « stop » de
+#      Didier SUR SA ROUTE : rien ne sort impro éteinte (20 s), ni allumée sous le « stop » de
 #      David (20 s) ; après « go », un bug sort seul (200 s au plus), annoncé 2 s avant sa halte.
 #      B8 (seul) : il s'arrête avant le premier pivot, pivote, repart seul.
 #   B8 (page) : la même chose avec le bug le plus court lancé de la page ; R1 (route on) s'y mesure.
@@ -152,11 +152,12 @@ node.create_subscription(Twist, "cmd_vel_anim", sur_twist(releve.demande), 50)
 node.create_subscription(StringTime, "chat_prompt", sur_consigne, 10)
 node.create_subscription(StringTime, "jeu/chat_move", sur_jeu_move, 10)
 node.create_subscription(StringTime, "jeu/intention", sur_intention, LATCHE)
+node.create_subscription(StringTime, "jeu/impro_state", garder("impro"), LATCHE)
 node.create_subscription(StringTime, "route_state", garder("route"), LATCHE)
 node.create_subscription(StringTime, "rehearsal/state", garder("seance"), LATCHE)
 node.create_subscription(StringTime, "corps_sur/etat", garder("corps_sur"), LATCHE)
 pubs = {n: node.create_publisher(StringTime, n, 10)
-        for n in ("animation", "jeu/console", "rehearsal/cmd", "rehearsal/chat_move", "route", "route_speed",
+        for n in ("animation", "jeu/console", "jeu/impro", "rehearsal/cmd", "rehearsal/chat_move", "route", "route_speed",
                   "face", "robot_lights")}
 ABONNES = {"face": 2, "robot_lights": 2,   # publiés ET écoutés ici : notre propre abonnement ne compte pas
            "rehearsal/chat_move": 2}      # le sélecteur, et le régisseur pour le seul « stop » de David (T190)
@@ -210,9 +211,9 @@ def etat():
 
 # --- préconditions ------------------------------------------------------------------------
 if not tourner(30.0, lambda: releve.joints and releve.poses and etat() is not None
-               and "intention" in dit and "corps_sur" in dit and node.count_publishers(NS + "/chat_prompt")
+               and "intention" in dit and "impro" in dit and "corps_sur" in dit and node.count_publishers(NS + "/chat_prompt")
                and all(p.get_subscription_count() >= ABONNES.get(n, 1) for n, p in pubs.items())):
-    banc_faux("joint_states, ground_truth/odom, animation_state, jeu/intention, corps_sur/etat, chat_prompt ou un "
+    banc_faux("joint_states, ground_truth/odom, animation_state, jeu/intention, jeu/impro_state, corps_sur/etat, chat_prompt ou un "
               "abonné manquant en 30 s")
 if not all(a in releve.joints[-1][1] for a in v.ARTICULATIONS):
     banc_faux("articulations absentes de joint_states : %s" % sorted(releve.joints[-1][1]))
@@ -243,6 +244,9 @@ def ordre(topic, valeur):
 
 def console(**o):
     return ordre("jeu/console", dict(o, presence=True))
+
+def impro():
+    return (dit.get("impro") or {}).get("impro")
 
 def verrou():
     return (dit.get("intention") or {}).get("verrou")
@@ -319,7 +323,7 @@ def juge(titre, paire):
     verdict(bon, titre + " : " + detail)
 
 # --- B7 et B8 : il part seul, en route ------------------------------------------------------
-eteint = (dit["intention"] or {}).get("bugs_seuls") is False
+eteint = impro() == "off"
 ordre("rehearsal/cmd", "start")
 if not tourner(20.0, lambda: (dit.get("seance") or {}).get("seance") == "en_cours", presence):
     banc_faux("la séance ne démarre pas (rehearsal/state %r)" % dit.get("seance"))
@@ -327,16 +331,17 @@ corps = corps_etat.lire_corps_sur(dit["corps_sur"])
 if corps is None or corps.verrouille:
     banc_faux("corps sûr verrouillé ou illisible : %r" % dit["corps_sur"])
 rouler()
-print("  %s B7 interrupteur éteint : 20 s d'écoute" % time.strftime("%T"), flush=True)
+print("  %s B7 impro éteinte : 20 s d'écoute" % time.strftime("%T"), flush=True)
 t = time.monotonic()
 tourner(20.0, chaque=presence)
 sortis_eteint = sortis(t)
 
 stop_console()
-console(cmd="bugs_seuls", actif=True)
-if not tourner(5.0, lambda: (dit.get("intention") or {}).get("bugs_seuls") is True, presence):
-    banc_faux("l'interrupteur « bugs tout seuls » ne s'allume pas")
-print("  %s B7 allumé sous « stop » : 20 s d'écoute" % time.strftime("%T"), flush=True)
+# Le sélecteur refuse un « on » sans battement de présence : stop_console vient d'en envoyer.
+ordre("jeu/impro", "on")
+if not tourner(5.0, lambda: impro() == "on", presence):
+    banc_faux("l'impro ne s'allume pas (jeu/impro_state %r)" % dit.get("impro"))
+print("  %s B7 allumée sous « stop » : 20 s d'écoute" % time.strftime("%T"), flush=True)
 t = time.monotonic()
 tourner(20.0, chaque=presence)
 sortis_verrou = sortis(t)
@@ -357,7 +362,10 @@ if t_halte is None:
 else:
     jouer_route(nom, t_halte)
     juge("B8 il pile (seul, %s)" % nom, v.b8_il_pile(releve, nom, t_halte, v.pivots(sequences[nom])[0][0]))
-console(cmd="bugs_seuls", actif=False)
+ordre("jeu/impro", "off")
+if not tourner(5.0, lambda: impro() == "off", presence):
+    banc_faux("l'impro ne s'éteint pas (jeu/impro_state %r)" % dit.get("impro"))
+go_console()   # éteinte, un arrêt qu'il avait décidé seul n'a plus de reprise : c'est à David de le relancer
 print("  l'épreuve suit : %s tours par seconde (médiane), %s au pire" % (
     sorted(n for _, n, _, _ in tours)[len(tours) // 2], min(n for _, n, _, _ in tours[1:-1])), flush=True)
 
