@@ -828,6 +828,17 @@ def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
     assert not re.search(r"envoyer(Cmd|Saisie)?\(", _lire("scene_onglets.js"))   # affichage seul
 
 
+def test_scene_deux_blocs_du_panneau_jamais_ouverts_ensemble():
+    """« Préparer » et la conversation partagent une case de grille : ouvertes ensemble, l'une
+    couvre l'autre et prend ses clics (T215, danses et bugs impossibles à lancer)."""
+    html = _lire("scene.html")
+    rail, conversation = (
+        set(re.search(rf'<{balise}[^>]*class="{classe}" data-onglet="([^"]+)"', html).group(1).split())
+        for balise, classe in (("details", "scene-rail"), ("section", "scene-conversation")))
+    assert rail == {"bugs", "danses", "reglages"}
+    assert conversation == {"jouer", "coulisses", "technique"}
+
+
 def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     """Panneau « Coulisses » (18/11) : <details> OUVERT par défaut (David veut voir),
     et bloc du régisseur sous `scene-repetition` + hidden (sim seulement)."""
@@ -839,7 +850,7 @@ def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     bloc = re.search(r'<section class="([^"]*)"[^>]*\bhidden\b[^>]*>\s*<h3>Régisseur</h3>', html)
     assert bloc is not None and "scene-repetition" in bloc.group(1).split()
     # Le panneau est dans la colonne conversation, APRÈS le fil.
-    colonne = html[html.index('<section class="scene-conversation">'):]
+    colonne = html[html.index('<section class="scene-conversation"'):]
     assert colonne.index('id="scene-fil"') < colonne.index('id="scene-coulisses"')
 
 
@@ -2015,7 +2026,7 @@ def test_pont_api_data_de_bout_en_bout(pont, monkeypatch, donnees_banc):
 def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     html = _lire("scene.html")
     assert '<details id="scene-editeur" class="scene-editeur" hidden>' in html
-    conversation = html[html.index('<section class="scene-conversation">'):html.index("</main>")]
+    conversation = html[html.index('<section class="scene-conversation"'):html.index("</main>")]
     assert 'id="scene-editeur"' in conversation
     # Les quatre familles, dans cet ordre, et les deux zones d'image du contrat.
     familles = re.findall(r'<option value="(\w+)"', html[html.index('id="editeur-famille"'):])[:4]

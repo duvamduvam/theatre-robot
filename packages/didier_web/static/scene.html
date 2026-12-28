@@ -371,7 +371,9 @@
     </section>
 
     <!-- ================= ÉCOUTER + SOUFFLER : la conversation ================= -->
-    <section class="scene-conversation">
+    <!-- Même case de grille que « Préparer » : sans data-onglet, cette section vide restait
+         posée sur ses boutons et prenait leurs clics (T215). -->
+    <section class="scene-conversation" data-onglet="jouer coulisses technique">
       <div class="scene-parole" data-onglet="jouer">
         <h2>Conversation</h2>
         <span id="scene-etat-chat" class="badge badge-off" title="état de la conversation (chat_state)"></span>
