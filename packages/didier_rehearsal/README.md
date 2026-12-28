@@ -301,7 +301,10 @@ un planificateur), angle **+ = gauche** (ROS). Même canal que M1.
   `heading_rad`, celui de la première pose —, arrivée à la projection, sans FACE, 10 s + 4 s/m, ≤ 1,5 × m
   parcourus, calage 2 s). Pivots (y compris ceux d'« aller voir ») : |ω| ≤
   0,6 × fader, plancher 0,15 ; un pivot figé (|ω| > 0,2, moins de 0,05 rad en
-  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
+  2 s) finit `stalled` dans toutes les phases (T132 lot B, 17/12). Consigne plus lente
+  (fader bas, petit écart de cap), pivot ou avance : calé sous 20 % de la consigne en 2 s,
+  jusqu'à 0,1 rad/s et 0,05 m/s ; à 0,05 m/s et moins (fader ≤ 0,1), seul le délai couvre
+  (T146, 28/12, `docs/spec-t132.md` §7). Un geste redemandé = nouvel ordre (pas de cumul). Noms d'état
   communs aux deux nodes : `pivot +90°`, `avancer 2 m` (`goto.turn_name` /
   `forward_name`).
 - « Regarder » (tête) n'est PAS ici : topic `look`, consommé par

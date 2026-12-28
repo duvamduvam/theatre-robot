@@ -278,3 +278,27 @@ Faites sur la branche `t132-b-pivot-cale`, par-dessus les deux lots :
 - **C3** — §3.4 corrigé (`arret_net`, pas `pause_syndicale`).
 - Ouverts : T146 (calage inopérant au fader ≤ 0,33), T147 (refus d'un « avancer » parallèle au bord hors
   couloir sur le quai), T148 (zone morte moteur près de l'arrivée d'un pivot), dans `docs/tickets.md`.
+
+## 7. T146 (28/12) : le calage se juge à la mesure de la consigne
+
+Le trou : pivot à |ω| ≤ 0,2 rad/s (fader ≤ 0,33, ou écart de cap de 0,10 à 0,133 rad) et avance à
+v ≤ 0,1 m/s (fader ≤ 0,2) n'étaient jamais jugés ; un Didier figé attendait le délai (60 à 392 s).
+
+| Consigne | Calé si, en 2 s, il fait moins de |
+|---|---|
+| v > 0,1 m/s ; \|ω\| > 0,2 rad/s | 0,05 m ; 0,05 rad (inchangé) |
+| 0,05 < v ≤ 0,1 ; 0,1 < \|ω\| ≤ 0,2 | 20 % de la consigne × 2 s, au plus 0,05 |
+| v ≤ 0,05 et \|ω\| ≤ 0,1 | pas jugé : le délai couvre |
+
+- **20 %** : le corps sûr en RALENTI laisse la moitié de la consigne ; il reste un facteur 2,5 pour une
+  sim plus lente que l'horloge murale, sur laquelle le calage compte.
+- **Planchers** : le pas de l'odométrie prévue est de 19,6 mm au sol (`etude-odometrie.md`), soit 0,034 rad
+  avec la voie de 0,58 m. À 0,05 m/s, on attend 20 mm : plus bas, un seul pas de bruit cacherait le calage.
+  Un pivot établi ne descend jamais sous 0,15 rad/s, donc tout pivot est jugé.
+- **Départ** : une consigne lente n'ouvre la fenêtre qu'une fois la rampe finie. Les consignes déjà
+  couvertes calent au même instant qu'avant.
+- **Reprise** (constat M4 du §6) : une retenue (fader 0) ou un trou d'odométrie efface désormais aussi la
+  référence du pivot ; l'absence de faux calage ne tient plus au couplage `ang_slew` ≤ `stall_ang_rads`.
+- **Restent** : fader ≤ 0,1 en ligne droite, et les 10 derniers centimètres d'un « avancer » (v = 0,5 ×
+  reste). En zone ARRET, un geste lent arrêté par le corps sûr finit `stalled` en 2 s, comme les autres.
+  La zone morte moteur (T148) touche davantage de pivots : à regarder au protocole caméra.
