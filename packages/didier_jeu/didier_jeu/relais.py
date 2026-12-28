@@ -118,6 +118,15 @@ def reponse_bouche(demande, effet: str, code, distance_m=None, cote=None, verrou
     return out
 
 
+def suites_du_stop(origine, source, sequence_en_scene: bool) -> list:
+    """Derrière le « stop » DIT par David : la séquence en scène que rien d'autre ne coupe (danse,
+    spectacle), roues comprises, et un son qui déborde d'une séquence déjà finie (T175). La console n'en a pas besoin : ses
+    boutons STOP envoient leurs propres coupures, et le manche qui se désarme ne doit pas couper la musique."""
+    if origine != DAVID or source != "bouche":
+        return []
+    return ([("animation", False)] if sequence_en_scene else []) + [("audio", STOP)]
+
+
 class RelaisSeul:
     """Même interface d'entrées que Selecteur ; ne fait QUE relayer stop/go."""
 
@@ -146,8 +155,7 @@ class RelaisSeul:
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
             self.sorties.append(("chat_move", marche(STOP, origine)))
             self.sorties.append(("animation", False))
-            if origine == DAVID:
-                self.sorties.append(("audio", STOP))        # T175, comme le sélecteur
+            self.sorties += suites_du_stop(origine, source, False)
             self._journal("relais_stop", f"stop ({origine}) de {source} relayé (mode dégradé, aucune reprise)",
                           source=source, origine=origine)
         elif demande == GO:

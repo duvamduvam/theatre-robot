@@ -1397,8 +1397,8 @@ La surcouche banc donne au conteneur `robot` le socket PipeWire, `asound-pc.conf
 est suivi au son suivant, sans redémarrer `robot`. Séance muette (`--muet`) : `robot/mpg123-muet`,
 rien ne sort. Sans surcouche banc (fumée) : inchangé, aucun son.
 Limites :
-- le « stop » dit à voix haute ne coupe pas un son qui déborde de sa séquence déjà finie (T175) ;
-  les autres « stop » coupent le son en moins d'une demi-seconde (mesuré en sim le 25/12) ;
+- un « stop », dit ou cliqué, coupe le son en moins d'une demi-seconde (mesuré en sim le 25/12 pour la
+  page) ; dit à voix haute, il coupe aussi la séquence en scène, même lancée depuis la page (T175) ;
 - avec le micro de confiance (défaut du banc, `CHAT_MICRO_CONFIANCE=true`), un son de séquence ne
   ferme PAS le micro : sur haut-parleurs, Didier peut s'entendre ; au casque, sans effet ;
 - ce n'est pas le son du robot réel : le Pi garde `mpg123` et sa carte.

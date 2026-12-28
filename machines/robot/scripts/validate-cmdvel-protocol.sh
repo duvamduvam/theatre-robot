@@ -78,19 +78,22 @@ verdict "$([ "$pwm" = 0 ] && echo 1 || echo 0)" "C2 faders lâchés 12 s : $pwm 
 echo "=== C3 on coupe, faders poussés $(date +%T.%3N) ==="
 # T20 : le verrou n'est levé que s'il a été reçu (sinon la CLI échoue au bout de 5 s, erreur
 # affichée) et que tout est OK jusque-là ; sinon il RESTE posé et le protocole s'arrête.
+# Tous les abonnés doivent être là (T177) : --once seul se contente du premier, qui peut être un servo
+# et pas le mux. Mux, corps sûr, animations_node et les cinq servo_node.
+ABONNES_E_STOP=8
 arret() {
   echo "=== PROTOCOLE ARRÊTÉ ($1) : $ok OK, $ko KO $(date +%T.%3N) — e_stop NON levé ; à la main :" \
-    "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once ==="
+    "ros2 topic pub $NS/e_stop std_msgs/msg/Bool \"{data: false}\" --once -w $ABONNES_E_STOP ==="
   exit 1
 }
-ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once --max-wait-time-secs 5 >/dev/null \
-  || { verdict 0 "C3a e_stop non posé (aucun abonné en 5 s)"; arret "verrou non posé"; }
+ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: true}" --once -w $ABONNES_E_STOP --max-wait-time-secs 5 >/dev/null \
+  || { verdict 0 "C3a e_stop non posé (moins de $ABONNES_E_STOP abonnés en 5 s)"; arret "verrou non posé"; }
 r=$(repere)
 geste "(a) e_stop VERROUILLÉ : armer, pousser les deux faders 3 s, lâcher"
 read -r pwm stops fin ecart <<< "$(preuves "$r")"
 verdict "$([ "$pwm" = 0 ] && echo 1 || echo 0)" "C3a sous e_stop : $pwm PWM posés (0)"
 [ "$ko" = 0 ] || arret "un KO avant de lever le verrou"
-ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: false}" --once --max-wait-time-secs 5 >/dev/null \
+ros2 topic pub $NS/e_stop std_msgs/msg/Bool "{data: false}" --once -w $ABONNES_E_STOP --max-wait-time-secs 5 >/dev/null \
   || arret "levée du verrou non reçue"
 echo "  verrou levé $(date +%T.%3N)"
 r=$(repere)

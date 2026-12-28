@@ -485,6 +485,10 @@ def test_t146_avance_lente_figee_calee_en_2_s():
     assert max(outs) == 2200 and outs[2200] == (0.0, 0.0, ABORTED, "stalled")
 
 
+def test_t146_planchers_graves():
+    assert (GotoConfig().stall_lin_min_ms, GotoConfig().stall_ang_min_rads) == (0.05, 0.1)
+
+
 def test_t146_plancher_0_05_ms_pas_juge():
     outs = _roule(_goto(), 0.1, 100, 10000)        # v = 0,05 : le délai couvre
     assert outs[9900] == (0.05, 0.0, DRIVE, "ok")

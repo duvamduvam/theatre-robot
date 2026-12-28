@@ -389,13 +389,15 @@ def test_reponse_arrivee_avant_la_notation_du_geste():
     assert task.pop_suite() == ECHEC_NO_TOUR
 
 
-def test_le_curseur_de_david_n_efface_pas_une_reponse_precoce():
+@pytest.mark.parametrize("autre", [{"cmd": "curseur", "origine": "david"}, {"cmd": "halte", "origine": "didier"}],
+                         ids=["curseur", "halte"])
+def test_curseur_et_halte_n_effacent_pas_une_reponse_precoce(autre):
     """T192 : le régisseur dit le geste du curseur sur le même topic. Glissé entre la réponse et la notation du
     geste, il effaçait la réponse, et Didier disait 8 s plus tard « personne n'a donné suite »."""
-    curseur = dict(_reponse("accepted", demande={"cmd": "curseur", "origine": "david"}), name=None, valeur=0.4)
+    reponse = dict(_reponse("accepted", demande=autre), name=None)
     task = MoveTask()
     task.on_reply(_reponse("accepted"), T0)
-    assert task.on_reply(curseur, T0 + 0.01) is None
+    assert task.on_reply(reponse, T0 + 0.01) is None
     task.gesture_emitted(DEMANDE_ELEPHANT, False, T0 + 0.02, gesture=dict(ELEPHANT))
     assert task.check_ack(T0 + 9.0) is None and task.pop_suite() is None
 

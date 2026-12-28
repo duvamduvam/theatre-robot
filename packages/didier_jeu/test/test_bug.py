@@ -327,6 +327,21 @@ def test_t175_le_stop_dit_fait_taire_un_son_qui_deborde():
         assert [s for s in sorties if s[0] == "audio"] == attendu
 
 
+def test_t175_le_stop_dit_coupe_la_danse_lancee_par_la_page_celui_de_la_console_non():
+    """Relecture du 28/12 : le son se taisait et les roues de la séquence continuaient. Le manche qui se
+    désarme envoie un stop de console : il ne touche ni à la danse ni à la musique."""
+    for demander, attendu in ((lambda s: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 7.0),
+                               [("animation", False), ("audio", "stop")]),
+                              (lambda s: s.sur_console({"cmd": "stop"}, 7.0), [])):
+        sel = repos()
+        sel.sur_animation_state("trip", 6.0)
+        sel.vider_sorties()
+        demander(sel)
+        sorties = sel.vider_sorties()
+        assert sorties[0][0] == "chat_move"
+        assert [s for s in sorties if s[0] in ("animation", "audio")] == attendu
+
+
 def test_coupe_par_la_page_aucun_false_de_plus():
     out = jouer(repos(), 9.0, [(7.0, lambda s, t: s.sur_animation_state("", t))])
     assert animations(out) == [(6.0, "begaiement")]
