@@ -176,6 +176,24 @@ def test_random_dict_received_while_random_active_is_ignored():
     assert servo.random_move_max == 95
 
 
+def test_figer_garde_la_derniere_cible_publiee_et_oublie_celle_en_attente():
+    servo = ServoSim(default_pos=50, now_ms=0)
+    servo.update(80, now_ms=0)
+    assert servo.tick(now_ms=100) == 80.0
+    servo.update(20, now_ms=150)      # pas encore publiée quand l'arrêt tombe
+    servo.figer()
+    assert servo.position == 80.0
+    assert servo.tick(now_ms=200) is None
+
+
+def test_figer_sort_du_mode_aleatoire():
+    servo = ServoSim(default_pos=50, now_ms=0)
+    servo.update({"mode": "random", "random move min": 60, "random move max": 95,
+                  "random time min": 100, "random time max": 100}, now_ms=0)
+    servo.figer()
+    assert servo.tick(now_ms=5000) is None
+
+
 # ======================================================================
 # Mapping consigne 0-99 -> radians
 # ======================================================================

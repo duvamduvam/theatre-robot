@@ -158,7 +158,8 @@ dies mid-animation, wheels stop and servos return to rest.
 - Wheels-path changes: simulation first, then the camera protocol (wheels off
   the ground) before any ground use. The drive chain contract is frozen.
 - `e_stop` currently has NO publisher (mux lock is declared but sourceless) —
-  the deadman is the effective safety net. See `interfaces.md`.
+  the deadman is the effective safety net. `animations_node` and `servo_node`
+  already obey it (T177). See `interfaces.md`.
 - Face LED wiring (mouth serpentine entering bottom-right, eyes 384/448,
   bottom row and eyes mounted upside down) was established physically with the
   calibration test patterns on 2026-07-11 and is LOCKED by

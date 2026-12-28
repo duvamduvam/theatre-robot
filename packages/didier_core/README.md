@@ -32,6 +32,10 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
 - **Fin d'une séquence** : jouée jusqu'au bout, elle arrête toutes les pistes, puis émet une fois les
   sons pas encore partis (keyframe à 100 % de la durée, T178). Les autres pistes ne sont pas soldées :
   leur keyframe à 100 % peut ne jamais partir. Séquence coupée ou remplacée : rien de plus n'est émis.
+- **Arrêt d'urgence** (`e_stop`, `std_msgs/Bool`, T177) : à vrai, `animations_node` coupe la séquence en
+  cours et refuse les suivantes ; chaque `servo_node` se fige (PWM maintenu) et ignore tout ordre. À la
+  levée, rien ne bouge avant un ordre neuf. Aucun éditeur à ce jour (W1). En sim, `servos_sim_node`
+  (`didier_sim`) suit la même règle, à la dernière cible envoyée (il n'a pas de rampe).
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue
