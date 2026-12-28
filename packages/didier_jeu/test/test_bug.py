@@ -1415,6 +1415,63 @@ def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
         '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']
 
 
+# ================================================================ dire vrai (T192)
+# Mutations à voir rougir : le texte tu, ou dit sous le verrou ; le verrou des bugs levé sans go ; la cause du curseur
+# oubliée, ou gardée après un autre ordre.
+def coupures(sorties):
+    return [s[2]["pourquoi"] for s in sorties if s[0] == "journal" and s[1] == "annulation"]
+
+
+def test_route_off_stop_vocal_route_on_curseur_la_page_dit_que_les_bugs_attendent_le_go():
+    sel = en_marche()
+    sel.sur_route_cause("cmd", 1.0)
+    sel.sur_route_state("off", 1.0)
+    sel.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 2.0)
+    sel.sur_seance(DAVID_ARRETE, 2.1)
+    dit = sel.intention(2.5)        # sous le verrou, « arrêté jusqu'au go » est déjà sur la page
+    assert (dit["verrou"], dit["pourquoi"]) == (True, "David « stop » : arrêté jusqu'à son go")
+    sel.sur_route_state("on", 3.0)
+    curseur(sel, 4.0, valeur=0.5)
+    sel.sur_seance(EN_ROUTE, 4.1)
+    dit = sel.intention(5.0)
+    assert (dit["verrou"], dit["pourquoi"]) == (
+        False, "bugs retenus : dire GO — David « stop » : arrêté jusqu'à son go")
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 30.0)        # toujours retenus : le dire ne lève rien
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False)
+    assert coupures(sorties) == ["BUG JOUÉ coupé : David l'a arrêté : son go d'abord"]
+    sel.sur_animation_state("", 30.1)
+    sel.sur_chat_move_bouche({"cmd": "go", "origine": "david"}, 31.0)
+    assert sel.intention(31.0)["pourquoi"] == "David « go »"
+
+
+@pytest.mark.parametrize("ordres,raison", [
+    ([lambda s, t: curseur(s, t, valeur=0.4)], "David a bougé le curseur de vitesse"),
+    ([lambda s, t: s.sur_route_off(t)], "un stop ou un ordre est arrivé"),
+    ([lambda s, t: curseur(s, t, valeur=0.4), lambda s, t: s.sur_route_off(t)], "un stop ou un ordre est arrivé"),
+], ids=["curseur", "route_off", "curseur_puis_route_off"])
+def test_un_bug_clique_juste_apres_un_ordre_est_coupe_pour_la_vraie_raison(ordres, raison):
+    sel = repos(allume=False)
+    for i, ordre in enumerate(ordres):
+        ordre(sel, 10.0 + i / 10)
+    sel.vider_sorties()
+    sel.sur_animation_state("coupure", 10.8)
+    sorties = sel.vider_sorties()
+    assert sorties[0] == ("animation", False) and coupures(sorties) == [f"BUG JOUÉ coupé : {raison}"]
+
+
+def test_son_bug_coupe_par_le_curseur_dit_le_curseur():
+    sel = lancer(repos())
+    sel.sur_animation_state("begaiement", 6.02)
+    sel.vider_sorties()
+    curseur(sel, 7.0, valeur=0.4)
+    sel.tick(7.1)
+    assert coupures(sel.vider_sorties()) == [
+        "BUG JOUÉ coupé : David a bougé le curseur de vitesse → il arrête de jouer un faux bug (il bute sur une "
+        "syllabe et tout son corps bute avec, deux fois)"]
+
+
 # ================================================================ curseur de vitesse à 0 : aucun bug (R10) [sécurité]
 @pytest.mark.parametrize("route", ["on", "arrived", "off"])
 def test_curseur_a_0_un_bug_de_la_page_est_coupe_des_qu_il_est_vu(route):
