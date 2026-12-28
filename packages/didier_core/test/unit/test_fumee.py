@@ -435,7 +435,7 @@ def test_les_compteurs_gravees_sont_ceux_des_scripts_de_verification():
     # validate-corps-sur.sh (CS, A0-4) : 25 verdict() étiquetés CS1a … CS13, dans l'ordre de la spec §8.5 ;
     # T90-a (07/12) : + CS14a-c (cercle de pivot) et CS15 (impasse de la table basse rejouée) = 29, dans
     # corps_sur_pivot.py, appelé par le script après CS13 (cliquet de taille).
-    cs = (SCRIPTS / "validate-corps-sur.sh").read_text(encoding="utf-8")
+    cs = (SCRIPTS / "corps_sur_banc.py").read_text(encoding="utf-8")   # lancé par validate-corps-sur.sh (D32)
     assert "import corps_sur_pivot" in cs.split('if faire("CS13")')[1]
     cs += (SCRIPTS / "corps_sur_pivot.py").read_text(encoding="utf-8")
     assert re.findall(r'^\s*verdict\(.*?f"(CS\d+[a-d]?) ', cs, re.M | re.S) == [

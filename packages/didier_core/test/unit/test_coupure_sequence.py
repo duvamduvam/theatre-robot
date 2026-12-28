@@ -81,7 +81,7 @@ def corps(monkeypatch):
     monkeypatch.setitem(m_servo.config, m_servo.I2C_ENABLED, True)
     servos = {}
     for i, (nom, (defaut, _)) in enumerate(SERVOS.items()):
-        banc.parametres.update({"name": nom, "head pwm nb": i, "default_pos": defaut, "max_pos": 180})
+        banc.parametres.update({"name": nom, "head_pwm_nb": i, "default_pos": defaut, "max_pos": 180})
         servos[nom] = m_servo.ServosNode()
     return Corps(horloge, m_anim.AnimationsNode(), servos)
 

@@ -35,7 +35,7 @@ class Enregistreur:
 def module(monkeypatch):
     banc = rclpy_factice.installer(monkeypatch)
     # Ce que le launch passe au nœud du cou (didier_bringup/launch/robot_app.launch.py).
-    banc.parametres.update({"name": "neck", "head pwm nb": 3, "default_pos": 50, "max_pos": 180})
+    banc.parametres.update({"name": "neck", "head_pwm_nb": 3, "default_pos": 50, "max_pos": 180})
     m = banc.importer("didier_core.nodes.servo_node")
     monkeypatch.setattr(m.logging.config, "dictConfig", lambda conf: None)    # aucun fichier de journal
     monkeypatch.setattr(m, "Servo", Enregistreur)
@@ -55,7 +55,7 @@ def test_quatre_parametres_declares_par_leur_type(module, monkeypatch):
     monkeypatch.setattr(module.Node, "declare_parameter",
                         lambda self, nom, defaut: (appels.append((nom, defaut)), declarer(self, nom, defaut)))
     module.ServosNode()
-    assert appels == [("name", "STRING"), ("head pwm nb", "INTEGER"), ("default_pos", "INTEGER"),
+    assert appels == [("name", "STRING"), ("head_pwm_nb", "INTEGER"), ("default_pos", "INTEGER"),
                       ("max_pos", "INTEGER")]
 
 

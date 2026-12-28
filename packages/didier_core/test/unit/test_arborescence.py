@@ -842,7 +842,7 @@ SIM_A_PLAT = sorted([# 25/12 (B2 bis) : les verdicts purs de l'épreuve des bugs
                      # 21/11 (A0-4) : contrôle de fumée « corps sûr du bringup armé ».
                      "corps_sur_bringup.py",
                      # 07/12 (T90-a) : CS14 et CS15 de validate-corps-sur.sh (cliquet de taille).
-                     "corps_sur_pivot.py",
+                     "corps_sur_pivot.py", "corps_sur_banc.py",
                      "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
                      # 17/12 : surcouche « muet » des séances jouées au bureau (faux arecord et aplay).
                      "docker-compose.muet.yml",
