@@ -285,11 +285,13 @@ def test_pivot_calage_abandon_stalled():
         g.update_pose(0.0, 0.0, 0.0, t)      # coincé : la pose ne tourne pas
         reasons.append(g.tick(t, 1.0).reason)
     assert reasons[:3] == ["ok", "ok", "ok"] and "stalled" in reasons and g.phase == ABORTED
-    # |ω| ≤ 0,2 (fader bas, plancher 0,15) : pas de calage, le délai de 15 s couvre
+    # Fader bas (plancher 0,15) : calé aussi (T146 ; avant, les 15 s du délai)
     h = _m(GAUCHE)
-    for t in range(10, 3000, 100):
+    for t in range(10, 2010, 100):
         h.update_pose(0.0, 0.0, 0.0, t)
         assert h.tick(t, 0.1).reason == "ok"
+    h.update_pose(0.0, 0.0, 0.0, 2010)
+    assert _r(h.tick(2010, 0.1)) == (0.0, 0.0, ABORTED, "stalled")
 
 
 def test_pivot_qui_tourne_ne_cale_pas():

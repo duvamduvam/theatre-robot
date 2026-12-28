@@ -392,13 +392,13 @@ def test_banc_15_11_approche_108_s_puis_tour_boucle():
 
 
 def test_approche_infinie_abandon_par_delai_d_approche():
-    # Didier n'avance jamais (fader bas, sous le seuil de calage) : abandon au
-    # budget d'approche, 202,398750 s après l'ordre, zéro franc.
+    # Didier n'approche jamais : il se dandine (0,06 rad, une seconde sur deux ; figé, il
+    # calerait en 2 s, T146). Abandon au budget d'approche, 202,398750 s après l'ordre, zéro franc.
     g = GotoManeuver(BANC, 0)
     g.update_pose(14.0, 0.0, 0.0, 0)
     assert g.tick(100, 0.1).phase in (ALIGN, DRIVE)
     for t in range(200, 202300, 100):
-        g.update_pose(14.0, 0.0, 0.0, t)
+        g.update_pose(14.0, 0.0, 0.06 * (t // 1000 % 2), t)
         assert g.tick(t, 0.1).reason == "ok"
     g.update_pose(14.0, 0.0, 0.0, 202398)
     assert g.tick(202398, 0.1).reason == "ok"
@@ -407,8 +407,8 @@ def test_approche_infinie_abandon_par_delai_d_approche():
 
 
 def test_orbite_bloquee_abandon_par_delai_d_orbite():
-    # Entrée sur le cercle à t = 50 s (après une approche), puis plus rien ne
-    # tourne : abandon 191,946891 s après l'ENTRÉE, pas après l'ordre.
+    # Entrée sur le cercle à t = 50 s (après une approche), puis il ne tourne
+    # que de 0,1 rad (figé, il calerait, T146) : abandon 191,946891 s après l'ENTRÉE, pas après l'ordre.
     g = GotoManeuver(GAUCHE, 0)
     g.update_pose(5.0, 0.0, math.pi, 0)
     assert g.tick(100, 0.1).phase == DRIVE          # face à E (2 ; 0) : pas de pivot
@@ -416,7 +416,7 @@ def test_orbite_bloquee_abandon_par_delai_d_orbite():
     g.update_pose(entree[0], entree[1], math.pi, 50000)   # arrivé en E à 50 s
     assert g.tick(50000, 0.1).phase == ORBIT
     assert g.orbit_timeout_s == pytest.approx(185.663706, abs=1e-6)
-    g.update_pose(entree[0], entree[1], math.pi, 235663)
+    g.update_pose(entree[0], entree[1], math.pi - 0.1, 235663)
     assert g.tick(235663, 0.1).reason == "ok"
     g.update_pose(entree[0], entree[1], math.pi, 235664)
     assert _r(g.tick(235664, 0.1)) == (0.0, 0.0, ABORTED, "timeout")
