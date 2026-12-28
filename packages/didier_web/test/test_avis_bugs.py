@@ -136,3 +136,14 @@ def test_api_avis_de_la_version_courante_et_registre_illisible(tmp_path):
     registre.write_text("{")
     page = lecture_donnees.bugs_joues(tmp_path, "/absent")
     assert len(page["acceptes"]) == 9 and page["avis_erreur"].startswith("Expecting property name")
+
+
+@node
+def test_les_danses_vont_dans_l_onglet_choregraphies():
+    r = jouer("""
+      $("groupe-danses").appendChild = (e) => { $("groupe-danses").children.push(e); };
+      servi = page(null); servi.acceptes.push({ ...bug("danse_reality", null), danse: true }); await installerBugs();
+      vus.push($("groupe-bugs").children.map((c) => c.children[0].textContent),
+               $("groupe-danses").children.map((c) => c.children[0].textContent));
+    """)
+    assert r["vus"] == [["Tic", "Coupure"], ["Reality"]]

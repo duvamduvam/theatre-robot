@@ -108,10 +108,11 @@
          data-onglet sur un bloc = les onglets où il paraît (scene_onglets.js). La pastille dit
          qu'il s'y passe quelque chose : réplique non lue, corps sûr en alerte. STOP, GO et la
          route n'y sont jamais : ils restent sous l'image.
-         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer et Bugs. -->
+         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer, Bugs et Chorégraphies. -->
     <nav id="scene-onglets" class="scene-onglets" role="tablist" aria-label="Panneau">
       <button type="button" role="tab" data-onglet-cible="jouer" aria-selected="true">Jouer</button>
       <button type="button" role="tab" data-onglet-cible="bugs" aria-selected="false">Bugs</button>
+      <button type="button" role="tab" data-onglet-cible="danses" aria-selected="false">Chorégraphies</button>
       <button type="button" role="tab" data-onglet-cible="reglages" data-config aria-selected="false">Réglages</button>
       <button type="button" role="tab" data-onglet-cible="coulisses" data-config aria-selected="false">Coulisses</button>
       <button type="button" role="tab" data-onglet-cible="technique" data-config aria-selected="false">Technique</button>
@@ -124,7 +125,7 @@
          reste DEUX boutons (contrôle segmenté) : le segment allumé est l'ÉTAT RÉEL,
          qui arrive avec 2 s de retard -- un interrupteur enverrait l'inverse de ce
          qu'on veut (même raison que STOP/GO distincts, revue A1). -->
-    <details id="scene-preparer" class="scene-rail" data-onglet="bugs reglages" open>
+    <details id="scene-preparer" class="scene-rail" data-onglet="bugs danses reglages" open>
       <summary class="scene-rail-titre">Préparer</summary>
       <!-- Un <details> n'applique pas display:flex à son contenu : d'où ce corps. -->
       <div class="scene-rail-corps">
@@ -203,6 +204,17 @@
         <p id="bugs-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour jouer un bug.</p>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
+      </div>
+
+      <!-- Chorégraphies (28/12, demande de David) : les bugs joués de type « danse », mêmes boutons,
+           même avis, à part. En simulation seulement (le robot les refuse, bugs_joues.bloque_hors_sim). -->
+      <div id="scene-danses" class="scene-groupe" data-onglet="danses">
+        <div class="scene-groupe-tete">
+          <h2>Chorégraphies</h2>
+          <button id="danses-couper" type="button" title="arrêter la danse en cours (animation false) et sa musique">Couper</button>
+        </div>
+        <p id="danses-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour lancer une danse.</p>
+        <span id="groupe-danses" class="scene-boutons scene-grille2"></span>
       </div>
 
       </div>

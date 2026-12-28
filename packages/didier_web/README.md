@@ -119,11 +119,11 @@ ne fait que relayer, `data_edit_node` juge et écrit.
 - **À gauche, la scène** : l'image au format des caméras (4/3), aussi grande que l'écran le permet, les
   autres vues en vignettes. Dessous, la barre de jeu : ce que Didier fait, la route et sa vitesse, GO et STOP.
   Elle reste visible quel que soit l'onglet (test `test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route`).
-- **À droite, cinq onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, souffler, consigne),
-  **Bugs**, **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
+- **À droite, six onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, souffler, consigne),
+  **Bugs**, **Chorégraphies** (les danses, sim seulement), **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
   en scène, régisseur), **Technique** (audio, oreille, éditeur, liaison).
-- **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer** et **Bugs**, et sous Bugs un gros bouton ▶
-  par bug et « Couper ». Ouvert, paraissent Réglages, Coulisses, Technique, et sous chaque bug son avis et sa
+- **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer**, **Bugs** et **Chorégraphies**, et sous ces
+  deux-là un gros bouton ▶ par bug ou par danse et « Couper ». Ouvert, paraissent Réglages, Coulisses, Technique, et sous chaque bug son avis et sa
   note. Un bloc se range derrière ⚙ avec `data-config`. L'alerte du corps sûr ouvre ⚙ d'elle-même au clic.
 - Un onglet fermé prévient : pastille bleue sur Jouer (réplique non lue), rouge sur Réglages quand le corps sûr
   est en alerte, et la même alerte en clair sous l'image.
@@ -154,7 +154,7 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
 - Relevé en le faisant : `scan` et `transfer` ne montrent jamais leur arc-en-ciel (brique de
   durée nulle) ; `trip` reste 10 s sur `sea colorcycle`, identique à `color cycle`.
 
-**Bugs joués** (onglet « Bugs ») : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
+**Bugs joués** (onglet « Bugs » ; ceux de type `danse` dans « Chorégraphies », mêmes boutons) : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
 qui publie `animation` <id> ; « Couper » publie `animation` false. Infobulle : ce que le public
 voit, durée, mention « vrai robot : après le protocole caméra », réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
 **« Bugs tout seuls : ÉTEINTS / ALLUMÉS »** (25/12, sim seulement) : l'interrupteur du sélecteur, envoyé

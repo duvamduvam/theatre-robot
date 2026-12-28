@@ -820,7 +820,7 @@ def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     onglets = re.findall(r'data-onglet-cible="(\w+)"', _lire("scene.html"))
-    assert onglets == ["jouer", "bugs", "reglages", "coulisses", "technique"]
+    assert onglets == ["jouer", "bugs", "danses", "reglages", "coulisses", "technique"]
     assert analyse.vises == set(onglets)
     for nom in ("stop", "go", "route", "scene-vitesse", "scene-arret-vocal", "scene-alerte-corps", "scene-media"):
         assert analyse.sous_onglet[nom] is False, nom

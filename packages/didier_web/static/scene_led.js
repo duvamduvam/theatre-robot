@@ -67,12 +67,14 @@ liaison.surLumieres = recevoirLumieres;
 // --- Bugs joués (lot I0) : jeu manuel pour le visuel de David ----------------------------
 // Liste lue sur GET /api/bugs-joues (bugs ACCEPTÉS par le contrat, refusés avec raisons) ;
 // chaque bouton publie `animation` <id> (bouton catalogue). Aucun sélecteur ici (lot I1).
+// Les danses (bug.danse) ont leur onglet, « Chorégraphies » ; le reste leur est commun.
 // Sous chaque bug, l'avis de David (lot B2 bis) : « Garder » / « À refaire » et une note, envoyés
 // par le type avis_bug (sim seulement). L'état affiché vient du REGISTRE relu, jamais du clic.
 const BUG_NOTE_MAX = 120;   // bugs_joues.NOTE_MAX_CHARS (égalité gravée par test)
 const AVIS_LIBELLES = { garder: "garder", a_refaire: "à refaire" };
 // Noms affichés (les ids sont sans accent) ; un bug absent d'ici montre son id.
 const NOMS_BUGS = { begaiement: "Bégaiement", coupure: "Coupure", court_circuit: "Court-circuit",
+                    danse_reality: "Reality", danse_staying_alive: "Stayin' Alive",
                     faux_redemarrage: "Faux redémarrage", mise_a_jour: "Mise à jour",
                     tete_figee: "Tête figée", tic: "Tic" };
 const avisBugs = {};        // id -> { carte, etat, note, saisie, lu }
@@ -140,6 +142,7 @@ function afficherAvisBugs(inventaire) {
 // Boutons : en sim seulement (hello.validation_sim), inertes en lecture seule. La note reste lisible.
 function majAvisBugs() {
   $("bugs-main").hidden = state.isWriter;
+  $("danses-main").hidden = state.isWriter;
   Object.values(avisBugs).forEach((vue) => {
     vue.saisie.hidden = !state.validationSim;
     vue.note.readOnly = !state.validationSim || !state.isWriter;
@@ -163,12 +166,12 @@ async function surVerdictBug(v) {
 }
 
 async function installerBugs() {
-  $("bugs-couper").addEventListener("click", () => {
+  [$("bugs-couper"), $("danses-couper")].forEach((couper) => couper.addEventListener("click", () => {
     if (state.isWriter) {
-      envoyerSaisie("animation", false, $("bugs-couper"));
+      envoyerSaisie("animation", false, couper);
       envoyerCmd("audio", "stop");   // un son qui déborde de sa séquence finie (B2a)
     }
-  });
+  }));
   let inventaire;
   try {
     inventaire = await lireBugs();
@@ -176,14 +179,13 @@ async function installerBugs() {
     logErreur("liste des bugs joués illisible : " + e.message);
     return;
   }
-  const groupe = $("groupe-bugs");
   inventaire.acceptes.forEach((bug) => {
     const btn = creerBoutonCatalogue("animation", bug.id, NOMS_BUGS[bug.id] || bug.id.replaceAll("_", " "));
     btn.title = bug.desc + " — " + bug.duree_s + " s"
         + (bug.danse ? " ; danse, en simulation seulement" : bug.apres_protocole_camera ? " ; vrai robot : après le protocole caméra" : "")
         + (bug.direction ? " ; ensuite : « " + bug.direction + " »" : "");
     btn.disabled = !state.isWriter;
-    groupe.appendChild(creerAvisBug(bug, btn));
+    $(bug.danse ? "groupe-danses" : "groupe-bugs").appendChild(creerAvisBug(bug, btn));
   });
   afficherAvisBugs(inventaire);
   majAvisBugs();
