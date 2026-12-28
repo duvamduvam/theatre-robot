@@ -106,6 +106,8 @@ def garder(cle):
 
 def sur_joints(m):
     t = time.monotonic()
+    if tours:
+        tours[-1][2] += 1
     if not releve.joints or t - releve.joints[-1][0] >= 0.02:
         releve.joints.append((t, {n: math.degrees(p) for n, p in zip(m.name, m.position)
                                   if n in v.ARTICULATIONS}))
@@ -174,13 +176,24 @@ def lire_journal():
         if " ERROR " in ligne:
             releve.erreurs.append((t, ligne))
 
+tours = []               # [seconde, tours de boucle, joint_states reçus, plus long tour (s)] : l'épreuve suit-elle ?
+
+def compter(debut_tour):
+    fin_tour = time.monotonic()
+    if not tours or tours[-1][0] != int(fin_tour):
+        tours.append([int(fin_tour), 0, 0, 0.0])
+    tours[-1][1] += 1
+    tours[-1][3] = max(tours[-1][3], fin_tour - debut_tour)
+
 def tourner(secondes, fini=None, chaque=None):
     """Écoute `secondes` au plus ; rend True dès que `fini()` l'est."""
     fin = time.monotonic() + secondes
     prochain = 0.0
     while time.monotonic() < fin:
+        debut_tour = time.monotonic()
         rclpy.spin_once(node, timeout_sec=0.01)
         lire_journal()
+        compter(debut_tour)
         if chaque and time.monotonic() >= prochain:
             chaque()
             prochain = time.monotonic() + 0.5
@@ -274,6 +287,8 @@ def attendre_qu_il_roule(secondes=60.0):
         for t, a, _ in releve.vitesses:
             if t >= t0:
                 par_s.setdefault(int(t - t0), []).append(a)
+        print("  l'épreuve, par seconde, tours/joint_states/plus long tour (ms) : " + " ".join(
+            "%d/%d/%.0f" % (n, j, 1000 * d) for _, n, j, d in tours[-20:]), flush=True)
         banc_faux("Didier ne roule pas sur sa route (route_state %r, verrou %r ; par seconde, mesures:vx min %s)"
                   % (dit.get("route"), verrou(),
                      " ".join("%d:%.2f" % (len(par_s.get(i, [])), min(par_s.get(i, [0.0])))
@@ -343,6 +358,8 @@ else:
     jouer_route(nom, t_halte)
     juge("B8 il pile (seul, %s)" % nom, v.b8_il_pile(releve, nom, t_halte, v.pivots(sequences[nom])[0][0]))
 console(cmd="bugs_seuls", actif=False)
+print("  l'épreuve suit : %s tours par seconde (médiane), %s au pire" % (
+    sorted(n for _, n, _, _ in tours)[len(tours) // 2], min(n for _, n, _, _ in tours[1:-1])), flush=True)
 
 court = min(ids, key=duree.get)
 attendre_qu_il_roule()
