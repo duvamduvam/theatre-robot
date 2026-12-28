@@ -190,9 +190,8 @@
 
       <!-- Bugs joués (lot I0, étude improvisation §2) : un bouton par bug ACCEPTÉ par le
            contrat (GET /api/bugs-joues), qui le joue tout de suite (`animation` <id>) pour le
-           visuel de David ; « Couper » = `animation` false. « Bugs tout seuls » : l'interrupteur
-           du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
-           boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
+           visuel de David ; « Couper » = `animation` false. L'IMPRO éteinte (panneau « Jeu »)
+           ne les empêche pas. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
            sur le vrai robot. Sous chaque bug, l'avis de David (lot B2 bis) : état, note,
            « Garder » / « À refaire » (sim seulement), créés par scene_led.js et rangés derrière ⚙. -->
       <div id="scene-bugs" class="scene-groupe" data-onglet="bugs">
@@ -200,7 +199,6 @@
           <h2>Bugs joués</h2>
           <button id="bugs-couper" type="button" title="arrêter la séquence en cours (animation false)">Couper</button>
         </div>
-        <button id="bugs-seuls" class="scene-repetition" data-config type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
         <p id="bugs-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour jouer un bug.</p>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
@@ -362,11 +360,14 @@
              il précède GO dans le document (ordre gravé par les tests), GO est
              remonté au-dessus par CSS. Lot L4c : la touche ALLUMÉE dit l'état (jeu_paire du
              `state`, jugé par le pont : didier_web/paire_jeu.py) — affichage seul, les deux
-             restent cliquables et le STOP part toujours pareil. -->
+             restent cliquables et le STOP part toujours pareil.
+             IMPRO (28/12) : l'unique interrupteur des initiatives de Didier, à part du STOP (bleu,
+             jamais rouge) ; il n'arrête pas les roues, et le STOP ne l'éteint pas. -->
         <div class="jeu-urgence">
           <button type="button" class="jeu-bouton jeu-stop" data-jeu="stop">STOP</button>
           <button type="button" class="jeu-bouton jeu-go" data-jeu="go">GO</button>
           <span id="jeu-paire" class="jeu-paire-texte"></span>
+          <button type="button" id="impro" title="Ce que Didier fait de lui-même : bugs, lubies, expressions, prises de parole. N'arrête pas les roues.">IMPRO ?</button>
         </div>
       </section>
     </section>

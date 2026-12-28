@@ -18,12 +18,15 @@ const JAUGES = [["ennui", "ennui"], ["curiosite", "curiosité"], ["lubie", "lubi
 const LIBELLE_ACTIONS = { rien: "Rien de spécial", accueil: "Accueille", aller_voir: "Va voir", approcher: "S'approche",
                           bouche: "Fait ce que tu dis", bug: "Joue un bug", degrade: "Mode dégradé", lubie: "Suit une lubie",
                           regarder: "Regarde", repartir: "Repart sur sa route", spontanee: "Prend la parole" };
+// Les causes d'une impro éteinte SANS que David l'ait demandé (theatre_contrats.impro.CAUSES) : le bouton
+// les dit ; « demarrage » et « cmd » n'apprennent rien.
+const CAUSES_IMPRO = { sans_superviseur: "personne ne surveille", e_stop: "arrêt d'urgence", corps_sur: "corps verrouillé" };
 // Témoin hors DOM : l'ack d'un battement flashe CET élément, pas le badge
 // d'écriture (sinon il clignoterait deux fois par seconde).
 const temoinPresence = document.createElement("span");
 // total : premier reste_ms vu pour une échéance (fin_prevue_ms) = durée de la
 // barre ; l'intention ne porte pas la durée totale de l'action.
-const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1, bugsSeuls: null };
+const jeu = { intention: null, recuA: 0, piste: null, objets: "", fin: null, total: 1, impro: null };
 // État du corps (lot S2a, 27/11) : corps/etat, latché, republié par le sélecteur au plus tard
 // toutes les 2 s, et son `t_ms` change à chaque publication. Le `state` du pont arrive toutes
 // les 2 s : un brut inchangé depuis CORPS_MUET_MS (péremption de 3 s du contrat + une période du
@@ -71,7 +74,7 @@ function afficherJeu(msg) {
     afficherJauges(intention.jauges || {});
   }
   afficherCorps(valeurTopic(msg.topics, "corps/etat"));
-  afficherBugsSeuls(intention);
+  afficherImpro(lireJson(valeurTopic(msg.topics, "jeu/impro_state")));
   afficherPaire(msg.jeu_paire);
   suivreStopJeu(brutIntention);
   const brutObjets = valeurTopic(msg.topics, "rehearsal/objects");
@@ -81,14 +84,14 @@ function afficherJeu(msg) {
   }
 }
 
-function afficherBugsSeuls(intention) {
-  // Interrupteur « Bugs tout seuls » : l'état vient du SÉLECTEUR (jeu/intention, bugs_seuls), jamais
-  // du clic. Jamais reçu, ou jeu muet (fraîcheur de la ligne « Corps ») : « ? ».
-  const dit = corpsFrais() && intention !== null && typeof intention === "object" ? intention.bugs_seuls : null;
-  jeu.bugsSeuls = typeof dit === "boolean" ? dit : null;
-  const bouton = $("bugs-seuls");
-  bouton.textContent = "Bugs tout seuls : " + (jeu.bugsSeuls === null ? "?" : jeu.bugsSeuls ? "ALLUMÉS" : "ÉTEINTS");
-  bouton.classList.toggle("bugs-allumes", jeu.bugsSeuls === true);
+function afficherImpro(etat) {
+  // STOP IMPRO (28/12) : l'état vient du SÉLECTEUR (jeu/impro_state), jamais du clic. Jamais reçu,
+  // illisible, ou jeu muet (fraîcheur de la ligne « Corps ») : « ? ».
+  const dit = corpsFrais() && etat !== null && typeof etat === "object" ? etat.impro : null;
+  jeu.impro = dit === "on" || dit === "off" ? dit : null;
+  const cause = jeu.impro === "off" && Object.hasOwn(CAUSES_IMPRO, etat.cause) ? " · " + CAUSES_IMPRO[etat.cause] : "";
+  $("impro").textContent = "IMPRO " + (jeu.impro === null ? "?" : jeu.impro === "on" ? "ALLUMÉE" : "ÉTEINTE") + cause;
+  $("impro").classList.toggle("impro-allumee", jeu.impro === "on");
 }
 
 function afficherPaire(paire) {
@@ -269,9 +272,9 @@ document.querySelectorAll(".jeu-bouton").forEach((bouton) => {
   bouton.addEventListener("click", () => envoyerJeu(bouton.dataset.jeu, bouton));
 });
 // Pas un « .jeu-bouton » : un interrupteur, pas un ordre. État inconnu : le clic éteint.
-$("bugs-seuls").addEventListener("click", () => {
+$("impro").addEventListener("click", () => {
   if (state.isWriter) {
-    envoyerSaisie("jeu/console", { cmd: "bugs_seuls", actif: jeu.bugsSeuls === false }, $("bugs-seuls"));
+    envoyerSaisie("jeu/impro", jeu.impro === "off" ? "on" : "off", $("impro"));
   }
 });
 // T56 : l'accusé du gros STOP suit APRÈS l'envoi (écouteurs posés après celui d'envoyerJeu, une

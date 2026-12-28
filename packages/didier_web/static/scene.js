@@ -131,7 +131,7 @@ liaison.surLiaison = () => {
   // Éditeur : « Charger » reste actif (lire ne demande pas l'écriture), pas les envois.
   document.querySelectorAll(".bouton-catalogue, #scene-form-texte button, "
       + "#scene-form-consigne button, #scene-vitesse, .jeu-bouton, #jeu-cible-va-la, "
-      + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, #editeur-image-envoyer, #bugs-couper, #danses-couper, #bugs-seuls, "
+      + "#editeur-envoyer, #editeur-rejouer, #editeur-valider-roues, #editeur-image-envoyer, #bugs-couper, #danses-couper, #impro, "
       + "#audio-tester, #audio-redetecter, .appareil-bouton")
     .forEach((el) => { el.disabled = !state.isWriter; });
   majEditeurVisible();

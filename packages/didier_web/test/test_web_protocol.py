@@ -98,7 +98,9 @@ def test_whitelist_est_l_union_spectacle_technique():
     assert WHITELIST_SPECTACLE == {"animation", "face", "audio", "robot_lights", "sono/audio"}
     assert WHITELIST_TECHNIQUE == {"relay", "neck", "left_eye", "right_eye", "left_arm",
                                     "right_arm", "gaze", "chat", "persona", "system",
-                                    "chat_text", "chat_instruction", "sono/relais"}
+                                    "chat_text", "chat_instruction", "sono/relais",
+                                    # STOP IMPRO (28/12, lot L1) : la commande, robot réel compris.
+                                    "jeu/impro"}
 
 
 def test_topics_lecture_jamais_publiables():
@@ -117,6 +119,8 @@ def test_topics_lecture_jamais_publiables():
                               "rehearsal/state", "camera_state", "camera_source_state",
                               "camera_sources", "jeu/intention", "rehearsal/objects",
                               "deploy_sha", "mission_state",
+                              # jeu/impro_state (28/12, lot L1) : STOP IMPRO, écrit par le sélecteur, LATCHÉ.
+                              "jeu/impro_state",
                               # corps_sur/etat (24/11, lot A0-5) : état du corps sûr, LATCHÉ.
                               "corps_sur/etat",
                               # corps/etat (27/11, lot S2a) : état du corps écrit par le sélecteur, LATCHÉ.
@@ -259,7 +263,7 @@ ORGANES_AVANT_L3A = [
 
 
 def test_stop_all_commands_liste_et_ordre_exacts():
-    assert stop_all_commands() == ORGANES_AVANT_L3A + [("sono/audio", "stop"), ("sono/relais", "stop")]
+    assert stop_all_commands() == ORGANES_AVANT_L3A + [("jeu/impro", "off"), ("sono/audio", "stop"), ("sono/relais", "stop")]
     assert stop_all_commands(False) == stop_all_commands()
 
 
@@ -270,7 +274,7 @@ def test_stop_all_commands_repetition_route_console_seance_avant_animation():
     assert stop_all_commands(True) == (
         [("route", "off"), ("jeu/console", {"cmd": "stop"}), ("rehearsal/cmd", "stop")]
         + ORGANES_AVANT_L3A
-        + [("sono/audio", "stop"), ("sono/relais", "stop")])
+        + [("jeu/impro", "off"), ("sono/audio", "stop"), ("sono/relais", "stop")])
     assert {"jeu/console", "route", "rehearsal/cmd"} <= WHITELIST_REPETITION
 
 
@@ -629,6 +633,8 @@ WHITELIST_BASE_GRAVEE = {
     "chat", "persona", "system", "chat_text", "chat_instruction",
     # Lot L3a (28/11) : ordres des appareils du registre (sono).
     "sono/audio", "sono/relais",
+    # Lot L1 (28/12) : STOP IMPRO.
+    "jeu/impro",
 }
 TOPICS_REPETITION_GRAVES = {"route", "route_speed", "rehearsal/cmd", "camera_enable",
                             "camera_source", "jeu/console",
@@ -981,11 +987,12 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     causes sont des pannes RÉELLES (lidar, arrêt d'urgence), jamais un tirage du régisseur.
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
-    jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe."""
+    jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe.
+    jeu/impro_state (28/12, lot L1) : l'interrupteur de David et la cause d'une extinction."""
     lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
-                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "jeu/intention",
-                           "mission_state",
+                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat",
+                           "jeu/impro_state", "jeu/intention", "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
     # Et aucun autre accès direct aux topics du message state.
     assert len(re.findall(r"msg\.topics", _lire_scene())) == len(lus)
@@ -1004,7 +1011,7 @@ def test_scene_publie_seulement_des_topics_de_la_whitelist_effective():
     # animation, face, robot_lights (L1d-3) : bouton « Rejouer » de l'éditeur.
     assert topics == {"chat", "persona", "chat_text", "chat_instruction",
                       "route", "route_speed", "rehearsal/cmd", "camera_enable", "camera_source",
-                      "jeu/console", "animation", "face", "robot_lights"}
+                      "jeu/console", "jeu/impro", "animation", "face", "robot_lights"}
     assert topics <= effective_whitelist(True)
 
 
@@ -1033,9 +1040,9 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
             # Panneau « Jeu » (lot A1) : ses boutons publient jeu/console via scene.js.
             if "jeu-bouton" in classes:
                 self.trouves.append((attrs.get("data-jeu"), sous_protection))
-            # Interrupteur « Bugs tout seuls » (25/12) : jeu/console aussi, dans un groupe visible partout.
-            if attrs.get("id") == "bugs-seuls":
-                self.trouves.append(("bugs-seuls", sous_protection))
+            # STOP IMPRO (28/12) : dans le panneau « Jeu », donc en simulation seulement.
+            if attrs.get("id") == "impro":
+                self.trouves.append(("impro", sous_protection))
 
         def handle_endtag(self, tag):
             for i in range(len(self.pile) - 1, -1, -1):
@@ -1046,11 +1053,10 @@ def test_scene_boutons_de_repetition_masques_par_defaut():
     analyse = Analyse()
     analyse.feed(_lire("scene.html"))
     # 3 route + 1 séance (« Finir » ; GO lance, 09/12) + 2 webcam + 2 source + 1 curseur + 7 boutons du panneau « Jeu »
-    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts) + l'interrupteur des bugs.
+    # (va là, joue avec, ignore, reviens, plus lent, STOP, GO — STOP et GO distincts) + l'interrupteur de l'impro.
     assert len(analyse.trouves) == 17
-    assert ("bugs-seuls", True) in analyse.trouves
-    assert [x[0] for x in analyse.trouves[-7:]] == ["va_la", "joue_avec", "ignore", "reviens",
-                                                    "plus_lent", "stop", "go"]
+    assert [x[0] for x in analyse.trouves[-8:]] == ["va_la", "joue_avec", "ignore", "reviens",
+                                                    "plus_lent", "stop", "go", "impro"]
     assert [x for x in analyse.trouves if not x[1]] == []
 
 
@@ -2394,7 +2400,7 @@ STOP_REPETITION = [
     ("route", '"off"'), ("jeu/console", '{"cmd": "stop"}'), ("rehearsal/cmd", '"stop"'),
     ("animation", "false"), ("audio", '"stop"'), ("face", '"stop"'), ("neck", '"stop"'),
     ("left_eye", '"stop"'), ("right_eye", '"stop"'), ("left_arm", '"stop"'), ("right_arm", '"stop"'),
-    ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
+    ("jeu/impro", '"off"'), ("sono/audio", '"stop"'), ("sono/relais", '"stop"'),
 ]
 STOP_SANS_REPETITION = [e for e in STOP_REPETITION if e[0] not in ("route", "jeu/console", "rehearsal/cmd")]
 SCENE_STOP_REPETITION = [("cmd_vel_web", (0.0, 0.0)), ("animation", "false"),
@@ -2547,6 +2553,7 @@ def test_pont_stop_all_arrete_la_sono_en_dernier_apres_les_roues(pont, monkeypat
     asyncio.run(pont.handle_client_message(noeud, {"clients": {}}, "c1", ws, '{"type":"stop_all"}'))
     assert envois == ["cmd_vel_web", ("animation", False), ("audio", "stop"), ("face", "stop"),
                       ("neck", "stop"), ("left_eye", "stop"), ("right_eye", "stop"), ("left_arm", "stop"),
-                      ("right_arm", "stop"), ("sono/audio", "stop"), ("sono/relais", "stop")]
+                      ("right_arm", "stop"), ("jeu/impro", "off"), ("sono/audio", "stop"),
+                      ("sono/relais", "stop")]
     assert ws.envoyes == [{"type": "ack", "topic": "stop_all", "rates": []}]
 
