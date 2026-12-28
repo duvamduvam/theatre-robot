@@ -33,7 +33,8 @@ sont décidés par director.VoiceMove et journalisés `voice_move` :
   ignored     -> avec sa raison (invalide, rebond — « go » seulement —,
                  arret_de_david, origine_inconnue, route_off_par_david,
                  cause_inconnue, etat_inconnu, deja_en_marche ; stop direct
-                 lu en retard : go_plus_recent).
+                 lu en retard : go_plus_recent ; « go » de David dit
+                 avant son dernier stop, relayé après : stop_plus_recent, T207).
 ORIGINE (lot S1, 25/11, spec-S1 §1 et §3, règle R1) : chaque demande est lue par
 chat_move.lire_chat_move (anciennes formes = « david ») et `voice_move` journalise
 son `origine` ; VoiceMove retient celle de l'arrêt vocal en cours. Un « stop »
@@ -144,7 +145,8 @@ from theatre_contrats.chat_move import (CHAT_MOVE_CURSEUR_CMD, CHAT_MOVE_FORWARD
                                         CHAT_MOVE_REPLY_HALTE_REFUSEE, CHAT_MOVE_REPLY_VALEUR,
                                         CHAT_MOVE_REPLY_CORPS_INDISPONIBLE, CHAT_MOVE_DEJA_LA, CHAT_MOVE_DEJA_LA_MODES,
                                         CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_TOUR_CMD,
-                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, lire_chat_move)
+                                        CHAT_MOVE_TURN_CMD, CHAT_MOVE_TURN_TO_CMD, CHAT_MOVE_DIT_A, Dates, dates,
+                                        lire_chat_move, lire_dit_a)
 from theatre_contrats.journal import JournalWriter, make_event
 
 from didier_corps_sur.reglages import ReglagesError, charger_reglages
@@ -157,7 +159,7 @@ from didier_rehearsal.decisions_gestes import (DERNIERE, ETAPE, GotoDecision, ca
                                               decide_tour, decide_turn, decide_turn_to, arret_aller_voir, objet_en_travers,
                                               flanc_corps_sur_m, garde_corps_sur_m, goto_order, move_reply, objects_payload,
                                               ordre_deja_la, rang_etape, refus_halte, BORD_DU_CHEMIN)
-from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, curseur_bouge, messages,
+from didier_rehearsal.director import (MESSAGE_TYPES, Director, GotoPolicy, VoiceMove, curseur_bouge, ordre_perime, messages,
                                       route_cmd_kind, speed_factor, speed_in_effect, stop_direct, vitesse_tenue)
 from didier_rehearsal.process_faults import ProcessFaultError, apply, find_pids, pause_bounded
 from didier_rehearsal.rehearsal_state import rehearsal_state
@@ -259,6 +261,9 @@ class DirectorNode(Node):
         self._curseur = self._initial_speed   # position du curseur au dernier geste de David (curseur_bouge)
         self._t_on = None   # instant de notre dernier « route on », None = aucun, ou déjà suivi d'un off redit
         self._t_go_david = None   # arrivée du dernier « go » de David traité (stop_direct)
+        self._go_david_dit = None    # heure où il a été dit, None = inconnue (T207)
+        self._stop_david = Dates()   # dernier « stop » de David lu en direct (ordre_perime)
+        self._stop_relaye = None     # heure d'émission du dernier que le sélecteur a relayé, donc lu
         # Relance sous arrêt (28/11) : True entre la cause latchée « boot » (route_driver
         # (re)né, à la vitesse de SON launch) et le premier état où il peut rouler (« on » ou
         # « goto ») — la vitesse tenue est rétablie au boot puis à CHAQUE état reçu entre-temps
@@ -611,11 +616,15 @@ class DirectorNode(Node):
         """La bouche en direct (T190 ; règle : director.stop_direct) : le seul « stop » de David, traité comme
         celui que le sélecteur relaie. Les deux arrivent d'ordinaire : le second redit le même arrêt."""
         try:
+            stop = dates(info)
+            dit = stop.arrive or stop.emis      # à NOTRE horloge, celle de dit_a
             effet = stop_direct(stringtime.decode_or_raw(msg.msg.strip(), topics.REHEARSAL_CHAT_MOVE),
-                                self._arrivee(info), self._t_go_david)
+                                self._arrivee(info), self._t_go_david, dit, self._go_david_dit)
         except Exception as e:   # un callback qui lève tue le node : jamais ici
             self.get_logger().error(f"stop direct {msg.msg!r} : {e!r}")
             return
+        if effet is not None and dit is not None:
+            self._stop_david = stop
         if effet == "arret":
             self._on_chat_move(msg, info)
         elif effet == "perime":
@@ -627,10 +636,22 @@ class DirectorNode(Node):
         sélecteur, sauf le « stop » de David, _on_stop_direct). Contrat (lot S1) : {"cmd", "origine"} ou un geste, lus par
         chat_move.lire_chat_move ; anciennes formes json.dumps("go"|"stop") et
         brut tolérés (salve de test à la main). Tout est journalisé `voice_move`,
-        ignorés compris. Un geste est d'abord jugé sur son origine (_geste_refuse)."""
+        ignorés compris. Un geste est d'abord jugé sur son origine (_geste_refuse) ; geste ou « go » de David,
+        sur l'heure où il l'a dit (director.ordre_perime, T207)."""
         try:
             raw = msg.msg.strip()
-            cmd, origine = lire_chat_move(stringtime.decode_or_raw(raw, topics.JEU_CHAT_MOVE))
+            demande = stringtime.decode_or_raw(raw, topics.JEU_CHAT_MOVE)
+            dit_a = lire_dit_a(demande)
+            if isinstance(demande, dict):       # la réponse redit la demande SANS son heure (appariée par égalité)
+                demande.pop(CHAT_MOVE_DIT_A, None)
+            cmd, origine = lire_chat_move(demande)
+            go_david = cmd == "go" and origine == CHAT_MOVE_ORIGINE_DAVID
+            if cmd == "stop" and dit_a is not None:
+                self._stop_relaye = dit_a
+            stop = self._stop_david
+            # Relayé, ce stop a été lu par le sélecteur : ce qui le suit ici a été décidé en le sachant.
+            lu = stop.emis is not None and stop.emis == self._stop_relaye
+            perime = not lu and ordre_perime(dit_a, stop.arrive or stop.emis)
             gestes = {CHAT_MOVE_GOTO_CMD: self._aller_voir, CHAT_MOVE_TURN_CMD: self._geste,
                       CHAT_MOVE_FORWARD_CMD: self._geste, CHAT_MOVE_TOUR_CMD: self._tour_de,
                       CHAT_MOVE_TURN_TO_CMD: self._tourner_vers}
@@ -639,12 +660,15 @@ class DirectorNode(Node):
                 if not self._corps_indisponible(cmd, origine):
                     self._halte(cmd, origine)
             elif geste is not None:
-                if not self._geste_refuse(cmd, origine) and not self._corps_indisponible(cmd, origine):
+                if not self._geste_refuse(cmd, origine, perime) and not self._corps_indisponible(cmd, origine):
                     geste(cmd)
+            elif go_david and perime:
+                self.log("voice_move", {"cmd": cmd, "origine": origine, "effect": "ignored",
+                                        "reason": "stop_plus_recent"})
             else:
                 self._voice_move(cmd, origine)   # tout autre objet JSON : « invalide », journalisé
-                if cmd == "go" and origine == CHAT_MOVE_ORIGINE_DAVID:
-                    self._t_go_david = self._arrivee(info)
+                if go_david:
+                    self._t_go_david, self._go_david_dit = self._arrivee(info), dit_a
         except Exception as e:   # un callback qui lève tue le node : jamais ici
             self.get_logger().error(f"chat_move {msg.msg!r} : {e!r}")
         # Y compris après un échec de publication : l'arrêt vocal a pu être
@@ -654,11 +678,11 @@ class DirectorNode(Node):
     def _en_seance(self) -> bool:
         return self.director.started and not self.director.ended
 
-    def _geste_refuse(self, intent: dict, origine) -> bool:
-        """Geste d'origine « didier » hors séance ou sous un arrêt de David (VoiceMove.
-        geste_refuse, lot S1 R1) : journalisé sous le nom de la commande et répondu au chat
+    def _geste_refuse(self, intent: dict, origine, perime: bool) -> bool:
+        """Geste de David dit avant son dernier stop (`perime`, T207), ou geste d'origine « didier » hors
+        séance ou sous un arrêt de David (VoiceMove.geste_refuse, lot S1 R1) : journalisé sous le nom de la commande et répondu au chat
         (sinon Didier affirmerait le geste). -> True si refusé."""
-        raison = self.voice.geste_refuse(origine, self._en_seance())
+        raison = "arret_de_david" if perime else self.voice.geste_refuse(origine, self._en_seance())
         if raison is None:
             return False
         self.log(intent["cmd"], {"effect": raison, "origine": origine})
@@ -1103,7 +1127,8 @@ class DirectorNode(Node):
         fader). Ne doit jamais faire échouer l'appelant (révocation, voix)."""
         try:
             payload = rehearsal_state(self.director.started, self.director.ended,
-                                      self.voice.hold_before is not None, self._curseur == 0)
+                                      self.voice.hold_before is not None, self._curseur == 0,
+                                      self.voice.hold_origine not in (None, CHAT_MOVE_ORIGINE_DIDIER))
             if payload == self._last_state:
                 return
             self.pub_state.publish(StringTime(msg=payload, time=0, anim=False))

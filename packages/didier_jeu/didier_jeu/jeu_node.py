@@ -14,7 +14,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         route_driver est mort, T195), chat_state (latché : pas de bug joué pendant qu'il
         parle ou réfléchit, lot I1b), route_state et route_state_cause (latchés),
         rehearsal/state (latché : la séance du régisseur ; hors séance ou état inconnu,
-        aucune initiative de mouvement — règle R2 du lot S1),
+        aucune initiative de mouvement — règle R2 du lot S1 ; sous un arrêt de David, aucun
+        bug joué, T194 et T207),
         route_goto_result, rehearsal/chat_move_reply (réponse du régisseur à un
         geste ; les nôtres y reviennent aussi, filtrées par `source`),
         animation_state (latché), scene/objets (latché, le tableau des objets du
@@ -24,7 +25,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David),
         ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre).
-Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3),
+Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3 ; les ordres de David
+        y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
         animation (nom de séquence ; false : bug joué coupé), look (« regarder », gaze_follower),
@@ -56,6 +58,7 @@ from didier_rehearsal.contracts import (ODOM_TOPIC, ROUTE_CMD_TOPIC, ROUTE_GOTO_
 from didier_rehearsal.director import route_cmd_kind
 from theatre_contrats import objets as tableau_objets
 from theatre_contrats import stringtime, topics, tour_spontane
+from theatre_contrats.chat_move import dates
 
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
@@ -168,8 +171,9 @@ def main(args=None):
 
             self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
             self.create_subscription(StringTime, topics.REHEARSAL_POI_EVENT, self._json(self.sel.sur_poi_event), 10)
-            self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE, self._json(self.sel.sur_chat_move_bouche), 10)
-            self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console), 10)
+            self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE,
+                                     self._json(self.sel.sur_chat_move_bouche, date=True), 10)
+            self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console, date=True), 10)
             # Proposition du régisseur (lot S4-d, T111) : le payload BRUT, décodé par le contrat
             # (theatre_contrats.impro.decoder_proposition) ; seule « s_arreter » est retenue.
             self.create_subscription(StringTime, topics.JEU_PROPOSITION,
@@ -236,18 +240,19 @@ def main(args=None):
             return ids
 
         # --- entrées ------------------------------------------------------
-        def _json(self, handler, brut=False):
+        def _json(self, handler, brut=False, date=False):
             """Callback StringTime -> handler(valeur JSON ou brute, now) ; `brut` : le texte
-            du message tel quel (le handler décode par son contrat). Un callback qui lève
+            du message tel quel (le handler décode par son contrat) ; `date` : ses heures en
+            plus (chat_move.Dates, T207 ; rclpy ne donne `info` qu'à un callback à deux arguments). Un callback qui lève
             tuerait le node : jamais ici."""
-            def cb(msg):
+            def cb(msg, **heure):
                 try:
                     valeur = msg.msg if brut else stringtime.decode_or_raw(msg.msg.strip())
-                    handler(valeur, time.monotonic())
+                    handler(valeur, time.monotonic(), **heure)
                 except Exception as e:  # noqa: BLE001
                     self.get_logger().error(f"{handler.__name__} {msg.msg!r} : {e!r}")
                 self._vider()
-            return cb
+            return (lambda msg, info: cb(msg, dates=dates(info))) if date else cb
 
         def _on_box(self, msg):
             p = msg.point
