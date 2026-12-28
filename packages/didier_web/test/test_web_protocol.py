@@ -2036,6 +2036,17 @@ def test_scene_editeur_masque_par_defaut_dans_la_colonne_conversation():
     assert 'id="editeur-valider-roues" type="button" hidden' in html
 
 
+def test_scene_editeur_garde_sa_hauteur_et_le_panneau_defile():
+    """T215 : à 1300 × 800, audio et oreille dépliés, l'éditeur tombait à 172 px pour 493 de contenu."""
+    def regles(selecteur):
+        corps = re.findall(r"^" + re.escape(selecteur) + r" \{(.*?)\}", _lire("scene.css"), re.M | re.S)
+        assert len(corps) == 1, selecteur
+        return dict(re.findall(r"([\w-]+): ([^;]+);", corps[0]))
+
+    assert regles(".scene-editeur[open]") == {"flex": "1 0 auto"}      # grandit, ne rétrécit jamais
+    assert regles(".scene-conversation")["overflow-y"] == "auto"
+
+
 def test_scene_editeur_suit_le_hello_et_l_ecriture():
     js, commun = _lire_scene(), _lire("commun.js")
     assert "state.dataEdit = !!msg.data_edit;" in commun

@@ -129,6 +129,8 @@ ne fait que relayer, `data_edit_node` juge et écrit.
   est en alerte, et la même alerte en clair sous l'image.
 - La page restée ouverte pendant une relance de la sim redemande ses images dès que le serveur revient
   (`creerFluxMjpeg`, `commun.js`) : avant, le visage restait figé sur sa dernière expression.
+- Technique, tous blocs dépliés : l'éditeur garde sa hauteur et c'est le panneau qui défile, jamais la page
+  (T215, 28/12) ; avant, à 1300 × 800, l'éditeur était écrasé.
 - Un bloc choisit ses onglets par `data-onglet="…"` ; `hidden` garde la priorité (sim seulement, flux absents).
 
 ## Page scène : bandes LED et bugs joués (lot I0, 22/11)
