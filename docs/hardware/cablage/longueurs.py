@@ -168,10 +168,10 @@ CHEMINS: dict[str, dict] = {
     # (24/12, David : « les fils ne restent pas comme ça au milieu ») : chaque chemin de la caisse est
     # POSÉ sur le fond, une paroi ou un support ; agencement_3d.fils_en_l_air() le contrôle.
     # couloir 24 V : au fond, tout droit du pack aux SmartDrive, entre les deux boîtes
-    "CAI-24": {"points": [(-80, -88, -143), (78, -88, -143)]},
+    "CAI-24": {"points": [(-102, -88, -4), (-102, -88, -122), (-80, -88, -143), (78, -88, -143)]},   # descend contre le pack et sa butée
     # des convertisseurs et de la boîte caisse à la montée MONT-D, SANS enjamber le couloir : bord avant
-    # du chevalet droit du chargeur, puis dessus de la boîte moteurs
-    "CAI-D": {"points": [(-85, -66, -4), (-88, -72, -56), (-88, -140, -56), (-80, -146, -44), (-30, -150, -44), (-30, -150, 0)]},
+    # haut du pack, puis dessus de la boîte moteurs
+    "CAI-D": {"points": [(-85, -66, -4), (-102, -72, -4), (-102, -140, -4), (-80, -146, -44), (-30, -150, -44), (-30, -150, 0)]},
     # 24 V des SmartDrive : suite du couloir, puis monte contre leur flanc droit
     "CAI-SD": {"points": [(78, -88, -143), (120, -74, -143), (120, -74, -28)]},
     # sur le pied de la boîte caisse, puis peigne du râtelier côté pack, au-dessus des SD-50 (dépassent de 12)
@@ -183,7 +183,7 @@ CHEMINS: dict[str, dict] = {
     # commande des SmartDrive : sous le rebord avant, au-dessus du moteur droit, loin du 24 V
     "CAI-AV": {"points": [(80, -188, -12), (188, -188, -12), (188, 20, -12)]},
     "CAI-G": {"points": [(-110, 185, -15), (160, 185, -15)], "pan": True, "gouttiere": True, "boite": True},  # sous le rebord gauche
-    "CAI-AR": {"points": [(-185, -60, -14), (-185, 60, -14)]},                  # au-dessus du pack : 230 V et charge
+    "CAI-AR": {"points": [(-185, 165, -60), (-185, 165, -22), (-100, 150, -22), (-88, 134, -5), (-76.5, 134, 12)]},   # charge 24 V : coin arrière gauche, puis dessus de la SD-150
 }
 for _code, (_z, _x, _y, _dx, _dy) in LUMIERES.items():
     CHEMINS[_code] = {"points": [(_x, _y, _z + 10), (_x, _y, _z - 5 - 10)]}
@@ -267,10 +267,11 @@ DEMI_CAISSE = 200
 LARGEUR_ENTRE_MOTEURS = 200      # H : estimée, à mesurer par David dans la caisse (au moins 170 pour la pile et ses câbles)
 PTS: dict[str, tuple[float, float, float]] = {
     # caisse (§12.2) : ce qu'on entretient est DEVANT ou face au puits ; le pack, qu'on ne touche
-    # jamais, au FOND. D'arrière en avant : pack (et chargeur dessus), rangée des convertisseurs
+    # jamais, au FOND. D'arrière en avant : pack et sa butée, rangée des convertisseurs
     # debout, allée libre, moteurs et SmartDrive contre la paroi avant.
-    # H2 — mesuré par David le 20/12 : 180 libres entre la face avant du pack (−90) et l'arrière
-    # des moteurs (90) ; le pack a avancé de 5 (−145 → −140, le dos de la caisse est à −200) et la
+    # H2 — mesuré par David le 20/12 : 180 libres entre la butée du pack (−90) et l'arrière des
+    # moteurs (90). Pack mesuré SORTI le 28/12 (82 × 320 × 144) : debout contre le fond, de −190 à
+    # −108, puis sa cornière de butée jusqu'à −90, ce qui retombe sur la mesure du 20/12. La
     # rangée des convertisseurs avec l'épine 24 V sont à x = −35 : 5 d'air avec le pack (barre de
     # 100 : −85 contre −90), 76 entre les SD-50 (avant à 13,5) et les moteurs.
     # Les trois SD-50 ont reculé de 10 vers la droite (y 14, 62, 110) : à x = −35 leur avant (13,5)
@@ -303,12 +304,12 @@ PTS: dict[str, tuple[float, float, float]] = {
     "barre_caisse": (-51, -30, -79.4),         # boîte « caisse », 24 V permanent : dos aux convertisseurs
     "relais": (45, -38, -130),          # devant le fusible (24/12) : le couloir 24 V reste droit et vide
     "barre_moteurs": (-40, -145, -101.5),      # boîte « moteurs », après le relais : dos au pan droit
-    "pack": (-140, 0, -112),
-    # chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47) À PLAT sur un pont vissé au-dessus du
-    # pack (§12.2) ; H3 — mesuré par David le 20/12 : 150 libres au-dessus du pack, patte comprise
-    # (il en faut 75 + 3 + 47) ; le chargeur suit le pack (+5)
-    "chargeur": (-142, 0, -43.5),        # sur ses deux chevalets imprimés, 5 d'air au-dessus du pack
-    "prise_230": (-215, 0, -75),          # prise 230 V + interrupteur à l'ARRIÈRE de la caisse, dehors (David 22/11)
+    "pack": (-149, -20, -77.5),          # 20 vers la droite : à y = 0 il toucherait la SD-150 et son berceau
+    # chargeur Victron Blue Smart IP65 24/5 : RANGÉ, pas branché à bord (David, 28/12). Le pack monte
+    # à −5,5 : plus de place au-dessus. On le sort par la porte pour charger, prise à l'arrière.
+    "chargeur": (0, 48, 284.5),
+    # embase 24 V à l'arrière de la caisse, DEHORS, dans le coin gauche que le pack laisse libre
+    "prise_charge": (-208, 170, -60),
     # bas du torse : les deux boîtes IMPRIMÉES (plans/elec/bornier-distribution, choix de David du
     # 07/11 : embases vertes 2 points à brides, fusibles 5×20, cosses M5), à plat contre un pan,
     # rangées verticales, entrées en bas. Contrôle : pan DROIT, 5 rangées, de 75 à 208.
@@ -375,7 +376,7 @@ PTS: dict[str, tuple[float, float, float]] = {
 # Dimensions des boîtes (x profondeur vers la porte, y largeur, z hauteur), en mm : servent au
 # dessin (agencement_3d.py, agencement_freecad.py), aux chevauchements et à l'abord des fils.
 TAILLES = {
-    "pack": (100, 280, 75),             # mesuré (280 × 100 × ≈75), couché en travers
+    "pack": (82, 320, 144),             # mesuré par David le 28/12, pack sorti ; debout, en travers
     "fusible_general": (30, 60, 60),    # ≈
     "relais": (40, 40, 40),             # ≈ (relais 40 A pas encore choisi)
     "barre_moteurs": (86.2, 30, 89),    # boite-bornier.scad, BOITE="moteurs" : 4 rangées
@@ -394,8 +395,8 @@ TAILLES = {
     "boite_distribution": (106.2, 30, 133.25),   # boite-bornier.scad, BOITE="controle" : 5 rangées
     "dist_audio": (46.2, 30, 133.25),            # boite-bornier.scad, BOITE="audio" : 2 rangées
     "routeur": (100, 105, 45),          # mesuré 105 × 45 × 100, à plat
-    "prise_230": (30, 50, 30),          # ≈ embase secteur avec interrupteur
-    "chargeur": (95, 190, 47),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 (fiche), à plat
+    "prise_charge": (16, 30, 30),       # ≈ XT60 de panneau et son capuchon
+    "chargeur": (190, 95, 47),          # Victron Blue Smart IP65 24/5 : 190 × 95 × 47 (fiche), à plat
     "securite": (100, 100, 20),
     "puissance": (100, 100, 20),
     "pi4": (85, 56, 20),
@@ -435,10 +436,12 @@ SUPPORTS = {
                            [((-34.25, 62.65, -148.5), (103.5, 140.7, 3)), ((15.75, 62.65, -75), (3.5, 140.7, 150)),
                             ((-85, 62.65, -142.5), (2, 140.7, 15)),
                             *[((-34.25, y, -110), (103.5, e, 80)) for y, e in ((-6.6, 2.2), (38, 5), (86, 5), (131.25, 3.5))]]),
-    **{f"Chevalet du chargeur {cote}": ({"chargeur"}, [((-142, s * 109.5, -68.5), (102, 75, 3)), ((-191.75, s * 109.5, -62.5), (2.5, 75, 15)),
-                                                       ((-92.25, s * 109.5, -65.5), (2.5, 75, 9)), ((-142, s * 97.3, -65.5), (102, 3, 9)), ((-159, s * 145, -108.5), (68, 4, 83)),
-                                                       ((-159, s * 157.5, -148), (68, 29, 4))])
-       for cote, s in (("gauche", 1), ("droit", -1))},
+    # cornière alu vissée au fond, EXISTANTE (photo de David, 28/12) : le pack est calé contre elle ; longueur et ailes H
+    "Butee du pack (existante)": ({"pack"}, [((-98.5, -20, -148.5), (17, 300, 3)), ((-106.5, -20, -138), (3, 300, 24))]),
+    # sous la plaque 320, à gauche, en face du routeur : le chargeur au-dessus, ses deux cordons enroulés dessous
+    "Bac du chargeur": ({"chargeur"}, [((-26.5, 48, 223.5), (93, 105, 3)), ((-26.5, 48, 259.5), (93, 99, 3)),
+                                       *[((-26.5, y, 268.5), (93, 3, 93)) for y in (-3, 99)],
+                                       *[((-26.5, y, 313), (93, 12.5, 4)) for y in (1.75, 94.25)]]),
     # plateau de 3, plots de 4, deux oreilles vissées d'en haut à travers la tôle, hors du torse
     "Tablette de l'Odometrie": ({"odometrie"}, [((102, 127, -26.5), (112, 84, 3)), *[((150, y, -14), (16, 16, 22)) for y in (112, 160)],
                                                 *[((x, y, -23), (8, 8, 4)) for x in (53, 137) for y in (89, 165)]]),
@@ -686,6 +689,7 @@ GRILLE = {
         (1, "C1"): ("embase", "SD-50B-12"), (1, "F1"): ("fusible", "5 A"),
         (1, "C2"): ("embase", "SD-150B-12"), (1, "F2"): ("fusible", "10 A"),
         (2, "C1"): ("embase", "torse 24 V"), (2, "F1"): ("fusible", "5 A"),
+        (2, "C2"): ("embase", "prise de charge"), (2, "F2"): ("fusible", "10 A"),
     },
     # 24 V après le relais, perces_moteurs() : ASME sur fiches, SmartDrive sur vis M5 (colonne CM)
     "barre_moteurs": {
@@ -712,7 +716,7 @@ PLACES = {
     ("P43", _DA): (1, "C1", "+"), ("G32", _DA): (1, "C1", "-"),
     ("P10", _BC): (0, "C1", "+"), ("G14", _BC): (0, "C1", "-"), ("P11", _BC): (0, "C2", "+"), ("G15", _BC): (0, "C2", "-"),
     ("P12", _BC): (1, "C1", "+"), ("G16", _BC): (1, "C1", "-"), ("P13", _BC): (1, "C2", "+"), ("G17", _BC): (1, "C2", "-"),
-    ("P40", _BC): (2, "C1", "+"), ("G10", _BC): (2, "C1", "-"),
+    ("P40", _BC): (2, "C1", "+"), ("G10", _BC): (2, "C1", "-"), ("P16", _BC): (2, "C2", "+"), ("G19", _BC): (2, "C2", "-"),
     ("P02", _BC): (0, "C3", "+"), ("P03", _BC): (0, "C3", "+"), ("G01", _BC): (0, "C3", "-"), ("G09", _BC): (0, "C3", "-"),
     ("P07", _BM): (0, "C1", "+"), ("G11", _BM): (0, "C1", "-"), ("P08", _BM): (1, "C1", "+"), ("G12", _BM): (1, "C1", "-"),
     ("P09", _BM): (2, "C1", "+"), ("G13", _BM): (2, "C1", "-"),
@@ -906,7 +910,7 @@ EXTREMITES = [
     ("Webcam", "webcam"), ("ReSpeaker", "arceau"), ("Caméra OV5647", "camera_csi"),
     ("Lidar", "lidar"), ("Bouton coup-de-poing", "coup_de_poing"),
     ("Bouton d'armement", "armement"), ("Dos", "dos"),
-    ("Chargeur Victron", "chargeur"), ("Prise 230 V", "prise_230"), ("Klaxon", "klaxon"), ("—", None),
+    ("Prise de charge", "prise_charge"), ("Klaxon", "klaxon"), ("—", None),
 ]
 
 

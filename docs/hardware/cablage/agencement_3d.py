@@ -32,7 +32,7 @@ TAILLES = L.TAILLES
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D", "reducteur_g": "Red. G", "reducteur_d": "Red. D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "antennes": "Antennes 4G/Wi-Fi", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "antennes": "Antennes 4G/Wi-Fi", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur (range)", "prise_charge": "Prise de charge", "boite_distribution": "Distribution",
     "servo_bras_g": "Servo bras G", "servo_bras_d": "Servo bras D", "hp": "HP central",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
@@ -40,7 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_230": "#f1c40f",
+COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_charge": "#f1c40f",
                   "conv_12v": "#e67e22", "conv_150": "#e67e22"}   # les deux convertisseurs 12 V   # sinon gris sur gris (David, 24/12)
 
 COULEURS_BOITE = {
@@ -273,7 +273,7 @@ def pieds_pan() -> list[tuple]:
 
 
 # Ce qui part avec chaque étage quand on le tire vers la porte
-EMPORTE = {320: ("moteurs", "audio", "routeur"), 430: ("securite", "puissance", "pi4", "pi5")}
+EMPORTE = {320: ("moteurs", "audio", "routeur", "chargeur"), 430: ("securite", "puissance", "pi4", "pi5")}
 # Ce qu'on doit pouvoir sortir par le haut, main dans le puits
 SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vision", "conv_12v",
                     "fusible_general", "relais", "barre_caisse", "barre_moteurs")

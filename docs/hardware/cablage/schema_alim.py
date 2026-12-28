@@ -97,10 +97,10 @@ zone(620, 470, 585, 745, "BOÎTE DE DISTRIBUTION (bas du torse)")
 zone(1220, 120, 630, 1095, "CHARGES")
 
 # Pack, charge, fusible général : en colonne à gauche de la barre
-boite(30, 150, 120, 40, ["Prise 230 V", "+ interrupteur"])   # arrière de la caisse (David 22/11)
-cable("S01", [(90, 190), (90, 220)], 98, 210)
-boite(30, 220, 120, 40, ["Chargeur", "Victron"])
-cable("P16", [(90, 260), (90, 290)], 98, 280)
+boite(30, 200, 120, 40, ["Prise de charge", "24 V, à l'arrière"])   # chargeur dehors (David, 28/12)
+cable("P16", [(150, 220), (184, 220)], 98, 262)
+fusible(205, 220, LIGNES["P16"]["fusible_A"], COULEUR["24V"])
+trait([(226, 220), (BP, 220)], COULEUR["24V"])
 boite(30, 290, 120, 60, ["Pack 24 V", "+ BMS"], "#ffe9e9")
 cable("P01", [(90, 350), (90, 400)], 98, 380)
 fusible(90, 410, 40, COULEUR["24V"])
@@ -260,11 +260,11 @@ for rep, x, lignes in (("G18", 1075, ["Routeur RUT955", "fiche verte −"]), ("G
 
 # Barre − de la caisse : reçoit le pack, donne les entrées − des convertisseurs, UN câble vers l'étoile
 BC = E + 150
-barre_moins(330, 900, BC, "Barre 24 V permanente (caisse) −", 590)
+barre_moins(300, 900, BC, "Barre 24 V permanente (caisse) −", 590)
 boite(40, BC - 28, 150, 56, ["Pack −", "sortie BMS"], "#ffe9e9")
-cable("G01", [(190, BC), (330, BC)], 196, BC - 6)
-boite(40, BC + 90, 150, 56, ["Chargeur Victron", "sortie −"])
-cable("G19", [(115, BC + 90), (115, BC + 28)], 122, BC + 66)
+cable("G01", [(190, BC), (300, BC)], 196, BC - 6)
+boite(40, BC + 50, 150, 50, ["Prise de charge", "−"])
+cable("G19", [(312, BC), (312, BC + 75), (190, BC + 75)], 196, BC + 69)
 cable("G10", [(780, BC), (780, E)], 786, E + 100)
 for rep, x, lignes in (("G14", 400, ["SD-50B-5 n°2", "entrée −"]), ("G15", 550, ["SD-50B-5 n°1", "entrée −"]),
                        ("G16", 700, ["SD-50B-12", "entrée −"]), ("G17", 850, ["SD-150B-12", "entrée −"])):
