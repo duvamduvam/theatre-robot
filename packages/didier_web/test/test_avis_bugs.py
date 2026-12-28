@@ -68,12 +68,12 @@ def test_l_etat_vient_du_registre_et_la_note_du_bug_modifie_tombe():
       await surVerdictBug({ kind: "sequence", name: "essai/calme", code: "tamponnee" }); vus.push(voir(0));
       await surVerdictBug({ kind: "sequence", name: "bugs-joues/tic", code: "tamponnee" }); vus.push(voir(0));
     """)
-    garder = ["tic", "garder", "garder", ""] + ACTIF
-    assert r["vus"] == [["tic", "à refaire", "a_refaire", "trop lent"] + ACTIF,
-                        ["coupure", "pas encore vu", "", ""] + ACTIF, garder,
-                        ["coupure", "pas encore vu", "", "en cours de frappe"] + ACTIF,
+    garder = ["Tic", "garder", "garder", ""] + ACTIF
+    assert r["vus"] == [["Tic", "à refaire", "a_refaire", "trop lent"] + ACTIF,
+                        ["Coupure", "pas encore vu", "", ""] + ACTIF, garder,
+                        ["Coupure", "pas encore vu", "", "en cours de frappe"] + ACTIF,
                         garder,                                         # une autre séquence : rien n'est relu
-                        ["tic", "pas encore vu", "", ""] + ACTIF]
+                        ["Tic", "pas encore vu", "", ""] + ACTIF]
     assert r["erreurs"] == [] and r["envois"] == []
 
 
@@ -90,8 +90,8 @@ def test_les_boutons_envoient_avis_bug_et_rien_en_lecture_seule():
         {"type": "avis_bug", "id": "id-1", "name": "bugs-joues/tic", "avis": "a_refaire", "note": "bras trop haut"},
         {"type": "avis_bug", "id": "id-1", "name": "bugs-joues/coupure", "avis": "garder", "note": ""}]
     # L'état ne suit pas le clic ; vrai robot (validationSim faux) : boutons absents.
-    assert r["vus"] == [["tic", "pas encore vu", "", "  bras trop haut "] + ACTIF,
-                        ["tic", "pas encore vu", "", "  bras trop haut "] + INERTE, True]
+    assert r["vus"] == [["Tic", "pas encore vu", "", "  bras trop haut "] + ACTIF,
+                        ["Tic", "pas encore vu", "", "  bras trop haut "] + INERTE, True]
 
 
 @node

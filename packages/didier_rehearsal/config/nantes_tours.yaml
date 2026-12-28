@@ -1,0 +1,15 @@
+# GÉNÉRÉ — ne pas éditer. tools/compute_tours.py <monde.sdf> <itinéraire.yaml>
+# Tours « faire le tour de X » (spec-aller-voir.md §8.1) : centre (x, y) et rayon
+# de l'orbite, depuis la géométrie de COLLISION du monde. POI absent = pas de tour.
+conteneur_rouge: {rayon: 2.8, x: -736.468, y: -667.867}
+horloge_arretee: {rayon: 1.7, x: -707.499, y: -609.483}
+lampadaire: {rayon: 1.5, x: -497.365, y: -226.192}
+panneau_info: {rayon: 1.8, x: -428.578, y: -182.169}
+pelouse: {rayon: 1.5, x: -724.759, y: -649.47}
+pigeon: {rayon: 1.5, x: -134.707, y: -116.421}
+plot_chantier: {rayon: 1.5, x: -594.419, y: -399.401}
+poster_bizarre: {rayon: 1.6, x: -47.962, y: -96.691}
+poubelle_tri: {rayon: 2.1, x: -90.326, y: -111.146}
+table_basse: {rayon: 1.7, x: -8.509, y: -81.939}
+tag_mur: {rayon: 2.8, x: -720.965, y: -686.218}
+velo_cadenas: {rayon: 1.9, x: -384.954, y: -177.572}

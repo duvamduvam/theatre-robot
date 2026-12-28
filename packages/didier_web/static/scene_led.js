@@ -71,6 +71,10 @@ liaison.surLumieres = recevoirLumieres;
 // par le type avis_bug (sim seulement). L'état affiché vient du REGISTRE relu, jamais du clic.
 const BUG_NOTE_MAX = 120;   // bugs_joues.NOTE_MAX_CHARS (égalité gravée par test)
 const AVIS_LIBELLES = { garder: "garder", a_refaire: "à refaire" };
+// Noms affichés (les ids sont sans accent) ; un bug absent d'ici montre son id.
+const NOMS_BUGS = { begaiement: "Bégaiement", coupure: "Coupure", court_circuit: "Court-circuit",
+                    faux_redemarrage: "Faux redémarrage", mise_a_jour: "Mise à jour",
+                    tete_figee: "Tête figée", tic: "Tic" };
 const avisBugs = {};        // id -> { carte, etat, note, saisie, lu }
 
 async function lireBugs() {
@@ -109,6 +113,7 @@ function creerAvisBug(bug, btn) {
     });
     saisie.appendChild(bouton);
   });
+  [etat, note, saisie].forEach((e) => { e.dataset.config = ""; });   // rangés derrière ⚙
   [btn, etat, note, saisie].forEach((e) => carte.appendChild(e));
   avisBugs[bug.id] = { carte: carte, etat: etat, note: note, saisie: saisie, lu: undefined };
   return carte;
@@ -134,6 +139,7 @@ function afficherAvisBugs(inventaire) {
 
 // Boutons : en sim seulement (hello.validation_sim), inertes en lecture seule. La note reste lisible.
 function majAvisBugs() {
+  $("bugs-main").hidden = state.isWriter;
   Object.values(avisBugs).forEach((vue) => {
     vue.saisie.hidden = !state.validationSim;
     vue.note.readOnly = !state.validationSim || !state.isWriter;
@@ -172,7 +178,7 @@ async function installerBugs() {
   }
   const groupe = $("groupe-bugs");
   inventaire.acceptes.forEach((bug) => {
-    const btn = creerBoutonCatalogue("animation", bug.id, bug.id.replaceAll("_", " "));
+    const btn = creerBoutonCatalogue("animation", bug.id, NOMS_BUGS[bug.id] || bug.id.replaceAll("_", " "));
     btn.title = bug.desc + " — " + bug.duree_s + " s"
         + (bug.apres_protocole_camera ? " ; vrai robot : après le protocole caméra" : "")
         + (bug.direction ? " ; ensuite : « " + bug.direction + " »" : "");

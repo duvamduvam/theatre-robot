@@ -53,11 +53,8 @@
        reste sur le pont qui la sert. -->
   <header id="bandeau">
     <span class="marque">Didier · scène</span>
-    <a class="scene-lien" href="/">← Régie</a>
     <span id="badge-mode" class="badge badge-inconnu">INCONNU</span>
-    <span id="badge-version" class="badge badge-off" title="version déployée (deploy_sha)" hidden></span>
     <span id="badge-connexion" class="badge badge-off">déconnecté</span>
-    <span id="rtt">RTT -- ms</span>
     <span id="badge-ecriture" class="badge badge-off">lecture seule</span>
     <button id="btn-prendre-main" type="button">Prendre la main</button>
     <!-- Séance (lot S3, 28/11) : DANS LE BANDEAU, visible sans défiler sur PC comme sur
@@ -102,9 +99,24 @@
              placeholder="Noter un problème…" aria-label="Décrire un problème pour plus tard">
       <button type="submit">Ticket</button>
     </form>
+      <a class="scene-lien" href="/">← Régie</a>
   </header>
 
   <main class="scene-poste">
+
+    <!-- Onglets du panneau de droite (27/12) : un seul sujet à la fois, à côté de la scène.
+         data-onglet sur un bloc = les onglets où il paraît (scene_onglets.js). La pastille dit
+         qu'il s'y passe quelque chose : réplique non lue, corps sûr en alerte. STOP, GO et la
+         route n'y sont jamais : ils restent sous l'image.
+         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer et Bugs. -->
+    <nav id="scene-onglets" class="scene-onglets" role="tablist" aria-label="Panneau">
+      <button type="button" role="tab" data-onglet-cible="jouer" aria-selected="true">Jouer</button>
+      <button type="button" role="tab" data-onglet-cible="bugs" aria-selected="false">Bugs</button>
+      <button type="button" role="tab" data-onglet-cible="reglages" data-config aria-selected="false">Réglages</button>
+      <button type="button" role="tab" data-onglet-cible="coulisses" data-config aria-selected="false">Coulisses</button>
+      <button type="button" role="tab" data-onglet-cible="technique" data-config aria-selected="false">Technique</button>
+      <button type="button" id="scene-config" class="scene-config" aria-pressed="false" aria-label="Réglages et détails" title="Réglages et détails : montrer ou ranger">⚙</button>
+    </nav>
 
     <!-- ===================== PRÉPARER : réglages d'avant séance =====================
          Les boutons .bouton-catalogue (data-topic/data-value) sont servis par
@@ -112,25 +124,12 @@
          reste DEUX boutons (contrôle segmenté) : le segment allumé est l'ÉTAT RÉEL,
          qui arrive avec 2 s de retard -- un interrupteur enverrait l'inverse de ce
          qu'on veut (même raison que STOP/GO distincts, revue A1). -->
-    <details id="scene-preparer" class="scene-rail" open>
+    <details id="scene-preparer" class="scene-rail" data-onglet="bugs reglages" open>
       <summary class="scene-rail-titre">Préparer</summary>
       <!-- Un <details> n'applique pas display:flex à son contenu : d'où ce corps. -->
       <div class="scene-rail-corps">
 
-      <div class="scene-groupe">
-        <div class="scene-groupe-tete">
-          <h2>Parole</h2>
-          <span id="scene-etat-chat" class="badge badge-off" title="état de la conversation (chat_state)"></span>
-        </div>
-        <!-- id groupe-chat : surbrillance pilotée par chat_state (l'ÉTAT RÉEL, pas le
-             dernier clic) ; chat_node pas lancé = aucun bouton vert. -->
-        <span id="groupe-chat" class="scene-boutons scene-segment">
-          <button class="bouton-catalogue" type="button" data-topic="chat" data-value="on">ON</button>
-          <button class="bouton-catalogue" type="button" data-topic="chat" data-value="off">OFF</button>
-        </span>
-      </div>
-
-      <div class="scene-groupe">
+      <div class="scene-groupe" data-onglet="reglages">
         <div class="scene-groupe-tete"><h2>Personnalité</h2></div>
         <!-- Boutons générés par scene.js depuis une liste GRAVÉE (le catalogue du
              pont ne connaît pas les personas, qui vivent côté Pi vision).
@@ -140,7 +139,7 @@
 
       <!-- Groupes de répétition (classe scene-repetition) : MASQUÉS tant que
            hello.rehearsal n'est pas vrai (sur le vrai robot, ils n'existent pas). -->
-      <div class="scene-groupe scene-repetition" hidden>
+      <div class="scene-groupe scene-repetition" data-onglet="reglages" hidden>
         <div class="scene-groupe-tete">
           <h2>Vision</h2>
           <span id="scene-etat-camera" class="badge badge-off" title="état de la webcam de perception (camera_state)"></span>
@@ -165,7 +164,7 @@
            Bouton inactif (lot S3) : corps-sur-raison dit POURQUOI (« prends la main d'abord »,
            « rien à réarmer… ») et le title du bouton le reprend — un bouton grisé muet laissait
            croire à une panne (séance du 24/11). -->
-      <div id="scene-corps-sur" class="scene-groupe">
+      <div id="scene-corps-sur" class="scene-groupe" data-onglet="reglages">
         <div class="scene-groupe-tete">
           <h2>Corps sûr</h2>
           <span id="corps-sur-etat" class="badge badge-off" title="état du corps sûr (corps_sur/etat)">pas d'état</span>
@@ -181,32 +180,11 @@
            (didier_web/panneau_appareils.py, dans `state.appareils`) — aucun code propre à un
            appareil ici. Avec la main : Jouer / Stop par organe audio, impulsion par relais, vers
            le topic d'ordre que porte l'organe (whitelist du pont). Robot ET sim. -->
-      <div id="scene-appareils" class="scene-groupe">
+      <div id="scene-appareils" class="scene-groupe" data-onglet="reglages">
         <div class="scene-groupe-tete">
           <h2>Appareils</h2>
         </div>
         <div id="appareils-lignes"><p class="scene-note">aucun état d'appareil reçu</p></div>
-      </div>
-
-      <div class="scene-groupe scene-repetition" hidden>
-        <div class="scene-groupe-tete">
-          <h2>Route</h2>
-          <span id="scene-etat-route" class="badge badge-off" title="état du cheminement (route_state)"></span>
-        </div>
-        <span id="groupe-route" class="scene-boutons scene-segment">
-          <button class="bouton-catalogue" type="button" data-topic="route" data-value="on">ON</button>
-          <button class="bouton-catalogue" type="button" data-topic="route" data-value="off">OFF</button>
-          <button class="bouton-catalogue" type="button" data-topic="route" data-value="restart" title="Recommencer la route depuis le départ">↺</button>
-        </span>
-        <!-- Arrêt vocal (rehearsal/state) : Didier est RETENU par un « stop » dit à voix
-             haute alors que la route est « en marche » -- sans ce badge il restait figé
-             sans explication (vécu le 31/10). Masqué tant que le régisseur ne l'annonce pas. -->
-        <span id="scene-arret-vocal" class="badge badge-alerte scene-alerte" hidden
-              title="route_speed 0 retenu par un « stop » vocal">arrêt vocal — bouger le curseur ou dire « avance » en séance</span>
-        <label class="scene-vitesse" title="Consigne envoyée au relâchement. Pas de relecture : la page ne montre pas la vitesse réelle.">
-          <span>Vitesse <b id="scene-vitesse-val">50 %</b></span>
-          <input id="scene-vitesse" type="range" min="0" max="1" step="0.05" value="0.5">
-        </label>
       </div>
 
       <!-- Bugs joués (lot I0, étude improvisation §2) : un bouton par bug ACCEPTÉ par le
@@ -215,13 +193,14 @@
            du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
            boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
            sur le vrai robot. Sous chaque bug, l'avis de David (lot B2 bis) : état, note,
-           « Garder » / « À refaire » (sim seulement), créés par scene_led.js. -->
-      <div id="scene-bugs" class="scene-groupe">
+           « Garder » / « À refaire » (sim seulement), créés par scene_led.js et rangés derrière ⚙. -->
+      <div id="scene-bugs" class="scene-groupe" data-onglet="bugs">
         <div class="scene-groupe-tete">
           <h2>Bugs joués</h2>
           <button id="bugs-couper" type="button" title="arrêter la séquence en cours (animation false)">Couper</button>
         </div>
-        <button id="bugs-seuls" class="scene-repetition" type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
+        <button id="bugs-seuls" class="scene-repetition" data-config type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
+        <p id="bugs-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour jouer un bug.</p>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
       </div>
@@ -235,17 +214,25 @@
       <!-- Quatre vues : une PRINCIPALE (grande), les autres en vignettes. Un clic sur
            une vignette la promeut (scene.js, data-vue ; choix mémorisé). Les <img>
            gardent leurs ids : commun.js et scene.js y branchent les flux MJPEG. -->
+      <div class="scene-cadre">
       <div id="scene-media" class="scene-media">
 
-        <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Deux
-             vues au choix : poursuite (derrière et au-dessus, les bras) ou de face (la tête et
-             le visage). Masquée tant que le serveur n'annonce pas hello.exterior. -->
+        <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Un
+             bouton par vue (data-cam = video.VUES_EXTERIEURES). Masquée tant que le serveur n'annonce pas hello.exterior. -->
         <div id="scene-exterieur" class="scene-tuile principale" data-vue="exterieur" hidden>
-          <h2 class="scene-tuile-titre" title="Didier vu de dos (poursuite) ou de face, au choix">Extérieur</h2>
+          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent">Extérieur</h2>
           <div class="video-wrap">
             <img id="exterieur" alt="Didier vu de l'extérieur">
             <div id="exterieur-placeholder" class="video-placeholder">pas de vidéo</div>
-            <button id="btn-exterieur-vue" type="button" title="Changer de vue : de dos / de face">De dos</button>
+            <div id="exterieur-vues" class="scene-cams" role="group" aria-label="Vue de Didier">
+              <button type="button" data-cam="dos" title="derrière et au-dessus : les bras, la route">Dos</button>
+              <button type="button" data-cam="face" title="trois quarts avant : tête et torse">Face</button>
+              <button type="button" data-cam="visage" title="gros plan : tête, yeux, bouche">Visage</button>
+              <button type="button" data-cam="gauche" title="de profil, côté gauche">Gauche</button>
+              <button type="button" data-cam="droite" title="de profil, côté droit">Droite</button>
+              <button type="button" data-cam="large" title="Didier dans son décor">Large</button>
+              <button type="button" data-cam="dessus" title="vu d'en haut : sa trajectoire">Dessus</button>
+            </div>
             <button id="btn-exterieur-refresh" type="button" title="Recharger le flux">⟳</button>
           </div>
         </div>
@@ -299,6 +286,11 @@
           </div>
         </div>
       </div>
+      </div>
+
+      <!-- Corps sûr en alerte : dit ici quel que soit l'onglet ouvert (scene_onglets.js) ; un
+           clic mène à « Réarmer ». -->
+      <button id="scene-alerte-corps" class="scene-alerte-corps" type="button" hidden></button>
 
       <!-- Panneau « Jeu » (lot A1, 02/11) : le SÉLECTEUR DE JEU (didier_jeu, SIM-ONLY).
            Masqué tant que hello.rehearsal n'est pas vrai, comme la route : le serveur
@@ -321,6 +313,26 @@
           <div id="jeu-pourquoi" class="jeu-pourquoi">sélecteur pas lancé ? (ros2 launch didier_jeu jeu.launch.py)</div>
           <div class="jeu-barre" title="temps restant de l'action en cours"><div id="jeu-barre-temps"></div></div>
         </div>
+      <div class="jeu-route scene-repetition" hidden>
+        <div class="scene-groupe-tete">
+          <h2>Route</h2>
+          <span id="scene-etat-route" class="badge badge-off" title="état du cheminement (route_state)"></span>
+        </div>
+        <span id="groupe-route" class="scene-boutons scene-segment">
+          <button class="bouton-catalogue" type="button" data-topic="route" data-value="on">ON</button>
+          <button class="bouton-catalogue" type="button" data-topic="route" data-value="off">OFF</button>
+          <button class="bouton-catalogue" type="button" data-topic="route" data-value="restart" title="Recommencer la route depuis le départ">↺</button>
+        </span>
+        <!-- Arrêt vocal (rehearsal/state) : Didier est RETENU par un « stop » dit à voix
+             haute alors que la route est « en marche » -- sans ce badge il restait figé
+             sans explication (vécu le 31/10). Masqué tant que le régisseur ne l'annonce pas. -->
+        <span id="scene-arret-vocal" class="badge badge-alerte scene-alerte" hidden
+              title="route_speed 0 retenu par un « stop » vocal">arrêt vocal — bouger le curseur ou dire « avance » en séance</span>
+        <label class="scene-vitesse" title="Consigne envoyée au relâchement. Pas de relecture : la page ne montre pas la vitesse réelle.">
+          <span>Vitesse <b id="scene-vitesse-val">50 %</b></span>
+          <input id="scene-vitesse" type="range" min="0" max="1" step="0.05" value="0.5">
+        </label>
+      </div>
         <div class="jeu-commandes">
           <!-- « va là » : objets de rehearsal/objects (aller voir) et pistes vues
                (se tourner vers elle puis avancer d'1 m). -->
@@ -343,23 +355,27 @@
           <button type="button" class="jeu-bouton jeu-go" data-jeu="go">GO</button>
           <span id="jeu-paire" class="jeu-paire-texte"></span>
         </div>
-        <div id="jeu-jauges" class="jeu-jauges"></div>
-        <details class="jeu-details">
-          <summary>Journal du jeu</summary>
-          <ol id="jeu-journal" class="jeu-journal" aria-live="polite"></ol>
-        </details>
       </section>
     </section>
 
     <!-- ================= ÉCOUTER + SOUFFLER : la conversation ================= -->
     <section class="scene-conversation">
-      <h2>Conversation</h2>
+      <div class="scene-parole" data-onglet="jouer">
+        <h2>Conversation</h2>
+        <span id="scene-etat-chat" class="badge badge-off" title="état de la conversation (chat_state)"></span>
+        <!-- id groupe-chat : surbrillance pilotée par chat_state (l'ÉTAT RÉEL, pas le
+             dernier clic) ; chat_node pas lancé = aucun bouton vert. -->
+        <span id="groupe-chat" class="scene-boutons scene-segment" title="Didier écoute et parle, ou non">
+          <button class="bouton-catalogue" type="button" data-topic="chat" data-value="on">ON</button>
+          <button class="bouton-catalogue" type="button" data-topic="chat" data-value="off">OFF</button>
+        </span>
+      </div>
       <!-- Fil en direct : le texte que Didier A ENTENDU (david) et ce qu'il dit
            (didier), un message par événement du flux chat_transcript. -->
-      <ol id="scene-fil" class="scene-fil" aria-live="polite"></ol>
+      <ol id="scene-fil" class="scene-fil" data-onglet="jouer" aria-live="polite"></ol>
 
       <!-- Texte « entendu » SANS micro ni STT : servi à Didier au prochain tour. -->
-      <form id="scene-form-texte" class="scene-saisie">
+      <form id="scene-form-texte" class="scene-saisie" data-onglet="jouer">
         <input id="scene-texte" type="text" placeholder="Souffler un texte à Didier…"
                autocomplete="off" aria-label="Texte entendu par Didier">
         <button type="submit">Souffler</button>
@@ -368,7 +384,7 @@
       <!-- Consigne de jeu courante (jamais prononcée) ; « Lever » envoie "".
            Péremption locale côté Didier si on l'oublie. Le champ garde le texte
            posé : c'est la mémoire de ce qui est actif. -->
-      <form id="scene-form-consigne" class="scene-saisie">
+      <form id="scene-form-consigne" class="scene-saisie" data-onglet="jouer">
         <input id="scene-consigne" type="text" placeholder="Consigne de jeu…"
                autocomplete="off" aria-label="Consigne de mise en scène">
         <button type="submit">Poser</button>
@@ -382,9 +398,18 @@
            hello.rehearsal n'est pas vrai). OUVERT par défaut ; son état est mémorisé
            (localStorage) : le replier = s'entraîner à l'aveugle. Lecture seule : rien
            ici n'écrit. Hauteur bornée, il ne couvre jamais STOP (centre / barre fixe). -->
-      <details id="scene-coulisses" class="scene-coulisses" open>
+      <details id="scene-coulisses" class="scene-coulisses" data-onglet="coulisses" open>
         <summary>Coulisses</summary>
         <div class="scene-coulisses-corps">
+          <!-- Ce qui pousse le sélecteur de jeu (jeu/intention, jeu/journal) : sim seulement. -->
+          <section class="coulisses-bloc scene-repetition" hidden>
+            <h3>Envies de Didier</h3>
+            <div id="jeu-jauges" class="jeu-jauges"></div>
+            <details class="jeu-details" open>
+              <summary>Journal du jeu</summary>
+              <ol id="jeu-journal" class="jeu-journal" aria-live="polite"></ol>
+            </details>
+          </section>
           <section class="coulisses-bloc">
             <h3>Metteur en scène</h3>
             <div id="coulisses-situation" class="coulisses-situation">pas encore de tableau de situation (tête éteinte ?)</div>
@@ -403,7 +428,7 @@
            branché, le son entre-t-il et sort-il ? » d'un coup d'œil. Le verdict reste
            lisible REPLIÉ (dans le résumé). Tout vient de GET /api/audio : la veille audio
            de l'hôte (audio_veille.py) croisée avec l'état de la tête, rien de supposé. -->
-      <details id="scene-audio" class="scene-audio" hidden>
+      <details id="scene-audio" class="scene-audio" data-onglet="technique" hidden>
         <summary>Audio <span id="audio-verdict" class="audio-pastille">⏳</span>
           <span id="audio-verdict-texte" class="audio-verdict-texte">pas encore vérifié</span></summary>
         <div class="scene-audio-corps">
@@ -443,7 +468,7 @@
            latché) et, à chaque tour, ce qu'il a ENTENDU (chat_hearing) — y compris
            les tours JETÉS, que le fil de conversation ne montre pas. Repliée par
            défaut : c'est un outil de diagnostic, pas de jeu. -->
-      <details id="scene-oreille" class="scene-oreille">
+      <details id="scene-oreille" class="scene-oreille" data-onglet="technique">
         <summary>Oreille de Didier <span id="scene-oreille-moteur" class="badge badge-off">—</span></summary>
         <div class="scene-oreille-corps">
           <table class="scene-chaine">
@@ -453,6 +478,7 @@
         </div>
       </details>
 
+      <div class="scene-technique" data-onglet="technique">
       <!-- Éditeur des données (lot L1d-3, spec L1 « L1d » décision 12) : l'outil de
            RÉGLAGE, pas l'éditeur final. MASQUÉ tant que hello.data_edit n'est pas vrai
            (drapeau DATA_EDIT, OFF par défaut partout). Tout passe par le robot : la page
@@ -504,6 +530,8 @@
           </fieldset>
         </div>
       </details>
+      <p class="scene-liaison">Liaison <span id="rtt">RTT -- ms</span> <span id="badge-version" class="badge badge-off" title="version déployée (deploy_sha)" hidden></span></p>
+      </div>
     </section>
 
   </main>
@@ -521,6 +549,7 @@
   <script src="/static/scene_editeur.js"></script>
   <script src="/static/scene_appareils.js"></script>
   <script src="/static/scene_partenaire.js"></script>
+  <script src="/static/scene_onglets.js"></script>
   <script src="/static/scene_demarrage.js"></script>
 </body>
 </html>

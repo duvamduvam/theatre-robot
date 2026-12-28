@@ -2,8 +2,8 @@
 """Partenaire simulé (lot T101, spec docs/spec-T101-partenaire-sim.md §2, paquet didier_sim, sur le
 modèle de passant_sim_node).
 
-Déplace le modèle `partenaire` des mondes gz `chantiers` et `stage` (cylindre statique r 0,25 m,
-h 1,7 m ; nom interne du monde : `stage` pour les deux) par le service gz /world/stage/set_pose,
+Déplace le modèle `partenaire` des mondes gz `chantiers`, `stage` et `nantes` (cylindre statique r 0,25 m,
+h 1,7 m ; nom interne du monde : `stage` pour tous) par le service gz /world/stage/set_pose,
 appelé à 20 Hz pendant qu'il marche, via les liaisons Python de gz-transport.
 
     sim/partenaire_cmd (entrée, StringTime) : JSON {"dx", "dy"}, la direction TENUE aux flèches de
@@ -14,7 +14,7 @@ appelé à 20 Hz pendant qu'il marche, via les liaisons Python de gz-transport.
 
 Toute la règle (vitesse, arrêt après 0,3 s sans commande) vit dans didier_sim_lib/partenaire_logic
 (testée) ; ce nœud ne fait que relier. Horloge = celle du nœud (use_sim_time). Au lancement, il pose
-le modèle à partenaire_logic.DEPART (une fois par seconde jusqu'à ce que gz réponde). REFUS hors
+le modèle à (depart_x, depart_y), défaut partenaire_logic.DEPART (une fois par seconde jusqu'à ce que gz réponde). REFUS hors
 domaine 43 : il ne doit exister qu'en simulation (spec §3 : la cible « personne » n'existe qu'en sim).
 """
 import os
@@ -51,7 +51,9 @@ class PartenaireSim(Node):
     def __init__(self):
         super().__init__("partenaire_sim_node")
         self._gz = NoeudGz()
-        self._marche = Marche(DEPART, self._maintenant())
+        # Départ (m, repère du monde) : à côté du robot, donc donné par le launch quand celui-ci ne part pas de (0, 0).
+        depart = [self.declare_parameter(n, v).value for n, v in zip(("depart_x", "depart_y"), DEPART)]
+        self._marche = Marche(depart, self._maintenant())
         self._pose = None            # dernière position POSÉE avec succès (x, y)
         self._dernier_essai = None   # pose de départ : instant du dernier essai
         self._pub = self.create_publisher(StringTime, topics.SCENE_PARTENAIRE, 10)

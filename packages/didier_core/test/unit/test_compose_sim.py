@@ -39,7 +39,6 @@ EPREUVES = sorted(SCRIPTS)          # les scripts du plan de fumée (parc_sim.EP
 EXEC_ROBOT = ('exec /bin/bash /home/ros2_ws/src/robot/conf/scripts/launch-ros-in-docker.sh '
               'use_sim_time:=true camera_topic:=camera/image_raw camera_compressed:=false '
               'perception_topic:=camera/image_raw/compressed exterior_topic:=camera_ext/image_raw '
-              'exterior_face_topic:=camera_face/image_raw '
               'web_port:=${WEB_PORT:-8765} web_drive:=${WEB_DRIVE:-false} rehearsal:=${REHEARSAL:-false} '
               'exiger_validation_roues:=false corps_sur_config:=/home/ros2_ws/sim/corps_sur.yaml '
               # Lot A0-6 : pas de pilote du lidar réel en sim (le `scan` vient du pont Gazebo).
@@ -110,6 +109,15 @@ def test_aucun_service_privilegie_relance_ou_avec_dev():
         assert "/dev" not in cibles and "/dev/snd" not in cibles, nom
         dev = sorted(c for c in cibles if c.startswith("/dev"))
         assert dev == (["/dev/dri"] if nom == "monde" else []), nom
+
+
+def test_surcouche_rtx_ne_donne_que_la_carte_graphique_a_monde():
+    """28/12 : la carte NVIDIA et la cadence des vues, rien d'autre, et jamais dans le compose de base."""
+    assert _compose(SIM / "docker-compose.rtx.yml") == {"services": {"monde": {
+        "devices": ["nvidia.com/gpu=all"],
+        "environment": ["NVIDIA_DRIVER_CAPABILITIES=all", "__NV_PRIME_RENDER_OFFLOAD=1",
+                        "__GLX_VENDOR_LIBRARY_NAME=nvidia", "DIDIER_VUES_HZ=20"]}}}
+    assert "DIDIER_VUES_HZ" not in COMPOSE.read_text(encoding="utf-8")
 
 
 def test_gz_transport_confine_a_monde():
@@ -194,7 +202,8 @@ def test_aucun_launch_de_monde_ne_demarre_un_executable_du_robot():
         assert not _executables_lances(launch) & INTERDITS_MONDE, launch.name
     entree = (SIM / "monde" / "entree.sh").read_text(encoding="utf-8")
     assert [l for l in entree.splitlines() if "ros2 launch" in l and not l.lstrip().startswith("#")] == [
-        "exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false}"]
+        "exec ros2 launch didier_sim monde.launch.py world:=${WORLD:-stage} headless:=${HEADLESS:-false}"
+        " ${DEPART:+depart:=$DEPART}"]
 
 
 def test_seul_monde_porte_gazebo():

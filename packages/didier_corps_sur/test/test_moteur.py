@@ -28,7 +28,10 @@ def donnees(chemin):
 
 
 def corps(chemin=SIM_YAML, **surcharges):
+    """Corps du fichier d'une machine, lidar ramené en (0,33 ; 0), la pose du package : toutes les
+    distances de ces épreuves sont écrites pour elle (la sim l'a en 0,19 depuis T206)."""
     data = copy.deepcopy(donnees(chemin))
+    data["lidar"]["x"] = 0.33
     for cle, valeur in surcharges.items():
         noeud = data
         *tete, fin = cle.split("__")

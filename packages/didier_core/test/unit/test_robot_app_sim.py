@@ -25,7 +25,7 @@ WEB_BRIDGE = MONO / "packages" / "didier_web" / "didier_web" / "web_bridge_node.
 ARGUMENTS_SIM = {
     "web_port": "8765", "web_drive": "false", "rehearsal": "false",
     "camera_topic": "camera/image_raw/compressed", "camera_compressed": "true",
-    "perception_topic": "", "exterior_topic": "", "exterior_face_topic": "",
+    "perception_topic": "", "exterior_topic": "",
 }
 # Le 8e argument (15/11) : la barrière roues, vraie par défaut, pour animations_node seul.
 ARGUMENT_BARRIERE = {"exiger_validation_roues": "true"}
@@ -48,12 +48,10 @@ WEB_BRIDGE_SANS_ARGUMENT = {
     "rehearsal_enabled": False,
     "perception_topic": "",
     "exterior_topic": "",
-    "exterior_face_topic": "",
 }
 # Défauts déclarés par le nœud pour les cinq clés neuves (web_bridge_node.py).
 DEFAUTS_DU_NOEUD = {"web_port": "8765", "drive_enabled": "False", "rehearsal_enabled": "False",
-                    "perception_topic": '""', "exterior_topic": '""',
-                    "exterior_face_topic": '""'}
+                    "perception_topic": '""', "exterior_topic": '""'}
 # Tous les autres appels, texte normalisé (ast.unparse) relevé sur main 8065be0.
 AUTRES_APPELS = {
     "ai_server_node": "Node(package='didier_core', executable='ai_node', name='ai_node')",

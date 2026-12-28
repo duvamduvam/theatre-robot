@@ -1,0 +1,68 @@
+"""Monde `nantes` (l'île à l'échelle 1) : ce que la régie et le launch attendent de ses fichiers GÉNÉRÉS
+(didier_sim/outils/monde_nantes/gen.py)."""
+import math
+import re
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+PACKAGES = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PACKAGES / "didier_rehearsal"))
+sys.path.insert(0, str(PACKAGES / "didier_rehearsal" / "tools"))
+from didier_rehearsal.route import load_route, load_tours  # noqa: E402
+import compute_tours  # noqa: E402
+
+CONFIG = PACKAGES / "didier_rehearsal" / "config"
+SDF = PACKAGES / "didier_sim" / "worlds" / "nantes.sdf"
+
+
+@pytest.fixture(scope="module")
+def route():
+    return load_route(yaml.safe_load((CONFIG / "nantes.yaml").read_text(encoding="utf-8")))
+
+
+def _ecart_trace(route, x, y):
+    return min(math.dist((x, y), (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+               for a, b in zip(route.waypoints, route.waypoints[1:])
+               for t in [max(0.0, min(1.0, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / math.dist(a, b) ** 2))])
+
+
+def test_les_vingt_neuf_objets_se_declenchent_en_suivant_la_route(route):
+    assert len(route.pois) == 29
+    assert (route.pois[0].name, route.pois[-1].name) == ("nefs", "titan_grise")
+    for p in route.pois:
+        assert _ecart_trace(route, p.x, p.y) <= p.radius - 0.9, p.name
+
+
+def test_les_tours_sont_a_jour():
+    texte = compute_tours.render(compute_tours.compute_tours(SDF, CONFIG / "nantes.yaml"))
+    assert texte == (CONFIG / "nantes_tours.yaml").read_text(encoding="utf-8")
+
+
+def test_les_tours_sont_acceptes_par_le_regisseur(route):
+    assert len(load_tours(yaml.safe_load((CONFIG / "nantes_tours.yaml").read_text(encoding="utf-8")), route.pois)) >= 5
+
+
+def test_les_sept_departs_sont_sur_le_trace(route):
+    departs = yaml.safe_load((SDF.parent / "nantes.departs.yaml").read_text(encoding="utf-8"))
+    assert list(departs) == ["nefs", "elephant", "mail", "grue_jaune", "anneaux", "hangar_bananes", "titan_grise"]
+    for nom, d in departs.items():
+        assert _ecart_trace(route, d["x"], d["y"]) <= 5.5, nom
+
+
+def test_les_maillages_et_textures_du_monde_existent():
+    sdf = SDF.read_text(encoding="utf-8")
+    fichiers = set(re.findall(r"model://nantes/([\w./-]+)", sdf))
+    assert len(fichiers) > 30
+    assert [f for f in sorted(fichiers) if not (PACKAGES / "didier_sim" / "models" / "nantes" / f).is_file()] == []
+    assert '<world name="stage">' in sdf        # contrat du pont LED
+
+
+def test_les_passants_restent_hors_du_chemin(route):
+    sdf = SDF.read_text(encoding="utf-8")
+    ou = re.findall(r'<model name="passant_\d+"><static>true</static><pose>(\S+) (\S+) 0 0 0 \S+</pose>.*?<collision', sdf)
+    assert len(ou) == 36
+    # 4,2 m du tracé : le ralentissement du corps sûr n'y voit personne quand Didier suit la route.
+    assert min(_ecart_trace(route, float(x), float(y)) for x, y in ou) > 4.2

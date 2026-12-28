@@ -30,14 +30,14 @@ central du torse, passe dans l'ouverture de la porte ou traverse un pan hors pas
 (`fils_hors_chemins()`).
 
 **Mesuré** (David, 08-21/11) : torse 320 entre pans × 560, étages 320 et 430 (plaques reculées
-de 30 le long des pans diagonaux arrière, étude §12.1), caisse 400 × 400 × 150 ouverte sur le torse, épaules 480, cou 720, arceau 780, ampli 200, mixette 440
+de 30 le long des pans diagonaux arrière, étude §12.1), caisse 400 × 400 × 150 ouverte sur le torse, penchée (180 du sol devant, 80 derrière, 14,5° ; 28/12), trois roues Ø 230, épaules 480, cou 720, arceau 780, ampli 200, mixette 440
 (dans la porte), armement 510, coup-de-poing 520, klaxon 300, roues motrices à l'avant, pack
 320 × 82 × 144 debout (28/12), routeur 105 × 45 × 100, SD-150 160 de haut debout.
 Fiches : boîte de distribution 126 × 133 × 30, SmartDrive 125 × 107 × 47 avec platine, SD-50 159 × 97 × 38,
 SD-150 199 × 110 × 50, chargeur 190 × 95 × 47, VoiceTone 140 × 90 × 60.
 **Hypothèses** (≈ dans `TAILLES`, H dans `longueurs.py`) : longueur entre
-moteurs, butée du pack, sortie du BMS (tableau en tête de l'étude §12, et §12.14) ; gros HP central et ampli (boîte englobante) ; côté du coup-de-poing ; roues
-et tête schématiques.
+moteurs, butée du pack, sortie du BMS (tableau en tête de l'étude §12, et §12.14) ; gros HP central et ampli (boîte englobante) ; côté du coup-de-poing ; place de
+l'essieu et de la roue arrière ; tête schématique.
 
 ## Version FreeCAD, par calques (21/11)
 

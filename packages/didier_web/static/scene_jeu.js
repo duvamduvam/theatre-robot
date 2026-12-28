@@ -14,6 +14,10 @@ const JEU_JOURNAL_MAX = 20;
 const JEU_PRESENCE_MS = 500;   // battement « presence » : 2 Hz (spec A1 §4)
 const JAUGES = [["ennui", "ennui"], ["curiosite", "curiosité"], ["lubie", "lubie"],
                 ["fatigue", "fatigue"], ["pression_route", "pression de route"]];
+// Actions du sélecteur (jeu/intention) -> ce que David lit ; une action inconnue paraît sans ses « _ ».
+const LIBELLE_ACTIONS = { rien: "Rien de spécial", accueil: "Accueille", aller_voir: "Va voir", approcher: "S'approche",
+                          bouche: "Fait ce que tu dis", bug: "Joue un bug", degrade: "Mode dégradé", lubie: "Suit une lubie",
+                          regarder: "Regarde", repartir: "Repart sur sa route", spontanee: "Prend la parole" };
 // Témoin hors DOM : l'ack d'un battement flashe CET élément, pas le badge
 // d'écriture (sinon il clignoterait deux fois par seconde).
 const temoinPresence = document.createElement("span");
@@ -57,7 +61,8 @@ function afficherJeu(msg) {
       jeu.fin = intention.fin_prevue_ms;
       jeu.total = Math.max(1, intention.reste_ms || 1);
     }
-    $("jeu-action").textContent = intention.action || "—";
+    const action = String(intention.action || "—");
+    $("jeu-action").textContent = LIBELLE_ACTIONS[action] || action.replaceAll("_", " ");
     $("jeu-cible").textContent = intention.cible ? "→ " + intention.cible : "";
     $("jeu-pourquoi").textContent = intention.pourquoi || "";
     $("jeu-pourquoi").title = intention.pourquoi || "";   // la ligne est tronquée
