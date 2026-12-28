@@ -950,10 +950,7 @@ class ConversationEngine:
         self._publish_all(self._perf.thinking())
         self._set_state("thinking")
 
-        if self._beeps_path is not None:
-            # Fire-and-forget : les bips jouent PENDANT le transcribe()
-            # bloquant qui suit, cf. didier_vision.audio.playback.play_async_raw.
-            self._player.play_async_raw(self._beeps_path)
+        self._biper()
 
         # stt_ms mesuré autour de l'appel bloquant (cf. on_timing) : c'est la
         # durée RÉELLE payée par ce tour, pas une estimation.
@@ -1040,10 +1037,13 @@ class ConversationEngine:
         self._mic.stop()
         self._publish_all(self._perf.thinking())
         self._set_state("thinking")
-        if self._beeps_path is not None:
-            self._player.play_async_raw(self._beeps_path)
+        self._biper()
         logger.info("Texte tapé : %r", text)
         return self._reply_with_stage(text)
+
+    def _biper(self) -> None:   # rend la main tout de suite ; jamais sur un son de spectacle (T216 : une chanson)
+        if self._beeps_path is not None and not (self._show_audio_active and self._show_audio_active()):
+            self._player.play_async_raw(self._beeps_path)
 
     def _serve_prompt(self, direction: str, bug: Optional[str] = None) -> bool:
         """Tour SPONTANÉ : Didier relance la scène sur une direction du

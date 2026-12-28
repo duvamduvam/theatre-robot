@@ -1297,6 +1297,8 @@ Didier ne joue plus de lui-même un bug « à refaire », tout de suite ; son bo
 rejouer le bug en sim (porte sim) et recliquer « Garder » **après** ce changement, puis déployer.
 
 Sans `--scenario`, `seance-chantiers.sh` joue donc `jeu-a1` : aucune panne technique (T163).
+Sans `--monde`, elle ouvre **Nantes**, quai des Antilles (`--depart anneaux`), depuis le 28/12 ; `--monde chantiers`
+rend l'ancien décor, que gardent la fumée et la séance synthétique.
 
 **1. Le corps + la régie** (`machines/sim/`, HEADLESS recommandé ; la chaîne roues tourne dans le
 conteneur `robot`, la répétition se lance dans `monde`, le regard dans `robot`) :

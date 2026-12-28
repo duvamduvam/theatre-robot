@@ -8,7 +8,8 @@
 #   machines/sim/seance-chantiers.sh --muet   # lance SANS AUCUN SON (17/12) : micro et haut-parleur factices
 #   machines/sim/seance-chantiers.sh [--muet] --scenario NOM   # scénario de la régie (défaut jeu-a1, SANS panne, T163 ;
 #                                       chantiers = 20 pannes TECHNIQUES, pour les tests ; T139 : chantiers-conversation = sans pannes motrices) ; après --muet si les deux
-#   machines/sim/seance-chantiers.sh [...] --monde nantes --depart anneaux   # l'île à l'échelle 1, départ au choix
+#   machines/sim/seance-chantiers.sh [...] --monde nantes --depart elephant  # un autre départ (défaut : anneaux)
+#   machines/sim/seance-chantiers.sh [...] --monde chantiers   # l'ancien décor stylisé, celui des épreuves
 #   machines/sim/seance-chantiers.sh --stop   # éteint tout (séance muette ou non)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -23,11 +24,13 @@ if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml
 # à rien au théâtre ; les tests demandent « chantiers » explicitement (seance-synthetique.py).
 SCENARIO=jeu-a1
 if [ "${1:-}" = "--scenario" ]; then SCENARIO="${2:?--scenario veut un nom}"; shift 2; fi
-# --monde NOM [--depart POINT] (après les autres) : nantes = l'île à l'échelle 1, départs dans
-# packages/didier_sim/worlds/nantes.departs.yaml. La route de la régie porte le nom du monde.
-MONDE=chantiers
+# --monde NOM [--depart POINT] (après les autres) : nantes = l'île à l'échelle 1 (défaut depuis le
+# 28/12, David), départs dans packages/didier_sim/worlds/nantes.departs.yaml ; la seance synthétique
+# demande « chantiers ». La route de la régie porte le nom du monde.
+MONDE=nantes
 if [ "${1:-}" = "--monde" ]; then MONDE="${2:?--monde veut un nom}"; shift 2; fi
 if [ "${1:-}" = "--depart" ]; then export DEPART="${2:?--depart veut un point}"; shift 2; fi
+if [ "$MONDE" = nantes ]; then export DEPART="${DEPART:-anneaux}"; fi
 export HEADLESS=true WORLD="$MONDE" REHEARSAL=true FACE=true DATA_EDIT=true CHAT=true
 # Journaux de la sim hors du dépôt et de Nextcloud (16/11) : même expression que le compose ;
 # créés par l'utilisateur (sinon Docker les crée root).

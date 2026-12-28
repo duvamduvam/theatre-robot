@@ -325,6 +325,13 @@ def test_seance_avec_david_sans_panne_technique_par_defaut():
     assert ss.scenario_regie({"nom": "n"}) == "chantiers"
 
 
+def test_seance_avec_david_dans_nantes_par_defaut():
+    """David, 28/12 ; la séance synthétique garde le décor des épreuves, et le dit."""
+    sh = (SIM / "seance-chantiers.sh").read_text(encoding="utf-8")
+    assert [li for li in sh.splitlines() if li.startswith("MONDE=")] == ["MONDE=nantes"]
+    assert (SIM / "seance-synthetique.py").read_text(encoding="utf-8").count('"--monde", "chantiers"]') == 1
+
+
 def test_l_outil_est_muet_par_defaut_et_le_dit_en_tete(tmp_path):
     src = (SIM / "seance-synthetique.py").read_text(encoding="utf-8")
     assert all(morceau in src for morceau in ('*(() if a.son else ("--muet",))', "muet=not a.son"))
