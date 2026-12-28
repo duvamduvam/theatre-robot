@@ -1271,11 +1271,13 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 |---|---|---|
 | Pour qui | David et le public | les tests de fiabilité en sim |
 | Ce qu'on voit | visible, lisible, annoncée 2 s avant, 30 s au plus, Didier sait qu'il la joue (`corps/etat`, champ `jeu`) | parfois rien : réseau, retard, micro sourd, pilote mort |
-| Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
+| Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si l'impro est allumée (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
-**« Bugs tout seuls »** : page scène, onglet « Bugs ». **Éteint au démarrage** et après tout arrêt
-d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
+**IMPRO** : page scène, sous STOP / GO. L'unique interrupteur de ce que Didier fait de lui-même (bugs, lubies,
+expressions, prises de parole). **Éteint au démarrage**, après tout arrêt d'urgence ou verrou du corps sûr, et dès que
+plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'arrête pas les roues : c'est le STOP. Éteint
+pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le relance. Les boutons des bugs marchent dans tous les cas.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton, puis bouge ses roues ; il repart seul après.
 Bouger le curseur de vitesse pendant un bug le coupe, vers 0 comme ailleurs (un seul cran de 0,05 ne compte pas, sauf
 pour arriver à 0) ; s'il avait quitté sa route et que le curseur n'est pas à 0, elle repart. Curseur à 0 :

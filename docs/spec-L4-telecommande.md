@@ -44,8 +44,8 @@ question 3 du §12.3, oui de David le 30/11) — sans la conduite depuis L4d-1a.
    `"stop"` et `animation` `false`. Les playlists existent en **deux copies** (`data/json/playlists/`
    et `legacy/dadou_control_ros/json/playlists/`), dont deux fichiers diffèrent
    (`didier20_bis.json`, `pub1.json`). Le robot ne les publie pas.
-6. **Impro.** `jeu/impro` et `jeu/impro_state` sont contractés, sans aucun nœud derrière (lots
-   impro gelés).
+6. **Impro.** `jeu/impro` et `jeu/impro_state` sont écrits et lus par le sélecteur
+   depuis le 28/12 (lot L1, STOP IMPRO) ; la télécommande ne les emploie pas encore.
 7. **Marquer un instant.** Seul mécanisme : le ticket « Noter un problème » de la page scène
    (`didier_web/tickets.py`), par WebSocket, qui écrit un fichier avec un instantané des topics.
 8. **Gabarit.** `nouvel_appareil.py <nom>` produit **un** paquet `<nom>_core`, `machines/<nom>/` et
