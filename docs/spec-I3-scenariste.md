@@ -1,6 +1,6 @@
 # Spec I3 : le scénariste invente, le corps joue d'abord, la bouche raconte
 
-*Écrite le 2026-12-17 (Fable), sur `origin/main` 7c98632b. Statut : **à valider par David**
+*Écrite le 2026-12-17 (Fable), sur `origin/main` 7c98632b. Statut : **révisée le 28/12, voir la première section**
 (trois questions au §10, tranchées par défaut). Elle réalise l'encadré « Réorientation du 08/12 »
 de [`etudes/etude-improvisation.md`](etudes/etude-improvisation.md) : ce qui remplace le champ
 `jouer` limité à un répertoire d'idées écrites. Elle ne re-tranche pas : le sélecteur seul
@@ -8,7 +8,77 @@ décideur du corps (02/11), Didier joue de lui-même sous STOP IMPRO (18/11), de
 réflexion (23/10), le scénariste invente sur l'instant (08/12), aucune réplique réécrite ni
 filtrée par le code. Tout ce qui est dit « existe » a été relu dans le code le 17/12.*
 
-Lots gelés jusqu'à deux séances sim propres ; cette spec est prête à partir au dégel.
+Gel levé par David le 28/12.
+
+## Révision du 28/12/2026 : liberté d'action (prime sur la suite du document)
+
+*Décision de David : « si Didier peut inventer des gestes, il faut absolument une liberté d'action » ;
+retrait des lubies écrites accepté ; « go » (le gel est levé). Écrite par Opus 5.6.*
+
+Ce qui tombe : le choix dans un répertoire (§2 option E, §3.1 comme seule palette), « un geste ne se
+joue qu'à l'arrêt » (§4.1, code `en_route`, question 3 du §10). L'option B du §2 (composer) est retenue.
+Ce qui reste : le sélecteur seul décideur du corps, la réponse par `corps/etat.jeu`, « le geste d'abord,
+la parole après » (§3.3, §4.3), aucune réplique réécrite.
+
+**Principe : libre dans ce qu'il fait, borné dans ce qui peut blesser.** Les limites portent sur le
+corps, jamais sur l'idée. Une valeur trop forte est ramenée à la borne, le geste joue quand même ;
+il n'est refusé que s'il est illisible.
+
+### R1. Le geste composé
+
+`"geste": {"desc": "<ce que le public voit, 80 car.>", "temps": [{"a": 0.0, ...}, ...]}` : 1 à 8 temps,
+`a` en secondes, 10 s au plus. Chaque temps donne ce qui change, le reste continue :
+
+| Clé | Valeur | Borne (reprise de `bugs_joues`) |
+|---|---|---|
+| `tete` | -100 (gauche) à 100 (droite) | 30° de chaque côté |
+| `bras_g`, `bras_d` | -100 (arrière) à 100 (avant), 0 = pendant | jamais un bras seul levé et tenu plus de 500 ms : il est rabaissé |
+| `yeux_g`, `yeux_d` | idem `tete` | course du servo |
+| `visage`, `lumieres` | un nom existant | 300 ms au moins entre deux changements ; repos `default` à la fin |
+| `son` | un nom du manifeste | 4 s d'affilée au plus (le « stop » dit n'est pas entendu pendant un son) |
+| `tourne` | degrés, + à gauche | pivot sur place, 0,29 au plus, un tour au plus, immobilité mesurée d'abord |
+
+Les fichiers (bugs, danses, expressions) restent jouables par leur nom : exemples et numéros écrits,
+plus la palette. Les danses restent à David.
+
+### R2. Où ça passe
+
+1. `theatre_contrats/geste_libre.py`, pur : `composer(geste) -> (sequence, corrections)`. Il ramène aux
+   bornes, ajoute les retours au repos, puis passe le résultat aux vérifications **partagées** avec
+   `bugs_joues` (cou, bras seul, pivots, son). Aucune borne recopiée.
+2. Le sélecteur compose, choisit le moment et publie la séquence sur un topic dédié (`animation_libre`).
+3. `animations_node` **revérifie** (il ne croit pas l'émetteur), puis joue par les pistes existantes :
+   mêmes stops, même arrêt d'urgence, mêmes coupures. Le geste n'a pas de fichier, donc pas de
+   validation des roues au registre : **sur le vrai robot, sa piste roues est vide**, sans code de plus.
+
+### R3. En marche
+
+| Le geste contient | Didier roule | 
+|---|---|
+| tête, bras, visage, lumières, son | il le joue **en roulant**, la route continue |
+| `tourne` | il s'arrête (halte B5b), joue, puis reprend sa route |
+
+Déplacements inventés (lot L4) : `approche`, `recule`, `va_voir`, `demi_tour`, `repars`. Ils passent par le
+régisseur et le corps sûr comme un ordre de David, jamais par une consigne de roues du LLM. Un ordre de
+David gagne toujours, et un « stop » de David interdit tout départ inventé jusqu'à son « go ».
+
+### R4. Ce qui ne se négocie pas
+
+STOP, arrêt d'urgence, corps sûr et STOP IMPRO coupent tout geste inventé. Impro éteinte au démarrage.
+8 s entre deux initiatives ; 180 s entre deux FAUX BUGS seulement. Jamais sur la parole de quelqu'un.
+Vrai robot : aucun geste inventé avant l'étalonnage des bras (T181), le protocole caméra hors sol et
+le bouton STOP IMPRO du gant ; bras amples seulement si la zone du corps sûr est libre.
+
+### R5. Lots (remplacent l'ordre du §8)
+
+| Lot | Contenu | Relecture adverse |
+|---|---|---|
+| **L1 — STOP IMPRO complet** (I1a, T174) | `jeu/impro_state`, coupe expressions, bugs, réflexion ; absorbe « Bugs tout seuls » ; interrupteur sur la page | oui |
+| **L2 — geste composé** | `geste_libre.py`, `animation_libre`, revérification, test de propriété : aucun geste au hasard ne sort des bornes | oui |
+| **L3 — le scénariste compose** | prompt, `AttenteJeu`, `corps/etat.jeu` ; banc rejoué (T141 à T144) : variété mesurée sur les gestes composés | non |
+| **L4 — en marche et déplacements** | R3 | oui |
+| **L5 — séance** | l'agent joue, puis David juge | non |
+| **L6 — retrait des 30 lubies** | §7, une fois L5 convaincante | oui |
 
 ## 0. En six lignes
 
