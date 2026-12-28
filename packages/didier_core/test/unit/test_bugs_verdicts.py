@@ -270,8 +270,7 @@ BUGS_JOUES = SIM.parents[1] / "data" / "json" / "sequences" / "bugs-joues"
 def test_rotation_nette_des_bugs():
     nettes = {f.stem: v.rotation_nette(json.loads(f.read_text(encoding="utf-8"))) for f in BUGS_JOUES.glob("*.json")}
     assert nettes.pop("mise_a_jour") == pytest.approx(363.8, abs=0.1)
-    assert nettes.pop("danse_reality") == pytest.approx(360.0, abs=0.1)     # un tour complet
-    assert len(nettes) == 7 and all(abs(n) < 0.5 for n in nettes.values()), nettes
+    assert len(nettes) == 8 and all(abs(n) < 0.5 for n in nettes.values()), nettes
 
 
 def test_b4_un_tour_sans_retour_a_droit_au_glissement():

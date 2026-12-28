@@ -448,7 +448,7 @@ INVENTAIRE_25_12 = {
                        "wheels")),
     "court_circuit": (23.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                             "robot_lights", "wheels")),
-    "danse_reality": (41.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
+    "danse_reality": (44.0, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                              "robot_lights", "wheels")),
     "danse_staying_alive": (43.5, ("audios", "faces", "left_arm", "left_eye", "neck", "right_arm", "right_eye",
                                    "robot_lights", "wheels")),

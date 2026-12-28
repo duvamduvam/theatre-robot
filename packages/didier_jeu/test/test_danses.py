@@ -30,18 +30,21 @@ def cap_final(sequence):
     return round(cap)
 
 
-def test_reality_un_tour_au_refrain_et_fini_de_face():
+def test_reality_un_tour_d_un_trait_au_refrain_et_fini_de_face():
     sequence = lire("danse_reality")
-    assert cap_final(sequence) == 360                                                  # un tour : face au public
-    # Le tour part à 40,10 s de la chanson, 13,47 s de la séquence ; il est fini avant l'immobilité (temps 32).
-    departs = [round(t * 41.0, 2) for (t, p), (_, avant) in zip(sequence["wheels"][1:], sequence["wheels"]) if p[0] and not avant[0]]
-    assert 13.47 in departs
-    assert not [t for t in departs if 25.57 <= t < 32.70]              # temps 32 à 40 : plus rien ne bouge
+    assert cap_final(sequence) == 0                                                    # rien à rattraper : face au public
+    roues = [(round(t * 44.0, 2), paire) for t, paire in sequence["wheels"]]
+    # « Dreams are my reality » : 40,10 s de la chanson, 13,47 s de la séquence. 6,28 s à 57,3°/s = 360°, sans un arrêt.
+    tour = [i for i in roues if 13.47 <= i[0] <= 19.76]
+    assert (tour[0], tour[-1]) == ((13.47, [-0.29, 0.29]), (19.75, [0, 0]))
+    assert all(paire == [-0.29, 0.29] for _, paire in tour[:-1])
+    # Dos au public (temps 33 à 41), il s'enlace : les roues se taisent.
+    assert not [t for t, paire in roues if 27.1 <= t < 33.35 and paire[0]]
 
 
 def test_staying_alive_tombe_avec_la_musique():
     sequence = lire("danse_staying_alive")
     assert cap_final(sequence) == 0
     roues = [t * 43.5 for t, paire in sequence["wheels"] if paire[0]]
-    assert not [t for t in roues if 32.70 <= t < 35.01]                # le silence : rien ne tourne
-    assert [v for t, v in sequence["left_arm"] if 32.32 < t * 43.5 < 32.62] == ["stop"]
+    assert not [t for t in roues if 30.37 <= t < 32.69]                # le silence : rien ne tourne
+    assert [v for t, v in sequence["left_arm"] if 30.00 < t * 43.5 < 30.30] == ["stop"]

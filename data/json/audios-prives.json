@@ -151,14 +151,14 @@
    "taille": 11068
   },
   "danses/reality.wav": {
-   "duree_s": 40.37,
-   "sha256": "d67a73309fcddc65e68f9517c38dc5274b4e83c3c86d1946090f6fd0ce76e73e",
-   "taille": 3560678
+   "duree_s": 42.9,
+   "sha256": "e0f0dda04f1609ab0041cd75dd4e3c7d36bd137d518ed991f9a1762111402402",
+   "taille": 3783824
   },
   "danses/staying-alive.wav": {
-   "duree_s": 42.37,
-   "sha256": "241e5656f074189e227fdef86cb4937e87331f83e6061bc87befb30f2449d682",
-   "taille": 3736902
+   "duree_s": 42.87,
+   "sha256": "c62e10ef7f6b333d4c7d2e84f2e860f03941b718eb85b4878830ee9f61907d19",
+   "taille": 3781002
   },
   "didier20/Je-sens-plus-rien.mp3": {
    "duree_s": null,

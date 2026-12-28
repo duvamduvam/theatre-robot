@@ -75,7 +75,8 @@ class Partition:
                                   for p, images in self.pistes.items()}}
 
 
-# Reality, de 26,80 s à 65,67 s : 48 temps. La musique s'ouvre au temps 16.
+# Reality : 48 temps relevés de 26,80 s à 65,67 s. Le refrain (« Dreams are my reality ») au temps 16, sa reprise au 47 :
+# le son va jusqu'au bout de cette phrase (coupé dessus jusqu'au 28/12). Au-delà du 48, `t` prolonge le dernier temps.
 REALITY_DEBUT_S = 26.80
 REALITY_TEMPS = [t - REALITY_DEBUT_S for t in (
     26.80, 27.72, 28.54, 29.35, 30.19, 31.00, 31.83, 32.69, 33.48, 34.32, 35.16, 35.97, 36.85, 37.66, 38.48, 39.31,
@@ -85,46 +86,74 @@ REALITY_TEMPS = [t - REALITY_DEBUT_S for t in (
 
 
 def reality():
-    """Didier amoureux : il se balance, enlace le vide, fait tourner sa ou son partenaire, puis voit qu'on le regarde."""
-    p = Partition(REALITY_TEMPS, 41.0)
+    """Didier amoureux : il cherche sa ou son partenaire, l'emporte dans un grand tour au refrain, s'enlace lui-même dos
+    au public, et se fait surprendre. (Refait le 28/12, David : plus de variations, un tour complet au refrain.)"""
+    p = Partition(REALITY_TEMPS, 44.0)
     p.lumiere(0, "amour", "love")
     p.yeux(0, 0.5)
-    p.bras(2, 0.35, 0.35)
-    p.bras(4, 0.28, 0.28)
-    p.bras(8, 0.22, 0.22)                       # l'étreinte, jusqu'au temps 40
-    p.pivot(2, 15)                              # le balancement : 15° de chaque côté du public
-    p.tete(2, G)
-    for n, cote in ((4, -1), (6, 1), (8, -1), (10, 1), (12, -1)):
-        p.pivot(n, 30 * cote)
-        p.tete(n, G if cote > 0 else D)
-    p.pivot(14, 15)
-    p.tete(14, 0.5)
-    p.lumiere(16, "ange", "grand amour")
-    p.tete(16, 0.6)                             # posée sur l'épaule, elle ne bouge plus
-    for pas in range(8):                        # un tour en huit pas, un temps sur deux
-        p.pivot(16 + 2 * pas, 45)
-    p.lumiere(32, "amour", "bisou")             # il ne bouge plus : seul l'autre existe
-    p.tete(32, 0.5)
-    p.bras(34, 0.18, 0.18)
-    p.yeux(36, 0.7)
-    p.lumiere(40, "surprise", "hein")           # il se rend compte qu'on le regarde
-    p.bras(40, REPOS, REPOS)
-    p.tete(40, D)
-    p.pivot(41, -35)                            # il s'écarte, gêné
-    p.yeux(42, 0.2)
-    p.tete(43, G)
-    p.lumiere(44, "default", "love")
-    p.pivot(45, 35)
-    p.tete(46, 0.5)
-    p.yeux(46, 0.5)
-    p.lumiere(48, "default", "default")
-    return p.sequence("danse_reality", "il danse un slow avec quelqu'un qui n'existe pas, puis il a honte",
+    p.tete(1, G)                                # il cherche quelqu'un, à gauche, à droite
+    p.pivot(2, 25)
+    p.yeux(2, 0.8)
+    p.tete(4, D)
+    p.pivot(4, -55)
+    p.yeux(4, 0.2)
+    p.lumiere(6, "joie", "emerveille")          # trouvé : il tend les bras et se rapproche
+    p.tete(6, 0.5)
+    p.yeux(6, 0.5)
+    p.bras(6, 0.35, 0.35)
+    p.pivot(8, 45)                              # trois balancements de plus en plus serrés
+    p.tete(8, G)
+    p.pivot(10, -30)
+    p.tete(10, D)
+    p.pivot(12, 15)
+    p.tete(12, 0.5)
+    p.lumiere(12, "amour", "love")
+    p.bras(12, 0.45, 0.45)
+    p.bras(14, 0.5, 0.5)                        # deux temps sans rien : il prend son souffle
+    p.lumiere(16, "fete", "grand amour")        # LE REFRAIN : un tour complet, d'un trait, bras ouverts (6,3 s)
+    p.pivot(16, 360)
+    p.tete(16, G)
+    p.bras(16, 0.3, 0.7)
+    p.bras(20, 0.7, 0.3)
+    p.tete(22, 0.5)
+    p.lumiere(24, "ange", "etoiles")            # étourdi, il tangue, une fois par temps
+    p.bras(24, 0.35, 0.35)
+    for n, degres, cou in ((24, -35, D), (25, 20, G), (26, -20, D), (27, 35, 0.5)):
+        p.pivot(n, degres)
+        p.tete(n, cou)
+    p.lumiere(29, "amour", "bisou")             # il tourne le dos au public et s'enlace : on dirait qu'ils sont deux
+    p.pivot(29, -180)
+    p.bras(32, 0.28, 0.28)
+    for n, cou in ((33, G), (34.5, D), (36, G), (37.5, D)):
+        p.tete(n, cou)
+    for n, ouvert in ((33, 0.35), (34.5, 0.28), (36, 0.35), (37.5, 0.28)):      # les mains lui caressent le dos
+        p.bras(n, ouvert, ouvert)
+    p.lumiere(39, "surprise", "hein")           # il sent qu'on le regarde : plus un geste, la tête seule se retourne
+    p.tete(39, G)
+    p.yeux(39, 0.8)
+    p.pivot(41, -180)                           # et il revient de face, pris sur le fait
+    p.bras(41, REPOS, REPOS)
+    p.tete(41, 0.5)
+    p.yeux(45, 0.2)                             # l'air de rien : il regarde ailleurs
+    p.tete(45, D)
+    p.lumiere(45, "default", "malice")
+    p.yeux(47, 0.5)
+    p.tete(47, 0.5)
+    p.lumiere(48, "amour", "love")              # « Dreams are my reality » revient : après tout, le public fera l'affaire
+    p.bras(48, 0.35, 0.35)
+    p.bras(52, REPOS, REPOS)
+    p.lumiere(53, "default", "default")
+    return p.sequence("danse_reality", "il danse un slow avec quelqu'un qui n'existe pas, et se fait surprendre",
                       "danses/reality.wav")
 
 
-# Stayin' Alive : 72 temps (18 mesures), le premier à 1,49 s. Les temps 56 à 59 sont muets (COUPURE).
-ALIVE_DEBUT_S, ALIVE_TEMPS_S = 1.49, 0.5808
-ALIVE_COUPURE, ALIVE_REPRISE, ALIVE_FIN = 56, 60, 72
+# Stayin' Alive : 72 temps (18 mesures) depuis la 5e mesure de la chanson (1,49 s + 16 temps). Les temps 52 à 55 sont muets
+# (COUPURE) ; le son revient au 56, sur « Ah, ah, ah, ah, stayin' alive », et finit avec ce refrain (28/12, David : la
+# coupure tombait sur un moment sans intérêt, et l'extrait s'arrêtait au premier « Ah »).
+ALIVE_TEMPS_S = 0.5808
+ALIVE_DEBUT_S = 1.49 + 16 * ALIVE_TEMPS_S
+ALIVE_COUPURE, ALIVE_REPRISE, ALIVE_FIN = 52, 56, 72
+ALIVE_ATTAQUE = 0.28         # chaque « Ah » est chanté un quart de temps avant le temps (mesuré)
 
 
 def staying_alive():
@@ -141,39 +170,42 @@ def staying_alive():
             p.tete(n, D if cote > 0 else G)
 
     p.lumiere(0, "parle", "malice")
-    chaloupe(2, 16, 10)
-    for n in range(4, 16, 2):                   # il balance les bras comme sur un trottoir
+    chaloupe(2, 12, 10)
+    for n in range(4, 12, 2):                   # il balance les bras comme sur un trottoir
         p.bras(n, *((0.35, 0.65) if n % 4 == 0 else (0.65, 0.35)))
-    p.bras(16, 0.5, 0.5)
-    p.lumiere(16, "joie", "etoiles")
-    for n in range(16, 24):                     # à l'arrêt, il vérifie qui l'admire : un regard par temps
+    p.bras(12, 0.5, 0.5)
+    p.lumiere(12, "joie", "etoiles")
+    for n in range(12, 20):                     # à l'arrêt, il vérifie qui l'admire : un regard par temps
         p.tete(n, (G, G, D, D)[n % 4])
         p.yeux(n, 0.8 if n % 4 < 2 else 0.2)
-    p.tete(24, 0.5)
-    p.yeux(24, 0.5)
-    p.lumiere(24, "fete", "chante")             # le chant : un quart de tour par mesure, bras en pistons
+    p.tete(20, 0.5)
+    p.yeux(20, 0.5)
+    p.lumiere(20, "fete", "chante")             # le chant : un quart de tour par mesure, bras en pistons
     for mesure in range(4):
-        n = 24 + 4 * mesure
+        n = 20 + 4 * mesure
         p.pivot(n, 90)
         p.tete(n, G)
         p.tete(n + 3, 0.5)
-    for n in range(24, 40):
+    for n in range(20, 36):
         p.bras(n, *((0.25, 0.45) if n % 2 == 0 else (0.45, 0.25)))
-    p.lumiere(40, "scan", "malice")             # LA pose, une mesure : bras écartés à mi-hauteur, rien ne bouge
-    p.bras(40, 0.25, 0.75)
+    p.lumiere(36, "scan", "malice")             # LA pose, une mesure : bras écartés à mi-hauteur, rien ne bouge
+    p.bras(36, 0.25, 0.75)
+    p.tete(36, D)
+    p.lumiere(40, "color cycle", "chante")      # il en rajoute : un tour complet dans l'autre sens
+    p.pivot(40, -360)
     p.tete(40, D)
-    p.lumiere(44, "color cycle", "chante")      # il en rajoute : un tour complet dans l'autre sens
-    p.pivot(44, -360)
-    p.tete(44, D)
-    for n in range(44, 55):
+    for n in range(40, 51):
         p.bras(n, *((0.25, 0.25) if n % 2 == 0 else (0.45, 0.45)))
     p.lumiere(ALIVE_COUPURE, "dodo", "ko")      # la musique meurt, lui aussi
     p.bras(ALIVE_COUPURE, REPOS, REPOS)
     p.tete(ALIVE_COUPURE, G)
     p.yeux(ALIVE_COUPURE, 0.2)
-    p.lumiere(ALIVE_REPRISE, "fete", "joie")    # il est resté en vie
+    p.lumiere(ALIVE_REPRISE, "fete", "joie")    # « Ah, ah, ah, ah » : il ressuscite, un coup de tête par « Ah »
     p.yeux(ALIVE_REPRISE, 0.5)
-    chaloupe(ALIVE_REPRISE, 70, 15)
+    for n in range(4):
+        p.tete(ALIVE_REPRISE + n - ALIVE_ATTAQUE, G if n % 2 == 0 else D)
+    p.lumiere(ALIVE_REPRISE + 4, "color cycle", "chante")       # « stayin' alive » : il est resté en vie
+    chaloupe(ALIVE_REPRISE + 4, 70, 15)
     for n in range(ALIVE_REPRISE, 70):
         p.bras(n, *((0.25, 0.25) if n % 2 == 0 else (0.45, 0.45)))
     p.tete(70, 0.5)
@@ -194,17 +226,17 @@ def ecrire(dossier):
 
 def extraire(source, dossier):
     os.makedirs(dossier, exist_ok=True)
-    fin = REALITY_TEMPS[-1] + 1.5
+    fin = 42.9                                  # DANSE_SON_MAX_S : 43
     alive = ALIVE_DEBUT_S - MARGE_S
-    coupure, reprise = (MARGE_S + n * ALIVE_TEMPS_S for n in (ALIVE_COUPURE, ALIVE_REPRISE))
-    total = MARGE_S + ALIVE_FIN * ALIVE_TEMPS_S + 0.5
+    coupure, reprise = (MARGE_S + n * ALIVE_TEMPS_S for n in (ALIVE_COUPURE, ALIVE_REPRISE - ALIVE_ATTAQUE))
+    total = MARGE_S + ALIVE_FIN * ALIVE_TEMPS_S + 1.0
     niveau = "loudnorm=I=-16:TP=-2,aresample=44100"
     for entree, sortie, depart, duree, filtre in (
             ("reality.mp3", "reality.wav", REALITY_DEBUT_S - MARGE_S, fin,
-             "{},afade=t=in:d=0.05,afade=t=out:st={:.3f}:d=1.8".format(niveau, fin - 1.8)),
+             "{},afade=t=in:d=0.05,afade=t=out:st={:.3f}:d=1.2".format(niveau, fin - 1.2)),
             ("staying-alive.mp3", "staying-alive.wav", alive, total,
-             "{},volume=0:enable='between(t,{:.3f},{:.3f})',afade=t=out:st={:.3f}:d=0.4".format(
-                 niveau, coupure, reprise - 0.02, total - 0.4))):
+             "{},volume=0:enable='between(t,{:.3f},{:.3f})',afade=t=out:st={:.3f}:d=0.9".format(
+                 niveau, coupure, reprise, total - 0.9))):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "{:.3f}".format(depart), "-t", "{:.3f}".format(duree),
                         "-i", os.path.join(source, entree), "-af", filtre, "-ac", "1", "-c:a", "pcm_s16le",
                         "-map_metadata", "-1", "-fflags", "+bitexact", os.path.join(dossier, sortie)], check=True)

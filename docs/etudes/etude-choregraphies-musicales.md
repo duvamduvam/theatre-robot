@@ -129,6 +129,12 @@ passant, une poubelle, un réverbère.
 | 53 – 60 s | **ne bouge plus** | se resserrent un peu | se redresse et regarde sa ou son partenaire | un seul point de lumière qui bat |
 | 60 – 66 s | s'écarte d'un petit pivot, gêné | retombent d'un coup | se détourne, revient | normal |
 
+**Refait le 28/12, après l'avoir vu en sim (David : plus de variations, un tour complet au refrain) ;
+ce qui suit remplace le tableau :** il cherche quelqu'un des yeux, le trouve, se balance de plus en
+plus serré ; au refrain (13 s), **un tour complet d'un trait**, bras ouverts ; étourdi, il tangue ; il tourne le
+dos au public et s'enlace lui-même ; surpris, il revient de face, l'air de rien. Le son va jusqu'au bout
+du second « Dreams are my reality ».
+
 **Chute :** il se rend compte qu'on le regarde. C'est le numéro le plus proche du Didier de la pièce,
 amoureux de tout le monde, et le seul qui fasse participer quelqu'un sans le toucher.
 
@@ -159,20 +165,22 @@ amoureux de tout le monde, et le seul qui fasse participer quelqu'un sans le tou
 
 **Chute :** il a grillé. C'est l'entrée idéale du bug `court_circuit` : la danse casse, le bug naît.
 
-### 3.5 Le frimeur (`staying-alive`, ses 18 premières mesures, 42 s)
+### 3.5 Le frimeur (`staying-alive`, 18 mesures à partir de la 5e, 42 s)
 
 **Personnage :** le roi de la piste. **Gag :** la chanson dit qu'il reste en vie ; elle se coupe, il
 meurt avec elle, puis revient.
 
 | Mesures | Roues | Bras | Tête | Lumières |
 |---|---|---|---|---|
-| 1 à 4 | déhanchement, 10° de chaque côté, tous les deux temps | se balancent, comme sur un trottoir | à l'opposé du corps | malice |
-| 5 et 6 | — | au repos | vérifie qui l'admire, à gauche, à droite | des étoiles dans les yeux |
-| 7 à 10 (le chant) | un quart de tour par mesure | en pistons, à mi-hauteur | précède le corps | il chante, c'est la fête |
-| 11 | **la pose** | écartés à mi-hauteur | de côté, fixe | balayage |
-| 12 à 14 | un tour complet dans l'autre sens | les deux ensemble, sur le temps | emportée | il en rajoute |
-| 15 | **la musique se coupe : il tombe raide** | retombent | pend | presque éteintes |
-| 16 à 18 | elle repart, lui aussi : déhanchement plus large | les deux ensemble, puis la pose | de face | fête |
+| 1 à 3 | déhanchement, 10° de chaque côté, tous les deux temps | se balancent, comme sur un trottoir | à l'opposé du corps | malice |
+| 4 et 5 | — | au repos | vérifie qui l'admire, à gauche, à droite | des étoiles dans les yeux |
+| 6 à 9 (le chant) | un quart de tour par mesure | en pistons, à mi-hauteur | précède le corps | il chante, c'est la fête |
+| 10 | **la pose** | écartés à mi-hauteur | de côté, fixe | balayage |
+| 11 à 13 | un tour complet dans l'autre sens | les deux ensemble, sur le temps | emportée | il en rajoute |
+| 14, juste avant le « Ah, ah, ah, ah » | **la musique se coupe : il tombe raide** | retombent | pend | presque éteintes |
+| 15 à 18 (« Ah, ah, ah, ah, stayin' alive ») | elle repart, lui aussi : il ressuscite d'un coup de tête par « Ah », puis déhanchement plus large | les deux ensemble, puis la pose | de face | fête |
+
+*Recalé le 28/12 : avant, la coupure tombait en plein couplet et l'extrait s'arrêtait au premier « Ah ».*
 
 **Chute :** il salue comme si c'était prévu.
 
