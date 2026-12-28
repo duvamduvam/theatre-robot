@@ -1,10 +1,14 @@
 """La forme des demandes de `rehearsal/chat_move` et de leurs réponses (`rehearsal/chat_move_reply`)
 — lot L5-2b (D4), ex-didier_rehearsal.contracts : le régisseur, le sélecteur de jeu et son relais
 dégradé les lisent ici, sans importer le régisseur. Noms des topics : topics.REHEARSAL_CHAT_MOVE,
-topics.REHEARSAL_CHAT_MOVE_REPLY (et topics.JEU_CHAT_MOVE, même payload, sélecteur -> régisseur).
+topics.REHEARSAL_CHAT_MOVE_REPLY (et topics.JEU_CHAT_MOVE, même payload, sélecteur -> régisseur, plus
+l'heure où David a dit son ordre : CHAT_MOVE_DIT_A).
 Noms des constantes repris à l'identique (préfixe CHAT_MOVE_ compris) : le déménagement ne change
 que la ligne d'import. Python PUR, stdlib seulement.
 """
+import math
+from typing import NamedTuple, Optional
+
 # Mouvement à la voix (lot I1, 22/10) : ordre de marche demandé par Didier,
 # StringTime, payload JSON "go" | "stop". PRODUCTEUR : chat_node (dépôt
 # vision, seulement si CHAT_MOUVEMENT est posé — banc de répétition) ;
@@ -216,6 +220,16 @@ CHAT_MOVE_REPLY_BORD_DU_CHEMIN = "bord_du_chemin"
 # T108 (S4-c) : un entier qui ne se répète pas d'un démarrage de la bouche à l'autre (il part de
 # l'horloge en ms) : corps/etat garde le dernier geste 60 s, un « n » neuf ne doit jamais le rejoindre.
 CHAT_MOVE_NUMERO = "n"
+# HEURE DITE (T207, 27/12) : {"cmd": "go", "origine": "david", "dit_a": <secondes époque>}, sur jeu/chat_move seulement ;
+# de même sur un geste. Les ordres de David font un détour par le sélecteur, son « stop » arrive aussi en direct (T190) :
+# sans l'heure où il l'a dit, un ordre lent défait un stop plus récent. Posée par le sélecteur (ou son relais dégradé) sur
+# tout ce qu'il envoie au nom de David sauf un stop (étape, « reviens » compris), retirée par le régisseur = la plus
+# ancienne de l'émission (bouche, console) et de l'ARRIVÉE au sélecteur, qui est sur la machine du régisseur : une page
+# en avance ne rajeunit pas un vieil ordre. Le régisseur compare à l'arrivée du stop chez lui, même machine encore.
+# Absente ou illisible : l'ordre passe comme sans elle.
+# Sur un « stop » de la bouche relayé, dit_a = son heure d'ÉMISSION telle quelle, pour le reconnaître : le régisseur sait
+# alors que le sélecteur l'a lu, et ne juge plus sur l'heure ce qui suit (une page en retard ne perd pas son GO).
+CHAT_MOVE_DIT_A = "dit_a"
 # Genre du verrou de David porté par un refus « arrete » (didier_jeu.relais, règle R3 du lot S1).
 CHAT_MOVE_REPLY_VERROUS = ("console", "route", "voix")
 
@@ -239,6 +253,39 @@ def lire_chat_move(payload):
         return payload, origine
     cmd = _marche_normalisee(payload)
     return (cmd if cmd in CHAT_MOVE_MARCHE else payload), CHAT_MOVE_ORIGINE_DAVID
+
+
+class Dates(NamedTuple):
+    """Heures (secondes époque) d'un message, None = inconnue : `emis` à l'horloge de l'émetteur, `arrive` à la nôtre."""
+    emis: Optional[float] = None
+    arrive: Optional[float] = None
+
+    @property
+    def dit(self):
+        """L'heure où l'ordre a été dit, au plus tard : jamais après son arrivée."""
+        return min((h for h in self if h is not None), default=None)
+
+
+def dates(info):
+    """Dates d'un message d'après les `info` que rclpy passe au rappel (ns) ; vues avec le vrai rclpy le 27/12 :
+    l'arrivée est juste même si le node, occupé, lit le message plus tard."""
+    ns = [_heure(info.get(c)) if isinstance(info, dict) else None for c in ("source_timestamp", "received_timestamp")]
+    return Dates(*(None if n is None else n / 10 ** 9 for n in ns))     # entiers : arrondi une seule fois
+
+
+def lire_dit_a(payload):
+    """CHAT_MOVE_DIT_A d'une demande décodée, None si absente ou illisible."""
+    return _heure(payload.get(CHAT_MOVE_DIT_A)) if isinstance(payload, dict) else None
+
+
+def _heure(valeur):
+    """Nombre fini et positif, sinon None. Ne lève jamais : l'ordre passe même si son heure est illisible."""
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
+        return None
+    try:
+        return valeur if math.isfinite(valeur) and valeur > 0 else None
+    except OverflowError:       # entier JSON démesuré
+        return None
 
 
 def _marche_normalisee(valeur):

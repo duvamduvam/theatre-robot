@@ -251,10 +251,10 @@ une protection interne dont personne ne peut citer la datasheet.
 
 ### 7.4 FG
 
-Voir §3 : la broche 3 est la masse de **châssis**, pas le 0 V. Son raccordement se décide
-avec le chantier ronflement en tête, pas par réflexe — c'est précisément un chemin de boucle
-de masse. (Un isolateur audio à transformateurs est par ailleurs en stock, repère `c0331` de
-`inventaire-stock.md`, si le problème se déplaçait vers la liaison audio.)
+**Tranché le 27/12** : pont court entre la borne 2 (entrée « − ») et la borne 3 (FG), sur chacun des
+quatre convertisseurs (G33 à G36 du cahier). Ni sortie « − », ni tôle : c'est ce qui évite la boucle
+de masse. Pourquoi : `etude-interieur-etages-cablage.md` §6. (Un isolateur audio à transformateurs est
+en stock, repère `c0331` de `inventaire-stock.md`, si un ronflement restait côté audio.)
 
 ## 8. Pièce détachée — un SD-50B-5 de rechange, mais APRÈS le test
 

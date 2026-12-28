@@ -71,6 +71,61 @@ def test_links_have_positive_mass(urdf):
             assert float(inertial.find("mass").get("value")) > 0, link.get("name")
 
 
+def test_didier_a_sa_taille_reelle(urdf):
+    """T206 : cotes MESURÉES par David (etude-interieur-etages-cablage.md §7 bis), sol à z = -0,23.
+    La voie ne bouge pas : le code des roues la lit aussi. 28/12, MESURÉ : bas de la caisse à 18 cm
+    du sol devant et 8 derrière, Didier penche donc en arrière ; trois roues identiques, Ø 230."""
+    import math
+    def boite(lien):
+        c = next(l for l in urdf.findall("link") if l.get("name") == lien).find("collision")
+        origine = c.find("origin")          # absente = au centre du lien (URDF)
+        return ([0.0, 0.0, 0.0] if origine is None else [float(v) for v in origine.get("xyz").split()],
+                [float(v) for v in c.find("geometry/box").get("size").split()])
+
+    def place(joint):
+        j = next(j for j in urdf.findall("joint") if j.get("name") == joint)
+        return [float(v) for v in j.find("origin").get("xyz").split()]
+    assert next(l for l in urdf.findall("link") if l.get("name") == "base_link").find("collision") is None
+    assert boite("caisse_link")[1] == [0.40, 0.40, 0.15]
+    assert boite("torso_link")[1] == [0.356, 0.356, 0.56]            # 320 entre pans + 2 x 18 de bois
+    caisse = next(j for j in urdf.findall("joint") if j.get("name") == "caisse_joint").find("origin")
+    roulis, tangage, lacet = (float(v) for v in caisse.get("rpy").split())
+    assert (roulis, lacet) == (0.0, 0.0) and math.degrees(tangage) == pytest.approx(-14.4775, abs=1e-3)
+    cx, _, cz = place("caisse_joint")
+
+    def au_sol(x, z):       # point de la caisse (repère penché) -> hauteur au-dessus du sol
+        return 0.23 + cz + 0.25 * x + 0.968246 * z
+    assert au_sol(0.20, -0.075) == pytest.approx(0.18, abs=1e-5)      # avant
+    assert au_sol(-0.20, -0.075) == pytest.approx(0.08, abs=1e-5)     # arrière
+    assert cx + 0.968246 * 0.20 + 0.25 * 0.075 == pytest.approx(0.145, abs=1e-5)
+    # Tout le corps suit la caisse : torse posé dessus, sans autre rotation.
+    torse = next(j for j in urdf.findall("joint") if j.get("name") == "torso_joint")
+    assert torse.find("parent").get("link") == "caisse_link"
+    assert place("torso_joint") == pytest.approx([0.0, 0.0, 0.075]) and torse.find("origin").get("rpy") is None
+    assert place("left_arm")[2] == 0.48                               # épaules
+    for cote, y in (("left", 0.29), ("right", -0.29)):
+        assert place("wheel_%s_joint" % cote) == pytest.approx([0.1, y, -0.115])
+    assert place("caster_rear_joint") == pytest.approx([-0.45, 0.0, -0.115])
+    rayon = {l.get("name"): float(l.find("collision/geometry")[0].get("radius")) for l in urdf.findall("link")
+             if l.get("name") in ("wheel_left_link", "wheel_right_link", "caster_rear_link")}
+    assert set(rayon.values()) == {0.115} and len(rayon) == 3
+    # Haut des yeux à 1,10 m du sol (1,17 avant qu'il penche).
+    assert au_sol(0.0, 0.075 + place("left_eye")[2]) + 0.05 == pytest.approx(1.0998, abs=1e-3)
+
+
+def _penche(x, y, z):
+    """Point donné dans le repère du torse -> base_link (torse incliné de 14,5°, valeurs gravées)."""
+    return -0.08615 + 0.968246 * x - 0.25 * z, y, 0.04524 + 0.25 * x + 0.968246 * z
+
+
+def test_gz_camera_du_buste_reste_horizontale(gz_urdf):
+    """Le buste penche, pas l'image : la caméra est recalée (calage réel non relevé), à 0,895 m du sol."""
+    o = next(j for j in gz_urdf.findall("joint") if j.get("name") == "camera_joint").find("origin")
+    assert [float(v) for v in o.get("rpy").split()] == pytest.approx([0, 0.252680, 0], abs=1e-5)
+    x, _, z = _penche(*(float(v) for v in o.get("xyz").split()))
+    assert (x, 0.23 + z) == pytest.approx((-0.0468, 0.8948), abs=1e-3)
+
+
 # ======== Extension Gazebo (dadou_robot_gz.urdf.xacro) ========
 
 GZ_XACRO_PATH = os.path.join(PACKAGES_DIR, "didier_description",
@@ -102,7 +157,7 @@ def test_gz_diff_drive_matches_wheel_joints(gz_urdf):
     assert dd.find("right_joint").text in joints
     # Géométrie cohérente avec le modèle (propriétés xacro partagées)
     assert float(dd.find("wheel_separation").text) == pytest.approx(0.58)
-    assert float(dd.find("wheel_radius").text) == pytest.approx(0.13)
+    assert float(dd.find("wheel_radius").text) == pytest.approx(0.115)
 
 
 def test_gz_one_position_controller_per_servo(gz_urdf):
@@ -146,7 +201,7 @@ def test_gz_lidar_pose_par_defaut_face_avant_plan_a_25_cm(gz_urdf):
     assert joint.find("child").get("link") == "laser_frame"
     xyz = [float(v) for v in joint.find("origin").get("xyz").split()]
     rpy = [float(v) for v in joint.find("origin").get("rpy").split()]
-    assert xyz == [0.33, 0.0, 0.02]
+    assert xyz == [0.19, 0.0, 0.02]
     assert rpy == [0.0, 0.0, 0.0]
     lien = next(l for l in gz_urdf.findall("link") if l.get("name") == "laser_frame")
     assert lien.find("collision") is None          # sans collision (spec §8.1)
@@ -188,7 +243,7 @@ def test_gz_lidar_pose_egale_a_celle_du_corps_sur_de_la_sim(gz_urdf):
     joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "laser_joint")
     x, y, z = (float(v) for v in joint.find("origin").get("xyz").split())
     lacet = float(joint.find("origin").get("rpy").split()[2])
-    assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.33, 0.0, 0.0)
+    assert (lidar["x"], lidar["y"], lidar["lacet_rad"]) == (x, y, lacet) == (0.19, 0.0, 0.0)
     # Plan de balayage : z du lidar + 0,23 (base_link au-dessus du sol) = 0,25 m.
     assert lidar["hauteur_plan_m"] == round(z + 0.23, 2) == 0.25
 
@@ -216,32 +271,63 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     joint = next(j for j in gz_urdf.findall("joint") if j.get("name") == "face_camera_joint")
     assert joint.find("parent").get("link") == "base_link"
     origine = joint.find("origin")
-    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.15 -2.79")
+    assert (origine.get("xyz"), origine.get("rpy")) == ("2.2 0.8 1.0", "0 0.27 -2.79")
     capteur = next(g for g in gz_urdf.findall("gazebo")
                    if g.get("reference") == "face_camera_link").find("sensor")
     fov = float(capteur.findtext("camera/horizontal_fov"))
     assert (fov, capteur.findtext("topic"), capteur.findtext("update_rate")) == (
         0.8, "camera_face/image_raw", "5")
-    tete = [(0.115 * math.cos(i * math.pi / 8), 0.115 * math.sin(i * math.pi / 8), z)
-            for i in range(16) for z in (0.86, 1.065)]
-    yeux = [(x, cote * 0.15 + dy, 1.10 + dz) for cote in (1, -1) for x in (-0.08, 0.04)
+    tete = [_penche(0.093 * math.cos(i * math.pi / 8), 0.093 * math.sin(i * math.pi / 8), z)
+            for i in range(16) for z in (0.58, 0.735)]
+    yeux = [_penche(x, cote * 0.133 + dy, 0.80 + dz) for cote in (1, -1) for x in (-0.075, 0.035)
             for dy in (-0.05, 0.05) for dz in (-0.05, 0.05)]
     # Bouts de bras : pendants, puis à l'horizontale devant et derrière (course du servo).
-    bras = [(x, cote * 0.24, z) for cote in (1, -1)
-            for x, z in ((0.0, 0.275), (0.465, 0.74), (-0.465, 0.74))]
-    base = [(x, y, 0.1) for x in (-0.281, 0.281) for y in (-0.246, 0.246)]
-    for point in tete + yeux + bras + base:
+    bras = [_penche(x, cote * 0.23, z) for cote in (1, -1)
+            for x, z in ((0, 0.165), (0.315, 0.48), (-0.315, 0.48))]
+    base = [_penche(x, y, 0) for x in (-0.2, 0.2) for y in (-0.2, 0.2)]
+    roues = [(0.1, y, -0.23) for y in (-0.33, 0.33)]
+    for point in tete + yeux + bras + base + roues:
         u, v = _projeter(point, origine, fov)
         assert 20 <= u <= 620 and 20 <= v <= 460, "{} hors cadre : ({:.0f}, {:.0f})".format(point, u, v)
 
 
-def test_gz_les_deux_cameras_exterieures_sont_paresseuses():
-    """Sans `lazy`, le pont abonne gz en permanence et le CPU rend les deux caméras."""
+def test_gz_autres_vues_cadrent_didier_sans_lien_ni_masse(gz_urdf):
+    """Vues du 27/12 : capteurs sur base_link ; Didier (ou sa tête, en gros plan) tient dans l'image."""
+    import math
+    vues = {s.findtext("topic").split("/")[0]: s for g in gz_urdf.findall("gazebo")
+            if g.get("reference") == "base_link" for s in g.findall("sensor") if s.get("type") == "camera"}
+    assert set(vues) == {"camera_" + v for v in ("visage", "gauche", "droite", "large", "dessus")}
+    corps = ([(x, y, z) for x in (-0.565, 0.215) for y in (-0.33, 0.33) for z in (-0.23, 0.0)]
+             + [_penche(x, y, z) for x in (-0.20, 0.18) for y in (-0.24, 0.24) for z in (0.0, 0.86)])
+    tete = [_penche(x, y, z) for x in (-0.095, 0.095) for y in (-0.19, 0.19) for z in (0.58, 0.85)]
+    for nom, capteur in vues.items():
+        px, py, pz, roulis, plongee, lacet = capteur.findtext("pose").split()
+        origine = ET.Element("origin", xyz=" ".join((px, py, pz)), rpy=" ".join((roulis, plongee, lacet)))
+        for point in tete if nom == "camera_visage" else corps:
+            u, v = _projeter(point, origine, float(capteur.findtext("camera/horizontal_fov")))
+            assert 15 <= u <= 625 and 15 <= v <= 465, "{} : {} hors cadre ({:.0f}, {:.0f})".format(nom, point, u, v)
+    assert math.isclose(float(vues["camera_dessus"].findtext("pose").split()[4]), math.pi / 2, abs_tol=1e-3)
+
+
+def test_gz_vues_hz_ne_touche_que_les_vues_exterieures(gz_urdf):
+    """28/12 : la caméra de Didier reste à 5 (perception, V-R3) quand les vues passent à 20."""
+    def cadences(doc):
+        return {s.findtext("topic"): s.findtext("update_rate")
+                for s in doc.iter("sensor") if s.get("type") == "camera"}
+    assert set(cadences(gz_urdf).values()) == {"5"}
+    rapides = cadences(ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings={"vues_hz": "20"}).toxml()))
+    assert len(rapides) == 8 and rapides.pop("camera/image_raw") == "5"
+    assert set(rapides.values()) == {"20"}
+
+
+def test_gz_les_cameras_exterieures_sont_paresseuses():
+    """Sans `lazy`, le pont abonne gz en permanence et toutes les caméras sont rendues."""
     import yaml
     conf = os.path.join(PACKAGES_DIR, "didier_sim", "config", "gz_bridge.yaml")
     with open(conf, encoding="utf-8") as f:
         ponts = {p["ros_topic_name"]: p for p in yaml.safe_load(f)}
-    for topic in ("camera_ext/image_raw", "camera_face/image_raw"):
+    for topic in ["camera_{}/image_raw".format(v) for v in
+                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus")]:
         assert (ponts[topic]["gz_topic_name"], ponts[topic]["lazy"]) == (topic, True)
 
 
@@ -266,3 +352,33 @@ def test_cou_consigne_haute_tourne_a_droite_comme_le_vrai_robot(urdf):
     assert face == (0.0, -1.0)                    # gravé : droite
     angle = az * consigne_to_radians(0)
     assert (round(math.cos(angle), 3), round(math.sin(angle), 3)) == (0.0, 1.0)   # gauche
+
+
+# ======== Didier dessiné (maillages:=true, monde `nantes`) ========
+
+def test_didier_dessine_ne_change_que_le_dessin():
+    """Hors <visual> et place des LED (joints fixes), l'URDF est le même : masses, collisions, axes, capteurs."""
+    def physique(**options):
+        doc = ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings=options).toxml())
+        for lien in doc.iter("link"):
+            for v in lien.findall("visual"):
+                lien.remove(v)
+        for j in doc.iter("joint"):
+            if j.get("name").endswith("_leds_joint"):
+                assert j.get("type") == "fixed"
+                j.remove(j.find("origin"))
+        return ET.canonicalize(ET.tostring(doc, encoding="unicode"), strip_text=True)
+    assert physique(maillages="true") == physique()
+
+
+def test_didier_dessine_a_toutes_ses_pieces_et_le_defaut_aucune(gz_urdf):
+    doc = ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings={"maillages": "true"}).toxml())
+    pieces = {m.get("filename") for m in doc.iter("mesh")}
+    assert len(pieces) == 11
+    for p in pieces:
+        assert os.path.isfile(p.replace("model://", os.path.join(PACKAGES_DIR, "didier_sim", "models") + "/")), p
+    assert list(gz_urdf.iter("mesh")) == []
+    # Contrat de leds_sim_node : UN visual par lien de LED, nommé <lien>_visual par gz.
+    for lien in doc.iter("link"):
+        if lien.get("name").endswith("_leds_link"):
+            assert len(lien.findall("visual")) == 1

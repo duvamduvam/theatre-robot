@@ -846,6 +846,7 @@ SIM_A_PLAT = sorted([# 25/12 (B2 bis) : les verdicts purs de l'épreuve des bugs
                      "didier-fumee.service", "didier-fumee.timer", "docker-compose.banc.yml",
                      # 17/12 : surcouche « muet » des séances jouées au bureau (faux arecord et aplay).
                      "docker-compose.muet.yml",
+                     "docker-compose.rtx.yml",
                      # 16/11 : surcouche « tête » de l'épreuve de conversation (seule, avec le banc, à monter
                      # des secrets).
                      "docker-compose.tete.yml",

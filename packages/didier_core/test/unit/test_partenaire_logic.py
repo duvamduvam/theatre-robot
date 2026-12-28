@@ -84,4 +84,4 @@ def test_le_noeud_n_est_lance_que_dans_les_mondes_qui_ont_le_modele():
     liste = next(ast.literal_eval(n.value) for n in arbre.body if isinstance(n, ast.Assign)
                  and getattr(n.targets[0], "id", None) == "MONDES_AVEC_PARTENAIRE")
     avec = sorted(f.stem for f in MONDES.glob("*.sdf") if re.search(r'<model name="partenaire">', f.read_text(encoding="utf-8")))
-    assert sorted(liste) == avec == ["chantiers", "stage"]
+    assert sorted(liste) == avec == ["chantiers", "nantes", "stage"]

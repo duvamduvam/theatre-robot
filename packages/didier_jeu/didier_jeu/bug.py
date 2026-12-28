@@ -48,7 +48,9 @@ _suivre_bug, _suivre_bug_a_la_main).
 - SÉLECTEUR RELANCÉ (`etat_regisseur`, T194) : il a oublié le STOP et le curseur de David, l'état latché du régisseur
   (rehearsal/state) les lui redit. Au PREMIER état lu, un arrêt posé vaut un STOP de David (l'auteur n'y est pas
   écrit : sens sûr), donc aucun bug avant son go ; un curseur à 0 bloque jusqu'à ce qu'il le relève. Ensuite, non :
-  un arrêt posé par Didier lui-même interdirait ses bugs. Un « stop » dit pendant que le sélecteur est mort est posé
+  un arrêt posé par Didier lui-même interdirait ses bugs. L'arrêt posé par DAVID, lui (`arret_david`, T207), compte
+  à chaque état : tant que le dernier lu le dit, aucun bug, celui en scène est coupé ; il tombe avec l'état, sans
+  attendre de go. Un « stop » dit pendant que le sélecteur redémarre n'est donc plus perdu. Un « stop » dit pendant que le sélecteur est mort est posé
   par le régisseur, qui le lit en direct (T190) : le bug en scène tombe donc à la relance, pas avant.
 - ROUTE OFF (`Selecteur.sur_route_off`, T195) : lue sur l'ordre `route` lui-même, en plus de sa cause (route_state_cause),
   que seul route_driver publie : mort, il laissait le bug pivoter jusqu'à sa fin. Un « off » n'y vient que de David (page,
@@ -111,8 +113,9 @@ class Bugs:
         # Ids marqués « à refaire » par David, None = illisible (posé par le node : jeu_node._bugs_a_refaire).
         self.a_refaire: Callable[[], Optional[Collection[str]]] = tuple
         self.sous_stop = False                      # « stop » de David (console ou voix) que son go n'a pas levé
+        self._arret_david = False                   # arrêt de David tenu par le régisseur, au dernier état lu
         self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
-        self._etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
+        self.etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
         self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
@@ -140,11 +143,17 @@ class Bugs:
         """Go de David, accepté."""
         self.sous_stop = False
 
-    def etat_regisseur(self, arret_pose: bool, curseur_a_zero: bool) -> None:
-        """rehearsal/state lisible : seul le premier compte (en-tête, SÉLECTEUR RELANCÉ)."""
-        if self._etat_vu:
+    @property
+    def arrete_par_david(self) -> bool:
+        return self.sous_stop or self._arret_david
+
+    def etat_regisseur(self, arret_pose: bool, curseur_a_zero: bool, arret_david: bool = False) -> None:
+        """rehearsal/state lisible : `arret_david` vaut à chaque état, le reste au premier seulement (en-tête,
+        SÉLECTEUR RELANCÉ)."""
+        self._arret_david = arret_david
+        if self.etat_vu:
             return
-        self._etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
+        self.etat_vu, self.sous_stop = True, self.sous_stop or arret_pose
         if curseur_a_zero and self._curseur is None:
             self._curseur = 0.0
 
@@ -301,7 +310,7 @@ class Bugs:
             return "son corps est verrouillé par sécurité"
         if not self.allume:
             return "les bugs tout seuls sont éteints"
-        if f.verrou or self.sous_stop or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
+        if f.verrou or self.arrete_par_david or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
             return "David l'a arrêté"
         if self.curseur_a_zero:
             return "le curseur de vitesse est à 0"

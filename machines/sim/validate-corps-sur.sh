@@ -124,7 +124,7 @@ GRAINE = 20261118
 VERROUS_SPONTANES_MAX = 2               # voir Pilote.armer_zone_libre
 CAISSE = Caisse()                       # défauts §4.1 = ceux de la sim (gravé)
 R_OBSTACLE, R_PASSANT = 0.15, 0.20
-X_LIDAR = 0.33
+X_LIDAR = 0.19
 NOEUD_EXE = "/home/ros2_ws/install/didier_corps_sur/lib/didier_corps_sur/corps_sur_node"
 CONF_SIM = "/home/ros2_ws/machines/sim/robot/corps_sur.yaml"
 CONF_ROBOT = "/home/ros2_ws/machines/robot/corps_sur.yaml"

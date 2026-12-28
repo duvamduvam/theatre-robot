@@ -79,6 +79,8 @@ class LedsSimNode(Node):
         self.declare_parameter("lights_base_json", os.path.join(DEFAULT_JSON_DIR, "lights_base.json"))
         self.declare_parameter("colors_json", os.path.join(DEFAULT_JSON_DIR, "colors.json"))
 
+        self._gris_eteint = self.declare_parameter("gris_eteint", 0.0).value   # diffuseur vu quand la LED est éteinte
+
         robot_lights = self._load_json(self.get_parameter("robot_lights_json").value)
         self.lights_base = self._load_json(self.get_parameter("lights_base_json").value)
         self.colors = self._load_json(self.get_parameter("colors_json").value)
@@ -176,7 +178,9 @@ class LedsSimNode(Node):
         material.entity.name = visual_name
         material.entity.type = VISUAL_ENTITY_TYPE
         material.entity_match = MaterialColor.FIRST
-        material.diffuse.r, material.diffuse.g, material.diffuse.b, material.diffuse.a = r, g, b, 1.0
+        # Le diffuseur (0 = noir) reste visible sous une LED éteinte ; allumée, elle impose sa couleur.
+        dr, dg, db = (r, g, b) if any(rgb) else (self._gris_eteint,) * 3
+        material.diffuse.r, material.diffuse.g, material.diffuse.b, material.diffuse.a = dr, dg, db, 1.0
         material.emissive.r, material.emissive.g, material.emissive.b, material.emissive.a = r, g, b, 1.0
         ar, ag, ab = AMBIENT_DARK
         material.ambient.r, material.ambient.g, material.ambient.b, material.ambient.a = ar, ag, ab, 1.0

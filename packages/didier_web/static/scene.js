@@ -43,6 +43,7 @@
  *   scene_editeur.js       éditeur des données
  *   scene_appareils.js     tuile « Appareils »
  *   scene_partenaire.js    partenaire de scène aux flèches du clavier (T101, sim)
+ *   scene_onglets.js       onglets du panneau de droite, pastilles d'alerte
  *   scene_demarrage.js     EN DERNIER : installation des panneaux, puis connexion
  */
 

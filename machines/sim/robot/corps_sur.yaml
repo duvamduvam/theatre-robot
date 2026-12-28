@@ -6,7 +6,9 @@
 # gravée égale aux défauts du xacro gz (packages/didier_core/test/unit/test_urdf.py).
 terrain: sim
 
-# Rectangle de la caisse : défauts de la spec §4.1 (la sim garde les défauts).
+# Rectangle de la caisse : défauts de la spec §4.1 (la sim garde les défauts). Depuis T206 (27/12)
+# le Didier de la sim est à sa taille réelle (0,22 devant, 0,565 derrière, 0,33 de demi-largeur aux
+# roues) : le rectangle est PLUS GRAND que lui, dans le sens sûr ; il se resserre avec A0-7.
 caisse:
   x_avant: 0.30
   x_arriere: -0.57
@@ -15,14 +17,14 @@ caisse:
   rayon_balayage: 0.65
 
 lidar:
-  # = défauts du xacro gz (lidar_x 0,33 ; lidar_y 0 ; lidar_lacet 0) : pose A, face avant, plan à
+  # = défauts du xacro gz (lidar_x 0,19 ; lidar_y 0 ; lidar_lacet 0) : pose A, face avant, plan à
   # 0,25 m du sol (lidar_z 0,02, sol à −0,23).
-  x: 0.33
+  x: 0.19
   y: 0.0
   lacet_rad: 0.0
   hauteur_plan_m: 0.25
   # Masque mesuré en sim le 19/11 (tools/mesurer_masques.py, pose 25 cm) : [96.64, -96.64].
-  # On garde le PROVISOIRE du package, [90, 270], qui le recouvre de 6,6° de chaque côté :
+  # On garde le PROVISOIRE du package, [90, 270], qui le recouvre de 6,6° de chaque côté (pose de 0,33 ; à 0,19 depuis T206, roues au-delà de 97°) :
   # aucun auto-retour hors masque (sinon retour_dans_caisse = ARRET permanent).
   masques_deg:
     - [90.0, 270.0]

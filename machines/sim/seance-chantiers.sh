@@ -8,10 +8,13 @@
 #   machines/sim/seance-chantiers.sh --muet   # lance SANS AUCUN SON (17/12) : micro et haut-parleur factices
 #   machines/sim/seance-chantiers.sh [--muet] --scenario NOM   # scénario de la régie (défaut jeu-a1, SANS panne, T163 ;
 #                                       chantiers = 20 pannes TECHNIQUES, pour les tests ; T139 : chantiers-conversation = sans pannes motrices) ; après --muet si les deux
+#   machines/sim/seance-chantiers.sh [...] --monde nantes --depart anneaux   # l'île à l'échelle 1, départ au choix
 #   machines/sim/seance-chantiers.sh --stop   # éteint tout (séance muette ou non)
 set -euo pipefail
 cd "$(dirname "$0")"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.banc.yml)
+# Carte NVIDIA connue de Docker (CDI) : Gazebo dessine dessus, vues à 20 images/s (28/12).
+if docker info 2>/dev/null | grep -q 'nvidia.com/gpu=all'; then COMPOSE+=(-f docker-compose.rtx.yml); fi
 # --muet : surcouche des faux arecord/aplay ; ni choix audio ni veille audio (rien ne doit sonner).
 MUET=false
 if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml); shift; fi
@@ -20,7 +23,12 @@ if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml
 # à rien au théâtre ; les tests demandent « chantiers » explicitement (seance-synthetique.py).
 SCENARIO=jeu-a1
 if [ "${1:-}" = "--scenario" ]; then SCENARIO="${2:?--scenario veut un nom}"; shift 2; fi
-export HEADLESS=true WORLD=chantiers REHEARSAL=true FACE=true DATA_EDIT=true CHAT=true
+# --monde NOM [--depart POINT] (après les autres) : nantes = l'île à l'échelle 1, départs dans
+# packages/didier_sim/worlds/nantes.departs.yaml. La route de la régie porte le nom du monde.
+MONDE=chantiers
+if [ "${1:-}" = "--monde" ]; then MONDE="${2:?--monde veut un nom}"; shift 2; fi
+if [ "${1:-}" = "--depart" ]; then export DEPART="${2:?--depart veut un point}"; shift 2; fi
+export HEADLESS=true WORLD="$MONDE" REHEARSAL=true FACE=true DATA_EDIT=true CHAT=true
 # Journaux de la sim hors du dépôt et de Nextcloud (16/11) : même expression que le compose ;
 # créés par l'utilisateur (sinon Docker les crée root).
 export DIDIER_SIM_JOURNAUX="${DIDIER_SIM_JOURNAUX:-$HOME/tmp/didier/sim}"
@@ -79,6 +87,6 @@ done
 echo -n "attente des nodes du robot "
 for _ in $(seq 1 60); do ros didier-sim-monde "ros2 node list 2>/dev/null" | grep -q "/didier/" && break; echo -n .; sleep 5; done; echo
 
-docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py route:=chantiers scenario:='"$SCENARIO"' > /tmp/rehearsal.log 2>&1'
+docker exec -d didier-sim-monde bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 launch didier_jeu jeu.launch.py route:='"$MONDE"' scenario:='"$SCENARIO"' > /tmp/rehearsal.log 2>&1'
 docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setup.bash && ros2 run didier_core gaze_follower --ros-args -r __ns:=/didier > /tmp/gaze.log 2>&1'
 echo "Séance prête : http://localhost:8765/scene → Route ON, GO lance la séance (journal régie : docker exec didier-sim-monde tail -f /tmp/rehearsal.log)"

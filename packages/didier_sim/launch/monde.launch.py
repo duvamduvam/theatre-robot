@@ -16,11 +16,13 @@ Première action : REFUS si ROS_DOMAIN_ID ≠ 43. Tout tourne en use_sim_time (h
 bridgée depuis gz). Namespace (lot L1b) : tout vit sous /<ROBOT_NAME>/ ; la CLI ne suit PAS
 (préfixer /didier/… dans `ros2 topic pub`).
 """
+import math
 import os
 
+import yaml
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
-from launch.conditions import IfCondition
+from launch.actions import DeclareLaunchArgument, AppendEnvironmentVariable, GroupAction, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (Command, EnvironmentVariable, LaunchConfiguration, PathJoinSubstitution,
                                   PythonExpression)
@@ -29,19 +31,59 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from theatre_contrats.domaine import est_sim
 
-# base_link est au centre de la caisse : rayon roue (0.13) + demi-hauteur
-# de caisse (0.10), plus 1 cm de marge pour poser le robot sans le coincer.
+# base_link est à 0,23 m du sol (sol_z du xacro), plus 1 cm de marge pour poser le robot sans le coincer.
 SPAWN_Z = "0.24"
 
 # Pose du lidar simulé (spec A0 §8.1, §8.3) : « x y z lacet » dans base_link, lue dans la
 # variable DIDIER_LIDAR_POSE (posée par le compose de la sim, vide = défauts du xacro : face
 # avant, plan à 0,25 m du sol). Sert à comparer les emplacements candidats
 # (didier_corps_sur/tools/couverture_poses.py) sans toucher au fichier.
-POSE_LIDAR_DEFAUT = ("0.33", "0.0", "0.02", "0.0")
+POSE_LIDAR_DEFAUT = ("0.19", "0.0", "0.02", "0.0")
 
 # Mondes qui ont le modèle `partenaire` (lot T101) : partenaire_sim_node n'est lancé que là (`rue` ne
 # l'a pas). Gravé contre les fichiers worlds/*.sdf par didier_core/test/unit/test_partenaire_logic.py.
-MONDES_AVEC_PARTENAIRE = ("chantiers", "stage")
+MONDES_AVEC_PARTENAIRE = ("chantiers", "stage", "nantes")
+
+
+def _pose_depart(monde, depart):
+    """Pose de départ (x, y, lacet) lue dans worlds/<monde>.departs.yaml ; (0, 0, 0) sans fichier.
+
+    Un nom inconnu est REFUSÉ avec la liste : partir ailleurs que demandé tromperait la séance."""
+    fichier = os.path.join(get_package_share_directory("didier_sim"), "worlds", monde + ".departs.yaml")
+    if not os.path.exists(fichier):
+        if depart:
+            raise RuntimeError("depart:=%s : le monde %s n'a pas de points de départ" % (depart, monde))
+        return 0.0, 0.0, 0.0
+    with open(fichier, encoding="utf8") as f:
+        departs = yaml.safe_load(f)
+    nom = depart or next(iter(departs))
+    if nom not in departs:
+        raise RuntimeError("depart:=%s inconnu ; choix : %s" % (nom, ", ".join(departs)))
+    return tuple(float(departs[nom][k]) for k in ("x", "y", "lacet"))
+
+
+def _spawn(context):
+    monde = LaunchConfiguration("world").perform(context)
+    x, y, lacet = _pose_depart(monde, LaunchConfiguration("depart").perform(context))
+    noeuds = [Node(
+        package="ros_gz_sim",
+        executable="create",
+        arguments=["-topic", "robot_description", "-name", "dadou_robot",
+                   "-x", str(x), "-y", str(y), "-z", SPAWN_Z, "-Y", str(lacet)],
+        output="screen",
+    )]
+    if monde in MONDES_AVEC_PARTENAIRE:
+        # Partenaire de scène simulé (lot T101) : déplace le modèle `partenaire` à la direction tenue aux
+        # flèches de la page scène (sim/partenaire_cmd), publie sa position sur scene/partenaire. Refus hors
+        # domaine 43 dans le nœud. Il part à la même place PAR RAPPORT au robot (3 m derrière, 3 m à sa droite).
+        c, s = math.cos(lacet), math.sin(lacet)
+        noeuds.append(Node(
+            package="didier_sim",
+            executable="partenaire_sim_node",
+            parameters=[{"use_sim_time": True, "depart_x": x - 3.0 * c + 3.0 * s, "depart_y": y - 3.0 * s - 3.0 * c}],
+            output="screen",
+        ))
+    return noeuds
 
 
 def _pose_lidar():
@@ -75,6 +117,11 @@ def generate_launch_description():
                 FindPackageShare("didier_description"), "urdf", "dadou_robot_gz.urdf.xacro",
             ]),
             " lidar_x:=", lidar_x, " lidar_y:=", lidar_y, " lidar_z:=", lidar_z, " lidar_lacet:=", lidar_lacet,
+            " camera_far:=", PythonExpression(["'1500.0' if '", LaunchConfiguration("world"), "' == 'nantes' else '100.0'"]),
+            # Cadence des vues extérieures : posée par docker-compose.rtx.yml, 5 sans carte dédiée.
+            " vues_hz:=", str(int(os.environ.get("DIDIER_VUES_HZ") or 5)),
+            # Didier dessiné d'après ses photos, dans `nantes` seul : les mondes des épreuves gardent leurs formes simples.
+            " maillages:=", PythonExpression(["'true' if '", LaunchConfiguration("world"), "' == 'nantes' else 'false'"]),
         ]),
         value_type=str,
     )
@@ -99,6 +146,8 @@ def generate_launch_description():
                               description="Monde gz : nom du fichier SANS extension dans worlds/"
                                            " (stage = scène de théâtre, rue = rue de la répétition, chantiers = Nefs → Titan grise"
                                            " simulée). Le nom interne du monde reste `stage`."),
+        DeclareLaunchArgument("depart", default_value="",
+                              description="Point de départ nommé dans worlds/<world>.departs.yaml (vide = le premier)"),
         DeclareLaunchArgument("headless", default_value="false",
                               description="true = serveur gz seul, sans GUI"),
         DeclareLaunchArgument("robot_name",
@@ -114,6 +163,9 @@ def generate_launch_description():
         GroupAction([
             PushRosNamespace(["/", LaunchConfiguration("robot_name")]),
 
+            # model://nantes/… : les maillages du monde à l'échelle 1 (sans effet sur les autres mondes).
+            AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", PathJoinSubstitution([FindPackageShare("didier_sim"), "models"])),
+
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     PathJoinSubstitution([FindPackageShare("ros_gz_sim"), "launch", "gz_sim.launch.py"])
@@ -127,12 +179,7 @@ def generate_launch_description():
                 parameters=[{"robot_description": robot_description, "use_sim_time": True}],
             ),
 
-            Node(
-                package="ros_gz_sim",
-                executable="create",
-                arguments=["-topic", "robot_description", "-name", "dadou_robot", "-z", SPAWN_Z],
-                output="screen",
-            ),
+            OpaqueFunction(function=_spawn),
 
             Node(
                 package="ros_gz_bridge",
@@ -185,25 +232,15 @@ def generate_launch_description():
                 output="screen",
             ),
 
-            # Partenaire de scène simulé (lot T101) : déplace le cylindre `partenaire` à la direction
-            # tenue aux flèches de la page scène (sim/partenaire_cmd), publie sa position sur
-            # scene/partenaire. Refus hors domaine 43 dans le nœud. Seulement dans un monde qui a le modèle.
-            Node(
-                package="didier_sim",
-                executable="partenaire_sim_node",
-                parameters=[{"use_sim_time": True}],
-                output="screen",
-                condition=IfCondition(PythonExpression(
-                    ["'", LaunchConfiguration("world"), "' in ", repr(MONDES_AVEC_PARTENAIRE)])),
-            ),
-
             # Matériel simulé — LED (matériaux émissifs gz, cf. didier_sim_lib/leds_logic.py) :
             # écoute robot_lights/face côté ROS, publie material_color (relatif, bridgé vers
             # /world/stage/material_color, système gz UserCommands du monde `stage`).
             Node(
                 package="didier_sim",
                 executable="leds_sim_node",
-                parameters=[{"use_sim_time": True}],
+                # LED éteinte = diffuseur blanc sur le Didier dessiné, noir sur le Didier en formes simples.
+                parameters=[{"use_sim_time": True, "gris_eteint": ParameterValue(
+                    PythonExpression(["0.8 if '", LaunchConfiguration("world"), "' == 'nantes' else 0.0"]), value_type=float)}],
                 output="screen",
             ),
 

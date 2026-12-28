@@ -1232,7 +1232,10 @@ Deux causes distinctes, toutes deux mesurées :
    scénario à l'HORLOGE MURALE (voulu : c'est l'horloge du vrai robot) alors que Didier avance à
    l'horloge simulée → à moitié vitesse il manquait l'arrivée de ~7 m. Mesures : caméras à 5 Hz
    chacune → 0,88 ; pas de physique 4 ms seul → 0,54 (inutile, et risqué pour les servos).
-   **Correctif : caméras à 5 Hz** (`dadou_robot_gz.urdf.xacro`, le pont web ne sert que ~5 i/s).
+   **Correctif : caméras à 5 Hz** (`dadou_robot_gz.urdf.xacro`).
+   **Depuis le 28/12**, `seance-chantiers.sh` fait dessiner Gazebo par la carte NVIDIA quand Docker
+   la connaît (`docker-compose.rtx.yml`) : vues extérieures à 20 images/s, caméra de Didier
+   toujours à 5. La fumée et la CI gardent 5 partout.
    Le facteur dépend de la charge du PC : vérifier qu'il reste ≥ 0,8 si le test rebaisse (sonde
    rclpy sur /clock, 20 s).
 2. **Les captures `ros2 topic echo` sans TYPE restaient vides** : le CLI interroge d'abord le graphe,
@@ -1258,7 +1261,7 @@ Tout sur le domaine **43**.
 **En une commande (15/11)** : `machines/sim/seance-chantiers.sh` lance corps, tête (chat ON,
 surcouche banc), régie (régisseur + sélecteur, `didier_jeu jeu.launch.py`) et regard ; `--stop` garde d'abord les journaux des
 conteneurs, de la régie et du regard dans `~/tmp/didier/sim/seances/<date_heure>/` (25/11), puis éteint tout. Puis page scène
-http://localhost:8765/scene : **Route ON**, puis **GO** (panneau Jeu) — depuis le 09/12 (décision 7 de
+http://localhost:8765/scene : **Route ON**, puis **GO** (sous l'image) — depuis le 09/12 (décision 7 de
 l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente ou terminée) ; sans séance lancée, le régisseur ignore
 « go » et tout geste demandé (`hors_seance`). Le détail pas à pas suit.
 
@@ -1271,7 +1274,7 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 | Où | `data/json/sequences/bugs-joues/` (8, mouvement + pivots des roues + son + lumière ; **hors sim, refusés par `animations_node`** tant que leur marque `apres_protocole_camera` est vraie ou que David ne les a pas marqués « garder »), déclenchées par le sélecteur quand Didier s'ennuie, à l'arrêt ou sur sa route (**il s'arrête d'abord**, B5b), si le bouton « Bugs tout seuls » est allumé (I1b, 25/12 ; 3 min entre deux, 3 par quart d'heure), ou à la main sur la page scène | scénarios `chantiers` (20) et `chantiers-conversation` (10) de la régie |
 | Quand | en séance avec David | séance synthétique et fumée ; avec David seulement s'il le demande : `--scenario chantiers` |
 
-**« Bugs tout seuls »** : page scène, panneau « Bugs joués ». **Éteint au démarrage** et après tout arrêt
+**« Bugs tout seuls »** : page scène, onglet « Bugs ». **Éteint au démarrage** et après tout arrêt
 d'urgence ou verrou du corps sûr ; à rallumer à la main. Les boutons des bugs marchent dans tous les cas.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton, puis bouge ses roues ; il repart seul après.
 Bouger le curseur de vitesse pendant un bug le coupe, vers 0 comme ailleurs (un seul cran de 0,05 ne compte pas, sauf
@@ -1314,19 +1317,23 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
 - Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
   tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
   « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
-  analysée par la perception (`/perception`). Le bouton de la tuile « Extérieur » choisit :
-  - **De dos** (défaut) : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
+  analysée par la perception (`/perception`). Les boutons de la tuile « Extérieur » (en grand) choisissent :
+  - **Dos** : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
     paramètre `exterior_topic`). Les bras s'y voient, la tête non : un cou tourné de près de
     150° y est invisible (essai du 25/12) ;
-  - **De face** : trois quarts avant gauche, 2,2 m devant et 0,8 m sur le côté
-    (`camera_face/image_raw`, paramètre `exterior_face_topic`), pour la tête et le visage.
+  - **Face** : trois quarts avant gauche, 2,2 m devant et 0,8 m sur le côté
+    (`camera_face/image_raw`), pour la tête et le visage ;
+  - **Visage** (gros plan), **Gauche** et **Droite** (profils), **Large** (défaut : trois quarts avant,
+    Didier dans son décor),
+    **Dessus** (sa trajectoire) : `camera_<vue>/image_raw`, 27/12. Un mur ou un arbre peut passer
+    devant : elles suivent Didier sans contourner le décor.
 
   Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
   dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un
   changement, « pas de vidéo » quelques secondes est normal (la page réessaie toute seule).
-  **Une seule des deux caméras est rendue** (le rendu est fait par le CPU) : le pont
-  `gz_bridge.yaml` est `lazy` pour les deux et `web_bridge_node` n'est abonné qu'à la vue
-  choisie. S'abonner à la main à l'autre topic (`ros2 topic hz`…) la fait rendre aussi.
+  **Une seule de ces caméras est rendue** : le pont
+  `gz_bridge.yaml` est `lazy` pour toutes et `web_bridge_node` n'est abonné qu'à la vue
+  choisie. S'abonner à la main à un autre topic (`ros2 topic hz`…) la fait rendre aussi.
   Ces vues exigent un REDÉMARRAGE de la sim entière (links et capteurs sont dans le robot
   spawné).
 - **Le partenaire (David) aux flèches** (lot T101, 15/12, SIM-ONLY) : le cylindre VERT des mondes
@@ -1419,25 +1426,21 @@ PipeWire, et l'onglet dit la vraie cause : « casque « M50 » connecté mais so
 utilisé → Re-détecter » (de même pour la sortie).
 
 **3. La page scène** : http://localhost:8765/scene — un poste de jeu qui tient
-dans l'écran (refonte du 12/11, `docs/spec-refonte-page-scene.md`, captures
-`docs/pictures/page-scene/`) :
-- **à gauche, « Préparer »** : Parole, Personnalité, Vision, Corps sûr, Route (+ vitesse),
-  Bugs joués. Chaque paire ON/OFF est un contrôle segmenté : le segment **vert est
-  l'état réel** (il arrive avec ~2 s de retard), pas le dernier clic ; le badge
-  d'état est à droite du titre du groupe ;
-- **au centre** : une **vue principale** et trois vignettes (extérieur, caméra
-  de Didier, ce qu'il voit, visage LED). **Cliquer une vignette l'agrandit** ; le
-  choix est retenu par le navigateur. ⟳ recharge un flux, ⚙ (visage) change
-  l'adresse du flux visage. Dessous, le panneau **Jeu** avec **STOP rouge** au
-  coin bas droit ;
-- **à droite** : la conversation (ce que Didier a *compris* et ce qu'il dit),
-  le champ « Souffler » pour lui parler au clavier, la consigne de jeu à la
-  main, et l'« Oreille de Didier » repliée (diagnostic du son) ;
+dans l'écran (disposition du 27/12, `packages/didier_web/README.md`, « la disposition ») :
+- **à gauche, la scène** : une grande vue, les autres en vignettes. **Cliquer une vignette
+  l'agrandit** ; le choix est retenu par le navigateur. ⟳ recharge un flux, ⚙ (visage) change
+  l'adresse du flux visage ;
+- **sous l'image, la barre de jeu**, toujours visible : ce que Didier fait et pourquoi, les ordres,
+  la **route** et sa vitesse, **GO** et le gros **STOP rouge**. Le corps sûr en alerte s'y affiche aussi ;
+- **à droite, cinq onglets** : **Jouer** (conversation, « Souffler », consigne de jeu), **Bugs**,
+  **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses**, **Technique** (audio,
+  oreille de Didier, éditeur, liaison). Une pastille signale ce qui bouge dans un onglet fermé ;
+- chaque paire ON/OFF est un contrôle segmenté : le segment **vert est l'état réel** (il arrive
+  avec ~2 s de retard), pas le dernier clic ;
 - **bandeau** : mode, connexion, prise de main, **Séance** (Finir et son
-  badge — depuis le 09/12, c'est le **GO** du panneau Jeu qui lance la séance qui attend, sim seulement — dans le bandeau depuis le 28/11, lot S3, pour l'avoir sans
+  badge — depuis le 09/12, c'est le **GO** sous l'image qui lance la séance qui attend, sim seulement — dans le bandeau depuis le 28/11, lot S3, pour l'avoir sans
   défiler), un **⚠ n** quand des erreurs récentes existent (clic = liste), et le ticket ;
-- sur **téléphone** : une colonne (vues, Jeu, conversation, « Préparer »
-  replié en bas) et **STOP collé en bas de l'écran**.
+- sur **téléphone** : une colonne (vues, barre de jeu, onglets) et **STOP collé en bas de l'écran**.
 
 Puis **Route ON**, vitesse au curseur (ou au fader de la vraie télécommande en
 `ROS_DOMAIN_ID=43 SLIDERS_PROFILE=repetition`), **GO** (il lance la séance, 09/12). La page

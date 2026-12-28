@@ -33,96 +33,114 @@
    - wheel_radius / wheel_separation / base_mass sont figés : ils alimentent le
      plugin DiffDrive gz et robot/move/diff_drive.py.
 
-  Dimensions estimées depuis les photos (échelle calée sur le diamètre de roue) —
-  à affiner depuis les plans FreeCAD/Fusion (~/Nextcloud/dev/didier/plans).
+  Dimensions : mesurées ou lues sur photo, dit cote par cote ci-dessous.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="dadou_robot">
 
-  <!-- ======== Dimensions (mètres, kilogrammes) ======== -->
-  <!-- GELÉ : base et roues alimentent la physique validée. Ne pas retoucher sans
-       repasser le protocole caméra / la validation sim du suivi de personne. -->
-  <xacro:property name="base_length" value="0.55"/>
-  <xacro:property name="base_width" value="0.55"/>
-  <xacro:property name="base_height" value="0.20"/>
-  <xacro:property name="base_mass" value="35.0"/>
-  <!-- Largeur DESSINÉE de la caisse : plus étroite que la collision, pour que les
-       roues débordent franchement comme sur les photos. La <collision> garde
-       base_width (0.55), c'est-à-dire une enveloppe PLUS GRANDE que le visuel :
-       l'écart va dans le sens sûr (le robot simulé se cogne plus tôt, jamais plus
-       tard), et la physique validée reste bit à bit la même. -->
-  <xacro:property name="base_vis_width" value="0.48"/>
-  <xacro:property name="base_post" value="0.04"/>
+  <!-- maillages:=true : Didier dessiné d'après ses photos (didier_sim/models/didier, généré par
+       didier_sim/outils/monde_nantes/didier.py), pour le monde `nantes`. Seuls les <visual> et la place
+       des LED (joints fixes) changent : liens, axes, masses et collisions sont les mêmes. -->
+  <xacro:arg name="maillages" default="false"/>
+  <xacro:property name="maillages" value="$(arg maillages)"/>
 
-  <xacro:property name="wheel_radius" value="0.13"/>
+  <!-- ======== Dimensions (mètres, kilogrammes) ======== -->
+  <!-- TAILLE RÉELLE depuis le 27/12 (T206). MESURÉ par David, fait foi (docs/hardware/
+       etude-interieur-etages-cablage.md §7 bis) : caisse 400 × 400 × 150 ; torse 560 de haut,
+       320 entre pans + 2 × 18 de bois = 356 ; épaules 480, arceau 780 au-dessus de la caisse.
+       MESURÉ aussi (28/12) : le bas de la caisse est à 18 cm du sol devant et 8 cm derrière, donc
+       Didier PENCHE EN ARRIÈRE de asin(0,10 / 0,40) = 14,5°, torse, bras et tête compris ; les
+       trois roues sont identiques, Ø 230 (David, 21/11 et 28/12).
+       ESTIMÉ sur docs/pictures/bout-small.jpeg, à l'échelle de la caisse : tête, yeux, bras.
+       ESTIMÉ, inchangé : voie (0,58, celle du code des roues), place de l'essieu et de la roue
+       folle d'avant en arrière, masses.
+       base_link reste HORIZONTAL, à 0,23 m du sol : c'est un repère (roues, lidar, corps sûr).
+       Tout le corps penché est porté par caisse_link. -->
+  <xacro:property name="base_length" value="0.40"/>
+  <xacro:property name="base_width" value="0.40"/>
+  <xacro:property name="base_height" value="0.15"/>
+  <xacro:property name="base_mass" value="35.0"/>
+  <xacro:property name="sol_z" value="-0.23"/>
+  <xacro:property name="garde_avant" value="0.18"/>
+  <xacro:property name="garde_arriere" value="0.08"/>
+  <xacro:property name="inclinaison" value="${asin((garde_avant - garde_arriere)/base_length)}"/>
+  <!-- Centre de la caisse, depuis son arête avant-basse (x = 0,145, à garde_avant du sol). -->
+  <xacro:property name="base_x" value="${0.145 - base_length/2*cos(inclinaison) - base_height/2*sin(inclinaison)}"/>
+  <xacro:property name="base_z" value="${sol_z + garde_avant - base_length/2*sin(inclinaison) + base_height/2*cos(inclinaison)}"/>
+  <xacro:property name="base_post" value="0.03"/>
+
+  <xacro:property name="wheel_radius" value="0.115"/>
+  <xacro:property name="axle_z" value="${sol_z + wheel_radius}"/>
   <xacro:property name="wheel_width" value="0.075"/>
   <xacro:property name="wheel_separation" value="0.58"/>
   <xacro:property name="wheel_mass" value="1.5"/>
 
   <!-- Roue folle arrière sur flèche déportée -->
   <xacro:property name="caster_offset_x" value="-0.45"/>
-  <xacro:property name="caster_radius" value="0.10"/>
-  <xacro:property name="caster_width" value="0.06"/>
+  <xacro:property name="caster_radius" value="${wheel_radius}"/>
+  <xacro:property name="caster_width" value="${wheel_width}"/>
 
   <!-- Torse : colonne de planches, PLUS LARGE (y) QUE PROFONDE (x) — c'est net
        sur les photos de face vs de profil. -->
-  <xacro:property name="torso_length" value="0.28"/>
-  <xacro:property name="torso_width" value="0.38"/>
-  <xacro:property name="torso_height" value="0.70"/>
+  <xacro:property name="torso_length" value="0.356"/>
+  <xacro:property name="torso_width" value="0.356"/>
+  <xacro:property name="torso_height" value="0.56"/>
   <xacro:property name="torso_mass" value="10.0"/>
+  <!-- Axe des bras au-dessus de la caisse : MESURÉ -->
+  <xacro:property name="shoulder_z" value="0.48"/>
 
   <!-- Tête = tambour clair sur l'arbre du cou (axe vertical) -->
-  <xacro:property name="head_radius" value="0.11"/>
-  <xacro:property name="head_height" value="0.20"/>
+  <xacro:property name="head_radius" value="0.088"/>
+  <xacro:property name="head_height" value="0.15"/>
   <xacro:property name="head_mass" value="1.5"/>
   <!-- Façade plane du tambour (le vrai est un prisme hexagonal) : elle sert
        d'assise à la matrice LED du visage. -->
-  <xacro:property name="head_face_width" value="0.17"/>
-  <xacro:property name="head_face_depth" value="0.06"/>
+  <xacro:property name="head_face_width" value="0.136"/>
+  <xacro:property name="head_face_depth" value="0.05"/>
   <!-- Arbre/roulement visible entre le haut du torse et le tambour (cf. mouth.jpg) -->
-  <xacro:property name="neck_shaft_height" value="0.06"/>
+  <xacro:property name="neck_shaft_height" value="0.02"/>
 
   <!-- Bras : PALES DE BOIS PLATES (pas des tiges), pivotant aux épaules -->
-  <xacro:property name="arm_length" value="0.42"/>
-  <xacro:property name="arm_width" value="0.09"/>
-  <xacro:property name="arm_thickness" value="0.022"/>
+  <xacro:property name="arm_length" value="0.29"/>
+  <xacro:property name="arm_width" value="0.07"/>
+  <xacro:property name="arm_thickness" value="0.02"/>
   <xacro:property name="arm_mass" value="0.8"/>
 
   <!-- Yeux : cloches (phares) au bout de l'arche. Le "rayon" sert d'échelle
        générale de la cloche ; l'inertie reste celle d'une sphère équivalente. -->
   <xacro:property name="eye_radius" value="0.05"/>
   <xacro:property name="eye_mass" value="0.12"/>
-  <xacro:property name="eye_offset_y" value="0.15"/>
-  <xacro:property name="eye_offset_z" value="0.30"/>
+  <xacro:property name="eye_offset_y" value="0.133"/>
+  <xacro:property name="eye_offset_z" value="0.24"/>
 
   <!-- Arche d'acier noir enjambant la tête, du haut du torse aux servos des yeux -->
-  <xacro:property name="arch_section" value="0.04"/>
+  <xacro:property name="arch_section" value="0.03"/>
   <xacro:property name="arch_y" value="${torso_width/2 - 0.015}"/>
 
   <!-- Haut-parleur rond de la poitrine (la bouche SONORE, pas les LED) -->
-  <xacro:property name="speaker_radius" value="0.14"/>
+  <xacro:property name="speaker_radius" value="0.125"/>
   <xacro:property name="speaker_z" value="${0.28*torso_height}"/>
 
   <!-- Grilles à lamelles ("ouïes") de part et d'autre du ruban LED -->
-  <xacro:property name="gill_y" value="0.14"/>
+  <xacro:property name="gill_y" value="0.13"/>
   <xacro:property name="gill_z" value="${0.62*torso_height}"/>
 
   <!-- Ruban LED "corps" (zone 513-673) : bande verticale au CENTRE de la
        poitrine, entre les deux ouïes et au-dessus du haut-parleur. -->
-  <xacro:property name="body_leds_height" value="0.30"/>
-  <xacro:property name="body_leds_width" value="0.13"/>
+  <xacro:property name="body_leds_height" value="0.24"/>
+  <xacro:property name="body_leds_width" value="0.12"/>
   <xacro:property name="body_leds_thickness" value="0.012"/>
   <xacro:property name="body_leds_mass" value="0.05"/>
   <xacro:property name="body_leds_z" value="${0.74*torso_height}"/>
 
   <!-- Matrice LED "bouche" (LED 0-384) : plaque de façade de la TÊTE. Elle tourne
        donc avec le cou, comme sur le vrai robot. -->
-  <xacro:property name="mouth_leds_width" value="0.16"/>
-  <xacro:property name="mouth_leds_height" value="0.13"/>
+  <xacro:property name="mouth_leds_width" value="0.13"/>
+  <xacro:property name="mouth_leds_height" value="0.105"/>
   <xacro:property name="mouth_leds_thickness" value="0.012"/>
   <xacro:property name="mouth_leds_mass" value="0.05"/>
 
   <!-- Matrices LED des yeux (8x8) : disque en face avant de chaque cloche. -->
-  <xacro:property name="eye_leds_radius" value="0.048"/>
+  <xacro:property name="eye_leds_radius" value="0.045"/>
   <xacro:property name="eye_leds_thickness" value="0.008"/>
   <xacro:property name="eye_leds_mass" value="0.02"/>
 
@@ -143,8 +161,9 @@
   <material name="leds_off"><color rgba="0.05 0.05 0.05 1"/></material>
 
   <!-- ======== Macros d'inertie ======== -->
-  <xacro:macro name="box_inertial" params="m x y z">
+  <xacro:macro name="box_inertial" params="m x y z xyz:='0 0 0'">
     <inertial>
+      <origin xyz="${xyz}"/>
       <mass value="${m}"/>
       <inertia ixx="${m*(y*y+z*z)/12}" iyy="${m*(x*x+z*z)/12}" izz="${m*(x*x+y*y)/12}"
                ixy="0" ixz="0" iyz="0"/>
@@ -171,27 +190,53 @@
        La <collision> reste LA boîte d'origine (physique inchangée) ; tout le
        reste n'est que des <visual> posés par-dessus. -->
   <link name="base_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/caisse.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
+    <!-- Flèche arrière (tube carré) qui porte la roue folle : du haut de l'arrière de la caisse au-dessus
+         de la roue. Tracé ESTIMÉ (aucune photo de profil). -->
+    <visual>
+      <origin xyz="${(caster_offset_x - 0.255)/2} 0 0.012" rpy="0 0.28 0"/>
+      <geometry><box size="0.24 0.05 0.04"/></geometry>
+      <material name="steel_black"/>
+    </visual>
+    <!-- Chape (fourche) de la roue folle, entre la flèche et l'axe de la roue -->
+    <xacro:macro name="chape" params="y_sign">
+      <visual>
+        <origin xyz="${caster_offset_x} ${y_sign*(caster_width/2 + 0.008)} ${axle_z/2 + 0.02}"/>
+        <geometry><box size="0.04 0.008 ${0.05 - axle_z}"/></geometry>
+        <material name="steel_black"/>
+      </visual>
+    </xacro:macro>
+    <xacro:chape y_sign="1"/>
+    <xacro:chape y_sign="-1"/>
+    </xacro:unless>
+  </link>
+
+  <!-- La caisse, PENCHÉE (tangage négatif = nez levé) : la seule place où l'inclinaison est appliquée. -->
+  <link name="caisse_link">
+    <xacro:unless value="${maillages}">
     <!-- Caisse rouge (tôle larmée) -->
     <visual>
-      <geometry><box size="${base_length} ${base_vis_width} ${base_height}"/></geometry>
+      <origin xyz="0 0 0"/>
+      <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
       <material name="red_metal"/>
     </visual>
     <!-- Cornières d'acier noir en haut et en bas de la caisse : c'est ce liseré
          sombre qui donne à la base sa lecture "caisse cerclée" sur les photos. -->
     <visual>
       <origin xyz="0 0 ${base_height/2 - 0.015}"/>
-      <geometry><box size="${base_length+0.012} ${base_vis_width+0.012} 0.03"/></geometry>
+      <geometry><box size="${base_length+0.012} ${base_width+0.012} 0.03"/></geometry>
       <material name="steel_black"/>
     </visual>
     <visual>
       <origin xyz="0 0 ${-base_height/2 + 0.015}"/>
-      <geometry><box size="${base_length+0.012} ${base_vis_width+0.012} 0.03"/></geometry>
+      <geometry><box size="${base_length+0.012} ${base_width+0.012} 0.03"/></geometry>
       <material name="steel_black"/>
     </visual>
     <!-- Montants d'angle (les 4 arêtes verticales noires) -->
     <xacro:macro name="base_corner" params="x_sign y_sign">
       <visual>
-        <origin xyz="${x_sign*base_length/2} ${y_sign*base_vis_width/2} 0"/>
+        <origin xyz="${x_sign*base_length/2} ${y_sign*base_width/2} 0"/>
         <geometry><box size="${base_post} ${base_post} ${base_height}"/></geometry>
         <material name="steel_black"/>
       </visual>
@@ -200,29 +245,23 @@
     <xacro:base_corner x_sign="1" y_sign="-1"/>
     <xacro:base_corner x_sign="-1" y_sign="1"/>
     <xacro:base_corner x_sign="-1" y_sign="-1"/>
-    <!-- Flèche arrière (tube carré) qui porte la roue folle : très visible sur
-         les photos, c'est elle qui donne la silhouette "tricycle" du robot. -->
-    <visual>
-      <origin xyz="${(caster_offset_x - base_length/2)/2} 0 ${-base_height/2 + 0.03}"/>
-      <geometry><box size="${-caster_offset_x - base_length/2 + 0.06} 0.06 0.06"/></geometry>
-      <material name="steel_black"/>
-    </visual>
-    <!-- Chape (fourche) de la roue folle, entre la flèche et l'axe de la roue -->
-    <visual>
-      <origin xyz="${caster_offset_x} 0 ${-base_height/2 - 0.01}"/>
-      <geometry><box size="0.07 0.09 0.10"/></geometry>
-      <material name="steel_black"/>
-    </visual>
-
+    </xacro:unless>
     <collision>
       <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
     </collision>
     <xacro:box_inertial m="${base_mass}" x="${base_length}" y="${base_width}" z="${base_height}"/>
   </link>
+  <joint name="caisse_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caisse_link"/>
+    <origin xyz="${base_x} 0 ${base_z}" rpy="0 ${-inclinaison} 0"/>
+  </joint>
 
   <!-- Roues motrices : pneu cranelé + jante. La collision reste le cylindre nu. -->
   <xacro:macro name="drive_wheel" params="side y_sign">
     <link name="wheel_${side}_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/roue_${'gauche' if side == 'left' else 'droite'}.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <visual>
         <origin rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
@@ -241,6 +280,7 @@
         <geometry><cylinder radius="${0.62*wheel_radius}" length="0.012"/></geometry>
         <material name="grey"/>
       </visual>
+      </xacro:unless>
       <collision>
         <origin rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
@@ -250,7 +290,7 @@
     <joint name="wheel_${side}_joint" type="continuous">
       <parent link="base_link"/>
       <child link="wheel_${side}_link"/>
-      <origin xyz="0.1 ${y_sign*wheel_separation/2} ${-base_height/2}"/>
+      <origin xyz="0.1 ${y_sign*wheel_separation/2} ${axle_z}"/>
       <axis xyz="0 1 0"/>
     </joint>
   </xacro:macro>
@@ -263,6 +303,8 @@
        surtout pas devenir un cylindre en collision : ça introduirait un contact
        de bord et changerait le comportement des roues. -->
   <link name="caster_rear_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/roue_folle.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <visual>
       <origin rpy="${pi/2} 0 0"/>
       <geometry><cylinder radius="${caster_radius}" length="${caster_width}"/></geometry>
@@ -273,6 +315,7 @@
       <geometry><cylinder radius="${0.45*caster_radius}" length="${caster_width + 0.012}"/></geometry>
       <material name="red_metal"/>
     </visual>
+    </xacro:unless>
     <collision>
       <geometry><sphere radius="${caster_radius}"/></geometry>
     </collision>
@@ -281,11 +324,13 @@
   <joint name="caster_rear_joint" type="fixed">
     <parent link="base_link"/>
     <child link="caster_rear_link"/>
-    <origin xyz="${caster_offset_x} 0 ${-base_height/2 - wheel_radius + caster_radius}"/>
+    <origin xyz="${caster_offset_x} 0 ${axle_z - wheel_radius + caster_radius}"/>
   </joint>
 
   <!-- ======== Torse : colonne de planches + façade sonore + mât + arche ======== -->
   <link name="torso_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/torse.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <!-- Caisse de planches -->
     <visual>
       <origin xyz="0 0 ${torso_height/2}"/>
@@ -311,7 +356,7 @@
     <xacro:macro name="gill" params="y_sign">
       <visual>
         <origin xyz="${torso_length/2 + 0.01} ${y_sign*gill_y} ${gill_z}"/>
-        <geometry><box size="0.03 0.09 0.24"/></geometry>
+        <geometry><box size="0.03 0.07 0.19"/></geometry>
         <material name="wood_dark"/>
       </visual>
     </xacro:macro>
@@ -328,7 +373,7 @@
     <!-- Bossages d'épaule (paliers des servos de bras) -->
     <xacro:macro name="shoulder_boss" params="y_sign">
       <visual>
-        <origin xyz="0 ${y_sign*(torso_width/2 + 0.015)} ${torso_height - 0.06}" rpy="${pi/2} 0 0"/>
+        <origin xyz="0 ${y_sign*(torso_width/2 + 0.015)} ${shoulder_z}" rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="0.035" length="0.03"/></geometry>
         <material name="grey"/>
       </visual>
@@ -364,21 +409,11 @@
     <xacro:arch_post y_sign="-1"/>
     <!-- Traverse au-dessus de la tête, reliant les deux extrémités de l'arche -->
     <visual>
-      <origin xyz="0 0 ${torso_height + eye_offset_z + 0.05}"/>
+      <origin xyz="0 0 ${torso_height + eye_offset_z - 0.02}"/>
       <geometry><box size="${arch_section} ${2*eye_offset_y} ${arch_section}"/></geometry>
       <material name="steel_black"/>
     </visual>
-    <!-- Jambages reliant la traverse aux extrémités (l'arche est un cintre) -->
-    <xacro:macro name="arch_riser" params="y_sign">
-      <visual>
-        <origin xyz="0 ${y_sign*eye_offset_y} ${torso_height + eye_offset_z + 0.025}"/>
-        <geometry><box size="${arch_section} ${arch_section} 0.05"/></geometry>
-        <material name="steel_black"/>
-      </visual>
-    </xacro:macro>
-    <xacro:arch_riser y_sign="1"/>
-    <xacro:arch_riser y_sign="-1"/>
-
+    </xacro:unless>
     <collision>
       <origin xyz="0 0 ${torso_height/2}"/>
       <geometry><box size="${torso_length} ${torso_width} ${torso_height}"/></geometry>
@@ -386,13 +421,15 @@
     <xacro:box_inertial m="${torso_mass}" x="${torso_length}" y="${torso_width}" z="${torso_height}"/>
   </link>
   <joint name="torso_joint" type="fixed">
-    <parent link="base_link"/>
+    <parent link="caisse_link"/>
     <child link="torso_link"/>
     <origin xyz="0 0 ${base_height/2}"/>
   </joint>
 
   <!-- ======== Tête : tambour clair (servo neck, rotation panoramique) ======== -->
   <link name="head_link">
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/tete.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}">
     <visual>
       <origin xyz="0 0 ${head_height/2}"/>
       <geometry><cylinder radius="${head_radius}" length="${head_height}"/></geometry>
@@ -413,6 +450,7 @@
       <geometry><cylinder radius="${head_radius + 0.005}" length="0.03"/></geometry>
       <material name="blue_drum"/>
     </visual>
+    </xacro:unless>
     <collision>
       <origin xyz="0 0 ${head_height/2}"/>
       <geometry><cylinder radius="${head_radius}" length="${head_height}"/></geometry>
@@ -434,6 +472,8 @@
   <!-- ======== Bras : pales de bois plates pivotant aux épaules ======== -->
   <xacro:macro name="arm" params="side y_sign">
     <link name="${side}_arm_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/bras_${'gauche' if side == 'left' else 'droit'}.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <!-- Lame plate. ORIENTATION : la face LARGE longe le FLANC (largeur selon x,
            épaisseur selon y), l'axe du servo la perce de face (docs/pictures/arm-motor.jpg ;
            David, séance du 26/12). Bras levé, le plat est donc vertical, jamais horizontal. -->
@@ -454,6 +494,7 @@
         <geometry><cylinder radius="${arm_width/2}" length="${arm_thickness}"/></geometry>
         <material name="wood"/>
       </visual>
+      </xacro:unless>
       <collision>
         <origin xyz="0 0 ${-arm_length/2}"/>
         <geometry><box size="${arm_width} ${arm_thickness} ${arm_length}"/></geometry>
@@ -465,7 +506,7 @@
       <child link="${side}_arm_link"/>
       <!-- Épaule posée juste EN DEHORS du flanc : la pale pend le long du torse
            sans le traverser (écart au flanc tenu par le moyeu du servo). -->
-      <origin xyz="0 ${y_sign*(torso_width/2 + arm_width/2 + 0.005)} ${torso_height - 0.06}"/>
+      <origin xyz="0 ${y_sign*(torso_width/2 + arm_width/2 + 0.005)} ${shoulder_z}"/>
       <axis xyz="0 1 0"/>
       <limit lower="${servo_lower}" upper="${servo_upper}" effort="2.0" velocity="3.0"/>
     </joint>
@@ -478,6 +519,8 @@
        Elle regarde vers +x (l'avant). Le servo est à l'extrémité de l'arche. -->
   <xacro:macro name="eye" params="side y_sign">
     <link name="${side}_eye_link">
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/oeil.glb"/></geometry></visual></xacro:if>
+      <xacro:unless value="${maillages}">
       <!-- culot -->
       <visual>
         <origin xyz="-0.055 0 0" rpy="0 ${pi/2} 0"/>
@@ -496,6 +539,7 @@
         <geometry><cylinder radius="${eye_radius}" length="0.03"/></geometry>
         <material name="grey"/>
       </visual>
+      </xacro:unless>
       <collision>
         <geometry><sphere radius="${eye_radius}"/></geometry>
       </collision>
@@ -536,41 +580,43 @@
   <joint name="body_leds_joint" type="fixed">
     <parent link="torso_link"/>
     <child link="body_leds_link"/>
-    <origin xyz="${torso_length/2 + body_leds_thickness/2 + 0.005} 0 ${body_leds_z}"/>
+    <origin xyz="${0.153 if maillages else torso_length/2 + body_leds_thickness/2 + 0.005} 0 ${0.432 if maillages else body_leds_z}"/>
   </joint>
 
   <!-- Matrice "bouche" (0-384) : plaque de façade de la TÊTE (elle tourne avec le
        cou). Sur le vrai robot elle épouse les faces avant du prisme hexagonal ;
        ici, une plaque plane plaquée devant le tambour. -->
   <link name="mouth_leds_link">
-    <visual>
+    <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/bouche_led.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}"><visual>
       <geometry><box size="${mouth_leds_thickness} ${mouth_leds_width} ${mouth_leds_height}"/></geometry>
       <material name="leds_off"/>
-    </visual>
+    </visual></xacro:unless>
     <xacro:box_inertial m="${mouth_leds_mass}" x="${mouth_leds_thickness}" y="${mouth_leds_width}" z="${mouth_leds_height}"/>
   </link>
   <joint name="mouth_leds_joint" type="fixed">
     <parent link="head_link"/>
     <child link="mouth_leds_link"/>
     <!-- Plaquée SUR la façade plane de la tête (et non enfoncée dans le tambour). -->
-    <origin xyz="${head_radius + mouth_leds_thickness/2} 0 ${0.48*head_height}"/>
+    <origin xyz="${head_radius + (0 if maillages else mouth_leds_thickness/2)} 0 ${0.48*head_height}"/>
   </joint>
 
   <!-- Matrices des yeux (384-447 droit, 448-511 gauche) : disque lumineux en face
        avant de chaque cloche, solidaire du servo de l'œil. -->
   <xacro:macro name="eye_leds" params="side">
     <link name="${side}_eye_leds_link">
-      <visual>
+      <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/oeil_led.glb"/></geometry></visual></xacro:if>
+    <xacro:unless value="${maillages}"><visual>
         <origin rpy="0 ${pi/2} 0"/>
         <geometry><cylinder radius="${eye_leds_radius}" length="${eye_leds_thickness}"/></geometry>
         <material name="leds_off"/>
-      </visual>
+      </visual></xacro:unless>
       <xacro:cylinder_inertial m="${eye_leds_mass}" r="${eye_leds_radius}" h="${eye_leds_thickness}"/>
     </link>
     <joint name="${side}_eye_leds_joint" type="fixed">
       <parent link="${side}_eye_link"/>
       <child link="${side}_eye_leds_link"/>
-      <origin xyz="0.032 0 0"/>
+      <origin xyz="${0.0275 if maillages else 0.032} 0 0"/>
     </joint>
   </xacro:macro>
   <xacro:eye_leds side="left"/>

@@ -797,6 +797,37 @@ def test_topics_flux_graves_et_jamais_publiables():
         assert topic not in effective_whitelist(False), topic
 
 
+def test_scene_onglets_ne_cachent_jamais_stop_go_ni_la_route():
+    """Onglets du panneau de droite (27/12) : chaque bloc vise un onglet qui existe, et le panneau « Jeu »
+    (STOP, GO, route) comme l'alerte du corps sûr restent hors de tout onglet, donc toujours visibles."""
+    from html.parser import HTMLParser
+
+    class Analyse(HTMLParser):
+        pile, sous_onglet, vises = [], {}, set()
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            self.vises |= set((attrs.get("data-onglet") or "").split())
+            if tag not in ("input", "img", "br", "meta", "link"):
+                self.pile.append((tag, "data-onglet" in attrs))
+            for nom in (attrs.get("id"), attrs.get("data-jeu"), attrs.get("data-topic")):
+                self.sous_onglet[nom] = any(s for _t, s in self.pile)
+
+        def handle_endtag(self, tag):
+            while self.pile and self.pile.pop()[0] != tag:
+                pass
+
+    analyse = Analyse()
+    analyse.feed(_lire("scene.html"))
+    onglets = re.findall(r'data-onglet-cible="(\w+)"', _lire("scene.html"))
+    assert onglets == ["jouer", "bugs", "reglages", "coulisses", "technique"]
+    assert analyse.vises == set(onglets)
+    for nom in ("stop", "go", "route", "scene-vitesse", "scene-arret-vocal", "scene-alerte-corps", "scene-media"):
+        assert analyse.sous_onglet[nom] is False, nom
+    assert analyse.sous_onglet["corps-sur-rearmer"] is True   # l'analyse voit bien les onglets
+    assert not re.search(r"envoyer(Cmd|Saisie)?\(", _lire("scene_onglets.js"))   # affichage seul
+
+
 def test_scene_coulisses_ids_graves_et_ouvert_par_defaut():
     """Panneau « Coulisses » (18/11) : <details> OUVERT par défaut (David veut voir),
     et bloc du régisseur sous `scene-repetition` + hidden (sim seulement)."""
@@ -863,7 +894,7 @@ def _lire(nom):
 # Les tests « de page » lisent leur concaténation, comme le navigateur les enchaîne.
 SCENE_SCRIPTS = ["scene.js", "scene_audio.js", "scene_led.js", "scene_conversation.js", "scene_corps.js",
                  "scene_vues.js", "scene_coulisses.js", "scene_jeu.js", "scene_editeur.js",
-                 "scene_appareils.js", "scene_partenaire.js", "scene_demarrage.js"]
+                 "scene_appareils.js", "scene_partenaire.js", "scene_onglets.js", "scene_demarrage.js"]
 
 
 def _lire_scene():
@@ -1117,8 +1148,8 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
     noeud = _creer_noeud(pont, monkeypatch, domaine=domaine,
                          exterior_topic="camera_ext/image_raw")
     assert noeud.hello_message("c1")["exterior"] is True
-    qos = noeud.abonnements["camera_ext/image_raw"].qos
-    assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+    qos = noeud.abonnements["camera_large/image_raw"].qos
+    assert (qos.depth, qos.reliability) == (1, "RELIABLE")
     # Lecture seule : aucun publisher sur ce topic, ni dans la whitelist.
     assert set(noeud.publishers) == _publishers_de_base(domaine)
     for rehearsal in (False, True):
@@ -1131,7 +1162,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
 
 def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch):
     noeud = _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
-    callback = noeud.abonnements["camera_ext/image_raw"].rappel
+    callback = noeud.abonnements["camera_large/image_raw"].rappel
     callback(types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12)))
     jpeg, _at = noeud.flux_exterieur.snapshot()
     assert jpeg[:2] == b"\xff\xd8"          # signature JPEG
@@ -1140,41 +1171,42 @@ def test_pont_exterieur_encode_en_jpeg_sans_toucher_la_camera(pont, monkeypatch)
 
 
 def _pont_deux_vues(pont, monkeypatch):
-    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw",
-                        exterior_face_topic="camera_face/image_raw")
+    return _creer_noeud(pont, monkeypatch, exterior_topic="camera_ext/image_raw")
 
 
 def _cameras_exterieures(noeud):
-    return sorted(t for t in noeud.abonnements if t.startswith(("camera_ext/", "camera_face/")))
+    return sorted(t for t in noeud.abonnements if t.startswith("camera_") and t.endswith("/image_raw"))
 
 
 _IMAGE = types.SimpleNamespace(encoding="rgb8", width=2, height=2, data=bytes(12))
 
 
-def test_une_seule_camera_exterieure_abonnee_et_dos_par_defaut(pont, monkeypatch):
+def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
-    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    assert _cameras_exterieures(noeud) == ["camera_large/image_raw"]
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
-                        ("face", "camera_face/image_raw")):
+                        ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
+                        ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
+                        ("dessus", "camera_dessus/image_raw")):
         noeud.choisir_vue_exterieure(vue)
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
         qos = noeud.abonnements[camera].qos
-        assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+        assert (qos.depth, qos.reliability) == (1, "RELIABLE")
 
 
 def test_l_abonnement_n_est_remplace_que_par_le_thread_spin(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
     noeud.choisir_vue_exterieure("face")        # le thread asyncio : réveil seulement
     assert noeud.reveil_exterieur.reveils == 1
-    assert _cameras_exterieures(noeud) == ["camera_ext/image_raw"]
+    assert _cameras_exterieures(noeud) == ["camera_large/image_raw"]
     noeud.choisir_vue_exterieure("face")        # même vue : rien
     assert noeud.reveil_exterieur.reveils == 1
 
 
 def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
     noeud = _pont_deux_vues(pont, monkeypatch)
-    ancien = noeud.abonnements["camera_ext/image_raw"].rappel
+    ancien = noeud.abonnements["camera_large/image_raw"].rappel
     ancien(_IMAGE)
     assert noeud.flux_exterieur.snapshot()[0] is not None
     noeud.choisir_vue_exterieure("face")
@@ -1189,10 +1221,10 @@ def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
 def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
+    from didier_web import video
 
+    monkeypatch.setattr(video, "ATTENTE_VUE_S", 0.1)
     noeud = _pont_deux_vues(pont, monkeypatch)
-    # Les paramètres du banc s'accumulent d'un nœud à l'autre : les vides sont écrits.
-    dos_seul = _creer_noeud(pont, monkeypatch, exterior_face_topic="")
     sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
 
     async def statuts(n, *chemins):
@@ -1202,19 +1234,54 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     async def scenario():
         for mauvaise in ("profil", "", "FACE"):
             assert await statuts(noeud, "/exterior?vue=" + mauvaise) == [400]
-        assert noeud.choix_exterieur[0] == "dos"
+        assert noeud.choix_exterieur[0] == "large"
         assert await statuts(noeud, "/exterior?vue=face") == [503]   # pas encore d'image
         assert noeud.choix_exterieur[0] == "face"
         assert await statuts(noeud, "/exterior") == [503]            # ré-essai : ne bascule pas
         assert noeud.choix_exterieur[0] == "face"
         assert await statuts(noeud, "/exterior?vue=dos") == [503]
         assert noeud.choix_exterieur[0] == "dos"
-        assert await statuts(dos_seul, "/exterior?vue=face") == [404]
-        assert dos_seul.choix_exterieur[0] == "dos"
         assert await statuts(sans, "/exterior?vue=face", "/exterior?vue=profil") == [404, 404]
         assert _cameras_exterieures(sans) == []
 
     asyncio.run(scenario())
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_changer_de_vue_attend_la_premiere_image(pont, monkeypatch):
+    """28/12 : la caméra choisie met 1 s à rendre ; un 503 laissait la page noire 5 s (ré-essai)."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _pont_deux_vues(pont, monkeypatch)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            demande = asyncio.ensure_future(client.get("/exterior?vue=face"))
+            await asyncio.sleep(0.3)
+            assert not demande.done()
+            noeud.reveil_exterieur.rappel()
+            noeud.abonnements["camera_face/image_raw"].rappel(_IMAGE)
+            reponse = await asyncio.wait_for(demande, 2)
+            assert reponse.status == 200
+            reponse.close()
+
+    asyncio.run(scenario())
+
+
+def test_les_vues_exterieures_passent_les_20_images_par_seconde(pont, monkeypatch):
+    """Caméra à 20 : 0,045 s d'écart (gigue) doit passer ; les autres flux gardent video_fps."""
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    for vue in ("large", "face"):
+        noeud.choisir_vue_exterieure(vue)
+        assert noeud.flux_exterieur.admettre(1.0) and noeud.flux_exterieur.admettre(1.045)
+    assert noeud.flux_camera.admettre(1.0) and not noeud.flux_camera.admettre(1.045)
+
+
+def test_la_page_a_un_bouton_par_vue_exterieure():
+    import re
+    from didier_web import video
+    page = (pathlib.Path(video.__file__).parents[1] / "static" / "scene.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-cam="(\w+)"', page) == list(video.VUES_EXTERIEURES)
 
 
 def test_derniere_frame_jpeg_throttle(pont):
@@ -2147,6 +2214,56 @@ console.log(JSON.stringify(traces));"""
         ["err", "STOP incomplet, envois ratés : animation, jeu/console"], ["flash", "btn", False],
         ["flash", "btn", True],
         ["flash", "btn", True]]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : commun.js non joué")
+def test_page_restee_ouverte_relance_ses_flux_quand_le_serveur_revient():
+    """28/12 : sim relancée, page ouverte ; le flux du visage s'est terminé sans erreur et l'image restait
+    figée. À la DEUXIÈME liaison, chaque flux déjà chargé est redemandé, jamais un flux non annoncé."""
+    script = _fonctions_js(_lire("commun.js"), "connecter", "creerFluxMjpeg") + """
+const traces = [];
+const elements = {};
+function $(id) { return elements[id] || (elements[id] = { addEventListener() {}, naturalWidth: 0, hidden: false,
+  set src(v) { traces.push(v); } }); }
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+const RECONNECT_MIN_MS = 1000, FLUX_RETRY_MS = 5000, FLUX_WATCH_MS = 500;
+const fluxMjpeg = [];
+const state = { dejaConnecte: false };
+function urlWebSocket() { return "ws"; }
+function majBadgeConnexion() {}
+let ouvrir;
+globalThis.WebSocket = class { addEventListener(type, f) { if (type === "open") { ouvrir = f; } } };
+creerFluxMjpeg("visage", "p1", () => "visage").charger();
+creerFluxMjpeg("perception", "p2", () => "perception");
+connecter(); ouvrir(); traces.push("première");
+connecter(); ouvrir(); traces.push("deuxième");
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == ["visage", "première", "visage", "deuxième"]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_onglets.js non joué")
+def test_config_fermee_ne_laisse_que_jouer_et_bugs():
+    """28/12 : ⚙ range réglages, coulisses, technique et avis ; un renvoi vers un onglet rangé l'ouvre."""
+    html = _lire("scene.html")
+    ranges = re.findall(r'data-onglet-cible="(\w+)" data-config', html)
+    assert ranges == ["reglages", "coulisses", "technique"]
+    assert re.search(r'<button id="bugs-couper"[^>]*>', html).group(0).count("data-config") == 0
+    script = _fonctions_js(_lire("scene_onglets.js"), "montrerConfig", "choisirOnglet", "boutonOnglet") + """
+const CLE_ONGLET = "o", CLE_CONFIG = "c";
+const memoire = {};
+globalThis.localStorage = { setItem(k, v) { memoire[k] = v; } };
+const el = (nom, config) => ({ dataset: { ongletCible: nom }, setAttribute() {}, classList: { remove() {} },
+                               hasAttribute: () => config });
+const boutons = [el("jouer", false), el("bugs", false), el("reglages", true)];
+let ouverte = false;
+const $ = () => ({ setAttribute() {}, scrollTop: 0, scrollHeight: 0 });
+globalThis.document = { body: { classList: { toggle(c, on) { ouverte = on; } } },
+  querySelector: (s) => boutons.find((b) => s.includes('"' + b.dataset.ongletCible + '"')),
+  querySelectorAll: (s) => (s.startsWith("#scene-onglets") ? boutons : []) };
+const vus = [];
+for (const nom of ["bugs", "reglages"]) { choisirOnglet(nom); vus.push([memoire.o, ouverte]); }
+console.log(JSON.stringify(vus));"""
+    assert _jouer_js(script) == [["bugs", False], ["reglages", True]]
 
 
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene.js non joué")

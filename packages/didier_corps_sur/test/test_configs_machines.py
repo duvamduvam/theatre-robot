@@ -32,6 +32,8 @@ ATTENDU_SIM = {
     "superviseur": {"exige": False, "perime_s": 1.0},
     "duree": {"duree_max_mouvement_s": 0.0, "pause_s": 1.0, "duree_max_pivot_s": 12.0},
 }
+# T206 (27/12) : lidar de la sim contre la caisse à sa taille réelle ; celui du robot se mesure (A0-7).
+ATTENDU_SIM["lidar"]["x"] = 0.19
 ATTENDU_ROBOT = {
     "terrain": "reel", **copy.deepcopy(COMMUN),
     "couverture": {"part_aveugle_max": 0.10, "angulaire_aveugle_autorise": False, "w_max_aveugle": 0.3},

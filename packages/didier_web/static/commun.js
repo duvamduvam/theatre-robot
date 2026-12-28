@@ -51,6 +51,7 @@ const liaison = {
 
 const state = {
   ws: null,
+  dejaConnecte: false,      // une première liaison a eu lieu : la suivante relance les flux d'images
   authSent: false,          // un seul message "auth" envoyé par connexion
   isWriter: false,
   tokenRequired: false,
@@ -130,6 +131,12 @@ function connecter() {
   ws.addEventListener("open", () => {
     state.reconnectDelayMs = RECONNECT_MIN_MS; // succès : on repart à 1 s
     majBadgeConnexion(true);
+    // Le serveur est revenu (sim relancée, page restée ouverte) : un flux d'images terminé
+    // proprement ne lève pas d'erreur, l'image resterait figée (visage bloqué, 28/12).
+    if (state.dejaConnecte) {
+      fluxMjpeg.forEach((flux) => flux.relancer());
+    }
+    state.dejaConnecte = true;
   });
 
   ws.addEventListener("message", (event) => {
@@ -398,11 +405,14 @@ const FLUX_WATCH_MS = 500;
 
 // urlFlux : () -> URL à charger (avec cache-buster : le flux précédent peut être
 // en 503 depuis, ou figé ; le serveur répond 503 si aucune frame -> onerror).
+const fluxMjpeg = [];   // tous les flux de la page, relancés quand le serveur revient
+
 function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
   const img = $(idImg);
   const placeholder = $(idPlaceholder);
   let retryTimer = null;
   let watchTimer = null;
+  let demande = false;   // jamais chargé (flux que le serveur n'annonce pas) : rien à relancer
 
   function enMarche() {
     // Première frame visible : placeholder masqué, timers de détection/ré-essai
@@ -439,6 +449,7 @@ function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
   }
 
   function charger() {
+    demande = true;
     img.src = urlFlux();
     surveiller();
   }
@@ -459,7 +470,15 @@ function creerFluxMjpeg(idImg, idPlaceholder, urlFlux) {
     }
   });
 
-  return { charger };
+  function relancer() {
+    if (demande) {
+      charger();
+    }
+  }
+
+  const flux = { charger, relancer };
+  fluxMjpeg.push(flux);
+  return flux;
 }
 
 // --- Vidéo (flux MJPEG /video) -----------------------------------------------

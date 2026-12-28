@@ -5,7 +5,7 @@ module de la voie (b) (étude docs/etudes/etude-objets-vus-et-carte.md, lot O2),
 et une erreur de géométrie y est silencieuse — le 17/11, une caméra cabrée de
 1,6° non prise en compte faussait de 5 m les distances à 20 m sans rien casser.
 Les attendus sont calculés À LA MAIN (focale = 320 / tan(1,047 / 2) = 554,38 px ;
-caméra à 1,06 m, 15,5 cm en avant de l'origine du modèle), jamais avec la
+caméra à 0,895 m, 4,7 cm en arrière de l'origine du modèle), jamais avec la
 fonction testée.
 """
 import importlib.util
@@ -23,27 +23,27 @@ _spec.loader.exec_module(banc)
 def test_focale_et_camera_nominale():
     assert banc.FOCAL_PX == pytest.approx(554.38, abs=0.01)
     cam = banc.nominal_camera((10.0, 2.0, 0.0))
-    assert cam == pytest.approx((10.155, 2.0, 1.06, 0.0, 0.0, 0.0))
+    assert cam == pytest.approx((9.953, 2.0, 0.895, 0.0, 0.0, 0.0))
 
 
 def test_pixel_sous_l_horizon_touche_le_sol_a_5_m():
-    # 1,06 × 554,38 / 5 = 117,53 lignes sous le centre (240) -> v = 357,5.
+    # 0,895 × 554,38 / 5 = 99,23 lignes sous le centre (240) -> v = 339,23.
     cam = banc.nominal_camera((0.0, 0.0, 0.0))
-    x, y = banc.pixel_to_ground(cam, 320.0, 357.5)
-    assert (x, y) == pytest.approx((0.155 + 5.0, 0.0), abs=0.005)
+    x, y = banc.pixel_to_ground(cam, 320.0, 339.23)
+    assert (x, y) == pytest.approx((-0.047 + 5.0, 0.0), abs=0.005)
 
 
 def test_colonne_a_gauche_donne_un_azimut_positif_et_un_point_a_gauche():
     # 100 px à gauche du centre : atan(100 / 554,38) = 10,23° ; à 5 m devant : 0,902 m à gauche.
     cam = banc.nominal_camera((0.0, 0.0, 0.0))
-    assert banc.pixel_bearing_deg(cam, 220.0, 357.5) == pytest.approx(10.23, abs=0.01)
-    assert banc.pixel_to_ground(cam, 220.0, 357.5) == pytest.approx((5.155, 0.902), abs=0.005)
+    assert banc.pixel_bearing_deg(cam, 220.0, 339.23) == pytest.approx(10.23, abs=0.01)
+    assert banc.pixel_to_ground(cam, 220.0, 339.23) == pytest.approx((4.953, 0.902), abs=0.005)
 
 
 def test_le_cap_tourne_le_point_dans_le_monde():
-    # Cap +90° (vers +y) : « 5 m devant » devient 5 m en +y, la caméra est à y = 0,155.
+    # Cap +90° (vers +y) : « 5 m devant » devient 5 m en +y, la caméra est à y = −0,047.
     cam = banc.nominal_camera((3.0, 1.0, math.pi / 2))
-    assert banc.pixel_to_ground(cam, 320.0, 357.5) == pytest.approx((3.0, 1.0 + 0.155 + 5.0), abs=0.005)
+    assert banc.pixel_to_ground(cam, 320.0, 339.23) == pytest.approx((3.0, 1.0 - 0.047 + 5.0), abs=0.005)
 
 
 def test_au_dessus_ou_trop_pres_de_l_horizon_pas_de_distance():
@@ -57,7 +57,7 @@ def test_au_dessus_ou_trop_pres_de_l_horizon_pas_de_distance():
 def test_une_camera_cabree_de_1_6_degre_voit_le_meme_sol_plus_bas_dans_l_image():
     # La panne du 17/11. Point du sol à 20 m devant la caméra, vu par une caméra
     # cabrée de 1,6° (tangage −1,6°, REP 103) : il descend de 554,38 × tan(1,6°) ≈
-    # 15,5 lignes. Projeté en IGNORANT l'inclinaison, il tombe à ≈ 13,1 m au lieu de 20.
+    # 15,5 lignes. Projeté en IGNORANT l'inclinaison, il tombe à ≈ 12,3 m au lieu de 20 (0,895 / tan(2,56° + 1,6°)).
     base = (0.0, 0.0, banc.BASE_Z_M, 0.0, math.radians(-1.6), 0.0)
     cabree = banc.camera_from_base(base)
     cible = (cabree[0] + 20.0, 0.0)
@@ -66,7 +66,7 @@ def test_une_camera_cabree_de_1_6_degre_voit_le_meme_sol_plus_bas_dans_l_image()
     assert v - banc.ground_to_pixel(a_plat, cible)[1] == pytest.approx(15.5, abs=0.6)
     assert banc.pixel_to_ground(cabree, u, v) == pytest.approx(cible, abs=0.01)         # bonne pose : exact
     faux = banc.pixel_to_ground(a_plat, u, v)
-    assert faux[0] - a_plat[0] == pytest.approx(13.1, abs=0.4)                         # pose ignorée : −7 m
+    assert faux[0] - a_plat[0] == pytest.approx(12.3, abs=0.4)                         # pose ignorée : −8 m
 
 
 def test_reponse_pied_et_boite_donnent_le_point_au_sol_revendique():

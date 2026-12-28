@@ -4,6 +4,7 @@ rotation dans l'ordre des noms, begaiement d'abord, ramené ici à 5 s sans paro
 0,3 s d'hystérésis, comme une expression : test_selecteur), la séquence part 2 s plus tard."""
 import ast
 import dataclasses
+import inspect
 import json
 import logging
 import pathlib
@@ -1633,3 +1634,58 @@ def test_un_bug_de_la_page_coupe_n_est_pas_suivi_d_une_expression():
     noms = [(o[0], o[2]) for o in out if o[1] == "animation"]
     assert (9.0, False) in noms
     assert [t for t, n in noms if n] and min(t for t, n in noms if n) >= 12.0
+
+
+# ================================================================ l'arrêt de David, à chaque état (T207) [sécurité]
+# Mutations à voir rougir : arret_david lu au premier état seulement, oublié dans _interdit ou pour le bug de la page,
+# gardé après que l'état l'a levé ; heure dite perdue entre le message et le go relayé.
+DAVID_ARRETE = {"seance": "en_cours", "arret_vocal": True, "curseur_a_zero": False, "arret_david": True}
+DIDIER_ARRETE = dict(DAVID_ARRETE, arret_david=False)
+
+
+def test_un_arret_de_david_pose_apres_le_premier_etat_interdit_les_bugs_tant_qu_il_tient():
+    """Trou 3 : sélecteur en train de redémarrer, le stop n'arrive que par l'état suivant."""
+    sel = relance({"seance": "en_cours", "arret_vocal": False, "curseur_a_zero": False, "arret_david": False})
+    assert vu_en_scene(sel, 10.0) is False
+    sel.sur_seance(DAVID_ARRETE, 15.0)
+    assert vu_en_scene(sel, 20.0) is True
+    sel.sur_seance("illisible", 25.0)
+    assert vu_en_scene(sel, 30.0) is True           # le dernier état LU reste
+    sel.sur_seance(DIDIER_ARRETE, 35.0)
+    assert vu_en_scene(sel, 40.0) is False          # tombé avec l'état : pas un verrou de plus
+
+
+def test_un_arret_de_david_dit_par_l_etat_coupe_le_bug_de_la_page_en_scene():
+    sel = relance(DIDIER_ARRETE | {"arret_vocal": False})
+    sel.sur_animation_state("coupure", 10.0)
+    sel.vider_sorties()
+    sel.sur_seance(DAVID_ARRETE, 10.5)
+    sel.tick(10.6)
+    assert ("animation", False) in sel.vider_sorties()
+
+
+def test_un_arret_de_david_dit_par_l_etat_coupe_le_sien_et_n_en_laisse_partir_aucun():
+    def animations(evenements):
+        return [(o[0], o[2]) for o in jouer(repos(), 60.0, evenements) if o[1] == "animation" and o[2] in (False, *BUGS)]
+    [(t, nom), *_] = animations(())
+    assert nom in BUGS
+    pose = (t + 1.0, lambda s, t: s.sur_seance(DAVID_ARRETE, t))
+    assert animations([pose]) == [(t, nom), (round(t + 1.0, 6), False)]
+    assert animations([(t - 1.0, pose[1])]) == []
+
+
+@pytest.mark.parametrize("topic, demande", [("rehearsal/chat_move", {"cmd": "go", "origine": "david"}),
+                                            ("jeu/console", {"cmd": "go"})], ids=["bouche", "console"])
+@pytest.mark.parametrize("degrade", [False, True], ids=["selecteur", "degrade"])
+def test_le_node_relaie_le_go_de_david_avec_l_heure_ou_il_l_a_dit(monkeypatch, tmp_path, topic, demande, degrade):
+    (tmp_path / "casse.json").write_text("{")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", *([str(tmp_path)] if degrade else []))
+    assert (type(noeud.sel).__name__ == "RelaisSeul") is degrade
+    rappel, msg = noeud.abonnements[topic].rappel, types.SimpleNamespace(msg=json.dumps(demande))
+    rappel(msg, {"source_timestamp": 1700000000250000000, "received_timestamp": 1700000009000000000})
+    rappel(msg, {"source_timestamp": 0})
+    assert [json.loads(m.msg) for m in noeud.publishers["jeu/chat_move"].messages] == [
+        {"cmd": "go", "origine": "david", "dit_a": 1700000000.25}, {"cmd": "go", "origine": "david"}]
+    # rclpy ne passe `info` qu'à un rappel qui refuse un seul argument.
+    with pytest.raises(TypeError):
+        inspect.signature(rappel).bind(msg)

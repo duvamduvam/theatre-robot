@@ -48,7 +48,7 @@ CALQUE_APPAREIL = {
     "moteur_g": 1, "moteur_d": 1, "reducteur_g": 1, "reducteur_d": 1,
     "pack": 2, "fusible_general": 2, "relais": 2, "barre_moteurs": 2, "smartdrive_g": 2, "smartdrive_d": 2,
     "conv_5v_ctrl": 3, "conv_5v_vision": 3, "conv_12v": 3, "conv_150": 3,
-    "boite_distribution": 4, "dist_audio": 4, "barre_caisse": 2, "chargeur": 2, "prise_230": 2,
+    "boite_distribution": 4, "dist_audio": 4, "barre_caisse": 2, "prise_charge": 2,
     "ampli": 6, "mixette": 6, "isolateur": 6, "hp": 6, "servo_bras_g": 12, "servo_bras_d": 12,
     "puissance": 8, "securite": 8, "moteurs": 8, "audio": 8, "odometrie": 8,
     "pi4": 9, "pi5": 9, "routeur": 9,
@@ -70,7 +70,7 @@ NOMS_LONGS = {
     "mixette": "Mixette t.mix", "isolateur": "Isolateur de masse audio",
     "puissance": "Carte Puissance", "securite": "Carte Securite", "moteurs": "Carte Moteurs",
     "audio": "Carte Audio", "odometrie": "Carte Odometrie", "pi4": "Pi 4", "pi5": "Pi 5",
-    "routeur": "Routeur RUT955", "chargeur": "Chargeur Victron Blue Smart 24/5 (230 V)", "prise_230": "Prise 230 V + interrupteur (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
+    "routeur": "Routeur RUT955", "antennes": "4 antennes du routeur (2 4G + 2 Wi-Fi)", "chargeur": "Chargeur Victron Blue Smart 24/5 (range, non branche)", "prise_charge": "Prise de charge 24 V (arriere de la caisse)", "voicetone": "VoiceTone C1", "blx4": "Recepteur Shure BLX4",
     "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "armement": "Bouton d'armement", "coup_de_poing": "Coup-de-poing",
     "dos": "Dos : 2 boutons + LED", "lidar": "Lidar 2D",
 }
@@ -97,14 +97,15 @@ def scene() -> list[dict]:
         o.append(boite(0, f"Caisse paroi {'avant' if s > 0 else 'arriere'}", (s * 198.5, 0, -75), (3, 394, 150), tole, 70))
     o.append({"calque": CALQUES[0], "nom": "Caisse tole du dessus, avant", "type": "prisme",
               "points": [list(p) for p in A.TOLE_AVANT], "z": -3, "hauteur": 3, "couleur": tole, "transparence": 70})
-    # 02 roues Ø 230 (David 21/11) à l'avant, DEHORS (22/12 : elles mordaient dans la caisse), roue
-    # folle à l'arrière — schématiques, largeur 50 non mesurée
+    # 02 trois roues identiques Ø 230 (David 21/11 et 28/12) : motrices à l'avant, DEHORS (22/12 : elles
+    # mordaient dans la caisse), folle à l'arrière ; largeur 50 non mesurée
     for s, cote in ((1, "gauche"), (-1, "droite")):
         o.append({"calque": CALQUES[1], "nom": f"Roue {cote} (230)", "type": "cylindre",
-                  "base": [150, s * L.VOIE / 2, -112], "axe": [0, s, 0], "rayon": 115, "hauteur": 50,
+                  "base": [L.ESSIEU[0], s * L.VOIE / 2, L.ESSIEU[1]], "axe": [0, s, 0], "rayon": L.ROUE_R, "hauteur": 50,
                   "couleur": "#333333", "transparence": 0})
-    o.append({"calque": CALQUES[1], "nom": "Roue folle (schematique)", "type": "sphere",
-              "centre": [-170, 0, -190], "rayon": 35, "couleur": "#555555", "transparence": 0})
+    o.append({"calque": CALQUES[1], "nom": "Roue folle arriere (230)", "type": "cylindre",
+              "base": [L.ROUE_FOLLE[0], -25, L.ROUE_FOLLE[1]], "axe": [0, 1, 0], "rayon": L.ROUE_R, "hauteur": 50,
+              "couleur": "#333333", "transparence": 0})
     # appareils
     for nom, p in L.PTS.items():
         t = A.TAILLES.get(nom)

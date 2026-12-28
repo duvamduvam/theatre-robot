@@ -492,7 +492,10 @@ acc_av = [e["payload"].get("effect") for e in R if vp and e.get("type") == "avan
 tou = [m for t, m in cap["jeu_chat_move"] if vp and vp["t"] <= t <= vp["t"] + 20 and isinstance(m, dict)
        and m.get("cmd") == "tourner"]
 print(f"#  va_la {vp and vp['cible']} : tourner {tou} ; avancer {av[:1]} ; régisseur avancer {acc_av[:1]}")
-V(bool(av) and av[0] == {"cmd": "avancer", "metres": 1.0, "origine": "david"} and acc_av[:1] == ["accepted"],
+# T207 : l'ordre porte aussi l'heure où David l'a dit (`dit_a`), relayée telle quelle.
+av_dit_a = av[0].get("dit_a") if av else None
+V(bool(av) and isinstance(av_dit_a, (int, float))
+  and av[0] == {"cmd": "avancer", "metres": 1.0, "origine": "david", "dit_a": av_dit_a} and acc_av[:1] == ["accepted"],
   "T4 va_la vers une piste : s'approcher (avancer 1 m) accepté par le régisseur")
 # T4 va_la vers un objet.
 va = ev.get("va_la")

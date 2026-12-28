@@ -1,0 +1,9 @@
+# GÉNÉRÉ par outils/monde_nantes/gen.py. Points de départ du monde `nantes` (argument depart:=).
+# x, y (m) et lacet (rad) dans le repère du monde ; s = abscisse sur le parcours.
+nefs: {x: 0.00, y: 0.00, lacet: -1.2252, s: 0, nom: "Entrée des Nefs"}
+elephant: {x: 5.82, y: -40.10, lacet: -1.7783, s: 42, nom: "Devant le Grand Éléphant"}
+mail: {x: -28.84, y: -95.33, lacet: -2.9294, s: 112, nom: "Début du Mail des Chantiers"}
+grue_jaune: {x: -314.67, y: -159.71, lacet: -2.9229, s: 405, nom: "Pied de la grue Titan jaune"}
+anneaux: {x: -515.09, y: -252.68, lacet: -2.0855, s: 640, nom: "Quai des Antilles, premiers Anneaux de Buren"}
+hangar_bananes: {x: -659.75, y: -515.49, lacet: -2.0655, s: 940, nom: "Hangar à Bananes"}
+titan_grise: {x: -730.14, y: -653.05, lacet: -1.7620, s: 1095, nom: "Pointe ouest, face à la grue Titan grise"}

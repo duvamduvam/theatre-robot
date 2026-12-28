@@ -19,6 +19,12 @@
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="dadou_robot">
 
+  <!-- Portée des caméras (m) : 100 par défaut ; monde.launch.py passe 1500 pour le monde `nantes`, à l'échelle 1. -->
+  <xacro:arg name="camera_far" default="100.0"/>
+  <!-- Cadence des vues EXTÉRIEURES (la page scène), jamais de la caméra de Didier : 5 sans carte
+       graphique dédiée, 20 quand docker-compose.rtx.yml est là (DIDIER_VUES_HZ). -->
+  <xacro:arg name="vues_hz" default="5"/>
+
   <xacro:include filename="dadou_robot.urdf.xacro"/>
 
   <!-- LED : joints fixes qu'il ne faut PAS laisser "lumper" par la conversion
@@ -63,10 +69,12 @@
          montait sur head_link : l'image tournait avec chaque animation de
          cou (« parle »), ce que le robot réel ne fait pas. Position : bord
          avant du haut du buste, juste au-dessus du plateau (tête de rayon
-         0,11 < demi-profondeur du buste 0,14 : pas de collision visuelle). -->
+         0,088 < demi-profondeur du buste 0,178 : pas de collision visuelle). -->
     <parent link="torso_link"/>
     <child link="camera_link"/>
-    <origin xyz="${torso_length/2 + 0.015} 0 ${torso_height + 0.03}"/>
+    <!-- Le buste penche de 14,5° ; la caméra est remise À L'HORIZONTALE. HYPOTHÈSE : son calage sur
+         le vrai robot n'est pas relevé. -->
+    <origin xyz="${torso_length/2 + 0.015} 0 ${torso_height + 0.03}" rpy="0 ${inclinaison} 0"/>
   </joint>
   <gazebo reference="camera_joint">
     <preserveFixedJoint>true</preserveFixedJoint>
@@ -89,7 +97,7 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
@@ -110,7 +118,7 @@
        Pose (repère base_link, x avant, z haut, sol à z = -0,23) : 3 m derrière,
        2 m au-dessus, piquée de 0,45 rad (pitch>0 = l'axe +x plonge) -> vise un
        point ~3,5 m en avant à ~0,3 m au-dessus du sol : le robot (de -0,58 en x
-       à +0,3, haut de ~1,4 m) tient en entier avec un peu de route devant.
+       à +0,3, haut de ~1,2 m) tient en entier avec un peu de route devant.
        Ni visuel NI collision : la caméra ne se voit pas elle-même, ne projette
        pas d'ombre et ne gêne rien (masse/inertie minimes mais valides, donc
        négligeables même à 3 m de bras de levier). preserveFixedJoint : même
@@ -130,8 +138,7 @@
   </gazebo>
 
   <!-- Capteur : <topic> EXPLICITE (camera_ext/image_raw), comme camera/image_raw,
-       pour que le bridge s'y abonne sans nom auto-généré. 10 Hz : suffit pour
-       juger un mouvement et épargne le rendu de la sim. Champ 1,2 rad. -->
+       pour que le bridge s'y abonne sans nom auto-généré. Cadence : vues_hz. Champ 1,2 rad. -->
   <gazebo reference="chase_camera_link">
     <sensor name="chase_camera" type="camera">
       <camera>
@@ -143,12 +150,11 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
-      <!-- 5 Hz (même mesure du 06/11 que la caméra embarquée, voir le 06/11, sim headless sans GPU : le rendu des deux caméras -->
-      <update_rate>5</update_rate>
+      <update_rate>$(arg vues_hz)</update_rate>
       <topic>camera_ext/image_raw</topic>
     </sensor>
   </gazebo>
@@ -157,7 +163,7 @@
        La caméra de poursuite montre les bras, mais PAS la tête : une rotation du cou de près
        de 150° y est invisible (tête cylindrique, colonne devant ; essai du 25/12). De trois
        quarts avant : 2,2 m devant, 0,8 m à gauche, 1,23 m du sol, orientée vers le haut du
-       torse (lacet -2,79 = vers l'arrière et la droite, plongée 0,15). Champ 0,8 rad : tête,
+       torse (lacet -2,79 = vers l'arrière et la droite, plongée 0,27). Champ 0,8 rad : tête,
        yeux, arche, bouts de bras (pendants et à l'horizontale) et dessus de la base tiennent
        dans l'image (projection gravée dans test_urdf.py). Même méthode que chase_camera. -->
   <link name="face_camera_link">
@@ -166,14 +172,14 @@
   <joint name="face_camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="face_camera_link"/>
-    <origin xyz="2.2 0.8 1.0" rpy="0 0.15 -2.79"/>
+    <origin xyz="2.2 0.8 1.0" rpy="0 0.27 -2.79"/>
   </joint>
   <gazebo reference="face_camera_joint">
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
 
   <!-- UNE seule caméra extérieure est rendue à la fois : gz ne rend pas une caméra sans
-       abonné, le pont gz->ROS de celle-ci et de chase_camera est `lazy` (gz_bridge.yaml) et
+       abonné, le pont gz->ROS de toutes est `lazy` (gz_bridge.yaml) et
        web_bridge_node n'est abonné qu'à la vue choisie sur la page. -->
   <gazebo reference="face_camera_link">
     <sensor name="face_camera" type="camera">
@@ -186,14 +192,46 @@
         </image>
         <clip>
           <near>0.1</near>
-          <far>100.0</far>
+          <far>$(arg camera_far)</far>
         </clip>
       </camera>
       <always_on>1</always_on>
-      <update_rate>5</update_rate>
+      <update_rate>$(arg vues_hz)</update_rate>
       <topic>camera_face/image_raw</topic>
     </sensor>
   </gazebo>
+
+  <!-- ======== Autres vues « Extérieur » (SIM-ONLY, 27/12) ========
+       Capteurs posés directement sur base_link, sans lien ni masse : la physique ne change pas.
+       Pose dans le repère base_link (sol à z = -0,23), rendues seulement si on les regarde
+       (pont `lazy`). Liste des vues : didier_web/video.py. -->
+  <xacro:macro name="vue_exterieure" params="nom pose champ">
+    <gazebo reference="base_link">
+      <sensor name="camera_${nom}" type="camera">
+        <pose>${pose}</pose>
+        <camera>
+          <horizontal_fov>${champ}</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>$(arg camera_far)</far>
+          </clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>$(arg vues_hz)</update_rate>
+        <topic>camera_${nom}/image_raw</topic>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+  <xacro:vue_exterieure nom="visage" pose="1.1 0.25 0.85 0 0.05 -2.93" champ="0.6"/>
+  <xacro:vue_exterieure nom="gauche" pose="-0.05 2.6 0.55 0 0.08 -1.5708" champ="0.8"/>
+  <xacro:vue_exterieure nom="droite" pose="-0.05 -2.6 0.55 0 0.08 1.5708" champ="0.8"/>
+  <xacro:vue_exterieure nom="large" pose="4.0 2.5 1.4 0 0.12 -2.583" champ="1.1"/>
+  <xacro:vue_exterieure nom="dessus" pose="0 0 5.0 0 1.5708 0" champ="1.0"/>
 
   <!-- ======== Lidar 2D SLAMTEC RPLIDAR C1 (SIM-ONLY ici, spec A0 §8.1) ========
        Le vrai C1 se monte sur la face AVANT (décision de David du 18/11, spec A0 §13) ;
@@ -201,12 +239,13 @@
        sur la porte. La pose est un ARGUMENT xacro pour que la sim compare les emplacements
        (outil didier_corps_sur/tools/couverture_poses.py) ; monde.launch.py la passe.
        Repère base_link : x devant, z haut, origine au centre de la caisse, SOL À z = −0,23 ;
-       z du capteur = hauteur du plan − 0,23 (0,02 → plan à 0,25 m).
+       z du capteur = hauteur du plan − 0,23 (0,02 → plan à 0,25 m) ; x = devant la caisse
+       (face avant à 0,145, T206) : 0,19.
        Boîte 55 × 55 × 41 mm, 110 g (fiche C1), SANS collision (le capteur ne doit rien
        heurter en sim, il n'a pas de masse utile). preserveFixedJoint : même piège que
        camera_link, sans lui laser_frame serait fusionné dans base_link et le capteur perdrait
        son lien (et son frame_id). -->
-  <xacro:arg name="lidar_x" default="0.33"/>
+  <xacro:arg name="lidar_x" default="0.19"/>
   <xacro:arg name="lidar_y" default="0.0"/>
   <xacro:arg name="lidar_z" default="0.02"/>
   <xacro:arg name="lidar_lacet" default="0.0"/>

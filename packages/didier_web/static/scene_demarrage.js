@@ -25,13 +25,10 @@ function installerErreurs() {
 
 // --- Démarrage ------------------------------------------------------------------------
 
-// Écran étroit (seuil de scene.css) : « Préparer » replié. Il suit la largeur : replié puis agrandi, titre masqué, il ne se rouvrait plus (T34).
-const ECRAN_ETROIT = window.matchMedia("(max-width: 899px)");
-const suivreLargeur = () => { $("scene-preparer").open = !ECRAN_ETROIT.matches; };
-ECRAN_ETROIT.addEventListener("change", suivreLargeur); suivreLargeur();
 construirePersonas();
 installerErreurs();
 installerVues();
+installerOnglets();
 installerEditeur();
 installerCoulisses();
 installerAudio();
