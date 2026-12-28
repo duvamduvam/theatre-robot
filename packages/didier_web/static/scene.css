@@ -164,6 +164,11 @@
 }
 .scene-onglets button:hover { color: var(--texte); background: var(--bg-carte-2); }
 .scene-onglets button[aria-selected="true"] { background: var(--scene-didier); color: #1b1206; font-weight: 700; }
+.scene-onglets .scene-config { flex: 0 0 38px; font-size: 1.05rem; }
+.scene-config[aria-pressed="true"] { color: var(--texte); background: var(--bg-carte-2); }
+/* Rangé derrière ⚙ (28/12) ; « Bugs tout seuls » allumé reste visible, pour pouvoir l'éteindre. */
+body:not(.config-ouverte) [data-config]:not(.bugs-allumes) { display: none; }
+body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 .onglet-neuf::after, .onglet-alerte::after {
   content: "";
   position: absolute;
@@ -840,8 +845,10 @@
 .scene-tuile:not(.principale) .scene-lumieres-legende { display: none; }
 
 /* --- Bugs joués (lot I0) ------------------------------------------------------------------ */
-#scene-bugs .bouton-catalogue { font-size: 0.8rem; }
-#bugs-couper { min-height: 28px; padding: 0.1rem 0.6rem; font-size: 0.75rem; }
+#scene-bugs .bouton-catalogue { min-height: 56px; font-size: 1rem; font-weight: 700; color: #1b1206;
+  background: var(--scene-didier); border-color: var(--scene-didier); }
+#scene-bugs .bouton-catalogue::before { content: "▶ "; }
+#bugs-couper { min-height: 40px; padding: 0.2rem 1rem; font-size: 0.9rem; font-weight: 700; }
 #bugs-seuls { width: 100%; margin-bottom: 0.4rem; font-size: 0.8rem; }
 #bugs-seuls.bugs-allumes { border-color: var(--ok); background: #133a24; color: #d7ffe0; }
 /* Avis de David (lot B2 bis) : la bordure et le mot disent l'état, la note grandit avec le texte. */

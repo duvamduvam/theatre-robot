@@ -122,8 +122,13 @@ ne fait que relayer, `data_edit_node` juge et écrit.
 - **À droite, cinq onglets** (`scene_onglets.js`, choix mémorisé) : **Jouer** (conversation, souffler, consigne),
   **Bugs**, **Réglages** (personnalité, vision, corps sûr, appareils), **Coulisses** (envies, journaux, metteur
   en scène, régisseur), **Technique** (audio, oreille, éditeur, liaison).
+- **⚙** (28/12, demande de David) : fermé, il ne reste que **Jouer** et **Bugs**, et sous Bugs un gros bouton ▶
+  par bug et « Couper ». Ouvert, paraissent Réglages, Coulisses, Technique, et sous chaque bug son avis et sa
+  note. Un bloc se range derrière ⚙ avec `data-config`. L'alerte du corps sûr ouvre ⚙ d'elle-même au clic.
 - Un onglet fermé prévient : pastille bleue sur Jouer (réplique non lue), rouge sur Réglages quand le corps sûr
   est en alerte, et la même alerte en clair sous l'image.
+- La page restée ouverte pendant une relance de la sim redemande ses images dès que le serveur revient
+  (`creerFluxMjpeg`, `commun.js`) : avant, le visage restait figé sur sa dernière expression.
 - Un bloc choisit ses onglets par `data-onglet="…"` ; `hidden` garde la priorité (sim seulement, flux absents).
 
 ## Page scène : bandes LED et bugs joués (lot I0, 22/11)

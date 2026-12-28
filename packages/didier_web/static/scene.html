@@ -107,13 +107,15 @@
     <!-- Onglets du panneau de droite (27/12) : un seul sujet à la fois, à côté de la scène.
          data-onglet sur un bloc = les onglets où il paraît (scene_onglets.js). La pastille dit
          qu'il s'y passe quelque chose : réplique non lue, corps sûr en alerte. STOP, GO et la
-         route n'y sont jamais : ils restent sous l'image. -->
+         route n'y sont jamais : ils restent sous l'image.
+         data-config = rangé derrière ⚙ (28/12) : fermé, il reste Jouer et Bugs. -->
     <nav id="scene-onglets" class="scene-onglets" role="tablist" aria-label="Panneau">
       <button type="button" role="tab" data-onglet-cible="jouer" aria-selected="true">Jouer</button>
       <button type="button" role="tab" data-onglet-cible="bugs" aria-selected="false">Bugs</button>
-      <button type="button" role="tab" data-onglet-cible="reglages" aria-selected="false">Réglages</button>
-      <button type="button" role="tab" data-onglet-cible="coulisses" aria-selected="false">Coulisses</button>
-      <button type="button" role="tab" data-onglet-cible="technique" aria-selected="false">Technique</button>
+      <button type="button" role="tab" data-onglet-cible="reglages" data-config aria-selected="false">Réglages</button>
+      <button type="button" role="tab" data-onglet-cible="coulisses" data-config aria-selected="false">Coulisses</button>
+      <button type="button" role="tab" data-onglet-cible="technique" data-config aria-selected="false">Technique</button>
+      <button type="button" id="scene-config" class="scene-config" aria-pressed="false" aria-label="Réglages et détails" title="Réglages et détails : montrer ou ranger">⚙</button>
     </nav>
 
     <!-- ===================== PRÉPARER : réglages d'avant séance =====================
@@ -191,13 +193,14 @@
            du sélecteur (sim seulement, éteint au démarrage ; scene_jeu.js), sans effet sur les
            boutons. Aucun bug n'a de piste roues (refus au chargement) : le groupe vit aussi
            sur le vrai robot. Sous chaque bug, l'avis de David (lot B2 bis) : état, note,
-           « Garder » / « À refaire » (sim seulement), créés par scene_led.js. -->
+           « Garder » / « À refaire » (sim seulement), créés par scene_led.js et rangés derrière ⚙. -->
       <div id="scene-bugs" class="scene-groupe" data-onglet="bugs">
         <div class="scene-groupe-tete">
           <h2>Bugs joués</h2>
           <button id="bugs-couper" type="button" title="arrêter la séquence en cours (animation false)">Couper</button>
         </div>
-        <button id="bugs-seuls" class="scene-repetition" type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
+        <button id="bugs-seuls" class="scene-repetition" data-config type="button" hidden title="Didier joue des bugs de lui-même, à l'arrêt. Éteint au démarrage et après un arrêt d'urgence.">Bugs tout seuls : ?</button>
+        <p id="bugs-main" class="scene-note scene-raison" hidden>Clique sur « Prendre la main », en haut, pour jouer un bug.</p>
         <span id="groupe-bugs" class="scene-boutons scene-grille2"></span>
         <p id="bugs-refuses" class="scene-note" hidden></p>
       </div>

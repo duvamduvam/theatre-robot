@@ -2216,6 +2216,56 @@ console.log(JSON.stringify(traces));"""
         ["flash", "btn", True]]
 
 
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : commun.js non joué")
+def test_page_restee_ouverte_relance_ses_flux_quand_le_serveur_revient():
+    """28/12 : sim relancée, page ouverte ; le flux du visage s'est terminé sans erreur et l'image restait
+    figée. À la DEUXIÈME liaison, chaque flux déjà chargé est redemandé, jamais un flux non annoncé."""
+    script = _fonctions_js(_lire("commun.js"), "connecter", "creerFluxMjpeg") + """
+const traces = [];
+const elements = {};
+function $(id) { return elements[id] || (elements[id] = { addEventListener() {}, naturalWidth: 0, hidden: false,
+  set src(v) { traces.push(v); } }); }
+globalThis.setInterval = () => 1; globalThis.clearInterval = () => {};
+const RECONNECT_MIN_MS = 1000, FLUX_RETRY_MS = 5000, FLUX_WATCH_MS = 500;
+const fluxMjpeg = [];
+const state = { dejaConnecte: false };
+function urlWebSocket() { return "ws"; }
+function majBadgeConnexion() {}
+let ouvrir;
+globalThis.WebSocket = class { addEventListener(type, f) { if (type === "open") { ouvrir = f; } } };
+creerFluxMjpeg("visage", "p1", () => "visage").charger();
+creerFluxMjpeg("perception", "p2", () => "perception");
+connecter(); ouvrir(); traces.push("première");
+connecter(); ouvrir(); traces.push("deuxième");
+console.log(JSON.stringify(traces));"""
+    assert _jouer_js(script) == ["visage", "première", "visage", "deuxième"]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene_onglets.js non joué")
+def test_config_fermee_ne_laisse_que_jouer_et_bugs():
+    """28/12 : ⚙ range réglages, coulisses, technique et avis ; un renvoi vers un onglet rangé l'ouvre."""
+    html = _lire("scene.html")
+    ranges = re.findall(r'data-onglet-cible="(\w+)" data-config', html)
+    assert ranges == ["reglages", "coulisses", "technique"]
+    assert re.search(r'<button id="bugs-couper"[^>]*>', html).group(0).count("data-config") == 0
+    script = _fonctions_js(_lire("scene_onglets.js"), "montrerConfig", "choisirOnglet", "boutonOnglet") + """
+const CLE_ONGLET = "o", CLE_CONFIG = "c";
+const memoire = {};
+globalThis.localStorage = { setItem(k, v) { memoire[k] = v; } };
+const el = (nom, config) => ({ dataset: { ongletCible: nom }, setAttribute() {}, classList: { remove() {} },
+                               hasAttribute: () => config });
+const boutons = [el("jouer", false), el("bugs", false), el("reglages", true)];
+let ouverte = false;
+const $ = () => ({ setAttribute() {}, scrollTop: 0, scrollHeight: 0 });
+globalThis.document = { body: { classList: { toggle(c, on) { ouverte = on; } } },
+  querySelector: (s) => boutons.find((b) => s.includes('"' + b.dataset.ongletCible + '"')),
+  querySelectorAll: (s) => (s.startsWith("#scene-onglets") ? boutons : []) };
+const vus = [];
+for (const nom of ["bugs", "reglages"]) { choisirOnglet(nom); vus.push([memoire.o, ouverte]); }
+console.log(JSON.stringify(vus));"""
+    assert _jouer_js(script) == [["bugs", False], ["reglages", True]]
+
+
 @pytest.mark.skipif(__import__("shutil").which("node") is None, reason="node absent : scene.js non joué")
 def test_page_scene_gros_stop_envoie_un_seul_scene_stop():
     """Le gros STOP du panneau « Jeu » envoie UN message `scene_stop` (la liste est côté
