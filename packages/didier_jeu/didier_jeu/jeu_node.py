@@ -24,7 +24,9 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         PÉRIMÉ par le sélecteur après theatre_contrats.objets.PEREMPTION_S sans republication),
         corps_sur/etat (latché, lot S2a : l'état du corps sûr, pour corps/etat et le refus
         « corps_sur » d'un ordre de David),
-        ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre).
+        ground_truth/odom (vitesse mesurée, lot B2a : aucun bug joué si Didier bouge ; rien d'autre),
+        jeu/impro (volatile : le STOP IMPRO de David, didier_jeu.impro) et e_stop (l'arrêt d'urgence
+        l'éteint sans attendre le corps sûr, qui peut être mort).
 Écrit : jeu/chat_move (-> régisseur, qui y est abonné par défaut depuis L5-3 ; les ordres de David
         y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
@@ -32,6 +34,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         animation (nom de séquence ; false : bug joué coupé), audio
         (« stop » seulement, derrière le « stop » dit par David, T175), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
+        jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
         chaque vidage ; rien en mode dégradé : ses lecteurs le tiennent alors pour inconnu).
@@ -96,6 +99,7 @@ def main(args=None):
     from geometry_msgs.msg import PointStamped
     from nav_msgs.msg import Odometry
     from rclpy.node import Node
+    from std_msgs.msg import Bool
     from theatre_interfaces.msg import StringTime
     from theatre_contrats import qos
 
@@ -154,6 +158,8 @@ def main(args=None):
             # État du corps (lot S2a) : LATCHÉ des deux côtés, profondeur 1 (qos.latched()).
             self.pub_corps = self.create_publisher(StringTime, topics.CORPS_ETAT, qos.latched())
 
+            self.pub_impro = self.create_publisher(StringTime, topics.JEU_IMPRO_STATE, qos.latched())
+
             if demarrage is not None:
                 # Bugs joués (lots I0, I1b) : inventaire journalisé au démarrage, refus compris ;
                 # le sélecteur joue les acceptés (didier_jeu.bug). À part : un défaut ici ne doit
@@ -176,6 +182,9 @@ def main(args=None):
             self.create_subscription(StringTime, topics.REHEARSAL_CHAT_MOVE,
                                      self._json(self.sel.sur_chat_move_bouche, date=True), 10)
             self.create_subscription(StringTime, topics.JEU_CONSOLE, self._json(self.sel.sur_console, date=True), 10)
+            # STOP IMPRO : payload BRUT, décodé par son contrat ; volatile, un vieux « on » ne rallume rien.
+            self.create_subscription(StringTime, topics.JEU_IMPRO, self._json(self.sel.sur_impro, brut=True), 10)
+            self.create_subscription(Bool, topics.E_STOP, self._on_e_stop, qos.volatile(10))
             # Proposition du régisseur (lot S4-d, T111) : le payload BRUT, décodé par le contrat
             # (theatre_contrats.impro.decoder_proposition) ; seule « s_arreter » est retenue.
             self.create_subscription(StringTime, topics.JEU_PROPOSITION,
@@ -288,6 +297,10 @@ def main(args=None):
                 v = msg.twist.twist
                 bugs.mesurer(math.hypot(v.linear.x, v.linear.y), v.angular.z, time.monotonic(), v.linear.x)
 
+        def _on_e_stop(self, msg):
+            self.sel.sur_e_stop(bool(msg.data), time.monotonic())
+            self._vider()
+
         def _on_scene_objets(self, msg):
             """Tableau des objets : illisible -> warning, le précédent est gardé ; mode
             dégradé (RelaisSeul) : rien à en faire."""
@@ -347,6 +360,8 @@ def main(args=None):
                                                           time=0, anim=False))
                 elif kind == "corps_etat":
                     self.pub_corps.publish(StringTime(msg=sortie[1], time=0, anim=False))
+                elif kind == "impro_state":
+                    self.pub_impro.publish(StringTime(msg=sortie[1], time=0, anim=False))
                 elif kind == "journal":
                     self._journaliser(sortie[1], sortie[2])
 

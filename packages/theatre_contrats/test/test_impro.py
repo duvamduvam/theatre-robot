@@ -37,7 +37,7 @@ def test_etat_encodeur_refuse(args):
 
 
 def test_les_causes_et_etats_graves():
-    assert impro.CAUSES == ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop")
+    assert impro.CAUSES == ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop", "corps_sur")
     assert impro.ETATS == ("on", "off")
 
 

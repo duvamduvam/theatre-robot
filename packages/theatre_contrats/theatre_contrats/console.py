@@ -5,9 +5,7 @@ StringTime, payload JSON `{"cmd": <CMDS>, "cible": <nom ou id>?}` ou battement `
 général et gros STOP : `{"cmd": STOP}`) et la télécommande ; lu par le sélecteur de jeu
 (didier_jeu.selecteur.sur_console), qui refuse toute autre commande. Python PUR, stdlib seulement.
 
-`{"cmd": BUGS_SEULS, "actif": true|false}` (25/12) : l'interrupteur « Bugs tout seuls », éteint au
-démarrage. Ce n'est PAS un ordre : ni verrou, ni action coupée. `actif` est un booléen strict, sinon refusé.
-L'état vrai est `bugs_seuls` dans `jeu/intention`.
+L'interrupteur de l'impro n'est PAS un ordre d'ici : il a son topic (`jeu/impro`, theatre_contrats.impro).
 """
 VA_LA = "va_la"
 JOUE_AVEC = "joue_avec"
@@ -16,5 +14,4 @@ REVIENS = "reviens"
 PLUS_LENT = "plus_lent"
 STOP = "stop"
 GO = "go"
-BUGS_SEULS = "bugs_seuls"
-CMDS = (VA_LA, JOUE_AVEC, IGNORE, REVIENS, PLUS_LENT, STOP, GO, BUGS_SEULS)
+CMDS = (VA_LA, JOUE_AVEC, IGNORE, REVIENS, PLUS_LENT, STOP, GO)

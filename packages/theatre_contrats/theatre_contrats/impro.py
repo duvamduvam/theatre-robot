@@ -31,8 +31,9 @@ ON = "on"
 OFF = "off"
 ETATS = (ON, OFF)
 # Pourquoi l'impro est dans son état (§4.1) : démarrage (toujours OFF), commande de David,
-# STOP CONTENUS, plus de battement de superviseur depuis 3 s, arrêt d'urgence.
-CAUSES = ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop")
+# STOP CONTENUS (réservée : `jeu/impro` ne dit pas quel bouton l'a envoyé, le sélecteur écrit « cmd »),
+# plus de battement de superviseur depuis 3 s, arrêt d'urgence, corps verrouillé par sécurité.
+CAUSES = ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop", "corps_sur")
 
 # Genres d'une entrée du répertoire jouable (§3.2).
 GENRES = ("bug", "lubie", "expression", "regard")
@@ -226,6 +227,7 @@ def decoder_repertoire(raw: object) -> List[EntreeRepertoire]:
 # Raisons d'un refus de proposition (journal du sélecteur, retour par jeu/intention).
 REFUS_INCONNU = "inconnu"
 REFUS_INDISPONIBLE = "indisponible"
+REFUS_IMPRO_COUPEE = "impro_coupee"      # STOP IMPRO : aucune proposition n'est pesée
 
 
 def refus_proposition(proposition: Proposition, repertoire: Sequence[EntreeRepertoire]) -> Optional[str]:

@@ -14,16 +14,15 @@ _suivre_bug, _suivre_bug_a_la_main).
   « goto ») n'est jamais arrêté pour un bug choisi ici.
   Cet arrêt compte parmi les arrêts de Didier (refractaire_s.arret_didier).
 
-- INTERRUPTEUR (`allume`, décision de David du 22/11) : éteint au démarrage et à tout verrou du corps
-  sûr ; éteint, rien n'est annoncé ni lancé d'ici, et ce qui l'était s'arrête. Ce n'est pas un ordre.
-- PERMIS (`refus`) : interrupteur allumé, séance en cours, superviseur présent s'il est exigé,
+- STOP IMPRO (didier_jeu.impro) : éteinte, le sélecteur ne propose aucun bug et coupe le sien ; rien ici.
+- PERMIS (`refus`) : séance en cours, superviseur présent s'il est exigé,
   sur sa route (ci-dessus) ou à l'arrêt ET immobile d'après la vitesse MESURÉE
   (`mesurer` : route_state ne voit ni la télécommande, ni le pilotage web, ni le suivi de personne),
   ni verrou de David ni corps sûr verrouillé (arrêt d'urgence compris), bug.calme_stop_s après un « stop » de David ou la levée du corps sûr,
   bug.silence_parole_s après une parole entendue, rien d'engagé, aucune séquence, Didier ne parle ni ne réfléchit ; et la
   FRÉQUENCE (intervalle, plafond par fenêtre). Relu à chaque tick de l'annonce : il tombe, elle
   est annulée.
-- COUPÉ en plein jeu (`arret`) : interrupteur éteint, tout stop, corps sûr verrouillé, ordre de David (même refusé),
+- COUPÉ en plein jeu (`arret`) : tout stop, corps sûr verrouillé, ordre de David (même refusé),
   parole entendue, départ de la route ou d'un geste, avance ou recul mesuré (bug.avance_max_ms ; tourner
   est attendu : le bug pivote), fin de séance.
 - LANCÉ À LA MAIN (page scène), vu par animation_state : si la route roule, la même halte est demandée tout de
@@ -33,7 +32,7 @@ _suivre_bug, _suivre_bug_a_la_main).
   dans les STOP_AVANT_S d'avant : le stop et le lancement ont pu se croiser. Coupé aussi par une avance ou un
   recul mesuré, sauf le temps du freinage
   qu'on vient de demander (bug.arret_max_s au plus) ; sans mesure (vrai robot), cette coupure-là n'existe pas.
-  Ni l'interrupteur, ni la parole, ni la fin de séance ne le coupent.
+  Ni l'impro coupée, ni la parole, ni la fin de séance ne le coupent.
 - APRÈS UN STOP DE DAVID (`sous_stop`), aucun bug avant son go, celui de la page compris : coupé tout de suite, sans
   halte, quel que soit l'état de la route. Une Route OFF seule coupe le bug en cours, elle n'interdit pas le
   suivant : route éteinte = repos, c'est David qui clique. Son verrou peut tomber avant ce go (Route ON) : la
@@ -118,7 +117,6 @@ class Bugs:
         self._arret_david = False                   # arrêt de David tenu par le régisseur, au dernier état lu
         self._curseur: Optional[float] = None       # curseur de vitesse, au dernier geste de David (None : jamais dit)
         self.etat_vu = False                       # premier état du régisseur lu (etat_regisseur)
-        self.allume = False                         # interrupteur « Bugs tout seuls »
         self.chat_state: Optional[str] = None
         self._vitesse: Optional[Tuple[float, float, float, float]] = None   # (m/s, rad/s, t, m/s dans l'axe), mesurée
         self._joues: List[Tuple[float, str]] = []   # (t, id), les siens et ceux de la page
@@ -135,6 +133,7 @@ class Bugs:
         self._roulait: Optional[bool] = None        # bug lancé à la main : roulait-il (None : à son lancement)
         self._freine: Optional[float] = None        # le même : t de l'arrêt demandé, tant qu'il n'est pas arrêté
         self._halte: Optional[float] = None         # t de la halte demandée, tant que la route n'est pas quittée
+        self.halte_a_la_main = False                # la dernière demandée l'était pour un bug lancé par David
 
     # ---------------------------------------------------------------- ce qui arrive
     def stop(self, now: float, de_david: bool) -> None:
@@ -164,19 +163,10 @@ class Bugs:
         if curseur_a_zero and self._curseur is None:
             self._curseur = 0.0
 
-    def basculer(self, actif) -> Tuple[str, str]:
-        """L'interrupteur de la page -> ligne du journal (type, pourquoi)."""
-        if not isinstance(actif, bool):
-            return "refus", f"interrupteur « bugs tout seuls » illisible ({actif!r}) : rien ne change"
-        self.allume = actif
-        return "interrupteur", f"David : bugs tout seuls {'allumés' if actif else 'éteints'}"
-
-    def corps_verrouille(self, now: float) -> bool:
-        """Corps sûr verrouillé, ou levé : calme, et interrupteur éteint (-> True s'il était allumé)."""
+    def corps_verrouille(self, now: float) -> None:
+        """Corps sûr verrouillé, ou levé : le bug est coupé, et le calme repart d'ici."""
         self.ordre(now)
         self._t_stop = now
-        etait, self.allume = self.allume, False
-        return etait
 
     def ordre(self, now: float, cause: str = "un stop ou un ordre est arrivé") -> None:
         """Coupe le bug ; ce qui suit (état, refus) n'est plus l'affaire d'une halte demandée avant."""
@@ -193,7 +183,7 @@ class Bugs:
         return self._curseur is not None and self._curseur <= 0
 
     def halte_demandee(self, now: float) -> None:
-        self._halte = now
+        self._halte, self.halte_a_la_main = now, self.a_la_main(now) is not None
 
     def halte_finie(self) -> None:
         self._halte = None
@@ -315,8 +305,6 @@ class Bugs:
         reçu depuis l'arrête, même déjà levé ou refusé."""
         if not f.corps_libre:
             return "son corps est verrouillé par sécurité"
-        if not self.allume:
-            return "les bugs tout seuls sont éteints"
         if f.verrou or self.arrete_par_david or self._moins_de(self._t_stop, "bug.calme_stop_s", now):
             return "David l'a arrêté"
         if self.curseur_a_zero:
