@@ -137,7 +137,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from theatre_interfaces.msg import StringTime
 from theatre_contrats import objets as tableau_objets
-from theatre_contrats import corps_etat, dementi, qos, stringtime, topics
+from theatre_contrats import corps_etat, dementi, impro, qos, stringtime, topics
 
 from theatre_contrats.topics import ANIMATION, ANIMATION_STATE, BOUCHE, FACE
 
@@ -1024,10 +1024,10 @@ class ChatNode(Node):
         self.create_subscription(
             StringTime, topics.CORPS_ETAT, self._on_corps_etat,
             qos.latched())
-        # Lot S4-g : la réflexion démentit la dernière réplique (volatile, comme chat_prompt). Hors du
-        # bloc « réflexion activée » ci-dessus (que test_chat_node grave à deux abonnements) : sans
-        # réflexion, personne ne publie sur ce topic, l'abonnement reste muet.
+        # Hors du bloc « réflexion activée » (que test_chat_node grave à deux abonnements), sans effet
+        # sans réflexion : le démenti de la dernière réplique (S4-g, volatile) et STOP IMPRO (latché).
         self.create_subscription(StringTime, dementi.TOPIC, self._on_dementi, 10)
+        self.create_subscription(StringTime, topics.JEU_IMPRO_STATE, self._on_impro_state, qos.latched())
 
         # --- Arbitrage amont (2026-07-12, cf. docstring de module POURQUOI) :
         # None = jamais reçu (topic ANIMATION_STATE absent ou robot pas encore
@@ -1164,17 +1164,11 @@ class ChatNode(Node):
     def _on_chat_text(self, ros_msg):
         """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : SEULEMENT enfilé.
 
-        PAS de mic.stop() ici (décision du 2026-10-14) : MicCapture n'est pas
-        sûr entre threads -- son stop() appelé depuis CE thread (rclpy.spin)
-        pendant que le thread de conversation lit ou arrête le micro laisse
-        une fenêtre où `self._process` passe à None entre un test et son
-        usage (AttributeError : thread de conversation mort = Didier sourd
-        en silence, ou callback qui fait tomber rclpy.spin). La course
-        existe déjà pour le toggle OFF ; on ne l'élargit pas à chaque texte
-        tapé. Inutile de toute façon : ConversationEngine sonde la file à
-        CHAQUE trame micro (30 ms), interrompt l'écoute lui-même et arrête
-        le micro depuis SON thread. Pendant que Didier parle, le texte
-        attend le tour suivant ; chat OFF, il attend la reprise."""
+        PAS de mic.stop() ici (14/10) : MicCapture n'est pas sûr entre threads,
+        un stop() depuis CE thread (rclpy.spin) peut tuer celui de la conversation
+        (Didier sourd en silence) ou rclpy.spin. Inutile de toute façon : le moteur
+        sonde la file à CHAQUE trame micro (30 ms) et interrompt l'écoute lui-même.
+        Didier parle : le texte attend le tour suivant ; chat OFF, la reprise."""
         try:
             self._stage.push_text(stage.decode_text_payload(ros_msg.msg))
         except ValueError as exc:
@@ -1366,6 +1360,12 @@ class ChatNode(Node):
         with self._thinking_lock:
             self._thinking_armed_s = None
             self._thinking.stop()
+
+    def _on_impro_state(self, ros_msg):
+        """STOP IMPRO : la direction spontanée en attente est jetée. `pop_prompt`, pas `clear_prompt` :
+        celui-ci jetterait aussi la consigne d'un bug que David a lancé."""
+        if not impro.impro_allumee(impro.decoder_etat(ros_msg.msg)):
+            self._stage.pop_prompt(time.monotonic())
 
     def _on_dementi(self, ros_msg):
         """Démenti de la dernière réplique (theatre_contrats.dementi, lot S4-g) : SEULEMENT rangé

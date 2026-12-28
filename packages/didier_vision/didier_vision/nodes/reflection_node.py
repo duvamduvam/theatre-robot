@@ -24,6 +24,9 @@ THREADS : les appels LLM tournent dans UN thread de travail unique, jamais
        self._lock ; aucun appel réseau ni publication ne s'exécute sous verrou.
        Lot S4-g : le vérificateur de répliques a SON thread (un seul, jamais derrière une
        réflexion de 5-7 s : un démenti passé 6 s ne sert plus à la bouche).
+STOP IMPRO (lot L1) : `jeu/impro_state` éteint, illisible ou jamais reçu = ni tour spontané, ni
+       proposition, ni battement de fond. Le tableau de situation continue, et la réponse à une
+       demande de Didier (profonde) est toujours servie.
 VÉRIFICATEUR (lot S4-g, docs/spec-S4-g-rattrapage.md) : chaque ligne « didier » de chat_transcript,
        quand `corps/etat` dit l'état du corps (T120 : geste récent ou non), est comparée à ce corps par un appel court (Sonnet,
        didier_vision.ai.verificateur). Faux : la ligne est marquée « (FAUX : … ) » dans la
@@ -150,6 +153,7 @@ class ReflectionNode(Node):
         self._flights = Flights()
         self._last_published = None    # (texte, heure) du dernier tableau publié
         self._corps = None             # (phrase de corps/etat, heure de réception) — lot S4-g
+        self._impro = False            # STOP IMPRO : éteinte tant que le sélecteur n'a pas dit « on »
 
         # Fournisseur (16/11) : même réglage que la bouche (chat_llm_provider,
         # CHAT_LLM_FOURNISSEUR) ; anthropic demandé sans clé = échec explicite.
@@ -197,6 +201,7 @@ class ReflectionNode(Node):
         self.create_subscription(StringTime, topics.SCENE_OBJETS, self._on_scene_objets, LATCHED)
         # État du corps (lot S4-g) : la porte du vérificateur ; latché des deux côtés comme la bouche.
         self.create_subscription(StringTime, CORPS_ETAT_TOPIC, self._on_corps_etat, LATCHED)
+        self.create_subscription(StringTime, topics.JEU_IMPRO_STATE, self._on_impro_state, LATCHED)
 
         self._publish_mission()
         self.create_timer(TICK_PERIOD_S, self._tick)
@@ -229,6 +234,14 @@ class ReflectionNode(Node):
         etat = corps_etat.decoder(msg.msg)
         with self._lock:
             self._corps = (etat.phrase, time.monotonic())
+
+    def _on_impro_state(self, msg):
+        """Un état illisible se lit « éteinte » : dans le doute, Didier ne prend pas d'initiative."""
+        etat = impro.decoder_etat(msg.msg)
+        if etat is None:
+            self.get_logger().warning(f"{topics.JEU_IMPRO_STATE} illisible : {msg.msg!r:.200}")
+        with self._lock:
+            self._impro = impro.impro_allumee(etat)
 
     def _on_transcript(self, msg):
         line = decode_transcript_line(msg.msg)
@@ -372,7 +385,7 @@ class ReflectionNode(Node):
         now = time.monotonic()
         job = inputs = None
         with self._lock:
-            job = self._scheduler.next_job(now, self._flights.any, self._flights.deep)
+            job = self._scheduler.next_job(now, self._flights.any, self._flights.deep, impro=self._impro)
             if job is not None:
                 token = self._flights.start(job)
                 inputs = self._snapshot(now, job)
@@ -526,8 +539,10 @@ class ReflectionNode(Node):
             changes = self._mission.apply(result.mission_update)
             text = direction or result.situation
             # `text` D'ABORD : allow() consomme l'objet croisé quand il accorde
-            # un tour en marche — un résultat sans texte ne doit pas le brûler.
-            speak = bool(text) and self._policy.allow(
+            # un tour en marche — un résultat sans texte ne doit pas le brûler, ni STOP IMPRO.
+            # L'impro se relit ICI : elle a pu s'éteindre pendant l'appel (4-7 s).
+            initiative = self._impro
+            speak = bool(text) and (initiative or job.deep) and self._policy.allow(
                 result.parler, job.deep, self._chat_state, now,
                 self._last_transcript_s, self._last_spontaneous_s,
                 moving=self._board.moving(), passing_poi=inputs["passing_poi"])
@@ -541,7 +556,7 @@ class ReflectionNode(Node):
             self.get_logger().info(
                 f"direction n°{numero} ouverte (action={result.action}, objet="
                 f"{objet.nom if objet else None!r})" + (f", n°{remplacee} remplacée" if remplacee else ""))
-        if result.action == reflection.ACTION_ARRET:
+        if result.action == reflection.ACTION_ARRET and initiative:
             # T111 : PROPOSÉE au sélecteur, qui seul décide (route qui roule, séance, ni verrou
             # ni ordre de David) ; publiée AVANT la parole, pour que l'état du corps la précède.
             self._proposition_pub.publish(StringTime(msg=impro.encoder_proposition(
