@@ -73,24 +73,57 @@ def test_links_have_positive_mass(urdf):
 
 def test_didier_a_sa_taille_reelle(urdf):
     """T206 : cotes MESURÉES par David (etude-interieur-etages-cablage.md §7 bis), sol à z = -0,23.
-    La voie et le rayon des roues ne bougent pas : le code des roues les lit aussi."""
+    La voie ne bouge pas : le code des roues la lit aussi. 28/12, MESURÉ : bas de la caisse à 18 cm
+    du sol devant et 8 derrière, Didier penche donc en arrière ; trois roues identiques, Ø 230."""
+    import math
     def boite(lien):
         c = next(l for l in urdf.findall("link") if l.get("name") == lien).find("collision")
-        return ([float(v) for v in c.find("origin").get("xyz").split()],
+        origine = c.find("origin")          # absente = au centre du lien (URDF)
+        return ([0.0, 0.0, 0.0] if origine is None else [float(v) for v in origine.get("xyz").split()],
                 [float(v) for v in c.find("geometry/box").get("size").split()])
 
     def place(joint):
         j = next(j for j in urdf.findall("joint") if j.get("name") == joint)
         return [float(v) for v in j.find("origin").get("xyz").split()]
-    assert boite("base_link") == ([-0.055, 0.0, 0.01], [0.40, 0.40, 0.15])
+    assert next(l for l in urdf.findall("link") if l.get("name") == "base_link").find("collision") is None
+    assert boite("caisse_link")[1] == [0.40, 0.40, 0.15]
     assert boite("torso_link")[1] == [0.356, 0.356, 0.56]            # 320 entre pans + 2 x 18 de bois
-    assert place("torso_joint") == pytest.approx([-0.055, 0.0, 0.085])
+    caisse = next(j for j in urdf.findall("joint") if j.get("name") == "caisse_joint").find("origin")
+    roulis, tangage, lacet = (float(v) for v in caisse.get("rpy").split())
+    assert (roulis, lacet) == (0.0, 0.0) and math.degrees(tangage) == pytest.approx(-14.4775, abs=1e-3)
+    cx, _, cz = place("caisse_joint")
+
+    def au_sol(x, z):       # point de la caisse (repère penché) -> hauteur au-dessus du sol
+        return 0.23 + cz + 0.25 * x + 0.968246 * z
+    assert au_sol(0.20, -0.075) == pytest.approx(0.18, abs=1e-5)      # avant
+    assert au_sol(-0.20, -0.075) == pytest.approx(0.08, abs=1e-5)     # arrière
+    assert cx + 0.968246 * 0.20 + 0.25 * 0.075 == pytest.approx(0.145, abs=1e-5)
+    # Tout le corps suit la caisse : torse posé dessus, sans autre rotation.
+    torse = next(j for j in urdf.findall("joint") if j.get("name") == "torso_joint")
+    assert torse.find("parent").get("link") == "caisse_link"
+    assert place("torso_joint") == pytest.approx([0.0, 0.0, 0.075]) and torse.find("origin").get("rpy") is None
     assert place("left_arm")[2] == 0.48                               # épaules
     for cote, y in (("left", 0.29), ("right", -0.29)):
-        assert place("wheel_%s_joint" % cote) == pytest.approx([0.1, y, -0.10])
-    assert place("caster_rear_joint") == pytest.approx([-0.45, 0.0, -0.13])
-    # Haut des yeux à 1,17 m du sol (1,36 avant).
-    assert 0.23 + 0.085 + place("left_eye")[2] + 0.05 == pytest.approx(1.165)
+        assert place("wheel_%s_joint" % cote) == pytest.approx([0.1, y, -0.115])
+    assert place("caster_rear_joint") == pytest.approx([-0.45, 0.0, -0.115])
+    rayon = {l.get("name"): float(l.find("collision/geometry")[0].get("radius")) for l in urdf.findall("link")
+             if l.get("name") in ("wheel_left_link", "wheel_right_link", "caster_rear_link")}
+    assert set(rayon.values()) == {0.115} and len(rayon) == 3
+    # Haut des yeux à 1,10 m du sol (1,17 avant qu'il penche).
+    assert au_sol(0.0, 0.075 + place("left_eye")[2]) + 0.05 == pytest.approx(1.0998, abs=1e-3)
+
+
+def _penche(x, y, z):
+    """Point donné dans le repère du torse -> base_link (torse incliné de 14,5°, valeurs gravées)."""
+    return -0.08615 + 0.968246 * x - 0.25 * z, y, 0.04524 + 0.25 * x + 0.968246 * z
+
+
+def test_gz_camera_du_buste_reste_horizontale(gz_urdf):
+    """Le buste penche, pas l'image : la caméra est recalée (calage réel non relevé), à 0,895 m du sol."""
+    o = next(j for j in gz_urdf.findall("joint") if j.get("name") == "camera_joint").find("origin")
+    assert [float(v) for v in o.get("rpy").split()] == pytest.approx([0, 0.252680, 0], abs=1e-5)
+    x, _, z = _penche(*(float(v) for v in o.get("xyz").split()))
+    assert (x, 0.23 + z) == pytest.approx((-0.0468, 0.8948), abs=1e-3)
 
 
 # ======== Extension Gazebo (dadou_robot_gz.urdf.xacro) ========
@@ -124,7 +157,7 @@ def test_gz_diff_drive_matches_wheel_joints(gz_urdf):
     assert dd.find("right_joint").text in joints
     # Géométrie cohérente avec le modèle (propriétés xacro partagées)
     assert float(dd.find("wheel_separation").text) == pytest.approx(0.58)
-    assert float(dd.find("wheel_radius").text) == pytest.approx(0.13)
+    assert float(dd.find("wheel_radius").text) == pytest.approx(0.115)
 
 
 def test_gz_one_position_controller_per_servo(gz_urdf):
@@ -244,14 +277,14 @@ def test_gz_camera_de_face_cadre_la_tete_les_yeux_et_les_bras(gz_urdf):
     fov = float(capteur.findtext("camera/horizontal_fov"))
     assert (fov, capteur.findtext("topic"), capteur.findtext("update_rate")) == (
         0.8, "camera_face/image_raw", "5")
-    tete = [(-0.055 + 0.093 * math.cos(i * math.pi / 8), 0.093 * math.sin(i * math.pi / 8), z)
-            for i in range(16) for z in (0.665, 0.82)]
-    yeux = [(x, cote * 0.133 + dy, 0.885 + dz) for cote in (1, -1) for x in (-0.13, -0.02)
+    tete = [_penche(0.093 * math.cos(i * math.pi / 8), 0.093 * math.sin(i * math.pi / 8), z)
+            for i in range(16) for z in (0.58, 0.735)]
+    yeux = [_penche(x, cote * 0.133 + dy, 0.80 + dz) for cote in (1, -1) for x in (-0.075, 0.035)
             for dy in (-0.05, 0.05) for dz in (-0.05, 0.05)]
     # Bouts de bras : pendants, puis à l'horizontale devant et derrière (course du servo).
-    bras = [(x, cote * 0.23, z) for cote in (1, -1)
-            for x, z in ((-0.055, 0.25), (0.26, 0.565), (-0.37, 0.565))]
-    base = [(x, y, 0.085) for x in (-0.255, 0.145) for y in (-0.2, 0.2)]
+    bras = [_penche(x, cote * 0.23, z) for cote in (1, -1)
+            for x, z in ((0, 0.165), (0.315, 0.48), (-0.315, 0.48))]
+    base = [_penche(x, y, 0) for x in (-0.2, 0.2) for y in (-0.2, 0.2)]
     roues = [(0.1, y, -0.23) for y in (-0.33, 0.33)]
     for point in tete + yeux + bras + base + roues:
         u, v = _projeter(point, origine, fov)
@@ -264,8 +297,9 @@ def test_gz_autres_vues_cadrent_didier_sans_lien_ni_masse(gz_urdf):
     vues = {s.findtext("topic").split("/")[0]: s for g in gz_urdf.findall("gazebo")
             if g.get("reference") == "base_link" for s in g.findall("sensor") if s.get("type") == "camera"}
     assert set(vues) == {"camera_" + v for v in ("visage", "gauche", "droite", "large", "dessus")}
-    corps = [(x, y, z) for x in (-0.38, 0.27) for y in (-0.33, 0.33) for z in (-0.23, 0.94)]
-    tete = [(x, y, z) for x in (-0.15, 0.04) for y in (-0.19, 0.19) for z in (0.665, 0.935)]
+    corps = ([(x, y, z) for x in (-0.565, 0.215) for y in (-0.33, 0.33) for z in (-0.23, 0.0)]
+             + [_penche(x, y, z) for x in (-0.20, 0.18) for y in (-0.24, 0.24) for z in (0.0, 0.86)])
+    tete = [_penche(x, y, z) for x in (-0.095, 0.095) for y in (-0.19, 0.19) for z in (0.58, 0.85)]
     for nom, capteur in vues.items():
         px, py, pz, roulis, plongee, lacet = capteur.findtext("pose").split()
         origine = ET.Element("origin", xyz=" ".join((px, py, pz)), rpy=" ".join((roulis, plongee, lacet)))

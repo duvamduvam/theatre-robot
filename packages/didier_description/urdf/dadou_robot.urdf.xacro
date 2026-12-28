@@ -47,29 +47,37 @@
   <!-- TAILLE RÉELLE depuis le 27/12 (T206). MESURÉ par David, fait foi (docs/hardware/
        etude-interieur-etages-cablage.md §7 bis) : caisse 400 × 400 × 150 ; torse 560 de haut,
        320 entre pans + 2 × 18 de bois = 356 ; épaules 480, arceau 780 au-dessus de la caisse.
-       ESTIMÉ sur docs/pictures/bout-small.jpeg, à l'échelle de la caisse : tête, yeux, bras, écart
-       caisse-essieu. ESTIMÉ, inchangé : roues (Ø 250 et voie 0,57 lus sur la photo ; le code des
-       roues lit la même voie, 0,58) et masses.
-       base_link reste à 0,23 m du sol, 0,10 au-dessus de l'essieu : c'est un repère, plus le
-       centre de la caisse, qui se place par base_x et base_z. -->
+       MESURÉ aussi (28/12) : le bas de la caisse est à 18 cm du sol devant et 8 cm derrière, donc
+       Didier PENCHE EN ARRIÈRE de asin(0,10 / 0,40) = 14,5°, torse, bras et tête compris ; les
+       trois roues sont identiques, Ø 230 (David, 21/11 et 28/12).
+       ESTIMÉ sur docs/pictures/bout-small.jpeg, à l'échelle de la caisse : tête, yeux, bras.
+       ESTIMÉ, inchangé : voie (0,58, celle du code des roues), place de l'essieu et de la roue
+       folle d'avant en arrière, masses.
+       base_link reste HORIZONTAL, à 0,23 m du sol : c'est un repère (roues, lidar, corps sûr).
+       Tout le corps penché est porté par caisse_link. -->
   <xacro:property name="base_length" value="0.40"/>
   <xacro:property name="base_width" value="0.40"/>
   <xacro:property name="base_height" value="0.15"/>
   <xacro:property name="base_mass" value="35.0"/>
-  <xacro:property name="base_x" value="-0.055"/>
-  <xacro:property name="base_z" value="0.01"/>
-  <xacro:property name="axle_z" value="-0.10"/>
+  <xacro:property name="sol_z" value="-0.23"/>
+  <xacro:property name="garde_avant" value="0.18"/>
+  <xacro:property name="garde_arriere" value="0.08"/>
+  <xacro:property name="inclinaison" value="${asin((garde_avant - garde_arriere)/base_length)}"/>
+  <!-- Centre de la caisse, depuis son arête avant-basse (x = 0,145, à garde_avant du sol). -->
+  <xacro:property name="base_x" value="${0.145 - base_length/2*cos(inclinaison) - base_height/2*sin(inclinaison)}"/>
+  <xacro:property name="base_z" value="${sol_z + garde_avant - base_length/2*sin(inclinaison) + base_height/2*cos(inclinaison)}"/>
   <xacro:property name="base_post" value="0.03"/>
 
-  <xacro:property name="wheel_radius" value="0.13"/>
+  <xacro:property name="wheel_radius" value="0.115"/>
+  <xacro:property name="axle_z" value="${sol_z + wheel_radius}"/>
   <xacro:property name="wheel_width" value="0.075"/>
   <xacro:property name="wheel_separation" value="0.58"/>
   <xacro:property name="wheel_mass" value="1.5"/>
 
   <!-- Roue folle arrière sur flèche déportée -->
   <xacro:property name="caster_offset_x" value="-0.45"/>
-  <xacro:property name="caster_radius" value="0.10"/>
-  <xacro:property name="caster_width" value="0.06"/>
+  <xacro:property name="caster_radius" value="${wheel_radius}"/>
+  <xacro:property name="caster_width" value="${wheel_width}"/>
 
   <!-- Torse : colonne de planches, PLUS LARGE (y) QUE PROFONDE (x) — c'est net
        sur les photos de face vs de profil. -->
@@ -184,28 +192,51 @@
   <link name="base_link">
     <xacro:if value="${maillages}"><visual><geometry><mesh filename="model://didier/caisse.glb"/></geometry></visual></xacro:if>
     <xacro:unless value="${maillages}">
+    <!-- Flèche arrière (tube carré) qui porte la roue folle : du haut de l'arrière de la caisse au-dessus
+         de la roue. Tracé ESTIMÉ (aucune photo de profil). -->
+    <visual>
+      <origin xyz="${(caster_offset_x - 0.255)/2} 0 0.012" rpy="0 0.28 0"/>
+      <geometry><box size="0.24 0.05 0.04"/></geometry>
+      <material name="steel_black"/>
+    </visual>
+    <!-- Chape (fourche) de la roue folle, entre la flèche et l'axe de la roue -->
+    <xacro:macro name="chape" params="y_sign">
+      <visual>
+        <origin xyz="${caster_offset_x} ${y_sign*(caster_width/2 + 0.008)} ${axle_z/2 + 0.02}"/>
+        <geometry><box size="0.04 0.008 ${0.05 - axle_z}"/></geometry>
+        <material name="steel_black"/>
+      </visual>
+    </xacro:macro>
+    <xacro:chape y_sign="1"/>
+    <xacro:chape y_sign="-1"/>
+    </xacro:unless>
+  </link>
+
+  <!-- La caisse, PENCHÉE (tangage négatif = nez levé) : la seule place où l'inclinaison est appliquée. -->
+  <link name="caisse_link">
+    <xacro:unless value="${maillages}">
     <!-- Caisse rouge (tôle larmée) -->
     <visual>
-      <origin xyz="${base_x} 0 ${base_z}"/>
+      <origin xyz="0 0 0"/>
       <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
       <material name="red_metal"/>
     </visual>
     <!-- Cornières d'acier noir en haut et en bas de la caisse : c'est ce liseré
          sombre qui donne à la base sa lecture "caisse cerclée" sur les photos. -->
     <visual>
-      <origin xyz="${base_x} 0 ${base_z + base_height/2 - 0.015}"/>
+      <origin xyz="0 0 ${base_height/2 - 0.015}"/>
       <geometry><box size="${base_length+0.012} ${base_width+0.012} 0.03"/></geometry>
       <material name="steel_black"/>
     </visual>
     <visual>
-      <origin xyz="${base_x} 0 ${base_z - base_height/2 + 0.015}"/>
+      <origin xyz="0 0 ${-base_height/2 + 0.015}"/>
       <geometry><box size="${base_length+0.012} ${base_width+0.012} 0.03"/></geometry>
       <material name="steel_black"/>
     </visual>
     <!-- Montants d'angle (les 4 arêtes verticales noires) -->
     <xacro:macro name="base_corner" params="x_sign y_sign">
       <visual>
-        <origin xyz="${base_x + x_sign*base_length/2} ${y_sign*base_width/2} ${base_z}"/>
+        <origin xyz="${x_sign*base_length/2} ${y_sign*base_width/2} 0"/>
         <geometry><box size="${base_post} ${base_post} ${base_height}"/></geometry>
         <material name="steel_black"/>
       </visual>
@@ -214,27 +245,17 @@
     <xacro:base_corner x_sign="1" y_sign="-1"/>
     <xacro:base_corner x_sign="-1" y_sign="1"/>
     <xacro:base_corner x_sign="-1" y_sign="-1"/>
-    <!-- Flèche arrière (tube carré) qui porte la roue folle : très visible sur
-         les photos, c'est elle qui donne la silhouette "tricycle" du robot. -->
-    <visual>
-      <origin xyz="${(caster_offset_x + base_x - base_length/2)/2} 0 0.01"/>
-      <geometry><box size="${base_x - base_length/2 - caster_offset_x + 0.06} 0.05 0.05"/></geometry>
-      <material name="steel_black"/>
-    </visual>
-    <!-- Chape (fourche) de la roue folle, entre la flèche et l'axe de la roue -->
-    <visual>
-      <origin xyz="${caster_offset_x} 0 ${axle_z + 0.03}"/>
-      <geometry><box size="0.07 0.09 0.10"/></geometry>
-      <material name="steel_black"/>
-    </visual>
-
     </xacro:unless>
     <collision>
-      <origin xyz="${base_x} 0 ${base_z}"/>
       <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
     </collision>
-    <xacro:box_inertial xyz="${base_x} 0 ${base_z}" m="${base_mass}" x="${base_length}" y="${base_width}" z="${base_height}"/>
+    <xacro:box_inertial m="${base_mass}" x="${base_length}" y="${base_width}" z="${base_height}"/>
   </link>
+  <joint name="caisse_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caisse_link"/>
+    <origin xyz="${base_x} 0 ${base_z}" rpy="0 ${-inclinaison} 0"/>
+  </joint>
 
   <!-- Roues motrices : pneu cranelé + jante. La collision reste le cylindre nu. -->
   <xacro:macro name="drive_wheel" params="side y_sign">
@@ -400,9 +421,9 @@
     <xacro:box_inertial m="${torso_mass}" x="${torso_length}" y="${torso_width}" z="${torso_height}"/>
   </link>
   <joint name="torso_joint" type="fixed">
-    <parent link="base_link"/>
+    <parent link="caisse_link"/>
     <child link="torso_link"/>
-    <origin xyz="${base_x} 0 ${base_z + base_height/2}"/>
+    <origin xyz="0 0 ${base_height/2}"/>
   </joint>
 
   <!-- ======== Tête : tambour clair (servo neck, rotation panoramique) ======== -->

@@ -8,7 +8,7 @@ réelle (cotes mesurées ou lues sur photo, dites là-bas). Les petites pièces 
 sont réduites à l'écriture (`reduite`).
 Repères = ceux des liens (m, x devant, y à gauche, z en haut).
 """
-from math import cos, pi, sin, tan
+from math import asin, cos, pi, sin, tan
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +25,12 @@ VERS_Y = np.stack([Z, X, Y], 1)          # … vers la gauche
 DEMI = .178                              # demi-largeur du torse, bois compris
 H = .56
 EPAULE = .48
-CAISSE = np.array((-.055, 0, .01))       # centre de la caisse dans base_link
+R_ROUE = .115                            # les trois roues sont identiques
+ESSIEU = R_ROUE - .23                    # base_link est à 0,23 du sol
+# La caisse penche en arrière (mesuré le 28/12 : 18 cm du sol devant, 8 derrière) ; mêmes formules que l'URDF.
+PENTE = asin((.18 - .08) / .40)
+PENCHE = np.array(((cos(PENTE), 0, -sin(PENTE)), (0, 1, 0), (sin(PENTE), 0, cos(PENTE))))
+CAISSE = np.array((.145, 0, .18 - .23)) + PENCHE @ (-.20, 0, .075)      # centre de la caisse dans base_link
 # LED : le dessin et l'URDF doivent s'accorder (joints fixes du mode « maillages »).
 FENTES = [(-.046, .380, .484), (-.023, .368, .496), (0, .356, .510), (.023, .368, .496), (.046, .380, .484)]   # y, bas, haut
 
@@ -69,19 +74,22 @@ def caisse():
         for sy in (-1, 1):
             q["acier_noir"].boite((sx * (lx / 2 - e / 2), sy * (ly / 2 - c / 2), 0), (e, c, lz))
             q["acier_noir"].boite((sx * (lx / 2 - c / 2), sy * (ly / 2 - e / 2), 0), (c, e, lz))
-    p.colle(q, t=CAISSE)
+    # interrupteur et connecteur sur le flanc gauche
+    q["acier"].cylindre((-.025, .20, .04), (-.025, .222, .046), .004, 10)
+    q["acier_noir"].cylindre((-.095, .198, .01), (-.095, .208, .01), .014)
+    p.colle(q, PENCHE, CAISSE)
     # essieu, paliers, flèche et chape de la roue folle
-    p["acier_noir"].cylindre((.1, -.25, -.1), (.1, .25, -.1), .011)
+    p["acier_noir"].cylindre((.1, -.25, ESSIEU), (.1, .25, ESSIEU), .011)
     for y in (-.13, -.045, .045, .13):
-        p["acier_noir"].boite((.1, y, -.087), (.034, .022, .050))
-    p["acier_noir"].boite((-.365, 0, .010), (.24, .045, .045))
-    p["acier_noir"].boite((-.45, 0, -.022), (.085, .10, .012))
+        p["acier_noir"].boite((.1, y, ESSIEU + .023), (.034, .022, .068))
+    p["acier_noir"].poutre((-.255, 0, -.022), (-.47, 0, .040), .045, .040)      # flèche : tracé estimé
+    p["acier_noir"].boite((-.45, 0, .012), (.085, .11, .012))
     for s in (-1, 1):
-        p["acier_noir"].boite((-.45, s * .043, -.075), (.04, .006, .115))
-        vis(p, (-.45, s * .046, -.13), (0, s, 0), .011)
+        p["acier_noir"].boite((-.45, s * .049, ESSIEU / 2), (.04, .006, .026 - ESSIEU))
+        vis(p, (-.45, s * .052, ESSIEU), (0, s, 0), .011)
     # motoréducteurs et chaînes, devant à l'extérieur
     for s in (-1, 1):
-        mot, roue = np.array((.055, 0, .015)), np.array((.1, 0, -.1))
+        mot, roue = CAISSE + PENCHE @ (.110, 0, .005), np.array((.1, 0, ESSIEU))
         g = Maille()
         g.tour([(0, 0), (.040, 0), (.043, .004), (.043, .014), (.034, .019), (.016, .021), (0, .021)], cotes=28)
         p["fonte"].colle(g, VERS_Y if s > 0 else np.stack([Z, -X, -Y], 1), (mot[0], s * .20, mot[2]))
@@ -102,9 +110,6 @@ def caisse():
             q0, q1 = (np.asarray(ligne.interpolate(j / n, normalized=True).coords[0]) for j in (k, k + .86))
             for sy in ((-1, 1) if k % 2 else (0,)):
                 p["laiton"].poutre((q0[0], s * (.2495 + sy * .0035), q0[1]), (q1[0], s * (.2495 + sy * .0035), q1[1]), .002 if k % 2 else .005, .008)
-    # interrupteur et connecteur sur le flanc gauche
-    p["acier"].cylindre((-.08, .20, .05), (-.08, .222, .056), .004, 10)
-    p["acier_noir"].cylindre((-.15, .198, .02), (-.15, .208, .02), .014)
     return p
 
 
@@ -339,7 +344,7 @@ def bras(s):
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     mats = toutes()
-    pieces = {"caisse": caisse(), "roue_gauche": roue(.13, .075, 1), "roue_droite": roue(.13, .075, -1), "roue_folle": roue(.10, .06),
+    pieces = {"caisse": caisse(), "roue_gauche": roue(R_ROUE, .075, 1), "roue_droite": roue(R_ROUE, .075, -1), "roue_folle": roue(R_ROUE, .075),
               "torse": torse(), "tete": reduite(tete(), .8), "bouche_led": reduite(bouche_led(), .8), "oeil": reduite(oeil(), .86), "oeil_led": reduite(oeil_led(), .86),
               "bras_gauche": bras(1), "bras_droit": bras(-1)}
     for nom, p in pieces.items():

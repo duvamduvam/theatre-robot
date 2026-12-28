@@ -31,8 +31,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from theatre_contrats.domaine import est_sim
 
-# base_link est au centre de la caisse : rayon roue (0.13) + demi-hauteur
-# de caisse (0.10), plus 1 cm de marge pour poser le robot sans le coincer.
+# base_link est à 0,23 m du sol (sol_z du xacro), plus 1 cm de marge pour poser le robot sans le coincer.
 SPAWN_Z = "0.24"
 
 # Pose du lidar simulé (spec A0 §8.1, §8.3) : « x y z lacet » dans base_link, lue dans la

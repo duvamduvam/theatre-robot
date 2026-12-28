@@ -72,7 +72,9 @@
          0,088 < demi-profondeur du buste 0,178 : pas de collision visuelle). -->
     <parent link="torso_link"/>
     <child link="camera_link"/>
-    <origin xyz="${torso_length/2 + 0.015} 0 ${torso_height + 0.03}"/>
+    <!-- Le buste penche de 14,5° ; la caméra est remise À L'HORIZONTALE. HYPOTHÈSE : son calage sur
+         le vrai robot n'est pas relevé. -->
+    <origin xyz="${torso_length/2 + 0.015} 0 ${torso_height + 0.03}" rpy="0 ${inclinaison} 0"/>
   </joint>
   <gazebo reference="camera_joint">
     <preserveFixedJoint>true</preserveFixedJoint>
