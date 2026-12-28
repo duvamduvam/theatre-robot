@@ -102,10 +102,12 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
   - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
-    de suite, sans halte. Une Route OFF seule coupe le bug en cours, pas le suivant ; elle est lue sur
+    de suite, sans halte. Si son verrou est tombé avant ce go (Route OFF, « stop » dit, Route ON), le `pourquoi` de
+    `jeu/intention` le dit sur la page : « bugs retenus : dire GO — … » (T192). Une Route OFF seule coupe le bug en cours, pas le suivant ; elle est lue sur
     l'ordre `route` lui-même en plus de sa cause, que `route_driver` mort ne publie pas (T195).
   - *Curseur de vitesse* : le régisseur, seul à distinguer le geste de David de ses propres vitesses, le dit
-    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe. **À 0**, aucun
+    (`{"cmd": "curseur", "origine": "david"}` sur `rehearsal/chat_move_reply`, avec sa `valeur`) ; vers 0 ou ailleurs, il coupe, et le journal
+    le dit (« David a bougé le curseur de vitesse »). **À 0**, aucun
     bug, quel que soit l'état de la route : il n'en choisit pas, celui de la page est coupé dès qu'il est vu. Jamais dit
     (ni par un geste, ni par l'état du régisseur) : ne bloque pas.
   - *Sélecteur relancé* (T194) : il a tout oublié, `rehearsal/state` (latché) le lui redit. Au premier état lu, un

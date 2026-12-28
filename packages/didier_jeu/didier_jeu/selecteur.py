@@ -308,7 +308,7 @@ class Selecteur:
         """État courant pour jeu/intention (republié par le node toutes les 0,5 s)."""
         action, cible = self.courante
         fin = self.en_cours.fin_prevue if self.en_cours else None
-        out = {"action": action, "cible": cible, "pourquoi": self.pourquoi_courant,
+        out = {"action": action, "cible": cible, "pourquoi": self.bugs.pourquoi(self.pourquoi_courant, self.verrou_david),
                "t_ms": int(now * 1000), "fin_prevue_ms": int(fin * 1000) if fin else None,
                "reste_ms": int(max(0.0, fin - now) * 1000) if fin else None,
                "verrou": self.verrou_david, "jauges": self.pulsions.jauges(),
@@ -1491,7 +1491,7 @@ class Selecteur:
             return
         raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
-            "un stop ou un ordre est arrivé" if self.bugs.interrompu() else None)
+            self.bugs.cause_coupe if self.bugs.interrompu() else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
             if depart == bug.ARRETER:
