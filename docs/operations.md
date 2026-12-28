@@ -1232,7 +1232,10 @@ Deux causes distinctes, toutes deux mesurées :
    scénario à l'HORLOGE MURALE (voulu : c'est l'horloge du vrai robot) alors que Didier avance à
    l'horloge simulée → à moitié vitesse il manquait l'arrivée de ~7 m. Mesures : caméras à 5 Hz
    chacune → 0,88 ; pas de physique 4 ms seul → 0,54 (inutile, et risqué pour les servos).
-   **Correctif : caméras à 5 Hz** (`dadou_robot_gz.urdf.xacro`, le pont web ne sert que ~5 i/s).
+   **Correctif : caméras à 5 Hz** (`dadou_robot_gz.urdf.xacro`).
+   **Depuis le 28/12**, `seance-chantiers.sh` fait dessiner Gazebo par la carte NVIDIA quand Docker
+   la connaît (`docker-compose.rtx.yml`) : vues extérieures à 20 images/s, caméra de Didier
+   toujours à 5. La fumée et la CI gardent 5 partout.
    Le facteur dépend de la charge du PC : vérifier qu'il reste ≥ 0,8 si le test rebaisse (sonde
    rclpy sur /clock, 20 s).
 2. **Les captures `ros2 topic echo` sans TYPE restaient vides** : le CLI interroge d'abord le graphe,

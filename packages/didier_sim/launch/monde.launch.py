@@ -119,6 +119,8 @@ def generate_launch_description():
             ]),
             " lidar_x:=", lidar_x, " lidar_y:=", lidar_y, " lidar_z:=", lidar_z, " lidar_lacet:=", lidar_lacet,
             " camera_far:=", PythonExpression(["'1500.0' if '", LaunchConfiguration("world"), "' == 'nantes' else '100.0'"]),
+            # Cadence des vues extérieures : posée par docker-compose.rtx.yml, 5 sans carte dédiée.
+            " vues_hz:=", str(int(os.environ.get("DIDIER_VUES_HZ") or 5)),
             # Didier dessiné d'après ses photos, dans `nantes` seul : les mondes des épreuves gardent leurs formes simples.
             " maillages:=", PythonExpression(["'true' if '", LaunchConfiguration("world"), "' == 'nantes' else 'false'"]),
         ]),

@@ -304,7 +304,7 @@ class WebBridgeNode(Node):
 
         # (vue choisie, son tampon), remplacés ENSEMBLE : une frame tardive de l'ancienne
         # caméra tombe dans l'ancien tampon, jamais servie comme la nouvelle vue.
-        self.choix_exterieur = (video.VUE_PAR_DEFAUT, DerniereFrameJpeg(self.video_fps))
+        self.choix_exterieur = (video.VUE_PAR_DEFAUT, DerniereFrameJpeg(video.EXTERIEUR_FPS_MAX))
         self.abonnement_exterieur = None
         if self.exterior_topic:
             # /exterior est servi par le thread asyncio : l'abonnement, lui, n'est remplacé
@@ -485,18 +485,19 @@ class WebBridgeNode(Node):
         vue, flux = self.choix_exterieur
         if self.abonnement_exterieur is not None:
             self.destroy_subscription(self.abonnement_exterieur)
-        # Même QoS que perception (best effort depth 1 : seule la dernière
-        # frame compte) ; le capteur gz publie du brut, donc encodage ici.
+        # Le capteur gz publie du brut (0,9 Mo l'image), donc encodage ici, et réception FIABLE :
+        # en best effort, un seul paquet UDP perdu jette l'image (5 à 9 par seconde au lieu de
+        # 11 à 16, mesuré le 28/12). Profondeur 1 : seule la dernière image compte.
         self.abonnement_exterieur = self.create_subscription(
             Image, video.VUES_EXTERIEURES[vue] or self.exterior_topic,
             partial(video.encoder_et_garder, flux),
-            QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE))
 
     def choisir_vue_exterieure(self, vue: str) -> None:
         """Thread asyncio (GET /exterior) : ne change rien si la vue est déjà celle-là ; sinon
         tampon vide (503 jusqu'à la première image) et réveil du thread spin."""
         if vue != self.choix_exterieur[0]:
-            self.choix_exterieur = (vue, DerniereFrameJpeg(self.video_fps))
+            self.choix_exterieur = (vue, DerniereFrameJpeg(video.EXTERIEUR_FPS_MAX))
             self.reveil_exterieur.trigger()
 
     @property

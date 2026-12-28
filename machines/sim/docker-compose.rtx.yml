@@ -1,0 +1,14 @@
+# Rendu de Gazebo sur la carte NVIDIA du PC (28/12) : sans cette surcouche, il se fait sur la puce
+# graphique intégrée, qui sature dans `nantes`. Ajoutée d'elle-même par seance-chantiers.sh quand
+# Docker annonce la carte ; la fumée et la CI n'en dépendent pas.
+services:
+  monde:
+    devices:
+      - nvidia.com/gpu=all
+    environment:
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      # L'écran du PC appartient à la puce intégrée : sans ces deux-là, Gazebo la choisit aussi.
+      - __NV_PRIME_RENDER_OFFLOAD=1
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia
+      # Vues extérieures de la page scène ; la caméra de Didier garde ses 5 images/s (perception).
+      - DIDIER_VUES_HZ=20

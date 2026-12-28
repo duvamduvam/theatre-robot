@@ -111,6 +111,15 @@ def test_aucun_service_privilegie_relance_ou_avec_dev():
         assert dev == (["/dev/dri"] if nom == "monde" else []), nom
 
 
+def test_surcouche_rtx_ne_donne_que_la_carte_graphique_a_monde():
+    """28/12 : la carte NVIDIA et la cadence des vues, rien d'autre, et jamais dans le compose de base."""
+    assert _compose(SIM / "docker-compose.rtx.yml") == {"services": {"monde": {
+        "devices": ["nvidia.com/gpu=all"],
+        "environment": ["NVIDIA_DRIVER_CAPABILITIES=all", "__NV_PRIME_RENDER_OFFLOAD=1",
+                        "__GLX_VENDOR_LIBRARY_NAME=nvidia", "DIDIER_VUES_HZ=20"]}}}
+    assert "DIDIER_VUES_HZ" not in COMPOSE.read_text(encoding="utf-8")
+
+
 def test_gz_transport_confine_a_monde():
     for nom, s in _services().items():
         gz = {k: v for k, v in _env(s).items() if k.startswith("GZ_")}

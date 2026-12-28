@@ -21,6 +21,9 @@
 
   <!-- Portée des caméras (m) : 100 par défaut ; monde.launch.py passe 1500 pour le monde `nantes`, à l'échelle 1. -->
   <xacro:arg name="camera_far" default="100.0"/>
+  <!-- Cadence des vues EXTÉRIEURES (la page scène), jamais de la caméra de Didier : 5 sans carte
+       graphique dédiée, 20 quand docker-compose.rtx.yml est là (DIDIER_VUES_HZ). -->
+  <xacro:arg name="vues_hz" default="5"/>
 
   <xacro:include filename="dadou_robot.urdf.xacro"/>
 
@@ -133,8 +136,7 @@
   </gazebo>
 
   <!-- Capteur : <topic> EXPLICITE (camera_ext/image_raw), comme camera/image_raw,
-       pour que le bridge s'y abonne sans nom auto-généré. 10 Hz : suffit pour
-       juger un mouvement et épargne le rendu de la sim. Champ 1,2 rad. -->
+       pour que le bridge s'y abonne sans nom auto-généré. Cadence : vues_hz. Champ 1,2 rad. -->
   <gazebo reference="chase_camera_link">
     <sensor name="chase_camera" type="camera">
       <camera>
@@ -150,8 +152,7 @@
         </clip>
       </camera>
       <always_on>1</always_on>
-      <!-- 5 Hz (même mesure du 06/11 que la caméra embarquée, voir le 06/11, sim headless sans GPU : le rendu des deux caméras -->
-      <update_rate>5</update_rate>
+      <update_rate>$(arg vues_hz)</update_rate>
       <topic>camera_ext/image_raw</topic>
     </sensor>
   </gazebo>
@@ -193,7 +194,7 @@
         </clip>
       </camera>
       <always_on>1</always_on>
-      <update_rate>5</update_rate>
+      <update_rate>$(arg vues_hz)</update_rate>
       <topic>camera_face/image_raw</topic>
     </sensor>
   </gazebo>
@@ -219,7 +220,7 @@
           </clip>
         </camera>
         <always_on>1</always_on>
-        <update_rate>5</update_rate>
+        <update_rate>$(arg vues_hz)</update_rate>
         <topic>camera_${nom}/image_raw</topic>
       </sensor>
     </gazebo>

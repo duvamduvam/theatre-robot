@@ -1149,7 +1149,7 @@ def test_pont_exterieur_actif_lecture_seule(pont, monkeypatch, domaine):
                          exterior_topic="camera_ext/image_raw")
     assert noeud.hello_message("c1")["exterior"] is True
     qos = noeud.abonnements["camera_large/image_raw"].qos
-    assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+    assert (qos.depth, qos.reliability) == (1, "RELIABLE")
     # Lecture seule : aucun publisher sur ce topic, ni dans la whitelist.
     assert set(noeud.publishers) == _publishers_de_base(domaine)
     for rehearsal in (False, True):
@@ -1192,7 +1192,7 @@ def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypat
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
         qos = noeud.abonnements[camera].qos
-        assert (qos.depth, qos.reliability) == (1, "BEST_EFFORT")
+        assert (qos.depth, qos.reliability) == (1, "RELIABLE")
 
 
 def test_l_abonnement_n_est_remplace_que_par_le_thread_spin(pont, monkeypatch):
@@ -1221,7 +1221,9 @@ def test_changer_de_vue_ne_sert_jamais_l_ancienne_image(pont, monkeypatch):
 @pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
 def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
     from aiohttp.test_utils import TestClient, TestServer
+    from didier_web import video
 
+    monkeypatch.setattr(video, "ATTENTE_VUE_S", 0.1)
     noeud = _pont_deux_vues(pont, monkeypatch)
     sans = _creer_noeud(pont, monkeypatch, exterior_topic="")      # le vrai robot
 
@@ -1243,6 +1245,36 @@ def test_get_exterior_vue_liste_fermee(pont, monkeypatch):
         assert _cameras_exterieures(sans) == []
 
     asyncio.run(scenario())
+
+
+@pytest.mark.filterwarnings("ignore:It is recommended to use web.AppKey")
+def test_changer_de_vue_attend_la_premiere_image(pont, monkeypatch):
+    """28/12 : la caméra choisie met 1 s à rendre ; un 503 laissait la page noire 5 s (ré-essai)."""
+    from aiohttp.test_utils import TestClient, TestServer
+
+    noeud = _pont_deux_vues(pont, monkeypatch)
+
+    async def scenario():
+        async with TestServer(pont.build_app(noeud)) as serveur, TestClient(serveur) as client:
+            demande = asyncio.ensure_future(client.get("/exterior?vue=face"))
+            await asyncio.sleep(0.3)
+            assert not demande.done()
+            noeud.reveil_exterieur.rappel()
+            noeud.abonnements["camera_face/image_raw"].rappel(_IMAGE)
+            reponse = await asyncio.wait_for(demande, 2)
+            assert reponse.status == 200
+            reponse.close()
+
+    asyncio.run(scenario())
+
+
+def test_les_vues_exterieures_passent_les_20_images_par_seconde(pont, monkeypatch):
+    """Caméra à 20 : 0,045 s d'écart (gigue) doit passer ; les autres flux gardent video_fps."""
+    noeud = _pont_deux_vues(pont, monkeypatch)
+    for vue in ("large", "face"):
+        noeud.choisir_vue_exterieure(vue)
+        assert noeud.flux_exterieur.admettre(1.0) and noeud.flux_exterieur.admettre(1.045)
+    assert noeud.flux_camera.admettre(1.0) and not noeud.flux_camera.admettre(1.045)
 
 
 def test_la_page_a_un_bouton_par_vue_exterieure():

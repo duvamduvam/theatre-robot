@@ -31,6 +31,10 @@ VUES_EXTERIEURES = {
 }
 # De trois quarts avant, dans son décor : de dos, on ne voit ni sa tête ni son jeu (David, 27/12).
 VUE_PAR_DEFAUT = "large"
+# Plafond des vues extérieures (sim seule), un peu au-dessus des 20 images/s de la caméra : à 20
+# juste, la gigue ferait jeter une image sur deux. Les autres flux gardent video_fps.
+EXTERIEUR_FPS_MAX = 25
+ATTENTE_VUE_S = 4.0
 
 
 class DerniereFrameJpeg:
@@ -39,14 +43,14 @@ class DerniereFrameJpeg:
     à appeler AVANT tout encodage, pour ne rien encoder qui serait jeté."""
 
     def __init__(self, fps: int):
-        self._intervalle_s = 1.0 / fps
+        self.intervalle_s = 1.0 / fps
         self._lock = threading.Lock()
         self._jpeg = None
         self._at_s = 0.0
         self._dernier_admis_s = 0.0
 
     def admettre(self, now_s: float) -> bool:
-        if now_s - self._dernier_admis_s < self._intervalle_s:
+        if now_s - self._dernier_admis_s < self.intervalle_s:
             return False
         self._dernier_admis_s = now_s
         return True
@@ -113,12 +117,12 @@ def _encode_jpeg(msg) -> bytes | None:
 
 async def _servir_mjpeg(request: web.Request, flux: DerniereFrameJpeg) -> web.StreamResponse:
     """Flux MJPEG (multipart/x-mixed-replace) de la dernière frame
-    du flux donné, servi à video_fps. Aucune frame fraîche (ou flux tari > VIDEO_STALE_S)
+    du flux donné, servi à la cadence du flux. Aucune frame fraîche (ou flux tari > VIDEO_STALE_S)
     -> 503, l'UI affiche "pas de vidéo". Chaque client a son propre rythme
     d'envoi ; l'encodage, lui, est mutualisé (fait une seule fois par frame dans
     le callback ROS, cf. encoder_et_garder). Partagé par /video, /perception et /exterior."""
     node = request.app["node"]
-    interval = 1.0 / node.video_fps
+    interval = flux.intervalle_s
 
     jpeg, at_s = flux.snapshot()
     if jpeg is None or (time.monotonic() - at_s) > VIDEO_STALE_S:
@@ -169,6 +173,11 @@ async def exterior_handler(request: web.Request) -> web.StreamResponse:
         if vue not in VUES_EXTERIEURES:
             return web.Response(status=400, text="vue inconnue ({})".format(", ".join(VUES_EXTERIEURES)))
         node.choisir_vue_exterieure(vue)
+    # Une caméra tout juste choisie met environ 1 s à rendre : on attend sa première image, sinon
+    # la page affiche « pas de vidéo » à chaque changement de vue (David, 28/12).
+    fin = time.monotonic() + ATTENTE_VUE_S
+    while node.flux_exterieur.snapshot()[0] is None and time.monotonic() < fin:
+        await asyncio.sleep(0.05)
     return await _servir_mjpeg(request, node.flux_exterieur)
 
 

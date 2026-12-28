@@ -13,6 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.banc.yml)
+# Carte NVIDIA connue de Docker (CDI) : Gazebo dessine dessus, vues à 20 images/s (28/12).
+if docker info 2>/dev/null | grep -q 'nvidia.com/gpu=all'; then COMPOSE+=(-f docker-compose.rtx.yml); fi
 # --muet : surcouche des faux arecord/aplay ; ni choix audio ni veille audio (rien ne doit sonner).
 MUET=false
 if [ "${1:-}" = "--muet" ]; then MUET=true; COMPOSE+=(-f docker-compose.muet.yml); shift; fi

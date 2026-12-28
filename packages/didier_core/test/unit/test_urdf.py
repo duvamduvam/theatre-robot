@@ -275,6 +275,17 @@ def test_gz_autres_vues_cadrent_didier_sans_lien_ni_masse(gz_urdf):
     assert math.isclose(float(vues["camera_dessus"].findtext("pose").split()[4]), math.pi / 2, abs_tol=1e-3)
 
 
+def test_gz_vues_hz_ne_touche_que_les_vues_exterieures(gz_urdf):
+    """28/12 : la caméra de Didier reste à 5 (perception, V-R3) quand les vues passent à 20."""
+    def cadences(doc):
+        return {s.findtext("topic"): s.findtext("update_rate")
+                for s in doc.iter("sensor") if s.get("type") == "camera"}
+    assert set(cadences(gz_urdf).values()) == {"5"}
+    rapides = cadences(ET.fromstring(xacro.process_file(GZ_XACRO_PATH, mappings={"vues_hz": "20"}).toxml()))
+    assert len(rapides) == 8 and rapides.pop("camera/image_raw") == "5"
+    assert set(rapides.values()) == {"20"}
+
+
 def test_gz_les_cameras_exterieures_sont_paresseuses():
     """Sans `lazy`, le pont abonne gz en permanence et toutes les caméras sont rendues."""
     import yaml
