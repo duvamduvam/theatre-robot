@@ -135,7 +135,9 @@ delai_s = 1800
 sim = { monde = "stage" }
 bloque = ["*"]         # spec A0 : pas de répétition sur un corps sûr en défaut
 chemins = ["packages/didier_corps_sur/", "packages/didier_drive/", "packages/telecommande_core/",
-           "packages/theatre_contrats/"]   # la télécommande écrit cmd_vel_remote (plus de battement : D23)
+           "packages/theatre_contrats/", "machines/robot/corps_sur.yaml",
+           "packages/didier_core/didier_core/actions/wheels.py",
+           "packages/didier_bringup/launch/robot_app.launch.py"]   # la télécommande écrit cmd_vel_remote (plus de battement : D23)
 
 [[epreuve]]
 id = "pannes"
