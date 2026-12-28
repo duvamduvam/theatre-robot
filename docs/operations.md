@@ -1317,7 +1317,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `perception_topic`) n'apparaît que si le pont l'annonce ; en sim l'entrée du conteneur
   `robot` (`machines/sim/robot/entree.sh`) le passe d'office.
 - Page scène, quelle vue montre quoi : « Extérieur » = Didier vu par une caméra Gazebo qui
-  tourne avec lui (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
+  tourne avec lui, sauf « Public » (`/exterior`, SIM-ONLY, lecture seule) pour juger comment il bouge ;
   « Caméra de Didier » = ce que voit son buste (`/video`) ; « Ce qu'il voit » = l'image
   analysée par la perception (`/perception`). Les boutons de la tuile « Extérieur » (en grand) choisissent :
   - **Dos** : poursuite, 3 m derrière et 2 m au-dessus (`camera_ext/image_raw`,
@@ -1328,7 +1328,10 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   - **Visage** (gros plan), **Gauche** et **Droite** (profils), **Large** (défaut : trois quarts avant,
     Didier dans son décor),
     **Dessus** (sa trajectoire) : `camera_<vue>/image_raw`, 27/12. Un mur ou un arbre peut passer
-    devant : elles suivent Didier sans contourner le décor.
+    devant : elles suivent Didier sans contourner le décor ;
+  - **Public** (T218) : caméra FIXE du monde `nantes`, à 1,6 m du sol et 5 m devant Didier à son départ
+    `anneaux` (`camera_public/image_raw`). Un demi-tour ou un « dos au public » s'y voit ; elle ne le
+    suit pas s'il s'en va. Dans un autre monde, la page affiche « pas de vue Public dans ce décor ».
 
   Le choix est gardé dans le navigateur. Il vaut pour le pont, donc pour tous les onglets : le
   dernier clic gagne ; l'autre onglet reste sur son image figée (⟳ reprend sa vue). Après un

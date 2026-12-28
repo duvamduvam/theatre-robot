@@ -232,7 +232,7 @@
         <!-- Caméra extérieure, LECTURE SEULE, SIM-ONLY : pour juger comment Didier bouge. Un
              bouton par vue (data-cam = video.VUES_EXTERIEURES). Masquée tant que le serveur n'annonce pas hello.exterior. -->
         <div id="scene-exterieur" class="scene-tuile principale" data-vue="exterieur" hidden>
-          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent">Extérieur</h2>
+          <h2 class="scene-tuile-titre" title="Didier filmé par des caméras qui le suivent, sauf « Public », fixe">Extérieur</h2>
           <div class="video-wrap">
             <img id="exterieur" alt="Didier vu de l'extérieur">
             <div id="exterieur-placeholder" class="video-placeholder">pas de vidéo</div>
@@ -244,6 +244,7 @@
               <button type="button" data-cam="droite" title="de profil, côté droit">Droite</button>
               <button type="button" data-cam="large" title="Didier dans son décor">Large</button>
               <button type="button" data-cam="dessus" title="vu d'en haut : sa trajectoire">Dessus</button>
+              <button type="button" data-cam="public" title="caméra fixe, à la place d'un spectateur (monde nantes, départ anneaux)">Public</button>
             </div>
             <button id="btn-exterieur-refresh" type="button" title="Recharger le flux">⟳</button>
           </div>
