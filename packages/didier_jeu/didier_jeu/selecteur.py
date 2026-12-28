@@ -934,9 +934,9 @@ class Selecteur:
         l'ordre en attente tombent (sens sûr : rien ne repart derrière un arrêt). Origine
         « david » : verrou jusqu'à SON go, reprise désarmée (jamais de « go » automatique
         après un stop de David, 31/10). Origine « didier » (proposition, §8.1 réponse 1) :
-        aucun verrou, la reprise s'arme (sauf sous le verrou de David). `emis` : stop de la bouche, son heure
-        d'émission, à laquelle le régisseur le reconnaît (T207)."""
-        self.sorties.append(("chat_move", marche(STOP, origine, emis if origine == DAVID else None)))
+        aucun verrou, la reprise s'arme (sauf sous le verrou de David). `emis` : son heure d'émission (T207)."""
+        self.sorties += [("chat_move", marche(STOP, origine, emis if origine == DAVID else None))] + (
+            [("audio", STOP)] if origine == DAVID else [])      # T175 : un son déborde de sa séquence finie
         if source != bug.ACTION:        # l'arrêt demandé POUR un bug ne le coupe pas
             self.bugs.stop(now, origine == DAVID)
         qui = phrases.qui(origine)

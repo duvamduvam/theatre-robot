@@ -81,7 +81,7 @@ def test_relais_seul_un_stop_coupe_la_sequence_apres_l_avoir_relaye():
         r.vider_sorties()
         r.sur_chat_move_bouche(demande, 1.0)
         assert [s for s in r.vider_sorties() if s[0] != "journal"] == [
-            ("chat_move", {"cmd": "stop", "origine": origine}), ("animation", False)]
+            ("chat_move", {"cmd": "stop", "origine": origine}), ("animation", False)] + ([("audio", "stop")] if origine == "david" else [])
     r.sur_console({"cmd": "stop"}, 2.0)
     assert ("animation", False) in r.vider_sorties()
     r.sur_console({"cmd": "go"}, 3.0)

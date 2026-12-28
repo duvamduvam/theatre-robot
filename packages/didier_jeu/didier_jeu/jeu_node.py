@@ -29,7 +29,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
-        animation (nom de séquence ; false : bug joué coupé), look (« regarder », gaze_follower),
+        animation (nom de séquence ; false : bug joué coupé), audio
+        (« stop » seulement, derrière le « stop » dit par David, T175), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
@@ -144,6 +145,7 @@ def main(args=None):
             self.pub_move = self.create_publisher(StringTime, topics.JEU_CHAT_MOVE, 10)
             self.pub_reply = self.create_publisher(StringTime, topics.REHEARSAL_CHAT_MOVE_REPLY, 10)
             self.pub_anim = self.create_publisher(StringTime, topics.ANIMATION, 10)
+            self.pub_audio = self.create_publisher(StringTime, topics.AUDIO, 10)
             self.pub_look = self.create_publisher(StringTime, LOOK_TOPIC, 10)
             self.pub_intention = self.create_publisher(StringTime, topics.JEU_INTENTION, qos.latched())
             self.pub_journal = self.create_publisher(StringTime, topics.JEU_JOURNAL, 10)
@@ -332,6 +334,8 @@ def main(args=None):
                                                       time=0, anim=False))
                 elif kind == "animation":
                     self.pub_anim.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
+                elif kind == "audio":
+                    self.pub_audio.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "consigne_bug":
                     self.pub_prompt.publish(StringTime(msg=tour_spontane.encoder(
                         sortie[1], raison="bug joué", bug=sortie[2]), time=0, anim=False))

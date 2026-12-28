@@ -146,6 +146,8 @@ class RelaisSeul:
                 self.verrou = VERROU_CONSOLE if source == "console" else (self.verrou or VERROU_VOIX)
             self.sorties.append(("chat_move", marche(STOP, origine)))
             self.sorties.append(("animation", False))
+            if origine == DAVID:
+                self.sorties.append(("audio", STOP))        # T175, comme le sélecteur
             self._journal("relais_stop", f"stop ({origine}) de {source} relayé (mode dégradé, aucune reprise)",
                           source=source, origine=origine)
         elif demande == GO:

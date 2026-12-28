@@ -315,6 +315,18 @@ def test_le_stop_part_avant_la_coupure():
     assert sel.vider_sorties()[0] == ("chat_move", {"cmd": "stop", "origine": "david"})
 
 
+def test_t175_le_stop_dit_fait_taire_un_son_qui_deborde():
+    """Aucune séquence en cours, le son joue encore : seul le « stop » de David le coupe, une fois,
+    derrière l'arrêt."""
+    for origine, attendu in (("david", [("audio", "stop")]), ("didier", [])):
+        sel = repos()
+        sel.vider_sorties()
+        sel.sur_chat_move_bouche({"cmd": "stop", "origine": origine}, 7.0)
+        sorties = sel.vider_sorties()
+        assert sorties[0] == ("chat_move", {"cmd": "stop", "origine": origine})
+        assert [s for s in sorties if s[0] == "audio"] == attendu
+
+
 def test_coupe_par_la_page_aucun_false_de_plus():
     out = jouer(repos(), 9.0, [(7.0, lambda s, t: s.sur_animation_state("", t))])
     assert animations(out) == [(6.0, "begaiement")]
