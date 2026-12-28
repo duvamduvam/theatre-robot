@@ -245,7 +245,7 @@ Confiance : **H** = référence lue ou forme sans ambiguïté · **M** = famille
 
 | Élément | Référence lue | Montage observé | Repère | Conf. |
 |---|---|---|---|---|
-| **Routeur 4G** | `TELTONIKA` **`RUT955`** (chiffre confirmé sur pièce le 13/09) | ~~suspendu par ses câbles~~ → **monté sur un support, à droite** (démenti du 13/09 : le support était hors cadre) ; 2 antennes | t0108 | H |
+| **Routeur 4G** | `TELTONIKA` **`RUT955`** (chiffre confirmé sur pièce le 13/09) | ~~suspendu par ses câbles~~ → **monté sur un support, à droite** (démenti du 13/09 : le support était hors cadre) ; 4 antennes sur la plaque noire derrière la tête (2 4G, 2 Wi-Fi ; GPS non branché, David 27/12) | t0108 | H |
 | Driver PWM 16 voies | `HW-170` (+ `PWM`, `GND +`, `I2C ADD…`) | au-dessus d'un véroboard, JST bleu 4 pts | t0046, t0047 | H |
 | Module **4 relais** | `GND IN1 IN2 IN3 IN4 VCC`, `IN1`/`IN2`/`IN3` | vissé sur carte perforée, sur panneau noir | t0099-t0101 | H |
 | Composant à bornes jaunes | `…gx Zhong` + `-40~85 °C` (**partiel**) | vissé sur la carte perforée | t0043 | M |

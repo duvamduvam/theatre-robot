@@ -32,7 +32,7 @@ TAILLES = L.TAILLES
 NOMS = {
     "pack": "Pack", "smartdrive_g": "SD40", "moteur_g": "Moteur G", "moteur_d": "Moteur D", "reducteur_g": "Red. G", "reducteur_d": "Red. D",
     "conv_150": "SD-150", "conv_12v": "SD50 12V", "conv_5v_ctrl": "SD50 5V",
-    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur 230V", "prise_230": "Prise 230V", "boite_distribution": "Distribution",
+    "conv_5v_vision": "SD50 5V vis", "routeur": "Routeur", "antennes": "Antennes 4G/Wi-Fi", "barre_caisse": "Barre 24V caisse", "dist_audio": "Boite audio", "chargeur": "Chargeur (range)", "prise_charge": "Prise de charge", "boite_distribution": "Distribution",
     "servo_bras_g": "Servo bras G", "servo_bras_d": "Servo bras D", "hp": "HP central",
     "puissance": "Puissance", "securite": "Securite", "moteurs": "Moteurs", "audio": "Audio",
     "pi4": "Pi 4", "pi5": "Pi 5", "odometrie": "Odometrie", "voicetone": "VoiceTone", "blx4": "BLX4",
@@ -40,7 +40,7 @@ NOMS = {
     "coup_de_poing": "Coup-de-poing", "klaxon": "Klaxon", "relais_klaxon": "Relais klaxon", "relais": "Relais 40A",
     "fusible_general": "Fus. 40A",
 }
-COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_230": "#f1c40f",
+COULEURS_PIECE = {"chargeur": "#0b6fd6", "prise_charge": "#f1c40f",
                   "conv_12v": "#e67e22", "conv_150": "#e67e22"}   # les deux convertisseurs 12 V   # sinon gris sur gris (David, 24/12)
 
 COULEURS_BOITE = {
@@ -112,11 +112,14 @@ def scad() -> str:
           " for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }"]
     o += ["color(\"#b03a2e\", 0.3) translate([0, 0, -3]) linear_extrude(3) polygon(["
           + ", ".join(f"[{x:.1f}, {y:.1f}]" for x, y in TOLE_AVANT) + "]);  // tôle du dessus, avant"]
-    # roues motrices à l'avant, roue folle à l'arrière (schématiques)
-    o += ["// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques",
-          f"for (s = [-1, 1]) color(\"#333\") translate([150, s * {L.VOIE / 2}, -112]) rotate([90, 0, 0])"
-          f" cylinder(r = 115, h = 50, center = true);  // roues Ø 230 (David 21/11)",
-          "color(\"#555\") translate([-170, 0, -190]) sphere(35);"]
+    # trois roues identiques Ø 230 et le sol, penché dans ce repère (28/12 : 180 devant, 80 derrière)
+    (xe, ze), (xf, zf), (xs, zs) = L.ESSIEU, L.ROUE_FOLLE, L.depuis_le_sol(-275, 0)
+    o += ["// trois roues Ø 230 : motrices à l'avant, folle à l'arrière ; caisse à 180 du sol devant, 80 derrière (David 28/12)",
+          f"for (s = [-1, 1]) color(\"#333\") translate([{xe:.1f}, s * {L.VOIE / 2}, {ze:.1f}]) rotate([90, 0, 0])"
+          f" cylinder(r = {L.ROUE_R}, h = 50, center = true);",
+          f"color(\"#333\") translate([{xf:.1f}, 0, {zf:.1f}]) rotate([90, 0, 0]) cylinder(r = {L.ROUE_R}, h = 50, center = true);",
+          f"color(\"#999\", 0.35) translate([{xs:.1f}, 0, {zs:.1f}]) rotate([0, {math.degrees(L.PENTE):.2f}, 0])"
+          " translate([-450, -400, -2]) cube([900, 800, 2]);  // sol"]
     # torse octogonal : 8 pans de sapin 18 mm posés un par un (pas de difference(), voir la
     # caisse) ; intérieur 320 entre pans, 560 de haut ; porte = les 3 pans avant (0°, ±45°)
     larg_pan = 2 * 178 * math.tan(math.radians(22.5))      # 147,5 ≈ 145 mesurés à l'extérieur
@@ -273,7 +276,7 @@ def pieds_pan() -> list[tuple]:
 
 
 # Ce qui part avec chaque étage quand on le tire vers la porte
-EMPORTE = {320: ("moteurs", "audio", "routeur"), 430: ("securite", "puissance", "pi4", "pi5")}
+EMPORTE = {320: ("moteurs", "audio", "routeur", "chargeur"), 430: ("securite", "puissance", "pi4", "pi5")}
 # Ce qu'on doit pouvoir sortir par le haut, main dans le puits
 SORT_PAR_LE_HAUT = ("smartdrive_g", "smartdrive_d", "conv_5v_ctrl", "conv_5v_vision", "conv_12v",
                     "fusible_general", "relais", "barre_caisse", "barre_moteurs")
