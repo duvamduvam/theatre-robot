@@ -119,7 +119,7 @@ une mesure à faire (§7). « Niveau » est la proposition du §3.
 | Pack 18650 + BMS Daly | **7S** Li-ion, BMS 60 A décharge / 30 A charge, port commun (étiquette lue le 28/12) ; un fil « − » pris directement sur les cellules, avant le BMS, est à supprimer | tiroir ou berceau extractible | caisse basse |
 | Fusible général + relais 40 A + barre 24 V | relais : modèle **non lu**, courant de bobine à mesurer | platine imprimée près du pack | caisse basse |
 | SmartDrive40 ×2 | une carte lue, l'autre devinée ; bornier vert | vissées sur platine, câble de commande blindé | caisse basse |
-| Chargeur Victron Blue Smart 24/5 IP65 | boîtier à liseré bleu, posé en vrac | fixé, **prise de charge en panneau** | caisse basse |
+| Chargeur Victron Blue Smart 24/5 IP65 | boîtier à liseré bleu, posé en vrac | **rangé** sous l'étage 320, sorti pour charger (28/12, §12.14) ; **prise de charge en panneau** | torse |
 | Capteurs d'odométrie LJ18A3 ×2 + disques | berceau v5.1 dessiné (M18) | sur les paliers | caisse basse |
 | SD-50B-5 ×2, SD-50B-12 | 159 × 97 × 38 chacune (fiche) | **debout**, 38 mm de pan chacune, support `support-sd50b5` (2 joues, PETG) | coffre |
 | SD-150B-12 (à acheter) | 199 × 110 × 50 (fiche) | debout, même principe, support à dessiner (4 cm plus long) | coffre, paroi côté porte |
@@ -169,7 +169,7 @@ plus lourd et du plus bruyant au plus fragile.
 - SmartDrive40 ×2 sur platine, **câble de commande blindé à embouts** à la place du câble
   réseau dégainé (anomalie 1 du relevé). La borne à leviers flottante et le connecteur de
   panneau pendant disparaissent (anomalie 2).
-- Chargeur fixé, **prise de charge en panneau** : on ne rouvre plus la caisse pour charger.
+- **Prise de charge en panneau**, chargeur rangé à bord (§12.14) : on ne rouvre plus la caisse pour charger.
 - Le boîtier perforé sombre non identifié : s'il est un convertisseur, il monte au coffre
   (mesure M4 du relevé).
 
@@ -499,7 +499,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Coffre | **550 mm = tout le volume du torse en bois** (David, 08/11) | trois zones au-dessus du cadre métallique : **0 → 320 mm** sous l'étage 1, **320 → 430 mm** entre étages (110 mm, cartes et modules), **430 → 550 mm** au-dessus de l'étage 2 (120 mm). ⚠️ **Corrigé par David le 08/11 : les convertisseurs sont DANS LE CADRE MÉTALLIQUE**, avec le pack et les SmartDrive, pas dans le torse. Conséquences : la SD-150B-12 (199 × 110 × 50) et la boîte de distribution du coffre doivent tenir dans le cadre (cotes intérieures du cadre **non relevées**). **Bas du torse (zone 0 → 320) : le départ des alimentations** (David, 08/11) — c'est là que va la boîte de distribution du coffre (`plans/elec/bornier-distribution`), à la place du bornier gris, alimentée par les convertisseurs du cadre juste dessous : trajets courts, fusibles et LED de contrôle à hauteur de main porte ouverte |
 | Dessus de l'étage 2 | photos existantes | `docs/pictures/robot-2026-11-05/`, à relire pour la tablette et le passage du cou |
 | Caisse basse (cadre métallique) | **400 × 400 mm, 150 mm de haut** (David, 08/11) | les 4 convertisseurs y prennent aujourd'hui **la place des drivers moteur** (David). À plat, pack + 4 convertisseurs couvrent déjà 60 % du fond, avant SmartDrive, relais, fusible général et câbles |
-| Pack batterie | **280 mm × 100 mm de profondeur ; hauteur ≈ hauteur d'une 18650 + 1 cm, soit ≈ 75 mm** (M12, estimation de David) | cellules debout (65 mm) : l'empreinte loge ~15 × 5 cellules, compatible avec un 7S10P (70 cellules) — à confirmer en comptant. Prévoir 85 mm de hauteur libre pour le tiroir. Sortie du pack non relevée |
+| Pack batterie | **320 × 82 × 144 mm de haut**, mesuré par David pack sorti (28/12), debout contre la paroi arrière | 15 cellules en parallèle × 7 en série ; remplace l'estimation 280 × 100 × 75 |
 | Récepteur BLX4 | **alimenté par le convertisseur 12 V** (M13) | 12 V, départ J8 de la carte Audio (cahier P32) |
 | VoiceTone C1 (octaveur) | **140 × 90 × 60 mm, 420 g, alimentation 12 V** — trois sources revendeurs concordantes (recherche du 08/11), page fabricant non lue | à l'étage audio (110 mm de haut) : couché, molettes face à la porte, ou debout sur un pan (140 de haut, ça passe) |
 | Routeur Teltonika RUT955 | **109 × 50 × 103 mm (L × H × P), 295 g**, alimentation 9-30 V DC par prise 4 points, boîtier alu, rail DIN ou fixation à plat — fiche RUT955 v1.1 lue le 08/11. ⚠️ Une ancienne révision mesure 80 × 106 × 46 mm : vérifier laquelle est montée | dans le bas du torse avec le départ des alimentations ; **antennes** : 2 LTE, 2 Wi-Fi, 1 GPS en SMA — à sortir ou à placer près d'une paroi bois, jamais dans la caisse en tôle |
@@ -530,7 +530,7 @@ le ronflement avant/après (étape 8 du plan), et le bruit des moteurs, jamais m
 | Plan 3D de l'agencement | **[`agencement-3d/`](agencement-3d/README.md)**, généré depuis les mêmes points que les longueurs (demande de David, 21/11) | a déjà servi : il a montré le pack et la SD-150 dépassant SOUS la caisse et trois SD-50 qui se chevauchaient dans le modèle — corrigés (convertisseurs debout en rangée contre la paroi arrière, chaîne 24 V moteurs au coin arrière droit, pack couché au milieu) |
 | **Implantation de la caisse** (révisée avec David, 21/11) | **ce qu'on entretient DEVANT, face à la porte ; le pack AU FOND** : avant = moteurs de roue MY1016Z2 24 V 250 W **sans pattes** (fiche : 133 + arbre 18, Ø ≈ 100) avec SmartDrive debout entre eux et **Odométrie contre la paroi avant, près des roues** ; milieu = convertisseurs debout en rangée, fusible général, relais 40 A, barre moteurs ; fond = pack couché en travers | la 1re version mettait convertisseurs et chaîne 24 V derrière le pack (« l'enfer à maintenir ») et oubliait les moteurs. **Boîte de distribution** (remplace le bornier gris : arrivée 24 V, un fusible + une LED par départ, barre de masse) **contre le pan droit côté porte**, pour laisser le centre libre et descendre la main dans la caisse. **Ampli 70 × 180 et mixette 100 × 140 DEBOUT contre le pan avant de la porte**, largeur sur la largeur du pan, longueur à la verticale (corrigé avec David le 21/11 : « en travers » n’avait pas de sens). Fils P38/P39 SmartDrive → moteurs ajoutés au cahier |
 | VoiceTone et récepteur BLX4 | ~~VoiceTone sous l'étage 320~~ → **VoiceTone debout au fond** (David, 22/12) ; **BLX4 DEHORS, au dos** : à l'intérieur du robot la réception était mauvaise (David, 21/11) | antennes directement sur le récepteur (A09 n'est plus un fil à tirer) ; P32 (12 V HF) et A01 (sortie micro → carte Audio) traversent le pan arrière par un passe-fil. Hauteur du BLX4 au dos à confirmer (450 supposés) |
-| Charge 230 V | **prise 230 V avec interrupteur à l'arrière de la caisse** (existante, David 22/11) ; chargeur **Victron Blue Smart IP65 24/5 : 190 × 95 × 47 mm, 0,9 kg** (fiche Victron) | chargeur compté hors robot jusqu'ici à tort ; **proposé en bas du torse contre le pan arrière** (la caisse est pleine), à valider. Cordon S01 au cahier (0,75 mm², chemin séparé des signaux) : l'embase a un **porte-fusible** (David, 22/11) : T2A temporisé conseillé, calibre en place à lire |
+| Charge | **prise 24 V à l'arrière de la caisse**, chargeur Victron Blue Smart IP65 24/5 (190 × 95 × 47 mm, 0,9 kg) rangé à bord et sorti pour charger (David, 28/12, §12.14) | plus de 230 V à bord : l'ancienne prise secteur ne sert plus, à déposer |
 | **Distribution : un seul point** (David, 03/12) | **chaque convertisseur monte UN câble à la boîte de distribution** (bas du torse, pan droit, côté porte) ; **tous les départs partent de la boîte**, un fusible + une LED chacun : carte Puissance (5/12/24 V), Pi 5, routeur, ampli, carte Audio, VoiceTone, 12 V sécurité | rails : 24 V (P40 depuis la barre 24 V de la caisse), 12 V contrôle, 5 V contrôle, 5 V vision (P41), **12 V audio séparé** (P42), **dans un boîtier à part contre le pan GAUCHE, près de la charnière** (côté SD-150 et porte ; corrigé avec David le 04/12, le câble de l’ampli traversait le torse). Les convertisseurs restent alimentés en fils courts par la barre 24 V de la caisse. Avant : P21, P25, P28-P30, P36 partaient des convertisseurs, fusibles à aller chercher au fond de la caisse |
 | Hauteurs depuis le HAUT DU CADRE (David, 21/11 ; le cadre n'est pas de niveau, les cotes « au sol » ne se convertissent pas) | **épaules (axe des bras) 480 ; cou (moteur du tambour) 720 ; arceau de tête (ReSpeaker) 780 ; ampli (porte) 200 ; mixette (porte) 440 ; bouton d'armement 510** | même référence que les étages (320/430) et la tablette (560) : cou et arceau sont au-dessus de la tablette, dans la tête ; armement à 10 mm du coup-de-poing (520) |
 | Roues motrices | **à l'AVANT de la caisse** (moteurs compris), roue folle à l'arrière pour la stabilité (David, 21/11) | câbles moteurs, capteurs inductifs (L14/L15) et lidar partent tous vers l'avant de la caisse ; le pack au fond reste loin d'eux |
@@ -705,8 +705,8 @@ du modèle restent marquées dans `longueurs.py`). Colonne de droite : ce que ch
 | # | Question (§12.7) | Hypothèse dans le modèle | Ce qui bouge si elle est fausse |
 |---|---|---|---|
 | H1 | servos des bras : dépassement du pan vers l'intérieur | **mesuré 20/12** : servo + moteur à ≈ 90 vers l'intérieur, de 455 à 550 au-dessus de la caisse ; modèle : (100 × 90 × 95) centré à z 502,5 | **pile CENTRÉE (y = 0)** : 20 de chaque côté entre pile (±50) et servo (|y| ≥ 70) ; coup-de-poing reculé à x = −100 ; chemin PILE-D (§12.3) pour les fils vers COL-P |
-| H2 | caisse : distance libre entre le pack et l'arrière des moteurs | **mesuré 20/12** : 180 libres (le modèle en avait 185) | pack avancé de 5 (x −145 → −140, chargeur avec lui) ; rangée des SD-50 et épine 24 V à x = −35 (5 d'air avec le pack, 16,5 avec les SmartDrive) ; SD-50 reculés de 10 vers la droite (MONT-G) |
-| H3 | hauteur libre au-dessus du pack, patte comprise | **mesuré 20/12** : 150 libres (il en faut 75 + 3 + 47) | chargeur à plat sur le pont **confirmé**, aucun déplacement |
+| H2 | caisse : distance libre entre le pack et l'arrière des moteurs | **mesuré 20/12** : 180 libres (le modèle en avait 185) | mesure prise à la BUTÉE du pack (cornière, 28/12) ; pack avancé de 5 (x −145 → −140, chargeur avec lui) ; rangée des SD-50 et épine 24 V à x = −35 (5 d'air avec le pack, 16,5 avec les SmartDrive) ; SD-50 reculés de 10 vers la droite (MONT-G) |
+| H3 | hauteur libre au-dessus du pack, patte comprise | **caduc (28/12)** : le pack fait 144 de haut, son dessus arrive à 5 mm du haut de la caisse | chargeur sorti de la caisse, rangé sous l'étage 320 (§12.14) |
 
 Elle répond au reproche de David sur le plan
 3D : « pas pratique », fils tirés en ligne droite à travers le torse, emplacements supposés.
@@ -738,8 +738,8 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 4. **Deux passages à la charnière, pas un** : un bas (150 à 220) pour le 12 V de l'ampli, un
    haut (380 à 415, entre les deux étages) pour la mixette. Aucun n'est à la hauteur d'une
    plaque, d'un Pi ou du VoiceTone qui sortent.
-5. **Le 230 V ne monte jamais dans le torse.** Chargeur et prise restent à l'arrière de la
-   caisse, au-dessus du pack : 15 cm de cordon, loin de tout signal.
+5. **Plus de 230 V à bord** (28/12) : le chargeur est rangé débranché, on le sort pour charger
+   par la prise 24 V à l'arrière de la caisse (§12.14).
 6. **Position de service.** Les faisceaux sont attachés au **bout avant** des pans latéraux et
    reviennent vers les cartes. Une plaque peut donc avancer d'environ 10 cm **sans rien
    débrancher** (le fil se détend au lieu de se tendre) : les fiches des cartes arrivent dans
@@ -767,7 +767,7 @@ gauche). Les hauteurs se comptent depuis le **haut du cadre métallique**, comme
 | Bande | Appareil | Position proposée | Pourquoi | Statut |
 |---|---|---|---|---|
 | Fond | Pack | couché en travers contre la paroi arrière | décision | sûr |
-| Fond, dessus | **Chargeur Victron** (190 × 95 × 47) | à plat sur deux chevalets imprimés **au-dessus du pack** (le pack fait ≈ 75 de haut dans 150) ; prise 230 V juste derrière | le 230 V fait 15 cm et ne quitte pas l'arrière ; libère le pan arrière du torse | H3 mesuré 20/12 (150 libres), confirmé |
+| Sous l'étage 320, à gauche | **Chargeur Victron** (190 × 95 × 47), rangé, pas branché | bac imprimé, en face du routeur ; cordons enroulés dans la case du bas | il se prend par la porte ; le puits de la main reste vide | place vérifiée au plan, pas en vrai (28/12) |
 | Milieu, à droite | Fusible général, **boîte « caisse »** (24 V permanent), relais 40 A, **boîte « moteurs »** (24 V après le relais) | les deux boîtes imprimées debout sur le fond, face à face, allée de 85 entre elles ; fusible puis relais devant la boîte « caisse », le couloir reste vide (24/12) | la main descend dans l'allée et atteint toutes les fiches et les fusibles | boîtes à leurs vraies cotes ; fusible et relais ≈ |
 | Milieu, centre et gauche | SD-50B ×3 **debout, bornier en haut**, 10 mm d'air entre elles, dans un râtelier imprimé | rangée face au puits | borniers, LED et réglage visibles d'en haut ; debout = 5 °C de marge (`alim-5v-pi.md`) | sûr |
 | Milieu, tout à gauche | SD-150B-12 sur la tranche | sous le rail 12 V audio | sa sortie monte droit au rail audio, 30 cm, loin des moteurs | sûr dans le principe |
@@ -836,14 +836,14 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | **PORTE-H** | haut de la porte (serre-câbles) | de la charnière haute à la mixette, à z 440 | webcam (L18), ligne et USB de la mixette (A04, A05) | serre-câbles |
 | **DOS** | passe-fils du pan arrière | deux œillets à 345, côté gauche | micro HF, 12 V du récepteur (le klaxon passe face à COL-D depuis le 21/12) | œillet 12 |
 | **CAI-24** | couloir 24 V | au FOND de la caisse, tout droit entre les boîtes « caisse » et « moteurs » (24/12) | pack, fusible, boîtes, relais, SmartDrive | attaches collées |
-| **CAI-D** | bord droit | bord avant du chevalet du chargeur, puis dessus de la boîte moteurs, jusqu'à MONT-D (24/12) | sorties des convertisseurs et 24 V vers la boîte de distribution | serre-câbles |
+| **CAI-D** | bord droit | haut du pack, puis dessus de la boîte moteurs, jusqu'à MONT-D (28/12) | sorties des convertisseurs et 24 V vers la boîte de distribution | serre-câbles |
 | **CAI-SD** | 24 V des SmartDrive | fond de l'allée, puis monte à droite de la pile (24/12) | 24 V des SmartDrive | attaches collées |
 | **CAI-CONV** | peigne des convertisseurs | sur le râtelier, côté pack | entrées 24 V et sorties des convertisseurs | peigne imprimé |
 | **CAI-MOT** | allée des moteurs | rive droite, puis fond de l'allée | odométrie, capteurs, commande des SmartDrive jusqu'à CAI-AV | attaches collées |
 | **CAI-AV** | rebord avant | sous la tôle, au-dessus du moteur droit (24/12) | commande des SmartDrive, loin du 24 V | attaches collées |
 | **CAI-ODO** | tour de la tablette de l'Odométrie | au-dessus du moteur gauche (24/12) | USB de l'odométrie | serre-câbles |
 | **CAI-G** | rive gauche | paroi gauche de la caisse, sous le rebord | USB de l'odométrie et du lidar | 25 × 25 |
-| **CAI-AR** | arrière | au-dessus du pack | 230 V et charge, rien d'autre | gaine |
+| **CAI-AR** | coin arrière gauche | de la prise de charge au râtelier des SD-50, par-dessus la SD-150 (28/12) | charge 24 V, rien d'autre | gaine |
 | **TÊTE-D**, **TÊTE-G** | montées de tête | prolongent COL-P/COL-C et COL-D à travers la tablette | droite : servos et LED ; gauche : USB du micro | gaine tressée |
 | **SOUS-320** | dessous droit de l'étage 320 (22/12) | de COL-P au bord avant, sous la plaque, à z 300 | alimentation et réseau du routeur | serre-câbles |
 | **PLAQUE** | sur une plaque | fil qui ne quitte pas sa plaque ou sa pile | nappes | serre-câbles sur la plaque |
@@ -856,7 +856,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
   qu'un câble de puissance ; dans la caisse elle croise les câbles moteurs à angle droit.
 - **Sécurité** (bobine du relais, coup-de-poing, armement) : paires torsadées dans COL-C,
   étiquetées, tout le trajet à droite puisque la carte Sécurité et le relais y sont.
-- **230 V** : CAI-AR seulement.
+- **230 V** : plus aucun à bord (28/12).
 - **Rien dans l'ouverture de la porte** (318 pour une plaque de 318) : les gaines de charnière
   s'ancrent sur la face intérieure du pan gauche, hors des hauteurs balayées par une plaque
   qui sort (230 à 370 et 420 à 440).
@@ -869,7 +869,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | P05, P06, G06, G08 | CAI-24 → CAI-SD (fond de l'allée, puis droite de la pile) |
 | P38, P39 | direct, du bornier au moteur voisin |
 | P10, P11, P12, P13 | CAI-CONV |
-| P16, S01 | CAI-AR |
+| P16, G19 | CAI-AR → CAI-CONV |
 | P40, G10 | CAI-D → MONT-D → boîte |
 | G01 | CAI-24 |
 | P17, G03, P19, G02, P41, G04 | CAI-CONV → CAI-D → MONT-D → boîte (chaque « + » avec son « − ») |
@@ -887,7 +887,7 @@ sur embases. 25 × 25 suffit partout : COL-P, la plus chargée, porte 22 fils à
 | P07 | COL-P → CEINT-H → épaule gauche |
 | P08 | CAI-24 → COL-P → épaule droite |
 | P09 | CAI-24 → COL-P → TÊTE-D → cou |
-| P33 | pile → COL-C → CAI-24 → relais |
+| P33 | pile → COL-C → CAI-24 (descend contre le pack) → relais |
 | P34 | pile → pan droit (direct) si le coup-de-poing est à droite ; sinon COL-C → CEINT-H |
 | P35 | pile → pan droit (direct), 20 cm |
 | L03 | PLAQUE à PLAQUE, verticale à l'aplomb, à droite |
@@ -936,7 +936,7 @@ deux câbles réseau : tout tient dans les tailles ci-dessus, pas dans une gaine
 | Changer le fusible général, voir le relais | main dans le puits, à droite | aucun |
 | Changer un convertisseur | le sortir de son râtelier par le puits | 2 vis du râtelier |
 | Sortir l'étage 430 (changer la carte Puissance ou Sécurité) | une quinzaine de fiches à débrancher, étiquetées | le plus long ; rare |
-| Atteindre les moteurs de roue, le pack, le chargeur | sous le rebord ou sous le pont du chargeur | **démontage** (rare, assumé : le pack ne bouge jamais) |
+| Atteindre les moteurs de roue, le pack | sous le rebord | **démontage** (rare, assumé : le pack ne bouge jamais) |
 
 Ce qui reste difficile et que cette étude ne résout pas : les fiches de la pile, au fond de
 l'étage 430 entre les deux servos des bras, dans 70 mm de hauteur. À regarder de nouveau
@@ -974,7 +974,7 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 | 7 | `agencement_3d.py`, `TAILLES` | boîte de distribution 90 × 40 × 60 au lieu de 126 × 133 × 30 (plan `bornier-distribution`) ; SmartDrive 85 × 25 × 60 au lieu de 105 × 106 × 38 (fiche lue le 08/11) : dessinés à leur taille, ils ne tiennent pas entre les moteurs | tailles réelles ; SmartDrive dans l'allée |
 | 8 | modèle (**fait le 20/12** : servos modélisés, H1 mesurée) | les **servos des bras** n'y sont pas, alors qu'ils occupent le dessus de l'étage 430 contre les pans ; le gros haut-parleur central non plus, et l'ampli est dessiné à sa place | ajouter ces volumes (H1) |
 | 9 | `longueurs.py`, Odométrie et SD-150 | placées sous le rebord de la caisse (l'ouverture fait ≈ 300), donc invisibles d'en haut | Odométrie en retrait ; SD-150 : accepter, on n'y touche pas |
-| 10 | chargeur | trois versions : caisse (§3.1), bas du torse contre le pan arrière (modèle, « à valider »), arrière de la caisse (décision) ; P16 est noté « hors robot » au §7 mais a une longueur | au-dessus du pack |
+| 10 | chargeur | trois versions : caisse (§3.1), bas du torse contre le pan arrière (modèle, « à valider »), arrière de la caisse (décision) ; P16 est noté « hors robot » au §7 mais a une longueur | rangé sous l'étage 320 (28/12, §12.14) |
 | 11 | `etage.scad` | les deux Pi y sont l'un derrière l'autre au fond ; `longueurs.py` les met côte à côte devant (décision du 21/11). Le README des étages parle encore de 311,8 mm et de gabarit carton | mettre `etage.scad` à jour |
 | 12 | §3, §5.1, §2 de cette étude | décrivent encore le coffre des alims, les convertisseurs sur les pans et le bornier remplacé par la carte Puissance | bandeau « remplacé par §7 bis et §12 » en tête de ces sections |
 | 13 | §5.3 | « 74 lignes » ; le cahier en a 82 | corriger |
@@ -985,7 +985,7 @@ fermée après 30 min de jeu : la température sous la tablette et celle du Pi 5
 |---|---|---|
 | H1 | la pile de 100 × 100 tient au fond de l'étage 430 sans toucher les servos des bras | **levée le 20/12** : mesuré, elle tient centrée avec 20 mm de chaque côté |
 | H2 | il reste environ 190 mm entre le pack et les moteurs : la rangée de convertisseurs (97) et l'allée des SmartDrive (38) y tiennent avec leurs jeux | **levée le 20/12** : 180 mesurés, ça tient (pack avancé de 5) |
-| H3 | il y a au moins 55 mm libres au-dessus du pack, patte comprise | **levée le 20/12** : 150 mesurés |
+| H3 | il y a au moins 55 mm libres au-dessus du pack, patte comprise | **fausse (28/12)** : pack de 144 de haut, chargeur déplacé (§12.14) |
 | H4 | le torse est centré sur la caisse | se lit au remontage ; ne change que des longueurs, couvertes par la marge |
 | H5 | la webcam du buste est sur un pan fixe, pas sur la porte | photo existante à relire ; sinon L18 passe par CHARN-H |
 | H6 | les embases des cartes Audio et Moteurs sont sur le bord qui regarde la porte | à lire dans les fichiers KiCad (pas une question pour David) |
@@ -1034,7 +1034,7 @@ Liste d'origine :
    pans. Un fil = une suite de chemins ; sa longueur = la somme des tronçons parcourus, plus
    les deux bouts libres jusqu'aux appareils.
 2. Corriger les points : charnière sur l'arête, à deux hauteurs ; routeur sous la plaque 320 à
-   droite (22/12) ; chargeur au-dessus du pack ; SmartDrive dans l'allée ; Odométrie en retrait ;
+   droite (22/12) ; chargeur au-dessus du pack (changé le 28/12, §12.14) ; SmartDrive dans l'allée ; Odométrie en retrait ;
    VoiceTone debout contre le pan arrière (22/12) ; étoile dans la boîte ; barre « − » du rail
    audio.
 3. Ajouter les volumes manquants : servos des bras (après la question 1), gros haut-parleur
@@ -1148,3 +1148,17 @@ et rien du cahier dans la verticale entre les deux.
 - PORTE devient PORTE-B et PORTE-H, tenus par des serre-câbles sur embases vissées. Le 12 V de l'ampli reste loin de l'audio.
 - Charnière : la gaine est tenue à ses deux bouts et libre entre les deux, avec du mou pour l'ouverture. Longueurs inchangées.
 - Les trois colonnes, les ceintures et les lisses gardent leurs goulottes.
+
+### 12.14 Pack mesuré, chargeur rangé, prise de charge (28/12)
+
+David a sorti la batterie et l'a mesurée : 82 de profond, 144 de haut, 320 de long. Le plan en comptait 100 × 75 × 280.
+
+- **Pack** : debout contre la paroi arrière, derrière sa cornière de butée, qui existe déjà et reste. Décalé de 20 vers la
+  droite du robot : centré, il toucherait la SD-150. Sortie du BMS supposée à droite (H).
+- **Chargeur** : plus de place au-dessus du pack. David : dehors pour charger, mais rangé dedans. Bac imprimé `chargeur.stl`
+  sous l'étage 320, à gauche ; il sort par la porte. Les deux chevalets et la ligne S01 (230 V) disparaissent.
+- **Prise de charge** : XT60 de panneau à l'arrière, dans le coin gauche que le pack laisse libre, avec capuchon. Elle arrive
+  sur la boîte caisse, rangée 2, derrière un fusible 10 A (P16, G19), et non sur le pack : le « − » passe ainsi toujours par
+  P− du BMS. L'ancienne prise prenait d'après la vidéo son « − » directement sur les cellules : le BMS ne voyait pas la charge.
+- **À vérifier en vrai** : profondeur du haut-parleur central, donnée à 60 sans mesure (5 mm d'air avec le chargeur) ; place
+  des cordons dans la case de 33 de haut ; la connectique du chargeur, à adapter à la XT60.

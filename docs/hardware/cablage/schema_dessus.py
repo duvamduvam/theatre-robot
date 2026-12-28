@@ -375,14 +375,12 @@ routes([
 
 # ================================================================ caisse : goujons, pack, relais, moteurs
 boite(230 + OX, 1700, 110, 62, ["Pack", "+ BMS"], "#ffe9e9")
-boite(230 + OX, 1810, 110, 40, ["Chargeur"])
-boite(230 + OX, 1900, 110, 36, ["Prise 230 V", "+ interrupteur"])
+boite(230 + OX, pc("P16")[1] - 34, 110, 50, ["Prise de charge", "24 V, à l'arrière"])
 boite(440 + OX, 1705, 62, 40, ["Fusible", "40 A"])
 boite(660 + OX, 1720, 120, 50, ["Relais 40 A", "arrêt d'urgence"], "#ffe9e9")
 cable("P01", [(340 + OX, 1725), (440 + OX, 1725)])
-cable("P16", [(310 + OX, 1810), (310 + OX, 1762)], (316 + OX, 1795, False))
-cable("G19", [(270 + OX, 1810), (270 + OX, 1762)], (206 + OX, 1795, False))
-cable("S01", [(285 + OX, 1900), (285 + OX, 1850)], (295 + OX, 1893, False))
+for rep in ("P16", "G19"):                    # chargeur dehors (28/12) : la prise arrive sur la boîte, derrière son fusible
+    cable(rep, [(340 + OX, pc(rep)[1]), pc(rep)])
 yg = CA.y + CA.h                              # bas de la boîte caisse
 routes([
     ("P02", [pc("P02")], 471 + OX, 1705, None), ("G01", [pc("G01")], 270 + OX, 1700, None),
