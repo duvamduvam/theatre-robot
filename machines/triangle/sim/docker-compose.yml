@@ -1,0 +1,29 @@
+# Le robot triangle dans la MÊME simulation que Didier, sans rien partager avec lui que le monde : ce
+# conteneur rejoint le Gazebo déjà lancé, y pose son robot, et l'en retire quand il s'arrête.
+#
+#   cd machines/triangle/sim && docker compose up -d --build       # la sim tourne déjà
+#   docker compose down                                            # le robot s'en va, la sim continue
+#
+# Mode d'emploi : README.md du dossier. Domaine 43 (sim) en littéral ; aucun /dev, aucun privilège.
+name: triangle-sim
+
+services:
+  triangle:
+    container_name: triangle-sim
+    image: triangle-sim:local
+    build:
+      context: .
+      additional_contexts:
+        triangle_drive: ../../../packages/triangle_drive
+        triangle_sim: ../../../packages/triangle_sim
+    environment:
+      - ROS_DOMAIN_ID=43
+      - FASTDDS_BUILTIN_TRANSPORTS=UDPv4
+      # Gazebo ne sort pas du PC : le monde s'annonce sur cette adresse, il faut la même pour le trouver.
+      - GZ_IP=127.0.0.1
+      # Où le poser : « x y lacet » dans le monde, ou à 2 m à gauche d'un modèle déjà là (qui l'emporte).
+      - TRIANGLE_POSE=${TRIANGLE_POSE:-0 2 0}
+      - TRIANGLE_PRES_DE=${TRIANGLE_PRES_DE:-}
+    network_mode: host
+    ipc: host
+    stop_grace_period: 15s

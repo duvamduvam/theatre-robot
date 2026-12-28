@@ -1,0 +1,20 @@
+# Pont du robot triangle, et de lui seul : noms ROS relatifs (le lancement pose /triangle), noms Gazebo
+# sous /triangle/ (modele/triangle.sdf.xacro). Rien ici ne touche un nom d'un autre robot.
+- {ros_topic_name: joint_states, gz_topic_name: /triangle/joint_states, ros_type_name: sensor_msgs/msg/JointState, gz_type_name: gz.msgs.Model, direction: GZ_TO_ROS}
+- {ros_topic_name: verite/odom, gz_topic_name: /triangle/verite/odom, ros_type_name: nav_msgs/msg/Odometry, gz_type_name: gz.msgs.Odometry, direction: GZ_TO_ROS}
+# Écrits par le nœud `conduite`, personne d'autre.
+- {ros_topic_name: direction_0/position, gz_topic_name: /triangle/direction_0/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: direction_1/position, gz_topic_name: /triangle/direction_1/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: direction_2/position, gz_topic_name: /triangle/direction_2/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: roue_0/vitesse, gz_topic_name: /triangle/roue_0/vitesse, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: roue_1/vitesse, gz_topic_name: /triangle/roue_1/vitesse, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: roue_2/vitesse, gz_topic_name: /triangle/roue_2/vitesse, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+# Le corps, en radians.
+- {ros_topic_name: roulis/position, gz_topic_name: /triangle/roulis/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: tangage/position, gz_topic_name: /triangle/tangage/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: visage/position, gz_topic_name: /triangle/visage/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: bras/position, gz_topic_name: /triangle/bras/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: epaule_gauche/position, gz_topic_name: /triangle/epaule_gauche/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: coude_gauche/position, gz_topic_name: /triangle/coude_gauche/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: epaule_droite/position, gz_topic_name: /triangle/epaule_droite/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}
+- {ros_topic_name: coude_droite/position, gz_topic_name: /triangle/coude_droite/position, ros_type_name: std_msgs/msg/Float64, gz_type_name: gz.msgs.Double, direction: ROS_TO_GZ}

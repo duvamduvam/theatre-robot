@@ -63,6 +63,10 @@ jobs:
           - suite: telecommande_core
             dir: packages/telecommande_core
             requirements: requirements-test.txt
+          # Robot triangle (28/12) : sa conduite, à part de Didier.
+          - suite: triangle_drive
+            dir: packages/triangle_drive
+            requirements: requirements-test.txt
           - suite: didier_vision
             dir: packages/didier_vision
             requirements: packages/didier_vision/requirements-test.txt

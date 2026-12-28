@@ -16,6 +16,7 @@ Un package ROS 2 par fonction, à plat.
 | `theatre_gabarit` | L3a (28/11) | le **gabarit d'appareil** (sono, lumières…) : bibliothèque bornée à 4 modules (`noeud`, `pilotes`, `lancement`, `essais`) importée par chaque appareil, et squelette recopié par `tools/nouvel_appareil.py <nom>` dont les tests rouges sont la liste des gestes — mode d'emploi en gestes numérotés dans son README |
 | `sono_core` | L3b (28/11) | la **sono** du spectacle, 1er appareil écrit avec le gabarit : un audio à la fois sur la façade, relais en impulsion bornée — voir son README-contrat |
 | `telecommande_core` | L4a-1 (29/11) | la **télécommande neuve** (appareil du gabarit) : fil de répliques, ordres au jeu, STOP et GO, conduite armée depuis l'écran sur `cmd_vel_remote` (L4b), écran « Régie » — voir son README-contrat |
+| `triangle_drive`, `triangle_sim` | 28/12 | le **robot triangle** (le prochain robot), en simulation : sa conduite à trois roues orientables, son modèle Gazebo — aucune dépendance avec Didier, dans aucun sens ; mode d'emploi : [`machines/triangle/sim`](../machines/triangle/sim/README.md) |
 
 **Catalogue + version (lot L1c, 04/11)** : `theatre_contrats.topics.CATALOGUE` (`catalogue`) et `DEPLOY_SHA` (`deploy_sha`), StringTime latchés publiés par `catalogue_node` (package `didier_web`) ; inventaire gravé dans `test_inventaire.py` / `test_topics_relatifs.py`. Détail : `docs/interfaces.md` et `packages/didier_web/README.md`.
 
