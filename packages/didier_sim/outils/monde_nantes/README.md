@@ -13,6 +13,8 @@ cd machines/sim && HEADLESS=true WORLD=nantes DEPART=anneaux docker compose up -
 Départs (`worlds/nantes.departs.yaml`, `--monde nantes --depart NOM`) : `nefs` (défaut du compose), `elephant`, `mail`, `grue_jaune`, `anneaux`,
 `hangar_bananes`, `titan_grise`. Un nom inconnu est refusé, avec la liste. La route reprend devant Didier.
 
+Vue « Public » de la page scène : caméra fixe `camera_public`, posée par `gen.py` 5 m devant le départ `anneaux`. Aux autres départs, elle filme le quai vide.
+
 ## Le régénérer
 
 Tout est GÉNÉRÉ (`worlds/nantes.*`, `models/nantes/`, `didier_rehearsal/config/nantes*.yaml`) : ne rien éditer à la main.

@@ -3,6 +3,7 @@
 import math
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -66,3 +67,43 @@ def test_les_passants_restent_hors_du_chemin(route):
     assert len(ou) == 36
     # 4,2 m du tracé : le ralentissement du corps sûr n'y voit personne quand Didier suit la route.
     assert min(_ecart_trace(route, float(x), float(y)) for x, y in ou) > 4.2
+
+
+def test_la_camera_public_est_fixe_et_cadre_didier_au_depart_anneaux():
+    """T218 : seule caméra du monde, 5 m devant le départ par défaut ; Didier et 2 m autour dans l'image, rien devant."""
+    monde = ET.parse(SDF).getroot().find("world")
+    assert len(list(monde.iter("sensor"))) == 1
+    modele = next(m for m in monde.findall("model") if m.get("name") == "camera_public")
+    assert modele.findtext("static") == "true"
+    assert modele.find(".//collision") is None and modele.find(".//inertial") is None
+    capteur = modele.find("link/sensor")
+    assert capteur.findtext("topic") == "camera_public/image_raw"
+    assert [capteur.findtext(c) for c in ("camera/image/width", "camera/image/height", "update_rate")] == ["640", "480", "20"]
+
+    cx, cy, cz, roulis, plongee, lacet = (float(v) for v in modele.findtext("pose").split())
+    depart = yaml.safe_load((SDF.parent / "nantes.departs.yaml").read_text(encoding="utf-8"))["anneaux"]
+    assert (roulis, cz) == (0.0, 1.6)
+    assert math.dist((cx, cy), (depart["x"], depart["y"])) == pytest.approx(5.0, abs=0.02)
+    assert math.cos(lacet - depart["lacet"]) == pytest.approx(-1.0, abs=1e-4)      # face à lui
+
+    focale = 320 / math.tan(float(capteur.findtext("camera/horizontal_fov")) / 2)
+    for k in range(36):
+        for z in (0.0, 1.4):                    # du sol au-dessus de sa tête (1,09 m)
+            dx = depart["x"] + 2 * math.cos(k * math.pi / 18) - cx
+            dy = depart["y"] + 2 * math.sin(k * math.pi / 18) - cy
+            avant, gauche = math.cos(lacet) * dx + math.sin(lacet) * dy, -math.sin(lacet) * dx + math.cos(lacet) * dy
+            profondeur = math.cos(plongee) * avant - math.sin(plongee) * (z - cz)
+            haut = math.sin(plongee) * avant + math.cos(plongee) * (z - cz)
+            assert abs(focale * gauche / profondeur) <= 300 and abs(focale * haut / profondeur) <= 220
+
+    # Ni obstacle, ni passant, ni arbre à moins de 2 m de l'axe caméra-Didier (sols et maillages fusionnés à part).
+    for m in monde.findall("model"):
+        if m.get("name") in ("esplanade", "bordure_quai", "camera_public"):
+            continue
+        mx, my, _, _, _, ml = (float(v) for v in (m.findtext("pose") or "0 0 0 0 0 0").split())
+        for e in (*m.iter("collision"), *(v for v in m.iter("visual") if m.get("name") != "nantes")):
+            ex, ey = (float(v) for v in (e.findtext("pose") or "0 0").split()[:2])
+            x, y = mx + ex * math.cos(ml) - ey * math.sin(ml), my + ex * math.sin(ml) + ey * math.cos(ml)
+            t = max(0.0, min(1.0, ((x - cx) * (depart["x"] - cx) + (y - cy) * (depart["y"] - cy)) / 25))
+            ecart = math.dist((x, y), (cx + t * (depart["x"] - cx), cy + t * (depart["y"] - cy)))
+            assert ecart > 2.0, (m.get("name"), e.get("name"), ecart)

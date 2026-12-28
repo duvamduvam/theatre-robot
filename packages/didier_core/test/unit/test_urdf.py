@@ -338,7 +338,7 @@ def test_gz_les_cameras_exterieures_sont_paresseuses():
     with open(conf, encoding="utf-8") as f:
         ponts = {p["ros_topic_name"]: p for p in yaml.safe_load(f)}
     for topic in ["camera_{}/image_raw".format(v) for v in
-                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus")]:
+                  ("ext", "face", "visage", "gauche", "droite", "large", "dessus", "public")]:
         assert (ponts[topic]["gz_topic_name"], ponts[topic]["lazy"]) == (topic, True)
 
 

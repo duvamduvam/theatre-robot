@@ -14,6 +14,8 @@ import asyncio
 import json
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import types
@@ -1198,7 +1200,7 @@ def test_une_seule_camera_exterieure_abonnee_et_large_par_defaut(pont, monkeypat
     for vue, camera in (("face", "camera_face/image_raw"), ("dos", "camera_ext/image_raw"),
                         ("visage", "camera_visage/image_raw"), ("gauche", "camera_gauche/image_raw"),
                         ("droite", "camera_droite/image_raw"), ("large", "camera_large/image_raw"),
-                        ("dessus", "camera_dessus/image_raw")):
+                        ("dessus", "camera_dessus/image_raw"), ("public", "camera_public/image_raw")):
         noeud.choisir_vue_exterieure(vue)
         noeud.reveil_exterieur.rappel()         # le thread spin
         assert _cameras_exterieures(noeud) == [camera]
@@ -1293,6 +1295,39 @@ def test_la_page_a_un_bouton_par_vue_exterieure():
     from didier_web import video
     page = (pathlib.Path(video.__file__).parents[1] / "static" / "scene.html").read_text(encoding="utf-8")
     assert re.findall(r'data-cam="(\w+)"', page) == list(video.VUES_EXTERIEURES)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node absent : scene_vues.js non joué")
+def test_la_page_dit_quand_le_decor_n_a_pas_de_vue_public():
+    """T218 : hors du monde `nantes`, « Public » n'a pas de caméra ; les autres vues gardent leur message."""
+    from didier_web import video
+    static = pathlib.Path(video.__file__).parents[1] / "static"
+    script = """
+const elements = {};
+const element = (cam) => ({ dataset: { cam }, ecoutes: {}, textContent: "", setAttribute() {},
+  addEventListener(nom, f) { this.ecoutes[nom] = f; } });
+const $ = (id) => elements[id] || (elements[id] = element());
+const boutons = { large: element("large"), public: element("public") };
+const document = { querySelectorAll: () => Object.values(boutons) };
+const localStorage = { getItem: () => null, setItem() {} };
+const urlHttp = (chemin) => chemin;
+const urls = [];
+const creerFluxMjpeg = (img, placeholder, url) => ({ charger() { urls.push(url().replace(/ts=[0-9]+/, "")); } });
+""" + (static / "scene_vues.js").read_text(encoding="utf-8") + """
+installerExterieur();
+const textes = [];
+const evenement = (nom) => { $("exterieur").ecoutes[nom](); textes.push($("exterieur-placeholder").textContent); };
+evenement("error");                                          // large, sim pas prête
+boutons.public.ecoutes.click(); evenement("error");          // décor sans la caméra
+evenement("load"); evenement("error");                       // image reçue, puis flux tombé
+boutons.large.ecoutes.click(); evenement("error");
+console.log(JSON.stringify([urls, textes]));
+"""
+    sortie = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True)
+    urls, textes = json.loads(sortie.stdout)
+    assert urls == ["/exterior?&vue=public", "/exterior?&vue=large"]
+    absente = "pas de vue Public dans ce décor"
+    assert textes == ["pas de vidéo", absente, absente, "pas de vidéo", "pas de vidéo"]
 
 
 def test_derniere_frame_jpeg_throttle(pont):

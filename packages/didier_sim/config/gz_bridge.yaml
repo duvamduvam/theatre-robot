@@ -177,3 +177,11 @@
   ros_type_name: "geometry_msgs/msg/PoseStamped"
   gz_type_name: "gz.msgs.Pose"
   direction: GZ_TO_ROS
+
+# Vue « Public » (T218) : caméra fixe du monde `nantes` seul ; ailleurs, le topic reste muet.
+- ros_topic_name: "camera_public/image_raw"
+  gz_topic_name: "camera_public/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+  lazy: true
