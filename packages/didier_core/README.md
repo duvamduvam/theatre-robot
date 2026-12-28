@@ -29,6 +29,10 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   module pur `nodes/message_action.py`. `SubscriberNode` (`nodes/abstract_subscriber.py`) est
   supprimé depuis L5-5b. `servo_node` (un nœud par servo, topic = paramètre NAME) passe par le même
   module depuis L5-5c : ANIMATION et DURATION y arment le deadman servo (`Servo.update`).
+- **Arrêt d'urgence** (`e_stop`, `std_msgs/Bool`, T177) : à vrai, `animations_node` coupe la séquence en
+  cours et refuse les suivantes ; chaque `servo_node` se fige (PWM maintenu) et ignore tout ordre. À la
+  levée, rien ne bouge avant un ordre neuf. Aucun éditeur à ce jour (W1). La sim n'a pas ce gel : ses
+  servos sont ceux de `servos_sim_node` (`didier_sim`), qui n'écoute pas `e_stop`.
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue

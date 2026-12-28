@@ -38,7 +38,7 @@ ENTREES = {"anim": "cmd_vel_anim", "follow": "cmd_vel_follow", "web": "cmd_vel_w
 SORTIES = {"anim": topics.CMD_VEL_ANIM_SUR, "follow": topics.CMD_VEL_FOLLOW_SUR,
            "web": topics.CMD_VEL_WEB_SUR}
 SCAN = topics.SCAN
-E_STOP = "e_stop"            # le même que le verrou de twist_mux (source future : W1)
+E_STOP = topics.E_STOP       # le même que le verrou de twist_mux (source future : W1)
 BATTEMENT = topics.SUPERVISEUR_BATTEMENT
 REARMER = topics.CORPS_SUR_REARMER
 ETAT = topics.CORPS_SUR_ETAT

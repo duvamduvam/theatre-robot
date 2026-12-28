@@ -142,6 +142,10 @@ ROUES_REFUSEES = 'roues_refusees'
 # sensor_msgs/LaserScan, lidar (pilote réel sllidar_ros2 ou pont Gazebo pont_lidar) -> corps sûr ;
 # le corps sûr s'y abonne en best effort, profondeur 1 (seul le plus récent compte).
 SCAN = 'scan'
+# std_msgs/Bool, qos.volatile(10) : l'arrêt d'urgence, vrai = arrêté. AUCUN éditeur à ce jour (W1). Même
+# chaîne que le verrou de didier_drive/config/twist_mux.yaml. Lu par twist_mux, le corps sûr et, depuis
+# T177, animations_node (coupe et refuse les séquences) et chaque servo_node (se fige).
+E_STOP = 'e_stop'
 # geometry_msgs/Twist, corps sûr -> twist_mux : les SORTIES filtrées des trois demandes
 # cmd_vel_anim (prio 10), cmd_vel_follow (prio 20), cmd_vel_web (prio 50). Un canal est muet
 # tant que sa demande l'est : jamais de consigne propre, sauf le zéro anticipé (nul).

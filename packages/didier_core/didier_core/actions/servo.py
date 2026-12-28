@@ -173,6 +173,17 @@ class Servo(Action):
         self.target_pos = max(INPUT_MIN, min(INPUT_MAX, value))
         logging.debug("update servo {} target {}".format(self.servo_type, self.target_pos))
 
+    def figer(self):
+        """Arrêt d'urgence (T177) : reste où la rampe en est. Rien n'est écrit ni coupé (le PWM tient :
+        un bras ne tombe pas). Mode aléatoire et deadman désarmés : l'un tirerait une nouvelle cible,
+        l'autre ramènerait au repos pendant l'arrêt. process() continue de tourner, sans effet : il tient
+        l'heure de la rampe, sinon le premier ordre après la levée serait un saut sec."""
+        if not self.enabled:
+            return
+        self.target_pos = self.current_pos
+        self.mode = NORMAL
+        self.animation_deadline = 0
+
     def _write_hardware(self):
         """Convertit current_pos (0-99) en angle physique (0-servo_max) et
         l'écrit sur l'I2C UNIQUEMENT si l'angle ENTIER à écrire change.
