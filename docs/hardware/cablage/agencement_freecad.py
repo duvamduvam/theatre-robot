@@ -97,14 +97,15 @@ def scene() -> list[dict]:
         o.append(boite(0, f"Caisse paroi {'avant' if s > 0 else 'arriere'}", (s * 198.5, 0, -75), (3, 394, 150), tole, 70))
     o.append({"calque": CALQUES[0], "nom": "Caisse tole du dessus, avant", "type": "prisme",
               "points": [list(p) for p in A.TOLE_AVANT], "z": -3, "hauteur": 3, "couleur": tole, "transparence": 70})
-    # 02 roues Ø 230 (David 21/11) à l'avant, DEHORS (22/12 : elles mordaient dans la caisse), roue
-    # folle à l'arrière — schématiques, largeur 50 non mesurée
+    # 02 trois roues identiques Ø 230 (David 21/11 et 28/12) : motrices à l'avant, DEHORS (22/12 : elles
+    # mordaient dans la caisse), folle à l'arrière ; largeur 50 non mesurée
     for s, cote in ((1, "gauche"), (-1, "droite")):
         o.append({"calque": CALQUES[1], "nom": f"Roue {cote} (230)", "type": "cylindre",
-                  "base": [150, s * L.VOIE / 2, -112], "axe": [0, s, 0], "rayon": 115, "hauteur": 50,
+                  "base": [L.ESSIEU[0], s * L.VOIE / 2, L.ESSIEU[1]], "axe": [0, s, 0], "rayon": L.ROUE_R, "hauteur": 50,
                   "couleur": "#333333", "transparence": 0})
-    o.append({"calque": CALQUES[1], "nom": "Roue folle (schematique)", "type": "sphere",
-              "centre": [-170, 0, -190], "rayon": 35, "couleur": "#555555", "transparence": 0})
+    o.append({"calque": CALQUES[1], "nom": "Roue folle arriere (230)", "type": "cylindre",
+              "base": [L.ROUE_FOLLE[0], -25, L.ROUE_FOLLE[1]], "axe": [0, 1, 0], "rayon": L.ROUE_R, "hauteur": 50,
+              "couleur": "#333333", "transparence": 0})
     # appareils
     for nom, p in L.PTS.items():
         t = A.TAILLES.get(nom)

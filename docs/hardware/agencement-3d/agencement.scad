@@ -21,9 +21,10 @@ color("#b03a2e", 0.25) {
 }
 color("#222") for (z = [-150, -3]) { for (s = [-1, 1]) translate([-203, s > 0 ? 197 : -203, z]) cube([406, 6, 3]); for (s = [-1, 1]) translate([s > 0 ? 197 : -203, -197, z]) cube([6, 394, 3]); }
 color("#b03a2e", 0.3) translate([0, 0, -3]) linear_extrude(3) polygon([[160.0, 68.1], [28.1, 200.0], [200.0, 200.0], [200.0, -200.0], [28.1, -200.0], [160.0, -68.1]]);  // tôle du dessus, avant
-// roues motrices à l'AVANT (David 21/11), roue folle à l'arrière — schématiques
-for (s = [-1, 1]) color("#333") translate([150, s * 290.0, -112]) rotate([90, 0, 0]) cylinder(r = 115, h = 50, center = true);  // roues Ø 230 (David 21/11)
-color("#555") translate([-170, 0, -190]) sphere(35);
+// trois roues Ø 230 : motrices à l'avant, folle à l'arrière ; caisse à 180 du sol devant, 80 derrière (David 28/12)
+for (s = [-1, 1]) color("#333") translate([140.2, s * 290.0, -201.7]) rotate([90, 0, 0]) cylinder(r = 115, h = 50, center = true);
+color("#333") translate([-392.4, 0, -64.2]) rotate([90, 0, 0]) cylinder(r = 115, h = 50, center = true);
+color("#999", 0.35) translate([-111.3, 0, -255.5]) rotate([0, 14.48, 0]) translate([-450, -400, -2]) cube([900, 800, 2]);  // sol
 // torse octogonal en sapin 18 mm (320 entre pans, 560 de haut) ; porte = les 3 pans avant
 module pan(a) rotate([0, 0, a]) translate([160, -73.7, 0]) cube([18, 147.5, 560]);
 if (MONTRER_TORSE) {

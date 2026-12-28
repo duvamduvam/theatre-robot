@@ -77,6 +77,23 @@ X_CARTES = -32                   # cartes 100 × 100 « au fond » : le plus loi
 PILE_DEMI = 50                   # demi-côté des cartes 100 × 100 de la pile (centrée en y = 0)
 Z_RAIL = 430 + 5                 # serre-câbles posés sur la plaque 430
 X_EPINE = -35                    # H2 (20/12) : rangée des convertisseurs et épine 24 V, 5 d'air avec le pack (face avant à −90)
+# Posture (MESURÉ par David, 28/12) : bas de la caisse à 180 du sol devant, 80 derrière. Tout le
+# corps penche donc en arrière de 14,5°. Le plan reste dans le repère de la CAISSE (haut du cadre à
+# plat) : ce sont le sol et les roues qui y sont penchés. Les trois roues sont identiques, Ø 230.
+GARDE_AVANT, GARDE_ARRIERE = 180, 80
+ROUE_R = 115
+PENTE = math.asin((GARDE_AVANT - GARDE_ARRIERE) / 400)
+
+
+def depuis_le_sol(avance: float, hauteur: float) -> tuple[float, float]:
+    """(x, z) du plan d'un point donné à l'horizontale depuis l'arête avant-basse de la caisse
+    (`avance`, négatif = derrière) et en hauteur au-dessus du sol, mm."""
+    h, c, s = hauteur - GARDE_AVANT, math.cos(PENTE), math.sin(PENTE)
+    return 200 + avance * c + h * s, -150 - avance * s + h * c
+
+
+ESSIEU = depuis_le_sol(-45, ROUE_R)           # roues motrices : SOUS la caisse (photo bout-small) ; avance estimée
+ROUE_FOLLE = depuis_le_sol(-595, ROUE_R)      # roue arrière : avance estimée sur photo, comme dans la sim
 VOIE = 580                       # entre milieux des roues motrices : WHEEL_SEPARATION de wheels.py (0,58 m)
 Z_CAISSE = -100                  # barres et relais de la caisse
 
