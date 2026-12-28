@@ -29,6 +29,9 @@ Ansible. Seul le CODE a bougé ; les noms de nœuds, de topics et d'exécutables
   module pur `nodes/message_action.py`. `SubscriberNode` (`nodes/abstract_subscriber.py`) est
   supprimé depuis L5-5b. `servo_node` (un nœud par servo, topic = paramètre NAME) passe par le même
   module depuis L5-5c : ANIMATION et DURATION y arment le deadman servo (`Servo.update`).
+- **Fin d'une séquence** : jouée jusqu'au bout, elle arrête toutes les pistes, puis émet une fois les
+  sons pas encore partis (keyframe à 100 % de la durée, T178). Les autres pistes ne sont pas soldées :
+  leur keyframe à 100 % peut ne jamais partir. Séquence coupée ou remplacée : rien de plus n'est émis.
 - **Chemin roues** : `nodes/wheels_node.py` + `actions/wheels.py`. Règles de sécurité de
   `CLAUDE.md` (racine) : toute modification passe par la sim puis le protocole
   caméra. PWM : `MIN_PWM` 5 000 + |pourcent| × (`MAX_PWM` 39 318 − 5 000) / 100 ; une roue

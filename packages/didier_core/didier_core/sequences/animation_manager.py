@@ -35,6 +35,8 @@ RAISON_ROUES_NON_VALIDEES = "non_validee_sim"
 # breakdown…), il finit seul. `animation false` (update) : la bouche en envoie un à chaque fin de
 # phrase ; il n'arrête que le son de la séquence qu'il coupe. Un vrai STOP envoie « stop » à `audio`.
 LAISSER_LE_SON = "laisser_le_son"
+# Même dict, fin NORMALE seulement : sons pas encore émis (keyframe à 100 %), à émettre une fois (T178).
+SONS_DE_FIN = "sons_de_fin"
 
 
 def exiger_validation_roues(parametre, environ):
@@ -370,9 +372,9 @@ class AnimationManager(AbstractJsonActions):
 
     def process(self):
         if self.playing and TimeUtils.is_time(self.last_time, self.duration):
-            audios = self.current_animation.get(AUDIOS)
-            # Une séquence qui finit sur « stop » (eternel-show/stop) demande, elle, le silence.
-            return {**self.stop(), LAISSER_LE_SON: not (audios and audios[-1][1] == STOP)}
+            # Le son SEUL est soldé : une keyframe roues, cou ou bras à 100 % ne doit rien relancer.
+            # Une séquence qui finit sur « stop » (eternel-show/stop) l'obtient par ce même chemin.
+            return {**self.stop(), LAISSER_LE_SON: True, SONS_DE_FIN: self.audios_animation.solder()}
 
         if not self.playing:
             return {}

@@ -103,6 +103,14 @@ class Track:
                 return value
         return None
 
+    def solder(self):
+        """Valeurs pas encore émises, instant ≤ duration, dans l'ordre ; la piste est ensuite épuisée.
+        Pour la fin d'une séquence : le tick qui la constate passe après l'instant duration, une keyframe
+        à 100 % n'aurait sinon presque jamais son poll (T178)."""
+        restantes = [v for instant, v in self._activations[self._index:] if instant <= self._duration_ms]
+        self._index = len(self._activations)
+        return restantes
+
     @property
     def last_value(self):
         """Dernière valeur émise par poll (None tant qu'aucune n'est sortie).

@@ -228,6 +228,37 @@ def test_remplacer_une_sequence_sans_son_ne_coupe_pas_une_musique(corps):
 
 
 def test_la_sequence_stop_finit_en_silence(corps):
-    """eternel-show/stop : son « stop » est à 100 % de la durée, presque jamais émis ; sa fin en tient lieu."""
+    """eternel-show/stop : son « stop » est à 100 % de la durée ; la fin l'émet, une seule fois."""
     jouer_jusqu_au_bout(corps, "stop")
     assert corps.audio == ["stop"]
+
+
+# ================================================================ les sons à 100 % de la durée (T178)
+@pytest.mark.parametrize("sequence, sons", [
+    ("emotion", ["didier20/superbe-jack.mp3"]),
+    ("moon-walk", ["didier20/il-est-genial-ce-corps.mp3"]),
+    ("seq2", ["didier20/tu_m_as_fait_quoi.mp3", "didier20/c_est_quoi_ce_bordel.mp3"]),
+    ("access-internet", ["effects/upgrade.mp3", "effects/Access-Granted.mp3"]),
+])
+def test_un_son_a_100_pour_cent_part_une_fois_et_les_roues_s_arretent(corps, sequence, sons):
+    corps.animations.animations_manager.exiger_validation_roues = False
+    jouer_jusqu_au_bout(corps, sequence)
+    assert corps.audio[-len(sons):] == sons and corps.audio.count(sons[-1]) == 1
+    assert corps.roues[-1] == "stop" and corps.roues.count("stop") == 1
+    corps.audio.clear()
+    corps.roues.clear()
+    corps.tourner(2000)
+    assert corps.audio == [] and corps.roues == []       # rien n'est relancé après la fin
+    assert corps.positions() == REPOS
+
+
+@pytest.mark.parametrize("coupure", [False, "eye-left"], ids=["animation_false", "remplacement"])
+def test_une_sequence_coupee_n_emet_pas_son_dernier_son(corps, coupure):
+    """Coupée juste avant sa fin, ou après elle mais avant le tick qui la constate."""
+    for avance_ms in (29_000, 30_010):
+        corps.animer("moon-walk")
+        corps.audio.clear()
+        corps.horloge["ms"] += avance_ms
+        corps.animer(coupure)
+        corps.tourner(2000)
+        assert corps.audio == ["stop"]
