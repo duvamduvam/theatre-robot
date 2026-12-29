@@ -2028,6 +2028,24 @@ def test_les_coeurs_reserves_sont_rendus_meme_sur_une_fumee_rouge(banc, monkeypa
     assert rendus == [True, True]   # au départ (reliquat d'une fumée tuée, T88) puis dans le finally
 
 
+def test_la_fumee_a_son_propre_port_web(banc):
+    """Une page scène oubliée ouverte sur 8765 ne rejoint pas la sim de la fumée (29/12) ; `monde` reçoit
+    le même port, ses épreuves appellent le pont web."""
+    sy, _ = banc
+    envs, vraie = [], sy.sortie
+    def sortie(cmd, *a, **k):
+        if cmd[:2] == ["docker", "compose"] and "up" in cmd:
+            envs.append(k["env"]["WEB_PORT"])
+        return vraie(cmd, *a, **k)
+    sy.sortie = sortie
+    programme.main(["--epreuves", "edition"], sy=sy)
+    assert envs == ["8764"]
+    import yaml
+    services = yaml.safe_load((SIM / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    env = dict(v.split("=", 1) for v in services["monde"]["environment"])
+    assert env["WEB_PORT"] == "${WEB_PORT:-8765}"
+
+
 def test_coeurs_d_une_fumee_tuee_rendus_au_depart_avant_la_sim(banc):
     # T88 (06/12) : coeurs.json laissé par une fumée tuée (ses conteneurs bridés et leur cpuset
     # d'origine) ; la fumée suivante le rend AVANT de démarrer la sim, même sans cœurs réservés.

@@ -7,6 +7,8 @@ Les trois entrées d'essai `telecommande/sim/*` passent par `abonner_sim` : avec
 
 Réglages illisibles : sortie code 2 (configuration refusée) — theatre_gabarit.noeud lit la
 configuration (`reglages.charger`) AVANT le pilote, et la fabrique la reçoit."""
+import os
+
 from theatre_gabarit.noeud import NoeudAppareil, maintenant_ms
 
 from telecommande_core import contrat, logique, reglages, ros
@@ -17,7 +19,8 @@ def main():
     app = NoeudAppareil(contrat.NOM_NOEUD, contrat.NOM_APPAREIL,
                         {"sim": sim.fabrique, "materiel": materiel.fabrique}, reglages.charger)
     regles = logique.Telecommande(app.pilote, app.config, ros.editeur(app.ros),
-                                  journal=app.ros.get_logger().info)
+                                  journal=app.ros.get_logger().info, domaine=os.environ.get("ROS_DOMAIN_ID"))
+    app.ros.get_logger().info(app.pilote.gant.origine)
     app.demarrer(regles.etat, regles.repos, regles.tic)
     app.abonner_sim(contrat.SIM_TOUCHER, regles.toucher_sim)
     app.abonner_sim(contrat.SIM_MANCHE, regles.manche_sim)

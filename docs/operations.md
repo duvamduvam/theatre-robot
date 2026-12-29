@@ -115,8 +115,10 @@ Le conteneur voit le `/dev` de l'hôte en **lecture seule sous `/hote/dev`** (pa
 masquerait le `/dev/shm` de DDS) et n'ouvre que trois classes de périphériques (`device_cgroup_rules` :
 entrées 13, framebuffers 29, séries USB 166) ; jamais `privileged`, aucun `devices:` nommé (un absent
 empêcherait le conteneur de démarrer). Domaine 42 : le nœud tourne sur le vrai réseau. Depuis L4d-1c
-c-1, il dessine dans `/dev/fb0` et lit le toucher ; le manche (c-2) et le gant (c-4) sont encore
-`absent` : aucun armement possible (manche muet), même avec le battement d'un robot sur le réseau.
+c-1, il dessine dans `/dev/fb0` et lit le toucher ; depuis c-2, il lit les faders (`/dev/didier-manche`) ;
+depuis c-4, le gant (`/dev/didier-gant`), dès que `gant.port` et `gant.touches` sont écrits (E4) — avant,
+il est `absent`, coche « gant » décochée. Un gant absent ou muet ne bloque rien : on ne conduit pas au
+gant, il ne désarme pas et n'empêche pas d'armer (décision 57) ; le STOP de l'écran reste.
 Santé des familles : témoins `ecran`, `toucher`, `gant` de l'enveloppe, `diagnostics` en ERROR
 (« toucher absent ») dès qu'une n'est pas `ok`. Écran ou toucher en panne = « écran figé » : armé, le
 manche se désarme en 1 s au plus. Ce que le logiciel ne voit pas : un câble HDMI débranché ou une dalle
@@ -168,8 +170,7 @@ Le pilote ignore un appui qui suit un relâchement de moins de 60 ms (repli de l
 après E1) ; un compte faux malgré lui est hors règle : à rapporter. Le
 script lit les chemins dans `telecommande.yaml`, appelle les pilotes du nœud, affiche les lignes
 `coins:` à recopier dans `machines/telecommande/telecommande.yaml` (commit, puis déploiement), et
-n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`. `gant` (c-4) viendra avec
-son pilote.
+n'écrit rien d'autre que l'écran et `~/ros2_ws/log/calibrage-toucher.json`.
 
 **Calibrage du 02/12 (E1, 16 h 45)** : contrôle à **6,3 px** au plus ; coins haut-gauche 392, 689 ;
 haut-droite 3715, 638 ; bas-droite 3694, 3583 ; bas-gauche 380, 3583 (gravés dans `telecommande.yaml`) ;
@@ -204,6 +205,56 @@ grand écart + 50, 100 au moins ; au-delà de 300, arrêt (code 1) : à trancher
 déploiement) et écrit `~/ros2_ws/log/calibrage-faders.json`. Le port vient de `manche.port`, sinon
 `/hote/dev/didier-manche` (`--port` pour un autre). Les 10 % de zone morte de la logique restent
 par-dessus.
+
+**Poser le firmware du gant** (L4d-1c c-4, spec L4 décision 57 ; David devant, jamais un agent seul) :
+Pico du gant branché sur le PC (tenir BOOT en le branchant si `CIRCUITPY` n'apparaît pas), puis
+`atelier/firmware/gant/poser.sh /media/$USER/CIRCUITPY` (refuse un Pico dont l'UID n'est pas
+`E462785763442E33`), débrancher, rebrancher sur le Pi `c`. Contrôle sur le Pi :
+`ls /dev/serial/by-id/` (un seul port pour ce Pico, plus de « Pico Keyboard » : T26) et
+`udevadm info -q property -n /dev/didier-gant`. Détail : `atelier/firmware/gant/README.md`.
+
+**Calibrer le gant** (spec L4 décisions 51 et 57), firmware neuf posé, nœud ARRÊTÉ, même conteneur
+éphémère, sous-commande `gant` :
+
+```bash
+sudo docker stop dadou-telecommande-container
+cd ~/ros2_ws/src/telecommande/conf/docker/arm
+sudo docker compose -f docker-compose-arm.yml run --rm --name calibrage-telecommande \
+    --entrypoint python3 dadou-telecommande /home/ros2_ws/src/telecommande/conf/scripts/calibrer.py gant
+sudo docker start dadou-telecommande-container
+```
+
+L'écran nomme les cinq actions l'une après l'autre (SUIVANT, STOP, STOP IMPRO, C'EST MOI, REGARD LIBRE) ;
+à chacune, appuyer UNE touche du gant, celle qui la fera. Le script lit les touches par le pilote du
+nœud (une touche tenue au lancement ne compte pas) ; cinq touches distinctes, sinon arrêt (code 1, à
+refaire). Le gant n'est pris pour prêt qu'après une trame valide : sans firmware neuf (l'ancien n'émet
+que `<n>` à l'appui), arrêt en 3 s (code 2). Il affiche `port` et `touches` à recopier ENSEMBLE dans `gant` de `telecommande.yaml` (commit,
+puis déploiement) et écrit `~/ros2_ws/log/calibrage-gant.json`. Le port vient de `gant.port`, sinon
+`/hote/dev/didier-gant`. Un bouton en panne : ôter sa ligne de `touches` (seul `stop` est obligatoire).
+
+**Réassigner un bouton du gant** (spec L4 décision 79), sans rien arrêter ni redéployer :
+
+1. Réglages, « Boutons du gant » : chaque action avec son bouton (« bouton 4 · majeur 2e », compté depuis la
+   paume) ou « aucun ».
+2. Toucher l'action, puis appuyer sur le bouton voulu du gant. Il n'agit pas ; s'il servait déjà, l'autre
+   action passe à « aucun » et le bandeau le dit. « Aucun » libère l'action ; « Retour » abandonne, et
+   l'attente se ferme seule 10 s après son ouverture. Bandeau « trop tôt » : l'écran vient de s'afficher,
+   retoucher après 1 s. « Abandonné, rien de changé » : les 10 s sont passées. « Gant débranché » : le rebrancher, l'attente le reprend.
+3. Le bouton de STOP fait toujours STOP, même là : pour l'utiliser ailleurs, donner d'abord un autre bouton à
+   STOP. STOP demande DEUX appuis du même bouton : appuyer, relâcher, attendre « appuie ENCORE », appuyer ;
+   d'ici là l'ancien bouton reste STOP. **Après avoir changé STOP, appuyer dessus et voir « STOP envoyé »** avant de s'en servir.
+
+C'est gardé dans `~/ros2_ws/log/gant-touches.json` du Pi, qui PRIME sur `gant.touches` de
+`telecommande.yaml`, même après un déploiement ou un nouveau calibrage. Revenir à la table du dépôt :
+`sudo rm ~/ros2_ws/log/gant-touches.json` puis `sudo docker restart dadou-telecommande-container`. Le journal du
+nœud dit au démarrage si ce fichier est en service ou refusé. Bandeau « gant : réglage perdu, boutons
+d'origine » : fichier refusé, les boutons sont ceux du dépôt, **STOP compris** ; refaire le réglage ou effacer
+le fichier. Bandeau « changé, mais perdu au redémarrage » :
+le fichier n'a pas pu être écrit (carte SD pleine ou en lecture seule).
+
+**Bandeau « bouton N collé »** : la touche N est enfoncée depuis plus de 5 s ; la décoincer. Le reste du gant
+marche. **« STOP du gant collé : STOP à l'écran »** : le STOP du gant n'envoie plus rien tant qu'il est coincé,
+n'arrêter qu'à l'écran, ou donner un autre bouton à STOP (ci-dessus).
 
 ### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
 
@@ -296,6 +347,33 @@ chaque nuit par TC22, pas ce que mesure E3.
 
 Rallumer le Pi `c` : débrancher puis rebrancher son alimentation. Le résultat (lignes `OK`, `ps` vides, ou
 ce qui a manqué) se note dans `docs/tickets.md`, ligne T3.
+
+### Essai E4 — le gant (L4d-1c c-4, spec L4 décisions 57, 77, 78 et 79)
+
+Dix minutes, même banc que E2 (Pi `c` avec écran, faders et gant en USB ; **Pi robot allumé HORS du
+robot, aucun moteur relié**). Aucun agent ne publie ; le PC LIT (`ROS_DOMAIN_ID=42 ros2 topic echo
+/didier/cmd_vel_remote`). Ce que fait le gant se lit à l'écran (bandeau) et aux topics ; les touches du
+gant n'écrivent pas de ligne au journal du nœud (les contacts de l'écran, si).
+
+| # | Consigne (en gros) | Ce qu'on attend |
+|---|---|---|
+| 0 | **TIENS BOOT EN REBRANCHANT LE GANT**, puis on pose le firmware | « Poser le firmware du gant » ci-dessus ; `ls /dev/serial/by-id/` : un seul port pour ce Pico |
+| 1 | **MONTRE LES CINQ TOUCHES** | « Calibrer le gant » ; `touches` et `port` recopiés, commit, redéploiement, `./ecart-pi.sh control` vert ; coche « gant » cochée (écran Prêt), témoin `gant` sain |
+| 2 | **CHAQUE TOUCHE UNE FOIS** (SUIVANT, STOP IMPRO, C'EST MOI, REGARD LIBRE ; STOP au point 3) | SUIVANT : la réplique suivante du fil part, comme « Envoyer » (PC : `audio`) ; C'EST MOI, REGARD LIBRE : bandeau « c'est moi », « regard libre », PC : `designate` « on » puis « off ». STOP IMPRO : **rien**, ni bandeau ni envoi (touche réservée, décision 16). Une touche tenue n'agit qu'une fois ; une touche hors table ne fait rien |
+| 3 | **ARME, POUSSE LES FADERS, STOP DU GANT** | « STOP envoyé » ; PC : cinq Twist nuls puis `jeu/console` stop ; désarmé, plus aucun Twist ensuite. Un STOP du gant qui ne désarme pas : **ARRÊT DE L'ESSAI**, à rapporter |
+| 4 | **ARME, POUSSE, DÉBRANCHE LE GANT** | la coche « gant » tombe, témoin `gant` `absent` (`diagnostics` en ERROR) ; **le manche reste armé** et conduit (décision 57 : on ne conduit pas au gant). Lâcher |
+| 5 | **REBRANCHE LE GANT EN TENANT UNE TOUCHE** | coche « gant » de nouveau cochée sans redémarrage ; la touche tenue au branchement n'envoie RIEN ; relâchée puis renfoncée, elle agit |
+| 6 | **DIX STOP EN TAPES SÈCHES**, manche désarmé | décision 77 : le gant retient tout appui jusqu'à sa trame suivante, une tape même sèche part. Compté AU PC sur `/didier/jeu/console` : **dix `{"cmd": "stop"}`**, autant que de vibrations. Moins : **à rapporter** (une tape vibrée et jamais partie, c'est le défaut que la décision 77 ferme) |
+| 7 | **SUIVANT ET STOP ENSEMBLE**, d'une seule main | décision 78 : seul le STOP agit — « STOP envoyé » reste au bandeau, aucune réplique ne part (PC : rien sur `audio`) |
+| 8 | **DIX SUIVANT FRANCS**, en comptant | compté au PC sur `/didier/audio` : **dix répliques**. Une de plus est un REBOND de la touche (trames `001`, `000`, `001` : deux fronts, deux répliques ; il n'y a pas d'anti-rebond côté hôte) : **le noter** (combien sur dix), ne rien corriger pendant l'essai |
+| 9 | **CHANGE LE BOUTON DE SUIVANT, PUIS CELUI DE STOP** | « Réassigner un bouton du gant » ci-dessus. Le bouton retenu n'envoie rien (PC : rien sur `audio`) ; pendant l'attente de SUIVANT, le bouton de STOP fait « STOP envoyé » ; STOP ne change qu'au second appui, l'ancien fait STOP entre les deux ; le nouveau STOP désarme comme au point 3, l'ancien ne fait plus rien ; après `docker restart`, la table est gardée |
+
+Le résultat se note dans `docs/tickets.md` (T26 pour le gant) et dans `chantiers.md` (porte de c-4).
+
+**Après E4, avant C1 : rejouer E2.** c-4 a modifié `packages/telecommande_core/telecommande_core/pilotes/serie.py`
+(le lecteur et la santé y sont désormais partagés avec le gant), qui est sur le chemin des roues : la spec
+(§13.7, fin) impose de rejouer E2 après tout changement de `logique.py`, `serie.py` ou du firmware des
+faders fait après lui, avant le protocole caméra.
 
 ## Namespace par robot — `ROBOT_NAME` (lot L1b, 04/11)
 - Tous les nœuds (robot, vision, télécommande, sim) vivent sous
@@ -994,6 +1072,24 @@ battement du robot se tait plus d'une seconde, le manche désarme (« liaison pe
 qu'à la main. À la vitesse manuelle par défaut (60 %), manche poussé à fond = 0,15 m/s
 (plafond 0,25 de `machines/telecommande/telecommande.yaml`). Domaine 43 seulement : le pilote `sim`
 est refusé ailleurs.
+
+**La vraie télécommande sur la sim (T219, 29/12)** : sim lancée, `machines/sim/telecommande-reelle.sh`
+arrête la simulée et recrée le conteneur du Pi `c` en domaine 43 : écran, faders et gant conduisent
+Didier dans Gazebo. Le script attend un état de la vraie télécommande dans la sim avant de le dire. `--fin`
+la rend au vrai robot (domaine 42, son écran redémarre) et relance la simulée. Les attentes (60 s pour le Pi,
+90 s pour le nœud) sont annoncées. Interrompu (Ctrl-C), le script ne défait rien : le Pi est peut-être en 43,
+lancer `--fin`. En échec, il montre les dernières lignes de docker compose, gardées sur le Pi dans
+`/tmp/telecommande-domaine-43.log` (ou `-42`).
+
+- **Regarder la pastille bleue « SIM »**, en tête de tous les écrans : sans elle, la télécommande conduit le
+  VRAI robot. **Un redémarrage du Pi (coupure, faux contact) ou un déploiement la rend au vrai robot, même en
+  pleine séance de sim.**
+- Jamais les deux télécommandes ensemble : si le retour en 42 n'est pas confirmé, la simulée reste arrêtée et
+  le script le dit. Pi éteint, vérifié : `telecommande-reelle.sh --fin --simulee` la relance quand même.
+- `seance-chantiers.sh`, au lancement et à `--stop`, rend d'abord le Pi en 42 si le témoin
+  `~/tmp/didier/sim/telecommande-reelle` existe ; sans témoin, aucun accès au Pi. Pi injoignable : `--stop` va
+  au bout, le lancement se fait sans télécommande simulée. La fumée, elle, ne lit pas ce témoin (T221) :
+  `--fin` avant de la lancer.
 
 ## Banc PC — parole et caméra RÉELLES, corps simulé (créé 2026-09-13)
 
@@ -1754,7 +1850,8 @@ python3 -m fumee --minuterie                          # la fumée de nuit (didie
   ≥ 85 °C, temps réel < 0,8 deux fois à 2 min d'écart, enregistreur des captures mort, image à
   reconstruire hors ligne, registre Docker injoignable, page scène ouverte — T116 : un client web
   extérieur tient l'écriture du pont web, sono et audio sortent « invalide : une page scène est
-  ouverte (… connecté à HH:MM) », sans rejeu, et la fumée l'annonce dès le démarrage). Une fumée est rouge dès une rouge, invalide
+  ouverte (… connecté à HH:MM) », sans rejeu, et la fumée l'annonce dès le démarrage ; depuis le 29/12 son
+  pont web est sur 8764, une page oubliée sur 8765 ne le rejoint plus). Une fumée est rouge dès une rouge, invalide
   s'il y a une invalide et aucune rouge ; une invalide n'est jamais la « dernière verte » et ne
   compte pas comme rouge dans « due ? ». Codes : 0 vert, 1 rouge, 2 refus, 3 invalide.
 - **Rejeu** : une épreuve invalidée par la chaleur ou l'enregistreur est tuée, la sim arrêtée

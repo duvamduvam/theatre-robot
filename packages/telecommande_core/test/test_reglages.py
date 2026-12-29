@@ -2,6 +2,7 @@
 Le plafond de vitesse (L4b) : 0,25 m/s et 1,0 rad/s dans la conf de la machine, jamais au-delà des
 maxima du robot (0,5 m/s, 1,0 rad/s : `max_linear` / `max_angular` du pont web, spec L4 décision 17)."""
 import pytest
+import yaml
 
 from conftest import MONO, PKG
 from telecommande_core import reglages
@@ -11,9 +12,10 @@ from telecommande_core.reglages import ReglagesError
 SANS_PORT = {"port": "", "centre": None, "zone_morte": None}
 MANCHE = {"modele": "boitier", "lineaire_max": 0.25, **SANS_PORT}
 # Spec L4 décision 50 : chemins vides par défaut (famille absente), pas de coins sans toucher ; pas
-# d'extinction de l'hôte (décision 58).
+# d'extinction de l'hôte (décision 58) ; pas de gant (décision 57).
+SANS_GANT = {"port": "", "touches": None, "memoire": ""}
 DEFAUTS = {"ecran": {"png": "", "fb": ""}, "toucher": {"peripherique": "", "coins": None}, "rendu_ms": 200,
-           "manche": MANCHE, "hote": {"demande": ""}}
+           "manche": MANCHE, "hote": {"demande": ""}, "gant": SANS_GANT}
 # Les coins bruts du 02/12 (spec L4 §13.0 fait 3), tels que le YAML les écrit.
 COINS_02_12 = {"haut_gauche": [427, 599], "haut_droite": [3764, 507], "bas_droite": [3752, 3572],
                "bas_gauche": [378, 3345]}
@@ -33,7 +35,10 @@ def test_fichier_de_la_machine_grave():
                               "bas_droite": (3694, 3583), "bas_gauche": (380, 3583)}},   # E1, 02/12
         "rendu_ms": 200, "manche": {**MANCHE, "modele": "faders", "port": "/hote/dev/didier-manche",
                                        "centre": (-105, -118), "zone_morte": 357},   # E2, 03/12
-        "hote": {"demande": "/hote/extinction/demande"}}              # décision 58, docker-compose-arm.yml
+        "hote": {"demande": "/hote/extinction/demande"},              # décision 58, docker-compose-arm.yml
+        "gant": {"memoire": "/home/ros2_ws/log/gant-touches.json",      # décision 79
+                 "port": "/hote/dev/didier-gant",   # relevé E4 du 04/12, disposition de David (T53)
+                 "touches": {"suivant": 4, "stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9}}}
 
 
 def test_l_epreuve_de_la_sim_pousse_le_modele_de_la_machine():
@@ -103,6 +108,58 @@ def test_port_des_faders_avec_centre_et_zone_morte_aux_bornes_admis():
 def test_port_des_faders_refuse_sans_centre_mesure(brut):
     with pytest.raises(ReglagesError):
         reglages.valider(brut)
+
+
+TOUCHES = {"suivant": 0, "stop": 2, "stop_impro": 5, "c_est_moi": 9, "regard_libre": 11}
+
+
+def _gant(**changes):
+    return {"gant": {"port": "/hote/dev/didier-gant", "touches": TOUCHES, **changes}}
+
+
+def test_gant_cinq_actions_cinq_touches_distinctes_de_0_a_11_admis():
+    """Spec L4 décisions 50 et 57 : la table touche -> action, relevée par `calibrer.py gant`."""
+    assert reglages.valider(_gant())["gant"] == {"port": "/hote/dev/didier-gant", "touches": {
+        "suivant": 0, "stop": 2, "stop_impro": 5, "c_est_moi": 9, "regard_libre": 11}, "memoire": ""}
+    assert reglages.valider({"gant": {"port": ""}})["gant"] == SANS_GANT
+
+
+@pytest.mark.parametrize("brut", [
+    _gant(touches=None), {"gant": {"port": "/x"}},                     # un port sans sa table
+    _gant(touches={**TOUCHES, "stop": 12}), _gant(touches={**TOUCHES, "stop": -1}),
+    _gant(touches={**TOUCHES, "stop": 0}),                             # deux actions sur la touche 0
+    _gant(touches={**TOUCHES, "stop": 2.0}), _gant(touches={**TOUCHES, "stop": True}),
+    _gant(touches={k: v for k, v in TOUCHES.items() if k != "stop"}),  # le STOP du gant sur aucune touche
+    _gant(touches={**TOUCHES, "go": 3}), _gant(touches=[0, 2, 5, 9, 11]), _gant(port=3),
+    _gant(touches={}), _gant(memoire=3),
+    {"gant": {"port": "", "vibreur": 1}}, {"gant": "/x"},
+])
+def test_gant_refuse(brut):
+    with pytest.raises(ReglagesError, match="gant"):
+        reglages.valider(brut)
+
+
+@pytest.mark.parametrize("touches", [
+    {"stop": 1}, {"stop": 11, "suivant": 0},
+    {"stop": 1, "suivant": 4, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9, "coupe": 0, "haut": 2, "bas": 3,
+     "bug": 5}])
+def test_gant_stop_seul_obligatoire_les_huit_autres_au_choix(touches):
+    """Décision 79 (T219 a) : un bouton en panne laisse son action sans touche."""
+    assert reglages.valider(_gant(touches=touches))["gant"]["touches"] == touches
+
+
+@pytest.mark.parametrize("interdite", ["armer", "lacher", "go", "eteindre", "onglet", "envoyer", "choisir"])
+def test_gant_jamais_une_action_dangereuse_ou_d_ecran(interdite):
+    with pytest.raises(ReglagesError, match="gant"):
+        reglages.valider(_gant(touches={"stop": 1, interdite: 3}))
+
+
+def test_la_memoire_du_gant_est_dans_un_dossier_monte_en_ecriture():
+    """Décision 79 : hors du montage, la table changée à l'écran partirait avec le conteneur."""
+    fichier = MONO / "machines/telecommande/docker/arm/docker-compose-arm.yml"
+    service, = yaml.safe_load(fichier.read_text(encoding="utf-8"))["services"].values()
+    montages = {conteneur: hote for hote, conteneur in (v.split(":")[:2] for v in service["volumes"])}
+    assert montages["/home/ros2_ws/log"] == "../../../../../log"
 
 
 # rendu_ms s'arrête à 500 (L4b) : un rendu vieux de plus de 1 s désarme le manche, la période laisse la marge.

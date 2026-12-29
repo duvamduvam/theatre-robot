@@ -8,6 +8,9 @@ Un appareil du gabarit n'a qu'UN pilote (`NoeudAppareil.pilote`) : ici le compos
 - `toucher` : les touchers depuis le dernier appel (réel, L4d : evdev) ; `injecter` = un toucher d'essai
   (sim seulement : le pilote réel l'ignore) ;
 - `gant` : les touches du gant depuis le dernier appel, par leur nom d'action (réel, L4d : série) ;
+  `touches`, `affecter`, `origine` : la table action -> touche (table_gant.py), que l'écran réassigne en
+  écoutant les touches BRUTES (`lire_fronts`, à la place de `lire`) — spec L4 décision 79 ;
+  `tenues` : les touches encore enfoncées, pour dater leur relâchement et voir une touche collée (filtre_gant.py) ;
 - `manche` : les positions lues depuis le dernier appel, [(a, b)] en [-1, 1] — (x, y) du boîtier ou
   (gauche, droite) des faders, selon `manche.modele` des réglages (spec L4 décision 22 bis : deux
   pilotes de la même famille, même interface) ; la logique en fait le Twist. Aucune position depuis
@@ -37,6 +40,12 @@ class PiloteToucher(Protocol):
 class PiloteGant(Protocol):
     def preparer(self, config: dict) -> None: ...
     def lire(self) -> list: ...                     # ["suivant", "stop", …]
+    def lire_fronts(self) -> list: ...              # [4, 1, …], les numéros des touches enfoncées
+    def tenues(self) -> list: ...                   # [4], les numéros enfoncés à la dernière trame
+    touches: dict                                   # {"stop": 1, …}
+    origine: str                                    # d'où vient la table, dit au journal du nœud
+    refusee: bool                                   # le fichier de la table changée est refusé
+    def affecter(self, touches: dict) -> bool: ...  # vrai si gardée au redémarrage
     def sante(self) -> str: ...
 
 

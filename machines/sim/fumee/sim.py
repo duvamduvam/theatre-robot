@@ -46,6 +46,11 @@ ROS = "source /opt/ros/$ROS_DISTRO/setup.sh && source /home/ros2_ws/install/setu
 SONDES = (Path(__file__).with_name("sondes.py")).read_text(encoding="utf-8")
 
 
+# Le pont web de la fumée, à part de celui des séances (8765) : une page scène oubliée ouverte se
+# reconnecterait à la sim, et ses signaux de présence fausseraient les verdicts (vécu le 29/12, TC3).
+PORT_WEB = "8764"
+
+
 def dans(service):
     return "didier-sim-" + service
 
@@ -118,7 +123,8 @@ class Sim:
             (journaux / d).mkdir(parents=True, exist_ok=True)
         rc, texte = self.compose("up", "-d", env={"ROBOT_NAME": "didier", "HEADLESS": "true", "WORLD": monde,
                                                    "DIDIER_SIM_JOURNAUX": str(journaux), "REHEARSAL": "true",
-                                                   "FACE": "true", "WEB_DRIVE": "false", "DATA_EDIT": "true"})
+                                                   "FACE": "true", "WEB_DRIVE": "false", "DATA_EDIT": "true",
+                                                   "WEB_PORT": PORT_WEB})
         self._log("demarrage.log", "=== {} : up (monde {}, tête {})\n{}".format(ep.id, monde, self.tete, texte))
         if rc != 0:
             return "docker compose up a échoué (code {})".format(rc)
