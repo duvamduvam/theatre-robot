@@ -90,7 +90,7 @@ def test_demarre_desactive_etat_off_latche_et_roues_muettes(suiveur):
         assert (qos.depth, qos.durability) == (1, "TRANSIENT_LOCAL")
 
 
-@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd"])
+@pytest.mark.parametrize("topic", ["follow", "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "vision/person_box"])
 def test_les_ordres_sont_volatils(suiveur, topic):
     """Publieurs volatils : un abonné latché ne recevrait AUCUN de leurs messages, STOP compris. L'entier
     10 est le profil volatile de rclpy, profondeur 10."""

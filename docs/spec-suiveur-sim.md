@@ -49,7 +49,8 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
 6. **Le corps sûr doit être armé** (`corps_sur/etat` = `ARME`) : verrouillé, pas encore armé, illisible
    ou jamais reçu, `follow on` est refusé et le suivi coupé. Réarmer ne relance rien. Un obstacle
    (zone `ARRET`) ne coupe pas : le corps sûr retient les roues, il reste armé.
-7. **Personne perdue 10 s d'affilée**, ou jamais vue : suivi coupé (il ne repart pas sur un passant).
+7. **Personne perdue 10 s d'affilée**, ou jamais vue : suivi coupé. Avant ces 10 s, un passant vu près de l'endroit où
+   elle a disparu peut être pris pour elle.
 8. **Pilote perdu** (onglet fermé, réseau, main prise par une autre page) : le pont web publie
    `follow off` avec le zéro de `cmd_vel_web`, en répétition seulement.
 9. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.

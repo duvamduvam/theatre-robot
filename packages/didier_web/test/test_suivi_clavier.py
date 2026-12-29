@@ -133,8 +133,12 @@ def test_rappuye_il_s_arrete():
     assert jouer(etat("attente"), SUIS_MOI)["envois"] == ARRET
     # Second clic avant que l'état ne soit relu (2 s) : c'est un arrêt, jamais un second départ.
     assert jouer(etat("off"), SUIS_MOI, SUIS_MOI)["envois"] == DEMANDE + ARRET
-    # Demande refusée ou tombée : le clic suivant en est une nouvelle.
-    assert jouer(etat("off"), SUIS_MOI, etat("off"), SUIS_MOI)["envois"] == DEMANDE + DEMANDE
+    # Un state d'AVANT l'effet du clic dit encore « off » : recliquer arrête quand même.
+    assert jouer(etat("off"), SUIS_MOI, ["t", 2900], etat("off"), SUIS_MOI)["envois"] == DEMANDE + ARRET
+    # Toujours « off » 3 s après : demande refusée ou tombée, le clic suivant en est une nouvelle.
+    assert jouer(etat("off"), SUIS_MOI, ["t", 3000], etat("off"), SUIS_MOI)["envois"] == DEMANDE + DEMANDE
+    # Arrêté par un clic : le clic d'après redemande, sans attendre 3 s.
+    assert jouer(etat("off"), SUIS_MOI, SUIS_MOI, etat("off"), SUIS_MOI)["envois"] == DEMANDE + ARRET + DEMANDE
 
 
 @node

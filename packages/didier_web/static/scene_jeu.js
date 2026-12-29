@@ -44,6 +44,10 @@ const corps = { brut: null, vuA: 0 };
 // person_follower qui attend la route coupée (`attente`) : la page ne retient aucune demande, un STOP
 // d'où qu'il vienne n'a donc rien à annuler ici. `suivi` : le dernier follow_state lu.
 let suivi = null;
+// Un `state` parti juste AVANT l'effet du clic dit encore `off` : pendant ce délai (un state toutes les 2 s),
+// il ne compte pas, et recliquer arrête Didier au lieu de redemander un suivi déjà en route.
+const DEMANDE_FRAICHE_MS = 3000;
+let suiviDemandeA = -Infinity;
 const STOP_NON_RECU = "STOP non reçu · retente";
 const stopJeu = { etat: null, depuis: 0, brut: null, intentionVue: null, paireTexte: "" };
 
@@ -102,17 +106,19 @@ function basculerSuivi() {
     return;
   }
   if (suivi === "on" || suivi === "attente") {
+    suiviDemandeA = -Infinity;
     envoyerSaisie("follow", "off", $("suis-moi"));
     return;
   }
   envoyerSaisie("route", "off", $("suis-moi"));
   envoyerSaisie("follow", "on", $("suis-moi"));
-  suivi = "attente";   // jusqu'au prochain state (2 s) : un second clic arrête, jamais un second départ
+  suivi = "attente";   // un second clic arrête, jamais un second départ
+  suiviDemandeA = Date.now();
 }
 
 function suivreSuivi(etat) {
   // Appelé à chaque state. Le bouton montre l'état publié par person_follower, jamais le clic.
-  suivi = etat;
+  suivi = etat === "off" && Date.now() - suiviDemandeA < DEMANDE_FRAICHE_MS ? "attente" : etat;
   $("suis-moi").classList.toggle("en-cours", etat === "on");
   $("suis-moi").textContent = etat === "attente" ? "Suis-moi (attente)" : "Suis-moi";
 }
