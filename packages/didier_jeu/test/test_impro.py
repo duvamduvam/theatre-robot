@@ -109,6 +109,22 @@ def test_arret_d_urgence_et_verrou_l_eteignent_a_la_reception_la_levee_ne_la_ral
     assert etat(sel) == ("on", "cmd")
 
 
+def test_l_etat_bat_toutes_les_2_s_et_dit_l_etat_du_moment():
+    sel = fabriquer(impro=False)
+    sel.vider_sorties()
+    vus = []
+    for i in range(80):                      # 8 s de ticks, « on » à 1 s, plus de page après 3 s
+        t = round(i * 0.1, 1)
+        if t <= 3.0:
+            bat(sel, t)
+        if t == 1.0:
+            on(sel, t)
+        sel.tick(t)
+        sel.impro.rafraichir(t)
+        vus += [(t,) + s for s in sel.vider_sorties()]
+    assert etats(vus) == [(1.0, "on", "cmd"), (3.0, "on", "cmd"), (5.0, "on", "cmd"), (6.0, "off", "sans_superviseur")]
+
+
 def test_on_refuse_sans_page_et_la_cause_se_lit():
     sel = fabriquer(impro=False)
     sel.sur_impro("on", 1.0)                 # jamais de battement

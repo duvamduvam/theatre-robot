@@ -34,7 +34,8 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         animation (nom de séquence ; false : bug joué coupé), audio
         (« stop » seulement, derrière le « stop » dit par David, T175), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
-        jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris),
+        jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris ;
+        republié au plus tard toutes les 2 s : muet, ses lecteurs la tiennent pour éteinte),
         corps/etat (latché, lot S2a : l'état du corps, SEUL écrivain ; republié à chaque
         changement et au plus tard toutes les 2 s — Selecteur.rafraichir_corps, appelé avant
         chaque vidage ; rien en mode dégradé : ses lecteurs le tiennent alors pour inconnu).
@@ -331,11 +332,13 @@ def main(args=None):
 
         def _vider(self):
             # État du corps (lot S2a) : recalculé avant CHAQUE vidage, pour partir dans le même lot
-            # que ce qui l'a changé (après un stop : derrière lui). Absent en mode dégradé.
+            # que ce qui l'a changé (après un stop : derrière lui). Absent en mode dégradé, comme le
+            # battement de l'impro : ses lecteurs la tiennent alors pour éteinte.
             rafraichir = getattr(self.sel, "rafraichir_corps", None)
             if rafraichir is not None:
                 try:
                     rafraichir(time.monotonic())
+                    self.sel.impro.rafraichir(time.monotonic())
                 except Exception as e:  # noqa: BLE001 — l'état du corps ne fait jamais tomber le relais
                     self.get_logger().error(f"corps/etat : {e!r}")
             for sortie in self.sel.vider_sorties():

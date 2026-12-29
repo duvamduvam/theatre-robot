@@ -33,6 +33,7 @@ class Impro:
         self.cause = "demarrage"
         self.e_stop = False                  # jamais reçu = faux, comme le mux et le corps sûr (T84)
         self._publier(0.0)
+        self._publie_t = None
 
     # ---------------------------------------------------------------- entrées
     def sur_commande(self, raw, now: float) -> None:
@@ -93,7 +94,15 @@ class Impro:
         return True
 
     # ---------------------------------------------------------------- effets
+    def rafraichir(self, now: float) -> None:
+        """Le battement de `jeu/impro_state`, appelé avant chaque vidage comme Selecteur.rafraichir_corps."""
+        if self._publie_t is None:
+            self._publie_t = now             # l'état du démarrage vient de partir
+        elif now - self._publie_t >= contrat.PERIODE_MAX_S - EPS:
+            self._publier(now)
+
     def _publier(self, now: float) -> None:
+        self._publie_t = now
         self.sel.sorties.append(("impro_state", contrat.encoder_etat(
             contrat.ON if self.allumee else contrat.OFF, self.cause, int(now * 1000))))
 

@@ -57,3 +57,13 @@ def test_stop_impro_du_topic_au_topic(noeud):
     recevoir(noeud, "jeu/impro", "on")
     noeud.abonnements["e_stop"].rappel(types.SimpleNamespace(data=True))
     assert etats_impro(noeud) == [("off", "demarrage"), ("on", "cmd"), ("off", "e_stop")]
+
+
+def test_l_etat_de_l_impro_bat_meme_sans_rien_de_neuf(noeud, monkeypatch):
+    """[sécurité] La réflexion et la bouche l'oublient en 3 s. Mutation (29/12) : appel à `impro.rafraichir` retiré."""
+    noeud.publies.clear()
+    depart = time.monotonic()
+    for ecoule in (1.0, 2.1, 3.0, 4.2):
+        monkeypatch.setattr(time, "monotonic", lambda t=depart + ecoule: t)
+        noeud.minuteurs[0].rappel()
+    assert etats_impro(noeud) == [("off", "demarrage"), ("off", "demarrage")]

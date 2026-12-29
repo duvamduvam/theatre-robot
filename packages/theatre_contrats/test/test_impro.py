@@ -36,6 +36,13 @@ def test_etat_encodeur_refuse(args):
         impro.encoder_etat(*args)
 
 
+def test_le_battement_et_la_peremption_graves():
+    assert (impro.PERIODE_MAX_S, impro.PEREMPTION_S) == (2.0, 3.0)
+    assert impro.encore_allumee(10.0, 13.0) is True
+    assert impro.encore_allumee(10.0, 13.01) is False
+    assert impro.encore_allumee(None, 0.0) is False
+
+
 def test_les_causes_et_etats_graves():
     assert impro.CAUSES == ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop", "corps_sur")
     assert impro.ETATS == ("on", "off")
