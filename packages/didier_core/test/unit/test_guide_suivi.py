@@ -1,5 +1,6 @@
 """Suivre David, pas un passant (spec-suiveur-sim.md §3 bis) : la décision, sans ROS. Valeurs GRAVÉES,
 angles en degrés ; contrôlé par mutation (rapportée dans la PR)."""
+import json
 import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -10,6 +11,7 @@ from didier_core.move import guide_suivi as g
 from didier_core.move.follow_control import FollowConfig
 
 PACKAGES = Path(__file__).resolve().parents[3]
+DEVANT = '{"azimut": -0.0}'      # `designate`, David pile dans l'axe
 
 
 def _guide(degres=0.0, ms=0):
@@ -51,7 +53,7 @@ def test_lacet(z, w, degres):
 def _tenu(ms=0):
     """David désigné et tenu : une boîte de lui acceptée à `ms`."""
     guide = _guide(0.0, ms)
-    assert guide.avancer(ms) == ("face", 0.0, ("on",))
+    assert guide.avancer(ms) == ("face", 0.0, (DEVANT,))
     assert guide.accepter(0.0, 0.217, 0.9, ms) is True
     return guide
 
@@ -72,16 +74,28 @@ def test_la_distance_part_de_didier_pas_de_l_origine_du_monde():
     guide = g.GuideSuivi(max_ang=0.6, pas_ang=0.15)
     guide.pose_didier(-517.0, -264.0, 0.0, 0)
     guide.position_david(-512.0, -264.0, 0)
-    assert guide.avancer(0) == ("face", 0.0, ("on",))
+    assert guide.avancer(0) == ("face", 0.0, (DEVANT,))
     assert guide.accepter(0.0, 0.434, 0.9, 0) is True
 
 
-@pytest.mark.parametrize("degres, phase, ordres", [
-    (9.9, "face", ("on",)), (-9.9, "face", ("on",)), (10.1, "tourne", ()), (-10.1, "tourne", ()), (19.0, "tourne", ())])
-def test_au_depart_il_va_jusque_sous_10_degres_avant_de_designer(degres, phase, ordres):
-    """§3 bis, règle 8 a : à 15°, un passant plus centré serait désigné à la place de David."""
+@pytest.mark.parametrize("degres, phase, designations", [
+    (9.9, "face", 1), (-9.9, "face", 1), (10.1, "tourne", 0), (-10.1, "tourne", 0), (19.0, "tourne", 0)])
+def test_au_depart_il_va_jusque_sous_10_degres_avant_de_designer(degres, phase, designations):
+    """§3 bis, règle 8 a."""
     guide = _guide(degres)
-    assert guide.avancer(0)[::2] == (phase, ordres)
+    vue, _, ordres = guide.avancer(0)
+    assert (vue, len(ordres)) == (phase, designations)
+
+
+@pytest.mark.parametrize("degres, azimut", [(9.0, -0.2744), (-9.0, 0.2744), (5.0, -0.1516)])
+def test_david_est_designe_a_son_azimut_a_gauche_negatif(degres, azimut):
+    """T241 : au départ, puis à chaque redésignation, à l'azimut de CET instant."""
+    guide = _guide(degres)
+    (ordre,) = guide.avancer(0)[2]
+    assert json.loads(ordre) == {"azimut": pytest.approx(azimut, abs=0.0001)}
+    _placer(guide, -degres, 1000)
+    off, ordre = guide.avancer(1000)[2]
+    assert (off, json.loads(ordre)) == ("off", {"azimut": pytest.approx(-azimut, abs=0.0001)})
 
 
 def test_avant_de_designer_de_nouveau_il_revient_sous_10_degres():
@@ -92,7 +106,8 @@ def test_avant_de_designer_de_nouveau_il_revient_sous_10_degres():
     _placer(guide, 15.0, 1000)
     assert guide.avancer(1000) == ("tourne", pytest.approx(0.15), ())
     _placer(guide, 9.0, 1100)
-    assert guide.avancer(1100) == ("face", 0.0, ("on",))
+    phase, rotation, ordres = guide.avancer(1100)
+    assert (phase, rotation, len(ordres)) == ("face", 0.0, 1)
 
 
 @pytest.mark.parametrize("degres, signe", [(90.0, 1), (-90.0, -1)])
@@ -105,11 +120,11 @@ def test_designe_une_fois_face_a_lui_et_a_chaque_fin_de_rotation():
     guide = _guide(164.0)
     assert [guide.avancer(0)[2] for _ in range(3)] == [(), (), ()]
     _placer(guide, 5.0, 0)
-    assert [guide.avancer(0)[2] for _ in range(3)] == [("on",), (), ()]
+    assert [len(guide.avancer(0)[2]) for _ in range(3)] == [1, 0, 0]
     _placer(guide, 40.0, 0)
     assert guide.avancer(0)[2] == ()
     _placer(guide, 5.0, 0)
-    assert guide.avancer(0)[2] == ("on",)
+    assert len(guide.avancer(0)[2]) == 1
 
 
 def test_champ_de_la_camera_celui_du_modele():
@@ -227,7 +242,7 @@ def _passant(guide, debut, fin, pas=100):
 def test_mauvaise_personne_tenue_une_seconde_on_designe_de_nouveau_une_fois_par_seconde():
     guide = _guide(0.0)
     guide.avancer(0)
-    assert _passant(guide, 100, 3400) == [(1000, ("off", "on")), (2000, ("off", "on")), (3000, ("off", "on"))]
+    assert _passant(guide, 100, 3400) == [(1000, ("off", DEVANT)), (2000, ("off", DEVANT)), (3000, ("off", DEVANT))]
 
 
 def test_personne_a_l_image_meme_remede_une_fois_par_seconde():
@@ -237,7 +252,7 @@ def test_personne_a_l_image_meme_remede_une_fois_par_seconde():
     for ms in range(100, 3401, 100):
         _placer(guide, 0.0, ms)
         ordres.append((ms, guide.avancer(ms)[2]))
-    assert [o for o in ordres if o[1]] == [(1000, ("off", "on")), (2000, ("off", "on")), (3000, ("off", "on"))]
+    assert [o for o in ordres if o[1]] == [(1000, ("off", DEVANT)), (2000, ("off", DEVANT)), (3000, ("off", DEVANT))]
 
 
 def test_david_revu_remet_le_compte_de_la_mauvaise_personne_a_zero():
@@ -246,7 +261,7 @@ def test_david_revu_remet_le_compte_de_la_mauvaise_personne_a_zero():
     assert _passant(guide, 100, 900) == []
     assert guide.accepter(0.0, 0.217, 0.9, 1050) is True
     assert _passant(guide, 1100, 2000) == []
-    assert _passant(guide, 2100, 2100) == [(2100, ("off", "on"))]
+    assert _passant(guide, 2100, 2100) == [(2100, ("off", DEVANT))]
 
 
 def test_position_ou_cap_absents_ou_vieux_de_plus_de_2_s_inconnu():

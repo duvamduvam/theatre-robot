@@ -46,6 +46,7 @@ VISION_STATUS = 'vision/status'
 # StringTime COMMANDE (volatile, pas latché), JSON "on" | "off" : « on » verrouille le suivi sur la
 # personne centrée (« c'est moi »), « off » rend le regard libre. Lu par person_tracker_node ; écrit
 # par la télécommande (touches C'EST MOI / REGARD LIBRE du gant, lot L4a-2). Topic ancien, nommé ici.
+# En sim, person_follower y écrit aussi {"azimut": x} : la personne vue là (T241, designation.py).
 DESIGNATE = 'designate'
 
 # ---------------------------------------------------------------- suivi aux roues (spec-suiveur-sim.md §3)

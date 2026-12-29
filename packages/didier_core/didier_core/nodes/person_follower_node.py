@@ -141,7 +141,7 @@ class PersonFollowerNode(Node):
         self.pub = self.create_publisher(Twist, CMD_VEL_TOPIC, 10)
         self.state_pub = self.create_publisher(StringTime, topics.FOLLOW_STATE, qos.latched())
         self.info_pub = self.create_publisher(StringTime, topics.FOLLOW_INFO, qos.latched())
-        # Le suivi verrouille la vision sur la personne d'en face (comme « c'est moi » du gant) : sans lui, elle
+        # Le suivi verrouille la vision sur la personne vue là où est David (theatre_contrats.designation) : sans lui, elle
         # prend la plus sûre et la plus grosse boîte, donc parfois un passant (vu en sim, 29/12, à 4 m).
         self.designate_pub = self.create_publisher(StringTime, topics.DESIGNATE, 10)
         self.route_state = None   # dernier route_state reçu ; None = jamais reçu

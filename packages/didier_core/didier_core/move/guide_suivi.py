@@ -9,6 +9,7 @@ de la vision (target_picker) : [-1..1], +1 = bord DROIT de l'image, donc de sign
 """
 import math
 
+from theatre_contrats.designation import encoder_azimut
 from theatre_contrats.partenaire import FRAICHEUR_S
 
 # David tenu, hors de l'axe au-delà de DEBUT : rotation sur place. Elle finit sous FIN (hystérésis), et tant
@@ -128,17 +129,19 @@ class GuideSuivi:
             return INCONNU, 0.0, ()
         if self._vu_ms is not None and now_ms - self._vu_ms >= SANS_DAVID_MS:
             self._tenu = False
-        # Pas tenu, il va jusque sous FIN : la vision désigne la personne la plus centrée, ce doit être lui.
+        # Pas tenu, il va jusque sous FIN avant de désigner David à la vision.
         if abs(ecart) > DEBUT_ROTATION_RAD if self._tenu else abs(ecart) >= FIN_ROTATION_RAD:
             self._tenu, self._vu_ms = False, None
             cible = math.copysign(self.max_ang, ecart)
             self._ang += max(-self.pas_ang, min(self.pas_ang, cible - self._ang))
             return TOURNE, self._ang, ()
         self._ang = 0.0
+        # À l'azimut de David, pas « la plus centrée » : un passant plus centré que lui serait repris sans fin (T241).
+        ici = encoder_azimut(azimut_attendu(ecart))
         if self._vu_ms is None:
-            ordres = ("on",)
+            ordres = (ici,)
         elif now_ms - self._vu_ms >= SANS_DAVID_MS:
-            ordres = ("off", "on")
+            ordres = ("off", ici)
         else:
             return FACE, 0.0, ()
         self.designe, self._vu_ms = True, now_ms
