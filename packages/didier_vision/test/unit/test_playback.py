@@ -325,3 +325,58 @@ def test_interruption_ferme_la_bouche_et_les_sons_sautes_ne_l_ouvrent_pas():
     player.drain()
     player.stop()
     assert durees == [2000, 0]
+
+
+# --------------------------------------------------------------------------
+# vider_file() : STOP IMPRO, le son en cours finit, la suite ne sort pas.
+# --------------------------------------------------------------------------
+
+def test_vider_file_garde_le_son_en_cours_et_retire_les_suivants():
+    chemins, durees, lance, finir = [], [], threading.Event(), threading.Event()
+
+    coupes = []
+
+    class Long(FakeProcess):
+        def wait(self):
+            finir.wait(10)
+
+        def terminate(self):
+            coupes.append(self.cmd)
+
+    def run_cmd(cmd):
+        chemins.append(cmd[-1])
+        lance.set()
+        return Long(cmd)
+
+    player = AudioPlayer("mixette", run_cmd=run_cmd, on_voix=durees.append)
+    player.play(b"\0\0" * 16000, 16000)
+    assert lance.wait(10)
+    player.play(b"\0\0" * 16000, 16000)
+    player.play(b"\0\0" * 16000, 16000)
+    en_file = [item[0] for item in player._queue.queue]
+    assert player.vider_file() == 2 and player.vider_file() == 0
+    assert [os.path.exists(c) for c in en_file] == [False, False]
+    finir.set()
+    player.drain()
+    player.play(b"\0\0" * 16000, 16000)         # le lecteur vit toujours
+    player.drain()
+    player.stop()
+    assert len(chemins) == 2 and durees == [2000, 0, 2000, 0] and coupes == []
+
+
+def test_vider_file_laisse_stop_terminer_le_lecteur():
+    finir, lance = threading.Event(), threading.Event()
+
+    class Long(FakeProcess):
+        def wait(self):
+            lance.set()
+            finir.wait(10)
+
+    player = AudioPlayer("mixette", run_cmd=Long)
+    player.play(b"\0\0", 16000)
+    assert lance.wait(10)
+    player._queue.put(None)                     # stop() attend son tour
+    assert player.vider_file() == 0
+    finir.set()
+    player._thread.join(10)
+    assert not player._thread.is_alive()

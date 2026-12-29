@@ -84,6 +84,7 @@ sequenceDiagram
 | Péremption du démenti | 6 s après la FIN de la réplique (début de l'écoute qui suit ; au plus tôt l'heure de la ligne) | un rattrapage tardif n'a plus de sens ; le transcript est par phrase, la ligne fausse peut être la première d'une réplique longue |
 | David a parlé depuis la réplique | rattrapage abandonné | sa parole passe avant |
 | Le corps a changé de marche depuis la réplique (T165, 25/12) | rattrapage abandonné | le démenti décrit un état qui n'est plus vrai |
+| STOP IMPRO, et la réplique fausse était une initiative (T246, 30/12) | rattrapage abandonné, ou coupé après sa phrase en cours | éteindre l'impro doit le faire taire ; une réponse à David se rattrape toujours |
 | Silence avant de servir | 0,5 s (comme une continuation) | il enchaîne |
 | Vérificateur en panne ou JSON illisible | rien | jamais de rattrapage par défaut |
 
