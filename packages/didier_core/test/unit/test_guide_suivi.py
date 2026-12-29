@@ -245,6 +245,21 @@ def test_mauvaise_personne_tenue_une_seconde_on_designe_de_nouveau_une_fois_par_
     assert _passant(guide, 100, 3400) == [(1000, ("off", DEVANT)), (2000, ("off", DEVANT)), (3000, ("off", DEVANT))]
 
 
+def test_un_passant_admis_a_cote_de_david_n_est_pas_garde():
+    """À 6° de lui et de sa taille, sa boîte passe ; au bout d'une seconde on désigne de nouveau, puis David est gardé."""
+    guide = _tenu(0)
+    for ms in range(100, 1000, 100):
+        _placer(guide, 0.0, ms)
+        assert guide.accepter(0.18, 0.217, 0.9, ms) is True
+        assert guide.avancer(ms) == ("face", 0.0, ())
+    _placer(guide, 0.0, 1000)
+    assert guide.avancer(1000) == ("face", 0.0, ("off", DEVANT))
+    for ms in range(1100, 4000, 100):
+        _placer(guide, 0.0, ms)
+        assert guide.accepter(0.09, 0.217, 0.9, ms) is True
+        assert guide.avancer(ms) == ("face", 0.0, ())
+
+
 def test_personne_a_l_image_meme_remede_une_fois_par_seconde():
     """§3 bis, règle 8 c : la vision muette, David dans l'axe."""
     guide = _tenu()

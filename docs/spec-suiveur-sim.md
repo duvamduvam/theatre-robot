@@ -79,6 +79,7 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
    ignorée : elle ne fait ni avancer, ni tourner, ni durer le suivi.
 3. **Mauvaise personne tenue 1 s** alors que David est dans l'axe : `designate` « off », puis de nouveau l'azimut de
    David à cet instant, une fois par seconde au plus.
+   Une boîte admise mais restée 1 s à plus de 0,1 de l'azimut de David compte aussi : même remède (T241).
 4. **Position de David ou cap de Didier absents ou vieux de plus de 2 s : le suivi ne roule pas** et se coupe
    par la règle 7. Jamais de repli sur « la personne la plus centrée ». Âge jugé à la réception, horloge du nœud.
 5. Les règles 3 à 8 du §3 priment sur la rotation : tout STOP la coupe aussi, avec le zéro franc.

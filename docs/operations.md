@@ -1464,7 +1464,8 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      vers lui sur place, puis ne suit que la boîte vue à cet endroit et de la taille qui va avec sa distance.
      Un passant dans le même axe et à peu près à la même distance peut encore être pris pour lui ; le personnage
      à moins de 3 m, un passant plus près aussi (il s'arrête alors). Un passant plus centré que le
-     personnage n'est plus pris pour lui (T241). À `nantes`, le personnage part sur la
+     personnage n'est plus choisi à sa place (T241) ; pris un instant à quelques degrés de lui, il est lâché en
+     une seconde environ, dès que la caméra voit de nouveau le personnage. À `nantes`, le personnage part sur la
      route : s'écarter avant un GO.
   2. **« Suis-moi »** (sous l'image, bloc Route) : la route est coupée, puis Didier suit le
      personnage : il s'arrête vers 3 m et roule à 0,5 m/s au plus, l'allure des flèches (avec **Maj**, on le sème). Le bouton est vert quand il suit VRAIMENT
