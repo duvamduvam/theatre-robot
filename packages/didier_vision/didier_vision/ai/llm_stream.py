@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from typing import Iterator, Optional
 
 from didier_vision.ai import llm_providers, outils
@@ -256,9 +257,14 @@ class Tour:
         self._geste_id = None
         self._apres_corps = True
 
-    def clore(self) -> None:
+    def clore(self, dit: Optional[str] = None) -> None:
         """Range le tour dans l'historique. Un geste resté sans résultat (tour interrompu) reçoit
-        celui d'un corps muet : jamais « accepté » par défaut."""
+        celui d'un corps muet : jamais « accepté » par défaut. `dit` : initiative coupée par STOP IMPRO,
+        seul ce texte a été joué ; il remplace la réplique du modèle, entière ou inachevée."""
+        if dit is not None:
+            self._messages[1:] = [{"role": "assistant", "content": [
+                {"type": "tool_use", "id": f"toolu_{uuid.uuid4().hex}", "name": outils.DIRE,
+                 "input": {"texte": dit}}]}]
         if self._geste_id is not None:
             self.resultat(reponse_corps.SANS_REPONSE)
         for message in self._messages:

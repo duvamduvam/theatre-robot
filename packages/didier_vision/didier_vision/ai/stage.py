@@ -44,6 +44,7 @@ POURQUOI les bornes sont tenues ICI, côté consommateur, en plus du
 from __future__ import annotations
 
 import json
+import logging
 import random
 import threading
 import time
@@ -54,6 +55,8 @@ from theatre_contrats import corps_etat, impro
 from theatre_contrats.objets import ARTICLES, normaliser_nom
 
 from didier_vision.ai.reflection_contract import SITUATION_TTL_S
+
+logger = logging.getLogger(__name__)
 
 # Péremption de la direction d'un tour SPONTANÉ (s, topic chat_prompt, lot
 # P3 du metteur en scène intérieur) : la direction est servie quand l'écoute
@@ -337,6 +340,8 @@ class StageState:
             direction, t = self._prompts.pop(due, (None, now_s))
             if due:
                 t = max(t, libre_depuis_s)
+                if now_s - t > PROMPT_TTL_S:
+                    logger.info("Réponse promise jetée, trop vieille (%.0f s) : %r", now_s - t, direction)
             if now_s - t > PROMPT_TTL_S or (not due and self._eteinte(now_s)):
                 return None
             return direction
