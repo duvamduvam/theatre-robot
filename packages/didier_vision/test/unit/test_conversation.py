@@ -4349,6 +4349,41 @@ def test_impro_eteinte_les_phrases_deja_en_file(timeline, bug, due, sortis, dit,
         ("fin_du_son",), ("publish", SPEAKING_STOP), ("publish", visage), ("mic_start",)]
 
 
+@pytest.mark.parametrize("tour, allumee, servi", [
+    ("initiative", False, 0), ("initiative", True, 1), ("promise", False, 1), ("david", False, 1)])
+def test_impro_eteinte_seule_une_initiative_ne_se_rattrape_pas(timeline, clock, tour, allumee, servi):
+    """Essai en sim du 29/12 : « Bon, d'accord, j'ai brodé », deux secondes après STOP IMPRO."""
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t)
+    engine, brain = _rattrapage_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    try:
+        engine._serve_prompt("Relance.")                    # seule la DERNIÈRE réplique compte
+        if tour == "david":
+            engine._speak_reply("Ça va ?")
+        elif tour == "promise":
+            engine._serve_prompt("Relance.", None, True)
+        avant = len(brain.calls)
+        stage.set_impro(allumee, clock.t)
+        stage.push_dementi(DIT_FAUX, FAIT_VRAI, clock.t)
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert [c["user_text"] for c in brain.calls[avant:]] == [TEXTE_RATTRAPAGE] * servi
+    assert stage.pop_dementi(clock.t) is None               # jeté pour de bon : rallumer ne le ressort pas
+
+
+@pytest.mark.parametrize("initiative, sortis", [(True, ["Un."]), (False, ["Un.", "Deux.", "Trois."])])
+def test_impro_eteinte_pendant_un_rattrapage(timeline, initiative, sortis):
+    engine, brain, _stage, son, _donnees = _moteur_vrai_son(timeline)
+    engine._derniere_initiative = initiative
+    try:
+        assert engine._serve_rattrapage(DIT_FAUX, FAIT_VRAI) is True
+    finally:
+        _cleanup_beeps(engine)
+        son.player.stop()
+    assert son.sortis == sortis and brain.tours_clos == 1
+
+
 def test_impro_eteinte_les_phrases_en_file_d_une_reponse_a_david(timeline):
     engine, brain, stage, son, _donnees = _moteur_vrai_son(timeline)
     stage.push_text("Ça va ?")

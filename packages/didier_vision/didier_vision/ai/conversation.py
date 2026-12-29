@@ -421,7 +421,7 @@ class ConversationEngine:
         self._numero = int(time.time() * 1000) if numero_depart is None else int(numero_depart)
         self._turn_request: Optional[str] = None
         self._turn_continuation = False
-        self._turn_spontane = False
+        self._turn_spontane = self._derniere_initiative = False     # la dernière réplique : une initiative ?
         self._turn_gesture = False
         self._turn_arret = False        # dernier tour de David = un mot d'arrêt seul : rien ne repart (T207)
         # Demande de réflexion (cf. docstring de module METTEUR EN SCÈNE) :
@@ -1087,30 +1087,36 @@ class ConversationEngine:
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
         self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
         self._effet_voix = VOIX_DE_BUG.get(bug)
-        self._turn_initiative = not due         # un bug lancé de lui-même aussi : `_turn_bug` tombe à la 1re phrase
+        try:                                    # un bug lancé de lui-même aussi est une initiative
+            return self._parler_seul(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, not due,
+                                     direction=direction, mute=(op == "mute"))
+        finally:
+            self._turn_bug, self._turn_rattrapage, self._effet_voix = None, False, None
+
+    def _parler_seul(self, texte: str, initiative: bool, **options) -> bool:
+        """Un tour sans demande de personne. `initiative` : STOP IMPRO le coupe, veillé jusqu'à sa fin."""
+        self._turn_initiative = initiative      # `_turn_bug` tombe à la 1re phrase, pas elle
         self._turn_coupee, self._turn_dits, self._turn_tour = False, [], None
         fini = threading.Event()
         veille = threading.Thread(target=self._veiller_stop_impro, args=(fini,), daemon=True)
-        if self._turn_initiative:
+        if initiative:
             veille.start()
         try:
-            return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
-                                     mute=(op == "mute"), spontaneous=True)
+            return self._speak_reply(texte, spontaneous=True, **options)
         finally:
             fini.set()
-            if self._turn_initiative:
+            if initiative:
                 veille.join()
                 # Bug parti, ou coupée avant son premier son : rien à retenir, sinon il le jouerait plus tard.
                 if not self._bug_parti() and (self._turn_dits or not self._turn_coupee):
                     self._clore_tour(self._turn_tour)
-            self._turn_bug, self._turn_rattrapage, self._effet_voix = None, False, None
             self._turn_initiative = self._turn_coupee = False
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
         geste offert, ceinture `_turn_spontane`, pas de bips ni de ligne "david", panne mute seule)
         mais servi par le modèle d'après-corps, sur le texte gravé. Ses lignes de transcript portent
-        « rattrapage » : jamais vérifiées, donc jamais de boucle."""
+        « rattrapage » : jamais vérifiées, donc jamais de boucle. D'une initiative, il en est une (T246)."""
         self._turn_request, self._turn_continuation, self._turn_gesture = None, False, False
         self._last_rattrapage_at = time.monotonic()
         self._mic.stop()
@@ -1121,8 +1127,8 @@ class ConversationEngine:
         logger.info("Rattrapage, dit : %r, fait : %r", dit, fait)
         self._turn_rattrapage = True
         try:
-            return self._speak_reply(RATTRAPAGE_USER_TEXT.format(dit=dit, fait=fait),
-                                     mute=(op == "mute"), spontaneous=True, apres_corps=True)
+            return self._parler_seul(RATTRAPAGE_USER_TEXT.format(dit=dit, fait=fait), self._derniere_initiative,
+                                     mute=(op == "mute"), apres_corps=True)
         finally:
             self._turn_rattrapage = False
 
@@ -1334,7 +1340,7 @@ class ConversationEngine:
                     and (self._last_rattrapage_at is None
                          or now - self._last_rattrapage_at >= RATTRAPAGE_MIN_GAP_S)):
                 dementi = self._stage.pop_dementi(now, listen_started_at)
-                if dementi is not None:
+                if dementi is not None and not (self._derniere_initiative and self._stage.impro_eteinte(now)):
                     self._mic.stop()
                     self._vad.reset()
                     return Rattrapage(*dementi)
@@ -1513,7 +1519,7 @@ class ConversationEngine:
 
         mode = (outils.SPONTANE if spontaneous
                 else outils.SUITE if self._turn_continuation else outils.HUMAIN)
-        self._turn_spontane = spontaneous
+        self._turn_spontane, self._derniere_initiative = spontaneous, self._turn_initiative
         tour = None
         try:
             tour = self._ouvrir_tour(text, direction, mode, apres_corps)
