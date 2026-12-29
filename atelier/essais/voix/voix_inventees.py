@@ -23,7 +23,12 @@ CLAIR = (" Extremely clear diction, every consonant crisp, projected like a stre
 FRANCE = " Native French speaker from France, no foreign accent."
 # Demande de David (29/12) : « une voix canadienne, un peu rustique, jeune ».
 QUEBEC = " Native Québécois speaker, strong Quebec French accent (Canadian French, accent québécois)."
+# David n'aime pas les Québécois (29/12 au soir) : « pas de voix africaine, Cameroun ou autre ? »
+CAMEROUN = " Native Cameroonian French speaker from Yaoundé, strong Central African French accent (accent camerounais)."
 VOIX = {
+    "cameroun-gars": "A young man in his twenties, warm slightly rough voice, frank, joyful, lively musical intonation." + CAMEROUN,
+    "cameroun-fille": "A young woman in her twenties, warm slightly husky voice, cheeky, joyful, lively musical intonation." + CAMEROUN,
+    "cameroun-conteur": "A village storyteller, rich textured male voice, theatrical, amused, big contrasts." + CAMEROUN,
     "quebec-gars-rustique": "A young man in his twenties, rustic country lad, slightly rough grainy voice, warm, frank and cheerful." + QUEBEC,
     "quebec-fille-rustique": "A young woman in her twenties, rustic country girl, slightly husky voice, warm, frank and cheeky." + QUEBEC,
     "quebec-bucheron": "A young lumberjack from the deep woods, robust chesty male voice, a bit gruff, good-natured and naive." + QUEBEC,

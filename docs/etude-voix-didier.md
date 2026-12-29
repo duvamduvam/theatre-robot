@@ -703,3 +703,19 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   juergen, announcer, MrHat et Greggy 91 % ; Hillbilly_Jim 87 % ; ClassicWizard
   85 %. Écartées à 82 % : Mr_captain et Mystery_Sir. Goku est lent (28,9 s
   contre 15 à 24 s pour les autres). Le caractère se juge à l'écoute de David.
+- **2026-12-29 — bill_boerst : drôle, mais pas assez clair (écoute de David au
+  casque).** Il a le plus mauvais score des 17 (80 %). Critère : pas clair au
+  casque, donc perdu dans la rue sur ses enceintes.
+- **2026-12-29 — Test avec une foule (`comprend.py --rue`).** Mots retrouvés
+  quand la foule est aussi forte que la voix : piper-tom 80 %, voix actuelle
+  74 %, bill 23 %, et **bill « nette » 68 %** (graves sous 150 Hz coupés, +6 dB
+  à 3 kHz, compression, débit -10 %, avec ffmpeg). Ce traitement compte donc
+  autant que le choix du timbre. À refaire sur la voix retenue. Classement
+  relatif seulement : ni la rue ni les enceintes ne sont simulées.
+- **2026-12-29 — Québécois, écartés par David (« pas génial »).** 12 jeunes de
+  Common Voice (CC0) clonés : 70 à 89 % au calme, 0 à 63 % avec la foule.
+- **2026-12-29 — Piste en cours : voix d'Afrique, Cameroun ou autre (demande de
+  David).** Collecte African Accented French (OpenSLR 57, Apache 2.0) : 84
+  locuteurs à Yaoundé, 125 à Libreville (Cameroun, Tchad, Congo, Gabon), 23 à
+  Niamey. FR-CMR (AfricanSpeech) écarté : licence payante. En parallèle,
+  `voix_inventees.py` décrit trois voix camerounaises à Qwen3-TTS VoiceDesign.
