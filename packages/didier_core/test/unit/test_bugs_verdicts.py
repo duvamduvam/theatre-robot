@@ -480,6 +480,11 @@ def test_b7_vert():
     assert bon is True, detail
 
 
+def test_b7_parti_la_route_finie_non_jugeable_mais_ses_fautes_restent():
+    assert v.b7_il_part_seul(True, [], [], 100.0, None, "tic", arrivee=True)[0] is None
+    assert v.b7_il_part_seul(True, ["tic"], [], 100.0, None, "tic", arrivee=True)[0] is False
+
+
 @pytest.mark.parametrize("args, motif", [
     ((False, [], [], 100.0, 102.0, "tic"), "pas éteint au démarrage"),
     ((True, ["tic"], [], 100.0, 102.0, "tic"), "interrupteur éteint, il sort"),

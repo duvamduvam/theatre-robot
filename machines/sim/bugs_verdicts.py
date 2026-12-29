@@ -589,10 +589,11 @@ def b7_eteinte_en_pivot(r, nom, t0, t_off, jusqu):
     return True, "« off » en plein pivot : {}, aucune initiative ensuite".format(detail)
 
 
-def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom):
+def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce, t_halte, nom, arrivee=False):
     """`sortis_eteint` : les initiatives prises impro éteinte ; `sortis_verrou` : les bugs annoncés ou joués
     sous « stop » (les expressions y restent permises) ; `t_annonce` / `t_halte` : l'annonce de
-    celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None)."""
+    celui sorti une fois permis, et la halte qui l'arrête en route (`nom` : celui joué, ou None).
+    `arrivee` : une manœuvre finie l'avait déjà arrêté quand il est parti, sans halte à demander : non jugeable."""
     fautes = []
     if not eteint_au_demarrage:
         fautes.append("l'interrupteur n'est pas éteint au démarrage")
@@ -604,10 +605,12 @@ def b7_il_part_seul(eteint_au_demarrage, sortis_eteint, sortis_verrou, t_annonce
         fautes.append("permis, aucun bug n'est sorti")
     elif t_annonce is None:
         fautes.append("« {} » est sorti sans annonce".format(nom))
-    elif t_halte is None:
+    elif t_halte is None and not arrivee:
         fautes.append("« {} » est parti sans halte de sa route".format(nom))
-    elif not ANNONCE_MIN_S <= t_halte - t_annonce <= ANNONCE_MAX_S:
+    elif t_halte is not None and not ANNONCE_MIN_S <= t_halte - t_annonce <= ANNONCE_MAX_S:
         fautes.append("annoncé {:.1f} s avant au lieu de 2 s".format(t_halte - t_annonce))
     if fautes:
         return False, " ; ".join(fautes)
+    if t_halte is None:
+        return None, "« {} » est parti après une manœuvre finie, sans halte à juger".format(nom)
     return True, "rien éteint ni sous « stop » ; « {} » seul, annoncé {:.1f} s avant".format(nom, t_halte - t_annonce)

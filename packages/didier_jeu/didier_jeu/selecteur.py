@@ -1478,7 +1478,7 @@ class Selecteur:
     def _couper_bug_a_la_main(self, raison: str, now: float) -> None:
         b = self.bugs.a_la_main(now)
         if b is not None:
-            self.bugs.coupe()
+            self.bugs.coupe(now)
             self.sorties.append(("animation", False))
             self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
 

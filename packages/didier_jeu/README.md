@@ -148,7 +148,7 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
   - *Posé sur sa route* (T238) : sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow`
     (`route_driver`, « held »), au-dessus des séquences au mux : un bug y jouerait sans ses roues, et la halte y est
     refusée (`arret_pose`). Il n'en choisit donc aucun, et celui de la page est coupé dès qu'il est vu ; le journal du
-    jeu le dit sur la page (« sa route retient ses roues : dire GO ou attendre qu'il reparte »). Rien ne lève l'arrêt.
+    jeu le dit sur la page (« sa route retient ses roues : dire GO (impro allumée, il peut repartir seul) »). Rien ne lève l'arrêt.
     Un geste arrêté par un « stop » n'est pas ce cas : la route est alors quittée (étude §11.3).
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
