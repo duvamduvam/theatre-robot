@@ -42,7 +42,7 @@ ARRET_ROUTE_S = 1.0           # B8 : en route, à zéro en moins de 1 s
 COUPURE_ROUES_S = 0.5         # B6, R4, R5 : roues à zéro
 REPRISE_MAX_S = 45.0          # repart seul : reprise tirée entre 10 et 40 s, et sa marge
 TOL_CONSIGNE_S = 0.5          # B9 : la consigne part à l'heure
-VITESSE_BASE_S = 0.1          # base de temps (sim) d'une vitesse dérivée
+VITESSE_BASE_NS = 100_000_000  # base de temps (0,1 s de sim) d'une vitesse dérivée
 STOP_AVANT_PILOTE_S = 1.5     # bug.STOP_AVANT_S et sa marge : avant de lancer, après un ordre
 TROU_MAX_S = 0.5              # positions plus vieilles que ça au bout d'une fenêtre : pas mesuré
 DELAI_REPOS_FIN_S = 1.5       # B5 : après la fin, le temps de ramener les bras
@@ -213,6 +213,17 @@ def vitesse_entre(avant, apres, dt_s):
     cap = math.radians(apres[2])
     vx = ((apres[0] - avant[0]) * math.cos(cap) + (apres[1] - avant[1]) * math.sin(cap)) / dt_s
     return vx, math.radians((apres[2] - avant[2] + 180.0) % 360.0 - 180.0) / dt_s
+
+
+def vitesse_derivee(traces, t_ns, pose):
+    """Ajoute `pose` (x, y, cap°), datée `t_ns` de SIM, et rend son (vx, w) sur VITESSE_BASE_NS ; None tant
+    que la base manque. Temps ENTIERS : en secondes flottantes, 0,1 s tombait souvent juste sous la base et
+    16 positions sur 20 étaient perdues, selon l'heure de la sim (T205)."""
+    traces.append((t_ns, pose))
+    while len(traces) > 2 and traces[1][0] <= t_ns - VITESSE_BASE_NS:
+        traces.pop(0)
+    dt = t_ns - traces[0][0]
+    return vitesse_entre(traces[0][1], pose, dt * 1e-9) if dt >= VITESSE_BASE_NS else None
 
 
 def cap_deplie(poses):

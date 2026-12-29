@@ -122,6 +122,16 @@ def test_vitesse_entre_et_cap_deplie():
     assert v.cap_deplie([(0, 0, 0, c) for c in (170.0, -170.0, -10.0, 110.0, -130.0)]) == [0.0, 20.0, 180.0, 300.0, 420.0]
 
 
+
+@pytest.mark.parametrize("debut_s", [10, 70, 130, 200, 1030])
+def test_chaque_position_donne_une_vitesse_quelle_que_soit_l_heure_de_la_sim(debut_s):
+    """T205 : à 130 s de sim, 4 positions sur 20 seulement donnaient une vitesse (arrondi des secondes)."""
+    traces = []
+    rendues = [v.vitesse_derivee(traces, debut_s * 10**9 + i * 50_000_000, (0.01 * i, 0.0, 0.0)) for i in range(400)]
+    assert rendues[:2] == [None, None]
+    assert [r[0] for r in rendues[2:]] == pytest.approx([0.2] * 398)
+    assert len(traces) == 3
+
 def test_l_essieu_du_banc_est_celui_de_la_sim():
     conf = (SIM / "robot" / "corps_sur.yaml").read_text(encoding="utf-8")
     assert "x_essieu: {:.2f}".format(v.X_ESSIEU_M) in conf
