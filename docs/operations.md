@@ -1278,6 +1278,12 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 expressions, prises de parole). **Éteint au démarrage**, après tout arrêt d'urgence ou verrou du corps sûr, et dès que
 plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'arrête pas les roues : c'est le STOP. Éteint
 pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le relance. Les boutons des bugs marchent dans tous les cas.
+Éteindre pendant qu'il s'approche de quelqu'un de lui-même : il finit l'étape en cours (1 m au plus) et s'arrête là ;
+pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit ; la réponse promise à quelqu'un
+est dite quand même. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
+**Sur le vrai robot, le sélecteur de jeu (`jeu_node`) ne tourne pas** (il refuse tout domaine autre que 43) : personne n'y
+publie `jeu/impro_state`, donc l'impro y vaut éteinte et **Didier ne prend plus la parole de lui-même**. Il répond toujours
+quand on lui parle. Le sélecteur mort ou figé en sim : même effet en 3 s.
 Lancé pendant qu'il roule, un bug arrête Didier, seul ou par le bouton, puis bouge ses roues ; il repart seul après.
 Bouger le curseur de vitesse pendant un bug le coupe, vers 0 comme ailleurs (un seul cran de 0,05 ne compte pas, sauf
 pour arriver à 0) ; s'il avait quitté sa route et que le curseur n'est pas à 0, elle repart. Curseur à 0 :
@@ -1626,11 +1632,12 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   `test_reglages.py`.
 
 **Vérification rejouable** (dans le conteneur `monde`, les commandes ci-dessus
-lancées ; ≈ 16 min ; le script fait lui-même la mise en route et échoue s'il
+lancées ; ≈ 17 min ; le script fait lui-même la mise en route et échoue s'il
 ne lit pas `route_state`) :
 `docker exec didier-sim-monde bash /home/ros2_ws/validate-jeu-a1.sh`.
 Le script contient sa propre perception scriptée et joue la console et la bouche ;
-il rend T1-T7 (spec §6) et un code de retour. La séance Chantiers est vérifiée par
+il rend T1-T7 (spec §6) et un code de retour. T2 vérifie aussi que l'impro reste
+allumée tout le jeu, puis qu'éteinte à la fin elle ne laisse passer aucune initiative en 60 s. La séance Chantiers est vérifiée par
 `validate-rehearsal-chantiers.sh` (V-R3), elle aussi avec le sélecteur depuis L5-3 ; ses
 verdicts sur les lubies du scénario sont supprimés avec elles (L5-3b, `docs/tickets.md`, T55).
 
@@ -1924,7 +1931,7 @@ aucun casque ; une vraie veille qui tourne rend l'épreuve « banc faux ») → 
 — relance retenue, Didier immobile — puis GO, couverture des pannes ; épreuve `pannes`)**
 → sim relancée sur `chantiers`, régisseur (`monde`) + regard (`robot`) puis
 `validate-rehearsal-chantiers.sh` (V-R3) → sim relancée, `validate-jeu-a1.sh` (A1) → sim relancée,
-`validate-bugs.sh` (BUGS, 73 verdicts ≈ 14 min, épreuve `bugs`, ci-dessous) → sim relancée
+`validate-bugs.sh` (BUGS, 73 verdicts ≈ 16 min, épreuve `bugs`, ci-dessous) → sim relancée
 AVEC LA TÊTE, `validate-conversation.sh` (CONV, 16/11, ci-dessous). La chaîne roues n'est plus
 lancée par la fumée : elle fait partie du bringup du robot (corps sûr compris). ≈ 80-85 min.
 
@@ -1936,8 +1943,10 @@ fichiers. Les roues se jugent sur `cmd_vel` (la consigne finale des moteurs) et 
 dérivée des positions de `ground_truth/odom` ; « à zéro » = 0,03 m/s et 0,05 rad/s au plus.
 
 - **B7** d'abord (les bugs joués ensuite compteraient dans sa limite de 3 par quart d'heure), Didier sur sa
-  route : rien ne sort interrupteur éteint puis sous le « stop » de David (20 s chacun) ; après « go » un
-  bug sort seul (200 s au plus), annoncé 2 s avant sa halte.
+  route : impro éteinte, aucune initiative en 60 s (séquence, lubie, approche, bug, geste, parole spontanée ;
+  l'ennui est plein en 10 s, plusieurs manqueraient) ; allumée sous le « stop » de David, aucun bug en 20 s ;
+  après « go » un bug sort seul (200 s au plus), annoncé 2 s avant sa halte. Le bug seul suivant (3 min après) est
+  coupé en plein pivot par « off » : roues à zéro en 0,5 s, puis 60 s sans reprise ni initiative.
 - **B8**, deux fois (le bug parti seul, puis le plus court lancé de la page) : à zéro en moins de 1 s et
   avant le premier pivot, pivote vraiment (≥ 20°), repart seul en 45 s au plus.
 - Route éteinte, chaque fichier de `bugs-joues/` lancé par `animation` : **B1** cou ou bras ≥ 10° ; **B2**

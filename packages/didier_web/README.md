@@ -163,7 +163,9 @@ voit, durée, mention « vrai robot : après le protocole caméra », réplique 
 Didier (bugs, lubies, expressions, prises de parole), envoyé sur `jeu/impro` (`"on"` / `"off"`), sans effet
 sur les boutons de bugs ni sur les roues. Bleu allumé, jamais rouge. Le libellé dit `jeu/impro_state`, jamais
 le clic (jusqu'à 2 s de retard, le rythme du `state`), et la cause d'une extinction subie (« IMPRO ÉTEINTE ·
-arrêt d'urgence ») ; « ? » si le jeu est muet ou n'a rien dit, et le clic éteint alors. Le STOP général
+arrêt d'urgence ») ; « ? » si le jeu est muet ou n'a rien dit, et le clic éteint alors. Le clic n'allume que sur un état « éteint »
+affiché et sans autre demande en attente de confirmation (5 s) : allumer puis éteindre vite envoie `on` puis `off`.
+Le STOP général
 (`stop_all`, page `/`) l'éteint aussi, après les roues ; le gros STOP de la scène, non. `jeu/impro` est dans la
 liste blanche du pont sur le vrai robot aussi. Tests : `test/test_impro_page.py`.
 **Avis de David** (lot B2 bis, 25/12) : sous chaque bug, l'état (« pas encore vu », « garder », « à
