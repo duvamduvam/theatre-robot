@@ -52,6 +52,9 @@ DESIGNATE = 'designate'
 # `follow` : StringTime COMMANDE volatile, "on" | "off" (JSON ou brut), lue par person_follower. Écrite
 # par la page scène en SIM SEULEMENT (whitelist de répétition du pont web).
 FOLLOW = 'follow'
+# StringTime COMMANDE volatile, "on" | "off", lue par route_driver (didier_rehearsal.contracts.ROUTE_CMD_TOPIC,
+# même chaîne gravée par test). Ici pour « suis-moi » dit ou tapé (§3 ter) : chat_node n'y écrit que "off".
+ROUTE = 'route'
 # StringTime LATCHÉ (qos.latched() des DEUX côtés), écrit par person_follower SEUL, brut comme
 # `route_state` : "on" | "off" | "attente" (demande gardée 5 s au plus, le temps que la route soit coupée),
 # l'état réel du suivi — la page montre cet état, jamais le dernier clic.

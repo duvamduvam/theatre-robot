@@ -233,6 +233,22 @@ def trusted_mic_from_env(environ=os.environ):
     raise ValueError(f"{TRUSTED_MIC_ENV}={raw!r} : attendu {'/'.join(_MOVE_TRUE + _MOVE_FALSE)}")
 
 
+# « Suis-moi » dit ou tapé (docs/spec-suiveur-sim.md §3 ter) : chat_node publie `route` « off » et
+# `follow` « on », et Didier roule derrière la personne. Posée par le compose de la sim seulement.
+SUIVI_ENV = "CHAT_SUIVI"
+
+
+def suivi_enabled_from_env(environ=os.environ):
+    """True ssi CHAT_SUIVI vaut 1/true/on/oui ; False si absente/vide ou
+    0/false/off/non ; ValueError sinon (même tolérance que CHAT_MOUVEMENT)."""
+    raw = environ.get(SUIVI_ENV, "").strip().lower()
+    if raw == "" or raw in _MOVE_FALSE:
+        return False
+    if raw in _MOVE_TRUE:
+        return True
+    raise ValueError(f"{SUIVI_ENV}={raw!r} : attendu {'/'.join(_MOVE_TRUE + _MOVE_FALSE)}")
+
+
 def camera_is_partner_from_env(environ, partner):
     """True ssi la personne vue par la caméra EST le partenaire de jeu :
     ROS_DOMAIN_ID lu comme la simulation (43, D12) ET un partenaire défini.
@@ -290,6 +306,15 @@ def chat_env_overrides(environ=os.environ):
             f"réservé au domaine {DOMAINE_SIM} (banc au casque) — gate conservé")
         trusted = False
     overrides["chat_mic_trusted"] = trusted
+    # « Suis-moi » : même garde-fou de domaine, et jamais sans le mouvement à la voix — un « stop » dit
+    # ou tapé ne partirait pas (on_move absent) : Didier suivrait sans qu'on puisse l'arrêter à la voix.
+    suivi = suivi_enabled_from_env(environ)
+    if suivi and not (est_sim(domain) and move):
+        warnings.append(
+            f"{SUIVI_ENV} IGNORÉ : ROS_DOMAIN_ID={domain!r}, mouvement={move} — « suis-moi » est réservé au "
+            f"domaine {DOMAINE_SIM} (simulation), avec {MOVE_ENV}")
+        suivi = False
+    overrides["chat_suivi_enabled"] = suivi
     return overrides, warnings
 
 
@@ -510,6 +535,9 @@ config = {
     # Mouvement à la voix (répétition seulement, domaine 43 seulement, cf.
     # move_enabled_from_env et chat_env_overrides).
     "chat_move_enabled": False,
+
+    # « Suis-moi » dit ou tapé (simulation seulement, cf. suivi_enabled_from_env).
+    "chat_suivi_enabled": False,
 
     # Parole branchée sur le metteur en scène intérieur (cf.
     # reflection_enabled_from_env et didier_vision/ai/reflection_contract.py).

@@ -71,7 +71,7 @@ TOPICS_TELECOMMANDE = {"TICKET": "ticket", "CMD_VEL_REMOTE": "cmd_vel_remote"}
 TOPICS_ROUES = {"ROUES_BATTEMENT": "roues/battement"}
 # Robot suiveur en sim (spec-suiveur-sim.md §3).
 TOPICS_SUIVI = {"FOLLOW": "follow", "FOLLOW_STATE": "follow_state",
-                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state"}
+                "FOLLOW_INFO": "follow_info", "ROUTE_STATE": "route_state", "ROUTE": "route"}
 CLES = {
     "A": "A", "ANGLO": "anglo", "AUDIOS": "audios", "B": "B", "BACKWARD": "backward",
     "BRIGHTNESS": "brightness", "COLOR": "color", "DEFAULT": "default", "DEVICES": "devices",

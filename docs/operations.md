@@ -1477,6 +1477,12 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      verrouillé, 10 s sans voir le personnage (hors rotation : le compte repart de zéro quand elle finit) et
      30 s sans l'avoir vu une fois, rotation comprise, le coupent aussi : recliquer « Suis-moi ». Choisir
      « Webcam PC » le coupe, et le refuse au départ : Didier ne suit que par sa propre caméra.
+     **Dit ou tapé** (T230) : « suis-moi », « suivez-moi » ou « tu me suis » font comme le bouton ; « ne me suis
+     plus » et « arrête de me suivre » coupent le suivi. La phrase ne doit contenir que ça (« Didier », « allez »,
+     « s'il te plaît » sont admis) : une question ou un mot de plus, et c'est une phrase ordinaire. Un STOP donné
+     après l'ordre l'annule, même si Didier parlait encore : redire « suis-moi ». Dit pendant que Didier parle,
+     l'ordre ne part pas : attendre qu'il se taise, ou le taper. Sim seulement (`CHAT_SUIVI`, surcouches banc et
+     tête, avec `CHAT_MOUVEMENT`).
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.

@@ -78,7 +78,7 @@ bouche) : `llm_stream.Tour.resultat(phrase)` pour un geste du tour, et le tour d
 |---|---|---|
 | `DIDIER_VISION_DATA_DIR` | `/home/ros2_ws/src/vision/` (barre finale ajoutée si absente ; vide = défaut) | les compose ARM/x86 (valeur = le défaut) ; `test/conftest.py` → `legacy/dadou_vision_ros/` |
 | `ROBOT_NAME` | `didier` | les compose (namespace des nœuds, lot L1b) |
-| `CHAT_*` (`CHAT_VAD_FACTOR`, `CHAT_WHISPER_MODEL`, `CHAT_PARTENAIRE`, `CHAT_MOUVEMENT`, `CHAT_REFLEXION`, `CHAT_LLM_MODEL`) | absentes = réglages du robot | le compose x86 (banc PC) seulement ; lues au démarrage de `chat`, détail dans `vision_config.py` |
+| `CHAT_*` (`CHAT_VAD_FACTOR`, `CHAT_WHISPER_MODEL`, `CHAT_PARTENAIRE`, `CHAT_MOUVEMENT`, `CHAT_SUIVI`, `CHAT_REFLEXION`, `CHAT_LLM_MODEL`) | absentes = réglages du robot | le compose x86 (banc PC) seulement ; lues au démarrage de `chat`, détail dans `vision_config.py` |
 
 La racine remplace l'ancien calcul « parent du dossier du package » (qui cassait en install-space :
 symlinks provisoires `install/vision/.../conf` et `medias`, devenus inutiles). **La voix** :
