@@ -719,3 +719,8 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   locuteurs à Yaoundé, 125 à Libreville (Cameroun, Tchad, Congo, Gabon), 23 à
   Niamey. FR-CMR (AfricanSpeech) écarté : licence payante. En parallèle,
   `voix_inventees.py` décrit trois voix camerounaises à Qwen3-TTS VoiceDesign.
+- **2026-12-29 (soir) — bill abandonné par David (« américain québécois »).**
+  Collecte africaine triée : douze extraits réels au son le plus propre, huit de
+  Yaoundé et quatre de la partie Libreville (pays exact non noté dans le corpus),
+  autant de gars que de filles. Genre deviné à la hauteur de la voix, âge non
+  renseigné : la jeunesse se juge à l'écoute. Restent le clonage et la mesure.
