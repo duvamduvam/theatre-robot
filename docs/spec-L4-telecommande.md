@@ -1111,6 +1111,21 @@ l'implémenteur s'arrête et le rapporte.
     `stop: 2` rend `["stop", "suivant"]` ; CRC faux : rien. **Mutants** : niveau au lieu de
     front, première trame comptée, `stop` après les autres, CRC non vérifié.
 
+    **Écrit en c-4** (branche `l4d1c-4` ; lectures de la spec, rien de re-tranché) : « ensemble » =
+    lus au même tic (`stop` passe devant une touche enfoncée une trame plus tôt et lue au même
+    appel) ; la première trame **valide** après chaque ouverture du port pose l'état, une trame
+    refusée ne le change pas ; « même `boot.py` » = un fichier du gant aux mêmes appels que celui des
+    faders (un test compare les deux) ; le vibreur est `ancien/vibrator.py`, posé tel quel ; le
+    clavier est celui du CODE de l'ancien (lignes GP6 à GP9, colonnes GP10 à GP12 ; son README dit
+    l'inverse). `AbsentMateriel` disparaît avec la dernière famille sans pilote (§13.8). **À savoir
+    pour E4** : STOP IMPRO reste sans effet ni bandeau (décision 16) — « l'écran dit l'action » ne
+    vaut pas pour lui ; les touches du gant n'écrivent rien au journal du nœud (T50 (1), T51).
+    **Relecture adverse de c-4, écrit** : décisions 77 (firmware, masque = tenues OU enfoncées depuis
+    la trame précédente, enfoncées remises à zéro à chaque échéance de trame, émise ou non) et 78
+    (`logique.py` : `stop` parmi les touches d'une lecture -> seul `stop` agit) ; `code.py` joué sur
+    l'hôte par `test_firmware_gant.py` (0 tape perdue sur cent phases à 20, 40 et 60 ms) ;
+    `calibrer.py gant` n'annonce le gant qu'après une trame valide (l'ancien firmware : arrêt en 3 s).
+
 ### 13.6 « Éteindre », T3, D40, D41
 
 58. **« Éteindre la télécommande »** : décision 40, inchangée (famille `hote`, écran de
@@ -1508,3 +1523,60 @@ relecture adverse.
     relecteurs (rafraîchissement, deux règles CSS, `jeu/intention` dans le `state`, accusé suivi avant
     le désarmement — N3). Les 17 mutants de la première version (accusé sur `corps/etat`) ne
     s'appliquent plus : leur code est parti.
+77. **Le gant retient tout appui jusqu'à la trame suivante** (décision de David du 04/12, relecture adverse
+    de c-4, amende la décision 57) : le masque émis est « touches tenues OU enfoncées depuis la
+    dernière trame ». Sans cela, un appui enfoncé puis relâché entre deux trames (50 ms) vibrait sans
+    jamais partir : 63 STOP perdus sur 100 à 20 ms, 23 à 40 ms, rejoués sur le firmware. Une tape,
+    même sèche, part au moins une fois ; le vibreur ne ment plus. Contrôle en E4 : dix STOP en tapes
+    sèches, comptés au PC.
+78. **Un STOP efface les autres touches du même tic** (décision de David du 04/12, relecture adverse de
+    c-4, précise la décision 57) : si `stop` arrive avec d'autres fronts dans la même lecture, seul
+    `stop` agit, les autres sont ignorés. Sans cela, STOP + SUIVANT au même tic faisait partir une
+    réplique (son et animation 5 s) juste après le STOP, et le bandeau « STOP envoyé » était écrasé.
+    **Complétée le 29/12** (relecture adverse de T219) : la règle ne tenait que dans un tic, SUIVANT 50 ms
+    après le STOP partait encore. Après TOUT STOP, du gant ou de l'écran, le gant ne fait que STOP pendant
+    `REBOND_MS` (1 s). Un désarmement sans STOP (onglet quitté, « Lâcher ») ne le fait pas taire.
+    **Touches suspectes** (seconde relecture du 29/12) : SUIVANT effleuré pendant ce silence, tenu, puis relâché
+    après lui en tremblant, partait encore. Toute touche vue enfoncée pendant le silence est ignorée jusqu'à
+    `REBOND_MS` après son relâchement ; elle seule, le silence du gant n'est pas prolongé. La touche de STOP
+    n'est jamais suspecte. Hors silence, l'anti-rebond ne change pas. Règles dans
+    `telecommande_core/filtre_gant.py`, pur.
+    **Touche collée** : enfoncée sans interruption depuis 5 s (`COLLE_MS`), elle est dite au bandeau tant que ça
+    dure, « bouton N collé » ou « STOP du gant collé : STOP à l'écran » (collé, il n'envoie plus rien) ; un
+    bandeau plus récent et « STOP non reçu » passent devant. Conduire n'a pas de bandeau : c'est dit sur la
+    ligne du compte à rebours, quand elle est libre. Aucun effet sur l'envoi des STOP.
+79. **Les boutons du gant se réassignent à l'écran** (demande de David du 29/12, T219 ; amende les décisions
+    50 et 57) : des touches du gant manquent ou tremblent (T53), et refaire `calibrer.py gant` puis déployer
+    pour chacune est trop long.
+    - **Table incomplète admise** : `stop` obligatoire avec un port, les autres facultatives. S'ajoutent aux
+      cinq actions `coupe`, `haut`, `bas` et `bug`, qui ont un sens sans regarder l'écran. Jamais armer,
+      lâcher, GO, éteindre ni un onglet.
+    - **À l'écran** : Réglages, « Boutons du gant », une action, un appui. Le premier front est retenu et
+      n'exécute rien ; ensuite, le gant ne fait que STOP pendant 1 s, et le bouton retenu est ignoré jusqu'à 1 s
+      après son RELÂCHEMENT (touche suspecte, décision 78) : resté collé, il ne rend muet que lui. Le silence
+      est redaté au tic qui suit l'affectation : une carte SD lente l'aurait mangé. Une touche déjà prise change d'action, l'ancienne passe à « aucun », dit au bandeau.
+      Abandon : « Retour », ou 10 s après l'OUVERTURE de l'attente, qu'aucun contact ne prolonge ; le même
+      silence d'1 s suit l'expiration (un appui 50 ms trop tard ferait l'ancienne action), dite « abandonné,
+      rien de changé ». Gant débranché ou
+      muet : l'écran d'attente le dit.
+    - **Garde** : changer ou libérer un bouton est refusé pendant `REBOND_MS` après l'image qui montre la liste
+      ou l'attente, comme « Éteindre » : « Retour » touché deux fois tombait sur « Noter un bug ». STOP,
+      « Retour » et le gant n'en dépendent pas.
+    - **STOP** : son bouton n'est jamais retenu, il fait STOP et ferme l'attente, comme le STOP de l'écran.
+      Il change de bouton en DEUX appuis du même (un rebond, moins d'1 s après le relâchement, ne compte pas ;
+      un autre bouton recommence), et l'ancien reste STOP jusqu'au second. Il n'en est jamais privé. Manche armé, l'écran n'est pas atteignable : passer sur
+      Réglages désarme (« onglet quitté »).
+    - **Gardé** dans `gant.memoire` (JSON, dossier des journaux déjà monté), qui prime d'un bloc sur
+      `gant.touches`. Même règle de validation que le YAML ; refusé : la table du YAML, dit au
+      journal, au bandeau dès le démarrage jusqu'au premier contact, et dans la liste, tant qu'aucune table
+      neuve n'est en service, même pas gardée.
+      Écrit à côté puis renommé, sans `fsync` : il se ferait dans le fil du tic, qui porte le STOP. Une
+      coupure de courant dans les secondes qui suivent peut donc rendre l'ancienne table, jamais une moitié.
+    - **« Aucun »** n'est sous aucune action de la liste (second contact). La 5e ligne de Réglages descend à
+      y 218 : les boutons de la confirmation d'« Éteindre » passent de 62 à 36 px de haut, pour rester sous
+      toutes les lignes (décision 40).
+    - Tests : `test/test_boutons_gant.py`, 22 mutants, tous rouges ; 34 de plus avec la relecture du 29/12, 25 avec la seconde.
+80. **Pastille « SIM »** (relecture adverse de T219, 29/12) : la même télécommande conduit le vrai robot ou la
+    sim, et un redémarrage du Pi la rend au vrai robot en pleine séance. En domaine 43, « SIM » est en tête
+    de TOUS les écrans, à droite des onglets, hors de toute zone tactile ; rien en 42 ni ailleurs. Le nœud
+    passe son `ROS_DOMAIN_ID` à la logique (`theatre_contrats.domaine.est_sim`).

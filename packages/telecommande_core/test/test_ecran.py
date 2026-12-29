@@ -1,22 +1,23 @@
 """Le rendu et la table des zones (spec L4 §5) : une image de référence par écran de la maquette qui
-est dans L4a et L4b (10), plus la confirmation « Éteindre » (L4d-1c c-3, décision 58 : 11), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
+est dans L4a et L4b (10), plus la confirmation « Éteindre » (L4d-1c c-3, décision 58) et les deux des boutons du gant (décision 79 : 13), comparée AU PIXEL PRÈS ; la table des zones gravée, et testée contre ces images.
 Les références sont dans test/references/ (regénérées par `python3 test/vues.py`, relues à l'œil)."""
 import itertools
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 
 from telecommande_core import ecran
 from vues import REFERENCES, vues
 
-NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "eteindre", "armer", "conduite", "coupe")
+NOMS = ("jeu", "pret", "ordres", "cibles", "stop", "reglages", "fils", "eteindre", "boutons", "appui", "armer",
+        "conduite", "coupe")
 VUES = vues()
 PIED_ET_ONGLETS = [(0, 0, 60, 34, "onglet", "jeu"), (60, 0, 140, 34, "onglet", "ordres"),
                    (140, 0, 236, 34, "onglet", "conduire"), (236, 0, 336, 34, "onglet", "reglages")]
 
 
-def test_les_onze_ecrans():
-    assert set(VUES) == set(NOMS) and len(VUES) == 11
+def test_les_treize_ecrans():
+    assert set(VUES) == set(NOMS) and len(VUES) == 13
 
 
 @pytest.mark.parametrize("nom", NOMS)
@@ -27,9 +28,9 @@ def test_image_de_reference_au_pixel_pres(nom):
     assert obtenue.tobytes() == attendue.tobytes(), f"{nom} : le dessin a changé (python3 test/vues.py, relire à l'œil)"
 
 
-def test_les_onze_references_sont_toutes_differentes():
+def test_les_treize_references_sont_toutes_differentes():
     octets = {n: Image.open(REFERENCES / f"{n}.png").convert("RGB").tobytes() for n in NOMS}
-    assert len(set(octets.values())) == 11
+    assert len(set(octets.values())) == 13
 
 
 def test_le_rendu_est_pur():
@@ -99,14 +100,74 @@ def test_armer_n_est_jamais_sous_lacher():
 
 
 def test_zones_reglages_et_eteindre_gravees():
-    """Réglages : quatre lignes, la 4e ouvre la confirmation (décision 40) ; la confirmation : « Retour »
+    """Réglages : cinq lignes, la 4e ouvre la confirmation (décision 40), la 5e les boutons du gant (79) ; la confirmation : « Retour »
     et « Éteindre » côte à côte, en bas du corps (relecture adverse de c-3)."""
     assert ecran.zones(VUES["reglages"])[4:] == [
         (356, 262, 480, 320, "stop", None), (10, 40, 470, 74, "choisir", 0), (10, 76, 470, 110, "choisir", 1),
-        (10, 112, 470, 146, "choisir", 2), (10, 148, 470, 182, "choisir", 3)]
+        (10, 112, 470, 146, "choisir", 2), (10, 148, 470, 182, "choisir", 3),
+        (10, 184, 470, 218, "choisir", 4)]
     assert ecran.zones(VUES["eteindre"])[4:] == [(356, 262, 480, 320, "stop", None),
-                                                 (64, 194, 234, 256, "retour", None),
-                                                 (246, 194, 416, 256, "eteindre", None)]
+                                                 (64, 220, 234, 256, "retour", None),
+                                                 (246, 220, 416, 256, "eteindre", None)]
+
+
+def test_zones_des_boutons_du_gant_gravees():
+    """Décision 79 : neuf actions et « Retour » ; l'attente : « Retour » et « Aucun »."""
+    assert ecran.zones(VUES["boutons"])[4:] == [
+        (356, 262, 480, 320, "stop", None),
+        (10, 40, 236, 76, "reassigner", "stop"), (244, 40, 470, 76, "reassigner", "suivant"),
+        (10, 78, 236, 114, "reassigner", "c_est_moi"), (244, 78, 470, 114, "reassigner", "regard_libre"),
+        (10, 116, 236, 152, "reassigner", "stop_impro"), (244, 116, 470, 152, "reassigner", "coupe"),
+        (10, 154, 236, 190, "reassigner", "haut"), (244, 154, 470, 190, "reassigner", "bas"),
+        (10, 192, 236, 228, "reassigner", "bug"), (244, 192, 470, 228, "retour", None)]
+    assert ecran.zones(VUES["appui"])[4:] == [(356, 262, 480, 320, "stop", None),
+                                              (10, 192, 236, 256, "retour", None),
+                                              (244, 192, 470, 256, "liberer", None)]
+
+
+def test_aucun_n_est_sous_aucune_action_du_gant():
+    """Un second contact sur une action de la liste ne lui retire jamais son bouton."""
+    (ax0, ay0, ax1, ay1, *_), = [z for z in ecran.zones(VUES["appui"]) if z[4] == "liberer"]
+    actions = [z for z in ecran.zones(VUES["boutons"]) if z[4] == "reassigner"]
+    assert len(actions) == 9
+    for x0, y0, x1, y1, *_ in actions:
+        assert ax1 <= x0 or x1 <= ax0 or ay1 <= y0 or y1 <= ay0, (x0, y0, x1, y1)
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_la_pastille_sim_est_sur_chaque_ecran_hors_de_toute_zone(nom):
+    """T219 : la même télécommande conduit la sim ou le vrai robot. Rien d'autre que l'en-tête, à droite des
+    onglets, ne change : ni le STOP, ni une zone, ni le point de liaison."""
+    sans, avec = ecran.rendre(VUES[nom]), ecran.rendre({**VUES[nom], "sim": True})
+    assert (53, 182, 255) not in {c for _, c in sans.getcolors(maxcolors=480 * 320)}
+    assert avec.getpixel((345, 7)) == avec.getpixel((392, 27)) == (53, 182, 255)
+    assert ecran.zones({**VUES[nom], "sim": True}) == ecran.zones(VUES[nom])
+    x0, y0, x1, y1 = ImageChops.difference(sans, avec).getbbox()
+    assert 336 <= x0 and 0 <= y0 and x1 <= 457 and y1 <= 34
+
+
+def test_pastille_en_domaine_43_seulement():
+    from telecommande_core import logique
+    from telecommande_core.pilotes import sim
+    from vues import CONFIG
+    dit = {d: logique.Telecommande(sim.fabrique(CONFIG), CONFIG, None, domaine=d).vue(0)["sim"]
+           for d in ("43", "42", "0", "", None)}
+    assert dit == {"43": True, "42": False, "0": False, "": False, None: False}
+
+
+def test_le_bandeau_se_voit_aussi_sur_l_ecran_pret():
+    """L'écran du démarrage : la table du gant refusée s'y dit, entière."""
+    image = ecran.rendre({**VUES["pret"], "flash": "gant : réglage perdu, boutons d'origine"})
+    assert image.getpixel((15, 235)) == (251, 139, 36)
+    assert ecran._tronque("gant : réglage perdu, boutons d'origine", ecran._police("sans", 15, 700), 290) == (
+        "gant : réglage perdu, boutons d'origine")          # 290 px : l'écran Jeu, le plus étroit
+
+
+def test_les_consignes_de_l_attente_tiennent():
+    police = ecran._police("sans", 21, 700)
+    for texte in ("Appuie DEUX FOIS sur le même bouton", "Appuie sur le bouton du gant", "Bouton 10 : relâche, attends",
+                  "Bouton 10 : appuie ENCORE", "Le gant ne répond plus", "Gant débranché"):
+        assert police.getlength(texte) <= 460
 
 
 def test_eteindre_n_est_sous_aucune_ligne_de_reglages():
@@ -115,7 +176,7 @@ def test_eteindre_n_est_sous_aucune_ligne_de_reglages():
     « Éteindre »."""
     (ex0, ey0, ex1, ey1, *_), = [z for z in ecran.zones(VUES["eteindre"]) if z[4] == "eteindre"]
     lignes = [z for z in ecran.zones(VUES["reglages"]) if z[4] == "choisir"]
-    assert len(lignes) == 4
+    assert len(lignes) == 5
     for lx0, ly0, lx1, ly1, *_ in lignes:
         assert ex1 <= lx0 or lx1 <= ex0 or ey1 <= ly0 or ly1 <= ey0, (lx0, ly0, lx1, ly1)
 
@@ -134,7 +195,7 @@ def test_zones_pret_et_coupe_gravees():
 
 
 @pytest.mark.parametrize("nom, nombre", [("jeu", 14), ("pret", 6), ("ordres", 11), ("cibles", 11), ("stop", 11),
-                                         ("reglages", 9), ("fils", 11), ("eteindre", 7), ("armer", 6), ("conduite", 6),
+                                         ("reglages", 10), ("fils", 11), ("eteindre", 7), ("boutons", 15), ("appui", 7), ("armer", 6), ("conduite", 6),
                                          ("coupe", 6)])
 def test_nombre_de_zones_par_ecran(nom, nombre):
     assert len(ecran.zones(VUES[nom])) == nombre

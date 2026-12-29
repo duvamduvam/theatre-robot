@@ -69,6 +69,8 @@ services:
       - QT_X11_NO_MITSHM=1
       - XAUTHORITY=${XAUTHORITY:-/tmp/.docker.xauth}
       - ROS_DOMAIN_ID=43
+      # Le port du pont web (service robot) : les épreuves validate-*.sh jouées ici l'appellent.
+      - WEB_PORT=${WEB_PORT:-8765}
       # Fast DDS en UDP SEUL (21/11) : voir l'en-tête « Transport ».
       - FASTDDS_BUILTIN_TRANSPORTS=UDPv4
       # Nom du robot = namespace ROS ABSOLU de tous les nœuds (lot L1b) : /didier/… par défaut.

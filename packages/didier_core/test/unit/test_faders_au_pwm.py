@@ -43,10 +43,15 @@ class Famille:
     qu'on lui donne (les pilotes `sim` du paquet tirent theatre_gabarit, hors des dépendances du cœur)."""
     def __init__(self):
         self.positions = []
+        self.touches = {}       # le gant : aucune touche, donc aucune enfoncée
+        self.refusee = False
 
     def lire(self):
         lu, self.positions = self.positions, []
         return lu
+
+    def tenues(self):
+        return []
 
     def afficher(self, vue):
         pass

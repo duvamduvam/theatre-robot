@@ -535,7 +535,8 @@ def test_onglets_et_reglages():
     assert tc.vue(1500)["corps"]["lignes"] == [{"label": "Fil", "val": "didier20_bis >"},
                                                {"label": "Vitesse manuelle", "val": "60 %"},
                                                {"label": "Luminosité du visage", "val": "—"},
-                                               {"label": "Éteindre la télécommande", "val": ">", "danger": True}]
+                                               {"label": "Éteindre la télécommande", "val": ">", "danger": True},
+                                               {"label": "Boutons du gant", "val": ">"}]
     for attendu in (80, 100, 20, 40, 60):
         tc.action("choisir", "ecran", 1, 1500)
         assert tc.vitesse == attendu
@@ -661,12 +662,21 @@ def test_toucher_sim_valide_ses_entrees():
 
 def test_le_gant_agit_par_son_nom():
     tc, sorties, pilotes = faire()
-    pilotes.gant.lire = lambda: ["suivant", "stop_impro", "stop", "c_est_moi", "regard_libre"]
+    pilotes.gant.lire = lambda: ["suivant", "stop_impro", "c_est_moi", "regard_libre"]
     tc.tic(0)
     assert [(t, v) for t, v, _ in sorties if t != "jeu/console"][:2] == [
         ("audio", "didier20/long.mp3"), ("animation", "move-speak")]
-    assert ("jeu/console", {"cmd": "stop"}, 0) in sorties
     assert [v for t, v, _ in sorties if t == "designate"] == ["on", "off"]
+
+
+def test_d78_un_stop_du_gant_efface_les_autres_touches_du_meme_tic():
+    """Décision 78 : STOP lu avec d'autres touches au même tic -> seul STOP agit (avant : la réplique de
+    SUIVANT partait juste après, et « STOP envoyé » était écrasé au bandeau)."""
+    tc, sorties, pilotes = faire()
+    pilotes.gant.lire = lambda: ["stop", "suivant", "c_est_moi", "regard_libre"]
+    tc.tic(0)
+    assert [(t, v) for t, v, _ in sorties] == [("animation", False), ("jeu/console", {"cmd": "stop"}), ("audio", "stop")]
+    assert tc.vue(0)["flash"] == "STOP envoyé"
 
 
 # ---------------------------------------------------------------- l'état publié
