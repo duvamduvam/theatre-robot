@@ -55,8 +55,8 @@ vers 4 m. Suiveur lancé à la main : il a roulé 6,9 m derrière le personnage,
    `follow off` avec le zéro de `cmd_vel_web`, en répétition seulement.
 9. La logique de conduite (`follow_control.py`), ses plafonds et le corps sûr ne changent pas.
 10. **La personne suivie est verrouillée**, sauf si « regard libre », « c'est moi » ou un changement de caméra
-   la libère en route (T237) : au départ du suivi, le nœud publie `designate` « on » (la vision
-   garde la personne la plus centrée), et « off » à la coupure. Mesuré le 29/12 avec le personnage de 1,88 m :
+   la libère en route (T237) : au départ du suivi, le nœud publie `designate` à l'azimut de David (§3 bis,
+   règle 2), et « off » à la coupure. Mesuré le 29/12 avec le personnage de 1,88 m :
    vu de 1,5 à 8 m, mais à 4 m, de face et de dos, la vision prenait un passant ; verrouillé, il est tenu
    jusqu'à 11,5 m, et Didier l'a suivi sur 7 m, virage compris (0,25 m/s au plus, arrêt à 4,6 m).
 
@@ -71,11 +71,15 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
 
 1. **Se tourner vers lui.** Suivi actif et David hors de l'axe (écart de cap > 20°) : rotation sur place vers
    lui, au plus court, avance NULLE, vitesse bornée par `max_ang`. Fini sous 10° (hystérésis).
-2. **Ne désigner qu'une fois face à lui**, puis n'accepter une boîte que si son azimut est celui attendu
+2. **Ne désigner qu'une fois face à lui, et à SON azimut** (T241) : `designate` = `{"azimut": x}`, l'azimut attendu
+   de David à cet instant. La vision prend la personne la plus proche de cet azimut, à 0,3 au plus ; s'il n'y a personne là, elle
+   attend et ne choisit personne d'autre. Avant, elle prenait la plus centrée : un passant plus centré que David était
+   repris sans fin. Ensuite, n'accepter une boîte que si son azimut est celui attendu
    pour David (cap relatif et champ réel de la caméra), à une tolérance écrite et testée. Une autre boîte est
    ignorée : elle ne fait ni avancer, ni tourner, ni durer le suivi.
-3. **Mauvaise personne tenue 1 s** alors que David est dans l'axe : `designate` « off » puis « on », une fois
-   par seconde au plus.
+3. **Mauvaise personne tenue 1 s** alors que David est dans l'axe : `designate` « off », puis de nouveau l'azimut de
+   David à cet instant, une fois par seconde au plus.
+   Une boîte admise mais restée 1 s à plus de 0,1 de l'azimut de David compte aussi : même remède (T241).
 4. **Position de David ou cap de Didier absents ou vieux de plus de 2 s : le suivi ne roule pas** et se coupe
    par la règle 7. Jamais de repli sur « la personne la plus centrée ». Âge jugé à la réception, horloge du nœud.
 5. Les règles 3 à 8 du §3 priment sur la rotation : tout STOP la coupe aussi, avec le zéro franc.
@@ -87,7 +91,7 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
    « il est assez près », ou la cause de la dernière coupure ou du dernier refus.
 
 8. **Précisions du 29/12, après le codage.** (a) À chaque départ et avant CHAQUE désignation, Didier tourne
-   jusque sous 10°, même parti d'un écart de 10 à 20° : sinon un passant plus centré est repris sans fin. Le
+   jusque sous 10°, même parti d'un écart de 10 à 20° (posé contre un passant plus centré, avant T241 ; gardé). Le
    seuil de 20° ne vaut qu'une fois David tenu. (b) Le compte des 10 s sans voir David est suspendu pendant la
    rotation, et repart de zéro à sa fin ; une rotation de plus de 20 s d'affilée coupe le suivi (« il n'arrive pas à
    se tourner vers toi »). Les rotations qui s'enchaînent sans qu'une seule boîte de David soit acceptée se cumulent

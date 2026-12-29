@@ -1154,7 +1154,7 @@ David le 06/11**).
 
 ## Suivi de personne aux roues
 
-**29/12, branche `robot-suiveur` ([`spec-suiveur-sim.md`](spec-suiveur-sim.md), sim seulement)** : « Suis-moi » sur la page scène, personnage au clavier vu de Didier, jamais suivi et route ensemble, tout STOP coupe ; il se tourne vers David et ne suit que lui (§3 bis, par sa position, connue en sim seulement). Essais en sim réussis et première séance avec David le 29/12 (T241, T242 ouverts). Vrai robot : relecture adverse et protocole caméra d'abord.
+**29/12, branche `robot-suiveur` ([`spec-suiveur-sim.md`](spec-suiveur-sim.md), sim seulement)** : « Suis-moi » sur la page scène, personnage au clavier vu de Didier, jamais suivi et route ensemble, tout STOP coupe ; il se tourne vers David et ne suit que lui (§3 bis, par sa position, connue en sim seulement). Essais en sim réussis et première séance avec David le 29/12 (T242 corrigé ; T241 codé, à voir en sim). Vrai robot : relecture adverse et protocole caméra d'abord.
 Le soir, branche `suis-moi-voix` (T230) : « suis-moi » et « ne me suis plus » dits ou tapés font comme le bouton ; deux
 relectures adverses, vu en sim au clavier, reste à le dire au micro.
 

@@ -319,6 +319,9 @@ def test_le_stop_de_la_console_est_celui_du_pont_et_de_la_telecommande():
         "jeu/console", "rehearsal/chat_move", "rehearsal/cmd", "corps_sur/etat")
 
 
+DEVANT = '{"azimut": -0.0}'      # `designate`, David pile dans l'axe
+
+
 def _designations(noeud):
     return [p for t, p in noeud.publies if t == "designate"]
 
@@ -334,14 +337,23 @@ def test_le_suivi_verrouille_la_personne_d_en_face_et_la_rend_a_la_coupure(suive
     _recevoir(suiveur, "follow", '"on"')
     _recevoir(suiveur, "route_state", "off")
     _tick(suiveur)
-    assert _designations(suiveur) == ["on"]
+    assert _designations(suiveur) == [DEVANT]
     _recevoir(suiveur, "follow", '"on"')
     _tick(suiveur, 5)
-    assert _designations(suiveur) == ["on"]                 # répété : jamais une autre personne en route
+    assert _designations(suiveur) == [DEVANT]                 # répété : jamais une autre personne en route
     _recevoir(suiveur, "jeu/console", '{"cmd": "stop"}')
-    assert _designations(suiveur) == ["on", "off"]
+    assert _designations(suiveur) == [DEVANT, "off"]
     _recevoir(suiveur, "follow", '"off"')
-    assert _designations(suiveur) == ["on", "off"]          # déjà coupé : « c'est moi » du gant reste en place
+    assert _designations(suiveur) == [DEVANT, "off"]          # déjà coupé : « c'est moi » du gant reste en place
+
+
+@pytest.mark.parametrize("degres, azimut", [(5.0, -0.1516), (-5.0, 0.1516)])
+def test_david_est_designe_la_ou_il_est_a_gauche_negatif(suiveur, degres, azimut):
+    """T241 : pas « la personne la plus centrée », qui peut être un passant."""
+    _demander(suiveur)
+    _tick(suiveur, 1, degres)
+    (message,) = _designations(suiveur)
+    assert json.loads(message) == {"azimut": pytest.approx(azimut, abs=0.0001)}
 
 
 # ---------------------------------------------------------------- suivre David, pas un passant (§3 bis)
@@ -376,7 +388,7 @@ def test_david_derriere_il_se_tourne_sans_avancer_puis_le_designe_et_le_suit(sui
     assert _designations(suiveur) == []
     _tick(suiveur, 3, 0.0)
     assert _roues(suiveur)[5:] == [(0.0, 0.0), (0.05, 0.0), (0.1, 0.0)]   # zéro franc, puis la caméra conduit
-    assert _designations(suiveur) == ["on"]
+    assert _designations(suiveur) == [DEVANT]
 
 
 def test_david_a_droite_il_tourne_a_droite(suiveur):
@@ -588,7 +600,7 @@ def test_un_passant_ne_fait_ni_avancer_ni_tourner_ni_durer_le_suivi(suiveur):
     assert _roues(suiveur) == [(0.0, 0.0)]                  # le zéro de la coupure
     assert _etats(suiveur) == ["off", "on", "off"]
     # Désigné, puis redésigné chaque fois que le passant est tenu 1 s, rendu à la coupure.
-    assert _designations(suiveur) == ["on"] + ["off", "on"] * 9 + ["off"]
+    assert _designations(suiveur) == [DEVANT] + ["off", DEVANT] * 9 + ["off"]
     assert _infos(suiveur) == ["", "il ne te voit pas", "suivi coupé : personne perdue depuis 10 s"]
 
 
