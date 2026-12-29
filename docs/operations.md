@@ -1280,8 +1280,10 @@ plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'a
 seulement les roues que Didier bouge de lui-même sur place (bug, pivot d'une lubie), jamais un ordre de David. Éteint
 pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le relance. Les boutons des bugs marchent dans tous les cas.
 Éteindre pendant qu'il s'approche de quelqu'un de lui-même : il finit l'étape en cours (1 m au plus) et s'arrête là ;
-pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit ; la réponse promise à quelqu'un
-est dite quand même. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
+pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit, même pendant un bug qu'il a lancé
+seul ; un bug lancé du bouton garde toutes ses phrases. La réponse promise à quelqu'un est dite quand même, après la
+séquence en cours s'il y en a une. Elle est perdue si on parle à Didier avant (T225), s'il ne peut pas la dire dans
+les 8 s où l'écoute est libre, ou si le chat est éteint. Cliquer deux fois vite allume puis éteint : au doute, la page éteint.
 **Sur le vrai robot, le sélecteur de jeu (`jeu_node`) ne tourne pas** (il refuse tout domaine autre que 43) : personne n'y
 publie `jeu/impro_state`, donc l'impro y vaut éteinte et **Didier ne prend plus la parole de lui-même**. Il répond toujours
 quand on lui parle. Le sélecteur mort ou figé en sim : même effet en 3 s.
