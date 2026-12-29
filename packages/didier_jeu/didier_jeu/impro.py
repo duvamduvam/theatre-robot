@@ -9,14 +9,16 @@ Contrat : theatre_contrats.impro ; pourquoi : docs/etudes/etude-improvisation.md
 - ÉTEINDRE coupe ce que Didier a lancé (expression, bug, lubie pas encore arrêtée, son approche en plusieurs
   étapes) et ce qu'il proposerait. Restent : les ordres de David (« joue avec » compris), les gestes de la bouche,
   le stop et le go relayés, le regard vers une personne, la séquence que David a lancée.
-- LES ROUES : ni stop, ni go, ni verrou d'ici. Une route en cours continue ; un geste de Didier déjà confié au
-  régisseur (pivot de lubie, étape d'approche) va à son terme, sans étape suivante. S'il s'est arrêté de
-  lui-même, il RESTE arrêté : sa reprise tombe (`retient`), c'est David qui dit go.
+- LES ROUES : ni go ni verrou d'ici, et un seul stop, d'origine « didier » : celui du pivot de SA lubie, qui roule ou
+  vient d'être demandé (`_pivot_de_lubie` ; jamais un ordre de David). Une route en cours continue ; une étape
+  d'approche déjà confiée au régisseur va à son terme, sans la suivante. S'il s'est arrêté de lui-même, il RESTE
+  arrêté : sa reprise tombe (`retient`), c'est David qui dit go.
 """
+from theatre_contrats import corps_etat
 from theatre_contrats import impro as contrat
 
 from didier_jeu import bug
-from didier_jeu.relais import DIDIER
+from didier_jeu.relais import DAVID, DIDIER, STOP, marche
 from didier_jeu.scores import RIEN
 
 EXPRESSIONS = ("accueil", "spontanee")
@@ -85,12 +87,13 @@ class Impro:
     def retient(self, reprise: dict, now: float) -> bool:
         """Éteinte, l'arrêt qu'il a décidé de lui-même (`sienne` : ni la suite d'une demande de David, ni pour
         un bug que David a lancé) n'a plus de reprise. Un ordre de David que cet arrêt avait
-        suspendu garde la sienne : il lui est dû."""
+        suspendu garde la sienne : il lui est dû. Pendant un ordre de David, « dis go » serait faux (T222)."""
         if self.allumee or not reprise["sienne"] or reprise["ordre"] is not None:
             return False
         self.sel._desarmer_reprise(COUPEE)
-        self.sel.pourquoi_courant = f"{COUPEE} — dis go"
-        self.sel._publier_intention(now)
+        if self.sel.en_cours is None or self.sel.en_cours.origine != DAVID:
+            self.sel.pourquoi_courant = f"{COUPEE} — dis go"
+            self.sel._publier_intention(now)
         return True
 
     # ---------------------------------------------------------------- effets
@@ -117,6 +120,9 @@ class Impro:
 
     def _couper(self, now: float) -> None:
         sel, e = self.sel, self.sel.en_cours
+        if self._pivot_de_lubie():        # d'abord : un arrêt ne passe derrière rien
+            sel.sorties.append(("chat_move", marche(STOP, DIDIER)))
+            sel._journal("relais_stop", f"{COUPEE} : le pivot de sa lubie s'arrête", source="impro", origine=DIDIER)
         sien = e is not None and e.origine == DIDIER
         sequence = sel._sa_sequence       # même si un ordre de David a pris la place de son engagement
         if e is not None and e.candidat.action in EXPRESSIONS:
@@ -134,3 +140,14 @@ class Impro:
                 sel.sorties.append(("animation", False))
             else:                         # une autre est en scène : la sienne tombera si elle paraît
                 sel.bugs.annule_en_vol(sequence, now)
+
+    def _pivot_de_lubie(self) -> bool:
+        """Le pivot de sa lubie (toujours son initiative) roule, ou vient d'être demandé (le régisseur l'exécuterait après l'extinction). Il peut
+        rouler encore, l'engagement fini. Un stop, un go ou une Route OFF de David effacent la reprise de la
+        lubie, un déplacement engagé depuis roule à sa place : ce qui roule n'est alors plus elle."""
+        sel, e, rep = self.sel, self.sel.en_cours, self.sel.reprise
+        if rep is None or rep["genre"] != corps_etat.DIDIER_LUBIE or (e is not None and e.candidat.deplacement):
+            return False
+        roule = sel.manoeuvre.engagement if sel.route_state == "goto" else (
+            e if e is not None and e.stop_envoye and not e.accuse else None)
+        return roule is not None and roule.candidat.action == "lubie"

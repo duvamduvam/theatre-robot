@@ -52,8 +52,9 @@ lui-même, propositions du scénariste (`s_arreter` compris, code `impro_coupee`
 - **Éteindre coupe** tout de suite l'expression ou le bug qu'il a lancé, et annule une lubie pas encore arrêtée. Restent
   les ordres de David (« joue avec » compris), les gestes de la bouche, stop et go, le regard vers une personne, et la
   séquence que David a lancée.
-- **Les roues : rien.** Ni stop, ni go, ni verrou. La route continue ; ce que Didier avait déjà confié au régisseur
-  (pivot de lubie, étape d'approche, halte d'un bug) va à son terme, sans suite. S'il s'était arrêté de lui-même, il
+- **Les roues : un seul stop**, d'origine `didier`, celui du pivot de sa lubie (il roule, ou vient d'être demandé) ; jamais
+  sur un ordre de David. Ni go, ni verrou. La route continue ; une étape d'approche ou la halte d'un bug, déjà confiée au
+  régisseur, va à son terme, sans suite. S'il s'était arrêté de lui-même, il
   reste arrêté, sans reprise : la page dit « impro coupée — dis go ». Après « regarde » ou un geste demandé par
   David, il repart seul comme avant.
 

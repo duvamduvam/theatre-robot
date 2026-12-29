@@ -4,7 +4,8 @@ Valeurs et instants GRAVÉS (ticks de 0,1 s, vrais réglages). Mutations contrô
 allumée au démarrage ; délai de 3 s porté à 30 ; e_stop ignoré ; verrou du corps sûr ignoré ; « on » accepté sans
 battement ; coupure d'une expression retirée ; « joue avec » compté comme une initiative ; un stop, ou un go, envoyé
 au régisseur en éteignant ; étape suivante d'une approche gardée ; reprise d'une lubie gardée ; proposition pesée
-quand même ; séquence de David coupée aussi."""
+quand même ; séquence de David coupée aussi. Le 29/12, pivot de sa lubie : jamais coupé ; coupé sans regarder la
+reprise, le geste engagé, l'engagement qui roule ou l'accusé ; « dis go » écrit pendant un ordre de David."""
 import json
 
 import pytest
@@ -267,7 +268,7 @@ def test_regarde_puis_repart():
         assert moves(out) == [(2.0, STOP_DIDIER), (19.1, GO_DIDIER)]
 
 
-# ================================================================ les roues : rien
+# ================================================================ les roues : le pivot de sa lubie, rien d'autre
 def lubie(jusqu_a, evenements=(), **options):
     """Sur sa route, un objet passe à 1 s : lubie réclamée, puis arrêt (pivot) 3 s plus tard."""
     sel = fabriquer(**options)
@@ -291,16 +292,59 @@ def test_eteindre_ne_touche_pas_a_la_route():
     assert [s[0] for s in sel.vider_sorties()] == ["impro_state", "journal", "intention"]
 
 
-@pytest.mark.parametrize("quand", [4.35, 6.0, 15.0], ids=["pivot_demande", "pivot_accepte", "arrete"])
-def test_l_arret_d_une_lubie_reste_pose(quand):
-    """Ni stop, ni go, ni verrou : arrêté il était, arrêté il reste, jusqu'au go de David."""
-    sel, out = lubie(60.0, [(4.5, reponse_pivot("banc")), (quand, off)])
-    assert moves(out) == [(4.3, PIVOT_LUBIE("banc"))]
+def route(etat):
+    return lambda s, t: s.sur_route_state(etat, t)
+
+
+def pivot_fini(s, t):
+    """Dans l'ordre de route_driver : l'issue, puis l'état."""
+    s.sur_goto_result({"name": "pivot +45°", "result": "arrived", "reason": "arrived", "travelled": 0.0}, t)
+    s.sur_route_state("arrived", t)
+
+
+ACCEPTE, ROULE = (4.5, reponse_pivot("banc")), (4.6, route("goto"))
+
+
+@pytest.mark.parametrize("quand, evenements, stop", [
+    (4.35, [], [(4.4, STOP_DIDIER)]),                       # demandé : le régisseur l'exécuterait après
+    (4.35, [(4.5, reponse_pivot("banc", "deja_face"))], [(4.4, STOP_DIDIER)]),     # refusé ensuite : il s'est arrêté (T222)
+    (4.55, [ACCEPTE], [(4.6, STOP_DIDIER)]),
+    (6.0, [ACCEPTE, ROULE], [(6.0, STOP_DIDIER)]),
+    (9.0, [ACCEPTE, ROULE], [(9.0, STOP_DIDIER)]),          # l'engagement a fini à 7,4 s, le pivot non
+    (9.0, [ACCEPTE, ROULE, (8.0, pivot_fini)], []),         # déjà arrêté : rien à dire aux roues
+], ids=["demande", "demande_puis_refuse", "accepte", "roule", "roule_encore", "fini"])
+def test_eteindre_coupe_le_pivot_de_sa_lubie_et_l_arret_reste_pose(quand, evenements, stop):
+    """Un « stop » d'origine « didier », ni go ni verrou : arrêté, il le reste jusqu'au go de David."""
+    sel, out = lubie(60.0, evenements + [(quand, off)])
+    assert moves(out) == [(4.3, PIVOT_LUBIE("banc"))] + stop
     assert sel.verrou is None and sel.reprise is None
-    if quand == 15.0:
-        assert sel.intention(60.0)["pourquoi"] == "impro coupée — dis go"
+    assert sel.intention(60.0)["pourquoi"] == "impro coupée — dis go"
     sel.sur_console({"cmd": "go"}, 61.0)
     assert sel.vider_sorties()[0] == ("chat_move", GO_DAVID)
+
+
+VERS_LE_BANC = {"cmd": "aller_voir", "objet": BANC.nom, "id": BANC.id, "origine": "david"}
+
+
+@pytest.mark.parametrize("evenements, ordres", [
+    # Son « go » pendant le pivot : le régisseur le retient et relance à l'arrivée, un « stop » le perdrait.
+    ([(5.0, lambda s, t: s.sur_console({"cmd": "go"}, t))], [(5.0, GO_DAVID)]),
+    # Son geste roule à la place du pivot, vu ou pas encore.
+    ([(5.0, lambda s, t: s.sur_chat_move_bouche(VERS_LE_BANC, t))], [(5.0, VERS_LE_BANC)]),
+    ([(5.0, lambda s, t: s.sur_chat_move_bouche(VERS_LE_BANC, t)), (5.2, route("goto"))], [(5.0, VERS_LE_BANC)]),
+    ([(5.0, route("on"))], []),                             # il a remis la route
+    ([(5.0, lambda s, t: s.sur_console({"cmd": "stop"}, t))], [(5.0, STOP_DAVID)]),
+], ids=["go", "geste", "geste_vu", "route_on", "stop"])
+def test_eteindre_ne_coupe_jamais_un_ordre_de_david(evenements, ordres):
+    _sel, out = lubie(6.5, [ACCEPTE, ROULE, (6.0, off)] + evenements)
+    assert moves(out) == [(4.3, PIVOT_LUBIE("banc"))] + ordres
+
+
+def test_pendant_un_ordre_de_david_la_page_ne_dit_pas_dis_go():
+    """T222 : la reprise de sa lubie tombe toujours, mais il roule pour David."""
+    sel, _out = lubie(6.5, [ACCEPTE, ROULE, (5.0, lambda s, t: s.sur_chat_move_bouche(VERS_LE_BANC, t)), (6.0, off)])
+    assert sel.reprise is None and sel.en_cours.origine == "david"
+    assert sel.intention(6.5)["pourquoi"] == "David : aller voir « banc » → il y va tout de suite"
 
 
 def test_son_approche_finit_l_etape_en_cours_sans_la_suivante():

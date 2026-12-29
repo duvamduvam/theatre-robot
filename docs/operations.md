@@ -1276,7 +1276,8 @@ l'étude UX télécommande), GO lance la séance qui ne tourne pas (en attente o
 
 **IMPRO** : page scène, sous STOP / GO. L'unique interrupteur de ce que Didier fait de lui-même (bugs, lubies,
 expressions, prises de parole). **Éteint au démarrage**, après tout arrêt d'urgence ou verrou du corps sûr, et dès que
-plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'arrête pas les roues : c'est le STOP. Éteint
+plus aucune page visible n'a la main depuis 3 s ; à rallumer à la main. Il n'arrête pas la route : c'est le STOP. Il coupe
+seulement les roues que Didier bouge de lui-même sur place (bug, pivot d'une lubie), jamais un ordre de David. Éteint
 pendant que Didier s'était arrêté de lui-même, il reste arrêté : GO le relance. Les boutons des bugs marchent dans tous les cas.
 Éteindre pendant qu'il s'approche de quelqu'un de lui-même : il finit l'étape en cours (1 m au plus) et s'arrête là ;
 pour l'arrêter net, STOP. Une phrase déjà commencée se termine, aucune autre ne suit ; la réponse promise à quelqu'un
