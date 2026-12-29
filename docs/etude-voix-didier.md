@@ -730,3 +730,11 @@ illusion : **le timbre de David, pas son jeu** (§4.3).
   script supprimé. Suite : le cloner sur le texte de Didier avec Kyutai et avec
   Qwen3-TTS Base (`clone_qwen.py`), juger si l'accent reste, puis entraîner Piper
   avec ses vraies phrases, complétées par le meilleur clone.
+- **2026-12-29 (21 h) — Clones du gars de Yaoundé, mesurés.** Mots retrouvés au
+  calme, puis avec la foule à +5 dB et à 0 dB (versions « nettes ») :
+  Qwen 91 / 85 / 72 % ; Kyutai « questions » 87 / 87 / 68 % ; Kyutai
+  « proverbes » 85 / 85 / 65 %. Repère : voix actuelle 95 / 82 / 78 %, sans
+  traitement. Sans « nette », les clones tombent à 2-29 % à 0 dB : le traitement
+  est indispensable. Qwen déraille avec la référence « questions » (48 s de
+  bruit) : référence « proverbes » seulement, et contrôler chaque phrase d'un
+  futur corpus. L'accent reste à juger par David.
