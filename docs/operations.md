@@ -237,15 +237,19 @@ puis déploiement) et écrit `~/ros2_ws/log/calibrage-gant.json`. Le port vient 
 1. Réglages, « Boutons du gant » : chaque action avec son bouton (« bouton 4 · majeur 2e », compté depuis la
    paume) ou « aucun ».
 2. Toucher l'action, puis appuyer sur le bouton voulu du gant. Il n'agit pas ; s'il servait déjà, l'autre
-   action passe à « aucun » et le bandeau le dit. « Aucun » libère l'action ; « Retour » ou 10 s sans contact
-   abandonnent.
+   action passe à « aucun » et le bandeau le dit. « Aucun » libère l'action ; « Retour » abandonne, et
+   l'attente se ferme seule 10 s après son ouverture. Bandeau « trop tôt » : l'écran vient de s'afficher,
+   retoucher après 1 s. « Gant débranché » : le rebrancher, l'attente le reprend.
 3. Le bouton de STOP fait toujours STOP, même là : pour l'utiliser ailleurs, donner d'abord un autre bouton à
-   STOP. **Après avoir changé STOP, appuyer dessus et voir « STOP envoyé »** avant de s'en servir.
+   STOP. STOP demande DEUX appuis du même bouton : appuyer, relâcher, attendre « appuie ENCORE », appuyer ;
+   d'ici là l'ancien bouton reste STOP. **Après avoir changé STOP, appuyer dessus et voir « STOP envoyé »** avant de s'en servir.
 
 C'est gardé dans `~/ros2_ws/log/gant-touches.json` du Pi, qui PRIME sur `gant.touches` de
 `telecommande.yaml`, même après un déploiement ou un nouveau calibrage. Revenir à la table du dépôt :
 `sudo rm ~/ros2_ws/log/gant-touches.json` puis `sudo docker restart dadou-telecommande-container`. Le journal du
-nœud dit au démarrage si ce fichier est en service ou refusé. Bandeau « changé, mais perdu au redémarrage » :
+nœud dit au démarrage si ce fichier est en service ou refusé. Bandeau « gant : réglage perdu, boutons
+d'origine » : fichier refusé, les boutons sont ceux du dépôt, **STOP compris** ; refaire le réglage ou effacer
+le fichier. Bandeau « changé, mais perdu au redémarrage » :
 le fichier n'a pas pu être écrit (carte SD pleine ou en lecture seule).
 
 ### Essai E2 — les faders jusqu'à `cmd_vel` (L4d-1c c-2, spec L4 §13.7, T46)
@@ -358,7 +362,7 @@ gant n'écrivent pas de ligne au journal du nœud (les contacts de l'écran, si)
 | 6 | **DIX STOP EN TAPES SÈCHES**, manche désarmé | décision 77 : le gant retient tout appui jusqu'à sa trame suivante, une tape même sèche part. Compté AU PC sur `/didier/jeu/console` : **dix `{"cmd": "stop"}`**, autant que de vibrations. Moins : **à rapporter** (une tape vibrée et jamais partie, c'est le défaut que la décision 77 ferme) |
 | 7 | **SUIVANT ET STOP ENSEMBLE**, d'une seule main | décision 78 : seul le STOP agit — « STOP envoyé » reste au bandeau, aucune réplique ne part (PC : rien sur `audio`) |
 | 8 | **DIX SUIVANT FRANCS**, en comptant | compté au PC sur `/didier/audio` : **dix répliques**. Une de plus est un REBOND de la touche (trames `001`, `000`, `001` : deux fronts, deux répliques ; il n'y a pas d'anti-rebond côté hôte) : **le noter** (combien sur dix), ne rien corriger pendant l'essai |
-| 9 | **CHANGE LE BOUTON DE SUIVANT, PUIS CELUI DE STOP** | « Réassigner un bouton du gant » ci-dessus. Le bouton retenu n'envoie rien (PC : rien sur `audio`) ; pendant l'attente de SUIVANT, le bouton de STOP fait « STOP envoyé » ; le nouveau STOP désarme comme au point 3, l'ancien ne fait plus rien ; après `docker restart`, la table est gardée |
+| 9 | **CHANGE LE BOUTON DE SUIVANT, PUIS CELUI DE STOP** | « Réassigner un bouton du gant » ci-dessus. Le bouton retenu n'envoie rien (PC : rien sur `audio`) ; pendant l'attente de SUIVANT, le bouton de STOP fait « STOP envoyé » ; STOP ne change qu'au second appui, l'ancien fait STOP entre les deux ; le nouveau STOP désarme comme au point 3, l'ancien ne fait plus rien ; après `docker restart`, la table est gardée |
 
 Le résultat se note dans `docs/tickets.md` (T26 pour le gant) et dans `chantiers.md` (porte de c-4).
 
@@ -1067,8 +1071,18 @@ est refusé ailleurs.
 
 **La vraie télécommande sur la sim (T219, 29/12)** : sim lancée, `machines/sim/telecommande-reelle.sh`
 arrête la simulée et recrée le conteneur du Pi `c` en domaine 43 : écran, faders et gant conduisent
-Didier dans Gazebo. `--fin` rend la télécommande au vrai robot (domaine 42) et relance la simulée. Rien
-n'est écrit sur le Pi : un redémarrage ou un déploiement le ramène aussi en 42.
+Didier dans Gazebo. Le script attend un état de la vraie télécommande dans la sim avant de le dire. `--fin`
+la rend au vrai robot (domaine 42) et relance la simulée.
+
+- **Regarder la pastille bleue « SIM »**, en tête de tous les écrans : sans elle, la télécommande conduit le
+  VRAI robot. **Un redémarrage du Pi (coupure, faux contact) ou un déploiement la rend au vrai robot, même en
+  pleine séance de sim.**
+- Jamais les deux télécommandes ensemble : si le retour en 42 n'est pas confirmé, la simulée reste arrêtée et
+  le script le dit. Pi éteint, vérifié : `telecommande-reelle.sh --fin --simulee` la relance quand même.
+- `seance-chantiers.sh`, au lancement et à `--stop`, rend d'abord le Pi en 42 si le témoin
+  `~/tmp/didier/sim/telecommande-reelle` existe ; sans témoin, aucun accès au Pi. Pi injoignable : `--stop` va
+  au bout, le lancement se fait sans télécommande simulée. La fumée, elle, ne lit pas ce témoin (T221) :
+  `--fin` avant de la lancer.
 
 ## Banc PC — parole et caméra RÉELLES, corps simulé (créé 2026-09-13)
 

@@ -86,7 +86,7 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    là », la cible de `jeu/intention` pour « Ignore »). Refusés, dans cet ordre : pas de jeu, jeu perdu,
    séance pas lancée, STOP actif (la liaison n'y est plus, décision 63).
 5. **STOP** (écran ou gant) : `animation` `false`, puis `jeu/console` `{"cmd": "stop"}` — celui de la page
-   scène ; toujours possible. **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
+   scène ; toujours possible. Pendant 1 s ensuite, le gant ne fait que STOP (décision 78). **Accusé** (T56, décision 76) : le bouton STOP du pied est rouge au repos ;
    touché avec un jeu `ok`, il clignote tant qu'aucune `jeu/intention` reçue après ne dit `verrou` (le
    verrou de David), sans limite (au-delà de 3 s, bandeau « STOP non reçu · retente ») ; accusé, il passe
    gris jusqu'à ce que Didier reparte. Jeu pas `ok` : aucun cycle, il reste rouge, et un cycle en cours
@@ -101,9 +101,12 @@ contact (D45, décision 69 : un pied passé de STOP à GO entre l'image et le do
    personne centrée), **REGARD LIBRE** `designate` `"off"` ; ils partent sans liaison ni jeu (décision 63 ;
    le suivi n'en dépend pas) ; le bandeau les dit. **Boutons du gant** (décision 79, 5e ligne de Réglages) :
    la liste des neuf actions et de leur bouton ; toucher une action, puis appuyer sur le bouton du gant (ou
-   « Aucun »). La première touche enfoncée est retenue sans agir (ni son rebond, 1 s) ; déjà prise, elle change
-   d'action et le bandeau le dit. Le bouton de STOP n'est jamais retenu : il fait STOP ; STOP peut changer de
-   bouton, jamais en être privé. Tout STOP, « Retour » ou 10 s sans contact ferment l'attente. Manche armé,
+   « Aucun »). La première touche enfoncée est retenue sans agir (ni son rebond, jusqu'à 1 s après le
+   relâchement) ; déjà prise, elle change
+   d'action et le bandeau le dit. Le bouton de STOP n'est jamais retenu : il fait STOP ; STOP change de
+   bouton en DEUX appuis du même (l'ancien sert jusque-là), jamais il n'en est privé. Tout STOP, « Retour » ou
+   10 s après l'ouverture ferment l'attente ; elle dit un gant débranché. Changer ou libérer un bouton est
+   refusé 1 s après l'apparition de la liste ou de l'attente (second contact sur « Retour »). Manche armé,
    l'écran n'est pas atteignable : passer sur Réglages désarme.
 8. **Réplique en cours** : l'écran Jeu la montre sur **2 lignes** (retour à la ligne au mot) ; au-delà, « … »
    en fin de 2e ligne (un mot plus large qu'une ligne est coupé de même).
@@ -181,7 +184,10 @@ et `gant.touches` (action -> touche, numéros distincts de 0 à 11), obligatoire
 `suivant`, `stop_impro`, `c_est_moi`, `regard_libre` (les cinq que relève `calibrer.py gant`), `coupe`,
 `haut`, `bas`, `bug` au choix. `gant.memoire` (décision 79 ; vide = rien n'est gardé) : le fichier JSON où
 l'écran garde la table qu'il a changée ; il prime d'un bloc sur `gant.touches`. Absent : la table du YAML ;
-illisible ou refusé (même règle, `reglages.table_gant`) : la table du YAML aussi, dit au journal.
+illisible ou refusé (même règle, `reglages.table_gant`) : la table du YAML aussi, dit au journal et à l'écran (bandeau jusqu'au
+premier contact, puis dans la liste).
+
+`ROS_DOMAIN_ID` (environnement) : en 43, la pastille « SIM » est en tête de tous les écrans (décision 80).
 
 ## Pilotes
 

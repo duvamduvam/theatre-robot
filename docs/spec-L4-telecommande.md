@@ -1533,6 +1533,9 @@ relecture adverse.
     c-4, précise la décision 57) : si `stop` arrive avec d'autres fronts dans la même lecture, seul
     `stop` agit, les autres sont ignorés. Sans cela, STOP + SUIVANT au même tic faisait partir une
     réplique (son et animation 5 s) juste après le STOP, et le bandeau « STOP envoyé » était écrasé.
+    **Complétée le 29/12** (relecture adverse de T219) : la règle ne tenait que dans un tic, SUIVANT 50 ms
+    après le STOP partait encore. Après TOUT STOP, du gant ou de l'écran, le gant ne fait que STOP pendant
+    `REBOND_MS` (1 s). Un désarmement sans STOP (onglet quitté, « Lâcher ») ne le fait pas taire.
 79. **Les boutons du gant se réassignent à l'écran** (demande de David du 29/12, T219 ; amende les décisions
     50 et 57) : des touches du gant manquent ou tremblent (T53), et refaire `calibrer.py gant` puis déployer
     pour chacune est trop long.
@@ -1540,17 +1543,28 @@ relecture adverse.
       cinq actions `coupe`, `haut`, `bas` et `bug`, qui ont un sens sans regarder l'écran. Jamais armer,
       lâcher, GO, éteindre ni un onglet.
     - **À l'écran** : Réglages, « Boutons du gant », une action, un appui. Le premier front est retenu et
-      n'exécute rien ; pendant 1 s ensuite le gant ne fait que STOP (un bouton qui tremble donnerait un second
-      front). Une touche déjà prise change d'action, l'ancienne passe à « aucun », dit au bandeau.
-      Abandon : « Retour », ou 10 s sans contact (comme la confirmation d'« Éteindre »).
+      n'exécute rien ; ensuite, jusqu'à 1 s après son RELÂCHEMENT, le gant ne fait que STOP (un bouton tenu
+      puis qui tremble donnerait un second front). Une touche déjà prise change d'action, l'ancienne passe à « aucun », dit au bandeau.
+      Abandon : « Retour », ou 10 s après l'OUVERTURE de l'attente, qu'aucun contact ne prolonge ; le même
+      silence d'1 s suit l'expiration (un appui 50 ms trop tard ferait l'ancienne action). Gant débranché ou
+      muet : l'écran d'attente le dit.
+    - **Garde** : changer ou libérer un bouton est refusé pendant `REBOND_MS` après l'image qui montre la liste
+      ou l'attente, comme « Éteindre » : « Retour » touché deux fois tombait sur « Noter un bug ». STOP,
+      « Retour » et le gant n'en dépendent pas.
     - **STOP** : son bouton n'est jamais retenu, il fait STOP et ferme l'attente, comme le STOP de l'écran.
-      Il change de bouton, il n'en est jamais privé. Manche armé, l'écran n'est pas atteignable : passer sur
+      Il change de bouton en DEUX appuis du même (un rebond, moins d'1 s après le relâchement, ne compte pas ;
+      un autre bouton recommence), et l'ancien reste STOP jusqu'au second. Il n'en est jamais privé. Manche armé, l'écran n'est pas atteignable : passer sur
       Réglages désarme (« onglet quitté »).
     - **Gardé** dans `gant.memoire` (JSON, dossier des journaux déjà monté), qui prime d'un bloc sur
-      `gant.touches`. Même règle de validation que le YAML ; refusé : la table du YAML, dit au journal.
+      `gant.touches`. Même règle de validation que le YAML ; refusé : la table du YAML, dit au
+      journal, au bandeau dès le démarrage jusqu'au premier contact, et dans la liste.
       Écrit à côté puis renommé, sans `fsync` : il se ferait dans le fil du tic, qui porte le STOP. Une
       coupure de courant dans les secondes qui suivent peut donc rendre l'ancienne table, jamais une moitié.
     - **« Aucun »** n'est sous aucune action de la liste (second contact). La 5e ligne de Réglages descend à
       y 218 : les boutons de la confirmation d'« Éteindre » passent de 62 à 36 px de haut, pour rester sous
       toutes les lignes (décision 40).
-    - Tests : `test/test_boutons_gant.py`, 22 mutants, tous rouges.
+    - Tests : `test/test_boutons_gant.py`, 22 mutants, tous rouges ; 34 de plus avec la relecture du 29/12.
+80. **Pastille « SIM »** (relecture adverse de T219, 29/12) : la même télécommande conduit le vrai robot ou la
+    sim, et un redémarrage du Pi la rend au vrai robot en pleine séance. En domaine 43, « SIM » est en tête
+    de TOUS les écrans, à droite des onglets, hors de toute zone tactile ; rien en 42 ni ailleurs. Le nœud
+    passe son `ROS_DOMAIN_ID` à la logique (`theatre_contrats.domaine.est_sim`).
