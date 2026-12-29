@@ -861,6 +861,8 @@ SIM_A_PLAT = sorted([# 25/12 (B2 bis) : les verdicts purs de l'épreuve des bugs
                      "seance-chantiers.sh",
                      # 17/12 : séance jouée par l'agent (scénarios dans seances/).
                      "seance-synthetique.py",
+                     # 29/12 (T219) : la vraie télécommande à la place de la simulée.
+                     "telecommande-reelle.sh",
                      # Les validate-*.sh : les scripts des épreuves du plan de fumée (parc_sim.EPREUVES_PLAN, D6).
                      *SCRIPTS_DU_PLAN])
 # L2b : le conteneur `monde` (Dockerfile + entrée) et l'entrée du conteneur `robot` de la sim.

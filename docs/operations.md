@@ -1065,6 +1065,11 @@ qu'à la main. À la vitesse manuelle par défaut (60 %), manche poussé à fond
 (plafond 0,25 de `machines/telecommande/telecommande.yaml`). Domaine 43 seulement : le pilote `sim`
 est refusé ailleurs.
 
+**La vraie télécommande sur la sim (T219, 29/12)** : sim lancée, `machines/sim/telecommande-reelle.sh`
+arrête la simulée et recrée le conteneur du Pi `c` en domaine 43 : écran, faders et gant conduisent
+Didier dans Gazebo. `--fin` rend la télécommande au vrai robot (domaine 42) et relance la simulée. Rien
+n'est écrit sur le Pi : un redémarrage ou un déploiement le ramène aussi en 42.
+
 ## Banc PC — parole et caméra RÉELLES, corps simulé (créé 2026-09-13)
 
 Créé pendant l'immobilisation du robot (Pi 4 fumé le 12/09, convertisseurs

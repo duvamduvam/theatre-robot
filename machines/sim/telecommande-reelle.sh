@@ -19,13 +19,13 @@ sur_domaine() {   # sudo -n : jamais de question de mot de passe ; la variable p
 
 case "${1:-}" in
 "")
-    docker ps --format '{{.Names}}' | grep -qx didier-sim-monde || { echo "La sim ne tourne pas."; exit 1; }
+    [ -n "$(docker ps -q --filter name='^didier-sim-monde$')" ] || { echo "La sim ne tourne pas."; exit 1; }
     docker stop "$SIMULEE" >/dev/null
     sur_domaine 43 || { docker start "$SIMULEE" >/dev/null; echo "ÉCHEC : la télécommande simulée est relancée."; exit 1; }
     echo "La vraie télécommande pilote la sim." ;;
 --fin)
     sur_domaine 42 || { echo "ÉCHEC : le Pi n'est PAS revenu en domaine 42 (redémarre-le)."; exit 1; }
-    if docker ps -a --format '{{.Names}}' | grep -qx "$SIMULEE"; then docker start "$SIMULEE" >/dev/null; fi
+    if [ -n "$(docker ps -aq --filter name="^$SIMULEE\$")" ]; then docker start "$SIMULEE" >/dev/null; fi
     echo "La télécommande est revenue au vrai robot." ;;
 *)
     sed -n '2,4p' "$0"; exit 2 ;;
