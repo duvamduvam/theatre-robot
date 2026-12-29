@@ -1476,14 +1476,15 @@ def test_route_off_coupe_le_bug_sans_attendre_le_pilote_de_route(monkeypatch, tm
 
 def test_un_off_sur_route_ne_vient_jamais_de_didier():
     """La halte et l'abandon d'un geste passent par route_goto : dans le régisseur, seul le « off » de David redit
-    (_redire_off) en publie un. Un second émetteur couperait les bugs de Didier."""
+    (_redire_off) en publie un. Un second émetteur couperait les bugs de Didier. Seule exception, un ordre de David
+    aussi : « suis-moi » dit ou tapé, en sim (chat_node ; « off » seulement, par Suivi : test_suivi.py)."""
     sources = {}
     for paquet in ("didier_rehearsal", "didier_jeu", "didier_vision", "didier_core", "telecommande_core"):
         for chemin in pathlib.Path(MONO, "packages", paquet, paquet).rglob("*.py"):
             texte = chemin.read_text(encoding="utf-8")
-            if re.search(r'create_publisher\(\w+, (?:ROUTE_CMD_TOPIC|"route")', texte):
+            if re.search(r'create_publisher\(\w+, (?:ROUTE_CMD_TOPIC\b|topics\.ROUTE\b|"route")', texte):
                 sources[chemin.name] = texte
-    assert sorted(sources) == ["director_node.py"]
+    assert sorted(sources) == ["chat_node.py", "director_node.py"]
     regisseur = ast.parse(sources["director_node.py"])
     emetteurs = {f.name: ast.unparse(a.keywords[0].value) for f in ast.walk(regisseur) if isinstance(f, ast.FunctionDef)
                  for c in ast.walk(f) if isinstance(c, ast.Call) and ast.unparse(c.func) == "self.pub_route.publish"

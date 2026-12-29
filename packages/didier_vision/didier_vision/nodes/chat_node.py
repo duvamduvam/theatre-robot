@@ -149,7 +149,7 @@ from didier_vision.ai.llm_stream import StreamingBrain
 from didier_vision.ai.move_task import TASK_MAX_STEPS, MoveTask
 from didier_vision.ai.performance import RosMessage
 from didier_vision.ai import hearing
-from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop
+from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop, heure_d_arrivee
 from didier_vision.ai.stt import FallbackStt, FasterWhisperStt, OpenRouterStt
 from didier_vision.ai.thinking_show import ThinkingShow
 from didier_vision.ai.tts_piper import PiperTts
@@ -998,11 +998,11 @@ class ChatNode(Node):
         self.create_subscription(StringTime, CHAT_CMD_TOPIC, self._on_chat_cmd, 10)
         self.create_subscription(StringTime, PERSONA_TOPIC, self._on_persona, 10)
         self.create_subscription(StringTime, CHAT_TEXT_TOPIC, self._on_chat_text, 10)
-        # APRÈS chat_text : l'exécuteur sert les abonnements dans l'ordre de création, donc un texte et un
-        # STOP arrivés ensemble sont datés dans le sens sûr (le STOP en dernier).
+        # Un rappel à deux arguments reçoit l'heure d'ARRIVÉE du message (suivi.heure_d_arrivee), comme chat_text.
         if self._suivi is not None:
             for topic in TOPICS_STOP:
                 self.create_subscription(StringTime, topic, functools.partial(self._on_stop_suivi, topic), 10)
+            self.create_subscription(StringTime, topics.CORPS_SUR_ETAT, self._on_corps_sur, qos.latched())
         self.create_subscription(
             StringTime, CHAT_INSTRUCTION_TOPIC, self._on_chat_instruction, 10)
         self.create_subscription(StringTime, CHAT_FAULT_TOPIC, self._on_chat_fault, 10)
@@ -1135,6 +1135,8 @@ class ChatNode(Node):
             # pas d'elle-même à la reprise, longtemps après).
             if self._move_task is not None:
                 self._move_task.close("chat OFF")
+            if self._suivi is not None:
+                self._suivi.annuler(time.monotonic())   # un « suis-moi » en attente ne part pas à la reprise
             self.get_logger().info("chat OFF : mode interactif désactivé (micro coupé)")
         else:
             self.get_logger().warning(f"commande chat inconnue : {raw!r}")
@@ -1175,7 +1177,7 @@ class ChatNode(Node):
             StringTime(msg=self._persona, time=0, anim=False))
         self._publish_chain()   # le branchement porte la persona active
 
-    def _on_chat_text(self, ros_msg):
+    def _on_chat_text(self, ros_msg, info):
         """Texte tapé par la régie (cf. CHAT_TEXT_TOPIC) : SEULEMENT enfilé.
 
         PAS de mic.stop() ici (14/10) : MicCapture n'est pas sûr entre threads,
@@ -1183,11 +1185,11 @@ class ChatNode(Node):
         (Didier sourd en silence) ou rclpy.spin. Inutile de toute façon : le moteur
         sonde la file à CHAQUE trame micro (30 ms) et interrompt l'écoute lui-même.
         Didier parle : le texte attend le tour suivant ; chat OFF, la reprise."""
-        now, texte = time.monotonic(), stage.decode_text_payload(ros_msg.msg)
+        recu, texte = heure_d_arrivee(info), stage.decode_text_payload(ros_msg.msg)
         if self._suivi is not None:
-            self._suivi.texte_recu(texte, now)
+            self._suivi.texte_recu(texte, recu or time.monotonic())
         try:
-            self._stage.push_text(texte, now)
+            self._stage.push_text(texte, recu)
         except ValueError as exc:
             self.get_logger().warning(f"chat_text refusé : {exc} ({ros_msg.msg!r})")
             return
@@ -1272,9 +1274,12 @@ class ChatNode(Node):
         self._suivi_pubs[topic].publish(StringTime(msg=json.dumps(valeur), time=0, anim=False))
         self.get_logger().info(f"suis-moi : {topic} {valeur}")
 
-    def _on_stop_suivi(self, topic: str, ros_msg):
+    def _on_stop_suivi(self, topic: str, ros_msg, info):
         if est_un_stop(topic, ros_msg.msg):
-            self._suivi.stop_vu(time.monotonic())
+            self._suivi.stop_vu(heure_d_arrivee(info) or time.monotonic())     # illisible : sens sûr, maintenant
+
+    def _on_corps_sur(self, ros_msg, info):
+        self._suivi.corps_recu(ros_msg.msg, heure_d_arrivee(info) or time.monotonic())
 
     def _publish_look(self, payload: dict) -> None:
         """Coup d'œil du jeu de réflexion (cf. LOOK_TOPIC, _thinking_play) : {"angle_deg",

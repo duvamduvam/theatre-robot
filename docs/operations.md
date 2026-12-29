@@ -1477,12 +1477,16 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
      verrouillé, 10 s sans voir le personnage (hors rotation : le compte repart de zéro quand elle finit) et
      30 s sans l'avoir vu une fois, rotation comprise, le coupent aussi : recliquer « Suis-moi ». Choisir
      « Webcam PC » le coupe, et le refuse au départ : Didier ne suit que par sa propre caméra.
-     **Dit ou tapé** (T230) : « suis-moi », « suivez-moi » ou « tu me suis » font comme le bouton ; « ne me suis
-     plus » et « arrête de me suivre » coupent le suivi. La phrase ne doit contenir que ça (« Didier », « allez »,
-     « s'il te plaît » sont admis) : une question ou un mot de plus, et c'est une phrase ordinaire. Un STOP donné
-     après l'ordre l'annule, même si Didier parlait encore : redire « suis-moi ». Dit pendant que Didier parle,
-     l'ordre ne part pas : attendre qu'il se taise, ou le taper. Sim seulement (`CHAT_SUIVI`, surcouches banc et
-     tête, avec `CHAT_MOUVEMENT`).
+     **Dit ou tapé** (T230). *Partir* : « suis-moi » ou « suivez-moi » font comme le bouton. La phrase ne doit
+     contenir que ça (« Didier », « allez », « s'il te plaît » sont admis) : une question, un mot de plus ou « tu me
+     suis », et c'est une phrase ordinaire. *Arrêter* : « ne me suis plus », « ne me suis pas », « arrête de me
+     suivre », « cesse de nous suivre » coupent le suivi, même au milieu d'une phrase ou en question ; les deux
+     dans la même phrase = arrêt. Dit pendant que Didier parle, « ne me suis plus » coupe le suivi sans le faire
+     taire ; « arrête de me suivre » contient « arrête » : il se tait et s'arrête, comme sur « stop ».
+     « Suis-moi » dit pendant qu'il parle ne part pas : attendre qu'il se taise, ou le taper. Un ordre en attente est
+     oublié (redire « suis-moi ») au bout de 30 s, par tout STOP, **Route ON**, la pause du chat ou le corps sûr
+     pas armé, et si Didier n'a pas fini en 5 s de transcrire ce qu'il a entendu en parlant. Sim seulement
+     (`CHAT_SUIVI`, surcouches banc et tête, avec `CHAT_MOUVEMENT`).
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      pendant que Didier parle attend la fin de sa réplique : pour arrêter tout de suite, Échap hors du champ.

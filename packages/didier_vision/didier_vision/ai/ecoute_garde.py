@@ -59,6 +59,10 @@ de la phrase (`EcouteGarde.finir_phrase`), que run_once sert comme tour suivant
 (_serve_parole). Une phrase commencée sur les derniers mots de Didier est gardée aussi. Les
 mots d'arrêt passent toujours d'abord, et le geste d'une réplique coupée ne part pas. Sans
 `coupe_parole` (robot), rien ne change.
+
+NE ME SUIS PLUS (T230, sim seulement) : `arret_suivi`, avec ou sans casque, coupe le suivi sans couper la
+réplique, écho compris (couper à tort ne coûte rien). « Arrête de me suivre » porte aussi un mot
+d'arrêt : il garde en plus tout l'effet d'un « Stop ! ».
 """
 from __future__ import annotations
 
@@ -176,13 +180,15 @@ class EcouteGarde:
 
     def __init__(self, *, mic, vad, stt, stt_lock: threading.Lock,
                  emit_stop: Callable[[], None], interrupt_audio: Callable[[], None],
-                 should_listen: Callable[[], bool], coupe_parole: bool = False):
+                 should_listen: Callable[[], bool], coupe_parole: bool = False,
+                 arret_suivi: Optional[Callable[[Optional[str], float], bool]] = None):
         self._mic = mic
         self._vad = vad
         self._stt = stt
         self._stt_lock = stt_lock
         self._emit_stop = emit_stop
         self._interrupt_audio = interrupt_audio
+        self._arret_suivi = arret_suivi     # Suivi.arreter, None sans « suis-moi »
         # Chat ON ? (revue du 31/10, I4) : relu à CHAQUE trame — un OFF en
         # pleine réplique ferme l'écoute et recoupe le micro.
         self._should_listen = should_listen
@@ -427,8 +433,12 @@ class EcouteGarde:
         où Didier a lui-même dit « stop » n'est PAS entendu par la garde (le
         deadman et la télécommande restent les arrêts effectifs) — mais
         « Arrêtez ! » l'est (autre forme)."""
+        suivi_coupe = self._arret_suivi is not None and self._arret_suivi(text, time.monotonic())
         heard_stops = stop_words_in(text)
         if not heard_stops:
+            if suivi_coupe and not self.coupee:     # déjà coupé, sa phrase se garde comme une autre
+                logger.info("Écoute garde : suivi coupé, la réplique continue : %r", text)
+                return False
             if has_usable_text(text) and not self._couper(text, entiere):
                 logger.info("Écoute garde : %r ignoré (pas un mot d'arrêt).", text)
             return False

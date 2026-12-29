@@ -5,6 +5,8 @@ L'ordre met des roues en mouvement : les phrases et les publications attendues s
 chat_node, exécutés depuis leur SOURCE (rclpy est absent de l'hôte) sur le vrai moteur.
 """
 import ast
+import functools
+import inspect
 import json
 import threading
 import time
@@ -14,25 +16,26 @@ import pytest
 
 from didier_vision.ai import outils, stage as stage_module
 from didier_vision.ai.stage import StageState
-from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop, ordre_de_suivi
+from didier_vision.ai.suivi import TOPICS_STOP, Suivi, est_un_stop, heure_d_arrivee, ordre_de_suivi
 from didier_vision.audio.vad import VadEvent
 
 from .test_chat_node import CHAT_NODE_SOURCE, _chat_node_method, _chat_node_tree, _subscriptions
-from .test_conversation import (GUARD_FRAMES, GuardMic, GuardStt, SttParTranche,
-                                         _cleanup_beeps, _guard_engine, _make_stage_engine, _speech_frames_and_events)
+from .test_conversation import (GUARD_FRAMES, STOP_DAVID, GuardMic, GuardStt, SttParTranche, _cleanup_beeps, _guard_engine,
+                                _make_stage_engine, _speech_frames_and_events, _tags, _wait_until)
 
 DEPART = [("route", "off"), ("follow", "on")]      # ce que fait le bouton
 ARRET = [("follow", "off")]
 STOPS = [("rehearsal/chat_move", '{"cmd": "stop", "origine": "david"}'), ("jeu/console", '{"cmd": "stop"}'),
          ("rehearsal/cmd", "stop"), ("rehearsal/cmd", '"abort"'), ("follow", '"off"')]
+ROUTE_ON = [("route", "on"), ("route", '"on"'), ("route", "true"), ("route", "1")]     # David a choisi la route
+ARME, PAS_ARMES = '{"etat": "ARME", "zone": "LIBRE"}', ['{"etat": "VERROU"}', '{"etat": "DEMARRAGE"}', "illisible"]
 
 
-# --- Règles 1 et 2 : les mots ------------------------------------------------
+# --- Règles 1, 2 et 7 : les mots ------------------------------------------------
 
 @pytest.mark.parametrize("texte", [
     "Suis-moi", "Suis-moi !", "suis moi.", "Didier, suis-moi !", "Allez, suivez-moi s'il te plaît.",
-    "Suivez-moi, s'il vous plaît", "Tu me suis.", "Bon, Didier, maintenant tu me suis", "SUIS-MOI, SUIS-MOI !",
-    "Euh… suis-moi stp", "Ok, suis-moi",
+    "Suivez-moi, s'il vous plaît", "SUIS-MOI, SUIS-MOI !", "Euh… suis-moi stp", "Ok, suis-moi",
 ])
 def test_ordre_de_partir(texte):
     assert ordre_de_suivi(texte) == "on"
@@ -42,6 +45,13 @@ def test_ordre_de_partir(texte):
     "Ne me suis plus", "Ne me suis plus !", "Didier, ne me suis plus s'il te plaît", "Me suis plus",
     "Ne me suivez plus", "Ne me suis pas", "Arrête de me suivre", "Arrêtez de me suivre !",
     "Non, arrête de me suivre", "Stop, ne me suis plus !", "Arrrête de me suivre",
+    # Relecture adverse du 29/12 : aucune de celles-ci n'arrêtait.
+    "Ne me suit plus", "Arrêter de me suivre", "Tu ne me suis plus", "Tu arrêtes de me suivre",
+    "Ne me suis plus du tout", "Arrête de me suivre tout de suite", "Cesse de me suivre", "Arrête de nous suivre",
+    "Attends, ne me suis plus", "Mais arrête de me suivre", "Arrête-toi, ne me suis plus", "Halte, ne me suis plus",
+    "Ne me suis plus, merci", "Arrête de me suivre ?",
+    "Cessez de me suivre", "Tu me suis plus ?", "Je veux que tu arrêtes tout de suite de me suivre",
+    "Suis-moi, non, ne me suis plus", "Ne me suis plus. Suis-moi !",       # les deux = arrêt
 ])
 def test_ordre_d_arreter(texte):
     assert ordre_de_suivi(texte) == "off"
@@ -49,12 +59,13 @@ def test_ordre_d_arreter(texte):
 
 @pytest.mark.parametrize("texte", [
     None, "", "Didier", "s'il te plaît",
-    "Tu me suis ?", "Suis-moi ?", "Est-ce que tu me suis", "Arrête de me suivre ?",      # questions
+    "Tu me suis ?", "Suis-moi ?", "Est-ce que tu me suis",      # questions
+    "Tu me suis.", "Tu me suis", "Bon, Didier, maintenant tu me suis",     # à l'oral, la même que la question
     "Je suis moi-même", "Je suis moi", "Moi, je suis", "Suis-moi du regard", "Suis-moi des yeux",
     "Suis-moi pas", "Non, suis-moi", "Attends, suis-moi", "Suis-le", "Suis la dame", "Tu suis", "Suis",
     "Elle m'a dit suis-moi", "Tu me suis depuis tout à l'heure", "Suis-moi jusqu'à la grue",
     "Ne suis pas la dame", "Arrête de suivre la dame", "Arrête", "Je ne me suis pas trompé",
-    "Suis-moi, non, ne me suis plus", "Ne me suis plus. Suis-moi !",       # doute entre les deux
+    "Même suis pas la dame",
 ])
 def test_pas_un_ordre(texte):
     assert ordre_de_suivi(texte) is None
@@ -63,11 +74,12 @@ def test_pas_un_ordre(texte):
 # --- Règle 4 : ce qui compte comme un STOP ------------------------------------
 
 def test_les_topics_de_stop():
-    assert TOPICS_STOP == ("rehearsal/chat_move", "jeu/console", "rehearsal/cmd", "follow")
+    assert TOPICS_STOP == ("rehearsal/chat_move", "jeu/console", "rehearsal/cmd", "follow", "route")
 
 
 @pytest.mark.parametrize("topic, brut, attendu", [
-    *[(t, b, True) for t, b in STOPS],
+    *[(t, b, True) for t, b in STOPS + ROUTE_ON],
+    ("route", "off", False), ("route", '"off"', False), ("route", "false", False), ("route", "?", False),
     ("rehearsal/chat_move", '{"cmd": "stop", "origine": "didier"}', True), ("rehearsal/chat_move", "stop", True),
     ("rehearsal/chat_move", '{"cmd": "go", "origine": "david"}', False),
     ("jeu/console", '{"cmd": "go"}', False), ("jeu/console", '{"presence": true}', False), ("jeu/console", "?", False),
@@ -79,12 +91,14 @@ def test_est_un_stop(topic, brut, attendu):
 
 def _suivi():
     envois = []
-    return Suivi(lambda topic, valeur: envois.append((topic, valeur))), envois
+    s = Suivi(lambda topic, valeur: envois.append((topic, valeur)))
+    s.corps_recu(ARME, 0.0)
+    return s, envois
 
 
 def test_depart_route_coupee_d_abord():
     s, envois = _suivi()
-    assert s.partir("Suis-moi", 10.0) is True
+    assert s.partir("Suis-moi", 10.0, 10.0) is True
     assert envois == [("route", "off"), ("follow", "on")]
 
 
@@ -92,7 +106,7 @@ def test_depart_route_coupee_d_abord():
 def test_un_stop_depuis_l_ordre_l_annule(stop_a, part):
     s, envois = _suivi()
     s.stop_vu(stop_a)
-    assert s.partir("Suis-moi", 10.0) is part
+    assert s.partir("Suis-moi", 10.0, 11.0) is part
     assert envois == (DEPART if part else [])
 
 
@@ -100,18 +114,63 @@ def test_un_stop_plus_ancien_note_en_retard_ne_fait_rien_oublier():
     s, envois = _suivi()
     s.stop_vu(11.0)
     s.stop_vu(9.0)
-    assert s.partir("Suis-moi", 10.0) is False and envois == []
+    assert s.partir("Suis-moi", 10.0, 11.0) is False and envois == []
 
 
 def test_heure_inconnue_pas_de_depart():
     s, envois = _suivi()
-    assert s.partir("Suis-moi", None) is False and envois == []
+    assert s.partir("Suis-moi", None, 10.0) is False and envois == []
+
+
+@pytest.mark.parametrize("age_s, part", [(29.9, True), (30.1, False), (3600.0, False)])
+def test_un_ordre_expire_apres_30_s(age_s, part):
+    """Règle 10."""
+    s, envois = _suivi()
+    assert s.partir("Suis-moi", 10.0, 10.0 + age_s) is part
+    assert envois == (DEPART if part else [])
+
+
+def test_corps_sur_jamais_recu_pas_de_depart():
+    """Règle 11, le contrat de person_follower : inconnu = pas armé."""
+    envois = []
+    s = Suivi(lambda topic, valeur: envois.append((topic, valeur)))
+    assert s.partir("Suis-moi", 10.0, 10.0) is False and envois == []
+
+
+@pytest.mark.parametrize("brut", PAS_ARMES)
+def test_corps_sur_pas_arme_annule_et_rearmer_ne_relance_rien(brut):
+    s, envois = _suivi()
+    s.corps_recu(brut, 5.0)
+    assert s.partir("Suis-moi", 10.0, 10.0) is False
+    s.corps_recu(ARME, 11.0)
+    assert s.partir("Suis-moi", 10.0, 12.0) is False        # donné pendant qu'il n'était pas armé
+    assert s.partir("Suis-moi", 13.0, 13.0) is True
+    s.corps_recu(brut, 14.0)
+    assert envois == DEPART         # aucun « off » d'ici : person_follower coupe lui-même
+
+
+@pytest.mark.parametrize("zone", ["ARRET", "PAUSE_DUREE", "RALENTI"])
+def test_une_zone_d_arret_n_est_pas_un_desarmement(zone):
+    s, envois = _suivi()
+    s.corps_recu(json.dumps({"etat": "ARME", "zone": zone}), 11.0)
+    assert s.partir("Suis-moi", 10.0, 12.0) is True and envois == DEPART
+
+
+# --- Règle 12 : l'heure d'arrivée ----------------------------------------------
+
+def test_heure_d_arrivee_dans_l_horloge_du_processus(monkeypatch):
+    monkeypatch.setattr("didier_vision.ai.suivi.time",
+                        types.SimpleNamespace(time=lambda: 1_800_000_010.0, monotonic=lambda: 500.0))
+    assert heure_d_arrivee({"received_timestamp": 1_800_000_007_000_000_000, "source_timestamp": 1}) == 497.0
+    for illisible in ({}, None, {"received_timestamp": 0}, {"received_timestamp": "?"},
+                      {"source_timestamp": 1_800_000_007_000_000_000}, {"received_timestamp": 1_800_000_011_000_000_000}):
+        assert heure_d_arrivee(illisible) is None
 
 
 def test_un_stop_vu_apres_le_depart_est_suivi_d_un_seul_off():
     """person_follower a pu lire ce STOP avant notre « on » : le « off » part derrière lui."""
     s, envois = _suivi()
-    s.partir("Suis-moi", 10.0)
+    s.partir("Suis-moi", 10.0, 10.0)
     s.stop_vu(10.5)
     s.stop_vu(10.6)
     assert envois == DEPART + ARRET
@@ -129,7 +188,8 @@ def test_un_stop_pendant_la_publication_attend_et_coupe_derriere():
         envois.append((topic, valeur))
 
     s = Suivi(publier)
-    s.partir("Suis-moi", 10.0)
+    s.corps_recu(ARME, 0.0)
+    s.partir("Suis-moi", 10.0, 10.0)
     fils[0].join(timeout=2)
     assert envois == [("route", "off"), ("follow", "on"), ("follow", "off")]
 
@@ -138,12 +198,18 @@ def test_une_publication_qui_leve_ne_part_pas_et_ne_leve_pas():
     def publier(_topic, _valeur):
         raise RuntimeError("publisher détruit (test)")
     s = Suivi(publier)
-    assert s.partir("Suis-moi", 10.0) is False
+    s.corps_recu(ARME, 0.0)
+    assert s.partir("Suis-moi", 10.0, 10.0) is False
     s.stop_vu(11.0)
     s.arreter("Ne me suis plus", 12.0)
 
 
 # --- Le moteur et les callbacks de chat_node ----------------------------------
+
+def _info(il_y_a_s=0.0):
+    """Ce que rclpy passe à un rappel à deux arguments."""
+    return {"received_timestamp": time.time_ns() - int(il_y_a_s * 1e9)}
+
 
 _MOTEURS = []       # ceux du test en cours, pour effacer leurs bips
 
@@ -154,8 +220,9 @@ class Banc:
     def __init__(self, timeline, *, garde=False, **moteur):
         self.envois, self.lignes = [], []
         espace = {"time": time, "json": json, "stage": stage_module, "est_un_stop": est_un_stop,
+                  "heure_d_arrivee": heure_d_arrivee,
                   "StringTime": lambda **k: types.SimpleNamespace(**k)}
-        for nom in ("_on_chat_text", "_on_stop_suivi", "_publish_move", "_publish_suivi"):
+        for nom in ("_on_chat_text", "_on_stop_suivi", "_on_corps_sur", "_on_chat_cmd", "_publish_move", "_publish_suivi"):
             methode = ast.Module(body=[_chat_node_method(_chat_node_tree(), nom)], type_ignores=[])
             exec(compile(ast.fix_missing_locations(methode), str(CHAT_NODE_SOURCE), "exec"), espace)
             setattr(self, nom, types.MethodType(espace[nom], self))
@@ -164,6 +231,8 @@ class Banc:
         self._suivi_pubs = {t: self._pub(t) for t in ("route", "follow")}
         self._move_pub = self._pub("rehearsal/chat_move")
         self._suivi = Suivi(self._publish_suivi)
+        self._on_corps_sur(types.SimpleNamespace(msg=ARME), _info(60.0))
+        self._enabled, self._mic, self._move_task = threading.Event(), types.SimpleNamespace(stop=lambda: None), None
         self._stage = StageState()
         if garde:
             self.moteur, *_ = _guard_engine(timeline, on_move=self._publish_move, stage=self._stage, **moteur)
@@ -171,7 +240,7 @@ class Banc:
         else:
             self.moteur, _brain = _make_stage_engine(
                 timeline, self._stage, on_move=self._publish_move,
-                on_transcript=lambda role, texte: self.lignes.append((role, texte)), **moteur)
+                on_transcript=lambda role, texte, rattrapage=False: self.lignes.append((role, texte)), **moteur)
         self.moteur._suivi = self._suivi
         self.brain = self.moteur._brain
         _MOTEURS.append(self.moteur)
@@ -181,11 +250,11 @@ class Banc:
             self.envois.append((topic, json.loads(message.msg)))
         return types.SimpleNamespace(publish=publish)
 
-    def taper(self, texte):
-        self._on_chat_text(types.SimpleNamespace(msg=json.dumps(texte)))
+    def taper(self, texte, info=None):
+        self._on_chat_text(types.SimpleNamespace(msg=json.dumps(texte)), _info() if info is None else info)
 
-    def recevoir(self, topic, brut):
-        self._on_stop_suivi(topic, types.SimpleNamespace(msg=brut))
+    def recevoir(self, topic, brut, info=None):
+        self._on_stop_suivi(topic, types.SimpleNamespace(msg=brut), _info() if info is None else info)
 
 
 @pytest.fixture
@@ -239,7 +308,7 @@ def test_sans_suivi_la_phrase_va_au_llm(timeline):
     assert b.envois == [] and b.brain.calls[-1]["mode"] == "humain"
 
 
-@pytest.mark.parametrize("topic, brut", STOPS)
+@pytest.mark.parametrize("topic, brut", STOPS + ROUTE_ON)
 def test_stop_pendant_que_le_texte_attend_en_file(timeline, topic, brut):
     b = Banc(timeline, brain_deltas=["Bon."])
     b.taper("Suis-moi")
@@ -338,6 +407,174 @@ def test_parole_coupee_pendant_la_panne_delay_ne_part_pas(timeline):
     assert b.envois == []
 
 
+# --- Règle 8 : la garde de la réplique précédente ------------------------------
+
+def _garde_lente(timeline, hold, **kw):
+    """Didier parle, « Stop ! » est crié en fin de réplique, sa transcription attend `hold`."""
+    stt = GuardStt("Stop !", hold=hold)
+    b = Banc(timeline, garde=True, stt=stt, pause=lambda: stt.entered.wait(timeout=2), **kw)
+    b.taper("Raconte-moi la rue.")
+    assert b.moteur.run_once() is True
+    return b
+
+
+def test_un_stop_crie_en_fin_de_replique_et_transcrit_tard_annule_le_depart(timeline):
+    """Le bloquant de la relecture : `route off`, `follow on`, PUIS le stop."""
+    hold = threading.Event()
+    b = _garde_lente(timeline, hold)
+    b.taper("Suis-moi")
+    minuterie = threading.Timer(0.3, hold.set)
+    minuterie.start()
+    b.moteur.run_once()
+    minuterie.join()
+    assert b.envois == [("rehearsal/chat_move", STOP_DAVID)]
+    assert b.brain.calls[-1]["mode"] == "humain" and b.brain.calls[-1]["direction"] is None
+
+
+def test_garde_precedente_trop_lente_pas_de_depart(timeline, monkeypatch):
+    """Un geste, lui, partirait quand même : le régisseur le rattrape. Ici, rien ne part."""
+    monkeypatch.setattr("didier_vision.ai.conversation.GUARD_LATE_GO_WAIT_S", 0.05)
+    hold = threading.Event()
+    b = _garde_lente(timeline, hold)
+    b.taper("Suis-moi")
+    try:
+        b.moteur._sous_garde, sous_garde = (lambda *a, **k: (sous_garde(*a, **k), hold.set())[0]), b.moteur._sous_garde
+        b.moteur.run_once()
+    finally:
+        hold.set()
+    assert b.brain.calls[-1]["mode"] == "humain" and ("follow", "on") not in b.envois
+
+
+def test_le_depart_se_verifie_et_se_publie_sous_le_verrou_de_la_garde(timeline):
+    b = Banc(timeline, garde=True, stt=GuardStt(""))
+    tenus = []
+    publier = b._suivi._publier
+    b._suivi._publier = lambda t, v: (tenus.append(b.moteur._guard.lock.locked()), publier(t, v))
+    b.taper("Suis-moi")
+    b.moteur.run_once()
+    assert b.envois == DEPART and tenus == [True, True]
+
+
+# --- Règle 9 : entendu pendant qu'il parle --------------------------------------
+
+@pytest.mark.parametrize("casque", [False, True])
+def test_ne_me_suis_plus_pendant_sa_replique_coupe_le_suivi_pas_la_parole(timeline, casque):
+    stt = GuardStt("Didier, ne me suis plus")
+    b = Banc(timeline, garde=True, stt=stt, coupe_parole=casque,
+             pause=lambda: _wait_until(lambda: ("follow", "off") in b.envois, timeout=1))
+    b.taper("Raconte-moi la rue.")
+    assert b.moteur.run_once() is True              # la réplique va au bout
+    assert b.envois == ARRET
+    assert "player_interrupt" not in _tags(timeline) and _tags(timeline).count("player_play") == 2
+
+
+def test_ne_me_suis_plus_pendant_sa_replique_annule_l_ordre_en_attente(timeline):
+    b = Banc(timeline, garde=True, stt=GuardStt("Ne me suis plus"),
+             pause=lambda: (b.taper("Suis-moi"), b.moteur._mic.release.set(),
+                            _wait_until(lambda: ("follow", "off") in b.envois, timeout=1)))
+    b.moteur._player._release_on_play = False
+    b.taper("Raconte-moi la rue.")
+    assert b.moteur.run_once() is True
+    b.brain.pause, b.moteur._guard_vad = (lambda: None), None
+    b.moteur.run_once()
+    assert b.brain.calls[-1]["user_text"] == "Suis-moi" and b.envois == ARRET
+
+
+def test_arrete_de_me_suivre_pendant_sa_replique_garde_l_effet_d_un_stop(timeline):
+    """Un mot d'arrêt y est : tout ce que fait « Stop ! » reste, le suivi coupé en premier."""
+    b = Banc(timeline, garde=True, stt=GuardStt("Arrête de me suivre"),
+             pause=lambda: b.moteur._player.interrupted.wait(timeout=2))
+    b.taper("Raconte-moi la rue.")
+    assert b.moteur.run_once() is False
+    assert b.envois == ARRET + [("rehearsal/chat_move", STOP_DAVID)]
+
+
+# --- Règles 10 à 12, dans le moteur ---------------------------------------------
+
+@pytest.mark.parametrize("il_y_a_s, part", [(25.0, True), (31.0, False), (3600.0, False)])
+def test_un_vieux_texte_ne_part_plus(timeline, il_y_a_s, part):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b._suivi._stop_a = float("-inf")
+    b.taper("Suis-moi", _info(il_y_a_s))
+    b.moteur.run_once()
+    assert b.envois == (DEPART if part else [])
+
+
+def test_la_pause_du_chat_oublie_l_ordre(timeline):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b.taper("Suis-moi")
+    for cmd in ("off", "on"):
+        b._on_chat_cmd(types.SimpleNamespace(msg=cmd))
+    b.moteur.run_once()
+    assert b.envois == [] and b.brain.calls[-1]["direction"] is None
+
+
+@pytest.mark.parametrize("brut", PAS_ARMES)
+def test_corps_sur_desarme_puis_rearme_pendant_l_attente(timeline, brut):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b.taper("Suis-moi")
+    for etat in (brut, ARME):
+        b._on_corps_sur(types.SimpleNamespace(msg=etat), _info())
+    b.moteur.run_once()
+    assert b.envois == []
+
+
+def test_notre_propre_route_off_ne_boucle_pas(timeline):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b.taper("Suis-moi")
+    b.moteur.run_once()
+    b.recevoir("route", '"off"')
+    b.recevoir("follow", '"on"')
+    assert b.envois == DEPART
+    b.recevoir("route", "on")       # croisé avec notre « off » : la route de David l'emporte
+    b.recevoir("follow", '"off"')
+    b.recevoir("route", "on")
+    assert b.envois == DEPART + ARRET
+
+
+@pytest.mark.parametrize("texte_s, stop_s, part", [(3.0, 2.0, False), (2.0, 3.0, True)])
+@pytest.mark.parametrize("stop_lu_d_abord", [True, False])
+def test_seul_l_ordre_d_arrivee_compte(timeline, texte_s, stop_s, part, stop_lu_d_abord):
+    """Lus en retard, dans un ordre ou dans l'autre : un STOP arrivé APRÈS l'ordre l'annule, un plus ancien non."""
+    b = Banc(timeline, brain_deltas=["Bon."])
+    gestes = [lambda: b.recevoir("jeu/console", '{"cmd": "stop"}', _info(stop_s)),
+              lambda: b.taper("Suis-moi", _info(texte_s))]
+    for geste in gestes if stop_lu_d_abord else reversed(gestes):
+        geste()
+    b.moteur.run_once()
+    assert b.envois == (DEPART if part else [])
+
+
+def test_heure_illisible_depart_refuse_et_stop_compte_maintenant(timeline):
+    b = Banc(timeline, brain_deltas=["Bon."])
+    b.taper("Suis-moi", {})
+    b.moteur.run_once()
+    assert b.envois == []
+    b.taper("Suis-moi")
+    b.recevoir("rehearsal/cmd", "stop", {})
+    b.moteur.run_once()
+    assert b.envois == []
+
+
+# --- Règle 13 : l'état du corps ne contredit pas la direction --------------------
+
+@pytest.mark.parametrize("texte, corps, verifiee", [
+    ("Suis-moi", None, False), ("Tu viens d'où ?", "Tu es arrêté : David a coupé ta route.", True)])
+def test_au_depart_ni_la_bouche_ni_le_verificateur_n_ont_l_etat_du_corps(timeline, texte, corps, verifiee):
+    b = Banc(timeline, brain_deltas=["Je suis à toi."])
+    marques = []
+    b.moteur._on_transcript = lambda role, texte, rattrapage=False: marques.append((role, rattrapage))
+    b._stage.set_corps_phrase("Tu es arrêté : David a coupé ta route.", time.monotonic(), "arrete")
+    b.taper(texte)
+    b.moteur.run_once()
+    assert b.brain.calls[-1]["corps"] == corps
+    # Une ligne marquée n'est jamais donnée au vérificateur (reflection_node._on_transcript, lot S4-g).
+    assert marques == [("david", False), ("didier", not verifiee)]
+    b.taper("Et la mer ?")
+    b.moteur.run_once()
+    assert b.brain.calls[-1]["corps"] is not None and marques[-1] == ("didier", False)
+
+
 # --- Règle 5 : ce qui ne déclenche jamais -------------------------------------
 
 @pytest.mark.parametrize("panne, params", [("deaf", {}), ("garble", {"texts": ["Tu as dit banane"]}),
@@ -412,21 +649,42 @@ def test_chat_node_ne_cree_rien_sans_chat_suivi_et_n_ecrit_que_ces_deux_topics()
     assert CHAT_NODE_SOURCE.read_text(encoding="utf-8").count("create_publisher(StringTime, topics.ROUTE") == 1
 
 
-def test_les_stop_sont_ecoutes_apres_chat_text():
-    """Un texte et un STOP arrivés ensemble : l'exécuteur date le texte d'abord, le STOP l'annule."""
+def test_les_rappels_dates_recoivent_l_heure_d_arrivee():
+    """rclpy ne passe `info` qu'à un rappel qui REFUSE un seul argument (Subscription.callback) : un défaut
+    sur `info` le ferait disparaître, et tout départ avec."""
     init = _chat_node_method(_chat_node_tree(), "__init__")
     bloc, = [n for n in ast.walk(init) if isinstance(n, ast.If) and ast.unparse(n.test) == "self._suivi is not None"]
-    boucle, = bloc.body
+    boucle, corps_sur = bloc.body
     assert ast.unparse(boucle.iter) == "TOPICS_STOP"
-    assert _subscriptions(bloc) == [("StringTime", "topic", "functools.partial(self._on_stop_suivi, topic)")]
-    source = ast.unparse(init)
-    assert source.index("self._on_chat_text") < source.index("self._on_stop_suivi")
+    assert sorted(_subscriptions(bloc)) == [
+        ("StringTime", "topic", "functools.partial(self._on_stop_suivi, topic)"),
+        ("StringTime", "topics.CORPS_SUR_ETAT", "self._on_corps_sur")]
+    assert ast.unparse(corps_sur.value.args[3]) == "qos.latched()"      # sinon l'état d'avant notre démarrage manque
+    b = Banc([], brain_deltas=[])
+    for rappel in (b._on_chat_text, functools.partial(b._on_stop_suivi, "follow"), b._on_corps_sur):
+        with pytest.raises(TypeError):
+            inspect.signature(rappel).bind(object())
+        inspect.signature(rappel).bind(object(), object())
 
 
-def test_chat_node_ne_met_jamais_la_route_en_marche():
-    """`route` s'écrit d'ici pour la COUPER seulement ; la vision ne commande pas le mouvement."""
+def test_seul_suivi_ecrit_route_et_seulement_off():
+    """La vision ne commande pas le mouvement : `route` s'écrit pour la COUPER, par Suivi seulement."""
     dossier = CHAT_NODE_SOURCE.parents[1]
-    usages = {str(p.relative_to(dossier)): p.read_text(encoding="utf-8").count("topics.ROUTE,")
-              for p in dossier.rglob("*.py") if "topics.ROUTE," in p.read_text(encoding="utf-8")}
-    assert usages == {"ai/suivi.py": 1, "nodes/chat_node.py": 1}
-    assert (dossier / "ai" / "suivi.py").read_text(encoding="utf-8").count("self._envoyer(topics.ROUTE, OFF)") == 1
+    noms = {}
+    for chemin in dossier.rglob("*.py"):
+        n = sum(isinstance(x, ast.Attribute) and ast.unparse(x) == "topics.ROUTE" for x in ast.walk(ast.parse(
+            chemin.read_text(encoding="utf-8"))))
+        if n:
+            noms[str(chemin.relative_to(dossier))] = n
+    # suivi.py : écoute, lecture, et l'envoi ; chat_node : le publisher (clé et topic).
+    assert noms == {"ai/suivi.py": 3, "nodes/chat_node.py": 2}
+    arbre = ast.parse((dossier / "ai" / "suivi.py").read_text(encoding="utf-8"))
+    envois = [ast.unparse(x) for x in ast.walk(arbre) if isinstance(x, ast.Call)
+              and ast.unparse(x.func) in ("self._envoyer", "self._publier")]
+    assert sorted(set(envois)) == ["self._envoyer(topics.FOLLOW, OFF)", "self._envoyer(topics.FOLLOW, ON)",
+                                   "self._envoyer(topics.ROUTE, OFF)", "self._publier(topic, valeur)"]
+    # Dans chat_node, ce publisher ne sert qu'à _publish_suivi, que seul Suivi reçoit.
+    source = ast.unparse(_chat_node_tree())
+    assert source.count("self._suivi_pubs[") == 1 == source.count("self._publish_suivi")
+    envoi = _chat_node_method(_chat_node_tree(), "_publish_suivi").body[1].value
+    assert ast.unparse(envoi.func) == "self._suivi_pubs[topic].publish"
