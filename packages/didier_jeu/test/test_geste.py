@@ -1,0 +1,610 @@
+"""Geste composé côté sélecteur (lot L2b, spec I3 R2 ter) : un test par ligne du tableau des refus et par cause de
+coupure, l'ordre publié, la réponse dans corps/etat, et la surveillance d'un geste venu d'ailleurs. Codes, instants et
+séquences attendus écrits EN DUR.
+
+Mutations contrôlées (30/12), chacune vue rouge : STOP IMPRO ignoré à la proposition, puis pendant le geste ; corps sûr,
+ordre de David (suspendu compris), calme, parole, route, occupation, regard demandé, immobilité ou 8 s oubliés ;
+`geste-libre` retiré de `surveilles`, puis du mode dégradé ; coupure sans `false` ; recoupe en vol oubliée ; avance
+ignorée ; reprise qui n'attend pas ; geste compté parmi les bugs ; refus écrasant un jeu en cours."""
+import json
+import shutil
+import time
+import types
+
+import pytest
+
+from conftest import MONO, SEQUENCES, fabriquer
+from didier_jeu import repertoire
+from didier_jeu.relais import RelaisSeul
+from test_bug import ARME, AVANCER, EN_ROUTE, VERROU, curseur, lancer_node, repos
+from theatre_contrats.objets import Objet, Tableau
+
+TETE = {"desc": "il cherche quelqu'un", "temps": [{"a": 0, "tete": 100}, {"a": 1.5, "tete": -100}]}
+PIVOT = {"desc": "il se retourne", "temps": [{"a": 1, "tourne": 45}]}
+# TETE composée : dernier temps à 1,5 s, vu 1,5 s, puis 200 ms de repos.
+SEQ_TETE = {"name": "geste-libre", "types": ["geste-libre"], "duration": 3200, "desc": "il cherche quelqu'un",
+            "neck": [[0.0, 0.66], [1500 / 3200, 0.33], [3000 / 3200, "stop"]]}
+GO_DIDIER = {"cmd": "go", "origine": "didier"}
+
+
+def pret(**kw):
+    """À l'arrêt, impro allumée, en séance, immobile à 10,0 s."""
+    sel = repos(**kw)
+    sel.gestes.references = lambda: repertoire.references(SEQUENCES)
+    sel.bugs.mesurer(0.0, 0.0, 10.0)
+    sel._now = 10.0
+    sel.vider_sorties()
+    return sel
+
+
+def proposer(sel, geste=TETE, t=10.0, n=7, **champs):
+    sel.sur_proposition(json.dumps(dict({"n": n, "quoi": "jouer", "geste": geste, "cible": None, "pourquoi": "il s'ennuie"},
+                                        **champs)), t)
+    return sel.vider_sorties()
+
+
+def ordres(sorties):
+    """Ce qui part vers le corps, dans l'ordre."""
+    return [s for s in sorties if s[0] in ("animation", "chat_move", "look", "audio")]
+
+
+def codes(sorties, type_="refus"):
+    return [(s[2]["n"], s[2]["code"]) for s in sorties if s[0] == "journal" and s[1] == type_ and "code" in s[2]]
+
+
+def jeu(sel, t):
+    v = sel.etat_corps(t).en_dict().get("jeu")
+    return v and (v["genre"], v["desc"], v["etat"], v.get("n"), v.get("raison"))
+
+
+def lance(geste=TETE, vu=True, **kw):
+    """Accepté à 10,0 s, vu en scène à 10,1 s."""
+    sel = pret(**kw)
+    assert [s[0] for s in ordres(proposer(sel, geste))] == ["animation"]
+    if vu:
+        sel.sur_animation_state("geste-libre", 10.1)
+        sel.vider_sorties()
+    return sel
+
+
+def ticks(sel, t0, t1, vitesse=(0.0, 0.0)):
+    out = []
+    for i in range(int(round((t1 - t0) / 0.1)) + 1):
+        t = round(t0 + i * 0.1, 6)
+        if vitesse is not None:
+            sel.bugs.mesurer(*vitesse[:2], t, *vitesse[2:])
+        sel.tick(t)
+        out += [(t,) + s for s in sel.vider_sorties()]
+    return out
+
+
+# ================================================================ accepté
+def test_accepte_il_part_dans_le_meme_passage_et_la_reponse_suit_la_scene():
+    sel = pret()
+    sorties = proposer(sel)
+    assert sorties[0] == ("animation", {"geste_libre": SEQ_TETE})       # d'abord, et sans tick
+    assert ordres(sorties) == sorties[:1]
+    assert [(s[1], s[2]["n"], s[2]["pourquoi"], s[2]["motif"]) for s in sorties if s[0] == "journal"] == [
+        ("geste_joue", 7, "GESTE INVENTÉ : il cherche quelqu'un", "il s'ennuie")]
+    assert sel.intention(10.0)["action"] == "geste"
+    assert jeu(sel, 10.0) is None                                      # publié n'est pas vu
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.1) == ("geste", "il cherche quelqu'un", "en_cours", 7, None)
+    assert sel.etat_corps(10.1).phrase == "Tu es arrêté. Seul un go de David te relance. Tu es en train de jouer : il cherche quelqu'un."
+    assert ordres(ticks(sel, 10.2, 13.2)) == []
+    sel.sur_animation_state("", 13.3)
+    assert jeu(sel, 13.3) == ("geste", "il cherche quelqu'un", "fini", 7, None)
+    assert sel.etat_corps(13.3).phrase == "Tu es arrêté. Seul un go de David te relance. Tu viens de jouer : il cherche quelqu'un."
+    assert sel.en_cours is None
+    assert jeu(sel, 33.2)[2] == "fini" and jeu(sel, 33.3) is None
+
+
+def test_un_pivot_part_immobile_et_il_a_le_droit_de_tourner():
+    sel = pret()
+    sequence = proposer(sel, PIVOT)[0][1]["geste_libre"]
+    assert sequence["wheels"][0][1] == [-0.29, 0.29]
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert ordres(ticks(sel, 10.2, 11.5, vitesse=(0.1, 0.7, 0.0))) == []
+
+
+def test_ce_qui_ne_le_refuse_pas():
+    """Bouche muette ou à l'écoute ; sans pivot, la vitesse mesurée ne compte pas ; après un bug, aucun délai."""
+    sel = pret()
+    sel.sur_chat_state("listening", 9.0)
+    sel.bugs.mesurer(0.5, 0.5, 10.0)
+    sel.bugs._joues = [(9.0, "tic")]
+    assert ordres(proposer(sel))[0][0] == "animation"
+    assert sel.bugs._joues == [(9.0, "tic")]                # et il ne compte pas parmi les bugs
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert sel.bugs._joues == [(9.0, "tic")]
+
+
+# ================================================================ refusé : le tableau, ligne par ligne
+def banc(sel, t):
+    sel.sur_tableau(Tableau((Objet(id="carte/banc", nom="banc", distance_m=3.0, azimut_deg=0.0, cote="devant"),)), t)
+
+
+def suspendu(sel, t):
+    """« Va voir le banc », puis un stop de Didier : l'ordre de David attend la reprise."""
+    banc(sel, t)
+    sel.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "banc", "origine": "david"}, t)
+    sel.relayer_stop("didier", "regisseur", t)
+    assert sel.reprise["ordre"] is not None and sel.en_cours is None
+
+
+def regard(sel, t):
+    sel.sur_chat_move_bouche({"cmd": "pause", "cote": "gauche", "origine": "david"}, t)
+    assert sel.en_cours is None
+
+
+def arret_didier(sel, t):
+    """Posé sur sa route par Didier lui-même : elle tient ses roues."""
+    sel.sur_seance(dict(EN_ROUTE, arret_vocal=True), t)
+    sel.sur_route_state("on", t)
+
+
+REFUS = {
+    "impro": (1, lambda s, t: s.sur_impro("off", t), "impro_coupee"),
+    "corps_jamais_recu": (1, lambda s, t: setattr(s, "corps_sur", None), "corps"),
+    "stop_console": (1, lambda s, t: s.sur_console({"cmd": "stop"}, t), "corps"),
+    "stop_voix": (1, lambda s, t: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, t), "corps"),
+    "route_off": (1, lambda s, t: s.sur_route_cause("cmd", t), "corps"),
+    "stop_du_regisseur": (1, lambda s, t: s.sur_seance(dict(EN_ROUTE, arret_david=True), t), "corps"),
+    "curseur_a_0": (1, lambda s, t: curseur(s, t, valeur=0.0), "corps"),
+    "hors_seance": (1, lambda s, t: s.sur_seance({"seance": "attente"}, t), "corps"),
+    "seance_illisible": (1, lambda s, t: s.sur_seance("?", t), "corps"),
+    "ordre_engage": (1, lambda s, t: s.sur_chat_move_bouche(AVANCER, t), "ordre_david"),
+    "ordre_en_attente": (0.1, lambda s, t: (banc(s, t), s.sur_console({"cmd": "va_la", "cible": "banc"}, t)), "ordre_david"),
+    "joue_avec": (1, lambda s, t: s.sur_console({"cmd": "joue_avec", "cible": "p1"}, t), "ordre_david"),
+    "ordre_suspendu": (1, suspendu, "ordre_david"),
+    "calme": (9.9, lambda s, t: (s.sur_console({"cmd": "stop"}, t), s.sur_console({"cmd": "go"}, t)), "calme"),
+    "parle": (1, lambda s, t: s.sur_chat_state("speaking", t), "parole"),
+    "reflechit": (1, lambda s, t: s.sur_chat_state("thinking", t), "parole"),
+    "on_lui_parle": (3.9, lambda s, t: s.sur_parole("dis donc", t), "parole"),
+    "il_roule": (1, lambda s, t: s.sur_route_state("on", t), "en_route"),
+    "manoeuvre": (1, lambda s, t: s.sur_route_state("goto", t), "en_route"),
+    "route_jamais_recue": (1, lambda s, t: setattr(s, "route_state", None), "en_route"),
+    "route_tenue_par_un_arret": (1, arret_didier, "en_route"),
+    "sequence": (1, lambda s, t: s.sur_animation_state("moon-walk", t), "occupe"),
+    "bug_de_la_page": (1, lambda s, t: s.sur_animation_state("tic", t), "occupe"),
+    "regard_demande": (2.9, regard, "occupe"),
+}
+
+
+@pytest.mark.parametrize("cas", REFUS)
+def test_refuse_rien_ne_part_et_la_raison_revient(cas):
+    avant, pose, code = REFUS[cas]
+    sel = pret()
+    pose(sel, round(10.0 - avant, 6))
+    sel.vider_sorties()
+    engage = sel.en_cours
+    sorties = proposer(sel)
+    assert ordres(sorties) == [] and codes(sorties) == [(7, code)]
+    assert sel.en_cours is engage and sel.gestes._sien is None
+    if cas != "bug_de_la_page":
+        assert jeu(sel, 10.0) == ("geste", "il cherche quelqu'un", "refuse", 7, code)
+        assert "jouer" not in sel.etat_corps(10.0).phrase
+
+
+@pytest.mark.parametrize("pose,avant", [(REFUS["calme"][1], 10.0), (REFUS["on_lui_parle"][1], 4.0), (regard, 3.0)])
+def test_au_bout_du_delai_il_part(pose, avant):
+    sel = pret()
+    pose(sel, 10.0 - avant)
+    sel.vider_sorties()
+    assert ordres(proposer(sel))[0][0] == "animation"
+
+
+def test_corps_sur_verrouille_l_impro_s_eteint_et_lui_seul_suffirait():
+    sel = pret()
+    sel.sur_corps_sur(VERROU, 9.0)
+    sel.vider_sorties()
+    assert codes(proposer(sel)) == [(7, "impro_coupee")]
+    sel.impro.allumee = True
+    assert codes(proposer(sel)) == [(7, "corps")]
+    sel.sur_corps_sur(ARME, 9.5)                             # la levée ouvre aussi un calme
+    sel.impro.allumee = True
+    assert codes(proposer(sel)) == [(7, "calme")]
+
+
+def test_superviseur_exige_et_absent():
+    sel = pret(surcharges={"superviseur.mode": "exigeant"})
+    assert codes(proposer(sel)) == [(7, "corps")]
+
+
+def test_une_action_a_lui_l_occupe():
+    sel = pret()
+    ticks(sel, 10.0, 14.0)
+    assert sel.en_cours.candidat.action == "bug" and not sel.en_cours.lance         # annoncé
+    assert codes(proposer(sel, t=14.0)) == [(7, "occupe")]
+
+
+@pytest.mark.parametrize("mesure", [(0.031, 0.0), (0.0, 0.051), (float("nan"), 0.0), None],
+                         ids=["avance", "pivote", "illisible", "perimee"])
+def test_un_pivot_sans_immobilite_mesuree_est_refuse(mesure):
+    sel = pret()
+    if mesure is None:
+        assert codes(proposer(sel, PIVOT, t=11.1)) == [(7, "mouvement")]       # dernière mesure à 10,0 s
+    else:
+        sel.bugs.mesurer(*mesure, 10.0)
+        sorties = proposer(sel, PIVOT)
+        assert ordres(sorties) == [] and codes(sorties) == [(7, "mouvement")]
+
+
+def test_vitesse_jamais_mesuree_un_pivot_est_refuse():
+    sel = pret()
+    sel.bugs._vitesse = None
+    assert codes(proposer(sel, PIVOT)) == [(7, "mouvement")]
+
+
+def test_huit_secondes_depuis_la_fin_du_precedent():
+    sel = lance()
+    sel.sur_animation_state("", 13.3)
+    sel.vider_sorties()
+    assert codes(proposer(sel, t=21.2, n=8)) == [(8, "trop_tot")]
+    assert ordres(proposer(sel, t=21.3, n=9))[0][0] == "animation"
+
+
+def test_huit_secondes_aussi_apres_une_coupure():
+    sel = lance()
+    sel.sur_parole("dis donc", 11.0)
+    sel.tick(11.0)
+    sel.sur_animation_state("", 11.1)
+    sel.vider_sorties()
+    assert codes(proposer(sel, t=18.9, n=8)) == [(8, "trop_tot")]
+
+
+@pytest.mark.parametrize("champs", [
+    {"n": None}, {"n": "7"}, {"n": 7.0}, {"n": True}, {"geste": None}, {"geste": {}}, {"geste": "saute"},
+    {"geste": {"desc": "x", "temps": []}}, {"geste": {"temps": [{"a": 0, "nez": 3}]}},
+    {"geste": {"temps": [{"a": 0, "son": "absent.wav"}]}},
+])
+def test_sans_numero_ou_illisible_inconnu(champs):
+    sel = pret()
+    sorties = proposer(sel, **champs)
+    n = 7 if "n" not in champs else None
+    assert ordres(sorties) == [] and codes(sorties) == [(n, "inconnu")]
+
+
+def test_l_ordre_des_refus_est_celui_du_tableau():
+    """Tout s'oppose à la fois ; chaque cause levée laisse voir la suivante."""
+    sel = pret()
+    sel.bugs.mesurer(0.5, 0.0, 10.0)
+    sel.gestes._fin = 9.0
+    sel.sur_animation_state("moon-walk", 9.0)
+    sel.sur_route_state("goto", 9.0)
+    sel.sur_parole("hé", 9.0)
+    sel.bugs._t_stop = 9.0
+    sel.joue_avec = {"cible": "p1", "fin": 99.0}
+    sel.en_seance = False
+    sel.impro.allumee = False
+    lever = [
+        ("impro_coupee", lambda: setattr(sel.impro, "allumee", True)), ("corps", lambda: setattr(sel, "en_seance", True)),
+        ("ordre_david", lambda: setattr(sel, "joue_avec", None)), ("calme", lambda: setattr(sel.bugs, "_t_stop", None)),
+        ("parole", lambda: setattr(sel.bugs, "_t_parole", None)), ("en_route", lambda: sel.sur_route_state("off", 9.5)),
+        ("occupe", lambda: sel.sur_animation_state("", 9.5)), ("mouvement", lambda: sel.bugs.mesurer(0.0, 0.0, 10.0)),
+        ("trop_tot", lambda: setattr(sel.gestes, "_fin", None))]
+    for code, suite in lever:
+        assert codes(proposer(sel, PIVOT)) == [(7, code)]
+        suite()
+        sel.vider_sorties()
+    assert ordres(proposer(sel, PIVOT))[0][0] == "animation"
+
+
+def test_references_illisibles_tout_est_refuse():
+    sel = pret()
+    sel.gestes.references = lambda: None
+    assert codes(proposer(sel)) == [(7, "inconnu")]
+    assert codes(proposer(fabriquer())) == [(7, "inconnu")]         # jamais posées
+
+
+def test_message_trop_long_ou_hostile_ignore():
+    """16 Ko : au-delà, rien n'est décodé. Un demi-caractère ferait lever l'envoi du journal et tomber le node."""
+    sel = pret()
+    for raw in ('{"n": 1, "quoi": "jouer", "geste": {}, "x": "' + "é" * 8200 + '"}',
+                '{"n": 1, "quoi": "jouer", "geste": {"desc": "\\ud800", "temps": [{"a": 0, "tete": 9}]}}', "[" * 9000):
+        sel.sur_proposition(raw, 10.0)
+        sorties = sel.vider_sorties()
+        assert [s[:2] for s in sorties] == [("journal", "refus")] and len(sorties[0][2]["pourquoi"]) < 200
+
+
+def test_sans_description_il_se_dit_quand_meme():
+    sel = pret()
+    proposer(sel, {"desc": " \n ", "temps": TETE["temps"]})
+    sel.sur_animation_state("geste-libre", 10.1)
+    assert jeu(sel, 10.1)[1] == "un geste inventé"
+
+
+# ================================================================ coupé en plein jeu
+COUPES = {
+    "stop_console": (lambda s, t: s.sur_console({"cmd": "stop"}, t), "corps"),
+    "stop_voix": (lambda s, t: s.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, t), "corps"),
+    "stop_de_didier": (lambda s, t: s.relayer_stop("didier", "regisseur", t), "ordre"),
+    "stop_du_regisseur": (lambda s, t: s.sur_seance(dict(EN_ROUTE, arret_david=True), t), "corps"),
+    "route_off": (lambda s, t: s.sur_route_off(t), "ordre"),
+    "ordre_refuse": (lambda s, t: s.sur_chat_move_bouche({"cmd": "aller_voir", "objet": "lune", "origine": "david"}, t), "ordre"),
+    "ordre_console_refuse": (lambda s, t: s.sur_console({"cmd": "va_la", "cible": "lune"}, t), "ordre"),
+    "ordre_accepte": (lambda s, t: s.sur_chat_move_bouche(AVANCER, t), "ordre"),
+    "regarde": (regard, "ordre"),
+    "corps_sur": (lambda s, t: s.sur_corps_sur(VERROU, t), "impro_coupee"),
+    "corps_sur_perdu": (lambda s, t: setattr(s, "corps_sur", None), "corps"),
+    "arret_urgence": (lambda s, t: s.sur_e_stop(True, t), "impro_coupee"),
+    "curseur": (lambda s, t: curseur(s, t, valeur=0.4), "ordre"),
+    "curseur_a_0": (lambda s, t: curseur(s, t, valeur=0.0), "corps"),
+    "la_route_part": (lambda s, t: s.sur_route_state("on", t), "en_route"),
+    "manoeuvre": (lambda s, t: s.sur_route_state("goto", t), "en_route"),
+    "parole": (lambda s, t: s.sur_parole("dis donc", t), "parole"),
+    "fin_de_seance": (lambda s, t: s.sur_seance({"seance": "terminee"}, t), "corps"),
+    "stop_impro": (lambda s, t: s.sur_impro("off", t), "impro_coupee"),
+}
+
+
+@pytest.mark.parametrize("cas", COUPES)
+def test_ce_qui_coupe_un_bug_coupe_le_geste_une_seule_fois(cas):
+    cause, code = COUPES[cas]
+    sel = lance()
+    cause(sel, 11.0)
+    sel.tick(11.1)
+    sorties = sel.vider_sorties()
+    assert [s for s in sorties if s[0] == "animation"] == [("animation", False)]
+    assert codes(sorties, "annulation") == [(7, code)]
+    assert jeu(sel, 11.1) == ("geste", "il cherche quelqu'un", "coupe", 7, code)
+    sel.sur_animation_state("", 11.2)
+    assert ("animation", False) not in [s[1:3] for s in ticks(sel, 11.3, 12.0)]
+    assert jeu(sel, 12.0) == ("geste", "il cherche quelqu'un", "coupe", 7, code)
+
+
+def test_un_stop_part_avant_la_coupure_et_stop_impro_coupe_sans_attendre_le_tick():
+    sel = lance()
+    sel.sur_console({"cmd": "stop"}, 11.0)
+    sel.tick(11.1)
+    assert ordres(sel.vider_sorties()) == [("chat_move", {"cmd": "stop", "origine": "david"}), ("animation", False)]
+    sel = lance()
+    sel.sur_impro("off", 11.0)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_superviseur_exige_disparu():
+    sel = pret(surcharges={"superviseur.mode": "exigeant"})
+    sel.sur_console({"presence": True}, 9.8)
+    proposer(sel)
+    sel.sur_animation_state("geste-libre", 10.1)
+    out = ticks(sel, 10.2, 11.0)
+    assert [(s[0], s[2]) for s in out if s[1] == "animation"] == [(10.9, False)] and jeu(sel, 11.0)[4] == "corps"
+
+
+@pytest.mark.parametrize("geste,vitesse,coupe", [
+    (PIVOT, (0.09, 0.7, 0.09), 11.0), (PIVOT, (0.09, 0.7, -0.0), None), (PIVOT, None, 11.2), (TETE, (0.5, 0.0, 0.5), None),
+], ids=["il_avance", "il_pivote", "plus_de_mesure", "sans_pivot"])
+def test_avance_mesuree_pendant_un_pivot(geste, vitesse, coupe):
+    sel = lance(geste)
+    ticks(sel, 10.2, 10.2)
+    out = ticks(sel, 11.0, 12.5, vitesse)
+    assert [(s[0], s[2]) for s in out if s[1] == "animation"] == ([] if coupe is None else [(coupe if vitesse else 11.3, False)])
+    if coupe:
+        assert jeu(sel, 12.5)[4] == "mouvement"
+
+
+def test_relance_sous_le_meme_nom_par_la_page_il_est_tenu_pour_un_pivot():
+    sel = lance(TETE)
+    sel.sur_animation_state("geste-libre", 11.0)
+    out = ticks(sel, 11.1, 11.2, (0.5, 0.0, 0.5))
+    assert [(s[0], s[2]) for s in out if s[1] == "animation"] == [(11.1, False)]
+
+
+def test_sa_propre_voix_ne_le_coupe_pas():
+    sel = lance()
+    sel.sur_chat_state("speaking", 11.0)
+    assert ordres(ticks(sel, 11.0, 12.0)) == []
+
+
+# ================================================================ pas encore vu en scène
+def test_stop_juste_apres_le_geste_le_faux_suit_et_il_est_recoupe_s_il_parait():
+    sel = lance(PIVOT, vu=False)
+    sel.sur_chat_move_bouche({"cmd": "stop", "origine": "david"}, 10.02)
+    sel.tick(10.1)
+    assert ordres(sel.vider_sorties()) == [("chat_move", {"cmd": "stop", "origine": "david"}), ("audio", "stop"),
+                                           ("animation", False)]
+    sel.sur_animation_state("geste-libre", 10.12)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+    assert jeu(sel, 10.12) == ("geste", "il se retourne", "coupe", 7, "corps")
+    sel.sur_animation_state("", 10.2)
+    assert [s for s in ticks(sel, 10.3, 11.0) if s[1] == "animation"] == []
+
+
+def test_une_autre_sequence_en_scene_n_est_pas_coupee_a_l_aveugle():
+    sel = lance(vu=False)
+    sel.sur_animation_state("parle", 10.01)
+    sel.sur_console({"cmd": "stop"}, 10.02)
+    sel.tick(10.1)
+    assert [s for s in ordres(sel.vider_sorties()) if s[0] == "animation"] == []
+    sel.sur_animation_state("geste-libre", 10.12)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_refuse_par_animations_node_le_scenariste_le_sait_en_deux_secondes():
+    sel = lance(vu=False)
+    out = ticks(sel, 10.1, 12.5)
+    assert [(s[0], s[2]) for s in out if s[1] == "animation"] == [(12.0, False)]
+    assert jeu(sel, 12.5) == ("geste", "il cherche quelqu'un", "coupe", 7, "sans_suite")
+
+
+def test_arrete_ou_remplace_ailleurs_il_n_est_pas_fini():
+    for suite in ("", "moon-walk"):
+        sel = lance()
+        sel.sur_animation_state(suite, 11.0)
+        assert sel.en_cours is None and codes(sel.vider_sorties(), "fin") == [(7, "interrompu")]
+        assert jeu(sel, 11.0) == ("geste", "il cherche quelqu'un", "coupe", 7, "interrompu")
+
+
+# ================================================================ ce qui l'entoure
+def test_un_refus_ne_remplace_pas_un_jeu_en_cours():
+    sel = lance()
+    assert codes(proposer(sel, t=11.0, n=8)) == [(8, "occupe")]
+    assert jeu(sel, 11.0) == ("geste", "il cherche quelqu'un", "en_cours", 7, None)
+    sel.sur_animation_state("", 13.3)
+    assert jeu(sel, 13.3)[2:4] == ("fini", 7)
+    sel = pret()
+    sel.sur_animation_state("tic", 9.0)
+    proposer(sel)
+    assert jeu(sel, 10.0)[0::2] == ("bug", "en_cours", None)
+
+
+def test_un_refus_ne_remplace_ni_un_geste_qui_part_ni_sa_coupure():
+    sel = lance(vu=False)
+    assert codes(proposer(sel, t=10.05, n=8)) == [(8, "occupe")] and jeu(sel, 10.05) is None
+    sel.sur_animation_state("geste-libre", 10.1)
+    sel.sur_parole("hé", 11.0)
+    sel.tick(11.0)                              # coupé ; animation_state le dit encore
+    assert codes(proposer(sel, t=11.05, n=9)) == [(9, "parole")] and jeu(sel, 11.05)[2:] == ("coupe", 7, "parole")
+
+
+def test_la_reprise_armee_attend_la_fin_du_geste():
+    sel = pret()
+    sel._armer_reprise(0.0, "essai", genre="didier_stop")            # tirée à 17,1 s
+    sel.bugs.mesurer(0.0, 0.0, 16.0)
+    assert ordres(proposer(sel, t=16.0))[0][0] == "animation"
+    assert ordres([s[1:] for s in ticks(sel, 16.1, 17.5)]) == []      # même pas encore vu
+    sel.sur_animation_state("geste-libre", 17.6)
+    assert ordres([s[1:] for s in ticks(sel, 17.6, 19.3)]) == []
+    sel.sur_animation_state("", 19.4)
+    assert [(s[0], s[2]) for s in ticks(sel, 19.4, 20.0) if s[1] == "chat_move"] == [(19.4, GO_DIDIER)]
+
+
+def test_s_arreter_et_les_autres_propositions_ne_changent_pas():
+    sel = pret()
+    sel.sur_proposition('{"quoi": "tic", "cible": null, "pourquoi": "x"}', 10.0)
+    sorties = sel.vider_sorties()
+    assert ordres(sorties) == [] and sorties[0][2]["code"] == "inconnu"
+    assert jeu(sel, 10.0) is None
+    sel.sur_route_state("on", 10.0)
+    sel.sur_proposition('{"quoi": "s_arreter", "cible": null, "pourquoi": "x"}', 10.0)
+    assert ordres(sel.vider_sorties()) == [("chat_move", {"cmd": "stop", "origine": "didier"})]
+
+
+# ================================================================ venu d'ailleurs (page, sélecteur relancé)
+def ailleurs(**kw):
+    sel = pret(**kw)
+    sel.bugs.surveilles &= {"geste-libre"}              # dossier des bugs jamais lu
+    return sel
+
+
+@pytest.mark.parametrize("pose", [
+    lambda s, t: s.sur_console({"cmd": "stop"}, t), lambda s, t: curseur(s, t, valeur=0.0), arret_didier,
+    lambda s, t: s.sur_seance(dict(EN_ROUTE, arret_david=True), t),
+], ids=["stop", "curseur_a_0", "route_tenue", "stop_du_regisseur"])
+def test_geste_de_la_page_sous_un_arret_coupe_des_qu_il_parait(pose):
+    sel = ailleurs()
+    pose(sel, 5.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("geste-libre", 10.0)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_geste_de_la_page_a_l_arret_il_joue_se_dit_et_un_stop_le_coupe():
+    sel = ailleurs(allume=False)
+    sel.sur_animation_state("geste-libre", 10.0)
+    assert ordres(ticks(sel, 10.1, 11.0)) == [] and jeu(sel, 11.0) == ("geste", "un geste inventé", "en_cours", None, None)
+    assert sel.bugs._joues == []
+    sel.sur_console({"cmd": "stop"}, 11.1)
+    sel.tick(11.2)
+    assert ordres(sel.vider_sorties())[-1] == ("animation", False) and sel.bugs._joues == []
+
+
+def test_geste_de_la_page_en_route_halte_puis_coupe_si_la_route_repart():
+    sel = ailleurs()
+    sel.sur_seance(EN_ROUTE, 9.0)
+    sel.sur_route_state("on", 9.0)
+    sel.vider_sorties()
+    sel.sur_animation_state("geste-libre", 10.0)
+    assert ordres(sel.vider_sorties()) == [("chat_move", {"cmd": "halte", "origine": "didier"})]
+    sel.sur_route_state("arrived", 10.3)
+    sel.sur_route_state("on", 11.0)
+    sel.tick(11.1)
+    assert ordres(sel.vider_sorties()) == [("animation", False)]
+
+
+def test_geste_de_la_page_il_avance_il_est_coupe():
+    sel = ailleurs()
+    sel.sur_animation_state("geste-libre", 10.0)
+    assert [(s[0], s[2]) for s in ticks(sel, 10.1, 10.5, (0.5, 0.0, 0.5)) if s[1] == "animation"] == [(10.1, False)]
+
+
+@pytest.mark.parametrize("pose", [
+    lambda r: r.sur_console({"cmd": "stop"}, 1.0), lambda r: r.sur_route_state("on", 1.0),
+    lambda r: r.sur_seance({"curseur_a_zero": True}, 1.0), lambda r: r.sur_seance({"arret_david": True}, 1.0),
+], ids=["stop", "en_route", "curseur_a_0", "stop_du_regisseur"])
+def test_mode_degrade_le_geste_est_surveille_des_le_demarrage(pose):
+    r = RelaisSeul("x")
+    r.sur_animation_state("geste-libre", 0.5)
+    r.vider_sorties()
+    pose(r)
+    assert ("animation", False) in r.vider_sorties()
+    r.sur_animation_state("", 2.0)
+    r.sur_animation_state("geste-libre", 3.0)
+    assert r.vider_sorties()[0] == ("animation", False)
+
+
+# ================================================================ le vrai node
+def recevoir(noeud, topic, texte, *infos):
+    noeud.abonnements[topic].rappel(types.SimpleNamespace(msg=texte), *infos)
+
+
+def en_seance(noeud):
+    """Page présente, impro allumée, à l'arrêt, immobile."""
+    recevoir(noeud, "jeu/console", '{"presence": true}', {"received_timestamp": time.time_ns()})
+    recevoir(noeud, "rehearsal/state", json.dumps(EN_ROUTE))
+    recevoir(noeud, "route_state", "off")
+    recevoir(noeud, "corps_sur/etat", json.dumps(ARME))
+    recevoir(noeud, "jeu/impro", "on")
+    noeud.sel.bugs.mesurer(0.0, 0.0, time.monotonic())
+    noeud.sel.bugs._t_stop = None
+
+
+PROPOSE = json.dumps({"n": 3, "quoi": "jouer", "geste": TETE, "cible": None, "pourquoi": "x"})
+
+
+def test_du_topic_au_topic_puis_un_stop(monkeypatch, tmp_path):
+    noeud = lancer_node(monkeypatch, tmp_path)
+    en_seance(noeud)
+    noeud.publies.clear()
+    recevoir(noeud, "jeu/proposition", PROPOSE)
+    recevoir(noeud, "jeu/console", '{"cmd": "stop"}', {"received_timestamp": time.time_ns()})
+    noeud.minuteurs[0].rappel()
+    envois = [(t, json.loads(m.msg)) for t, m in noeud.publies if t in ("animation", "jeu/chat_move")]
+    assert envois == [("animation", {"geste_libre": SEQ_TETE}), ("jeu/chat_move", {"cmd": "stop", "origine": "david"}),
+                      ("animation", False)]
+    derniere = [m for t, m in noeud.publies if t == "corps/etat"][-1]
+    assert json.loads(derniere.msg)["jeu"] == {"genre": "geste", "quoi": "geste-libre", "desc": "il cherche quelqu'un",
+                                               "etat": "coupe", "n": 3, "raison": "corps"}
+
+
+def test_donnees_illisibles_relues_a_chaque_geste(monkeypatch, tmp_path):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    en_seance(noeud)
+    registre = tmp_path / "json" / "expressions.json"
+    bon = registre.read_text()
+    for texte, part in (("{", False), (bon, True)):
+        registre.write_text(texte)
+        noeud.publies.clear()
+        recevoir(noeud, "jeu/proposition", PROPOSE)
+        assert [t for t, _ in noeud.publies if t == "animation"] == (["animation"] if part else [])
+
+
+@pytest.mark.parametrize("illisible", [False, True])
+@pytest.mark.parametrize("degrade", [False, True])
+def test_le_node_surveille_le_geste_dossier_des_bugs_lu_ou_pas(monkeypatch, tmp_path, degrade, illisible):
+    shutil.copytree(MONO + "/data/json", tmp_path / "json")
+    if degrade:
+        (tmp_path / "json" / "sequences" / "casse.json").write_text("{")
+
+    def casse(_):
+        raise OSError("disque")
+    if illisible:
+        monkeypatch.setattr(repertoire, "fichiers_bugs", casse)
+    noeud = lancer_node(monkeypatch, tmp_path / "journal", str(tmp_path / "json" / "sequences"))
+    assert (type(noeud.sel).__name__ == "RelaisSeul") is degrade
+    recevoir(noeud, "jeu/console", '{"cmd": "stop"}', {"received_timestamp": time.time_ns()})
+    noeud.publies.clear()
+    recevoir(noeud, "animation_state", '"geste-libre"')
+    assert [m.msg for t, m in noeud.publies if t == "animation"] == ["false"]

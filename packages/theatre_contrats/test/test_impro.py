@@ -134,3 +134,31 @@ def test_refus_de_proposition():
     assert impro.refus_proposition(impro.Proposition("mise_a_jour", None, ""), rep) == "indisponible"
     assert impro.refus_proposition(impro.Proposition("moon-walk", None, ""), rep) == "inconnu"
     assert impro.refus_proposition(impro.Proposition("coupure", None, ""), []) == "inconnu"
+
+
+# ---------------------------------------------------------------- « jouer » un geste composé (lot L2b, 30/12)
+def test_proposition_de_geste_decodee_telle_quelle():
+    p = impro.decoder_proposition('{"n": 7, "quoi": "jouer", "geste": {"temps": [{"a": 0, "tete": 9}]}, "cible": null}')
+    assert p == impro.Proposition("jouer", None, "", 7, {"temps": [{"a": 0, "tete": 9}]})
+    for n in ("true", "7.0", '"7"', "null"):
+        assert impro.decoder_proposition('{"quoi": "jouer", "n": ' + n + '}').n is None
+
+
+def test_proposition_de_16_ko_au_plus_en_octets():
+    def brut(taille, lettre="x"):
+        vide = '{"quoi": "jouer", "x": ""}'
+        return vide[:-2] + lettre * ((taille - len(vide)) // len(lettre.encode())) + vide[-2:]
+    assert len(brut(16384)) == 16384 and impro.decoder_proposition(brut(16384)) is not None
+    assert impro.decoder_proposition(brut(16385)) is None
+    assert impro.decoder_proposition(brut(16400, "é")) is None          # 8 213 caractères seulement
+
+
+def test_proposition_a_demi_caractere_illisible():
+    assert impro.decoder_proposition('{"quoi": "jouer", "geste": {"desc": "\\ud800"}}') is None
+    assert impro.decoder_proposition('{"quoi": "jouer", "geste": {"desc": "\\ud83d\\ude00"}}').geste == {"desc": "\U0001F600"}
+
+
+def test_codes_de_refus_d_un_geste_dans_l_ordre():
+    assert impro.REFUS_GESTE == ("impro_coupee", "inconnu", "corps", "ordre_david", "calme", "parole", "en_route", "occupe",
+                                 "mouvement", "trop_tot")
+    assert (impro.COUPE_ORDRE, impro.COUPE_SANS_SUITE, impro.COUPE_INTERROMPU) == ("ordre", "sans_suite", "interrompu")

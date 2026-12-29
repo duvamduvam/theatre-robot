@@ -1,0 +1,158 @@
+"""GESTE COMPOSÉ par le scénariste (lot L2b, 30/12) — règles PURES : quand le sélecteur l'accepte, ce qui le coupe,
+et la réponse dans corps/etat.jeu.
+
+Spec : docs/spec-I3-scenariste.md, R2 ter et R4. Le contrat (bornes du geste, composition) est
+theatre_contrats.geste_libre ; le sélecteur ne garde que le branchement (Selecteur._proposer_geste, _annuler, _finir).
+
+- TOUT DE SUITE OU JAMAIS (`juger`) : ni file ni annonce. Refusé avec un code, ou composé et publié dans le même
+  passage. L'ordre des refus est celui de theatre_contrats.impro.REFUS_GESTE.
+- LES RÈGLES SONT CELLES DE bug.py, appelées : Bugs.interdits (corps sûr, David, curseur, séance, superviseur, calme,
+  parole), Bugs.pret (immobilité MESURÉE avant un pivot), Bugs.bouge (avance pendant le pivot). La fréquence des bugs
+  ne compte pas : geste.intervalle_min_s depuis la fin de SON geste précédent.
+- SUSPENDU : un geste de David que Didier a suspendu (R4 du lot S1) est un ordre en attente, il passe d'abord.
+- COUPÉ (`arret`) par tout ce qui coupe un bug qu'il a choisi, par STOP IMPRO, et s'il n'est jamais vu en scène
+  (animations_node l'a refusé) : le scénariste sait alors qu'il n'a pas eu lieu.
+- Un geste venu d'AILLEURS (page, sélecteur relancé) est surveillé par Bugs, comme un bug lancé à la main. On n'en
+  connaît ni la description ni la durée : il est dit en cours, jamais fini.
+- `references` (posé par le node, relu à chaque geste) rend None si les données sont illisibles : tout est refusé.
+"""
+from dataclasses import dataclass, replace
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from theatre_contrats import corps_etat, geste_libre, impro
+
+from didier_jeu import bug
+
+ACTION = "geste"
+MARQUEUR = "GESTE INVENTÉ"                    # page (jeu/intention) et journal
+SANS_DESC = "un geste inventé"
+EPS = 1e-6
+
+
+@dataclass(frozen=True)
+class Sien:
+    """Le geste qu'il a lancé et qui n'est pas fini."""
+    jeu: corps_etat.Jeu
+    pivote: bool
+    duree_s: float
+    t: float
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Refusé (`code`, `texte`) ou à jouer (`sequence`)."""
+    desc: str
+    code: Optional[str] = None
+    texte: str = ""
+    sequence: Optional[Dict[str, Any]] = None
+    corrections: Tuple[str, ...] = ()
+
+
+def desc(geste: object) -> str:
+    """Ce que le public voit, sur une ligne ; le LLM a pu l'oublier."""
+    texte = geste.get("desc") if isinstance(geste, dict) else None
+    return (" ".join(texte.split())[:impro.DESC_MAX_CHARS] if isinstance(texte, str) else "") or SANS_DESC
+
+
+class Gestes:
+    def __init__(self, reglages) -> None:
+        self.r = reglages
+        self.references: Callable[[], Optional[Dict[str, Any]]] = lambda: None
+        self._sien: Optional[Sien] = None
+        self._fin: Optional[float] = None           # fin de son geste précédent, coupé compris
+
+    # ---------------------------------------------------------------- la proposition
+    def juger(self, p: impro.Proposition, now: float, bugs: bug.Bugs, f: bug.Faits, *, allumee: bool, ordre_david: bool,
+              occupe: bool) -> Verdict:
+        """Accepté ou refusé, à l'instant. `occupe` : une action engagée, ou un regard demandé, tient le corps."""
+        dit = desc(p.geste)
+        if not allumee:
+            return Verdict(dit, impro.REFUS_IMPRO_COUPEE, "impro coupée")
+        if p.n is None or p.geste is None:
+            return Verdict(dit, impro.REFUS_INCONNU, "sans numéro ou sans geste")
+        references = self.references()
+        if references is None:
+            return Verdict(dit, impro.REFUS_INCONNU, "données du robot illisibles")
+        sequence, corrections = geste_libre.composer(p.geste, references)
+        if sequence is None:
+            return Verdict(dit, impro.REFUS_INCONNU, " ; ".join(corrections[-3:]))
+        causes = bugs.interdits(now, f) + [(code, texte) for vrai, code, texte in (
+            (ordre_david, impro.REFUS_ORDRE_DAVID, "un ordre de David passe d'abord"),
+            (bugs.chat_state in bug.CHAT_OCCUPE, impro.REFUS_PAROLE, "il parle ou réfléchit"),
+            (not f.a_l_arret, impro.REFUS_EN_ROUTE, "il roule"),
+            (occupe or bool(f.sequence), impro.REFUS_OCCUPE, "il fait déjà autre chose"),
+            ("wheels" in sequence and not bugs.pret(now, f), impro.REFUS_MOUVEMENT,
+             "il pivoterait sans être mesuré immobile"),
+            (self._fin is not None and now - self._fin < self.r.get("geste.intervalle_min_s") - EPS,
+             impro.REFUS_TROP_TOT, "trop tôt après son geste précédent"),
+        ) if vrai]
+        if causes:
+            code, texte = min(causes, key=lambda c: impro.REFUS_GESTE.index(c[0]))
+            return Verdict(dit, code, texte)
+        return Verdict(dit, sequence=sequence, corrections=tuple(corrections))
+
+    def refuser(self, p: impro.Proposition, v: Verdict, now: float, bugs: bug.Bugs) -> None:
+        """La réponse au scénariste, qui ne remplace jamais un jeu en cours."""
+        if self._sien is None and not bugs.en_scene(now):
+            bugs.noter(self._jeu(v.desc, corps_etat.JEU_REFUSE, p.n, v.code), now)
+
+    def lancer(self, p: impro.Proposition, v: Verdict, now: float) -> float:
+        """Le geste accepté part : -> sa durée (s)."""
+        assert v.sequence is not None
+        duree_s = v.sequence["duration"] / 1000.0
+        self._sien = Sien(self._jeu(v.desc, corps_etat.JEU_EN_COURS, p.n), "wheels" in v.sequence, duree_s, now)
+        return duree_s
+
+    @staticmethod
+    def _jeu(dit: str, etat: str, n: Optional[int] = None, raison: Optional[str] = None) -> corps_etat.Jeu:
+        return corps_etat.Jeu(corps_etat.JEU_GESTE, geste_libre.NOM, dit, etat, n, raison)
+
+    # ---------------------------------------------------------------- pendant, et la fin
+    def arret(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Optional[Tuple[str, str]]:
+        """Ce qui COUPE le sien, (code, texte) ; None = rien."""
+        s = self._sien
+        if s is None:
+            return None
+        if not allumee:
+            return impro.REFUS_IMPRO_COUPEE, "impro coupée"
+        causes: List[Tuple[str, str]] = bugs.interdits(now, f, s.t)
+        if causes:
+            return causes[0]
+        if not f.a_l_arret:
+            return impro.REFUS_EN_ROUTE, "il roule"
+        # Relancé sous le même nom par la page : on ne sait plus s'il pivote, donc il pivote.
+        bouge = bugs.bouge(now, f, en_jeu=True) if s.pivote or bugs.a_la_main(now) is not None else None
+        if bouge is not None:
+            return impro.REFUS_MOUVEMENT, bouge
+        if not bugs.geste_en_scene(now) and now - s.t >= bug.FIN_ATTENDUE_S - EPS:
+            return impro.COUPE_SANS_SUITE, "il n'a jamais paru en scène"
+        return None
+
+    def coupe(self, now: float, bugs: bug.Bugs, f: bug.Faits, allumee: bool) -> Dict[str, Any]:
+        """Le sélecteur le coupe : -> ce que le journal en dit (`n`, `code`)."""
+        raison = self.arret(now, bugs, f, allumee)
+        return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU if raison is None else raison[0])
+
+    def fini(self, now: float, bugs: bug.Bugs) -> Dict[str, Any]:
+        """Il a quitté la scène : à son heure, ou arrêté par un autre que le sélecteur."""
+        if self._sien is not None and now - self._sien.t < self._sien.duree_s - bug.FIN_TOLERANCE_S:
+            return self._clore(now, bugs, corps_etat.JEU_COUPE, impro.COUPE_INTERROMPU)
+        return self._clore(now, bugs, corps_etat.JEU_FINI, None)
+
+    def _clore(self, now: float, bugs: bug.Bugs, etat: str, code: Optional[str]) -> Dict[str, Any]:
+        s, self._sien, self._fin = self._sien, None, now
+        if s is None:
+            return {}
+        bugs.noter(replace(s.jeu, etat=etat, raison=code), now)
+        return {"n": s.jeu.n, "code": code}
+
+    # ---------------------------------------------------------------- ce que Didier en sait
+    def jeu(self, now: float, bugs: bug.Bugs) -> Optional[corps_etat.Jeu]:
+        """Le champ `jeu` de corps/etat : le geste vu en scène, le sien ou celui d'ailleurs ; sinon ce qu'en disent les
+        bugs (qui gardent aussi le souvenir d'un geste)."""
+        if bugs.geste_en_scene(now):
+            if self._sien is not None:
+                return self._sien.jeu
+            if bugs.a_la_main(now) is not None:
+                return self._jeu(SANS_DESC, corps_etat.JEU_EN_COURS)
+        return bugs.jeu(now)

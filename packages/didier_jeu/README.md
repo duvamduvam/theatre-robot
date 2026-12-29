@@ -27,9 +27,10 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `jeu/impro_state` | sélecteur → page, réflexion, bouche | **latché** : `{"impro": "on"\|"off", "cause", "t_ms"}` (`theatre_contrats.impro`) ; « off » dès le démarrage, mode dégradé compris ; redit toutes les 2 s, un « on » de plus de 3 s vaut « off » pour la réflexion et la bouche |
 | `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david` ; ses `go` et ses gestes portent `dit_a`, l'heure où il les a dits (T207). Le régisseur y est abonné par défaut, sans remap (L5-3) |
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
-| `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué en cours, ou fini / coupé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
+| `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué ou le geste composé en cours, ou fini / coupé / refusé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
 | `jeu/journal` | sélecteur → page (+ fichier) | une ligne JSONL (format boîte noire `theatre_contrats.journal`) par message |
-| `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
+| `jeu/proposition` | réflexion → sélecteur | **volatile** : « s_arreter » (T111) ou « jouer » un geste composé (§ Geste composé) ; contrat `theatre_contrats.impro` |
+| `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `{"geste_libre": …}` : geste composé ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
 | `audio` | sélecteur → audio_node | « stop » seulement, derrière le « stop » que David DIT (jamais celui de la console, qui envoie le sien) : un son déborde parfois de sa séquence déjà finie (T175) |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
 | entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route` (l'ordre de David : seul « off » compte, il coupe un bug, T195), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a), `e_stop` (arrêt d'urgence, pour STOP IMPRO) |
@@ -180,6 +181,25 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 - Tests : `test/test_repertoire.py` (exclusion, inventaire réel, séquence piégée refusée) ;
   garanties gravées une par une dans `packages/theatre_contrats/test/test_bugs_joues.py`.
 
+## Geste composé (lot L2b, 30/12)
+
+Spec : `docs/spec-I3-scenariste.md`, R2 ter. Le scénariste propose `{"n", "quoi": "jouer", "geste", …}` sur
+`jeu/proposition` ; le sélecteur le compose dans ses bornes (`theatre_contrats.geste_libre`) et le publie sur
+`animation` dans le même passage, ou le refuse. Ni file, ni annonce. Règles pures dans `geste.py`, qui appelle celles
+de `bug.py` ; tests dans `test/test_geste.py`. Rien n'en propose avant le lot L3.
+
+- **Refus**, le premier qui s'applique : `impro_coupee`, `inconnu` (sans `n`, illisible, ou données du robot
+  illisibles), `corps`, `ordre_david` (engagé, en attente ou suspendu, « joue avec » compris), `calme` (10 s),
+  `parole` (4 s), `en_route`, `occupe` (regard demandé compris), `mouvement` (un pivot sans immobilité mesurée),
+  `trop_tot` (8 s depuis la fin de son geste précédent, coupé compris).
+- **Coupé** par tout ce qui coupe un bug qu'il a choisi, et par STOP IMPRO, sans attendre le tick. Pas encore vu en
+  scène : le `false` part, et il est recoupé s'il paraît dans les 2 s. Jamais vu en 2 s (`animations_node` l'a
+  refusé) : `sans_suite`.
+- **Réponse** : `corps/etat.jeu`, genre `geste`, avec `n` et `raison`. Un refus ne remplace jamais un jeu en cours.
+- **Venu d'ailleurs** (page, sélecteur relancé) : `geste-libre` est surveillé comme un bug lancé à la main, mode
+  dégradé et dossier de données illisible compris.
+- La reprise de la route attend sa fin ; il ne compte pas dans la fréquence des bugs.
+
 ## Ce qui décide (dans l'ordre de l'arbre)
 
 1. **Arrêt vocal** : un `stop`, quelle que soit son origine, est **relayé dès
@@ -325,7 +345,7 @@ Hors séance, un ordre de David part toujours (S1, R1/R5) : le sélecteur ne ré
 **Metteur en scène** : plus de mots-clés depuis le lot S1 (`sur_situation`,
 l'indication de `mission_state` et `metteur_en_scene.*` supprimés — « fragiles,
 sans identifiant ni retour », étude improvisation) ; `jeu/proposition` les
-remplacera (I3).
+remplace (I3, § Geste composé).
 
 Chaque offre née, personne ou objet, reçoit en ≤ 1 s une ligne de décision :
 un choix, ou un « il continue … : » qui dit pourquoi il ne réagit pas.
@@ -354,7 +374,7 @@ ignoré, `stop` de Didier relayé sans verrou **ni reprise** (sens sûr : il res
 arrêté jusqu'à un `go` de David). Tout `stop` relayé y coupe aussi la séquence en cours
 (`animation` = `false`, après lui), une Route OFF de David aussi : un bug de la page tourne sur ses roues. Après un
 « stop » de David et avant son go (ou relancé sous un arrêt posé), ou curseur de vitesse à 0, un bug vu en scène y est
-coupé (T194), reconnu au nom de son fichier dans `bugs-joues/`. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
+coupé (T194), reconnu au nom de son fichier dans `bugs-joues/` ; un geste composé (`geste-libre`) aussi. Le chemin d'arrêt vocal ne dépend jamais d'un JSON.
 
 Tous les chiffres sont dans `config/reglages.yaml` (« réglage de départ, se
 règle au journal »), et **gravés** dans `test/test_reglages.py`.

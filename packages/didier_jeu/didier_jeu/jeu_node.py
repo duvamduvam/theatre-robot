@@ -31,7 +31,7 @@ Lit   : vision/person_box (perception scriptée en A1), rehearsal/poi_event,
         y portent l'heure où il les a dits, T207),
         rehearsal/chat_move_reply (-> chat_node : réponse à TOUTE demande de David — go,
         stop, pause, gestes —, lot S2a ; geste non transmis ou resté sans réponse, 15/11),
-        animation (nom de séquence ; false : bug joué coupé), audio
+        animation (nom de séquence ; geste composé, theatre_contrats.geste_libre ; false : bug joué ou geste coupé), audio
         (« stop » seulement, derrière le « stop » dit par David, T175), look (« regarder », gaze_follower),
         jeu/intention (latché, republié toutes les 0,5 s), jeu/journal (+ JSONL),
         jeu/impro_state (latché, SEUL écrivain ; dit « off » dès le démarrage, mode dégradé compris ;
@@ -68,7 +68,7 @@ from theatre_contrats.chat_move import dates
 from didier_jeu.journal import Journal, marquer_sans_pourquoi
 from didier_jeu.reglages import charger_reglages
 from didier_jeu.repertoire import (bugs_a_refaire, bugs_joues, candidates, charger_deplacements, fichiers_bugs,
-                                    par_emploi)
+                                    par_emploi, references)
 from didier_jeu.relais import RelaisSeul
 from didier_jeu.selecteur import Selecteur
 
@@ -167,7 +167,7 @@ def main(args=None):
                 # jamais faire tomber le jeu en mode dégradé (il joue alors sans bugs).
                 try:
                     fichiers = fichiers_bugs(p("sequences_dir"))   # avant la lecture
-                    self.sel.bugs.surveilles = frozenset(fichiers)
+                    self.sel.bugs.surveilles |= fichiers.keys()
                     inventaire = bugs_joues(p("sequences_dir"))
                     self.sel.bugs.inventaire = inventaire.acceptes
                     self._fichiers_bugs = fichiers      # en dernier : une lecture ratée sera refaite
@@ -176,6 +176,7 @@ def main(args=None):
                     demarrage["bugs_refuses"] = {chemin: list(erreurs) for chemin, erreurs in inventaire.refuses}
                 except (OSError, ValueError) as e:
                     self.get_logger().error(f"inventaire des bugs joués illisible : {e!r}")
+                self.sel.gestes.references = self._references
                 self._journaliser("demarrage", demarrage)
 
             self.create_subscription(PointStamped, topics.VISION_PERSON_BOX, self._on_box, 10)
@@ -187,7 +188,7 @@ def main(args=None):
             self.create_subscription(StringTime, topics.JEU_IMPRO, self._json(self.sel.sur_impro, brut=True), 10)
             self.create_subscription(Bool, topics.E_STOP, self._on_e_stop, qos.volatile(10))
             # Proposition du régisseur (lot S4-d, T111) : le payload BRUT, décodé par le contrat
-            # (theatre_contrats.impro.decoder_proposition) ; seule « s_arreter » est retenue.
+            # (theatre_contrats.impro.decoder_proposition) ; « s_arreter », et « jouer » un geste composé (L2b).
             self.create_subscription(StringTime, topics.JEU_PROPOSITION,
                                      self._json(self.sel.sur_proposition, brut=True), 10)
             self.create_subscription(StringTime, TRANSCRIPT_TOPIC, self._on_transcript, 10)
@@ -250,6 +251,14 @@ def main(args=None):
                 self._journaliser("refus", {"pourquoi": f"avis de David sur les bugs illisibles : aucun bug joué seul ({erreur})"})
             self._erreur_avis = erreur
             return ids
+
+        def _references(self):
+            """Références du geste composé (L2b), relues à chaque geste comme le fait animations_node ; None = illisibles."""
+            try:
+                return references(self.get_parameter("sequences_dir").value)
+            except (OSError, ValueError) as e:
+                self.get_logger().error(f"données du robot illisibles, tout geste composé est refusé : {e!r}")
+                return None
 
         # --- entrées ------------------------------------------------------
         def _json(self, handler, brut=False, date=False):

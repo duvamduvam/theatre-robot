@@ -18,12 +18,13 @@ import json
 import os
 import pathlib
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, Iterable, List, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 import yaml
 # Le nom de la piste roues d'une séquence = l'organe WHEELS du contrat commun
 # (revue A1, point 14 : pas de littéral local).
 from theatre_contrats import bugs_joues as contrat_bugs
+from theatre_contrats import donnees
 from theatre_contrats.organs import WHEELS
 
 # Dossiers jamais lus comme du jeu ordinaire : `bugs/` (séquences du spectacle, toutes à
@@ -106,6 +107,12 @@ def bugs_joues(dossier: "str | os.PathLike[str]",
 def fichiers_bugs(dossier: "str | os.PathLike[str]") -> Dict[str, tuple]:
     """{nom: signature} des fichiers de bugs-joues/, aucun JSON lu (theatre_contrats.bugs_joues.fichiers)."""
     return contrat_bugs.fichiers(pathlib.Path(dossier).resolve().parent.parent)
+
+
+def references(dossier: "str | os.PathLike[str]") -> Dict[str, Any]:
+    """Ce que le geste composé peut nommer (expressions, lumières, manifeste des sons ; donnees.charger_references),
+    relu du disque ; `dossier` comme bugs_joues. Lève OSError ou ValueError si un fichier est illisible."""
+    return donnees.charger_references(pathlib.Path(dossier).resolve().parent.parent)
 
 
 def bugs_a_refaire(dossier: "str | os.PathLike[str]", ids: Iterable[str]) -> FrozenSet[str]:

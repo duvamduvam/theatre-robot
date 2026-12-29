@@ -123,6 +123,7 @@ test/test_ordres_propositions.py pour le lot S1) :
   reprise automatique tant que la route n'est pas revenue à « on » (loin_de_sa_route) ;
 - BUGS JOUÉS (I1b, 25/12 ; B5b, 26/12) : l'ennui peut servir un faux bug, annoncé 2 s puis joué ; s'il roule sur sa
   route, il l'arrête d'abord et la reprise attend la fin du bug ; tout stop, ordre ou parole le coupe ; règles dans didier_jeu/bug.py, tests dans test/test_bug.py ;
+- GESTE COMPOSÉ (L2b, 30/12) : « jouer » du scénariste, joué tout de suite ou refusé ; règles dans didier_jeu/geste.py, tests dans test/test_geste.py ;
 SÉCURITÉ : ce module ne produit AUCUN Twist ; ses seuls effets sur les roues
 sont des DEMANDES au régisseur (jeu/chat_move), qui arbitre (spec-aller-voir §3).
 """
@@ -130,8 +131,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from didier_jeu import approche, arbre, bug, phrases, regard, retenue
-from theatre_contrats import corps_etat, impro, seance
+from didier_jeu import approche, arbre, bug, geste, phrases, regard, retenue
+from theatre_contrats import corps_etat, geste_libre, impro, seance
 from didier_jeu.impro import COUPEE, Impro
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
@@ -164,7 +165,7 @@ REPRISE_GOTO_MAX_S = 2.0
 # Angle sous lequel « se tourner vers » une piste est inutile avant d'avancer (°).
 ANGLE_MIN_TOURNER_DEG = 5.0
 # Actions dont l'effet est une séquence : animation_state dit leur fin.
-SEQUENCES = ("accueil", "spontanee", bug.ACTION)
+SEQUENCES = ("accueil", "spontanee", bug.ACTION, geste.ACTION)
 # Tolérance des comparaisons d'échéances : 5,6 − 5,0 vaut 0,5999… en flottant,
 # un délai de 0,6 s tomberait un tick trop tard (vu en test).
 EPS = 1e-6
@@ -205,7 +206,7 @@ class Engagement:
     # l'étape en cours), "parcouru" (m, étapes finies), "derniere" (verdict du régisseur pour
     # l'étape : True, False, None = pas dit -> dernière, sens sûr), "demande" (geste suivi)} ; None sinon.
     approche: Optional[dict] = None
-    lance: bool = False               # bug joué (I1b) : annoncé, puis sa séquence est partie
+    lance: bool = False               # bug joué (I1b) : annoncé, puis sa séquence est partie ; geste composé : toujours
 
 
 class Selecteur:
@@ -286,6 +287,7 @@ class Selecteur:
         self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
         self._stop_bouche_arrive: Optional[float] = None    # arrivée du dernier « stop » de David dit à la bouche
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
+        self.gestes = geste.Gestes(reglages)            # L2b : ses références sont posées par le node
         self.impro = Impro(self)
         self.sur_impro, self.sur_e_stop = self.impro.sur_commande, self.impro.sur_e_stop    # entrées du node
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
@@ -987,7 +989,7 @@ class Selecteur:
         REGARDE, et c'est le corps qui le fait (fumée du 28/11, D4 rouge : le seul `look` venait de la bouche, 3,1
         s plus tard, au gré du LLM) : `look` (calculé par _pause) publié ici, dans le même tick que le stop.
         Depuis S4-b, c'est le seul regard demandé : la bouche n'en publie plus (T100)."""
-        if not self._attente_regard.retenir(look):
+        if not self._attente_regard.retenir(look, now):
             self.sorties.append(("look", look))
         if self.verrou_david or self.reprise is not None:
             self._journal("pause_regard", "« regarde » : il est déjà arrêté → il regarde sans repartir "
@@ -1011,8 +1013,8 @@ class Selecteur:
         self._publier_intention(now)
 
     def sur_proposition(self, raw, now: float) -> None:
-        """jeu/proposition du régisseur (S4-d, T111, décision du 09/12 sur E5) : « s_arreter » seule
-        est retenue, relayée comme un « stop » d'origine « didier » (sans verrou, LA reprise s'arme)
+        """jeu/proposition du régisseur : « jouer » (geste composé, L2b) va à _proposer_geste. « s_arreter »
+        (S4-d, T111, décision du 09/12 sur E5) est relayée comme un « stop » d'origine « didier » (sans verrou, LA reprise s'arme)
         si la route ROULE, en séance, sans arrêt déjà posé ni ordre de David engagé (une idée du
         régisseur ne coupe jamais une demande d'un humain, étude improvisation §3.2). T161 / T130 : le
         délai entre deux arrêts de Didier vaut aussi pour lui, et l'objet nommé doit être à portée et pas
@@ -1020,7 +1022,10 @@ class Selecteur:
         `quoi` est refusé et journalisé : il n'a pas d'exécuteur ici."""
         p = impro.decoder_proposition(raw)
         if p is None:
-            self._journal("refus", f"proposition du régisseur illisible ({raw!r}) : ignorée", source="regisseur")
+            self._journal("refus", f"proposition du régisseur illisible ({str(raw)[:80]!r}) : ignorée", source="regisseur")
+            return
+        if p.quoi == impro.PROPOSITION_JOUER:
+            self._proposer_geste(p, now)
             return
         if not self.impro.allumee or p.quoi != impro.PROPOSITION_ARRET:
             non, code = (COUPEE, impro.REFUS_IMPRO_COUPEE) if not self.impro.allumee else (
@@ -1051,6 +1056,26 @@ class Selecteur:
         self.derniers[ARRET_DIDIER] = now      # un arrêt de route qu'il cause (une lubie ne suit pas aussitôt)
         self._journal("arret_didier", f"le régisseur l'arrête ({p.pourquoi or 'sans raison'})", cible=p.cible,
                       kind="regisseur")
+
+    def _proposer_geste(self, p: impro.Proposition, now: float) -> None:
+        """Geste composé par le scénariste (L2b ; règles dans didier_jeu/geste.py) : refusé avec un code, ou parti."""
+        e, rep = self.en_cours, self.reprise
+        v = self.gestes.juger(p, now, self.bugs, self._faits_bug(), allumee=self.impro.allumee, ordre_david=(
+            self.ordre is not None or self.joue_avec is not None or (e is not None and e.origine == DAVID)
+            or (rep is not None and rep["ordre"] is not None)), occupe=e is not None or self._attente_regard.tient(now))
+        if v.sequence is None:
+            self.gestes.refuser(p, v, now, self.bugs)
+            self._journal("refus", f"geste proposé ({v.desc}) : {v.texte}", source="scenariste", code=v.code, n=p.n)
+            return
+        self.sorties.append(("animation", {geste_libre.CLE: v.sequence}))
+        c = Candidat(geste.ACTION, geste_libre.NOM, None, None, {"sequence": geste_libre.NOM, "desc": v.desc})
+        fin = now + self.gestes.lancer(p, v, now) + self.r.get("durees_s.expression_marge")
+        self.en_cours = Engagement(c, now, fin, DIDIER, lance=True)
+        self._sa_sequence, self.derniere_spontanee = geste_libre.NOM, now
+        self.bugs.lancer(geste_libre.NOM, now)
+        self.courante, self.pourquoi_courant = (c.action, c.cible), f"{geste.MARQUEUR} : {v.desc}"
+        self._journal("geste_joue", self.pourquoi_courant, n=p.n, motif=p.pourquoi, corrections=v.corrections[:5])
+        self._publier_intention(now)
 
     def relayer_go(self, origine: str, source: str, now: float) -> Optional[str]:
         """« go » d'origine « david » (console, tour humain) : lève le verrou, repart tout de
@@ -1259,7 +1284,7 @@ class Selecteur:
             repart_dans_s=rep["delai"] - (now - rep["silence_depuis"]) if rep is not None else None,
             geste_en_cours=e is not None and e.candidat.deplacement and e.candidat.action != "repartir",
             geste=geste, ici=corps_etat.ici_depuis(self.tableau(now)),
-            immobile_depuis_s=self.retenue.immobile_depuis_s(now), jeu=self.bugs.jeu(now)))
+            immobile_depuis_s=self.retenue.immobile_depuis_s(now), jeu=self.gestes.jeu(now, self.bugs)))
 
     def rafraichir_corps(self, now: float) -> None:
         """Republie corps/etat s'il a CHANGÉ (corps_etat.cle) ou s'il date de PERIODE_MAX_S ; un
@@ -1322,6 +1347,10 @@ class Selecteur:
             return
         action = e.candidat.action
         if action == bug.ACTION and self._suivre_bug(e, now):
+            return
+        coupe = self.gestes.arret(now, self.bugs, self._faits_bug(), self.impro.allumee) if action == geste.ACTION else None
+        if coupe is not None:
+            self._annuler(now, f"{geste.MARQUEUR} coupé : {coupe[1]}")
             return
         if action == "lubie" and not e.stop_envoye and now - e.t_debut >= self.r.get("lubie.delai_refus_s") - EPS:
             # Ni ignore ni va_la pendant le délai de refus (ils auraient annulé
@@ -1625,8 +1654,8 @@ class Selecteur:
             # (arrived / off) : le « go » part alors en reprise (« rejoin » au régisseur).
             return
         e = self.en_cours
-        if self.bugs.en_scene(now) or (e is not None and e.candidat.action == bug.ACTION and (e.lance or e.stop_envoye)):
-            return      # la route reste arrêtée jusqu'à la fin du bug (B5b)
+        if self.bugs.en_scene(now) or (e is not None and (e.lance or (e.candidat.action == bug.ACTION and e.stop_envoye))):
+            return      # la route reste arrêtée jusqu'à la fin du bug (B5b), ou du geste composé
         if self.superviseur_absent():
             return
         if now - rep["silence_depuis"] < rep["delai"] - EPS:
@@ -1663,13 +1692,17 @@ class Selecteur:
         self.pourquoi_courant = f"{phrases.action(fini.action, fini.cible, fini.detail)} : {pourquoi}"
         if self.reprise is not None:
             self.pourquoi_courant += " ; repartir ?"
-        self._journal("fin", f"{phrases.action(fini.action, fini.cible, fini.detail)} : {pourquoi}",
-                      action=fini.action, cible=fini.cible)
+        self._journal("fin", f"{phrases.action(fini.action, fini.cible, fini.detail)} : {pourquoi}", action=fini.action,
+                      cible=fini.cible, **(self.gestes.fini(now, self.bugs) if fini.action == geste.ACTION else {}))
         self._publier_intention(now)
 
     def _annuler(self, now: float, pourquoi: str) -> None:
         """Interruption imposée (stop, ignore, va_la) : PAS une décision (porte T1)."""
-        fini = self.en_cours.candidat
+        fini, code = self.en_cours.candidat, {}
+        if fini.action == geste.ACTION:
+            code = self.gestes.coupe(now, self.bugs, self._faits_bug(), self.impro.allumee)
+            if not self.en_cours.anim_vue:      # pas encore vu : recoupé s'il paraît (tous portent le même nom)
+                self.bugs.annule_en_vol(fini.cible, now)
         if self.en_cours.lance and self._sa_sequence is not None:
             self.sorties.append(("animation", False))   # bug joué coupé ; l'engagement tombe ici : une seule fois
             self.bugs.coupe()
@@ -1680,7 +1713,7 @@ class Selecteur:
         self.courante = (RIEN, None)
         phrase = f"{pourquoi} → il arrête de {phrases.action(fini.action, fini.cible, fini.detail)}"
         self.pourquoi_courant = phrase
-        self._journal("annulation", phrase, action=fini.action, cible=fini.cible)
+        self._journal("annulation", phrase, action=fini.action, cible=fini.cible, **code)
         self._publier_intention(now)
 
     def _reaction(self, now: float) -> None:
