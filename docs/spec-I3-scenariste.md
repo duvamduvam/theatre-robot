@@ -46,10 +46,47 @@ plus la palette. Les danses restent à David.
 1. `theatre_contrats/geste_libre.py`, pur : `composer(geste) -> (sequence, corrections)`. Il ramène aux
    bornes, ajoute les retours au repos, puis passe le résultat aux vérifications **partagées** avec
    `bugs_joues` (cou, bras seul, pivots, son). Aucune borne recopiée.
-2. Le sélecteur compose, choisit le moment et publie la séquence sur un topic dédié (`animation_libre`).
+2. Le sélecteur compose, choisit le moment et publie la séquence sur le topic `animation`, sous la forme
+   `{"geste_libre": <séquence>}`. **Pas de topic à part** (corrigé le 29/12) : entre deux topics ROS ne garantit
+   aucun ordre, un STOP (`animation false`) pourrait être servi avant le geste qu'il doit couper.
 3. `animations_node` **revérifie** (il ne croit pas l'émetteur), puis joue par les pistes existantes :
-   mêmes stops, même arrêt d'urgence, mêmes coupures. Le geste n'a pas de fichier, donc pas de
-   validation des roues au registre : **sur le vrai robot, sa piste roues est vide**, sans code de plus.
+   mêmes stops, même arrêt d'urgence, mêmes coupures. **Vrai robot : le geste composé est refusé en entier**
+   tant que R4 n'est pas levé (bras non étalonnés, T181), et sa piste roues le resterait ensuite : pas de
+   fichier, donc pas de validation des roues au registre.
+
+#### R2 bis. Lot L2a, spec fermée (contrat et lecture ; le sélecteur est le lot L2b)
+
+**`geste_libre.composer(geste, references) -> (sequence | None, corrections)`**, pur, ne lève jamais (l'entrée
+vient d'un LLM). `references` = celles de `verifier_bug_joue`. `corrections` = phrases courtes en français.
+- Illisible (pas un objet, `temps` absent ou vide, aucun temps lisible, rien qui se voie ou s'entende à la fin) : None.
+- Clé inconnue, valeur du mauvais type, NaN ou infini, nom inconnu : cette valeur seule tombe. Au-delà de
+  8 temps, les suivants tombent. `a` ramené à 0..10 s, temps triés ; `desc` tronquée à 80 caractères.
+- `tete`, `yeux_*` : -100..100 vers la course permise ; `bras_*` : 0 = « stop » (repos), 100 = avant, -100 =
+  arrière. Le sens de chaque servo se LIT (URDF, sim, gaze_control), il ne se devine pas. Aucune image ne vaut
+  0.0 (une valeur fausse n'est pas transmise, cf. `fill_event`).
+- Bras seul levé plus de 500 ms : il est rabaissé (« stop ») à 500 ms. Toute piste de mouvement finit au repos.
+- `visage`, `lumieres` : changements à 300 ms au moins, sinon le suivant tombe ; une entrée marquée
+  `"default": true` autre que `default` tombe (coupée, elle resterait le repos de Didier) ; `default` à la fin.
+- `son` : durée connue au manifeste, 4 s d'affilée au plus, anti-rebond respecté ; sinon il tombe.
+- `tourne` : pivot à 0,29, redit toutes les 200 ms, jamais avant 1 000 ms (repoussé), un pivot à la fois,
+  raccourci s'il dépasse un tour ou la fin permise, `[0, 0]` 200 ms au moins avant la fin.
+- Durée : assez pour que le dernier temps se voie (1,5 s), que le son et le pivot finissent ; 10 s au plus.
+- Nom réservé `geste-libre`, type `geste-libre`. Jamais de piste `relay`.
+
+**`geste_libre.verifier(sequence, references) -> erreurs`** : liste FERMÉE de clés, durée, puis les vérifications de
+`bugs_joues` (cou, bras seul, roues quand la piste existe, son, répétitions, repos), **appelées, jamais
+recopiées** ; les yeux en plus. Une séquence hostile écrite à la main (relais, avance, autre nom, mode
+aléatoire, image à NaN, clé de trop) y est refusée.
+
+**`animations_node`** : `{"geste_libre": …}` → arrêt d'urgence d'abord, vrai robot refusé, `verifier`, puis
+lecture par le code qui joue déjà un fichier (un seul chemin de construction des pistes). Refus = journal, la
+séquence en cours continue. `time` du message ignoré (étirer un geste étirerait ses pivots). Un fichier de
+séquence nommé `geste-libre` est refusé au contrat des données.
+
+**Preuves** : valeurs attendues écrites en dur ; test de propriété à graine fixe (gestes au hasard, hostiles
+compris) : tout ce que `composer` rend passe `verifier`, et une seconde mesure INDÉPENDANTE des bornes (cap
+intégré, bras seul tenu, son d'affilée) le confirme ; STOP, arrêt d'urgence et remplacement en plein geste
+coupent comme pour un bug ; mutants.
 
 ### R3. En marche
 
@@ -74,7 +111,7 @@ le bouton STOP IMPRO du gant ; bras amples seulement si la zone du corps sûr es
 | Lot | Contenu | Relecture adverse |
 |---|---|---|
 | **L1 — STOP IMPRO complet** (I1a, T174) | `jeu/impro_state`, coupe expressions, bugs, réflexion ; absorbe « Bugs tout seuls » ; interrupteur sur la page | oui |
-| **L2 — geste composé** | `geste_libre.py`, `animation_libre`, revérification, test de propriété : aucun geste au hasard ne sort des bornes | oui |
+| **L2 — geste composé** | L2a : `geste_libre.py`, lecture et revérification (R2 bis), test de propriété : aucun geste au hasard ne sort des bornes. L2b : le sélecteur compose, choisit le moment, coupe sous STOP IMPRO | oui |
 | **L3 — le scénariste compose** | prompt, `AttenteJeu`, `corps/etat.jeu` ; banc rejoué (T141 à T144) : variété mesurée sur les gestes composés | non |
 | **L4 — en marche et déplacements** | R3 | oui |
 | **L5 — séance** | l'agent joue, puis David juge | non |
