@@ -19,6 +19,7 @@ Relecture adverse du 29/12 :
   - STOP changé au premier appui, ou par un rebond   -> test_stop_change_de_bouton_en_deux_appuis, test_un_rebond_…
   - dernier front retenu, pas le premier             -> test_deux_touches_ensemble_la_premiere_est_retenue
   - délai compté depuis le dernier contact           -> test_aucun_contact_ne_prolonge_l_attente
+  - « Retour » touché deux fois ouvre une attente    -> test_retour_touche_deux_fois_n_ouvre_pas_une_attente
   - fichier provisoire ailleurs                      -> test_le_fichier_provisoire_est_dans_le_meme_dossier
 """
 import json
@@ -349,6 +350,53 @@ def test_le_stop_de_l_ecran_reste_au_pied_et_ferme_l_attente(monkeypatch):
     tc.tic(T + 200)                                                     # l'attente est affichée
     tc._toucher(418, 290, T + 300)
     assert sorties == STOP_PAGE and tc.vue(T + 300)["ecran"] == "boutons" and gant.touches == YAML
+
+
+# ---------------------------------------------------------------- la garde d'apparition
+def _toucher(tc, x, y, t):
+    tc.pilotes.toucher.injecter(x, y)
+    tc.tic(t)
+
+
+def test_retour_touche_deux_fois_n_ouvre_pas_une_attente(monkeypatch):
+    """« Retour » de l'attente (10, 192) est à la place de « Noter un bug » dans la liste : le second
+    contact est refusé jusqu'à 1 s après la première image de la liste, à 1 ms près."""
+    tc, _, _, _ = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.tic(T + 200)
+    _toucher(tc, 100, 210, T + 2000)                                    # la liste s'affiche à ce tic
+    assert tc._affichee["ecran"] == "boutons"
+    _toucher(tc, 100, 210, T + 2300)
+    assert tc.vue(T + 2300)["ecran"] == "boutons" and tc.vue(T + 2300)["flash"] == "refusé : trop tôt, retouche dans 1 s"
+    _toucher(tc, 100, 210, T + 2999)
+    assert tc.vue(T + 2999)["ecran"] == "boutons" and tc._refus["code"] == "boutons_trop_tot"
+    _toucher(tc, 100, 210, T + 3000)
+    assert tc.vue(T + 3000)["ecran"] == "appui" and tc.vue(T + 3000)["corps"]["action"] == "Noter un bug"
+
+
+def test_aucun_refuse_juste_apres_l_apparition_de_l_attente(monkeypatch):
+    tc, _, _, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.tic(T + 200)                                                     # l'attente est affichée
+    _toucher(tc, 350, 220, T + 1199)
+    assert gant.touches == YAML and tc.vue(T + 1199)["flash"] == "refusé : trop tôt, retouche dans 1 s"
+    _toucher(tc, 350, 220, T + 1200)
+    assert gant.touches == {"stop": 1, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9}
+
+
+def test_la_garde_ne_retient_ni_stop_ni_retour_ni_le_gant(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.tic(T + 200)
+    _toucher(tc, 418, 290, T + 250)
+    assert sorties == STOP_PAGE and tc.vue(T + 250)["ecran"] == "boutons"
+    tc.tic(T + 450)
+    _toucher(tc, 350, 210, T + 500)                                     # « Retour » de la liste
+    assert tc.vue(T + 500)["ecran"] == "reglages"
+    _attendre(tc, "suivant", T + 3000)
+    tc.tic(T + 3000)
+    _appuyer(tc, port, 0x400, T + 3050)
+    assert gant.touches["suivant"] == 10
 
 
 # ---------------------------------------------------------------- jamais manche armé

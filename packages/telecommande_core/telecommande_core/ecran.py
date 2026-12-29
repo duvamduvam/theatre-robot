@@ -18,6 +18,7 @@ Forme de la `vue` (clés lues ici ; la logique les construit, test_logique les g
              "armer" | "conduite"
   onglet   : "jeu" | "ordres" | "conduire" | "reglages"   (l'onglet allumé)
   fil      : nom du fil choisi (en-tête, à droite)
+  sim      : bool (la pastille « SIM » de l'en-tête : domaine 43, pas le vrai robot)
   lien_ok  : bool (le point de l'en-tête)
   pied     : {"classe": "go"|"stop"|"attente"|"liaison"|"manuel", "etat", "texte", "bouton": "stop"|"go"|None}
   flash    : texte du bandeau orange (2,5 s), "" = aucun
@@ -33,6 +34,7 @@ CORPS_Y0, CORPS_Y1 = ENTETE_H, HAUTEUR - PIED_H       # 34 .. 262
 ONGLETS = ("jeu", "ordres", "conduire", "reglages")
 NOMS_ONGLETS = {"jeu": "Jeu", "ordres": "Ordres", "conduire": "Conduire", "reglages": "Réglages"}
 LARGEURS_ONGLETS = (60, 80, 96, 100)                  # fixes : la table des zones ne dépend d'aucune police
+PASTILLE_SIM = (sum(LARGEURS_ONGLETS) + 6, 3, sum(LARGEURS_ONGLETS) + 60, ENTETE_H - 4)     # hors de toute zone
 BOUTON_PIED_L = 124
 JEU_COL_X = 330                                       # le fil à gauche, les gros boutons à droite
 LISTE_X0, LISTE_X1 = 10, LARGEUR - 10
@@ -51,6 +53,7 @@ BTN_FOND, BTN_BORD = "#1c1617", "#3a2f30"
 CUR_FOND = ("#3a0c15", "#24090f")
 CUR_TEXTE, CUR_N = "#fff6e8", AMBRE
 APPEL_FOND = "#111a14"
+SIM_FOND, SIM_TEXTE = "#35b6ff", "#04121c"      # un bleu qui ne sert à rien d'autre : ni alerte, ni Go
 MANUEL_TEXTE = "#1a1200"      # le pied « Manuel » (manche armé) : fond ambre
 # T56 : le bouton STOP du pied, (fond, texte) selon vue["stop_bouton"] ; "rouge" = celui d'avant T56.
 STOP_BOUTON = {"rouge": (STOP, "#ffffff"), "eteint": (BTN_FOND, STOP), "gris": (FAIT, TEXTE)}
@@ -311,6 +314,10 @@ def _entete(d, vue):
             d.rectangle([x, 0, x + w - 1, ENTETE_H - 2], fill=AMBRE)
         _texte(d, x + w // 2, 16, NOMS_ONGLETS[onglet].upper(), _condensee(14), FOND if allume else DOUX, "mm")
         x += w
+    if vue["sim"]:
+        d.rounded_rectangle(PASTILLE_SIM, radius=4, fill=SIM_FOND)
+        x = PASTILLE_SIM[2]
+        _texte(d, (PASTILLE_SIM[0] + x) // 2, 17, "SIM", _condensee(24), SIM_TEXTE, "mm")
     _texte(d, LARGEUR - 32, 17, vue["fil"], _police("sans", 15, 500), DOUX, "rm", largeur=LARGEUR - 32 - x - 8)
     d.ellipse([LARGEUR - 22, 11, LARGEUR - 11, 22], fill=GO if vue["lien_ok"] else STOP)
 
@@ -394,6 +401,7 @@ def _corps_pret(img, d, vue):
     _texte(d, cx, r[1] + 70, c["titre"], _condensee(68), GO, "mm")
     _texte(d, cx, r[1] + 126, c["ligne"], _police("sans", 19, 600), TEXTE, "mm")
     _texte(d, cx, r[1] + 152, c["aide"], _police("sans", 12, 500), DOUX, "mm")
+    _flash(d, vue, LARGEUR - 10)        # l'écran du démarrage : c'est là que la table refusée se dit
 
 
 def _corps_ordres(img, d, vue):

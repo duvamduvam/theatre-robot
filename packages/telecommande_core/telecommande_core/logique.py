@@ -95,6 +95,7 @@ import time
 from theatre_contrats import appareils, corps_etat, objets, seance
 from theatre_contrats import fils as fils_catalogue
 from theatre_contrats.corps_etat import CAUSES_VERROU
+from theatre_contrats.domaine import est_sim
 
 from telecommande_core import contrat, ecran
 
@@ -113,6 +114,7 @@ DESARME_CENTRE_MS = 10000   # 10 s au centre, armé : désarmé
 ZEROS = 5                   # Twist nuls au désarmement, puis plus rien
 ZONE_MORTE = 0.1            # |axe| <= 10 % de la course : au centre (revérifiée ici, appliquée à bord)
 REBOND_MS = 1000            # après un STOP ou un désarmement : ni armer ni GO (un second contact)
+ECRANS_GARDES = ("eteindre", "boutons", "appui")     # rien ne s'y change pendant REBOND_MS (« Retour », si)
 CONFIRMATION_MS = 10000     # la confirmation d'« Éteindre » se referme seule après 10 s sans contact
 # La liaison (spec L4 décision 27) : `roues/battement` à 5 Hz (période dans twist_deadman_node), périmé
 # à 1,0 s — les chiffres de `superviseur/battement` (theatre_contrats/topics.py).
@@ -146,6 +148,7 @@ MANCHE_MUET = ("manche_muet", "refusé : manche muet")
 REBOND = ("rebond", "refusé : arrêté à l'instant, retouche dans 1 s")
 GO_TROP_TOT = ("go_trop_tot", "refusé : GO trop tôt, retouche dans 1 s")
 ETEINDRE_TROP_TOT = ("eteindre_trop_tot", "refusé : Éteindre trop tôt, retouche dans 1 s")
+BOUTONS_TROP_TOT = ("boutons_trop_tot", "refusé : trop tôt, retouche dans 1 s")
 EXTINCTION_EN_COURS = ("extinction_en_cours", "refusé : extinction en cours")
 PAS_AU_CENTRE = {"boitier": ("manche_pas_au_centre", "refusé : manche pas au centre"),
                  "faders": ("manche_pas_au_centre", "refusé : faders pas au centre")}
@@ -180,10 +183,11 @@ def _borner(v, plafond):
 
 
 class Telecommande:
-    def __init__(self, pilotes, config, publier, heure=heure_locale, journal=lambda texte: None):
+    def __init__(self, pilotes, config, publier, heure=heure_locale, journal=lambda texte: None, domaine=None):
         """`config` : telecommande_core.reglages.valider ; `publier(topic, valeur, duree_ms=0)` :
         envoie sur un topic du robot (le nœud y met le codec StringTime) ; `heure(t_ms)` : « HH:MM » ;
-        `journal(texte)` : une ligne du journal du nœud (T46)."""
+        `journal(texte)` : une ligne du journal du nœud (T46) ; `domaine` : ROS_DOMAIN_ID (pastille « SIM »)."""
+        self.sim = est_sim(domaine)
         self.journal = journal
         self.pilotes = pilotes
         self.rendu_ms = config["rendu_ms"]
@@ -215,8 +219,7 @@ class Telecommande:
         self._arret_ms = None                            # t_ms du dernier STOP ou désarmement
         self._go_vus = set()                             # les boutons GO (rectangles) du dernier rendu
         self._go_ms = None                               # t_ms du rendu où un bouton GO est apparu
-        self._eteindre_vu = False                        # « Éteindre » sur le dernier rendu
-        self._eteindre_ms = None                         # t_ms du rendu où la confirmation est apparue
+        self._garde_vu = self._garde_ms = None           # l'écran à garde du dernier rendu, et depuis quand
         self._contact_ms = None                          # dernier contact (ou ouverture de la confirmation)
         self._extinction = False                         # extinction demandée : le nœud va mourir
         self._appui = self._appui_ms = None              # décision 79 : l'action qui attend son bouton, et depuis quand
@@ -381,11 +384,11 @@ class Telecommande:
             if go - self._go_vus:
                 self._go_ms = t_ms
             self._go_vus = go
-            # Même règle pour « Éteindre » (relecture adverse de c-3) : daté de l'image qui le montre.
-            eteindre = ok and self._affichee["ecran"] == "eteindre"
-            if eteindre and not self._eteindre_vu:
-                self._eteindre_ms = t_ms
-            self._eteindre_vu = eteindre
+            # Même règle pour ECRANS_GARDES (relectures adverses de c-3 et de T219) : daté de l'image.
+            garde = self._affichee["ecran"] if ok and self._affichee["ecran"] in ECRANS_GARDES else None
+            if garde is not None and garde != self._garde_vu:
+                self._garde_ms = t_ms
+            self._garde_vu = garde
 
     def _du(self, nom, t_ms, periode_ms):
         """Échéance périodique sans dérive : la suivante est `prévue + période`, pas `maintenant + période`."""
@@ -550,6 +553,8 @@ class Telecommande:
         """Une action touchée dans la liste : elle attend son bouton."""
         if self.sous not in ("boutons", "appui") or arg not in LIBELLES_GANT:
             return self._refuser("reassigner_hors_liste", "refusé : Réglages, Boutons du gant", t_ms)
+        if self._garde(t_ms):
+            return self._refuser(*BOUTONS_TROP_TOT, t_ms)
         if self.sous == "boutons":          # l'attente s'ouvre ; un second contact ne la prolonge pas
             self._appui_ms = t_ms
         self.sous, self._appui, self._candidat = "appui", arg, None
@@ -583,6 +588,8 @@ class Telecommande:
         """« Aucun » : l'action choisie n'a plus de bouton ; jamais STOP."""
         if self.sous != "appui":
             return self._refuser("liberer_hors_attente", "refusé : aucune action choisie", t_ms)
+        if self._garde(t_ms):
+            return self._refuser(*BOUTONS_TROP_TOT, t_ms)
         if self._appui == "stop":
             return self._refuser("stop_sans_bouton", "refusé : STOP garde toujours un bouton", t_ms)
         touches = {action: k for action, k in self.pilotes.gant.touches.items() if action != self._appui}
@@ -687,7 +694,7 @@ class Telecommande:
         confirmé ; demande posée, Armer et GO sont refusés jusqu'à la mort du nœud."""
         if origine != "ecran":
             return self._refuser("eteindre_hors_ecran", "refusé : on éteint depuis l'écran", t_ms)
-        if self._eteindre_ms is not None and t_ms - self._eteindre_ms < REBOND_MS:
+        if self._garde(t_ms):
             return self._refuser(*ETEINDRE_TROP_TOT, t_ms)
         self._a_stop(origine, None, t_ms)
         self.sous = None
@@ -703,6 +710,10 @@ class Telecommande:
     def _silence(self, t_ms):
         """Le gant ne fait que STOP : après un STOP, un bouton retenu ou une attente expirée."""
         return self._silence_ms is not None and t_ms - self._silence_ms < REBOND_MS
+
+    def _garde(self, t_ms):
+        """L'écran vient d'apparaître : le doigt visait ce qui était là (« Retour », puis « Noter un bug »)."""
+        return self._garde_ms is not None and t_ms - self._garde_ms < REBOND_MS
 
     def _rebond(self, t_ms):
         return self._arret_ms is not None and t_ms - self._arret_ms < REBOND_MS
@@ -851,7 +862,7 @@ class Telecommande:
         if not flash and self.pilotes.gant.refusee and self._contact_ms is None:
             flash = TABLE_REFUSEE           # dès le démarrage, jusqu'au premier contact ; la liste le redit
         return {"ecran": nom_ecran, "onglet": self.onglet, "fil": fil["nom"] if fil else "aucun fil",
-                "lien_ok": liaison == "ok", "pied": self._pied(t_ms), "flash": flash,
+                "sim": self.sim, "lien_ok": liaison == "ok", "pied": self._pied(t_ms), "flash": flash,
                 "stop_bouton": self._stop_bouton(t_ms), "corps": getattr(self, "_corps_" + nom_ecran)(t_ms)}
 
     def _stop_bouton(self, t_ms):

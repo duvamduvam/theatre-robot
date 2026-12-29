@@ -4,7 +4,7 @@ Les références sont dans test/references/ (regénérées par `python3 test/vue
 import itertools
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 
 from telecommande_core import ecran
 from vues import REFERENCES, vues
@@ -132,6 +132,42 @@ def test_aucun_n_est_sous_aucune_action_du_gant():
     assert len(actions) == 9
     for x0, y0, x1, y1, *_ in actions:
         assert ax1 <= x0 or x1 <= ax0 or ay1 <= y0 or y1 <= ay0, (x0, y0, x1, y1)
+
+
+@pytest.mark.parametrize("nom", NOMS)
+def test_la_pastille_sim_est_sur_chaque_ecran_hors_de_toute_zone(nom):
+    """T219 : la même télécommande conduit la sim ou le vrai robot. Rien d'autre que l'en-tête, à droite des
+    onglets, ne change : ni le STOP, ni une zone, ni le point de liaison."""
+    sans, avec = ecran.rendre(VUES[nom]), ecran.rendre({**VUES[nom], "sim": True})
+    assert (53, 182, 255) not in {c for _, c in sans.getcolors(maxcolors=480 * 320)}
+    assert avec.getpixel((345, 7)) == avec.getpixel((392, 27)) == (53, 182, 255)
+    assert ecran.zones({**VUES[nom], "sim": True}) == ecran.zones(VUES[nom])
+    x0, y0, x1, y1 = ImageChops.difference(sans, avec).getbbox()
+    assert 336 <= x0 and 0 <= y0 and x1 <= 457 and y1 <= 34
+
+
+def test_pastille_en_domaine_43_seulement():
+    from telecommande_core import logique
+    from telecommande_core.pilotes import sim
+    from vues import CONFIG
+    dit = {d: logique.Telecommande(sim.fabrique(CONFIG), CONFIG, None, domaine=d).vue(0)["sim"]
+           for d in ("43", "42", "0", "", None)}
+    assert dit == {"43": True, "42": False, "0": False, "": False, None: False}
+
+
+def test_le_bandeau_se_voit_aussi_sur_l_ecran_pret():
+    """L'écran du démarrage : la table du gant refusée s'y dit, entière."""
+    image = ecran.rendre({**VUES["pret"], "flash": "gant : réglage perdu, boutons d'origine"})
+    assert image.getpixel((15, 235)) == (251, 139, 36)
+    assert ecran._tronque("gant : réglage perdu, boutons d'origine", ecran._police("sans", 15, 700), 290) == (
+        "gant : réglage perdu, boutons d'origine")          # 290 px : l'écran Jeu, le plus étroit
+
+
+def test_les_consignes_de_l_attente_tiennent():
+    police = ecran._police("sans", 21, 700)
+    for texte in ("Appuie DEUX FOIS sur le même bouton", "Appuie sur le bouton du gant", "Bouton 10 : relâche, attends",
+                  "Bouton 10 : appuie ENCORE", "Le gant ne répond plus", "Gant débranché"):
+        assert police.getlength(texte) <= 460
 
 
 def test_eteindre_n_est_sous_aucune_ligne_de_reglages():
