@@ -67,6 +67,15 @@ def test_david_tenu_rotation_au_dela_de_20_degres_finie_sous_10():
     assert phases == ["tourne", "tourne", "tourne", "face", "tourne", "tourne", "tourne"]   # désigné, pas encore tenu
 
 
+def test_la_distance_part_de_didier_pas_de_l_origine_du_monde():
+    """Positions de `nantes` : David 5 m devant Didier, boîte attendue 2,17 / 5 = 0,434 de l'image."""
+    guide = g.GuideSuivi(max_ang=0.6, pas_ang=0.15)
+    guide.pose_didier(-517.0, -264.0, 0.0, 0)
+    guide.position_david(-512.0, -264.0, 0)
+    assert guide.avancer(0) == ("face", 0.0, ("on",))
+    assert guide.accepter(0.0, 0.434, 0.9, 0) is True
+
+
 @pytest.mark.parametrize("degres, phase, ordres", [
     (9.9, "face", ("on",)), (-9.9, "face", ("on",)), (10.1, "tourne", ()), (-10.1, "tourne", ()), (19.0, "tourne", ())])
 def test_au_depart_il_va_jusque_sous_10_degres_avant_de_designer(degres, phase, ordres):
