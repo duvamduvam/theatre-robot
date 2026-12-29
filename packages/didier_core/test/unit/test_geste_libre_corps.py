@@ -68,6 +68,35 @@ def test_ce_que_compose_le_scenariste_est_accepte(scene, caplog):  # noqa: F811
     assert scene.roues == [GAUCHE] * 3 and scene.positions()["neck"] == 66 and refus(caplog) == []
 
 
+def test_huit_levers_du_meme_bras_ne_le_laissent_pas_en_l_air(scene):  # noqa: F811
+    """T250, vraie rampe de Servo : un lever toutes les 0,6 s. Repos des bras pendant (50), celui de la sim : au
+    launch du vrai robot il est à 90, déjà dans la zone levée (T181)."""
+    for nom in ("left_arm", "right_arm"):
+        scene.servos[nom].servo.default_pos = scene.servos[nom].servo.current_pos = scene.servos[nom].servo.target_pos = 50
+    references = donnees.charger_references(scene.animations.animations_manager.data_dir(), "/nulle-part")
+    sequence, _ = geste_libre.composer({"temps": [{"a": 0.6 * n, "bras_g": 100} for n in range(8)]}, references)
+    composer(scene, sequence)
+    leve = []
+    for _ in range(120):
+        scene.tourner(50)
+        leve.append(scene.positions()["left_arm"] <= 16)
+    tenues = [len(t) * 50 for t in "".join("x" if v else " " for v in leve).split()]
+    assert tenues == [300, 350, 350, 300]
+
+
+@pytest.mark.parametrize("contenu, faute", [(None, "fichier audio introuvable : "), (b"autre", "sha256 différent")])
+def test_un_son_absent_du_robot_ou_different_est_refuse(scene, monkeypatch, tmp_path, caplog, contenu, faute):  # noqa: F811
+    """Dossier des sons présent (celui de la configuration) : le fichier y est jugé, pas seulement son nom."""
+    monkeypatch.setitem(config, AUDIOS_DIRECTORY, str(tmp_path) + "/")
+    if contenu is not None:
+        (tmp_path / "bugs-joues").mkdir()
+        (tmp_path / "bugs-joues" / "tic-bzzt.wav").write_bytes(contenu)
+    composer(scene, GESTE)
+    scene.tourner(1500)
+    assert scene.roues == [] and scene.audio == [] and scene.animations.animations_manager.state_name() == ""
+    assert len(refus(caplog)) == 1 and faute in refus(caplog)[0]
+
+
 @pytest.mark.parametrize("domaine", ["42", "", None, "043"])
 def test_refuse_sur_le_vrai_robot(scene, monkeypatch, caplog, domaine):  # noqa: F811
     """En entier, cou compris, et la séquence en cours continue."""
@@ -99,6 +128,7 @@ def test_refuse_sous_arret_d_urgence(scene, caplog):  # noqa: F811
     ({"relay": [[0, "on"]]}, {}, "relay"),
     ({"name": "tic"}, {}, "name"),
     ({"duration": 60_000}, {}, "duration"),
+    ({"duration": 5000.0}, {}, "duration"),
     ({"neck": [[0, float("nan")], [0.9, "stop"]]}, {}, "neck[0]"),
     ({"right_arm": []}, {}, "BRAS_SEUL_MAX_MS"),
     ({}, {"type": "random"}, "seule clé"),

@@ -64,16 +64,19 @@ vient d'un LLM). `references` = celles de `verifier_bug_joue`. `corrections` = p
 - `tete`, `yeux_*` : -100..100 vers la course permise ; `bras_*` : 0 = « stop » (repos), 100 = avant, -100 =
   arrière. Le sens de chaque servo se LIT (URDF, sim, gaze_control), il ne se devine pas. Aucune image ne vaut
   0.0 (une valeur fausse n'est pas transmise, cf. `fill_event`).
-- Bras seul levé plus de 500 ms : il est rabaissé (« stop ») à 500 ms. Toute piste de mouvement finit au repos.
+- Bras seul levé plus de 500 ms : il est rabaissé (« stop ») à 500 ms. La tenue ne repart de zéro qu'après 500 ms
+  de repos, ou les deux bras levés 500 ms (l'autre, renversé d'avant en arrière, ne compte qu'au bout de 500 ms) ;
+  sinon elle court toujours, et un bras relevé trop tôt reste baissé (T250). Toute piste de mouvement finit au repos.
 - `visage`, `lumieres` : changements à 300 ms au moins, sinon le suivant tombe ; une entrée marquée
   `"default": true` autre que `default` tombe (coupée, elle resterait le repos de Didier) ; `default` à la fin.
-- `son` : durée connue au manifeste, 4 s d'affilée au plus, anti-rebond respecté ; sinon il tombe.
+- `son` : durée connue au manifeste, 4 s d'affilée au plus, 2,1 s avant de redire le même ; sinon il tombe.
 - `tourne` : pivot à 0,29, redit toutes les 200 ms, jamais avant 1 000 ms (repoussé), un pivot à la fois,
   raccourci s'il dépasse un tour ou la fin permise, `[0, 0]` 200 ms au moins avant la fin.
 - Durée : assez pour que le dernier temps se voie (1,5 s), que le son et le pivot finissent ; 10 s au plus.
 - Nom réservé `geste-libre`, type `geste-libre`. Jamais de piste `relay`.
 
-**`geste_libre.verifier(sequence, references) -> erreurs`** : liste FERMÉE de clés, durée, puis les vérifications de
+**`geste_libre.verifier(sequence, references) -> erreurs`** : liste FERMÉE de clés, durée entière,
+101 images au plus par piste, aucun son qui finisse après le geste, puis les vérifications de
 `bugs_joues` (cou, bras seul, roues quand la piste existe, son, répétitions, repos), **appelées, jamais
 recopiées** ; les yeux en plus. Une séquence hostile écrite à la main (relais, avance, autre nom, mode
 aléatoire, image à NaN, clé de trop) y est refusée.
@@ -87,6 +90,12 @@ séquence nommé `geste-libre` est refusé au contrat des données.
 compris) : tout ce que `composer` rend passe `verifier`, et une seconde mesure INDÉPENDANTE des bornes (cap
 intégré, bras seul tenu, son d'affilée) le confirme ; STOP, arrêt d'urgence et remplacement en plein geste
 coupent comme pour un bug ; mutants.
+
+#### L2b. Exigence de la relecture de L2a (29/12)
+
+Un client web peut déjà envoyer un geste composé (commande `animation`), sans passer par le sélecteur. Le
+sélecteur **et** le mode dégradé surveillent donc `geste-libre` dans `animation_state` comme un bug joué, d'où
+qu'il vienne : halte s'il part en route, coupure sous un arrêt posé par David, immobilité mesurée avant tout pivot.
 
 ### R3. En marche
 

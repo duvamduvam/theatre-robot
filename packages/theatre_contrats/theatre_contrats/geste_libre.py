@@ -38,6 +38,8 @@ TEMPS_MAX = 8
 DUREE_MAX_MS = 10_000
 FIN_MS = DUREE_MAX_MS - ROUES_FIN_MS         # tout est fini ou au repos à cet instant, au plus tard
 VUE_MS = 1500                                # le dernier temps se voit, avant le retour au repos
+IMAGES_MAX = DUREE_MAX_MS // ROUES_PAS_MIN_MS + 1      # par piste, roues comprises : tout le geste au pas le plus serré
+SON_REDIT_MS = 2100                          # le même son : ANTI_REBOND_S, et de quoi absorber les ticks de 50 ms
 LUMIERE_PAS_MS = 300                         # entre deux changements d'une même piste de lumière
 ROUES_REDIT_MS = 200                         # une image roues ne vaut que jusqu'au deadman (400 ms)
 # Course des yeux et des bras, de chaque côté du repos : consignes 1 à 99. Jamais 0.0 : AnimationManager.fill_event
@@ -146,15 +148,18 @@ def _espacer(images: List[List[Any]], pas_ms: int, repos_ms: int, repos: str, cl
 
 
 def _rabaisser(pistes: Dict[str, List[List[Any]]], repos_ms: int, corrections: List[str]) -> None:
-    """Un bras levé seul trop longtemps redescend à BRAS_SEUL_MAX_MS. Rebaissé, il ne peut plus être fautif avant
-    son image suivante : chaque tour avance dans le temps."""
+    """Un bras levé seul trop longtemps redescend à BRAS_SEUL_MAX_MS ; relevé avant BRAS_REPOS_MIN_MS de repos, ce
+    relevé tombe. Chaque tour raccourcit ou retire un lever, aucun n'en ajoute : la boucle finit."""
     while True:
         images = sorted((t, bras, bugs_joues.bras_leve(v)) for bras in bugs_joues.PISTES_BRAS for t, v in pistes[bras])
-        trop = bugs_joues.bras_trop_tenus(images, repos_ms)
+        trop = bugs_joues.bras_trop_tenus(images, repos_ms, bugs_joues.BRAS_REPOS_MIN_MS)
         if not trop:
             return
-        bras, depuis, _ = trop[0]
-        a = depuis + bugs_joues.BRAS_SEUL_MAX_MS
+        bras, _, a, _ = trop[0]
+        if not bugs_joues.bras_leve([v for t, v in pistes[bras] if t < a][-1]):
+            pistes[bras] = [i for i in pistes[bras] if i[0] != a]
+            corrections.append("{} relevé trop tôt à {:g} s : ignoré".format(bras, a / 1000))
+            continue
         pistes[bras] = sorted([i for i in pistes[bras] if abs(i[0] - a) >= ROUES_PAS_MIN_MS] + [[a, ARRET]],
                               key=lambda i: i[0])
         corrections.append("{} levé seul : rabaissé à {:g} s".format(bras, a / 1000))
@@ -182,7 +187,7 @@ def _sons(demandes: List[Tuple[int, str]], references: Dict[str, Any],
             {"audios": essai}, DUREE_MAX_MS, references["audios_manifeste"], erreurs)
         fin_essai = math.ceil(max((b for _, b in intervalles), default=0.0) * 1000 - EPS)
         if (erreurs or nom == donnees.COMMANDE_AUDIO_STOP or fin_essai > FIN_MS
-                or (gardes and a - gardes[-1][0] < ROUES_PAS_MIN_MS)):
+                or (gardes and a - gardes[-1][0] < (SON_REDIT_MS if nom == gardes[-1][1] else ROUES_PAS_MIN_MS))):
             corrections.append("son « {} » à {:g} s : inconnu, trop long ou trop près d'un autre, ignoré".format(
                 nom[:40], a / 1000))
             continue
@@ -231,12 +236,15 @@ def verifier(sequence: object, references: Dict[str, Any]) -> List[str]:
     if not (isinstance(desc, str) and len(desc) <= bugs_joues.DESC_MAX_CHARS):
         erreurs.append("desc : texte de {} caractères au plus".format(bugs_joues.DESC_MAX_CHARS))
     duree: Any = sequence.get("duration")
-    if not (donnees.est_nombre_fini(duree) and 0 < duree <= DUREE_MAX_MS):
-        erreurs.append("duration : de 0 à {} ms attendu".format(DUREE_MAX_MS))
+    if not (type(duree) is int and 0 < duree <= DUREE_MAX_MS):      # un flottant ne va pas dans l'int64 de StringTime
+        erreurs.append("duration : entier de 1 à {} ms attendu".format(DUREE_MAX_MS))
         duree = None
     pistes = {piste: sequence[piste] for piste in bugs_joues.PISTES if piste in sequence}
     for piste, images in pistes.items():
-        erreurs += donnees.verifier_piste(piste, images, duree, references)
+        if isinstance(images, list) and len(images) > IMAGES_MAX:
+            erreurs.append("{} : {} images au plus".format(piste, IMAGES_MAX))
+        else:
+            erreurs += donnees.verifier_piste(piste, images, duree, references)
     if erreurs:
         return erreurs                           # la suite suppose des images bien formées
 
@@ -256,8 +264,11 @@ def verifier(sequence: object, references: Dict[str, Any]) -> List[str]:
     if erreurs:
         return erreurs                           # espacées, les images sont peu nombreuses : la suite les croise
     bugs_joues.verifier_mouvement(sequence, erreurs)
-    bugs_joues.verifier_bras_seul(sequence, duree, erreurs)
+    bugs_joues.verifier_bras_seul(sequence, duree, erreurs, bugs_joues.BRAS_REPOS_MIN_MS)
     if "wheels" in sequence:
         bugs_joues.verifier_roues(sequence["wheels"], duree, erreurs)
-    bugs_joues.verifier_sons(sequence, duree, references["audios_manifeste"], erreurs)
+    intervalles = bugs_joues.verifier_sons(sequence, duree, references["audios_manifeste"], erreurs)
+    if any(fin * 1000 > duree + EPS for _, fin in intervalles):
+        # AnimationManager.process le laisserait finir après le geste : l'arrêt d'urgence ne le couperait plus.
+        erreurs.append("audios : un son finirait après la fin du geste")
     return erreurs

@@ -4,7 +4,9 @@ des bornes qui n'appelle ni bugs_joues ni geste_libre. Toutes les valeurs attend
 import copy
 import json
 import math
+import pathlib
 import random
+import re
 
 import pytest
 
@@ -20,6 +22,9 @@ REFS = {
     "audios_manifeste": {"bref.wav": {"duree_s": 0.2}, "court.wav": {"duree_s": 3.0}, "pile.wav": {"duree_s": 4.0},
                          "long.wav": {"duree_s": 4.01}, "chanson.mp3": {"duree_s": None}},
 }
+
+SERVO = pathlib.Path(__file__).resolve().parents[2] / "didier_core" / "didier_core" / "actions" / "servo.py"
+RAMPE = int(re.search(r"^    RAMP_SPEED = (\d+)$", SERVO.read_text(encoding="utf-8"), re.MULTILINE).group(1))
 
 
 def composer(*temps, **champs):
@@ -42,6 +47,7 @@ def en_ms(sequence):
 def test_constantes_gravees():
     assert (geste_libre.CLE, geste_libre.NOM, geste_libre.TYPE) == ("geste_libre", "geste-libre", "geste-libre")
     assert (geste_libre.TEMPS_MAX, geste_libre.DUREE_MAX_MS, geste_libre.LUMIERE_PAS_MS) == (8, 10_000, 300)
+    assert (geste_libre.IMAGES_MAX, geste_libre.SON_REDIT_MS, geste_libre.bugs_joues.BRAS_REPOS_MIN_MS) == (101, 2100, 500)
 
 
 def test_un_geste_complet_au_millieme():
@@ -90,10 +96,79 @@ def test_sens_et_course_de_chaque_servo(cle, piste, valeur, consigne):
     # L'autre le rejoint à temps, ou trop tard : l'image de trop près de la descente tombe.
     ([(0, 100)], [(0.4, 100)], [[0, 0.01], [1900, "stop"]], [[400, 0.01], [1900, "stop"]]),
     ([(0, 100), (0.45, 90), (0.55, 80)], [], [[0, 0.01], [500, "stop"], [2050, "stop"]], None),
+    # Relevé après 499 ms de repos : il tombe ; après 500 : une nouvelle tenue.
+    ([(0, 100), (0.999, 100)], [], [[0, 0.01], [500, "stop"], [2499, "stop"]], None),
+    ([(0, 100), (1, 100)], [], [[0, 0.01], [500, "stop"], [1000, 0.01], [1500, "stop"], [2500, "stop"]], None),
+    # Un repos trop court compte dans la tenue : 200 ms levé, 100 ms baissé, 200 ms levé.
+    ([(0, 100), (0.2, 0), (0.3, 100)], [],
+     [[0, 0.01], [200, "stop"], [300, 0.01], [500, "stop"], [1800, "stop"]], None),
+    # L'autre se lève 499 ms : la tenue du premier court toujours, il descend avec lui ; 500 ms : elle repart de zéro.
+    ([(0, 100)], [(0.1, 100), (0.599, 0)], [[0, 0.01], [599, "stop"], [2099, "stop"]],
+     [[100, 0.01], [599, "stop"], [2099, "stop"]]),
+    ([(0, 100)], [(0.1, 100), (0.6, 0)], [[0, 0.01], [1100, "stop"], [2100, "stop"]],
+     [[100, 0.01], [600, "stop"], [2100, "stop"]]),
+    # Levés ensemble, mais l'autre renonce à 200 ms : la tenue court depuis le début.
+    ([(0, 100)], [(0, 100), (0.2, 0)], [[0, 0.01], [500, "stop"], [1700, "stop"]],
+     [[0, 0.01], [200, "stop"], [1700, "stop"]]),
+    # Lever et fin de renversement au même instant (0,9 s) : l'arrondi en faisait deux, et tout le geste tombait.
+    ([(0, 100), (0.4, -100), (0.9, -100), (1.5, 0), (1.6, 0)], [(0, 100), (0.9, -100), (1.5, 0)],
+     [[0, 0.01], [400, 0.99], [900, 0.99], [1500, "stop"], [1600, "stop"], [3100, "stop"]],
+     [[0, 0.01], [500, "stop"], [900, 0.99], [1500, "stop"], [3100, "stop"]]),
+    # L'autre, renversé d'avant en arrière, repasse par le bas : 500 ms sans lui, puis les deux sont levés.
+    ([(0, 100)], [(0, 100), (1, -100)], [[0, 0.01], [2500, "stop"]], [[0, 0.01], [1000, 0.99], [2500, "stop"]]),
+    ([(0, 100)], [(0, 100), (1, -100), (1.4, 100)], [[0, 0.01], [1500, "stop"], [2900, "stop"]],
+     [[0, 0.01], [1000, 0.99], [1400, 0.01], [2000, "stop"], [2900, "stop"]]),
 ])
 def test_jamais_un_bras_seul_leve(gauche, droit, attendu_g, attendu_d):
     sequence = jouer(*([{"a": a, "bras_g": v} for a, v in gauche] + [{"a": a, "bras_d": v} for a, v in droit]))
     assert (sequence["left_arm"], sequence.get("right_arm")) == (attendu_g, attendu_d)
+
+
+def test_un_bras_releve_trop_tot_le_dit():
+    _, corrections = composer({"a": 0, "bras_g": 100}, {"a": 0.6, "bras_g": 100})
+    assert corrections == ["left_arm levé seul : rabaissé à 0.5 s", "left_arm relevé trop tôt à 0.6 s : ignoré"]
+
+
+def leve_seul_ms(sequence):
+    """Plus long temps passé levé SEUL par un bras, la rampe du servo rejouée (10 ms), départ au repos (50). Une
+    sortie de la zone de moins de 100 ms ne coupe pas : à l'œil, le bras y est resté."""
+    pistes = {p: [(t * sequence["duration"], 50 if v == "stop" else v * 100) for t, v in sequence.get(p, [])]
+              for p in ("left_arm", "right_arm")}
+    position, cible = dict.fromkeys(pistes, 50.0), dict.fromkeys(pistes, 50.0)
+    tenue, dehors, plus_long = dict.fromkeys(pistes, 0), dict.fromkeys(pistes, 0), 0
+    for t in range(0, sequence["duration"] + 1000, 10):
+        for p, images in pistes.items():
+            while images and images[0][0] <= t + 0.001:
+                cible[p] = images.pop(0)[1]
+            pas = RAMPE / 100
+            position[p] += max(-pas, min(pas, cible[p] - position[p]))
+        leves = [p for p in pistes if not 16.001 < position[p] < 82.999]
+        for p in pistes:
+            if leves == [p]:
+                tenue[p], dehors[p] = tenue[p] + 10 + dehors[p], 0
+            else:
+                dehors[p] += 10
+                if dehors[p] >= 100:
+                    tenue[p], dehors[p] = 0, 0
+                elif not tenue[p]:
+                    dehors[p] = 0
+            plus_long = max(plus_long, tenue[p])
+    return plus_long
+
+
+@pytest.mark.parametrize("temps", [
+    [{"a": 0.6 * n, "bras_g": 100} for n in range(8)],
+    [{"a": 0.6 * n, "bras_d": -100} for n in range(8)],
+    # L'autre bras se lève un instant, à chaque fois trop peu pour monter vraiment.
+    [{"a": 0, "bras_g": 100}] + [{"a": 0.4 + 0.2 * n, "bras_d": 100 * (n % 2 == 0)} for n in range(7)],
+    # L'autre reste « levé » en consigne, mais d'avant en arrière : il ne sort jamais du bas.
+    [{"a": 0, "bras_g": 100}] + [{"a": 0.2 + 0.4 * n, "bras_d": 100 * (-1) ** n} for n in range(7)],
+    [{"a": 0, "bras_g": 100}] + [{"a": 0.2 + 0.2 * n, "bras_d": 100 * (-1) ** n} for n in range(7)],
+])
+def test_la_rampe_reelle_ne_laisse_pas_un_bras_leve_seul(temps):
+    """T250 : rabaissé puis relevé 100 ms après, il restait levé 90 % du temps."""
+    assert RAMPE == 160
+    assert 250 < leve_seul_ms(composer(*temps)[0]) <= 610
 
 
 def bornes_pivots(sequence):
@@ -134,6 +209,10 @@ def test_un_pivot_est_redit_avant_le_deadman():
     ([(0, "long.wav"), (1, "bref.wav")], [[1000, "bref.wav"]], 2700),
     ([(0, "court.wav"), (3, "court.wav"), (3.1, "bref.wav")], [[0, "court.wav"], [3100, "bref.wav"]], 4800),
     ([(0, "bref.wav"), (1.999, "bref.wav"), (4, "bref.wav")], [[0, "bref.wav"], [4000, "bref.wav"]], 5700),
+    # 2,1 s entre deux fois le même : les ticks de 50 ms rognent l'écart réel, audio_node l'ignorerait sous 2 s.
+    ([(0, "bref.wav"), (2.099, "bref.wav")], [[0, "bref.wav"]], 3799),
+    ([(0, "bref.wav"), (2.1, "bref.wav")], [[0, "bref.wav"], [2100, "bref.wav"]], 3800),
+    ([(0, "bref.wav"), (0.5, "court.wav"), (1, "bref.wav")], [[0, "bref.wav"], [500, "court.wav"], [1000, "bref.wav"]], 3700),
     ([(0, "bref.wav"), (0.05, "court.wav")], [[0, "bref.wav"]], 1750),
     ([(0, "chanson.mp3"), (0, "stop"), (0, "inconnu.wav"), (0, "bref.wav")], [[0, "bref.wav"]], 1700),
     ([(0, "bref.wav"), (7, "court.wav")], [[0, "bref.wav"]], 8700),                  # finirait à 10 s
@@ -215,6 +294,7 @@ def test_la_base_est_conforme():
     ({"types": "geste-libre"}, "types ['geste-libre']"),
     ({"desc": None}, "desc"), ({"desc": "x" * 81}, "desc"),
     ({"duration": 10_001}, "duration"), ({"duration": 0}, "duration"), ({"duration": True}, "duration"),
+    ({"duration": 5000.0}, "duration"), ({"duration": 4999.5}, "duration"),       # int64 du message ROS
     ({"duration": float("nan")}, "duration"), ({"duration": 10 ** 400}, "duration"), ({"duration": "5000"}, "duration"),
     # Roues.
     ({"wheels": [[0.2, [0.2, 0.2]], [0.3, [0, 0]]]}, "n'est pas un pivot"),
@@ -240,6 +320,7 @@ def test_la_base_est_conforme():
     ({"left_eye": [[0, 0.9]]}, "ramener l'œil"),
     ({"left_arm": [[0, 0.1], [0.5, "stop"]]}, "BRAS_SEUL_MAX_MS"),
     ({"left_arm": [[0, 0.1], [0.05, 0.3]]}, "le bras au repos"),
+    ({"left_arm": [[0, 0.1], [0.1, "stop"], [0.18, 0.1], [0.28, "stop"]]}, "BRAS_SEUL_MAX_MS"),     # 400 ms de repos
     # 0 ne part pas au servo : le bras droit resterait en bas, le gauche levé seul.
     ({"left_arm": [[0, 0.1], [0.5, "stop"]], "right_arm": [[0, 0], [0.5, "stop"]]}, "right_arm : position"),
     # Serrées, elles joueraient une par tick : le bras tiendrait bien plus que ses 500 ms.
@@ -253,11 +334,40 @@ def test_la_base_est_conforme():
     ({"robot_lights": [[0, "default dark"], [0.9, "default"]]}, "« default dark » devient le repos"),
     ({"audios": [[0, "long.wav"]]}, "SON_MAX_S"), ({"audios": [[0, "chanson.mp3"]]}, "inconnue au manifeste"),
     ({"audios": [[0, "court.wav"], [0.6, "court.wav"]]}, "SON_MAX_S"),
+    # Finirait après le geste : lancé par sa fin, hors de portée de l'arrêt d'urgence.
+    ({"audios": [[0.401, "court.wav"]]}, "après la fin du geste"), ({"audios": [[1, "bref.wav"]]}, "après la fin du geste"),
     ({"audios": [[0, "bref.wav"], [0.3, "bref.wav"]]}, "il serait ignoré"),
 ])
 def test_une_sequence_hostile_est_refusee(champs, faute):
     erreurs = geste_libre.verifier(dict(BASE, **champs), REFS)
     assert any(faute in e for e in erreurs), erreurs
+
+
+@pytest.mark.parametrize("champs", [
+    {"left_arm": [[0, 0.1], [0.1, "stop"], [0.2, 0.1], [0.3, "stop"]]},          # 500 ms de repos
+    {"audios": [[0.4, "court.wav"]]},                                          # finit avec le geste
+    {"left_eye": [[0, 0.9], [0.5, 0.5]]},                                      # ramené au centre, sans « stop »
+    {"audios": [[0.02, "bref.wav"], [0.42, "bref.wav"]]},                      # 2 s, l'arrondi en fait 1,9999999999999998
+    {"duration": 10_000, "neck": [[n / 100, "stop"] for n in range(101)]},      # 10 s à 100 ms
+])
+def test_a_la_limite_exacte_c_est_permis(champs):
+    assert geste_libre.verifier(dict(BASE, **champs), REFS) == []
+
+
+@pytest.mark.parametrize("piste, image", [("neck", [0, 3]), ("wheels", [0, "zut"]), ("faces", [0, "zut"]), ("audios", 3)])
+def test_une_piste_demesuree_est_refusee_en_un_mot(piste, image):
+    """Avant toute boucle : une seule erreur, pas une par image."""
+    assert geste_libre.verifier(dict(BASE, **{piste: [image] * 102}), REFS) == ["{} : 101 images au plus".format(piste)]
+
+
+@pytest.mark.parametrize("piste", ["neck", "left_arm", "left_eye", "faces", "robot_lights", "audios", "wheels"])
+@pytest.mark.parametrize("instant", [-(10 ** 400), 10 ** 400])
+def test_un_instant_geant_est_refuse_sans_lever(piste, instant):
+    valeur = {"wheels": [-0.2, 0.2], "faces": "joie", "robot_lights": "trip", "audios": "bref.wav"}.get(piste, 0.5)
+    for images in ([[instant, valeur]], [[instant, valeur], [0.5, valeur]], [[0.2, valeur], [instant, valeur]]):
+        sequence = dict(BASE, **{piste: images})
+        for erreurs in (geste_libre.verifier(sequence, REFS), donnees.verifier_sequence(sequence, REFS)):
+            assert any("temps hors [0,1]" in e for e in erreurs)
 
 
 @pytest.mark.parametrize("sequence", [None, [], "geste-libre", 3, {}])
@@ -310,6 +420,8 @@ def mesurer(sequence):
         seul_ms = seul_ms + 10 if len(leves) == 1 and leves[0] == seul else 10
         seul = leves[0] if len(leves) == 1 else None
         assert seul_ms <= 510                                        # une tenue par bras, à un échantillon près
+    # 500 ms et 94 pour quitter la zone ; un peu plus quand l'autre bras vient de loin (510 ms d'une zone à l'autre).
+    assert leve_seul_ms(sequence) <= 830
     # Son : sourd 4 s au plus d'affilée.
     fin = debut = -1.0
     for t, nom in pistes["audios"]:
@@ -360,9 +472,25 @@ def test_aucun_geste_au_hasard_ne_sort_des_bornes():
     assert joues > 2500 and tours > 100 and rabaisses > 1000           # les bornes ont bien été atteintes
 
 
+def test_des_bras_agites_au_pas_serre():
+    """Levers, rabais et renversements tombent aux mêmes instants : ce que `composer` rabaisse, `verifier` l'admet, à
+    l'arrondi près. Pire tenue seule vue sur 120 000 de ces gestes : 1,6 s, un bras croisant l'autre sans s'arrêter."""
+    alea = random.Random(5)
+    for _ in range(1000):
+        a, temps = 0, []
+        for _ in range(8):
+            temps.append(dict({"a": a / 1000}, **{b: alea.choice([100, -100, 0, 66, -64, 69, -69, 68])
+                                                  for b in alea.sample(["bras_g", "bras_d"], alea.choice([1, 1, 2]))}))
+            a += alea.choice([100, 150, 200, 300, 400, 490, 500, 600, 800])
+        sequence, corrections = composer(*temps)
+        assert not any("hors contrat" in c for c in corrections), (temps, corrections)
+        assert sequence is None or leve_seul_ms(sequence) <= 1610
+
+
 def test_la_seconde_mesure_mord():
     """Témoin : sans lui, la propriété ne prouverait rien."""
     for champs in ({"neck": [[0, 0.7], [0.5, "stop"]]}, {"left_arm": [[0, 0.1], [0.5, "stop"]]},
+                   {"left_arm": [[0, 0.01], [0.1, "stop"], [0.12, 0.01], [0.22, "stop"]]},
                    {"audios": [[0, "court.wav"], [0.6, "court.wav"]]},
                    {"duration": 10_000, "wheels": [[0.1, [-0.29, 0.29]], [0.79, [0, 0]]]}):
         with pytest.raises(AssertionError):

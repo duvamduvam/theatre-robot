@@ -210,7 +210,7 @@ def _verifier_temps(ou, keyframe, precedent, erreurs):
     """Règle commune des pistes : [t, valeur], t nombre dans [0, 1], croissant au sens large.
     Rend le nouveau t précédent (inchangé si le keyframe est inexploitable)."""
     t = keyframe[0]
-    if not (est_nombre(t) and 0 <= t <= 1):
+    if not (est_nombre_fini(t) and 0 <= t <= 1):
         erreurs.append("{} : temps hors [0,1] : {!r}".format(ou, t))
         return precedent
     if t < precedent:
@@ -327,7 +327,7 @@ def _consigne_nulle(valeur):
 def _verifier_bornes_roues(piste, duree, erreurs):
     """Bornes de la décision 7 qui portent sur la piste ENTIÈRE (la consigne de chaque
     image est vérifiée image par image). Une piste vide ne porte aucune borne."""
-    images = [k for k in piste if _est_keyframe(k) and est_nombre(k[0])]
+    images = [k for k in piste if _est_keyframe(k) and est_nombre_fini(k[0])]
     if not piste:
         return
     if duree is not None and duree > DUREE_ROUES_MAX_MS:

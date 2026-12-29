@@ -108,6 +108,7 @@ ARRET = "stop"                                # retour au repos propre à chaque
 PISTES_BRAS = ("left_arm", "right_arm")
 BRAS_HAUT_AVANT, BRAS_HAUT_ARRIERE = 16, 83   # consigne 0..99 : « levé » à moins de 30° de -90° ou de +90°
 BRAS_SEUL_MAX_MS = 500                        # un bras levé seul, tenu
+BRAS_REPOS_MIN_MS = 500                       # avant une nouvelle tenue ; geste composé seulement (T250 : faux_redemarrage)
 REPOS = "default"                            # entrée de repos du visage ET des lumières
 DESC_MAX_CHARS = 80
 PAROLE_MIN_MS = 4000                         # de direction_ms à la fin, au moins
@@ -208,49 +209,68 @@ def verifier_roues(piste: object, duree_ms: Optional[float], erreurs: List[str])
             ROUES_FIN_MS))
 
 
-def bras_leve(valeur: Any) -> bool:
-    """Vrai si l'image tient le bras à l'horizontale (en-tête). Un mode aléatoire ne le tient que si
-    TOUTE sa plage y est d'un même côté ; sinon il bouge."""
+def bras_leve(valeur: Any) -> int:
+    """-1 (vers l'avant) ou 1 (vers l'arrière) si l'image tient le bras à l'horizontale (en-tête), 0 sinon. Un mode
+    aléatoire ne le tient que si TOUTE sa plage y est d'un même côté ; sinon il bouge."""
     if isinstance(valeur, dict):
         valeurs = (valeur.get("random move min"), valeur.get("random move max"))
     else:
         # Même quirk que Servo.set_target : ]0, 1] est une fraction.
         valeurs = (valeur * 100 if donnees.est_nombre(valeur) and 0 < valeur <= 1 else valeur,) * 2
     if not all(donnees.est_nombre(v) for v in valeurs):
-        return False
-    return all(v <= BRAS_HAUT_AVANT for v in valeurs) or all(v >= BRAS_HAUT_ARRIERE for v in valeurs)
+        return 0
+    return -1 if all(v <= BRAS_HAUT_AVANT for v in valeurs) else int(all(v >= BRAS_HAUT_ARRIERE for v in valeurs))
 
 
-def bras_trop_tenus(images: List[Tuple[float, str, bool]], fin_ms: float) -> List[Tuple[str, float, float]]:
-    """[(bras, levé seul depuis, constaté à)] (ms), une fois par tenue de plus de BRAS_SEUL_MAX_MS. `images` =
-    [(instant_ms, bras, levé)], dans l'ordre. Un bras sans image est au repos."""
-    leves = dict.fromkeys(PISTES_BRAS, False)
-    trop: List[Tuple[str, float, float]] = []
-    seul, depuis, dit = None, 0.0, False
-    for t in sorted({image[0] for image in images}) + [fin_ms]:
-        if seul is not None and not dit and t - depuis > BRAS_SEUL_MAX_MS + EPS:
-            trop.append((seul, depuis, t))
-            dit = True
-        for instant, piste, leve in images:
-            if instant == t:
-                leves[piste] = leve
-        en_l_air = [p for p in PISTES_BRAS if leves[p]]
-        nouveau = en_l_air[0] if len(en_l_air) == 1 else None
-        if nouveau != seul:
-            seul, depuis, dit = nouveau, t, False
-    return trop
+def bras_trop_tenus(images: List[Tuple[float, str, int]], fin_ms: float,
+                    repos_min_ms: float = 0) -> List[Tuple[str, float, float, float]]:
+    """[(bras, tenu depuis, de trop à partir de, constaté à)] (ms), une fois par tenue de plus de
+    BRAS_SEUL_MAX_MS. `images` = [(instant_ms, bras, bras_leve)], dans l'ordre. Un bras sans image est au repos.
+
+    `repos_min_ms` (geste composé : BRAS_REPOS_MIN_MS) : la tenue ne repart de zéro qu'après ce temps baissé, ou les
+    deux levés ; plus court, il compte dedans, car la rampe du servo n'a pas eu le temps de descendre. L'AUTRE bras,
+    renversé d'avant en arrière, repasse par le bas : pendant ce temps il ne compte pas comme levé."""
+    trop: List[Tuple[str, float, float, float]] = []
+    instants = sorted({i[0] + d for i in images for d in (0, repos_min_ms) if i[0] + d < fin_ms})
+    for bras, autre in (PISTES_BRAS, PISTES_BRAS[::-1]):
+        leves, autre_des = dict.fromkeys(PISTES_BRAS, 0), 0.0
+        situation, debut, depuis, dit = "bas", -math.inf, None, False
+        for t in instants + [fin_ms]:
+            for instant, piste, leve in images:
+                if instant == t:
+                    if piste == autre and leve * leves[autre] < 0:
+                        autre_des = t + repos_min_ms
+                    leves[piste] = leve
+            nouvelle = "bas" if not leves[bras] else "deux" if leves[autre] and t >= autre_des else "seul"
+            if nouvelle == situation and t < fin_ms:
+                continue
+            if situation != "seul":
+                if t - debut >= repos_min_ms - EPS:
+                    depuis, dit = None, False
+            elif t - depuis > BRAS_SEUL_MAX_MS + EPS and not dit:
+                trop.append((bras, depuis, max(debut, depuis + BRAS_SEUL_MAX_MS), t))
+                dit = True
+            if nouvelle != "bas" and depuis is None:
+                depuis = t
+            situation, debut = nouvelle, t
+    return sorted(trop, key=lambda tenue: tenue[2])
 
 
-def verifier_bras_seul(sequence: Dict[str, Any], duree_ms: Optional[float], erreurs: List[str]) -> None:
-    """Jamais un bras seul levé et tenu (en-tête)."""
+def verifier_bras_seul(sequence: Dict[str, Any], duree_ms: Optional[float], erreurs: List[str],
+                       repos_min_ms: float = 0) -> None:
+    """Jamais un bras seul levé et tenu (en-tête). `repos_min_ms` : bras_trop_tenus."""
     if duree_ms is None:
         return
-    images = sorted((float(i[0]) * duree_ms, piste, bras_leve(i[1]))
+    # Arrondi : i[0] est un instant déjà divisé par la durée, deux images du même instant doivent le rester.
+    images = sorted((round(float(i[0]) * duree_ms, 6), piste, bras_leve(i[1]))
                     for piste in PISTES_BRAS for i in (sequence.get(piste) or [])
                     if isinstance(i, list) and len(i) == 2 and donnees.est_nombre_fini(i[0]))
-    for seul, depuis, t in bras_trop_tenus(images, duree_ms):
-        erreurs.append("{} : levé seul à l'horizontale pendant {:g} ms à partir de {:g} ms, au-delà de "
-                       "{} ms (BRAS_SEUL_MAX_MS)".format(seul, round(t - depuis), round(depuis), BRAS_SEUL_MAX_MS))
+    for seul, depuis, _, t in bras_trop_tenus(images, duree_ms, repos_min_ms):
+        erreurs.append("{} : levé seul à l'horizontale pendant {:g} ms à partir de {:g} ms{}, au-delà de "
+                       "{} ms (BRAS_SEUL_MAX_MS)".format(
+                           seul, round(t - depuis), round(depuis),
+                           ", repos de moins de {:g} ms compris".format(repos_min_ms) if repos_min_ms else "",
+                           BRAS_SEUL_MAX_MS))
 
 
 def _verifier_canaux(sequence: Dict[str, Any], erreurs: List[str]) -> None:
