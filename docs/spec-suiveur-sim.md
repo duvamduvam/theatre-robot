@@ -94,6 +94,16 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
    dans ces 20 s : le suivi finit toujours par se couper. (c) David dans l'axe et AUCUNE boîte acceptée depuis 1 s, qu'il y ait une
    mauvaise boîte ou pas de boîte : même remède que la règle 3, une fois par seconde au plus.
 
+9. **Après la relecture adverse du 29/12.** (a) **La taille doit aller avec la distance.** L'azimut seul laisse passer
+   un passant posé entre David et Didier, ou derrière David. La distance de David est connue : une boîte dont la
+   hauteur s'écarte trop de celle attendue à cette distance est refusée comme une boîte hors d'azimut. Hauteur
+   attendue calée sur les mesures (0,75 à 2,9 m, personnage de 1,88 m), saturée de près quand il sort du cadre ; la
+   tolérance est écrite et doit laisser marcher David de face, de dos et de profil, de 1,5 à 8 m. (b) **Une boîte
+   dont un champ n'est pas fini est refusée**, par le guide et par `FollowControl` : un seul NaN y donnait l'avance
+   maximale. (c) **30 s, en temps réel, sans boîte de David acceptée : coupure**, rotation comprise. Cette borne unique
+   remplace le cumul de 20 s de la règle 8 (b), qui pouvait durer 33 minutes ; les 10 s hors rotation restent.
+   (d) **Caméra autre que celle de Didier : pas de suivi.** Refusé au départ, coupé en route.
+
 Clôt T234 en sim. Sur le vrai robot, sans position connue, la question reste entière.
 
 ## 4. Tout au clavier
