@@ -153,3 +153,44 @@ def test_flux_servir_une_reponse_par_ligne():
     assert lignes[0] == '{"ok": true, "qui": ["/didier/chat"]}'
     assert lignes[1].startswith('{"erreur": "ordre illisible : ') and lignes[2].startswith('{"erreur": "ordre illisible : ')
     assert len(lignes) == 3
+
+
+def test_flux_bat_la_presence_a_2_hz_jusqu_a_la_fin():
+    """28/12 : sans ce battement le sélecteur éteint l'impro en 3 s, et la séance synthétique est muette."""
+    po = _module()
+    assert po.PRESENCE_S == 0.5
+    attentes, battements = [], []
+
+    class Fini:
+        def wait(self, periode):
+            attentes.append(periode)
+            return len(attentes) == 3
+    po.battre(lambda: battements.append(1), Fini())
+    assert len(battements) == 3 and attentes == [0.5, 0.5, 0.5]
+
+
+def test_flux_la_presence_part_vraiment_et_s_arrete_avec_stdin(monkeypatch, capsys):
+    """`main_flux` entier, ROS simulé : le battement part sur jeu/console tant que stdin est ouvert."""
+    import types
+    po = _module()
+    publies, etat = [], {"detruit": False}
+
+    class Pub:
+        def __init__(self, sujet):
+            self.sujet = sujet
+
+        def publish(self, message):
+            assert not etat["detruit"]
+            publies.append((self.sujet, message["msg"]))
+
+    noeud = types.SimpleNamespace(create_publisher=lambda type_, sujet, profondeur: Pub(sujet),
+                                  destroy_node=lambda: etat.update(detruit=True))
+    faux = types.SimpleNamespace(init=lambda: None, create_node=lambda nom: noeud, shutdown=lambda: None)
+    monkeypatch.setitem(sys.modules, "rclpy", faux)
+    monkeypatch.setitem(sys.modules, "theatre_interfaces", types.ModuleType("theatre_interfaces"))
+    monkeypatch.setitem(sys.modules, "theatre_interfaces.msg", types.SimpleNamespace(StringTime=dict))
+    monkeypatch.setattr(po, "servir", lambda *a: time.sleep(0.7))       # stdin ouvert 0,7 s, aucun ordre
+    assert po.main_flux(["publier_ordre.py", "--flux", "/didier"]) == 0
+    assert publies == [("/didier/jeu/console", '{"presence": true}')] * 2
+    time.sleep(0.6)
+    assert len(publies) == 2                                           # fini avec la séance

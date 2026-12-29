@@ -159,10 +159,15 @@ afficherait d'après TOUS les `robot_lights` reçus (page, séquences, télécom
 **Bugs joués** (onglet « Bugs » ; ceux de type `danse` dans « Chorégraphies », mêmes boutons) : un bouton par bug ACCEPTÉ (`GET /api/bugs-joues`),
 qui publie `animation` <id> ; « Couper » publie `animation` false. Infobulle : ce que le public
 voit, durée, mention « vrai robot : après le protocole caméra », réplique prévue ensuite. Les refusés s'affichent avec leurs raisons.
-**« Bugs tout seuls : ÉTEINTS / ALLUMÉS »** (25/12, sim seulement) : l'interrupteur du sélecteur, envoyé
-sur `jeu/console` (`{"cmd": "bugs_seuls", "actif": bool}`), sans effet sur ces boutons. Le libellé dit
-`bugs_seuls` de `jeu/intention`, jamais le clic (jusqu'à 2 s de retard, le rythme du `state`) ; « ? » si
-le jeu est muet ou n'a rien dit, et le clic éteint alors. Tests : `test/test_bugs_seuls.py`.
+**IMPRO** (28/12, panneau « Jeu », sous STOP / GO, sim seulement) : l'unique interrupteur des initiatives de
+Didier (bugs, lubies, expressions, prises de parole), envoyé sur `jeu/impro` (`"on"` / `"off"`), sans effet
+sur les boutons de bugs ni sur les roues. Bleu allumé, jamais rouge. Le libellé dit `jeu/impro_state`, jamais
+le clic (jusqu'à 2 s de retard, le rythme du `state`), et la cause d'une extinction subie (« IMPRO ÉTEINTE ·
+arrêt d'urgence ») ; « ? » si le jeu est muet ou n'a rien dit, et le clic éteint alors. Le clic n'allume que sur un état « éteint »
+affiché et sans autre demande en attente de confirmation (5 s) : allumer puis éteindre vite envoie `on` puis `off`.
+Le STOP général
+(`stop_all`, page `/`) l'éteint aussi, après les roues ; le gros STOP de la scène, non. `jeu/impro` est dans la
+liste blanche du pont sur le vrai robot aussi. Tests : `test/test_impro_page.py`.
 **Avis de David** (lot B2 bis, 25/12) : sous chaque bug, l'état (« pas encore vu », « garder », « à
 refaire »), une note de 120 caractères au plus et les boutons « Garder » / « À refaire » (sim seulement,
 avec la main). Type WebSocket `avis_bug`, même topic et même écrivain que la validation des roues

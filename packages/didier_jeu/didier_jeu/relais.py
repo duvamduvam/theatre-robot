@@ -24,6 +24,7 @@ noms des bugs du dossier bugs-joues/ (posés par le node, aucun JSON lu). Une de
 de la bouche y est refusée ET le chat le sait (réponse « dropped », code
 « degrade » : Didier ne doit jamais affirmer un geste qui n'a pas eu lieu).
 """
+from theatre_contrats import impro
 from theatre_contrats.chat_move import (Dates, CHAT_MOVE_DIT_A, CHAT_MOVE_GO, CHAT_MOVE_ORIGINE_DAVID, CHAT_MOVE_ORIGINE_DIDIER,
                                         CHAT_MOVE_PAUSE, CHAT_MOVE_PAUSE_COTE, CHAT_MOVE_PAUSE_OBJET,
                                         CHAT_MOVE_REPLY_ACCEPTED, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DROPPED,
@@ -138,7 +139,8 @@ class RelaisSeul:
         self._etat_vu = False       # premier rehearsal/state lu
         self._arret_david = False   # arrêt de David d'après le dernier rehearsal/state (T207)
         self._en_scene = ""         # animation_state
-        self.sorties = []
+        # Impro éteinte, et dite : `jeu/impro_state` est latché, un « on » d'avant la panne y resterait lu.
+        self.sorties = [("impro_state", impro.encoder_etat(impro.OFF, "demarrage", 0))]
         self._journal("degrade", f"le sélecteur n'a pas pu démarrer ({raison}) : il ne fait que "
                       "relayer stop et go, sans aucune initiative")
 

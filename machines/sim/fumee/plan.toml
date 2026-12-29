@@ -164,7 +164,7 @@ chemins = ["packages/didier_rehearsal/", "packages/didier_drive/", "packages/did
 [[epreuve]]
 id = "a1"
 script = "validate-jeu-a1.sh"
-attendu = 18            # 14 + 3 vérifications S1 (26/11) + pivot de lubie S2c (28/11)
+attendu = 18            # 14 + 3 vérifications S1 (26/11) + pivot de lubie S2c (28/11) ; « off » de l'impro jugé avec T2
 motif = "=== A1"
 delai_s = 1500
 sim = { monde = "chantiers", regie = "jeu-a1" }
@@ -176,7 +176,7 @@ id = "bugs"
 script = "validate-bugs.sh"
 attendu = 73           # BUGS (B5e, T209) : B1-B6 et B9 pour chacun des 7 bugs et des 2 danses ; B7, B8 x2, B10, R1-R6 une fois
 motif = "=== BUGS"
-delai_s = 1500         # ≈ 14 min attendues ; un rejeu pour séquence de repos ajoute au plus 1 min par bug
+delai_s = 1500         # ≈ 16 min attendues (11 min 30 en décembre + 4 min 30 : l'impro éteinte de B7) ; un rejeu pour séquence de repos ajoute au plus 1 min par bug
 sim = { monde = "chantiers", regie = "jeu-a1", neuve = true }   # B7 : un sélecteur qui n'a vu aucun bug
 corps_sur_arme = true
 chemins = ["data/json/sequences/bugs-joues/", "packages/didier_jeu/", "packages/didier_core/",

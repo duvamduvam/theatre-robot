@@ -16,6 +16,11 @@ class Manoeuvre:
         self._roulait: Optional[Tuple[Any]] = None   # (engagement en cours au « goto »,) : issue attendue
         self._boot = False
 
+    @property
+    def engagement(self) -> Any:
+        """Celui dont la manœuvre a été vue rouler, issue pas encore dite ; None sinon."""
+        return None if self._roulait is None else self._roulait[0]
+
     def etat(self, etat, engagement) -> None:
         """route_state reçu."""
         if etat == "goto":

@@ -135,7 +135,9 @@ DÉCISION (le déroulé du proto laissait un choix implicite à trancher) :
          chat OFF (le micro est coupé : aucune trame, aucun sondage), jamais
          moins de SPONTANEOUS_MIN_GAP_S après le précédent. Il n'émet
          AUCUN mouvement (lot S1 ; S4-a : `dire` est le seul outil offert) ; tout énoncé de
-         David vide l'emplacement (direction devenue caduque). (La
+         David vide l'emplacement (direction devenue caduque). STOP IMPRO
+         pendant une initiative : plus aucune phrase ne commence, celle qui
+         joue finit ; une réponse promise (`due`) se dit quand même. (La
          continuation d'une tâche du lot M4 n'est PAS un tour spontané : elle
          prolonge une demande humaine, cf. MOUVEMENT.)
        - CONSIGNE D'UN BUG JOUÉ (lot B5d, StageState.pop_consigne_bug) : un tour spontané demandé par le
@@ -259,9 +261,11 @@ class SpontaneousPrompt:
     et str = texte tapé) : une direction de tour spontané à servir. Une
     dataclass et pas une str : run_once distingue les cas par isinstance,
     une str serait confondue avec un texte tapé (servi comme parole de David).
-    `bug` : c'est la consigne de ce bug joué (lot B5d)."""
+    `bug` : c'est la consigne de ce bug joué (lot B5d) ; `due` : la réponse promise à une demande,
+    ou la consigne d'un bug que David a lancé."""
     direction: str
     bug: Optional[str] = None
+    due: bool = False
 
 
 @dataclass(frozen=True)
@@ -367,6 +371,7 @@ class ConversationEngine:
         # joué que CE tour doit dire tant que sa voix n'est pas partie (lot B5d, cf. _bug_parti).
         self._sequence_en_scene = sequence_en_scene
         self._turn_bug: Optional[str] = None
+        self._turn_initiative = False           # ce tour est de sa seule initiative : STOP IMPRO le coupe
         self._effet_voix = None                 # celui de ce bug, le tour entier (T200)
         # Vumètre web (2026-09-13, cf. docstring de module OBSERVABILITÉ) :
         # None = comportement HISTORIQUE inchangé (aucun coût -- cf.
@@ -838,7 +843,11 @@ class ConversationEngine:
             # Journalisée AVANT la synthèse : si le TTS plante, la trace dit
             # quand même ce que Didier ALLAIT dire (diagnostic en direct).
             logger.info("Didier : %s", event.text)
-            self._notify_transcript(ROLE_DIDIER, event.text)
+            # Une initiative peut encore être coupée pendant la synthèse : sa ligne attend (jamais dite, elle
+            # pourrait être « démentie » ensuite). Sans voix (`mute`), rien à attendre.
+            ligne_apres = self._turn_initiative and not mute
+            if not ligne_apres:
+                self._notify_transcript(ROLE_DIDIER, event.text)
             # "speaking" : dédup absorbe la répétition à CHAQUE Sentence d'un
             # même tour (une réponse a en général plusieurs phrases).
             self._set_state("speaking")
@@ -856,6 +865,8 @@ class ConversationEngine:
                 # Urgence tombée PENDANT la synthèse (bloquante) : cette phrase
                 # ne doit pas partir au haut-parleur.
                 return
+            if ligne_apres:
+                self._notify_transcript(ROLE_DIDIER, event.text)
             self._turn_bug = None       # la voix part : elle finira, même si le bug est coupé
             guard = self._guard
             if guard is not None:
@@ -902,7 +913,7 @@ class ConversationEngine:
         if isinstance(speech_bytes, SpontaneousPrompt):
             # Direction du metteur en scène servie en plein silence (cf.
             # _listen_for_utterance, qui a déjà coupé le micro).
-            return self._serve_prompt(speech_bytes.direction, speech_bytes.bug)
+            return self._serve_prompt(speech_bytes.direction, speech_bytes.bug, speech_bytes.due)
         if isinstance(speech_bytes, TaskContinuation):
             # Fin d'un geste d'une tâche en cours (cf. _listen_for_utterance,
             # qui a déjà coupé le micro).
@@ -1045,7 +1056,7 @@ class ConversationEngine:
         if self._beeps_path is not None and not (self._show_audio_active and self._show_audio_active()):
             self._player.play_async_raw(self._beeps_path)
 
-    def _serve_prompt(self, direction: str, bug: Optional[str] = None) -> bool:
+    def _serve_prompt(self, direction: str, bug: Optional[str] = None, due: bool = False) -> bool:
         """Tour SPONTANÉ : Didier relance la scène sur une direction du
         metteur en scène, sans que personne ne lui ait parlé. Visage
         "reflechit" et état "thinking" comme un tour normal, mais SANS bips :
@@ -1067,11 +1078,13 @@ class ConversationEngine:
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
         self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
         self._effet_voix = VOIX_DE_BUG.get(bug)
+        self._turn_initiative = not due         # un bug lancé de lui-même aussi : `_turn_bug` tombe à la 1re phrase
         try:
             return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
                                      mute=(op == "mute"), spontaneous=True)
         finally:
             self._turn_bug, self._turn_rattrapage, self._effet_voix = None, False, None
+            self._turn_initiative = False
 
     def _serve_rattrapage(self, dit: str, fait: str) -> bool:
         """Tour de RATTRAPAGE (lot S4-g, spec §2 point 3) : comme un tour spontané (`dire` seul, AUCUN
@@ -1239,6 +1252,7 @@ class ConversationEngine:
         in_speech = False
         # Début d'écoute : base du silence minimal du tour spontané.
         listen_started_at = time.monotonic()
+        libre_depuis = listen_started_at        # base de l'âge d'une réponse promise ; repart à la fin d'une séquence
 
         while True:
             frame = self._mic.read_frame()
@@ -1278,6 +1292,8 @@ class ConversationEngine:
             show_audio_now = (self._show_audio_active() if self._show_audio_active
                               is not None else False)
             now = time.monotonic()
+            if show_audio_now:
+                libre_depuis = now
             # Continuation d'une tâche (lot M4, spec §9.2) : AVANT le tour
             # spontané (prioritaire sur la direction du metteur en scène),
             # mêmes interdits (in_speech, son de spectacle ; texte tapé et
@@ -1305,11 +1321,12 @@ class ConversationEngine:
                       or now - self._last_spontaneous_at >= SPONTANEOUS_MIN_GAP_S)
             if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
                     and now - listen_started_at >= SPONTANEOUS_MIN_SILENCE_S):
-                direction = self._stage.pop_prompt(time.monotonic())
-                if direction is not None:
-                    self._mic.stop()
-                    self._vad.reset()
-                    return SpontaneousPrompt(direction)
+                for due in (True, False):       # la réponse promise d'abord
+                    direction = self._stage.pop_prompt(time.monotonic(), due, libre_depuis)
+                    if direction is not None:
+                        self._mic.stop()
+                        self._vad.reset()
+                        return SpontaneousPrompt(direction, due=due)
 
             level = self._mic.frame_rms(frame)
 
@@ -1533,7 +1550,8 @@ class ConversationEngine:
                 stt_ms, stt_text, timing_marks, reply_started_at, speech_end_at, abandoned=True))
             return False
         finally:
-            if not self._bug_parti():       # rien n'a été dit : rien à retenir, sinon il le jouerait plus tard
+            # Bug parti, ou initiative coupée avant son premier son : rien à retenir, sinon il le jouerait plus tard.
+            if not self._bug_parti() and not (self._initiative_coupee() and timing_marks["first_play_at"] is None):
                 self._clore_tour(tour)
 
         if guard is not None and guard.interrupted.is_set():
@@ -1601,13 +1619,18 @@ class ConversationEngine:
     def _reply_interrupted(self) -> bool:
         """Vrai si la réplique en cours a été interrompue par un arrêt vocal
         (cf. EcouteGarde) — point de contrôle du thread de conversation — ou si
-        le bug joué qu'elle devait dire a quitté la scène."""
+        le bug joué qu'elle devait dire a quitté la scène, ou si STOP IMPRO coupe son initiative."""
         guard = self._guard
-        return (guard is not None and guard.interrupted.is_set()) or self._bug_parti()
+        return ((guard is not None and guard.interrupted.is_set()) or self._bug_parti()
+                or self._initiative_coupee())
 
     def _bug_parti(self) -> bool:
         """Le bug joué que ce tour devait dire est coupé ou fini, et sa voix n'est pas partie (lot B5d)."""
         return self._turn_bug is not None and self._sequence_en_scene() != self._turn_bug
+
+    def _initiative_coupee(self) -> bool:
+        """STOP IMPRO pendant un tour d'initiative. Rien ne coupe le son : la phrase commencée finit."""
+        return self._turn_initiative and self._stage.impro_eteinte(time.monotonic())
 
     def _start_reply_guard(self) -> Optional[EcouteGarde]:
         """Démarre l'écoute garde de CETTE réplique, ou None si elle est
@@ -1785,6 +1808,8 @@ class ConversationEngine:
                 # quel que soit le chemin qui a rendu la main.
                 self._mic.stop()
                 self._parole = None     # une phrase d'avant la pause n'a plus d'objet
+                if self._stage is not None:
+                    self._stage.pop_prompt(time.monotonic(), due=True)      # ni une réponse promise
                 # "off" : dédup absorbe la boucle d'attente (ré-émis à chaque
                 # itération de 0,2 s tant que la pause dure) -- un seul
                 # message part réellement vers on_state par pause.

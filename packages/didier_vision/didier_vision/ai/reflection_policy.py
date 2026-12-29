@@ -78,12 +78,14 @@ class ReflectionScheduler:
         return self._last_start is None or now_s - self._last_start >= self._min_interval_s
 
     def next_job(self, now_s: float, in_flight: bool,
-                 deep_in_flight: bool = False) -> Optional[Job]:
+                 deep_in_flight: bool = False, *, impro: bool = True) -> Optional[Job]:
         """Le prochain appel à lancer, ou None. `in_flight` : un appel (quel
         qu'il soit) est en vol ; `deep_in_flight` : c'est un appel PROFOND.
         Lancer un job consomme TOUS les événements en attente (il voit la
         transcription entière) ; ceux qui arrivent pendant un vol restent en
-        attente → UNE seule relance après."""
+        attente → UNE seule relance après. `impro` : l'interrupteur STOP IMPRO ;
+        éteint, plus de battement de fond (réfléchir sans que rien n'arrive ne sert
+        qu'aux initiatives), les événements, eux, tiennent le tableau à jour."""
         if self._reflect_pending and not deep_in_flight:
             # Demande explicite de Didier : un acteur attend, on ignore
             # intervalle minimal, debounce ET l'appel ordinaire en vol
@@ -108,7 +110,7 @@ class ReflectionScheduler:
 
         # Un « david » en cours de debounce n'est pas fini de parler : le
         # battement attendrait la fin de sa phrase lui aussi.
-        if "david" not in self._pending and self._engaged(now_s) and (
+        if impro and "david" not in self._pending and self._engaged(now_s) and (
                 self._last_start is None or now_s - self._last_start >= self._heartbeat_s):
             return self._start(now_s, deep=False, reason="heartbeat")
         return None

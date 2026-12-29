@@ -42,3 +42,28 @@ def test_t175_le_stop_dit_part_au_regisseur_puis_a_la_sequence_et_au_son(noeud):
     ordres = [(t, json.loads(m.msg)) for t, m in noeud.publies if t in ("jeu/chat_move", "animation", "audio")]
     assert [t for t, _ in ordres] == ["jeu/chat_move", "animation", "audio"]
     assert ordres[0][1]["cmd"] == "stop" and [v for _, v in ordres[1:]] == [False, "stop"]
+
+
+def etats_impro(noeud):
+    return [(json.loads(m.msg)["impro"], json.loads(m.msg)["cause"]) for t, m in noeud.publies if t == "jeu/impro_state"]
+
+
+def test_stop_impro_du_topic_au_topic(noeud):
+    """[sécurité] Éteinte dès la construction ; allumée par la page présente ; éteinte par `e_stop` lui-même (le
+    corps sûr peut être mort), à la réception. Mutations (28/12) : abonnement e_stop retiré, branche
+    « impro_state » de `_vider` vidée."""
+    assert etats_impro(noeud) == [("off", "demarrage")]
+    recevoir(noeud, "jeu/console", {"presence": True}, {"received_timestamp": time.time_ns()})
+    recevoir(noeud, "jeu/impro", "on")
+    noeud.abonnements["e_stop"].rappel(types.SimpleNamespace(data=True))
+    assert etats_impro(noeud) == [("off", "demarrage"), ("on", "cmd"), ("off", "e_stop")]
+
+
+def test_l_etat_de_l_impro_bat_meme_sans_rien_de_neuf(noeud, monkeypatch):
+    """[sécurité] La réflexion et la bouche l'oublient en 3 s. Mutation (29/12) : appel à `impro.rafraichir` retiré."""
+    noeud.publies.clear()
+    depart = time.monotonic()
+    for ecoule in (1.0, 2.1, 3.0, 4.2):
+        monkeypatch.setattr(time, "monotonic", lambda t=depart + ecoule: t)
+        noeud.minuteurs[0].rappel()
+    assert etats_impro(noeud) == [("off", "demarrage"), ("off", "demarrage")]

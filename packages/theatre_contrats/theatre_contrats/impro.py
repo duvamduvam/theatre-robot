@@ -11,7 +11,9 @@
 | `jeu/repertoire`     | latché   | le sélecteur SEUL        | [{"id", "genre", "desc", "dispo", "dans_s"}] |
 
 Même forme que `route` / `route_state` : la COMMANDE est un geste, l'ÉTAT est la vérité, la page
-n'affiche que l'état. La commande est volatile : un sélecteur relancé ne doit jamais relire un
+n'affiche que l'état. L'état est republié au plus tard toutes les PERIODE_MAX_S : la réflexion et la
+bouche tiennent pour ÉTEINTE une impro dont le dernier « on » a plus de PEREMPTION_S (sélecteur mort ou
+figé : plus personne ne l'éteindrait). La commande est volatile : un sélecteur relancé ne doit jamais relire un
 « on » périmé (option écartée au §4.1).
 
 Règle des décodeurs : le payload vient d'un autre processus (et, pour la proposition, d'un LLM).
@@ -27,12 +29,19 @@ import math
 from dataclasses import dataclass
 from typing import Any, List, Optional, Sequence
 
+from theatre_contrats import corps_etat
+
 ON = "on"
 OFF = "off"
 ETATS = (ON, OFF)
 # Pourquoi l'impro est dans son état (§4.1) : démarrage (toujours OFF), commande de David,
-# STOP CONTENUS, plus de battement de superviseur depuis 3 s, arrêt d'urgence.
-CAUSES = ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop")
+# STOP CONTENUS (réservée : `jeu/impro` ne dit pas quel bouton l'a envoyé, le sélecteur écrit « cmd »),
+# plus de battement de superviseur depuis 3 s, arrêt d'urgence, corps verrouillé par sécurité.
+CAUSES = ("demarrage", "cmd", "stop_contenus", "sans_superviseur", "e_stop", "corps_sur")
+
+# Battement de l'état : celui de `corps/etat` (même écrivain, mêmes lecteurs).
+PERIODE_MAX_S = corps_etat.PERIODE_MAX_S
+PEREMPTION_S = corps_etat.PEREMPTION_S
 
 # Genres d'une entrée du répertoire jouable (§3.2).
 GENRES = ("bug", "lubie", "expression", "regard")
@@ -131,6 +140,11 @@ def impro_allumee(etat: Optional[EtatImpro]) -> bool:
     return etat is not None and etat.impro == ON
 
 
+def encore_allumee(on_recu_s: Optional[float], now_s: float) -> bool:
+    """`on_recu_s` : heure de réception du dernier état, s'il disait « on » ; None sinon."""
+    return on_recu_s is not None and now_s - on_recu_s <= PEREMPTION_S
+
+
 # ================================================================ jeu/proposition (scénariste)
 # Lot S4-d (T111, décision du 09/12 sur E5) : la seule proposition que le sélecteur retient
 # aujourd'hui, « s'arrêter » — un ARRÊT de la route, relayé comme un « stop » d'origine
@@ -226,6 +240,7 @@ def decoder_repertoire(raw: object) -> List[EntreeRepertoire]:
 # Raisons d'un refus de proposition (journal du sélecteur, retour par jeu/intention).
 REFUS_INCONNU = "inconnu"
 REFUS_INDISPONIBLE = "indisponible"
+REFUS_IMPRO_COUPEE = "impro_coupee"      # STOP IMPRO : aucune proposition n'est pesée
 
 
 def refus_proposition(proposition: Proposition, repertoire: Sequence[EntreeRepertoire]) -> Optional[str]:

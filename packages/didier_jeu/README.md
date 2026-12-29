@@ -21,8 +21,10 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 
 | Topic | Sens | Format |
 |---|---|---|
-| `jeu/console` | page scène → sélecteur | StringTime JSON `{"cmd": "va_la"\|"joue_avec"\|"ignore"\|"reviens"\|"plus_lent"\|"stop"\|"go", "cible"?, "presence": true}`, ou l'interrupteur `{"cmd": "bugs_seuls", "actif": true\|false}` (booléen strict ; ce n'est pas un ordre) ; la page envoie `{"presence": true}` à 2 Hz (battement) |
-| `jeu/intention` | sélecteur → page | **latché**, republié toutes les 0,5 s : `{"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms", "reste_ms", "verrou", "jauges", "bugs_seuls", "proposition"?}` (`bugs_seuls` : l'interrupteur, booléen ; absent en mode dégradé) ; `"action": "rien"` au repos, jamais vide |
+| `jeu/console` | page scène → sélecteur | StringTime JSON `{"cmd": "va_la"\|"joue_avec"\|"ignore"\|"reviens"\|"plus_lent"\|"stop"\|"go", "cible"?, "presence": true}` ; la page envoie `{"presence": true}` à 2 Hz (battement) |
+| `jeu/intention` | sélecteur → page | **latché**, republié toutes les 0,5 s : `{"action", "cible", "pourquoi", "t_ms", "fin_prevue_ms", "reste_ms", "verrou", "jauges", "proposition"?}` ; `"action": "rien"` au repos, jamais vide |
+| `jeu/impro` | page scène → sélecteur | **volatile**, `"on"` \| `"off"` : l'unique interrupteur des initiatives (§ STOP IMPRO) |
+| `jeu/impro_state` | sélecteur → page, réflexion, bouche | **latché** : `{"impro": "on"\|"off", "cause", "t_ms"}` (`theatre_contrats.impro`) ; « off » dès le démarrage, mode dégradé compris ; redit toutes les 2 s, un « on » de plus de 3 s vaut « off » pour la réflexion et la bouche |
 | `jeu/chat_move` | sélecteur → régisseur | même contrat que `rehearsal/chat_move` (lot S1) : marche `{"cmd": "stop"\|"go", "origine": "david"\|"didier"}`, geste avec son `origine` ; les reprises et lubies du sélecteur sont `didier`, ce qui vient de David garde `david` ; ses `go` et ses gestes portent `dit_a`, l'heure où il les a dits (T207). Le régisseur y est abonné par défaut, sans remap (L5-3) |
 | `rehearsal/chat_move_reply` | sélecteur → chat_node (et régisseur → tous) | `{"demande", "effect", "reason", "source": "jeu"}` : depuis le lot S2a, une réponse à **TOUTE** demande d'origine `david` de la bouche — go, stop, pause, gestes : `accepted` (relayée ; un geste : transmis, réponse partie AVANT lui, donc avant le verdict du régisseur) ou `dropped` + code (`arrete` avec `"verrou"`: `console`\|`route`\|`voix`, `sans_superviseur`, `pas_ici`, `hors_atteinte`, `corps_sur`) ; un stop n'est jamais refusé et sa réponse part APRÈS lui. Aussi : `pas_retenu` (proposition de geste d'origine `didier`, seule demande `didier` qui a une réponse), `degrade` (mode dégradé, gestes seulement), `no_reply` (régisseur muet 3 s). Le sélecteur écoute aussi les réponses `source: "director"` : `accepted` accuse l'étape, un refus finit l'engagement tout de suite (15/11) |
 | `corps/etat` | sélecteur → page scène (S2b : bouche, réflexion) | **latché**, profondeur 1 : l'état du corps (`theatre_contrats.corps_etat`, spec-S2 §2) — `marche`, UNE `cause`, `qui_relance`, `repart_dans_s`, `geste`, `ici`, `jeu` (facultatif : le bug joué en cours, ou fini / coupé depuis moins de 20 s), `phrase` (≤ 300 car.). Republié à chaque changement et au plus tard toutes les 2 s (`Selecteur.rafraichir_corps`, appelé par le node avant chaque vidage) ; rien en mode dégradé |
@@ -30,13 +32,31 @@ par des demandes au régisseur (`jeu/chat_move`), qui les arbitre, puis par
 | `animation` | sélecteur → animations_node | nom de séquence (JSON chaîne) ; `false` : sa séquence coupée, ou celle d'un autre (danse, spectacle) sur un « stop » dit par David |
 | `audio` | sélecteur → audio_node | « stop » seulement, derrière le « stop » que David DIT (jamais celui de la console, qui envoie le sien) : un son déborde parfois de sa séquence déjà finie (T175) |
 | `look` | sélecteur → gaze_follower | `{"angle_deg", "hold_ms"}` (« regarder », spec-aller-voir §7.1) |
-| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route` (l'ordre de David : seul « off » compte, il coupe un bug, T195), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a) |
+| entrées | | `vision/person_box`, `rehearsal/poi_event`, `rehearsal/chat_move` (la bouche, lue par `theatre_contrats.chat_move.lire_chat_move` : anciennes formes = `david`), `chat_transcript` (rôle `david` = parole entendue), `chat_state` (latché, lot I1b), `route` (l'ordre de David : seul « off » compte, il coupe un bug, T195), `route_state`, `route_state_cause`, `route_goto_result`, `rehearsal/chat_move_reply`, `animation_state`, `scene/objets` (le tableau des objets, latché, lot O1 — remplace `rehearsal/objects` et la pose vérité terrain), `rehearsal/state` (latché : séance et arrêt vocal), `corps_sur/etat` (latché, lot S2a), `e_stop` (arrêt d'urgence, pour STOP IMPRO) |
 
 Les noms `jeu/*`, `rehearsal/chat_move`, `rehearsal/chat_move_reply` et `rehearsal/poi_event` sont
 définis dans `theatre_contrats.topics`, la forme de `chat_move` dans `theatre_contrats.chat_move` et
 le journal JSONL dans `theatre_contrats.journal` (L5-2b). Restent importés de
 `didier_rehearsal.contracts` : `route_state`, `route_state_cause`, `route_goto_result` et le
 garde-fou `check_domain` (L5-2b ; la garde du domaine attend D12).
+
+## STOP IMPRO (`impro.py`, 28/12)
+
+Un seul interrupteur coupe toute initiative de Didier : expressions de l'ennui, accueils, bugs, lubies, approches de
+lui-même, propositions du scénariste (`s_arreter` compris, code `impro_coupee`). Il remplace « Bugs tout seuls ».
+
+- **Éteinte** au démarrage ; sur « off », toujours accepté ; et d'elle-même sur arrêt d'urgence (`e_stop`), corps sûr
+  verrouillé (`corps_sur`), ou page muette depuis 3 s (`sans_superviseur` ; `superviseur.impro_silence_max_s`, quel que
+  soit `superviseur.mode`). Un « on » est refusé, et journalisé, tant qu'une de ces causes dure. Elle ne se rallume
+  jamais seule.
+- **Éteindre coupe** tout de suite l'expression ou le bug qu'il a lancé, et annule une lubie pas encore arrêtée. Restent
+  les ordres de David (« joue avec » compris), les gestes de la bouche, stop et go, le regard vers une personne, et la
+  séquence que David a lancée.
+- **Les roues : un seul stop**, d'origine `didier`, celui du pivot de sa lubie (il roule, ou vient d'être demandé) ; jamais
+  sur un ordre de David. Ni go, ni verrou. La route continue ; une étape d'approche ou la halte d'un bug, déjà confiée au
+  régisseur, va à son terme, sans suite. S'il s'était arrêté de lui-même, il
+  reste arrêté, sans reprise : la page dit « impro coupée — dis go ». Après « regarde » ou un geste demandé par
+  David, il repart seul comme avant.
 
 ## Bugs joués (lots I0, 22/11, I1b réduit et B2, 25/12, B5b, 26/12)
 
@@ -71,18 +91,15 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
 - **Joués par l'ennui** (I1b ; règles pures dans `bug.py`, chiffres sous `bug` de `reglages.yaml`) : dû et
   permis, un bug prend la place de l'expression spontanée. Il est **annoncé 2 s** sur `jeu/intention`
   (« BUG JOUÉ dans 2 s : … »), puis joué (ligne `bug_joue` du journal).
-  - *Interrupteur « Bugs tout seuls »* (page scène, groupe « Bugs joués ») : **éteint au démarrage**, et
-    de nouveau à tout verrou du corps sûr (arrêt d'urgence compris). Éteint : ni annonce ni bug lancé
-    par le sélecteur, ce qui était en cours s'arrête ; les boutons de la page jouent toujours. Le
-    basculer n'est pas un ordre : ni verrou, ni action coupée, ni reprise touchée.
+  - *STOP IMPRO* (§ plus bas) : éteinte, ni annonce ni bug lancé par le sélecteur, le sien est coupé ; les
+    boutons de la page jouent toujours.
   - *En route* (B5b) : l'annonce finie, il demande au régisseur une **halte** (`{"cmd": "halte", "origine":
     "didier"}` : la route est quittée, comme pour le pivot d'une lubie, et les roues du bug passent), attend d'être
     immobile (3 s au plus), puis joue. Refusée ou sans suite : pas de bug, il continue sa route. Il repart par la
     reprise armée à cet arrêt, jamais avant la fin du bug. Pas plus d'un arrêt de Didier par 120 s, comme pour une lubie. Jamais
     pendant un geste ou une manœuvre (`goto`).
-  - *Permis* : interrupteur allumé, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
-    ou route à l'arrêt (`off`, `arrived`, ou `on` sous un
-    arrêt posé) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
+  - *Permis* : impro allumée, séance en cours, superviseur présent s'il est exigé, en route (ci-dessus)
+    ou route quittée (`off`, `arrived`) **et** robot immobile d'après la vitesse mesurée (`ground_truth/odom` : 0,03 m/s et
     0,05 rad/s au plus, mesure de moins de 1 s ; sinon on ne sait pas, donc non), ni verrou de David ni corps sûr verrouillé, 10 s après un stop de David ou la levée du
     corps sûr, 4 s après une parole entendue, rien d'engagé, aucune séquence, `chat_state` ni `thinking`
     ni `speaking` (jamais reçu : ne bloque pas). Une condition qui tombe pendant l'annonce l'annule ;
@@ -96,10 +113,10 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     (il tairait l'autre) ; si la sienne paraît enfin dans les 2 s, elle est coupée. 
   - *Lancé à la main* (page) pendant que la route roule : le sélecteur demande la même halte dès
     `animation_state` ; refusée ou sans suite en 3 s, le bug est coupé. Pendant un geste de David : un « stop »
-    (geste suspendu, repris après), le bug joue sans roues. La route repart en plein bug (curseur, Route ON) :
+    (geste suspendu, repris après), le bug joue avec ses roues, une fois arrêté. La route repart en plein bug (curseur, Route ON) :
     le bug est coupé, elle n'est pas retenue. Tout stop, ordre de David (Route OFF
     et curseur de vitesse compris) ou verrou du corps sûr le coupe, même reçu dans la seconde qui précède son départ ; de même une
-    avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'interrupteur, ni une
+    avance ou un recul mesuré (0,08 m/s), sauf pendant ce freinage (3 s au plus). Ni l'impro coupée, ni une
     parole, ni la fin de séance. Sans odométrie (vrai robot), l'avance n'est pas vue.
   - *Après un « stop » de David* (console ou voix), aucun bug avant son go, celui de la page compris : coupé tout
     de suite, sans halte. Si son verrou est tombé avant ce go (Route OFF, « stop » dit, Route ON), le `pourquoi` de
@@ -128,9 +145,11 @@ une séquence de `data/json/sequences/bugs-joues/` (type `bug-joue`), jugée par
     bug seul, ligne `refus` au journal. Un lancement à la main reste permis pour tous.
   - *Reprise automatique* : déjà armée, un bug n'est choisi que s'il finit avant elle ; elle attend la fin
     de tout bug en scène.
-  - Sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow` (`route_driver`, « held »),
-    au-dessus des séquences au mux : un bug qui a arrêté Didier par un « stop » (geste de David en cours) y joue
-    sans roues. Voulu (étude §11.3).
+  - *Posé sur sa route* (T238) : sous un arrêt posé, une route « on » publie un zéro continu sur `cmd_vel_follow`
+    (`route_driver`, « held »), au-dessus des séquences au mux : un bug y jouerait sans ses roues, et la halte y est
+    refusée (`arret_pose`). Il n'en choisit donc aucun, et celui de la page est coupé dès qu'il est vu ; le journal du
+    jeu le dit sur la page (« sa route retient ses roues : dire GO ou attendre qu'il reparte »). Rien ne lève l'arrêt.
+    Un geste arrêté par un « stop » n'est pas ce cas : la route est alors quittée (étude §11.3).
   - Seules sorties vers le régisseur : cette halte, ou ce « stop ». Ni la bouche ni la page ne peuvent demander une
     halte ; son `arrived` n'est l'arrivée d'aucun geste (`sur_goto_result`). Tests : `test/test_bug.py` ; repos du visage et des lumières après
     une coupure : `didier_core`, `test/unit/test_bugs_joues_coupes.py`.

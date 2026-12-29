@@ -12,6 +12,10 @@ tickets. Ce n'est pas une épreuve de fumée.
 MUETTE PAR DÉFAUT (17/12, bureau partagé) : micro et haut-parleur factices (`seance-chantiers.sh
 --muet`, tete/arecord + tete/aplay) ; `--son` rend l'audio réel. Le déroulé le dit en tête.
 
+La page scène est tenue ouverte (battement de présence, publier_ordre.py --flux) et l'IMPRO allumée
+avant le premier pas : éteinte au démarrage, elle laisserait Didier muet et sans initiative (28/12).
+Le déroulé écrit une ligne IMPRO à chaque changement, avec sa cause.
+
 Scénario (format minimal, rien d'un langage de script) :
   {"nom": "...", "monde": "chantiers", "pas": [
      {"dire": "go"},                                   un message sur chat_text
@@ -72,8 +76,8 @@ DELAI_QUAND_DEFAUT_S = 120.0
 # Topics enregistrés (relatifs) : tout ce que le déroulé raconte ; `attendre` n'en vise pas d'autres.
 JOURNAL = ("chat_transcript", "jeu/chat_move", "rehearsal/chat_move", "rehearsal/chat_move_reply",
            "corps/etat", "corps_sur/etat", "route_state", "route_speed", "route_goto",
-           "route_goto_result", "jeu/journal", "chat_state", "rehearsal/journal")
-LATCHES = ("corps/etat", "corps_sur/etat", "route_state", "chat_state")
+           "route_goto_result", "jeu/journal", "chat_state", "rehearsal/journal", "jeu/impro_state")
+LATCHES = ("corps/etat", "corps_sur/etat", "route_state", "chat_state", "jeu/impro_state")
 ODOM = "ground_truth/odom"
 CLES_PAS = {"dire", "bouton", "attendre_s", "attendre", "quand", "delai_max_s"}
 
@@ -297,6 +301,9 @@ class Formateur:
             cle = (j.get("etat"), j.get("cause"), j.get("zone"))
             return self._change(topic, cle, f"CORPS SÛR : {j.get('etat')} zone={j.get('zone')} "
                                             f"cause={j.get('cause') or '-'} d_min={j.get('d_min_m')} m")
+        if topic == "jeu/impro_state" and isinstance(j, dict):
+            cle = (j.get("impro"), j.get("cause"))
+            return self._change(topic, cle, f"IMPRO : {cle[0]} ({cle[1]})")
         if topic == "jeu/journal" and isinstance(j, dict):
             if j.get("type") == "corps_etat":
                 return None   # déjà dit par corps/etat
@@ -403,7 +410,7 @@ class Seance:
         self.sc, self.pois, self.sortie = scenario, pois, sortie
         self.t0 = time.time()
         self.fmt = Formateur()
-        self.etat = {"route_state": None, "route_speed": None, "chat_state": None}
+        self.etat = {"route_state": None, "route_speed": None, "chat_state": None, "jeu/impro_state": None}
         self.recu: dict[str, float] = {}      # topic relatif -> stamp du dernier message
         self.refus_goto_stamp = 0.0           # stamp du dernier aller_voir refusé par le corps
         self.offset = 0
@@ -518,6 +525,17 @@ class Seance:
             return envoi, arrivee, True
         self.ecrire(f"⚠️ publication sur {topic} en échec : {str(r.get('erreur'))[:200]}")
         return envoi, arrivee, False
+
+    def allumer_impro(self) -> None:
+        """Le bouton IMPRO de la page, jusqu'à la confirmation du sélecteur (l'accusé peut venir d'un autre
+        abonné) ; refusée (corps sûr verrouillé, par exemple), le déroulé le dit."""
+        self.ecrire("DAVID allume l'IMPRO")
+        for _ in range(3):
+            self.publier("jeu/impro", "on")
+            if self.attendre_jusqua(lambda: (_json(self.etat["jeu/impro_state"]) or {}).get("impro") == "on", 5):
+                return
+        self.ecrire(f"⚠️ impro pas allumée après 3 « on » (jeu/impro_state={self.etat['jeu/impro_state']}) : "
+                    "Didier ne prendra aucune initiative")
 
     def bouton(self, nom: str) -> None:
         """Les mêmes ordres que la page scène : GO (start si la séance ne tourne pas, puis go),
@@ -690,6 +708,7 @@ def main(argv=None) -> int:
         attendre_tete()
         seance.t0 = time.time()   # avant l'enregistreur : ses rejeux d'états latchés tombent après zéro
         demarrer_enregistreur(seance, identifiant, journaux)
+        seance.allumer_impro()
         seance.jouer()
         seance.dormir(5)
     except Refus as e:

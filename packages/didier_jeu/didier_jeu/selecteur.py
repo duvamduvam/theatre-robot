@@ -23,6 +23,7 @@ Sorties (tuples, dans l'ordre où elles doivent partir) :
                                   theatre_contrats.corps_etat (lot S2a, 27/11) ; produit
                                   par rafraichir_corps(now), que le node appelle avant
                                   chaque vidage
+  ("impro_state", texte)       -> jeu/impro_state (latché), encodé par theatre_contrats.impro
 
 RÈGLES GRAVÉES (chiffres : config/reglages.yaml ; tests : test/test_selecteur.py,
 test/test_ordres_propositions.py pour le lot S1) :
@@ -34,8 +35,7 @@ test/test_ordres_propositions.py pour le lot S1) :
   déplacement jusqu'au « go » de David, et jamais de reprise seule (31/10) ;
   d'origine « didier » : AUCUN verrou, la reprise s'arme ; pendant un geste de
   David, l'ordre est SUSPENDU et ré-émis à la reprise (R4). Le verrou n'a qu'une
-  source, David (supprimé : le verrou à deux sources console/bouche de la revue
-  A1), à trois GENRES (R3) : « console » (STOP console), levé par le GO console seul ;
+  source, David, à trois GENRES (R3) : « console » (STOP console), levé par le GO console seul ;
   « route » (Route OFF), levé quand la route revient à « on » ; « voix » (mot d'arrêt),
   levé aussi par un go de tour humain. L'ordre suspendu (R4) n'est rejoué que s'il
   vise un objet, a moins de reprise.ordre_suspendu_max_s, passe les contrôles d'un
@@ -67,8 +67,7 @@ test/test_ordres_propositions.py pour le lot S1) :
   pivote, finit à l'arrêt face à l'objet) ; objet non situé dans le tableau, ou pivot
   refusé (« deja_face », « no_pose », …) ou laissé sans réponse par le régisseur au-delà
   de durees_s.deplacement_accuse : repli sur l'arrêt d'avant S2c, un « stop » « didier » ;
-- UNE SEULE REPRISE (lot S1 ; remplace les trois minuteries 10 s / 6 s / 90 s) :
-  après un arrêt décidé par Didier — lubie, « stop » d'origine « didier », pause
+- UNE SEULE REPRISE (lot S1), après un arrêt décidé par Didier — lubie, « stop » d'origine « didier », pause
   « regarde ça », fin (réussie ou non) d'un geste de la bouche ou de son propre
   déplacement — il repart seul (« go » d'origine « didier ») après D s de
   SILENCE, D tiré AU MOMENT DE L'ARRÊT dans [reprise.min_s, reprise.max_s] par le
@@ -79,7 +78,7 @@ test/test_ordres_propositions.py pour le lot S1) :
   pendant une manœuvre est sans effet au régisseur, « deja_en_marche », et Didier
   resterait planté à son arrivée).
   Annulée par un stop de David, une Route OFF de David, un « ignore » de la
-  console, un « go » de David. Arrêt posé par David : jamais de reprise seule ;
+  console, un « go » de David ; STOP IMPRO, si l'arrêt était son initiative. Arrêt posé par David : jamais de reprise seule ;
 - HORS SÉANCE (rehearsal/state ≠ « en_cours », ou inconnu — R2) : aucune initiative
   de mouvement (ni lubie, ni approche de son initiative), ni reprise d'un arrêt qu'il
   n'a pas posé (la fin d'un geste de David) ;
@@ -115,8 +114,7 @@ test/test_ordres_propositions.py pour le lot S1) :
   toujours le verdict du régisseur (la bouche actuelle prend le `name` de la DERNIÈRE réponse
   acceptée — l'inverse le lui ferait perdre). Ce que le corps sûr ne laisserait pas faire (verrou,
   zone ARRET : T90-a) est refusé d'emblée, ni relayé ni transmis : didier_jeu.retenue ;
-- Supprimés au lot S1 : les mots-clés du metteur en scène (sur_situation, et l'indication de
-  mission_state) — « fragiles, sans identifiant ni retour » (étude improvisation) ; jeu/proposition les remplacera (I3).
+- STOP IMPRO (I1a, 28/12) : éteinte, aucune initiative ; règles dans didier_jeu/impro.py, tests dans test/test_impro.py ;
 - PROPOSITION DU RÉGISSEUR (S4-d, T111) : « s_arreter » seule, un arrêt, jamais un départ
   (sur_proposition, test/test_proposition_arret.py) ;
 - APPROCHE PAR ÉTAPES (S4-d suite, 10/12) : un « aller voir » de David (bouche, ou va_la de la console
@@ -134,7 +132,7 @@ from typing import Dict, List, Optional
 
 from didier_jeu import approche, arbre, bug, phrases, regard, retenue
 from theatre_contrats import corps_etat, impro, seance
-from theatre_contrats.impro import PROPOSITION_ARRET
+from didier_jeu.impro import COUPEE, Impro
 from theatre_contrats import objets as tableau_objets
 from didier_jeu.phrases import n as num
 from didier_jeu.manoeuvre import Manoeuvre
@@ -146,7 +144,7 @@ from didier_jeu.relais import (DAVID, DIDIER, GO, PAUSE, PAUSE_COTE, PAUSE_OBJET
 from theatre_contrats.chat_move import (
     CHAT_MOVE_NUMERO, CHAT_MOVE_REPLY_BORD_DU_CHEMIN, CHAT_MOVE_REPLY_DEJA_LA, CHAT_MOVE_REPLY_DERNIERE,
     CHAT_MOVE_REPLY_OBSTACLE, CHAT_MOVE_REPLY_OBSTACLE_M, CHAT_MOVE_REPLY_VALEUR, Dates)
-from theatre_contrats.console import BUGS_SEULS, CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
+from theatre_contrats.console import CMDS as CONSOLE_CMDS   # commandes de la console (spec §4), le contrat seul (L5-2a)
 from didier_jeu.repertoire import COMMANDES_REGISSEUR, commande
 from didier_jeu.scores import ARRET_DIDIER, RIEN, Candidat, Contexte, classer
 
@@ -288,6 +286,8 @@ class Selecteur:
         self.dit_a: Optional[float] = None              # heure où David a dit son dernier ordre de bouger (T207)
         self._stop_bouche_arrive: Optional[float] = None    # arrivée du dernier « stop » de David dit à la bouche
         self.bugs = bug.Bugs(reglages)                  # I1b : son inventaire est posé par le node
+        self.impro = Impro(self)
+        self.sur_impro, self.sur_e_stop = self.impro.sur_commande, self.impro.sur_e_stop    # entrées du node
         # Le dernier geste (spec-S2 §2) : {"demande", "etat", "raison", "parcouru_m", "t"} — dit
         # pendant corps_etat.GESTE_MEMOIRE_S après son issue.
         self.geste_corps: Optional[dict] = None
@@ -311,8 +311,7 @@ class Selecteur:
         out = {"action": action, "cible": cible, "pourquoi": self.bugs.pourquoi(self.pourquoi_courant, self.verrou_david),
                "t_ms": int(now * 1000), "fin_prevue_ms": int(fin * 1000) if fin else None,
                "reste_ms": int(max(0.0, fin - now) * 1000) if fin else None,
-               "verrou": self.verrou_david, "jauges": self.pulsions.jauges(),
-               "bugs_seuls": self.bugs.allume}
+               "verrou": self.verrou_david, "jauges": self.pulsions.jauges()}
         if self.reprise is not None:
             out["proposition"] = "repartir ?"
         return out
@@ -628,9 +627,6 @@ class Selecteur:
         if cmd not in CONSOLE_CMDS:
             self._journal("refus", f"ordre de la console inconnu ({cmd!r})", source="console")
             return
-        if cmd == BUGS_SEULS:       # un interrupteur, pas un ordre : ni verrou, ni engagement, ni ordre suspendu
-            self._journal(*self.bugs.basculer(payload.get("actif")))
-            return
         cible = payload.get("cible")
         cible = str(cible) if isinstance(cible, (str, int)) and str(cible) else None
         if cmd in ORDRES_CONSOLE_QUI_BOUGENT:
@@ -795,10 +791,9 @@ class Selecteur:
             self._journal("corps_sur", f"état du corps sûr illisible ({str(payload)[:80]!r}) : le précédent est gardé")
             return
         if lu.verrouille or (self.corps_sur is not None and self.corps_sur.verrouille):
-            # Publié au changement seul : le calme part aussi de la levée.
-            if self.bugs.corps_verrouille(now):
-                self._journal("interrupteur", "corps verrouillé par sécurité → bugs tout seuls éteints")
+            self.bugs.corps_verrouille(now)     # publié au changement seul : le calme part aussi de la levée
         self.corps_sur = lu
+        self.impro.veiller(now)
         self.retenue.observer(lu, now)
 
     def sur_goto_result(self, payload, now: float) -> None:
@@ -807,10 +802,10 @@ class Selecteur:
         if e is None or e.nom_ordre is None or nom == e.nom_ordre:
             self.manoeuvre.issue()
         if nom == bug.HALTE["cmd"]:
-            # La route quittée pour un bug joué : jamais l'arrivée d'un geste, même parti juste derrière. Halte
-            # exécutée en retard, déjà abandonnée (pilote ou régisseur gelé) : la reprise désarmée est rendue.
+            # Jamais l'arrivée d'un geste, même parti juste derrière. En retard, déjà abandonnée : la reprise est rendue.
             if payload.get("result") == "arrived" and self.reprise is None:
-                self._armer_reprise(now, "sa halte pour un bug joué est arrivée en retard", genre=corps_etat.DIDIER_STOP)
+                self._armer_reprise(now, "sa halte pour un bug joué est arrivée en retard", genre=corps_etat.DIDIER_STOP,
+                                    sienne=not self.bugs.halte_a_la_main)
             return
         if e is None or not e.candidat.deplacement or e.candidat.action == "repartir":
             return
@@ -974,7 +969,7 @@ class Selecteur:
                 if self.loin_de_sa_route else "")
             self._journal("relais_stop", f"Didier « stop » → il s'arrête tout de suite, sans verrou{reste}",
                           source=source, origine=origine)
-            self._armer_reprise(now, "il s'est arrêté de lui-même", genre=corps_etat.DIDIER_STOP)
+            self._armer_reprise(now, "il s'est arrêté de lui-même", genre=corps_etat.DIDIER_STOP, sienne=source != "bouche")
             if self.reprise is not None and (suspendu or garde) is not None:
                 self.reprise["ordre"] = suspendu or garde
                 if suspendu is not None:
@@ -1011,7 +1006,7 @@ class Selecteur:
         suite = ", David le relancera (loin de sa route)" if loin else ", il repartira seul"
         self._journal("pause_regard", f"« regarde » → il s'arrête et regarde{suite}", arrete=False,
                       origine=origine)
-        self._armer_reprise(now, "regard terminé", genre=corps_etat.DIDIER_PAUSE)
+        self._armer_reprise(now, "regard terminé", genre=corps_etat.DIDIER_PAUSE, sienne=False)
         self.pourquoi_courant = f"il s'arrête pour regarder{suite.replace(',', ' ;', 1)}"
         self._publier_intention(now)
 
@@ -1027,9 +1022,11 @@ class Selecteur:
         if p is None:
             self._journal("refus", f"proposition du régisseur illisible ({raw!r}) : ignorée", source="regisseur")
             return
-        if p.quoi != PROPOSITION_ARRET:
-            self._journal("refus", f"proposition du régisseur « {p.quoi} » : inconnue, seule « {PROPOSITION_ARRET} »"
-                          " est retenue", source="regisseur", quoi=p.quoi, code=impro.REFUS_INCONNU)
+        if not self.impro.allumee or p.quoi != impro.PROPOSITION_ARRET:
+            non, code = (COUPEE, impro.REFUS_IMPRO_COUPEE) if not self.impro.allumee else (
+                f"inconnue, seule « {impro.PROPOSITION_ARRET} » est retenue", impro.REFUS_INCONNU)
+            self._journal("refus", f"proposition du régisseur « {p.quoi} » : {non}", source="regisseur",
+                          quoi=p.quoi, code=code)
             return
         raison = None
         if not self.en_seance:
@@ -1285,6 +1282,7 @@ class Selecteur:
     def tick(self, now: float) -> Optional[Decision]:
         self._now = now
         self._decision_tick = None
+        self.impro.veiller(now)
         dt = 0.0 if self._t_prec is None else max(0.0, now - self._t_prec)
         self._t_prec = now
         vivantes = self.offres.vivantes(now)
@@ -1396,6 +1394,7 @@ class Selecteur:
             a_l_arret=self.route_state not in (None, "goto") and (self.route_state != "on" or self.arret_vocal),
             en_route=(self.route_state == "on" and not self.arret_vocal) or (
                 self.route_state == "goto" and self.bugs.en_halte),
+            retenu=self.route_state == "on" and self.arret_vocal,
             sans_superviseur=self.superviseur_absent(),
             corps_libre=self.corps_sur is not None and not self.corps_sur.verrouille,
             occupe=self.ordre is not None or self.joue_avec is not None or (
@@ -1484,14 +1483,15 @@ class Selecteur:
             self._journal("annulation", f"{bug.MARQUEUR} coupé : {raison}", action=bug.ACTION, cible=b.id)
 
     def _suivre_bug_a_la_main(self, now: float) -> None:
-        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance ou si la route repart ;
+        """Bug lancé hors du sélecteur (page) : coupé par tout stop ou ordre, s'il avance, si la route repart ou le retient ;
         s'il roulait à son lancement, route ou geste, l'arrêt est demandé (Bugs.depart)."""
         b, e = self.bugs.a_la_main(now), self.en_cours
         if b is None or (e is not None and e.lance):
             return
         raison = "David l'a arrêté : son go d'abord" if self.bugs.arrete_par_david else (
             "le curseur de vitesse est à 0" if self.bugs.curseur_a_zero else
-            self.bugs.cause_coupe if self.bugs.interrompu() else None)
+            self.bugs.cause_coupe if self.bugs.interrompu() else
+            bug.ROUES_RETENUES if self._faits_bug().retenu else None)
         if raison is None:
             depart = self.bugs.depart(self.route_state == "goto" or self._faits_bug().en_route, now)
             if depart == bug.ARRETER:
@@ -1505,7 +1505,8 @@ class Selecteur:
     def _dire_le_bug(self, now: float) -> None:
         b = self.bugs.consigne_due(now)
         if b is not None:
-            self.sorties.append(("consigne_bug", b.direction, b.id))
+            du = self.bugs.a_la_main(now) is not None      # David l'a lancé : la bouche le dit, impro éteinte comprise
+            self.sorties.append(("consigne_bug", b.direction, b.id, du))
             self._journal("consigne_bug", f"{bug.MARQUEUR} : à Didier de le dire ({b.direction})", sequence=b.id)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:
@@ -1530,13 +1531,13 @@ class Selecteur:
 
     # ================================================================ la reprise (une seule, lot S1)
     def _armer_reprise(self, now: float, pourquoi: str, cible: Optional[str] = None,
-                       apres_geste: bool = False, *, genre: str) -> None:
+                       apres_geste: bool = False, *, genre: str, sienne: bool = True) -> None:
         """Didier vient de s'arrêter de lui-même (cf. docstring de module, UNE SEULE REPRISE) :
         il repartira seul après D s de SILENCE, D tiré MAINTENANT dans [reprise.min_s,
         reprise.max_s] par le générateur semé (self.hasard), au dixième de seconde. Un nouvel
         arrêt retire. Jamais sous le verrou de David (règle du 31/10). `apres_geste` : arrêt
         de fin de déplacement — si la route a repris entre-temps, rien à relancer. `genre` : la
-        cause de l'arrêt dans l'état du corps (corps_etat.REPRISES, lot S2a)."""
+        cause de l'arrêt dans l'état du corps (corps_etat.REPRISES, lot S2a). `sienne` : voir Impro.retient."""
         if self.verrou_david:
             return
         if self.loin_de_sa_route:
@@ -1554,7 +1555,8 @@ class Selecteur:
             return
         delai = round(self.hasard.uniform(self.r.get("reprise.min_s"), self.r.get("reprise.max_s")), 1)
         self.reprise = {"t": now, "silence_depuis": now, "delai": delai, "pourquoi": pourquoi,
-                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre}
+                        "cible": cible, "apres_geste": apres_geste, "ordre": None, "genre": genre,
+                        "sienne": sienne and self.bugs.a_la_main(now) is None}
         self._journal("reprise_armee", f"{pourquoi} → il repartira après {phrases.s(delai)} de silence",
                       cause=pourquoi, delai_s=delai, cible=cible)
 
@@ -1602,6 +1604,8 @@ class Selecteur:
             self.reprise = None        # la route a repris sans lui : rien à relancer
             self._journal("reprise_annulee", "la route a repris sans lui → rien à relancer")
             return
+        if self.impro.retient(rep, now):
+            return
         if rep["apres_geste"] and self.route_state == "goto":
             # T77 (fumée du 06/12, 01:59) : route_driver publie l'issue du geste AVANT l'état
             # « arrived » ; entre les deux, l'état « goto » du geste fini est encore là. Il
@@ -1628,7 +1632,8 @@ class Selecteur:
         if now - rep["silence_depuis"] < rep["delai"] - EPS:
             return
         self.reprise = None
-        if rep["ordre"] is not None and self._reprendre_suspendu(rep, now):
+        if rep["ordre"] is not None and (
+                self._reprendre_suspendu(rep, now) or (rep["sienne"] and not self.impro.allumee)):
             return
         # Sous l'arrêt « david » d'un « reviens » dont le go n'est pas parti, seul un go de David
         # le lève au régisseur (R1) : la reprise part alors en « david » (3e relecture, m2).
@@ -1650,7 +1655,7 @@ class Selecteur:
             # hors de sa route : il la reprendra seul. Refusé sans l'avoir quittée (« on ») :
             # rien n'a changé, une reprise déjà armée (lubie, stop de Didier) reste.
             self._armer_reprise(now, "geste terminé" if pourquoi == "il est arrivé" else "geste échoué",
-                                apres_geste=True, genre=corps_etat.GESTE_FINI)
+                                apres_geste=True, genre=corps_etat.GESTE_FINI, sienne=e.origine == DIDIER)
         # Fin sans issue dite (échéance du geste) : abandonné. Une issue déjà notée reste.
         self._issue_geste(corps_etat.GESTE_ABANDONNE, "timeout", None, now)
         self.en_cours = None
@@ -1708,7 +1713,7 @@ class Selecteur:
                 raison = (f"il continue ({fait}) : « {due['cible']} », mais il s'est déjà arrêté il y a moins de "
                           f"{self.r.get('refractaire_s.arret_didier'):g} s")
             else:
-                raison = f"il continue ({fait}) : rien ne l'attire assez pour changer"
+                raison = f"il continue ({fait}) : " + ("rien ne l'attire assez pour changer" if self.impro.allumee else COUPEE)
             self._journal("maintien", raison, action=action, cible=cible, reaction_a=[due["cible"]])
 
     # ================================================================ choix (feuilles de l'arbre)
@@ -1732,14 +1737,12 @@ class Selecteur:
             for o in vivantes:
                 if o.kind == "objet":
                     cands.append(Candidat("lubie", o.piste, o, "lubie"))
-        # (Aucun ORDRE ne passe par le score — gestes de la bouche, ordres de la console : R6 ; la
-        # reprise non plus : _reprise_due.)
         return [c for c in cands if self._permis(c, deplacement_permis)]
 
     def _permis(self, c: Candidat, deplacement_permis: bool) -> bool:
         if c.action == RIEN:
             return True
-        if c.cible is not None and c.cible in self.ignores:
+        if not self.impro.permet(c) or (c.cible is not None and c.cible in self.ignores):
             return False
         if c.deplacement and (not deplacement_permis or self._refus_deplacement(self._now)):
             return False

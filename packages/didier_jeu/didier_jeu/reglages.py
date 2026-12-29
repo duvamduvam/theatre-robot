@@ -23,7 +23,7 @@ REQUIS = (
     "bug.calme_stop_s", "bug.immobile_ms", "bug.immobile_rads", "bug.vitesse_perimee_s",
     "bug.avance_max_ms", "bug.arret_max_s", "bug.avance_parole_s",
     "lubie.delai_refus_s", "reprise.min_s", "reprise.max_s", "reprise.ordre_suspendu_max_s",
-    "superviseur.mode", "superviseur.silence_max_s",
+    "superviseur.mode", "superviseur.silence_max_s", "superviseur.impro_silence_max_s",
     "console.ignore_s", "console.rebond_s", "console.joue_avec_s",
     "console.plus_lent_s", "console.plus_lent_facteur",
     "poids.offre", "poids.pulsion", "poids.console",

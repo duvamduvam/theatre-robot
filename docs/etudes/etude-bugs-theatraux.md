@@ -158,7 +158,7 @@ mesure se prend sur le corps simulé, pas sur les ordres envoyés :
 | B4 | il ne roule pas | aucune vitesse non nulle envoyée aux roues, position du robot inchangée |
 | B5 | il finit bien | durée tenue à 1 s près, puis cou au centre, bras au repos, visage et rubans à `default` |
 | B6 | il se coupe | « stop » au milieu : tout revient au repos en moins de 1 s |
-| B7 | il part seul | interrupteur « Bugs tout seuls » allumé, Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop », aucun interrupteur éteint (son état au démarrage) |
+| B7 | il part seul | impro allumée, Didier arrêté et silencieux : un bug sort sans qu'on le demande, annoncé 2 s avant ; aucun pendant un verrou « stop », aucun impro éteinte (son état au démarrage) |
 
 B1 à B6 se jouent pour chacun des huit bugs, B7 une seule fois. Un bug dont le fichier change
 repasse l'épreuve.
@@ -251,8 +251,8 @@ Un bug doit rester lisible si le corps sûr retient les roues : cou, bras et par
 
 **Halte (tranché le 26/12, après le lot B5b).** Sous un « stop », la route reste allumée à vitesse
 nulle et son pilote envoie un zéro à chaque tick, au-dessus des roues d'une séquence : c'est voulu,
-un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » joue
-donc sans roues. Trois voies ont été pesées :
+un arrêt posé ne doit jamais ouvrir les roues à une animation. Un bug lancé après un « stop » jouerait
+donc sans roues ; depuis T238 (29/12), il est refusé tant que Didier n'est pas reparti. Trois voies ont été pesées :
 
 | Voie | Avis |
 |---|---|

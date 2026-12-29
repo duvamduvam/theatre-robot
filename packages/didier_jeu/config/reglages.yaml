@@ -121,6 +121,9 @@ superviseur:
   # battement jeu/console depuis silence_max_s, aucune initiative de déplacement.
   mode: suppose
   silence_max_s: 1.0
+  # STOP IMPRO (étude improvisation §4.1), quel que soit le mode : page muette depuis ce délai, l'impro
+  # s'éteint. 3 s et non 1 : aucune roue ici, et un téléphone en Wi-Fi a ses trous.
+  impro_silence_max_s: 3.0
 
 console:
   ignore_s: 30.0          # « ignore » : aucune action vers la cible pendant 30 s (T4)

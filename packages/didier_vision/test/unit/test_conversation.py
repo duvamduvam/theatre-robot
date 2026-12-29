@@ -4116,6 +4116,166 @@ def test_bug_coupe_pendant_la_synthese(timeline, clock, phrase, dits):
     assert len(ranges) == (1 if dits else 0)
 
 
+# --- STOP IMPRO pendant un tour (29/12) : une initiative ne commence plus, la réponse promise se dit ---
+
+def _moteur_initiative(timeline, clock, *, due=False, **kw):
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t + 3.0)                       # le sélecteur bat encore quand elle est servie
+    stage.push_prompt("Relance.", clock.t + 3.0, due)
+    engine, brain = _spontane_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"],
+                                     brain_deltas=("Dis-moi. ", "Tu viens ?"), **kw)
+    ranges = []
+    engine._clore_tour = ranges.append
+    return engine, brain, stage, ranges
+
+
+@pytest.mark.parametrize("due, dits, clos", [(False, [], 0), (True, [b"PCM:Dis-moi.", b"PCM:Tu viens ?"], 1)])
+def test_impro_eteinte_pendant_que_le_modele_repond(timeline, clock, due, dits, clos):
+    engine, brain, stage, ranges = _moteur_initiative(timeline, clock, due=due)
+    ouvrir = brain.tour
+
+    def tour(*a, **k):
+        stage.set_impro(False, clock.t)
+        return ouvrir(*a, **k)
+
+    brain.tour = tour
+    lignes, engine._on_transcript = _transcript_recorder()
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits and len(lignes) == len(dits)
+    assert len(ranges) == clos          # rien dit, rien retenu
+    assert timeline[-1] == ("mic_start",) and engine._turn_initiative is False
+
+
+@pytest.mark.parametrize("phrase, dits", [(1, []), (2, [b"PCM:Dis-moi."])])
+def test_impro_eteinte_pendant_la_synthese_la_phrase_commencee_finit(timeline, clock, phrase, dits):
+    """Avant le premier son : muet. Après : la phrase qui joue finit (jamais d'interrupt), la suivante ne part pas."""
+    engine, _brain, stage, ranges = _moteur_initiative(timeline, clock)
+    synthese, appels = engine._tts.synthesize, []
+
+    def synthesize(texte):
+        appels.append(texte)
+        if len(appels) == phrase:
+            stage.set_impro(False, clock.t)
+        return synthese(texte)
+
+    engine._tts.synthesize = synthesize
+    lignes, engine._on_transcript = _transcript_recorder()
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits and "player_interrupt" not in [e[0] for e in timeline]
+    assert len(ranges) == (1 if dits else 0)    # ce qui a été dit reste dans la conversation
+    assert lignes == [("didier", "Dis-moi.")][:len(dits)]       # jamais dite, jamais écrite
+
+
+@pytest.mark.parametrize("due, attente, dits", [
+    (True, 0.0, [b"PCM:Alors, on y va ?"]),     # 20 s de séquence : elle attend, puis se dit
+    (False, 0.0, []),                           # une initiative se périme pendant ce temps
+    (True, 9.0, []),                            # l'écoute libre depuis plus de 8 s : trop tard
+], ids=["promise", "initiative", "promise_trop_tard"])
+def test_la_reponse_promise_attend_la_fin_d_une_sequence(timeline, clock, due, attente, dits):
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", clock.t, due)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f"] * 40)
+    fin = clock.t + 20.0
+    engine._show_audio_active = lambda: clock.t < fin
+    engine._last_spontaneous_at = fin + attente - 10.0          # l'écart de 10 s la retient encore `attente` s
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits
+
+
+def test_la_reponse_promise_attend_que_didier_ait_fini_de_parler(timeline, clock):
+    """Arrivée 12 s avant que l'écoute reprenne : ses 8 s partent de là."""
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", clock.t - 12.0, due=True)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f"] * 5)
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == [b"PCM:Alors, on y va ?"]
+
+
+def test_chat_eteint_la_reponse_promise_tombe(timeline):
+    """Sinon elle sortirait au rallumage, des minutes plus tard."""
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", time.monotonic(), due=True)
+    engine, _brain = _make_stage_engine(timeline, stage, brain_deltas=["Bien."])
+    fini, allume = threading.Event(), types.SimpleNamespace(is_set=lambda: False, wait=lambda timeout: fini.set())
+    try:
+        engine.run_forever(fini, allume)
+    finally:
+        _cleanup_beeps(engine)
+    assert stage.pop_prompt(time.monotonic(), due=True) is None
+
+
+@pytest.mark.parametrize("due, panne, ordre", [
+    (False, None, ["synthese", "ligne", "son"]),
+    (True, None, ["ligne", "synthese", "son"]),         # la réponse promise garde l'ordre des réponses
+    (False, "mute", ["ligne"]),                         # texte sans voix : la ligne part quand même
+], ids=["initiative", "reponse_promise", "initiative_muette"])
+def test_la_ligne_d_une_initiative_attend_sa_synthese(timeline, clock, due, panne, ordre):
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t + 3.0)
+    stage.push_prompt("Relance.", clock.t + 3.0, due)
+    if panne:
+        stage.set_fault(panne, {}, 60_000, clock.t)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f0", b"f1", b"f2", b"f3"])
+    engine._on_transcript = lambda role, text, **kw: timeline.append(("ligne", text))
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    noms = {"tts_synthesize": "synthese", "player_play": "son", "ligne": "ligne"}
+    assert [noms[e[0]] for e in timeline if e[0] in noms] == ordre
+
+
+@pytest.mark.parametrize("due, dits", [
+    (False, [b"PCM:Un.", b"PCM:Deux."]), (True, [b"PCM:Un.", b"PCM:Deux.", b"PCM:Trois."])],
+    ids=["lance_par_lui", "lance_par_david"])
+def test_impro_eteinte_pendant_la_deuxieme_phrase_d_un_bug(timeline, clock, due, dits):
+    """Le bug reste en scène : seul STOP IMPRO peut couper sa voix, et seulement s'il l'a lancé de lui-même."""
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t)
+    stage.push_consigne_bug("Ta tête est coincée.", "tic", clock.t, due)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f0", b"f1"],
+                                      brain_deltas=("Un. ", "Deux. ", "Trois."))
+    engine._sequence_en_scene = lambda: "tic"
+    jouer = engine._player.play
+
+    def play(pcm, taux):
+        jouer(pcm, taux)
+        if pcm == b"PCM:Deux.":
+            stage.set_impro(False, clock.t)
+
+    engine._player.play = play
+    lignes, engine._on_transcript = [], lambda role, text, **kw: lignes.append(text)
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits and "player_interrupt" not in [e[0] for e in timeline]
+    assert lignes == [d.decode()[4:] for d in dits]
+
+
+def test_impro_eteinte_david_a_toujours_sa_reponse(timeline):
+    stage = StageState(impro_suivie=True)
+    stage.push_text("Ça va ?")
+    engine, _brain = _make_stage_engine(timeline, stage, brain_deltas=["Très bien."])
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == [b"PCM:Tr\xc3\xa8s bien."]
+
+
 # --- Couper la parole à Didier (T188, au casque) ----------------------------
 
 class SttParTranche(GuardStt):
