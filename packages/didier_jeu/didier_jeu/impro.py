@@ -142,9 +142,10 @@ class Impro:
                 sel.bugs.annule_en_vol(sequence, now)
 
     def _pivot_de_lubie(self) -> bool:
-        """Le pivot de sa lubie (toujours son initiative) roule, ou vient d'être demandé (le régisseur l'exécuterait après l'extinction). Il peut
-        rouler encore, l'engagement fini. Un stop, un go ou une Route OFF de David effacent la reprise de la
-        lubie, un déplacement engagé depuis roule à sa place : ce qui roule n'est alors plus elle."""
+        """Le pivot de sa lubie (toujours son initiative) roule, ou vient d'être demandé (le régisseur l'exécuterait
+        après l'extinction). Il peut rouler encore, l'engagement fini. Un stop, un go ou une Route OFF de David
+        effacent la reprise de la lubie, un déplacement engagé depuis roule à sa place : ce qui roule n'est alors
+        plus elle."""
         sel, e, rep = self.sel, self.sel.en_cours, self.sel.reprise
         if rep is None or rep["genre"] != corps_etat.DIDIER_LUBIE or (e is not None and e.candidat.deplacement):
             return False

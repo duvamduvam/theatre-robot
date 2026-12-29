@@ -60,7 +60,8 @@ from didier_vision.ai.reflection_contract import SITUATION_TTL_S
 # a duré au moins 3 s sans parole (SPONTANEOUS_MIN_SILENCE_S, conversation) —
 # au-delà de 8 s d'attente (Didier parlait, quelqu'un parlait, chat OFF), la
 # scène a bougé : une vieille direction ferait relancer Didier à contretemps.
-# Elle se périme, la réflexion en proposera une neuve.
+# Elle se périme, la réflexion en proposera une neuve. La réponse promise, elle, attend la fin de ce qui la
+# retient (pop_prompt).
 PROMPT_TTL_S = 8.0
 
 # Péremption d'un DÉMENTI (s, topic chat_dementi, lot S4-g, spec §3), comptée depuis la FIN de la
@@ -327,11 +328,15 @@ class StageState:
             self._prompts[due] = (direction, now_s)
             return True
 
-    def pop_prompt(self, now_s: float, due: bool = False) -> Optional[str]:
+    def pop_prompt(self, now_s: float, due: bool = False, libre_depuis_s: float = 0.0) -> Optional[str]:
         """Consomme l'initiative (ou la réponse `due`) en attente, ou None (vide, plus vieille
-        que PROMPT_TTL_S, ou initiative et impro éteinte — auquel cas elle est jetée pour de bon)."""
+        que PROMPT_TTL_S, ou initiative et impro éteinte — auquel cas elle est jetée pour de bon).
+        La réponse `due` est promise : son âge ne compte que depuis `libre_depuis_s`, quand rien (Didier
+        qui parle, une séquence) ne l'empêchait plus d'être dite."""
         with self._lock:
             direction, t = self._prompts.pop(due, (None, now_s))
+            if due:
+                t = max(t, libre_depuis_s)
             if now_s - t > PROMPT_TTL_S or (not due and self._eteinte(now_s)):
                 return None
             return direction

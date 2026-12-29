@@ -1252,6 +1252,7 @@ class ConversationEngine:
         in_speech = False
         # Début d'écoute : base du silence minimal du tour spontané.
         listen_started_at = time.monotonic()
+        libre_depuis = listen_started_at        # base de l'âge d'une réponse promise ; repart à la fin d'une séquence
 
         while True:
             frame = self._mic.read_frame()
@@ -1291,6 +1292,8 @@ class ConversationEngine:
             show_audio_now = (self._show_audio_active() if self._show_audio_active
                               is not None else False)
             now = time.monotonic()
+            if show_audio_now:
+                libre_depuis = now
             # Continuation d'une tâche (lot M4, spec §9.2) : AVANT le tour
             # spontané (prioritaire sur la direction du metteur en scène),
             # mêmes interdits (in_speech, son de spectacle ; texte tapé et
@@ -1319,7 +1322,7 @@ class ConversationEngine:
             if (self._stage is not None and not in_speech and not show_audio_now and gap_ok
                     and now - listen_started_at >= SPONTANEOUS_MIN_SILENCE_S):
                 for due in (True, False):       # la réponse promise d'abord
-                    direction = self._stage.pop_prompt(time.monotonic(), due)
+                    direction = self._stage.pop_prompt(time.monotonic(), due, libre_depuis)
                     if direction is not None:
                         self._mic.stop()
                         self._vad.reset()
@@ -1805,6 +1808,8 @@ class ConversationEngine:
                 # quel que soit le chemin qui a rendu la main.
                 self._mic.stop()
                 self._parole = None     # une phrase d'avant la pause n'a plus d'objet
+                if self._stage is not None:
+                    self._stage.pop_prompt(time.monotonic(), due=True)      # ni une réponse promise
                 # "off" : dédup absorbe la boucle d'attente (ré-émis à chaque
                 # itération de 0,2 s tant que la pause dure) -- un seul
                 # message part réellement vers on_state par pause.

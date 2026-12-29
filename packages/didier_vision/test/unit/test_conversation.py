@@ -4172,6 +4172,50 @@ def test_impro_eteinte_pendant_la_synthese_la_phrase_commencee_finit(timeline, c
     assert lignes == [("didier", "Dis-moi.")][:len(dits)]       # jamais dite, jamais écrite
 
 
+@pytest.mark.parametrize("due, attente, dits", [
+    (True, 0.0, [b"PCM:Alors, on y va ?"]),     # 20 s de séquence : elle attend, puis se dit
+    (False, 0.0, []),                           # une initiative se périme pendant ce temps
+    (True, 9.0, []),                            # l'écoute libre depuis plus de 8 s : trop tard
+], ids=["promise", "initiative", "promise_trop_tard"])
+def test_la_reponse_promise_attend_la_fin_d_une_sequence(timeline, clock, due, attente, dits):
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", clock.t, due)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f"] * 40)
+    fin = clock.t + 20.0
+    engine._show_audio_active = lambda: clock.t < fin
+    engine._last_spontaneous_at = fin + attente - 10.0          # l'écart de 10 s la retient encore `attente` s
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits
+
+
+def test_la_reponse_promise_attend_que_didier_ait_fini_de_parler(timeline, clock):
+    """Arrivée 12 s avant que l'écoute reprenne : ses 8 s partent de là."""
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", clock.t - 12.0, due=True)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f"] * 5)
+    try:
+        assert engine.run_once() is True
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == [b"PCM:Alors, on y va ?"]
+
+
+def test_chat_eteint_la_reponse_promise_tombe(timeline):
+    """Sinon elle sortirait au rallumage, des minutes plus tard."""
+    stage = StageState()
+    stage.push_prompt("Il s'appelle Titan.", time.monotonic(), due=True)
+    engine, _brain = _make_stage_engine(timeline, stage, brain_deltas=["Bien."])
+    fini, allume = threading.Event(), types.SimpleNamespace(is_set=lambda: False, wait=lambda timeout: fini.set())
+    try:
+        engine.run_forever(fini, allume)
+    finally:
+        _cleanup_beeps(engine)
+    assert stage.pop_prompt(time.monotonic(), due=True) is None
+
+
 @pytest.mark.parametrize("due, panne, ordre", [
     (False, None, ["synthese", "ligne", "son"]),
     (True, None, ["ligne", "synthese", "son"]),         # la réponse promise garde l'ordre des réponses
