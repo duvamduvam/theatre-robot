@@ -86,6 +86,14 @@ Le nœud s'en sert pour savoir QUI suivre ; la caméra reste seule à commander 
    lu sur un nouveau topic latché `follow_info` : « il se tourne vers toi », « il te suit », « il ne te voit pas »,
    « il est assez près », ou la cause de la dernière coupure ou du dernier refus.
 
+8. **Précisions du 29/12, après le codage.** (a) À chaque départ et avant CHAQUE désignation, Didier tourne
+   jusque sous 10°, même parti d'un écart de 10 à 20° : sinon un passant plus centré est repris sans fin. Le
+   seuil de 20° ne vaut qu'une fois David tenu. (b) Le compte des 10 s sans voir David est suspendu pendant la
+   rotation, et repart de zéro à sa fin ; une rotation de plus de 20 s d'affilée coupe le suivi (« il n'arrive pas à
+   se tourner vers toi »). Les rotations qui s'enchaînent sans qu'une seule boîte de David soit acceptée se cumulent
+   dans ces 20 s : le suivi finit toujours par se couper. (c) David dans l'axe et AUCUNE boîte acceptée depuis 1 s, qu'il y ait une
+   mauvaise boîte ou pas de boîte : même remède que la règle 3, une fois par seconde au plus.
+
 Clôt T234 en sim. Sur le vrai robot, sans position connue, la question reste entière.
 
 ## 4. Tout au clavier
