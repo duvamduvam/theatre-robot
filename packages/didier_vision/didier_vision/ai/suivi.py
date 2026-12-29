@@ -53,9 +53,13 @@ _RE_ARRETE = re.compile(r"\b(?:me|nous) (?:suis|suit|suivez) plus\b"
                         r"|(?<!\bje )(?<!\bje ne )\b(?:me|nous) (?:suis|suit|suivez) pas\b"
                         r"|\b(?:arr?ete|cesse)[srz]? .*\b(?:me|nous) suivre\b")
 
-# Direction de la réplique qui accompagne un départ (règle 6) : le suiveur peut encore refuser.
+# Direction de la réplique (règle 6). Le tableau de situation et ses répliques d'avant disent encore « route
+# coupée » : sans la dernière phrase, il répond « je suis bloqué, David doit me lancer » en roulant (sim, 29/12).
 DIRECTION = ("on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Réponds d'une "
-             "phrase courte, sans affirmer que tu avances déjà.")
+             "phrase courte, sans affirmer que tu avances déjà. Rien ne te bloque et personne n'a de départ à te "
+             "donner : ne dis pas le contraire, même si tu l'as dit avant.")
+DIRECTION_ARRET = ("on vient de te demander de ne plus suivre, et c'est fait : tu ne suis plus personne. Réponds "
+                   "d'une phrase courte qui l'accepte, sans dire que tu suis encore ni que tu es bloqué.")
 
 # Les topics où passe un message qui annule un ordre pas encore parti : les STOP que person_follower écoute,
 # et `route` (seul « on » annule : notre propre « off » y repasse).

@@ -280,8 +280,20 @@ def test_tape_il_part_et_repond_sans_geste_avec_la_direction(timeline):
     assert appel["user_text"] == "Suis-moi !"
     assert appel["direction"] == (
         "on vient de te demander de suivre. Ton corps s'en occupe, tu n'as rien à lancer. Réponds d'une "
-        "phrase courte, sans affirmer que tu avances déjà.")
+        "phrase courte, sans affirmer que tu avances déjà. Rien ne te bloque et personne n'a de départ à te "
+        "donner : ne dis pas le contraire, même si tu l'as dit avant.")
     assert b.lignes == [("david", "Suis-moi !"), ("didier", "Je suis à toi.")]
+
+
+def test_a_ne_me_suis_plus_il_repond_que_c_est_fait(timeline):
+    """Sim du 29/12 : il répondait « Si, je te suis », puis « David doit lancer la machine »."""
+    b = Banc(timeline, brain_deltas=["D'accord, je reste là."])
+    b.taper("Attends, tu ne me suis plus")
+    b.moteur.run_once()
+    appel = b.brain.calls[-1]
+    assert appel["mode"] == "humain" and appel["direction"] == (
+        "on vient de te demander de ne plus suivre, et c'est fait : tu ne suis plus personne. Réponds "
+        "d'une phrase courte qui l'accepte, sans dire que tu suis encore ni que tu es bloqué.")
 
 
 def test_dit_il_part(timeline):

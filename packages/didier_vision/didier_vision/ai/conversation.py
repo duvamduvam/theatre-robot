@@ -1256,6 +1256,8 @@ class ConversationEngine:
                                      "« Suis-moi »", tardif=False))
         if suit:
             direction = suivi_voix.DIRECTION
+        elif self._suivi is not None and suivi_voix.ordre_de_suivi(text) == suivi_voix.OFF:
+            direction = direction or suivi_voix.DIRECTION_ARRET
         self._turn_rattrapage = suit
         try:
             return self._speak_reply(text, stt_ms=stt_ms, stt_text=stt_text,
