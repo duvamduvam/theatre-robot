@@ -12,6 +12,14 @@ Mutations jouées (chacune rougit au moins un test) :
   - touche déjà prise laissée aux deux actions       -> test_une_touche_deja_prise_change_d_action
   - fichier corrompu qui lève, ou cru sans validation -> test_fichier_refuse_table_du_yaml_dite_au_journal
   - écriture directe, sans renommage                 -> test_une_ecriture_coupee_laisse_l_ancien_fichier
+Relecture adverse du 29/12 :
+  - aucun silence après un STOP                      -> test_apres_un_stop_le_gant_ne_fait_que_stop_pendant_une_seconde
+  - délai compté depuis l'appui                      -> test_un_bouton_tenu_puis_qui_tremble_n_agit_pas
+  - aucun silence à l'expiration                     -> test_un_appui_juste_apres_l_expiration_n_agit_pas
+  - STOP changé au premier appui, ou par un rebond   -> test_stop_change_de_bouton_en_deux_appuis, test_un_rebond_…
+  - dernier front retenu, pas le premier             -> test_deux_touches_ensemble_la_premiere_est_retenue
+  - délai compté depuis le dernier contact           -> test_aucun_contact_ne_prolonge_l_attente
+  - fichier provisoire ailleurs                      -> test_le_fichier_provisoire_est_dans_le_meme_dossier
 """
 import json
 import sys
@@ -107,13 +115,58 @@ def test_le_rebond_de_la_touche_retenue_n_agit_pas(monkeypatch):
     """Un bouton qui tremble (T53) : un second front juste après. STOP, lui, passe toujours."""
     tc, sorties, port, _ = _tc(monkeypatch)
     _attendre(tc, "coupe")
-    _appuyer(tc, port, 0x020, T + 50)
-    port.emettre(trame(0x000))
-    _appuyer(tc, port, 0x020, T + 1049)
+    port.emettre(trame(0x020))
+    _appuyer(tc, port, 0x000, T + 50)
+    port.emettre(trame(0x020))
+    _appuyer(tc, port, 0x000, T + 1049)
     assert sorties == []
-    port.emettre(trame(0x000))
     _appuyer(tc, port, 0x020, T + 1050)                                # 1,000 s après : l'action
     assert sorties == [("audio", "stop", 0), ("animation", False, 0)]
+
+
+def test_un_bouton_tenu_puis_qui_tremble_n_agit_pas(monkeypatch):
+    """Tenu 1,5 s : la seconde se compte depuis le RELÂCHEMENT (relecture du 29/12)."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    _appuyer(tc, port, 0x020, T + 50)
+    for t in range(T + 100, T + 1551, 50):
+        tc.tic(t)                                                       # toujours tenu, jusqu'à T + 1550
+    _appuyer(tc, port, 0x000, T + 1600)
+    port.emettre(trame(0x020))
+    _appuyer(tc, port, 0x000, T + 1650)                                # il tremble
+    assert sorties == []
+    _appuyer(tc, port, 0x020, T + 2600)
+    assert sorties == [("audio", "stop", 0), ("animation", False, 0)]
+
+
+def test_deux_touches_ensemble_la_premiere_est_retenue(monkeypatch):
+    """La 5 et la 10 au même tic, la 10 d'abord dans le temps : c'est elle, pas la dernière."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    port.emettre(trame(0x400))
+    _appuyer(tc, port, 0x420, T + 50)
+    assert gant.touches == {**YAML, "coupe": 10} and sorties == []
+
+
+def test_tenues_suit_la_derniere_trame_et_le_port(monkeypatch):
+    _, _, port, gant = _tc(monkeypatch)
+    port.emettre(trame(0x810))
+    assert gant.lire_fronts() == [4, 11] and gant.tenues() == [4, 11]
+    port.emettre(trame(0x010))
+    assert gant.lire_fronts() == [] and gant.tenues() == [4]
+    port.branche = False
+    assert gant.lire_fronts() == [] and gant.tenues() == []
+
+
+def test_le_changement_est_ecrit_au_journal(monkeypatch, tmp_path):
+    for memoire, texte in ((tmp_path / "gant.json", "gant : table changée à l'écran : "),
+                           ("", "gant : table changée à l'écran, PAS gardée : ")):
+        tc, _, port, _ = _tc(monkeypatch, memoire)
+        lignes = []
+        tc.journal = lignes.append
+        _attendre(tc, "suivant")
+        _appuyer(tc, port, 0x400, T + 50)
+        assert lignes == [texte + "{'suivant': 10, 'stop': 1, 'stop_impro': 6, 'c_est_moi': 7, 'regard_libre': 9}"]
 
 
 def test_stop_passe_juste_apres_une_touche_retenue(monkeypatch):
@@ -144,11 +197,48 @@ def test_retour_et_dix_secondes_abandonnent(monkeypatch):
     assert tc.vue(T + 9999)["ecran"] == "appui"
     tc.tic(T + 10000)
     assert tc.vue(T + 10000)["ecran"] == "boutons" and gant.touches == YAML
+    port.emettre(RIEN)
     tc.action("retour", "ecran", None, T + 10000)
     assert tc.vue(T + 10000)["ecran"] == "reglages"
     assert tc.action("liberer", "ecran", None, T + 10000) != "" and gant.touches == YAML    # un contact en retard
-    _appuyer(tc, port, 0x080, T + 10050)                               # le gant agit de nouveau
+    _appuyer(tc, port, 0x080, T + 11000)                               # 1 s après, le gant agit de nouveau
     assert sorties == [("designate", "on", 0)]
+
+
+def test_un_appui_juste_apres_l_expiration_n_agit_pas(monkeypatch):
+    """50 ms trop tard : la touche 7, visée pour « Couper », ferait C'EST MOI, son ancienne action."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "coupe")
+    tc.tic(T + 10000)
+    port.emettre(trame(0x080))
+    _appuyer(tc, port, 0x000, T + 10050)
+    assert sorties == [] and gant.touches == YAML
+    _appuyer(tc, port, 0x002, T + 10100)                               # STOP, lui, part
+    assert sorties == STOP_PAGE
+
+
+def test_aucun_contact_ne_prolonge_l_attente(monkeypatch):
+    """Ni un contact à côté, ni l'action touchée une seconde fois."""
+    tc, _, _, _ = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    tc.tic(T + 200)
+    tc._toucher(5, 100, T + 9000)
+    tc.action("reassigner", "ecran", "suivant", T + 9500)
+    tc.tic(T + 9999)
+    assert tc.vue(T + 9999)["ecran"] == "appui"
+    tc.tic(T + 10000)
+    assert tc.vue(T + 10000)["ecran"] == "boutons"
+
+
+def test_gant_debranche_l_ecran_d_attente_le_dit(monkeypatch):
+    tc, _, port, gant = _tc(monkeypatch)
+    _attendre(tc, "suivant")
+    assert tc.vue(T)["corps"]["consigne"] == "Appuie sur le bouton du gant"
+    gant.horloge = lambda: 101.1                                        # 1,1 s sans trame : erreur
+    assert tc.vue(T)["corps"]["consigne"] == "Le gant ne répond plus"
+    port.branche = False
+    tc.tic(T + 50)
+    assert tc.vue(T + 50)["corps"]["consigne"] == "Gant débranché"
 
 
 # ---------------------------------------------------------------- STOP
@@ -162,14 +252,85 @@ def test_le_bouton_de_stop_fait_stop_pendant_l_attente(monkeypatch):
     assert vue["ecran"] == "boutons" and vue["flash"].endswith(" · ce bouton reste à STOP")
 
 
+@pytest.mark.parametrize("origine", ["gant", "ecran"])
+def test_apres_un_stop_le_gant_ne_fait_que_stop_pendant_une_seconde(monkeypatch, origine):
+    """Décision 78 complétée : la réplique ne part plus 50 ms après le STOP ; un second STOP, si."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    tc.action("stop", origine, None, T)
+    sorties.clear()
+    port.emettre(trame(0x080))
+    _appuyer(tc, port, 0x000, T + 50)
+    port.emettre(trame(0x080))
+    _appuyer(tc, port, 0x000, T + 999)
+    assert sorties == []
+    _appuyer(tc, port, 0x080, T + 1000)
+    assert sorties == [("designate", "on", 0)]
+
+
+def test_apres_un_stop_un_second_stop_part_aussitot(monkeypatch):
+    tc, sorties, port, _ = _tc(monkeypatch)
+    port.emettre(trame(0x002))
+    _appuyer(tc, port, 0x000, T)
+    _appuyer(tc, port, 0x012, T + 50)
+    assert sorties == STOP_PAGE * 2
+
+
+def test_un_desarmement_sans_stop_ne_fait_pas_taire_le_gant(monkeypatch):
+    """Le silence suit un STOP, pas l'anti-rebond d'Armer : Réglages touché manche armé, puis SUIVANT."""
+    tc, sorties, port, _ = _tc(monkeypatch)
+    tc._arme = True
+    tc.action("onglet", "ecran", "reglages", T)
+    sorties.clear()
+    _appuyer(tc, port, 0x080, T + 50)
+    assert sorties == [("designate", "on", 0)]
+
+
+def test_stop_change_de_bouton_en_deux_appuis(monkeypatch):
+    """Un seul appui ne suffit pas : l'écran demande le second, et l'ancien bouton reste STOP."""
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    assert tc.vue(T)["corps"]["consigne"] == "Appuie DEUX FOIS sur le même bouton"
+    _appuyer(tc, port, 0x010, T + 50)
+    assert gant.touches == YAML and tc.vue(T + 50)["corps"]["consigne"] == "Bouton 4 : relâche, attends"
+    _appuyer(tc, port, 0x000, T + 100)
+    assert tc.vue(T + 1050)["corps"]["consigne"] == "Bouton 4 : appuie ENCORE"
+    _appuyer(tc, port, 0x002, T + 1100)                                # l'ancien bouton : STOP, tout de suite
+    assert sorties == STOP_PAGE and gant.touches == YAML and tc.vue(T + 1100)["ecran"] == "boutons"
+    _appuyer(tc, port, 0x000, T + 1150)
+    tc.action("reassigner", "ecran", "stop", T + 2500)
+    _appuyer(tc, port, 0x010, T + 2550)                                # l'attente rouverte repart de zéro
+    assert gant.touches == YAML and tc.vue(T + 2550)["ecran"] == "appui"
+
+
+def test_un_rebond_ou_un_autre_bouton_ne_confirme_pas_stop(monkeypatch):
+    tc, sorties, port, gant = _tc(monkeypatch)
+    _attendre(tc, "stop")
+    port.emettre(trame(0x010) + trame(0x000))
+    _appuyer(tc, port, 0x010, T + 50)                                  # il tremble au même tic
+    _appuyer(tc, port, 0x000, T + 100)
+    port.emettre(trame(0x010))
+    _appuyer(tc, port, 0x000, T + 900)                                 # puis moins d'une seconde après
+    assert gant.touches == YAML
+    _appuyer(tc, port, 0x080, T + 2000)                                # un autre : c'est lui qu'il faut répéter
+    assert gant.touches == YAML and tc.vue(T + 2000)["corps"]["consigne"] == "Bouton 7 : relâche, attends"
+    _appuyer(tc, port, 0x000, T + 2050)
+    _appuyer(tc, port, 0x080, T + 3100)
+    assert gant.touches == {"suivant": 4, "stop": 7, "stop_impro": 6, "regard_libre": 9} and sorties == []
+    _appuyer(tc, port, 0x000, T + 3150)
+    _appuyer(tc, port, 0x080, T + 3200)                                # le STOP réaffecté part dans le silence
+    assert sorties == STOP_PAGE
+
+
 def test_stop_change_de_bouton_l_ancien_ne_fait_plus_rien(monkeypatch):
     tc, sorties, port, gant = _tc(monkeypatch)
     _attendre(tc, "stop")
-    _appuyer(tc, port, 0x010, T + 50)
+    port.emettre(trame(0x010))
+    _appuyer(tc, port, 0x000, T + 50)
+    _appuyer(tc, port, 0x010, T + 1050)
     assert gant.touches == {"stop": 4, "stop_impro": 6, "c_est_moi": 7, "regard_libre": 9} and sorties == []
-    _appuyer(tc, port, 0x002, T + 2000)
+    _appuyer(tc, port, 0x002, T + 3000)
     assert sorties == []
-    _appuyer(tc, port, 0x012, T + 2050)
+    _appuyer(tc, port, 0x012, T + 3050)
     assert sorties == STOP_PAGE
 
 
@@ -266,6 +427,40 @@ def test_fichier_refuse_table_du_yaml_dite_au_journal(tmp_path, contenu):
 def test_memoire_illisible_un_dossier_table_du_yaml(tmp_path):
     gant = _gant(tmp_path)
     assert gant.touches == YAML and "refusé, table du YAML" in gant.origine
+
+
+def test_fichier_refuse_dit_a_l_ecran_jusqu_au_premier_contact(monkeypatch, tmp_path):
+    """Le STOP du gant n'est peut-être plus sur le bouton qu'on croit : le journal ne suffit pas."""
+    memoire = tmp_path / "gant.json"
+    memoire.write_text('{"suivant": 4}')
+    tc, _, port, _ = _tc(monkeypatch, memoire)
+    tc._flash_ms = None                                                 # « manche désarmé » de _tc
+    assert tc.vue(T)["flash"] == "gant : réglage perdu, boutons d'origine"
+    tc._stop, tc._stop_ms = "attente", T - 3001
+    assert tc.vue(T)["flash"] == "STOP non reçu · retente"            # l'alarme du STOP passe devant
+    tc._stop = None
+    tc._toucher(5, 100, T)
+    assert tc.vue(T)["flash"] == ""
+    tc.action("choisir", "ecran", 4, T)
+    assert tc.vue(T)["corps"]["aide"] == "gant : réglage perdu, boutons d'origine"
+    tc.action("reassigner", "ecran", "suivant", T)
+    _appuyer(tc, port, 0x400, T + 50)                                  # une table neuve est gardée
+    assert tc.vue(T + 50)["corps"]["aide"] == "Touche une action pour changer son bouton (1er : près de la paume)."
+
+
+def test_fichier_absent_ou_bon_rien_a_l_ecran(monkeypatch, tmp_path):
+    (tmp_path / "bon.json").write_text('{"stop": 5}')
+    for nom in ("absent.json", "bon.json"):
+        assert _tc(monkeypatch, tmp_path / nom)[0].vue(T + 2500)["flash"] == ""
+
+
+def test_le_fichier_provisoire_est_dans_le_meme_dossier(monkeypatch, tmp_path):
+    """`os.replace` échoue entre deux montages : sur le Pi, le dossier des journaux en est un."""
+    from telecommande_core.pilotes import table_gant
+    vus, vrai = [], table_gant.os.replace
+    monkeypatch.setattr(table_gant.os, "replace", lambda a, b: (vus.append((a, b)), vrai(a, b)))
+    assert _gant(tmp_path / "gant.json").affecter({"stop": 2}) is True
+    assert vus == [(f"{tmp_path}/gant.json.tmp", f"{tmp_path}/gant.json")]
 
 
 def test_une_ecriture_coupee_laisse_l_ancien_fichier(monkeypatch, tmp_path):

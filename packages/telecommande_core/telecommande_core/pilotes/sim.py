@@ -72,7 +72,7 @@ class GantSim(TableGant):
     def lire(self):
         return []
 
-    lire_fronts = lire
+    lire_fronts = tenues = lire
 
     def sante(self):
         return OK

@@ -215,6 +215,10 @@ class Gant(_PiloteSerie, TableGant):
             self._masque = masque
         return fronts
 
+    def tenues(self):
+        """Les numéros des touches enfoncées à la dernière trame valide ; aucun sans port."""
+        return [n for n in range(TOUCHES_GANT) if (self._masque or 0) & (1 << n)]
+
     def lire(self):
         """Une action par front montant d'une touche de la table (hors table : ignorée) ; `stop` EN TÊTE
         de ce qui arrive au même tic, pour que rien ne passe avant lui (décision 57)."""
