@@ -23,6 +23,8 @@ JSON par ordre, {"ok": true, "qui": [abonnés]} ou {"erreur": "..."} (première 
 Même garde (destinataires nommés, accusé de réception) ; la découverte et le calme ne se paient
 qu'au PREMIER ordre de chaque topic, les suivants partent dès l'accusé (séance synthétique : 3 à 8 s
 par phrase avant, un processus neuf par ordre).
+Il tient aussi la page scène ouverte : tant que stdin l'est, un battement {"presence": true} part sur
+jeu/console à 2 Hz, comme la page ; sans lui le sélecteur éteint l'impro au bout de 3 s (28/12).
 
 Usage : publier_ordre.py <namespace /didier> <topic relatif> <msg> [délai s, défaut 10]
          publier_ordre.py --flux <namespace /didier> [délai s, défaut 10]
@@ -30,11 +32,13 @@ Monté dans le conteneur `monde` (/home/ros2_ws/publier_ordre.py), appelé par P
 validate-rehearsal-chantiers.sh et validate-rehearsal-faults.sh.
 """
 import sys
+import threading
 import time
 
 from rclpy.duration import Duration
 
 ACCUSE_S = 3.0   # attente de l'accusé de réception après l'envoi
+PRESENCE_S = 0.5   # battement de la page scène (scene_jeu.js), en mode flux
 CALME_S = 1.5    # compte d'abonnés inchangé aussi longtemps avant d'envoyer (découverte DDS ≈ 1 s)
 
 
@@ -133,6 +137,14 @@ def servir(lignes, flux, sortie):
         sortie.flush()
 
 
+def battre(emettre, fini, periode=PRESENCE_S):
+    """`emettre()` tout de suite puis à chaque période, jusqu'à ce que `fini` (Event) soit posé."""
+    while True:
+        emettre()
+        if fini.wait(periode):
+            return
+
+
 def main_flux(argv):
     if len(argv) not in (3, 4):
         print(__doc__.split("Usage : ")[1].split("\n")[1].strip(), file=sys.stderr)
@@ -143,6 +155,11 @@ def main_flux(argv):
     from theatre_interfaces.msg import StringTime
     rclpy.init()
     noeud = rclpy.create_node("publier_ordre_flux")
+    page, fini = noeud.create_publisher(StringTime, f"{ns}/jeu/console", 10), threading.Event()
+    # Un fil à part : la boucle des ordres bloque sur stdin et sur chaque accusé.
+    presence = threading.Thread(target=battre, daemon=True, args=(
+        lambda: page.publish(StringTime(msg='{"presence": true}', time=0, anim=False)), fini))
+    presence.start()
     try:
         flux = Flux(lambda t: noeud.create_publisher(StringTime, f"{ns}/{t}", 10),
                     lambda m: StringTime(msg=m, time=0, anim=False),
@@ -151,6 +168,8 @@ def main_flux(argv):
         sys.stdout.flush()
         servir(sys.stdin, flux, sys.stdout)
     finally:
+        fini.set()
+        presence.join()
         noeud.destroy_node()
         rclpy.shutdown()
     return 0
