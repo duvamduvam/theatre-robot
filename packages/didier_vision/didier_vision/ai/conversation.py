@@ -261,7 +261,8 @@ class SpontaneousPrompt:
     et str = texte tapé) : une direction de tour spontané à servir. Une
     dataclass et pas une str : run_once distingue les cas par isinstance,
     une str serait confondue avec un texte tapé (servi comme parole de David).
-    `bug` : c'est la consigne de ce bug joué (lot B5d) ; `due` : la réponse promise à une demande."""
+    `bug` : c'est la consigne de ce bug joué (lot B5d) ; `due` : la réponse promise à une demande,
+    ou la consigne d'un bug que David a lancé."""
     direction: str
     bug: Optional[str] = None
     due: bool = False
@@ -1071,7 +1072,7 @@ class ConversationEngine:
         logger.info("Tour spontané%s, direction : %r", f" (bug joué {bug})" if bug else "", direction)
         self._turn_bug, self._turn_rattrapage = bug, bug is not None     # un bug est joué : rien à démentir
         self._effet_voix = VOIX_DE_BUG.get(bug)
-        self._turn_initiative = bug is None and not due
+        self._turn_initiative = not due         # un bug lancé de lui-même aussi : `_turn_bug` tombe à la 1re phrase
         try:
             return self._speak_reply(BUG_USER_TEXT if bug else SPONTANEOUS_USER_TEXT, direction=direction,
                                      mute=(op == "mute"), spontaneous=True)

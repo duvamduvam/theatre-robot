@@ -1348,12 +1348,12 @@ class ChatNode(Node):
         if direction is None:
             self.get_logger().warning(f"tour spontané refusé : {ros_msg.msg!r}")
             return
-        bug = reflection_contract.decode_prompt_bug(ros_msg.msg)
+        bug, due = reflection_contract.decode_prompt_bug(ros_msg.msg), reflection_contract.decode_prompt_due(ros_msg.msg)
         if bug is not None:
-            self._stage.push_consigne_bug(direction, bug, time.monotonic())
+            self._stage.push_consigne_bug(direction, bug, time.monotonic(), due)
             self.get_logger().info(f"consigne du bug joué {bug} en attente : {direction!r}")
             return
-        if not self._stage.push_prompt(direction, time.monotonic(), reflection_contract.decode_prompt_due(ros_msg.msg)):
+        if not self._stage.push_prompt(direction, time.monotonic(), due):
             self.get_logger().info(f"tour spontané jeté, impro éteinte : {direction!r}")
             return
         self.get_logger().info(f"tour spontané en attente : {direction!r}")

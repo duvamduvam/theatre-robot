@@ -1503,7 +1503,8 @@ class Selecteur:
     def _dire_le_bug(self, now: float) -> None:
         b = self.bugs.consigne_due(now)
         if b is not None:
-            self.sorties.append(("consigne_bug", b.direction, b.id))
+            du = self.bugs.a_la_main(now) is not None      # David l'a lancé : la bouche le dit, impro éteinte comprise
+            self.sorties.append(("consigne_bug", b.direction, b.id, du))
             self._journal("consigne_bug", f"{bug.MARQUEUR} : à Didier de le dire ({b.direction})", sequence=b.id)
 
     def _etape_suivante(self, e: Engagement, now: float) -> None:

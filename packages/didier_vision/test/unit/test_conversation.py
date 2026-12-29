@@ -4170,6 +4170,34 @@ def test_impro_eteinte_pendant_la_synthese_la_phrase_commencee_finit(timeline, c
     assert len(ranges) == (1 if dits else 0)    # ce qui a été dit reste dans la conversation
 
 
+@pytest.mark.parametrize("due, dits", [
+    (False, [b"PCM:Un.", b"PCM:Deux."]), (True, [b"PCM:Un.", b"PCM:Deux.", b"PCM:Trois."])],
+    ids=["lance_par_lui", "lance_par_david"])
+def test_impro_eteinte_pendant_la_deuxieme_phrase_d_un_bug(timeline, clock, due, dits):
+    """Le bug reste en scène : seul STOP IMPRO peut couper sa voix, et seulement s'il l'a lancé de lui-même."""
+    stage = StageState(impro_suivie=True)
+    stage.set_impro(True, clock.t)
+    stage.push_consigne_bug("Ta tête est coincée.", "tic", clock.t, due)
+    engine, _brain = _spontane_engine(timeline, stage, clock, frames=[b"f0", b"f1"],
+                                      brain_deltas=("Un. ", "Deux. ", "Trois."))
+    engine._sequence_en_scene = lambda: "tic"
+    jouer = engine._player.play
+
+    def play(pcm, taux):
+        jouer(pcm, taux)
+        if pcm == b"PCM:Deux.":
+            stage.set_impro(False, clock.t)
+
+    engine._player.play = play
+    lignes, engine._on_transcript = [], lambda role, text, **kw: lignes.append(text)
+    try:
+        engine.run_once()
+    finally:
+        _cleanup_beeps(engine)
+    assert _dits(timeline) == dits and "player_interrupt" not in [e[0] for e in timeline]
+    assert lignes == [d.decode()[4:] for d in dits]
+
+
 def test_impro_eteinte_david_a_toujours_sa_reponse(timeline):
     stage = StageState(impro_suivie=True)
     stage.push_text("Ça va ?")

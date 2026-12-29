@@ -1274,6 +1274,7 @@ def seulement(nom, **kw):
 def test_sa_consigne_part_a_l_avance_une_seule_fois(nom, instant):
     out = jouer(seulement(nom), 60.0)
     assert consignes(out) == [(instant, nom)]
+    assert [o[4] for o in out if o[1] == "consigne_bug"] == [False]      # son initiative : « off » la coupe
     assert [(t, p["sequence"]) for t, p in journal(out, "consigne_bug")] == [(instant, nom)]
 
 
@@ -1282,7 +1283,7 @@ def test_la_consigne_du_bug_de_la_page_prend_le_meme_chemin():
         out = jouer(repos(allume=allume), 18.0, [(1.0, lancer_a_la_main()), (17.0, lancer_a_la_main(""))])
         assert [o for o in out if o[1] == "consigne_bug"] == [(5.5, "consigne_bug", (
             "Tu as eu un trou noir. Tu ne sais plus où tu es, ni depuis quand. Tu soupçonnes quelqu'un du public de "
-            "t'avoir débranché exprès."), "coupure")]
+            "t'avoir débranché exprès."), "coupure", True)]         # due : David l'a lancé
 
 
 def test_sans_consigne_il_se_joue_muet():
@@ -1328,10 +1329,11 @@ def test_sa_propre_phrase_ne_coupe_pas_son_bug(page):
 
 def test_le_node_publie_la_consigne_sur_chat_prompt(monkeypatch, tmp_path):
     noeud = lancer_node(monkeypatch, tmp_path)
-    noeud.sel.sorties.append(("consigne_bug", "Tu râles.", "tic"))
+    noeud.sel.sorties += [("consigne_bug", "Tu râles.", "tic", False), ("consigne_bug", "Tu râles.", "tic", True)]
     noeud._vider()
     assert [m.msg for m in noeud.publishers["chat_prompt"].messages] == [
-        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}']
+        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic"}',
+        '{"direction": "Tu râles.", "raison": "bug joué", "bug": "tic", "due": true}']
 
 
 # ================================================================ dire vrai (T192)

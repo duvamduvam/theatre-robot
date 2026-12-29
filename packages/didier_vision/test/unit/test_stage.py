@@ -383,13 +383,13 @@ def test_consigne_de_bug_servie_seulement_pendant_sa_sequence():
     state.push_consigne_bug("Tu râles.", "tic", T0)
     for en_scene in (None, "", "parle", "coupure"):        # pas encore vue : gardée, elle a pu croiser l'état
         assert state.pop_consigne_bug(en_scene, T0 + 1) is None
-    assert state.pop_consigne_bug("tic", T0 + 7.9) == ("Tu râles.", "tic")
+    assert state.pop_consigne_bug("tic", T0 + 7.9) == ("Tu râles.", "tic", False)
     assert state.pop_consigne_bug("tic", T0 + 7.9) is None
     state.push_consigne_bug("Tu râles.", "tic", T0)
     assert state.pop_consigne_bug("tic", T0 + 8.1) is None
 
 
-@pytest.mark.parametrize("nom,attendu", [("tic", ("Tu râles.", "tic")), ("", None), ("coupure", None)])
+@pytest.mark.parametrize("nom,attendu", [("tic", ("Tu râles.", "tic", False)), ("", None), ("coupure", None)])
 def test_le_bug_quitte_la_scene_sa_consigne_est_retiree(nom, attendu):
     state = StageState()
     state.push_consigne_bug("Tu râles.", "tic", T0)
@@ -401,7 +401,7 @@ def test_consigne_de_bug_et_direction_ont_chacune_leur_place():
     state = StageState()
     state.push_consigne_bug("Tu râles.", "tic", T0)
     state.push_prompt("Relance.", T0 + 1)                       # arrivée après : n'écrase rien
-    assert state.pop_consigne_bug("tic", T0 + 2) == ("Tu râles.", "tic")
+    assert state.pop_consigne_bug("tic", T0 + 2) == ("Tu râles.", "tic", False)
     assert state.pop_prompt(T0 + 2) == "Relance."
     state.push_consigne_bug("Tu râles.", "tic", T0)
     state.clear_prompt()                                        # David a parlé

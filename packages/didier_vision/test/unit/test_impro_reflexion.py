@@ -178,7 +178,7 @@ def test_la_bouche_garde_la_direction_impro_allumee():
 
 
 def test_la_bouche_garde_la_consigne_du_bug_de_david():
-    assert _bouche(ETEINTE).pop_consigne_bug("bug_begaie", time.monotonic()) == ("Bégaie", "bug_begaie")
+    assert _bouche(ETEINTE).pop_consigne_bug("bug_begaie", time.monotonic()) == ("Bégaie", "bug_begaie", False)
 
 
 def test_la_reflexion_est_abonnee_a_l_etat_latche(reflection_node):  # noqa: F811
@@ -226,6 +226,13 @@ def test_un_chat_prompt_arrive_apres_l_extinction(allumee, brut, arrets, attendu
     assert _recevoir_prompt(regie, brut) == arrets
     regie.set_impro(True, time.monotonic())             # jetée à l'arrivée : rallumer ne la ramène pas
     assert (regie.pop_prompt(time.monotonic(), due=True), regie.pop_prompt(time.monotonic())) == attendus
+
+
+@pytest.mark.parametrize("champ, due", [("", False), (', "due": true', True)], ids=["le_sien", "de_david"])
+def test_la_consigne_d_un_bug_dit_qui_l_a_lance(champ, due):
+    regie = StageState(impro_suivie=True)
+    assert _recevoir_prompt(regie, '{"direction": "Bégaie.", "raison": "x", "bug": "tic"%s}' % champ) == 0
+    assert regie.pop_consigne_bug("tic", time.monotonic()) == ("Bégaie.", "tic", due)
 
 
 def test_l_emplacement_distingue_la_reponse_promise():

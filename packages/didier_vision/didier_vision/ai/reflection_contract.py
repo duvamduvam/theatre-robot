@@ -111,7 +111,8 @@ def decode_prompt_bug(raw) -> Optional[str]:
 
 
 def decode_prompt_due(raw) -> bool:
-    """Vrai si ce tour spontané est la réponse promise à une demande ; au doute, une initiative."""
+    """Vrai si ce tour spontané est la réponse promise à une demande, ou celui d'un bug lancé par David ;
+    au doute, une initiative."""
     return (_load_object(raw, PROMPT_TOPIC) or {}).get(tour_spontane.CLE_DUE) is True
 
 

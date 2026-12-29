@@ -9,7 +9,8 @@ Déménagé de didier_vision.ai.reflection_contract le 26/12 (lot B5d) : depuis,
 Payload : {"direction", "raison"} ; plus {"bug": <id>} quand c'est la CONSIGNE D'UN BUG JOUÉ, écrite par le
 sélecteur : la bouche la dit pendant la séquence de ce nom, et jamais hors d'elle. Sans `bug`, rien ne
 change : c'est une direction du metteur en scène. {"due": true} (29/12) : la RÉPONSE à une demande de
-Didier, promise à quelqu'un, que STOP IMPRO ne jette pas ; sans ce champ, c'est une initiative. Le décodeur
+Didier, promise à quelqu'un, ou la consigne d'un bug que DAVID a lancé, que STOP IMPRO ne coupe pas ; sans ce
+champ, c'est une initiative. Le décodeur
 vit chez le seul lecteur (reflection_contract.decode_prompt, decode_prompt_bug, decode_prompt_due).
 
 Python PUR, stdlib seulement.
@@ -26,7 +27,7 @@ DIRECTION_MAX_CHARS = 300
 
 
 def encoder(direction: str, raison: str = "", bug: Optional[str] = None, due: bool = False) -> str:
-    """Payload de `chat_prompt` ; `bug` : identifiant du bug joué dont c'est la consigne ; `due` : réponse promise."""
+    """Payload de `chat_prompt` ; `bug` : identifiant du bug joué dont c'est la consigne ; `due` : réponse promise, ou bug lancé par David."""
     payload = {"direction": (direction or "")[:DIRECTION_MAX_CHARS], "raison": (raison or "")[:DIRECTION_MAX_CHARS]}
     if bug is not None:
         payload[CLE_BUG] = bug

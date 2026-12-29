@@ -203,8 +203,8 @@ class StageState:
         # STOP IMPRO : heure du dernier « on » du sélecteur (None = éteinte), si on la suit.
         self._impro_suivie = impro_suivie
         self._impro_on_s: Optional[float] = None
-        # Consigne d'un bug joué (même topic, champ `bug`) : son emplacement à elle, (consigne, bug, heure).
-        self._consigne_bug: Optional[Tuple[str, str, float]] = None
+        # Consigne d'un bug joué (même topic, champ `bug`) : son emplacement à elle, (consigne, bug, due, heure).
+        self._consigne_bug: Optional[Tuple[str, str, bool, float]] = None
         # Démenti de la dernière réplique (topic chat_dementi, lot S4-g) : UN seul emplacement,
         # (dit, fait, heure de la réplique) ; et l'heure de la dernière parole de David.
         self._dementi: Optional[Tuple[str, str, float]] = None
@@ -340,7 +340,7 @@ class StageState:
 
     def set_impro(self, allumee: bool, now_s: float) -> None:
         """L'état que le sélecteur vient de dire. Éteinte : l'initiative en attente est jetée ; la réponse due
-        et la consigne d'un bug (David a pu le lancer) restent."""
+        et la consigne d'un bug (elle tombe avec lui ; la sienne, le moteur ne la dit pas) restent."""
         with self._lock:
             self._impro_on_s = now_s if allumee else None
             if not allumee:
@@ -366,20 +366,20 @@ class StageState:
 
     # --- Consigne d'un bug joué (topic chat_prompt, champ `bug`, lot B5d) ---
 
-    def push_consigne_bug(self, consigne: str, bug: str, now_s: float) -> None:
+    def push_consigne_bug(self, consigne: str, bug: str, now_s: float, due: bool = False) -> None:
         """Range la consigne du bug `bug`, à côté de la direction du metteur en scène : elle passe devant,
-        et aucune direction arrivée entre-temps ne l'écrase."""
+        et aucune direction arrivée entre-temps ne l'écrase. `due` : David l'a lancé, STOP IMPRO ne la coupe pas."""
         with self._lock:
-            self._consigne_bug = (consigne, bug, now_s)
+            self._consigne_bug = (consigne, bug, due, now_s)
 
-    def pop_consigne_bug(self, en_scene: Optional[str], now_s: float) -> Optional[Tuple[str, str]]:
-        """Consomme (consigne, bug) si la séquence `en_scene` est ce bug, sinon None. Un autre état la laisse
+    def pop_consigne_bug(self, en_scene: Optional[str], now_s: float) -> Optional[Tuple[str, str, bool]]:
+        """Consomme (consigne, bug, due) si la séquence `en_scene` est ce bug, sinon None. Un autre état la laisse
         en place : elle a pu croiser animation_state ; périmée comme une direction (PROMPT_TTL_S)."""
         with self._lock:
             if self._consigne_bug is None or self._consigne_bug[1] != en_scene:
                 return None
-            (consigne, bug, t), self._consigne_bug = self._consigne_bug, None
-            return None if now_s - t > PROMPT_TTL_S else (consigne, bug)
+            (consigne, bug, due, t), self._consigne_bug = self._consigne_bug, None
+            return None if now_s - t > PROMPT_TTL_S else (consigne, bug, due)
 
     def sequence_en_scene(self, nom: Optional[str]) -> None:
         """animation_state vient de dire `nom` : la consigne d'un autre bug (coupé, fini) est retirée."""

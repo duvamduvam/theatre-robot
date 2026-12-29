@@ -354,7 +354,7 @@ def main(args=None):
                     self.pub_audio.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "consigne_bug":
                     self.pub_prompt.publish(StringTime(msg=tour_spontane.encoder(
-                        sortie[1], raison="bug joué", bug=sortie[2]), time=0, anim=False))
+                        sortie[1], raison="bug joué", bug=sortie[2], due=sortie[3]), time=0, anim=False))
                 elif kind == "look":
                     self.pub_look.publish(StringTime(msg=json.dumps(sortie[1]), time=0, anim=False))
                 elif kind == "intention":
