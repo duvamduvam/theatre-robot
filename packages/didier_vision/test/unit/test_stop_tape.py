@@ -85,6 +85,18 @@ def test_pendant_la_replique_il_se_tait_puis_repond_sans_second_stop(timeline):
     assert b.envois == STOP
 
 
+@pytest.mark.parametrize("casque", [True, False])
+def test_tape_avant_que_la_garde_soit_armee_il_se_tait_aussi(timeline, casque):
+    """Pendant la transcription d'une parole, aucune garde n'existe encore."""
+    b = _banc(timeline, coupe_parole=casque)
+    b.taper("Stop !")
+    assert b.moteur._reply_with_stage("Raconte-moi la rue.") is False
+    assert not [e for e in timeline if e[0] == "tts_synthesize"]
+    assert b.envois == STOP and b.lignes == [("david", "Raconte-moi la rue.")]
+    assert _servir(b, ["Je m'arrête."]) is True
+    assert b.lignes[1:] == [("david", "Stop !"), ("didier", "Je m'arrête.")] and b.envois == STOP
+
+
 @pytest.mark.parametrize("garde", [True, False])
 def test_aucun_geste_decide_dans_ce_tour_ne_part(timeline, garde):
     b = _banc(timeline, garde, deltas=REPARS, pause_avant_geste=lambda: b.taper("Stop !"))
@@ -121,6 +133,17 @@ def test_servi_ni_geste_ni_second_stop(timeline, geste):
     b.taper("Stop !")
     _servir(b, Reponses([outils.Geste(geste, {}), ["Bon."]]))
     assert b.envois == STOP and len(b.brain.resultats) == 1
+    assert "tu t'arrêtes" not in str(b.brain.resultats)     # un GO a pu suivre : ne rien affirmer
+
+
+def test_une_continuation_apres_un_stop_servi_peut_s_arreter(timeline):
+    """Le « stop » servi ne doit pas avaler un `s_arreter` décidé plus tard, sans nouveau tour de David."""
+    b = _banc(timeline)
+    b.taper("Stop !")
+    _servir(b, ["Je m'arrête."])
+    b.brain.reponses = [outils.Geste("s_arreter", {}), ["Bon."]]
+    b.moteur._serve_continuation("Ton geste est fini.", "Continue.")
+    assert b.envois == STOP + [("rehearsal/chat_move", {"cmd": "stop", "origine": "didier"})]
 
 
 def test_un_texte_tape_avant_le_stop_ne_fait_rien_partir_un_texte_d_apres_oui(timeline):

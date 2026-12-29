@@ -1490,7 +1490,7 @@ docker exec -d didier-sim-robot bash -c 'source /opt/ros/$ROS_DISTRO/setup.sh &&
   4. Au clavier : **Entrée** met le curseur dans le champ de texte (« Dire » envoie) ; **Échap** en
      sort, les flèches marchent de nouveau ; **Échap** partout ailleurs = **STOP**. Un « stop » tapé
      (« Didier, arrête ! » aussi, mais rien d'autre dans la phrase) arrête tout de suite, même pendant que Didier
-     parle ou réfléchit, et chat OFF : il se tait, puis répond (T231). « Ne me suis plus » tapé coupe le suivi
+     parle ou réfléchit : il se tait, puis répond (T231). Chat OFF aussi ; la réponse attend alors la reprise. « Ne me suis plus » tapé coupe le suivi
      tout de suite aussi, sans le faire taire. Ce que tu avais tapé AVANT le « stop » ne fait plus rien partir.
   À côté du bouton, un texte (`follow_info`) dit ce qu'il fait, ou pourquoi il s'est arrêté. « refusé : le
   corps sûr n'est pas armé » : « Réarmer ». « la route n'a pas été coupée à temps » : elle conduit encore.

@@ -141,7 +141,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 12. **Heure d'un message = son arrivée**, pas l'exécution du callback (même lecture que `chat_move`, T191).
 13. **La réplique du départ ne reçoit pas l'état « ta route est coupée »**, qui contredit la direction ; le vérificateur de la réflexion non plus.
 
-Accepté : « stop » puis « suis-moi » tapés pendant la même réplique, le second est annulé (sens sûr, il faut le redire). Accepté en sim :
+« Stop » puis « suis-moi » tapés pendant la même réplique : l'arrêt part à sa réception, puis le suivi part quand « suis-moi » est servi (l'ordre est donné après l'arrêt, T231). Accepté en sim :
 un suivi lancé à la voix sans page ouverte ; il se coupe toujours après 10 s sans David. À reprendre avant le vrai robot.
 
 ## 4. Tout au clavier

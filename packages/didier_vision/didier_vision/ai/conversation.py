@@ -586,8 +586,9 @@ class ConversationEngine:
         intent = self._regard_en_pivot(d.payload)
         cmd = intent["cmd"]
         if cmd == "stop":
-            if not self._turn_arret_traite:     # déjà parti : un second couperait un GO donné depuis
-                self._emit_move("stop", ORIGINE_DIDIER)
+            if self._turn_arret_traite:     # déjà parti : un second couperait un GO donné depuis
+                return reponse_corps.ARRET_DEJA_PARTI
+            self._emit_move("stop", ORIGINE_DIDIER)
             return reponse_corps.ARRETE
         # T105 (S4-b) : chaque demande porte son numéro ; réponses et fin du geste la répètent telle
         # quelle — deux demandes identiques successives ne se confondent plus à l'appariement.
@@ -1157,6 +1158,7 @@ class ConversationEngine:
         enchaîner — sens sûr ; MoveTask dit « échec » après un geste refusé ou abandonné).
         T135 : `fait` (contrat du corps) est le « user », la direction n'a que la consigne."""
         self._turn_request, self._turn_continuation, self._turn_gesture = None, True, False
+        self._turn_arret_traite = False     # le « stop » tapé d'avant n'avale pas un `s_arreter` d'ici
         self._mic.stop()
         self._publish_all(self._perf.thinking())
         self._set_state("thinking")
@@ -1741,6 +1743,10 @@ class ConversationEngine:
                 logger.exception("Écoute garde : micro impossible à recouper.")
             return None
         self._guard = guard
+        # Un « stop » tapé avant que la garde existe (transcription, parole gardée) : il se tait quand même.
+        # Lu APRÈS avoir posé `_guard` : arret_tape note l'arrêt puis lit `_guard`, l'un des deux le voit.
+        if self._stage is not None and self._stage.arret_en_attente():
+            guard.interrupted.set()
         return guard
 
     def _chat_enabled(self) -> bool:
