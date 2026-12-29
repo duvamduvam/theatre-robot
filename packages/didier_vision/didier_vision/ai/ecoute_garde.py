@@ -449,17 +449,26 @@ class EcouteGarde:
             logger.info("Écoute garde : %r ignoré — %s déjà dit par Didier dans cette "
                         "réplique (écho probable).", text, sorted(heard_stops))
             return False
+        self.arreter(text)
+        return True
+
+    def arreter(self, text: str, tape: bool = False) -> None:
+        """Le mot d'arrêt est reconnu : stop émis PUIS réplique interrompue. `tape` (T231) : appelé depuis
+        le thread rclpy, donc jamais sous `stt_lock` ; `heard` reste vide, le texte est servi au tour
+        suivant, qui écrit sa ligne."""
+        origine = "tapé" if tape else "vocal"
         with self.lock:
             # L'ORDRE D'ABORD, avant toute autre chose (log, coupure du son) :
             # c'est lui qui arrête la route — y compris après la fin de la
             # réplique (B1 : idempotent, sens sûr).
             self._emit_stop()
             if self.closed:
-                logger.warning("ARRÊT D'URGENCE vocal en fin de réplique (transcrit après "
-                               "sa fin) : %r", text)
-                return True
-            logger.warning("ARRÊT D'URGENCE vocal pendant la réplique : %r", text)
-            self.heard = text
+                logger.warning("ARRÊT D'URGENCE %s en fin de réplique (jugé après "
+                               "sa fin) : %r", origine, text)
+                return
+            logger.warning("ARRÊT D'URGENCE %s pendant la réplique : %r", origine, text)
+            if not tape:
+                self.heard = text
             self.interrupted.set()
         self._stop_reading.set()
         try:
@@ -467,8 +476,6 @@ class EcouteGarde:
         except Exception:
             logger.exception("Écoute garde : coupure du son en échec (la réplique sera "
                              "quand même abandonnée).")
-        return True
-
 
     def _couper(self, text: str, entiere: bool) -> bool:
         """Couper la parole (T188) : Didier se tait et `text` s'ajoute à la parole de David. La

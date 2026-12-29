@@ -249,6 +249,7 @@ class Banc:
                 timeline, self._stage, on_move=self._publish_move,
                 on_transcript=lambda role, texte, rattrapage=False: self.lignes.append((role, texte)), **moteur)
         self.moteur._suivi = self._suivi
+        self._engine = self.moteur          # le nom que lui donne chat_node
         self.brain = self.moteur._brain
         _MOTEURS.append(self.moteur)
 
@@ -346,13 +347,15 @@ def test_un_nouvel_ordre_apres_le_stop_part(timeline):
     assert b.envois == DEPART
 
 
-@pytest.mark.parametrize("arret", ["Stop !", "Ne me suis plus"])
-def test_un_arret_tape_derriere_l_ordre_l_annule_avant_d_etre_servi(timeline, arret):
+@pytest.mark.parametrize("arret, envoye", [("Stop !", [("rehearsal/chat_move", STOP_DAVID)]),
+                                           ("Ne me suis plus", [("follow", "off")])])
+def test_un_arret_tape_derriere_l_ordre_l_annule_avant_d_etre_servi(timeline, arret, envoye):
+    """L'arrêt part à la réception (T231), l'ordre tapé avant lui ne part jamais."""
     b = Banc(timeline, brain_deltas=["Bon."])
     b.taper("Suis-moi")
     b.taper(arret)
     b.moteur.run_once()
-    assert b.envois == []
+    assert b.envois == envoye
 
 
 def test_un_arret_tape_apres_le_depart_coupe_sans_attendre_la_replique(timeline):
@@ -360,7 +363,7 @@ def test_un_arret_tape_apres_le_depart_coupe_sans_attendre_la_replique(timeline)
     b.taper("Suis-moi")
     b.moteur.run_once()
     b.taper("Stop !")
-    assert b.envois == DEPART + ARRET
+    assert b.envois == DEPART + ARRET + [("rehearsal/chat_move", STOP_DAVID)]
 
 
 def test_stop_pendant_la_transcription(timeline):

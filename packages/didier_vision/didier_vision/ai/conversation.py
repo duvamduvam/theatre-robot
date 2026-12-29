@@ -420,6 +420,9 @@ class ConversationEngine:
         self._turn_spontane = False
         self._turn_gesture = False
         self._turn_arret = False        # dernier tour de David = un mot d'arrêt seul : rien ne repart (T207)
+        self._turn_arret_traite = False     # … tapé, et déjà parti à sa réception : ce tour n'en réémet aucun (T231)
+        # Tient lieu de `guard.lock` quand il n'y a pas de garde (cf. _sous_garde, arret_tape).
+        self._sans_garde_lock = threading.Lock()
         # Demande de réflexion (cf. docstring de module METTEUR EN SCÈNE) :
         # None = le champ `demande_au_regisseur` n'est pas lu.
         self._on_reflect = on_reflect
@@ -583,6 +586,8 @@ class ConversationEngine:
         intent = self._regard_en_pivot(d.payload)
         cmd = intent["cmd"]
         if cmd == "stop":
+            if self._turn_arret_traite:     # déjà parti : un second couperait un GO donné depuis
+                return reponse_corps.ARRET_DEJA_PARTI
             self._emit_move("stop", ORIGINE_DIDIER)
             return reponse_corps.ARRETE
         # T105 (S4-b) : chaque demande porte son numéro ; réponses et fin du geste la répètent telle
@@ -772,16 +777,40 @@ class ConversationEngine:
             if not tardif:
                 return False
         guard = self._guard
-        if guard is None:
-            return emettre() is not False
         # Sous le verrou de la garde : l'urgence (stop émis PUIS interrupted
         # levé, atomiquement) et cet ordre ne peuvent pas se croiser — jamais
         # de mise en mouvement APRÈS un arrêt vocal de la même réplique.
-        with guard.lock:
-            if guard.interrupted.is_set():
+        with self._sans_garde_lock if guard is None else guard.lock:
+            if guard is not None and guard.interrupted.is_set():
                 logger.warning("%s ignoré : réplique interrompue par David.", label)
                 return False
+            if self._stage is not None and self._stage.arret_en_attente():
+                logger.warning("%s ignoré : David a tapé un arrêt depuis.", label)
+                return False
             return emettre() is not False
+
+    def arret_tape(self, text: str) -> None:
+        """Un texte tapé vient d'arriver (thread rclpy, AVANT push_text) : si c'est un mot d'arrêt, le stop
+        part tout de suite, chat OFF compris (T231). Didier parle : même effet qu'un « Stop ! » crié
+        (EcouteGarde.arreter). Ne bloque pas : ni `stt_lock`, ni attente de la garde, seulement un verrou tenu
+        le temps d'une publication.
+        L'arrêt est noté AVANT de lire `_guard` : un geste jugé après le voit ; un geste jugé avant tenait le
+        verrou de la garde lue ici, ou est déjà parti, et le stop passe derrière lui."""
+        if not is_emergency_stop(text):
+            return
+        if self._stage is not None:
+            self._stage.arret_recu()
+        if self._on_move is None:
+            logger.warning("ARRÊT D'URGENCE tapé mais NON transmis "
+                           "(mouvement à la voix désactivé) : %r", text)
+            return
+        guard = self._guard
+        if guard is not None:
+            guard.arreter(text, tape=True)
+            return
+        logger.warning("ARRÊT D'URGENCE tapé : %r", text)
+        with self._sans_garde_lock:
+            self._emit_move("stop", ORIGINE_DAVID)
 
     def _emit_move(self, cmd, origine: str) -> None:
         """Seul point d'émission d'une intention de marche — partagé par les outils de la
@@ -1060,7 +1089,8 @@ class ConversationEngine:
         self._set_state("thinking")
         self._biper()
         logger.info("Texte tapé : %r", text)
-        return self._reply_with_stage(text, donne_a=getattr(self._stage, "texte_recu_a", None))
+        return self._reply_with_stage(text, donne_a=getattr(self._stage, "texte_recu_a", None),
+                                      traite=getattr(self._stage, "texte_traite", False))
 
     def _biper(self) -> None:   # rend la main tout de suite ; jamais sur un son de spectacle (T216 : une chanson)
         if self._beeps_path is not None and not (self._show_audio_active and self._show_audio_active()):
@@ -1128,6 +1158,7 @@ class ConversationEngine:
         enchaîner — sens sûr ; MoveTask dit « échec » après un geste refusé ou abandonné).
         T135 : `fait` (contrat du corps) est le « user », la direction n'a que la consigne."""
         self._turn_request, self._turn_continuation, self._turn_gesture = None, True, False
+        self._turn_arret_traite = False     # le « stop » tapé d'avant n'avale pas un `s_arreter` d'ici
         self._mic.stop()
         self._publish_all(self._perf.thinking())
         self._set_state("thinking")
@@ -1148,14 +1179,16 @@ class ConversationEngine:
 
     def _reply_with_stage(self, text: str, *, stt_ms: float = 0.0,
                           speech_end_at: Optional[float] = None,
-                          direction: Optional[str] = None, donne_a: Optional[float] = None) -> bool:
+                          direction: Optional[str] = None, donne_a: Optional[float] = None,
+                          traite: bool = False) -> bool:
         """Teste l'arrêt d'urgence sur l'énoncé ENTENDU, applique la PANNE de
         régie courante au texte compris (STT ou texte tapé), publie la ligne
         "david" du transcript, puis répond. Sans `stage` : panne "pass" ->
         appel _speak_reply strictement historique. La panne est lue UNE fois
         par tour (instantané) : une échéance qui tombe en pleine réplique ne
         la coupe pas à moitié. `donne_a` : heure où l'énoncé a été dit ou reçu, None = inconnue (parole
-        venue de l'écoute garde, fantôme) : « suis-moi » ne part pas."""
+        venue de l'écoute garde, fantôme) : « suis-moi » ne part pas. `traite` : texte tapé dont l'arrêt est
+        parti à la réception (arret_tape, Suivi.texte_recu) ; vieux de plusieurs secondes, il ne repart pas."""
         if self._stage is not None:
             # Revue adversariale du 23/10 (I7) : David vient de parler — une
             # direction de tour spontané calculée AVANT cette réplique est
@@ -1173,7 +1206,8 @@ class ConversationEngine:
         # console de diagnostic dit la vérité technique, même sous garble).
         stt_text = text
         self._turn_arret = is_emergency_stop(stt_text)
-        if self._turn_arret:
+        self._turn_arret_traite = self._turn_arret and traite
+        if self._turn_arret and not traite:
             # Arrêt d'urgence vocal (cf. docstring de module METTEUR EN
             # SCÈNE) : AVANT tout le reste — pannes, transcript, delay, LLM.
             # Sur stt_text, PAS sur le texte compris : revue adversariale du
@@ -1193,7 +1227,7 @@ class ConversationEngine:
             else:
                 logger.warning("ARRÊT D'URGENCE vocal : %r", stt_text)
                 self._emit_move("stop", ORIGINE_DAVID)   # un mot d'arrêt est un ORDRE de David
-        if self._suivi is not None:
+        if self._suivi is not None and not traite:
             self._suivi.arreter(stt_text, time.monotonic())     # comme l'arrêt : malgré toute panne
         # Écoute garde armée DÈS ICI (revue du 31/10, I3), pas seulement au
         # début de la réplique : la panne delay (jusqu'à 9 s) et l'attente du
@@ -1709,6 +1743,10 @@ class ConversationEngine:
                 logger.exception("Écoute garde : micro impossible à recouper.")
             return None
         self._guard = guard
+        # Un « stop » tapé avant que la garde existe (transcription, parole gardée) : il se tait quand même.
+        # Lu APRÈS avoir posé `_guard` : arret_tape note l'arrêt puis lit `_guard`, l'un des deux le voit.
+        if self._stage is not None and self._stage.arret_en_attente():
+            guard.interrupted.set()
         return guard
 
     def _chat_enabled(self) -> bool:
@@ -1745,8 +1783,8 @@ class ConversationEngine:
     def _finish_interrupted_reply(self, guard: EcouteGarde, stt_ms: float, stt_text: str,
                                   timing_marks: dict, reply_started_at: float,
                                   speech_end_at: Optional[float]) -> bool:
-        """Sortie d'une réplique interrompue par un arrêt vocal (l'ordre
-        "stop" est DÉJÀ parti, cf. EcouteGarde._handle_text). Didier se tait :
+        """Sortie d'une réplique interrompue par un arrêt vocal ou tapé (l'ordre
+        "stop" est DÉJÀ parti, cf. EcouteGarde.arreter). Didier se tait :
         son coupé (interrupt() rejoué : un play() a pu être enfilé pendant la
         course), bouche arrêtée, visage NEUTRE (l'émotion de fin n'a pas été
         conclue), ligne "david" de ce qui a été entendu — comme le chemin

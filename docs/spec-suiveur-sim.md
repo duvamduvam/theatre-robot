@@ -118,7 +118,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 2. **« Ne me suis plus », « arrête de me suivre »** : `follow off`, même règle stricte. Un doute entre les deux = pas de départ.
 3. **Sim seulement, deux verrous** : `chat_node` ne crée les publishers que si `CHAT_SUIVI` est posé (compose de la sim, absent des
    Pi) ET si le domaine est 43. Sinon la phrase va au LLM comme aujourd'hui.
-4. **Un ordre donné avant un STOP ne part jamais après lui.** Un texte tapé attend la fin de la réplique (T231), une parole attend
+4. **Un ordre donné avant un STOP ne part jamais après lui.** Un « suis-moi » tapé attend la fin de la réplique (un arrêt tapé, lui, part dès sa réception, T231), une parole attend
    la transcription. La demande porte l'heure où elle a été reçue (texte) ou dite (parole) ; tout STOP vu depuis (`rehearsal/chat_move`
    « stop », `jeu/console` stop, `rehearsal/cmd` stop ou abort, `follow` off) l'annule. Heure inconnue : pas de départ.
 5. **Jamais depuis l'écoute garde** (pendant que Didier parle, elle entend son écho), ni sous la panne simulée « sourd » (il n'a
@@ -141,7 +141,7 @@ le corps sûr ne changent pas ; ils gardent tous leurs refus et toutes leurs cou
 12. **Heure d'un message = son arrivée**, pas l'exécution du callback (même lecture que `chat_move`, T191).
 13. **La réplique du départ ne reçoit pas l'état « ta route est coupée »**, qui contredit la direction ; le vérificateur de la réflexion non plus.
 
-Accepté : « stop » puis « suis-moi » tapés pendant la même réplique, le second est annulé (sens sûr, il faut le redire). Accepté en sim :
+« Stop » puis « suis-moi » tapés pendant la même réplique : l'arrêt part à sa réception, puis le suivi part quand « suis-moi » est servi (l'ordre est donné après l'arrêt, T231). Accepté en sim :
 un suivi lancé à la voix sans page ouverte ; il se coupe toujours après 10 s sans David. À reprendre avant le vrai robot.
 
 ## 4. Tout au clavier
