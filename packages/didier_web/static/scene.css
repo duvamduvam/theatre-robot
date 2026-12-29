@@ -422,6 +422,8 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
 
 .jeu-route { grid-area: route; display: flex; flex-direction: column; gap: 0.4rem; }
 .jeu-route .bouton-catalogue { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+#suis-moi { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+#suis-moi.en-cours { border-color: var(--ok); background: #133a24; color: #d7ffe0; }
 .jeu-intention { grid-area: intention; min-width: 0; }
 .jeu-ligne {
   display: flex;
@@ -603,6 +605,8 @@ body:not(.config-ouverte) .bug-carte { padding: 0; border: 0; }
   flex: 1;
   min-width: 0;
 }
+
+.scene-touches { margin: 0; font-size: 0.72rem; color: var(--texte-doux); }
 
 .scene-conversation .scene-saisie button { min-height: 38px; padding: 0.4rem 0.8rem; }
 

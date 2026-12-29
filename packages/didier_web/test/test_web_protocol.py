@@ -974,10 +974,12 @@ def test_scene_ne_lit_que_les_topics_d_etat_publics():
     causes sont des pannes RÉELLES (lidar, arrêt d'urgence), jamais un tirage du régisseur.
     corps/etat (27/11, lot S2a) : l'état du corps écrit par le SÉLECTEUR (verrou de David,
     reprise de Didier, corps sûr, séance) — de même nature que jeu/intention, déjà public ; le
-    jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe."""
+    jeu tourne sans lubie du scénario (spec-S1 §3 : fault_skip), aucun tirage n'y passe.
+    follow_state (29/12) : le suivi aux roues, « on » ou « off », pour le bouton « Suis-moi »."""
     lus = re.findall(r'valeurTopic\(msg\.topics, "([^"]+)"\)', _lire_scene())
     assert sorted(lus) == ["camera_source_state", "camera_sources", "camera_state",
-                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "jeu/intention",
+                           "chat_audio_chain", "chat_state", "corps/etat", "corps_sur/etat", "follow_state",
+                           "jeu/intention",
                            "mission_state",
                            "persona_state", "rehearsal/objects", "rehearsal/state", "route_state"]
     # Et aucun autre accès direct aux topics du message state.
@@ -997,7 +999,7 @@ def test_scene_publie_seulement_des_topics_de_la_whitelist_effective():
     # animation, face, robot_lights (L1d-3) : bouton « Rejouer » de l'éditeur.
     assert topics == {"chat", "persona", "chat_text", "chat_instruction",
                       "route", "route_speed", "rehearsal/cmd", "camera_enable", "camera_source",
-                      "jeu/console", "animation", "face", "robot_lights"}
+                      "jeu/console", "animation", "face", "robot_lights", "follow"}
     assert topics <= effective_whitelist(True)
 
 
