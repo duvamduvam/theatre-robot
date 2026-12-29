@@ -3,6 +3,8 @@
 Déménagé TEL QUEL de `atelier/firmware/remote_usb/remote_protocol.py` en L4d-1c c-2 (spec L4
 décision 54) : le pilote série du manche (`serie.py`) le lit, le script de pose du firmware des
 faders (`atelier/firmware/faders/poser.sh`) le copie sur le Pico sous ce nom. Une seule copie.
+En c-4 (décisions 36 et 57), la trame du gant y entre (`encode_gant`, `decode_gant`) : même grammaire,
+même CRC, mêmes refus ; `atelier/firmware/gant/poser.sh` le copie sur le Pico du gant.
 
 Comme `firmware/pico_odometry/odom_protocol.py`, ce module est le SEUL endroit
 où vivent ces conventions, et il tourne à trois endroits sans être recopié :
@@ -165,12 +167,17 @@ def _entier(texte):
 
 
 def _hexa2(texte):
-    """Champ hexadécimal de 2 chiffres -> entier 0..255, ou None.
+    """Champ hexadécimal de 2 chiffres -> entier 0..255, ou None."""
+    return _hexa(texte, 2)
+
+
+def _hexa(texte, chiffres):
+    """Champ hexadécimal d'exactement `chiffres` chiffres -> entier, ou None.
 
     Longueur imposée : un champ d'une ou trois positions n'est pas une trame de
     ce protocole, c'est une trame d'autre chose (ou une trame coupée).
     """
-    if not texte or len(texte) != 2:
+    if not texte or len(texte) != chiffres:
         return None
     valeur = 0
     for caractere in texte:
@@ -233,6 +240,33 @@ def decode_frame(line):
     elles sont TOUTES refusées, l'absence de commande valide fait tomber le
     deadman 400 ms en aval, qui arrête le robot. L'échec va du bon côté.
     """
+    morceaux = _champs(line, PREFIXE, NB_CHAMPS)
+    if morceaux is None:
+        return None
+
+    seq = _entier(morceaux[1])
+    x = _entier(morceaux[2])
+    y = _entier(morceaux[3])
+    flags = _hexa2(morceaux[4])
+    if seq is None or x is None or y is None or flags is None:
+        return None
+
+    # Bornes du protocole : hors intervalle, ce n'est pas « à corriger », c'est
+    # une trame dont on ne sait rien. `seq` est un octet, les axes ±1000.
+    if seq < 0 or seq >= SEQ_MODULO:
+        return None
+    if x < -AXE_MAX or x > AXE_MAX or y < -AXE_MAX or y > AXE_MAX:
+        return None
+    return RemoteState(seq, x, y, flags)
+
+
+def _champs(line, prefixe, nb_champs):
+    """Une ligne lue -> la liste de ses champs, CRC vérifié ; None au moindre écart.
+
+    Commune au boîtier (`R;…`) et au gant (`G;…`) : même grammaire, même CRC
+    (spec L4 décision 36), donc mêmes refus, écrits une seule fois. Les champs
+    restent du texte : chaque décodeur relit et borne les siens.
+    """
     if isinstance(line, (bytes, bytearray)):
         # latin-1 et PAS ascii : il est bijectif sur 0..255, donc il ne lève
         # jamais — or un octet > 0x7F est exactement le cas de corruption pour
@@ -251,30 +285,59 @@ def decode_frame(line):
     # sur CPython seulement, les espaces unicode (NBSP, U+2007, U+0085) — une
     # trame acceptée par l'hôte et refusée par le boîtier, ou l'inverse.
     ligne = line.strip(BORDS)
-    if not ligne.startswith(PREFIXE + SEPARATEUR):
+    if not ligne.startswith(prefixe + SEPARATEUR):
         return None
     morceaux = ligne.split(SEPARATEUR)
-    if len(morceaux) != NB_CHAMPS:
+    if len(morceaux) != nb_champs:
         return None
+    crc_lu = _hexa2(morceaux[-1])
+    if crc_lu is None or crc_lu != crc8(SEPARATEUR.join(morceaux[:-1])):
+        return None
+    return morceaux
 
+
+# ---------------------------------------------------------------------------
+#  La trame du gant (spec L4 décisions 36 et 57, L4d-1c c-4)
+# ---------------------------------------------------------------------------
+#
+#     G;<seq>;<masque>;<crc8>\n                 émis à 20 Hz, sans condition
+#
+# - `masque` : les DOUZE touches brutes du clavier 3 × 4, bit n = touche n (le
+#   numéro de `keypad`, 0 à 11), trois chiffres hexadécimaux minuscules. Le gant
+#   ne sait pas ce que fait une touche : la table touche -> action vit dans
+#   `gant.touches` de telecommande.yaml (relevée par `calibrer.py gant`).
+# - `seq`, `crc8` : comme la trame du boîtier, CRC sur tout ce qui précède le
+#   dernier « ; ».
+#
+# L'ÉTAT complet, répété, et non une ligne par appui : un gant débranché se
+# voit (plus de trame), et un STOP se vérifie avant de jouer.
+
+PREFIXE_GANT = "G"
+NB_CHAMPS_GANT = 4      # G, seq, masque, crc
+TOUCHES_GANT = 12
+MASQUE_GANT = 0xFFF     # les 12 bits des touches
+
+
+def encode_gant(seq, masque):
+    """Trame du gant, retour à la ligne compris. Ne lève jamais pour des entiers
+    (même raison que `encode_frame`) : un bit au-delà des douze est ignoré."""
+    charge = "%s;%d;%03x" % (PREFIXE_GANT, seq % SEQ_MODULO, masque & MASQUE_GANT)
+    return "%s;%02x\n" % (charge, crc8(charge))
+
+
+def decode_gant(line):
+    """Relit une trame du gant : le masque des touches (0..0xFFF), ou None.
+
+    Mêmes refus que `decode_frame` (texte ou octets, jamais d'exception, aucun
+    champ rattrapé). `seq` est vérifié mais pas rendu : le pilote ne le lit pas.
+    """
+    morceaux = _champs(line, PREFIXE_GANT, NB_CHAMPS_GANT)
+    if morceaux is None:
+        return None
     seq = _entier(morceaux[1])
-    x = _entier(morceaux[2])
-    y = _entier(morceaux[3])
-    flags = _hexa2(morceaux[4])
-    crc_lu = _hexa2(morceaux[5])
-    if seq is None or x is None or y is None or flags is None or crc_lu is None:
+    if seq is None or seq < 0 or seq >= SEQ_MODULO:
         return None
-
-    # Bornes du protocole : hors intervalle, ce n'est pas « à corriger », c'est
-    # une trame dont on ne sait rien. `seq` est un octet, les axes ±1000.
-    if seq < 0 or seq >= SEQ_MODULO:
-        return None
-    if x < -AXE_MAX or x > AXE_MAX or y < -AXE_MAX or y > AXE_MAX:
-        return None
-
-    if crc_lu != crc8(SEPARATEUR.join(morceaux[:5])):
-        return None
-    return RemoteState(seq, x, y, flags)
+    return _hexa(morceaux[2], 3)
 
 
 def pressed(flags, flag):

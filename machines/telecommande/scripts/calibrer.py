@@ -2,7 +2,7 @@
 """Calibrage de la télécommande (spec L4 décision 51) : MESURE, affiche les lignes YAML à recopier dans
 machines/telecommande/telecommande.yaml (commit, puis déploiement), n'écrit rien d'autre que le
 framebuffer et un JSON de mesures (/home/ros2_ws/log/, soit ~/ros2_ws/log/ sur le Pi). Sous-commandes :
-`toucher` (L4d-1c c-1), `faders` (c-2) ; `gant` (c-4) viendra avec son pilote.
+`toucher` (L4d-1c c-1), `faders` (c-2), `gant` (c-4).
 
 Lancé NŒUD ARRÊTÉ (deux lecteurs du toucher, deux écrivains du framebuffer), dans un conteneur
 éphémère de la même image et des mêmes montages : commande exacte dans docs/operations.md
@@ -23,6 +23,11 @@ Pour chaque fader, RETOURS fois : le pousser, le ramener au repère tracé SANS 
 le brut lu à cet instant (par `MancheFaders.lire_bruts`, le pilote du nœud) est noté. `centre` = la
 médiane, `zone_morte` = le plus grand écart au centre + MARGE, ZONE_MORTE_MIN au moins ; au-delà de
 ZONE_MORTE_MAX, arrêt (code 1) : les faders ne tiennent pas un centre à l'aveugle, à trancher.
+
+`gant` (décision 57) : le firmware émet les douze touches BRUTES, la table touche -> action vit dans
+`gant.touches`. L'écran nomme chaque action à tour de rôle (SUIVANT, STOP, STOP IMPRO, C'EST MOI, REGARD
+LIBRE) ; la première touche enfoncée ensuite, lue par `Gant.lire_fronts` (le pilote du nœud), lui est
+donnée. Cinq numéros distincts, sinon arrêt (code 1, à refaire) : la règle est celle des réglages.
 """
 import argparse
 import json
@@ -46,6 +51,10 @@ MARGE = 50
 RETOUR_S = 60           # attente d'un retour au centre (pousser, ramener, toucher)
 OUVERTURE_S = 3         # le port du manche s'ouvre dans un fil (pilote) : on l'attend au plus 3 s
 PORT_MANCHE = "/hote/dev/didier-manche"
+PORT_GANT = "/hote/dev/didier-gant"
+TOUCHE_S = 60           # attente d'une touche du gant
+LIBELLES = {"suivant": "SUIVANT", "stop": "STOP", "stop_impro": "STOP IMPRO", "c_est_moi": "C'EST MOI",
+            "regard_libre": "REGARD LIBRE"}
 
 
 def _sources():
@@ -270,13 +279,89 @@ def calibrer_faders(config, mesures, port):
     return 0
 
 
+def resultat_gant(numeros, port):
+    """[numéro de touche], dans l'ordre de reglages.ACTIONS_GANT -> ({"port", "touches"}, None) ou (None,
+    raison d'arrêt). La règle (cinq numéros distincts de 0 à 11) est celle des réglages, pas une copie."""
+    from telecommande_core import reglages
+    try:
+        gant = reglages.valider({"gant": {"port": port, "touches": dict(zip(reglages.ACTIONS_GANT, numeros))}})
+    except reglages.ReglagesError as refus:
+        return None, str(refus)
+    return gant["gant"], None
+
+
+def attendre_trame(gant, fin):
+    """Vrai dès qu'une trame VALIDE du gant est lue avant `fin` (relecture adverse de c-4) : la santé seule
+    vaut `ok` la première seconde après l'ouverture, même sans firmware neuf. Cette première trame pose
+    l'état des touches : une touche tenue au lancement ne comptera pas."""
+    while time.monotonic() < fin:
+        gant.lire_fronts()
+        if gant.valide_t is not None:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def attendre_touche(gant, fin):
+    """Le numéro de la première touche enfoncée avant `fin` ; None si aucune."""
+    while time.monotonic() < fin:
+        fronts = gant.lire_fronts()
+        if fronts:
+            return fronts[0]
+        time.sleep(0.01)
+    return None
+
+
+def calibrer_gant(config, mesures, port):
+    """Rend le code de sortie : 0 conforme, 1 à refaire (arrêt), 2 matériel absent."""
+    from telecommande_core import reglages
+    from telecommande_core.pilotes.ecran_fb import EcranFb
+    from telecommande_core.pilotes.serie import Gant
+    fb, gant = EcranFb(), Gant()
+    fb.preparer(config)
+    gant.lecteur.preparer(port)
+    trame = attendre_trame(gant, time.monotonic() + OUVERTURE_S)
+    mesures["sante"] = {"ecran": fb.sante(), "gant": gant.sante()}
+    if fb.sante() != "ok" or not trame:
+        print("ARRÊT : écran pas `ok`, ou aucune trame du gant en", OUVERTURE_S, "s :", mesures["sante"],
+              "— le nœud est-il arrêté ? le firmware NEUF du gant posé ? (l'ancien n'émet que `<n>` à l'appui)")
+        return 2
+    numeros = []
+    for action in reglages.ACTIONS_GANT:
+        fb.montrer(image([("APPUIE SUR", 40, 80), (LIBELLES[action], 60, 170), (f"{len(numeros) + 1}/5", 40, 260)]))
+        numero = attendre_touche(gant, time.monotonic() + TOUCHE_S)
+        if numero is None:
+            mesures["touches"] = dict(zip(reglages.ACTIONS_GANT, numeros))
+            mesures["arret"] = f"{action} : aucune touche en {TOUCHE_S} s (ou aucune trame : firmware posé ?)"
+            fb.montrer(image([("ARRÊT", 70, 120), ("pas de touche", 34, 200)]))
+            print("ARRÊT :", mesures["arret"])
+            return 1
+        numeros.append(numero)
+        print(f"  {LIBELLES[action]} : touche {numero}")
+    mesures["touches"] = dict(zip(reglages.ACTIONS_GANT, numeros))
+    resultat, arret = resultat_gant(numeros, port)
+    if arret:
+        mesures["arret"] = arret
+        fb.montrer(image([("ARRÊT", 70, 120), ("touches à refaire", 34, 200)]))
+        print("ARRÊT :", arret)
+        return 1
+    fb.montrer(image([("CALIBRÉ", 60, 120), ("cinq touches", 40, 200)]))
+    print("\nÀ recopier dans machines/telecommande/telecommande.yaml (gant), puis déployer :\n")
+    print(f"  port: {port}")
+    print("  touches:")
+    for action, numero in resultat["touches"].items():
+        print(f"    {action}: {numero}")
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("quoi", choices=["toucher", "faders"], help="ce qui se calibre (gant : c-4)")
+    p.add_argument("quoi", choices=["toucher", "faders", "gant"], help="ce qui se calibre")
     p.add_argument("--reglages", default=str(ICI.parents[1] / "telecommande.yaml"),
                    help="les réglages du nœud : chemins du framebuffer et du toucher")
     p.add_argument("--json", help="fichier des mesures (défaut : /home/ros2_ws/log/calibrage-<quoi>.json)")
-    p.add_argument("--port", help=f"port du manche (défaut : manche.port des réglages, sinon {PORT_MANCHE})")
+    p.add_argument("--port", help=f"port du manche ou du gant (défaut : manche.port ou gant.port des réglages, "
+                                  f"sinon {PORT_MANCHE} ou {PORT_GANT})")
     a = p.parse_args()
 
     racine = _sources()
@@ -287,6 +372,9 @@ def main():
     if a.quoi == "faders":
         mesures["manche"] = port = a.port or config["manche"]["port"] or PORT_MANCHE
         code = calibrer_faders(config, mesures, port)
+    elif a.quoi == "gant":
+        mesures["gant"] = port = a.port or config["gant"]["port"] or PORT_GANT
+        code = calibrer_gant(config, mesures, port)
     else:
         code = calibrer_toucher(config, mesures)
     a.json = a.json or f"/home/ros2_ws/log/calibrage-{a.quoi}.json"
